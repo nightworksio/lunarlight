@@ -55,6 +55,17 @@ new Formatter('en').format(message, { name: 'Ana', count: 3 }).toString();
   evaluates it as gettext does, and holds it against CLDR's categories for a
   locale. Its counts and values are 64-bit unsigned numbers, so they are a
   `bigint`, or decimal text.
+- A `Pseudo` writes a message as a pseudo-localised one of the same syntax:
+  `Pseudo.preset('expanded').write('Hello {name}!', 'mf1')` is
+  `[Ĥéļļö~~ {name}!~]`. Its letters are accented, each text is lengthened by
+  a share in 100 and all it says is in brackets, with every argument, key
+  and markup as the source writes it. Options past their bounds, and a
+  message that would be written longer than one that is read, are a
+  `PseudoRefused` of its kind.
+- Its `laravel` writes a plain message of Laravel segment by segment:
+  `Pseudo.preset('expanded').laravel('{0} None|[1,*] Some :n')` is
+  `{0} [Ñöñé~~]|[1,*] [Šöɱé~~ :n]`, with each condition, `|` and `:name` as
+  the source writes it.
 
 A number, a list and a date are written as no locale's data says:
 `Formatter.localizes()` is `false`. A number has plain digits, a list has

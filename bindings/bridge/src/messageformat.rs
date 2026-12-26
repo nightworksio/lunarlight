@@ -71,6 +71,15 @@
 //! most, so it asks no more questions than that, and is written no more
 //! often. A name it was not told of is an `unknown_function`, and asks
 //! nothing.
+//!
+//! A message is written as a pseudo-localised one by [`pseudo`], and a
+//! plain message of Laravel by [`pseudo_laravel`], with options that are a
+//! preset by its name, `{ "preset": "expanded" }`, or the caller's own, all
+//! four of them:
+//!
+//! ```text
+//! { "accents": true, "share": 40, "open": "[", "close": "]" }
+//! ```
 
 use std::cell::RefCell;
 use std::collections::{BTreeMap, BTreeSet};
@@ -78,8 +87,8 @@ use std::collections::{BTreeMap, BTreeSet};
 use lunarlight_locale::Tag;
 use lunarlight_messageformat::{
     Arguments, Call, Category, Direction, Finding, FormFinding, FormattedPart, Formatter,
-    FunctionErrorKind, Input, MessageError, MessageFunction, Number, Options, Resolved, Sample,
-    Selection, Syntax, Value,
+    FunctionErrorKind, Input, MessageError, MessageFunction, Number, Options, Pseudo, PseudoError,
+    PseudoPreset, Resolved, Sample, Selection, Syntax, Value,
 };
 use serde::Deserialize;
 use serde_json::{Value as Json, json};
@@ -131,6 +140,85 @@ pub fn number(text: &str) -> Result<String, Failure> {
 #[must_use]
 pub fn is_function_error(kind: &str) -> bool {
     self::kind(kind).is_ok()
+}
+
+/// The options of a pseudo-localised message, as JSON describes them.
+#[derive(Deserialize)]
+#[serde(deny_unknown_fields)]
+struct PseudoAsked {
+    preset: Option<String>,
+    accents: Option<bool>,
+    share: Option<serde_json::Number>,
+    open: Option<String>,
+    close: Option<String>,
+}
+
+impl PseudoAsked {
+    /// The options it asks for: those of a preset, or the caller's own. A
+    /// share that is no whole number the engine holds is past its bound.
+    fn options(self) -> Result<Pseudo, Failure> {
+        match (self.preset, self.accents, self.share, self.open, self.close) {
+            (Some(name), None, None, None, None) => PseudoPreset::named(&name)
+                .map(Pseudo::preset)
+                .ok_or_else(|| Failure::new(Failure::REQUEST, format_args!("{name} is no preset"))),
+            (None, Some(accents), Some(share), Some(open), Some(close)) => share
+                .as_u64()
+                .and_then(|share| u16::try_from(share).ok())
+                .ok_or(PseudoError::ShareOutOfBounds)
+                .and_then(|share| Pseudo::new(accents, share, &open, &close))
+                .map_err(|refused| pseudo_refused(&refused)),
+            _ => Err(Failure::new(
+                Failure::REQUEST,
+                "the options are a preset alone, or accents, share, open and close",
+            )),
+        }
+    }
+}
+
+/// Why a message is not written as a pseudo-localised one, with every
+/// error of a message that cannot be read under `errors` in its detail.
+fn pseudo_refused(refused: &PseudoError) -> Failure {
+    Failure::new(refused.kind(), refused).with("errors", errors(refused.errors()))
+}
+
+/// The message `text` writes, in `syntax`, written as a pseudo-localised
+/// message in the same syntax, as the JSON `options` ask: its text
+/// accented, lengthened and in brackets, and all else as it was.
+///
+/// # Errors
+///
+/// A [`Failure`] of kind `request` for another syntax, and for options
+/// that cannot be read or name no preset; of kind `share_out_of_bounds`,
+/// `bracket_too_long` or `bracket_character` for options past their
+/// bounds; of the kind of the first error of a message that cannot be
+/// read, with every error under `errors` in its detail; and of kind
+/// `pseudo_too_long` where what would be written is longer than a message
+/// that is read.
+pub fn pseudo(text: &str, syntax: &str, options: &str) -> Result<String, Failure> {
+    let syntax = self::syntax(syntax)?;
+    let options = read::<PseudoAsked>(options)?.options()?;
+    options
+        .write(text, syntax)
+        .map_err(|refused| pseudo_refused(&refused))
+}
+
+/// The plain message of Laravel `text` writes, written as a
+/// pseudo-localised one, as the JSON `options` ask: each segment by itself,
+/// and its condition, each `|` and every `:name` as they were. Every text
+/// is such a message.
+///
+/// # Errors
+///
+/// A [`Failure`] of kind `request` for options that cannot be read or name
+/// no preset; of kind `share_out_of_bounds`, `bracket_too_long` or
+/// `bracket_character` for options past their bounds; and of kind
+/// `pseudo_too_long` where the message is, or would be written, longer than
+/// a message that is read.
+pub fn pseudo_laravel(text: &str, options: &str) -> Result<String, Failure> {
+    let options = read::<PseudoAsked>(options)?.options()?;
+    options
+        .laravel(text)
+        .map_err(|refused| pseudo_refused(&refused))
 }
 
 /// `errors` as JSON objects of their kind and their place.

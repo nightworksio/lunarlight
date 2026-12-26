@@ -48,6 +48,7 @@ mod template;
 
 pub use compare::{Mismatch, MismatchKind, compare};
 pub use error::{PlaceholderError, PlaceholderErrorKind};
+pub(crate) use laravel::names as laravel_names;
 pub use lenient::{MOST_REFUSALS, Mark, Tag};
 
 use crate::{Message, Span};

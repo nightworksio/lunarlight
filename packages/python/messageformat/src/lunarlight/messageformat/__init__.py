@@ -39,6 +39,8 @@ __all__ = [
     "Number",
     "PluralForms",
     "PluralRules",
+    "Pseudo",
+    "PseudoRefused",
     "Resolved",
     "Selection",
     "Unevaluable",
@@ -120,6 +122,16 @@ class FunctionError(Exception):
         self.kind = kind
 
 
+class PseudoRefused(ValueError):
+    """Options of a :class:`Pseudo` past their bounds, or a message it would
+    write too long: ``share_out_of_bounds``, ``bracket_too_long``,
+    ``bracket_character`` or ``pseudo_too_long``."""
+
+    def __init__(self, kind: str, message: str) -> None:
+        super().__init__(message)
+        self.kind = kind
+
+
 def _errors(written: Sequence[Mapping[str, Any]]) -> list[Error]:
     return [Error(one["kind"], one["start"], one["end"]) for one in written]
 
@@ -135,6 +147,18 @@ def _unevaluable(said: Failed) -> Unevaluable:
 _KINDS: Final[Mapping[str, Callable[[Failed], Unevaluable]]] = {
     "division_by_zero": _unevaluable,
     "too_deep": _unevaluable,
+}
+
+
+def _pseudo_refused(said: Failed) -> PseudoRefused:
+    return PseudoRefused(said.kind, said.message)
+
+
+_PSEUDO_KINDS: Final[Mapping[str, Callable[[Failed], PseudoRefused]]] = {
+    "share_out_of_bounds": _pseudo_refused,
+    "bracket_too_long": _pseudo_refused,
+    "bracket_character": _pseudo_refused,
+    "pseudo_too_long": _pseudo_refused,
 }
 
 
@@ -230,6 +254,81 @@ class Message:
     def compare(self, source: Message) -> list[Finding]:
         """What someone should look at in it, as a translation of ``source``."""
         return _findings(self._native.compare(source._native))
+
+
+@final
+class Pseudo:
+    """How a message is written as a pseudo-localised one of the same
+    syntax: its letters accented where ``accents`` is true, each text
+    lengthened by ``share`` in 100, and ``open`` and ``close`` written
+    around all it says.
+
+    :raises TypeError: where ``share`` is no whole number.
+    :raises PseudoRefused: where the share or a bracket is past its bounds.
+    """
+
+    MOST_SHARE: Final = 200
+    """The most a text is lengthened by, in 100."""
+
+    MOST_BRACKET_BYTES: Final = 16
+    """The longest bracket, in bytes of UTF-8."""
+
+    __slots__ = ("_options",)
+
+    def __init__(self, accents: bool, share: int, open: str, close: str) -> None:
+        if isinstance(share, bool) or not isinstance(share, int):
+            raise TypeError("a share is a whole number")
+        self._options = self._read({"accents": accents, "share": share, "open": open, "close": close})
+
+    @classmethod
+    def preset(cls, name: str) -> Pseudo:
+        """The options the preset ``name`` names: ``accented``, ``bracketed``
+        or ``expanded``.
+
+        :raises ValueError: where there is no such preset.
+        """
+        pseudo = cls.__new__(cls)
+        pseudo._options = cls._read({"preset": name})
+        return pseudo
+
+    @staticmethod
+    def _read(options: Mapping[str, Any]) -> str:
+        """The options as the engine reads them, held once it has written
+        the empty message with them."""
+        written = json.dumps(options)
+        _pseudo("", "mf2", written)
+        return written
+
+    def write(self, text: str, syntax: str = "mf2") -> str:
+        """``text``, a message in ``syntax``, written as a pseudo-localised
+        message in the same syntax.
+
+        :raises Unreadable: with every error, where the message has one.
+        :raises ValueError: for another syntax.
+        :raises PseudoRefused: where what would be written is longer than a
+            message that is read.
+        """
+        return _pseudo(text, syntax, self._options)
+
+    def laravel(self, text: str) -> str:
+        """``text``, a plain message of Laravel, written as a
+        pseudo-localised one: each segment by itself, and the condition it
+        begins with, the ``|`` between two and every ``:name`` as they are.
+
+        :raises PseudoRefused: where the message is, or would be written,
+            longer than a message that is read.
+        """
+        try:
+            return native.messageformat_pseudo_laravel(text, self._options)
+        except Failure as failure:
+            raise lunarlight_native.error(failure, _PSEUDO_KINDS) from None
+
+
+def _pseudo(text: str, syntax: str, options: str) -> str:
+    try:
+        return native.messageformat_pseudo(text, syntax, options)
+    except Failure as failure:
+        raise lunarlight_native.error(failure, _PSEUDO_KINDS, default=_unreadable) from None
 
 
 def _findings(written: str) -> list[Finding]:

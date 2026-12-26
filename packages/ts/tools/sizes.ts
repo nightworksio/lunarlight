@@ -302,7 +302,10 @@ const BUDGETS: Readonly<Record<string, number>> = {
     // Both syntaxes read and written byte for byte as the Rust crate does, the rounding of a number
     // as ICU4X rounds it, gettext's Plural-Forms, and CLDR's rules for every language with the
     // samples of each category.
-    messageformat: 21_600,
+    // Raised for a message written as a pseudo-localised one: the two tables of accented letters,
+    // the escapes of both syntaxes, the bounds of its options, and the segments, conditions and
+    // names of a plain message of Laravel.
+    messageformat: 23_300,
     // The distance of two names counted by code point and the budget it is held to; ASCII's case
     // and half a character are `bytes`'.
     named: 700,

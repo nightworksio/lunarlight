@@ -17,6 +17,8 @@ pub(crate) fn register(module: &Bound<'_, PyModule>) -> PyResult<()> {
     module.add_class::<PluralForms>()?;
     module.add_function(wrap_pyfunction!(messageformat_number, module)?)?;
     module.add_function(wrap_pyfunction!(messageformat_is_function_error, module)?)?;
+    module.add_function(wrap_pyfunction!(messageformat_pseudo, module)?)?;
+    module.add_function(wrap_pyfunction!(messageformat_pseudo_laravel, module)?)?;
     Ok(())
 }
 
@@ -149,4 +151,18 @@ fn messageformat_number(text: &str) -> PyResult<String> {
 #[pyfunction]
 fn messageformat_is_function_error(kind: &str) -> PyResult<bool> {
     answered(|| bridge::is_function_error(kind))
+}
+
+/// The message `text` writes, in `syntax`, written as a pseudo-localised
+/// message in the same syntax, as the JSON `options` ask.
+#[pyfunction]
+fn messageformat_pseudo(text: &str, syntax: &str, options: &str) -> PyResult<String> {
+    guarded(|| bridge::pseudo(text, syntax, options))
+}
+
+/// The plain message of Laravel `text` writes, written as a
+/// pseudo-localised one, as the JSON `options` ask.
+#[pyfunction]
+fn messageformat_pseudo_laravel(text: &str, options: &str) -> PyResult<String> {
+    guarded(|| bridge::pseudo_laravel(text, options))
 }

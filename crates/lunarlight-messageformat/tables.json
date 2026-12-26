@@ -14,5 +14,31 @@
   "PLURAL_FORMS_MOST_BYTES": 5140,
   "PLURAL_FORMS_MOST_DEPTH": 32,
   "PLURAL_FORMS_MOST_FORMS": 6,
-  "PLURAL_FORMS_MOST_NODES": 256
+  "PLURAL_FORMS_MOST_NODES": 256,
+  "PSEUDO_BRACKET_REFUSED": "{}#'\\|.<>:",
+  "PSEUDO_FILLER": "~",
+  "PSEUDO_LOWER": "áƀçðéƒĝĥíĵķļɱñöþǫŕšţüṽŵẋýž",
+  "PSEUDO_MOST_BRACKET_BYTES": 16,
+  "PSEUDO_MOST_SHARE": 200,
+  "PSEUDO_PRESETS": {
+    "accented": {
+      "accents": true,
+      "close": "",
+      "open": "",
+      "share": 0
+    },
+    "bracketed": {
+      "accents": false,
+      "close": "]",
+      "open": "[",
+      "share": 0
+    },
+    "expanded": {
+      "accents": true,
+      "close": "]",
+      "open": "[",
+      "share": 40
+    }
+  },
+  "PSEUDO_UPPER": "ÅƁÇÐÉƑĜĤÎĴĶĻṀÑÖÞǪŔŠŢÛṼŴẊÝŽ"
 }

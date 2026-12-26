@@ -4,6 +4,7 @@ use std::collections::BTreeSet;
 
 use super::scan::{Found, Read, after, bounded};
 use super::{Mismatch, Placeholder, PlaceholderKind};
+use crate::Span;
 
 /// Whether a placeholder that follows `character` would be part of a word,
 /// a time or a `::`, and so is none.
@@ -11,32 +12,42 @@ fn joins(character: char) -> bool {
     character.is_alphanumeric() || matches!(character, '_' | ':')
 }
 
+/// Where the placeholders of a Laravel message are, in their order: each
+/// from its colon to the end of its name.
+pub(crate) fn names(text: &str) -> impl Iterator<Item = Span> {
+    let mut before = None;
+    let mut characters = text.char_indices().peekable();
+    std::iter::from_fn(move || {
+        loop {
+            let (start, character) = characters.next()?;
+            let alone = !before.is_some_and(joins);
+            before = Some(character);
+            let starts = characters
+                .peek()
+                .is_some_and(|(_, next)| next.is_alphabetic() || *next == '_');
+            if character == ':' && alone && starts {
+                let mut end = after(start, 1);
+                while let Some((at, next)) =
+                    characters.next_if(|(_, next)| next.is_alphanumeric() || *next == '_')
+                {
+                    end = after(at, next.len_utf8());
+                    before = Some(next);
+                }
+                return Some(start..end);
+            }
+        }
+    })
+}
+
 /// The placeholders of a Laravel message.
 pub(super) fn read(text: &str) -> Read<Vec<Placeholder>> {
     bounded(text)?;
     let mut found = Found::default();
-    let mut before = None;
-    let mut characters = text.char_indices().peekable();
-    while let Some((start, character)) = characters.next() {
-        let alone = !before.is_some_and(joins);
-        before = Some(character);
-        let starts = characters
-            .peek()
-            .is_some_and(|(_, next)| next.is_alphabetic() || *next == '_');
-        if character != ':' || !alone || !starts {
-            continue;
-        }
-        let mut end = after(start, 1);
-        while let Some((at, next)) =
-            characters.next_if(|(_, next)| next.is_alphanumeric() || *next == '_')
-        {
-            end = after(at, next.len_utf8());
-            before = Some(next);
-        }
-        let written = text.get(after(start, 1)..end).unwrap_or_default();
+    for span in names(text) {
+        let written = text.get(after(span.start, 1)..span.end).unwrap_or_default();
         let (name, format) = cased(written);
         found.push(Placeholder {
-            span: start..end,
+            span,
             kind: PlaceholderKind::Named(name),
             format: format.to_owned(),
             conversion: None,
