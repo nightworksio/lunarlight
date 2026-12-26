@@ -6,7 +6,8 @@
 //! refused, and why; how long a request's connection is given to open once
 //! its name was looked up; where a request that carries a secret bound to
 //! hosts is sent and led; how a proxy's URL is reached, and whether who
-//! asks is told it; and the pins a list writes.
+//! asks is told it; the pins a list writes; and the ranges refused as
+//! internal.
 //!
 //! # The shapes
 //!
@@ -89,6 +90,10 @@
 //!   on, counted from 1, for every kind but `too_large`, a refusal of the
 //!   whole list. Whatever is refused, the refusal shows nothing of the
 //!   list.
+//! - `ranges/…`: `input` is `{}`. `expect` is `{ "ok": [<range>] }`: the
+//!   ranges whose addresses are refused as internal, each in CIDR
+//!   notation, IPv4's first and in the order of their addresses, with none
+//!   that a wider one holds.
 
 #[cfg(test)]
 mod runner {
@@ -99,6 +104,7 @@ mod runner {
     use std::sync::Mutex;
     use std::time::Duration;
 
+    use lunarlight_egress::outward::internal_ranges;
     use lunarlight_egress::{Egress, Hosts, Outward, Pin, Policy, Proxy, SpecialUse, Tunnels};
     use lunarlight_http::{Credential, Headers, Http, HttpError, Method, Request, Response};
     use lunarlight_secret::{Bound, Secret, SecretText};
@@ -236,6 +242,10 @@ mod runner {
     struct Listed {
         list: String,
     }
+
+    #[derive(Deserialize)]
+    #[serde(deny_unknown_fields)]
+    struct Nothing {}
 
     fn policy(judged: Judged) -> Policy {
         let outward = Outward::named(&judged.outward)
@@ -490,6 +500,12 @@ mod runner {
         }
     }
 
+    fn ranges(given: Json) -> Json {
+        let Nothing {} = serde_json::from_value(given).unwrap();
+        let ranges: Vec<String> = internal_ranges().iter().map(ToString::to_string).collect();
+        json!({ "ok": ranges })
+    }
+
     fn answer_case(case: &str, input: Json) -> Json {
         match case.split_once('/') {
             Some(("dial", _)) => dial(input),
@@ -499,6 +515,7 @@ mod runner {
             Some(("bound", _)) => bound(input),
             Some(("proxy", _)) => proxy(input),
             Some(("pins", _)) => pins(input),
+            Some(("ranges", _)) => ranges(input),
             _ => panic!("{case} is no kind of case egress answers"),
         }
     }
