@@ -1,0 +1,167 @@
+# Lunarlight — specification, the fuzz targets
+
+Part of [SPEC.md](../../SPEC.md), whose section 4 says how the targets
+are run and what counts as a finding. They are the workspace `fuzz/`, and
+this is what each of them holds:
+
+- `redact::Stream` against `Redactor::text` wherever the input is cut.
+- Every `statement` reader.
+- `webhook::verify` over every vendor of the catalogue in one target.
+- `webhook_id_token`: a token the target signed held by `openid`'s rules to
+  every rule, the screen with no key taking every token the check takes, and
+  one checked against another key of the same name refused.
+- `egress::outward::literal`.
+- `egress_tunnel`: any bytes read as a request for a `CONNECT` tunnel, every
+  tunnel read again from its head alone and judged without waiting, one to the
+  host's own address refused in any spelling, and every refusal answered with
+  its status and its sentence alone.
+- `unicode_graphemes`: the ends of any text's grapheme clusters rising to its
+  length, none between a CR and its LF, and a text cut where a cluster ends
+  read as its two parts are.
+- `ip_read`: any text read as an address and as a range, each written back and
+  read as itself, and every range around an address holding it.
+- `ident_phone`: any text read as a phone number under any plan of dialling,
+  every number within E.164's bound and read again as itself, and every
+  refusal by the kind its text calls for.
+- `lines_decode`: any bytes read as text with each of `lines`' choices, the
+  text the bytes in the encoding it names and each refusal at a byte within
+  them.
+- `csv_read`: any bytes read with each of `csv`'s choices, every table written
+  back and read as itself, its guards taken off.
+- `gitconfig_read`: any text read as a git config within its limits and a
+  small one, every setting reached again by its name, every include put in its
+  place and a remote's URL read for where it points.
+- `tar_read`: any bytes read as a tar archive within its limits and small
+  ones, every path below its directory and every bound held, and entries
+  written as an archive, read as themselves and, changed, as any bytes.
+- `gzip_read`: any bytes read as gzip within its limits and small ones, no
+  more read out than a bound gives, and a member packed from any bytes, read
+  as them and, changed, as any bytes.
+- `ical_read`: any bytes read as calendars within their limits, every
+  calendar, event and free/busy answer written back and read as itself, a
+  refusal on a line the bytes have, and a year's occurrences, alarms and busy
+  times each within their bounds and the window.
+- `chat_post`: any post written for each vendor, the request of every message
+  within the vendor's bounds, Discord and Matrix pinging exactly whom the post
+  names, one message where the target cuts to one, and a webhook's URL shown
+  by its origin alone, and any answer read.
+- `chat_inbox`: any bytes read as a delivery of Slack, Discord, Matrix and
+  Teams, each vouched for by a delivery the target signed and verified, a
+  token presented, or a token the Bot Framework's rules took, and refused as
+  `unvouched` where another service's delivery vouches for it.
+- `backoff_breaker`: a breaker read from any JSON a store holds and taken
+  through any run of admissions and settlings, written back as JSON that reads
+  as itself, and no trial let through while another's hold has not run out.
+- `cbor_read`: any bytes read as CTAP2's canonical CBOR, a refusal at a byte
+  within them, and what is read written again as the input byte for byte.
+- `units_read`: any text read as a size, a length of time and a rate, each
+  written back and read as itself, and each refusal by the kind its text calls
+  for.
+- Five of `markdown`: `parse` in every combination of its options, front
+  matter read and one field written back, `chat` over every kind of profile, a
+  text cut into parts that each fit, and HTML read into its four forms, the
+  flattened text the text wherever that is not refused.
+- Three of `json`: `parse` against `serde_json`, every edit read again, and
+  any text read as JSON-RPC requests and answers, each refusal answered to its
+  id and each request written again reading as itself.
+- Two of `xml`: `xml_parse`, any text read with each of its options as XML and
+  as HTML, every part where it says, a text and a value written again through
+  `Escape` reading as they said, and any text escaped reading back as itself,
+  and `xml_read`, the events end to end within the depth, an error given
+  again, `parse` of the same mind, and any element read whole.
+- Three of `messageformat`: `messageformat_parse`, both syntaxes read, checked
+  and written, `messageformat_plural_forms`, the `Plural-Forms` reader alone
+  and in a PO header, and `messageformat_placeholders`, every syntax, each
+  placeholder read back alone from its own bytes, and compared.
+- `locale_read` over every reader of `locale` and a name in any spelling read
+  by the system told.
+- Two of `http`: `http_challenge` over `WWW-Authenticate`, and `http_host`,
+  any text held to the host-name grammar and to the special-use names it ends
+  in.
+- Two of `yaml`: `yaml_read` within its bounds however its aliases multiply,
+  and `yaml_edit`, every `set` and `put` read again holding what it wrote with
+  every other value as it was.
+- `glob_match` against a matcher worked out from the definition, and what each
+  wildcard took exactly where the path matches, each in its place and in
+  order, written back by `fill` as the path itself.
+- `sse_feed` cut into chunks anywhere.
+- `socket_frames`: any bytes a server sends read as WebSocket frames the same
+  however they are cut, no message past its bound and nothing after a close or
+  a fault, and a frame written read back as itself.
+- `version_read`: its order is an order, a bump read from any title is read
+  again from it written back, and what any pattern takes out of any title is
+  runs of it.
+- `schedule_read`: an expression and a window read from any text, with their
+  instants and stretches, on zones whose clocks change.
+- `feed::read`.
+- `hls_read`: any playlist read, its addresses where they say, and every
+  rewrite read back.
+- Every key reader of `crypto` with its keys written back and read again.
+- Two of `signature`: the `Signature-Input` reader of RFC 9421, and the Cavage
+  draft's `Signature` header.
+- `oauth_read`: a token endpoint's answer, a device's codes, a polling's wait,
+  a revocation and a server's metadata from any status and body.
+- `codeowners_read`: a file as each forge reads it, and the owners of any
+  path.
+- `crawl_read`: any text read as a robots.txt within its bounds, every path
+  answered by a rule the file has, and any bytes read as a sitemap and written
+  back as its entries.
+- `jsonld_read`: any text read as a page within its bounds, every block and
+  node where the page and the options put it, any duration read written back
+  as itself, and any JSON written into a script found again as the one block
+  of its element.
+- `oci_reference`: an image reference, a digest and a platform read and
+  written back.
+- Three of `mail`: `mail_reply`, a server's replies however the bytes are cut,
+  and a delivery over a connection that sends them, which ends, says `QUIT`
+  last and writes no secret before TLS, `mail_address`, an address, a mailbox,
+  a message id and an attachment's name and type written so that each reads
+  back as itself, and `mail_vendors`, any answer of each provider with any
+  status.
+- Two of `gateway`: `gateway_discord` and `gateway_slack`, any frame, close
+  and time in any order against what a session promises, and the session
+  driven over sockets that receive them.
+- `activitypub_read`: any document another server sends.
+- `forge_read`: any answer to any of a forge's calls.
+- `forge_event`: any headers and body read as a forge's delivery within its
+  limits, a push listing no more commits than are read.
+- `config_edit`: a `.env`, an INI and a TOML file read back as themselves, a
+  value set read back with every other setting as it was, a TOML value renamed
+  and taken out, a region put and taken out, a marked file the caller's until
+  a byte of it changes, and any byte of any text read as where a TOML reader
+  refused it.
+- Two of `llm`: `llm_read`, any answer of each provider with any status,
+  anything a host's binding hands back or throws, and any decision of
+  TypeSafe's, an answer that meets its schema or its questions or a refusal of
+  what came back, and `llm_schema`, any JSON as a schema, written again as
+  itself, and any answer checked against one it took.
+- `translate_read`: any answer of each translation service with any status, a
+  translation of each text with its kept parts as written or a refusal of what
+  came back, and any answer to a glossary's request.
+- `schema_check`: any text read as a JSON Schema, refused only for what a
+  schema can be and at a place of it, any value held to one it took and found
+  off it at a keyword it has within the value's bytes, the same twice, and the
+  types read from it changing nothing compared with themselves.
+- `token_read`: a text nobody signed read against a ring of keys it cannot
+  sign with, and a token minted from any purpose, life, subject, nonce and
+  time read back as the same claims and hash.
+- `webpush_read`: any endpoint, subscription and push service's answer, and
+  the request of any message, held to what a push service takes.
+- `webauthn_read`: any authenticator data, attestation object, response,
+  ceremony, record and configuration read within bounds, and any registration
+  and sign-in made of them checked against a verifier that takes every
+  signature, by a relying party that takes every format too, a counter never
+  going down, and App Attest's configuration, stored key, attestation and
+  assertion, a key read back as itself, one attested of the id asked for and
+  one asserted with its counter gone up, and Android's key attestation's
+  configuration and chain, a key taken made for an app taken at a level taken.
+- `aws_read`: any answer of Secrets Manager read with its named values, a
+  secret's value never shown, any event read as a request of Lambda's payload
+  2.0, written again and read as itself, and any body written as a response
+  and read back.
+- `registry_read`: any answer of each registry to a package's versions, read
+  back or not, its branches and a namespace's listing, each request below the
+  API and what is found within its bounds.
+- `ci_read`: any workflow, action file, `uses:`, ID token held or answered,
+  and answer of GitHub Actions' results service, a token never shown by a
+  refusal.
