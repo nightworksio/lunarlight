@@ -274,7 +274,7 @@ impl Installation {
 
 /// An installation, as GitHub writes one.
 #[derive(Deserialize)]
-struct HubInstallation {
+pub(crate) struct HubInstallation {
     #[serde(deserialize_with = "number")]
     id: u64,
     app_id: Option<Counted>,
@@ -312,7 +312,7 @@ struct HubInstallations {
 }
 
 impl HubInstallation {
-    fn read(self) -> Result<Installation, Error> {
+    pub(crate) fn read(self) -> Result<Installation, Error> {
         let (account, enterprise) = match self.account.map(HubHolder::read).transpose()? {
             Some(Holder::Account(account)) => (Some(account), None),
             Some(Holder::Enterprise(enterprise)) => (None, Some(enterprise)),
