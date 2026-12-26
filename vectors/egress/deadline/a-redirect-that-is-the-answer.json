@@ -1,0 +1,30 @@
+{
+  "component": "egress",
+  "case": "deadline/a-redirect-that-is-the-answer",
+  "input": {
+    "url": "https://api.out-there/1",
+    "deadline": 5000,
+    "redirects": 0,
+    "lookup": 0,
+    "answers": [
+      {
+        "after": 1000,
+        "location": "https://api.out-there/2"
+      }
+    ],
+    "names": {
+      "api.out-there": [
+        "192.88.99.10"
+      ],
+      "cdn.out-there": [
+        "2000::7"
+      ]
+    }
+  },
+  "expect": {
+    "ok": {
+      "status": 302,
+      "sent": 1
+    }
+  }
+}
