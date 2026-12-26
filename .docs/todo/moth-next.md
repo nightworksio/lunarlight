@@ -58,14 +58,14 @@ write. What is missing is refused as the application starts.
       whom (RFC 9111), carries an entity tag made from its body or given, and
       a conditional request is answered `304` or `412` (RFC 9110). An answer
       to someone signed in is private unless it says otherwise.
-- [ ] **P10.50 Compressed answers.** (M) `gzip` writes as well as reads. A
+- [x] **P10.50 Compressed answers.** (M) `gzip` writes as well as reads. A
       host that has no compression of its own compresses by `Accept-Encoding`
       (RFC 9110), above a size, never an answer that is compressed already,
       and never one that holds a secret beside what a client sent.
-      The kit has its half: `gzip` writes, whole or in pieces, and `http`'s
-      `coding` chooses by `Accept-Encoding` and writes `Vary` and the weak
-      `ETag`. Left is Moth's: when an answer is packed, above which size, of
-      which media types, and never one that holds a secret.
+      `gzip` writes, whole or in pieces, and `http`'s `coding` chooses and
+      writes `Vary` and the weak `ETag`. `moth`'s `Compression` packs what is
+      sure to hold no client's secret, a handler says otherwise with
+      `Packed`, and a host whose platform packs says `Runs::packs`.
 - [x] **P10.51 Limits a client can see.** (S) A limited route names what is
       left and when it is whole again, in the `RateLimit` fields of the IETF
       draft, whose version is named in one place.
