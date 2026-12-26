@@ -22,6 +22,7 @@ import {
     members,
     text,
     textIn,
+    within,
 } from './read.ts';
 
 /** A repository's custom properties, each with its values, in the order of their names. */
@@ -106,10 +107,10 @@ export function propertiesOf(found: Members): Properties | undefined {
         return undefined;
     }
     if (node.kind !== 'object') {
-        throw malformed();
+        throw malformed(node);
     }
     const set: (readonly [string, readonly string[]])[] = [];
-    for (const value of node.children) {
+    for (const value of within(node)) {
         if (value.kind === 'null') {
             continue;
         }

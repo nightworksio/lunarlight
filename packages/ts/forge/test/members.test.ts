@@ -4,8 +4,10 @@
 // crate reads one into a `serde_json::Value`, keeps the last of a member written twice.
 import { expect, test } from 'vitest';
 
-import { Commit, Issue, Requiring } from '../src/index.ts';
-import { lastIn, members, root } from '../src/read.ts';
+import { Commit, ForgeError, Issue, Requiring } from '../src/index.ts';
+import { hubInfo } from '../src/info.ts';
+import { permissions } from '../src/permissions.ts';
+import { items, lastIn, maybeFlag, members, root, textIn } from '../src/read.ts';
 import { kindOf } from './thrown.ts';
 
 /** An issue as GitHub writes one, with `more` written after what it says. */
@@ -24,6 +26,54 @@ test('a member that is read is refused written twice, and one that is not is pas
     expect(found.get('c')).toBeUndefined();
     expect(kindOf(() => found.get('a'))).toBe('malformed');
     expect(kindOf(() => members(root('[]')))).toBe('malformed');
+});
+
+/** The member a refusal of `read` says did not read, and what its message says. */
+function detailOf(read: () => unknown): string | undefined {
+    try {
+        read();
+    } catch (error) {
+        if (error instanceof ForgeError) {
+            const { detail } = error;
+            const said = detail === undefined ? '' : `: \`${detail}\` did not read`;
+            expect(error.message).toBe(`${new ForgeError('malformed').message}${said}`);
+            return detail;
+        }
+    }
+    throw new Error('the answer was read');
+}
+
+test('a refusal names the member that did not read, and never what the answer holds', () => {
+    const read = (written: string) => () => Issue.one('github', written);
+    const plain = issue();
+    expect(detailOf(read(plain.replace('"title":"t",', '')))).toBe('title');
+    expect(detailOf(read(plain.replace('"title":"t"', '"title":null')))).toBe('title');
+    expect(detailOf(read(plain.replace('"title":"t"', '"title":["s3cret"]')))).toBe('title');
+    expect(detailOf(read(plain.replace('"number":1', '"number":-1')))).toBe('number');
+    expect(detailOf(read(issue(',"title":"u"')))).toBe('title');
+    expect(detailOf(read(issue(',"user":"s3cret"')))).toBe('user');
+    expect(detailOf(read(issue(',"user":{}')))).toBe('login');
+    expect(detailOf(read(issue(',"labels":"s3cret"')))).toBe('labels');
+    expect(detailOf(read(issue(',"labels":["s3cret"]')))).toBe('labels');
+    expect(detailOf(read(issue(',"labels":[{"name":7}]')))).toBe('name');
+    // No one member is at fault, or the answer is no JSON.
+    expect(detailOf(read('["s3cret"]'))).toBeUndefined();
+    expect(detailOf(read('{'))).toBeUndefined();
+    expect(detailOf(() => items(root('[1]')).map(textIn))).toBeUndefined();
+    // What one says is read after it is.
+    expect(detailOf(read(plain.replace('2026-01-01T00:00:00Z', 'then')))).toBeUndefined();
+});
+
+test('a value of a map is named by the member the map is, as its own key is the answer s', () => {
+    const properties = (set: string) => () =>
+        hubInfo('github', root(`{"full_name":"acme/app","custom_properties":${set}}`));
+    expect(detailOf(properties('{"s3cret":7}'))).toBe('custom_properties');
+    expect(detailOf(properties('{"s3cret":[7]}'))).toBe('custom_properties');
+    expect(detailOf(properties('7'))).toBe('custom_properties');
+    const granted = (set: string) => () => permissions(members(root(`{"permissions":${set}}`)));
+    expect(detailOf(granted('{"s3cret":7}'))).toBe('permissions');
+    expect(detailOf(granted('null'))).toBe('permissions');
+    expect(detailOf(() => maybeFlag(members(root('{"on":1}')), 'on'))).toBe('on');
 });
 
 test("the account GitHub matched a commit's author to is read whole, its kind too", () => {
