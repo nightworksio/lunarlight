@@ -438,7 +438,7 @@ jobs:
     needs: kit
     if: ${{ contains(format(' {0} ', inputs.tiers), ' test ') }}
     runs-on: ubuntu-latest
-    timeout-minutes: 20
+    timeout-minutes: 40
     outputs:
       outcome: ${{ steps.verdict.outputs.outcome }}
       failed: ${{ steps.verdict.outputs.failed }}
@@ -701,7 +701,9 @@ jobs:
     needs: [kit, bases]
     if: ${{ contains(format(' {0} ', inputs.tiers), ' vectors ') }}
     runs-on: ubuntu-latest
-    timeout-minutes: 20
+    # A push asks every implementation, which takes the workspace seventeen
+    # minutes, where a pull request asks those its change reaches.
+    timeout-minutes: 45
     outputs:
       outcome: ${{ steps.verdict.outputs.outcome }}
       failed: ${{ steps.verdict.outputs.failed }}
