@@ -23,6 +23,7 @@
   },
   "expect": {
     "ok": {
+      "annotations": "{\"placed\":[{\"path\":\"src/a b.rs\",\"line\":1,\"column\":2,\"level\":\"warning\",\"title\":\"doctor: A\",\"message\":\"what\\nmeans\\ntodo\"}],\"unplaced\":[]}",
       "code_quality": "[{\"description\":\"what\\nmeans\\ntodo\",\"check_name\":\"a\",\"fingerprint\":\"c134435478e171cf24512c1279ab821c18594ab2355bd6f89d5d412d2570171a\",\"severity\":\"minor\",\"location\":{\"path\":\"src/a b.rs\",\"lines\":{\"begin\":1}}}]",
       "github": "::warning title=doctor%3A A,file=src/a b.rs,line=1,col=2::what%0Ameans%0Atodo\n",
       "json": "{\"version\":1,\"name\":\"doctor\",\"status\":\"warn\",\"checks\":[{\"id\":\"a\",\"title\":\"A\",\"status\":\"warn\",\"what\":\"what\",\"means\":\"means\",\"todo\":\"todo\",\"location\":{\"file\":\"src/a b.rs\",\"line\":1,\"column\":2},\"evidence\":[]}]}",
