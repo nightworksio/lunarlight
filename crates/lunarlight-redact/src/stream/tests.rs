@@ -261,6 +261,64 @@ fn a_private_key_is_named_by_the_line_it_begins_on() {
     }
 }
 
+/// Where a key begins and the next line is none of its own, a value of
+/// another name on that line still takes the name off the marker.
+#[test]
+fn a_name_is_not_settled_by_a_key_whose_next_line_is_still_to_come() {
+    let redactor = named(&[("A", "a\nb"), ("B", "b"), ("C", "c\nd")])
+        .build()
+        .unwrap();
+    let begin = joined("-----BEGIN PRIV<>ATE KEY-----");
+    let after = "\nq".repeat(30);
+    for (text, expected) in [
+        (format!("{begin}a\nb x{after}"), "[REDACTED] x"),
+        (format!("{begin}c\nd x{after}"), "[REDACTED:C] x"),
+    ] {
+        assert_eq!(cut_anywhere(&redactor, &text), format!("{expected}{after}"));
+    }
+}
+
+/// A key's body may begin right after a marker, or after a known value that
+/// is one when the text is read again, and its end on a line after it.
+#[test]
+fn a_body_right_after_a_marker_is_held_until_its_end_may_have_come() {
+    let redactor = Redactor::builder()
+        .known(known(&["x-", "cd", "\n~"]))
+        .build()
+        .unwrap();
+    let body = "QUJD".repeat(16);
+    let end = joined("-----END PRIV<>ATE KEY-----");
+    let after = "\nq".repeat(60);
+    for (text, expected) in [
+        (
+            format!("ok\n[REDACTED]{body}\n{end}"),
+            "ok\n[REDACTED][REDACTED]",
+        ),
+        (format!("ok\nx-{body}\n{end}"), "ok\n[REDACTED][REDACTED]"),
+        (
+            format!("ok\nx-x-cd{body} \n{end}"),
+            "ok\n[REDACTED][REDACTED][REDACTED][REDACTED]",
+        ),
+        (format!("ok\n~{body}\n{end}"), "ok[REDACTED][REDACTED]"),
+        // The end of one key, and a body of the next right after it.
+        (
+            format!("{body}\nb\n{end}[REDACTED]{body}\n{end}"),
+            "[REDACTED][REDACTED][REDACTED]",
+        ),
+        (
+            format!("ok\nx-{body}\nno end"),
+            "ok\n[REDACTED]BODY\nno end",
+        ),
+    ] {
+        let expected = expected.replace("BODY", &body);
+        assert_eq!(
+            cut_anywhere(&redactor, &format!("{text}{after}")),
+            format!("{expected}{after}"),
+            "{text:?}"
+        );
+    }
+}
+
 /// A line too long to be read holds more than a name could say, whichever
 /// piece it came in.
 #[test]

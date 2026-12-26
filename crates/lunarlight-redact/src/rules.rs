@@ -545,22 +545,75 @@ impl Rules {
     /// start of a line: before the lines of a key's body that an end in a
     /// line still to come could run back over. The lines of a key that was
     /// open before `text`, as `carried` says, are none of those.
-    pub(crate) fn held_back(&self, text: &[u8], until: usize, carried: Option<&Carried>) -> usize {
+    ///
+    /// A body may begin right after a marker, or after a known value that is
+    /// one once the text is read again, and not at the start of a word. What
+    /// is `covered` of the front of `text` is one that was written already.
+    /// Where an end comes before it on its line, the lines that end runs back
+    /// over are held with it, as many as one end runs back over in all.
+    pub(crate) fn held_back(
+        &self,
+        text: &[u8],
+        covered: usize,
+        until: usize,
+        carried: Option<&Carried>,
+    ) -> usize {
         if !self.shapes.iter().any(Shape::is_block) {
             return until;
         }
         let open = carried.and_then(|carried| carried.open);
         let floor = self.after_key(text.get(..until).unwrap_or_default(), open);
-        let body = |line: Range<usize>| {
-            self.key_lines
-                .may_be_body(text.get(line).unwrap_or_default())
+        let mut left = RUN;
+        let mut body = |line: Range<usize>| {
+            left = left.checked_sub(1)?;
+            let read = |from: usize| {
+                let word = self
+                    .key_lines
+                    .may_be_body(text.get(from..line.end).unwrap_or_default())?;
+                let past = from.saturating_sub(line.start);
+                Some(past.saturating_add(word.start)..past.saturating_add(word.end))
+            };
+            read(line.start).or_else(|| read(self.body_after(text, covered, &line)))
         };
-        run_start(text, floor, until, body).map_or(until, |start| {
+        let mut to = until;
+        while let Some(start) = run_start(text, floor, to, &mut body) {
             // The line it is in is let go of whole.
-            text.get(..start)
-                .and_then(|before| before.iter().rposition(|byte| breaks(*byte)))
-                .map_or(0, |end| end.saturating_add(1))
-        })
+            let before = text.get(..start).unwrap_or_default();
+            to = scan::back(before, |byte| !breaks(byte));
+            let ended = before
+                .get(to..)
+                .and_then(|line| self.key_lines.first_end(line));
+            if ended.is_none() {
+                break;
+            }
+        }
+        to
+    }
+
+    /// The first place in `line` of `text` that a marker or a known value
+    /// ends at and that a line of a key's body may begin at, or where nothing
+    /// of the line is left. What is after a later one is of that body too, so
+    /// the first is halved to. One that begins on a line before is no longer
+    /// than is held back.
+    fn body_after(&self, text: &[u8], covered: usize, line: &Range<usize>) -> usize {
+        let from = line.start.saturating_sub(self.reach());
+        let piece = text.get(from..line.end).unwrap_or_default();
+        let mut ends: Vec<usize> = self
+            .exact
+            .try_find_overlapping_iter(piece)
+            .into_iter()
+            .flatten()
+            .filter_map(|found| self.found(piece, found.pattern().as_usize(), found.range()))
+            .map(|range| from.saturating_add(range.end))
+            .chain([covered])
+            .map(|end| end.max(line.start))
+            .collect();
+        ends.sort_unstable();
+        let first = ends.partition_point(|at| {
+            let rest = text.get(*at..line.end).unwrap_or_default();
+            self.key_lines.may_be_body(rest).is_none() && count(rest) > 0
+        });
+        ends.get(first).copied().unwrap_or(line.end)
     }
 
     /// Where the lines of `text` that are of the key that is `open` before it
@@ -922,7 +975,7 @@ fn run_start(
     text: &[u8],
     floor: usize,
     at: usize,
-    body: impl Fn(Range<usize>) -> Option<Range<usize>>,
+    mut body: impl FnMut(Range<usize>) -> Option<Range<usize>>,
 ) -> Option<usize> {
     let mut at = at;
     let mut start = None;

@@ -167,6 +167,11 @@ impl Marked {
             part,
         } in spans
         {
+            // What follows the last break of a text is a line of nothing.
+            // Whether the key goes on there is said by what comes after it.
+            if joins && range.is_empty() {
+                continue;
+            }
             let taken = order != MARKER;
             let starts = range.start > marked.covered || (range.start == marked.covered && !joins);
             if marked.marks.is_empty() && starts {

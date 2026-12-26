@@ -242,13 +242,27 @@ fn an_end_with_no_beginning_runs_back_over_the_body_above_it() {
 fn a_stream_holds_back_the_lines_of_a_body_an_end_could_run_back_over() {
     let standard = rules(&[], Shape::standard().unwrap());
     let full = "QUJD".repeat(16);
-    let held = |text: &str| standard.held_back(text.as_bytes(), text.len(), None);
+    let held = |text: &str| standard.held_back(text.as_bytes(), 0, text.len(), None);
     assert_eq!(held(&format!("a b\n{full}\n{full}\nQUI=\n")), 4);
     assert_eq!(held(&format!("a b\n{full}\n")), 4);
     assert_eq!(held("a b\nQUI=\n"), 9);
     assert_eq!(held(&format!("a b\nQUI=\n{full}\n")), 9);
+    assert_eq!(held(&format!("a b\n{full}\nQUI=\n{full}\n")), 74);
     assert_eq!(held(&format!("1 w {full}\n")), 0);
     assert_eq!(held(&format!("{full}\n").repeat(RUN + 1)), full.len() + 1);
+    // What is right after a marker may be of a body, and right after what one
+    // written already stands for. The lines an end before it runs back over
+    // are held with it, and no more of them than one end takes.
+    assert_eq!(held(&format!("a b\n-[X]{full}\n")), 4);
+    assert_eq!(held(&format!("a b\n[X]-{full}\n")), 73);
+    assert_eq!(held(&format!("a b\n[X]{full} -\n")), 74);
+    let text = format!("-{full}\n");
+    assert_eq!(standard.held_back(text.as_bytes(), 1, text.len(), None), 0);
+    let end = joined("-----END PRIV<>ATE KEY-----");
+    let ended = format!("{end}[X]{full}\n");
+    assert_eq!(held(&format!("a b\n{full}\nQUI=\n{ended}")), 4);
+    assert_eq!(held(&format!("a b\n{full}\nQUI=\n-[X]{full}\n")), 74);
+    assert_eq!(held(&ended.repeat(RUN + 1)), ended.len());
     // The lines of a key that is open are its own, and the line that is not
     // one of them may be of another.
     let open = Carried {
@@ -257,17 +271,23 @@ fn a_stream_holds_back_the_lines_of_a_body_an_end_could_run_back_over() {
     };
     let text = format!("{full}\n{full}\n1 {full}\n{full}\n");
     assert_eq!(
-        standard.held_back(text.as_bytes(), text.len(), Some(&open)),
+        standard.held_back(text.as_bytes(), 0, text.len(), Some(&open)),
         130
     );
     let text = format!("{full}\n{full}\n");
-    assert_eq!(standard.held_back(text.as_bytes(), 130, Some(&open)), 130);
     assert_eq!(
-        standard.held_back(text.as_bytes(), 130, Some(&Carried::default())),
+        standard.held_back(text.as_bytes(), 0, 130, Some(&open)),
+        130
+    );
+    assert_eq!(
+        standard.held_back(text.as_bytes(), 0, 130, Some(&Carried::default())),
         0
     );
     let none = rules(&[], Vec::new());
-    assert_eq!(none.held_back(format!("{full}\n").as_bytes(), 65, None), 65);
+    assert_eq!(
+        none.held_back(format!("{full}\n").as_bytes(), 0, 65, None),
+        65
+    );
 }
 
 /// Writing the marker in place of each range taken, in the text as it was

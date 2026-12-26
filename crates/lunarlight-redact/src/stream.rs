@@ -184,7 +184,9 @@ impl Stream {
             _ => {
                 // A line too long to read is not read for a key either.
                 let carried = (!self.overlong).then_some(&self.carried);
-                let to = self.rules.held_back(&self.held, until, carried);
+                let to = self
+                    .rules
+                    .held_back(&self.held, self.covered, until, carried);
                 self.hold = Some((until, to));
                 to
             }
