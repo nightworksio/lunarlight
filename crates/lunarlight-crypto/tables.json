@@ -55,5 +55,6 @@
     "first_second": -62167219200,
     "last_second": 253402300799,
     "most_common_name": 64
-  }
+  },
+  "X509_MOST_NAMES": 1024
 }

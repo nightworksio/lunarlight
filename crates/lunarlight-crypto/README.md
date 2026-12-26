@@ -95,12 +95,18 @@ What is here:
   moment the caller's clock gives: each authority one by its
   constraints, each link signed under an algorithm the caller accepts
   (RSA over SHA-1 only where it says so), and a critical extension not
-  understood refused. A JWS that carries its key's certificates in
+  understood refused, each certificate bearing only names the
+  authorities above it may vouch for by their name constraints
+  (`x509::NameConstraints`). A JWS that carries its key's certificates in
   `x5c` is checked by them (`jws::Compact::verify_chained`). A
   certificate is made there too, signed through `Signer` by its own
   key for the names and the addresses a server is reached by
   (`x509::SelfSigned`), for a party that pins it rather than trusting
   a root.
+  A leaf is issued under an authority the caller holds
+  (`x509::Authority`), refused where a name is outside its constraints.
+  A certificate's own names are read each by its kind
+  (`x509::AlternativeName`), and one not read refuses them all.
 - `KeyError` and `CryptoError`, why a key cannot be read and why a
   port could not do what it was asked. A key error is a crypto error
   too, so that a key read and used in one step answers one error.

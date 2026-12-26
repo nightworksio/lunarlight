@@ -31,9 +31,9 @@
 //! 1. It holds at least one certificate, the key's own first, and at most
 //!    [`MOST_CHAIN`].
 //! 2. No certificate marks critical an extension that is not understood
-//!    here. Name, policy and any-policy constraints are read by no one
-//!    here, so a certificate that marks one critical is refused rather
-//!    than read as though it were met.
+//!    here. Policy and any-policy constraints are read by no one here, so
+//!    a certificate that marks one critical is refused rather than read as
+//!    though it were met.
 //! 3. Each certificate holds at the moment of checking, but the key's own
 //!    where the caller sets its dates aside: a phone writes the dates of
 //!    its key's certificate, and no authority vouched for them.
@@ -45,6 +45,13 @@
 //!    whether it is a certificate the root issued or an issue of the root
 //!    itself. The key's own certificate is never its own anchor: one that
 //!    has a root's name and key is that root, and vouches for no key.
+//! 6. Each certificate bears only names the authorities above it, that root
+//!    among them, may vouch for, as [`NameConstraints`] says, marked
+//!    critical or not. A certificate issued under its own name, an
+//!    authority's own next one, is not held to them unless it is the key's
+//!    own (RFC 5280, section 6.1.4). Names are asked last, so only what a
+//!    root vouches for costs a comparison, and where several roots signed
+//!    the last certificate, one whose constraints are met is enough.
 //!
 //! The roots are held to no dates. A root is a trust anchor the caller
 //! chose, a name and a key, and not a certificate the chain relies on for
@@ -53,6 +60,11 @@
 //!
 //! Nothing here asks anybody anything: no revocation list is fetched, and
 //! the roots are the caller's.
+//!
+//! The names a certificate is made out to beside its subject are read by
+//! [`Certificate::alternative_names`], each by its kind, and one that is
+//! not written as its kind is refuses them all: a name passed over in
+//! silence is a name nobody was told of.
 //!
 //! A certificate is made here too: [`SelfSigned`], signed through the
 //! [`Signer`](crate::Signer) port by its own key, for the names and the
@@ -65,8 +77,10 @@
 //! [`Digest::of`](crate::Digest::of) its [`Certificate::der`]: not by that
 //! of its key, which is as long and a different value, and which would
 //! survive a replacement nobody was told about.
-
-use std::fmt;
+//!
+//! An [`Authority`] the caller holds issues what a [`SelfSigned`] asks for
+//! too, signed by its own key in place of the certificate's, and refuses a
+//! name its constraints do not let it vouch for before anything is signed.
 
 use jiff::Timestamp;
 use jiff::civil::{Date, Time};
@@ -75,13 +89,21 @@ use crate::algorithm::{Algorithm, Curve, KeyKind};
 use crate::der::{self, Reader, Tag};
 use crate::public::PublicKey;
 
+mod authority;
 mod chain;
+mod constraints;
+mod error;
 mod made;
+mod names;
 
+pub use authority::Authority;
 pub use chain::{ACCEPTED, Check};
+pub use constraints::NameConstraints;
+pub use error::{ChainError, X509Error};
 pub use made::{
     FIRST_SECOND, LAST_SECOND, MOST_COMMON_NAME, MadeError, Named, Purpose, SelfSigned,
 };
+pub use names::{AlternativeName, MOST_NAMES};
 
 /// The most bytes a certificate is read from: room for one that carries
 /// the longest ML-DSA key and is signed by another, near 7.5 KiB, twice.
@@ -104,18 +126,21 @@ const EPOCH: Date = jiff::civil::date(1970, 1, 1);
 const BASIC_CONSTRAINTS: &str = "2.5.29.19";
 const KEY_USAGE: &str = "2.5.29.15";
 const EXTENDED_KEY_USAGE: &str = "2.5.29.37";
+const SUBJECT_ALT_NAME: &str = "2.5.29.17";
+const NAME_CONSTRAINTS: &str = "2.5.29.30";
+const SUBJECT_KEY_IDENTIFIER: &str = "2.5.29.14";
 
 /// The extensions a certificate may mark critical: those read here, the
-/// subject's other names, which a format that reads them holds a
-/// certificate to, the policies, which nothing is asked of, and the
-/// identifiers of the keys, which only help find an issuer.
-const UNDERSTOOD: [&str; 7] = [
+/// policies, which nothing is asked of, and the identifiers of the keys,
+/// which only help find an issuer.
+const UNDERSTOOD: [&str; 8] = [
     BASIC_CONSTRAINTS,
     KEY_USAGE,
     EXTENDED_KEY_USAGE,
-    "2.5.29.17",
+    SUBJECT_ALT_NAME,
+    NAME_CONSTRAINTS,
     "2.5.29.32",
-    "2.5.29.14",
+    SUBJECT_KEY_IDENTIFIER,
     "2.5.29.35",
 ];
 
@@ -143,138 +168,6 @@ pub enum Reading {
     /// [`X509Error::NullParameters`].
     Strict,
 }
-
-/// Why a certificate is not read.
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
-#[non_exhaustive]
-pub enum X509Error {
-    /// It is longer than [`MOST_CERTIFICATE_BYTES`], or carries more than
-    /// [`MOST_PARTS`] extensions or attributes of a name.
-    TooLarge,
-    /// It is not one certificate in DER with nothing after it: a part is
-    /// missing, of another type or not in DER's one spelling, a version
-    /// other than 1 or 3, a serial number that is zero or longer than 20
-    /// bytes, an algorithm named one way outside and another inside,
-    /// a date that is no date, an extension twice, or one read here that is
-    /// not written as RFC 5280 writes it.
-    Malformed,
-    /// Its key is not one [`PublicKey`] reads.
-    UnreadableKey,
-    /// Read strictly, its serial number is negative, which RFC 5280 has an
-    /// authority never write.
-    NegativeSerial,
-    /// Read strictly, it names ECDSA with a `NULL` parameter, which RFC
-    /// 5758 has a writer leave out.
-    NullParameters,
-}
-
-impl X509Error {
-    /// The refusal's name, in `snake_case`: the same in every language,
-    /// whatever the message is worded as.
-    #[must_use]
-    pub const fn kind(self) -> &'static str {
-        match self {
-            Self::TooLarge => "too_large",
-            Self::Malformed => "malformed",
-            Self::UnreadableKey => "unreadable_key",
-            Self::NegativeSerial => "negative_serial",
-            Self::NullParameters => "null_parameters",
-        }
-    }
-}
-
-impl fmt::Display for X509Error {
-    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
-        f.write_str(match self {
-            Self::TooLarge => "the certificate is larger than a certificate is read from",
-            Self::Malformed => "the bytes are not one X.509 certificate in DER",
-            Self::UnreadableKey => "the certificate's key is not one that is read here",
-            Self::NegativeSerial => {
-                "the certificate's serial number is negative, which a strict reading refuses"
-            }
-            Self::NullParameters => {
-                "the certificate names ECDSA with a NULL parameter, which a strict reading refuses"
-            }
-        })
-    }
-}
-
-impl std::error::Error for X509Error {}
-
-/// Why a chain does not vouch for its key, by the first rule it breaks.
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
-#[non_exhaustive]
-pub enum ChainError {
-    /// It holds no certificate.
-    Empty,
-    /// It holds more than [`MOST_CHAIN`] certificates.
-    TooLong,
-    /// A certificate marks critical an extension that is not understood.
-    CriticalExtension,
-    /// A certificate does not hold at the moment of checking.
-    OutOfDate,
-    /// A certificate is not issued under the name of the next one.
-    Unlinked,
-    /// A certificate that signed another is not an authority, or may not
-    /// sign certificates.
-    NotAnAuthority,
-    /// An authority signed below more authorities than its path allows.
-    PathTooLong,
-    /// A certificate is signed under an algorithm that is not accepted, or
-    /// that does not fit its issuer's key.
-    UnacceptedAlgorithm,
-    /// A certificate's signature is not its issuer's.
-    Unsigned,
-    /// The last certificate is signed by none of the roots.
-    NoRoot,
-}
-
-impl ChainError {
-    /// The refusal's name, in `snake_case`: the same in every language,
-    /// whatever the message is worded as.
-    #[must_use]
-    pub const fn kind(self) -> &'static str {
-        match self {
-            Self::Empty => "empty",
-            Self::TooLong => "too_long",
-            Self::CriticalExtension => "critical_extension",
-            Self::OutOfDate => "out_of_date",
-            Self::Unlinked => "unlinked",
-            Self::NotAnAuthority => "not_an_authority",
-            Self::PathTooLong => "path_too_long",
-            Self::UnacceptedAlgorithm => "unaccepted_algorithm",
-            Self::Unsigned => "unsigned",
-            Self::NoRoot => "no_root",
-        }
-    }
-}
-
-impl fmt::Display for ChainError {
-    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
-        f.write_str(match self {
-            Self::Empty => "the chain holds no certificate",
-            Self::TooLong => "the chain holds more certificates than a chain is read with",
-            Self::CriticalExtension => {
-                "a certificate of the chain marks critical an extension that is not understood"
-            }
-            Self::OutOfDate => "a certificate of the chain does not hold at this moment",
-            Self::Unlinked => "a certificate of the chain is not issued by the next one",
-            Self::NotAnAuthority => {
-                "a certificate of the chain signed another without being an authority that may"
-            }
-            Self::PathTooLong => {
-                "an authority of the chain signed below more authorities than it allows"
-            }
-            Self::UnacceptedAlgorithm => {
-                "a certificate of the chain is signed under an algorithm that is not accepted"
-            }
-            Self::Unsigned => "a certificate of the chain is not signed by its issuer",
-            Self::NoRoot => "the chain does not end in a certificate one of the roots signed",
-        })
-    }
-}
-
-impl std::error::Error for ChainError {}
 
 /// What a certificate's signature algorithm names: the scheme and its
 /// hash, which with the issuer's key is an [`Algorithm`].
@@ -369,6 +262,8 @@ impl Signed {
 pub struct Name {
     der: Vec<u8>,
     attributes: Vec<Attribute>,
+    /// How many of the attributes each relative name holds, in its order.
+    sizes: Vec<usize>,
 }
 
 impl Name {
@@ -399,10 +294,24 @@ impl Name {
         self.attributes.is_empty()
     }
 
+    /// The attributes of each relative name, in the order they are written.
+    fn relative(&self) -> Vec<&[Attribute]> {
+        let mut rest = self.attributes.as_slice();
+        self.sizes
+            .iter()
+            .filter_map(|size| {
+                let (set, after) = rest.split_at_checked(*size)?;
+                rest = after;
+                Some(set)
+            })
+            .collect()
+    }
+
     /// The name whose `SEQUENCE` has the content `content`, and the whole
     /// encoding `der`.
     fn read(der: &[u8], content: &[u8]) -> Option<Self> {
-        let mut attributes = Vec::new();
+        let mut attributes: Vec<Attribute> = Vec::new();
+        let mut sizes = Vec::new();
         let mut names = Reader::new(content);
         while !names.is_empty() {
             let mut set = Reader::new(names.element(Tag::SET)?);
@@ -410,6 +319,7 @@ impl Name {
             if set.is_empty() {
                 return None;
             }
+            let before = attributes.len();
             while !set.is_empty() {
                 let mut pair = Reader::new(set.element(Tag::SEQUENCE)?);
                 let oid = dotted(pair.element(Tag::OID)?)?;
@@ -421,10 +331,12 @@ impl Name {
                     value: value.content().to_vec(),
                 });
             }
+            sizes.push(attributes.len().saturating_sub(before));
         }
         Some(Self {
             der: der.to_vec(),
             attributes,
+            sizes,
         })
     }
 }
@@ -737,6 +649,35 @@ impl Certificate {
     #[must_use]
     pub fn purposes(&self) -> Option<&[String]> {
         self.purposes.as_deref()
+    }
+
+    /// The names its subject alternative name extension makes it out to,
+    /// each by its kind, in the order it writes them, and none where it
+    /// carries no such extension.
+    ///
+    /// They are read when they are asked for, as a certificate whose names
+    /// nobody asks for is one an authenticator may have written them
+    /// wrongly in.
+    ///
+    /// # Errors
+    ///
+    /// Those of [`AlternativeName::list`]: one name that is not written as
+    /// its kind is refuses them all.
+    pub fn alternative_names(&self) -> Result<Vec<AlternativeName>, X509Error> {
+        self.extension(SUBJECT_ALT_NAME)
+            .map_or_else(|| Ok(Vec::new()), |held| AlternativeName::list(&held.value))
+    }
+
+    /// What names it lets the certificates below it bear, where it
+    /// constrains them.
+    ///
+    /// # Errors
+    ///
+    /// Those of [`NameConstraints::read`].
+    pub fn name_constraints(&self) -> Result<Option<NameConstraints>, X509Error> {
+        self.extension(NAME_CONSTRAINTS)
+            .map(|held| NameConstraints::read(&held.value))
+            .transpose()
     }
 
     /// The algorithm a certificate signed by `key` is signed under, where

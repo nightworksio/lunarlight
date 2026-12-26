@@ -3,6 +3,7 @@
 
 use jiff::Timestamp;
 
+use super::constraints::constrained;
 use super::{Certificate, ChainError, MOST_CHAIN};
 use crate::algorithm::{Algorithm, KeyKind};
 use crate::port::Verifier;
@@ -160,6 +161,7 @@ impl<'a> Check<'a> {
             lower.signed_by(&upper.key, verifier, self.accepted).await?;
         }
         let own = chain.len() == 1;
+        let mut refused = ChainError::NoRoot;
         for root in self.roots {
             let itself = own && last.subject.der == root.subject.der && last.key == root.key;
             let named = last.issuer.der == root.subject.der && !itself;
@@ -170,9 +172,13 @@ impl<'a> Check<'a> {
                     .await
                     .is_ok()
             {
-                return Ok(());
+                match constrained(chain, root) {
+                    Ok(()) => return Ok(()),
+                    // Another issue of the root may constrain nothing.
+                    Err(outside) => refused = outside,
+                }
             }
         }
-        Err(ChainError::NoRoot)
+        Err(refused)
     }
 }

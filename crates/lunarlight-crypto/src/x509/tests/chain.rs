@@ -217,9 +217,7 @@ fn a_certificate_carrying_a_critical_extension_nothing_here_reads_is_refused() {
 #[test]
 fn a_certificate_marking_a_constraint_nothing_here_holds_to_critical_is_refused() {
     let root = Authority::root("root", 1);
-    let subtree = sequence(&[&tlv(0x82, b"example.com")]);
     let constraints = [
-        ("2.5.29.30", sequence(&[&tlv(0xa0, &subtree)])),
         ("2.5.29.36", sequence(&[&tlv(0x80, &[0])])),
         ("2.5.29.54", tlv(0x02, &[0])),
     ];

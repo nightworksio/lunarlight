@@ -41,6 +41,7 @@ const KEY_USAGE: &[u8] = &[0x55, 0x1d, 0x0f];
 const EXTENDED_KEY_USAGE: &[u8] = &[0x55, 0x1d, 0x25];
 const SUBJECT_ALT_NAME: &[u8] = &[0x55, 0x1d, 0x11];
 const SUBJECT_KEY_IDENTIFIER: &[u8] = &[0x55, 0x1d, 0x0e];
+const AUTHORITY_KEY_IDENTIFIER: &[u8] = &[0x55, 0x1d, 0x23];
 const SERVER_AUTH: &[u8] = &[0x2b, 0x06, 0x01, 0x05, 0x05, 0x07, 0x03, 0x01];
 const CLIENT_AUTH: &[u8] = &[0x2b, 0x06, 0x01, 0x05, 0x05, 0x07, 0x03, 0x02];
 const SHA256_WITH_RSA: &[u8] = &[0x2a, 0x86, 0x48, 0x86, 0xf7, 0x0d, 0x01, 0x01, 0x0b];
@@ -84,6 +85,16 @@ pub enum MadeError {
     /// The algorithm is not one a certificate is signed under here, or does
     /// not fit the key.
     Algorithm,
+    /// The certificate that is to issue it is no authority's, may not sign
+    /// certificates, or has no name to issue under.
+    NotAnAuthority,
+    /// The authority's name constraints are not ones that are read here.
+    UnreadableConstraints,
+    /// The key an authority signs with is not the one its certificate is
+    /// for.
+    Unpaired,
+    /// It would bear a name the authority may not vouch for.
+    OutsideConstraints,
     /// The certificate would not be one [`Certificate::read`] reads: larger
     /// than [`MOST_CERTIFICATE_BYTES`], or of a key that is not read here.
     Unread(X509Error),
@@ -103,6 +114,10 @@ impl MadeError {
             Self::CommonName => "common_name",
             Self::Dates => "dates",
             Self::Algorithm => "algorithm",
+            Self::NotAnAuthority => "not_an_authority",
+            Self::UnreadableConstraints => "unreadable_constraints",
+            Self::Unpaired => "unpaired",
+            Self::OutsideConstraints => "outside_constraints",
             Self::Unread(error) => error.kind(),
             Self::Signing(error) => error.kind(),
         }
@@ -126,6 +141,18 @@ impl fmt::Display for MadeError {
             Self::Algorithm => f.write_str(
                 "the algorithm is not one a certificate is signed under here with a key of this kind",
             ),
+            Self::NotAnAuthority => f.write_str(
+                "a certificate is issued by one that is an authority, may sign certificates and has a name",
+            ),
+            Self::UnreadableConstraints => f.write_str(
+                "the name constraints of the authority are not ones that are read here",
+            ),
+            Self::Unpaired => {
+                f.write_str("the authority's key is not the one its certificate is for")
+            }
+            Self::OutsideConstraints => {
+                f.write_str("the certificate would bear a name its authority may not vouch for")
+            }
             Self::Unread(error) => write!(f, "the certificate would not be read: {error}"),
             Self::Signing(error) => write!(f, "the certificate could not be signed: {error}"),
         }
@@ -261,6 +288,9 @@ pub enum Purpose {
 /// A name in DNS is written as it is given, in the letters, digits and
 /// hyphens of a host's name, with a wildcard as its first label alone; a
 /// name in another script is written by the caller as its A-labels.
+///
+/// An [`Authority`](super::Authority) the caller holds issues the same
+/// certificate, but for the parts that say who signed it.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct SelfSigned {
     names: Vec<Named>,
@@ -377,53 +407,42 @@ impl SelfSigned {
         signer: &S,
         key: &PrivateKey,
     ) -> Result<Certificate, MadeError> {
-        let algorithm = self.algorithm.unwrap_or(match key.kind() {
+        let under = self.under(key.kind())?;
+        let public = signer.public(key).await.map_err(MadeError::Signing)?;
+        let tbs = self.to_be_signed(&under.identifier, &public, None)?;
+        under.certificate(signer, key, &tbs).await
+    }
+
+    /// The algorithm a key of the kind `kind` signs it under.
+    pub(super) fn under(&self, kind: KeyKind) -> Result<Under, MadeError> {
+        let algorithm = self.algorithm.unwrap_or(match kind {
             KeyKind::Ec(Curve::P384) => Algorithm::EcdsaP384Sha384,
             KeyKind::Ec(_) => Algorithm::EcdsaP256Sha256,
             KeyKind::Ed25519 => Algorithm::Ed25519,
             _ => Algorithm::RsaPkcs1Sha256,
         });
         let identifier = identifier(algorithm)
-            .filter(|_| algorithm.fits(key.kind()))
+            .filter(|_| algorithm.fits(kind))
             .ok_or(MadeError::Algorithm)?;
-        let public = signer.public(key).await.map_err(MadeError::Signing)?;
-        let tbs = self.to_be_signed(&identifier, &public)?;
-        // The certificate wraps the signed part with its algorithm and its
-        // signature, so a signed part of the most bytes alone is too large.
-        if tbs.len() >= MOST_CERTIFICATE_BYTES {
-            return Err(MadeError::Unread(X509Error::TooLarge));
-        }
-        let signature = signer
-            .sign(algorithm, SigningKey::Private(key), &tbs)
-            .await
-            .map_err(MadeError::Signing)?;
-        // X.509 writes an ECDSA signature as DER, and the ports make `r`
-        // and `s` at the length of the curve.
-        let signature = match key.kind() {
-            KeyKind::Ec(curve) => curve.signature_to_der(&signature),
-            _ => Some(signature),
-        };
-        let signature = signature.ok_or_else(|| {
-            MadeError::Signing(CryptoError::Refused {
-                name: key.name().map(str::to_owned),
-            })
-        })?;
-        let bits = der::write(Tag::BIT_STRING, &[&[0], &signature]);
-        let written = der::write(Tag::SEQUENCE, &[&tbs, &identifier, &bits]);
-        Certificate::read(&written).map_err(MadeError::Unread)
+        Ok(Under {
+            algorithm,
+            identifier,
+        })
     }
 
-    /// The signed part of the certificate of `key`, under the algorithm
-    /// `identifier` names.
-    fn to_be_signed(&self, identifier: &[u8], key: &PublicKey) -> Result<Vec<u8>, MadeError> {
-        let spki = key.to_spki();
-        let named = self.common_name.clone().or_else(|| {
+    /// The common name it is given, or the first name in DNS that fits one.
+    fn common(&self) -> Option<&str> {
+        self.common_name.as_deref().or_else(|| {
             self.names.iter().find_map(|name| match name {
-                Named::Dns(name) if name.chars().count() <= MOST_COMMON_NAME => Some(name.clone()),
+                Named::Dns(name) if name.chars().count() <= MOST_COMMON_NAME => Some(name.as_str()),
                 _ => None,
             })
-        });
-        let subject = match &named {
+        })
+    }
+
+    /// The name of its subject, as DER.
+    pub(super) fn subject(&self) -> Vec<u8> {
+        match self.common() {
             Some(name) => {
                 let pair = der::write(
                     Tag::SEQUENCE,
@@ -435,11 +454,32 @@ impl SelfSigned {
                 der::write(Tag::SEQUENCE, &[&der::write(Tag::SET, &[&pair])])
             }
             None => der::write(Tag::SEQUENCE, &[]),
-        };
+        }
+    }
+
+    /// The names it is made out to, as the `GeneralNames` its extension
+    /// holds.
+    pub(super) fn general_names(&self) -> Vec<u8> {
+        let names: Vec<Vec<u8>> = self.names.iter().map(Named::general).collect();
+        let names: Vec<&[u8]> = names.iter().map(Vec::as_slice).collect();
+        der::write(Tag::SEQUENCE, &names)
+    }
+
+    /// The signed part of the certificate of `key`, under the algorithm
+    /// `identifier` names, issued by `issuer`, or by the key itself where
+    /// there is none.
+    pub(super) fn to_be_signed(
+        &self,
+        identifier: &[u8],
+        key: &PublicKey,
+        issuer: Option<&Issuer<'_>>,
+    ) -> Result<Vec<u8>, MadeError> {
+        let spki = key.to_spki();
+        let subject = self.subject();
         let not_before = moment(self.not_before).ok_or(MadeError::Dates)?;
         let not_after = moment(self.not_after).ok_or(MadeError::Dates)?;
         let validity = der::write(Tag::SEQUENCE, &[&not_before, &not_after]);
-        let extensions = self.extensions(key, &spki, named.is_none());
+        let extensions = self.extensions(key, &spki, issuer);
         let digest =
             Hash::Sha256.digest(&[spki.as_slice(), &subject, &validity, &extensions].concat());
         let mut serial = digest.get(..20).unwrap_or_default().to_vec();
@@ -452,7 +492,7 @@ impl SelfSigned {
                 VERSION_3,
                 &der::write(Tag::INTEGER, &[&serial]),
                 identifier,
-                &subject,
+                issuer.map_or(subject.as_slice(), |issuer| issuer.name),
                 &validity,
                 &subject,
                 &spki,
@@ -463,8 +503,9 @@ impl SelfSigned {
 
     /// The `SEQUENCE` of the extensions of a certificate of `key`, whose
     /// `SubjectPublicKeyInfo` is `spki`, its names marked critical where its
-    /// subject is empty.
-    fn extensions(&self, key: &PublicKey, spki: &[u8], unnamed: bool) -> Vec<u8> {
+    /// subject is empty, and the key of `issuer` named last where there is
+    /// one.
+    fn extensions(&self, key: &PublicKey, spki: &[u8], issuer: Option<&Issuer<'_>>) -> Vec<u8> {
         let usage = if key.kind() == KeyKind::Rsa {
             SIGNS_AND_ENCIPHERS
         } else {
@@ -487,22 +528,75 @@ impl SelfSigned {
                 &der::write(Tag::SEQUENCE, &purposes),
             ));
         }
-        let names: Vec<Vec<u8>> = self.names.iter().map(Named::general).collect();
-        let names: Vec<&[u8]> = names.iter().map(Vec::as_slice).collect();
         written.push(extension(
             SUBJECT_ALT_NAME,
-            unnamed,
-            &der::write(Tag::SEQUENCE, &names),
+            self.common().is_none(),
+            &self.general_names(),
         ));
-        let mut identifier = Hash::Sha256.digest(subject_key(spki).unwrap_or_default());
-        identifier.truncate(IDENTIFIER_BYTES);
         written.push(extension(
             SUBJECT_KEY_IDENTIFIER,
             false,
-            &der::write(Tag::OCTET_STRING, &[&identifier]),
+            &der::write(Tag::OCTET_STRING, &[&key_identifier(spki)]),
         ));
+        if let Some(issuer) = issuer {
+            let named = der::write(Tag::implicit(0), &[&issuer.identifier]);
+            written.push(extension(
+                AUTHORITY_KEY_IDENTIFIER,
+                false,
+                &der::write(Tag::SEQUENCE, &[&named]),
+            ));
+        }
         let written: Vec<&[u8]> = written.iter().map(Vec::as_slice).collect();
         der::write(Tag::SEQUENCE, &written)
+    }
+}
+
+/// Who issues a certificate, where that is not its own key: the name it
+/// issues under, as DER, and the identifier of its key.
+pub(super) struct Issuer<'a> {
+    pub(super) name: &'a [u8],
+    pub(super) identifier: Vec<u8>,
+}
+
+/// What a certificate is signed under: the algorithm, and the
+/// `AlgorithmIdentifier` that names it.
+pub(super) struct Under {
+    algorithm: Algorithm,
+    pub(super) identifier: Vec<u8>,
+}
+
+impl Under {
+    /// The certificate whose signed part is `tbs`, signed by `signer` with
+    /// `key`, read back.
+    pub(super) async fn certificate<S: Signer + ?Sized>(
+        &self,
+        signer: &S,
+        key: &PrivateKey,
+        tbs: &[u8],
+    ) -> Result<Certificate, MadeError> {
+        // The certificate wraps the signed part with its algorithm and its
+        // signature, so a signed part of the most bytes alone is too large.
+        if tbs.len() >= MOST_CERTIFICATE_BYTES {
+            return Err(MadeError::Unread(X509Error::TooLarge));
+        }
+        let signature = signer
+            .sign(self.algorithm, SigningKey::Private(key), tbs)
+            .await
+            .map_err(MadeError::Signing)?;
+        // X.509 writes an ECDSA signature as DER, and the ports make `r`
+        // and `s` at the length of the curve.
+        let signature = match key.kind() {
+            KeyKind::Ec(curve) => curve.signature_to_der(&signature),
+            _ => Some(signature),
+        };
+        let signature = signature.ok_or_else(|| {
+            MadeError::Signing(CryptoError::Refused {
+                name: key.name().map(str::to_owned),
+            })
+        })?;
+        let bits = der::write(Tag::BIT_STRING, &[&[0], &signature]);
+        let written = der::write(Tag::SEQUENCE, &[tbs, &self.identifier, &bits]);
+        Certificate::read(&written).map_err(MadeError::Unread)
     }
 }
 
@@ -535,6 +629,14 @@ fn extension(named: &[u8], critical: bool, value: &[u8]) -> Vec<u8> {
             &der::write(Tag::OCTET_STRING, &[value]),
         ],
     )
+}
+
+/// The identifier of the key whose `SubjectPublicKeyInfo` is `spki`, as RFC
+/// 7093's first method derives one.
+pub(super) fn key_identifier(spki: &[u8]) -> Vec<u8> {
+    let mut identifier = Hash::Sha256.digest(subject_key(spki).unwrap_or_default());
+    identifier.truncate(IDENTIFIER_BYTES);
+    identifier
 }
 
 /// The bytes of the `BIT STRING` of the `SubjectPublicKeyInfo` `spki`.

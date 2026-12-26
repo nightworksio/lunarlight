@@ -568,7 +568,7 @@ fn a_signed_part_that_alone_fills_what_is_read_is_refused_before_it_is_signed() 
         })
         .find(|asked| {
             asked
-                .to_be_signed(&algorithm, &pair.1.public)
+                .to_be_signed(&algorithm, &pair.1.public, None)
                 .map(|tbs| tbs.len())
                 == Ok(MOST_CERTIFICATE_BYTES)
         })
@@ -588,6 +588,10 @@ fn every_refusal_is_named_and_says_why() {
         (MadeError::CommonName, "common_name"),
         (MadeError::Dates, "dates"),
         (MadeError::Algorithm, "algorithm"),
+        (MadeError::NotAnAuthority, "not_an_authority"),
+        (MadeError::UnreadableConstraints, "unreadable_constraints"),
+        (MadeError::Unpaired, "unpaired"),
+        (MadeError::OutsideConstraints, "outside_constraints"),
         (MadeError::Unread(X509Error::TooLarge), "too_large"),
         (
             MadeError::Signing(CryptoError::Refused { name: None }),
