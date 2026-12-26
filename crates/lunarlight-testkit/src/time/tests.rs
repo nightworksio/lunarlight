@@ -132,7 +132,7 @@ fn no_time_passes_while_some_of_the_work_goes_on() {
 fn work_that_waits_for_something_else_is_left_to_it() {
     let timer = FakeTimer::default();
     let mut asked = false;
-    // It asks nobody to be polled again, as `a_turn` does.
+    // Unlike `a_turn`, this future does not ask to be polled again.
     finished(timer.run(poll_fn(|_| {
         if std::mem::replace(&mut asked, true) {
             Poll::Ready(())
