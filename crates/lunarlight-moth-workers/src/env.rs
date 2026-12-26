@@ -148,7 +148,8 @@ impl Env {
 }
 
 /// An egress client that sends through the runtime's `fetch`, as far as
-/// `policy` allows and `fetch` can keep it: `lunarlight-egress-fetch`'s.
+/// `policy` allows and `fetch` can keep it: `lunarlight-egress-fetch`'s. A
+/// policy's deadline over a request is kept, on the runtime's `setTimeout`.
 ///
 /// # Errors
 ///
