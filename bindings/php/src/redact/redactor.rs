@@ -157,7 +157,10 @@ impl Redactor {
         Ok(redacted)
     }
 
-    /// A stream that answers as `text` does, for text that arrives in pieces.
+    /// A stream that answers as `text` does, for text that arrives in pieces,
+    /// but for one answer: what eight readings leave goes with its whole
+    /// line, and beside a known value that spans lines a stream takes out the
+    /// side it is on alone.
     ///
     /// # Errors
     ///

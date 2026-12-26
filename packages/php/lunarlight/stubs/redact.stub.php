@@ -249,6 +249,13 @@ namespace Lunarlight\Redact {
         {
         }
 
+        /**
+         * A stream, which answers as {@see text()} does wherever its input is cut, reading lines of up to
+         * `longest_line` bytes whole.
+         *
+         * One answer differs. What still has something in it after eight readings goes with its whole
+         * line, and beside a known value that spans lines a stream takes out the side it is on alone.
+         */
         public function stream(int $longest_line = 65536): Stream
         {
         }
