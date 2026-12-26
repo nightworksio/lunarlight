@@ -1,0 +1,10 @@
+{
+  "component": "http",
+  "case": "cache-control/read/empty",
+  "input": {
+    "value": ""
+  },
+  "expect": {
+    "ok": null
+  }
+}

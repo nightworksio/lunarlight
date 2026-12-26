@@ -1,0 +1,10 @@
+{
+  "component": "http",
+  "case": "entity-tag/read/delete",
+  "input": {
+    "text": "\"a\""
+  },
+  "expect": {
+    "ok": null
+  }
+}

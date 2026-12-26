@@ -1,0 +1,20 @@
+{
+  "component": "http",
+  "case": "conditions/weigh/get-if-unmodified-since",
+  "input": {
+    "method": "GET",
+    "headers": [
+      [
+        "If-Unmodified-Since",
+        "Sun, 06 Nov 1994 08:49:37 GMT"
+      ]
+    ],
+    "revision": {
+      "tag": "\"v1\"",
+      "modified": 784111777
+    }
+  },
+  "expect": {
+    "ok": "holds"
+  }
+}

@@ -1,0 +1,13 @@
+{
+  "component": "http",
+  "case": "cache-control/write/immutable-against-no-store",
+  "input": {
+    "directives": [
+      "immutable",
+      "no-store"
+    ]
+  },
+  "expect": {
+    "error": "contradiction"
+  }
+}

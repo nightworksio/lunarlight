@@ -1,0 +1,39 @@
+{
+  "component": "http",
+  "case": "conditions/kept/untagged",
+  "input": {
+    "names": [
+      "Cache-Control",
+      "Content-Digest",
+      "Content-Disposition",
+      "Content-Encoding",
+      "Content-Language",
+      "Content-Length",
+      "Content-Location",
+      "Content-Range",
+      "Content-Security-Policy",
+      "Content-Type",
+      "Date",
+      "ETag",
+      "Expires",
+      "Last-Modified",
+      "Repr-Digest",
+      "Set-Cookie",
+      "Vary"
+    ],
+    "tagged": false
+  },
+  "expect": {
+    "ok": [
+      "Cache-Control",
+      "Content-Location",
+      "Content-Security-Policy",
+      "Date",
+      "ETag",
+      "Expires",
+      "Last-Modified",
+      "Set-Cookie",
+      "Vary"
+    ]
+  }
+}

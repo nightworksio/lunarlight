@@ -1,0 +1,10 @@
+{
+  "component": "http",
+  "case": "cache-control/read/any-case-and-space",
+  "input": {
+    "value": " Max-Age=060 ,PUBLIC\t,immutable "
+  },
+  "expect": {
+    "ok": "max-age=60, public, immutable"
+  }
+}

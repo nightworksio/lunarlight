@@ -1,0 +1,20 @@
+{
+  "component": "http",
+  "case": "cache-control/write/twice",
+  "input": {
+    "directives": [
+      [
+        "max-age",
+        60
+      ],
+      "public",
+      [
+        "max-age",
+        0
+      ]
+    ]
+  },
+  "expect": {
+    "error": "repeated"
+  }
+}

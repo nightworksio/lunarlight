@@ -1,0 +1,10 @@
+{
+  "component": "http",
+  "case": "cache-control/read/seconds-of-a-word",
+  "input": {
+    "value": "public=1"
+  },
+  "expect": {
+    "ok": null
+  }
+}

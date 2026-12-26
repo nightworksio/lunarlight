@@ -1,0 +1,12 @@
+{
+  "component": "http",
+  "case": "conditions/weigh/none-and-no-version",
+  "input": {
+    "method": "PUT",
+    "headers": [],
+    "revision": null
+  },
+  "expect": {
+    "ok": "holds"
+  }
+}

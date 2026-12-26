@@ -1,0 +1,16 @@
+{
+  "component": "http",
+  "case": "cache-control/write/s-maxage-against-no-store",
+  "input": {
+    "directives": [
+      [
+        "s-maxage",
+        60
+      ],
+      "no-store"
+    ]
+  },
+  "expect": {
+    "error": "contradiction"
+  }
+}

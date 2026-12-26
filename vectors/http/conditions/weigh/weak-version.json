@@ -1,0 +1,19 @@
+{
+  "component": "http",
+  "case": "conditions/weigh/weak-version",
+  "input": {
+    "method": "GET",
+    "headers": [
+      [
+        "If-None-Match",
+        "\"v1\""
+      ]
+    ],
+    "revision": {
+      "tag": "W/\"v1\""
+    }
+  },
+  "expect": {
+    "ok": "not_modified"
+  }
+}

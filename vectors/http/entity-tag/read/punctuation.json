@@ -1,0 +1,13 @@
+{
+  "component": "http",
+  "case": "entity-tag/read/punctuation",
+  "input": {
+    "text": "\"!#~\""
+  },
+  "expect": {
+    "ok": {
+      "weak": false,
+      "written": "\"!#~\""
+    }
+  }
+}

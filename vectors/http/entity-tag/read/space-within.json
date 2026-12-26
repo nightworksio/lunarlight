@@ -1,0 +1,10 @@
+{
+  "component": "http",
+  "case": "entity-tag/read/space-within",
+  "input": {
+    "text": "\"a b\""
+  },
+  "expect": {
+    "ok": null
+  }
+}

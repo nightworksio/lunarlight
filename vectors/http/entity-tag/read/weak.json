@@ -1,0 +1,13 @@
+{
+  "component": "http",
+  "case": "entity-tag/read/weak",
+  "input": {
+    "text": "W/\"v1\""
+  },
+  "expect": {
+    "ok": {
+      "weak": true,
+      "written": "W/\"v1\""
+    }
+  }
+}

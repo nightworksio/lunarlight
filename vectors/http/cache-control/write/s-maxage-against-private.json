@@ -1,0 +1,16 @@
+{
+  "component": "http",
+  "case": "cache-control/write/s-maxage-against-private",
+  "input": {
+    "directives": [
+      [
+        "s-maxage",
+        60
+      ],
+      "private"
+    ]
+  },
+  "expect": {
+    "error": "contradiction"
+  }
+}

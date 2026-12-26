@@ -1,0 +1,13 @@
+{
+  "component": "http",
+  "case": "cache-control/write/no-store-against-public",
+  "input": {
+    "directives": [
+      "no-store",
+      "public"
+    ]
+  },
+  "expect": {
+    "error": "contradiction"
+  }
+}

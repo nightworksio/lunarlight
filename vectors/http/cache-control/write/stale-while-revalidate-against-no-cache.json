@@ -1,0 +1,16 @@
+{
+  "component": "http",
+  "case": "cache-control/write/stale-while-revalidate-against-no-cache",
+  "input": {
+    "directives": [
+      [
+        "stale-while-revalidate",
+        60
+      ],
+      "no-cache"
+    ]
+  },
+  "expect": {
+    "error": "contradiction"
+  }
+}

@@ -1,0 +1,13 @@
+{
+  "component": "http",
+  "case": "entity-tag/read/strong",
+  "input": {
+    "text": "\"v1\""
+  },
+  "expect": {
+    "ok": {
+      "weak": false,
+      "written": "\"v1\""
+    }
+  }
+}

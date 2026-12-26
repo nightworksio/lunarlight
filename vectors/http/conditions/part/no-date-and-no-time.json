@@ -1,0 +1,17 @@
+{
+  "component": "http",
+  "case": "conditions/part/no-date-and-no-time",
+  "input": {
+    "method": "GET",
+    "headers": [
+      [
+        "If-Range",
+        "yesterday"
+      ]
+    ],
+    "revision": {}
+  },
+  "expect": {
+    "ok": false
+  }
+}

@@ -1,0 +1,19 @@
+{
+  "component": "http",
+  "case": "conditions/weigh/tag-of-no-known-tag",
+  "input": {
+    "method": "GET",
+    "headers": [
+      [
+        "If-None-Match",
+        "\"v1\""
+      ]
+    ],
+    "revision": {
+      "modified": 784111777
+    }
+  },
+  "expect": {
+    "ok": "holds"
+  }
+}

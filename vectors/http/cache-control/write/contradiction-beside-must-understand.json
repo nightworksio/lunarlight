@@ -1,0 +1,14 @@
+{
+  "component": "http",
+  "case": "cache-control/write/contradiction-beside-must-understand",
+  "input": {
+    "directives": [
+      "must-understand",
+      "public",
+      "private"
+    ]
+  },
+  "expect": {
+    "error": "contradiction"
+  }
+}

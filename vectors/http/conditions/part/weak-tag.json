@@ -1,0 +1,19 @@
+{
+  "component": "http",
+  "case": "conditions/part/weak-tag",
+  "input": {
+    "method": "GET",
+    "headers": [
+      [
+        "If-Range",
+        "W/\"v1\""
+      ]
+    ],
+    "revision": {
+      "tag": "W/\"v1\""
+    }
+  },
+  "expect": {
+    "ok": false
+  }
+}

@@ -1,0 +1,16 @@
+{
+  "component": "http",
+  "case": "cache-control/write/max-age-against-no-store",
+  "input": {
+    "directives": [
+      [
+        "max-age",
+        60
+      ],
+      "no-store"
+    ]
+  },
+  "expect": {
+    "error": "contradiction"
+  }
+}

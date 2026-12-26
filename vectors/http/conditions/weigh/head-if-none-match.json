@@ -1,0 +1,20 @@
+{
+  "component": "http",
+  "case": "conditions/weigh/head-if-none-match",
+  "input": {
+    "method": "HEAD",
+    "headers": [
+      [
+        "If-None-Match",
+        "\"v1\""
+      ]
+    ],
+    "revision": {
+      "tag": "\"v1\"",
+      "modified": 784111777
+    }
+  },
+  "expect": {
+    "ok": "not_modified"
+  }
+}

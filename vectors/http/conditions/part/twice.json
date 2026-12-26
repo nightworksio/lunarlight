@@ -1,0 +1,24 @@
+{
+  "component": "http",
+  "case": "conditions/part/twice",
+  "input": {
+    "method": "GET",
+    "headers": [
+      [
+        "If-Range",
+        "\"v1\""
+      ],
+      [
+        "If-Range",
+        "\"v1\""
+      ]
+    ],
+    "revision": {
+      "tag": "\"v1\"",
+      "modified": 784111777
+    }
+  },
+  "expect": {
+    "ok": false
+  }
+}

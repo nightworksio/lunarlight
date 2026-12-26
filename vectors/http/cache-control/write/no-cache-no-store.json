@@ -1,0 +1,14 @@
+{
+  "component": "http",
+  "case": "cache-control/write/no-cache-no-store",
+  "input": {
+    "directives": [
+      "no-cache",
+      "no-store",
+      "must-revalidate"
+    ]
+  },
+  "expect": {
+    "ok": "no-cache, no-store, must-revalidate"
+  }
+}

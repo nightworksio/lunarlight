@@ -1,0 +1,10 @@
+{
+  "component": "http",
+  "case": "cache-control/read/of-some-fields",
+  "input": {
+    "value": "private=\"set-cookie\""
+  },
+  "expect": {
+    "ok": null
+  }
+}

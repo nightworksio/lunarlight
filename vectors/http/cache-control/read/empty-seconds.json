@@ -1,0 +1,10 @@
+{
+  "component": "http",
+  "case": "cache-control/read/empty-seconds",
+  "input": {
+    "value": "max-age="
+  },
+  "expect": {
+    "ok": null
+  }
+}

@@ -1,0 +1,20 @@
+{
+  "component": "http",
+  "case": "conditions/weigh/put-if-match",
+  "input": {
+    "method": "PUT",
+    "headers": [
+      [
+        "If-Match",
+        "\"v2\", \"v1\""
+      ]
+    ],
+    "revision": {
+      "tag": "\"v1\"",
+      "modified": 784111777
+    }
+  },
+  "expect": {
+    "ok": "holds"
+  }
+}

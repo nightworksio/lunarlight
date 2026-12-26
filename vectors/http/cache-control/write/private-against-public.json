@@ -1,0 +1,13 @@
+{
+  "component": "http",
+  "case": "cache-control/write/private-against-public",
+  "input": {
+    "directives": [
+      "private",
+      "public"
+    ]
+  },
+  "expect": {
+    "error": "contradiction"
+  }
+}

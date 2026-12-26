@@ -1,0 +1,10 @@
+{
+  "component": "http",
+  "case": "entity-tag/read/two",
+  "input": {
+    "text": "\"a\", \"b\""
+  },
+  "expect": {
+    "ok": null
+  }
+}

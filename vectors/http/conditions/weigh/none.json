@@ -1,0 +1,15 @@
+{
+  "component": "http",
+  "case": "conditions/weigh/none",
+  "input": {
+    "method": "GET",
+    "headers": [],
+    "revision": {
+      "tag": "\"v1\"",
+      "modified": 784111777
+    }
+  },
+  "expect": {
+    "ok": "holds"
+  }
+}

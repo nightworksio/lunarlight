@@ -1,0 +1,23 @@
+{
+  "component": "http",
+  "case": "cache-control/write/stale-for-a-while",
+  "input": {
+    "directives": [
+      [
+        "max-age",
+        60
+      ],
+      [
+        "stale-while-revalidate",
+        30
+      ],
+      [
+        "stale-if-error",
+        86400
+      ]
+    ]
+  },
+  "expect": {
+    "ok": "max-age=60, stale-while-revalidate=30, stale-if-error=86400"
+  }
+}

@@ -1,0 +1,17 @@
+{
+  "component": "http",
+  "case": "cache-control/write/no-store-beside-must-understand",
+  "input": {
+    "directives": [
+      "must-understand",
+      "no-store",
+      [
+        "max-age",
+        60
+      ]
+    ]
+  },
+  "expect": {
+    "ok": "must-understand, no-store, max-age=60"
+  }
+}

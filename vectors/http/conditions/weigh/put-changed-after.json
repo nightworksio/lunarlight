@@ -1,0 +1,20 @@
+{
+  "component": "http",
+  "case": "conditions/weigh/put-changed-after",
+  "input": {
+    "method": "PUT",
+    "headers": [
+      [
+        "If-Unmodified-Since",
+        "Sun, 06 Nov 1994 08:49:36 GMT"
+      ]
+    ],
+    "revision": {
+      "tag": "\"v1\"",
+      "modified": 784111777
+    }
+  },
+  "expect": {
+    "ok": "failed"
+  }
+}

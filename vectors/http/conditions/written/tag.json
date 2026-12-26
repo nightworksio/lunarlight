@@ -1,0 +1,17 @@
+{
+  "component": "http",
+  "case": "conditions/written/tag",
+  "input": {
+    "revision": {
+      "tag": "W/\"v1\""
+    }
+  },
+  "expect": {
+    "ok": [
+      [
+        "etag",
+        "W/\"v1\""
+      ]
+    ]
+  }
+}

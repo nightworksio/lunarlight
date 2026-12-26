@@ -1,0 +1,15 @@
+{
+  "component": "http",
+  "case": "cache-control/write/no-seconds",
+  "input": {
+    "directives": [
+      [
+        "max-age",
+        0
+      ]
+    ]
+  },
+  "expect": {
+    "ok": "max-age=0"
+  }
+}

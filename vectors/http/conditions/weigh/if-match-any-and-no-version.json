@@ -1,0 +1,17 @@
+{
+  "component": "http",
+  "case": "conditions/weigh/if-match-any-and-no-version",
+  "input": {
+    "method": "PUT",
+    "headers": [
+      [
+        "If-Match",
+        "*"
+      ]
+    ],
+    "revision": null
+  },
+  "expect": {
+    "ok": "failed"
+  }
+}

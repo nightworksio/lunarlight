@@ -1,0 +1,20 @@
+{
+  "component": "http",
+  "case": "conditions/weigh/get-if-match-any",
+  "input": {
+    "method": "GET",
+    "headers": [
+      [
+        "If-Match",
+        "*"
+      ]
+    ],
+    "revision": {
+      "tag": "\"v1\"",
+      "modified": 784111777
+    }
+  },
+  "expect": {
+    "ok": "holds"
+  }
+}

@@ -1,0 +1,17 @@
+{
+  "component": "http",
+  "case": "conditions/written/time",
+  "input": {
+    "revision": {
+      "modified": 0
+    }
+  },
+  "expect": {
+    "ok": [
+      [
+        "last-modified",
+        "Thu, 01 Jan 1970 00:00:00 GMT"
+      ]
+    ]
+  }
+}

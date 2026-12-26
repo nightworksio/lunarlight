@@ -1,0 +1,10 @@
+{
+  "component": "http",
+  "case": "entity-tag/read/past-ascii",
+  "input": {
+    "text": "\"é\""
+  },
+  "expect": {
+    "ok": null
+  }
+}

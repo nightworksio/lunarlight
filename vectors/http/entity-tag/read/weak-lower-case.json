@@ -1,0 +1,10 @@
+{
+  "component": "http",
+  "case": "entity-tag/read/weak-lower-case",
+  "input": {
+    "text": "w/\"v1\""
+  },
+  "expect": {
+    "ok": null
+  }
+}

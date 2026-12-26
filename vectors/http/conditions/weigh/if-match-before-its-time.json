@@ -1,0 +1,24 @@
+{
+  "component": "http",
+  "case": "conditions/weigh/if-match-before-its-time",
+  "input": {
+    "method": "PUT",
+    "headers": [
+      [
+        "If-Match",
+        "\"v1\""
+      ],
+      [
+        "If-Unmodified-Since",
+        "Sun, 06 Nov 1994 08:49:36 GMT"
+      ]
+    ],
+    "revision": {
+      "tag": "\"v1\"",
+      "modified": 784111777
+    }
+  },
+  "expect": {
+    "ok": "holds"
+  }
+}

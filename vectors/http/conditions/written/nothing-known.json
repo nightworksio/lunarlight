@@ -1,0 +1,10 @@
+{
+  "component": "http",
+  "case": "conditions/written/nothing-known",
+  "input": {
+    "revision": {}
+  },
+  "expect": {
+    "ok": []
+  }
+}

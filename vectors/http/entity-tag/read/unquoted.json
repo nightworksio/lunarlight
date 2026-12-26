@@ -1,0 +1,10 @@
+{
+  "component": "http",
+  "case": "entity-tag/read/unquoted",
+  "input": {
+    "text": "v1"
+  },
+  "expect": {
+    "ok": null
+  }
+}

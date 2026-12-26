@@ -1,0 +1,10 @@
+{
+  "component": "http",
+  "case": "cache-control/read/more-digits-than-a-number",
+  "input": {
+    "value": "max-age=99999999999999999999999"
+  },
+  "expect": {
+    "ok": "max-age=2147483648"
+  }
+}

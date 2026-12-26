@@ -1,0 +1,24 @@
+{
+  "component": "http",
+  "case": "conditions/weigh/get-if-none-match-unread",
+  "input": {
+    "method": "GET",
+    "headers": [
+      [
+        "If-None-Match",
+        "v1"
+      ],
+      [
+        "If-Modified-Since",
+        "Sun, 06 Nov 1994 08:49:37 GMT"
+      ]
+    ],
+    "revision": {
+      "tag": "\"v1\"",
+      "modified": 784111777
+    }
+  },
+  "expect": {
+    "ok": "holds"
+  }
+}

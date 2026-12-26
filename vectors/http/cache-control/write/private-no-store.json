@@ -1,0 +1,13 @@
+{
+  "component": "http",
+  "case": "cache-control/write/private-no-store",
+  "input": {
+    "directives": [
+      "private",
+      "no-store"
+    ]
+  },
+  "expect": {
+    "ok": "private, no-store"
+  }
+}

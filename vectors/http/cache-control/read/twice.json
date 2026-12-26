@@ -1,0 +1,10 @@
+{
+  "component": "http",
+  "case": "cache-control/read/twice",
+  "input": {
+    "value": "public, public"
+  },
+  "expect": {
+    "ok": null
+  }
+}

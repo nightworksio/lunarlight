@@ -1,0 +1,20 @@
+{
+  "component": "http",
+  "case": "conditions/weigh/modified-since-no-date",
+  "input": {
+    "method": "GET",
+    "headers": [
+      [
+        "If-Modified-Since",
+        "yesterday"
+      ]
+    ],
+    "revision": {
+      "tag": "\"v1\"",
+      "modified": 784111777
+    }
+  },
+  "expect": {
+    "ok": "holds"
+  }
+}

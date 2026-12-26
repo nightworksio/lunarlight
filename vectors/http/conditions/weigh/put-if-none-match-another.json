@@ -1,0 +1,24 @@
+{
+  "component": "http",
+  "case": "conditions/weigh/put-if-none-match-another",
+  "input": {
+    "method": "PUT",
+    "headers": [
+      [
+        "If-None-Match",
+        "\"v2\""
+      ],
+      [
+        "If-Modified-Since",
+        "Sun, 06 Nov 1994 08:49:37 GMT"
+      ]
+    ],
+    "revision": {
+      "tag": "\"v1\"",
+      "modified": 784111777
+    }
+  },
+  "expect": {
+    "ok": "holds"
+  }
+}

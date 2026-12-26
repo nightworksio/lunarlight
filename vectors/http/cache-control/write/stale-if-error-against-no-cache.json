@@ -1,0 +1,16 @@
+{
+  "component": "http",
+  "case": "cache-control/write/stale-if-error-against-no-cache",
+  "input": {
+    "directives": [
+      [
+        "stale-if-error",
+        60
+      ],
+      "no-cache"
+    ]
+  },
+  "expect": {
+    "error": "contradiction"
+  }
+}

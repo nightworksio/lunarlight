@@ -1,0 +1,10 @@
+{
+  "component": "http",
+  "case": "cache-control/unshared/public",
+  "input": {
+    "value": "public, max-age=60, s-maxage=600, proxy-revalidate, no-transform"
+  },
+  "expect": {
+    "ok": "private, max-age=60, no-transform"
+  }
+}

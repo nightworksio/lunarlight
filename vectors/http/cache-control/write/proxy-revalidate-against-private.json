@@ -1,0 +1,13 @@
+{
+  "component": "http",
+  "case": "cache-control/write/proxy-revalidate-against-private",
+  "input": {
+    "directives": [
+      "proxy-revalidate",
+      "private"
+    ]
+  },
+  "expect": {
+    "error": "contradiction"
+  }
+}

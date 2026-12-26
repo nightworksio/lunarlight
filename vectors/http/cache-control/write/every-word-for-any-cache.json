@@ -1,0 +1,24 @@
+{
+  "component": "http",
+  "case": "cache-control/write/every-word-for-any-cache",
+  "input": {
+    "directives": [
+      "public",
+      "no-transform",
+      "must-revalidate",
+      "proxy-revalidate",
+      "must-understand",
+      [
+        "max-age",
+        60
+      ],
+      [
+        "s-maxage",
+        600
+      ]
+    ]
+  },
+  "expect": {
+    "ok": "public, no-transform, must-revalidate, proxy-revalidate, must-understand, max-age=60, s-maxage=600"
+  }
+}

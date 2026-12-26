@@ -1,0 +1,10 @@
+{
+  "component": "http",
+  "case": "cache-control/read/quoted-seconds",
+  "input": {
+    "value": "max-age=\"60\""
+  },
+  "expect": {
+    "ok": null
+  }
+}

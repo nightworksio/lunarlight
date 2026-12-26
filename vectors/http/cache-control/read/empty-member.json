@@ -1,0 +1,10 @@
+{
+  "component": "http",
+  "case": "cache-control/read/empty-member",
+  "input": {
+    "value": "public,"
+  },
+  "expect": {
+    "ok": null
+  }
+}

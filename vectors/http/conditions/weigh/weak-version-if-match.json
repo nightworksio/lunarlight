@@ -1,0 +1,19 @@
+{
+  "component": "http",
+  "case": "conditions/weigh/weak-version-if-match",
+  "input": {
+    "method": "PUT",
+    "headers": [
+      [
+        "If-Match",
+        "W/\"v1\""
+      ]
+    ],
+    "revision": {
+      "tag": "W/\"v1\""
+    }
+  },
+  "expect": {
+    "ok": "failed"
+  }
+}

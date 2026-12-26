@@ -1,0 +1,16 @@
+{
+  "component": "http",
+  "case": "cache-control/write/stale-if-error-against-must-revalidate",
+  "input": {
+    "directives": [
+      [
+        "stale-if-error",
+        60
+      ],
+      "must-revalidate"
+    ]
+  },
+  "expect": {
+    "error": "contradiction"
+  }
+}

@@ -1,0 +1,10 @@
+{
+  "component": "http",
+  "case": "cache-control/write/none",
+  "input": {
+    "directives": []
+  },
+  "expect": {
+    "error": "empty"
+  }
+}

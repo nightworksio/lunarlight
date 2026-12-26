@@ -1,0 +1,10 @@
+{
+  "component": "http",
+  "case": "entity-tag/sha256/every-bit",
+  "input": {
+    "hex": "fbfbfbfbfbfbfbfbfbfbfbfbfbfbfbfbfbfbfbfbfbfbfbfbfbfbfbfbfbfbfbfb"
+  },
+  "expect": {
+    "ok": "\"-_v7-_v7-_v7-_v7-_v7-_v7-_v7-_v7-_v7-_v7-_s\""
+  }
+}

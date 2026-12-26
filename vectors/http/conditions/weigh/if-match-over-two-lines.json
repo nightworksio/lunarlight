@@ -1,0 +1,24 @@
+{
+  "component": "http",
+  "case": "conditions/weigh/if-match-over-two-lines",
+  "input": {
+    "method": "PUT",
+    "headers": [
+      [
+        "If-Match",
+        "\"v2\""
+      ],
+      [
+        "If-Match",
+        "\"v1\""
+      ]
+    ],
+    "revision": {
+      "tag": "\"v1\"",
+      "modified": 784111777
+    }
+  },
+  "expect": {
+    "ok": "holds"
+  }
+}

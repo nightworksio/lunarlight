@@ -1,0 +1,10 @@
+{
+  "component": "http",
+  "case": "cache-control/unshared/no-store",
+  "input": {
+    "value": "no-store"
+  },
+  "expect": {
+    "ok": "private, no-store"
+  }
+}
