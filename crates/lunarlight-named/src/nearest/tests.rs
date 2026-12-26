@@ -1,5 +1,5 @@
 use super::{Budget, edits, nearest, within};
-use lunarlight_testkit::every_text;
+use lunarlight_testkit::{Seeded, every_text};
 
 fn near<'k>(name: &str, known: &[&'k str]) -> Option<&'k str> {
     nearest(name, known.iter().copied(), Budget::STANDARD)
@@ -244,17 +244,8 @@ fn two_texts_whose_lengths_alone_are_too_far_apart_are_answered_uncounted() {
 /// from `seed` picks it, so that two such are as far apart compared as
 /// they are with each letter taken for the other.
 fn coin_tosses(seed: u64, length: usize) -> Vec<char> {
-    std::iter::successors(Some(seed), |state| {
-        Some(
-            state
-                .wrapping_mul(6_364_136_223_846_793_005)
-                .wrapping_add(1_442_695_040_888_963_407),
-        )
-    })
-    .skip(1)
-    .take(length)
-    .map(|state| if state >> 63 == 0 { 'a' } else { 'b' })
-    .collect()
+    let mut seeded = Seeded::new(seed);
+    (0..length).map(|_| ['a', 'b'][seeded.below(2)]).collect()
 }
 
 #[test]
