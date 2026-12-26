@@ -288,8 +288,10 @@ const BUDGETS: Readonly<Record<string, number>> = {
     // base's host past ASCII told from another character, and what it says to write. Raised for the
     // content coding an answer is sent in, weighed by `Accept-Encoding`, its `Vary` and weak `ETag`.
     // Raised near 1,900 for what a server writes beside a body: the security headers with a policy
-    // of typed parts, a limit's fields and a route's retirement.
-    http: 29_050,
+    // of typed parts, a limit's fields and a route's retirement. Raised near
+    // 1,850 for how long an answer is kept, by typed directives that do not contradict, and a
+    // request's conditions weighed.
+    http: 30_900,
     // The reader of a calendar's content lines, its events and their times, the writer with its
     // escapes and folds, and what each refusal says; recurrence rules read and walked period by
     // period, the file's own zones, the expansion with its exceptions and overrides, and the

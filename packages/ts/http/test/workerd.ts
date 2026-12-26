@@ -2,7 +2,7 @@
 // `date-write/`, `mail-date/`, `retry-after/`, `structured/dictionary/`, `host/`, `resolve/`, `base/`, `rate-limit/`, `refusal/`, `announced/`, `link/`,
 // `next/`, `percent/`, `media/`, `cookie/`, `idempotency/`, `unanswered/`, `call/`, `authorization/`, `credential/`,
 // `target/`, `multipart/`, `poll/read/`, `proxy/`, `range/`, `local/`, `session/`, `token/`, `segment/`, `coding/`,
-// `bound/`, `form/`, `quota/`, `retirement/` and `security/`. The rest of the crate is Rust's
+// `bound/`, `form/`, `quota/`, `retirement/`, `security/`, `cache-control/`, `entity-tag/` and `conditions/`. The rest of the crate is Rust's
 // alone. A case of any of them but `date/`, `retry-after/`, `structured/dictionary/` and `resolve/`
 // carries its path in its input, which says what it asks.
 import { vectorsOf } from '../../tools/files.ts';
@@ -45,6 +45,9 @@ const OURS = [
     'quota/',
     'retirement/',
     'security/',
+    'cache-control/',
+    'entity-tag/',
+    'conditions/',
 ];
 
 /** The cases whose input alone does not say what they ask. */
@@ -81,6 +84,9 @@ const NAMED = [
     'quota/',
     'retirement/',
     'security/',
+    'cache-control/',
+    'entity-tag/',
+    'conditions/',
 ];
 
 /** Each vector this package answers. */

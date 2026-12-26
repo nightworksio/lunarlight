@@ -21,6 +21,7 @@ import {
 import { bound } from './answer-bound.ts';
 import { coding } from './answer-coding.ts';
 import { cookie } from './answer-cookie.ts';
+import { kept } from './answer-kept.ts';
 import { multipart } from './answer-multipart.ts';
 import { written } from './answer-written.ts';
 import {
@@ -160,6 +161,9 @@ export function answer(input: Fields): unknown {
         return host(input);
     }
     const path = typeof input['case'] === 'string' ? input['case'] : '';
+    if (/^(?:cache-control|entity-tag|conditions)\//.test(path)) {
+        return kept(path, input);
+    }
     if (path.startsWith('date-write/')) {
         fields(input, ['case', 'seconds']);
         return writeHttpDate(number(input['seconds'])) ?? null;

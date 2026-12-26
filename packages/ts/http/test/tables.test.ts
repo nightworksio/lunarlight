@@ -21,6 +21,7 @@ import {
     LED,
     Link,
     MOST_BYTES,
+    MOST_CACHE_SECONDS,
     MOST_CODINGS,
     MOST_COOKIE_BYTES,
     MOST_COOKIE_HEADER_BYTES,
@@ -60,6 +61,7 @@ test('the bounds of each reader are the crate’s', () => {
             MOST_BYTES: Authorization.MOST_BYTES,
             MOST_PARAMETERS: Authorization.MOST_PARAMETERS,
         },
+        CACHING: { MOST_SECONDS: MOST_CACHE_SECONDS },
         CALL: { MOST_SAID },
         CODING: {
             ACCEPT_ENCODING,
@@ -107,6 +109,7 @@ test('the bounds of each reader are the crate’s', () => {
         Object.fromEntries(
             [
                 'AUTHORIZATION',
+                'CACHING',
                 'CALL',
                 'CODING',
                 'COOKIE',

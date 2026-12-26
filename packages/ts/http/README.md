@@ -36,7 +36,8 @@ HTTP read as the Rust crate `lunarlight-http` reads it:
   where it is refused;
 - a request held to the hosts its secrets are bound to;
 - the security headers of an answer, what a limit allows and what is left
-  of it, and a route's retirement, each written.
+  of it, a route's retirement and a `Cache-Control`, each written;
+- a request's conditions weighed against the version the server holds.
 
 It needs `@nightworksio/lunarlight-bytes`, `@nightworksio/lunarlight-calendar`,
 `@nightworksio/lunarlight-clock`, `@nightworksio/lunarlight-ip`,
@@ -260,6 +261,17 @@ timestamp('2026-01-01T00:00:00.5+01:00'); // 1767222000500000000n
 - A `Retirement` writes `Deprecation`, `Sunset` and the links to what
   follows a route and to where its going is explained. A `RetirementError`
   is of the kind `moment`, `order` or `target`.
+- A `CacheControl` is an answer's, of typed directives: one given twice
+  or two that contradict, such as `public` and `no-store`, are a
+  `CacheControlError`. `unkept` is `private, no-store`, `unshared` what it
+  says of an answer that is one client's alone, and `read` reads one that
+  this writes.
+- `Conditions` are a request's, read by its method and its headers, and
+  `weigh` holds them to the `Revision` the server has, or to there being
+  none: `holds`, `not_modified`, a `304`, or `failed`, a `412`.
+  `letsAPartOf` reads an `If-Range`. A `Revision` has an `EntityTag`, read
+  or made of a body's SHA-256, and the second it was last changed at, and
+  writes both. `notModifiedKeeps` says which headers a `304` carries.
 - A `Flow` is a conversation with a service, held as values: `start` is the
   first `HttpRequest`, and `answer` reads each `HttpResponse` to a `Step`,
   `{ act: 'send', request }` or `{ act: 'done', found }`. It sends nothing,
@@ -398,7 +410,8 @@ The answers are those of `vectors/http/date/`, `date-write/`, `retry-after/`,
 `structured/dictionary/`, `host/`, `resolve/`, `base/`, `rate-limit/`,
 `link/`, `percent/`, `media/read/`, `cookie/`, `idempotency/`,
 `unanswered/`, `call/`, `authorization/read/`, `target/read/`, `form/`,
-`proxy/`, `range/`, `coding/`, `local/`, `security/`, `quota/` and `retirement/`.
+`proxy/`, `range/`, `coding/`, `local/`, `security/`, `quota/`, `retirement/`,
+`cache-control/`, `entity-tag/` and `conditions/`.
 
 The rest of the crate, its other fields, its request builders and its port
 for a client, is Rust's alone.

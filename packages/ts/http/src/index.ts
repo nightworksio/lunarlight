@@ -18,7 +18,8 @@
 // where it may not go, at its own URL and at the URL a redirect leads to, a body sealed from a text
 // that keeps its secrets' hosts, and a URL written from a bound secret that stays bound; and what a
 // server writes beside a body: the security headers of an answer with a Content-Security-Policy of
-// typed parts, what a limit allows and what is left of it, and a route's retirement.
+// typed parts, what a limit allows and what is left of it, a route's retirement, how long an answer
+// is kept and by whom, and a request's conditions weighed against the version the server holds.
 
 export { Authorization } from './authorization.ts';
 export {
@@ -60,6 +61,14 @@ export {
     weakenedTag,
 } from './coding.ts';
 export { Credential, CredentialError, type CredentialKind } from './credential.ts';
+export {
+    CacheControl,
+    CacheControlError,
+    type CacheControlFault,
+    type CacheDirective,
+    MOST_CACHE_SECONDS,
+} from './caching.ts';
+export { Conditions, EntityTag, Revision, type Weighed, notModifiedKeeps } from './conditional.ts';
 export { Csp, type Directive, Nonce, type Source } from './csp.ts';
 export { httpDate, mailDate, writeHttpDate } from './date.ts';
 export { isToken } from './field.ts';
