@@ -17,7 +17,7 @@ mod app {
     use std::sync::Arc;
     use std::sync::atomic::{AtomicUsize, Ordering};
 
-    use lunarlight_moth::App;
+    use lunarlight_moth::{App, Feature as _};
     use lunarlight_moth_sql::{
         AppSql, Database, Listed, MigrationError, Migrations, Repair, SetError, State, Step,
     };
@@ -118,6 +118,7 @@ mod app {
         // Each step made its future once, for the start.
         assert_eq!(made.load(Ordering::SeqCst), 1);
         let migrating = app.migrating().unwrap();
+        assert_eq!(migrating.work(), None, "the start runs them");
         let steps: Vec<&str> = migrating.steps().iter().map(Step::name).collect();
         assert_eq!(steps, [LEASES, "counted"]);
         let histories: Vec<&str> = migrating.lists().iter().map(Listed::history).collect();

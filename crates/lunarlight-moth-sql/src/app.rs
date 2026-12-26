@@ -8,7 +8,7 @@ use std::future::Future;
 use std::sync::Arc;
 
 use lunarlight_clock::{Clock, Timer};
-use lunarlight_moth::{App, Hold};
+use lunarlight_moth::{App, Feature, Hold};
 use lunarlight_port::Boxed;
 use lunarlight_store::{Kv, Sql};
 
@@ -111,7 +111,7 @@ impl<A: Send + Sync + 'static, Holding: Hold> AppSql for App<A, Holding> {
         C: Clock + Clone + Send + 'static,
         T: Timer + Clone + Send + 'static,
     {
-        let mut migrating = self.take_extension::<Migrating>().unwrap_or_default();
+        let mut migrating = self.take_feature::<Migrating>().unwrap_or_default();
         let history = migrations.history();
         if migrating.lists.iter().any(|list| list.history() == history) {
             return Err(SetError::History {
@@ -125,7 +125,7 @@ impl<A: Send + Sync + 'static, Holding: Hold> AppSql for App<A, Holding> {
         let step = format!("migrations of {}", listed.history());
         let work = listed.run(false);
         migrating.lists.push(listed);
-        Ok(self.extend(migrating).starting(step, work))
+        Ok(self.keep(migrating).starting(step, work))
     }
 
     fn before_migrations<F, W, R, E>(mut self, name: impl Into<String>, work: F) -> Self
@@ -139,13 +139,13 @@ impl<A: Send + Sync + 'static, Holding: Hold> AppSql for App<A, Holding> {
         // which the start keeps as its source as it is.
         let first = work();
         let step = Step::new(name.clone(), work);
-        let mut migrating = self.take_extension::<Migrating>().unwrap_or_default();
+        let mut migrating = self.take_feature::<Migrating>().unwrap_or_default();
         migrating.steps.push(step);
-        self.extend(migrating).starting(name, first)
+        self.keep(migrating).starting(name, first)
     }
 
     fn migrating(&self) -> Option<&Migrating> {
-        self.extension::<Migrating>()
+        self.feature::<Migrating>()
     }
 }
 
@@ -160,6 +160,14 @@ impl<A: Send + Sync + 'static, Holding: Hold> AppSql for App<A, Holding> {
 pub struct Migrating {
     steps: Vec<Step>,
     lists: Vec<Listed>,
+}
+
+/// It leaves its host nothing to run: the application's start runs each
+/// step and each list.
+impl Feature for Migrating {
+    fn work(&self) -> Option<&'static str> {
+        None
+    }
 }
 
 /// The names of its steps and the histories of its lists: the runners are
