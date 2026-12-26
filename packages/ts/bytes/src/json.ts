@@ -22,7 +22,8 @@ class Refused extends Error {}
  * `JSON.parse` takes half a character escaped in a string or a name, a number past the largest
  * there is as infinite, and lists and objects nested to any depth, where serde_json refuses each;
  * so each is refused here too, and so is a value nested in more than {@link JSON_DEPTH} lists and
- * objects. Of a name written twice in an object, the last value is kept, as both keep it.
+ * objects. Of a name written twice in an object, the last value is kept, as both keep it, and the
+ * values before it are read as strictly as the one that is kept, as serde_json reads them.
  *
  * The text is read as its UTF-8, as every implementation reads one: bytes that are no UTF-8 are
  * refused, as serde_json refuses them, and half a character a string holds as itself, which no
@@ -35,30 +36,46 @@ class Refused extends Error {}
  * Rust crate reads it as, so that neither `1.0` nor a number past 2⁵³ reads otherwise than there.
  */
 export function jsonTree(json: string | Uint8Array, exact = false): [unknown] | undefined {
-    const text = typeof json === 'string' ? wellFormed(json) : textOf(json);
-    if (text === undefined || tooDeep(text)) {
+    const text = textIn(json);
+    if (text === undefined || membersWritten(text) === undefined) {
         return undefined;
     }
+    // Written as lists, an object keeps every name and value it was written with. What this changes
+    // within a string is nothing that is refused.
+    const lists = text.replaceAll('{', '[').replaceAll('}', ']').replaceAll(':', ',');
     try {
-        return [
-            JSON.parse(text, (name, value: unknown, context: Context = {}) => {
-                if (
-                    HALF.test(name) ||
-                    (typeof value === 'string' && HALF.test(value)) ||
-                    value === Infinity ||
-                    value === -Infinity
-                ) {
-                    throw new Refused();
-                }
-                // Only a number's source is written as an integer is. Where the engine gives no
-                // source, the number stays one, which no reader of an integer takes.
-                const source = String(context.source);
-                return exact && INTEGER.test(source) ? BigInt(source) : value;
-            }),
-        ];
+        JSON.parse(lists, refusing);
+        return [JSON.parse(text, exact ? exactly : undefined)];
     } catch {
         return undefined;
     }
+}
+
+/** The text `json` is, with half a character it holds as itself read as U+FFFD. */
+function textIn(json: string | Uint8Array): string | undefined {
+    return typeof json === 'string' ? wellFormed(json) : textOf(json);
+}
+
+/** The reviver that throws a {@link Refused} at a name or a value serde_json refuses. */
+function refusing(_: string, value: unknown): unknown {
+    if (
+        (typeof value === 'string' && HALF.test(value)) ||
+        value === Infinity ||
+        value === -Infinity
+    ) {
+        throw new Refused();
+    }
+    return value;
+}
+
+/**
+ * The reviver that reads a number written as an integer as its exact value. Only a number's source
+ * is written as one is. Where the engine gives no source, the number stays one, which no reader of
+ * an integer takes.
+ */
+function exactly(_: string, value: unknown, context: Context = {}): unknown {
+    const source = String(context.source);
+    return INTEGER.test(source) ? BigInt(source) : value;
 }
 
 /** What the engine hands a reviver beside a value: the text of a number, a string or a literal. */
@@ -80,6 +97,34 @@ export function jsonObject(
     return jsonMembers(jsonTree(json, exact)?.[0]);
 }
 
+/**
+ * The object `json` holds, read as {@link jsonTree} reads it, or nothing where it holds another
+ * value or none, or where an object in it, at any depth, names a member twice: of two values one
+ * reader keeps the last and another the first, so such a one says two things.
+ */
+export function jsonUnique(
+    json: string | Uint8Array,
+): Readonly<Record<string, unknown>> | undefined {
+    const text = textIn(json);
+    if (text === undefined) {
+        return undefined;
+    }
+    const members = jsonObject(text);
+    // Each member is written with one colon outside a string, so where more are written than are
+    // kept, one was written twice.
+    return membersKept(members) === membersWritten(text) ? members : undefined;
+}
+
+/** How many members the objects in `value` hold, its own among them. */
+function membersKept(value: unknown): number {
+    const members = Object.values(jsonMembers(value) ?? {});
+    let kept = members.length;
+    for (const held of isList(value) ? value : members) {
+        kept += membersKept(held);
+    }
+    return kept;
+}
+
 /** `value` as the members of a JSON object, where it is one: not `null`, and not a list. */
 export function jsonMembers(value: unknown): Readonly<Record<string, unknown>> | undefined {
     return typeof value === 'object' && value !== null && !Array.isArray(value)
@@ -96,10 +141,12 @@ export function isList(value: unknown): value is readonly unknown[] {
 }
 
 /**
- * Whether `text` nests more than {@link JSON_DEPTH} lists and objects, outside of its strings. It
- * is walked a character at a time: no character that matters is past ASCII.
+ * How many members the objects of `text` are written with, which is how many colons are outside of
+ * its strings, or nothing where it nests more than {@link JSON_DEPTH} lists and objects. It is
+ * walked a character at a time: no character that matters is past ASCII.
  */
-function tooDeep(text: string): boolean {
+function membersWritten(text: string): number | undefined {
+    let members = 0;
     let depth = 0;
     let within = false;
     let escaped = false;
@@ -110,14 +157,16 @@ function tooDeep(text: string): boolean {
             escaped = !escaped && character === '\\';
         } else if (character === '"') {
             within = true;
+        } else if (character === ':') {
+            members++;
         } else if (character === '[' || character === '{') {
             depth++;
             if (depth > JSON_DEPTH) {
-                return true;
+                return undefined;
             }
         } else if (character === ']' || character === '}') {
             depth--;
         }
     }
-    return false;
+    return members;
 }

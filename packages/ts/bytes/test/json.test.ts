@@ -2,7 +2,7 @@
 
 import { expect, test } from 'vitest';
 
-import { isList, jsonMembers, jsonObject, jsonTree, utf8 } from '../src/index.ts';
+import { isList, jsonMembers, jsonObject, jsonTree, jsonUnique, utf8 } from '../src/index.ts';
 
 const read = (text: string): unknown => jsonTree(utf8(text))?.[0];
 
@@ -44,6 +44,40 @@ test('a number past the largest there is is refused, and one that rounds to zero
     expect(read('[-1e400]')).toBeUndefined();
     expect(read('{"a":1e400}')).toBeUndefined();
     expect(read('[1.7e308,1e-400,-1.7e308]')).toEqual([1.7e308, 0, -1.7e308]);
+});
+
+test('of a name written twice the last value is kept, and what is dropped is read as strictly', () => {
+    expect(read('{"a":1,"b":2,"a":3}')).toEqual({ a: 3, b: 2 });
+    expect(read('[{"a":"{\\":}","a":"{:}"}]')).toEqual([{ a: '{:}' }]);
+    expect(read('{"a":{"b":[],"b":{}},"a":{"c":1}}')).toEqual({ a: { c: 1 } });
+    for (const dropped of ['"\\ud800"', '1e400', '-1e400', '["\\udc00"]', '{"\\ud800":1}']) {
+        expect(read(`{"a":${dropped},"a":1}`), dropped).toBeUndefined();
+        expect(read(`[{"b":{"a":${dropped},"a":1}}]`), dropped).toBeUndefined();
+    }
+    expect(jsonTree('{"a":1,"a":2}', true)).toEqual([{ a: 2n }]);
+});
+
+test('an object is unique where no object in it names a member twice', () => {
+    expect(jsonUnique('{}')).toEqual({});
+    expect(jsonUnique(utf8('{"a":{"a":1,"b":[{"a":":"},{"a":"\\":"}]},"b":2.0}'))).toEqual({
+        a: { a: 1, b: [{ a: ':' }, { a: '":' }] },
+        b: 2,
+    });
+    expect(jsonUnique('{"__proto__":1,"a:":2}')).toBeDefined();
+    for (const refused of [
+        '{"a":1,"a":1}',
+        '{"a":1,"\\u0061":1}',
+        '{"__proto__":1,"__proto__":1}',
+        '{"b":{"a":1,"a":1}}',
+        '{"b":[{"a":1,"a":1}]}',
+        '{"b":{"a":1,"a":1},"b":1}',
+        '[{"a":1}]',
+        '1',
+        '{',
+    ]) {
+        expect(jsonUnique(refused), refused).toBeUndefined();
+    }
+    expect(jsonUnique(Uint8Array.of(0x7b, 0xff, 0x7d))).toBeUndefined();
 });
 
 test('what is not JSON, or not UTF-8, is nothing', () => {

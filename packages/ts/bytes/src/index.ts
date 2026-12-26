@@ -35,7 +35,7 @@ export {
     MOST_HOST_BYTES,
     MOST_HOST_LABEL_BYTES,
 } from './host.ts';
-export { isList, JSON_DEPTH, jsonMembers, jsonObject, jsonTree } from './json.ts';
+export { isList, JSON_DEPTH, jsonMembers, jsonObject, jsonTree, jsonUnique } from './json.ts';
 export { Limits } from './limits.ts';
 export {
     byteRanges,
