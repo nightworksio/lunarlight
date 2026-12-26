@@ -15,22 +15,22 @@ write. What is missing is refused as the application starts.
       which name no crate of Moth; `moth-queue`, `moth-sql`, `moth-workflow`,
       `moth-mail` and `moth-auth` join each to an application and hold nothing
       else. `lunarlight-arch` holds the line.
-- [ ] **P10.42 Missing wiring is refused at the start.** (M) An application
+- [x] **P10.42 Missing wiring is refused at the start.** (M) An application
       whose route takes what nothing gives it, a bearer token, a session, a
       verified webhook or a parameter its path does not name, does not start,
       and says which route and what is missing. No such fault is left to a
       request.
-- [ ] **P10.43 What an application keeps, its host runs.** (S) A host that
+- [x] **P10.43 What an application keeps, its host runs.** (S) A host that
       cannot run the workflows or the queues an application keeps refuses to
       start it, by a kind, on every host.
-- [ ] **P10.44 A host takes no default in silence.** (S) `moth-spin` is handed
+- [x] **P10.44 A host takes no default in silence.** (S) `moth-spin` is handed
       what reads its settings, as the native host is, and a database that is
       not named is refused, or named by the application.
-- [ ] **P10.45 No state of the process, no open bag.** (M) `moth-contract`
-      keeps the schemas of an application in its contract and not in a
-      `static`. What a feature crate adds to an application is a typed part of
-      it, in place of a map by type. The one start of an isolate that a
-      platform forces says so.
+- [x] **P10.45 No state of the process, no open bag.** (M) `moth-contract`
+      keeps each schema of an application with the route that reads it and
+      not in a `static`. What a feature crate adds to an application is a
+      typed part of it, in place of a map by type. The one start of an
+      isolate that a platform forces says so.
 - [x] **P10.46 A signed token in a standard form.** (M) `token` writes and
       reads JWT (RFC 7519) held to RFC 8725, which another library can
       check: one algorithm, the key's, which no token chooses; a type of its
