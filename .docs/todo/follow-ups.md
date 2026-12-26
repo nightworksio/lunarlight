@@ -134,24 +134,23 @@ in [quality.md](quality.md).
 - [x] **`Languages::shortened` in Rust.** (agent: `lunarlight-extractor`, S)
       lunarlight-locale gains the public function, with vectors, and PHP and
       TS hand it off.
-- [ ] **A contract for messageformat's functions.** (agent:
+- [x] **A contract for messageformat's functions.** (agent:
       `lunarlight-bindings`, M) The owner chose (2026-12-13): functions
       are a map from name to function, and the host lists their names.
       A function resolves a value: its value, its options, its text or
       the error that stops it, its direction where it knows one, whether
       it selects, and the errors it recovers from; it answers with a
       bare string for a text that does not select. A selector is asked
-      `select(value, keys)` and answers the keys it matches, best first,
-      and those it finds bad, so it matches by its own rule and raises
-      `bad_variant_key`. A function fails by one of five kinds:
+      `select(value, keys, locale)` and answers the keys it matches, best
+      first, and those it finds bad, so it matches by its own rule and
+      raises `bad_variant_key`. A function fails by one of five kinds:
       `bad_operand`, `bad_option`, `bad_selector`, `bad_variant_key`,
-      `unsupported_operation`; `text_error` and the reader's kinds go. An
-      operand is the value and options alone, and an option's value is a
-      resolved value as an operand is, not only text. Every binding
-      follows: the crate's trait, the bridge's two questions (`format`,
-      `select`, both under `MOST_CALLS`), TS, and the PHP extension's
-      `FunctionError` and `MessageFunction`, with the vectors' runners,
-      the README's `:test:` functions as selection, and new cases.
+      `unsupported_operation`. An operand is the value and options alone,
+      and an option's value is a resolved value as an operand is, not only
+      text. In the tree: the crate's trait, the bridge's two questions
+      (`format`, `select`, both under `MOST_CALLS`), TS, the PHP
+      extension, Python, Go and the C ABI, held by the README's `:test:`
+      functions and `vectors/messageformat/format/{functions,calls,answers}.json`.
 - [x] **Twins for json's canonical form, structured fields and
       signatures.** (agent: `lunarlight-bindings`, L) Structured fields
       have their twins, held by the same vectors. The canonical form and
