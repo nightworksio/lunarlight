@@ -1,0 +1,85 @@
+//! What an application's answers carry besides what its handlers write, as
+//! the application declares it.
+
+use std::sync::Arc;
+
+use http::request::Parts;
+use lunarlight_http::{Listening, SecurityHeaders};
+
+use super::App;
+use crate::carried::Carried;
+use crate::held::Hold;
+use crate::pipeline::Stage;
+
+impl<C: Send + Sync + 'static, K: Hold> App<C, K> {
+    /// The application, answering with `headers`, in place of the strict
+    /// ones it answers with otherwise.
+    ///
+    /// They are `lunarlight-http`'s [`SecurityHeaders`]: a
+    /// `Content-Security-Policy`, `Strict-Transport-Security`,
+    /// `X-Content-Type-Options`, `Referrer-Policy` and who may frame a
+    /// page, each changed by a method of its own and left out by its name.
+    /// Every answer carries them, a refusal among them, but one whose
+    /// handler wrote a header of the same name, which is left as it is; and
+    /// those of a group with headers of its own, as
+    /// [`Group::security_headers`](crate::Group::security_headers) says.
+    ///
+    /// `Strict-Transport-Security` is written only where the application
+    /// says it is served over TLS, by an encrypted [`App::listening`]: it
+    /// binds a browser to TLS for as long as it says, so no answer guesses
+    /// it.
+    ///
+    /// ```
+    /// use std::task::Poll;
+    ///
+    /// use lunarlight_http::{Referrer, SecurityHeaders, SecurityPart};
+    /// use lunarlight_moth::App;
+    ///
+    /// let headers = SecurityHeaders::strict()
+    ///     .referrer(Referrer::SameOrigin)
+    ///     .without(SecurityPart::Csp);
+    /// let app = App::new(())
+    ///     .security_headers(headers)
+    ///     .get("/", || async { "notes" })?;
+    /// let request = http::Request::get("/").body(Vec::<u8>::new())?;
+    /// let Poll::Ready(answer) = lunarlight_port::poll_once(app.answer(request)) else {
+    ///     return Err("the handler answers at once".into());
+    /// };
+    /// assert_eq!(answer.headers()["content-security-policy"], "frame-ancestors 'none'");
+    /// assert_eq!(answer.headers()["referrer-policy"], "same-origin");
+    /// assert!(!answer.headers().contains_key("strict-transport-security"));
+    /// # Ok::<(), Box<dyn std::error::Error>>(())
+    /// ```
+    #[must_use]
+    pub fn security_headers(mut self, headers: SecurityHeaders) -> Self {
+        self.pipeline.security = Arc::new(headers);
+        self
+    }
+
+    /// Whether it has a source of random bytes, which a host gives it and a
+    /// test with [`App::random`].
+    pub(crate) fn draws(&self) -> bool {
+        self.pipeline.ids.random().is_some()
+    }
+
+    /// The slot of what the answer to the request of `parts` carries, put
+    /// beside it for whatever it passes to add to.
+    pub(super) fn carrying(&self, parts: &mut Parts) -> Carried {
+        let carried = self.carried();
+        parts.extensions.insert(carried.clone());
+        carried
+    }
+
+    /// A slot that holds what the application itself declares.
+    pub(super) fn carried(&self) -> Carried {
+        let security = self
+            .is_on(Stage::SecurityHeaders)
+            .then(|| Arc::clone(&self.pipeline.security));
+        let encrypted = self
+            .guards
+            .listening
+            .as_ref()
+            .is_some_and(Listening::is_encrypted);
+        Carried::new(security, self.pipeline.ids.random(), encrypted)
+    }
+}

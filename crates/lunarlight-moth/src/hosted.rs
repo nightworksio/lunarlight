@@ -100,7 +100,8 @@ impl Runs {
 
     /// Whatever an application keeps: for what starts one and serves none
     /// of its work, as a command that does one thing or a test, which calls
-    /// what it means to run itself.
+    /// what it means to run itself. A source of random bytes, which the host
+    /// that serves the application gives it, is not asked of one either.
     pub const fn everything() -> Self {
         Self {
             everything: true,
@@ -118,6 +119,11 @@ impl Runs {
     pub fn feature<F: Feature>(mut self) -> Self {
         self.kinds.push(TypeId::of::<F>());
         self
+    }
+
+    /// Whether it is no host, and starts an application it does not serve.
+    pub(crate) const fn is_everything(&self) -> bool {
+        self.everything
     }
 
     /// Whether it runs what `kind` is the type of.

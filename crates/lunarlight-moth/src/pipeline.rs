@@ -8,8 +8,8 @@ use std::time::SystemTime;
 use http::header::{CONTENT_TYPE, RETRY_AFTER};
 use http::request::Parts;
 use http::{HeaderMap, HeaderValue, Method, StatusCode};
-use lunarlight_http::media;
 use lunarlight_http::multipart::Limits as MultipartLimits;
+use lunarlight_http::{SecurityHeaders, media};
 use lunarlight_json::Limits as JsonLimits;
 
 use crate::answer::{Answered, Outcome, Response, allow, empty};
@@ -41,6 +41,10 @@ pub enum Stage {
     /// A request whose body is longer than the application's limit is
     /// refused before it is routed.
     BodyLimit,
+    /// Every answer carries the security headers of its group, or of the
+    /// application, the strict ones unless either sets its own. Without
+    /// it, no answer carries any, whatever a group says.
+    SecurityHeaders,
 }
 
 impl Stage {
@@ -52,6 +56,7 @@ impl Stage {
             Self::RequestIds => "request_ids",
             Self::Logs => "logs",
             Self::BodyLimit => "body_limit",
+            Self::SecurityHeaders => "security_headers",
         }
     }
 }
@@ -185,6 +190,8 @@ pub(crate) struct Pipeline {
     pub(crate) explainer: Option<Explainer>,
     /// What writes a refusal's answer, asked before it is explained.
     pub(crate) writer: Option<Writer>,
+    /// The security headers of each answer, where its group has none.
+    pub(crate) security: Arc<SecurityHeaders>,
     /// What is told of each request and each job, in the order the
     /// application took them.
     pub(crate) watches: Vec<Box<dyn Watch>>,
@@ -201,6 +208,7 @@ impl Pipeline {
             logs: Arc::new(Logs::new()),
             explainer: None,
             writer: None,
+            security: Arc::new(SecurityHeaders::strict()),
             watches: Vec::new(),
         }
     }

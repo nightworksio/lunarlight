@@ -12,11 +12,12 @@ use std::sync::Arc;
 
 use http::Method;
 use http::request::Parts;
-use lunarlight_http::{PathTemplate, TemplateError};
+use lunarlight_http::{PathTemplate, SecurityHeaders, TemplateError};
 
 use crate::answer::{Answer, Answered};
 use crate::app::{App, Erased};
 use crate::before::{Before, DynBefore};
+use crate::carried::Carried;
 use crate::handler::Answering;
 use crate::held::Hold;
 use crate::incoming::Incoming;
@@ -35,9 +36,11 @@ const SLASH: char = '/';
 type Guard = Arc<dyn Fn(&Parts) -> Result<(), Refusal> + Send + Sync>;
 
 /// What one group holds each request to a route of its by, in the order
-/// a request passes them: its guards, its rate limits, its middleware.
+/// a request passes them: its guards, its rate limits, its middleware; and
+/// the security headers of its answers, where it has its own.
 #[derive(Clone, Default)]
 struct Layer {
+    security: Option<Arc<SecurityHeaders>>,
     guards: Vec<Guard>,
     #[cfg(feature = "limit")]
     limits: Option<Arc<RateLimits>>,
@@ -46,7 +49,17 @@ struct Layer {
 }
 
 impl Layer {
+    /// Adds to `carried` what the answers of the group carry.
+    fn carry(&self, carried: &Carried) {
+        if let Some(security) = &self.security {
+            carried.secured(security);
+        }
+    }
+
     /// Lets `incoming` past to what is inside the group, or answers it.
+    ///
+    /// Its answer carries the group's headers from here on, so that a
+    /// refusal of the group's own carries them too.
     ///
     /// The guards are asked first, as they wait for nothing and a request
     /// one of them refuses costs a limit nothing; then the limits, so a
@@ -57,6 +70,9 @@ impl Layer {
     ///
     /// The answer of the first of them that does not let it past.
     async fn held(&self, incoming: &mut Incoming) -> Result<(), Answered> {
+        if let Some(carried) = Carried::of(incoming.parts()) {
+            self.carry(carried);
+        }
         for guard in &self.guards {
             guard(incoming.parts()).map_err(Answer::answer)?;
         }
@@ -190,6 +206,21 @@ impl Group {
         self.layer
             .middleware
             .push((TypeId::of::<B>(), Arc::new(before)));
+        self
+    }
+
+    /// The same group, each answer of a route of it carrying `headers`, in
+    /// place of the application's and of those of a group around it.
+    ///
+    /// They replace the others whole and are not added to them, so what a
+    /// group answers with is read where the group is declared: a page that
+    /// a site of a partner's may frame is a group whose headers are the
+    /// strict ones, framed by that site. An answer given before the request
+    /// enters the group, by an [`App::before`] or a limit of the
+    /// application's, carries the application's.
+    #[must_use]
+    pub fn security_headers(mut self, headers: SecurityHeaders) -> Self {
+        self.layer.security = Some(Arc::new(headers));
         self
     }
 }

@@ -266,6 +266,7 @@ fn every_stage_is_on_until_it_is_taken_out_by_name() {
         Stage::RequestIds,
         Stage::Logs,
         Stage::BodyLimit,
+        Stage::SecurityHeaders,
     ];
     let app = app();
     assert!(stages.iter().all(|stage| app.is_on(*stage)));

@@ -25,6 +25,7 @@ use crate::admission::Admissions;
 use crate::after::{After, Afters, Then};
 use crate::answer::{Answer, Response};
 use crate::before::Middleware;
+use crate::carried::Carried;
 use crate::cors::Cors;
 use crate::group::Scope;
 use crate::guard::Guards;
@@ -52,6 +53,7 @@ use crate::webhook::{Hooked, Webhook};
 use crate::wiring::Unwired;
 
 mod answering;
+mod carrying;
 
 /// A handler with its arguments' types forgotten, as the table holds it.
 pub(crate) type Erased<C> = Box<dyn Fn(Incoming, &Arc<C>) -> Answering + Send + Sync>;
@@ -204,7 +206,7 @@ impl<C: Send + Sync + 'static, K: Hold> App<C, K> {
         let steps = self.steps.get_mut().unwrap_or_else(PoisonError::into_inner);
         let steps = std::mem::take(steps);
         async move {
-            self.wired()?;
+            self.wired(&runs)?;
             self.run_by(&runs)?;
             start::run(steps).await?;
             Ok(self)
@@ -259,11 +261,12 @@ impl<C: Send + Sync + 'static, K: Hold> App<C, K> {
         self
     }
 
-    /// The application, drawing each new request id from `random`: the
-    /// host's source of random bytes.
+    /// The application, drawing each new request id, and the nonce of each
+    /// page that takes one, from `random`: the host's source of random
+    /// bytes.
     #[must_use]
     pub fn random(mut self, random: impl Random + Send + 'static) -> Self {
-        self.pipeline.ids.draw_from(Box::new(random));
+        self.pipeline.ids.draw_from(Arc::new(random));
         self
     }
 
@@ -763,9 +766,9 @@ impl<C: Send + Sync + 'static, K: Hold> App<C, K> {
     /// or `404` where there is none, and one routed for other methods alone
     /// `405`, with an `Allow` that names them. The body
     /// is whatever the host read of it, whole. A refusal and a problem are
-    /// answered as problem documents, the answer carries the request's id
-    /// and what its CORS says of it, the request and its answer are
-    /// logged, and each watch is told how it was answered. The answer to a
+    /// answered as problem documents, the answer carries the request's id,
+    /// its security headers and what its CORS says of it, the request and
+    /// its answer are logged, and each watch is told how it was answered. The answer to a
     /// `HEAD` has no body.
     pub fn answer<B: Into<Vec<u8>>>(
         &self,
@@ -829,7 +832,8 @@ impl<C: Send + Sync + 'static, K: Hold> App<C, K> {
     /// put beside it too, for [`App::refuse`]: so whatever holds
     /// the connection reads who opened it from its extensions, as a
     /// handler's extractors do. The answer is then the headers that
-    /// whatever answers it carries, its id and what its CORS says of it;
+    /// whatever answers it carries, its id, its security headers and what
+    /// its CORS says of it;
     /// where it does not pass, the response that answers it in its place,
     /// its line written to the log.
     ///
@@ -843,6 +847,7 @@ impl<C: Send + Sync + 'static, K: Hold> App<C, K> {
     ) -> impl Future<Output = Result<http::HeaderMap, Response>> + Send + 'a {
         let pipeline = &self.pipeline;
         let id = pipeline.id(&request.headers);
+        let carried = self.carrying(request);
         let method = request.method.clone();
         let path = request.uri.path().to_owned();
         let mut crossing = self.guards.crossing(request);
@@ -879,6 +884,7 @@ impl<C: Send + Sync + 'static, K: Hold> App<C, K> {
                 if let Some(crossing) = crossing {
                     crossing.carry(response.headers_mut());
                 }
+                carried.write(response.headers_mut());
                 return Err(response);
             }
             let mut headers = http::HeaderMap::new();
@@ -886,6 +892,7 @@ impl<C: Send + Sync + 'static, K: Hold> App<C, K> {
             if let Some(crossing) = crossing {
                 crossing.carry(&mut headers);
             }
+            carried.write(&mut headers);
             if let Some(id) = id {
                 request.extensions.insert(id);
             }
@@ -910,6 +917,10 @@ impl<C: Send + Sync + 'static, K: Hold> App<C, K> {
         let mut response = self.pipeline.finish(refusal.answer(), &said);
         if let Some(crossing) = self.guards.crossing(request) {
             crossing.carry(response.headers_mut());
+        }
+        match Carried::of(request) {
+            Some(carried) => carried.write(response.headers_mut()),
+            None => self.carried().write(response.headers_mut()),
         }
         response
     }

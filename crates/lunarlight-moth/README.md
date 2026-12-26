@@ -115,8 +115,13 @@ assert_eq!(response.body(), b"Buy milk");
   refusal is a `FeatureRefusal`, of a kind and a status of its own,
   which the pipeline answers, logs and explains as the core's.
 - The pipeline every request passes through, each `Stage` on until
-  the application takes it out by name: problems, request ids, logs and
-  a body limit, set with `Limits`, `RequestIds` and a `Log`.
+  the application takes it out by name: problems, request ids, logs, a
+  body limit and security headers, set with `Limits`, `RequestIds`,
+  a `Log` and `App::security_headers`.
+- `lunarlight-http`'s `Nonce`, which a page's handler takes as an
+  argument to mark its own scripts with. An application that has no
+  source to draw it from does not start, and one whose source fails
+  refuses the page as `NonceUndrawn`.
 - `App::events` and `App::socket`: a route that holds its connection
   open past its answer, a stream of server-sent events or a WebSocket,
   which its host carries on, as Connections says.
@@ -229,6 +234,14 @@ application takes it out with `App::without`:
   announced so, is refused `413` before it is routed. A host reads a
   body through `App::taken`, a `Taken` that reads no more of it
   than the application needs to refuse it.
+- `Stage::SecurityHeaders`: each answer carries `lunarlight-http`'s
+  `SecurityHeaders`, as strict as a page that is all its own can be held
+  until `App::security_headers` or `Group::security_headers` says
+  otherwise: a policy of what a page loads, that its type is believed,
+  that it is framed by no page and tells no other its address, and,
+  where the application says it is served over TLS, that it is asked
+  for over TLS alone. A page whose handler takes a `Nonce` writes it on
+  its own scripts, and no cache keeps the page.
 
 ## Wiring
 
@@ -243,6 +256,8 @@ before it serves.
   `Extract::wiring`, a `Need` met by the type that gives it: an
   admission, middleware of the application or of the route's group, or
   the way the route was added.
+- A page's nonce is drawn from the source of random bytes that
+  every host gives the application, which its start asks for too.
 
 Where nothing meets one, the application does not start:
 `StartError::Unwired` names each such route and what it takes, all of

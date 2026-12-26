@@ -1,6 +1,7 @@
 //! The id each request carries: in its answer, and in every line it logs.
 
 use std::fmt;
+use std::sync::Arc;
 use std::sync::atomic::{AtomicU64, Ordering};
 
 use http::{HeaderMap, HeaderName};
@@ -105,7 +106,7 @@ pub(crate) struct Ids {
     /// Where it is read and answered.
     named: RequestIds,
     /// What a new one is drawn from, where the host gave a source.
-    random: Option<Box<dyn Random + Send>>,
+    random: Option<Arc<dyn Random + Send>>,
     /// How many ids were counted out where nothing was drawn.
     counted: AtomicU64,
 }
@@ -127,8 +128,14 @@ impl Ids {
     }
 
     /// Draws each new id from `random`.
-    pub(crate) fn draw_from(&mut self, random: Box<dyn Random + Send>) {
+    pub(crate) fn draw_from(&mut self, random: Arc<dyn Random + Send>) {
         self.random = Some(random);
+    }
+
+    /// The source each new id is drawn from, where its host gave one, for
+    /// what else is drawn for a request.
+    pub(crate) fn random(&self) -> Option<Arc<dyn Random + Send>> {
+        self.random.clone()
     }
 
     /// The header an id is answered in.
@@ -249,9 +256,9 @@ mod tests {
         let mut ids = Ids::new();
         assert_eq!(ids.of(&HeaderMap::new()).as_str(), "1");
         assert_eq!(ids.of(&HeaderMap::new()).as_str(), "2");
-        ids.draw_from(Box::new(Fixed(0xAB)));
+        ids.draw_from(Arc::new(Fixed(0xAB)));
         assert_eq!(ids.of(&HeaderMap::new()).as_str(), "ab".repeat(DRAWN));
-        ids.draw_from(Box::new(Empty));
+        ids.draw_from(Arc::new(Empty));
         assert_eq!(ids.of(&HeaderMap::new()).as_str(), "3");
     }
 

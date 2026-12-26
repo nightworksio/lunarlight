@@ -13,7 +13,9 @@ use crate::admission::Admission;
 use crate::app::{App, Erased};
 use crate::before::Before;
 use crate::held::Hold;
+use crate::hosted::Runs;
 use crate::incoming::Incoming;
+use crate::nonce::Source;
 use crate::start::StartError;
 
 /// The one thing an extractor takes that something else has to give it,
@@ -329,18 +331,21 @@ pub(crate) fn keeping<C: 'static>(kept: Vec<Put>, handler: Erased<C>) -> Erased<
 
 impl<C: Send + Sync + 'static, K: Hold> App<C, K> {
     /// Whether each of its routes is given what its handler takes: by the
-    /// route itself, which was asked as it was added, or by an admission or
-    /// middleware the application took, before it or after.
+    /// route itself, which was asked as it was added, by an admission or
+    /// middleware the application took, before it or after, or by the host
+    /// that runs `runs`, which gives it a source of random bytes.
     ///
     /// # Errors
     ///
     /// [`StartError::Unwired`], with every need nothing meets, in the order
     /// the routes were added.
-    pub(crate) fn wired(&self) -> Result<(), StartError> {
+    pub(crate) fn wired(&self, runs: &Runs) -> Result<(), StartError> {
+        let source = (self.draws() || runs.is_everything()).then(TypeId::of::<Source>);
         let given: Vec<TypeId> = self
             .admissions
             .kinds()
             .chain(self.middleware.kinds())
+            .chain(source)
             .collect();
         let unmet = |unwired: &&Unwired| !given.iter().any(|kind| unwired.need.is_given_by(*kind));
         let unwired: Vec<Unwired> = self.unwired.iter().filter(unmet).cloned().collect();

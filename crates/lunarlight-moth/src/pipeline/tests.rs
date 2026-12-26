@@ -30,11 +30,21 @@ fn each_stage_is_named_in_snake_case() {
         Stage::RequestIds,
         Stage::Logs,
         Stage::BodyLimit,
+        Stage::SecurityHeaders,
     ]
     .into_iter()
     .map(Stage::name)
     .collect();
-    assert_eq!(names, ["problems", "request_ids", "logs", "body_limit"]);
+    assert_eq!(
+        names,
+        [
+            "problems",
+            "request_ids",
+            "logs",
+            "body_limit",
+            "security_headers"
+        ]
+    );
 }
 
 #[test]

@@ -36,6 +36,7 @@ impl<C: Send + Sync + 'static, K: Hold> App<C, K> {
         let (mut parts, body) = request.into_parts();
         let pipeline = &self.pipeline;
         let id = pipeline.id(&parts.headers);
+        let carried = self.carrying(&mut parts);
         let watching = pipeline.watching(&mut parts, id.as_ref());
         let method = parts.method.clone();
         let path = parts.uri.path().to_owned();
@@ -83,6 +84,7 @@ impl<C: Send + Sync + 'static, K: Hold> App<C, K> {
             if let Some(crossing) = crossing {
                 crossing.carry(response.headers_mut());
             }
+            carried.write(response.headers_mut());
             let ended = Ended::Answered {
                 status: response.status(),
                 route: route.as_deref(),
