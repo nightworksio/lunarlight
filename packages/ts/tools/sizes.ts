@@ -150,8 +150,9 @@ const BUDGETS: Readonly<Record<string, number>> = {
     // Raised for a pull request edited and closed, and one way of keeping a comment or a pull
     // request, which stops at the page it finds it on. Raised for the last commit that changed a
     // path, and for a change committed from the head a caller names. Raised for the host of the
-    // container registry beside an API. Raised for an enterprise an app is installed on.
-    forge: 32_850,
+    // container registry beside an API. Raised for an enterprise an app is installed on, and
+    // for the repository a package is linked to as the forge describes it.
+    forge: 33_250,
     // The building blocks of the families' packages, each an entry a family imports alone for what
     // it needs. Built alone, each holds what it re-exports of the core, which the families share
     // with `forge` in a bundle, and the error the core refuses with, near 2,100 of it, is in each.

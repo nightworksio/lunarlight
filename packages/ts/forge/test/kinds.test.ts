@@ -117,6 +117,30 @@ test("a package's version that says nothing of its type is of the kind it was as
     ]);
 });
 
+test('a package describes the repository it is linked to as its forge does beside it', () => {
+    const packaged = { id: 1, name: 'app', package_type: 'npm', type: 'npm' };
+    const repository = { id: 7, full_name: 'acme/app', private: false, internal: true };
+    const linked = (forge: string, written: object) =>
+        found(
+            forge,
+            { packages: { organization: 'acme', kind: 'npm' } },
+            JSON.stringify([{ ...packaged, ...written }]),
+            '[]',
+        ).map((one) => {
+            const held = one['linked'] as Record<string, unknown> | null;
+            return [one['repository'], one['repository_id'], held?.['path'], held?.['visibility']];
+        });
+    expect(linked('forgejo', { repository })).toEqual([['acme/app', 7, 'acme/app', 'internal']]);
+    expect(linked('github', { repository: { ...repository, visibility: 'public' } })).toEqual([
+        ['acme/app', 7, 'acme/app', 'public'],
+    ]);
+    expect(linked('github', {})).toEqual([[null, null, undefined, undefined]]);
+    expect(linked('gitlab', { project_path: 'acme/app', project_id: 9 })).toEqual([
+        ['acme/app', 9, 'acme/app', null],
+    ]);
+    expect(linked('gitlab', { project_id: 9 })).toEqual([[null, 9, undefined, undefined]]);
+});
+
 test("a Forgejo package is seen as its owner is, a limited owner's by anyone signed in", () => {
     const owned = (owner: object) => ({
         id: 7,
