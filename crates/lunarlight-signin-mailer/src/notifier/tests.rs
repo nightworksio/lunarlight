@@ -188,6 +188,16 @@ fn a_change_to_an_account_is_worded_as_its_kind_is_and_a_key_by_its_name() {
     let address = || ADA.to_owned();
     let name = "a script".to_owned();
     let mails = [
+        (
+            Notice::PasswordChanged { address: address() },
+            "New",
+            "It is new.",
+        ),
+        (
+            Notice::Passkey { address: address() },
+            "Pass",
+            "One was added.",
+        ),
         (Notice::FactorOn { address: address() }, "On", "It is on."),
         (
             Notice::FactorOff { address: address() },
