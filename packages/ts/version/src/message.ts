@@ -4,6 +4,7 @@
 
 import {
     longerThan,
+    lower,
     trimmedWhite,
     trimmedWhiteEnd,
     trimmedWhiteStart,
@@ -104,8 +105,9 @@ export function bumpsComplete(bumps: Bumps): boolean {
 
 /**
  * `name` as one name however a registry lets it be spelled: in lower case, and each run of `-`, `_`
- * and `.` as one `-`, as PyPI reads a name. Two packages that fold alike count once too, which can
- * only make a message less complete.
+ * and `.` as one `-`, as PyPI reads a name. A registry may let a name hold letters past ASCII, so
+ * they are lowered as Unicode lowers them, as the Rust crate does. Two packages that fold alike
+ * count once too, which can only make a message less complete.
  */
 function folded(name: string): string {
     return name.toLowerCase().replaceAll(/[-_.]+/g, '-');
@@ -118,7 +120,7 @@ function folded(name: string): string {
  */
 function isNameKey(key: string): boolean {
     const bare = unquoted(trimmedWhite(trimmedWhite(key).replace(/^-+/, '')));
-    return bare.replaceAll(/[A-Z]/g, (letter) => letter.toLowerCase()) === 'dependency-name';
+    return lower(bare) === 'dependency-name';
 }
 
 /** Whether `line`, outside a block, is a block's `dependency-name` field, with or without its `-`. */
