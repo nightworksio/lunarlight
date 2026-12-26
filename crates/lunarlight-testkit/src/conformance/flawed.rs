@@ -3,8 +3,7 @@
 
 use lunarlight_store::{Kv, Pair, Stamped, StoreError, Versionstamp};
 
-use crate::FakeKv;
-use crate::testing::a_turn;
+use crate::{FakeKv, a_turn};
 
 /// One way a store is written wrong.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]

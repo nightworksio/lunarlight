@@ -2,7 +2,8 @@ use std::cell::{Cell, RefCell};
 use std::fmt;
 
 use super::*;
-use crate::testing::{a_turn, finished};
+use crate::a_turn;
+use crate::testing::finished;
 
 /// The error of the port below: a case's `?` turns any error into its
 /// failure, so it is one of the test's own, and no component's.
