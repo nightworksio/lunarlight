@@ -222,7 +222,7 @@ impl SelfSigned {
     /// # Errors
     ///
     /// An `Error` where it was not made by the extension.
-    fn asked(&self) -> Result<x509::SelfSigned, PhpException> {
+    pub(super) fn asked(&self) -> Result<x509::SelfSigned, PhpException> {
         self.0.clone().ok_or(unmade_object())
     }
 }

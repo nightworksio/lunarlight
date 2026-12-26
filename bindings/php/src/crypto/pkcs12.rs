@@ -3,7 +3,8 @@
 //! file reads it, with `Bundling`, the password and the rest a bundle is
 //! written under, held to a floor of iterations unless it says otherwise by
 //! name; and `BundleError` and its `BundleReason`, why one is not written.
-//! It is `crypto-rustcrypto`'s, as the bundle is written in pure Rust.
+//! One anybody wrote is read as `unbundled` says. It is
+//! `crypto-rustcrypto`'s, as a bundle is written and read in pure Rust.
 //!
 //! A bundle holds the private key, under a password that may be empty, so
 //! it leaves only as a `Secret`, named as the key is. A `Bundling` holds
@@ -20,7 +21,7 @@ use lunarlight_crypto_rustcrypto as rustcrypto;
 use lunarlight_crypto_rustcrypto::RustCrypto;
 
 use super::drawn::drawing_or;
-use super::{Certificate, CryptoError, PrivateKey};
+use super::{Certificate, CryptoError, PrivateKey, Unbundled, Unbundling};
 use crate::entries::invalid_argument_exception;
 use crate::failure;
 use crate::number::count;
@@ -159,8 +160,8 @@ impl Bundling {
     }
 }
 
-/// A certificate and its private key written in a PKCS#12 bundle. Only its
-/// static methods are called.
+/// A certificate and its private key written in a PKCS#12 bundle, and read
+/// from one. Only its static methods are called.
 #[php_class]
 #[php(name = "Lunarlight\\Crypto\\Pkcs12")]
 #[php(flags = ClassFlags::Final.union(ClassFlags::NotSerializable).union(ClassFlags::NoDynamicProperties))]
@@ -184,6 +185,20 @@ impl Pkcs12 {
 
     /// The bytes of each salt and each IV a bundle is written with.
     const SALT_LENGTH: usize = rustcrypto::PKCS12_SALT_LENGTH;
+
+    /// The most bytes a bundle is read from.
+    const MOST_BYTES: usize = rustcrypto::MOST_PKCS12_BYTES;
+
+    /// The most bags a bundle is read with, those inside others among them.
+    const MOST_BAGS: usize = rustcrypto::MOST_PKCS12_BAGS;
+
+    /// How deep bags are read inside others, the outermost the first.
+    const MOST_DEPTH: usize = rustcrypto::MOST_PKCS12_DEPTH;
+
+    /// The most iterations the keys of a bundle are derived with in all,
+    /// those of each key and each IV counted, unless the unbundling asks for
+    /// another bound.
+    const MOST_READ_ITERATIONS: u32 = rustcrypto::MOST_PKCS12_READ_ITERATIONS;
 
     /// `certificate` and `key` in a bundle written as `bundling` says, its
     /// salts and IVs drawn from `random`, a `Random\Randomizer`, PHP's own
@@ -220,6 +235,19 @@ impl Pkcs12 {
         )?;
         // The bundle as the crate made it, its name and any hosts with it.
         Ok(Secret(bundle))
+    }
+
+    /// The private key and the certificates of `bundle`, a bundle anybody
+    /// wrote, read as `unbundling` says. Its MAC is compared in constant
+    /// time before anything in it is decrypted.
+    ///
+    /// # Errors
+    ///
+    /// An `UnbundleError` of the first thing that refuses it, and a
+    /// `CryptoError` where its key's public half cannot be worked out.
+    #[php(sensitive(bundle, unbundling))]
+    pub fn unbundled(bundle: &Secret, unbundling: &Unbundling) -> Result<Unbundled, PhpException> {
+        unbundling.read(bundle)
     }
 }
 

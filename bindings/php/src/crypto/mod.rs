@@ -1,8 +1,8 @@
 //! `Lunarlight\Crypto\…`: the hashes, the HMACs and the digests of framed
 //! parts every language computes alike, the encodings bytes are written
 //! in, the DER and PEM keys travel in, keys read and drawn, signatures,
-//! JSON Web Keys and tokens, X.509 certificates read, checked to roots and
-//! made, VAPID's tokens, passwords' hashes, and values sealed, agreed and
+//! JSON Web Keys and tokens, X.509 certificates read, checked to roots,
+//! made and issued, VAPID's tokens, passwords' hashes, and values sealed, agreed and
 //! opened, over the crate.
 //!
 //! A hash, an HMAC and a digest have one answer, which every library gives,
@@ -26,9 +26,11 @@
 //! random bytes from the `Random\Randomizer` the caller hands over, or
 //! from PHP's own `random_bytes()`, and answers what it opens as a
 //! `Secret`. Where the build carries `crypto-rustcrypto`, a certificate
-//! and its key are written in a PKCS#12 bundle with the adapter too.
+//! and its key are written in a PKCS#12 bundle, and read from one, with the
+//! adapter too.
 
 mod algorithm;
+mod authority;
 mod claims;
 mod cose_key;
 mod der;
@@ -43,6 +45,7 @@ mod jws;
 mod jws_error;
 mod key;
 mod made;
+mod names;
 mod password;
 mod pem;
 #[cfg(feature = "crypto-rustcrypto")]
@@ -53,6 +56,8 @@ mod push;
 mod sealed_box;
 mod sealing;
 mod signing;
+#[cfg(feature = "crypto-rustcrypto")]
+mod unbundled;
 mod vapid;
 mod x509;
 mod x509_error;
@@ -60,6 +65,7 @@ mod x509_error;
 use ext_php_rs::builders::ModuleBuilder;
 
 pub(crate) use algorithm::{Algorithm, Curve, KeyKind};
+pub(crate) use authority::Authority;
 pub(crate) use claims::Claims;
 pub(crate) use cose_key::CoseKey;
 pub(crate) use der::{Der, DerElement, DerReader, Tag, TagClass};
@@ -73,6 +79,7 @@ pub(crate) use jws::{Compact, Jws};
 pub(crate) use jws_error::{JwsError, JwsReason};
 pub(crate) use key::SharedKey;
 pub(crate) use made::{Named, Purpose, SelfSigned};
+pub(crate) use names::{AlternativeName, NameConstraints, NameKind};
 pub(crate) use password::{Hashing, PasswordError, PasswordHash, PasswordLimits, PasswordReason};
 pub(crate) use pem::{Pem, PemError, PemReason};
 #[cfg(feature = "crypto-rustcrypto")]
@@ -83,6 +90,8 @@ pub(crate) use push::{AgreementPrivateKey, AgreementPublicKey, AuthSecret, Subsc
 pub(crate) use sealed_box::{BoxPrivateKey, BoxPublicKey};
 pub(crate) use sealing::{Cipher, Coded, Coding, Sealing};
 pub(crate) use signing::{Signer, Verifier};
+#[cfg(feature = "crypto-rustcrypto")]
+pub(crate) use unbundled::{OldAlgorithm, UnbundleError, UnbundleReason, Unbundled, Unbundling};
 pub(crate) use vapid::{Subject, Vapid, VapidClaims, VapidError, VapidKey, VapidReason};
 pub(crate) use x509::{Attribute, BasicConstraints, Certificate, Check, Extension, Name, Reading};
 pub(crate) use x509_error::{
@@ -106,6 +115,7 @@ pub(crate) fn register(module: ModuleBuilder) -> ModuleBuilder {
         .enumeration::<ChainReason>()
         .enumeration::<MadeReason>()
         .enumeration::<Purpose>()
+        .enumeration::<NameKind>()
         .enumeration::<VapidReason>()
         .enumeration::<PasswordReason>()
         .class::<KeyError>()
@@ -154,9 +164,12 @@ pub(crate) fn register(module: ModuleBuilder) -> ModuleBuilder {
         .class::<Attribute>()
         .class::<Extension>()
         .class::<BasicConstraints>()
+        .class::<AlternativeName>()
+        .class::<NameConstraints>()
         .class::<Check>()
         .class::<Named>()
         .class::<SelfSigned>()
+        .class::<Authority>()
         .class::<VapidKey>()
         .class::<Subject>()
         .class::<VapidClaims>()
@@ -169,6 +182,11 @@ pub(crate) fn register(module: ModuleBuilder) -> ModuleBuilder {
         .enumeration::<BundleReason>()
         .class::<BundleError>()
         .class::<Bundling>()
+        .enumeration::<OldAlgorithm>()
+        .enumeration::<UnbundleReason>()
+        .class::<UnbundleError>()
+        .class::<Unbundling>()
+        .class::<Unbundled>()
         .class::<Pkcs12>();
     module
 }

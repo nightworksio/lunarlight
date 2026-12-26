@@ -42,6 +42,13 @@ pub enum X509Reason {
     /// Read strictly, it names ECDSA with a `NULL` parameter.
     #[php(value = "null_parameters")]
     NullParameters,
+    /// Asked for its alternative names, one is not written as its kind is.
+    #[php(value = "unreadable_name")]
+    UnreadableName,
+    /// Asked for its name constraints, they are not written as RFC 5280
+    /// writes them.
+    #[php(value = "unreadable_constraints")]
+    UnreadableConstraints,
 }
 
 /// A certificate that is not read: why.
@@ -158,6 +165,16 @@ pub enum ChainReason {
     /// The last certificate is signed by none of the roots.
     #[php(value = "no_root")]
     NoRoot,
+    /// The name constraints of an authority cannot be read.
+    #[php(value = "unreadable_constraints")]
+    UnreadableConstraints,
+    /// A certificate bears a name that cannot be held to its authority's
+    /// name constraints.
+    #[php(value = "uncompared_name")]
+    UncomparedName,
+    /// A certificate bears a name its authority may not vouch for.
+    #[php(value = "outside_constraints")]
+    OutsideConstraints,
 }
 
 /// A chain that does not vouch for its key: why, by the first rule it
@@ -258,6 +275,19 @@ pub enum MadeReason {
     /// not fit the key.
     #[php(value = "algorithm")]
     Algorithm,
+    /// The certificate it would be issued by is no authority's, may not
+    /// sign certificates, or has an empty subject.
+    #[php(value = "not_an_authority")]
+    NotAnAuthority,
+    /// The authority's name constraints cannot be read.
+    #[php(value = "unreadable_constraints")]
+    UnreadableConstraints,
+    /// The authority's key is not the one its certificate is for.
+    #[php(value = "unpaired")]
+    Unpaired,
+    /// It would bear a name its authority may not vouch for.
+    #[php(value = "outside_constraints")]
+    OutsideConstraints,
 }
 
 /// A certificate that is not made: why. A certificate that would not be

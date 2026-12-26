@@ -2,7 +2,8 @@
 
 // The classes ext-lunarlight registers for `crypto`, under `Lunarlight\Crypto\`, as PHP declares
 // them, for an analysis and for an editor: X.509 certificates read within bounds, a chain of them
-// checked to roots the caller gives, and a certificate made and signed by its own key. The stubs of
+// checked to roots the caller gives, and a certificate made and signed by its own key or by an
+// authority the caller holds. The stubs of
 // `crypto` are a file for each part of it, `crypto-<part>.stub.php`. A plain value is a `readonly`
 // property, which the extension serves by a getter. It is never loaded: the extension defines these
 // classes. The extension's `tests/StubTest.php` holds each class, property and method here to the
@@ -48,6 +49,9 @@ namespace Lunarlight\Crypto {
 
         /** The most extensions a certificate carries, and the most attributes a name holds. */
         public const int MOST_PARTS = 64;
+
+        /** The most names a certificate is read to be made out to. */
+        public const int MOST_NAMES = 1024;
 
         private function __construct()
         {
@@ -134,6 +138,27 @@ namespace Lunarlight\Crypto {
 
         /** @return list<string>|null the purposes its extended key usage names, in dotted decimal */
         public function purposes(): ?array
+        {
+        }
+
+        /**
+         * The names it is made out to beside its subject, each by its kind, in the order it writes
+         * them. One that is not written as its kind is refuses them all.
+         *
+         * @return list<AlternativeName>
+         *
+         * @throws X509Error of `unreadable_name`, `malformed` or `too_large`
+         */
+        public function alternativeNames(): array
+        {
+        }
+
+        /**
+         * What names it lets the certificates below it bear, or null where it constrains none.
+         *
+         * @throws X509Error of `unreadable_constraints`
+         */
+        public function nameConstraints(): ?NameConstraints
         {
         }
 
@@ -264,6 +289,101 @@ namespace Lunarlight\Crypto {
 
         /** The most authorities it may sign below it, or null where it writes no bound. */
         public function longestPath(): ?int
+        {
+        }
+    }
+
+    /** The kinds of name a certificate is made out to: the nine of RFC 5280's `GeneralName`. */
+    enum NameKind: string
+    {
+        /** A mailbox. */
+        case Email = 'email';
+
+        /** A host's name in DNS, as it is written. */
+        case Dns = 'dns';
+
+        case Uri = 'uri';
+
+        /** An address of IPv4 or IPv6. */
+        case Address = 'address';
+
+        /** A name of attributes, as a subject is. */
+        case Directory = 'directory';
+
+        /** An object identifier. */
+        case Registered = 'registered';
+
+        /** A name of a type of its own. */
+        case Other = 'other';
+
+        /** An X.400 address. */
+        case X400 = 'x400';
+
+        /** A party of an EDI exchange. */
+        case EdiParty = 'edi_party';
+    }
+
+    /**
+     * A name a certificate is made out to: its kind, and what a name of that kind holds. A wildcard
+     * and whatever else is no host's name are the caller's to judge.
+     */
+    final class AlternativeName
+    {
+        private function __construct()
+        {
+        }
+
+        public function kind(): NameKind
+        {
+        }
+
+        /** The text of a mailbox, a host's name, a URI or an object identifier in dotted decimal. */
+        public function text(): ?string
+        {
+        }
+
+        /**
+         * The 4 or 16 bytes of an address, as `inet_ntop()` reads them; the DER of the value of a
+         * name of another type; or the content of an X.400 address or an EDI party.
+         */
+        public function octets(): ?string
+        {
+        }
+
+        /** The name of attributes it is. */
+        public function name(): ?Name
+        {
+        }
+
+        /** The type of a name of a type of its own, in dotted decimal. */
+        public function oid(): ?string
+        {
+        }
+
+        /**
+         * What a dump shows of it: its kind and its text.
+         *
+         * @return array{kind: string, text: ?string}
+         */
+        public function __debugInfo(): array
+        {
+        }
+    }
+
+    /** What names an authority lets the certificates below it bear (RFC 5280, section 4.2.1.10). */
+    final class NameConstraints
+    {
+        private function __construct()
+        {
+        }
+
+        /**
+         * Checks that `certificate` bears only names these let it: its subject, the mail addresses
+         * in that, and its alternative names. A {@see Check} asks the same of a whole chain.
+         *
+         * @throws ChainError of `outside_constraints` or `uncompared_name`
+         */
+        public function permits(Certificate $certificate): void
         {
         }
     }
@@ -439,6 +559,44 @@ namespace Lunarlight\Crypto {
         }
     }
 
+    /**
+     * An authority the caller holds, its certificate and its private key, which issues the
+     * certificates of the keys below it. It holds the key, so a dump shows its redaction, it has no
+     * string, and it cannot be serialised.
+     */
+    final class Authority
+    {
+        private function __construct()
+        {
+        }
+
+        /** @throws MadeError of `not_an_authority` or `unreadable_constraints` */
+        public static function of(Certificate $certificate, #[SensitiveParameter] PrivateKey $key): self
+        {
+        }
+
+        /**
+         * The certificate `asked` asks for, for whoever holds the private half of `key`, issued by
+         * this authority and signed with its key.
+         *
+         * @throws MadeError of `algorithm`, `unpaired` or `outside_constraints`
+         * @throws CryptoError where the authority's key is refused
+         * @throws X509Error of `too_large` where it would be larger than a certificate is read from
+         */
+        public function issue(SelfSigned $asked, PublicKey $key): Certificate
+        {
+        }
+
+        /**
+         * What a dump shows of it: the name of its key and the key's redaction.
+         *
+         * @return array{name: ?string, key: string}
+         */
+        public function __debugInfo(): array
+        {
+        }
+    }
+
     /** Why a certificate is not read, by the name each has in every language. */
     enum X509Reason: string
     {
@@ -456,6 +614,12 @@ namespace Lunarlight\Crypto {
 
         /** Read strictly, it names ECDSA with a NULL parameter. */
         case NullParameters = 'null_parameters';
+
+        /** Asked for its alternative names, one is not written as its kind is. */
+        case UnreadableName = 'unreadable_name';
+
+        /** Asked for its name constraints, they are not written as RFC 5280 writes them. */
+        case UnreadableConstraints = 'unreadable_constraints';
     }
 
     /**
@@ -518,6 +682,15 @@ namespace Lunarlight\Crypto {
 
         /** The last certificate is signed by none of the roots. */
         case NoRoot = 'no_root';
+
+        /** The name constraints of an authority cannot be read. */
+        case UnreadableConstraints = 'unreadable_constraints';
+
+        /** A certificate bears a name that cannot be held to its authority's name constraints. */
+        case UncomparedName = 'uncompared_name';
+
+        /** A certificate bears a name its authority may not vouch for. */
+        case OutsideConstraints = 'outside_constraints';
     }
 
     /**
@@ -566,6 +739,18 @@ namespace Lunarlight\Crypto {
 
         /** The algorithm is not one a certificate is signed under here, or does not fit the key. */
         case Algorithm = 'algorithm';
+
+        /** Its issuer is no authority, may not sign certificates, or has an empty subject. */
+        case NotAnAuthority = 'not_an_authority';
+
+        /** The authority's name constraints cannot be read. */
+        case UnreadableConstraints = 'unreadable_constraints';
+
+        /** The authority's key is not the one its certificate is for. */
+        case Unpaired = 'unpaired';
+
+        /** It would bear a name its authority may not vouch for. */
+        case OutsideConstraints = 'outside_constraints';
     }
 
     /**

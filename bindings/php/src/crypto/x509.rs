@@ -20,7 +20,7 @@ use lunarlight_crypto::x509;
 use lunarlight_crypto_native::AwsLc;
 
 use super::jws::at_once;
-use super::{Algorithm, ChainError, PublicKey, Tag, X509Error};
+use super::{Algorithm, AlternativeName, ChainError, NameConstraints, PublicKey, Tag, X509Error};
 use crate::failure;
 use crate::thrown::{made_by_factories, unmade_object};
 use crate::time::instant;
@@ -60,6 +60,9 @@ impl Certificate {
     /// The most extensions a certificate carries, and the most attributes
     /// a name holds.
     const MOST_PARTS: usize = x509::MOST_PARTS;
+
+    /// The most names a certificate is read to be made out to.
+    const MOST_NAMES: usize = x509::MOST_NAMES;
 
     /// The certificate `der` is, read as `reading` says, leniently where it
     /// is left out.
@@ -223,6 +226,29 @@ impl Certificate {
         Ok(self.held()?.purposes().map(<[String]>::to_vec))
     }
 
+    /// The names it is made out to beside its subject, each by its kind, in
+    /// the order it writes them.
+    ///
+    /// # Errors
+    ///
+    /// As `der()`, and an `X509Error` of `X509Reason::UnreadableName` where
+    /// one is not written as its kind is, of `Malformed` where they are no
+    /// list of names and of `TooLarge` past `MOST_NAMES` of them.
+    pub fn alternative_names(&self) -> Result<Vec<AlternativeName>, PhpException> {
+        AlternativeName::of(self.held()?)
+    }
+
+    /// What names it lets the certificates below it bear, or `null` where
+    /// it constrains none.
+    ///
+    /// # Errors
+    ///
+    /// As `der()`, and an `X509Error` of `X509Reason::UnreadableConstraints`
+    /// where they are not written as RFC 5280 writes them.
+    pub fn name_constraints(&self) -> Result<Option<NameConstraints>, PhpException> {
+        NameConstraints::of(self.held()?)
+    }
+
     /// The algorithm it is signed under with `key`, its issuer's, or
     /// `null` where that is not one a chain is checked under or does not
     /// fit the key.
@@ -358,6 +384,11 @@ impl Name {
 }
 
 impl Name {
+    /// The object of `name`.
+    pub(super) const fn of(name: x509::Name) -> Self {
+        Self(Some(name))
+    }
+
     /// The name it holds.
     fn held(&self) -> Result<&x509::Name, PhpException> {
         self.0.as_ref().ok_or(unmade_object())
