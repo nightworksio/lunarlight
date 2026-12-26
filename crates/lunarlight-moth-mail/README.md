@@ -124,7 +124,8 @@ the architecture table lists no outside crate.
 
 With its `auth` feature it names `lunarlight-moth-auth` too, whose
 port it implements. It is the one feature crate that names another:
-an edge its row lists, and one `lunarlight-moth-auth` does not return.
+it stands a rank above the others in the table, and
+`lunarlight-moth-auth` does not return the edge.
 
 With the `problem` feature, on by default as Moth's core has it, a
 `MailError` explains itself as a `lunarlight_problem::Problem`
