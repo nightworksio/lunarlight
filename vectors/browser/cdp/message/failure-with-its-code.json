@@ -1,0 +1,16 @@
+{
+  "component": "browser",
+  "case": "cdp/message/failure-with-its-code",
+  "input": {
+    "frame": "{\"id\":3,\"error\":{\"code\":-32000,\"message\":\"No target with given id found\"}}"
+  },
+  "expect": {
+    "ok": {
+      "failure": {
+        "code": "-32000",
+        "id": 3,
+        "session": null
+      }
+    }
+  }
+}

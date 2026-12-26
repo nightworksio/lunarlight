@@ -1,0 +1,521 @@
+{
+  "component": "browser",
+  "case": "shots/bidi/off-page-elements-are-not-shot-and-a-partial-one-is-cut",
+  "input": {
+    "plan": {
+      "urls": [
+        "https://app.example/pricing"
+      ]
+    },
+    "steps": [
+      {
+        "at_ms": 0,
+        "start": true
+      },
+      {
+        "at_ms": 10,
+        "frame": {
+          "id": 1,
+          "result": {
+            "capabilities": {},
+            "sessionId": "session-1"
+          },
+          "type": "success"
+        }
+      },
+      {
+        "at_ms": 20,
+        "frame": {
+          "id": 2,
+          "result": {
+            "subscription": "sub-1"
+          },
+          "type": "success"
+        }
+      },
+      {
+        "at_ms": 30,
+        "frame": {
+          "id": 3,
+          "result": {
+            "context": "C1"
+          },
+          "type": "success"
+        }
+      },
+      {
+        "at_ms": 40,
+        "frame": {
+          "id": 4,
+          "result": {},
+          "type": "success"
+        }
+      },
+      {
+        "at_ms": 50,
+        "frame": {
+          "id": 5,
+          "result": {
+            "navigation": "N1",
+            "url": "https://app.example/pricing"
+          },
+          "type": "success"
+        }
+      },
+      {
+        "at_ms": 60,
+        "frame": {
+          "id": 6,
+          "result": {
+            "realm": "R1",
+            "result": {
+              "type": "string",
+              "value": "{\"width\":1280,\"height\":800,\"elements\":[[\"left\",-200,10,100,50],[\"left-edge\",-100,10,100,50],[\"above\",10,-50,100,50],[\"below\",0,800,10,10],[\"right\",1280,0,10,10],[\"cut-left\",-10,10,100,50],[\"cut-bottom\",1200,790,200,200],[\"last-pixel\",1279,799,1,1],[\"all\",-5,-5,2000,2000]]}"
+            },
+            "type": "success"
+          },
+          "type": "success"
+        }
+      },
+      {
+        "at_ms": 70,
+        "frame": {
+          "id": 7,
+          "result": {
+            "data": "iVBORw0KGgpzaG90IDE="
+          },
+          "type": "success"
+        }
+      },
+      {
+        "at_ms": 80,
+        "frame": {
+          "id": 8,
+          "result": {
+            "data": "iVBORw0KGgpzaG90IDI="
+          },
+          "type": "success"
+        }
+      },
+      {
+        "at_ms": 90,
+        "frame": {
+          "id": 9,
+          "result": {
+            "data": "iVBORw0KGgpzaG90IDM="
+          },
+          "type": "success"
+        }
+      },
+      {
+        "at_ms": 100,
+        "frame": {
+          "id": 10,
+          "result": {
+            "data": "iVBORw0KGgpzaG90IDQ="
+          },
+          "type": "success"
+        }
+      },
+      {
+        "at_ms": 110,
+        "frame": {
+          "id": 11,
+          "result": {
+            "data": "iVBORw0KGgpzaG90IDU="
+          },
+          "type": "success"
+        }
+      },
+      {
+        "at_ms": 120,
+        "frame": {
+          "id": 12,
+          "result": {},
+          "type": "success"
+        }
+      }
+    ]
+  },
+  "expect": {
+    "ok": [
+      {
+        "out": [
+          {
+            "send": {
+              "id": 1,
+              "method": "session.new",
+              "params": {
+                "capabilities": {}
+              }
+            }
+          },
+          {
+            "wait": 30000
+          }
+        ]
+      },
+      {
+        "out": [
+          {
+            "send": {
+              "id": 2,
+              "method": "session.subscribe",
+              "params": {
+                "events": [
+                  "browsingContext.contextDestroyed"
+                ]
+              }
+            }
+          },
+          {
+            "wait": 30000
+          }
+        ]
+      },
+      {
+        "out": [
+          {
+            "send": {
+              "id": 3,
+              "method": "browsingContext.create",
+              "params": {
+                "type": "tab"
+              }
+            }
+          },
+          {
+            "wait": 30000
+          }
+        ]
+      },
+      {
+        "out": [
+          {
+            "send": {
+              "id": 4,
+              "method": "browsingContext.setViewport",
+              "params": {
+                "context": "C1",
+                "devicePixelRatio": 1,
+                "viewport": {
+                  "height": 800,
+                  "width": 1280
+                }
+              }
+            }
+          },
+          {
+            "wait": 30000
+          }
+        ]
+      },
+      {
+        "out": [
+          {
+            "send": {
+              "id": 5,
+              "method": "browsingContext.navigate",
+              "params": {
+                "context": "C1",
+                "url": "https://app.example/pricing",
+                "wait": "complete"
+              }
+            }
+          },
+          {
+            "wait": 30000
+          }
+        ]
+      },
+      {
+        "out": [
+          {
+            "send": {
+              "id": 6,
+              "method": "script.callFunction",
+              "params": {
+                "arguments": [
+                  {
+                    "type": "string",
+                    "value": "data-shot"
+                  },
+                  {
+                    "type": "number",
+                    "value": 64
+                  }
+                ],
+                "awaitPromise": false,
+                "functionDeclaration": "function(marker,most){var root=document.documentElement,body=document.body,width=Math.max(root.scrollWidth,root.clientWidth,body?body.scrollWidth:0),height=Math.max(root.scrollHeight,root.clientHeight,body?body.scrollHeight:0),found=document.querySelectorAll('['+marker+']'),elements=[];for(var at=0;at<found.length&&at<=most;at++){var box=found[at].getBoundingClientRect(),left=Math.floor(box.left+window.scrollX),top=Math.floor(box.top+window.scrollY);elements.push([String(found[at].getAttribute(marker)),left,top,Math.ceil(box.right+window.scrollX)-left,Math.ceil(box.bottom+window.scrollY)-top]);}return JSON.stringify({width:width,height:height,elements:elements});}",
+                "resultOwnership": "none",
+                "target": {
+                  "context": "C1",
+                  "sandbox": "lunarlight"
+                }
+              }
+            }
+          },
+          {
+            "wait": 30000
+          }
+        ]
+      },
+      {
+        "out": [
+          {
+            "send": {
+              "id": 7,
+              "method": "browsingContext.captureScreenshot",
+              "params": {
+                "clip": {
+                  "height": 800,
+                  "type": "box",
+                  "width": 1280,
+                  "x": 0,
+                  "y": 0
+                },
+                "context": "C1",
+                "format": {
+                  "type": "image/png"
+                },
+                "origin": "document"
+              }
+            }
+          },
+          {
+            "wait": 30000
+          }
+        ]
+      },
+      {
+        "out": [
+          {
+            "send": {
+              "id": 8,
+              "method": "browsingContext.captureScreenshot",
+              "params": {
+                "clip": {
+                  "height": 50,
+                  "type": "box",
+                  "width": 90,
+                  "x": 0,
+                  "y": 10
+                },
+                "context": "C1",
+                "format": {
+                  "type": "image/png"
+                },
+                "origin": "document"
+              }
+            }
+          },
+          {
+            "wait": 30000
+          }
+        ]
+      },
+      {
+        "out": [
+          {
+            "send": {
+              "id": 9,
+              "method": "browsingContext.captureScreenshot",
+              "params": {
+                "clip": {
+                  "height": 10,
+                  "type": "box",
+                  "width": 80,
+                  "x": 1200,
+                  "y": 790
+                },
+                "context": "C1",
+                "format": {
+                  "type": "image/png"
+                },
+                "origin": "document"
+              }
+            }
+          },
+          {
+            "wait": 30000
+          }
+        ]
+      },
+      {
+        "out": [
+          {
+            "send": {
+              "id": 10,
+              "method": "browsingContext.captureScreenshot",
+              "params": {
+                "clip": {
+                  "height": 1,
+                  "type": "box",
+                  "width": 1,
+                  "x": 1279,
+                  "y": 799
+                },
+                "context": "C1",
+                "format": {
+                  "type": "image/png"
+                },
+                "origin": "document"
+              }
+            }
+          },
+          {
+            "wait": 30000
+          }
+        ]
+      },
+      {
+        "out": [
+          {
+            "send": {
+              "id": 11,
+              "method": "browsingContext.captureScreenshot",
+              "params": {
+                "clip": {
+                  "height": 800,
+                  "type": "box",
+                  "width": 1280,
+                  "x": 0,
+                  "y": 0
+                },
+                "context": "C1",
+                "format": {
+                  "type": "image/png"
+                },
+                "origin": "document"
+              }
+            }
+          },
+          {
+            "wait": 30000
+          }
+        ]
+      },
+      {
+        "out": [
+          {
+            "page": {
+              "elements": [
+                {
+                  "name": "left",
+                  "rect": {
+                    "height": 50,
+                    "width": 100,
+                    "x": -200,
+                    "y": 10
+                  },
+                  "skipped": "off_page"
+                },
+                {
+                  "name": "left-edge",
+                  "rect": {
+                    "height": 50,
+                    "width": 100,
+                    "x": -100,
+                    "y": 10
+                  },
+                  "skipped": "off_page"
+                },
+                {
+                  "name": "above",
+                  "rect": {
+                    "height": 50,
+                    "width": 100,
+                    "x": 10,
+                    "y": -50
+                  },
+                  "skipped": "off_page"
+                },
+                {
+                  "name": "below",
+                  "rect": {
+                    "height": 10,
+                    "width": 10,
+                    "x": 0,
+                    "y": 800
+                  },
+                  "skipped": "off_page"
+                },
+                {
+                  "name": "right",
+                  "rect": {
+                    "height": 10,
+                    "width": 10,
+                    "x": 1280,
+                    "y": 0
+                  },
+                  "skipped": "off_page"
+                },
+                {
+                  "name": "cut-left",
+                  "png": "iVBORw0KGgpzaG90IDI=",
+                  "rect": {
+                    "height": 50,
+                    "width": 90,
+                    "x": 0,
+                    "y": 10
+                  }
+                },
+                {
+                  "name": "cut-bottom",
+                  "png": "iVBORw0KGgpzaG90IDM=",
+                  "rect": {
+                    "height": 10,
+                    "width": 80,
+                    "x": 1200,
+                    "y": 790
+                  }
+                },
+                {
+                  "name": "last-pixel",
+                  "png": "iVBORw0KGgpzaG90IDQ=",
+                  "rect": {
+                    "height": 1,
+                    "width": 1,
+                    "x": 1279,
+                    "y": 799
+                  }
+                },
+                {
+                  "name": "all",
+                  "png": "iVBORw0KGgpzaG90IDU=",
+                  "rect": {
+                    "height": 800,
+                    "width": 1280,
+                    "x": 0,
+                    "y": 0
+                  }
+                }
+              ],
+              "height": 800,
+              "index": 0,
+              "png": "iVBORw0KGgpzaG90IDE=",
+              "truncated": false,
+              "url": "https://app.example/pricing",
+              "width": 1280
+            }
+          },
+          {
+            "send": {
+              "id": 12,
+              "method": "browsingContext.close",
+              "params": {
+                "context": "C1"
+              }
+            }
+          },
+          {
+            "done": true
+          }
+        ]
+      },
+      {
+        "out": []
+      }
+    ]
+  }
+}

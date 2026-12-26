@@ -388,6 +388,12 @@ pub(super) const ROWS: &[Component] = &[
     // over `http`'s request and response, each language named by `locale`'s
     // tags and each answer read by `json`'s bounded reader.
     core("lunarlight-translate", Layer::Engines),
+    // A browser driven over the DevTools Protocol or WebDriver BiDi as
+    // state machines, and screenshots of a page's marked elements: each
+    // frame read by `json`'s reader, each capture by `encoding`'s base64,
+    // each address as `url` reads one, and a run carried over `socket`'s
+    // WebSocket by `clock`'s time.
+    core("lunarlight-browser", Layer::Engines),
     core("lunarlight-egress", Layer::Edges),
     // Its TLS and its resolver are `native`'s, which every native adapter
     // shares.
@@ -767,6 +773,26 @@ pub(super) const ROWS: &[Component] = &[
             "std::process::Command",
         ]),
         ..Row::new("lunarlight-check", Layer::Tools, Role::Host)
+    },
+    Component {
+        // The command that has a browser on this machine shoot the marked
+        // elements of pages. It starts the browser on a profile it makes
+        // and removes, waits for it to say where it listens, reads its
+        // arguments and the PATH, and writes each PNG and the manifest,
+        // which are the bans it lifts; it holds every other.
+        bans: Bans::Lifts(&[
+            "std::env::args_os",
+            "std::env::vars_os",
+            "std::env::temp_dir",
+            "std::fs::read_to_string",
+            "std::fs::write",
+            "std::fs::create_dir_all",
+            "std::fs::remove_dir_all",
+            "std::thread::sleep",
+            "std::fs::File",
+            "std::process::Command",
+        ]),
+        ..Row::new("lunarlight-shots", Layer::Tools, Role::Host)
     },
     Component {
         // It reads the manifests and the sources from disk. Its README says

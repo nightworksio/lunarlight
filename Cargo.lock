@@ -1697,6 +1697,7 @@ dependencies = [
  "lunarlight-aws",
  "lunarlight-aws-lambda",
  "lunarlight-backoff",
+ "lunarlight-browser",
  "lunarlight-bytes",
  "lunarlight-calendar",
  "lunarlight-cassette",
@@ -1900,6 +1901,26 @@ dependencies = [
  "lunarlight-trace",
  "lunarlight-webauthn",
  "lunarlight-webhook",
+ "serde",
+ "serde_json",
+]
+
+[[package]]
+name = "lunarlight-browser"
+version = "0.0.0"
+dependencies = [
+ "jiff",
+ "lunarlight-clock",
+ "lunarlight-encoding",
+ "lunarlight-http",
+ "lunarlight-json",
+ "lunarlight-lines",
+ "lunarlight-port",
+ "lunarlight-problem",
+ "lunarlight-secret",
+ "lunarlight-socket",
+ "lunarlight-testkit",
+ "lunarlight-url",
  "serde",
  "serde_json",
 ]
@@ -3254,6 +3275,23 @@ dependencies = [
  "lunarlight-problem",
  "lunarlight-rand",
  "lunarlight-secret",
+ "lunarlight-testkit",
+ "serde_json",
+]
+
+[[package]]
+name = "lunarlight-shots"
+version = "0.0.0"
+dependencies = [
+ "jiff",
+ "lunarlight-browser",
+ "lunarlight-clock",
+ "lunarlight-egress",
+ "lunarlight-egress-tokio",
+ "lunarlight-http",
+ "lunarlight-named",
+ "lunarlight-secret",
+ "lunarlight-socket",
  "lunarlight-testkit",
  "serde_json",
 ]

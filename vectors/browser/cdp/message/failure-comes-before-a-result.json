@@ -1,0 +1,16 @@
+{
+  "component": "browser",
+  "case": "cdp/message/failure-comes-before-a-result",
+  "input": {
+    "frame": "{\"id\":3,\"error\":{\"code\":\"x\"},\"result\":{}}"
+  },
+  "expect": {
+    "ok": {
+      "failure": {
+        "code": null,
+        "id": 3,
+        "session": null
+      }
+    }
+  }
+}

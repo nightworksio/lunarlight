@@ -1,0 +1,11 @@
+{
+  "component": "browser",
+  "case": "cdp/message/method-that-is-no-string",
+  "input": {
+    "frame": "{\"method\":7}"
+  },
+  "expect": {
+    "at": 0,
+    "error": "malformed"
+  }
+}

@@ -93,6 +93,8 @@ the areas.
 - [`feed`](components/web.md#feed), [`crawl`](components/web.md#crawl),
   [`jsonld`](components/web.md#jsonld), [`hls`](components/web.md#hls):
   the web read within bounds.
+- [`browser`](components/web.md#browser): a browser driven over its
+  WebSocket, and screenshots of a page's marked elements.
 - [`oauth`](components/services.md#oauth), [`aws`](components/services.md#aws),
   [`llm`](components/services.md#llm), [`mail`](components/services.md#mail),
   [`gateway`](components/services.md#gateway),

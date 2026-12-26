@@ -37,6 +37,7 @@ lunarlight-backoff = { path = "crates/lunarlight-backoff" }
 # The surface the bindings to other languages are layers over. Without its
 # default features: a binding turns on the components it carries.
 lunarlight-bridge = { path = "bindings/bridge", default-features = false }
+lunarlight-browser = { path = "crates/lunarlight-browser" }
 lunarlight-bytes = { path = "crates/lunarlight-bytes" }
 lunarlight-calendar = { path = "crates/lunarlight-calendar" }
 lunarlight-cassette = { path = "crates/lunarlight-cassette" }

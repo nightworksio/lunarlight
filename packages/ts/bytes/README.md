@@ -54,6 +54,10 @@ the Rust crates do:
   the Rust crates' timestamps cut it; `LATEST_INSTANT` is the last one a
   timestamp holds. `secondInDate` is the second a `Date` is in, rounded
   down as `secondIn` rounds, and `NaN` for a date that holds no time.
+- `millisOf` and `millisLater`: a `Date` in milliseconds since 1970,
+  refused where it holds no time, and the millisecond a wait from one ends
+  at, held to the last a timestamp holds, as the Rust crate
+  `lunarlight-clock`'s `later` holds a deadline.
 - `ByteReader`: the bytes of a binary structure read from the front,
   big-endian, each read refused through the caller's own refusal where too
   few are left, and taking nothing then, as the Rust crate

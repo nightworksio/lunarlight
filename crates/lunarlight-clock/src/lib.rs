@@ -14,6 +14,9 @@
 //!   either side of 1970, as a time written in whole seconds counts it, and
 //!   [`whole_seconds`], the whole seconds a duration lasts, as such a time
 //!   adds them.
+//! - [`later`], the instant a wait from now ends at, held to the last
+//!   instant there is, and [`wait_until`], the wait a timer makes until
+//!   such an instant comes by a clock, which never ends where there is none.
 //! - [`Timeout`], how long something is waited for: more than no time, and
 //!   held to a ceiling where the one who waits has one, as [`NoTimeout`]
 //!   refuses it otherwise, and told in whole milliseconds rounded up, so a
@@ -54,8 +57,11 @@ mod second;
     feature = "js"
 ))]
 mod system;
+#[cfg(test)]
+mod testing;
 mod timeout;
 mod timer;
+mod until;
 
 pub use clock::Clock;
 // What a clock answers, so a clock is written without naming jiff.
@@ -69,3 +75,4 @@ pub use second::{whole_second, whole_seconds};
 pub use system::SystemClock;
 pub use timeout::{NoTimeout, Timeout};
 pub use timer::{DynTimer, Timer};
+pub use until::{later, wait_until};

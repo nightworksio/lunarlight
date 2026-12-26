@@ -178,6 +178,9 @@ pub use lunarlight_yaml as yaml;
 #[cfg(feature = "aws")]
 pub use lunarlight_aws as aws;
 
+#[cfg(feature = "browser")]
+pub use lunarlight_browser as browser;
+
 #[cfg(feature = "ci")]
 pub use lunarlight_ci as ci;
 

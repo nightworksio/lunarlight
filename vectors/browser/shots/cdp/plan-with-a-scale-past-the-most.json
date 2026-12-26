@@ -1,0 +1,16 @@
+{
+  "component": "browser",
+  "case": "shots/cdp/plan-with-a-scale-past-the-most",
+  "input": {
+    "plan": {
+      "scale": 801,
+      "urls": [
+        "https://app.example/pricing"
+      ]
+    },
+    "steps": []
+  },
+  "expect": {
+    "error": "bad_scale"
+  }
+}

@@ -1,0 +1,13 @@
+{
+  "component": "browser",
+  "case": "shots/cdp/plan-without-a-page",
+  "input": {
+    "plan": {
+      "urls": []
+    },
+    "steps": []
+  },
+  "expect": {
+    "error": "no_pages"
+  }
+}

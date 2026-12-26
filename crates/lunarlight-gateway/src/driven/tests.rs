@@ -1,4 +1,4 @@
-use std::future::ready;
+use std::future::{pending, ready};
 
 use lunarlight_http::{Headers, Response};
 use lunarlight_secret::{Secret, SecretText};

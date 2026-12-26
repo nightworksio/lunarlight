@@ -194,6 +194,7 @@ validator, and is written from the row.
 | `aws` | [`aws/README.md`](aws/README.md) | the key of `input`: `sign`, `presign`, `preview`, `endpoint`, `configured`, `secret_request`, `secret_answer`, `secret_values`, `lambda_request`, `lambda_response`, `s3_request` or `s3_answer` |
 | `aws-lambda` | the head of `crates/lunarlight-aws-lambda/tests/vectors.rs` | the directory: `address/`, `invoked/`, `answer/`, `failure/`, `given/` or `served/` |
 | `backoff` | the head of `crates/lunarlight-backoff/tests/vectors.rs` | the directory: `wait/`, `jitter/`, `share/`, `breaker/`, `kept/`, `target/`, `bucket/` or `kept-bucket/` |
+| `browser` | the head of `crates/lunarlight-browser/tests/vectors.rs` | the directories: `cdp/command/`, `cdp/message/`, `bidi/command/`, `bidi/message/`, `shots/cdp/` or `shots/bidi/` |
 | `bytes` | the head of `crates/lunarlight-bytes/tests/vectors.rs` | the key of `input`: `reads` or `lower_hex` |
 | `calendar` | the head of `crates/lunarlight-calendar/tests/vectors.rs` | the directory: `days/`, `civil/`, `days_in/`, `leap/` or `weekday/` |
 | `cassette` | [`cassette/README.md`](cassette/README.md) | the directory: `read/`, `replay/` or `scrub/` |

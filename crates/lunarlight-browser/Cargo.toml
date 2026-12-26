@@ -1,0 +1,50 @@
+[package]
+name = "lunarlight-browser"
+description = "A browser driven over the Chrome DevTools Protocol or WebDriver BiDi as state machines that do no I/O, and screenshots of a page's marked elements on top"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+repository.workspace = true
+authors.workspace = true
+publish.workspace = true
+
+[features]
+# `Error` converts into a `lunarlight_problem::Problem`. Off by default, so
+# that taking this crate never brings in the error model.
+problem = ["dep:lunarlight-problem"]
+
+[dependencies]
+# The instant a run is told the time at, and the instants it waits for.
+jiff.workspace = true
+# The caller's clock and timer, which a driven run waits by.
+lunarlight-clock.workspace = true
+# A screenshot arrives as base64 in a frame, and is read back strictly.
+lunarlight-encoding.workspace = true
+# What a socket that could not be opened or broke off came to.
+lunarlight-http.workspace = true
+# Every frame is read as JSON that knows where each value is written, and
+# every command is written as JSON every language writes alike.
+lunarlight-json.workspace = true
+# The bound a frame is read within.
+lunarlight-lines.workspace = true
+# A receive raced against the run's next deadline.
+lunarlight-port.workspace = true
+lunarlight-problem = { workspace = true, optional = true }
+# A frame is handed to a socket as the text a socket sends.
+lunarlight-secret.workspace = true
+# The WebSocket a driven run is carried over.
+lunarlight-socket.workspace = true
+# A page's address is read as a browser reads it, and held to http and
+# https.
+lunarlight-url.workspace = true
+
+[dev-dependencies]
+# Every vector answered, the tables the twins read, written, and the
+# scripted sockets and fake time a driven run is held over.
+lunarlight-testkit = { workspace = true, features = ["socket", "tables", "vectors"] }
+serde = { workspace = true, features = ["derive", "std"] }
+serde_json.workspace = true
+
+[lints]
+workspace = true

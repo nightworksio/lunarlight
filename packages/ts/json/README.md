@@ -38,6 +38,10 @@ settings.text(); // "editor" made, then filled, each line indented by four as "t
   `parseObject` reads a stranger's bytes so in one call, as UTF-8 and as
   one object, `not_an_object` where the value is none, as the crate's
   `parse_object` does.
+- `parseFrame` reads a text as one object with each key once, within its
+  reader's own bytes and depth, and throws what the reader makes of why it
+  is none, as the crate's `parse_frame` does. `asString` is what a node
+  says where it is a string, the crate's `Node::as_str`.
 - `Document.value` and `read` give what the text says: `null`, a bool, a
   string, a `JsonNumber` as it is written, a list, or a `JsonObject`. They
   refuse a text with a key written twice, `repeated`: some readers take the

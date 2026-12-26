@@ -16,6 +16,9 @@ one that never sleeps should not need a host that can.
   either side of 1970, as a time written in whole seconds counts it, and
   `whole_seconds`, the whole seconds a duration lasts, as such a time
   adds them.
+- `later`, the instant a wait from now ends at, held to the last
+  instant there is, and `wait_until`, the wait a timer makes until
+  such an instant comes by a clock, which never ends where there is none.
 - `Timeout`, how long something is waited for: more than no time, and
   held to a ceiling where the one who waits has one, as `NoTimeout`
   refuses it otherwise, and told in whole milliseconds rounded up, so a

@@ -1,0 +1,22 @@
+{
+  "component": "browser",
+  "case": "cdp/message/as-long-as-the-limit",
+  "input": {
+    "frame": "{\"id\":1,\"result\":{\"data\":\"AAAAAAAAAAAAAAAA\"}}",
+    "limits": {
+      "bytes": 45,
+      "depth": 64
+    }
+  },
+  "expect": {
+    "ok": {
+      "reply": {
+        "id": 1,
+        "result": {
+          "data": "AAAAAAAAAAAAAAAA"
+        },
+        "session": null
+      }
+    }
+  }
+}

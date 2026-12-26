@@ -236,7 +236,7 @@ L1 values    http · socket · problem · locale · xml · json · yaml · sse
 L2 engines   redact · webhook · statement · messageformat · facts · markdown
              aws (+ aws-lambda) · feed · signature · oauth · codeowners · hls · ci · oci
              mail · gateway · forge · config · llm (+ llm-workers, llm-spin) · token · webpush
-             ical · webauthn · session · registry · crawl · jsonld · translate
+             ical · webauthn · session · registry · crawl · jsonld · translate · browser
 L3 edges     egress (+ egress-reqwest, egress-tokio, egress-fetch, egress-spin, egress-workers, egress-fastly)
              native · trace-grpc · pace
              store (+ store-js, store-postgres-dialect, store-sqlite-dialect, store-<backend>, store-fastly-kv)
@@ -251,7 +251,7 @@ moth hosts   moth-tokio · moth-workers · moth-spin · moth-fastly · moth-lamb
 umbrella     lunarlight
 bindings     php (ext-lunarlight) · bridge · c (lunarlight.h) · python (lunarlight-native) · wasm (@nightworksio/lunarlight-wasm)
 harnesses    fuzz · redact-probe
-tools        check
+tools        check · shots
 ```
 
 A component may use anything in a lower layer, and nothing in its own layer
@@ -362,7 +362,7 @@ through `bridge`, the surface of JSON and bytes that a binding to any
 language is a layer over.
 
 Above the harnesses, the tools: programs a project that builds on
-Lunarlight runs, made of components (`check`). They may name any
+Lunarlight runs, made of components (`check`, `shots`). They may name any
 component, and nothing names them.
 
 Nothing else uses the `lunarlight` crate. `lunarlight-arch` is tooling
@@ -386,10 +386,9 @@ Each layer's components are described in a file of their own:
   web](.docs/spec/l2-web.md), [those that read what people
   write](.docs/spec/l2-text.md), and [those of
   sign-in](.docs/spec/l2-signin.md): `redact`, `webhook`, `statement`,
-  `messageformat`, `facts`, `markdown`, `aws`, `aws-lambda`, `feed`, `signature`,
-  `oauth`, `codeowners`, `hls`, `ci`, `oci`, `mail`, `gateway`, `forge`,
-  `config`, `llm`, `llm-workers`, `llm-spin`, `token`, `webpush`, `ical`, `webauthn`, `session`, `registry`,
-  `crawl`, `jsonld` and `translate`.
+  `messageformat`, `facts`, `markdown`, `aws`, `aws-lambda`, `feed`, `signature`, `oauth`, `codeowners`,
+  `hls`, `ci`, `oci`, `mail`, `gateway`, `forge`, `config`, `llm`, `llm-workers`, `llm-spin`, `token`,
+  `webpush`, `ical`, `webauthn`, `session`, `registry`, `crawl`, `jsonld`, `translate` and `browser`.
 - [L3 edges](.docs/spec/l3.md), and [those that keep
   data](.docs/spec/l3-storage.md): `egress`, `native`, `trace-grpc`, `pace`, `store`,
   `store-js`, `store-postgres-dialect`, `store-sqlite-dialect`, `files`, `files-std`, `files-s3`, `files-r2`, `files-forge`, `activitypub`, which stands above the
@@ -473,6 +472,7 @@ there, so no credential is written into the JSON either way.
 | `ci` | package | no | no | no | no | no | Its parts are carried apart. The run's ID token (`id_token`) and JSON on one line of a log, within `json`'s limits or ones the caller sets (`inert_json`, `inert_json_within`): the TypeScript package, as a job in any language asks for its token in one request and writes what it found to its log. What a job's variables say of its run, the rest of what it writes to its log and summary, a workflow or an action's `action.yml` read (`workflow`), and GitHub Actions' results service: Rust alone. Each is a few kilobytes read once, which crossing into a binding costs more than, and the package answers the vectors of the parts it carries (`id-token/` and `json/`) and passes over the rest. |
 | `crawl` | package | yes | no | no | no | no | A robots.txt is read once for each site a crawl visits and asked a path at a time, and a sitemap is read or written once for each crawl, which crossing into the module costs more than. In PHP the extension is the one implementation, as it is of every component PHP has. |
 | `jsonld` | package | yes | no | no | no | no | A page is read once for each visit to it and a block written once for each page served, each a few kilobytes, which crossing into the module costs more than. In PHP the extension is the one implementation, as it is of every component PHP has. |
+| `browser` | package | no | no | no | no | no | A run is a few commands for each page and waits on the browser between them, which crossing into a binding costs more than. |
 | `hls` | package | no | no | no | no | no | A playlist is read once for each fetch of it and rewritten once for each one served, from a few kilobytes to a few megabytes, which crossing into a binding costs more than. |
 | every other component | no | no | no | no | no | no | Rust only (ADR-0007). |
 
@@ -930,9 +930,9 @@ binding, package, vector and tool lives.
   `QUIT` last and writes no secret before TLS, `mail_address`, an address, a mailbox, a message id and an attachment's
   name and type written so that each reads back as itself, and
   `mail_vendors`, any answer of each provider with any status),
-  two of `gateway` (`gateway_discord` and `gateway_slack`, any frame,
-  close and time in any order against what a session promises, and the
-  session driven over sockets that receive them),
+  two of `gateway` (`gateway_discord` and `gateway_slack`, any frame, close and time in any order against what a
+  session promises, and the session driven over sockets that receive them), `browser_shots` (the same in both
+  protocols against what a run promises of what it sends and of each page, and the run driven over a socket),
   `activitypub_read` (any document another server sends), `forge_read`
   (any answer to any of a forge's calls), `forge_event` (any headers and
   body read as a forge's delivery within its limits, a push listing no

@@ -1,0 +1,21 @@
+{
+  "component": "browser",
+  "case": "bidi/command/nested-params",
+  "input": {
+    "id": 4,
+    "method": "browsingContext.setViewport",
+    "params": {
+      "context": "C1",
+      "devicePixelRatio": 2.5,
+      "viewport": {
+        "height": 844,
+        "width": 390
+      }
+    }
+  },
+  "expect": {
+    "ok": {
+      "frame": "{\"id\":4,\"method\":\"browsingContext.setViewport\",\"params\":{\"context\":\"C1\",\"devicePixelRatio\":2.5,\"viewport\":{\"height\":844,\"width\":390}}}"
+    }
+  }
+}

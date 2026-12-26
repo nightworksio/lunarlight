@@ -20,7 +20,7 @@ in it.
 | [Formats](formats.md) | `json` · `yaml` · `xml` · `csv` · `config` · `gitconfig` · `tar` · `gzip` · `schema` · `codegen` · `cbor` · `units` · `bytes` · `encoding` |
 | [Languages, messages and text](text.md) | `locale` · `messageformat` · `markdown` · `lines` · `glob` · `named` · `unicode` |
 | [Bank statements and identifiers](money.md) | `statement` · `ident` |
-| [Reading the web](web.md) | `feed` · `crawl` · `jsonld` · `hls` · `activitypub` |
+| [Reading the web](web.md) | `feed` · `crawl` · `jsonld` · `hls` · `activitypub` · `browser` |
 | [Talking to services](services.md) | `oauth` · `aws` · `aws-lambda` · `llm` · `mail` · `chat` · `slack` · `gateway` · `forge` · `registry` · `oci` · `translate` |
 | [Keeping state](storage.md) | `store` and its backends · `files` and its backends |
 | [Code and repositories](code.md) | `facts` · `codeowners` · `ci` · `version` · `check` |
