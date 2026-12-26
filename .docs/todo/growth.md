@@ -1,10 +1,10 @@
 # TODO: what the kit and the framework grow
 
-Work packages P9.130 to P9.156, P9.163 to P9.169, P9.173 and P9.179: what a
-self-hosted application, its clients and its plugins need of the kit. [TODO.md](../../TODO.md) holds
-the order, the rules and every other package. Each box lands whole, with
-its vectors, its twins and its docs, as a pull request of its own or a
-stack of them.
+Work packages P9.130 to P9.156, P9.163 to P9.169, P9.173, P9.179 and
+P9.182: what a self-hosted application, its clients and its plugins need of
+the kit. [TODO.md](../../TODO.md) holds the order, the rules and every
+other package. Each box lands whole, with its vectors, its twins and its
+docs, as a pull request of its own or a stack of them.
 
 ## Clients written from a contract
 
@@ -192,3 +192,9 @@ stack of them.
       name, and its primary address only where GitHub, GitLab or Forgejo
       marks it verified. The Rust crate, its vectors and the TypeScript
       twin in `forge-admin` carry it.
+- [ ] **P9.182 `lock`: an async lock with no runtime, and one for each
+      key.** (agent: `lunarlight-extractor`, M) A base crate, in Rust
+      alone: a lock whose wait is a future over the standard library's
+      wakers, first come, first served and safe to cancel, and a lock for
+      each key that keeps a key only while it is held or waited for,
+      within a bound. `problem` explains the refusal of a key past it.
