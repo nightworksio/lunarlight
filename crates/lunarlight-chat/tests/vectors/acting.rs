@@ -2,7 +2,8 @@
 //! as the head of `vectors.rs` says them, and an error as every case
 //! expects it. An `answer/` case's `ok` names `thread` beside `id` and
 //! `permalink`: the thread the message is in, apart from the channel it
-//! was posted to, `null` where there is none.
+//! was posted to, `null` where there is none, and `channel`, the channel
+//! Slack answered with by its id, where it did.
 //!
 //! An `act/` case's `input` may name `thread`, the thread the message is
 //! in or opened, as the vendor gave it, for `edit` `edit_key`, the key
@@ -129,11 +130,15 @@ pub(crate) fn answering(input: Json) -> Result<Json, Error> {
     let input: Answered = serde_json::from_value(input).unwrap();
     let target = target(input.target)?;
     let posted = target.read(&response(input.status, input.headers, input.body))?;
-    Ok(json!({
+    let mut read = json!({
         "id": posted.id(),
         "permalink": posted.permalink(),
         "thread": posted.thread(),
-    }))
+    });
+    if let Some(channel) = posted.channel() {
+        read["channel"] = json!(channel);
+    }
+    Ok(read)
 }
 
 /// An `act/` case's answer.

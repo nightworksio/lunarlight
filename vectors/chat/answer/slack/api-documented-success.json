@@ -20,7 +20,8 @@
     "ok": {
       "id": "1503435956.000247",
       "permalink": null,
-      "thread": null
+      "thread": null,
+      "channel": "C123ABC456"
     }
   }
 }
