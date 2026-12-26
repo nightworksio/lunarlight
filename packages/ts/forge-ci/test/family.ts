@@ -24,6 +24,8 @@ export const ci: Family = {
         '-compare-',
         '-changed-files-',
         '-rerun',
+        '-set-status-',
+        '-check-run-',
     ],
     calls: [
         'runs',
@@ -42,6 +44,9 @@ export const ci: Family = {
         'rerun',
         'rerun_failed',
         'rerun_job',
+        'set_status',
+        'create_check_run',
+        'update_check_run',
     ],
     done: true,
 };
