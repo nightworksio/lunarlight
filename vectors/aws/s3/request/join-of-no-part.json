@@ -1,0 +1,17 @@
+{
+  "component": "aws",
+  "case": "s3/request/join-of-no-part",
+  "input": {
+    "s3_request": {
+      "operation": "join",
+      "bucket": "notes",
+      "key": "in/a.png",
+      "region": "eu-west-1",
+      "upload": "u",
+      "tags": []
+    }
+  },
+  "expect": {
+    "error": "bad_part"
+  }
+}

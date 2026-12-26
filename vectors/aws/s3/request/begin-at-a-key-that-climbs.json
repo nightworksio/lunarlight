@@ -1,0 +1,15 @@
+{
+  "component": "aws",
+  "case": "s3/request/begin-at-a-key-that-climbs",
+  "input": {
+    "s3_request": {
+      "operation": "begin",
+      "bucket": "notes",
+      "key": "in/../a",
+      "region": "eu-west-1"
+    }
+  },
+  "expect": {
+    "error": "bad_key"
+  }
+}

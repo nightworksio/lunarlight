@@ -1,0 +1,33 @@
+{
+  "component": "aws",
+  "case": "s3/request/join",
+  "input": {
+    "s3_request": {
+      "operation": "join",
+      "bucket": "notes",
+      "key": "in/a.png",
+      "region": "eu-west-1",
+      "upload": "u",
+      "tags": [
+        "\"9a03\"",
+        "\"44<&>\""
+      ]
+    }
+  },
+  "expect": {
+    "ok": {
+      "method": "POST",
+      "url": "https://s3.eu-west-1.amazonaws.com/notes/in/a.png?uploadId=u",
+      "headers": [
+        [
+          "Content-Type",
+          "application/xml"
+        ]
+      ],
+      "body": "<CompleteMultipartUpload xmlns=\"http://s3.amazonaws.com/doc/2006-03-01/\"><Part><PartNumber>1</PartNumber><ETag>\"9a03\"</ETag></Part><Part><PartNumber>2</PartNumber><ETag>\"44&lt;&amp;&gt;\"</ETag></Part></CompleteMultipartUpload>",
+      "sealed": false,
+      "most": 8192,
+      "repeatable": false
+    }
+  }
+}

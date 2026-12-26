@@ -1,0 +1,14 @@
+{
+  "component": "aws",
+  "case": "s3/answer/uploads-with-no-time",
+  "input": {
+    "s3_answer": {
+      "operation": "uploads",
+      "status": 200,
+      "body": "<?xml version=\"1.0\" encoding=\"UTF-8\"?>\n<ListMultipartUploadsResult xmlns=\"http://s3.amazonaws.com/doc/2006-03-01/\"><Bucket>notes</Bucket><EncodingType>url</EncodingType><MaxUploads>1000</MaxUploads><IsTruncated>false</IsTruncated><Upload><Key>a</Key><UploadId>u1</UploadId></Upload></ListMultipartUploadsResult>"
+    }
+  },
+  "expect": {
+    "error": "bad_listing"
+  }
+}

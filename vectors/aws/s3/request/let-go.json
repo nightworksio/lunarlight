@@ -1,0 +1,24 @@
+{
+  "component": "aws",
+  "case": "s3/request/let-go",
+  "input": {
+    "s3_request": {
+      "operation": "let_go",
+      "bucket": "notes",
+      "key": "in/a.png",
+      "region": "eu-west-1",
+      "upload": "u"
+    }
+  },
+  "expect": {
+    "ok": {
+      "method": "DELETE",
+      "url": "https://s3.eu-west-1.amazonaws.com/notes/in/a.png?uploadId=u",
+      "headers": [],
+      "body": "",
+      "sealed": false,
+      "most": 8192,
+      "repeatable": true
+    }
+  }
+}

@@ -1,0 +1,24 @@
+{
+  "component": "aws",
+  "case": "s3/request/uploads-going-on-after-one",
+  "input": {
+    "s3_request": {
+      "operation": "uploads",
+      "bucket": "notes",
+      "key": "in/a.png",
+      "region": "eu-west-1",
+      "upload": "u+1"
+    }
+  },
+  "expect": {
+    "ok": {
+      "method": "GET",
+      "url": "https://s3.eu-west-1.amazonaws.com/notes?encoding-type=url&key-marker=in%2Fa.png&max-uploads=1000&upload-id-marker=u%2B1&uploads=",
+      "headers": [],
+      "body": "",
+      "sealed": false,
+      "most": 4194304,
+      "repeatable": false
+    }
+  }
+}

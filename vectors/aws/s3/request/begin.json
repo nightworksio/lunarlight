@@ -1,0 +1,28 @@
+{
+  "component": "aws",
+  "case": "s3/request/begin",
+  "input": {
+    "s3_request": {
+      "operation": "begin",
+      "bucket": "notes",
+      "key": "in/a photo.png",
+      "region": "eu-west-1"
+    }
+  },
+  "expect": {
+    "ok": {
+      "method": "POST",
+      "url": "https://s3.eu-west-1.amazonaws.com/notes/in/a%20photo.png?uploads=",
+      "headers": [
+        [
+          "Content-Type",
+          "application/octet-stream"
+        ]
+      ],
+      "body": "",
+      "sealed": false,
+      "most": 8192,
+      "repeatable": false
+    }
+  }
+}

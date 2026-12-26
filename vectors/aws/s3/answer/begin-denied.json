@@ -1,0 +1,17 @@
+{
+  "component": "aws",
+  "case": "s3/answer/begin-denied",
+  "input": {
+    "s3_answer": {
+      "operation": "begin",
+      "status": 403,
+      "body": "<?xml version=\"1.0\" encoding=\"UTF-8\"?>\n<Error><Code>AccessDenied</Code><Message>Access Denied</Message></Error>"
+    }
+  },
+  "expect": {
+    "error": "refused",
+    "status": 403,
+    "code": "AccessDenied",
+    "said": "Access Denied"
+  }
+}

@@ -1,0 +1,16 @@
+{
+  "component": "aws",
+  "case": "s3/answer/joined",
+  "input": {
+    "s3_answer": {
+      "operation": "join",
+      "status": 200,
+      "body": "<?xml version=\"1.0\" encoding=\"UTF-8\"?>\n<CompleteMultipartUploadResult xmlns=\"http://s3.amazonaws.com/doc/2006-03-01/\"><Key>in/a.png</Key><ETag>&quot;9a03-2&quot;</ETag></CompleteMultipartUploadResult>"
+    }
+  },
+  "expect": {
+    "ok": {
+      "done": true
+    }
+  }
+}

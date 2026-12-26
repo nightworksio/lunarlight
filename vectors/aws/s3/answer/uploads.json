@@ -1,0 +1,22 @@
+{
+  "component": "aws",
+  "case": "s3/answer/uploads",
+  "input": {
+    "s3_answer": {
+      "operation": "uploads",
+      "status": 200,
+      "body": "<?xml version=\"1.0\" encoding=\"UTF-8\"?>\n<ListMultipartUploadsResult xmlns=\"http://s3.amazonaws.com/doc/2006-03-01/\"><Bucket>notes</Bucket><EncodingType>url</EncodingType><MaxUploads>1000</MaxUploads><IsTruncated>false</IsTruncated><Upload><Key>in/a+photo%2B.png</Key><UploadId>u1</UploadId><Initiated>2026-12-14T12:00:00.000Z</Initiated></Upload></ListMultipartUploadsResult>"
+    }
+  },
+  "expect": {
+    "ok": {
+      "uploads": [
+        {
+          "key": "in/a photo+.png",
+          "upload": "u1",
+          "begun": "2026-12-14T12:00:00Z"
+        }
+      ]
+    }
+  }
+}

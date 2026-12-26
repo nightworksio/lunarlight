@@ -1,0 +1,14 @@
+{
+  "component": "aws",
+  "case": "s3/answer/begun-with-no-id",
+  "input": {
+    "s3_answer": {
+      "operation": "begin",
+      "status": 200,
+      "body": "<?xml version=\"1.0\" encoding=\"UTF-8\"?>\n<InitiateMultipartUploadResult xmlns=\"http://s3.amazonaws.com/doc/2006-03-01/\"><Bucket>notes</Bucket><UploadId></UploadId></InitiateMultipartUploadResult>"
+    }
+  },
+  "expect": {
+    "error": "bad_part"
+  }
+}

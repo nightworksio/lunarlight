@@ -1,0 +1,17 @@
+{
+  "component": "aws",
+  "case": "s3/answer/part-put",
+  "input": {
+    "s3_answer": {
+      "operation": "put_part",
+      "status": 200,
+      "body": "",
+      "etag": "\"9a03\""
+    }
+  },
+  "expect": {
+    "ok": {
+      "tag": "\"9a03\""
+    }
+  }
+}

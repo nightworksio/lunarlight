@@ -1,0 +1,26 @@
+{
+  "component": "aws",
+  "case": "s3/request/put-part",
+  "input": {
+    "s3_request": {
+      "operation": "put_part",
+      "bucket": "notes",
+      "key": "in/a.png",
+      "region": "eu-west-1",
+      "upload": "VXBs/b2Fk",
+      "number": 10000,
+      "body": "part"
+    }
+  },
+  "expect": {
+    "ok": {
+      "method": "PUT",
+      "url": "https://s3.eu-west-1.amazonaws.com/notes/in/a.png?partNumber=10000&uploadId=VXBs%2Fb2Fk",
+      "headers": [],
+      "body": "part",
+      "sealed": true,
+      "most": 8192,
+      "repeatable": true
+    }
+  }
+}

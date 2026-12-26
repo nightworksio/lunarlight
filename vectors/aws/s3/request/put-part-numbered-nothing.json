@@ -1,0 +1,18 @@
+{
+  "component": "aws",
+  "case": "s3/request/put-part-numbered-nothing",
+  "input": {
+    "s3_request": {
+      "operation": "put_part",
+      "bucket": "notes",
+      "key": "in/a.png",
+      "region": "eu-west-1",
+      "upload": "u",
+      "number": 0,
+      "body": "part"
+    }
+  },
+  "expect": {
+    "error": "bad_part"
+  }
+}

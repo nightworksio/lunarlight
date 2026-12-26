@@ -217,12 +217,14 @@ The kind is `bad_status`, for a status below 100 or past 599.
 
 | Key | What it holds |
 |-----|---------------|
-| `operation` | `get`, `head`, `put`, `put_absent`, `put_as`, `delete` or `list`. |
-| `bucket`, `key` | The bucket's name, and the object's key, which `list` has none of. |
+| `operation` | `get`, `head`, `put`, `put_absent`, `put_as`, `delete` or `list`; or, of an object in parts, `begin`, `put_part`, `join`, `let_go` or `uploads`. |
+| `bucket`, `key` | The bucket's name, and the object's key, which `list` has none of, nor `uploads` unless it goes on after one. |
 | `region`, `given` | The region, and the base URL S3 is reached at where one is given, read as `endpoint` reads them, its prefix `s3`. |
 | `most` | For `get`, the most bytes of the object that are read. |
 | `body` | For `put` and `put_absent`, what the object is to hold, as text. |
 | `media_type` | For `put_as`, what the object is kept as, read and refused as in `s3_form`, with `${` taken. |
+| `upload` | For `put_part`, `join` and `let_go`, what S3 calls the upload; for `uploads`, the one of `key` it goes on after. |
+| `number`, `tags` | For `put_part`, the number of the part, and for `join`, the tag of each part in the order of their numbers. |
 | `prefix`, `after` | For `list`, what the keys begin with, and what they sort after, left out where that is nothing. |
 | `deep` | For `list`, whether a key with a `/` after the prefix is named itself, and not by what it begins with. |
 
@@ -257,6 +259,18 @@ in the order of their bytes, as they are signed, `delimiter=%2F` where
 escaped as a key is. `most` is 4194304, and `bad_key` is for a `prefix`
 longer than 1024 bytes or an `after` longer than 1028.
 
+An upload in parts adds a query to the key's URL, its names in the order of
+their bytes: `uploads=` for `begin`, `partNumber` and `uploadId` for
+`put_part`, and `uploadId` alone for `join` and `let_go`. `uploads` asks the
+bucket, with `encoding-type=url`, `key-marker`, `max-uploads=1000`,
+`upload-id-marker` and `uploads=`, the two markers left out at the start.
+
+`begin` is said to be `application/octet-stream`. `join` sends the document
+that names each part and its tag, `&`, `<` and `>` escaped, as
+`application/xml`. `put_part` is sealed, and it and `let_go` are repeatable.
+`bad_part` is for a number that is not 1 to 10000, and a `join` of no part or
+of more than those.
+
 ## `s3_answer`: S3's answer read
 
 The input holds:
@@ -267,7 +281,8 @@ The input holds:
 - `body`, the body as text, or `null` where it was longer than the request
   read;
 - `most`, for `get`;
-- `last_modified`, the answer's `Last-Modified` header where it has one.
+- `last_modified` and `etag`, the answer's `Last-Modified` and `ETag` headers
+  where it has them.
 
 `expect.ok` holds, by operation:
 
@@ -281,7 +296,19 @@ The input holds:
 - `list`: `keys`, each `Key` of the `Contents` of a `ListBucketResult`;
   `prefixes`, each `Prefix` of its `CommonPrefixes`; and `more`, the last
   of them all in the order of their bytes where `IsTruncated` is `true`,
-  and `null` where it is `false`.
+  and `null` where it is `false`;
+- `begin`: `upload`, the `UploadId` of an `InitiateMultipartUploadResult`;
+- `put_part`: `tag`, the `ETag`;
+- `join`: `done`, `true`, where the body holds a
+  `CompleteMultipartUploadResult`: S3 may answer `200` and fail in the body;
+- `let_go`: `done`, `true`, also of an upload S3 does not know, a `404`
+  whose code is `NoSuchUpload`;
+- `uploads`: `uploads`, the `key`, the `upload` and when it was `begun` of each
+  `Upload` of a `ListMultipartUploadsResult`.
+
+A `begin` or a `put_part` that names no upload or no tag is the error
+`bad_part`, and an answer to `uploads` that is no such listing, whole, is
+`bad_listing`.
 
 A name of a listing is read as a URL escapes it, a `+` as a space and a
 `%` with two hexadecimal digits as a byte, where the answer holds

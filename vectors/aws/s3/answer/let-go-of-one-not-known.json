@@ -1,0 +1,16 @@
+{
+  "component": "aws",
+  "case": "s3/answer/let-go-of-one-not-known",
+  "input": {
+    "s3_answer": {
+      "operation": "let_go",
+      "status": 404,
+      "body": "<?xml version=\"1.0\" encoding=\"UTF-8\"?>\n<Error><Code>NoSuchUpload</Code><Message>The specified upload does not exist.</Message></Error>"
+    }
+  },
+  "expect": {
+    "ok": {
+      "done": true
+    }
+  }
+}
