@@ -2,9 +2,9 @@
 
 Part of [Moth's specification](moth.md), which says what an application
 is made of and what every request passes through; this part says what an
-application adds to that of its own: routes in groups, middleware, a
-page's forms, and the redirects and files a handler answers with; and
-what a test asks of it.
+application adds to that of its own: routes in groups, a fallback,
+middleware, its own words for a refusal, a page's forms, and the
+redirects and files a handler answers with; and what a test asks of it.
 
 ## Groups
 
@@ -39,8 +39,8 @@ found by an admission, and read from the extensions.
 - A group is passed once a route of it is found, each admission ran and
   each `Before` of the application let the request past, and before the
   handler's extractors.
-- A path under the prefix that no route answers is `404`, and one routed
-  for other methods `405`; neither is asked of a group.
+- A path under the prefix that no route matches is the fallback's, or
+  `404`, and one routed for other methods `405`; none is asked of a group.
 
 A group's rate limits are `RateLimits`, as the application's are: token
 buckets in a store every instance shares, each limit with its subject
@@ -57,6 +57,63 @@ and whether it fails open or closed.
 - A limit that cannot be counted does as its `Fails` says, and its line
   in the log carries the request's id.
 
+## The fallback
+
+`App::fallback` takes one handler of every path no route's template
+matches, whatever the method. `App::has_fallback` says whether there is
+one, as `App::routes`, which lists templates, does not.
+
+- It is behind what a route is: the guards, the body limit, a preflight
+  and the rate limits, and then each admission and each `Before`.
+- A path routed for other methods alone is a route's still, answered
+  `405`.
+- The path is as the client wrote it. It may hold a `..`, encoded or
+  not, be the `*` of an `OPTIONS *`, or be empty, so a handler that finds
+  a file or a service by it checks it first.
+- A watch is told of no route, so no path a client wrote is the label of
+  a metric. The log line names the path, through the redactor, as that
+  of a `404` does.
+- It has no template and no parameter, `Incoming::template` answers
+  none, and it is declared to hold no connection.
+- A second one is refused as `fallback_repeated`, and one inside a group,
+  whose prefix and guards it would not be held to, as `fallback_grouped`.
+
+## A refusal the application writes
+
+`App::refusals` takes a function of a refusal that answers it with a
+response of the application's own, such as a page, or with none. A
+refusal it answers none for is answered under its code, or as a problem
+of none.
+
+- It is asked of every refusal, the core's, a handler's and a feature
+  crate's, with the `problems` part on or out. It is handed the refusal
+  and not the request.
+- The pipeline puts in the answer what a client needs whoever writes
+  it: the `Allow`, the `Retry-After` and a feature crate's headers, such
+  as a challenge, each in place of any the answer names, and every value
+  of one; and the request's id and what CORS says of it.
+- The answer to a `HEAD` has no body.
+- The refusal's kind and sentence are logged whatever answers it, at the
+  level of the refusal's own status, so a fault of the application's is
+  an error in the log under any page. One answered under a code is logged
+  by that problem as well.
+
+## A body that was not read
+
+A host that read a request's head and could not read its body whole hands
+the application the head with `App::answer_unread`, and an `Unread` that
+says why: `Late`, refused `late` (408), or `Broken`, refused `broken`
+(400). No handler, no admission and no `Before` sees the request.
+
+- The guard of where a request was sent is asked first, and then the
+  body limit, by the `Content-Length` alone.
+- It is refused before a preflight is answered, as a preflight that was
+  not read whole lets nothing in.
+- It is refused before the rate limits, and takes nothing from them, as
+  a body past the limit is and does. No limit is got past by it, as no
+  handler is reached. A client that breaks off its bodies costs the
+  limits' store nothing, and takes from no other's bucket.
+
 ## Middleware
 
 `App::before` takes a `Before`: what an application of its own does with
@@ -71,8 +128,8 @@ Where it is asked is fixed:
 
 1. The guard of where a request was sent, the body limit, a preflight
    and the rate limits hold the request.
-2. A route is found for it; one answered `404` or `405` is asked of no
-   middleware.
+2. A route is found for it, or the fallback is to answer it; one answered
+   `404` or `405` is asked of no middleware.
 3. Each admission puts beside it who sent it.
 4. Each `Before` is asked, in the order the application took them. The
    first that answers ends it: no later one is asked.
@@ -92,12 +149,18 @@ A request a host hands past the router with `App::admit` is asked of
 each `Before` too, after its admissions, and one that answers it is the
 response `admit` fails with.
 
-## A refusal's members
+## A feature crate's refusal
 
-A feature crate's refusal may carry members of its problem document,
-each a name and a JSON value, as RFC 9457 names an extension member.
-They are written after the document's own, in a document of no code
-and in the application's own problem alike.
+A feature crate hands the core a refusal of its own kind and status, its
+sentence, its component's reason for the log, the headers its answer
+carries, such as a challenge, and how it explains itself. It is answered
+as `about:blank` or under the code the application names for it, which
+names one by the crate's own value, and logged as a refusal.
+
+It may carry members of its problem document, each a name and a JSON
+value, as RFC 9457 names an extension member. They are written after the
+document's own, in a document of no code and in the application's own
+problem alike.
 
 A member is for whoever sent the request. The refusal's line in the
 log, its `Debug` and its `Display` hold none.
@@ -178,6 +241,10 @@ guards, and nothing stands in for them.
 ## On every host
 
 The application every host is held to has a group behind a guard with
-middleware of its own, and a `Before`, and the shared suite of `vectors/moth/hosts/` asks each host
-for both: `groups/` and `middleware/`. A host does nothing for either, as
-each is the application's own.
+middleware of its own, a `Before`, a fallback and a refusal it writes
+itself. The shared suite of `vectors/moth/hosts/` asks each host for
+each: `groups/`, `middleware/`, `fallback/` and `refusals/`. A host does
+nothing for any of them, as each is the application's own.
+
+A body that was not read is no exchange a file can write, so each host
+that reads one in parts holds it by a test of its own.
