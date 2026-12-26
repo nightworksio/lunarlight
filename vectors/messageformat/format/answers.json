@@ -1,0 +1,365 @@
+{
+  "component": "messageformat",
+  "case": "format/answers",
+  "input": {
+    "syntax": "mf2",
+    "format": [
+      {
+        "message": "{|x| :test:answer}",
+        "locale": "en",
+        "isolate": false,
+        "answer": {"value": "a", "text": {"error": "bad_operand"}}
+      },
+      {
+        "message": "{|x| :test:answer}",
+        "locale": "en",
+        "isolate": false,
+        "answer": {"value": "a", "text": {"error": "bad_selector"}}
+      },
+      {
+        "message": "{|x| :test:answer}",
+        "locale": "en",
+        "isolate": false,
+        "answer": {"value": "a", "text": {"error": "bad_variant_key"}}
+      },
+      {
+        "message": "{|x| :test:answer}",
+        "locale": "en",
+        "isolate": false,
+        "answer": {"value": "a", "text": {"error": "unsupported_operation"}}
+      },
+      {
+        "message": "{|x| :test:answer}",
+        "locale": "en",
+        "isolate": false,
+        "answer": {"value": "a", "text": "a", "errors": ["unsupported_operation", "bad_variant_key", "bad_option", "bad_operand", "bad_selector"]}
+      },
+      {
+        "message": "{|x| :test:answer}",
+        "locale": "en",
+        "isolate": false,
+        "answer": {"value": "a", "text": {"error": "bad_operand"}, "errors": ["bad_option"]}
+      },
+      {
+        "message": ".local $a = {|x| :test:answer} {{{$a} {$a :string}}}",
+        "locale": "en",
+        "isolate": false,
+        "answer": {"value": "a", "text": "b"}
+      },
+      {
+        "message": ".local $a = {|x| :test:answer} {{{$a} {$a :string}}}",
+        "locale": "en",
+        "isolate": false,
+        "answer": {"value": ["a", "b"], "text": "ab"}
+      },
+      {
+        "message": ".local $a = {|x| :test:answer} {{{$a} {$a :string}}}",
+        "locale": "en",
+        "isolate": false,
+        "answer": {"value": "a", "text": {"error": "bad_operand"}}
+      },
+      {
+        "message": ".local $a = {|x| :test:answer} {{{$a} {$a :test:function}}}",
+        "locale": "en",
+        "isolate": false,
+        "answer": {"value": 2, "text": "two"}
+      },
+      {
+        "message": ".local $a = {|x| :test:answer} {{{$a :test:function} {$a :test:function decimalPlaces=0}}}",
+        "locale": "en",
+        "isolate": false,
+        "answer": {"value": "1.5", "text": "a", "options": {"decimalPlaces": {"value": "1"}}}
+      },
+      {
+        "message": ".local $a = {|x| :test:answer} {{{$a :test:function} {$a :test:function decimalPlaces=0}}}",
+        "locale": "en",
+        "isolate": false,
+        "answer": {"value": "1.5", "text": "a", "options": {"decimalPlaces": {"value": 1, "options": {"decimalPlaces": {"value": "0"}}}}}
+      },
+      {
+        "message": ".local $a = {|x| :test:answer} {{{2 :test:function decimalPlaces=$a}}}",
+        "locale": "en",
+        "isolate": false,
+        "answer": {"value": "1", "text": "one"}
+      },
+      {
+        "message": ".local $a = {|x| :test:answer} {{{2 :test:function decimalPlaces=$a}}}",
+        "locale": "en",
+        "isolate": false,
+        "answer": {"value": "1", "text": {"error": "bad_operand"}, "errors": ["bad_option"]}
+      },
+      {
+        "message": ".local $x = {|x| :test:answer} .match $x a {{A}} b {{B}} * {{other}}",
+        "locale": "en",
+        "isolate": false,
+        "answer": {"value": "a", "text": "a", "selects": true},
+        "selection": {"matches": ["b", "a"]}
+      },
+      {
+        "message": ".local $x = {|x| :test:answer} .match $x a {{A}} b {{B}} * {{other}}",
+        "locale": "en",
+        "isolate": false,
+        "answer": {"value": "a", "text": "a", "selects": true},
+        "selection": {"matches": ["z", "a"]}
+      },
+      {
+        "message": ".local $x = {|x| :test:answer} .match $x a {{A}} b {{B}} * {{other}}",
+        "locale": "en",
+        "isolate": false,
+        "answer": {"value": "a", "text": "a", "selects": true},
+        "selection": {"matches": []}
+      },
+      {
+        "message": ".local $x = {|x| :test:answer} .match $x a {{A}} b {{B}} * {{other}}",
+        "locale": "en",
+        "isolate": false,
+        "answer": {"value": "a", "text": "a", "selects": true},
+        "selection": {"matches": ["a"], "bad": ["a", "b", "z"]}
+      },
+      {
+        "message": ".local $x = {|x| :test:answer} .match $x a {{A}} b {{B}} * {{other}}",
+        "locale": "en",
+        "isolate": false,
+        "answer": {"value": "a", "text": "a", "selects": true},
+        "selection": {"matches": [], "bad": ["a", "a"]}
+      },
+      {
+        "message": ".local $x = {|x| :test:answer} .match $x a {{A}} b {{B}} * {{other}}",
+        "locale": "en",
+        "isolate": false,
+        "answer": {"value": "a", "text": "a"},
+        "selection": {"matches": ["a"]}
+      },
+      {
+        "message": ".local $x = {|x| :test:answer} .match $x a {{A}} b {{B}} * {{other}}",
+        "locale": "en",
+        "isolate": false,
+        "answer": {"value": "a", "text": "a", "selects": false},
+        "selection": {"matches": ["a"]}
+      },
+      {
+        "message": ".local $x = {|x| :test:answer} .match $x a {{A}} b {{B}} * {{other}}",
+        "locale": "en",
+        "isolate": false,
+        "answer": "a",
+        "selection": {"matches": ["a"]}
+      },
+      {
+        "message": ".local $x = {|x| :test:answer} .match $x $x a b {{second}} b a {{first}} * * {{other}}",
+        "locale": "en",
+        "isolate": false,
+        "answer": {"value": "a", "text": "a", "selects": true},
+        "selection": {"matches": ["b", "a"]}
+      },
+      {
+        "message": ".local $x = {|x| :test:answer} .match $x a {{A {$x}}} * {{other}}",
+        "locale": "en",
+        "isolate": false,
+        "answer": {"value": "a", "text": {"error": "bad_operand"}, "selects": true},
+        "selection": {"matches": ["a"]}
+      },
+      {
+        "message": ".local $x = {|x| :test:answer} .match $x a {{A {$x}}} * {{other}}",
+        "locale": "en",
+        "isolate": false,
+        "answer": {"value": "a", "text": "t", "selects": true, "errors": ["bad_option"]},
+        "selection": {"matches": ["a"]}
+      },
+      {
+        "message": "{|x| :test:answer}",
+        "locale": "en",
+        "answer": {"value": "a", "text": "a", "direction": "ltr"}
+      },
+      {
+        "message": "{|x| :test:answer}",
+        "locale": "en",
+        "answer": {"value": "a", "text": "a", "direction": "rtl"}
+      },
+      {
+        "message": "{|x| :test:answer}",
+        "locale": "en",
+        "answer": {"value": "a", "text": "a"}
+      },
+      {
+        "message": "{|x| :test:answer}",
+        "locale": "he",
+        "answer": {"value": "a", "text": "a", "direction": "ltr"}
+      },
+      {
+        "message": "{|x| :test:answer u:dir=ltr}",
+        "locale": "en",
+        "answer": {"value": "a", "text": "a", "direction": "rtl"}
+      },
+      {
+        "message": ".local $a = {|x| :test:answer} {{{$a}{$a :test:function}}}",
+        "locale": "en",
+        "isolate": false,
+        "answer": {"value": "1", "text": "b", "direction": "rtl"}
+      },
+      {
+        "message": "{|x| :test:answer}",
+        "locale": "en",
+        "isolate": false,
+        "answer": {"value": "a", "text": "a", "options": {"k": "v"}}
+      },
+      {
+        "message": "{|x| :test:answer}",
+        "locale": "en",
+        "isolate": false,
+        "answer": {"value": "a", "text": "a", "options": ["v"]}
+      },
+      {
+        "message": "{|x| :test:answer}",
+        "locale": "en",
+        "isolate": false,
+        "answer": {"value": "a", "text": "a", "options": {"k": {"value": null}}}
+      },
+      {
+        "message": "{|x| :test:answer}",
+        "locale": "en",
+        "isolate": false,
+        "answer": {"value": "a", "text": "a", "options": {"k": {"options": {}}}}
+      },
+      {
+        "message": "{|x| :test:answer}",
+        "locale": "en",
+        "isolate": false,
+        "answer": {"value": "a", "text": "a", "options": {"k": {"value": "v", "colour": "red"}}}
+      },
+      {
+        "message": "{|x| :test:answer}",
+        "locale": "en",
+        "isolate": false,
+        "answer": {"value": "a", "text": "a", "options": {"k": {"value": "v", "options": null}}}
+      },
+      {
+        "message": "{|x| :test:answer}",
+        "locale": "en",
+        "isolate": false,
+        "answer": {"value": "a", "text": "a", "options": {"k": {"value": "v", "options": {"j": "v"}}}}
+      },
+      {
+        "message": "{|x| :test:answer}",
+        "locale": "en",
+        "isolate": false,
+        "answer": {"value": "a", "text": "a", "options": {"k": {"value": true}}}
+      },
+      {
+        "message": "{|x| :test:answer}",
+        "locale": "en",
+        "isolate": false,
+        "answer": {"value": "a", "text": null}
+      },
+      {
+        "message": "{|x| :test:answer}",
+        "locale": "en",
+        "isolate": false,
+        "answer": {"value": "a", "text": 1}
+      },
+      {
+        "message": "{|x| :test:answer}",
+        "locale": "en",
+        "isolate": false,
+        "answer": {"value": "a", "text": {"error": "bad_option", "more": 1}}
+      },
+      {
+        "message": "{|x| :test:answer}",
+        "locale": "en",
+        "isolate": false,
+        "answer": {"value": "a", "text": {"error": "syntax_error"}}
+      },
+      {
+        "message": "{|x| :test:answer}",
+        "locale": "en",
+        "isolate": false,
+        "answer": {"value": "a", "text": "a", "errors": ["too_many_calls"]}
+      },
+      {
+        "message": "{|x| :test:answer}",
+        "locale": "en",
+        "isolate": false,
+        "answer": {"value": "a", "text": "a", "errors": "bad_option"}
+      },
+      {
+        "message": "{|x| :test:answer}",
+        "locale": "en",
+        "isolate": false,
+        "answer": {"value": ["a", 1], "text": "a"}
+      },
+      {
+        "message": ".local $x = {|x| :test:answer} .match $x a {{A}} b {{B}} * {{other}}",
+        "locale": "en",
+        "isolate": false,
+        "answer": {"value": "a", "text": "a", "selects": true},
+        "selection": {"matches": ["a", 1]}
+      },
+      {
+        "message": ".local $x = {|x| :test:answer} .match $x a {{A}} b {{B}} * {{other}}",
+        "locale": "en",
+        "isolate": false,
+        "answer": {"value": "a", "text": "a", "selects": true},
+        "selection": {"matches": null}
+      },
+      {
+        "message": ".local $x = {|x| :test:answer} .match $x a {{A}} b {{B}} * {{other}}",
+        "locale": "en",
+        "isolate": false,
+        "answer": {"value": "a", "text": "a", "selects": true},
+        "selection": {"matches": [], "bad": "a"}
+      }
+    ]
+  },
+  "expect": {
+    "ok": [
+      {"errors": [["bad_operand", 0, 18]], "parts": [{"fallback": "|x|"}], "text": "{|x|}"},
+      {"errors": [["bad_selector", 0, 18]], "parts": [{"fallback": "|x|"}], "text": "{|x|}"},
+      {"errors": [["bad_variant_key", 0, 18]], "parts": [{"fallback": "|x|"}], "text": "{|x|}"},
+      {"errors": [["unsupported_operation", 0, 18]], "parts": [{"fallback": "|x|"}], "text": "{|x|}"},
+      {"errors": [["unsupported_operation", 0, 18], ["bad_variant_key", 0, 18], ["bad_option", 0, 18], ["bad_operand", 0, 18], ["bad_selector", 0, 18]], "text": "a"},
+      {"errors": [["bad_operand", 0, 18], ["bad_option", 0, 18]], "text": "{|x|}"},
+      {"errors": [], "text": "b a"},
+      {"errors": [["bad_operand", 38, 50]], "text": "ab {$a}"},
+      {"errors": [["bad_operand", 33, 37]], "text": "{$a} a"},
+      {"errors": [], "text": "two 2"},
+      {"errors": [], "text": "1.5 1"},
+      {"errors": [], "text": "1.5 1"},
+      {"errors": [], "text": "2.0"},
+      {"errors": [["bad_option", 12, 30]], "text": "2.0"},
+      {"errors": [], "text": "B"},
+      {"errors": [], "text": "A"},
+      {"errors": [], "text": "other"},
+      {"errors": [["bad_variant_key", 41, 48], ["bad_variant_key", 49, 56]], "text": "A"},
+      {"errors": [["bad_variant_key", 41, 48]], "text": "other"},
+      {"errors": [["bad_selector", 38, 40]], "text": "other"},
+      {"errors": [["bad_selector", 38, 40]], "text": "other"},
+      {"errors": [["bad_selector", 38, 40]], "text": "other"},
+      {"errors": [], "text": "first"},
+      {"errors": [["bad_operand", 47, 51]], "text": "A {$x}"},
+      {"errors": [["bad_option", 12, 30]], "text": "A t"},
+      {"errors": [], "parts": [{"value": "a", "direction": "ltr"}]},
+      {"errors": [], "parts": [{"isolate": "\u2067"}, {"value": "a", "direction": "rtl"}, {"isolate": "\u2069"}]},
+      {"errors": [], "parts": [{"isolate": "\u2068"}, {"value": "a"}, {"isolate": "\u2069"}]},
+      {"errors": [], "parts": [{"isolate": "\u2066"}, {"value": "a", "direction": "ltr"}, {"isolate": "\u2069"}]},
+      {"errors": [], "parts": [{"isolate": "\u2066"}, {"value": "a", "direction": "ltr"}, {"isolate": "\u2069"}]},
+      {"errors": [], "parts": [{"value": "b", "direction": "rtl"}, {"value": "1"}]},
+      {"refused": "request"},
+      {"refused": "request"},
+      {"refused": "request"},
+      {"refused": "request"},
+      {"refused": "request"},
+      {"refused": "request"},
+      {"refused": "request"},
+      {"refused": "request"},
+      {"refused": "request"},
+      {"refused": "request"},
+      {"refused": "request"},
+      {"refused": "request"},
+      {"refused": "request"},
+      {"refused": "request"},
+      {"refused": "request"},
+      {"refused": "request"},
+      {"refused": "request"},
+      {"refused": "request"}
+    ]
+  }
+}
