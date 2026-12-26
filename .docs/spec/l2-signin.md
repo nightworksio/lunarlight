@@ -19,7 +19,9 @@ The others are in [L2 engines](l2.md),
   `crypto`'s `jws` writes and reads. Every scanner that knows a JWT finds
   one, and `redact` withholds it as the shape `jwt`.
 - The header's `typ` is the purpose and `+jwt`, so a token of one purpose,
-  or any other JWT, never passes for one of another. `alg` is the key's,
+  or any other JWT, never passes for one of another; a purpose that would
+  name a type of a standard, as IANA registers them (`at`, `logout`,
+  `dpop`), is refused as `bad_purpose`. `alg` is the key's,
   HMAC-SHA-256 or Ed25519: a token that names another, `none` among them,
   or marks an extension as critical is refused before its signature is
   looked at. `kid` picks one of the keys held, and no key is fetched.
