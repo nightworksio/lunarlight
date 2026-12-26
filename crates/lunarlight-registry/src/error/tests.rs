@@ -60,6 +60,25 @@ fn what_the_registry_answered_follows_the_reason() {
 }
 
 #[test]
+fn a_listing_refused_for_a_name_says_which() {
+    let error = Error::outside("evil/b");
+    assert_eq!(error.reason(), Kind::Outside);
+    assert_eq!(error.named().map(Quoted::as_str), Some("evil/b"));
+    assert_eq!(
+        error.to_string(),
+        "the listing names a package outside the namespace: evil/b"
+    );
+    let secret = Error::outside("evil/b?token=hunter2");
+    assert!(!secret.to_string().contains("hunter2"), "{secret}");
+    assert!(!format!("{secret:?}").contains("hunter2"));
+    let long = Error::outside(&"é".repeat(MOST_NAME.saturating_mul(2)));
+    let kept = long.named().map(|name| name.as_str().chars().count());
+    assert_eq!(kept, Some(MOST_NAME));
+    assert_eq!(Error::outside(" ").named(), None);
+    assert_eq!(Error::new(Kind::Malformed).named(), None);
+}
+
+#[test]
 fn an_unanswered_request_keeps_the_client_s_account() {
     let url = SecretText::plain("https://registry.npmjs.org/left-pad");
     let http = HttpError::new(UnansweredKind::Unconnected, &url, "refused");

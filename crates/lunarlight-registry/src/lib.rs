@@ -96,7 +96,8 @@
 //!
 //! A credential is held as a secret, so no `Debug` or error shows one, and
 //! a refusal keeps what the registry said with anything that reads as a
-//! credential withheld. An error says what went wrong by its [`Kind`].
+//! credential withheld. An error says what went wrong by its [`Kind`], and
+//! [`Error::named`] which package a listing was refused for.
 //!
 //! With the `problem` feature, which is off by default, an [`Error`]
 //! explains itself as a `lunarlight_problem::Problem`.
