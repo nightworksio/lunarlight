@@ -349,9 +349,7 @@ fn a_part_is_let_of_the_version_an_if_range_names() {
         ("\"v1\"", true),
         ("\"v2\"", false),
         ("W/\"v1\"", false),
-        (AT, true),
-        (BEFORE, false),
-        (AFTER, false),
+        (AT, false),
         ("yesterday", false),
         ("", false),
         ("\"v1\", \"v1\"", false),
@@ -370,6 +368,8 @@ fn a_part_is_let_of_the_version_an_if_range_names() {
     let dated = revision(None, Some(SECOND));
     assert!(!of(&["\"v1\""], &dated));
     assert!(of(&[AT], &dated));
+    assert!(!of(&[BEFORE], &dated));
+    assert!(!of(&[AFTER], &dated));
     assert!(!of(&[AT], &revision(Some("\"v1\""), None)));
     assert!(!of(&["yesterday"], &Revision::new()));
     assert!(!of(&["Wed, 31 Dec 1969 23:59:59 GMT"], &Revision::new()));
