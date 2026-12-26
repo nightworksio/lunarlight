@@ -1,0 +1,30 @@
+{
+  "component": "forge",
+  "case": "flow/github-batch-an-error-at-an-alias-not-asked-is-declined",
+  "input": {
+    "forge": "github",
+    "call": {
+      "batch": {
+        "members": [
+          {
+            "path": "acme/app"
+          },
+          {
+            "path": "acme/closed"
+          }
+        ]
+      }
+    },
+    "answers": [
+      {
+        "headers": [],
+        "status": 200,
+        "body": "{\"data\": {\"m0\": {\"databaseId\": 1, \"url\": \"https://github.com/acme/app\"}, \"m1\": {\"databaseId\": 2, \"url\": \"https://github.com/acme/app\"}}, \"errors\": [{\"type\": \"FORBIDDEN\", \"path\": [\"m2\"], \"message\": \"no\"}]}"
+      }
+    ]
+  },
+  "expect": {
+    "error": "declined",
+    "said": "no"
+  }
+}
