@@ -31,14 +31,16 @@ mod served {
     use lunarlight_moth_queue::AppQueues as _;
     use lunarlight_moth_tokio::{Backend, Config, DATABASE_URL, Host, HostError, Protocols};
     use lunarlight_queue::{
-        Consumer, Envelope, Failure, Message, MessageId, Queue, QueueName, Received, Sender as _,
-        Unfit,
+        Consumer, Envelope, Failure, Message, MessageId, Outbox, Queue, QueueName, Received,
+        Sender as _, Unfit,
     };
     use lunarlight_rand::{SystemRandom, Undrawn};
     use lunarlight_redact::Redactor;
     use lunarlight_secret::{Secret, SecretText};
     use lunarlight_signin::Bearers;
+    use lunarlight_sql::{Bound, Database};
     use lunarlight_store::{Dialect, Kv, Limit, Limiter, Rate, Sql as _, Statement};
+    use lunarlight_testkit::FakeSender;
     use lunarlight_token::{Keys, Mint, Signing};
     use tokio::io::{AsyncReadExt as _, AsyncWriteExt as _};
     use tokio::net::{TcpListener, TcpStream};
@@ -465,6 +467,75 @@ mod served {
         numbers
     }
 
+    /// Saves an order with an errand for the table's queue and one in an
+    /// outbox, in one transaction of `host`'s database, then the same order
+    /// with two more, and answers which errands reached each queue: the
+    /// second transaction is refused, and keeps none of its own.
+    async fn sent_with_data(host: &Host) -> [Vec<String>; 2] {
+        let queue = host.queue();
+        queue.lay_out().await.unwrap();
+        let claimed = Duration::from_mins(1);
+        let outbox = Outbox::new(host.store(), host.clock(), claimed).unwrap();
+        outbox.lay_out().await.unwrap();
+        let database = Database::new(host.store());
+        let orders = "CREATE TABLE orders (id BIGINT PRIMARY KEY)";
+        database.change(orders, ()).await.unwrap();
+        let (errand, relayed) = (errand_queue(), QueueName::new("relayed").unwrap());
+        for (name, kept) in [("first", true), ("second", false)] {
+            let id = MessageId::new(name).unwrap();
+            let outgoing = errand.outgoing(id, &Errand(1)).unwrap();
+            let saved = database
+                .together(&[
+                    Bound::change("INSERT INTO orders (id) VALUES ($1)", (7_i64,)),
+                    queue.statement(errand.name(), &outgoing).into(),
+                    outbox.statement(&relayed, "order-7", &outgoing).into(),
+                ])
+                .await;
+            assert_eq!(saved.is_ok(), kept, "{name}");
+        }
+        outbox.run(&*queue, 10).await.unwrap();
+        let mut reached = [Vec::new(), Vec::new()];
+        for (ids, name) in reached.iter_mut().zip([errand.name(), &relayed]) {
+            let claimed = queue.claim(name).await.unwrap();
+            ids.extend(claimed.iter().map(|one| one.id().to_string()));
+        }
+        reached
+    }
+
+    /// Writes a message about an order through `slow`, in a transaction that
+    /// stays open a while after it, and meanwhile a second about the same
+    /// order through `quick`; and answers what a relay sends as soon as the
+    /// second is kept.
+    async fn sent_in_turn(slow: &Host, quick: &Host) -> Vec<String> {
+        let relayed = QueueName::new("turns").unwrap();
+        let claimed = Duration::from_mins(1);
+        let outbox = Outbox::new(quick.store(), quick.clock(), claimed).unwrap();
+        let written = |name: &str| {
+            let id = MessageId::new(name).unwrap();
+            let outgoing = errand_queue().outgoing(id, &Errand(1)).unwrap();
+            outbox.statement(&relayed, "order-8", &outgoing)
+        };
+        let open = Statement::change("SELECT pg_sleep(1)", Vec::new());
+        let (slow, quick) = (slow.store(), quick.store());
+        let second = async {
+            tokio::time::sleep(Duration::from_millis(300)).await;
+            quick.transaction(vec![written("second")]).await.unwrap();
+            let sender = FakeSender::default();
+            outbox.run(&sender, 10).await.unwrap();
+            sender.sent()
+        };
+        let first = slow.transaction(vec![written("first"), open]);
+        let (kept, sent) = tokio::join!(first, second);
+        kept.unwrap();
+        sent.iter().map(|(_, one)| one.id().to_string()).collect()
+    }
+
+    #[tokio::test]
+    async fn a_message_is_kept_with_its_data_or_not_at_all() {
+        let (host, _) = opened(Backend::Memory).await;
+        assert_eq!(sent_with_data(&host).await, [["first"], ["first"]]);
+    }
+
     #[tokio::test]
     async fn the_queues_are_polled_while_it_serves() {
         let (host, _) = opened(Backend::Memory).await;
@@ -828,9 +899,15 @@ mod served {
         host.store().transaction(Vec::from(schema)).await.unwrap();
         // A connection that sees nothing but the test's schema.
         let address = format!("{address}&options=-c%20search_path%3Dmoth_tokio");
-        let backend = Backend::from_address(Secret::named(DATABASE_URL, address)).unwrap();
-        let (host, _) = opened(backend).await;
+        let backend = || {
+            let address = Secret::named(DATABASE_URL, address.clone());
+            Backend::from_address(address).unwrap()
+        };
+        let (host, _) = opened(backend()).await;
+        let (other, _) = opened(backend()).await;
         assert_eq!(host.store().dialect(), Dialect::Postgres);
+        assert_eq!(sent_with_data(&host).await, [["first"], ["first"]]);
+        assert_eq!(sent_in_turn(&other, &host).await, ["first", "second"]);
         assert_eq!(Box::pin(polled(host, &[("a", 1), ("b", 2)])).await, [1, 2]);
     }
 }
