@@ -194,7 +194,9 @@ impl After for Counted {
 fn the_work_after_an_answer_is_the_application_s() {
     assert!(kept().afterwards(Then::Stops).is_none());
     let counted = Arc::<AtomicUsize>::default();
-    let app: Box<dyn Application> = Box::new(App::new(()).after(Counted(Arc::clone(&counted))));
+    let app = App::new(()).after(Counted(Arc::clone(&counted)));
+    let app = answered(app.start(runs())).unwrap().unwrap();
+    let app: Box<dyn Application> = Box::new(app);
     assert!(app.afterwards(Then::Runs).is_none());
     answered(app.afterwards(Then::Stops).unwrap()).unwrap();
     assert_eq!(counted.load(Ordering::SeqCst), 1);

@@ -15,11 +15,13 @@ use lunarlight_queue::Queues;
 use lunarlight_workflow::Workflows;
 
 /// What a Worker runs of an application beside its requests: its scheduled
-/// jobs by a cron trigger, the consumers of its queues by Workers Queues,
-/// and its workflows on Cloudflare's.
+/// jobs by a cron trigger, the work it does once it has answered through
+/// `waitUntil`, the consumers of its queues by Workers Queues, and its
+/// workflows on Cloudflare's.
 pub(crate) fn runs() -> Runs {
     Runs::nothing()
         .jobs()
+        .afterwards()
         .feature::<Consumers>()
         .feature::<KeptWorkflows>()
 }
