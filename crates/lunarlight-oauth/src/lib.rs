@@ -65,8 +65,9 @@
 //!   that could pass alone. An ID token never passes for one.
 //!   [`TokenForm`] is how one issuer writes its tokens where it does not
 //!   write them as RFC 9068 does, named for that issuer alone, and refused
-//!   where it cannot tell an ID token apart. [`Introspector`], its opaque ones, each asked after at its issuer (RFC
-//!   7662), and the answer kept for a short time under the token's hash.
+//!   where it cannot tell an ID token apart. [`Introspector`], its opaque
+//!   ones, each asked after at its issuer (RFC 7662), and the answer, a
+//!   refusal among them, kept for a short time under the token's hash.
 //!   Either answers an [`AccessToken`], whom it is about and what it may
 //!   do, or a [`Refused`], why it is not taken; one bound to a key is no
 //!   bearer token, and is refused as that.

@@ -42,8 +42,18 @@ use crate::token_form::TokenForm;
 /// token's own expiry. For so long a token that is revoked is still taken.
 /// It is kept in memory under the SHA-256 of the token, which is held
 /// nowhere, and at most [`MOST_KEPT`](Self::MOST_KEPT) are, the oldest let
-/// go of first. A refusal is not kept: whoever makes tokens up would push
-/// out the answers that serve.
+/// go of first.
+///
+/// An answer that refuses a token is kept too, for [`REFUSED`](Self::REFUSED)
+/// at most, so that a token the issuer knows nothing of, sent over and over,
+/// has it asked once in that time. A token refused may be good by then: it
+/// was given a moment before to whoever sent it. Refusals are kept apart, at
+/// most [`MOST_REFUSED`](Self::MOST_REFUSED) of them, so that whoever makes
+/// tokens up pushes out no answer that serves.
+///
+/// Whoever sends another token each time has the issuer asked after each.
+/// [`prefix`](Self::prefix) refuses one that is not written as the issuer
+/// writes its own, and a rate limit is what holds the rest.
 ///
 /// It is shared by reference, as one value for each issuer: nothing here is
 /// global, and the client that sends and the clock are handed over with
@@ -83,18 +93,61 @@ pub struct Introspector {
     audiences: Vec<String>,
     leeway: Duration,
     keep: Duration,
-    /// What was answered, by the SHA-256 of the token, locked for a moment
-    /// and never across a request.
-    kept: Mutex<HashMap<Digest, Kept>>,
+    /// What a token starts with, one of them, where any is named.
+    prefixes: Vec<String>,
+    /// The answers that let a token through, locked for a moment and never
+    /// across a request.
+    kept: Mutex<Answers<AccessToken>>,
+    /// Those that refused one, locked as those are.
+    refused: Mutex<Answers<Refused>>,
 }
 
-/// An answer that let a token through.
-struct Kept {
-    says: AccessToken,
+/// What was answered, by the SHA-256 of the token.
+struct Answers<T>(HashMap<Digest, Kept<T>>);
+
+/// What a token was answered with.
+struct Kept<T> {
+    says: T,
     /// When it was answered.
     at: Timestamp,
     /// How long it is taken for.
     lasts: Duration,
+}
+
+impl<T: Clone> Answers<T> {
+    /// What is kept for the token of `hash`, where it is still taken at
+    /// `now`.
+    fn held(&self, hash: &Digest, now: Timestamp) -> Option<T> {
+        self.0
+            .get(hash)
+            .filter(|kept| within(kept.at, now, kept.lasts))
+            .map(|kept| kept.says.clone())
+    }
+
+    /// Keeps `kept` for the token of `hash`, and at most `most` in all, the
+    /// oldest let go of first.
+    fn hold(&mut self, hash: Digest, kept: Kept<T>, most: usize) {
+        // One that is asked again takes its own place, and no other's.
+        self.0.remove(&hash);
+        if self.0.len() >= most {
+            let oldest = self.0.iter().min_by_key(|(_, kept)| kept.at);
+            if let Some(oldest) = oldest.map(|(hash, _)| *hash) {
+                self.0.remove(&oldest);
+            }
+        }
+        self.0.insert(hash, kept);
+    }
+}
+
+/// `answers`, locked for a stretch of code that does not wait.
+fn locked<T>(answers: &Mutex<Answers<T>>) -> MutexGuard<'_, Answers<T>> {
+    answers.lock().unwrap_or_else(PoisonError::into_inner)
+}
+
+/// Whether `refused` says what it will say a moment later too. A token that
+/// is not valid yet soon is, and one that was not checked was not refused.
+const fn stays(refused: &Refused) -> bool {
+    !matches!(refused, Refused::NotYet | Refused::Unchecked(_))
 }
 
 impl Introspector {
@@ -111,6 +164,14 @@ impl Introspector {
 
     /// The most answers that are kept.
     pub const MOST_KEPT: usize = 1024;
+
+    /// The longest an answer that refuses a token is kept: ten seconds, for
+    /// which a token given in the meantime is still refused.
+    pub const REFUSED: Duration = Duration::from_secs(10);
+
+    /// The most answers that refuse a token that are kept, beside the
+    /// others.
+    pub const MOST_REFUSED: usize = 1024;
 
     /// The tokens the introspection endpoint `endpoint` answers for, asked
     /// as `client`: the `introspection_endpoint` of the issuer's
@@ -147,7 +208,9 @@ impl Introspector {
             audiences: Vec::new(),
             leeway: Self::LEEWAY,
             keep: Self::KEEP,
-            kept: Mutex::new(HashMap::new()),
+            prefixes: Vec::new(),
+            kept: Mutex::new(Answers(HashMap::new())),
+            refused: Mutex::new(Answers(HashMap::new())),
         })
     }
 
@@ -168,6 +231,16 @@ impl Introspector {
         self
     }
 
+    /// It, taking a token only where it starts with `prefix`, or another
+    /// that was named so: for an issuer that writes each of its tokens
+    /// alike, as `nwt_` and what it drew. Any other is
+    /// [`Refused::Malformed`], and nobody is asked after it.
+    #[must_use]
+    pub fn prefix(mut self, prefix: &str) -> Self {
+        self.prefixes.push(prefix.to_owned());
+        self
+    }
+
     /// It, reading an answer with `leeway` either side of its times, in
     /// place of [`LEEWAY`](Self::LEEWAY).
     #[must_use]
@@ -177,8 +250,9 @@ impl Introspector {
     }
 
     /// It, keeping an answer for `keep`, in place of [`KEEP`](Self::KEEP),
-    /// and never longer than [`LONGEST`](Self::LONGEST). With none, the
-    /// issuer is asked each time.
+    /// and never longer than [`LONGEST`](Self::LONGEST). One that refuses a
+    /// token is kept no longer either. With none, the issuer is asked each
+    /// time.
     #[must_use]
     pub fn keep(mut self, keep: Duration) -> Self {
         self.keep = keep.min(Self::LONGEST);
@@ -193,7 +267,8 @@ impl Introspector {
     /// # Errors
     ///
     /// Why it is refused: [`Refused::Malformed`] where it is no bearer
-    /// token, or longer than 16 KiB, and nobody is asked after it;
+    /// token, longer than 16 KiB, or starts as none of the issuer's does,
+    /// and nobody is asked after it;
     /// [`Refused::Inactive`]; [`Refused::Bound`] and [`Refused::Type`]
     /// where the answer's `token_type` is `DPoP` or any other than
     /// `Bearer`; [`Refused::Issuer`], [`Refused::Audience`],
@@ -212,21 +287,34 @@ impl Introspector {
         H: Http + ?Sized,
         C: Clock + ?Sized,
     {
-        if presented.len() > MOST_COMPACT_BYTES || !sendable(presented) {
+        let long = presented.len() > MOST_COMPACT_BYTES;
+        if long || !sendable(presented) || !self.is_prefixed(presented) {
             return Err(Refused::Malformed);
         }
-        let hash = Digest::of(presented);
-        if let Some(says) = self.held(&hash, clock.now()) {
+        let (hash, asked) = (Digest::of(presented), clock.now());
+        let says = locked(&self.kept).held(&hash, asked);
+        if let Some(says) = says {
             return Ok(says);
+        }
+        let refused = locked(&self.refused).held(&hash, asked);
+        if let Some(refused) = refused {
+            return Err(refused);
         }
         let response = http
             .send(self.asking(presented)?)
             .await
             .map_err(|_| Error::new(Reason::Unanswered))?;
         let now = clock.now();
-        let says = self.read(&response, now)?;
+        let says = self.read(&response, now);
         self.hold(hash, &says, now);
-        Ok(says)
+        says
+    }
+
+    /// Whether `presented` starts as the issuer writes its tokens, where it
+    /// is named how.
+    fn is_prefixed(&self, presented: &str) -> bool {
+        let mut prefixes = self.prefixes.iter();
+        self.prefixes.is_empty() || prefixes.any(|prefix| presented.starts_with(prefix.as_str()))
     }
 
     /// The request that asks after `presented` (RFC 7662, section 2.1): the
@@ -272,44 +360,32 @@ impl Introspector {
         Ok(says)
     }
 
-    /// What is kept, locked for a stretch of code that does not wait.
-    fn kept(&self) -> MutexGuard<'_, HashMap<Digest, Kept>> {
-        self.kept.lock().unwrap_or_else(PoisonError::into_inner)
-    }
-
-    /// The answer kept for the token of `hash`, where it is still taken at
-    /// `now`.
-    fn held(&self, hash: &Digest, now: Timestamp) -> Option<AccessToken> {
-        self.kept()
-            .get(hash)
-            .filter(|kept| within(kept.at, now, kept.lasts))
-            .map(|kept| kept.says.clone())
-    }
-
-    /// Keeps `says`, answered at `now`, for the token of `hash`: for as
-    /// long as it is kept, and no longer than until the token expires, the
-    /// leeway not counted.
-    fn hold(&self, hash: Digest, says: &AccessToken, now: Timestamp) {
-        let left = says.expires().map_or(self.keep, |ends| {
-            Duration::try_from(ends.duration_since(now)).unwrap_or_default()
-        });
-        let mut kept = self.kept();
-        // One that is asked again takes its own place, and no other's.
-        kept.remove(&hash);
-        if kept.len() >= Self::MOST_KEPT {
-            let oldest = kept.iter().min_by_key(|(_, kept)| kept.at);
-            if let Some(oldest) = oldest.map(|(hash, _)| *hash) {
-                kept.remove(&oldest);
+    /// Keeps what a token of `hash` was answered with at `now`: `says`, for
+    /// as long as it is kept, and no longer than until the token expires,
+    /// the leeway not counted; or its refusal, for a moment, where it stays.
+    fn hold(&self, hash: Digest, says: &Result<AccessToken, Refused>, now: Timestamp) {
+        match says {
+            Ok(says) => {
+                let left = says.expires().map_or(self.keep, |ends| {
+                    Duration::try_from(ends.duration_since(now)).unwrap_or_default()
+                });
+                let kept = Kept {
+                    says: says.clone(),
+                    at: now,
+                    lasts: self.keep.min(left),
+                };
+                locked(&self.kept).hold(hash, kept, Self::MOST_KEPT);
             }
+            Err(refused) if stays(refused) => {
+                let kept = Kept {
+                    says: refused.clone(),
+                    at: now,
+                    lasts: self.keep.min(Self::REFUSED),
+                };
+                locked(&self.refused).hold(hash, kept, Self::MOST_REFUSED);
+            }
+            Err(_) => {}
         }
-        kept.insert(
-            hash,
-            Kept {
-                says: says.clone(),
-                at: now,
-                lasts: self.keep.min(left),
-            },
-        );
     }
 }
 
@@ -321,7 +397,9 @@ impl fmt::Debug for Introspector {
             .field("client", &self.client)
             .field("issuer", &self.issuer)
             .field("audiences", &self.audiences)
-            .field("kept", &self.kept().len())
+            .field("prefixes", &self.prefixes)
+            .field("kept", &locked(&self.kept).0.len())
+            .field("refused", &locked(&self.refused).0.len())
             .finish_non_exhaustive()
     }
 }

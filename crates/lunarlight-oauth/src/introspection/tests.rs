@@ -179,7 +179,7 @@ fn an_answer_is_never_kept_past_the_tokens_expiry() {
 }
 
 #[test]
-fn an_answer_is_kept_for_its_own_token_and_a_refusal_for_none() {
+fn an_answer_and_a_refusal_are_each_kept_for_their_own_token() {
     let http = answering(&[
         r#"{"active":true,"sub":"one"}"#,
         r#"{"active":true,"sub":"two"}"#,
@@ -196,7 +196,92 @@ fn an_answer_is_kept_for_its_own_token_and_a_refusal_for_none() {
     assert_eq!(subject("b"), Ok("two".to_owned()));
     assert_eq!(subject("a"), Ok("one".to_owned()));
     assert_eq!(subject("c"), Err("inactive"));
-    assert_eq!(subject("c"), Ok("three".to_owned()));
+    assert_eq!(subject("c"), Err("inactive"));
+    assert_eq!(subject("d"), Ok("three".to_owned()));
+    http.finish().unwrap();
+}
+
+/// How often the issuer of `api` is asked after a token it answers `answer`
+/// for, asked again `after` seconds.
+fn asked_after(api: &Introspector, answer: &str, after: u64) -> usize {
+    let http = answering(&[answer; 2]);
+    let clock = clock(1_000);
+    let first = check(api, &http, &clock, "opaque");
+    clock.advance(Duration::from_secs(after));
+    assert_eq!(check(api, &http, &clock, "opaque"), first);
+    http.sent().len()
+}
+
+#[test]
+fn a_refusal_is_kept_for_ten_seconds_and_no_longer_than_an_answer_is() {
+    let inactive = r#"{"active":false}"#;
+    assert_eq!(asked_after(&api(), inactive, 9), 1);
+    assert_eq!(asked_after(&api(), inactive, 10), 2);
+    let brief = || api().keep(Duration::from_secs(5));
+    assert_eq!(asked_after(&brief(), inactive, 4), 1);
+    assert_eq!(asked_after(&brief(), inactive, 5), 2);
+    assert_eq!(asked_after(&api().keep(Duration::ZERO), inactive, 0), 2);
+}
+
+#[test]
+fn only_a_refusal_that_stays_one_is_kept() {
+    let named = || api().issuer("https://id.example").audience("notes");
+    for (kept, answer) in [
+        (1, r#"{"active":true,"token_type":"DPoP"}"#),
+        (1, r#"{"active":true,"token_type":"refresh_token"}"#),
+        (1, r#"{"active":true}"#),
+        (1, r#"{"active":true,"iss":"https://id.example"}"#),
+        (
+            1,
+            r#"{"active":true,"iss":"https://id.example","aud":"notes","exp":900}"#,
+        ),
+        (
+            2,
+            r#"{"active":true,"iss":"https://id.example","aud":"notes","nbf":1100}"#,
+        ),
+        (2, r#"{"active":"no"}"#),
+    ] {
+        assert_eq!(asked_after(&named(), answer, 1), kept, "{answer}");
+    }
+}
+
+#[test]
+fn whoever_makes_tokens_up_pushes_out_refusals_alone() {
+    let mut answers = vec![r#"{"active":true}"#];
+    answers.resize(Introspector::MOST_REFUSED + 3, r#"{"active":false}"#);
+    let http = answering(&answers);
+    let (api, clock) = (api(), clock(0));
+    let ask = |token: &str| check(&api, &http, &clock, token).is_ok();
+    assert!(ask("good"));
+    assert!(!ask("first"));
+    clock.advance(Duration::from_secs(1));
+    for token in 0..Introspector::MOST_REFUSED {
+        assert!(!ask(&format!("t{token}")));
+    }
+    assert_eq!(locked(&api.refused).0.len(), Introspector::MOST_REFUSED);
+    assert!(ask("good"));
+    assert!(!ask("t0"));
+    assert_eq!(http.sent().len(), Introspector::MOST_REFUSED + 2);
+    assert!(
+        !ask("first"),
+        "the oldest was let go of, and is asked again"
+    );
+    http.finish().unwrap();
+}
+
+#[test]
+fn a_token_that_does_not_start_as_the_issuers_do_is_asked_of_nobody() {
+    let api = || api().prefix("nwt_").prefix("old-");
+    let http = ScriptedHttp::default();
+    for presented in ["opaque", "nwt", "NWT_a", "a-nwt_b"] {
+        let refused = check(&api(), &http, &clock(0), presented);
+        assert_eq!(refused, Err(Refused::Malformed), "{presented}");
+    }
+    http.finish().unwrap();
+    let http = answering(&[r#"{"active":true}"#; 2]);
+    for presented in ["nwt_a", "old-b"] {
+        assert!(check(&api(), &http, &clock(0), presented).is_ok());
+    }
     http.finish().unwrap();
 }
 
@@ -218,14 +303,14 @@ fn the_oldest_answer_is_let_go_of_where_as_many_are_kept_as_may_be() {
     clock.advance(Duration::from_secs(29));
     ask(1);
     ask(2);
-    assert_eq!(api.kept().len(), Introspector::MOST_KEPT);
+    assert_eq!(locked(&api.kept).0.len(), Introspector::MOST_KEPT);
     assert_eq!(http.sent().len(), Introspector::MOST_KEPT + 1);
     // One more pushes out the first, which is the oldest, and no other.
     ask(Introspector::MOST_KEPT);
     ask(Introspector::MOST_KEPT);
     ask(1);
     ask(2);
-    assert_eq!(api.kept().len(), Introspector::MOST_KEPT);
+    assert_eq!(locked(&api.kept).0.len(), Introspector::MOST_KEPT);
     assert_eq!(http.sent().len(), Introspector::MOST_KEPT + 2);
     ask(0);
     assert_eq!(http.sent().len(), Introspector::MOST_KEPT + 3);
@@ -286,7 +371,7 @@ fn it_is_shown_with_no_credential_and_nothing_it_was_answered() {
     assert!(made(&api, answer).is_ok());
     let shown = format!("{api:?}");
     assert!(shown.contains(ENDPOINT), "{shown}");
-    assert!(shown.contains("kept: 1"), "{shown}");
+    assert!(shown.contains("kept: 1, refused: 0"), "{shown}");
     for hidden in ["s3cr3t", "u1", "opaque"] {
         assert!(!shown.contains(hidden), "{shown}");
     }

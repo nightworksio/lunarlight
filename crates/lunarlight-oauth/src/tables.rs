@@ -35,6 +35,8 @@ fn the_tables_are_the_constants() {
             "INTROSPECTED_LEEWAY": Introspector::LEEWAY.as_secs(),
             "INTROSPECTED_LONGEST": Introspector::LONGEST.as_secs(),
             "INTROSPECTED_MOST_KEPT": Introspector::MOST_KEPT,
+            "INTROSPECTED_MOST_REFUSED": Introspector::MOST_REFUSED,
+            "INTROSPECTED_REFUSED": Introspector::REFUSED.as_secs(),
             "IN_AN_ID_TOKEN": IN_AN_ID_TOKEN.as_slice(),
             "KEYS_BETWEEN": ProviderKeys::BETWEEN.as_secs(),
             "KEYS_LAST": ProviderKeys::LAST.as_secs(),
