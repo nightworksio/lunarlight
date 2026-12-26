@@ -40,8 +40,11 @@ mod served {
     use lunarlight_signin::Bearers;
     use lunarlight_sql::{Bound, Database};
     use lunarlight_store::{Dialect, Kv, Limit, Limiter, Rate, Sql as _, Statement};
-    use lunarlight_testkit::FakeSender;
+    use lunarlight_testkit::{FakeSender, FakeSubscribers};
     use lunarlight_token::{Keys, Mint, Signing};
+    use lunarlight_webhook_sender::{
+        OffKind, Record, RecordState, Rule, Subscriber, SubscriberId, Webhooks,
+    };
     use tokio::io::{AsyncReadExt as _, AsyncWriteExt as _};
     use tokio::net::{TcpListener, TcpStream};
     use tokio::sync::{mpsc, oneshot, watch};
@@ -530,6 +533,47 @@ mod served {
         sent.iter().map(|(_, one)| one.id().to_string()).collect()
     }
 
+    /// Writes two webhooks in `host`'s database for a subscriber whose
+    /// address leads to this machine, and sends them through its client: the
+    /// first is refused and has the subscriber switched off, so the second is
+    /// not tried. Answers the state each is left in, the latest first, once
+    /// the subscriber is on again.
+    async fn sent_nowhere_inside(host: &Host) -> Vec<RecordState> {
+        let here = SubscriberId::new("here").unwrap();
+        let key = Secret::new("whsec_QUFBQUFBQUE=");
+        let subscriber = Subscriber::new("https://127.0.0.1/hooks", key);
+        let subscribers = FakeSubscribers::default().with(here.clone(), subscriber);
+        let (client, clock) = (host.http(), host.clock());
+        let webhooks = Webhooks::new(subscribers, client, host.store(), clock, Undrawn).unwrap();
+        let webhooks = webhooks.rule(Rule {
+            failures: 1,
+            over: Duration::ZERO,
+        });
+        webhooks.lay_out().await.unwrap();
+        for name in ["first", "second"] {
+            let id = MessageId::new(name).unwrap();
+            let event = errand_queue().outgoing(id, &Errand(1)).unwrap();
+            let statements = webhooks.statements([&here], &event).unwrap();
+            host.store().transaction(statements).await.unwrap();
+            webhooks.run().await.unwrap();
+            // The next is written down a later millisecond than this one.
+            tokio::time::sleep(Duration::from_millis(5)).await;
+        }
+        let off = webhooks.switched_off(&here).await.unwrap();
+        assert_eq!(off, Some(OffKind::Failing));
+        assert!(webhooks.switch_on(&here).await.unwrap());
+        assert_eq!(webhooks.resend_all(&here).await.unwrap(), 2);
+        let records = webhooks.records(&here, 9).await.unwrap();
+        records.iter().map(Record::state).collect()
+    }
+
+    #[tokio::test]
+    async fn a_webhook_never_leads_to_this_machine() {
+        let (host, _) = opened(Backend::Memory).await;
+        let left = [RecordState::Unsent, RecordState::GivenUp];
+        assert_eq!(sent_nowhere_inside(&host).await, left);
+    }
+
     #[tokio::test]
     async fn a_message_is_kept_with_its_data_or_not_at_all() {
         let (host, _) = opened(Backend::Memory).await;
@@ -908,6 +952,8 @@ mod served {
         assert_eq!(host.store().dialect(), Dialect::Postgres);
         assert_eq!(sent_with_data(&host).await, [["first"], ["first"]]);
         assert_eq!(sent_in_turn(&other, &host).await, ["first", "second"]);
+        let left = [RecordState::Unsent, RecordState::GivenUp];
+        assert_eq!(sent_nowhere_inside(&host).await, left);
         assert_eq!(Box::pin(polled(host, &[("a", 1), ("b", 2)])).await, [1, 2]);
     }
 }

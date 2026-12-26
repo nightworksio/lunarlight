@@ -120,10 +120,12 @@ lunarlight-sql.workspace = true
 lunarlight-store = { workspace = true, features = ["lease", "limit", "once"] }
 # The events the tests' streams are handed.
 lunarlight-sse.workspace = true
-# The fakes: a clock and its timer, a queue that keeps what it is sent, a
-# directory of a test's own, and the
-# suite every implementation of the files port passes.
-lunarlight-testkit = { workspace = true, features = ["clock", "files", "queue", "schedule"] }
+# The fakes: a clock and its timer, a queue that keeps what it is sent, who
+# is sent webhooks, a directory of a test's own, and the suite every
+# implementation of the files port passes.
+lunarlight-testkit = { workspace = true, features = ["clock", "files", "queue", "schedule", "webhook-sender"] }
+# The webhooks the host's client sends, kept in its database.
+lunarlight-webhook-sender.workspace = true
 # The types the starter project reads a body into and answers with, and
 # the JSON its tests send and expect.
 serde = { workspace = true, features = ["derive", "std"] }

@@ -3159,6 +3159,7 @@ dependencies = [
  "lunarlight-store-sqlite",
  "lunarlight-testkit",
  "lunarlight-token",
+ "lunarlight-webhook-sender",
  "serde",
  "serde_json",
  "signal-hook",
