@@ -240,10 +240,10 @@ from every other writes something new into each, such as a count or a
 random id beside its value.
 
 GitLab compares the last commit that changed a file in place of its sha.
-GitHub takes several files only through its Git data API, which compares
-each at the branch's head and moves the branch on from that head alone.
-A file's content is sent as a sealed body, shown by its length alone, and
-no `Debug` shows it.
+GitHub takes several files only through its Git data API: each is compared
+at the branch's head, and the GraphQL API moves the branch on from that
+head alone, or the REST API as `Committing` says. A file's content is
+sent as a sealed body, shown by its length alone, and no `Debug` shows it.
 
 A listing follows each page's `Link` to the next, as RFC 8288 writes it,
 only below the API it was asked of, where its token may go. A link

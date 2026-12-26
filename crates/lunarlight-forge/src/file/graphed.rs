@@ -3,7 +3,7 @@
 //!
 //! The Git data API writes several files in a request for each blob, then
 //! the tree, the commit and the move of the branch, after one compare of
-//! each file at the head: twice the files and four more. The GraphQL API
+//! each file at the head: twice the files and five more. The GraphQL API
 //! reads the head and every file at it in one query, and `createCommitOnBranch`
 //! writes them in one mutation that moves the branch from that head alone,
 //! so a branch that moved on in between is not written over.

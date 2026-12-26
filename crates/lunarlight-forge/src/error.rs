@@ -235,6 +235,12 @@ impl Error {
         Self { wait, ..self }
     }
 
+    /// The same error, told as one of `kind`: for a refusal a forge tells
+    /// another way in one of its APIs than in the other.
+    pub(crate) fn told(self, kind: Kind) -> Self {
+        Self { kind, ..self }
+    }
+
     /// The same error, of the file at `path`: the one a write found other
     /// than it expected.
     pub(crate) fn of_file(self, path: &str) -> Self {

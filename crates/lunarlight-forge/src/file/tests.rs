@@ -1,4 +1,5 @@
 use lunarlight_http::Flow;
+use lunarlight_secret::withheld::Quoted;
 use lunarlight_testkit::exchange::{self, done, response};
 use serde_json::json;
 
@@ -418,6 +419,16 @@ fn driven(mut flow: Committing, answers: &[(u16, &str)]) -> (Vec<Asked>, Result<
 
 const BRANCH: &str = r#"{"name":"main","commit":{"sha":"h1","commit":{"tree":{"sha":"t1"}}}}"#;
 
+/// The answer to the read of the repository's node id, its branch at the
+/// head, and the one that says the branch was moved from there.
+const STANDS: &str = r#"{"data":{"repository":{"id":"R1","ref":{"target":{"oid":"h1"}}}}}"#;
+const MOVED: &str = r#"{"data":{"updateRefs":{"clientMutationId":null}}}"#;
+
+/// The answer to a move GitHub refused, and to a read of a branch another
+/// moved.
+const REFUSED: &str = r#"{"data":{"updateRefs":null},"errors":[{"message":"no such move"}]}"#;
+const ELSEWHERE: &str = r#"{"data":{"repository":{"id":"R1","ref":{"target":{"oid":"h9"}}}}}"#;
+
 fn several() -> Change {
     Change::new("Sync")
         .create("a", "1")
@@ -439,11 +450,13 @@ fn several_files_on_github_are_compared_at_the_head_and_committed_from_it() {
             (201, r#"{"sha":"b2"}"#),
             (201, r#"{"sha":"t2"}"#),
             (201, r#"{"sha":"c2"}"#),
-            (200, r#"{"ref":"refs/heads/main","object":{"sha":"c2"}}"#),
+            (200, STANDS),
+            (200, MOVED),
         ],
     );
     assert_eq!(found.unwrap().commit(), "c2");
     let api = "https://api.github.com/repos/a/b";
+    let graphql = "https://api.github.com/graphql".to_owned();
     let expected = [
         (Method::Get, format!("{api}/branches/main"), Value::Null),
         (Method::Get, format!("{api}/contents/a?ref=h1"), Value::Null),
@@ -478,9 +491,24 @@ fn several_files_on_github_are_compared_at_the_head_and_committed_from_it() {
             json!({ "message": "Sync", "tree": "t2", "parents": ["h1"] }),
         ),
         (
-            Method::Patch,
-            format!("{api}/git/refs/heads/main"),
-            json!({ "sha": "c2", "force": false }),
+            Method::Post,
+            graphql.clone(),
+            json!({ "query": moving::READ, "variables": {
+                "owner": "a", "name": "b", "ref": "refs/heads/main",
+            } }),
+        ),
+        (
+            Method::Post,
+            graphql,
+            json!({ "query": moving::MOVE, "variables": { "input": {
+                "repositoryId": "R1",
+                "refUpdates": [{
+                    "name": "refs/heads/main",
+                    "beforeOid": "h1",
+                    "afterOid": "c2",
+                    "force": false,
+                }],
+            } } }),
         ),
     ];
     assert_eq!(asked, expected);
@@ -511,7 +539,9 @@ fn several_files_on_github_that_the_head_does_not_hold_as_expected_are_a_conflic
             (201, r#"{"sha":"b2"}"#),
             (201, r#"{"sha":"t2"}"#),
             (201, r#"{"sha":"c2"}"#),
-            (422, r#"{"message":"Update is not a fast forward"}"#),
+            (200, STANDS),
+            (200, REFUSED),
+            (200, ELSEWHERE),
         ],
     ];
     for answers in cases {
@@ -544,7 +574,8 @@ fn several_files_on_github_that_write_no_blob_go_to_the_tree_at_once() {
             (200, r#"{"type":"file","sha":"r2"}"#),
             (201, r#"{"sha":"t2"}"#),
             (201, r#"{"sha":"c2"}"#),
-            (200, "{}"),
+            (200, STANDS),
+            (200, MOVED),
         ],
     );
     assert_eq!(found.unwrap().commit(), "c2");
@@ -555,6 +586,103 @@ fn several_files_on_github_that_write_no_blob_go_to_the_tree_at_once() {
     );
     let shown = shown(&flow.start());
     assert!(shown.0.ends_with("/branches/main"));
+}
+
+/// What two files removed from `main` at `h1` come to where the requests after
+/// the commit `c2` is made are answered `answers`: those requests, each by
+/// its method and URL, and what was found.
+fn from_the_commit(answers: &[(u16, &str)]) -> (Vec<String>, Result<Committed, Error>) {
+    let change = Change::new("Drop")
+        .delete("a", Revision::new("r1"))
+        .delete("b", Revision::new("r2"));
+    let mut given: Vec<(u16, &str)> = vec![
+        (200, BRANCH),
+        (200, r#"{"type":"file","sha":"r1"}"#),
+        (200, r#"{"type":"file","sha":"r2"}"#),
+        (201, r#"{"sha":"t2"}"#),
+        (201, r#"{"sha":"c2"}"#),
+    ];
+    given.extend(answers);
+    let (asked, found) = driven(github().commit_files("main", &change).unwrap(), &given);
+    let after = asked
+        .iter()
+        .skip(5)
+        .map(|(method, url, _)| format!("{} {url}", method.as_str()))
+        .collect();
+    (after, found)
+}
+
+const GRAPHQL: &str = "POST https://api.github.com/graphql";
+const REST_MOVE: &str = "PATCH https://api.github.com/repos/a/b/git/refs/heads/main";
+
+#[test]
+fn a_branch_is_moved_through_the_git_data_api_where_graphql_refuses_the_token() {
+    let gone =
+        r#"{"data":{"repository":null},"errors":[{"type":"NOT_FOUND","path":["repository"]}]}"#;
+    for read in [
+        (401, r#"{"message":"Bad credentials"}"#),
+        (
+            403,
+            r#"{"message":"Resource not accessible by integration"}"#,
+        ),
+        (404, r#"{"message":"Not Found"}"#),
+        (200, r#"{"errors":[{"type":"FORBIDDEN","message":"no"}]}"#),
+        (200, gone),
+        (200, "<html>"),
+    ] {
+        let (asked, found) = from_the_commit(&[read, (200, "{}")]);
+        assert_eq!(asked, [GRAPHQL, REST_MOVE], "{read:?}");
+        assert_eq!(found.unwrap().commit(), "c2", "{read:?}");
+        let behind = (422, r#"{"message":"Update is not a fast forward"}"#);
+        let (_, found) = from_the_commit(&[read, behind]);
+        assert_eq!(found.unwrap_err().reason(), Kind::Conflict, "{read:?}");
+    }
+}
+
+#[test]
+fn no_branch_is_moved_where_graphql_may_answer_later() {
+    for (status, body, kind) in [
+        (502, r#"{"message":"Bad Gateway"}"#, Kind::Answered),
+        (429, "", Kind::RateLimited),
+        (
+            200,
+            r#"{"errors":[{"type":"RATE_LIMITED"}]}"#,
+            Kind::RateLimited,
+        ),
+    ] {
+        let (asked, found) = from_the_commit(&[(status, body)]);
+        assert_eq!(asked, [GRAPHQL], "{body}");
+        assert_eq!(found.unwrap_err().reason(), kind, "{body}");
+    }
+}
+
+#[test]
+fn a_move_not_said_to_be_made_is_settled_by_where_the_branch_is() {
+    let at_the_commit = r#"{"data":{"repository":{"id":"R1","ref":{"target":{"oid":"c2"}}}}}"#;
+    let gone = r#"{"data":{"repository":{"id":"R1","ref":null}}}"#;
+    let failed = (502, r#"{"message":"Bad Gateway"}"#);
+    for (moved, read, kind) in [
+        (failed, (200, STANDS), Kind::Answered),
+        (failed, (200, ELSEWHERE), Kind::Conflict),
+        (failed, (200, gone), Kind::Missing),
+        (failed, (503, ""), Kind::Answered),
+        // A move refused is one the branch did not hold still for, though
+        // GitHub may read it as it was before another's write.
+        ((200, REFUSED), (200, STANDS), Kind::Conflict),
+        ((200, REFUSED), (503, ""), Kind::Conflict),
+    ] {
+        let (asked, found) = from_the_commit(&[(200, STANDS), moved, read]);
+        assert_eq!(asked, [GRAPHQL, GRAPHQL, GRAPHQL], "{moved:?} {read:?}");
+        assert_eq!(found.unwrap_err().reason(), kind, "{moved:?} {read:?}");
+    }
+    for moved in [failed, (200, REFUSED)] {
+        let (_, found) = from_the_commit(&[(200, STANDS), moved, (200, at_the_commit)]);
+        assert_eq!(found.unwrap().commit(), "c2", "{moved:?}");
+    }
+    let (_, found) = from_the_commit(&[(200, STANDS), (200, REFUSED), (200, STANDS)]);
+    let refused = found.unwrap_err();
+    assert_eq!(refused.status(), Some(200));
+    assert_eq!(refused.said().map(Quoted::as_str), Some("no such move"));
 }
 
 #[test]
@@ -635,7 +763,8 @@ fn several_files_on_github_are_committed_from_the_head_the_caller_names() {
             (201, r#"{"sha":"b2"}"#),
             (201, r#"{"sha":"t2"}"#),
             (201, r#"{"sha":"c2"}"#),
-            (200, r#"{"ref":"refs/heads/main","object":{"sha":"c2"}}"#),
+            (200, STANDS),
+            (200, MOVED),
         ],
     );
     assert_eq!(found.unwrap().commit(), "c2");
@@ -658,8 +787,11 @@ fn several_files_on_github_are_committed_from_the_head_the_caller_names() {
     );
     assert_eq!(asked[6].2["base_tree"], "t1");
     assert_eq!(asked[7].2["parents"], json!(["h 1"]));
-    assert_eq!(asked[8].2, json!({ "sha": "c2", "force": false }));
-    assert_eq!(asked.len(), 9);
+    assert_eq!(
+        asked[9].2["variables"]["input"]["refUpdates"][0]["beforeOid"],
+        "h 1"
+    );
+    assert_eq!(asked.len(), 10);
 }
 
 #[test]
@@ -678,7 +810,9 @@ fn a_branch_that_moved_on_from_the_head_named_or_a_head_that_is_not_there_is_ref
         (201, r#"{"sha":"b2"}"#),
         (201, r#"{"sha":"t2"}"#),
         (201, r#"{"sha":"c2"}"#),
-        (422, r#"{"message":"Update is not a fast forward"}"#),
+        (200, STANDS),
+        (200, REFUSED),
+        (200, ELSEWHERE),
     ];
     let (_, moved) = driven(named(), &ladder);
     assert_eq!(moved.unwrap_err().reason(), Kind::Conflict);
