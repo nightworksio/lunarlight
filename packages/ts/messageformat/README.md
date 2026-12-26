@@ -62,6 +62,10 @@ new Formatter('en').format(message, { name: 'Ana', count: 3 }).toString();
   and markup as the source writes it. Options past their bounds, and a
   message that would be written longer than one that is read, are a
   `PseudoRefused` of its kind.
+- Its `laravel` writes a plain message of Laravel segment by segment:
+  `Pseudo.preset('expanded').laravel('{0} None|[1,*] Some :n')` is
+  `{0} [Ñöñé~~]|[1,*] [Šöɱé~~ :n]`, with each condition, `|` and `:name` as
+  the source writes it.
 
 A number, a list and a date are written as no locale's data says:
 `Formatter.localizes()` is `false`. A number has plain digits, a list has

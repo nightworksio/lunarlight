@@ -1,6 +1,7 @@
 // What the vectors do not hold a pseudo-localised message to in this package alone: its tables
 // against the Rust crate's, each bound at it and past it, each refusal by its kind and its words,
-// and each rule of the writer by a message that tells it from the rule next to it.
+// and each rule of the writer by a message that tells it from the rule next to it. A plain
+// message of Laravel is held to what the Rust crate's own tests hold it to.
 import { codes } from '@nightworksio/lunarlight-problem';
 import { expect, test } from 'vitest';
 
@@ -23,7 +24,7 @@ const EXPANDED = Pseudo.preset('expanded');
 const SAID: Readonly<Record<PseudoRefusedKind, string>> = {
     share_out_of_bounds: 'the text is lengthened by 200 in 100 at most',
     bracket_too_long: 'a bracket is 16 bytes at most',
-    bracket_character: "a bracket holds no control character and none of {}#'\\|.<>",
+    bracket_character: "a bracket holds no control character and none of {}#'\\|.<>:",
     pseudo_too_long: 'the pseudo-localised message is longer than 65536 bytes',
 };
 
@@ -76,6 +77,13 @@ function longer(share: number): Pseudo {
 /** Brackets alone. */
 function within(open: string, close: string): Pseudo {
     return new Pseudo(false, 0, open, close);
+}
+
+/** Holds each plain message of Laravel to what `pseudo` writes it as. */
+function plainAll(pseudo: Pseudo, cases: readonly (readonly [string, string])[]): void {
+    expect(cases.map(([text]) => pseudo.laravel(text))).toEqual(
+        cases.map(([, written]) => written),
+    );
 }
 
 test('the tables and the bounds are the Rust crate’s', () => {
@@ -449,4 +457,162 @@ test('a refusal explains itself as a problem', () => {
     }
     const unread = unreadable(() => EXPANDED.write('{', 'mf1'));
     expect(unread.explain(CODES.BAD_MESSAGE).what).toBe('Something is wrong with the message.');
+});
+
+test('a plain message of Laravel keeps each name, in whatever case', () => {
+    plainAll(ACCENTED, [
+        ['Dear :Name, :NAME and :user_name2 :_x', 'Ðéáŕ :Name, :NAME áñð :user_name2 :_x'],
+        // A colon after a letter, a digit, `_` or a colon, and one no letter or `_` follows,
+        // begins no placeholder.
+        ['at 10:30 or a: b :1x ::y', 'áţ 10:30 öŕ á: ƀ :1ẋ ::ý'],
+        ['Note:done x:y', 'Ñöţé:ðöñé ẋ:ý'],
+        [':имяabc d :nмx é:a', ':имяabc ð :nмx é:á'],
+        ['a:é b:', 'á:é ƀ:'],
+        [':a', ':a'],
+        // A name goes on through letters and digits of every script.
+        [':a\u{1F600}b c', ':a\u{1F600}ƀ ç'],
+        [':a١ b 1:a _:a', ':a١ ƀ 1:á _:á'],
+        [':a-b :a.b :a b', ':a-ƀ :a.ƀ :a ƀ'],
+    ]);
+    plainAll(EXPANDED, [
+        ['Hello :name!', '[Ĥéļļö :name!~~~]'],
+        ['Hi :name', '[Ĥí~ :name]'],
+        ['[Ĥí~ :name]', '[[Ĥí~ :name]~~]'],
+        ['Click <a href=":url">here</a>', '[Çļíçķ <a href=":url">ĥéŕé~~~~</a>]'],
+    ]);
+});
+
+test('a name is not lengthened for, and the filler is outside it', () => {
+    plainAll(longer(100), [
+        [':count items', ':count items~~~~~'],
+        [':a', ':a'],
+        ['x :a', 'x~ :a'],
+        ['x:a', 'x:a~~~'],
+        ['価格:五元 a', '価格:五元 a~~~~~~'],
+        [':a b :c', ':a b~ :c'],
+    ]);
+});
+
+test('a choice keeps its segments and their conditions', () => {
+    plainAll(EXPANDED, [
+        ['{0} None|{1} One :n|[2,*] Many :n', '{0} [Ñöñé~~]|{1} [Öñé~~ :n]|[2,*] [Ṁáñý~~ :n]'],
+    ]);
+    plainAll(ACCENTED, [
+        // A `{` that begins no condition is text.
+        [' [1,3] few|{ 2 } two|{x} y', ' [1,3] ƒéŵ|{ 2 } ţŵö|{ẋ} ý'],
+        ['a|b', 'á|ƀ'],
+        ['|', '|'],
+        ['a {0} b', 'á {0} ƀ'],
+        ['{0 a|{0', '{0 á|{0'],
+    ]);
+    // What ends before its `}` is no condition.
+    plainAll(BRACKETED, [
+        ['{0', '[{0]'],
+        ['{', '[{]'],
+        ['{0 ', '[{0] '],
+        ['a]', '[a]]'],
+        // Either bracket ends a condition, so `[1}` would be one.
+        ['1}x', '1}x'],
+    ]);
+    plainAll(BRACKETED, [
+        ['{0}x|[1]x|{1,2]x|[-1.5,*}x|{?}x|{}x', '{0}[x]|[1][x]|{1,2][x]|[-1.5,*}[x]|{?}[x]|{}[x]'],
+        [' \t{ \t1 \t} x| \u000B[ \f*,5 \r\n]x', ' \t{ \t1 \t} [x]| \u000B[ \f*,5 \r\n][x]'],
+        // White space that is none of PHP's begins no condition.
+        ['\u00A0{0} x', '[\u00A0{0} x]'],
+        ['{\u00A00} x', '[{\u00A00} x]'],
+        ['{0\u00A0} x', '[{0\u00A0} x]'],
+        ['{1 2} x|{a} x|{٣} x', '[{1 2} x]|[{a} x]|[{٣} x]'],
+    ]);
+});
+
+test('the brackets of a segment are within the space around it', () => {
+    plainAll(BRACKETED, [
+        ['a', '[a]'],
+        [' a\t\n', ' [a]\t\n'],
+        ['  a b  ', '  [a b]  '],
+        ['a b', '[a b]'],
+        ['apple | apples ', '[apple] | [apples] '],
+        ['a|', '[a]|'],
+        ['{0} None|[1,3]|{4}\u000Bx\f', '{0} [None]|[1,3][]|{4}\u000B[x]\f'],
+        // White space that is none of PHP's is said.
+        ['\u00A0a\u3000', '[\u00A0a\u3000]'],
+    ]);
+    expect(longer(100).laravel('  a b  ')).toBe('  a b~~  ');
+});
+
+test('a segment without a condition is given none by its brackets', () => {
+    plainAll(BRACKETED, [
+        ['5', '5'],
+        ['...', '...'],
+        // A segment that says nothing would be a condition of nothing.
+        ['', ''],
+        ['  ', '  '],
+        [' 1,2 |x', ' 1,2 |[x]'],
+        ['5 a', '[5 a]'],
+        ['[5', '[[5]'],
+        // A segment that has a condition begins with it whatever follows.
+        ['{0} 5|{1}x', '{0} [5]|{1}[x]'],
+    ]);
+    plainAll(within('', ']'), [
+        ['[5', '[5'],
+        ['[a', '[a]'],
+        ['5', '5]'],
+    ]);
+    expect(within('(', ')').laravel('5')).toBe('(5)');
+    expect(EXPANDED.laravel('5')).toBe('[5~]');
+});
+
+test('a bracket is left out where it would make another placeholder', () => {
+    plainAll(new Pseudo(false, 0, 'a', 'b'), [
+        [':n', ':n'],
+        [':n x', ':n xb'],
+        ['x :n', 'ax :n'],
+        ['x', 'axb'],
+        ['x :n y', 'ax :n yb'],
+        // A colon alone is no placeholder, and would begin one.
+        ['x :', 'ax :'],
+        [': x', 'a: xb'],
+        ['{0}:n|:m x', '{0}:n|:m xb'],
+    ]);
+    // What a bracket ends and begins with tells, and nothing else of it.
+    expect(within('a[', ']b').laravel(':n')).toBe('a[:n]b');
+    expect(BRACKETED.laravel(':n')).toBe('[:n]');
+    expect(within('«', '»').laravel(':n')).toBe('«:n»');
+    for (const joined of ['1', '_', 'é', '١']) {
+        expect(within(joined, joined).laravel(':n')).toBe(':n');
+        expect(within(joined, ']').laravel(':n')).toBe(':n]');
+        expect(within('[', joined).laravel(':n')).toBe('[:n');
+    }
+    expect(new Pseudo(true, 40, 'a', 'b').laravel(':n x :m')).toBe(':n ẋ~ :m');
+});
+
+test('a long run of what a condition may hold is read once', () => {
+    const many = 30_000;
+    for (const run of [' ', '\t', '1', ',']) {
+        const long = run.repeat(many);
+        const tail = run === ' ' || run === '\t' ? long : '';
+        const said = long.slice(tail.length);
+        // No `}` or `]` ends it, so it is no condition, and the segment says all of it.
+        expect(BRACKETED.laravel(`{${long}`)).toBe(`[{${said}]${tail}`);
+        expect(BRACKETED.laravel(`{${long}x`)).toBe(`[{${long}x]`);
+        expect(BRACKETED.laravel(`{1${long}x`)).toBe(`[{1${long}x]`);
+        expect(BRACKETED.laravel(`{${long}}x`)).toBe(`{${long}}[x]`);
+    }
+    const spaces = ' '.repeat(many);
+    expect(BRACKETED.laravel(`${spaces}x${spaces}`)).toBe(`${spaces}[x]${spaces}`);
+    expect(BRACKETED.laravel(`a${spaces}b`)).toBe(`[a${spaces}b]`);
+    expect(ACCENTED.laravel(':'.repeat(many))).toBe(':'.repeat(many));
+    expect(ACCENTED.laravel(`:${'n'.repeat(many)}`)).toBe(`:${'n'.repeat(many)}`);
+});
+
+test('a plain message of Laravel is written within the longest that is read', () => {
+    const most = Message.MOST_BYTES;
+    expect(ACCENTED.laravel('a'.repeat(most / 2))).toBe('á'.repeat(most / 2));
+    refusedAs(() => ACCENTED.laravel('a'.repeat(most / 2 + 1)), 'pseudo_too_long');
+    expect(longer(0).laravel('a'.repeat(most))).toBe('a'.repeat(most));
+    refusedAs(() => longer(0).laravel('a'.repeat(most + 1)), 'pseudo_too_long');
+    refusedAs(() => BRACKETED.laravel('a'.repeat(most)), 'pseudo_too_long');
+    // Half a character is U+FFFD, which is three bytes.
+    expect(longer(0).laravel('a\uD800|\uDC00')).toBe('a\uFFFD|\uFFFD');
+    refusedAs(() => longer(0).laravel('\uD800'.repeat(Math.ceil(most / 3))), 'pseudo_too_long');
 });

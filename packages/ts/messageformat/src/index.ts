@@ -16,7 +16,8 @@
  *   gettext does, and holds it against CLDR's categories for a locale.
  * - A {@link Pseudo} writes a message as a pseudo-localised one of the same syntax: its letters
  *   accented, each text lengthened and all it says in brackets. It refuses options past their
- *   bounds, and a message it would write too long, with a {@link PseudoRefused} of its kind.
+ *   bounds, and a message it would write too long, with a {@link PseudoRefused} of its kind. A
+ *   plain message of Laravel it writes segment by segment, with its conditions and names.
  *
  * Every error explains itself as a problem of `@nightworksio/lunarlight-problem`. The Rust crate
  * and the PHP extension answer the same cases, in `vectors/messageformat/`.
