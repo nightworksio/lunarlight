@@ -84,8 +84,8 @@ final class RedactRefusalsTest extends TestCase
             }
         }
         self::assertSame(
-            '"\n" cannot stand in place of a credential; use one line of text that does not end the way it begins,'
-                . ' such as [REDACTED]',
+            '"\n" cannot stand in place of a credential; use one line of text that does not end the way it or'
+                . ' another marker begins, such as [REDACTED]',
             InvalidRule::marker("\n")->getMessage(),
         );
         self::assertSame('the pattern of the shape x cannot be read: y', InvalidRule::pattern('x', 'y')->getMessage());
