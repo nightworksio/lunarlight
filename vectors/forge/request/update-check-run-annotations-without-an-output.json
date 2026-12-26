@@ -1,0 +1,23 @@
+{
+  "component": "forge",
+  "case": "request/update-check-run-annotations-without-an-output",
+  "input": {
+    "forge": "github",
+    "call": {
+      "update_check_run": {
+        "id": 4,
+        "annotations": [
+          {
+            "path": "src/lib.rs",
+            "line": 12,
+            "level": "warning",
+            "message": "unused import"
+          }
+        ]
+      }
+    }
+  },
+  "expect": {
+    "error": "empty"
+  }
+}

@@ -1,0 +1,31 @@
+{
+  "component": "forge",
+  "case": "request/update-check-run-annotation-columns-ending-before-they-start",
+  "input": {
+    "forge": "github",
+    "call": {
+      "update_check_run": {
+        "id": 4,
+        "output": {
+          "title": "t",
+          "summary": "s"
+        },
+        "annotations": [
+          {
+            "path": "src/lib.rs",
+            "line": 12,
+            "level": "warning",
+            "message": "unused import",
+            "columns": [
+              3,
+              2
+            ]
+          }
+        ]
+      }
+    }
+  },
+  "expect": {
+    "error": "bad_name"
+  }
+}

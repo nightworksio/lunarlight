@@ -1,0 +1,28 @@
+{
+  "component": "forge",
+  "case": "request/update-check-run-annotation-title-counted-in-bytes",
+  "input": {
+    "forge": "github",
+    "call": {
+      "update_check_run": {
+        "id": 4,
+        "output": {
+          "title": "t",
+          "summary": "s"
+        },
+        "annotations": [
+          {
+            "path": "src/lib.rs",
+            "line": 12,
+            "level": "warning",
+            "message": "unused import",
+            "title": "éééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééé"
+          }
+        ]
+      }
+    }
+  },
+  "expect": {
+    "error": "too_long"
+  }
+}

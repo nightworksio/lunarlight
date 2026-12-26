@@ -1,0 +1,28 @@
+{
+  "component": "forge",
+  "case": "answer/github-create-check-run-made-queued",
+  "input": {
+    "forge": "github",
+    "call": {
+      "create_check_run": {
+        "name": "lint",
+        "head_sha": "6dcb09b5b57875f334f61aebed695e2e4193db5e"
+      }
+    },
+    "status": 201,
+    "headers": [],
+    "body": "{\"id\": 4, \"head_sha\": \"6dcb09b5b57875f334f61aebed695e2e4193db5e\", \"node_id\": \"MDg\", \"external_id\": \"\", \"url\": \"https://api.github.com/repos/acme/app/check-runs/4\", \"html_url\": null, \"details_url\": \"\", \"status\": \"queued\", \"conclusion\": null, \"started_at\": \"2026-12-01T10:00:00Z\", \"completed_at\": \"2026-12-01T10:00:00Z\", \"output\": {\"title\": \"2 findings\", \"summary\": \"## Lint\", \"text\": null, \"annotations_count\": 2, \"annotations_url\": \"https://api.github.com/repos/acme/app/check-runs/4/annotations\"}, \"name\": \"lint\", \"check_suite\": {\"id\": 5}, \"app\": {\"id\": 1, \"slug\": \"acme-ci\"}, \"pull_requests\": []}"
+  },
+  "expect": {
+    "ok": {
+      "id": 4,
+      "name": "lint",
+      "head_sha": "6dcb09b5b57875f334f61aebed695e2e4193db5e",
+      "state": "pending",
+      "said": "queued",
+      "url": null,
+      "details_url": null,
+      "external_id": null
+    }
+  }
+}

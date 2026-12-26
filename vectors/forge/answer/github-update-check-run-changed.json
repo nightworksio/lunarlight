@@ -1,0 +1,62 @@
+{
+  "component": "forge",
+  "case": "answer/github-update-check-run-changed",
+  "input": {
+    "forge": "github",
+    "call": {
+      "update_check_run": {
+        "id": 4,
+        "conclusion": "failure",
+        "output": {
+          "title": "2 findings",
+          "summary": "## Lint\n\n2 findings in 1 file.",
+          "text": "| file | line |\n|---|---|"
+        },
+        "annotations": [
+          {
+            "path": "src/lib.rs",
+            "line": 12,
+            "level": "warning",
+            "message": "unused import",
+            "columns": [
+              5,
+              18
+            ],
+            "title": "lint",
+            "raw_details": "warning: unused import: `Value`"
+          },
+          {
+            "path": "docs/a b.md",
+            "line": 3,
+            "through": 8,
+            "level": "failure",
+            "message": "A paragraph of 9 lines."
+          },
+          {
+            "path": "Cargo.toml",
+            "line": 1,
+            "level": "notice",
+            "message": "Checked."
+          }
+        ]
+      }
+    },
+    "status": 200,
+    "headers": [],
+    "body": "{\"id\": 4, \"head_sha\": \"6dcb09b5b57875f334f61aebed695e2e4193db5e\", \"node_id\": \"MDg\", \"external_id\": \"run-7\", \"url\": \"https://api.github.com/repos/acme/app/check-runs/4\", \"html_url\": \"https://github.com/acme/app/runs/4\", \"details_url\": \"https://ci.example/runs/7\", \"status\": \"completed\", \"conclusion\": \"failure\", \"started_at\": \"2026-12-01T10:00:00Z\", \"completed_at\": \"2026-12-01T10:00:00Z\", \"output\": {\"title\": \"2 findings\", \"summary\": \"## Lint\", \"text\": null, \"annotations_count\": 2, \"annotations_url\": \"https://api.github.com/repos/acme/app/check-runs/4/annotations\"}, \"name\": \"lint\", \"check_suite\": {\"id\": 5}, \"app\": {\"id\": 1, \"slug\": \"acme-ci\"}, \"pull_requests\": []}"
+  },
+  "expect": {
+    "ok": {
+      "run": {
+        "id": 4,
+        "name": "lint",
+        "head_sha": "6dcb09b5b57875f334f61aebed695e2e4193db5e",
+        "state": "failed",
+        "said": "failure",
+        "url": "https://github.com/acme/app/runs/4",
+        "details_url": "https://ci.example/runs/7",
+        "external_id": "run-7"
+      }
+    }
+  }
+}
