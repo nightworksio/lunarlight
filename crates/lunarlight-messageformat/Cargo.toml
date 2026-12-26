@@ -36,9 +36,10 @@ lunarlight-locale.workspace = true
 lunarlight-problem = { workspace = true, optional = true }
 
 [dev-dependencies]
-# Every vector answered, and every wrong answer named at once, and the
-# constants the twins read written where they read them.
-lunarlight-testkit = { workspace = true, features = ["tables", "vectors"] }
+# Every vector answered, and every wrong answer named at once, the keys and
+# errors an answer lists read back from it, and the constants the twins read
+# written where they read them.
+lunarlight-testkit = { workspace = true, features = ["described", "tables", "vectors"] }
 serde_json.workspace = true
 
 [lints]
