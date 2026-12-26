@@ -1,0 +1,19 @@
+{
+  "component": "redact",
+  "case": "drawn/what-each-stands-for",
+  "input": {
+    "rules": {
+      "marker_key": "a key for tests, and for no log!!"
+    },
+    "taken": "password=hunter2 [REDACTED:~1d03eece] token=swordfish"
+  },
+  "expect": {
+    "ok": {
+      "text": "password=[REDACTED:~d1c32dd6] [REDACTED:~1d03eece] token=[REDACTED:~1d03eece]",
+      "taken": [
+        "hunter2",
+        "swordfish"
+      ]
+    }
+  }
+}

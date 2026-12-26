@@ -1,0 +1,28 @@
+{
+  "component": "redact",
+  "case": "drawn/from-the-first-of-two-that-overlap",
+  "input": {
+    "rules": {
+      "marker_key": "a key for tests, and for no log!!",
+      "known": [
+        {
+          "value": "abcd"
+        },
+        {
+          "value": "cdef"
+        }
+      ],
+      "keys": {},
+      "shapes": []
+    },
+    "text": "x abcdef y abcd and what comes after them, for a stream"
+  },
+  "expect": {
+    "ok": {
+      "text": "x [REDACTED:~815c4f3c] y [REDACTED:~815c4f3c] and what comes after them, for a stream",
+      "report": {
+        "known": 2
+      }
+    }
+  }
+}

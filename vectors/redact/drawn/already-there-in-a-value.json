@@ -1,0 +1,26 @@
+{
+  "component": "redact",
+  "case": "drawn/already-there-in-a-value",
+  "input": {
+    "rules": {
+      "marker_key": "a key for tests, and for no log!!"
+    },
+    "value": {
+      "password": "[REDACTED:~d1c32dd6]",
+      "secret": "[REDACTED]",
+      "token": "[REDACTED:~d1c32dd6]x"
+    }
+  },
+  "expect": {
+    "ok": {
+      "value": {
+        "password": "[REDACTED:~d1c32dd6]",
+        "secret": "[REDACTED]",
+        "token": "[REDACTED:~b2b869ed]"
+      },
+      "report": {
+        "key:token": 1
+      }
+    }
+  }
+}

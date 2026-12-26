@@ -1,0 +1,48 @@
+{
+  "component": "redact",
+  "case": "scan/each-rule-and-its-place",
+  "input": {
+    "rules": {
+      "shapes": [
+        {
+          "name": "acme",
+          "pattern": "acme_[a-z]{8}"
+        }
+      ],
+      "known": [
+        {
+          "name": "SMTP_PASSWORD",
+          "value": "hunter2"
+        },
+        {
+          "value": "swordfish"
+        }
+      ]
+    },
+    "scan": "sent hunter2\nGET /?token=abc123&page=2\nit is acme_abcdefgh\nand swordfish"
+  },
+  "expect": {
+    "ok": [
+      {
+        "rule": "known:SMTP_PASSWORD",
+        "offset": 5,
+        "line": 1
+      },
+      {
+        "rule": "key:token",
+        "offset": 25,
+        "line": 2
+      },
+      {
+        "rule": "shape:acme",
+        "offset": 45,
+        "line": 3
+      },
+      {
+        "rule": "known",
+        "offset": 63,
+        "line": 4
+      }
+    ]
+  }
+}

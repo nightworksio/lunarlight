@@ -1,0 +1,35 @@
+{
+  "component": "redact",
+  "case": "drawn/in-pieces",
+  "input": {
+    "rules": {
+      "marker_key": "a key for tests, and for no log!!",
+      "known": [
+        {
+          "value": "hunter2"
+        },
+        {
+          "value": "1c32"
+        }
+      ],
+      "keys": {},
+      "shapes": []
+    },
+    "pieces": [
+      "it is hun",
+      "ter2 and ",
+      "[REDACTED:~d1c",
+      "32dd6]",
+      " and ",
+      "1c32"
+    ]
+  },
+  "expect": {
+    "ok": {
+      "text": "it is [REDACTED:~d1c32dd6] and [REDACTED:~d1c32dd6] and [REDACTED:~d746aedd]",
+      "report": {
+        "known": 2
+      }
+    }
+  }
+}

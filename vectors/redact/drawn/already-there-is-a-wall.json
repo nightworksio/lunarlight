@@ -1,0 +1,23 @@
+{
+  "component": "redact",
+  "case": "drawn/already-there-is-a-wall",
+  "input": {
+    "rules": {
+      "marker_key": "a key for tests, and for no log!!",
+      "known": [
+        {
+          "value": "1c32"
+        }
+      ]
+    },
+    "text": "password=[REDACTED:~d1c32dd6] token=[REDACTED:~1d03eece] 1c32"
+  },
+  "expect": {
+    "ok": {
+      "text": "password=[REDACTED:~d1c32dd6] token=[REDACTED:~1d03eece] [REDACTED:~d746aedd]",
+      "report": {
+        "known": 1
+      }
+    }
+  }
+}

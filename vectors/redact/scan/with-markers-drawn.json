@@ -1,0 +1,19 @@
+{
+  "component": "redact",
+  "case": "scan/with-markers-drawn",
+  "input": {
+    "rules": {
+      "marker_key": "a key for tests, and for no log!!"
+    },
+    "scan": "password=[REDACTED:~d1c32dd6] password=hunter2"
+  },
+  "expect": {
+    "ok": [
+      {
+        "rule": "key:password",
+        "offset": 39,
+        "line": 1
+      }
+    ]
+  }
+}

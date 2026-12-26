@@ -1,0 +1,10 @@
+{
+  "component": "redact",
+  "case": "scan/nothing",
+  "input": {
+    "scan": "an ordinary line, and [REDACTED]"
+  },
+  "expect": {
+    "ok": []
+  }
+}

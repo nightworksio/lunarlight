@@ -1,0 +1,29 @@
+{
+  "component": "redact",
+  "case": "drawn/a-value-shown-by-its-name-is-not",
+  "input": {
+    "rules": {
+      "marker_key": "a key for tests, and for no log!!",
+      "named_known": true,
+      "known": [
+        {
+          "name": "DB",
+          "value": "hunter2"
+        },
+        {
+          "value": "swordfish"
+        }
+      ]
+    },
+    "text": "hunter2 swordfish"
+  },
+  "expect": {
+    "ok": {
+      "text": "[REDACTED:DB] [REDACTED:~1d03eece]",
+      "report": {
+        "known": 1,
+        "known:DB": 1
+      }
+    }
+  }
+}

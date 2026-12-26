@@ -1,0 +1,18 @@
+{
+  "component": "redact",
+  "case": "drawn/not-from-a-private-key-that-does-not-end",
+  "input": {
+    "rules": {
+      "marker_key": "a key for tests, and for no log!!"
+    },
+    "text": "-----BEGIN RSA PRIV<>ATE KEY-----\nbm90IGEgcmVh<>bCBrZXkgYnV0<>IG1hZGUgdXA=\nthe log goes on"
+  },
+  "expect": {
+    "ok": {
+      "text": "[REDACTED]the log goes on",
+      "report": {
+        "shape:private_key": 1
+      }
+    }
+  }
+}

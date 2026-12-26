@@ -1,0 +1,13 @@
+{
+  "component": "redact",
+  "case": "drawn/a-key-too-short",
+  "input": {
+    "rules": {
+      "marker_key": "kkkkkkkkkkkkkkkkkkkkkkkkkkkkkkk"
+    },
+    "text": "password=hunter2"
+  },
+  "expect": {
+    "error": "marker_key"
+  }
+}

@@ -1,0 +1,30 @@
+{
+  "component": "redact",
+  "case": "scan/found-by-a-later-reading",
+  "input": {
+    "rules": {
+      "keys": {},
+      "shapes": [
+        {
+          "name": "end",
+          "pattern": "x$"
+        }
+      ]
+    },
+    "scan": "ok\naxx\nok"
+  },
+  "expect": {
+    "ok": [
+      {
+        "rule": "shape:end",
+        "offset": 4,
+        "line": 2
+      },
+      {
+        "rule": "shape:end",
+        "offset": 5,
+        "line": 2
+      }
+    ]
+  }
+}

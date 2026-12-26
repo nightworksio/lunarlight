@@ -1,0 +1,22 @@
+{
+  "component": "redact",
+  "case": "drawn/not-from-a-line-too-long",
+  "input": {
+    "rules": {
+      "marker_key": "a key for tests, and for no log!!"
+    },
+    "longest_line": 20,
+    "pieces": [
+      "password=hunter2 and more\npassword=hunter2\n"
+    ]
+  },
+  "expect": {
+    "ok": {
+      "text": "[REDACTED]\npassword=[REDACTED:~d1c32dd6]\n",
+      "report": {
+        "key:password": 1,
+        "overlong": 1
+      }
+    }
+  }
+}

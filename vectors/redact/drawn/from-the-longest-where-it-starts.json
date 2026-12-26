@@ -1,0 +1,31 @@
+{
+  "component": "redact",
+  "case": "drawn/from-the-longest-where-it-starts",
+  "input": {
+    "rules": {
+      "marker_key": "a key for tests, and for no log!!",
+      "known": [
+        {
+          "value": "abc"
+        },
+        {
+          "value": "abcdef"
+        },
+        {
+          "value": "abcd"
+        }
+      ],
+      "keys": {},
+      "shapes": []
+    },
+    "text": "x abcdef y abc and what comes after them, for a stream"
+  },
+  "expect": {
+    "ok": {
+      "text": "x [REDACTED:~4deff050] y [REDACTED:~9ed03d81] and what comes after them, for a stream",
+      "report": {
+        "known": 2
+      }
+    }
+  }
+}

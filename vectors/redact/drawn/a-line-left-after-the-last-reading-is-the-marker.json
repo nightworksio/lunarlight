@@ -1,0 +1,25 @@
+{
+  "component": "redact",
+  "case": "drawn/a-line-left-after-the-last-reading-is-the-marker",
+  "input": {
+    "rules": {
+      "marker_key": "a key for tests, and for no log!!",
+      "keys": {},
+      "shapes": [
+        {
+          "name": "end",
+          "pattern": "x$"
+        }
+      ]
+    },
+    "text": "axxxxxxxxx"
+  },
+  "expect": {
+    "ok": {
+      "text": "[REDACTED]",
+      "report": {
+        "shape:end": 9
+      }
+    }
+  }
+}

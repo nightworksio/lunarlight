@@ -1,0 +1,18 @@
+{
+  "component": "redact",
+  "case": "drawn/a-number-after-a-quoted-key",
+  "input": {
+    "rules": {
+      "marker_key": "a key for tests, and for no log!!"
+    },
+    "text": "{\"secret\":1234}"
+  },
+  "expect": {
+    "ok": {
+      "text": "{\"secret\":\"[REDACTED:~d5ffeb6e]\"}",
+      "report": {
+        "key:secret": 1
+      }
+    }
+  }
+}
