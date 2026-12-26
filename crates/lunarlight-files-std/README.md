@@ -42,6 +42,15 @@ even between one step and the next, is refused rather than followed.
 - A listing reads the names of a directory reached as every step is,
   holds them to a bound as it reads, and names what stands at each
   without following it.
+- A walk lists the directory and, where it goes deep, each directory
+  below it in turn, and names the files in the order of the bytes of
+  their paths, a page at a time. A link, a pipe or a device is named
+  as what is neither a file nor a directory, a link to a directory
+  among them, and nothing is read through one. A page reads the names
+  of the directories on its way again, within twice as many names as
+  the walk names files, and a name that is no text refuses the walk
+  as it refuses a listing. The cursor of a page is bound to the root's
+  path as it was given, which is written in no cursor.
 
 Beside the port, `Directory::create_open` makes a file only where none
 is and hands back its handle, for a caller that writes more than it
