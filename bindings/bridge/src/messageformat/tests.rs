@@ -578,3 +578,49 @@ fn a_message_that_is_not_written_as_a_pseudo_localised_one_says_why() {
     );
     assert_eq!(refused.detail["errors"], json!([]));
 }
+
+#[test]
+fn a_plain_message_of_laravel_is_written_by_its_segments() {
+    let expanded = r#"{"preset":"expanded"}"#;
+    assert_eq!(
+        pseudo_laravel("{0} None|[1,*] Some :n", expanded).as_deref(),
+        Ok("{0} [Ñöñé~~]|[1,*] [Šöɱé~~ :n]")
+    );
+    // What MF1 cannot read is a text of Laravel, and what MF1 reads as an
+    // argument is one too.
+    assert_eq!(pseudo_laravel("{a", expanded).as_deref(), Ok("[{á~]"));
+    assert_eq!(pseudo("{a}", "mf1", expanded).as_deref(), Ok("[{a}]"));
+    assert_eq!(pseudo_laravel("{a}", expanded).as_deref(), Ok("[{á}~~]"));
+    let accented = r#"{"preset":"accented"}"#;
+    let longest = "a".repeat(32_768);
+    assert_eq!(
+        pseudo_laravel(&longest, accented).map(|written| written.len()),
+        Ok(65_536)
+    );
+    let refused = pseudo_laravel(&format!("{longest}a"), accented).unwrap_err();
+    assert_eq!(
+        (refused.kind, refused.message.as_str()),
+        (
+            "pseudo_too_long",
+            "the pseudo-localised message is longer than 65536 bytes"
+        )
+    );
+    assert_eq!(refused.detail["errors"], json!([]));
+}
+
+#[test]
+fn the_options_of_a_plain_message_are_those_of_any_other() {
+    let colon = json!({ "accents": false, "share": 0, "open": ":", "close": "" });
+    let refused = pseudo_laravel("a", &colon.to_string()).unwrap_err();
+    assert_eq!(refused.kind, "bracket_character");
+    let refused = pseudo_laravel("a", r#"{"preset":"loud"}"#).unwrap_err();
+    assert_eq!(
+        (refused.kind, refused.message.as_str()),
+        ("request", "loud is no preset")
+    );
+    let refused = pseudo_laravel("a", "no json").unwrap_err();
+    assert_eq!(refused.kind, "request");
+    // Laravel is no syntax a message is parsed in.
+    let refused = pseudo("a", "laravel", r#"{"preset":"accented"}"#).unwrap_err();
+    assert_eq!(refused.message, "laravel is no syntax; it is mf1 or mf2");
+}

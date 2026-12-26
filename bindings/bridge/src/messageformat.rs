@@ -72,9 +72,10 @@
 //! often. A name it was not told of is an `unknown_function`, and asks
 //! nothing.
 //!
-//! A message is written as a pseudo-localised one by [`pseudo`], with
-//! options that are a preset by its name, `{ "preset": "expanded" }`, or
-//! the caller's own, all four of them:
+//! A message is written as a pseudo-localised one by [`pseudo`], and a
+//! plain message of Laravel by [`pseudo_laravel`], with options that are a
+//! preset by its name, `{ "preset": "expanded" }`, or the caller's own, all
+//! four of them:
 //!
 //! ```text
 //! { "accents": true, "share": 40, "open": "[", "close": "]" }
@@ -198,6 +199,25 @@ pub fn pseudo(text: &str, syntax: &str, options: &str) -> Result<String, Failure
     let options = read::<PseudoAsked>(options)?.options()?;
     options
         .write(text, syntax)
+        .map_err(|refused| pseudo_refused(&refused))
+}
+
+/// The plain message of Laravel `text` writes, written as a
+/// pseudo-localised one, as the JSON `options` ask: each segment by itself,
+/// and its condition, each `|` and every `:name` as they were. Every text
+/// is such a message.
+///
+/// # Errors
+///
+/// A [`Failure`] of kind `request` for options that cannot be read or name
+/// no preset; of kind `share_out_of_bounds`, `bracket_too_long` or
+/// `bracket_character` for options past their bounds; and of kind
+/// `pseudo_too_long` where the message is, or would be written, longer than
+/// a message that is read.
+pub fn pseudo_laravel(text: &str, options: &str) -> Result<String, Failure> {
+    let options = read::<PseudoAsked>(options)?.options()?;
+    options
+        .laravel(text)
         .map_err(|refused| pseudo_refused(&refused))
 }
 
