@@ -262,6 +262,7 @@ signin-mailer = ["dep:lunarlight-signin-mailer"]
 webhook-sender = ["dep:lunarlight-webhook-sender"]
 signin = [
   "dep:lunarlight-signin",
+  "lunarlight-signin/access-key",
   "lunarlight-signin/oauth",
   "lunarlight-signin/passkey",
   "lunarlight-signin/password",

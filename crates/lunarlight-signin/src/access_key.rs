@@ -1,0 +1,664 @@
+//! Access keys people make: a credential a person names, limits by scopes
+//! and an expiry, sees listed and revokes, for a script or a service that
+//! acts for them.
+//!
+//! A key is a bearer credential (RFC 6750) that the store is asked about on
+//! every request, so revoking one ends it at once. It is 160 random bits,
+//! which nobody guesses, so what is kept of it is its SHA-256 and nothing
+//! else needs to slow a guess down: a copy of the store opens nothing.
+//!
+//! It is written so that a leaked one is found: the application's own mark,
+//! `_`, and [`KEY_DIGITS`] hex digits with [`KEY_CHECK_DIGITS`] more worked
+//! out from them. A scanner of secrets knows the mark, and tells a key from
+//! a text that looks like one by the check; so does the application, which
+//! refuses a key mistyped or cut short without asking the store.
+//!
+//! Whoever makes a key hands on no more than they have: a [`Maker`] says
+//! whose the key is and which scopes they hold, and a key asked for with
+//! another is not made.
+
+use std::time::Duration;
+
+use http::HeaderMap;
+use lunarlight_clock::{Clock, whole_second, whole_seconds};
+use lunarlight_json::New;
+use lunarlight_rand::Random;
+use lunarlight_secret::{Secret, same};
+use lunarlight_store::Kv;
+use lunarlight_token::{HASH_PREFIX, Hash};
+
+use crate::bearer::Bearers;
+use crate::drawn::drawn_hex;
+use crate::kept::{self, Place, Record};
+use crate::refused::{SignInRefusal, stored};
+use crate::scope::{granted, is_scope};
+use crate::session::Sessions;
+
+/// The random bytes of a key: 160 bits, past the 112 at which NIST SP
+/// 800-63B (section 3.1.2.2) takes a plain hash of a kept secret for
+/// enough.
+const KEY_BYTES: usize = 20;
+
+/// The hex digits a key's random bytes are written in.
+pub const KEY_DIGITS: usize = 2 * KEY_BYTES;
+
+/// The hex digits that check a key, after its random ones: the first of the
+/// SHA-256 of all that stands before them. One text in some four billion
+/// that is no key passes it.
+pub const KEY_CHECK_DIGITS: usize = 8;
+
+/// The fewest characters of the mark an application's keys begin with.
+pub const FEWEST_MARK: usize = 2;
+
+/// The most characters of the mark an application's keys begin with.
+pub const MOST_MARK: usize = 16;
+
+/// The most bytes of a key's name.
+pub const MOST_KEY_NAME: usize = 100;
+
+/// The most keys one person holds at a time unless the application says.
+pub const MOST_KEYS: usize = 50;
+
+/// The longest a key lasts unless the application says: a year and a day,
+/// so that one made for a year can be.
+pub const MOST_KEY_LASTS: Duration = Duration::from_hours(366 * 24);
+
+/// How often, at most, a key's last use is written: a use is told to the
+/// hour, and a key asked with a thousand times in it costs one write.
+pub const KEY_TOUCH: Duration = Duration::from_hours(1);
+
+/// What setting the refusal of a mark that is none names.
+const MARK: &str = "access keys' mark";
+
+/// What setting the refusal of a key made for nobody names.
+const SUBJECT: &str = "access key's subject";
+
+/// Why an access key a request carries is not taken.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
+#[non_exhaustive]
+pub enum KeyFault {
+    /// It is not written as a key of this application is, or its check does
+    /// not hold: mistyped, cut short, or another credential.
+    Mistyped,
+    /// The store holds none such: never made here, or revoked.
+    Unknown,
+    /// Its time is up.
+    Expired,
+    /// It was made no later than its holder's sessions were last all ended,
+    /// as by a password that was reset.
+    Ended,
+}
+
+impl KeyFault {
+    /// Its name, in `snake_case`, for the application's log.
+    #[must_use]
+    pub const fn name(self) -> &'static str {
+        match self {
+            Self::Mistyped => "mistyped",
+            Self::Unknown => "unknown",
+            Self::Expired => "expired",
+            Self::Ended => "ended",
+        }
+    }
+}
+
+/// Why an access key is not made as it was asked for.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
+#[non_exhaustive]
+pub enum Unmade {
+    /// Its name is empty, longer than [`MOST_KEY_NAME`] bytes, or holds a
+    /// control character.
+    Name,
+    /// It would last less than a second, or longer than a key does here.
+    Lasts,
+    /// A scope asked for is none that OAuth writes.
+    Scope,
+    /// A scope asked for is one its maker does not have.
+    Beyond,
+    /// Its maker holds as many keys as one person does here.
+    TooMany,
+}
+
+impl Unmade {
+    /// Its name, in `snake_case`, for the application to say which it was.
+    #[must_use]
+    pub const fn name(self) -> &'static str {
+        match self {
+            Self::Name => "name",
+            Self::Lasts => "lasts",
+            Self::Scope => "scope",
+            Self::Beyond => "beyond",
+            Self::TooMany => "too_many",
+        }
+    }
+}
+
+/// `reason`, as a refusal.
+const fn unmade(reason: Unmade) -> SignInRefusal {
+    SignInRefusal::Unmade { reason }
+}
+
+/// `reason`, as a refusal.
+const fn faulty(reason: KeyFault) -> SignInRefusal {
+    SignInRefusal::AccessKey { reason }
+}
+
+/// How an application's access keys are written, how long they last, how
+/// many a person holds, what ends them, and where they are kept.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct AccessKeys {
+    mark: String,
+    held: Option<Sessions>,
+    longest: Duration,
+    most: usize,
+    keys: Place,
+    owned: Place,
+}
+
+impl AccessKeys {
+    /// Keys that begin with `mark` and `_`, such as `acme` for `acme_…`:
+    /// [`FEWEST_MARK`] to [`MOST_MARK`] lower-case ASCII letters and digits,
+    /// the first a letter, chosen so that no other application's keys begin
+    /// so.
+    ///
+    /// A key ends with its holder's sessions, as `sessions` keeps them: one
+    /// made in the second they were last all ended, or before it, is
+    /// refused. So whoever got into an account and made a key is out once
+    /// its holder resets the password. `sessions` are the ones the
+    /// application's sessions are kept by.
+    ///
+    /// # Errors
+    ///
+    /// [`SignInRefusal::Setting`] where `mark` is none.
+    pub fn new(mark: &str, sessions: Sessions) -> Result<Self, SignInRefusal> {
+        let plain = |byte: u8| byte.is_ascii_lowercase() || byte.is_ascii_digit();
+        if !(FEWEST_MARK..=MOST_MARK).contains(&mark.len())
+            || !mark.starts_with(|first: char| first.is_ascii_lowercase())
+            || !mark.bytes().all(plain)
+        {
+            return Err(SignInRefusal::Setting { what: MARK });
+        }
+        Ok(Self {
+            mark: mark.to_owned(),
+            held: Some(sessions),
+            longest: MOST_KEY_LASTS,
+            most: MOST_KEYS,
+            keys: Place::new(crate::PREFIX, "access-key"),
+            owned: Place::new(crate::PREFIX, "access-key-of"),
+        })
+    }
+
+    /// The same, a key taken until it expires or is revoked, whatever
+    /// became of its holder's sessions.
+    ///
+    /// What it gives up is in its name: a key somebody else made in an
+    /// account outlives the reset that put them out of it, until its holder
+    /// finds it in their list. The application then shows that list, or
+    /// revokes what is on it, where a password is reset.
+    #[must_use]
+    pub fn outliving_resets(self) -> Self {
+        Self { held: None, ..self }
+    }
+
+    /// The same, no key lasting longer than `longest`.
+    #[must_use]
+    pub const fn longest(mut self, longest: Duration) -> Self {
+        self.longest = longest;
+        self
+    }
+
+    /// The same, nobody holding more than `most` keys at a time.
+    #[must_use]
+    pub const fn most(mut self, most: usize) -> Self {
+        self.most = most;
+        self
+    }
+
+    /// The same, kept below `prefix` in the store, beside what else the
+    /// application keeps there.
+    #[must_use]
+    pub fn prefix(self, prefix: &str) -> Self {
+        Self {
+            keys: self.keys.below(prefix),
+            owned: self.owned.below(prefix),
+            ..self
+        }
+    }
+
+    /// The regular expression a key is found by, for a scanner of secrets
+    /// and for what withholds them from a log. What it finds is a key where
+    /// its last [`KEY_CHECK_DIGITS`] digits are the first of the SHA-256 of
+    /// what stands before them.
+    #[must_use]
+    pub fn pattern(&self) -> String {
+        let digits = KEY_DIGITS.saturating_add(KEY_CHECK_DIGITS);
+        format!(r"\b{}_[0-9a-f]{{{digits}}}\b", self.mark)
+    }
+
+    /// A key made for `maker` as `asked` says, drawn from `random` and kept
+    /// in `kv` as its SHA-256: the one answer that holds the key itself,
+    /// for its maker to see once.
+    ///
+    /// # Errors
+    ///
+    /// [`SignInRefusal::Unmade`] where it is not made as it was asked for,
+    /// a scope its maker does not have among the reasons;
+    /// [`SignInRefusal::Setting`] where the maker's subject is empty;
+    /// [`SignInRefusal::Unrandom`] where nothing could be drawn; and
+    /// [`SignInRefusal::Store`] where the store did not answer.
+    pub async fn make<K, R, C>(
+        &self,
+        kv: &K,
+        random: &R,
+        clock: &C,
+        maker: &Maker,
+        asked: &NewKey,
+    ) -> Result<MadeKey, SignInRefusal>
+    where
+        K: Kv + ?Sized,
+        R: Random + ?Sized,
+        C: Clock + ?Sized,
+    {
+        if maker.subject.is_empty() {
+            return Err(SignInRefusal::Setting { what: SUBJECT });
+        }
+        self.fits(maker, asked).map_err(unmade)?;
+        if self.list(kv, &maker.subject).await?.len() >= self.most {
+            return Err(unmade(Unmade::TooMany));
+        }
+        let secret = self.written(drawn_hex(random, KEY_BYTES)?.expose());
+        let hash = Hash::of(secret.expose());
+        let created = whole_second(clock.now());
+        let entry = AccessKey {
+            id: hash.hex(),
+            subject: maker.subject.clone(),
+            name: asked.name.clone(),
+            scopes: asked.scopes.clone(),
+            created,
+            expires: created.saturating_add(whole_seconds(asked.lasts)),
+            used: None,
+        };
+        // The key is kept before it is listed: one that could not be listed
+        // is one nobody was shown.
+        kept::put(kv, &self.keys.of_hash(&hash), entry.written()).await?;
+        let listed = self.owned.of_each(&entry.subject, &hash);
+        kept::put(kv, &listed, String::new()).await?;
+        Ok(MadeKey { secret, entry })
+    }
+
+    /// The access key the request's `headers` carry in their
+    /// `Authorization`, as RFC 6750 has a bearer credential carried, at the
+    /// time `clock` reads.
+    ///
+    /// It is written as used now where that was last written
+    /// [`KEY_TOUCH`] ago or more, so a request costs a write once in a
+    /// while and a read of the key, and of its holder's sessions, each
+    /// time. One that is not written as a key is costs nothing.
+    ///
+    /// # Errors
+    ///
+    /// [`SignInRefusal::NoBearer`] where they carry no bearer credential;
+    /// [`SignInRefusal::AccessKey`] where it is none that is taken, whose
+    /// [`KeyFault`] says why to the log alone; [`SignInRefusal::Store`]
+    /// where the store did not answer; and [`SignInRefusal::Setting`] where
+    /// what is kept of the holder's sessions cannot be read.
+    pub async fn check<K, C>(
+        &self,
+        kv: &K,
+        clock: &C,
+        headers: &HeaderMap,
+    ) -> Result<AccessKey, SignInRefusal>
+    where
+        K: Kv + ?Sized,
+        C: Clock + ?Sized,
+    {
+        let presented = Bearers::presented(headers).map_err(|refused| match refused {
+            SignInRefusal::NoBearer => refused,
+            _ => faulty(KeyFault::Mistyped),
+        })?;
+        if !self.is_written(presented.expose()) {
+            return Err(faulty(KeyFault::Mistyped));
+        }
+        let hash = Hash::of(presented.expose());
+        let place = self.keys.of_hash(&hash);
+        let stamped = kept::read(kv, &place).await?;
+        let stamped = stamped.ok_or(faulty(KeyFault::Unknown))?;
+        let mut key = AccessKey::read(&hash, &stamped.value).ok_or(faulty(KeyFault::Unknown))?;
+        let now = whole_second(clock.now());
+        if now >= key.expires {
+            return Err(faulty(KeyFault::Expired));
+        }
+        if let Some(sessions) = &self.held {
+            let ended = sessions.ended(kv, &key.subject).await?;
+            if ended.is_some_and(|ended| key.created <= ended) {
+                return Err(faulty(KeyFault::Ended));
+            }
+        }
+        let touch = whole_seconds(KEY_TOUCH);
+        if key
+            .used
+            .is_none_or(|used| now.saturating_sub(used) >= touch)
+        {
+            key.used = Some(now);
+            // A write lost to a request that wrote first loses nothing:
+            // that one wrote it as used as late, or revoked it.
+            kept::written(kv, &place, &key.written(), Some(stamped.versionstamp)).await?;
+        }
+        Ok(key)
+    }
+
+    /// Every key of `subject`, the oldest first, those whose time is up
+    /// among them until they are revoked: what a person's list of them
+    /// shows. None of them holds the key itself.
+    ///
+    /// # Errors
+    ///
+    /// [`SignInRefusal::Store`] where the store did not answer.
+    pub async fn list<K>(&self, kv: &K, subject: &str) -> Result<Vec<AccessKey>, SignInRefusal>
+    where
+        K: Kv + ?Sized,
+    {
+        let listed = kv.keys(&self.owned.of_token(subject)).await;
+        let listed = listed.map_err(|error| stored(&error))?;
+        let mut keys = Vec::new();
+        for place in listed {
+            let Some(hash) = place.last().and_then(|id| identified(id)) else {
+                continue;
+            };
+            match self.found(kv, subject, &hash).await? {
+                Some(key) => keys.push(key),
+                // A key is kept before it is listed, so one that is listed
+                // and not kept was revoked and no more.
+                None => kept::remove(kv, &place).await?,
+            }
+        }
+        keys.sort_by(|one, other| (one.created, &one.id).cmp(&(other.created, &other.id)));
+        Ok(keys)
+    }
+
+    /// The key of `subject` whose [`id`](AccessKey::id) is `id`, revoked:
+    /// the next request that carries it is refused.
+    ///
+    /// # Errors
+    ///
+    /// [`SignInRefusal::NotFound`] where `subject` has no such key, which
+    /// says the same, for the same read of the store, of a key that is
+    /// somebody else's; and [`SignInRefusal::Store`] where the store did
+    /// not answer, the key then revoked or not.
+    pub async fn revoke<K>(&self, kv: &K, subject: &str, id: &str) -> Result<(), SignInRefusal>
+    where
+        K: Kv + ?Sized,
+    {
+        const MISSING: SignInRefusal = SignInRefusal::NotFound { hidden: None };
+        let hash = identified(id).ok_or(MISSING)?;
+        self.found(kv, subject, &hash).await?.ok_or(MISSING)?;
+        kept::gone(kv, &self.keys.of_hash(&hash)).await?;
+        kept::remove(kv, &self.owned.of_each(subject, &hash)).await
+    }
+
+    /// The key whose hash is `hash`, where it is kept and `subject`'s.
+    async fn found<K>(
+        &self,
+        kv: &K,
+        subject: &str,
+        hash: &Hash,
+    ) -> Result<Option<AccessKey>, SignInRefusal>
+    where
+        K: Kv + ?Sized,
+    {
+        let stamped = kept::read(kv, &self.keys.of_hash(hash)).await?;
+        let key = stamped.and_then(|stamped| AccessKey::read(hash, &stamped.value));
+        Ok(key.filter(|key| key.subject == subject))
+    }
+
+    /// Whether `maker` may have a key made as `asked` says.
+    fn fits(&self, maker: &Maker, asked: &NewKey) -> Result<(), Unmade> {
+        let name = &asked.name;
+        if name.is_empty() || name.len() > MOST_KEY_NAME || name.contains(char::is_control) {
+            return Err(Unmade::Name);
+        }
+        if asked.lasts < Duration::from_secs(1) || asked.lasts > self.longest {
+            return Err(Unmade::Lasts);
+        }
+        if !asked.scopes.iter().all(|scope| is_scope(scope)) {
+            return Err(Unmade::Scope);
+        }
+        if !asked
+            .scopes
+            .iter()
+            .all(|scope| maker.scopes.contains(scope))
+        {
+            return Err(Unmade::Beyond);
+        }
+        Ok(())
+    }
+
+    /// The key whose random digits are `random`, as it is written: the mark,
+    /// `_`, the digits, and what checks them.
+    fn written(&self, random: &str) -> Secret<String> {
+        let checked = format!("{}_{random}", self.mark);
+        let check = check(&checked);
+        Secret::new(checked + &check)
+    }
+
+    /// Whether `presented` is written as a key of this application is: its
+    /// mark, `_`, and as many characters as it has, which its check holds
+    /// for.
+    fn is_written(&self, presented: &str) -> bool {
+        let digits = presented
+            .strip_prefix(self.mark.as_str())
+            .and_then(|rest| rest.strip_prefix('_'))
+            .and_then(|digits| digits.split_at_checked(KEY_DIGITS));
+        digits.is_some_and(|(random, checking)| {
+            let checked = format!("{}_{random}", self.mark);
+            same(check(&checked).as_bytes(), checking.as_bytes())
+        })
+    }
+}
+
+/// The digits that check `checked`, all of a key that stands before them.
+fn check(checked: &str) -> String {
+    Hash::of(checked)
+        .hex()
+        .chars()
+        .take(KEY_CHECK_DIGITS)
+        .collect()
+}
+
+/// The hash a key's `id` is of, where it is one.
+fn identified(id: &str) -> Option<Hash> {
+    Hash::read(&format!("{HASH_PREFIX}{id}")).ok()
+}
+
+/// Who makes an access key: whose it will be, and the scopes they have,
+/// none of which but those a key is given.
+///
+/// The scopes are the application's to say, of the person's role say, and
+/// are read as the key is made. One the person loses later stays the key's
+/// until it is revoked, so an application whose people lose rights asks
+/// its policy of a key's holder too.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct Maker {
+    subject: String,
+    scopes: Vec<String>,
+}
+
+impl Maker {
+    /// The person `subject` names, by the application's own id of them, who
+    /// has `scopes`.
+    #[must_use]
+    pub fn new<S: Into<String>>(
+        subject: impl Into<String>,
+        scopes: impl IntoIterator<Item = S>,
+    ) -> Self {
+        Self {
+            subject: subject.into(),
+            scopes: scopes.into_iter().map(Into::into).collect(),
+        }
+    }
+}
+
+/// The holder of a key that makes another: with the scopes of that key and
+/// no others, whatever its holder has.
+impl From<&AccessKey> for Maker {
+    fn from(key: &AccessKey) -> Self {
+        Self::new(key.subject.clone(), key.scopes.iter().cloned())
+    }
+}
+
+/// An access key asked for: what its maker calls it, how long it lasts and
+/// what it may do.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct NewKey {
+    name: String,
+    scopes: Vec<String>,
+    lasts: Duration,
+}
+
+impl NewKey {
+    /// A key its maker calls `name`, which lasts `lasts`, with no scope: it
+    /// says whose it is, and opens no route that asks for one.
+    #[must_use]
+    pub fn new(name: impl Into<String>, lasts: Duration) -> Self {
+        Self {
+            name: name.into(),
+            scopes: Vec::new(),
+            lasts,
+        }
+    }
+
+    /// The same, with one more scope. One it has already is given once.
+    #[must_use]
+    pub fn scope(mut self, scope: impl Into<String>) -> Self {
+        let scope = scope.into();
+        if !self.scopes.contains(&scope) {
+            self.scopes.push(scope);
+        }
+        self
+    }
+}
+
+/// An access key just made: the key itself, which nothing shows again, and
+/// what is kept of it.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct MadeKey {
+    secret: Secret<String>,
+    entry: AccessKey,
+}
+
+impl MadeKey {
+    /// The key, for its maker to see once and to keep.
+    #[must_use]
+    pub const fn secret(&self) -> &Secret<String> {
+        &self.secret
+    }
+
+    /// What is kept of it, as a list shows it.
+    #[must_use]
+    pub const fn entry(&self) -> &AccessKey {
+        &self.entry
+    }
+}
+
+/// An access key as it is kept, which a list shows and a request that
+/// carried it is answered by: everything of it but the key itself.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct AccessKey {
+    id: String,
+    subject: String,
+    name: String,
+    scopes: Vec<String>,
+    created: i64,
+    expires: i64,
+    used: Option<i64>,
+}
+
+impl AccessKey {
+    /// Its id, which revokes it: the 64 hex digits of its SHA-256, no
+    /// secret, and nothing a request could carry in its place.
+    #[must_use]
+    pub fn id(&self) -> &str {
+        &self.id
+    }
+
+    /// Whose it is: the application's id of whoever made it.
+    #[must_use]
+    pub fn subject(&self) -> &str {
+        &self.subject
+    }
+
+    /// What its maker called it.
+    #[must_use]
+    pub fn name(&self) -> &str {
+        &self.name
+    }
+
+    /// The scopes it was given.
+    #[must_use]
+    pub fn scopes(&self) -> &[String] {
+        &self.scopes
+    }
+
+    /// When it was made, in seconds since 1970.
+    #[must_use]
+    pub const fn created(&self) -> i64 {
+        self.created
+    }
+
+    /// When its time is up, in seconds since 1970.
+    #[must_use]
+    pub const fn expires(&self) -> i64 {
+        self.expires
+    }
+
+    /// When it was last written as used, in seconds since 1970, at most
+    /// [`KEY_TOUCH`] before its last use; none where it never was used.
+    #[must_use]
+    pub const fn used(&self) -> Option<i64> {
+        self.used
+    }
+
+    /// That it was given every one of `needs`: what a route asks of the key
+    /// it is called with.
+    ///
+    /// # Errors
+    ///
+    /// [`SignInRefusal::Scope`] where it lacks one.
+    pub fn granted(&self, needs: &'static [&'static str]) -> Result<(), SignInRefusal> {
+        granted(&self.scopes, needs)
+    }
+
+    /// The key whose hash is `hash` that `value` keeps, where it keeps one.
+    fn read(hash: &Hash, value: &[u8]) -> Option<Self> {
+        let record = Record::read(std::str::from_utf8(value).ok()?)?;
+        let scopes = record.text("scopes")?.split_ascii_whitespace();
+        Some(Self {
+            id: hash.hex(),
+            subject: record.text("subject")?.to_owned(),
+            name: record.text("name")?.to_owned(),
+            scopes: scopes.map(str::to_owned).collect(),
+            created: record.number("created")?,
+            expires: record.number("expires")?,
+            used: record.number("used"),
+        })
+    }
+
+    /// It, as the store keeps it.
+    fn written(&self) -> String {
+        let scopes = self.scopes.join(" ");
+        let (created, expires) = (self.created.to_string(), self.expires.to_string());
+        let used = self.used.map(|used| used.to_string());
+        let mut members = vec![
+            ("subject", New::String(&self.subject)),
+            ("name", New::String(&self.name)),
+            ("scopes", New::String(&scopes)),
+            ("created", New::Number(&created)),
+            ("expires", New::Number(&expires)),
+        ];
+        members.extend(used.as_deref().map(|used| ("used", New::Number(used))));
+        New::Object(members).compact()
+    }
+}
+
+#[cfg(test)]
+mod tests;

@@ -59,6 +59,16 @@ impl Place {
         self.of_hash(&Hash::of(token))
     }
 
+    /// The key of the record `named` names below the one `token` names:
+    /// one of several kept for one subject, which a listing of
+    /// [`of_token`](Self::of_token)'s key answers.
+    #[cfg(feature = "access-key")]
+    pub(crate) fn of_each(&self, token: &str, named: &Hash) -> Vec<String> {
+        let mut key = self.of_token(token);
+        key.push(named.hex());
+        key
+    }
+
     /// The key of the record the token whose hash is `hash` names, as
     /// [`of_token`](Self::of_token) names it: for a token that was read,
     /// and says its own hash.

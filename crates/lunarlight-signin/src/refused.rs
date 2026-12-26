@@ -5,6 +5,8 @@ use std::fmt;
 use std::time::Duration;
 
 use http::StatusCode;
+#[cfg(feature = "access-key")]
+use lunarlight_oauth::{BearerChallenge, BearerFault};
 
 pub(crate) mod said;
 
@@ -37,6 +39,29 @@ pub enum SignInRefusal {
     /// sessions were last all ended, as by a password that was reset.
     /// `401`, with a `Bearer` challenge naming the token invalid.
     BearerEnded,
+    /// The access key the request carries is not one that is taken:
+    /// mistyped, never made or revoked, out of its time, or of before its
+    /// holder's sessions were ended. Which of them is never said to whoever
+    /// carries it. `401`, with a `Bearer` challenge naming it invalid.
+    #[cfg(feature = "access-key")]
+    AccessKey {
+        /// Why, for the application's log.
+        reason: crate::access_key::KeyFault,
+    },
+    /// An access key is not made as it was asked for. `422`.
+    #[cfg(feature = "access-key")]
+    Unmade {
+        /// Why, for the application to say to whoever asked.
+        reason: crate::access_key::Unmade,
+    },
+    /// The credential the request carries holds, and lacks a scope its route
+    /// asks for. `403`, with a `Bearer` challenge that names the scopes
+    /// (RFC 6750, section 3.1).
+    #[cfg(feature = "access-key")]
+    Scope {
+        /// Every scope the route asks for.
+        needs: &'static [&'static str],
+    },
     /// The request carries no session cookie, two of them, or one that
     /// names no session: never begun here, or ended. `401`.
     NoSession,
@@ -207,10 +232,11 @@ impl SignInRefusal {
     }
 
     /// The challenge its answer's `WWW-Authenticate` carries: `Bearer` for
-    /// a request with no bearer token, and one that names the token
-    /// invalid for a request whose token is refused (RFC 6750, section 3).
-    /// None for any other: a session's cookie is no scheme of HTTP's, and
-    /// a browser shows no prompt for it.
+    /// a request with no bearer token, one that names the token invalid for
+    /// a request whose token or access key is refused, and one that names
+    /// the scopes a route asks for where a credential lacks one (RFC 6750,
+    /// section 3). None for any other: a session's cookie is no scheme of
+    /// HTTP's, and a browser shows no prompt for it.
     #[must_use]
     pub fn challenge(&self) -> Option<Cow<'static, str>> {
         match self {
@@ -218,6 +244,10 @@ impl SignInRefusal {
             Self::Bearer { .. } | Self::BearerEnded => {
                 Some(Cow::Borrowed("Bearer error=\"invalid_token\""))
             }
+            #[cfg(feature = "access-key")]
+            Self::AccessKey { .. } => challenged(BearerFault::InvalidToken, &[]),
+            #[cfg(feature = "access-key")]
+            Self::Scope { needs } => challenged(BearerFault::InsufficientScope, needs),
             _ => None,
         }
     }
@@ -248,6 +278,12 @@ impl SignInRefusal {
             Self::NoBearer => &said::NO_BEARER,
             Self::Bearer { .. } => &said::BEARER,
             Self::BearerEnded => &said::BEARER_ENDED,
+            #[cfg(feature = "access-key")]
+            Self::AccessKey { .. } => &said::ACCESS_KEY,
+            #[cfg(feature = "access-key")]
+            Self::Unmade { .. } => &said::UNMADE,
+            #[cfg(feature = "access-key")]
+            Self::Scope { .. } => &said::SCOPE,
             Self::NoSession => &said::NO_SESSION,
             Self::SessionIdle => &said::SESSION_IDLE,
             Self::SessionExpired => &said::SESSION_EXPIRED,
@@ -293,8 +329,9 @@ impl SignInRefusal {
     /// The reason of the component that refused, by its own name, for the
     /// application's log and never for the person: the token's kind, the
     /// OAuth reason, the ID token's refusal, the passkey's kind, why a
-    /// link can no longer be used, the side the store failed on, the
-    /// setting, or the ability a policy denied.
+    /// link can no longer be used, why an access key is not taken or not
+    /// made, the side the store failed on, the setting, or the ability a
+    /// policy denied.
     /// None for a refusal of this crate's own, and for a thing a policy
     /// hid: an application may show a problem's detail, and that of a
     /// thing hidden is the one of a thing that is not there.
@@ -302,6 +339,10 @@ impl SignInRefusal {
     pub const fn cause(&self) -> Option<&'static str> {
         match self {
             Self::Bearer { reason } => Some(reason.name()),
+            #[cfg(feature = "access-key")]
+            Self::AccessKey { reason } => Some(reason.name()),
+            #[cfg(feature = "access-key")]
+            Self::Unmade { reason } => Some(reason.name()),
             #[cfg(feature = "oauth")]
             Self::Callback { reason } | Self::Exchange { reason } | Self::Keys { reason } => {
                 Some(reason.name())
@@ -341,6 +382,15 @@ impl fmt::Debug for SignInRefusal {
 }
 
 impl std::error::Error for SignInRefusal {}
+
+/// The challenge that names `fault` and `scopes`, as `oauth` writes one;
+/// none where a scope is one no challenge can name.
+#[cfg(feature = "access-key")]
+fn challenged(fault: BearerFault, scopes: &[&str]) -> Option<Cow<'static, str>> {
+    let challenge = BearerChallenge::new().fault(fault);
+    let challenge = scopes.iter().fold(challenge, |all, scope| all.scope(scope));
+    challenge.header().ok().map(Cow::Owned)
+}
 
 /// A store that failed, as a refusal: the side it failed on, and none of
 /// what it said, which may quote a key.

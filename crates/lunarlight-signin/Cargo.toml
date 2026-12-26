@@ -1,6 +1,6 @@
 [package]
 name = "lunarlight-signin"
-description = "Who a request is from: sessions in a cookie, bearer tokens, sign-in by a password, a link, a provider and a passkey, a second factor, and who may do what, over a program's own store"
+description = "Who a request is from: sessions in a cookie, bearer tokens and access keys, sign-in by a password, a link, a provider and a passkey, a second factor, and who may do what, over a program's own store"
 version.workspace = true
 edition.workspace = true
 rust-version.workspace = true
@@ -13,7 +13,9 @@ publish.workspace = true
 # Every way of signing in, as a component's parts are. A program that signs
 # in one way turns the defaults off and names it, and builds the others'
 # components never.
-default = ["oauth", "passkey", "password"]
+default = ["access-key", "oauth", "passkey", "password"]
+# Access keys people make, whose scopes are asked for as OAuth has it.
+access-key = ["dep:lunarlight-oauth"]
 # Sign-in at a provider of OAuth or `OpenID` Connect, and on a device with
 # no browser.
 oauth = ["dep:lunarlight-oauth", "dep:lunarlight-webhook"]
@@ -34,7 +36,7 @@ lunarlight-clock.workspace = true
 # through, the keys a provider publishes, a password's hash made and
 # checked, and the port a second factor's secret is sealed through.
 lunarlight-crypto.workspace = true
-# A recovery code's random bytes, written in hex.
+# An access key's and a recovery code's random bytes, written in hex.
 lunarlight-encoding.workspace = true
 # The cookies set and read back, a bearer token's `Authorization`, an
 # origin as a browser names it, a form's field decoded, and the port a
@@ -44,7 +46,8 @@ lunarlight-http = { workspace = true, features = ["http"] }
 # once.
 lunarlight-json.workspace = true
 # Sign-in by OAuth: the state, the PKCE verifier, the code's exchange, a
-# device's sign-in, a token's revocation and a provider's keys kept.
+# device's sign-in, a token's revocation and a provider's keys kept; and
+# the challenge that names the scopes a credential lacks.
 lunarlight-oauth = { workspace = true, optional = true }
 # What declares the ports a program's accounts and its notices are reached
 # through, each with its twin that is a trait object.

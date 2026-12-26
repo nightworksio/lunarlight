@@ -19,6 +19,9 @@ fn a_record_is_kept_under_the_hash_of_its_token_and_never_the_token() {
     assert!(!key.iter().any(|part| part.contains("the-token")));
     assert_eq!(place.below("mine").of_token("the-token")[0], "mine");
     assert_eq!(place.below("mine").of_token("the-token")[1], "session");
+    let several = place.of_each("the-token", &Hash::of("one"));
+    assert_eq!(several[..3], key[..]);
+    assert_eq!(several[3..], [Hash::of("one").hex()]);
     let session = place.of_session(&SessionKey::of("the-token"));
     assert_eq!(session[..2], key[..2]);
     assert_eq!(session[2], SessionKey::of("the-token").hex());

@@ -61,6 +61,42 @@ pub(crate) const BEARER_ENDED: Said = Said {
     ],
 };
 
+#[cfg(feature = "access-key")]
+pub(crate) const ACCESS_KEY: Said = Said {
+    kind: "access_key",
+    status: StatusCode::UNAUTHORIZED,
+    sentence: "the request's access key is not one the application takes",
+    explained: [
+        "The request's access key was refused.",
+        UNDONE,
+        "Send the request with a key that is in its holder's list and whose time is not up.",
+    ],
+};
+
+#[cfg(feature = "access-key")]
+pub(crate) const UNMADE: Said = Said {
+    kind: "access_key_unmade",
+    status: StatusCode::UNPROCESSABLE_ENTITY,
+    sentence: "the access key is not made as it was asked for",
+    explained: [
+        "The access key was not made.",
+        UNDONE,
+        "Check its name, how long it lasts, that you have each of its scopes, and how many keys you hold.",
+    ],
+};
+
+#[cfg(feature = "access-key")]
+pub(crate) const SCOPE: Said = Said {
+    kind: "insufficient_scope",
+    status: StatusCode::FORBIDDEN,
+    sentence: "the request's credential lacks a scope that is asked for",
+    explained: [
+        "The request's key or token does not have a scope this asks for.",
+        UNDONE,
+        "Send the request with a key or a token that has the scopes the challenge names.",
+    ],
+};
+
 pub(crate) const NO_SESSION: Said = Said {
     kind: "no_session",
     status: StatusCode::UNAUTHORIZED,

@@ -1,9 +1,9 @@
 # lunarlight-signin
 
 Layer 3, edges: who a request is from. Sessions in a cookie, bearer
-tokens, sign-in by a password, by a link, at a provider and by a passkey,
-a second factor, the check that a request was sent by the application's
-own pages, and who may do what.
+tokens and access keys, sign-in by a password, by a link, at a provider
+and by a passkey, a second factor, the check that a request was sent by
+the application's own pages, and who may do what.
 
 What each speaks is a component's of its own, which a program takes
 without this one: a password's hash is `crypto`'s, a session's id and
@@ -109,6 +109,14 @@ assert_eq!(session.ok_or("a session is kept")?.subject(), "account-7");
   `Allowed` is made for who asks and asks it of the thing that was
   found: one denied is `403`, and one hidden is `404`, refused as a
   thing that is not there is.
+- `AccessKeys`: keys people make for a script or a service that acts
+  for them, each with a name, scopes, an expiry and a last use, shown
+  once, listed and revoked, and kept as its SHA-256. Its mark and its
+  check let a scanner of secrets find a leaked one, and a `Maker` gives
+  a key no scope they do not have.
+- `AccessKey::granted`: the scopes a route asks of a key. One that
+  lacks a scope is `403`, with the challenge of RFC 6750 that names what
+  is asked for.
 - `SignInRefusal`: every refusal, its own kind with its own status,
   its sentence, the component's reason for the log, its challenge where
   a bearer token was asked for, its `Retry-After` where waiting helps,
@@ -116,10 +124,10 @@ assert_eq!(session.ok_or("a session is kept")?.subject(), "account-7");
 
 ## Taken in parts
 
-Three parts bring a component or a crate that the rest needs none of,
+Four parts bring a component or a crate that the rest needs none of,
 and each is a feature, on by default: `password` the hashing of
-`crypto`'s `password`, `oauth` the sign-in at a provider, and `passkey`
-the passkeys.
+`crypto`'s `password`, `oauth` the sign-in at a provider, `passkey` the
+passkeys, and `access-key` the keys people make.
 
 A program that signs in one way turns the defaults off and names that one;
 sessions, bearer tokens, links, a second factor, the check of a request's
@@ -222,8 +230,10 @@ The epoch of a subject's sessions is kept under the SHA-256 of the
 subject, once its sessions were first ended, and is never removed: a
 store that lost it would admit the sessions it ended.
 
-A second factor is kept until it is turned off, under the SHA-256 of its
-account's subject, its secret sealed and its recovery codes as hashes.
+A second factor and an access key are kept until they are turned off or
+revoked: the factor under the SHA-256 of its account's subject, its
+secret sealed and its recovery codes as hashes, and the key under its own
+SHA-256, listed under its holder's.
 
 Every secret is a `lunarlight_secret::Secret`, and no type here prints
 one: a cookie's value, a state, a verifier, a nonce, a code and a token

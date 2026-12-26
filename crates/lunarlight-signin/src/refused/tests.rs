@@ -11,6 +11,15 @@ pub(crate) fn every() -> Vec<SignInRefusal> {
             reason: lunarlight_token::Kind::Expired,
         },
         SignInRefusal::BearerEnded,
+        SignInRefusal::AccessKey {
+            reason: crate::KeyFault::Expired,
+        },
+        SignInRefusal::Unmade {
+            reason: crate::Unmade::Beyond,
+        },
+        SignInRefusal::Scope {
+            needs: &["notes:read", "notes:write"],
+        },
         SignInRefusal::NoSession,
         SignInRefusal::SessionIdle,
         SignInRefusal::SessionExpired,
@@ -85,6 +94,21 @@ const EXPECTED: &[(&str, u16, &str)] = &[
         "bearer_ended",
         401,
         "the request's bearer token is of before its subject's sessions were ended",
+    ),
+    (
+        "access_key",
+        401,
+        "the request's access key is not one the application takes",
+    ),
+    (
+        "access_key_unmade",
+        422,
+        "the access key is not made as it was asked for",
+    ),
+    (
+        "insufficient_scope",
+        403,
+        "the request's credential lacks a scope that is asked for",
     ),
     (
         "no_session",
@@ -243,6 +267,8 @@ fn a_refusal_names_the_cause_its_component_gave_for_the_log_alone() {
         named,
         [
             ("bearer", "expired"),
+            ("access_key", "expired"),
+            ("access_key_unmade", "beyond"),
             ("callback", "malformed"),
             ("exchange", "refused"),
             ("provider_keys", "busy"),
@@ -257,27 +283,28 @@ fn a_refusal_names_the_cause_its_component_gave_for_the_log_alone() {
 }
 
 #[test]
-fn a_refusal_of_a_bearer_token_alone_challenges() {
-    for refusal in every() {
-        let bearer = ["no_bearer", "bearer", "bearer_ended"].contains(&refusal.kind());
-        assert_eq!(refusal.challenge().is_some(), bearer, "{}", refusal.kind());
-    }
+fn a_refusal_of_a_bearer_credential_alone_challenges() {
+    let invalid = "Bearer error=\"invalid_token\"";
+    let challenged: Vec<(&str, String)> = every()
+        .iter()
+        .filter_map(|refusal| Some((refusal.kind(), refusal.challenge()?.into_owned())))
+        .collect();
     assert_eq!(
-        SignInRefusal::NoBearer.challenge().as_deref(),
-        Some("Bearer")
+        challenged,
+        [
+            ("no_bearer", "Bearer".to_owned()),
+            ("bearer", invalid.to_owned()),
+            ("bearer_ended", invalid.to_owned()),
+            ("access_key", invalid.to_owned()),
+            (
+                "insufficient_scope",
+                "Bearer error=\"insufficient_scope\", scope=\"notes:read notes:write\"".to_owned()
+            ),
+        ]
     );
-    assert_eq!(
-        SignInRefusal::Bearer {
-            reason: lunarlight_token::Kind::BadSignature
-        }
-        .challenge()
-        .as_deref(),
-        Some("Bearer error=\"invalid_token\"")
-    );
-    assert_eq!(
-        SignInRefusal::BearerEnded.challenge().as_deref(),
-        Some("Bearer error=\"invalid_token\"")
-    );
+    // A scope no challenge can name is asked for by no route that is wired.
+    let odd = SignInRefusal::Scope { needs: &["a b"] };
+    assert_eq!(odd.challenge(), None);
     assert_eq!(SignInRefusal::BearerEnded.cause(), None);
 }
 

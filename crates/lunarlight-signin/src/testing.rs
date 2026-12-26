@@ -113,11 +113,12 @@ impl Kv for Failing<'_> {
 
 /// A store that keeps what the store it wraps keeps, beside which another
 /// request writes a record of one kind again each of the first `left` times
-/// it is read.
+/// it is read; and which remembers what it was asked for.
 pub(crate) struct Crowded<'k> {
     kv: &'k FakeKv,
     kind: &'static str,
     left: AtomicUsize,
+    asked: Mutex<Vec<&'static str>>,
 }
 
 impl<'k> Crowded<'k> {
@@ -127,12 +128,23 @@ impl<'k> Crowded<'k> {
             kv,
             kind,
             left: AtomicUsize::new(left),
+            asked: Mutex::default(),
         }
+    }
+
+    /// What it was asked for, the first first.
+    pub(crate) fn asked(&self) -> Vec<&'static str> {
+        self.asked.lock().unwrap().clone()
+    }
+
+    fn note(&self, call: &'static str) {
+        self.asked.lock().unwrap().push(call);
     }
 }
 
 impl Kv for Crowded<'_> {
     async fn get(&self, key: &[String]) -> Result<Option<Stamped>, StoreError> {
+        self.note("get");
         let read = self.kv.get(key).await?;
         let of_kind = key.get(1).is_some_and(|kind| kind == self.kind);
         let spend = |left: usize| left.checked_sub(1);
@@ -152,6 +164,7 @@ impl Kv for Crowded<'_> {
         value: Vec<u8>,
         expected: Option<Versionstamp>,
     ) -> impl Future<Output = Result<Option<Versionstamp>, StoreError>> + Send {
+        self.note("set_if");
         self.kv.set_if(key, value, expected)
     }
 
@@ -160,6 +173,7 @@ impl Kv for Crowded<'_> {
         key: &[String],
         expected: Versionstamp,
     ) -> impl Future<Output = Result<bool, StoreError>> + Send {
+        self.note("delete_if");
         self.kv.delete_if(key, expected)
     }
 
@@ -167,6 +181,7 @@ impl Kv for Crowded<'_> {
         &self,
         prefix: &[String],
     ) -> impl Future<Output = Result<Vec<Pair>, StoreError>> + Send {
+        self.note("list");
         self.kv.list(prefix)
     }
 }
