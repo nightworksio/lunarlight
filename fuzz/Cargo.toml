@@ -21,6 +21,8 @@ lunarlight-activitypub = { path = "../crates/lunarlight-activitypub" }
 lunarlight-aws = { path = "../crates/lunarlight-aws" }
 # A breaker read from any JSON a store holds, and taken through any run.
 lunarlight-backoff = { path = "../crates/lunarlight-backoff" }
+# A run of the shots handed any frames, in both protocols.
+lunarlight-browser = { path = "../crates/lunarlight-browser" }
 # The keys and attestations of passkeys, read in CTAP2's canonical form.
 lunarlight-cbor = { path = "../crates/lunarlight-cbor" }
 lunarlight-chat = { path = "../crates/lunarlight-chat" }
@@ -785,6 +787,17 @@ bench = false
 [[bin]]
 name = "unicode_graphemes"
 path = "fuzz_targets/unicode_graphemes.rs"
+test = false
+doc = false
+bench = false
+
+# `browser::Shots` handed any frames, closes and times in any order, in
+# both protocols, holding to what it sends, to each page handed over once
+# and to the bounds of a page that was shot, and the same run driven over
+# a socket that receives them.
+[[bin]]
+name = "browser_shots"
+path = "fuzz_targets/browser_shots.rs"
 test = false
 doc = false
 bench = false

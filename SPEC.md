@@ -930,9 +930,9 @@ binding, package, vector and tool lives.
   `QUIT` last and writes no secret before TLS, `mail_address`, an address, a mailbox, a message id and an attachment's
   name and type written so that each reads back as itself, and
   `mail_vendors`, any answer of each provider with any status),
-  two of `gateway` (`gateway_discord` and `gateway_slack`, any frame,
-  close and time in any order against what a session promises, and the
-  session driven over sockets that receive them),
+  two of `gateway` (`gateway_discord` and `gateway_slack`, any frame, close and time in any order against what a
+  session promises, and the session driven over sockets that receive them), `browser_shots` (the same in both
+  protocols against what a run promises of what it sends and of each page, and the run driven over a socket),
   `activitypub_read` (any document another server sends), `forge_read`
   (any answer to any of a forge's calls), `forge_event` (any headers and
   body read as a forge's delivery within its limits, a push listing no
