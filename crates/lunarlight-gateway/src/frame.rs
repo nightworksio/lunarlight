@@ -1,6 +1,7 @@
-//! A frame read as one JSON object, and the JSON a frame is written in.
+//! The limits a frame is read within, the members of one, and the JSON a
+//! frame is written in.
 
-use lunarlight_json::{Document, Kind, Node, Options, Value, parse_unique, quote_into};
+use lunarlight_json::{Node, Value, quote_into};
 use zeroize::Zeroizing;
 
 use crate::error::{Error, Reason};
@@ -16,33 +17,6 @@ use crate::error::{Error, Reason};
 /// too. A caller that holds a connection to a larger guild raises it.
 pub type Limits = lunarlight_lines::Limits<{ 4 * 1024 * 1024 }, 128>;
 
-/// `text` read as one JSON object within `limits`, no member of which, at
-/// any depth, is named twice.
-///
-/// A member named twice is read as the first by some readers and the last
-/// by others, so a frame that has one means two things, and is refused at
-/// the later of the two keys.
-pub(crate) fn read(text: &str, limits: Limits) -> Result<Document<'_>, Error> {
-    let options = Options::new().limits(
-        lunarlight_json::Limits::default()
-            .bytes(limits.most_bytes())
-            .depth(limits.most_depth()),
-    );
-    let document = parse_unique(text, &options).map_err(|error| {
-        let reason = match error.reason() {
-            Kind::TooLarge { .. } => Reason::TooLarge,
-            Kind::TooDeep { .. } => Reason::TooDeep,
-            Kind::Repeated => Reason::Repeated,
-            _ => Reason::Unreadable,
-        };
-        Error::new(reason).at(error.at())
-    })?;
-    if !matches!(document.root().value(), Value::Object(_)) {
-        return Err(Error::new(Reason::Malformed).at(0));
-    }
-    Ok(document)
-}
-
 /// The member `key` of `object`, where it is an object that has one.
 pub(crate) fn member<'a>(object: &Node<'a>, key: &str) -> Option<Node<'a>> {
     match object.value() {
@@ -57,33 +31,14 @@ pub(crate) fn member<'a>(object: &Node<'a>, key: &str) -> Option<Node<'a>> {
 pub(crate) fn optional<'a, T>(
     object: &Node<'a>,
     key: &str,
-    read: impl FnOnce(Value<'a>) -> Option<T>,
+    read: impl FnOnce(&Node<'a>) -> Option<T>,
 ) -> Result<Option<T>, Error> {
     match member(object, key) {
         None => Ok(None),
         Some(node) if node.value() == Value::Null => Ok(None),
-        Some(node) => read(node.value())
+        Some(node) => read(&node)
             .map(Some)
             .ok_or_else(|| Error::new(Reason::Malformed).at(node.span().start)),
-    }
-}
-
-/// A whole number from 0 to 2⁶⁴ − 1, as JSON writes one: digits alone.
-/// JSON writes no `+` before a number, the one thing besides digits the
-/// parse of a whole number takes, so a sign, a fraction or an exponent is
-/// refused by the parse.
-pub(crate) fn count(value: Value<'_>) -> Option<u64> {
-    match value {
-        Value::Number(written) => written.parse().ok(),
-        _ => None,
-    }
-}
-
-/// A string.
-pub(crate) fn text(value: Value<'_>) -> Option<&str> {
-    match value {
-        Value::String(said) => Some(said),
-        _ => None,
     }
 }
 
@@ -107,57 +62,59 @@ pub(crate) fn quoted_secret(secret: &str) -> Zeroizing<String> {
 
 #[cfg(test)]
 mod tests {
+    use lunarlight_json::parse_frame;
+
     use super::*;
 
-    fn refused(text: &str) -> (&'static str, Option<usize>) {
-        let error = read(text, Limits::default()).err().unwrap();
+    /// A frame as a session reads one, refused in the gateway's reasons.
+    fn refused(text: &str, limits: Limits) -> (&'static str, Option<usize>) {
+        let refused = parse_frame::<Reason, _, _>(text, limits).err().unwrap();
+        let error = Error::from(refused);
         (error.kind(), error.offset())
     }
 
     #[test]
     fn a_frame_is_one_object_within_its_limits_with_each_member_once() {
-        assert!(read(r#"{"op": 1}"#, Limits::default()).is_ok());
-        assert_eq!(refused("{"), ("unreadable", Some(1)));
-        assert_eq!(refused("[]"), ("malformed", Some(0)));
-        assert_eq!(refused(r#"{"op": 1, "op": 2}"#), ("repeated", Some(10)));
+        let limits = Limits::default();
+        assert!(parse_frame::<Reason, _, _>(r#"{"op": 1}"#, limits).is_ok());
+        assert_eq!(refused("{", limits), ("unreadable", Some(1)));
+        assert_eq!(refused("[]", limits), ("malformed", Some(0)));
         assert_eq!(
-            refused(r#"{"d": {"a": 1, "a": 1}}"#),
+            refused(r#"{"op": 1, "op": 2}"#, limits),
+            ("repeated", Some(10))
+        );
+        assert_eq!(
+            refused(r#"{"d": {"a": 1, "a": 1}}"#, limits),
             ("repeated", Some(15))
         );
         let small = Limits::default().bytes(8).depth(1);
-        assert_eq!(
-            read(r#"{"op": 10}"#, small).err().map(|error| error.kind()),
-            Some("too_large")
-        );
-        assert_eq!(
-            read(r#"{"d":{}}"#, small).err().map(|error| error.kind()),
-            Some("too_deep")
-        );
+        assert_eq!(refused(r#"{"op": 10}"#, small).0, "too_large");
+        assert_eq!(refused(r#"{"d":{}}"#, small).0, "too_deep");
         assert_eq!(Limits::default().most_bytes(), 4 * 1024 * 1024);
         assert_eq!(Limits::default().most_depth(), 128);
     }
 
     #[test]
     fn a_member_is_read_where_it_is_of_its_type_and_none_where_missing_or_null() {
-        let document = read(
+        let document = parse_frame::<Reason, _, _>(
             r#"{"s": 7, "t": null, "n": -1, "f": 1.5, "x": "a\"b", "big": 18446744073709551616}"#,
             Limits::default(),
         )
         .unwrap();
         let root = document.root();
-        assert_eq!(optional(&root, "s", count), Ok(Some(7)));
-        assert_eq!(optional(&root, "t", count), Ok(None));
-        assert_eq!(optional(&root, "missing", count), Ok(None));
-        assert_eq!(optional(&root, "x", text), Ok(Some("a\"b")));
+        assert_eq!(optional(&root, "s", Node::as_u64), Ok(Some(7)));
+        assert_eq!(optional(&root, "t", Node::as_u64), Ok(None));
+        assert_eq!(optional(&root, "missing", Node::as_u64), Ok(None));
+        assert_eq!(optional(&root, "x", Node::as_str), Ok(Some("a\"b")));
         for key in ["n", "f", "big", "x"] {
             assert_eq!(
-                optional(&root, key, count).map_err(|error| error.kind()),
+                optional(&root, key, Node::as_u64).map_err(|error| error.kind()),
                 Err("malformed"),
                 "{key}"
             );
         }
         assert_eq!(
-            optional(&root, "s", text).map_err(|error| error.offset()),
+            optional(&root, "s", Node::as_str).map_err(|error| error.offset()),
             Err(Some(6))
         );
         let s = member(&root, "s").unwrap();
