@@ -52,7 +52,10 @@ of its stored form, the same whoever runs it:
 - `sql`'s record of migrations is `lunarlight_sql_migrations`, its own
   layout under the history `lunarlight-sql`, and a cursor is signed for
   `lunarlight-sql.cursor.v1`;
-- `workflow`'s keys are below `moth-workflow`.
+- `workflow`'s keys are below `lunarlight-workflow`.
+
+A store that holds an engine's rows under other names is brought to these
+before the program starts, by the SQL its README gives.
 
 ## Sign-in
 

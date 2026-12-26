@@ -127,7 +127,7 @@ fn a_record_an_earlier_version_wrote_is_refused_rather_than_misread() {
         "the instance's record is not one this version writes"
     );
     assert!(log.lock().unwrap().is_empty());
-    assert_eq!(shared.keys(), ["moth-workflow|orders|instances|o-1"]);
+    assert_eq!(shared.keys(), ["lunarlight-workflow|orders|instances|o-1"]);
 }
 
 #[test]

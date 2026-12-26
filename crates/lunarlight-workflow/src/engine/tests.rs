@@ -156,7 +156,7 @@ fn an_instance_runs_to_its_end_each_step_once_and_is_let_go_of() {
     );
     assert_eq!(*log.lock().unwrap(), ["charge 1", "ship 1"]);
     assert_eq!(status(&engine, "o-1"), Some(Status::Done));
-    assert_eq!(shared.keys(), ["moth-workflow|orders|done|o-1"]);
+    assert_eq!(shared.keys(), ["lunarlight-workflow|orders|done|o-1"]);
     assert_eq!(started(&engine, "o-1"), Started::Already);
     let again = answered(engine.run_due(&workflows)).unwrap().unwrap();
     assert_eq!((again, log.lock().unwrap().len()), (Ran::default(), 2));
@@ -227,9 +227,9 @@ fn a_record_written_once_its_instance_came_to_its_end_is_let_go_of_and_not_run()
     let came = answered(engine.run(&workflows, &name(), &id("o-1"))).unwrap();
     assert_eq!(came, Ok(Came::Idle));
     assert!(log.lock().unwrap().is_empty());
-    assert_eq!(shared.keys(), ["moth-workflow|orders|done|o-1"]);
+    assert_eq!(shared.keys(), ["lunarlight-workflow|orders|done|o-1"]);
     assert_eq!(started(&engine, "o-1"), Started::Already);
-    assert_eq!(shared.keys(), ["moth-workflow|orders|done|o-1"]);
+    assert_eq!(shared.keys(), ["lunarlight-workflow|orders|done|o-1"]);
 }
 
 #[test]
@@ -269,8 +269,8 @@ fn a_record_beside_its_own_failure_goes_and_leaves_the_steps_the_failure_keeps()
     assert_eq!(
         shared.keys(),
         [
-            "moth-workflow|orders|failed|o-1",
-            "moth-workflow|orders|steps|o-1|s|charge"
+            "lunarlight-workflow|orders|failed|o-1",
+            "lunarlight-workflow|orders|steps|o-1|s|charge"
         ]
     );
     // A record of another start beside the failure goes with its steps.
@@ -284,8 +284,8 @@ fn a_record_beside_its_own_failure_goes_and_leaves_the_steps_the_failure_keeps()
     assert_eq!(
         shared.keys(),
         [
-            "moth-workflow|orders|failed|o-1",
-            "moth-workflow|orders|steps|o-1|s|charge"
+            "lunarlight-workflow|orders|failed|o-1",
+            "lunarlight-workflow|orders|steps|o-1|s|charge"
         ]
     );
     assert!(log.lock().unwrap().is_empty());
@@ -404,10 +404,13 @@ fn a_step_that_fails_for_good_fails_its_instance_which_keeps_why() {
     // taken until it is forgotten.
     let keys = shared.keys();
     assert_eq!(keys.len(), 2, "{keys:?}");
-    assert_eq!(keys.first().unwrap(), "moth-workflow|orders|failed|o-1");
+    assert_eq!(
+        keys.first().unwrap(),
+        "lunarlight-workflow|orders|failed|o-1"
+    );
     let step = keys.last().unwrap();
     assert!(
-        step.starts_with("moth-workflow|orders|steps|o-1|"),
+        step.starts_with("lunarlight-workflow|orders|steps|o-1|"),
         "{step}"
     );
     assert!(step.ends_with("|charge-1/1"), "{step}");

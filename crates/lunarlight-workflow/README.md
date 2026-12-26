@@ -123,6 +123,19 @@ Each instance is run by one runner at a time, under its lease, so the
 copies of an application that run the job together share the work
 between them.
 
+The engine keeps every key below `lunarlight-workflow`, and reads no
+other. Instances kept below another first part are brought there before
+a program runs, or it takes none of them up. Where the store is a table
+of a database, as `store`'s `SqlKv` keeps one, with `<first>` that part
+and `<store>` the store's name:
+
+```text
+UPDATE lunarlight_kv
+    SET name = 'lunarlight-workflow~' || substr(name, length('<first>~') + 1)
+    WHERE store = '<store>'
+    AND substr(name, 1, length('<first>~')) = '<first>~';
+```
+
 A host without scheduled jobs, Fastly Compute, has no runner, and runs
 no workflow.
 

@@ -95,7 +95,7 @@ fn a_step_that_outlasts_the_lease_is_recorded_where_nobody_took_it_over() {
     assert_eq!(came, Ok(Came::Done));
     let key = format!("charge orders/o-1/{start}/charge-1/1");
     assert_eq!(*log.lock().unwrap(), [key]);
-    assert_eq!(shared.keys(), ["moth-workflow|orders|done|o-1"]);
+    assert_eq!(shared.keys(), ["lunarlight-workflow|orders|done|o-1"]);
 }
 
 #[test]
@@ -119,8 +119,8 @@ fn a_runner_whose_lease_was_taken_over_while_a_step_worked_records_nothing_and_a
     assert_eq!(
         shared.keys(),
         [
-            "moth-workflow|_leases|orders/o-1",
-            "moth-workflow|orders|instances|o-1"
+            "lunarlight-workflow|_leases|orders/o-1",
+            "lunarlight-workflow|orders|instances|o-1"
         ]
     );
     // Once that lease lapses, the other runner does the charge again,
@@ -351,7 +351,7 @@ fn a_lease_kept_as_something_else_stops_the_run_and_runs_nothing() {
         panic!("a lease nobody holds is taken");
     };
     answered(lease.release(held)).unwrap().unwrap();
-    let at = ["moth-workflow", "_leases", "orders/o-1"].map(str::to_owned);
+    let at = ["lunarlight-workflow", "_leases", "orders/o-1"].map(str::to_owned);
     answered(shared.kv.set_if(&at, b"something else".to_vec(), None))
         .unwrap()
         .unwrap();
