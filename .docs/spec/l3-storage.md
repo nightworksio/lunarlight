@@ -148,6 +148,29 @@ and the objects they are kept as; the others are in [L3 edges](l3.md).
   full, or windows that ended, only while still so. A store that
   fails fails the request and gives back what was taken; whether to let a
   request through then is the caller's.
+- `Once` (the `once` feature, off by default) has work that is asked for
+  twice done once. `begin` takes who asks, the key they name the attempt by
+  and the parts of the request, and answers what became of it, a `Begun`:
+  `First` with a `Claim`, for the one that does the work; `Answered` with the
+  answer it had; `Unkept` where that is not given again; `Busy` with how long
+  to wait; `Unsettled` where nobody can tell; `Other` where the key named
+  another request.
+
+  `settle` says what became of a claim's work, a `Done`: `Answered`,
+  `Unkept`, `Unsettled` or `Undone`, which alone frees the key. A claim that
+  is dropped, by a crash or a cancelled request, leaves its key held until
+  its end, a day unless `keeping` says otherwise, so work is never done
+  twice while its key is kept. `working`, a minute, only says how long
+  whoever asks again is told to wait.
+
+  One value is kept at the prefix and the SHA-256 of the caller and the key,
+  each framed with its length: the attempt, sixteen bytes drawn; the SHA-256
+  of the request's parts; the end; and the state with the answer, of at most
+  `most` bytes, 60,000. It is written through the conditional write alone,
+  so of the callers that ask at once one is `First`, and an attempt whose
+  write the store took and did not answer knows its own. A value that is
+  none of these is refused and never replaced. `sweep` removes the keys past
+  their end, a page at a time.
 - `SqlKv` is a `Kv` kept in one table, `lunarlight_kv`, of any `Sql`: the
   name of the store a row belongs to, the name of its key, its value, and
   its versionstamp as an epoch and a version. Stores share the table by
