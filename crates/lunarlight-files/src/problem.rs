@@ -55,6 +55,11 @@ impl Explain for FilesError {
                 "Nothing was changed.",
                 "Keep these files where it can be done, such as a directory of a disk.",
             ),
+            FilesErrorKind::Changed => (
+                "The file was changed or replaced while it was being read.",
+                "What was read is the start of the old file, and nothing of the new one was.",
+                "Read it again from its start.",
+            ),
         };
         Problem::new(code, what, means, todo).with_detail(&self.to_string())
     }
@@ -74,6 +79,11 @@ impl Explain for ObjectsError {
                 "The store cannot do this in one step.",
                 "Nothing was changed.",
                 "Keep these objects in a store that can.",
+            ),
+            FilesErrorKind::Changed => (
+                "The object was replaced or taken away while it was being read.",
+                "What was read is the start of the old object, and nothing of the new one was.",
+                "Read it again from its start.",
             ),
             _ => (
                 "The store refused to read or write the object.",
@@ -179,6 +189,7 @@ mod tests {
             (FilesErrorKind::Absent, "is not there"),
             (FilesErrorKind::Refused, "The system refused"),
             (FilesErrorKind::Unsupported, "cannot do this in one step"),
+            (FilesErrorKind::Changed, "while it was being read"),
         ] {
             let error = FilesError::new(reason, &path, "said");
             let problem = error.explain(FILES);
@@ -203,6 +214,8 @@ mod tests {
         let unsupported = ObjectsError::unsupported("no conditional put").explain(FILES);
         assert_eq!(unsupported.what(), "The store cannot do this in one step.");
         assert_eq!(unsupported.means(), "Nothing was changed.");
+        let changed = ObjectsError::new(FilesErrorKind::Changed, "").explain(FILES);
+        assert!(changed.what().contains("while it was being read"));
     }
 
     #[test]

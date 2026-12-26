@@ -52,6 +52,10 @@ pub enum FilesErrorKind {
     /// file or leaves two. Nothing was changed, and asking again answers
     /// the same.
     Unsupported,
+    /// The file being read a piece at a time was changed, replaced or taken
+    /// away since it was opened, and the version it was opened as is there no
+    /// more. No byte of another version was answered.
+    Changed,
 }
 
 impl FilesErrorKind {
@@ -69,6 +73,7 @@ impl FilesErrorKind {
             Self::Absent => "absent",
             Self::Refused => "refused",
             Self::Unsupported => "unsupported",
+            Self::Changed => "changed",
         }
     }
 
@@ -84,6 +89,7 @@ impl FilesErrorKind {
             Self::Absent => "a directory on the way is not there",
             Self::Refused => "the platform refused",
             Self::Unsupported => "it cannot be done here in one step",
+            Self::Changed => "it is no longer the file that was opened",
         }
     }
 }
@@ -362,6 +368,11 @@ mod tests {
                 FilesErrorKind::Unsupported,
                 "unsupported",
                 "it cannot be done here in one step",
+            ),
+            (
+                FilesErrorKind::Changed,
+                "changed",
+                "it is no longer the file that was opened",
             ),
         ] {
             assert_eq!(kind.name(), name);

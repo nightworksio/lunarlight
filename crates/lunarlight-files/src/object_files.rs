@@ -177,7 +177,7 @@ impl<O: Objects> ObjectFiles<O> {
 
     /// Nothing, where no directory stands at the name of `path` and no file
     /// on the way to it: what a file that is not there is.
-    async fn nothing_at(&self, path: &Below) -> Result<(), FilesError> {
+    pub(crate) async fn nothing_at(&self, path: &Below) -> Result<(), FilesError> {
         if self.holds(path, &marker(path.as_str())).await? {
             return Err(directory_at(path));
         }

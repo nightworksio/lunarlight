@@ -123,6 +123,21 @@ asks of the store and `ObjectFiles` makes files of. An implementation
 that has no such write implements neither port: files kept on a branch
 are written whole.
 
+## A file read in pieces
+
+`Files::read` hands a file back whole. `OpenedFiles::open` opens one
+to be read a piece at a time: `Opened::version` says how long it is, its
+entity tag and when it was changed, and `Opened::read` answers bytes from
+wherever it is asked.
+
+Every piece is of the version that was opened. A disk keeps that version
+for whoever holds it open while another is moved in its place. A bucket does
+not, so there, and for a file written over where it stands, the read is
+refused as `FilesErrorKind::Changed`, and two versions are never joined.
+
+A store of objects answers ranges as `RangedObjects`, which
+`ObjectFiles` reads files by. Files kept on a branch are read whole.
+
 ## Links
 
 A client that sends a large file through the program holds the program
