@@ -1,0 +1,11 @@
+{
+  "component": "browser",
+  "case": "cdp/message/neither-id-nor-method",
+  "input": {
+    "frame": "{\"params\":{}}"
+  },
+  "expect": {
+    "at": 0,
+    "error": "malformed"
+  }
+}

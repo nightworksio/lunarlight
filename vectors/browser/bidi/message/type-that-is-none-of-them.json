@@ -1,0 +1,11 @@
+{
+  "component": "browser",
+  "case": "bidi/message/type-that-is-none-of-them",
+  "input": {
+    "frame": "{\"type\":\"reply\",\"id\":1,\"result\":{}}"
+  },
+  "expect": {
+    "at": 0,
+    "error": "malformed"
+  }
+}

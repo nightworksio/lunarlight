@@ -1,0 +1,16 @@
+{
+  "component": "browser",
+  "case": "bidi/message/error-without-an-id",
+  "input": {
+    "frame": "{\"type\":\"error\",\"error\":\"unknown error\",\"message\":\"m\"}"
+  },
+  "expect": {
+    "ok": {
+      "failure": {
+        "code": "unknown error",
+        "id": null,
+        "session": null
+      }
+    }
+  }
+}

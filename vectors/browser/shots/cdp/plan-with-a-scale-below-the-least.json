@@ -1,0 +1,16 @@
+{
+  "component": "browser",
+  "case": "shots/cdp/plan-with-a-scale-below-the-least",
+  "input": {
+    "plan": {
+      "scale": 24,
+      "urls": [
+        "https://app.example/pricing"
+      ]
+    },
+    "steps": []
+  },
+  "expect": {
+    "error": "bad_scale"
+  }
+}

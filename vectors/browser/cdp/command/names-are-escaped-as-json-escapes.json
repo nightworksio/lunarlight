@@ -1,0 +1,17 @@
+{
+  "component": "browser",
+  "case": "cdp/command/names-are-escaped-as-json-escapes",
+  "input": {
+    "id": 9007199254740991,
+    "method": "Page.navigate",
+    "params": {
+      "url": "https://app.example/?q=\"é\""
+    },
+    "session": "a\"b\\c\n"
+  },
+  "expect": {
+    "ok": {
+      "frame": "{\"id\":9007199254740991,\"method\":\"Page.navigate\",\"params\":{\"url\":\"https://app.example/?q=\\\"é\\\"\"},\"sessionId\":\"a\\\"b\\\\c\\n\"}"
+    }
+  }
+}

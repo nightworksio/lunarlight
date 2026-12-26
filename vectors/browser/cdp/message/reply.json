@@ -1,0 +1,18 @@
+{
+  "component": "browser",
+  "case": "cdp/message/reply",
+  "input": {
+    "frame": "{\"id\":2,\"result\":{\"targetId\":\"T1\"}}"
+  },
+  "expect": {
+    "ok": {
+      "reply": {
+        "id": 2,
+        "result": {
+          "targetId": "T1"
+        },
+        "session": null
+      }
+    }
+  }
+}
