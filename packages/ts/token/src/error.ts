@@ -17,16 +17,18 @@ import {
 } from './bounds.ts';
 
 /**
- * What went wrong, by the name it has in every language. The first eight are refusals of a
+ * What went wrong, by the name it has in every language. The first ten are refusals of a
  * presented token, in the order `Keys.read` asks; the rest are the caller's own input and the
  * host's means.
  */
 export type Kind =
     | 'malformed'
-    | 'unknown_version'
     | 'unknown_key'
+    | 'wrong_algorithm'
     | 'bad_signature'
     | 'wrong_purpose'
+    | 'wrong_issuer'
+    | 'wrong_audience'
     | 'not_yet_valid'
     | 'expired'
     | 'already_used'
@@ -36,6 +38,8 @@ export type Kind =
     | 'bad_purpose'
     | 'bad_lasts'
     | 'bad_subject'
+    | 'bad_issuer'
+    | 'bad_audience'
     | 'bad_time'
     | 'bad_hash'
     | 'bad_digits'
@@ -49,10 +53,12 @@ export type Kind =
 /** What each kind means, as a sentence without its full stop, word for word what the crate says. */
 const SAYS: Readonly<Record<Kind, string>> = {
     malformed: 'the token is not written as a token is',
-    unknown_version: 'the token is of a version this does not read',
     unknown_key: 'the token names a key that is not held',
+    wrong_algorithm: 'the token asks to be checked otherwise than its key is',
     bad_signature: "the token's signature does not hold",
     wrong_purpose: 'the token was made for another purpose',
+    wrong_issuer: 'the token was made by another issuer',
+    wrong_audience: 'the token is for another audience',
     not_yet_valid: 'the token is not valid yet',
     expired: 'the token has expired',
     already_used: 'the token was used before',
@@ -62,6 +68,8 @@ const SAYS: Readonly<Record<Kind, string>> = {
     bad_purpose: `the purpose is not 1 to ${MOST_NAME_BYTES} ASCII letters, digits, \`-\` and \`_\``,
     bad_lasts: `a token lasts from a second to ${MOST_LIFE} seconds`,
     bad_subject: `the subject is empty, or longer than ${MOST_SUBJECT_BYTES} bytes`,
+    bad_issuer: `the issuer is empty, or longer than ${MOST_SUBJECT_BYTES} bytes`,
+    bad_audience: `the audience is empty, or longer than ${MOST_SUBJECT_BYTES} bytes`,
     bad_time: 'the clock reads a time no token is written at',
     bad_hash: 'a kept hash is not `sha256:` and 64 lowercase hex digits',
     bad_digits: `a code has ${FEWEST_DIGITS} to ${MOST_DIGITS} digits, and a TOTP code ${TOTP_DIGITS} to ${TOTP_MOST_DIGITS}`,
@@ -77,7 +85,7 @@ const SAYS: Readonly<Record<Kind, string>> = {
 export const KINDS: readonly Kind[] = Object.keys(SAYS) as Kind[];
 
 /** The kinds that refuse a presented token, which its holder is told of. */
-const REFUSALS: ReadonlySet<Kind> = new Set(KINDS.slice(0, 8));
+const REFUSALS: ReadonlySet<Kind> = new Set(KINDS.slice(0, 10));
 
 /** What it means that a presented token is refused. */
 const REFUSED = 'Whoever presented it is not let in, and nothing it opens was done.';
@@ -92,8 +100,8 @@ const UNMADE = 'No token was made or read.';
 function explained(kind: Kind): readonly [string, string, string] {
     switch (kind) {
         case 'malformed':
-        case 'unknown_version':
         case 'unknown_key':
+        case 'wrong_algorithm':
         case 'bad_signature':
             return [
                 'The token is not one this application made.',
@@ -105,6 +113,13 @@ function explained(kind: Kind): readonly [string, string, string] {
                 'The token was made for something else.',
                 REFUSED,
                 'Use the link that was sent for this.',
+            ];
+        case 'wrong_issuer':
+        case 'wrong_audience':
+            return [
+                'The token was made by, or for, somebody else.',
+                REFUSED,
+                'Present it to the application it was made for, and check the issuer and the audience this one names.',
             ];
         case 'not_yet_valid':
             return [
@@ -127,10 +142,12 @@ function explained(kind: Kind): readonly [string, string, string] {
         case 'bad_purpose':
         case 'bad_lasts':
         case 'bad_subject':
+        case 'bad_issuer':
+        case 'bad_audience':
             return [
                 'What a token was asked to carry is outside what a token carries.',
                 UNMADE,
-                'Name the purpose by 1 to 64 letters, digits, `-` and `_`, let it last from a second to 400 days, and keep a subject from 1 to 128 bytes.',
+                'Name the purpose by 1 to 64 letters, digits, `-` and `_`, let it last from a second to 400 days, and keep a subject, an issuer and an audience from 1 to 128 bytes.',
             ];
         case 'bad_time':
             return [

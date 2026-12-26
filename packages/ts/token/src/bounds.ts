@@ -1,37 +1,30 @@
 // The bounds of a token's form and of what reads it, the same in every language.
 
 /**
- * What the first part of a token of any version starts with, before the version's digits: letters
- * no word starts with, so a secret scanner that meets them knows a token is there.
+ * What a token's `typ` ends in, after its purpose: `invite+jwt`. Each purpose has a type of its own
+ * (RFC 8725, section 3.11), so a token of one passes for none of another, nor for any other JWT the
+ * same key signs.
  */
-export const VERSION_PREFIX = 'llt';
+export const TYPE_SUFFIX = '+jwt';
 
 /**
- * The first part of a token of this form, `VERSION_PREFIX` and the version: the form's, not the
- * package's, which is why it is not named `VERSION`.
+ * The most bytes a token is read from, asked before anything of it is decoded. The longest a token
+ * written here can be is 3507, with every text it carries as long as it may be and escaped to six
+ * times that.
  */
-export const TOKEN_VERSION = 'llt1';
-
-/**
- * What a token's signature is made over before the token up to its last `.`: a signature made with
- * the same key for another protocol does not pass for a token's.
- */
-export const LABEL = 'lunarlight-token\n';
-
-/**
- * The most bytes a token is read from. The longest a token of this form can be is 440, with an
- * Ed25519 signature and the longest subject.
- */
-export const MOST_TOKEN_BYTES = 512;
+export const MOST_TOKEN_BYTES = 4096;
 
 /** The most bytes of a key id or a purpose. */
 export const MOST_NAME_BYTES = 64;
 
-/** The most bytes of a subject. It travels in an address, so it is kept small: an id, not a record. */
+/**
+ * The most bytes of a subject, and of an issuer, an audience and a token's own id. Each travels in
+ * an address, so it is kept small: an id, not a record.
+ */
 export const MOST_SUBJECT_BYTES = 128;
 
-/** The random bytes of a token's nonce: 128 bits, so no two tokens are alike and a kept hash cannot be guessed back. */
-export const NONCE_BYTES = 16;
+/** The random bytes of a token's id, its `jti`: 128 bits, so no two tokens are alike and a kept hash cannot be guessed back. */
+export const JTI_BYTES = 16;
 
 /** The bytes of an HMAC-SHA-256 signature. */
 export const HMAC_BYTES = 32;

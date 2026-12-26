@@ -45,9 +45,7 @@ describe('a token', () => {
     test('never prints', async () => {
         const token = await invite();
         const written = token.expose();
-        expect(
-            written.startsWith('llt1.k1.invite.1800000000.1800086400.AAAAAAAAAAAAAAAAAAAAAA..'),
-        ).toBe(true);
+        expect(written.startsWith('eyJ')).toBe(true);
         for (const shown of [
             String(token),
             JSON.stringify(token),
@@ -211,7 +209,7 @@ test('each kind explains itself, and a forged token is not told apart by its par
         expect(problem.means.startsWith('Whoever presented it')).toBe(refused(each));
     }
     expect(what(new TokenError('malformed'))).toBe(what(new TokenError('bad_signature')));
-    expect(what(new TokenError('unknown_key'))).toBe(what(new TokenError('unknown_version')));
+    expect(what(new TokenError('unknown_key'))).toBe(what(new TokenError('wrong_algorithm')));
     expect(what(new TokenError('expired'))).not.toBe(what(new TokenError('already_used')));
     expect(new TokenError('unrandom', 'none left').message).toBe(
         'no random bytes could be drawn: none left',
@@ -240,7 +238,12 @@ test('each kind explains what happened, what it means and what to do, as the cra
     const carried = [
         'What a token was asked to carry is outside what a token carries.',
         unmade,
-        'Name the purpose by 1 to 64 letters, digits, `-` and `_`, let it last from a second to 400 days, and keep a subject from 1 to 128 bytes.',
+        'Name the purpose by 1 to 64 letters, digits, `-` and `_`, let it last from a second to 400 days, and keep a subject, an issuer and an audience from 1 to 128 bytes.',
+    ];
+    const elsewhere = [
+        'The token was made by, or for, somebody else.',
+        refusedHere,
+        'Present it to the application it was made for, and check the issuer and the audience this one names.',
     ];
     const coded = [
         'A one-time code is not written as one.',
@@ -249,14 +252,16 @@ test('each kind explains what happened, what it means and what to do, as the cra
     ];
     const explained: Readonly<Record<string, readonly string[]>> = {
         malformed: notMade,
-        unknown_version: notMade,
         unknown_key: notMade,
+        wrong_algorithm: notMade,
         bad_signature: notMade,
         wrong_purpose: [
             'The token was made for something else.',
             refusedHere,
             'Use the link that was sent for this.',
         ],
+        wrong_issuer: elsewhere,
+        wrong_audience: elsewhere,
         not_yet_valid: [
             'The token is not valid yet.',
             refusedHere,
@@ -270,6 +275,8 @@ test('each kind explains what happened, what it means and what to do, as the cra
         bad_purpose: carried,
         bad_lasts: carried,
         bad_subject: carried,
+        bad_issuer: carried,
+        bad_audience: carried,
         bad_time: [
             'The clock reads a time no token is written at.',
             unmade,

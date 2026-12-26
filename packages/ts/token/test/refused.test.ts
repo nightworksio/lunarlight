@@ -1,7 +1,8 @@
 // A signer or a verifier that fails is `crypto`, whatever it threw: what the host's means said is
 // in the message, never the key.
 import { StoppedClock } from '@nightworksio/lunarlight-clock';
-import { SharedKey } from '@nightworksio/lunarlight-crypto';
+import { SharedKey, jwtHeader, signingInput } from '@nightworksio/lunarlight-crypto';
+import { utf8 } from '@nightworksio/lunarlight-bytes';
 import { SecretBytes } from '@nightworksio/lunarlight-secret';
 import { expect, test, vi } from 'vitest';
 
@@ -14,8 +15,11 @@ vi.mock('@nightworksio/lunarlight-crypto-rustcrypto', () => ({
 
 const key = SharedKey.of(new SecretBytes(new Uint8Array(32).fill(7), 'TOKEN_KEY'));
 const clock = new StoppedClock(new Date(1_800_000_000_000));
-/** A token of the form, its signature 32 bytes, signed by nothing. */
-const FORGED = `llt1.k1.invite.1800000000.1800086400.AAAAAAAAAAAAAAAAAAAAAA..${'A'.repeat(43)}`;
+/** A token of `claims` whose signature is 32 bytes, signed by nothing. */
+const forged = (claims: string): string =>
+    `${signingInput(utf8(jwtHeader('HmacSha256', 'k1', 'invite+jwt')), utf8(claims))}.${'A'.repeat(43)}`;
+/** An invite of the form, signed by nothing. */
+const FORGED = forged('{"exp":1800086400,"iat":1800000000,"jti":"a"}');
 
 test('a signer that fails mints nothing, as crypto', async () => {
     const minting = Signing.hmac('k1', key).mint(
@@ -49,15 +53,7 @@ test('a verifier that fails reads nothing, as crypto', async () => {
     await expect(reading).rejects.toMatchObject({ kind: 'crypto' });
 });
 
-test('a subject that is no base64url, no UTF-8 or too long is malformed before the verifier is asked', async () => {
-    const [head, tail] = FORGED.split('..') as [string, string];
-    for (const subject of ['!!', '_w', 'A'.repeat(172)]) {
-        const written = `${head}.${subject}.${tail}`;
-        const reading = Keys.none().hmac('k1', key).read(clock, written, { purpose: 'invite' });
-        await expect(reading, subject).rejects.toMatchObject({ kind: 'malformed' });
-    }
-    // A subject of the most bytes is read, and the verifier is asked.
-    const most = `${head}.${'A'.repeat(171)}.${tail}`;
-    const reading = Keys.none().hmac('k1', key).read(clock, most, { purpose: 'invite' });
+test('what a token claims is not read before the verifier is asked', async () => {
+    const reading = Keys.none().hmac('k1', key).read(clock, forged('{'), { purpose: 'invite' });
     await expect(reading).rejects.toMatchObject({ kind: 'crypto' });
 });

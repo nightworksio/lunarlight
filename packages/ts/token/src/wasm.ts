@@ -2,18 +2,18 @@
 // matches this package, and the package's own code otherwise. The two answer the same.
 //
 // Every key, token and code crosses beside the request as a secret, named in its JSON by its place,
-// so no credential is written into JSON. The random bytes a nonce, a token or a code is drawn from
+// so no credential is written into JSON. The random bytes a `jti`, a token or a code is drawn from
 // are drawn here, from the caller's random or the host's, and handed beside the request, so the
 // module draws nothing of its own. A draw that fails hands nothing, and the module refuses as
 // `unrandom` at the step the package's own code would.
 
-import { HOST_RANDOM, type Random } from '@nightworksio/lunarlight-bytes';
+import { HOST_RANDOM, type Random, wellFormed } from '@nightworksio/lunarlight-bytes';
 import type { Clock } from '@nightworksio/lunarlight-clock';
 import type { Secret } from '@nightworksio/lunarlight-secret';
 import { type PrivateKey, PublicKey, SharedKey, base64url } from '@nightworksio/lunarlight-crypto';
 import { handoff, through, translated } from '@nightworksio/lunarlight-handoff';
 
-import { NONCE_BYTES, RANDOM_BYTES } from './bounds.ts';
+import { JTI_BYTES, RANDOM_BYTES } from './bounds.ts';
 import { DRAWN_BYTES, MOST_DRAWS } from './code.ts';
 import { KINDS, type Kind, TokenError } from './error.ts';
 import { at } from './format.ts';
@@ -160,6 +160,14 @@ function lent(value: string, secrets: string[]): { readonly secret: number } {
     return { secret: secrets.length - 1 };
 }
 
+/**
+ * `text` as the module can be handed it: one that has half a character is no text in the module,
+ * which refuses the request whole, so it is handed as none, which is refused as what it is.
+ */
+function handable(text: string): string {
+    return wellFormed(text) === text ? text : '';
+}
+
 /** The moment `clock` reads in milliseconds, one before 1970 where it reads no time. */
 function millis(clock: Clock): number {
     const now = clock.now().getTime();
@@ -176,6 +184,8 @@ export async function minted(
         readonly purpose: string;
         readonly lasts: number;
         readonly subject?: string | undefined;
+        readonly issuer?: string | undefined;
+        readonly audience?: string | undefined;
     },
     random: Random = HOST_RANDOM,
 ): Promise<{ token: Token; hash: Hash; issued: Date; expires: Date }> {
@@ -186,16 +196,18 @@ export async function minted(
             key instanceof SharedKey
                 ? { id, jwk: lent(sharedJwk(key), secrets) }
                 : { id, pem: lent(key.toPem().expose(), secrets) },
-        purpose: mint.purpose,
+        purpose: handable(mint.purpose),
         // A number no token lasts is refused as one that lasts none.
         lasts: Number.isSafeInteger(lasts) ? Math.max(lasts, 0) : 0,
-        subject: mint.subject,
+        subject: mint.subject === undefined ? undefined : handable(mint.subject),
+        issuer: mint.issuer === undefined ? undefined : handable(mint.issuer),
+        audience: mint.audience === undefined ? undefined : handable(mint.audience),
         now: millis(clock),
     };
-    const nonce = drawn(random, NONCE_BYTES);
+    const jti = drawn(random, JTI_BYTES);
     // The token is read from the answer straight into its `Token`, and held nowhere else.
     const answer = await asking<Answered>(() =>
-        asked.tokenMint(JSON.stringify(request), nonce, secrets),
+        asked.tokenMint(JSON.stringify(request), jti, secrets),
     );
     return {
         token: new Token(String(answer['token'])),
@@ -215,6 +227,7 @@ export interface Read {
     readonly issued: number;
     readonly expires: number;
     readonly subject: string | null;
+    readonly issuer: string | null;
     readonly hash: string;
     readonly until: number;
 }
@@ -225,8 +238,12 @@ export function read(
     keys: readonly (readonly [string, SharedKey | PublicKey])[],
     clock: Clock,
     presented: string,
-    purpose: string,
-    leeway: number,
+    expect: {
+        readonly purpose: string;
+        readonly leeway: number;
+        readonly issuer?: string | undefined;
+        readonly audience?: string | undefined;
+    },
 ): Promise<Read> {
     const secrets: string[] = [];
     const request = {
@@ -235,8 +252,10 @@ export function read(
             // An Ed25519 key, the only public key a token is read under, always writes its JWK.
             jwk: lent(key instanceof SharedKey ? sharedJwk(key) : String(key.toJwk()), secrets),
         })),
-        purpose,
-        leeway,
+        purpose: handable(expect.purpose),
+        leeway: expect.leeway,
+        issuer: expect.issuer === undefined ? undefined : handable(expect.issuer),
+        audience: expect.audience === undefined ? undefined : handable(expect.audience),
         now: millis(clock),
         token: lent(presented, secrets),
     };
@@ -259,7 +278,12 @@ function coding(
     subject: string,
     secrets: string[],
 ): Record<string, unknown> {
-    return { key: lent(sharedJwk(key), secrets), digits, purpose, subject };
+    return {
+        key: lent(sharedJwk(key), secrets),
+        digits,
+        purpose: handable(purpose),
+        subject: handable(subject),
+    };
 }
 
 /** A code minted through the module, as `Codes.mint` says: the code and its kept form. @internal */

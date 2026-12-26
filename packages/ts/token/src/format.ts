@@ -1,132 +1,77 @@
-// A token's parts, written and read one way.
+// What a token is written as, and what of one is read.
 //
-// A token is eight parts of URL-safe ASCII joined by `.`:
-// `llt1.<key id>.<purpose>.<issued>.<expires>.<nonce>.<subject>.<signature>`. Every part has one
-// spelling, so a token has one hash: a number has no leading zero, and a base64url part has no
-// padding and no bit set past its last byte. The first part starts with `llt` so that a secret
-// scanner finds a token, and is joined to the key id by a `.`, not a `_`: a key id may start with
-// `_`, and no part holds a `.`.
+// A token is a JWT (RFC 7519), signed in the compact form of `crypto`'s JWS, which reads and writes
+// it. What is here is what its header and its claims say, held to RFC 8725: the type that names its
+// purpose, the times and the bounds of each.
 
-import { type Bytes, longerThan, textOf, utf8 } from '@nightworksio/lunarlight-bytes';
-import { base64url, fromBase64url } from '@nightworksio/lunarlight-crypto';
+import { isList, longerThan, wellFormed } from '@nightworksio/lunarlight-bytes';
 
-import {
-    LABEL,
-    MOST_LIFE,
-    MOST_SUBJECT_BYTES,
-    MOST_TOKEN_BYTES,
-    NONCE_BYTES,
-    TOKEN_VERSION,
-    VERSION_PREFIX,
-} from './bounds.ts';
+import { MOST_LIFE, MOST_SECOND, MOST_SUBJECT_BYTES, TYPE_SUFFIX } from './bounds.ts';
 import { TokenError } from './error.ts';
 
 /** A key id or a purpose. */
 const NAME = /^[A-Za-z0-9_-]{1,64}$/;
 
-/** `VERSION_PREFIX` and digits, as the first part of a token of any version is written. */
-const VERSIONED = new RegExp(`^${VERSION_PREFIX}[0-9]+$`);
-
-/** A second in decimal, with no sign and no leading zero, of at most eleven digits. */
-const SECOND = /^(?:0|[1-9]\d{0,10})$/;
-
-/** The eight parts a token is written in, between its dots. */
-type Fields = [
-    version: string,
-    keyId: string,
-    purpose: string,
-    issued: string,
-    expires: string,
-    nonce: string,
-    subject: string,
-    signature: string,
-];
-
-/** The parts of a token that was read, before anything it says is believed. */
-export interface Parts {
-    /** The id of the key it is signed under. */
-    readonly keyId: string;
-    /** What it is for. */
-    readonly purpose: string;
-    /** When it was issued, in seconds since 1970. */
-    readonly issued: number;
-    /** When it expires, in seconds since 1970. */
-    readonly expires: number;
-    /** The caller's subject, where it has one. */
+/** What a token claims, read once its signature holds. */
+export interface Said {
+    /** Who issued it, its `iss`, where it says. */
+    readonly issuer: string | undefined;
+    /** The caller's subject, its `sub`, where it has one. */
     readonly subject: string | undefined;
-    /** The token up to its last `.`, which the signature is made over after `LABEL`. */
-    readonly signed: string;
-    /** The signature's bytes. */
-    readonly signature: Bytes;
+    /** Whom it is for, its `aud`, where it says. */
+    readonly audiences: readonly string[] | undefined;
+    /** When it was issued, its `iat`, in seconds since 1970. */
+    readonly issued: number;
+    /** When it expires, its `exp`, in seconds since 1970. */
+    readonly expires: number;
+    /** From when it is valid: when it was issued, or its `nbf` where that is later. */
+    readonly begins: number;
 }
 
+/** A JSON object that was read: none of the names asked of it here is one every object has. */
+type Claimed = Readonly<Record<string, unknown>>;
+
 /**
- * The parts of `token`; refused as `unknown_version` where its first part is `VERSION_PREFIX` and
- * digits other than `TOKEN_VERSION`'s, and as `malformed` where it is no token of this form.
+ * What `claims` say of a token. A claim that is not known here is passed over, as RFC 7519 has it
+ * (section 4).
+ *
+ * Refused as `malformed` where they are not those of a token: with no `iat`, `exp` or `jti`, with a
+ * life of less than a second or more than `MOST_LIFE`, or with a claim that is not of its kind or
+ * not within its bounds.
  */
-export function read(token: string): Parts {
-    if (longerThan(token, MOST_TOKEN_BYTES)) {
-        throw new TokenError('malformed');
-    }
-    const parts = token.split('.');
-    // A text split holds one part at least.
-    const [version] = parts as [string, ...string[]];
-    if (version !== TOKEN_VERSION) {
-        throw new TokenError(VERSIONED.test(version) ? 'unknown_version' : 'malformed');
-    }
-    if (!eight(parts)) {
-        throw new TokenError('malformed');
-    }
-    const [, keyId, purpose, issuedText, expiresText, nonce, subjectText, written] = parts;
-    if (!name(keyId) || !name(purpose)) {
-        throw new TokenError('malformed');
-    }
-    const issued = second(issuedText);
-    const expires = second(expiresText);
+export function said(claims: Claimed): Said {
+    const issued = second(claims, 'iat') ?? malformed();
+    const expires = second(claims, 'exp') ?? malformed();
     // Both are at most eleven digits, so the difference is exact.
-    if (
-        issued === undefined ||
-        expires === undefined ||
-        expires - issued < 1 ||
-        expires - issued > MOST_LIFE ||
-        fromBase64url(nonce)?.length !== NONCE_BYTES
-    ) {
-        throw new TokenError('malformed');
+    const lasts = expires - issued;
+    if (lasts < 1 || lasts > MOST_LIFE || text(claims, 'jti') === undefined) {
+        malformed();
     }
-    const subject = subjectText === '' ? undefined : subjectOf(subjectText);
-    // A signature of no bytes is no part; one of another length than its key's is read here, and
-    // refused once its key is known.
-    const signature = fromBase64url(written);
-    if (signature === undefined || signature.length === 0) {
-        throw new TokenError('malformed');
-    }
+    const listed = claims['aud'];
     return {
-        keyId,
-        purpose,
+        issuer: text(claims, 'iss'),
+        subject: text(claims, 'sub'),
+        audiences: isList(listed) ? listed.map(written) : one(text(claims, 'aud')),
         issued,
         expires,
-        subject,
-        signed: token.slice(0, token.lastIndexOf('.')),
-        signature,
+        begins: Math.max(second(claims, 'nbf') ?? issued, issued),
     };
 }
 
-/** The token's parts up to its signature, joined as a token writes them. */
-export function unsigned(
-    keyId: string,
-    purpose: string,
-    issued: number,
-    expires: number,
-    nonce: Uint8Array,
-    subject: string | undefined,
-): string {
-    const written = subject === undefined ? '' : base64url(utf8(subject));
-    return `${TOKEN_VERSION}.${keyId}.${purpose}.${issued}.${expires}.${base64url(nonce)}.${written}`;
+/**
+ * Whether a token for `audiences` is for `audience`, or for nobody by name where the reader names
+ * none. A token that says whom it is for is for nobody else (RFC 7519, section 4.1.3), so a reader
+ * that does not say who it is takes none that does.
+ */
+export function isFor(audiences: readonly string[] | undefined, audience?: string): boolean {
+    return audiences === undefined || audience === undefined
+        ? audiences === audience
+        : audiences.includes(audience);
 }
 
-/** What a token's signature is made over: `LABEL`, then `unsigned`. */
-export function signed(unsigned: string): Bytes {
-    return utf8(LABEL + unsigned);
+/** The `typ` of a token for `purpose`. */
+export function typ(purpose: string): string {
+    return purpose + TYPE_SUFFIX;
 }
 
 /** Whether `text` is 1 to `MOST_NAME_BYTES` of the ASCII letters, digits, `-` and `_`. */
@@ -134,31 +79,53 @@ export function name(text: string): boolean {
     return NAME.test(text);
 }
 
-/** The second `text` writes, where it is written as a token writes one. */
-function second(text: string): number | undefined {
-    return SECOND.test(text) ? Number(text) : undefined;
-}
-
-/** Whether `parts` are as many as a token is written in. */
-function eight(parts: string[]): parts is Fields {
-    return parts.length === 8;
-}
-
 /**
- * The subject `text` writes: 1 to `MOST_SUBJECT_BYTES` bytes of UTF-8. The text is not empty, so
- * what it decodes to is a byte or more.
+ * Whether `text` is 1 to `MOST_SUBJECT_BYTES` bytes, as each text a token claims is. A text is one as
+ * Rust holds it, and Rust holds no half of a character, so one that has a half is none.
  */
-function subjectOf(text: string): string {
-    const bytes = fromBase64url(text);
-    const read =
-        bytes === undefined || bytes.length > MOST_SUBJECT_BYTES ? undefined : textOf(bytes);
-    if (read === undefined) {
-        throw new TokenError('malformed');
-    }
-    return read;
+export function carried(text: string): boolean {
+    return text !== '' && !longerThan(text, MOST_SUBJECT_BYTES) && wellFormed(text) === text;
 }
 
 /** The instant `second` seconds after 1970. */
 export function at(second: number): Date {
     return new Date(second * 1000);
+}
+
+/** The claim `name`, where it is there, as a text a token carries. */
+function text(claims: Claimed, name: string): string | undefined {
+    const value = claims[name];
+    return value === undefined ? undefined : written(value);
+}
+
+/** `text` alone in a list, where there is one. */
+function one(text: string | undefined): string[] | undefined {
+    return text === undefined ? undefined : [text];
+}
+
+/** `value`, where it is a text a token carries. */
+function written(value: unknown): string {
+    return typeof value === 'string' && carried(value) ? value : malformed();
+}
+
+/**
+ * The claim `name`, where it is there, as whole seconds since 1970, at most `MOST_SECOND`. A number
+ * is judged by its value and not by how it is written, as RFC 7519's `NumericDate` allows: `1.0` and
+ * `1e9` are whole.
+ */
+function second(claims: Claimed, name: string): number | undefined {
+    const value = claims[name];
+    if (value === undefined) {
+        return undefined;
+    }
+    return typeof value === 'number' &&
+        Number.isInteger(value) &&
+        value >= 0 &&
+        value <= MOST_SECOND
+        ? value
+        : malformed();
+}
+
+function malformed(): never {
+    throw new TokenError('malformed');
 }

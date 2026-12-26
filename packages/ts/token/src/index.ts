@@ -1,15 +1,17 @@
 /**
  * Short signed tokens for a purpose, with an expiry, for a magic link, an invite or a consent
  * value, made and read as the Rust crate `lunarlight-token` makes and reads them: the same tokens,
- * byte for byte, the same hashes and the same refusals by the same names.
+ * byte for byte, the same hashes and the same refusals by the same names. A token is a JWT (RFC
+ * 7519) held to RFC 8725, which any JWT library checks, given the key.
  *
  * - {@link Signing} is the one key new tokens are signed with, HMAC-SHA-256 under a shared key or
  *   Ed25519, through `crypto-rustcrypto`; {@link Keys} is every key a token is read under, by its
  *   id, so a key is rotated by signing with a new one while the old one still reads.
- * - {@link Keys.read} checks the purpose expected, the form, the version, the key id, the
- *   signature, the purpose and the times against a clock with a leeway, in that order, and
- *   believes nothing a token claims before its signature holds. Each refusal is a
- *   {@link TokenError} whose kind is the same in every language.
+ * - {@link Keys.read} checks what is expected, the form, the key id, the algorithm, which is that
+ *   key's, the signature, the purpose, which is the token's type, the claims, the issuer and the
+ *   audience, and the times against a clock with a leeway, in that order, and reads nothing a token
+ *   claims before its signature holds. Each refusal is a {@link TokenError} whose kind is the same
+ *   in every language.
  * - A token used once is spent by the caller's store with one compare-and-set on its hash;
  *   {@link Claims.once} takes whether that write was the first.
  * - A {@link Token} never prints and leaves through `expose`; its owner keeps a {@link Hash}.
@@ -28,7 +30,7 @@ export {
     FEWEST_KEY_BYTES,
     HASH_PREFIX,
     HMAC_BYTES,
-    LABEL,
+    JTI_BYTES,
     LEEWAY,
     MOST_DIGITS,
     MOST_LIFE,
@@ -36,9 +38,7 @@ export {
     MOST_SECOND,
     MOST_SUBJECT_BYTES,
     MOST_TOKEN_BYTES,
-    NONCE_BYTES,
     RANDOM_BYTES,
-    TOKEN_VERSION,
     TOTP_DIGITS,
     TOTP_FEWEST_SECRET_BYTES,
     TOTP_MOST_DIGITS,
@@ -47,7 +47,7 @@ export {
     TOTP_SECRET_BYTES,
     TOTP_STEP,
     TOTP_WINDOW,
-    VERSION_PREFIX,
+    TYPE_SUFFIX,
 } from './bounds.ts';
 export {
     CODE_LABEL,

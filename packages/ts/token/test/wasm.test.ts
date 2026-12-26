@@ -11,7 +11,7 @@ import { afterEach, expect, test, vi } from 'vitest';
 
 import { counted, reaching } from '../../tools/module.ts';
 import { failures } from '../../tools/vectors.ts';
-import { Codes, Signing, Token, TokenError, useWasm, whyNot } from '../src/index.ts';
+import { Codes, Keys, Signing, Token, TokenError, useWasm, whyNot } from '../src/index.ts';
 import { VERSION } from '../src/wasm.ts';
 import { answer } from './answer.ts';
 import { cases } from './cases.ts';
@@ -152,7 +152,7 @@ test('a module of another version is refused, and the own code answers', async (
     expect(await useWasm(fake('0.0.0-other'))).toBe(false);
     expect(whyNot()).toContain('0.0.0-other');
     const minted = await Signing.hmac('k1', KEY).mint(NOW, { purpose: 'invite', lasts: 60 });
-    expect(minted.token.expose()).toMatch(/^llt1\./u);
+    expect(minted.token.expose()).toMatch(/^eyJ[\w-]+\.eyJ[\w-]+\.[\w-]{43}$/u);
 });
 
 test('what no token lasts and no clock reads is handed as what the module refuses', async () => {
@@ -185,6 +185,34 @@ test('what no token lasts and no clock reads is handed as what the module refuse
     expect(module.asked.slice(0, 3).map((asked) => (asked as { lasts: unknown }).lasts)).toEqual([
         0, 0, 0,
     ]);
+});
+
+test('a text with half a character is handed as one the module refuses by its name', async () => {
+    const module = fake();
+    expect(await useWasm(module)).toBe(true);
+    const half = 'a\ud800';
+    const signing = Signing.hmac('k1', KEY);
+    for (const [kind, mint] of [
+        ['bad_purpose', { purpose: half, lasts: 60 }],
+        ['bad_subject', { purpose: 'invite', lasts: 60, subject: half }],
+        ['bad_issuer', { purpose: 'invite', lasts: 60, issuer: half }],
+        ['bad_audience', { purpose: 'invite', lasts: 60, audience: half }],
+    ] as const) {
+        await expect(signing.mint(NOW, mint)).rejects.toThrow(new TokenError(kind));
+    }
+    const keys = Keys.none().hmac('k1', KEY);
+    for (const [kind, expected] of [
+        ['bad_purpose', { purpose: half }],
+        ['bad_issuer', { purpose: 'invite', issuer: half }],
+        ['bad_audience', { purpose: 'invite', audience: half }],
+    ] as const) {
+        await expect(keys.read(NOW, '', expected)).rejects.toThrow(new TokenError(kind));
+    }
+    const codes = Codes.of(KEY);
+    await expect(codes.mint(half, 'ada')).rejects.toThrow(new TokenError('bad_purpose'));
+    await expect(codes.mint('sign-in', half)).rejects.toThrow(new TokenError('bad_subject'));
+    // Rust reads no JSON that writes half a character.
+    expect(JSON.stringify(module.asked)).not.toContain('ud800');
 });
 
 test('a code minted through the module is kept and holds as the own code keeps it', async () => {

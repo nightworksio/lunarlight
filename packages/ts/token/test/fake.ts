@@ -116,11 +116,15 @@ export function fake(version: string = VERSION): Fake {
         tokenMint: (request, random, secrets) =>
             answering(async () => {
                 asked.push(JSON.parse(request));
-                const { signing, purpose, lasts, subject, now } = JSON.parse(request) as {
+                const { signing, purpose, lasts, subject, issuer, audience, now } = JSON.parse(
+                    request,
+                ) as {
                     signing: Named;
                     purpose: string;
                     lasts: number;
                     subject?: string;
+                    issuer?: string;
+                    audience?: string;
                     now: number;
                 };
                 const pem = signing.pem;
@@ -136,7 +140,7 @@ export function fake(version: string = VERSION): Fake {
                           );
                 const minted = await key.mint(
                     new StoppedClock(new Date(now)),
-                    { purpose, lasts, subject },
+                    { purpose, lasts, subject, issuer, audience },
                     from(random),
                 );
                 return {
@@ -149,10 +153,14 @@ export function fake(version: string = VERSION): Fake {
         tokenRead: (request, secrets) =>
             answering(async () => {
                 asked.push(JSON.parse(request));
-                const { keys, purpose, leeway, now, token } = JSON.parse(request) as {
+                const { keys, purpose, leeway, issuer, audience, now, token } = JSON.parse(
+                    request,
+                ) as {
                     keys: Named[];
                     purpose: string;
                     leeway: number;
+                    issuer?: string;
+                    audience?: string;
                     now: number;
                     token: Place;
                 };
@@ -168,7 +176,7 @@ export function fake(version: string = VERSION): Fake {
                 const claims = await held.read(
                     new StoppedClock(new Date(now)),
                     secrets[token.secret] ?? '',
-                    { purpose, leeway },
+                    { purpose, leeway, issuer, audience },
                 );
                 return {
                     key_id: claims.keyId,
@@ -176,6 +184,7 @@ export function fake(version: string = VERSION): Fake {
                     issued: second(claims.issued),
                     expires: second(claims.expires),
                     subject: claims.subject ?? null,
+                    issuer: claims.issuer ?? null,
                     hash: claims.hash().toString(),
                     until: second(claims.spend.until),
                 };
