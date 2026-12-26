@@ -136,8 +136,8 @@ crypto = [
   "dep:zeroize",
   "secret",
 ]
-# A certificate and its private key written in a PKCS#12 bundle, as the
-# adapter writes it in pure Rust, with the arithmetic of each family of keys
+# A certificate and its private key written in a PKCS#12 bundle and read
+# from one, as the adapter does both in pure Rust, with the arithmetic of each family of keys
 # it works a key's public half out by.
 crypto-rustcrypto = [
   "crypto",

@@ -4,9 +4,12 @@ declare(strict_types=1);
 
 namespace Lunarlight\Tests\Support;
 
+use Closure;
 use DateTimeImmutable;
 use Lunarlight\Crypto\Algorithm;
+use Lunarlight\Crypto\AlternativeName;
 use Lunarlight\Crypto\Attribute;
+use Lunarlight\Crypto\Authority;
 use Lunarlight\Crypto\Certificate;
 use Lunarlight\Crypto\Check;
 use Lunarlight\Crypto\Compact;
@@ -14,9 +17,11 @@ use Lunarlight\Crypto\Der;
 use Lunarlight\Crypto\DerReader;
 use Lunarlight\Crypto\Extension;
 use Lunarlight\Crypto\Jwk;
-use Lunarlight\Crypto\KeyKind;
 use Lunarlight\Crypto\Name;
 use Lunarlight\Crypto\Named;
+use Lunarlight\Crypto\NameKind;
+use Lunarlight\Crypto\PrivateKey;
+use Lunarlight\Crypto\PublicKey;
 use Lunarlight\Crypto\Purpose;
 use Lunarlight\Crypto\Reading;
 use Lunarlight\Crypto\SelfSigned;
@@ -26,14 +31,22 @@ use RuntimeException;
 
 /**
  * What the classes of `Lunarlight\Crypto\` answer the vectors of `x509/read/`, `x509/chain/`,
- * `x509/make/` and `x5c/`, as the crate's own runner answers them: a certificate is read back as the
- * DER it was read from, each extension is found by its type, a certificate made reads back as it was
- * made, and its signature holds by its key over its signed part and no other message.
+ * `x509/names/`, `x509/make/`, `x509/issue/` and `x5c/`, as the crate's own runner answers them: a
+ * certificate is read back as the DER it was read from, each extension is found by its type, a
+ * certificate made reads back as it was made, and its signature holds by the key that signed it over
+ * its signed part and no other message.
  */
 final class X509Answers
 {
     /** The kinds of case answered here, by how a case's name starts. */
-    public const array KINDS = ['x509/read/', 'x509/chain/', 'x509/make/', 'x5c/'];
+    public const array KINDS = [
+        'x509/read/',
+        'x509/chain/',
+        'x509/names/',
+        'x509/make/',
+        'x509/issue/',
+        'x5c/',
+    ];
 
     /** What the case `case` of one of {@see self::KINDS} answers. */
     public static function answer(string $case, Input $input): mixed
@@ -41,7 +54,9 @@ final class X509Answers
         return match (true) {
             str_starts_with($case, 'x509/read/') => self::read($input),
             str_starts_with($case, 'x509/chain/') => self::chain($input),
+            str_starts_with($case, 'x509/names/') => self::names($input),
             str_starts_with($case, 'x509/make/') => self::make($input),
+            str_starts_with($case, 'x509/issue/') => self::issue($input),
             str_starts_with($case, 'x5c/') => self::chained($input),
             default => throw new RuntimeException("no kind of case {$case}"),
         };
@@ -140,6 +155,67 @@ final class X509Answers
      */
     private static function make(Input $input): array
     {
+        $asked = self::asked($input);
+        $key = self::key($input, 'key');
+        $made = $asked()->sign($key);
+        \assert($made->key()->equals($key->public()), 'the certificate is made for the key');
+
+        return self::signed($made, $key->public());
+    }
+
+    /**
+     * What `x509/issue/` answers, as `x509/make/` does of a certificate its own key signed. It is a
+     * chain of itself to the authority alone.
+     *
+     * @return array{signed: string, signature: ?string}
+     */
+    private static function issue(Input $input): array
+    {
+        $asked = self::asked($input);
+        $key = self::key($input, 'authority_key');
+        $certified = PublicKey::fromSpki(Decoded::base64($input->text('key')));
+        $holder = Certificate::read(Decoded::base64($input->text('authority')));
+        $wanted = $asked();
+        $issued = Authority::of($holder, $key)->issue($wanted, $certified);
+        \assert($issued->key()->equals($certified), 'the certificate is issued for the key');
+        new Check([$holder], new DateTimeImmutable('@' . $issued->notBefore()))->verify([$issued]);
+
+        return self::signed($issued, $holder->key());
+    }
+
+    /**
+     * What `x509/names/` answers: the names the certificate is made out to, each its kind and its
+     * value.
+     *
+     * @return list<array{string, mixed}>
+     */
+    private static function names(Input $input): array
+    {
+        return array_map(
+            static fn(AlternativeName $name): array => [$name->kind()->value, match ($name->kind()) {
+                NameKind::Directory => self::attributes($name->name() ?? self::none()),
+                NameKind::Other => [$name->oid(), bin2hex($name->octets() ?? self::none())],
+                NameKind::Address, NameKind::X400, NameKind::EdiParty => bin2hex($name->octets() ?? self::none()),
+                default => $name->text(),
+            }],
+            Certificate::read(Decoded::base64($input->text('der')))->alternativeNames(),
+        );
+    }
+
+    /** The private key the part `name` of a case is, as a JWK. */
+    private static function key(Input $input, string $name): PrivateKey
+    {
+        return Jwk::read(json_encode($input->any($name), JSON_THROW_ON_ERROR))->private()
+            ?? throw new RuntimeException('a key that signs a certificate is private');
+    }
+
+    /**
+     * What a case of `x509/make/` or `x509/issue/` asks for, once it is asked.
+     *
+     * @return Closure(): SelfSigned
+     */
+    private static function asked(Input $input): Closure
+    {
         // Every part is read before any is asked, so a refusal leaves nothing of the case unread.
         $names = array_map(
             static fn(Input $written): array => $written->has('dns')
@@ -151,29 +227,36 @@ final class X509Answers
         $dates = $input->has('not_before') ? [$input->number('not_before'), $input->number('not_after')] : null;
         $purposes = $input->has('purposes') ? array_map(Purpose::from(...), $input->texts('purposes')) : null;
         $algorithm = $input->has('algorithm') ? KeyAnswers::algorithm($input->text('algorithm')) : null;
-        $key = Jwk::read(json_encode($input->any('key'), JSON_THROW_ON_ERROR))->private()
-            ?? throw new RuntimeException('a key that makes a certificate is private');
 
-        $asked = SelfSigned::of(array_map(
-            static fn(array $named): Named => $named[0] !== null
-                ? Named::dns($named[0])
-                : Named::address($named[1] ?? ''),
-            $names,
-        ));
-        if ($common !== null) {
-            $asked = $asked->withCommonName($common);
-        }
-        if ($dates !== null) {
-            $asked = $asked->holding(...$dates);
-        }
-        if ($purposes !== null) {
-            $asked = $asked->forPurposes($purposes);
-        }
-        if ($algorithm !== null) {
-            $asked = $asked->signedUnder($algorithm);
-        }
-        $made = $asked->sign($key);
-        \assert($made->key()->equals($key->public()), 'the certificate is made for the key');
+        return static function () use ($names, $common, $dates, $purposes, $algorithm): SelfSigned {
+            $asked = SelfSigned::of(array_map(
+                static fn(array $named): Named => $named[0] !== null
+                    ? Named::dns($named[0])
+                    : Named::address($named[1] ?? ''),
+                $names,
+            ));
+            if ($common !== null) {
+                $asked = $asked->withCommonName($common);
+            }
+            if ($dates !== null) {
+                $asked = $asked->holding(...$dates);
+            }
+            if ($purposes !== null) {
+                $asked = $asked->forPurposes($purposes);
+            }
+
+            return $algorithm !== null ? $asked->signedUnder($algorithm) : $asked;
+        };
+    }
+
+    /**
+     * The signed part of `made`, and its signature where it is not drawn, which is where it is
+     * ECDSA's, once it holds by `key` over the signed part alone.
+     *
+     * @return array{signed: string, signature: ?string}
+     */
+    private static function signed(Certificate $made, PublicKey $key): array
+    {
         \assert(Certificate::read($made->der())->der() === $made->der(), 'it reads back as it was made');
         [$sequence, $bits] = [Tag::fromByte(0x30) ?? self::none(), Tag::fromByte(0x03) ?? self::none()];
         $whole = new DerReader(Der::whole($made->der(), $sequence) ?? self::none());
@@ -181,17 +264,15 @@ final class X509Answers
         $algorithm = $whole->element($sequence);
         \assert($algorithm !== null, 'the algorithm follows the signed part');
         $written = Der::bits($whole->element($bits) ?? self::none()) ?? self::none();
-        $under = $made->signedWith($made->key()) ?? self::none();
+        $under = $made->signedWith($key) ?? self::none();
         $curve = $key->kind()->curve();
         $signature = $curve === null ? $written : $curve->signatureFromDer($written) ?? self::none();
-        \assert(Verifier::verify($under, $made->key(), $signed, $signature), 'its signature holds');
-        \assert(!Verifier::verify($under, $made->key(), 'another message', $signature), 'and over it alone');
+        \assert(Verifier::verify($under, $key, $signed, $signature), 'its signature holds');
+        \assert(!Verifier::verify($under, $key, 'another message', $signature), 'and over it alone');
 
         return [
             'signed' => base64_encode($signed),
-            'signature' => $key->kind() === KeyKind::EcP256 || $key->kind() === KeyKind::EcP384
-                ? null
-                : base64_encode($written),
+            'signature' => $curve === null ? base64_encode($written) : null,
         ];
     }
 

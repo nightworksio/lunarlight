@@ -9,7 +9,9 @@ use DateTimeImmutable;
 use Error;
 use Exception;
 use Lunarlight\Crypto\Algorithm;
+use Lunarlight\Crypto\AlternativeName;
 use Lunarlight\Crypto\Attribute;
+use Lunarlight\Crypto\Authority;
 use Lunarlight\Crypto\BasicConstraints;
 use Lunarlight\Crypto\Certificate;
 use Lunarlight\Crypto\ChainError;
@@ -20,6 +22,7 @@ use Lunarlight\Crypto\CryptoError;
 use Lunarlight\Crypto\Curve;
 use Lunarlight\Crypto\Extension;
 use Lunarlight\Crypto\Failure;
+use Lunarlight\Crypto\Jwk;
 use Lunarlight\Crypto\Jws;
 use Lunarlight\Crypto\JwsError;
 use Lunarlight\Crypto\JwsReason;
@@ -27,7 +30,9 @@ use Lunarlight\Crypto\KeyKind;
 use Lunarlight\Crypto\MadeError;
 use Lunarlight\Crypto\MadeReason;
 use Lunarlight\Crypto\Name;
+use Lunarlight\Crypto\NameConstraints;
 use Lunarlight\Crypto\Named;
+use Lunarlight\Crypto\NameKind;
 use Lunarlight\Crypto\PrivateKey;
 use Lunarlight\Crypto\Purpose;
 use Lunarlight\Crypto\Reading;
@@ -37,7 +42,10 @@ use Lunarlight\Crypto\X509Error;
 use Lunarlight\Crypto\X509Reason;
 use Lunarlight\Problem\Code;
 use Lunarlight\Secret\Secret;
+use Lunarlight\Tests\Support\Decoded;
+use Lunarlight\Tests\Support\Files;
 use Lunarlight\Tests\Support\Tables;
+use Lunarlight\Tests\Support\Vector;
 use PHPUnit\Framework\TestCase;
 use ReflectionClass;
 use ReflectionMethod;
@@ -66,6 +74,97 @@ final class CryptoX509Test extends TestCase
             [$made['first_second'], $made['last_second'], $made['most_common_name']],
             [SelfSigned::FIRST_SECOND, SelfSigned::LAST_SECOND, SelfSigned::MOST_COMMON_NAME],
         );
+        self::assertSame(Tables::of('crypto')['X509_MOST_NAMES'], Certificate::MOST_NAMES);
+    }
+
+    public function testTheNamesOfACertificateAreReadEachByItsKind(): void
+    {
+        $names = [];
+        foreach (self::named() as $path) {
+            foreach (self::namesOf($path) as $name) {
+                $names[$name->kind()->value] ??= $name;
+            }
+        }
+        $holds = array_map(static fn(AlternativeName $name): array => [
+            $name->text() !== null,
+            $name->octets() !== null,
+            $name->name() !== null,
+            $name->oid() !== null,
+        ], $names);
+        ksort($holds);
+        self::assertSame([
+            'address' => [false, true, false, false],
+            'directory' => [false, false, true, false],
+            'dns' => [true, false, false, false],
+            'edi_party' => [false, true, false, false],
+            'email' => [true, false, false, false],
+            'other' => [false, true, false, true],
+            'registered' => [true, false, false, false],
+            'uri' => [true, false, false, false],
+            'x400' => [false, true, false, false],
+        ], $holds);
+
+        $made = SelfSigned::of([Named::dns('db.internal'), Named::address("\xC0\x00\x02\x01")])->sign(self::key());
+        $borne = $made->alternativeNames();
+        self::assertCount(2, $borne);
+        [$dns, $address] = $borne;
+        self::assertSame([NameKind::Dns, 'db.internal'], [$dns->kind(), $dns->text()]);
+        self::assertSame([NameKind::Address, "\xC0\x00\x02\x01"], [$address->kind(), $address->octets()]);
+        self::assertSame(['kind' => 'dns', 'text' => 'db.internal'], $dns->__debugInfo());
+        self::assertSame(['kind' => 'address', 'text' => null], $address->__debugInfo());
+        self::assertNull($made->nameConstraints());
+    }
+
+    public function testAnAuthorityIssuesWithinItsNameConstraintsAlone(): void
+    {
+        [$holder, $key] = self::authority();
+        $authority = Authority::of($holder, $key);
+        $certified = PrivateKey::drawn(KeyKind::EcP256)->public();
+        $issued = $authority->issue(SelfSigned::of([Named::dns('db.example.org')]), $certified);
+
+        self::assertTrue($issued->key()->equals($certified));
+        self::assertSame($holder->subject()->der(), $issued->issuer()->der());
+        new Check([$holder], new DateTimeImmutable('@' . $issued->notBefore()))->verify([$issued]);
+
+        $constraints = $holder->nameConstraints() ?? self::fail('the authority is constrained');
+        $constraints->permits($issued);
+        $stray = SelfSigned::of([Named::dns('db.example.net')]);
+        $outside = self::thrown(static fn() => $constraints->permits($stray->sign(self::key())));
+        self::assertInstanceOf(ChainError::class, $outside);
+        self::assertSame(ChainReason::OutsideConstraints, $outside->reason);
+
+        $refused = self::thrown(static fn(): mixed => $authority->issue($stray, $certified));
+        self::assertInstanceOf(MadeError::class, $refused);
+        self::assertSame([MadeReason::OutsideConstraints, 'outside_constraints'], [$refused->reason, $refused->kind()]);
+        $unpaired = Authority::of($holder, self::key());
+        $wrong = self::thrown(static fn(): mixed => $unpaired->issue($stray, $certified));
+        self::assertInstanceOf(MadeError::class, $wrong);
+        self::assertSame(MadeReason::Unpaired, $wrong->reason);
+        $own = $stray->sign(self::key());
+        $none = self::thrown(static fn(): mixed => Authority::of($own, self::key()));
+        self::assertInstanceOf(MadeError::class, $none);
+        self::assertSame(MadeReason::NotAnAuthority, $none->reason);
+
+        $named = Authority::of($holder, PrivateKey::ed25519(new Secret(self::SEED, 'CA_KEY')));
+        self::assertSame(['name' => 'CA_KEY', 'key' => '[REDACTED:CA_KEY]'], $named->__debugInfo());
+    }
+
+    public function testNamesThatAreNotReadAreHeldToNoConstraints(): void
+    {
+        [$holder] = self::authority();
+        $constraints = $holder->nameConstraints() ?? self::fail('the authority is constrained');
+        $unread = null;
+        foreach (self::named() as $path) {
+            $certificate = self::certificateOf($path);
+            $refused = self::refusal(static fn(): mixed => $certificate->alternativeNames());
+            if ($refused instanceof X509Error && $refused->reason === X509Reason::UnreadableName) {
+                $unread = $certificate;
+            }
+        }
+        $certificate = $unread ?? self::fail('a vector holds names that are not read');
+        $refused = self::thrown(static fn() => $constraints->permits($certificate));
+        self::assertInstanceOf(ChainError::class, $refused);
+        self::assertSame(ChainReason::UncomparedName, $refused->reason);
     }
 
     public function testACertificateMadeIsReadBackPartByPart(): void
@@ -284,6 +383,9 @@ final class CryptoX509Test extends TestCase
             BasicConstraints::class => $read->basicConstraints(),
             Named::class => Named::dns('db.internal'),
             SelfSigned::class => $made,
+            Authority::class => Authority::of(...self::authority()),
+            AlternativeName::class => $read->alternativeNames()[0] ?? null,
+            NameConstraints::class => self::authority()[0]->nameConstraints(),
             X509Error::class => self::thrown(static fn(): mixed => Certificate::read('')),
             ChainError::class => self::thrown(static fn() => new Check([])->verify([])),
             MadeError::class => self::thrown(static fn(): mixed => SelfSigned::of([])),
@@ -316,6 +418,63 @@ final class CryptoX509Test extends TestCase
         } catch (Exception $refused) {
             self::assertSame("Serialization of 'Lunarlight\\Crypto\\Check' is not allowed", $refused->getMessage());
         }
+    }
+
+    /**
+     * An authority whose name constraints permit `example.org`, and its key, of a vector.
+     *
+     * @return array{Certificate, PrivateKey}
+     */
+    private static function authority(): array
+    {
+        $path = Files::repository('vectors/crypto/x509/issue/ed25519-within-its-constraints.json');
+        $input = Vector::read($path)->input;
+        $key = Jwk::read(json_encode($input->any('authority_key'), JSON_THROW_ON_ERROR))->private();
+
+        return [
+            Certificate::read(Decoded::base64($input->text('authority'))),
+            $key ?? self::fail('the key of an authority is private'),
+        ];
+    }
+
+    /** @return list<string> the paths of the vectors of the names a certificate bears */
+    private static function named(): array
+    {
+        $paths = glob(Files::repository('vectors/crypto/x509/names/*.json'));
+
+        return $paths === false ? self::fail('the vectors are there') : $paths;
+    }
+
+    /** The certificate the vector at `path` holds. */
+    private static function certificateOf(string $path): Certificate
+    {
+        return Certificate::read(Decoded::base64(Vector::read($path)->input->text('der')));
+    }
+
+    /**
+     * The names of the certificate the vector at `path` holds, none where they are not read.
+     *
+     * @return list<AlternativeName>
+     */
+    private static function namesOf(string $path): array
+    {
+        try {
+            return self::certificateOf($path)->alternativeNames();
+        } catch (X509Error) {
+            return [];
+        }
+    }
+
+    /** @param Closure(): mixed $call */
+    private static function refusal(Closure $call): ?Throwable
+    {
+        try {
+            $call();
+        } catch (Throwable $thrown) {
+            return $thrown;
+        }
+
+        return null;
     }
 
     /** The Ed25519 key of {@see self::SEED}. */

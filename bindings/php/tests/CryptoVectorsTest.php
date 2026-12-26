@@ -29,6 +29,7 @@ use Lunarlight\Crypto\PemError;
 use Lunarlight\Crypto\Sealing;
 use Lunarlight\Crypto\SharedKey;
 use Lunarlight\Crypto\Subscription;
+use Lunarlight\Crypto\UnbundleError;
 use Lunarlight\Crypto\VapidError;
 use Lunarlight\Crypto\X509Error;
 use Lunarlight\Secret\Secret;
@@ -99,12 +100,12 @@ final class CryptoVectorsTest extends VectorsTestCase
                 self::of($case, X509Answers::KINDS) => X509Answers::answer($case, $input),
                 self::of($case, VapidAnswers::KINDS) => VapidAnswers::answer($case, $input),
                 self::of($case, PasswordAnswers::KINDS) => PasswordAnswers::answer($case, $input),
-                self::of($case, Pkcs12Answers::KINDS) => Pkcs12Answers::answer($input),
+                self::of($case, Pkcs12Answers::KINDS) => Pkcs12Answers::answer($case, $input),
                 default => throw new RuntimeException("no kind of case {$case}"),
             }];
         } catch (
             KeyError|CryptoError|DrawError|PemError|JwsError|X509Error
-            |ChainError|MadeError|VapidError|PasswordError|BundleError $refused
+            |ChainError|MadeError|VapidError|PasswordError|BundleError|UnbundleError $refused
         ) {
             return ['error' => $refused->kind()];
         }

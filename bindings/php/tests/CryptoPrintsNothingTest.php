@@ -7,8 +7,11 @@ namespace Lunarlight\Native\Tests;
 use Closure;
 use Lunarlight\Crypto;
 use Lunarlight\Secret\Secret;
+use Lunarlight\Tests\Support\Decoded;
+use Lunarlight\Tests\Support\Files;
 use Lunarlight\Tests\Support\Handed;
 use Lunarlight\Tests\Support\Printing;
+use Lunarlight\Tests\Support\Vector;
 use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\TestCase;
 use Random\Randomizer;
@@ -215,6 +218,24 @@ final class CryptoPrintsNothingTest extends TestCase
                 static fn(): object => Crypto\SelfSigned::of([Crypto\Named::dns('db.internal')]),
                 self::SHOWN,
             ],
+            Crypto\AlternativeName::class => [
+                static fn(): object => self::certificate()->alternativeNames()[0]
+                    ?? throw new RuntimeException('a certificate made here has a name'),
+                self::SHOWN,
+            ],
+            Crypto\NameConstraints::class => [
+                static fn(): object => self::authority()->nameConstraints()
+                    ?? throw new RuntimeException('the authority constrains names'),
+                self::SHOWN,
+            ],
+            // An authority holds its private key.
+            Crypto\Authority::class => [
+                static fn(): object => Crypto\Authority::of(
+                    self::authority(),
+                    Crypto\PrivateKey::ed25519(new Secret(self::key(), 'SIGNING_KEY')),
+                ),
+                self::SHOWN,
+            ],
             Crypto\X509Error::class => [
                 static fn(): object => Printing::thrown(static fn(): mixed => Crypto\Certificate::read(self::SECRET)),
                 self::SHOWN,
@@ -240,6 +261,31 @@ final class CryptoPrintsNothingTest extends TestCase
                 self::SHOWN,
             ],
             Crypto\Pkcs12::class => [null, self::SHOWN],
+            // An unbundling holds the password too, and what is read the key.
+            Crypto\Unbundling::class => [
+                static fn(): object => Crypto\Unbundling::of(new Secret(self::SECRET, 'BUNDLE_PASSWORD')),
+                self::SHOWN,
+            ],
+            Crypto\Unbundled::class => [
+                static fn(): object => Crypto\Pkcs12::unbundled(
+                    Crypto\Pkcs12::bundled(
+                        self::certificate(),
+                        Crypto\PrivateKey::ed25519(new Secret(self::key(), 'SIGNING_KEY')),
+                        Crypto\Bundling::of(new Secret(self::SECRET)),
+                    ),
+                    Crypto\Unbundling::of(new Secret(self::SECRET)),
+                ),
+                self::SHOWN,
+            ],
+            Crypto\UnbundleError::class => [
+                static fn(): object => Printing::thrown(
+                    static fn(): mixed => Crypto\Pkcs12::unbundled(
+                        new Secret(self::SECRET),
+                        Crypto\Unbundling::of(new Secret(self::SECRET)),
+                    ),
+                ),
+                self::SHOWN,
+            ],
             Crypto\BundleError::class => [
                 static fn(): object => Printing::thrown(
                     static fn(): mixed => Crypto\Pkcs12::bundled(
@@ -314,6 +360,14 @@ final class CryptoPrintsNothingTest extends TestCase
     {
         return Crypto\SelfSigned::of([Crypto\Named::dns('db.internal')])
             ->sign(Crypto\PrivateKey::ed25519(new Secret(self::key(), 'SIGNING_KEY')));
+    }
+
+    /** The certificate of an authority whose name constraints permit one domain, of a vector. */
+    private static function authority(): Crypto\Certificate
+    {
+        $path = Files::repository('vectors/crypto/x509/issue/ed25519-within-its-constraints.json');
+
+        return Crypto\Certificate::read(Decoded::base64(Vector::read($path)->input->text('authority')));
     }
 
     /** `bytes` in base64url, without padding. */
