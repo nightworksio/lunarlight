@@ -9,6 +9,7 @@ import { type Answer, type Fields, type Places, fields, list, optional, text } f
 interface Redactor {
     text(text: string): string;
     taken(text: string): string;
+    scan(text: string): string;
     value(value: string): string;
     stream(longestLine?: number): {
         push(piece: Uint8Array): Uint8Array;
@@ -144,6 +145,7 @@ function redact(engines: Engines, input: Fields): unknown {
         'rules',
         'text',
         'taken',
+        'scan',
         'value',
         'nested',
         'repeated',
@@ -175,6 +177,9 @@ function redact(engines: Engines, input: Fields): unknown {
         const { text: redacted } = json(redactor.text(given)) as { text: string };
         return { text: redacted, taken: json(redactor.taken(given)) };
     }
+    if ('scan' in input) {
+        return json(redactor.scan(text(input['scan'])));
+    }
     if ('pieces' in input) {
         const stream = redactor.stream(input['longest_line'] as number | undefined);
         const encoder = new TextEncoder();
@@ -204,7 +209,8 @@ function secretOf(given: unknown): {
 
 /**
  * The rules `given`, none being what ships, as the module reads them: each value they know, and
- * each they hand, handed beside them, at the place the rules name, with its name where it has one.
+ * each they hand, and the key they draw markers with, handed beside them, at the place the rules
+ * name, with its name where it has one.
  */
 function ruled(given: unknown): [string, string[], Names] {
     const rules: Record<string, unknown> = { ...fields(given ?? {}) };
@@ -222,6 +228,10 @@ function ruled(given: unknown): [string, string[], Names] {
             names.push(undefined);
             return values.push(text(value)) - 1;
         });
+    }
+    if (rules['marker_key'] !== undefined) {
+        names.push(undefined);
+        rules['marker_key'] = values.push(text(rules['marker_key'])) - 1;
     }
     return [JSON.stringify(rules), values, names];
 }

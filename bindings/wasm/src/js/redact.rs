@@ -20,7 +20,8 @@ impl Redactor {
     ///
     /// # Errors
     ///
-    /// An `Error` of kind `marker`, `pattern`, `known` or `request`.
+    /// An `Error` of kind `marker`, `pattern`, `known`, `marker_key` or
+    /// `request`.
     #[wasm_bindgen(constructor)]
     pub fn new(rules: &str, values: Vec<String>, names: Vec<JsValue>) -> Result<Self, JsValue> {
         let secrets = held(values, names);
@@ -38,6 +39,13 @@ impl Redactor {
     #[must_use]
     pub fn taken(&self, text: &str) -> String {
         self.0.taken(text)
+    }
+
+    /// Each secret the rules find in a text, as a JSON list of
+    /// `{ "rule", "offset", "line" }`.
+    #[must_use]
+    pub fn scan(&self, text: &str) -> String {
+        self.0.scan(text)
     }
 
     /// `{ "value", "report" }`, as JSON, of the JSON `value`.
@@ -147,7 +155,7 @@ impl Learned {
     ///
     /// # Errors
     ///
-    /// An `Error` of kind `pattern` or `request`.
+    /// An `Error` of kind `pattern`, `marker_key` or `request`.
     #[wasm_bindgen(constructor)]
     pub fn new(
         rules: &str,
