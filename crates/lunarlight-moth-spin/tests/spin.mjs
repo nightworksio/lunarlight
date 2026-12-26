@@ -11,8 +11,8 @@
 // prints. It shows its host by its configuration, and nothing of the database's
 // address. With `postgres` after the directory, the database is the Postgres
 // server at the address `LUNARLIGHT_TEST_POSTGRES` holds, which the component is
-// given as its `DATABASE_URL`; otherwise it is Spin's SQLite, which both
-// instances open in the one directory.
+// given as its `DATABASE_URL`; otherwise it is named Spin's own SQLite,
+// `sqlite:default`, which both instances open in the one directory.
 import { execFileSync, spawn } from "node:child_process";
 import { createHmac, randomBytes } from "node:crypto";
 import { copyFileSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
@@ -37,9 +37,11 @@ const minted = ({ key = tokenKey, purpose = "operator", ago = 0 } = {}) => {
   return `${header}.${claims}.${signature}`;
 };
 
-// What the manifest gives the component of the Postgres server: its address, and
-// leave to reach it at its host and port, 5432 unless the address says another.
-let server = "";
+// What the manifest gives the component of its database: the address, and for the
+// Postgres server leave to reach it at its host and port, 5432 unless the address
+// says another.
+let server = `environment = { DATABASE_URL = "sqlite:default" }
+`;
 if (MODE === "postgres") {
   const address = process.env.LUNARLIGHT_TEST_POSTGRES;
   if (!address) throw new Error("LUNARLIGHT_TEST_POSTGRES is not set");

@@ -293,12 +293,16 @@ WebSocket:
   runs on, so the start, the answer and a tick are each polled until they
   are done, and one that waits for what nothing in the component wakes is
   a fault rather than a wait.
-- **Its database.** `DATABASE_URL` names a Postgres server,
-  `postgres://…`, or a SQLite database of Spin's, `sqlite:` and its
-  label; without it the database is Spin's own SQLite. A function of the
-  component's own may change what the environment said before the host
-  opens anything: how long SQLite is waited for, the certificate authority
-  of the Postgres server, and how the queues are polled.
+- **Its configuration.** The host reads no environment: `export!` names a
+  function of the component's own beside the one that builds it, whose
+  future answers the `Config` the host is opened with, as a native process
+  is handed one. It says how long SQLite is waited for, the certificate
+  authority of the Postgres server, and how the queues are polled.
+- **Its database.** `Config::from_secrets` reads `DATABASE_URL` from the
+  secrets it is handed: a Postgres server, `postgres://…`, or a SQLite
+  database of Spin's, `sqlite:` and its label. One that is not set is
+  refused, and Spin's own SQLite is named as any other, `sqlite:default`,
+  there or by the application.
 - **Scheduled jobs and queues.** Spin's cron trigger calls the component
   on the manifest's schedule, on every instance of Spin that runs it. A
   tick runs each job whose schedule fired after the instant the table
@@ -312,9 +316,8 @@ WebSocket:
 - **What it gives.** The database through `store-spin`, a queue of
   `moth-queue`'s in its table, `egress-spin`'s client, Spin's key-value
   stores through `store-spin`, the files port in a bucket of S3's over
-  that client through `files-s3`, the environment as secrets, the system's
-  clock and its random bytes, which each request's id is drawn from as
-  well.
+  that client through `files-s3`, the system's clock and its random bytes,
+  which each request's id is drawn from as well.
 - **What it answers itself.** A status alone, and a line on the standard
   error, through the application's redactor or, where there is no
   application, one of the rules that ship: `503` where the configuration

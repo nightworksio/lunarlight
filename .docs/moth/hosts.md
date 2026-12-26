@@ -156,14 +156,24 @@ request and each tick, so `export!` builds the application each time:
 
 ```rust
 use lunarlight_moth::{App, RouteError};
-use lunarlight_moth_spin::Host;
+use lunarlight_moth_spin::{Config, ConfigError, Host};
+use lunarlight_secret::EnvSecrets;
+
+async fn config() -> Result<Config, ConfigError> {
+    Config::from_secrets(&EnvSecrets::from_env()).await
+}
 
 fn app(host: &Host) -> Result<App<()>, RouteError> {
     App::new(()).log(host.log()).get("/hello", || async { "hello" })
 }
 
-lunarlight_moth_spin::export!(app);
+lunarlight_moth_spin::export!(app, config);
 ```
+
+The host reads no environment of its own. `DATABASE_URL` names the
+database, `sqlite:default` for Spin's own, and one that is not set keeps
+the component from starting. An application that names its database itself
+answers `Config::new(Backend::sqlite("default"))`.
 
 Jobs and queues run on Spin's cron trigger, which `spin.toml` binds to the
 component:

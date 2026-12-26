@@ -1,13 +1,32 @@
-//! What the host adds to an application's start: the making of its
-//! queues' table, where it has a queue; and what it runs of an application
-//! beside its requests.
+//! How a component is configured; what the host adds to its application's
+//! start, the making of its queues' table, where it has a queue; and what it
+//! runs of an application beside its requests.
 
+use std::fmt::Display;
 use std::time::Duration;
 
 use lunarlight_clock::SystemClock;
 use lunarlight_moth::{App, Runs};
 use lunarlight_moth_queue::{AppQueues as _, Consumers, SqlQueue};
 use lunarlight_store::Sql;
+
+use crate::config::Config;
+use crate::run::run;
+
+/// The configuration `configure` answers, or why there is none.
+///
+/// Spin's host answers each call before the component runs on, so what
+/// reads an environment or a secret waits for nothing; a configuration that
+/// does wait is not one.
+pub(crate) fn configured<F, D>(configure: impl FnOnce() -> F) -> Result<Config, String>
+where
+    F: Future<Output = Result<Config, D>>,
+    D: Display,
+{
+    run(configure())
+        .map_err(|stalled| stalled.to_string())?
+        .map_err(|fault| fault.to_string())
+}
 
 /// What a tick of Spin's cron trigger runs of an application: its scheduled
 /// jobs and the consumers of its queues. Spin has no workflows, so an
@@ -42,10 +61,12 @@ mod tests {
     use lunarlight_moth::Feature;
     use lunarlight_moth_queue::{Consumer, Failure, Received};
     use lunarlight_rand::Undrawn;
+    use lunarlight_secret::EnvSecrets;
     use lunarlight_store::{Answer, Statement};
     use lunarlight_store_sqlite::Sqlite;
 
     use super::*;
+    use crate::config::{Backend, ConfigError};
     use crate::testing::{Nudge, nudges};
 
     /// Whether `sqlite` holds a table of the queues.
@@ -74,6 +95,25 @@ mod tests {
         let app = laid_out(app, sends, Arc::clone(&sqlite), visibility);
         assert!(app.start(runs()).await.is_ok());
         laid(&sqlite).await
+    }
+
+    #[test]
+    fn a_component_is_configured_as_its_application_says_or_told_why_not() {
+        let named = || {
+            let mut config = Config::new(Backend::sqlite("notes"));
+            config.polling.rounds = 1;
+            std::future::ready(Ok::<_, ConfigError>(config))
+        };
+        async fn unnamed() -> Result<Config, ConfigError> {
+            Config::from_secrets(&EnvSecrets::from_vars([])).await
+        }
+        let config = configured(named).unwrap();
+        assert_eq!(config.backend, Backend::sqlite("notes"));
+        assert_eq!(config.polling.rounds, 1);
+        let refused = configured(unnamed).unwrap_err();
+        assert!(refused.contains("DATABASE_URL"), "{refused}");
+        let waits = std::future::pending::<Result<Config, ConfigError>>;
+        assert!(configured(waits).unwrap_err().contains("waited"));
     }
 
     /// A part of an application that no tick of Spin's runs.
