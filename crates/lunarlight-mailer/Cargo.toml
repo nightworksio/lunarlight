@@ -12,7 +12,7 @@ publish.workspace = true
 [features]
 # Every error explains itself as a `lunarlight_problem::Problem`. Off by
 # default, so that taking this crate never brings in the error model.
-problem = ["dep:lunarlight-problem", "lunarlight-pace/problem"]
+problem = ["dep:lunarlight-problem", "lunarlight-pace/problem", "lunarlight-settings/problem"]
 
 [dependencies]
 # The instant a message is dated.
@@ -37,6 +37,8 @@ lunarlight-problem = { workspace = true, optional = true }
 lunarlight-rand.workspace = true
 # A link held so that nothing prints it.
 lunarlight-secret.workspace = true
+# The reader a program asks its settings of, a mailer's among them.
+lunarlight-settings.workspace = true
 # The port an SMTP server is dialed through, and the rule its host is
 # held to.
 lunarlight-socket.workspace = true

@@ -60,9 +60,10 @@ assert_eq!(http.finish(), Ok(()));
   not answer.
 - `Ways`: a mailer set up by its program's environment. The program
   names what it can send through, a server, a provider's API or either,
-  and `MAIL_THROUGH` which of them it does. Every variable that is
-  missing or wrong is told at once in a `SettingsError`, each a
-  `Fault` of its name and never of its value.
+  and `MAIL_THROUGH` which of them it does. Each variable is asked of the
+  `Reader` of `lunarlight-settings` that reads the program's others, so
+  every one that is missing or wrong is told in one error, by its name
+  and never by its value.
 - `Template`: what a mail says, written once, with `LINK_MARK`
   where a link goes, which is written escaped into its HTML part.
 - `MailError`: why a mailer was not made or a mail not sent, its

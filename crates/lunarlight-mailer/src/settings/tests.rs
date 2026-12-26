@@ -1,19 +1,32 @@
 use std::sync::Arc;
 
 use lunarlight_http::Method;
+use lunarlight_secret::EnvSecrets;
+use lunarlight_settings::{Error, FaultKind};
 use lunarlight_socket::Dial;
-use lunarlight_testkit::{FakeRandom, FakeTimer, ScriptedDialer, ScriptedHttp};
+use lunarlight_testkit::{FakeClock, FakeRandom, FakeTimer, ScriptedDialer, ScriptedHttp, pairs};
 
 use super::*;
 use crate::error::MailErrorKind;
 use crate::testing::{FROM, answer, clock, mail, run};
 
 /// An environment of `variables`.
-fn set<'v>(variables: &'v [(&'v str, &'v str)]) -> impl Fn(&str) -> Option<String> + 'v {
-    move |name: &str| {
-        let found = variables.iter().find(|(set, _)| *set == name);
-        found.map(|(_, value)| (*value).to_owned())
-    }
+fn set(variables: &[(&str, &str)]) -> EnvSecrets {
+    EnvSecrets::from_vars(pairs(variables))
+}
+
+/// The mailer `ways` makes of an environment of `variables`, or every
+/// variable it cannot use.
+fn mailer(
+    ways: Ways,
+    variables: &[(&str, &str)],
+    clock: FakeClock,
+) -> Result<Mailer<AnyTransport, FakeClock, FakeRandom>, Error> {
+    let secrets = set(variables);
+    let mut from = Reader::new(&secrets);
+    let random = FakeRandom::of([0xab; 16]);
+    let mailer = run(ways.mailer(&mut from, clock, random));
+    from.finish(|| mailer)
 }
 
 /// A program that sends through a provider alone, which no test that takes it
@@ -31,22 +44,26 @@ fn servers() -> Ways {
 
 /// Each variable of `variables` that `ways` cannot use, as it is told.
 fn faults(ways: Ways, variables: &[(&str, &str)]) -> Vec<String> {
-    let random = FakeRandom::of([0xab; 16]);
-    let refused = ways.mailer(set(variables), clock(), random).err();
-    let refused = refused.map(|error| error.faults().to_vec());
-    refused.iter().flatten().map(Fault::to_string).collect()
+    let refused = mailer(ways, variables, clock()).err();
+    told(refused.as_ref())
+}
+
+/// Each fault of `error`, where there is one, as it is told.
+fn told(error: Option<&Error>) -> Vec<String> {
+    let faults = error.map(Error::faults).unwrap_or_default();
+    faults.iter().map(Fault::to_string).collect()
 }
 
 /// The server an environment of `variables` names, greeted as the tests'
 /// domain, and what was wrong with it.
 fn server(variables: &[(&str, &str)]) -> (Option<Smtp>, Vec<String>) {
-    let mut settings = Settings {
-        read: set(variables),
-        faults: Vec::new(),
-    };
-    let server = settings.server(Some("notes.example"));
-    let told = settings.faults.iter().map(Fault::to_string).collect();
-    (server, told)
+    let secrets = set(variables);
+    let mut from = Reader::new(&secrets);
+    let server = run(Settings { from: &mut from }.server("notes.example"));
+    match from.finish(|| server) {
+        Ok(server) => (Some(server), Vec::new()),
+        Err(error) => (None, told(Some(&error))),
+    }
 }
 
 const NONE: [String; 0] = [];
@@ -59,9 +76,7 @@ const SMTP: &str = "smtp.notes.example";
 fn asked(url: &str, variables: &[(&str, &str)]) -> (String, String) {
     let taken = answer(200, r#"{"id":"a","MessageID":"a"}"#, None);
     let http = Arc::new(ScriptedHttp::default().answering(Method::Post, url, taken));
-    let random = FakeRandom::of([0xab; 16]);
-    let ways = Ways::api(Arc::clone(&http));
-    let mailer = ways.mailer(set(variables), clock(), random).unwrap();
+    let mailer = mailer(Ways::api(Arc::clone(&http)), variables, clock()).unwrap();
     assert!(run(mailer.send(mail())).is_ok(), "{url}");
     assert_eq!(http.finish(), Ok(()));
     let request = http.sent().remove(0);
@@ -129,8 +144,7 @@ fn an_environment_names_a_server_and_it_is_dialed() {
         ("SMTP_HOST", SMTP),
         ("SMTP_PORT", "2465"),
     ];
-    let random = FakeRandom::of([0xab; 16]);
-    let mailer = ways.mailer(set(&variables), clock, random).unwrap();
+    let mailer = mailer(ways, &variables, clock).unwrap();
     let unsent = run(mailer.send(mail())).unwrap_err();
     assert_eq!(unsent.reason(), MailErrorKind::Undelivered);
     assert_eq!(dialer.finish(), Ok(()));
@@ -178,10 +192,19 @@ fn a_server_s_every_fault_is_told_and_no_value() {
         told,
         [
             "SMTP_SECURITY is not tls, starttls or none",
-            "SMTP_HOST is not a host name, such as notes.example",
             "SMTP_PORT is not a port, from 1 to 65535",
-            "SMTP_USERNAME is missing",
+            "SMTP_HOST is not a host name, such as notes.example",
             "SMTP_PASSWORD is not text without a NUL",
+            "SMTP_USERNAME is missing",
+        ]
+    );
+    let (_, told) = server(&[("SMTP_USERNAME", "no\0tes")]);
+    assert_eq!(
+        told,
+        [
+            "SMTP_HOST is missing",
+            "SMTP_USERNAME is not text without a NUL",
+            "SMTP_PASSWORD is missing",
         ]
     );
     // A password goes over no connection in the clear.
@@ -247,9 +270,9 @@ fn every_fault_is_told_at_once_whichever_way_is_named() {
             "mailgun",
             vec![
                 format!("MAILGUN_API_KEY {key}"),
-                "MAILGUN_DOMAIN is missing".to_owned(),
                 "MAILGUN_BASE is not an https address, such as https://api.eu.mailgun.net"
                     .to_owned(),
+                "MAILGUN_DOMAIN is missing".to_owned(),
             ],
         ),
     ] {
@@ -293,18 +316,28 @@ fn a_fault_that_leaves_a_whole_mailer_is_refused_all_the_same() {
 }
 
 #[test]
-fn an_error_counts_its_faults_and_names_each() {
-    let ways = providers();
-    let variables = [("MAIL_THROUGH", "postmark"), ("MAIL_FROM", FROM)];
+fn a_mailer_is_one_more_of_the_program_s_settings() {
+    let secrets = set(&[("MAIL_THROUGH", "postmark"), ("MAIL_FROM", FROM)]);
+    let mut from = Reader::new(&secrets).given(["POSTMARK_TOKE"]);
+    let listen = run(from.needed::<String>("LISTEN"));
     let random = FakeRandom::of([0xab; 16]);
-    let error = ways.mailer(set(&variables), clock(), random).unwrap_err();
-    assert_eq!(error.kind(), "settings");
+    let mailer = run(providers().mailer(&mut from, clock(), random));
+    let first = mailer.as_ref().err().unwrap();
+    assert_eq!(
+        (first.name(), first.kind()),
+        ("POSTMARK_TOKEN", FaultKind::Missing)
+    );
+    let refused = from.finish(|| {
+        listen?;
+        mailer?;
+        Ok(())
+    });
+    let error = refused.unwrap_err();
     assert_eq!(
         error.to_string(),
-        "1 setting cannot be used: POSTMARK_TOKEN is missing"
+        "2 settings cannot be used: LISTEN is missing; \
+         POSTMARK_TOKEN is missing, though POSTMARK_TOKE is set"
     );
-    let fault = error.faults()[0];
-    assert_eq!((fault.name(), fault.expects()), ("POSTMARK_TOKEN", None));
     let refused = faults(providers(), &[("MAIL_FROM", FROM)]);
     assert_eq!(refused, ["MAIL_THROUGH is missing"]);
 }

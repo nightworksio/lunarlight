@@ -2807,6 +2807,7 @@ dependencies = [
  "lunarlight-problem",
  "lunarlight-rand",
  "lunarlight-secret",
+ "lunarlight-settings",
  "lunarlight-socket",
  "lunarlight-testkit",
  "lunarlight-xml",

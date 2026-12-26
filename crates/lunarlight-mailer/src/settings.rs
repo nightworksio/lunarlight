@@ -2,14 +2,14 @@
 //! mail, whom it is from and the credential, each a variable of its own.
 
 use std::fmt;
-use std::num::NonZeroU16;
 
 use lunarlight_clock::{Clock, Timer};
 use lunarlight_http::Http;
 use lunarlight_mail::vendors::Api;
 use lunarlight_mail::{Auth, Mailbox, Opening};
 use lunarlight_rand::Random;
-use lunarlight_secret::Secret;
+use lunarlight_secret::{Secret, Secrets};
+use lunarlight_settings::{Fault, Reader};
 use lunarlight_socket::Dialer;
 
 use crate::apis::Apis;
@@ -103,29 +103,43 @@ type OverApi = Box<dyn FnOnce(Api) -> AnyTransport + Send>;
 ///
 /// ```
 /// use lunarlight_mailer::Ways;
-/// use lunarlight_testkit::{FakeClock, FakeRandom, FakeTimer, ScriptedDialer, ScriptedHttp};
-///
-/// let set = |name: &str| match name {
-///     "MAIL_THROUGH" => Some("smtp".to_owned()),
-///     "MAIL_FROM" => Some("Notes <hello@notes.example>".to_owned()),
-///     "SMTP_PORT" => Some("mail".to_owned()),
-///     _ => None,
+/// use lunarlight_secret::EnvSecrets;
+/// use lunarlight_settings::Reader;
+/// use lunarlight_testkit::{
+///     FakeClock, FakeRandom, FakeTimer, ScriptedDialer, ScriptedHttp, answered,
 /// };
+///
+/// let set = [
+///     ("MAIL_THROUGH", "smtp"),
+///     ("MAIL_FROM", "Notes <hello@notes.example>"),
+///     ("SMTP_PORT", "mail"),
+///     ("WORKERS", "4"),
+/// ];
+/// let set = set.map(|(name, value)| (name.to_owned(), value.to_owned()));
+/// let secrets = EnvSecrets::from_vars(set);
 ///
 /// // The host hands over its client, dialer, clock, timer and random bytes.
 /// let clock = FakeClock::default();
 /// let timer = FakeTimer::new(&clock);
-/// let refused = Ways::api(ScriptedHttp::default())
-///     .or_smtp(ScriptedDialer::default(), clock.clone(), timer)
-///     .mailer(set, clock, FakeRandom::seeded(7));
+/// let ways = Ways::api(ScriptedHttp::default())
+///     .or_smtp(ScriptedDialer::default(), clock.clone(), timer);
+///
+/// // The mailer is one more of the program's settings, told of with them.
+/// let mut from = Reader::new(&secrets);
+/// let workers = answered(from.needed::<u8>("WORKERS"))?;
+/// let listen = answered(from.needed::<std::net::SocketAddr>("LISTEN"))?;
+/// let mailer = answered(ways.mailer(&mut from, clock, FakeRandom::seeded(7)))?;
+/// let refused = from.finish(|| Ok((workers?, listen?, mailer?)));
 /// assert_eq!(
 ///     refused.err().map(|error| error.to_string()).as_deref(),
 ///     Some(
-///         "2 settings cannot be used: \
-///          SMTP_HOST is missing; \
-///          SMTP_PORT is not a port, from 1 to 65535"
+///         "3 settings cannot be used: \
+///          LISTEN is missing; \
+///          SMTP_PORT is not a port, from 1 to 65535; \
+///          SMTP_HOST is missing"
 ///     )
 /// );
+/// # Ok::<(), Box<dyn std::error::Error>>(())
 /// ```
 pub struct Ways {
     smtp: Option<OverServer>,
@@ -142,13 +156,12 @@ impl fmt::Debug for Ways {
     }
 }
 
-/// A way `MAIL_THROUGH` names.
-#[derive(Clone, Copy)]
+/// A way `MAIL_THROUGH` names, with what makes a transport of it.
 enum Way {
-    Smtp,
-    Postmark,
-    Resend,
-    Mailgun,
+    Smtp(OverServer),
+    Postmark(OverApi),
+    Resend(OverApi),
+    Mailgun(OverApi),
 }
 
 impl Ways {
@@ -199,63 +212,60 @@ impl Ways {
         }
     }
 
-    /// The mailer the program's environment describes, each variable read
-    /// through `read`, which answers a variable's value where it is set:
-    /// `|name| std::env::var(name).ok()`. Its mail is dated by `clock` and
+    /// The mailer the program's settings describe, each asked of `settings`,
+    /// the reader of the program's others. Its mail is dated by `clock` and
     /// known by ids drawn from `random`.
     ///
-    /// A variable that is set to nothing is not set. Each credential is kept
-    /// as a secret of its variable's name.
+    /// Each credential stays the secret the reader answered it as, of its
+    /// variable's name.
     ///
     /// # Errors
     ///
-    /// [`SettingsError`], with every variable that is missing or wrong, each
-    /// by its name and what it has to be, and none by its value.
-    pub fn mailer<C: Clock, R: Random>(
+    /// The first [`Fault`] there is. The reader keeps every one, each by its
+    /// variable's name and what it has to be, and none by its value, and
+    /// tells them all at its [`finish`](Reader::finish).
+    pub async fn mailer<S, C, R>(
         self,
-        read: impl Fn(&str) -> Option<String>,
+        settings: &mut Reader<'_, S>,
         clock: C,
         random: R,
-    ) -> Result<Mailer<AnyTransport, C, R>, SettingsError> {
-        let mut settings = Settings {
-            read,
-            faults: Vec::new(),
-        };
+    ) -> Result<Mailer<AnyTransport, C, R>, Fault>
+    where
+        S: Secrets + ?Sized,
+        C: Clock,
+        R: Random,
+    {
+        let mut settings = Settings { from: settings };
         let through = self.through();
         let way = settings.needed(MAIL_THROUGH, through, |text| self.way(text));
-        let from = settings.needed(MAIL_FROM, MAILBOX, mailbox);
-        let reply_to = settings.optional(MAIL_REPLY_TO, MAILBOX, mailbox);
-        let domain = settings.domain(from.as_ref());
-        let transport = way.and_then(|way| match way {
-            Way::Smtp => self.smtp.zip(settings.server(domain.as_deref())).map(made),
-            Way::Postmark => self.api.zip(settings.postmark()).map(made),
-            Way::Resend => self.api.zip(settings.resend(domain.as_deref())).map(made),
-            Way::Mailgun => self.api.zip(settings.mailgun()).map(made),
-        });
-        match (from, domain, transport) {
-            (Some(from), Some(domain), Some(transport)) if settings.faults.is_empty() => {
-                let mailer = Mailer::at(from, &domain, transport, clock, random);
-                Ok(match reply_to {
-                    Some(mailbox) => mailer.reply_to(mailbox),
-                    None => mailer,
-                })
-            }
-            _ => Err(SettingsError {
-                faults: settings.faults,
-            }),
-        }
+        let way = way.await;
+        let sender = settings.needed(MAIL_FROM, MAILBOX, mailbox).await;
+        let reply_to = settings.optional(MAIL_REPLY_TO, MAILBOX, mailbox).await;
+        let domain = settings.domain(&sender).await;
+        let hello = domain.as_deref().unwrap_or(UNKNOWN);
+        let transport = match way {
+            Ok(Way::Smtp(over)) => settings.server(hello).await.map(over),
+            Ok(Way::Postmark(over)) => settings.postmark().await.map(over),
+            Ok(Way::Resend(over)) => settings.resend(hello).await.map(over),
+            Ok(Way::Mailgun(over)) => settings.mailgun().await.map(over),
+            Err(fault) => Err(fault),
+        };
+        let mailer = Mailer::at(sender?, &domain?, transport?, clock, random);
+        Ok(match reply_to? {
+            Some(mailbox) => mailer.reply_to(mailbox),
+            None => mailer,
+        })
     }
 
     /// The way `text` names, where the program can send so.
-    fn way(&self, text: &str) -> Option<Way> {
-        let (way, able) = match text {
-            "smtp" => (Way::Smtp, self.smtp.is_some()),
-            "postmark" => (Way::Postmark, self.api.is_some()),
-            "resend" => (Way::Resend, self.api.is_some()),
-            "mailgun" => (Way::Mailgun, self.api.is_some()),
-            _ => return None,
-        };
-        able.then_some(way)
+    fn way(self, text: &Secret<String>) -> Option<Way> {
+        match text.expose().as_str() {
+            "smtp" => self.smtp.map(Way::Smtp),
+            "postmark" => self.api.map(Way::Postmark),
+            "resend" => self.api.map(Way::Resend),
+            "mailgun" => self.api.map(Way::Mailgun),
+            _ => None,
+        }
     }
 
     /// What a `MAIL_THROUGH` has to be in this program.
@@ -284,102 +294,92 @@ fn over_api(http: impl Http + Send + 'static) -> OverApi {
     Box::new(move |api: Api| -> AnyTransport { Box::new(Apis::one(api, http)) })
 }
 
-/// The transport `make` makes of `service`.
-fn made<S>((make, service): (Box<dyn FnOnce(S) -> AnyTransport + Send>, S)) -> AnyTransport {
-    make(service)
-}
-
 /// The mailbox `text` writes.
-fn mailbox(text: &str) -> Option<Mailbox> {
-    Mailbox::parse(text).ok()
+fn mailbox(text: &Secret<String>) -> Option<Mailbox> {
+    Mailbox::parse(text.expose()).ok()
 }
 
-/// `text`, where a sign-in can carry it.
-fn carried(text: &str) -> Option<String> {
-    (!text.contains('\0')).then(|| text.to_owned())
-}
-
-/// The variables of an environment, read one after another, and what was
-/// wrong with each.
-struct Settings<F> {
-    read: F,
-    faults: Vec<Fault>,
-}
-
-impl<F: Fn(&str) -> Option<String>> Settings<F> {
-    /// The value of `name`, where it is set to something.
-    fn value(&self, name: &str) -> Option<String> {
-        (self.read)(name).filter(|value| !value.is_empty())
+/// The security `text` names.
+fn opening(text: &str) -> Option<Opening> {
+    match text {
+        "tls" => Some(Opening::Tls),
+        "starttls" => Some(Opening::StartTls),
+        "none" => Some(Opening::Plain),
+        _ => None,
     }
+}
 
+/// The settings of a mailer, asked one after another of the reader of a
+/// program's.
+struct Settings<'r, 's, S: ?Sized> {
+    from: &'r mut Reader<'s, S>,
+}
+
+impl<S: Secrets + ?Sized> Settings<'_, '_, S> {
     /// What `take` makes of the variable `name`, which has to be set, and is
     /// not `expects` where it makes nothing of it.
-    fn needed<T>(
+    async fn needed<T>(
         &mut self,
-        name: &'static str,
+        name: &str,
         expects: &'static str,
-        take: impl FnOnce(&str) -> Option<T>,
-    ) -> Option<T> {
-        if self.value(name).is_none() {
-            self.faults.push(Fault {
-                name,
-                expects: None,
-            });
-        }
-        self.optional(name, expects, take)
+        take: impl FnOnce(&Secret<String>) -> Option<T>,
+    ) -> Result<T, Fault> {
+        let text = self.from.needed::<Secret<String>>(name).await?;
+        take(&text).ok_or_else(|| self.from.refuse(name, expects))
     }
 
     /// The same, of a variable that need not be set.
-    fn optional<T>(
+    async fn optional<T>(
         &mut self,
-        name: &'static str,
+        name: &str,
         expects: &'static str,
-        take: impl FnOnce(&str) -> Option<T>,
-    ) -> Option<T> {
-        let taken = take(&self.value(name)?);
-        if taken.is_none() {
-            self.refuse(name, expects);
-        }
-        taken
-    }
-
-    /// Keeps that the variable `name` is not `expects`.
-    fn refuse(&mut self, name: &'static str, expects: &'static str) {
-        self.faults.push(Fault {
-            name,
-            expects: Some(expects),
-        });
+        take: impl FnOnce(&Secret<String>) -> Option<T>,
+    ) -> Result<Option<T>, Fault> {
+        let Some(text) = self.from.optional::<Secret<String>>(name).await? else {
+            return Ok(None);
+        };
+        let taken = take(&text).ok_or_else(|| self.from.refuse(name, expects));
+        taken.map(Some)
     }
 
     /// The domain ids are written at: the one that is named, or that of
-    /// whom the mail is `from`, which every address has as a host name.
-    fn domain(&mut self, from: Option<&Mailbox>) -> Option<String> {
-        if self.value(MAIL_DOMAIN).is_none() {
-            return from.map(|from| from.address().domain().to_owned());
+    /// whom the mail is from, the `sender`, which every address has as a
+    /// host name.
+    async fn domain(&mut self, sender: &Result<Mailbox, Fault>) -> Result<String, Fault> {
+        let named = self.optional(MAIL_DOMAIN, HOST, |text| {
+            let domain = text.expose().clone();
+            identifies(&domain).ok().map(|()| domain)
+        });
+        if let Some(domain) = named.await? {
+            return Ok(domain);
         }
-        self.optional(MAIL_DOMAIN, HOST, |text| {
-            identifies(text).ok().map(|()| text.to_owned())
-        })
+        let sender = sender.as_ref().map_err(Fault::clone)?;
+        Ok(sender.address().domain().to_owned())
     }
 
-    /// The SMTP server, greeted as `domain`.
-    fn server(&mut self, domain: Option<&str>) -> Option<Smtp> {
-        let opening = self
-            .optional(SMTP_SECURITY, SECURITY, |text| match text {
-                "tls" => Some(Opening::Tls),
-                "starttls" => Some(Opening::StartTls),
-                "none" => Some(Opening::Plain),
-                _ => None,
-            })
-            .unwrap_or(Opening::Tls);
-        let hello = domain.unwrap_or(UNKNOWN);
-        let server = self.needed(SMTP_HOST, HOST, |host| Smtp::new(host, opening, hello).ok());
-        let port = self
-            .optional(SMTP_PORT, PORT, |text| text.parse::<NonZeroU16>().ok())
-            .map_or(opening.port(), NonZeroU16::get);
-        let auth = self.auth(opening);
-        let server = server.and_then(|server| server.port(port).ok())?;
-        Some(match auth {
+    /// The SMTP server, greeted as `hello`.
+    async fn server(&mut self, hello: &str) -> Result<Smtp, Fault> {
+        let security = self.optional(SMTP_SECURITY, SECURITY, |text| opening(text.expose()));
+        let security = security.await;
+        // One that is wrong is a fault already, and the rest is held to what
+        // most servers have.
+        let opening = security.clone().ok().flatten().unwrap_or(Opening::Tls);
+        let port = self.optional(SMTP_PORT, PORT, |text| {
+            let port = text.expose().parse::<u16>().ok();
+            port.filter(|port| *port != 0)
+        });
+        let port = port.await;
+        let given = port.clone().ok().flatten().unwrap_or(opening.port());
+        let server = self.needed(SMTP_HOST, HOST, |host| {
+            let server = Smtp::new(host.expose(), opening, hello);
+            server.and_then(|server| server.port(given)).ok()
+        });
+        let server = server.await;
+        let auth = self.auth(opening).await;
+        security?;
+        port?;
+        let server = server?;
+        Ok(match auth? {
             Some(auth) => server.signing_in(auth),
             None => server,
         })
@@ -387,120 +387,81 @@ impl<F: Fn(&str) -> Option<String>> Settings<F> {
 
     /// Whom to sign in to the server as, over a connection opened as
     /// `opening` says, where a user name or a password is set.
-    fn auth(&mut self, opening: Opening) -> Option<Auth> {
-        if self.value(SMTP_USERNAME).is_none() && self.value(SMTP_PASSWORD).is_none() {
-            return None;
+    async fn auth(&mut self, opening: Opening) -> Result<Option<Auth>, Fault> {
+        let username = self.optional(SMTP_USERNAME, TEXT, |text| {
+            let username = text.expose().clone();
+            (!username.contains('\0')).then_some(username)
+        });
+        let username = username.await;
+        // Each is held to its own rule, whether or not the other holds.
+        let named = username.clone().ok().flatten().unwrap_or_default();
+        let auth = self.optional(SMTP_PASSWORD, TEXT, |password| {
+            Auth::plain(&named, password.clone()).ok()
+        });
+        let auth = auth.await;
+        if matches!((&username, &auth), (Ok(None), Ok(None))) {
+            return Ok(None);
         }
-        if opening == Opening::Plain {
-            self.refuse(SMTP_SECURITY, SECURED);
-        }
-        let username = self.needed(SMTP_USERNAME, TEXT, carried);
-        let password = self.needed(SMTP_PASSWORD, TEXT, carried);
-        Auth::plain(&username?, Secret::named(SMTP_PASSWORD, password?)).ok()
+        let secured = match opening {
+            Opening::Plain => Err(self.from.refuse(SMTP_SECURITY, SECURED)),
+            _ => Ok(()),
+        };
+        let username = self.beside(SMTP_USERNAME, username);
+        let auth = self.beside(SMTP_PASSWORD, auth);
+        secured?;
+        username?;
+        auth.map(Some)
+    }
+
+    /// What was `read` of the variable `name`, which is needed, as the one it
+    /// goes with is set.
+    fn beside<T>(&mut self, name: &str, read: Result<Option<T>, Fault>) -> Result<T, Fault> {
+        read?.ok_or_else(|| self.from.missing(name))
     }
 
     /// Postmark's API.
-    fn postmark(&mut self) -> Option<Api> {
-        self.needed(POSTMARK_TOKEN, KEY, |token| {
-            Api::postmark(Secret::named(POSTMARK_TOKEN, token.to_owned())).ok()
-        })
+    async fn postmark(&mut self) -> Result<Api, Fault> {
+        let api = self.needed(POSTMARK_TOKEN, KEY, |token| {
+            Api::postmark(token.clone()).ok()
+        });
+        api.await
     }
 
     /// Resend's API, which refuses a request that does not say who sends it:
-    /// `domain`.
-    fn resend(&mut self, domain: Option<&str>) -> Option<Api> {
-        self.needed(RESEND_API_KEY, KEY, |key| {
-            let api = Api::resend(Secret::named(RESEND_API_KEY, key.to_owned())).ok()?;
-            Some(api.identified(domain.unwrap_or(UNKNOWN)))
-        })
+    /// `hello`.
+    async fn resend(&mut self, hello: &str) -> Result<Api, Fault> {
+        let api = self.needed(RESEND_API_KEY, KEY, |key| Api::resend(key.clone()).ok());
+        Ok(api.await?.identified(hello))
     }
 
     /// Mailgun's API, in the region that is named.
-    fn mailgun(&mut self) -> Option<Api> {
+    async fn mailgun(&mut self) -> Result<Api, Fault> {
         let key = self.needed(MAILGUN_API_KEY, KEY, |key| {
-            let key = Secret::named(MAILGUN_API_KEY, key.to_owned());
-            Api::mailgun(UNKNOWN, &key).ok().map(|_| key)
+            Api::mailgun(UNKNOWN, key).ok().map(|_| key.clone())
         });
-        // Each is held to its own rule, whether or not the other holds.
-        let held = key.unwrap_or_else(|| Secret::new(String::new()));
+        let key = key.await;
+        // Each is held to its own rule, whether or not the others hold.
+        let held = key.clone().unwrap_or_else(|_| Secret::new(String::new()));
+        let base = self.optional(MAILGUN_BASE, BASE, |text| {
+            let base = text.expose().clone();
+            let region = Api::mailgun(UNKNOWN, &held).ok()?.at(&base);
+            region.ok().map(|_| base)
+        });
+        let base = base.await;
+        let region = base.clone().ok().flatten();
         let api = self.needed(MAILGUN_DOMAIN, HOST, |domain| {
-            Api::mailgun(domain, &held).ok()
+            let api = Api::mailgun(domain.expose(), &held).ok()?;
+            match &region {
+                Some(base) => api.at(base).ok(),
+                None => Some(api),
+            }
         });
-        let base = self.optional(MAILGUN_BASE, BASE, |base| {
-            Api::mailgun(UNKNOWN, &held).ok()?.at(base).ok()?;
-            Some(base.to_owned())
-        });
-        match base {
-            Some(base) => api?.at(&base).ok(),
-            None => api,
-        }
+        let api = api.await;
+        key?;
+        base?;
+        api
     }
 }
-
-/// A variable that cannot be used: its name and what it has to be, and never
-/// its value, which may be a credential.
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
-pub struct Fault {
-    name: &'static str,
-    expects: Option<&'static str>,
-}
-
-impl Fault {
-    /// The variable's name.
-    #[must_use]
-    pub const fn name(&self) -> &'static str {
-        self.name
-    }
-
-    /// What it has to be, as the end of "it is not", where it is wrong; none
-    /// where it is missing.
-    #[must_use]
-    pub const fn expects(&self) -> Option<&'static str> {
-        self.expects
-    }
-}
-
-impl fmt::Display for Fault {
-    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
-        match self.expects {
-            Some(expects) => write!(f, "{} is not {expects}", self.name),
-            None => write!(f, "{} is missing", self.name),
-        }
-    }
-}
-
-/// Why an environment describes no mailer: every variable that cannot be
-/// used, so that whoever sets them puts them right at once.
-#[derive(Debug, Clone, PartialEq, Eq)]
-pub struct SettingsError {
-    faults: Vec<Fault>,
-}
-
-impl SettingsError {
-    /// Its kind, in `snake_case`: `settings`, whatever is wrong with each.
-    #[must_use]
-    pub const fn kind(&self) -> &'static str {
-        "settings"
-    }
-
-    /// Each variable that cannot be used, in the order they are read.
-    #[must_use]
-    pub fn faults(&self) -> &[Fault] {
-        &self.faults
-    }
-}
-
-/// How many there are, and each in the words of its own.
-impl fmt::Display for SettingsError {
-    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
-        let many = self.faults.len();
-        let settings = if many == 1 { "setting" } else { "settings" };
-        let told: Vec<String> = self.faults.iter().map(Fault::to_string).collect();
-        write!(f, "{many} {settings} cannot be used: {}", told.join("; "))
-    }
-}
-
-impl std::error::Error for SettingsError {}
 
 #[cfg(test)]
 mod tests;
