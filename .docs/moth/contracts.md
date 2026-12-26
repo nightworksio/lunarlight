@@ -529,9 +529,14 @@ follows: `#[deprecated]` in Rust, `@deprecated` in TypeScript,
 
 A route held to an `Idempotency-Key`, as `Group::idempotent` has it, names
 that header in the document, and the `kind` of each problem a key is refused
-by. A client's function says so in its doc, and your transport adds the
-header: a new key for each request, and the same key where it sends one
-again. `diff` fails a key newly required, and one no longer asked for.
+by. `diff` fails a key newly required, and one no longer asked for.
+
+A client's function takes the key as an argument, `idempotency_key` or
+`idempotencyKey`: always, or as one you may leave out where the route's key
+is `optional`. The client never makes one up. Make one for each request with
+`IdempotencyKey`, by `random`, or in Rust by `from_random` of bytes you drew,
+and keep it: send the request again with the same key, or it is carried out
+twice.
 
 ## A document of another writer
 

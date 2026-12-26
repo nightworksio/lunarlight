@@ -233,9 +233,14 @@ client; a later one, and a route coming to be going, do not.
 asked for, as its client sends a request again and trusts it to be carried
 out once. A key that may be left out breaks none.
 
-A generated client says in a function's doc that a request names a key, and
-writes none: what it sends through adds the header, as that alone knows a
-request sent again.
+A function of a generated client takes the key as an argument of its own,
+always given where the route asks for one and left out where a request may:
+the client's `IdempotencyKey`, which holds no text a header does not carry.
+
+A client makes none up, as a request is sent again by the key it was first
+sent by. `IdempotencyKey` draws one where it is asked to, `random`, and in
+Rust, whose standard library draws nothing, writes one of bytes its caller
+drew, `from_random`.
 
 A client in Rust, TypeScript, PHP and Python takes its types from
 `codegen` and sends each operation through a transport its caller hands
