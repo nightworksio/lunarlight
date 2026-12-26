@@ -194,6 +194,11 @@
 //!   describes it, a [`RepositoryInfo`] of what the forge says of it: its id,
 //!   its page, who may see it, its topics and the rest, and what the forge
 //!   did not say left unsaid.
+//! - What an owner's repositories came to, on GitHub and Forgejo: a
+//!   [`CreateEvent`] of a branch or a tag made, a [`PackageEvent`] of a
+//!   version published, a [`RepositoryEvent`] of a repository made or
+//!   changed, and GitHub's [`InstallationRepositoriesEvent`] of an app's
+//!   installation given repositories or losing them.
 //! - A GitHub App's installation tokens: [`App`] signs the JWT the app
 //!   asserts itself with, through `lunarlight-crypto`'s
 //!   [`Signer`](lunarlight_crypto::Signer), RS256 and back-dated
@@ -369,9 +374,10 @@ pub use detail::HeadPipeline;
 pub use details::{Details, MergeMethods, MergeTrains, SquashOption};
 pub use error::{Error, Kind};
 pub use event::{
-    Delivery, Event, EventKind, EventLimits, GITHUB_PUSHED, IssueAction, IssueEvent,
-    MOST_EVENT_BYTES, MOST_PUSHED, PullAction, PullEvent, Push, PushedCommit, ReleaseAction,
-    ReleaseEvent, WorkflowRun,
+    CreateEvent, Delivery, Event, EventKind, EventLimits, GITHUB_PUSHED,
+    InstallationRepositoriesEvent, IssueAction, IssueEvent, MOST_EVENT_BYTES, MOST_PUSHED,
+    PackageEvent, PullAction, PullEvent, Push, PushedCommit, ReleaseAction, ReleaseEvent,
+    RepositoryEvent, WorkflowRun,
 };
 pub use file::{
     Change, Committed, Committing, CommittingGraphed, Ensured, Ensuring, File, FileAt,

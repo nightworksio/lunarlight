@@ -4,6 +4,7 @@ use lunarlight_forge::{Delivery, Error, Event, EventLimits, Forge, Push, Workflo
 use lunarlight_http::Headers;
 use serde_json::{Value as Json, json};
 
+use crate::app::installation;
 use crate::item::{commit, info, issue, pull, release};
 use crate::runner::Input;
 
@@ -41,6 +42,23 @@ pub(crate) fn event(input: Input) -> Result<Json, Error> {
             "repository": event.repository(), "source": info(event.source()),
             "action": event.action().name(),
             "said": event.said(), "issue": issue(event.issue()),
+        }),
+        Event::Create(event) => json!({
+            "repository": event.repository(), "source": info(event.source()),
+            "said": event.said(), "branch": event.branch(), "tag": event.tag(),
+        }),
+        Event::Package(event) => json!({
+            "source": event.source().map(info), "said": event.said(), "name": event.name(),
+            "kind": event.kind(), "version": event.version(), "url": event.url(),
+        }),
+        Event::Repository(event) => json!({
+            "repository": event.repository(), "source": info(event.source()),
+            "said": event.said(),
+        }),
+        Event::InstallationRepositories(event) => json!({
+            "installation": installation(event.installation()), "said": event.said(),
+            "added": event.added().iter().map(info).collect::<Vec<_>>(),
+            "removed": event.removed().iter().map(info).collect::<Vec<_>>(),
         }),
         _ => Json::Null,
     };

@@ -221,7 +221,14 @@
 //! - a workflow run: `{ "repository", "source", "id", "number", "attempt",
 //!   "workflow", "event", "reference", "sha", "state", "said", "url",
 //!   "title" }`;
-//! - an issue's: `{ "repository", "source", "action", "said", "issue" }`.
+//! - an issue's: `{ "repository", "source", "action", "said", "issue" }`;
+//! - a reference made: `{ "repository", "source", "said", "branch", "tag" }`;
+//! - a package's: `{ "source", "said", "name", "kind", "version", "url" }`,
+//!   `source` `null` where it is linked to no repository;
+//! - a repository's: `{ "repository", "source", "said" }`;
+//! - an installation's repositories: `{ "installation", "said", "added",
+//!   "removed" }`, `installation` written as `app/flow/…` finds one, and
+//!   each repository as a `source` is.
 //!
 //! `app/…` is a GitHub App's, in three kinds, each told by its second
 //! directory:

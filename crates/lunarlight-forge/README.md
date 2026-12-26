@@ -195,6 +195,11 @@ What is here:
   describes it, a `RepositoryInfo` of what the forge says of it: its id,
   its page, who may see it, its topics and the rest, and what the forge
   did not say left unsaid.
+- What an owner's repositories came to, on GitHub and Forgejo: a
+  `CreateEvent` of a branch or a tag made, a `PackageEvent` of a
+  version published, a `RepositoryEvent` of a repository made or
+  changed, and GitHub's `InstallationRepositoriesEvent` of an app's
+  installation given repositories or losing them.
 - A GitHub App's installation tokens: `App` signs the JWT the app
   asserts itself with, through `lunarlight-crypto`'s
   `Signer`, RS256 and back-dated
