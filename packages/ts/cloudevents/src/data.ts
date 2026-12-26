@@ -7,6 +7,12 @@ import { inspectedAs } from '@nightworksio/lunarlight-secret';
 import { CloudEventError, type Kind } from './error.ts';
 import { Limits } from './limits.ts';
 
+/**
+ * The limits of a value of JSON its own application wrote: its depth, and no length, since the
+ * application holds it already.
+ */
+const UNBOUNDED = new Limits(Number.MAX_SAFE_INTEGER);
+
 /** What an event's data is. */
 export type DataKind = 'json' | 'text' | 'bytes';
 
@@ -29,12 +35,13 @@ export class Data {
     }
 
     /**
-     * The value of JSON `text` writes, without the space around it.
+     * The value of JSON `text` writes, without the space around it. An application's own is held to
+     * the depth a reader takes and to no length, unless it gives `limits`.
      *
      * @throws {@link CloudEventError} of `data` where it is no JSON, and of `repeated`, `too_large`
      *     or `too_deep` where it names a member twice or passes `limits`
      */
-    static json(text: string, limits: Limits = new Limits()): Data {
+    static json(text: string, limits: Limits = UNBOUNDED): Data {
         try {
             return Data.of(utf8(text), parseUnique(text, limits.json()).root());
         } catch (error) {
