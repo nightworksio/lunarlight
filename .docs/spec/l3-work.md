@@ -77,6 +77,33 @@ an application, and a program takes each with no crate of Moth, as
 - Messages are claimed in the order they are due and handed over in the
   order they were sent, but two consumers handle their batches at once, so
   the table is not first in, first out.
+- **Sent with its data.** `SqlQueue::statement` is the statement that sends
+  a message, which an application runs in the transaction that saves the
+  data it belongs to, so that both are kept or neither.
+- **An outbox.** Where the queue is the host's own, `Outbox::statement`
+  writes the message to the table `lunarlight_outbox` in that transaction,
+  and a relay, `Outbox::run`, sends it from there: what an application runs
+  from a job it schedules, in at most as many batches as it says.
+- **In order about one thing.** Each message in an outbox names the thing it
+  is about, and only the first still there about a thing is claimed, so
+  those about one thing are sent in the order they were written, each once
+  the one before was taken. What waits holds up nothing about another
+  thing. In what order they are handled is their queue's, and none of the
+  queues here keeps one.
+- **Written in turn.** The order is the one the transactions committed in.
+  SQLite has one writer at a time. In Postgres a row draws its place before
+  its transaction commits, so the statement that writes a message first
+  takes `pg_advisory_xact_lock` on its queue and what it is about, held to
+  the transaction's end: two transactions about one thing wait for each
+  other, and no others do.
+- **Relays at once.** A relay claims a message for a while in one statement,
+  as a consumer does, and lets go of it once its queue took it. One that
+  stops between the two has it sent again under its id: once at least. A
+  queue that cannot be reached is asked again after a wait of five seconds,
+  doubled up to a quarter of an hour, and never given up; a message its
+  queue refuses is set aside with the queue's words, and holds up nothing.
+- What is set aside, in the table or the outbox, is read a bounded number at
+  a time, taken up again or let go of by its id.
 - Nothing prints a message. `testkit`'s `FakeSender` keeps what it is sent.
 - `vectors/queue/` holds the event a message is sent as, what is read of
   another system's, and the letter one is set aside as, byte for byte: a

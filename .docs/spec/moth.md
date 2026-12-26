@@ -583,6 +583,20 @@ is [`queue`](l3-work.md)'s, a component of the kit.
 | Cloudflare Workers | Workers Queues | retried with its wait as its delay | sent to a dead-letter queue, with its reason |
 | AWS Lambda | SQS | out of sight for its wait | sent to a dead-letter queue, with its reason |
 
+How a message is sent with the data it belongs to depends on where the
+queue is:
+
+| Host | A message and its data in one transaction |
+|------|-------------------------------------------|
+| A native process, Spin | the queue is a table of the host's database: `SqlQueue::statement`, with no relay |
+| Cloudflare Workers | `Outbox` in D1, relayed to Workers Queues by a job of the application |
+| AWS Lambda | `Outbox` only over a SQL database the application brings, relayed to SQS by a job; the host's own store, DynamoDB, has no SQL |
+| Fastly Compute | none: it has neither a queue nor SQL |
+
+A Durable Object's database is reached by its object alone, so an outbox
+in one is written and relayed there. The relay is a job the application
+lists, `app.schedule`, and no host runs one it was not given.
+
 ## Workflows
 
 `moth-workflow` keeps an application's workflows with

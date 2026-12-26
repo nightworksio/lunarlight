@@ -1,11 +1,13 @@
 //! What the unit tests share: a message of their own, a queue's name and
 //! an id, and the answer of a future made of fakes.
 
+use std::collections::VecDeque;
 use std::future::Future;
+use std::sync::Mutex;
 
 use lunarlight_json::{New, Node, Step};
 
-use crate::{Envelope, Message, MessageId, Queue, QueueName, Unfit};
+use crate::{Envelope, Message, MessageId, Outgoing, Queue, QueueName, Sender, SenderError, Unfit};
 
 /// A note with a count, which is written as an object of a string and a
 /// number.
@@ -74,6 +76,47 @@ pub(crate) fn event(id: &str, data: &str) -> String {
 /// The id `text`.
 pub(crate) fn id(text: &str) -> MessageId {
     MessageId::new(text).unwrap()
+}
+
+/// A sender that fails with each error it was made with in turn, and then
+/// keeps each message it is sent with its queue. It stands in for the
+/// testkit's own, which is a sender of the crate as a program takes it and
+/// not as its unit tests are built.
+#[derive(Default)]
+pub(crate) struct Kept {
+    fails: Mutex<VecDeque<SenderError>>,
+    sent: Mutex<Vec<(QueueName, Outgoing)>>,
+}
+
+impl Kept {
+    pub(crate) fn failing(fails: impl IntoIterator<Item = SenderError>) -> Self {
+        Self {
+            fails: Mutex::new(fails.into_iter().collect()),
+            sent: Mutex::default(),
+        }
+    }
+
+    pub(crate) fn sent(&self) -> Vec<(QueueName, Outgoing)> {
+        self.sent.lock().unwrap().clone()
+    }
+}
+
+impl Sender for Kept {
+    fn send(
+        &self,
+        queue: &QueueName,
+        messages: Vec<Outgoing>,
+    ) -> impl Future<Output = Result<(), SenderError>> + Send {
+        let failed = self.fails.lock().unwrap().pop_front();
+        std::future::ready(failed.map_or_else(
+            || {
+                let sent = messages.into_iter().map(|one| (queue.clone(), one));
+                self.sent.lock().unwrap().extend(sent);
+                Ok(())
+            },
+            Err,
+        ))
+    }
 }
 
 /// What `future`, made of fakes, answers when it is polled once.

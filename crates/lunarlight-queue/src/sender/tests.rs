@@ -1,29 +1,5 @@
-use std::sync::Mutex;
-
 use super::*;
-use crate::testing::{event, id, mail, mail_queue, note, notes, now};
-
-/// A sender that keeps what it was sent, or refuses it.
-#[derive(Default)]
-struct Kept {
-    sent: Mutex<Vec<(QueueName, Vec<Outgoing>)>>,
-    refusing: bool,
-}
-
-impl Sender for Kept {
-    fn send(
-        &self,
-        queue: &QueueName,
-        messages: Vec<Outgoing>,
-    ) -> impl Future<Output = Result<(), SenderError>> + Send {
-        std::future::ready(if self.refusing {
-            Err(SenderError::refused("the message is too large"))
-        } else {
-            self.sent.lock().unwrap().push((queue.clone(), messages));
-            Ok(())
-        })
-    }
-}
+use crate::testing::{Kept, event, id, mail, mail_queue, note, notes, now};
 
 #[test]
 fn a_queue_is_its_name_and_its_tries() {
@@ -69,10 +45,7 @@ fn a_message_no_consumer_would_read_is_refused_unsent() {
     let sender = Kept::default();
     let unsent = now(queue.send(&sender, id("n-1"), &note(&format!("{most}x"))));
     assert_eq!(unsent, Err(refused));
-    assert_eq!(
-        *sender.sent.lock().unwrap(),
-        Vec::<(QueueName, Vec<Outgoing>)>::new()
-    );
+    assert_eq!(sender.sent(), Vec::<(QueueName, Outgoing)>::new());
 }
 
 const PARENT: &str = "00-0af7651916cd43dd8448eb211c80319c-b7ad6b7169203331-01";
@@ -122,19 +95,13 @@ fn a_queue_sends_through_any_sender() {
     now(queue.send(&sender, id("n-1"), &note("hi"))).unwrap();
     let chosen: Box<dyn DynSender> = Box::new(Kept::default());
     now(queue.send(&*chosen, id("n-2"), &note("there"))).unwrap();
-    let sent = sender.sent.lock().unwrap();
-    assert_eq!(sent.len(), 1);
-    let (to, messages) = &sent[0];
-    assert_eq!(to, &mail());
-    assert_eq!(messages, &[queue.outgoing(id("n-1"), &note("hi")).unwrap()]);
+    let outgoing = queue.outgoing(id("n-1"), &note("hi")).unwrap();
+    assert_eq!(sender.sent(), [(mail(), outgoing)]);
 }
 
 #[test]
 fn a_refusal_is_the_senders() {
-    let sender = Kept {
-        refusing: true,
-        ..Kept::default()
-    };
+    let sender = Kept::failing([SenderError::refused("the message is too large")]);
     let refused = now(mail_queue().send(&sender, id("n-1"), &note("hi"))).unwrap_err();
     assert_eq!(refused.reason(), SenderErrorKind::Refused);
     assert_eq!(refused.kind(), "refused");

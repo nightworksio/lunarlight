@@ -85,20 +85,71 @@ pub(crate) fn millis(duration: Duration) -> i64 {
     i64::try_from(duration.as_millis()).map_or(EXACT_INTEGER, |millis| millis.min(EXACT_INTEGER))
 }
 
-/// The error of a row that is not what a statement asks for, which
-/// something other than this queue wrote.
-fn unlike(what: &str) -> StoreError {
-    StoreError::refused(format!("a row of lunarlight_queue is not {what}"))
+/// The table's name, as an error tells of one of its rows.
+const QUEUE: &str = "lunarlight_queue";
+
+/// The error of a row of `table` that is not what a statement asks for,
+/// which something other than this crate wrote.
+fn unlike(table: &str, what: &str) -> StoreError {
+    StoreError::refused(format!("a row of {table} is not {what}"))
 }
 
-/// The count a row holds as a try's number.
-fn attempt(attempts: i64) -> Result<u32, StoreError> {
-    u32::try_from(attempts).map_err(|_| unlike("a count of tries"))
+/// The count a row of `table` holds as a try's number.
+fn attempt(table: &str, attempts: i64) -> Result<u32, StoreError> {
+    u32::try_from(attempts).map_err(|_| unlike(table, "a count of tries"))
 }
 
-/// The id a row holds.
-fn id(text: &str) -> Result<MessageId, StoreError> {
-    MessageId::new(text).map_err(|_| unlike("a message's id"))
+/// The id a row of `table` holds.
+fn id(table: &str, text: &str) -> Result<MessageId, StoreError> {
+    MessageId::new(text).map_err(|_| unlike(table, "a message's id"))
+}
+
+/// How many rows the statement `text`, with `params` bound to it, changed.
+async fn changed<S: Sql>(sql: &S, text: String, params: Vec<Value>) -> Result<u64, StoreError> {
+    let statement = Statement::change(text, params);
+    let answers = sql.transaction(vec![statement]).await?;
+    Ok(Answer::first(answers).changed)
+}
+
+/// The letters `listed` selects from `table`, each an id, a body, a count of
+/// tries, a kind of aside and a reason, its parameters `queue` and `most`.
+async fn letters<S: Sql>(
+    sql: &S,
+    table: &str,
+    queue: &QueueName,
+    listed: String,
+    most: u32,
+) -> Result<Vec<DeadLetter>, StoreError> {
+    let params = vec![queue.as_str().into(), Value::Integer(i64::from(most))];
+    let statement = Statement::query(listed, params);
+    let answers = sql.transaction(vec![statement]).await?;
+    Answer::first(answers)
+        .rows
+        .iter()
+        .map(|row| match row.as_slice() {
+            [
+                Value::Text(text),
+                Value::Text(body),
+                Value::Integer(attempts),
+                Value::Text(kind),
+                Value::Text(reason),
+            ] => {
+                let kind =
+                    AsideKind::named(kind).ok_or_else(|| unlike(table, "a kind of aside"))?;
+                Ok(DeadLetter::new(
+                    queue.clone(),
+                    id(table, text)?,
+                    Some(body.clone()),
+                    attempt(table, *attempts)?,
+                    Aside::new(kind, reason),
+                ))
+            }
+            _ => Err(unlike(
+                table,
+                "an id, a body, a count of tries, a kind of aside and a reason",
+            )),
+        })
+        .collect()
 }
 
 /// A queue kept in the table `lunarlight_queue` of a SQL database, its
@@ -264,10 +315,14 @@ impl<S: Sql, C: Clock> SqlQueue<S, C> {
                     Value::Integer(attempts),
                     Value::Integer(sent_at),
                 ] => {
-                    let delivery = Delivery::new(id(text)?, body.clone(), attempt(*attempts)?);
+                    let delivery =
+                        Delivery::new(id(QUEUE, text)?, body.clone(), attempt(QUEUE, *attempts)?);
                     Ok((*sent_at, delivery))
                 }
-                _ => Err(unlike("an id, a body, a count of tries and an instant")),
+                _ => Err(unlike(
+                    QUEUE,
+                    "an id, a body, a count of tries and an instant",
+                )),
             })
             .collect::<Result<Vec<_>, _>>()?;
         claimed.sort_by(|(one, first), (other, second)| {
@@ -335,7 +390,7 @@ impl<S: Sql, C: Clock> SqlQueue<S, C> {
             Verdict::Aside(aside) => {
                 params.push(Value::Integer(now));
                 params.push(aside.kind().name().into());
-                params.push(aside.reason().into());
+                params.push(kept(aside.reason()));
                 format!(
                     "UPDATE lunarlight_queue SET state = 'aside', settled_at = {}, aside = {}, reason = {} WHERE {claimed}",
                     self.at(4),
@@ -344,11 +399,7 @@ impl<S: Sql, C: Clock> SqlQueue<S, C> {
                 )
             }
         };
-        let answers = self
-            .sql
-            .transaction(vec![Statement::change(written, params)])
-            .await?;
-        Ok(Answer::first(answers).changed > 0)
+        Ok(changed(&self.sql, written, params).await? > 0)
     }
 
     /// Claims a batch of each queue of `queues`, in the order of their
@@ -387,45 +438,23 @@ impl<S: Sql, C: Clock> SqlQueue<S, C> {
         Ok(polled)
     }
 
-    /// Every message of `queue` that is set aside, the first set aside
-    /// first, each with its message, its tries and its reason.
+    /// The messages of `queue` that are set aside, at most `most` of them,
+    /// the first set aside first, each with its body, its tries and its
+    /// reason. A queue may have set aside more than a program holds, so no
+    /// call reads them all: what is let go of or taken up again makes room
+    /// for the next.
     ///
     /// # Errors
     ///
     /// When the database fails, as [`StoreError`] says, or holds a row this
     /// queue did not write.
-    pub async fn aside(&self, queue: &QueueName) -> Result<Vec<DeadLetter>, StoreError> {
+    pub async fn aside(&self, queue: &QueueName, most: u32) -> Result<Vec<DeadLetter>, StoreError> {
         let listed = format!(
-            "SELECT id, body, attempts, aside, reason FROM lunarlight_queue WHERE queue = {} AND state = 'aside' ORDER BY settled_at, id",
-            self.at(1)
+            "SELECT id, body, attempts, aside, reason FROM lunarlight_queue WHERE queue = {} AND state = 'aside' ORDER BY settled_at, id LIMIT {}",
+            self.at(1),
+            self.at(2)
         );
-        let statement = Statement::query(listed, vec![queue.as_str().into()]);
-        let answers = self.sql.transaction(vec![statement]).await?;
-        Answer::first(answers)
-            .rows
-            .into_iter()
-            .map(|row| match row.as_slice() {
-                [
-                    Value::Text(text),
-                    Value::Text(body),
-                    Value::Integer(attempts),
-                    Value::Text(kind),
-                    Value::Text(reason),
-                ] => {
-                    let kind = AsideKind::named(kind).ok_or_else(|| unlike("a kind of aside"))?;
-                    Ok(DeadLetter::new(
-                        queue.clone(),
-                        id(text)?,
-                        Some(body.clone()),
-                        attempt(*attempts)?,
-                        Aside::new(kind, reason),
-                    ))
-                }
-                _ => Err(unlike(
-                    "an id, a body, a count of tries, a kind of aside and a reason",
-                )),
-            })
-            .collect()
+        letters(&self.sql, QUEUE, queue, listed, most).await
     }
 
     /// Takes the message `id` of `queue` up again where it is set aside:
@@ -447,11 +476,48 @@ impl<S: Sql, C: Clock> SqlQueue<S, C> {
             id.as_str().into(),
             Value::Integer(self.now()),
         ];
-        let answers = self
-            .sql
-            .transaction(vec![Statement::change(revived, params)])
-            .await?;
-        Ok(Answer::first(answers).changed > 0)
+        Ok(changed(&self.sql, revived, params).await? > 0)
+    }
+
+    /// Lets go of the message `id` of `queue` where it is set aside, its
+    /// work undone. Answers whether it was set aside. A message sent again
+    /// under its id is a new message.
+    ///
+    /// # Errors
+    ///
+    /// When the database fails, as [`StoreError`] says.
+    pub async fn discard(&self, queue: &QueueName, id: &MessageId) -> Result<bool, StoreError> {
+        let discarded = format!(
+            "DELETE FROM lunarlight_queue WHERE queue = {} AND id = {} AND state = 'aside'",
+            self.at(1),
+            self.at(2)
+        );
+        let params = vec![queue.as_str().into(), id.as_str().into()];
+        Ok(changed(&self.sql, discarded, params).await? > 0)
+    }
+
+    /// The statement that sends `message` to `queue`: one of the
+    /// transaction that saves the data it belongs to, so that both are kept
+    /// or neither. It is what [`Sender::send`] runs by itself.
+    #[must_use]
+    pub fn statement(&self, queue: &QueueName, message: &Outgoing) -> Statement {
+        let sent = format!(
+            "INSERT INTO lunarlight_queue (queue, id, body, state, attempts, sent_at, visible_at) VALUES ({}, {}, {}, 'waiting', 0, {}, {}) ON CONFLICT (queue, id) DO NOTHING",
+            self.at(1),
+            self.at(2),
+            self.at(3),
+            self.at(4),
+            self.at(5)
+        );
+        let now = self.now();
+        let params = vec![
+            queue.as_str().into(),
+            message.id().as_str().into(),
+            message.envelope().into(),
+            Value::Integer(now),
+            Value::Integer(Self::later(now, millis(message.delay()))),
+        ];
+        Statement::change(sent, params)
     }
 
     /// Lets go of every message of `queue` whose work was done more than
@@ -469,11 +535,7 @@ impl<S: Sql, C: Clock> SqlQueue<S, C> {
         );
         let before = self.now().saturating_sub(millis(older_than));
         let params = vec![queue.as_str().into(), Value::Integer(before)];
-        let answers = self
-            .sql
-            .transaction(vec![Statement::change(forgotten, params)])
-            .await?;
-        Ok(Answer::first(answers).changed)
+        changed(&self.sql, forgotten, params).await
     }
 }
 
@@ -485,32 +547,25 @@ impl<S: Sql, C: Clock> Sender for SqlQueue<S, C> {
         if messages.is_empty() {
             return Ok(());
         }
-        let sent = format!(
-            "INSERT INTO lunarlight_queue (queue, id, body, state, attempts, sent_at, visible_at) VALUES ({}, {}, {}, 'waiting', 0, {}, {}) ON CONFLICT (queue, id) DO NOTHING",
-            self.at(1),
-            self.at(2),
-            self.at(3),
-            self.at(4),
-            self.at(5)
-        );
-        let now = self.now();
         let statements = messages
             .iter()
-            .map(|message| {
-                let params = vec![
-                    queue.as_str().into(),
-                    message.id().as_str().into(),
-                    message.envelope().into(),
-                    Value::Integer(now),
-                    Value::Integer(Self::later(now, millis(message.delay()))),
-                ];
-                Statement::change(sent.clone(), params)
-            })
+            .map(|message| self.statement(queue, message))
             .collect();
         self.sql.transaction(statements).await?;
         Ok(())
     }
 }
+
+/// `reason` as a database keeps it: with no NUL, which Postgres takes in no
+/// text. A reason may quote whatever another service answered, and one that
+/// could not be written would have its message handled again.
+fn kept(reason: &str) -> Value {
+    reason.replace('\0', "\u{fffd}").into()
+}
+
+mod outbox;
+
+pub use outbox::{Outbox, Relayed};
 
 #[cfg(test)]
 mod tests;

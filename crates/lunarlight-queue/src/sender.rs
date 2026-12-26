@@ -96,11 +96,7 @@ impl<M: Message> Queue<M> {
     /// 128 arrays and objects, or with a member named twice.
     pub fn outgoing(&self, id: MessageId, message: &M) -> Result<Outgoing, SenderError> {
         let event = self.envelope.event(&id, &written(message));
-        Ok(Outgoing {
-            event: event.map_err(SenderError::refused)?,
-            id,
-            delay: Duration::ZERO,
-        })
+        Ok(Outgoing::of(id, event.map_err(SenderError::refused)?))
     }
 
     /// Sends `message` under `id` through `sender`, to be delivered at
@@ -151,6 +147,15 @@ impl fmt::Debug for Outgoing {
 }
 
 impl Outgoing {
+    /// The message `id`, the event `event`, to be delivered at once.
+    pub(crate) const fn of(id: MessageId, event: Event) -> Self {
+        Self {
+            id,
+            event,
+            delay: Duration::ZERO,
+        }
+    }
+
     /// The same message, carrying `context` by W3C Trace Context: the span
     /// it is sent from, so that what its handler does is a part of the
     /// trace of the request that asked for it. With none, it is as it was.

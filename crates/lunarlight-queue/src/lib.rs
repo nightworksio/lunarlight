@@ -44,6 +44,8 @@
 //!   never take one message, and is taken up again once that while is
 //!   over. The messages set aside stay in the table, with their reasons,
 //!   until they are taken up again or let go of.
+//! - [`Outbox`], messages kept in a table of the database with the data
+//!   they belong to, and sent from there to a host's own queue.
 //!
 //! ```
 //! use lunarlight_json::{New, Node, Step};
@@ -152,6 +154,18 @@
 //! would read it otherwise. A message set aside keeps its reason, and is
 //! taken up again by hand.
 //!
+//! # A message sent with its data
+//!
+//! An application that saves an order and then sends a message about it may
+//! stop in between. Where the queue is a table of the same database,
+//! [`SqlQueue::statement`] sends the message in the transaction that saves
+//! the order.
+//!
+//! Where it is the host's own, [`Outbox::statement`] writes the
+//! message to a table there, and [`Outbox::run`], which a job of the
+//! application calls, sends it on: once at least, in order about each
+//! thing, whichever of any number of relays takes it.
+//!
 //! # Hosts
 //!
 //! A host gives the queue it has: Workers Queues on Cloudflare Workers, SQS
@@ -213,5 +227,5 @@ pub use name::{MOST_ID_BYTES, MOST_NAME_BYTES, MessageId, Misnamed, MisnamedKind
 pub use once::Once;
 pub use queues::{Doubled, Queues, Unconsumed};
 pub use sender::{DynSender, Outgoing, Queue, Sender, SenderError, SenderErrorKind};
-pub use table::{NoVisibility, Polled, SqlQueue};
+pub use table::{NoVisibility, Outbox, Polled, Relayed, SqlQueue};
 pub use tries::{Aside, AsideKind, Tries, Verdict};

@@ -15,8 +15,10 @@ const DONE: &str = "UPDATE lunarlight_queue SET state = 'done', body = '', settl
 const AGAIN: &str = "UPDATE lunarlight_queue SET visible_at = ?4 WHERE queue = ?1 AND id = ?2 AND attempts = ?3 AND state = 'waiting'";
 const ASIDE: &str = "UPDATE lunarlight_queue SET state = 'aside', settled_at = ?4, aside = ?5, reason = ?6 WHERE queue = ?1 AND id = ?2 AND attempts = ?3 AND state = 'waiting'";
 const SENT: &str = "INSERT INTO lunarlight_queue (queue, id, body, state, attempts, sent_at, visible_at) VALUES (?1, ?2, ?3, 'waiting', 0, ?4, ?5) ON CONFLICT (queue, id) DO NOTHING";
-const LISTED: &str = "SELECT id, body, attempts, aside, reason FROM lunarlight_queue WHERE queue = ?1 AND state = 'aside' ORDER BY settled_at, id";
+const LISTED: &str = "SELECT id, body, attempts, aside, reason FROM lunarlight_queue WHERE queue = ?1 AND state = 'aside' ORDER BY settled_at, id LIMIT ?2";
 const REVIVED: &str = "UPDATE lunarlight_queue SET state = 'waiting', attempts = 0, visible_at = ?3, settled_at = NULL, aside = NULL, reason = NULL WHERE queue = ?1 AND id = ?2 AND state = 'aside'";
+const DISCARDED: &str =
+    "DELETE FROM lunarlight_queue WHERE queue = ?1 AND id = ?2 AND state = 'aside'";
 const FORGOTTEN: &str =
     "DELETE FROM lunarlight_queue WHERE queue = ?1 AND state = 'done' AND settled_at < ?2";
 
@@ -138,7 +140,7 @@ fn a_verdict_is_written_where_the_claim_still_holds() {
         after: Duration::from_secs(30),
     };
     assert_eq!(now(table.settle(&mail(), &delivery, &again)), Ok(true));
-    let aside = Verdict::Aside(Aside::new(AsideKind::Spent, "down"));
+    let aside = Verdict::Aside(Aside::new(AsideKind::Spent, "do\0wn"));
     assert_eq!(now(table.settle(&mail(), &delivery, &aside)), Ok(false));
     assert_eq!(
         sql.sent(),
@@ -156,7 +158,7 @@ fn a_verdict_is_written_where_the_claim_still_holds() {
                 with(vec![
                     Value::Integer(1_000_000),
                     "spent".into(),
-                    "down".into()
+                    "do\u{fffd}wn".into()
                 ])
             )],
         ]
@@ -234,7 +236,7 @@ fn the_messages_set_aside_are_listed_with_their_reasons() {
         "its last try, 5 of 5, failed: down".into(),
     ]];
     let sql = ScriptedSql::new(Dialect::Sqlite).answering([(LISTED, Answer::rows(rows))]);
-    let letters = now(queue(&sql).aside(&mail())).unwrap();
+    let letters = now(queue(&sql).aside(&mail(), 7)).unwrap();
     let aside = Aside::new(AsideKind::Spent, "its last try, 5 of 5, failed: down");
     assert_eq!(
         letters,
@@ -248,7 +250,10 @@ fn the_messages_set_aside_are_listed_with_their_reasons() {
     );
     assert_eq!(
         sql.sent(),
-        [vec![Statement::query(LISTED, vec!["mail".into()])]]
+        [vec![Statement::query(
+            LISTED,
+            vec!["mail".into(), Value::Integer(7)]
+        )]]
     );
     sql.finish().unwrap();
 }
@@ -257,7 +262,7 @@ fn the_messages_set_aside_are_listed_with_their_reasons() {
 fn a_row_set_aside_the_queue_did_not_write_is_refused() {
     let listed = |rows| {
         let sql = ScriptedSql::new(Dialect::Sqlite).answering([(LISTED, Answer::rows(rows))]);
-        let reason = now(queue(&sql).aside(&mail()))
+        let reason = now(queue(&sql).aside(&mail(), 7))
             .unwrap_err()
             .reason()
             .to_owned();
@@ -301,6 +306,32 @@ fn a_message_set_aside_is_taken_up_again_from_its_first_try() {
     assert_eq!(now(table.revive(&mail(), &id("n-2"))), Ok(false));
     let params = vec!["mail".into(), "n-1".into(), Value::Integer(1_000_000)];
     assert_eq!(sql.sent()[0], [Statement::change(REVIVED, params)]);
+    sql.finish().unwrap();
+}
+
+#[test]
+fn a_message_set_aside_is_let_go_of_by_its_id() {
+    let sql = ScriptedSql::new(Dialect::Sqlite)
+        .answering([(DISCARDED, Answer::changed(1))])
+        .answering([(DISCARDED, Answer::changed(0))]);
+    let table = queue(&sql);
+    assert_eq!(now(table.discard(&mail(), &id("n-1"))), Ok(true));
+    assert_eq!(now(table.discard(&mail(), &id("n-2"))), Ok(false));
+    let params = vec!["mail".into(), "n-1".into()];
+    assert_eq!(sql.sent()[0], [Statement::change(DISCARDED, params)]);
+    sql.finish().unwrap();
+}
+
+#[test]
+fn a_message_is_one_statement_of_another_transaction() {
+    let sql = ScriptedSql::new(Dialect::Sqlite).answering([(SENT, Answer::changed(1))]);
+    let outgoing = mail_queue()
+        .outgoing(id("n-1"), &note("a"))
+        .unwrap()
+        .after(Duration::from_secs(5));
+    let statement = queue(&sql).statement(&mail(), &outgoing);
+    now(queue(&sql).send(&mail(), vec![outgoing])).unwrap();
+    assert_eq!(sql.sent(), [vec![statement]]);
     sql.finish().unwrap();
 }
 

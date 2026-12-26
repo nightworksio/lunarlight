@@ -12,10 +12,11 @@ mod table {
     use lunarlight_backoff::Backoff;
     use lunarlight_json::{New, Node, Step};
     use lunarlight_queue::{
-        AsideKind, Consumer, Delivery, Envelope, Failure, Message, MessageId, Polled, Queue,
-        QueueName, Queues, Received, Sender, SqlQueue, Tries, Unfit, Verdict,
+        AsideKind, Consumer, DeadLetter, Delivery, Envelope, Failure, Message, MessageId, Polled,
+        Queue, QueueName, Queues, Received, Sender, SqlQueue, Tries, Unfit, Verdict,
     };
     use lunarlight_rand::Undrawn;
+    use lunarlight_store::{Sql as _, Statement, Value};
     use lunarlight_store_sqlite::Sqlite;
     use lunarlight_testkit::FakeClock;
 
@@ -244,7 +245,7 @@ mod table {
         assert_eq!(queue.poll(&queues).await.unwrap(), Polled::default());
         assert_eq!(handled(&log), BTreeMap::from([("m-1".to_owned(), 3)]));
 
-        let letters = queue.aside(&jobs()).await.unwrap();
+        let letters = queue.aside(&jobs(), 10).await.unwrap();
         let [letter] = letters.as_slice() else {
             panic!("not one letter: {letters:?}");
         };
@@ -261,11 +262,55 @@ mod table {
         assert!(queue.revive(&jobs(), &id("m-1")).await.unwrap());
         assert!(!queue.revive(&jobs(), &id("m-1")).await.unwrap());
         assert_eq!(
-            queue.aside(&jobs()).await.unwrap(),
-            Vec::<lunarlight_queue::DeadLetter>::new()
+            queue.aside(&jobs(), 10).await.unwrap(),
+            Vec::<DeadLetter>::new()
         );
         assert_eq!(queue.poll(&queues).await.unwrap(), polled(0, 1, 0));
         assert_eq!(handled(&log), BTreeMap::from([("m-1".to_owned(), 4)]));
+    }
+
+    #[tokio::test]
+    async fn messages_set_aside_are_read_a_few_at_a_time_and_let_go_of() {
+        let sqlite = Sqlite::in_memory().unwrap();
+        let queue = table(&sqlite, &FakeClock::default());
+        queue.lay_out().await.unwrap();
+        let queues = consuming(&Log::default(), Tries::ONCE, down);
+        send(&queue, &[("a", 1), ("b", 2), ("c", 3)]).await;
+        assert_eq!(queue.poll(&queues).await.unwrap(), polled(0, 0, 3));
+        let ids = |letters: Vec<DeadLetter>| -> Vec<String> {
+            letters.iter().map(|one| one.id().to_string()).collect()
+        };
+        assert_eq!(ids(queue.aside(&jobs(), 2).await.unwrap()), ["a", "b"]);
+        assert!(queue.discard(&jobs(), &id("a")).await.unwrap());
+        assert!(!queue.discard(&jobs(), &id("a")).await.unwrap());
+        assert_eq!(ids(queue.aside(&jobs(), 2).await.unwrap()), ["b", "c"]);
+        // Its id is new again, and a message that waits is not let go of.
+        send(&queue, &[("a", 1)]).await;
+        assert!(!queue.discard(&jobs(), &id("a")).await.unwrap());
+        assert_eq!(queue.poll(&queues).await.unwrap(), polled(0, 0, 1));
+    }
+
+    #[tokio::test]
+    async fn a_message_is_sent_with_its_data_or_not_at_all() {
+        let sqlite = Sqlite::in_memory().unwrap();
+        let queue = table(&sqlite, &FakeClock::default());
+        queue.lay_out().await.unwrap();
+        let made = "CREATE TABLE orders (id INTEGER PRIMARY KEY)";
+        let made = Statement::change(made, Vec::new());
+        sqlite.transaction(vec![made]).await.unwrap();
+        let place = |order: i64, message: &str| {
+            let outgoing = Queue::new(jobs(), job()).outgoing(id(message), &Job { n: 1 });
+            let insert = "INSERT INTO orders (id) VALUES (?1)";
+            vec![
+                queue.statement(&jobs(), &outgoing.unwrap()),
+                Statement::change(insert, vec![Value::Integer(order)]),
+            ]
+        };
+        sqlite.transaction(place(1, "a")).await.unwrap();
+        // The order is there already, so neither it nor its message is kept.
+        sqlite.transaction(place(1, "b")).await.unwrap_err();
+        let claimed = queue.claim(&jobs()).await.unwrap();
+        assert_eq!(claimed, [Delivery::new(id("a"), sent("a", 1), 1)]);
     }
 
     #[tokio::test]
@@ -312,7 +357,7 @@ mod table {
         clock.advance(Duration::from_secs(10));
         assert_eq!(queue.poll(&queues).await.unwrap(), polled(0, 0, 1));
         assert_eq!(handled(&log), BTreeMap::new());
-        let letters = queue.aside(&jobs()).await.unwrap();
+        let letters = queue.aside(&jobs(), 10).await.unwrap();
         assert_eq!(letters.len(), 1);
         assert_eq!(letters[0].attempts(), 2);
         assert_eq!(letters[0].aside().kind(), AsideKind::Lapsed);
@@ -377,7 +422,7 @@ mod table {
         queue.send(&jobs(), vec![empty]).await.unwrap();
         assert_eq!(queue.poll(&queues).await.unwrap(), polled(0, 0, 1));
         assert_eq!(handled(&log), BTreeMap::new());
-        let letters = queue.aside(&jobs()).await.unwrap();
+        let letters = queue.aside(&jobs(), 10).await.unwrap();
         assert_eq!(letters[0].aside().kind(), AsideKind::Unreadable);
         let body = letters[0].body().unwrap();
         assert!(body.ends_with(r#""data":{}}"#), "{body}");
