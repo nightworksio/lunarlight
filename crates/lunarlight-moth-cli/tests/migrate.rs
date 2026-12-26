@@ -387,7 +387,10 @@ mod migrate {
     #[tokio::test]
     async fn a_record_that_cannot_be_read_fails_the_status_and_the_repair() {
         let sqlite = sqlite();
-        let foreign = Statement::change("CREATE TABLE moth_migrations (history TEXT)", Vec::new());
+        let foreign = Statement::change(
+            "CREATE TABLE lunarlight_sql_migrations (history TEXT)",
+            Vec::new(),
+        );
         sqlite.transaction(vec![foreign]).await.unwrap();
         let status = run(cli(&sqlite, vec![app_list()]), &["migrate", "status"]).await;
         assert_eq!(status.code(), 1);
@@ -395,7 +398,7 @@ mod migrate {
         let unread = "error app: the record of the migrations, or their lease, could not be read or written: ";
         assert!(status.err().starts_with(unread), "{}", status.err());
         assert!(
-            status.err().contains("FROM moth_migrations"),
+            status.err().contains("FROM lunarlight_sql_migrations"),
             "{}",
             status.err()
         );
@@ -408,7 +411,9 @@ mod migrate {
         assert_eq!(repaired.out(), "");
         assert!(repaired.err().starts_with(unread), "{}", repaired.err());
         assert!(
-            repaired.err().contains("DELETE FROM moth_migrations"),
+            repaired
+                .err()
+                .contains("DELETE FROM lunarlight_sql_migrations"),
             "{}",
             repaired.err()
         );

@@ -91,7 +91,7 @@ over every database a host has one for, and builds no query of its own.
   kind: `0` for `NULL`; `1` and an integer's eight bytes, the highest
   first; `2` or `3`, a length in four bytes, the highest first, and the
   bytes of a text or of bytes. Its tag is the HMAC-SHA256, under the
-  application's key, of `lunarlight-moth-sql.cursor.v1`, a zero byte,
+  application's key, of `lunarlight-sql.cursor.v1`, a zero byte,
   the length of the query's name in eight bytes, the name, and the
   values. The cursor is the values and the tag in base64url without
   padding. One longer than 1024 characters is `long`, read or made; one
@@ -123,8 +123,8 @@ over every database a host has one for, and builds no query of its own.
   the database, by a step the application gives before its migrations,
   which a start and a command each run first. Each
   migration runs in a
-  transaction of its own with its row in `moth_migrations`, written
-  first, so none runs twice. No migration runs where one that ran was
+  transaction of its own with its row in `lunarlight_sql_migrations`,
+  written first, so none runs twice. No migration runs where one that ran was
   changed, which is refused by its name; where one ran that the program
   does not list; where one that has not run is below one that has,
   unless the runner is told to run such a one, which then runs with the

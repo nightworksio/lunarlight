@@ -44,13 +44,21 @@ async fn a_record_that_cannot_be_made_read_or_written_stops_the_run() {
     let away = StoreError::unavailable("the connection broke");
     for (on, ddl, kind) in [
         (
-            "CREATE TABLE IF NOT EXISTS moth_migrations",
+            "CREATE TABLE IF NOT EXISTS lunarlight_sql_migrations",
             Ddl::Transactional,
             "layout",
         ),
         ("SELECT version, name", Ddl::Transactional, "unreached"),
-        ("INSERT INTO moth_migrations", Ddl::Kept, "unreached"),
-        ("INSERT INTO moth_migrations", Ddl::Transactional, "failed"),
+        (
+            "INSERT INTO lunarlight_sql_migrations",
+            Ddl::Kept,
+            "unreached",
+        ),
+        (
+            "INSERT INTO lunarlight_sql_migrations",
+            Ddl::Transactional,
+            "failed",
+        ),
     ] {
         let (sqlite, timer) = (database().await, Passing::default());
         let failing = Failing {
@@ -68,7 +76,7 @@ async fn a_record_that_cannot_be_made_read_or_written_stops_the_run() {
     runner.run(&list(&[NOTES, BROKEN])).await.unwrap_err();
     let failing = Failing {
         sqlite: &sqlite,
-        on: "UPDATE moth_migrations",
+        on: "UPDATE lunarlight_sql_migrations",
     };
     let repairer = migrator(&failing, &sqlite, &timer, "web-1");
     assert_eq!(
@@ -82,7 +90,7 @@ async fn a_record_that_cannot_be_made_read_or_written_stops_the_run() {
     );
     let failing = Failing {
         sqlite: &sqlite,
-        on: "CREATE TABLE IF NOT EXISTS moth_migrations",
+        on: "CREATE TABLE IF NOT EXISTS lunarlight_sql_migrations",
     };
     // The table is made, so the layout is not asked for again.
     let repairer = migrator(&failing, &sqlite, &timer, "web-1");
@@ -95,7 +103,7 @@ async fn a_record_that_cannot_be_made_read_or_written_stops_the_run() {
     let (fresh, timer) = (database().await, Passing::default());
     let failing = Failing {
         sqlite: &fresh,
-        on: "CREATE TABLE IF NOT EXISTS moth_migrations",
+        on: "CREATE TABLE IF NOT EXISTS lunarlight_sql_migrations",
     };
     let repairer = migrator(&failing, &fresh, &timer, "web-1");
     assert_eq!(
@@ -126,9 +134,11 @@ impl Sql for Meddling<'_> {
         &self,
         statements: Vec<Statement>,
     ) -> impl Future<Output = Result<Vec<Answer>, StoreError>> + Send {
-        let migrates = statements
-            .iter()
-            .any(|statement| statement.sql.starts_with("INSERT INTO moth_migrations"));
+        let migrates = statements.iter().any(|statement| {
+            statement
+                .sql
+                .starts_with("INSERT INTO lunarlight_sql_migrations")
+        });
         async move {
             let answers = self.sqlite.transaction(statements).await;
             if migrates && !self.meddled.swap(true, Ordering::SeqCst) {
@@ -337,9 +347,11 @@ impl Sql for Beaten<'_> {
         &self,
         statements: Vec<Statement>,
     ) -> impl Future<Output = Result<Vec<Answer>, StoreError>> + Send {
-        let records = statements
-            .first()
-            .is_some_and(|statement| statement.sql.starts_with("INSERT INTO moth_migrations"));
+        let records = statements.first().is_some_and(|statement| {
+            statement
+                .sql
+                .starts_with("INSERT INTO lunarlight_sql_migrations")
+        });
         async move {
             if records && !self.raced.swap(true, Ordering::SeqCst) {
                 let mut theirs = statements.clone();
@@ -429,9 +441,11 @@ impl Sql for Unanswered<'_> {
         &self,
         statements: Vec<Statement>,
     ) -> impl Future<Output = Result<Vec<Answer>, StoreError>> + Send {
-        let records = statements
-            .first()
-            .is_some_and(|statement| statement.sql.starts_with("INSERT INTO moth_migrations"));
+        let records = statements.first().is_some_and(|statement| {
+            statement
+                .sql
+                .starts_with("INSERT INTO lunarlight_sql_migrations")
+        });
         async move {
             let answer = self.sqlite.transaction(statements).await;
             if records {
