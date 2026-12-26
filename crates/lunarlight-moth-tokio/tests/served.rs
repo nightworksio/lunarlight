@@ -22,7 +22,7 @@ mod served {
     use lunarlight_http::{HostName, Listening};
     use lunarlight_json::{New, Node, Step};
     use lunarlight_moth::doctor::{Check, Finding};
-    use lunarlight_moth::{App, Body, Fails, Health, Limits, Line, Peer, RateLimits};
+    use lunarlight_moth::{App, Body, Fails, Feature, Health, Limits, Line, Peer, RateLimits};
     use lunarlight_moth_auth::{AppAuth, Bearer, Bearers};
     use lunarlight_moth_otel::{Metered as _, Metering, Scraped as _, Temporality};
     use lunarlight_moth_queue::{
@@ -459,6 +459,34 @@ mod served {
             panic!("the start failed");
         };
         assert_eq!(failed.step(), Some("the queues' table"));
+    }
+
+    /// The workflows of an application, left to a host that has some.
+    struct Kept;
+
+    impl Feature for Kept {
+        fn work(&self) -> Option<&'static str> {
+            Some("its workflows")
+        }
+    }
+
+    #[tokio::test]
+    async fn an_application_that_leaves_its_workflows_to_this_host_is_not_started() {
+        let (host, _) = opened(Backend::Memory).await;
+        let (done, _) = mpsc::unbounded_channel();
+        let app = consuming(done).keep(Kept);
+        let listener = TcpListener::bind("127.0.0.1:0").await.unwrap();
+        let refused = host
+            .serve_on(app, listener, std::future::pending())
+            .await
+            .unwrap_err();
+        let HostError::Start(failed) = refused else {
+            panic!("the application is not started");
+        };
+        assert_eq!(
+            failed.to_string(),
+            "the application keeps what its host does not run: its workflows"
+        );
     }
 
     /// A scheduled job's wait runs beside the connections and stops with them;

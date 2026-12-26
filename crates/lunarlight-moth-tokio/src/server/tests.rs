@@ -52,5 +52,10 @@ async fn an_application_that_consumes_a_queue_is_refused_before_it_starts() {
         .unwrap();
     let listener = TcpListener::bind("127.0.0.1:0").await.unwrap();
     let serving = Server::new().serve_on(app, listener, std::future::pending());
-    assert_eq!(serving.await.unwrap_err().kind(), "unqueued");
+    let refused = serving.await.unwrap_err();
+    assert_eq!(refused.kind(), "start");
+    assert_eq!(
+        std::error::Error::source(&refused).unwrap().to_string(),
+        "the application keeps what its host does not run: the consumers of its queues"
+    );
 }
