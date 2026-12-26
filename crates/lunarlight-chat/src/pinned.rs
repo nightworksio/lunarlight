@@ -162,7 +162,7 @@ impl Target {
                 at(root, "threads")?
                     .children()
                     .filter(|thread| text_at(thread, "parent_id") == Some(place.as_str()))
-                    .filter(|thread| text_at(thread, "owner_id") == Some(account.id()))
+                    .filter(|thread| account.is(text_at(thread, "owner_id")))
                     .filter_map(|thread| Found::pinned_post(&thread))
                     .collect(),
             )
