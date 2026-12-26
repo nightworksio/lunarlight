@@ -82,3 +82,49 @@ async fn a_listing_whose_forge_does_not_answer_a_value_is_refused_whole() {
     assert_eq!(refused.failed(), FailedKind::Unavailable);
     assert_eq!(kv.listing(&[]).await.unwrap().pairs.len(), 1);
 }
+
+#[tokio::test]
+async fn a_part_longer_than_a_file_s_name_is_kept_and_listed_apart_from_what_it_begins_with() {
+    for (forge, lag) in [
+        (Forge::GitHub, 0),
+        // The branch answers as it was before any of the writes.
+        (Forge::GitHub, 4),
+        (Forge::GitLab, 0),
+        (Forge::Forgejo, 0),
+    ] {
+        let repository = repository(forge, 100);
+        let model = Model::new(&repository);
+        let kv = store(&model, repository);
+        model.lagging(lag);
+        let (short, long) = ("a".repeat(254), "a".repeat(700));
+        let below = |part: &str| vec![part.to_owned(), "x".to_owned()];
+        for key in [at(&short), at(&long), below(&short), below(&long)] {
+            let made = kv.set_if(&key, b"1".to_vec(), None).await.unwrap();
+            assert!(made.is_some(), "{forge:?}");
+            assert_eq!(kv.get(&key).await.unwrap().unwrap().value, b"1");
+        }
+        for part in [&short, &long] {
+            let keys = kv.keys(&at(part)).await.unwrap();
+            assert_eq!(keys, [below(part)], "{forge:?} {}", part.len());
+        }
+        assert_eq!(kv.list(&[]).await.unwrap().len(), 4, "{forge:?}");
+        assert_eq!(model.strays(), Vec::<String>::new(), "{forge:?}");
+    }
+}
+
+#[tokio::test]
+async fn a_listing_below_a_key_forgets_nothing_of_the_key_itself() {
+    let repository = repository(Forge::GitHub, 100);
+    let model = Model::new(&repository);
+    let made = store(&model, repository.clone())
+        .set_if(&at("a"), b"1".to_vec(), None)
+        .await
+        .unwrap();
+    let kv = store(&model, repository);
+    let replaced = kv.set_if(&at("a"), b"2".to_vec(), made).await.unwrap();
+    assert!(replaced.is_some());
+    model.lagging(1);
+    assert_eq!(kv.list(&at("a")).await.unwrap(), Vec::new());
+    // The branch still answers the file as it was before the write.
+    assert_eq!(kv.get(&at("a")).await.unwrap().unwrap().value, b"2");
+}

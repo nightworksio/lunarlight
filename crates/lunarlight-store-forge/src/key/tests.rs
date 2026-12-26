@@ -21,32 +21,57 @@ fn a_key_is_a_path_and_read_back_from_it() {
 
 #[test]
 fn a_directory_is_of_the_parts_given() {
-    assert_eq!(directory("", &[]).unwrap(), "");
-    assert_eq!(directory("s", &[]).unwrap(), "s");
-    assert_eq!(directory("", &["a".to_owned()]).unwrap(), "_a");
+    assert_eq!(directory("", &[]), "");
+    assert_eq!(directory("s", &[]), "s");
+    assert_eq!(directory("", &["a".to_owned()]), "_a");
     assert_eq!(
-        directory("s", &["a".to_owned(), "B".to_owned()]).unwrap(),
+        directory("s", &["a".to_owned(), "B".to_owned()]),
         "s/_a/_%42"
     );
 }
 
 #[test]
-fn a_key_of_no_part_or_too_long_a_part_is_refused() {
+fn a_part_longer_than_a_name_goes_on_in_a_directory_below() {
+    let a = |many: usize| "a".repeat(many);
+    for (part, written) in [
+        (a(254), format!("_{}", a(254))),
+        (a(255), format!("_{}/-a", a(254))),
+        (a(508), format!("_{}/-{}", a(254), a(254))),
+        (a(509), format!("_{}/-{}/-a", a(254), a(254))),
+        // No escaped byte is in two names.
+        ("/".repeat(84), format!("_{}", "%2F".repeat(84))),
+        ("/".repeat(85), format!("_{}/-%2F", "%2F".repeat(84))),
+        (a(252) + "/", format!("_{}/-%2F", a(252))),
+        (a(251) + "/", format!("_{}%2F", a(251))),
+        // What it goes on with may itself start with `-` or `_`.
+        (a(254) + "-_", format!("_{}/--_", a(254))),
+    ] {
+        assert_eq!(directory("", std::slice::from_ref(&part)), written);
+        let key = vec!["x".to_owned(), part, "y".to_owned()];
+        let path = path("s", &key).unwrap();
+        assert_eq!(path, format!("s/_x/{written}/_y/value"));
+        assert_eq!(key_of("s", &path), Some(key));
+    }
+}
+
+#[test]
+fn a_key_of_no_part_or_of_too_long_a_path_is_refused() {
     let refused = path("", &[]).unwrap_err();
     assert_eq!(refused.reason(), "a key has at least one part");
-    let longest = "a".repeat(254);
-    assert_eq!(
-        path("", std::slice::from_ref(&longest)).unwrap().len(),
-        255 + 6
-    );
+    // Sixteen names of 4026 bytes and what stands between them, and the 39
+    // of a mark's name and the `/` before it.
+    let longest = "a".repeat(4026);
+    let held = path("", std::slice::from_ref(&longest)).unwrap();
+    assert_eq!(held.len(), 4057 + 6);
+    assert_eq!(mark(&held, &"0".repeat(32)).len(), 4096);
     let refused = path("", &[format!("{longest}a")]).unwrap_err();
     assert!(
-        refused.reason().contains("255 bytes"),
+        refused.reason().contains("4096 bytes"),
         "{}",
         refused.reason()
     );
-    assert!(directory("", &["/".repeat(85)]).is_err());
-    assert!(directory("", &["/".repeat(84)]).is_ok());
+    assert_eq!(refused.failed(), lunarlight_store::FailedKind::Refused);
+    assert!(path("s", &[longest]).is_err());
 }
 
 #[test]
@@ -65,6 +90,9 @@ fn a_file_another_wrote_is_no_key() {
         ("", "_%0G/value"),
         ("", "_%FF/value"),
         ("", "_a.b/value"),
+        ("", "-a/value"),
+        ("", "_a/-b/value"),
+        ("", "_a/b/value"),
         ("s", "_a/value"),
         ("s", "st/_a/value"),
         ("s", "s/value"),

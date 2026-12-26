@@ -504,7 +504,7 @@ async fn a_key_no_path_holds_is_refused_before_anything_is_asked() {
     let repository = repository(Forge::GitHub, 100);
     let model = Model::new(&repository);
     let kv = store(&model, repository);
-    let long = vec!["x".repeat(255)];
+    let long = vec!["x".repeat(4096)];
     for refused in [
         kv.get(&[]).await.unwrap_err(),
         kv.get(&long).await.unwrap_err(),

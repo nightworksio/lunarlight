@@ -10,7 +10,7 @@ const DRAWN: usize = 16;
 
 /// How many bytes a stamp is written in: two hexadecimal digits for each it
 /// was drawn from.
-const WRITTEN: usize = DRAWN * 2;
+pub(crate) const STAMP: usize = DRAWN * 2;
 
 /// A stamp no earlier write drew, written in lower-case hexadecimal.
 ///
@@ -39,8 +39,8 @@ pub(crate) fn foreign() -> StoreError {
 /// As [`foreign`] where the file is not one this store wrote: what another
 /// wrote at a key's path is refused, not taken for a value.
 pub(crate) fn read(mut content: Vec<u8>) -> Result<Stamped, StoreError> {
-    let stamped = content.get(..=WRITTEN).is_some_and(|head| {
-        let (stamp, line) = head.split_at(WRITTEN);
+    let stamped = content.get(..=STAMP).is_some_and(|head| {
+        let (stamp, line) = head.split_at(STAMP);
         line == b"\n"
             && stamp
                 .iter()
@@ -49,8 +49,8 @@ pub(crate) fn read(mut content: Vec<u8>) -> Result<Stamped, StoreError> {
     if !stamped {
         return Err(foreign());
     }
-    let value = content.split_off(WRITTEN.saturating_add(1));
-    content.truncate(WRITTEN);
+    let value = content.split_off(STAMP.saturating_add(1));
+    content.truncate(STAMP);
     let stamp = String::from_utf8(content).map_err(StoreError::refused)?;
     Ok(Stamped {
         value,
