@@ -7,7 +7,7 @@ use std::fmt::Display;
 use http::Request;
 use lunarlight_clock::SystemClock;
 use lunarlight_http::Boxed;
-use lunarlight_moth::{App, Level, Line, Taken, Then, Unread, Unserved};
+use lunarlight_moth::{App, Level, Line, Taken, Then, Unread, Unserved, note_panics};
 use wasip2::exports::http::incoming_handler::{IncomingRequest, ResponseOutparam};
 use wasip2::http::types::{Fields, IncomingBody, OutgoingBody, OutgoingResponse};
 use wasip2::io::streams::StreamError;
@@ -26,6 +26,11 @@ use crate::start::{configured, runs};
 /// it takes in one call.
 const WRITTEN: usize = 4096;
 
+/// Writes `line`, which says a panic, before the instance traps with it.
+fn panicked(line: &Line) {
+    notes::write(std::io::stderr(), std::slice::from_ref(line));
+}
+
 /// The application `build` makes over its host, started, or why there is
 /// none, with what was noted of it in `notes`.
 ///
@@ -42,6 +47,8 @@ where
     F: Future<Output = Result<Config, D>>,
     D: Display,
 {
+    // The application's own redactor takes this over once it started.
+    note_panics(panicked);
     let host = match configured(configure) {
         Ok(config) => Host::open(config),
         Err(fault) => {
@@ -59,7 +66,10 @@ where
         }
     };
     match run(app.start(runs())) {
-        Ok(Ok(app)) => Ok((host, app)),
+        Ok(Ok(app)) => {
+            app.note_panics(panicked);
+            Ok((host, app))
+        }
         Ok(Err(fault)) => {
             let line = format!("{}: {fault}", Unserved::Unstarted);
             notes.push(shipped(Level::Error, &line));

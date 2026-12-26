@@ -57,9 +57,16 @@ work the application does once it has answered, through
 `lunarlight_moth::App::afterwards`, as all that is held: the instance
 ends when the entry returns, so nothing is kept for the next.
 
-For the same reason it holds no connection: no stream of events is
-written after the answer, as nothing in the instance is left to publish
-to it, and `wasi:http` upgrades no request to a WebSocket.
+A panic traps, as WebAssembly unwinds nothing: the instance ends, the
+application answers nothing, and Spin answers the request `500` with a
+body of its own. What the panic said is a line on the standard error
+first, through the application's redactor, unless it is
+`App::keeping_panic_hook`. Every other request has an instance of its
+own, and is not touched.
+
+As an instance ends with its request, it holds no connection: no stream
+of events is written after the answer, as nothing in the instance is left
+to publish to it, and `wasi:http` upgrades no request to a WebSocket.
 
 The function `export!` is handed answers an `App<C>`, which holds
 none, so an application with a route of `App::events` or `App::socket`,

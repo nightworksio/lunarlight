@@ -23,7 +23,7 @@ pub(crate) fn shipped(level: Level, text: &str) -> Line {
 /// lost, as there is nowhere else to say so.
 pub(crate) fn write(mut out: impl Write, lines: &[Line]) {
     for line in lines {
-        writeln!(out, "{line}").ok();
+        line.write_to(&mut out);
     }
 }
 
