@@ -2,17 +2,12 @@
 
 import { byteLength } from '@nightworksio/lunarlight-bytes';
 import {
-    type Document,
-    type JsonError,
-    type Node,
+    Document,
     NewValue,
+    type Node,
     RPC_FAILURES,
-    type RpcFailure,
-    type RpcId,
     RpcInvalid,
     type RpcRequest,
-    number,
-    parseUnique,
     rpcBatch,
     rpcCall,
     rpcReply,
@@ -28,44 +23,27 @@ import {
     INITIALIZE,
     INITIALIZED,
     PING,
-    PROGRESS,
     PROMPTS_CHANGED,
-    PROMPTS_GET,
-    PROMPTS_LIST,
     RESOURCES_CHANGED,
-    RESOURCES_LIST,
-    RESOURCES_READ,
-    TEMPLATES_LIST,
-    TOOLS_CALL,
     TOOLS_CHANGED,
-    TOOLS_LIST,
 } from './method.ts';
 import { member, objectOf, saidOf } from './read.ts';
 import { Refusal, failureOf, invalidParams } from './refusal.ts';
-import { LATEST, type Revision, batches, negotiate } from './revision.ts';
+import { GREETED, type Revision, batches, negotiate, stateless } from './revision.ts';
 import type { Server } from './server.ts';
 import {
     type Ask,
     type Called,
     type Wanted,
     paramsOf,
-    prompt,
-    resource,
     resulted,
-    tool,
+    shownOf,
+    wantedOf,
 } from './session/calls.ts';
-import {
-    greeting,
-    offersPrompts,
-    offersResources,
-    offersTools,
-    prompts,
-    resources,
-    templates,
-    tools,
-} from './session/lists.ts';
+import { greeting } from './session/lists.ts';
 import { type Mark, keyOf, markOf, usable } from './session/mark.ts';
-import { type Members, said } from './written.ts';
+import { Report, failed, replied, unrequested } from './session/replied.ts';
+import { readBy, sought } from './session/sought.ts';
 import { zipped } from './wire.ts';
 
 export type { Ask };
@@ -152,16 +130,8 @@ export class Asked {
      * are.
      */
     toJSON(): Readonly<Record<string, string | number | boolean>> {
-        const ask = this.#ask;
-        const head = { kind: this.kind, ticket: this.ticket, wantsProgress: this.wantsProgress };
-        switch (ask.kind) {
-            case 'tool':
-                return { ...head, tool: ask.name, argumentsBytes: byteLength(ask.arguments) };
-            case 'resource':
-                return { ...head, uriBytes: byteLength(ask.uri) };
-            default:
-                return { ...head, prompt: ask.name, arguments: ask.arguments.length };
-        }
+        const { kind, ticket, wantsProgress } = this;
+        return { kind, ticket, wantsProgress, ...shownOf(this.#ask) };
     }
 }
 
@@ -191,10 +161,8 @@ interface Pending {
     readonly ticket: number;
     readonly id: Mark;
     readonly wanted: Wanted;
-    /** The mark the client wants its progress reported by. */
-    readonly tag: Mark | undefined;
-    /** The last progress reported, which the next is above: below every number before the first. */
-    last: number;
+    /** How far it has come, and whether the client is told. */
+    readonly report: Report;
     /** The batch its reply is written in, where it came in one. */
     readonly batch: Batch | undefined;
 }
@@ -204,23 +172,6 @@ interface Question {
     readonly pending: Pending;
     readonly ask: Ask;
 }
-
-/** A list a client asks for a page of: whether the server offers it, and how a page is written. */
-interface Listed {
-    readonly offers: (server: Server) => boolean;
-    readonly written: (server: Server, revision: Revision, params: Node | undefined) => string;
-}
-
-/** Each method that lists, with the kind of thing a server offers for it to be one of its own. */
-const LISTED: ReadonlyMap<string, Listed> = new Map([
-    [TOOLS_LIST, { offers: offersTools, written: tools }],
-    [RESOURCES_LIST, { offers: offersResources, written: resources }],
-    [TEMPLATES_LIST, { offers: offersResources, written: templates }],
-    [PROMPTS_LIST, { offers: offersPrompts, written: prompts }],
-]);
-
-/** The refusals of `json` that say a text is JSON, and too much of it or said twice. */
-const NO_REQUEST: ReadonlySet<string> = new Set(['too_large', 'too_deep', 'repeated']);
 
 /**
  * The messages of one client, read one at a time.
@@ -232,7 +183,7 @@ const NO_REQUEST: ReadonlySet<string> = new Set(['too_large', 'too_deep', 'repea
  */
 export class Session {
     #phase: Phase = 'new';
-    #revision: Revision = LATEST;
+    #revision: Revision = GREETED;
     /** The number of the next ticket or batch. */
     #next = 1;
     readonly #pending: Pending[] = [];
@@ -240,10 +191,12 @@ export class Session {
     /**
      * A session taken up where another process left it: in `phase`, and speaking `revision`. It
      * holds none of the requests the other held.
+     *
+     * A session never speaks a revision that has none, so one of those is taken as `GREETED`.
      */
     static resumed(revision: Revision, phase: Phase): Session {
         const session = new Session();
-        session.#revision = revision;
+        session.#revision = stateless(revision) ? GREETED : revision;
         session.#phase = phase;
         return session;
     }
@@ -253,7 +206,10 @@ export class Session {
         return this.#phase;
     }
 
-    /** The revision it speaks: the one settled on once it was greeted, and the newest before. */
+    /**
+     * The revision it speaks: the one settled on once it was greeted, and before, the newest
+     * that has sessions.
+     */
     revision(): Revision {
         return this.#revision;
     }
@@ -272,16 +228,9 @@ export class Session {
      * protocol names for it, and the session goes on.
      */
     receive(server: Server, message: string): Step[] {
-        const limits = server.limits();
-        let document: Document;
-        try {
-            document = parseUnique(message, limits.json());
-        } catch (error) {
-            // JSON that is too long, too deep or names a member twice is JSON, and is refused as
-            // no request; anything else is no JSON at all. Nothing else is thrown.
-            const refused = NO_REQUEST.has((error as JsonError).kind);
-            const failure = refused ? RPC_FAILURES.invalidRequest : RPC_FAILURES.parseError;
-            return [new Reply(failed(null, failure))];
+        const document = readBy(server, message);
+        if (!(document instanceof Document)) {
+            return [new Reply(failed(null, document))];
         }
         const root = document.root();
         const read = rpcRequests(document);
@@ -290,7 +239,7 @@ export class Session {
             return written(steps, this.#one(server, message, root, read.one, undefined, steps));
         }
         const taken = this.#phase !== 'new' && batches(this.#revision);
-        if (!taken || read.batch.length > limits.mostBatch()) {
+        if (!taken || read.batch.length > server.limits().mostBatch()) {
             return [new Reply(failed(null, RPC_FAILURES.invalidRequest))];
         }
         // A batch takes a number as a ticket does.
@@ -322,13 +271,8 @@ export class Session {
         if (pending === undefined) {
             throw new McpError('unasked');
         }
-        let reply: string;
-        try {
-            const result = resulted(server, this.#revision, pending.wanted, outcome);
-            reply = rpcReply({ version: '2.0', id: pending.id, result: NewValue.raw(result) });
-        } catch (error) {
-            reply = failed(pending.id, failureOf(error));
-        }
+        const { id, wanted } = pending;
+        const reply = replied(id, () => resulted(server, this.#revision, wanted, outcome));
         this.#pending.splice(index, 1);
         return this.#settled(pending.batch, reply);
     }
@@ -360,24 +304,7 @@ export class Session {
         if (pending === undefined) {
             throw new McpError('unasked');
         }
-        const came = finite(progress);
-        const of = total === undefined ? undefined : finite(total);
-        if (progress <= pending.last) {
-            throw new McpError('bad_progress');
-        }
-        pending.last = progress;
-        if (pending.tag === undefined) {
-            return undefined;
-        }
-        const named: Members = [
-            ['progressToken', marked(pending.tag)],
-            ['progress', NewValue.number(came)],
-        ];
-        if (of !== undefined) {
-            named.push(['total', NewValue.number(of)]);
-        }
-        named.push(...said('message', message));
-        return rpcCall({ version: '2.0', method: PROGRESS, params: { named } });
+        return pending.report.come(progress, total, message);
     }
 
     /** How far it has come, the revision it speaks, and how many requests it holds. */
@@ -425,7 +352,7 @@ export class Session {
                 return rpcReply({ version: '2.0', id, result: NewValue.raw(done) });
             }
             this.#pending.push(done.pending);
-            steps.push(new Asked(done.pending.ticket, done.ask, done.pending.tag !== undefined));
+            steps.push(new Asked(done.pending.ticket, done.ask, done.pending.report.wanted()));
             return undefined;
         } catch (error) {
             return failed(id, failureOf(error));
@@ -450,33 +377,8 @@ export class Session {
         if (this.#phase === 'new') {
             throw new Refusal(RPC_FAILURES.invalidRequest);
         }
-        const list = LISTED.get(name);
-        if (list?.offers(server) === true) {
-            return list.written(server, this.#revision, paramsOf(request));
-        }
-        const called = this.#called(server, message, request);
-        if (called === undefined) {
-            throw new Refusal(RPC_FAILURES.methodNotFound);
-        }
+        const called = sought(server, this.#revision, request, message);
         return typeof called === 'string' ? called : this.#ask(server, called, id, batch);
-    }
-
-    /**
-     * What `request` asks the application for, where it is a call of something the server offers:
-     * the question, or for a tool whose arguments are off its schema the result that says so.
-     */
-    #called(server: Server, message: string, request: RpcRequest): Called | string | undefined {
-        const name = request.method;
-        if (offersTools(server) && name === TOOLS_CALL) {
-            return tool(server, this.#revision, paramsOf(request), message);
-        }
-        if (offersResources(server) && name === RESOURCES_READ) {
-            return resource(server.limits(), paramsOf(request));
-        }
-        if (offersPrompts(server) && name === PROMPTS_GET) {
-            return prompt(server, paramsOf(request));
-        }
-        return undefined;
     }
 
     /**
@@ -546,16 +448,11 @@ export class Session {
             throw new Refusal({ code: BUSY, message: 'Too many requests in flight' });
         }
         const { ask, tag } = called;
-        const wanted: Wanted = {
-            kind: ask.kind,
-            name: ask.kind === 'resource' ? ask.uri : ask.name,
-        };
         const pending: Pending = {
             ticket: this.#number(),
             id,
-            wanted,
-            tag,
-            last: -Infinity,
+            wanted: wantedOf(ask),
+            report: new Report(tag),
             batch,
         };
         return { pending, ask };
@@ -594,33 +491,6 @@ function taking(reply: string | undefined): string[] {
 /** `steps`, with `reply` to write after them where there is one. */
 function written(steps: Step[], reply: string | undefined): Step[] {
     return [...steps, ...taking(reply).map((message) => new Reply(message))];
-}
-
-/** `value` as JSON writes a number, where it is a finite one. */
-function finite(value: number): string {
-    const text = number(value);
-    if (text === undefined) {
-        throw new McpError('bad_progress');
-    }
-    return text;
-}
-
-/** `mark` as a value to write. */
-function marked(mark: Mark): NewValue {
-    return typeof mark === 'string' ? NewValue.string(mark) : NewValue.number(mark.written);
-}
-
-/** The reply that the request named `id` failed as `failure` says. */
-function failed(id: RpcId, failure: RpcFailure): string {
-    return rpcReply({ version: '2.0', id, error: failure });
-}
-
-/**
- * The reply to an envelope that is no request of the protocol, by its id where that is one the
- * protocol takes.
- */
-function unrequested(id: RpcId | undefined): string {
-    return failed(usable(id) ? id : null, RPC_FAILURES.invalidRequest);
 }
 
 /** Whether `node` is a reply: an object with a `result` or an `error` and no `method`. */

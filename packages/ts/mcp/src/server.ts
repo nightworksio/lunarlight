@@ -8,7 +8,7 @@ import { Schema, type SchemaError } from '@nightworksio/lunarlight-schema';
 import { McpError } from './error.ts';
 import { Limits } from './limits.ts';
 import { isObject } from './read.ts';
-import { squeezed } from './wire.ts';
+import { MOST_COUNTED, squeezed } from './wire.ts';
 
 /** Who a server is: its name and its version, and a title to show. */
 export interface Info {
@@ -16,6 +16,26 @@ export interface Info {
     readonly version: string;
     /** What it is shown to people as. */
     readonly title?: string | undefined;
+}
+
+/**
+ * What a tool does to the world, said to a client that decides whether to ask a person before it
+ * calls the tool.
+ *
+ * A client takes what is left out at the protocol's word, which is the worst of each: the tool
+ * changes something, may destroy it, does so once more each time it is called, and reaches beyond
+ * the server. They are hints, and a client trusts them as far as it trusts the server, so they
+ * stand in the place of no check.
+ */
+export interface Hints {
+    /** Whether the tool changes nothing. */
+    readonly readOnly?: boolean | undefined;
+    /** Whether the tool may destroy or overwrite what is there, and does not only add to it. */
+    readonly destructive?: boolean | undefined;
+    /** Whether a second call with the same arguments changes nothing more. */
+    readonly idempotent?: boolean | undefined;
+    /** Whether the tool reaches things the server does not keep, as a search of the web does. */
+    readonly openWorld?: boolean | undefined;
 }
 
 /**
@@ -27,11 +47,20 @@ export interface Tool {
     readonly name: string;
     /** The JSON Schema its arguments meet. */
     readonly input: string;
+    /**
+     * What makes a call held to each `format` of its arguments' schema too, which JSON Schema has
+     * say something of a value and refuse none by default: `assertingFormats`, of
+     * `@nightworksio/lunarlight-schema/formats`. It is handed over, so that a server that asserts
+     * none does not carry what reads each format.
+     */
+    readonly formats?: ((schema: Schema) => Schema) | undefined;
     /** The JSON Schema what it gives meets, where it promises one. */
     readonly output?: string | undefined;
     /** What it is shown to people as. */
     readonly title?: string | undefined;
     readonly description?: string | undefined;
+    /** What it does to the world. */
+    readonly hints?: Hints | undefined;
 }
 
 /** A resource: its URI, its name, and what is said of it. */
@@ -82,6 +111,7 @@ export interface Offered {
     readonly input: Read;
     /** The schema of what it gives, where it promises one. */
     readonly output: Read | undefined;
+    readonly hints: Hints;
 }
 
 /**
@@ -112,6 +142,10 @@ interface Parts {
     readonly instructions: string | undefined;
     readonly limits: Limits;
     readonly changing: boolean;
+    /** How long a client may keep a list, in milliseconds. */
+    readonly fresh: number;
+    /** Whether what it lists is the same for every client. */
+    readonly shared: boolean;
     readonly tools: readonly Offered[];
     readonly resources: readonly Resource[];
     readonly templates: readonly Resource[];
@@ -136,6 +170,8 @@ export class Server {
             instructions: undefined,
             limits,
             changing: false,
+            fresh: 0,
+            shared: false,
             tools: [],
             resources: [],
             templates: [],
@@ -157,6 +193,26 @@ export class Server {
     }
 
     /**
+     * The same server, letting a client keep its lists and what it says of itself for
+     * `milliseconds`, a whole number of them. It is written from `2026-07-28` on. A server that is
+     * not told, or is told no time above zero, lets a client keep none.
+     *
+     * A time longer than a number holds exactly in every host is cut to that.
+     */
+    freshFor(milliseconds: number): Server {
+        const whole = Number.isNaN(milliseconds) ? 0 : Math.trunc(milliseconds);
+        return this.#with({ fresh: Math.min(Math.max(whole, 0), MOST_COUNTED) });
+    }
+
+    /**
+     * The same server, saying that its lists are the same for every client, so a cache may keep one
+     * for them all. A server that is not told says that each is its client's own.
+     */
+    shared(): Server {
+        return this.#with({ shared: true });
+    }
+
+    /**
      * The same server, offering `tool` after its tools.
      *
      * @throws {McpError} `bad_name` where its name is empty, longer than the limits take or holds
@@ -169,12 +225,14 @@ export class Server {
         named(tool.name, limits.mostName());
         this.#room(tools);
         once(tools.every((held) => held.name !== tool.name));
+        const input = this.#schema(tool.input);
         const offered: Offered = {
             name: tool.name,
             title: tool.title,
             description: tool.description,
-            input: this.#schema(tool.input),
+            input: { text: input.text, schema: tool.formats?.(input.schema) ?? input.schema },
             output: tool.output === undefined ? undefined : this.#schema(tool.output),
+            hints: { ...tool.hints },
         };
         return this.#with({ tools: [...tools, offered] });
     }
@@ -265,6 +323,24 @@ export class Server {
      */
     changes(): boolean {
         return this.#parts.changing;
+    }
+
+    /**
+     * How long a client may keep a list, in milliseconds.
+     *
+     * @internal
+     */
+    fresh(): number {
+        return this.#parts.fresh;
+    }
+
+    /**
+     * Whether what it lists is the same for every client.
+     *
+     * @internal
+     */
+    isShared(): boolean {
+        return this.#parts.shared;
     }
 
     /**

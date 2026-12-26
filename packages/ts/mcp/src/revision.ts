@@ -1,4 +1,4 @@
-// The revisions of the protocol a session speaks, and which of them a client and this server settle
+// The revisions of the protocol this server speaks, and which of them a client and a session settle
 // on, as the Rust crate's `Revision` has them.
 
 /**
@@ -6,7 +6,7 @@
  * writes it. A date written so sorts as it falls, so a rule that came with one revision is asked as
  * `revision >= JUNE_2025`.
  */
-export type Revision = '2025-03-26' | '2025-06-18' | '2025-11-25';
+export type Revision = '2025-03-26' | '2025-06-18' | '2025-11-25' | '2026-07-28';
 
 /** `2025-03-26`: the one revision that takes a batch of messages. */
 export const MARCH_2025: Revision = '2025-03-26';
@@ -20,14 +20,23 @@ export const JUNE_2025: Revision = '2025-06-18';
  */
 export const NOVEMBER_2025: Revision = '2025-11-25';
 
+/**
+ * `2026-07-28`: no session and no handshake. Each request says its revision and what its client can
+ * do, and is answered by itself, as an `Exchange`.
+ */
+export const JULY_2026: Revision = '2026-07-28';
+
 /** Every revision spoken, oldest first. */
-export const REVISIONS: readonly Revision[] = [MARCH_2025, JUNE_2025, NOVEMBER_2025];
+export const REVISIONS: readonly Revision[] = [MARCH_2025, JUNE_2025, NOVEMBER_2025, JULY_2026];
+
+/** The newest revision spoken. */
+export const LATEST: Revision = JULY_2026;
 
 /**
- * The newest revision spoken, which a client that asks for one this server does not speak is
- * answered with.
+ * The newest revision that begins a session, which a client whose `initialize` asks for one this
+ * server has no session of is answered with.
  */
-export const LATEST: Revision = NOVEMBER_2025;
+export const GREETED: Revision = NOVEMBER_2025;
 
 /**
  * The revision a request over HTTP is of where no header names one and nothing else tells, as the
@@ -43,13 +52,24 @@ export function revisionNamed(name: string): Revision | undefined {
     return REVISIONS.find((revision) => revision === name);
 }
 
+/** The revision `name` names, where it is one a session speaks. */
+export function revisionHeld(name: string): Revision | undefined {
+    const named = revisionNamed(name);
+    return named === undefined || stateless(named) ? undefined : named;
+}
+
 /**
- * The revision a session is held in once a client asked for `requested`: the same where it is
- * spoken, as the protocol asks, and otherwise the newest, which the client takes or disconnects
- * over.
+ * The revision a session is held in once a client asked for `requested`: the same where a session
+ * speaks it, as the protocol asks, and otherwise {@link GREETED}, which the client takes or
+ * disconnects over.
  */
 export function negotiate(requested: string): Revision {
-    return revisionNamed(requested) ?? LATEST;
+    return revisionHeld(requested) ?? GREETED;
+}
+
+/** Whether each request is answered by itself, with no session, as from `2026-07-28` on. */
+export function stateless(revision: Revision): boolean {
+    return revision >= JULY_2026;
 }
 
 /** Whether a message may be a batch, an array of messages, which `2025-03-26` alone takes. */

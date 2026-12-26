@@ -5,8 +5,10 @@ import { expect, test } from 'vitest';
 import { tables } from '../../tools/files.ts';
 import {
     ASSUMED,
+    GREETED,
     LATEST,
     Limits,
+    MOST_PLACES,
     REASONS,
     REVISIONS,
     batches,
@@ -22,23 +24,45 @@ test('the revisions are the Rust crate’s', () => {
         ALL: REVISIONS,
         ASSUMED,
         BATCHES: REVISIONS.filter(batches),
+        GREETED,
         LATEST,
     });
 });
 
 test('the methods and the codes are the Rust crate’s', () => {
-    const { BUSY, RESOURCE_NOT_FOUND, ...methods } = method;
+    const {
+        BUSY,
+        HEADER_MISMATCH,
+        RESOURCE_NOT_FOUND,
+        UNSUPPORTED_VERSION,
+        CLIENT_CAPABILITIES,
+        PROTOCOL_VERSION,
+        SERVER_INFO,
+        ...methods
+    } = method;
     expect(table['METHODS']).toEqual(methods);
-    expect(table['CODES']).toEqual({ BUSY, RESOURCE_NOT_FOUND });
+    expect(table['META']).toEqual({ CLIENT_CAPABILITIES, PROTOCOL_VERSION, SERVER_INFO });
+    expect(table['CODES']).toEqual({
+        BUSY,
+        HEADER_MISMATCH,
+        RESOURCE_NOT_FOUND,
+        UNSUPPORTED_VERSION,
+    });
 });
 
 test('the headers and the bound of a session id are the Rust crate’s', () => {
     expect(table['HEADERS']).toEqual({
         EVENT_STREAM: http.EVENT_STREAM,
+        METHOD: http.METHOD_HEADER,
+        NAME: http.NAME_HEADER,
         SESSION: http.SESSION_HEADER,
         VERSION: http.VERSION_HEADER,
     });
     expect(table['MOST_SESSION_ID']).toBe(http.MOST_SESSION_ID);
+});
+
+test('the most places a failure names are the Rust crate’s', () => {
+    expect(table['MOST_PLACES']).toBe(MOST_PLACES);
 });
 
 test('the default limits are the Rust crate’s', () => {

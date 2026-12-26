@@ -4,11 +4,12 @@ import { lossy, utf8 } from '@nightworksio/lunarlight-bytes';
 import type { Limits as JsonLimits, Node, parse } from '@nightworksio/lunarlight-json';
 
 /**
- * The value of the member `name` of `node`, where it is an object that has one. An item of an
- * array has no name, so an array has no member.
+ * The value of the member `name` of `node`, where it is an object that has one, and the last of
+ * them where it is written more than once. An item of an array has no name, so an array has no
+ * member.
  */
 export function member(node: Node | undefined, name: string): Node | undefined {
-    return node?.children.find((child) => child.name() === name);
+    return node?.children.findLast((child) => child.name() === name);
 }
 
 /** What the member `name` of `node` says, where it is a string. */

@@ -1,6 +1,6 @@
 import { expect, test } from 'vitest';
 
-import { Limits, Server } from '../src/index.ts';
+import { type Hints, Limits, Server } from '../src/index.ts';
 import { OBJECT, acme, invalidParams, ready, request, result, said } from './acme.ts';
 
 const ADD_IN =
@@ -154,6 +154,25 @@ test('a schema is listed on one line, as it was written', () => {
             '1',
             '{"tools":[{"name":"a","inputSchema":{"type":"object","required":["a b"],' +
                 '"minimum":1.50},"outputSchema":{"type":"object"}}]}',
+        ),
+    );
+});
+
+test('a tool is listed with the hints it was given and no other', () => {
+    const listed = (hints?: Hints): unknown => {
+        const tool = { name: 't', input: OBJECT, hints };
+        const server = new Server({ name: 'acme', version: '1' }).tool(tool);
+        return said(ready('2025-03-26'), server, request('1', 'tools/list'));
+    };
+    const written = (annotations: string): string =>
+        result('1', `{"tools":[{"name":"t","inputSchema":${OBJECT}${annotations}}]}`);
+    expect(listed()).toBe(written(''));
+    expect(listed({})).toBe(written(''));
+    expect(listed({ readOnly: true })).toBe(written(',"annotations":{"readOnlyHint":true}'));
+    expect(listed({ readOnly: false, destructive: true, idempotent: false, openWorld: true })).toBe(
+        written(
+            ',"annotations":{"readOnlyHint":false,"destructiveHint":true,' +
+                '"idempotentHint":false,"openWorldHint":true}',
         ),
     );
 });

@@ -6,15 +6,17 @@ import { cases } from './cases.ts';
 
 test('every vector of each kind is answered', async () => {
     const all = cases();
-    expect(all.length).toBeGreaterThanOrEqual(209);
+    expect(all.length).toBeGreaterThanOrEqual(270);
     for (const kind of [
         'negotiate',
         'session',
+        'exchange',
         'refused',
         'stdio/read',
         'stdio/write',
         'http/judge',
         'http/begins',
+        'http/exchange',
         'http/session-id',
         'http/stream',
     ]) {

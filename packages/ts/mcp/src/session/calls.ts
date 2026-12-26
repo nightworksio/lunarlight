@@ -1,15 +1,16 @@
 // The requests that ask the application: what each must hold before it is asked, and how what it
 // answers is written.
 
-import { longerThan } from '@nightworksio/lunarlight-bytes';
+import { byteLength, longerThan } from '@nightworksio/lunarlight-bytes';
 import {
     type Node,
     NewValue,
     RPC_FAILURES,
+    RPC_INVALID_PARAMS,
     type RpcRequest,
     parseUnique,
 } from '@nightworksio/lunarlight-json';
-import type { Failure, SchemaError } from '@nightworksio/lunarlight-schema';
+import type { Every, Failure, Schema, SchemaError } from '@nightworksio/lunarlight-schema';
 
 import {
     Content,
@@ -24,10 +25,11 @@ import type { Limits } from '../limits.ts';
 import { RESOURCE_NOT_FOUND } from '../method.ts';
 import { isObject, member, saidOf, writtenAt } from '../read.ts';
 import { Refusal, invalidParams } from '../refusal.ts';
-import { JUNE_2025, NOVEMBER_2025, type Revision } from '../revision.ts';
+import { JUNE_2025, NOVEMBER_2025, type Revision, stateless } from '../revision.ts';
 import type { Server } from '../server.ts';
 import { squeezed } from '../wire.ts';
 import { type Members, said } from '../written.ts';
+import { completed } from './completed.ts';
 import { type Mark, markOf, usable } from './mark.ts';
 
 /**
@@ -55,11 +57,37 @@ export interface Called {
     readonly tag: Mark | undefined;
 }
 
+/**
+ * The most places of a call's arguments that its failure names. One past them is not named, and the
+ * failure says that there is more.
+ */
+export const MOST_PLACES = 16;
+
 /** What a request the application was asked for is, and the name of what it asks for. */
 export interface Wanted {
     readonly kind: Ask['kind'];
     /** The tool's name, the resource's URI, or the prompt's name. */
     readonly name: string;
+}
+
+/**
+ * What `ask` asks for by the server's name for it, and how long the client's words are, never what
+ * they say: arguments may hold a credential.
+ */
+export function shownOf(ask: Ask): Readonly<Record<string, string | number>> {
+    switch (ask.kind) {
+        case 'tool':
+            return { tool: ask.name, argumentsBytes: byteLength(ask.arguments) };
+        case 'resource':
+            return { uriBytes: byteLength(ask.uri) };
+        default:
+            return { prompt: ask.name, arguments: ask.arguments.length };
+    }
+}
+
+/** What `ask` is a request for. */
+export function wantedOf(ask: Ask): Wanted {
+    return { kind: ask.kind, name: ask.kind === 'resource' ? ask.uri : ask.name };
 }
 
 /**
@@ -93,8 +121,9 @@ function tagOf(params: Node): Mark | undefined {
  * A call that names no tool the server has, or whose arguments are no object, is invalid parameters
  * in every revision. Arguments off the tool's schema are invalid parameters before `2025-11-25`,
  * and from it on the tool's own failure, which a model reads and corrects itself by: the result
- * names the keyword and its place in the schema, which are the server's own words, and nothing of
- * the arguments.
+ * names each place that is off, by its JSON Pointer in the arguments and the keyword it does not
+ * meet. A pointer is made of the client's own keys and is answered to that client alone; no value
+ * is said.
  */
 export function tool(
     server: Server,
@@ -111,25 +140,33 @@ export function tool(
     }
     const written = given === undefined ? '{}' : writtenAt(message, given);
     const tag = tagOf(read);
-    let off: Failure | undefined;
-    try {
-        off = found.input.schema.check(written);
-    } catch {
-        invalidParams();
-    }
-    if (off === undefined) {
+    const every = everyOff(found.input.schema, written);
+    if (every.holds) {
         return { ask: { kind: 'tool', name, arguments: written }, tag };
     }
     if (revision < NOVEMBER_2025) {
         invalidParams();
     }
+    const places = every.places
+        .map(({ pointer, failure }) => `"${pointer}" (${failure.keyword})`)
+        .join(', ');
+    const more = every.cut ? ' and elsewhere' : '';
     const block = Content.text(
-        `The arguments do not meet the tool's input schema: ${off.keyword} at "${off.at}".`,
+        `The arguments do not meet the tool's input schema at ${places}${more}.`,
     );
-    return NewValue.object([
+    return completed(server, revision, 'unsaid', [
         ['content', NewValue.array([block.value()])],
         ['isError', NewValue.bool(true)],
-    ]).compact();
+    ]);
+}
+
+/** Each place the arguments `written` are off `schema`, where it can read them. */
+function everyOff(schema: Schema, written: string): Every {
+    try {
+        return schema.checkEvery(written, MOST_PLACES);
+    } catch {
+        return invalidParams();
+    }
 }
 
 /**
@@ -170,7 +207,7 @@ function toolResult(server: Server, revision: Revision, name: string, given: Too
     if (failed) {
         members.push(['isError', NewValue.bool(true)]);
     }
-    return NewValue.object(members).compact();
+    return completed(server, revision, 'unsaid', members);
 }
 
 /** `block` as the protocol writes it, where `revision` has a form for it. */
@@ -226,9 +263,9 @@ export function prompt(server: Server, params: Node | undefined): Called {
 }
 
 /** A prompt's messages, as the result of `prompts/get` in `revision`. */
-function promptResult(revision: Revision, prompted: Prompted): string {
+function promptResult(server: Server, revision: Revision, prompted: Prompted): string {
     const { description, messages } = prompted.parts();
-    return NewValue.object([
+    return completed(server, revision, 'unsaid', [
         ...said('description', description),
         [
             'messages',
@@ -241,18 +278,20 @@ function promptResult(revision: Revision, prompted: Prompted): string {
                 ),
             ),
         ],
-    ]).compact();
+    ]);
 }
 
-/** What a resource holds, as the result of `resources/read`. */
-function readResult(contents: readonly Contents[]): string {
-    return NewValue.object([
+/** What a resource holds, as the result of `resources/read` in `revision`. */
+function readResult(server: Server, revision: Revision, contents: readonly Contents[]): string {
+    return completed(server, revision, 'once', [
         ['contents', NewValue.array(contents.map((one) => one.value()))],
-    ]).compact();
+    ]);
 }
 
 /**
- * The result `outcome` answers the question `wanted` with in `revision`, as compact JSON.
+ * The result `outcome` answers the question `wanted` with in `revision`, as compact JSON. A
+ * resource that is not there has a code of its own in a session, and is invalid parameters from
+ * `2026-07-28` on.
  *
  * @throws {Refusal} where the application failed, or there is no resource at the URI that was read
  * @throws {McpError} `mismatched` where the outcome is of another kind than the question, and as
@@ -269,7 +308,7 @@ export function resulted(
     }
     if (outcome === 'not_found' && wanted.kind === 'resource') {
         throw new Refusal({
-            code: RESOURCE_NOT_FOUND,
+            code: stateless(revision) ? RPC_INVALID_PARAMS : RESOURCE_NOT_FOUND,
             message: 'Resource not found',
             data: NewValue.object([['uri', NewValue.string(wanted.name)]]),
         });
@@ -281,10 +320,10 @@ export function resulted(
         return toolResult(server, revision, wanted.name, outcome.tool);
     }
     if ('resource' in outcome && wanted.kind === 'resource') {
-        return readResult(outcome.resource);
+        return readResult(server, revision, outcome.resource);
     }
     if ('prompt' in outcome && wanted.kind === 'prompt') {
-        return promptResult(revision, outcome.prompt);
+        return promptResult(server, revision, outcome.prompt);
     }
     throw new McpError('mismatched');
 }

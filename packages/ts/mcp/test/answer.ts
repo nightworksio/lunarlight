@@ -4,6 +4,7 @@
 
 import { fromBase64 } from '@nightworksio/lunarlight-encoding';
 
+import { assertingFormats } from '../../schema/src/formats.ts';
 import {
     type Fields,
     type Places,
@@ -17,9 +18,12 @@ import {
     text,
 } from '../../tools/vectors.ts';
 import {
+    type Ask,
     type Bounds,
     Content,
     Contents,
+    Exchange,
+    type Hints,
     Limits,
     McpError,
     type Outcome,
@@ -49,6 +53,8 @@ export function answer(input: Fields): unknown {
             return negotiate(text(fields(given, ['requested'])['requested']));
         case 'session':
             return session(fields(given, ['server', 'resumed', 'steps']));
+        case 'exchange':
+            return exchange(fields(given, ['server', 'headers', 'body', 'steps']));
         case 'refused':
             return refused(fields(given, ['server']));
         case 'stdio/read':
@@ -60,6 +66,11 @@ export function answer(input: Fields): unknown {
         case 'http/begins': {
             const { body, bytes } = fields(given, ['body', 'bytes']);
             return http.begins(text(body), limits({ bytes }));
+        }
+        case 'http/exchange': {
+            const { headers, body, bytes } = fields(given, ['headers', 'body', 'bytes']);
+            const entry = new http.Gate().judge('POST', pairs(headers));
+            return http.exchangeOf(entry, text(body), limits({ bytes })) !== undefined;
         }
         case 'http/session-id':
             return sessionId(fields(given, ['draw', 'read']));
@@ -106,6 +117,8 @@ function server(given: unknown): Server {
         'title',
         'instructions',
         'changing',
+        'fresh_ms',
+        'shared',
         'limits',
         'tools',
         'resources',
@@ -124,20 +137,30 @@ function server(given: unknown): Server {
     if (described['changing'] === true) {
         built = built.changing();
     }
+    if (described['fresh_ms'] !== undefined) {
+        built = built.freshFor(number(described['fresh_ms']));
+    }
+    if (described['shared'] === true) {
+        built = built.shared();
+    }
     for (const tool of list(described['tools'])) {
-        const { name, input, output, title, description } = fields(tool, [
-            'name',
-            'input',
-            'output',
-            'title',
-            'description',
-        ]);
+        const {
+            name,
+            input,
+            formats,
+            output,
+            title,
+            description,
+            hints: hinted,
+        } = fields(tool, ['name', 'input', 'formats', 'output', 'title', 'description', 'hints']);
         built = built.tool({
             name: text(name),
             input: text(input),
+            formats: formats === true ? assertingFormats : undefined,
             output: optional(output),
             title: optional(title),
             description: optional(description),
+            hints: hinted === undefined ? undefined : hints(hinted),
         });
     }
     for (const resource of list(described['resources'])) {
@@ -168,6 +191,19 @@ function server(given: unknown): Server {
         });
     }
     return built;
+}
+
+/** The hints `given` says, each true or false. */
+function hints(given: unknown): Hints {
+    const said = fields(given, ['read_only', 'destructive', 'idempotent', 'open_world']);
+    const so = (value: unknown): boolean | undefined =>
+        value === undefined ? undefined : value === true;
+    return {
+        readOnly: so(said['read_only']),
+        destructive: so(said['destructive']),
+        idempotent: so(said['idempotent']),
+        openWorld: so(said['open_world']),
+    };
 }
 
 /** The resource or the template `given` describes. */
@@ -291,16 +327,53 @@ function stepped(step: Step): unknown {
     if (step.kind === 'cancelled') {
         return { cancelled: step.ticket };
     }
-    const ask = step.ask();
-    const head = { ticket: step.ticket, progress: step.wantsProgress };
+    return { ask: { ticket: step.ticket, ...question(step.ask(), step.wantsProgress) } };
+}
+
+/** What is asked, as a vector writes it, and whether its progress is told. */
+function question(ask: Ask, progress: boolean): object {
     switch (ask.kind) {
         case 'tool':
-            return { ask: { ...head, tool: { name: ask.name, arguments: ask.arguments } } };
+            return { progress, tool: { name: ask.name, arguments: ask.arguments } };
         case 'resource':
-            return { ask: { ...head, resource: { uri: ask.uri } } };
+            return { progress, resource: { uri: ask.uri } };
         default:
-            return { ask: { ...head, prompt: { name: ask.name, arguments: ask.arguments } } };
+            return { progress, prompt: { name: ask.name, arguments: ask.arguments } };
     }
+}
+
+/** What the post of one request comes to, and what each step of its answer writes. */
+function exchange(given: Fields): unknown {
+    const built = server(given['server']);
+    const mirrored = http.Mirrored.of(pairs(given['headers']));
+    const opened = Exchange.open(built, mirrored, text(given['body']));
+    if (opened.kind === 'passed') {
+        return { passed: true };
+    }
+    if (opened.kind === 'reply') {
+        return { status: opened.status, reply: opened.reply.message() };
+    }
+    const held = opened.exchange;
+    const steps = list(given['steps']).map((step) => {
+        const { answer: gave, progress } = fields(step, ['answer', 'progress']);
+        if (gave !== undefined) {
+            return replied(() => held.answer(built, outcome(gave)));
+        }
+        const told = fields(progress, ['progress', 'total', 'message']);
+        const total = told['total'] === undefined ? undefined : number(told['total']);
+        return replied(() =>
+            held.progress(number(told['progress']), total, optional(told['message'])),
+        );
+    });
+    return { ask: question(held.ask(), held.wantsProgress()), steps };
+}
+
+/** The headers `given` writes, each a pair. */
+function pairs(given: unknown): (readonly [string, string])[] {
+    return list(given).map((pair) => {
+        const [name, value] = list(pair);
+        return [text(name), text(value)] as const;
+    });
 }
 
 /** A session run through its steps: what each is answered with. */
@@ -369,10 +442,7 @@ function read(given: Fields): unknown {
 /** What a gate takes a request as, or the kind of its refusal and the answer the gate gives it. */
 function judge(given: Fields): unknown {
     const gate = new http.Gate(list(given['origins']).map(text), given['stateless'] === true);
-    const headers = list(given['headers']).map((pair) => {
-        const [name, value] = list(pair);
-        return [text(name), text(value)] as const;
-    });
+    const headers = pairs(given['headers']);
     let entry: http.Entry;
     try {
         entry = gate.judge(text(given['method']), headers);
@@ -388,6 +458,9 @@ function judge(given: Fields): unknown {
             allow: allow ?? null,
             body: answered.body,
         };
+    }
+    if (entry.kind === 'exchange') {
+        return { entry: entry.kind, session: null, stated: null, revision: null, resume: null };
     }
     const { named } = entry;
     return {

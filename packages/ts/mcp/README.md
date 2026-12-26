@@ -45,6 +45,8 @@ for (const line of lines.feed(chunk)) {
   each resource and template, and each prompt with its arguments. A name
   that cannot be listed, one given twice and a schema that is no JSON
   Schema object are refused as the server is built, within its `Limits`.
+  Its `hints` say what a tool does to the world, and `freshFor` and
+  `shared` how long and by whom a list may be kept.
 - `Session` reads one message and gives steps: a `Reply` to write, an
   `Asked` for a tool, a resource or a prompt, or a cancellation. It speaks
   `2025-11-25` and the two revisions before it, answers `ping` alone before
@@ -56,6 +58,10 @@ for (const line of lines.feed(chunk)) {
   the tool's own is a result with `isError`, and the protocol's an error.
 - `stdio.Lines` reads one message a line however the bytes come, each
   within the bound, and `stdio.line` writes one.
+- `Exchange.open` answers one post of `2026-07-28`, which has no session:
+  the request states its revision and its headers say the same again, and
+  one that asks the application is answered by the `exchange` it opens.
+  `http.exchangeOf` tells such a post from one of a session's.
 - `http.Gate` judges a request of the streamable HTTP transport by its
   method and its headers: its `Origin`, what it accepts, the revision and
   the session it names, and the event it resumes from. `http.SessionId` is

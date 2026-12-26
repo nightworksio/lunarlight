@@ -8,6 +8,7 @@ import {
     LISTS,
     Limits,
     type Outcome,
+    REVISIONS,
     Reply,
     Server,
     Session,
@@ -561,4 +562,13 @@ test('a call is asked of the application and answered by its ticket', () => {
     const given = { tool: new ToolResult([Content.text('Rain.')]) };
     const reply = session.answer(server, asked?.ticket ?? 0, given);
     expect(reply).toBe(result('2', '{"content":[{"type":"text","text":"Rain."}]}'));
+});
+
+test('a session never speaks a revision that has none', () => {
+    expect(REVISIONS.map((revision) => Session.resumed(revision, 'ready').revision())).toEqual([
+        '2025-03-26',
+        '2025-06-18',
+        '2025-11-25',
+        '2025-11-25',
+    ]);
 });

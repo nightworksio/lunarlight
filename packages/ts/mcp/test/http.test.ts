@@ -14,8 +14,23 @@ function named(name: string, value: string): readonly [string, string] {
     return [name, value];
 }
 
+/** What `gate` takes a post with the header `line` as: a post of a session's. */
+function post(
+    gate: http.Gate,
+    line: readonly [string, string],
+): Extract<http.Entry, { kind: 'post' }> {
+    const entry = gate.judge('POST', [BOTH, line]);
+    if (entry.kind !== 'post') {
+        throw new Error(`it is no post: ${entry.kind}`);
+    }
+    return entry;
+}
+
 /** What `entry` is taken as, each part as a test compares it. */
 function taken(entry: http.Entry): unknown[] {
+    if (entry.kind === 'exchange') {
+        return [entry.kind];
+    }
     return [
         entry.kind,
         entry.named.session()?.expose(),
@@ -204,12 +219,77 @@ test('a post accepts both JSON and a stream, and a get a stream', () => {
     expect(taken(gate.judge('DELETE', [...accept('image/png;q=0'), ABC]))[0]).toBe('end');
 });
 
-test('a revision or a session id that is not written as one is refused', () => {
+test('a revision no session speaks is an exchange of a post, and refused of any other', () => {
     const gate = new http.Gate();
-    for (const revision of ['latest', '2024-11-05', '', '2025-06-18 ']) {
-        const headers = [BOTH, named('MCP-Protocol-Version', revision)];
-        expect(refused(gate, 'POST', headers), revision).toBe('bad_version');
+    for (const revision of ['2026-07-28', 'latest', '2024-11-05', '', '2025-06-18 ']) {
+        const headers = [BOTH, ABC, named('MCP-Protocol-Version', revision)];
+        const entry = gate.judge('POST', headers);
+        expect(taken(entry), revision).toEqual(['exchange']);
+        // Whatever its body is, an exchange answers it.
+        expect(http.exchangeOf(entry, '')?.version()).toBe(revision);
+        for (const method of ['GET', 'DELETE']) {
+            expect(refused(gate, method, headers), revision).toBe('bad_version');
+        }
     }
+});
+
+test('a post whose body states its revision is an exchange', () => {
+    const gate = new http.Gate();
+    const post = gate.judge('POST', [BOTH, named('Mcp-Method', 'ping')]);
+    const states = '{"params":{"_meta":{"io.modelcontextprotocol/protocolVersion":"2026-07-28"}}}';
+    expect(http.exchangeOf(post, states)?.method()).toBe('ping');
+    for (const body of [
+        '{"params":{"_meta":{"progressToken":1}}}',
+        '{"params":{"_meta":[]}}',
+        '{"params":{}}',
+        '{"params":[]}',
+        '{}',
+        '[]',
+        '{',
+    ]) {
+        expect(http.exchangeOf(post, body), body).toBeUndefined();
+    }
+    const short = new Limits().bytes(states.length - 1);
+    expect(http.exchangeOf(post, states, short)).toBeUndefined();
+    expect(http.exchangeOf(gate.judge('GET', [STREAM, ABC]), states)).toBeUndefined();
+    expect(http.exchangeOf(gate.judge('DELETE', [ABC]), states)).toBeUndefined();
+});
+
+test('a name is read from base64 where it is marked as such', () => {
+    const read = (name: string): string | undefined =>
+        http.Mirrored.of([named('Mcp-Name', name)]).name();
+    for (const [written, name] of [
+        ['us-west1', 'us-west1'],
+        ['=?base64?SGVsbG8sIOS4lueVjA==?=', 'Hello, 世界'],
+        ['=?base64?IHBhZGRlZCA=?=', ' padded '],
+        ['=?base64?bGluZTEKbGluZTI=?=', 'line1\nline2'],
+        ['=?base64?PT9iYXNlNjQ/bGl0ZXJhbD89?=', '=?base64?literal?='],
+        ['=?base64?a', '=?base64?a'],
+        ['a?=', 'a?='],
+        ['a=?base64?YQ==?=', 'a=?base64?YQ==?='],
+        ['=?BASE64?YQ==?=', '=?BASE64?YQ==?='],
+        ['=?base64?YQ==?=a', '=?base64?YQ==?=a'],
+    ] as const) {
+        expect(read(written), written).toBe(name);
+    }
+    // No base64, and base64 of no UTF-8.
+    expect(read('=?base64?YQ?=')).toBeUndefined();
+    expect(read('=?base64?/w==?=')).toBeUndefined();
+});
+
+test('what the headers of a post say is shown nowhere it is printed', () => {
+    const mirrored = http.Mirrored.of([
+        named('Mcp-Method', 'ping'),
+        named('Mcp-Name', 'file:///hunter2'),
+    ]);
+    expect(JSON.stringify(mirrored)).toBe('{"version":false,"method":true,"name":true}');
+    expect(inspect(mirrored)).toBe('Mirrored { version: false, method: true, name: true }');
+    const versioned = http.Mirrored.of([named('MCP-Protocol-Version', '2026-07-28')]);
+    expect(JSON.stringify(versioned)).toBe('{"version":true,"method":false,"name":false}');
+});
+
+test('a session id that is not written as one is refused', () => {
+    const gate = new http.Gate();
     const longest = 'a'.repeat(128);
     expect(taken(gate.judge('POST', [BOTH, named('Mcp-Session-Id', longest)]))[1]).toBe(longest);
     for (const id of [`${longest}a`, 'a b', '']) {
@@ -279,13 +359,13 @@ test('a refusal is answered with its status and a JSON-RPC error that names no r
 });
 
 test('what a request names shows no session id', () => {
-    const entry = new http.Gate().judge('POST', [BOTH, named('Mcp-Session-Id', 'hunter2')]);
+    const entry = post(new http.Gate(), named('Mcp-Session-Id', 'hunter2'));
     const { named: held } = entry;
     expect(held.required().expose()).toBe('hunter2');
     expect(JSON.stringify(held)).toBe('{"named":true}');
     expect(inspect(held)).toBe('Named { named: true, stated: undefined }');
     expect(inspect(entry, { depth: 9 })).not.toContain('hunter2');
-    const none = new http.Gate().judge('POST', [BOTH, named('MCP-Protocol-Version', '2025-06-18')]);
+    const none = post(new http.Gate(), named('MCP-Protocol-Version', '2025-06-18'));
     expect(JSON.stringify(none.named)).toBe('{"named":false,"stated":"2025-06-18"}');
     expect(none.named.session()).toBeUndefined();
     expect(refusal(() => none.named.required())).toEqual(['no_session', undefined]);
@@ -335,12 +415,21 @@ test('each answer has its status and its headers', () => {
     expect(shown(http.streaming())).toEqual([
         ['Content-Type', 'text/event-stream'],
         ['Cache-Control', 'no-cache'],
+        ['X-Accel-Buffering', 'no'],
     ]);
     expect(shown(http.streaming(id))).toEqual([
         ['Content-Type', 'text/event-stream'],
         ['Mcp-Session-Id', 'abc'],
         ['Cache-Control', 'no-cache'],
+        ['X-Accel-Buffering', 'no'],
     ]);
+    const exchanged = http.replied(404, '{}');
+    expect([exchanged.status, shown(exchanged.headers), exchanged.body]).toEqual([
+        404,
+        [['Content-Type', 'application/json']],
+        '{}',
+    ]);
+    expect(http.event('{}')).toBe('data: {}\n\n');
     // An answer that names a session shows it nowhere it is printed.
     const secret = http.answered('{}', http.SessionId.read('hunter2'));
     expect(`${inspect(secret, { depth: 9 })} ${JSON.stringify(secret)}`).not.toContain('hunter2');

@@ -46,7 +46,28 @@ export const PROMPTS_GET = 'prompts/get';
 /** The notification that the prompts changed. */
 export const PROMPTS_CHANGED = 'notifications/prompts/list_changed';
 
-/** The code of a resource that is not there, as the protocol names it. */
+/** The request for what a server speaks and offers, from `2026-07-28` on. */
+export const DISCOVER = 'server/discover';
+
+/** The member of a request's `_meta` that names the revision it speaks. */
+export const PROTOCOL_VERSION = 'io.modelcontextprotocol/protocolVersion';
+
+/** The member of a request's `_meta` that says what its client can do. */
+export const CLIENT_CAPABILITIES = 'io.modelcontextprotocol/clientCapabilities';
+
+/** The member of a result's `_meta` that says who the server is. */
+export const SERVER_INFO = 'io.modelcontextprotocol/serverInfo';
+
+/** The code of a request whose headers do not say what its body says. */
+export const HEADER_MISMATCH = -32_020;
+
+/** The code of a request that speaks a revision this server does not. */
+export const UNSUPPORTED_VERSION = -32_022;
+
+/**
+ * The code of a resource that is not there, as the protocol names it in a session. From
+ * `2026-07-28` on it is the code of invalid parameters.
+ */
 export const RESOURCE_NOT_FOUND = -32_002;
 
 /**

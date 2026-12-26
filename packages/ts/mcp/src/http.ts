@@ -6,6 +6,10 @@
 // resume a stream it lost by the id of the last event it saw, and end its session with `DELETE`.
 // Nothing here listens or holds a session: a `Gate` judges a request by its method and its headers,
 // and a `Stream` is a value the application keeps.
+//
+// From `2026-07-28` on the endpoint takes a `POST` alone, and there is no session and no resuming:
+// each request says its revision in its headers and in its body, and `exchangeOf` tells such a post
+// from one of a session's, so one endpoint serves both.
 
 import { trimmedWhite } from '@nightworksio/lunarlight-bytes';
 import {
@@ -25,22 +29,22 @@ import {
     rpcRequests,
 } from '@nightworksio/lunarlight-json';
 import { SecretText, inspectedAs } from '@nightworksio/lunarlight-secret';
-import { Reconnect } from '@nightworksio/lunarlight-sse';
+import { Frame, Reconnect } from '@nightworksio/lunarlight-sse';
 
 import { McpError, saysOf } from './error.ts';
 import { EventId, SessionId } from './http/id.ts';
+import { Mirrored } from './http/mirrored.ts';
 import { Limits } from './limits.ts';
-import { INITIALIZE } from './method.ts';
-import { ASSUMED, type Revision, revisionNamed } from './revision.ts';
+import { INITIALIZE, PROTOCOL_VERSION } from './method.ts';
+import { member, objectOf } from './read.ts';
+import { ASSUMED, type Revision, revisionHeld } from './revision.ts';
 
 export { EventId, MOST_SESSION_ID, SessionId } from './http/id.ts';
+export { METHOD_HEADER, Mirrored, NAME_HEADER, VERSION_HEADER } from './http/mirrored.ts';
 export { Stream, retry } from './http/stream.ts';
 
 /** The header that names a session. A header's name is read in any case. */
 export const SESSION_HEADER = 'Mcp-Session-Id';
-
-/** The header that names the revision a request speaks, from `2025-06-18` on. */
-export const VERSION_HEADER = 'MCP-Protocol-Version';
 
 /** The media type of a stream of events. */
 export const EVENT_STREAM = 'text/event-stream';
@@ -52,11 +56,26 @@ export const EVENT_STREAM = 'text/event-stream';
 export class Named {
     readonly #held: SessionId | undefined;
     readonly #revision: Revision | undefined;
+    readonly #mirrored: Mirrored;
 
     /** @internal */
-    constructor(session: SessionId | undefined, revision: Revision | undefined) {
+    constructor(
+        session: SessionId | undefined,
+        revision: Revision | undefined,
+        mirrored: Mirrored,
+    ) {
         this.#held = session;
         this.#revision = revision;
+        this.#mirrored = mirrored;
+    }
+
+    /**
+     * What the request's headers say of its body.
+     *
+     * @internal
+     */
+    mirrored(): Mirrored {
+        return this.#mirrored;
     }
 
     /** The session the request names, where it names one. */
@@ -100,12 +119,15 @@ inspectedAs(Named, 'Named', (one) => one.toJSON());
 
 /**
  * What a request is taken as: `post`, a message posted, whose body goes to the session it names, or
- * begins one where it is an `initialize` and names none; `listen`, a stream to listen on for what
+ * begins one where it is an `initialize` and names none; `exchange`, a message posted that says it
+ * speaks a revision with no session, or one this server does not know, which an `Exchange` answers
+ * by itself; `listen`, a stream to listen on for what
  * the server says unasked, or, with `resume`, the last event the client saw, the stream that event
  * is of, from the event after it; or `end`, the end of the session the request names.
  */
 export type Entry =
     | { readonly kind: 'post'; readonly named: Named }
+    | { readonly kind: 'exchange'; readonly mirrored: Mirrored }
     | { readonly kind: 'listen'; readonly named: Named; readonly resume: EventId | undefined }
     | { readonly kind: 'end'; readonly named: Named };
 
@@ -166,7 +188,8 @@ export class Gate {
      * @throws {McpError} the first of these that holds, each with the status it is answered with:
      * `origin` for an origin the gate was not given; `method` for a method the endpoint does not
      * take; `not_acceptable` where a `POST` does not accept both JSON and a stream of events, or a
-     * `GET` not a stream; `bad_version` for a revision header that names none spoken;
+     * `GET` not a stream; `bad_version` for a revision header that names none of a session's, but on a
+     * `POST`, which an exchange answers;
      * `bad_session` for a session id not written as one; `no_session` where a `GET` or a `DELETE`
      * names no session; and `bad_event_id` for a `Last-Event-ID` that is none of a stream's
      */
@@ -182,13 +205,18 @@ export class Gate {
         if (!accepted.every((media) => accepts(headers, media))) {
             throw new McpError('not_acceptable');
         }
-        const stated = header(headers, VERSION_HEADER);
-        const revision = stated === undefined ? undefined : revisionNamed(stated);
+        const mirrored = Mirrored.of(headers);
+        const stated = mirrored.version();
+        const revision = stated === undefined ? undefined : revisionHeld(stated);
         if (stated !== undefined && revision === undefined) {
+            if (method === 'POST') {
+                return { kind: 'exchange', mirrored };
+            }
             throw new McpError('bad_version');
         }
         const id = this.#stateless ? undefined : header(headers, SESSION_HEADER);
-        const named = new Named(id === undefined ? undefined : SessionId.read(id), revision);
+        const session = id === undefined ? undefined : SessionId.read(id);
+        const named = new Named(session, revision, mirrored);
         if (method === 'POST') {
             return { kind: 'post', named };
         }
@@ -259,19 +287,44 @@ function typed(media: string, session: SessionId | undefined): (readonly [string
  * names no session, and its answer names the one it began.
  */
 export function begins(body: string, limits: Limits = new Limits()): boolean {
-    let document: Document;
-    try {
-        document = parse(body, limits.json());
-    } catch {
-        return false;
-    }
-    const read = rpcRequests(document);
+    const document = readWithin(body, limits);
+    const read = document === undefined ? undefined : rpcRequests(document);
     return (
+        read !== undefined &&
         'one' in read &&
         !(read.one instanceof RpcInvalid) &&
         read.one.method === INITIALIZE &&
         read.one.id !== undefined
     );
+}
+
+/**
+ * What the headers of the post `entry` say of the request in `body`, where that is one an
+ * `Exchange` answers: its headers say so, or its body states its own revision, in its `_meta`,
+ * which no request of a session does. Nothing where it is a session's, or no post at all.
+ */
+export function exchangeOf(
+    entry: Entry,
+    body: string,
+    limits: Limits = new Limits(),
+): Mirrored | undefined {
+    if (entry.kind === 'exchange') {
+        return entry.mirrored;
+    }
+    if (entry.kind !== 'post') {
+        return undefined;
+    }
+    const meta = objectOf(objectOf(readWithin(body, limits)?.root(), 'params'), '_meta');
+    return member(meta, PROTOCOL_VERSION) === undefined ? undefined : entry.named.mirrored();
+}
+
+/** `body` read as JSON within `limits`, or nothing where it is none. */
+function readWithin(body: string, limits: Limits): Document | undefined {
+    try {
+        return parse(body, limits.json());
+    } catch {
+        return undefined;
+    }
 }
 
 /** The answer to a post that needs none: notifications alone, or replies. */
@@ -288,11 +341,31 @@ export function answered(reply: string, session?: SessionId): Answer {
 }
 
 /**
+ * The answer to a post as JSON that an exchange wrote at once: `reply`, with the status the
+ * protocol has for it.
+ */
+export function replied(status: number, reply: string): Answer {
+    return { status, headers: typed(JSON_TYPE, undefined), body: reply };
+}
+
+/**
+ * `message` as an event of the stream an exchange is answered with, which has no id, as such a
+ * stream is not resumed.
+ */
+export function event(message: string): string {
+    return Frame.message(message).write();
+}
+
+/**
  * The headers of an answer that is a stream of events, with `session` named where the post began
- * one. No cache keeps a stream.
+ * one. No cache keeps a stream, and no proxy that heeds `X-Accel-Buffering` holds its events back.
  */
 export function streaming(session?: SessionId): HttpRequest['headers'] {
-    return [...typed(EVENT_STREAM, session), ['Cache-Control', SecretText.of('no-cache')]];
+    return [
+        ...typed(EVENT_STREAM, session),
+        ['Cache-Control', SecretText.of('no-cache')],
+        ['X-Accel-Buffering', SecretText.of('no')],
+    ];
 }
 
 /** The answer to the end of a session. */

@@ -12,17 +12,21 @@
  * the caller, so the same server runs over a process's standard input, behind an HTTP route, in a
  * Worker and in a test that hands it messages.
  *
- * - A {@link Revision} is a revision of the protocol, and {@link negotiate} the one a client and
- *   this server settle on: `2025-11-25` and the two before it are spoken.
+ * - A {@link Revision} is a revision of the protocol: `2026-07-28` and the three before it are
+ *   spoken. The three hold a session, and {@link negotiate} is the one a client and this server
+ *   settle on.
  * - {@link Limits} bound everything: a message's bytes and depth, the entries listed and the page
  *   they are listed by, the requests held unanswered, a batch, and the events a stream keeps.
  * - A {@link Server} is who the server is and what it offers: each {@link Tool} with the JSON
- *   Schema of its arguments, each {@link Resource} and {@link Template}, and each {@link Prompt},
- *   held to the limits as it is given.
+ *   Schema of its arguments and the {@link Hints} of what it does to the world, each
+ *   {@link Resource} and {@link Template}, and each {@link Prompt}, held to the limits as it is
+ *   given.
  * - A {@link Session} reads one message at a time, and each {@link Step} it gives is a
  *   {@link Reply} to write, a question to the application, an {@link Asked} that is answered with
  *   an {@link Outcome} by its ticket, or a cancellation. It writes how far a request has come and
  *   that a {@link List} changed.
+ * - An {@link Exchange} is one request of `2026-07-28`, which has no session: each request says its
+ *   revision and is answered by itself, so any process of many may answer it.
  * - {@link stdio} frames one message a line, in and out, within the bound.
  * - {@link http} judges a request of the streamable HTTP transport by its method and its headers,
  *   draws a session's id, and numbers the events of a stream so a client that lost it is sent what
@@ -32,16 +36,22 @@
  *
  * The application answers each question: it calls the tool, reads the resource, fills the prompt.
  * The host reads and writes: the lines of a process's input and output, or the requests of a
- * route. Sampling, elicitation, roots, tasks, completion and authorization are not here.
+ * route. Sampling, elicitation, roots, tasks, completion and authorization are not here. Nor is
+ * `subscriptions/listen`, so in `2026-07-28` a server says that no list of its changes, and a
+ * client goes by how long it may keep one, as {@link Server.freshFor} says. An exchange is of the
+ * streamable HTTP transport, and a client on stdio is served a session.
  */
 
 export { Content, Contents, type Outcome, Prompted, ToolResult } from './content.ts';
 export { McpError, REASONS, type Reason, statusOf } from './error.ts';
+export { Exchange, type Opened } from './exchange.ts';
 export * as http from './http.ts';
 export { type Bounds, Limits } from './limits.ts';
 export * as method from './method.ts';
 export {
     ASSUMED,
+    GREETED,
+    JULY_2026,
     JUNE_2025,
     LATEST,
     MARCH_2025,
@@ -51,9 +61,11 @@ export {
     batches,
     negotiate,
     revisionNamed,
+    stateless,
 } from './revision.ts';
 export {
     type Argument,
+    type Hints,
     type Info,
     type Prompt,
     type Resource,
@@ -72,4 +84,5 @@ export {
     Session,
     type Step,
 } from './session.ts';
+export { MOST_PLACES } from './session/calls.ts';
 export * as stdio from './stdio.ts';

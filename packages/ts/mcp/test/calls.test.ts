@@ -2,6 +2,7 @@ import { expect, test } from 'vitest';
 
 import { utf8 } from '@nightworksio/lunarlight-bytes';
 
+import { assertingFormats } from '../../schema/src/formats.ts';
 import {
     Content,
     Contents,
@@ -11,6 +12,7 @@ import {
     type Revision,
     Server,
     type Session,
+    type Tool,
     ToolResult,
 } from '../src/index.ts';
 import {
@@ -93,7 +95,7 @@ test('arguments off the schema are the caller’s failure before 2025-11-25, and
             result(
                 '1',
                 '{"content":[{"type":"text","text":"The arguments do not meet the tool\'s input ' +
-                    String.raw`schema: required at \"/required\"."}],"isError":true}`,
+                    String.raw`schema at \"/a\" (required)."}],"isError":true}`,
             ),
         );
     }
@@ -102,9 +104,50 @@ test('arguments off the schema are the caller’s failure before 2025-11-25, and
         result(
             '1',
             '{"content":[{"type":"text","text":"The arguments do not meet the tool\'s input ' +
-                String.raw`schema: type at \"/properties/a/type\"."}],"isError":true}`,
+                String.raw`schema at \"/a\" (type)."}],"isError":true}`,
         ),
     );
+});
+
+/** What a session of `2025-11-25` answers a call of `tool`, named `t`, with `given` with. */
+function calling(tool: Omit<Tool, 'name'>, given: string): unknown {
+    const server = new Server({ name: 'acme', version: '1' }).tool({ ...tool, name: 't' });
+    const params = `{"name":"t","arguments":${given}}`;
+    return said(ready('2025-11-25'), server, request('1', 'tools/call', params));
+}
+
+/** The tool's own failure that says its arguments are off `at`. */
+function off(at: string): string {
+    const text = `The arguments do not meet the tool's input schema at ${at}.`;
+    return result('1', JSON.stringify({ content: [{ type: 'text', text }], isError: true }));
+}
+
+test('each place that is off is named, up to a bound', () => {
+    const input = '{"type":"object","additionalProperties":{"type":"integer"}}';
+    const texts = (count: number): unknown => {
+        const members = Array.from({ length: count }, (_, at) => `"m${String(at)}":"x"`);
+        return calling({ input }, `{${members.join(',')}}`);
+    };
+    const named = (count: number): string =>
+        Array.from({ length: count }, (_, at) => `"/m${String(at)}" (type)`).join(', ');
+    expect(texts(2)).toBe(off(named(2)));
+    expect(texts(16)).toBe(off(named(16)));
+    expect(texts(17)).toBe(off(`${named(16)} and elsewhere`));
+});
+
+test('a format holds a call where the tool asserts it', () => {
+    const input = '{"type":"object","properties":{"mail":{"format":"email"}}}';
+    const asked = (mail: string): unknown => ({
+        ticket: 1,
+        progress: false,
+        ask: { kind: 'tool', name: 't', arguments: mail },
+    });
+    const wrong = '{"mail":"hunter2"}';
+    expect(calling({ input }, wrong)).toEqual(asked(wrong));
+    const asserting = { input, formats: assertingFormats };
+    expect(calling(asserting, wrong)).toBe(off('"/mail" (format)'));
+    const right = '{"mail":"ada@example.com"}';
+    expect(calling(asserting, right)).toEqual(asked(right));
 });
 
 test('arguments the schema reader cannot read are refused in every revision', () => {
