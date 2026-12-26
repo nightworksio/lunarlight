@@ -6,7 +6,8 @@ import { RefusedOnLine, numbered } from '@nightworksio/lunarlight-bytes';
  * Why a text is not read, by the name it has in every language: `syntax`, `empty`, `documents`,
  * `tag`, `merge_key`, `key`, `duplicate_key`, `alias`, `overflow`, and `too_large`, `too_deep`,
  * `too_many` and `too_long` for a text that passes a bound; and `no_path`, `mismatch`,
- * `not_scalar`, `shared` and `flow` for an edit whose path cannot be followed.
+ * `not_scalar`, `shared` and `flow` for an edit whose path cannot be followed, and `layout` for an
+ * item that cannot be added or taken out with every other value as it is.
  */
 export type Reason =
     | 'syntax'
@@ -26,7 +27,8 @@ export type Reason =
     | 'mismatch'
     | 'not_scalar'
     | 'shared'
-    | 'flow';
+    | 'flow'
+    | 'layout';
 
 /** What each reason means, with the limit it went past where it has one. */
 const SAYS: Readonly<Record<Reason, (limit: number | undefined) => string>> = {
@@ -50,6 +52,7 @@ const SAYS: Readonly<Record<Reason, (limit: number | undefined) => string>> = {
     not_scalar: () => 'the path names a sequence or a mapping',
     shared: () => 'the path reaches its value through an alias or an anchor',
     flow: () => 'a key would be added to a flow mapping',
+    layout: () => 'the item cannot be added or taken out with the rest as it is',
 };
 
 /**

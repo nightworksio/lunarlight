@@ -484,8 +484,9 @@ const BUDGETS: Readonly<Record<string, number>> = {
     // refused as the Rust crate's parser reads it, the reader of the core schema's values, and the
     // edit that writes one scalar at a path, a literal block as a block, and a key added after a
     // block that keeps its line ends without adding one to it, and the options, held to their
-    // count when they are made.
-    yaml: 15_200,
+    // count when they are made. Raised for an item of a sequence added and taken out, with the text
+    // held to the old one event for event.
+    yaml: 17_400,
 };
 
 const here = join(import.meta.dirname, '..');

@@ -13,7 +13,8 @@
  *   which readers an edit quotes a text for, as {@link Quoting} says.
  * - {@link set} writes a scalar at a path with every other byte of the text as it was, comments and
  *   blank lines among them, and {@link put} adds the keys on the way that a block mapping does not
- *   have.
+ *   have. {@link push}, {@link insertAt} and {@link removeAt} add an item to a sequence and take one
+ *   out in the same way.
  * - A {@link YamlError} names its reason by the word every language uses, with the byte and the
  *   line it is at, and never quotes the document.
  */
@@ -30,6 +31,7 @@ export {
     type Value,
 } from './document.ts';
 export { type Reason, YamlError } from './error.ts';
+export { insertAt, push, removeAt } from './items.ts';
 export {
     BYTES,
     DEPTH,

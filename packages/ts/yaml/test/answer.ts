@@ -1,16 +1,19 @@
 // What this package answers for a vector of `vectors/yaml/`, here and inside workerd, as the Rust
 // crate's `tests/vectors.rs` describes them.
 
-import { type Fields, fields, text } from '../../tools/vectors.ts';
+import { type Fields, fields, number, text } from '../../tools/vectors.ts';
 import {
+    insertAt,
     Limits,
     type MergeKeys,
     type Node,
     Options,
+    push,
     put,
     type Quoting,
     read,
     readAll,
+    removeAt,
     type Scalar,
     Sequence,
     set,
@@ -29,6 +32,7 @@ export function answer(input: Fields): unknown {
         text: written,
         limits,
         path,
+        index,
         value: given,
         tags,
         merge_keys: mergeKeys,
@@ -39,6 +43,7 @@ export function answer(input: Fields): unknown {
         'text',
         'limits',
         'path',
+        'index',
         'value',
         'tags',
         'merge_keys',
@@ -102,6 +107,12 @@ export function answer(input: Fields): unknown {
                     return put(yaml, steps, scalarOf(given), options);
                 case 'set':
                     return set(yaml, steps, scalarOf(given), options);
+                case 'push':
+                    return push(yaml, steps, scalarOf(given), options);
+                case 'insert_at':
+                    return insertAt(yaml, steps, number(index), scalarOf(given), options);
+                case 'remove_at':
+                    return removeAt(yaml, steps, number(index), options);
                 default:
                     throw new TypeError(`edit/${String(how)} is no kind of edit this runner knows`);
             }

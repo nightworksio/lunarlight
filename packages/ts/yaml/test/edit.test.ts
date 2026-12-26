@@ -164,6 +164,12 @@ describe('a value set', () => {
     test('in a flow collection, at an index, or at the document itself', () => {
         expect(set('a: {b: c}\n', ['a', 'b'], 'd,e')).toBe("a: {b: 'd,e'}\n");
         expect(set('a: [x, y]\n', ['a', '1'], 'z')).toBe('a: [x, z]\n');
+        // White space, or a comment and a line end, after the bracket.
+        for (const text of ['a: [ x, y ]\n', 'a: [ # c\n  x]\n', 'a: [\tx]\n']) {
+            expect(set(text, ['a', '0'], 'b, c')).toBe(text.replace('x', "'b, c'"));
+        }
+        // A block sequence whose item is in brackets is no flow collection.
+        expect(set('a:\n- [x]\n- y\n', ['a', '1'], 'b, c')).toBe('a:\n- [x]\n- b, c\n');
         expect(set('old\n', [], 'new')).toBe('new\n');
         const text = 'a: &x [1, {b: 2}]\nc: *x\nd:\n  - e: |\n      f\n  - g\nh: ë\n';
         expect(set(text, ['h'], 'j')).toBe(text.replace('h: ë', 'h: j'));
@@ -182,6 +188,8 @@ describe('a value set', () => {
         expect(refusal('# nothing\n', 'a')).toBe('empty');
         expect(refusal('a: {b: 1}\n', 'a.c', true)).toBe('flow');
         expect(refusal('a: [b: 1]\n', 'a.0.c', true)).toBe('flow');
+        expect(refusal('a: { b: 1 }\n', 'a.c', true)).toBe('flow');
+        expect(refusal('a: {\n  b: 1\n}\n', 'a.c', true)).toBe('flow');
         expect(refusal('a: [1]\n', 'a.1', true)).toBe('no_path');
         expect(refusal('a:\n', 'a.b', true)).toBe('mismatch');
         expect(refusal(' \n', '', true)).toBe('empty');

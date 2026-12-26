@@ -110,6 +110,25 @@ A path that names no value is `no_path`, one that steps into a scalar
 value through an alias or an anchor `shared`, and a key that would go into a
 flow mapping `flow`.
 
+## An item of a sequence added or taken out
+
+`push` adds an item after a sequence's last, `insertAt` adds one at an
+index, and `removeAt` takes one out, in a block or in brackets. A comment
+above an item stays above it, and `[]` is left where the last item goes.
+
+```ts
+import { push, removeAt } from '@nightworksio/lunarlight-yaml';
+
+const hosts = 'hosts:\n  - a # the first\n  # Kept.\n  - b\n';
+push(hosts, ['hosts'], 'c'); // '…  # Kept.\n  - b\n  - c\n'
+removeAt(hosts, ['hosts'], 0); // 'hosts:\n  # Kept.\n  - b\n'
+```
+
+The text is read again before it is handed back. One that would change any
+other value, as where a comment left behind would be read as a line of the
+block above it, is refused as `layout`, and nothing is guessed. An item with
+an anchor in it is `shared`.
+
 ## Lunarlight
 
 One of [Lunarlight](../../../README.md)'s independent components: take it

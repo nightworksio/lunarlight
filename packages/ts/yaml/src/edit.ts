@@ -101,8 +101,8 @@ function edit(
     return written;
 }
 
-/** The error of `reason` at character `at` of `chars`, with the byte it is at. */
-function refusal(reason: Reason, chars: readonly string[], at: number): YamlError {
+/** @internal The error of `reason` at character `at` of `chars`, with the byte it is at. */
+export function refusal(reason: Reason, chars: readonly string[], at: number): YamlError {
     const before = chars.slice(0, at);
     const byte = before.reduce((sum, character) => sum + utf8Length(character), 0);
     return new YamlError(reason, utf8(chars.join('')), byte);
@@ -239,16 +239,11 @@ class Walker {
         if (anchor !== 0) {
             throw refusal('shared', this.#chars, start);
         }
-        // The parser's quoted scalar goes on over the comment after its closing quote, which is no
-        // part of it, and a block scalar past the blank lines after it. No other scalar ends in
-        // white space.
-        const quoted = style === 'single' || style === 'double';
-        const last = trimmed(this.#chars, end);
         const frame = this.#open.at(-1);
         return {
             scalar: true,
             start,
-            end: quoted ? closing(this.#chars, start) : last,
+            end: scalarEnd(this.#chars, start, end, style),
             style,
             text,
             flow,
@@ -306,12 +301,10 @@ class Walker {
                 throw refusal('mismatch', this.#chars, start);
             }
         }
-        // A flow collection's event ends past its bracket; a block collection's is empty, or ends
-        // at its first key after an anchor. A mapping of one pair inside a flow sequence, `[a: 1]`,
-        // has no bracket of its own, and is flow as all it stands in is.
+        // A mapping of one pair inside a flow sequence, `[a: 1]`, has no bracket of its own, and is
+        // flow as all it stands in is.
         const last = this.#open.at(-1);
-        const bracket = this.#chars[end - 1];
-        const flow = last?.flow === true || bracket === '[' || bracket === '{';
+        const flow = last?.flow === true || opensFlow(this.#chars, start, end);
         // A block mapping's event ends where its first entry starts, at its key or at the `?`
         // before it, past any anchor: the column its keys are written at.
         const at = mapping && !flow ? column(this.#chars, end) : undefined;
@@ -389,6 +382,32 @@ export function index(step: string): number | undefined {
 }
 
 /**
+ * Whether the event of a collection from `start` to `end` opens one in brackets. Such an event goes
+ * on past its bracket, and past the white space and the comment after it. A block collection's is
+ * empty, or ends at its first entry after an anchor, which may start with a bracket of its own, as
+ * the item of `- [a]` does. @internal
+ */
+export function opensFlow(chars: readonly string[], start: number, end: number): boolean {
+    const at = own(chars, start);
+    return end > at && (chars[at] === '[' || chars[at] === '{');
+}
+
+/**
+ * Where the scalar of `style` whose event is from `start` to `end` ends itself: a quoted one past its
+ * closing quote, where the parser's goes on over the comment after it, and a block with its last
+ * line that holds anything. No other scalar ends in white space. @internal
+ */
+export function scalarEnd(
+    chars: readonly string[],
+    start: number,
+    end: number,
+    style: ScalarStyle,
+): number {
+    const quoted = style === 'single' || style === 'double';
+    return quoted ? closing(chars, start) : trimmed(chars, end);
+}
+
+/**
  * Where the quoted scalar whose properties start at `start` ends: past its closing quote. A `'` is
  * written twice inside single quotes, and `\` escapes the character after it inside double quotes.
  */
@@ -413,9 +432,9 @@ function closing(chars: readonly string[], start: number): number {
 
 /**
  * The column of character `at`: how many characters stand before it on its line, past a byte order
- * mark that starts the line, which is no part of it to the parser.
+ * mark that starts the line, which is no part of it to the parser. @internal
  */
-function column(chars: readonly string[], at: number): number {
+export function column(chars: readonly string[], at: number): number {
     let line = at;
     while (line > 0 && chars[line - 1] !== '\n' && chars[line - 1] !== '\r') {
         line--;
@@ -456,9 +475,9 @@ function trimmed(chars: readonly string[], end: number): number {
  * past its last character, over line breaks and onto the next line's indentation, which is spaces
  * alone, and a value written as nothing stands where the next thing is written, which the walker
  * tells from a line of the value's own mapping before it asks. Every other scalar ends on a
- * character of its own, and stays where it is.
+ * character of its own, and stays where it is. @internal
  */
-function unindented(chars: readonly string[], end: number): number {
+export function unindented(chars: readonly string[], end: number): number {
     let at = end;
     while (chars[at - 1] === ' ') {
         at--;
@@ -564,8 +583,9 @@ function endsNothing(next: string | undefined, flow: boolean): boolean {
  * `start` on its line, straight after the item's `-`. Where there is a comment and no `-`, it is the
  * start of the line, after the line end before it, where nothing can be written: no such item is on
  * the first line, since a document that holds nothing but a comment there holds no document.
+ * @internal
  */
-function afterDash(chars: readonly string[], start: number): number {
+export function afterDash(chars: readonly string[], start: number): number {
     const line = start - column(chars, start);
     const onLine = chars.slice(line, start);
     const hash = onLine.indexOf('#');
@@ -588,12 +608,6 @@ function says(target: Found & { scalar: true }, value: Scalar, quoting: Quoting)
 /**
  * The text with the keys of `path` added after the line `end` is on, at the place's column, each a
  * mapping within the one before but the last, which holds `value`.
- *
- * A text that does not end in a line end is given one before the keys, but for one whose last line
- * is spaces alone: a block that keeps its line ends reads such a line as one of them where a line
- * end follows it, and at the end of the text only where it is as deep as the block's lines, or
- * where the block has no other line. Where ending the line would make it one more, it holds nothing
- * the text says, and the keys take its place. A tab may be a block's text, and is never taken away.
  */
 function added(
     chars: readonly string[],
@@ -603,19 +617,8 @@ function added(
     quoting: Quoting,
 ): string {
     const end = lineEnd(chars);
-    let at = afterLine(chars, place.end);
-    const after = chars.slice(at);
-    let lines = '';
-    const last = chars.at(-1);
-    if (at === chars.length && last !== undefined && last !== '\n' && last !== '\r') {
-        // A line that holds more than spaces reads the same with a line end after it, as the end of
-        // the text ends it, so only one of spaces alone can be made one more.
-        if (!alike(chars, [...chars, ...Array.from(end)])) {
-            at = Math.max(chars.lastIndexOf('\n'), chars.lastIndexOf('\r')) + 1;
-        } else {
-            lines += end;
-        }
-    }
+    const [from, to, lead] = opening(chars, place.end);
+    let lines = lead;
     path.forEach((name, number) => {
         lines += `${' '.repeat(place.column + number * place.step)}${key(name, quoting)}:`;
         if (number === path.length - 1) {
@@ -623,7 +626,36 @@ function added(
         }
         lines += end;
     });
-    return [...chars.slice(0, at), lines, ...after].join('');
+    return [...chars.slice(0, from), lines, ...chars.slice(to)].join('');
+}
+
+/**
+ * Where a line is added after the one that `end` is on: the characters it takes the place of, from
+ * the first to past the last, and the line end it is given before it.
+ *
+ * A text that does not end in a line end is given one before the line, but for one whose last line
+ * is spaces alone: a block that keeps its line ends reads such a line as one of them where a line
+ * end follows it, and at the end of the text only where it is as deep as the block's lines, or
+ * where the block has no other line. Where ending the line would make it one more, it holds nothing
+ * the text says, and what is added takes its place. A tab may be a block's text, and is never taken
+ * away. @internal
+ */
+export function opening(
+    chars: readonly string[],
+    end: number,
+): readonly [from: number, to: number, lead: string] {
+    const at = afterLine(chars, end);
+    const last = chars.at(-1);
+    if (at < chars.length || last === undefined || last === '\n' || last === '\r') {
+        return [at, at, ''];
+    }
+    const lead = lineEnd(chars);
+    // A line that holds more than spaces reads the same with a line end after it, as the end of the
+    // text ends it, so only one of spaces alone can be made one more.
+    if (alike(chars, [...chars, ...Array.from(lead)])) {
+        return [at, at, lead];
+    }
+    return [Math.max(chars.lastIndexOf('\n'), chars.lastIndexOf('\r')) + 1, at, ''];
 }
 
 /** `chars` as the parser reads them: an unpaired surrogate as U+FFFD, as its UTF-8 is read. */
@@ -637,15 +669,19 @@ function readable(chars: readonly string[]): string[] {
  */
 export function alike(one: readonly string[], other: readonly string[]): boolean {
     // Every event of a kind is made with its fields in one order.
-    return JSON.stringify([...events(one)]) === JSON.stringify([...events(other)]);
+    const events = (chars: readonly string[]) => Array.from(parsed(chars), ([event]) => event);
+    return JSON.stringify(events(one)) === JSON.stringify(events(other));
 }
 
-/** The events `chars` reads as, up to the first the parser refuses. */
-function* events(chars: readonly string[]): Generator<Event> {
+/**
+ * The events `chars` reads as, up to the first the parser refuses, each with where it is.
+ * @internal
+ */
+export function* parsed(chars: readonly string[]): Generator<readonly [Event, Span]> {
     const parser = new Parser(readable(chars));
     try {
-        for (let parsed = parser.next(); parsed !== undefined; parsed = parser.next()) {
-            yield parsed[0];
+        for (let next = parser.next(); next !== undefined; next = parser.next()) {
+            yield next;
         }
     } catch {
         // What the parser refuses ends the events.

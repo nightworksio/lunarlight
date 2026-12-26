@@ -71,8 +71,8 @@ export function own(text: ArrayLike<string>, at: number): number {
     return blanks(text, properties(text, at).end);
 }
 
-/** `at` of `text` moved past white space, line ends and comments. */
-function blanks(text: ArrayLike<string>, at: number): number {
+/** `at` of `text` moved past white space, line ends and comments. @internal */
+export function blanks(text: ArrayLike<string>, at: number): number {
     let next = at;
     for (;;) {
         while (BLANKS.includes(text[next])) {
