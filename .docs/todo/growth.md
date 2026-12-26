@@ -149,9 +149,10 @@ pull request of its own or a stack of them.
 
 ## Small pieces
 
-- [ ] **P9.152 `http`: a host and an origin checked apart.** (agent:
-      `lunarlight-extractor`, S) `Listening` admits a request by its
-      `Host` and its `Origin` together. Left: each asked on its own.
+- [x] **P9.152 `http`: a host and an origin checked apart.** (agent:
+      `lunarlight-extractor`, S) `Listening::admits` holds a request's
+      `Host` and its `Origin` together, and `admits_host` and
+      `admits_origin` each on its own, in TypeScript and PHP too.
 - [ ] **P9.170 `locale`: the words of address.** (agent:
       `lunarlight-extractor`, M) The words eleven languages address a
       reader with, formally and informally, and where a text has them:
