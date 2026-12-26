@@ -13,7 +13,7 @@ use lunarlight_egress_reqwest::ReqwestHttp;
 use lunarlight_egress_tokio::{Native, SystemResolver};
 use lunarlight_files_std::Directory;
 use lunarlight_moth::{App, Hold, Line};
-use lunarlight_moth_queue::{Queues, SqlQueue};
+use lunarlight_moth_queue::{AppQueues as _, SqlQueue};
 use lunarlight_rand::SystemRandom;
 use lunarlight_redact::Redactor;
 use lunarlight_store::SqlKv;
@@ -271,14 +271,14 @@ impl Host {
             ..
         } = self;
         let mut app = app.random(SystemRandom);
-        if app.extension::<Queues>().is_some() || queued.into_inner() {
+        if app.queues().is_some() || queued.into_inner() {
             let table = Arc::clone(&queue);
             app = app.starting("the queues' table", async move { table.lay_out().await });
         }
         let mut app = app.start().await.map_err(HostError::Start)?;
         // The consumers are read once, as the host sets up: the
         // application answers no request with them.
-        let queues = app.take_extension::<Queues>();
+        let queues = app.take_queues();
         let app = Arc::new(app);
         let (stopping, told) = watch::channel(false);
         let mut tasks = jobs::spawned(&app, &told, &notes);
