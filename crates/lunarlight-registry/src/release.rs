@@ -8,6 +8,8 @@ use jiff::Timestamp;
 use lunarlight_http::Validators;
 use lunarlight_version::{Limits as VersionLimits, Scheme, Standing, Step, Version};
 
+use crate::elsewhere::Elsewhere;
+
 /// What a flow found: the thing asked for, or that the registry says it
 /// is unchanged since the validators it was asked with, or that it has no
 /// such package or namespace.
@@ -94,6 +96,7 @@ pub struct Releases {
     read: Vec<Release>,
     whole: bool,
     reached: bool,
+    elsewhere: Option<Elsewhere>,
     validators: Validators,
 }
 
@@ -118,6 +121,7 @@ impl Releases {
             read: releases,
             whole: read.whole,
             reached: read.reached,
+            elsewhere: read.elsewhere,
             validators: read.validators,
         }
     }
@@ -189,6 +193,15 @@ impl Releases {
         self.reached
     }
 
+    /// The next page outside the API that ended the reading, where one did
+    /// before the moment the versions were read back to was reached:
+    /// versions published since it may be on the pages from there on, which
+    /// were not read.
+    #[must_use]
+    pub const fn elsewhere(&self) -> Option<&Elsewhere> {
+        self.elsewhere.as_ref()
+    }
+
     /// The `ETag` the registry answered the first request with, which the
     /// next reading asks with.
     #[must_use]
@@ -257,6 +270,7 @@ impl Page {
 pub(crate) struct Read {
     pub(crate) whole: bool,
     pub(crate) reached: bool,
+    pub(crate) elsewhere: Option<Elsewhere>,
     pub(crate) validators: Validators,
 }
 

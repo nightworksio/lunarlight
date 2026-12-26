@@ -6,6 +6,7 @@ use lunarlight_http::{Authorization, Base, Credential, Method, Plain, Request, R
 use lunarlight_secret::{Secret, SecretText};
 
 use crate::answer::checked;
+use crate::elsewhere::Elsewhere;
 use crate::error::{Error, Kind};
 use crate::hub;
 use crate::limits::{Limits, MOST_TOKEN_BYTES};
@@ -303,6 +304,20 @@ impl Api {
     /// was read as one when the API was made, so it reads as one again.
     pub(crate) fn holds(&self, url: &str) -> bool {
         Base::new(&self.base, Plain::Allowed).is_ok_and(|base| base.holds(url))
+    }
+
+    /// The URL a listing's next page is asked for at, where the registry
+    /// names it at `next`: itself, below the base, and nothing outside it.
+    ///
+    /// # Errors
+    ///
+    /// Where `next` is outside the API, where it is said to be.
+    pub(crate) fn following(&self, next: String) -> Result<String, Elsewhere> {
+        if self.holds(&next) {
+            Ok(next)
+        } else {
+            Err(Elsewhere::of(&next))
+        }
     }
 
     /// The token Docker Hub answered `response`, the answer to the

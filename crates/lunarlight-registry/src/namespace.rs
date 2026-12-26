@@ -4,13 +4,13 @@
 use std::collections::BTreeSet;
 use std::mem;
 
-use lunarlight_http::base::origin_of;
 use lunarlight_http::{
     Credential, Flow, Request, Response, Step, Validators, encode_segment, media, status,
 };
 
 use crate::answer::checked;
 use crate::api::Api;
+use crate::elsewhere::Elsewhere;
 use crate::error::{Error, Kind};
 use crate::hub::Listing;
 use crate::name::{self, Namespace as Named};
@@ -45,6 +45,7 @@ impl Listed {
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct Packages {
     listed: Vec<Listed>,
+    elsewhere: Option<Elsewhere>,
     validators: Validators,
 }
 
@@ -53,6 +54,20 @@ impl Packages {
     #[must_use]
     pub fn packages(&self) -> &[Listed] {
         &self.listed
+    }
+
+    /// Whether every package the listing names was read. A package it does
+    /// not name is gone from the namespace only where this is so.
+    #[must_use]
+    pub const fn whole(&self) -> bool {
+        self.elsewhere.is_none()
+    }
+
+    /// The next page outside the API that ended the listing, where one did:
+    /// the packages from there on were not read.
+    #[must_use]
+    pub const fn elsewhere(&self) -> Option<&Elsewhere> {
+        self.elsewhere.as_ref()
     }
 
     /// The `ETag` the registry answered the listing with, where it lists the
@@ -233,25 +248,29 @@ impl Namespace {
         if self.found.len() > self.api.read_within().most_listed() {
             return Err(Error::new(Kind::TooMany));
         }
-        match next.filter(|_| !empty) {
-            Some(next) if self.api.holds(&next) => {
+        let Some(next) = next.filter(|_| !empty) else {
+            return Ok(self.done(None));
+        };
+        match self.api.following(next) {
+            Ok(url) => {
                 self.stage = Stage::Next;
-                Ok(Step::Send(self.get(&next)))
+                Ok(Step::Send(self.get(&url)))
             }
-            Some(next) => Err(Error::at(Kind::Elsewhere, origin_of(&next))),
-            None => Ok(Step::Done(Answered::Found(self.listed()))),
+            Err(elsewhere) => Ok(self.done(Some(elsewhere))),
         }
     }
 
-    /// The packages found, each once, the flow done.
-    fn listed(&mut self) -> Packages {
+    /// The packages found, each once, the flow done: at the listing's end,
+    /// or at the next page `elsewhere`.
+    fn done(&mut self, elsewhere: Option<Elsewhere>) -> Step<Answered<Packages>> {
         let mut seen = BTreeSet::new();
         let mut packages = mem::take(&mut self.found);
         packages.retain(|listed| seen.insert(listed.name.to_ascii_lowercase()));
-        Packages {
+        Step::Done(Answered::Found(Packages {
             listed: packages,
+            elsewhere,
             validators: mem::take(&mut self.answered_with),
-        }
+        }))
     }
 }
 
@@ -276,8 +295,8 @@ impl Flow for Namespace {
     ///
     /// Where the registry refuses, as [`Kind`] tells, answers a body that
     /// is too long or no listing, names a package outside the namespace or
-    /// more than are read, or a next page outside its API; and where Docker
-    /// Hub refuses the account's token or answers no token of its own.
+    /// more than are read; and where Docker Hub refuses the account's token
+    /// or answers no token of its own.
     fn answer(&mut self, response: Response) -> Result<Step<Self::Output>, Error> {
         match self.stage {
             Stage::Exchange => {

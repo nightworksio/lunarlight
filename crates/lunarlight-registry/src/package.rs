@@ -3,7 +3,6 @@
 use std::mem;
 
 use jiff::Timestamp;
-use lunarlight_http::base::origin_of;
 use lunarlight_http::{Credential, Flow, Request, Response, Step, Validators, media, status};
 
 use crate::answer::checked;
@@ -143,7 +142,8 @@ impl Versions {
     /// listing ends, or [`Limits::most_pages`](crate::Limits::most_pages)
     /// pages are read. Without it, the first page is read alone.
     /// [`Releases::reached`] says whether every version published since
-    /// `at` was read.
+    /// `at` was read, and [`Releases::elsewhere`] where a next page outside
+    /// the API ended the reading before that.
     #[must_use]
     pub const fn since(mut self, at: Timestamp) -> Self {
         self.since = Some(at);
@@ -253,11 +253,16 @@ impl Versions {
         if !back {
             return Ok(self.done());
         }
-        if !self.package.api.holds(&next) {
-            return Err(Error::at(Kind::Elsewhere, origin_of(&next)));
+        match self.package.api.following(next) {
+            Ok(url) => {
+                self.stage = Stage::Next;
+                Ok(Step::Send(self.get(&url)))
+            }
+            Err(elsewhere) => {
+                self.read.elsewhere = Some(elsewhere);
+                Ok(self.done())
+            }
         }
-        self.stage = Stage::Next;
-        Ok(Step::Send(self.get(&next)))
     }
 
     /// The versions found, the flow done.
@@ -290,9 +295,9 @@ impl Flow for Versions {
     /// # Errors
     ///
     /// Where the registry refuses, as [`Kind`] tells, answers a body that
-    /// is too long or not its versions, lists more versions than are read,
-    /// or names a next page outside its API; and where Docker Hub refuses
-    /// the account's token or answers no token of its own.
+    /// is too long or not its versions, or lists more versions than are
+    /// read; and where Docker Hub refuses the account's token or answers no
+    /// token of its own.
     fn answer(&mut self, response: Response) -> Result<Step<Self::Output>, Error> {
         match self.stage {
             Stage::Exchange => {
