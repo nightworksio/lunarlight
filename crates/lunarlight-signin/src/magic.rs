@@ -49,7 +49,8 @@
 //! - A browser that carries a session of another subject is asked before
 //!   that session is ended, as every sign-in ends the one the browser
 //!   carried.
-//! - Its page is answered with `Referrer-Policy: no-referrer`, and the
+//! - Its page is answered with `Referrer-Policy: same-origin`, which tells
+//!   no other site its address and leaves its form an `Origin`, and the
 //!   answer to the post sends the browser on to an address with no token
 //!   in it.
 
