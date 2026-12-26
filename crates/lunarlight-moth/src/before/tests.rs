@@ -5,6 +5,7 @@ use std::task::Poll;
 use http::header::CONTENT_TYPE;
 use http::{Request, StatusCode};
 use lunarlight_port::poll_once;
+use lunarlight_testkit::a_turn;
 
 use super::*;
 use crate::admission::Admission;
@@ -72,16 +73,9 @@ impl Before for Hidden {
 struct Slow;
 
 impl Before for Slow {
-    fn before(&self, _: &mut Parts) -> impl Future<Output = Result<(), Answered>> + Send {
-        let mut waited = false;
-        std::future::poll_fn(move |context| {
-            if waited {
-                return Poll::Ready(Ok(()));
-            }
-            waited = true;
-            context.waker().wake_by_ref();
-            Poll::Pending
-        })
+    async fn before(&self, _: &mut Parts) -> Result<(), Answered> {
+        a_turn().await;
+        Ok(())
     }
 }
 
@@ -333,9 +327,8 @@ fn the_middleware_is_asked_before_the_check_of_a_connection_its_host_holds() {
 fn middleware_that_waits_is_waited_for() {
     let app = App::new(()).before(Slow).get("/home", home).unwrap();
     let mut answering = std::pin::pin!(app.answer(request("GET", "/home", None)));
-    let mut context = std::task::Context::from_waker(std::task::Waker::noop());
-    assert!(answering.as_mut().poll(&mut context).is_pending());
-    let Poll::Ready(response) = answering.as_mut().poll(&mut context) else {
+    assert!(poll_once(answering.as_mut()).is_pending());
+    let Poll::Ready(response) = poll_once(answering) else {
         panic!("the middleware waits once");
     };
     assert_eq!(response.status(), StatusCode::OK);
