@@ -34,7 +34,16 @@
  * A time is a `bigint` of nanoseconds since the Unix epoch, as OTLP writes it.
  */
 
-export { Attribute, Double, type Held, type Scrub, type Value, held } from './attribute.ts';
+export {
+    Attribute,
+    Double,
+    type Held,
+    type HeldOne,
+    type One,
+    type Scrub,
+    type Value,
+    held,
+} from './attribute.ts';
 export { nanos } from './clock.ts';
 export {
     MOST_MEMBERS,

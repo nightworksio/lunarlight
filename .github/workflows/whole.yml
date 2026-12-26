@@ -8,7 +8,7 @@
 # The whole at once, 128 mutant shards of six hours, would hold every one
 # of them for a day and leave no runner to a push. So whole.py deals each
 # night the shards whose index modulo 7 is the day of the week, and
-# max-parallel keeps a night to 42 runners at most.
+# max-parallel keeps a night to 43 runners at most.
 name: whole
 # A night says which day's share it runs, so red.py and the release
 # train hold it to that day: one started by hand names it, and a scheduled
@@ -222,8 +222,8 @@ jobs:
           minutes: 340
 
   # Every mutant of the TypeScript packages, some 82,600, dealt over the
-  # shards ci.yml's `ts / mutants` cuts a change's into (ts-shards.py), six
-  # or seven a night, each an hour or so and under two. Stryker fails a
+  # shards ci.yml's `ts / mutants` cuts a change's into (ts-shards.py), seven
+  # or eight a night, each an hour or so and under two. Stryker fails a
   # shard with a mutant no test kills.
   ts-whole:
     name: ts whole ${{ matrix.shard }}
@@ -233,7 +233,7 @@ jobs:
     timeout-minutes: 180
     strategy:
       fail-fast: false
-      max-parallel: 7
+      max-parallel: 8
       matrix:
         shard: ${{ fromJSON(needs.plan.outputs.ts) }}
     steps:

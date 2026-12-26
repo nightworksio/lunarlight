@@ -9,7 +9,8 @@
 // ECMAScript writes it, so that every language writes the same text, and one that is no number or is
 // infinite as Prometheus spells it.
 
-import type { Attribute } from './attribute.ts';
+import type { Attribute, HeldOne } from './attribute.ts';
+import { double as jsonDouble } from './json.ts';
 import type { Data, Metric } from './metric.ts';
 
 /** The media type of what {@link prometheusText} writes. */
@@ -113,7 +114,18 @@ function labels(attributes: readonly Attribute[], le?: string): string {
 /** The value of `attribute` as a label's value is written. */
 function shown(attribute: Attribute): string {
     const held = attribute.held();
+    if (held.kind === 'list') {
+        return `[${held.value.map(listed).join(',')}]`;
+    }
     return held.kind === 'double' ? double(held.value) : String(held.value);
+}
+
+/** `held` as it stands in a JSON array: a text, and the name of a double that is no number, quoted. */
+function listed(held: HeldOne): string {
+    if (held.kind === 'text') {
+        return JSON.stringify(held.value);
+    }
+    return held.kind === 'double' ? jsonDouble(held.value) : String(held.value);
 }
 
 /** `text` as a metric's name: each character but a letter, a digit, `_` and `:` written as `_`, and a `_` before a digit that begins it. */

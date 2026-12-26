@@ -54,6 +54,10 @@ const F = Object.freeze({
     INT_VALUE: 3,
     /** `AnyValue.double_value`. */
     DOUBLE_VALUE: 4,
+    /** `AnyValue.array_value`. */
+    ARRAY_VALUE: 5,
+    /** `ArrayValue.values`. */
+    ARRAY_VALUES: 1,
     /** `Span.trace_id`. */
     SPAN_TRACE_ID: 1,
     /** `Span.span_id`. */
@@ -464,6 +468,15 @@ function value(out: Writer, held: Held): void {
             break;
         case 'double':
             out.double(F.DOUBLE_VALUE, held.value);
+            break;
+        case 'list':
+            out.message(F.ARRAY_VALUE, (inner) => {
+                for (const each of held.value) {
+                    inner.message(F.ARRAY_VALUES, (one) => {
+                        value(one, each);
+                    });
+                }
+            });
             break;
     }
 }

@@ -111,7 +111,23 @@ function instant(nanos: unknown): Date {
 
 /** The value an attribute of a case holds. */
 function value(attribute: Fields): Value {
-    const told = fields(attribute, ['key', 'text', 'int', 'bool', 'double']);
+    const told = fields(attribute, [
+        'key',
+        ...['text', 'int', 'bool', 'double'],
+        ...['texts', 'ints', 'bools', 'doubles'],
+    ]);
+    if (told['texts'] !== undefined) {
+        return list(told['texts']).map(text);
+    }
+    if (told['ints'] !== undefined) {
+        return list(told['ints']).map((whole) => BigInt(number(whole)));
+    }
+    if (told['bools'] !== undefined) {
+        return list(told['bools']).map((flag) => flag === true);
+    }
+    if (told['doubles'] !== undefined) {
+        return list(told['doubles']).map((double) => new Double(number(double)));
+    }
     if (told['text'] !== undefined) {
         return text(told['text']);
     }

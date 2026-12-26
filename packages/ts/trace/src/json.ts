@@ -160,6 +160,10 @@ function value(held: Held): string {
             return `{"intValue":"${held.value.toString()}"}`;
         case 'double':
             return `{"doubleValue":${double(held.value)}}`;
+        case 'list':
+            return held.value.length === 0
+                ? '{"arrayValue":{}}'
+                : `{"arrayValue":{"values":[${held.value.map(value).join(',')}]}}`;
     }
 }
 

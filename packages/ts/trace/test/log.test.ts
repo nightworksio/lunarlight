@@ -1,11 +1,21 @@
 import { inspect } from 'node:util';
 
 import { StoppedClock } from '@nightworksio/lunarlight-clock';
+import { hex } from '@nightworksio/lunarlight-encoding';
 import { type HttpResponse } from '@nightworksio/lunarlight-http';
 import { Redactor } from '@nightworksio/lunarlight-redact';
 import { expect, test } from 'vitest';
 
-import { Endpoint, Limits, LogRecord, Logging, Scope, readTraceparent } from '../src/index.ts';
+import {
+    Endpoint,
+    Limits,
+    LogRecord,
+    Logging,
+    Metering,
+    Scope,
+    type Value,
+    readTraceparent,
+} from '../src/index.ts';
 
 const COLLECTOR = 'https://collector.example/v1/logs';
 const OK: HttpResponse = { status: 200, headers: [], body: '{}' };
@@ -59,4 +69,40 @@ test('a record carries the span it was written in, and shows no text', () => {
     expect([inspect(record), JSON.stringify(record)].join()).not.toContain('hunter2');
     const logging = new Logging('notes', Endpoint.json(COLLECTOR), new Redactor());
     expect(inspect(logging)).toContain("host: 'collector.example'");
+});
+
+test('a list is written as an array of OTLP’s values, in JSON, in protobuf and as a label', () => {
+    const told: [string, Value][] = [
+        ['t', ['a"', 'b']],
+        ['d', [0.5, NaN]],
+        ['i', [1]],
+        ['n', []],
+    ];
+    const body = (endpoint: Endpoint) => {
+        const logger = new Logging('s', endpoint, new Redactor()).start(
+            new StoppedClock(new Date(0)),
+        );
+        logger.emit('info', 'b', told);
+        return logger.take()?.request.body as Uint8Array;
+    };
+    expect(new TextDecoder().decode(body(Endpoint.json(COLLECTOR)))).toContain(
+        [
+            '"attributes":[{"key":"t","value":{"arrayValue":{"values":[{"stringValue":"a\\""},{"stringValue":"b"}]}}}',
+            '{"key":"d","value":{"arrayValue":{"values":[{"doubleValue":0.5},{"doubleValue":"NaN"}]}}}',
+            '{"key":"i","value":{"arrayValue":{"values":[{"intValue":"1"}]}}}',
+            '{"key":"n","value":{"arrayValue":{}}}]',
+        ].join(),
+    );
+    const bytes = hex(body(Endpoint.protobuf(COLLECTOR)));
+    // Each is a `KeyValue`: its key, and an `AnyValue` whose field 5 holds each value as field 1.
+    expect(bytes).toContain('0a0174120d2a0b0a040a0261220a030a0162');
+    expect(bytes).toContain('0a016912062a040a021801');
+    expect(bytes).toContain('0a016e12022a00');
+    const meter = new Metering('s', new Redactor(), 'cumulative').start(
+        new StoppedClock(new Date(0)),
+    );
+    meter.counter('c', '', '').add(1, told);
+    expect(meter.prometheus()).toContain(
+        String.raw`c_total{d="[0.5,\"NaN\"]",i="[1]",n="[]",t="[\"a\\\"\",\"b\"]"} 1`,
+    );
 });

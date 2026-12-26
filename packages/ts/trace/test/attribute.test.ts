@@ -3,7 +3,7 @@ import { inspect } from 'node:util';
 import { Redactor } from '@nightworksio/lunarlight-redact';
 import { expect, test } from 'vitest';
 
-import { Attribute, Double, type Scrub, held } from '../src/index.ts';
+import { Attribute, Double, type Scrub, type Value, held } from '../src/index.ts';
 import { cut, unfinite } from '../src/attribute.ts';
 
 const SHIPPED = new Redactor();
@@ -65,4 +65,97 @@ test('two attributes are the same where their keys, kinds and values are, and sh
         '"note: text"',
         "Attribute { shown: 'note: text' }",
     ]);
+});
+
+test('a list is held as values of one kind, of doubles where any number is one', () => {
+    expect(held(['a', 'b'])).toEqual({
+        kind: 'list',
+        value: [
+            { kind: 'text', value: 'a' },
+            { kind: 'text', value: 'b' },
+        ],
+    });
+    expect(held([1, 2n])).toEqual({
+        kind: 'list',
+        value: [
+            { kind: 'int', value: 1n },
+            { kind: 'int', value: 2n },
+        ],
+    });
+    expect(held([1, 0.5])).toEqual({
+        kind: 'list',
+        value: [
+            { kind: 'double', value: 1 },
+            { kind: 'double', value: 0.5 },
+        ],
+    });
+    expect(held([-0, 0.5, 2n]).value).toEqual([
+        { kind: 'double', value: -0 },
+        { kind: 'double', value: 0.5 },
+        { kind: 'double', value: 2 },
+    ]);
+    expect(held([0.5]).value).toEqual([{ kind: 'double', value: 0.5 }]);
+    expect(held([true]).value).toEqual([{ kind: 'bool', value: true }]);
+    expect(held([]).value).toEqual([]);
+    const several: Value[] = [
+        ['a', 1],
+        [true, 1],
+        [true, 0.5],
+        ['a', 0.5],
+        [1, 0.5, 'a'],
+    ];
+    for (const mixed of several) {
+        expect(() => held(mixed)).toThrow(new TypeError('a list holds values of one kind'));
+    }
+});
+
+test('a list is kept as the redactor leaves each of its values', () => {
+    const kept = (key: string, value: Value) => Attribute.scrubbed(SHIPPED, key, value, 64).value();
+    expect(kept('note.tags', ['a', 'b'])).toEqual(['a', 'b']);
+    expect(kept('note.links', ['a', 'password=swordfish'])).toEqual(['a', 'password=[REDACTED]']);
+    expect(kept('note.sizes', [1, 2])).toEqual([1n, 2n]);
+    expect(kept('note.weights', [0.5, NaN])).toEqual([new Double(0.5), new Double(NaN)]);
+    expect(kept('token', [1, 2])).toBe('[REDACTED]');
+    const left = (value: unknown): Scrub => ({
+        text: (text) => text,
+        value: () => ({ a: value }),
+    });
+    const of = (value: unknown) => Attribute.scrubbed(left(value), 'a', [1, 2], 64).value();
+    // What a redactor leaves that is neither the list nor one of texts is the text it wrote.
+    expect(of([1n, 2n])).toEqual([1n, 2n]);
+    expect(of(['x', 'y'])).toEqual(['x', 'y']);
+    expect(of(['x', 1])).toBe('["x",1]');
+    expect(of(['x'])).toEqual(['x']);
+    expect(of([])).toEqual([]);
+    expect(Attribute.scrubbed(left([1]), 'a', 'b', 64).value()).toBe('[1]');
+    // A text is no list, whatever its characters are.
+    expect(Attribute.scrubbed(left('xy'), 'a', ['x', 'y'], 64).value()).toBe('xy');
+});
+
+test('a list is cut to the values that fit whole', () => {
+    const cutTo = (value: Value, most: number) =>
+        Attribute.scrubbed(SHIPPED, 'k', value, most).value();
+    // Each text takes its bytes of UTF-8 and one more.
+    expect(cutTo(['a', 'b', 'c'], 5)).toEqual(['a', 'b']);
+    expect(cutTo(['a', 'b'], 4)).toEqual(['a', 'b']);
+    expect(cutTo(['a', 'b'], 3)).toEqual(['a']);
+    expect(cutTo(['é', 'b'], 3)).toEqual(['é']);
+    expect(cutTo(['é', 'b'], 2)).toEqual([]);
+    expect(cutTo(['', '', ''], 2)).toEqual(['', '']);
+    expect(cutTo(['abcd', ''], 4)).toEqual([]);
+    // Any other value takes eight.
+    expect(cutTo([1, 2, 3], 23)).toEqual([1n, 2n]);
+    expect(cutTo([true, false], 16)).toEqual([true, false]);
+});
+
+test('two lists are the same where their values are, and one shows its kind alone', () => {
+    const of = (value: Value, key = 'a') => Attribute.scrubbed(SHIPPED, key, value, 64);
+    expect(of([1, 2]).equals(of([1n, 2n]))).toBe(true);
+    expect(of([1, 2]).equals(of([1, 3]))).toBe(false);
+    expect(of([1, 2]).equals(of([1]))).toBe(false);
+    expect(of([1]).equals(of([1, 2]))).toBe(false);
+    expect(of([1]).equals(of([1], 'b'))).toBe(false);
+    expect(of([1]).equals(of(1))).toBe(false);
+    expect(of(1).equals(of([1]))).toBe(false);
+    expect(of([1]).toJSON()).toBe('a: list');
 });

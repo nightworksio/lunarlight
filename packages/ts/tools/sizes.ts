@@ -469,8 +469,9 @@ const BUDGETS: Readonly<Record<string, number>> = {
     // W3C Trace Context read and written, a tracer, a meter and a logger with their queues and
     // limits, OTLP written in JSON and in protobuf with gRPC's framing, Prometheus' text, and each
     // attribute through the caller's redactor; the clock and the random bytes are `clock`'s and
-    // `bytes`', and the address of a collector a secret of `secret`'s.
-    trace: 12_400,
+    // `bytes`', and the address of a collector a secret of `secret`'s. Raised for a list of values,
+    // held, cut and written in each of the three forms.
+    trace: 12_800,
     // Sizes read and written in whole numbers as `bigint`, each unit and each refusal's words,
     // lengths of time and rates with theirs, near 800 of it, and a number of a unit read in decimal
     // to the nanosecond, its size told by where its first digit stands before it is multiplied a
