@@ -60,7 +60,7 @@ import {
     Validators,
     forgeNamed,
 } from '../src/index.ts';
-import { account, person, time, whichOf } from './item.ts';
+import { account, enterprise, person, time, whichOf } from './item.ts';
 import { type Calls, type Known, writtenBy } from './calls.ts';
 import { core, host, within } from './extra/core.ts';
 import { REST_CALLS, restFlow, restWritten } from './rest.ts';
@@ -908,6 +908,7 @@ export function written(found: unknown, known: Known = []): unknown {
             slug: found.slug() ?? null,
             client_id: found.clientId() ?? null,
             account: account(found.account()),
+            enterprise: enterprise(found.enterprise()),
             target: found.target() ?? null,
             selection: found.selection() ?? null,
             permissions: Object.fromEntries(found.permissions()),

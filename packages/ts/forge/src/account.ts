@@ -6,7 +6,7 @@ import type { Node } from '@nightworksio/lunarlight-json';
 
 import type { Forge } from './forge.ts';
 import type { Moment } from './moment.ts';
-import { items, maybeText, members, root, text } from './read.ts';
+import { items, malformed, maybe, maybeNumber, maybeText, members, root, text } from './read.ts';
 
 /** What one page of a listing holds: the items asked for, and how many it lists in all. */
 export type Page<T> = readonly [readonly T[], number];
@@ -84,6 +84,48 @@ export class Account {
     bot(): boolean {
         return this.#bot;
     }
+}
+
+/**
+ * An enterprise on GitHub, which an app may be installed on as it is on an account. It has no login:
+ * its slug names it.
+ */
+export interface Enterprise {
+    /** Its id, where GitHub's answer names it. */
+    readonly id: number | undefined;
+    /** Its slug, which names it in GitHub's URLs, as in `github.com/enterprises/<slug>`. */
+    readonly slug: string;
+    /** The name it shows, where GitHub's answer names it. */
+    readonly name: string | undefined;
+}
+
+/** Whom an app is installed on: an account, or an enterprise. */
+export interface Holder {
+    readonly account?: Account;
+    readonly enterprise?: Enterprise;
+}
+
+/**
+ * Whom GitHub writes as `node` an app is installed on: an account by its `login`, or an enterprise,
+ * which has none, by its `slug`.
+ *
+ * @internal
+ */
+export function holderIn(node: Node): Holder {
+    const found = members(node);
+    const read = {
+        id: maybeNumber(found, 'id'),
+        slug: maybeText(found, 'slug'),
+        name: maybeText(found, 'name'),
+    };
+    if (maybe(found, 'login') !== undefined) {
+        return { account: Account.read('github', node) };
+    }
+    const { slug } = read;
+    if (slug === undefined) {
+        throw malformed();
+    }
+    return { enterprise: { ...read, slug } };
 }
 
 /** Someone git recorded as a commit's author or committer. */

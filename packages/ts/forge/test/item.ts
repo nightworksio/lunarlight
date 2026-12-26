@@ -2,7 +2,7 @@
 // items a listing names: what `answer.ts` and `rest.ts` both write.
 
 import { optional } from '../../tools/vectors.ts';
-import type { Account, Moment, Person, Which } from '../src/index.ts';
+import type { Account, Enterprise, Moment, Person, Which } from '../src/index.ts';
 
 /** A moment as a vector writes it, or `null`. */
 export function time(at: Moment | undefined): string | null {
@@ -12,6 +12,13 @@ export function time(at: Moment | undefined): string | null {
 /** An account as a vector writes it, or `null`. */
 export function account(held: Account | undefined): unknown {
     return held === undefined ? null : { login: held.login(), bot: held.bot() };
+}
+
+/** An enterprise as a vector writes it, or `null`. */
+export function enterprise(held: Enterprise | undefined): unknown {
+    return held === undefined
+        ? null
+        : { id: held.id ?? null, slug: held.slug, name: held.name ?? null };
 }
 
 /** Someone git recorded as a vector writes them, or `null`. */

@@ -25,7 +25,7 @@ import {
 import { quoted } from '@nightworksio/lunarlight-json';
 import { inspectedAs, Secret } from '@nightworksio/lunarlight-secret';
 
-import { Account } from './account.ts';
+import { type Account, type Enterprise, type Holder, holderIn } from './account.ts';
 import { checked } from './answer.ts';
 import type { Api } from './api.ts';
 import { ForgeError } from './error.ts';
@@ -190,7 +190,7 @@ export class Installation {
     readonly #app: number | undefined;
     readonly #slug: string | undefined;
     readonly #clientId: string | undefined;
-    readonly #account: Account | undefined;
+    readonly #holder: Holder;
     readonly #target: string | undefined;
     readonly #selection: string | undefined;
     readonly #permissions: readonly (readonly [string, string])[];
@@ -202,7 +202,8 @@ export class Installation {
         this.#app = maybeNumber(found, 'app_id');
         this.#slug = maybeText(found, 'app_slug');
         this.#clientId = maybeText(found, 'client_id');
-        this.#account = Account.maybe('github', maybe(found, 'account'));
+        const holder = maybe(found, 'account');
+        this.#holder = holder === undefined ? {} : holderIn(holder);
         this.#target = maybeText(found, 'target_type');
         this.#selection = maybeText(found, 'repository_selection');
         this.#permissions = permissions(found);
@@ -232,9 +233,17 @@ export class Installation {
         return this.#clientId;
     }
 
-    /** The account it is on, where GitHub named one: an enterprise's installation is on none. */
+    /**
+     * The account it is on, where GitHub named one: an enterprise's installation is on none, and
+     * {@link Installation.enterprise} names it.
+     */
     account(): Account | undefined {
-        return this.#account;
+        return this.#holder.account;
+    }
+
+    /** The enterprise it is on, where it is on one. */
+    enterprise(): Enterprise | undefined {
+        return this.#holder.enterprise;
     }
 
     /** The kind of account it is on, as GitHub writes it: `Organization`, `User` or `Enterprise`. */
