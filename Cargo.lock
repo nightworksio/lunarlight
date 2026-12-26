@@ -3315,6 +3315,7 @@ dependencies = [
  "lunarlight-json",
  "lunarlight-moth",
  "lunarlight-moth-auth",
+ "lunarlight-moth-files",
  "lunarlight-moth-queue",
  "lunarlight-moth-webhook",
  "lunarlight-moth-workflow",

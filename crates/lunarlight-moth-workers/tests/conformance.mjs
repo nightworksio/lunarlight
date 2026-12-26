@@ -47,6 +47,7 @@ try {
         ...snippets.map((path) => ({ type: "ESModule", path, contents: readFileSync(join(out, path), "utf8") })),
       ],
       d1Databases: ["DB"],
+      r2Buckets: ["FILES"],
       compatibilityDate: "2026-07-01",
       // No request's `cf` is fetched from the network, nor cached in .wrangler/
       // in the crate, as the suite reads none of it.
