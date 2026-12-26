@@ -314,7 +314,7 @@ mutants-count BASE='origin/main':
 postgres ADDRESS='postgres://postgres:lunarlight@localhost/postgres?sslmode=disable':
     LUNARLIGHT_TEST_POSTGRES='{{ADDRESS}}' cargo nextest run --locked -p lunarlight-store-postgres -p lunarlight-moth-tokio --run-ignored only
 
-# workerd.sh names the crates and what the run needs. `just workerd
+# workerd.sh finds the crates and names what the run needs. `just workerd
 # --install` builds the wasm-bindgen of the version in Cargo.lock.
 
 # The adapters for Cloudflare Workers inside workerd.
@@ -346,9 +346,7 @@ wasmtime *ARGS:
 # with its cron trigger, and the language-model adapter's checks over a model
 # server of their own, served by Spin.
 spin ADDRESS='postgres://postgres:lunarlight@localhost/postgres?sslmode=disable':
-    LUNARLIGHT_TEST_POSTGRES='{{ADDRESS}}' cargo nextest run --locked -p lunarlight-store-spin --run-ignored only
-    LUNARLIGHT_TEST_POSTGRES='{{ADDRESS}}' cargo nextest run --locked -p lunarlight-moth-spin --run-ignored only
-    cargo nextest run --locked -p lunarlight-llm-spin --run-ignored only
+    LUNARLIGHT_TEST_POSTGRES='{{ADDRESS}}' .github/scripts/hosted.sh spin
 
 # It needs deno and the wasm-bindgen of the version in Cargo.lock, which
 # `just deno-kv --install` builds, and the network: it downloads the archive
@@ -356,9 +354,16 @@ spin ADDRESS='postgres://postgres:lunarlight@localhost/postgres?sslmode=disable'
 
 # The Deno KV adapter inside Deno, and a crate built by lunarlight-bundle, run there and served.
 deno-kv *ARGS:
-    .github/scripts/wasm-bindgen.sh {{ARGS}}
-    LUNARLIGHT_TEST_APP="${TMPDIR:-/tmp}/lunarlight-app" cargo nextest run --locked -p lunarlight-store-deno-kv -p lunarlight-bundle --run-ignored only
+    .github/scripts/hosted.sh deno {{ARGS}}
+    LUNARLIGHT_TEST_APP="${TMPDIR:-/tmp}/lunarlight-app" cargo nextest run --locked -p lunarlight-bundle --run-ignored only
     LUNARLIGHT_TEST_APP="${TMPDIR:-/tmp}/lunarlight-app" cargo nextest run --locked -p lunarlight-moth-spa --run-ignored only
+
+# It needs node and the wasm-bindgen of the version in Cargo.lock, which
+# `just node --install` installs.
+
+# The glue whose tests run in Node: a page's DOM and WebCrypto.
+node *ARGS:
+    .github/scripts/hosted.sh node {{ARGS}}
 
 # It needs node 22.18 or later, a Python of 3.12 or later and PHP 8.4 or
 # later.

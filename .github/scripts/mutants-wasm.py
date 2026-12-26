@@ -5,12 +5,16 @@ mutants.sh reads them:
 
     python3 .github/scripts/mutants-wasm.py files [<package>]
     python3 .github/scripts/mutants-wasm.py crates
+    python3 .github/scripts/mutants-wasm.py tested <tests>
+    python3 .github/scripts/mutants-wasm.py job <tests>
 
 `files` writes every file the list names, one to a line, which the host's
 run leaves out, or the files of one crate, which that crate's run takes.
 `crates` writes each crate, what its mutants are tested by and the crates
 whose tests are run beside its own, joined by commas, a crate to a
-line.
+line. `tested` writes the crates whose own tests those of one kind are, a
+crate to a line, which the ordinary run of that kind runs once as they are,
+and `job` the job of CI that does.
 
 It exits 2 when the list is not what it reads."""
 import pathlib
@@ -22,6 +26,10 @@ ROOT = pathlib.Path(__file__).resolve().parents[2]
 LIST = ROOT / ".cargo/mutants-wasm.toml"
 # What a crate's mutants are tested by, as mutants.sh runs each.
 TESTS = {"node", "workerd", "deno", "wasmtime", "spin", "vectors"}
+# The job of CI that runs the same tests once, as they are, which tells of
+# one that fails. test_hosted.py holds each to its workflow.
+JOBS = {"node": "wasm", "workerd": "adapters / workerd", "deno": "adapters / deno-kv",
+        "wasmtime": "adapters / wasmtime", "spin": "adapters / spin", "vectors": "rust / vectors"}
 PACKAGE = re.compile(r"[a-z0-9][a-z0-9-]*")
 
 
@@ -67,6 +75,13 @@ def checked(path: pathlib.Path, crate: dict, seen: set[str]) -> None:
         raise Unreadable(f"{path}: {package}'s files are each a .rs file under a crate's src/")
 
 
+def tested(tests: str, listed: list[dict]) -> list[str]:
+    """The crates whose tests of the kind `tests` test a crate of `listed`:
+    its own, or those of the crates it names."""
+    return sorted({package for crate in listed if crate["tests"] == tests
+                   for package in crate.get("test-packages", [crate["package"]])})
+
+
 def main(argv: list[str]) -> int:
     try:
         listed = crates()
@@ -79,6 +94,10 @@ def main(argv: list[str]) -> int:
             case ["crates"]:
                 print("".join(f"{crate['package']} {crate['tests']} {','.join(crate.get('test-packages', []))}\n"
                               for crate in listed), end="")
+            case ["tested", tests] if tests in TESTS:
+                print("".join(f"{package}\n" for package in tested(tests, listed)), end="")
+            case ["job", tests] if tests in TESTS:
+                print(JOBS[tests])
             case _:
                 print(__doc__.split("\n\n")[1], file=sys.stderr)
                 return 2

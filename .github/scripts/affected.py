@@ -28,6 +28,7 @@ The outputs, each after `<name>-`:
     packages     the crates reached, space separated, or nothing for all
     standalone   a JSON list of the workspaces under standalone/
     languages    a JSON list of the languages CodeQL reads"""
+import importlib.util
 import json
 import os
 import pathlib
@@ -42,28 +43,39 @@ LOCK = "Cargo.lock"
 MANIFEST = "Cargo.toml"
 STANDALONE = "standalone/"
 
+# The crates .cargo/mutants-wasm.toml lists, by the host their tests run in.
+_listed = importlib.util.spec_from_file_location("mutants_wasm", pathlib.Path(__file__).with_name("mutants-wasm.py"))
+GLUE = importlib.util.module_from_spec(_listed)
+_listed.loader.exec_module(GLUE)
+
+
+def hosted(tests: str) -> set[str]:
+    """The crates whose tests of the kind `tests` that list names."""
+    return set(GLUE.tested(tests, GLUE.crates()))
+
+
 # The crates whose tests a job runs against a backend, a runtime or a
 # platform of its own, or whose fixture a job makes again with the tools it
 # is made with, by the suite. test_affected.py holds each to the job.
 CRATES = {
     "postgres": {"lunarlight-store-postgres", "lunarlight-moth-tokio"},
     "dynamodb": {"lunarlight-store-dynamodb", "lunarlight-moth-lambda"},
-    "spin": {"lunarlight-store-spin", "lunarlight-moth-spin", "lunarlight-llm-spin"},
-    "deno-kv": {"lunarlight-store-deno-kv", "lunarlight-bundle", "lunarlight-moth-spa"},
+    "spin": hosted("spin"),
+    # Beside those it is listed for, the bundler, whose module runs in Deno,
+    # and what serves the build it leaves.
+    "deno-kv": {"lunarlight-bundle", "lunarlight-moth-spa"} | hosted("deno"),
     "contract-clients": {"lunarlight-moth-contract"},
     "codegen-layout": {"lunarlight-codegen"},
-    "workerd": {
-        "lunarlight-crypto-webcrypto", "lunarlight-egress-fetch", "lunarlight-egress-workers",
-        "lunarlight-files-r2", "lunarlight-llm-workers", "lunarlight-moth-workers", "lunarlight-store-d1",
-        "lunarlight-store-durable-object",
-    },
+    # Beside those it is listed for, a crate whose mutants Node tests has a
+    # Worker of its own.
+    "workerd": {"lunarlight-crypto-webcrypto"} | hosted("workerd"),
     "auth": {"lunarlight-wasm"},
     "c": {"lunarlight-c"},
     "go": {"lunarlight-c"},
     "windows": {"lunarlight-files-std", "lunarlight-open"},
-    # Beside the core crates (`suites`): the page page.sh builds, and what it
-    # is tried by.
-    "wasm": {"lunarlight-dom", "lunarlight-shots"},
+    # Beside the core crates (`suites`): the page page.sh builds and what it
+    # is tried by, and the crates whose tests run in Node.
+    "wasm": {"lunarlight-dom", "lunarlight-shots"} | hosted("node"),
 }
 # The suites that follow from what else is reached (`suites`).
 FOLLOWING = {"clippy", "rust", "coverage", "vectors", "ts", "wasmtime", "moth-hosts", "miri", "php",

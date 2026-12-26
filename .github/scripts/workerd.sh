@@ -1,7 +1,8 @@
 #!/usr/bin/env bash
 # Runs the tests that need workerd, the runtime of Cloudflare Workers. Each
-# crate below builds its suite into a Worker and runs it under Miniflare,
-# in a test that is ignored unless it is asked for.
+# crate .cargo/mutants-wasm.toml lists for it builds its suite into a Worker
+# and runs it under Miniflare, in a test that is ignored unless it is asked
+# for.
 #
 # It needs node, the wasm32-unknown-unknown target, and a wasm-bindgen of
 # the version in Cargo.lock, which wasm-bindgen.sh checks. miniflare.sh says
@@ -11,18 +12,6 @@
 #   --install   build the wasm-bindgen of the right version where it is not
 #               the one on the PATH, rather than fail and say so
 set -euo pipefail
-
-# A crate is added by adding its name.
-crates=(
-  lunarlight-crypto-webcrypto
-  lunarlight-egress-fetch
-  lunarlight-egress-workers
-  lunarlight-files-r2
-  lunarlight-llm-workers
-  lunarlight-moth-workers
-  lunarlight-store-d1
-  lunarlight-store-durable-object
-)
 
 cd "$(dirname "$0")/../.."
 
@@ -37,8 +26,11 @@ fi
 LUNARLIGHT_MINIFLARE="$(.github/scripts/miniflare.sh)"
 export LUNARLIGHT_MINIFLARE
 
-packages=()
-for crate in "${crates[@]}"; do
+# The mutants of WebCrypto's glue are tested in Node, and it is run in a
+# Worker too.
+crates="$(python3 .github/scripts/mutants-wasm.py tested workerd)"
+packages=(-p lunarlight-crypto-webcrypto)
+while IFS= read -r crate; do
   packages+=(-p "$crate")
-done
+done <<<"$crates"
 cargo nextest run --locked "${packages[@]}" --run-ignored only "$@"

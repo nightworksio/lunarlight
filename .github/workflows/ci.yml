@@ -621,7 +621,7 @@ jobs:
       - run: .github/scripts/over.sh cargo test --workspace --all-features --locked
 
   # Every core crate lunarlight-arch names, built without a warning for both wasm32
-  # targets (SPEC 2.1), and lunarlight-dom's example page, tried in the runner's Chrome.
+  # targets (SPEC 2.1), the glue whose tests run in Node, and the example page in Chrome.
   wasm:
     needs: reach
     if: ${{ contains(fromJSON(needs.reach.outputs.suites), 'wasm') }}
@@ -634,6 +634,7 @@ jobs:
           persist-credentials: false
       - uses: ./.github/actions/rust-cache # zizmor: ignore[self-repository] the $/ form is one actionlint refuses
       - run: .github/scripts/wasm.sh
+      - run: .github/scripts/hosted.sh node --install
       - run: .github/scripts/page.sh --install
       - *save
 

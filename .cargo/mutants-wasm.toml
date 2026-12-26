@@ -9,6 +9,10 @@
 # the workspace builds for either target alone to this list, and
 # mutants.toml leaves none of them out.
 #
+# The same tests are run once as they are, by the job of CI that has the
+# host, which reads its crates from here too (hosted.sh, workerd.sh,
+# wasmtime.sh and vectors/run.sh).
+#
 # A crate's `tests` say what each of its mutants is tested by. All but
 # `node` are the crate's tests that are ignored unless asked for, each of
 # which builds the mutated crate for its target and runs it in its host, so

@@ -22,6 +22,8 @@ GATED = ("ci", "adapters", "php", "python")
 ALWAYS = {"bases", "reach", "commits", "rust", "bench", "unused", "markdown", "lines", "signed-off",
           "package-age", "scripts", "report", "adapters"}
 CORE = {"lunarlight-glob"}
+# A crate as a command of cargo names it.
+PACKAGE = r"-p (lunarlight-[\w-]+)"
 HOSTS = {"lunarlight-moth-tokio", "lunarlight-moth-fastly"}
 
 
@@ -71,17 +73,18 @@ class Workflows(unittest.TestCase):
         self.assertIn("      suites: ${{ needs.reach.outputs.suites }}\n", jobs("ci")["adapters"])
         self.assertEqual(affected.WORKFLOWS["adapters"], set(jobs("adapters")))
         adapters = jobs("adapters")
-        for suite in ("postgres", "dynamodb", "spin", "deno-kv", "contract-clients"):
+        for suite in ("postgres", "dynamodb", "contract-clients"):
             with self.subTest(suite=suite):
-                self.assertEqual(set(re.findall(r"-p (lunarlight-[\w-]+)", adapters[suite])), affected.CRATES[suite])
+                self.assertEqual(set(re.findall(PACKAGE, adapters[suite])), affected.CRATES[suite])
+        named = set(re.findall(PACKAGE, adapters["deno-kv"]))
+        self.assertEqual(named | affected.hosted("deno"), affected.CRATES["deno-kv"])
         # The layout job builds no crate: it makes the fixture of the one its suite names.
         self.assertEqual(affected.CRATES["codegen-layout"], {"lunarlight-codegen"})
         self.assertIn("      - run: python3 .github/scripts/codegen_layout.py --check\n", jobs("ci")["codegen-layout"])
-        listed = re.search(r"(?ms)^crates=\((.*?)^\)", (HERE / "workerd.sh").read_text()).group(1)
-        self.assertEqual(set(listed.split()), affected.CRATES["workerd"])
         self.assertIn("      - run: .github/scripts/page.sh --install\n", jobs("ci")["wasm"])
         page = (HERE / "page.sh").read_text()
-        self.assertEqual(set(re.findall(r"-p (lunarlight-[\w-]+)", page)), affected.CRATES["wasm"])
+        self.assertEqual(set(re.findall(PACKAGE, page)) | affected.hosted("node"),
+                         affected.CRATES["wasm"])
         windows = jobs("ci")["windows"]
         self.assertIn("    runs-on: windows-latest\n", windows)
         self.assertEqual(re.findall(r"windows\.sh (\w+)\n", windows), ["test", "clippy"])
@@ -174,6 +177,16 @@ class Suites(unittest.TestCase):
             with self.subTest(path=path):
                 found = suites([f"crates/{path}"], f"crate {path.split('/')[0]}\n")
                 self.assertEqual(found, {"clippy", "rust", "coverage", "wasm"})
+
+    def test_a_crate_of_the_list_reaches_the_job_that_runs_its_tests_in_its_host(self):
+        suite = {"node": "wasm", "workerd": "workerd", "deno": "deno-kv", "wasmtime": "wasmtime", "spin": "spin"}
+        for crate in affected.GLUE.crates():
+            if crate["tests"] == "vectors":
+                # The engines' module, whose vectors every engine reaches.
+                continue
+            for package in crate.get("test-packages", [crate["package"]]):
+                with self.subTest(package=package):
+                    self.assertIn(suite[crate["tests"]], suites([], f"crate {package}\n"))
 
     def test_a_crate_run_under_wasmtime_reaches_that_suite(self):
         script = next(iter(sorted(ROOT.glob("crates/*/tests/wasmtime.mjs"))))
