@@ -1,0 +1,22 @@
+{
+  "component": "client",
+  "case": "answer/a-status-beside-success",
+  "input": {
+    "status": 409,
+    "headers": [
+      [
+        "content-type",
+        "application/json"
+      ]
+    ],
+    "body": "{\"text\": \"theirs\"}",
+    "or": 409
+  },
+  "expect": {
+    "ok": {
+      "other": {
+        "text": "theirs"
+      }
+    }
+  }
+}

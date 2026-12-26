@@ -1,0 +1,17 @@
+{
+  "component": "client",
+  "case": "answer/a-status-beside-that-is-not-read",
+  "input": {
+    "status": 409,
+    "headers": [
+      [
+        "content-type",
+        "application/json"
+      ]
+    ],
+    "body": "{\"text\": \"theirs\"}"
+  },
+  "expect": {
+    "error": "refused"
+  }
+}

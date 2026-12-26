@@ -1,0 +1,20 @@
+{
+  "component": "client",
+  "case": "answer/a-success-where-a-status-beside-is-read",
+  "input": {
+    "status": 200,
+    "headers": [
+      [
+        "content-type",
+        "application/json"
+      ]
+    ],
+    "body": "7",
+    "or": 409
+  },
+  "expect": {
+    "ok": {
+      "answer": 7
+    }
+  }
+}

@@ -1,0 +1,12 @@
+{
+  "component": "client",
+  "case": "answer/a-401-that-says-nothing",
+  "input": {
+    "status": 401,
+    "headers": [],
+    "body": ""
+  },
+  "expect": {
+    "error": "refused"
+  }
+}

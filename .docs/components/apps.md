@@ -99,5 +99,5 @@ assert_eq!(answered(last)?, Some("the answer to `note`"));
 `Visit` does the same for every question of a page, as the page is left. Both
 abort the request under way.
 
-See the [crate README](../../crates/lunarlight-client/README.md) and
-[the spec](../spec/l2-app.md).
+See the [crate README](../../crates/lunarlight-client/README.md),
+[the spec](../spec/l2-app.md) and [`vectors/client`](../../vectors/client).

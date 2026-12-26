@@ -1,0 +1,17 @@
+{
+  "component": "client",
+  "case": "answer/a-page-in-place-of-json",
+  "input": {
+    "status": 200,
+    "headers": [
+      [
+        "content-type",
+        "text/html"
+      ]
+    ],
+    "body": "<!doctype html>"
+  },
+  "expect": {
+    "error": "unreadable"
+  }
+}

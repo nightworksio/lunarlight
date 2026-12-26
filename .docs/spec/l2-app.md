@@ -139,4 +139,5 @@ When to ask, as a person types, is not this crate's: it sends what it is told
 to.
 
 Rust only (ADR-0007): an app in TypeScript has the client a contract writes
-for it, and the browser's own `AbortSignal`.
+for it, and the browser's own `AbortSignal`. Vectors under `vectors/client/`:
+what an answer of each status and media type is read as.

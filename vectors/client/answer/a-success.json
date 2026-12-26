@@ -1,0 +1,21 @@
+{
+  "component": "client",
+  "case": "answer/a-success",
+  "input": {
+    "status": 200,
+    "headers": [
+      [
+        "content-type",
+        "application/json"
+      ]
+    ],
+    "body": "{\"text\": \"hi\"}"
+  },
+  "expect": {
+    "ok": {
+      "answer": {
+        "text": "hi"
+      }
+    }
+  }
+}

@@ -1,0 +1,14 @@
+{
+  "component": "client",
+  "case": "answer/nothing",
+  "input": {
+    "status": 204,
+    "headers": [],
+    "body": ""
+  },
+  "expect": {
+    "ok": {
+      "answer": null
+    }
+  }
+}

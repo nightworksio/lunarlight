@@ -1,0 +1,23 @@
+{
+  "component": "client",
+  "case": "answer/a-wait",
+  "input": {
+    "status": 429,
+    "headers": [
+      [
+        "content-type",
+        "application/problem+json"
+      ],
+      [
+        "retry-after",
+        "7"
+      ]
+    ],
+    "body": "{\"kind\": \"too_many\"}"
+  },
+  "expect": {
+    "error": "refused",
+    "problem": "too_many",
+    "retry_after": 7
+  }
+}

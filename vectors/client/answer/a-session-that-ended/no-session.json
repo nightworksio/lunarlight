@@ -1,0 +1,18 @@
+{
+  "component": "client",
+  "case": "answer/a-session-that-ended/no-session",
+  "input": {
+    "status": 401,
+    "headers": [
+      [
+        "content-type",
+        "application/problem+json"
+      ]
+    ],
+    "body": "{\"kind\": \"no_session\"}"
+  },
+  "expect": {
+    "error": "ended",
+    "problem": "no_session"
+  }
+}

@@ -1,0 +1,18 @@
+{
+  "component": "client",
+  "case": "answer/a-session-that-ended/session-idle",
+  "input": {
+    "status": 401,
+    "headers": [
+      [
+        "content-type",
+        "application/problem+json"
+      ]
+    ],
+    "body": "{\"kind\": \"session_idle\"}"
+  },
+  "expect": {
+    "error": "ended",
+    "problem": "session_idle"
+  }
+}

@@ -1,0 +1,19 @@
+{
+  "component": "client",
+  "case": "answer/a-problem-on-a-status-beside",
+  "input": {
+    "status": 409,
+    "headers": [
+      [
+        "content-type",
+        "application/problem+json"
+      ]
+    ],
+    "body": "{\"code\": \"NOTES-4\", \"kind\": \"taken\"}",
+    "or": 409
+  },
+  "expect": {
+    "error": "refused",
+    "problem": "NOTES-4"
+  }
+}

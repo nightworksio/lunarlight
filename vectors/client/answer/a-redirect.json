@@ -1,0 +1,17 @@
+{
+  "component": "client",
+  "case": "answer/a-redirect",
+  "input": {
+    "status": 302,
+    "headers": [
+      [
+        "location",
+        "/sign-in"
+      ]
+    ],
+    "body": ""
+  },
+  "expect": {
+    "error": "refused"
+  }
+}
