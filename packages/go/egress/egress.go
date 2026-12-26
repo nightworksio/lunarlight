@@ -49,12 +49,15 @@ const (
 // Policy is where a connection may be made: where it may lead, Outward,
 // [Only] where it is empty; the only Hosts a connection may lead to, any
 // where they are nil; whether a special-use name is refused unasked,
-// [Refused] where it is empty; and this host's Own addresses, which no
-// connection leads back to however the rest is judged.
+// [Refused] where it is empty; the hosts of OneLabel, such as `db`, a
+// connection may lead to wherever they are, each other one being refused
+// unasked; and this host's Own addresses, which no connection leads back
+// to however the rest is judged.
 type Policy struct {
 	Outward    Outward
 	Hosts      []string
 	SpecialUse SpecialUse
+	OneLabel   []string
 	Own        []string
 }
 
@@ -102,7 +105,11 @@ type Egress struct {
 // New is the policy, as the engine holds it. It refuses, with an error of
 // kind [lunarlight.Request], an address of Own that is no address.
 func New(policy Policy) (*Egress, error) {
-	written := map[string]any{"hosts": policy.Hosts, "own": append([]string{}, policy.Own...)}
+	written := map[string]any{
+		"hosts":     policy.Hosts,
+		"one_label": append([]string{}, policy.OneLabel...),
+		"own":       append([]string{}, policy.Own...),
+	}
 	if policy.Outward != "" {
 		written["outward"] = string(policy.Outward)
 	}
@@ -119,6 +126,24 @@ func New(policy Policy) (*Egress, error) {
 		return nil, refused(err, nil)
 	}
 	return &Egress{handle: handle}, nil
+}
+
+// InternalRanges is the ranges a policy refuses as internal, each in CIDR
+// notation, in the order of their addresses, for a firewall's rules or a
+// list you show. An address is judged by [Egress.Dialing] and not by this
+// list, as an IPv6 address that carries an IPv4 one is judged by the IPv4
+// one.
+func InternalRanges() ([]string, error) {
+	return native.Run(component, func(f *native.Frame) ([]string, error) {
+		if _, err := f.Call("lunarlight_egress_ranges", f.OutBuffer()); err != nil {
+			return nil, err
+		}
+		var ranges []string
+		if err := f.TakeJSON(&ranges); err != nil {
+			return nil, err
+		}
+		return ranges, nil
+	})
 }
 
 // Close frees the policy now, rather than when it is no longer reached.
