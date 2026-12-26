@@ -95,7 +95,7 @@ export function data<T>(
     response: HttpResponse,
     read: (node: Node) => T,
 ): T | undefined {
-    return answered(forge, response, read, 'refused');
+    return answered(forge, response, read, false);
 }
 
 /**
@@ -113,42 +113,18 @@ export function found<T>(
     response: HttpResponse,
     read: (node: Node) => T,
 ): T | undefined {
-    return answered(forge, response, read, 'one');
+    return answered(forge, response, read, true);
 }
 
 /**
- * The data a query of several things, each under an alias, answered, as {@link data} reads it:
- * where GitHub says one of them is not there, with `null` at its alias and an error of the type
- * `NOT_FOUND` at it, the others are read all the same, and that one is the `null` at its alias.
- *
- * @internal
- * @throws {ForgeError} as {@link data} says, where any error it lists is another, or is at a field
- *   below an alias
- */
-export function aliased<T>(
-    forge: Forge,
-    response: HttpResponse,
-    read: (node: Node) => T,
-): T | undefined {
-    return answered(forge, response, read, 'aliased');
-}
-
-/**
- * What an error that says a field the query asks of is not there is taken for: an error as any
- * other, the query's one thing not there, or one of several things under aliases not there, beside
- * the others.
- */
-type Gone = 'refused' | 'one' | 'aliased';
-
-/**
- * The data `forge` answered, as {@link data} reads it, and an error that says a field the query asks
- * of is not there taken as `gone` says.
+ * The data `forge` answered, as {@link data} reads it, and an error that says the field the query
+ * asks of is not there read as no data where `gone`, and as any other error where not.
  */
 function answered<T>(
     forge: Forge,
     response: HttpResponse,
     read: (node: Node) => T,
-    gone: Gone,
+    gone: boolean,
 ): T | undefined {
     const envelope = members(root(checked(forge, response)));
     const given = maybe(envelope, 'data');
@@ -157,8 +133,8 @@ function answered<T>(
     if (errors.length === 0) {
         return answer;
     }
-    if (gone !== 'refused' && errors.every(notThere)) {
-        return gone === 'one' ? undefined : answer;
+    if (gone && errors.every(notThere)) {
+        return undefined;
     }
     const said = errors.flatMap((error) => {
         // Each error is read as any JSON is, its `message` the last it writes.
@@ -181,8 +157,10 @@ const NOT_FOUND = 'NOT_FOUND';
  * Whether `error` says the field the query asks of is not there: of the type `NOT_FOUND`, at a path
  * of that one field. One at a field below it says a part of the thing is not there, which is no
  * answer of it.
+ *
+ * @internal
  */
-function notThere(error: Node): boolean {
+export function notThere(error: Node): boolean {
     const path = lastIn(error, 'path');
     return (
         textOf(error, 'type') === NOT_FOUND &&
