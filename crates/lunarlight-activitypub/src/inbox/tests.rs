@@ -1,7 +1,7 @@
 //! A delivery signed by a library through the ports, and checked.
 
 use jiff::Timestamp;
-use lunarlight_crypto::{Jwk, SigningKey};
+use lunarlight_crypto::{Jwk, PublicKey, SigningKey};
 use lunarlight_crypto_rustcrypto::RustCrypto;
 use lunarlight_testkit::{FakeClock, FakeRandom, answered};
 use serde_json::json;
@@ -100,6 +100,31 @@ fn a_delivery_signed_by_an_actor_s_key_is_that_actor_s() {
         let verified = verify(&headers, &body, &owned(&jwk, KEY)).unwrap();
         assert_eq!(verified.actor(), ANA);
         assert_eq!(verified.activity().kind(), "Follow");
+    }
+}
+
+/// The second Ed25519 public key of RFC 8032, section 7.1.
+const ANOTHER: &str = "-----BEGIN PUBLIC KEY-----\nMCowBQYDK2VwAyEAPUAXw+hDiVqStwqnTRt+vJyYLM8uxJaMwM1V8Sr0Zgw=\n-----END PUBLIC KEY-----\n";
+
+#[test]
+fn a_delivery_is_checked_with_a_kept_key_as_with_a_fetched_one() {
+    let body = follow(ANA, "https://social.example/f/1");
+    let headers = delivered(&ed25519(), &body, now());
+    let kept = |pem: &str, key_id: &str, actor: &str| {
+        let key = PublicKey::from_pem(pem).unwrap();
+        Owned::kept(key_id, actor, key, &Rules::new()).unwrap()
+    };
+    let held = pem(&ed25519());
+    let verified = verify(&headers, &body, &kept(&held, KEY, ANA)).unwrap();
+    assert_eq!(verified.actor(), ANA);
+    let bo = "https://social.example/users/bo";
+    for (owned, kind) in [
+        // The actor signs with another key since.
+        (kept(ANOTHER, KEY, ANA), "forged"),
+        (kept(&held, "https://social.example/key", ANA), "misnamed"),
+        (kept(&held, KEY, bo), "impersonated"),
+    ] {
+        assert_eq!(verify(&headers, &body, &owned).map(drop), Err(kind));
     }
 }
 

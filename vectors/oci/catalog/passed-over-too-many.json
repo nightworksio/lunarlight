@@ -1,0 +1,17 @@
+{
+  "component": "oci",
+  "case": "catalog/passed-over-too-many",
+  "input": {
+    "page": 5,
+    "repositories": 1,
+    "pages": [
+      {
+        "status": 200,
+        "body": "{\"repositories\":[\"a\",\"Acme/App\"]}"
+      }
+    ]
+  },
+  "expect": {
+    "error": "too_many"
+  }
+}

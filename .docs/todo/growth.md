@@ -1,10 +1,10 @@
 # TODO: what the kit and the framework grow
 
-Work packages P9.130 to P9.156, P9.163, P9.164 and P9.173: what a self-hosted
-application, its clients and its plugins need of the kit. [TODO.md](../../TODO.md) holds
-the order, the rules and every other package. Each box lands whole, with
-its vectors, its twins and its docs, as a pull request of its own or a
-stack of them.
+Work packages P9.130 to P9.156, P9.163, P9.164, P9.173, P9.184 and P9.185: what
+a self-hosted application, its clients and its plugins need of the kit.
+[TODO.md](../../TODO.md) holds the order, the rules and every other
+package. Each box lands whole, with its vectors, its twins and its docs, as
+a pull request of its own or a stack of them.
 
 ## Clients written from a contract
 
@@ -182,3 +182,14 @@ stack of them.
       name, and its primary address only where GitHub, GitLab or Forgejo
       marks it verified. The Rust crate, its vectors and the TypeScript
       twin in `forge-admin` carry it.
+- [ ] **P9.184 `activitypub`: a key kept from an earlier delivery.**
+      (agent: `lunarlight-extractor`, S) `Owned::kept` makes the key an
+      inbox checks a delivery with from one the caller keeps and vouches
+      for, held to the actor's origin, and `is_kept` tells it from one a
+      document confirmed. The Rust crate, its vectors and the TypeScript
+      twin carry it.
+- [ ] **P9.185 `oci`: a listing leaves nothing out unsaid.** (agent:
+      `lunarlight-extractor`, S) A catalog passes over a name that is no
+      repository and says which. A short page whose `Link` cannot be read,
+      and a page with no entry whose `Link` leads on, end no listing. The
+      Rust crate and its vectors carry it.

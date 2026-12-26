@@ -15,6 +15,8 @@ import {
     Claimed,
     Ids,
     Inbox,
+    Owned,
+    PublicKey,
     type Rules,
     documentOf,
     fetch,
@@ -25,7 +27,6 @@ import {
     rules as ruled,
     signingJwk,
     webfinger,
-    type PublicKey,
 } from '../src/index.ts';
 
 /** The places a refusal names beside its kind: http's, of a header. */
@@ -149,6 +150,21 @@ function activity(input: Fields): unknown {
     };
 }
 
+/** The key kept from an earlier delivery, or the one the documents of a case hold for `keyId`. */
+function ownedOf(given: Fields, keyId: string, rules: Rules): Owned {
+    if (given['kept'] !== undefined) {
+        const kept = fields(given['kept'], ['key_id', 'actor', 'pem']);
+        return Owned.kept(
+            text(kept['key_id']),
+            text(kept['actor']),
+            PublicKey.fromPem(text(kept['pem'])),
+            rules,
+        );
+    }
+    const found = key(text(given['key_document']), keyId, rules);
+    return found instanceof Claimed ? found.confirm(text(given['owner_document']), rules) : found;
+}
+
 async function inbox(input: Fields): Promise<unknown> {
     const given = fields(input, [
         'host',
@@ -159,6 +175,7 @@ async function inbox(input: Fields): Promise<unknown> {
         'now',
         'key_document',
         'owner_document',
+        'kept',
         'window',
         'rules',
     ]);
@@ -181,10 +198,7 @@ async function inbox(input: Fields): Promise<unknown> {
     if (asked.url.expose() !== documentOf(signed.keyId())) {
         throw new Error(`the key is fetched from ${asked.url.expose()}`);
     }
-    const found = key(text(given['key_document']), signed.keyId(), rules);
-    const owned =
-        found instanceof Claimed ? found.confirm(text(given['owner_document']), rules) : found;
-    const verified = await signed.verify(owned, rules);
+    const verified = await signed.verify(ownedOf(given, signed.keyId(), rules), rules);
     return { actor: verified.actor, key_id: signed.keyId(), type: verified.activity.kind };
 }
 

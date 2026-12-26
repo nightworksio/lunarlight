@@ -398,19 +398,54 @@ test('an actor lists only the keys that are objects with an id and a PEM', () =>
     expect(actor.keys[0]?.publicKey().kind()).toBe('ed25519');
     expect(kindOf(() => Actor.read(actorOf([], { outbox: 5 }), ANA, rules()))).toBe('shape');
     const found = key(actorOf(['https://social.example/key', listed]), KEY_ID, rules());
-    expect(found).toEqual(new Owned(KEY_ID, ANA, PublicKey.fromPem(PEM)));
+    expect(found).toBeInstanceOf(Owned);
+    expect(found).toMatchObject({ keyId: KEY_ID, actor: ANA, isKept: false });
+    expect(found.key.kind()).toBe('ed25519');
     const claimed = new Claimed(KEY_ID, ANA, PublicKey.fromPem(PEM));
     expect(claimed.fetch(rules(), 'tester/1.0').url.expose()).toBe(ANA);
-    expect(claimed.confirm(actorOf(['https://social.example/key', listed]), rules()).actor).toBe(
-        ANA,
+    expect(claimed.confirm(actorOf(['https://social.example/key', listed]), rules())).toMatchObject(
+        { keyId: KEY_ID, actor: ANA, key: claimed.key, isKept: false },
     );
+});
+
+test("a kept key is held to its actor's origin, and says that no document confirmed it", () => {
+    const publicKey = PublicKey.fromPem(PEM);
+    for (const keyId of [KEY_ID, `${ANA}/main-key`]) {
+        const kept = Owned.kept(keyId, ANA, publicKey, rules());
+        expect(kept).toMatchObject({ keyId, actor: ANA, isKept: true });
+        expect(kept.key).toBe(publicKey);
+    }
+    // The key's id is judged first, whoever holds it.
+    for (const keyId of ['http://social.example/key', 'no id']) {
+        expect(
+            kindOf(() => Owned.kept(keyId, keyId, publicKey, rules())),
+            keyId,
+        ).toBe('bad_id');
+    }
+    for (const actor of [
+        'https://victim.example/users/ana',
+        'https://social.example:8443/users/ana',
+        'https://social.example/users/x/../ana',
+        'ana',
+        '',
+    ]) {
+        expect(
+            kindOf(() => Owned.kept(KEY_ID, actor, publicKey, rules())),
+            actor,
+        ).toBe('misnamed');
+    }
+    const plain = 'http://social.example/users/ana';
+    const http = rules({ ids: new Ids().withHttp() });
+    expect(Owned.kept(plain, plain, publicKey, http).isKept).toBe(true);
 });
 
 test("a key that names no owner is its actor's, and every type of actor lists keys", () => {
     const unowned = { id: KEY_ID, publicKeyPem: PEM };
-    expect(key(actorOf([unowned]), KEY_ID, rules())).toEqual(
-        new Owned(KEY_ID, ANA, PublicKey.fromPem(PEM)),
-    );
+    expect(key(actorOf([unowned]), KEY_ID, rules())).toMatchObject({
+        keyId: KEY_ID,
+        actor: ANA,
+        isKept: false,
+    });
     const claimed = new Claimed(KEY_ID, ANA, PublicKey.fromPem(PEM));
     expect(claimed.confirm(actorOf(unowned), rules()).actor).toBe(ANA);
     for (const type of ['Application', 'Group', 'Organization', 'Person', 'Service']) {

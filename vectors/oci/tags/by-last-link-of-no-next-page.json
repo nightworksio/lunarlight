@@ -1,0 +1,25 @@
+{
+  "component": "oci",
+  "case": "tags/by-last-link-of-no-next-page",
+  "input": {
+    "page": 2,
+    "page_by": "last",
+    "pages": [
+      {
+        "status": 200,
+        "body": "{\"name\":\"acme/app\",\"tags\":[\"a\"]}",
+        "link": "</v2/acme/app/tags/list?n=2>; rel=\"first\""
+      }
+    ]
+  },
+  "expect": {
+    "ok": {
+      "tags": [
+        "a"
+      ],
+      "asked": [
+        "https://registry.example/v2/acme/app/tags/list?n=2"
+      ]
+    }
+  }
+}

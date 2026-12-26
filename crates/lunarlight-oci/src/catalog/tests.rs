@@ -1,6 +1,9 @@
 use lunarlight_testkit::exchange::{header, response};
 
 use super::*;
+use crate::error::Kind;
+use crate::listing::{MOST_PASSED_OVER, PassedOver};
+use crate::reference::MOST_NAME;
 use crate::registry::{Limits, PageBy};
 use crate::testing::driven;
 
@@ -71,9 +74,21 @@ fn a_catalog_ends_at_an_empty_or_short_page_and_none_served_is_none() {
 fn a_catalog_that_cannot_be_read_is_refused() {
     let registry = registry(Limits::default().page(2).repositories(3));
     for (answers, kind) in [
+        // A name passed over is listed once as any other, and counts to
+        // the most that are read.
         (
-            vec![response(200, &[], catalog(&["Acme/App"]))],
-            Kind::BadRepository,
+            vec![
+                response(200, &[], catalog(&["a", "Acme/App"])),
+                response(200, &[], catalog(&["Acme/App"])),
+            ],
+            Kind::Repeated,
+        ),
+        (
+            vec![
+                response(200, &[], catalog(&["a", "B"])),
+                response(200, &[], catalog(&["C", "d"])),
+            ],
+            Kind::TooMany,
         ),
         (vec![response(200, &[], "[]")], Kind::Malformed),
         (vec![response(500, &[], "")], Kind::Answered),
@@ -103,6 +118,57 @@ fn a_catalog_that_cannot_be_read_is_refused() {
         let (found, _) = driven(registry.catalog(), answers);
         assert_eq!(found.map(|_| ()), Err(kind));
     }
+}
+
+#[test]
+fn a_name_that_is_no_repository_is_passed_over_and_told() {
+    let (found, asked) = driven(
+        registry(Limits::default().page(2)).catalog(),
+        vec![
+            response(200, &[], catalog(&["acme/a", "Acme/App"])),
+            response(200, &[], catalog(&["", "acme\n/b"])),
+            response(200, &[], catalog(&["z"])),
+        ],
+    );
+    let listing = found.unwrap().unwrap();
+    assert_eq!(listing.entries(), ["acme/a", "z"]);
+    assert_eq!(listing.passed_over().names(), ["Acme/App", "", "acme\n/b"]);
+    assert_eq!(listing.passed_over().count(), 3);
+    assert!(!listing.more());
+    // The page after one passed over is asked for by it.
+    assert_eq!(
+        asked,
+        [
+            "https://registry.example/v2/_catalog?n=2",
+            "https://registry.example/v2/_catalog?n=2&last=Acme%2FApp",
+            "https://registry.example/v2/_catalog?n=2&last=acme%0A%2Fb",
+        ]
+    );
+}
+
+#[test]
+fn the_names_passed_over_are_kept_within_bounds() {
+    let whole = "A".repeat(MOST_NAME);
+    // The first `é` ends a byte past the bound, so the name is cut before it.
+    let long = format!("{}éé", "B".repeat(MOST_NAME - 1));
+    let mut names = vec![whole.clone(), long];
+    names.extend((0..MOST_PASSED_OVER).map(|name| format!("C{name}")));
+    let names: Vec<&str> = names.iter().map(String::as_str).collect();
+    let (found, _) = driven(
+        registry(Limits::default()).catalog(),
+        vec![response(200, &[], catalog(&names))],
+    );
+    let listing = found.unwrap().unwrap();
+    let passed_over = listing.passed_over();
+    assert_eq!(passed_over.count(), MOST_PASSED_OVER + 2);
+    assert_eq!(passed_over.names().len(), MOST_PASSED_OVER);
+    assert_eq!(passed_over.names()[0], whole);
+    assert_eq!(
+        passed_over.names()[1],
+        format!("{}…", "B".repeat(MOST_NAME - 1))
+    );
+    assert_eq!(passed_over.names()[2], "C0");
+    assert_eq!(MOST_PASSED_OVER, 100);
 }
 
 #[test]
@@ -170,6 +236,7 @@ fn a_catalog_keeps_its_first_page_s_date() {
     );
     assert!(!listing.more());
     assert_eq!(listing.entries(), ["a"]);
+    assert_eq!(listing.passed_over(), &PassedOver::default());
 }
 
 #[test]
@@ -188,13 +255,13 @@ fn a_catalog_s_first_page_is_read_alone_with_the_number_asked() {
         vec![response(200, &[], catalog(&[]))],
     );
     assert!(!found.unwrap().unwrap().more());
-    // Paged by `last` alone, a Link that cannot be read says nothing.
+    // Paged by `last` alone, a Link that cannot be read may name a page.
     let by_last = registry.page_by(PageBy::Last);
     let (found, asked) = driven(
         by_last.catalog().first_page(5),
         vec![response(200, &[("Link", "next")], catalog(&["a"]))],
     );
-    assert!(!found.unwrap().unwrap().more());
+    assert!(found.unwrap().unwrap().more());
     assert_eq!(asked, ["https://registry.example/v2/_catalog?n=5"]);
 }
 

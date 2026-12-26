@@ -13,7 +13,8 @@
  * Rust crate answers the same cases, in `vectors/activitypub/`.
  *
  * - {@link Ids}: what an id may be, and the origin it is on.
- * - {@link Actor}, {@link key}: an actor's document, and the key a signature names.
+ * - {@link Actor}, {@link key}: an actor's document, and the key a signature names;
+ *   {@link Owned.kept}, a key the caller keeps from an earlier delivery and vouches for.
  * - {@link Activity}: an activity, read for who sent it and what it is about.
  * - {@link Inbox}: a delivery, checked before and after its key is fetched.
  * - {@link outbox}: an activity delivered as a signed request, and the inbox's answer read.

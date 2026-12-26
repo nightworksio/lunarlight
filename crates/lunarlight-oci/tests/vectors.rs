@@ -50,7 +50,9 @@
 //!   and `first_page` as in `tags/…`. `expect` is `{ "ok": {
 //!   "repositories", "asked" } }`: the repositories, or `null` where the
 //!   registry serves no catalog, and the URL of every page asked for, and
-//!   `more` as in `tags/…`.
+//!   `more` as in `tags/…`. Where a name was passed over it adds
+//!   `passed_over`, `{ "names", "count" }`: the names kept, and how many
+//!   there were.
 //! - `referrers/…`: what refers to `subject`, a manifest of `acme/app` at
 //!   `https://registry.example`, is listed, of `artifact_type` alone where
 //!   one is given. `input` is `{ "subject", "answers" }`, each answer
@@ -423,11 +425,23 @@ mod runner {
                             .map(ToString::to_string)
                             .collect::<Vec<_>>()
                     });
+                    let passed_over = listing
+                        .as_ref()
+                        .map(|listing| listing.passed_over().clone())
+                        .unwrap_or_default();
                     let mut answer = json!({ key: names, "asked": asked });
                     if let (true, Some(listing), Some(answer)) =
                         (alone, listing, answer.as_object_mut())
                     {
                         answer.insert("more".to_owned(), json!(listing.more()));
+                    }
+                    if passed_over.count() > 0
+                        && let Some(answer) = answer.as_object_mut()
+                    {
+                        answer.insert(
+                            "passed_over".to_owned(),
+                            json!({ "names": passed_over.names(), "count": passed_over.count() }),
+                        );
                     }
                     return Ok(answer);
                 }

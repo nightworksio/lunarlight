@@ -5,7 +5,7 @@ use std::fmt;
 use lunarlight_http::{Flow, Request, Response, Step};
 use serde::Deserialize;
 
-use crate::error::{Error, Kind};
+use crate::error::Error;
 use crate::listing::{Listed, Listing, Paging};
 use crate::reference::repository_written;
 use crate::registry::Registry;
@@ -19,6 +19,12 @@ impl Registry {
     /// says. Its token is asked for the scope `registry:catalog:*`. It finds
     /// nothing where the registry serves no catalog, as many public ones do
     /// not.
+    ///
+    /// A name that is not written as a repository's, as
+    /// [`repository_written`] reads one, cannot be asked for, so it is
+    /// passed over: one registry holds the repositories of many, and one
+    /// name among them is no reason to list none.
+    /// [`Listing::passed_over`] says which.
     #[must_use]
     pub fn catalog(&self) -> Catalog {
         let session = Session::of_catalog(self);
@@ -28,7 +34,7 @@ impl Registry {
     }
 
     /// The paging of the catalog, `page` repositories a page.
-    fn catalog_paging(session: &Session, page: usize) -> Paging<String> {
+    fn catalog_paging(session: &Session, page: usize) -> Paging<Named> {
         let registry = session.registry();
         let at = format!("{}/v2/_catalog", registry.base());
         Paging::new(
@@ -44,7 +50,7 @@ impl Registry {
 /// registry lists them, with the `Date` of its first page.
 pub struct Catalog {
     session: Session,
-    paging: Paging<String>,
+    paging: Paging<Named>,
 }
 
 impl Catalog {
@@ -74,19 +80,33 @@ struct Page {
     repositories: Option<Vec<String>>,
 }
 
-/// A repository the catalog names.
-impl Listed for String {
+/// A name the catalog lists, whether or not it is written as a
+/// repository's. The page after a name is asked for by it, and a name is
+/// listed once, whichever it is.
+#[derive(Debug)]
+struct Named(String);
+
+impl Named {
+    /// The repository it names, or the name back where it is not written as
+    /// one.
+    fn repository(self) -> Result<String, String> {
+        if repository_written(&self.0) {
+            Ok(self.0)
+        } else {
+            Err(self.0)
+        }
+    }
+}
+
+impl Listed for Named {
     fn page(body: &[u8], _: &Registry) -> Result<Vec<Self>, Error> {
         let page: Page = crate::read::json(body)?;
-        let repositories = page.repositories.unwrap_or_default();
-        if !repositories.iter().all(|name| repository_written(name)) {
-            return Err(Error::new(Kind::BadRepository));
-        }
-        Ok(repositories)
+        let names = page.repositories.unwrap_or_default();
+        Ok(names.into_iter().map(Self).collect())
     }
 
     fn name(&self) -> String {
-        self.clone()
+        self.0.clone()
     }
 }
 
@@ -101,11 +121,14 @@ impl Flow for Catalog {
     /// # Errors
     ///
     /// Where the registry answers a status that is no listing, a page that
-    /// is too long or not a catalog, a repository that is not written as
-    /// one or one it listed before, more repositories than are read, or a
-    /// next page at another origin.
+    /// is too long or not a catalog, a name it listed before, more names
+    /// than are read, those passed over among them, or a next page at
+    /// another origin.
     fn answer(&mut self, response: Response) -> Result<Step<Self::Output>, Error> {
-        self.paging.answer(&mut self.session, response)
+        Ok(match self.paging.answer(&mut self.session, response)? {
+            Step::Send(request) => Step::Send(request),
+            Step::Done(found) => Step::Done(found.map(|listing| listing.sorted(Named::repository))),
+        })
     }
 }
 

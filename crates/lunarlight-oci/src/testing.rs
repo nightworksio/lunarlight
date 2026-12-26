@@ -3,6 +3,24 @@
 use lunarlight_http::{Flow, Request, Response, Step};
 
 use crate::error::{Error, Kind};
+use crate::registry::{Limits, Registry};
+use crate::session::Session;
+
+/// A session that pulls `acme/app` from `https://registry.example`, read
+/// within `limits`.
+pub(crate) fn session(limits: Limits) -> Session {
+    let registry = Registry::at("https://registry.example")
+        .unwrap()
+        .limits(limits);
+    Session::pull(&registry, "acme/app").unwrap()
+}
+
+/// A page that lists `tags` of `acme/app`, as a registry answers it.
+pub(crate) fn listing(tags: &[&str]) -> Vec<u8> {
+    serde_json::json!({ "name": "acme/app", "tags": tags })
+        .to_string()
+        .into_bytes()
+}
 
 /// The request a flow's `step` sends: a test that calls it expects the
 /// flow to ask for more.

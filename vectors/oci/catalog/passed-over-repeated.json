@@ -1,0 +1,20 @@
+{
+  "component": "oci",
+  "case": "catalog/passed-over-repeated",
+  "input": {
+    "page": 2,
+    "pages": [
+      {
+        "status": 200,
+        "body": "{\"repositories\":[\"a\",\"Acme/App\"]}"
+      },
+      {
+        "status": 200,
+        "body": "{\"repositories\":[\"Acme/App\"]}"
+      }
+    ]
+  },
+  "expect": {
+    "error": "repeated"
+  }
+}
