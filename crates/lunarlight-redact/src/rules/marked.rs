@@ -8,6 +8,7 @@ use lunarlight_secret::{Secret, redaction};
 
 use super::{MARKER, Rules, Span, line_end, start};
 use crate::drawn::drawn_at;
+use crate::report::Report;
 use crate::taken::{Mark, Shown};
 
 /// The longest name, in bytes, a known value is shown by in its marker.
@@ -74,16 +75,36 @@ impl Rules {
     }
 
     /// The markers `spans` of `text` are written as, in a part that starts
-    /// at `from`, each drawn from its value where markers are.
-    pub(super) fn marked(&self, text: &[u8], spans: Vec<Span>, from: usize) -> Marked {
-        let mut marked = Marked::new(spans, from, |order| self.shown(order));
+    /// at `from`, each drawn from its value where markers are. One that a
+    /// text before this one left `open` is the first of them, drawn already.
+    pub(super) fn marked(
+        &self,
+        text: &[u8],
+        spans: Vec<Span>,
+        from: usize,
+        open: Option<Mark>,
+    ) -> Marked {
+        let mut marked = Marked::new(spans, from, open, |order| self.shown(order));
         if let Some(key) = &self.key {
             for mark in &mut marked.marks {
-                let value = mark.value.clone().and_then(|value| text.get(value));
-                mark.drawn = value.map(|value| key.marker(value));
+                if let Some(value) = mark.value.clone().and_then(|value| text.get(value)) {
+                    mark.drawn = Some(key.marker(value));
+                }
             }
         }
         marked
+    }
+
+    /// Writes the marker of a mark left `open`, which a line too long to be
+    /// read is in as well. No name is written, as none says what such a line
+    /// holds.
+    pub(crate) fn close(&self, open: Mark, out: &mut Vec<u8>, report: &mut Report) {
+        let mark = Mark {
+            shown: Shown::Plain,
+            ..open
+        };
+        out.extend(self.written(&mark).as_bytes());
+        self.count(mark.order, report);
     }
 }
 
@@ -95,24 +116,43 @@ pub(super) struct Marked {
     pub(super) marks: Vec<Mark>,
     /// How far the last mark, or a span before the part, stands for.
     pub(super) covered: usize,
+    /// Whether the last mark goes on over the lines of a private key after
+    /// the one the key begins on. What is in those names it no more.
+    joined: bool,
 }
 
 impl Marked {
     /// The markers `spans` are written as, in a part that starts at `from`.
     /// Spans that overlap, or that join the one before, are one marker,
-    /// shown as each span of it is by `shown`, the order of its rule.
+    /// shown as each span of it is by `shown`, the order of its rule, but for
+    /// what is on the lines of a private key after the one it begins on: a
+    /// stream has written the marker by then. A mark that the text before
+    /// left `open` goes on from `from`.
     ///
     /// A marker is written between the quote of a span that asks for one
     /// where it stands for exactly that span. Where it stands for more, what
     /// is around the span is gone with it, and so is what the quotes were
     /// for.
-    pub(super) fn new(mut spans: Vec<Span>, from: usize, shown: impl Fn(usize) -> Shown) -> Self {
+    pub(super) fn new(
+        mut spans: Vec<Span>,
+        from: usize,
+        open: Option<Mark>,
+        shown: impl Fn(usize) -> Shown,
+    ) -> Self {
         spans.sort_by_key(|span| (span.range.start, span.order));
+        let open = open.map(|mark| Mark {
+            range: from..from,
+            value: None,
+            ..mark
+        });
         let mut marked = Self {
             from,
-            marks: Vec::new(),
+            marks: open.into_iter().collect(),
             covered: from,
+            joined: false,
         };
+        // Where in this text the last mark starts: one left open, nowhere.
+        let mut begun = None;
         // The quote that a span asks the last mark to be written between, and
         // where that span ends.
         let mut quoted: Option<(usize, Range<usize>)> = None;
@@ -135,7 +175,7 @@ impl Marked {
             marked.covered = marked.covered.max(range.end);
             match marked.marks.last_mut() {
                 Some(last) if !starts => {
-                    if range.start == last.range.start {
+                    if begun == Some(range.start) {
                         value.and(range.end, part);
                         last.value = value.of(range.start);
                         if let Some(quote) = quote {
@@ -144,10 +184,15 @@ impl Marked {
                     }
                     last.range.end = marked.covered;
                     last.taken |= taken;
-                    last.shown = last.shown.and(shown(order));
+                    marked.joined |= joins;
+                    if !marked.joined {
+                        last.shown = last.shown.and(shown(order));
+                    }
                 }
                 _ if starts => {
                     marked.quote_last(quoted.take());
+                    marked.joined = false;
+                    begun = Some(range.start);
                     quoted = quote.map(|quote| (range.end, quote));
                     value = Value {
                         end: range.end,
@@ -171,6 +216,15 @@ impl Marked {
             marked.from = marked.covered;
         }
         marked
+    }
+
+    /// Takes out the last mark where it goes on past `end` and is named, and
+    /// so is not written yet: a value of another name that starts further on
+    /// and overlaps it would make it the plain marker.
+    pub(super) fn left_open(&mut self, end: usize) -> Option<Mark> {
+        let open = self.covered > end && !self.joined;
+        self.marks
+            .pop_if(|last| open && matches!(last.shown, Shown::Named(_)))
     }
 
     /// Writes the last mark between `quoted`'s quote, where it stands for

@@ -34,7 +34,9 @@ pub(crate) struct Mark {
 ///
 /// A name says which secret was withheld, so a marker is named only where
 /// every known value it stands for has that one name. What a key or a shape
-/// takes beside them changes nothing: the value is still the named one.
+/// takes beside them changes nothing: the value is still the named one. A
+/// private key that goes on past its line is named by what starts on that
+/// line alone, as a stream writes its marker when the line ends.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub(crate) enum Shown {
     /// No known value of a name is in it: the marker.

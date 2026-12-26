@@ -6,6 +6,7 @@ use std::sync::Arc;
 
 use crate::report::Report;
 use crate::rules::{Carried, OVERLONG, READINGS, Rules, Span, breaks, line_end, lines};
+use crate::taken::Mark;
 
 /// The longest line that is read whole, unless the caller says otherwise.
 pub(crate) const LONGEST: usize = 64 * 1024;
@@ -37,6 +38,10 @@ pub(crate) const LONGEST: usize = 64 * 1024;
 ///   key whose end never comes takes its own lines and not the rest of the log.
 /// - Lines that read as a key's body with no beginning above them, as many as
 ///   an end that has none runs back over: 128. One that is not ends them.
+/// - A marker that names a known value, while another value may still start
+///   within what it stands for: one of another name makes it the plain marker.
+///   Nothing it stands for is held, however long values go on overlapping, and
+///   with keys or shapes what is written of the line before it is.
 /// - What the redaction writes is read again, as often as a whole text is,
 ///   since removing one thing can uncover another. Each of those readings
 ///   keeps what its last line left to the next, so a private key that only a
@@ -59,6 +64,12 @@ pub struct Stream {
     held: Vec<u8>,
     /// How much of the front of `held` a marker already written stands for.
     covered: usize,
+    /// The marker of what is `covered`, where it is not written yet: its name
+    /// hangs on what else starts within it.
+    open: Option<Mark>,
+    /// What the first reading wrote of the line before the marker that is
+    /// `open`, where lines are read: the next reading reads the line whole.
+    begun: Vec<u8>,
     /// Whether `held` starts within a line that is too long.
     overlong: bool,
     /// Whether the front of that line is forgotten, so that `held` may start
@@ -100,6 +111,8 @@ impl Stream {
             report: Report::default(),
             held: Vec::new(),
             covered: 0,
+            open: None,
+            begun: Vec::new(),
             overlong: false,
             cut: false,
             unbroken: 0,
@@ -184,8 +197,14 @@ impl Stream {
             if line <= self.longest {
                 return;
             }
-            if self.covered == 0 {
-                self.rules.mark(OVERLONG, out, &mut self.report);
+            match self.open.take() {
+                Some(open) => {
+                    let mut line = std::mem::take(&mut self.begun);
+                    self.rules.close(open, &mut line, &mut self.report);
+                    out.extend(self.read_again(line));
+                }
+                None if self.covered == 0 => self.rules.mark(OVERLONG, out, &mut self.report),
+                None => {}
             }
         }
         self.overlong = true;
@@ -236,11 +255,12 @@ impl Stream {
             let before = ..cut;
             spans.retain(|span| before.contains(&span.range.start));
         }
-        let mut written = Vec::new();
+        let mut written = std::mem::take(&mut self.begun);
         self.covered = self.rules.write(
             &self.held,
             &(self.covered..until),
             spans,
+            &mut self.open,
             &mut written,
             &mut self.report,
         );
@@ -248,6 +268,10 @@ impl Stream {
         self.hold = None;
         self.broken = self.broken.saturating_sub(until);
         self.unbroken = self.unbroken.saturating_sub(until);
+        if self.open.is_some() && self.rules.by_line() {
+            let last = written.iter().rposition(|byte| breaks(*byte));
+            self.begun = written.split_off(last.map_or(0, |last| last.saturating_add(1)));
+        }
         out.extend(self.read_again(written));
     }
 
@@ -264,10 +288,10 @@ impl Stream {
     /// Nothing written is held for it. Where lines are read, what is let go
     /// of ends where a line of the text does, and what a reading writes of it
     /// ends with a break or a marker, as a break that a reading removes leaves
-    /// a marker or joins one. So the next reading reads its lines whole, and a
-    /// marker is a wall that nothing after it changes how what is before it
-    /// reads. Where known values alone are looked for, nothing is read by its
-    /// line.
+    /// a marker or joins one. A marker that is still open is written with its
+    /// line. So the next reading reads its lines whole, and a marker is a wall
+    /// that nothing after it changes how what is before it reads. Where known
+    /// values alone are looked for, nothing is read by its line.
     fn read_again(&mut self, written: Vec<u8>) -> Vec<u8> {
         // What the first reading wrote is new to the second.
         let mut changed = true;
