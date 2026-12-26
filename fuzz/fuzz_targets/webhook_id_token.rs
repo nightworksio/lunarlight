@@ -153,12 +153,12 @@ impl Carried {
     }
 }
 
-/// The left half of the hash of `text` by `hash`, in base64url.
 /// A text the fuzzer chose, or none, held as a secret.
 fn secret(u: &mut arbitrary::Unstructured<'_>) -> arbitrary::Result<Option<Secret<String>>> {
     Ok(Option::<String>::arbitrary(u)?.map(Secret::new))
 }
 
+/// The left half of the hash of `text` by `hash`, in base64url.
 fn half(hash: Hash, text: &str) -> String {
     let digest = hash.digest(text.as_bytes());
     URL_SAFE_NO_PAD.encode(&digest[..digest.len() / 2])
