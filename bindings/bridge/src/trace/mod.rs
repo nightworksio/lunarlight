@@ -37,8 +37,9 @@
 //!
 //! `restarting` is a tracer's alone, and a meter's configuration names its
 //! `temporality` beside them, `cumulative` or `delta`. An attribute is
-//! `{ "key" }` with one of `text`, `int`, `bool` and `double`, a double
-//! that is no number of JSON's written `"NaN"`, `"Infinity"` or
+//! `{ "key" }` with one of `text`, `int`, `bool` and `double`, or of
+//! `texts`, `ints`, `bools` and `doubles`, a list of one of them; a double
+//! that is no number of JSON's is written `"NaN"`, `"Infinity"` or
 //! `"-Infinity"`. Every text passes through the
 //! [`Redactor`](crate::redact::Redactor) each is made with.
 //!
@@ -236,6 +237,10 @@ struct Attribute {
     int: Option<i64>,
     bool: Option<bool>,
     double: Option<Double>,
+    texts: Option<Vec<String>>,
+    ints: Option<Vec<i64>>,
+    bools: Option<Vec<bool>>,
+    doubles: Option<Vec<Double>>,
 }
 
 /// A double, a number of JSON's or the name of one that is none.
@@ -246,31 +251,48 @@ enum Double {
     Named(String),
 }
 
+impl Double {
+    /// The double it writes.
+    fn read(self) -> Result<f64, Failure> {
+        match self {
+            Self::Number(double) => Ok(double),
+            Self::Named(name) => match name.as_str() {
+                "NaN" => Ok(f64::NAN),
+                "Infinity" => Ok(f64::INFINITY),
+                "-Infinity" => Ok(f64::NEG_INFINITY),
+                _ => Err(Failure::new(
+                    Failure::REQUEST,
+                    "a double is a number, NaN, Infinity or -Infinity",
+                )),
+            },
+        }
+    }
+}
+
 impl Attribute {
     /// Its key and its value.
     fn told(self) -> Result<(String, Value), Failure> {
-        let value = match (self.text, self.int, self.bool, self.double) {
-            (Some(text), None, None, None) => Value::Text(text),
-            (None, Some(int), None, None) => Value::Int(int),
-            (None, None, Some(value), None) => Value::Bool(value),
-            (None, None, None, Some(Double::Number(double))) => Value::Double(double),
-            (None, None, None, Some(Double::Named(name))) => Value::Double(match name.as_str() {
-                "NaN" => f64::NAN,
-                "Infinity" => f64::INFINITY,
-                "-Infinity" => f64::NEG_INFINITY,
-                _ => {
-                    return Err(Failure::new(
-                        Failure::REQUEST,
-                        "a double is a number, NaN, Infinity or -Infinity",
-                    ));
-                }
-            }),
-            _ => {
-                return Err(Failure::new(
-                    Failure::REQUEST,
-                    "an attribute gives one of text, int, bool and double",
-                ));
-            }
+        let read = |doubles: Vec<Double>| -> Result<Vec<f64>, Failure> {
+            doubles.into_iter().map(Double::read).collect()
+        };
+        let doubles = self.doubles.map(read).transpose()?;
+        let mut given = [
+            self.text.map(Value::from),
+            self.int.map(Value::from),
+            self.bool.map(Value::from),
+            self.double.map(Double::read).transpose()?.map(Value::from),
+            self.texts.map(Value::from),
+            self.ints.map(Value::from),
+            self.bools.map(Value::from),
+            doubles.map(Value::from),
+        ]
+        .into_iter()
+        .flatten();
+        let (Some(value), None) = (given.next(), given.next()) else {
+            return Err(Failure::new(
+                Failure::REQUEST,
+                "an attribute gives one of text, int, bool and double, or a list of one of them",
+            ));
         };
         Ok((self.key, value))
     }

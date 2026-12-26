@@ -194,7 +194,7 @@ fn a_span_says_what_it_is_until_it_ends() {
     let described = r#"{
         "service": "notes",
         "resource": [{ "key": "version", "text": "1" }],
-        "limits": { "records": 4, "batch": 2, "attributes": 8, "value": 64, "wait_ms": 10, "series": 3 },
+        "limits": { "records": 4, "batch": 2, "attributes": 11, "value": 64, "wait_ms": 10, "series": 3 },
         "scope": { "name": "mine", "version": "1.0" }
     }"#;
     let tracer = tracer(described);
@@ -213,7 +213,9 @@ fn a_span_says_what_it_is_until_it_ends() {
     let attributes = r#"[
         { "key": "text", "text": "a" }, { "key": "int", "int": 1 }, { "key": "bool", "bool": true },
         { "key": "double", "double": 0.5 }, { "key": "nan", "double": "NaN" },
-        { "key": "up", "double": "Infinity" }, { "key": "down", "double": "-Infinity" }
+        { "key": "up", "double": "Infinity" }, { "key": "down", "double": "-Infinity" },
+        { "key": "texts", "texts": ["a"] }, { "key": "ints", "ints": [1, 2] },
+        { "key": "bools", "bools": [true] }, { "key": "doubles", "doubles": [0.5, "NaN"] }
     ]"#;
     span.set(attributes).unwrap();
     assert_eq!(
@@ -222,7 +224,19 @@ fn a_span_says_what_it_is_until_it_ends() {
     );
     assert_eq!(
         failed(span.set(r#"[{ "key": "x", "int": 1, "bool": true }]"#)).1,
-        "an attribute gives one of text, int, bool and double"
+        "an attribute gives one of text, int, bool and double, or a list of one of them"
+    );
+    assert_eq!(
+        failed(span.set(r#"[{ "key": "x" }]"#)).1,
+        "an attribute gives one of text, int, bool and double, or a list of one of them"
+    );
+    assert_eq!(
+        failed(span.set(r#"[{ "key": "x", "doubles": [1, "many"] }]"#)).1,
+        "a double is a number, NaN, Infinity or -Infinity"
+    );
+    assert_eq!(
+        failed(span.set(r#"[{ "key": "x", "texts": ["a", 1] }]"#)).0,
+        "request"
     );
     assert_eq!(failed(span.set("{}")).0, "request");
     for status in [r#""unset""#, r#""ok""#, r#"{ "error": "broke" }"#] {
@@ -253,6 +267,21 @@ fn a_span_says_what_it_is_until_it_ends() {
         (json!(769), json!(257))
     );
     assert_eq!(spans[0]["name"], "renamed");
+    let said = |key: &str| {
+        let attributes = spans[0]["attributes"].as_array().unwrap();
+        let found = attributes.iter().find(|said| said["key"] == key).unwrap();
+        found["value"]["arrayValue"]["values"].clone()
+    };
+    assert_eq!(said("texts"), json!([{ "stringValue": "a" }]));
+    assert_eq!(
+        said("ints"),
+        json!([{ "intValue": "1" }, { "intValue": "2" }])
+    );
+    assert_eq!(said("bools"), json!([{ "boolValue": true }]));
+    assert_eq!(
+        said("doubles"),
+        json!([{ "doubleValue": 0.5 }, { "doubleValue": "NaN" }])
+    );
 }
 
 #[test]
