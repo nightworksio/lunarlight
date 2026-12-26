@@ -1,0 +1,10 @@
+{
+  "component": "http",
+  "case": "date-write/last-second",
+  "input": {
+    "seconds": 253402207200
+  },
+  "expect": {
+    "ok": "Thu, 30 Dec 9999 22:00:00 GMT"
+  }
+}

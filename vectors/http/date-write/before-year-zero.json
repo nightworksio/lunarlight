@@ -1,0 +1,10 @@
+{
+  "component": "http",
+  "case": "date-write/before-year-zero",
+  "input": {
+    "seconds": -62167219201
+  },
+  "expect": {
+    "ok": null
+  }
+}

@@ -1,0 +1,10 @@
+{
+  "component": "http",
+  "case": "date-write/second-before-1970",
+  "input": {
+    "seconds": -1
+  },
+  "expect": {
+    "ok": "Wed, 31 Dec 1969 23:59:59 GMT"
+  }
+}

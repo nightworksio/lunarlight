@@ -1,0 +1,10 @@
+{
+  "component": "http",
+  "case": "date-write/epoch",
+  "input": {
+    "seconds": 0
+  },
+  "expect": {
+    "ok": "Thu, 01 Jan 1970 00:00:00 GMT"
+  }
+}

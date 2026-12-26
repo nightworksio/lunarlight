@@ -1,0 +1,10 @@
+{
+  "component": "http",
+  "case": "date-write/past-last-second",
+  "input": {
+    "seconds": 253402207201
+  },
+  "expect": {
+    "ok": null
+  }
+}
