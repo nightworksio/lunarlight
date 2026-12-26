@@ -5,25 +5,24 @@ import {
     Get,
     type Forge,
     type OwnerKind,
+    type Properties,
     type Repository,
     type Visibility,
 } from '@nightworksio/lunarlight-forge';
 import { get } from '@nightworksio/lunarlight-forge/family/ask';
 import {
     type Members,
-    byBytes,
     flag,
     given,
-    items,
     maybe,
     maybeFlag,
     maybeText,
     maybeTexts,
     members,
     number,
+    propertiesOf,
     root,
     text,
-    textIn,
     visibilityFlagged,
     visibilityNamed,
 } from '@nightworksio/lunarlight-forge/family/read';
@@ -155,7 +154,7 @@ interface DetailsFields {
     readonly url: string;
     readonly visibility: Visibility;
     readonly topics: readonly string[];
-    readonly properties: readonly (readonly [string, readonly string[]])[];
+    readonly properties: Properties;
     readonly archived: boolean;
     readonly fork: boolean;
     readonly template: boolean;
@@ -227,7 +226,7 @@ export class Details {
      * The custom properties GitHub sets on it, each with its values, in the order of their names:
      * one GitHub leaves unset is left out. GitLab and Forgejo have none.
      */
-    properties(): readonly (readonly [string, readonly string[]])[] {
+    properties(): Properties {
         return this.#of.properties;
     }
 
@@ -278,31 +277,6 @@ export class Details {
     }
 }
 
-/**
- * Each custom property GitHub's `custom_properties` sets, with its values, by name: one text, or
- * several for a property of several choices; one GitHub leaves unset, `null`, is left out.
- */
-function propertiesOf(found: Members): (readonly [string, readonly string[]])[] {
-    const node = maybe(found, 'custom_properties');
-    if (node === undefined) {
-        return [];
-    }
-    const read = members(node);
-    const set: (readonly [string, readonly string[]])[] = [];
-    for (const name of node.children.map((child) => child.name())) {
-        const value = maybe(read, name);
-        if (value === undefined) {
-            continue;
-        }
-        if (value.kind === 'string') {
-            set.push([name, [textIn(value)]]);
-        } else {
-            set.push([name, items(value).map(textIn)]);
-        }
-    }
-    return set.sort(([a], [b]) => byBytes(a, b));
-}
-
 /** The kind of owner GitHub's owner's `type` names. */
 const HUB_KINDS: ReadonlyMap<string, OwnerKind> = new Map([
     ['Organization', 'organization'],
@@ -336,7 +310,7 @@ function hubDetails(forge: Forge, found: Members): Details {
         private: maybeFlag(found, 'private'),
         internal: flag(found, 'internal'),
         topics: maybeTexts(found, 'topics'),
-        properties: propertiesOf(found),
+        properties: propertiesOf(found) ?? [],
         archived: flag(found, 'archived'),
         fork: flag(found, 'fork'),
         template: maybeFlag(found, 'is_template') ?? maybeFlag(found, 'template') ?? false,
