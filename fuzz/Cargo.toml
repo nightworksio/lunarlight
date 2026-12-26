@@ -29,6 +29,8 @@ lunarlight-chat = { path = "../crates/lunarlight-chat" }
 lunarlight-ci = { path = "../crates/lunarlight-ci" }
 # The timer a driven session's run is bounded by.
 lunarlight-clock = { path = "../crates/lunarlight-clock" }
+# An event read from any document and any message.
+lunarlight-cloudevents = { path = "../crates/lunarlight-cloudevents" }
 lunarlight-codeowners = { path = "../crates/lunarlight-codeowners" }
 lunarlight-config = { path = "../crates/lunarlight-config" }
 lunarlight-crawl = { path = "../crates/lunarlight-crawl" }
@@ -964,6 +966,15 @@ bench = false
 [[bin]]
 name = "trace_context"
 path = "fuzz_targets/trace_context.rs"
+test = false
+doc = false
+bench = false
+
+# `cloudevents`' readers of an event, of a batch and of a message, each event
+# read written back in every mode and read as itself.
+[[bin]]
+name = "cloudevents_read"
+path = "fuzz_targets/cloudevents_read.rs"
 test = false
 doc = false
 bench = false
