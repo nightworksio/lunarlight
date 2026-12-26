@@ -146,10 +146,11 @@ export function restFlow(asked: Repository, name: string, value: unknown): Flow<
             return owner === undefined ? asked.packages(kind) : owner.packages(kind);
         }
         case 'package_versions': {
-            const owned = fields(value, OWNED);
+            const owned = fields(value, [...OWNED, 'newest_first']);
             const kind = optional(owned['kind']) ?? '';
             const called = optional(owned['name']) ?? '';
-            return namedOwner(asked, owned).packageVersions(kind, called);
+            const versions = namedOwner(asked, owned).packageVersions(kind, called);
+            return owned['newest_first'] === true ? versions.newestFirst() : versions;
         }
         case 'activity':
             return namedOwner(asked, fields(value, OWNED)).activity();
