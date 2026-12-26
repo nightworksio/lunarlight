@@ -19,7 +19,7 @@ mod component {
     use lunarlight_crypto_rustcrypto::RustCrypto;
     use lunarlight_json::{New, Node};
     use lunarlight_moth::doctor::{Check, Finding};
-    use lunarlight_moth::{App, Body, Fired, Health, Limits, Path};
+    use lunarlight_moth::{App, Body, Fired, Health, Limits, Param, Parameter};
     use lunarlight_moth_auth::{AppAuth, Bearer, Bearers};
     use lunarlight_moth_queue::{
         AppQueues, Consumer, Failure, Message, MessageId, Queue, QueueName, Received, Unfit,
@@ -119,10 +119,17 @@ mod component {
         context.shown.clone()
     }
 
+    /// The mark a path names.
+    struct MarkName;
+
+    impl Parameter for MarkName {
+        const NAME: &str = "name";
+        type Value = String;
+    }
+
     /// Sends a mark of the name in the path to the queue, under that name
     /// as its id.
-    async fn send(context: Arc<Context>, path: Path) -> StatusCode {
-        let name = path.get("name").unwrap_or_default().to_owned();
+    async fn send(context: Arc<Context>, Param(name): Param<MarkName>) -> StatusCode {
         let Ok(id) = MessageId::new(&name) else {
             return StatusCode::BAD_REQUEST;
         };
@@ -136,13 +143,15 @@ mod component {
     }
 
     /// The count of the mark in the path, `0` where it has none.
-    async fn read(context: Arc<Context>, path: Path) -> Result<String, StatusCode> {
+    async fn read(
+        context: Arc<Context>,
+        Param(name): Param<MarkName>,
+    ) -> Result<String, StatusCode> {
         let dialect = context.sql.dialect();
         let text = format!(
             "SELECT count FROM example_marks WHERE name = {}",
             dialect.at(1)
         );
-        let name = path.get("name").unwrap_or_default();
         let read = Statement::query(text, vec![name.into()]);
         let answers = context.sql.transaction(vec![read]).await;
         let rows = answers.map_err(|_| StatusCode::INTERNAL_SERVER_ERROR)?;
