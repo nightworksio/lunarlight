@@ -1,0 +1,37 @@
+[package]
+name = "lunarlight-moth-spa"
+description = "A built single-page app served by a Moth application: a route for each of its files and paths, answered by lunarlight-spa"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+repository.workspace = true
+authors.workspace = true
+publish.workspace = true
+
+[features]
+default = ["problem"]
+# Why an app is not served explains itself as a
+# `lunarlight_problem::Problem` under the application's code. On by default,
+# as Moth's core is, since an application answers each error as a problem;
+# the crate of problems stays an optional dependency, for an application
+# that answers otherwise.
+problem = ["dep:lunarlight-problem", "lunarlight-moth/problem", "lunarlight-spa/problem"]
+
+[dependencies]
+# The status and the headers of an answer, as Moth holds them.
+http.workspace = true
+# A request's headers, as the engine reads them.
+lunarlight-http = { workspace = true, features = ["http"] }
+# The application the routes are added to, and what answers one.
+lunarlight-moth.workspace = true
+lunarlight-problem = { workspace = true, optional = true }
+# The engine: the app's files, its page, and what each request is answered.
+lunarlight-spa.workspace = true
+
+[dev-dependencies]
+# A future that answers at once, polled with no runtime.
+lunarlight-testkit.workspace = true
+
+[lints]
+workspace = true

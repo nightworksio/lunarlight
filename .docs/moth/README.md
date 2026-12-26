@@ -102,6 +102,7 @@ assert_eq!(response.body(), b"Buy milk");
 | [`lunarlight-moth-otel`](../../crates/lunarlight-moth-otel/README.md) | a span per request and job, metrics, Prometheus |
 | [`lunarlight-moth-contract`](../../crates/lunarlight-moth-contract/README.md) | OpenAPI, typed clients, and a check against the released contract |
 | [`lunarlight-moth-mcp`](../../crates/lunarlight-moth-mcp/README.md) | an application's tools for assistants, over the Model Context Protocol |
+| [`lunarlight-moth-spa`](../../crates/lunarlight-moth-spa/README.md) | a built single-page app served beside the application's routes, over [`lunarlight-spa`](../../crates/lunarlight-spa/README.md) |
 | [`lunarlight-moth-cli`](../../crates/lunarlight-moth-cli/README.md) | the same application as a command-line program |
 | [`lunarlight-moth-derive`](../../crates/lunarlight-moth-derive/README.md) | optional derives of `Named` and `Typed`, each an `impl` written by hand otherwise |
 
@@ -126,6 +127,8 @@ assert_eq!(response.body(), b"Buy milk");
   your own, and the notices of sign-in.
 - [Tools for assistants](tools.md): functions an assistant calls over the
   Model Context Protocol, and who may call them.
+- [An app in the browser](app.md): a built single-page app beside your
+  routes, and the policy of its page.
 - [Queues](queues.md), [workflows](workflows.md) and [SQL](sql.md).
 - [Webhooks that go out](webhooks.md): events sent to your subscribers,
   signed and tried again.

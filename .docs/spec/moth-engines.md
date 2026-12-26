@@ -17,10 +17,12 @@ Moth, and a feature crate joins it to an application
 | `signin` | L3, rank 1 | sessions, bearer tokens, access keys and their scopes, sign-in by a password, a link, a provider or a passkey, a second factor, the check of a request's origin, policies and every refusal | `moth-auth`: `AppAuth`, which admits a request's session, token and access key, and sends its outbox once it was answered, and the arguments of a handler |
 | `signin-mailer` | L3, rank 2 | `Notifier`, which sends the notices of `signin` through a mailer | none: an application makes its `Outbox` over it |
 | `webhook-sender` | L3, rank 4 | the webhooks an application sends: their signing, their tries, the rule that switches a subscriber off, and their records | `moth-webhook`: `AppWebhooks`, the job that sends them, and `Sending`, which a handler takes |
+| `spa` | L2, rank 0 | a built single-page app: its files, its page, the policy made of it and what each request is answered | `moth-spa`: `AppSpa`, a route for each file and path |
 
-Each is an edge: it reads a clock, draws random bytes and reaches a store,
-a database or a server, each through a port it is handed. None is a
-runtime's, and each builds for both wasm32 targets.
+Each but `spa` is an edge: it reads a clock, draws random bytes and reaches a
+store, a database or a server, each through a port it is handed. `spa`
+answers from what it holds, and is an engine. None is a runtime's, and each
+builds for both wasm32 targets.
 
 A rank is what a crate's dependencies give it (SPEC 2.2), its tests'
 among them. `queue` and `sql` are tested over SQLite in memory,
@@ -32,7 +34,7 @@ names those last two. `webhook-sender` keeps its deliveries through `queue`.
 
 - **A new component** where a program without Moth would take the part by
   itself. `queue`, `sql`, `workflow`, `mailer`, `signin`,
-  `signin-mailer` and `webhook-sender` are each one.
+  `signin-mailer`, `webhook-sender` and `spa` are each one.
 - **A component there is** where the type is its subject. `Failure` is
   read from an answer by `pace`'s own `Retry`, so it is `pace`'s, and no
   engine names another for it.

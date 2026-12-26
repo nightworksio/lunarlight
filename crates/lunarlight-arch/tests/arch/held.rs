@@ -147,6 +147,7 @@ fn a_feature_crate_that_joins_an_engine_re_exports_nothing_of_the_kit() {
     let joined = [
         ("lunarlight-moth-auth", "lunarlight-signin"),
         ("lunarlight-moth-queue", "lunarlight-queue"),
+        ("lunarlight-moth-spa", "lunarlight-spa"),
         ("lunarlight-moth-sql", "lunarlight-sql"),
         ("lunarlight-moth-webhook", "lunarlight-webhook-sender"),
         ("lunarlight-moth-workflow", "lunarlight-workflow"),

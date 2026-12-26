@@ -109,6 +109,7 @@ lunarlight-moth-otel = { path = "crates/lunarlight-moth-otel" }
 # a crate that names one turns on what it takes.
 lunarlight-moth-queue = { path = "crates/lunarlight-moth-queue", default-features = false }
 lunarlight-moth-sql = { path = "crates/lunarlight-moth-sql", default-features = false }
+lunarlight-moth-spa = { path = "crates/lunarlight-moth-spa" }
 lunarlight-moth-webhook = { path = "crates/lunarlight-moth-webhook" }
 lunarlight-moth-workflow = { path = "crates/lunarlight-moth-workflow" }
 lunarlight-named = { path = "crates/lunarlight-named" }

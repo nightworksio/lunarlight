@@ -75,10 +75,10 @@ pub enum Layer {
     Moth,
     /// Moth's feature crates, each a part an application may leave out:
     /// `moth-sql`, `moth-queue`, `moth-workflow`, `moth-webhook`,
-    /// `moth-auth`, `moth-otel`, `moth-contract`, `moth-mcp`. Each names
-    /// `moth` and the components, and none names another but `moth-mcp`, a
-    /// rank above the others, which reads a tool's types as `moth-contract`
-    /// does.
+    /// `moth-auth`, `moth-otel`, `moth-contract`, `moth-spa`, `moth-mcp`.
+    /// Each names `moth` and the components, and none names another but
+    /// `moth-mcp`, a rank above the others, which reads a tool's types as
+    /// `moth-contract` does.
     MothFeatures,
     /// Moth's host crates, the only crates of Moth that name a runtime:
     /// `moth-tokio`, `moth-workers`, `moth-spin`, `moth-fastly`,

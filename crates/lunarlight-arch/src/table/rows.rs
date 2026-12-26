@@ -701,6 +701,12 @@ pub(super) const ROWS: &[Component] = &[
         outside: Some(&["http"]),
         ..core("lunarlight-moth-contract", Layer::MothFeatures)
     },
+    // The routes of a built single-page app, whose engine is `spa`: an
+    // answer of its in the `http` crate's types.
+    Component {
+        outside: Some(&["http"]),
+        ..core("lunarlight-moth-spa", Layer::MothFeatures)
+    },
     // Tools for assistants read a tool's arguments and write what it gives
     // by the schemas of the contract's `Typed`, so they stand a rank above
     // the contract.

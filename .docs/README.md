@@ -230,6 +230,7 @@ links each layer's page:
 | [moth-auth.md](spec/moth-auth.md) | Moth's auth |
 | [moth-logs.md](spec/moth-logs.md) | what a line of a Moth application's log holds, what is left out of one, and where each host writes it |
 | [moth-mcp.md](spec/moth-mcp.md) | how an assistant calls a Moth application's functions over the Model Context Protocol |
+| [moth-app.md](spec/moth-app.md) | how a Moth application serves a built single-page app |
 | [moth-wiring.md](spec/moth-wiring.md) | how what a Moth application is made of is joined, and when a wire left out is found |
 | [moth-requests.md](spec/moth-requests.md) | Moth's groups, middleware, forms, redirects, files and a test's requests |
 
