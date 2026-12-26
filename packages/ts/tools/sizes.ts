@@ -186,8 +186,9 @@ const BUDGETS: Readonly<Record<string, number>> = {
     // core's repository, owner or API, and what each finds; the flows, the readers and the core's
     // items are `forge`'s.
     // Raised for whose account a token is: the account read as each forge writes it, the list of
-    // its addresses, and the caps a login, a name and an address taken are held to.
-    'forge-admin': 6_700,
+    // its addresses, and the caps a login, a name and an address taken are held to. Raised for
+    // whose a GitLab token is, whether it is active and its granular scopes.
+    'forge-admin': 6_850,
     // Raised for a commit's checks asked again by the validators of each page of their listings,
     // and for a run, its failed jobs or one job started again. Raised for what a check came to
     // written on a commit: a status as each forge names its state, GitHub's check run made and
