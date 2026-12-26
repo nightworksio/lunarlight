@@ -502,12 +502,14 @@ fn ended(open: &mut [Frame], end: usize) {
     }
 }
 
-/// The index `step` names: decimal digits without a leading zero.
+/// The index `step` names: decimal digits without a leading zero. A number too
+/// large to be held is the largest there is, as no sequence has an item at
+/// either.
 fn index(step: &str) -> Option<usize> {
-    // An empty step is all digits, and no number: it parses as none.
+    let first = step.bytes().next()?;
     let digits = step.bytes().all(|byte| byte.is_ascii_digit());
-    let leading = step.len() > 1 && step.starts_with('0');
-    (digits && !leading).then(|| step.parse().ok()).flatten()
+    let leading = first == b'0' && step.len() > 1;
+    (digits && !leading).then(|| step.parse().unwrap_or(usize::MAX))
 }
 
 /// Whether the event of a collection from `start` to `end` opens one in

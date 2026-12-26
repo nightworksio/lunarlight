@@ -574,7 +574,10 @@ fn the_helpers_answer_at_the_edges_of_a_text() {
     assert_eq!(index("0"), Some(0));
     assert_eq!(index("10"), Some(10));
     assert_eq!(index(""), None);
-    assert_eq!(index("99999999999999999999999"), None);
+    for none in ["00", "01", "-1", "+1", "1a"] {
+        assert_eq!(index(none), None, "{none}");
+    }
+    assert_eq!(index("99999999999999999999999"), Some(usize::MAX));
     assert_eq!(after_line("a", 0), 0);
     assert_eq!(after_line("a\nb", 1), 2);
     assert_eq!(line_end("a"), "\n");
