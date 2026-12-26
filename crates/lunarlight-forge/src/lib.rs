@@ -64,7 +64,11 @@
 //!   and replaced or removed only at the revision it names, which is the
 //!   compare-and-set, from the head a caller read where it names one, and
 //!   on GitHub [`CommittingGraphed`] in two requests of its GraphQL API
-//!   whatever the files; a [`Branch`] read, or made from a commit, or by
+//!   whatever the files; [`Files`] as a caller that knows the head leaves
+//!   them, no revision named and no bound on how many, some of them written
+//!   by [`CommittingAt`] in one request or the whole tree replaced by
+//!   [`Replacing`], the branch moved from that head alone; a [`Branch`]
+//!   read, or made from a commit, or by
 //!   [`Orphaning`] with no history, its first commit a change of files each
 //!   made where none is, which [`Ensuring`] makes only where it is not
 //!   there, removed, or on GitHub moved to a commit, forced or only
@@ -387,9 +391,9 @@ pub use event::{
     RepositoryEvent, WorkflowRun,
 };
 pub use file::{
-    Change, Committed, Committing, CommittingGraphed, Ensured, Ensuring, File, FileAt,
-    MOST_CHANGED, MOST_FILE_PATH, MOST_TEXTS, MOST_WRITTEN, Orphaning, ReadFile, ReadingTexts,
-    Revision, Wanted, WriteError, Writing,
+    Change, Committed, Committing, CommittingAt, CommittingGraphed, Ensured, Ensuring, File,
+    FileAt, Files, MOST_CHANGED, MOST_FILE_PATH, MOST_TEXTS, MOST_WRITTEN, Orphaning, ReadFile,
+    ReadingTexts, Replacing, Revision, Wanted, WriteError, Writing,
 };
 pub use gesture::{LabelEvent, PushRecord};
 pub use graphql::{GRAPHQL_RATE_LIMITED, GRAPHQL_RATE_LIMITED_AT};

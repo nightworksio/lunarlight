@@ -143,7 +143,7 @@ fn answered<T: DeserializeOwned>(
 
 /// The type of the error GitHub's GraphQL API lists where what a field
 /// names is not there.
-const NOT_FOUND: &str = "NOT_FOUND";
+pub(crate) const NOT_FOUND: &str = "NOT_FOUND";
 
 /// Whether `error` says the field the query asks of is not there: of the
 /// type [`NOT_FOUND`], at a path of that one field. One at a field below

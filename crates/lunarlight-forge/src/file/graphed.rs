@@ -11,15 +11,14 @@
 use std::fmt::Write as _;
 
 use lunarlight_http::{Flow, Request, Response, Step};
-use lunarlight_secret::withheld::Quoted;
 use serde_json::{Map, Value, json};
 
 use super::{Change, Changed, Committed, checked_change, encoded};
 use crate::answer::declined;
 use crate::api::Forge;
 use crate::error::{Error, Kind};
-use crate::graphql::{request, sealed};
-use crate::query::answered;
+use crate::graphql::{NOT_FOUND, request, sealed};
+use crate::query::{Answered, answered, said};
 use crate::repository::Repository;
 
 /// The type of the error GitHub lists where the branch is no longer at the
@@ -88,35 +87,88 @@ impl CommittingGraphed {
 
     /// The mutation that writes the change on the branch from `head`.
     fn write(&self, head: &str) -> Request {
-        let message = &self.change.message;
-        let message = match message.split_once('\n') {
-            Some((headline, body)) => {
-                let body = body.strip_prefix('\n').unwrap_or(body);
-                json!({ "headline": headline, "body": body })
-            }
-            None => json!({ "headline": message }),
-        };
-        let mut additions = Vec::new();
-        let mut deletions = Vec::new();
-        for file in &self.change.files {
-            match file.content() {
-                Some(content) => {
-                    additions.push(json!({ "path": file.path(), "contents": encoded(content) }));
-                }
-                None => deletions.push(json!({ "path": file.path() })),
-            }
-        }
-        let input = json!({
-            "branch": {
-                "repositoryNameWithOwner": self.repository.path(),
-                "branchName": self.branch,
-            },
-            "message": message,
-            "expectedHeadOid": head,
-            "fileChanges": { "additions": additions, "deletions": deletions },
-        });
-        sealed(self.repository.api(), MUTATION, &json!({ "input": input }))
+        let files = self
+            .change
+            .files
+            .iter()
+            .map(|file| (file.path(), file.content()));
+        writes(
+            &self.repository,
+            &self.branch,
+            &self.change.message,
+            head,
+            files,
+        )
     }
+}
+
+/// The mutation that writes a commit of `message` on `branch` from `head`
+/// alone: each of `files`, its path and what it is to hold, or nothing where
+/// it is removed.
+pub(super) fn writes<'f>(
+    repository: &Repository,
+    branch: &str,
+    message: &str,
+    head: &str,
+    files: impl Iterator<Item = (&'f str, Option<&'f [u8]>)>,
+) -> Request {
+    let message = match message.split_once('\n') {
+        Some((headline, body)) => {
+            let body = body.strip_prefix('\n').unwrap_or(body);
+            json!({ "headline": headline, "body": body })
+        }
+        None => json!({ "headline": message }),
+    };
+    let mut additions = Vec::new();
+    let mut deletions = Vec::new();
+    for (path, content) in files {
+        match content {
+            Some(content) => additions.push(json!({ "path": path, "contents": encoded(content) })),
+            None => deletions.push(json!({ "path": path })),
+        }
+    }
+    let input = json!({
+        "branch": {
+            "repositoryNameWithOwner": repository.path(),
+            "branchName": branch,
+        },
+        "message": message,
+        "expectedHeadOid": head,
+        "fileChanges": { "additions": additions, "deletions": deletions },
+    });
+    sealed(repository.api(), MUTATION, &json!({ "input": input }))
+}
+
+/// The commit GitHub `answered`, with `status`, that the mutation of
+/// [`writes`] made.
+///
+/// # Errors
+///
+/// [`Kind::Conflict`] where the branch is not at the head the mutation
+/// expects; [`Kind::Missing`] where the repository or the branch is not
+/// there; [`Kind::Declined`] where it is refused for any other reason, saying
+/// what GitHub said; and [`Kind::Malformed`] where it answers no commit and
+/// says nothing.
+pub(super) fn landed(status: u16, answered: &Answered) -> Result<Committed, Error> {
+    let commit = answered
+        .data()
+        .and_then(|data| data.pointer("/createCommitOnBranch/commit/oid"))
+        .and_then(Value::as_str);
+    if let Some(commit) = commit {
+        let commit = commit.to_owned();
+        return Ok(Committed { commit });
+    }
+    let errors = answered.errors();
+    let named = |kind: &str| errors.iter().any(|error| error.kind() == Some(kind));
+    Err(if errors.is_empty() {
+        Error::new(Kind::Malformed)
+    } else if named(STALE) {
+        Error::new(Kind::Conflict)
+    } else if named(NOT_FOUND) {
+        Error::new(Kind::Missing)
+    } else {
+        declined(status, &said(errors))
+    })
 }
 
 impl Flow for CommittingGraphed {
@@ -158,27 +210,7 @@ impl Flow for CommittingGraphed {
                 self.stage = Stage::Write;
                 Ok(Step::Send(request))
             }
-            Stage::Write => {
-                let commit = data
-                    .and_then(|data| data.pointer("/createCommitOnBranch/commit/oid"))
-                    .and_then(Value::as_str);
-                if let Some(commit) = commit {
-                    let commit = commit.to_owned();
-                    return Ok(Step::Done(Committed { commit }));
-                }
-                let errors = answered.errors();
-                if errors.is_empty() {
-                    return Err(Error::new(Kind::Malformed));
-                }
-                if errors.iter().any(|error| error.kind() == Some(STALE)) {
-                    return Err(Error::new(Kind::Conflict));
-                }
-                let said: Vec<&str> = errors
-                    .iter()
-                    .filter_map(|error| error.message().map(Quoted::as_str))
-                    .collect();
-                Err(declined(response.status, &said.join("; ")))
-            }
+            Stage::Write => landed(response.status, &answered).map(Step::Done),
         }
     }
 }

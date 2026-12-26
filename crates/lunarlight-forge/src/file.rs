@@ -28,7 +28,9 @@ use crate::issue::blank;
 use crate::repository::{MOST_NAME, Repository, queried, segment};
 
 mod graphed;
+mod known;
 mod ladder;
+mod moving;
 mod orphan;
 mod set;
 mod texts;
@@ -37,6 +39,7 @@ pub(crate) use ladder::moved;
 use ladder::{Head, Ladder};
 
 pub use graphed::CommittingGraphed;
+pub use known::{CommittingAt, Files, Replacing};
 pub use orphan::{Ensured, Ensuring, Orphaning};
 pub use set::{MOST_WRITTEN, Wanted, WriteError, Writing};
 pub use texts::{FileAt, MOST_TEXTS, ReadingTexts};

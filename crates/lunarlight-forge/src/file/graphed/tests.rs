@@ -1,4 +1,5 @@
 use lunarlight_http::Method;
+use lunarlight_secret::withheld::Quoted;
 use lunarlight_testkit::exchange::{self, response};
 use serde_json::json;
 
@@ -206,6 +207,8 @@ fn a_mutation_refused_says_why() {
         other.said().map(Quoted::as_str),
         Some("Resource not accessible; and more")
     );
+    let gone = refused(json!([{ "type": "NOT_FOUND", "message": "Could not resolve" }]));
+    assert_eq!(gone.reason(), Kind::Missing);
     let silent = written(
         &held(),
         &json!({ "data": { "createCommitOnBranch": null } }),
