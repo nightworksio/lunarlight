@@ -15,6 +15,8 @@ use http::{HeaderMap, HeaderName, HeaderValue, Method};
 use lunarlight_http::base::origin_of;
 use lunarlight_http::{Base, Plain};
 
+use crate::answer::vary_by;
+
 /// What an answer to a preflight varies by: the origin it is asked from,
 /// and the method and the headers it asks for, each of which may turn a
 /// yes into a no.
@@ -323,12 +325,12 @@ pub(crate) struct Crossing {
 
 impl Crossing {
     /// `answer`'s headers with those every answer to the request carries:
-    /// `Vary` beside any the answer names, and each of CORS's in place of
+    /// `Vary` in one with any the answer names, and each of CORS's in place of
     /// one a handler wrote.
     pub(crate) fn carry(self, answer: &mut HeaderMap) {
         for (name, value) in &self.carried {
             if name == VARY {
-                answer.append(VARY, value.clone());
+                vary_by(answer, value.to_str().unwrap_or("*"));
             } else {
                 answer.insert(name.clone(), value.clone());
             }

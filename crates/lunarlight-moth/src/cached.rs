@@ -8,8 +8,8 @@ use std::sync::Arc;
 use http::StatusCode;
 use http::header::{CACHE_CONTROL, HeaderName};
 use lunarlight_crypto::Digest;
-use lunarlight_http::caching::{CacheControl, CacheControlError};
 use lunarlight_http::conditional::{Conditions, EntityTag, Revision, Weighed, not_modified_keeps};
+use lunarlight_http::{CacheControl, CacheControlError};
 
 use crate::answer::{Answer, Answered, Outcome, Response, empty, vary_by};
 use crate::extract::Extract;
@@ -67,7 +67,7 @@ impl<C> Extract<C> for Conditions {
 /// use lunarlight_moth::{App, Cached, Refusal};
 ///
 /// async fn rates(asked: Conditions) -> Result<Cached<&'static str>, Refusal> {
-///     let minutes = CacheDirective::MaxAge(Duration::from_secs(300));
+///     let minutes = CacheDirective::MaxAge(Duration::from_mins(5));
 ///     let kept = CacheControl::new([CacheDirective::Public, minutes])?;
 ///     Ok(Cached::new("1 EUR is 1.08 USD", kept).etag_of_body().asked(asked))
 /// }

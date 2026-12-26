@@ -262,12 +262,21 @@ fn what_an_answer_carries_takes_the_place_of_a_handlers_and_varies_beside_its_ow
         .iter()
         .map(|value| value.to_str().unwrap())
         .collect();
-    assert_eq!(varies, ["accept-encoding", "origin"]);
+    assert_eq!(varies, ["accept-encoding, origin"]);
     assert_eq!(
         answer.get_all(ACCESS_CONTROL_ALLOW_ORIGIN).iter().count(),
         1
     );
     assert_eq!(answer[ACCESS_CONTROL_ALLOW_ORIGIN], "https://app.example");
+}
+
+#[test]
+fn an_answer_that_varies_by_what_cannot_be_read_varies_by_everything() {
+    let crossing = listed().crossing(&head(Method::GET, &[]));
+    let mut answer = HeaderMap::new();
+    answer.insert(VARY, HeaderValue::from_bytes(b"caf\xe9").unwrap());
+    crossing.carry(&mut answer);
+    assert_eq!(answer[VARY], "*");
 }
 
 #[test]
