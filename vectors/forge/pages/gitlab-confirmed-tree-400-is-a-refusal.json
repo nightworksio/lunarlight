@@ -1,0 +1,23 @@
+{
+  "component": "forge",
+  "case": "pages/gitlab-confirmed-tree-400-is-a-refusal",
+  "input": {
+    "forge": "gitlab",
+    "call": {
+      "confirmed_tree": {
+        "reference": "main",
+        "path": "state"
+      }
+    },
+    "answers": [
+      {
+        "status": 400,
+        "body": "{\"message\": \"no\"}"
+      }
+    ]
+  },
+  "expect": {
+    "error": "answered",
+    "said": "no"
+  }
+}
