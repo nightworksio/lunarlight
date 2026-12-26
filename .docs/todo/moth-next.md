@@ -14,7 +14,10 @@ write. What is missing is refused as the application starts.
       queue, SQL, the workflow, mail and sign-in are components of the kit,
       which name no crate of Moth; `moth-queue`, `moth-sql`, `moth-workflow`,
       `moth-mail` and `moth-auth` join each to an application and hold nothing
-      else. `lunarlight-arch` holds the line.
+      else. `lunarlight-arch` holds the line. `queue`, `sql`, `workflow` and
+      `mailer` are components, as [Moth's engines](../spec/moth-engines.md)
+      says. What is left is sign-in, whose engine `moth-auth` holds beside
+      its extractors.
 - [x] **P10.42 Missing wiring is refused at the start.** (M) An application
       whose route takes what nothing gives it, a bearer token, a session, a
       verified webhook or a parameter its path does not name, does not start,
