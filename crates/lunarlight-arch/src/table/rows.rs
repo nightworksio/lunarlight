@@ -179,6 +179,12 @@ pub(super) const ROWS: &[Component] = &[
     // its error behind the same feature, and reads the model of `schema`, a
     // rank below it.
     at(3, core("lunarlight-codegen", Layer::Values)),
+    // An event as CloudEvents 1.0 writes one, in JSON and over HTTP. It
+    // converts its error behind the same feature, reads its document
+    // through `json` and its message's headers through `http`, holds a URI
+    // and a moment to the formats of `schema`, and carries a span's context
+    // as `trace` writes one. The last two are a rank below it.
+    at(3, core("lunarlight-cloudevents", Layer::Values)),
     // JSON Schema: a document checked against a schema, the schema read
     // into a model of types, and two models compared. It converts its error
     // behind the same feature, reads every document through `json`, and

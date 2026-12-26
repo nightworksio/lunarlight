@@ -6,6 +6,7 @@ that travels with a message is made over.
 | Component | What it is for | Rust | PHP | TypeScript |
 |---|---|---|---|---|
 | [`webhook`](#webhook) | verifying a vendor's delivery, and signing one as a vendor would | yes | yes | yes |
+| [`cloudevents`](#cloudevents) | an event as CloudEvents 1.0 writes one, in JSON and over HTTP | yes | | |
 | [`signature`](#signature) | HTTP message signatures, digests and Data Integrity proofs | yes | | |
 
 ## `webhook`
@@ -124,6 +125,48 @@ See the [crate README](../../crates/lunarlight-webhook/README.md),
 
 A Moth application verifies a delivery before its handler with
 `App::webhook`: [routing](../moth/routing.md#inbound-webhooks).
+
+## `cloudevents`
+
+An event in the envelope brokers, clouds and frameworks read already:
+what happened, where, when, and an id to tell it from the next. It is the
+format and the HTTP binding of CloudEvents 1.0, and sends nothing.
+
+<!-- from: crates/lunarlight-cloudevents/src/lib.rs -->
+
+```rust
+use lunarlight_cloudevents::{Data, Event, Limits, Message, Mode, Received};
+
+let limits = Limits::new();
+let event = Event::new("7f3a", "/orders", "com.example.order.placed")?
+    .with_time("2026-12-26T09:30:00Z")?
+    .with_extension("tenant", "acme")?
+    .with_json(None, r#"{"total":1250}"#, &limits)?;
+
+// Over HTTP, its attributes in headers and its data the body.
+let message = Message::binary(&event)?;
+assert_eq!(message.body, br#"{"total":1250}"#);
+
+let received = Received::read(&message.headers, &message.body, &limits)?;
+assert_eq!(received.mode, Mode::Binary);
+```
+
+What is here:
+
+- `Event`, each attribute held to its rule as it is given, with
+  `from_json` and `to_json`, and a batch of them.
+- `Message` and `Received`: an event over HTTP, in the binary, the
+  structured and the batched mode.
+- `with_trace` and `trace`: the W3C Trace Context of the span an event was
+  made in.
+
+An extension nobody here knows is kept, and a value of JSON is passed on
+byte for byte. `Limits` bounds a stranger's event at 1 MiB, 128 levels, 64
+extensions and 1 000 events of a batch. An `Error` is a `Kind`, and names
+the attribute and never its value.
+
+See the [crate README](../../crates/lunarlight-cloudevents/README.md) and
+[the spec](../spec/l1.md).
 
 ## `signature`
 

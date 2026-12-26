@@ -11,7 +11,7 @@ component.
 | Layer | Components |
 |---|---|
 | base | `secret` · `clock` · `rand` · `lines` · `glob` · `port` · `shown` · `backoff` · `named` · `ip` · `cbor` · `units` · `bytes` · `calendar` · `idna` · `encoding` · `unicode` · `lock` |
-| values | `http` · `socket` · `problem` · `locale` · `xml` · `json` · `yaml` · `toml` · `sse` · `version` · `schedule` · `codegen` · `csv` · `ident` · `gitconfig` · `tar` · `gzip` · `schema` · `url` · `trace` · `merge` · `directive` · `crypto` (+ three adapters) |
+| values | `http` · `socket` · `problem` · `locale` · `xml` · `json` · `yaml` · `toml` · `sse` · `version` · `schedule` · `codegen` · `csv` · `ident` · `gitconfig` · `tar` · `gzip` · `schema` · `url` · `trace` · `cloudevents` · `merge` · `directive` · `crypto` (+ three adapters) |
 | engines | `slack` · `redact` · `webhook` · `statement` · `messageformat` · `facts` · `markdown` · `aws` (+ Lambda's runtime API) · `feed` · `signature` · `oauth` · `codeowners` · `hls` · `ci` · `oci` · `mail` · `gateway` · `forge` · `config` · `llm` · `token` · `webpush` · `ical` · `webauthn` · `session` · `registry` · `crawl` · `jsonld` · `translate` · `mcp` · `browser` · `prose` · `activitypub` · `chat` |
 | edges | `egress` (+ reqwest, tokio connections, Workers fetch, Workers connections, Spin and Fastly adapters) · `pace` · `store` (+ an adapter per backend) · `files` (+ the host's file system) · `native` · `trace-grpc` |
 | proof | `testkit` · `cassette` · `doctor` |

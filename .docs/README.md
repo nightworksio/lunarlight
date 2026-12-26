@@ -74,6 +74,8 @@ the areas.
   time zone.
 - [`ident`](components/money.md#ident): IBAN, VAT, phone and more.
 - [`version`](components/code.md#version): versions read and ordered.
+- [`cloudevents`](components/webhooks.md#cloudevents): an event in the
+  envelope every system reads.
 - [`problem`](components/observing.md#problem),
   [`trace`](components/observing.md#trace): errors that explain, and
   OpenTelemetry.
