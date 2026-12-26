@@ -3,7 +3,7 @@ use std::time::Duration;
 
 use http::header::{CACHE_CONTROL, CONTENT_TYPE};
 use http::{Method, Request};
-use lunarlight_moth::{Incoming, TestHost};
+use lunarlight_moth::{Incoming, TestHost, Wiring};
 use lunarlight_redact::Redactor;
 use lunarlight_testkit::{FakeClock, answered};
 use lunarlight_trace::{Metering, Temporality};
@@ -18,6 +18,10 @@ struct Scraper;
 
 impl<C> Extract<C> for Scraper {
     type Refused = StatusCode;
+
+    fn wiring() -> Wiring {
+        Wiring::nothing()
+    }
 
     fn extract(incoming: &Incoming, _: &Arc<C>) -> Result<Self, StatusCode> {
         match incoming.headers().get("x-scraper") {

@@ -99,7 +99,7 @@ scrape takes nothing an export would send.
 use std::sync::Arc;
 
 use http::StatusCode;
-use lunarlight_moth::{App, Extract, Incoming, TestHost};
+use lunarlight_moth::{App, Extract, Incoming, TestHost, Wiring};
 use lunarlight_moth_otel::{Metered, Metering, Scraped, Temporality};
 use lunarlight_redact::Redactor;
 use lunarlight_testkit::{FakeClock, answered};
@@ -109,6 +109,10 @@ struct Scraper;
 
 impl<C> Extract<C> for Scraper {
     type Refused = StatusCode;
+
+    fn wiring() -> Wiring {
+        Wiring::nothing()
+    }
 
     fn extract(incoming: &Incoming, _: &Arc<C>) -> Result<Self, StatusCode> {
         match incoming.headers().get("x-scraper") {
