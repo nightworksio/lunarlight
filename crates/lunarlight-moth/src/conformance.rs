@@ -26,8 +26,16 @@
 //!   middleware answers one that carries `x-leave` with `409` and `on
 //!   leave`, once the guard let it past.
 //!
+//! - `GET /noted`, the `note` its query names; without one, the
+//!   application writes the refusal itself, `400` and `a note is missing`,
+//!   and any other refusal is a problem document's.
+//! - Any method of a path under `/elsewhere/`, which no route matches: its
+//!   fallback answers with the method, the rest of the path and how many
+//!   bytes of a body it was sent, and refuses every other path no route
+//!   matches, `404`.
+//!
 //! Its middleware answers a request that carries `x-closed` with `410`
-//! and `closed`, in its handler's place.
+//! and `closed`, in its handler's place, the fallback's among them.
 //!
 //! Its guards: it listens at port 80 on this machine alone, so a request
 //! whose `Host` is `localhost` is let in and one that names another host is
@@ -37,15 +45,16 @@
 
 use std::time::Duration;
 
+use http::header::CONTENT_TYPE;
 use http::request::Parts;
-use http::{HeaderName, Method, StatusCode};
+use http::{HeaderName, Method, Request, StatusCode};
 use lunarlight_clock::Clock;
 use lunarlight_http::Listening;
 use lunarlight_store::{Kv, Limit, Limiter, Rate};
 
 use crate::{
-    Answer, Answered, App, Before, Body, Cors, Fails, Group, Limits, Path, Peer, RateLimits,
-    Refusal, RouteError, before_fn,
+    Answer, Answered, App, Before, Body, Cors, Fails, Group, Limits, Path, Peer, Query, RateLimits,
+    Refusal, Response, RouteError, before_fn,
 };
 
 /// The most bytes of a body it reads.
@@ -64,8 +73,8 @@ const PORT: u16 = 80;
 ///
 /// # Errors
 ///
-/// [`RouteError`] where a route cannot be added, which none of its routes
-/// is.
+/// [`RouteError`] where a route or its fallback cannot be added, which none
+/// of them is.
 pub fn application<K, C>(limiter: Limiter<K, C>) -> Result<App<()>, RouteError>
 where
     K: Kv + Send + 'static,
@@ -86,11 +95,14 @@ where
         .rate_limits(limits)
         .limits(Limits::new().body(MOST_BODY))
         .before(Closed)
+        .refusals(written)
         .get("/hello", hello)?
         .get("/items/{id}", item)?
         .post("/echo", echo)?
         .get("/peer", peer)?
         .get("/limited", counted)?
+        .get("/noted", noted)?
+        .fallback(elsewhere)?
         .group(
             Group::new("/staff")
                 .guard(staff)
@@ -162,6 +174,31 @@ async fn peer(peer: Option<Peer>) -> &'static str {
 
 async fn counted() -> &'static str {
     "counted"
+}
+
+async fn noted(query: Query) -> Result<String, Refusal> {
+    query.parse("note")
+}
+
+/// The application's own answer to a request of `/noted` that names no
+/// `note`, and none to any other refusal.
+fn written(refusal: &Refusal) -> Option<Response> {
+    if !matches!(refusal, Refusal::Missing { .. }) {
+        return None;
+    }
+    http::Response::builder()
+        .status(refusal.status())
+        .header(CONTENT_TYPE, "text/plain; charset=utf-8")
+        .body(b"a note is missing".to_vec())
+        .ok()
+}
+
+/// What answers each path no route matches.
+async fn elsewhere(request: Request<Vec<u8>>) -> Result<String, Refusal> {
+    let rest = request.uri().path().strip_prefix("/elsewhere/");
+    let rest = rest.ok_or(Refusal::NotFound)?;
+    let (method, length) = (request.method(), request.body().len());
+    Ok(format!("{method} {rest} of {length} bytes"))
 }
 
 async fn desk() -> &'static str {
