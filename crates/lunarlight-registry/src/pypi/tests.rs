@@ -248,11 +248,7 @@ fn a_page_is_read_as_the_media_type_it_answers_with() {
         found("six", &answer, &[0xff, 0xfe]).unwrap_err().reason(),
         Kind::Malformed
     );
-    for media in [
-        "application/json",
-        "application/vnd.pypi.simple.v2+json",
-        "nonsense",
-    ] {
+    for media in ["application/vnd.pypi.simple.v2+json", "nonsense"] {
         assert_eq!(
             read("six", media, "{}"),
             Err(Kind::UnknownFormat),
@@ -264,4 +260,51 @@ fn a_page_is_read_as_the_media_type_it_answers_with() {
         found("six", &unnamed, b"{}").unwrap_err().reason(),
         Kind::UnknownFormat
     );
+}
+
+#[test]
+fn a_page_answered_as_plain_json_is_read_where_it_is_the_project_s_own() {
+    let files = json!([file(
+        "python-dateutil-1.0.tar.gz",
+        "2026-01-01T00:00:00Z",
+        &json!(false)
+    )]);
+    let own = project("1.1", &["1.0"], &files);
+    for media in [
+        "application/json",
+        "application/json; charset=utf-8",
+        "Application/JSON",
+    ] {
+        assert_eq!(
+            read("Python_Dateutil", media, &own),
+            Ok(owned(&[("1.0", Some("2026-01-01T00:00:00Z"))])),
+            "{media}"
+        );
+    }
+    let spelled = own.replace(r#""name":"python-dateutil""#, r#""name":"Python.Dateutil""#);
+    assert_ne!(spelled, own);
+    assert!(read("python-dateutil", "application/json", &spelled).is_ok());
+    // Another project's page, another version's, and what is no page.
+    assert_eq!(
+        read("six", "application/json", &own),
+        Err(Kind::UnknownFormat)
+    );
+    let later = project("2.0", &["1.0"], &files);
+    let unnamed = json!({"meta": {"api-version": "1.1"}, "files": files}).to_string();
+    let misnamed = json!({"meta": {"api-version": "1.1"}, "name": 7, "files": []}).to_string();
+    for body in [
+        later.as_str(),
+        unnamed.as_str(),
+        misnamed.as_str(),
+        r#"{"name": "python-dateutil", "files": []}"#,
+        r#"{"meta": {"api-version": "1.1"}, "name": "python-dateutil"}"#,
+        r#"{"message": "not here"}"#,
+        "{",
+    ] {
+        assert_eq!(
+            read("python-dateutil", "application/json", body),
+            Err(Kind::UnknownFormat),
+            "{body}"
+        );
+    }
 }
