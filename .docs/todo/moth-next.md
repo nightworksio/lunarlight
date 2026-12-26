@@ -52,6 +52,8 @@ write. What is missing is refused as the application starts.
       `http`'s proxy reader finds in `Forwarded` (RFC 7239) or the header the
       application names, where the connection comes from a proxy it trusts.
       None is trusted by default. Limits, logs and the audit read it.
+      `App::trusting` names them on every host, and a native process's
+      environment does too.
 - [x] **P10.49 HTTP caching.** (M) An answer says how long it is kept and by
       whom (RFC 9111), carries an entity tag made from its body or given, and
       a conditional request is answered `304` or `412` (RFC 9110). An answer
@@ -126,18 +128,18 @@ write. What is missing is refused as the application starts.
       whether an address has an account. The host sends it after the answer
       and within its grace, one that is lost is told by its kind and why, and
       a full outbox answers a known address as an unknown one.
-- [ ] **P10.64 Tokens of a company's sign-in server.** (M) An API takes the
+- [x] **P10.64 Tokens of a company's sign-in server.** (M) An API takes the
       access tokens of an issuer it names: JWTs by RFC 9068, or opaque ones
       asked after by RFC 7662. It names its issuers by RFC 9728.
-      In the tree: `oauth`'s `AccessTokens`, `Introspector`,
-      `ProtectedResource` and `BearerChallenge`, in Rust and TypeScript. An
-      issuer that does not write its tokens by RFC 9068 is named with its
-      `TokenForm`; `vendors` has those of Keycloak, Microsoft Entra ID, Auth0
-      and Okta, none of which takes an ID token.
-      Left, for the crate that joins sign-in to Moth: a route takes an
-      `AccessToken` as an argument and names its scopes, a refusal is answered
-      with the challenge, and the application serves its metadata at its
-      well-known path. A token bound by DPoP (RFC 9449) is refused.
+      `oauth` has `AccessTokens`, `Introspector`, `ProtectedResource` and
+      `BearerChallenge`, in Rust and TypeScript. An issuer that does not
+      write its tokens by RFC 9068 is named with its `TokenForm`; `vendors`
+      has those of Keycloak, Microsoft Entra ID, Auth0 and Okta, none of
+      which takes an ID token.
+      `moth-auth`'s `AppAuth::access_tokens` admits them and serves the
+      metadata, and a route takes an `AccessToken` that names its scopes, a
+      refusal answered with the challenge. `moth-mcp`'s tools are guarded by
+      it. A token bound by DPoP (RFC 9449) is refused.
 - [x] **P10.65 Tools for assistants.** (M) `mcp`'s server is mounted at a
       route, behind the `Origin` guard and the tokens of P10.64, each tool a
       typed function the application lists.
@@ -166,11 +168,11 @@ write. What is missing is refused as the application starts.
 - [x] **P10.69 Logs a machine reads.** (M) A line has typed fields, the trace
       and the span it belongs to, by OpenTelemetry's log model, written as
       text, as JSON or over OTLP. Each field passes the redactor.
-- [ ] **P10.70 Settings as one type.** (M) An application reads its settings
+- [x] **P10.70 Settings as one type.** (M) An application reads its settings
       once at the start into a type it wrote, from a reader it hands in, and
       every one that is missing or wrong is listed at once, none by its value.
-      In the tree: `settings`, over `secret`'s port. Left: the `Config` of
-      `moth-tokio` and of `moth-spin` read through it, so that a host tells
+      `settings` is the reader, over `secret`'s port, and the `Config` of
+      `moth-tokio` and of `moth-spin` is read through it, so that a host tells
       its own settings and the application's in one error.
 
 - [x] **P10.72 A page opened in the person's browser.** (S) `open`, a host
@@ -181,9 +183,9 @@ write. What is missing is refused as the application starts.
       what a program can send through, SMTP, a provider's API or either, and
       the environment which of them, each credential a secret and every fault
       told at once.
-- [ ] **P10.74 A mailer's settings read as any other's.** (S) Once `settings`
-      is there, `Ways::mailer` takes its `Reader` in place of a function, and
-      answers its `Error`: `mailer`'s own `Fault` and `SettingsError`, worded
-      as it words them, go.
+- [x] **P10.74 A mailer's settings read as any other's.** (S) `Ways::mailer`
+      asks each variable of `settings`' `Reader`, the one that reads the
+      program's others, and answers its `Fault`, so every fault is told in
+      one error with theirs.
 
 `Idempotency-Key`, which belongs among these, is P9.142.
