@@ -6,7 +6,7 @@ written from it.
 
 `moth-contract` reads each route's request and response types as a
 contract in the JSON Schema subset `schema` reads (P9.74), and writes from
-it an OpenAPI 3.1 document, a diff against the contract last released that
+it an OpenAPI document of 3.1 or 3.2, a diff against the contract last released that
 fails a change that would break a client, and a client in Rust,
 TypeScript, PHP and Python through `codegen`'s emitters (P9.93).
 
@@ -52,6 +52,10 @@ its model. It holds to these rules:
   Pointer in the body and the keyword it does not meet, and whose
   `errors_cut` says whether there are more. Each client reads them.
   `diff` holds an operation that stops checking to break a client.
+- An operation may name the kind of each rule its body is held to beside
+  its type. The `reason` of a place is then one of those kinds or any
+  other text, as a schema's keywords are reasons too. `diff` lists a kind
+  that comes or goes, and holds neither to break a client.
 - A parameter of the query is a text, or texts given as many times as
   there are, `?tag=a&tag=b`, which each client takes as a list.
 - A contract may be guarded by a credential, sent in a header of its own
@@ -82,6 +86,12 @@ its model. It holds to these rules:
   each client asks for it in `accept`; a file of any is asked for as
   `*/*`. `diff` holds a file of one content type that comes to be of
   another, or of any, to break a client.
+- An application lists each webhook it sends, by a name and the type of
+  its body, an object or one of a few. OpenAPI writes each as a `post`
+  under `webhooks`, sent without the contract's credential and answered
+  with any status of success. No client is written of one. `diff` holds
+  one no longer sent, or whose type changes for a reader, to break a
+  client.
 - Each request says the media type it accepts, and each answer a
   transport hands back holds its headers.
 - Two names whose words, each in lower case, join to one text are one
@@ -91,12 +101,24 @@ its model. It holds to these rules:
 - No body is read by `GET`, `HEAD` or `TRACE`, nor answered to `HEAD` or
   with `204` or `205`, which carry none.
 
-The contract is written as an OpenAPI 3.1 document of paths, JSON bodies,
+The contract is written as an OpenAPI document of paths, JSON bodies,
 each status of success (`text/event-stream` for a stream of events,
 its content type or `application/octet-stream` for a file),
 each status of a problem an operation names with its codes, an RFC 9457
 problem as every other answer, the credential as its one scheme of
 security, and the types as its components.
+
+`openapi` writes 3.1 (3.1.1), and `openapi_in` the version it is asked
+for, 3.2 (3.2.1) among them. The two differ in a stream of events alone:
+
+- 3.2 says each event in `itemSchema`: an object whose `data` is a string
+  of `contentMediaType` `application/json` and the event's type as its
+  `contentSchema`.
+- 3.1 has no word for an item of a stream. The event's type is the
+  `schema` of the media type there, by a convention of this crate, and
+  `itemSchema` is left out.
+- `unsaid` lists what a version leaves out, each a `Skipped` of the
+  reason `unsaid` at the place it would have.
 
 It reads back the documents it writes, so the contract released is kept
 as that file.
@@ -121,10 +143,36 @@ added, and is that route's: the contract holds no state of the process.
 A document read, by `read` or `read_any`, keeps each format
 it names.
 
+`Rules` hold a body that is of its type to what no schema says. They are
+values a route names before its handler, `rules.before(handler)`, each
+with a kind in snake case that is no keyword of a schema:
+
+- **Over the value.** `holds` takes a function of the value, and `asks` an
+  `Ask`, which waits for one part of the context the context `Holds`. An
+  application whose context lacks the part does not build.
+- **After the schema.** A body off its schema is held to no rule, as there
+  is no value to hold. A route behind rules is wired to its body's schema
+  as one that takes a `Valid` is.
+- **The store is spared.** Every rule over the value runs, and only where
+  none named a place are those that ask asked, in the order written, until
+  an answer holds as many places as it can.
+- **One document.** Each place is answered in the `422` of a schema's, by
+  its JSON Pointer and the rule's kind, within the same bounds and never
+  with a value. The refusal is an `Invalid`, whose `is_ruled` tells it
+  from a schema's.
+- **A failure is no refusal.** An `Ask` that could not be told answers its
+  `Failed`, a `503` or a `500` as a handler's own, and no place is said.
+- **Read once.** The `Valid` of the handler is the value the rules passed.
+
+A rule that asks decides no race, since two requests may both be told an
+address is free. A unique constraint of the database decides it, and the
+handler answers its refusal with `Invalid::by_rule`, which is the document
+of the rule.
+
 A place is named by the body's own keys, so it is in the answer and
 nowhere else: the refusal's line in the log holds the number of places.
 
-`read_any` reads an OpenAPI 3.1 or 3.0 document of any writer. It keeps
+`read_any` reads an OpenAPI 3.2, 3.1 or 3.0 document of any writer. It keeps
 what a contract holds and lists each other part as a `Skipped`: its JSON
 Pointer and a reason named in snake case. Nothing is left out unsaid.
 
@@ -134,6 +182,14 @@ Pointer and a reason named in snake case. Nothing is left out unsaid.
 - An operation with no `operationId` of its own is named from its method
   and its path, `get notes by id`, and names made alike are numbered in
   the order of the document.
+- A stream of a 3.2 document is of the type its `itemSchema` says of
+  each event's `data`, in place or as a component. One that says no JSON
+  leaves its operation out.
+- A `$ref` of 3.2 may name a media type among the components, or the
+  document by its own `$self`. An operation of `query`, or of a method
+  `additionalOperations` names, is listed as an operation left out.
+- A webhook whose body is JSON of a component is kept, and any other is
+  listed, so a type written in one adds none to a client.
 - A `$ref` to a component of its kind is followed, through sixteen at
   most. Any other is listed.
 - A body or an answer whose schema is an `array` with `items` is a list,
@@ -144,8 +200,10 @@ Pointer and a reason named in snake case. Nothing is left out unsaid.
   content type its media type names, held in memory, or streamed where
   it says `x-streamed`. A body of another media type alone leaves its
   operation out.
-- A document is a megabyte, 128 levels and 1024 operations at most, and
-  costs in proportion to its length.
+- A document is a megabyte, 128 levels, 1024 operations and 1024 webhooks
+  at most. The components its references name are 32 megabytes at most,
+  each counted as often as it is named, so that one long component many
+  operations name is not read past that.
 
 `diff` fails a change that breaks a client: an operation removed, a body
 newly read or of another type, an answer gone or of another type, a query

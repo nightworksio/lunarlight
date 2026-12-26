@@ -1,7 +1,7 @@
 # Contracts and clients
 
 [`lunarlight-moth-contract`](../../crates/lunarlight-moth-contract/README.md)
-turns the routes you describe into a contract: an OpenAPI 3.1 document,
+turns the routes you describe into a contract: an OpenAPI document,
 a check that a change breaks no client, and clients in Rust, TypeScript,
 PHP and Python.
 
@@ -138,6 +138,95 @@ pointer is made of the body's own keys.
 Describe the route with `.checked()` and the OpenAPI document writes the
 `422`. Each client reads the places with `invalid()`, on its error, or
 on its answer in Rust.
+
+## Hold a body to your own rules
+
+A schema says what a value is, and not that an end is after its start or
+that an address is free. A route names such rules itself, as `Rules`, and
+puts them before its handler:
+
+<!-- from: crates/lunarlight-moth-contract/src/rule.rs -->
+
+```rust
+let rules = Rules::<Hotel, Booking>::new()
+    .holds("ends_before_start", |booking, faults| {
+        if booking.end <= booking.start {
+            faults.at(&Pointer::root().child("end"));
+        }
+    })
+    .asks("room_taken", Free);
+
+let hotel = Hotel { rooms: Arc::new(Rooms(vec!["12".to_owned()])) };
+let app = App::new(hotel).post("/bookings", rules.before(book)?)?;
+```
+
+- `holds` is a rule over the value alone, a function. `asks` is one that
+  waits for a store, a type that implements `Ask`.
+- Each has a kind, a word of yours in snake case. It is the `reason` of
+  each place the rule names, in the same `422` a schema's places are in,
+  within the same bounds.
+- A kind that is a keyword of a schema, `type` or `required`, is refused
+  by `before`, as a client could not tell the two apart.
+
+A rule that asks is handed one part of the context, which the context
+`Holds` as it does a handler's `Part`:
+
+<!-- from: crates/lunarlight-moth-contract/src/rule.rs -->
+
+```rust
+impl Ask<Booking> for Free {
+    type Part = Arc<Rooms>;
+    type Failed = StatusCode;
+
+    fn ask<'a>(
+        &'a self,
+        rooms: Arc<Rooms>,
+        booking: &'a Booking,
+        faults: &'a mut Faults,
+    ) -> Asking<'a, StatusCode> {
+        Asking::new(async move {
+            if rooms.0.contains(&booking.room) {
+                faults.at(&Pointer::root().child("room"));
+            }
+            Ok(())
+        })
+    }
+}
+```
+
+The schema comes first, and a body that is off it is held to no rule:
+there is no value yet. Then every rule over the value runs. Only where
+none is broken are the ones that ask asked, in turn, so a body that is
+refused anyway costs the store nothing.
+
+A store that fails has not refused the value. `ask` answers its
+`Failed`, a `503` or a problem of your own, and that is the answer.
+
+### A rule decides no race
+
+Two requests may ask at once whether a room is free, and both be told it
+is. A unique constraint of the database is what decides which is first.
+Keep the constraint, and answer its refusal as the rule would have, with
+`Invalid::by_rule` and the rule's own kind:
+
+<!-- from: crates/lunarlight-moth-contract/src/valid.rs -->
+
+```rust
+let place = Pointer::root().child("address");
+let refused = Invalid::by_rule("address_taken", &place);
+assert_eq!((refused.kind(), refused.status().as_u16()), ("invalid_body", 422));
+```
+
+A client then reads one document, whichever of the two said it. The rule
+is there to name every fault of a form at once, and the constraint to be
+right.
+
+### Name the kinds in the contract
+
+`Operation::ruled(&rules)` describes the body, that it is checked, and the
+kind of each rule. OpenAPI writes the `reason` of a place as one of those
+kinds or any other text, since a schema's keywords are reasons too. `diff`
+lists a kind that came or went, and neither breaks a client.
 
 ## Name a format the contract knows
 
@@ -321,6 +410,56 @@ answer comes as `Events` of the event's type, whose `read` reads one
 event's data in TypeScript, PHP and Python. Heartbeats and resuming are
 read by the caller's own code.
 
+OpenAPI 3.1 writes the event's type as the `schema` of
+`text/event-stream`, and has no word for an item of a stream.
+[OpenAPI 3.2](#openapi-31-or-32) says each event in full.
+
+## A webhook you send
+
+An application lists each webhook it sends, by its name and the type of
+its body. Nothing finds them for you:
+
+<!-- from: crates/lunarlight-moth-contract/src/app.rs -->
+
+```rust
+let app = App::new(()).sends(Delivery::of::<Shipped>("order.shipped"))?;
+let contract = app.contract().ok_or("the application sends a webhook")?;
+assert_eq!(contract.deliveries().len(), 1);
+```
+
+The document names each under `webhooks`, a `post` a subscriber
+implements. Sending one is your own code, and no client is written of it.
+`diff` holds a webhook that is no longer sent, or whose body changes for
+whoever reads it, to break a client.
+
+## OpenAPI 3.1 or 3.2
+
+`openapi` writes OpenAPI 3.1, which most tools read. Ask for 3.2 with
+`openapi_in`:
+
+<!-- from: crates/lunarlight-moth-contract/src/openapi.rs -->
+
+```rust
+let document = Contract::new().openapi_in(Version::V3_2, "Notes", "1.0.0");
+assert!(document.starts_with("{\n  \"openapi\": \"3.2.1\","));
+assert_eq!(Contract::read(&document)?, Contract::new());
+```
+
+In 3.2 a stream of events has an `itemSchema`: an object whose `data` is a
+string of JSON of the event's type. `unsaid` lists what a version leaves
+out, each with its place and the reason `unsaid`:
+
+<!-- from: crates/lunarlight-moth-contract/src/openapi/events.rs -->
+
+```rust
+let unsaid = contract.unsaid(Version::V3_1);
+assert_eq!(unsaid[0].reason(), Reason::Unsaid);
+```
+
+A contract is the same whichever version it was written in, so one
+released as 3.1 is compared with one written as 3.2, and a client of
+either is the same.
+
 ## A file
 
 An operation may answer with a file, held in memory or streamed, as the
@@ -372,7 +511,7 @@ So does a file of one content type that comes to be of another.
 ## A document of another writer
 
 `Contract::read` takes only the documents this crate writes.
-`Contract::read_any` reads any OpenAPI 3.1 or 3.0 document, so a client
+`Contract::read_any` reads any OpenAPI 3.2, 3.1 or 3.0 document, so a client
 can be written for a service that is not yours:
 
 <!-- from: crates/lunarlight-moth-contract/src/any/skipped.rs -->
@@ -416,6 +555,9 @@ What is kept:
 - An answer of another media type alone, as a file of that content type:
   `image/png`, `text/plain`, `application/pdf`. It is held in memory, or
   streamed where its media type says `x-streamed: true`.
+- A stream of a 3.2 document by its `itemSchema`, where its events' data
+  is JSON of a `contentSchema`.
+- Each webhook whose body is JSON of a component.
 - Parameters of the path and of the query, as text.
 - One credential: a key in a header, or a bearer token.
 
@@ -432,8 +574,11 @@ A `$ref` is followed to a component of its kind, through sixteen
 references at most. One that leaves the document, names nothing, or
 comes round is listed, and what holds it is left out.
 
-The document is at most a megabyte, 128 levels deep and 1024
-operations. A larger one is refused, as is any version but 3.1 and 3.0.
+The document is at most a megabyte, 128 levels deep, 1024 operations
+and 1024 webhooks, and the components its references name are 32
+megabytes, each counted as often as it is named. A larger one is refused,
+as is any version but 3.2, 3.1 and 3.0. An operation of `query`, or of a
+method `additionalOperations` names, is listed as an operation left out.
 
 ## Clients
 
