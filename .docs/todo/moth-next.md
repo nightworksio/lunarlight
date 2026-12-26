@@ -183,7 +183,7 @@ write. What is missing is refused as the application starts.
       question is given up as its page is left, as a newer one is asked, and
       by a time limit. `moth-contract` describes such a status, and its
       written clients read it alike.
-- [ ] **P10.82 From a crate to the files that are served.** (M) `bundle`, a
+- [x] **P10.82 From a crate to the files that are served.** (M) `bundle`, a
       native tool, makes a crate for the browser into files: `wasm-bindgen`
       and `wasm-opt` at pinned versions held to their hashes, each file named
       by its hash, the page written with those names, the encodings, and the
