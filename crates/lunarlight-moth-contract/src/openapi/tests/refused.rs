@@ -214,6 +214,19 @@ fn the_kinds_of_the_rules_of_a_body_are_reasons_of_its_places_and_read_back() {
     let contract = Contract::new().with(ruled()).unwrap();
     let written = contract.openapi("Notes", "1.0.0");
     assert_eq!(answered(&written), ["204", "422", "default"]);
+    let described = |written: &str| {
+        let document: serde_json::Value = serde_json::from_str(written).unwrap();
+        document["paths"]["/notes"]["post"]["responses"]["422"]["description"].clone()
+    };
+    assert_eq!(
+        described(&written),
+        "The body is off its type or breaks a rule: a problem that names each place it does."
+    );
+    let checked = Contract::new().with(checking()).unwrap();
+    assert_eq!(
+        described(&checked.openapi("Notes", "1.0.0")),
+        "The body is off its type: a problem that names each place it is."
+    );
     let places = refused_with(&written, "422");
     assert_eq!(
         places["properties"]["errors"]["items"]["properties"],

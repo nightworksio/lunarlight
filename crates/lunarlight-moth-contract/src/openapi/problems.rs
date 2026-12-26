@@ -65,8 +65,7 @@ pub(super) fn problem<'a>(codes: &[&'a str]) -> New<'a> {
 /// place it is off, as [`Valid`](crate::Valid) answers one. `errors` holds
 /// each place, the JSON Pointer of it in the body and the keyword of the
 /// type's schema it does not meet or the kind of the rule of `ruled` it
-/// breaks, and `errors_cut` whether there are more
-/// places than it holds. Both are always there, but where the status is
+/// breaks, and `errors_cut` whether there are more places than it holds. Both are always there, but where the status is
 /// one of a problem of `codes` too, which holds neither.
 pub(super) fn invalid<'a>(codes: &[&'a str], ruled: &'a [String]) -> New<'a> {
     let place = New::Object(vec![
@@ -91,9 +90,10 @@ pub(super) fn invalid<'a>(codes: &[&'a str], ruled: &'a [String]) -> New<'a> {
     } else {
         &[]
     };
-    problem_of(
-        "The body is off its type: a problem that names each place it is.",
-        members,
-        required,
-    )
+    let description = if ruled.is_empty() {
+        "The body is off its type: a problem that names each place it is."
+    } else {
+        "The body is off its type or breaks a rule: a problem that names each place it does."
+    };
+    problem_of(description, members, required)
 }
