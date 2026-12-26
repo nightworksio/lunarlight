@@ -959,9 +959,9 @@ struct About {
 /// The refusal of `kind` about what `about` describes, `{ "marker" }` or
 /// `{ "name", "reason" }` as JSON, as the engine tells it: the same kind,
 /// message and detail, for a host that makes one itself, as a PHP caller
-/// constructs one. Its kind is `marker`, `pattern` or `known`, of rules that
-/// cannot be made; `too_many`, of a value with more values than are read;
-/// or `leak`, of a text that holds a known secret.
+/// constructs one. Its kind is `marker`, `pattern`, `known` or `marker_key`,
+/// of rules that cannot be made; `too_many`, of a value with more values
+/// than are read; or `leak`, of a text that holds a known secret.
 ///
 /// # Errors
 ///
@@ -977,6 +977,7 @@ pub fn refused(kind: &str, about: &str) -> Result<Failure, Failure> {
         "marker" => failed(RuleError::Marker { marker }),
         "pattern" => failed(RuleError::Pattern { name, reason }),
         "known" => failed(RuleError::Known),
+        "marker_key" => failed(RuleError::MarkerKey),
         "too_many" => Failure::new(TooMany.kind(), TooMany),
         "leak" => Failure::new(Leak.kind(), Leak),
         _ => {
