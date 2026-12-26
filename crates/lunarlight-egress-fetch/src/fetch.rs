@@ -3,12 +3,13 @@
 use std::future::Future;
 
 use js_sys::{Array, Error, Function, Object, Reflect, Uint8Array};
-use lunarlight_egress::{Egress, NoResolver, Policy, Timeout, Unkept, as_judged, timer_millis};
+use lunarlight_egress::{Egress, Policy, Timed, Timeout, Unkept, as_judged, timer_millis};
 use lunarlight_http::{Capped, Headers, Http, HttpError, Request, Response, UnansweredKind};
 use send_wrapper::SendWrapper;
 use wasm_bindgen::prelude::*;
 
 use crate::limits::{unsendable, without_url};
+use crate::timer::FetchTimer;
 
 #[wasm_bindgen]
 extern "C" {
@@ -20,6 +21,9 @@ extern "C" {
 
     #[wasm_bindgen(method, getter)]
     fn signal(this: &Aborter) -> Limit;
+
+    #[wasm_bindgen(method)]
+    fn abort(this: &Aborter);
 
     #[wasm_bindgen(js_name = AbortSignal)]
     type Limit;
@@ -98,12 +102,12 @@ pub struct FetchHttp {
 ///
 /// When the policy asks what `fetch` cannot keep, as [`Unkept`] says. The
 /// standard policy does, because it has names checked.
-pub fn client(policy: Policy) -> Result<Egress<FetchHttp, NoResolver>, Unkept> {
+pub fn client(policy: Policy) -> Result<Egress<FetchHttp, Timed<FetchTimer>>, Unkept> {
     let http = FetchHttp {
         idle: policy.idle,
         total: policy.total,
     };
-    Egress::hosted(http, policy)
+    Egress::hosted_on(http, FetchTimer, policy)
 }
 
 impl Http for FetchHttp {
@@ -136,6 +140,8 @@ struct Timers {
     idle: i32,
     whole: Option<JsValue>,
     quiet: JsValue,
+    /// Whether the request came to its end, answered or failed.
+    ended: bool,
 }
 
 impl Timers {
@@ -156,6 +162,7 @@ impl Timers {
             aborter,
             abort,
             idle,
+            ended: false,
         })
     }
 
@@ -173,9 +180,14 @@ impl Timers {
     }
 }
 
-/// A request that has ended leaves no timer behind to go off.
+/// A request that has ended leaves no timer behind to go off, and one given
+/// up on before its end, as a deadline over the whole gives one up, is
+/// aborted: the host would send and read it on otherwise.
 impl Drop for Timers {
     fn drop(&mut self) {
+        if !self.ended {
+            self.aborter.abort();
+        }
         if let Some(whole) = &self.whole {
             clear_timeout(whole);
         }
@@ -206,20 +218,20 @@ async fn exchange(
     // reads as leading elsewhere than the policy judged is not sent.
     as_judged(&request.url.expose(), asked.url())
         .map_err(|why| (UnansweredKind::Refused, why.to_owned()))?;
-    answered(&asked, request, &mut timers)
-        .await
-        .map_err(|thrown| {
-            let said = thrown
-                .dyn_ref::<Error>()
-                .map(|error| String::from(error.message()));
-            let said = without_url(&said.unwrap_or_default(), &asked.url());
-            // `fetch` does not say whether it connected, so a request it failed on
-            // may have been acted on.
-            match timers.ran_out() {
-                Some(why) => (UnansweredKind::TimedOut, why),
-                None => (UnansweredKind::Broken, said),
-            }
-        })
+    let answer = answered(&asked, request, &mut timers).await;
+    timers.ended = true;
+    answer.map_err(|thrown| {
+        let said = thrown
+            .dyn_ref::<Error>()
+            .map(|error| String::from(error.message()));
+        let said = without_url(&said.unwrap_or_default(), &asked.url());
+        // `fetch` does not say whether it connected, so a request it failed on
+        // may have been acted on.
+        match timers.ran_out() {
+            Some(why) => (UnansweredKind::TimedOut, why),
+            None => (UnansweredKind::Broken, said),
+        }
+    })
 }
 
 /// `request` as `fetch` takes one. A redirect is the answer: whether it is
