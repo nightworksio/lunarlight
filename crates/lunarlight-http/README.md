@@ -48,8 +48,9 @@ What is here:
   `next` link names, resolved against the page and held to its origin,
   or, read as written, a `NextPage` that hands a target it cannot
   take back to the caller to refuse in its own words.
-  `http_date` reads the dates, and `mail_date` a date as RFC 5322
-  writes it, as mail and RSS do, for every component that reads one.
+  `http_date` reads the dates and `write_http_date` writes one, and
+  `mail_date` reads a date as RFC 5322 writes it, as mail and RSS do,
+  for every component that reads one.
 - The `Refusal` a response that is no success is, by its status and
   headers alone: what a client of a service falls back on where the
   service's own words name no kind it knows.

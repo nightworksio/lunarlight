@@ -40,7 +40,9 @@
 //! A case of `date/` has `text` in its `input`, and `expect` is
 //! `{ "ok": <seconds> }`, the whole seconds since 1970 began of the moment
 //! the text names as an HTTP date, or `{ "ok": null }` where it names none.
-//! A case of `mail-date/` is one, the text read as an RFC 5322 date.
+//! A case of `mail-date/` is one, the text read as an RFC 5322 date. A
+//! case of `date-write/` has `seconds`, and `expect` is the HTTP date of
+//! that second, `null` where none is written.
 //!
 //! A case of `retry-after/` has `headers` in its `input`, each name and
 //! value of a response in the order they were received, and `expect` is
@@ -517,7 +519,7 @@ mod runner {
     use lunarlight_http::{Authorization, HttpError, Target, UnansweredKind};
     use lunarlight_http::{
         Base, Headers, HostName, MediaReading, MediaType, PathTemplate, Plain, Response, http_date,
-        mail_date,
+        mail_date, write_http_date,
     };
     use lunarlight_http::{Credential, IdempotencyKey, Refusal};
     use lunarlight_http::{Form, form, host, percent};
@@ -535,6 +537,11 @@ mod runner {
         if case.starts_with("date/") {
             let text = input.text.as_deref().expect("the vector names a text");
             return json!({ "ok": http_date(text).map(jiff::Timestamp::as_second) });
+        }
+        if case.starts_with("date-write/") {
+            let seconds = input.seconds.expect("the vector names a second");
+            let at = jiff::Timestamp::from_second(seconds).ok();
+            return json!({ "ok": at.and_then(write_http_date) });
         }
         if case.starts_with("mail-date/") {
             let text = input.text.as_deref().expect("the vector names a text");

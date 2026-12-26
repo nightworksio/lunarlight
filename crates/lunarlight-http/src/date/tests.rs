@@ -4,6 +4,33 @@ fn at(text: &str) -> Timestamp {
     text.parse().unwrap()
 }
 
+#[test]
+fn a_moment_is_written_as_the_http_date_it_is_read_back_from() {
+    for (moment, date) in [
+        ("1970-01-01T00:00:00Z", "Thu, 01 Jan 1970 00:00:00 GMT"),
+        ("1994-11-06T08:49:37Z", "Sun, 06 Nov 1994 08:49:37 GMT"),
+        ("2000-02-29T23:59:59Z", "Tue, 29 Feb 2000 23:59:59 GMT"),
+        ("2100-03-01T00:00:00Z", "Mon, 01 Mar 2100 00:00:00 GMT"),
+    ] {
+        assert_eq!(write_http_date(at(moment)).as_deref(), Some(date));
+        assert_eq!(http_date(date), Some(at(moment)));
+    }
+    // A part of a second is left out.
+    let within = write_http_date(at("1994-11-06T08:49:37.999Z"));
+    assert_eq!(within.as_deref(), Some("Sun, 06 Nov 1994 08:49:37 GMT"));
+    let host = write_http_date(std::time::SystemTime::UNIX_EPOCH);
+    assert_eq!(host.as_deref(), Some("Thu, 01 Jan 1970 00:00:00 GMT"));
+}
+
+#[test]
+fn a_moment_of_no_year_of_four_digits_is_not_written() {
+    let last = write_http_date(Timestamp::MAX);
+    assert_eq!(last.as_deref(), Some("Thu, 30 Dec 9999 22:00:00 GMT"));
+    let after = std::time::SystemTime::UNIX_EPOCH + std::time::Duration::from_hours(70_389_528);
+    assert_eq!(write_http_date(after), None);
+    assert_eq!(write_http_date(at("-000001-12-31T23:59:59Z")), None);
+}
+
 /// The examples of RFC 9110, section 5.6.7, and of RFC 8594, section 3.
 #[test]
 fn an_http_date_is_read_as_the_rfcs_write_it() {

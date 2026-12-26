@@ -22,7 +22,8 @@ use std::fmt;
 use std::time::SystemTime;
 
 use jiff::Timestamp;
-use jiff::fmt::rfc2822::DateTimePrinter;
+
+use crate::date::write_http_date;
 
 /// The characters a link's target in a `Link` cannot hold beside a space,
 /// a control character and what is past ASCII: they would end it.
@@ -123,11 +124,8 @@ impl Retirement {
     #[must_use]
     pub fn write(&self) -> Vec<(&'static str, String)> {
         let mut headers = vec![("deprecation", format!("@{}", self.since.as_second()))];
-        let printer = DateTimePrinter::new();
         // A timestamp is of the years an HTTP date writes, from 1970.
-        let sunset = self
-            .sunset
-            .and_then(|at| printer.timestamp_to_rfc9110_string(&at).ok());
+        let sunset = self.sunset.and_then(write_http_date);
         headers.extend(sunset.map(|date| ("sunset", date)));
         let links: Vec<String> = [
             (&self.successor, "successor-version"),

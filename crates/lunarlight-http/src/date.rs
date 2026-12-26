@@ -2,7 +2,7 @@
 //! date.
 
 use jiff::Timestamp;
-use jiff::fmt::rfc2822::DateTimeParser;
+use jiff::fmt::rfc2822::{DateTimeParser, DateTimePrinter};
 
 /// The longest HTTP date read. The form a sender writes is 29 bytes, and what
 /// is read beside it adds a few: anything longer is not a date.
@@ -15,6 +15,9 @@ const WEEKDAYS: [&str; 7] = ["Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun"];
 /// its date: a writer gets the day wrong more often than the date, and the
 /// date is what is meant.
 static MAIL: DateTimeParser = DateTimeParser::new().relaxed_weekday(true);
+
+/// What writes an HTTP date.
+static PRINTER: DateTimePrinter = DateTimePrinter::new();
 
 /// The moment an RFC 5322 date names, as mail and RSS write it:
 /// `Sat, 31 Oct 2026 12:00:00 GMT`, read leniently. One reader of them for
@@ -65,6 +68,29 @@ pub fn http_date(text: &str) -> Option<Timestamp> {
         None => text,
     };
     mail_date(date)
+}
+
+/// `at` as an HTTP date (RFC 9110, section 5.6.7), to its second: in
+/// IMF-fixdate, `Sun, 06 Nov 1994 08:49:37 GMT`, the one form a sender may
+/// write. One writer of them for every field that carries one, `Sunset` and
+/// `Last-Modified` among them.
+///
+/// `at` is a `jiff` timestamp or a `SystemTime`. Nothing where it is before
+/// the year 0, or past the last moment a timestamp holds, at the end of the
+/// year 9999: a year is written in four digits.
+///
+/// ```
+/// use std::time::{Duration, SystemTime};
+///
+/// use lunarlight_http::write_http_date;
+///
+/// let at = SystemTime::UNIX_EPOCH + Duration::from_secs(784_111_777);
+/// assert_eq!(write_http_date(at).as_deref(), Some("Sun, 06 Nov 1994 08:49:37 GMT"));
+/// ```
+#[must_use]
+pub fn write_http_date(at: impl TryInto<Timestamp>) -> Option<String> {
+    let at = at.try_into().ok()?;
+    PRINTER.timestamp_to_rfc9110_string(&at).ok()
 }
 
 /// The moment a structured date names (RFC 9651, section 3.3.7): `@` and the
