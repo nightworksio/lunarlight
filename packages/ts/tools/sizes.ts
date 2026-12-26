@@ -175,8 +175,9 @@ const BUDGETS: Readonly<Record<string, number>> = {
     // names git gives a branch. Raised for the ladder of GitHub's Git data API, near 1,200 of it:
     // the request of each rung, the blobs, the tree, the commit and the reference, the sha read
     // from each answer, and the refusal a branch that moved on is told by, which a branch with no
-    // history climbs from nothing.
-    'forge/family/files': 5_300,
+    // history climbs from nothing. Raised for the move of a branch from one commit alone, with the
+    // GraphQL request and the readers of its answer, near 1,900 of it, which `forge` holds too.
+    'forge/family/files': 7_350,
     // A GraphQL request and its readers, a connection's pages, a node written as its JSON and a
     // tag's message. Raised for a mutation's request of what a file holds, its body sealed.
     'forge/family/graphql': 4_900,
@@ -214,8 +215,9 @@ const BUDGETS: Readonly<Record<string, number>> = {
     // repositories' releases and tags in one query; the GraphQL request and its readers are
     // `forge`'s. Raised for many files read in one query, each blob's size read as Rust's `u64`
     // reads one, and for a change written on a GitHub branch in one query and one mutation.
-    // Raised for a batch's member that GitHub refuses alone.
-    'forge-graphql': 5_600,
+    // Raised for a batch's member that GitHub refuses alone, and for files and a whole tree
+    // written from a head the caller knows.
+    'forge-graphql': 6_900,
     // Raised for the pull requests from one head, each read in detail to pass over a fork's, and
     // the pull request of a branch kept up to date.
     'forge-pulls': 7_900,

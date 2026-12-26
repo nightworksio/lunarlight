@@ -11,7 +11,9 @@ A caller's own queries of GitHub's and GitLab's GraphQL APIs, past what
   is refused leaving the others read;
 - many files read in one query, each blob the answer holds whole as text;
 - a change of files written on a GitHub branch as one commit in two
-  requests, whatever the files.
+  requests, whatever the files;
+- files, or a GitHub branch's whole tree, written from a head the caller
+  knows, no revision of each named, the branch moved from that head alone.
 
 Each is a free function of the `Api` or `Repository` of
 `@nightworksio/lunarlight-forge`, asked at the GraphQL endpoint it names with

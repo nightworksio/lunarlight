@@ -16,6 +16,10 @@
  * - {@link commitFilesGraphed} writes a change of files on a GitHub branch as one commit in two
  *   requests, as a {@link CommittingGraphed} flow: a query of the head and each file at it, and a
  *   mutation that moves the branch from that head alone.
+ * - {@link commitAt} writes {@link Files} as a caller that knows the head of a GitHub branch leaves
+ *   them, no revision named and no bound on how many, in one request, as a {@link CommittingAt}
+ *   flow; and {@link replaceTree} replaces the branch's whole tree with them, as a
+ *   {@link Replacing} flow. Each moves the branch from that head alone.
  * - {@link batch} asks several repositories, each a {@link Member}, for their newest releases and,
  *   on GitHub, tags in one query, in {@link Fields} light or full, and finds each {@link Watched},
  *   none, or {@link Unresolved} where GitHub refuses the token that one alone, a query held to the {@link GRAPHQL_MOST_NODES} GitHub answers.
@@ -42,4 +46,5 @@ export {
     graphqlMutation,
 } from './query.ts';
 export { CommittingGraphed, commitFilesGraphed } from './commit.ts';
+export { CommittingAt, Files, Replacing, commitAt, replaceTree } from './known.ts';
 export { FileAt, MOST_TEXTS, ReadingTexts, texts } from './texts.ts';

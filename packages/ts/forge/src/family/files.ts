@@ -9,7 +9,9 @@
  * forge takes, `whole` is the one request of a change a forge takes whole, `Ladder` writes one
  * through GitHub's Git data API, on a `Head` or with no history, and `committed` reads the commit a
  * forge made; `movedReference` moves a branch to a commit, and `HEADS` is what a branch's reference
- * starts with. `branchNamed` holds a branch to be made to the names git gives a branch.
+ * starts with. `moveFrom` moves a GitHub branch from one commit alone, in the repository `standing`
+ * finds in the answer to `readStanding`; `moveUnsaid` is why an answer does not say it moved, and
+ * `moveSettled` what became of it by where the branch is. `branchNamed` holds a branch to be made to the names git gives a branch.
  */
 
 export { same, utf8 } from '@nightworksio/lunarlight-bytes';
@@ -29,3 +31,4 @@ export {
     pathSegments,
     whole,
 } from '../files.ts';
+export { moveFrom, moveSettled, moveUnsaid, readStanding, standing } from '../moving.ts';
