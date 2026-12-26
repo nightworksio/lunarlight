@@ -1,6 +1,6 @@
 # TODO: what the kit and the framework grow
 
-Work packages P9.130 to P9.156, P9.163 to P9.169 and P9.173 to P9.185:
+Work packages P9.130 to P9.156, P9.163 to P9.169 and P9.173 to P9.186:
 what a self-hosted application, its clients and its plugins need of the
 kit. [TODO.md](../../TODO.md) holds the order, the rules and every other
 package. Each box lands whole, with its vectors, its twins and its docs,
@@ -271,3 +271,10 @@ as a pull request of its own or a stack of them.
       walk, `files_conformance` holds them to it, and
       `vectors/files/walk/` and `aws`'s listing vectors hold the cursor
       and S3's answers.
+- [ ] **P9.186 `store-forge`: values moved in from an application's own
+      files.** (agent: `lunarlight-extractor`, M) `BranchKv::moving` makes
+      each value in the commit that removes its old files, is finished
+      when it is run again, and is read right after on GitHub. `store`
+      tells what it did not write as `foreign`, and `listing` passes over
+      it and names it. `message_for` words a key's commit, a part may be
+      longer than a file's name, and `parts` lists one level.
