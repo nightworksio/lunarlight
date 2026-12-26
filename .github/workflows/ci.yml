@@ -193,8 +193,10 @@ jobs:
         run: .github/scripts/affected.py run ${BASE:+"$BASE"}
 
   # Every commit since the base builds, not only the last (commits.sh): a
-  # push of a batch is checked commit by commit, and a commit that changed
-  # nothing the workspace builds from is passed over. Its base is the last
+  # push of a batch is checked commit by commit, each in the Cargo workspaces
+  # it changed what builds, the bindings', the fuzz targets' and those under
+  # standalone/ among them (workspaces.py). PHP and libclang are set up only
+  # where a commit reaches the PHP extension. Its base is the last
   # push where it answered, passed or failed, so a commit found broken is
   # named by that push's run alone, and the first push whose own commits
   # all build is green. A run that is cancelled or times out answers
@@ -216,8 +218,10 @@ jobs:
           ref: ${{ github.sha }}
           fetch-depth: 0
           persist-credentials: false
-      # cargo check builds what clippy does of the dependencies, so the job
-      # restores clippy's cache and saves none of its own.
+      # cargo check builds what clippy does of the dependencies, the fuzz
+      # targets' too, so the job restores clippy's cache and saves none of
+      # its own. A dependency another workspace alone has is built once a run.
+      # PyO3 builds against the python3 of the runner's image.
       - uses: ./.github/actions/rust-cache # zizmor: ignore[self-repository] the $/ form is one actionlint refuses
         with:
           kind: clippy
@@ -226,6 +230,17 @@ jobs:
           path: ${{ runner.temp }}/commits-ledger
           key: commits-ledger-${{ github.run_id }}-${{ github.run_attempt }}
           restore-keys: commits-ledger-
+      - id: reaches
+        env:
+          BASE: ${{ needs.bases.outputs.commits }}
+        run: |
+          listed="$(.github/scripts/commits.sh --list "$BASE")"
+          if [[ "$listed" == *" bindings/php"* ]]; then echo "php=true" >> "$GITHUB_OUTPUT"; fi
+      - if: ${{ steps.reaches.outputs.php == 'true' }}
+        uses: ./.github/actions/php # zizmor: ignore[self-repository] the $/ form is one actionlint refuses
+        with:
+          extension: "true"
+          tools: ""
       - env:
           BASE: ${{ needs.bases.outputs.commits }}
           LEDGER: ${{ runner.temp }}/commits-ledger
