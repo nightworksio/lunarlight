@@ -77,6 +77,12 @@ impl Redactor {
         answered(|| self.0.taken(text))
     }
 
+    /// Each secret the rules find in `text`, as a JSON list of
+    /// `{ "rule", "offset", "line" }`.
+    fn scan(&self, text: &str) -> PyResult<String> {
+        answered(|| self.0.scan(text))
+    }
+
     /// The JSON `value` without what the rules match, and the report, as
     /// JSON.
     fn value(&self, value: &str) -> PyResult<String> {
