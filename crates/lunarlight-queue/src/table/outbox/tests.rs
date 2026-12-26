@@ -334,6 +334,16 @@ fn what_a_queue_refused_is_listed_sent_again_and_let_go_of() {
 }
 
 #[test]
+fn every_message_a_queue_refused_is_sent_again_at_once() {
+    let all = "UPDATE lunarlight_outbox SET attempts = 0, due_at = ?2, aside = NULL, reason = NULL WHERE queue = ?1 AND aside IS NOT NULL";
+    let sql = ScriptedSql::new(Dialect::Sqlite).answering([(all, Answer::changed(3))]);
+    assert_eq!(now(outbox(&sql).revive_all(&mail())), Ok(3));
+    let params = vec!["mail".into(), Value::Integer(1_000_000)];
+    assert_eq!(sql.sent(), [[Statement::change(all, params)]]);
+    sql.finish().unwrap();
+}
+
+#[test]
 fn an_outbox_shows_how_it_claims_and_claims_for_more_than_no_time() {
     let sql = ScriptedSql::new(Dialect::Sqlite);
     assert_eq!(

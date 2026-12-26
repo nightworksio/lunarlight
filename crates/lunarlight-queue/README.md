@@ -48,6 +48,8 @@ What is here:
   until they are taken up again or let go of.
 - `Outbox`, messages kept in a table of the database with the data
   they belong to, and sent from there to a host's own queue.
+- `Letters`, the messages those two tables keep set aside, each table
+  a `Shelf`, for an operator's tools to read, send again and let go of.
 
 ```rust
 use lunarlight_json::{New, Node, Step};

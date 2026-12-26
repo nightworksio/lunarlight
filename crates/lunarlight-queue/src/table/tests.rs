@@ -310,6 +310,16 @@ fn a_message_set_aside_is_taken_up_again_from_its_first_try() {
 }
 
 #[test]
+fn every_message_set_aside_is_taken_up_again_at_once() {
+    let all = "UPDATE lunarlight_queue SET state = 'waiting', attempts = 0, visible_at = ?2, settled_at = NULL, aside = NULL, reason = NULL WHERE queue = ?1 AND state = 'aside'";
+    let sql = ScriptedSql::new(Dialect::Sqlite).answering([(all, Answer::changed(3))]);
+    assert_eq!(now(queue(&sql).revive_all(&mail())), Ok(3));
+    let params = vec!["mail".into(), Value::Integer(1_000_000)];
+    assert_eq!(sql.sent(), [[Statement::change(all, params)]]);
+    sql.finish().unwrap();
+}
+
+#[test]
 fn a_message_set_aside_is_let_go_of_by_its_id() {
     let sql = ScriptedSql::new(Dialect::Sqlite)
         .answering([(DISCARDED, Answer::changed(1))])

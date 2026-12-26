@@ -46,6 +46,8 @@
 //!   until they are taken up again or let go of.
 //! - [`Outbox`], messages kept in a table of the database with the data
 //!   they belong to, and sent from there to a host's own queue.
+//! - [`Letters`], the messages those two tables keep set aside, each table
+//!   a [`Shelf`], for an operator's tools to read, send again and let go of.
 //!
 //! ```
 //! use lunarlight_json::{New, Node, Step};
@@ -202,6 +204,7 @@
 
 mod consumer;
 mod event;
+mod letters;
 mod message;
 mod name;
 mod once;
@@ -217,6 +220,7 @@ mod testing;
 
 pub use consumer::{Consumer, Delivery, Handler, Handling, Received};
 pub use event::{Envelope, MOST_MESSAGE_BYTES};
+pub use letters::{Letters, Shelf};
 pub use lunarlight_cloudevents::{Error as EventError, Event};
 pub use lunarlight_pace::Failure;
 pub use message::{

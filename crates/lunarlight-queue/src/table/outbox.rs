@@ -433,6 +433,23 @@ impl<S: Sql, C: Clock> Outbox<S, C> {
         Ok(changed(&table.sql, revived, params).await? > 0)
     }
 
+    /// Has every message `queue` refused sent again, as
+    /// [`revive`](Self::revive) does one, and answers how many.
+    ///
+    /// # Errors
+    ///
+    /// When the database fails, as [`StoreError`] says.
+    pub async fn revive_all(&self, queue: &QueueName) -> Result<u64, StoreError> {
+        let table = &self.0;
+        let revived = format!(
+            "UPDATE lunarlight_outbox SET attempts = 0, due_at = {}, aside = NULL, reason = NULL WHERE queue = {} AND aside IS NOT NULL",
+            table.at(2),
+            table.at(1)
+        );
+        let params = vec![queue.as_str().into(), Value::Integer(table.now())];
+        changed(&table.sql, revived, params).await
+    }
+
     /// Lets go of the message `id` for `queue`, which it refused, unsent.
     /// Answers whether it was set aside.
     ///

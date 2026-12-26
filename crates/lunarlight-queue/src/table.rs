@@ -479,6 +479,23 @@ impl<S: Sql, C: Clock> SqlQueue<S, C> {
         Ok(changed(&self.sql, revived, params).await? > 0)
     }
 
+    /// Takes up again every message of `queue` that is set aside, as
+    /// [`revive`](Self::revive) does one, and answers how many. One set
+    /// aside again meanwhile stays set aside.
+    ///
+    /// # Errors
+    ///
+    /// When the database fails, as [`StoreError`] says.
+    pub async fn revive_all(&self, queue: &QueueName) -> Result<u64, StoreError> {
+        let revived = format!(
+            "UPDATE lunarlight_queue SET state = 'waiting', attempts = 0, visible_at = {}, settled_at = NULL, aside = NULL, reason = NULL WHERE queue = {} AND state = 'aside'",
+            self.at(2),
+            self.at(1)
+        );
+        let params = vec![queue.as_str().into(), Value::Integer(self.now())];
+        changed(&self.sql, revived, params).await
+    }
+
     /// Lets go of the message `id` of `queue` where it is set aside, its
     /// work undone. Answers whether it was set aside. A message sent again
     /// under its id is a new message.

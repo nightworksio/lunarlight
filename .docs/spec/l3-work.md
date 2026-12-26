@@ -103,7 +103,8 @@ an application, and a program takes each with no crate of Moth, as
   doubled up to a quarter of an hour, and never given up; a message its
   queue refuses is set aside with the queue's words, and holds up nothing.
 - What is set aside, in the table or the outbox, is read a bounded number at
-  a time, taken up again or let go of by its id.
+  a time, taken up again or let go of by its id. `Letters` holds those of
+  both tables for an operator's tools, whatever their database.
 - Nothing prints a message. `testkit`'s `FakeSender` keeps what it is sent.
 - `vectors/queue/` holds the event a message is sent as, what is read of
   another system's, and the letter one is set aside as, byte for byte: a
