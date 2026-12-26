@@ -56,7 +56,7 @@ try {
   const up = (port) =>
     (host = spawn("spin", ["up", "--listen", `127.0.0.1:${port}`], { cwd: home, stdio: ["ignore", "ignore", "inherit"] }));
   const { port, gone } = await started(up, (port) => hello(overHttp(port)));
-  said(await Promise.race([asked(port, { unwinds: false }), gone]));
+  said(await Promise.race([asked(port, { unwinds: false, files: false }), gone]));
 } finally {
   host?.kill();
   rmSync(home, { recursive: true, force: true });
