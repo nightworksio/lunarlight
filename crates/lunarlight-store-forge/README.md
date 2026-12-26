@@ -48,6 +48,12 @@ a query of GitHub's or GitLab's GraphQL API, where the forge has one that
 reads them, so it asks a few requests for many values; its
 `keys` reads the tree alone.
 
+A file at a key's path that the store did not write is refused as
+`Foreign`, and never read as a
+value or written over. A list has nowhere to name it, so it is refused
+too; `BranchKv::listing` answers every value beside it, and names the
+keys it passed over.
+
 A caller that moves values it kept in files of its own into the store
 writes many a commit: `BranchKv::import` writes each value whose key
 holds none, as few commits of at most `lunarlight-forge`'s

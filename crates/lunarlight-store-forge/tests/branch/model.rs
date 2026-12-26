@@ -38,6 +38,8 @@ pub enum Failing {
     Answer(u16, &'static str, &'static [(&'static str, &'static str)]),
     /// Nothing, as this kind of client failure.
     Unanswered(UnansweredKind),
+    /// What the forge would, so that one after it fails.
+    Pass,
 }
 
 /// A file on the branch.
@@ -70,6 +72,8 @@ struct State {
     files: BTreeMap<String, File>,
     /// The files as each commit left them, by its id.
     history: BTreeMap<String, BTreeMap<String, File>>,
+    /// The mode git holds a file at a path by, where it is no plain file.
+    modes: BTreeMap<String, &'static str>,
     /// How many commits behind the branch's head a read of the branch is
     /// answered, as GitHub may answer one after a write it took.
     lag: u64,
@@ -234,6 +238,12 @@ impl Model {
             .commit_files(vec![(path.to_owned(), Some(content.to_vec()))]);
     }
 
+    /// Holds the file at `path` by `mode`, as git holds an executable file
+    /// or a link.
+    pub fn mode(&self, path: &str, mode: &'static str) {
+        self.state().modes.insert(path.to_owned(), mode);
+    }
+
     /// What the file at `path` holds, where there is one.
     pub fn file(&self, path: &str) -> Option<Vec<u8>> {
         self.state()
@@ -283,7 +293,7 @@ impl Model {
                     "the model did not answer",
                 ));
             }
-            None => {}
+            Some(Failing::Pass) | None => {}
         }
         let (path, query) = below.split_once('?').unwrap_or((&below, ""));
         let query: BTreeMap<String, String> = Form::read(query.as_bytes(), Limits::new())
@@ -446,9 +456,22 @@ impl State {
         Some(commit.map_or(&EMPTY, |at| &self.history[&format!("{at:040x}")]))
     }
 
+    /// The mode and the type git lists the entry at `path` by.
+    fn kind(&self, path: &str, directory: bool) -> (&'static str, &'static str) {
+        if directory {
+            return ("040000", "tree");
+        }
+        (self.modes.get(path).copied().unwrap_or("100644"), "blob")
+    }
+
     fn hub_file(&self, path: &str, reference: &str) -> Response {
         let Some(file) = self.files_at(reference).and_then(|files| files.get(path)) else {
             return answer(404, &json!({"message": "Not Found"}));
+        };
+        let kind = if self.kind(path, false).0 == "120000" {
+            "symlink"
+        } else {
+            "file"
         };
         // GitHub breaks the base64 into lines of 60.
         let encoded = encode_base64(&file.content);
@@ -460,7 +483,7 @@ impl State {
         answer(
             200,
             &json!({
-                "type": "file",
+                "type": kind,
                 "encoding": "base64",
                 "size": file.content.len(),
                 "path": path,
@@ -547,11 +570,7 @@ impl State {
         let written: Vec<Value> = entries
             .iter()
             .map(|(path, sha, directory)| {
-                let (mode, kind) = if *directory {
-                    ("040000", "tree")
-                } else {
-                    ("100644", "blob")
-                };
+                let (mode, kind) = self.kind(path, *directory);
                 json!({"path": &path[from..], "mode": mode, "type": kind, "sha": sha})
             })
             .collect();
@@ -588,11 +607,7 @@ impl State {
             let written: Vec<Value> = entries
                 .iter()
                 .map(|(path, sha, directory)| {
-                    let (mode, kind) = if *directory {
-                        ("040000", "tree")
-                    } else {
-                        ("100644", "blob")
-                    };
+                    let (mode, kind) = self.kind(path, *directory);
                     let name = path.rsplit('/').next().unwrap_or(path);
                     json!({"id": sha, "name": name, "type": kind, "path": path, "mode": mode})
                 })

@@ -24,7 +24,7 @@ pub(crate) fn repository(forge: Forge, page: usize) -> Repository {
 }
 
 /// The store below `state/kv` of the model's branch.
-fn store(model: &Model, repository: Repository) -> BranchKv<&Model, FakeRandom> {
+pub(crate) fn store(model: &Model, repository: Repository) -> BranchKv<&Model, FakeRandom> {
     BranchKv::new(repository, BRANCH, model, FakeRandom::seeded(7))
         .unwrap()
         .below("state/kv")
@@ -51,7 +51,7 @@ fn branch_of(forge: Forge) -> String {
     }
 }
 
-const FORGES: [Forge; 3] = [Forge::GitHub, Forge::GitLab, Forge::Forgejo];
+pub(crate) const FORGES: [Forge; 3] = [Forge::GitHub, Forge::GitLab, Forge::Forgejo];
 
 #[tokio::test]
 async fn a_branch_on_each_forge_passes_the_suites() {
@@ -310,7 +310,7 @@ async fn a_file_another_wrote_at_a_key_s_path_is_refused() {
         let kv = store(&model, repository);
         model.put("state/kv/_a/value", b"by hand");
         let refused = kv.get(&at("a")).await.unwrap_err();
-        assert_eq!(refused.failed(), FailedKind::Refused);
+        assert_eq!(refused.failed(), FailedKind::Foreign);
         assert!(refused.reason().contains("no write stamp"));
         assert_eq!(kv.list(&[]).await.unwrap_err(), refused);
         assert_eq!(
