@@ -179,8 +179,19 @@ P9.96 and P9.100. Before P10.18: P9.97.
       The native host, Workers, Spin and Fastly each hand a broken body
       to the application, vectors under `hosts/fallback/` and
       `hosts/refusals/` hold every host, and the program's `routes` lists
-      the fallback last. No host waits a bounded time for a body, so none
-      says `late`.
+      the fallback last. The native host alone waits a bounded time for a
+      body, so it alone says `late`.
+- [ ] **P10.40 A native server that stands alone and is bounded.** (M) In
+      `moth-tokio`: `Connections`, each number with a default: 512
+      connections at a time, the next one waiting; 256 streams and
+      WebSockets among them, one more answered `Unserved::Crowded`; a
+      time for a head, a body, a write that stalls and a connection's
+      life, which a stream outlives; and a short rest after a failed
+      accept.
+      `Protocols`, HTTP/1.1 alone unless HTTP/2 is named; `Server`, which
+      serves with no database and refuses an application that consumes a
+      queue; and the `host` feature, on by default, without which no
+      database and no client is compiled.
 - [x] **P10.29 A test's requests and answers.** (S) On `TestHost`, a
       request written part by part, with a query, headers, a body of
       JSON, of a form's fields or of a form's parts; an answer held to
