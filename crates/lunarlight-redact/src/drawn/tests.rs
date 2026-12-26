@@ -252,6 +252,37 @@ fn a_named_value_is_written_by_its_name_and_any_other_is_drawn() {
     );
 }
 
+/// Values of two names that overlap are named by neither, and drawn as they
+/// are without names, however late a stream sees the second.
+#[test]
+fn named_values_that_overlap_are_drawn_from_the_first() {
+    let values = vec![Secret::named("A", "abcd"), Secret::named("B", "cdef")];
+    let naming = drawing().named_known(true).known(values);
+    let after = " ".repeat(40);
+    let by_bytes = naming.keys(Keys::none()).shapes(Vec::new());
+    let redactor = by_bytes.build().unwrap();
+    assert_eq!(
+        once(&redactor, &format!("x abcdef{after}")),
+        format!("x {}{after}", drawn("abcd"))
+    );
+    // Nor is a value named that goes on into a line too long to be read.
+    let long = format!("one\ntwo{}\n", "x".repeat(60));
+    let naming = drawing()
+        .named_known(true)
+        .known(vec![Secret::named("C", "one\ntwo")]);
+    let redactor = naming.build().unwrap();
+    for size in 1..=long.len() {
+        let mut stream = redactor.stream().longest_line(10);
+        let mut out: Vec<u8> = Vec::new();
+        for piece in long.as_bytes().chunks(size) {
+            out.extend(stream.push(piece));
+        }
+        out.extend(stream.finish());
+        let written = String::from_utf8(out).unwrap();
+        assert_eq!(written, format!("{}\n", drawn("one\ntwo")), "by {size}");
+    }
+}
+
 #[test]
 fn a_drawn_marker_is_written_so_whatever_the_marker_is() {
     let redactor = drawing().marker("(gone)").build().unwrap();

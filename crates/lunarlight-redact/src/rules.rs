@@ -297,8 +297,12 @@ impl Rules {
     }
 
     /// How a span of the rule of `order` shows in its marker: by its name
-    /// where it is a known value that is shown so.
+    /// where it is a known value that is shown so. A line too long to be read
+    /// holds more than a name could say.
     fn shown(&self, order: usize) -> Shown {
+        if order == OVERLONG {
+            return Shown::Plain;
+        }
         order
             .checked_sub(MARKER.saturating_add(1))
             .and_then(|known| self.shown.get(known))
@@ -685,17 +689,24 @@ impl Rules {
     /// span, and one for spans that overlap. What comes before the part is
     /// already answered for, by a marker written earlier.
     ///
+    /// A marker whose name hangs on what comes after the part is not written:
+    /// it is left `open`, for the part after this one, and so is what was
+    /// left open before this one the first of its markers.
+    ///
     /// Answers how far past the part the last marker stands for.
     pub(crate) fn write(
         &self,
         text: &[u8],
         part: &Range<usize>,
         spans: Vec<Span>,
+        open: &mut Option<Mark>,
         out: &mut Vec<u8>,
         report: &mut Report,
     ) -> usize {
-        let marked = self.marked(text, spans, part.start);
-        self.write_marks(text, part.end, &marked, out, report);
+        let mut marked = self.marked(text, spans, part.start, open.take());
+        *open = marked.left_open(part.end);
+        let end = open.as_ref().map_or(part.end, |mark| mark.range.start);
+        self.write_marks(text, end, &marked, out, report);
         marked.covered.saturating_sub(part.end)
     }
 
@@ -845,9 +856,9 @@ impl Rules {
         // A whole line holds more than a name could say.
         let marked = if before == READINGS {
             spans = whole_lines(text, spans);
-            Marked::new(spans, 0, |_| Shown::Plain)
+            Marked::new(spans, 0, None, |_| Shown::Plain)
         } else {
-            self.marked(text, spans, 0)
+            self.marked(text, spans, 0, None)
         };
         let mut out = Vec::with_capacity(text.len());
         self.write_marks(text, text.len(), &marked, &mut out, report);

@@ -4,7 +4,7 @@ use std::cell::Cell;
 
 use lunarlight_secret::Secret;
 
-use crate::Redactor;
+use crate::{Builder, Redactor};
 
 /// `text` without its seams.
 ///
@@ -24,6 +24,15 @@ pub(crate) fn taken(redactor: &Redactor, text: &str) -> Vec<String> {
 /// Known values without names.
 pub(crate) fn known(values: &[&str]) -> Vec<Secret<String>> {
     values.iter().copied().map(Secret::new).collect()
+}
+
+/// A redactor that names the known `values`, each a name and what it names.
+pub(crate) fn named(values: &[(&str, &str)]) -> Builder {
+    let known = values
+        .iter()
+        .map(|&(name, value)| Secret::named(name, value))
+        .collect();
+    Redactor::builder().named_known(true).known(known)
 }
 
 thread_local! {

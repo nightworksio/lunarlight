@@ -5,7 +5,7 @@ use crate::block::{LONGEST_EDGE, RUN};
 use crate::keys::Keys;
 use crate::redactor::Redactor;
 use crate::shape::Shape;
-use crate::testing::{joined, known, looks};
+use crate::testing::{joined, known, looks, named};
 
 /// What `stream` answers for `pieces`, put together, and what it reported.
 fn streamed<'p>(
@@ -68,6 +68,165 @@ fn with_known_values_alone_only_their_length_is_held_back() {
     // The marker is written when the value's start is let go of, and once.
     assert_eq!(stream.push(b"01234"), b"456[X]");
     assert_eq!(stream.finish(), b"01234");
+}
+
+/// `text` redacted whole, and answered the same however a stream is cut.
+fn cut_anywhere(redactor: &Redactor, text: &str) -> String {
+    let expected = whole(redactor, text);
+    let bytes = text.as_bytes();
+    for at in 0..=bytes.len() {
+        let pieces = [&bytes[..at], &bytes[at..]];
+        assert_eq!(streamed(redactor.stream(), pieces), expected, "cut at {at}");
+    }
+    for size in 1..40 {
+        let out = streamed(redactor.stream(), bytes.chunks(size));
+        assert_eq!(out, expected, "{text:?} in pieces of {size}");
+    }
+    expected.0
+}
+
+/// A value of another name that starts within what a named marker stands
+/// for makes it the plain one, also where the stream let go of its start
+/// before it had seen the other.
+#[test]
+fn a_named_marker_waits_for_what_may_start_within_it() {
+    let values = [("A", "abcd"), ("B", "cdef"), ("A", "dgh"), ("B", "fij")];
+    let by_bytes = named(&values).keys(Keys::none()).shapes(Vec::new());
+    // Enough after them that a stream lets go of each byte in turn.
+    let after = " ".repeat(40);
+    for redactor in [by_bytes, named(&values)] {
+        let redactor = redactor.build().unwrap();
+        for (text, expected) in [
+            ("abcdef", "[REDACTED]"),
+            ("abcd", "[REDACTED:A]"),
+            ("abcdgh", "[REDACTED:A]"),
+            ("cdefij", "[REDACTED:B]"),
+            ("abcdefij", "[REDACTED]"),
+            ("abcdabcd", "[REDACTED:A][REDACTED:A]"),
+            ("abcdcdef", "[REDACTED:A][REDACTED:B]"),
+            ("abcd cdef", "[REDACTED:A] [REDACTED:B]"),
+            ("abcdefabcd", "[REDACTED][REDACTED:A]"),
+        ] {
+            assert_eq!(
+                cut_anywhere(&redactor, &format!("x {text}{after}")),
+                format!("x {expected}{after}")
+            );
+            assert_eq!(cut_anywhere(&redactor, text), expected);
+        }
+    }
+}
+
+/// Nothing a marker stands for is held while its name is not settled,
+/// however long the values go on overlapping.
+#[test]
+fn a_named_marker_that_waits_holds_nothing_it_stands_for() {
+    let mut stream = named(&[("A", "aaaa")])
+        .keys(Keys::none())
+        .shapes(Vec::new())
+        .build()
+        .unwrap()
+        .stream();
+    // The value and the marker that names it.
+    let reach = 4 + "[REDACTED:A]".len();
+    assert_eq!(stream.push(&[b'x'; 16]), b"");
+    // What is before the marker is let go of, and the marker waits.
+    assert_eq!(stream.push(&[b'a'; 17]), [b'x'; 16]);
+    for _ in 0..1_000 {
+        assert_eq!(stream.push(b"a"), b"");
+        assert_eq!(stream.held.len(), reach);
+    }
+    assert_eq!(stream.report().total(), 0);
+    let mut out = stream.push(&[b' '; 20]);
+    out.extend(stream.finish());
+    assert_eq!(out, [b"[REDACTED:A]".as_slice(), &[b' '; 20]].concat());
+    assert_eq!(stream.report().total(), 1);
+}
+
+/// Where lines are read, the line before a marker that waits is read again
+/// with it, as it is in a whole text.
+#[test]
+fn a_named_marker_that_waits_across_lines_is_read_again_with_its_line() {
+    let values = [("A", "a\nbcd"), ("B", "cdef")];
+    let shapes = [("end", "z$"), ("start", "^y")];
+    let shapes = shapes.map(|(name, pattern)| Shape::new(name, pattern).unwrap());
+    let redactor = named(&values)
+        .keys(Keys::credentials())
+        .shapes(shapes.to_vec())
+        .build()
+        .unwrap();
+    let after = "\nx".repeat(20);
+    for (text, expected) in [
+        ("a\nbcd", "[REDACTED:A]"),
+        ("a\nbcdef", "[REDACTED]"),
+        ("ok\nxza\nbcdef yz", "ok\nx[REDACTED][REDACTED] y[REDACTED]"),
+        ("zzzzzzzzza\nbcdy", "[REDACTED]"),
+    ] {
+        let text = format!("{text}{after}");
+        let written = cut_anywhere(&redactor, &text);
+        assert_eq!(written, format!("{expected}{after}"), "{text:?}");
+    }
+}
+
+/// A private key is named by what starts on the line it begins on alone: its
+/// marker is written when that line ends.
+#[test]
+fn a_private_key_is_named_by_the_line_it_begins_on() {
+    let begin = joined("-----BEGIN PRIV<>ATE KEY-----");
+    let body = "QUJDREVGR0hJSktMTU5PUFFSU1RVVldYWVo=";
+    let end = joined("-----END PRIV<>ATE KEY-----");
+    let whole_of = format!("{begin}\n{body}");
+    let past = format!("{begin}\n{body}\nlog abcd");
+    let after = "a line of the log\n".repeat(12);
+    for (values, text, expected) in [
+        (
+            vec![("K", "QUJDREVG"), ("A", "abcd"), ("B", "cdef")],
+            format!("{begin}\n{body}\n{body}\n{end}\nx abcdef y abcd\n"),
+            "[REDACTED]\nx [REDACTED] y [REDACTED:A]\n",
+        ),
+        (
+            vec![("P", whole_of.as_str()), ("K", "QUJDREVG")],
+            format!("{begin}\n{body}\n{body}\n{end}\n"),
+            "[REDACTED:P]\n",
+        ),
+        (
+            vec![("P", past.as_str()), ("B", "cdef")],
+            format!("{past}ef\n"),
+            "[REDACTED:P]\n",
+        ),
+    ] {
+        let redactor = named(&values).build().unwrap();
+        assert_eq!(
+            cut_anywhere(&redactor, &format!("{text}{after}")),
+            format!("{expected}{after}")
+        );
+    }
+}
+
+/// A line too long to be read holds more than a name could say, whichever
+/// piece it came in.
+#[test]
+fn a_line_too_long_to_read_is_never_named() {
+    let redactor = named(&[("A", "one\ntwo"), ("N", "abcd")]).build().unwrap();
+    let long = "x".repeat(40);
+    for (text, expected) in [
+        (format!("ok\nx abcd{long}\nok"), "ok\n[REDACTED]\nok"),
+        (format!("ok one\ntwo{long}\nok"), "ok [REDACTED]\nok"),
+        (format!("one\ntwo x{}\nok", " ".repeat(9)), "[REDACTED]\nok"),
+        (
+            format!("one\ntwo\n{long}\nok"),
+            "[REDACTED:A]\n[REDACTED]\nok",
+        ),
+    ] {
+        let mut reported = Vec::new();
+        for size in 1..=text.len() {
+            let stream = redactor.stream().longest_line(10);
+            let (out, report) = streamed(stream, text.as_bytes().chunks(size));
+            assert_eq!(out, expected, "{text:?} in pieces of {size}");
+            reported.push(report);
+        }
+        reported.dedup();
+        assert_eq!(reported.len(), 1, "{text:?}: {reported:?}");
+    }
 }
 
 #[test]
