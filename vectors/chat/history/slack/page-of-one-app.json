@@ -1,0 +1,35 @@
+{
+  "component": "chat",
+  "case": "history/slack/page-of-one-app",
+  "input": {
+    "target": {
+      "vendor": "slack",
+      "token": "xoxb-test-token",
+      "place": "C0123456789"
+    },
+    "account": "B0123ABCD",
+    "app": "A0123ABCD",
+    "status": 200,
+    "headers": [],
+    "body": "{\"ok\":true,\"messages\":[{\"type\":\"message\",\"bot_id\":\"B0123ABCD\",\"app_id\":\"A0123ABCD\",\"text\":\"Release 2\",\"ts\":\"1512085950.000216\"},{\"type\":\"message\",\"bot_id\":\"B0123ABCD\",\"app_id\":\"A0456EFGH\",\"text\":\"another app's\",\"ts\":\"1512085940.000100\"},{\"type\":\"message\",\"bot_id\":\"B0123ABCD\",\"text\":\"no app's\",\"ts\":\"1512085930.000100\"}],\"has_more\":false}"
+  },
+  "expect": {
+    "ok": {
+      "found": [
+        {
+          "id": "1512085950.000216",
+          "permalink": null,
+          "marker": null,
+          "route": null,
+          "pinned": false,
+          "replies_to": null,
+          "crossposted": null,
+          "system": false,
+          "thread": null,
+          "app": "A0123ABCD"
+        }
+      ],
+      "next": null
+    }
+  }
+}

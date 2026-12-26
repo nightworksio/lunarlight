@@ -1,0 +1,20 @@
+{
+  "component": "chat",
+  "case": "call/slack/app-of-another-bot",
+  "input": {
+    "call": "app",
+    "target": {
+      "vendor": "slack",
+      "token": "xoxb-test-token",
+      "place": "C0123456789"
+    },
+    "account": "B0123ABCD",
+    "status": 200,
+    "headers": [],
+    "body": "{\"ok\":true,\"bot\":{\"id\":\"B123456\",\"deleted\":false,\"name\":\"beforebot\",\"updated\":1449272004,\"app_id\":\"A123456\",\"user_id\":\"U123456\",\"icons\":{\"image_36\":\"https://...\",\"image_48\":\"https://...\",\"image_72\":\"https://...\"}}}"
+  },
+  "expect": {
+    "error": "bad_id",
+    "status": 200
+  }
+}

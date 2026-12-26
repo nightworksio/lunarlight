@@ -1,0 +1,22 @@
+{
+  "component": "chat",
+  "case": "call/slack/app-missing-scope",
+  "input": {
+    "call": "app",
+    "target": {
+      "vendor": "slack",
+      "token": "xoxb-test-token",
+      "place": "C0123456789"
+    },
+    "account": "B0123ABCD",
+    "status": 200,
+    "headers": [],
+    "body": "{\"ok\":false,\"error\":\"missing_scope\",\"needed\":\"users:read\",\"provided\":\"chat:write\"}"
+  },
+  "expect": {
+    "error": "auth_failed",
+    "status": 200,
+    "code": "missing_scope",
+    "needed": "users:read"
+  }
+}

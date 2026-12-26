@@ -8,11 +8,22 @@
       "place": "C0123456789"
     },
     "status": 200,
-    "headers": [],
+    "headers": [
+      [
+        "X-OAuth-Scopes",
+        "identify,chat:write"
+      ]
+    ],
     "body": "{\"ok\":true,\"url\":\"https://example.slack.com/\",\"team\":\"Example\",\"user\":\"grace\",\"team_id\":\"T12345678\",\"user_id\":\"W12345678\"}"
   },
   "expect": {
-    "error": "bad_id",
-    "status": 200
+    "ok": {
+      "account": null,
+      "scopes": [
+        "identify",
+        "chat:write"
+      ],
+      "enterprise_install": null
+    }
   }
 }

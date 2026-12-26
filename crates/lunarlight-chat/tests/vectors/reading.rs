@@ -3,20 +3,27 @@
 //! account naming also `scopes`, those its token was granted, and
 //! `enterprise_install`, whether its Slack app is installed across an
 //! Enterprise Grid organization, each `null` where the vendor says
-//! nothing; each message a
+//! nothing, and `account` itself `null` for a Slack token of no bot; each
+//! message a
 //! `history/` case finds naming also `route`, the route its marker is
 //! written beside, `crossposted`, whether it was published to the
 //! channels that follow its own, each `null` where the vendor says
 //! nothing, `system`, whether the vendor wrote it of what the account did,
 //! and `thread`, the thread opened from it as `{ "id", "opened",
 //! "archived", "locked" }`, `opened` in RFC 3339 or `null`, and `null`
-//! where none was; and the calls that read a message back, each a case
+//! where none was, and `app`, the Slack app that posted it, where the
+//! message names one. A `history/` case's `input` may name `app`, the app
+//! its account is of; and the calls that read a message back, each a case
 //! under `call/<vendor>/…` named by its file's first word:
 //!
 //! - `permalink`: `input` is `{ "call", "target", "message" }`, the id
 //!   the vendor gave the message, and `expect` the request for its link;
 //!   or `{ "call", "target", "status", "headers", "body" }`, its answer,
 //!   and `expect` `{ "ok": { "permalink" } }`.
+//! - `app`: `input` is `{ "call", "target", "account" }`, and `expect` the
+//!   request that asks which Slack app the bot `account` belongs to; or `{
+//!   "call", "target", "account", "status", "headers", "body" }`, its
+//!   answer, and `expect` `{ "ok": { "account", "app" } }`.
 //! - `message`: `input` is `{ "call", "target", "message" }`, with
 //!   `thread`, the Discord thread the message is in, where it is in one,
 //!   and `expect` the request that reads it back; or `{ "call", "target",
@@ -70,6 +77,7 @@ use crate::common::{Aimed, response, target, written};
 struct Asking {
     target: Aimed,
     account: Option<String>,
+    app: Option<String>,
     cursor: Option<String>,
     status: Option<u16>,
     #[serde(default)]
@@ -111,6 +119,10 @@ pub(crate) fn history(input: Json) -> Result<Json, Error> {
         target.vendor(),
         &input.account.expect("a history names its account"),
     )?;
+    let account = match &input.app {
+        Some(app) => account.of_app(app)?,
+        None => account,
+    };
     let Some(status) = input.status else {
         let cursor = input.cursor.as_deref().map(Cursor::new);
         return Ok(written(&target.history(&account, cursor.as_ref())?));
@@ -127,7 +139,7 @@ fn paged(page: &Page) -> Json {
 
 /// A message found as a case expects it.
 fn found(found: &Found) -> Json {
-    json!({
+    let mut shown = json!({
         "id": found.posted().id(),
         "permalink": found.posted().permalink(),
         "marker": found.marker(),
@@ -142,7 +154,11 @@ fn found(found: &Found) -> Json {
             "archived": thread.archived(),
             "locked": thread.locked(),
         })),
-    })
+    });
+    if let Some(app) = found.app() {
+        shown["app"] = json!(app);
+    }
+    shown
 }
 
 /// A `pins/` case's answer.
@@ -188,6 +204,31 @@ fn permalink(input: &Json) -> Result<Json, Error> {
     };
     let link = target.read_permalink(&response(status, input.headers, input.body))?;
     Ok(json!({ "permalink": link }))
+}
+
+#[derive(Deserialize)]
+#[serde(deny_unknown_fields)]
+struct Belonging {
+    #[serde(rename = "call")]
+    _call: String,
+    target: Aimed,
+    account: String,
+    status: Option<u16>,
+    #[serde(default)]
+    headers: Vec<(String, String)>,
+    body: Option<String>,
+}
+
+/// An `app` call's answer.
+fn app(input: &Json) -> Result<Json, Error> {
+    let input = Belonging::deserialize(input).unwrap();
+    let target = target(input.target)?;
+    let account = Account::kept(target.vendor(), &input.account)?;
+    let Some(status) = input.status else {
+        return Ok(written(&target.app(&account)?));
+    };
+    let read = target.read_app(&account, &response(status, input.headers, input.body))?;
+    Ok(json!({ "account": read.id(), "app": read.app() }))
 }
 
 #[derive(Deserialize)]
@@ -407,6 +448,7 @@ fn permissions(input: &Json) -> Result<Json, Error> {
 /// module answers.
 pub(crate) fn call(name: &str, input: &Json) -> Option<Json> {
     match name {
+        "app" => Some(outcome(app(input))),
         "permalink" => Some(outcome(permalink(input))),
         "message" => Some(outcome(message(input))),
         "replies" => Some(outcome(replies(input))),
