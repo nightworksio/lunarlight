@@ -43,7 +43,8 @@ there is no application.
 A request's body is read as `lunarlight_moth::App::taken` reads one:
 no further than one byte past the application's body limit, and not at
 all where its `Content-Length` announces more, so that the application
-refuses it `413` without the host holding it whole.
+refuses it `413` without the host holding it whole. One that breaks off
+is the application's to refuse, as `lunarlight_moth::Refusal::Broken`.
 
 Once its answer is sent, and once a tick has run, the component does the
 work the application does once it has answered, through
