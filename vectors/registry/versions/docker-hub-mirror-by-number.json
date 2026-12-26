@@ -1,0 +1,53 @@
+{
+  "component": "registry",
+  "case": "versions/docker-hub-mirror-by-number",
+  "input": {
+    "registry": "docker-hub",
+    "api": "https://mirror.example/v2",
+    "name": "acme/app",
+    "since": "2026-01-01T00:00:00Z",
+    "pages_by_number": true,
+    "answers": [
+      {
+        "status": 200,
+        "headers": [],
+        "body": "{\"next\":\"https://hub.docker.com/v2/namespaces/acme/repositories/app/tags?ordering=last_updated&page=2&page_size=100\",\"results\":[{\"name\":\"1.1\",\"tag_last_pushed\":\"2026-02-01T00:00:00Z\",\"last_updated\":\"2026-02-01T00:00:00Z\"}]}"
+      },
+      {
+        "status": 200,
+        "headers": [],
+        "body": "{\"next\":null,\"results\":[{\"name\":\"1.0\",\"tag_last_pushed\":\"2026-01-01T00:00:00Z\",\"last_updated\":\"2026-01-01T00:00:00Z\"}]}"
+      }
+    ]
+  },
+  "expect": {
+    "ok": {
+      "answered": "found",
+      "found": {
+        "releases": [
+          {
+            "version": "1.1",
+            "published": "2026-02-01T00:00:00Z",
+            "pre_release": false
+          },
+          {
+            "version": "1.0",
+            "published": "2026-01-01T00:00:00Z",
+            "pre_release": false
+          }
+        ],
+        "whole": true,
+        "reached": true,
+        "etag": null,
+        "last_modified": null,
+        "newest": "1.1",
+        "highest": "1.1",
+        "highest_stable": "1.1"
+      },
+      "asked": [
+        "https://mirror.example/v2/namespaces/acme/repositories/app/tags?page_size=100&ordering=last_updated",
+        "https://mirror.example/v2/namespaces/acme/repositories/app/tags?page_size=100&ordering=last_updated&page=2"
+      ]
+    }
+  }
+}
