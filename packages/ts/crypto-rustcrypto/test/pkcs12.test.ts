@@ -8,12 +8,16 @@ import { tables, vectorsOf } from '../../tools/files.ts';
 import {
     BundleError,
     FLOOR_PKCS12_ITERATIONS,
+    MOST_PKCS12_BAGS,
+    MOST_PKCS12_BYTES,
+    MOST_PKCS12_DEPTH,
     MOST_PKCS12_ITERATIONS,
+    MOST_PKCS12_READ_ITERATIONS,
     PKCS12_ITERATIONS,
     PKCS12_SALT_LENGTH,
     bundled,
 } from '../src/index.ts';
-import { macKeyOf } from '../src/pkcs12.ts';
+import { derived } from '../src/pkcs12/derive.ts';
 import { handed, wiped } from './handed.ts';
 
 const { OCTET_STRING, Reader, SEQUENCE, explicit, whole } = der;
@@ -67,7 +71,7 @@ async function refused(work: Promise<unknown>): Promise<string | undefined> {
     return undefined;
 }
 
-test('the MAC key is derived as OpenSSL derives it', () => {
+test('the MAC key is derived as OpenSSL derives it', async () => {
     // What `openssl kdf -keylen 32 -kdfopt digest:SHA256 -kdfopt hexpass:<password> -kdfopt
     // hexsalt:<salt> -kdfopt iter:<n> -kdfopt id:3 PKCS12KDF` answers, the password as a
     // `BMPString` ending in two zero bytes.
@@ -92,7 +96,8 @@ test('the MAC key is derived as OpenSSL derives it', () => {
         ],
         ['\u{1f600}', '00', 3, '5ff2bfc1ca7fbb9262b20d4e957cd142e0cba952760b81505c066667ff3f58ae'],
     ] as const) {
-        expect(macKeyOf(password, hex(salt), iterations)).toEqual(hex(key));
+        const taken = await derived('SHA-256', 'mac', password, hex(salt), iterations, 32);
+        expect(taken).toEqual(hex(key));
     }
 });
 
@@ -220,11 +225,15 @@ test('a refusal is named and says why', () => {
     }
 });
 
-test('a bundle is written with the iterations and the salts the Rust crate writes it with', () => {
+test('a bundle is written and read within the bounds the Rust crate holds it to', () => {
     expect(tables('crypto-rustcrypto')['PKCS12']).toEqual({
         floor_iterations: FLOOR_PKCS12_ITERATIONS,
         iterations: PKCS12_ITERATIONS,
+        most_bags: MOST_PKCS12_BAGS,
+        most_bytes: MOST_PKCS12_BYTES,
+        most_depth: MOST_PKCS12_DEPTH,
         most_iterations: MOST_PKCS12_ITERATIONS,
+        most_read_iterations: MOST_PKCS12_READ_ITERATIONS,
         salt_length: PKCS12_SALT_LENGTH,
     });
 });

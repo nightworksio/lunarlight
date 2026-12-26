@@ -25,6 +25,10 @@
  *   that takes the two as one file reads it: encrypted under PBES2, with AES-256-CBC under keys
  *   PBKDF2-HMAC-SHA256 derives from a password that may be empty, and held to an HMAC-SHA256, byte
  *   for byte as the crate writes it from the same drawn bytes.
+ * - {@link unbundled} reads a bundle anybody wrote by its password, as the crate reads it: its MAC
+ *   compared before anything is decrypted, within bounds on its bytes, its bags and its iterations,
+ *   and under SHA-1, triple DES or RC2, whose arithmetic is this package's own, only where its
+ *   caller names each.
  * - {@link drawn} draws a private key from a source of random bytes, so that a certificate made for
  *   a server needs no key from anywhere else: an Ed25519 key from 32 bytes, its seed, and a key on
  *   P-256 or P-384 from the curve's length of bytes, read big-endian and drawn again where they are
@@ -57,5 +61,17 @@ export {
     PKCS12_SALT_LENGTH,
     bundled,
 } from './pkcs12.ts';
+export {
+    MOST_PKCS12_BAGS,
+    MOST_PKCS12_BYTES,
+    MOST_PKCS12_DEPTH,
+    MOST_PKCS12_READ_ITERATIONS,
+    type OldAlgorithm,
+    UnbundleError,
+    type UnbundleReason,
+    type Unbundled,
+    type Unbundling,
+    unbundled,
+} from './pkcs12/read.ts';
 export { open, seal } from './sealing.ts';
 export { type MacHash, hmac, hmacHolds, mac, macHolds, publicOf, sign, verify } from './signing.ts';

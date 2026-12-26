@@ -93,6 +93,18 @@ await verify('EcdsaP256Sha256', published, message, signature); // true
   `name` (empty, or past Unicode's first plane) or `unpaired`, or a `CryptoError` of `refused` or `unsealable`.
   Its salts and IVs are drawn from `crypto.getRandomValues` unless a source
   of bytes is handed in.
+- `unbundled` reads a PKCS#12 bundle anybody wrote by its password, and
+  answers its private key, a secret named as the bundle is, and its
+  certificates, the key's own first. Its MAC is compared before anything in
+  it is decrypted, and a bundle without one is refused. It is read from at
+  most 256 KiB, with at most 64 bags nested at most 4 deep, and within
+  1,000,000 iterations in all unless `iterations` says otherwise.
+  Cloudflare Workers derives no key of PBKDF2 past 100,000 iterations, and
+  a bundle of more is refused there as `iterations`.
+- A bundle under SHA-1, triple DES or RC2, as older programs write one, is
+  refused as `old_algorithm` unless `allowed` names each (`sha1`,
+  `triple_des`, `rc2`). Web Crypto carries neither cipher, so the two are
+  worked out here. `UnbundleError` has the kinds the Rust crate names.
 - `drawn` draws a private key of a kind, so that a certificate made for a
   server needs no key from anywhere else: an Ed25519 key from 32 bytes, its
   seed, and a key on P-256 or P-384 from the curve's length of bytes, read
@@ -133,14 +145,14 @@ core crate.
 Its answers are every case of `vectors/crypto/sign/`, `verify/`, `seal/`,
 `open/`, `agree/`, `agreement-public/`, `push-seal/`, `push-open/`,
 `coded-seal/`, `coded-open/`, `vapid/token/`, `x509/chain/`, `x509/make/`,
-`pkcs12/`, `drawn/` and `x5c/`, here and inside workerd.
+`x509/issue/`, `pkcs12/`, `pkcs12-read/`, `drawn/` and `x5c/`, here and inside workerd.
 
 The chains and tokens are checked and the certificates made by the crypto
 package with `verify`, `sign` and `publicOf` from here; an ECDSA signature is
 random, so it is checked by the key and not compared.
 
-Its budget is 8,500 bytes, near 2,300 of them ML-DSA's check, near 1,100
-ChaCha20-Poly1305's and near 1,400 the bundle's.
+Its budget is 12,700 bytes, near 2,300 of them ML-DSA's check, near 1,100
+ChaCha20-Poly1305's, near 1,400 a bundle written and near 3,400 one read.
 
 ## Lunarlight
 

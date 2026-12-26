@@ -16,6 +16,8 @@
 //   password with SHA-256, as a `BMPString` ending in two zero bytes, and a salt of 16 bytes. Its
 //   iterations are left out where they are one, as `macData` takes one by default.
 //
+// A bundle anybody wrote is read in `pkcs12/read.ts`.
+//
 // The salts and the IVs are drawn sixteen bytes at a time, in this order: the certificate's salt
 // and IV, the key's salt and IV, and the MAC's salt, so that bytes a test chose make the same
 // bundle in every language.
@@ -25,13 +27,12 @@ import {
     HOST_RANDOM,
     type Random,
     bytewise,
-    joined,
     sha256,
-    utf8,
 } from '@nightworksio/lunarlight-bytes';
 import { CryptoError, type PrivateKey, der, type x509 } from '@nightworksio/lunarlight-crypto';
 import { type Secret, SecretBytes } from '@nightworksio/lunarlight-secret';
 
+import { derived, pbkdf2, utf16 } from './pkcs12/derive.ts';
 import { mac, publicOf } from './signing.ts';
 import { withBytes } from './wiping.ts';
 
@@ -57,11 +58,8 @@ export const MOST_PKCS12_ITERATIONS = 100_000;
 /** The bytes of each salt and of each IV a bundle is written with. */
 export const PKCS12_SALT_LENGTH = 16;
 
-/** The bytes SHA-256 hashes at a time, which RFC 7292's derivation fills its salt and its password out to. */
-const SHA256_BLOCK = 64;
-
-/** The identifier RFC 7292's derivation takes for a MAC's key. */
-const MAC_KEY = 3;
+/** The bytes of a key HMAC-SHA256 is keyed with here. */
+const KEY_LENGTH = 32;
 
 /** The object identifiers written here, as DER. */
 const oid = (...content: number[]): Bytes => write(OID, Uint8Array.from(content));
@@ -193,7 +191,7 @@ export async function bundled(
     const second = contentInfo(DATA, write(OCTET_STRING, keys));
 
     const safe = write(SEQUENCE, first, second);
-    const macKey = macKeyOf(password, macSalt, iterations);
+    const macKey = await derived('SHA-256', 'mac', password, macSalt, iterations, KEY_LENGTH);
     const digest = await withBytes(macKey, (bytes) => mac('SHA-256', bytes, safe));
     const macData = write(
         SEQUENCE,
@@ -217,15 +215,6 @@ function bmp(name: string): Bytes {
         throw new BundleError('name');
     }
     return utf16(name);
-}
-
-/** `text` as UTF-16, big-endian: a character past the first plane in two units, as OpenSSL writes a password. */
-function utf16(text: string): Bytes {
-    return Uint8Array.from({ length: text.length * 2 }, (_, at) => {
-        // One unit, cut out alone, so a character past the first plane is read as its two.
-        const unit = Number(text.slice(at >> 1, (at >> 1) + 1).codePointAt(0));
-        return at % 2 === 0 ? unit >> 8 : unit & 0xff;
-    });
 }
 
 /** `iterations` as a DER `INTEGER`. */
@@ -271,17 +260,8 @@ async function shrouded(
     iterations: number,
     plain: Bytes,
 ): Promise<[Bytes, Bytes]> {
-    const derived = await withBytes(utf8(password), async (bytes) => {
-        const base = await crypto.subtle.importKey('raw', bytes, 'PBKDF2', false, ['deriveBits']);
-        return new Uint8Array(
-            await crypto.subtle.deriveBits(
-                { name: 'PBKDF2', hash: 'SHA-256', salt, iterations },
-                base,
-                256,
-            ),
-        );
-    });
-    const encrypted = await withBytes(derived, async (bytes) => {
+    const key = await pbkdf2('SHA-256', password, salt, iterations, KEY_LENGTH);
+    const encrypted = await withBytes(key, async (bytes) => {
         const cipher = await crypto.subtle.importKey('raw', bytes, 'AES-CBC', false, ['encrypt']);
         return new Uint8Array(await crypto.subtle.encrypt({ name: 'AES-CBC', iv }, cipher, plain));
     });
@@ -304,36 +284,4 @@ async function shrouded(
         ),
     );
     return [algorithm, encrypted];
-}
-
-/**
- * The key RFC 7292's appendix B derives for a MAC from `password` and `salt` with `iterations` of
- * SHA-256: the hash of a block of the identifier 3, the salt and the password as a `BMPString`
- * ending in two zero bytes, each repeated to a whole number of blocks, hashed again `iterations`
- * less one times. A key of SHA-256's length takes one hash, so the derivation's later rounds are
- * never reached. Every copy it writes of the password, and every key but the last, is wiped once
- * it is hashed. Exported for the tests, which hold it to OpenSSL's.
- */
-export function macKeyOf(password: string, salt: Bytes, iterations: number): Bytes {
-    const written = utf16(password);
-    const unicode = joined([written, new Uint8Array(2)]);
-    const parts = [new Uint8Array(SHA256_BLOCK).fill(MAC_KEY), filled(salt), filled(unicode)];
-    const input = joined(parts);
-    let key = sha256(input);
-    for (const copy of [written, unicode, ...parts, input]) {
-        copy.fill(0);
-    }
-    for (let round = 1; round < iterations; round += 1) {
-        const again = sha256(key);
-        key.fill(0);
-        key = again;
-    }
-    return key;
-}
-
-/** `bytes` repeated to the least whole number of SHA-256's blocks that holds them. */
-function filled(bytes: Bytes): Bytes {
-    const length = Math.ceil(bytes.length / SHA256_BLOCK) * SHA256_BLOCK;
-    const view = new DataView(bytes.buffer, bytes.byteOffset, bytes.byteLength);
-    return Uint8Array.from({ length }, (_, at) => view.getUint8(at % bytes.length));
 }

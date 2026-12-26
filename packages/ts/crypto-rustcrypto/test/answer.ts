@@ -4,8 +4,8 @@
 // and the coding;
 // VAPID's tokens, signed here and checked by the key, since ECDSA's signature is random; the
 // chains of `x509/chain/` and the tokens of `x5c/`, whose signatures are checked here; the
-// certificates of `x509/make/`, signed here; the bundles of `pkcs12/`, written here; and the keys of
-// `drawn/`, drawn here, each of which signs what its public half then checks, an RSA key held to
+// certificates of `x509/make/` and `x509/issue/`, signed here; the bundles of `pkcs12/`, written
+// here, and of `pkcs12-read/`, read here; and the keys of `drawn/`, drawn here, each of which signs what its public half then checks, an RSA key held to
 // its shape; and the HMACs of `hmac/` and `hmac-holds/`, computed here.
 
 import { type Bytes, utf8 } from '@nightworksio/lunarlight-bytes';
@@ -45,6 +45,7 @@ import { Secret, SecretBytes } from '@nightworksio/lunarlight-secret';
 import { type Fields, drawing, fields, list, text } from '../../tools/vectors.ts';
 import {
     type Bundling,
+    type OldAlgorithm,
     agreed,
     agreementPublic,
     bundled,
@@ -60,6 +61,7 @@ import {
     sealCoded,
     sealPush,
     sign,
+    unbundled,
     verify,
 } from '../src/index.ts';
 
@@ -130,6 +132,25 @@ export async function answer(input: Fields): Promise<unknown> {
                 'algorithm',
             ]),
         );
+    }
+    if (path.startsWith('x509/issue/')) {
+        return issued(
+            fields(input, [
+                'case',
+                'authority',
+                'authority_key',
+                'key',
+                'names',
+                'common_name',
+                'not_before',
+                'not_after',
+                'purposes',
+                'algorithm',
+            ]),
+        );
+    }
+    if (path.startsWith('pkcs12-read/')) {
+        return bundleRead(fields(input, ['case', 'bundle', 'password', 'allowed', 'iterations']));
     }
     if (path.startsWith('pkcs12/')) {
         return bundle(
@@ -318,7 +339,37 @@ async function chained(input: Fields): Promise<unknown> {
  * ECDSA's, which is drawn here. Its signature holds by its key over its signed part alone.
  */
 async function made(input: Fields): Promise<unknown> {
-    const key = Jwk.readSecret(Secret.of(JSON.stringify(input['key']))).private() ?? never();
+    const asked = askedFor(input);
+    const key = privateOf(input['key']);
+    const certificate = await asked.sign(sign, publicOf, key);
+    return signedPart(certificate, certificate.key());
+}
+
+/**
+ * What `x509/issue/` answers, as `x509/make/` does of a certificate its own key signed. It is a
+ * chain of itself to the authority alone.
+ */
+async function issued(input: Fields): Promise<unknown> {
+    const asked = askedFor(input);
+    const holder = x509.Certificate.read(bytes(input['authority']));
+    const certified = PublicKey.fromSpki(bytes(input['key']));
+    const authority = x509.Authority.of(holder, privateOf(input['authority_key']));
+    const certificate = await authority.issue(sign, publicOf, asked, certified);
+    if (!certificate.key().equals(certified)) {
+        throw new TypeError('a certificate issued is for the key it was asked for');
+    }
+    const check = new x509.Check([holder], new Date(certificate.notBefore() * 1000));
+    await check.verify(verify, [certificate]);
+    return signedPart(certificate, holder.key());
+}
+
+/** The private key `value` is as a JWK. */
+function privateOf(value: unknown): PrivateKey {
+    return Jwk.readSecret(Secret.of(JSON.stringify(value))).private() ?? never();
+}
+
+/** The certificate a case of `x509/make/` or `x509/issue/` asks for. */
+function askedFor(input: Fields): x509.SelfSigned {
     let asked = x509.SelfSigned.of(list(input['names']).map(named));
     if ('common_name' in input) {
         asked = asked.withCommonName(text(input['common_name']));
@@ -334,18 +385,26 @@ async function made(input: Fields): Promise<unknown> {
     if ('algorithm' in input) {
         asked = asked.signedUnder(algorithmOf(text(input['algorithm'])));
     }
-    const certificate = await asked.sign(sign, publicOf, key);
+    return asked;
+}
+
+/**
+ * The signed part of `certificate`, and its signature where it is not ECDSA's, once that holds by
+ * `key` over the signed part alone.
+ */
+async function signedPart(certificate: x509.Certificate, key: PublicKey): Promise<unknown> {
     const whole = new der.Reader(der.whole(certificate.der(), der.SEQUENCE));
     const signed = whole.any()?.encoded ?? never();
     whole.element(der.SEQUENCE);
     const written = der.bits(whole.element(der.BIT_STRING)) ?? never();
-    const algorithm = certificate.signedWith(certificate.key()) ?? never();
+    const algorithm = certificate.signedWith(key) ?? never();
     const curve = curveOf(key.kind());
     const signature = curve === undefined ? written : (signatureFromDer(curve, written) ?? never());
-    const holds = (message: Bytes): Promise<boolean> =>
-        verify(algorithm, certificate.key(), message, signature);
+    const holds = (message: Bytes): Promise<boolean> => verify(algorithm, key, message, signature);
     if (!(await holds(signed)) || (await holds(utf8('another message')))) {
-        throw new TypeError('a certificate made holds by its key over its signed part alone');
+        throw new TypeError(
+            'a certificate holds by the key that signed it over its signed part alone',
+        );
     }
     return { signed: base64(signed), signature: curve === undefined ? base64(written) : null };
 }
@@ -379,6 +438,25 @@ async function bundle(input: Fields): Promise<unknown> {
     };
     const written = await bundled(certificate, key, bundling, drawing(text(input['drawn'])));
     return base64(written.expose());
+}
+
+/** What `pkcs12-read/` answers: the key's PKCS#8 and the certificates, in base64. */
+async function bundleRead(input: Fields): Promise<unknown> {
+    const allowed = list(input['allowed'] ?? []).map((name) => oldOf(text(name)));
+    const read = await unbundled(SecretBytes.of(bytes(input['bundle'])), {
+        password: Secret.of(text(input['password'])),
+        allowed,
+        ...('iterations' in input ? { iterations: Number(input['iterations']) } : {}),
+    });
+    return {
+        key: read.key === undefined ? null : base64(read.key.exposePkcs8()),
+        certificates: read.certificates.map((certificate) => base64(certificate.der())),
+    };
+}
+
+/** The old algorithm a case of `pkcs12-read/` allows. */
+function oldOf(name: string): OldAlgorithm {
+    return name === 'sha1' || name === 'triple_des' || name === 'rc2' ? name : never();
 }
 
 /**
