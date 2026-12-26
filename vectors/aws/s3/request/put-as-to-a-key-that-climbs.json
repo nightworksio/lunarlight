@@ -1,0 +1,16 @@
+{
+  "component": "aws",
+  "case": "s3/request/put-as-to-a-key-that-climbs",
+  "input": {
+    "s3_request": {
+      "operation": "put_as",
+      "bucket": "notes",
+      "key": "in/../kept",
+      "region": "eu-west-1",
+      "media_type": "Image/PNG"
+    }
+  },
+  "expect": {
+    "error": "bad_key"
+  }
+}

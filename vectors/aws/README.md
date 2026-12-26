@@ -3,12 +3,15 @@
 What the `input` and the `expect` of a vector in this directory hold. The
 format around them is in [`vectors/README.md`](../README.md).
 
-`input` has one key that says what is asked. The cases of `sign/`,
-`presign/`, `preview/`, `endpoint/` and `configured/` ask what the directory
-is named; `secrets/request/` asks `secret_request`, `secrets/answer/`
-`secret_answer`, `secrets/values/` `secret_values`, `lambda/request/`
-`lambda_request`, `lambda/response/` `lambda_response`, `s3/request/`
-`s3_request` and `s3/answer/` `s3_answer`.
+`input` has one key that says what is asked.
+
+The cases of `sign/`, `presign/`, `preview/`, `endpoint/`, `configured/` and
+`policy/` ask what the directory is named.
+
+`secrets/request/` asks `secret_request`, `secrets/answer/` `secret_answer`,
+`secrets/values/` `secret_values`, `lambda/request/` `lambda_request`,
+`lambda/response/` `lambda_response`, `s3/request/` `s3_request`,
+`s3/answer/` `s3_answer` and `s3/form/` `s3_form`.
 
 ## `sign`: a request, signed
 
@@ -214,11 +217,12 @@ The kind is `bad_status`, for a status below 100 or past 599.
 
 | Key | What it holds |
 |-----|---------------|
-| `operation` | `get`, `head`, `put`, `put_absent`, `delete` or `list`. |
+| `operation` | `get`, `head`, `put`, `put_absent`, `put_as`, `delete` or `list`. |
 | `bucket`, `key` | The bucket's name, and the object's key, which `list` has none of. |
 | `region`, `given` | The region, and the base URL S3 is reached at where one is given, read as `endpoint` reads them, its prefix `s3`. |
 | `most` | For `get`, the most bytes of the object that are read. |
 | `body` | For `put` and `put_absent`, what the object is to hold, as text. |
+| `media_type` | For `put_as`, what the object is kept as, read and refused as in `s3_form`, with `${` taken. |
 | `prefix`, `after` | For `list`, what the keys begin with, and what they sort after, left out where that is nothing. |
 | `deep` | For `list`, whether a key with a `/` after the prefix is named itself, and not by what it begins with. |
 
@@ -226,10 +230,12 @@ The request is not signed: it is signed as any other, under S3's rules.
 
 `expect.ok` holds `method`; `url`, the endpoint, `/`, the bucket, `/`, and
 the key with each byte that is not unreserved written as `%` and two capital
-hexadecimal digits, each `/` kept; `headers`,
-`Content-Type: application/octet-stream` for `put`, that and
-`If-None-Match: *` for `put_absent`, and none otherwise; and `body`, the
-body as text, empty but for the two.
+hexadecimal digits, each `/` kept; `headers`; and `body`, the body as text,
+empty but for `put` and `put_absent`.
+
+The headers are `Content-Type: application/octet-stream` for `put`, that and
+`If-None-Match: *` for `put_absent`, the `media_type` as the `Content-Type`
+for `put_as`, and none otherwise.
 
 Beside them are `sealed`, whether the body is shown by its length alone, as
 `put`'s is; `most`, the most bytes of the answer read, 8192 or `get`'s
@@ -314,6 +320,51 @@ where it is no listing read whole:
   hexadecimal digits, or bytes that are no UTF-8;
 - it holds more, and names nothing.
 
+## `policy`: a POST policy, signed
+
+`url`, where the form is posted; `policy`, the policy in base64; and
+`credentials`, `region` and `now` as in `sign`, the service being `s3`.
+`expect.ok` is the signature, in lower-case hexadecimal: the HMAC-SHA256 of
+`policy` as it stands under the key of the day `now` is in.
+
+The kinds are `bad_url` and `misdirected`, as in `sign`.
+
+## `s3_form`: a form that uploads one object
+
+| Key | What it holds |
+|-----|---------------|
+| `bucket`, `key` | The bucket's name, and the object's key. |
+| `media_type` | What the object is kept as. |
+| `most` | The most bytes it may hold. |
+| `sha256` | The SHA-256 of its bytes in hexadecimal, where the form is held to one. |
+| `region`, `given` | The region, and the base URL S3 is reached at where one is given, read as `endpoint` reads them, its prefix `s3`. |
+| `credentials`, `now` | As in `sign`. |
+| `expires` | How many seconds the form holds, from 1 to 604800. |
+
+`expect.ok` holds `url`, the endpoint, `/` and the bucket; `fields`, the
+form's fields as `[name, value]` pairs in order; and `policy`, the text the
+field `policy` holds in base64.
+
+The fields are `key`; `Content-Type`; `x-amz-checksum-algorithm`, `SHA256`,
+and `x-amz-checksum-sha256`, the checksum in base64, where there is one;
+`x-amz-algorithm`, `x-amz-credential` and `x-amz-date`;
+`x-amz-security-token` where there is a token; `policy`; and
+`x-amz-signature`, as `policy` signs it.
+
+The policy is compact JSON: `expiration`, `now` in whole seconds and
+`expires` after it, written `YYYY-MM-DDTHH:MM:SS.000Z`; and `conditions`, an
+object of `bucket`, one of each field before `policy` in their order, and
+`["content-length-range",0,<most>]`. Each text is written as
+`JSON.stringify` writes it, and a `$` in one as `\u0024`.
+
+A media type is read as RFC 9110 writes one, and written again as the `http`
+vectors of `media/` write it.
+
+The kinds are those of `endpoint`; `bad_bucket`; `bad_key`, as in
+`s3_request` and for a key that holds `${`; `bad_media_type`, for one that is
+none, holds a character that is not printable ASCII, or holds `${`;
+`bad_expires`; and `misdirected`, told in that order.
+
 ## Where the cases come from
 
 `sign/suite/` is the Signature Version 4 test suite AWS publishes, from
@@ -337,6 +388,9 @@ the suite's `query-signed-request.txt` gives them, in the order above.
 
 `presign/s3/documented-example` is the presigned URL AWS documents for S3, in
 *Authenticating Requests: Using Query Parameters* of the S3 API reference.
+
+`policy/documented-example` is the policy and the signature of *Example:
+Browser-Based Upload using HTTP POST*, in the *Amazon S3 Developer Guide*.
 
 `preview/` is written from cases of `sign/` and `presign/`, each with its
 credentials taken out of its input and its answer. `preview/suite/` and
