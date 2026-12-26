@@ -157,6 +157,13 @@ pub trait AppAuth: Sized {
     /// server, and not the application's own, which [`AppAuth::bearers`]
     /// admits. A route that takes one of either is asked for that one alone.
     ///
+    /// Which to take is said by who makes the token. One of the
+    /// application's own, or of a service that shares its key, is a
+    /// [`Bearer`](crate::Bearer), made for a purpose and, where that service
+    /// makes them for others too, for an audience `Bearers::audience` names.
+    /// One of an authorization server, which publishes its keys and grants
+    /// scopes, is an `AccessToken`, whose audience is the API itself.
+    ///
     /// ```
     /// use lunarlight_http::{Headers, Method, Response};
     /// use lunarlight_moth::App;

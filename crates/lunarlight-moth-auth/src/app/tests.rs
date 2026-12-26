@@ -225,3 +225,19 @@ fn the_doctor_s_report_is_answered_past_a_bearer_token() {
          GET /doctor takes a bearer token, which `AppAuth::bearers` gives"
     );
 }
+
+#[test]
+fn an_application_that_names_its_audience_takes_no_token_made_for_nobody() {
+    let ports = Ports::seeded(1);
+    let token = ports.authorized("api-1");
+    let status = |bearers: Bearers| {
+        let app = App::new(())
+            .bearers_outliving_resets(bearers, crypto(), ports.clock.clone())
+            .get("/api", |_: Bearer| async {})
+            .unwrap();
+        get(&app, "/api", bearing(&token)).status()
+    };
+    assert_eq!(status(bearers("api")), StatusCode::NO_CONTENT);
+    let ours = bearers("api").audience("https://notes.example").unwrap();
+    assert_eq!(status(ours), StatusCode::UNAUTHORIZED);
+}
