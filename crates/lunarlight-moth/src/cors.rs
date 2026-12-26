@@ -339,7 +339,7 @@ impl Crossing {
 }
 
 /// `items` added to `list`, each once.
-fn add<T: PartialEq>(list: &mut Vec<T>, items: impl IntoIterator<Item = T>) {
+pub(crate) fn add<T: PartialEq>(list: &mut Vec<T>, items: impl IntoIterator<Item = T>) {
     for item in items {
         if !list.contains(&item) {
             list.push(item);

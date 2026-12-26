@@ -870,6 +870,21 @@ impl<C: Send + Sync + 'static, K: Hold> App<C, K> {
         self.answering(request.map(|()| Err(unread)), None)
     }
 
+    /// The application, whose host asks what `wiring` says of each
+    /// connection it opens: what [`App::admit`] finds of a request, and what
+    /// the check of [`App::answer_admitting`] reads.
+    ///
+    /// A host that holds connections says it as it is handed what opens
+    /// them. What the wiring keeps is its extractor's, and is not put beside
+    /// a request.
+    #[must_use]
+    pub fn connecting(mut self, wiring: Wiring) -> Self {
+        let Wiring { needs, .. } = wiring.settled();
+        let route = "a connection its host holds";
+        self.unwired.extend(Unwired::of(route, None, needs));
+        self
+    }
+
     /// What the guards the application declared make of `request`, which
     /// its host hands to something other than a route: a connection it
     /// holds by means of its own, which the application opens for it.

@@ -9,6 +9,7 @@ use http::request::Parts;
 use crate::answer::Answered;
 use crate::app::App;
 use crate::held::Hold;
+use crate::wiring::{Unwired, Wiring};
 
 lunarlight_port::port! {
     /// What an application does with each request a route of its, or its
@@ -36,6 +37,21 @@ lunarlight_port::port! {
         /// The answer to `request` in its handler's place: no later
         /// [`Before`], no guard of a group and no handler sees it.
         fn before(&self, request: &mut Parts) -> impl Future<Output = Result<(), Answered>> + Send => before_boxed;
+
+        /// What it reads of a request that something else puts beside it,
+        /// as an extractor says it in its
+        /// [`Extract::wiring`](crate::Extract::wiring): nothing, unless it
+        /// says.
+        ///
+        /// Middleware that reads who sent a request says the wiring of the
+        /// extractor of the same, `<Session as Extract<()>>::wiring()`. It
+        /// is asked once, as the application or the group takes it. What it
+        /// takes is then found for every request it is asked of. What the
+        /// wiring keeps is the extractor's, and is not put beside a
+        /// request.
+        fn wiring(&self) -> Wiring => wiring_erased {
+            Wiring::nothing()
+        }
     }
 
     /// [`Before`] as a trait object: every `Before` is one, which is how
@@ -58,7 +74,9 @@ impl<F> std::fmt::Debug for BeforeFn<F> {
 /// more beside it, and lets it past or answers it, without waiting.
 ///
 /// Middleware that waits, to ask a store or another service, is a type of
-/// the application's that implements [`Before`].
+/// the application's that implements [`Before`], and so is one that reads who
+/// sent a request: a function says no [`Before::wiring`], so nobody is looked
+/// for on its behalf, and it finds none.
 ///
 /// ```
 /// use std::task::Poll;
@@ -190,6 +208,9 @@ impl<C: Send + Sync + 'static, K: Hold> App<C, K> {
     /// ```
     #[must_use]
     pub fn before<B: Before + Send + 'static>(mut self, before: B) -> Self {
+        let Wiring { needs, .. } = before.wiring().settled();
+        let route = "the application's middleware";
+        self.unwired.extend(Unwired::of(route, None, needs));
         self.middleware
             .0
             .push((TypeId::of::<B>(), Box::new(before)));

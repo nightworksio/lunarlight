@@ -122,11 +122,16 @@ fn a_wiring_is_the_needs_of_each_it_is_made_of_and_how_much_it_keeps() {
         .and(Wiring::of(Need::fault("a fault")).keeping(2_u16));
     assert_eq!(
         format!("{wiring:?}"),
-        r#"Wiring { needs: [Need("the path's `id`, which its template does not name"), Need("a fault")], kept: 2 }"#
+        r#"Wiring { needs: [Need("the path's `id`, which its template does not name"), Need("a fault")], reads: [], kept: 2 }"#
     );
     assert_eq!(
         format!("{:?}", Wiring::nothing()),
-        "Wiring { needs: [], kept: 0 }"
+        "Wiring { needs: [], reads: [], kept: 0 }"
+    );
+    let session = || Wiring::where_given(Need::fault("a session"));
+    assert_eq!(
+        format!("{:?}", session().and(session())),
+        r#"Wiring { needs: [], reads: [Need("a session")], kept: 0 }"#
     );
 }
 
@@ -266,6 +271,68 @@ fn a_route_not_wired_says_its_route_and_its_need() {
     assert_eq!(found.len(), 1);
     assert_eq!(found[0].route(), "GET /");
     assert_eq!(found[0].need(), &need);
+}
+
+#[test]
+fn what_is_read_where_it_is_given_is_asked_of_no_start() {
+    let read = Wiring::where_given(Need::admission::<Admits>("a sender", "`Admits`"));
+    let app = App::new(())
+        .mounted(Method::GET, "/", read, || async {})
+        .unwrap();
+    assert_eq!(unwired(app), Vec::<String>::new());
+}
+
+/// The wiring of what reads who sent a request.
+fn sent() -> Wiring {
+    <Sender as Extract<()>>::wiring()
+}
+
+/// Middleware that reads who sent a request.
+struct Reading;
+
+impl Before for Reading {
+    fn before(&self, _: &mut Parts) -> impl Future<Output = Result<(), Answered>> + Send {
+        std::future::ready(Ok(()))
+    }
+
+    fn wiring(&self) -> Wiring {
+        sent()
+    }
+}
+
+#[test]
+fn what_middleware_a_group_or_a_connection_reads_is_needed_as_a_route_s_is() {
+    let whole = App::new(()).before(Reading);
+    assert_eq!(
+        unwired(whole),
+        ["the application's middleware takes a sender, which `Admits` gives"]
+    );
+    let connecting = App::new(()).connecting(sent());
+    assert_eq!(
+        unwired(connecting),
+        ["a connection its host holds takes a sender, which `Admits` gives"]
+    );
+    for group in [
+        Group::new("/in").before(Reading),
+        Group::new("/in").wired(sent()),
+    ] {
+        let grouped = App::new(())
+            .group(group, |inside| {
+                inside.group("/deep", |deep| deep.get("", || async {}))
+            })
+            .unwrap()
+            .get("/out", || async {})
+            .unwrap();
+        assert_eq!(
+            unwired(grouped),
+            ["GET /in/deep takes a sender, which `Admits` gives"]
+        );
+    }
+    let given = App::new(())
+        .before(Reading)
+        .connecting(sent())
+        .admitting(Admits);
+    assert_eq!(unwired(given), Vec::<String>::new());
 }
 
 /// How many times [`Made`] was made.

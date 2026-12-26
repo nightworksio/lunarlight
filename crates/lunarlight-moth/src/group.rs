@@ -27,7 +27,7 @@ use crate::incoming::Incoming;
 use crate::limit::RateLimits;
 use crate::refusal::Refusal;
 use crate::router::RouteError;
-use crate::wiring::{Unwired, Wiring, keeping};
+use crate::wiring::{Need, Unwired, Wiring, keeping};
 
 /// What parts the segments of a path and of a template.
 const SLASH: char = '/';
@@ -50,6 +50,10 @@ struct Layer {
     limits: Option<Arc<RateLimits>>,
     /// Each by its type, which an extractor asks for it by.
     middleware: Vec<(TypeId, Arc<dyn DynBefore + Send>)>,
+    /// What its guards, its limits and its middleware take of a request.
+    needs: Vec<Need>,
+    /// What they read where the application has what gives it.
+    reads: Vec<Need>,
     #[cfg(feature = "idempotency")]
     idempotent: Option<Arc<Idempotent>>,
 }
@@ -116,9 +120,9 @@ impl Layer {
 ///
 /// A guard reads the request and does not wait, as an extractor does not:
 /// who sent the request is found by an admission before it, and read here
-/// from the request's extensions. Everything a group holds a request by is
-/// fixed before a route is added, so no route of the group is added ahead
-/// of it.
+/// from the request's extensions, as [`Group::wired`] says. Everything a
+/// group holds a request by is fixed before a route is added, so no route of
+/// the group is added ahead of it.
 ///
 /// ```
 /// use http::request::Parts;
@@ -194,7 +198,8 @@ impl Group {
     /// The limits are those of [`App::rate_limits`], kept in the same
     /// kind of store and failing as each says, with two differences. A
     /// request is counted once the admissions ran and the group's guards
-    /// let it past, so a subject may be the account an admission found. And
+    /// let it past, so a subject may be the account an admission found,
+    /// where [`Group::wired`] says that it is read. And
     /// each route of the group has buckets of its own: a subject is counted
     /// under the route's template, never the path a request wrote, so
     /// `/orders/1` and `/orders/2` take from one bucket and a path cannot
@@ -213,10 +218,27 @@ impl Group {
     /// request past, and the guards and the limits of this group did; a
     /// group inside this one asks its own after it.
     #[must_use]
-    pub fn before<B: Before + Send + 'static>(mut self, before: B) -> Self {
-        self.layer
-            .middleware
-            .push((TypeId::of::<B>(), Arc::new(before)));
+    pub fn before<B: Before + Send + 'static>(self, before: B) -> Self {
+        let mut group = self.wired(before.wiring());
+        let before = Arc::new(before);
+        group.layer.middleware.push((TypeId::of::<B>(), before));
+        group
+    }
+
+    /// The same group, each route of it wired to `wiring` too: what the
+    /// group's guards and the subjects of its limits read of a request that
+    /// something else puts beside it.
+    ///
+    /// They are functions, which say no wiring of their own, so a guard that
+    /// reads who is signed in is given beside the wiring of the extractor of
+    /// the same, `<Session as Extract<()>>::wiring()`. An application that
+    /// admits none does not start. What the wiring keeps is the extractor's,
+    /// and is not put beside a request.
+    #[must_use]
+    pub fn wired(mut self, wiring: Wiring) -> Self {
+        let Wiring { needs, reads, .. } = wiring;
+        self.layer.needs.extend(needs);
+        self.layer.reads.extend(reads);
         self
     }
 
@@ -431,6 +453,17 @@ impl Scope {
         }
     }
 
+    /// `wiring`, and what each group here reads of a request.
+    fn wired(&self, wiring: Wiring) -> Wiring {
+        self.layers.iter().fold(wiring, |wiring, layer| {
+            wiring.and(Wiring {
+                needs: layer.needs.clone(),
+                reads: layer.reads.clone(),
+                kept: Vec::new(),
+            })
+        })
+    }
+
     /// `wiring`, but for what the middleware of each group here gives.
     fn given(&self, wiring: Wiring) -> Wiring {
         self.layers
@@ -528,7 +561,8 @@ impl<C: Send + Sync + 'static, K: Hold> App<C, K> {
         #[cfg(feature = "idempotency")]
         let (wiring, handler) = self.scope.repeated(&method, wiring, handler);
         let pieces = wiring.reads_pieces();
-        let Wiring { needs, kept } = self.scope.given(wiring).settled();
+        let wiring = self.scope.wired(wiring);
+        let Wiring { needs, kept, .. } = self.scope.given(wiring).settled();
         let route = format!("{method} {written}");
         let handler = self.scope.guarded(keeping(kept, handler));
         let template = self.router.add(method.clone(), &written, handler)?;

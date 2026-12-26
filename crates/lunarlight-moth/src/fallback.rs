@@ -66,7 +66,7 @@ impl<C: Send + Sync + 'static, K: Hold> App<C, K> {
         }
         let wiring = H::wiring();
         self.pipeline.pieces.fallback = wiring.reads_pieces();
-        let Wiring { needs, kept } = wiring.settled();
+        let Wiring { needs, kept, .. } = wiring.settled();
         let erased: Erased<C> = Box::new(move |incoming, context| handler.call(incoming, context));
         self.fallback = Some(keeping(kept, erased));
         self.unwired

@@ -12,6 +12,7 @@ use lunarlight_http::PathTemplate;
 use crate::admission::Admission;
 use crate::app::{App, Erased};
 use crate::before::Before;
+use crate::cors::add;
 use crate::held::Hold;
 use crate::hosted::Runs;
 use crate::incoming::Incoming;
@@ -134,9 +135,17 @@ impl Need {
         })
     }
 
+    /// The type whose value beside a request meets it, where one does.
+    const fn giver(&self) -> Option<TypeId> {
+        match self.0 {
+            Asked::Given { kind, .. } => Some(kind),
+            Asked::Parameter(_) | Asked::Whole { .. } | Asked::Fault(_) => None,
+        }
+    }
+
     /// Whether what the type `kind` puts beside a request meets it.
     pub(crate) fn is_given_by(&self, kind: TypeId) -> bool {
-        matches!(&self.0, Asked::Given { kind: asked, .. } if *asked == kind)
+        self.giver() == Some(kind)
     }
 
     /// Whether `template` names the parameter it is.
@@ -250,6 +259,8 @@ type Put = Box<dyn Fn(&mut Extensions) + Send + Sync>;
 #[must_use]
 pub struct Wiring {
     pub(crate) needs: Vec<Need>,
+    /// What is read where the application has what gives it.
+    pub(crate) reads: Vec<Need>,
     pub(crate) kept: Vec<Put>,
 }
 
@@ -259,6 +270,7 @@ impl Wiring {
     pub const fn nothing() -> Self {
         Self {
             needs: Vec::new(),
+            reads: Vec::new(),
             kept: Vec::new(),
         }
     }
@@ -267,7 +279,20 @@ impl Wiring {
     pub fn of(need: Need) -> Self {
         Self {
             needs: vec![need],
-            kept: Vec::new(),
+            ..Self::nothing()
+        }
+    }
+
+    /// The wiring of an extractor that reads what `need` says where the
+    /// application has what gives it, and does without where it has not: an
+    /// application starts either way.
+    ///
+    /// A check that is stricter for whoever is signed in says so, or a
+    /// request whose session nobody looked for reads as one that has none.
+    pub fn where_given(need: Need) -> Self {
+        Self {
+            reads: vec![need],
+            ..Self::nothing()
         }
     }
 
@@ -348,11 +373,8 @@ impl Wiring {
     /// This and `other`: what an extractor made of two others needs, a need
     /// of both once.
     pub fn and(mut self, other: Self) -> Self {
-        for need in other.needs {
-            if !self.needs.contains(&need) {
-                self.needs.push(need);
-            }
-        }
+        add(&mut self.needs, other.needs);
+        add(&mut self.reads, other.reads);
         self.kept.extend(other.kept);
         self
     }
@@ -390,6 +412,7 @@ impl fmt::Debug for Wiring {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
         f.debug_struct("Wiring")
             .field("needs", &self.needs)
+            .field("reads", &self.reads)
             .field("kept", &self.kept.len())
             .finish()
     }
