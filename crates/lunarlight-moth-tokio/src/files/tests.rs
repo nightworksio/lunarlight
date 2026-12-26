@@ -1,6 +1,6 @@
 use lunarlight_clock::{Clock as _, SystemClock};
 use lunarlight_testkit::Scratch;
-use lunarlight_testkit::conformance::{files_conformance, staged_conformance};
+use lunarlight_testkit::conformance::{files_conformance, opened_conformance, staged_conformance};
 
 use super::*;
 
@@ -12,6 +12,7 @@ async fn a_directory_on_blocking_threads_passes_again_and_again() {
     for _ in 0..2 {
         assert_eq!(files_conformance().run(&files).await, Ok(()));
         assert_eq!(staged_conformance().run(&files).await, Ok(()));
+        assert_eq!(opened_conformance().run(&files).await, Ok(()));
     }
 }
 
@@ -172,4 +173,28 @@ async fn a_sweep_takes_away_what_its_directory_was_told_is_its_own() {
     let ours = files.clone().writing_as("notes").unwrap();
     assert_eq!(ours.sweep(later, 9).await, Ok(1));
     assert_eq!(files.sweeping_every_writer().sweep(later, 9).await, Ok(1));
+}
+
+#[test]
+fn a_file_whose_read_nobody_waited_for_is_read_no_more() {
+    let made = Scratch::new("lunarlight-moth-tokio-files-opened").unwrap();
+    let files = TokioFiles::new(Directory::new(made.path()));
+    let at = Below::new("photo.png").unwrap();
+    let runtime = tokio::runtime::Builder::new_current_thread()
+        .max_blocking_threads(1)
+        .build()
+        .unwrap();
+    runtime.block_on(async {
+        let written = files.write(&at, b"kept".to_vec(), Kept::PRIVATE).await;
+        written.unwrap();
+        let mut file = files.open(&at).await.unwrap().unwrap();
+        // The one thread for blocking work is held until the read is let go of.
+        let (go, wait) = std::sync::mpsc::channel::<()>();
+        let held = tokio::task::spawn_blocking(move || wait.recv().is_err());
+        assert!(lunarlight_port::poll_once(file.read_boxed(0, 4)).is_pending());
+        drop(go);
+        assert!(held.await.unwrap());
+        let refused = file.read_boxed(0, 4).await.unwrap_err();
+        assert_eq!(refused.detail(), "the file is no longer being read");
+    });
 }

@@ -6,10 +6,10 @@ use std::sync::Arc;
 use std::time::SystemTime;
 
 use lunarlight_files::{
-    Below, Cursor, DynStaged, Entry, Files, FilesError, FilesErrorKind, Kept, Place, Staged,
-    StagedFiles, Walk, Walked,
+    Below, Cursor, DynOpened, DynStaged, Entry, Files, FilesError, FilesErrorKind, Kept, Opened,
+    OpenedFiles, Place, Staged, StagedFiles, Version, Walk, Walked,
 };
-use lunarlight_files_std::{Directory, StagedFile};
+use lunarlight_files_std::{Directory, OpenedFile, StagedFile};
 use tokio::runtime::Handle;
 
 /// Files below a directory of the machine, behind the kit's files port,
@@ -277,6 +277,53 @@ impl StagedFiles for TokioFiles {
     ) -> impl Future<Output = Result<usize, FilesError>> + Send {
         let directory = Arc::clone(&self.directory);
         blocking_at(None, move |_| directory.sweep_blocking(before, most))
+    }
+}
+
+/// A file being read, each piece on one of tokio's threads for blocking work.
+struct TokioOpened {
+    path: Below,
+    version: Version,
+    /// The file, but for while a thread has it.
+    file: Option<OpenedFile>,
+}
+
+impl Opened for TokioOpened {
+    fn version(&self) -> Version {
+        self.version.clone()
+    }
+
+    /// A read nobody waits for to its end lets go of the file with it, so any
+    /// after is refused.
+    async fn read(&mut self, first: u64, most: u64) -> Result<Vec<u8>, FilesError> {
+        let Some(mut file) = self.file.take() else {
+            return Err(FilesError::new(
+                FilesErrorKind::Refused,
+                &self.path,
+                "the file is no longer being read",
+            ));
+        };
+        let read = blocking(self.path.clone(), move |_| {
+            let piece = file.read_blocking(first, most);
+            Ok((file, piece))
+        });
+        let (file, piece) = read.await?;
+        self.file = Some(file);
+        piece
+    }
+}
+
+impl OpenedFiles for TokioFiles {
+    async fn open(&self, path: &Below) -> Result<Option<Box<dyn DynOpened>>, FilesError> {
+        let directory = Arc::clone(&self.directory);
+        let opened = blocking(path.clone(), move |path| directory.open_blocking(path));
+        Ok(opened.await?.map(|file| {
+            Box::new(TokioOpened {
+                path: path.clone(),
+                version: file.version().clone(),
+                file: Some(file),
+            }) as Box<dyn DynOpened>
+        }))
     }
 }
 
