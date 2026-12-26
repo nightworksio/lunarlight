@@ -146,6 +146,9 @@ final class CryptoJwsTest extends TestCase
         self::assertSame(json_decode($claims, true), $signed->unverifiedClaims());
         self::assertSame(['sub', 0, 'exp'], array_keys($signed->unverifiedClaims()));
         self::assertSame(JwsReason::Malformed, self::refusal(static fn() => $unsigned->unverifiedClaims()));
+        $repeated = Jws::signingInput('{"alg":"HS256"}', '{"a":{"b":1,"b":2}}');
+        $twice = Compact::read(Jws::compact($repeated, 'signature')->expose());
+        self::assertSame(JwsReason::Malformed, self::refusal(static fn() => $twice->unverifiedClaims()));
     }
 
     public function testARefusalSaysWhyAndExplainsItselfAsTheCrateDoes(): void

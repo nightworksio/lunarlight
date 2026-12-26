@@ -185,8 +185,8 @@ impl Compact {
     ///
     /// # Errors
     ///
-    /// A `JwsError` of `JwsReason::Malformed` where the signature is empty
-    /// or the payload is not a JSON object.
+    /// A `JwsError` of `JwsReason::Malformed` where the signature is empty,
+    /// or the payload is not a JSON object or names a member twice.
     pub fn unverified_claims(&self) -> Result<Zval, PhpException> {
         let claims = self
             .token()?

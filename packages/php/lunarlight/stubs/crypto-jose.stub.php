@@ -358,7 +358,8 @@ namespace Lunarlight\Crypto {
          *
          * @return array<string, mixed>
          *
-         * @throws JwsError of `malformed` where the signature is empty or the payload is no JSON object
+         * @throws JwsError of `malformed` where the signature is empty, or the payload is no JSON
+         *                  object or names a member twice, however deep
          */
         public function unverifiedClaims(): array
         {
