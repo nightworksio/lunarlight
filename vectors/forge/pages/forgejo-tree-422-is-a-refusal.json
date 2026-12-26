@@ -1,0 +1,22 @@
+{
+  "component": "forge",
+  "case": "pages/forgejo-tree-422-is-a-refusal",
+  "input": {
+    "forge": "forgejo",
+    "call": {
+      "tree": {
+        "reference": "main"
+      }
+    },
+    "answers": [
+      {
+        "status": 422,
+        "body": "{\"message\": \"ref is invalid\"}"
+      }
+    ]
+  },
+  "expect": {
+    "error": "answered",
+    "said": "ref is invalid"
+  }
+}
