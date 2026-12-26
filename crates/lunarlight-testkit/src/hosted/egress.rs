@@ -141,6 +141,7 @@ impl<H: Http, C: Fn(Policy) -> Result<H, Unkept>> Suite<'_, C> {
         self.exchanged(&internal).await;
         self.redirected(&internal).await?;
         self.bounded(&internal).await?;
+        self.by_deadline().await?;
         self.unanswered(&internal).await;
         let outward = (self.client)(Policy::STANDARD.outward(Outward::NamesUnchecked))?;
         self.sent(&outward, self.get("echo"), "refused").await;
@@ -243,6 +244,25 @@ impl<H: Http, C: Fn(Policy) -> Result<H, Unkept>> Suite<'_, C> {
         let trickled = format!("200 {}", "a".repeat(40));
         self.sent(&waiting, self.get("trickling"), &trickled).await;
         Ok(())
+    }
+
+    /// A deadline is over the whole, however the answer keeps coming: one that
+    /// ends by itself, and would be read to its end where the policy's
+    /// deadline were passed over, is given up on. A host that cannot give one
+    /// up says so by its kind.
+    async fn by_deadline(&mut self) -> Result<(), Unkept> {
+        let policy = Policy::STANDARD
+            .outward(Outward::InternalAllowed)
+            .deadline(BRIEF);
+        match (self.client)(policy) {
+            Err(Unkept::Deadline) => Ok(()),
+            Err(unkept) => Err(unkept),
+            Ok(client) => {
+                let trickling = self.get("trickling");
+                self.sent(&client, trickling, "timed_out").await;
+                Ok(())
+            }
+        }
     }
 
     async fn unanswered(&mut self, client: &H) {
