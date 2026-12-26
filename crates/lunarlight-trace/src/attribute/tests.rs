@@ -122,3 +122,81 @@ fn a_value_is_text_as_json_writes_it_and_proto3_names_a_double_that_is_no_number
         assert_eq!(value.text(), text, "{value:?}");
     }
 }
+
+#[test]
+fn a_list_is_kept_as_the_redactor_leaves_each_of_its_values() {
+    let texts = |texts: &[&str]| {
+        Value::from(
+            texts
+                .iter()
+                .map(|text| (*text).to_owned())
+                .collect::<Vec<String>>(),
+        )
+    };
+    assert_eq!(set("note.tags", texts(&["a", "b"])), texts(&["a", "b"]));
+    assert_eq!(
+        set("note.links", texts(&["a", "password=swordfish"])),
+        texts(&["a", &format!("password={REDACTED}")])
+    );
+    assert_eq!(
+        set("note.sizes", vec![1_i64, 2]),
+        Value::List(List::Int(vec![1, 2]))
+    );
+    assert_eq!(
+        set("note.read", vec![true]),
+        Value::List(List::Bool(vec![true]))
+    );
+    assert_eq!(
+        set("note.weights", List::Double(vec![0.5])),
+        Value::from(vec![0.5])
+    );
+    // A credential's key takes the list whole, whatever it holds.
+    let marker = Value::Text(REDACTED.to_owned());
+    assert_eq!(set("token", vec![1_i64]), marker);
+    assert_eq!(set("password", texts(&["a"])), marker);
+}
+
+#[test]
+fn a_list_is_cut_to_the_values_that_fit_whole() {
+    let cut = |value: Value, most: usize| Attribute::scrubbed(&shipped(), "k", value, most).value;
+    let texts = |texts: &[&str]| -> Value {
+        let texts: Vec<String> = texts.iter().map(|text| (*text).to_owned()).collect();
+        texts.into()
+    };
+    // Each text takes its bytes and one more, so two of one byte take four.
+    assert_eq!(cut(texts(&["a", "b", "c"]), 5), texts(&["a", "b"]));
+    assert_eq!(cut(texts(&["a", "b"]), 4), texts(&["a", "b"]));
+    assert_eq!(cut(texts(&["a", "b"]), 3), texts(&["a"]));
+    assert_eq!(cut(texts(&["", "", ""]), 2), texts(&["", ""]));
+    // What comes after one that does not fit is left out with it.
+    assert_eq!(cut(texts(&["abcd", ""]), 4), texts(&[]));
+    // Any other value takes eight.
+    assert_eq!(cut(vec![1_i64, 2, 3].into(), 23), vec![1_i64, 2].into());
+    assert_eq!(cut(vec![1_i64, 2].into(), 16), vec![1_i64, 2].into());
+    assert_eq!(cut(vec![true, false].into(), 8), vec![true].into());
+    assert_eq!(cut(vec![0.5, 1.5].into(), 15), vec![0.5].into());
+}
+
+#[test]
+fn a_list_is_text_as_a_json_array_and_shows_its_kind_and_its_length() {
+    let texts = Value::from(vec!["a \"b\"".to_owned(), "c".to_owned()]);
+    assert_eq!(texts.text(), r#"["a \"b\"","c"]"#);
+    assert_eq!(Value::from(vec![1_i64, -2]).text(), "[1,-2]");
+    assert_eq!(Value::from(vec![true, false]).text(), "[true,false]");
+    assert_eq!(
+        Value::from(vec![0.5, f64::NAN, f64::NEG_INFINITY]).text(),
+        r#"[0.5,"NaN","-Infinity"]"#
+    );
+    assert_eq!(Value::from(Vec::<i64>::new()).text(), "[]");
+    assert_eq!(format!("{texts:?}"), "List");
+    let shown: Vec<String> = [
+        List::Text(vec!["hunter2".to_owned()]),
+        List::Bool(vec![true, false]),
+        List::Int(Vec::new()),
+        List::Double(vec![0.5]),
+    ]
+    .iter()
+    .map(|list| format!("{list:?}"))
+    .collect();
+    assert_eq!(shown, ["Text[1]", "Bool[2]", "Int[0]", "Double[1]"]);
+}

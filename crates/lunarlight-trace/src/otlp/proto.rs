@@ -59,6 +59,10 @@ pub mod field {
     pub const INT_VALUE: u32 = 3;
     /// `AnyValue.double_value`.
     pub const DOUBLE_VALUE: u32 = 4;
+    /// `AnyValue.array_value`.
+    pub const ARRAY_VALUE: u32 = 5;
+    /// `ArrayValue.values`.
+    pub const ARRAY_VALUES: u32 = 1;
     /// `Span.trace_id`.
     pub const SPAN_TRACE_ID: u32 = 1;
     /// `Span.span_id`.
@@ -445,6 +449,11 @@ fn value(out: &mut Writer, value: &Value) {
             out.varint(u64::from_le_bytes(value.to_le_bytes()));
         }
         Value::Double(value) => out.double(field::DOUBLE_VALUE, *value),
+        Value::List(list) => out.message(field::ARRAY_VALUE, |out| {
+            for each in list.values() {
+                out.message(field::ARRAY_VALUES, |out| self::value(out, &each));
+            }
+        }),
     }
 }
 

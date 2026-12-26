@@ -69,13 +69,86 @@ pub enum Value {
     Int(i64),
     /// A double, which may be one JSON writes no number for.
     Double(f64),
+    /// A list of values of one kind.
+    List(List),
+}
+
+/// The values of a list, all of one kind, as OpenTelemetry has a
+/// homogeneous array: a list of several kinds cannot be written.
+#[derive(Clone, PartialEq)]
+#[non_exhaustive]
+pub enum List {
+    /// Texts.
+    Text(Vec<String>),
+    /// `true` and `false`.
+    Bool(Vec<bool>),
+    /// Whole numbers.
+    Int(Vec<i64>),
+    /// Doubles.
+    Double(Vec<f64>),
+}
+
+/// How many bytes a value of a list that is no text counts as.
+const EACH: usize = 8;
+
+impl List {
+    /// Each value of the list, in order.
+    #[must_use]
+    pub fn values(&self) -> Vec<Value> {
+        match self {
+            Self::Text(texts) => texts.iter().cloned().map(Value::Text).collect(),
+            Self::Bool(flags) => flags.iter().copied().map(Value::Bool).collect(),
+            Self::Int(wholes) => wholes.iter().copied().map(Value::Int).collect(),
+            Self::Double(doubles) => doubles.iter().copied().map(Value::Double).collect(),
+        }
+    }
+
+    /// The first values of the list that take `most` bytes together, each
+    /// whole: a text its bytes and one more, so that empty ones count too,
+    /// and any other value eight.
+    fn cut(self, most: usize) -> Self {
+        let mut room = most;
+        let mut fits = |bytes: usize| {
+            let left = room.checked_sub(bytes);
+            room = left.unwrap_or_default();
+            left.is_some()
+        };
+        match self {
+            Self::Text(texts) => Self::Text(
+                texts
+                    .into_iter()
+                    .take_while(|text| fits(text.len().saturating_add(1)))
+                    .collect(),
+            ),
+            Self::Bool(flags) => Self::Bool(flags.into_iter().take_while(|_| fits(EACH)).collect()),
+            Self::Int(wholes) => Self::Int(wholes.into_iter().take_while(|_| fits(EACH)).collect()),
+            Self::Double(doubles) => {
+                Self::Double(doubles.into_iter().take_while(|_| fits(EACH)).collect())
+            }
+        }
+    }
+}
+
+/// Its kind and how many values it holds: one may be what a redactor has
+/// not seen yet.
+impl fmt::Debug for List {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        let (kind, held) = match self {
+            Self::Text(texts) => ("Text", texts.len()),
+            Self::Bool(flags) => ("Bool", flags.len()),
+            Self::Int(wholes) => ("Int", wholes.len()),
+            Self::Double(doubles) => ("Double", doubles.len()),
+        };
+        write!(f, "{kind}[{held}]")
+    }
 }
 
 impl Value {
     /// The value as text: a text as it is, `true` or `false`, a whole
     /// number's digits, and a double as JSON writes it, or `NaN`,
     /// `Infinity` or `-Infinity`, as proto3's JSON names one that is no
-    /// number. A crate outside this one writes every value through it,
+    /// number; and a list as a JSON array of its values, a text and such a
+    /// name quoted. A crate outside this one writes every value through it,
     /// where a match would need an arm for a kind it cannot know.
     #[must_use]
     pub fn text(&self) -> String {
@@ -86,6 +159,20 @@ impl Value {
             Self::Double(value) => {
                 lunarlight_json::number(*value).unwrap_or_else(|| unfinite(*value).to_owned())
             }
+            Self::List(list) => {
+                let values: Vec<String> = list.values().iter().map(Self::listed).collect();
+                format!("[{}]", values.join(","))
+            }
+        }
+    }
+
+    /// The value as it stands in a JSON array: a text, and the name of a
+    /// double that is no number, quoted.
+    fn listed(&self) -> String {
+        match self {
+            Self::Text(text) => lunarlight_json::quoted(text),
+            Self::Double(value) if !value.is_finite() => lunarlight_json::quoted(unfinite(*value)),
+            other => other.text(),
         }
     }
 
@@ -99,6 +186,7 @@ impl Value {
             Self::Int(value) => Json::Number(Number::from(*value)),
             Self::Double(value) => Number::from_f64(*value)
                 .map_or_else(|| Json::String(unfinite(*value).to_owned()), Json::Number),
+            Self::List(list) => list.values().iter().map(Self::json).collect(),
         }
     }
 }
@@ -111,6 +199,7 @@ impl fmt::Debug for Value {
             Self::Bool(_) => "Bool",
             Self::Int(_) => "Int",
             Self::Double(_) => "Double",
+            Self::List(_) => "List",
         })
     }
 }
@@ -151,6 +240,36 @@ impl From<f64> for Value {
     }
 }
 
+impl From<List> for Value {
+    fn from(list: List) -> Self {
+        Self::List(list)
+    }
+}
+
+impl From<Vec<String>> for Value {
+    fn from(texts: Vec<String>) -> Self {
+        Self::List(List::Text(texts))
+    }
+}
+
+impl From<Vec<bool>> for Value {
+    fn from(flags: Vec<bool>) -> Self {
+        Self::List(List::Bool(flags))
+    }
+}
+
+impl From<Vec<i64>> for Value {
+    fn from(wholes: Vec<i64>) -> Self {
+        Self::List(List::Int(wholes))
+    }
+}
+
+impl From<Vec<f64>> for Value {
+    fn from(doubles: Vec<f64>) -> Self {
+        Self::List(List::Double(doubles))
+    }
+}
+
 /// The name proto3's JSON writes a double that is no number by: `NaN`,
 /// `Infinity` or `-Infinity`.
 pub(crate) fn unfinite(value: f64) -> &'static str {
@@ -178,11 +297,14 @@ impl Attribute {
     /// The attribute `key` of `value`, passed through `scrub` as the member
     /// of an object, so that the value of a credential's key goes whole and
     /// a credential's shape in any other text is taken out; a text then cut
-    /// to its first `most` bytes, at a character's edge.
+    /// to its first `most` bytes, at a character's edge, and a list to its
+    /// first values that take `most` bytes together, each whole: a text its
+    /// bytes and one more, any other value eight.
     ///
     /// A value the redactor leaves as it was is kept as it was given. One
     /// it changes is a text, the one it wrote: a number under a
-    /// credential's key is its marker.
+    /// credential's key is its marker. A list it changes to one of texts
+    /// alone stays a list.
     #[must_use]
     pub fn scrubbed(
         scrub: &(impl Scrub + ?Sized),
@@ -200,6 +322,8 @@ impl Attribute {
         let left = held.get(&key).unwrap_or(&held);
         let value = if *left == given {
             value
+        } else if let Some(texts) = texts(left) {
+            Value::from(texts)
         } else {
             Value::Text(
                 left.as_str()
@@ -208,6 +332,7 @@ impl Attribute {
         };
         let value = match value {
             Value::Text(text) => Value::Text(cut(text, most)),
+            Value::List(list) => Value::List(list.cut(most)),
             other => other,
         };
         Self { key, value }
@@ -231,6 +356,12 @@ impl fmt::Debug for Attribute {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
         write!(f, "{}: {:?}", self.key, self.value)
     }
+}
+
+/// The texts of `value`, where it is a list of nothing else.
+fn texts(value: &Json) -> Option<Vec<String>> {
+    let text = |value: &Json| value.as_str().map(str::to_owned);
+    value.as_array()?.iter().map(text).collect()
 }
 
 /// `text`, passed through `scrub` and cut to its first `most` bytes, at a

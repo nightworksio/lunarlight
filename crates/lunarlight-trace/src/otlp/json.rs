@@ -345,6 +345,15 @@ pub(crate) fn value(out: &mut String, value: &Value) {
             double(out, *value);
             out.push('}');
         }
+        Value::List(list) => {
+            let values = list.values();
+            out.push_str(r#"{"arrayValue":{"#);
+            for (place, each) in values.iter().enumerate() {
+                out.push_str(if place == 0 { r#""values":["# } else { "," });
+                self::value(out, each);
+            }
+            out.push_str(if values.is_empty() { "}}" } else { "]}}" });
+        }
     }
 }
 

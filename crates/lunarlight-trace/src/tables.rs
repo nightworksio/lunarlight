@@ -45,6 +45,8 @@ fn fields() -> Json {
         ("BOOL_VALUE", field::BOOL_VALUE),
         ("INT_VALUE", field::INT_VALUE),
         ("DOUBLE_VALUE", field::DOUBLE_VALUE),
+        ("ARRAY_VALUE", field::ARRAY_VALUE),
+        ("ARRAY_VALUES", field::ARRAY_VALUES),
         ("SPAN_TRACE_ID", field::SPAN_TRACE_ID),
         ("SPAN_SPAN_ID", field::SPAN_SPAN_ID),
         ("SPAN_TRACE_STATE", field::SPAN_TRACE_STATE),

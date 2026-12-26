@@ -27,7 +27,8 @@
 //!   from a request, or `{ "span": n }`, the span of the list at `n`,
 //!   counted from 0, which began before it; `start` and `end` nanoseconds
 //!   since the Unix epoch, as a string of digits; `attributes` each
-//!   `{ "key" }` with one of `text`, `int`, `bool` and `double`; and
+//!   `{ "key" }` with one of `text`, `int`, `bool` and `double`, or of
+//!   `texts`, `ints`, `bools` and `doubles`, a list of one of them; and
 //!   `status` none, `"ok"` or `{ "error": words }`.
 //! - `metrics/json/…`, `metrics/protobuf/…` and `metrics/prometheus/…`:
 //!   `input` is `{ "service", "temporality", "start", "series",
@@ -145,17 +146,29 @@ mod runner {
         int: Option<i64>,
         bool: Option<bool>,
         double: Option<f64>,
+        texts: Option<Vec<String>>,
+        ints: Option<Vec<i64>>,
+        bools: Option<Vec<bool>>,
+        doubles: Option<Vec<f64>>,
     }
 
     impl Attribute {
         fn value(&self) -> Value {
-            match (&self.text, self.int, self.bool, self.double) {
-                (Some(text), None, None, None) => text.as_str().into(),
-                (None, Some(int), None, None) => int.into(),
-                (None, None, Some(value), None) => value.into(),
-                (None, None, None, Some(double)) => double.into(),
-                _ => panic!("{}: give one of text, int, bool and double", self.key),
-            }
+            let given: Vec<Value> = [
+                self.text.as_deref().map(Value::from),
+                self.int.map(Value::from),
+                self.bool.map(Value::from),
+                self.double.map(Value::from),
+                self.texts.clone().map(Value::from),
+                self.ints.clone().map(Value::from),
+                self.bools.clone().map(Value::from),
+                self.doubles.clone().map(Value::from),
+            ]
+            .into_iter()
+            .flatten()
+            .collect();
+            assert_eq!(given.len(), 1, "{}: give one value", self.key);
+            given.into_iter().next().unwrap()
         }
     }
 

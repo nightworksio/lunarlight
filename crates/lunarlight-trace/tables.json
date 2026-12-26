@@ -22,6 +22,8 @@
     "protobuf": "application/x-protobuf"
   },
   "FIELDS": {
+    "ARRAY_VALUE": 5,
+    "ARRAY_VALUES": 1,
     "AS_DOUBLE": 4,
     "AS_INT": 6,
     "BOOL_VALUE": 2,

@@ -146,6 +146,7 @@ fn shown(value: &Value) -> String {
             double(&mut out, *value);
             out
         }
+        Value::List(_) => value.text(),
     }
 }
 

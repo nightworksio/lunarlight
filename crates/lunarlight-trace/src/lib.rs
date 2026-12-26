@@ -153,7 +153,7 @@ mod tables;
 mod testing;
 mod tracer;
 
-pub use attribute::{Attribute, Scrub, Value};
+pub use attribute::{Attribute, List, Scrub, Value};
 pub use carrying::Carrying;
 pub use context::{
     MOST_MEMBERS, SpanContext, TRACEPARENT, TRACESTATE, TraceState, TraceStateError,
