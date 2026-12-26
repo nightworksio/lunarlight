@@ -51,17 +51,34 @@ if [[ "${ANSWERED:-}" == yes ]]; then
   said=answered
 fi
 
+# What the API answers, asked three times at most, PAUSE seconds apart (5 by
+# default), so an answer it fails to give once turns no job red.
+ask() {
+  local answer try
+  answer="$(mktemp)"
+  for try in 1 2 3; do
+    if "${api[@]}" "$@" > "$answer"; then
+      cat "$answer"
+      rm -f "$answer"
+      return
+    fi
+    [[ "$try" -eq 3 ]] || sleep "${PAUSE:-5}"
+  done
+  rm -f "$answer"
+  return 1
+}
+
 # The runs of every branch, each once, the newest first: a run's id grows
 # with the order the runs were made in.
 listed="$(printf '%s\n' "${branches[@]}" | sort -u | while read -r branch; do
-  "${api[@]}" "repos/${repository}/actions/workflows/${workflow}/runs?branch=${branch}&event=push&per_page=${runs}"
+  ask "repos/${repository}/actions/workflows/${workflow}/runs?branch=${branch}&event=push&per_page=${runs}"
 done | jq -s '[.[].workflow_runs[]] | unique_by(.id) | reverse')"
 while IFS=$'\t' read -r id sha ended; do
   [[ "$id" != "${GITHUB_RUN_ID:-}" ]] || continue
   git cat-file -e "${sha}^{commit}" 2>/dev/null || continue
   # Every page of the run's jobs: a run of many shards holds more than the
   # 100 a page does, and a job on a later page is as much the run's.
-  answer="$("${api[@]}" --paginate --slurp "repos/${repository}/actions/runs/${id}/jobs?filter=latest&per_page=100")"
+  answer="$(ask --paginate --slurp "repos/${repository}/actions/runs/${id}/jobs?filter=latest&per_page=100")"
   passed="$(jq --arg jobs "^(${jobs})$" --argjson answers "$answers" \
     '[.[].jobs[] | select(.name | test($jobs))] | length > 0 and all(.conclusion | IN($answers[]))' <<<"$answer")"
   how="$said"

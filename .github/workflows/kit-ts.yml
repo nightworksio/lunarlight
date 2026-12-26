@@ -197,7 +197,11 @@ jobs:
           WORKFLOW: kit-ts.yml
         run: |
           set -euo pipefail
-          run="$(gh api "repos/${GITHUB_REPOSITORY}/actions/runs/${RUN}")"
+          for try in 1 2 3; do
+            if run="$(gh api "repos/${GITHUB_REPOSITORY}/actions/runs/${RUN}")"; then break; fi
+            if [[ "$try" -eq 3 ]]; then exit 1; fi
+            sleep "${PAUSE:-5}"
+          done
           found="$(jq -r --arg file "/.github/workflows/${WORKFLOW}@" \
             '[.referenced_workflows[]? | select(.path | contains($file)) | "\(.path | split($file)[0]) \(.sha)"] | unique | .[]' <<<"$run")"
           if [[ -z "$found" ]]; then

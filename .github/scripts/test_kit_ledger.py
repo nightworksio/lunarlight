@@ -466,7 +466,11 @@ class Fetch(Scratch):
         self.answers: dict[str, str] = {}
         self.branches = ""
         self.fake = self.root / "fake.py"
-        self.fake.write_text("import json, os, sys\n"
+        self.fake.write_text("import json, os, pathlib, sys\n"
+                             "down = pathlib.Path(__file__).with_name('down')\n"
+                             "if down.exists() and (left := int(down.read_text())):\n"
+                             "    down.write_text(str(left - 1))\n"
+                             "    sys.exit('{\"message\": \"Server Error\"}')\n"
                              "answers = json.loads(open(os.environ['FAKE']).read())\n"
                              "found = bytes.fromhex(answers[sys.argv[-1]])\n"
                              "pages = {'--paginate', '--slurp'} <= set(sys.argv[1:-1])\n"
@@ -498,7 +502,7 @@ class Fetch(Scratch):
                               cwd=self.repository, capture_output=True, text=True, check=False,
                               env={**os.environ, **ISOLATED, "FAKE": str(answers), "GITHUB_REPOSITORY": "o/r",
                                    "KIT_LEDGER_API": f"{sys.executable} {self.fake}", "GITHUB_OUTPUT": str(output),
-                                   "BRANCHES": self.branches, **more})
+                                   "BRANCHES": self.branches, "PAUSE": "0", **more})
 
     def base(self) -> str:
         return (self.root / "output").read_text().strip()
@@ -539,6 +543,13 @@ class Fetch(Scratch):
         self.branches = "main"
         self.assertEqual(self.fetch().returncode, 0)
         self.assertEqual(self.base(), f"base={self.old}")
+
+    def test_an_answer_the_api_fails_to_give_is_asked_for_again(self):
+        self.listing("rust-mutants-ledger", [
+            self.artifact(1, self.new, "2026-12-01T00:00:00Z", {"backlog.txt": "kept\n"})])
+        (self.root / "down").write_text("2")
+        self.assertEqual(self.fetch().returncode, 0)
+        self.assertEqual((self.root / "ledger/backlog/backlog.txt").read_text(), "kept\n")
 
     def proofs(self) -> list[str]:
         return sorted(path.name for path in (self.root / "ledger").glob("proven-*"))

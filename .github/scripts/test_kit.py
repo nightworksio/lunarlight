@@ -70,13 +70,14 @@ class Where(Scratch):
         gh = bin_ / "gh"
         gh.write_text("#!/usr/bin/env bash\n"
                       '[[ "$*" == "api repos/acme/app/actions/runs/7" ]] || exit 9\n'
+                      'if [[ -s down ]]; then sed -i.old 1d down; echo "{}"; exit 1; fi\n'
                       'printf %s "$RUN_JSON"\n')
         gh.chmod(0o755)
         return subprocess.run(["bash", "-c", kit_job(workflow)], cwd=self.root, capture_output=True, text=True,
                               check=False, env={**os.environ, "PATH": f"{bin_}:{os.environ['PATH']}",
                                                 "RUN_JSON": json.dumps({"referenced_workflows": referenced}),
                                                 "GITHUB_REPOSITORY": "acme/app", "RUN": "7", "OWN": "c0ffee",
-                                                "WORKFLOW": workflow, "GITHUB_OUTPUT": str(self.root / "outputs")})
+                                                "WORKFLOW": workflow, "PAUSE": "0", "GITHUB_OUTPUT": str(self.root / "outputs")})
 
     def test_a_kit_the_run_lists_is_checked_out_from_where_it_lists_it(self):
         for workflow in KITS:
@@ -92,6 +93,13 @@ class Where(Scratch):
         run = self.where("kit-rust.yml", [])
         self.assertEqual(run.returncode, 0, run.stderr)
         self.assertEqual(outputs(self.root), {"repository": "acme/app", "revision": "c0ffee"})
+
+    def test_a_run_the_api_fails_to_name_is_asked_for_three_times_at_most(self):
+        (self.root / "down").write_text("x\n" * 2)
+        self.assertEqual(self.where("kit-rust.yml", []).returncode, 0)
+        self.assertEqual(outputs(self.root), {"repository": "acme/app", "revision": "c0ffee"})
+        (self.root / "down").write_text("x\n" * 3)
+        self.assertEqual(self.where("kit-rust.yml", []).returncode, 1)
 
     def test_a_kit_called_at_two_commits_is_refused(self):
         run = self.where("kit-ts.yml", [

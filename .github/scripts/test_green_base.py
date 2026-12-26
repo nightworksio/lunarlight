@@ -15,7 +15,12 @@ REPOSITORY = "nightworksio/lunarlight"
 # `gh api`, answered from JSON by the path it is given last. An answer held
 # as {"pages": [...]} is a listing GitHub pages: `--paginate --slurp` reads
 # every page, as one array of them, and a reader without both reads the first.
-FAKE = """import json, os, sys
+FAKE = """import json, os, pathlib, sys
+down = pathlib.Path(__file__).with_name("down")
+if down.exists() and (left := int(down.read_text())):
+    down.write_text(str(left - 1))
+    print('{"message": "Server Error"}')
+    sys.exit(1)
 answers = json.loads(os.environ["FAKE_ANSWERS"])
 answer = answers[sys.argv[-1]]
 if isinstance(answer, dict) and "pages" in answer:
@@ -62,7 +67,7 @@ class GreenBase(unittest.TestCase):
                "GREEN_BASE_API": f"{sys.executable} {self.root / 'fake.py'}",
                "GITHUB_RUN_ID": str(more.get("current", 0)), "ANSWERED": more.get("ANSWERED", ""),
                "SKIPPED": more.get("SKIPPED", ""), "DECIDES": more.get("DECIDES", ""),
-               "BRANCHES": more.get("BRANCHES", "")}
+               "BRANCHES": more.get("BRANCHES", ""), "PAUSE": "0"}
         run = subprocess.run(["bash", str(SCRIPT), jobs, fallback], cwd=self.root, env=env,
                              capture_output=True, text=True, check=True)
         return run.stdout.strip(), run.stderr
@@ -127,6 +132,14 @@ class GreenBase(unittest.TestCase):
         self.assertEqual(found, b)
         found, _ = self.base([(2, b, {**many, "mutants": "failure"}), (1, a, {"mutants": "success"})])
         self.assertEqual(found, a)
+
+    def test_an_answer_the_api_fails_to_give_is_asked_for_three_times_at_most(self):
+        a = self.commits[0]
+        (self.root / "down").write_text("2")
+        self.assertEqual(self.base([(1, a, {"mutants": "success"})])[0], a)
+        (self.root / "down").write_text("3")
+        with self.assertRaises(subprocess.CalledProcessError):
+            self.base([(1, a, {"mutants": "success"})])
 
     def test_a_run_without_the_job_did_not_pass_it(self):
         a, b, _, _ = self.commits

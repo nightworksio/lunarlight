@@ -40,11 +40,28 @@ branches="${BRANCHES:-main}"
 read -r -a api <<<"${KIT_LEDGER_API:-gh api}"
 mkdir -p "$directory"
 
+# What the API answers, asked three times at most, PAUSE seconds apart (5 by
+# default), so an answer it fails to give once turns no job red.
+ask() {
+  local answer try
+  answer="$(mktemp)"
+  for try in 1 2 3; do
+    if "${api[@]}" "$@" > "$answer"; then
+      cat "$answer"
+      rm -f "$answer"
+      return
+    fi
+    [[ "$try" -eq 3 ]] || sleep "${PAUSE:-5}"
+  done
+  rm -f "$answer"
+  return 1
+}
+
 # Each artifact of a name that is not expired, of a run on one of the
 # branches named, or on any where none is, of this repository rather than of
 # a fork, newest first: id, commit, made.
 listed() {
-  "${api[@]}" --paginate --slurp "repos/${GITHUB_REPOSITORY:?}/actions/artifacts?name=${1}&per_page=100" |
+  ask --paginate --slurp "repos/${GITHUB_REPOSITORY:?}/actions/artifacts?name=${1}&per_page=100" |
     jq -r --arg branches "${2-}" '[.[].artifacts[]
       | select((.expired | not) and ($branches == "" or (.workflow_run.head_branch | IN($branches | splits(" +"))))
                and .workflow_run.head_repository_id == .workflow_run.repository_id)]
@@ -55,7 +72,7 @@ listed() {
 fetch() {
   local id="$1" commit="$2" into="$3" zip
   zip="$(mktemp)"
-  "${api[@]}" "repos/${GITHUB_REPOSITORY}/actions/artifacts/${id}/zip" > "$zip"
+  ask "repos/${GITHUB_REPOSITORY}/actions/artifacts/${id}/zip" > "$zip"
   mkdir -p "$into"
   unzip -q -o "$zip" -d "$into"
   rm -f "$zip"
