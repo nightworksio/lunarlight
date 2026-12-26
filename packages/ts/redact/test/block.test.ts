@@ -1,6 +1,6 @@
 import { expect, test } from 'vitest';
 
-import { bodyIn, firstEnd, keysIn, lineOf, mayBeBodyIn, passed } from '../src/block.ts';
+import { bodyEnd, bodyIn, firstEnd, keepsKey, keysIn, lineOf, passed } from '../src/block.ts';
 import { joined, utf8 } from './texts.ts';
 
 const read = (line: string, before?: number) => lineOf(utf8(joined(line)), { before });
@@ -188,6 +188,29 @@ test('a line of a body says where its word is', () => {
     expect(bodyIn(utf8('12:00 QUJD'), 2)).toBeUndefined();
     expect(bodyIn(utf8('ended.'), 0)).toBeUndefined();
     expect(bodyIn(utf8(''), 0)).toBeUndefined();
-    expect(mayBeBodyIn(utf8('any words at all QUJD'))).toEqual([17, 21]);
-    expect(mayBeBodyIn(utf8('any words at all.'))).toBeUndefined();
+});
+
+test('the end of a word that may be of a body is told, however it is written', () => {
+    for (const [line, expected] of [
+        ['any words at all QUJD', [17, 21]],
+        ['x-QUJD ', [2, 6]],
+        ['aQU=\tn', [5, 6]],
+        // The quote before it is of it, and what a string puts after it.
+        ['x"QUJD\\n\\r",', [1, 12]],
+        ["x'QUJD\\\\n';", [1, 11]],
+        ['QUJD\\nQUJD', [5, 10]],
+        ['QUJD\\t', [5, 6]],
+    ] as const) {
+        expect(bodyEnd(utf8(line)), line).toEqual(expected);
+    }
+    for (const line of ['any words at all.', '', ' ', "('QUJD')", '\\n', 'a \\n', 'a "",']) {
+        expect(bodyEnd(utf8(line)), line).toBeUndefined();
+    }
+});
+
+test('a line keeps the key that begins in it and does not end', () => {
+    const begin = joined('-----BEGIN PRIV<>ATE KEY-----QUJD');
+    expect(keepsKey(utf8(begin))).toBe(true);
+    expect(keepsKey(utf8(`${begin}.`))).toBe(false);
+    expect(keepsKey(utf8('QUJD'))).toBe(false);
 });

@@ -7,15 +7,18 @@ import {
     FULL,
     LONGEST_EDGE,
     RUN,
+    bodyEnd,
     bodyIn,
     bodyStart,
     firstEnd,
+    keepsKey,
     keysIn,
     lineOf,
-    mayBeBodyIn,
     passed,
     wordCount,
 } from './block.ts';
+import { afterKey, previous, runStart } from './body.ts';
+import { isBreak, isWithinLine, lines } from './breaks.ts';
 import { anyOf, isBlank, noneOf } from './bytes.ts';
 import { DRAWN, DRAWN_LENGTH, type MarkerKey, drawnAt } from './drawn.ts';
 import { RuleError } from './error.ts';
@@ -25,7 +28,7 @@ import { Filter } from './filter.ts';
 import { type Entry, isSetting, position } from './keys.ts';
 import { shownBy } from './named.ts';
 import { type Report, count } from './report.ts';
-import { type Range, back, firstOf, run } from './scan.ts';
+import { type Range, back, firstOf } from './scan.ts';
 import type { Compiled } from './shape.ts';
 import { Places as Held, Spared } from './spared.ts';
 import {
@@ -57,10 +60,14 @@ const MARKER = 1;
  */
 export const READINGS = 8;
 
-/** The bytes a line ends with. No shape matches across one, which is what lets a stream let go. */
-const isBreak = anyOf('\n\r');
-const isWithinLine = noneOf('\n\r');
+/**
+ * The most lines a stream holds back for an end still to come: those one end runs back over, and as
+ * many again above an end that stands among them.
+ */
+const MOST_HELD = 2 * RUN;
+
 const isSpace = anyOf(' \t');
+const isWord = noneOf(' \t');
 
 /** Something a rule matched, and the order of the rule. */
 export interface Span {
@@ -98,35 +105,6 @@ export interface Known {
     readonly value: string;
     /** What a report calls it. */
     readonly name?: string | undefined;
-}
-
-/**
- * Where the last line of `text` starts: just past its last break, or at its start where it has
- * none.
- */
-export function lastLine(text: Uint8Array): number {
-    return back(text, isWithinLine, text.length);
-}
-
-/** Where the first line from `from` on ends. The end of the text, where it does not. */
-export function lineEnd(text: Uint8Array, from: number): number {
-    return run(text, isWithinLine, from);
-}
-
-/**
- * The lines between `from` and `to`, without their breaks. Where `to` is before `from`, nothing is
- * between them, which is one empty line.
- */
-export function* lines(text: Uint8Array, from: number, to: number): Generator<Range> {
-    const piece = text.subarray(from, to);
-    let start = 0;
-    for (const [at, byte] of piece.entries()) {
-        if (isBreak(byte)) {
-            yield [from + start, from + at];
-            start = at + 1;
-        }
-    }
-    yield [from + start, from + piece.length];
 }
 
 /** The rules: the marker, the known values, the keys and the shapes, and what is spared them. */
@@ -289,65 +267,71 @@ export class Rules {
     }
 
     /**
-     * Where to let go of an unfinished `text` instead of at `until`, the start of a line: before the
-     * lines of a key's body that an end in a line still to come could run back over. The lines of a
-     * key that was open before `text`, as `carried` says, are none of those.
+     * Where to let go of an unfinished `text` instead of at `until`, the start of a line: before each
+     * line that the end of a private key may run back over in some reading, an end that is still to
+     * come or one that stands in a line that is held.
      *
-     * A body may begin right after a marker, or after a known value that is one once the text is read
-     * again, and not at the start of a word. What is `covered` of the front of `text` is one that was
-     * written already. Where an end comes before it on its line, the lines that end runs back over are
-     * held with it, as many as one end runs back over in all.
+     * One rule says which those are. A reading takes the front off a word at most, and leaves a
+     * marker there, over which no end runs back. So the lines an end reaches in any reading each end
+     * as a line of a body does as they arrived, up to the first whose word has more before it. That
+     * is asked of the text as it is, and of no rule: what the readings take need not be known.
+     *
+     * Two things are told from it. What the first reading takes as a key that was open before
+     * `text`, as `carried` says, is gone whole. And no more than twice the lines of one end are
+     * held: {@link spans} reads the ends in what is held with what is let go of before them.
      */
-    heldBack(
-        text: Uint8Array,
-        covered: number,
-        until: number,
-        carried: Carried | undefined,
-    ): number {
+    heldBack(text: Uint8Array, until: number, carried: Carried | undefined): number {
         if (!this.#shapes.some((shape) => shape.isBlock)) {
             return until;
         }
-        const floor = afterKey(text.subarray(0, until), carried?.open);
-        let left = RUN;
-        const body = ([from, to]: Range): Range | undefined => {
-            const read = (at: number): Range | undefined => {
-                const word = mayBeBodyIn(text.subarray(at, to));
-                return word && [at - from + word[0], at - from + word[1]];
-            };
-            left--;
-            return left < 0
-                ? undefined
-                : (read(from) ?? read(this.#bodyAfter(text, covered, [from, to])));
-        };
+        const floor = this.#afterKey(text.subarray(0, until), carried?.open);
         let held = until;
-        let start = runStart(text, floor, held, body);
-        while (start !== undefined) {
-            // The line it is in is let go of whole.
-            held = back(text, isWithinLine, start);
-            start = firstEnd(text.subarray(held, start)) && runStart(text, floor, held, body);
+        let next = until;
+        // How many lines more the ends below may run back over, and whether the next is the nearest
+        // to one of them, which alone may be short.
+        let left = RUN;
+        let isNearest = true;
+        for (let taken = 0; taken < MOST_HELD && left > 0; taken++) {
+            const [start, end] = previous(text, floor, next);
+            const line = text.subarray(start, end);
+            const word = bodyEnd(line);
+            if (word === undefined) {
+                break;
+            }
+            const ahead = line.subarray(0, word[0]);
+            const isTop = isWord(ahead.at(-1));
+            const isEnd = firstEnd(ahead) !== undefined;
+            // A marker may be written between quotes, and the one after it is of the word then.
+            const isFull = word[1] - word[0] + Number(isTop) >= FULL;
+            // The lines after a key that begins in a line are its own. Holding them is no fault, so
+            // it is asked only of a line that would be held for the end of its word.
+            if (!(isFull || isNearest) || (isTop && !isEnd && keepsKey(line))) {
+                break;
+            }
+            if (isFull) {
+                held = start;
+            }
+            left = isTop ? 0 : left - 1;
+            if (isEnd) {
+                left = RUN;
+            }
+            isNearest = isEnd;
+            next = start;
         }
         return held;
     }
 
     /**
-     * The first place in a line of `text` that a marker or a known value ends at and that a line of a
-     * key's body may begin at, or where nothing of the line is left. What is after a later one is of
-     * that body too, so the first is halved to. One that begins on a line before is no longer than is
-     * held back.
+     * Where the lines of the key that is `open` before `text` end, as {@link afterKey} reads them, or
+     * the line of the first marker, as no key goes on past one.
      */
-    #bodyAfter(text: Uint8Array, covered: number, [start, end]: Range): number {
-        const from = Math.max(start - this.#reach, 0);
-        const { known, markers } = this.#exactly(text.subarray(from, end));
-        const ends = [...known.map((span) => span.end), ...markers.map(([, last]) => last)]
-            .map((last) => from + last)
-            .concat(covered)
-            .map((last) => Math.max(last, start))
-            .toSorted((one, other) => one - other);
-        const first = firstOf(ends, (at) => {
-            const rest = text.subarray(at, end);
-            return mayBeBodyIn(rest) !== undefined || wordCount(rest) === 0;
-        });
-        return ends[first] ?? end;
+    #afterKey(text: Uint8Array, open: Open | undefined): number {
+        if (!open) {
+            return 0;
+        }
+        const { markers } = this.#exactly(text);
+        const wall = markers.reduce((first, [start]) => Math.min(first, start), text.length);
+        return afterKey(text.subarray(0, back(text, isWithinLine, wall)), open);
     }
 
     /**
@@ -359,6 +343,9 @@ export class Rules {
      * `carried` is what the line before `text` left it and, after, what the line before `until`
      * leaves. The lines in `unread` are too long to be read, and where `text` is `cut`, the first of
      * them began before it.
+     *
+     * Of the lines from `until` on, the ends of private keys are read: one runs back over lines
+     * before `until`, which do not wait for it.
      */
     spans(
         text: Uint8Array,
@@ -383,12 +370,36 @@ export class Rules {
                     carried.below = undefined;
                 }
             }
-            this.#read(text, [from, until], carried, unread, cut, spans);
+            const floor = this.#read(text, [from, until], carried, unread, cut, spans);
+            const [wall = text.length] = apart.find(([start]) => start >= until) ?? [];
+            spans.push(...this.#endsAfter(text, floor, [until, wall], unread));
         }
         return [
             ...this.#spare(text, spans),
             ...walls.map(([start, end]) => ({ start, end, order: MARKER })),
         ];
+    }
+
+    /**
+     * The private keys that begin before `until` and end in a line from there on, before `wall`, the
+     * marker that is next. An end below a line that is of no body runs back over nothing above that
+     * line, so what it finds begins after `until`, and is none of them.
+     */
+    #endsAfter(
+        text: Uint8Array,
+        floor: number,
+        [until, wall]: Range,
+        unread: readonly Range[],
+    ): Span[] {
+        const spans: Span[] = [];
+        for (const [start, end] of lines(text, until, wall)) {
+            // A line that is not read ends no key, and no end runs back over it.
+            if (meets(unread, start, start + 1)) {
+                break;
+            }
+            this.#runBack(text, floor, [start, end], unread, spans);
+        }
+        return spans.filter(({ start }) => meets([[0, until]], start, start + 1));
     }
 
     /** The known values and the markers in `text`, also where they overlap. */
@@ -446,6 +457,9 @@ export class Rules {
     /**
      * Adds what the keys and the shapes match within a piece of `text`, line by line. Where `text` is
      * `cut`, the line it starts with began before it.
+     *
+     * It answers where the lines of a key that was open end, as an end with no beginning runs back
+     * over none of them: they are its own.
      */
     #read(
         text: Uint8Array,
@@ -454,9 +468,7 @@ export class Rules {
         unread: readonly Range[],
         cut: boolean | undefined,
         spans: Span[],
-    ): void {
-        // Where the lines of a key that was open end, as an end with no beginning runs back over none
-        // of them: they are its own.
+    ): number {
         let floor = from;
         for (const [start, end] of lines(text, from, to)) {
             // A line within a key goes with its break, or a stream could not let go of the break
@@ -483,6 +495,7 @@ export class Rules {
                 this.#shaped(line, start, whole, carried, spans);
             }
         }
+        return floor;
     }
 
     /**
@@ -901,69 +914,6 @@ function goOn(
     return true;
 }
 
-/**
- * Where the lines of `text` that are of the key that is `open` before it end: at the first that is not
- * one, or at the end of `text`.
- */
-function afterKey(text: Uint8Array, open: Open | undefined): number {
-    if (!open) {
-        return 0;
-    }
-    let key = open;
-    for (const [start, end] of lines(text, 0, text.length)) {
-        const read = lineOf(text.subarray(start, end), key);
-        if (read.is !== 'within') {
-            return start;
-        }
-        key = read.open;
-    }
-    return text.length;
-}
-
-/**
- * Where the body of a key begins whose lines end right above the line at `at`, read back from it as
- * far as `floor` and as `RUN` lines: at the last word of the first of them. `body` is where that word
- * is in a line that can be of one. The nearest may be of any length, as a key's last line is; the
- * others are full. Nothing where none is, as a word on a line of its own is no key.
- */
-function runStart(
-    text: Uint8Array,
-    floor: number,
-    at: number,
-    body: (line: Range) => Range | undefined,
-): number | undefined {
-    let first: number | undefined;
-    let next = at;
-    for (let taken = 0; taken < RUN; taken++) {
-        const line = previous(text, floor, next);
-        const word = body(line);
-        if (!word) {
-            break;
-        }
-        const isFull = word[1] - word[0] >= FULL;
-        if (taken > 0 && !isFull) {
-            break;
-        }
-        // The nearest line alone may be short, and a short one is no start.
-        if (isFull) {
-            first = line[0] + word[0];
-        }
-        next = line[0];
-    }
-    return first;
-}
-
-/**
- * The line before the one that starts at `at`, where it starts at `floor` or after it. Where `at` is
- * `floor`, that is an empty line at `floor`, which is of no body.
- */
-function previous(text: Uint8Array, floor: number, at: number): Range {
-    // A Windows break is one.
-    const isWindows = text[at - 1] === 0x0a && text[at - 2] === 0x0d;
-    const end = Math.max(isWindows ? at - 2 : at - 1, floor);
-    return [back(text, isWithinLine, end, floor), end];
-}
-
 /** `markers`, in the order they start, those that share text made one. */
 function together(markers: readonly Range[]): Range[] {
     const sorted = markers.toSorted(([one], [other]) => one - other);
@@ -998,7 +948,7 @@ function wholeLines(text: Uint8Array, spans: readonly Span[]): Span[] {
 }
 
 /** Whether one of `ranges`, which are in order and apart, shares text with `start` to `end`. */
-function meets(ranges: readonly Range[], start: number, end: number): boolean {
+export function meets(ranges: readonly Range[], start: number, end: number): boolean {
     const next = ranges[firstOf(ranges, ([, last]) => last > start)];
     return (next?.[0] ?? Infinity) < end;
 }

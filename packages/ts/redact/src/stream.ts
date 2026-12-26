@@ -1,17 +1,9 @@
 import { joined, same } from '@nightworksio/lunarlight-bytes';
 
+import { lastLine, lineEnd, lines } from './breaks.ts';
 import type { Stream as Public } from './engine.ts';
 import { type Report, inOrder } from './report.ts';
-import {
-    type Carried,
-    type Span,
-    OVERLONG,
-    READINGS,
-    Rules,
-    lastLine,
-    lineEnd,
-    lines,
-} from './rules.ts';
+import { type Carried, type Span, OVERLONG, READINGS, Rules, meets } from './rules.ts';
 import type { Range } from './scan.ts';
 import type { LeftOpen } from './taken.ts';
 
@@ -113,7 +105,7 @@ export class Stream implements Public {
             const carried = this.#overlong ? undefined : this.#carried;
             this.#holding = {
                 from: until,
-                to: this.#rules.heldBack(this.#held, this.#covered, until, carried),
+                to: this.#rules.heldBack(this.#held, until, carried),
             };
         }
         return this.#holding.to;
@@ -180,10 +172,10 @@ export class Stream implements Public {
         }
     }
 
-    /** The lines up to `until` that are too long to be read. */
-    #unread(until: number): Range[] {
+    /** The lines that are held and too long to be read. */
+    #unread(): Range[] {
         return this.#rules.byLine
-            ? Array.from(lines(this.#held, 0, until)).filter(
+            ? Array.from(lines(this.#held, 0, this.#length)).filter(
                   ([start, end]) => end - start > this.#longest || (this.#overlong && start === 0),
               )
             : [];
@@ -197,8 +189,10 @@ export class Stream implements Public {
      * written whole here and covered after, as one that starts before it would be.
      */
     #release(most: number, out: Uint8Array[]): void {
-        const unread = this.#unread(most);
-        const overlong = unread.map(([start, end]): Span => ({ start, end, order: OVERLONG }));
+        const unread = this.#unread();
+        const overlong = unread
+            .filter(([start]) => meets([[0, most]], start, start + 1))
+            .map(([start, end]): Span => ({ start, end, order: OVERLONG }));
         const found = this.#rules.spans(this.#held, most, this.#carried, unread, this.#cut);
         // With lines, one is let go of whole, and what is next is another. Without, a marker that is
         // already there is let go of whole, or the rest of it would be read as text.

@@ -398,8 +398,9 @@ const BUDGETS: Readonly<Record<string, number>> = {
     // of each country's IBAN and the sums are `ident`'s. Raised for what a redactor leaves: a
     // secret's name where the references say it lives, and a value handed that stands alone.
     // Raised for a marker drawn from its value: the HMAC over `bytes`' SHA-256, what it is drawn
-    // from, and the scan that says which rule found a secret and where.
-    redact: 22_000,
+    // from, and the scan that says which rule found a secret and where. Raised near 150 for the lines
+    // of a key's body that a stream holds for an end still to come.
+    redact: 22_600,
     // Cron and quiet hours, a wall clock as seconds, and each zone read through `Intl`, which
     // answers offsets alone, so the instant a skipped time jumps to is searched for, and a wall
     // clock checked to be a time the calendar has; a date's days from 1970 and a leap year are

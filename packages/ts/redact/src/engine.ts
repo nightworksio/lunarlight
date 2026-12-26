@@ -194,8 +194,13 @@ export interface Engine {
  * - A private key is the one thing that goes on past its line, and nothing of it is held. Its marker is
  *   written when the line it begins on ends, and each line after that is forgotten while it reads as a
  *   line of the key. So a key whose end never comes takes its own lines and not the rest of the log.
- * - Lines that read as a key's body with no beginning above them, as many as an end that has none runs
- *   back over: 128. One that is not ends them.
+ * - Lines that each end as a line of a key's body does, as many as an end with no beginning above it
+ *   runs back over: 128. One that does not ends them, and so does one whose word has more before it:
+ *   the end of a word begins a body once what is before it is removed, and nothing above it is of
+ *   that body then.
+ * - The lines an end that is itself held may run back over, 128 more at most. Where still more wait,
+ *   each for the end on the next line, the first are answered as they stand, but for what the ends
+ *   that are held take of them in the first reading.
  * - A marker that names a known value, while another value may still start within what it stands for:
  *   one of another name makes it the plain marker. Nothing it stands for is held, however long values
  *   go on overlapping, nor is anything before it, however many of them make one line.

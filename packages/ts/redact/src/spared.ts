@@ -12,6 +12,7 @@
 
 import { lower, utf8 } from '@nightworksio/lunarlight-bytes';
 
+import { isBreak } from './breaks.ts';
 import { anyOf, has, isBlank, members } from './bytes.ts';
 import { Exact } from './exact.ts';
 import { ONE_WORD } from './fields.ts';
@@ -40,7 +41,6 @@ const isNameSign = members((byte) => isCapital(byte) || isDigit(byte) || byte ==
 const isSpace = anyOf(' \t');
 const goesOnBefore = members((byte) => isAlphanumeric(byte) || utf8(GLUED).includes(byte));
 const goesOnAfter = members((byte) => isAlphanumeric(byte) || utf8(GLUED_AFTER).includes(byte));
-const isBreak = anyOf('\n\r');
 
 /** Whether `[start, end]` of `text` stands alone: neither the byte before it nor the one after it goes on a value. */
 export function alone(text: Uint8Array, [start, end]: Range): boolean {

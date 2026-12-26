@@ -11,7 +11,7 @@
 
 import { anyOf, has, noneOf } from './bytes.ts';
 import { Pattern, taken } from './pattern.ts';
-import { type Range, run } from './scan.ts';
+import { type Range, back, run } from './scan.ts';
 
 /**
  * Where a key begins or ends. Nothing two of them could share is in it, so the last one is the
@@ -70,6 +70,14 @@ export const bodyStart: Pattern = new Pattern(BODY_START);
 
 const isSpace = anyOf(' \t');
 const isWord = noneOf(' \t');
+
+/** The signs of Base64, which a key's body is written in. */
+const isOfBody = anyOf('ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789+/=');
+/** What may stand after a line of a body in source code. */
+const isAfterBody = anyOf('"\',;\\');
+const isQuote = anyOf('"\'');
+const isBreakLetter = anyOf('nr');
+const BACKSLASH = 0x5c;
 
 /**
  * A private key that has begun and not ended: how many words stand before each of its lines.
@@ -173,11 +181,31 @@ export function bodyIn(line: Uint8Array, before: number): Range | undefined {
 }
 
 /**
- * Where the last word of `line` is, where the line can be one of a key's body with whatever words in
- * front of it.
+ * Where the longest end of the last word of `line` is that a line of a key's body may be, or nothing
+ * where none is. The whole word is, where the line can be one of a body as it stands. Less of it is
+ * one once a rule takes what is before that, as a body may begin right after a marker.
+ *
+ * It may be more than `BODY` takes, as every sign that may stand after a body is passed over here
+ * in any order, and never less.
  */
-export function mayBeBodyIn(line: Uint8Array): Range | undefined {
-    return bodyIn(line, Math.max(wordsOf(line).length - 1, 0));
+export function bodyEnd(line: Uint8Array): Range | undefined {
+    const end = back(line, isSpace, line.length);
+    let last = back(line, isAfterBody, end);
+    let start = back(line, isOfBody, last);
+    // A break a string writes as `\\n` or `\\r` ends in a letter that a body has too.
+    while (line[start - 1] === BACKSLASH && last - start === 1 && isBreakLetter(line[start])) {
+        last = back(line, isAfterBody, start);
+        start = back(line, isOfBody, last);
+    }
+    if (start === last) {
+        return undefined;
+    }
+    return [isQuote(line[start - 1]) ? start - 1 : start, end];
+}
+
+/** Whether `line` ends within a private key that begins in it, which the lines after it are of. */
+export function keepsKey(line: Uint8Array): boolean {
+    return keysIn(line).open !== undefined;
 }
 
 /** How many words `line` has. */
