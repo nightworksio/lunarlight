@@ -1,3 +1,5 @@
+use lunarlight_testkit::Seeded;
+
 use super::*;
 use crate::{Error, Kind, Options, parse};
 
@@ -285,25 +287,21 @@ fn text_is_read_back_as_it_was_given_or_refused() {
         '\u{e000}',
         '\u{1f600}',
     ];
-    let mut seed: u32 = 0x9E37_79B9;
-    let mut next = move || {
-        seed = seed.wrapping_mul(1_664_525).wrapping_add(1_013_904_223);
-        seed >> 8
-    };
+    let mut seeded = Seeded::new(0x9E37_79B9);
     let escapes = [
         Escape::new(),
         Escape::new().greater(true),
         Escape::new().line(LineEnd::CrLf),
     ];
     for round in 0..2_000 {
-        let length = next() % 12;
+        let length = seeded.below(12);
         let text: String = (0..length)
             .map(|_| {
-                let drawn = next();
-                if drawn % 3 == 0 {
-                    char::from_u32(drawn % 0x11_0000).unwrap_or('\u{fffd}')
+                if seeded.below(3) == 0 {
+                    let drawn = u32::try_from(seeded.below(0x11_0000)).unwrap();
+                    char::from_u32(drawn).unwrap_or('\u{fffd}')
                 } else {
-                    alphabet[drawn as usize % alphabet.len()]
+                    alphabet[seeded.below(alphabet.len())]
                 }
             })
             .collect();
