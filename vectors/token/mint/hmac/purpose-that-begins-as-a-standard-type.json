@@ -1,0 +1,25 @@
+{
+  "component": "token",
+  "case": "mint/hmac/purpose-that-begins-as-a-standard-type",
+  "input": {
+    "signing": {
+      "id": "2026-12",
+      "jwk": {
+        "kty": "oct",
+        "k": "g_Y7VUjF6ChSH7cpdhuVh0WvxisesKpNQpyVXS5d_C8"
+      }
+    },
+    "purpose": "at-home",
+    "lasts": 900,
+    "now": "2027-01-15T08:00:00Z",
+    "nonce": "2de264fe9f947ebeaf862b4d6bfe0676"
+  },
+  "expect": {
+    "ok": {
+      "token": "eyJhbGciOiJIUzI1NiIsInR5cCI6ImF0LWhvbWUrand0Iiwia2lkIjoiMjAyNi0xMiJ9.eyJleHAiOjE4MDAwMDA5MDAsImlhdCI6MTgwMDAwMDAwMCwianRpIjoiTGVKa19wLVVmcjZ2aGl0TmFfNEdkZyJ9.g71dHH-oOwixTbhMwU5Iaz_d8NR-XG2kbeAA-CBslq0",
+      "hash": "sha256:b903413fa9227c2a792983f97537849df1091da30e0889c1f8a20b243744d19e",
+      "issued": "2027-01-15T08:00:00Z",
+      "expires": "2027-01-15T08:15:00Z"
+    }
+  }
+}

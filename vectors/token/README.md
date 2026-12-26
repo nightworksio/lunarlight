@@ -29,7 +29,7 @@ ECMAScript's `JSON.stringify` escapes it:
 | Member | What it is |
 |--------|------------|
 | `alg` | The key's: `HS256` for an HMAC key, `EdDSA` for an Ed25519 key. `Ed25519` is read as `EdDSA` is. |
-| `typ` | The purpose and `+jwt`. A purpose is 1 to 64 of `A`–`Z`, `a`–`z`, `0`–`9`, `-` and `_`. |
+| `typ` | The purpose and `+jwt`. A purpose is 1 to 64 of `A`–`Z`, `a`–`z`, `0`–`9`, `-` and `_`, and no type of a standard, below. |
 | `kid` | The id of the key it is signed under, written as a purpose is. |
 | `iss`, `sub`, `aud` | The issuer, the subject and the audience, each written only where the case names it: 1 to 128 bytes of UTF-8. |
 | `exp`, `iat` | When it expires and when it was issued, in whole seconds since 1970-01-01T00:00:00Z, from 0 to 99 999 999 999. It expires after it is issued, and at most 34 560 000 seconds (400 days) after. |
@@ -37,6 +37,16 @@ ECMAScript's `JSON.stringify` escapes it:
 
 The signature is the HMAC-SHA-256 (32 bytes) or the Ed25519 signature (64
 bytes) of the token up to, and not including, its last `.`.
+
+Before `+jwt`, each of these names the type a standard gives a JWT of its
+own, as IANA registers them among the media types, and none of them is a
+purpose, in either case of ASCII:
+
+- `at`, `client-authentication`, `dpop`, `eat`;
+- `entity-statement`, `explicit-registration-response`, `jwk-set`, `kb`;
+- `logout`, `oauth-authz-req`, `provided-claims`, `resolve-response`;
+- `secevent`, `statuslist`, `token-introspection`, `trust-mark`;
+- `trust-mark-delegation`, `trust-mark-status-response`, `vc`, `vp`.
 
 Base64url is RFC 4648's alphabet of section 5, without padding, and a part
 is taken only as it is written: a character outside the alphabet, an `=`,
@@ -79,7 +89,7 @@ shape `jwt`.
 
 A token is read in this order, and refused at the first step it fails:
 
-1. what is expected: the purpose is a name as above, else `bad_purpose`,
+1. what is expected: the purpose is one as above, else `bad_purpose`,
    and the issuer and the audience, where the case names them, are 1 to
    128 bytes, else `bad_issuer` and `bad_audience`;
 2. the form above, but for its claims: `malformed`;
