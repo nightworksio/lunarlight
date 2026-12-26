@@ -28,6 +28,9 @@ this is what each of them holds:
   them.
 - `csv_read`: any bytes read with each of `csv`'s choices, every table written
   back and read as itself, its guards taken off.
+- `merge_laws`: any three maps and any three texts merged, each merge held to
+  the laws of one: a thing over itself is itself, a change one side alone
+  makes survives, and the sides swapped swap the sides of its conflicts.
 - `gitconfig_read`: any text read as a git config within its limits and a
   small one, every setting reached again by its name, every include put in its
   place and a remote's URL read for where it points.
