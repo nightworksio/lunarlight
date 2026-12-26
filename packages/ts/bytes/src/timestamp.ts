@@ -27,3 +27,20 @@ export function secondsOf(date: Date): number | undefined {
         ? Math.trunc(at / 1000)
         : undefined;
 }
+
+/** `date` in milliseconds since 1970: a `RangeError` where it is no time, an Invalid Date. */
+export function millisOf(date: Date): number {
+    const at = date.getTime();
+    if (Number.isNaN(at)) {
+        throw new RangeError('the time is not a valid date');
+    }
+    return at;
+}
+
+/**
+ * The millisecond `wait` milliseconds after `now`, or {@link LATEST_TIMESTAMP_MILLIS} where that
+ * is past it: the deadline of a wait, as the Rust crate `lunarlight-clock`'s `later` tells it.
+ */
+export function millisLater(now: number, wait: number): number {
+    return Math.min(now + wait, LATEST_TIMESTAMP_MILLIS);
+}

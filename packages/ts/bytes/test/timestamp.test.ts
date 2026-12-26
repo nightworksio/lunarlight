@@ -7,6 +7,8 @@ import {
     draw,
     LATEST_TIMESTAMP,
     LATEST_TIMESTAMP_MILLIS,
+    millisLater,
+    millisOf,
     secondsOf,
 } from '../src/index.ts';
 
@@ -51,4 +53,20 @@ test('a date is its whole seconds from 1970, where a timestamp holds it', () => 
     expect(secondsOf(new Date(EARLIEST_TIMESTAMP_MILLIS - 1))).toBeUndefined();
     expect(secondsOf(new Date(LATEST_TIMESTAMP_MILLIS + 1))).toBeUndefined();
     expect(secondsOf(new Date(Number.NaN))).toBeUndefined();
+});
+
+test('a date is its milliseconds from 1970, and no time is refused', () => {
+    expect(millisOf(new Date(5))).toBe(5);
+    expect(millisOf(new Date(-1500))).toBe(-1500);
+    expect(() => millisOf(new Date(Number.NaN))).toThrow(
+        new RangeError('the time is not a valid date'),
+    );
+});
+
+test('a wait ends at the last millisecond a timestamp holds where it would pass it', () => {
+    expect(millisLater(1000, 500)).toBe(1500);
+    expect(millisLater(1000, 0)).toBe(1000);
+    expect(millisLater(LATEST_TIMESTAMP_MILLIS - 1, 1)).toBe(LATEST_TIMESTAMP_MILLIS);
+    expect(millisLater(LATEST_TIMESTAMP_MILLIS, 1)).toBe(LATEST_TIMESTAMP_MILLIS);
+    expect(millisLater(1000, Number.MAX_SAFE_INTEGER)).toBe(253_402_207_200_999);
 });
