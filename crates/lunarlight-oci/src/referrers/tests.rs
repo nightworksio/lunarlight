@@ -1,8 +1,8 @@
 use lunarlight_testkit::exchange::{header, response};
 
 use super::*;
-use crate::registry::{Limits, Registry};
-use crate::testing::{driven, sent, url};
+use crate::registry::Limits;
+use crate::testing::{driven, sent, session, url};
 
 const BASE: &str = "https://registry.example/v2/acme/app";
 
@@ -13,13 +13,6 @@ const BUNDLE: &str = "application/vnd.dev.sigstore.bundle.v0.3+json";
 
 const CHALLENGE: &str =
     r#"Bearer realm="https://registry.example/token",service="registry.example""#;
-
-fn session(limits: Limits) -> Session {
-    let registry = Registry::at("https://registry.example")
-        .unwrap()
-        .limits(limits);
-    Session::pull(&registry, "acme/app").unwrap()
-}
 
 fn subject() -> Digest {
     Digest::parse(SUBJECT).unwrap()
@@ -106,6 +99,24 @@ fn the_api_is_asked_for_an_index_and_paged_by_its_link() {
             ),
         ]
     );
+}
+
+#[test]
+fn a_page_the_registry_s_filter_left_empty_is_followed_by_its_link() {
+    let mut session = session(Limits::default());
+    let (found, asked) = driven(
+        session.referrers(&subject(), Some(BUNDLE)),
+        vec![
+            response(
+                200,
+                &[("Link", r#"</v2/acme/app/referrers/x?page=2>; rel="next""#)],
+                index(&[]),
+            ),
+            response(200, &[], index(&[entry("a", BUNDLE)])),
+        ],
+    );
+    assert_eq!(digests(&found.unwrap()), [Digest::sha256(b"a").to_string()]);
+    assert_eq!(asked.len(), 2);
 }
 
 #[test]

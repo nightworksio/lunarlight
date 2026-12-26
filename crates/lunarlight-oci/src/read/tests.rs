@@ -4,7 +4,7 @@ use lunarlight_testkit::exchange::{header, response};
 use super::*;
 use crate::manifest::Artifact;
 use crate::registry::{EntryReading, Limits, PageBy, Registry};
-use crate::testing::{driven, sent, url};
+use crate::testing::{driven, listing, sent, session, url};
 
 const BASE: &str = "https://registry.example/v2/acme/app";
 
@@ -12,16 +12,6 @@ fn registry(limits: Limits) -> Registry {
     Registry::at("https://registry.example")
         .unwrap()
         .limits(limits)
-}
-
-fn session(limits: Limits) -> Session {
-    Session::pull(&registry(limits), "acme/app").unwrap()
-}
-
-fn listing(tags: &[&str]) -> Vec<u8> {
-    serde_json::json!({ "name": "acme/app", "tags": tags })
-        .to_string()
-        .into_bytes()
 }
 
 fn tag_names(tags: Option<Listing<Tag>>) -> Option<Vec<String>> {
@@ -69,11 +59,7 @@ fn a_listing_ends_at_an_empty_or_short_page_and_a_missing_repository_is_none() {
         session.tags(),
         vec![
             response(200, &[], listing(&["a", "b"])),
-            response(
-                200,
-                &[("Link", r#"<?n=2&last=x>; rel="next""#)],
-                listing(&[]),
-            ),
+            response(200, &[], listing(&[])),
         ],
     );
     assert_eq!(tag_names(found.unwrap()).unwrap(), ["a", "b"]);
@@ -142,21 +128,25 @@ fn a_listing_paged_by_last_alone_reads_a_link_as_saying_there_is_more() {
             // A Link names a next page, wherever, so the page after is asked
             // for by its last tag, at the registry.
             response(200, &[("Link", elsewhere)], listing(&["a"])),
-            // A Link that cannot be read is passed over, and a full page
-            // pages on.
+            // A full page pages on, whatever its Link says.
             response(200, &[("Link", "nonsense")], listing(&["b", "c"])),
             response(
                 200,
                 &[("Link", r#"</v2/acme/app/tags/list?n=2&last=x>; rel="next""#)],
                 listing(&["d"]),
             ),
-            // A short page with a Link that cannot be read ends it.
+            // A short page with a Link that cannot be read may be followed
+            // by more, so the page after it is asked for.
             response(200, &[("Link", "nonsense")], listing(&["e"])),
+            // A short page whose Link names no next page ends it.
+            response(200, &[("Link", r#"</v2/>; rel="prev""#)], listing(&["f"])),
         ],
     );
+    let found = found.unwrap().unwrap();
+    assert!(!found.more());
     assert_eq!(
-        tag_names(found.unwrap()).unwrap(),
-        ["a", "b", "c", "d", "e"]
+        tag_names(Some(found)).unwrap(),
+        ["a", "b", "c", "d", "e", "f"]
     );
     assert_eq!(
         asked,
@@ -165,9 +155,11 @@ fn a_listing_paged_by_last_alone_reads_a_link_as_saying_there_is_more() {
             format!("{BASE}/tags/list?n=2&last=a"),
             format!("{BASE}/tags/list?n=2&last=c"),
             format!("{BASE}/tags/list?n=2&last=d"),
+            format!("{BASE}/tags/list?n=2&last=e"),
         ]
     );
-    // A short page with no Link ends it, and so does an empty one.
+    // A short page with no Link ends it, and so does an empty one, which
+    // says that more follows where its Link does.
     let (found, asked) = driven(session.tags(), vec![response(200, &[], listing(&["a"]))]);
     assert_eq!(tag_names(found.unwrap()).unwrap(), ["a"]);
     assert_eq!(asked.len(), 1);
@@ -178,8 +170,12 @@ fn a_listing_paged_by_last_alone_reads_a_link_as_saying_there_is_more() {
             response(200, &[("Link", elsewhere)], listing(&[])),
         ],
     );
-    assert_eq!(tag_names(found.unwrap()).unwrap(), ["a", "b"]);
+    let found = found.unwrap().unwrap();
+    assert!(found.more());
+    assert_eq!(tag_names(Some(found)).unwrap(), ["a", "b"]);
     assert_eq!(asked.len(), 2);
+    let (found, _) = driven(session.tags(), vec![response(200, &[], listing(&[]))]);
+    assert!(!found.unwrap().unwrap().more());
 }
 
 #[test]
