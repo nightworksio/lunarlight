@@ -20,6 +20,87 @@
     ],
     "LED": "a URL the service led to"
   },
+  "CACHING": {
+    "CONTRADICTIONS": [
+      [
+        "public",
+        "private"
+      ],
+      [
+        "public",
+        "no-store"
+      ],
+      [
+        "private",
+        "s-maxage"
+      ],
+      [
+        "private",
+        "proxy-revalidate"
+      ],
+      [
+        "no-store",
+        "max-age"
+      ],
+      [
+        "no-store",
+        "s-maxage"
+      ],
+      [
+        "no-store",
+        "immutable"
+      ],
+      [
+        "no-store",
+        "stale-while-revalidate"
+      ],
+      [
+        "no-store",
+        "stale-if-error"
+      ],
+      [
+        "no-cache",
+        "immutable"
+      ],
+      [
+        "no-cache",
+        "stale-while-revalidate"
+      ],
+      [
+        "no-cache",
+        "stale-if-error"
+      ],
+      [
+        "must-revalidate",
+        "stale-while-revalidate"
+      ],
+      [
+        "must-revalidate",
+        "stale-if-error"
+      ]
+    ],
+    "DIRECTIVES": [
+      "public",
+      "private",
+      "no-store",
+      "no-cache",
+      "no-transform",
+      "must-revalidate",
+      "proxy-revalidate",
+      "must-understand",
+      "immutable",
+      "max-age",
+      "s-maxage",
+      "stale-while-revalidate",
+      "stale-if-error"
+    ],
+    "KINDS": [
+      "empty",
+      "repeated",
+      "contradiction"
+    ],
+    "MOST_SECONDS": 2147483648
+  },
   "CALL": {
     "KINDS": [
       "status",
@@ -33,6 +114,30 @@
     "GZIP": "gzip",
     "IDENTITY": "identity",
     "MOST_CODINGS": 32
+  },
+  "CONDITIONAL": {
+    "FIELDS": [
+      "if-match",
+      "if-none-match",
+      "if-modified-since",
+      "if-unmodified-since",
+      "if-range"
+    ],
+    "OF_A_BODY": [
+      "content-digest",
+      "content-disposition",
+      "content-encoding",
+      "content-language",
+      "content-length",
+      "content-range",
+      "content-type",
+      "repr-digest"
+    ],
+    "WEIGHED": [
+      "holds",
+      "not_modified",
+      "failed"
+    ]
   },
   "COOKIE": {
     "KINDS": [

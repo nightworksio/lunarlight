@@ -82,4 +82,8 @@ pub(crate) struct Input {
     pub(crate) limits: Option<Vec<crate::security::Limit>>,
     pub(crate) retirement: Option<crate::security::Going>,
     pub(crate) seconds: Option<i64>,
+    pub(crate) directives: Option<Vec<crate::kept::Written>>,
+    pub(crate) revision: Option<crate::kept::Version>,
+    pub(crate) names: Option<Vec<String>>,
+    pub(crate) tagged: Option<bool>,
 }

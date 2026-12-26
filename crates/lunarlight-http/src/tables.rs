@@ -3,11 +3,15 @@
 //! bound a reader keeps to, each media type it names, and the name of
 //! every kind of fault and every case, the same in every language.
 
+use core::time::Duration;
+
 use lunarlight_testkit::every;
 use lunarlight_testkit::tables::Tables;
 use serde_json::{Value, json};
 
 use crate::base::{self, AuthorityError, Fault as BaseFault};
+use crate::caching::{self, CacheControlError, CacheDirective};
+use crate::conditional::{self, Weighed};
 use crate::cookie::{self, CookieKind, SameSite};
 use crate::csp::Directive;
 use crate::host::{self, Fault as HostFault};
@@ -59,6 +63,7 @@ fn the_tables_are_the_constants() {
                 "MOST_PARAMETERS": authorization::MOST_PARAMETERS,
             },
             "BASE": base(),
+            "CACHING": caching(),
             "CALL": {
                 "KINDS": (every!(CallKind: Status, TooLong, NotJson).map(CallKind::name)),
                 "MOST_SAID": call::MOST_SAID,
@@ -69,6 +74,7 @@ fn the_tables_are_the_constants() {
                 "IDENTITY": coding::IDENTITY,
                 "MOST_CODINGS": coding::MOST_CODINGS,
             },
+            "CONDITIONAL": conditional(),
             "COOKIE": cookie(),
             "CREDENTIAL_KINDS": credentials,
             "FORM": {
@@ -280,6 +286,50 @@ fn range() -> Value {
     let parts = every!(PartKind: Partial, Whole, Unsatisfiable, Status, ContentRange, OtherPart)
         .map(PartKind::name);
     json!({ "KINDS": kinds, "MOST_RANGES": range::MOST_RANGES, "PART_KINDS": parts })
+}
+
+/// The most seconds a directive names, the names of every directive and of
+/// each two that contradict, and why a `Cache-Control` is not made.
+fn caching() -> Value {
+    let directives = every!(
+        CacheDirective: Public,
+        Private,
+        NoStore,
+        NoCache,
+        NoTransform,
+        MustRevalidate,
+        ProxyRevalidate,
+        MustUnderstand,
+        Immutable,
+        MaxAge(Duration::ZERO),
+        SharedMaxAge(Duration::ZERO),
+        StaleWhileRevalidate(Duration::ZERO),
+        StaleIfError(Duration::ZERO),
+    )
+    .map(CacheDirective::name);
+    let kinds = every!(
+        CacheControlError: Empty,
+        Repeated { name: "public" },
+        Contradiction { one: "public", other: "private" },
+    )
+    .map(CacheControlError::kind);
+    json!({
+        "CONTRADICTIONS": caching::CONTRADICTIONS,
+        "DIRECTIVES": directives,
+        "KINDS": kinds,
+        "MOST_SECONDS": caching::MOST_SECONDS,
+    })
+}
+
+/// The headers a condition is written in, those a `304` leaves out, and
+/// what a request's conditions come to.
+fn conditional() -> Value {
+    let weighed = every!(Weighed: Holds, NotModified, Failed).map(Weighed::name);
+    json!({
+        "FIELDS": conditional::FIELDS,
+        "OF_A_BODY": conditional::OF_A_BODY,
+        "WEIGHED": weighed,
+    })
 }
 
 /// How long a browser asks for a site over TLS alone unless told another,

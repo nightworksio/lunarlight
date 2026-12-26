@@ -447,6 +447,36 @@
 //! header in order, or its kind where it is refused: `moment`, `order` or
 //! `target`.
 //!
+//! A case of `cache-control/` is what an answer says of being kept.
+//!
+//! - `cache-control/write/…`: `input` has `directives`, each its name, or
+//!   its name and its seconds. `expect` is `{ "ok": <value> }`, or its kind
+//!   where they are refused: `empty`, `repeated` or `contradiction`.
+//! - `cache-control/read/…`: `input` has `value`, the header's. `expect` is
+//!   `{ "ok": <value> }`, the same written anew, or `null` where it is not
+//!   read.
+//! - `cache-control/unshared/…`: `input` has `value`. `expect` is `{ "ok":
+//!   <value> }`, what is said in its place of an answer that is one
+//!   client's alone.
+//!
+//! A case of `entity-tag/read/` has `text`, and `expect` is `{ "ok": {
+//! "weak", "written" } }`, `null` where it is no tag. One of
+//! `entity-tag/sha256/` has `hex`, a body's digest, and `expect` is the tag.
+//!
+//! A case of `conditions/` weighs a request against the version a server
+//! holds, `revision`, `{ "tag", "modified" }`, its `ETag` and the second it
+//! was last changed at, each left out where it is not known, and `null`
+//! where there is no version.
+//!
+//! - `conditions/weigh/…`: `input` has `method` and `headers` too.
+//!   `expect` is `{ "ok": <name> }`: `holds`, `not_modified` or `failed`.
+//! - `conditions/part/…`: the same input. `expect` is `{ "ok": <bool> }`,
+//!   whether a part may be answered as the `If-Range` has it.
+//! - `conditions/written/…`: `expect` is `{ "ok": [[name, value], …] }`,
+//!   the headers that say the version.
+//! - `conditions/kept/…`: `input` has `names`, the headers of a `200`, and
+//!   `tagged`. `expect` is `{ "ok": [name, …] }`, those its `304` carries.
+//!
 //! An error is its kind. A template is refused as `too_long`, `relative`,
 //! `character`, `empty_segment`, `dot_segment`, `unclosed`, `unopened`,
 //! `nested`, `name`, `repeated` or `adjacent`; it is not filled as
@@ -461,6 +491,10 @@ mod poll;
 #[cfg(test)]
 #[path = "vectors/security.rs"]
 mod security;
+
+#[cfg(test)]
+#[path = "vectors/kept.rs"]
+mod kept;
 
 #[cfg(test)]
 #[path = "vectors/cookie.rs"]
@@ -710,6 +744,7 @@ mod runner {
             "coding" => crate::coding::answer(case, input),
             "proxy" => crate::proxy::answer(case, input),
             "quota" | "retirement" | "security" => crate::security::answer(case, input),
+            "cache-control" | "entity-tag" | "conditions" => crate::kept::answer(case, input),
             "range" => crate::range::answer(case, input),
             "session" => crate::session::answer(input),
             "token" => {

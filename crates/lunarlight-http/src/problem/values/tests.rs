@@ -301,6 +301,19 @@ fn a_template_and_its_filling_say_how_to_write_them() {
 }
 
 #[test]
+fn a_cache_control_that_cannot_be_made_says_how_to_write_it() {
+    let refused = CacheControlError::Repeated { name: "public" };
+    assert_eq!(
+        parts(&refused.explain(REFUSED), &refused),
+        [
+            "A `Cache-Control` could not be made.",
+            "No answer says with it how long it is kept, or by whom.",
+            "Give each directive once, and of two that say opposite things the one that is meant.",
+        ]
+    );
+}
+
+#[test]
 fn a_retirement_that_cannot_be_said_says_how_to_write_it() {
     let refused = RetirementError::Order;
     assert_eq!(

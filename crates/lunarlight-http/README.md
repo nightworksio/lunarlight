@@ -165,6 +165,12 @@ What is here:
   fields of the IETF draft that `quota::DRAFT` names (`quota`).
 - A `Retirement`: a route's `Deprecation`, its `Sunset`, and the links
   to what follows it and to where the change is explained.
+- A `CacheControl` of typed directives, none contradicting another,
+  with what an answer that is one client's alone says (`caching`).
+- The `Conditions` of a request weighed against the `Revision` a
+  server holds, its `EntityTag` given or made from a body's digest and
+  when it last changed: carried out, a `304` or a `412`
+  (`conditional`).
 - A `Flow`, a conversation with a service of several requests held as
   values, which `run` sends through any client and a caller may
   drive by hand.

@@ -9,6 +9,7 @@
 use lunarlight_problem::{Code, Explain, Problem};
 
 use crate::base::AuthorityError;
+use crate::caching::CacheControlError;
 use crate::call::{CallError, CallKind};
 use crate::capped::TooLong;
 use crate::cookie::CookieError;
@@ -254,6 +255,19 @@ impl Explain for FillError {
             "No request is made to it.",
             "Give each of the template's parameters one value that is neither empty, `.` nor \
              `..`, and a base without a query or a fragment.",
+        )
+        .with_detail(&self.to_string())
+    }
+}
+
+/// What is said of an answer's keeping is the application's own to write.
+impl Explain for CacheControlError {
+    fn explain(&self, code: Code) -> Problem {
+        Problem::new(
+            code,
+            "A `Cache-Control` could not be made.",
+            "No answer says with it how long it is kept, or by whom.",
+            "Give each directive once, and of two that say opposite things the one that is meant.",
         )
         .with_detail(&self.to_string())
     }
