@@ -197,7 +197,11 @@ mod served {
     #[tokio::test]
     async fn a_request_is_answered_in_http_1_1_and_in_http_2() {
         let (host, mut said) = speaking_both().await;
-        let (answers, served) = served(host, hello(), |address| async move {
+        let (logging, mut logged) = mpsc::unbounded_channel();
+        let app = hello().log(move |line: &Line| {
+            logging.send(line.time().is_some()).ok();
+        });
+        let (answers, served) = served(host, app, |address| async move {
             let get = Request::get("/hello")
                 .header("host", "notes.example")
                 .body(String::new())
@@ -229,6 +233,8 @@ mod served {
         let id = first.headers.get("x-request-id").unwrap().to_str().unwrap();
         assert_eq!(id.len(), 32, "{id}");
         assert!(id.bytes().all(|byte| byte.is_ascii_hexdigit()), "{id}");
+        // And its clock, which times what the application logs.
+        assert_eq!(logged.recv().await, Some(true));
         let notes = notes(&mut said);
         assert!(
             notes

@@ -15,7 +15,11 @@ mod server {
     async fn an_application_is_served_with_no_database() {
         // A job of its own is one this server fires, so it starts all the same.
         let yearly = lunarlight_testkit::schedule::utc("0 0 1 1 *").unwrap();
+        let (logging, mut logged) = mpsc::unbounded_channel();
         let app = App::new(())
+            .log(move |line: &Line| {
+                logging.send(line.time().is_some()).ok();
+            })
             .get("/hello", || async { "hello" })
             .unwrap()
             .schedule("report", yearly, |_, _| async { Ok::<(), io::Error>(()) })
@@ -53,6 +57,8 @@ mod server {
             .find_map(|line| line.strip_prefix("x-request-id: "))
             .unwrap();
         assert_eq!(id.len(), 32, "{id}");
+        // This machine's clock times what the application logs.
+        assert_eq!(logged.recv().await, Some(true));
         assert_eq!(
             said.recv().await.unwrap(),
             format!("info listening on {address}")

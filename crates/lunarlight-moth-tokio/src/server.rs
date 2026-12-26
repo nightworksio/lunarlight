@@ -6,6 +6,7 @@ use std::net::SocketAddr;
 use std::sync::Arc;
 use std::time::Duration;
 
+use lunarlight_clock::SystemClock;
 use lunarlight_moth::{App, Hold, Line, Runs};
 use lunarlight_rand::SystemRandom;
 use lunarlight_redact::Redactor;
@@ -152,7 +153,8 @@ impl Server {
         stop: impl Future<Output = ()>,
     ) -> Result<(), HostError> {
         let Self { terms, notes } = self;
-        let app = app.random(SystemRandom).start(Runs::nothing().jobs()).await;
+        let app = app.random(SystemRandom).clock(SystemClock);
+        let app = app.start(Runs::nothing().jobs()).await;
         let app = Arc::new(app.map_err(HostError::Start)?);
         notes.panics(&app);
         let (stopping, told) = watch::channel(false);

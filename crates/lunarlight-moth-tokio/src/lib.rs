@@ -105,7 +105,9 @@
 //!   standard error unless it is told where.
 //!   A job or a poll that panics ends that run alone, and is noted. The
 //!   application's own lines are written where it names a sink with
-//!   `App::log`, as each host leaves them.
+//!   `App::log`, as each host leaves them: [`Queued`] writes them, as text
+//!   or as JSON lines, on a thread of its own, so that an output that takes
+//!   them slowly holds no request up.
 //! - **It outlives a panic.** A handler that panics is answered `500` by
 //!   the application, and no other request of its connection is touched.
 //!   What the panic said is written through the application's redactor, in
@@ -131,6 +133,8 @@
 //!   a WebSocket and a scheduled job as `Host` does, where
 //!   [`listen_from_environment`] says or on any other address, and refuses
 //!   an application that consumes a queue.
+//! - [`Queued`], a sink for the application's lines that writes them on a
+//!   thread of its own, and loses those its output does not take in time.
 //!
 //! # A smaller build
 //!
@@ -176,6 +180,7 @@ mod open;
 mod places;
 #[cfg(feature = "host")]
 mod polling;
+mod queued;
 mod serve;
 mod server;
 mod socket;
@@ -196,6 +201,7 @@ pub use files::TokioFiles;
 #[cfg(feature = "host")]
 pub use host::{Host, HttpEgress, SocketEgress, TableQueue};
 pub use listen::{LISTEN, PORT, listen_from_environment};
+pub use queued::Queued;
 pub use server::Server;
 #[cfg(feature = "host")]
 pub use store::Store;
