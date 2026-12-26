@@ -13,11 +13,12 @@ with cookies, both the `http` crate's, and asks for the store, a clock,
 random bytes and a cipher as ports. Every credential is a `Secret`, and
 nothing prints one.
 
-- **Taken in parts.** Three features, on by default, each bring what the
+- **Taken in parts.** Four features, on by default, each bring what the
   rest needs none of: `password` the hashing of `crypto`'s `password`,
   `oauth` the sign-in at a provider and on a device, `passkey` the
-  ceremonies of `webauthn`. Sessions, bearer tokens, links, the check of a
-  request's origin and policies are there without them.
+  ceremonies of `webauthn`, `access-key` the keys people make. Sessions,
+  bearer tokens, links, a second factor, the check of a request's origin
+  and policies are there without them.
 - **Refusals.** Each refusal is its own kind with its own status. Its
   sentence names what was refused and never which check of a component's
   failed, which the component's reason, kept beside it, names for the log.
@@ -253,9 +254,87 @@ nothing prints one.
   sign-in, is kept in the store under a token the cookie
   `__Host-passkey` names, and the browser's answer takes it, whether the
   answer holds or not.
+- **A second factor.** A person confirms a sign-in by a TOTP code of
+  `token`'s, or by a recovery code. `Passwords::prove` and
+  `MagicLinks::prove` say whose a first factor is and begin no session;
+  `SecondFactor::begin` then begins one for an account with no second
+  factor, and a half sign-in for one that has it.
+- **A half sign-in.** It is no session: a record of its own, whose it is
+  and when it was begun, under a random token the cookie
+  `__Host-second-factor` names, for five minutes unless the application
+  says. It answers whose it is, and a code. One begun in the second its
+  subject's sessions were last all ended, or before it, is `no_flow`. A
+  code that holds takes it, and a session is begun as every sign-in begins
+  one, ending the one the browser carried until then.
+- **A code.** It holds as `Totp::check` says, past the last step taken for
+  the account, so a code is taken once and none of an earlier step after it
+  (RFC 6238, section 5.2; NIST SP 800-63B, section 3.1.4.2). The step, the
+  count of wrong codes and the recovery codes left are one record, written
+  only over what was judged and judged again up to three times, so of two
+  requests with one code one is let in. A code that does not hold, for
+  whichever reason, is `second_factor`, `401`, and leaves the half sign-in
+  as it was.
+- **Tries.** Each account is let five codes at once and one more every
+  five minutes unless the application says, whatever addresses they come
+  from, counted before the code is looked at, and recovery codes alike,
+  counted apart. A hundred wrong codes in a row turn the app off for the
+  account (NIST SP 800-63B, section 3.2.2), `throttled` with no wait, until
+  a recovery code holds or an app is enrolled again.
+- **Recovery codes.** Ten at a time, each 112 random bits as 28 hex digits
+  in groups of four, shown once. At 112 bits a plain hash is enough (NIST
+  SP 800-63B, section 3.1.2.2), so each is kept as its SHA-256; one is
+  read in either case, with hyphens, spaces or neither, compared with each
+  kept hash in constant time, and gone once it holds.
+- **The secret at rest.** It is sealed through `crypto`'s `Sealer` for the
+  purpose `lunarlight-signin.second-factor.v1`, bound to the account's
+  subject, under a key of 32 bytes or more: one copied into another
+  account's record opens there for nobody. A key that was replaced is
+  named with `sealed_before`, and a secret it sealed is sealed under the
+  new one as its next code holds.
+- **Enrolment.** The secret is shown once, as base32 and as the
+  `otpauth://` address, and waits ten minutes for a first code. Until one
+  holds the account's sign-in is as it was, and an app enrolled before
+  stands. The first code takes the enrolment, so one request is shown the
+  recovery codes, and begins the session again under a new id.
+- **A change to it.** Enrolling, turning it off and new recovery codes ask
+  for a session signed in to within ten minutes unless the application
+  says, or are `not_fresh`, `401` (OWASP ASVS 5.0, 7.5.1). The person's
+  other sessions stand; the application offers to end them (7.4.3), and
+  tells the person of the change where it knows them (NIST SP 800-63B,
+  section 4.6).
+- **Beside a passkey.** A passkey whose authenticator verified the person
+  is two factors in one and is not phished (NIST SP 800-63B, sections
+  3.1.7 and 3.2.5), so its sign-in begins a session. One that did not
+  verify them is a first factor, and goes on to `SecondFactor::begin`.
+- **Access keys.** A person makes a key with a name of 1 to 100 bytes,
+  scopes (RFC 6749, section 3.3) and an expiry, a second to 366 days
+  unless the application says, and holds fifty at most unless it says. A
+  key given a scope its maker does not have, or made otherwise outside
+  these, is `access_key_unmade`, `422`; one that makes another hands on
+  its own scopes at most.
+- **How a key is written.** The application's mark, 2 to 16 lower-case
+  letters and digits, `_`, 40 hex digits of 160 random bits, and the first
+  8 hex digits of the SHA-256 of all before them. So a scanner of secrets
+  finds one by `AccessKeys::pattern` and tells it by its check, and one
+  mistyped is refused with nothing asked of the store. It is shown once and
+  kept as its SHA-256, whose digits are its id in its holder's list.
+- **A key carried.** It is the bearer credential of a request (RFC 6750,
+  section 2.1). None is `no_bearer`, and one mistyped, unknown, out of its
+  time or of before its holder's sessions were ended is `access_key`,
+  `401` with a challenge that names it invalid, why for the log alone. An
+  application whose keys outlive a reset asks for that by name. Its last
+  use is written at most once an hour.
+- **A key revoked.** Its record goes first and its place in the list
+  after, so a key said to be revoked opens nothing. Somebody else's key is
+  `not_found` as one that is not there is, for the same read of the store.
+- **A scope asked for.** `AccessKey::granted` holds the scopes of a key to
+  those a route needs: one lacking is
+  `insufficient_scope`, `403`, with the challenge of `oauth`'s
+  `BearerChallenge` that names them.
 - **What is kept.** Every record is kept below `auth` unless the
   application names another prefix, under the SHA-256 of the token that
-  names it. The store's `Kv` keeps a record until it is removed, so a
+  names it; a second factor under its subject's, and a key's place in its
+  holder's list below the holder's. The store's `Kv` keeps a record until it is removed, so a
   session or a flow whose time is up is removed when it is next
   presented.
 - `testkit`'s `FakeAccounts`, `FakeAddresses` and `FakeNotices` stand in

@@ -14,7 +14,7 @@ Moth, and a feature crate joins it to an application
 | `sql` | L3, rank 3 | typed statements, rows, pages, cursors, factories and the runner of migrations | `moth-sql`: `AppSql`, migrations run as an application starts |
 | `workflow` | L3, rank 1 | steps, their journal, the port of instances and the engine over a store | `moth-workflow`: `AppWorkflows`, an application's workflows and their job |
 | `mailer` | L3, rank 1 | the mailer, its transports, its errors and the wording of a notice | none: an application holds a `Mailer` in its context |
-| `signin` | L3, rank 1 | sessions, bearer tokens, sign-in by a password, a link, a provider or a passkey, the check of a request's origin, policies and every refusal | `moth-auth`: `AppAuth`, which admits a request's session and token and sends its outbox once it was answered, and the arguments of a handler |
+| `signin` | L3, rank 1 | sessions, bearer tokens, access keys and their scopes, sign-in by a password, a link, a provider or a passkey, a second factor, the check of a request's origin, policies and every refusal | `moth-auth`: `AppAuth`, which admits a request's session, token and access key, and sends its outbox once it was answered, and the arguments of a handler |
 | `signin-mailer` | L3, rank 2 | `Notifier`, which sends the notices of `signin` through a mailer | none: an application makes the `Outbox` of `Passwords` and `MagicLinks` over it |
 | `webhook-sender` | L3, rank 4 | the webhooks an application sends: their signing, their tries, the rule that switches a subscriber off, and their records | `moth-webhook`: `AppWebhooks`, the job that sends them, and `Sending`, which a handler takes |
 
@@ -62,14 +62,15 @@ of its stored form, the same whoever runs it:
   `lunarlight_webhook_standing`, beside `queue`'s;
 - `signin`'s keys are below `auth` unless the program names another
   prefix, and its cookies are `__Host-session`, `__Host-sign-in`,
-  `__Host-device` and `__Host-passkey`.
+  `__Host-device`, `__Host-passkey` and `__Host-second-factor`. A second
+  factor's secret is sealed for `lunarlight-signin.second-factor.v1`.
 
 A store that holds an engine's rows under other names is brought to these
 before the program starts, by the SQL its README gives.
 
 ## Sign-in
 
-`signin` is one component, and three parts of it are features. What each
+`signin` is one component, and four parts of it are features. What each
 way of signing in speaks is a component already: `crypto`'s `password`,
 `session`, `token`, `oauth`, `webhook` and `webauthn`. What is left is what
 they keep between two requests, in one store, and what ends it together.

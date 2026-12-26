@@ -14,10 +14,11 @@ of a handler.
   handed to the core as a feature crate's refusal and answered through the
   pipeline: a problem document, of `about:blank` or under a code of the
   application's, with a line in the log.
-- **Arguments.** `Session`, `MaybeSession`, `Bearer`, `SameOrigin`,
-  `Allowed`, `Callback`, `Followed` and `Outbox` each hold the engine's type
-  of that name, and read as it. They are types of `moth-auth`'s, since a trait of
-  the core's is implemented by the crate of the trait or of the type.
+- **Arguments.** `Session`, `MaybeSession`, `Bearer`, `AccessKey`,
+  `SameOrigin`, `Allowed`, `Callback`, `Followed` and `Outbox` each hold
+  the engine's type of that name, and read as it. They are types of
+  `moth-auth`'s, since a trait of the core's is implemented by the crate of
+  the trait or of the type.
 - **Tokens that outlive a reset.** `AppAuth::bearers` asks the store
   whether a token's subject was signed out since it was issued.
   `AppAuth::bearers_outliving_resets` admits tokens without the store,
@@ -33,9 +34,20 @@ of a handler.
   URL of the metadata (RFC 6750). Which claim was wrong is the log's alone.
   An issuer that does not answer is a `503` with no challenge, and a token
   bound to a key (RFC 9449) is refused.
+- **Access keys.** `AppAuth::access_keys` admits the keys people make,
+  beside bearer tokens where an application takes both: a request carries
+  one credential, and each route says which it takes.
+- **Scopes.** A route names the scopes it needs one way, whichever
+  credential carries them: a type of the application's that is `Scopes`,
+  by which it takes an `AccessToken<S>` or an `AccessKey<S>`. No key, or
+  one not taken, is `401`, and one that lacks a scope `403`
+  `insufficient_scope` (RFC 6750, section 3.1).
+- **A second factor.** A half sign-in is no session, so a route that takes
+  a `Session` refuses it with `no_session`. Its step is a handler's, which
+  awaits `SecondFactor` with the ports of the context.
 - **Policies.** A handler takes an `Allowed` as an argument, which reads
-  who asks from the session or the bearer token admitted beside the
-  request, and is refused as that is where there is none.
+  who asks from the session, the bearer token or the access key admitted
+  beside the request, and is refused as that is where there is none.
 - **In an application.** An extractor does not wait, so the session and
   the bearer token a request carries are found by the admissions of
   `AppAuth::bearers` and `AppAuth::sessions` before its handler runs and

@@ -154,9 +154,10 @@ assert_eq!(session.ok_or("a session is kept")?.subject(), "account-7");
 ```
 
 `Passwords`, `MagicLinks`, `Provider` and `Passkeys` each end in a session
-begun so. What a password reset ends is every session, bearer token and
-link of its account. Turn the default features off to leave `password`,
-`oauth` or `passkey` out.
+begun so, and `SecondFactor` stands between a first factor and the session
+where an account has a second. What a password reset ends is every session,
+bearer token, link and access key of its account. Turn the default features
+off to leave `password`, `oauth`, `passkey` or `access-key` out.
 
 Moth's [auth page](../moth/auth.md) shows each of them in an application.
 See the [crate README](../../crates/lunarlight-signin/README.md) and
