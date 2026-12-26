@@ -75,6 +75,17 @@ implementing `Feature`, and an application keeps one of each.
   part its host is to run, the consumers of its queues or its workflows,
   or nothing, as for a contract that is read or migrations the start runs.
 
+## No state of the process
+
+What an application is made of is held by the application: its routes hold
+what their extractors made, and its parts what the feature crates added.
+Two applications in one process, as two tests are, share nothing.
+
+The one exception is the platform's. A Worker's isolate keeps the
+application it started in its module, since the runtime hands nothing from
+one event to the next, and hands it on from there as a value
+([Cloudflare Workers](moth-hosts.md#cloudflare-workers)).
+
 ## What a host runs
 
 A host says what it runs of an application beside its requests as it
