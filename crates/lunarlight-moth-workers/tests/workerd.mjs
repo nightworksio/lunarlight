@@ -46,15 +46,16 @@ const tokenKey = "the operator's key of the tests, 32 bytes or more";
 const sessionSeconds = 2;
 
 // A bearer token of lunarlight-token's, made as the application's keys read
-// one: its parts, and an HMAC-SHA256 under `key` of them after the token's
-// label. It is for `purpose`, of `subject`, issued `ago` seconds before now
-// and lasting `lasts`.
+// one: a JWT whose type is its purpose, signed with HMAC-SHA256 under `key`. It
+// is for `purpose`, of `subject`, issued `ago` seconds before now and lasting
+// `lasts`.
 const minted = ({ key = tokenKey, purpose = "operator", subject = "operator", ago = 0, lasts = 3600 } = {}) => {
-  const issued = Math.floor(Date.now() / 1000) - ago;
-  const parts = ["llt1", "ops-1", purpose, issued, issued + lasts, randomBytes(16).toString("base64url")];
-  const unsigned = `${parts.join(".")}.${Buffer.from(subject).toString("base64url")}`;
-  const signature = createHmac("sha256", key).update(`lunarlight-token\n${unsigned}`).digest("base64url");
-  return `${unsigned}.${signature}`;
+  const iat = Math.floor(Date.now() / 1000) - ago;
+  const written = (part) => Buffer.from(JSON.stringify(part)).toString("base64url");
+  const header = written({ alg: "HS256", typ: `${purpose}+jwt`, kid: "ops-1" });
+  const claims = written({ sub: subject, exp: iat + lasts, iat, jti: randomBytes(16).toString("base64url") });
+  const signature = createHmac("sha256", key).update(`${header}.${claims}`).digest("base64url");
+  return `${header}.${claims}.${signature}`;
 };
 
 // What `promise` comes to, or `undefined` where it takes longer than five
