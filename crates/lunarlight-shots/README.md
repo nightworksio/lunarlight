@@ -70,6 +70,14 @@ why it was not shot (`zero_size` or `off_page`); and each page that
 was not shot, with the reason. An address is written without its
 query, which may hold a token.
 
+## A tab of its own
+
+The library holds what the command is made of, and beside it a `Tab`
+of a browser it started: gone to an address in, told of keys and of a
+composition as a person's keyboard tells it, and asked what a screen
+reader is handed. A test of a page drives it, each wait for a thing that
+happens.
+
 ## The exit code
 
 `0` where every page was shot and written, `1` where a page was not,

@@ -68,6 +68,14 @@
 //! was not shot, with the reason. An address is written without its
 //! query, which may hold a token.
 //!
+//! # A tab of its own
+//!
+//! The library holds what the command is made of, and beside it a [`Tab`]
+//! of a browser it started: gone to an address in, told of keys and of a
+//! composition as a person's keyboard tells it, and asked what a screen
+//! reader is handed. A test of a page drives it, each wait for a thing that
+//! happens.
+//!
 //! # The exit code
 //!
 //! `0` where every page was shot and written, `1` where a page was not,
@@ -83,6 +91,7 @@ mod endpoint;
 mod launch;
 mod options;
 mod output;
+mod tab;
 
 use std::ffi::OsStr;
 use std::fmt::Display;
@@ -100,6 +109,7 @@ pub use endpoint::Endpoint;
 pub use launch::{LOOK, LOOKS, NotStarted, Running, find, start};
 pub use options::{Options, USAGE};
 pub use output::{Directory, Files, MANIFEST, Manifest, element_file, page_file};
+pub use tab::{Tab, Untried};
 
 /// The code of a run that shot and wrote every page.
 pub const SHOT: u8 = 0;

@@ -192,7 +192,8 @@ lunarlight-shots --out shots --browser firefox https://app.example/pricing
 ```
 
 It connects to the browser on this machine and to nothing else, and
-downloads no browser. See its
+downloads no browser. Its library has a `Tab`, by which a test tries a page
+with a keyboard's own keys and reads what a screen reader is handed. See its
 [crate README](../../crates/lunarlight-shots/README.md).
 
 ## `open`
