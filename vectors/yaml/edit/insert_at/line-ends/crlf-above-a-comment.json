@@ -1,0 +1,15 @@
+{
+  "component": "yaml",
+  "case": "edit/insert_at/line-ends/crlf-above-a-comment",
+  "input": {
+    "text": "a:\r\n  # c\r\n  - x\r\n",
+    "path": [
+      "a"
+    ],
+    "index": 0,
+    "value": "n"
+  },
+  "expect": {
+    "ok": "a:\r\n  - n\r\n  # c\r\n  - x\r\n"
+  }
+}

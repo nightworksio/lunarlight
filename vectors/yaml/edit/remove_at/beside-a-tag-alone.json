@@ -1,0 +1,15 @@
+{
+  "component": "yaml",
+  "case": "edit/remove_at/beside-a-tag-alone",
+  "input": {
+    "text": "a: [!t , y]\n",
+    "path": [
+      "a"
+    ],
+    "tags": true,
+    "index": 1
+  },
+  "expect": {
+    "ok": "a: [!t ]\n"
+  }
+}

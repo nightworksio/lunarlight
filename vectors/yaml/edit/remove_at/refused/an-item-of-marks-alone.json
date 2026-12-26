@@ -1,0 +1,12 @@
+{
+  "component": "yaml",
+  "case": "edit/remove_at/refused/an-item-of-marks-alone",
+  "input": {
+    "text": "- ?\n  :\n- c\n",
+    "path": [],
+    "index": 0
+  },
+  "expect": {
+    "error": "layout"
+  }
+}

@@ -1,0 +1,14 @@
+{
+  "component": "yaml",
+  "case": "edit/push/flow-lines/tabs",
+  "input": {
+    "text": "a: [\n  x,\t# c\n  \ty\t\n]\n",
+    "path": [
+      "a"
+    ],
+    "value": "n"
+  },
+  "expect": {
+    "ok": "a: [\n  x,\t# c\n  \ty,\t\n  \tn\n]\n"
+  }
+}

@@ -97,6 +97,9 @@ fn an_edit_that_would_change_another_value_is_refused_at_the_sequence() {
     assert_eq!(refused(text, "a", 1), (Kind::Layout, 5));
     // The comment is not the item's, and has nowhere to stay.
     assert_eq!(refused("- - a\n  # c\n  - b\n", "0", 0), (Kind::Layout, 2));
+    // The bracket is no deeper than its key, and YAML asks for one that is.
+    // The reader takes it only behind a plain scalar.
+    assert_eq!(refused("a: [\n  x\n  # d\n]\n", "a", 0), (Kind::Layout, 3));
 }
 
 #[test]

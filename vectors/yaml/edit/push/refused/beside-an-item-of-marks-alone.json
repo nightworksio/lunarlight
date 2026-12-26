@@ -1,0 +1,12 @@
+{
+  "component": "yaml",
+  "case": "edit/push/refused/beside-an-item-of-marks-alone",
+  "input": {
+    "text": "- ?\n  :\n- c\n",
+    "path": [],
+    "value": "n"
+  },
+  "expect": {
+    "error": "layout"
+  }
+}

@@ -1,0 +1,12 @@
+{
+  "component": "yaml",
+  "case": "edit/remove_at/explicit/with-a-colon-on-its-line",
+  "input": {
+    "text": "- ? a\n  :\n- b\n",
+    "path": [],
+    "index": 0
+  },
+  "expect": {
+    "ok": "- b\n"
+  }
+}
