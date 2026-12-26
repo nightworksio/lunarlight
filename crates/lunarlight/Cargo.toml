@@ -373,6 +373,7 @@ store = [
   "dep:lunarlight-store",
   "lunarlight-store/lease",
   "lunarlight-store/limit",
+  "lunarlight-store/once",
   "lunarlight-store/pieces",
   "lunarlight-store/seal",
 ]
