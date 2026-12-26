@@ -640,7 +640,8 @@ test = false
 doc = false
 bench = false
 
-# `oauth::Token::read` and `oauth::Metadata::read` over any answer.
+# `oauth::Token::read`, `oauth::Metadata::read` and what an API reads of its
+# tokens, over any answer.
 [[bin]]
 name = "oauth_read"
 path = "fuzz_targets/oauth_read.rs"

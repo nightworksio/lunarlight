@@ -128,7 +128,8 @@ this is what each of them holds:
   a revocation and a server's metadata from any status and body; and a
   provider's keys from any `Cache-Control` and body, asked for once at one
   instant whichever are wanted, kept within the least and the most, and none
-  given but the one that is named and fits.
+  given but the one that is named and fits. The same bytes are read as an
+  API's metadata, an introspection's answer and an access token's claims.
 - `codeowners_read`: a file as each forge reads it, and the owners of any
   path.
 - `crawl_read`: any text read as a robots.txt within its bounds, every path

@@ -1,6 +1,7 @@
 //! `lunarlight_oauth::Token::read`, `Metadata::read`, `Device::read`,
 //! `Polling::read`, `Revocation::read` and `ProviderKeys` read any answer
-//! without stopping the process, and show no token or code they read.
+//! without stopping the process, and show no token or code they read; and
+//! so do `ProtectedResource::read`, `Introspector` and `AccessTokens`.
 //!
 //! The first byte picks the status from a few a token endpoint answers
 //! with; the rest is the body. A token that is read is printable ASCII, is
@@ -12,7 +13,8 @@
 //! verification URI is `https` or on this machine, and its `Debug` shows
 //! neither code. A polling's wait never shortens, and it gives a token for
 //! a success alone. A revocation is read as done for a success alone. A
-//! provider's keys are read as [`keys`] says.
+//! provider's keys are read as [`keys`] says, and what an API reads of a
+//! token as [`guarding`] says.
 //!
 //! The token's `Debug` names each token it withholds and shows the members
 //! that are not secret as they are, so a token that is the name of a
@@ -27,9 +29,13 @@ use std::sync::atomic::{AtomicUsize, Ordering};
 use std::time::Duration;
 
 use libfuzzer_sys::fuzz_target;
-use lunarlight_crypto::Algorithm;
+use lunarlight_crypto::jws::{compact, signing_input};
+use lunarlight_crypto::{Algorithm, CryptoError, Verifier, VerifyingKey};
 use lunarlight_http::{Headers, Http, HttpError, Request, Response};
-use lunarlight_oauth::{Device, Metadata, Polling, ProviderKeys, Reason, Revocation, Token};
+use lunarlight_oauth::{
+    AccessTokens, BearerChallenge, Client, Device, Introspector, Metadata, Polling,
+    ProtectedResource, ProviderKeys, Reason, Refused, Revocation, Token,
+};
 use lunarlight_testkit::{FakeClock, answered};
 
 /// The statuses the first byte picks from.
@@ -173,6 +179,99 @@ fn keys(data: &[u8]) {
     }
 }
 
+/// The API whose tokens are read.
+const API: &str = "https://api.example";
+
+/// A set of the one key a token of the API's names.
+const PUBLISHED: &str = r#"{"keys":[{"kty":"OKP","crv":"Ed25519","kid":"one","x":"11qYAYKxCrfVS_7TyWQHOg7hcvPapiMlrwIaaPcHURo"}]}"#;
+
+/// The header of a token of the API's.
+const HEADER: &[u8] = br#"{"typ":"at+jwt","alg":"EdDSA","kid":"one"}"#;
+
+/// A verifier every signature holds for, so that what a token claims is
+/// what decides.
+struct Holds;
+
+impl Verifier for Holds {
+    fn verify(
+        &self,
+        _: Algorithm,
+        _: VerifyingKey<'_>,
+        _: &[u8],
+        _: &[u8],
+    ) -> impl Future<Output = Result<bool, CryptoError>> + Send {
+        ready(Ok(true))
+    }
+}
+
+/// What an API reads: `response` as its metadata and as an introspection's
+/// answer, and its body as the claims of a token signed by a key its issuer
+/// publishes, and as a whole token.
+///
+/// Metadata that is read names the API it was asked for, and issuers that
+/// are `https` or on this machine. A token that is taken is for the API, of
+/// the issuer where it is a JWT, and has not expired; one that is not is
+/// refused by a fault a challenge writes, or was not checked. The issuer is
+/// asked once for an opaque token, and for a JWT only where all it claims
+/// is as it has to be.
+fn guarding(response: &Response) {
+    let body = response.body.as_deref().unwrap_or_default();
+    if let Ok(read) = ProtectedResource::read(response, API) {
+        assert_eq!(read.resource(), API);
+        for issuer in read.authorization_servers() {
+            assert!(issuer.starts_with("https://") || issuer.starts_with("http://"));
+        }
+    }
+
+    let clock = FakeClock::default();
+    let issuer = Provider {
+        answer: response.clone(),
+        asked: AtomicUsize::new(0),
+    };
+    let opaque = Introspector::new("https://server.example.com/introspect", Client::public("a"))
+        .expect("the endpoint is https")
+        .audience(API);
+    let checked = answered(opaque.check(&issuer, &clock, "opaque")).expect("it answers at once");
+    assert_eq!(issuer.asked(), 1);
+    match checked {
+        Ok(token) => {
+            assert!((200..300).contains(&response.status));
+            assert!(token.audiences().iter().any(|audience| audience == API));
+        }
+        Err(refused) => told(&refused),
+    }
+
+    let metadata = Response::new(200, Headers::new(), METADATA);
+    let metadata = Metadata::read(&metadata, ISSUER).expect("the metadata is written as it is");
+    let keys = ProviderKeys::new(&metadata).expect("it names where the keys are");
+    let signed = AccessTokens::new(keys, API, &[Algorithm::Ed25519]);
+    let issuer = Provider {
+        answer: Response::new(200, Headers::new(), PUBLISHED),
+        asked: AtomicUsize::new(0),
+    };
+    let claimed = compact(&signing_input(HEADER, body), b"signature");
+    for presented in [claimed.as_str(), &String::from_utf8_lossy(body)] {
+        match answered(signed.check(&issuer, &clock, &Holds, presented)).expect("at once") {
+            Ok(token) => {
+                assert_eq!(token.issuer(), Some(ISSUER));
+                assert!(token.audiences().iter().any(|audience| audience == API));
+                assert!(token.subject().is_some_and(|subject| !subject.is_empty()));
+                assert!(token.expires().is_some() && issuer.asked() == 1);
+            }
+            Err(refused) => told(&refused),
+        }
+    }
+}
+
+/// That `refused` is written into a challenge, and is an answer of the
+/// issuer's that could not be read where it has no fault.
+fn told(refused: &Refused) {
+    let header = BearerChallenge::new().refused(refused).header();
+    let header = header.expect("a fault is always written");
+    assert_eq!(refused.unchecked().is_some(), header == "Bearer");
+    let _ = (refused.to_string(), format!("{refused:?}"));
+}
+
 fuzz_target!(|data: &[u8]| {
     let Some((first, body)) = data.split_first() else {
         return;
@@ -184,6 +283,8 @@ fuzz_target!(|data: &[u8]| {
         headers.add("Retry-After", "7".into());
     }
     let response = Response::new(status, headers, body);
+
+    guarding(&response);
 
     match Token::read(response.clone()) {
         Ok(token) => {
