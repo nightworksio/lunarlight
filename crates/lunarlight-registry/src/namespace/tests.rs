@@ -288,6 +288,33 @@ fn a_next_page_outside_the_api_ends_the_listing_and_keeps_what_was_listed() {
 }
 
 #[test]
+fn a_mirror_s_repositories_are_asked_for_by_the_number_of_their_page() {
+    let api = Api::at(Registry::DockerHub, "https://mirror.example/v2")
+        .unwrap()
+        .pages_by_number();
+    let mut flow = api.namespace("acme").unwrap();
+    let handed_on = "https://hub.docker.com/v2/namespaces/acme/repositories?page=2";
+    let page = repositories(&[("acme/a", false)], Some(handed_on));
+    // Started again, it counts its pages from the first.
+    for _ in 0..2 {
+        flow.start();
+        for number in [2, 3] {
+            let asked = sent(flow.answer(response(200, &[], page.clone())).unwrap()).unwrap();
+            assert_eq!(
+                asked.url.expose().as_str(),
+                format!(
+                    "https://mirror.example/v2/namespaces/acme/repositories?page_size=100&page={number}"
+                )
+            );
+        }
+    }
+    let last = repositories(&[("acme/b", false)], None);
+    let found = done(flow.answer(response(200, &[], last)).unwrap()).unwrap();
+    assert!(found.clone().found().unwrap().whole());
+    assert_eq!(names(found).len(), 2);
+}
+
+#[test]
 fn a_listing_outside_its_namespace_or_past_its_bound_is_refused() {
     let mut flow = api(Registry::DockerHub).namespace("acme").unwrap();
     flow.start();

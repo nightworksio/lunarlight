@@ -123,6 +123,11 @@ pub struct Namespace {
     asked_with: Validators,
     stage: Stage,
     exchanged: Option<Credential>,
+    /// The URL the listing began at, which the number of a Docker Hub page
+    /// is added to.
+    first: String,
+    /// How many pages were read.
+    pages: usize,
     found: Vec<Listed>,
     answered_with: Validators,
 }
@@ -136,6 +141,8 @@ impl Namespace {
             asked_with: Validators::none(),
             stage: Stage::First,
             exchanged: None,
+            first: String::new(),
+            pages: 0,
             found: Vec::new(),
             answered_with: Validators::none(),
         }
@@ -194,6 +201,7 @@ impl Namespace {
         };
         self.stage = stage;
         let request = self.get(&url);
+        self.first = url;
         match self.api.registry() {
             Registry::Npm | Registry::Packagist => self.asked_with.asked(request),
             _ => request,
@@ -235,6 +243,7 @@ impl Namespace {
     /// What follows `response`, a page of the listing.
     fn read(&mut self, response: &Response) -> Result<Step<Answered<Packages>>, Error> {
         let (listed, next) = self.page(checked(response)?)?;
+        self.pages = self.pages.saturating_add(1);
         let empty = listed.is_empty();
         for (name, private) in listed {
             if !self.takes(&name)? {
@@ -251,7 +260,7 @@ impl Namespace {
         let Some(next) = next.filter(|_| !empty) else {
             return Ok(self.done(None));
         };
-        match self.api.following(next) {
+        match self.api.following(next, &self.first, self.pages) {
             Ok(url) => {
                 self.stage = Stage::Next;
                 Ok(Step::Send(self.get(&url)))
@@ -280,6 +289,7 @@ impl Flow for Namespace {
 
     fn start(&mut self) -> Request {
         self.exchanged = None;
+        self.pages = 0;
         self.found.clear();
         self.answered_with = Validators::none();
         match self.api.exchange() {
