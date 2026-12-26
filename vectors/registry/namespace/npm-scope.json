@@ -31,6 +31,7 @@
             "private": null
           }
         ],
+        "counted": null,
         "etag": "\"f\"",
         "last_modified": null,
         "whole": true
