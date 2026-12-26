@@ -4,6 +4,7 @@ use std::fmt;
 use std::time::Duration;
 
 use lunarlight_http::Credential;
+use lunarlight_json::{Refusal, Refused};
 use lunarlight_secret::withheld::Quoted;
 
 /// Why a frame was not read, a frame not sent, or a session stopped.
@@ -221,6 +222,23 @@ impl Error {
     #[must_use]
     pub const fn wait(&self) -> Option<Duration> {
         self.wait
+    }
+}
+
+/// What a text that is no frame is refused as: JSON that is no object is
+/// malformed, as a frame that is not written as its platform writes one.
+impl Refusal for Reason {
+    const TOO_LARGE: Self = Self::TooLarge;
+    const TOO_DEEP: Self = Self::TooDeep;
+    const REPEATED: Self = Self::Repeated;
+    const UNREADABLE: Self = Self::Unreadable;
+    const NOT_AN_OBJECT: Self = Self::Malformed;
+}
+
+/// A text that is no frame, at the byte it is wrong at.
+impl From<Refused<Reason>> for Error {
+    fn from(refused: Refused<Reason>) -> Self {
+        Self::new(refused.reason).at(refused.at)
     }
 }
 

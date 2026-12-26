@@ -19,10 +19,11 @@ use std::time::Duration;
 
 use jiff::Timestamp;
 use lunarlight_backoff::Backoff;
+use lunarlight_clock::later;
 use lunarlight_http::{
     Credential, Headers, HostName, HttpError, Method, Request, Response, status,
 };
-use lunarlight_json::{Document, Limits as JsonLimits, Node, Options, Value, parse};
+use lunarlight_json::{Document, Limits as JsonLimits, Node, Options, Value, parse, parse_frame};
 use lunarlight_rand::{Random, draw};
 use lunarlight_secret::withheld::Quoted;
 use lunarlight_secret::{Secret, SecretText};
@@ -34,8 +35,7 @@ pub use driven::{Driven, Event};
 
 use crate::address::{under, wss};
 use crate::error::{Error, Reason};
-use crate::frame::{self, Limits, count, member, optional, quoted, text};
-use crate::later;
+use crate::frame::{Limits, member, optional, quoted};
 use crate::lost::Lost;
 
 /// Where Slack's Web API is, with no `/` at its end, which the request for
@@ -550,17 +550,17 @@ impl<R: Random> Session<R> {
             (_, Some(fresh)) if fresh.link == link => true,
             _ => return Ok(Vec::new()),
         };
-        let document = frame::read(frame, self.settings.limits)?;
+        let document = parse_frame::<Reason, _, _>(frame, self.settings.limits)?;
         let root = document.root();
-        let kind = optional(&root, "type", text)?;
-        let id = optional(&root, "envelope_id", text)?;
+        let kind = optional(&root, "type", Node::as_str)?;
+        let id = optional(&root, "envelope_id", Node::as_str)?;
         match (kind, id) {
             (Some("hello"), _) => {
-                let connections = optional(&root, "num_connections", count)?;
+                let connections = optional(&root, "num_connections", Node::as_u64)?;
                 Ok(self.greeted(now, fresh, lifetime(&root), connections))
             }
             (Some("disconnect"), _) => {
-                let reason = optional(&root, "reason", text)?;
+                let reason = optional(&root, "reason", Node::as_str)?;
                 if reason == Some(LINK_DISABLED) {
                     return Ok(self.stopped(Some(Error::new(Reason::Disabled))));
                 }
@@ -785,7 +785,8 @@ impl<R: Random> Session<R> {
             .as_deref()
             .and_then(|body| std::str::from_utf8(body).ok())
             .and_then(|body| {
-                frame::read(body, Limits::default().bytes(MOST_ANSWER_BYTES).depth(16)).ok()
+                let limits = Limits::default().bytes(MOST_ANSWER_BYTES).depth(16);
+                parse_frame::<Reason, _, _>(body, limits).ok()
             })
         else {
             return Opened::Again(None, unaddressed(None));
@@ -844,9 +845,11 @@ enum Opened {
 
 /// The envelope `root` is, of `kind`, by `id`.
 fn enveloped(root: &Node<'_>, kind: &str, id: &str) -> Result<Envelope, Error> {
-    let accepts = optional(root, "accepts_response_payload", |value| match value {
-        Value::Bool(accepts) => Some(accepts),
-        _ => None,
+    let accepts = optional(root, "accepts_response_payload", |node| {
+        match node.value() {
+            Value::Bool(accepts) => Some(accepts),
+            _ => None,
+        }
     })?;
     Ok(Envelope {
         id: id.to_owned(),
@@ -854,8 +857,8 @@ fn enveloped(root: &Node<'_>, kind: &str, id: &str) -> Result<Envelope, Error> {
         payload: member(root, "payload")
             .map_or_else(|| "null".to_owned(), |node| node.raw().to_owned()),
         accepts_response_payload: accepts.unwrap_or(false),
-        retry_attempt: optional(root, "retry_attempt", count)?.unwrap_or(0),
-        retry_reason: optional(root, "retry_reason", text)?
+        retry_attempt: optional(root, "retry_attempt", Node::as_u64)?.unwrap_or(0),
+        retry_reason: optional(root, "retry_reason", Node::as_str)?
             .filter(|reason| !reason.is_empty())
             .map(ToOwned::to_owned),
     })
@@ -868,7 +871,7 @@ fn enveloped(root: &Node<'_>, kind: &str, id: &str) -> Result<Envelope, Error> {
 fn lifetime(root: &Node<'_>) -> Option<Duration> {
     member(root, "debug_info")
         .and_then(|debug| member(&debug, "approximate_connection_time"))
-        .and_then(|node| count(node.value()))
+        .and_then(|node| node.as_u64())
         .map(Duration::from_secs)
 }
 
