@@ -64,6 +64,11 @@ pub trait AppQueues: Sized {
     /// Each consumer of the application, by its queue's name: what its host
     /// hands a delivery to. None where it consumes no queue.
     fn queues(&self) -> Option<&Queues>;
+
+    /// Each consumer of the application, taken out of it: for a host that
+    /// hands them deliveries beside the application, as AWS Lambda's does.
+    /// None where it consumes no queue.
+    fn take_queues(&mut self) -> Option<Queues>;
 }
 
 impl<C: Send + Sync + 'static, K: Hold> AppQueues for App<C, K> {
@@ -73,12 +78,16 @@ impl<C: Send + Sync + 'static, K: Hold> AppQueues for App<C, K> {
         H: Handler<M> + Send + 'static,
         R: Random + Send + 'static,
     {
-        let queues = self.take_extension::<Queues>().unwrap_or_default();
+        let queues = self.take_queues().unwrap_or_default();
         Ok(self.extend(queues.with(consumer)?))
     }
 
     fn queues(&self) -> Option<&Queues> {
         self.extension::<Queues>()
+    }
+
+    fn take_queues(&mut self) -> Option<Queues> {
+        self.take_extension::<Queues>()
     }
 }
 
