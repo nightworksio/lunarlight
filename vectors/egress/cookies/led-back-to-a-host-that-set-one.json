@@ -1,0 +1,66 @@
+{
+  "component": "egress",
+  "case": "cookies/led-back-to-a-host-that-set-one",
+  "input": {
+    "scope": "origin",
+    "suffixes": [],
+    "redirects": 2,
+    "requests": [
+      {
+        "url": "https://api.out-there/x",
+        "cookie": null
+      }
+    ],
+    "answers": [
+      {
+        "set": [
+          "api=1"
+        ],
+        "location": "https://cdn.out-there/x"
+      },
+      {
+        "set": [
+          "cdn=2"
+        ],
+        "location": "https://api.out-there/y"
+      },
+      {
+        "set": [],
+        "location": null
+      }
+    ],
+    "names": {
+      "api.out-there": [
+        "192.88.99.10"
+      ],
+      "cdn.out-there": [
+        "192.88.99.10"
+      ],
+      "a.site.out-there": [
+        "192.88.99.10"
+      ],
+      "b.site.out-there": [
+        "192.88.99.10"
+      ]
+    }
+  },
+  "expect": {
+    "ok": {
+      "sent": [
+        {
+          "url": "https://api.out-there/x",
+          "cookie": null
+        },
+        {
+          "url": "https://cdn.out-there/x",
+          "cookie": null
+        },
+        {
+          "url": "https://api.out-there/y",
+          "cookie": "api=1"
+        }
+      ],
+      "held": 2
+    }
+  }
+}
