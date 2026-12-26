@@ -38,6 +38,7 @@ lunarlight-ident = { path = "../../crates/lunarlight-ident" }
 lunarlight-ip = { path = "../../crates/lunarlight-ip" }
 lunarlight-json = { path = "../../crates/lunarlight-json" }
 lunarlight-jsonld = { path = "../../crates/lunarlight-jsonld" }
+lunarlight-merge = { path = "../../crates/lunarlight-merge" }
 lunarlight-named = { path = "../../crates/lunarlight-named" }
 lunarlight-port = { path = "../../crates/lunarlight-port" }
 lunarlight-problem = { path = "../../crates/lunarlight-problem" }
@@ -98,7 +99,7 @@ doctest = false
 [features]
 default = ["base", "crypto-rustcrypto", "edges", "egress-tokio", "engines", "values", "webhook-sign"]
 base = ["backoff", "cbor", "clock", "glob", "ip", "named", "secret", "shown", "units"]
-values = ["codegen", "crypto", "csv", "http", "ident", "json", "locale", "problem", "schedule", "socket", "sse", "trace", "yaml"]
+values = ["codegen", "crypto", "csv", "http", "ident", "json", "locale", "merge", "problem", "schedule", "socket", "sse", "trace", "yaml"]
 engines = ["crawl", "jsonld", "messageformat", "redact", "statement", "webhook"]
 edges = ["egress"]
 # A breaker and a bucket told the time as PHP's dates, and kept as the JSON
@@ -177,6 +178,9 @@ json = ["dep:lunarlight-json", "units"]
 # `JsonError`, so a build with jsonld carries json.
 jsonld = ["dep:lunarlight-jsonld", "json"]
 locale = ["lunarlight-bridge/locale", "dep:serde", "dep:serde_json"]
+# Two maps merged by their keys and two texts by their lines, over what both
+# started from, as the crate merges them.
+merge = ["dep:lunarlight-merge"]
 # How every locale writes numbers, lists and dates, so that no message the
 # vectors write is passed over: an extension is installed once, and its size
 # costs no request.
@@ -206,6 +210,7 @@ problem = [
   "lunarlight-ident?/problem",
   "lunarlight-json?/problem",
   "lunarlight-jsonld?/problem",
+  "lunarlight-merge?/problem",
   "lunarlight-schedule?/problem",
   "lunarlight-socket?/problem",
   "lunarlight-sse?/problem",
@@ -284,6 +289,7 @@ lunarlight-ident = { workspace = true, optional = true }
 lunarlight-ip = { workspace = true, optional = true }
 lunarlight-json = { workspace = true, optional = true }
 lunarlight-jsonld = { workspace = true, optional = true }
+lunarlight-merge = { workspace = true, optional = true }
 lunarlight-named = { workspace = true, optional = true }
 # What polls a port's future once: the native backend answers a token's
 # check at once, and PHP waits for nothing.

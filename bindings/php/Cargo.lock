@@ -1581,6 +1581,14 @@ name = "lunarlight-locale"
 version = "0.0.0"
 
 [[package]]
+name = "lunarlight-merge"
+version = "0.0.0"
+dependencies = [
+ "lunarlight-lines",
+ "lunarlight-problem",
+]
+
+[[package]]
 name = "lunarlight-messageformat"
 version = "0.0.0"
 dependencies = [
@@ -1641,6 +1649,7 @@ dependencies = [
  "lunarlight-ip",
  "lunarlight-json",
  "lunarlight-jsonld",
+ "lunarlight-merge",
  "lunarlight-named",
  "lunarlight-port",
  "lunarlight-problem",
