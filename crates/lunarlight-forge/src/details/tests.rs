@@ -40,6 +40,7 @@ fn github_s_repository_is_read_whole() {
     let details = read(Forge::GitHub, GITHUB);
     assert_eq!(details.id(), 1_296_269);
     assert_eq!((details.name(), details.path()), ("app", "acme/app"));
+    assert_eq!(details.title(), "app");
     assert_eq!(details.url(), "https://github.com/acme/app");
     assert_eq!(details.visibility(), Visibility::Internal);
     assert_eq!(details.topics(), ["rust", "forge"]);
@@ -72,6 +73,7 @@ fn github_s_repository_is_read_whole() {
 fn gitlab_s_project_is_read_whole() {
     let details = read(Forge::GitLab, GITLAB);
     assert_eq!((details.id(), details.name()), (42, "app"));
+    assert_eq!(details.title(), "My App");
     assert_eq!(details.path(), "group/app");
     assert_eq!(details.visibility(), Visibility::Public);
     assert!(details.archived() && details.fork() && !details.template());
@@ -101,6 +103,8 @@ fn gitlab_says_nothing_of_a_method_it_names_otherwise() {
         "merge_trains_enabled": false, "merge_train_enforcement": "allow_bypass"}"#;
     let details = read(Forge::GitLab, bare);
     assert_eq!(details.merge(), &MergeMethods::default());
+    // A project named by its path alone shows that.
+    assert_eq!(details.title(), "a");
     assert_eq!(details.visibility(), Visibility::Private);
     assert_eq!(details.owner_kind(), Some(OwnerKind::Organization));
     let trains = details.merge_trains().unwrap();
