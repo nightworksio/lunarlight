@@ -18,7 +18,15 @@ pub(crate) trait Refusal: std::fmt::Display {
     fn kind(&self) -> &'static str;
 }
 
+#[cfg(feature = "csv")]
 impl Refusal for lunarlight_csv::Error {
+    fn kind(&self) -> &'static str {
+        Self::kind(self)
+    }
+}
+
+#[cfg(feature = "merge")]
+impl Refusal for lunarlight_merge::Error {
     fn kind(&self) -> &'static str {
         Self::kind(self)
     }

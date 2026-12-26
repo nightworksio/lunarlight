@@ -64,6 +64,8 @@
 //! - `webhook-sign`: `webhook`, and signing a delivery as its vendor would;
 //! - `statement`: detecting and reading a bank's export, and its self-check;
 //! - `locale`: language tags, ranges, `Accept-Language` and spellings;
+//! - `merge`: two maps merged by their keys and two texts by their lines,
+//!   over what both started from, each with its conflicts named;
 //! - `messageformat`: reading, checking and writing translated messages;
 //! - `trace`: traces, metrics and logs as OpenTelemetry carries them, each
 //!   text through a redactor, written as the request that sends them.
@@ -151,6 +153,7 @@ mod egress;
     feature = "ident",
     feature = "ip",
     feature = "locale",
+    feature = "merge",
     feature = "messageformat",
     feature = "schedule",
     feature = "secret",
@@ -184,6 +187,7 @@ mod enumeration;
     feature = "ident",
     feature = "ip",
     feature = "locale",
+    feature = "merge",
     feature = "messageformat",
     feature = "named",
     feature = "schedule",
@@ -210,10 +214,12 @@ mod ip;
 mod json;
 #[cfg(feature = "jsonld")]
 mod jsonld;
-#[cfg(feature = "redact")]
+#[cfg(any(feature = "merge", feature = "redact"))]
 mod keys;
 #[cfg(feature = "locale")]
 mod locale;
+#[cfg(feature = "merge")]
+mod merge;
 #[cfg(feature = "messageformat")]
 mod messageformat;
 mod module;
@@ -226,6 +232,7 @@ mod named;
     feature = "csv",
     feature = "glob",
     feature = "json",
+    feature = "merge",
     feature = "named",
     feature = "problem",
     feature = "secret",
@@ -248,7 +255,7 @@ mod problem;
 mod property;
 #[cfg(feature = "redact")]
 mod redact;
-#[cfg(feature = "csv")]
+#[cfg(any(feature = "csv", feature = "merge"))]
 mod refused;
 #[cfg(any(feature = "cbor", feature = "ident", feature = "ip", feature = "units"))]
 mod says;
@@ -274,6 +281,7 @@ mod statement;
     feature = "ident",
     feature = "ip",
     feature = "locale",
+    feature = "merge",
     feature = "messageformat",
     feature = "schedule",
     feature = "secret",

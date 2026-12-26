@@ -198,6 +198,7 @@ impl Problem {
     feature = "ident",
     feature = "json",
     feature = "jsonld",
+    feature = "merge",
     feature = "schedule",
     feature = "sse",
     feature = "yaml"
