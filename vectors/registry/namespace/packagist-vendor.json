@@ -43,7 +43,8 @@
           }
         ],
         "etag": null,
-        "last_modified": null
+        "last_modified": null,
+        "whole": true
       },
       "asked": [
         "https://packagist.org/packages/list.json?vendor=psr"
