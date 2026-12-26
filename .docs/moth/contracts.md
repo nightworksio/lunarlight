@@ -523,6 +523,10 @@ assert!(diff_on(&released, &Contract::new(), before).holds().is_err());
 assert!(diff_on(&released, &Contract::new(), day).holds().is_ok());
 ```
 
+A client marks its function deprecated, with the day it goes and what
+follows: `#[deprecated]` in Rust, `@deprecated` in TypeScript,
+`#[\Deprecated]` in PHP, and a line of the docstring in Python.
+
 ## A document of another writer
 
 `Contract::read` takes only the documents this crate writes.

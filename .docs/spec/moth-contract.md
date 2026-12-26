@@ -214,6 +214,11 @@ newly read or of another type, an answer gone or of another type, a query
 newly required, or a change of a type that breaks a client writing it
 in a body or reading it in an answer.
 
+A generated client marks the function of an operation that is going as
+its language marks one deprecated: `#[deprecated]`, `@deprecated`,
+`#[\Deprecated]`, and in Python, which has no mark before 3.13, a line of
+its docstring.
+
 `diff_on` is told an instant, and holds an operation taken out on the day
 the contract before gave its clients, or after it, to break none. `diff`
 is told none, and refuses it. An earlier day than the one given breaks a
