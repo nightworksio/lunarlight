@@ -1,0 +1,41 @@
+{
+  "component": "forge",
+  "case": "event/forgejo-package-created",
+  "input": {
+    "headers": [
+      [
+        "X-Forgejo-Event",
+        "package"
+      ]
+    ],
+    "body": "{\"action\": \"created\", \"repository\": null, \"package\": {\"id\": 8, \"owner\": {\"login\": \"acme\"}, \"repository\": {\"id\": 5, \"name\": \"app\", \"full_name\": \"acme/app\", \"private\": false, \"internal\": false, \"html_url\": \"https://codeberg.org/acme/app\"}, \"type\": \"cargo\", \"name\": \"app\", \"version\": \"0.1.0\", \"html_url\": \"https://codeberg.org/acme/-/packages/cargo/app/0.1.0\", \"created_at\": \"2026-01-01T00:00:00Z\"}, \"organization\": null}"
+  },
+  "expect": {
+    "ok": {
+      "forge": "forgejo",
+      "name": "package",
+      "kind": "package",
+      "event": {
+        "source": {
+          "id": 5,
+          "name": "app",
+          "title": "app",
+          "path": "acme/app",
+          "url": "https://codeberg.org/acme/app",
+          "visibility": "public",
+          "topics": null,
+          "properties": null,
+          "archived": null,
+          "fork": null,
+          "template": null,
+          "language": null
+        },
+        "said": "created",
+        "name": "app",
+        "kind": "cargo",
+        "version": "0.1.0",
+        "url": "https://codeberg.org/acme/-/packages/cargo/app/0.1.0"
+      }
+    }
+  }
+}

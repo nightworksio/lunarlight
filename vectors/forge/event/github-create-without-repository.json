@@ -1,0 +1,16 @@
+{
+  "component": "forge",
+  "case": "event/github-create-without-repository",
+  "input": {
+    "headers": [
+      [
+        "X-GitHub-Event",
+        "create"
+      ]
+    ],
+    "body": "{\"ref\": \"v1\", \"ref_type\": \"tag\"}"
+  },
+  "expect": {
+    "error": "malformed"
+  }
+}

@@ -1,0 +1,28 @@
+{
+  "component": "forge",
+  "case": "event/forgejo-package-linked-to-no-repository",
+  "input": {
+    "headers": [
+      [
+        "X-Forgejo-Event",
+        "package"
+      ]
+    ],
+    "body": "{\"action\": \"deleted\", \"package\": {\"id\": 8, \"repository\": null, \"type\": \"cargo\", \"name\": \"app\", \"version\": \"0.1.0\"}}"
+  },
+  "expect": {
+    "ok": {
+      "forge": "forgejo",
+      "name": "package",
+      "kind": "package",
+      "event": {
+        "source": null,
+        "said": "deleted",
+        "name": "app",
+        "kind": "cargo",
+        "version": "0.1.0",
+        "url": null
+      }
+    }
+  }
+}

@@ -1,0 +1,21 @@
+{
+  "component": "forge",
+  "case": "event/forgejo-registry-package-is-other",
+  "input": {
+    "headers": [
+      [
+        "X-Forgejo-Event",
+        "registry_package"
+      ]
+    ],
+    "body": "{}"
+  },
+  "expect": {
+    "ok": {
+      "forge": "forgejo",
+      "name": "registry_package",
+      "kind": "other",
+      "event": null
+    }
+  }
+}

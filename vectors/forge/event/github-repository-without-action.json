@@ -1,0 +1,16 @@
+{
+  "component": "forge",
+  "case": "event/github-repository-without-action",
+  "input": {
+    "headers": [
+      [
+        "X-GitHub-Event",
+        "repository"
+      ]
+    ],
+    "body": "{\"repository\": {\"id\": 7, \"name\": \"app\", \"full_name\": \"acme/app\", \"private\": false, \"html_url\": \"https://github.com/acme/app\", \"topics\": [\"cli\"]}}"
+  },
+  "expect": {
+    "error": "malformed"
+  }
+}

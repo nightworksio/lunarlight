@@ -1,0 +1,28 @@
+{
+  "component": "forge",
+  "case": "event/github-package-of-no-repository-and-no-version",
+  "input": {
+    "headers": [
+      [
+        "X-GitHub-Event",
+        "package"
+      ]
+    ],
+    "body": "{\"action\": \"updated\", \"package\": {\"id\": 1, \"name\": \"app\", \"package_type\": \"container\", \"package_version\": null}}"
+  },
+  "expect": {
+    "ok": {
+      "forge": "github",
+      "name": "package",
+      "kind": "package",
+      "event": {
+        "source": null,
+        "said": "updated",
+        "name": "app",
+        "kind": "container",
+        "version": null,
+        "url": null
+      }
+    }
+  }
+}
