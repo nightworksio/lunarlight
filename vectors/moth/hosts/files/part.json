@@ -1,0 +1,155 @@
+{
+  "component": "moth",
+  "case": "hosts/files/part",
+  "input": {
+    "exchanges": [
+      {
+        "method": "PUT",
+        "path": "/files/part.txt?grant=eyJhbGciOiJIUzI1NiIsInR5cCI6ImZpbGVzLWdyYW50K2p3dCJ9.eyJhdWQiOiJmaWxlcyIsImV4cCI6MzAwLCJodG0iOiJQVVQiLCJwYXRoIjoicGFydC50eHQiLCJtZWRpYSI6InRleHQvcGxhaW4iLCJtb3N0Ijo2NH0.T0V3ac3m1ideUm9F6IILlIpguNJ6tJZqp8hTFSs9bDw",
+        "headers": [
+          [
+            "content-type",
+            "text/plain"
+          ]
+        ],
+        "body": "0123456789"
+      },
+      {
+        "method": "GET",
+        "path": "/files/part.txt?grant=eyJhbGciOiJIUzI1NiIsInR5cCI6ImZpbGVzLWdyYW50K2p3dCJ9.eyJhdWQiOiJmaWxlcyIsImV4cCI6MzAwLCJodG0iOiJHRVQiLCJwYXRoIjoicGFydC50eHQifQ.sdv5XgmN8Oz6NX7UquXixEFAuqrhYhkd2ORHtEFFZf4",
+        "headers": [
+          [
+            "range",
+            "bytes=2-4"
+          ]
+        ],
+        "reads": [
+          "accept-ranges",
+          "content-range"
+        ]
+      },
+      {
+        "method": "GET",
+        "path": "/files/part.txt?grant=eyJhbGciOiJIUzI1NiIsInR5cCI6ImZpbGVzLWdyYW50K2p3dCJ9.eyJhdWQiOiJmaWxlcyIsImV4cCI6MzAwLCJodG0iOiJHRVQiLCJwYXRoIjoicGFydC50eHQifQ.sdv5XgmN8Oz6NX7UquXixEFAuqrhYhkd2ORHtEFFZf4",
+        "headers": [
+          [
+            "range",
+            "bytes=8-99"
+          ]
+        ],
+        "reads": [
+          "accept-ranges",
+          "content-range"
+        ]
+      },
+      {
+        "method": "GET",
+        "path": "/files/part.txt?grant=eyJhbGciOiJIUzI1NiIsInR5cCI6ImZpbGVzLWdyYW50K2p3dCJ9.eyJhdWQiOiJmaWxlcyIsImV4cCI6MzAwLCJodG0iOiJHRVQiLCJwYXRoIjoicGFydC50eHQifQ.sdv5XgmN8Oz6NX7UquXixEFAuqrhYhkd2ORHtEFFZf4",
+        "headers": [
+          [
+            "range",
+            "bytes=2-4"
+          ],
+          [
+            "if-range",
+            "\"another\""
+          ]
+        ],
+        "reads": [
+          "accept-ranges",
+          "content-range"
+        ]
+      },
+      {
+        "method": "GET",
+        "path": "/files/part.txt?grant=eyJhbGciOiJIUzI1NiIsInR5cCI6ImZpbGVzLWdyYW50K2p3dCJ9.eyJhdWQiOiJmaWxlcyIsImV4cCI6MzAwLCJodG0iOiJHRVQiLCJwYXRoIjoicGFydC50eHQifQ.sdv5XgmN8Oz6NX7UquXixEFAuqrhYhkd2ORHtEFFZf4",
+        "headers": [
+          [
+            "range",
+            "bytes=10-"
+          ]
+        ],
+        "reads": [
+          "accept-ranges",
+          "content-range"
+        ]
+      },
+      {
+        "method": "GET",
+        "path": "/files/part.txt?grant=eyJhbGciOiJIUzI1NiIsInR5cCI6ImZpbGVzLWdyYW50K2p3dCJ9.eyJhdWQiOiJmaWxlcyIsImV4cCI6MzAwLCJodG0iOiJHRVQiLCJwYXRoIjoicGFydC50eHQifQ.sdv5XgmN8Oz6NX7UquXixEFAuqrhYhkd2ORHtEFFZf4",
+        "headers": [
+          [
+            "if-match",
+            "\"another\""
+          ]
+        ],
+        "reads": []
+      },
+      {
+        "method": "GET",
+        "path": "/files/part.txt?grant=eyJhbGciOiJIUzI1NiIsInR5cCI6ImZpbGVzLWdyYW50K2p3dCJ9.eyJhdWQiOiJmaWxlcyIsImV4cCI6MzAwLCJodG0iOiJHRVQiLCJwYXRoIjoicGFydC50eHQifQ.sdv5XgmN8Oz6NX7UquXixEFAuqrhYhkd2ORHtEFFZf4",
+        "headers": [
+          [
+            "if-none-match",
+            "*"
+          ]
+        ],
+        "reads": []
+      }
+    ],
+    "needs": "files"
+  },
+  "expect": {
+    "ok": [
+      {
+        "status": 204,
+        "headers": {},
+        "body": ""
+      },
+      {
+        "status": 206,
+        "headers": {
+          "content-type": "application/octet-stream",
+          "accept-ranges": "bytes",
+          "content-range": "bytes 2-4/10"
+        },
+        "body": "234"
+      },
+      {
+        "status": 206,
+        "headers": {
+          "content-type": "application/octet-stream",
+          "accept-ranges": "bytes",
+          "content-range": "bytes 8-9/10"
+        },
+        "body": "89"
+      },
+      {
+        "status": 200,
+        "headers": {
+          "content-type": "application/octet-stream",
+          "accept-ranges": "bytes"
+        },
+        "body": "0123456789"
+      },
+      {
+        "status": 416,
+        "headers": {
+          "accept-ranges": "bytes",
+          "content-range": "bytes */10"
+        },
+        "body": ""
+      },
+      {
+        "status": 412,
+        "headers": {},
+        "body": ""
+      },
+      {
+        "status": 304,
+        "headers": {},
+        "body": ""
+      }
+    ]
+  }
+}
