@@ -166,7 +166,9 @@ and the objects they are kept as; the others are in [L3 edges](l3.md).
   One value is kept at the prefix and the SHA-256 of the caller and the key,
   each framed with its length: the attempt, sixteen bytes drawn; the SHA-256
   of the request's parts; the end; and the state with the answer, of at most
-  `most` bytes, 60,000. It is written through the conditional write alone,
+  `most` bytes, 60,000.
+
+  It is written through the conditional write alone,
   so of the callers that ask at once one is `First`, and an attempt whose
   write the store took and did not answer knows its own. A value that is
   none of these is refused and never replaced. `sweep` removes the keys past
