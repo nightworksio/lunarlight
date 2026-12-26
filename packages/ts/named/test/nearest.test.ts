@@ -112,6 +112,18 @@ test('a budget allows its fewest or its share of the length', () => {
     expect(Budget.of(5, 1).allows('abc')).toBe(5);
 });
 
+test('a budget that adds allows its fewest and its share of the length', () => {
+    const adding = Budget.adding(2, 4);
+    expect([adding.fewest(), adding.lettersPerEdit(), adding.adds()]).toEqual([2, 4, true]);
+    expect([Budget.of(2, 4).adds(), Budget.STANDARD.adds()]).toEqual([false, false]);
+    const names = ['', 'abc', 'abcd', 'abcdefg', 'abcdefgh'];
+    expect(names.map((name) => adding.allows(name))).toEqual([2, 2, 3, 3, 4]);
+    expect(Budget.adding(2, 0).allows('abcdefgh')).toBe(2);
+    expect(nearest('abcd', ['axyz'], adding)).toBe('axyz');
+    expect(nearest('abcd', ['axyz'], Budget.of(2, 4))).toBeUndefined();
+    expect(() => Budget.adding(-1, 4)).toThrow(RangeError);
+});
+
 test('a tighter or a looser budget moves what is near', () => {
     expect(nearest('tress', ['trees'], Budget.of(0, 0))).toBeUndefined();
     expect(nearest('trees', ['trees'], Budget.of(0, 0))).toBe('trees');

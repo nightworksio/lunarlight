@@ -2,7 +2,8 @@ import { counts, lower, wellFormed } from '@nightworksio/lunarlight-bytes';
 
 /**
  * How many edits a misspelt name may be from a known one and still be taken for it: one edit for
- * every `lettersPerEdit` characters of the misspelt name, and never fewer than `fewest`.
+ * every `lettersPerEdit` characters of the misspelt name, and never fewer than `fewest`, or, as
+ * {@link Budget.adding} makes one, that share and `fewest` together.
  *
  * A short name has few letters to go wrong, so a share of its length alone would allow it none,
  * and `fewest` lets a two-letter name still find its one-letter slip. A long name has room for
@@ -13,13 +14,15 @@ export class Budget {
      * One edit, or one for every three characters of a longer name: a slip in a short name, and a
      * few in a long one, but not a name that shares only some of its letters.
      */
-    static readonly STANDARD: Budget = new Budget(1, 3);
+    static readonly STANDARD: Budget = new Budget(1, 3, false);
 
     readonly #fewest: number;
     readonly #lettersPerEdit: number;
+    readonly #adds: boolean;
 
-    private constructor(fewest: number, lettersPerEdit: number) {
+    private constructor(fewest: number, lettersPerEdit: number, adds: boolean) {
         [this.#fewest, this.#lettersPerEdit] = counts(fewest, lettersPerEdit);
+        this.#adds = adds;
     }
 
     /**
@@ -28,7 +31,17 @@ export class Budget {
      * no share of the length, and `fewest` edits alone.
      */
     static of(fewest: number, lettersPerEdit: number): Budget {
-        return new Budget(fewest, lettersPerEdit);
+        return new Budget(fewest, lettersPerEdit, false);
+    }
+
+    /**
+     * A budget of `fewest` edits, and one more for every `lettersPerEdit` characters of the misspelt
+     * name; a `RangeError` where either is no count. It grows from the first characters on, where
+     * {@link Budget.of} allows `fewest` alone until the share of the length passes it. A
+     * `lettersPerEdit` of 0 adds nothing.
+     */
+    static adding(fewest: number, lettersPerEdit: number): Budget {
+        return new Budget(fewest, lettersPerEdit, true);
     }
 
     /** The fewest edits it allows any name. */
@@ -41,6 +54,14 @@ export class Budget {
         return this.#lettersPerEdit;
     }
 
+    /**
+     * Whether the share of the length is added to the fewest, as {@link Budget.adding} makes one, or
+     * allowed in its place where it is more.
+     */
+    adds(): boolean {
+        return this.#adds;
+    }
+
     /** How many edits it allows `name`, counted from its characters, each a code point. */
     allows(name: string): number {
         return this.allowed(characters(name).length);
@@ -49,7 +70,7 @@ export class Budget {
     /** How many edits it allows a name of `length` characters. @internal */
     allowed(length: number): number {
         const share = this.#lettersPerEdit === 0 ? 0 : Math.floor(length / this.#lettersPerEdit);
-        return Math.max(this.#fewest, share);
+        return this.#adds ? this.#fewest + share : Math.max(this.#fewest, share);
     }
 }
 
