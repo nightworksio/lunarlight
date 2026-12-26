@@ -11,7 +11,9 @@
  *   {@link parseUnique} reads the same and refuses a text with a key twice as `repeated`, for a
  *   reader of a stranger's JSON, which two readers could read as saying two things.
  *   {@link parseObject} reads a stranger's bytes so in one call, as UTF-8 and as one object, which
- *   is what an answer, a delivery or a record is.
+ *   is what an answer, a delivery or a record is. {@link parseFrame} reads a text so within its
+ *   reader's own limits and refuses it in the reader's own words, which is how a message of a
+ *   connection is read, and {@link asString} is what a node says where it is a string.
  * - {@link read} and {@link Document.value} give what a text says, as a {@link Json}, and refuse
  *   one with a key twice as `repeated`.
  * - {@link Document.canonical} writes a document's value as RFC 8785 writes it, as the Rust
@@ -54,13 +56,24 @@ export {
     type Key,
     type Kind,
     type Node,
+    asString,
 } from './document.ts';
 export type { Integers } from './canonical.ts';
 export type { Step } from './edit.ts';
 export { Edits, Replacement } from './edits.ts';
 export { JsonError, type Reason } from './error.ts';
 export { type Indent, type LineEnd, NewValue } from './new.ts';
-export { BYTES, DEPTH, Limits, parse, parseObject, parseUnique, read } from './parse.ts';
+export {
+    BYTES,
+    DEPTH,
+    type FrameRefusal,
+    Limits,
+    parse,
+    parseFrame,
+    parseObject,
+    parseUnique,
+    read,
+} from './parse.ts';
 export { Pointer, PointerError, type PointerKind, pointed, pointerOf } from './pointer.ts';
 export {
     isNotification,

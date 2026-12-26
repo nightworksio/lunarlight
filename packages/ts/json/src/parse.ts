@@ -11,7 +11,16 @@ import {
     validUpTo,
 } from '@nightworksio/lunarlight-bytes';
 
-import { Document, type Json, type Key, type Kind, ReadKey, ReadNode, unique } from './document.ts';
+import {
+    Document,
+    type Json,
+    type Key,
+    type Kind,
+    type Node,
+    ReadKey,
+    ReadNode,
+    unique,
+} from './document.ts';
 import type { Step } from './edit.ts';
 import { JsonError, type Reason } from './error.ts';
 import { Marks } from './marks.ts';
@@ -162,6 +171,40 @@ export function parseObject(
         throw new JsonError('not_an_object', bytes, root.span[0]);
     }
     return document;
+}
+
+/** Why a text is no frame, as {@link parseFrame} tells its reader. */
+export type FrameRefusal = 'too_large' | 'too_deep' | 'repeated' | 'unreadable' | 'not_an_object';
+
+/**
+ * `text` read as one JSON object of at most `mostBytes` bytes, nested `mostDepth` deep, no member
+ * of which, at any depth, is named twice: what arrives over a connection a message at a time, a
+ * frame. It is the Rust crate's `parse_frame`, and answers the object.
+ *
+ * What is wrong with a frame is one of its reader's own reasons, so it throws what `refused` makes
+ * of why and of the byte the text is wrong at: `too_large`, `too_deep` and `repeated` where
+ * {@link parseUnique} says so, `unreadable` for any other text that is no JSON, and
+ * `not_an_object`, at the start, for JSON that is no object.
+ */
+export function parseFrame(
+    text: string,
+    mostBytes: number,
+    mostDepth: number,
+    refused: (why: FrameRefusal, at: number) => Error,
+): Node {
+    let root: Node;
+    try {
+        root = parseUnique(text, new Limits().bytes(mostBytes).depth(mostDepth)).root();
+    } catch (error) {
+        // Nothing else is thrown: the depth is bounded before it could reach the stack's.
+        const { kind, at } = error as JsonError;
+        const named = kind === 'too_large' || kind === 'too_deep' || kind === 'repeated';
+        throw refused(named ? kind : 'unreadable', at);
+    }
+    if (root.kind !== 'object') {
+        throw refused('not_an_object', 0);
+    }
+    return root;
 }
 
 /**
