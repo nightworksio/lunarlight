@@ -1,0 +1,42 @@
+[package]
+name = "lunarlight-moth-files"
+description = "A directory a Moth application serves by its grants: each upload streamed to its place within its bounds, each file handed back so that no browser runs it"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+repository.workspace = true
+authors.workspace = true
+publish.workspace = true
+
+[features]
+default = ["problem"]
+# A refusal explains itself as a `lunarlight_problem::Problem`, as Moth's
+# core has it. On by default, as the core's is.
+problem = ["dep:lunarlight-problem", "lunarlight-moth/problem"]
+
+[dependencies]
+# The status a request is refused with, and the headers a file is served with.
+http.workspace = true
+# When a grant expires.
+lunarlight-clock.workspace = true
+# The key the grants of the application every host is held to are signed with.
+lunarlight-crypto.workspace = true
+# The files, their staged writes, and the grants of a route.
+lunarlight-files = { workspace = true, features = ["grants"] }
+# A segment of a path decoded, and how long an answer is kept.
+lunarlight-http.workspace = true
+# The application the routes are of.
+lunarlight-moth.workspace = true
+# What a refusal explains itself as, with the `problem` feature.
+lunarlight-problem = { workspace = true, optional = true }
+lunarlight-secret.workspace = true
+
+[dev-dependencies]
+# The files in memory, a clock, and the cases of the hosts' shared suite.
+lunarlight-testkit = { workspace = true, features = ["clock", "files", "vectors"] }
+serde = { workspace = true, features = ["derive", "std"] }
+serde_json.workspace = true
+
+[lints]
+workspace = true

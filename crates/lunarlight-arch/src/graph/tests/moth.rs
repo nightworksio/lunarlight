@@ -164,6 +164,7 @@ fn moth_s_core_and_features_reach_no_runtime_and_its_hosts_may() {
             "lunarlight-moth-auth",
             "lunarlight-moth-otel",
             "lunarlight-moth-contract",
+            "lunarlight-moth-files",
             "lunarlight-moth-spa",
             "lunarlight-moth-mcp",
             "lunarlight-moth-cli",

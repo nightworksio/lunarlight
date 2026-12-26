@@ -704,6 +704,10 @@ pub(super) const ROWS: &[Component] = &[
         outside: Some(&["http"]),
         ..core("lunarlight-moth-contract", Layer::MothFeatures)
     },
+    Component {
+        outside: Some(&["http"]),
+        ..core("lunarlight-moth-files", Layer::MothFeatures)
+    },
     // The routes of a built single-page app, whose engine is `spa`: an
     // answer of its in the `http` crate's types.
     Component {

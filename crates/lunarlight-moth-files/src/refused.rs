@@ -1,0 +1,174 @@
+//! Why a request for a file was refused.
+
+use std::fmt;
+
+use http::StatusCode;
+use lunarlight_files::{FilesError, GrantError, UploadError};
+use lunarlight_moth::{Answer, Answered, FeatureRefusal, Refusal};
+
+/// Why a request for a file was not done, which an application names a problem
+/// of its own for by its [`kind`](Self::kind).
+///
+/// It says nothing of the file: its path may name whose it is. The reason
+/// beneath it, by the name `lunarlight-files` gives it, is in the request's
+/// log and not in its answer.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
+#[non_exhaustive]
+pub enum FileRefused {
+    /// The request has no grant that lets it: `403`.
+    Ungranted(GrantError),
+    /// The upload is not what its grant holds it to: `415` for its media
+    /// type, `400` for its checksum, and `413` for its size.
+    Upload(UploadError),
+    /// The platform refused the file, for the reason of this name: `500`.
+    Failed(&'static str),
+}
+
+impl FileRefused {
+    /// Its kind, in `snake_case`: what a caller matches on.
+    #[must_use]
+    pub const fn kind(self) -> &'static str {
+        match self {
+            Self::Ungranted(_) => "file_ungranted",
+            Self::Upload(UploadError::TooLarge) => "too_large",
+            Self::Upload(UploadError::MediaType) => "file_media_type",
+            Self::Upload(_) => "file_checksum",
+            Self::Failed(_) => "file_failed",
+        }
+    }
+
+    /// The status it is answered with.
+    const fn status(self) -> StatusCode {
+        match self {
+            Self::Ungranted(_) => StatusCode::FORBIDDEN,
+            Self::Upload(UploadError::TooLarge) => StatusCode::PAYLOAD_TOO_LARGE,
+            Self::Upload(UploadError::MediaType) => StatusCode::UNSUPPORTED_MEDIA_TYPE,
+            Self::Upload(_) => StatusCode::BAD_REQUEST,
+            Self::Failed(_) => StatusCode::INTERNAL_SERVER_ERROR,
+        }
+    }
+
+    /// The reason beneath it, by its own name.
+    const fn cause(self) -> &'static str {
+        match self {
+            Self::Ungranted(grant) => grant.kind(),
+            Self::Upload(upload) => upload.kind(),
+            Self::Failed(reason) => reason,
+        }
+    }
+
+    /// What happened, what it means and what to do.
+    pub(crate) const fn explained(self) -> [&'static str; 3] {
+        match self {
+            Self::Ungranted(_) => [
+                "The link does not let this request read or write the file.",
+                "Nothing was read or written.",
+                "Ask for a new link: one is for one file, one method and a short time.",
+            ],
+            Self::Upload(_) => [
+                "The file is not the one its link is for.",
+                "It was not kept, and a file that was there is there still.",
+                "Send the file the link was asked for, with the Content-Type it names.",
+            ],
+            Self::Failed(_) => [
+                "The file could not be read or written.",
+                "The file at its place is whole: the one that was there, or the new one.",
+                "Try again later.",
+            ],
+        }
+    }
+}
+
+impl fmt::Display for FileRefused {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        match self {
+            Self::Ungranted(_) => f.write_str("the request has no grant that lets it"),
+            Self::Upload(upload) => upload.fmt(f),
+            Self::Failed(_) => f.write_str("the file could not be read or written"),
+        }
+    }
+}
+
+impl std::error::Error for FileRefused {}
+
+impl From<GrantError> for FileRefused {
+    fn from(refused: GrantError) -> Self {
+        Self::Ungranted(refused)
+    }
+}
+
+impl From<UploadError> for FileRefused {
+    fn from(refused: UploadError) -> Self {
+        Self::Upload(refused)
+    }
+}
+
+impl From<&FilesError> for FileRefused {
+    fn from(refused: &FilesError) -> Self {
+        Self::Failed(refused.kind())
+    }
+}
+
+impl From<FileRefused> for Refusal {
+    fn from(refused: FileRefused) -> Self {
+        let [what, means, todo] = refused.explained();
+        FeatureRefusal::new(refused, refused.kind(), refused.status())
+            .because(Some(refused.cause()))
+            .explained(what, means, todo)
+            .into()
+    }
+}
+
+impl Answer for FileRefused {
+    fn answer(self) -> Answered {
+        Refusal::from(self).answer()
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use lunarlight_files::{Below, FilesErrorKind};
+
+    use super::*;
+
+    #[test]
+    fn a_refusal_is_answered_by_its_kind_and_its_cause_is_for_the_log() {
+        let failed = FilesError::new(FilesErrorKind::NotOwned, &Below::new("ada/a").unwrap(), "");
+        for (refused, status, kind, cause) in [
+            (
+                FileRefused::from(GrantError::Forged),
+                403,
+                "file_ungranted",
+                "forged",
+            ),
+            (UploadError::TooLarge.into(), 413, "too_large", "too_large"),
+            (
+                UploadError::MediaType.into(),
+                415,
+                "file_media_type",
+                "other_media_type",
+            ),
+            (
+                UploadError::Checksum.into(),
+                400,
+                "file_checksum",
+                "checksum",
+            ),
+            ((&failed).into(), 500, "file_failed", failed.kind()),
+        ] {
+            let Refusal::Feature { refused: answered } = Refusal::from(refused) else {
+                panic!("{refused:?} is this crate's");
+            };
+            assert_eq!(answered.status().as_u16(), status);
+            assert_eq!((answered.kind(), refused.kind()), (kind, kind));
+            assert_eq!(answered.cause(), Some(cause));
+            for said in answered.explanation() {
+                assert!(said.ends_with('.'), "{said:?}");
+            }
+            let said = refused.to_string();
+            assert!(!said.is_empty() && !said.contains("ada"), "{said}");
+        }
+        let forged = FileRefused::from(GrantError::Forged).to_string();
+        assert_eq!(forged, FileRefused::from(GrantError::Expired).to_string());
+    }
+}
