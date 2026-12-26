@@ -585,6 +585,36 @@ impl Target {
     /// whole message within the vendor's bound, each as the vendor counts
     /// it; nothing where it fits.
     fn over(&self, head: &Head, part: &Text, first: bool) -> Option<(usize, usize)> {
+        self.passed(head, part, first, &|| self.whole(head, part, first))
+    }
+
+    /// How long the whole message of `part` is, as the first message or a
+    /// later one, as it is sent and as the vendor counts it.
+    fn whole(&self, head: &Head, part: &Text, first: bool) -> usize {
+        let ids = Ids::longest(self, first);
+        match self.vendor {
+            Vendor::Mastodon => write::counted(self, head, part, first),
+            Vendor::Ntfy => write::notice(head, part, first).len(),
+            // The Bot Framework counts a message in bytes of UTF-16.
+            Vendor::Teams if self.is_teams_bot() => Measure::Utf16
+                .count(&write::body(self, head, part, first, &ids))
+                .saturating_mul(2),
+            _ => write::body(self, head, part, first, &ids).len(),
+        }
+    }
+
+    /// The first bound `part` passes, as [`over`](Self::over) says, with
+    /// `whole` telling how long the whole message is. To tell it a message
+    /// is written, and a cut asks this of every piece it tries, so `whole`
+    /// is asked only where a bound holds the whole message and the part
+    /// passes no bound before it.
+    fn passed(
+        &self,
+        head: &Head,
+        part: &Text,
+        first: bool,
+        whole: &dyn Fn() -> usize,
+    ) -> Option<(usize, usize)> {
         let vendor = self.vendor;
         let measure = vendor.measure();
         let text = if first {
@@ -646,24 +676,9 @@ impl Target {
             }
         };
         let message = self.limits.most_message().or_else(|| self.most_message());
-        // The whole message is written, to be measured, only where a bound
-        // holds it.
-        let whole = |most: usize| {
-            let ids = Ids::longest(self, first);
-            let size = match vendor {
-                Vendor::Mastodon => write::counted(self, head, part, first),
-                Vendor::Ntfy => write::notice(head, part, first).len(),
-                // The Bot Framework counts a message in bytes of UTF-16.
-                Vendor::Teams if self.is_teams_bot() => Measure::Utf16
-                    .count(&write::body(self, head, part, first, &ids))
-                    .saturating_mul(2),
-                _ => write::body(self, head, part, first, &ids).len(),
-            };
-            past(size, Some(most))
-        };
         past(part.size(measure), text)
             .or_else(fields)
-            .or_else(|| message.and_then(whole))
+            .or_else(|| message.and_then(|most| past(whole(), Some(most))))
     }
 }
 
