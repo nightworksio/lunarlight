@@ -1,7 +1,11 @@
+use std::collections::BTreeMap;
+#[cfg(feature = "problem")]
+use std::sync::Mutex;
+use std::sync::atomic::{AtomicUsize, Ordering};
 use std::task::Poll;
 
 use lunarlight_json::Limits as JsonLimits;
-use lunarlight_moth::{App, Limits, Stage};
+use lunarlight_moth::{App, Limits, Stage, StartError};
 use serde::Deserialize;
 
 use super::*;
@@ -54,6 +58,16 @@ async fn write(Valid(note): Valid<NewNote>) -> String {
 /// An application of one route that writes a note.
 fn notes() -> App<()> {
     App::new(()).post("/notes", write).unwrap()
+}
+
+/// What the start of `app` comes to.
+fn started(app: App<()>) -> Result<App<()>, StartError> {
+    lunarlight_testkit::answered(app.start()).unwrap()
+}
+
+/// Why `app` does not start.
+fn unstarted(app: App<()>) -> String {
+    started(app).unwrap_err().to_string()
 }
 
 /// What `app` answers a body of `media` posted to `/notes`: its status
@@ -327,7 +341,7 @@ impl Typed for Doubled {
 }
 
 #[test]
-fn a_type_with_no_schema_is_the_application_s_fault_each_time() {
+fn an_application_whose_route_reads_a_type_with_no_schema_does_not_start() {
     async fn broken(Valid(_): Valid<Broken>) -> &'static str {
         "read"
     }
@@ -335,21 +349,20 @@ fn a_type_with_no_schema_is_the_application_s_fault_each_time() {
         "read"
     }
     let app = App::new(()).post("/notes", broken).unwrap();
-    for _ in 0..2 {
-        let (status, text) = posted(&app, "{}");
-        assert_eq!(status, 500);
-        assert!(
-            text.ends_with(r#""detail":"the type `Broken` has no schema a body can be held to","kind":"untyped_body"}"#),
-            "{text}"
-        );
-    }
-    let app = App::new(()).post("/notes", doubled).unwrap();
-    assert_eq!(posted(&app, "{}").0, 500);
+    // Handed a request without being started, it holds the body to nothing
+    // and says so.
+    let (status, text) = posted(&app, "{}");
+    assert_eq!(status, 500);
+    assert!(text.ends_with(r#","kind":"unwired"}"#), "{text}");
+    let app = app.post("/doubled", doubled).unwrap();
     // Neither is for a format, so neither names one.
-    let unformed = |untyped: Untyped| untyped.format().cloned();
-    assert_eq!(read::<Doubled>().err().map(unformed), Some(None));
-    assert_eq!(read::<Broken>().err().map(unformed), Some(None));
-    assert!(read::<NewNote>().is_ok());
+    assert_eq!(
+        unstarted(app),
+        "the application lacks what its routes take: \
+         POST /notes takes a body held to its type, and the type `Broken` has no schema a body can be held to; \
+         POST /doubled takes a body held to its type, and the type `Doubled` has no schema a body can be held to"
+    );
+    assert!(started(notes()).is_ok());
 }
 
 /// A type whose schema names a format that is a slip of one.
@@ -385,7 +398,7 @@ impl Typed for Called {
 }
 
 #[test]
-fn a_type_that_names_a_format_no_one_knows_is_held_to_nothing_and_says_so() {
+fn an_application_whose_route_reads_a_type_of_a_format_no_one_knows_does_not_start() {
     async fn misnamed(Valid(_): Valid<Misnamed>) -> &'static str {
         "read"
     }
@@ -393,56 +406,54 @@ fn a_type_that_names_a_format_no_one_knows_is_held_to_nothing_and_says_so() {
         "read"
     }
     let app = App::new(()).post("/notes", misnamed).unwrap();
-    // A body that would hold, and one that would not, are refused alike:
-    // neither is held to a format that is none.
-    for body in [
-        r#"{"mail": "a@b.example"}"#,
-        r#"{"mail": "no address"}"#,
-        "{}",
-    ] {
-        let (status, text) = posted(&app, body);
-        assert_eq!(status, 500, "{body}");
-        let detail = concat!(
-            r#""detail":"the type `Misnamed` has no schema a body can be held to: "#,
-            "it names the format `emali` at `/properties/mail/format` of `Misnamed`; ",
-            r#"did you mean `email`?","kind":"untyped_body"}"#
-        );
-        assert!(text.ends_with(detail), "{text}");
-    }
-    let app = App::new(()).post("/notes", called).unwrap();
-    assert_eq!(posted(&app, r#"{"at": "anything"}"#).0, 500);
-    let why = |untyped: Untyped| {
-        let format = untyped.format().cloned();
-        (untyped.name(), format.map(|format| format.to_string()))
-    };
     assert_eq!(
-        read::<Misnamed>().err().map(why),
-        Some((
-            "Misnamed",
-            Some(
-                "`emali` at `/properties/mail/format` of `Misnamed`; did you mean `email`?"
-                    .to_owned()
-            )
-        ))
+        unstarted(app),
+        "the application lacks what its routes take: \
+         POST /notes takes a body held to its type, and the type `Misnamed` has no schema a body can be held to: \
+         it names the format `emali` at `/properties/mail/format` of `Misnamed`; did you mean `email`?"
     );
+    let app = App::new(()).post("/notes", called).unwrap();
+    assert!(started(app).is_err());
     // The type named is the one a body was to be read as, and the format
     // is said of the one whose schema names it.
     let used = read::<Called>().err().map(|untyped| {
-        let format = untyped.format().cloned();
+        let format = untyped.format;
         (
-            untyped.name(),
+            untyped.name,
             format.map(|format| (format.of().to_owned(), format.meant())),
         )
     });
     assert_eq!(used, Some(("Called", Some(("Phone".to_owned(), None)))));
 }
 
+/// How many times the schema of [`Counted`] was read.
+static READ: AtomicUsize = AtomicUsize::new(0);
+
+/// A type that counts each reading of its schema.
+#[derive(Deserialize)]
+struct Counted {}
+
+impl Typed for Counted {
+    const NAME: &str = "Counted";
+    const SCHEMA: &str = r#"{"type": "object"}"#;
+
+    fn uses(_: &mut Types) {
+        READ.fetch_add(1, Ordering::SeqCst);
+    }
+}
+
 #[test]
-fn a_type_s_schema_is_read_once() {
-    let first = schema::<NewNote>().unwrap();
-    let second = schema::<NewNote>().unwrap();
-    assert!(Arc::ptr_eq(&first, &second));
-    assert!(!Arc::ptr_eq(&first, &schema::<Owner>().unwrap()));
+fn a_type_s_schema_is_read_once_for_each_route_that_reads_it() {
+    async fn counted(Valid(_): Valid<Counted>) -> &'static str {
+        "read"
+    }
+    let app = App::new(()).post("/notes", counted).unwrap();
+    assert_eq!(READ.load(Ordering::SeqCst), 1);
+    for _ in 0..2 {
+        assert_eq!(posted(&app, "{}"), (200, "read".to_owned()));
+        assert_eq!(posted(&app, "[]").0, 422);
+    }
+    assert_eq!(READ.load(Ordering::SeqCst), 1);
 }
 
 /// A failure of the keyword `keyword` at `at` of a schema.
@@ -538,8 +549,6 @@ fn what_a_body_is_refused_as_says_no_more_than_a_count() {
         name: "Note",
         format: None,
     };
-    assert_eq!(untyped.name(), "Note");
-    assert_eq!(untyped.format(), None);
     assert_eq!(
         untyped.to_string(),
         "the type `Note` has no schema a body can be held to"
@@ -555,10 +564,7 @@ fn what_a_body_is_refused_as_says_no_more_than_a_count() {
         ),
         "Valid(lunarlight_moth_contract::valid::tests::NewNote)"
     );
-    assert_eq!(
-        [INVALID, UNCHECKED, UNTYPED],
-        ["invalid_body", "unchecked_body", "untyped_body"]
-    );
+    assert_eq!([INVALID, UNCHECKED], ["invalid_body", "unchecked_body"]);
     assert_eq!((MOST_PLACES, MOST_PLACES_BYTES), (32, 16_384));
 }
 
@@ -569,17 +575,6 @@ fn each_refusal_says_whose_fault_it_is() {
     assert_eq!(unchecked.kind(), UNCHECKED);
     assert_eq!(unchecked.explanation()[2], "Send a smaller body.");
     assert_eq!(unchecked.refused::<Unchecked>(), Some(&Unchecked));
-    let untyped = untyped(Untyped {
-        name: "Note",
-        format: None,
-    });
-    assert_eq!(untyped.status(), StatusCode::INTERNAL_SERVER_ERROR);
-    assert_eq!(untyped.kind(), UNTYPED);
-    assert!(untyped.explanation()[0].starts_with("The application cannot check"));
-    assert_eq!(
-        untyped.refused::<Untyped>().map(Untyped::name),
-        Some("Note")
-    );
 }
 
 /// What an application that names a code of its own answers.
@@ -635,11 +630,6 @@ mod coded {
         let problem = unchecked().explain(FIELDS);
         let held: Vec<(&str, &str)> = problem.members().collect();
         assert_eq!(held, [("errors", "[]"), ("errors_cut", "true")]);
-        let untyped = untyped(Untyped {
-            name: "Note",
-            format: None,
-        });
-        assert_eq!(untyped.explain(FIELDS).members().count(), 0);
     }
 }
 

@@ -1,14 +1,14 @@
 //! A request's body held to its type's schema before a handler reads it,
 //! and answered with every place it is off where it is.
 
-use std::any::{TypeId, type_name};
-use std::collections::BTreeMap;
+use std::any::type_name;
 use std::fmt;
-use std::sync::{Arc, Mutex, PoisonError};
+use std::marker::PhantomData;
+use std::sync::Arc;
 
 use http::StatusCode;
 use lunarlight_json::{New, Pointer};
-use lunarlight_moth::{Extract, FeatureRefusal, Incoming, Json, Refusal};
+use lunarlight_moth::{Extract, FeatureRefusal, Incoming, Json, Need, Refusal, Wiring};
 use lunarlight_schema::{Every, Failure, Schema};
 
 use crate::format::{Unknown, unknown};
@@ -42,10 +42,6 @@ pub const INVALID: &str = "invalid_body";
 /// The kind of the refusal of a body that could not be held to its type
 /// within the limits.
 pub const UNCHECKED: &str = "unchecked_body";
-
-/// The kind of the refusal of a body whose type has no schema it can be
-/// held to.
-pub const UNTYPED: &str = "untyped_body";
 
 /// A JSON body of a `T`, held to `T`'s schema before the handler has it.
 ///
@@ -93,9 +89,8 @@ pub const UNTYPED: &str = "untyped_body";
 /// which says how a client holds it and holds no value, and a number's
 /// `float` or `double`. [`Contract::with`](crate::Contract::with) refuses
 /// such a type as the application is built, where the route is described.
-/// A route that is not described is answered `500` of the kind
-/// [`UNTYPED`] at each body, and the refusal says the format, where it is
-/// and the one it most likely meant.
+/// Where it is not, the application does not start: its start names the
+/// route, the format, where it is and the one it most likely meant.
 ///
 /// The refusal is a [`FeatureRefusal`] of the kind [`INVALID`], made of an
 /// [`Invalid`], and passes through the application's pipeline as any
@@ -120,8 +115,11 @@ pub const UNTYPED: &str = "untyped_body";
 ///
 /// A body too large to be held to the schema within the schema's limits
 /// is answered `422` as well, of the kind [`UNCHECKED`], with no place and
-/// `errors_cut` of `true`. A type whose schema cannot be read is a fault
-/// of the application's, answered `500` of the kind [`UNTYPED`].
+/// `errors_cut` of `true`.
+///
+/// A type's schema is read once, as the route is added, and is the route's.
+/// An application one of whose routes takes a type whose schema cannot be
+/// read does not start.
 ///
 /// ```
 /// use std::task::Poll;
@@ -216,28 +214,13 @@ impl fmt::Display for Unchecked {
     }
 }
 
-/// What a body whose type has no schema it can be held to is refused as:
-/// the type, by the name its [`Typed`] gives it, and the format that keeps
-/// its schema from being one, where that is why.
-#[derive(Debug, Clone, PartialEq, Eq, Hash)]
-pub struct Untyped {
+/// Why a type has no schema a body can be held to: the type, by the name
+/// its [`Typed`] gives it, and the format that keeps its schema from being
+/// one, where that is why.
+#[derive(Debug)]
+struct Untyped {
     name: &'static str,
-    format: Option<Arc<Unknown>>,
-}
-
-impl Untyped {
-    /// The type's name, as its [`Typed::NAME`] says it.
-    #[must_use]
-    pub const fn name(&self) -> &'static str {
-        self.name
-    }
-
-    /// The format a schema of the type names that the contract does not
-    /// know, where that is why it has no schema a body can be held to.
-    #[must_use]
-    pub fn format(&self) -> Option<&Unknown> {
-        self.format.as_deref()
-    }
+    format: Option<Unknown>,
 }
 
 impl fmt::Display for Untyped {
@@ -261,6 +244,14 @@ where
 {
     type Refused = Refusal;
 
+    fn wiring() -> Wiring {
+        let schema = match read::<T>() {
+            Ok(schema) => Wiring::nothing().keeping(Checked::<T>::new(schema)),
+            Err(untyped) => Wiring::of(unread(&untyped)),
+        };
+        <Json<T> as Extract<C>>::wiring().and(schema)
+    }
+
     fn extract(incoming: &Incoming, context: &Arc<C>) -> Result<Self, Refusal> {
         let read = Json::<T>::extract(incoming, context);
         // A body `Json` refuses for anything but its fit to `T` is no JSON
@@ -270,8 +261,11 @@ where
         }
         let text = std::str::from_utf8(incoming.body()).map_err(|_| Refusal::Text)?;
         let text = text.strip_prefix('\u{feff}').unwrap_or(text);
-        let schema = schema::<T>().map_err(|error| Refusal::from(untyped(error)))?;
-        match schema.check_every(text, MOST_PLACES) {
+        let checked = incoming.extensions().get::<Checked<T>>();
+        let checked = checked.ok_or_else(|| Refusal::Unwired {
+            need: Need::fault("a body held to its type, whose schema its route does not hold"),
+        })?;
+        match checked.schema.check_every(text, MOST_PLACES) {
             Ok(every) if every.holds() => read.map(|Json(value)| Self(value)),
             Ok(every) => Err(invalid(&every).into()),
             Err(_) => Err(unchecked().into()),
@@ -279,36 +273,41 @@ where
     }
 }
 
-/// A type's schema read, or why it has none a body can be held to.
-type Read = Result<Arc<Schema>, Untyped>;
+/// The schema a body of a `T` is held to, read once as a route that takes
+/// a [`Valid<T>`] is added, and put beside each request the route answers.
+///
+/// A type's schema is a constant of the program, and reading it costs more
+/// than checking a small body does, so it is read once. The route holds it,
+/// so it is the application's, and no state of the process.
+struct Checked<T> {
+    schema: Arc<Schema>,
+    of: PhantomData<fn() -> T>,
+}
 
-/// The schema of each type a body was held to, by the type, or why its
-/// schema cannot be read. A type's schema is a constant of the program, so
-/// it is read once, and there are as many as the program has types.
-static SCHEMAS: Mutex<BTreeMap<TypeId, Read>> = Mutex::new(BTreeMap::new());
-
-/// The schema a body of a `T` is held to, or why it cannot be read.
-fn schema<T: Typed + 'static>() -> Read {
-    let id = TypeId::of::<T>();
-    // Nothing panics while the lock is held, and what a holder that did
-    // would leave is a whole map all the same.
-    let held = SCHEMAS
-        .lock()
-        .unwrap_or_else(PoisonError::into_inner)
-        .get(&id)
-        .cloned();
-    if let Some(held) = held {
-        return held;
+impl<T> Checked<T> {
+    /// `schema`, which is `T`'s.
+    fn new(schema: Schema) -> Self {
+        Self {
+            schema: Arc::new(schema),
+            of: PhantomData,
+        }
     }
-    // Read with the lock let go, so that one type's schema being read
-    // keeps no request of another type waiting.
-    let read = read::<T>().map(Arc::new);
-    SCHEMAS
-        .lock()
-        .unwrap_or_else(PoisonError::into_inner)
-        .entry(id)
-        .or_insert(read)
-        .clone()
+}
+
+/// The one schema, whatever `T` is.
+impl<T> Clone for Checked<T> {
+    fn clone(&self) -> Self {
+        Self {
+            schema: Arc::clone(&self.schema),
+            of: PhantomData,
+        }
+    }
+}
+
+/// What a route is not given where `untyped` says why the type of its body
+/// has no schema.
+fn unread(untyped: &Untyped) -> Need {
+    Need::fault(format!("a body held to its type, and {untyped}"))
 }
 
 /// `T`'s schema read, with each type it uses under its name in `$defs`,
@@ -336,7 +335,7 @@ fn read<T: Typed + ?Sized>() -> Result<Schema, Untyped> {
         .iter()
         .find_map(|(name, schema)| unknown(name, schema));
     if let Some(misnamed) = misnamed {
-        return Err(untyped(Some(Arc::new(misnamed))));
+        return Err(untyped(Some(misnamed)));
     }
     let token = Pointer::root().child(T::NAME);
     let place = format!("#/$defs{token}");
@@ -442,17 +441,6 @@ fn unchecked() -> FeatureRefusal {
         )
         .member(ERRORS, &New::Array(Vec::new()))
         .member(ERRORS_CUT, &New::Bool(true))
-}
-
-/// The refusal of a body of a type whose schema cannot be read, as `why`
-/// says.
-fn untyped(why: Untyped) -> FeatureRefusal {
-    FeatureRefusal::new(why, UNTYPED, StatusCode::INTERNAL_SERVER_ERROR)
-    .explained(
-        "The application cannot check a request's body against its type.",
-        "Nothing was done: the application is at fault, not the request.",
-        "Report it to whoever runs the application: the type's schema, or one of a type it uses, cannot be read.",
-    )
 }
 
 #[cfg(test)]

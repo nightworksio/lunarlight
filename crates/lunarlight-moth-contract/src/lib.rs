@@ -212,6 +212,4 @@ pub use lunarlight_codegen::Language;
 pub use lunarlight_schema::What;
 pub use operation::{Form, Held, Method, Operation, Query, Refusal, Success};
 pub use typed::{Described, Typed, Types};
-pub use valid::{
-    INVALID, Invalid, MOST_PLACES, MOST_PLACES_BYTES, UNCHECKED, UNTYPED, Unchecked, Untyped, Valid,
-};
+pub use valid::{INVALID, Invalid, MOST_PLACES, MOST_PLACES_BYTES, UNCHECKED, Unchecked, Valid};
