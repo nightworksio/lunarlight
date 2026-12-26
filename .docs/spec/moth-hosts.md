@@ -95,6 +95,23 @@ platform. An answer that broke off is an error of `hyper`'s body on a native
 process, an aborted stream on Workers, and a body dropped unfinished on Spin
 and Fastly.
 
+## Where files are kept
+
+| Host | `Files` and `StagedFiles` | A link to one file |
+|---|---|---|
+| A native process | `Host::files`, a directory of the machine | `GrantedLinks`, which `moth-files` serves |
+| Cloudflare Workers | `Env::r2`, an R2 bucket | `R2Links`, or `GrantedLinks` where an upload is held to a size |
+| Spin | `Host::files`, a bucket of S3's | `S3Links` |
+| Fastly Compute | `files-s3` over `egress-fastly`, a bucket of S3's | `S3Links` |
+| AWS Lambda | `Host::files`, a bucket of S3's | `S3Links` |
+
+Each is a value the application's builder is handed and puts in its context.
+A handler takes it by its type, so one the context does not hold fails to
+build. `S3Links` signs nothing for a service that is not S3's own.
+
+A file in pieces that nobody finished is swept from a scheduled job. On Fastly
+Compute, which has none, a lifecycle rule of the bucket does it.
+
 ## The client of a request
 
 | Host | Its client is |

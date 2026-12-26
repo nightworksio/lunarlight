@@ -101,6 +101,7 @@ assert_eq!(response.body(), b"Buy milk");
 | [`lunarlight-moth-auth`](../../crates/lunarlight-moth-auth/README.md) | a request's session, bearer token and policies as a handler's arguments, over [`lunarlight-signin`](../../crates/lunarlight-signin/README.md) |
 | [`lunarlight-moth-otel`](../../crates/lunarlight-moth-otel/README.md) | a span per request and job, metrics, Prometheus |
 | [`lunarlight-moth-contract`](../../crates/lunarlight-moth-contract/README.md) | OpenAPI, typed clients, and a check against the released contract |
+| [`lunarlight-moth-files`](../../crates/lunarlight-moth-files/README.md) | a directory served by its grants, over [`lunarlight-files`](../../crates/lunarlight-files/README.md) |
 | [`lunarlight-moth-mcp`](../../crates/lunarlight-moth-mcp/README.md) | an application's tools for assistants, over the Model Context Protocol |
 | [`lunarlight-moth-spa`](../../crates/lunarlight-moth-spa/README.md) | a built single-page app served beside the application's routes, over [`lunarlight-spa`](../../crates/lunarlight-spa/README.md) |
 | [`lunarlight-moth-cli`](../../crates/lunarlight-moth-cli/README.md) | the same application as a command-line program |
@@ -120,6 +121,8 @@ assert_eq!(response.body(), b"Buy milk");
   only where the application chose, and a file with its name and ranges.
 - [Large bodies](large-bodies.md): a body read, and an answer written, a
   piece at a time.
+- [Uploads and downloads](files.md): a link by which a client writes or reads
+  one file.
 - [The hosts](hosts.md): tokio, Workers, Spin, Fastly and Lambda.
 - [Auth](auth.md): sessions, CSRF, bearer tokens, access tokens, access
   keys and policies.

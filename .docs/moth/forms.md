@@ -81,6 +81,8 @@ a line break, and it names no place to store anything.
   otherwise. Nothing is taken out of a name to make it safe.
 - A part's `content_type()` is the sender's word alone for what the
   bytes are.
+- Serve what a stranger sent as [an attachment](files.md#read-a-file), so that
+  no browser runs it.
 
 The `filename*` of RFC 8187 is not read: RFC 7578 says a form must not
 send it, and a part that has it is refused.

@@ -1,0 +1,85 @@
+# Uploads and downloads
+
+A photo or a video that passes through your handler holds memory and a
+request for as long as it takes. Hand the client a link instead: it is for one
+file, one method and a short time.
+
+## Which link
+
+| Your files are in | Make links with | Checked by |
+|---|---|---|
+| S3 | `lunarlight-files-s3`'s `S3Links` | S3 |
+| R2 | `lunarlight-files-s3`'s `R2Links` | R2, which holds an upload to no size |
+| a directory, or R2 with a size | `lunarlight-files`' `GrantedLinks` | your application |
+
+The rest of this page is the last row. The first two need no route of yours.
+
+## Serve a directory
+
+Add [`lunarlight-moth-files`](../../crates/lunarlight-moth-files/README.md). A
+grant is signed with a key of at least 32 bytes that only your application
+knows, and names the route it is for:
+
+<!-- from: crates/lunarlight-moth-files/src/lib.rs -->
+
+```rust
+// The key signs the links and checks them: the application's secret.
+let key = || SharedKey::new(Secret::new(vec![7; 32]));
+let grants = || Grants::new(key().unwrap(), "files", SystemClock);
+let base = Base::new("https://notes.example/files", Plain::Refused)?;
+let links = GrantedLinks::new(&base, grants()?);
+
+let app = App::new(()).serve_files("/files", Served::new(FakeFiles::new(), grants()?))?;
+```
+
+Read the key from your secrets; the one above is an example's. In place of
+`FakeFiles` goes what your host gives you: `host.files(root)` on a native
+process, `env.r2("FILES")` on Workers. The [table of the
+hosts](../spec/moth-hosts.md#where-files-are-kept) has each.
+
+Make a link where a handler decides who may, with `links.read_link` or
+`links.upload`. It is a secret until it expires: keep it out of your logs.
+
+## Write a file
+
+The client sends a `PUT` to the link, with the `Content-Type` the link names.
+
+- The grant and the headers are checked before the body is read.
+- The body is written as it comes, beside its place. It is held to the grant's
+  size and, where you gave one, its SHA-256.
+- It is at its place once all of it came, and the answer is `204`. Until then
+  the file that was there is there.
+
+An upload is held to [your own bounds](large-bodies.md#the-bounds) as well, 64
+MiB in five minutes: raise `Limits::reading` for a larger one.
+
+A crash may leave half a file that nobody sees. Call `files.sweep(before,
+most)` from a [scheduled job](../spec/moth-wiring.md#what-a-host-runs), with a `before` longer ago than an
+upload may take.
+
+## Read a file
+
+A `GET` of the link answers the file as an attachment of unknown type, with a
+policy under which no browser runs it. Say what a file is only by a name you
+gave it, and only a type that runs nothing:
+
+<!-- from: crates/lunarlight-moth-files/src/served/tests.rs -->
+
+```rust
+let png = |path: &Below| {
+    let (_, kind) = path.name().rsplit_once('.')?;
+    (kind == "png").then_some("image/png")
+};
+served.kept(Kept::SHARED).most_read(3).media(png)
+```
+
+A file is held in memory while it is sent, 64 MiB at most unless you say
+`most_read`.
+
+## Where it runs
+
+On every host that [streams bodies](large-bodies.md#what-does-not-go-with-it).
+On AWS Lambda the application does not start: use `S3Links` there.
+
+The specification is
+[moth.md](../spec/moth.md#a-directory-served-by-its-grants).

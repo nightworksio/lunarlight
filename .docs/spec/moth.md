@@ -42,7 +42,7 @@ What Moth is not:
 | Crate | What it holds | May name |
 |-------|---------------|----------|
 | `moth` | the core: the router, the context and its extractors, the pipeline, the entry points | kit components, and the outside crates its row lists |
-| `moth-<feature>` | a part that an application may leave out: `moth-sql`, `moth-queue`, `moth-workflow`, `moth-webhook`, `moth-auth`, `moth-otel`, `moth-contract`, `moth-spa`, `moth-mcp` | `moth`, kit components, `moth-contract` where it is `moth-mcp`, and the outside crates its row lists |
+| `moth-<feature>` | a part that an application may leave out: `moth-sql`, `moth-queue`, `moth-workflow`, `moth-webhook`, `moth-auth`, `moth-otel`, `moth-contract`, `moth-files`, `moth-spa`, `moth-mcp` | `moth`, kit components, `moth-contract` where it is `moth-mcp`, and the outside crates its row lists |
 | `moth-<host>` | a host: `moth-tokio`, `moth-workers`, `moth-spin`, `moth-fastly`, `moth-lambda` | `moth`, the feature crates whose ports it gives, the kit's adapters for its host, and the outside crates its row lists |
 | `moth-cli` | the commands: a tool that drives an application, on the hosts' line | `moth`, the feature crates whose commands it runs, kit components, and the outside crates its row lists |
 | `moth-derive` | optional derives of `Named` and `Typed`, each an `impl` written by hand otherwise; no crate names it | kit components, and `proc-macro2`, `quote` and `syn` |
@@ -642,6 +642,29 @@ its value carried as text, a character for each byte, and each wait a
 every host. One Workflow holds every workflow of an application: an
 instance is known there by its workflow's name and its id joined by
 `_`, and its input names its workflow.
+
+## A directory served by its grants
+
+`moth-files` has an application serve files with `app.serve_files(prefix,
+Served::new(files, grants))`, to a client that holds a link of the kit's
+`GrantedLinks`: a `GET` and a `PUT` of each path up to 16 segments below the
+prefix. A bucket checks its own links; this is for files that have no server.
+
+- **A grant is the whole of who may.** It is checked before anything else, and
+  a request without one that holds is `403`, `file_ungranted`. Which reason it
+  was is in the log alone.
+- **An upload is streamed**, held to the grant's size, media type and SHA-256
+  as its pieces come, and staged beside its place. It lands whole, or is
+  abandoned and the file that was there stays.
+- **A file is a stranger's bytes.** It is served as
+  `application/octet-stream` unless the application says otherwise, an
+  attachment, with `nosniff`, a policy of `default-src 'none'; sandbox`, and
+  `private, no-store`.
+- **A path is a stranger's text**, read as a `Below` every platform takes. One
+  that is none, encoded or not, is `404`.
+
+It needs a host that [streams bodies](moth-hosts.md#what-streams-a-body), and
+does not start on another.
 
 ## Webhooks that go out
 
