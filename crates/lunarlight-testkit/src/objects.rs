@@ -3,7 +3,7 @@
 use std::collections::BTreeMap;
 use std::time::{Duration, SystemTime, UNIX_EPOCH};
 
-use lunarlight_files::{Objects, ObjectsError};
+use lunarlight_files::{Keys, Objects, ObjectsError};
 
 use crate::awaited::awaited;
 use crate::held::Held;
@@ -25,6 +25,12 @@ use crate::held::Held;
 ///   nothing at does nothing.
 /// - A put only where the key holds nothing is decided and done in the one
 ///   call, so of several callers at once one is answered that it put it.
+/// - The keys below a prefix are named in the order of their bytes, after
+///   the key it is asked to go on after, a thousand an answer unless
+///   [`FakeObjects::naming`] says otherwise. Asked not to go deep, it
+///   names once, as a prefix, what the keys with a `/` after the prefix
+///   begin with, and names a prefix again that it is asked to go on
+///   after, for the keys below it, as a store may.
 ///
 /// It tells time by its puts: the first object put was put one second
 /// after 1970, the next two, so a test knows which of two was put later
@@ -35,7 +41,8 @@ use crate::held::Held;
 /// it with [`FakeObjects::fail_next`].
 ///
 /// It keeps the key of every call that was waited for, in order, whatever
-/// it answered: what a test asks to see which keys a reader looked at.
+/// it answered: what a test asks to see which keys a reader looked at. A
+/// call that names keys is kept by its prefix.
 ///
 /// A call nobody waits for does nothing, as with a real store, and is not
 /// kept. Its `Debug` shows nothing of what it holds, which may be a
@@ -51,7 +58,17 @@ struct Bucket {
     fails: Option<ObjectsError>,
     store: Store,
     asked: Vec<String>,
+    /// How many keys and prefixes an answer names, where a test said.
+    named: Option<usize>,
+    /// What the bucket is called, where a test said.
+    called: String,
 }
+
+/// How many keys and prefixes an answer names, as S3 names them.
+const NAMED: usize = 1_000;
+
+/// What parts a key into the directories a store has none of.
+const MARK: char = '/';
 
 /// Its objects, and when each was put.
 #[derive(Default)]
@@ -64,6 +81,38 @@ struct Store {
 }
 
 impl Store {
+    /// The keys that begin with `prefix` and sort after `after`, at most
+    /// `most` of them and of the prefixes that stand for the rest.
+    fn named(&self, prefix: &str, after: &str, deep: bool, most: usize) -> Keys {
+        let mut keys: Vec<String> = Vec::new();
+        let mut prefixes: Vec<String> = Vec::new();
+        let mut last = None;
+        let asked = |key: &&String| key.starts_with(prefix) && key.as_str() > after;
+        for key in self.held.keys().filter(asked) {
+            let rest = key.strip_prefix(prefix).unwrap_or(key);
+            let rolled = rest.contains(MARK) && !deep;
+            let name = if rolled {
+                let head = rest.split_inclusive(MARK).next().unwrap_or(rest);
+                format!("{prefix}{head}")
+            } else {
+                key.clone()
+            };
+            if rolled && prefixes.last() == Some(&name) {
+                continue;
+            }
+            if keys.len().saturating_add(prefixes.len()) >= most {
+                return Keys::new(keys, prefixes, last);
+            }
+            last = Some(name.clone());
+            if rolled {
+                prefixes.push(name);
+            } else {
+                keys.push(name);
+            }
+        }
+        Keys::new(keys, prefixes, None)
+    }
+
     /// Puts `contents` at `key`, in place of any object there.
     fn put(&mut self, key: &str, contents: Vec<u8>) {
         // No test makes `u64::MAX` puts; past it, the count stays there.
@@ -78,6 +127,24 @@ impl FakeObjects {
     #[must_use]
     pub fn new() -> Self {
         Self::default()
+    }
+
+    /// The same bucket, called `name`: what it tells itself from another
+    /// bucket by, which the cursor of a walk of its files is bound to. A
+    /// bucket is called nothing until it is told.
+    #[must_use]
+    pub fn called(self, name: &str) -> Self {
+        name.clone_into(&mut self.0.lock().called);
+        self
+    }
+
+    /// The same bucket, naming at most `most` keys and prefixes in each
+    /// answer, and at least one: a store that answers in parts, for the
+    /// test of what asks it on.
+    #[must_use]
+    pub fn naming(self, most: usize) -> Self {
+        self.0.lock().named = Some(most.max(1));
+        self
     }
 
     /// Holds `contents` at `key`, as another program that writes to the
@@ -106,6 +173,11 @@ impl FakeObjects {
     #[must_use]
     pub fn asked(&self) -> Vec<String> {
         self.0.lock().asked.clone()
+    }
+
+    /// How many keys and prefixes an answer names.
+    fn names(&self) -> usize {
+        self.0.lock().named.unwrap_or(NAMED)
     }
 
     /// The bucket, with `key` kept as asked, unless this call is to fail.
@@ -176,6 +248,11 @@ impl Objects for FakeObjects {
         .await
     }
 
+    async fn list(&self, prefix: &str, after: &str, deep: bool) -> Result<Keys, ObjectsError> {
+        let most = self.names();
+        awaited(|| self.answer(prefix, |store| Ok(store.named(prefix, after, deep, most)))).await
+    }
+
     async fn modified(&self, key: &str) -> Result<Option<SystemTime>, ObjectsError> {
         awaited(|| {
             self.answer(key, |store| {
@@ -185,6 +262,10 @@ impl Objects for FakeObjects {
             })
         })
         .await
+    }
+
+    fn identity(&self) -> String {
+        self.0.lock().called.clone()
     }
 }
 
