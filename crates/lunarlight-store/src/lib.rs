@@ -84,6 +84,17 @@
 //! in a record of its own steps it with [`Tally::take`], the step the
 //! limiter takes, and writes it back as it writes the rest of the record.
 //!
+//! With the `once` feature, off by default as well, [`Once`] has work that is
+//! asked for twice done once: whoever asks names the attempt by a key, the
+//! first is told to do the work, and whoever asks with the key again is given
+//! the answer it had. While a key is kept its work is never done again, a
+//! runner that stopped in it included, unless whoever did it says that nothing
+//! was done.
+//!
+//! A key is its caller's, and names one request: another caller's of the same
+//! name is another key, and the same key with another request is told apart
+//! and answered nothing.
+//!
 //! With the `pieces` feature, off by default as well, [`Pieced`] is a [`Kv`]
 //! over another whose values are small: each value is kept over numbered
 //! keys of that one, no more than a piece's bytes at each, behind a head that
@@ -119,6 +130,8 @@ mod lease;
 mod limit;
 mod migrate;
 pub mod names;
+#[cfg(feature = "once")]
+mod once;
 mod page;
 #[cfg(feature = "pieces")]
 mod pieced;
@@ -147,6 +160,8 @@ pub use limit::{Counted, Limit, Limiter, Mode, Starts, Tally, Verdict, Window};
 pub use lunarlight_backoff::Rate;
 pub use lunarlight_port::Boxed;
 pub use migrate::{MigrateError, Migration, migrate};
+#[cfg(feature = "once")]
+pub use once::{Begun, Claim, Done, Once, Swept};
 pub use page::{Cursor, NoPage, Page, PageSize};
 #[cfg(feature = "pieces")]
 pub use pieced::{NoRoom, Pieced};

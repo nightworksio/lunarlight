@@ -26,6 +26,12 @@ lease = ["dep:lunarlight-clock"]
 # through the `Clock` port. Off by default, so that a store that limits
 # nothing builds no bucket.
 limit = ["dep:lunarlight-backoff", "dep:lunarlight-clock", "dep:serde_json"]
+# `Once`, work asked for by a key and done once, its answer kept for whoever
+# asks again: its time read through the `Clock` port, each attempt told from
+# another by what the `Random` port draws, and the caller, the key and the
+# request kept as digests. Off by default, so that a store nothing is asked
+# of twice builds none of the three.
+once = ["dep:lunarlight-clock", "dep:lunarlight-crypto", "dep:lunarlight-rand"]
 # `Pieced`, a key-value store whose values are kept over numbered keys of
 # another whose values are small, each generation of pieces drawn through
 # the `Random` port. Off by default, so that a store whose values fit draws
@@ -76,6 +82,10 @@ required-features = ["pieces"]
 [[test]]
 name = "limit"
 required-features = ["limit"]
+
+[[test]]
+name = "once"
+required-features = ["once"]
 
 [[test]]
 name = "vectors"
