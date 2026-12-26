@@ -114,11 +114,11 @@ write. What is missing is refused as the application starts.
 
 ## Accounts and access
 
-- [ ] **P10.62 A second factor.** (M) A sign-in is confirmed by a code of an
+- [x] **P10.62 A second factor.** (M) A sign-in is confirmed by a code of an
       authenticator app (RFC 6238), used once, or by a recovery code, kept as
       a hash and used once. Tries are limited by account, the secret is sealed
       at rest, and a half sign-in opens nothing but that step.
-- [ ] **P10.63 Access keys people make.** (M) A key has a name, scopes, an
+- [x] **P10.63 Access keys people make.** (M) A key has a name, scopes, an
       expiry and a last use, is shown once, listed and revoked, and kept as a
       hash. A route names the scope it asks, and one that is missing is
       `insufficient_scope` (RFC 6750).
