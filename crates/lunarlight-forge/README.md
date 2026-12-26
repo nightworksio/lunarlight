@@ -57,6 +57,8 @@ What is here:
   `Poll::every` each item the pages listed, `Judged` fresh or not,
   for a caller that sorts them by a record of its own. A cursor is kept
   by its parts, its `Validators`, its mark and the ids it has seen.
+  GitHub's packages and their versions, whose order it does not name, are
+  read whole unless the caller says they are the newest first.
 - Files on a branch: `ReadFile` reads a `File` with the `Revision`
   a write names to replace it, and `Committing` writes a `Change` of
   one file or several as one commit, each file made only where none is

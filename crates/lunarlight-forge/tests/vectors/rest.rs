@@ -70,6 +70,8 @@ pub(crate) struct Owned {
     user: Option<String>,
     kind: Option<String>,
     name: Option<String>,
+    #[serde(default)]
+    newest_first: bool,
 }
 
 #[derive(Deserialize)]
@@ -179,10 +181,13 @@ pub(crate) fn rest_flow(repository: &Repository, call: Call) -> Result<Made, Err
         Call::PackageVersions(owned) => {
             let kind = owned.kind.as_deref().unwrap_or_default();
             let name = owned.name.as_deref().unwrap_or_default();
-            polled(
-                named_owner(repository, &owned)?.package_versions(kind, name)?,
-                package,
-            )
+            let versions = named_owner(repository, &owned)?.package_versions(kind, name)?;
+            let versions = if owned.newest_first {
+                versions.newest_first()
+            } else {
+                versions
+            };
+            polled(versions, package)
         }
         Call::Activity(owned) => polled(named_owner(repository, &owned)?.activity()?, activity),
         Call::Repositories(holding) => {
@@ -191,6 +196,7 @@ pub(crate) fn rest_flow(repository: &Repository, call: Call) -> Result<Made, Err
                 user: holding.user,
                 kind: None,
                 name: None,
+                newest_first: false,
             };
             let held = named_owner(repository, &named)?.repositories();
             let held = if holding.subgroups {
