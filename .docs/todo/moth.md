@@ -164,6 +164,18 @@ P9.96 and P9.100. Before P10.18: P9.97.
       part and a sign-in link's mail sent as it is. A notice with no
       wording is refused as the mailer is made, and an error names
       neither an address nor a link.
+- [ ] **P10.39 What every host answers alike.** (M) In `moth`: a body
+      its host could not read whole, late or broken off, is a refusal of
+      the application's, behind the guards; `App::refusals`, the
+      application's own writing of a refusal, which cannot lose the
+      `Allow`, the `Retry-After`, a challenge, the CORS or the request's
+      id, and whose kind is logged all the same; and `App::fallback`, a
+      handler of each path no route matches, held by the guards, limits
+      and admissions a route is, its path no metric's label, a path
+      routed for other methods still `405`.
+      Each host hands a broken body to the application, vectors under
+      `hosts/` hold the fallback and a written refusal on all of them,
+      and `moth routes` lists the fallback.
 - [ ] **P10.29 A test's requests and answers.** (S) On `TestHost`, a
       request written part by part, with a query, headers, a body of
       JSON, of a form's fields or of a form's parts; an answer held to
