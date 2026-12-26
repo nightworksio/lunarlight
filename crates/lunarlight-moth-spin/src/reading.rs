@@ -3,7 +3,7 @@
 use lunarlight_moth::Taken;
 
 /// The most of a body that is asked of the host at once.
-const PART: u64 = 1 << 16;
+pub(crate) const PART: u64 = 1 << 16;
 
 /// How many bytes to ask the host for next, where `taken` reads any more:
 /// a part at a time, and no more than it reads in all, which is one byte

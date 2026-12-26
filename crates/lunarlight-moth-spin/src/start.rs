@@ -31,10 +31,15 @@ where
 
 /// What Spin runs of an application beside its requests: its scheduled jobs
 /// and the consumers of its queues at a tick of the cron trigger, and the
-/// work it does once it has answered. Spin has no workflows, so an
+/// work it does once it has answered. It reads a body and sends an answer as
+/// the application asks for the one and writes the other. Spin has no workflows, so an
 /// application that keeps its own for its host is not started.
 pub(crate) fn runs() -> Runs {
-    Runs::nothing().jobs().afterwards().feature::<Consumers>()
+    Runs::nothing()
+        .jobs()
+        .afterwards()
+        .streams()
+        .feature::<Consumers>()
 }
 
 /// `app`, whose start makes the queues' table in `sql` where it consumes a

@@ -3,22 +3,25 @@
 //! compiles only for a component.
 
 use std::fmt::Display;
+use std::task::{Context, Poll};
 
 use http::Request;
 use lunarlight_clock::SystemClock;
-use lunarlight_http::Boxed;
-use lunarlight_moth::{App, Level, Line, Taken, Then, Unread, Unserved, note_panics};
+use lunarlight_moth::{
+    App, BodySource, Connection, Level, Line, Pieces, PolledTimer, Taken, Then, Unread, Unserved,
+    note_panics,
+};
 use wasip2::exports::http::incoming_handler::{IncomingRequest, ResponseOutparam};
 use wasip2::http::types::{Fields, IncomingBody, OutgoingBody, OutgoingResponse};
-use wasip2::io::streams::StreamError;
+use wasip2::io::streams::{InputStream, StreamError};
 
 use crate::config::Config;
 use crate::cron::tick;
 use crate::head::Head;
 use crate::host::Host;
 use crate::notes::{self, shipped};
-use crate::reading::asked;
-use crate::run::run;
+use crate::reading::{PART, asked};
+use crate::run::{Stalled, run};
 use crate::sent::Sent;
 use crate::start::{configured, runs};
 
@@ -102,29 +105,41 @@ pub fn serve<C, E, F, D>(
     D: Display,
 {
     let mut notes = Vec::new();
-    let (sent, after) = answered(configure, build, request, &mut notes);
+    let (sent, app) = answered(configure, build, request, &mut notes);
     notes::write(std::io::stderr(), &notes);
-    send(out, &sent);
+    let Some((app, pieces)) = app else {
+        send(out, &sent, None).ok();
+        return;
+    };
+    if let Err(stalled) = send(out, &sent, pieces) {
+        let line = format!("the answer broke off: {stalled}");
+        let line = app.host_line(Level::Error, &line);
+        notes::write(std::io::stderr(), &[line]);
+    }
     // The answer is sent, and the component ends once this returns, so
     // the work no request waits for is done now, all that is held of it.
     // Work that waits for what never comes is cut as it is dropped, and
     // what it was sending is counted by what sends it: a tracer counts the
     // spans of a send it cut as failed.
-    if let Some(work) = after {
+    if let Some(work) = app.afterwards(Then::Stops) {
         run(work).ok();
     }
 }
 
-/// What the application answers `request`, and the work it does once it
-/// has answered; or what the component answers in its place where it
-/// cannot answer it, and no work. A request whose body broke off is the
-/// application's to refuse, and a line of the component's says so.
+/// What the application answers `request`, with the application itself,
+/// whose work after an answer is done once that is sent, and the body it still
+/// writes, where it writes one piece by piece; or what the component answers
+/// in its place where it cannot answer it, and no application.
+///
+/// A body its handler takes piece by piece is read as the handler asks. A
+/// request whose body, read whole, broke off is the application's to refuse,
+/// and a line of the component's says so.
 fn answered<C, E, F, D>(
     configure: impl FnOnce() -> F,
     build: impl FnOnce(&Host) -> Result<App<C>, E>,
     request: &IncomingRequest,
     notes: &mut Vec<Line>,
-) -> (Sent, Option<Boxed<'static, ()>>)
+) -> (Sent, Option<(App<C>, Option<Pieces>)>)
 where
     C: Send + Sync + 'static,
     E: Display,
@@ -145,7 +160,10 @@ where
             return (Sent::unserved(Unserved::Unread), None);
         }
     };
-    let answer = if let Some(body) = read(request, app.taken(&parts.headers)) {
+    let answer = if app.reads_pieces(&parts) {
+        let request = Request::from_parts(parts, Asked::of(request));
+        run(app.answer_pieces(request, PolledTimer(SystemClock), None))
+    } else if let Some(body) = read(request, app.taken(&parts.headers)) {
         run(app.answer(Request::from_parts(parts, body)))
     } else {
         let line = format!("{}: its body broke off", Unserved::Unread);
@@ -153,7 +171,13 @@ where
         run(app.answer_unread(Request::from_parts(parts, ()), Unread::Broken))
     };
     match answer {
-        Ok(response) => (Sent::of(response, is_head), app.afterwards(Then::Stops)),
+        Ok(mut response) => {
+            let pieces = match Connection::taken(&mut response) {
+                Some(Connection::Body(pieces)) => Some(pieces),
+                _ => None,
+            };
+            (Sent::of(response, is_head), Some((app, pieces)))
+        }
         Err(stalled) => {
             let line = format!("the request was not answered: {stalled}");
             notes.push(app.host_line(Level::Error, &line));
@@ -213,10 +237,53 @@ fn read(request: &IncomingRequest, mut taken: Taken) -> Option<Vec<u8>> {
     Some(taken.into_body())
 }
 
-/// Hands `sent` to the host. A response the host refuses a field of is
-/// sent without it; one it refuses altogether, or whose body it stops
-/// taking, is lost, as the host has closed the exchange.
-fn send(out: ResponseOutparam, sent: &Sent) {
+/// A request's body, which the host is asked for as its handler asks: a call
+/// waits in the host until there is some of it.
+struct Asked {
+    /// Its bytes, let go of before the body they are of; nothing where the
+    /// host failed to hand it over.
+    stream: Option<InputStream>,
+    /// What the host holds them by.
+    _body: Option<IncomingBody>,
+}
+
+impl Asked {
+    /// The body of `request`, not read yet.
+    fn of(request: &IncomingRequest) -> Self {
+        let body = request.consume().ok();
+        Self {
+            stream: body.as_ref().and_then(|body| body.stream().ok()),
+            _body: body,
+        }
+    }
+}
+
+impl BodySource for Asked {
+    fn poll_piece(&mut self, _: &mut Context<'_>) -> Poll<Option<Result<Vec<u8>, Unread>>> {
+        let Some(stream) = &self.stream else {
+            return Poll::Ready(Some(Err(Unread::Broken)));
+        };
+        Poll::Ready(match stream.blocking_read(PART) {
+            Ok(part) => Some(Ok(part)),
+            Err(StreamError::Closed) => None,
+            Err(StreamError::LastOperationFailed(_)) => Some(Err(Unread::Broken)),
+        })
+    }
+}
+
+/// Hands `sent` to the host, and then its `pieces`, where its body is one
+/// written piece by piece, each as it is written. A response the host refuses
+/// a field of is sent without it; one it refuses altogether, or whose body it
+/// stops taking, is lost, as the host has closed the exchange.
+///
+/// A body that broke off is dropped and not finished, which the host takes for
+/// a body cut short.
+///
+/// # Errors
+///
+/// [`Stalled`] where what writes the body waits for what never comes: why any
+/// other broke off, the application's log says.
+fn send(out: ResponseOutparam, sent: &Sent, pieces: Option<Pieces>) -> Result<(), Stalled> {
     let fields = Fields::new();
     for (name, value) in &sent.fields {
         // The host refuses the fields it sets itself, which it sends.
@@ -224,22 +291,35 @@ fn send(out: ResponseOutparam, sent: &Sent) {
     }
     let response = OutgoingResponse::new(fields);
     if response.set_status_code(sent.status).is_err() {
-        return;
+        return Ok(());
     }
     let Ok(body) = response.body() else {
-        return;
+        return Ok(());
     };
     ResponseOutparam::set(out, Ok(response));
     let Ok(stream) = body.write() else {
-        return;
+        return Ok(());
     };
-    for part in sent.body.chunks(WRITTEN) {
-        if stream.blocking_write_and_flush(part).is_err() {
-            return;
+    let write = |piece: &[u8]| {
+        let mut parts = piece.chunks(WRITTEN);
+        parts.all(|part| stream.blocking_write_and_flush(part).is_ok())
+    };
+    if !write(&sent.body) {
+        return Ok(());
+    }
+    if let Some(pieces) = pieces {
+        let mut writing = pieces.writing(PolledTimer(SystemClock));
+        loop {
+            match run(writing.piece())? {
+                Some(Ok(piece)) if write(&piece) => {}
+                Some(_) => return Ok(()),
+                None => break,
+            }
         }
     }
     drop(stream);
     OutgoingBody::finish(body, None).ok();
+    Ok(())
 }
 
 /// Runs a tick of Spin's cron trigger: the application `build` makes,

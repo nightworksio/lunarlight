@@ -25,7 +25,8 @@ mod component {
         let limiter = Limiter::new(host.kv("default")?, SystemClock, vec!["limits".to_owned()]);
         let receipts = vec!["receipts".to_owned()];
         let once = Once::new(host.kv("default")?, SystemClock, SystemRandom, receipts);
-        Ok(conformance::application(limiter, once)?.log(host.log()))
+        let app = conformance::streaming(conformance::application(limiter, once)?)?;
+        Ok(app.log(host.log()))
     }
 
     lunarlight_moth_spin::export!(app, config);

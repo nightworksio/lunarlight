@@ -56,6 +56,11 @@ all where its `Content-Length` announces more, so that the application
 refuses it `413` without the host holding it whole. One that breaks off
 is the application's to refuse, as `lunarlight_moth::Refusal::Broken`.
 
+A body its handler takes as a `BodyStream` is asked of the host a piece
+at a time, and an answer of an `AnswerStream` is written to it so. Each
+call waits in the host, which has no timer to give: the time of either
+is read from the clock at each piece.
+
 Once its answer is sent, and once a tick has run, the component does the
 work the application does once it has answered, through
 `lunarlight_moth::App::afterwards`, as all that is held: the instance
