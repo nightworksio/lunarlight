@@ -52,7 +52,7 @@ impl fmt::Display for RuleError {
         match self {
             Self::Marker { marker } => write!(
                 f,
-                "{marker:?} cannot stand in place of a credential; use one line of text that does not end the way it begins, such as [REDACTED]"
+                "{marker:?} cannot stand in place of a credential; use one line of text that does not end the way it or another marker begins, such as [REDACTED]"
             ),
             Self::Pattern { name, reason } => {
                 write!(

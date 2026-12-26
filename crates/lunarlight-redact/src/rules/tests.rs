@@ -38,6 +38,25 @@ fn a_marker_must_be_told_from_what_is_around_it() {
             }
         );
     }
+    // Beside a marker that names a value, or one that is drawn from it, none
+    // that another begins within; one that is a part of another is no other.
+    let known = [Secret::named("DB", "hunter2")];
+    let beside = |marker: &str, named: bool, key: Option<MarkerKey>| {
+        let rules = Rules::new(marker, &known, named, Keys::none(), Vec::new(), None, key);
+        rules.map(drop).map_err(|error| error.kind())
+    };
+    let key = || Some(MarkerKey::new(Secret::new(vec![7; MarkerKey::SHORTEST])).unwrap());
+    for marker in ["x[", "x[RED", "x[REDACTED:DB]", "x[REDACTED:DB]y"] {
+        assert_eq!(beside(marker, true, None), Err("marker"), "{marker}");
+        assert_eq!(beside(marker, false, None), Ok(()), "{marker}");
+    }
+    for marker in ["x[RED", "x[REDACTED:~", "x[REDACTED:~1"] {
+        assert_eq!(beside(marker, false, key()), Err("marker"), "{marker}");
+        assert_eq!(beside(marker, false, None), Ok(()), "{marker}");
+    }
+    for marker in ["[REDACTED]", "[REDACTED:DB]", "DB]", "[", "x[REDACTED:A]"] {
+        assert_eq!(beside(marker, true, None), Ok(()), "{marker}");
+    }
     for marker in ["[REDACTED]", "(set, not shown)", "*", "aab"] {
         assert_eq!(
             Rules::new(marker, &[], false, Keys::none(), Vec::new(), None, None)

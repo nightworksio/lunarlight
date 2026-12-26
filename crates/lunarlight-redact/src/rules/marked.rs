@@ -315,8 +315,18 @@ pub(super) fn apart(mut markers: Vec<Span>) -> Vec<Span> {
 /// and not ending the way it begins. `***` beside an asterisk could be found in
 /// two places, and a second pass would read another text than the first wrote.
 pub(super) fn stands_alone(marker: &str) -> bool {
-    let bytes = marker.as_bytes();
     !marker.trim().is_empty()
-        && line_end(bytes).is_none()
-        && !(1..bytes.len()).any(|at| bytes.get(at..).is_some_and(|end| bytes.starts_with(end)))
+        && line_end(marker.as_bytes()).is_none()
+        && !begins_within(marker, marker)
+}
+
+/// Whether `other` begins within `marker`, past its start, so that the end
+/// of `marker` may be the beginning of `other`. Of a marker `x[`, an `x`
+/// before `[REDACTED:DB]` would be found as one, and be kept from the rules
+/// that take it out where another marker follows.
+pub(super) fn begins_within(marker: &str, other: &str) -> bool {
+    (1..marker.len()).any(|at| {
+        let end = marker.bytes().skip(at);
+        end.zip(other.bytes()).all(|(one, other)| one == other)
+    })
 }

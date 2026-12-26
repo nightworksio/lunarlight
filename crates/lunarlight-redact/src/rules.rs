@@ -19,7 +19,7 @@ use crate::taken::{Mark, Places, Shown};
 
 pub(crate) mod marked;
 
-use marked::{Marked, apart, shown, stands_alone};
+use marked::{Marked, apart, begins_within, shown, stands_alone};
 
 /// The order of the rule for a line too long to be read whole. Before every
 /// other, so that where such a line begins nothing else is counted for it.
@@ -186,11 +186,6 @@ impl Rules {
         references: Option<Keys>,
         key: Option<MarkerKey>,
     ) -> Result<Self, RuleError> {
-        if !stands_alone(marker) {
-            return Err(RuleError::Marker {
-                marker: marker.to_owned(),
-            });
-        }
         let known: Vec<&Secret<String>> = known
             .iter()
             .filter(|secret| !secret.expose().trim().is_empty())
@@ -201,6 +196,13 @@ impl Rules {
         } else {
             (Vec::new(), Vec::new())
         };
+        let drawn = key.as_ref().map(|_| DRAWN);
+        let mut others = walls.iter().map(String::as_str).chain(drawn);
+        if !stands_alone(marker) || others.any(|other| begins_within(marker, other)) {
+            return Err(RuleError::Marker {
+                marker: marker.to_owned(),
+            });
+        }
         let names = ["overlong".to_owned(), String::new()]
             .into_iter()
             .chain(known.iter().map(|secret| {
@@ -214,7 +216,6 @@ impl Rules {
         // A stream that reads by lines lets go at the end of one, and only a
         // value of several lines can lie across one. A named marker is as much
         // a wall as the marker is.
-        let drawn = key.as_ref().map(|_| DRAWN);
         let longest = walls
             .iter()
             .map(String::len)
