@@ -133,9 +133,11 @@
 //! nothing, and the platform answers the request with an error page of its
 //! own, a `500`. What the panic said is a line on the console first,
 //! through the application's redactor, unless it is
-//! `App::keeping_panic_hook`. An isolate that goes on taking events holds
-//! what the panic left in its memory, so a handler that can fail answers a
-//! `Result`, and does not panic.
+//! `App::keeping_panic_hook`.
+//!
+//! An isolate that goes on taking events holds what the panic left in its
+//! memory, so a handler that can fail answers a `Result`, and does not
+//! panic.
 //!
 //! # Scheduled jobs
 //!
