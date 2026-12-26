@@ -25,6 +25,7 @@ from lunarlight.trace import (
     TraceState,
     TraceStateError,
     Unanswered,
+    Value,
     read_traceparent,
 )
 
@@ -87,6 +88,9 @@ def test_a_span_says_what_it_is_until_it_ends() -> None:
         span.name("renamed")
         span.set("password", "hunter2")
         span.set_all({"int": 1, "bool": True, "double": 0.5, "nan": math.nan, "up": math.inf, "down": -math.inf})
+        lists: dict[str, Value] = {"texts": ["a", "b"], "ints": (1, 2), "flags": [True], "none": []}
+        lists["doubles"] = [1, 0.5, math.nan]
+        span.set_all(lists)
         span.status(Status.error("broke"))
         span.status(Status.OK)
         assert span.context.trace_id == parent.trace_id
@@ -103,6 +107,11 @@ def test_a_span_says_what_it_is_until_it_ends() -> None:
         span.set_all([(1, "x")])  # type: ignore[list-item]
     with pytest.raises(TypeError):
         span.set("x", None)  # type: ignore[arg-type]
+    for mixed in (["a", 1], [True, 1], [True, 0.5], ["a", 1, 0.5]):
+        with pytest.raises(TypeError, match="a list says values of one kind"):
+            span.set("x", mixed)  # type: ignore[arg-type]
+    with pytest.raises(TypeError, match="or a list of one of them"):
+        span.set("x", [[1]])  # type: ignore[arg-type]
     with pytest.raises(ValueError, match="request cannot be read"):
         span.set("x", 1 << 70)
     assert tracer.due()
@@ -113,6 +122,18 @@ def test_a_span_says_what_it_is_until_it_ends() -> None:
     assert sent["scope"] == {"name": "mine", "version": "1.0"}
     assert sent["spans"][0]["name"] == "renamed"
     assert {"key": "password", "value": {"stringValue": "[REDACTED]"}} in sent["spans"][0]["attributes"]
+    lists = {
+        said["key"]: said["value"]["arrayValue"]
+        for said in sent["spans"][0]["attributes"]
+        if "arrayValue" in said["value"]
+    }
+    assert lists == {
+        "texts": {"values": [{"stringValue": "a"}, {"stringValue": "b"}]},
+        "ints": {"values": [{"intValue": "1"}, {"intValue": "2"}]},
+        "flags": {"values": [{"boolValue": True}]},
+        "doubles": {"values": [{"doubleValue": 1}, {"doubleValue": 0.5}, {"doubleValue": "NaN"}]},
+        "none": {},
+    }
     assert tracer.settle(export, Sent(200, (), b'{"partialSuccess":{"rejectedSpans":"1"}}')) == 0
     assert tracer.counts().rejected == 1
     assert repr(tracer) == "Tracer(Counts(ended=1, dropped=0, undrawn=0, sent=0, rejected=1, failed=0), pending=0)"

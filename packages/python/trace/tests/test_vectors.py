@@ -60,6 +60,10 @@ def value(attribute: dict[str, Any]) -> Any:
     for kind in ("text", "int", "bool"):
         if kind in attribute:
             return attribute[kind]
+        if f"{kind}s" in attribute:
+            return attribute[f"{kind}s"]
+    if "doubles" in attribute:
+        return [float(double) for double in attribute["doubles"]]
     return float(attribute["double"])
 
 
