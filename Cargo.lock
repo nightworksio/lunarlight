@@ -3013,6 +3013,7 @@ dependencies = [
  "lunarlight-moth",
  "lunarlight-moth-auth",
  "lunarlight-moth-queue",
+ "lunarlight-moth-webhook",
  "lunarlight-port",
  "lunarlight-queue",
  "lunarlight-rand",
@@ -3021,8 +3022,10 @@ dependencies = [
  "lunarlight-signin",
  "lunarlight-store",
  "lunarlight-store-dynamodb",
+ "lunarlight-store-sqlite",
  "lunarlight-testkit",
  "lunarlight-token",
+ "lunarlight-webhook-sender",
  "tokio",
 ]
 

@@ -67,6 +67,13 @@ lunarlight-crypto-rustcrypto.workspace = true
 lunarlight-moth-auth.workspace = true
 # The consumers an application keeps, taken out of it for its deliveries.
 lunarlight-moth-queue.workspace = true
+# The webhooks of an application that brings a SQL database of its own, for
+# which SQLite in memory stands, each transaction on one of tokio's blocking
+# threads.
+lunarlight-moth-webhook.workspace = true
+lunarlight-store-sqlite.workspace = true
+lunarlight-webhook-sender.workspace = true
+tokio = { workspace = true, features = ["macros", "rt"] }
 lunarlight-signin.workspace = true
 lunarlight-token.workspace = true
 # The schedules of the tests' jobs.
@@ -74,9 +81,9 @@ lunarlight-schedule.workspace = true
 # The rate limits' buckets and the keys of requests, kept in the store in
 # memory.
 lunarlight-store = { workspace = true, features = ["limit", "once"] }
-# The scripted clients, the fixed clock and the store in memory the tests
-# run over.
-lunarlight-testkit = { workspace = true, features = ["clock", "http", "store"] }
+# The scripted clients, the fixed clock, the store in memory, the resolver
+# and the subscribers the tests run over.
+lunarlight-testkit = { workspace = true, features = ["clock", "egress", "http", "store", "webhook-sender"] }
 
 [lints]
 workspace = true

@@ -8,18 +8,23 @@ use lunarlight_aws_lambda::{RequestId, Stopped, step};
 use lunarlight_clock::SystemClock;
 use lunarlight_crypto::SharedKey;
 use lunarlight_crypto_rustcrypto::RustCrypto;
+use lunarlight_egress::{Egress, Policy};
 use lunarlight_http::Headers;
 use lunarlight_http::Method::{Get, Post};
 use lunarlight_moth::{Fired, Text};
 use lunarlight_moth_auth::{AppAuth, Bearer};
 use lunarlight_moth_queue::AppQueues as _;
-use lunarlight_queue::{Consumer, Failure as Failed, Queues, Received};
+use lunarlight_moth_webhook::{AppWebhooks as _, JOB, Sending};
+use lunarlight_queue::{Consumer, Failure as Failed, MessageId, Queues, Received};
 use lunarlight_rand::{SystemRandom, Undrawn};
 use lunarlight_schedule::{Cron, Schedule};
 use lunarlight_secret::Secret;
 use lunarlight_signin::Bearers;
-use lunarlight_testkit::{ScriptedHttp, answered};
+use lunarlight_store::{Answer, Dialect, Sql, Statement, StoreError};
+use lunarlight_store_sqlite::Sqlite;
+use lunarlight_testkit::{FakeResolver, FakeSubscribers, ScriptedHttp, answered};
 use lunarlight_token::{Keys, Mint, Signing};
+use lunarlight_webhook_sender::{RecordState, Subscriber, SubscriberId, Webhooks};
 
 use super::*;
 use crate::testing::{Chore, RUNTIME, SQS, answer, handed, runtime, sqs, taken};
@@ -67,12 +72,17 @@ fn app(fires: &Fires) -> App<Fires> {
         .unwrap()
 }
 
-/// What `function` answers to `event`, written out.
-fn invoked(function: &impl Function, event: &str) -> Result<String, Failure> {
+/// What `function` answers to `event`, written out, once it is waited for.
+async fn waited(function: &impl Function, event: &str) -> Result<String, Failure> {
     let id = RequestId::new("r-1").unwrap();
     let invocation = Invocation::new(Context::new(id), event);
-    let answered = answered(function.invoked(invocation)).unwrap();
-    answered.map(|answer| answer.expose().as_str().to_owned())
+    let answer = function.invoked(invocation).await?;
+    Ok(answer.expose().as_str().to_owned())
+}
+
+/// What `function`, made of fakes, answers to `event` at once.
+fn invoked(function: &impl Function, event: &str) -> Result<String, Failure> {
+    answered(waited(function, event)).unwrap()
 }
 
 /// The event the rule `rule` sends on its schedule, at three in the
@@ -514,4 +524,101 @@ fn a_batch_reaches_sqs_through_the_deliveries_it_is_given() {
         r#"{"batchItemFailures":[{"itemIdentifier":"s-1"}]}"#
     );
     aws.finish().unwrap();
+}
+
+const HOOK: &str = "https://billing.out-there/hooks";
+
+/// The webhooks an application keeps in `S`, a database it brings: the
+/// host's own store has no SQL.
+type Hooks<S> = Webhooks<FakeSubscribers, Arc<ScriptedHttp>, FakeResolver, S, SystemClock, Undrawn>;
+
+fn billing() -> SubscriberId {
+    SubscriberId::new("billing").unwrap()
+}
+
+/// The webhooks kept in `sql` and sent through `http`.
+fn hooks<S: Sql + Clone>(sql: S, http: &Arc<ScriptedHttp>) -> Arc<Hooks<S>> {
+    let subscriber = Subscriber::new(HOOK, Secret::new("whsec_AAAA"));
+    let subscribers = FakeSubscribers::default().with(billing(), subscriber);
+    let resolver = FakeResolver::default().with("billing.out-there", [[192, 88, 99, 10]]);
+    let client = Egress::new(Arc::clone(http), resolver, Policy::STANDARD);
+    Arc::new(Webhooks::new(subscribers, client, sql, SystemClock, Undrawn).unwrap())
+}
+
+/// What an application that brings a database holds.
+struct Shop {
+    sql: Arc<Sqlite>,
+}
+
+/// Writes a webhook in the application's database.
+async fn tell(Sending(hooks): Sending<Hooks<Arc<Sqlite>>>, shop: Arc<Shop>) -> &'static str {
+    let id = MessageId::new("order-7").unwrap();
+    let event = crate::testing::chores().outgoing(id, &Chore("tell".to_owned()));
+    let statements = hooks.statements([&billing()], &event.unwrap()).unwrap();
+    shop.sql.transaction(statements).await.unwrap();
+    "told"
+}
+
+#[tokio::test]
+async fn webhooks_in_a_database_the_application_brings_are_sent_by_their_rule() {
+    let sql = Arc::new(Sqlite::in_memory().unwrap());
+    let taken = Response::new(200, Headers::new(), "");
+    let http = Arc::new(ScriptedHttp::default().answering(Post, HOOK, taken));
+    let hooks = hooks(Arc::clone(&sql), &http);
+    let app = App::new(Shop { sql }).post("/orders", tell).unwrap();
+    let app = app.run_webhooks(Arc::clone(&hooks), nightly()).unwrap();
+    let function = Lambda::new(app).unwrap().rules("notes-").unwrap();
+    assert_eq!(
+        function.rule_names().collect::<Vec<_>>(),
+        ["notes-webhooks"]
+    );
+    let function = function.start().await.unwrap().function();
+    let told = waited(&function, &request("POST", "/orders", "")).await;
+    assert!(told.unwrap().contains("told"));
+    assert_eq!(http.sent().len(), 0, "it waits for its rule");
+    let fired = waited(&function, &fired("notes-webhooks")).await;
+    assert_eq!(fired.unwrap(), "{}");
+    let records = hooks.records(&billing(), 9).await.unwrap();
+    assert_eq!(records.len(), 1);
+    assert_eq!(records[0].state(), RecordState::Taken);
+    http.finish().unwrap();
+}
+
+#[test]
+fn an_application_that_writes_webhooks_and_has_no_database_for_them_is_not_started() {
+    let sql = Arc::new(Sqlite::in_memory().unwrap());
+    let app = App::new(Shop { sql }).post("/orders", tell).unwrap();
+    let refused = answered(Lambda::new(app).unwrap().start()).unwrap();
+    let refused = refused.unwrap_err();
+    assert_eq!(refused.kind(), "unwired");
+    assert!(
+        refused.to_string().contains("the webhooks it sends"),
+        "{refused}"
+    );
+}
+
+/// A database that is not there.
+#[derive(Clone)]
+struct Away;
+
+impl Sql for Away {
+    fn dialect(&self) -> Dialect {
+        Dialect::Postgres
+    }
+
+    fn transaction(
+        &self,
+        _: Vec<Statement>,
+    ) -> impl Future<Output = Result<Vec<Answer>, StoreError>> + Send {
+        std::future::ready(Err(StoreError::unavailable("no database")))
+    }
+}
+
+#[test]
+fn an_application_whose_webhooks_database_is_away_is_not_started() {
+    let http = Arc::new(ScriptedHttp::default());
+    let app = App::new(()).run_webhooks(hooks(Away, &http), nightly());
+    let refused = answered(Lambda::new(app.unwrap()).unwrap().start()).unwrap();
+    assert_eq!(refused.unwrap_err().step(), Some(JOB));
+    http.finish().unwrap();
 }
