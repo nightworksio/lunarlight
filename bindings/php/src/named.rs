@@ -41,7 +41,8 @@ pub(crate) fn startup() -> ext_php_rs::error::Result<()> {
 
 /// How many edits a misspelt name may be from a known one and still be
 /// taken for it: one edit for every `lettersPerEdit` characters of the
-/// misspelt name, and never fewer than `fewest`.
+/// misspelt name, and never fewer than `fewest`, or, as `adding()` makes
+/// one, that share and `fewest` together.
 #[php_class]
 #[php(name = "Lunarlight\\Named\\Budget")]
 #[php(flags = ClassFlags::Final.union(ClassFlags::NotSerializable).union(ClassFlags::NoDynamicProperties))]
@@ -77,6 +78,19 @@ impl Budget {
         )))
     }
 
+    /// A budget of `fewest` edits, and one more for every `letters`
+    /// characters of the misspelt name. A `letters` of 0 adds nothing.
+    ///
+    /// # Errors
+    ///
+    /// A `ValueError` where either is below zero.
+    pub fn adding(fewest: i64, letters: i64) -> Result<Self, PhpException> {
+        Ok(Self(lunarlight_named::Budget::adding(
+            count(fewest, "a budget")?,
+            count(letters, "a budget")?,
+        )))
+    }
+
     /// The fewest edits it allows any name.
     pub fn fewest(&self) -> i64 {
         whole(self.0.fewest())
@@ -86,6 +100,12 @@ impl Budget {
     /// the length allows none.
     pub fn letters_per_edit(&self) -> i64 {
         whole(self.0.letters_per_edit())
+    }
+
+    /// Whether the share of the length is added to the fewest, or allowed
+    /// in its place where it is more.
+    pub fn adds(&self) -> bool {
+        self.0.adds()
     }
 
     /// How many edits it allows `name`, counted from its characters.

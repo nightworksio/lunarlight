@@ -149,6 +149,10 @@ final class NamedClassesTest extends TestCase
         self::assertSame(0, Budget::of(0, 0)->allows('abcdefghi'));
         self::assertSame(2, Budget::of(2, 0)->allows('abcdefghi'));
         self::assertSame([2, 4], [Budget::of(2, 4)->fewest(), Budget::of(2, 4)->lettersPerEdit()]);
+        $adding = Budget::adding(2, 4);
+        self::assertSame([2, 4, true], [$adding->fewest(), $adding->lettersPerEdit(), $adding->adds()]);
+        self::assertFalse(Budget::of(2, 4)->adds());
+        self::assertSame([4, 2], [$adding->allows('abcdefgh'), Budget::of(2, 4)->allows('abcdefgh')]);
         self::assertSame(2, Budget::of(0, 4)->allows('abcdefgh'));
         self::assertSame(5, Budget::of(5, 1)->allows('abc'));
     }
