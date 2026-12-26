@@ -1,0 +1,17 @@
+{
+  "component": "oci",
+  "case": "tags/link-malformed-on-empty-page",
+  "input": {
+    "page": 2,
+    "pages": [
+      {
+        "status": 200,
+        "body": "{\"name\":\"acme/app\",\"tags\":[]}",
+        "link": "next"
+      }
+    ]
+  },
+  "expect": {
+    "error": "bad_link"
+  }
+}

@@ -9,16 +9,22 @@
         "status": 200,
         "body": "{\"name\":\"acme/app\",\"tags\":[\"a\"]}",
         "link": "next"
+      },
+      {
+        "status": 200,
+        "body": "{\"name\":\"acme/app\",\"tags\":[\"b\"]}"
       }
     ]
   },
   "expect": {
     "ok": {
       "tags": [
-        "a"
+        "a",
+        "b"
       ],
       "asked": [
-        "https://registry.example/v2/acme/app/tags/list?n=2"
+        "https://registry.example/v2/acme/app/tags/list?n=2",
+        "https://registry.example/v2/acme/app/tags/list?n=2&last=a"
       ]
     }
   }

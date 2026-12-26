@@ -1,0 +1,30 @@
+{
+  "component": "oci",
+  "case": "tags/by-last-link-malformed-to-empty",
+  "input": {
+    "page": 2,
+    "page_by": "last",
+    "pages": [
+      {
+        "status": 200,
+        "body": "{\"name\":\"acme/app\",\"tags\":[\"a\"]}",
+        "link": "next"
+      },
+      {
+        "status": 200,
+        "body": "{\"name\":\"acme/app\",\"tags\":[]}"
+      }
+    ]
+  },
+  "expect": {
+    "ok": {
+      "tags": [
+        "a"
+      ],
+      "asked": [
+        "https://registry.example/v2/acme/app/tags/list?n=2",
+        "https://registry.example/v2/acme/app/tags/list?n=2&last=a"
+      ]
+    }
+  }
+}
