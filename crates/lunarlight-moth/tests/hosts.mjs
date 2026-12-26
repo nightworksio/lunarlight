@@ -99,10 +99,11 @@ export const bounded = (outgoing, failed) =>
 //   answers in its place;
 // - `packing`: one whose platform packs its answers has the application pack none;
 // - `streaming`: one that hands a request over whole, or sends an answer whole, starts
-//   no application that reads or writes either piece by piece.
+//   no application that reads or writes either piece by piece;
+// - `files`: one whose application is given no files serves no directory of them.
 // What such a host does is in its own documentation.
-export const conform = async (send, { unwinds = true, packs = true, streams = true } = {}) => {
-  const has = { unwinding: unwinds, packing: packs, streaming: streams };
+export const conform = async (send, { unwinds = true, packs = true, streams = true, files = true } = {}) => {
+  const has = { unwinding: unwinds, packing: packs, streaming: streams, files };
   const failures = [];
   for (const { case: name, input, expect } of cases()) {
     const { needs } = input;
