@@ -170,10 +170,11 @@ text or number it is given as it is, resolves to it, and selects; without one
 it fails with `bad_operand`. Asked to select, it matches the key that is the
 locale it is given, as its tag is written, and finds no key bad.
 
-It uses a fifth, `:test:answer`, which answers what the message's `answer`
-and `selection` hold, as they are: an object is the host's own map of
-fields, such as an object in TypeScript and an array in PHP, and `null` is
-its null. What every implementation makes of an answer is the same:
+It uses a fifth, `:test:answer`, as `format/answers.json` does, which
+answers what the message's `answer` and `selection` hold, as they are: an
+object is the host's own map of fields, such as an object in TypeScript and
+an array in PHP, and `null` is its null. What every implementation makes of
+an answer is the same:
 
 - An answer is text alone, or an object of `value`, `text`, `options`,
   `direction`, `selects` and `errors` and no other field, and `value` and
@@ -191,7 +192,7 @@ its null. What every implementation makes of an answer is the same:
 
 A runner whose functions answer in types of their own passes over an answer
 its types cannot hold. The crate's, whose functions answer in Rust's, passes
-over every message with `answer`.
+over every message that is `refused`, and answers the rest.
 
 Go's passes over an answer that is neither text nor an object, and an answer
 or a selection with a null, with a field of another name or of another type
