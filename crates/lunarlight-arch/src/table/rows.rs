@@ -84,7 +84,8 @@ pub(super) const ROWS: &[Component] = &[
     // What Unicode says of a character, from one set of tables at one
     // version: the combining marks, the characters of a word, the small
     // letters, the properties IDNA reads and UTS #46's mapping, which `idna`,
-    // `secret`, `codegen` and `locale` read characters by. It names nothing.
+    // `secret`, `codegen`, `locale` and `prose` read characters by. It names
+    // nothing.
     core("lunarlight-unicode", Layer::Base),
     // Bytes written as text and read back, in base64, in hexadecimal and in
     // percent-encoding, which every component that writes or reads a key,
@@ -239,8 +240,8 @@ pub(super) const ROWS: &[Component] = &[
     core("lunarlight-facts", Layer::Engines),
     core("lunarlight-markdown", Layer::Engines),
     // Whether a text is prose or a token: a URL as `url` reads one, in the
-    // layer below, and a name's words as `named` finds them, in the base
-    // layer.
+    // layer below, and a name's words as `named` finds them and a letter as
+    // `unicode` says it, both in the base layer.
     core("lunarlight-prose", Layer::Engines),
     // AWS's signatures and endpoints, over `http`'s request.
     core("lunarlight-aws", Layer::Engines),
