@@ -95,7 +95,7 @@ pub(crate) async fn serve<C, K, L>(
     } = terms;
     let serving = Arc::new(Serving::new(
         Arc::clone(&app),
-        bounds,
+        terms,
         background.stopping.subscribe(),
         notes.clone(),
     ));

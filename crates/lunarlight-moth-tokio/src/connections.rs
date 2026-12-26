@@ -22,6 +22,9 @@ const BODY: Duration = Duration::from_secs(30);
 /// How long a write may make no progress, unless it is told.
 const STALLED: Duration = Duration::from_secs(30);
 
+/// How long a connection is kept, unless it is told.
+const LIFE: Duration = Duration::from_mins(5);
+
 /// How long a listener that could not accept rests, unless it is told.
 const REST: Duration = Duration::from_millis(100);
 
@@ -79,6 +82,17 @@ pub struct Connections {
     /// place for ever otherwise; one that reads slowly is written to for as
     /// long as it reads at all.
     pub stalled: Duration,
+    /// How long a connection is kept: five minutes unless it is set, long
+    /// enough for a slow handler and short enough that no client keeps a
+    /// place for good. Then it is stopped as the process stops one: the
+    /// request under way is answered, no other begins, and what is still
+    /// under way once the process's grace is over as well is cut.
+    ///
+    /// A stream of events or a WebSocket lasts as long as its work does.
+    /// While a connection holds one it is neither stopped nor cut for its
+    /// age: `stalled`, the stream's heartbeat and the socket's pings find a
+    /// client that is gone.
+    pub life: Duration,
     /// How long the listener rests after it could not accept a connection,
     /// before it tries again: a tenth of a second unless it is set. A
     /// process out of file descriptors fails each accept until a connection
@@ -104,6 +118,7 @@ impl Connections {
             head: HEAD,
             body: BODY,
             stalled: STALLED,
+            life: LIFE,
             rest: REST,
             kept: KEPT,
             protocols: PROTOCOLS,
@@ -159,6 +174,7 @@ mod tests {
         assert_eq!(connections.head, Duration::from_secs(30));
         assert_eq!(connections.body, Duration::from_secs(30));
         assert_eq!(connections.stalled, Duration::from_secs(30));
+        assert_eq!(connections.life, Duration::from_secs(300));
         assert_eq!(connections.rest, Duration::from_millis(100));
         assert!(connections.kept);
         assert_eq!(connections.protocols, Protocols::One);
