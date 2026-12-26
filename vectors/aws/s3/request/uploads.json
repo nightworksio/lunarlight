@@ -5,13 +5,14 @@
     "s3_request": {
       "operation": "uploads",
       "bucket": "notes",
-      "region": "eu-west-1"
+      "region": "eu-west-1",
+      "prefix": ""
     }
   },
   "expect": {
     "ok": {
       "method": "GET",
-      "url": "https://s3.eu-west-1.amazonaws.com/notes?encoding-type=url&max-uploads=1000&uploads=",
+      "url": "https://s3.eu-west-1.amazonaws.com/notes?encoding-type=url&max-uploads=1000&prefix=&uploads=",
       "headers": [],
       "body": "",
       "sealed": false,

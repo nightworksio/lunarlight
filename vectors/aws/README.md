@@ -225,7 +225,7 @@ The kind is `bad_status`, for a status below 100 or past 599.
 | `media_type` | For `put_as`, what the object is kept as, read and refused as in `s3_form`, with `${` taken. |
 | `upload` | For `put_part`, `join` and `let_go`, what S3 calls the upload; for `uploads`, the one of `key` it goes on after. |
 | `number`, `tags` | For `put_part`, the number of the part, and for `join`, the tag of each part in the order of their numbers. |
-| `prefix`, `after` | For `list`, what the keys begin with, and what they sort after, left out where that is nothing. |
+| `prefix`, `after` | For `list` and `uploads`, what the keys begin with, and for `list`, what they sort after, left out where that is nothing. |
 | `deep` | For `list`, whether a key with a `/` after the prefix is named itself, and not by what it begins with. |
 
 The request is not signed: it is signed as any other, under S3's rules.
@@ -263,7 +263,8 @@ An upload in parts adds a query to the key's URL, its names in the order of
 their bytes: `uploads=` for `begin`, `partNumber` and `uploadId` for
 `put_part`, and `uploadId` alone for `join` and `let_go`. `uploads` asks the
 bucket, with `encoding-type=url`, `key-marker`, `max-uploads=1000`,
-`upload-id-marker` and `uploads=`, the two markers left out at the start.
+`prefix`, `upload-id-marker` and `uploads=`, the two markers left out at the
+start, and `bad_key` is for a `prefix` longer than 1024 bytes.
 
 `begin` is said to be `application/octet-stream`. `join` sends the document
 that names each part and its tag, `&`, `<` and `>` escaped, as

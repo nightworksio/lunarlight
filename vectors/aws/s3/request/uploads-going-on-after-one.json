@@ -7,13 +7,14 @@
       "bucket": "notes",
       "key": "in/a.png",
       "region": "eu-west-1",
-      "upload": "u+1"
+      "upload": "u+1",
+      "prefix": "in/"
     }
   },
   "expect": {
     "ok": {
       "method": "GET",
-      "url": "https://s3.eu-west-1.amazonaws.com/notes?encoding-type=url&key-marker=in%2Fa.png&max-uploads=1000&upload-id-marker=u%2B1&uploads=",
+      "url": "https://s3.eu-west-1.amazonaws.com/notes?encoding-type=url&key-marker=in%2Fa.png&max-uploads=1000&prefix=in%2F&upload-id-marker=u%2B1&uploads=",
       "headers": [],
       "body": "",
       "sealed": false,

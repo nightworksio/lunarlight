@@ -1,0 +1,23 @@
+{
+  "component": "aws",
+  "case": "s3/request/uploads-below-a-prefix",
+  "input": {
+    "s3_request": {
+      "operation": "uploads",
+      "bucket": "notes",
+      "region": "eu-west-1",
+      "prefix": "in/a b/"
+    }
+  },
+  "expect": {
+    "ok": {
+      "method": "GET",
+      "url": "https://s3.eu-west-1.amazonaws.com/notes?encoding-type=url&max-uploads=1000&prefix=in%2Fa%20b%2F&uploads=",
+      "headers": [],
+      "body": "",
+      "sealed": false,
+      "most": 4194304,
+      "repeatable": false
+    }
+  }
+}
