@@ -1,0 +1,262 @@
+{
+  "component": "messageformat",
+  "case": "pseudo/laravel",
+  "input": {
+    "pseudo_laravel": [
+      {
+        "options": {"preset": "expanded"},
+        "messages": [
+          "",
+          "Hello :name!",
+          "Hi :Name, :NAME and :user_name2",
+          "{0} None|{1} One :n|[2,*] Many :n",
+          "apple|apples",
+          ":count item | :count items ",
+          "Click <a href=\":url\">here</a> now",
+          "[Ĥí~ :name]",
+          "5",
+          "Привет, :имя!"
+        ]
+      },
+      {
+        "options": {"preset": "bracketed"},
+        "messages": [
+          "a",
+          "  a b \t\n",
+          "|",
+          "a|",
+          "5",
+          "...",
+          " 1,2 |x",
+          "5 a",
+          "[5",
+          "  ",
+          "{0} 5|{1}x|[1,3]",
+          "{0}x|[1]x|{1,2]x|[-1.5,*}x|{?}x|{}x",
+          " \t{ \t1 \t} x| \u000b[ \f*,5 \r\n]x",
+          "\u00a0{0} x",
+          "{\u00a00} x",
+          "{0\u00a0} x",
+          "{1 2} x|{a} x|{٣} x",
+          "a {0} b",
+          "\u00a0a\u3000",
+          "{4}\u000bx\f"
+        ]
+      },
+      {
+        "options": {"preset": "accented"},
+        "messages": [
+          "at 10:30 or a: b :1x ::y",
+          "Note:done x:y",
+          ":имяabc d :nмx é:a",
+          "a:é b:",
+          ":a😀b c",
+          ":a-b :a.b :a b :_x :a_1",
+          " [1,3] few|{ 2 } two|{x} y",
+          "{0 a|{0",
+          "<b>:Name</b> has :COUNT",
+          "<a|b>c",
+          "It's {a} #1 \\ .x",
+          ":a١ b 1:a _:a",
+          "Class::method Ratio:1"
+        ]
+      },
+      {
+        "options": {"accents": false, "share": 100, "open": "", "close": ""},
+        "messages": [
+          ":count items",
+          ":a",
+          "x :a",
+          "x:a",
+          "価格:五元 a",
+          ":a b :c",
+          "  a b  ",
+          "<b>Bold</b> :n",
+          "a|:b|c d"
+        ]
+      },
+      {
+        "options": {"accents": false, "share": 0, "open": "a", "close": "b"},
+        "messages": [
+          ":n",
+          ":n x",
+          "x :n",
+          "x",
+          "x :n y",
+          "x :",
+          ": x",
+          "{0}:n|:m x",
+          ""
+        ]
+      },
+      {
+        "options": {"accents": false, "share": 0, "open": "a[", "close": "]b"},
+        "messages": [":n"]
+      },
+      {
+        "options": {"accents": false, "share": 0, "open": "1", "close": "_"},
+        "messages": [
+          ":n",
+          "x"
+        ]
+      },
+      {
+        "options": {"accents": false, "share": 0, "open": "é", "close": "١"},
+        "messages": [":n|x :"]
+      },
+      {
+        "options": {"accents": true, "share": 40, "open": "a", "close": "b"},
+        "messages": [":n x :m"]
+      },
+      {
+        "options": {"accents": false, "share": 0, "open": "", "close": "]"},
+        "messages": [
+          "[5",
+          "[a",
+          "5",
+          "[ 1,2 "
+        ]
+      },
+      {
+        "options": {"accents": false, "share": 0, "open": "(", "close": ")"},
+        "messages": [
+          "5",
+          "{0} a| b "
+        ]
+      },
+      {
+        "options": {"accents": true, "share": 200, "open": "«", "close": "»"},
+        "messages": ["ab|{1} c"]
+      },
+      {
+        "options": {"accents": false, "share": 0, "open": ":", "close": ""},
+        "messages": ["a"]
+      },
+      {
+        "options": {"accents": false, "share": 0, "open": "", "close": "a:"},
+        "messages": ["a"]
+      },
+      {
+        "options": {"accents": false, "share": 201, "open": ":", "close": ""},
+        "messages": ["a|b"]
+      },
+      {
+        "options": {"accents": false, "share": 0, "open": "12345678901234567", "close": ""},
+        "messages": [":a"]
+      }
+    ]
+  },
+  "expect": {
+    "ok": [
+      {
+        "": "",
+        "Hello :name!": "[Ĥéļļö :name!~~~]",
+        "Hi :Name, :NAME and :user_name2": "[Ĥí :Name, :NAME áñð~~~ :user_name2]",
+        "{0} None|{1} One :n|[2,*] Many :n": "{0} [Ñöñé~~]|{1} [Öñé~~ :n]|[2,*] [Ṁáñý~~ :n]",
+        "apple|apples": "[áþþļé~~]|[áþþļéš~~~]",
+        ":count item | :count items ": "[:count íţéɱ~~] | [:count íţéɱš~~] ",
+        "Click <a href=\":url\">here</a> now": "[Çļíçķ <a href=\":url\">ĥéŕé</a> ñöŵ~~~~~]",
+        "[Ĥí~ :name]": "[[Ĥí~ :name]~~]",
+        "5": "[5~]",
+        "Привет, :имя!": "[Привет, :имя!~~~~]"
+      },
+      {
+        "a": "[a]",
+        "  a b \t\n": "  [a b] \t\n",
+        "|": "|",
+        "a|": "[a]|",
+        "5": "5",
+        "...": "...",
+        " 1,2 |x": " 1,2 |[x]",
+        "5 a": "[5 a]",
+        "[5": "[[5]",
+        "  ": "  ",
+        "{0} 5|{1}x|[1,3]": "{0} [5]|{1}[x]|[1,3][]",
+        "{0}x|[1]x|{1,2]x|[-1.5,*}x|{?}x|{}x": "{0}[x]|[1][x]|{1,2][x]|[-1.5,*}[x]|{?}[x]|{}[x]",
+        " \t{ \t1 \t} x| \u000b[ \f*,5 \r\n]x": " \t{ \t1 \t} [x]| \u000b[ \f*,5 \r\n][x]",
+        "\u00a0{0} x": "[\u00a0{0} x]",
+        "{\u00a00} x": "[{\u00a00} x]",
+        "{0\u00a0} x": "[{0\u00a0} x]",
+        "{1 2} x|{a} x|{٣} x": "[{1 2} x]|[{a} x]|[{٣} x]",
+        "a {0} b": "[a {0} b]",
+        "\u00a0a\u3000": "[\u00a0a\u3000]",
+        "{4}\u000bx\f": "{4}\u000b[x]\f"
+      },
+      {
+        "at 10:30 or a: b :1x ::y": "áţ 10:30 öŕ á: ƀ :1ẋ ::ý",
+        "Note:done x:y": "Ñöţé:ðöñé ẋ:ý",
+        ":имяabc d :nмx é:a": ":имяabc ð :nмx é:á",
+        "a:é b:": "á:é ƀ:",
+        ":a😀b c": ":a😀ƀ ç",
+        ":a-b :a.b :a b :_x :a_1": ":a-ƀ :a.ƀ :a ƀ :_x :a_1",
+        " [1,3] few|{ 2 } two|{x} y": " [1,3] ƒéŵ|{ 2 } ţŵö|{ẋ} ý",
+        "{0 a|{0": "{0 á|{0",
+        "<b>:Name</b> has :COUNT": "<b>:Name</b> ĥáš :COUNT",
+        "<a|b>c": "<á|ƀ>ç",
+        "It's {a} #1 \\ .x": "Îţ'š {á} #1 \\ .ẋ",
+        ":a١ b 1:a _:a": ":a١ ƀ 1:á _:á",
+        "Class::method Ratio:1": "Çļášš::ɱéţĥöð Ŕáţíö:1"
+      },
+      {
+        ":count items": ":count items~~~~~",
+        ":a": ":a",
+        "x :a": "x~ :a",
+        "x:a": "x:a~~~",
+        "価格:五元 a": "価格:五元 a~~~~~~",
+        ":a b :c": ":a b~ :c",
+        "  a b  ": "  a b~~  ",
+        "<b>Bold</b> :n": "<b>Bold~~~~</b> :n",
+        "a|:b|c d": "a~|:b|c d~~"
+      },
+      {
+        ":n": ":n",
+        ":n x": ":n xb",
+        "x :n": "ax :n",
+        "x": "axb",
+        "x :n y": "ax :n yb",
+        "x :": "ax :",
+        ": x": "a: xb",
+        "{0}:n|:m x": "{0}:n|:m xb",
+        "": "ab"
+      },
+      {
+        ":n": "a[:n]b"
+      },
+      {
+        ":n": ":n",
+        "x": "1x_"
+      },
+      {
+        ":n|x :": ":n|éx :"
+      },
+      {
+        ":n x :m": ":n ẋ~ :m"
+      },
+      {
+        "[5": "[5",
+        "[a": "[a]",
+        "5": "5]",
+        "[ 1,2 ": "[ 1,2 "
+      },
+      {
+        "5": "(5)",
+        "{0} a| b ": "{0} (a)| (b) "
+      },
+      {
+        "ab|{1} c": "«áƀ~~~~»|{1} «ç~~»"
+      },
+      {
+        "a": ["bracket_character"]
+      },
+      {
+        "a": ["bracket_character"]
+      },
+      {
+        "a|b": ["share_out_of_bounds"]
+      },
+      {
+        ":a": ["bracket_too_long"]
+      }
+    ]
+  }
+}
