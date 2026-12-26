@@ -1,6 +1,5 @@
-use std::fmt::Write as _;
-
 use lunarlight_redact::{Keys, Shape};
+use lunarlight_testkit::vectors::hex;
 
 use super::*;
 use crate::testing::{answered, asked, cassette, exchange, headers};
@@ -327,11 +326,8 @@ fn a_short_value_is_taken_from_the_url_alone() {
 fn what_is_taken_from_a_url_and_written_otherwise_is_refused() {
     let token = "f3a9c2e17b4d8a06";
     let request = asked(&format!("{URL}password/reset/{token}"));
-    let hex = token.bytes().fold(String::new(), |mut hex, byte| {
-        write!(hex, "{byte:02x}").unwrap();
-        hex
-    });
-    let recorded = cassette(vec![exchange(request, answered(200, &hex))]);
+    let written = hex(token.as_bytes());
+    let recorded = cassette(vec![exchange(request, answered(200, &written))]);
     let refused = resetting().scrubbed(&recorded).unwrap_err();
     assert_eq!(
         refused.to_string(),
