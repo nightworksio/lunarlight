@@ -16,8 +16,11 @@ use sha1::Sha1;
 use sha2::{Digest as _, Sha256, Sha384, Sha512};
 
 /// A hash of FIPS 180-4, by which a digest is taken.
+///
+/// The list is closed: what derives a key with each of them has an arm for
+/// each, so that one added here is one its build asks for, and none is taken
+/// for another.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, PartialOrd, Ord)]
-#[non_exhaustive]
 pub enum Hash {
     /// SHA-1, of 20 bytes, for what a format names it in and nobody
     /// chooses the bytes of.
