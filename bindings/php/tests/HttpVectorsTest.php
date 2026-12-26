@@ -110,6 +110,7 @@ final class HttpVectorsTest extends VectorsTestCase
                 'cookie' => self::cookie($path, $input),
                 'credential' => self::credential($input),
                 'date' => self::seconds(HttpDate::read($input->text('text'))),
+                'date-write' => HttpDate::write($input->number('seconds')),
                 'form' => self::form($path, $input),
                 'host' => self::host($path, $input),
                 'idempotency' => self::idempotency($path, $input),

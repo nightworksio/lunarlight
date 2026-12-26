@@ -352,8 +352,8 @@ namespace Lunarlight\Http {
     }
 
     /**
-     * The readers of a date, as a `DateTimeImmutable` in UTC. A date names a second, and so does
-     * what it is read as.
+     * The readers of a date, as a `DateTimeImmutable` in UTC, and the writer of one. A date names a
+     * second, and so does what it is read as.
      */
     final class HttpDate
     {
@@ -368,6 +368,15 @@ namespace Lunarlight\Http {
          * wrong one.
          */
         public static function read(string $text): ?DateTimeImmutable
+        {
+        }
+
+        /**
+         * The second `seconds` since 1970, as `getTimestamp()` answers it, as an HTTP date (RFC
+         * 9110, section 5.6.7), in the one form a sender may write, or `null` where it is before
+         * the year 0 or past the last moment that is read, at the end of the year 9999.
+         */
+        public static function write(int $seconds): ?string
         {
         }
 
