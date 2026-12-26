@@ -14,6 +14,7 @@ mod cache {
     use std::task::Poll;
     use std::time::Duration;
 
+    use jiff::Timestamp;
     use lunarlight_cache::{
         Cache, Everyone, How, Kept, Key, Kind, Lifetimes, Limits, Look, Refreshed, Subject, Swept,
     };
@@ -395,6 +396,35 @@ mod cache {
     }
 
     #[test]
+    fn a_value_another_process_has_just_kept_is_served_and_not_worked_out() {
+        let (kv, clock) = (Troubled::default(), FakeClock::at(Timestamp::UNIX_EPOCH));
+        let cache = process(&kv, &clock, 1);
+        let turn = |name| done(kv.get(&at("turn", "page", name))).unwrap();
+        // Before the lease was taken, which is let go of again.
+        let key = PAGE.key("a").unwrap();
+        kv.trouble(4, Trouble::Kept(1000, 1000));
+        let served = done(cache.get(&key, unasked)).unwrap();
+        assert_eq!((served.value.as_str(), served.how), ("new", How::Fresh));
+        assert_eq!(turn("a"), None);
+        // Before a refresh took it.
+        kv.trouble(3, Trouble::Kept(1000, 1000));
+        let refreshed = done(cache.refresh(&PAGE.key("b").unwrap(), unasked));
+        assert_eq!(refreshed, Ok(Refreshed::Fresh));
+        assert_eq!(turn("b"), None);
+        // Before the reader had its turn in the process, and stale already.
+        kv.trouble(1, Trouble::Kept(0, 1000));
+        let served = done(cache.get(&PAGE.key("c").unwrap(), unasked)).unwrap();
+        assert_eq!((served.value.as_str(), served.how), ("new", How::Stale));
+        // While it waited for the process that has the lease.
+        let lease = Lease::new(&kv, &clock, at("turn", "page", "d"), 1000 * SECOND).unwrap();
+        done(lease.take("a process")).unwrap();
+        kv.trouble(3, Trouble::Kept(0, 1000));
+        let key = PAGE.key("d").unwrap();
+        let served = FakeTimer::new(&clock).ran(cache.get(&key, unasked));
+        assert_eq!(served.unwrap().unwrap().how, How::Stale);
+    }
+
+    #[test]
     fn what_cannot_be_read_is_a_miss_and_is_written_over() {
         const BYTES: Kind<Everyone, Vec<u8>> = Kind::new("page", PLAIN);
         let (kv, clock) = (FakeKv::default(), FakeClock::default());
@@ -552,6 +582,31 @@ mod cache {
         assert!(done(kv.get(&at("turn", "page", "held"))).unwrap().is_some());
         kv.fail_next(StoreError::unavailable("gone"));
         assert!(done(cache.sweep(size, None)).is_err());
+    }
+
+    #[test]
+    fn a_sweep_counts_only_what_it_removed_itself() {
+        let (kv, clock) = (Troubled::default(), FakeClock::default());
+        let cache = process(&kv, &clock, 1);
+        keep(&cache, PAGE, "old");
+        clock.advance(100 * SECOND);
+        let size = PageSize::new(100).unwrap();
+        let none = Swept {
+            removed: 0,
+            foreign: 0,
+            next: None,
+        };
+        // The keys are listed, the entry is read, and then it is removed.
+        kv.trouble(2, Trouble::Loses);
+        assert_eq!(done(cache.sweep(size, None)), Ok(none.clone()));
+        kv.trouble(1, Trouble::Gone);
+        assert_eq!(done(cache.sweep(size, None)), Ok(none.clone()));
+        // A cache whose turns last no time has no lease to take over.
+        let lease = Lease::new(&kv, &clock, at("turn", "page", "a"), SECOND).unwrap();
+        done(lease.take("a process")).unwrap();
+        clock.advance(SECOND);
+        let cache = cache.within(Limits::new().turn(Duration::ZERO));
+        assert_eq!(done(cache.sweep(size, None)), Ok(none));
     }
 
     #[test]
