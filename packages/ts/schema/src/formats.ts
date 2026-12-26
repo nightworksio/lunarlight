@@ -108,6 +108,32 @@ export function holds(format: string, text: string, pattern: number): boolean | 
     }
 }
 
+/**
+ * Whether `text` is a `date-time`: a moment as RFC 3339 writes one, a full date, `T` in either case,
+ * and a full time with its offset, a leap second taken where UTC adds one. It is the format of that
+ * name, for a reader of a value that has no schema.
+ */
+export function isDateTime(text: string): boolean {
+    return dateTimeIn(text);
+}
+
+/**
+ * Whether `text` is a `uri`: a reference with a scheme, each part of it in the grammar of RFC 3986.
+ * It is the format of that name, for a reader of a value that has no schema.
+ */
+export function isUri(text: string): boolean {
+    return reference(text, 'uri');
+}
+
+/**
+ * Whether `text` is a `uri-reference`: a URI, or a reference relative to one, the empty text among
+ * them, by the grammar of RFC 3986. It is the format of that name, for a reader of a value that has
+ * no schema.
+ */
+export function isUriReference(text: string): boolean {
+    return reference(text, 'uri-reference');
+}
+
 /** RFC 3339's `full-date`: a year, a month and a day, each of ASCII's digits alone. */
 const DATES = /^(\d{4})-(\d{2})-(\d{2})$/u;
 
