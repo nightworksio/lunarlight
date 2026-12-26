@@ -1,3 +1,5 @@
+use lunarlight_secret::withheld::Quoted;
+
 use super::*;
 use crate::testing::{answered, first, shown};
 
@@ -126,8 +128,8 @@ fn github_answers_each_member_at_its_alias_and_one_not_there_is_none() {
     );
     let found = answered(hub_batch(), 200, &body).unwrap();
     assert_eq!(found.len(), 2);
-    assert_eq!(found[1], None);
-    let watched = found[0].as_ref().unwrap();
+    assert_eq!(found[1], Ok(None));
+    let watched = found[0].as_ref().unwrap().as_ref().unwrap();
     assert_eq!(
         (watched.id(), watched.url()),
         (1, Some("https://github.com/acme/app"))
@@ -164,13 +166,89 @@ fn github_s_answer_that_is_none_of_the_batch_is_refused() {
             "{body}"
         );
     }
-    let refused = r#"{"data": {"m0": null, "m1": null}, "errors": [{"type": "FORBIDDEN", "path": ["m1"], "message": "no"}]}"#;
-    assert_eq!(kind(answered(hub_batch(), 200, refused)), Kind::Declined);
     let gone = r#"{"data": {"m0": null, "m1": null}, "errors": [{"type": "NOT_FOUND", "path": ["m0"]}, {"type": "NOT_FOUND", "path": ["m1"]}]}"#;
-    assert_eq!(answered(hub_batch(), 200, gone).unwrap(), [None, None]);
+    assert_eq!(
+        answered(hub_batch(), 200, gone).unwrap(),
+        [Ok(None), Ok(None)]
+    );
     let none = r#"{"data": null, "errors": [{"type": "NOT_FOUND", "path": ["m0"]}]}"#;
     assert_eq!(kind(answered(hub_batch(), 200, none)), Kind::Malformed);
     assert_eq!(kind(answered(hub_batch(), 401, "{}")), Kind::Unauthorized);
+}
+
+/// A member as the tests here tell it: its id, `None` where it is not there,
+/// or the kind of the error it was refused with.
+type Told = Result<Option<u64>, Option<String>>;
+
+/// Each member of [`hub_batch`] in an answer that lists `errors`, the first
+/// answered whole and the second as `second`.
+fn beside(second: &str, errors: &str) -> Result<Vec<Told>, Error> {
+    let body = format!(
+        r#"{{"data": {{"m0": {{"databaseId": 1, "url": null}}, "m1": {second}}}, "errors": [{errors}]}}"#
+    );
+    Ok(answered(hub_batch(), 200, &body)?
+        .into_iter()
+        .map(|found| match found {
+            Ok(watched) => Ok(watched.map(|watched| watched.id())),
+            Err(error) => Err(error.kind().map(ToOwned::to_owned)),
+        })
+        .collect())
+}
+
+#[test]
+fn a_member_github_refuses_leaves_the_others_read() {
+    let refused = |kind: &str| Ok(vec![Ok(Some(1)), Err(Some(kind.to_owned()))]);
+    let forbidden = r#"{"type": "FORBIDDEN", "path": ["m1"], "message": "no"}"#;
+    assert_eq!(beside("null", forbidden), refused("FORBIDDEN"));
+    // One of a field below a member is of that member, whatever stands at
+    // its alias, and so is one that says such a field is not there.
+    let below = r#"{"type": "NOT_FOUND", "path": ["m1", "refs", "nodes", 0]}"#;
+    assert_eq!(beside(r#"{"refs": 1}"#, below), refused("NOT_FOUND"));
+    // A member not there beside one refused is still not there, and the
+    // first error of one that is refused is the one it is refused with.
+    let gone = r#"{"type": "NOT_FOUND", "path": ["m1"]}"#;
+    let first = r#"{"type": "FORBIDDEN", "path": ["m0"]}"#;
+    assert_eq!(
+        beside("null", &format!("{gone}, {first}")),
+        Ok(vec![Err(Some("FORBIDDEN".to_owned())), Ok(None)])
+    );
+    let later = r#"{"type": "SERVICE_UNAVAILABLE", "path": ["m1"]}"#;
+    assert_eq!(
+        beside("null", &format!("{gone}, {forbidden}, {later}")),
+        refused("FORBIDDEN")
+    );
+    // The member that is refused may be left out, and no other.
+    let body = format!(r#"{{"data": {{"m0": null}}, "errors": [{forbidden}]}}"#);
+    let found = answered(hub_batch(), 200, &body).unwrap();
+    assert_eq!(found[0], Ok(None));
+    let error = found[1].as_ref().unwrap_err();
+    assert_eq!(error.message().map(Quoted::as_str), Some("no"));
+    let body = format!(r#"{{"data": {{"m1": null}}, "errors": [{forbidden}]}}"#);
+    assert_eq!(kind(answered(hub_batch(), 200, &body)), Kind::Malformed);
+}
+
+#[test]
+fn an_error_of_no_member_refuses_the_batch() {
+    let forbidden = r#"{"type": "FORBIDDEN", "path": ["m1"], "message": "no"}"#;
+    for path in [
+        "[]",
+        "null",
+        "[0]",
+        r#"["m2"]"#,
+        r#"["m01"]"#,
+        r#"["m"]"#,
+        r#"["viewer"]"#,
+    ] {
+        let other = format!(r#"{forbidden}, {{"type": "INTERNAL", "path": {path}}}"#);
+        assert_eq!(kind(beside("null", &other)), Kind::Declined, "{path}");
+    }
+    assert_eq!(kind(beside("null", "1")), Kind::Malformed);
+    let limited = format!(r#"{forbidden}, {{"type": "RATE_LIMITED", "path": ["m0"]}}"#);
+    assert_eq!(kind(beside("null", &limited)), Kind::RateLimited);
+    let none = format!(r#"{{"data": null, "errors": [{forbidden}]}}"#);
+    let refused = answered(hub_batch(), 200, &none).unwrap_err();
+    assert_eq!(refused.reason(), Kind::Declined);
+    assert_eq!(refused.said().map(Quoted::as_str), Some("no"));
 }
 
 #[test]
@@ -183,9 +261,9 @@ fn gitlab_answers_each_project_it_shows_by_its_id() {
     let body = r#"{"data": {"projects": {"nodes": [{"id": "gid://gitlab/Project/9", "webUrl": "https://gitlab.com/acme/app",
         "releases": {"nodes": [{"tagName": "v1", "name": "One", "description": "d", "createdAt": "2026-01-01T00:00:00Z", "releasedAt": "2026-02-01T00:00:00Z", "upcomingRelease": true, "links": {"selfUrl": "https://gitlab.com/acme/app/-/releases/v1"}}]}}]}}}"#;
     let found = answered(batch.clone(), 200, body).unwrap();
-    assert_eq!(found[1], None);
+    assert_eq!(found[1], Ok(None));
     assert_eq!(found[0], found[2]);
-    let watched = found[0].as_ref().unwrap();
+    let watched = found[0].as_ref().unwrap().as_ref().unwrap();
     assert_eq!((watched.id(), watched.tags()), (9, &[][..]));
     let release = &watched.releases()[0];
     assert_eq!(

@@ -13,6 +13,8 @@
 //! [`GRAPHQL_RATE_LIMIT_FIELD`] beside its fields is told what it cost and what
 //! is left.
 
+use std::collections::BTreeMap;
+
 use jiff::Timestamp;
 use lunarlight_http::{Flow, Request, Response, Step};
 use lunarlight_secret::withheld::Quoted;
@@ -22,7 +24,9 @@ use serde_json::Value;
 use crate::answer::{Counted, at, checked, declined, json, kept, limited_in_body};
 use crate::api::{Api, Forge};
 use crate::error::{Error, Kind};
-use crate::graphql::{Connection, GRAPHQL_RATE_LIMITED, Paged, found, kind, limited, request};
+use crate::graphql::{
+    Connection, GRAPHQL_RATE_LIMITED, Paged, found, kind, limited, not_there, request,
+};
 use crate::list::List;
 use crate::repository::MOST_NUMBER;
 
@@ -338,6 +342,16 @@ impl Unresolved {
     pub fn path(&self) -> &[PathPart] {
         &self.path
     }
+
+    /// Which of the things a query asks of it is of, where its path begins
+    /// at an alias as [`aliased`] reads one: `1` for `m1`.
+    fn alias(&self) -> Option<usize> {
+        let Some(PathPart::Field(name)) = self.path.first() else {
+            return None;
+        };
+        let index = name.strip_prefix('m')?.parse().ok()?;
+        (format!("m{index}") == *name).then_some(index)
+    }
 }
 
 /// A step of the path to a field: a field by its name, or the alias it was
@@ -372,18 +386,11 @@ pub(crate) fn answered(forge: Forge, response: &Response) -> Result<Answered, Er
         .iter()
         .map(unresolved)
         .collect::<Result<Vec<_>, _>>()?;
-    let said = || {
-        errors
-            .iter()
-            .filter_map(|error| error.message.as_ref().map(Quoted::as_str))
-            .collect::<Vec<_>>()
-            .join("; ")
-    };
     let typed = errors
         .iter()
         .any(|error| error.kind.as_deref() == Some(GRAPHQL_RATE_LIMITED));
     if typed {
-        return Err(limited_in_body(response, &said()));
+        return Err(limited_in_body(response, &said(&errors)));
     }
     match envelope.data {
         Some(data) => Ok(Answered {
@@ -393,10 +400,73 @@ pub(crate) fn answered(forge: Forge, response: &Response) -> Result<Answered, Er
         }),
         None if errors.is_empty() => Err(Error::new(Kind::Malformed)),
         None if limited(forge, response, &envelope.errors) => {
-            Err(limited_in_body(response, &said()))
+            Err(limited_in_body(response, &said(&errors)))
         }
-        None => Err(declined(response.status, &said())),
+        None => Err(declined(response.status, &said(&errors))),
     }
+}
+
+/// What `errors` say, each message joined to the next by `; `.
+fn said(errors: &[Unresolved]) -> String {
+    let said: Vec<&str> = errors
+        .iter()
+        .filter_map(|error| error.message.as_ref().map(Quoted::as_str))
+        .collect();
+    said.join("; ")
+}
+
+/// What `forge` answered in `response` a query of `count` things, the first
+/// under the alias `m0`, the next under `m1`: each as the JSON at its alias,
+/// `null` where it is not there, or the first error the forge lists of it
+/// or of a field below it, whatever it answered at the alias beside that, as
+/// it is a part of the thing and no more. One the token may not see leaves
+/// the others read.
+///
+/// # Errors
+///
+/// As [`checked`] says; [`Kind::Malformed`] where the body is not a GraphQL
+/// answer, or leaves an alias out; [`Kind::RateLimited`] where its errors
+/// are the rate limit's, as [`limited`] tells, which refuses the query
+/// whole; and [`Kind::Declined`] where an error is of none of the aliases,
+/// or no data came, which is no answer of any of them.
+pub(crate) fn aliased(
+    forge: Forge,
+    response: &Response,
+    count: usize,
+) -> Result<Vec<Result<Value, Unresolved>>, Error> {
+    let envelope: Envelope = json(checked(forge, response)?)?;
+    let errors = envelope
+        .errors
+        .iter()
+        .map(unresolved)
+        .collect::<Result<Vec<_>, _>>()?;
+    let mut refused = BTreeMap::new();
+    if !envelope.errors.iter().all(not_there) {
+        if limited(forge, response, &envelope.errors) {
+            return Err(limited_in_body(response, &said(&errors)));
+        }
+        let member = |error: &Unresolved| error.alias().filter(|index| *index < count);
+        if envelope.data.is_none() || errors.iter().any(|error| member(error).is_none()) {
+            return Err(declined(response.status, &said(&errors)));
+        }
+        for (raw, error) in envelope.errors.iter().zip(errors) {
+            if let Some(index) = member(&error).filter(|_| !not_there(raw)) {
+                refused.entry(index).or_insert(error);
+            }
+        }
+    }
+    let Some(Value::Object(mut data)) = envelope.data else {
+        return Err(Error::new(Kind::Malformed));
+    };
+    (0..count)
+        .map(|index| match refused.remove(&index) {
+            Some(error) => Ok(Err(error)),
+            None => data
+                .remove(&format!("m{index}"))
+                .map(Ok)
+                .ok_or_else(|| Error::new(Kind::Malformed)),
+        })
+        .collect()
 }
 
 /// The arrays and objects open at once that the reader of an answer takes,

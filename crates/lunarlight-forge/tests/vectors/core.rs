@@ -44,14 +44,15 @@
 //!   `members`, each `{ "path" }` or `{ "project" }`, asking each for its
 //!   newest `releases` and `tags`, either left out for none, and `fields`,
 //!   `light` or `full`, left out for `light`. What it finds is written as a
-//!   list of each member's, in order, `null` where there is none, or `{
-//!   "id", "url", "releases", "tags" }`, each release and tag written as
-//!   `answer/…` writes one.
+//!   list of each member's, in order, `null` where there is none, `{ "id",
+//!   "url", "releases", "tags" }`, each release and tag written as
+//!   `answer/…` writes one, or `{ "refused" }`, the error the forge listed
+//!   of it, as a `graphql` call writes one.
 
 use lunarlight_forge::{
-    Answered, Batch, Commit, Dated, Dating, Error, Fields, Forge, Issue, Listed, Member, Milestone,
-    PathPart, PullRequest, Release, Relisted, Relisting, Repository, Tag, Unresolved, Validators,
-    Watched, Which, api_of, container_registry_of, forge_of, is_server,
+    Answered, Batch, Commit, Dated, Dating, Error, Fields, Forge, Found, Issue, Listed, Member,
+    Milestone, PathPart, PullRequest, Release, Relisted, Relisting, Repository, Tag, Unresolved,
+    Validators, Watched, Which, api_of, container_registry_of, forge_of, is_server,
 };
 use lunarlight_secret::withheld::Quoted;
 use serde::Deserialize;
@@ -323,21 +324,27 @@ fn batch(repository: &Repository, asked: &Batched) -> Result<Made, Error> {
     if asked.tags > 0 {
         batch = batch.tags(asked.tags)?;
     }
-    Ok(made(batch, |found: &Vec<Option<Watched>>| {
+    Ok(made(batch, |found: &Vec<Found>| {
         found
             .iter()
-            .map(|watched| {
-                watched.as_ref().map_or(Json::Null, |watched| {
-                    json!({
-                        "id": watched.id(),
-                        "url": watched.url(),
-                        "releases": watched.releases().iter().map(crate::item::release).collect::<Vec<_>>(),
-                        "tags": watched.tags().iter().map(crate::rest::tag).collect::<Vec<_>>(),
-                    })
-                })
+            .map(|member| match member {
+                Err(error) => json!({ "refused": unresolved(error) }),
+                Ok(None) => Json::Null,
+                Ok(Some(found)) => watched(found),
             })
             .collect()
     }))
+}
+
+/// A repository a batch found, its releases and tags written as `answer/…`
+/// writes each.
+fn watched(found: &Watched) -> Json {
+    json!({
+        "id": found.id(),
+        "url": found.url(),
+        "releases": found.releases().iter().map(crate::item::release).collect::<Vec<_>>(),
+        "tags": found.tags().iter().map(crate::rest::tag).collect::<Vec<_>>(),
+    })
 }
 
 /// What a query could not resolve, as a `graphql` call writes it.

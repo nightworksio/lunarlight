@@ -5,9 +5,10 @@
 //! sends one request where REST sends one or more for each. GitHub names
 //! each repository by its path, under an alias, `m0` for the first,
 //! `m1` for the next, and answers `null` at the alias of one it has no
-//! such one of, or shows none of to the token; GitLab names each project
-//! by its id in one `projects(ids:)` connection, and leaves out one it
-//! shows none of. Forgejo has no GraphQL API.
+//! such one of, or shows none of to the token, and lists an error at the
+//! alias of one it refuses, which leaves the others read; GitLab names each
+//! project by its id in one `projects(ids:)` connection, and leaves out one
+//! it shows none of. Forgejo has no GraphQL API.
 //!
 //! A batch asked in [`Fields::Light`] reads enough of a release or a tag
 //! to tell it from those a poll read before, and in [`Fields::Full`] all a
@@ -17,14 +18,15 @@
 use std::collections::BTreeMap;
 
 use lunarlight_http::{Flow, Request, Response, Step};
+use lunarlight_json::strict;
 use serde::Deserialize;
 use serde_json::{Map, Value};
 
 use crate::answer::{at_any, checked};
 use crate::api::{Api, Forge};
 use crate::error::{Error, Kind};
-use crate::graphql::{GITLAB_PROJECT, aliased, data, global_number, request};
-use crate::query::{GRAPHQL_MOST_FIRST, GRAPHQL_MOST_NODES, once};
+use crate::graphql::{GITLAB_PROJECT, data, global_number, request};
+use crate::query::{GRAPHQL_MOST_FIRST, GRAPHQL_MOST_NODES, Unresolved, aliased, once};
 use crate::release::Release;
 use crate::repository::MOST_NUMBER;
 use crate::tag::{Tag, worded};
@@ -302,25 +304,25 @@ impl Batch {
         (query, Value::Object(variables))
     }
 
-    /// What GitHub answered in `response`: each member at its alias.
-    fn hub_found(count: usize, response: &Response) -> Result<Vec<Option<Watched>>, Error> {
-        let Some(answered) =
-            aliased::<BTreeMap<String, Option<HubRepository>>>(Forge::GitHub, response)?
-        else {
-            return Err(Error::new(Kind::Malformed));
-        };
-        (0..count)
-            .map(|index| match answered.get(&format!("m{index}")) {
-                None => Err(Error::new(Kind::Malformed)),
-                Some(None) => Ok(None),
-                Some(Some(repository)) => repository.read().map(Some),
+    /// What GitHub answered in `response`: each member at its alias, or
+    /// the error it lists of it.
+    fn hub_found(count: usize, response: &Response) -> Result<Vec<Found>, Error> {
+        aliased(Forge::GitHub, response, count)?
+            .into_iter()
+            .map(|answered| match answered {
+                Err(error) => Ok(Err(error)),
+                Ok(value) => {
+                    let repository: Option<HubRepository> =
+                        strict::from_value(value).map_err(|_| Error::new(Kind::Malformed))?;
+                    repository.map(|found| found.read()).transpose().map(Ok)
+                }
             })
             .collect()
     }
 
     /// What GitLab answered in `response`: each member by its id, where it
     /// names it.
-    fn lab_found(ids: &[u64], response: &Response) -> Result<Vec<Option<Watched>>, Error> {
+    fn lab_found(ids: &[u64], response: &Response) -> Result<Vec<Found>, Error> {
         let Some(answered) = data::<LabData>(Forge::GitLab, response)? else {
             return Err(Error::new(Kind::Malformed));
         };
@@ -329,7 +331,7 @@ impl Batch {
             let id = global_number(&project.id, GITLAB_PROJECT)?;
             projects.insert(id, project.read(id)?);
         }
-        Ok(ids.iter().map(|id| projects.get(id).cloned()).collect())
+        Ok(ids.iter().map(|id| Ok(projects.get(id).cloned())).collect())
     }
 }
 
@@ -346,7 +348,7 @@ fn within(count: usize) -> Result<u64, Error> {
 }
 
 impl Flow for Batch {
-    type Output = Vec<Option<Watched>>;
+    type Output = Vec<Found>;
     type Error = Error;
 
     /// The query, which changes nothing, so its request may be sent again
@@ -361,8 +363,8 @@ impl Flow for Batch {
 
     /// # Errors
     ///
-    /// As a GraphQL answer is refused, where it lists an error but one
-    /// that says a member is not there; [`Kind::Malformed`] where it is no
+    /// As a GraphQL answer is refused, where it lists an error of none of
+    /// the members or the rate limit's; [`Kind::Malformed`] where it is no
     /// answer of the query, names an object's key more than once, leaves
     /// out a member's alias, or a time, a project's id or a repository's
     /// is not one.
@@ -375,6 +377,14 @@ impl Flow for Batch {
         Ok(Step::Done(found))
     }
 }
+
+/// What a [`Batch`] found of one member: the repository, nothing where the
+/// forge has none such or shows none to the token, or, on GitHub, the error
+/// it listed of that member alone, such as a `FORBIDDEN` of an organization
+/// that lets the token in nowhere, beside which the others are read. A
+/// member that was refused is not one that is gone, so a caller that drops
+/// what is gone keeps it.
+pub type Found = Result<Option<Watched>, Unresolved>;
 
 /// A repository a batch read: its id, its page, and its newest releases
 /// and tags, as many as the batch asked.
