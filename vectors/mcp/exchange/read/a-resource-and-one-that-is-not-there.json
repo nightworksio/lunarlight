@@ -1,0 +1,121 @@
+{
+  "component": "mcp",
+  "case": "exchange/read/a-resource-and-one-that-is-not-there",
+  "input": {
+    "server": {
+      "name": "acme",
+      "version": "1.0.0",
+      "title": "Acme",
+      "limits": {
+        "page": 2,
+        "uri": 16
+      },
+      "tools": [
+        {
+          "name": "add",
+          "input": "{\"type\":\"object\",\"properties\":{\"a\":{\"type\":\"integer\"}},\"required\":[\"a\"]}",
+          "output": "{\"type\":\"object\",\"required\":[\"sum\"]}",
+          "title": "Add",
+          "description": "Adds.",
+          "hints": {
+            "read_only": false,
+            "destructive": false,
+            "idempotent": true,
+            "open_world": false
+          }
+        },
+        {
+          "name": "echo",
+          "input": "{\"type\":\"object\"}"
+        },
+        {
+          "name": "third",
+          "input": "{\"type\":\"object\"}"
+        }
+      ],
+      "resources": [
+        {
+          "uri": "file:///a",
+          "name": "a",
+          "title": "A",
+          "description": "First.",
+          "mime": "text/plain"
+        }
+      ],
+      "templates": [
+        {
+          "uri": "file:///{p}",
+          "name": "files"
+        }
+      ],
+      "prompts": [
+        {
+          "name": "review",
+          "title": "Review",
+          "description": "Reviews.",
+          "arguments": [
+            {
+              "name": "code",
+              "description": "Code.",
+              "required": true
+            },
+            {
+              "name": "style"
+            }
+          ]
+        }
+      ],
+      "fresh_ms": 9,
+      "shared": true
+    },
+    "headers": [
+      [
+        "MCP-Protocol-Version",
+        "2026-07-28"
+      ],
+      [
+        "Mcp-Method",
+        "resources/read"
+      ],
+      [
+        "Mcp-Name",
+        "file:///b"
+      ]
+    ],
+    "body": "{\"jsonrpc\":\"2.0\",\"id\":1,\"method\":\"resources/read\",\"params\":{\"uri\":\"file:///b\",\"_meta\":{\"io.modelcontextprotocol/protocolVersion\":\"2026-07-28\",\"io.modelcontextprotocol/clientCapabilities\":{}}}}",
+    "steps": [
+      {
+        "answer": {
+          "resource": [
+            {
+              "uri": "file:///b",
+              "mime": "text/plain",
+              "text": "b"
+            }
+          ]
+        }
+      },
+      {
+        "answer": "not_found"
+      }
+    ]
+  },
+  "expect": {
+    "ok": {
+      "ask": {
+        "progress": false,
+        "resource": {
+          "uri": "file:///b"
+        }
+      },
+      "steps": [
+        {
+          "reply": "{\"jsonrpc\":\"2.0\",\"result\":{\"resultType\":\"complete\",\"contents\":[{\"uri\":\"file:///b\",\"mimeType\":\"text/plain\",\"text\":\"b\"}],\"ttlMs\":0,\"cacheScope\":\"private\",\"_meta\":{\"io.modelcontextprotocol/serverInfo\":{\"name\":\"acme\",\"title\":\"Acme\",\"version\":\"1.0.0\"}}},\"id\":1}"
+        },
+        {
+          "reply": "{\"jsonrpc\":\"2.0\",\"error\":{\"code\":-32602,\"message\":\"Resource not found\",\"data\":{\"uri\":\"file:///b\"}},\"id\":1}"
+        }
+      ]
+    }
+  }
+}

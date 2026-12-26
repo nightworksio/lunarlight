@@ -1,0 +1,16 @@
+{
+  "component": "mcp",
+  "case": "http/exchange/the-body-says-so",
+  "input": {
+    "headers": [
+      [
+        "Accept",
+        "application/json, text/event-stream"
+      ]
+    ],
+    "body": "{\"jsonrpc\":\"2.0\",\"id\":1,\"method\":\"tools/list\",\"params\":{\"_meta\":{\"io.modelcontextprotocol/protocolVersion\":\"2026-07-28\",\"io.modelcontextprotocol/clientCapabilities\":{}}}}"
+  },
+  "expect": {
+    "ok": true
+  }
+}

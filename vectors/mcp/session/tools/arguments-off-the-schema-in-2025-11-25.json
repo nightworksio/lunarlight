@@ -80,7 +80,7 @@
       {
         "steps": [
           {
-            "reply": "{\"jsonrpc\":\"2.0\",\"result\":{\"content\":[{\"type\":\"text\",\"text\":\"The arguments do not meet the tool's input schema: required at \\\"/required\\\".\"}],\"isError\":true},\"id\":1}"
+            "reply": "{\"jsonrpc\":\"2.0\",\"result\":{\"content\":[{\"type\":\"text\",\"text\":\"The arguments do not meet the tool's input schema at \\\"/a\\\" (required).\"}],\"isError\":true},\"id\":1}"
           }
         ],
         "phase": "ready",
@@ -89,7 +89,7 @@
       {
         "steps": [
           {
-            "reply": "{\"jsonrpc\":\"2.0\",\"result\":{\"content\":[{\"type\":\"text\",\"text\":\"The arguments do not meet the tool's input schema: type at \\\"/properties/a/type\\\".\"}],\"isError\":true},\"id\":1}"
+            "reply": "{\"jsonrpc\":\"2.0\",\"result\":{\"content\":[{\"type\":\"text\",\"text\":\"The arguments do not meet the tool's input schema at \\\"/a\\\" (type).\"}],\"isError\":true},\"id\":1}"
           }
         ],
         "phase": "ready",

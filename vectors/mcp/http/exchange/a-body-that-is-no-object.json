@@ -1,0 +1,16 @@
+{
+  "component": "mcp",
+  "case": "http/exchange/a-body-that-is-no-object",
+  "input": {
+    "headers": [
+      [
+        "Accept",
+        "application/json, text/event-stream"
+      ]
+    ],
+    "body": "[]"
+  },
+  "expect": {
+    "ok": false
+  }
+}

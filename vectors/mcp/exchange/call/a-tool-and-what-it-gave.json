@@ -1,0 +1,155 @@
+{
+  "component": "mcp",
+  "case": "exchange/call/a-tool-and-what-it-gave",
+  "input": {
+    "server": {
+      "name": "acme",
+      "version": "1.0.0",
+      "title": "Acme",
+      "limits": {
+        "page": 2,
+        "uri": 16
+      },
+      "tools": [
+        {
+          "name": "add",
+          "input": "{\"type\":\"object\",\"properties\":{\"a\":{\"type\":\"integer\"}},\"required\":[\"a\"]}",
+          "output": "{\"type\":\"object\",\"required\":[\"sum\"]}",
+          "title": "Add",
+          "description": "Adds.",
+          "hints": {
+            "read_only": false,
+            "destructive": false,
+            "idempotent": true,
+            "open_world": false
+          }
+        },
+        {
+          "name": "echo",
+          "input": "{\"type\":\"object\"}"
+        },
+        {
+          "name": "third",
+          "input": "{\"type\":\"object\"}"
+        }
+      ],
+      "resources": [
+        {
+          "uri": "file:///a",
+          "name": "a",
+          "title": "A",
+          "description": "First.",
+          "mime": "text/plain"
+        }
+      ],
+      "templates": [
+        {
+          "uri": "file:///{p}",
+          "name": "files"
+        }
+      ],
+      "prompts": [
+        {
+          "name": "review",
+          "title": "Review",
+          "description": "Reviews.",
+          "arguments": [
+            {
+              "name": "code",
+              "description": "Code.",
+              "required": true
+            },
+            {
+              "name": "style"
+            }
+          ]
+        }
+      ]
+    },
+    "headers": [
+      [
+        "MCP-Protocol-Version",
+        "2026-07-28"
+      ],
+      [
+        "Mcp-Method",
+        "tools/call"
+      ],
+      [
+        "Mcp-Name",
+        "add"
+      ]
+    ],
+    "body": "{\"jsonrpc\":\"2.0\",\"id\":1,\"method\":\"tools/call\",\"params\":{\"name\":\"add\",\"arguments\":{\"a\":1},\"_meta\":{\"io.modelcontextprotocol/protocolVersion\":\"2026-07-28\",\"io.modelcontextprotocol/clientCapabilities\":{}}}}",
+    "steps": [
+      {
+        "answer": {
+          "tool": {
+            "content": [
+              {
+                "text": "3"
+              }
+            ]
+          }
+        }
+      },
+      {
+        "answer": {
+          "prompt": {
+            "messages": []
+          }
+        }
+      },
+      {
+        "answer": {
+          "tool": {
+            "content": [
+              {
+                "text": "3"
+              }
+            ],
+            "structured": "{ \"sum\": 3 }"
+          }
+        }
+      },
+      {
+        "answer": "failed"
+      },
+      {
+        "progress": {
+          "progress": 1
+        }
+      }
+    ]
+  },
+  "expect": {
+    "ok": {
+      "ask": {
+        "progress": false,
+        "tool": {
+          "name": "add",
+          "arguments": "{\"a\":1}"
+        }
+      },
+      "steps": [
+        {
+          "error": "off_schema",
+          "detail": null
+        },
+        {
+          "error": "mismatched",
+          "detail": null
+        },
+        {
+          "reply": "{\"jsonrpc\":\"2.0\",\"result\":{\"resultType\":\"complete\",\"content\":[{\"type\":\"text\",\"text\":\"3\"}],\"structuredContent\":{\"sum\":3},\"_meta\":{\"io.modelcontextprotocol/serverInfo\":{\"name\":\"acme\",\"title\":\"Acme\",\"version\":\"1.0.0\"}}},\"id\":1}"
+        },
+        {
+          "reply": "{\"jsonrpc\":\"2.0\",\"error\":{\"code\":-32603,\"message\":\"Internal error\"},\"id\":1}"
+        },
+        {
+          "reply": null
+        }
+      ]
+    }
+  }
+}

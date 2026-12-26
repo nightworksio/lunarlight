@@ -1,0 +1,37 @@
+{
+  "component": "mcp",
+  "case": "exchange/call/arguments-off-at-seventeen-places",
+  "input": {
+    "server": {
+      "name": "acme",
+      "version": "1.0.0",
+      "tools": [
+        {
+          "name": "t",
+          "input": "{\"type\":\"object\",\"additionalProperties\":{\"type\":\"integer\"}}"
+        }
+      ]
+    },
+    "headers": [
+      [
+        "MCP-Protocol-Version",
+        "2026-07-28"
+      ],
+      [
+        "Mcp-Method",
+        "tools/call"
+      ],
+      [
+        "Mcp-Name",
+        "t"
+      ]
+    ],
+    "body": "{\"jsonrpc\":\"2.0\",\"id\":1,\"method\":\"tools/call\",\"params\":{\"name\":\"t\",\"arguments\":{\"m0\":\"x\",\"m1\":\"x\",\"m2\":\"x\",\"m3\":\"x\",\"m4\":\"x\",\"m5\":\"x\",\"m6\":\"x\",\"m7\":\"x\",\"m8\":\"x\",\"m9\":\"x\",\"m10\":\"x\",\"m11\":\"x\",\"m12\":\"x\",\"m13\":\"x\",\"m14\":\"x\",\"m15\":\"x\",\"m16\":\"x\"},\"_meta\":{\"io.modelcontextprotocol/protocolVersion\":\"2026-07-28\",\"io.modelcontextprotocol/clientCapabilities\":{}}}}"
+  },
+  "expect": {
+    "ok": {
+      "status": 200,
+      "reply": "{\"jsonrpc\":\"2.0\",\"result\":{\"resultType\":\"complete\",\"content\":[{\"type\":\"text\",\"text\":\"The arguments do not meet the tool's input schema at \\\"/m0\\\" (type), \\\"/m1\\\" (type), \\\"/m2\\\" (type), \\\"/m3\\\" (type), \\\"/m4\\\" (type), \\\"/m5\\\" (type), \\\"/m6\\\" (type), \\\"/m7\\\" (type), \\\"/m8\\\" (type), \\\"/m9\\\" (type), \\\"/m10\\\" (type), \\\"/m11\\\" (type), \\\"/m12\\\" (type), \\\"/m13\\\" (type), \\\"/m14\\\" (type), \\\"/m15\\\" (type) and elsewhere.\"}],\"isError\":true,\"_meta\":{\"io.modelcontextprotocol/serverInfo\":{\"name\":\"acme\",\"version\":\"1.0.0\"}}},\"id\":1}"
+    }
+  }
+}

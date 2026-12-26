@@ -1,0 +1,20 @@
+{
+  "component": "mcp",
+  "case": "http/exchange/the-header-names-no-revision-spoken",
+  "input": {
+    "headers": [
+      [
+        "Accept",
+        "application/json, text/event-stream"
+      ],
+      [
+        "MCP-Protocol-Version",
+        "1900-01-01"
+      ]
+    ],
+    "body": "{"
+  },
+  "expect": {
+    "ok": true
+  }
+}

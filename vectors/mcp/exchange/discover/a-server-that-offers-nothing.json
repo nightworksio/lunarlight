@@ -1,0 +1,27 @@
+{
+  "component": "mcp",
+  "case": "exchange/discover/a-server-that-offers-nothing",
+  "input": {
+    "server": {
+      "name": "acme",
+      "version": "1.0.0"
+    },
+    "headers": [
+      [
+        "MCP-Protocol-Version",
+        "2026-07-28"
+      ],
+      [
+        "Mcp-Method",
+        "server/discover"
+      ]
+    ],
+    "body": "{\"jsonrpc\":\"2.0\",\"id\":\"d\",\"method\":\"server/discover\",\"params\":{\"_meta\":{\"io.modelcontextprotocol/protocolVersion\":\"2026-07-28\",\"io.modelcontextprotocol/clientCapabilities\":{}}}}"
+  },
+  "expect": {
+    "ok": {
+      "status": 200,
+      "reply": "{\"jsonrpc\":\"2.0\",\"result\":{\"resultType\":\"complete\",\"supportedVersions\":[\"2026-07-28\",\"2025-11-25\",\"2025-06-18\",\"2025-03-26\"],\"capabilities\":{},\"ttlMs\":0,\"cacheScope\":\"private\",\"_meta\":{\"io.modelcontextprotocol/serverInfo\":{\"name\":\"acme\",\"version\":\"1.0.0\"}}},\"id\":\"d\"}"
+    }
+  }
+}

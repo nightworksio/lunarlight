@@ -1,0 +1,30 @@
+{
+  "component": "mcp",
+  "case": "http/judge/a-post-that-speaks-2026-07-28",
+  "input": {
+    "method": "POST",
+    "headers": [
+      [
+        "Accept",
+        "application/json, text/event-stream"
+      ],
+      [
+        "MCP-Protocol-Version",
+        "2026-07-28"
+      ],
+      [
+        "Mcp-Session-Id",
+        "a b"
+      ]
+    ]
+  },
+  "expect": {
+    "ok": {
+      "entry": "exchange",
+      "session": null,
+      "stated": null,
+      "revision": null,
+      "resume": null
+    }
+  }
+}

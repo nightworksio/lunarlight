@@ -1,0 +1,38 @@
+{
+  "component": "mcp",
+  "case": "exchange/call/a-format-the-tool-asserts",
+  "input": {
+    "server": {
+      "name": "acme",
+      "version": "1.0.0",
+      "tools": [
+        {
+          "name": "t",
+          "input": "{\"type\":\"object\",\"properties\":{\"mail\":{\"format\":\"email\"}}}",
+          "formats": true
+        }
+      ]
+    },
+    "headers": [
+      [
+        "MCP-Protocol-Version",
+        "2026-07-28"
+      ],
+      [
+        "Mcp-Method",
+        "tools/call"
+      ],
+      [
+        "Mcp-Name",
+        "t"
+      ]
+    ],
+    "body": "{\"jsonrpc\":\"2.0\",\"id\":1,\"method\":\"tools/call\",\"params\":{\"name\":\"t\",\"arguments\":{\"mail\":\"hunter2\"},\"_meta\":{\"io.modelcontextprotocol/protocolVersion\":\"2026-07-28\",\"io.modelcontextprotocol/clientCapabilities\":{}}}}"
+  },
+  "expect": {
+    "ok": {
+      "status": 200,
+      "reply": "{\"jsonrpc\":\"2.0\",\"result\":{\"resultType\":\"complete\",\"content\":[{\"type\":\"text\",\"text\":\"The arguments do not meet the tool's input schema at \\\"/mail\\\" (format).\"}],\"isError\":true,\"_meta\":{\"io.modelcontextprotocol/serverInfo\":{\"name\":\"acme\",\"version\":\"1.0.0\"}}},\"id\":1}"
+    }
+  }
+}

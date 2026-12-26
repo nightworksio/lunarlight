@@ -1,0 +1,44 @@
+{
+  "component": "mcp",
+  "case": "exchange/call/a-format-the-tool-does-not-assert",
+  "input": {
+    "server": {
+      "name": "acme",
+      "version": "1.0.0",
+      "tools": [
+        {
+          "name": "t",
+          "input": "{\"type\":\"object\",\"properties\":{\"mail\":{\"format\":\"email\"}}}"
+        }
+      ]
+    },
+    "headers": [
+      [
+        "MCP-Protocol-Version",
+        "2026-07-28"
+      ],
+      [
+        "Mcp-Method",
+        "tools/call"
+      ],
+      [
+        "Mcp-Name",
+        "t"
+      ]
+    ],
+    "body": "{\"jsonrpc\":\"2.0\",\"id\":1,\"method\":\"tools/call\",\"params\":{\"name\":\"t\",\"arguments\":{\"mail\":\"hunter2\"},\"_meta\":{\"io.modelcontextprotocol/protocolVersion\":\"2026-07-28\",\"io.modelcontextprotocol/clientCapabilities\":{}}}}",
+    "steps": []
+  },
+  "expect": {
+    "ok": {
+      "ask": {
+        "progress": false,
+        "tool": {
+          "name": "t",
+          "arguments": "{\"mail\":\"hunter2\"}"
+        }
+      },
+      "steps": []
+    }
+  }
+}
