@@ -119,7 +119,8 @@ fn its_own_clippy_toml_is_for_adapters_tooling_two_ports_golden_files_check_and_
             ("lunarlight-clock", 1),
             ("lunarlight-testkit", 9),
             ("lunarlight-php", 1),
-            ("lunarlight-check", 9)
+            ("lunarlight-check", 9),
+            ("lunarlight-shots", 10)
         ],
         "rand asks the host through getrandom, which no ban names"
     );
@@ -195,6 +196,7 @@ fn the_tooling_and_only_the_tooling_is_outside_the_layers() {
             "lunarlight-fuzz",
             "lunarlight-redact-probe",
             "lunarlight-check",
+            "lunarlight-shots",
         ],
         "every other crate that is not core adapts a component, is the native client `trace` sends gRPC through, is what the native adapters share, or is one of Moth's hosts"
     );

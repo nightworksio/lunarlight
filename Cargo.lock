@@ -3280,6 +3280,23 @@ dependencies = [
 ]
 
 [[package]]
+name = "lunarlight-shots"
+version = "0.0.0"
+dependencies = [
+ "jiff",
+ "lunarlight-browser",
+ "lunarlight-clock",
+ "lunarlight-egress",
+ "lunarlight-egress-tokio",
+ "lunarlight-http",
+ "lunarlight-named",
+ "lunarlight-secret",
+ "lunarlight-socket",
+ "lunarlight-testkit",
+ "serde_json",
+]
+
+[[package]]
 name = "lunarlight-shown"
 version = "0.0.0"
 dependencies = [

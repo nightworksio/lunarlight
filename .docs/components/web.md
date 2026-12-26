@@ -180,3 +180,16 @@ from what it must not reach. Safari is not driven: it has no WebSocket
 of its own to drive it over. See the
 [crate README](../../crates/lunarlight-browser/README.md) and
 [the spec](../spec/l2-web.md).
+
+`lunarlight-shots` is the run as a command. It starts a Chrome, a
+Chromium, an Edge or a Firefox that is installed, headless and on a
+profile of its own, or takes a running one's `--endpoint`, and writes
+each PNG and a `manifest.json` into a directory.
+
+```text
+lunarlight-shots --out shots --browser firefox https://app.example/pricing
+```
+
+It connects to the browser on this machine and to nothing else, and
+downloads no browser. See its
+[crate README](../../crates/lunarlight-shots/README.md).
