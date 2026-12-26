@@ -1,7 +1,6 @@
-//! Moth on a native process: requests served by `hyper` over `tokio`, in
-//! HTTP/1.1 and HTTP/2 on one port, the store in Postgres or a SQLite
-//! file, the kit's native egress, a timer for scheduled jobs, and the
-//! queues polled from a table of the database.
+//! Moth on a native process: requests served by `hyper` over `tokio`, the
+//! store in Postgres or a SQLite file, the kit's native egress, a timer for
+//! scheduled jobs, and the queues polled from a table of the database.
 //!
 //! [`Host`] is what an application's `main` builds.
 //!
@@ -57,10 +56,10 @@
 //!   large, and none of a body whose `Content-Length` announces more. A
 //!   body that cannot be read is the application's to refuse, `400`, and
 //!   reaches no handler.
-//! - **It speaks HTTP/1.1 and HTTP/2** on one port, as each connection's
-//!   first bytes say, in plain text: TLS is the proxy's in front of the
-//!   process. A client that never finishes its request's head is let go of
-//!   after thirty seconds.
+//! - **It speaks HTTP/1.1**, and HTTP/2 on the same port where
+//!   [`Protocols`] names it, in plain text: TLS is the proxy's in front of
+//!   the process. A client that never finishes its request's head is let go
+//!   of after thirty seconds.
 //! - **It holds a connection open** for a route of `App::events` or
 //!   `App::socket`, so it serves an `App<C, Held>` as it serves any other.
 //!   A stream of events is written as its publishers hand it events, on
@@ -103,9 +102,10 @@
 //!
 //! - [`Config`], how a process runs, read from its environment or made in
 //!   code; [`Backend`], its database; [`Polling`], how its queues are
-//!   polled; [`Connections`], how those of its clients are held;
-//!   [`ConfigError`] and [`Unaddressed`], why a configuration
+//!   polled; [`ConfigError`] and [`Unaddressed`], why a configuration
 //!   cannot be read.
+//! - [`Connections`], how the connections of its clients are held, and
+//!   [`Protocols`], what they may speak.
 //! - [`Host`], the process opened, with what it hands an application:
 //!   [`Store`], its database behind the store's `Sql` port, a key-value
 //!   store over it, [`HttpEgress`] and [`SocketEgress`], its
@@ -121,10 +121,8 @@
 //!
 //! It is the one kind of Moth crate that names a runtime: its row in the
 //! architecture table lists `http`, `hyper`, `hyper-util` and `tokio`,
-//! `hyper-util` for the bridge from tokio's connections to `hyper`'s, the
-//! choice of HTTP/1.1 or HTTP/2 by a connection's first bytes, a connection
-//! handed back once it is upgraded, and a stop that lets each connection
-//! finish.
+//! `hyper-util` for the bridge from tokio's connections to `hyper`'s, and
+//! for the choice of HTTP/1.1 or HTTP/2 by a connection's first bytes.
 //!
 //! It names `moth`, `moth-queue`, whose queues it polls, and the kit's
 //! native adapters, `files-std` among them.
@@ -153,7 +151,7 @@ mod testing;
 mod timer;
 
 pub use config::{Backend, Config, ConfigError, DATABASE_URL, LISTEN, PORT, Polling, Unaddressed};
-pub use connections::Connections;
+pub use connections::{Connections, Protocols};
 pub use error::HostError;
 pub use files::TokioFiles;
 pub use host::{Host, HttpEgress, SocketEgress, TableQueue};

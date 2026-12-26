@@ -1,17 +1,20 @@
-//! One connection of a client's, served by `hyper` in HTTP/1.1 or HTTP/2
-//! until it ends or the process stops, and carried on past its answer
-//! where that upgraded it to a WebSocket.
+//! One connection of a client's, served by `hyper` in HTTP/1.1, or in
+//! HTTP/2 where the application says one may speak it, until it ends or
+//! the process stops, and carried on past its answer where that upgraded
+//! it to a WebSocket.
 
 use std::convert::Infallible;
 use std::fmt;
 use std::future::Future;
 use std::net::IpAddr;
+use std::num::NonZeroU32;
 use std::pin::{Pin, pin};
 use std::sync::Arc;
 
 use http::header::HOST;
 use http::{HeaderValue, Request};
 use hyper::body::Incoming;
+use hyper::server::conn::http1;
 use hyper::service::service_fn;
 use hyper_util::rt::{TokioExecutor, TokioIo, TokioTimer};
 use hyper_util::server::conn::auto;
@@ -21,25 +24,32 @@ use tokio::io::{AsyncRead, AsyncWrite};
 use tokio::sync::watch;
 
 use crate::body::{Carrying, respond};
+use crate::connections::{Connections, Protocols};
 use crate::notes::Notes;
 use crate::task::stopped;
 
 /// What serves each connection of a process.
 pub(crate) struct Serving<C, K: Hold> {
     app: Arc<App<C, K>>,
-    builder: auto::Builder<TokioExecutor>,
+    /// What each is held to.
+    connections: Connections,
     /// Whether the process stops.
     told: watch::Receiver<bool>,
     notes: Notes,
 }
 
 impl<C: Send + Sync + 'static, K: Hold> Serving<C, K> {
-    /// What serves `app` over each connection, until `told` says the
-    /// process stops.
-    pub(crate) fn new(app: Arc<App<C, K>>, told: watch::Receiver<bool>, notes: Notes) -> Self {
+    /// What serves `app` over each connection, held to `connections`, until
+    /// `told` says the process stops.
+    pub(crate) fn new(
+        app: Arc<App<C, K>>,
+        connections: Connections,
+        told: watch::Receiver<bool>,
+        notes: Notes,
+    ) -> Self {
         Self {
             app,
-            builder: builder(),
+            connections,
             told,
             notes,
         }
@@ -67,12 +77,21 @@ impl<C: Send + Sync + 'static, K: Hold> Serving<C, K> {
             hosted(&mut request);
             async move { Ok::<_, Infallible>(respond(&app, request, &carrying).await) }
         });
-        let connection = self
-            .builder
-            .serve_connection_with_upgrades(TokioIo::new(stream), service)
-            .into_owned();
-        self.run(connection, auto::UpgradeableConnection::graceful_shutdown)
-            .await;
+        let io = TokioIo::new(stream);
+        match self.connections.protocols {
+            Protocols::One => {
+                let connection = one().serve_connection(io, service).with_upgrades();
+                self.run(connection, http1::UpgradeableConnection::graceful_shutdown)
+                    .await;
+            }
+            Protocols::OneAndTwo { streams } => {
+                let connection = one_and_two(streams)
+                    .serve_connection_with_upgrades(io, service)
+                    .into_owned();
+                self.run(connection, auto::UpgradeableConnection::graceful_shutdown)
+                    .await;
+            }
+        }
         if let Some(socket) = carried.socket() {
             socket.await;
         }
@@ -106,13 +125,28 @@ impl<C: Send + Sync + 'static, K: Hold> Serving<C, K> {
     }
 }
 
-/// What serves a connection: HTTP/1.1 or HTTP/2, as the connection's first
-/// bytes say, each on tokio's timer, so that a client that never finishes
-/// its request's head is let go of after `hyper`'s thirty seconds.
-fn builder() -> auto::Builder<TokioExecutor> {
+/// What serves a connection in HTTP/1.1 alone, on tokio's timer, so that a
+/// client that never finishes its request's head is let go of after
+/// `hyper`'s thirty seconds.
+///
+/// It is `hyper`'s own server of HTTP/1.1, as the one that reads which of
+/// the two a connection speaks cannot be told to speak HTTP/1.1 alone where
+/// it hands an upgraded connection back.
+fn one() -> http1::Builder {
+    let mut builder = http1::Builder::new();
+    builder.timer(TokioTimer::new());
+    builder
+}
+
+/// What serves a connection in HTTP/1.1 or HTTP/2, as its first bytes say,
+/// each on tokio's timer, `streams` requests of HTTP/2 at a time.
+fn one_and_two(streams: NonZeroU32) -> auto::Builder<TokioExecutor> {
     let mut builder = auto::Builder::new(TokioExecutor::new());
     builder.http1().timer(TokioTimer::new());
-    builder.http2().timer(TokioTimer::new());
+    builder
+        .http2()
+        .timer(TokioTimer::new())
+        .max_concurrent_streams(streams.get());
     builder
 }
 
