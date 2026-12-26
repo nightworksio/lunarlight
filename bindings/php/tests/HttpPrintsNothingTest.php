@@ -302,6 +302,26 @@ final class HttpPrintsNothingTest extends TestCase
                 static fn(): object => Printing::thrown(static fn(): mixed => Http\Retirement::read(self::SECRET)),
                 self::SHOWN,
             ],
+            // What an answer says of being kept, and the version a server has, hold no secret; a
+            // request's conditions hold its own headers, which show nothing of the others.
+            Http\CacheDirective::class => [static fn(): object => Http\CacheDirective::public(), self::SHOWN],
+            Http\CacheControl::class => [static fn(): object => Http\CacheControl::unkept(), self::SHOWN],
+            Http\CacheControlError::class => [
+                static fn(): object => Printing::thrown(static fn(): mixed => Http\CacheControl::of([])),
+                self::SHOWN,
+            ],
+            Http\EntityTag::class => [
+                static fn(): object => Http\EntityTag::ofSha256(str_repeat("\0", 32)),
+                self::SHOWN,
+            ],
+            Http\Revision::class => [static fn(): object => Http\Revision::untold(), self::SHOWN],
+            Http\Conditions::class => [
+                static fn(): object => Http\Conditions::read(
+                    'GET',
+                    Http\Headers::received([['If-Match', '"' . self::SECRET . '"']]),
+                ),
+                self::SHOWN,
+            ],
             // A poll's ids may be a private feed's links, and show how many there are alone.
             Http\Validators::class => [static fn(): object => new Http\Validators('"v1"'), self::SHOWN],
             Http\Stamped::class => [

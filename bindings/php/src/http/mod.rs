@@ -23,7 +23,9 @@
 
 mod authorization;
 mod base;
+mod caching;
 mod coding;
+mod conditional;
 mod cookie;
 mod csp;
 mod date;
@@ -66,7 +68,9 @@ use ext_php_rs::types::{ZendHashTable, Zval};
 
 pub(crate) use authorization::{Authorization, HeaderCredential};
 pub(crate) use base::{Base, Plain};
+pub(crate) use caching::{CacheControl, CacheControlError, CacheControlFault, CacheDirective};
 pub(crate) use coding::ContentCoding;
+pub(crate) use conditional::{Conditions, EntityTag, Revision, Weighed};
 pub(crate) use cookie::{Cookies, SameSite, SetCookie};
 pub(crate) use csp::{Csp, CspDirective, CspSource, Nonce};
 pub(crate) use date::HttpDate;
@@ -194,6 +198,12 @@ pub(crate) fn register(module: ModuleBuilder) -> ModuleBuilder {
         .class::<Quota>()
         .class::<RetirementError>()
         .class::<Retirement>()
+        .class::<CacheControlError>()
+        .class::<CacheDirective>()
+        .class::<CacheControl>()
+        .class::<EntityTag>()
+        .class::<Revision>()
+        .class::<Conditions>()
 }
 
 /// Registers the component's enums, whose cases are named as every
@@ -240,6 +250,8 @@ pub(crate) fn startup() -> ext_php_rs::error::Result<()> {
         cases::plain::<SecurityPart>,
         cases::plain::<ReferrerPolicy>,
         cases::plain::<RetirementFault>,
+        cases::plain::<CacheControlFault>,
+        cases::plain::<Weighed>,
         unanswered::startup,
         refused::startup,
         flow::startup,

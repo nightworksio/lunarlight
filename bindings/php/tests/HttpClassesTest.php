@@ -25,6 +25,12 @@ use ValueError;
  */
 final class HttpClassesTest extends TestCase
 {
+    /** The lists of the tables the extension has no name for, by the table each is in. */
+    private const array ASKED = [
+        'CACHING' => ['CONTRADICTIONS', 'DIRECTIVES'],
+        'CONDITIONAL' => ['FIELDS', 'OF_A_BODY'],
+    ];
+
     public function testTheBoundsAndTheNamesAreTheCrates(): void
     {
         $tables = Tables::of('http');
@@ -35,6 +41,7 @@ final class HttpClassesTest extends TestCase
                     'MOST_PARAMETERS' => Http\Authorization::MOST_PARAMETERS,
                 ],
                 'BASE' => ['LED' => Http\Base::LED],
+                'CACHING' => ['MOST_SECONDS' => Http\CacheControl::MOST_SECONDS],
                 'CALL' => ['MOST_SAID' => Http\CallError::MOST_SAID],
                 'CODING' => [
                     'ACCEPT_ENCODING' => Http\ContentCoding::ACCEPT_ENCODING,
@@ -112,7 +119,9 @@ final class HttpClassesTest extends TestCase
                     'AUTHORITY_KINDS' => self::names(Http\AuthorityFault::class),
                     'KINDS' => self::names(Http\BaseFault::class),
                 ],
+                'CACHING' => ['KINDS' => self::names(Http\CacheControlFault::class)],
                 'CALL' => ['KINDS' => self::names(Http\CallKind::class)],
+                'CONDITIONAL' => ['WEIGHED' => self::names(Http\Weighed::class)],
                 'COOKIE' => [
                     'KINDS' => self::names(Http\CookieKind::class),
                     'SAME_SITE' => self::names(Http\SameSite::class),
@@ -294,7 +303,8 @@ final class HttpClassesTest extends TestCase
     }
 
     /**
-     * The tables' lists of kinds and cases, without the bounds.
+     * The tables' lists of kinds and cases, without the bounds and the lists the extension asks
+     * the crate about and has no name for.
      *
      * @param array<string, mixed> $tables
      *
@@ -307,7 +317,8 @@ final class HttpClassesTest extends TestCase
             if (\is_array($value) && array_is_list($value)) {
                 $kept[$key] = $value;
             } elseif (\is_array($value)) {
-                $within = array_filter($value, \is_array(...));
+                $asked = array_flip(self::ASKED[$key] ?? []);
+                $within = array_diff_key(array_filter($value, \is_array(...)), $asked);
                 if ($within !== []) {
                     $kept[$key] = $within;
                 }

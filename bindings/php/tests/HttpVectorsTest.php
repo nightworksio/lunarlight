@@ -62,6 +62,7 @@ use Lunarlight\Secret\SecretText;
 use Lunarlight\Tests\Support\HttpAnswers;
 use Lunarlight\Tests\Support\HttpBound;
 use Lunarlight\Tests\Support\HttpFlows;
+use Lunarlight\Tests\Support\HttpKept;
 use Lunarlight\Tests\Support\HttpMultipart;
 use Lunarlight\Tests\Support\HttpWritten;
 use Lunarlight\Tests\Support\Input;
@@ -75,8 +76,9 @@ use stdClass;
  * that has several; the shapes are written at the head of `crates/lunarlight-http/tests/vectors.rs`.
  * What a client reads of a response and how a request goes are answered by {@see HttpAnswers}, a
  * poll and a session by {@see HttpFlows}, a form posted in parts by {@see HttpMultipart}, what a
- * server writes beside a body by {@see HttpWritten}, and a request held to the hosts its secrets are
- * bound to by {@see HttpBound}.
+ * server writes beside a body by {@see HttpWritten}, how long an answer is kept and a request's
+ * conditions by {@see HttpKept}, and a request held to the hosts its secrets are bound to by
+ * {@see HttpBound}.
  */
 final class HttpVectorsTest extends VectorsTestCase
 {
@@ -97,6 +99,9 @@ final class HttpVectorsTest extends VectorsTestCase
         }
         if (HttpWritten::answers($path)) {
             return HttpWritten::answer($path, $input);
+        }
+        if (HttpKept::answers($path)) {
+            return HttpKept::answer($path, $input);
         }
         if (str_starts_with($path, HttpBound::KIND)) {
             return ['ok' => HttpBound::answer($input)];
