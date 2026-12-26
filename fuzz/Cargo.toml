@@ -35,8 +35,9 @@ lunarlight-crawl = { path = "../crates/lunarlight-crawl" }
 lunarlight-crypto = { path = "../crates/lunarlight-crypto" }
 # What `webhook::verify` checks a signature with: its Ed25519, which is all a
 # vendor of the catalogue signs with besides HMAC, and RSA, which the Bot
-# Framework's token an inbox is vouched for by is signed with.
-lunarlight-crypto-rustcrypto = { path = "../crates/lunarlight-crypto-rustcrypto", default-features = false, features = ["ed25519", "rsa"] }
+# Framework's token an inbox is vouched for by is signed with; and the
+# PKCS#12 bundles anybody wrote.
+lunarlight-crypto-rustcrypto = { path = "../crates/lunarlight-crypto-rustcrypto", default-features = false, features = ["ed25519", "pkcs12", "rsa"] }
 lunarlight-csv = { path = "../crates/lunarlight-csv" }
 lunarlight-directive = { path = "../crates/lunarlight-directive" }
 lunarlight-egress = { path = "../crates/lunarlight-egress" }
@@ -423,6 +424,24 @@ bench = false
 [[bin]]
 name = "crypto_keys"
 path = "fuzz_targets/crypto_keys.rs"
+test = false
+doc = false
+bench = false
+
+# The names a certificate bears and an authority's name constraints, any of
+# the first held to any of the second.
+[[bin]]
+name = "crypto_names"
+path = "fuzz_targets/crypto_names.rs"
+test = false
+doc = false
+bench = false
+
+# A PKCS#12 bundle read within its bounds, from any bytes and past a MAC
+# that holds, so that what is inside one is reached.
+[[bin]]
+name = "crypto_pkcs12"
+path = "fuzz_targets/crypto_pkcs12.rs"
 test = false
 doc = false
 bench = false
