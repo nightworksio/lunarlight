@@ -19,12 +19,20 @@ export interface Mark {
     shown: Shown;
     /** What a marker is drawn from, where markers are. */
     value: Value;
+    /** Of a mark left open, what it is written as where it is not named, as its text is let go of. */
+    readonly drawn?: Uint8Array;
     /**
      * The quote in what was read that the marker is written between, where it stands for a number, or
      * a list or an object that its bracket closes, after a quoted key.
      */
     quote?: Range;
 }
+
+/**
+ * A mark that goes on past the text that was let go of, and is named: a value of another name that
+ * starts further on and overlaps it would make it the plain marker, so it is not written yet.
+ */
+export type LeftOpen = Mark & { readonly drawn: Uint8Array };
 
 /**
  * The longest text a rule took from where a mark starts: where it ends, and whether it is a `part` of
@@ -52,8 +60,9 @@ export function longest(one: Value, other: Value): Value {
  * them: `open` where no known value of a name is in it, the named marker itself where every known
  * value in it has that one name, and `plain` where values of different names are in it, or one of
  * none, as a name would say less than is so. What a key or a shape takes beside them changes
- * nothing: the value is still the named one. A redactor holds each named marker once, so two are
- * of one name where they are the same one.
+ * nothing: the value is still the named one. A private key that goes on past its line is named by
+ * what starts on that line alone, as a stream writes its marker when the line ends. A redactor holds
+ * each named marker once, so two are of one name where they are the same one.
  */
 export type Shown = 'open' | 'plain' | Uint8Array;
 

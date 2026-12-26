@@ -29,6 +29,7 @@ import { type Range, back, run } from './scan.ts';
 import type { Compiled } from './shape.ts';
 import { Places as Held, Spared } from './spared.ts';
 import {
+    type LeftOpen,
     type Mark,
     Places,
     type Shown,
@@ -517,18 +518,39 @@ export class Rules {
      * Writes a part of `text` to `out`, with a marker in place of each span, and one for spans that
      * overlap. What comes before the part is already answered for, by a marker written earlier.
      *
-     * Answers how far past the part the last marker stands for.
+     * A marker whose name hangs on what comes after the part is not written: it is left open, for the
+     * part after this one, and so is what was left `open` before this one the first of its markers.
+     *
+     * Answers how far past the part the last marker stands for, and the one left open.
      */
     write(
         text: Uint8Array,
         [from, to]: Range,
         spans: readonly Span[],
+        open: LeftOpen | undefined,
         out: Uint8Array[],
         report: Report,
-    ): number {
-        const found = marked(spans, from, (order) => this.#shownAs(order));
-        this.#writeMarks(text, to, found, out, report);
-        return Math.max(found.covered - to, 0);
+    ): { readonly covered: number; readonly open: LeftOpen | undefined } {
+        const found = marked(spans, from, (order) => this.#shownAs(order), open);
+        const covered = Math.max(found.covered - to, 0);
+        const last = found.marks.at(-1);
+        if (covered === 0 || found.joined || last === undefined || typeof last.shown === 'string') {
+            this.#writeMarks(text, to, found, out, report);
+            return { covered, open: undefined };
+        }
+        found.marks.pop();
+        this.#writeMarks(text, last.start, found, out, report);
+        const drawn = this.#written(text, { ...last, shown: 'plain' });
+        return { covered, open: { ...last, drawn } };
+    }
+
+    /**
+     * Writes the marker of a mark left open, which a line too long to be read is in as well. No name
+     * is written, as none says what such a line holds.
+     */
+    close({ drawn, order }: LeftOpen, out: Uint8Array[], report: Report): void {
+        out.push(drawn);
+        this.#count(order, report);
     }
 
     /**
@@ -574,19 +596,22 @@ export class Rules {
 
     /**
      * How a span of the rule of `order` shows in its marker: by its name where it is a known value
-     * that is shown so.
+     * that is shown so. A line too long to be read holds more than a name could say.
      */
     #shownAs(order: number): Shown {
-        return this.#shown[order - MARKER - 1] ?? 'open';
+        return order === OVERLONG ? 'plain' : (this.#shown[order - MARKER - 1] ?? 'open');
     }
 
     /**
      * The marker a mark in `text` is written as: the one that names it, the one drawn from its value,
      * or the marker.
      */
-    #written(text: Uint8Array, { start, shown, value }: Mark): Uint8Array {
+    #written(text: Uint8Array, { start, shown, value, drawn }: Mark): Uint8Array {
         if (typeof shown !== 'string') {
             return shown;
+        }
+        if (drawn !== undefined) {
+            return drawn;
         }
         return this.#key === undefined || value.part
             ? this.#marker
@@ -698,25 +723,40 @@ interface Marked {
     readonly marks: Mark[];
     /** How far the last mark, or a span before the part, stands for. */
     covered: number;
+    /**
+     * Whether the last mark goes on over the lines of a private key after the one the key begins on.
+     * What is in those names it no more.
+     */
+    joined: boolean;
 }
 
 /**
  * The markers `spans` are written as, in a part that starts at `from`. Spans that overlap, or that
- * join the one before, are one marker, shown as each span of it is by `shown`, the order of its rule.
+ * join the one before, are one marker, shown as each span of it is by `shown`, the order of its rule,
+ * but for what is on the lines of a private key after the one it begins on: a stream has written the
+ * marker by then. A mark that the text before left `open` goes on from `from`.
  *
  * A marker is written between the quote of a span that asks for one where it stands for exactly that
  * span. Where it stands for more, what is around the span is gone with it, and so is what the quotes
  * were for.
  */
-function marked(spans: readonly Span[], from: number, shown: (order: number) => Shown): Marked {
+function marked(
+    spans: readonly Span[],
+    from: number,
+    shown: (order: number) => Shown,
+    open?: LeftOpen,
+): Marked {
     const sorted = spans.toSorted(
         (one, other) => one.start - other.start || one.order - other.order,
     );
-    const found: Marked = { from, marks: [], covered: from };
+    const marks: Mark[] = open === undefined ? [] : [{ ...open, start: from, end: from }];
+    const found: Marked = { from, marks, covered: from, joined: false };
+    // Where in this text the last mark starts: one left open, nowhere.
+    let begun: number | undefined;
     // The quote that a span asks the last mark to be written between, and where that span ends.
     let quoted: Quoted | undefined;
     for (const span of sorted) {
-        const { start, end, order, joins, quote } = span;
+        const { start, end, order, joins } = span;
         const taken = order !== MARKER;
         const starts = start > found.covered || (start === found.covered && joins !== true);
         if (found.marks.length === 0 && starts) {
@@ -726,7 +766,9 @@ function marked(spans: readonly Span[], from: number, shown: (order: number) => 
         const last = found.marks.at(-1);
         if (starts) {
             quoteLast(found.marks, quoted);
-            quoted = quote && { end, quote };
+            quoted = asked(span);
+            found.joined = false;
+            begun = start;
             found.marks.push({
                 start,
                 end: found.covered,
@@ -736,14 +778,11 @@ function marked(spans: readonly Span[], from: number, shown: (order: number) => 
                 value: valueOf(span),
             });
         } else if (last !== undefined) {
-            if (quote && start === last.start) {
-                quoted = { end, quote };
+            if (start === begun) {
+                last.value = longest(last.value, valueOf(span));
+                quoted = asked(span) ?? quoted;
             }
-            // A marker that was there shares no text with what a rule took, so what a mark goes on
-            // with was taken as the mark was.
-            last.end = found.covered;
-            last.value = valueWith(last, span);
-            last.shown = shownWith(last.shown, shown(order));
+            goesOn(found, last, span, shown);
         }
     }
     quoteLast(found.marks, quoted);
@@ -761,15 +800,27 @@ function valueOf({ end, order, part }: Span): Value {
     return { end, part: part === true || order === OVERLONG };
 }
 
-/** What a marker of `mark` is drawn from once `span`, which goes on from it or is in it, is taken in. */
-function valueWith({ start, value }: Mark, span: Span): Value {
-    return span.start === start ? longest(value, valueOf(span)) : value;
-}
-
 /** The quote a span asks its mark to be written between, and where the span ends. */
 interface Quoted {
     readonly end: number;
     readonly quote: Range;
+}
+
+/**
+ * Has `last`, the last mark of `found`, stand for `span` as well. A marker that was there shares no
+ * text with what a rule took, so what a mark goes on with was taken as the mark was.
+ */
+function goesOn(found: Marked, last: Mark, span: Span, shown: (order: number) => Shown): void {
+    last.end = found.covered;
+    found.joined ||= span.joins === true;
+    if (!found.joined) {
+        last.shown = shownWith(last.shown, shown(span.order));
+    }
+}
+
+/** The quote `span` asks its mark to be written between, where it asks for one. */
+function asked({ end, quote }: Span): Quoted | undefined {
+    return quote && { end, quote };
 }
 
 /** Writes the last of `marks` between `quoted`'s quote, where it stands for exactly what ends there. */

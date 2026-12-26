@@ -185,6 +185,9 @@ export interface Engine {
  *   line of the key. So a key whose end never comes takes its own lines and not the rest of the log.
  * - Lines that read as a key's body with no beginning above them, as many as an end that has none runs
  *   back over: 128. One that is not ends them.
+ * - A marker that names a known value, while another value may still start within what it stands for:
+ *   one of another name makes it the plain marker. Nothing it stands for is held, however long values
+ *   go on overlapping, and with keys or shapes what is written of the line before it is.
  * - What the redaction writes is read again, as often as a whole text is, since removing one thing can
  *   uncover another. Each of those readings keeps what its last line left to the next, so a private
  *   key that only a later reading finds goes on into the lines after it, as in a whole text, and no

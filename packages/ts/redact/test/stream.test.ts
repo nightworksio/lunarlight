@@ -378,6 +378,131 @@ test('a named marker longer than the marker is held back whole, however the text
     }
 });
 
+/** Known values, each a name and what it names. */
+const naming = (...values: readonly (readonly [string, string])[]) => ({
+    known: values.map(([name, value]) => ({ name, value })),
+    namedKnown: true,
+});
+
+/** `text` redacted whole, and answered the same however a stream is cut. */
+function cutAnywhere(redactor: Redactor, text: string): string {
+    const expected = whole(redactor, text);
+    const bytes = utf8(text);
+    for (let at = 0; at <= bytes.length; at++) {
+        const pieces = [bytes.subarray(0, at), bytes.subarray(at)];
+        expect(streamed(redactor.stream(), pieces), `cut at ${at}`).toEqual(expected);
+    }
+    for (let size = 1; size < 40; size++) {
+        expect(streamed(redactor.stream(), chunks(bytes, size)), `by ${size}`).toEqual(expected);
+    }
+    return expected[0];
+}
+
+test('a named marker waits for what may start within it', () => {
+    const named = naming(['A', 'abcd'], ['B', 'cdef'], ['A', 'dgh'], ['B', 'fij']);
+    // Enough after them that a stream lets go of each byte in turn.
+    const after = ' '.repeat(40);
+    for (const redactor of [
+        new Redactor({ ...named, keys: {}, shapes: [] }),
+        new Redactor(named),
+    ]) {
+        for (const [text, expected] of [
+            ['abcdef', '[REDACTED]'],
+            ['abcd', '[REDACTED:A]'],
+            ['abcdgh', '[REDACTED:A]'],
+            ['cdefij', '[REDACTED:B]'],
+            ['abcdefij', '[REDACTED]'],
+            ['abcdabcd', '[REDACTED:A][REDACTED:A]'],
+            ['abcdcdef', '[REDACTED:A][REDACTED:B]'],
+            ['abcd cdef', '[REDACTED:A] [REDACTED:B]'],
+            ['abcdefabcd', '[REDACTED][REDACTED:A]'],
+        ] as const) {
+            expect(cutAnywhere(redactor, `x ${text}${after}`)).toBe(`x ${expected}${after}`);
+            expect(cutAnywhere(redactor, text)).toBe(expected);
+        }
+    }
+});
+
+test('what is before a named marker that waits is let go of, and the marker once it is settled', () => {
+    const stream = new Redactor({ ...naming(['A', 'aaaa']), keys: {}, shapes: [] }).stream();
+    const push = (text: string) => together([stream.push(utf8(text))]);
+    // Held back are the value and the marker that names it, 16 bytes.
+    expect(push('x'.repeat(16))).toBe('');
+    expect(push('a'.repeat(17))).toBe('x'.repeat(16));
+    for (let again = 0; again < 40; again++) {
+        expect(push('a')).toBe('');
+    }
+    expect(stream.report.size).toBe(0);
+    expect(push(' '.repeat(20)) + together([stream.finish()])).toBe(
+        `[REDACTED:A]${' '.repeat(20)}`,
+    );
+    expect(Object.fromEntries(stream.report)).toEqual({ 'known:A': 1 });
+});
+
+test('a named marker that waits across lines is read again with its line', () => {
+    const redactor = new Redactor({
+        ...naming(['A', 'a\nbcd'], ['B', 'cdef']),
+        shapes: [
+            { name: 'end', pattern: 'z$' },
+            { name: 'start', pattern: '^y' },
+        ],
+    });
+    const after = '\nx'.repeat(20);
+    for (const [text, expected] of [
+        ['a\nbcd', '[REDACTED:A]'],
+        ['a\nbcdef', '[REDACTED]'],
+        ['ok\nxza\nbcdef yz', 'ok\nx[REDACTED][REDACTED] y[REDACTED]'],
+        ['zzzzzzzzza\nbcdy', '[REDACTED]'],
+    ] as const) {
+        expect(cutAnywhere(redactor, text + after), text).toBe(expected + after);
+    }
+});
+
+test('a private key is named by the line it begins on', () => {
+    const begin = joined('-----BEGIN PRIV<>ATE KEY-----');
+    const body = 'QUJDREVGR0hJSktMTU5PUFFSU1RVVldYWVo=';
+    const end = joined('-----END PRIV<>ATE KEY-----');
+    const past = `${begin}\n${body}\nlog abcd`;
+    const after = 'a line of the log\n'.repeat(12);
+    for (const [named, text, expected] of [
+        [
+            naming(['K', 'QUJDREVG'], ['A', 'abcd'], ['B', 'cdef']),
+            `${begin}\n${body}\n${body}\n${end}\nx abcdef y abcd\n`,
+            '[REDACTED]\nx [REDACTED] y [REDACTED:A]\n',
+        ],
+        [
+            naming(['P', `${begin}\n${body}`], ['K', 'QUJDREVG']),
+            `${begin}\n${body}\n${body}\n${end}\n`,
+            '[REDACTED:P]\n',
+        ],
+        [naming(['P', past], ['B', 'cdef']), `${past}ef\n`, '[REDACTED:P]\n'],
+    ] as const) {
+        expect(cutAnywhere(new Redactor(named), text + after)).toBe(expected + after);
+    }
+});
+
+test('a line too long to read is never named, whichever piece it came in', () => {
+    const named = naming(['A', 'one\ntwo'], ['N', 'abcd']);
+    const long = 'x'.repeat(40);
+    for (const [text, expected, reported] of [
+        [`ok\nx abcd${long}\nok`, 'ok\n[REDACTED]\nok', { overlong: 1 }],
+        [`ok one\ntwo${long}\nok`, 'ok [REDACTED]\nok', { 'known:A': 1 }],
+        [`one\ntwo\n${long}\nok`, '[REDACTED:A]\n[REDACTED]\nok', { 'known:A': 1, overlong: 1 }],
+    ] as const) {
+        const markerKey = 'a key for tests, and for no log!!';
+        const drawing = new Redactor({ ...named, markerKey });
+        const once = streamed(drawing.stream({ longestLine: 10 }), [utf8(text)]);
+        for (let size = 1; size <= text.length; size++) {
+            const pieces = chunks(utf8(text), size);
+            const stream = new Redactor(named).stream({ longestLine: 10 });
+            expect(streamed(stream, pieces), `by ${size}`).toEqual([expected, reported]);
+            // What is not named is drawn, where markers are.
+            const drawn = drawing.stream({ longestLine: 10 });
+            expect(streamed(drawn, pieces), `by ${size}`).toEqual(once);
+        }
+    }
+});
+
 test('markers side by side share no text, and each is let go of as soon as it is whole', () => {
     const stream = new Redactor({
         marker: '[X]',
