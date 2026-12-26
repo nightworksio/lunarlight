@@ -322,10 +322,10 @@ fn at<'d>(node: Node<'d>, path: &[&str]) -> Option<Node<'d>> {
     })
 }
 
-/// The index `step` names, counted from 0: none for a number past any
-/// index a list has here.
+/// The index `step` names, counted from 0. A number too large to be held is
+/// the largest there is, as no list has an item at either.
 pub(crate) fn index(step: &str) -> Option<usize> {
-    is_count(step).then(|| step.parse().ok()).flatten()
+    is_count(step).then(|| step.parse().unwrap_or(usize::MAX))
 }
 
 /// Whether `text` is a count in decimal digits, without a leading zero.
