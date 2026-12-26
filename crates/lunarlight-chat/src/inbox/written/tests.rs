@@ -248,13 +248,8 @@ fn only_a_matrix_room_answers_a_matrix_reply_as_it_is_written() {
         (error.reason(), error.vendor()),
         (Kind::Unsupported, Some(Vendor::Slack))
     );
-    let hooked = Reply {
-        to: To::Slack {
-            url: secret("https://hooks.slack.com/actions/T0/1/x"),
-        },
-    };
     assert_eq!(
-        refused(room().answer_written(&hooked, &done, Seen::Asker)),
+        refused(room().answer_written(&hooked(), &done, Seen::Asker)),
         (Kind::Unsupported, None)
     );
     // What is refused of the answer is said before a button is looked at.
@@ -266,4 +261,95 @@ fn only_a_matrix_room_answers_a_matrix_reply_as_it_is_written() {
         .answer_written_with(&reply(None), &[], Seen::Asker, &actions)
         .unwrap_err();
     assert_eq!(error.reason(), Kind::Unsupported);
+}
+
+const RESPONSE: &str = "https://hooks.slack.com/actions/T0/1/x";
+
+fn hooked() -> Reply {
+    Reply {
+        to: To::Slack {
+            url: secret(RESPONSE),
+        },
+    }
+}
+
+#[test]
+fn a_slack_answer_written_goes_through_the_response_url_as_it_is_written() {
+    let parts = [
+        Written::new("*Ready* <https://example.org/r|2.0> &amp; signed"),
+        Written::new("Deploy it?"),
+    ];
+    let requests = slack()
+        .answer_written(&hooked(), &parts, Seen::Everyone)
+        .unwrap();
+    assert_eq!(urls(&requests), [RESPONSE, RESPONSE]);
+    let said = |text: &str| json!({ "response_type": "in_channel", "replace_original": false, "text": text });
+    assert_eq!(
+        bodies(&requests),
+        [said(parts[0].text()), said(parts[1].text())]
+    );
+    for request in &requests {
+        assert_eq!(request.method, Method::Post);
+        assert_eq!(header(request, "authorization"), None);
+    }
+    // The buttons are under the last message, and the asker alone sees it.
+    let buttons = [
+        Button::action("Deploy", "deploy", Style::Primary)
+            .unwrap()
+            .plain_value("2.0")
+            .unwrap(),
+        Button::link("Notes", "https://example.org/notes").unwrap(),
+    ];
+    let requests = slack()
+        .answer_written_with(&hooked(), &parts, Seen::Asker, &buttons)
+        .unwrap();
+    let sent = bodies(&requests);
+    assert_eq!(sent[0]["response_type"], "ephemeral");
+    assert_eq!(sent[0].get("blocks"), None);
+    assert_eq!(sent[1]["blocks"][0]["text"]["text"], "Deploy it?");
+    assert_eq!(sent[1]["blocks"][1]["elements"][0]["value"], "2.0");
+    assert_eq!(
+        sent[1]["blocks"][1]["elements"][1]["url"],
+        "https://example.org/notes"
+    );
+}
+
+#[test]
+fn a_slack_answer_written_is_held_to_what_slack_takes() {
+    let with = |parts: &[Written<'_>], buttons: &[Button]| {
+        slack()
+            .answer_written_with(&hooked(), parts, Seen::Asker, buttons)
+            .map(|requests| requests.len())
+            .map_err(|error| {
+                assert_eq!(error.vendor(), Some(Vendor::Slack));
+                (error.reason(), error.sizes())
+            })
+    };
+    let done = Written::new("Done");
+    assert_eq!(with(&[], &[]), Ok(0));
+    assert_eq!(with(&[done; MOST_ANSWER_PARTS], &[]), Ok(MOST_ANSWER_PARTS));
+    assert_eq!(
+        with(&[done; MOST_ANSWER_PARTS + 1], &[]),
+        Err((
+            Kind::TooManyParts,
+            Some((MOST_ANSWER_PARTS + 1, MOST_ANSWER_PARTS))
+        ))
+    );
+    let most = MOST_SLACK_SECTION_CHARS;
+    let whole = "\u{e9}".repeat(most);
+    assert_eq!(with(&[Written::new(&whole)], &[]), Ok(1));
+    let over = format!("{whole}\u{e9}");
+    assert_eq!(
+        with(&[done, Written::new(&over)], &[]),
+        Err((Kind::TooNarrow, Some((most + 1, most))))
+    );
+    assert_eq!(
+        with(&[done, done.with_html("<b>Done</b>")], &[]),
+        Err((Kind::Unsupported, None))
+    );
+    let deploy = Button::action("Deploy", "deploy", Style::Primary).unwrap();
+    assert_eq!(
+        with(&[done], &[deploy.clone(), deploy]),
+        Err((Kind::BadButton, None))
+    );
 }

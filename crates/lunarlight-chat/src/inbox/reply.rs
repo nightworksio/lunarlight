@@ -179,7 +179,7 @@ impl Target {
 
     /// The request for message `index` of an answer to `to`, `part`,
     /// carrying what `carried` says beside it.
-    fn answered(
+    pub(super) fn answered(
         &self,
         to: &To,
         index: usize,
@@ -320,9 +320,9 @@ impl Target {
 /// What a message of an answer carries beside its text: the buttons, on
 /// the last, and on each Matrix message the member that names its action,
 /// and the action's id.
-struct Carried<'a> {
-    buttons: &'a [Button],
-    pressed: Option<(&'a str, &'a str)>,
+pub(super) struct Carried<'a> {
+    pub(super) buttons: &'a [Button],
+    pub(super) pressed: Option<(&'a str, &'a str)>,
 }
 
 /// The buttons of a Matrix answer: the id of its one action, where it has
