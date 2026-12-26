@@ -341,9 +341,12 @@ A Model Context Protocol server as a state machine that does no I/O: you
 hand in each message a client sent, and it hands back a reply to write
 or a question to your application, which you answer by its ticket.
 
-It speaks `2025-11-25` and the two revisions before it, lists tools,
+It speaks `2026-07-28` and the three revisions before it, lists tools,
 resources and prompts a page at a time, and holds a tool's arguments to
-its schema before your code hears of the call. Here `server` offers a
+its schema before your code hears of the call.
+
+A client of `2026-07-28` has no session: `Exchange` answers each of its
+requests by itself. The revisions before it hold a `Session`. Here `server` offers a
 tool named `forecast`, and `session` was greeted by its client.
 
 <!-- from: crates/lunarlight-mcp/src/lib.rs -->
