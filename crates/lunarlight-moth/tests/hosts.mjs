@@ -78,16 +78,31 @@ const canonical = (value) =>
       : held,
   );
 
+// How long a host has to answer a request whole, in milliseconds: many times what the
+// slowest case takes on a machine that is busy.
+export const ANSWERED = 30_000;
+
+// Gives `outgoing` up once that time is over, and tells `failed` so, by an error of the
+// name that `AbortSignal.timeout` gives its own. It keeps no script running that has
+// nothing else to wait for.
+export const bounded = (outgoing, failed) =>
+  setTimeout(() => {
+    failed(new DOMException(`no answer within ${ANSWERED / 1000} seconds`, "TimeoutError"));
+    outgoing.destroy();
+  }, ANSWERED).unref();
+
 // Asks the host each case through `send`, and answers each way an answer was not
 // the one its case expects, by the case and the request: none where it conforms.
 //
 // A case says what it `needs` of a host, and a host that lacks it is not asked:
 // - `unwinding`: one whose instance ends with a panic does not `unwind`, and its platform
 //   answers in its place;
-// - `packing`: one whose platform packs its answers has the application pack none.
+// - `packing`: one whose platform packs its answers has the application pack none;
+// - `streaming`: one that hands a request over whole, or sends an answer whole, starts
+//   no application that reads or writes either piece by piece.
 // What such a host does is in its own documentation.
-export const conform = async (send, { unwinds = true, packs = true } = {}) => {
-  const has = { unwinding: unwinds, packing: packs };
+export const conform = async (send, { unwinds = true, packs = true, streams = true } = {}) => {
+  const has = { unwinding: unwinds, packing: packs, streaming: streams };
   const failures = [];
   for (const { case: name, input, expect } of cases()) {
     const { needs } = input;
@@ -99,6 +114,9 @@ export const conform = async (send, { unwinds = true, packs = true } = {}) => {
       try {
         got = read(await send(written(exchange)), exchange.reads);
       } catch (error) {
+        // A host that is silent once is held by a request it cannot end, so it is asked
+        // nothing after it: each question more would wait as long.
+        if (error.name === "TimeoutError") return [...failures, `${name}, request ${place + 1}: ${error.message}`];
         got = `no answer: ${error}`;
       }
       if (canonical(got) !== canonical(wanted)) {
@@ -113,7 +131,8 @@ export const conform = async (send, { unwinds = true, packs = true } = {}) => {
 export const text = (coding, bytes) => (coding === "gzip" && bytes.length > 0 ? gunzipSync(bytes) : bytes).toString("utf8");
 
 // A way to send a request over HTTP/1.1 to `port` of `address`, with exactly the
-// headers it names, its Host among them, and a Content-Length where it has a body.
+// headers it names, its Host among them, and a Content-Length where it has a body and
+// names no Transfer-Encoding, as one sent in chunks does.
 // Each request is sent on a connection of its own: a host that refuses a body
 // before it reads it, as one too large is refused, may close the connection, and
 // Node's agent would send the next request on it and be answered by a reset.
@@ -122,7 +141,8 @@ export const overHttp =
   ({ method, path, headers, body }) =>
     new Promise((answered, failed) => {
       const sent = [...headers];
-      if (body.length > 0) sent.push(["content-length", String(Buffer.byteLength(body))]);
+      const chunked = headers.some(([name]) => name.toLowerCase() === "transfer-encoding");
+      if (body.length > 0 && !chunked) sent.push(["content-length", String(Buffer.byteLength(body))]);
       const outgoing = asked({ host: address, port, method, path, headers: sent, setHost: false, agent: false }, (incoming) => {
         const chunks = [];
         incoming.on("data", (chunk) => chunks.push(chunk));
@@ -137,6 +157,7 @@ export const overHttp =
       });
       outgoing.on("error", failed);
       outgoing.end(body);
+      bounded(outgoing, failed);
     });
 
 // The request each host is first asked, and what `send` answers it.
@@ -146,7 +167,8 @@ export const hello = (send) => send(written({ method: "GET", path: "/hello" }));
 // it listens in a way that is the same in every version.
 export const listening = async (send, gone = new Promise(() => {})) => {
   const asking = (async () => {
-    for (let tried = 0; tried < 300; tried++) {
+    const began = Date.now();
+    while (Date.now() - began < 60_000) {
       try {
         return await hello(send);
       } catch {
