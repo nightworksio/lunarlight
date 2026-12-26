@@ -1,6 +1,6 @@
 [package]
 name = "lunarlight-moth-otel"
-description = "Spans and metrics of a Moth application's requests and jobs over OTLP, each attribute through redact"
+description = "Spans, metrics and logs of a Moth application's requests and jobs over OTLP, each attribute through redact"
 version.workspace = true
 edition.workspace = true
 rust-version.workspace = true

@@ -5,30 +5,14 @@
 use std::sync::Arc;
 use std::time::{Duration, SystemTime};
 
-use http::Method;
 use http::request::Parts;
 use lunarlight_clock::Clock;
-use lunarlight_moth::{App, Ended, Hold, RequestId, Watch, Watching};
+use lunarlight_moth::{App, Ended, Hold, RequestId, Watch, Watching, method_name};
 use lunarlight_trace::{Histogram, Meter, SECONDS_BOUNDS, Value};
 
 /// The histogram each request's duration is recorded in, as HTTP's
 /// semantic conventions name it.
 pub const DURATION: &str = "http.server.request.duration";
-
-/// The methods HTTP's semantic conventions name; a request of any other is
-/// told as `_OTHER`, so that a client cannot fill a meter with sets of its
-/// own.
-const KNOWN: [Method; 9] = [
-    Method::CONNECT,
-    Method::DELETE,
-    Method::GET,
-    Method::HEAD,
-    Method::OPTIONS,
-    Method::PATCH,
-    Method::POST,
-    Method::PUT,
-    Method::TRACE,
-];
 
 /// An application measured by a [`Meter`].
 pub trait Metered {
@@ -67,16 +51,11 @@ struct Measured {
 /// is measured by none.
 impl Watch for Measured {
     fn request(&self, request: &mut Parts, _: Option<&RequestId>) -> Option<Box<dyn Watching>> {
-        let method = if KNOWN.contains(&request.method) {
-            request.method.as_str()
-        } else {
-            "_OTHER"
-        };
         Some(Box::new(Timing {
             duration: self.duration.clone(),
             began: self.clock.now().as_nanosecond(),
             clock: Arc::clone(&self.clock),
-            method: method.to_owned(),
+            method: method_name(&request.method).to_owned(),
         }))
     }
 

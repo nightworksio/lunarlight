@@ -1,16 +1,17 @@
 # lunarlight-moth-otel
 
-Moth's tracing and metrics: a span for each request and job, and a
-measure of how long each request took, sent over OTLP where the host
-lets it, each attribute through `redact` first, so that no span or
-point carries a credential.
+Moth's tracing, metrics and logs: a span for each request and job, a
+measure of how long each request took, and each line of the log as a
+record in its request's span, sent over OTLP where the host lets it,
+each attribute through `redact` first, so that no span, point or record
+carries a credential.
 
 A feature crate is a part an application may leave out, so it names
 `moth` and the components and no other feature crate, builds for both
 wasm32 targets, and reaches no runtime: a span leaves through the host's
 egress.
 
-What a span, a point and an export are, and Trace Context, are
+What a span, a point, a record and an export are, and Trace Context, are
 `lunarlight-trace`'s, which any service takes; this crate hands them to
 Moth's watch, its extractors and its work after an answer.
 
@@ -142,16 +143,60 @@ assert_eq!(scraped.status(), 200);
 assert!(String::from_utf8(scraped.body().clone())?.contains("http_route=\"/notes/{id}\""));
 ```
 
+## An application's log sent
+
+`Recorded::recorded` hands a `lunarlight_trace::Logger`, which
+`Logging` starts, to the application as a sink of its log beside those
+it has. Each line is a record of its text, its level, its fields and its
+request's id, in the span the request is traced by, so that a backend
+shows a request's lines beside its spans.
+
+No line waits for the collector. One that comes while the logger's queue
+is full is lost, and so are those the collector did not take, each
+counted in the logger's `Counts`: an application that must not lose a
+line writes it to its host's own log as well.
+
+```rust
+use std::sync::Arc;
+
+use lunarlight_http::{Headers, Method, Response};
+use lunarlight_moth::{App, Logger, Then, field};
+use lunarlight_moth_otel::{Endpoint, Logging, Recorded};
+use lunarlight_redact::Redactor;
+use lunarlight_testkit::{FakeClock, ScriptedHttp, answered};
+
+async fn order(logger: Logger) -> &'static str {
+    logger.with([field("order.id", "o-17")]).info("an order was placed");
+    "placed"
+}
+
+const COLLECTOR: &str = "https://collector.example/v1/logs";
+let clock = FakeClock::at("2026-12-14T09:00:00Z".parse()?);
+let redactor = Redactor::builder().build()?;
+let logger = Logging::new("orders", Endpoint::json(COLLECTOR), redactor).start(clock);
+let took = Response::new(200, Headers::new(), "{}");
+let collector = Arc::new(ScriptedHttp::default().answering(Method::Post, COLLECTOR, took));
+let app = App::new(())
+    .recorded(&logger, Arc::clone(&collector))
+    .post("/orders", order)?;
+
+answered(app.answer(http::Request::post("/orders").body(Vec::<u8>::new())?))?;
+answered(app.afterwards(Then::Stops).ok_or("two records are held")?)?;
+let sent = String::from_utf8(collector.sent()[0].body.clone())?;
+assert!(sent.contains(r#"{"key":"order.id","value":{"stringValue":"o-17"}}"#));
+```
+
 ## What is here
 
 - `Traced` and `Trace`: an application traced, what it holds sent
   once it has answered, and the trace a handler takes.
 - `Metered`: an application measured, and `Scraped`: its meter
   answered to a Prometheus server's scrape.
+- `Recorded`: an application whose log is sent as records.
 - What they are built of, from `lunarlight_trace`: `Tracing`,
   `Tracer`, `Span` of a `Kind` and a `Status`, `SpanContext`,
-  `Endpoint`, `Counts`, `Limits`, `Metering`, `Temporality`
-  and `Meter`.
+  `Endpoint`, `Counts`, `Limits`, `Logging`, `Metering`,
+  `Temporality` and `Meter`.
 
 ## Sending what is held
 

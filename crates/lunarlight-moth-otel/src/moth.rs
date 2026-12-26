@@ -7,28 +7,14 @@ use std::fmt;
 use std::sync::Arc;
 use std::time::{SystemTime, UNIX_EPOCH};
 
-use http::Method;
 use http::request::Parts;
 use lunarlight_http::Http;
-use lunarlight_moth::{App, Ended, Extract, Hold, Incoming, RequestId, Watch, Watching, Wiring};
+use lunarlight_moth::{
+    App, Ended, Extract, Hold, Incoming, RequestId, Watch, Watching, Wiring, method_name,
+};
 use lunarlight_trace::{Kind, Span, SpanContext, Status, Tracer};
 
 use crate::sending::Sending;
-
-/// The methods HTTP's semantic conventions name; a request of any other is
-/// named `_OTHER`, so that a client cannot fill a collector with names of
-/// its own.
-const KNOWN: [Method; 9] = [
-    Method::CONNECT,
-    Method::DELETE,
-    Method::GET,
-    Method::HEAD,
-    Method::OPTIONS,
-    Method::PATCH,
-    Method::POST,
-    Method::PUT,
-    Method::TRACE,
-];
 
 /// An application traced by a [`Tracer`].
 pub trait Traced {
@@ -73,17 +59,12 @@ impl Watch for Watched {
             .iter()
             .map(|(name, value)| (name.as_str(), value.as_bytes()));
         let parent = tracer.carried_on(headers);
-        let known = KNOWN.contains(&request.method);
-        let method = if known {
-            request.method.as_str()
-        } else {
-            "HTTP"
-        };
+        let told = method_name(&request.method);
+        let known = told == request.method.as_str();
+        let method = if known { told } else { "HTTP" };
         let mut span = tracer.begin(method, Kind::Server, parent.as_ref())?;
-        if known {
-            span.set("http.request.method", method);
-        } else {
-            span.set("http.request.method", "_OTHER");
+        span.set("http.request.method", told);
+        if !known {
             span.set("http.request.method_original", request.method.as_str());
         }
         if let Some(id) = id {
@@ -114,6 +95,10 @@ struct Answering {
 }
 
 impl Watching for Answering {
+    fn context(&self) -> Option<SpanContext> {
+        Some(self.span.context().clone())
+    }
+
     fn ended(self: Box<Self>, ended: &Ended<'_>) {
         let Self { mut span, method } = *self;
         if let Ended::Answered { status, route } = ended {
@@ -135,6 +120,10 @@ impl Watching for Answering {
 struct Running(Span);
 
 impl Watching for Running {
+    fn context(&self) -> Option<SpanContext> {
+        Some(self.0.context().clone())
+    }
+
     fn ended(self: Box<Self>, ended: &Ended<'_>) {
         let Self(mut span) = *self;
         if let Ended::Failed { fault } = ended {

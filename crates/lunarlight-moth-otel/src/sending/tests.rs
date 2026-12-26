@@ -1,10 +1,10 @@
 use lunarlight_http::{Headers, Method, Response};
-use lunarlight_testkit::{FakeRandom, ScriptedHttp, answered};
-
-use lunarlight_trace::{Kind, Limits};
+use lunarlight_redact::Redactor;
+use lunarlight_testkit::{FakeClock, FakeRandom, ScriptedHttp, answered};
+use lunarlight_trace::{Endpoint, Kind, Limits, Logging, Severity};
 
 use super::*;
-use crate::testing::{COLLECTOR, started, tracing};
+use crate::testing::{COLLECTOR, at, started, tracing};
 
 /// A collector that takes `sends` sends, each answered `200`.
 fn collector(sends: usize) -> Arc<ScriptedHttp> {
@@ -74,4 +74,25 @@ fn a_send_the_collector_refused_is_counted_and_lets_the_next_go() {
     tracer.begin("job", Kind::Internal, None).unwrap().end();
     tracer.begin("job", Kind::Internal, None).unwrap().end();
     assert!(sending.after(Then::Runs).is_some());
+}
+
+#[test]
+fn a_logger_s_records_are_sent_as_a_tracer_s_spans_are() {
+    let redactor = Redactor::builder().build().unwrap();
+    let logger = Logging::new("notes", Endpoint::json(COLLECTOR), redactor)
+        .limits(Limits::new().batch(2))
+        .start(FakeClock::at(at(0)));
+    let http = collector(2);
+    let sending = Sending::new(logger.clone(), Arc::clone(&http));
+    let write = || logger.emit(Severity::Info, "told", [("a", 1)], None);
+    assert!(sending.after(Then::Stops).is_none());
+    write();
+    assert!(sending.after(Then::Runs).is_none());
+    write();
+    answered(sending.after(Then::Runs).unwrap()).unwrap();
+    assert_eq!((logger.pending(), logger.counts().sent), (0, 2));
+    write();
+    answered(sending.after(Then::Stops).unwrap()).unwrap();
+    http.finish().unwrap();
+    assert_eq!((logger.pending(), logger.counts().sent), (0, 3));
 }

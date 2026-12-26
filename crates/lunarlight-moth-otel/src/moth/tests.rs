@@ -1,7 +1,7 @@
 use std::sync::Arc;
 use std::time::Duration;
 
-use http::{Request, StatusCode};
+use http::{Method, Request, StatusCode};
 use lunarlight_testkit::{FakeRandom, ScriptedHttp, answered};
 use serde_json::{Value as Json, json};
 
@@ -183,6 +183,7 @@ fn a_job_is_an_internal_span_of_its_own_trace_and_an_error_where_it_failed() {
     let (tracer, clock) = tracer();
     let due = SystemTime::UNIX_EPOCH + Duration::from_secs(1_797_238_807);
     let ran = Watched(tracer.clone()).job("sweep", due).unwrap();
+    let context = ran.context().unwrap();
     clock.set(crate::testing::at(1));
     ran.ended(&Ended::Ran);
     let failed = Watched(tracer.clone()).job("report", due).unwrap();
@@ -190,6 +191,8 @@ fn a_job_is_an_internal_span_of_its_own_trace_and_an_error_where_it_failed() {
     failed.ended(&Ended::Failed { fault: &fault });
     let sent = spans(&tracer.take().unwrap());
     assert_eq!(sent[0]["name"], "sweep");
+    assert_eq!(sent[0]["traceId"], context.trace_id().to_string());
+    assert_eq!(sent[0]["spanId"], context.span_id().to_string());
     assert_eq!(sent[0]["kind"], 1);
     assert_eq!(
         attribute(&sent[0], "moth.job.name"),
