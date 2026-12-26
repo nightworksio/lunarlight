@@ -120,7 +120,21 @@ as `Kept::OWNER`.
 Beside a read, a write and a removal, the port makes a file only where
 nothing stands, moves, makes a directory, looks and lists. What a
 backend cannot do in one step it refuses as unsupported: a bucket moves
-and lists nothing.
+nothing.
+
+`walk` names every file below a directory, by pages, in the order of the
+bytes of their paths. A disk, a bucket of S3's or R2's and a branch on a
+forge all walk. A page holds the cursor the next is asked after, and
+the walk is done where a page holds none.
+
+A walk goes at most 32 directories deep and names at most 10,000 files
+unless the `Walk` says otherwise, and refuses past either. A cursor is
+taken only where it was made: one from another backend, another bucket,
+root or directory, or one that was changed, is refused.
+
+On a branch a walk is of one commit, which its cursor names. Where the
+forge holds that commit no more, the page is refused as expired, and
+the walk is started again.
 
 Over the host's file system, `Directory::unpack` unpacks a
 [`tar`](formats.md#tar) archive below a directory, or a gzipped one
