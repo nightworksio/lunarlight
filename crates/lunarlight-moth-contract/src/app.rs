@@ -1,7 +1,7 @@
 //! The contract of a Moth application: an operation described for each
 //! route a client calls, kept in the application.
 
-use lunarlight_moth::{App, Hold};
+use lunarlight_moth::{App, Feature, Hold};
 
 use crate::carrier::Carrier;
 use crate::contract::Contract;
@@ -15,8 +15,8 @@ use crate::operation::Operation;
 /// a client calls is described after it is added, by the method and the
 /// template it was added with, and the description is held to it: an
 /// operation of a route the application does not have is refused. The
-/// contract is kept in the application, under the type [`Contract`], as
-/// the core keeps what a feature crate adds. A route that is not described
+/// contract is a part of the application, as the core keeps what a feature
+/// crate adds. A route that is not described
 /// is not in the contract: a webhook, a health check, a page. A route added
 /// in a group is described by its whole template, the group's prefix and
 /// its own.
@@ -70,6 +70,13 @@ pub trait AppContract: Sized {
     fn contract(&self) -> Option<&Contract>;
 }
 
+/// It is read, and leaves its application's host nothing to run.
+impl Feature for Contract {
+    fn work(&self) -> Option<&'static str> {
+        None
+    }
+}
+
 impl<C: Send + Sync + 'static, K: Hold> AppContract for App<C, K> {
     fn describe(mut self, operation: Operation) -> Result<Self, Error> {
         let routed = self.routes().any(|(method, template)| {
@@ -79,17 +86,17 @@ impl<C: Send + Sync + 'static, K: Hold> AppContract for App<C, K> {
             let at = format!("{} {}", operation.method.as_str(), operation.template);
             return Err(Error::new(Kind::Unrouted, &at));
         }
-        let contract = self.take_extension::<Contract>().unwrap_or_default();
-        Ok(self.extend(contract.with(operation)?))
+        let contract = self.take_feature::<Contract>().unwrap_or_default();
+        Ok(self.keep(contract.with(operation)?))
     }
 
     fn guarded_by(mut self, carrier: Carrier) -> Result<Self, Error> {
-        let contract = self.take_extension::<Contract>().unwrap_or_default();
-        Ok(self.extend(contract.guarded_by(carrier)?))
+        let contract = self.take_feature::<Contract>().unwrap_or_default();
+        Ok(self.keep(contract.guarded_by(carrier)?))
     }
 
     fn contract(&self) -> Option<&Contract> {
-        self.extension::<Contract>()
+        self.feature::<Contract>()
     }
 }
 
