@@ -217,11 +217,13 @@ and its implementations; the other values are in [L1 values](l1.md) and
   `Verifier`; it writes the signing input and the token and signs
   through `Signer`. `Compact::unverified_claims` reads what a signed
   token says of itself, its payload as a JSON object, without checking
-  its signature, for a party that only hands the token on. A JWT a
-  caller signs has its header written by `jwt_header` and its `Claims`
-  in the order they are added, with no space, so the bytes signed are
-  the caller's and the same in every language. Vectors under
-  `vectors/crypto/jws/`, `jwt/` and `jwk-set/`.
+  its signature, for a party that only hands the token on.
+- A JWT a caller signs has its header written by `jwt_header`, or by
+  `typed_jwt_header` under a type of its own (RFC 8725, section 3.11), and
+  its `Claims` in the order they are added, with no space, so the bytes
+  signed are the caller's and the same in every language. The package's
+  `jwtHeader` and the extension's `Jws::jwtHeader()` take the type last.
+  Vectors under `vectors/crypto/jws/`, `jwt/` and `jwk-set/`.
 - `PublicKey::takes` says whether a signature is made or checked with a
   key at all: an RSA key is taken where its modulus is odd and of 2048 to
   8192 bits, and its exponent odd, above 1 and at most 2^33 − 1, and a key
