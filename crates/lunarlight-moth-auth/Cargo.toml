@@ -58,6 +58,9 @@ lunarlight-store.workspace = true
 [dev-dependencies]
 # The moment the tests' clock starts at.
 jiff.workspace = true
+# The client of an application's own page, held to the names it knows the
+# token's header and the end of a session by.
+lunarlight-client.workspace = true
 # The signature of a bearer token made in the tests, in HMAC, and what a
 # second factor's secret is sealed with.
 lunarlight-crypto-rustcrypto = { workspace = true, features = ["seal"] }

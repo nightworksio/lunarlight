@@ -1,6 +1,6 @@
 use http::{HeaderMap, HeaderName, HeaderValue, StatusCode};
 use lunarlight_moth::App;
-use lunarlight_signin::Sessions;
+use lunarlight_signin::{Sessions, SignInRefusal};
 
 use super::*;
 use crate::AppAuth;
@@ -78,5 +78,22 @@ fn a_session_that_was_refused_carries_no_token_to_check() {
     assert_eq!(
         posted(&app(&ports), "/sign-out", HeaderMap::new(), &gone),
         StatusCode::NO_CONTENT
+    );
+}
+
+#[test]
+fn a_page_s_client_knows_the_token_s_header_and_the_end_of_a_session_by_their_names() {
+    assert_eq!(
+        lunarlight_client::CSRF_HEADER,
+        lunarlight_signin::CSRF_HEADER
+    );
+    let ended = [
+        SignInRefusal::NoSession,
+        SignInRefusal::SessionIdle,
+        SignInRefusal::SessionExpired,
+    ];
+    assert_eq!(
+        lunarlight_client::ENDED,
+        ended.each_ref().map(SignInRefusal::kind)
     );
 }
