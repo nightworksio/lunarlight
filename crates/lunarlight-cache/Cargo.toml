@@ -1,0 +1,43 @@
+[package]
+name = "lunarlight-cache"
+description = "A value kept for a time over any key-value store, worked out once however many ask"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+repository.workspace = true
+authors.workspace = true
+publish.workspace = true
+
+[features]
+# A key that is refused converts into a `lunarlight_problem::Problem`. Off by
+# default, so that taking this crate never brings in the error model.
+problem = ["dep:lunarlight-problem"]
+
+[dependencies]
+# The instants an entry says it is fresh and stale until.
+jiff.workspace = true
+# The pauses between two looks at a value another process works out, and the
+# share of a lifetime a draw takes off it.
+lunarlight-backoff.workspace = true
+# Whether an entry's time has passed, and the wait between two looks.
+lunarlight-clock.workspace = true
+# One turn at a time for a key within the process.
+lunarlight-lock.workspace = true
+lunarlight-problem = { workspace = true, optional = true }
+# The draw a lifetime is spread by, and the name a process takes a turn
+# under.
+lunarlight-rand.workspace = true
+# The marker a value and a key are shown as.
+lunarlight-secret.workspace = true
+# The store the entries are kept in, and the lease that is one turn at a
+# time for a key across processes.
+lunarlight-store = { workspace = true, features = ["lease"] }
+
+[dev-dependencies]
+# The key-value store in memory, and the clock, the timer and the draws a
+# test chooses.
+lunarlight-testkit = { workspace = true, features = ["clock", "rand", "store"] }
+
+[lints]
+workspace = true

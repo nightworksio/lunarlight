@@ -1708,6 +1708,7 @@ dependencies = [
  "lunarlight-backoff",
  "lunarlight-browser",
  "lunarlight-bytes",
+ "lunarlight-cache",
  "lunarlight-calendar",
  "lunarlight-cassette",
  "lunarlight-cbor",
@@ -1962,6 +1963,21 @@ dependencies = [
  "serde",
  "serde_json",
  "zeroize",
+]
+
+[[package]]
+name = "lunarlight-cache"
+version = "0.0.0"
+dependencies = [
+ "jiff",
+ "lunarlight-backoff",
+ "lunarlight-clock",
+ "lunarlight-lock",
+ "lunarlight-problem",
+ "lunarlight-rand",
+ "lunarlight-secret",
+ "lunarlight-store",
+ "lunarlight-testkit",
 ]
 
 [[package]]
