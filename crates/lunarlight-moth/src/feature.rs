@@ -224,15 +224,15 @@ impl FeatureRefusal {
         (*self.0.refused).downcast_ref::<T>()
     }
 
-    /// Its sentence, and beside it the component's reason where its crate
-    /// names one: what the application's log holds of it, and a problem's
-    /// detail.
     /// The members its problem document holds beside its own, each its
     /// name and its value as JSON, in the order they were given.
     pub(crate) fn members(&self) -> &[(&'static str, String)] {
         &self.0.members
     }
 
+    /// Its sentence, and beside it the component's reason where its crate
+    /// names one: what the application's log holds of it, and a problem's
+    /// detail.
     pub(crate) fn detailed(&self) -> String {
         match self.0.cause {
             Some(cause) => format!("{} ({cause})", self.0.sentence),
