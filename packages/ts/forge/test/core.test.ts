@@ -212,6 +212,50 @@ describe('a listing asked again by its validators', () => {
     });
 });
 
+describe('a tree that is not there', () => {
+    /** A page of a tree that says there are more. */
+    const more: HttpResponse = {
+        status: 200,
+        headers: [],
+        body: JSON.stringify({
+            sha: 's',
+            truncated: true,
+            tree: [{ path: 'a', mode: '100644', type: 'blob', sha: '1' }],
+        }),
+    };
+
+    /** What the tree of `api`'s repository comes to over `answers`: what it finds, or a refusal. */
+    function came(api: Api, again: boolean, ...answers: HttpResponse[]): unknown {
+        const tree = api.repository('a/b').tree('main');
+        const given = answers[Symbol.iterator]();
+        const ran = again ? driven(tree.relisted([]), given) : driven(tree, given);
+        return ran.came;
+    }
+
+    /** An answer of `status` that says nothing. */
+    function answer(status: number): HttpResponse {
+        return { status, headers: [], body: '{}' };
+    }
+
+    test.each([
+        ['github', Api.github(), [404, 422], [400, 409]],
+        ['forgejo', Api.codeberg(), [404, 400], [409, 422]],
+        ['gitlab', Api.gitlab(), [404], [400, 422]],
+    ] as const)('is nothing by the statuses of %s', (_, api, none, refusals) => {
+        for (const status of none) {
+            expect(came(api, false, answer(status))).toStrictEqual({ found: undefined });
+            expect(came(api, true, answer(status))).toStrictEqual({ found: undefined });
+        }
+        for (const status of refusals) {
+            expect(came(api, false, answer(status))).toHaveProperty('failed');
+        }
+    });
+
+    test('is told by the first page alone', () => {
+        expect(came(Api.codeberg(), false, more, answer(400))).toHaveProperty('failed');
+    });
+});
+
 describe('how many a listing holds', () => {
     /** How many GitLab says the releases it lists hold, by the `X-Total` it answers with. */
     function counted(total: string): number | undefined {
