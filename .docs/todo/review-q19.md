@@ -130,7 +130,7 @@ reader it matches does (P9.52).
       store-postgres's crate doc says the answer bound is as long as the
       caller likes, but it is a `Timeout`, held to 2³¹−1 milliseconds.
       Change: the doc says so.
-- [ ] **Q21.6 The mail vendors' fuzz target builds.** (S)
+- [x] **Q21.6 The mail vendors' fuzz target builds.** (S)
       `fuzz/fuzz_targets/mail_vendors.rs` calls `Api::postmark` as if it
       could not fail and `Api::mailgun` without its secret, so it does not
       compile, and nothing in a push's checks builds it. Change:
@@ -138,7 +138,7 @@ reader it matches does (P9.52).
 
 ## Q22 The review of 2026-12-13, of `81d4e10a..ea46a80e`
 
-- [ ] **Q22.1 An upload's location may carry a login.** (S) `oci`'s
+- [x] **Q22.1 An upload's location may carry a login.** (S) `oci`'s
       `put_to` checks the origin of the `Location` an upload answers
       with, and the origin leaves a login out, so
       `https://u:p@registry.example/v2/a/blobs/uploads/x` is followed and
@@ -147,69 +147,69 @@ reader it matches does (P9.52).
       login. Change: one public check in `http` for a URL that carries a
       login, which `read.rs`, `session.rs` and `push.rs` call, and a
       `Location` with a login is refused as `Elsewhere`, with a vector.
-- [ ] **Q22.2 Belgium takes a check of 00.** (S) `ident`'s `belgium`
+- [x] **Q22.2 Belgium takes a check of 00.** (S) `ident`'s `belgium`
       tests `mod 97 of the first eight + check ≡ 0`, so where the first
       eight are a multiple of 97 the check `00` passes, and
       `BE0000009700` is taken; the check is 97 there. Change: the check
       is `97 − (first eight mod 97)`, in Rust and TS, with a vector.
-- [ ] **Q22.3 A Czech birth number's remainder of 10 after 1985.** (S)
+- [x] **Q22.3 A Czech birth number's remainder of 10 after 1985.** (S)
       `birth_number` takes a whole that leaves 10 with a last digit of 0
       in every year, and only numbers given out before 1985 may.
       `CZ8501011300` is taken. Change: the exception holds where the
       birth date is before 1985, in Rust and TS, with a vector.
-- [ ] **Q22.4 A country's letters fold as Unicode in TS.** (S) TS
+- [x] **Q22.4 A country's letters fold as Unicode in TS.** (S) TS
       `countryOfPrefix` and `countryOfIso` fold with `toUpperCase`, so
       `ıt` is `IT` and `ſe` is `SE`, where Rust's `eq_ignore_ascii_case`
       refuses both. Change: `bytes`' `upper`, and a vector with a
       non-ASCII country.
-- [ ] **Q22.5 A lenient index passes over an entry whose digest is
+- [x] **Q22.5 A lenient index passes over an entry whose digest is
       nonsense.** (S) `Descriptor::entry` refuses a missing media type
       or size before it reads the digest, so `Lenient` passes over
       `{"digest":"nonsense"}`, where its doc says a digest that is not
       one is refused all the same. Change: the digest is read first,
       with a vector.
-- [ ] **Q22.6 A French number whose key is `FR`.** (S) `ident`'s
+- [x] **Q22.6 A French number whose key is `FR`.** (S) `ident`'s
       `read_in` strips the prefix before it checks, so a number written
       without one whose old key is the letters `FR` loses its key and is
       refused for its length. Change: where the stripped reading fails,
       the whole is read, with a vector.
-- [ ] **Q22.7 `Polled::items` says what `Every` does not.** (S) Its doc
+- [x] **Q22.7 `Polled::items` says what `Every` does not.** (S) Its doc
       says the items are those the poll before had not read, each once;
       forge's `Every` hands back known items and keeps repeats. Change:
       the doc defers to the flow that made it.
-- [ ] **Q22.8 `every()` in TS shares the poll it came from.** (S) Rust's
+- [x] **Q22.8 `every()` in TS shares the poll it came from.** (S) Rust's
       `every(self)` takes the poll over and `step` is private; TS wraps
       the same `Poll`, and `step` is public, marked `@internal`, so a
       caller using both reads a mix of each other's items. Change: the
       TS poll is taken over, and `step` is private to the module.
-- [ ] **Q22.9 Copies of this batch.** (S each) Gregorian days in a month
+- [x] **Q22.9 Copies of this batch.** (S each) Gregorian days in a month
       in `redact`'s `alike.rs` and `ident`'s `text.rs` (redact depends on
       ident: one public check there); oci's `named` folds over `led()`'s
       answer only to rename its secret (`led` takes a name).
-- [ ] **Q22.10 Small things.** (S) TS redact's `elevenTest` decodes the
+- [x] **Q22.10 Small things.** (S) TS redact's `elevenTest` decodes the
       whole match before its length check (1 MB to answer no); ident's TS
       runner takes `country`, `plan` and `from` on every kind and its
       `kinded(…, () => 1)` is the default; doc lines left unwrapped in
       `feed/src/lib.rs`, `oci/src/lib.rs`, TS forge's README and
       `index.ts`, with "asked as ever" and "as it was" said as what is;
       `kvk.rs` says what the Chamber's numbers are, in the present.
-- [ ] **Q22.11 An IPv4-compatible address is refused.** (S) `ip`'s
+- [x] **Q22.11 An IPv4-compatible address is refused.** (S) `ip`'s
       `public` judges an address in `::/96` by the IPv4 address it
       carries, so `::8.8.8.8` is public. RFC 4291 deprecates the form and
       no stack routes it. Change (the owner, 2026-12-13): every address
       in `::/96` is refused, in `ip` and `egress`, in every language,
       with vectors.
 
-- [ ] **Q22.12 A mutant marked as one no test can kill.** (S) TS
+- [x] **Q22.12 A mutant marked as one no test can kill.** (S) TS
       redact's `bsn` checks a run's length before `lossy` decodes it,
       which changes no answer, so the check carries a `Stryker disable`
       line, as `crypto`'s `mldsa.ts` does; the rule allows no skip.
       Change: the 11-test reads the run's bytes as they are, so no
       decoding comes before the length, and both lines go.
-- [ ] **Q22.13 ident's Rust runner takes stray fields.** (S) It answers
+- [x] **Q22.13 ident's Rust runner takes stray fields.** (S) It answers
       a vector with a `country`, `plan` or `from` its kind does not read,
       where the TS runner refuses one. Change: each kind takes its own.
-- [ ] **Q22.14 The Gregorian calendar in TS, five times.** (S) The
+- [x] **Q22.14 The Gregorian calendar in TS, five times.** (S) The
       leap-year rule is written in `crypto/src/x509/fields.ts`,
       `http/src/date.ts`, `schedule/src/calendar.ts` and
       `statement/src/own/date.ts` beside `ident`'s `realDate`. Change: one
@@ -219,25 +219,25 @@ reader it matches does (P9.52).
 
 ## Q23 What the re-plan of 2026-12-13 found
 
-- [ ] **Q23.1 A secret in a URL's path.** (S) `redact` and `cassette`
+- [x] **Q23.1 A secret in a URL's path.** (S) `redact` and `cassette`
       hide a secret in a URL's query and headers, and not one carried in
       its path, as Slack's and Discord's webhook URLs carry theirs.
       Change: both hide a path's secret segments, with vectors in every
       language.
-- [ ] **Q23.2 A test's stray request is refused.** (S) testkit's HTTP
+- [x] **Q23.2 A test's stray request is refused.** (S) testkit's HTTP
       fake answers a request no expectation names. Change: by default it
       refuses one, and a test that wants otherwise says so.
       Decided (the owner, 2026-12-13): an arch rule holds every test
       that makes a `ScriptedHttp` or a `Replay` to end it with
       `finish()`, unless it is built with `.strays_answered()`, which
       says so; testkit's `src` keeps its no-panic rule.
-- [ ] **Q23.3 No mutant is skipped.** (M) The TS packages hold 69
+- [x] **Q23.3 No mutant is skipped.** (M) The TS packages hold 69
       `Stryker disable` lines, each calling a mutant one no test can
       kill, and `mutants.test.ts` checks each has a reason. Rust skips
       none. Change (the owner, 2026-12-13): every one goes, each mutant
       killed by a test or the code rewritten so it cannot arise, package
       by package, and `mutants.test.ts` fails on any disable.
-- [ ] **Q23.4 The rest of what testkit should hold.** (S each) Q13.9's
+- [x] **Q23.4 The rest of what testkit should hold.** (S each) Q13.9's
       named copies are gone; `twice.txt` still lists more under it: the
       cassette and redact gate, `Room`, crypto's `base64`, doctor's and
       shown's `held` and quote, workerd's start, egress's `answering` and
@@ -248,39 +248,39 @@ reader it matches does (P9.52).
       Spin examples, fastly-kv's `race` example and the hidden lines of
       pace's, token's and testkit's doc tests. Change: each goes, or its
       group's reason in `twice.txt` says why it stays.
-- [ ] **Q23.5 Every crate asks `http` whether a URL carries a login.**
+- [x] **Q23.5 Every crate asks `http` whether a URL carries a login.**
       (S) `http`'s `has_login` reads a login as both RFC 3986 and the
       WHATWG reading do, and oci, egress and feed ask it; `activitypub`'s
       `id.rs` and `webfinger.rs`, `gateway`'s `address.rs` and
       `cassette`'s `address` and `is_address` still ask the `url` crate.
       Change: each asks `http`, with vectors; cassette's recorded bytes
       unchanged, its format being frozen.
-- [ ] **Q23.6 One refusal on a line in TS.** (S) The crates share
+- [x] **Q23.6 One refusal on a line in TS.** (S) The crates share
       `lines`' `Refusal`; TS's `JsonError` and `YamlError` repeat its
       shape, and `lineOf` is listed twice in
       `packages/ts/tools/twice.txt`. Change: one class in TS `bytes`,
       beside `RefusedAt`, that xml, hls, feed, json and yaml's twins use.
-- [ ] **Q23.7 TS webhook's README says WebCrypto checks Ed25519.** (S)
+- [x] **Q23.7 TS webhook's README says WebCrypto checks Ed25519.** (S)
       Its line 164 says so; the code checks it with `crypto-rustcrypto`.
       Change: the README says what the code does.
-- [ ] **Q23.8 PHP's ID-token check takes a clock.** (S) Rust and TS
+- [x] **Q23.8 PHP's ID-token check takes a clock.** (S) Rust and TS
       webhook take the time through the Clock port; the extension's check
       takes `?DateTimeInterface $now`. Change (the owner, 2026-12-13): it
       takes a PSR-20 `ClockInterface`, as the Composer package requires
       `psr/clock`, with the stubs and tests following.
-- [ ] **Q23.9 An ID token held to its hashes.** (S) A token without
+- [x] **Q23.9 An ID token held to its hashes.** (S) A token without
       `at_hash` or `c_hash` passes where the rules name an access token or
       a code, as OIDC Core allows. Change (the owner, 2026-12-13): a rule,
       `require_hashes`, refuses one that lacks the hash of what the rules
       name, in Rust, the bridge, TS and PHP, with vectors.
-- [ ] **Q23.10 Every PHP check that reads the time takes a clock.** (S)
+- [x] **Q23.10 Every PHP check that reads the time takes a clock.** (S)
       `IdTokenRules` takes an optional PSR-20 `ClockInterface`;
       `Verifier::verify` and `OpenId::verify` take `?DateTimeInterface
       $now` where their Rust twins take a `Clock`. Change: both take
       `?ClockInterface $clock` the same way. `Signer::sign`'s instant and
       `Verified::once`'s and `Seen::insert`'s deadlines stay values, as
       in Rust.
-- [ ] **Q23.11 A calendar of its own.** (M) The one leap-year rule sits
+- [x] **Q23.11 A calendar of its own.** (M) The one leap-year rule sits
       in `lunarlight-bytes`' `calendar` and TS bytes' `calendar.ts`, so a
       binary-structure reader holds a calendar too. Change (the owner,
       2026-12-13): a new L0 component, `lunarlight-calendar`, and its twin
@@ -289,7 +289,7 @@ reader it matches does (P9.52).
       with vectors in `vectors/calendar/`, its layer row, README, size
       budget and SPEC section; ident, ical and the TS packages that ask
       bytes for a date take it from there, and bytes keeps none of it.
-- [ ] **Q23.12 A refusal on a line is counted alike.** (S) Rust's `lines`
+- [x] **Q23.12 A refusal on a line is counted alike.** (S) Rust's `lines`
       counts a refusal's line only in the start of the bytes that is text;
       TS's `RefusedOnLine` counts over all the bytes. Change: one way, held
       by a vector each reader's twins run.
@@ -298,7 +298,7 @@ reader it matches does (P9.52).
       `lower` and `upper`. Change: each that folds a protocol's ASCII
       text folds it with bytes', as Rust does; each that folds a
       language's text says why it is Unicode's.
-- [ ] **Q23.14 A secret found in a URL is known for the recording.** (M)
+- [x] **Q23.14 A secret found in a URL is known for the recording.** (M)
       A cassette takes a secret out of a request's URL, path or query,
       and records it again where the answer echoes it, as a reset token
       in a hidden field, or where an earlier answer handed the URL out,
@@ -309,38 +309,38 @@ reader it matches does (P9.52).
       `SHORTEST_FROM_URL` (8) characters or more, as a known secret of
       the whole recording: taken out of every exchange's headers and
       bodies, and refused by the leak gate; the format unchanged.
-- [ ] **Q23.15 A statement's count has one home.** (S) "A statement's
+- [x] **Q23.15 A statement's count has one home.** (S) "A statement's
       count is its own only where `total_changes()` moved" is written in
       store-d1's batch, store-durable-object's transaction and
       store-spin's SQL. Change (the owner, 2026-12-14):
       `lunarlight_store::sqlite::changed`, and every caller takes it.
-- [ ] **Q23.16 A fraction is refused in one place.** (S) The refusal of
+- [x] **Q23.16 A fraction is refused in one place.** (S) The refusal of
       a fraction where an integer was asked (its words, `Column` and
       `Said`) is written in store-sqlite, store-js's `integer()` and
       store-spin's `rows()`. Change (the owner, 2026-12-14): one
       constructor in `lunarlight_store::sqlite`, and every caller takes it.
-- [ ] **Q23.17 TS http tells a path segment's value.** (S) TS mail's
+- [x] **Q23.17 TS http tells a path segment's value.** (S) TS mail's
       Graph and Gmail check a user's path segment against `''`, `'.'`
       and `'..'` by hand; Rust takes http's `is_segment_value`. Change
       (the owner, 2026-12-14): `isSegmentValue` in TS http, held to
       Rust's by a vector, and both callers take it.
-- [ ] **Q23.18 ci reads a remote by gitconfig.** (S) `gitconfig`'s
+- [x] **Q23.18 ci reads a remote by gitconfig.** (S) `gitconfig`'s
       `Remote::read` and ci each read where a remote's URL points: ci
       reads Jenkins' `GIT_URL` into the job's repository. forge reads
       no remote, so the box is ci's. Change (the owner, 2026-12-14): ci
       takes gitconfig's and keeps none of its own; a GitLab project in a
       subgroup is its whole path, and a URL that names no repository on
       a forge gives none, so a token in it never reaches the job.
-- [ ] **Q23.19 An error and its line, in testkit.** (S) The vector
+- [x] **Q23.19 An error and its line, in testkit.** (S) The vector
       runners of line readers (ical, gitconfig, csv and others) each
       write "an error's kind, and its line where it has one". Change (the
       owner, 2026-12-14): one helper in testkit, every runner takes it.
-- [ ] **Q23.20 ical takes its weekday from calendar.** (S) ical's
+- [x] **Q23.20 ical takes its weekday from calendar.** (S) ical's
       `days.rs` counts weekdays with its own Monday-based arithmetic;
       schedule takes them from jiff in Rust and from calendar in TS.
       Change (the owner, 2026-12-14): one weekday rule in `calendar`,
       held by its vectors, and ical takes it in Rust and TS.
-- [ ] **Q23.21 Suites run together, in testkit.** (S) The Deno KV, D1
+- [x] **Q23.21 Suites run together, in testkit.** (S) The Deno KV, D1
       and Durable Objects examples each run several conformance suites
       and answer "it conforms" or the failures, written three times.
       Change (the owner, 2026-12-14): one helper in testkit, and every
