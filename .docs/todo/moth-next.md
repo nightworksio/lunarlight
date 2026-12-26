@@ -175,7 +175,7 @@ write. What is missing is refused as the application starts.
       `spa` is the engine, which knows no Moth, and `moth-spa` joins it: a
       route for each file and path, so one that hides another is refused as
       the application is built.
-- [ ] **P10.81 A browser asks its application.** (M) `client` sends and reads
+- [x] **P10.81 A browser asks its application.** (M) `client` sends and reads
       an application's own types over the `Http` port, and `egress-fetch`
       gives that port over a page's `fetch`. A `Problem` (RFC 9457) is read
       back, a session that ended is told from a refusal, a failure and being
