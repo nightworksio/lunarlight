@@ -170,6 +170,14 @@ fn a_cors_that_cannot_be_set_says_what_to_name() {
 }
 
 #[test]
+fn proxies_that_cannot_be_trusted_say_what_to_name() {
+    let error = ProxiesError::Everybody { at: 0 };
+    let problem = error.explain(REFUSED);
+    assert!(problem.todo().starts_with("Name each proxy"));
+    assert_eq!(problem.detail(), Some(error.to_string().as_str()));
+}
+
+#[test]
 fn each_refusal_explains_itself_with_its_own_sentence_as_the_detail() {
     let name = || "id".to_owned();
     for (refusal, what, means) in [

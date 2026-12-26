@@ -642,7 +642,7 @@ pub use panics::{Panicked, note_panics};
 pub use param::{Param, Parameter};
 pub use peer::Peer;
 pub use pipeline::{Limits, Stage};
-pub use proxies::TrustedProxies;
+pub use proxies::{ProxiesError, TrustedProxies};
 pub use redirect::{Destinations, Redirect, RedirectError};
 pub use refusal::Refusal;
 pub use router::RouteError;

@@ -20,6 +20,7 @@ use crate::idempotency::IdempotencyRefused;
 use crate::jobs::JobError;
 use crate::nonce::NonceUndrawn;
 use crate::panics::Panicked;
+use crate::proxies::ProxiesError;
 use crate::redirect::RedirectError;
 use crate::refusal::Refusal;
 use crate::router::RouteError;
@@ -325,6 +326,20 @@ impl Explain for Unmet {
             "Read the answer the error shows beside what was expected, and change the application or the check.",
         )
         .with_detail(self.expected())
+    }
+}
+
+/// Proxies that cannot be trusted as they are named are the application's
+/// setup to mend, found before a host serves it.
+impl Explain for ProxiesError {
+    fn explain(&self, code: Code) -> Problem {
+        Problem::new(
+            code,
+            "The proxies in front of the application cannot be trusted as they are named.",
+            "The application is not served, as every client would be taken for another.",
+            "Name each proxy that stands in front by its address or its network, and no more than those.",
+        )
+        .with_detail(&self.to_string())
     }
 }
 

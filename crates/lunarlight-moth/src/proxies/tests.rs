@@ -11,7 +11,7 @@ use crate::{App, Refusal, RequestId};
 
 /// The proxies of the tests, in `10.0.0.0/8`, which write `forwarding`.
 fn balancers(forwarding: Forwarding) -> TrustedProxies {
-    TrustedProxies::new(forwarding, ["10.0.0.0/8".parse().unwrap()])
+    TrustedProxies::new(forwarding, ["10.0.0.0/8".parse().unwrap()]).unwrap()
 }
 
 /// A `GET` of `/`, sent to where the tests listen, which arrived from
@@ -70,6 +70,36 @@ fn a_trusted_proxy_names_the_client_and_a_client_names_no_address_of_its_own() {
     let other = [("x-forwarded-for", "203.0.113.9")];
     assert_eq!(seen(&app, Some("10.0.0.1"), &other), "10.0.0.1");
     assert_eq!(seen(&app, None, &named), "nobody");
+}
+
+#[test]
+fn a_list_that_trusts_nobody_or_everybody_is_refused() {
+    let named = |ranges: &[&str]| {
+        let ranges = ranges.iter().map(|range| range.parse().unwrap());
+        TrustedProxies::new(Forwarding::Forwarded, ranges)
+    };
+    let nobody = named(&[]).unwrap_err();
+    assert_eq!(nobody, ProxiesError::Nobody);
+    assert_eq!(nobody.kind(), "nobody");
+    assert_eq!(nobody.to_string(), "no trusted proxy is named");
+    for (ranges, at) in [
+        (&["0.0.0.0/0"][..], 0),
+        (&["10.0.0.1", "::/0"], 1),
+        (&["10.0.0.1", "10.0.0.2", "::ffff:0:0/96"], 2),
+    ] {
+        let everybody = named(ranges).unwrap_err();
+        assert_eq!(everybody, ProxiesError::Everybody { at });
+        assert_eq!(everybody.kind(), "everybody");
+        let said = everybody.to_string();
+        assert!(
+            said.contains(&format!("at {at} is every address")),
+            "{said}"
+        );
+    }
+    // Half of all addresses is a range like any other.
+    for half in ["0.0.0.0/1", "128.0.0.0/1", "::ffff:0:0/97"] {
+        assert!(named(&[half]).is_ok(), "{half}");
+    }
 }
 
 #[test]

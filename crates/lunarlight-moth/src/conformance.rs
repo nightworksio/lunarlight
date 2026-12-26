@@ -116,18 +116,19 @@ where
         .methods([Method::PUT])
         .headers([HeaderName::from_static("x-note")])
         .exposed([HeaderName::from_static("x-request-id")]);
-    // Each is a range as it is written, so none is left out.
+    // Each is a range as it is written, and neither is every address, so
+    // both are trusted; the vectors hold that they are.
     let here = ["127.0.0.0/8", "::1/128"].into_iter();
     let here = here.filter_map(|range| range.parse().ok());
+    let here = TrustedProxies::new(Forwarding::Forwarded, here);
+    let app = here.into_iter().fold(App::new(()), App::trusting);
     let framed = SecurityHeaders::strict().framed_by_own_pages();
     let office = Group::new("/staff")
         .guard(staff)
         .before(before_fn(on_leave));
     let of_whom = |peer: Option<Peer>| peer.map(Peer::subject);
     let receipts = Group::new("/receipts").idempotent(Idempotent::new(once, of_whom));
-    App::new(())
-        .trusting(TrustedProxies::new(Forwarding::Forwarded, here))
-        .listening(Listening::here(PORT))
+    app.listening(Listening::here(PORT))
         .cors(cors)
         .rate_limits(limits)
         .limits(Limits::new().body(MOST_BODY))

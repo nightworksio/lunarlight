@@ -1,6 +1,9 @@
 //! The proxies an application is behind, whose word on who sent a request
 //! it takes.
 
+use std::fmt;
+use std::net::Ipv4Addr;
+
 use http::request::Parts;
 use lunarlight_http::Headers;
 use lunarlight_http::proxy::{self, Forwarding, Range};
@@ -27,7 +30,7 @@ use crate::peer::Peer;
 /// use lunarlight_http::proxy::{Forwarding, Range};
 /// use lunarlight_moth::{App, TrustedProxies};
 ///
-/// let balancers = TrustedProxies::new(Forwarding::Forwarded, ["10.0.0.0/8".parse::<Range>()?]);
+/// let balancers = TrustedProxies::new(Forwarding::Forwarded, ["10.0.0.0/8".parse::<Range>()?])?;
 /// let app = App::new(()).trusting(balancers);
 /// # Ok::<(), Box<dyn std::error::Error>>(())
 /// ```
@@ -43,11 +46,24 @@ impl TrustedProxies {
     ///
     /// The header is named and never guessed: a proxy that writes one
     /// passes on the other as its client wrote it.
-    #[must_use]
-    pub fn new(forwarding: Forwarding, ranges: impl IntoIterator<Item = Range>) -> Self {
-        Self {
-            forwarding,
-            ranges: ranges.into_iter().collect(),
+    ///
+    /// # Errors
+    ///
+    /// [`ProxiesError::Nobody`] where there is no range, and
+    /// [`ProxiesError::Everybody`] where one is every address there is: the
+    /// header would then be read to the end a client writes itself, and
+    /// every client be believed.
+    pub fn new(
+        forwarding: Forwarding,
+        ranges: impl IntoIterator<Item = Range>,
+    ) -> Result<Self, ProxiesError> {
+        let ranges: Vec<Range> = ranges.into_iter().collect();
+        if ranges.is_empty() {
+            return Err(ProxiesError::Nobody);
+        }
+        match ranges.iter().position(everybody) {
+            Some(at) => Err(ProxiesError::Everybody { at }),
+            None => Ok(Self { forwarding, ranges }),
         }
     }
 
@@ -67,6 +83,53 @@ impl TrustedProxies {
             .map(|proto| proto.eq_ignore_ascii_case("https"))
     }
 }
+
+/// Whether `range` is every address of its family. The block IPv4 is mapped
+/// into IPv6 by, `::ffff:0:0/96`, holds each IPv4 address as `0.0.0.0/0` does,
+/// so one that holds the first and the last of them holds them all.
+fn everybody(range: &Range) -> bool {
+    let ends = [Ipv4Addr::UNSPECIFIED, Ipv4Addr::BROADCAST];
+    range.prefix() == 0 || ends.iter().all(|end| range.contains((*end).into()))
+}
+
+/// Why the proxies an application is behind cannot be trusted as they are
+/// named.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+#[non_exhaustive]
+pub enum ProxiesError {
+    /// None is named, so no header would ever be read.
+    Nobody,
+    /// One range is every address of its family.
+    Everybody {
+        /// Which of them, the first being 0.
+        at: usize,
+    },
+}
+
+impl ProxiesError {
+    /// Its kind, in `snake_case`: `nobody` or `everybody`.
+    #[must_use]
+    pub const fn kind(self) -> &'static str {
+        match self {
+            Self::Nobody => "nobody",
+            Self::Everybody { .. } => "everybody",
+        }
+    }
+}
+
+impl fmt::Display for ProxiesError {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        match self {
+            Self::Nobody => f.write_str("no trusted proxy is named"),
+            Self::Everybody { at } => write!(
+                f,
+                "the trusted proxy at {at} is every address there is, so any client would be believed"
+            ),
+        }
+    }
+}
+
+impl std::error::Error for ProxiesError {}
 
 #[cfg(test)]
 mod tests;
