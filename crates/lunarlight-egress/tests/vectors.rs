@@ -5,10 +5,10 @@
 //! `CONNECT`, each held to the addresses its host was checked against or
 //! refused, and why; how long a request's connection is given to open once
 //! its name was looked up; when a request and all it is led to are given up
-//! on; where a request that carries a secret bound to
-//! hosts is sent and led; how a proxy's URL is reached, and whether who
-//! asks is told it; the pins a list writes; and the ranges refused as
-//! internal.
+//! on; which cookies each request carries through a client that keeps them;
+//! where a request that carries a secret bound to hosts is sent and led; how
+//! a proxy's URL is reached, and whether who asks is told it; the pins a list
+//! writes; and the ranges refused as internal.
 //!
 //! # The shapes
 //!
@@ -68,6 +68,17 @@
 //!   `200`. `expect` is `{ "ok": { "status", "sent" } }`, the status of the
 //!   answer and how many requests left; or `{ "error": "timed_out", "sent" }`
 //!   where the deadline passed first.
+//! - `cookies/…`: `input` is `{ "scope", "suffixes", "redirects",
+//!   "requests", "answers", "names" }`: each of `requests`, `{ "url",
+//!   "cookie" }`, a `GET` with the `Cookie` header its caller gave it or
+//!   `null` for none, sent in turn through one client that keeps cookies by
+//!   `scope`, `origin` or `host`, told the public `suffixes`, under the
+//!   standard policy following at most `redirects`; and `answers` what the
+//!   client answers in turn, `{ "set", "location" }`: each `Set-Cookie`, and
+//!   where it redirects to or `null` for a `200`. `expect` is `{ "ok": {
+//!   "sent", "held" } }`: each request that left, `{ "url", "cookie" }`, with
+//!   the one `Cookie` header it carried or `null`, and how many cookies are
+//!   held at the end.
 //! - `bound/…`: `input` is `{ "url", "value", "name", "hosts", "plain",
 //!   "in", "redirects", "moved", "names" }`: a `GET` of `url` carrying a
 //!   secret of that `value` and `name`, bound to `hosts`, or to nothing
@@ -123,7 +134,9 @@ mod runner {
     use lunarlight_egress::{
         Egress, Hosts, OneLabel, Outward, Pin, Policy, Proxy, SpecialUse, Timeout, Tunnels,
     };
-    use lunarlight_http::{Credential, Headers, Http, HttpError, Method, Request, Response};
+    use lunarlight_http::{
+        Credential, Headers, Http, HttpError, Jar, Method, Request, Response, Scope,
+    };
     use lunarlight_secret::{Bound, Secret, SecretText};
     use lunarlight_socket::{Dial, Handshake};
     use lunarlight_testkit::vectors::{Vector, error_on_line};
@@ -283,6 +296,53 @@ mod runner {
         match location {
             Some(location) => Response::new(302, Headers::received([("Location", location)]), ""),
             None => Response::new(200, Headers::new(), ""),
+        }
+    }
+
+    #[derive(Deserialize)]
+    #[serde(deny_unknown_fields)]
+    struct Browsed {
+        scope: String,
+        suffixes: Vec<String>,
+        redirects: u8,
+        requests: Vec<Asked>,
+        answers: VecDeque<Setting>,
+        names: BTreeMap<String, Answer>,
+    }
+
+    #[derive(Deserialize)]
+    #[serde(deny_unknown_fields)]
+    struct Asked {
+        url: String,
+        cookie: Option<String>,
+    }
+
+    #[derive(Deserialize)]
+    #[serde(deny_unknown_fields)]
+    struct Setting {
+        set: Vec<String>,
+        location: Option<String>,
+    }
+
+    /// A client that keeps each request it is handed, and gives each answer
+    /// in turn.
+    struct Site {
+        sent: Mutex<Vec<Request>>,
+        answers: Mutex<VecDeque<Setting>>,
+    }
+
+    impl Http for Site {
+        fn send(
+            &self,
+            request: Request,
+        ) -> impl Future<Output = Result<Response, HttpError>> + Send {
+            self.sent.lock().unwrap().push(request);
+            let given = self.answers.lock().unwrap().pop_front().unwrap();
+            let status = given.location.as_ref().map_or(200, |_| 302);
+            let location = given.location.iter().map(|to| ("Location", to.as_str()));
+            let set = given.set.iter().map(|set| ("Set-Cookie", set.as_str()));
+            let headers = Headers::received(location.chain(set));
+            ready(Ok(Response::new(status, headers, "")))
         }
     }
 
@@ -467,6 +527,51 @@ mod runner {
         } })
     }
 
+    fn cookies(given: Json) -> Json {
+        let given: Browsed = serde_json::from_value(given).unwrap();
+        let scope = [Scope::Origin, Scope::Host]
+            .into_iter()
+            .find(|scope| scope.name() == given.scope)
+            .unwrap_or_else(|| panic!("no jar keeps cookies by {:?}", given.scope));
+        let jar = Jar::new(FakeClock::default())
+            .scope(scope)
+            .public_suffixes(given.suffixes);
+        let site = Site {
+            sent: Mutex::default(),
+            answers: Mutex::new(given.answers),
+        };
+        let policy = Policy {
+            redirects: given.redirects,
+            ..Policy::STANDARD
+        };
+        let client = Egress::new(&site, resolver(given.names), policy).keeping(jar);
+        for asked in given.requests {
+            let request = Request::new(Method::Get, SecretText::plain(asked.url));
+            let request = match asked.cookie {
+                Some(cookie) => request.header("Cookie", SecretText::plain(cookie)),
+                None => request,
+            };
+            answered(client.send(request)).unwrap().unwrap();
+        }
+        let held = client.jar().len();
+        let sent = site.sent.into_inner().unwrap();
+        assert!(
+            site.answers.into_inner().unwrap().is_empty(),
+            "an answer nobody asked for"
+        );
+        let sent: Vec<Json> = sent
+            .iter()
+            .map(|request| {
+                let carried = request.headers.all("cookie");
+                let mut carried = carried.map(|held| held.expose().to_string());
+                let cookie = carried.next();
+                assert_eq!(carried.next(), None, "more than one header of cookies");
+                json!({ "url": request.url.expose().as_str(), "cookie": cookie })
+            })
+            .collect();
+        json!({ "ok": { "sent": sent, "held": held } })
+    }
+
     fn bound(given: Json) -> Json {
         let given: Carrying = serde_json::from_value(given).unwrap();
         let value = given.value.as_str();
@@ -604,6 +709,7 @@ mod runner {
             Some(("tunnel", _)) => tunnel(input),
             Some(("request", _)) => request(input),
             Some(("deadline", _)) => deadline(input),
+            Some(("cookies", _)) => cookies(input),
             Some(("bound", _)) => bound(input),
             Some(("proxy", _)) => proxy(input),
             Some(("pins", _)) => pins(input),
