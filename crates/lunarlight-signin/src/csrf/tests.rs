@@ -1,22 +1,12 @@
 use super::*;
-use crate::Sessions;
-use crate::testing::{Ports, headers, run};
+use crate::testing::{Ports, begun, headers};
 
 fn csrf() -> Csrf {
     Csrf::new(["https://notes.example", "https://admin.notes.example:8443"]).unwrap()
 }
 
 fn session(ports: &Ports) -> Session {
-    run(Sessions::new().start(
-        &ports.kv,
-        &ports.random,
-        &ports.clock,
-        &HeaderMap::new(),
-        "a",
-    ))
-    .unwrap()
-    .session()
-    .clone()
+    begun(ports, "a")
 }
 
 fn checked(

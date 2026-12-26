@@ -6,7 +6,7 @@ use lunarlight_store::Kv;
 use lunarlight_testkit::{FakeRandom, ScriptedHttp};
 
 use super::*;
-use crate::testing::{NOW, Ports, carrying, run, written};
+use crate::testing::{NOW, Ports, carrying, overtaken, run, written};
 
 pub(crate) const ISSUER: &str = "https://id.example";
 pub(crate) const TOKEN: &str = "https://id.example/token";
@@ -283,6 +283,19 @@ fn a_sign_in_is_finished_with_keys_that_are_fetched_once_and_kept() {
         }
     );
     http.finish().unwrap();
+}
+
+#[test]
+fn whoever_a_provider_signed_in_begins_no_session_that_outlives_a_reset() {
+    let ports = Ports::seeded(1);
+    let (provider, begun) = (provider(), begun(&ports, &provider()));
+    let http = granting(&id_token(begun.nonce.as_deref()));
+    let http = publishing(http);
+    let signed_in = finished_kept(&ports, &provider, &http, &coded(&begun), &kept()).unwrap();
+    // The account the application keeps for whom the provider names.
+    assert_eq!(signed_in.subject(), Some("person-1"));
+    let found = overtaken(&ports, "account-7");
+    assert_eq!(found, Err(SignInRefusal::NoSession));
 }
 
 #[test]

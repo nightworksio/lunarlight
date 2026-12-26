@@ -625,9 +625,12 @@ impl fmt::Debug for Callback {
 /// sign-in's name away from the browser.
 ///
 /// Whom the person is, as the application's account, is the application's
-/// to find from the ID token's issuer and subject, and then it begins
-/// their session with [`Sessions::start`](crate::Sessions::start), or, where
-/// an account may have a second factor, hands them to
+/// to find from the ID token's issuer and subject. It hands the account to
+/// [`Sessions::proving`](crate::Sessions::proving), whose
+/// [`held`](crate::Proving::held) says that the provider vouched for them,
+/// and begins their session with
+/// [`Sessions::start`](crate::Sessions::start), or, where an account may have
+/// a second factor, hands them to
 /// [`SecondFactor::begin`](crate::SecondFactor::begin). Its
 /// `Debug` shows the ID token's issuer and nothing of whom.
 #[derive(Clone)]

@@ -4,12 +4,13 @@ use lunarlight_store::{Kv, Pair, Stamped, StoreError, Versionstamp};
 use lunarlight_testkit::{FakeKv, FakeRandom};
 
 use super::*;
-use crate::testing::{NOW, Ports, carrying, headers, run, written};
+use crate::testing::{Between, NOW, Ports, carrying, headers, proven, run, written};
 
 mod ended;
 
 fn started(ports: &Ports, sessions: &Sessions, before: &HeaderMap, subject: &str) -> Started {
-    run(sessions.start(&ports.kv, &ports.random, &ports.clock, before, subject)).unwrap()
+    let proven = proven(ports, sessions, subject);
+    run(sessions.start(&ports.kv, &ports.random, &ports.clock, before, &proven)).unwrap()
 }
 
 fn loaded(
@@ -210,14 +211,7 @@ fn a_session_is_written_as_used_at_most_once_a_minute() {
     assert_ne!(stamp(), first);
     // A session idle for less than two minutes is written at half of it.
     let short = Sessions::new().idle(Duration::from_secs(40));
-    let started = run(short.start(
-        &ports.kv,
-        &ports.random,
-        &ports.clock,
-        &HeaderMap::new(),
-        "a",
-    ))
-    .unwrap();
+    let started = self::started(&ports, &short, &HeaderMap::new(), "a");
     let browser = carrying(started.cookie());
     ports.later(19);
     assert_eq!(
@@ -323,15 +317,16 @@ fn no_session_is_begun_for_nobody_or_without_random_bytes() {
     let sessions = Sessions::new();
     let none = HeaderMap::new();
     assert_eq!(
-        run(sessions.start(&ports.kv, &ports.random, &ports.clock, &none, "")).unwrap_err(),
+        run(sessions.proving(&ports.kv, "")).unwrap_err(),
         SignInRefusal::Setting {
             what: "session's subject"
         }
     );
+    let proven = proven(&ports, &sessions, "a");
     for drawn in [0, 32] {
         let random = FakeRandom::of(vec![7; drawn]);
         assert_eq!(
-            run(sessions.start(&ports.kv, &random, &ports.clock, &none, "a")).unwrap_err(),
+            run(sessions.start(&ports.kv, &random, &ports.clock, &none, &proven)).unwrap_err(),
             SignInRefusal::Unrandom
         );
     }

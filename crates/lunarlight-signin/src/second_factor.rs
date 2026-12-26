@@ -39,6 +39,7 @@ use crate::notice::Notice;
 use crate::outbox::Outbox;
 #[cfg(feature = "passkey")]
 use crate::passkey::PasskeySignedIn;
+use crate::proven::Proven;
 use crate::refused::{SignInRefusal, stored};
 use crate::session::{FRESH, Session, Sessions, Started};
 
@@ -253,7 +254,7 @@ impl SecondFactor {
         }
     }
 
-    /// What follows for `subject`, whose first factor just held: a session
+    /// What follows for `proven`, whose first factor just held: a session
     /// begun, as [`Sessions::start`] begins one, where the account has no
     /// second factor, and a half sign-in where it has one.
     ///
@@ -267,7 +268,7 @@ impl SecondFactor {
         &self,
         ports: &FactorPorts<'_, A, K, S, R, C>,
         headers: &HeaderMap,
-        subject: &str,
+        proven: &Proven,
     ) -> Result<SignInStep, SignInRefusal>
     where
         A: ?Sized,
@@ -277,27 +278,24 @@ impl SecondFactor {
         C: Clock + ?Sized,
     {
         let (kv, random, clock) = (ports.kv, ports.random, ports.clock);
-        if self.sessions.factor(kv, subject).await?.is_none() {
-            let started = self.waive(ports, headers, subject).await?;
+        if self.sessions.factor(kv, proven.subject()).await?.is_none() {
+            let started = self.waive(ports, headers, proven).await?;
             return Ok(SignInStep::SignedIn(Box::new(started)));
         }
-        let epoch = self.sessions.under(kv, subject).await?.to_string();
+        let epoch = proven.epoch().to_string();
         let members = vec![
-            (SUBJECT, New::String(subject)),
+            (SUBJECT, New::String(proven.subject())),
             (EPOCH, New::Number(&epoch)),
         ];
         let cookie = self.half.begin(kv, random, clock, members, None).await?;
         Ok(SignInStep::Half(HalfSignedIn { cookie }))
     }
 
-    /// What follows for `subject`, whose passkey just signed them in as
-    /// `signed_in` says: a session begun where the passkey's authenticator
+    /// What follows for whoever just signed in by a passkey, as `signed_in`
+    /// says: a session begun where the passkey's authenticator
     /// checked the person, by a fingerprint or a PIN, as that is two factors
     /// in one (NIST SP 800-63B, section 3.1.7), and what
     /// [`begin`](Self::begin) answers where it did not.
-    ///
-    /// `subject` is the account the application keeps the passkey's record
-    /// with.
     ///
     /// # Errors
     ///
@@ -307,7 +305,6 @@ impl SecondFactor {
         &self,
         ports: &FactorPorts<'_, A, K, S, R, C>,
         headers: &HeaderMap,
-        subject: &str,
         signed_in: &PasskeySignedIn,
     ) -> Result<SignInStep, SignInRefusal>
     where
@@ -317,14 +314,15 @@ impl SecondFactor {
         R: Random + ?Sized,
         C: Clock + ?Sized,
     {
+        let proven = signed_in.proven();
         if !signed_in.authenticated().user_verified() {
-            return self.begin(ports, headers, subject).await;
+            return self.begin(ports, headers, proven).await;
         }
-        let started = self.waive(ports, headers, subject).await?;
+        let started = self.waive(ports, headers, proven).await?;
         Ok(SignInStep::SignedIn(Box::new(started)))
     }
 
-    /// `subject` signed in and asked for no code, whether they have a second
+    /// `proven` signed in and asked for no code, whether they have a second
     /// factor or not: for a sign-in that was of two factors elsewhere, as at
     /// a company's sign-in server that asked for its own.
     ///
@@ -339,7 +337,7 @@ impl SecondFactor {
         &self,
         ports: &FactorPorts<'_, A, K, S, R, C>,
         headers: &HeaderMap,
-        subject: &str,
+        proven: &Proven,
     ) -> Result<Started, SignInRefusal>
     where
         A: ?Sized,
@@ -349,7 +347,7 @@ impl SecondFactor {
         C: Clock + ?Sized,
     {
         self.sessions
-            .start_proven(ports.kv, ports.random, ports.clock, headers, subject)
+            .start_proven(ports.kv, ports.random, ports.clock, headers, proven)
             .await
     }
 
@@ -372,8 +370,8 @@ impl SecondFactor {
         K: Kv + ?Sized,
         C: Clock + ?Sized,
     {
-        let (_, subject, _) = self.half_of(kv, clock, headers).await?;
-        Ok(subject)
+        let (_, proven) = self.half_of(kv, clock, headers).await?;
+        Ok(proven.subject().to_owned())
     }
 
     /// The half sign-in the request's `headers` name confirmed by `code`,
@@ -680,18 +678,19 @@ impl SecondFactor {
         C: Clock + ?Sized,
     {
         let (kv, random, clock) = (ports.kv, ports.random, ports.clock);
-        let (half, subject, epoch) = self.half_of(kv, clock, headers).await?;
+        let (half, proven) = self.half_of(kv, clock, headers).await?;
+        let subject = proven.subject();
         let limit = match given {
             Given::Code(_) => &self.codes,
             Given::Recovery(_) => &self.recoveries,
         };
-        let counted = by_subject(&subject);
+        let counted = by_subject(subject);
         limited::held(kv, clock, &self.limits, &[(limit, counted.as_str())]).await?;
         let told = match given {
             Given::Code(_) => None,
-            Given::Recovery(_) => reached(ports.contacts, &subject).await?,
+            Given::Recovery(_) => reached(ports.contacts, subject).await?,
         };
-        let recovery_left = self.spend(ports, &subject, given).await?;
+        let recovery_left = self.spend(ports, subject, given).await?;
         tell(ports.outbox, told, |address| Notice::RecoveryUsed {
             address,
         });
@@ -700,7 +699,7 @@ impl SecondFactor {
         // code was judged ends this session as it ends the half sign-in.
         let started = self
             .sessions
-            .start_under(kv, random, clock, headers, (&subject, epoch))
+            .start_proven(kv, random, clock, headers, &proven)
             .await?;
         Ok(FactorHeld {
             started,
@@ -786,15 +785,15 @@ impl SecondFactor {
         Ok(true)
     }
 
-    /// The half sign-in the request's `headers` name, held, whose it is,
-    /// and the number its subject's sessions are begun under, which is the
-    /// one it was begun under.
+    /// The half sign-in the request's `headers` name, held, and who proved
+    /// their first factor in it, under the number their sessions are begun
+    /// under still.
     async fn half_of<K, C>(
         &self,
         kv: &K,
         clock: &C,
         headers: &HeaderMap,
-    ) -> Result<(Held, String, i64), SignInRefusal>
+    ) -> Result<(Held, Proven), SignInRefusal>
     where
         K: Kv + ?Sized,
         C: Clock + ?Sized,
@@ -805,7 +804,7 @@ impl SecondFactor {
         let (subject, epoch) = read.ok_or(SignInRefusal::NoFlow)?;
         // The password that held may be the one a reset has replaced.
         if self.sessions.under(kv, &subject).await? == epoch {
-            Ok((half, subject, epoch))
+            Ok((half, Proven::new(subject, epoch)))
         } else {
             Err(SignInRefusal::NoFlow)
         }

@@ -408,10 +408,13 @@ mod worker {
         Param(subject): Param<Subject>,
     ) -> Result<Response, Refusal> {
         let (kv, headers) = (&*notes.kv, http::HeaderMap::new());
+        let proving = notes.sessions.proving(kv, &subject).await;
+        // Whatever proves who they are is asked for here.
+        let proven = proving.map_err(AuthRefusal::from)?.held();
         let random = SystemRandom;
         let started = notes
             .sessions
-            .start(kv, &random, &SystemClock, &headers, &subject)
+            .start(kv, &random, &SystemClock, &headers, &proven)
             .await
             .map_err(AuthRefusal::from)?;
         let mut response = Response::new(subject.into_bytes());

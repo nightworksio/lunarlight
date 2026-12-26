@@ -5,7 +5,8 @@ use lunarlight_secret::Secret;
 use lunarlight_token::{Hash, Totp};
 
 use super::*;
-use crate::{FactorPorts, SecondFactor, Sessions, SignInStep};
+use crate::testing::loaded;
+use crate::{FactorPorts, SecondFactor, SignInStep};
 
 /// The first key of RFC 8032 (section 7.1), as an authenticator's: its
 /// seed, and its public half.
@@ -61,18 +62,19 @@ fn verified() -> String {
     ])
 }
 
-/// The sign-in `response` is, by the passkey `record`.
+/// The sign-in to [`ADA`] that `response` is, by the passkey `record`.
 fn by_passkey(ports: &Ports, record: &CredentialRecord, response: &str) -> PasskeySignedIn {
     let passkeys = passkeys();
     let random = drawing(AUTHENTICATION_CHALLENGE);
     let asked = run(passkeys.begin_authentication(&ports.kv, &random, &ports.clock, &[])).unwrap();
+    let proving = run(Sessions::new().proving(&*ports.kv, ADA)).unwrap();
     run(passkeys.finish_authentication(
         &ports.kv,
         &RustCrypto::verifying(),
         &ports.clock,
         &carrying(asked.cookie()),
         &Passkeys::answer(response.as_bytes()).unwrap(),
-        record,
+        (proving, record),
     ))
     .unwrap()
 }
@@ -101,7 +103,7 @@ fn a_passkey_that_verified_the_person_asks_for_no_code_and_another_does() {
     };
     let none = HeaderMap::new();
     let begun = |signed_in: &PasskeySignedIn| {
-        let begun = factor.begin_with_passkey(&with, &none, ADA, signed_in);
+        let begun = factor.begin_with_passkey(&with, &none, signed_in);
         run(begun).unwrap()
     };
     // With no second factor either signs in.
@@ -119,4 +121,19 @@ fn a_passkey_that_verified_the_person_asks_for_no_code_and_another_does() {
         panic!("the passkey was two factors");
     };
     assert_eq!(started.session().subject(), ADA);
+
+    // Each was judged before the account's sessions were all ended, and what
+    // it begins after is ended with them.
+    run(Sessions::new().end_all(&*ports.kv, &ports.clock, ADA)).unwrap();
+    let SignInStep::SignedIn(started) = begun(&whole) else {
+        panic!("the passkey was two factors");
+    };
+    let found = loaded(&ports, &carrying(started.cookie()));
+    assert_eq!(found, Err(SignInRefusal::NoSession));
+    let SignInStep::Half(half) = begun(&plain) else {
+        panic!("the account has a second factor");
+    };
+    let browser = carrying(half.cookie());
+    let waiting = factor.waiting(&*ports.kv, &ports.clock, &browser);
+    assert_eq!(run(waiting), Err(SignInRefusal::NoFlow));
 }

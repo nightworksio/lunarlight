@@ -4,7 +4,7 @@ use lunarlight_testkit::FakeRandom;
 use super::*;
 use crate::account::Unkept;
 use crate::testing::{
-    Counting, Crowded, NOW, Ports, Reached, Recorded, headers, keys, run, session,
+    Counting, Crowded, NOW, Ports, Reached, Recorded, begun, headers, keys, run, session,
 };
 
 /// The account most tests make keys for.
@@ -213,12 +213,10 @@ fn a_key_ends_as_its_time_is_up() {
 fn a_key_ends_with_its_holder_s_sessions_unless_the_application_says() {
     let held = Ports::seeded(1);
     let access = access_keys();
-    let (sessions, none) = (Sessions::new(), HeaderMap::new());
     let old = made(&access, &held, &ada(), &reading()).unwrap();
-    run(sessions.end_all(&*held.kv, &held.clock, ADA)).unwrap();
+    run(Sessions::new().end_all(&*held.kv, &held.clock, ADA)).unwrap();
     // One of a session begun since stands, though the second is the same.
-    let begun = sessions.start(&*held.kv, &held.random, &held.clock, &none, ADA);
-    let again = Maker::signed_in(run(begun).unwrap().session(), ["notes:read"]);
+    let again = Maker::signed_in(&begun(&held, ADA), ["notes:read"]);
     let new = made(&access, &held, &again, &reading()).unwrap();
     // One made late, in a session found before they were ended or by a key
     // that was, is ended as what made it is.

@@ -63,7 +63,7 @@ impl TestSession {
     ///
     /// # Errors
     ///
-    /// As [`Sessions::start`].
+    /// As [`Sessions::proving`] and [`Sessions::start`].
     pub async fn start<K, R, C>(
         sessions: &Sessions,
         kv: &K,
@@ -77,7 +77,8 @@ impl TestSession {
         C: Clock + ?Sized,
     {
         let browser = HeaderMap::new();
-        let started = sessions.start(kv, random, clock, &browser, subject).await?;
+        let proven = sessions.proving(kv, subject).await?.held();
+        let started = sessions.start(kv, random, clock, &browser, &proven).await?;
         Ok(Self(started))
     }
 

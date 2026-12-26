@@ -63,6 +63,8 @@ struct Book {
     unread: AtomicBool,
     /// Whether a write fails.
     unwritten: AtomicBool,
+    /// Whether a write is made and its answer lost.
+    unanswered: AtomicBool,
     /// How many hashes were kept in place of another.
     keeps: AtomicUsize,
 }
@@ -115,7 +117,11 @@ impl Book {
         if self.unwritten.load(SeqCst) {
             return Err(Unkept);
         }
-        Ok(write(&mut self.accounts.lock().unwrap()))
+        let written = write(&mut self.accounts.lock().unwrap());
+        if self.unanswered.load(SeqCst) {
+            return Err(Unkept);
+        }
+        Ok(written)
     }
 }
 
@@ -178,20 +184,59 @@ impl Accounts for Book {
     }
 }
 
-/// The accounts of a [`Book`], in which a password is reset to
-/// [`RESET`] while another request is judged: just before a hash is kept.
-struct Overtaken<'b>(&'b Book);
-
-/// The password a reset set while another request was judged.
+/// The password a reset sets while another request is judged.
 const RESET: &str = "the owner's new one";
 
-impl Accounts for Overtaken<'_> {
+/// The accounts of a [`Book`], beside which another request does something
+/// at one moment of a password's work.
+struct Beside<'t> {
+    book: &'t Book,
+    /// How many reads by an address there are up to that moment.
+    reads: AtomicUsize,
+    /// How many hashes kept there are up to it.
+    keeps: AtomicUsize,
+    happens: &'t (dyn Fn() + Sync),
+}
+
+impl<'t> Beside<'t> {
+    /// `happens` just after the accounts of `book` were read by an address
+    /// `reads` times.
+    fn reading(book: &'t Book, reads: usize, happens: &'t (dyn Fn() + Sync)) -> Self {
+        let (reads, keeps) = (AtomicUsize::new(reads), AtomicUsize::new(0));
+        Self {
+            book,
+            reads,
+            keeps,
+            happens,
+        }
+    }
+
+    /// `happens` just before a hash is kept in `book` the first time.
+    fn keeping(book: &'t Book, happens: &'t (dyn Fn() + Sync)) -> Self {
+        let keeps = AtomicUsize::new(1);
+        Self {
+            keeps,
+            ..Self::reading(book, 0, happens)
+        }
+    }
+
+    /// One of what `left` counts done, which it happens beside the last of.
+    fn counted(&self, left: &AtomicUsize) {
+        if left.fetch_sub(1, SeqCst) == 1 {
+            (self.happens)();
+        }
+    }
+}
+
+impl Accounts for Beside<'_> {
     fn find(&self, address: &str) -> impl Future<Output = Result<Option<Account>, Unkept>> + Send {
-        self.0.find(address)
+        let found = self.book.find(address);
+        self.counted(&self.reads);
+        found
     }
 
     fn of(&self, subject: &str) -> impl Future<Output = Result<Option<Account>, Unkept>> + Send {
-        self.0.of(subject)
+        self.book.of(subject)
     }
 
     fn add(
@@ -199,7 +244,7 @@ impl Accounts for Overtaken<'_> {
         address: &str,
         hash: &Secret<String>,
     ) -> impl Future<Output = Result<Option<String>, Unkept>> + Send {
-        self.0.add(address, hash)
+        self.book.add(address, hash)
     }
 
     fn keep(
@@ -207,14 +252,12 @@ impl Accounts for Overtaken<'_> {
         subject: &str,
         new: NewHash<'_>,
     ) -> impl Future<Output = Result<bool, Unkept>> + Send {
-        self.0.change(subject, |account| {
-            account.hash = Some(hashed(CHEAP, RESET));
-        });
-        self.0.keep(subject, new)
+        self.counted(&self.keeps);
+        self.book.keep(subject, new)
     }
 
     fn verify(&self, subject: &str) -> impl Future<Output = Result<(), Unkept>> + Send {
-        self.0.verify(subject)
+        self.book.verify(subject)
     }
 }
 
@@ -324,8 +367,9 @@ fn a_password_reset_while_another_request_is_judged_is_the_one_that_is_kept() {
         let hash = PasswordHash::read(account.hash.as_ref().unwrap().expose()).unwrap();
         hash.verifies(&secret(RESET))
     };
-    let overtaken = Overtaken(&book);
-    let with = ports(&overtaken, &held);
+    let reset = || book.change("u0", |account| account.hash = Some(hashed(CHEAP, RESET)));
+    let changing = Beside::keeping(&book, &reset);
+    let with = ports(&changing, &held);
     let (passwords, current) = (passwords(), secret(GOOD));
     let theirs = secret("an attacker's own");
     // Whoever knew the old password changes nothing by it any more.
@@ -342,13 +386,16 @@ fn a_password_reset_while_another_request_is_judged_is_the_one_that_is_kept() {
     // Nor does a link that was asked for under it.
     book.change("u0", |account| account.hash = Some(hashed(CHEAP, GOOD)));
     let token = links::forgotten(&passwords, &book, &held, ADA).unwrap();
+    let resetting = Beside::keeping(&book, &reset);
+    let with = ports(&resetting, &held);
     let set = run(passwords.reset(&with, &told, &sessions, &token, &theirs));
     assert_eq!(set, Err(SignInRefusal::NoToken));
     assert!(kept());
     assert_eq!(told.sent(), Vec::<Notice>::new(), "nothing was changed");
     // Nor does the hash a sign-in makes again of the old one.
     book.change("u0", |account| account.hash = Some(hashed(OLDER, GOOD)));
-    let none = HeaderMap::new();
+    let (signing_in, none) = (Beside::keeping(&book, &reset), HeaderMap::new());
+    let with = ports(&signing_in, &held);
     assert!(run(passwords.sign_in(&with, &sessions, &none, ADA, &current)).is_ok());
     assert!(kept());
 }

@@ -48,7 +48,7 @@ nothing prints one.
 - **Sessions ended at once.** The store keeps an epoch for each subject
   under the subject's SHA-256: a number, 0 where none is kept, and the
   second its sessions were last all ended. A session is begun under the
-  number read before it is written, keeps it when it is rotated, and is
+  number read before its subject was judged, keeps it when it is rotated, and is
   found only where it equals the subject's, so every request that
   carries a session reads the epoch beside it. `end_all` moves the
   number on by one, written only over what it read and read again up to
@@ -102,6 +102,17 @@ nothing prints one.
   session and the current password, counted against the account alike.
   Once the new one is kept, every other session of the account is ended
   and this one begun again under a new id.
+- **Whom a session is begun for.** `Sessions::proving` reads a subject's
+  epoch and answers a `Proving`, before anything of them is judged; what is
+  judged is read after it. Once it held it is a `Proven`, for which alone
+  `Sessions::start`, `SecondFactor::begin` and `waive` begin anything, under
+  the epoch it holds. So sessions ended between the two end that one as well,
+  a password reset's among them.
+- **Who answers a `Proven`.** A password is judged as the account has it
+  after the epoch was read, whoever the address is of. A link is judged, and
+  its epoch read, by one read. A passkey's sign-in takes the `Proving` of the
+  account its record is kept with. For a provider's, and for a sign-up, the
+  application says that it held.
 - **A password kept.** A hash is written only in place of the one that was
   judged, in one step of the application's accounts, so nothing judged under
   an old password undoes a reset that was kept meanwhile. A change is then
@@ -274,8 +285,8 @@ nothing prints one.
 - **A half sign-in.** It is no session: a record of its own, whose it is
   and the epoch it was begun under, under a random token the cookie
   `__Host-second-factor` names, for five minutes unless the application
-  says. It answers whose it is, and a code. One begun under an epoch that
-  its subject's sessions were ended at is `no_flow`.
+  says. It answers whose it is, and a code. It is of the epoch its first
+  factor was judged under, and is `no_flow` once that was moved on.
 - **A half sign-in answered.** A code that holds takes it, and a session is
   begun as every sign-in begins one, ending the one the browser carried
   until then. It is begun under the half sign-in's epoch, so sessions ended

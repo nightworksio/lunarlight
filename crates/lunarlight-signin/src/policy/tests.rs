@@ -1,6 +1,6 @@
 use super::*;
-use crate::session::{Session, Sessions};
-use crate::testing::{Ports, run};
+use crate::session::Session;
+use crate::testing::{Ports, begun};
 
 /// A note, as the application keeps one.
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -76,12 +76,7 @@ const SHOWN: Note = Note {
 
 /// A session of `subject`, as a sign-in begins one.
 fn session(subject: &str) -> Session {
-    let ports = Ports::seeded(1);
-    let none = http::HeaderMap::new();
-    run(Sessions::new().start(&*ports.kv, &ports.random, &ports.clock, &none, subject))
-        .unwrap()
-        .session()
-        .clone()
+    begun(&Ports::seeded(1), subject)
 }
 
 /// The refusal of a thing denied.

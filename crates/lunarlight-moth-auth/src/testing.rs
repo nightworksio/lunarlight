@@ -62,7 +62,8 @@ impl Ports {
     /// carried none.
     pub(crate) fn started(&self, sessions: &Sessions, subject: &str) -> Started {
         let browser = HeaderMap::new();
-        let started = sessions.start(&*self.kv, &self.random, &self.clock, &browser, subject);
+        let proven = run(sessions.proving(&*self.kv, subject)).unwrap().held();
+        let started = sessions.start(&*self.kv, &self.random, &self.clock, &browser, &proven);
         run(started).unwrap()
     }
 

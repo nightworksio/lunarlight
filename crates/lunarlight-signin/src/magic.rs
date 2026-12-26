@@ -70,6 +70,7 @@ use crate::kept::{self, Place};
 use crate::limited;
 use crate::notice::Notice;
 use crate::outbox::Outbox;
+use crate::proven::{Proven, Proving};
 use crate::refused::{SignInRefusal, stored};
 use crate::session::{Sessions, Started};
 
@@ -378,11 +379,11 @@ impl MagicLinks {
         R: ?Sized,
         C: Clock + ?Sized,
     {
-        let (claims, subject) = self.read(ports, sessions, followed).await?;
+        let (claims, proving) = self.read(ports, sessions, followed).await?;
         let key = self.spent.of_hash(claims.spend().hash());
         match kept::read(ports.kv, &key).await? {
             Some(_) => Err(unread(Kind::AlreadyUsed)),
-            None => Ok(subject),
+            None => Ok(proving.subject().to_owned()),
         }
     }
 
@@ -430,13 +431,13 @@ impl MagicLinks {
         R: Random + ?Sized,
         C: Clock + ?Sized,
     {
-        let (key, subject) = self.spend(ports, sessions, followed).await?;
+        let (key, proven) = self.spend(ports, sessions, followed).await?;
         let started = sessions.start(
             ports.kv,
             ports.random,
             ports.clock,
             &followed.headers,
-            &subject,
+            &proven,
         );
         match started.await {
             Ok(started) => Ok(started),
@@ -449,9 +450,9 @@ impl MagicLinks {
         }
     }
 
-    /// Whom the link `followed` carries signs in, as its subject, the link
-    /// spent and no session begun: for an application whose accounts may
-    /// have a second factor, which hands the subject to
+    /// Whom the link `followed` carries signs in, the link spent and no
+    /// session begun: for an application whose accounts may have a second
+    /// factor, which hands what is answered to
     /// [`SecondFactor::begin`](crate::SecondFactor::begin).
     ///
     /// The link is spent whatever comes after it, so one whose half sign-in
@@ -465,7 +466,7 @@ impl MagicLinks {
         ports: &LinkPorts<'_, A, K, S, R, C>,
         sessions: &Sessions,
         followed: &Followed,
-    ) -> Result<String, SignInRefusal>
+    ) -> Result<Proven, SignInRefusal>
     where
         A: ?Sized,
         K: Kv + ?Sized,
@@ -473,19 +474,19 @@ impl MagicLinks {
         R: ?Sized,
         C: Clock + ?Sized,
     {
-        let (_, subject) = self.spend(ports, sessions, followed).await?;
-        Ok(subject)
+        let (_, proven) = self.spend(ports, sessions, followed).await?;
+        Ok(proven)
     }
 
     /// The link `followed` carries, spent: the key it is kept as spent by,
-    /// and the subject it signs in. Of requests that carry one link, one is
+    /// and whom it signs in. Of requests that carry one link, one is
     /// answered.
     async fn spend<A, K, S, R, C>(
         &self,
         ports: &LinkPorts<'_, A, K, S, R, C>,
         sessions: &Sessions,
         followed: &Followed,
-    ) -> Result<(Vec<String>, String), SignInRefusal>
+    ) -> Result<(Vec<String>, Proven), SignInRefusal>
     where
         A: ?Sized,
         K: Kv + ?Sized,
@@ -493,23 +494,25 @@ impl MagicLinks {
         R: ?Sized,
         C: Clock + ?Sized,
     {
-        let (claims, subject) = self.read(ports, sessions, followed).await?;
+        let (claims, proving) = self.read(ports, sessions, followed).await?;
         let key = self.spent.of_hash(claims.spend().hash());
         let until = whole_second(claims.spend().until()).to_string();
         let written = ports.kv.set_if(&key, until.into_bytes(), None).await;
         let first = written.map_err(|error| stored(&error))?.is_some();
         claims.once(first).map_err(|error| unread(error.reason()))?;
-        Ok((key, subject))
+        Ok((key, proving.held()))
     }
 
-    /// What the token `followed` carries claims, and the subject it signs
-    /// in, where it is a link of this application's that stands.
+    /// What the token `followed` carries claims, and the subject it would
+    /// sign in, where it is a link of this application's that stands. Whether
+    /// it does is judged by one read of the subject's sessions, whose number
+    /// goes along: sessions ended after it end the one the link begins.
     async fn read<A, K, S, R, C>(
         &self,
         ports: &LinkPorts<'_, A, K, S, R, C>,
         sessions: &Sessions,
         followed: &Followed,
-    ) -> Result<(Claims, String), SignInRefusal>
+    ) -> Result<(Claims, Proving), SignInRefusal>
     where
         A: ?Sized,
         K: Kv + ?Sized,
@@ -527,13 +530,14 @@ impl MagicLinks {
         let nobody = SignInRefusal::Link {
             reason: Unusable::Nobody,
         };
-        let subject = claims.subject().ok_or(nobody)?.to_owned();
+        let subject = claims.subject().ok_or(nobody)?;
+        let proving = sessions.proving(ports.kv, subject).await?;
         let issued = whole_second(claims.issued());
-        match sessions.ended(ports.kv, &subject).await? {
+        match proving.ended() {
             Some(ended) if issued <= ended => Err(SignInRefusal::Link {
                 reason: Unusable::Ended,
             }),
-            _ => Ok((claims, subject)),
+            _ => Ok((claims, proving)),
         }
     }
 

@@ -23,9 +23,12 @@
 //! let (kv, clock, random) = (FakeKv::default(), FakeClock::default(), FakeRandom::seeded(7));
 //! let sessions = Sessions::new();
 //!
-//! // Whoever just signed in has a session begun, and the answer sets its cookie.
-//! let nobody = HeaderMap::new();
-//! let started = answered(sessions.start(&kv, &random, &clock, &nobody, "account-7"))??;
+//! // Whoever is about to sign in is named before anything of them is judged.
+//! let proving = answered(sessions.proving(&kv, "account-7"))??;
+//!
+//! // Once it held they have a session begun, and the answer sets its cookie.
+//! let (nobody, proven) = (HeaderMap::new(), proving.held());
+//! let started = answered(sessions.start(&kv, &random, &clock, &nobody, &proven))??;
 //! let mut response = Response::new(());
 //! started.set(&mut response)?;
 //!
@@ -180,12 +183,25 @@
 //!   answer to the post sends the browser on to an address with no token
 //!   in it.
 //!
+//! # Who proved who they are
+//!
+//! A session is begun for a [`Proven`] and for nobody else: a subject whose
+//! sessions' number was read before anything of them was judged. A password
+//! reset moves that number on. So a session begun for what was judged under
+//! the old password is ended by the reset, however late it is begun.
+//!
+//! [`Passwords::prove`], [`MagicLinks::prove`] and
+//! [`Passkeys::finish_authentication`] each answer one. For a person a
+//! provider signed in, and for whoever just made their account, the
+//! application asks [`Sessions::proving`] for a [`Proving`] and says with
+//! [`Proving::held`] that what was asked of them held.
+//!
 //! # A second factor
 //!
-//! [`Passwords::prove`] and [`MagicLinks::prove`] say whose a password or a
-//! link is and sign nobody in. [`SecondFactor::begin`] takes it from there:
-//! it begins a session where the account has no second factor, and a half
-//! sign-in where it has one, which [`SecondFactor::answer`] or
+//! [`Passwords::prove`] and [`MagicLinks::prove`] say who proved who they are
+//! by a password or a link and sign nobody in. [`SecondFactor::begin`] takes
+//! it from there: it begins a session where the account has no second factor,
+//! and a half sign-in where it has one, which [`SecondFactor::answer`] or
 //! [`SecondFactor::recover`] turns into a session under an id drawn then.
 //!
 //! A passkey stands beside it and asks for none of it. One whose
@@ -292,6 +308,7 @@ mod password;
 mod policy;
 #[cfg(feature = "problem")]
 mod problem;
+mod proven;
 #[cfg(feature = "oauth")]
 mod provider;
 mod refused;
@@ -325,6 +342,7 @@ pub use passkey::{
 #[cfg(feature = "password")]
 pub use password::{PasswordPorts, Passwords, RESET_LASTS, VERIFY_LASTS};
 pub use policy::{Allowed, Policy, Ruling};
+pub use proven::{Proven, Proving};
 #[cfg(feature = "oauth")]
 pub use provider::{Callback, Provider, Redirect, SIGN_IN_COOKIE, SignedIn};
 pub use refused::SignInRefusal;

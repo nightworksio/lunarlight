@@ -526,10 +526,42 @@ fn a_reset_that_set_no_password_ended_the_sessions_all_the_same() {
         loaded(&held, &carrying(begun.cookie())),
         Err(SignInRefusal::NoSession)
     );
+    // Ended before the password was to be kept, and after: whether it was is
+    // not known.
     assert_eq!(
         epoch(&held, "u0"),
-        Some(format!(r#"{{"epoch":1,"ended":{NOW}}}"#))
+        Some(format!(r#"{{"epoch":2,"ended":{NOW}}}"#))
     );
+}
+
+/// The accounts kept the new password and their answer was lost, while
+/// somebody signed in with the old one: they are out all the same.
+#[test]
+fn a_reset_whose_answer_was_lost_leaves_no_session_of_the_old_password() {
+    let (book, held) = fresh();
+    registered(&book, &held, ADA, GOOD);
+    let token = forgotten(&passwords(), &book, &held, ADA).unwrap();
+    let begun = Mutex::new(HeaderMap::new());
+    let signs_in = || {
+        let started = signed_in(&passwords(), &book, &held, ADA, GOOD).unwrap();
+        *begun.lock().unwrap() = carrying(started.cookie());
+    };
+    let beside = Beside::keeping(&book, &signs_in);
+    book.unanswered.store(true, SeqCst);
+    let set = run(passwords().reset(
+        &ports(&beside, &held),
+        &Recorded::new(),
+        &Sessions::new(),
+        &token,
+        &secret("a new password"),
+    ));
+    assert_eq!(set, Err(SignInRefusal::Accounts));
+    book.unanswered.store(false, SeqCst);
+    assert_eq!(
+        loaded(&held, &begun.lock().unwrap()),
+        Err(SignInRefusal::NoSession)
+    );
+    assert!(signed_in(&passwords(), &book, &held, ADA, "a new password").is_ok());
 }
 
 #[test]

@@ -4,8 +4,9 @@ use lunarlight_store::Kv;
 use lunarlight_testkit::FakeRandom;
 
 use super::*;
+use crate::Sessions;
 use crate::account::Unkept;
-use crate::testing::{Ports, Reached, Recorded, carrying, headers, run, written};
+use crate::testing::{Ports, Reached, Recorded, carrying, headers, overtaken, run, written};
 
 mod adding;
 mod factor;
@@ -139,13 +140,14 @@ fn signed_in(
 ) -> Result<PasskeySignedIn, SignInRefusal> {
     let verifier = RustCrypto::verifying();
     let response = Passkeys::answer(authentication().as_bytes())?;
+    let proving = run(Sessions::new().proving(&*ports.kv, "account-7"))?;
     run(passkeys.finish_authentication(
         &ports.kv,
         &verifier,
         &ports.clock,
         browser,
         &response,
-        record,
+        (proving, record),
     ))
 }
 
@@ -197,6 +199,15 @@ fn a_person_is_told_of_a_passkey_registered_for_them() {
     let (again, sent) = told(&ports, &passkeys, &browser, &answer, &ada);
     assert_eq!(again.unwrap_err(), SignInRefusal::NoFlow);
     assert_eq!(sent, Vec::<Notice>::new());
+}
+
+#[test]
+fn whoever_signed_up_by_a_passkey_begins_no_session_that_outlives_a_reset() {
+    let ports = Ports::seeded(1);
+    let passkeys = passkeys();
+    assert_eq!(record(&ports, &passkeys).user(), b"user");
+    let found = overtaken(&ports, "account-7");
+    assert_eq!(found, Err(SignInRefusal::NoSession));
 }
 
 #[test]
@@ -303,6 +314,7 @@ fn a_person_signs_in_with_their_passkey_once() {
         written(signed_in.cleared()),
         "__Host-passkey=; Max-Age=0; Path=/; Secure; HttpOnly; SameSite=Lax"
     );
+    assert_eq!(signed_in.proven().subject(), "account-7");
     assert_eq!(signed_in.authenticated().record().user(), b"user");
     assert_eq!(signed_in.into_record().id(), record.id());
     assert_eq!(

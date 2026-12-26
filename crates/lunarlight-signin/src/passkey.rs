@@ -27,6 +27,7 @@ use crate::flow::Flow;
 use crate::kept::Record;
 use crate::notice::Notice;
 use crate::outbox::Outbox;
+use crate::proven::{Proven, Proving};
 use crate::refused::SignInRefusal;
 use crate::session::{FRESH, Session};
 
@@ -321,7 +322,12 @@ impl Passkeys {
     /// The browser's `response` to the sign-in its `headers` name,
     /// checked against the passkey's `record` through `verifier` at the
     /// time `clock` reads: the record brought up to date, for the
-    /// application to keep in its place.
+    /// application to keep in its place, and who signed in.
+    ///
+    /// `proving` is the account the application keeps the record with, as
+    /// [`Sessions::proving`](crate::Sessions::proving) answers it. The record
+    /// is read after it, where the application takes passkeys away as it ends
+    /// an account's sessions.
     ///
     /// # Errors
     ///
@@ -334,7 +340,7 @@ impl Passkeys {
         clock: &C,
         headers: &HeaderMap,
         response: &AuthenticationResponse,
-        record: &CredentialRecord,
+        (proving, record): (Proving, &CredentialRecord),
     ) -> Result<PasskeySignedIn, SignInRefusal>
     where
         K: Kv + ?Sized,
@@ -349,6 +355,7 @@ impl Passkeys {
             .map_err(|error| refused(&error))?;
         Ok(PasskeySignedIn {
             authenticated,
+            proven: proving.held(),
             cleared: self.flow.cleared()?,
         })
     }
@@ -545,10 +552,17 @@ impl PasskeyRegistered {
 #[derive(Debug, Clone)]
 pub struct PasskeySignedIn {
     authenticated: Authenticated,
+    proven: Proven,
     cleared: SetCookie,
 }
 
 impl PasskeySignedIn {
+    /// Who signed in, whom a session is begun for.
+    #[must_use]
+    pub const fn proven(&self) -> &Proven {
+        &self.proven
+    }
+
     /// What was checked, and the record brought up to date.
     #[must_use]
     pub const fn authenticated(&self) -> &Authenticated {

@@ -61,11 +61,49 @@ fn a_password_proven_alone_begins_and_ends_no_session() {
     registered(&book, &held, ADA, GOOD);
     let prove = |password: &str| {
         let ports = ports(&book, &held);
-        run(passwords().prove(&ports, ADA, &secret(password)))
+        run(passwords().prove(&ports, &Sessions::new(), ADA, &secret(password)))
     };
     assert_eq!(prove(GOOD).unwrap().subject(), "u0");
     assert_eq!(prove("no").unwrap_err(), SignInRefusal::Credentials);
     assert_eq!(keys(&held, &["auth", "session"]), Vec::<Vec<String>>::new());
+}
+
+#[test]
+fn an_old_password_begins_no_session_that_outlives_the_reset_it_was_judged_beside() {
+    let signing_in = |after: usize| {
+        let (book, held) = fresh();
+        registered(&book, &held, ADA, GOOD);
+        // As a reset does: the sessions ended before the password is kept,
+        // and once it is.
+        let reset = || {
+            let ended = || run(Sessions::new().end_all(&*held.kv, &held.clock, "u0")).unwrap();
+            ended();
+            book.change("u0", |account| account.hash = Some(hashed(CHEAP, RESET)));
+            ended();
+        };
+        let beside = Beside::reading(&book, after, &reset);
+        let with = ports(&beside, &held);
+        let (sessions, none) = (Sessions::new(), HeaderMap::new());
+        let begun = run(passwords().sign_in(&with, &sessions, &none, ADA, &secret(GOOD)));
+        begun.map(|begun| loaded(&held, &carrying(begun.cookie())))
+    };
+    // Reset before the password that is judged is read, it is another.
+    assert_eq!(signing_in(1).unwrap_err(), SignInRefusal::Credentials);
+    // Reset after it, the session is ended with those before it.
+    assert_eq!(signing_in(2).unwrap(), Err(SignInRefusal::NoSession));
+    // With no reset beside it, it stands.
+    assert!(matches!(signing_in(3), Ok(Ok(Some(_)))));
+}
+
+#[test]
+fn an_address_that_names_another_account_as_it_is_read_again_signs_nobody_in() {
+    let (book, held) = fresh();
+    registered(&book, &held, ADA, GOOD);
+    let moved = || book.change("u0", |account| account.subject = "u9".to_owned());
+    let beside = Beside::reading(&book, 1, &moved);
+    let with = ports(&beside, &held);
+    let proven = run(passwords().prove(&with, &Sessions::new(), ADA, &secret(GOOD)));
+    assert_eq!(proven.unwrap_err(), SignInRefusal::Credentials);
 }
 
 #[test]
@@ -450,7 +488,8 @@ fn a_changed_password_ends_every_other_session_of_the_account() {
     );
     assert_eq!(epoch(&held, "u1"), None);
     // A session ended since it was found signs nobody in again: whoever
-    // holds it and knew the password changed it, and is signed out still.
+    // holds it and knew the password changed it, and is signed out still, as
+    // every session begun under the password before is.
     let stale = changed(
         &passwords(),
         &book,
@@ -459,9 +498,43 @@ fn a_changed_password_ends_every_other_session_of_the_account() {
         ("a new password", "yet another one"),
     );
     assert_eq!(stale.unwrap_err(), SignInRefusal::NoSession);
-    let found = loaded(&held, &carrying(kept.cookie())).unwrap();
-    assert_eq!(found.as_ref(), Some(kept.session()));
+    assert_eq!(
+        loaded(&held, &carrying(kept.cookie())),
+        Err(SignInRefusal::NoSession)
+    );
     assert!(signed_in(&passwords(), &book, &held, ADA, "yet another one").is_ok());
+}
+
+/// The account's sessions are all ended while its password is changed, and
+/// somebody signs in with the old one before the new one is kept.
+#[test]
+fn a_changed_password_leaves_no_session_begun_with_the_old_one_beside_it() {
+    let (book, held) = fresh();
+    registered(&book, &held, ADA, GOOD);
+    let here = signed_in(&passwords(), &book, &held, ADA, GOOD).unwrap();
+    let sessions = Sessions::new();
+    let begun = Mutex::new(HeaderMap::new());
+    let signs_in = || {
+        run(sessions.end_all(&*held.kv, &held.clock, "u0")).unwrap();
+        let started = signed_in(&passwords(), &book, &held, ADA, GOOD).unwrap();
+        *begun.lock().unwrap() = carrying(started.cookie());
+    };
+    let beside = Beside::keeping(&book, &signs_in);
+    let (current, new) = (secret(GOOD), secret("a new password"));
+    let changed = run(passwords().change(
+        &ports(&beside, &held),
+        &Recorded::new(),
+        &sessions,
+        here.session(),
+        &current,
+        &new,
+    ));
+    assert_eq!(changed.unwrap_err(), SignInRefusal::NoSession);
+    assert_eq!(
+        loaded(&held, &begun.lock().unwrap()),
+        Err(SignInRefusal::NoSession)
+    );
+    assert!(signed_in(&passwords(), &book, &held, ADA, "a new password").is_ok());
 }
 
 #[test]

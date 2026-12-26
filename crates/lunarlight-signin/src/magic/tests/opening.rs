@@ -1,7 +1,7 @@
 //! A link followed: what opens, what is refused, and what is kept of it.
 
 use super::*;
-use crate::testing::Failing;
+use crate::testing::{Between, Failing};
 
 #[test]
 fn a_link_that_can_no_longer_be_used_is_refused_by_its_reason_for_the_log() {
@@ -316,9 +316,32 @@ fn a_link_proven_alone_is_spent_and_begins_no_session() {
         let (ports, followed) = (over(&who, kv, &crypto, &held), following(&token));
         run(links().prove(&ports, &sessions, &followed))
     };
-    assert_eq!(prove(), Ok(ACCOUNT.to_owned()));
+    assert_eq!(prove().unwrap().subject(), ACCOUNT);
     assert_eq!(prove(), refused(Kind::AlreadyUsed));
     assert_eq!(keys(&held, &["auth", "session"]), Vec::<Vec<String>>::new());
+}
+
+#[test]
+fn a_session_whose_password_was_reset_while_its_link_was_judged_is_ended() {
+    let held = fresh();
+    let token = minted(&held, &signing("link-1"), MAGIC_PURPOSE, Some(ACCOUNT));
+    let (who, crypto, sessions) = (listed(), crypto(), Sessions::new());
+    // Whether the link stands was read, and it is about to be spent.
+    let between = Between::writing(&held, "magic-link", ACCOUNT);
+    let ports = over(&who, &between, &crypto, &held);
+    let opened = run(links().open(&ports, &sessions, &following(&token))).unwrap();
+    let found = loaded(&held, &carrying(opened.cookie()));
+    assert_eq!(found, Err(SignInRefusal::NoSession));
+    // And so it is where the link is proven alone.
+    held.later(1);
+    let token = minted(&held, &signing("link-1"), MAGIC_PURPOSE, Some(ACCOUNT));
+    let between = Between::writing(&held, "magic-link", ACCOUNT);
+    let ports = over(&who, &between, &crypto, &held);
+    let proven = run(links().prove(&ports, &sessions, &following(&token))).unwrap();
+    let (kv, none) = (&*held.kv, HeaderMap::new());
+    let begun = run(sessions.start(kv, &held.random, &held.clock, &none, &proven)).unwrap();
+    let found = loaded(&held, &carrying(begun.cookie()));
+    assert_eq!(found, Err(SignInRefusal::NoSession));
 }
 
 #[test]

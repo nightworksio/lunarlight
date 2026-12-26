@@ -150,8 +150,9 @@ app.bearers(bearers, verifier, SystemClock, held, Arc::clone(kv))
     .get("/whoami", whoami)
 ```
 
-A sign-in begins a session under a new id once the person has proven who
-they are, and sets its cookie on the answer:
+A sign-in names the person with `proving` before it judges them, begins a
+session under a new id once they have proven who they are, and sets its cookie
+on the answer:
 
 <!-- from: crates/lunarlight-moth-workers/examples/moth_worker.rs -->
 
@@ -161,10 +162,13 @@ async fn sign_in(
     Param(subject): Param<Subject>,
 ) -> Result<Response, Refusal> {
     let (kv, headers) = (&*notes.kv, http::HeaderMap::new());
+    let proving = notes.sessions.proving(kv, &subject).await;
+    // Whatever proves who they are is asked for here.
+    let proven = proving.map_err(AuthRefusal::from)?.held();
     let random = SystemRandom;
     let started = notes
         .sessions
-        .start(kv, &random, &SystemClock, &headers, &subject)
+        .start(kv, &random, &SystemClock, &headers, &proven)
         .await
         .map_err(AuthRefusal::from)?;
     let mut response = Response::new(subject.into_bytes());
@@ -363,7 +367,7 @@ of your own that a handler makes with `Allowed::of`.
 - **Every session of an account ends at once.** `Sessions::end_all`
   ends them whichever browsers hold them, and `end_others` all but the
   caller's, which it rotates. A session begun while they are ended is
-  ended too. It costs one more read of the store on each request that
+  ended too, and so is one begun after for whoever was judged before. It costs one more read of the store on each request that
   carries a session.
 - **A bearer token ends with them.** `AppAuth::bearers` refuses one
   issued in the second its subject's sessions were last ended, or

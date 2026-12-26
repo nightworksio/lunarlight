@@ -8,7 +8,7 @@ use lunarlight_token::Code;
 use super::*;
 use crate::account::Unkept;
 use crate::testing::{
-    Crowded, NOW, Ports, Reached, Recorded, carrying, headers, keys, loaded, run, written,
+    Crowded, NOW, Ports, Reached, Recorded, carrying, headers, keys, loaded, proven, run, written,
 };
 
 mod enrolling;
@@ -93,9 +93,10 @@ impl Desk {
     /// A session of `subject`, signed in to just now.
     fn session(&self, subject: &str) -> Started {
         let (ports, none) = (self.ports(), HeaderMap::new());
+        let proven = proven(&self.held, &self.sessions, subject);
         let started =
             self.sessions
-                .start_proven(ports.kv, ports.random, ports.clock, &none, subject);
+                .start_proven(ports.kv, ports.random, ports.clock, &none, &proven);
         run(started).unwrap()
     }
 
@@ -122,8 +123,8 @@ impl Desk {
     }
 
     fn begin(&self, browser: &HeaderMap, subject: &str) -> Result<SignInStep, SignInRefusal> {
-        let ports = self.ports();
-        run(self.factor.begin(&ports, browser, subject))
+        let proving = run(self.sessions.proving(&*self.held.kv, subject))?;
+        run(self.factor.begin(&self.ports(), browser, &proving.held()))
     }
 
     /// The browser of a half sign-in of [`ADA`]'s begun now.
@@ -488,7 +489,8 @@ fn no_other_sign_in_passes_a_second_factor_by() {
     let before = sessions_kept(&desk);
     let start = |sessions: &Sessions, subject: &str| {
         let (kv, clock) = (&*desk.held.kv, &desk.held.clock);
-        run(sessions.start(kv, &desk.held.random, clock, &browser, subject))
+        let proven = proven(&desk.held, sessions, subject);
+        run(sessions.start(kv, &desk.held.random, clock, &browser, &proven))
     };
     let refused = start(&desk.sessions, ADA).unwrap_err();
     let what = "sign-in, which asks for no second factor";
@@ -502,9 +504,39 @@ fn no_other_sign_in_passes_a_second_factor_by() {
 #[test]
 fn a_sign_in_of_two_factors_elsewhere_is_let_past_where_the_application_says() {
     let (desk, ..) = Desk::enrolled();
-    let waived = run(desk.factor.waive(&desk.ports(), &HeaderMap::new(), ADA)).unwrap();
+    let proven = proven(&desk.held, &desk.sessions, ADA);
+    let waive = || run(desk.factor.waive(&desk.ports(), &HeaderMap::new(), &proven)).unwrap();
+    let waived = waive();
     assert_eq!(waived.session().subject(), ADA);
-    let nobody = run(desk.factor.waive(&desk.ports(), &HeaderMap::new(), ""));
-    let what = "session's subject";
-    assert_eq!(nobody.unwrap_err(), SignInRefusal::Setting { what });
+    assert!(loaded(&desk.held, &carrying(waived.cookie())).is_ok());
+    // Judged elsewhere before the account's sessions were ended, it is ended
+    // with them.
+    run(desk.sessions.end_all(&*desk.held.kv, &desk.held.clock, ADA)).unwrap();
+    let found = loaded(&desk.held, &carrying(waive().cookie()));
+    assert_eq!(found, Err(SignInRefusal::NoSession));
+}
+
+#[test]
+fn a_first_factor_judged_before_a_reset_begins_nothing_that_stands_after_it() {
+    let (desk, ..) = Desk::enrolled();
+    let (none, bo) = (HeaderMap::new(), "account-8");
+    let judged = [ADA, bo].map(|subject| proven(&desk.held, &desk.sessions, subject));
+    for subject in [ADA, bo] {
+        run(desk
+            .sessions
+            .end_all(&*desk.held.kv, &desk.held.clock, subject))
+        .unwrap();
+    }
+    let begun = judged.map(|proven| run(desk.factor.begin(&desk.ports(), &none, &proven)));
+    let [
+        Ok(SignInStep::Half(half)),
+        Ok(SignInStep::SignedIn(started)),
+    ] = begun
+    else {
+        panic!("Ada alone has a second factor");
+    };
+    let waiting = desk.waiting(&carrying(half.cookie()));
+    assert_eq!(waiting, Err(SignInRefusal::NoFlow));
+    let found = loaded(&desk.held, &carrying(started.cookie()));
+    assert_eq!(found, Err(SignInRefusal::NoSession));
 }

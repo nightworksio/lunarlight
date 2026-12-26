@@ -155,28 +155,36 @@ pub(crate) async fn remove<K: Kv + ?Sized>(kv: &K, key: &[String]) -> Result<(),
 /// [`SignInRefusal::Store`] where the store did not answer, or another
 /// request wrote the record each time it was read.
 pub(crate) async fn gone<K: Kv + ?Sized>(kv: &K, key: &[String]) -> Result<(), SignInRefusal> {
-    if removed(kv, key).await? {
-        Ok(())
-    } else {
-        Err(CONTENDED)
-    }
+    ended(kv, key).await?;
+    Ok(())
 }
 
-/// Whether nothing is kept at `key` once it was asked to be removed.
-async fn removed<K: Kv + ?Sized>(kv: &K, key: &[String]) -> Result<bool, SignInRefusal> {
+/// The record at `key` removed as [`gone`] removes it, and whether it was
+/// this request that did: not where there was none, or another took it.
+///
+/// # Errors
+///
+/// As [`gone`] says.
+pub(crate) async fn ended<K: Kv + ?Sized>(kv: &K, key: &[String]) -> Result<bool, SignInRefusal> {
+    removed(kv, key).await?.ok_or(CONTENDED)
+}
+
+/// Whether it was this request that removed what was kept at `key`; none
+/// where it is kept still.
+async fn removed<K: Kv + ?Sized>(kv: &K, key: &[String]) -> Result<Option<bool>, SignInRefusal> {
     for _ in 0..TRIES {
         let Some(stamped) = read(kv, key).await? else {
-            return Ok(true);
+            return Ok(Some(false));
         };
         let deleted = kv
             .delete_if(key, stamped.versionstamp)
             .await
             .map_err(|error| stored(&error))?;
         if deleted {
-            return Ok(true);
+            return Ok(Some(true));
         }
     }
-    Ok(false)
+    Ok(None)
 }
 
 /// `value` written at `key`, over whatever is there.

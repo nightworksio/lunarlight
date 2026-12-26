@@ -3,8 +3,8 @@
 
 use std::future::{Future, ready};
 use std::ops::Deref;
-use std::sync::atomic::AtomicUsize;
 use std::sync::atomic::Ordering::SeqCst;
+use std::sync::atomic::{AtomicBool, AtomicUsize};
 use std::sync::{Arc, Mutex, MutexGuard};
 use std::time::Duration;
 
@@ -21,6 +21,7 @@ use crate::account::Unkept;
 use crate::contacts::Contacts;
 use crate::notice::{Notice, Notices, Unsent};
 use crate::outbox::Outbox;
+use crate::proven::Proven;
 use crate::refused::SignInRefusal;
 use crate::session::{Session, Sessions};
 
@@ -173,6 +174,68 @@ impl Kv for Crowded<'_> {
     }
 }
 
+/// A store that keeps what the store it wraps keeps, in which all of one
+/// subject's sessions are ended just before a record of one kind is first
+/// written: a password reset while a sign-in is judged.
+pub(crate) struct Between<'p> {
+    held: &'p Ports,
+    kind: &'static str,
+    subject: &'static str,
+    done: AtomicBool,
+}
+
+impl<'p> Between<'p> {
+    /// The store of `held`, in which the sessions of `subject` are ended
+    /// before a record of `kind` is written.
+    pub(crate) fn writing(held: &'p Ports, kind: &'static str, subject: &'static str) -> Self {
+        Self {
+            held,
+            kind,
+            subject,
+            done: AtomicBool::new(false),
+        }
+    }
+}
+
+impl Kv for Between<'_> {
+    fn get(
+        &self,
+        key: &[String],
+    ) -> impl Future<Output = Result<Option<Stamped>, StoreError>> + Send {
+        self.held.kv.get(key)
+    }
+
+    async fn set_if(
+        &self,
+        key: &[String],
+        value: Vec<u8>,
+        expected: Option<Versionstamp>,
+    ) -> Result<Option<Versionstamp>, StoreError> {
+        let of_kind = key.get(1).is_some_and(|kind| kind == self.kind);
+        if of_kind && !self.done.swap(true, SeqCst) {
+            let Ports { kv, clock, .. } = self.held;
+            let ended = Sessions::new().end_all(&**kv, clock, self.subject).await;
+            ended.map_err(|_| StoreError::unavailable("down"))?;
+        }
+        self.held.kv.set_if(key, value, expected).await
+    }
+
+    fn delete_if(
+        &self,
+        key: &[String],
+        expected: Versionstamp,
+    ) -> impl Future<Output = Result<bool, StoreError>> + Send {
+        self.held.kv.delete_if(key, expected)
+    }
+
+    fn list(
+        &self,
+        prefix: &[String],
+    ) -> impl Future<Output = Result<Vec<Pair>, StoreError>> + Send {
+        self.held.kv.list(prefix)
+    }
+}
+
 /// A store that keeps what the store it wraps keeps, and what it was asked
 /// for: each call, by its name and the kind of record it was of.
 pub(crate) struct Counting<'k> {
@@ -322,12 +385,33 @@ impl Contacts for Reached {
     }
 }
 
+/// `subject`, who proved who they are to `sessions` just now.
+pub(crate) fn proven(held: &Ports, sessions: &Sessions, subject: &str) -> Proven {
+    run(sessions.proving(&*held.kv, subject)).unwrap().held()
+}
+
 /// A session of `subject`, signed in to at [`NOW`].
 pub(crate) fn session(subject: &str) -> Session {
-    let ports = Ports::seeded(9);
+    begun(&Ports::seeded(9), subject)
+}
+
+/// A session of `subject` begun in the store of `held`, in a browser that
+/// carried none.
+pub(crate) fn begun(held: &Ports, subject: &str) -> Session {
     let (sessions, none) = (Sessions::new(), HeaderMap::new());
-    let started = sessions.start(&*ports.kv, &ports.random, &ports.clock, &none, subject);
+    let proven = proven(held, &sessions, subject);
+    let started = sessions.start(&*held.kv, &held.random, &held.clock, &none, &proven);
     run(started).unwrap().session().clone()
+}
+
+/// What the store holds of a session begun for `subject`, whose sessions
+/// were all ended between what was judged of them and its beginning.
+pub(crate) fn overtaken(held: &Ports, subject: &str) -> Result<Option<Session>, SignInRefusal> {
+    let (sessions, none) = (Sessions::new(), HeaderMap::new());
+    let proven = proven(held, &sessions, subject);
+    run(sessions.end_all(&*held.kv, &held.clock, subject)).unwrap();
+    let begun = sessions.start(&*held.kv, &held.random, &held.clock, &none, &proven);
+    loaded(held, &carrying(run(begun).unwrap().cookie()))
 }
 
 /// What `future` answers, which every port here answers at once; it must

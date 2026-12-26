@@ -43,16 +43,17 @@ impl Desk {
     }
 }
 
-/// The password held: a session, or a half sign-in where the account has a
-/// second factor.
+/// The password is [`ADA`]'s, as `Passwords::prove` says of one: a session,
+/// or a half sign-in where the account has a second factor.
 async fn password(
     desk: Arc<Desk>,
     outbox: Outbox,
     headers: HeaderMap,
 ) -> Result<Response, AuthRefusal> {
+    let proving = Sessions::new().proving(&*desk.ports.kv, ADA).await?;
     let step = desk
         .factor
-        .begin(&desk.ports(&outbox), &headers, ADA)
+        .begin(&desk.ports(&outbox), &headers, &proving.held())
         .await?;
     let mut response = Response::new(Vec::new());
     step.set(&mut response)?;

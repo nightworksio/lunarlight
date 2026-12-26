@@ -138,9 +138,12 @@ store:
 <!-- from: crates/lunarlight-signin/src/lib.rs -->
 
 ```rust
-// Whoever just signed in has a session begun, and the answer sets its cookie.
-let nobody = HeaderMap::new();
-let started = answered(sessions.start(&kv, &random, &clock, &nobody, "account-7"))??;
+// Whoever is about to sign in is named before anything of them is judged.
+let proving = answered(sessions.proving(&kv, "account-7"))??;
+
+// Once it held they have a session begun, and the answer sets its cookie.
+let (nobody, proven) = (HeaderMap::new(), proving.held());
+let started = answered(sessions.start(&kv, &random, &clock, &nobody, &proven))??;
 let mut response = Response::new(());
 started.set(&mut response)?;
 

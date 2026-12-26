@@ -36,6 +36,7 @@ use crate::limited::{self, by_address, by_subject};
 use crate::link::Link;
 use crate::notice::Notice;
 use crate::outbox::Outbox;
+use crate::proven::Proven;
 use crate::refused::SignInRefusal;
 use crate::session::{Session, Sessions, Started};
 
@@ -279,7 +280,7 @@ impl Passwords {
     /// It is for an application whose accounts have no second factor, and
     /// refuses an account that has one. An application whose accounts may
     /// have one asks for the password alone, with [`prove`](Self::prove),
-    /// and hands whose it is to
+    /// and hands what it answers to
     /// [`SecondFactor::begin`](crate::SecondFactor::begin).
     ///
     /// # Errors
@@ -299,15 +300,19 @@ impl Passwords {
         R: Random + ?Sized,
         C: Clock + ?Sized,
     {
-        let account = self.prove(ports, address, password).await?;
-        let subject = &account.subject;
+        let proven = self.prove(ports, sessions, address, password).await?;
         sessions
-            .start(ports.kv, ports.random, ports.clock, headers, subject)
+            .start(ports.kv, ports.random, ports.clock, headers, &proven)
             .await
     }
 
-    /// The account that signs in by `address`, where `password` is its
-    /// password: nobody is signed in by it, and no session is begun.
+    /// Whoever signs in by `address`, where `password` is their password:
+    /// nobody is signed in by it, and no session is begun.
+    ///
+    /// The account is read, then the number of its sessions in `sessions`, and
+    /// then the account again, whose password is the one that is judged. So a
+    /// password reset after that has moved the number on, and ends whatever
+    /// session is begun for what is answered here.
     ///
     /// The password tried is counted against the address before it is
     /// checked, right or wrong. An address with no account, and an
@@ -325,13 +330,15 @@ impl Passwords {
     /// [`SignInRefusal::Unverified`] as [`verified_only`](Self::verified_only)
     /// says; [`SignInRefusal::Accounts`] and [`SignInRefusal::Store`] where
     /// either did not answer; and [`SignInRefusal::Setting`] where the
-    /// account's kept hash is none `crypto` reads.
+    /// account's kept hash is none `crypto` reads, or what is kept of its
+    /// sessions cannot be read.
     pub async fn prove<A, K, R, C>(
         &self,
         ports: &PasswordPorts<'_, A, K, R, C>,
+        sessions: &Sessions,
         address: &str,
         password: &Secret<String>,
-    ) -> Result<Account, SignInRefusal>
+    ) -> Result<Proven, SignInRefusal>
     where
         A: Accounts + ?Sized,
         K: Kv + ?Sized,
@@ -341,6 +348,11 @@ impl Passwords {
         let name = named(address).ok_or(SignInRefusal::Credentials)?;
         self.held(ports, &self.guesses, &by_address(&name)).await?;
         let found = ports.accounts.find(&name).await.map_err(unkept)?;
+        // For an address with no account as much is asked, by the address.
+        let subject = found.map_or_else(|| name.clone(), |account| account.subject);
+        let proving = sessions.proving(ports.kv, &subject).await?;
+        let found = ports.accounts.find(&name).await.map_err(unkept)?;
+        let found = found.filter(|account| account.subject == subject);
         let (account, kept) = self.proven(ports.random, found, password)?;
         if self.verified && !account.verified {
             return Err(SignInRefusal::Unverified);
@@ -354,7 +366,7 @@ impl Passwords {
             // was checked alone, so never over a password reset meanwhile.
             let _ = written_over(ports.accounts, &account, &hash).await;
         }
-        Ok(account)
+        Ok(proving.held())
     }
 
     /// The password of the account `session` is of, changed from
@@ -365,7 +377,9 @@ impl Passwords {
     ///
     /// The sessions are ended once the password is kept, so a refusal of
     /// their ending leaves the password the new one: where the store did
-    /// not answer, changing it again ends them.
+    /// not answer, changing it again ends them. Where `session` was ended
+    /// since it was found, alone or with the account's others, each begun
+    /// after is ended as well: it may be one of the old password.
     ///
     /// [`Notice::PasswordChanged`] is put in `outbox` for the account's
     /// address once the password is kept, for a holder who did not change
@@ -413,9 +427,13 @@ impl Passwords {
         outbox.put(Notice::PasswordChanged {
             address: account.address,
         });
-        sessions
+        let begun = sessions
             .end_others(ports.kv, ports.random, ports.clock, session)
-            .await
+            .await;
+        if matches!(begun, Err(SignInRefusal::NoSession)) {
+            sessions.end_all(ports.kv, ports.clock, subject).await?;
+        }
+        begun
     }
 
     /// A reset asked for by `address`: where an account signs in by it,
@@ -492,7 +510,8 @@ impl Passwords {
     /// Every session of the account is ended, as [`Sessions::end_all`]
     /// ends them: before the password is kept, so that whoever held one
     /// is out whatever comes after, and once it is kept, so that one
-    /// begun under the old password between the two is out as well.
+    /// begun under the old password between the two is out as well. Accounts
+    /// that did not answer may have kept it, so they are ended then too.
     ///
     /// A token that set no password for a reason that is not its own,
     /// accounts or a store that did not answer among them, is put back as
@@ -544,7 +563,8 @@ impl Passwords {
 
     /// The password of the account a reset's record `taken` names, set to
     /// `new` once the account's sessions are ended, and the account as it was
-    /// found. Nothing is kept where it refuses.
+    /// found. Nothing is kept where it refuses, unless the accounts kept it and
+    /// their answer was lost.
     async fn set<A, K, R, C>(
         &self,
         ports: &PasswordPorts<'_, A, K, R, C>,
@@ -569,10 +589,16 @@ impl Passwords {
         sessions
             .end_all(ports.kv, ports.clock, &account.subject)
             .await?;
-        if written_over(ports.accounts, &account, &hash).await? {
-            Ok(account)
-        } else {
-            Err(SignInRefusal::NoToken)
+        match written_over(ports.accounts, &account, &hash).await {
+            Ok(true) => Ok(account),
+            Ok(false) => Err(SignInRefusal::NoToken),
+            Err(refused) => {
+                // Kept or not, what is answered is that nobody knows: a
+                // session begun beside this is of the old password.
+                let ended = sessions.end_all(ports.kv, ports.clock, &account.subject);
+                let _ = ended.await;
+                Err(refused)
+            }
         }
     }
 

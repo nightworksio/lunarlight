@@ -122,6 +122,18 @@ fn a_record_that_is_still_there_is_never_said_to_be_gone() {
 }
 
 #[test]
+fn a_record_is_ended_by_one_request_alone() {
+    let kv = FakeKv::default();
+    let key = Place::new("auth", "session").of_token("t");
+    assert_eq!(run(ended(&kv, &key)), Ok(false));
+    run(put(&kv, &key, "{}".to_owned())).unwrap();
+    let busy = Busy::writing(&kv, TRIES);
+    assert_eq!(run(ended(&busy, &key)), Err(CONTENDED));
+    assert_eq!(run(ended(&kv, &key)), Ok(true));
+    assert_eq!(run(ended(&kv, &key)), Ok(false));
+}
+
+#[test]
 fn a_record_is_put_over_what_is_there_or_said_not_to_be() {
     let kv = FakeKv::default();
     let key = Place::new("auth", "flow").of_token("t");

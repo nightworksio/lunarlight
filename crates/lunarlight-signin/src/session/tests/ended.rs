@@ -1,6 +1,6 @@
 //! A subject's sessions ended at once, by the epoch they are begun under.
 
-use std::sync::atomic::{AtomicBool, AtomicUsize, Ordering};
+use std::sync::atomic::{AtomicUsize, Ordering};
 
 use jiff::Timestamp;
 use lunarlight_crypto_rustcrypto::RustCrypto;
@@ -82,66 +82,14 @@ fn every_session_of_a_subject_is_ended_at_once_and_no_other_s() {
     );
 }
 
-/// A store in which a subject's sessions are ended between the read of
-/// its epoch and the write of a session begun for it.
-struct Between<'k> {
-    kv: &'k FakeKv,
-    subject: &'static str,
-    done: AtomicBool,
-}
-
-impl Kv for Between<'_> {
-    fn get(
-        &self,
-        key: &[String],
-    ) -> impl Future<Output = Result<Option<Stamped>, StoreError>> + Send {
-        self.kv.get(key)
-    }
-
-    async fn set_if(
-        &self,
-        key: &[String],
-        value: Vec<u8>,
-        expected: Option<Versionstamp>,
-    ) -> Result<Option<Versionstamp>, StoreError> {
-        let session = key.get(1).is_some_and(|kind| kind == "session");
-        if session && !self.done.swap(true, Ordering::SeqCst) {
-            let ended = format!(r#"{{"epoch":1,"ended":{NOW}}}"#).into_bytes();
-            self.kv
-                .set_if(&epoch_key(self.subject), ended, None)
-                .await?;
-        }
-        self.kv.set_if(key, value, expected).await
-    }
-
-    fn delete_if(
-        &self,
-        key: &[String],
-        expected: Versionstamp,
-    ) -> impl Future<Output = Result<bool, StoreError>> + Send {
-        self.kv.delete_if(key, expected)
-    }
-
-    fn list(
-        &self,
-        prefix: &[String],
-    ) -> impl Future<Output = Result<Vec<Pair>, StoreError>> + Send {
-        self.kv.list(prefix)
-    }
-}
-
 #[test]
 fn a_session_begun_as_its_subject_s_were_ended_is_ended_with_them() {
     let ports = Ports::seeded(1);
     let sessions = Sessions::new();
-    let between = Between {
-        kv: &ports.kv,
-        subject: "account-7",
-        done: AtomicBool::new(false),
-    };
+    let between = Between::writing(&ports, "session", "account-7");
     let none = HeaderMap::new();
-    let begun =
-        run(sessions.start(&between, &ports.random, &ports.clock, &none, "account-7")).unwrap();
+    let ada = proven(&ports, &sessions, "account-7");
+    let begun = run(sessions.start(&between, &ports.random, &ports.clock, &none, &ada)).unwrap();
     assert_eq!(
         loaded(&ports, &sessions, &carrying(begun.cookie())),
         Err(SignInRefusal::NoSession)
@@ -166,6 +114,63 @@ fn a_session_rotated_after_its_subject_s_were_ended_stays_ended() {
         loaded(&ports, &sessions, &carrying(rotated.cookie())),
         Err(SignInRefusal::NoSession)
     );
+}
+
+/// Somebody signs out in one tab while another request of the session is
+/// under way, which began before.
+#[test]
+fn a_session_signed_out_of_meanwhile_is_not_begun_again() {
+    let ports = Ports::seeded(1);
+    let sessions = Sessions::new();
+    let none = HeaderMap::new();
+    let here = started(&ports, &sessions, &none, "account-7");
+    let there = started(&ports, &sessions, &none, "account-7");
+    let session = here.session();
+    let (kv, random, clock) = (&ports.kv, &ports.random, &ports.clock);
+    assert_eq!(run(sessions.stands(kv, session)), Ok(()));
+    run(sessions.end(kv, session)).unwrap();
+    let refused = [
+        run(sessions.stands(kv, session)).err(),
+        run(sessions.rotate(kv, random, clock, session)).err(),
+        run(sessions.end_others(kv, random, clock, session)).err(),
+    ];
+    assert_eq!(refused, [const { Some(SignInRefusal::NoSession) }; 3]);
+    // The one session left is the other's, and nothing ended it.
+    assert_eq!(run(kv.list(&[])).unwrap().len(), 1);
+    let found = loaded(&ports, &sessions, &carrying(there.cookie())).unwrap();
+    assert_eq!(found.as_ref(), Some(there.session()));
+}
+
+#[test]
+fn a_session_stands_until_its_subject_s_are_ended_or_it_is_begun_again() {
+    let ports = Ports::seeded(1);
+    let sessions = Sessions::new();
+    let first = started(&ports, &sessions, &HeaderMap::new(), "account-7");
+    let next = run(sessions.rotate(&ports.kv, &ports.random, &ports.clock, first.session()));
+    let next = next.unwrap();
+    let stands = |begun: &Started| run(sessions.stands(&ports.kv, begun.session()));
+    assert_eq!(stands(&first), Err(SignInRefusal::NoSession));
+    assert_eq!(stands(&next), Ok(()));
+    ended_all(&ports, &sessions, "account-8").unwrap();
+    assert_eq!(stands(&next), Ok(()));
+    ended_all(&ports, &sessions, "account-7").unwrap();
+    // Its record is there still, as nobody presented its cookie.
+    assert_eq!(stands(&next), Err(SignInRefusal::NoSession));
+}
+
+#[test]
+fn nobody_is_told_they_signed_out_of_a_session_that_stands() {
+    let ports = Ports::seeded(1);
+    let sessions = Sessions::new();
+    let begun = started(&ports, &sessions, &HeaderMap::new(), "account-7");
+    let unavailable = SignInRefusal::Store {
+        failed: FailedKind::Unavailable,
+    };
+    let racing = Racing(&ports.kv);
+    let kept = run(sessions.end(&racing, begun.session()));
+    assert_eq!(kept.err(), Some(unavailable));
+    let found = loaded(&ports, &sessions, &carrying(begun.cookie())).unwrap();
+    assert_eq!(found.as_ref(), Some(begun.session()));
 }
 
 #[test]
@@ -284,7 +289,7 @@ fn an_epoch_that_is_none_admits_nobody_and_is_the_setting_s_fault() {
             loaded(&ports, &sessions, &carrying(begun.cookie())),
             Err(unread.clone())
         );
-        let again = run(sessions.start(&ports.kv, &ports.random, &ports.clock, &none, "account-7"));
+        let again = run(sessions.proving(&ports.kv, "account-7"));
         assert_eq!(again.unwrap_err(), unread);
         assert_eq!(
             ended_all(&ports, &sessions, "account-7"),

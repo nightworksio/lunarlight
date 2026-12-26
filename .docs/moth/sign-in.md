@@ -6,6 +6,18 @@ account has one. Each ends in a session of
 [`lunarlight-signin`](../../crates/lunarlight-signin/README.md)'s, begun
 under a new id.
 
+A session is begun for a `Proven` and for nobody else. It holds the number the
+account's sessions are begun under, read before anything was judged, which a
+password reset moves on. So nothing judged under an old password begins a
+session that outlives the reset.
+
+| How they proved it | Who answers the `Proven` |
+|---|---|
+| a password | `Passwords::prove`, and `sign_in` begins the session as well |
+| a link | `MagicLinks::prove`, and `open` begins the session as well |
+| a passkey | `Passkeys::finish_authentication`, as its `proven()` |
+| a provider, or an account just made | you: `sessions.proving(kv, subject)` first, and `held()` on what it answers once they proved it |
+
 What a request is then let do, by its session or by a token, is on the
 [auth](auth.md) page: how an application admits them, access keys, policies,
 and what all of it promises.
@@ -449,6 +461,10 @@ it in your context, and hand it to `finish_kept`. It fetches the keys, keeps
 them, and asks again for a key it does not hold, no oftener than every thirty
 seconds. `finish` takes a `JwkSet` you fetched yourself.
 
+Whose account it is, is yours to find by the ID token's issuer and subject.
+Call `Sessions::proving` for it, and begin the session, or the second factor,
+for what its `held()` answers.
+
 ## A second factor
 
 `SecondFactor` asks for a code of an authenticator app (TOTP, RFC 6238),
@@ -457,7 +473,7 @@ made with the name an app lists it by and a key of 32 bytes or more its
 secrets are sealed under.
 
 `Passwords::prove` and `MagicLinks::prove` say whose a first factor is
-and begin no session. Hand the subject to `begin`: an account with no
+and begin no session. Hand what they answer to `begin`: an account with no
 second factor is signed in, and one that has it is in a half sign-in.
 
 No other way in passes it by. `Sessions::start`, `sign_in` and `open` refuse
@@ -468,16 +484,17 @@ asked for two factors, and say why.
 <!-- from: crates/lunarlight-moth-auth/src/app/tests/second_factor.rs -->
 
 ```rust
-/// The password held: a session, or a half sign-in where the account has a
-/// second factor.
+/// The password is [`ADA`]'s, as `Passwords::prove` says of one: a session,
+/// or a half sign-in where the account has a second factor.
 async fn password(
     desk: Arc<Desk>,
     outbox: Outbox,
     headers: HeaderMap,
 ) -> Result<Response, AuthRefusal> {
+    let proving = Sessions::new().proving(&*desk.ports.kv, ADA).await?;
     let step = desk
         .factor
-        .begin(&desk.ports(&outbox), &headers, ADA)
+        .begin(&desk.ports(&outbox), &headers, &proving.held())
         .await?;
     let mut response = Response::new(Vec::new());
     step.set(&mut response)?;
@@ -591,6 +608,11 @@ ago or more as `not_fresh`, so whoever took a session adds no passkey.
 A ceremony is finished in a session of the account it was begun for. Read the
 `User` you hand `begin_adding` from that account and never from the request,
 and find whose a passkey is by the account you kept its record with.
+
+As a passkey signs in, find its record by the answer's `id`, call
+`Sessions::proving` for the account you kept it with, and hand both to
+`finish_authentication`. Where a reset takes passkeys away too, read the
+record again after `proving`.
 
 The components underneath are on [tokens, passkeys and push](../components/crypto.md)
 and [services](../components/services.md#oauth). The specification is
