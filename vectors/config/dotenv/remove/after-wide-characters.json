@@ -1,0 +1,11 @@
+{
+  "component": "config",
+  "case": "dotenv/remove/after-wide-characters",
+  "input": {
+    "text": "# é€😀\nA=1\nB=2 # é€😀\nA=3",
+    "key": "A"
+  },
+  "expect": {
+    "ok": "# é€😀\nB=2 # é€😀"
+  }
+}
