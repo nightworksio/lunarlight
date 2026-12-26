@@ -170,6 +170,7 @@ links each layer's page:
 | [l1-crypto.md](spec/l1-crypto.md) | L1, crypto |
 | [l2.md](spec/l2.md) | L2, the engines |
 | [l2-text.md](spec/l2-text.md) | L2, the engines that read what people write |
+| [l2-cloud.md](spec/l2-cloud.md) | L2, the engines that speak to clouds and registries |
 | [l2-web.md](spec/l2-web.md) | L2, the engines that read the web |
 | [l2-services.md](spec/l2-services.md) | L2, the engines that speak to services |
 | [l2-signin.md](spec/l2-signin.md) | L2, the engines of sign-in |
