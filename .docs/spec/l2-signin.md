@@ -60,6 +60,9 @@ The others are in [L2 engines](l2.md),
   step now or one either side, and answers the step it holds at; the
   caller hands back the last step it took, and a code at or before it
   holds nothing, so each is taken once. The caller counts the wrong tries.
+  `Totp::uri` writes the `otpauth://` address an app reads the secret
+  from, under an issuer and an account of 1 to 128 bytes with no `:`, or
+  refuses `bad_label`.
 - The TypeScript package makes and reads the same tokens with its own
   code: HMAC-SHA-256 and Ed25519 through the `crypto-rustcrypto` package,
   which asks WebCrypto, and the time from `clock`.
