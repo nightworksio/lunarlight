@@ -2,7 +2,7 @@ use lunarlight_store::{FailedKind, StoreError};
 use lunarlight_testkit::FakeRandom;
 
 use super::*;
-use crate::testing::{Crowded, NOW, Ports, headers, keys, run};
+use crate::testing::{Counting, Crowded, NOW, Ports, headers, keys, run};
 
 /// The account most tests make keys for.
 const ADA: &str = "account-7";
@@ -124,7 +124,7 @@ fn a_key_mistyped_is_told_without_the_store() {
         let other = if &text[at..=at] == "0" { "1" } else { "0" };
         [&text[..at], other, &text[at + 1..]].concat()
     };
-    let crowded = Crowded::of(&held.kv, "none", 0);
+    let counted = Counting::over(&held.kv);
     for wrong in [
         swapped(5),
         swapped(44),
@@ -140,10 +140,10 @@ fn a_key_mistyped_is_told_without_the_store() {
         "a-token-of-another-kind".to_owned(),
     ] {
         let headers = headers(&[("authorization", format!("Bearer {wrong}").as_str())]);
-        let refused = run(access.check(&crowded, &held.clock, &headers));
+        let refused = run(access.check(&counted, &held.clock, &headers));
         assert_eq!(refused, Err(fault(KeyFault::Mistyped)));
     }
-    assert_eq!(crowded.asked(), Vec::<&str>::new());
+    assert_eq!(counted.calls(), [] as [(&str, String); 0]);
 }
 
 #[test]
@@ -201,11 +201,12 @@ fn a_use_is_written_at_most_once_an_hour() {
     let made = made(&access, &held, &ada(), &reading()).unwrap();
     let used = || listed(&access, &held, ADA)[0].used();
     let ask = || {
-        let crowded = Crowded::of(&held.kv, "none", 0);
+        let counted = Counting::over(&held.kv);
         let bearer = format!("Bearer {}", made.secret().expose());
         let headers = headers(&[("authorization", bearer.as_str())]);
-        let key = run(access.check(&crowded, &held.clock, &headers)).unwrap();
-        (key.used(), crowded.asked().contains(&"set_if"))
+        let key = run(access.check(&counted, &held.clock, &headers)).unwrap();
+        let wrote = counted.calls().iter().any(|(call, _)| *call == "set_if");
+        (key.used(), wrote)
     };
     assert_eq!(ask(), (Some(NOW), true));
     assert_eq!(used(), Some(NOW));
@@ -279,13 +280,16 @@ fn a_key_of_somebody_else_s_is_refused_as_one_that_is_not_there() {
     let access = access_keys();
     let adas = made(&access, &held, &ada(), &reading()).unwrap();
     let revoking = |id: &str| {
-        let crowded = Crowded::of(&held.kv, "none", 0);
-        let answered = run(access.revoke(&crowded, "account-8", id));
-        (answered, crowded.asked())
+        let counted = Counting::over(&held.kv);
+        let answered = run(access.revoke(&counted, "account-8", id));
+        (answered, counted.calls())
     };
     let missing = Err(SignInRefusal::NotFound { hidden: None });
     let theirs = revoking(adas.entry().id());
-    assert_eq!(theirs, (missing.clone(), vec!["get"]));
+    assert_eq!(
+        theirs,
+        (missing.clone(), vec![("get", "access-key".to_owned())])
+    );
     assert_eq!(theirs, revoking(&"0".repeat(64)));
     for id in ["", "no-id", &adas.entry().id().to_uppercase()] {
         assert_eq!(revoking(id).0, missing, "{id}");
