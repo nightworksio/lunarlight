@@ -34,6 +34,15 @@ fn each_queue_added_is_consumed_and_a_host_delivers_to_it() {
 }
 
 #[test]
+fn a_host_that_owns_the_consumers_takes_them_out() {
+    let mut app = App::new(()).queue(consumer("mail")).unwrap();
+    let queues = app.take_queues().unwrap();
+    assert_eq!(queues.names().collect::<Vec<_>>(), [&mail()]);
+    assert!(app.queues().is_none());
+    assert!(app.take_queues().is_none());
+}
+
+#[test]
 fn a_queue_added_twice_is_refused() {
     let app = App::new(()).queue(consumer("mail")).unwrap();
     let doubled = app.queue(consumer("mail")).unwrap_err();
