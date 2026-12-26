@@ -26,6 +26,22 @@ fn versions_of_two_schemes_cannot_be_told_apart() {
 }
 
 #[test]
+fn a_form_orders_the_builds_of_image_tags_and_of_no_other_scheme() {
+    let form = BuildForm::new("ls{build}").unwrap();
+    let built = |scheme, one, two| read(scheme, one).against_built(&read(scheme, two), &form);
+    assert_eq!(built(Scheme::Tag, "1.0-ls2", "1.0-ls10"), Standing::Earlier);
+    // To SemVer they are pre-releases, words in ASCII order.
+    assert_eq!(
+        built(Scheme::SemVer, "1.0.0-ls2", "1.0.0-ls10"),
+        Standing::Later
+    );
+    assert_eq!(
+        read(Scheme::Tag, "1.0.0-ls2").against_built(&read(Scheme::SemVer, "1.0.0-ls10"), &form),
+        Standing::Untellable
+    );
+}
+
+#[test]
 fn each_scheme_is_named_and_read_into_its_own_kind() {
     let cases = [
         (Scheme::SemVer, "semver", "1.0.0-rc.1", "1.0.0-rc.1", true),

@@ -2,7 +2,7 @@
 
 use std::fmt;
 
-use crate::{Composer, Error, Pep440, SemVer, Standing, Step, Tag};
+use crate::{BuildForm, Composer, Error, Pep440, SemVer, Standing, Step, Tag};
 
 /// How a version is written, which is what says how it is ordered.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
@@ -129,6 +129,18 @@ impl Version {
             (Self::Pep440(one), Self::Pep440(two)) => one.against(two),
             (Self::Tag(one), Self::Tag(two)) => one.against(two),
             _ => Standing::Untellable,
+        }
+    }
+
+    /// How it stands against `other`, two image tags that are builds of one
+    /// release ordered as [`Tag::against_built`] orders them by `form`. A
+    /// version of any other scheme stands as [`against`](Self::against)
+    /// says: its scheme says what orders it.
+    #[must_use]
+    pub fn against_built(&self, other: &Self, form: &BuildForm) -> Standing {
+        match (self, other) {
+            (Self::Tag(one), Self::Tag(two)) => one.against_built(two, form),
+            _ => self.against(other),
         }
     }
 

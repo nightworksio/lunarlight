@@ -24,6 +24,27 @@ fn two_tags_of_one_release_with_different_suffixes_are_not_ordered() {
 }
 
 #[test]
+fn two_builds_of_one_release_are_ordered_by_the_form_the_caller_names() {
+    let form = BuildForm::new("ls{build}").unwrap();
+    let built = |one: &str, two: &str| tag(one).against_built(&tag(two), &form);
+    assert_eq!(built("4.0.15-ls123", "4.0.15-ls124"), Standing::Earlier);
+    assert_eq!(built("4.0.15-ls100", "4.0.15-ls99"), Standing::Later);
+    assert_eq!(built("4.0.15-ls0123", "4.0.15-ls123"), Standing::Same);
+    assert_eq!(built("4.0-ls2", "v4.0.0-ls1"), Standing::Later);
+    // The release comes first, whatever the builds.
+    assert_eq!(built("4.0.16-ls1", "4.0.15-ls124"), Standing::Later);
+    assert_eq!(built("4.0.15-ls124", "4.0.16-r1"), Standing::Earlier);
+    // One of the two alone is of the form, on either side.
+    assert_eq!(built("4.0.15-ls123", "4.0.15"), Standing::Untellable);
+    assert_eq!(built("4.0.15", "4.0.15-ls123"), Standing::Untellable);
+    assert_eq!(built("4.0.15-ls123", "4.0.15-r124"), Standing::Untellable);
+    // What stands without a form stands with one.
+    assert_eq!(built("4.0.15-r1", "4.0.15-r1"), Standing::Same);
+    assert_eq!(built("v4.0.15-r1", "4.0.15-r1"), Standing::Same);
+    assert_eq!(built("latest-ls1", "latest-ls2"), Standing::Untellable);
+}
+
+#[test]
 fn a_build_tag_is_ordered_by_the_release_it_carries() {
     assert_eq!(against("9.0.0", "4.0.20.3014-ls327"), Standing::Later);
     assert_eq!(against("4.0.14", "4.0.20.3014-ls327"), Standing::Earlier);

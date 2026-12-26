@@ -30,6 +30,12 @@
 //! versions is the later is the failure ordering exists to prevent, so
 //! where a scheme gives no order none is guessed.
 //!
+//! Who runs the image knows how its builder counts. With the [`BuildForm`]
+//! they name, `ls{build}`, [`Version::against_built`] puts two builds of one
+//! release in order: `4.0.15-ls123` before `4.0.15-ls124`. A suffix that is
+//! not of the form, and a release's own tag beside a build of it, stay
+//! untellable.
+//!
 //! Within one scheme the order is total where it answers: the same answer
 //! read from the other side is reversed, and earlier than something earlier
 //! is earlier.
@@ -78,11 +84,12 @@
 //! default, as npm reads one. A number past what the scheme's own readers
 //! hold is refused rather than rounded.
 //!
-//! With the `problem` feature, which is off by default, [`Error`] and
-//! [`PatternError`] explain themselves as a `lunarlight_problem::Problem`.
+//! With the `problem` feature, which is off by default, [`Error`],
+//! [`PatternError`] and [`BuildFormError`] explain themselves as a
+//! `lunarlight_problem::Problem`.
 //!
 //! ```
-//! use lunarlight_version::{Limits, Scheme, Standing, Step, Version};
+//! use lunarlight_version::{BuildForm, Limits, Scheme, Standing, Step, Version};
 //!
 //! let read = |scheme, text| Version::read(scheme, text, &Limits::default());
 //! let candidate = read(Scheme::SemVer, "1.0.0-rc.1")?;
@@ -95,6 +102,9 @@
 //! assert_eq!(rebuilt.against(&built), Standing::Untellable);
 //! assert_eq!(rebuilt.step(&built), Step::Build);
 //!
+//! let form = BuildForm::new("ls{build}").unwrap();
+//! assert_eq!(rebuilt.against_built(&built, &form), Standing::Later);
+//!
 //! let python = read(Scheme::Pep440, "1.0.0")?;
 //! assert_eq!(python.against(&release), Standing::Untellable);
 //! # Ok::<(), lunarlight_version::Error>(())
@@ -106,6 +116,7 @@
 // sum is checked, and a number too large is refused.
 #![deny(clippy::arithmetic_side_effects)]
 
+mod build;
 mod composer;
 mod error;
 mod message;
@@ -120,6 +131,7 @@ mod tag;
 mod title;
 mod version;
 
+pub use build::{BuildForm, BuildFormError};
 pub use composer::Composer;
 pub use error::Error;
 pub use message::{Bumps, Evidence, MOST_FIELD_BYTES, MOST_MESSAGE_BYTES, MOST_UPDATES, Update};
