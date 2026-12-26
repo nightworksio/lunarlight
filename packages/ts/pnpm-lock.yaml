@@ -371,6 +371,30 @@ importers:
 
   clock: {}
 
+  cloudevents:
+    dependencies:
+      '@nightworksio/lunarlight-bytes':
+        specifier: workspace:^
+        version: link:../bytes
+      '@nightworksio/lunarlight-encoding':
+        specifier: workspace:^
+        version: link:../encoding
+      '@nightworksio/lunarlight-http':
+        specifier: workspace:^
+        version: link:../http
+      '@nightworksio/lunarlight-json':
+        specifier: workspace:^
+        version: link:../json
+      '@nightworksio/lunarlight-schema':
+        specifier: workspace:^
+        version: link:../schema
+      '@nightworksio/lunarlight-secret':
+        specifier: workspace:^
+        version: link:../secret
+      '@nightworksio/lunarlight-trace':
+        specifier: workspace:^
+        version: link:../trace
+
   codegen:
     dependencies:
       '@nightworksio/lunarlight-bytes':

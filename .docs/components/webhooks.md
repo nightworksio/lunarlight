@@ -6,7 +6,7 @@ that travels with a message is made over.
 | Component | What it is for | Rust | PHP | TypeScript |
 |---|---|---|---|---|
 | [`webhook`](#webhook) | verifying a vendor's delivery, and signing one as a vendor would | yes | yes | yes |
-| [`cloudevents`](#cloudevents) | an event as CloudEvents 1.0 writes one, in JSON and over HTTP | yes | | |
+| [`cloudevents`](#cloudevents) | an event as CloudEvents 1.0 writes one, in JSON and over HTTP | yes | | yes |
 | [`signature`](#signature) | HTTP message signatures, digests and Data Integrity proofs | yes | | |
 
 ## `webhook`
@@ -149,6 +149,22 @@ assert_eq!(message.body, br#"{"total":1250}"#);
 
 let received = Received::read(&message.headers, &message.body, &limits)?;
 assert_eq!(received.mode, Mode::Binary);
+```
+
+<!-- from: packages/ts/cloudevents/test/message.test.ts -->
+
+```ts
+const event = new CloudEvent({
+    id: '7f3a',
+    source: '/orders',
+    type: 'com.example.order.placed',
+    time: '2026-12-26T09:30:00Z',
+    extensions: { tenant: 'acme' },
+    data: Data.json('{"total":1250}'),
+});
+const message = Message.binary(event);
+const { mode, events } = received(message.headers(), message.body());
+expect(mode).toBe('binary');
 ```
 
 What is here:

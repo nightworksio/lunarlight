@@ -65,8 +65,8 @@ and sized.
 
 - Secrets and crypto: `secret`, `redact`, `shown`, `crypto`, `token`,
   `webauthn`, `session`, `webpush`.
-- Webhooks and HTTP: `webhook`, `http`, `url`, `ip`, `sse`, `socket`,
-  `oauth`.
+- Webhooks and HTTP: `webhook`, `cloudevents`, `http`, `url`, `ip`, `sse`,
+  `socket`, `oauth`.
 - Formats: `json`, `yaml`, `toml`, `csv`, `cbor`, `schema`, `codegen`,
   `config`, `units`, `bytes`.
 - Text: `locale`, `messageformat`, `prose`, `lines`, `merge`, `glob`, `named`.

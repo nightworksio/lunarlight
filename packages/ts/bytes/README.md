@@ -6,8 +6,8 @@ anyone else: its exports change with them, without notice.
 
 Those packages are `@nightworksio/lunarlight-` followed by each of these:
 
-- `activitypub`, `backoff`, `cassette`, `cbor`, `ci`, `codegen`, `config`, `crawl`,
-  `crypto`, `crypto-rustcrypto`, `csv`, `doctor`, `forge`, `gateway`, `http`,
+- `activitypub`, `backoff`, `cassette`, `cbor`, `ci`, `cloudevents`, `codegen`,
+  `config`, `crawl`, `crypto`, `crypto-rustcrypto`, `csv`, `doctor`, `forge`, `gateway`, `http`,
   `ical`, `ip`, `json`, `jsonld`, `locale`, `mail`, `merge`, `messageformat`, `named`,
   `oauth`, `problem`, `redact`, `schedule`, `secret`, `sse`, `statement`, `token`,
   `units`, `version`, `webauthn`, `webhook`, `webpush` and `yaml`.
