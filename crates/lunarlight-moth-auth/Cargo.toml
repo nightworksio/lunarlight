@@ -1,6 +1,6 @@
 [package]
 name = "lunarlight-moth-auth"
-description = "Moth's auth: the session and the bearer token of each request found before its handler runs, taken as arguments, and every refusal of a sign-in answered as a problem"
+description = "Moth's auth: the session, the bearer token and the access key of each request found before its handler runs, taken as arguments, and every refusal of a sign-in answered as a problem"
 version.workspace = true
 edition.workspace = true
 rust-version.workspace = true
@@ -10,7 +10,10 @@ authors.workspace = true
 publish.workspace = true
 
 [features]
-default = ["oauth", "problem"]
+default = ["access-key", "oauth", "problem"]
+# The access keys people make, and the scopes a route needs of one. On by
+# default, as every part of an application is.
+access-key = ["lunarlight-signin/access-key"]
 # The arguments and the answer of a sign-in at a provider, and the access
 # tokens of an authorization server's. On by default, as every part of an
 # application is; one that takes neither turns it off and builds no OAuth.
@@ -55,8 +58,9 @@ lunarlight-store.workspace = true
 [dev-dependencies]
 # The moment the tests' clock starts at.
 jiff.workspace = true
-# The signature of a bearer token made in the tests, in HMAC.
-lunarlight-crypto-rustcrypto.workspace = true
+# The signature of a bearer token made in the tests, in HMAC, and what a
+# second factor's secret is sealed with.
+lunarlight-crypto-rustcrypto = { workspace = true, features = ["seal"] }
 # Doctor's report behind a bearer token, the guard its route is mounted
 # with.
 lunarlight-moth = { workspace = true, features = ["health"] }

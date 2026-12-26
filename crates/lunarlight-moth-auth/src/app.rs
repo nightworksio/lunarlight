@@ -13,11 +13,15 @@ use lunarlight_crypto::{DynVerifier, Verifier};
 #[cfg(feature = "oauth")]
 use lunarlight_moth::RouteError;
 use lunarlight_moth::{Admission, App, Hold, mark_admitted};
+#[cfg(feature = "access-key")]
+use lunarlight_signin::AccessKeys;
 use lunarlight_signin::{Bearers, Outbox, Sessions, SignInRefusal};
 use lunarlight_store::{DynKv, Kv};
 
 #[cfg(feature = "oauth")]
 use crate::access::ApiAccess;
+#[cfg(feature = "access-key")]
+use crate::access_key::KeyAdmission;
 use crate::bearer::Carried;
 use crate::outbox::Posting;
 use crate::session::Admitted;
@@ -119,6 +123,21 @@ pub trait AppAuth: Sized {
     fn bearers_outliving_resets<V, T>(self, bearers: Bearers, verifier: V, clock: T) -> Self
     where
         V: Verifier + Send + 'static,
+        T: Clock + Send + 'static;
+
+    /// The application, finding the access key of each request it routes as
+    /// `keys` says, in `kv`, at the time `clock` reads, for the
+    /// [`AccessKey`](crate::AccessKey) a handler takes.
+    ///
+    /// A key ends with its holder's sessions where `keys` is not made
+    /// `outliving_resets`, so `kv` is the store those are kept in. An
+    /// application may admit bearer tokens beside them: a request carries
+    /// one credential, and each route says which it takes.
+    #[cfg(feature = "access-key")]
+    #[must_use]
+    fn access_keys<K, T>(self, keys: AccessKeys, kv: K, clock: T) -> Self
+    where
+        K: Kv + Send + 'static,
         T: Clock + Send + 'static;
 
     /// The application, finding the session of each request it routes as
@@ -233,6 +252,15 @@ impl<C: Send + Sync + 'static, H: Hold> AppAuth for App<C, H> {
         self.admitting(BearerAdmission::unheld(bearers, verifier, clock))
     }
 
+    #[cfg(feature = "access-key")]
+    fn access_keys<K, T>(self, keys: AccessKeys, kv: K, clock: T) -> Self
+    where
+        K: Kv + Send + 'static,
+        T: Clock + Send + 'static,
+    {
+        self.admitting(KeyAdmission::new(keys, kv, clock))
+    }
+
     fn sessions<K, T>(self, sessions: Sessions, kv: K, clock: T) -> Self
     where
         K: Kv + Send + 'static,
@@ -300,12 +328,31 @@ impl Admission for BearerAdmission {
     }
 }
 
+/// The store and the clock an admission asks, whatever they are.
+pub(crate) struct Ports {
+    pub(crate) kv: Box<dyn DynKv + Send>,
+    pub(crate) clock: Box<dyn Clock + Send>,
+}
+
+impl Ports {
+    /// The store `kv` and the clock `clock`.
+    pub(crate) fn new<K, T>(kv: K, clock: T) -> Self
+    where
+        K: Kv + Send + 'static,
+        T: Clock + Send + 'static,
+    {
+        Self {
+            kv: Box::new(kv),
+            clock: Box::new(clock),
+        }
+    }
+}
+
 /// The admission of sessions, of one type whatever its ports, as the
 /// admission of bearer tokens is.
 pub(crate) struct SessionAdmission {
     sessions: Sessions,
-    kv: Box<dyn DynKv + Send>,
-    clock: Box<dyn Clock + Send>,
+    ports: Ports,
 }
 
 impl SessionAdmission {
@@ -317,15 +364,14 @@ impl SessionAdmission {
     {
         Self {
             sessions,
-            kv: Box::new(kv),
-            clock: Box::new(clock),
+            ports: Ports::new(kv, clock),
         }
     }
 }
 
 impl Admission for SessionAdmission {
     async fn admit(&self, request: &mut Parts) {
-        let (kv, clock) = (&*self.kv, &*self.clock);
+        let (kv, clock) = (&*self.ports.kv, &*self.ports.clock);
         let found = self.sessions.load(kv, clock, &request.headers).await;
         // A page anyone may see is answered whatever the cookie was, so a
         // refusal is put beside the request and refuses nothing here.

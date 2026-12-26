@@ -23,39 +23,11 @@ use lunarlight_oauth::{
 };
 use lunarlight_signin::{Bearers, SignInRefusal};
 
+use crate::scopes::Scopes;
+
 /// The path every metadata document of an API is under (RFC 9728, section
 /// 3.1), as each well-known one is (RFC 8615).
 const WELL_KNOWN: &str = "/.well-known/";
-
-/// The scopes a route needs of the access token it is called with, as a
-/// type of the application's: `()` needs none.
-///
-/// A route names them where it takes its [`AccessToken`], so what a client
-/// is told it lacks is what the route asks.
-///
-/// ```
-/// use lunarlight_moth_auth::{AccessToken, Scopes};
-///
-/// /// What writing a note needs.
-/// struct Writes;
-///
-/// impl Scopes for Writes {
-///     const SCOPES: &[&str] = &["notes:write"];
-/// }
-///
-/// async fn write(token: AccessToken<Writes>) -> String {
-///     token.subject().unwrap_or_default().to_owned()
-/// }
-/// # drop(write);
-/// ```
-pub trait Scopes {
-    /// Each scope that is needed, as its issuer writes it.
-    const SCOPES: &[&str];
-}
-
-impl Scopes for () {
-    const SCOPES: &[&str] = &[];
-}
 
 /// The access token a request carries, as [`AppAuth::access_tokens`] checked
 /// it: the `AccessToken` of `lunarlight-oauth`, with every scope `S` names.

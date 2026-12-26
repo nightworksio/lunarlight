@@ -4,15 +4,16 @@ Moth's auth: the session and the bearer token of each request found
 before its handler runs, and handed to it as arguments.
 
 Sign-in itself is a component, `lunarlight-signin`, which a program
-takes with no crate of Moth: sessions, bearer tokens, passwords, links,
-providers, passkeys, the check of where a request was sent from, the
-policies and every refusal. An application names it for each of those,
-and this crate for joining it.
+takes with no crate of Moth: sessions, bearer tokens, access keys,
+passwords, links, providers, passkeys, a second factor, the check of
+where a request was sent from, the policies and every refusal. An
+application names it for each of those, and this crate for joining it.
 
 What is here:
 
 - `AppAuth`, through which an application admits bearer tokens,
-  `app.bearers(bearers, verifier, clock, sessions, kv)`, and sessions,
+  `app.bearers(bearers, verifier, clock, sessions, kv)`, access keys,
+  `app.access_keys(keys, kv, clock)`, and sessions,
   `app.sessions(sessions, kv, clock)`. It puts what each request it
   routes carries beside it, on every host alike: an extractor reads what
   a request holds and does not wait, so what has to wait for the store
@@ -28,6 +29,9 @@ What is here:
   browser that comes back from a provider, a `Followed` for the
   browser that followed a sign-in link, and an `Outbox` for what a
   password's work and a link's send.
+- `AccessKey`, the key a person made that a request carries, with the
+  `Scopes` its route needs: `AccessKey<Writes>`, as
+  `AccessToken<Writes>` is the sign-in server's.
 - `Asker`, who a policy's subject is read from a request as.
 - `Redirect`, the answer that sends a browser to a provider.
 - `AuthRefusal`, the engine's refusal as an application answers it:
@@ -56,17 +60,22 @@ private, no-store`, unless its handler writes another: what whoever
 signed in is answered is theirs alone.
 
 A request that carries what was refused is answered with the refusal in
-the handler's place. An application one of whose routes takes a
-`Bearer`, an `AccessToken` or a `Session`, a `MaybeSession` and
-the subject of a policy among them, and that admits none does not start:
-its start names the route and which call of `AppAuth` it lacks.
+the handler's place.
+
+An application one of whose routes takes a `Bearer`, an `AccessToken`,
+an `AccessKey` or a `Session`, a `MaybeSession` and the subject of a
+policy among them, and that admits none does not start: its start names the
+route and which call of `AppAuth` it lacks. Nor does one of whose routes
+needs a scope that no challenge can name.
 
 A connection a host holds past the router reads them from its request's
 extensions by `Bearer::admitted` and `Session::admitted`.
 
-A sign-in, a ceremony and a session's start are begun and finished in a
-handler, which awaits them with the ports the application's context
-holds.
+A sign-in, a second factor, a ceremony and a session's start are begun
+and finished in a handler, which awaits them with the ports the
+application's context holds. A half sign-in, whose second factor is
+asked for still, is no session: a route that takes a `Session` refuses
+it as it refuses a request with none.
 
 A feature crate is a part an application may leave out, so it names no
 other feature crate, builds for both wasm32 targets, and reaches no
@@ -74,7 +83,8 @@ runtime. The one outside crate its row in the architecture table lists
 is `http`, whose request it reads.
 
 The arguments of a sign-in at a provider, and access tokens, come with
-the `oauth` feature, on by default as it is the engine's. With the `problem` feature, on by
+the `oauth` feature, and access keys with `access-key`, each on by default.
+With the `problem` feature, on by
 default as Moth's core has it, each refusal explains itself as a
 `lunarlight_problem::Problem` under the application's code.
 
