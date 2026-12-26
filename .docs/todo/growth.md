@@ -1,7 +1,7 @@
 # TODO: what the kit and the framework grow
 
 Work packages P9.130 to P9.156, P9.163 to P9.170, P9.173 to P9.186 and P9.189
-to P9.195: what a self-hosted application, its clients and its plugins need of
+to P9.196: what a self-hosted application, its clients and its plugins need of
 the kit. [TODO.md](../../TODO.md) holds the order, the rules and every other
 package. Each box lands whole, with its vectors, its twins and its docs, as a
 pull request of its own or a stack of them.
@@ -335,3 +335,10 @@ pull request of its own or a stack of them.
       request at a time and a least time between two whoever asks.
       `Provider::finish_kept` signs in with them. The Rust crates, the
       vectors, the TypeScript twin and the fuzz target carry it.
+- [ ] **P9.196 `ci`: what the results service's answers do not say.**
+      (agent: `lunarlight-extractor`, S) An answer with no readable `ok` is
+      a refusal of its own kind, never an empty cache, and a listing with
+      no `artifacts` is refused. An entry kept is `Done`, its id known or
+      not. An error names the field at fault, and what is wrong with an
+      address. A signed address takes its caller's name, or `https` alone.
+      The Rust crate, its vectors and the fuzz target carry it.
