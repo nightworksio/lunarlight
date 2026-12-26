@@ -49,6 +49,28 @@ fn an_application_s_work_after_its_answer_is_each_after_s_in_turn() {
     );
 }
 
+/// Work that waits for what never comes.
+struct Stuck;
+
+impl After for Stuck {
+    fn after(&self, _: Then) -> Option<Boxed<'static, ()>> {
+        Some(Box::pin(std::future::pending()))
+    }
+}
+
+#[test]
+fn work_that_is_stuck_holds_up_no_other() {
+    let done = Arc::new(Mutex::new(Vec::new()));
+    let app = App::new(()).after(Stuck).after(Noted {
+        name: "spans",
+        waits_for: None,
+        done: Arc::clone(&done),
+    });
+    let work = app.afterwards(Then::Stops).unwrap();
+    assert!(lunarlight_port::poll_once(work).is_pending());
+    assert_eq!(*done.lock().unwrap(), [("spans", Then::Stops)]);
+}
+
 #[test]
 fn an_application_with_no_work_after_its_answer_has_none_to_do() {
     let done = Arc::new(Mutex::new(Vec::new()));

@@ -317,7 +317,7 @@ impl<C: Send + Sync + 'static, K: Hold> App<C, K> {
         self
     }
 
-    /// The application, doing `after`'s work once it has answered, after
+    /// The application, doing `after`'s work once it has answered, beside
     /// the work it took before: what a watch kept, sent on, which no
     /// request waits for.
     #[must_use]
@@ -326,10 +326,10 @@ impl<C: Send + Sync + 'static, K: Hold> App<C, K> {
         self
     }
 
-    /// The work it does now that it has answered, each [`After`]'s in the
-    /// order it was handed them, or `None` where none has any: what its
-    /// host runs where it can do work that answers no one, `then` saying
-    /// whether the host goes on once it is done.
+    /// The work it does now that it has answered, each [`After`]'s beside
+    /// the others, or `None` where none has any: what its host runs where it
+    /// can do work that answers no one, `then` saying whether the host goes
+    /// on once it is done.
     #[must_use]
     pub fn afterwards(&self, then: Then) -> Option<Boxed<'static, ()>> {
         self.afters.work(then)

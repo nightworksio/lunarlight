@@ -75,7 +75,7 @@ pub trait Feature: Send + Sync + 'static {
 /// use lunarlight_moth::Runs;
 ///
 /// // A host with a timer, and no queue and no workflows of its own.
-/// let runs = Runs::nothing().jobs();
+/// let runs = Runs::nothing().jobs().afterwards();
 /// # drop(runs);
 /// ```
 #[derive(Debug, Clone)]
@@ -88,6 +88,10 @@ pub struct Runs {
 /// The scheduled jobs of an application, which are the core's own and so no
 /// [`Feature`], among what a host runs.
 enum Jobs {}
+
+/// The work an application does once it has answered, which is the core's
+/// own as well.
+enum Afterwards {}
 
 impl Runs {
     /// A host that answers requests, and runs nothing beside them.
@@ -112,6 +116,15 @@ impl Runs {
     /// The same, firing the application's scheduled jobs.
     pub fn jobs(mut self) -> Self {
         self.kinds.push(TypeId::of::<Jobs>());
+        self
+    }
+
+    /// The same, doing the work the application does once it has answered:
+    /// a host that asks for it through
+    /// [`App::afterwards`](crate::App::afterwards) wherever it answered or
+    /// ran a job.
+    pub fn afterwards(mut self) -> Self {
+        self.kinds.push(TypeId::of::<Afterwards>());
         self
     }
 

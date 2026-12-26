@@ -1,7 +1,7 @@
 //! The work an application does once it has answered, which no request
 //! waits for: what a feature crate kept, sent on.
 
-use lunarlight_port::Boxed;
+use lunarlight_port::{Boxed, all};
 
 /// What a host does once the work it was handed is done, which says how
 /// long that work may wait.
@@ -29,6 +29,9 @@ lunarlight_port::port! {
     /// `waitUntil`; after a Compute service or a Spin component has sent
     /// its answer; between two of Lambda's invocations; and each second,
     /// and once more as it stops, in a native process.
+    ///
+    /// A host says that it does with
+    /// [`Runs::afterwards`](crate::Runs::afterwards).
     pub trait After: Sync {
         /// The work to do now, or `None` where there is none: `then` says
         /// what the host does once it is done, so whether what is held may
@@ -50,12 +53,14 @@ lunarlight_port::port! {
 pub(crate) struct Afters(Vec<Box<dyn DynAfter + Send>>);
 
 impl Afters {
-    /// The same, doing `after` once those before it are done.
+    /// The same, doing `after` beside those before it.
     pub(crate) fn push(&mut self, after: Box<dyn DynAfter + Send>) {
         self.0.push(after);
     }
 
-    /// What each has to do now, done in turn, or `None` where none has any.
+    /// What each has to do now, or `None` where none has any. Each is done
+    /// beside the others, so that a mail server that does not answer keeps
+    /// no span from its collector.
     pub(crate) fn work(&self, then: Then) -> Option<Boxed<'static, ()>> {
         let works: Vec<Boxed<'static, ()>> = self
             .0
@@ -65,11 +70,7 @@ impl Afters {
         if works.is_empty() {
             return None;
         }
-        Some(Box::pin(async move {
-            for work in works {
-                work.await;
-            }
-        }))
+        Some(Box::pin(all(works)))
     }
 }
 
