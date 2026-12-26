@@ -27,6 +27,7 @@ mod suites;
 
 pub use jobs::{Job, JobQuery};
 pub use statuses::CommitStatus;
+pub(crate) use statuses::set as status_set;
 pub use suites::CheckSuite;
 
 /// Which runs a listing asks for: each it names, as the forge names it,

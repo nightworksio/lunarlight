@@ -46,16 +46,40 @@
 //! - `required`: a branch, read as `required_checks` reads it; what it
 //!   finds is written `{ "checks", "pipeline", "head", "protected",
 //!   "merge_queue", "merge_queue_method" }`.
+//! - `set_status` `{ "sha", "state", "context", "description",
+//!   "target_url" }`, `state` a status state's name and each after it
+//!   left out where the status does not say it; what it finds is written
+//!   as `statuses` writes a status.
+//! - `create_check_run` `{ "name", "head_sha", "status", "conclusion",
+//!   "output", "details_url", "external_id" }`: `status` is `queued` or
+//!   `in_progress`, or `conclusion` a conclusion's name, for a run that
+//!   is done, and `output` `{ "title", "summary", "text" }`, each but the
+//!   first two left out where the run does not say it. A check run is
+//!   written `{ "id", "name", "head_sha", "state", "said", "url",
+//!   "details_url", "external_id" }`.
+//! - `update_check_run`: as `create_check_run`, with the run's `id` in
+//!   place of `head_sha`, `name` left out where it is left as it is, and
+//!   `annotations`, each `{ "path", "line", "through", "columns", "level",
+//!   "message", "title", "raw_details" }`: `through` the last line,
+//!   `columns` `[start, end]` and `level` a level's name, each but `path`,
+//!   `line`, `level` and `message` left out where it is not said. What it
+//!   finds is written `{ "run" }`, the check run, or `{ "failed": {
+//!   "error", "status", "said", "sent" } }` beside the requests it had
+//!   asked for by then: the kind, the status the forge answered, what it
+//!   said, and how many annotations were sent before it.
 
 use lunarlight_forge::{
-    ChangedFile, Check, CheckSuite, CheckValidators, Commit, CommitStatus, CompareStatus, Compared,
-    Error, Job, JobQuery, MergeMethod, Rechecked, Repository, Required, Run, RunQuery, Validators,
+    Annotating, Annotation, AnnotationLevel, ChangedFile, Check, CheckOutput, CheckRun,
+    CheckRunEdit, CheckSuite, CheckValidators, Commit, CommitStatus, CompareStatus, Compared,
+    Conclusion, Error, Flow, Job, JobQuery, MergeMethod, NewCheckRun, NewStatus, Progress,
+    Rechecked, Repository, Required, Run, RunQuery, StatusState, Step, Validators,
 };
+use lunarlight_http::{Request, Response};
 use serde::Deserialize;
 use serde::de::DeserializeOwned;
 use serde_json::{Value as Json, json};
 
-use crate::call::{Made, got, listed, made, polled};
+use crate::call::{Driven, Made, got, listed, made, polled};
 use crate::item::{account, check, time};
 
 #[derive(Deserialize)]
@@ -111,6 +135,54 @@ struct Comparing {
 #[serde(deny_unknown_fields)]
 struct Nothing {}
 
+#[derive(Deserialize)]
+#[serde(deny_unknown_fields)]
+struct Setting {
+    sha: String,
+    state: String,
+    context: Option<String>,
+    description: Option<String>,
+    target_url: Option<String>,
+}
+
+#[derive(Deserialize)]
+#[serde(deny_unknown_fields)]
+struct Shown {
+    title: String,
+    summary: String,
+    text: Option<String>,
+}
+
+#[derive(Deserialize)]
+#[serde(deny_unknown_fields)]
+struct Noted {
+    path: String,
+    line: u32,
+    through: Option<u32>,
+    columns: Option<(u32, u32)>,
+    level: String,
+    message: String,
+    title: Option<String>,
+    raw_details: Option<String>,
+}
+
+/// A check run made or changed: `head_sha` where it is made, `id` where
+/// it is changed.
+#[derive(Deserialize)]
+#[serde(deny_unknown_fields)]
+struct Reported {
+    id: Option<u64>,
+    name: Option<String>,
+    head_sha: Option<String>,
+    status: Option<String>,
+    conclusion: Option<String>,
+    output: Option<Shown>,
+    details_url: Option<String>,
+    external_id: Option<String>,
+    #[serde(default)]
+    annotations: Vec<Noted>,
+}
+
 /// The flow the call `name` makes of `value` on `repository`, or `None`
 /// where it is none of this family's.
 pub(crate) fn flow(
@@ -165,6 +237,9 @@ pub(crate) fn flow(
                 .required_checks(&branch)
                 .map(|flow| got(flow, required))
         }
+        "set_status" => set_status(repository, &read(value)),
+        "create_check_run" => create_check_run(repository, &read(value)),
+        "update_check_run" => update_check_run(repository, &read(value)),
         _ => return None,
     })
 }
@@ -197,6 +272,146 @@ fn rechecked(repository: &Repository, asked: &Rechecks) -> Result<Made, Error> {
             }),
         }
     }))
+}
+
+/// The one of `all` that `name` names `said`.
+fn named<T: Copy>(all: &[T], name: fn(T) -> &'static str, said: &str) -> T {
+    all.iter().copied().find(|one| name(*one) == said).unwrap()
+}
+
+/// The status `asked` names, set on its commit.
+fn set_status(repository: &Repository, asked: &Setting) -> Result<Made, Error> {
+    let state = named(&StatusState::ALL, StatusState::name, &asked.state);
+    let mut new = NewStatus::new(state);
+    if let Some(context) = &asked.context {
+        new = new.context(context);
+    }
+    if let Some(description) = &asked.description {
+        new = new.description(description);
+    }
+    if let Some(url) = &asked.target_url {
+        new = new.target_url(url);
+    }
+    Ok(made(repository.set_status(&asked.sha, &new)?, status))
+}
+
+/// How far `asked` says its run is, where it says.
+fn progress(asked: &Reported) -> Option<Progress> {
+    if let Some(name) = &asked.conclusion {
+        assert_eq!(
+            asked.status, None,
+            "a run that is done says its conclusion alone"
+        );
+        let conclusion = named(&Conclusion::ALL, Conclusion::name, name);
+        return Some(Progress::Completed(conclusion));
+    }
+    let running = [Progress::Queued, Progress::InProgress];
+    asked
+        .status
+        .as_deref()
+        .map(|said| named(&running, Progress::status, said))
+}
+
+/// The output `asked` says its run shows, where it says.
+fn output(asked: &Reported) -> Option<CheckOutput> {
+    asked.output.as_ref().map(|shown| {
+        let output = CheckOutput::new(&shown.title, &shown.summary);
+        match &shown.text {
+            Some(text) => output.text(text),
+            None => output,
+        }
+    })
+}
+
+/// The check run `asked` names, made on its commit.
+fn create_check_run(repository: &Repository, asked: &Reported) -> Result<Made, Error> {
+    assert!(
+        asked.id.is_none() && asked.annotations.is_empty(),
+        "a run made has no id yet"
+    );
+    let name = asked.name.as_deref().unwrap();
+    let mut run = NewCheckRun::new(name, asked.head_sha.as_deref().unwrap());
+    if let Some(progress) = progress(asked) {
+        run = run.progress(progress);
+    }
+    if let Some(output) = output(asked) {
+        run = run.output(output);
+    }
+    if let Some(url) = &asked.details_url {
+        run = run.details_url(url);
+    }
+    if let Some(id) = &asked.external_id {
+        run = run.external_id(id);
+    }
+    Ok(made(repository.create_check_run(&run)?, check_run))
+}
+
+/// The annotation `noted` names.
+fn annotation(noted: &Noted) -> Annotation {
+    let level = named(&AnnotationLevel::ALL, AnnotationLevel::name, &noted.level);
+    let mut annotation = Annotation::new(&noted.path, noted.line, level, &noted.message);
+    if let Some(line) = noted.through {
+        annotation = annotation.through(line);
+    }
+    if let Some((start, end)) = noted.columns {
+        annotation = annotation.columns(start, end);
+    }
+    if let Some(title) = &noted.title {
+        annotation = annotation.title(title);
+    }
+    if let Some(details) = &noted.raw_details {
+        annotation = annotation.raw_details(details);
+    }
+    annotation
+}
+
+/// The check run `asked` names, changed as it says.
+fn update_check_run(repository: &Repository, asked: &Reported) -> Result<Made, Error> {
+    assert_eq!(asked.head_sha, None, "a run changed stays on its commit");
+    let mut edit = CheckRunEdit::new().annotations(asked.annotations.iter().map(annotation));
+    if let Some(name) = &asked.name {
+        edit = edit.name(name);
+    }
+    if let Some(progress) = progress(asked) {
+        edit = edit.progress(progress);
+    }
+    if let Some(output) = output(asked) {
+        edit = edit.output(output);
+    }
+    if let Some(url) = &asked.details_url {
+        edit = edit.details_url(url);
+    }
+    if let Some(id) = &asked.external_id {
+        edit = edit.external_id(id);
+    }
+    let flow = repository.update_check_run(asked.id.unwrap(), &edit)?;
+    Ok(Made::Driven(Box::new(Changed(flow))))
+}
+
+/// A check run changed, what it found written as `{ "run" }`, and what it
+/// failed with as `{ "failed": { "error", "status", "said", "sent" } }`
+/// beside the requests it had asked for by then.
+struct Changed(Annotating);
+
+impl Driven for Changed {
+    fn start(&mut self) -> Request {
+        self.0.start()
+    }
+
+    fn answer(&mut self, response: Response) -> Result<Step<Json>, Error> {
+        let failed = match self.0.answer(response) {
+            Ok(Step::Send(next)) => return Ok(Step::Send(next)),
+            Ok(Step::Done(run)) => return Ok(Step::Done(json!({ "run": check_run(&run) }))),
+            Err(failed) => failed,
+        };
+        let error = failed.error();
+        let said = error.said().map(|said| said.as_str().to_owned());
+        let failed = json!({
+            "error": failed.kind(), "status": error.status(), "said": said,
+            "sent": failed.sent(),
+        });
+        Ok(Step::Done(json!({ "failed": failed })))
+    }
 }
 
 /// `value`, read as the input of a call.
@@ -268,6 +483,14 @@ fn status(status: &CommitStatus) -> Json {
         "sha": status.sha(), "creator": account(status.creator()),
         "allowed_to_fail": status.allowed_to_fail(), "created": time(status.created()),
         "updated": time(status.updated()),
+    })
+}
+
+fn check_run(run: &CheckRun) -> Json {
+    json!({
+        "id": run.id(), "name": run.name(), "head_sha": run.head_sha(),
+        "state": run.state().name(), "said": run.said(), "url": run.url(),
+        "details_url": run.details_url(), "external_id": run.external_id(),
     })
 }
 
