@@ -247,6 +247,31 @@ fn a_line_of_a_body_says_where_its_word_is() {
     assert_eq!(lines.body(b"12:00 QUJD", 2), None);
     assert_eq!(lines.body(b"ended.", 0), None);
     assert_eq!(lines.body(b"", 0), None);
-    assert_eq!(lines.may_be_body(b"any words at all QUJD"), Some(17..21));
-    assert_eq!(lines.may_be_body(b"any words at all."), None);
+}
+
+#[test]
+fn the_end_of_a_word_that_may_be_of_a_body_is_told_however_it_is_written() {
+    for (line, expected) in [
+        ("any words at all QUJD", 17..21),
+        ("x-QUJD ", 2..6),
+        ("aQU=\tn", 5..6),
+        // The quote before it is of it, and what a string puts after it.
+        (r#"x"QUJD\n\r","#, 1..12),
+        (r"x'QUJD\\n';", 1..11),
+        (r"QUJD\nQUJD", 5..10),
+        (r"QUJD\t", 5..6),
+    ] {
+        assert_eq!(body_end(line.as_bytes()), Some(expected), "{line}");
+    }
+    for line in [
+        "any words at all.",
+        "",
+        " ",
+        "('QUJD')",
+        r"\n",
+        r"a \n",
+        r#"a "","#,
+    ] {
+        assert_eq!(body_end(line.as_bytes()), None, "{line}");
+    }
 }

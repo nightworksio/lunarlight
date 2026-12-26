@@ -45,8 +45,15 @@ pub(crate) const LONGEST: usize = 64 * 1024;
 ///   it is held. Its marker is written when the line it begins on ends, and
 ///   each line after that is forgotten while it reads as a line of the key. So a
 ///   key whose end never comes takes its own lines and not the rest of the log.
-/// - Lines that read as a key's body with no beginning above them, as many as
-///   an end that has none runs back over: 128. One that is not ends them.
+/// - Lines that each end as a line of a key's body does, as many as an end
+///   with no beginning above it runs back over: 128. One that does not ends
+///   them, and so does one whose word has more before it: the end of a word
+///   begins a body once what is before it is removed, and nothing above it is
+///   of that body then.
+/// - The lines an end that is itself held may run back over, 128 more at most.
+///   Where still more wait, each for the end on the next line, the first are
+///   answered as they stand, but for what the ends that are held take of them
+///   in the first reading.
 /// - A marker that names a known value, while another value may still start
 ///   within what it stands for: one of another name makes it the plain marker.
 ///   Nothing it stands for is held, however long values go on overlapping, nor
@@ -184,9 +191,7 @@ impl Stream {
             _ => {
                 // A line too long to read is not read for a key either.
                 let carried = (!self.overlong).then_some(&self.carried);
-                let to = self
-                    .rules
-                    .held_back(&self.held, self.covered, until, carried);
+                let to = self.rules.held_back(&self.held, until, carried);
                 self.hold = Some((until, to));
                 to
             }
@@ -224,27 +229,32 @@ impl Stream {
         }
     }
 
-    /// The lines up to `until` that are too long to be read.
-    fn unread(&self, until: usize) -> Vec<Range<usize>> {
+    /// The lines that are held and too long to be read.
+    fn unread(&self) -> Vec<Range<usize>> {
         if !self.rules.by_line() {
             return Vec::new();
         }
-        lines(self.held.get(..until).unwrap_or_default())
+        lines(&self.held)
             .filter(|line| line.len() > self.longest || (self.overlong && line.start == 0))
             .collect()
     }
 
     /// Answers for what is held up to `until`.
+    ///
+    /// Every line that is too long has a byte, as no line is too long before
+    /// it has one more than the longest, and what is kept of one is never
+    /// nothing.
     fn release(&mut self, until: usize, out: &mut Vec<u8>) {
         let mut until = until;
-        let unread = self.unread(until);
+        let unread = self.unread();
         let mut spans = self
             .rules
             .spans(&self.held, until, &mut self.carried, &unread, self.cut);
+        let before = ..until;
         spans.extend(
             unread
                 .into_iter()
-                .filter(|line| !line.is_empty())
+                .filter(|line| before.contains(&line.start))
                 .map(|line| Span::new(line, OVERLONG)),
         );
         if self.rules.by_line() {

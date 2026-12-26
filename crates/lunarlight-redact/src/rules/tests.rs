@@ -1,5 +1,6 @@
 use super::*;
 use crate::Redactor;
+use crate::block::RUN;
 use crate::testing::{joined, known, pairs, taken};
 
 fn rules(values: &[&str], shapes: Vec<Shape>) -> Rules {
@@ -261,7 +262,7 @@ fn an_end_with_no_beginning_runs_back_over_the_body_above_it() {
 fn a_stream_holds_back_the_lines_of_a_body_an_end_could_run_back_over() {
     let standard = rules(&[], Shape::standard().unwrap());
     let full = "QUJD".repeat(16);
-    let held = |text: &str| standard.held_back(text.as_bytes(), 0, text.len(), None);
+    let held = |text: &str| standard.held_back(text.as_bytes(), text.len(), None);
     assert_eq!(held(&format!("a b\n{full}\n{full}\nQUI=\n")), 4);
     assert_eq!(held(&format!("a b\n{full}\n")), 4);
     assert_eq!(held("a b\nQUI=\n"), 9);
@@ -269,19 +270,35 @@ fn a_stream_holds_back_the_lines_of_a_body_an_end_could_run_back_over() {
     assert_eq!(held(&format!("a b\n{full}\nQUI=\n{full}\n")), 74);
     assert_eq!(held(&format!("1 w {full}\n")), 0);
     assert_eq!(held(&format!("{full}\n").repeat(RUN + 1)), full.len() + 1);
-    // What is right after a marker may be of a body, and right after what one
-    // written already stands for. The lines an end before it runs back over
-    // are held with it, and no more of them than one end takes.
+    // The end of a word may be of a body, once what is before it is taken,
+    // and then nothing above it is. A quote written around what was taken is
+    // of the word too.
     assert_eq!(held(&format!("a b\n-[X]{full}\n")), 4);
-    assert_eq!(held(&format!("a b\n[X]-{full}\n")), 73);
+    assert_eq!(held(&format!("a b\n[X]-{full}\n")), 4);
     assert_eq!(held(&format!("a b\n[X]{full} -\n")), 74);
-    let text = format!("-{full}\n");
-    assert_eq!(standard.held_back(text.as_bytes(), 1, text.len(), None), 0);
+    assert_eq!(held(&format!("-{full}\n")), 0);
+    assert_eq!(held(&format!("a b\n{full}\nx-{full}\n")), 69);
+    assert_eq!(held(&format!("x-{}\n", &full[..39])), 0);
+    assert_eq!(held(&format!("x-{}\n", &full[..38])), 41);
+    assert_eq!(held(&format!("a {}\n", &full[..39])), 42);
+    // An end that is held runs back over lines above it, as many as one end
+    // does and the nearest of them short, and what is held is no more than
+    // twice that.
     let end = joined("-----END PRIV<>ATE KEY-----");
     let ended = format!("{end}[X]{full}\n");
     assert_eq!(held(&format!("a b\n{full}\nQUI=\n{ended}")), 4);
-    assert_eq!(held(&format!("a b\n{full}\nQUI=\n-[X]{full}\n")), 74);
-    assert_eq!(held(&ended.repeat(RUN + 1)), ended.len());
+    assert_eq!(held(&format!("a b\n{full}\n{end} next {full}\n")), 4);
+    assert_eq!(held(&format!("a b\n{full}\n{end} QUI=\n{full}\n")), 100);
+    let many = format!("{full}\n").repeat(RUN);
+    assert_eq!(held(&format!("a b\n{many}{ended}")), 4);
+    assert_eq!(held(&format!("a b\n{full}\n{many}{ended}")), 69);
+    assert_eq!(held(&ended.repeat(2 * RUN + 1)), ended.len());
+    // The lines after a key that begins in a line are its own, but not those
+    // an end before it takes.
+    let begin = joined("-----BEGIN PRIV<>ATE KEY-----");
+    let keyed = format!("{begin}{full}\n");
+    assert_eq!(held(&keyed), keyed.len());
+    assert_eq!(held(&format!("{end}{keyed}")), 0);
     // The lines of a key that is open are its own, and the line that is not
     // one of them may be of another.
     let open = Carried {
@@ -290,23 +307,30 @@ fn a_stream_holds_back_the_lines_of_a_body_an_end_could_run_back_over() {
     };
     let text = format!("{full}\n{full}\n1 {full}\n{full}\n");
     assert_eq!(
-        standard.held_back(text.as_bytes(), 0, text.len(), Some(&open)),
+        standard.held_back(text.as_bytes(), text.len(), Some(&open)),
         130
     );
+    // A key goes on past no marker, and where another begins in it, that one
+    // goes on.
+    let bare = joined("MIIEvQIB<>ADANBg") + &"QUJD".repeat(12);
+    assert_eq!(held(&format!("{bare}\n")), 0);
+    for (text, to) in [
+        (format!("{full}\n{full}[X]{full}\n"), 65),
+        (format!("[X]Version: 1{full}\n{full}\n"), 0),
+        (format!("{bare}\",\n{full}\n"), bare.len() + 3),
+        (format!("{bare}\n{full}\n"), bare.len() + 66),
+    ] {
+        let held = standard.held_back(text.as_bytes(), text.len(), Some(&open));
+        assert_eq!(held, to, "{text}");
+    }
     let text = format!("{full}\n{full}\n");
+    assert_eq!(standard.held_back(text.as_bytes(), 130, Some(&open)), 130);
     assert_eq!(
-        standard.held_back(text.as_bytes(), 0, 130, Some(&open)),
-        130
-    );
-    assert_eq!(
-        standard.held_back(text.as_bytes(), 0, 130, Some(&Carried::default())),
+        standard.held_back(text.as_bytes(), 130, Some(&Carried::default())),
         0
     );
     let none = rules(&[], Vec::new());
-    assert_eq!(
-        none.held_back(format!("{full}\n").as_bytes(), 0, 65, None),
-        65
-    );
+    assert_eq!(none.held_back(format!("{full}\n").as_bytes(), 65, None), 65);
 }
 
 /// Writing the marker in place of each range taken, in the text as it was

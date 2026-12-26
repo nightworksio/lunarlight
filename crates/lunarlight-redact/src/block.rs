@@ -16,7 +16,7 @@ use std::sync::LazyLock;
 use regex::bytes::Regex;
 
 use crate::error::RuleError;
-use crate::scan::is_space;
+use crate::scan::{back, is_space};
 use crate::shape::compiled;
 
 /// The name of the shape.
@@ -195,12 +195,6 @@ impl Lines {
             .then_some(start..end)
     }
 
-    /// Where the last word of `line` is, where the line can be one of a key's
-    /// body with whatever words in front of it.
-    pub(crate) fn may_be_body(&self, line: &[u8]) -> Option<Range<usize>> {
-        self.body(line, count(line).saturating_sub(1))
-    }
-
     /// The key that is open after `text`, the end of a line that is too long to
     /// be read, where `open` was before it.
     ///
@@ -251,6 +245,41 @@ impl Lines {
             Line::Outside
         }
     }
+}
+
+/// Where the longest end of the last word of `line` is that a line of a key's
+/// body may be, or nothing where none is. The whole word is, where the line
+/// can be one of a body as it stands. Less of it is one once a rule takes what
+/// is before that, as a body may begin right after a marker.
+///
+/// It may be more than [`BODY`] takes, as every sign that may stand after a
+/// body is passed over here in any order, and never less.
+pub(crate) fn body_end(line: &[u8]) -> Option<Range<usize>> {
+    let before = |at: usize| line.get(..at).unwrap_or_default();
+    let end = back(line, is_space);
+    let mut last = back(before(end), is_after_body);
+    let mut start = back(before(last), is_of_body);
+    // A break a string writes as `\n` or `\r` ends in a letter that a body
+    // has too.
+    while before(start).ends_with(b"\\") && matches!(line.get(start..last), Some(b"n" | b"r")) {
+        last = back(before(start), is_after_body);
+        start = back(before(last), is_of_body);
+    }
+    if start == last {
+        return None;
+    }
+    let quoted = before(start).ends_with(b"\"") || before(start).ends_with(b"'");
+    Some(start.saturating_sub(usize::from(quoted))..end)
+}
+
+/// Whether `byte` is a sign of Base64, which a key's body is written in.
+fn is_of_body(byte: u8) -> bool {
+    byte.is_ascii_alphanumeric() || matches!(byte, b'+' | b'/' | b'=')
+}
+
+/// Whether `byte` may stand after a line of a body in source code.
+fn is_after_body(byte: u8) -> bool {
+    matches!(byte, b'"' | b'\'' | b',' | b';' | b'\\')
 }
 
 /// How many words `line` has.
