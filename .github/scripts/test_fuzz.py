@@ -198,28 +198,28 @@ class Deadline(unittest.TestCase):
         """Each run taking the most it can, which its outer limit holds it
         to: its last input as slow as libFuzzer lets one be."""
         targets = len(fuzz("--targets"))
-        for build in (0, 300, 1200, 2400, 2690):
+        for build in (0, 300, 1200, 2400, 2990):
             with self.subTest(build=build):
-                self.assertGreaterEqual(self.ran(2700, build, targets, most)[1], 0)
+                self.assertGreaterEqual(self.ran(3000, build, targets, most)[1], 0)
 
     def test_every_target_runs_where_each_starts_as_quickly_as_it_is_planned_to(self):
         targets = len(fuzz("--targets"))
         start = 10  # fuzz.sh's `startup`, what it plans a start to take
         for build in (0, 300, 900):
             with self.subTest(build=build):
-                ran, left = self.ran(2700, build, targets, lambda each: each + start)
+                ran, left = self.ran(3000, build, targets, lambda each: each + start)
                 self.assertEqual(ran, targets)
                 self.assertGreaterEqual(left, 0)
 
-    def test_a_push_s_run_is_given_less_than_its_job_s_hour(self):
+    def test_a_push_s_run_is_given_less_than_its_job(self):
         """The deadline counts the build and every run, and the job's
         other steps, the toolchain, the caches and cargo-fuzz, take the
-        rest of the hour."""
+        rest of its time."""
         workflow = (ROOT / ".github/workflows/fuzz.yml").read_text()
         job = workflow.split("\n  changed:\n", 1)[1]
-        hour = int(re.search(r"timeout-minutes: (\d+)", job).group(1)) * 60
+        whole = int(re.search(r"timeout-minutes: (\d+)", job).group(1)) * 60
         within = int(re.search(r'fuzz\.sh \d+ .*--within (\d+)', job).group(1))
-        self.assertLessEqual(within, hour - 15 * 60)
+        self.assertLessEqual(within, whole - 15 * 60)
 
     def test_a_number_of_seconds_is_written_in_base_ten(self):
         self.assertEqual((asked("--within", "08").returncode, asked("--within", "08").stderr),
