@@ -848,6 +848,10 @@ binding, package, vector and tool lives.
   the text the bytes in the encoding it names and each refusal at a byte
   within them), `csv_read` (any bytes read with each of `csv`'s choices,
   every table written back and read as itself, its guards taken off),
+  `merge_laws` (any three maps and any three texts merged, each merge
+  held to the laws of one: a thing over itself is itself, a change one
+  side alone makes survives, and the sides swapped swap the sides of
+  its conflicts),
   `gitconfig_read` (any text read as a git config within its limits and a
   small one, every setting reached again by its name, every include put
   in its place and a remote's URL read for where it points),
@@ -927,58 +931,51 @@ binding, package, vector and tool lives.
   (an image reference, a digest and a platform read and written back), three
   of `mail` (`mail_reply`, a server's replies however the bytes are cut,
   and a delivery over a connection that sends them, which ends, says
-  `QUIT` last and writes no secret before TLS, `mail_address`, an address, a mailbox, a message id and an attachment's
-  name and type written so that each reads back as itself, and
-  `mail_vendors`, any answer of each provider with any status),
-  two of `gateway` (`gateway_discord` and `gateway_slack`, any frame,
-  close and time in any order against what a session promises, and the
-  session driven over sockets that receive them),
-  `activitypub_read` (any document another server sends), `forge_read`
-  (any answer to any of a forge's calls), `forge_event` (any headers and
-  body read as a forge's delivery within its limits, a push listing no
-  more commits than are read), `config_edit` (a `.env`, an
-  INI and a TOML file read back as themselves, a value set read back with
-  every other setting as it was, a TOML value renamed and taken out, a
+  `QUIT` last and writes no secret before TLS, `mail_address`, an address, a
+  mailbox, a message id and an attachment's name and type written so that each
+  reads back as itself, and `mail_vendors`, any answer of each provider with
+  any status), two of `gateway` (`gateway_discord` and `gateway_slack`, any
+  frame, close and time in any order against what a session promises, and the
+  session driven over sockets that receive them), `activitypub_read` (any
+  document another server sends), `forge_read` (any answer to any of a forge's
+  calls), `forge_event` (any headers and body read as a forge's delivery within
+  its limits, a push listing no more commits than are read), `config_edit` (a
+  `.env`, an INI and a TOML file read back as themselves, a value set read back
+  with every other setting as it was, a TOML value renamed and taken out, a
   region put and taken out, a marked file the caller's until a byte of it
-  changes, and any byte of any text read as where a TOML reader refused
-  it), two of `llm` (`llm_read`, any
-  answer of each provider with any status, anything a host's binding
-  hands back or throws, and any decision of TypeSafe's, an answer that
-  meets its schema or its questions or a refusal of what came back, and
-  `llm_schema`, any JSON as a schema, written again as itself, and any
-  answer checked against one it took),
-  `translate_read` (any answer of each translation service with any
-  status, a translation of each text with its kept parts as written or a
-  refusal of what came back, and any answer to a glossary's request),
-  `schema_check` (any text read as a JSON Schema, refused only for what a
-  schema can be and at a place of it, any value held to one it took and
-  found off it at a keyword it has within the value's bytes, the same
-  twice, and the types read from it changing nothing compared with
-  themselves),
-  `token_read` (a text nobody signed read against a ring of keys it cannot
-  sign with, and a token minted from any purpose, life, subject, nonce and
-  time read back as the same claims and hash), `webpush_read` (any
+  changes, and any byte of any text read as where a TOML reader refused it),
+  two of `llm` (`llm_read`, any answer of each provider with any status,
+  anything a host's binding hands back or throws, and any decision of
+  TypeSafe's, an answer that meets its schema or its questions or a refusal of
+  what came back, and `llm_schema`, any JSON as a schema, written again as
+  itself, and any answer checked against one it took), `translate_read` (any
+  answer of each translation service with any status, a translation of each
+  text with its kept parts as written or a refusal of what came back, and any
+  answer to a glossary's request), `schema_check` (any text read as a JSON
+  Schema, refused only for what a schema can be and at a place of it, any value
+  held to one it took and found off it at a keyword it has within the value's
+  bytes, the same twice, and the types read from it changing nothing compared
+  with themselves), `token_read` (a text nobody signed read against a ring of
+  keys it cannot sign with, and a token minted from any purpose, life, subject,
+  nonce and time read back as the same claims and hash), `webpush_read` (any
   endpoint, subscription and push service's answer, and the request of any
   message, held to what a push service takes), `webauthn_read` (any
   authenticator data, attestation object, response, ceremony, record and
-  configuration read within bounds, and any registration and sign-in made
-  of them checked against a verifier that takes every signature, by a
-  relying party that takes every format too, a counter never going down,
-  and App Attest's configuration, stored key, attestation and assertion,
-  a key read back as itself, one attested of the id asked for and one
-  asserted with its counter gone up, and Android's key attestation's
-  configuration and chain, a key taken made for an app taken at a level
-  taken),
-  `aws_read` (any answer of Secrets Manager read with its named values,
-  a secret's value never shown, any event read as a request of Lambda's
-  payload 2.0, written again and read as itself, and any body written as
-  a response and read back), `registry_read` (any answer of each
-  registry to a
-  package's versions, read back or not, its branches and a namespace's
-  listing, each request below the API and what is found within its
-  bounds) and `ci_read` (any workflow,
-  action file, `uses:`, ID token held or answered, and answer of GitHub Actions' results
-  service, a token never shown by a refusal).
+  configuration read within bounds, and any registration and sign-in made of
+  them checked against a verifier that takes every signature, by a relying
+  party that takes every format too, a counter never going down, and App
+  Attest's configuration, stored key, attestation and assertion, a key read
+  back as itself, one attested of the id asked for and one asserted with its
+  counter gone up, and Android's key attestation's configuration and chain, a
+  key taken made for an app taken at a level taken), `aws_read` (any answer of
+  Secrets Manager read with its named values, a secret's value never shown, any
+  event read as a request of Lambda's payload 2.0, written again and read as
+  itself, and any body written as a response and read back), `registry_read`
+  (any answer of each registry to a package's versions, read back or not, its
+  branches and a namespace's listing, each request below the API and what is
+  found within its bounds) and `ci_read` (any workflow, action file, `uses:`,
+  ID token held or answered, and answer of GitHub Actions' results service, a
+  token never shown by a refusal).
   The `fuzz` workflow runs each of them every night, from the inputs the
   nights before kept, and an input that takes longer than 30 seconds is a
   finding as a panic is.

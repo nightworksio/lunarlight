@@ -60,6 +60,7 @@ lunarlight-mail = { path = "../crates/lunarlight-mail", features = ["vendors"] }
 # With `html`, which is off by default: HTML read into Markdown is a target
 # of its own.
 lunarlight-markdown = { path = "../crates/lunarlight-markdown", features = ["html"] }
+lunarlight-merge = { path = "../crates/lunarlight-merge" }
 # With what a locale writes numbers, lists and dates with, so the target
 # writes a message through each.
 lunarlight-messageformat = { path = "../crates/lunarlight-messageformat", features = ["dates", "lists", "numbers"] }
@@ -785,6 +786,16 @@ bench = false
 [[bin]]
 name = "unicode_graphemes"
 path = "fuzz_targets/unicode_graphemes.rs"
+test = false
+doc = false
+bench = false
+
+# `merge`'s merge of any three maps and any three texts, each held to the
+# laws of a merge: itself over itself, a change of one side alone, and the
+# sides swapped.
+[[bin]]
+name = "merge_laws"
+path = "fuzz_targets/merge_laws.rs"
 test = false
 doc = false
 bench = false
