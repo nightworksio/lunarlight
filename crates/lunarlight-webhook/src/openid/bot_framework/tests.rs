@@ -1,6 +1,6 @@
 use jiff::Timestamp;
 use lunarlight_crypto_rustcrypto::RustCrypto;
-use lunarlight_testkit::{FakeClock, answered};
+use lunarlight_testkit::{FakeClock, answered, sendable};
 use serde_json::{Value, json};
 
 use super::*;
@@ -308,8 +308,10 @@ fn a_key_set_is_read_within_crypto_s_limits() {
 
 #[test]
 fn a_check_is_a_future_that_can_be_sent() {
-    fn sent<T: Send>(_: &T) {}
     let verifier = RustCrypto::verifying();
     let (headers, keys, clock) = (Headers::new(), JwkSet::default(), clock());
-    sent(&BotFramework::Public.verify(&verifier, &headers, APP, &keys, &clock));
+    let checked = answered(sendable(
+        BotFramework::Public.verify(&verifier, &headers, APP, &keys, &clock),
+    ));
+    assert!(checked.unwrap().is_err(), "there is no token to check");
 }
