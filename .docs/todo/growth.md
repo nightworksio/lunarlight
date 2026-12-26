@@ -1,7 +1,7 @@
 # TODO: what the kit and the framework grow
 
-Work packages P9.130 to P9.156, P9.163 to P9.169, P9.173 to P9.186 and
-P9.192: what a self-hosted application, its clients and its plugins need
+Work packages P9.130 to P9.156, P9.163 to P9.169, P9.173 to P9.186, P9.191
+and P9.192: what a self-hosted application, its clients and its plugins need
 of the kit. [TODO.md](../../TODO.md) holds the order, the rules and every
 other package. Each box lands whole, with its vectors, its twins and its docs,
 as a pull request of its own or a stack of them.
@@ -278,6 +278,14 @@ as a pull request of its own or a stack of them.
       tells what it did not write as `foreign`, and `listing` passes over
       it and names it. `message_for` words a key's commit, a part may be
       longer than a file's name, and `parts` lists one level.
+- [ ] **P9.191 `forge`: what an application that watches and writes many
+      repositories asks.** (agent: `lunarlight-extractor`, L) A request of
+      an endpoint no flow is for; a batch that keeps the members beside one
+      refused; an enterprise's installation; what a delivery and a package
+      say of their repository, and four more kinds of event; a package's
+      versions read back to the last poll; files and a whole tree written
+      from a known head; the container registry's host; whose a GitLab
+      token is; and the member an answer did not read for.
 - [ ] **P9.192 `registry`: a listing read as its registry orders it.**
       (agent: `lunarlight-extractor`, M) A reading back stops by the time
       its listing is ordered by, and Docker Hub's tags are listed by name

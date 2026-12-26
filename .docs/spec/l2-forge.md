@@ -147,7 +147,8 @@ The other engines that speak to a service are in
   packages, a project's packages and a package's versions are weighed by
   their id and when each was published: GitHub says nothing of the order
   it lists them in, so a poll reads its listings whole every time and
-  with no validators, and GitLab, asked so, and Forgejo list them newest
+  with no validators, unless the caller says they are the `newest_first`,
+  and GitLab, asked so, and Forgejo list them newest
   first, so a poll reads back only to the one it read before. A run is
   weighed by its id and when it last changed, or was made: GitLab is
   asked by when each last changed, so a poll stops at a pipeline already
@@ -202,6 +203,16 @@ The other engines that speak to a service are in
   read is `Other`, its body unread; headers that name none are
   `not_an_event`. Verifying a delivery is `webhook`'s, by the scheme of
   the forge the headers name, before the body is read.
+- Each of these names its repository as the delivery describes it, a
+  `RepositoryInfo`: its path, id, page, who may see it, topics, custom
+  properties, whether it is archived, a fork or a template, and its
+  language, each `None` where the forge does not say. A package an owner
+  lists describes the repository it is `linked` to so too.
+- GitHub's and Forgejo's `create` is a branch or a tag made, their
+  `package` and GitHub's `registry_package` a package's version published,
+  and their `repository` a repository made or changed. GitHub's
+  `installation_repositories` is an app's installation given repositories
+  or losing them. GitLab sends none of these. `vectors/forge/event/`.
 - A GitHub App's installation token: `App` signs the app's JWT through
   `crypto`'s `Signer` under RS256, its `iat` 60 seconds back for clocks
   that drift and its `exp` nine minutes on, or as long as the caller says
@@ -217,7 +228,13 @@ The other engines that speak to a service are in
   repository's name compared as GitHub compares it, in either ASCII case;
   and
   `Api::revoke_installation_token` revokes a token with itself. GitLab and
-  Forgejo refuse each as `unsupported`.
+  Forgejo refuse each as `unsupported`. An installation is on an account
+  or on an `Enterprise`, which has a slug and no login.
+- `container_registry_of` names the host of the container registry beside
+  an API: `ghcr.io`, the `containers.` host of a GHE.com tenant or of a
+  GitHub Enterprise Server, `registry.gitlab.com`, and a Forgejo's own. A
+  self-managed GitLab's is none, as its administrator chooses it.
+  `vectors/forge/host/`.
 - A pull request is read in detail with its node id, head repository and
   fork, reviewers, milestone, merge state, auto-merge, GitLab's head
   pipeline and diverged commits. A pull request is merged by a named
@@ -319,7 +336,8 @@ The other engines that speak to a service are in
   `vectors/forge/request/`, `answer/`.
 - Administration of repositories and owners: an app's installations and
   an app by slug, a GitLab namespace's kind, an account's access as one
-  `AccessLevel`, a GitLab token's scopes, GitHub's workflow and Actions
+  `AccessLevel`, a GitLab token's scopes, granular ones among them, whose
+  it is and whether it is active, GitHub's workflow and Actions
   settings, teams and members (a GitLab group's subgroups as its teams),
   ordered owner repositories and custom properties, webhooks and
   integrations, and CI secrets; every hook URL, hook secret and secret
@@ -385,9 +403,13 @@ The other engines that speak to a service are in
   limit, a connection paged by its cursor, and `Api::batch` asks several
   repositories' newest releases and tags in one GraphQL query (GitHub by
   path under aliases, GitLab by project id, releases only), within
-  `GRAPHQL_MOST_FIRST`, `GRAPHQL_MOST_NODES` and 100 GitLab members; a
-  member the forge does not show is `None`, and a tag that points at no
-  commit within one tag object is left out.
+  `GRAPHQL_MOST_FIRST`, `GRAPHQL_MOST_NODES` and 100 GitLab members. A
+  tag that points at no commit within one tag object is left out.
+- A batch finds each member by itself: the repository, `None` where the
+  forge does not show it, or the first error GitHub lists at its alias or
+  below it, such as `FORBIDDEN`, beside which the others are read. An
+  error of no member, one that came with no data, and the rate limit's
+  refuse the batch. `vectors/forge/flow/`.
 - `texts` reads up to `MOST_TEXTS` files in one GraphQL query: GitHub
   each by an expression of its own reference and path, GitLab all at one
   reference of a project named by its path; Forgejo has none, which is
@@ -401,9 +423,37 @@ The other engines that speak to a service are in
   `createCommitOnBranch` from that head alone. A `STALE_DATA` error is a
   `Conflict`; the message is a headline and a body. GitLab and Forgejo
   are `unsupported`. `vectors/forge/flow/`, `request/`.
+- `commit_at` and `replace_tree` write `Files` on a GitHub branch from the
+  full sha of the head the caller knows, no revision of each named and no
+  bound on how many. `commit_at` writes some in one `createCommitOnBranch`.
+- `replace_tree` makes the branch's whole tree the files alone: a blob of
+  each that is no text, the tree with every other inline, the commit on the
+  head, and the move of the branch by `updateRefs` from its `beforeOid`.
+  The REST API's move takes any fast-forward, so it is not used.
+- GitHub does not document what a move from another head is refused with,
+  and a `5xx` may come after the branch moved. So any answer that does not
+  say it moved is followed by a read of the branch: done where it is at the
+  commit, `conflict` where it is elsewhere, `missing` where it is gone.
+- Where that read finds the head, or fails too, the first answer's error
+  stands: `declined` with GitHub's words did not move the branch. After any
+  other the caller reads again, as GitHub may answer a read late, and as
+  after a `5xx` to `commit_at`, which is one request. A branch is never
+  written over. GitLab and Forgejo compare no head, and are `unsupported`.
+  `vectors/forge/flow/`, `request/`.
+- `Api::asking` makes the request of an endpoint no flow is for, with the
+  forge's headers and the token. Its path is one every client sends below
+  the API's base and a server reads there: one `/` first, no empty name, no
+  dot segment escaped or not, printable ASCII, no `\` and no `#`. Any other
+  is `bad_path`. `vectors/forge/request/`.
 - A refusal's error says what the forge said of it, where it said why,
   and an answer too long names the most bytes that were read of it; the
   vectors expect both, as `said` and `most_bytes`.
+- An answer or a delivery that is `malformed` says which member did not
+  read, `Error::detail`: the innermost that is missing, written twice or of
+  another kind, by the name the reader reads it by. No key and no value of
+  the answer is in it, as either may be a secret. It is none where the
+  answer is no JSON or no one member is at fault. The vectors expect it, as
+  `detail`, where every language tells the same member.
 - Every answer and delivery is read through `json`'s strict reader, so a
   struct is read from an object alone, as the TypeScript package reads
   one, and an array where an object is read is `malformed`.
