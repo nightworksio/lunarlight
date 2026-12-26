@@ -70,7 +70,8 @@
 //!   each only where it is still as it was read, [`MOST_CHANGED`] a commit;
 //!   many files read in one GraphQL query by [`ReadingTexts`], each
 //!   [`FileAt`] a reference; and the [`Entry`]s of a tree, however deep, as
-//!   a [`List`].
+//!   a [`List`], or by [`Confirming`], which finds nothing only where
+//!   nothing is there, for a caller that acts on an empty tree.
 //! - What CI said: [`Checking`] lists a commit's [`Check`]s, GitHub's check
 //!   runs and every forge's statuses, each read into one [`CheckState`];
 //!   [`Requiring`] reads what a branch [`Required`] of them, GitHub's
@@ -414,5 +415,5 @@ pub use single::{Acting, Create, Get};
 pub use state::{State, Which};
 pub use tag::{Tag, Tagging};
 pub use team::{Membership, Team, Teaming};
-pub use tree::{Entry, EntryKind};
+pub use tree::{Confirming, Entry, EntryKind};
 pub use variable::{GITHUB_VARIABLES_PAGE, Making, Variable, VariableOptions};

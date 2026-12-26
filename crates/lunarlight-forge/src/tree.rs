@@ -12,6 +12,10 @@ use crate::file::{checked_path, path_segments};
 use crate::list::{End, List, Page};
 use crate::repository::{Repository, queried, segment};
 
+mod confirming;
+
+pub use confirming::Confirming;
+
 /// The mode git gives an executable file.
 const EXECUTABLE: &str = "100755";
 
@@ -222,6 +226,9 @@ impl Repository {
     /// it names none, at `reference`, a branch, a tag or a commit: every
     /// entry, however deep, in the order the forge lists them, or nothing
     /// where there is no such path or reference, or the path is a file.
+    /// Forgejo answers a tree it could not read as it answers one that is
+    /// not there, which [`confirmed_tree`](Self::confirmed_tree) tells
+    /// apart.
     ///
     /// GitHub lists a tree in one answer and cuts it short past its own
     /// limit, which the listing says by not being
