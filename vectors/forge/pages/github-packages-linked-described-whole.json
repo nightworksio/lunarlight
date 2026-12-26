@@ -1,0 +1,62 @@
+{
+  "component": "forge",
+  "case": "pages/github-packages-linked-described-whole",
+  "input": {
+    "forge": "github",
+    "call": {
+      "packages": {
+        "organization": "acme",
+        "kind": "container"
+      }
+    },
+    "answers": [
+      {
+        "status": 200,
+        "body": "[{\"id\": 197, \"name\": \"app\", \"package_type\": \"container\", \"visibility\": \"public\", \"html_url\": \"https://github.com/orgs/acme/packages/container/package/app\", \"version_count\": 3, \"repository\": {\"id\": 7, \"name\": \"app\", \"full_name\": \"acme/app\", \"private\": true, \"visibility\": \"internal\", \"html_url\": \"https://github.com/acme/app\", \"fork\": false, \"topics\": [\"cli\"], \"custom_properties\": {\"team\": \"core\"}, \"language\": \"Rust\"}, \"created_at\": \"2026-01-01T00:00:00Z\", \"updated_at\": \"2026-01-02T00:00:00Z\"}]"
+      }
+    ]
+  },
+  "expect": {
+    "ok": {
+      "found": [
+        {
+          "id": 197,
+          "name": "app",
+          "kind": "container",
+          "version": null,
+          "tags": [],
+          "repository": "acme/app",
+          "repository_id": 7,
+          "linked": {
+            "id": 7,
+            "name": "app",
+            "title": "app",
+            "path": "acme/app",
+            "url": "https://github.com/acme/app",
+            "visibility": "internal",
+            "topics": [
+              "cli"
+            ],
+            "properties": {
+              "team": [
+                "core"
+              ]
+            },
+            "archived": null,
+            "fork": false,
+            "template": null,
+            "language": "Rust"
+          },
+          "visibility": "public",
+          "url": "https://github.com/orgs/acme/packages/container/package/app",
+          "created": "2026-01-01T00:00:00Z",
+          "updated": "2026-01-02T00:00:00Z"
+        }
+      ],
+      "whole": true,
+      "asked": [
+        "https://api.github.com/orgs/acme/packages?per_page=100&package_type=container"
+      ]
+    }
+  }
+}
