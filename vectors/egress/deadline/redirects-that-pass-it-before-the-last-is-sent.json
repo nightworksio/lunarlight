@@ -1,0 +1,32 @@
+{
+  "component": "egress",
+  "case": "deadline/redirects-that-pass-it-before-the-last-is-sent",
+  "input": {
+    "url": "https://api.out-there/1",
+    "deadline": 5000,
+    "redirects": 2,
+    "lookup": 0,
+    "answers": [
+      {
+        "after": 2000,
+        "location": "https://api.out-there/2"
+      },
+      {
+        "after": 4000,
+        "location": "https://api.out-there/3"
+      }
+    ],
+    "names": {
+      "api.out-there": [
+        "192.88.99.10"
+      ],
+      "cdn.out-there": [
+        "2000::7"
+      ]
+    }
+  },
+  "expect": {
+    "error": "timed_out",
+    "sent": 2
+  }
+}

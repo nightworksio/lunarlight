@@ -4,7 +4,8 @@
 //! dial, a WebSocket's handshake and a tunnel a proxy is asked for with
 //! `CONNECT`, each held to the addresses its host was checked against or
 //! refused, and why; how long a request's connection is given to open once
-//! its name was looked up; where a request that carries a secret bound to
+//! its name was looked up; when a request and all it is led to are given up
+//! on; where a request that carries a secret bound to
 //! hosts is sent and led; how a proxy's URL is reached, and whether who
 //! asks is told it; the pins a list writes; and the ranges refused as
 //! internal.
@@ -57,6 +58,16 @@
 //!   gave none, since its client looks its name up. A request with no
 //!   time left is not sent, and is `{ "error": "timed_out" }`; one the
 //!   policy refuses is `{ "error": "refused" }`.
+//! - `deadline/…`: `input` is `{ "url", "deadline", "redirects", "lookup",
+//!   "answers", "names" }`: a `GET` of `url` sent through the standard
+//!   policy with a `deadline` in milliseconds, or `null` for none, following
+//!   at most `redirects`; `lookup` the milliseconds each lookup takes, held
+//!   to the standard `connect` each time; and `answers` what the client
+//!   answers in turn, `{ "after", "location" }`: the milliseconds until the
+//!   answer is read to its end, and where it redirects to, or `null` for a
+//!   `200`. `expect` is `{ "ok": { "status", "sent" } }`, the status of the
+//!   answer and how many requests left; or `{ "error": "timed_out", "sent" }`
+//!   where the deadline passed first.
 //! - `bound/…`: `input` is `{ "url", "value", "name", "hosts", "plain",
 //!   "in", "redirects", "moved", "names" }`: a `GET` of `url` carrying a
 //!   secret of that `value` and `name`, bound to `hosts`, or to nothing
@@ -104,11 +115,13 @@ mod runner {
     use std::future::ready;
     use std::net::IpAddr;
     use std::sync::Mutex;
+    use std::sync::atomic::{AtomicUsize, Ordering};
     use std::time::Duration;
 
+    use lunarlight_clock::Timer as _;
     use lunarlight_egress::outward::internal_ranges;
     use lunarlight_egress::{
-        Egress, Hosts, OneLabel, Outward, Pin, Policy, Proxy, SpecialUse, Tunnels,
+        Egress, Hosts, OneLabel, Outward, Pin, Policy, Proxy, SpecialUse, Timeout, Tunnels,
     };
     use lunarlight_http::{Credential, Headers, Http, HttpError, Method, Request, Response};
     use lunarlight_secret::{Bound, Secret, SecretText};
@@ -224,15 +237,52 @@ mod runner {
             request: Request,
         ) -> impl Future<Output = Result<Response, HttpError>> + Send {
             self.sent.lock().unwrap().push(request);
-            let answer = match self.moved.lock().unwrap().pop_front() {
-                Some(location) => Response::new(
-                    302,
-                    Headers::received([("Location", location.as_str())]),
-                    "",
-                ),
-                None => Response::new(200, Headers::new(), ""),
-            };
-            ready(Ok(answer))
+            let location = self.moved.lock().unwrap().pop_front();
+            ready(Ok(led_to(location.as_deref())))
+        }
+    }
+
+    #[derive(Deserialize)]
+    #[serde(deny_unknown_fields)]
+    struct Timed {
+        url: String,
+        deadline: Option<u64>,
+        redirects: u8,
+        lookup: u64,
+        answers: VecDeque<Late>,
+        names: BTreeMap<String, Answer>,
+    }
+
+    /// An answer read to its end some milliseconds after it was asked for.
+    #[derive(Deserialize)]
+    #[serde(deny_unknown_fields)]
+    struct Late {
+        after: u64,
+        location: Option<String>,
+    }
+
+    /// A client that gives each answer in turn once its time has passed, and
+    /// counts the requests it was handed.
+    struct Slow {
+        timer: FakeTimer,
+        answers: Mutex<VecDeque<Late>>,
+        sent: AtomicUsize,
+    }
+
+    impl Http for Slow {
+        async fn send(&self, _: Request) -> Result<Response, HttpError> {
+            self.sent.fetch_add(1, Ordering::SeqCst);
+            let late = self.answers.lock().unwrap().pop_front().unwrap();
+            self.timer.sleep(Duration::from_millis(late.after)).await;
+            Ok(led_to(late.location.as_deref()))
+        }
+    }
+
+    /// A redirect to `location`, or a `200` where there is none.
+    fn led_to(location: Option<&str>) -> Response {
+        match location {
+            Some(location) => Response::new(302, Headers::received([("Location", location)]), ""),
+            None => Response::new(200, Headers::new(), ""),
         }
     }
 
@@ -352,18 +402,52 @@ mod runner {
         }
     }
 
+    /// The resolver `names` describe, each name `lookup` milliseconds in the
+    /// looking up on `timer`.
+    fn slow(names: BTreeMap<String, Answer>, lookup: u64, timer: &FakeTimer) -> FakeResolver {
+        let lookup = Duration::from_millis(lookup);
+        names.into_iter().fold(
+            FakeResolver::default().timing(timer),
+            |resolver, (name, answer)| match answer {
+                Answer::Addresses(addresses) => resolver.late(&name, addresses, lookup, timer),
+                Answer::Failing(why) => resolver.failing(&name, &why),
+            },
+        )
+    }
+
+    fn deadline(given: Json) -> Json {
+        let given: Timed = serde_json::from_value(given).unwrap();
+        let timer = FakeTimer::new(&FakeClock::default());
+        let within = given.deadline.map(Duration::from_millis);
+        let policy = Policy {
+            redirects: given.redirects,
+            deadline: within.map(|within| Timeout::new(within).unwrap()),
+            ..Policy::STANDARD
+        };
+        let client = Slow {
+            timer: timer.clone(),
+            answers: Mutex::new(given.answers),
+            sent: AtomicUsize::new(0),
+        };
+        let names = slow(given.names, given.lookup, &timer);
+        let egress = Egress::new(&client, names, policy);
+        let request = Request::new(Method::Get, SecretText::plain(given.url));
+        let answer = timer.ran(egress.send(request)).unwrap();
+        let sent = client.sent.load(Ordering::SeqCst);
+        match answer {
+            Ok(answer) => json!({ "ok": { "status": answer.status, "sent": sent } }),
+            Err(why) => {
+                assert_eq!(why.reason(), Policy::DEADLINE_PASSED);
+                json!({ "error": why.kind(), "sent": sent })
+            }
+        }
+    }
+
     fn request(given: Json) -> Json {
         let given: Sent = serde_json::from_value(given).unwrap();
         let clock = FakeClock::default();
         let timer = FakeTimer::new(&clock);
-        let lookup = Duration::from_millis(given.lookup);
-        let resolver = given.names.into_iter().fold(
-            FakeResolver::default().timing(&timer),
-            |resolver, (name, answer)| match answer {
-                Answer::Addresses(addresses) => resolver.late(&name, addresses, lookup, &timer),
-                Answer::Failing(why) => resolver.failing(&name, &why),
-            },
-        );
+        let resolver = slow(given.names, given.lookup, &timer);
         let kept = Kept::default();
         let egress = Egress::new(&kept, resolver, policy(given.policy));
         let request = Request {
@@ -519,6 +603,7 @@ mod runner {
             Some(("handshake", _)) => handshake(input),
             Some(("tunnel", _)) => tunnel(input),
             Some(("request", _)) => request(input),
+            Some(("deadline", _)) => deadline(input),
             Some(("bound", _)) => bound(input),
             Some(("proxy", _)) => proxy(input),
             Some(("pins", _)) => pins(input),

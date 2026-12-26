@@ -1,0 +1,23 @@
+{
+  "component": "egress",
+  "case": "deadline/the-lookup-is-within-it",
+  "input": {
+    "url": "https://api.out-there/1",
+    "deadline": 5000,
+    "redirects": 0,
+    "lookup": 6000,
+    "answers": [],
+    "names": {
+      "api.out-there": [
+        "192.88.99.10"
+      ],
+      "cdn.out-there": [
+        "2000::7"
+      ]
+    }
+  },
+  "expect": {
+    "error": "timed_out",
+    "sent": 0
+  }
+}

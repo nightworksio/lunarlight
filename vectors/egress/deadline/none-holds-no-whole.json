@@ -1,0 +1,38 @@
+{
+  "component": "egress",
+  "case": "deadline/none-holds-no-whole",
+  "input": {
+    "url": "https://api.out-there/1",
+    "deadline": null,
+    "redirects": 2,
+    "lookup": 0,
+    "answers": [
+      {
+        "after": 20000,
+        "location": "https://api.out-there/2"
+      },
+      {
+        "after": 20000,
+        "location": "https://api.out-there/3"
+      },
+      {
+        "after": 20000,
+        "location": null
+      }
+    ],
+    "names": {
+      "api.out-there": [
+        "192.88.99.10"
+      ],
+      "cdn.out-there": [
+        "2000::7"
+      ]
+    }
+  },
+  "expect": {
+    "ok": {
+      "status": 200,
+      "sent": 3
+    }
+  }
+}
