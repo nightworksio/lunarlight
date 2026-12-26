@@ -1,8 +1,13 @@
 //! The port a program reaches its files through.
 
+use std::future::ready;
 use std::time::SystemTime;
 
-use crate::{Below, Entry, FilesError, Kept, Place};
+use crate::{Below, Cursor, Entry, FilesError, FilesErrorKind, Kept, Place, Walk, Walked};
+
+/// What the port's own walk says: an implementation that lists the files
+/// below a directory writes [`Files::walk`] and says nothing of the kind.
+const UNWALKED: &str = "the implementation lists no files below a directory";
 
 lunarlight_port::port! {
     /// Files below one directory, the implementation's root.
@@ -187,6 +192,65 @@ lunarlight_port::port! {
             directory: Place<'_>,
             most: usize,
         ) -> impl Future<Output = Result<Option<Vec<Entry>>, FilesError>> + Send => list_boxed;
+
+        /// The files below `directory`, a page of them: those of the
+        /// directory itself where `walk` is
+        /// [`shallow`](crate::Walk::shallow), and of every directory below
+        /// it too where it is [`deep`](crate::Walk::deep). Nothing where
+        /// the directory, or one on the way, is not there.
+        ///
+        /// Each file is named by its path from the root, a [`Below`] that
+        /// is read as it is, and the files come in the order of the bytes
+        /// of their paths, over all the pages. `after` is where the page
+        /// begins: [`Cursor::start`](crate::Cursor::start), or the cursor
+        /// the page before answered. A listing is done where a page
+        /// answers no cursor, and a page that answers one names a file.
+        ///
+        /// Nothing is opened or followed: a link, a pipe or a device is
+        /// named as [`EntryKind::Other`](crate::EntryKind::Other), and a
+        /// link to a directory is named so and never gone into. A
+        /// directory is the way to its files and is not named, and a name
+        /// that no [`Below`] writes is left out, as no call reaches it.
+        ///
+        /// The pages are read one call at a time, and what is written
+        /// between two of them is named or not by where its path sorts: a
+        /// listing is of no one moment, unless the implementation pins it
+        /// to one, as a branch's files pin the commit they are read at.
+        ///
+        /// # Errors
+        ///
+        /// [`FilesErrorKind::BadCursor`] where `after` is not a cursor this
+        /// listing gave, of this directory below this root,
+        /// [`FilesErrorKind::Expired`] where what the listing is pinned to
+        /// is gone, [`FilesErrorKind::TooDeep`] where a directory lies
+        /// as many levels below `directory` as `walk` goes,
+        /// [`FilesErrorKind::TooLarge`] where the listing names more files
+        /// than `walk` takes in all, or the implementation would read more
+        /// than twice as many names in one call,
+        /// [`FilesErrorKind::Escaped`] where
+        /// `directory` is no directory or a link stands on the way,
+        /// [`FilesErrorKind::Unsupported`] where the implementation lists
+        /// nothing, and the platform's refusal otherwise.
+        ///
+        /// [`FilesErrorKind::BadCursor`]: crate::FilesErrorKind::BadCursor
+        /// [`FilesErrorKind::Expired`]: crate::FilesErrorKind::Expired
+        /// [`FilesErrorKind::TooDeep`]: crate::FilesErrorKind::TooDeep
+        /// [`FilesErrorKind::TooLarge`]: crate::FilesErrorKind::TooLarge
+        /// [`FilesErrorKind::Escaped`]: crate::FilesErrorKind::Escaped
+        /// [`FilesErrorKind::Unsupported`]: crate::FilesErrorKind::Unsupported
+        fn walk(
+            &self,
+            directory: Place<'_>,
+            walk: Walk,
+            after: &Cursor,
+        ) -> impl Future<Output = Result<Option<Walked>, FilesError>> + Send => walk_boxed {
+            let _ = (walk, after);
+            ready(Err(FilesError::at(
+                FilesErrorKind::Unsupported,
+                directory,
+                UNWALKED,
+            )))
+        }
 
         /// When the plain file or the directory at `path` was last
         /// changed, as the platform tells it; nothing where nothing stands

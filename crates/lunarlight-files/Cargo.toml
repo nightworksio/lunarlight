@@ -15,6 +15,8 @@ publish.workspace = true
 problem = ["dep:lunarlight-problem"]
 
 [dependencies]
+# The path and the pin a cursor holds, in hexadecimal.
+lunarlight-encoding.workspace = true
 # Whether a path stays below its root, answered once for every component.
 lunarlight-glob.workspace = true
 lunarlight-port.workspace = true
