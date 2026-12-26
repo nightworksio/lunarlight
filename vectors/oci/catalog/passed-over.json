@@ -1,0 +1,35 @@
+{
+  "component": "oci",
+  "case": "catalog/passed-over",
+  "input": {
+    "page": 2,
+    "pages": [
+      {
+        "status": 200,
+        "body": "{\"repositories\":[\"acme/a\",\"Acme/App\"]}"
+      },
+      {
+        "status": 200,
+        "body": "{\"repositories\":[\"b\"]}"
+      }
+    ]
+  },
+  "expect": {
+    "ok": {
+      "repositories": [
+        "acme/a",
+        "b"
+      ],
+      "asked": [
+        "https://registry.example/v2/_catalog?n=2",
+        "https://registry.example/v2/_catalog?n=2&last=Acme%2FApp"
+      ],
+      "passed_over": {
+        "names": [
+          "Acme/App"
+        ],
+        "count": 1
+      }
+    }
+  }
+}
