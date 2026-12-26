@@ -2,13 +2,12 @@
 //! one tree of the forge's, and a directory at a time where the forge
 //! answers part of it.
 
-use std::fmt::Write as _;
-
 use lunarlight_files::{
     Cursor, EntryKind, Files as _, FilesError, FilesErrorKind, Kept, Place, Walk, Walked,
 };
 use lunarlight_files_forge::BranchFiles;
 use lunarlight_forge::Forge;
+use lunarlight_testkit::vectors::hex;
 
 use super::stand::{BRANCH, Stand};
 use super::{FORGES, below, driven, files};
@@ -25,13 +24,8 @@ fn sealed(
     place: &str,
     pin: &str,
 ) -> Cursor {
-    let hex = |text: &str| {
-        text.bytes().fold(String::new(), |mut digits, byte| {
-            write!(digits, "{byte:02x}").unwrap();
-            digits
-        })
-    };
-    let text = format!("w1.forge.d.{count}.{}.{}", hex(place), hex(pin));
+    let (place, pin) = (hex(place.as_bytes()), hex(pin.as_bytes()));
+    let text = format!("w1.forge.d.{count}.{place}.{pin}");
     let repository = stand.repository();
     let bound = format!(
         "{text}\0{}\n{BRANCH}\n{root}\0{directory}",
