@@ -310,6 +310,19 @@ class Pseudo:
         """
         return _pseudo(text, syntax, self._options)
 
+    def laravel(self, text: str) -> str:
+        """``text``, a plain message of Laravel, written as a
+        pseudo-localised one: each segment by itself, and the condition it
+        begins with, the ``|`` between two and every ``:name`` as they are.
+
+        :raises PseudoRefused: where the message is, or would be written,
+            longer than a message that is read.
+        """
+        try:
+            return native.messageformat_pseudo_laravel(text, self._options)
+        except Failure as failure:
+            raise lunarlight_native.error(failure, _PSEUDO_KINDS) from None
+
 
 def _pseudo(text: str, syntax: str, options: str) -> str:
     try:

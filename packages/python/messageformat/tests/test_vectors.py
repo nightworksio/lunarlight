@@ -73,7 +73,7 @@ def pseudo(groups: list[dict[str, Any]], syntax: str) -> Any:
     def written(options: dict[str, Any], text: str) -> Any:
         try:
             held = Pseudo.preset(options["preset"]) if "preset" in options else Pseudo(**options)
-            return held.write(text, syntax)
+            return held.laravel(text) if syntax == "laravel" else held.write(text, syntax)
         except PseudoRefused as refused:
             return [refused.kind]
         except Unreadable as refused:
@@ -347,6 +347,8 @@ def answer(given: dict[str, Any], expected: Any) -> Any:
         return under_texts(held, lambda text: arguments(read(text)))
     if asked == "pseudo":
         return pseudo(held, syntax)
+    if asked == "pseudo_laravel":
+        return pseudo(held, "laravel")
     if asked == "check":
         return each(
             held, lambda locale, messages: under_texts(messages, lambda text: findings(read(text).check(locale)))
