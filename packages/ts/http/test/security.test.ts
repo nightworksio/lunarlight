@@ -27,7 +27,7 @@ test('the strict set is written in order, and says HSTS over TLS alone', () => {
         ['content-security-policy', `${Csp.strict().write(nonce)}; frame-ancestors 'none'`],
         ['strict-transport-security', 'max-age=31536000'],
         ['x-content-type-options', 'nosniff'],
-        ['referrer-policy', 'no-referrer'],
+        ['referrer-policy', 'same-origin'],
         ['x-frame-options', 'DENY'],
     ]);
     expect(strict.write(false, nonce)).toEqual(

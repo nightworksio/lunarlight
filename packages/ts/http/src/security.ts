@@ -13,6 +13,12 @@ export type SecurityPart = 'csp' | 'hsts' | 'nosniff' | 'referrer' | 'framing';
 /**
  * What a page tells the site a link or a request of it goes to of its own address. The policies
  * that tell another site a path, which may hold a token, are not among them.
+ *
+ * A form of a page of `no-referrer` that posts, to its own origin too, is sent with `Origin: null`
+ * (Fetch, "append a request `Origin` header",
+ * https://fetch.spec.whatwg.org/#append-a-request-origin-header), which a service that holds an
+ * `Origin` to its own refuses. `same-origin` tells another site as little and leaves the `Origin`
+ * whole.
  */
 export type Referrer =
     'no-referrer' | 'same-origin' | 'strict-origin' | 'strict-origin-when-cross-origin';
@@ -45,14 +51,15 @@ export class SecurityHeaders {
 
     /**
      * Every part, as strict as a page that is all its own can be held: {@link Csp.strict}, a year of
-     * TLS alone for this host, `nosniff`, no referrer, and no framing.
+     * TLS alone for this host, `nosniff`, a referrer of `same-origin`, which tells another site
+     * nothing and leaves a page's own forms their `Origin`, and no framing.
      */
     static strict(): SecurityHeaders {
         return new SecurityHeaders({
             csp: Csp.strict(),
             hsts: { seconds: HSTS_SECONDS, subdomains: false },
             nosniff: true,
-            referrer: 'no-referrer',
+            referrer: 'same-origin',
             framing: 'nobody',
         });
     }
