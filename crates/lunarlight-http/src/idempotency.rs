@@ -12,7 +12,7 @@ use std::fmt;
 
 use crate::field;
 use crate::headers::Headers;
-use lunarlight_encoding::hex_digit as hex;
+use lunarlight_encoding::{encode_hex, hex_digit as hex};
 
 /// The header a key travels in.
 pub const HEADER: &str = "Idempotency-Key";
@@ -131,8 +131,8 @@ pub fn is_uuid(text: &str) -> bool {
 }
 
 /// Where the text of a UUID has its hyphens: before the bytes at 4, 6, 8
-/// and 10.
-const HYPHENS: [usize; 4] = [4, 6, 8, 10];
+/// and 10, whose two digits start at twice that.
+const HYPHENS: [usize; 4] = [8, 12, 16, 20];
 
 /// `bytes` as the text of a UUID: five groups of 8, 4, 4, 4 and 12
 /// hexadecimal digits, in lower case, as RFC 9562 has a UUID written. It
@@ -140,17 +140,12 @@ const HYPHENS: [usize; 4] = [4, 6, 8, 10];
 /// written by no one in another case.
 #[must_use]
 pub fn uuid_text(bytes: &[u8; 16]) -> String {
-    const DIGITS: &[u8; 16] = b"0123456789abcdef";
     let mut text = String::with_capacity(36);
-    for (at, byte) in bytes.iter().enumerate() {
+    for (at, digit) in encode_hex(bytes).char_indices() {
         if HYPHENS.contains(&at) {
             text.push('-');
         }
-        for nibble in [byte >> 4, byte & 0x0F] {
-            text.push(char::from(
-                DIGITS.get(usize::from(nibble)).copied().unwrap_or(b'0'),
-            ));
-        }
+        text.push(digit);
     }
     text
 }
