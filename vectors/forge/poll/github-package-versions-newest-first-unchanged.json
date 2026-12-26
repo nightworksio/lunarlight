@@ -1,0 +1,60 @@
+{
+  "component": "forge",
+  "case": "poll/github-package-versions-newest-first-unchanged",
+  "input": {
+    "forge": "github",
+    "call": {
+      "package_versions": {
+        "organization": "acme",
+        "kind": "container",
+        "name": "app",
+        "newest_first": true
+      }
+    },
+    "cursor": {
+      "etag": "\"1\"",
+      "last_modified": null,
+      "mark": "2026-01-03T00:00:00Z",
+      "seen": [
+        "3"
+      ]
+    },
+    "most_pages": 4,
+    "answers": [
+      {
+        "status": 304,
+        "headers": [
+          [
+            "ETag",
+            "\"1\""
+          ]
+        ],
+        "body": ""
+      }
+    ]
+  },
+  "expect": {
+    "ok": {
+      "found": [],
+      "cut": false,
+      "changed": false,
+      "cursor": {
+        "etag": "\"1\"",
+        "last_modified": null,
+        "mark": "1767398400000000000",
+        "seen": [
+          "3"
+        ]
+      },
+      "asked": [
+        "https://api.github.com/orgs/acme/packages/container/app/versions?per_page=100"
+      ],
+      "conditional": [
+        [
+          "If-None-Match",
+          "\"1\""
+        ]
+      ]
+    }
+  }
+}

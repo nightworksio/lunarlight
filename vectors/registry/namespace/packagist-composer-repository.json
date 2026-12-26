@@ -27,8 +27,10 @@
             "private": null
           }
         ],
+        "counted": null,
         "etag": null,
-        "last_modified": null
+        "last_modified": null,
+        "whole": true
       },
       "asked": [
         "https://repo.packagist.com/acme/packages.json"

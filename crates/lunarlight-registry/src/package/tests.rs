@@ -1,8 +1,10 @@
 use lunarlight_secret::Secret;
+use lunarlight_secret::withheld::Quoted;
 use lunarlight_testkit::exchange::{done, header, response, sent};
 use serde_json::json;
 
 use super::*;
+use crate::elsewhere::Elsewhere;
 use crate::limits::Limits;
 
 fn api(registry: Registry) -> Api {
@@ -26,7 +28,7 @@ fn versions_of(found: Answered<Releases>) -> Vec<String> {
 fn tags(names: &[(&str, &str)], next: Option<&str>) -> String {
     let results: Vec<_> = names
         .iter()
-        .map(|(name, at)| json!({ "name": name, "tag_last_pushed": at }))
+        .map(|(name, at)| json!({ "name": name, "tag_last_pushed": at, "last_updated": at }))
         .collect();
     json!({ "results": results, "next": next }).to_string()
 }
@@ -163,9 +165,91 @@ fn a_reading_back_follows_each_page_until_it_reaches_its_moment() {
 }
 
 #[test]
+fn a_tag_pushed_long_ago_and_updated_since_ends_no_reading_back() {
+    let since: Timestamp = "2026-01-15T00:00:00Z".parse().unwrap();
+    let second = "https://hub.docker.com/v2/namespaces/acme/repositories/app/tags?page=2";
+    let page = |updated: &str| {
+        json!({
+            "results": [{
+                "name": "1.0",
+                "tag_last_pushed": "2020-01-01T00:00:00Z",
+                "last_updated": updated,
+            }],
+            "next": second,
+        })
+        .to_string()
+    };
+    let mut flow = package(Registry::DockerHub, "acme/app")
+        .versions()
+        .since(since);
+    flow.start();
+    let updated = page("2026-01-15T00:00:01Z");
+    let asked = sent(flow.answer(response(200, &[], updated)).unwrap()).unwrap();
+    assert_eq!(asked.url.expose().as_str(), second);
+    // One updated at the moment itself is as far back as is asked.
+    let at_since = page("2026-01-15T00:00:00Z");
+    let found = done(flow.answer(response(200, &[], at_since)).unwrap()).unwrap();
+    assert!(found.found().unwrap().reached());
+}
+
+#[test]
+fn tags_asked_for_by_name_are_read_to_their_end_or_their_bound() {
+    let since: Timestamp = "2026-01-15T00:00:00Z".parse().unwrap();
+    let named = |pages| {
+        api(Registry::DockerHub)
+            .limits(Limits::new().pages(pages))
+            .package("acme/app")
+            .unwrap()
+            .versions()
+            .tags_by(TagOrder::Name)
+            .since(since)
+    };
+    let second = "https://hub.docker.com/v2/namespaces/acme/repositories/app/tags?page=2";
+    let old = tags(&[("1.0", "2020-01-01T00:00:00Z")], Some(second));
+    let mut flow = named(2);
+    assert_eq!(
+        flow.start().url.expose().as_str(),
+        "https://hub.docker.com/v2/namespaces/acme/repositories/app/tags?page_size=100&ordering=name"
+    );
+    // A tag older than the moment ends no listing that is not by time.
+    assert!(sent(flow.answer(response(200, &[], old.clone())).unwrap()).is_some());
+    let last = tags(&[("0.9", "2020-01-01T00:00:00Z")], None);
+    let found = done(flow.answer(response(200, &[], last)).unwrap()).unwrap();
+    let releases = found.found().unwrap();
+    assert!(releases.whole());
+    assert!(!releases.reached());
+    let mut bounded = named(1);
+    bounded.start();
+    let found = done(bounded.answer(response(200, &[], old)).unwrap()).unwrap();
+    assert!(!found.found().unwrap().whole());
+}
+
+#[test]
+fn a_registry_that_answers_at_once_reaches_back_by_its_versions() {
+    let body = r#"{"versions": {"1.0.0": {}, "2.0.0": {}},
+        "time": {"1.0.0": "2026-01-01T00:00:00Z", "2.0.0": "2026-02-01T00:00:00Z"}}"#;
+    for (since, reached) in [
+        ("2026-01-01T00:00:00Z", true),
+        ("2025-12-31T23:59:59Z", false),
+    ] {
+        let mut flow = package(Registry::Npm, "left-pad")
+            .versions()
+            .since(since.parse().unwrap());
+        flow.start();
+        let found = done(flow.answer(response(200, &[], body)).unwrap()).unwrap();
+        let releases = found.found().unwrap();
+        assert_eq!(releases.reached(), reached, "{since}");
+        assert!(releases.whole());
+    }
+}
+
+#[test]
 fn a_reading_back_stops_at_its_pages_or_at_the_end() {
     let since: Timestamp = "2020-01-01T00:00:00Z".parse().unwrap();
-    let api = api(Registry::CratesIo).limits(Limits::new().pages(2));
+    // crates.io's next page is asked for as it names it, by number or not.
+    let api = api(Registry::CratesIo)
+        .limits(Limits::new().pages(2))
+        .pages_by_number();
     let mut flow = api.package("jiff").unwrap().versions().since(since);
     flow.start();
     let page = |num: &str, next: Option<&str>| {
@@ -201,7 +285,7 @@ fn a_reading_back_stops_at_its_pages_or_at_the_end() {
 }
 
 #[test]
-fn a_next_page_outside_the_api_is_refused() {
+fn a_next_page_outside_the_api_ends_the_reading_and_keeps_what_was_read() {
     let since: Timestamp = "2020-01-01T00:00:00Z".parse().unwrap();
     let mut flow = package(Registry::DockerHub, "acme/app")
         .versions()
@@ -211,9 +295,47 @@ fn a_next_page_outside_the_api_is_refused() {
         &[("1.0", "2026-02-01T00:00:00Z")],
         Some("https://evil.example/v2/x"),
     );
-    let refused = flow.answer(response(200, &[], page)).unwrap_err();
-    assert_eq!(refused.reason(), Kind::Elsewhere);
-    assert_eq!(refused.origin(), Some("https://evil.example"));
+    let found = done(flow.answer(response(200, &[], page)).unwrap()).unwrap();
+    let releases = found.clone().found().unwrap();
+    assert!(!releases.whole());
+    assert!(!releases.reached());
+    let origin = releases.elsewhere().and_then(Elsewhere::origin);
+    assert_eq!(origin.map(Quoted::as_str), Some("https://evil.example"));
+    assert_eq!(versions_of(found), ["1.0"]);
+    // Read again, it says nothing of the reading before.
+    flow.start();
+    let last = tags(&[("1.0", "2026-02-01T00:00:00Z")], None);
+    let found = done(flow.answer(response(200, &[], last)).unwrap()).unwrap();
+    let releases = found.found().unwrap();
+    assert_eq!(releases.elsewhere(), None);
+    assert!(releases.whole());
+}
+
+#[test]
+fn a_mirror_s_tags_are_asked_for_by_the_number_of_their_page() {
+    let since: Timestamp = "2020-01-01T00:00:00Z".parse().unwrap();
+    let mirror = Api::at(Registry::DockerHub, "https://mirror.example/v2").unwrap();
+    let read = |api: Api| {
+        let mut flow = api.package("acme/app").unwrap().versions().since(since);
+        flow.start();
+        flow
+    };
+    let handed_on = "https://hub.docker.com/v2/namespaces/acme/repositories/app/tags?page=2";
+    let page = tags(&[("1.0", "2026-02-01T00:00:00Z")], Some(handed_on));
+    let mut flow = read(mirror.clone().pages_by_number());
+    for number in [2, 3] {
+        let asked = sent(flow.answer(response(200, &[], page.clone())).unwrap()).unwrap();
+        assert_eq!(
+            asked.url.expose().as_str(),
+            format!(
+                "https://mirror.example/v2/namespaces/acme/repositories/app/tags?page_size=100&ordering=last_updated&page={number}"
+            )
+        );
+    }
+    // Asked for where the registry says, it is nowhere the mirror answers.
+    let mut led = read(mirror);
+    let found = done(led.answer(response(200, &[], page)).unwrap()).unwrap();
+    assert!(found.found().unwrap().elsewhere().is_some());
 }
 
 #[test]

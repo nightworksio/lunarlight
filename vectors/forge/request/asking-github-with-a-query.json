@@ -1,0 +1,29 @@
+{
+  "component": "forge",
+  "case": "request/asking-github-with-a-query",
+  "input": {
+    "forge": "github",
+    "token": {
+      "access": "t0ken"
+    },
+    "call": {
+      "asking": {
+        "method": "GET",
+        "path": "/repos/acme/app/actions/caches?per_page=100&key=a//b/../c"
+      }
+    }
+  },
+  "expect": {
+    "ok": {
+      "method": "GET",
+      "url": "https://api.github.com/repos/acme/app/actions/caches?per_page=100&key=a//b/../c",
+      "headers": [
+        "Accept: application/vnd.github+json",
+        "X-GitHub-Api-Version: 2022-11-28",
+        "User-Agent: lunarlight-forge",
+        "Authorization: Bearer t0ken"
+      ],
+      "body": null
+    }
+  }
+}

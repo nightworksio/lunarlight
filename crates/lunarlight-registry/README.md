@@ -40,7 +40,8 @@ What is here:
   registry has no such package, as `Answered` says.
 - `Namespace`, the flow that lists the packages of an npm scope, a
   Packagist vendor, a crates.io owner or a Docker Hub namespace into
-  `Packages`.
+  `Packages`, or its first page alone, which on Docker Hub says how
+  many the namespace holds.
 
 Each registry is asked as it documents:
 
@@ -59,19 +60,26 @@ Each registry is asked as it documents:
   gone: they are expanded as Composer expands them, for the version and
   its time alone, so an answer of many megabytes is never copied once
   for each version. A Private Packagist token is HTTP Basic, with the
-  user `token`.
+  user `token`. A vendor's packages are listed by packagist.org for the
+  public API, and by a repository's own `packages.json` at any other
+  base; `Api::vendors_listed_at` names another place and another
+  `VendorListing`, so a listing moves to no host unsaid.
 - A Python index: a project's page of the Simple API, asked for as PEP
   691's JSON first and PEP 503's HTML after, and read as the media type
-  it answers with. A file is of the version its name writes after the
-  project's; a version is published when its first file that is not
-  yanked was uploaded, where the index says (PEP 700, in JSON alone), and
-  one whose every file is yanked is not found. A page of another major
-  version of the API is refused (PEP 629). A private index takes its
-  token as HTTP Basic, with its account's username.
-- Docker Hub: a repository's tags, the most recently pushed first, page
-  by page; an official image named alone is in `library/`. An account's
-  personal access token is exchanged with its username for a token of
-  Docker Hub's own, in a sealed body, before the first request.
+  it answers with. One that answers `application/json`, which says
+  nothing of what it is, is read where the page itself says it is of the
+  API's first version and of the project asked for. A file is of the
+  version its name writes after the project's; a version is published
+  when its first file that is not yanked was uploaded, where the index
+  says (PEP 700, in JSON alone), and one whose every file is yanked is
+  not found. A page of another major version of the API is refused (PEP
+  629). A private index takes its token as HTTP Basic, with its
+  account's username.
+- Docker Hub: a repository's tags, the most recently updated first, or by
+  name where `Versions::tags_by` says, page by page; an official image
+  named alone is in `library/`. An account's personal access token is
+  exchanged with its username for a token of Docker Hub's own, in a
+  sealed body, before the first request.
 
 An answer is read within `Limits`: its bytes, as many as each
 registry's largest answers take and no more, before it is parsed; the
@@ -80,13 +88,21 @@ read back, to the moment `Versions::since` names where the registry
 pages.
 
 A next page is followed only below the API it was asked of, where the
-credential may go; a page anywhere else is refused as
-`Kind::Elsewhere`. Every JSON answer is read through `json`'s strict
-reader, so a struct is read from an object alone.
+credential may go. A page anywhere else is asked for by no request: it
+ends the listing, and what was read is found with `Elsewhere` saying
+where the rest is, and `whole` that it is not all of it.
+
+A mirror that hands on Docker Hub's own links is read to its end where
+`Api::pages_by_number` asks for each page by its number, below the
+mirror's own base.
+
+Every JSON answer is read through `json`'s strict reader, so a struct is
+read from an object alone.
 
 A credential is held as a secret, so no `Debug` or error shows one, and
 a refusal keeps what the registry said with anything that reads as a
-credential withheld. An error says what went wrong by its `Kind`.
+credential withheld. An error says what went wrong by its `Kind`, and
+`Error::named` which package a listing was refused for.
 
 With the `problem` feature, which is off by default, an `Error`
 explains itself as a `lunarlight_problem::Problem`.

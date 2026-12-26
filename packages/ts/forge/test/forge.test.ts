@@ -350,6 +350,77 @@ describe('an API', () => {
     });
 });
 
+describe('a request of a path below an API', () => {
+    const api = Api.at('gitlab', 'https://git.example/api/v4/').token(
+        Token.access(Secret.of('t0ken')),
+    );
+
+    test.each([
+        '/',
+        '/version',
+        '/projects/acme%2Fapp/jobs?per_page=100&scope[]="failed"&at=a//b/../c',
+        '/projects/1/repository/files/a..b%2F.c%2F...',
+        '/user@host:80/[a]~',
+        '/groups/a/',
+    ])('goes to %s with the token', (path) => {
+        const request = api.asking('GET', path);
+        expect(request.url.expose()).toBe(`https://git.example/api/v4${path}`);
+        expect(shown(request)).toEqual([
+            'Accept: application/json',
+            `User-Agent: ${AGENT}`,
+            'Authorization: Bearer t0ken',
+        ]);
+        expect(inspect(request, { depth: 9 })).not.toContain('t0ken');
+        expect(request.body).toBeUndefined();
+    });
+
+    test('carries the body it is given', () => {
+        const request = api.asking('PATCH', '/projects/1', '{"a":1}');
+        expect([request.method, request.body]).toEqual(['PATCH', '{"a":1}']);
+        expect(shown(request)).toContain('Content-Type: application/json');
+    });
+
+    test.each([
+        '',
+        'rate_limit',
+        '?a=b',
+        'https://evil.example/',
+        '//evil.example/',
+        '/a//b',
+        '/\\evil.example/',
+        '\\evil.example/',
+        '@evil.example/',
+        ':t0ken@evil.example/',
+        '.evil.example/',
+        ':8443/a',
+        '/..',
+        '/../v4/user',
+        '/a/./b',
+        '/a/%2e%2E/b',
+        '/a/.%2e',
+        '/a%2f..%2Fb',
+        '/a%5C..%5cb',
+        '/a%2f%2e',
+        '/a#b',
+        '/a?b#c',
+        '/a?b\\c',
+        '/a b',
+        '/a?b c',
+        '/a\r\nHost: evil.example',
+        '/a?b\n',
+        '/a\tb',
+        '/a\0',
+        '/a?\u007f',
+        '/\u00e9',
+        '/a?\u00e9',
+    ])('is refused where it leads elsewhere, as %j', (path) => {
+        // A base of no path of its own is the one a host could be written on to.
+        for (const one of [Api.github(), Api.at('github', 'https://ghe.example/api/v3')]) {
+            expect(kindOf(() => one.asking('GET', path))).toBe('bad_path');
+        }
+    });
+});
+
 describe('an answer', () => {
     test('a rate limit is told from a refused token', () => {
         for (const [forge, status, headers, body, kind] of [

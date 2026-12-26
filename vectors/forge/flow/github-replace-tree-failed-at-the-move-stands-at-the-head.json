@@ -1,0 +1,51 @@
+{
+  "component": "forge",
+  "case": "flow/github-replace-tree-failed-at-the-move-stands-at-the-head",
+  "input": {
+    "forge": "github",
+    "call": {
+      "replace_tree": {
+        "branch": "main",
+        "head": "1111111111111111111111111111111111111111",
+        "message": "Sync\n\nWhy it is",
+        "files": [
+          {
+            "path": "a",
+            "content": "1"
+          }
+        ]
+      }
+    },
+    "answers": [
+      {
+        "status": 200,
+        "headers": [],
+        "body": "{\"data\": {\"repository\": {\"id\": \"R_1\", \"ref\": {\"target\": {\"oid\": \"1111111111111111111111111111111111111111\"}}}}}"
+      },
+      {
+        "status": 201,
+        "headers": [],
+        "body": "{\"sha\": \"t1\"}"
+      },
+      {
+        "status": 201,
+        "headers": [],
+        "body": "{\"sha\": \"2222222222222222222222222222222222222222\"}"
+      },
+      {
+        "status": 502,
+        "headers": [],
+        "body": "{\"message\": \"Bad Gateway\"}"
+      },
+      {
+        "status": 200,
+        "headers": [],
+        "body": "{\"data\": {\"repository\": {\"id\": \"R_1\", \"ref\": {\"target\": {\"oid\": \"1111111111111111111111111111111111111111\"}}}}}"
+      }
+    ]
+  },
+  "expect": {
+    "error": "answered",
+    "said": "Bad Gateway"
+  }
+}

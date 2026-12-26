@@ -90,7 +90,7 @@ pub(crate) fn data<T: DeserializeOwned>(
     forge: Forge,
     response: &Response,
 ) -> Result<Option<T>, Error> {
-    answered(forge, response, Gone::Refused)
+    answered(forge, response, false)
 }
 
 /// The data a query of one thing answered, as [`data`] reads it: none
@@ -108,52 +108,23 @@ pub(crate) fn found<T: DeserializeOwned>(
     forge: Forge,
     response: &Response,
 ) -> Result<Option<T>, Error> {
-    answered(forge, response, Gone::One)
-}
-
-/// The data a query of several things, each under an alias, answered, as
-/// [`data`] reads it: where GitHub says one of them is not there, with
-/// `null` at its alias and an error of the type `NOT_FOUND` at it, the
-/// others are read all the same, and that one is the `null` at its alias.
-///
-/// # Errors
-///
-/// As [`data`] says, where any error it lists is another, or is at a
-/// field below an alias.
-pub(crate) fn aliased<T: DeserializeOwned>(
-    forge: Forge,
-    response: &Response,
-) -> Result<Option<T>, Error> {
-    answered(forge, response, Gone::Aliased)
-}
-
-/// What an error that says a field the query asks of is not there is
-/// taken for: an error as any other, the query's one thing not there, or
-/// one of several things under aliases not there, beside the others.
-#[derive(Clone, Copy, PartialEq, Eq)]
-enum Gone {
-    Refused,
-    One,
-    Aliased,
+    answered(forge, response, true)
 }
 
 /// The data `forge` answered, as [`data`] reads it, and an error that says
-/// a field the query asks of is not there taken as `gone` says.
+/// the field the query asks of is not there read as no data where `gone`,
+/// and as any other error where not.
 fn answered<T: DeserializeOwned>(
     forge: Forge,
     response: &Response,
-    gone: Gone,
+    gone: bool,
 ) -> Result<Option<T>, Error> {
     let envelope: Envelope<T> = json(checked(forge, response)?)?;
     if envelope.errors.is_empty() {
         return Ok(envelope.data);
     }
-    if gone != Gone::Refused && envelope.errors.iter().all(not_there) {
-        return Ok(if gone == Gone::One {
-            None
-        } else {
-            envelope.data
-        });
+    if gone && envelope.errors.iter().all(not_there) {
+        return Ok(None);
     }
     let said: Vec<String> = envelope
         .errors
@@ -172,12 +143,12 @@ fn answered<T: DeserializeOwned>(
 
 /// The type of the error GitHub's GraphQL API lists where what a field
 /// names is not there.
-const NOT_FOUND: &str = "NOT_FOUND";
+pub(crate) const NOT_FOUND: &str = "NOT_FOUND";
 
 /// Whether `error` says the field the query asks of is not there: of the
 /// type [`NOT_FOUND`], at a path of that one field. One at a field below
 /// it says a part of the thing is not there, which is no answer of it.
-fn not_there(error: &Value) -> bool {
+pub(crate) fn not_there(error: &Value) -> bool {
     let path = error.get("path").and_then(Value::as_array);
     text(error, "type") == Some(NOT_FOUND)
         && matches!(path.map(Vec::as_slice), Some([Value::String(_)]))

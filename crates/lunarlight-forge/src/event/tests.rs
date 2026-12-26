@@ -5,6 +5,7 @@ use serde_json::{Value, json};
 
 use super::*;
 use crate::Account;
+use crate::Visibility;
 use crate::check::CheckState;
 use crate::state::State;
 
@@ -154,6 +155,25 @@ fn each_forge_s_event_names_are_read_as_their_kind() {
         (Forge::GitHub, "Issue Hook", EventKind::Other),
         (Forge::Forgejo, "issue_comment", EventKind::Other),
         (Forge::GitLab, "issues", EventKind::Other),
+        (Forge::GitHub, "create", EventKind::Create),
+        (Forge::Forgejo, "create", EventKind::Create),
+        (Forge::GitLab, "create", EventKind::Other),
+        (Forge::GitHub, "package", EventKind::Package),
+        (Forge::GitHub, "registry_package", EventKind::Package),
+        (Forge::Forgejo, "package", EventKind::Package),
+        (Forge::Forgejo, "registry_package", EventKind::Other),
+        (Forge::GitHub, "repository", EventKind::Repository),
+        (Forge::Forgejo, "repository", EventKind::Repository),
+        (
+            Forge::GitHub,
+            "installation_repositories",
+            EventKind::InstallationRepositories,
+        ),
+        (
+            Forge::Forgejo,
+            "installation_repositories",
+            EventKind::Other,
+        ),
     ];
     for (forge, name, kind) in cases {
         assert_eq!(EventKind::named(forge, name), kind, "{forge:?} {name}");
@@ -167,6 +187,10 @@ fn each_forge_s_event_names_are_read_as_their_kind() {
             "pull_request",
             "workflow_run",
             "issue",
+            "create",
+            "package",
+            "repository",
+            "installation_repositories",
             "other"
         ]
     );
@@ -770,4 +794,67 @@ fn a_run_is_read_as_each_forge_describes_one() {
         );
     }
     assert_eq!(forgejo("action_run_failure", "failure").attempt(), None);
+}
+
+#[test]
+fn an_event_names_its_repository_as_the_delivery_describes_it() {
+    let release = json!({ "tag_name": "v1", "html_url": "https://h/v1" });
+    let hub = json!({
+        "action": "published", "release": release,
+        "repository": { "id": 7, "full_name": "acme/app", "private": false, "topics": ["cli"] },
+    });
+    let Event::Release(event) = read(Forge::GitHub, "release", &hub) else {
+        panic!("a release");
+    };
+    assert_eq!(event.repository(), "acme/app");
+    assert_eq!(event.source().id(), Some(7));
+    assert_eq!(event.source().visibility(), Some(Visibility::Public));
+    assert_eq!(event.source().topics(), Some(&["cli".to_owned()][..]));
+    let lab = json!({
+        "action": "create", "tag": "v1", "url": "https://l/v1",
+        "project": { "id": 9, "name": "My App", "path_with_namespace": "group/app" },
+    });
+    let Event::Release(event) = read(Forge::GitLab, "Release Hook", &lab) else {
+        panic!("a release");
+    };
+    assert_eq!(event.repository(), "group/app");
+    assert_eq!(event.source().title(), "My App");
+    assert_eq!(event.source().visibility(), None);
+    let ended = json!({ "run": {
+        "id": 3, "status": "success",
+        "repository": { "id": 5, "full_name": "acme/app", "internal": true, "private": false },
+    } });
+    let Event::WorkflowRun(run) = read(Forge::Forgejo, "workflow_run_success", &ended) else {
+        panic!("a run");
+    };
+    assert_eq!(run.source().id(), Some(5));
+    assert_eq!(run.source().visibility(), Some(Visibility::Internal));
+}
+
+#[test]
+fn what_an_owner_s_repositories_came_to_is_read_by_its_kind() {
+    let repository = json!({ "id": 7, "full_name": "acme/app" });
+    let made = json!({ "ref": "v1", "ref_type": "tag", "repository": repository });
+    assert!(matches!(
+        read(Forge::GitHub, "create", &made),
+        Event::Create(event) if event.tag() == Some("v1")
+    ));
+    let published = json!({
+        "action": "published",
+        "registry_package": { "name": "app", "package_type": "container" },
+    });
+    assert!(matches!(
+        read(Forge::GitHub, "registry_package", &published),
+        Event::Package(event) if event.name() == "app"
+    ));
+    let renamed = json!({ "action": "renamed", "repository": repository });
+    assert!(matches!(
+        read(Forge::Forgejo, "repository", &renamed),
+        Event::Repository(event) if event.said() == "renamed"
+    ));
+    let given = json!({ "action": "added", "installation": { "id": 4 } });
+    assert!(matches!(
+        read(Forge::GitHub, "installation_repositories", &given),
+        Event::InstallationRepositories(event) if event.installation().id() == 4
+    ));
 }

@@ -37,6 +37,20 @@
       "kind": "push",
       "event": {
         "repository": "jsmith/example",
+        "source": {
+          "id": 1,
+          "name": "example",
+          "title": "Example",
+          "path": "jsmith/example",
+          "url": "http://example.com/jsmith/example",
+          "visibility": "private",
+          "topics": null,
+          "properties": null,
+          "archived": null,
+          "fork": null,
+          "template": null,
+          "language": null
+        },
         "ref": "refs/tags/v1.0.0",
         "branch": null,
         "tag": "v1.0.0",

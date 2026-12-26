@@ -24,7 +24,19 @@ function permissionWritten(found: Permission): unknown {
 
 /** A token, as a vector writes one. */
 function token(found: TokenInfo): unknown {
-    return { name: found.name(), scopes: found.scopes(), expires: found.expires() ?? null };
+    return {
+        name: found.name(),
+        user_id: found.userId() ?? null,
+        active: found.active() ?? null,
+        scopes: found.scopes(),
+        granular_scopes: found.granularScopes().map((scope) => ({
+            access: scope.access,
+            permissions: scope.permissions,
+            project: scope.project ?? null,
+            group: scope.group ?? null,
+        })),
+        expires: found.expires() ?? null,
+    };
 }
 
 /** An account a token is, as a vector writes one. */

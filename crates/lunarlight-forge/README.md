@@ -39,7 +39,8 @@ What is here:
   GitLab by its number. A `Forge` is `lunarlight_gitconfig`'s, the one
   value every component names a forge by; `public_api` and
   `page_of` say where each forge's public API is and how many items a
-  page of it asks for.
+  page of it asks for, and `container_registry_of` the host of the
+  container registry beside an API.
 - The flows a repository starts: `List` of `Issue`s, `PullRequest`s,
   `Commit`s and `Release`s, page by page, as `Listed`; `Get` of
   one of them; and `Create`, which opens a `NewIssue` or a
@@ -56,13 +57,19 @@ What is here:
   `Poll::every` each item the pages listed, `Judged` fresh or not,
   for a caller that sorts them by a record of its own. A cursor is kept
   by its parts, its `Validators`, its mark and the ids it has seen.
+  GitHub's packages and their versions, whose order it does not name, are
+  read whole unless the caller says they are the newest first.
 - Files on a branch: `ReadFile` reads a `File` with the `Revision`
   a write names to replace it, and `Committing` writes a `Change` of
   one file or several as one commit, each file made only where none is
   and replaced or removed only at the revision it names, which is the
   compare-and-set, from the head a caller read where it names one, and
   on GitHub `CommittingGraphed` in two requests of its GraphQL API
-  whatever the files; a `Branch` read, or made from a commit, or by
+  whatever the files; `Files` as a caller that knows the head leaves
+  them, no revision named and no bound on how many, some of them written
+  by `CommittingAt` in one request or the whole tree replaced by
+  `Replacing`, the branch moved from that head alone; a `Branch`
+  read, or made from a commit, or by
   `Orphaning` with no history, its first commit a change of files each
   made where none is, which `Ensuring` makes only where it is not
   there, removed, or on GitHub moved to a commit, forced or only
@@ -97,7 +104,8 @@ What is here:
   one `List`. Each is an `Alert` read into one `AlertTool`,
   `AlertState` and `Severity`, a secret's value never read.
 - An `Owner`, an organization, a GitLab group or a user, lists its
-  `OwnedRepository`s, each of one `Visibility`, its `Package`s and
+  `OwnedRepository`s, each of one `Visibility`, its `Package`s,
+  each with what the forge says of the repository it is linked to, and
   its `Activity`.
 - GraphQL where a forge answers only there: GitHub's merge queue,
   GitHub's and GitLab's listings of an owner's repositories and GitLab's
@@ -152,7 +160,8 @@ What is here:
 - Administration: an app's installations and an app by its slug, an
   `AppInfo`; a GitLab namespace's `NamespaceKind`; an account's
   access as one `AccessLevel` of a `Permission`; a GitLab token's
-  scopes in its `TokenInfo`; GitHub's `WorkflowPermissions` and
+  account and scopes in its `TokenInfo`, each `GranularScope` with
+  what it reaches; GitHub's `WorkflowPermissions` and
   `ActionsPermissions`; an owner's `Team`s and their members by
   `Membership`, and its repositories in a `RepositoryOrder` and
   their `RepositoryProperties`; `Hook`s, their address and secret
@@ -172,10 +181,17 @@ What is here:
   `FORGEJO_IDENTITY_SCOPES`. A login longer than `MOST_LOGIN`, a
   name than `MOST_DISPLAY_NAME`, an address than `MOST_EMAIL` or a
   list of more addresses than `MOST_EMAILS` is `Kind::TooLong`.
+- An answer that is not the JSON it should be is refused with the member
+  that did not read, `Error::detail`, by the name this crate reads it by
+  and never with what the answer holds, which may be a secret.
+- An endpoint no flow here is for: `Api::asking` makes its request, with
+  the forge's headers and the token, at a path held below the API, so that
+  no path a caller is handed leads the token elsewhere.
 - A caller's own GraphQL: `Querying` a query it writes, read as
   `Answered` with its `RateLimit`, a connection paged by its
   cursor, and a `Batch` of several repositories' newest releases and
-  tags in one query, each `Watched`.
+  tags in one query, each `Watched`; one GitHub refuses the token is
+  `Found` with what it said, and the others are read.
 - Webhook deliveries: `Delivery` tells which forge sent one and which
   `EventKind` it is from its headers, `X-Forgejo-Event`,
   `X-Gitea-Event`, `X-Gitlab-Event` and `X-GitHub-Event` read in that
@@ -189,13 +205,22 @@ What is here:
   a `WorkflowRun`; or an `IssueEvent`, GitLab's `Issue Hook` and
   `Confidential Issue Hook` both an issue, each action read into one
   `ReleaseAction`, `PullAction` or `IssueAction` with the forge's
-  own word kept beside it.
+  own word kept beside it. Each names its repository as the delivery
+  describes it, a `RepositoryInfo` of what the forge says of it: its id,
+  its page, who may see it, its topics and the rest, and what the forge
+  did not say left unsaid.
+- What an owner's repositories came to, on GitHub and Forgejo: a
+  `CreateEvent` of a branch or a tag made, a `PackageEvent` of a
+  version published, a `RepositoryEvent` of a repository made or
+  changed, and GitHub's `InstallationRepositoriesEvent` of an app's
+  installation given repositories or losing them.
 - A GitHub App's installation tokens: `App` signs the JWT the app
   asserts itself with, through `lunarlight-crypto`'s
   `Signer`, RS256 and back-dated
   `APP_JWT_BACKDATED` for clocks that drift, lasting at most
   `MOST_APP_JWT`; with it as the API's token, `Finding` looks the
-  app's `Installation` up where it is `Installed`, and
+  app's `Installation` up where it is `Installed`, on an account or
+  an `Enterprise`, and
   `Api::installation_token` asks for an `InstallationToken`,
   `Narrowing` it to some repositories and permissions, which
   `InstallationToken::within` holds GitHub's answer to; and
@@ -215,10 +240,10 @@ from every other writes something new into each, such as a count or a
 random id beside its value.
 
 GitLab compares the last commit that changed a file in place of its sha.
-GitHub takes several files only through its Git data API, which compares
-each at the branch's head and moves the branch on from that head alone.
-A file's content is sent as a sealed body, shown by its length alone, and
-no `Debug` shows it.
+GitHub takes several files only through its Git data API: each is compared
+at the branch's head, and the GraphQL API moves the branch on from that
+head alone, or the REST API as `Committing` says. A file's content is
+sent as a sealed body, shown by its length alone, and no `Debug` shows it.
 
 A listing follows each page's `Link` to the next, as RFC 8288 writes it,
 only below the API it was asked of, where its token may go. A link

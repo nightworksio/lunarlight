@@ -1,7 +1,8 @@
 //! A forge's webhook deliveries: which forge sent one and which event it
 //! is, told by its headers, and its push, release, pull request, workflow
 //! run or issue read from its body into one model, whichever forge wrote
-//! it.
+//! it; and what an owner's references, packages, repositories and app
+//! installations came to, on the forges that say so.
 //!
 //! Whether the delivery came from the forge is not told here. That is
 //! `lunarlight-webhook`'s to verify, by the forge's scheme in its catalogue
@@ -24,19 +25,20 @@
 //! with [`Delivery::from_forge`], and reads no other forge's headers.
 
 mod issue;
+mod owner;
 mod pull;
 mod push;
 mod release;
 mod run;
 
 use lunarlight_http::{Headers, TooLong};
-use serde::Deserialize;
 
 use crate::answer::json;
 use crate::api::Forge;
 use crate::error::{Error, Kind};
 
 pub use issue::{IssueAction, IssueEvent};
+pub use owner::{CreateEvent, InstallationRepositoriesEvent, PackageEvent, RepositoryEvent};
 pub use pull::{PullAction, PullEvent};
 pub use push::{Push, PushedCommit};
 pub use release::{ReleaseAction, ReleaseEvent};
@@ -108,18 +110,35 @@ pub enum EventKind {
     /// GitLab's `Issue Hook` and `Confidential Issue Hook` alike, the issue
     /// telling whether it is confidential.
     Issue,
+    /// A branch or a tag made: GitHub's, Forgejo's and Gitea's `create`,
+    /// which says so beside the push. GitLab sends the push alone.
+    Create,
+    /// A package's version published, changed or deleted: GitHub's
+    /// `package` and `registry_package`, and Forgejo's and Gitea's
+    /// `package`.
+    Package,
+    /// A repository made, deleted or changed: GitHub's, Forgejo's and
+    /// Gitea's `repository`.
+    Repository,
+    /// An app's installation given repositories or losing them: GitHub's
+    /// `installation_repositories`.
+    InstallationRepositories,
     /// Any other event, which is not read.
     Other,
 }
 
 impl EventKind {
     /// Every kind, in this order.
-    pub const ALL: [Self; 6] = [
+    pub const ALL: [Self; 10] = [
         Self::Push,
         Self::Release,
         Self::PullRequest,
         Self::WorkflowRun,
         Self::Issue,
+        Self::Create,
+        Self::Package,
+        Self::Repository,
+        Self::InstallationRepositories,
         Self::Other,
     ];
 
@@ -132,6 +151,10 @@ impl EventKind {
             Self::PullRequest => "pull_request",
             Self::WorkflowRun => "workflow_run",
             Self::Issue => "issue",
+            Self::Create => "create",
+            Self::Package => "package",
+            Self::Repository => "repository",
+            Self::InstallationRepositories => "installation_repositories",
             Self::Other => "other",
         }
     }
@@ -151,6 +174,12 @@ impl EventKind {
             }
             (Forge::GitLab, "Issue Hook" | "Confidential Issue Hook")
             | (Forge::GitHub | Forge::Forgejo, "issues") => Self::Issue,
+            (Forge::GitHub | Forge::Forgejo, "create") => Self::Create,
+            (Forge::GitHub, "package" | "registry_package") | (Forge::Forgejo, "package") => {
+                Self::Package
+            }
+            (Forge::GitHub | Forge::Forgejo, "repository") => Self::Repository,
+            (Forge::GitHub, "installation_repositories") => Self::InstallationRepositories,
             (Forge::Forgejo, _) if forgejo_run(name) => Self::WorkflowRun,
             _ => Self::Other,
         }
@@ -344,6 +373,12 @@ impl Delivery {
                 Ok(Event::WorkflowRun(run::read(forge, &self.name, within()?)?))
             }
             EventKind::Issue => Ok(Event::Issue(issue::read(forge, within()?)?)),
+            EventKind::Create => Ok(Event::Create(owner::create(forge, within()?)?)),
+            EventKind::Package => Ok(Event::Package(owner::package(forge, within()?)?)),
+            EventKind::Repository => Ok(Event::Repository(owner::repository(forge, within()?)?)),
+            EventKind::InstallationRepositories => Ok(Event::InstallationRepositories(
+                owner::installed(within()?)?,
+            )),
             EventKind::Other => Ok(Event::Other),
         }
     }
@@ -363,20 +398,16 @@ pub enum Event {
     WorkflowRun(WorkflowRun),
     /// An issue opened, edited, closed, reopened or deleted.
     Issue(IssueEvent),
+    /// A branch or a tag made.
+    Create(CreateEvent),
+    /// A package's version published, changed or deleted.
+    Package(PackageEvent),
+    /// A repository made, deleted or changed.
+    Repository(RepositoryEvent),
+    /// An app's installation given repositories or losing them.
+    InstallationRepositories(InstallationRepositoriesEvent),
     /// An event not read here, of the [`EventKind::Other`] kind.
     Other,
-}
-
-/// A repository, as GitHub, Forgejo and Gitea name it in a delivery.
-#[derive(Deserialize)]
-struct Named {
-    full_name: String,
-}
-
-/// A project, as GitLab names it in a delivery.
-#[derive(Deserialize)]
-struct Project {
-    path_with_namespace: String,
 }
 
 /// `body` read as GitLab writes its `L` where `forge` is GitLab, and as

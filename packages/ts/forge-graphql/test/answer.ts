@@ -2,7 +2,7 @@
 // the core's runner: the shapes are written at the head of `crates/lunarlight-forge/tests/vectors.rs`,
 // and each call's in `crates/lunarlight-forge/tests/vectors/core.rs`.
 
-import { base64 } from '@nightworksio/lunarlight-encoding';
+import { base64, fromBase64 } from '@nightworksio/lunarlight-encoding';
 import { type Json, JsonNumber, JsonObject } from '@nightworksio/lunarlight-json';
 import type { Flow, Listed, Release, Repository } from '@nightworksio/lunarlight-forge';
 
@@ -15,16 +15,19 @@ import { restWritten } from '../../forge/test/rest.ts';
 import {
     type Answered,
     type Batch,
+    type Found,
     type Member,
-    type Unresolved,
     type Variables,
-    type Watched,
     FileAt,
+    Files,
+    Unresolved,
     batch,
+    commitAt,
     commitFilesGraphed,
     connection,
     graphql,
     graphqlMutation,
+    replaceTree,
     texts,
 } from '../src/index.ts';
 import { graphql as family } from './family.ts';
@@ -111,10 +114,10 @@ function release(found: Release): unknown {
 function batched(asked: Repository, value: unknown): Flow<unknown> {
     const read = fields(value, ['members', 'releases', 'tags', 'fields']);
     const members = list(read['members']).map((named): Member => {
-        const member = fields(named, ['path', 'project']);
-        return member['path'] === undefined
-            ? { project: number(member['project']) }
-            : { path: text(member['path']) };
+        const asking = fields(named, ['path', 'project']);
+        return asking['path'] === undefined
+            ? { project: number(asking['project']) }
+            : { path: text(asking['path']) };
     });
     const asking = read['fields'] === undefined ? 'light' : text(read['fields']);
     if (asking !== 'light' && asking !== 'full') {
@@ -127,18 +130,45 @@ function batched(asked: Repository, value: unknown): Flow<unknown> {
     if (read['tags'] !== undefined && number(read['tags']) > 0) {
         batching = batching.tags(number(read['tags']));
     }
-    return writing(batching, (found: (Watched | undefined)[]) =>
-        found.map((watched) =>
-            watched === undefined
-                ? null
-                : {
-                      id: watched.id(),
-                      url: watched.url() ?? null,
-                      releases: watched.releases().map(release),
-                      tags: watched.tags().map(restWritten),
-                  },
-        ),
-    );
+    return writing(batching, (found: Found[]) => found.map(member));
+}
+
+/** What a batch found of a member. */
+function member(found: Found): unknown {
+    if (found === undefined) {
+        return null;
+    }
+    if (found instanceof Unresolved) {
+        return { refused: unresolvedIn(found) };
+    }
+    return {
+        id: found.id(),
+        url: found.url() ?? null,
+        releases: found.releases().map(release),
+        tags: found.tags().map(restWritten),
+    };
+}
+
+/** The branch, the files and the head a write from a known head names. */
+function known(value: unknown): [string, Files, string] {
+    const read = fields(value, ['branch', 'head', 'message', 'files']);
+    let files = Files.new(text(read['message']));
+    for (const one of list(read['files'])) {
+        const file = fields(one, ['path', 'content', 'base64']);
+        const path = text(file['path']);
+        if (file['content'] !== undefined) {
+            files = files.hold(path, text(file['content']));
+        } else if (file['base64'] === undefined) {
+            files = files.remove(path);
+        } else {
+            const bytes = fromBase64(text(file['base64']));
+            if (bytes === undefined) {
+                throw new TypeError('a file holds no base64');
+            }
+            files = files.hold(path, bytes);
+        }
+    }
+    return [text(read['branch']), files, text(read['head'])];
 }
 
 /** The flow the call `name` makes of `value` on `asked`. */
@@ -152,6 +182,14 @@ function flow(asked: Repository, name: string, value: unknown): Flow<unknown> {
             return batched(asked, value);
         case 'commit_files_graphed':
             return writing(commitFilesGraphed(asked, ...changing(value)), (found) => ({
+                commit: found.commit(),
+            }));
+        case 'commit_at':
+            return writing(commitAt(asked, ...known(value)), (found) => ({
+                commit: found.commit(),
+            }));
+        case 'replace_tree':
+            return writing(replaceTree(asked, ...known(value)), (found) => ({
                 commit: found.commit(),
             }));
         case 'texts': {

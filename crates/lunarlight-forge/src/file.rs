@@ -28,7 +28,9 @@ use crate::issue::blank;
 use crate::repository::{MOST_NAME, Repository, queried, segment};
 
 mod graphed;
+mod known;
 mod ladder;
+mod moving;
 mod orphan;
 mod set;
 mod texts;
@@ -37,6 +39,7 @@ pub(crate) use ladder::moved;
 use ladder::{Head, Ladder};
 
 pub use graphed::CommittingGraphed;
+pub use known::{CommittingAt, Files, Replacing};
 pub use orphan::{Ensured, Ensuring, Orphaning};
 pub use set::{MOST_WRITTEN, Wanted, WriteError, Writing};
 pub use texts::{FileAt, MOST_TEXTS, ReadingTexts};
@@ -571,6 +574,13 @@ enum Stage {
 /// whose files are compared at the branch's head and whose commit moves
 /// the branch on from that head alone.
 ///
+/// GitHub's Git data API compares no head: it moves a branch to any commit
+/// that follows on from where it is, one set back to an older commit since it
+/// was read among them. So GitHub's GraphQL API is asked to move it. Where
+/// that API refuses the token, or is not there, the Git data API moves it
+/// after all, and a branch set back while the change was made is moved
+/// forward again, over the commit it was set back to.
+///
 /// Its requests are not said to be repeatable: sent twice, a change that
 /// expects no file there is refused the second time.
 #[derive(Debug)]
@@ -651,6 +661,12 @@ impl Flow for Committing {
     /// one by one, or moved on while it was written; [`Kind::Missing`]
     /// where the repository or the branch is not there; and as the forge
     /// refuses, or answers what is not what it made.
+    ///
+    /// An answer that is no refusal of the last request that writes, such as
+    /// a gateway's `502`, may come after the branch moved. GitHub's branch is
+    /// read after it where its GraphQL API was asked to move it, and the
+    /// error stands where that finds the head, or finds nothing. The caller
+    /// reads the branch to know, as after a request nothing answers.
     fn answer(&mut self, response: Response) -> Result<Step<Self::Output>, Error> {
         let forge = self.repository.forge();
         let stage = std::mem::replace(&mut self.stage, Stage::Whole);
@@ -744,7 +760,8 @@ impl Repository {
     /// files compared with what it expects.
     ///
     /// GitHub takes one file through its contents API and several through
-    /// its Git data API, which writes each file as a plain file; Forgejo
+    /// its Git data API, which writes each file as a plain file, and moves
+    /// the branch as [`Committing`] says; Forgejo
     /// takes one through its contents API and several through its own API
     /// of changed files; GitLab takes any through its commits API.
     ///

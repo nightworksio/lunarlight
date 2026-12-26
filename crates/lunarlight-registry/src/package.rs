@@ -3,14 +3,14 @@
 use std::mem;
 
 use jiff::Timestamp;
-use lunarlight_http::base::origin_of;
 use lunarlight_http::{Credential, Flow, Request, Response, Step, Validators, media, status};
 
 use crate::answer::checked;
 use crate::api::Api;
 use crate::error::{Error, Kind};
+use crate::hub::TagOrder;
 use crate::registry::Registry;
-use crate::release::{Answered, Read, Release, Releases};
+use crate::release::{Answered, Page, Read, Release, Releases};
 use crate::{crates_io, hub, npm, packagist, pypi};
 
 /// One package on a registry, named as the registry names it.
@@ -64,8 +64,9 @@ impl Package {
 
     /// The flow that reads the package's newest versions: every version npm,
     /// Packagist and a Python index list, which each answers at once, and
-    /// the first page of crates.io's versions or Docker Hub's tags, the most
-    /// recently published first, or the pages back to a moment where
+    /// the first page of crates.io's versions, the most recently published
+    /// first, or of Docker Hub's tags, the most recently updated first or as
+    /// [`tags_by`](Versions::tags_by) says, or the pages back to a moment where
     /// [`since`](Versions::since) names one.
     #[must_use]
     pub fn versions(&self) -> Versions {
@@ -110,6 +111,7 @@ pub struct Versions {
     package: Package,
     dev: bool,
     since: Option<Timestamp>,
+    order: TagOrder,
     asked_with: Validators,
     stage: Stage,
     exchanged: Option<Credential>,
@@ -124,6 +126,7 @@ impl Versions {
             package,
             dev,
             since: None,
+            order: TagOrder::LastUpdated,
             asked_with: Validators::none(),
             stage: Stage::First,
             exchanged: None,
@@ -135,14 +138,30 @@ impl Versions {
 
     /// The same flow, reading the versions back to `at`, where the registry
     /// lists them page by page, the most recent first: from the first page
-    /// on, until one holds a version published at or before `at`, the
+    /// on, until one reaches `at` by the time the listing is ordered by, the
     /// listing ends, or [`Limits::most_pages`](crate::Limits::most_pages)
     /// pages are read. Without it, the first page is read alone.
     /// [`Releases::reached`] says whether every version published since
-    /// `at` was read.
+    /// `at` was read, and [`Releases::elsewhere`] where a next page outside
+    /// the API ended the reading before that.
     #[must_use]
     pub const fn since(mut self, at: Timestamp) -> Self {
         self.since = Some(at);
+        self
+    }
+
+    /// The same flow, asking Docker Hub for the tags in `order`, the most
+    /// recently updated first where nothing says. It changes nothing on
+    /// another registry.
+    ///
+    /// Tags ordered by name have no moment to be read back to: with
+    /// [`since`](Self::since) their pages are read until the listing ends
+    /// or as many are read as the limits say,
+    /// [`Releases::reached`] is never so, and [`Releases::whole`] says
+    /// whether they were all read.
+    #[must_use]
+    pub const fn tags_by(mut self, order: TagOrder) -> Self {
+        self.order = order;
         self
     }
 
@@ -172,8 +191,8 @@ impl Versions {
             .get(url, self.accepted(), self.exchanged.as_ref())
     }
 
-    /// The first request for the versions, asked with the validators.
-    fn first(&self) -> Request {
+    /// The URL of the first page of the versions.
+    fn first_url(&self) -> String {
         let name = &self.package.name;
         let page = self.package.api.read_within().most_page();
         let path = match self.package.registry() {
@@ -181,43 +200,49 @@ impl Versions {
             Registry::CratesIo => crates_io::path(name, page),
             Registry::Packagist => packagist::path(name, self.dev),
             Registry::PyPi => pypi::path(name),
-            Registry::DockerHub => hub::path(name, page),
+            Registry::DockerHub => hub::path(name, page, self.order),
         };
-        let url = format!("{}{path}", self.package.api.base());
-        self.asked_with.asked(self.get(&url))
+        format!("{}{path}", self.package.api.base())
     }
 
-    /// The versions one page holds, and the URL of the page after it where
-    /// the registry names one.
-    fn page(&self, response: &Response) -> Result<(Vec<Release>, Option<String>), Error> {
+    /// The first request for the versions, asked with the validators.
+    fn first(&self) -> Request {
+        self.asked_with.asked(self.get(&self.first_url()))
+    }
+
+    /// The versions one page holds, how far back it reaches, and the URL of
+    /// the page after it where the registry names one.
+    fn page(&self, response: &Response) -> Result<Page, Error> {
         let body = checked(response)?;
         let name = &self.package.name;
         Ok(match self.package.registry() {
-            Registry::Npm => (npm::found(body)?, None),
-            Registry::Packagist => (packagist::found(name, body)?, None),
-            Registry::PyPi => (pypi::found(name, response, body)?, None),
-            Registry::DockerHub => hub::found(body)?,
+            Registry::Npm => Page::whole(npm::found(body)?),
+            Registry::Packagist => Page::whole(packagist::found(name, body)?),
+            Registry::PyPi => Page::whole(pypi::found(name, response, body)?),
+            Registry::DockerHub => hub::found(body, self.order)?,
             Registry::CratesIo => {
-                let (found, query) = crates_io::found(body)?;
-                let next = query.map(|query| {
+                let page = crates_io::found(body)?;
+                let next = page.next.map(|query| {
                     let path = crates_io::versions_path(name);
                     format!("{}{path}{query}", self.package.api.base())
                 });
-                (found, next)
+                Page { next, ..page }
             }
         })
     }
 
     /// What follows `response`, an answer with versions.
     fn read(&mut self, response: &Response) -> Result<Step<Answered<Releases>>, Error> {
-        let (found, next) = self.page(response)?;
+        let Page {
+            found,
+            oldest,
+            next,
+        } = self.page(response)?;
         self.pages = self.pages.saturating_add(1);
-        if let Some(since) = self.since {
-            let reached = found
-                .iter()
-                .any(|release| release.published().is_some_and(|at| at <= since));
-            self.read.reached |= reached;
-        }
+        self.read.reached |= self
+            .since
+            .zip(oldest)
+            .is_some_and(|(since, oldest)| oldest <= since);
         self.found.extend(found);
         if self.found.len() > self.package.api.read_within().most_versions() {
             return Err(Error::new(Kind::TooMany));
@@ -232,11 +257,17 @@ impl Versions {
         if !back {
             return Ok(self.done());
         }
-        if !self.package.api.holds(&next) {
-            return Err(Error::at(Kind::Elsewhere, origin_of(&next)));
+        let first = self.first_url();
+        match self.package.api.following(next, &first, self.pages) {
+            Ok(url) => {
+                self.stage = Stage::Next;
+                Ok(Step::Send(self.get(&url)))
+            }
+            Err(elsewhere) => {
+                self.read.elsewhere = Some(elsewhere);
+                Ok(self.done())
+            }
         }
-        self.stage = Stage::Next;
-        Ok(Step::Send(self.get(&next)))
     }
 
     /// The versions found, the flow done.
@@ -269,9 +300,9 @@ impl Flow for Versions {
     /// # Errors
     ///
     /// Where the registry refuses, as [`Kind`] tells, answers a body that
-    /// is too long or not its versions, lists more versions than are read,
-    /// or names a next page outside its API; and where Docker Hub refuses
-    /// the account's token or answers no token of its own.
+    /// is too long or not its versions, or lists more versions than are
+    /// read; and where Docker Hub refuses the account's token or answers no
+    /// token of its own.
     fn answer(&mut self, response: Response) -> Result<Step<Self::Output>, Error> {
         match self.stage {
             Stage::Exchange => {

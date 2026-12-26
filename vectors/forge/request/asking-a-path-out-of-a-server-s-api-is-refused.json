@@ -1,0 +1,20 @@
+{
+  "component": "forge",
+  "case": "request/asking-a-path-out-of-a-server-s-api-is-refused",
+  "input": {
+    "forge": "gitlab",
+    "token": {
+      "access": "t0ken"
+    },
+    "api": "https://git.example/api/v4",
+    "call": {
+      "asking": {
+        "method": "GET",
+        "path": "/../../admin"
+      }
+    }
+  },
+  "expect": {
+    "error": "bad_path"
+  }
+}

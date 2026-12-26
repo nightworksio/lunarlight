@@ -409,6 +409,45 @@ impl Api {
         &self.limits
     }
 
+    /// A request with `method` to `path` below the API, with the headers the
+    /// forge reads and the token, for an endpoint this crate has no flow
+    /// for. `path` is written as the forge's documentation writes one,
+    /// `/repos/acme/app/actions/caches?per_page=100`, each name in it
+    /// escaped by the caller, as [`encode_segment`](lunarlight_http::encode_segment)
+    /// escapes one. A body, with its `Content-Type`, is the caller's to add.
+    ///
+    /// The token goes wherever the request does, so a path is taken only
+    /// where every client sends it below the API's own base: it begins with
+    /// one `/`, holds no empty name and no `.` or `..` name, a dot or a `/`
+    /// escaped or not, as a server may read an escaped one as it is, and is
+    /// printable ASCII with no `\` and no `#`. No URL, no other host and no
+    /// login can be written so. The URL is shown where the request is, so a
+    /// secret does not go in it.
+    ///
+    /// ```
+    /// use lunarlight_forge::Api;
+    /// use lunarlight_http::Method;
+    ///
+    /// let api = Api::github();
+    /// let request = api.asking(Method::Get, "/rate_limit")?;
+    /// assert_eq!(request.url.expose().as_str(), "https://api.github.com/rate_limit");
+    /// assert!(api.asking(Method::Get, "https://evil.example/").is_err());
+    /// assert!(api.asking(Method::Get, "//evil.example/").is_err());
+    /// # Ok::<(), lunarlight_forge::Error>(())
+    /// ```
+    ///
+    /// # Errors
+    ///
+    /// [`Kind::BadPath`] where `path` is not such a path.
+    pub fn asking(&self, method: Method, path: &str) -> Result<Request, Error> {
+        let url = format!("{}{path}", self.base);
+        let below = Base::new(&self.base, Plain::Allowed).is_ok_and(|base| base.holds(&url));
+        if !below || !stays_below(path) {
+            return Err(Error::new(Kind::BadPath));
+        }
+        Ok(self.request(method, url))
+    }
+
     /// A request to `url`, with the headers the forge reads and the token.
     /// A URL the forge led to is held as it was given, its signed query a
     /// secret; one written here is plain.
@@ -444,6 +483,26 @@ impl Api {
 struct Access {
     job: bool,
     credential: Credential,
+}
+
+/// Whether `path`, one a client sends below the base it is written after, is
+/// read there by the server too: its bytes are printable ASCII to its end,
+/// with no `\` a reader takes for a `/` and no `#` a client cuts it at; none
+/// of its names is empty, so that nothing reads its beginning as a host; and
+/// none is a dot segment once its escaped `/`, `\` and `.` are read as they
+/// are, as a server that reads them so before it walks the path does. An
+/// escaped `/` stands otherwise, since GitLab names a project so.
+fn stays_below(path: &str) -> bool {
+    let named = path.split('?').next().unwrap_or_default();
+    let read = named
+        .to_ascii_lowercase()
+        .replace("%2e", ".")
+        .replace("%2f", "/")
+        .replace("%5c", "/");
+    path.bytes()
+        .all(|byte| byte.is_ascii_graphic() && !matches!(byte, b'\\' | b'#'))
+        && !named.contains("//")
+        && !read.split('/').any(|name| matches!(name, "." | ".."))
 }
 
 #[cfg(test)]
@@ -630,5 +689,78 @@ mod tests {
             headers(&Api::codeberg().request(Method::Get, "u").headers).len(),
             2
         );
+    }
+
+    #[test]
+    fn a_path_is_asked_below_the_api_with_its_token() {
+        let api = Api::at(Forge::GitLab, "https://git.example/api/v4/")
+            .unwrap()
+            .token(Token::Access(Secret::new("t0ken".to_owned())))
+            .unwrap();
+        for path in [
+            "/",
+            "/version",
+            "/projects/acme%2Fapp/jobs?per_page=100&scope[]=failed&at=a//b/../c",
+            "/projects/1/repository/files/a..b%2F.c%2F...",
+            "/user@host:80/a",
+            "/groups/a/",
+        ] {
+            let request = api.asking(Method::Get, path).unwrap();
+            assert_eq!(
+                request.url.expose().as_str(),
+                format!("https://git.example/api/v4{path}")
+            );
+            assert!(headers(&request.headers).contains(&"Authorization: Bearer t0ken".to_owned()));
+            assert!(!format!("{request:?}").contains("t0ken"));
+        }
+        let made = api.asking(Method::Delete, "/projects/1").unwrap();
+        assert_eq!(made.method, Method::Delete);
+    }
+
+    #[test]
+    fn a_path_that_leads_the_token_elsewhere_is_refused() {
+        // A base of no path of its own is the one a host could be written on to.
+        for api in [
+            Api::github(),
+            Api::at(Forge::GitHub, "https://ghe.example/api/v3").unwrap(),
+        ] {
+            for path in [
+                "",
+                "rate_limit",
+                "?a=b",
+                "https://evil.example/",
+                "//evil.example/",
+                "/a//b",
+                "/\\evil.example/",
+                "\\evil.example/",
+                "@evil.example/",
+                ":t0ken@evil.example/",
+                ".evil.example/",
+                ":8443/a",
+                "/..",
+                "/../v4/user",
+                "/a/./b",
+                "/a/%2e%2E/b",
+                "/a/.%2e",
+                "/a%2f..%2Fb",
+                "/a%5C..%5cb",
+                "/a%2f%2e",
+                "/a#b",
+                "/a?b#c",
+                "/a?b\\c",
+                "/a b",
+                "/a?b c",
+                "/a\r\nHost: evil.example",
+                "/a?b\n",
+                "/a\tb",
+                "/a\u{0}",
+                "/a?\u{7f}",
+                "/\u{e9}",
+                "/a?\u{e9}",
+            ] {
+                let refused = api.asking(Method::Get, path).unwrap_err();
+                assert_eq!(refused.reason(), Kind::BadPath, "{path:?}");
+            }
+        }
     }
 }

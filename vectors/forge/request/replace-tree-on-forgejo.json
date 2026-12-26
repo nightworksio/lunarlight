@@ -1,0 +1,23 @@
+{
+  "component": "forge",
+  "case": "request/replace-tree-on-forgejo",
+  "input": {
+    "forge": "forgejo",
+    "call": {
+      "replace_tree": {
+        "branch": "main",
+        "head": "1111111111111111111111111111111111111111",
+        "message": "Sync\n\nWhy it is",
+        "files": [
+          {
+            "path": "a",
+            "content": "1"
+          }
+        ]
+      }
+    }
+  },
+  "expect": {
+    "error": "unsupported"
+  }
+}

@@ -9,6 +9,11 @@ import type { Flow, HttpError, HttpRequest, HttpResponse, Send, Step } from '../
 import { httpRequest } from '../http/src/index.ts';
 import { SecretText } from '../secret/src/index.ts';
 
+/** An answer of `status` whose body is `body` written as JSON. */
+export function answeredJson(body: unknown, status = 200): HttpResponse {
+    return { status, headers: [], body: JSON.stringify(body) };
+}
+
 /** What came of a flow driven over answers given in turn, as {@link driven} drives one. */
 export interface Driven<T> {
     /** Each request the flow asked for, the first among them, in order. */

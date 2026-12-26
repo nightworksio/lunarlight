@@ -1,8 +1,10 @@
-//! An account, as each forge names one, and whether it is a bot's.
+//! An account, as each forge names one, and whether it is a bot's; and an
+//! enterprise, which GitHub names where an account may be.
 
 use serde::Deserialize;
 
 use crate::answer::Counted;
+use crate::error::{Error, Kind};
 
 /// An account on a forge: who opened, merged or wrote something.
 #[derive(Debug, Clone, PartialEq, Eq, Hash)]
@@ -36,6 +38,80 @@ impl Account {
     #[must_use]
     pub const fn bot(&self) -> bool {
         self.bot
+    }
+}
+
+/// An enterprise on GitHub, which an app may be installed on as it is on
+/// an account. It has no login: its slug names it.
+#[derive(Debug, Clone, PartialEq, Eq, Hash)]
+pub struct Enterprise {
+    id: Option<u64>,
+    slug: String,
+    name: Option<String>,
+}
+
+impl Enterprise {
+    /// Its id, where GitHub's answer names it.
+    #[must_use]
+    pub const fn id(&self) -> Option<u64> {
+        self.id
+    }
+
+    /// Its slug, which names it in GitHub's URLs, as in
+    /// `github.com/enterprises/<slug>`.
+    #[must_use]
+    pub fn slug(&self) -> &str {
+        &self.slug
+    }
+
+    /// The name it shows, where GitHub's answer names it.
+    #[must_use]
+    pub fn name(&self) -> Option<&str> {
+        self.name.as_deref()
+    }
+}
+
+/// Whom an app is installed on: an account or an enterprise.
+pub(crate) enum Holder {
+    /// An organization or a user.
+    Account(Account),
+    /// An enterprise.
+    Enterprise(Enterprise),
+}
+
+/// Whom an app is installed on, as GitHub writes it: an account by its
+/// `login`, or an enterprise, which has none, by its `slug`.
+#[derive(Deserialize)]
+pub(crate) struct HubHolder {
+    id: Option<Counted>,
+    login: Option<String>,
+    #[serde(rename = "type")]
+    kind: Option<String>,
+    slug: Option<String>,
+    name: Option<String>,
+}
+
+impl HubHolder {
+    /// The account or the enterprise it is.
+    ///
+    /// # Errors
+    ///
+    /// [`Kind::Malformed`] where it names neither a login nor a slug.
+    pub(crate) fn read(self) -> Result<Holder, Error> {
+        if let Some(login) = self.login {
+            let user = HubUser {
+                login,
+                id: self.id,
+                kind: self.kind,
+            };
+            return Ok(Holder::Account(user.into()));
+        }
+        let slug = self.slug.ok_or_else(|| Error::new(Kind::Malformed))?;
+        Ok(Holder::Enterprise(Enterprise {
+            id: self.id.map(|id| id.0),
+            slug,
+            name: self.name,
+        }))
     }
 }
 
@@ -152,5 +228,33 @@ mod tests {
         assert_eq!(Account::from(unnamed).id(), None);
         let past = format!(r#"{{"login": "a", "id": {}}}"#, crate::MOST_NUMBER + 1);
         assert!(crate::answer::json::<HubUser>(past.as_bytes()).is_err());
+    }
+
+    #[test]
+    fn whom_an_app_is_installed_on_is_an_account_or_an_enterprise() {
+        let read = |body: &[u8]| crate::answer::json::<HubHolder>(body).unwrap().read();
+        let Ok(Holder::Account(account)) =
+            read(br#"{"login": "acme", "id": 7, "type": "Bot", "slug": "acme", "name": "Acme"}"#)
+        else {
+            panic!("an account");
+        };
+        assert_eq!(
+            (account.login(), account.id(), account.bot()),
+            ("acme", Some(7), true)
+        );
+        let Ok(Holder::Enterprise(enterprise)) =
+            read(br#"{"id": 42, "slug": "octo-business", "name": "Octo Business"}"#)
+        else {
+            panic!("an enterprise");
+        };
+        assert_eq!(enterprise.id(), Some(42));
+        assert_eq!(enterprise.slug(), "octo-business");
+        assert_eq!(enterprise.name(), Some("Octo Business"));
+        let Ok(Holder::Enterprise(bare)) = read(br#"{"slug": "octo-business"}"#) else {
+            panic!("an enterprise");
+        };
+        assert_eq!((bare.id(), bare.name()), (None, None));
+        let neither = read(br#"{"id": 42, "name": "Octo Business"}"#).err();
+        assert_eq!(neither.map(|error| error.reason()), Some(Kind::Malformed));
     }
 }

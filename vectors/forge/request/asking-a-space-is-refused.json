@@ -1,0 +1,19 @@
+{
+  "component": "forge",
+  "case": "request/asking-a-space-is-refused",
+  "input": {
+    "forge": "github",
+    "token": {
+      "access": "t0ken"
+    },
+    "call": {
+      "asking": {
+        "method": "GET",
+        "path": "/a b"
+      }
+    }
+  },
+  "expect": {
+    "error": "bad_path"
+  }
+}

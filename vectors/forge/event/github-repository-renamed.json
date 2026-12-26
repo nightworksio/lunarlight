@@ -1,0 +1,40 @@
+{
+  "component": "forge",
+  "case": "event/github-repository-renamed",
+  "input": {
+    "headers": [
+      [
+        "X-GitHub-Event",
+        "repository"
+      ]
+    ],
+    "body": "{\"action\": \"renamed\", \"changes\": {\"repository\": {\"name\": {\"from\": \"app\"}}}, \"repository\": {\"id\": 7, \"name\": \"new\", \"full_name\": \"acme/new\", \"private\": false, \"html_url\": \"https://github.com/acme/new\", \"topics\": [\"cli\"]}}"
+  },
+  "expect": {
+    "ok": {
+      "forge": "github",
+      "name": "repository",
+      "kind": "repository",
+      "event": {
+        "repository": "acme/new",
+        "source": {
+          "id": 7,
+          "name": "new",
+          "title": "new",
+          "path": "acme/new",
+          "url": "https://github.com/acme/new",
+          "visibility": "public",
+          "topics": [
+            "cli"
+          ],
+          "properties": null,
+          "archived": null,
+          "fork": null,
+          "template": null,
+          "language": null
+        },
+        "said": "renamed"
+      }
+    }
+  }
+}

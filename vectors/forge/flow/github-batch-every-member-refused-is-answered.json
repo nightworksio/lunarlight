@@ -1,0 +1,51 @@
+{
+  "component": "forge",
+  "case": "flow/github-batch-every-member-refused-is-answered",
+  "input": {
+    "forge": "github",
+    "call": {
+      "batch": {
+        "members": [
+          {
+            "path": "acme/app"
+          }
+        ]
+      }
+    },
+    "answers": [
+      {
+        "headers": [],
+        "status": 200,
+        "body": "{\"data\": {\"m0\": null}, \"errors\": [{\"type\": \"FORBIDDEN\", \"path\": [\"m0\"], \"message\": \"Resource not accessible by integration\"}]}"
+      }
+    ]
+  },
+  "expect": {
+    "ok": {
+      "found": [
+        {
+          "refused": {
+            "message": "Resource not accessible by integration",
+            "kind": "FORBIDDEN",
+            "path": [
+              "m0"
+            ]
+          }
+        }
+      ],
+      "asked": [
+        {
+          "method": "POST",
+          "url": "https://api.github.com/graphql",
+          "body": {
+            "query": "query($o0: String!, $n0: String!) { m0: repository(owner: $o0, name: $n0) { databaseId url } }",
+            "variables": {
+              "o0": "acme",
+              "n0": "app"
+            }
+          }
+        }
+      ]
+    }
+  }
+}

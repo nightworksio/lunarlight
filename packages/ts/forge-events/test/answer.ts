@@ -5,14 +5,19 @@ import { forgeNamed } from '@nightworksio/lunarlight-forge';
 
 import { type Answer, type Fields, number, optional, text } from '../../tools/vectors.ts';
 import { answerWith, headersOf, written } from '../../forge/test/answer.ts';
+import { info } from '../../forge/test/item.ts';
 import {
+    CreateEvent,
     Delivery,
+    type Event,
     EventLimits,
+    InstallationRepositoriesEvent,
     IssueEvent,
+    PackageEvent,
     PullEvent,
     Push,
     ReleaseEvent,
-    type WorkflowRun,
+    RepositoryEvent,
 } from '../src/index.ts';
 import { events } from './family.ts';
 
@@ -53,10 +58,11 @@ function event(input: Fields): unknown {
 }
 
 /** An event, as a vector writes it. */
-function writtenEvent(found: Push | ReleaseEvent | PullEvent | WorkflowRun | IssueEvent): unknown {
+function writtenEvent(found: Event): unknown {
     if (found instanceof Push) {
         return {
             repository: found.repository(),
+            source: info(found.source()),
             ref: found.reference(),
             branch: found.branch() ?? null,
             tag: found.tag() ?? null,
@@ -78,6 +84,7 @@ function writtenEvent(found: Push | ReleaseEvent | PullEvent | WorkflowRun | Iss
     if (found instanceof ReleaseEvent) {
         return {
             repository: found.repository(),
+            source: info(found.source()),
             action: found.action(),
             said: found.said(),
             release: written(found.release()),
@@ -86,6 +93,7 @@ function writtenEvent(found: Push | ReleaseEvent | PullEvent | WorkflowRun | Iss
     if (found instanceof PullEvent) {
         return {
             repository: found.repository(),
+            source: info(found.source()),
             action: found.action(),
             said: found.said(),
             before: found.before() ?? null,
@@ -95,13 +103,50 @@ function writtenEvent(found: Push | ReleaseEvent | PullEvent | WorkflowRun | Iss
     if (found instanceof IssueEvent) {
         return {
             repository: found.repository(),
+            source: info(found.source()),
             action: found.action(),
             said: found.said(),
             issue: written(found.issue()),
         };
     }
+    if (found instanceof CreateEvent) {
+        return {
+            repository: found.repository(),
+            source: info(found.source()),
+            said: found.said(),
+            branch: found.branch() ?? null,
+            tag: found.tag() ?? null,
+        };
+    }
+    if (found instanceof PackageEvent) {
+        const source = found.source();
+        return {
+            source: source === undefined ? null : info(source),
+            said: found.said(),
+            name: found.name(),
+            kind: found.kind(),
+            version: found.version() ?? null,
+            url: found.url() ?? null,
+        };
+    }
+    if (found instanceof RepositoryEvent) {
+        return {
+            repository: found.repository(),
+            source: info(found.source()),
+            said: found.said(),
+        };
+    }
+    if (found instanceof InstallationRepositoriesEvent) {
+        return {
+            installation: written(found.installation()),
+            said: found.said(),
+            added: found.added().map(info),
+            removed: found.removed().map(info),
+        };
+    }
     return {
         repository: found.repository(),
+        source: info(found.source()),
         id: found.id(),
         number: found.number() ?? null,
         attempt: found.attempt() ?? null,

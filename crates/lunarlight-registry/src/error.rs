@@ -6,12 +6,15 @@ use std::time::Duration;
 use lunarlight_http::{Credential, HttpError, TooLong, UnansweredKind};
 use lunarlight_secret::withheld::Quoted;
 
+use crate::name::MOST_NAME;
+
 /// What went wrong.
 ///
 /// None of them holds what was refused. A package's name, a namespace and a
 /// registry's answer may hold anything whoever wrote them put there, so an
-/// error says what kind of thing was wrong, with the status, the origin, the
-/// wait or the registry's own words where those help.
+/// error says what kind of thing was wrong, with the status, the wait, the
+/// registry's own words or the name its listing gave where those help, each
+/// word of the registry's with anything that reads as a credential withheld.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
 #[non_exhaustive]
 pub enum Kind {
@@ -47,9 +50,6 @@ pub enum Kind {
     /// A Python index answers in a version of its API, or as a media type,
     /// that is not read here.
     UnknownFormat,
-    /// A listing's next page is outside the API it was asked of, where the
-    /// credential would follow it.
-    Elsewhere,
     /// A namespace's listing names a package outside the namespace, or a
     /// name that is no package's.
     Outside,
@@ -85,7 +85,6 @@ impl Kind {
             Self::TooLong => "too_long",
             Self::TooMany => "too_many",
             Self::UnknownFormat => "unknown_format",
-            Self::Elsewhere => "elsewhere",
             Self::Outside => "outside",
             Self::NoToken => "no_token",
             Self::Unauthorized => "unauthorized",
@@ -110,7 +109,6 @@ impl fmt::Display for Kind {
             Self::TooLong => "the registry's answer is longer than is read",
             Self::TooMany => "the registry lists more than is read",
             Self::UnknownFormat => "the index answers in a format that is not read",
-            Self::Elsewhere => "the listing's next page is outside the API it was asked of",
             Self::Outside => "the listing names a package outside the namespace",
             Self::NoToken => "Docker Hub answered no token for the account's",
             Self::Unauthorized => {
@@ -133,7 +131,7 @@ pub struct Error {
     kind: Kind,
     status: Option<u16>,
     said: Option<Box<Quoted>>,
-    origin: Option<String>,
+    named: Option<Box<Quoted>>,
     wait: Option<Duration>,
     long: Option<TooLong>,
     unanswered: Option<Box<HttpError>>,
@@ -146,7 +144,7 @@ impl Error {
             kind,
             status: None,
             said: None,
-            origin: None,
+            named: None,
             wait: None,
             long: None,
             unanswered: None,
@@ -168,11 +166,12 @@ impl Error {
         Self { wait, ..self }
     }
 
-    /// An error of `kind`, at `origin`: a scheme, a host and any port.
-    pub(crate) fn at(kind: Kind, origin: Option<String>) -> Self {
+    /// [`Kind::Outside`]: a namespace's listing names `name`. As many
+    /// characters of it are kept as the longest name has bytes.
+    pub(crate) fn outside(name: &str) -> Self {
         Self {
-            origin,
-            ..Self::new(kind)
+            named: Quoted::of(name, MOST_NAME).map(Box::new),
+            ..Self::new(Kind::Outside)
         }
     }
 
@@ -204,10 +203,13 @@ impl Error {
         self.status
     }
 
-    /// The origin a listing's next page led to, where that is the reason.
+    /// The name a namespace's listing was refused for, as the listing gave
+    /// it, with anything that reads as a credential withheld, where that is
+    /// the reason and it gave one. It is the registry's own word, whatever
+    /// characters it holds: escape it where it is shown.
     #[must_use]
-    pub fn origin(&self) -> Option<&str> {
-        self.origin.as_deref()
+    pub fn named(&self) -> Option<&Quoted> {
+        self.named.as_deref()
     }
 
     /// How long the registry asked to be left alone, by its `Retry-After`
@@ -259,8 +261,8 @@ impl From<TooLong> for Error {
     }
 }
 
-/// The reason, then the most bytes that were read, the status, the origin,
-/// the wait and what the registry said, where there are any.
+/// The reason, then the most bytes that were read, the status, the wait, the
+/// name a listing gave and what the registry said, where there are any.
 impl fmt::Display for Error {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
         write!(f, "{}", self.kind)?;
@@ -273,11 +275,11 @@ impl fmt::Display for Error {
         if let Some(status) = self.status {
             write!(f, " ({status})")?;
         }
-        if let Some(origin) = &self.origin {
-            write!(f, " at {origin}")?;
-        }
         if let Some(wait) = self.wait {
             write!(f, "; it resets in {}s", wait.as_secs())?;
+        }
+        if let Some(named) = &self.named {
+            write!(f, ": {named}")?;
         }
         match &self.said {
             Some(said) => write!(f, ": {said}"),

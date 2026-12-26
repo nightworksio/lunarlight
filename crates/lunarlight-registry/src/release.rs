@@ -8,6 +8,8 @@ use jiff::Timestamp;
 use lunarlight_http::Validators;
 use lunarlight_version::{Limits as VersionLimits, Scheme, Standing, Step, Version};
 
+use crate::elsewhere::Elsewhere;
+
 /// What a flow found: the thing asked for, or that the registry says it
 /// is unchanged since the validators it was asked with, or that it has no
 /// such package or namespace.
@@ -94,6 +96,7 @@ pub struct Releases {
     read: Vec<Release>,
     whole: bool,
     reached: bool,
+    elsewhere: Option<Elsewhere>,
     validators: Validators,
 }
 
@@ -118,6 +121,7 @@ impl Releases {
             read: releases,
             whole: read.whole,
             reached: read.reached,
+            elsewhere: read.elsewhere,
             validators: read.validators,
         }
     }
@@ -176,12 +180,26 @@ impl Releases {
         self.whole
     }
 
-    /// Whether a version published at or before the moment the versions
-    /// were read back to was read, so that every version published since
-    /// it was. Never where none was given.
+    /// Whether the versions were read back to the moment they were asked
+    /// for since, so that every version published since it was read. Never
+    /// where none was given.
+    ///
+    /// It is told by the time the registry orders its listing by, as only
+    /// that says what the pages after hold: a yanked version of crates.io
+    /// counts, and of a Docker Hub tag, listed by when it was last updated,
+    /// an earlier push does not.
     #[must_use]
     pub const fn reached(&self) -> bool {
         self.reached
+    }
+
+    /// The next page outside the API that ended the reading, where one did
+    /// before the moment the versions were read back to was reached:
+    /// versions published since it may be on the pages from there on, which
+    /// were not read.
+    #[must_use]
+    pub const fn elsewhere(&self) -> Option<&Elsewhere> {
+        self.elsewhere.as_ref()
     }
 
     /// The `ETag` the registry answered the first request with, which the
@@ -221,11 +239,38 @@ fn plainer(version: &Version, best: &Version) -> bool {
     }
 }
 
+/// A page of a package's versions, as its registry's reader read it.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub(crate) struct Page {
+    /// The versions found on it.
+    pub(crate) found: Vec<Release>,
+    /// The earliest moment on it of those the listing is ordered by, where
+    /// it is ordered by any: everything on the pages after it is as early or
+    /// earlier. It is no version's publication where the two differ.
+    pub(crate) oldest: Option<Timestamp>,
+    /// Where the page after it is, as the registry names it, where there is
+    /// one.
+    pub(crate) next: Option<String>,
+}
+
+impl Page {
+    /// The page of a registry that answers every version at once, `found`.
+    pub(crate) fn whole(found: Vec<Release>) -> Self {
+        let oldest = found.iter().filter_map(Release::published).min();
+        Self {
+            found,
+            oldest,
+            next: None,
+        }
+    }
+}
+
 /// What a reading says of itself, beside the versions it found.
 #[derive(Debug, Clone, Default)]
 pub(crate) struct Read {
     pub(crate) whole: bool,
     pub(crate) reached: bool,
+    pub(crate) elsewhere: Option<Elsewhere>,
     pub(crate) validators: Validators,
 }
 

@@ -156,7 +156,77 @@ fn a_text_is_read_whole() {
     assert!(from_slice::<Named>(b"{").is_err());
     let deep = format!("{}{}", "[".repeat(200), "]".repeat(200));
     assert!(from_str::<Value>(&deep).is_err());
-    assert!(format!("{:?}", Strict(1)).contains("Strict"));
+    assert!(format!("{:?}", Strict::new(1)).contains("Strict"));
+}
+
+/// A struct whose members hold structs in each way a type holds one.
+#[derive(Debug, Deserialize)]
+struct Nest {
+    #[serde(rename = "id")]
+    _id: u64,
+    #[serde(rename = "one")]
+    _one: Option<Named>,
+    #[serde(rename = "many", default)]
+    _many: Vec<Named>,
+    #[serde(rename = "by_key", default)]
+    _by_key: BTreeMap<String, Named>,
+    #[serde(rename = "levels", default)]
+    _levels: BTreeMap<String, u64>,
+    #[serde(rename = "shape")]
+    _shape: Option<Shape>,
+    #[serde(rename = "count")]
+    _count: Option<Count>,
+}
+
+#[test]
+fn the_member_that_was_not_read_is_named_as_the_type_names_it() {
+    for (text, name) in [
+        (r#"{"id": "s3cret"}"#, Some("id")),
+        (r#"{"id": null}"#, Some("id")),
+        (r#"{"id": 1, "id": 2}"#, Some("id")),
+        ("{}", Some("id")),
+        (r#"{"one": {"name": "a"}}"#, Some("id")),
+        (r#"{"one": {"name": "a"}, "id": []}"#, Some("id")),
+        (r#"{"id": 1, "one": {}}"#, Some("name")),
+        (r#"{"id": 1, "one": {"name": 1}}"#, Some("name")),
+        (
+            r#"{"id": 1, "one": {"name": "a", "name": "b"}}"#,
+            Some("name"),
+        ),
+        (r#"{"id": 1, "one": ["a"]}"#, Some("one")),
+        (r#"{"id": 1, "many": 7}"#, Some("many")),
+        (
+            r#"{"id": 1, "many": [{"name": "a"}, "s3cret"]}"#,
+            Some("many"),
+        ),
+        (r#"{"id": 1, "many": [{"name": "a"}, {}]}"#, Some("name")),
+        (r#"{"id": 1, "levels": {"s3cret": "x"}}"#, Some("levels")),
+        // A key of a map that is a member's name is a key of the map still.
+        (r#"{"id": 1, "levels": {"id": "x"}}"#, Some("levels")),
+        (r#"{"id": 1, "by_key": {"count": 1}}"#, Some("by_key")),
+        (r#"{"id": 1, "by_key": {"k": {"name": 1}}}"#, Some("name")),
+        (r#"{"id": 1, "shape": "s3cret"}"#, Some("shape")),
+        (
+            r#"{"id": 1, "shape": {"Box": {"width": "x"}}}"#,
+            Some("shape"),
+        ),
+        (r#"{"id": 1, "shape": {"Pair": [1, "x"]}}"#, Some("shape")),
+        (r#"{"id": 1, "count": "x"}"#, Some("count")),
+        // A member the type does not name is passed over, and leaves none.
+        (r#"{"other": {"name": 1}, "id": "x"}"#, Some("id")),
+        // The text is read, is of another kind, or is no JSON.
+        (r#"{"id": 1}"#, None),
+        (r#"["id"]"#, None),
+        ("7", None),
+        (r#"{"id": "x", "one""#, None),
+        (r#"{"id": "x"} {"#, None),
+    ] {
+        assert_eq!(unread_member::<Nest>(text.as_bytes()), name, "{text}");
+    }
+    // A list says nothing of its items, and each item what it holds.
+    let listed = |text: &str| unread_member::<Vec<Named>>(text.as_bytes());
+    assert_eq!(listed(r#"[{"name": "a"}, 7]"#), None);
+    assert_eq!(listed(r#"[{"name": "a"}, {"name": 7}]"#), Some("name"));
 }
 
 /// `text` read by [`unique`] within the default limits, a byte order mark

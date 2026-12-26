@@ -109,3 +109,66 @@ test('a time is read from a webhook as RFC 3339 writes one, or as GitLab writes 
     expect(hookAtAny(undefined)).toBeUndefined();
     expect(hookAtAny('2026-01-01 00:00:00 UTC')?.toString()).toBe('2026-01-01T00:00:00Z');
 });
+
+test('each event names its repository as the delivery describes it', () => {
+    const hub = { id: 7, full_name: 'acme/app', private: false };
+    const lab = { id: 9, name: 'My App', path_with_namespace: 'group/app' };
+    const person = { login: 'octo' };
+    const pull = {
+        number: 1,
+        title: 't',
+        state: 'open',
+        html_url: 'u',
+        created_at: '2026-01-01T00:00:00Z',
+        user: person,
+        base: { ref: 'main' },
+        head: { ref: 'x', sha: SHA },
+    };
+    const issue = {
+        number: 1,
+        title: 't',
+        state: 'open',
+        html_url: 'u',
+        created_at: '2026-01-01T00:00:00Z',
+        user: person,
+        labels: [],
+    };
+    const push = { ref: 'refs/heads/main', before: SHA, after: SHA };
+    const release = { tag_name: 'v1', html_url: 'u' };
+    const cases: [string, object][] = [
+        ['push', push],
+        ['release', { action: 'published', release }],
+        ['pull_request', { action: 'opened', pull_request: pull }],
+        ['workflow_run', { workflow_run: { id: 3, status: 'queued' } }],
+        ['issues', { action: 'opened', issue }],
+    ];
+    const read = (forge: 'github' | 'gitlab' | 'forgejo', name: string, body: object) =>
+        delivered(forge, name).read(JSON.stringify(body)) as Push;
+    for (const [name, body] of cases) {
+        const event = read('github', name, { ...body, repository: hub });
+        expect([event.repository(), event.source().id, event.source().visibility]).toEqual([
+            'acme/app',
+            7,
+            'public',
+        ]);
+    }
+    const attributes = { iid: 1, title: 't', url: 'u', created_at: '2026-01-01T00:00:00Z' };
+    const theirs: [string, object][] = [
+        ['Push Hook', push],
+        ['Release Hook', { action: 'create', tag: 'v1', url: 'u' }],
+        ['Merge Request Hook', { object_attributes: { ...attributes, state: 'opened' } }],
+        ['Pipeline Hook', { object_attributes: { id: 3, status: 'success' } }],
+        ['Issue Hook', { object_attributes: { ...attributes, state: 'opened' } }],
+    ];
+    for (const [name, body] of theirs) {
+        const event = read('gitlab', name, { ...body, project: lab });
+        expect([event.repository(), event.source().title, event.source().id]).toEqual([
+            'group/app',
+            'My App',
+            9,
+        ]);
+    }
+    const run = { id: 3, status: 'success', repository: { ...hub, internal: true } };
+    const ran = read('forgejo', 'workflow_run_success', { run });
+    expect(ran.source().visibility).toBe('internal');
+});

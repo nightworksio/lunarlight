@@ -112,8 +112,8 @@ const made = await repository.openIssue(new NewIssue('It broke').body('Here is h
   branch does not hold what it expects, as each forge tells by its own
   statuses, and nothing is written. GitLab compares the last commit that
   changed a file in place of its blob sha; GitHub takes several files
-  through its Git data API, which compares each at the branch's head and
-  moves the branch on from that head alone. A blob sha is the hash of what
+  through its Git data API, compares each at the branch's head and moves the
+  branch on from that head alone, as `Committing` says. A blob sha is the hash of what
   a file holds, so a file written back as it was has the sha it had: a
   caller that must tell each write from every other writes something new
   into each. `commitFilesFrom` writes a change on the commit a caller
@@ -181,6 +181,12 @@ const made = await repository.openIssue(new NewIssue('It broke').body('Here is h
   `Package`s, GitHub's one type at a time with each package's versions
   apart; and its `Activity`, as each forge lists them; what a forge lists
   not of an owner is refused as `unsupported`.
+- An answer that is not the JSON it should be is refused with the member that
+  did not read, `ForgeError.detail`, by the name this package reads it by and
+  never with what the answer holds, which may be a secret.
+- `Api.asking` makes the request of an endpoint no flow here is for, with the
+  forge's headers and the token, at a path held below the API, so that no path
+  a caller is handed leads the token elsewhere.
 - A GitHub App reaches what it is installed on with an installation token.
   `App.of(clientId).sign(sign, key, moment)` signs the app's JWT under
   RS256 with `sign` of `@nightworksio/lunarlight-crypto-rustcrypto`, or any

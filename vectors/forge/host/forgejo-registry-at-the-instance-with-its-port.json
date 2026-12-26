@@ -1,0 +1,16 @@
+{
+  "component": "forge",
+  "case": "host/forgejo-registry-at-the-instance-with-its-port",
+  "input": {
+    "forge": "forgejo",
+    "api": "http://git.example:3000/api/v1"
+  },
+  "expect": {
+    "ok": {
+      "forge": null,
+      "api": null,
+      "server": true,
+      "registry": "git.example:3000"
+    }
+  }
+}

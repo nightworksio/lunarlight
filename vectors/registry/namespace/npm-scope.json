@@ -31,8 +31,10 @@
             "private": null
           }
         ],
+        "counted": null,
         "etag": "\"f\"",
-        "last_modified": null
+        "last_modified": null,
+        "whole": true
       },
       "asked": [
         "https://registry.npmjs.org/-/org/acme/package"

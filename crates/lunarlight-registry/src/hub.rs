@@ -1,5 +1,5 @@
-//! Docker Hub: a repository's tags page by page, the most recently pushed
-//! first, a namespace's repositories, and the exchange of an account's
+//! Docker Hub: a repository's tags page by page, the most recently updated
+//! first or by name, a namespace's repositories, and the exchange of an account's
 //! token for one of its own.
 
 use jiff::Timestamp;
@@ -10,21 +10,54 @@ use serde::Deserialize;
 use crate::answer::{json, moment_if_any};
 use crate::error::{Error, Kind};
 use crate::name::OFFICIAL;
-use crate::release::Release;
+use crate::release::{Page, Release};
+
+/// How Docker Hub orders a repository's tags, and so which of them its
+/// first page holds.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Default)]
+#[non_exhaustive]
+pub enum TagOrder {
+    /// The most recently updated first, as a push updates a tag: the order
+    /// that can be read back to a moment.
+    #[default]
+    LastUpdated,
+    /// By name, in the order Docker Hub answers for it, which begins with
+    /// the last name. It says nothing of when a tag was pushed.
+    Name,
+}
+
+// `TagOrder::named`, the order whose name is the one asked for.
+lunarlight_named::named!(TagOrder);
+
+impl TagOrder {
+    /// Every order.
+    pub const ALL: [Self; 2] = [Self::LastUpdated, Self::Name];
+
+    /// Its name, as Docker Hub's `ordering` takes it: `last_updated` or
+    /// `name`.
+    #[must_use]
+    pub const fn name(self) -> &'static str {
+        match self {
+            Self::LastUpdated => "last_updated",
+            Self::Name => "name",
+        }
+    }
+}
 
 /// `name`'s namespace and repository.
 fn split(name: &str) -> (&str, &str) {
     name.split_once('/').unwrap_or((OFFICIAL, name))
 }
 
-/// The path of the first page of `name`'s tags, `page` to a page, the most
-/// recently pushed first.
-pub(crate) fn path(name: &str, page: usize) -> String {
+/// The path of the first page of `name`'s tags, `page` to a page, in
+/// `order`.
+pub(crate) fn path(name: &str, page: usize, order: TagOrder) -> String {
     let (namespace, repository) = split(name);
     format!(
-        "/namespaces/{}/repositories/{}/tags?page_size={page}&ordering=last_updated",
+        "/namespaces/{}/repositories/{}/tags?page_size={page}&ordering={}",
         encode_segment(namespace),
-        encode_segment(repository)
+        encode_segment(repository),
+        order.name()
     )
 }
 
@@ -61,12 +94,21 @@ struct Tag {
 /// else last updated, where Docker Hub says; and the URL of the page after
 /// it, where there is one.
 ///
+/// A listing ordered by when each tag was last updated reaches as far back
+/// as that time alone says: a tag pushed long ago and updated since is
+/// listed among the first, before tags pushed after it. One ordered by name
+/// reaches back to no moment.
+///
 /// # Errors
 ///
 /// [`Kind::Malformed`] where the body is no such page.
-pub(crate) fn found(body: &[u8]) -> Result<(Vec<Release>, Option<String>), Error> {
+pub(crate) fn found(body: &[u8], order: TagOrder) -> Result<Page, Error> {
     let page: Tags = json(body)?;
-    let releases = page
+    let oldest = match order {
+        TagOrder::LastUpdated => page.results.iter().filter_map(|tag| tag.updated).min(),
+        TagOrder::Name => None,
+    };
+    let found = page
         .results
         .into_iter()
         .map(|tag| {
@@ -74,7 +116,11 @@ pub(crate) fn found(body: &[u8]) -> Result<(Vec<Release>, Option<String>), Error
             Release::new(tag.name, Scheme::Tag, pushed)
         })
         .collect();
-    Ok((releases, page.next))
+    Ok(Page {
+        found,
+        oldest,
+        next: page.next,
+    })
 }
 
 /// What Docker Hub answers an exchange with.
@@ -97,10 +143,17 @@ pub(crate) fn exchanged(body: &[u8]) -> Result<String, Error> {
         .ok_or_else(|| Error::new(Kind::NoToken))
 }
 
-/// The packages a page of a namespace's listing names, each with whether
-/// it is private where the listing says, and the URL of the page after it,
-/// where there is one.
-pub(crate) type Listing = (Vec<(String, Option<bool>)>, Option<String>);
+/// A page of a namespace's listing.
+#[derive(Debug, Clone, PartialEq, Eq, Default)]
+pub(crate) struct Listing {
+    /// The packages it names, each with whether it is private where the
+    /// listing says.
+    pub(crate) named: Vec<(String, Option<bool>)>,
+    /// How many the namespace holds on every page, where the listing says.
+    pub(crate) counted: Option<u64>,
+    /// The URL of the page after it, where there is one.
+    pub(crate) next: Option<String>,
+}
 
 /// The path of the first page of `namespace`'s repositories, `page` to a
 /// page.
@@ -113,6 +166,7 @@ pub(crate) fn repositories_path(namespace: &str, page: usize) -> String {
 
 #[derive(Deserialize)]
 struct Repositories {
+    count: Option<u64>,
     results: Vec<Repository>,
     next: Option<String>,
 }
@@ -125,8 +179,9 @@ struct Repository {
 }
 
 /// The repositories a page of a namespace's listing names, each as
-/// `namespace/name` with whether it is private where Docker Hub says, and
-/// the URL of the page after it, where there is one.
+/// `namespace/name` with whether it is private where Docker Hub says, how
+/// many it counts on every page, and the URL of the page after it, where
+/// there is one.
 ///
 /// # Errors
 ///
@@ -143,7 +198,11 @@ pub(crate) fn repositories(body: &[u8]) -> Result<Listing, Error> {
             )
         })
         .collect();
-    Ok((named, page.next))
+    Ok(Listing {
+        named,
+        counted: page.count,
+        next: page.next,
+    })
 }
 
 #[cfg(test)]

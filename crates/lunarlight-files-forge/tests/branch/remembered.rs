@@ -4,7 +4,7 @@ use lunarlight_files::{Files as _, Kept};
 use lunarlight_files_forge::{Expect, MOST_OVERRULED};
 use lunarlight_forge::Forge;
 
-use super::stand::Stand;
+use super::stand::{COMPARING_MOVE, Stand};
 use super::{FORGES, below, driven, files};
 
 #[test]
@@ -71,7 +71,7 @@ fn a_commit_of_several_files_is_made_on_the_handles_write_though_the_branch_is_a
             let of = |needle: &str| asked.iter().filter(|line| line.contains(needle)).count();
             assert_eq!(of("GET /branches/"), 1, "{asked:?}");
             assert_eq!(of(&format!("GET /git/commits/{wrote}")), 1, "{asked:?}");
-            assert_eq!(of("PATCH /git/refs/heads/"), 1, "{asked:?}");
+            assert_eq!(of(COMPARING_MOVE), 1, "{asked:?}");
         }
     }
 }
@@ -90,7 +90,7 @@ fn a_commit_from_a_head_another_moved_the_branch_on_from_is_read_again() {
     assert_eq!(stand.file("beside"), Some(b"theirs".to_vec()));
     assert_eq!(stand.file("state/value"), None);
     assert_eq!(stand.file("state/.gitkeep"), Some(Vec::new()));
-    assert_eq!(stand.count("PATCH /git/refs/heads/"), 2);
+    assert_eq!(stand.count(COMPARING_MOVE), 2);
     assert_eq!(stand.strays(), Vec::<String>::new());
 }
 

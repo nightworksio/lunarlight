@@ -2,7 +2,7 @@
 // it writes.
 //
 // The Git data API writes several files in a request for each blob, then the tree, the commit and
-// the move of the branch, after one compare of each file at the head: twice the files and four
+// the move of the branch, after one compare of each file at the head: twice the files and five
 // more. The GraphQL API reads the head and every file at it in one query, and
 // `createCommitOnBranch` writes them in one mutation that moves the branch from that head alone,
 // so a branch that moved on in between is not written over.
@@ -31,10 +31,13 @@ import { malformed } from '@nightworksio/lunarlight-forge/family/read';
 import { type Json, JsonNumber } from '@nightworksio/lunarlight-json';
 
 import { memberOf } from './member.ts';
-import { answered } from './query.ts';
+import { type Answered, answered, saidBy } from './query.ts';
 
 /** The type of the error GitHub lists where the branch is no longer at the head a commit expects. */
 const STALE = 'STALE_DATA';
+
+/** The type of the error GitHub lists where the repository or the branch is not there. */
+const NOT_FOUND = 'NOT_FOUND';
 
 /** The mode git gives a symbolic link, written: a blob, but no plain file. */
 const LINK = String(0o120000);
@@ -103,22 +106,7 @@ export class CommittingGraphed implements Flow<Committed> {
         const given = answered('github', response);
         const data = given.data();
         if (this.#written) {
-            const commit = memberOf(
-                memberOf(memberOf(data, 'createCommitOnBranch'), 'commit'),
-                'oid',
-            );
-            if (typeof commit === 'string') {
-                return { act: 'done', found: new Committed(commit) };
-            }
-            const errors = given.errors();
-            if (errors.length === 0) {
-                throw malformed();
-            }
-            if (errors.some((error) => error.kind() === STALE)) {
-                throw new ForgeError('conflict');
-            }
-            const said = errors.flatMap((error) => error.message() ?? []);
-            throw declined(response.status, said.join('; '));
+            return { act: 'done', found: landed(response.status, given) };
         }
         const head = memberOf(memberOf(memberOf(data, 'repository'), 'ref'), 'target');
         const oid = memberOf(head, 'oid');
@@ -141,30 +129,76 @@ export class CommittingGraphed implements Flow<Committed> {
 
     /** The mutation that writes the change on the branch from `head`. */
     #write(head: string): HttpRequest {
-        const whole = this.#change.message();
-        const line = whole.indexOf('\n');
-        const message: SentMembers =
-            line === -1
-                ? { headline: whole }
-                : { headline: whole.slice(0, line), body: bodyOf(whole.slice(line + 1)) };
-        const files = this.#change.files();
-        const additions = files.flatMap(({ path, content }) =>
-            content === undefined ? [] : [{ path, contents: base64(content) }],
-        );
-        const deletions = files.flatMap(({ path, content }) =>
-            content === undefined ? [{ path }] : [],
-        );
-        const input = {
-            branch: {
-                repositoryNameWithOwner: this.#repository.path(),
-                branchName: this.#branch,
-            },
-            message,
-            expectedHeadOid: head,
-            fileChanges: { additions, deletions },
-        };
-        return sealedGraphqlRequest(this.#repository.api(), MUTATION, { input });
+        const change = this.#change;
+        return writes(this.#repository, this.#branch, change.message(), head, change.files());
     }
+}
+
+/** A file a commit leaves: its path, and what it is to hold, or nothing where it is removed. */
+export interface Left {
+    readonly path: string;
+    readonly content: Uint8Array | undefined;
+}
+
+/**
+ * The mutation that writes a commit of the message `whole` on `branch` from `head` alone, which
+ * leaves `files`.
+ *
+ * @internal
+ */
+export function writes(
+    repository: Repository,
+    branch: string,
+    whole: string,
+    head: string,
+    files: readonly Left[],
+): HttpRequest {
+    const line = whole.indexOf('\n');
+    const message: SentMembers =
+        line === -1
+            ? { headline: whole }
+            : { headline: whole.slice(0, line), body: bodyOf(whole.slice(line + 1)) };
+    const additions = files.flatMap(({ path, content }) =>
+        content === undefined ? [] : [{ path, contents: base64(content) }],
+    );
+    const deletions = files.flatMap(({ path, content }) =>
+        content === undefined ? [{ path }] : [],
+    );
+    const input = {
+        branch: { repositoryNameWithOwner: repository.path(), branchName: branch },
+        message,
+        expectedHeadOid: head,
+        fileChanges: { additions, deletions },
+    };
+    return sealedGraphqlRequest(repository.api(), MUTATION, { input });
+}
+
+/**
+ * The commit GitHub answered `given`, with `status`, that the mutation of {@link writes} made.
+ *
+ * @internal
+ * @throws {ForgeError} `conflict` where the branch is not at the head the mutation expects;
+ *   `missing` where the repository or the branch is not there; `declined` where it is refused for
+ *   any other reason, saying what GitHub said; and `malformed` where it answers no commit and says
+ *   nothing
+ */
+export function landed(status: number, given: Answered): Committed {
+    const made = memberOf(memberOf(given.data(), 'createCommitOnBranch'), 'commit');
+    const commit = memberOf(made, 'oid');
+    if (typeof commit === 'string') {
+        return new Committed(commit);
+    }
+    const errors = given.errors();
+    if (errors.length === 0) {
+        throw malformed();
+    }
+    if (errors.some((error) => error.kind() === STALE)) {
+        throw new ForgeError('conflict');
+    }
+    if (errors.some((error) => error.kind() === NOT_FOUND)) {
+        throw new ForgeError('missing');
+    }
+    throw declined(status, saidBy(errors));
 }
 
 /** The body of a message, what follows its first line: the blank line before it left out. */

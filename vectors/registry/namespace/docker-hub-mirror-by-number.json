@@ -1,0 +1,60 @@
+{
+  "component": "registry",
+  "case": "namespace/docker-hub-mirror-by-number",
+  "input": {
+    "registry": "docker-hub",
+    "api": "https://mirror.example/v2",
+    "namespace": "acme",
+    "pages_by_number": true,
+    "limits": {
+      "page": 1
+    },
+    "answers": [
+      {
+        "status": 200,
+        "headers": [],
+        "body": "{\"next\":\"https://hub.docker.com/v2/namespaces/acme/repositories?page=2&page_size=1\",\"results\":[{\"name\":\"a\",\"namespace\":\"acme\",\"is_private\":false}]}"
+      },
+      {
+        "status": 200,
+        "headers": [],
+        "body": "{\"next\":\"https://hub.docker.com/v2/namespaces/acme/repositories?page=3&page_size=1\",\"results\":[{\"name\":\"b\",\"namespace\":\"acme\",\"is_private\":false}]}"
+      },
+      {
+        "status": 200,
+        "headers": [],
+        "body": "{\"next\":null,\"results\":[{\"name\":\"c\",\"namespace\":\"acme\",\"is_private\":false}]}"
+      }
+    ]
+  },
+  "expect": {
+    "ok": {
+      "answered": "found",
+      "found": {
+        "packages": [
+          {
+            "name": "acme/a",
+            "private": false
+          },
+          {
+            "name": "acme/b",
+            "private": false
+          },
+          {
+            "name": "acme/c",
+            "private": false
+          }
+        ],
+        "counted": null,
+        "etag": null,
+        "last_modified": null,
+        "whole": true
+      },
+      "asked": [
+        "https://mirror.example/v2/namespaces/acme/repositories?page_size=1",
+        "https://mirror.example/v2/namespaces/acme/repositories?page_size=1&page=2",
+        "https://mirror.example/v2/namespaces/acme/repositories?page_size=1&page=3"
+      ]
+    }
+  }
+}

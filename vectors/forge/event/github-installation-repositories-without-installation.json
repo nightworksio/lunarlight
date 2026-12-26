@@ -1,0 +1,16 @@
+{
+  "component": "forge",
+  "case": "event/github-installation-repositories-without-installation",
+  "input": {
+    "headers": [
+      [
+        "X-GitHub-Event",
+        "installation_repositories"
+      ]
+    ],
+    "body": "{\"action\": \"added\", \"repositories_added\": [{\"id\": 8, \"node_id\": \"x\", \"name\": \"one\", \"full_name\": \"acme/one\", \"private\": true}]}"
+  },
+  "expect": {
+    "error": "malformed"
+  }
+}

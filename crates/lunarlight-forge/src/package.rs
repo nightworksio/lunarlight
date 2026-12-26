@@ -9,6 +9,7 @@ use serde::Deserialize;
 use crate::answer::{Counted, at_any, json, number};
 use crate::api::Forge;
 use crate::error::{Error, Kind};
+use crate::info::{HubInfo, RepositoryInfo};
 use crate::list::{List, Weighed};
 use crate::owned::Visibility;
 use crate::owner::{Owner, OwnerKind};
@@ -27,7 +28,7 @@ pub struct Package {
     kind: String,
     version: Option<String>,
     tags: Vec<String>,
-    repository: Option<String>,
+    linked: Option<RepositoryInfo>,
     repository_id: Option<u64>,
     visibility: Option<Visibility>,
     url: Option<String>,
@@ -74,7 +75,19 @@ impl Package {
     /// GitLab group lists.
     #[must_use]
     pub fn repository(&self) -> Option<&str> {
-        self.repository.as_deref()
+        self.linked.as_ref().map(RepositoryInfo::path)
+    }
+
+    /// The repository it is linked to, as the forge describes it beside
+    /// the package: GitHub's and Forgejo's with who may see it, its topics,
+    /// its custom properties and the rest, each where the forge says, and
+    /// the project of a package a GitLab group lists by its path and its id
+    /// alone. A repository may be seen by fewer than the package's own
+    /// [`visibility`](Self::visibility) says, so a caller that shows both
+    /// holds them to the stricter.
+    #[must_use]
+    pub const fn linked(&self) -> Option<&RepositoryInfo> {
+        self.linked.as_ref()
     }
 
     /// The id of the repository it is linked to, where the forge names
@@ -115,20 +128,6 @@ impl Package {
     }
 }
 
-/// A repository, as a package names the one it is linked to.
-#[derive(Deserialize)]
-struct Linked {
-    full_name: String,
-    id: Option<Counted>,
-}
-
-/// The id of the repository `linked` names, where it names one.
-fn linked_id(linked: Option<&Linked>) -> Option<u64> {
-    linked
-        .and_then(|linked| linked.id.as_ref())
-        .map(|Counted(id)| *id)
-}
-
 /// The owner of a Forgejo package, as Forgejo names who may see it.
 #[derive(Deserialize)]
 struct JoOwner {
@@ -146,7 +145,7 @@ struct HubPackage {
     name: String,
     package_type: String,
     html_url: Option<String>,
-    repository: Option<Linked>,
+    repository: Option<HubInfo>,
     visibility: Option<String>,
     created_at: Option<String>,
     updated_at: Option<String>,
@@ -209,7 +208,7 @@ struct JoPackage {
     #[serde(rename = "type")]
     kind: String,
     html_url: Option<String>,
-    repository: Option<Linked>,
+    repository: Option<HubInfo>,
     owner: Option<JoOwner>,
     created_at: Option<String>,
 }
@@ -229,14 +228,15 @@ fn page(forge: Forge, body: &[u8]) -> Result<Vec<Weighed<Package>>, Error> {
         Forge::GitHub => json::<Vec<HubPackage>>(body)?
             .into_iter()
             .map(|package| {
+                let linked = package.repository.map(|linked| linked.read(forge));
                 Ok(Package {
                     id: package.id,
                     name: package.name,
                     kind: package.package_type,
                     version: None,
                     tags: Vec::new(),
-                    repository_id: linked_id(package.repository.as_ref()),
-                    repository: package.repository.map(|linked| linked.full_name),
+                    repository_id: linked.as_ref().and_then(RepositoryInfo::id),
+                    linked,
                     visibility: package.visibility.as_deref().map(Visibility::named),
                     url: package.html_url,
                     created: at_any(package.created_at.as_deref())?,
@@ -247,14 +247,18 @@ fn page(forge: Forge, body: &[u8]) -> Result<Vec<Weighed<Package>>, Error> {
         Forge::GitLab => json::<Vec<LabPackage>>(body)?
             .into_iter()
             .map(|package| {
+                let id = package.project_id.map(|Counted(id)| id);
                 Ok(Package {
                     id: package.id,
                     name: package.name,
                     kind: package.package_type,
                     version: package.version,
                     tags: Vec::new(),
-                    repository: package.project_path,
-                    repository_id: package.project_id.map(|Counted(id)| id),
+                    linked: package.project_path.map(|path| RepositoryInfo {
+                        id,
+                        ..RepositoryInfo::at(path)
+                    }),
+                    repository_id: id,
                     visibility: None,
                     url: package.links.and_then(|links| links.web_path),
                     created: at_any(package.created_at.as_deref())?,
@@ -272,14 +276,15 @@ fn page(forge: Forge, body: &[u8]) -> Result<Vec<Weighed<Package>>, Error> {
                         LIMITED => Visibility::Internal,
                         said => Visibility::named(said),
                     });
+                let linked = package.repository.map(|linked| linked.read(forge));
                 Ok(Package {
                     id: package.id,
                     name: package.name,
                     kind: package.kind,
                     version: package.version,
                     tags: Vec::new(),
-                    repository_id: linked_id(package.repository.as_ref()),
-                    repository: package.repository.map(|linked| linked.full_name),
+                    repository_id: linked.as_ref().and_then(RepositoryInfo::id),
+                    linked,
                     visibility,
                     url: package.html_url,
                     created: at_any(package.created_at.as_deref())?,
@@ -312,7 +317,7 @@ fn versions(_forge: Forge, of: &str, body: &[u8]) -> Result<Vec<Weighed<Package>
                     .unwrap_or_else(|| kind.to_owned()),
                 version: Some(version.name),
                 tags,
-                repository: None,
+                linked: None,
                 repository_id: None,
                 visibility: None,
                 url: version.html_url,
@@ -376,7 +381,10 @@ impl Owner {
     }
 
     /// The flow that lists the versions of its GitHub package `name` of
-    /// the type `kind`, the newest first, each with its container's tags.
+    /// the type `kind`, each with its container's tags, in the order GitHub
+    /// lists them, which its documentation does not name: a caller that
+    /// polls them and takes it to be the newest first says so by
+    /// [`newest_first`](List::newest_first).
     ///
     /// # Errors
     ///
@@ -426,11 +434,33 @@ impl Repository {
     }
 }
 
+impl List<Package> {
+    /// The same listing, which the caller says is the newest published
+    /// first: a poll of it stops at the page that reaches what the poll
+    /// before had read, and asks its first page with the cursor's
+    /// validators, so a poll that finds nothing new is one request, which
+    /// the forge answers that nothing changed.
+    ///
+    /// GitLab, asked so, and Forgejo list packages the newest first, and
+    /// are read back so whatever is said. GitHub's documentation names no
+    /// order for a package's [versions](Owner::package_versions), though
+    /// each example it shows lists the newest first, and none for an
+    /// owner's packages. So a poll of either reads the listing whole unless
+    /// this is said. Where it is said of a listing in another order, a poll
+    /// passes over what was published since on a page past the one it
+    /// stops at.
+    #[must_use]
+    pub const fn newest_first(self) -> Self {
+        self.said_newest_first()
+    }
+}
+
 impl sealed::Sealed for Package {
     /// On GitHub, which says nothing of the order it lists an owner's
     /// packages or a package's versions in, so a poll reads the listing
     /// whole, and asks with no validators, as a first page that did not
-    /// change says nothing of those past it. GitLab, asked so, and Forgejo
+    /// change says nothing of those past it, unless the caller says it is
+    /// [`newest_first`](List::newest_first). GitLab, asked so, and Forgejo
     /// list each version the newest first, so a poll reads them back to
     /// one the poll before had read.
     fn by_made(forge: Forge) -> bool {

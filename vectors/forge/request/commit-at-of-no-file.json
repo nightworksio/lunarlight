@@ -1,0 +1,18 @@
+{
+  "component": "forge",
+  "case": "request/commit-at-of-no-file",
+  "input": {
+    "forge": "github",
+    "call": {
+      "commit_at": {
+        "branch": "main",
+        "head": "1111111111111111111111111111111111111111",
+        "message": "Sync\n\nWhy it is",
+        "files": []
+      }
+    }
+  },
+  "expect": {
+    "error": "empty"
+  }
+}

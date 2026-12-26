@@ -1,0 +1,51 @@
+{
+  "component": "forge",
+  "case": "app/flow/installation-on-an-enterprise",
+  "input": {
+    "forge": "github",
+    "token": {
+      "access": "eyJ<>hbGciOiJSUzI1NiIsInR5cCI6IkpXVCJ9.eyJ<>pc3MiOiIxMjM0NTYifQ.c2lnbmVk"
+    },
+    "call": {
+      "installation": {
+        "id": 1
+      }
+    },
+    "answers": [
+      {
+        "status": 200,
+        "headers": [],
+        "body": "{\"id\": 4, \"app_id\": 2, \"app_slug\": \"release-bot\", \"account\": {\"id\": 42, \"node_id\": \"MDEwOlJlcG9zaXRvcnkxMjk2MjY5\", \"name\": \"Octo Business\", \"slug\": \"octo-business\", \"html_url\": \"https://github.com/enterprises/octo-business\", \"description\": null, \"website_url\": null, \"created_at\": \"2019-01-26T19:01:12Z\", \"updated_at\": \"2019-01-26T19:14:43Z\", \"avatar_url\": \"https://avatars.example/b/42\"}, \"target_type\": \"Enterprise\", \"repository_selection\": \"all\", \"permissions\": {\"metadata\": \"read\"}, \"suspended_at\": null}"
+      }
+    ]
+  },
+  "expect": {
+    "ok": {
+      "found": {
+        "id": 4,
+        "app": 2,
+        "slug": "release-bot",
+        "client_id": null,
+        "account": null,
+        "enterprise": {
+          "id": 42,
+          "slug": "octo-business",
+          "name": "Octo Business"
+        },
+        "target": "Enterprise",
+        "selection": "all",
+        "permissions": {
+          "metadata": "read"
+        },
+        "suspended": null
+      },
+      "asked": [
+        {
+          "method": "GET",
+          "url": "https://api.github.com/app/installations/1",
+          "body": null
+        }
+      ]
+    }
+  }
+}

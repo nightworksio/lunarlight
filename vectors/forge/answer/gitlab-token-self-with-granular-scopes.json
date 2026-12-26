@@ -1,0 +1,51 @@
+{
+  "component": "forge",
+  "case": "answer/gitlab-token-self-with-granular-scopes",
+  "input": {
+    "forge": "gitlab",
+    "call": {
+      "token_self": {}
+    },
+    "status": 200,
+    "headers": [],
+    "body": "{\"id\": 4, \"name\": \"ci\", \"user_id\": 7, \"active\": true, \"scopes\": [\"granular\"], \"granular_scopes\": [{\"access\": \"selected_memberships\", \"permissions\": [\"read_job\"], \"project_id\": 6, \"group_id\": null}, {\"access\": \"selected_memberships\", \"permissions\": [\"read_job\", \"read_package\"], \"project_id\": null, \"group_id\": 5}, {\"access\": \"user\", \"permissions\": [\"read_user\"], \"project_id\": null, \"group_id\": null}], \"expires_at\": null}"
+  },
+  "expect": {
+    "ok": {
+      "name": "ci",
+      "user_id": 7,
+      "active": true,
+      "scopes": [
+        "granular"
+      ],
+      "granular_scopes": [
+        {
+          "access": "selected_memberships",
+          "permissions": [
+            "read_job"
+          ],
+          "project": 6,
+          "group": null
+        },
+        {
+          "access": "selected_memberships",
+          "permissions": [
+            "read_job",
+            "read_package"
+          ],
+          "project": null,
+          "group": 5
+        },
+        {
+          "access": "user",
+          "permissions": [
+            "read_user"
+          ],
+          "project": null,
+          "group": null
+        }
+      ],
+      "expires": null
+    }
+  }
+}

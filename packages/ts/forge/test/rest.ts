@@ -21,7 +21,7 @@ import {
     Variable,
     VariableOptions,
 } from '../src/index.ts';
-import { account, time, whichOf } from './item.ts';
+import { account, info, time, whichOf } from './item.ts';
 
 /** What a call of the rest of a repository may be named. */
 export const REST_CALLS: readonly string[] = [
@@ -146,10 +146,11 @@ export function restFlow(asked: Repository, name: string, value: unknown): Flow<
             return owner === undefined ? asked.packages(kind) : owner.packages(kind);
         }
         case 'package_versions': {
-            const owned = fields(value, OWNED);
+            const owned = fields(value, [...OWNED, 'newest_first']);
             const kind = optional(owned['kind']) ?? '';
             const called = optional(owned['name']) ?? '';
-            return namedOwner(asked, owned).packageVersions(kind, called);
+            const versions = namedOwner(asked, owned).packageVersions(kind, called);
+            return owned['newest_first'] === true ? versions.newestFirst() : versions;
         }
         case 'activity':
             return namedOwner(asked, fields(value, OWNED)).activity();
@@ -161,6 +162,12 @@ export function restFlow(asked: Repository, name: string, value: unknown): Flow<
         default:
             throw new TypeError(`a call of the rest of a repository is not ${name}`);
     }
+}
+
+/** The repository a package is linked to, as a vector writes one, or `null`. */
+function linkedTo(found: Package): unknown {
+    const linked = found.linked();
+    return linked === undefined ? null : info(linked);
 }
 
 /**
@@ -263,6 +270,7 @@ export function restWritten(found: unknown): unknown {
             tags: found.tags(),
             repository: found.repository() ?? null,
             repository_id: found.repositoryId() ?? null,
+            linked: linkedTo(found),
             visibility: found.visibility() ?? null,
             url: found.url() ?? null,
             created: time(found.created()),

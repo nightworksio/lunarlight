@@ -4,19 +4,20 @@
 use std::collections::BTreeSet;
 use std::mem;
 
-use lunarlight_http::base::origin_of;
 use lunarlight_http::{
     Credential, Flow, Request, Response, Step, Validators, encode_segment, media, status,
 };
 
 use crate::answer::checked;
 use crate::api::Api;
+use crate::elsewhere::Elsewhere;
 use crate::error::{Error, Kind};
 use crate::hub::Listing;
 use crate::name::{self, Namespace as Named};
-use crate::registry::{PACKAGIST_LISTING_API, Registry};
+use crate::packagist::VendorListing;
+use crate::registry::Registry;
 use crate::release::Answered;
-use crate::{crates_io, hub, npm, packagist};
+use crate::{crates_io, hub, npm};
 
 /// One package a namespace's listing names.
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -45,6 +46,9 @@ impl Listed {
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct Packages {
     listed: Vec<Listed>,
+    counted: Option<u64>,
+    whole: bool,
+    elsewhere: Option<Elsewhere>,
     validators: Validators,
 }
 
@@ -53,6 +57,30 @@ impl Packages {
     #[must_use]
     pub fn packages(&self) -> &[Listed] {
         &self.listed
+    }
+
+    /// How many packages the registry says the namespace holds, where its
+    /// first page says: Docker Hub's does. It is the registry's count, which
+    /// may be more than is listed here, and more than the registry lists: a
+    /// request without an account is refused every page of Docker Hub's past
+    /// the first hundred repositories.
+    #[must_use]
+    pub const fn counted(&self) -> Option<u64> {
+        self.counted
+    }
+
+    /// Whether every package the listing names was read. A package it does
+    /// not name is gone from the namespace only where this is so.
+    #[must_use]
+    pub const fn whole(&self) -> bool {
+        self.whole
+    }
+
+    /// The next page outside the API that ended the listing, where one did:
+    /// the packages from there on were not read.
+    #[must_use]
+    pub const fn elsewhere(&self) -> Option<&Elsewhere> {
+        self.elsewhere.as_ref()
     }
 
     /// The `ETag` the registry answered the listing with, where it lists the
@@ -89,25 +117,35 @@ enum Stage {
 ///
 /// npm lists the packages an organization owns, and those of its scope are
 /// taken, and others too where [`unscoped`](Self::unscoped) says. A
-/// Packagist vendor is listed by packagist.org, at
-/// [`PACKAGIST_LISTING_API`], which is sent no credential, where the API is
-/// Packagist's own, and by the Composer repository's `packages.json`,
-/// which names its available packages, where it is another, as Private
-/// Packagist's. A crates.io owner is found by its login, and then its
-/// crates listed. Docker Hub lists a namespace's repositories, with
-/// whether each is private.
+/// crates.io owner is found by its login, and then its crates listed.
+/// Docker Hub lists a namespace's repositories, with whether each is
+/// private.
+///
+/// A Packagist vendor is listed by packagist.org, which is sent no
+/// credential, where the API is [Packagist's public one](Api::public); by
+/// the Composer repository's own `packages.json`, which names its available
+/// packages, where it is [at another base](Api::at), as Private
+/// Packagist's; and wherever and however the caller says instead, through
+/// [`Api::vendors_listed_at`].
 ///
 /// A listing that names a package of another vendor or namespace, or a
 /// name that is no package's, is refused: it is not a listing of what was
-/// asked.
+/// asked. [`Error::named`] says which it named.
 #[derive(Debug, Clone)]
 pub struct Namespace {
     api: Api,
     named: Named,
     unscoped: bool,
+    alone: bool,
     asked_with: Validators,
     stage: Stage,
     exchanged: Option<Credential>,
+    /// The URL the listing began at, which the number of a Docker Hub page
+    /// is added to.
+    first: String,
+    /// How many pages were read.
+    pages: usize,
+    counted: Option<u64>,
     found: Vec<Listed>,
     answered_with: Validators,
 }
@@ -118,9 +156,13 @@ impl Namespace {
             api,
             named,
             unscoped: false,
+            alone: false,
             asked_with: Validators::none(),
             stage: Stage::First,
             exchanged: None,
+            first: String::new(),
+            pages: 0,
+            counted: None,
             found: Vec::new(),
             answered_with: Validators::none(),
         }
@@ -132,6 +174,18 @@ impl Namespace {
     #[must_use]
     pub const fn unscoped(mut self) -> Self {
         self.unscoped = true;
+        self
+    }
+
+    /// The same flow, reading the first page of the listing alone, which
+    /// holds as many packages as
+    /// [`Limits::most_page`](crate::Limits::most_page) says at most. It
+    /// finds how many the namespace [holds](Packages::counted) where the
+    /// registry lists no further page to who asks, and
+    /// [`Packages::whole`] says whether that page is all of it.
+    #[must_use]
+    pub const fn first_page(mut self) -> Self {
+        self.alone = true;
         self
     }
 
@@ -164,11 +218,10 @@ impl Namespace {
                 Stage::Owner,
             ),
             Named::Scope(scope) => (format!("{base}{}", npm::org_path(scope)), Stage::First),
-            Named::Vendor(vendor) if self.api.is_public() => (
-                format!("{PACKAGIST_LISTING_API}{}", packagist::vendor_path(vendor)),
-                Stage::First,
-            ),
-            Named::Vendor(_) => (format!("{base}{}", packagist::ROOT), Stage::First),
+            Named::Vendor(vendor) => {
+                let (listing, at) = self.api.vendors();
+                (format!("{at}{}", listing.path(vendor)), Stage::First)
+            }
             Named::Hub(namespace) => {
                 let page = self.api.read_within().most_page();
                 (
@@ -179,6 +232,7 @@ impl Namespace {
         };
         self.stage = stage;
         let request = self.get(&url);
+        self.first = url;
         match self.api.registry() {
             Registry::Npm | Registry::Packagist => self.asked_with.asked(request),
             _ => request,
@@ -192,26 +246,29 @@ impl Namespace {
         let held = self.named.holds(name);
         match &self.named {
             Named::Scope(_) => Ok(held || (self.unscoped && !name.starts_with('@'))),
-            Named::Vendor(_) if !self.api.is_public() => Ok(held),
+            Named::Vendor(_) if self.api.vendors().0 == VendorListing::Repository => Ok(held),
             _ if held => Ok(true),
-            _ => Err(Error::new(Kind::Outside)),
+            _ => Err(Error::outside(name)),
         }
     }
 
     /// The packages one page names, and the URL of the page after it where
     /// the registry names one.
     fn page(&self, body: &[u8]) -> Result<Listing, Error> {
-        let plain = |names: Vec<String>| names.into_iter().map(|name| (name, None)).collect();
+        let plain = |names: Vec<String>| Listing {
+            named: names.into_iter().map(|name| (name, None)).collect(),
+            ..Listing::default()
+        };
         Ok(match &self.named {
-            Named::Scope(_) => (plain(npm::org_packages(body)?), None),
-            Named::Vendor(_) if self.api.is_public() => {
-                (plain(packagist::vendor_packages(body)?), None)
-            }
-            Named::Vendor(_) => (plain(packagist::available_packages(body)?), None),
+            Named::Scope(_) => plain(npm::org_packages(body)?),
+            Named::Vendor(_) => plain(self.api.vendors().0.packages(body)?),
             Named::User(_) | Named::Team(_) => {
                 let (names, query) = crates_io::crates(body)?;
                 let next = query.map(|query| format!("{}/crates{query}", self.api.base()));
-                (plain(names), next)
+                Listing {
+                    next,
+                    ..plain(names)
+                }
             }
             Named::Hub(_) => hub::repositories(body)?,
         })
@@ -219,39 +276,51 @@ impl Namespace {
 
     /// What follows `response`, a page of the listing.
     fn read(&mut self, response: &Response) -> Result<Step<Answered<Packages>>, Error> {
-        let (listed, next) = self.page(checked(response)?)?;
-        let empty = listed.is_empty();
-        for (name, private) in listed {
+        let page = self.page(checked(response)?)?;
+        self.pages = self.pages.saturating_add(1);
+        self.counted = self.counted.or(page.counted);
+        let next = page.next.filter(|_| !page.named.is_empty());
+        for (name, private) in page.named {
             if !self.takes(&name)? {
                 continue;
             }
             if name::package(self.api.registry(), &name).as_deref() != Ok(name.as_str()) {
-                return Err(Error::new(Kind::Outside));
+                return Err(Error::outside(&name));
             }
             self.found.push(Listed { name, private });
         }
         if self.found.len() > self.api.read_within().most_listed() {
             return Err(Error::new(Kind::TooMany));
         }
-        match next.filter(|_| !empty) {
-            Some(next) if self.api.holds(&next) => {
+        let Some(next) = next else {
+            return Ok(self.done(true, None));
+        };
+        if self.alone {
+            return Ok(self.done(false, None));
+        }
+        match self.api.following(next, &self.first, self.pages) {
+            Ok(url) => {
                 self.stage = Stage::Next;
-                Ok(Step::Send(self.get(&next)))
+                Ok(Step::Send(self.get(&url)))
             }
-            Some(next) => Err(Error::at(Kind::Elsewhere, origin_of(&next))),
-            None => Ok(Step::Done(Answered::Found(self.listed()))),
+            Err(elsewhere) => Ok(self.done(false, Some(elsewhere))),
         }
     }
 
-    /// The packages found, each once, the flow done.
-    fn listed(&mut self) -> Packages {
+    /// The packages found, each once, the flow done: `whole` at the
+    /// listing's end, and else before its next page, which may be
+    /// `elsewhere`.
+    fn done(&mut self, whole: bool, elsewhere: Option<Elsewhere>) -> Step<Answered<Packages>> {
         let mut seen = BTreeSet::new();
         let mut packages = mem::take(&mut self.found);
         packages.retain(|listed| seen.insert(listed.name.to_ascii_lowercase()));
-        Packages {
+        Step::Done(Answered::Found(Packages {
             listed: packages,
+            counted: self.counted,
+            whole,
+            elsewhere,
             validators: mem::take(&mut self.answered_with),
-        }
+        }))
     }
 }
 
@@ -261,6 +330,8 @@ impl Flow for Namespace {
 
     fn start(&mut self) -> Request {
         self.exchanged = None;
+        self.pages = 0;
+        self.counted = None;
         self.found.clear();
         self.answered_with = Validators::none();
         match self.api.exchange() {
@@ -276,8 +347,8 @@ impl Flow for Namespace {
     ///
     /// Where the registry refuses, as [`Kind`] tells, answers a body that
     /// is too long or no listing, names a package outside the namespace or
-    /// more than are read, or a next page outside its API; and where Docker
-    /// Hub refuses the account's token or answers no token of its own.
+    /// more than are read; and where Docker Hub refuses the account's token
+    /// or answers no token of its own.
     fn answer(&mut self, response: Response) -> Result<Step<Self::Output>, Error> {
         match self.stage {
             Stage::Exchange => {

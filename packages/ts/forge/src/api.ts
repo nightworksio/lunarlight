@@ -323,6 +323,33 @@ export class Api {
     }
 
     /**
+     * A request with `method` to `path` below the API, with the headers the forge reads and the
+     * token, for an endpoint this package has no flow for, and with `body`, JSON, where it is given:
+     * a `Secret` where it holds what is not to be shown. `path` is written as the forge's
+     * documentation writes one, `/repos/acme/app/actions/caches?per_page=100`, each name in it
+     * escaped by the caller, as `encodeURIComponent` escapes one.
+     *
+     * The token goes wherever the request does, so a path is taken only where every client sends it
+     * below the API's own base: it begins with one `/`, holds no empty name and no `.` or `..` name,
+     * a dot or a `/` escaped or not, as a server may read an escaped one as it is, and is printable
+     * ASCII with no `\` and no `#`. No URL, no other host and no login can be written so. The URL is
+     * shown where the request is, so a secret does not go in it.
+     *
+     * @throws {ForgeError} `bad_path` where `path` is not such a path
+     */
+    asking(
+        method: 'GET' | 'POST' | 'PUT' | 'PATCH' | 'DELETE',
+        path: string,
+        body?: string | Secret,
+    ): HttpRequest {
+        const url = `${this.#base}${path}`;
+        if (!Base.new(this.#base, 'allowed').holds(url) || !staysBelow(path)) {
+            throw new ForgeError('bad_path');
+        }
+        return this.request(method, url, body);
+    }
+
+    /**
      * A request with `method` to `url`, with the headers the forge reads and the token, and `body`
      * where it has one: a `Secret` where it holds what a file holds, so that it is not shown. A URL
      * the forge led to is held as it was given, its signed query a secret; one written here is
@@ -364,6 +391,27 @@ export class Api {
             mostBytes: this.#limits.mostAnswer(),
         });
     }
+}
+
+/** What a path below an API is written in: printable ASCII but `\` and `#`. */
+const WRITTEN = /^[\x21\x22\x24-\x5b\x5d-\x7e]*$/;
+
+/**
+ * Whether `path`, one a client sends below the base it is written after, is read there by the server
+ * too: its characters are printable ASCII to its end, with no `\` a reader takes for a `/` and no
+ * `#` a client cuts it at; none of its names is empty, so that nothing reads its beginning as a
+ * host; and none is a dot segment once its escaped `/`, `\` and `.` are read as they are, as a
+ * server that reads them so before it walks the path does. An escaped `/` stands otherwise, since
+ * GitLab names a project so.
+ */
+function staysBelow(path: string): boolean {
+    const [named = ''] = path.split('?', 1);
+    const read = named.replaceAll(/%2e/gi, '.').replaceAll(/%2f|%5c/gi, '/');
+    return (
+        WRITTEN.test(path) &&
+        !named.includes('//') &&
+        !read.split('/').some((name) => name === '.' || name === '..')
+    );
 }
 
 /** An issue to open. */

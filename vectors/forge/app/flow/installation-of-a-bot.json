@@ -30,6 +30,7 @@
           "login": "acme[bot]",
           "bot": true
         },
+        "enterprise": null,
         "target": null,
         "selection": null,
         "permissions": {},

@@ -80,9 +80,11 @@
 //!   host's name, which asks the forge it is; `forge` and `host`, which ask
 //!   the API that forge answers at on that host; or `forge` and `api`,
 //!   which ask whether that API is a server of its own rather than the
-//!   forge's public instance. `expect` is `{ "ok": { "forge", "api",
-//!   "server" } }`, each `null` where the input does not ask it, `forge`
-//!   also where the host is of no forge known.
+//!   forge's public instance, and the host of the container registry beside
+//!   it. `expect` is `{ "ok": { "forge", "api", "server", "registry" } }`,
+//!   each `null` where the input does not ask it, `forge` also where the
+//!   host is of no forge known, and `registry` where the API does not tell
+//!   it.
 //!
 //! A `call` is an object of one key:
 //!
@@ -114,6 +116,10 @@
 //!   `ensure_orphan_branch` the same, its `branch` the one it makes.
 //! - `commit_files_from` `{ "head", "change" }`: the commit the caller read
 //!   the branch at, and the change as `commit_files` takes one.
+//! - `commit_at` and `replace_tree` `{ "branch", "head", "message",
+//!   "files" }`: the commit the caller read the branch at, and each file `{
+//!   "path" }` with what it holds as `content`, a text, or `base64`, or with
+//!   neither where it is to be gone;
 //! - `write_files` `{ "branch", "message", "files" }`, each file `{ "path"
 //!   }` in the order it is read, with what the caller's function answers
 //!   for it: `hold`, a text it should hold; `remove: true`; `fail`, the
@@ -139,7 +145,9 @@
 //!   tool where it is left out.
 //! - `packages` `{ "organization", "user", "kind" }`, a GitLab project's
 //!   own where it names neither owner; `package_versions` `{
-//!   "organization", "user", "kind", "name" }`; `activity` `{
+//!   "organization", "user", "kind", "name", "newest_first" }`,
+//!   `newest_first` `true` where the caller says they are the newest first,
+//!   which may be left out; `activity` `{
 //!   "organization", "user" }`; `repositories` `{ "organization", "user",
 //!   "subgroups" }`, `subgroups` `true` where a GitLab group's subgroups
 //!   are listed too, which may be left out. An owner is an organization or
@@ -188,7 +196,8 @@
 //!   "summary", "package", "ecosystem", "path", "resolution", "url",
 //!   "repository", "created", "confirmed", "updated", "closed" }`;
 //! - a package: `{ "id", "name", "kind", "version", "tags", "repository",
-//!   "repository_id", "visibility", "url", "created", "updated" }`; an
+//!   "repository_id", "linked", "visibility", "url", "created",
+//!   "updated" }`, `linked` the repository as an event's `source` is; an
 //!   owner's activity: `{ "id", "said", "action", "actor", "repository",
 //!   "repository_id", "ref", "ref_kind", "created" }`; an owner's
 //!   repository: `{ "id", "name", "path", "description", "url",
@@ -202,19 +211,31 @@
 //! of `pages/…`. A write that reads only whether the forge did it, a
 //! variable's, a run started again or a pull request queued, finds `null`.
 //!
-//! An event is written as JSON too:
+//! An event is written as JSON too, its `source` the repository as the
+//! delivery describes it: `{ "id", "name", "title", "path", "url",
+//! "visibility", "topics", "properties", "archived", "fork", "template",
+//! "language" }`, `properties` an object of each property's values by its
+//! name, and each but the names and the path `null` where the forge does not
+//! say:
 //!
-//! - a push: `{ "repository", "ref", "branch", "tag", "before", "after",
-//!   "created", "deleted", "commits", "paths", "total", "cut_short" }`,
-//!   each commit `{ "commit", "added", "modified", "removed" }`, `commit`
+//! - a push: `{ "repository", "source", "ref", "branch", "tag", "before",
+//!   "after", "created", "deleted", "commits", "paths", "total",
+//!   "cut_short" }`, each commit `{ "commit", "added", "modified", "removed" }`, `commit`
 //!   written as a commit is;
-//! - a release's: `{ "repository", "action", "said", "release" }`;
-//! - a pull request's: `{ "repository", "action", "said", "before", "pull"
-//!   }`;
-//! - a workflow run: `{ "repository", "id", "number", "attempt",
+//! - a release's: `{ "repository", "source", "action", "said", "release" }`;
+//! - a pull request's: `{ "repository", "source", "action", "said",
+//!   "before", "pull" }`;
+//! - a workflow run: `{ "repository", "source", "id", "number", "attempt",
 //!   "workflow", "event", "reference", "sha", "state", "said", "url",
 //!   "title" }`;
-//! - an issue's: `{ "repository", "action", "said", "issue" }`.
+//! - an issue's: `{ "repository", "source", "action", "said", "issue" }`;
+//! - a reference made: `{ "repository", "source", "said", "branch", "tag" }`;
+//! - a package's: `{ "source", "said", "name", "kind", "version", "url" }`,
+//!   `source` `null` where it is linked to no repository;
+//! - a repository's: `{ "repository", "source", "said" }`;
+//! - an installation's repositories: `{ "installation", "said", "added",
+//!   "removed" }`, `installation` written as `app/flow/…` finds one, and
+//!   each repository as a `source` is.
 //!
 //! `app/…` is a GitHub App's, in three kinds, each told by its second
 //! directory:
@@ -231,9 +252,10 @@
 //!   an object of each level by its name, each repository `{ "id", "name",
 //!   "full_name" }`, or `null` where the answer names none, and `within`
 //!   whether it reaches no more than the call asked for. An installation is
-//!   found as `{ "id", "app", "account", "target", "selection",
-//!   "permissions", "suspended" }`, or `null` where it is not there.
-//!   Revoking a token finds `null`.
+//!   found as `{ "id", "app", "slug", "client_id", "account",
+//!   "enterprise", "target", "selection", "permissions", "suspended" }`,
+//!   `enterprise` `{ "id", "slug", "name" }` or `null`, or `null` where it
+//!   is not there. Revoking a token finds `null`.
 //!
 //! The calls of an app are `installation`, an object of one key: `id`, a
 //! number, `repository`, a path, `organization`, `user` or `owner`, a login;
@@ -260,8 +282,10 @@
 //! An error is `{ "error" }`, its kind, as `Kind::name` writes it; for
 //! an answer longer than is read where the limit is named, `most_bytes`
 //! too: the most bytes of it that were read; for a conflict that names the
-//! file a write found other than it expected, `path`, the file's; and
-//! where the forge said why it refused, `said`, what it said as a refusal
+//! file a write found other than it expected, `path`, the file's; for an
+//! answer that is not the JSON it should be, `detail` where the case is of
+//! it, the member that did not read, or `none` where no one member is at
+//! fault; and where the forge said why it refused, `said`, what it said as a refusal
 //! keeps it, anything that reads as a credential withheld.
 
 #[cfg(test)]
@@ -588,6 +612,11 @@ mod runner {
                         }
                         if let Some(path) = error.path() {
                             written["path"] = json!(path);
+                        }
+                        // A case names the member where every language tells
+                        // the same one.
+                        if vector.expect.get("detail").is_some() {
+                            written["detail"] = json!(error.detail().unwrap_or("none"));
                         }
                         if let Some(said) = error.said() {
                             written["said"] = json!(said.as_str());

@@ -87,6 +87,10 @@
     "pull_request",
     "workflow_run",
     "issue",
+    "create",
+    "package",
+    "repository",
+    "installation_repositories",
     "other"
   ],
   "FILE_STATUSES": [

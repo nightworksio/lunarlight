@@ -1,3 +1,6 @@
+use lunarlight_http::{Cursor, Response, Validators};
+use lunarlight_testkit::exchange::{driven, response};
+
 use super::*;
 use crate::api::Api;
 use crate::poll::sealed::Sealed as _;
@@ -307,6 +310,43 @@ fn a_package_names_its_repository_s_id_and_who_may_see_it() {
 }
 
 #[test]
+fn a_package_describes_the_repository_it_is_linked_to() {
+    let whole = GITHUB_PACKAGE.replace(
+        r#""repository": {"id": 1, "full_name": "acme/app"}"#,
+        r#""repository": {"id": 1, "full_name": "acme/app", "private": true, "visibility": "internal",
+            "topics": ["cli"], "custom_properties": {"team": "core"}}"#,
+    );
+    let package = listed(Forge::GitHub, &whole);
+    let linked = package.linked().unwrap();
+    assert_eq!((linked.name(), linked.path()), ("app", "acme/app"));
+    assert_eq!(linked.visibility(), Some(Visibility::Internal));
+    assert_eq!(package.visibility(), Some(Visibility::Public));
+    assert_eq!(linked.topics(), Some(&["cli".to_owned()][..]));
+    assert_eq!(
+        linked.properties(),
+        Some(&[("team".to_owned(), vec!["core".to_owned()])][..])
+    );
+    let grouped = GITLAB_PACKAGE.replace(r#""id": 3,"#, r#""id": 3, "project_id": 77,"#);
+    let package = listed(Forge::GitLab, &grouped);
+    let linked = package.linked().unwrap();
+    assert_eq!((linked.id(), linked.path()), (Some(77), "acme/app"));
+    assert_eq!((linked.visibility(), linked.topics()), (None, None));
+    let flagged = FORGEJO_PACKAGE.replace(
+        r#""repository": {"#,
+        r#""repository": {"private": false, "internal": true, "#,
+    );
+    let package = listed(Forge::Forgejo, &flagged);
+    assert_eq!(
+        package.linked().and_then(RepositoryInfo::visibility),
+        Some(Visibility::Internal)
+    );
+    let alone = r#"{"id": 3, "name": "a", "package_type": "npm", "project_id": 77}"#;
+    let package = listed(Forge::GitLab, alone);
+    assert_eq!((package.linked(), package.repository()), (None, None));
+    assert_eq!(package.repository_id(), Some(77));
+}
+
+#[test]
 fn a_package_is_weighed_by_its_id_and_when_it_was_published() {
     let body = format!("[{GITLAB_PACKAGE}]");
     let (packages, listed, stamps) = split(page(Forge::GitLab, body.as_bytes()).unwrap());
@@ -318,4 +358,73 @@ fn a_package_is_weighed_by_its_id_and_when_it_was_published() {
     assert!(Package::by_made(Forge::GitHub));
     assert!(!Package::by_made(Forge::GitLab));
     assert!(!Package::by_made(Forge::Forgejo));
+}
+
+/// A page of versions, each its id and the day of January 2026 it was
+/// published on, answered with the `ETag` `etag` and linking to a next page
+/// where `more`.
+fn published(etag: &str, more: bool, listed: &[(u64, u8)]) -> Response {
+    let versions: Vec<String> = listed
+        .iter()
+        .map(|(id, day)| {
+            format!(
+                r#"{{"id": {id}, "name": "v{id}", "created_at": "2026-01-{day:02}T00:00:00Z"}}"#
+            )
+        })
+        .collect();
+    let next = r#"<https://api.github.com/orgs/acme/packages/container/app/versions?per_page=100&page=2>; rel="next""#;
+    let mut headers = vec![("ETag", etag)];
+    if more {
+        headers.push(("Link", next));
+    }
+    response(200, &headers, format!("[{}]", versions.join(",")))
+}
+
+#[test]
+fn a_github_package_s_versions_are_read_back_where_they_are_said_to_be_newest_first() {
+    let versions = || {
+        let owner = Api::github().organization("acme").unwrap();
+        owner.package_versions("container", "app").unwrap()
+    };
+    let cursor = || {
+        Cursor::new(
+            Validators::given(Some("\"1\""), None),
+            Some("2026-01-02T00:00:00Z".parse().unwrap()),
+            vec!["2".to_owned()],
+        )
+    };
+    let found = |list: List<Package>, answers: Vec<Response>| {
+        let mut poll = list.read_back(cursor(), 4);
+        let ran = driven(&mut poll, &mut answers.into_iter());
+        let polled = ran.came.unwrap().unwrap().unwrap();
+        let ids: Vec<u64> = polled.items().iter().map(Package::id).collect();
+        (ran.sent, ids, polled.cut())
+    };
+    // The page that reaches what was read ends the poll.
+    let (sent, ids, cut) = found(
+        versions().newest_first(),
+        vec![published("\"2\"", true, &[(3, 3), (2, 2)])],
+    );
+    assert_eq!((sent.len(), ids, cut), (1, vec![3], false));
+    let asked = sent[0].headers.get("if-none-match").unwrap();
+    assert_eq!(asked.expose().as_str(), "\"1\"");
+    // A page of new versions alone is read past.
+    let (sent, ids, _) = found(
+        versions().newest_first(),
+        vec![
+            published("\"2\"", true, &[(5, 5), (4, 4)]),
+            published("\"3\"", false, &[(3, 3), (2, 2), (1, 1)]),
+        ],
+    );
+    assert_eq!((sent.len(), ids), (2, vec![5, 4, 3]));
+    // Not said, the listing is read whole and asked with no validators.
+    let (sent, ids, _) = found(
+        versions(),
+        vec![
+            published("\"2\"", true, &[(3, 3), (2, 2)]),
+            published("\"3\"", false, &[(4, 4)]),
+        ],
+    );
+    assert_eq!((sent.len(), ids), (2, vec![3, 4]));
+    assert!(sent[0].headers.get("if-none-match").is_none());
 }

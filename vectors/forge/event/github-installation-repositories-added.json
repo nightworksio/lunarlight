@@ -1,0 +1,71 @@
+{
+  "component": "forge",
+  "case": "event/github-installation-repositories-added",
+  "input": {
+    "headers": [
+      [
+        "X-GitHub-Event",
+        "installation_repositories"
+      ]
+    ],
+    "body": "{\"action\": \"added\", \"installation\": {\"id\": 4, \"account\": {\"login\": \"acme\", \"id\": 1, \"type\": \"Organization\"}, \"repository_selection\": \"selected\", \"app_id\": 2, \"app_slug\": \"release-bot\", \"target_type\": \"Organization\", \"permissions\": {\"metadata\": \"read\"}, \"suspended_at\": null}, \"repository_selection\": \"selected\", \"repositories_added\": [{\"id\": 8, \"node_id\": \"x\", \"name\": \"one\", \"full_name\": \"acme/one\", \"private\": true}, {\"id\": 9, \"node_id\": \"y\", \"name\": \"two\", \"full_name\": \"acme/two\", \"private\": false}], \"repositories_removed\": [], \"requester\": null}"
+  },
+  "expect": {
+    "ok": {
+      "forge": "github",
+      "name": "installation_repositories",
+      "kind": "installation_repositories",
+      "event": {
+        "installation": {
+          "id": 4,
+          "app": 2,
+          "slug": "release-bot",
+          "client_id": null,
+          "account": {
+            "login": "acme",
+            "bot": false
+          },
+          "enterprise": null,
+          "target": "Organization",
+          "selection": "selected",
+          "permissions": {
+            "metadata": "read"
+          },
+          "suspended": null
+        },
+        "said": "added",
+        "added": [
+          {
+            "id": 8,
+            "name": "one",
+            "title": "one",
+            "path": "acme/one",
+            "url": null,
+            "visibility": "private",
+            "topics": null,
+            "properties": null,
+            "archived": null,
+            "fork": null,
+            "template": null,
+            "language": null
+          },
+          {
+            "id": 9,
+            "name": "two",
+            "title": "two",
+            "path": "acme/two",
+            "url": null,
+            "visibility": "public",
+            "topics": null,
+            "properties": null,
+            "archived": null,
+            "fork": null,
+            "template": null,
+            "language": null
+          }
+        ],
+        "removed": []
+      }
+    }
+  }
+}

@@ -26,8 +26,10 @@
             "private": false
           }
         ],
+        "counted": 2,
         "etag": null,
-        "last_modified": null
+        "last_modified": null,
+        "whole": true
       },
       "asked": [
         "https://hub.docker.com/v2/namespaces/caddy/repositories?page_size=100"

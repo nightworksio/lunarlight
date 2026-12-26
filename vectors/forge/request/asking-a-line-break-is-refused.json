@@ -1,0 +1,19 @@
+{
+  "component": "forge",
+  "case": "request/asking-a-line-break-is-refused",
+  "input": {
+    "forge": "github",
+    "token": {
+      "access": "t0ken"
+    },
+    "call": {
+      "asking": {
+        "method": "GET",
+        "path": "/a\r\nHost: evil.example"
+      }
+    }
+  },
+  "expect": {
+    "error": "bad_path"
+  }
+}

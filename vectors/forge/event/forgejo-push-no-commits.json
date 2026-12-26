@@ -77,6 +77,20 @@
       "kind": "push",
       "event": {
         "repository": "gitea/webhooks",
+        "source": {
+          "id": 1,
+          "name": "webhooks",
+          "title": "webhooks",
+          "path": "gitea/webhooks",
+          "url": "http://localhost:3000/gitea/webhooks",
+          "visibility": "public",
+          "topics": null,
+          "properties": null,
+          "archived": null,
+          "fork": false,
+          "template": null,
+          "language": null
+        },
         "ref": "refs/tags/v1.0.0",
         "branch": null,
         "tag": "v1.0.0",

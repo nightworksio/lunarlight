@@ -9,7 +9,8 @@
     "ok": {
       "forge": null,
       "api": "https://ghes.example/api/v3",
-      "server": null
+      "server": null,
+      "registry": null
     }
   }
 }

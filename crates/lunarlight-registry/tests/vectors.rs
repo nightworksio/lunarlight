@@ -8,8 +8,11 @@
 //! is the registry's public one where it is left out; `http`, `true` where
 //! the base may be plain `http` to any host; `agent`, who the requests say
 //! ask, none where it is left out; `token`, a token's text; `account`, `{
-//! "username", "token" }`; and `limits`, `{ "answer", "page", "pages",
-//! "versions", "listed" }`, each left out where it is the reader's own.
+//! "username", "token" }`; `pages_by_number`, `true` where each page after
+//! the first is asked for by its number; `vendors`, `{ "listing", "base" }`,
+//! how a vendor's packages are listed, as `VendorListing::name` writes it,
+//! and where; and `limits`, `{ "answer", "page", "pages", "versions",
+//! "listed" }`, each left out where it is the reader's own.
 //!
 //! - `normalized/…`: `input` is `{ "project" }`. `expect` is `{ "ok":
 //!   <the project's name as PEP 503 normalizes it> }`.
@@ -18,41 +21,50 @@
 //!   it, and the page its site shows the version on, or `null`.
 //! - `request/…`: `input` adds `call`, `versions` or `dev_versions` with
 //!   `name`, or `namespace` with `namespace`, and may have `conditional`,
-//!   `{ "etag", "last_modified" }`, and `unscoped`. `expect` is `{ "ok": {
-//!   "method", "url", "headers", "body" } }`: the first request of the
-//!   call, its headers as `Name: value` in order, the credential in full,
-//!   and its body as the JSON it holds or `null`.
+//!   `{ "etag", "last_modified" }`, `tags_by` and `unscoped`. `expect` is
+//!   `{ "ok": { "method", "url", "headers", "body" } }`: the first request
+//!   of the call, its headers as `Name: value` in order, the credential in
+//!   full, and its body as the JSON it holds or `null`.
 //! - `versions/…`: `input` adds `name`, and may have `dev`, `true` for the
-//!   development versions, `since`, a moment, and `conditional`; and
-//!   `answers`, each `{ "status", "headers", "body" }`, `headers` as `[name,
-//!   value]` pairs and `body` a text, or `null` where it is longer than the
-//!   request reads, handed to the flow's requests in turn. `expect` is `{
-//!   "ok": { "answered", "found", "asked" } }`: `found`, `unchanged` or
-//!   `missing`; where found, `{ "releases", "whole", "reached", "etag",
-//!   "last_modified", "newest", "highest", "highest_stable" }`, each release
-//!   `{ "version", "published", "pre_release" }` in the order read, the
-//!   newest, highest and highest stable by their version or `null`, and
-//!   `null` otherwise; and the URL of every request asked for.
-//! - `namespace/…`: `input` adds `namespace`, and may have `unscoped` and
+//!   development versions, `tags_by`, the order Docker Hub's tags are asked
+//!   for in, as `TagOrder::name` writes it, `since`, a moment, and
+//!   `conditional`; and `answers`, each `{ "status", "headers", "body" }`,
+//!   `headers` as `[name, value]` pairs and `body` a text, or `null` where
+//!   it is longer than the request reads, handed to the flow's requests in
+//!   turn. `expect` is `{ "ok": { "answered", "found", "asked" } }`:
+//!   `found`, `unchanged` or `missing`; where found, `{ "releases",
+//!   "whole", "reached", "etag", "last_modified", "newest", "highest",
+//!   "highest_stable" }`, each release `{ "version", "published",
+//!   "pre_release" }` in the order read, the newest, highest and highest
+//!   stable by their version or `null`, and `null` otherwise; and the URL
+//!   of every request asked for.
+//! - `namespace/…`: `input` adds `namespace`, and may have `unscoped`,
+//!   `first_page`, `true` where the first page alone is read, and
 //!   `conditional`, and `answers` as in `versions/…`. `expect` is `{ "ok": {
-//!   "answered", "found", "asked" } }`, `found` `{ "packages", "etag",
-//!   "last_modified" }` with each package `{ "name", "private" }`, or
-//!   `null`.
+//!   "answered", "found", "asked" } }`, `found` `{ "packages", "counted",
+//!   "etag", "last_modified", "whole" }` with each package `{ "name",
+//!   "private" }`, or `null`.
+//!
+//! What a flow found also has `elsewhere`, where a next page outside the API
+//! ended it: the origin of that page, or `null` where it has none.
 //!
 //! A moment is written as RFC 3339 in UTC, or `null`. An error is `{
 //! "error" }`, its kind, as `Kind::name` writes it, and for an answer
 //! longer than is read `most_bytes` too, the most bytes of it that were
-//! read: the limit its request read within.
+//! read: the limit its request read within. A listing refused for a name it
+//! gave has `named`, that name with anything that reads as a credential
+//! withheld.
 
 #[cfg(test)]
 mod runner {
     use jiff::Timestamp;
     use lunarlight_http::{Headers, Request, Response};
     use lunarlight_registry::{
-        Answered, Api, Error, Flow, Limits, Packages, Registry, Release, Releases, Step,
-        normalized_project,
+        Answered, Api, Elsewhere, Error, Flow, Limits, Packages, Registry, Release, Releases, Step,
+        TagOrder, VendorListing, normalized_project,
     };
     use lunarlight_secret::Secret;
+    use lunarlight_secret::withheld::Quoted;
     use lunarlight_testkit::vectors::Vector;
     use serde::Deserialize;
     use serde_json::{Value as Json, json};
@@ -82,6 +94,13 @@ mod runner {
 
     #[derive(Deserialize)]
     #[serde(deny_unknown_fields)]
+    struct Vendors {
+        listing: String,
+        base: String,
+    }
+
+    #[derive(Deserialize)]
+    #[serde(deny_unknown_fields)]
     struct Validators {
         etag: Option<String>,
         last_modified: Option<String>,
@@ -106,6 +125,8 @@ mod runner {
         agent: Option<String>,
         token: Option<String>,
         account: Option<Account>,
+        pages_by_number: Option<bool>,
+        vendors: Option<Vendors>,
         #[serde(default)]
         limits: Bounds,
         name: Option<String>,
@@ -114,10 +135,12 @@ mod runner {
         call: Option<String>,
         #[serde(default)]
         dev: bool,
+        tags_by: Option<String>,
         since: Option<String>,
         conditional: Option<Validators>,
         #[serde(default)]
         unscoped: bool,
+        first_page: Option<bool>,
         #[serde(default)]
         answers: Vec<Answer>,
     }
@@ -139,6 +162,14 @@ mod runner {
         }
         if let Some(account) = &input.account {
             api = api.account(&account.username, Secret::new(account.token.clone()))?;
+        }
+        if input.pages_by_number == Some(true) {
+            api = api.pages_by_number();
+        }
+        if let Some(vendors) = &input.vendors {
+            let listing = VendorListing::named(&vendors.listing);
+            let listing = listing.expect("a listing the vectors name");
+            api = api.vendors_listed_at(&vendors.base, listing)?;
         }
         let bounds = &input.limits;
         let mut limits = Limits::new();
@@ -227,8 +258,17 @@ mod runner {
         release.map(Release::version)
     }
 
+    /// `found`, with where the page that ended it is, where one outside the
+    /// API did.
+    fn ended(mut found: Json, elsewhere: Option<&Elsewhere>) -> Json {
+        if let Some(elsewhere) = elsewhere {
+            found["elsewhere"] = json!(elsewhere.origin().map(Quoted::as_str));
+        }
+        found
+    }
+
     fn releases(read: &Releases) -> Json {
-        json!({
+        let found = json!({
             "releases": read.releases().iter().map(release).collect::<Vec<_>>(),
             "whole": read.whole(),
             "reached": read.reached(),
@@ -237,7 +277,8 @@ mod runner {
             "newest": version(read.newest()),
             "highest": version(read.highest(true)),
             "highest_stable": version(read.highest(false)),
-        })
+        });
+        ended(found, read.elsewhere())
     }
 
     fn packages(read: &Packages) -> Json {
@@ -246,11 +287,14 @@ mod runner {
             .iter()
             .map(|listed| json!({ "name": listed.name(), "private": listed.private() }))
             .collect();
-        json!({
+        let found = json!({
             "packages": listed,
+            "counted": read.counted(),
             "etag": read.etag(),
             "last_modified": read.last_modified(),
-        })
+            "whole": read.whole(),
+        });
+        ended(found, read.elsewhere())
     }
 
     fn normalized(input: Json) -> Json {
@@ -278,7 +322,10 @@ mod runner {
             package.versions()
         };
         let (etag, last_modified) = validated(input);
-        let flow = flow.conditional(etag, last_modified);
+        let mut flow = flow.conditional(etag, last_modified);
+        if let Some(order) = &input.tags_by {
+            flow = flow.tags_by(TagOrder::named(order).expect("an order the vectors name"));
+        }
         Ok(match &input.since {
             Some(at) => flow.since(at.parse::<Timestamp>().expect("a moment")),
             None => flow,
@@ -288,7 +335,10 @@ mod runner {
     fn namespace_flow(input: &Input) -> Result<lunarlight_registry::Namespace, Error> {
         let namespace = api(input)?.namespace(input.namespace.as_deref().unwrap_or_default())?;
         let (etag, last_modified) = validated(input);
-        let flow = namespace.conditional(etag, last_modified);
+        let mut flow = namespace.conditional(etag, last_modified);
+        if input.first_page == Some(true) {
+            flow = flow.first_page();
+        }
         Ok(if input.unscoped {
             flow.unscoped()
         } else {
@@ -345,9 +395,10 @@ mod runner {
         };
         match found {
             Ok(found) => json!({ "ok": found }),
-            Err(error) => match error.most() {
-                Some(most) => json!({ "error": error.kind(), "most_bytes": most }),
-                None => json!({ "error": error.kind() }),
+            Err(error) => match (error.most(), error.named()) {
+                (Some(most), _) => json!({ "error": error.kind(), "most_bytes": most }),
+                (None, Some(named)) => json!({ "error": error.kind(), "named": named.as_str() }),
+                (None, None) => json!({ "error": error.kind() }),
             },
         }
     }

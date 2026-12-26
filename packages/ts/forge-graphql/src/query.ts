@@ -39,6 +39,7 @@ import {
     graphqlRequest,
     kindOf,
     limited,
+    notThere,
 } from '@nightworksio/lunarlight-forge/family/graphql';
 import { type Graphed, pageSize } from '@nightworksio/lunarlight-forge/family/listing';
 import {
@@ -46,9 +47,11 @@ import {
     lastIn,
     listed,
     malformed,
+    maybe,
     maybeNumber,
     members,
     number,
+    root,
     text,
     textIn,
     wholeIn,
@@ -382,7 +385,7 @@ export function answered(forge: Forge, response: HttpResponse): Answered {
         }
     }
     const errors = listedErrors.map(unresolvedIn);
-    const said = errors.flatMap((error) => error.message() ?? []).join('; ');
+    const said = saidBy(errors);
     if (errors.some((error) => error.kind() === GRAPHQL_RATE_LIMITED)) {
         throw limitedInBody(response, said);
     }
@@ -397,6 +400,70 @@ export function answered(forge: Forge, response: HttpResponse): Answered {
         throw limitedInBody(response, said);
     }
     throw declined(response.status, said);
+}
+
+/**
+ * What `errors` say, each message joined to the next by `; `.
+ *
+ * @internal
+ */
+export function saidBy(errors: readonly Unresolved[]): string {
+    return errors.flatMap((error) => error.message() ?? []).join('; ');
+}
+
+/**
+ * What `forge` answered in `response` a query of `count` things, the first under the alias `m0`, the
+ * next under `m1`: each as the JSON at its alias, `null` where it is not there, or the first error
+ * the forge lists of it or of a field below it, whatever it answered at the alias beside that, as it
+ * is a part of the thing and no more. One the token may not see leaves the others read.
+ *
+ * @internal
+ * @throws {ForgeError} as any answer is refused; `malformed` where the body is not a GraphQL answer,
+ *   or leaves an alias out; `rate_limited` where its errors are the rate limit's, as `limited` tells,
+ *   which refuses the query whole; and `declined` where an error is of none of the aliases, or no
+ *   data came, which is no answer of any of them
+ */
+export function aliased(
+    forge: Forge,
+    response: HttpResponse,
+    count: number,
+): readonly (Node | Unresolved)[] {
+    const envelope = members(root(checked(forge, response)));
+    const data = maybe(envelope, 'data');
+    const written = listed(envelope, 'errors');
+    for (const node of [data, ...written]) {
+        if (node !== undefined) {
+            finite(node);
+        }
+    }
+    const errors = written.map((node) => ({ said: unresolvedIn(node), gone: notThere(node) }));
+    const names = Array.from({ length: count }, (_, index) => `m${String(index)}`);
+    const refused = new Map<PathPart | undefined, Unresolved>();
+    if (!errors.every((error) => error.gone)) {
+        const said = saidBy(errors.map((error) => error.said));
+        if (limited(forge, response, written)) {
+            throw limitedInBody(response, said);
+        }
+        const asked = new Set<PathPart | undefined>(names);
+        if (data === undefined || !errors.every((error) => asked.has(error.said.path()[0]))) {
+            throw declined(response.status, said);
+        }
+        // From the last, so that the first error of a thing is the one kept.
+        for (const error of errors.filter((one) => !one.gone).reverse()) {
+            refused.set(error.said.path()[0], error.said);
+        }
+    }
+    if (data === undefined) {
+        throw malformed();
+    }
+    const answers = members(data);
+    return names.map((name) => {
+        const answer = refused.get(name) ?? answers.get(name);
+        if (answer === undefined) {
+            throw malformed();
+        }
+        return answer;
+    });
 }
 
 /** `body` read whole, refused as `malformed` where it is no JSON or an object has a key twice. */

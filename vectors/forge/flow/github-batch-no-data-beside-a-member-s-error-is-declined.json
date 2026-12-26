@@ -1,0 +1,30 @@
+{
+  "component": "forge",
+  "case": "flow/github-batch-no-data-beside-a-member-s-error-is-declined",
+  "input": {
+    "forge": "github",
+    "call": {
+      "batch": {
+        "members": [
+          {
+            "path": "acme/app"
+          },
+          {
+            "path": "acme/closed"
+          }
+        ]
+      }
+    },
+    "answers": [
+      {
+        "headers": [],
+        "status": 200,
+        "body": "{\"data\": null, \"errors\": [{\"type\": \"FORBIDDEN\", \"path\": [\"m1\"], \"message\": \"Resource not accessible by integration\"}]}"
+      }
+    ]
+  },
+  "expect": {
+    "error": "declined",
+    "said": "Resource not accessible by integration"
+  }
+}

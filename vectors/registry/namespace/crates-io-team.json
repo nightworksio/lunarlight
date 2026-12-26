@@ -44,8 +44,10 @@
             "private": null
           }
         ],
+        "counted": null,
         "etag": null,
-        "last_modified": null
+        "last_modified": null,
+        "whole": true
       },
       "asked": [
         "https://crates.io/api/v1/teams/github%3Aserde-rs%3Apublish",

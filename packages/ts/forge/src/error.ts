@@ -44,7 +44,7 @@ const SAYS: Readonly<Record<Kind, string>> = {
     bad_token: Credential.REFUSED,
     bad_repository: "the repository's path is not the names its forge takes, joined by `/`",
     bad_name: 'the tag, branch, commit, marker or number names nothing a forge is asked for',
-    bad_path: "the file's path is not names joined by `/`, none of them empty",
+    bad_path: 'the path is not names joined by `/`, none of them empty',
     empty: "the title, the comment, the message, the branch, the change, the app's issuer or the batch is empty",
     too_many:
         'the change names more files than one commit takes, or one twice, or the batch asks more than one query takes',
@@ -78,6 +78,8 @@ export interface Context {
     readonly origin?: string | undefined;
     /** The file a write found other than it expected, where the forge answered which. */
     readonly path?: string | undefined;
+    /** The member of an answer that did not read, by the name it is read by. */
+    readonly detail?: string | undefined;
     /**
      * How long the forge asked to be left alone, in nanoseconds, where its rate limit was reached.
      */
@@ -220,6 +222,15 @@ export class ForgeError extends Error implements Explain {
      */
     readonly path: string | undefined;
     /**
+     * Which part of an answer, or of a delivery's body, is not the JSON it should be: the innermost
+     * member that is missing, written twice or not what it is read as, by the name this package reads
+     * it by, `published_at` or `full_name`. Where several are, it is one of them. It is a name of this
+     * package's own and never a part of what was answered, which may hold a secret, so it may be
+     * logged. None where the answer is no JSON at all, where no one member is at fault, and where what
+     * one says, such as a time, is read only after it was.
+     */
+    readonly detail: string | undefined;
+    /**
      * How long the forge asked to be left alone, in nanoseconds, by its `Retry-After` or the reset
      * of its rate limit as http's `rateLimitWait` reads them, where its rate limit was reached and
      * it said.
@@ -252,6 +263,7 @@ export class ForgeError extends Error implements Explain {
         this.status = context.status;
         this.origin = context.origin;
         this.path = context.path;
+        this.detail = context.detail;
         this.wait = context.wait;
         this.said = said;
         this.mostBytes = context.mostBytes;
@@ -287,12 +299,12 @@ export class ForgeError extends Error implements Explain {
 }
 
 /**
- * The kind's sentence, then the most bytes that were read, the status, the origin, the wait and what
- * the forge said, where there are any.
+ * The kind's sentence, then the most bytes that were read, the member that did not read, the status,
+ * the origin, the wait and what the forge said, where there are any.
  */
 function sentence(
     kind: Kind,
-    { status, origin, wait, said, mostBytes, unanswered, crypto }: Context,
+    { status, origin, detail, wait, said, mostBytes, unanswered, crypto }: Context,
 ): string {
     let says = SAYS[kind];
     if (unanswered !== undefined) {
@@ -302,6 +314,9 @@ function sentence(
         return `${says}: ${crypto.message}`;
     }
     says += tooLongClause(mostBytes);
+    if (detail !== undefined) {
+        says += `: \`${detail}\` did not read`;
+    }
     if (status !== undefined) {
         says += ` (${status})`;
     }

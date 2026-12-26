@@ -13,6 +13,24 @@
     ]
   },
   "expect": {
-    "error": "elsewhere"
+    "ok": {
+      "answered": "found",
+      "found": {
+        "packages": [
+          {
+            "name": "acme/a",
+            "private": false
+          }
+        ],
+        "counted": null,
+        "etag": null,
+        "last_modified": null,
+        "whole": false,
+        "elsewhere": "https://evil.example"
+      },
+      "asked": [
+        "https://hub.docker.com/v2/namespaces/acme/repositories?page_size=100"
+      ]
+    }
   }
 }

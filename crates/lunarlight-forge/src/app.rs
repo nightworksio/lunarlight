@@ -19,7 +19,7 @@ use lunarlight_secret::{Secret, SecretText};
 use serde::Deserialize;
 use serde_json::{Map, Value};
 
-use crate::account::{Account, HubUser};
+use crate::account::{Account, Enterprise, Holder, HubHolder};
 use crate::answer::{Counted, at, at_any, checked, json, number};
 use crate::api::{Api, Forge, github_alone};
 use crate::error::{Error, Kind};
@@ -195,6 +195,7 @@ pub struct Installation {
     slug: Option<String>,
     client_id: Option<String>,
     account: Option<Account>,
+    enterprise: Option<Enterprise>,
     target: Option<String>,
     selection: Option<String>,
     permissions: Vec<(String, String)>,
@@ -229,10 +230,17 @@ impl Installation {
     }
 
     /// The account it is on, where GitHub named one: an enterprise's
-    /// installation is on none.
+    /// installation is on none, and [`enterprise`](Self::enterprise) names
+    /// it.
     #[must_use]
     pub const fn account(&self) -> Option<&Account> {
         self.account.as_ref()
+    }
+
+    /// The enterprise it is on, where it is on one.
+    #[must_use]
+    pub const fn enterprise(&self) -> Option<&Enterprise> {
+        self.enterprise.as_ref()
     }
 
     /// The kind of account it is on, as GitHub writes it: `Organization`,
@@ -266,13 +274,13 @@ impl Installation {
 
 /// An installation, as GitHub writes one.
 #[derive(Deserialize)]
-struct HubInstallation {
+pub(crate) struct HubInstallation {
     #[serde(deserialize_with = "number")]
     id: u64,
     app_id: Option<Counted>,
     app_slug: Option<String>,
     client_id: Option<String>,
-    account: Option<HubUser>,
+    account: Option<HubHolder>,
     target_type: Option<String>,
     repository_selection: Option<String>,
     #[serde(default)]
@@ -304,13 +312,19 @@ struct HubInstallations {
 }
 
 impl HubInstallation {
-    fn read(self) -> Result<Installation, Error> {
+    pub(crate) fn read(self) -> Result<Installation, Error> {
+        let (account, enterprise) = match self.account.map(HubHolder::read).transpose()? {
+            Some(Holder::Account(account)) => (Some(account), None),
+            Some(Holder::Enterprise(enterprise)) => (None, Some(enterprise)),
+            None => (None, None),
+        };
         Ok(Installation {
             id: self.id,
             app: self.app_id.map(|Counted(id)| id),
             slug: self.app_slug,
             client_id: self.client_id,
-            account: self.account.map(Account::from),
+            account,
+            enterprise,
             target: self.target_type,
             selection: self.repository_selection,
             permissions: permissions(self.permissions)?,

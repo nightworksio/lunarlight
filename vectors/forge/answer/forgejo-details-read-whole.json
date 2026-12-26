@@ -14,6 +14,7 @@
     "ok": {
       "id": 5,
       "name": "app",
+      "title": "app",
       "path": "acme/app",
       "url": "https://codeberg.org/acme/app",
       "visibility": "internal",

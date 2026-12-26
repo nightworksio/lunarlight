@@ -68,7 +68,12 @@
       {
         "status": 200,
         "headers": [],
-        "body": "{\"ref\": \"refs/heads/main\", \"object\": {\"sha\": \"c2\"}}"
+        "body": "{\"data\": {\"repository\": {\"id\": \"R_1\", \"ref\": {\"target\": {\"oid\": \"h1\"}}}}}"
+      },
+      {
+        "status": 200,
+        "headers": [],
+        "body": "{\"data\": {\"updateRefs\": {\"clientMutationId\": null}}}"
       }
     ]
   },
@@ -153,11 +158,35 @@
           }
         },
         {
-          "method": "PATCH",
-          "url": "https://api.github.com/repos/acme/app/git/refs/heads/main",
+          "method": "POST",
+          "url": "https://api.github.com/graphql",
           "body": {
-            "sha": "c2",
-            "force": false
+            "query": "query($owner: String!, $name: String!, $ref: String!) { repository(owner: $owner, name: $name) { id ref(qualifiedName: $ref) { target { oid } } } }",
+            "variables": {
+              "owner": "acme",
+              "name": "app",
+              "ref": "refs/heads/main"
+            }
+          }
+        },
+        {
+          "method": "POST",
+          "url": "https://api.github.com/graphql",
+          "body": {
+            "query": "mutation($input: UpdateRefsInput!) { updateRefs(input: $input) { clientMutationId } }",
+            "variables": {
+              "input": {
+                "repositoryId": "R_1",
+                "refUpdates": [
+                  {
+                    "name": "refs/heads/main",
+                    "beforeOid": "h1",
+                    "afterOid": "c2",
+                    "force": false
+                  }
+                ]
+              }
+            }
           }
         }
       ]

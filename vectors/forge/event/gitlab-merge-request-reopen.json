@@ -37,6 +37,20 @@
       "kind": "pull_request",
       "event": {
         "repository": "gitlabhq/gitlab-test",
+        "source": {
+          "id": 1,
+          "name": "gitlab-test",
+          "title": "Gitlab Test",
+          "path": "gitlabhq/gitlab-test",
+          "url": "http://example.com/gitlabhq/gitlab-test",
+          "visibility": null,
+          "topics": null,
+          "properties": null,
+          "archived": null,
+          "fork": null,
+          "template": null,
+          "language": null
+        },
         "action": "reopened",
         "said": "reopen",
         "before": null,

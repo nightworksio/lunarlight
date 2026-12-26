@@ -1,0 +1,395 @@
+// Files written on a GitHub branch from what the caller knows of its head: some of them, or its
+// whole tree.
+//
+// A caller that has read a branch at a commit knows every file there, so comparing each again by its
+// revision asks what is known. It names the commit instead, and the branch moves from that commit
+// alone: what stood at the head is what the caller knew, and a write made in between is refused
+// rather than lost.
+//
+// Both writes end in a mutation of GitHub's GraphQL API, which compares the head itself:
+// `createCommitOnBranch` by its `expectedHeadOid`, and `updateRefs` by a reference's `beforeOid`,
+// which the REST API's move of a reference does not.
+
+import { textOf } from '@nightworksio/lunarlight-bytes';
+import { base64 } from '@nightworksio/lunarlight-encoding';
+import {
+    Committed,
+    type Flow,
+    ForgeError,
+    type HttpRequest,
+    type HttpResponse,
+    type Repository,
+    type Send,
+    type Step,
+    run,
+} from '@nightworksio/lunarlight-forge';
+import { checked } from '@nightworksio/lunarlight-forge/family/answer';
+import {
+    type SentMembers,
+    blank,
+    fullSha,
+    githubAlone,
+    sealed,
+    segment,
+    send as post,
+} from '@nightworksio/lunarlight-forge/family/ask';
+import {
+    checkedPath,
+    moveFrom,
+    moveSettled,
+    moveUnsaid,
+    readStanding,
+    standing,
+    utf8,
+} from '@nightworksio/lunarlight-forge/family/files';
+import { members, root, text } from '@nightworksio/lunarlight-forge/family/read';
+
+import { type Left, landed, writes } from './commit.ts';
+import { answered } from './query.ts';
+
+/** The mode of a plain file, which a file GitHub's Git data API writes is. */
+const PLAIN = '100644';
+
+/**
+ * Files as a commit is to leave them, whatever each held before, with the commit's message: what
+ * {@link commitAt} and {@link replaceTree} write from a head the caller knows.
+ *
+ * Its JSON shows each file's content by its length alone.
+ */
+export class Files {
+    readonly #message: string;
+    readonly #files: readonly Left[];
+
+    private constructor(message: string, files: readonly Left[]) {
+        this.#message = message;
+        this.#files = files;
+    }
+
+    /** No files yet, to be committed with `message`. */
+    static new(message: string): Files {
+        return new Files(message, []);
+    }
+
+    /** The same files, and one at `path` that holds `content`, a text as UTF-8. */
+    hold(path: string, content: Uint8Array | string): Files {
+        // Bytes of its own, so what a caller changes in those it handed over is not written.
+        const held = typeof content === 'string' ? utf8(content) : content.slice();
+        return new Files(this.#message, [...this.#files, { path, content: held }]);
+    }
+
+    /** The same files, and none at `path`. */
+    remove(path: string): Files {
+        return new Files(this.#message, [...this.#files, { path, content: undefined }]);
+    }
+
+    /** The commit's message. */
+    message(): string {
+        return this.#message;
+    }
+
+    /** How many files it names. */
+    len(): number {
+        return this.#files.length;
+    }
+
+    /** Whether it names no file. */
+    isEmpty(): boolean {
+        return this.#files.length === 0;
+    }
+
+    /**
+     * Each file it names.
+     *
+     * @internal
+     */
+    left(): readonly Left[] {
+        return this.#files;
+    }
+
+    /** Its message, and each file by its path and its length, or that it is removed. */
+    toJSON(): { message: string; files: string[] } {
+        return {
+            message: this.#message,
+            files: this.#files.map(({ path, content }) =>
+                content === undefined
+                    ? `remove ${path}`
+                    : `hold ${path}, ${String(content.length)} bytes`,
+            ),
+        };
+    }
+}
+
+/**
+ * The flow that writes {@link Files} on a GitHub branch as one commit made on the head the caller
+ * names, in one request.
+ *
+ * It is not said to be repeatable: sent twice, it is refused the second time, as the branch is at
+ * the commit the first made.
+ */
+export class CommittingAt implements Flow<Committed> {
+    readonly #request: HttpRequest;
+
+    /** @internal */
+    constructor(request: HttpRequest) {
+        this.#request = request;
+    }
+
+    start(): HttpRequest {
+        return this.#request;
+    }
+
+    /**
+     * @throws {ForgeError} `conflict` where the branch is not at the head named, and `missing` where
+     *   the repository or the branch is not there; `declined` where GitHub refuses the commit for
+     *   another reason, such as a rule of the branch or a file to remove that is not there, saying
+     *   what GitHub said; `malformed` where it answers no commit and says nothing; and as a query of
+     *   the GraphQL API is refused. GitHub made no commit where it is one of the first three. Any
+     *   other answer, such as a gateway's `502`, may come after it made the commit and moved the
+     *   branch, as may none at all: the caller reads the branch to know
+     */
+    answer(response: HttpResponse): Step<Committed> {
+        return { act: 'done', found: landed(response.status, answered('github', response)) };
+    }
+
+    /** What the flow finds, its request sent by `send`, as `run` of the http package finds it. */
+    run(send: Send): Promise<Committed> {
+        return run(this, send);
+    }
+}
+
+/** A file of a tree: its path, what it holds, and that as a text where it is written as one. */
+interface Entry {
+    readonly path: string;
+    readonly content: Uint8Array;
+    readonly inline: string | undefined;
+}
+
+/**
+ * `content` as a text a tree is written with, where it is one: UTF-8 with no NUL, which not every
+ * reader of JSON keeps.
+ */
+function inlined(content: Uint8Array): string | undefined {
+    return content.includes(0) ? undefined : textOf(content);
+}
+
+/**
+ * Where a tree replaced stands: the repository read for its node id, the blob of the file of an
+ * index made, the tree made, the commit made, the branch moved on to a commit, or that move not said
+ * to be made and the branch read for what became of it.
+ */
+type Stage =
+    | { readonly at: 'read' | 'tree' | 'commit' }
+    | { readonly at: 'blob'; readonly index: number; readonly path: string }
+    | { readonly at: 'move'; readonly commit: string }
+    | { readonly at: 'unsaid'; readonly commit: string; readonly unsaid: ForgeError };
+
+/**
+ * The flow that replaces the whole tree of a GitHub branch in one commit made on the head the
+ * caller names: the repository read for its node id, a blob made of each file that is no text, the
+ * tree of every file, those that are text written in it, the commit on the head, and the branch
+ * moved on to it from that head alone.
+ *
+ * GitHub does not say by what error it refuses a move from a head the branch is not at, and an
+ * answer that is no refusal may come after the branch moved. So any answer that does not say the
+ * branch moved is followed by a read of the branch: at the commit it is moved, elsewhere another
+ * moved it, and at the head the answer's own error stands.
+ *
+ * Its requests that write are not said to be repeatable.
+ */
+export class Replacing implements Flow<Committed> {
+    readonly #repository: Repository;
+    readonly #branch: string;
+    readonly #head: string;
+    readonly #message: string;
+    readonly #entries: readonly Entry[];
+    /** The repository's node id, once it is read. */
+    #id = '';
+    /** The tree's entries as far as they are known, in the order of the files. */
+    #tree: SentMembers[] = [];
+    #stage: Stage = { at: 'read' };
+
+    /** @internal */
+    constructor(repository: Repository, branch: string, files: Files, head: string) {
+        this.#repository = repository;
+        this.#branch = branch;
+        this.#head = head;
+        this.#message = files.message();
+        this.#entries = files
+            .left()
+            .flatMap(({ path, content }) =>
+                content === undefined ? [] : [{ path, content, inline: inlined(content) }],
+            );
+    }
+
+    start(): HttpRequest {
+        this.#stage = { at: 'read' };
+        this.#tree = [];
+        return readStanding(this.#repository, this.#branch);
+    }
+
+    /**
+     * @throws {ForgeError} `conflict` where the branch is not at the head named, and `missing` where
+     *   the repository or the branch is not there; `declined` where GitHub refuses to move the
+     *   branch for another reason, such as a rule of it, saying what GitHub said; and as the forge
+     *   refuses a request, or answers what is not what it made.
+     *
+     *   The branch is moved by the last request that writes, so no error before it moved the
+     *   branch, and none that is `declined` did. Two things stay unknown after it. Another error
+     *   stands where the branch was read at the head, or was not read either: GitHub may answer
+     *   that read as the branch was before a move it has just made, so the caller reads the branch
+     *   again to know. And a `conflict` may be of a branch that was moved to the commit and then on
+     *   from it, where the commit is in the branch's history. Where nothing answers the request
+     *   that moves the branch, the flow is not asked to go on, and the caller reads the branch as
+     *   well
+     */
+    answer(response: HttpResponse): Step<Committed> {
+        const stage = this.#stage;
+        this.#stage = { at: 'read' };
+        switch (stage.at) {
+            case 'read':
+                this.#id = standing(response).id;
+                return this.#making(0);
+            case 'blob':
+                this.#tree.push(entry(stage.path, { sha: madeIn(response) }));
+                return this.#making(stage.index + 1);
+            case 'tree': {
+                this.#stage = { at: 'commit' };
+                const tree = madeIn(response);
+                const body = { message: this.#message, tree, parents: [this.#head] };
+                return { act: 'send', request: post(this.#repository, '/git/commits', body) };
+            }
+            case 'commit': {
+                const commit = madeIn(response);
+                this.#stage = { at: 'move', commit };
+                const request = moveFrom(
+                    this.#repository,
+                    this.#id,
+                    this.#branch,
+                    this.#head,
+                    commit,
+                );
+                return { act: 'send', request };
+            }
+            case 'move': {
+                const { commit } = stage;
+                const unsaid = moveUnsaid(response);
+                if (unsaid === undefined) {
+                    return { act: 'done', found: new Committed(commit) };
+                }
+                this.#stage = { at: 'unsaid', commit, unsaid };
+                return { act: 'send', request: readStanding(this.#repository, this.#branch) };
+            }
+            case 'unsaid': {
+                const commit = moveSettled(this.#head, stage.commit, stage.unsaid, response);
+                return { act: 'done', found: new Committed(commit) };
+            }
+        }
+    }
+
+    /** What the flow finds, its requests sent by `send`, as `run` of the http package finds it. */
+    run(send: Send): Promise<Committed> {
+        return run(this, send);
+    }
+
+    /**
+     * The blob of the first file from `from` on that is no text, or the tree where none is left,
+     * each text passed over an entry of it.
+     */
+    #making(from: number): Step<Committed> {
+        const repository = this.#repository;
+        for (const [past, { path, content, inline }] of this.#entries.slice(from).entries()) {
+            if (inline === undefined) {
+                this.#stage = { at: 'blob', index: from + past, path };
+                const blob = { content: base64(content), encoding: 'base64' };
+                return { act: 'send', request: sealed(repository, 'POST', '/git/blobs', blob) };
+            }
+            this.#tree.push(entry(path, { content: inline }));
+        }
+        this.#stage = { at: 'tree' };
+        const tree = { tree: this.#tree };
+        return { act: 'send', request: sealed(repository, 'POST', '/git/trees', tree) };
+    }
+}
+
+/** The entry of a tree at `path`, a plain file that holds what `held` says. */
+function entry(path: string, held: SentMembers): SentMembers {
+    return { path, mode: PLAIN, type: 'blob', ...held };
+}
+
+/** The sha of what `response` says GitHub's Git data API made. */
+function madeIn(response: HttpResponse): string {
+    return text(members(root(checked('github', response))), 'sha');
+}
+
+/**
+ * That `files` can be written on `branch` of `repository` from `head`.
+ *
+ * @throws {ForgeError} as {@link commitAt} says
+ */
+function checkedFiles(repository: Repository, branch: string, files: Files, head: string): void {
+    segment(branch);
+    if (!fullSha(head)) {
+        throw new ForgeError('bad_name');
+    }
+    if (files.isEmpty() || blank(files.message())) {
+        throw new ForgeError('empty');
+    }
+    const paths = new Set<string>();
+    for (const { path } of files.left()) {
+        if (paths.has(checkedPath(path))) {
+            throw new ForgeError('too_many');
+        }
+        paths.add(path);
+    }
+    githubAlone(repository.forge());
+}
+
+/**
+ * The flow that writes `files` on the GitHub branch `branch` as one commit made on `head`, the
+ * commit the caller read the branch at, in one request whatever the files: each file it holds is
+ * made or replaced, each it removes is gone, and every other stays as it is.
+ *
+ * No file is compared, as the caller knows what each held at `head`: the branch is moved from `head`
+ * alone, so a write made since is a `conflict` and not written over. A caller that does not know the
+ * head writes a `Change`, which names what it expects of each file.
+ *
+ * @throws {ForgeError} `bad_name` where `branch` names nothing, or `head` is not a commit's full sha
+ *   in lower case; `bad_path` where a path is not a file's; `empty` where the message is blank or no
+ *   file is named; `too_many` where one is named twice; and `unsupported` on GitLab and Forgejo,
+ *   neither of whose APIs compares a branch's head before it writes
+ */
+export function commitAt(
+    repository: Repository,
+    branch: string,
+    files: Files,
+    head: string,
+): CommittingAt {
+    checkedFiles(repository, branch, files, head);
+    return new CommittingAt(writes(repository, branch, files.message(), head, files.left()));
+}
+
+/**
+ * The flow that replaces the whole tree of the GitHub branch `branch` with `files` in one commit
+ * made on `head`, the commit the caller read the branch at: every file the branch held that `files`
+ * does not hold is gone, and each it holds is a plain file.
+ *
+ * The files that are text go in one request together, and each other is a request of its own. As
+ * {@link commitAt}, it compares no file and moves the branch from `head` alone, so a write made
+ * since is a `conflict` and not written over. The commit is made where the tree is the one the head
+ * holds too.
+ *
+ * @throws {ForgeError} as {@link commitAt} refuses, and `empty` where `files` holds none, as GitHub
+ *   makes no empty tree
+ */
+export function replaceTree(
+    repository: Repository,
+    branch: string,
+    files: Files,
+    head: string,
+): Replacing {
+    checkedFiles(repository, branch, files, head);
+    if (files.left().every(({ content }) => content === undefined)) {
+        throw new ForgeError('empty');
+    }
+    return new Replacing(repository, branch, files, head);
+}

@@ -27,6 +27,7 @@
         "slug": null,
         "client_id": null,
         "account": null,
+        "enterprise": null,
         "target": "Enterprise",
         "selection": null,
         "permissions": {},

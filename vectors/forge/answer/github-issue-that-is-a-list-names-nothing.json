@@ -1,0 +1,17 @@
+{
+  "component": "forge",
+  "case": "answer/github-issue-that-is-a-list-names-nothing",
+  "input": {
+    "forge": "github",
+    "call": {
+      "issue": 7
+    },
+    "status": 200,
+    "headers": [],
+    "body": "[\"octocat\"]"
+  },
+  "expect": {
+    "error": "malformed",
+    "detail": "none"
+  }
+}
