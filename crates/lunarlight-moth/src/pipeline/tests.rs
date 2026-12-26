@@ -1,3 +1,4 @@
+use http::HeaderName;
 use http::header::{ALLOW, WWW_AUTHENTICATE};
 
 use super::*;
@@ -241,6 +242,115 @@ fn an_answer_logged_at_a_server_error_is_an_error() {
     assert_eq!(level(StatusCode::OK), Level::Info);
 }
 
+/// A page of `status` that names an `Allow`, a `Retry-After` and a
+/// challenge of its own, each twice, and a header no refusal has.
+fn page(status: StatusCode) -> Option<Response> {
+    let mut page = http::Response::builder()
+        .status(status)
+        .header("x-page", "own");
+    for name in [ALLOW, RETRY_AFTER, WWW_AUTHENTICATE] {
+        page = page.header(name.clone(), "9").header(name, "10");
+    }
+    page.body(b"a page".to_vec()).ok()
+}
+
+/// Each value of the header `name` of `response`, in order.
+fn values(response: &Response, name: HeaderName) -> Vec<&HeaderValue> {
+    response.headers().get_all(name).iter().collect()
+}
+
+#[test]
+fn a_refusal_the_application_writes_is_sent_as_written_and_logged_as_refused() {
+    let (lines, sink) = kept();
+    let mut pipeline = Pipeline::new();
+    pipeline.logs = Arc::new(Logs::new().to(sink));
+    pipeline.writer = Some(Box::new(|refusal: &Refusal| {
+        matches!(refusal, Refusal::MethodNotAllowed { .. })
+            .then(|| page(StatusCode::IM_A_TEAPOT))
+            .flatten()
+    }));
+    let refusal = || Refusal::MethodNotAllowed {
+        allowed: vec![Method::GET],
+    };
+    let response = finished(&pipeline, refusal(), &Method::PUT, Some("r-1"));
+    assert_eq!(response.status(), StatusCode::IM_A_TEAPOT);
+    assert_eq!(response.body(), b"a page");
+    assert_eq!(response.headers()["x-page"], "own");
+    assert_eq!(response.headers()["x-request-id"], "r-1");
+    assert_eq!(values(&response, ALLOW), ["GET"]);
+    // A refusal that has no such header leaves the application's.
+    assert_eq!(values(&response, RETRY_AFTER), ["9", "10"]);
+    let texts: Vec<String> = lines
+        .lock()
+        .unwrap()
+        .iter()
+        .map(ToString::to_string)
+        .collect();
+    assert_eq!(
+        texts,
+        [
+            "info r-1 PUT /notes/{id} answered 418".to_owned(),
+            format!("info r-1 refused as method_not_allowed: {}", refusal()),
+        ]
+    );
+    let head = finished(&pipeline, refusal(), &Method::HEAD, None);
+    assert_eq!(head.status(), StatusCode::IM_A_TEAPOT);
+    assert_eq!(head.body(), b"");
+    let unwritten = finished(&pipeline, Refusal::Text, &Method::PUT, None);
+    assert_eq!(unwritten.body(), document::blank(&Refusal::Text).as_bytes());
+}
+
+#[test]
+fn a_refusal_is_written_by_the_application_with_problems_out_too() {
+    let mut pipeline = Pipeline::new();
+    pipeline.take_out(Stage::Problems);
+    pipeline.writer = Some(Box::new(|refusal: &Refusal| page(refusal.status())));
+    let response = finished(&pipeline, Refusal::Text, &Method::PUT, None);
+    assert_eq!(response.status(), StatusCode::BAD_REQUEST);
+    assert_eq!(response.body(), b"a page");
+}
+
+#[test]
+fn each_challenge_of_a_feature_crate_s_refusal_takes_the_place_of_the_page_s() {
+    let mut pipeline = Pipeline::new();
+    pipeline.writer = Some(Box::new(|refusal: &Refusal| page(refusal.status())));
+    let refused = crate::FeatureRefusal::new("no pass", "no_pass", StatusCode::UNAUTHORIZED)
+        .header(WWW_AUTHENTICATE, HeaderValue::from_static("Pass"))
+        .header(WWW_AUTHENTICATE, HeaderValue::from_static("Basic"));
+    let response = finished(&pipeline, Refusal::from(refused), &Method::GET, None);
+    assert_eq!(values(&response, WWW_AUTHENTICATE), ["Pass", "Basic"]);
+    assert_eq!(response.headers()["x-page"], "own");
+    assert_eq!(response.body(), b"a page");
+}
+
+#[cfg(feature = "limit")]
+#[test]
+fn the_wait_of_a_rate_limit_takes_the_place_of_the_page_s() {
+    let mut pipeline = Pipeline::new();
+    pipeline.writer = Some(Box::new(|refusal: &Refusal| page(refusal.status())));
+    let limited = Refusal::RateLimited {
+        limit: None,
+        wait: Some(std::time::Duration::from_secs(3)),
+    };
+    let response = finished(&pipeline, limited, &Method::GET, None);
+    assert_eq!(values(&response, RETRY_AFTER), ["3"]);
+}
+
+#[test]
+fn a_fault_of_the_application_s_is_logged_as_an_error_whatever_its_page_says() {
+    let (lines, sink) = kept();
+    let mut pipeline = Pipeline::new();
+    pipeline.logs = Arc::new(Logs::new().to(sink));
+    pipeline.writer = Some(Box::new(|_: &Refusal| page(StatusCode::OK)));
+    let refusal = Refusal::Unnamed {
+        name: "id".to_owned(),
+    };
+    let response = finished(&pipeline, refusal, &Method::GET, None);
+    assert_eq!(response.status(), StatusCode::OK);
+    let levels: Vec<Level> = lines.lock().unwrap().iter().map(Line::level).collect();
+    assert_eq!(levels, [Level::Info, Level::Error]);
+}
+
 #[cfg(feature = "problem")]
 mod problems {
     use std::time::Duration;
@@ -346,6 +456,53 @@ mod problems {
         assert_eq!(
             response.body(),
             unpassed().explain(GONE).document().as_bytes()
+        );
+    }
+
+    #[test]
+    fn a_refusal_the_application_writes_is_asked_no_code() {
+        let mut pipeline = Pipeline::new();
+        pipeline.explainer = Some(Arc::new(|refusal: &Refusal| {
+            Some(refusal.explain(GONE).answer())
+        }));
+        pipeline.writer = Some(Box::new(|refusal: &Refusal| {
+            matches!(refusal, Refusal::Text)
+                .then(|| page(StatusCode::OK))
+                .flatten()
+        }));
+        let written = finished(&pipeline, Refusal::Text, &Method::PUT, None);
+        assert_eq!(written.body(), b"a page");
+        let explained = finished(&pipeline, Refusal::Query, &Method::PUT, None);
+        assert_eq!(
+            explained.body(),
+            Refusal::Query.explain(GONE).document().as_bytes()
+        );
+    }
+
+    #[test]
+    fn a_refusal_answered_under_a_code_is_logged_by_its_kind_and_by_its_code() {
+        let (lines, sink) = kept();
+        let mut pipeline = Pipeline::new();
+        pipeline.logs = Arc::new(Logs::new().to(sink));
+        pipeline.explainer = Some(Arc::new(|refusal: &Refusal| {
+            Some(refusal.explain(GONE).answer())
+        }));
+        let response = finished(&pipeline, Refusal::Unwritten, &Method::GET, None);
+        assert_eq!(response.status(), StatusCode::NOT_FOUND);
+        let texts: Vec<String> = lines
+            .lock()
+            .unwrap()
+            .iter()
+            .map(ToString::to_string)
+            .collect();
+        let said = Refusal::Unwritten;
+        assert_eq!(
+            texts,
+            [
+                "info GET /notes/{id} answered 404".to_owned(),
+                format!("error refused as unwritten: {said}"),
+                format!("info ACME-3: The application's answer could not be written. ({said})"),
+            ]
         );
     }
 }
