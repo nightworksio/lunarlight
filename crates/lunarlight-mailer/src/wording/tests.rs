@@ -29,7 +29,20 @@ fn telling_taken() -> Template {
 fn wording() -> Wording {
     let wording = Wording::new().verify(VERIFY_AT, verifying()).unwrap();
     let wording = wording.reset(RESET_AT, resetting()).unwrap();
-    wording.taken(telling_taken()).unwrap()
+    let wording = wording.taken(telling_taken()).unwrap();
+    changes(wording).unwrap()
+}
+
+/// `wording`, saying what is told of a change to an account as well: each
+/// by its own kind.
+fn changes(wording: Wording) -> Result<Wording, MailError> {
+    let said = |kind: &str| Template::new(kind, &format!("Was it you? {kind}"));
+    wording
+        .factor_on(said("factor_on"))?
+        .factor_off(said("factor_off"))?
+        .recovery_codes(said("recovery_codes"))?
+        .recovery_used(said("recovery_used"))?
+        .access_key(Template::new("access_key", "{name}: was it you?").html("<b>{name}</b>"))
 }
 
 /// What every notice is written from.
@@ -74,12 +87,61 @@ fn an_address_that_is_taken_is_told_so_and_sent_no_link() {
 }
 
 #[test]
+fn a_change_to_an_account_is_told_in_the_words_of_its_kind() {
+    let worded = worded();
+    for kind in ["factor_on", "factor_off", "recovery_codes", "recovery_used"] {
+        let mail = worded.plain(kind, ADA).unwrap();
+        assert_eq!(mail.subject, kind);
+        assert_eq!(mail.text, format!("Was it you? {kind}"));
+        let named = worded.named(kind, ADA, "a key");
+        assert_eq!(named, Err(MailError::unworded(kind)));
+    }
+    let mail = worded.named("access_key", ADA, "R&D <build>").unwrap();
+    assert_eq!(mail.subject, "access_key");
+    assert_eq!(mail.text, "R&D <build>: was it you?");
+    let html = "<b>R&amp;D &lt;build&gt;</b>".to_owned();
+    assert_eq!(mail.html, Some(html));
+    let unnamed = worded.plain("access_key", ADA);
+    assert_eq!(unnamed, Err(MailError::unworded("access_key")));
+}
+
+#[test]
+fn an_application_that_has_none_of_a_kind_says_so_and_words_the_rest() {
+    let passwords = wording().whole().unwrap();
+    let none = Wording::new()
+        .without_passwords()
+        .without_second_factor()
+        .without_access_keys();
+    let none = none.whole().unwrap();
+    assert_ne!(none, passwords);
+    for kind in ["taken", "factor_off"] {
+        assert_eq!(none.plain(kind, ADA), Err(MailError::unworded(kind)));
+    }
+    let left = [
+        (Wording::new().without_passwords(), "factor_on"),
+        (
+            Wording::new().without_passwords().without_second_factor(),
+            "access_key",
+        ),
+        (
+            Wording::new().without_second_factor().without_access_keys(),
+            "verify",
+        ),
+    ];
+    for (wording, missing) in left {
+        let refused = wording.whole().unwrap_err();
+        assert_eq!(refused, MailError::unworded(missing));
+    }
+}
+
+#[test]
 fn a_notice_to_no_mailbox_is_refused_whatever_it_says() {
     let to = "ada@example.test\r\nBcc: eve@example.test";
     for refused in [
         worded().linked("verify", to, TOKEN),
         worded().linked("reset", to, TOKEN),
         worded().plain("taken", to),
+        worded().named("access_key", to, "a key"),
     ] {
         assert_eq!(refused.unwrap_err().reason(), MailErrorKind::BadMail);
     }
@@ -125,6 +187,14 @@ fn a_wording_that_leaves_a_notice_out_is_not_whole() {
         (verify(), "reset"),
         (verify().taken(telling_taken()).unwrap(), "reset"),
         (verify().reset(RESET_AT, resetting()).unwrap(), "taken"),
+        (
+            verify()
+                .reset(RESET_AT, resetting())
+                .unwrap()
+                .taken(telling_taken())
+                .unwrap(),
+            "factor_on",
+        ),
     ];
     for (wording, missing) in all_but {
         let refused = wording.whole().unwrap_err();
@@ -172,8 +242,13 @@ fn a_link_needs_a_place_in_each_part_and_a_mail_with_no_link_has_none() {
         assert_eq!(refused.unwrap_err().reason(), MailErrorKind::Unmarked);
     }
     for template in [verifying(), Template::new("s", "t").html("{link}")] {
-        let refused = Wording::new().taken(template).unwrap_err();
-        assert_eq!(refused.reason(), MailErrorKind::Marked);
+        for refused in [
+            Wording::new().taken(template.clone()),
+            Wording::new().factor_on(template.clone()),
+            Wording::new().access_key(template),
+        ] {
+            assert_eq!(refused.unwrap_err().reason(), MailErrorKind::Marked);
+        }
     }
     // The callback is judged first: a wording is not read for an
     // address no link is written at.

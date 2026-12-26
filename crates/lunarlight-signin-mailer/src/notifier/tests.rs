@@ -64,6 +64,8 @@ fn wording() -> Wording {
         .and_then(|some| some.reset("https://notes.example/r", Template::new("R", "{link}")))
         .and_then(|some| some.taken(Template::new("T", "It is yours.")))
         .unwrap()
+        .without_second_factor()
+        .without_access_keys()
 }
 
 /// What sends every notice, into a transport that keeps each.

@@ -123,3 +123,17 @@ fn an_address_that_is_none_is_refused_by_either() {
     let plain = Template::new("s", "t").mail("ada\r\nBcc: eve@example.test");
     assert_eq!(plain.unwrap_err().reason(), MailErrorKind::BadMail);
 }
+
+#[test]
+fn a_name_is_written_where_its_mark_stands_and_escaped_in_the_html() {
+    let template = Template::new("{name}", "{name} was made: {name}.").html("<b>{name}</b>");
+    let mail = template.named(ADA, "a<b").unwrap();
+    assert_eq!(mail.subject, "{name}", "a subject is sent as it is");
+    assert_eq!(mail.text, "a<b was made: a<b.");
+    assert_eq!(mail.html.as_deref(), Some("<b>a&lt;b</b>"));
+    // What a person called something is no wording: a mark in it stands.
+    let marked = Template::new("s", "{name}").named(ADA, "{link}").unwrap();
+    assert_eq!(marked.text, "{link}");
+    let linked = both().named(ADA, "a key").unwrap_err();
+    assert_eq!(linked.reason(), MailErrorKind::Marked);
+}

@@ -70,10 +70,11 @@
 //!   provider asked for, and whether the mail may have arrived all the
 //!   same. [`MailError::failure`] answers it as a queue's handler and a
 //!   workflow's step answer a try.
-//! - [`Wording`]: what each notice of a password's work says, a link's
-//!   addressed at the application's own callback, and [`Worded`], one that
-//!   leaves none out, which writes each as a [`Mail`]. A notice with no
-//!   wording is refused as the program starts, and never as it is sent.
+//! - [`Wording`]: what each notice of a sign-in says, a link's addressed at
+//!   the application's own callback, and [`Worded`], one that leaves none
+//!   out, which writes each as a [`Mail`]. A notice with no wording is
+//!   refused as the program starts, and never as it is sent; a program that
+//!   has no passwords, no second factor or no access keys says so.
 //!
 //! # What a mail may hold
 //!
@@ -154,6 +155,6 @@ pub use mail::{MOST_MESSAGE_BYTES, Mail};
 pub use mailer::Mailer;
 pub use settings::{AnyTransport, Ways};
 pub use smtp::{OverSmtp, SMTP, Smtp};
-pub use template::{LINK_MARK, Template};
+pub use template::{LINK_MARK, NAME_MARK, Template};
 pub use transport::{Carried, DynTransport, Outgoing, Transport};
 pub use wording::{TOKEN_PARAMETER, Worded, Wording};

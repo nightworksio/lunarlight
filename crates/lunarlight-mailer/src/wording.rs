@@ -1,7 +1,9 @@
-//! What the notices of a password's work say, in an application's own words:
-//! the mail that verifies an address, the one that resets a password, and
-//! the one that says an address is taken, each written from a template that
-//! was judged as the application started.
+//! What the notices of a sign-in say, in an application's own words: the
+//! mail that verifies an address, the one that resets a password, and those
+//! that tell a person what was changed of their account, each written from a
+//! template that was judged as the application started.
+
+use std::collections::{BTreeMap, BTreeSet};
 
 use lunarlight_http::{Base, Plain};
 use lunarlight_secret::Secret;
@@ -21,6 +23,30 @@ const RESET: &str = "reset";
 
 /// The kind of the notice that tells an address's holder it is taken.
 const TAKEN: &str = "taken";
+
+/// The kind of the notice that a second factor was turned on.
+const FACTOR_ON: &str = "factor_on";
+
+/// The kind of the notice that a second factor was turned off.
+const FACTOR_OFF: &str = "factor_off";
+
+/// The kind of the notice that new recovery codes were made.
+const RECOVERY_CODES: &str = "recovery_codes";
+
+/// The kind of the notice that a recovery code signed somebody in.
+const RECOVERY_USED: &str = "recovery_used";
+
+/// The kind of the notice that an access key was made.
+const ACCESS_KEY: &str = "access_key";
+
+/// The notices of a password's work.
+const PASSWORDS: [&str; 3] = [VERIFY, RESET, TAKEN];
+
+/// The notices of a second factor.
+const SECOND_FACTOR: [&str; 4] = [FACTOR_ON, FACTOR_OFF, RECOVERY_CODES, RECOVERY_USED];
+
+/// The notices of access keys.
+const ACCESS_KEYS: [&str; 1] = [ACCESS_KEY];
 
 /// A wording that carries a link, and the address of the application's
 /// own route the link leads to.
@@ -60,10 +86,29 @@ impl Linked {
     }
 }
 
-/// What each notice of a password's work says, in the application's
-/// words: the mail that verifies an address, the one that resets a
-/// password, and the one that tells an address's holder that somebody
-/// asked for an account by it.
+/// How one notice is worded.
+#[derive(Debug, Clone, PartialEq, Eq)]
+enum Words {
+    /// With a link.
+    Linked(Linked),
+    /// As it is written.
+    Plain(Template),
+    /// With the name of the thing it is about.
+    Named(Template),
+}
+
+/// What each notice of a sign-in says, in the application's words: of a
+/// password's work, the mail that verifies an address, the one that resets
+/// a password, and the one that tells an address's holder that somebody
+/// asked for an account by it; and what tells a person that their second
+/// factor was changed or their recovery code used, or that an access key
+/// was made for them.
+///
+/// The last are for whoever did not do it, who learns of it by nothing
+/// else. So a wording that says nothing of them is not whole: an
+/// application that has no second factor or no access keys says so, with
+/// [`without_second_factor`](Self::without_second_factor) and
+/// [`without_access_keys`](Self::without_access_keys).
 ///
 /// A link's wording is given with the address of the application's own
 /// route that takes its token, of `https`, or of `http` at this machine:
@@ -78,19 +123,22 @@ impl Linked {
 ///     .html("<p><a href=\"{link}\">Verify your address</a></p>");
 /// let reset = Template::new("Set a new password", "Open {link} to set one.");
 /// let taken = Template::new("Somebody asked", "An account was asked for by your address.");
+/// let key = Template::new("A new access key", "The key \"{name}\" was made. Was it you?");
 ///
 /// let wording = Wording::new()
 ///     .verify("https://notes.example/verify", verify)?
 ///     .reset("https://notes.example/reset", reset)?
-///     .taken(taken)?;
-/// assert_ne!(wording, Wording::new());
+///     .taken(taken)?
+///     .access_key(key)?
+///     .without_second_factor();
+/// assert!(wording.whole().is_ok());
 /// # Ok::<(), lunarlight_mailer::MailError>(())
 /// ```
 #[derive(Debug, Clone, Default, PartialEq, Eq)]
 pub struct Wording {
-    verify: Option<Linked>,
-    reset: Option<Linked>,
-    taken: Option<Template>,
+    words: BTreeMap<&'static str, Words>,
+    /// The notices the application says it has none of.
+    without: BTreeSet<&'static str>,
 }
 
 impl Wording {
@@ -110,10 +158,8 @@ impl Wording {
     /// fragment; and [`MailErrorKind::Unmarked`] where a part of
     /// `template` has no place for the link.
     pub fn verify(self, callback: &str, template: Template) -> Result<Self, MailError> {
-        Ok(Self {
-            verify: Some(Linked::new(callback, template)?),
-            ..self
-        })
+        let linked = Linked::new(callback, template)?;
+        Ok(self.saying(VERIFY, Words::Linked(linked)))
     }
 
     /// The same, the link that sets a new password worded as `template`
@@ -123,10 +169,8 @@ impl Wording {
     ///
     /// As [`verify`](Self::verify) says.
     pub fn reset(self, callback: &str, template: Template) -> Result<Self, MailError> {
-        Ok(Self {
-            reset: Some(Linked::new(callback, template)?),
-            ..self
-        })
+        let linked = Linked::new(callback, template)?;
+        Ok(self.saying(RESET, Words::Linked(linked)))
     }
 
     /// The same, the mail that tells the holder of an address that
@@ -137,49 +181,138 @@ impl Wording {
     /// [`MailErrorKind::Marked`] where a part of `template` has a place
     /// for a link: this mail carries none.
     pub fn taken(self, template: Template) -> Result<Self, MailError> {
-        if !template.plain() {
-            return Err(MailError::new(MailErrorKind::Marked));
-        }
-        Ok(Self {
-            taken: Some(template),
-            ..self
-        })
+        self.plain(TAKEN, template)
+    }
+
+    /// The same, the mail that tells a person that an authenticator app
+    /// was made their second factor worded as `template`.
+    ///
+    /// # Errors
+    ///
+    /// As [`taken`](Self::taken) says.
+    pub fn factor_on(self, template: Template) -> Result<Self, MailError> {
+        self.plain(FACTOR_ON, template)
+    }
+
+    /// The same, the mail that tells a person that their second factor
+    /// was turned off worded as `template`.
+    ///
+    /// # Errors
+    ///
+    /// As [`taken`](Self::taken) says.
+    pub fn factor_off(self, template: Template) -> Result<Self, MailError> {
+        self.plain(FACTOR_OFF, template)
+    }
+
+    /// The same, the mail that tells a person that new recovery codes
+    /// were made, in place of those they had, worded as `template`.
+    ///
+    /// # Errors
+    ///
+    /// As [`taken`](Self::taken) says.
+    pub fn recovery_codes(self, template: Template) -> Result<Self, MailError> {
+        self.plain(RECOVERY_CODES, template)
+    }
+
+    /// The same, the mail that tells a person that a recovery code of
+    /// theirs signed somebody in worded as `template`.
+    ///
+    /// # Errors
+    ///
+    /// As [`taken`](Self::taken) says.
+    pub fn recovery_used(self, template: Template) -> Result<Self, MailError> {
+        self.plain(RECOVERY_USED, template)
+    }
+
+    /// The same, the mail that tells a person that an access key was made
+    /// for their account worded as `template`: the key's name is written
+    /// where [`NAME_MARK`](crate::NAME_MARK) stands, escaped in the HTML
+    /// part.
+    ///
+    /// # Errors
+    ///
+    /// As [`taken`](Self::taken) says.
+    pub fn access_key(self, template: Template) -> Result<Self, MailError> {
+        let template = unlinked(template)?;
+        Ok(self.saying(ACCESS_KEY, Words::Named(template)))
+    }
+
+    /// The same, for an application where nobody has a password, which
+    /// sends none of `verify`, `reset` and `taken`.
+    #[must_use]
+    pub fn without_passwords(self) -> Self {
+        self.lacking(&PASSWORDS)
+    }
+
+    /// The same, for an application where nobody has a second factor.
+    #[must_use]
+    pub fn without_second_factor(self) -> Self {
+        self.lacking(&SECOND_FACTOR)
+    }
+
+    /// The same, for an application where nobody makes access keys.
+    #[must_use]
+    pub fn without_access_keys(self) -> Self {
+        self.lacking(&ACCESS_KEYS)
     }
 
     /// The same as what every notice is written from.
     ///
     /// # Errors
     ///
-    /// [`MailErrorKind::Unworded`] where a notice is left out, with the
-    /// [notice](MailError::notice) it is: `verify`, `reset` or `taken`. A
-    /// notice with no wording is refused here, as the application starts,
+    /// [`MailErrorKind::Unworded`] where a notice has no words and the
+    /// application did not say that it has none of its kind, with the
+    /// [notice](MailError::notice) it is, such as `verify` or `factor_off`.
+    /// A notice with no wording is refused here, as the application starts,
     /// and never as it is sent.
     pub fn whole(self) -> Result<Worded, MailError> {
-        let Self {
-            verify,
-            reset,
-            taken,
-        } = self;
-        Ok(Worded {
-            verify: verify.ok_or(MailError::unworded(VERIFY))?,
-            reset: reset.ok_or(MailError::unworded(RESET))?,
-            taken: taken.ok_or(MailError::unworded(TAKEN))?,
-        })
+        let kinds = PASSWORDS.iter().chain(&SECOND_FACTOR).chain(&ACCESS_KEYS);
+        for kind in kinds.copied() {
+            if !self.words.contains_key(kind) && !self.without.contains(kind) {
+                return Err(MailError::unworded(kind));
+            }
+        }
+        Ok(Worded(self.words))
+    }
+
+    /// The same, the notice `kind` worded as `words`.
+    fn saying(mut self, kind: &'static str, words: Words) -> Self {
+        self.words.insert(kind, words);
+        self
+    }
+
+    /// The same, the notice `kind`, which carries no link, worded as
+    /// `template`.
+    fn plain(self, kind: &'static str, template: Template) -> Result<Self, MailError> {
+        let template = unlinked(template)?;
+        Ok(self.saying(kind, Words::Plain(template)))
+    }
+
+    /// The same, for an application that has none of `kinds`.
+    fn lacking(mut self, kinds: &[&'static str]) -> Self {
+        self.without.extend(kinds);
+        self
     }
 }
 
-/// A [`Wording`] that says every notice, as [`Wording::whole`] answers it:
-/// what a sender of an application's notices writes each mail from.
+/// `template`, where it has no place for a link.
+fn unlinked(template: Template) -> Result<Template, MailError> {
+    if template.plain() {
+        Ok(template)
+    } else {
+        Err(MailError::new(MailErrorKind::Marked))
+    }
+}
+
+/// A [`Wording`] that says every notice its application sends, as
+/// [`Wording::whole`] answers it: what a sender of an application's notices
+/// writes each mail from.
 ///
-/// It is asked by a notice's word, `verify`, `reset` or `taken`, which is
-/// the name a sign-in calls it by, so that one it has no wording for is
+/// It is asked by a notice's word, such as `verify` or `factor_off`, which
+/// is the name a sign-in calls it by, so that one it has no wording for is
 /// refused by that name.
 #[derive(Debug, Clone, PartialEq, Eq)]
-pub struct Worded {
-    verify: Linked,
-    reset: Linked,
-    taken: Template,
-}
+pub struct Worded(BTreeMap<&'static str, Words>);
 
 impl Worded {
     /// The mail to `to` of the notice `kind`, `verify` or `reset`, whose
@@ -188,28 +321,41 @@ impl Worded {
     ///
     /// # Errors
     ///
-    /// [`MailErrorKind::Unworded`] where `kind` is no notice with a link,
-    /// and [`MailErrorKind::BadMail`] where `to` is no mailbox.
+    /// [`MailErrorKind::Unworded`] where no notice `kind` with a link is
+    /// worded, and [`MailErrorKind::BadMail`] where `to` is no mailbox.
     pub fn linked(&self, kind: &'static str, to: &str, token: &str) -> Result<Mail, MailError> {
-        match kind {
-            VERIFY => self.verify.mail(to, token),
-            RESET => self.reset.mail(to, token),
+        match self.0.get(kind) {
+            Some(Words::Linked(linked)) => linked.mail(to, token),
             _ => Err(MailError::unworded(kind)),
         }
     }
 
-    /// The mail to `to` of the notice `kind`, `taken`, which carries no
-    /// link.
+    /// The mail to `to` of the notice `kind`, which carries nothing but its
+    /// words, such as `taken`.
     ///
     /// # Errors
     ///
-    /// [`MailErrorKind::Unworded`] where `kind` is any other, and
+    /// [`MailErrorKind::Unworded`] where no such notice is worded, and
     /// [`MailErrorKind::BadMail`] where `to` is no mailbox.
     pub fn plain(&self, kind: &'static str, to: &str) -> Result<Mail, MailError> {
-        if kind != TAKEN {
-            return Err(MailError::unworded(kind));
+        match self.0.get(kind) {
+            Some(Words::Plain(template)) => template.mail(to),
+            _ => Err(MailError::unworded(kind)),
         }
-        self.taken.mail(to)
+    }
+
+    /// The mail to `to` of the notice `kind`, `access_key`, which is about
+    /// what the person called `name`.
+    ///
+    /// # Errors
+    ///
+    /// [`MailErrorKind::Unworded`] where no such notice is worded, and
+    /// [`MailErrorKind::BadMail`] where `to` is no mailbox.
+    pub fn named(&self, kind: &'static str, to: &str, name: &str) -> Result<Mail, MailError> {
+        match self.0.get(kind) {
+            Some(Words::Named(template)) => template.named(to, name),
+            _ => Err(MailError::unworded(kind)),
+        }
     }
 }
 

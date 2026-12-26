@@ -1,5 +1,5 @@
 //! What a mail says, written once as the application starts, with a mark
-//! where a link goes.
+//! where a link or a name goes.
 
 use lunarlight_secret::Secret;
 use lunarlight_xml::HtmlEscape;
@@ -9,6 +9,10 @@ use crate::mail::Mail;
 
 /// Where the link goes in a wording's text and in its HTML part.
 pub const LINK_MARK: &str = "{link}";
+
+/// Where the name of what a mail is about goes, in the text and in the HTML
+/// part of a wording that is given one.
+pub const NAME_MARK: &str = "{name}";
 
 /// What a mail says: its subject, its text and, where it has one, its
 /// HTML part, each of the two with [`LINK_MARK`] where a link goes, in a
@@ -98,6 +102,24 @@ impl Template {
             return Err(MailError::new(MailErrorKind::Marked));
         }
         self.written(to, &self.text, self.html.as_deref())
+    }
+
+    /// The mail to `to` that says it with `name` wherever [`NAME_MARK`]
+    /// stands: as it is in the text, and escaped in the HTML part. A part
+    /// that has no place for it says nothing of the name.
+    ///
+    /// # Errors
+    ///
+    /// As [`mail`](Self::mail) says.
+    pub fn named(&self, to: &str, name: &str) -> Result<Mail, MailError> {
+        if !self.plain() {
+            return Err(MailError::new(MailErrorKind::Marked));
+        }
+        let escaped = HtmlEscape::new().escape(name);
+        let text = self.text.replace(NAME_MARK, name);
+        let html = self.html.as_ref();
+        let html = html.map(|html| html.replace(NAME_MARK, &escaped));
+        self.written(to, &text, html.as_deref())
     }
 
     /// The mail to `to` of its subject, saying `text` and `html`.
