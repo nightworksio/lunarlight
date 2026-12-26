@@ -155,6 +155,15 @@ What is here:
 - A guard for an API that listens on this machine: a request's `Host`
   and `Origin` held to the names it answers to at its port, so a page
   that rebinds a name to it is refused (`local`).
+- The security headers of an answer, `SecurityHeaders`: a
+  Content-Security-Policy written from typed parts (`csp`), with a
+  `Nonce` for one answer, `Strict-Transport-Security` over
+  TLS alone, `nosniff`, a `Referrer` policy and who may frame a page,
+  each on until it is left out by its name.
+- What a limit allows and what a client has left of one, written in the
+  fields of the IETF draft that `quota::DRAFT` names (`quota`).
+- A `Retirement`: a route's `Deprecation`, its `Sunset`, and the links
+  to what follows it and to where the change is explained.
 - A `Flow`, a conversation with a service of several requests held as
   values, which `run` sends through any client and a caller may
   drive by hand.

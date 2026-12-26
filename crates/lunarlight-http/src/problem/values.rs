@@ -18,6 +18,7 @@ use crate::headers::HeaderError;
 use crate::idempotency::IdempotencyKeyError;
 use crate::jar::JarError;
 use crate::percent::PercentError;
+use crate::retirement::RetirementError;
 use crate::structured::StructuredError;
 use crate::target::TargetError;
 use crate::template::{FillError, TemplateError};
@@ -253,6 +254,20 @@ impl Explain for FillError {
             "No request is made to it.",
             "Give each of the template's parameters one value that is neither empty, `.` nor \
              `..`, and a base without a query or a fragment.",
+        )
+        .with_detail(&self.to_string())
+    }
+}
+
+/// What is said of a route is the application's own to write.
+impl Explain for RetirementError {
+    fn explain(&self, code: Code) -> Problem {
+        Problem::new(
+            code,
+            "A route's retirement could not be said.",
+            "No answer of the route says that it is going.",
+            "Give each moment as an RFC 3339 timestamp, the one it goes no earlier than the \
+             one it is deprecated, and each target as a URL or a path.",
         )
         .with_detail(&self.to_string())
     }

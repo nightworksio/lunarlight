@@ -9,6 +9,7 @@ use serde_json::{Value, json};
 
 use crate::base::{self, AuthorityError, Fault as BaseFault};
 use crate::cookie::{self, CookieKind, SameSite};
+use crate::csp::Directive;
 use crate::host::{self, Fault as HostFault};
 use crate::jar::{self, JarKind, Scope};
 use crate::link::{self, LinkError};
@@ -16,13 +17,15 @@ use crate::local::NotHereKind;
 use crate::multipart::{self, MultipartKind};
 use crate::percent::PercentKind;
 use crate::proxy::Forwarding;
+use crate::quota;
 use crate::range::{self, ByteRangeKind, PartKind};
+use crate::security::{self, Referrer, SecurityPart};
 use crate::structured::{self, StructuredError};
 use crate::template::{self, FillError, TemplateError};
 use crate::{
     CallKind, CredentialKind, FormKind, HeaderKind, IdempotencyKeyKind, Method, NextPageError,
-    Refusal, Request, SessionKind, TargetKind, UnansweredKind, Untaken, authorization, call,
-    coding, form, idempotency, media, session, target,
+    Refusal, Request, RetirementError, SessionKind, TargetKind, UnansweredKind, Untaken,
+    authorization, call, coding, form, idempotency, media, session, target,
 };
 
 #[test]
@@ -36,6 +39,7 @@ fn the_tables_are_the_constants() {
     // `ALL` is public, so it is held to the list that names every kind.
     let unanswered = every!(UnansweredKind: Unsendable, Refused, Unconnected, Broken, TimedOut);
     assert_eq!(UnansweredKind::ALL, unanswered);
+    let retirement = every!(RetirementError: Moment, Order, Target).map(RetirementError::kind);
     let methods = every!(Method: Get, Head, Post, Put, Patch, Delete).map(Method::as_str);
     let refusals = every!(
         Refusal: Unauthorized,
@@ -95,9 +99,12 @@ fn the_tables_are_the_constants() {
             "NEXT_PAGE": next_page(),
             "NOT_HERE_KINDS": not_here,
             "PERCENT_KINDS": percent,
+            "QUOTA": quota(),
             "RANGE": range(),
             "REFUSALS": refusals,
             "REQUEST": { "MOST": Request::MOST },
+            "RETIREMENT_KINDS": retirement,
+            "SECURITY": security(),
             "SESSION": {
                 "HANDED": session::HANDED,
                 "KINDS": (every!(SessionKind: Refused, Unopened).map(SessionKind::name)),
@@ -259,6 +266,12 @@ fn next_page() -> Value {
     })
 }
 
+/// The version of the draft a limit's fields are written by, and their
+/// names.
+fn quota() -> Value {
+    json!({ "DRAFT": quota::DRAFT, "LIMIT": quota::LIMIT, "POLICY": quota::POLICY })
+}
+
 /// How many ranges a `Range` asks for, why one is not read, and why a
 /// part that came back is not the one asked for.
 fn range() -> Value {
@@ -267,6 +280,42 @@ fn range() -> Value {
     let parts = every!(PartKind: Partial, Whole, Unsatisfiable, Status, ContentRange, OtherPart)
         .map(PartKind::name);
     json!({ "KINDS": kinds, "MOST_RANGES": range::MOST_RANGES, "PART_KINDS": parts })
+}
+
+/// How long a browser asks for a site over TLS alone unless told another,
+/// and the names of a policy's directives, of the parts of the security
+/// headers and of the referrer policies.
+fn security() -> Value {
+    let directives = every!(
+        Directive: DefaultSrc,
+        ScriptSrc,
+        StyleSrc,
+        ImgSrc,
+        FontSrc,
+        ConnectSrc,
+        MediaSrc,
+        ObjectSrc,
+        FrameSrc,
+        WorkerSrc,
+        ManifestSrc,
+        BaseUri,
+        FormAction,
+    )
+    .map(Directive::name);
+    let parts = every!(SecurityPart: Csp, Hsts, Nosniff, Referrer, Framing).map(SecurityPart::name);
+    let referrers = every!(
+        Referrer: NoReferrer,
+        SameOrigin,
+        StrictOrigin,
+        StrictOriginWhenCrossOrigin,
+    )
+    .map(Referrer::name);
+    json!({
+        "DIRECTIVES": directives,
+        "HSTS_SECONDS": security::HSTS_SECONDS,
+        "PARTS": parts,
+        "REFERRERS": referrers,
+    })
 }
 
 /// The largest integer a structured field holds, and why one is not read.

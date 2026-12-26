@@ -116,6 +116,12 @@ impl Listening {
         self.port
     }
 
+    /// Whether it is served over TLS.
+    #[must_use]
+    pub const fn is_encrypted(&self) -> bool {
+        self.encrypted
+    }
+
     /// Whether a request with `headers` says it came to where this
     /// listens: one `Host`, naming a name it answers to at its port, and at
     /// most one `Origin`, `http` or `https` and nothing but the scheme and

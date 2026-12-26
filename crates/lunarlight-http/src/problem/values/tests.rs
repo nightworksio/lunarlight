@@ -299,3 +299,17 @@ fn a_template_and_its_filling_say_how_to_write_them() {
         ]
     );
 }
+
+#[test]
+fn a_retirement_that_cannot_be_said_says_how_to_write_it() {
+    let refused = RetirementError::Order;
+    assert_eq!(
+        parts(&refused.explain(REFUSED), &refused),
+        [
+            "A route's retirement could not be said.",
+            "No answer of the route says that it is going.",
+            "Give each moment as an RFC 3339 timestamp, the one it goes no earlier than the \
+             one it is deprecated, and each target as a URL or a path.",
+        ]
+    );
+}

@@ -419,6 +419,32 @@
 //! - `proxy/end-to-end/…`: `input` has `headers`. `expect` is `{ "ok":
 //!   [[name, value], …] }`, the headers a proxy passes on, in order.
 //!
+//! A case of `security/write/` has `security` in its `input`, the security
+//! headers of an answer: the strict set, changed by what the case names.
+//! `csp` is a policy's directives in order, each its name and its sources;
+//! a source is a word, `self`, `https`, `data`, `blob`, `nonce`,
+//! `strict-dynamic`, `wasm-unsafe-eval`, `unsafe-inline` or `unsafe-eval`,
+//! or an object of a `host`, with a `port` or none, of a name every host
+//! `under` it is let in by, or of a digest, `sha256`, in hexadecimal.
+//! `hsts` is `{ "max_age", "subdomains" }`, in seconds; `referrer` a
+//! policy; `framing` who may frame a page, nobody where it is empty,
+//! `self`, or hosts; and `without` the names of the parts left out, last.
+//! `nonce` is the 16 bytes of the answer's nonce in hexadecimal, and
+//! `encrypted` whether the client's connection is over TLS. `expect` is
+//! `{ "ok": [[name, value], …] }`, each header in order.
+//!
+//! A case of `quota/policy/` or `quota/standing/` has `limits` in its
+//! `input`, each `{ "name", "count", "window" }`: its name, what it allows
+//! or what is left of it, and its window in milliseconds, left out where it
+//! has none. `expect` is `{ "ok": <field> }`, the value of
+//! `RateLimit-Policy` or of `RateLimit`, `null` where none is written.
+//!
+//! A case of `retirement/write/` has `retirement` in its `input`, `{
+//! "since", "sunset", "successor", "documentation" }`, all but the first of
+//! which may be left out. `expect` is `{ "ok": [[name, value], …] }`, each
+//! header in order, or its kind where it is refused: `moment`, `order` or
+//! `target`.
+//!
 //! An error is its kind. A template is refused as `too_long`, `relative`,
 //! `character`, `empty_segment`, `dot_segment`, `unclosed`, `unopened`,
 //! `nested`, `name`, `repeated` or `adjacent`; it is not filled as
@@ -429,6 +455,10 @@
 #[cfg(test)]
 #[path = "vectors/poll.rs"]
 mod poll;
+
+#[cfg(test)]
+#[path = "vectors/security.rs"]
+mod security;
 
 #[cfg(test)]
 #[path = "vectors/cookie.rs"]
@@ -672,6 +702,7 @@ mod runner {
             "local" => crate::local::answer(case, input),
             "coding" => crate::coding::answer(case, input),
             "proxy" => crate::proxy::answer(case, input),
+            "quota" | "retirement" | "security" => crate::security::answer(case, input),
             "range" => crate::range::answer(case, input),
             "session" => crate::session::answer(input),
             "token" => {

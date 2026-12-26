@@ -194,3 +194,9 @@ fn each_refusal_is_named_and_says_what_named_elsewhere() {
         assert!(error.to_string().contains(said));
     }
 }
+
+#[test]
+fn it_says_whether_it_is_served_over_tls() {
+    assert!(!Listening::here(8080).is_encrypted());
+    assert!(Listening::here(8080).encrypted().is_encrypted());
+}

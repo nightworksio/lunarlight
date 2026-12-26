@@ -78,4 +78,7 @@ pub(crate) struct Input {
     pub(crate) carried: Option<Vec<crate::bound::Held>>,
     pub(crate) to: Option<String>,
     pub(crate) offered: Option<Vec<String>>,
+    pub(crate) security: Option<crate::security::Security>,
+    pub(crate) limits: Option<Vec<crate::security::Limit>>,
+    pub(crate) retirement: Option<crate::security::Going>,
 }
