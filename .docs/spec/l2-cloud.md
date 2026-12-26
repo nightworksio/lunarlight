@@ -82,6 +82,10 @@ registries images and packages are published to; the others are in
   `uploads` for those nobody finished. `joined` reads a `200` whose body says
   the join failed as the refusal it is, and `let_gone` one S3 does not know as
   gone.
+- It is read in pieces the same way. `stored` reads a `HEAD` for its length and
+  its strong entity tag, and `Bucket::get_piece` asks for a range `If-Match`
+  that tag. `piece` answers those bytes, or `S3Kind::Changed` where another
+  object is at the key, whether S3 says so by a `412` or by another tag.
 - `Bucket::upload` is one object a browser may put by S3's POST Object: its
   key, its media type, the most bytes it holds and, where one is given, the
   SHA-256 of them. `Upload::form` signs it as a `PostForm`: a URL and the
