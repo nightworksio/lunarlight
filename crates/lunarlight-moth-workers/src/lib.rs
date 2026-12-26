@@ -129,6 +129,14 @@
 //! A status Fetch sends no response with, outside 200 to 599, is answered
 //! `500`.
 //!
+//! A panic traps, as WebAssembly unwinds nothing: the application answers
+//! nothing, and the platform answers the request with an error page of its
+//! own, a `500`. What the panic said is a line on the console first,
+//! through the application's redactor, unless it is
+//! `App::keeping_panic_hook`. An isolate that goes on taking events holds
+//! what the panic left in its memory, so a handler that can fail answers a
+//! `Result`, and does not panic.
+//!
 //! # Scheduled jobs
 //!
 //! The application's jobs are its own, each a schedule read on a zone's

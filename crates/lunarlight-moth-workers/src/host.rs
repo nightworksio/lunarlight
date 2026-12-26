@@ -9,14 +9,14 @@ use std::time::Duration;
 
 use http::request::Parts;
 use lunarlight_clock::Clock;
-use lunarlight_moth::{App, Hold, StartError, Unheld};
+use lunarlight_moth::{App, Hold, Log as _, StartError, Unheld, note_panics};
 use lunarlight_queue::Once;
 use lunarlight_rand::SystemRandom;
 use lunarlight_store::Kv;
 
 use crate::application::{Application, runs};
 use crate::connections::Connections;
-use crate::console::said;
+use crate::console::{Console, said};
 use crate::env::Env;
 use crate::gate::Gate;
 use crate::jobs::MINUTE;
@@ -121,6 +121,7 @@ impl<C: Send + Sync + 'static, K: Hold> Worker<C, K> {
     /// The same, started: its start steps run.
     async fn start(self) -> Result<Host, StartError> {
         let app = self.app.start(runs()).await?;
+        app.note_panics(|line| Console.write(line));
         Ok(Host {
             app: Box::new(app),
             every: self.every,
@@ -198,6 +199,8 @@ thread_local! {
 pub(crate) async fn started(env: &Env, build: &Build) -> Option<Rc<Host>> {
     let gate = STARTED.with(Rc::clone);
     gate.started(|| async {
+        // The application's own redactor takes this over once it started.
+        note_panics(|line| Console.write(line));
         let Some(starting) = build(env) else {
             said(None, "the application could not be built");
             return None;
