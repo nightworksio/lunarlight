@@ -138,6 +138,7 @@ fn a_file_let_go_of_is_taken_away_by_a_thread_for_blocking_work() {
 async fn a_file_let_go_of_half_written_is_taken_from_the_disk() {
     let made = Scratch::new("lunarlight-moth-tokio-files-staged").unwrap();
     let files = TokioFiles::new(Directory::new(made.path()));
+    let files = files.writing_as("notes").unwrap();
     let at = Below::new("photo.png").unwrap();
     let mut staged = files.stage(&at, Kept::PRIVATE).await.unwrap();
     staged.add_boxed(b"half".to_vec()).await.unwrap();
@@ -153,4 +154,22 @@ async fn a_file_let_go_of_half_written_is_taken_from_the_disk() {
     assert_eq!(left(), 0);
     let now = SystemTime::try_from(SystemClock.now()).unwrap();
     assert_eq!(files.sweep(now, 1).await, Ok(0));
+}
+
+#[tokio::test(flavor = "current_thread")]
+async fn a_sweep_takes_away_what_its_directory_was_told_is_its_own() {
+    let made = Scratch::new("lunarlight-moth-tokio-files-swept").unwrap();
+    for left in [".a.notes.1.2.writing", ".a.other.1.2.writing"] {
+        made.write(left, b"half").unwrap();
+    }
+    let later = SystemTime::try_from(SystemClock.now())
+        .unwrap()
+        .checked_add(std::time::Duration::from_hours(1))
+        .unwrap();
+    let files = TokioFiles::new(Directory::new(made.path()));
+    assert!(files.sweep(later, 9).await.is_err());
+    assert!(files.clone().writing_as("no.tes").is_err());
+    let ours = files.clone().writing_as("notes").unwrap();
+    assert_eq!(ours.sweep(later, 9).await, Ok(1));
+    assert_eq!(files.sweeping_every_writer().sweep(later, 9).await, Ok(1));
 }

@@ -169,6 +169,10 @@ impl Host {
     /// The directory is reached as it is named, and nothing is asked of it
     /// until a file is: a write makes the directories on the way where its
     /// `Kept` says so.
+    ///
+    /// An application that writes files in pieces says who it is with
+    /// [`TokioFiles::writing_as`], so that a sweep tells what a crash of its
+    /// own left from what another program is writing.
     #[must_use]
     pub fn files(&self, root: impl Into<PathBuf>) -> TokioFiles {
         TokioFiles::new(Directory::new(root))

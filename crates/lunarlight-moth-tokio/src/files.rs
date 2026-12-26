@@ -35,6 +35,25 @@ impl TokioFiles {
         }
     }
 
+    /// The same, its hidden files saying that `writer` wrote them, and a sweep
+    /// taking away what `writer` left and no other program: see
+    /// [`Directory::writing_as`].
+    ///
+    /// # Errors
+    ///
+    /// As [`Directory::writing_as`] says.
+    pub fn writing_as(self, writer: &str) -> Result<Self, FilesError> {
+        let directory = Arc::unwrap_or_clone(self.directory);
+        Ok(Self::new(directory.writing_as(writer)?))
+    }
+
+    /// The same, a sweep taking away what any program left: see
+    /// [`Directory::sweeping_every_writer`].
+    #[must_use]
+    pub fn sweeping_every_writer(self) -> Self {
+        Self::new(Arc::unwrap_or_clone(self.directory).sweeping_every_writer())
+    }
+
     /// The directory the files are below.
     #[must_use]
     pub fn directory(&self) -> &Directory {
