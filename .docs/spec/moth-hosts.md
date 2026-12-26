@@ -14,14 +14,21 @@ is made of; this part says each host it runs on, and what each gives it.
 A host answers a request itself only where the application cannot, and
 answers each such case alike, with its status alone, as the core's
 `Unserved` says: `503` where the application could not be built or did
-not start, `400` where the request cannot be handed to it, and `500`
+not start, or where its answer would hold one connection more open than
+the host may, `400` where the request cannot be handed to it, and `500`
 where its start or its answer waited for what nothing on the host wakes.
 
 A request whose head was read and whose body broke off is one the
 application answers. The host hands it the head with `App::answer_unread`,
 and the refusal, `broken` (400), carries the request's id and its CORS as
 any other does, as [Moth's requests](moth-requests.md#a-body-that-was-not-read)
-say.
+say. A native process waits a bounded time for a body too, and a late one
+is `late` (408).
+
+How connections are bounded is a native process's own to say, as it owns
+its sockets: the number of them, their times and the version of HTTP. On
+every other host the platform holds the connection, and none of these
+settings is there to be given and ignored.
 
 A host gives the application what it has and says what it has not: an
 application that asks for a queue on Fastly fails to build, by a missing
@@ -73,14 +80,16 @@ over `hyper` on `tokio`.
   directory through `files-std`, each call done on `tokio`'s threads for
   blocking work, the system's clock and its random bytes, which each
   request's id is drawn from, and a timer on `tokio`'s.
-- **Its connections.** Each is served in HTTP/1.1 or HTTP/2, as its first
-  bytes say, in plain text; TLS is a proxy's in front of the process. A
-  client that has not sent a request's head in thirty seconds is let go
-  of.
+- **Its connections.** Each is served in HTTP/1.1, in plain text; TLS is
+  a proxy's in front of the process. HTTP/2 is spoken on the same port
+  where `Protocols` names it, with how many requests one connection may
+  have under way. A connection may be let go of after one request.
 - **The body.** As `App::taken` reads one: none where its
   `Content-Length` announces more than the limit, and one byte past the
   limit otherwise. A body that breaks off, or is not written as HTTP
-  writes one, is the application's to refuse, as `broken`.
+  writes one, is the application's to refuse, as `broken`, and one not
+  whole in its time, as `late`, after which a connection of HTTP/1.1
+  closes.
 - **Held connections.** A stream of events is written as it is
   published, chunked, its heartbeat on `tokio`'s timer, and ends when the
   process stops. A WebSocket is upgraded to in HTTP/1.1, as RFC 8441's
@@ -100,6 +109,11 @@ over `hyper` on `tokio`.
   it consumes is polled for as long as it serves: at once
   again where a poll claimed a whole batch of a queue, and after a pause,
   a second unless it is set, otherwise.
+- **With no database.** `Server` serves an application and opens nothing:
+  the same connections, bounds and scheduled jobs. An application that
+  consumes a queue is refused before it starts, as nothing would poll it.
+  Without the crate's `host` feature, on by default, neither SQLite,
+  Postgres nor the outgoing clients is compiled.
 - **Stopping.** On `SIGTERM` or `SIGINT` it accepts no connection, begins
   no job and no poll, and gives the requests, the jobs and the poll under
   way a grace, twenty seconds unless it is set, before it cuts them. What
@@ -116,6 +130,38 @@ over `hyper` on `tokio`.
 Its tests serve it on a listener of the machine and ask it with clients
 of HTTP/1.1 and HTTP/2. CI runs its queues against a Postgres server of
 the job's own, as `store-postgres`'s suite.
+
+### Its bounds
+
+`Connections` holds how a native process keeps its clients' connections.
+Each number has a default, so a server nobody tuned is a bounded one, and
+each is the application's code to set and no variable of the environment.
+
+| Setting | Default | At the bound |
+|---|---|---|
+| `most` | 512 connections | the next one waits to be accepted |
+| `held` | 256 streams and WebSockets | one more is answered `503`, `crowded` |
+| `head` | 30 seconds to send a head, or idle between two requests | closed, with no answer |
+| `body` | 30 seconds for the whole body | `408`, `late`, then closed |
+| `stalled` | 30 seconds in which a write makes no progress | closed |
+| `life` | 5 minutes | the request under way is answered, then closed |
+| `rest` | 100 milliseconds after an accept that failed | the next accept |
+
+- **One place each.** A connection takes its place before it is accepted
+  and gives it back however it ends: by its answer, an error, a panic or
+  a cut. A WebSocket keeps the one its request had.
+- **A full process makes newcomers wait.** The operating system holds
+  them, so a burst is answered late and not refused. A stream or a
+  WebSocket is refused, as nobody can say when one will end.
+- **What is held open outlives `life`.** Both the end and the cut that
+  follows a grace wait until the connection holds no stream. A client
+  that is gone is found by `stalled`, the heartbeat and the pings.
+- **A line for each bound, once a minute at most.** Accepts that failed,
+  a full process and streams refused are each said with a count where it
+  tells more, as a client could otherwise fill the log.
+- **No limit for each address.** Behind a proxy every client has the
+  proxy's address. A process with no proxy in front can have each place
+  taken by one client that keeps connecting, so the proxy is to limit it.
 
 ## Cloudflare Workers
 
