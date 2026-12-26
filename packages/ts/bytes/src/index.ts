@@ -45,7 +45,6 @@ export {
     lineEnd,
     type Placed,
     placed,
-    taken,
     withSetting,
     type Worded,
 } from './lined.ts';

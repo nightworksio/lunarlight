@@ -1,5 +1,5 @@
-// What an editor of a file of lines asks of its text: a byte's place, the line end a file keeps, a
-// line's indentation, and a text with some of it taken out.
+// What an editor of a file of lines asks of its text: a byte's place, a string's places in bytes,
+// the line end a file keeps, and a line's indentation.
 import { expect, test } from 'vitest';
 
 import {
@@ -10,7 +10,6 @@ import {
     lineEnd,
     pairs,
     placed,
-    taken,
     utf8,
     withSetting,
 } from '../src/index.ts';
@@ -119,42 +118,6 @@ test('a line is indented by the spaces and tabs it starts with', () => {
         '',
         ' ',
     ]);
-});
-
-test('what is taken out keeps the line end before what is left', () => {
-    expect(taken('a\nb\nc', [[2, 4]])).toBe('a\nc');
-    expect(taken('a\nb\nc', [[4, 5]])).toBe('a\nb');
-    expect(taken('a\r\nb', [[3, 4]])).toBe('a');
-    expect(
-        taken('abcdef', [
-            [0, 4],
-            [1, 2],
-        ]),
-    ).toBe('ef');
-    expect(taken('abc', [])).toBe('abc');
-    expect(taken('a\nb', [[2, 3]])).toBe('a');
-    expect(taken('b', [[0, 1]])).toBe('');
-    // The line end that goes is the one before what is left, past every line taken out.
-    const adjacent: [number, number][] = [
-        [4, 8],
-        [8, 11],
-    ];
-    expect(taken('B=1\nA=2\nA=3', adjacent)).toBe('B=1');
-    const apart: [number, number][] = [
-        [0, 4],
-        [8, 11],
-    ];
-    expect(taken('A=1\nB=2\nA=3', apart)).toBe('B=2');
-});
-
-test('a text that ends in a line end keeps the one before what was taken', () => {
-    // The last range ends the text, which ends in a line end of its own: nothing more goes.
-    expect(taken('a\nb\n', [[2, 4]])).toBe('a\n');
-    // A range that stops short of the end leaves the line end before it.
-    expect(taken('a\nbc', [[2, 3]])).toBe('a\nc');
-    // Only the one line end before what was taken goes, and only at the end of what is left.
-    expect(taken('a\n\nb', [[3, 4]])).toBe('a\n');
-    expect(taken('\na\nb', [[3, 4]])).toBe('\na');
 });
 
 test('the pairs a value hands out are copies of its own', () => {

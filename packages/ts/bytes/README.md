@@ -107,14 +107,13 @@ the Rust crates do:
   from bytes, which `lines` answers too.
 - `firstLineEnd`: the line end a text's first line ends in, which every
   editor writes the lines it adds with, as `lines` answers it too.
-- `placed`, `columnOf`, `bytesBefore`, `byteRanges`, `lineEnd`, `indentAt`
-  and `taken`: what an editor of a file of lines asks of its text. The
+- `placed`, `columnOf`, `bytesBefore`, `byteRanges`, `lineEnd` and
+  `indentAt`: what an editor of a file of lines asks of its text. The
   place of a byte as an editor counts it, its line and its column in
   characters from 1; the bytes before a place in a string, and the ranges
   of bytes that ranges of a string are; the line end of the first line,
-  which a line added to the file takes; the spaces and tabs a line starts
-  with; and the text with some of it taken out, and no empty line left at
-  its end.
+  which a line added to the file takes; and the spaces and tabs a line
+  starts with.
 - `withSetting` writes the message of a refusal, a `Worded`, with the key
   path of the setting it is about, after its place. `pairs` copies the keyed
   elements a value holds, so that what a caller is handed is its own.
