@@ -75,7 +75,8 @@ assert_eq!(policy.pins.map(|pins| pins.len()), Some(2));
 
 What a `Policy` holds:
 
-- timeouts: connect, idle and total, each a `Timeout`;
+- timeouts: connect, idle and total, each a `Timeout`, and a deadline over
+  a request with every redirect it follows;
 - the body ceiling, the redirect rule and `Origins` a redirect may lead
   to;
 - `Hosts`, the only hosts a request may lead to, and the host's own

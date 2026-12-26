@@ -47,6 +47,43 @@ impl Clock for NoResolver {
     }
 }
 
+/// [`NoResolver`], on a host that has a timer: the resolver of a client that
+/// can give a request up, and so keeps a policy's
+/// [`deadline`](Policy::deadline).
+///
+/// A host whose requests block it until they are answered never comes to
+/// wait beside one, so it has no timer to give here.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct Timed<T>(T);
+
+impl<T> Timed<T> {
+    /// The resolver, waiting on `timer`.
+    #[must_use]
+    pub const fn new(timer: T) -> Self {
+        Self(timer)
+    }
+}
+
+impl<T: Sync> Resolver for Timed<T> {
+    async fn addresses(&self, host: &str) -> Result<Vec<IpAddr>, Unresolved> {
+        NoResolver.addresses(host).await
+    }
+}
+
+impl<T: Timer> Timer for Timed<T> {
+    fn sleep(&self, duration: Duration) -> impl Future<Output = ()> + Send {
+        self.0.sleep(duration)
+    }
+}
+
+/// A clock that stands still, as [`NoResolver`]'s does: no name is looked up
+/// here either.
+impl<T: Sync> Clock for Timed<T> {
+    fn now(&self) -> Timestamp {
+        NoResolver.now()
+    }
+}
+
 /// What a policy asks that a host which connects by itself cannot keep.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 #[non_exhaustive]
@@ -64,6 +101,9 @@ pub enum Unkept {
     Identity,
     /// That requests go through a proxy.
     Proxy,
+    /// That a request and every redirect it follows are done by a deadline,
+    /// on a host that has no timer to give one up by.
+    Deadline,
 }
 
 impl Unkept {
@@ -78,10 +118,12 @@ impl Unkept {
             Self::Roots => "roots",
             Self::Identity => "identity",
             Self::Proxy => "proxy",
+            Self::Deadline => "deadline",
         }
     }
 
-    /// The first thing `policy` asks that such a host cannot keep.
+    /// The first thing `policy` asks that such a host cannot keep, whether or
+    /// not it has a timer.
     pub(crate) fn of(policy: &Policy) -> Option<Self> {
         if policy.outward == Outward::Only {
             Some(Self::Names)
@@ -118,6 +160,9 @@ impl fmt::Display for Unkept {
                 "this host makes the connection itself, so it shows no certificate of the client's"
             }
             Self::Proxy => "this host connects by itself, so it goes through no proxy",
+            Self::Deadline => {
+                "this host gives no way to give a request up, so none can be held to a deadline"
+            }
         })
     }
 }
@@ -182,6 +227,43 @@ mod tests {
     #[test]
     fn its_clock_stands_still_at_the_earliest_instant() {
         assert_eq!([NoResolver.now(), NoResolver.now()], [Timestamp::MIN; 2]);
+    }
+
+    /// A timer that is over at once.
+    struct Over;
+
+    impl Timer for Over {
+        fn sleep(&self, _: Duration) -> impl Future<Output = ()> + Send {
+            ready(())
+        }
+    }
+
+    #[test]
+    fn a_host_with_a_timer_waits_on_it_and_looks_nothing_up() {
+        let timed = Timed::new(Over);
+        let slept = lunarlight_port::poll_once(timed.sleep(Duration::MAX));
+        assert_eq!(slept, std::task::Poll::Ready(()));
+        assert_eq!(timed.now(), NoResolver.now());
+        let found = lunarlight_port::poll_once(timed.addresses("api.example"));
+        assert_eq!(found, std::task::Poll::Ready(Ok(Vec::new())));
+    }
+
+    /// A deadline is kept by a host that has a timer, and refused by one that
+    /// has none, after whatever neither can keep.
+    #[test]
+    fn a_deadline_is_refused_where_there_is_no_timer() {
+        let held = Policy::STANDARD
+            .outward(Outward::NamesUnchecked)
+            .deadline(Timeout::seconds::<5>());
+        assert_eq!(refused(held.clone()), Some(Unkept::Deadline));
+        let kept = Egress::hosted_on((), Over, held.clone());
+        assert!(kept.is_ok(), "a host with a timer refused a deadline");
+        let named = held.outward(Outward::Only);
+        assert_eq!(refused(named.clone()), Some(Unkept::Names));
+        assert_eq!(
+            Egress::hosted_on((), Over, named).err(),
+            Some(Unkept::Names)
+        );
     }
 
     #[test]
@@ -294,6 +376,11 @@ mod tests {
                 Unkept::Proxy,
                 "proxy",
                 "this host connects by itself, so it goes through no proxy",
+            ),
+            (
+                Unkept::Deadline,
+                "deadline",
+                "this host gives no way to give a request up, so none can be held to a deadline",
             ),
         ] {
             assert_eq!(unkept.to_string(), said);

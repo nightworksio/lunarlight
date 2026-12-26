@@ -72,6 +72,9 @@ impl Explain for Unkept {
                 "Take the client's certificate out, or send this from a host that can show it."
             }
             Self::Proxy => "Take the proxy out, or send this from a host that can use one.",
+            Self::Deadline => {
+                "Take the deadline out and keep a total for each request, or send this from a host that has a timer."
+            }
         };
         Problem::new(
             code,
@@ -367,6 +370,10 @@ mod tests {
             (
                 Unkept::Proxy,
                 "Take the proxy out, or send this from a host that can use one.",
+            ),
+            (
+                Unkept::Deadline,
+                "Take the deadline out and keep a total for each request, or send this from a host that has a timer.",
             ),
         ] {
             let problem = unkept.explain(INWARD);
