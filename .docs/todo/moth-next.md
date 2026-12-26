@@ -123,6 +123,12 @@ write. What is missing is refused as the application starts.
 - [ ] **P10.64 Tokens of a company's sign-in server.** (M) An API takes the
       access tokens of an issuer it names: JWTs by RFC 9068, or opaque ones
       asked after by RFC 7662. It names its issuers by RFC 9728.
+      In the tree: `oauth`'s `AccessTokens`, `Introspector`,
+      `ProtectedResource` and `BearerChallenge`, in Rust and TypeScript.
+      Left, for the crate that joins sign-in to Moth: a route takes an
+      `AccessToken` as an argument and names its scopes, a refusal is answered
+      with the challenge, and the application serves its metadata at its
+      well-known path. A token bound by DPoP (RFC 9449) is refused.
 - [ ] **P10.65 Tools for assistants.** (M) `mcp`'s server is mounted at a
       route, behind the `Origin` guard and the tokens of P10.64, each tool a
       typed function the application lists.

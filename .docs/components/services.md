@@ -7,7 +7,7 @@ natively, in a Worker and in a test, and a test needs no network.
 
 | Component | What it is for | Rust | PHP | TypeScript |
 |---|---|---|---|---|
-| [`oauth`](#oauth) | OAuth 2.0 token requests, answers read, tokens held | yes | | yes |
+| [`oauth`](#oauth) | OAuth 2.0 token requests, answers read, tokens held, and an API's access tokens checked | yes | | yes |
 | [`aws`](#aws) | Signature Version 4, endpoints, and a few services' calls | yes | | |
 | [`aws-lambda`](#aws) | a function run under Lambda's runtime API | yes | | |
 | [`llm`](#llm) | a language model asked for JSON within a schema | yes | | |
@@ -94,6 +94,53 @@ assert_eq!(own.issuer(), Some("https://example.com/gitlab"));
 `ProviderKeys` fetches an OpenID provider's signing keys and keeps them, for
 the check of its ID tokens. A token that names a key it does not hold has the
 provider asked once more, and no oftener than every thirty seconds.
+
+An API that takes the access tokens of a company's sign-in server names the
+server, itself and the algorithms. `AccessTokens` checks a JWT (RFC 9068), and
+`Introspector` asks the server after an opaque token (RFC 7662):
+
+<!-- from: crates/lunarlight-oauth/src/introspection.rs -->
+
+```rust
+use lunarlight_http::{Headers, Method, Response};
+use lunarlight_oauth::{Client, Introspector};
+use lunarlight_secret::Secret;
+use lunarlight_testkit::{FakeClock, ScriptedHttp, answered};
+
+let endpoint = "https://id.example/introspect";
+let client = Client::basic("notes-api", Secret::named("CLIENT_SECRET", "s3cr3t"));
+let api = Introspector::new(endpoint, client)?.audience("https://api.example");
+
+let answer = r#"{"active":true,"aud":"https://api.example","scope":"notes:read"}"#;
+let http = ScriptedHttp::default().answering(
+    Method::Post,
+    endpoint,
+    Response::new(200, Headers::new(), answer),
+);
+let clock = FakeClock::default();
+for _ in 0..2 {
+    let token = answered(api.check(&http, &clock, "2YotnFZ"))
+        .expect("the fakes answer at once")?;
+    assert_eq!(token.scopes(), ["notes:read"]);
+}
+// The issuer was asked once.
+http.finish().expect("one request was sent");
+```
+
+Each answers an `AccessToken`, whose `granted` asks for the scopes a route
+needs, or a `Refused`. `BearerChallenge` writes the refusal into
+`WWW-Authenticate`, and `ProtectedResource` the document that tells a client
+which server to ask (RFC 9728):
+
+<!-- from: crates/lunarlight-oauth/src/bearer.rs -->
+
+```rust
+use lunarlight_oauth::{BearerChallenge, BearerFault, ProtectedResource};
+
+let api = ProtectedResource::new("https://api.example/notes")?;
+let asked = BearerChallenge::new().resource(&api);
+assert_eq!(asked.status(), 401);
+```
 
 Moth's [sign-in](../moth/auth.md) is built on it. See the
 [crate README](../../crates/lunarlight-oauth/README.md),

@@ -82,8 +82,10 @@ one that speaks to GitHub, GitLab and Forgejo in
   `http` to any host (`Grant::allowing_http`,
   `DeviceAuthorization::allowing_http`, `Device::read_allowing_http`,
   `Revocation::allowing_http`, `Authorization::allowing_http`,
-  `WellKnown::url_allowing_http`, `Metadata::read_allowing_http`), for a
-  service on a network it trusts that serves no TLS.
+  `WellKnown::url_allowing_http`, `Metadata::read_allowing_http`,
+  `Introspector::new_allowing_http`, `ProtectedResource::new_allowing_http`
+  and its `read_allowing_http`), for a service on a network it trusts that
+  serves no TLS.
 - `ProviderKeys` fetches the keys an `OpenID` provider signs with (RFC
   7517) through the `Http` and the `Clock` it is handed, and keeps them. It
   is made from a `Metadata` alone, so its URL is the `jwks_uri` of a
@@ -104,9 +106,42 @@ one that speaks to GitHub, GitLab and Forgejo in
   `unknown_key` where the provider publishes none of that id, `unfit_key`
   where it is for another algorithm or use, and `unanswered` where nothing
   answered. A token that names no key has the only one. `vectors/oauth/keys/`.
-- It sends nothing but the request for those keys, reads no clock of its own
-  and names no service's address: the caller hands over the endpoint, the
-  clock and the client.
+- `AccessTokens` is the JWT access tokens an API takes, by RFC 9068 held to
+  RFC 8725. The API names the issuers, by their `ProviderKeys`, its audiences
+  and the algorithms; none of a shared secret is taken. What a token says of
+  its issuer only picks among those named, and a key it carries or links to is
+  never read.
+- A token is asked its form, its `typ` (`at+jwt`, or `application/at+jwt`), its
+  algorithm, its claims, its issuer, its audience and its times, a minute
+  either side by default, and then its signature. The claims are one JSON
+  object, each once, with every one RFC 9068 requires. So keys are asked for a
+  token that could pass alone, and an ID token never passes for one.
+- `Introspector` asks an issuer after an opaque token (RFC 7662), as a
+  `Client`, its answer read within 64 KiB. Where the API names the issuer or an
+  audience, `active` alone is refused. An answer that says another `token_type`
+  than `Bearer` is refused, as a refresh token is active too.
+- An answer that lets a token through is kept under the token's SHA-256 for
+  thirty seconds by default and five minutes at most, never past its `exp`, and
+  1024 of them at most, the oldest let go of first. A refusal is not kept.
+- Either answers an `AccessToken`: the issuer, the audiences, the subject, the
+  client, the times, the scopes, and the roles, groups and entitlements, each a
+  text or RFC 7643's object with a `value`. `granted` asks it for scopes. Its
+  `Debug` shows no subject.
+- A token with a `cnf`, or that its issuer calls a DPoP token (RFC 9449), is
+  `bound`, and never taken as a bearer token. A `Refused` has a kind of its own
+  for each check, and `unchecked` where the issuer could not be asked, which is
+  no fault of the token's.
+- `ProtectedResource` is an API's metadata (RFC 9728): written as compact JSON
+  by the API, whose URL it names, and read by a client for exactly the
+  identifier it asked, each authorization server held to the rule above.
+  `signed_metadata` is not read.
+- `BearerChallenge` writes the `WWW-Authenticate` of RFC 6750: `realm`, `error`,
+  `scope` and `resource_metadata`. It says `invalid_token` for every refusal
+  but a missing scope, `insufficient_scope`, and never why. `vectors/oauth/access/`,
+  `introspection/`, `resource/` and `challenge/`.
+- It sends nothing but the requests for those keys and after a token, reads no
+  clock of its own and names no service's address: the caller hands over the
+  endpoint, the clock and the client.
 - `vendors`, a feature that is off by default, names the addresses of the
   services most callers ask, apart from the engine, which takes them like
   any other: the Microsoft identity platform in each of Microsoft's clouds,
