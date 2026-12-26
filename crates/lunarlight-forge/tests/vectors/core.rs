@@ -40,6 +40,9 @@
 //! - `connection` `{ "query", "variables", "at" }`: the listing of the
 //!   connection at the path `at` of the data of the query a caller writes,
 //!   each node written as it was answered.
+//! - `asking` `{ "method", "path", "body" }`: the one request the API is
+//!   asked at `path` below it with `method`, and with `body`, JSON, where it
+//!   is there. It finds the status it is answered with.
 //! - `batch` `{ "members", "releases", "tags", "fields" }`: the batch of
 //!   `members`, each `{ "path" }` or `{ "project" }`, asking each for its
 //!   newest `releases` and `tags`, either left out for none, and `fields`,
@@ -54,6 +57,8 @@ use lunarlight_forge::{
     Milestone, PathPart, PullRequest, Release, Relisted, Relisting, Repository, Tag, Unresolved,
     Validators, Watched, Which, api_of, container_registry_of, forge_of, is_server,
 };
+use lunarlight_http::{Flow, Method, Request, Response, Step};
+use lunarlight_secret::SecretText;
 use lunarlight_secret::withheld::Quoted;
 use serde::Deserialize;
 use serde::de::DeserializeOwned;
@@ -92,6 +97,7 @@ pub(crate) fn flow(
         "graphql" => query(repository, &read(value)),
         "connection" => connect(repository, &read(value)),
         "batch" => batch(repository, &read(value)),
+        "asking" => ask(repository, &read(value)),
         _ => return None,
     })
 }
@@ -279,6 +285,50 @@ fn connect(repository: &Repository, asked: &Connect) -> Result<Made, Error> {
         .api()
         .connection(&asked.query, &asked.variables, &at)?;
     Ok(listed(list, Json::clone))
+}
+
+#[derive(Deserialize)]
+#[serde(deny_unknown_fields)]
+struct Ask {
+    method: String,
+    path: String,
+    body: Option<Json>,
+}
+
+/// A request a caller makes of its own, as a flow of that one request.
+struct Asking(Request);
+
+impl Flow for Asking {
+    type Output = u16;
+    type Error = Error;
+
+    fn start(&mut self) -> Request {
+        self.0.clone()
+    }
+
+    fn answer(&mut self, response: Response) -> Result<Step<u16>, Error> {
+        Ok(Step::Done(response.status))
+    }
+}
+
+/// The request `asked` names, made of the repository's API.
+fn ask(repository: &Repository, asked: &Ask) -> Result<Made, Error> {
+    let method = match asked.method.as_str() {
+        "GET" => Method::Get,
+        "POST" => Method::Post,
+        "PUT" => Method::Put,
+        "PATCH" => Method::Patch,
+        "DELETE" => Method::Delete,
+        other => panic!("no request is asked with {other}"),
+    };
+    let request = repository.api().asking(method, &asked.path)?;
+    let request = match &asked.body {
+        None => request,
+        Some(body) => request
+            .header("Content-Type", SecretText::plain("application/json"))
+            .body(body.to_string()),
+    };
+    Ok(made(Asking(request), |status: &u16| json!(status)))
 }
 
 /// A member of a batch, as a case names it.

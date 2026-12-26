@@ -176,6 +176,9 @@
 //!   [`FORGEJO_IDENTITY_SCOPES`]. A login longer than [`MOST_LOGIN`], a
 //!   name than [`MOST_DISPLAY_NAME`], an address than [`MOST_EMAIL`] or a
 //!   list of more addresses than [`MOST_EMAILS`] is [`Kind::TooLong`].
+//! - An endpoint no flow here is for: [`Api::asking`] makes its request, with
+//!   the forge's headers and the token, at a path held below the API, so that
+//!   no path a caller is handed leads the token elsewhere.
 //! - A caller's own GraphQL: [`Querying`] a query it writes, read as
 //!   [`Answered`] with its [`RateLimit`], a connection paged by its
 //!   cursor, and a [`Batch`] of several repositories' newest releases and
