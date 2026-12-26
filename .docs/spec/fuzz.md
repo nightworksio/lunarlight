@@ -96,8 +96,8 @@ this is what each of them holds:
   range, a media type, a path template, a form, an escape and a reference,
   each within its bounds and what its writer writes read back as itself.
 - Two of `yaml`: `yaml_read` within its bounds however its aliases multiply,
-  and `yaml_edit`, every `set` and `put` read again holding what it wrote with
-  every other value as it was.
+  and `yaml_edit`, every `set`, `put` and edit of an item read again
+  holding what it wrote with every other value as it was.
 - `glob_match` against a matcher worked out from the definition, and what each
   wildcard took exactly where the path matches, each in its place and in
   order, written back by `fill` as the path itself.
