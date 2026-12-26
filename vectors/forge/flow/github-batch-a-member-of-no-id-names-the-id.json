@@ -1,0 +1,27 @@
+{
+  "component": "forge",
+  "case": "flow/github-batch-a-member-of-no-id-names-the-id",
+  "input": {
+    "forge": "github",
+    "call": {
+      "batch": {
+        "members": [
+          {
+            "path": "acme/app"
+          }
+        ]
+      }
+    },
+    "answers": [
+      {
+        "headers": [],
+        "status": 200,
+        "body": "{\"data\": {\"m0\": {\"databaseId\": \"1\", \"url\": null}}}"
+      }
+    ]
+  },
+  "expect": {
+    "error": "malformed",
+    "detail": "databaseId"
+  }
+}

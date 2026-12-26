@@ -1,0 +1,23 @@
+{
+  "component": "forge",
+  "case": "pages/github-packages-linked-of-a-property-that-is-a-number-name-the-properties",
+  "input": {
+    "forge": "github",
+    "call": {
+      "packages": {
+        "organization": "acme",
+        "kind": "container"
+      }
+    },
+    "answers": [
+      {
+        "status": 200,
+        "body": "[{\"id\": 197, \"name\": \"app\", \"package_type\": \"container\", \"visibility\": \"public\", \"html_url\": \"https://github.com/orgs/acme/packages/container/package/app\", \"version_count\": 3, \"repository\": {\"id\": 7, \"name\": \"app\", \"full_name\": \"acme/app\", \"private\": true, \"visibility\": \"internal\", \"html_url\": \"https://github.com/acme/app\", \"fork\": false, \"topics\": [\"cli\"], \"custom_properties\": {\"team\": 7}, \"language\": \"Rust\"}, \"created_at\": \"2026-01-01T00:00:00Z\", \"updated_at\": \"2026-01-02T00:00:00Z\"}]"
+      }
+    ]
+  },
+  "expect": {
+    "error": "malformed",
+    "detail": "custom_properties"
+  }
+}
