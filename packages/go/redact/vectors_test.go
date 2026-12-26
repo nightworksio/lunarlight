@@ -152,7 +152,17 @@ func rules(given map[string]any) ([]redact.Option, error) {
 		text, _ := one.(string)
 		made = append(made, redact.WithHanded(secret.New(text)))
 	}
-	return made, nil
+	return append(made, drawing(held)...), nil
+}
+
+// drawing is the option of the key the rules held draw markers with, or
+// none where they name none.
+func drawing(held map[string]any) []redact.Option {
+	key, ok := held["marker_key"].(string)
+	if !ok {
+		return nil
+	}
+	return []redact.Option{redact.WithMarkerKey(secret.New(key))}
 }
 
 // moment is the instant text writes.
@@ -454,6 +464,9 @@ func redacted(given map[string]any) (any, error) {
 	}
 	if held, ok := given["taken"].(string); ok {
 		return redactedTaken(redactor, held)
+	}
+	if held, ok := given["scan"].(string); ok {
+		return redactor.Scan(held)
 	}
 	if _, ok := given["pieces"]; ok {
 		return redactedPieces(redactor, given)

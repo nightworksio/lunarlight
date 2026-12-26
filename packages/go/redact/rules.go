@@ -35,6 +35,8 @@ const (
 	KindPattern = "pattern"
 	// KindKnown is known values too many, or too long, to look for at once.
 	KindKnown = "known"
+	// KindMarkerKey is a key too short to draw markers with.
+	KindMarkerKey = "marker_key"
 	// KindTooMany is a value that holds more than [MostValues] values.
 	KindTooMany = "too_many"
 	// KindLeak is a text that holds a secret a gate was given.
@@ -53,7 +55,8 @@ var (
 
 // RuleError is rules that cannot be made: a marker the redactor cannot
 // have, a shape's pattern that cannot be read, with its name and the
-// reason, or known values too many or too long to look for at once.
+// reason, known values too many or too long to look for at once, or a key
+// too short to draw markers with.
 type RuleError struct {
 	said *lunarlight.Error
 	// Marker is the marker refused, where the kind is [KindMarker].
@@ -65,7 +68,7 @@ type RuleError struct {
 	Reason string
 }
 
-// Kind is [KindMarker], [KindPattern] or [KindKnown].
+// Kind is [KindMarker], [KindPattern], [KindKnown] or [KindMarkerKey].
 func (e *RuleError) Kind() string { return e.said.Kind() }
 
 // Error is the message.
@@ -88,7 +91,7 @@ func raised(err error) error {
 		return err
 	}
 	switch said.Kind() {
-	case KindMarker, KindPattern, KindKnown:
+	case KindMarker, KindPattern, KindKnown, KindMarkerKey:
 		detail := said.Detail()
 		return &RuleError{said: said, Marker: text(detail, "marker"), Name: text(detail, "name"), Reason: text(detail, "reason")}
 	default:
@@ -268,6 +271,9 @@ type rules struct {
 	// they are set.
 	references *Keys
 	handed     []secret.Secret
+
+	// markerKey is the key markers are drawn with, where they are.
+	markerKey *secret.Secret
 }
 
 // Option is one rule of a redactor, or of the values [Learned] holds.
@@ -351,6 +357,25 @@ func WithHanded(handed ...secret.Secret) Option {
 	return func(r *rules) { r.handed = append(r.handed, handed...) }
 }
 
+// WithMarkerKey draws each marker from the value it stands for, as
+// [REDACTED:~1f0c9ae2], so a reader of a log sees that two places held one
+// secret.
+//
+// It is an HMAC under key, cut to 32 bits. Without the key it says nothing
+// more, and no guess at a PIN or a password can be tried against it, as one
+// can against a plain hash. Whoever holds the key can try them, and so can
+// whoever has texts of their own redacted with it and reads what comes out.
+//
+// The key is 32 bytes or more, and random: bytes of crypto/rand, for one
+// process, or a secret the processes share. A shorter one is refused as
+// [KindMarkerKey]. What says nothing of sameness is written as the marker:
+// a private key that goes on past its line, a line too long to be read, and
+// in a value whatever under a key is no text. A known value that
+// [WithNamedKnown] names is written by its name.
+func WithMarkerKey(key secret.Secret) Option {
+	return func(r *rules) { r.markerKey = &key }
+}
+
 // written is the rules options set, as the engine reads them, and the
 // values they know, which cross as the handles [lend.Secrets]
 // lends, each named in the rules by its place.
@@ -385,6 +410,9 @@ func written(options []Option) (map[string]any, []secret.Secret) {
 			handed = append(handed, lend.Place(held, &secrets))
 		}
 		out["handed"] = handed
+	}
+	if made.markerKey != nil {
+		out["marker_key"] = lend.Place(*made.markerKey, &secrets)
 	}
 	return out, secrets
 }

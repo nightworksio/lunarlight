@@ -112,6 +112,37 @@ func (r *Redactor) Taken(text string) ([]secret.Secret, error) {
 	return taken, nil
 }
 
+// Sighting is a secret found in a text: the rule that found it and where it
+// starts, and nothing of the secret, neither a part of it nor how long it
+// is. It may be printed and logged.
+type Sighting struct {
+	// Rule is the rule, as a [Report] names it: known:SMTP_PASSWORD by the
+	// name the secret was given, or shape:jwt.
+	Rule string `json:"rule"`
+	// Offset is the byte of the text it starts at.
+	Offset int `json:"offset"`
+	// Line is the line that is on, from 1, as an editor counts lines.
+	Line int `json:"line"`
+}
+
+// Scan is every secret the rules find in text, in the order they stand:
+// what [Redactor.Taken] takes, told without a part of it, so a check that
+// refuses a recording or a log says what leaked and may be read by anyone.
+// A marker already in text is no secret.
+func (r *Redactor) Scan(text string) ([]Sighting, error) {
+	found, err := native.Run(component, func(f *native.Frame) ([]Sighting, error) {
+		var found []Sighting
+		if _, err := f.Call("lunarlight_redactor_scan", f.Handle(r.handle), f.Text(text), f.OutBuffer()); err != nil {
+			return nil, err
+		}
+		return found, f.TakeJSON(&found)
+	})
+	if err != nil {
+		return nil, raised(err)
+	}
+	return found, nil
+}
+
 // valued is one value's answer, as the engine writes it.
 type valued struct {
 	Value  json.RawMessage `json:"value"`
