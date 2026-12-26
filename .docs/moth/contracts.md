@@ -527,6 +527,12 @@ A client marks its function deprecated, with the day it goes and what
 follows: `#[deprecated]` in Rust, `@deprecated` in TypeScript,
 `#[\Deprecated]` in PHP, and a line of the docstring in Python.
 
+A route held to an `Idempotency-Key`, as `Group::idempotent` has it, names
+that header in the document, and the `kind` of each problem a key is refused
+by. A client's function says so in its doc, and your transport adds the
+header: a new key for each request, and the same key where it sends one
+again. `diff` fails a key newly required, and one no longer asked for.
+
 ## A document of another writer
 
 `Contract::read` takes only the documents this crate writes.

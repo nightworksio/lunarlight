@@ -72,6 +72,11 @@ its model. It holds to these rules:
   `deprecated` in the document, with `x-retirement` beside it: `since`,
   `sunset`, `successor` and `documentation`. One said to go otherwise than
   its route does is refused as `retirement`.
+- An operation of a route held to an `Idempotency-Key`, as
+  `Group::idempotent` has it, names that header in the document, required
+  or not, and on `400`, `403`, `409`, `422` and `503` the `kind` of each
+  problem a key is refused by, beside any other text. One said to be asked
+  otherwise than its route is is refused as `idempotency_key`.
 - An operation may answer with a stream of server-sent events, each
   one's data JSON of a type, as its one success. OpenAPI writes it as
   `text/event-stream` whose schema is the event's type. Each client hands
@@ -223,6 +228,14 @@ its docstring.
 the contract before gave its clients, or after it, to break none. `diff`
 is told none, and refuses it. An earlier day than the one given breaks a
 client; a later one, and a route coming to be going, do not.
+
+`diff` holds a key newly required to break a client, and one no longer
+asked for, as its client sends a request again and trusts it to be carried
+out once. A key that may be left out breaks none.
+
+A generated client says in a function's doc that a request names a key, and
+writes none: what it sends through adds the header, as that alone knows a
+request sent again.
 
 A client in Rust, TypeScript, PHP and Python takes its types from
 `codegen` and sends each operation through a transport its caller hands
