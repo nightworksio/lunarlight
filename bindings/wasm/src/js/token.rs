@@ -6,7 +6,7 @@ use wasm_bindgen::prelude::*;
 
 use super::{held, lent, thrown};
 
-/// The token `request` asks for, its nonce drawn from `random`, as JSON,
+/// The token `request` asks for, its `jti` drawn from `random`, as JSON,
 /// its key the value at its place in `secrets`.
 ///
 /// # Errors

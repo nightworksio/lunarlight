@@ -29,6 +29,25 @@ fn a_token_minted_is_read_back_and_its_hash_holds_it() {
 }
 
 #[test]
+fn a_token_is_read_by_whom_it_is_for_as_made_by_its_issuer() {
+    let key = Secret::new(SHARED.as_bytes(), None);
+    let request = r#"{ "signing": { "id": "k1", "jwk": { "secret": 0 } }, "purpose": "invite", "lasts": 60, "issuer": "id", "audience": "notes", "now": 1800000000000 }"#;
+    let minted = answered(&mint(request, &[7; 16], &[&key]).unwrap());
+    let token = Secret::new(minted["token"].as_str().unwrap().as_bytes(), None);
+    let reading = |named: &str| {
+        let request = format!(
+            r#"{{ "keys": [{{ "id": "k1", "jwk": {{ "secret": 0 }} }}], "purpose": "invite", {named} "now": 1800000000000, "token": {{ "secret": 1 }} }}"#
+        );
+        read_token(&request, &[&key, &token]).map_err(|failure| failure.kind)
+    };
+    let claims = reading(r#""issuer": "id", "audience": "notes","#).unwrap();
+    assert_eq!(answered(&claims)["issuer"], "id");
+    let other = reading(r#""issuer": "other", "audience": "notes","#);
+    assert_eq!(other.unwrap_err(), "wrong_issuer");
+    assert_eq!(reading("").unwrap_err(), "wrong_audience");
+}
+
+#[test]
 fn a_key_of_another_kind_or_no_jwk_is_the_callers_mistake() {
     let not = Secret::new(b"not json", None);
     let request = r#"{ "signing": { "id": "k1", "jwk": { "secret": 0 } }, "purpose": "invite", "lasts": 60, "now": 0 }"#;

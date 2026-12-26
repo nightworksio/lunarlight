@@ -3,8 +3,8 @@
 //! held to their kept form.
 //!
 //! ```text
-//! mint        { "signing", "purpose", "lasts", "subject"?, "now" }, random → { "token", "hash", "issued", "expires" }
-//! read        { "keys", "purpose", "leeway"?, "now", "token", "written"? } → { "key_id", "purpose", "issued", "expires", "subject", "hash", "until" }
+//! mint        { "signing", "purpose", "lasts", "subject"?, "issuer"?, "audience"?, "now" }, random → { "token", "hash", "issued", "expires" }
+//! read        { "keys", "purpose", "leeway"?, "issuer"?, "audience"?, "now", "token", "written"? } → { "key_id", "purpose", "issued", "expires", "subject", "issuer", "hash", "until" }
 //! random      random                                                    → { "token", "hash" }
 //! hash        { "token" }                                               → "sha256:…"
 //! holds       { "token", "written" }                                    → true | false
@@ -31,7 +31,7 @@
 //! `now` is a moment in milliseconds since 1970, as a host's date gives
 //! it, read to its whole second; `lasts` and `leeway` are seconds, and
 //! `issued`, `expires` and `until` whole seconds since 1970. The random
-//! bytes a host hands are the nonce's 16, a token's 32, or a code's draws
+//! bytes a host hands are the `jti`'s 16, a token's 32, or a code's draws
 //! of 8 each, up to 4. A TOTP `step` and `after` are steps of 30 seconds
 //! since 1970. Each signature is made and checked by the pure
 //! implementation of `crypto`'s ports, which answers at once.
@@ -81,6 +81,8 @@ struct Minting {
     purpose: String,
     lasts: u64,
     subject: Option<String>,
+    issuer: Option<String>,
+    audience: Option<String>,
     now: i64,
 }
 
@@ -91,6 +93,8 @@ struct Reading {
     keys: Vec<Named>,
     purpose: String,
     leeway: Option<u64>,
+    issuer: Option<String>,
+    audience: Option<String>,
     now: i64,
     token: Place,
     written: Option<bool>,
@@ -185,7 +189,7 @@ fn seconds(at: Timestamp) -> i64 {
     at.as_second()
 }
 
-/// Mints the token `request` asks for, its nonce drawn from `random`.
+/// Mints the token `request` asks for, its `jti` drawn from `random`.
 ///
 /// # Errors
 ///
@@ -211,6 +215,12 @@ pub fn mint(request: &str, random: &[u8], secrets: &[&Secret]) -> Result<String,
     let mut asked = Mint::new(&minting.purpose, Duration::from_secs(minting.lasts));
     if let Some(subject) = &minting.subject {
         asked = asked.subject(subject);
+    }
+    if let Some(issuer) = &minting.issuer {
+        asked = asked.issuer(issuer);
+    }
+    if let Some(audience) = &minting.audience {
+        asked = asked.audience(audience);
     }
     let clock = told(minting.now)?;
     let crypto = RustCrypto::new(Handed::new(&[]));
@@ -253,6 +263,12 @@ pub fn read_token(request: &str, secrets: &[&Secret]) -> Result<String, Failure>
     if let Some(leeway) = reading.leeway {
         expect = expect.leeway(Duration::from_secs(leeway));
     }
+    if let Some(issuer) = &reading.issuer {
+        expect = expect.issuer(issuer);
+    }
+    if let Some(audience) = &reading.audience {
+        expect = expect.audience(audience);
+    }
     let clock = told(reading.now)?;
     let token = whole(secrets, reading.token.secret)?;
     let crypto = RustCrypto::verifying();
@@ -269,6 +285,7 @@ pub fn read_token(request: &str, secrets: &[&Secret]) -> Result<String, Failure>
         "issued": seconds(claims.issued()),
         "expires": seconds(claims.expires()),
         "subject": claims.subject(),
+        "issuer": claims.issuer(),
         "hash": claims.hash().to_string(),
         "until": seconds(claims.spend().until()),
     })))

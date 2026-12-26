@@ -126,8 +126,10 @@ fn answer(case: &str, input: &Value) -> Value {
                 "lasts": input["lasts"],
                 "now": milliseconds(&input["now"]),
             });
-            if let Some(subject) = input.get("subject") {
-                request["subject"] = subject.clone();
+            for optional in ["subject", "issuer", "audience"] {
+                if let Some(given) = input.get(optional) {
+                    request[optional] = given.clone();
+                }
             }
             mint(&request.to_string(), &unhexed(&input["nonce"]), &lent.all()).map(|written| {
                 let mut minted: Value = serde_json::from_str(&written).unwrap();
@@ -150,7 +152,7 @@ fn answer(case: &str, input: &Value) -> Value {
                 "now": milliseconds(&input["now"]),
                 "token": lent.lend(input["token"].as_str().unwrap()),
             });
-            for optional in ["leeway", "written"] {
+            for optional in ["leeway", "issuer", "audience", "written"] {
                 if let Some(given) = input.get(optional) {
                     request[optional] = given.clone();
                 }
