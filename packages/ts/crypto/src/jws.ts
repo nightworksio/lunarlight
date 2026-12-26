@@ -17,13 +17,7 @@
 // Each certificate is in base64 with its padding, as section 4.1.6 writes it, and there are at
 // most `MOST_CHAIN`.
 
-import {
-    type Bytes,
-    jsonObject,
-    jsonUnique,
-    longerThan,
-    utf8,
-} from '@nightworksio/lunarlight-bytes';
+import { type Bytes, jsonUnique, longerThan, utf8 } from '@nightworksio/lunarlight-bytes';
 import { base64url, fromBase64, fromBase64url } from '@nightworksio/lunarlight-encoding';
 import { Secret } from '@nightworksio/lunarlight-secret';
 
@@ -163,7 +157,7 @@ export class Compact {
     /**
      * The token `token`, of at most `most` bytes. It throws a {@link JwsError} of `malformed`
      * where it is longer, is not three parts each in base64url without padding, or has a header
-     * that is not a JSON object or whose `kid` is there and not text.
+     * that is not a JSON object, names a member twice, however deep, or has a `kid` that is not text.
      */
     static read(token: string, most: number = MOST_COMPACT_BYTES): Compact {
         // The length is asked first, so a token of millions of dots is never cut into its parts.
@@ -180,7 +174,7 @@ export class Compact {
             Bytes,
             Bytes,
         ];
-        const header = jsonObject(head) ?? malformed();
+        const header = jsonUnique(head) ?? malformed();
         // A key is named by text alone: a `kid` of another type names no key, and is not read as
         // naming none.
         if (Object.hasOwn(header, 'kid') && typeof header['kid'] !== 'string') {

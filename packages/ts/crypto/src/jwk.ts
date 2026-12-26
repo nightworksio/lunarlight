@@ -1,6 +1,6 @@
 // JSON Web Keys (RFC 7517), one at a time and as a set.
 
-import { type Bytes, byUnits, counts, jsonObject, utf8 } from '@nightworksio/lunarlight-bytes';
+import { type Bytes, byUnits, counts, jsonUnique, utf8 } from '@nightworksio/lunarlight-bytes';
 import { type Secret, SecretBytes } from '@nightworksio/lunarlight-secret';
 import { fromBase64url } from '@nightworksio/lunarlight-encoding';
 
@@ -126,7 +126,7 @@ export class Jwk {
             if (json.length > MOST_TEXT_BYTES) {
                 throw new KeyError('too_large');
             }
-            return fromMembers(jsonObject(json) ?? refused('json'), name);
+            return fromMembers(jsonUnique(json) ?? refused('json'), name);
         });
     }
 
@@ -284,14 +284,15 @@ export class JwkSet {
     /**
      * The keys of the set `json` holds, within `limits`. It throws a {@link KeyError} of
      * `too_large` where `json` passes a limit, and of `json` where it is not a JSON object with a
-     * list of `keys`.
+     * list of `keys`, or names a member twice, in the set or in one of its keys: of the two one
+     * reader keeps the first and another the last.
      */
     static read(json: string | Uint8Array, limits: Limits = new Limits()): JwkSet {
         const bytes = typeof json === 'string' ? utf8(json) : json;
         if (bytes.length > limits.mostBytes()) {
             refused('too_large');
         }
-        const listed = (jsonObject(bytes) ?? refused('json'))['keys'];
+        const listed = (jsonUnique(bytes) ?? refused('json'))['keys'];
         if (!Array.isArray(listed)) {
             refused('json');
         }
