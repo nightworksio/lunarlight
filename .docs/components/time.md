@@ -10,6 +10,7 @@ instant. Beside them: retries, dates, cron and calendars.
 | [`rand`](#rand) | the port random bytes are drawn through | yes | | |
 | [`port`](#port) | the macro every port is written with | yes | | |
 | [`backoff`](#backoff) | waits that double, jitter, a breaker, a token bucket | yes | yes | yes |
+| [`lock`](#lock) | an async lock with no runtime, and one for each key | yes | | |
 | [`calendar`](#calendar) | the Gregorian calendar as numbers | yes | | yes |
 | [`schedule`](#schedule) | cron and quiet hours in a time zone | yes | yes | yes |
 | [`ical`](#ical) | iCalendar files read, expanded and written | yes | | yes |
@@ -115,6 +116,47 @@ opened by a `Trip`'s failures, and `Bucket`, a token bucket of a `Rate`.
 [`pace`](egress.md#pace) runs them in front of an `Http`. See the
 [crate README](../../crates/lunarlight-backoff/README.md),
 [the spec](../spec/l0.md) and [`vectors/backoff`](../../vectors/backoff).
+
+## `lock`
+
+`Lock` holds a value for one holder at a time, and the others wait their
+turn as futures, with no runtime. The turn goes to whoever came first, and
+a wait that is dropped gives up its place:
+
+<!-- from: crates/lunarlight-lock/src/lib.rs -->
+
+```rust
+let lock = Lock::new(vec![1]);
+let mut context = Context::from_waker(Waker::noop());
+
+// Free, so whoever asks first holds it.
+let mut held = lock.try_lock().expect("a free lock is taken");
+held.value().push(2);
+
+// Held, so the next waits, and has the turn once the first lets go.
+let mut next = pin!(lock.lock());
+assert!(next.as_mut().poll(&mut context).is_pending());
+drop(held);
+```
+
+`Keyed` is a lock for each key, such as a path or an account. A key is
+kept only while it is held or waited for, and the keys kept at once are
+bounded:
+
+<!-- from: crates/lunarlight-lock/src/lib.rs -->
+
+```rust
+let locks = Keyed::within(Limits::new().keys(1));
+let held = locks.try_lock("notes/1").expect("one key fits");
+assert!(held.is_some());
+
+// A second key is one too many, and is refused without being kept.
+let refused = locks.try_lock("notes/2").expect_err("the bound is one key");
+assert_eq!(refused.kind(), "too_many_keys");
+```
+
+See the [crate README](../../crates/lunarlight-lock/README.md) and
+[the spec](../spec/l0.md).
 
 ## `calendar`
 

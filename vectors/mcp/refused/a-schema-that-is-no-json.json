@@ -1,0 +1,20 @@
+{
+  "component": "mcp",
+  "case": "refused/a-schema-that-is-no-json",
+  "input": {
+    "server": {
+      "name": "acme",
+      "version": "1",
+      "tools": [
+        {
+          "name": "a",
+          "input": "{"
+        }
+      ]
+    }
+  },
+  "expect": {
+    "error": "bad_schema",
+    "detail": "json"
+  }
+}

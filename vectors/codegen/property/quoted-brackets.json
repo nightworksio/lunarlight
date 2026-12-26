@@ -1,0 +1,12 @@
+{
+  "component": "codegen",
+  "case": "property/quoted-brackets",
+  "input": {
+    "name": "a[0]"
+  },
+  "expect": {
+    "ok": {
+      "property": "\"a[0]\""
+    }
+  }
+}

@@ -1,0 +1,16 @@
+{
+  "component": "browser",
+  "case": "shots/cdp/plan-with-a-marker-of-a-digit-first",
+  "input": {
+    "plan": {
+      "marker": "1data",
+      "urls": [
+        "https://app.example/pricing"
+      ]
+    },
+    "steps": []
+  },
+  "expect": {
+    "error": "bad_marker"
+  }
+}

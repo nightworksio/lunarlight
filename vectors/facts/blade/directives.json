@@ -258,6 +258,16 @@
           ],
           "kind": "directive",
           "name": "datetime"
+        },
+        {
+          "at": [
+            175,
+            182,
+            9,
+            1
+          ],
+          "kind": "element",
+          "name": "style"
         }
       ],
       "strings": [
@@ -310,21 +320,6 @@
               "line"
             ],
             "quote": "single"
-          }
-        },
-        {
-          "at": [
-            174,
-            236,
-            8,
-            21
-          ],
-          "position": "output",
-          "text": {
-            "pieces": [
-              "\n<style>@media (max-width: 600px) { p { margin: 0 } }</style>\n"
-            ],
-            "quote": "bare"
           }
         }
       ]

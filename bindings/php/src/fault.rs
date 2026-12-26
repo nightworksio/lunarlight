@@ -160,6 +160,7 @@ fn ours() -> bool {
     feature = "json",
     feature = "jsonld",
     feature = "locale",
+    feature = "merge",
     feature = "messageformat",
     feature = "problem",
     feature = "redact",

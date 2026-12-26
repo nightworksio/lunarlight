@@ -125,6 +125,10 @@ in [L1 values](l1.md).
   byte that is no part of a UTF-8 character, and `not_an_object` at a
   value that is no object, since an answer, a delivery or a record is
   read for its members by name.
+  `parse_frame` (TS `parseFrame`) reads a text so within its reader's own
+  limits and refuses it as one of the reader's own reasons, which is how a
+  message of a connection is read. `Node::as_u64` is a number written in
+  digits alone, to 2⁶⁴ − 1, and `Node::as_str` (TS `asString`) a string.
 - An error is a kind, a byte offset and a line, never a part of the
   document.
 - `quoted` writes one string as JSON, as `JSON.stringify` and the
@@ -413,6 +417,39 @@ in [L1 values](l1.md).
   ends nothing early: no `*/`, no PHP `?>`, no line separator, and no
   coding declaration on Python's first two lines. It uses `shown`, in the
   layer below. The TypeScript package answers `vectors/codegen/`.
+- `property` writes a property's name as TypeScript and JavaScript read
+  one in an object, an interface, a type or a class. A name of ASCII
+  letters, digits, `_` and `$` that no digit starts is bare, a word the
+  language keeps among them, since a property is named by any
+  `IdentifierName`. Any other is a string literal in the style asked for.
+- A name beyond ASCII is quoted, since the letters a compiler reads bare
+  change with its version of Unicode. A name of digits is quoted too: bare
+  it is a number, which names the property its value is spelled as, so
+  `1.0` would name `1`.
+- `__proto__`, `constructor` and `prototype` are computed names,
+  `["__proto__"]`. In an object literal `__proto__: v` sets the prototype
+  whether or not the name is quoted (ECMAScript, Annex B.3.1), and in a
+  class `constructor` is the constructor either way. The generator names
+  the members of an interface through `property`.
+- The generator writes Rust as rustfmt writes it in the 2024 edition and
+  TypeScript as Prettier writes it, each with its defaults, so that
+  `cargo fmt --check` and `prettier --check` find nothing to change in a
+  file. A line a name makes wider than 100 columns in Rust or 80 in
+  TypeScript is broken where the formatter breaks it.
+- In Rust that is a field, a type alias, a variant, a `derive`, a
+  `rename` or a `tag`, and the order of each `pub use`. The `impl` that
+  reads an open enum is marked `#[rustfmt::skip]`, since rustfmt breaks
+  an arm of a pattern and a name in more ways than its width says.
+- In TypeScript that is a union, an array of one, a tuple and an object
+  of any key, in an alias or a member. A line Prettier lays out by a rule
+  the generator does not hold is written under `// prettier-ignore`: a
+  type nested deeper than those, and a member named beyond ASCII, whose
+  quotes Prettier takes off where it reads an identifier.
+- A number of the schema is written in TypeScript as Prettier writes the
+  literal: `2.50` as `2.5`, `1E+05` as `1e5` and `3e00` as `3`, with `1.0`
+  and `100` as they are.
+- A width is counted in characters. A name in the JSON with a character a
+  terminal shows two columns wide, or none, is laid out by its count.
 - `inert` writes a text from anywhere for a doc comment, so that what reads
   one besides the language takes it for plain text. A line loses the spaces
   and tabs around it. `` \ ` * _ [ ] | ~ @ `` are each written after a
@@ -556,7 +593,8 @@ in [L1 values](l1.md).
   its case (`Language::Rust->identifier()`, `Casing::Snake->of()`,
   `Casing::words()`), a `Style` and an `Indent`, a `Writer` whose calls
   each answer the writer itself, so they chain, with `Writer::inert()` and
-  `Writer::span()` for what a doc comment is handed, and a `Generator` of a
+  `Writer::span()` for what a doc comment is handed and
+  `Writer::property()` for a property's name, and a `Generator` of a
   `Language` whose `files()` and `kept()` take the schema's documents and
   read them through `schema` inside the extension. `kept()` hands each
   `File` to a callable grammar, and a file it does not read back is an

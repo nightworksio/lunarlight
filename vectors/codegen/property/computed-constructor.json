@@ -1,0 +1,12 @@
+{
+  "component": "codegen",
+  "case": "property/computed-constructor",
+  "input": {
+    "name": "constructor"
+  },
+  "expect": {
+    "ok": {
+      "property": "[\"constructor\"]"
+    }
+  }
+}

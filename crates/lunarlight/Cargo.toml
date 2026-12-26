@@ -60,6 +60,7 @@ base = [
   "idna",
   "ip",
   "lines",
+  "lock",
   "named",
   "port",
   "rand",
@@ -73,12 +74,14 @@ values = [
   "codegen",
   "crypto",
   "csv",
+  "directive",
   "gitconfig",
   "gzip",
   "http",
   "ident",
   "json",
   "locale",
+  "merge",
   "problem",
   "schedule",
   "schema",
@@ -93,6 +96,7 @@ values = [
 ]
 engines = [
   "aws",
+  "browser",
   "ci",
   "codeowners",
   "config",
@@ -107,6 +111,7 @@ engines = [
   "llm",
   "mail",
   "markdown",
+  "mcp",
   "messageformat",
   "oauth",
   "oci",
@@ -152,6 +157,7 @@ activitypub = ["dep:lunarlight-activitypub"]
 aws = ["dep:lunarlight-aws"]
 aws-lambda = ["dep:lunarlight-aws-lambda"]
 backoff = ["dep:lunarlight-backoff"]
+browser = ["dep:lunarlight-browser"]
 bytes = ["dep:lunarlight-bytes"]
 calendar = ["dep:lunarlight-calendar"]
 cassette = ["dep:lunarlight-cassette"]
@@ -177,6 +183,7 @@ crypto-rustcrypto = [
 ]
 crypto-native = ["dep:lunarlight-crypto-native"]
 crypto-webcrypto = ["dep:lunarlight-crypto-webcrypto"]
+directive = ["dep:lunarlight-directive"]
 doctor = ["dep:lunarlight-doctor", "lunarlight-doctor/ci"]
 egress = ["dep:lunarlight-egress"]
 egress-fetch = ["dep:lunarlight-egress-fetch"]
@@ -212,6 +219,7 @@ llm = ["dep:lunarlight-llm"]
 llm-spin = ["dep:lunarlight-llm-spin"]
 llm-workers = ["dep:lunarlight-llm-workers"]
 locale = ["dep:lunarlight-locale"]
+lock = ["dep:lunarlight-lock"]
 mail = [
   "dep:lunarlight-mail",
   "lunarlight-mail/vendors",
@@ -220,6 +228,8 @@ markdown = [
   "dep:lunarlight-markdown",
   "lunarlight-markdown/html",
 ]
+mcp = ["dep:lunarlight-mcp"]
+merge = ["dep:lunarlight-merge"]
 messageformat = [
   "dep:lunarlight-messageformat",
   "lunarlight-messageformat/dates",
@@ -245,10 +255,12 @@ problem = [
   "lunarlight-problem/glob",
   "lunarlight-problem/idna",
   "lunarlight-problem/ip",
+  "lunarlight-problem/lock",
   "lunarlight-problem/rand",
   "lunarlight-problem/units",
   "lunarlight-activitypub?/problem",
   "lunarlight-aws?/problem",
+  "lunarlight-browser?/problem",
   "lunarlight-cassette?/problem",
   "lunarlight-chat?/problem",
   "lunarlight-ci?/problem",
@@ -279,6 +291,8 @@ problem = [
   "lunarlight-locale?/problem",
   "lunarlight-mail?/problem",
   "lunarlight-markdown?/problem",
+  "lunarlight-mcp?/problem",
+  "lunarlight-merge?/problem",
   "lunarlight-messageformat?/problem",
   "lunarlight-oauth?/problem",
   "lunarlight-oci?/problem",
@@ -359,6 +373,7 @@ lunarlight-activitypub = { workspace = true, optional = true }
 lunarlight-aws = { workspace = true, optional = true }
 lunarlight-aws-lambda = { workspace = true, optional = true }
 lunarlight-backoff = { workspace = true, optional = true }
+lunarlight-browser = { workspace = true, optional = true }
 lunarlight-bytes = { workspace = true, optional = true }
 lunarlight-calendar = { workspace = true, optional = true }
 lunarlight-cassette = { workspace = true, optional = true }
@@ -374,6 +389,7 @@ lunarlight-crypto = { workspace = true, optional = true }
 lunarlight-csv = { workspace = true, optional = true }
 lunarlight-crypto-rustcrypto = { workspace = true, optional = true }
 lunarlight-crypto-webcrypto = { workspace = true, optional = true }
+lunarlight-directive = { workspace = true, optional = true }
 lunarlight-doctor = { workspace = true, optional = true }
 lunarlight-egress = { workspace = true, optional = true }
 lunarlight-egress-fetch = { workspace = true, optional = true }
@@ -405,8 +421,11 @@ lunarlight-llm = { workspace = true, optional = true }
 lunarlight-llm-spin = { workspace = true, optional = true }
 lunarlight-llm-workers = { workspace = true, optional = true }
 lunarlight-locale = { workspace = true, optional = true }
+lunarlight-lock = { workspace = true, optional = true }
 lunarlight-mail = { workspace = true, optional = true }
 lunarlight-markdown = { workspace = true, optional = true }
+lunarlight-mcp = { workspace = true, optional = true }
+lunarlight-merge = { workspace = true, optional = true }
 lunarlight-messageformat = { workspace = true, optional = true }
 lunarlight-named = { workspace = true, optional = true }
 lunarlight-oauth = { workspace = true, optional = true }

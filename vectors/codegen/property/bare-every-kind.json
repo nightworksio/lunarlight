@@ -1,0 +1,12 @@
+{
+  "component": "codegen",
+  "case": "property/bare-every-kind",
+  "input": {
+    "name": "A0z9_$"
+  },
+  "expect": {
+    "ok": {
+      "property": "A0z9_$"
+    }
+  }
+}

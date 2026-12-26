@@ -1,0 +1,12 @@
+{
+  "component": "codegen",
+  "case": "property/quoted-hash",
+  "input": {
+    "name": "#a"
+  },
+  "expect": {
+    "ok": {
+      "property": "\"#a\""
+    }
+  }
+}

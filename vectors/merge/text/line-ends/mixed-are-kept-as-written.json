@@ -1,0 +1,20 @@
+{
+  "component": "merge",
+  "case": "text/line-ends/mixed-are-kept-as-written",
+  "input": {
+    "base": "a\nb\r\nc\n",
+    "ours": "a\nb\r\nc\nd\r\n",
+    "theirs": "A\r\nb\r\nc\n"
+  },
+  "expect": {
+    "ok": {
+      "clean": true,
+      "hunks": [
+        {
+          "clean": "A\r\nb\r\nc\nd\r\n"
+        }
+      ],
+      "written": "A\r\nb\r\nc\nd\r\n"
+    }
+  }
+}

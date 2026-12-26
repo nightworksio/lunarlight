@@ -34,9 +34,8 @@ import {
     lower,
 } from '@nightworksio/lunarlight-bytes';
 import { hex } from '@nightworksio/lunarlight-encoding';
+import { keptAsAscii } from '@nightworksio/lunarlight-idna';
 import { Address } from '@nightworksio/lunarlight-ip';
-
-import { reached } from './reached.ts';
 
 /**
  * What is wrong with a text that is no host on a list, by its name in every language: a fault of
@@ -106,10 +105,8 @@ export class Host {
      * The grammar takes an A-label as written, and so does the URL Standard. Browsers and the Rust
      * clients read a name through UTS #46, which refuses an A-label that writes no name it takes:
      * a name it does not give back as written is one no request reaches, so it is refused rather
-     * than listed. The text an A-label writes is asked of the platform's `URL`, which reads a host
-     * that is not ASCII through UTS #46 on every release, so the answer is the same on each. The
-     * platform's `URL` holds a name to less of the Bidi rule than the crate does, so a name of
-     * labels in both directions that the crate refuses for it may be listed here.
+     * than listed. The `idna` package reads it over the tables the crate reads, so the answer is the
+     * crate's on every platform, whatever its `URL` makes of an A-label.
      *
      * @throws {HostError} what is wrong with `text` and the byte of it the fault is at, where it is
      * neither; what is bracketed or ends in a number was meant as an address, and is refused as
@@ -160,7 +157,7 @@ export function hostOrFault(text: string): Host | readonly [HostFault, number] {
     const fault = hostNameFault(text, { rooted: true });
     if (fault === undefined) {
         const folded = lower(text.endsWith('.') ? text.slice(0, -1) : text);
-        return reached(folded) ? new Host(folded, `0${folded}`) : ['unreached', 0];
+        return keptAsAscii(folded) ? new Host(folded, `0${folded}`) : ['unreached', 0];
     }
     return text.startsWith('[') || fault[0] === 'numeric' ? ['address', 0] : fault;
 }

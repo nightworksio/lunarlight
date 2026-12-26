@@ -1,0 +1,12 @@
+{
+  "component": "codegen",
+  "case": "property/kept-word-yield",
+  "input": {
+    "name": "yield"
+  },
+  "expect": {
+    "ok": {
+      "property": "yield"
+    }
+  }
+}

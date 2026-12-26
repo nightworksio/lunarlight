@@ -1,0 +1,28 @@
+{
+  "component": "oci",
+  "case": "tags/link-on-empty-page-to-itself",
+  "input": {
+    "page": 2,
+    "pages": [
+      {
+        "status": 200,
+        "body": "{\"name\":\"acme/app\",\"tags\":[]}",
+        "link": "</v2/acme/app/tags/list?n=2&last=a>; rel=\"next\""
+      },
+      {
+        "status": 200,
+        "body": "{\"name\":\"acme/app\",\"tags\":[]}",
+        "link": "</v2/acme/app/tags/list?n=2&last=a>; rel=\"next\""
+      }
+    ]
+  },
+  "expect": {
+    "ok": {
+      "tags": [],
+      "asked": [
+        "https://registry.example/v2/acme/app/tags/list?n=2",
+        "https://registry.example/v2/acme/app/tags/list?n=2&last=a"
+      ]
+    }
+  }
+}

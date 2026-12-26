@@ -23,6 +23,7 @@ on:
       - crates/lunarlight-crypto/**
       - crates/lunarlight-doctor/**
       - crates/lunarlight-encoding/**
+      - crates/lunarlight-forge/**
       - crates/lunarlight-gitconfig/**
       - crates/lunarlight-glob/**
       - crates/lunarlight-http/**
@@ -30,6 +31,7 @@ on:
       - crates/lunarlight-ip/**
       - crates/lunarlight-json/**
       - crates/lunarlight-lines/**
+      - crates/lunarlight-lock/**
       - crates/lunarlight-named/**
       - crates/lunarlight-port/**
       - crates/lunarlight-problem/**

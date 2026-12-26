@@ -10,7 +10,6 @@ import {
     type Flow,
     type Issue,
     type Listed,
-    type Listing,
     Milestone,
     type Owner,
     type Repository,
@@ -32,6 +31,8 @@ import {
     type RawRead,
     WriteError,
     type Wanted,
+    confirmedDirectory,
+    confirmedTree,
     createOrphanBranch,
     ensureOrphanBranch,
     writeFiles,
@@ -89,7 +90,10 @@ function named(asked: Repository, read: Fields): Owner {
 }
 
 /** `listing`, what it finds written as a page of `pages/…` writes it, each item by `key`. */
-function listedBy<T>(listing: Listing<T>, key: (item: T) => unknown): Flow<unknown> {
+function listedBy<T>(
+    listing: Flow<Listed<T> | undefined>,
+    key: (item: T) => unknown,
+): Flow<unknown> {
     return writing(listing, (found: Listed<T> | undefined) =>
         found === undefined ? null : { found: found.items().map(key), whole: found.whole() },
     );
@@ -120,6 +124,23 @@ function rawWritten(found: RawRead | undefined): unknown {
     return found === 'unchanged'
         ? found
         : { base64: base64(found.content()), etag: found.etag() ?? null };
+}
+
+/** The flow `listing` makes of the reference and the path `value` names, each entry with its size. */
+function placed(
+    asked: Repository,
+    value: unknown,
+    listing: (
+        asked: Repository,
+        reference: string,
+        path?: string,
+    ) => Flow<Listed<Entry> | undefined>,
+): Flow<unknown> {
+    const read = fields(value, ['reference', 'path']);
+    return listedBy(
+        listing(asked, nullable(read['reference']) ?? '', nullable(read['path'])),
+        sized,
+    );
 }
 
 /** The flow the call `name` of this family makes of `value` on `asked`. */
@@ -175,15 +196,12 @@ function flow(asked: Repository, name: string, value: unknown): Flow<unknown> {
             const read = fields(value, ['image', 'name']);
             return imageTag(asked, number(read['image']), text(read['name']));
         }
-        case 'directory': {
-            const read = fields(value, ['reference', 'path']);
-            const listing = directory(
-                asked,
-                nullable(read['reference']) ?? '',
-                nullable(read['path']),
-            );
-            return listedBy(listing, sized);
-        }
+        case 'directory':
+            return placed(asked, value, directory);
+        case 'confirmed_tree':
+            return placed(asked, value, confirmedTree);
+        case 'confirmed_directory':
+            return placed(asked, value, confirmedDirectory);
         case 'raw': {
             const read = fields(value, ['path', 'reference', 'etag']);
             const reading = raw(asked, nullable(read['path']) ?? '', nullable(read['reference']));

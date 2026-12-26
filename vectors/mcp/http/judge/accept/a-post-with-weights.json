@@ -1,0 +1,22 @@
+{
+  "component": "mcp",
+  "case": "http/judge/accept/a-post-with-weights",
+  "input": {
+    "method": "POST",
+    "headers": [
+      [
+        "Accept",
+        "application/json;q=0.5, text/event-stream;q=1"
+      ]
+    ]
+  },
+  "expect": {
+    "ok": {
+      "entry": "post",
+      "session": null,
+      "stated": null,
+      "revision": "2025-03-26",
+      "resume": null
+    }
+  }
+}

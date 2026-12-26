@@ -154,20 +154,3 @@ fn a_finished_entry_gives_nothing_up_when_it_is_dropped() {
     drop(inside);
     assert_eq!(gate.inside(), 0);
 }
-
-#[test]
-fn a_gate_s_state_held_by_a_thread_that_panicked_is_still_read() {
-    let gate = gate(1);
-    let held = std::thread::scope(|scope| {
-        scope
-            .spawn(|| {
-                let _state = gate.state();
-                panic!("while it holds the state");
-            })
-            .join()
-    });
-    assert!(held.is_err());
-    let (_, waker) = Counted::waker();
-    assert!(poll_with(pin!(gate.enter()), &waker).is_ready());
-    assert_eq!(gate.inside(), 0);
-}

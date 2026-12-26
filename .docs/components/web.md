@@ -11,6 +11,7 @@ nothing fetched that the caller did not send.
 | [`jsonld`](#jsonld) | the JSON-LD blocks of a page, as a browser finds them | yes | yes | yes |
 | [`hls`](#hls) | HLS playlists read, with every address resolved | yes | | yes |
 | [`activitypub`](#activitypub) | an inbox's checks, and deliveries and fetches as requests | yes | | yes |
+| [`browser`](#browser) | a browser driven over its WebSocket, and screenshots of marked elements | yes | | yes |
 
 ## `feed`
 
@@ -145,3 +146,50 @@ Sorted is RFC 8785's form, so numbers are written as ECMAScript writes
 them. See the
 [crate README](../../crates/lunarlight-activitypub/README.md),
 [the spec](../spec/l3.md) and [`vectors/activitypub`](../../vectors/activitypub).
+
+## `browser`
+
+A browser driven over the Chrome DevTools Protocol (Chrome, Chromium,
+Edge) or WebDriver BiDi (Firefox), with no runtime; and on top a run
+that shoots each page whole and each element marked with an attribute
+such as `data-shot`, cut out by the browser.
+
+<!-- from: crates/lunarlight-browser/src/lib.rs -->
+
+```rust
+let plan = Plan::new(["https://app.example/pricing?token=t-1"])?;
+let mut shots = Shots::new(plan, Protocol::Cdp);
+let effects = shots.start(Timestamp::UNIX_EPOCH);
+let [Effect::Send(open), Effect::Wait(until)] = effects.as_slice() else { unreachable!() };
+assert_eq!(
+    open.as_str(),
+    r#"{"id":1,"method":"Target.createTarget","params":{"url":"about:blank"}}"#
+);
+// The page has thirty seconds.
+assert_eq!(until.as_second(), 30);
+assert!(!format!("{shots:?}").contains("t-1"));
+```
+
+The caller carries the frames, or `Driven` does over any `WebSockets`.
+A page that never loads, crashes or answers out of bounds fails with a
+reason, and the run goes on in a new tab.
+
+The browser loads each address it is given from where it runs, so a
+plan made from a stranger's addresses needs the browser itself kept
+from what it must not reach. Safari is not driven: it has no WebSocket
+of its own to drive it over. See the
+[crate README](../../crates/lunarlight-browser/README.md) and
+[the spec](../spec/l2-web.md).
+
+`lunarlight-shots` is the run as a command. It starts a Chrome, a
+Chromium, an Edge or a Firefox that is installed, headless and on a
+profile of its own, or takes a running one's `--endpoint`, and writes
+each PNG and a `manifest.json` into a directory.
+
+```text
+lunarlight-shots --out shots --browser firefox https://app.example/pricing
+```
+
+It connects to the browser on this machine and to nothing else, and
+downloads no browser. See its
+[crate README](../../crates/lunarlight-shots/README.md).

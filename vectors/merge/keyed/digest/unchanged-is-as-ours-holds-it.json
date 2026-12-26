@@ -1,0 +1,24 @@
+{
+  "component": "merge",
+  "case": "keyed/digest/unchanged-is-as-ours-holds-it",
+  "input": {
+    "base": {
+      "a": "v1"
+    },
+    "ours": {
+      "a": "v1 as ours wrote it"
+    },
+    "theirs": {
+      "a": "v1 as theirs wrote it"
+    },
+    "judge": "digest"
+  },
+  "expect": {
+    "ok": {
+      "merged": {
+        "a": "v1 as ours wrote it"
+      },
+      "conflicts": []
+    }
+  }
+}

@@ -18,8 +18,16 @@ A file made only where none is is one `put` whose `onlyIf` states
 `If-None-Match: *`, which R2 decides in the one call and answers with
 nothing where an object is there. A directory made is its marker, put
 the same way. When a file was last changed is when
-R2 says its object was uploaded. A move and a listing are refused as
-unsupported, as `ObjectFiles` says why.
+R2 says its object was uploaded. A move is refused as unsupported, as
+`ObjectFiles` says why.
+
+A directory listed, or the files below one walked, is the bucket's
+`list` of the keys below its prefix, a thousand an answer, started
+after a key and asked on where the bucket holds more.
+
+A binding does not say which bucket it reaches, so `R2Objects::new` is
+told its name, and the cursor of a walk is bound to it: a bucket called
+otherwise refuses the cursor.
 
 ## Lunarlight
 

@@ -488,3 +488,27 @@ which is taken when; each box earns its place by P8's rule.
       with the caller. The owner's choices: a bare `pt` is Brazil's
       Portuguese, as CLDR reads it, and a kept part's tag is read within
       a fixed bound.
+- [ ] **P9.171 `merge`.** (agent: `lunarlight-extractor`, then
+      `lunarlight-bindings`, M) A new L1 component with PHP and TS twins,
+      in L1 so that it cuts a text into lines through `lines`: two maps
+      merged by their keys over the map both started from, as a `Judge`
+      tells a change, so that the base may hold a digest of each value,
+      with a conflict of its kind for each key the sides disagree on; and
+      two texts merged by their lines, by Myers' shortest difference of
+      each side from the base, written with `git`'s markers. The owner's
+      choices: a conflicting key is left out of the merged map; the same
+      change on both sides is no conflict; line ends are kept as written;
+      and texts past a bound on their lines or on a side's difference are
+      refused with a typed error, never merged more coarsely. The hard
+      part: the same hunks in every language, which the same choice
+      between two shortest differences gives.
+- [ ] **P9.172 `directive`: a tool's directives in comments.** (agent:
+      `lunarlight-extractor`, S) A new L1 component, Rust only, with no
+      dependency and no parser: `read` reads `<tool>-ignore`,
+      `-ignore-next-line`, `-ignore-file`, `-disable` and `-enable` from
+      a comment's text, with the rules each names and its reason, and
+      `resolve` says what each covers, in lines, of a file whose comments
+      are handed over in their order. What covers nothing is answered as
+      such and never dropped. `facts` hands over the comments of the
+      languages it reads and puts each directive on the facts it covers.
+      Vectors under `vectors/directive/`, fuzz target `directive_read`.

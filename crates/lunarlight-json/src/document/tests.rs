@@ -155,6 +155,34 @@ fn a_scalar_holds_nothing_and_says_only_what_it_says() {
 }
 
 #[test]
+fn a_whole_number_is_digits_alone_up_to_the_most_sixty_four_bits_hold() {
+    let document = document(
+        "[0, 7, 18446744073709551615, 18446744073709551616, -1, -0, 1.0, 1e2, \"7\", null, [7]]",
+    );
+    let read: Vec<Option<u64>> = document
+        .root()
+        .children()
+        .map(|node| node.as_u64())
+        .collect();
+    assert_eq!(
+        read,
+        [
+            Some(0),
+            Some(7),
+            Some(u64::MAX),
+            None,
+            None,
+            None,
+            None,
+            None,
+            None,
+            None,
+            None
+        ]
+    );
+}
+
+#[test]
 fn a_value_knows_where_it_is_in_the_tree() {
     let document = document(TEXT);
     let d = document

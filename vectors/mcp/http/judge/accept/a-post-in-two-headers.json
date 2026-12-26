@@ -1,0 +1,26 @@
+{
+  "component": "mcp",
+  "case": "http/judge/accept/a-post-in-two-headers",
+  "input": {
+    "method": "POST",
+    "headers": [
+      [
+        "Accept",
+        "application/json"
+      ],
+      [
+        "Accept",
+        "text/event-stream"
+      ]
+    ]
+  },
+  "expect": {
+    "ok": {
+      "entry": "post",
+      "session": null,
+      "stated": null,
+      "revision": "2025-03-26",
+      "resume": null
+    }
+  }
+}

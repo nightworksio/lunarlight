@@ -1,0 +1,36 @@
+{
+  "component": "codegen",
+  "case": "generate/typescript/wide-fields",
+  "input": {
+    "language": "typescript",
+    "documents": [
+      [
+        "",
+        "{\"type\": \"object\", \"properties\": {\"name\": {\"type\": \"string\", \"description\": \"What it is called.\"}, \"tag\": {\"type\": [\"string\", \"null\"]}, \"age\": {\"type\": \"integer\"}, \"nickname_given_by_the_family_it_lives_with\": {\"type\": [\"string\", \"null\"]}, \"x-ray-taken-at-the-surgery-on-the-day-the-pet-was-first-brought-in-by-its-owner\": {\"type\": \"boolean\"}, \"kind\": {\"enum\": [\"cat\", \"dog\"]}, \"owner\": {\"type\": \"object\", \"properties\": {\"id\": {\"type\": \"string\"}}, \"required\": [\"id\"], \"additionalProperties\": false}}, \"required\": [\"name\", \"tag\", \"kind\"], \"additionalProperties\": false}"
+      ]
+    ],
+    "root": "PetOfTheHouseholdKeptInTheRegisterOfEveryPetOfTheTown"
+  },
+  "expect": {
+    "ok": {
+      "files": [
+        {
+          "path": "index.ts",
+          "text": "// Generated from a JSON Schema. Edit the schema, not this file.\n\nexport type { PetOfTheHouseholdKeptInTheRegisterOfEveryPetOfTheTown } from \"./pet-of-the-household-kept-in-the-register-of-every-pet-of-the-town.js\";\nexport type { PetOfTheHouseholdKeptInTheRegisterOfEveryPetOfTheTownKind } from \"./pet-of-the-household-kept-in-the-register-of-every-pet-of-the-town-kind.js\";\nexport type { PetOfTheHouseholdKeptInTheRegisterOfEveryPetOfTheTownOwner } from \"./pet-of-the-household-kept-in-the-register-of-every-pet-of-the-town-owner.js\";\n"
+        },
+        {
+          "path": "pet-of-the-household-kept-in-the-register-of-every-pet-of-the-town-kind.ts",
+          "text": "// Generated from a JSON Schema. Edit the schema, not this file.\n\nexport type PetOfTheHouseholdKeptInTheRegisterOfEveryPetOfTheTownKind =\n  \"cat\" | \"dog\";\n"
+        },
+        {
+          "path": "pet-of-the-household-kept-in-the-register-of-every-pet-of-the-town-owner.ts",
+          "text": "// Generated from a JSON Schema. Edit the schema, not this file.\n\nexport interface PetOfTheHouseholdKeptInTheRegisterOfEveryPetOfTheTownOwner {\n  id: string;\n}\n"
+        },
+        {
+          "path": "pet-of-the-household-kept-in-the-register-of-every-pet-of-the-town.ts",
+          "text": "// Generated from a JSON Schema. Edit the schema, not this file.\n\nimport type { PetOfTheHouseholdKeptInTheRegisterOfEveryPetOfTheTownKind } from \"./pet-of-the-household-kept-in-the-register-of-every-pet-of-the-town-kind.js\";\nimport type { PetOfTheHouseholdKeptInTheRegisterOfEveryPetOfTheTownOwner } from \"./pet-of-the-household-kept-in-the-register-of-every-pet-of-the-town-owner.js\";\n\nexport interface PetOfTheHouseholdKeptInTheRegisterOfEveryPetOfTheTown {\n  /** What it is called. */\n  name: string;\n  tag: string | null;\n  age?: number;\n  nickname_given_by_the_family_it_lives_with?: string | null;\n  \"x-ray-taken-at-the-surgery-on-the-day-the-pet-was-first-brought-in-by-its-owner\"?: boolean;\n  kind: PetOfTheHouseholdKeptInTheRegisterOfEveryPetOfTheTownKind;\n  owner?: PetOfTheHouseholdKeptInTheRegisterOfEveryPetOfTheTownOwner;\n}\n"
+        }
+      ]
+    }
+  }
+}

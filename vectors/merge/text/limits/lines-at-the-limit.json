@@ -1,0 +1,23 @@
+{
+  "component": "merge",
+  "case": "text/limits/lines-at-the-limit",
+  "input": {
+    "base": "1\n2\n3\n",
+    "ours": "1\n2\n3\n4",
+    "theirs": "0\n2\n3\n",
+    "limits": {
+      "lines": 4
+    }
+  },
+  "expect": {
+    "ok": {
+      "clean": true,
+      "hunks": [
+        {
+          "clean": "0\n2\n3\n4"
+        }
+      ],
+      "written": "0\n2\n3\n4"
+    }
+  }
+}

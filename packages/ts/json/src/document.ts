@@ -378,6 +378,11 @@ export class Document {
 
 inspectedAs(Document, 'Document', (one) => one.toJSON());
 
+/** What `node` says, where it is a string: the Rust crate's `Node::as_str`. */
+export function asString(node: Node | undefined): string | undefined {
+    return node?.kind === 'string' && typeof node.said === 'string' ? node.said : undefined;
+}
+
 /**
  * What `node` says, a key written twice holding the later value.
  *

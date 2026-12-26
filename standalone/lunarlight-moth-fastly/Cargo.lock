@@ -710,6 +710,7 @@ dependencies = [
 name = "lunarlight-files"
 version = "0.0.0"
 dependencies = [
+ "lunarlight-encoding",
  "lunarlight-glob",
  "lunarlight-port",
  "lunarlight-secret",
@@ -780,6 +781,10 @@ version = "0.0.0"
 dependencies = [
  "unicode-segmentation",
 ]
+
+[[package]]
+name = "lunarlight-lock"
+version = "0.0.0"
 
 [[package]]
 name = "lunarlight-moth"
@@ -881,6 +886,7 @@ dependencies = [
  "lunarlight-http",
  "lunarlight-json",
  "lunarlight-lines",
+ "lunarlight-lock",
  "lunarlight-port",
  "lunarlight-rand",
  "lunarlight-secret",

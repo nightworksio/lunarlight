@@ -1,0 +1,30 @@
+{
+  "component": "merge",
+  "case": "text/no-final-newline/a-conflict-of-last-lines-is-ended-before-each-marker",
+  "input": {
+    "base": "a\nb",
+    "ours": "a\nours",
+    "theirs": "a\ntheirs",
+    "markers": {
+      "ours": "ours",
+      "theirs": "theirs",
+      "base": "base"
+    }
+  },
+  "expect": {
+    "ok": {
+      "clean": false,
+      "hunks": [
+        {
+          "clean": "a\n"
+        },
+        {
+          "base": "b",
+          "ours": "ours",
+          "theirs": "theirs"
+        }
+      ],
+      "written": "a\n<<<<<<< ours\nours\n||||||| base\nb\n=======\ntheirs\n>>>>>>> theirs\n"
+    }
+  }
+}

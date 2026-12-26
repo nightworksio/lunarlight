@@ -192,32 +192,34 @@ jobs:
           BASE: ${{ github.event.pull_request.base.sha || needs.bases.outputs.landed }}
         run: .github/scripts/affected.py run ${BASE:+"$BASE"}
 
-  # Every commit since the base builds, not only the last (commits.sh): a
-  # push of a batch is checked commit by commit, and a commit that changed
-  # nothing the workspace builds from is passed over. Its base is the last
-  # push where it answered, passed or failed, so a commit found broken is
-  # named by that push's run alone, and the first push whose own commits
-  # all build is green. A run that is cancelled or times out answers
-  # nothing, so the next asks the same commits again, and builds only those
-  # no run found to build: the ledger of them (commits.sh, LEDGER) is saved
-  # whatever ends the run, under a key of the run's own, and each run starts
-  # from the newest. A push alone saves one, so a pull request's never
-  # reaches a push's run. The job may run as long as a hosted runner lets
-  # one, less the minutes the ledger takes to save, so a range no push cuts
-  # short is answered by the run it falls to.
+  # Every commit since the base builds, not only the last, each in the Cargo
+  # workspaces it changed what builds (commits.sh, workspaces.py). PHP and
+  # libclang are set up only where a commit reaches the PHP extension. Its
+  # base is the last push where it answered, passed or failed, so a commit
+  # found broken is named by that push's run alone, and the first push whose
+  # own commits all build is green. A run cancelled or timed out answers
+  # nothing: the next asks the same commits, and builds only those the ledger
+  # (commits.sh) does not hold. It is saved whatever ends the run, under a key
+  # of the run's own, and each run starts from the newest. A push alone saves
+  # one, so a pull request's never reaches a push's run. The job may run as
+  # long as a hosted runner lets one, less the minutes the ledger takes to
+  # save, so a range no push cuts short is answered by the run it falls to.
   commits:
     needs: bases
     if: ${{ needs.bases.outputs.commits != '' && needs.bases.outputs.landed == '' }}
     runs-on: ubuntu-latest
     timeout-minutes: 355
+    env:
+      BASE: ${{ needs.bases.outputs.commits }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           ref: ${{ github.sha }}
           fetch-depth: 0
           persist-credentials: false
-      # cargo check builds what clippy does of the dependencies, so the job
-      # restores clippy's cache and saves none of its own.
+      # cargo check builds what clippy does of the dependencies, the fuzz targets'
+      # too, so the job restores clippy's cache and saves none of its own. What
+      # another workspace alone has is built once a run, PyO3 for the image's python3.
       - uses: ./.github/actions/rust-cache # zizmor: ignore[self-repository] the $/ form is one actionlint refuses
         with:
           kind: clippy
@@ -226,8 +228,13 @@ jobs:
           path: ${{ runner.temp }}/commits-ledger
           key: commits-ledger-${{ github.run_id }}-${{ github.run_attempt }}
           restore-keys: commits-ledger-
+      - id: reaches
+        run: listed="$(.github/scripts/commits.sh --list "$BASE")"; if [[ "$listed" == *" bindings/php"* ]]; then echo "php=true" >> "$GITHUB_OUTPUT"; fi
+      - if: ${{ steps.reaches.outputs.php == 'true' }}
+        uses: ./.github/actions/php # zizmor: ignore[self-repository] the $/ form is one actionlint refuses
+        with:
+          extension: "true"
       - env:
-          BASE: ${{ needs.bases.outputs.commits }}
           LEDGER: ${{ runner.temp }}/commits-ledger
         run: .github/scripts/commits.sh "$BASE"
       - if: ${{ always() && github.ref == 'refs/heads/main' && github.event_name == 'push' }}
@@ -413,6 +420,22 @@ jobs:
         with:
           node: "26"
       - run: pnpm --dir packages/ts run temporal
+
+  # lunarlight-codegen's tests/fixtures/layout.json, written again by the pinned
+  # rustfmt and the packages' Prettier (codegen_layout.py): each case that differs
+  # is named and fails the job. `just codegen-layout` runs the same.
+  codegen-layout:
+    needs: reach
+    if: ${{ contains(fromJSON(needs.reach.outputs.suites), 'codegen-layout') }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: ${{ github.sha }}
+          persist-credentials: false
+      - uses: ./.github/actions/pnpm # zizmor: ignore[self-repository] the $/ form is one actionlint refuses
+      - run: python3 .github/scripts/codegen_layout.py --check
 
   # Each workspace of its own under standalone/, which no other job reaches,
   # one job each: standalone.sh runs each gate from inside it, the tests in
@@ -957,7 +980,7 @@ jobs:
   # Every job's result, as a table in the run's summary and as ci-report.json,
   # kept for a month (report.py). It fails where a job failed.
   report:
-    needs: [bases, clippy, reach, commits, rust, adapters, ts, temporal, standalone, standalone-mutants, docs, bench, msrv, wasm, moth-hosts, c, miri, windows, go, alone, unused, links, markdown, lines, signed-off, package-age, scripts, auth]
+    needs: [bases, clippy, reach, commits, rust, adapters, ts, temporal, codegen-layout, standalone, standalone-mutants, docs, bench, msrv, wasm, moth-hosts, c, miri, windows, go, alone, unused, links, markdown, lines, signed-off, package-age, scripts, auth]
     if: ${{ always() }}
     runs-on: ubuntu-latest
     timeout-minutes: 5

@@ -1,0 +1,37 @@
+{
+  "component": "forge",
+  "case": "answer/github-set-status-made",
+  "input": {
+    "forge": "github",
+    "call": {
+      "set_status": {
+        "sha": "6dcb09b5b57875f334f61aebed695e2e4193db5e",
+        "state": "failed",
+        "context": "ci/lint",
+        "description": "2 findings",
+        "target_url": "https://ci.example/runs/7"
+      }
+    },
+    "status": 201,
+    "headers": [],
+    "body": "{\"url\": \"https://api.github.com/repos/acme/app/statuses/6dcb09b5b57875f334f61aebed695e2e4193db5e\", \"id\": 9, \"node_id\": \"MDY\", \"state\": \"failure\", \"description\": \"2 findings\", \"target_url\": \"https://ci.example/runs/7\", \"context\": \"ci/lint\", \"created_at\": \"2026-12-01T10:00:00Z\", \"updated_at\": \"2026-12-01T10:00:00Z\", \"creator\": {\"login\": \"acme-ci[bot]\", \"id\": 41, \"type\": \"Bot\"}}"
+  },
+  "expect": {
+    "ok": {
+      "id": 9,
+      "context": "ci/lint",
+      "state": "failed",
+      "said": "failure",
+      "description": "2 findings",
+      "url": "https://ci.example/runs/7",
+      "sha": null,
+      "creator": {
+        "login": "acme-ci[bot]",
+        "bot": true
+      },
+      "allowed_to_fail": false,
+      "created": "2026-12-01T10:00:00Z",
+      "updated": "2026-12-01T10:00:00Z"
+    }
+  }
+}

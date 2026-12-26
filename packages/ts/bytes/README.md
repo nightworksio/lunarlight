@@ -8,7 +8,7 @@ Those packages are `@nightworksio/lunarlight-` followed by each of these:
 
 - `activitypub`, `backoff`, `cassette`, `cbor`, `ci`, `codegen`, `config`, `crawl`,
   `crypto`, `crypto-rustcrypto`, `csv`, `doctor`, `forge`, `gateway`, `http`,
-  `ical`, `ip`, `json`, `jsonld`, `locale`, `mail`, `messageformat`, `named`,
+  `ical`, `ip`, `json`, `jsonld`, `locale`, `mail`, `merge`, `messageformat`, `named`,
   `oauth`, `problem`, `redact`, `schedule`, `secret`, `sse`, `statement`, `token`,
   `units`, `version`, `webauthn`, `webhook`, `webpush` and `yaml`.
 
@@ -54,6 +54,10 @@ the Rust crates do:
   the Rust crates' timestamps cut it; `LATEST_INSTANT` is the last one a
   timestamp holds. `secondInDate` is the second a `Date` is in, rounded
   down as `secondIn` rounds, and `NaN` for a date that holds no time.
+- `millisOf` and `millisLater`: a `Date` in milliseconds since 1970,
+  refused where it holds no time, and the millisecond a wait from one ends
+  at, held to the last a timestamp holds, as the Rust crate
+  `lunarlight-clock`'s `later` holds a deadline.
 - `ByteReader`: the bytes of a binary structure read from the front,
   big-endian, each read refused through the caller's own refusal where too
   few are left, and taking nothing then, as the Rust crate
@@ -67,8 +71,8 @@ the Rust crates do:
 - `hostNameFault` and `isHostName`: a host's name as DNS writes it in
   ASCII, by RFC 1123's grammar and the root's dot or wildcard a caller's
   rules add, as the Rust crate `lunarlight-idna` reads one in its `host`,
-  whose vectors in `vectors/idna/host/` it answers: the first fault and the
-  byte it is at. `isNumberLabel` is the last label a URL reads as an
+  whose vectors in `vectors/idna/host/` the `idna` package answers through
+  it: the first fault and the byte it is at. `isNumberLabel` is the last label a URL reads as an
   address, and `MOST_HOST_BYTES` and `MOST_HOST_LABEL_BYTES` the lengths.
 - `Random`: a source of random bytes, which fills the bytes it is given or
   throws where it has none to give: what a package that draws bytes takes in

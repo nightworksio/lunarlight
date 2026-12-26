@@ -34,6 +34,7 @@
   },
   "expect": {
     "ok": {
+      "annotations": "{\"placed\":[{\"path\":\"config/app.toml\",\"line\":3,\"column\":null,\"level\":\"failure\",\"title\":\"doctor: A\",\"message\":\"what\\nmeans\\ntodo\"},{\"path\":\"doctor.toml\",\"line\":1,\"column\":null,\"level\":\"notice\",\"title\":\"doctor: B\",\"message\":\"why\"}],\"unplaced\":[]}",
       "code_quality": "[{\"description\":\"what\\nmeans\\ntodo\",\"check_name\":\"a\",\"fingerprint\":\"ffaac1083b5aabc2c57a8a657d8cfff0e559e2982d2d11b287b05d3ec68ce28a\",\"severity\":\"major\",\"location\":{\"path\":\"config/app.toml\",\"lines\":{\"begin\":3}}},{\"description\":\"why\",\"check_name\":\"b\",\"fingerprint\":\"02c341dd4060884bdeb9b72cbcddff150e112c97b9f22aa259cc73fae1428398\",\"severity\":\"info\",\"location\":{\"path\":\"doctor.toml\",\"lines\":{\"begin\":1}}}]",
       "github": "::error title=doctor%3A A,file=config/app.toml,line=3::what%0Ameans%0Atodo\n::notice title=doctor%3A B::why\n",
       "json": "{\"version\":1,\"name\":\"doctor\",\"status\":\"fail\",\"checks\":[{\"id\":\"a\",\"title\":\"A\",\"status\":\"fail\",\"what\":\"what\",\"means\":\"means\",\"todo\":\"todo\",\"location\":{\"file\":\"config/app.toml\",\"line\":3,\"column\":null},\"evidence\":[]},{\"id\":\"b\",\"title\":\"B\",\"status\":\"skip\",\"what\":\"why\",\"means\":null,\"todo\":null,\"location\":null,\"evidence\":[]}]}",

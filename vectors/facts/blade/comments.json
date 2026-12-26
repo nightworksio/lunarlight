@@ -9,6 +9,16 @@
     "ok": {
       "calls": [
         {
+          "at": [
+            0,
+            3,
+            1,
+            1
+          ],
+          "kind": "element",
+          "name": "p"
+        },
+        {
           "arguments": [
             {
               "name": "name",
@@ -138,37 +148,69 @@
           "name": "i"
         }
       ],
-      "strings": [
+      "comments": [
         {
           "at": [
-            0,
             3,
+            27,
             1,
-            1
+            4
           ],
-          "position": "output",
-          "text": {
-            "pieces": [
-              "<p>"
-            ],
-            "quote": "bare"
-          }
+          "kind": "markup",
+          "text": " it's {{ a() }} "
         },
         {
           "at": [
-            27,
-            32,
-            1,
-            28
+            50,
+            85,
+            2,
+            19
           ],
-          "position": "output",
-          "text": {
-            "pieces": [
-              "</p>\n"
-            ],
-            "quote": "bare"
-          }
+          "kind": "markup",
+          "text": " the control's :id=\"c()\" > "
         },
+        {
+          "at": [
+            108,
+            121,
+            2,
+            77
+          ],
+          "kind": "markup",
+          "text": " \"f\" "
+        },
+        {
+          "at": [
+            133,
+            149,
+            3,
+            8
+          ],
+          "kind": "markup",
+          "text": " h() }} "
+        },
+        {
+          "at": [
+            160,
+            176,
+            4,
+            8
+          ],
+          "kind": "markup",
+          "text": " it's ) "
+        },
+        {
+          "at": [
+            178,
+            189,
+            4,
+            26
+          ],
+          "kind": "markup",
+          "text": " k "
+        }
+      ],
+      "strings": [
         {
           "at": [
             46,
@@ -177,7 +219,7 @@
             15
           ],
           "position": {
-            "call": 0,
+            "call": 1,
             "index": 0
           },
           "text": {
@@ -195,7 +237,7 @@
             74
           ],
           "position": {
-            "call": 0,
+            "call": 1,
             "index": 2
           },
           "text": {
@@ -213,7 +255,7 @@
             24
           ],
           "position": {
-            "call": 4,
+            "call": 5,
             "index": 0
           },
           "text": {

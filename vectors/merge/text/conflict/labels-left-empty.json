@@ -1,0 +1,27 @@
+{
+  "component": "merge",
+  "case": "text/conflict/labels-left-empty",
+  "input": {
+    "base": "a\n",
+    "ours": "ours\n",
+    "theirs": "theirs\n",
+    "markers": {
+      "ours": "",
+      "theirs": "",
+      "base": ""
+    }
+  },
+  "expect": {
+    "ok": {
+      "clean": false,
+      "hunks": [
+        {
+          "base": "a\n",
+          "ours": "ours\n",
+          "theirs": "theirs\n"
+        }
+      ],
+      "written": "<<<<<<<\nours\n|||||||\na\n=======\ntheirs\n>>>>>>>\n"
+    }
+  }
+}

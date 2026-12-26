@@ -1,0 +1,16 @@
+{
+  "component": "merge",
+  "case": "text/limits/the-base-is-counted-first",
+  "input": {
+    "base": "1\n2\n3\n4\n",
+    "ours": "1\n2\n3\n4\n5\n",
+    "theirs": "1\n2\n3\n4\n",
+    "limits": {
+      "lines": 3
+    }
+  },
+  "expect": {
+    "error": "too_many_lines",
+    "version": "base"
+  }
+}

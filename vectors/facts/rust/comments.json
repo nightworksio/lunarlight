@@ -1,0 +1,84 @@
+{
+  "component": "facts",
+  "case": "rust/comments",
+  "input": {
+    "language": "rust",
+    "source": "//! a\n/*! b */\n// c\r\n/* d /* e */ */\n/**/\n/***/\n////\n"
+  },
+  "expect": {
+    "ok": {
+      "comments": [
+        {
+          "at": [
+            0,
+            5,
+            1,
+            1
+          ],
+          "kind": "doc",
+          "text": " a"
+        },
+        {
+          "at": [
+            6,
+            14,
+            2,
+            1
+          ],
+          "kind": "doc",
+          "text": " b "
+        },
+        {
+          "at": [
+            15,
+            19,
+            3,
+            1
+          ],
+          "kind": "line",
+          "text": " c"
+        },
+        {
+          "at": [
+            21,
+            36,
+            4,
+            1
+          ],
+          "kind": "block",
+          "text": " d /* e */ "
+        },
+        {
+          "at": [
+            37,
+            41,
+            5,
+            1
+          ],
+          "kind": "block",
+          "text": ""
+        },
+        {
+          "at": [
+            42,
+            47,
+            6,
+            1
+          ],
+          "kind": "block",
+          "text": "*"
+        },
+        {
+          "at": [
+            48,
+            52,
+            7,
+            1
+          ],
+          "kind": "line",
+          "text": "//"
+        }
+      ]
+    }
+  }
+}

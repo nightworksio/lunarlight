@@ -1,0 +1,12 @@
+{
+  "component": "codegen",
+  "case": "property/digit-then-letter",
+  "input": {
+    "name": "1a"
+  },
+  "expect": {
+    "ok": {
+      "property": "\"1a\""
+    }
+  }
+}

@@ -1,0 +1,72 @@
+{
+  "component": "files",
+  "case": "walk/too-large/as-many-as-it-takes",
+  "input": {
+    "adapter": "std",
+    "directory": ".",
+    "deep": true,
+    "most": 5,
+    "entries": [
+      {
+        "path": "a0",
+        "kind": "file"
+      },
+      {
+        "path": "a",
+        "kind": "directory"
+      },
+      {
+        "path": "a/c",
+        "kind": "file"
+      },
+      {
+        "path": "a/b",
+        "kind": "other"
+      },
+      {
+        "path": "a.txt",
+        "kind": "file"
+      },
+      {
+        "path": "a/d",
+        "kind": "directory"
+      },
+      {
+        "path": "a/d/e",
+        "kind": "file"
+      },
+      {
+        "path": "empty",
+        "kind": "directory"
+      }
+    ]
+  },
+  "expect": {
+    "ok": {
+      "found": [
+        {
+          "path": "a.txt",
+          "kind": "file"
+        },
+        {
+          "path": "a/b",
+          "kind": "other"
+        },
+        {
+          "path": "a/c",
+          "kind": "file"
+        },
+        {
+          "path": "a/d/e",
+          "kind": "file"
+        },
+        {
+          "path": "a0",
+          "kind": "file"
+        }
+      ],
+      "next": null,
+      "pin": null
+    }
+  }
+}

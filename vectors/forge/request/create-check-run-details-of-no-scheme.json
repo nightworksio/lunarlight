@@ -1,0 +1,17 @@
+{
+  "component": "forge",
+  "case": "request/create-check-run-details-of-no-scheme",
+  "input": {
+    "forge": "github",
+    "call": {
+      "create_check_run": {
+        "name": "lint",
+        "head_sha": "6dcb09b5b57875f334f61aebed695e2e4193db5e",
+        "details_url": "ci.example"
+      }
+    }
+  },
+  "expect": {
+    "error": "bad_url"
+  }
+}

@@ -1,0 +1,33 @@
+{
+  "component": "merge",
+  "case": "text/conflict/with-the-base-written",
+  "input": {
+    "base": "one\ntwo\nthree\nfour\nfive\n",
+    "ours": "one\nours\nthree\nfour\nfive\n",
+    "theirs": "one\ntheirs\nthree\nfour\nfive\n",
+    "markers": {
+      "ours": "HEAD",
+      "theirs": "feature",
+      "base": "merged common ancestors"
+    }
+  },
+  "expect": {
+    "ok": {
+      "clean": false,
+      "hunks": [
+        {
+          "clean": "one\n"
+        },
+        {
+          "base": "two\n",
+          "ours": "ours\n",
+          "theirs": "theirs\n"
+        },
+        {
+          "clean": "three\nfour\nfive\n"
+        }
+      ],
+      "written": "one\n<<<<<<< HEAD\nours\n||||||| merged common ancestors\ntwo\n=======\ntheirs\n>>>>>>> feature\nthree\nfour\nfive\n"
+    }
+  }
+}

@@ -1,0 +1,27 @@
+{
+  "component": "mcp",
+  "case": "stdio/read/lines-however-the-bytes-come",
+  "input": {
+    "bytes": 8,
+    "chunks": [
+      "",
+      "6162",
+      "630a64650a0a66",
+      "0a"
+    ],
+    "finish": false
+  },
+  "expect": {
+    "ok": [
+      {
+        "line": "abc"
+      },
+      {
+        "line": "de"
+      },
+      {
+        "line": "f"
+      }
+    ]
+  }
+}

@@ -1,0 +1,167 @@
+{
+  "component": "mcp",
+  "case": "session/tools/a-call-asks-and-is-answered",
+  "input": {
+    "server": {
+      "name": "acme",
+      "version": "1.0.0",
+      "title": "Acme",
+      "limits": {
+        "page": 2,
+        "pending": 2,
+        "batch": 3,
+        "uri": 16
+      },
+      "tools": [
+        {
+          "name": "add",
+          "input": "{\"type\":\"object\",\"properties\":{\"a\":{\"type\":\"integer\"}},\"required\":[\"a\"]}",
+          "output": "{\"type\":\"object\",\"required\":[\"sum\"]}",
+          "title": "Add",
+          "description": "Adds."
+        },
+        {
+          "name": "echo",
+          "input": "{\"type\":\"object\"}"
+        },
+        {
+          "name": "third",
+          "input": "{\"type\":\"object\"}"
+        }
+      ],
+      "resources": [
+        {
+          "uri": "file:///a",
+          "name": "a",
+          "title": "A",
+          "description": "First.",
+          "mime": "text/plain"
+        }
+      ],
+      "templates": [
+        {
+          "uri": "file:///{p}",
+          "name": "files"
+        }
+      ],
+      "prompts": [
+        {
+          "name": "review",
+          "title": "Review",
+          "description": "Reviews.",
+          "arguments": [
+            {
+              "name": "code",
+              "description": "Code.",
+              "required": true
+            },
+            {
+              "name": "style"
+            }
+          ]
+        }
+      ]
+    },
+    "resumed": {
+      "revision": "2025-11-25",
+      "phase": "ready"
+    },
+    "steps": [
+      {
+        "receive": "{\"jsonrpc\":\"2.0\",\"id\":1,\"method\":\"tools/call\",\"params\":{\"name\":\"add\",\"arguments\":{\"a\": 1}}}"
+      },
+      {
+        "answer": {
+          "ticket": 1,
+          "outcome": {
+            "tool": {
+              "content": [
+                {
+                  "text": "3"
+                }
+              ],
+              "structured": "{ \"sum\": 3 }"
+            }
+          }
+        }
+      },
+      {
+        "answer": {
+          "ticket": 1,
+          "outcome": {
+            "tool": {
+              "content": [
+                {
+                  "text": "3"
+                }
+              ]
+            }
+          }
+        }
+      },
+      {
+        "receive": "{\"jsonrpc\":\"2.0\",\"id\":\"b\",\"method\":\"tools/call\",\"params\":{\"name\":\"echo\"}}"
+      },
+      {
+        "answer": {
+          "ticket": 2,
+          "outcome": {
+            "tool": {
+              "content": [
+                {
+                  "text": "hi"
+                }
+              ]
+            }
+          }
+        }
+      }
+    ]
+  },
+  "expect": {
+    "ok": [
+      {
+        "steps": [
+          {
+            "ask": {
+              "ticket": 1,
+              "progress": false,
+              "tool": {
+                "name": "add",
+                "arguments": "{\"a\": 1}"
+              }
+            }
+          }
+        ],
+        "phase": "ready",
+        "pending": 1
+      },
+      {
+        "reply": "{\"jsonrpc\":\"2.0\",\"result\":{\"content\":[{\"type\":\"text\",\"text\":\"3\"}],\"structuredContent\":{\"sum\":3}},\"id\":1}"
+      },
+      {
+        "error": "unasked",
+        "detail": null
+      },
+      {
+        "steps": [
+          {
+            "ask": {
+              "ticket": 2,
+              "progress": false,
+              "tool": {
+                "name": "echo",
+                "arguments": "{}"
+              }
+            }
+          }
+        ],
+        "phase": "ready",
+        "pending": 1
+      },
+      {
+        "reply": "{\"jsonrpc\":\"2.0\",\"result\":{\"content\":[{\"type\":\"text\",\"text\":\"hi\"}]},\"id\":\"b\"}"
+      }
+    ]
+  }
+}

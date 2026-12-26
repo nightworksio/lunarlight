@@ -726,6 +726,22 @@ dependencies = [
 ]
 
 [[package]]
+name = "lunarlight-browser"
+version = "0.0.0"
+dependencies = [
+ "jiff",
+ "lunarlight-clock",
+ "lunarlight-encoding",
+ "lunarlight-http",
+ "lunarlight-json",
+ "lunarlight-lines",
+ "lunarlight-port",
+ "lunarlight-secret",
+ "lunarlight-socket",
+ "lunarlight-url",
+]
+
+[[package]]
 name = "lunarlight-bytes"
 version = "0.0.0"
 
@@ -848,6 +864,10 @@ dependencies = [
 ]
 
 [[package]]
+name = "lunarlight-directive"
+version = "0.0.0"
+
+[[package]]
 name = "lunarlight-egress"
 version = "0.0.0"
 dependencies = [
@@ -911,6 +931,7 @@ dependencies = [
  "lunarlight-activitypub",
  "lunarlight-aws",
  "lunarlight-backoff",
+ "lunarlight-browser",
  "lunarlight-cbor",
  "lunarlight-chat",
  "lunarlight-ci",
@@ -921,6 +942,7 @@ dependencies = [
  "lunarlight-crypto",
  "lunarlight-crypto-rustcrypto",
  "lunarlight-csv",
+ "lunarlight-directive",
  "lunarlight-egress",
  "lunarlight-feed",
  "lunarlight-forge",
@@ -940,6 +962,8 @@ dependencies = [
  "lunarlight-locale",
  "lunarlight-mail",
  "lunarlight-markdown",
+ "lunarlight-mcp",
+ "lunarlight-merge",
  "lunarlight-messageformat",
  "lunarlight-oauth",
  "lunarlight-oci",
@@ -1127,6 +1151,27 @@ dependencies = [
  "markdown",
  "toml",
  "unicode-segmentation",
+]
+
+[[package]]
+name = "lunarlight-mcp"
+version = "0.0.0"
+dependencies = [
+ "lunarlight-encoding",
+ "lunarlight-http",
+ "lunarlight-json",
+ "lunarlight-named",
+ "lunarlight-rand",
+ "lunarlight-schema",
+ "lunarlight-secret",
+ "lunarlight-sse",
+]
+
+[[package]]
+name = "lunarlight-merge"
+version = "0.0.0"
+dependencies = [
+ "lunarlight-lines",
 ]
 
 [[package]]

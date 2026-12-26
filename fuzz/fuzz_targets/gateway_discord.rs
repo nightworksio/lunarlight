@@ -15,8 +15,11 @@
 
 #![no_main]
 
+#[path = "socket_heard.rs"]
+mod heard;
+
 use std::collections::VecDeque;
-use std::future::{pending, ready};
+use std::future::ready;
 use std::sync::{Arc, Mutex};
 use std::time::Duration;
 
@@ -60,11 +63,7 @@ impl WebSocket for Heard {
     }
 
     async fn receive(&mut self) -> Result<Received, HttpError> {
-        let next = self.0.lock().unwrap().pop_front();
-        match next {
-            Some(received) => Ok(received),
-            None => pending().await,
-        }
+        heard::next(&self.0).await
     }
 
     async fn ping(&mut self) -> Result<bool, HttpError> {

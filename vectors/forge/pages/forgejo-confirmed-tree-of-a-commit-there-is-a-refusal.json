@@ -1,0 +1,27 @@
+{
+  "component": "forge",
+  "case": "pages/forgejo-confirmed-tree-of-a-commit-there-is-a-refusal",
+  "input": {
+    "forge": "forgejo",
+    "call": {
+      "confirmed_tree": {
+        "reference": "main",
+        "path": null
+      }
+    },
+    "answers": [
+      {
+        "status": 400,
+        "body": "{\"message\": \"sha not found [main]\"}"
+      },
+      {
+        "status": 200,
+        "body": "{}"
+      }
+    ]
+  },
+  "expect": {
+    "error": "answered",
+    "said": "sha not found [main]"
+  }
+}

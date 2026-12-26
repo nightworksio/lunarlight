@@ -1,0 +1,25 @@
+{
+  "component": "merge",
+  "case": "text/lines-that-repeat/one-left-out-is-the-last-of-its-run",
+  "input": {
+    "base": "a\na\na\n",
+    "ours": "a\na\n",
+    "theirs": "a\na\nX\na\n"
+  },
+  "expect": {
+    "ok": {
+      "clean": false,
+      "hunks": [
+        {
+          "clean": "a\na\n"
+        },
+        {
+          "base": "a\n",
+          "ours": "",
+          "theirs": "X\na\n"
+        }
+      ],
+      "written": "a\na\n<<<<<<< ours\n=======\nX\na\n>>>>>>> theirs\n"
+    }
+  }
+}

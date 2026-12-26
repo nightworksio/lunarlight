@@ -1,0 +1,37 @@
+{
+  "component": "forge",
+  "case": "request/gitlab-set-status",
+  "input": {
+    "forge": "gitlab",
+    "token": {
+      "access": "t0ken"
+    },
+    "call": {
+      "set_status": {
+        "sha": "6dcb09b5b57875f334f61aebed695e2e4193db5e",
+        "state": "failed",
+        "context": "ci/lint",
+        "description": "2 findings",
+        "target_url": "https://ci.example/runs/7"
+      }
+    }
+  },
+  "expect": {
+    "ok": {
+      "method": "POST",
+      "url": "https://gitlab.com/api/v4/projects/acme%2Fapp/statuses/6dcb09b5b57875f334f61aebed695e2e4193db5e",
+      "headers": [
+        "Accept: application/json",
+        "User-Agent: lunarlight-forge",
+        "Authorization: Bearer t0ken",
+        "Content-Type: application/json"
+      ],
+      "body": {
+        "state": "failed",
+        "name": "ci/lint",
+        "description": "2 findings",
+        "target_url": "https://ci.example/runs/7"
+      }
+    }
+  }
+}

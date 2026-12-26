@@ -26,20 +26,20 @@ mod rows;
 pub enum Layer {
     /// L0: `secret`, `clock`, `rand`, `lines`, `glob`, `port`, `shown`,
     /// `backoff`, `named`, `ip`, `cbor`, `units`, `slack`, `bytes`,
-    /// `calendar`, `idna`, `encoding`, `unicode`.
+    /// `calendar`, `idna`, `encoding`, `unicode`, `lock`.
     Base,
     /// L1: `http`, `socket`, `problem`, `locale`, `xml`, `json`, `yaml`, `crypto`,
     /// `sse`, `version`, `schedule`, `codegen`, `csv`, `ident`, `gitconfig`, `url`,
-    /// `schema`, `trace`, `tar`, `gzip`, and the adapters of `crypto`, `crypto-rustcrypto`,
-    /// `crypto-native` and `crypto-webcrypto`.
+    /// `schema`, `trace`, `tar`, `gzip`, `merge`, `directive`, and the adapters of
+    /// `crypto`, `crypto-rustcrypto`, `crypto-native` and `crypto-webcrypto`.
     Values,
     /// L2: `redact`, `webhook`, `statement`, `messageformat`, `facts`,
     /// `markdown`, `aws`, `feed`, `signature`, `oauth`, `codeowners`, `hls`,
     /// `ci`, `oci`, `mail`, `gateway`, `forge`, `config`, `llm`, `token`,
     /// `webpush`, `ical`, `webauthn`, `session`, `registry`, `crawl`, `jsonld`,
-    /// `translate`, `aws-lambda`, the adapter of `aws`, and `llm-workers`
-    /// and `llm-spin`, the adapters of `llm`. These are the engines, and they
-    /// answer the shared vectors.
+    /// `translate`, `mcp`, `browser`, `aws-lambda`, the adapter of `aws`, and
+    /// `llm-workers` and `llm-spin`, the adapters of `llm`. These are the
+    /// engines, and they answer the shared vectors.
     Engines,
     /// L3: `egress`, `pace`, `store`, `files`, `activitypub` and `chat`,
     /// the runtime adapters of `egress`, `store` and `files`, `trace-grpc`,

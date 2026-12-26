@@ -1,0 +1,12 @@
+{
+  "component": "codegen",
+  "case": "property/quoted-line-end",
+  "input": {
+    "name": "a\n"
+  },
+  "expect": {
+    "ok": {
+      "property": "\"a\\n\""
+    }
+  }
+}

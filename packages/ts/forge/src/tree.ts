@@ -76,6 +76,18 @@ function hubTree(
     return `/git/trees/${segment(reference)}${at}${query}`;
 }
 
+/**
+ * The status, beside `404`, `forge` answers a tree with that is not there. Forgejo answers `400` for
+ * every reference and path it finds no tree at. GitHub answers `422` for a path that is a file, and
+ * for a commit it does not hold whose whole tree is asked for from the root.
+ */
+function absentOn(forge: Forge): number | undefined {
+    if (forge === 'github') {
+        return 422;
+    }
+    return forge === 'forgejo' ? 400 : undefined;
+}
+
 /** One entry of a tree. */
 export class Entry {
     readonly #path: string;
@@ -167,8 +179,12 @@ export class Entry {
             forge === 'gitlab'
                 ? labTree(reference, below, deep, size)
                 : hubTree(forge, reference, below, deep, size);
-        return new Listing(repository.api(), repository.url() + tail, (on, body) =>
-            Entry.page(on, below ?? '', body),
+        return new Listing(
+            repository.api(),
+            repository.url() + tail,
+            (on, body) => Entry.page(on, below ?? '', body),
+            undefined,
+            absentOn(forge),
         );
     }
 

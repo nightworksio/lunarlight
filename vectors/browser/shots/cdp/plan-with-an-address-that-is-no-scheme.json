@@ -1,0 +1,17 @@
+{
+  "component": "browser",
+  "case": "shots/cdp/plan-with-an-address-that-is-no-scheme",
+  "input": {
+    "plan": {
+      "urls": [
+        "https://a.example/",
+        "a.example/pricing"
+      ]
+    },
+    "steps": []
+  },
+  "expect": {
+    "at": 1,
+    "error": "bad_url"
+  }
+}

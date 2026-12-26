@@ -1,0 +1,12 @@
+{
+  "component": "codegen",
+  "case": "property/digits-exponent",
+  "input": {
+    "name": "1e3"
+  },
+  "expect": {
+    "ok": {
+      "property": "\"1e3\""
+    }
+  }
+}

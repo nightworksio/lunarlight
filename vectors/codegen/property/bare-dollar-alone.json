@@ -1,0 +1,12 @@
+{
+  "component": "codegen",
+  "case": "property/bare-dollar-alone",
+  "input": {
+    "name": "$"
+  },
+  "expect": {
+    "ok": {
+      "property": "$"
+    }
+  }
+}

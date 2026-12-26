@@ -1,0 +1,19 @@
+{
+  "component": "mcp",
+  "case": "stdio/read/an-end-after-a-line-too-long",
+  "input": {
+    "bytes": 4,
+    "chunks": [
+      "6162636465"
+    ],
+    "finish": true
+  },
+  "expect": {
+    "ok": [
+      {
+        "error": "too_large",
+        "reply": "{\"jsonrpc\":\"2.0\",\"error\":{\"code\":-32600,\"message\":\"Invalid Request\"},\"id\":null}"
+      }
+    ]
+  }
+}

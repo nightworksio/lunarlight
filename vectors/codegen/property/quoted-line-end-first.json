@@ -1,0 +1,12 @@
+{
+  "component": "codegen",
+  "case": "property/quoted-line-end-first",
+  "input": {
+    "name": "\na"
+  },
+  "expect": {
+    "ok": {
+      "property": "\"\\na\""
+    }
+  }
+}

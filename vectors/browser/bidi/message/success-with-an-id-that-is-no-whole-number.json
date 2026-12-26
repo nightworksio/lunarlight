@@ -1,0 +1,11 @@
+{
+  "component": "browser",
+  "case": "bidi/message/success-with-an-id-that-is-no-whole-number",
+  "input": {
+    "frame": "{\"type\":\"success\",\"id\":\"5\",\"result\":{}}"
+  },
+  "expect": {
+    "at": 23,
+    "error": "malformed"
+  }
+}

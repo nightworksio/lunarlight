@@ -28,6 +28,12 @@ this is what each of them holds:
   them.
 - `csv_read`: any bytes read with each of `csv`'s choices, every table written
   back and read as itself, its guards taken off.
+- `merge_laws`: any three maps and any three texts merged, each merge held to
+  the laws of one: a thing over itself is itself, a change one side alone
+  makes survives, and the sides swapped swap the sides of its conflicts.
+- `directive_read`: any text read as a directive for any tool, and any
+  comments resolved, each reach within the file and every region ended at most
+  once.
 - `gitconfig_read`: any text read as a git config within its limits and a
   small one, every setting reached again by its name, every include put in its
   place and a remote's URL read for where it points.
@@ -69,10 +75,11 @@ this is what each of them holds:
   `Escape` reading as they said, and any text escaped reading back as itself,
   and `xml_read`, the events end to end within the depth, an error given
   again, `parse` of the same mind, and any element read whole.
-- Three of `messageformat`: `messageformat_parse`, both syntaxes read, checked
+- Four of `messageformat`: `messageformat_parse`, both syntaxes read, checked
   and written, `messageformat_plural_forms`, the `Plural-Forms` reader alone
-  and in a PO header, and `messageformat_placeholders`, every syntax, each
-  placeholder read back alone from its own bytes, and compared.
+  and in a PO header, `messageformat_placeholders`, every syntax, each
+  placeholder read back alone from its own bytes, and compared, and
+  `messageformat_pseudo`, one written pseudo-localised and read back.
 - `locale_read` over every reader of `locale` and a name in any spelling read
   by the system told.
 - Two of `http`: `http_challenge` over `WWW-Authenticate`, and `http_host`,
@@ -118,9 +125,15 @@ this is what each of them holds:
   a message id and an attachment's name and type written so that each reads
   back as itself, and `mail_vendors`, any answer of each provider with any
   status.
+- Three of `mcp`: `mcp_receive`, any messages in any order against what a
+  session promises, `mcp_stdio`, the lines of an input however it is cut, and
+  `mcp_http`, any request judged and any id and stream state read.
 - Two of `gateway`: `gateway_discord` and `gateway_slack`, any frame, close
   and time in any order against what a session promises, and the session
   driven over sockets that receive them.
+- `browser_shots`: any frame, close and time in any order in both protocols
+  against what a run promises of what it sends and of each page, and the run
+  driven over a socket.
 - `activitypub_read`: any document another server sends.
 - `forge_read`: any answer to any of a forge's calls.
 - `forge_event`: any headers and body read as a forge's delivery within its

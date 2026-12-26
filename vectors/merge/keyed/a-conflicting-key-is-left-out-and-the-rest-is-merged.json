@@ -1,0 +1,44 @@
+{
+  "component": "merge",
+  "case": "keyed/a-conflicting-key-is-left-out-and-the-rest-is-merged",
+  "input": {
+    "base": {
+      "kept": "k",
+      "ours": "o",
+      "theirs": "t",
+      "fought": "f"
+    },
+    "ours": {
+      "kept": "k",
+      "ours": "O",
+      "theirs": "t",
+      "fought": "mine",
+      "new": "n"
+    },
+    "theirs": {
+      "kept": "k",
+      "ours": "o",
+      "theirs": "T",
+      "fought": "yours"
+    }
+  },
+  "expect": {
+    "ok": {
+      "merged": {
+        "kept": "k",
+        "new": "n",
+        "ours": "O",
+        "theirs": "T"
+      },
+      "conflicts": [
+        {
+          "key": "fought",
+          "kind": "both_edited",
+          "base": "f",
+          "ours": "mine",
+          "theirs": "yours"
+        }
+      ]
+    }
+  }
+}

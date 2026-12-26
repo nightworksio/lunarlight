@@ -13,8 +13,19 @@ use lunarlight_secret::SecretText;
 use crate::error::{Error, Kind};
 use crate::flow::{Asking, led_to};
 use crate::read::read_body;
+use crate::reference::MOST_NAME;
 use crate::registry::{PageBy, Registry};
 use crate::session::{Answer, Session};
+
+/// The most pages with no entry a listing follows to the next: a registry
+/// that filters a listing may answer a few before one that holds an entry,
+/// and one that answers no other has no end.
+const MOST_EMPTY_PAGES: usize = 100;
+
+/// The most names of entries passed over that a listing keeps, the first
+/// ones: enough to say what is wrong with the registry, and few enough to
+/// be shown. The others are counted.
+pub const MOST_PASSED_OVER: usize = 100;
 
 /// A listing as the registry answered it: its entries, in its order, the
 /// `Date` its first page was answered with, and whether it lists more than
@@ -24,6 +35,7 @@ pub struct Listing<T> {
     entries: Vec<T>,
     date: Option<Timestamp>,
     more: bool,
+    passed_over: PassedOver,
 }
 
 impl<T> Listing<T> {
@@ -49,11 +61,89 @@ impl<T> Listing<T> {
 
     /// Whether the registry lists more than was read: where its first page
     /// alone was read, and the registry says another follows it, as it
-    /// would be paged. A listing read whole lists nothing more.
+    /// would be paged; or where a listing paged by
+    /// [`PageBy::Last`] ends at a page with no entry, which leaves nothing
+    /// to ask after, and that page's `Link` names a next page or cannot be
+    /// read. Any other listing read whole lists nothing more.
     #[must_use]
     pub const fn more(&self) -> bool {
         self.more
     }
+
+    /// The entries the registry lists that are not among
+    /// [`entries`](Self::entries), as none can be asked for by its name.
+    /// Only a catalog passes over one; a listing of tags refuses a tag that
+    /// is not one.
+    #[must_use]
+    pub const fn passed_over(&self) -> &PassedOver {
+        &self.passed_over
+    }
+
+    /// The same listing, of what `read` makes of each entry, each it hands
+    /// back the name of passed over.
+    pub(crate) fn sorted<U>(self, read: impl Fn(T) -> Result<U, String>) -> Listing<U> {
+        let mut entries = Vec::new();
+        let mut passed_over = PassedOver::default();
+        for entry in self.entries {
+            match read(entry) {
+                Ok(entry) => entries.push(entry),
+                Err(name) => passed_over.add(&name),
+            }
+        }
+        Listing {
+            entries,
+            date: self.date,
+            more: self.more,
+            passed_over,
+        }
+    }
+}
+
+/// What a listing passed over: the names the registry gave that are not
+/// written as one is, so a caller can say which it left out.
+///
+/// A name is the registry's own word, whatever it holds: a control
+/// character, or a text in any script. Escape it where it is shown, as its
+/// `Debug` does.
+#[derive(Debug, Clone, PartialEq, Eq, Default)]
+pub struct PassedOver {
+    names: Vec<String>,
+    count: usize,
+}
+
+impl PassedOver {
+    /// The first [`MOST_PASSED_OVER`] of the names, in the order the
+    /// registry lists them. One longer than [`MOST_NAME`] bytes is cut to
+    /// them at the edge of a character, and ends in `…`.
+    #[must_use]
+    pub fn names(&self) -> &[String] {
+        &self.names
+    }
+
+    /// How many entries were passed over, those whose names are not kept
+    /// among them.
+    #[must_use]
+    pub const fn count(&self) -> usize {
+        self.count
+    }
+
+    /// `name` counted, and kept where there is room.
+    fn add(&mut self, name: &str) {
+        self.count = self.count.saturating_add(1);
+        if self.names.len() < MOST_PASSED_OVER {
+            self.names.push(shortened(name));
+        }
+    }
+}
+
+/// `name`, cut to its first [`MOST_NAME`] bytes at the edge of a character
+/// where it is longer, with a `…` that says so.
+fn shortened(name: &str) -> String {
+    if name.len() <= MOST_NAME {
+        return name.to_owned();
+    }
+    let edge = name.floor_char_boundary(MOST_NAME);
+    format!("{}…", name.get(..edge).unwrap_or_default())
 }
 
 /// What a listing names: how one page of it is read, and the name each
@@ -73,6 +163,10 @@ pub(crate) trait Listed: Sized {
 /// distribution specification pages, or by the last entry alone where the
 /// registry is paged by [`PageBy::Last`]. It finds nothing where the first
 /// page is not found.
+///
+/// A page with no entry ends it only where it leads nowhere: the
+/// specification lets a page hold fewer entries than were asked for, none
+/// among them, where its `Link` names the next.
 pub(crate) struct Paging<T> {
     asking: Asking,
     /// The URL of the first page, `…?n=<page>`, which the page after an
@@ -90,6 +184,8 @@ pub(crate) struct Paging<T> {
     alone: bool,
     /// The most entries read in all.
     most: usize,
+    /// How many pages with no entry were followed to the next.
+    empty: usize,
     found: Vec<T>,
     seen: BTreeSet<String>,
     date: Option<Timestamp>,
@@ -159,6 +255,7 @@ impl<T: Listed> Paging<T> {
             first: true,
             alone: false,
             most,
+            empty: 0,
             found: Vec::new(),
             seen: BTreeSet::new(),
             date: None,
@@ -183,6 +280,7 @@ impl<T: Listed> Paging<T> {
             entries: std::mem::take(&mut self.found),
             date: self.date,
             more,
+            passed_over: PassedOver::default(),
         }))
     }
 
@@ -192,8 +290,8 @@ impl<T: Listed> Paging<T> {
     ///
     /// Where the registry answers a status that is no listing, a page that
     /// is too long or cannot be read, an entry that is not one or one it
-    /// listed before, more entries than are read, or a next page at another
-    /// origin.
+    /// listed before, more entries than are read, more pages with none than
+    /// are followed, or a next page at another origin.
     pub(crate) fn answer(
         &mut self,
         session: &mut Session,
@@ -222,25 +320,38 @@ impl<T: Listed> Paging<T> {
         if self.found.len() > self.most {
             return Err(Error::new(Kind::TooMany));
         }
-        let Some(last) = last else {
-            return Ok(self.done(false));
+        let by_last = |start: &str, last: &str| {
+            SecretText::plain(format!("{start}&last={}", encode_segment(last)))
         };
-        let by_last =
-            |start: &str| SecretText::plain(format!("{start}&last={}", encode_segment(&last)));
-        let next = match (&self.start, session.registry().paged_by()) {
-            (Some(start), PageBy::Last) => {
-                (full || says_more(&self.url, &response)).then(|| by_last(start))
+        let next = match (&self.start, session.registry().paged_by(), &last) {
+            (Some(start), PageBy::Last, Some(last)) => {
+                (full || says_more(&self.url, &response)).then(|| by_last(start, last))
             }
-            (start, _) => match linked(&self.url, &response)? {
-                Some(next) => Some(next),
-                None => start.as_deref().filter(|_| full).map(by_last),
+            // Nothing to ask after: what the page says of more is said on.
+            (Some(_), PageBy::Last, None) => {
+                let more = says_more(&self.url, &response);
+                return Ok(self.done(more));
+            }
+            (start, _, last) => match (linked(&self.url, &response)?, start, last) {
+                (Some(next), ..) => Some(next),
+                (None, Some(start), Some(last)) if full => Some(by_last(start, last)),
+                (None, ..) => None,
             },
         };
+        // A page with no entry that leads to itself would be answered the
+        // same again, so nothing follows it.
+        let next = next.filter(|next| last.is_some() || next.expose().as_str() != self.url);
         let Some(next) = next else {
             return Ok(self.done(false));
         };
         if self.alone {
             return Ok(self.done(true));
+        }
+        if last.is_none() {
+            self.empty = self.empty.saturating_add(1);
+            if self.empty > MOST_EMPTY_PAGES {
+                return Err(Error::new(Kind::TooMany));
+            }
         }
         self.url = next.expose().to_string();
         self.asking = Asking::new(session, page_request(session, next, self.accept));
@@ -276,12 +387,19 @@ fn linked(url: &str, response: &Response) -> Result<Option<SecretText>, Error> {
     Ok(next.map(|next| led_to(&next.expose())))
 }
 
-/// Whether `response`'s `Link` names a next page, wherever it is: what a
-/// listing paged by its last entry alone reads of it. A `Link` that cannot
-/// be read says nothing.
+/// Whether `response`'s `Link` may name a next page, wherever it is: what a
+/// listing paged by its last entry alone reads of it.
+///
+/// The distribution specification lets a page hold fewer entries than were
+/// asked for only where there are no more, or where it carries a `Link`.
+/// So a short page with a `Link` that cannot be read may be followed by
+/// more, and to end there would leave them out unsaid. The page after its
+/// last entry is asked for by `last`, which needs nothing of the `Link`: a
+/// listing that has ended answers it with no entry, and one that has not
+/// goes on.
 fn says_more(url: &str, response: &Response) -> bool {
-    matches!(
-        response.next_page(url),
-        Ok(Some(_)) | Err(NextPageError::Elsewhere(_))
-    )
+    !matches!(response.next_page(url), Ok(None))
 }
+
+#[cfg(test)]
+mod tests;

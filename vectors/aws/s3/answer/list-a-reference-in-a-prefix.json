@@ -1,0 +1,14 @@
+{
+  "component": "aws",
+  "case": "s3/answer/list-a-reference-in-a-prefix",
+  "input": {
+    "s3_answer": {
+      "operation": "list",
+      "status": 200,
+      "body": "<?xml version=\"1.0\" encoding=\"UTF-8\"?>\n<ListBucketResult xmlns=\"http://s3.amazonaws.com/doc/2006-03-01/\"><Name>notes</Name><Prefix>state/</Prefix><KeyCount>2</KeyCount><MaxKeys>1000</MaxKeys><Delimiter>%2F</Delimiter><EncodingType>url</EncodingType><IsTruncated>false</IsTruncated><CommonPrefixes><Prefix>state/a&#47;</Prefix></CommonPrefixes></ListBucketResult>"
+    }
+  },
+  "expect": {
+    "error": "bad_listing"
+  }
+}

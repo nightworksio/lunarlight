@@ -1,0 +1,32 @@
+{
+  "component": "merge",
+  "case": "keyed/both-added",
+  "input": {
+    "base": {
+      "b": "2"
+    },
+    "ours": {
+      "a": "ours",
+      "b": "2"
+    },
+    "theirs": {
+      "a": "theirs",
+      "b": "2"
+    }
+  },
+  "expect": {
+    "ok": {
+      "merged": {
+        "b": "2"
+      },
+      "conflicts": [
+        {
+          "key": "a",
+          "kind": "both_added",
+          "ours": "ours",
+          "theirs": "theirs"
+        }
+      ]
+    }
+  }
+}

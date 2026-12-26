@@ -7,6 +7,18 @@
   },
   "expect": {
     "ok": {
+      "comments": [
+        {
+          "at": [
+            31,
+            40,
+            2,
+            24
+          ],
+          "kind": "block",
+          "text": " ☕ "
+        }
+      ],
       "exits": [
         {
           "at": [

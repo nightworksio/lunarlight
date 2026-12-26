@@ -259,6 +259,13 @@ The other engines that speak to a service are in
   listed and read. One directory is listed with each blob's size. A file
   is read at any reference with its ETag, or as its bytes alone, asked
   again only where they changed.
+- `confirmed_tree` and `confirmed_directory` list a tree, and find nothing
+  only where nothing is there. Forgejo answers `400` of a tree that is not
+  there and of one it could not read alike. So they list the directory
+  above, and the one above that where it is not read either, up to the
+  root: a tree one of them names is refused, and one that none names is
+  nothing. Where the root is not read, the commit says whether it is there.
+  `vectors/forge/pages/`.
 - `last_commit` reads the last commit of a reference that changed a
   path, a file or what lies below a directory, as one page of one commit
   of the forge's listing, or nothing where none did. Its committer's time
@@ -340,6 +347,37 @@ The other engines that speak to a service are in
   character or a space are `malformed`.
 - At most `MOST_EMAILS` addresses are asked for: a primary address past
   them reads as none. `vectors/forge/request/`, `answer/`, `flow/`.
+- `Repository::set_status` writes what a check came to on a commit, on
+  every forge: `POST /repos/{owner}/{repo}/statuses/{sha}` on GitHub and
+  Forgejo, `POST /projects/{id}/statuses/{sha}` on GitLab. Its context is
+  GitLab's `name`. Any token that may write to the repository sets one.
+- `StatusState` is one set of states, each written as the forge names
+  it: `passed` is `success` everywhere, `failed` is `failure` or
+  GitLab's `failed`, `cancelled` is GitLab's `canceled`. A state a forge
+  has no word for is refused as `unsupported`, never rounded: `running`
+  and `cancelled` on GitHub and Forgejo, `errored` on GitLab.
+- `create_check_run` and `update_check_run` write GitHub's check run:
+  its name, its `Progress` (queued, in progress, or completed with a
+  `Conclusion`), its `CheckOutput`, the page of its details and an
+  external id. GitHub takes one only from an app's installation token
+  with the `checks: write` permission, and answers any other `403`.
+- An `Annotation` is a path, its lines, columns on one line alone, a
+  level, a message, and a title and raw details where given. A change
+  sends `MOST_ANNOTATIONS` (50) to a request, in order, as GitHub takes
+  no more and appends each request's. Every request carries the output,
+  and the last alone the name, the progress, the page and the id.
+- A change that fails part way is an `AnnotateError`: why, and how many
+  annotations GitHub had taken. A request answered a success counts,
+  whatever became of its body, so a caller sends the rest.
+- Every text is held to what the forge documents, counted in bytes, as
+  a text of no more bytes has no more characters: a summary and a text
+  to 65535, an annotation's message and raw details to 64000 (GitHub's
+  64 KB), its title to 255, and on GitLab a description and a page's
+  address to `GITLAB_MOST_STATUS_TEXT` (255). A text no forge documents
+  a limit of is held to `MOST_NAME`. One past its limit is `too_long`.
+- A blank name, title, summary or message is `empty`, a page that is no
+  `https` or `http` URL is `bad_url`, and a `404` is `missing`, with
+  what the forge said. `vectors/forge/request/`, `answer/`, `flow/`.
 - A tag says when its commit was committed (GitLab's
   `commit.committed_date`, Forgejo's `commit.created`, GitHub's by a
   second read of a lightweight tag's commit) and names its first tag

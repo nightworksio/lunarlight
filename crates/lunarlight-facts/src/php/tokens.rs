@@ -1,6 +1,10 @@
 //! What is read from the tokens of a source, before the parser reads it.
 
+use std::ops::Range;
+
 use php_lexer::{Lexer, TokenKind};
+
+use crate::CommentKind;
 
 /// The brackets that may be open at once.
 ///
@@ -20,6 +24,11 @@ pub(super) struct Tokens<'source> {
     /// first modifier does. The parser counts `abstract` and `final` as part
     /// of a class only where an attribute is before them.
     classes: Vec<(u32, u32)>,
+    /// The comments of what is readable, in order: what each is, the marks
+    /// around its text, and its bytes. They are taken from the tokens and
+    /// not from the parser, which gives a comment that documents a
+    /// declaration to the declaration and not to its list.
+    pub(super) comments: Vec<(CommentKind, (&'static str, &'static str), Range<usize>)>,
 }
 
 impl<'source> Tokens<'source> {
@@ -27,6 +36,7 @@ impl<'source> Tokens<'source> {
     pub(super) fn of(source: &'source str) -> Self {
         let mut readable = source;
         let mut classes = Vec::new();
+        let mut comments = Vec::new();
         let mut modifier = None;
         let mut open = 0_usize;
         let mut lexer = Lexer::new(source);
@@ -53,11 +63,24 @@ impl<'source> Tokens<'source> {
                     modifier = before.or(Some(start));
                 }
                 TokenKind::Class => classes.extend(before.map(|first| (start, first))),
-                kind if kind.is_comment() => modifier = before,
+                kind if kind.is_comment() => {
+                    modifier = before;
+                    let (kind, marks) = match kind {
+                        TokenKind::LineComment => (CommentKind::Line, ("//", "")),
+                        TokenKind::HashComment => (CommentKind::Line, ("#", "")),
+                        TokenKind::DocComment => (CommentKind::Doc, ("/**", "*/")),
+                        _ => (CommentKind::Block, ("/*", "*/")),
+                    };
+                    comments.push((kind, marks, start as usize..token.span.end as usize));
+                }
                 _ => {}
             }
         }
-        Self { readable, classes }
+        Self {
+            readable,
+            classes,
+            comments,
+        }
     }
 
     /// Where the class starts that the parser says starts at `start`.

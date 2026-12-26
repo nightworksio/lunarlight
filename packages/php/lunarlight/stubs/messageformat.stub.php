@@ -335,4 +335,63 @@ namespace Lunarlight\MessageFormat {
         {
         }
     }
+
+    /**
+     * How a message is written as a pseudo-localised one of the same syntax: its letters accented,
+     * each text lengthened by a share in 100, and all it says in brackets.
+     */
+    final class Pseudo
+    {
+        /** The most a text is lengthened by, in 100. */
+        public const int MOST_SHARE = 200;
+
+        /** The longest bracket, in bytes of UTF-8. */
+        public const int MOST_BRACKET_BYTES = 16;
+
+        /** @throws PseudoRefused */
+        public function __construct(bool $accents, int $share, string $open, string $close)
+        {
+        }
+
+        /**
+         * The options of `accented`, `bracketed` or `expanded`.
+         *
+         * @throws ValueError
+         */
+        public static function preset(string $name): self
+        {
+        }
+
+        /** @throws Unreadable|PseudoRefused|ValueError */
+        public function write(#[SensitiveParameter] string $text, string $syntax = 'mf2'): string
+        {
+        }
+
+        /**
+         * A plain message of Laravel: each segment by itself, and its condition, the `|` and
+         * every `:name` as they are.
+         *
+         * @throws PseudoRefused
+         */
+        public function laravel(#[SensitiveParameter] string $text): string
+        {
+        }
+    }
+
+    /**
+     * Options past their bounds, or a message that would be written too long. Only the extension
+     * makes one.
+     */
+    final class PseudoRefused extends InvalidArgumentException
+    {
+        /**
+         * `share_out_of_bounds`, `bracket_too_long`, `bracket_character` or `pseudo_too_long`, the
+         * name it has in every language.
+         */
+        public readonly string $kind;
+
+        private function __construct()
+        {
+        }
+    }
 }

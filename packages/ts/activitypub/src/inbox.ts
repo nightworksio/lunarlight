@@ -20,6 +20,11 @@
 // `Inbox.check` holds the first four, with no fetch, so a delivery that fails them costs nothing
 // more; it answers the `Signed` delivery, which names the key to fetch, and once the key is known,
 // `Signed.verify` holds the rest.
+//
+// A key that is kept from an earlier delivery may be used without fetching it again, as
+// `Owned.kept` holds one. Where a delivery does not hold under a kept key, the actor may have
+// changed its key since: fetch it again before the delivery is refused, unless it was fetched a
+// moment ago.
 
 import { type Bytes, lower, trimmedWhite, utf8 } from '@nightworksio/lunarlight-bytes';
 import type { Clock } from '@nightworksio/lunarlight-clock';

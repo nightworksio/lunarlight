@@ -1,0 +1,20 @@
+{
+  "component": "merge",
+  "case": "text/no-final-newline/both-end-the-last-line-alike",
+  "input": {
+    "base": "a",
+    "ours": "a\n",
+    "theirs": "a\n"
+  },
+  "expect": {
+    "ok": {
+      "clean": true,
+      "hunks": [
+        {
+          "clean": "a\n"
+        }
+      ],
+      "written": "a\n"
+    }
+  }
+}

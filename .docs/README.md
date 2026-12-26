@@ -31,6 +31,8 @@ the areas.
   port macro, all handed in.
 - [`backoff`](components/time.md#backoff): waits that double, a breaker,
   a token bucket.
+- [`lock`](components/time.md#lock): an async lock with no runtime, and
+  one for each key.
 - [`calendar`](components/time.md#calendar): the Gregorian calendar as
   numbers.
 - [`ip`](components/http.md#ip), [`idna`](components/http.md#idna):
@@ -63,6 +65,10 @@ the areas.
   edited in place.
 - [`locale`](components/text.md#locale): language tags and the best
   match.
+- [`merge`](components/text.md#merge): two maps or two texts merged over
+  what both started from.
+- [`directive`](components/code.md#directive): a tool's directives in
+  comments and the lines each covers.
 - [`schedule`](components/time.md#schedule): cron and quiet hours in a
   time zone.
 - [`ident`](components/money.md#ident): IBAN, VAT, phone and more.
@@ -93,9 +99,12 @@ the areas.
 - [`feed`](components/web.md#feed), [`crawl`](components/web.md#crawl),
   [`jsonld`](components/web.md#jsonld), [`hls`](components/web.md#hls):
   the web read within bounds.
+- [`browser`](components/web.md#browser): a browser driven over its
+  WebSocket, and screenshots of a page's marked elements.
 - [`oauth`](components/services.md#oauth), [`aws`](components/services.md#aws),
   [`llm`](components/services.md#llm), [`mail`](components/services.md#mail),
   [`gateway`](components/services.md#gateway),
+  [`mcp`](components/services.md#mcp),
   [`forge`](components/services.md#forge),
   [`registry`](components/services.md#registry),
   [`oci`](components/services.md#oci),

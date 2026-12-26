@@ -26,6 +26,12 @@ const owned =
 const { actor, activity } = await signed.verify(owned, read);
 ```
 
+A key kept from an earlier delivery is checked with no fetch:
+`Owned.kept(keyId, actor, PublicKey.fromPem(pem), read)`, where you vouch that
+the three are of one `Owned` a document confirmed. It is held to the actor's
+origin alone, and says so by `isKept`: where a delivery does not hold under it,
+fetch the key again before you refuse the delivery.
+
 Nothing here sends a request: `send` is yours, and should reach only public
 addresses, since every URL it is handed was named by a stranger. A refusal is
 an `ActivityPubError`, whose `kind` is the same word in every language.

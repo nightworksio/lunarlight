@@ -15,6 +15,7 @@ import { literal } from '../literal.ts';
 import { unreserved } from '../reserved.ts';
 import { Writer } from '../writer.ts';
 import { type File, HEADER } from './file.ts';
+import { put } from './layout.ts';
 import { keys } from './open.ts';
 import {
     type Body,
@@ -26,6 +27,17 @@ import {
     type Plan,
     type Planned,
 } from './plan.ts';
+import {
+    type Attributed,
+    derive,
+    generic,
+    Layout,
+    named,
+    option,
+    tuple,
+    type Type,
+    version,
+} from './rust-layout.ts';
 
 const DERIVE = [
     '::std::fmt::Debug',
@@ -68,13 +80,20 @@ const OPEN_FUNCTIONS: readonly (readonly [string, readonly string[], readonly Bo
     [
         'The string `value` holds under `tag`, which says which variant it is.',
         [
-            "fn tag_of<'a, E>(value: &'a ::serde_json::Value, tag: &'static str) -> ::std::result::Result<&'a str, E>",
+            "fn tag_of<'a, E>(",
+            "    value: &'a ::serde_json::Value,",
+            "    tag: &'static str,",
+            ") -> ::std::result::Result<&'a str, E>",
             'where',
             '    E: ::serde::de::Error,',
             '{',
             '    match value.get(tag) {',
-            '        ::std::option::Option::Some(::serde_json::Value::String(found)) => ::std::result::Result::Ok(found),',
-            '        ::std::option::Option::Some(_) => ::std::result::Result::Err(E::custom(::std::format_args!("`{tag}` is not a string"))),',
+            '        ::std::option::Option::Some(::serde_json::Value::String(found)) => {',
+            '            ::std::result::Result::Ok(found)',
+            '        }',
+            '        ::std::option::Option::Some(_) => {',
+            '            ::std::result::Result::Err(E::custom(::std::format_args!("`{tag}` is not a string")))',
+            '        }',
             '        ::std::option::Option::None => ::std::result::Result::Err(E::missing_field(tag)),',
             '    }',
             '}',
@@ -168,7 +187,8 @@ function module(plan: Plan, some: boolean): string {
         writer.line(`mod ${moduleName(item.stem)};`);
     }
     writer.blank();
-    for (const item of items) {
+    // rustfmt puts a `use` where its path's number says, and a `mod` where its name's bytes do.
+    for (const item of [...items].sort((one, other) => version(one.stem, other.stem))) {
         writer.line(`pub use self::${moduleName(item.stem)}::${item.name};`);
     }
     if (some) {
@@ -227,24 +247,24 @@ function written(item: Item): [string, boolean] {
             deriveOpen(writer, item, DERIVE_WORDS, DERIVE_OPEN_WORDS);
             writer.open(`pub enum ${item.name} {`);
             for (const word of body.words) {
-                writer.line(`#[serde(rename = ${quoted(word.value)})]`);
+                renamed(writer, word.value, 'item');
                 writer.line(`${word.name},`);
             }
             if (item.open === true) {
                 writer.doc(UNRECOGNISED_DOC);
                 writer.line('#[serde(untagged)]');
                 const other = unrecognised(body.words.map((word) => word.name));
-                writer.line(`${other}(::std::string::String),`);
+                put(writer, MEMBER.variant(other, STRING));
             }
             writer.close('}');
             break;
         case 'alias':
             if (namesItself(item, body.type)) {
-                derive(writer, DERIVE);
+                put(writer, derive(DERIVE));
                 writer.line('#[serde(transparent)]');
-                writer.line(`pub struct ${item.name}(pub ${typed(body.type, item)});`);
+                put(writer, TOP.wrapped(item.name, typed(body.type, item)));
             } else {
-                writer.line(`pub type ${item.name} = ${typed(body.type, item)};`);
+                put(writer, TOP.assigned(`pub type ${item.name} =`, typed(body.type, item), ';'));
             }
             break;
     }
@@ -257,14 +277,14 @@ function written(item: Item): [string, boolean] {
  */
 function tagged(writer: Writer, item: Item, body: Extract<Body, { kind: 'tagged' }>): void {
     deriveOpen(writer, item, DERIVE, DERIVE_OPEN);
-    writer.line(`#[serde(tag = ${quoted(body.tag)})]`);
+    put(writer, TOP.attribute(`tag = ${quoted(body.tag)}`, 'item'));
     writer.open(`pub enum ${item.name} {`);
     for (const choice of body.variants) {
         if (choice.item.doc !== undefined) {
             writer.doc(choice.item.doc);
         }
-        writer.line(`#[serde(rename = ${quoted(choice.value)})]`);
-        writer.line(`${choice.name}(${reference(choice.item, item)}),`);
+        renamed(writer, choice.value, 'item');
+        put(writer, MEMBER.variant(choice.name, reference(choice.item, item)));
     }
     if (item.open !== true) {
         writer.close('}');
@@ -273,7 +293,7 @@ function tagged(writer: Writer, item: Item, body: Extract<Body, { kind: 'tagged'
     const other = unrecognised(body.variants.map((choice) => choice.name));
     writer.doc(UNRECOGNISED_DOC);
     writer.line('#[serde(untagged)]');
-    writer.line(`${other}(::serde_json::Value),`);
+    put(writer, MEMBER.variant(other, VALUE));
     writer.close('}');
     const tag = quoted(body.tag);
     reading(writer, item.name, {
@@ -296,7 +316,10 @@ function untagged(writer: Writer, item: Item, body: Extract<Body, { kind: 'untag
     const variants: string[] = [];
     for (const option of body.options) {
         const { name } = called.takeCased(variant(option), 'pascal');
-        writer.line(option.kind === 'null' ? `${name},` : `${name}(${typed(option, item)}),`);
+        put(
+            writer,
+            option.kind === 'null' ? [`${name},`] : MEMBER.variant(name, typed(option, item)),
+        );
         variants.push(name);
     }
     const every = item.open === true ? keys(body.options) : undefined;
@@ -306,7 +329,7 @@ function untagged(writer: Writer, item: Item, body: Extract<Body, { kind: 'untag
     }
     const other = unrecognised(variants);
     writer.doc(UNRECOGNISED_DOC);
-    writer.line(`${other}(::serde_json::Value),`);
+    put(writer, MEMBER.variant(other, VALUE));
     writer.close('}');
     reading(writer, item.name, {
         asked: 'key_of::<D::Error>(&value)',
@@ -319,7 +342,7 @@ function untagged(writer: Writer, item: Item, body: Extract<Body, { kind: 'untag
 /** Writes the struct `item` of `held`, and answers whether a field is read with `_some`. */
 function fields(writer: Writer, item: Item, held: Fields): boolean {
     const name = item.name;
-    derive(writer, DERIVE);
+    put(writer, derive(DERIVE));
     if (held.rest.kind === 'closed' && item.open !== true) {
         writer.line('#[serde(deny_unknown_fields)]');
     }
@@ -334,7 +357,8 @@ function fields(writer: Writer, item: Item, held: Fields): boolean {
     }
     if (held.rest.kind === 'typed') {
         writer.line('#[serde(flatten)]');
-        writer.line(`pub ${held.rest.name}: ${map(typed(held.rest.type, undefined))},`);
+        const rest = map(typed(held.rest.type, undefined));
+        put(writer, MEMBER.assigned(`pub ${held.rest.name}:`, rest, ','));
     }
     writer.close('}');
     return some;
@@ -351,10 +375,10 @@ function member(writer: Writer, item: Item, field: Member): boolean {
     }
     // A raw identifier is the word after its `r#`.
     if (field.json !== field.name && `r#${field.json}` !== field.name) {
-        writer.line(`#[serde(rename = ${quoted(field.json)})]`);
+        renamed(writer, field.json, 'field');
     }
     let some = false;
-    let written: string;
+    let written: Type;
     if (field.type.kind === 'nullable' && field.required) {
         writer.line(PRESENT);
         written = option(typed(field.type.inner, item));
@@ -369,33 +393,31 @@ function member(writer: Writer, item: Item, field: Member): boolean {
         writer.line(OPTIONAL);
         written = option(typed(field.type, item));
     }
-    writer.line(`pub ${field.name}: ${written},`);
+    put(writer, MEMBER.assigned(`pub ${field.name}:`, written, ','));
     return some;
 }
 
 /** `planned` as a Rust type, in the item `owner` where it is held by value there. */
-function typed(planned: Planned, owner: Item | undefined): string {
+function typed(planned: Planned, owner: Item | undefined): Type {
     switch (planned.kind) {
         case 'any':
         case 'constants':
-            return '::serde_json::Value';
+            return VALUE;
         case 'null':
-            return '()';
+            return named('()');
         case 'boolean':
-            return 'bool';
+            return named('bool');
         case 'integer':
-            return planned.width;
+            return named(planned.width);
         case 'number':
-            return 'f64';
+            return named('f64');
         case 'string':
-            return '::std::string::String';
+            return STRING;
         case 'list':
-            return `::std::vec::Vec<${typed(planned.item, undefined)}>`;
-        case 'tuple': {
+            return generic('::std::vec::Vec', [typed(planned.item, undefined)]);
+        case 'tuple':
             // A schema's tuple has an element at least, which `prefixItems` says.
-            const items = planned.items.map((item) => typed(item, owner)).join(', ');
-            return planned.items.length === 1 ? `(${items},)` : `(${items})`;
-        }
+            return tuple(planned.items.map((item) => typed(item, owner)));
         case 'map':
             return map(typed(planned.value, undefined));
         case 'nullable':
@@ -406,9 +428,11 @@ function typed(planned: Planned, owner: Item | undefined): string {
 }
 
 /** The type of `item`, boxed where the item `owner` holds it by value and it holds that item. */
-function reference(item: Item, owner: Item | undefined): string {
-    const name = `super::${item.name}`;
-    return owner !== undefined && reaches(item, owner) ? `::std::boxed::Box<${name}>` : name;
+function reference(item: Item, owner: Item | undefined): Type {
+    const name = named(`super::${item.name}`);
+    return owner !== undefined && reaches(item, owner)
+        ? generic('::std::boxed::Box', [name])
+        : name;
 }
 
 /** The words a variant of an untagged union that holds `planned` is named by. */
@@ -519,10 +543,10 @@ function deriveOpen(
     opened: readonly string[],
 ): void {
     if (item.open === true) {
-        derive(writer, opened);
+        put(writer, derive(opened));
         writer.line('#[non_exhaustive]');
     } else {
-        derive(writer, closed);
+        put(writer, derive(closed));
     }
 }
 
@@ -547,9 +571,16 @@ interface Reading {
     readonly other: string;
 }
 
-/** Writes how the enum `name` is read. */
+/**
+ * Writes how the enum `name` is read.
+ *
+ * A pattern and a variant's name are as long as a schema makes them, and rustfmt breaks an arm of
+ * the two in more ways than its width says. So the `impl` is marked as one rustfmt leaves as it is
+ * written.
+ */
 function reading(writer: Writer, name: string, { asked, held, variants, other }: Reading): void {
     writer.blank();
+    writer.line('#[rustfmt::skip]');
     writer.open(`impl<'de> ::serde::Deserialize<'de> for ${name} {`);
     writer.line('fn deserialize<D>(deserializer: D) -> ::std::result::Result<Self, D::Error>');
     writer.line('where');
@@ -568,21 +599,26 @@ function reading(writer: Writer, name: string, { asked, held, variants, other }:
     writer.close('}');
 }
 
-function derive(writer: Writer, traits: readonly string[]): void {
-    writer.open('#[derive(');
-    for (const name of traits) {
-        writer.line(`${name},`);
-    }
-    writer.close(')]');
+/** What is written at no depth: a type, and what is said of it. */
+const TOP = new Layout(0);
+
+/** What is written a level deep: a field, a variant, and what is said of either. */
+const MEMBER = new Layout(1);
+
+/** The type of any value. */
+const VALUE = named('::serde_json::Value');
+
+/** The type of a string. */
+const STRING = named('::std::string::String');
+
+/** Writes that what follows, of `kind`, is `json` in the JSON. */
+function renamed(writer: Writer, json: string, kind: Attributed): void {
+    put(writer, MEMBER.attribute(`rename = ${quoted(json)}`, kind));
 }
 
 /** Members of `value`, by any name. */
-function map(value: string): string {
-    return `::std::collections::BTreeMap<::std::string::String, ${value}>`;
-}
-
-function option(held: string): string {
-    return `::std::option::Option<${held}>`;
+function map(value: Type): Type {
+    return generic('::std::collections::BTreeMap', [STRING, value]);
 }
 
 function quoted(text: string): string {

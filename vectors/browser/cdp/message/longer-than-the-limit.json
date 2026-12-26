@@ -1,0 +1,15 @@
+{
+  "component": "browser",
+  "case": "cdp/message/longer-than-the-limit",
+  "input": {
+    "frame": "{\"id\":1,\"result\":{\"data\":\"AAAAAAAAAAAAAAAA\"}}",
+    "limits": {
+      "bytes": 44,
+      "depth": 64
+    }
+  },
+  "expect": {
+    "at": 44,
+    "error": "too_large"
+  }
+}

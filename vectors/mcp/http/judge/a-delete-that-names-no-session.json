@@ -1,0 +1,21 @@
+{
+  "component": "mcp",
+  "case": "http/judge/a-delete-that-names-no-session",
+  "input": {
+    "method": "DELETE",
+    "headers": [
+      [
+        "Accept",
+        "application/json, text/event-stream"
+      ]
+    ]
+  },
+  "expect": {
+    "ok": {
+      "refused": "no_session",
+      "status": 400,
+      "allow": null,
+      "body": "{\"jsonrpc\":\"2.0\",\"error\":{\"code\":-32600,\"message\":\"the request names no session\"},\"id\":null}"
+    }
+  }
+}

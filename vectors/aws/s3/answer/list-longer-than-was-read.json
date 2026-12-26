@@ -1,0 +1,14 @@
+{
+  "component": "aws",
+  "case": "s3/answer/list-longer-than-was-read",
+  "input": {
+    "s3_answer": {
+      "operation": "list",
+      "status": 200,
+      "body": null
+    }
+  },
+  "expect": {
+    "error": "bad_listing"
+  }
+}

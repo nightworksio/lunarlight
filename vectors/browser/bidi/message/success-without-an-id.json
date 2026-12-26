@@ -1,0 +1,11 @@
+{
+  "component": "browser",
+  "case": "bidi/message/success-without-an-id",
+  "input": {
+    "frame": "{\"type\":\"success\",\"result\":{}}"
+  },
+  "expect": {
+    "at": 0,
+    "error": "malformed"
+  }
+}

@@ -1,0 +1,25 @@
+{
+  "component": "merge",
+  "case": "keyed/an-empty-text-is-a-value",
+  "input": {
+    "base": {
+      "a": "",
+      "b": "2"
+    },
+    "ours": {
+      "a": "",
+      "b": ""
+    },
+    "theirs": {
+      "b": "2"
+    }
+  },
+  "expect": {
+    "ok": {
+      "merged": {
+        "b": ""
+      },
+      "conflicts": []
+    }
+  }
+}

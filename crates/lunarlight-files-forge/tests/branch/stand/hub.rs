@@ -29,9 +29,10 @@ impl State {
             return Some(self.hub_branch(forge, &unescaped(branch)));
         }
         if let (Some(tree), Method::Get) = (path.strip_prefix("/git/trees/"), method) {
-            return self.hub_tree(forge, &unescaped(tree), query);
+            return Some(self.hub_tree(forge, &unescaped(tree), query));
         }
-        if path.starts_with("/git/") && forge == Forge::GitHub {
+        let read = method == Method::Get && path.starts_with("/git/commits/");
+        if read || (path.starts_with("/git/") && forge == Forge::GitHub) {
             return self.ladder(method, path, body);
         }
         if path == "/commits" && method == Method::Get {
@@ -66,34 +67,48 @@ impl State {
         )
     }
 
-    /// The tree of one directory: GitHub's whole, Forgejo's page by page.
-    fn hub_tree(
-        &self,
-        forge: Forge,
-        tree: &str,
-        query: &BTreeMap<String, String>,
-    ) -> Option<Response> {
-        if query.contains_key("recursive") {
-            return None;
-        }
+    /// The tree of one directory, or of all below it where the query
+    /// says `recursive`, each path from the directory listed: GitHub's in
+    /// one answer, cut short where it is told to, and Forgejo's page by
+    /// page.
+    fn hub_tree(&self, forge: Forge, tree: &str, query: &BTreeMap<String, String>) -> Response {
+        let deep = query.contains_key("recursive");
         let (reference, directory) = tree.split_once(':').unwrap_or((tree, ""));
-        let listed = self.listed(reference, directory).unwrap_or_default();
+        let listed = if deep {
+            self.below(reference, directory)
+        } else {
+            self.listed(reference, directory)
+        };
+        let listed = listed.unwrap_or_default();
         if listed.is_empty() && (!directory.is_empty() || self.resolved(reference).is_none()) {
-            return Some(said(404, "Not Found"));
+            // What each forge answers a tree that is not there with:
+            // Forgejo `400` whatever is missing, and GitHub `422` for a
+            // file and for a whole tree of no commit, else `404`.
+            let file = |files: &BTreeMap<String, Blob>| files.contains_key(directory);
+            let odd = match (forge, directory) {
+                (Forge::Forgejo, _) => 400,
+                (_, "") if deep => 422,
+                _ if self.files_at(reference).is_some_and(file) => 422,
+                _ => 404,
+            };
+            return said(odd, "it finds no tree");
         }
+        let from = format!("{directory}/");
         let entries: Vec<Value> = listed
             .into_iter()
             .map(|(at, mut entry)| {
-                entry["path"] = json!(at.rsplit('/').next());
+                entry["path"] = json!(at.strip_prefix(&from).unwrap_or(&at));
                 entry
             })
             .collect();
-        let (entries, truncated) = match forge {
-            Forge::GitHub => (entries, false),
+        let cut = self.cut.filter(|most| deep && entries.len() > *most);
+        let (entries, truncated) = match (forge, cut) {
+            (Forge::GitHub, Some(most)) => (entries.into_iter().take(most).collect(), true),
+            (Forge::GitHub, None) => (entries, false),
             _ => Self::page(entries, query),
         };
         let tree = json!({ "sha": "t", "tree": entries, "truncated": truncated });
-        Some(written(200, &tree))
+        written(200, &tree)
     }
 
     fn hub_file(&self, path: &str, reference: &str) -> Response {
@@ -237,9 +252,10 @@ impl State {
         Some(written(201, &made))
     }
 
-    /// A rung of GitHub's Git data API: a commit read for its tree, a
-    /// blob, a tree on another, a commit of the tree on a parent, and the
-    /// branch moved on to it only where it is still at that parent.
+    /// A rung of GitHub's Git data API: a commit read for its tree, which
+    /// Forgejo answers too, a blob, a tree on another, a commit of the tree
+    /// on a parent, and the branch moved on to it only where it is still at
+    /// that parent.
     fn ladder(&mut self, method: Method, path: &str, body: &Value) -> Option<Response> {
         let made = |sha: &str| written(201, &json!({ "sha": sha }));
         match (method, path) {

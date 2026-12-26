@@ -1,0 +1,16 @@
+{
+  "component": "forge",
+  "case": "request/update-check-run-past-the-largest-number",
+  "input": {
+    "forge": "github",
+    "call": {
+      "update_check_run": {
+        "id": 9007199254740992,
+        "status": "queued"
+      }
+    }
+  },
+  "expect": {
+    "error": "bad_name"
+  }
+}

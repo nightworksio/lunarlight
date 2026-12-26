@@ -1,0 +1,28 @@
+{
+  "component": "forge",
+  "case": "answer/github-create-check-run-unprocessable",
+  "input": {
+    "forge": "github",
+    "call": {
+      "create_check_run": {
+        "name": "lint",
+        "head_sha": "6dcb09b5b57875f334f61aebed695e2e4193db5e",
+        "conclusion": "failure",
+        "output": {
+          "title": "2 findings",
+          "summary": "## Lint\n\n2 findings in 1 file.",
+          "text": "| file | line |\n|---|---|"
+        },
+        "details_url": "https://ci.example/runs/7",
+        "external_id": "run-7"
+      }
+    },
+    "status": 422,
+    "headers": [],
+    "body": "{\"message\": \"Validation Failed\", \"errors\": [{\"resource\": \"CheckRun\", \"code\": \"invalid\"}]}"
+  },
+  "expect": {
+    "error": "answered",
+    "said": "Validation Failed"
+  }
+}

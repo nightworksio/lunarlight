@@ -30,7 +30,45 @@ fn held() -> Found {
         key_id: KEY.to_owned(),
         actor: ANA.to_owned(),
         key: rsa().public().unwrap().clone(),
+        kept: false,
     })
+}
+
+#[test]
+fn a_kept_key_is_held_to_its_actor_s_origin_and_told_from_a_confirmed_one() {
+    let public = || rsa().public().unwrap().clone();
+    let keeping = |key_id: &str, actor: &str| {
+        Owned::kept(key_id, actor, public(), &Rules::new()).map_err(|error| error.kind())
+    };
+    for key_id in [KEY, ALONE] {
+        let owned = keeping(key_id, ANA).unwrap();
+        assert_eq!((owned.key_id(), owned.actor()), (key_id, ANA));
+        assert_eq!(owned.key(), &public());
+        assert!(owned.is_kept());
+    }
+    let Found::Held(confirmed) = held() else {
+        panic!("the key is held");
+    };
+    assert!(!confirmed.is_kept());
+    assert_ne!(keeping(KEY, ANA), Ok(confirmed));
+    // The key's id is judged first, whoever holds it.
+    assert_eq!(keeping("http://social.example/key", ANA), Err("bad_id"));
+    assert_eq!(keeping("no id", "no id"), Err("bad_id"));
+    for actor in [
+        "https://victim.example/users/ana",
+        "https://social.example:8443/users/ana",
+        "https://social.example/users/x/../ana",
+        "ana",
+        "",
+    ] {
+        assert_eq!(keeping(KEY, actor), Err("misnamed"), "{actor}");
+    }
+    let http = Rules {
+        ids: crate::Ids::new().with_http(),
+        ..Rules::new()
+    };
+    let plain = "http://social.example/users/ana";
+    assert!(Owned::kept(plain, plain, public(), &http).is_ok());
 }
 
 #[test]
@@ -68,6 +106,7 @@ fn an_actor_s_own_document_lists_the_key_it_holds() {
     };
     assert_eq!((owned.key_id(), owned.actor()), (KEY, ANA));
     assert_eq!(owned.key().bits(), 2048);
+    assert!(!owned.is_kept());
 }
 
 #[test]
@@ -143,6 +182,7 @@ fn a_key_s_own_document_claims_an_owner_whose_document_must_list_it() {
             .map_err(|error| error.kind())
     };
     let owned = confirm(json!({ "id": ALONE, "owner": ANA })).unwrap();
+    assert!(!owned.is_kept());
     assert_eq!((owned.key_id(), owned.actor()), (ALONE, ANA));
     assert!(confirm(json!([{ "id": "other" }, { "id": ALONE }])).is_ok());
     assert_eq!(

@@ -8,12 +8,13 @@ import {
     Limits as JsonLimits,
     type Node,
     parse as parseJson,
-    parseUnique,
+    parseFrame,
 } from '@nightworksio/lunarlight-json';
 
 import { GatewayError } from './error.ts';
 
-export type { Node } from '@nightworksio/lunarlight-json';
+// What a node says, where it is a string, as every reader of JSON asks it.
+export { type Node, asString as textOf } from '@nightworksio/lunarlight-json';
 
 /** 4 MiB, the most bytes of a frame read by default, in UTF-8. */
 export const BYTES: number = 4 * 1024 * 1024;
@@ -58,20 +59,12 @@ export function parse(text: string, bytes: number, depth: number): Document {
  * has one means two things, and is refused as `repeated` at the later of the two keys.
  */
 export function read(text: string, limits: Limits): Node {
-    let document: Document;
-    try {
-        document = parseUnique(
-            text,
-            new JsonLimits().bytes(limits.mostBytes()).depth(limits.mostDepth()),
-        );
-    } catch (error) {
-        throw refusal(error);
-    }
-    const root = document.root();
-    if (root.kind !== 'object') {
-        throw new GatewayError('malformed', { offset: 0 });
-    }
-    return root;
+    return parseFrame(
+        text,
+        limits.mostBytes(),
+        limits.mostDepth(),
+        (why, at) => new GatewayError(why === 'not_an_object' ? 'malformed' : why, { offset: at }),
+    );
 }
 
 /** Why the JSON reader refused a frame, as the gateway names it, at the byte where it is wrong. */
@@ -125,11 +118,6 @@ export function count(node: Node | undefined): number | undefined {
 /** `text`, which is JSON, without the spaces JSON allows around a value. */
 export function unspaced(text: string): string {
     return trimmed(text, ' \t\n\r');
-}
-
-/** What `node` says, where it is a string. */
-export function textOf(node: Node | undefined): string | undefined {
-    return node?.kind === 'string' && typeof node.said === 'string' ? node.said : undefined;
 }
 
 /** What `node` says, where it is a bool. */

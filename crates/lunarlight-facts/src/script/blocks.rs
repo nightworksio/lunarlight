@@ -6,8 +6,8 @@
 //! this says it is.
 
 use super::element::quoted;
-use super::vue::opening;
 use crate::location::next;
+use crate::markup::{Attribute, opening};
 use crate::{Lines, Location, Text};
 
 /// One block at the top of a component of Vue: `<template>`, `<script>`,
@@ -65,7 +65,10 @@ pub fn blocks(source: &str) -> Vec<Block> {
             after(source, open, "-->")
         } else if let Some(tag) = opening(source, open) {
             let start = tag.end;
-            let language = tag.attributes.iter().find(|held| held.name == "lang");
+            let language = tag
+                .attributes
+                .iter()
+                .find(|held| held.name(source) == "lang");
             let language = language.and_then(|held| held.value.clone());
             let language = language.map(|value| quoted(source.get(value).unwrap_or_default()));
             let html = language
@@ -83,10 +86,10 @@ pub fn blocks(source: &str) -> Vec<Block> {
             } else {
                 after(source, stop, ">")
             };
-            let attribute = |held: &super::vue::Attribute<'_>| {
+            let attribute = |held: &Attribute| {
                 let value = held.value.clone();
                 let value = value.map(|value| quoted(source.get(value).unwrap_or_default()));
-                (held.name.to_owned(), value)
+                (held.name(source).to_owned(), value)
             };
             found.push(Block {
                 name: tag.name.to_owned(),

@@ -1,0 +1,26 @@
+{
+  "component": "mcp",
+  "case": "http/judge/accept/a-get-of-text",
+  "input": {
+    "method": "GET",
+    "headers": [
+      [
+        "Accept",
+        "text/*"
+      ],
+      [
+        "Mcp-Session-Id",
+        "abc"
+      ]
+    ]
+  },
+  "expect": {
+    "ok": {
+      "entry": "listen",
+      "session": "abc",
+      "stated": null,
+      "revision": "2025-03-26",
+      "resume": null
+    }
+  }
+}

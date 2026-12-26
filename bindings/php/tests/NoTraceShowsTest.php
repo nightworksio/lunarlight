@@ -19,8 +19,10 @@ use Lunarlight\Ip\Range as IpRange;
 use Lunarlight\Json;
 use Lunarlight\JsonLd\Duration as JsonLdDuration;
 use Lunarlight\JsonLd\Script;
+use Lunarlight\Merge;
 use Lunarlight\MessageFormat\Message;
 use Lunarlight\MessageFormat\PluralForms;
+use Lunarlight\MessageFormat\Pseudo;
 use Lunarlight\Named\Nearest;
 use Lunarlight\Problem;
 use Lunarlight\Redact\Alike;
@@ -143,6 +145,12 @@ final class NoTraceShowsTest extends TestCase
             ],
             'a key that is no PEM' => [static fn(): mixed => new PrivateKey(self::SECRET)],
             'a message that cannot be read' => [static fn(): mixed => Message::parse('{' . self::SECRET)],
+            'a message that cannot be written as a pseudo-localised one' => [
+                static fn(): mixed => Pseudo::preset('expanded')->write('{' . self::SECRET, 'mf1'),
+            ],
+            'a message of Laravel that is too long to write' => [
+                static fn(): mixed => Pseudo::preset('expanded')->laravel(str_repeat(self::SECRET, 9000)),
+            ],
             'a count that has no form' => [
                 static fn(): mixed => PluralForms::parse('nplurals=2; plural=n/0;')->evaluate('1'),
             ],
@@ -188,6 +196,31 @@ final class NoTraceShowsTest extends TestCase
             'a cell that is no string' => [
                 // @phpstan-ignore argument.type (handed wrong on purpose, to be refused)
                 static fn(): mixed => new Csv\Writer()->row([self::SECRET, 1]),
+            ],
+            'a text of too many lines' => [
+                static fn(): mixed => Merge\TextMerge::of(
+                    self::SECRET . "\n" . self::SECRET,
+                    self::SECRET,
+                    self::SECRET,
+                    new Merge\Limits()->lines(1),
+                ),
+            ],
+            'a value of a map that is none' => [
+                static fn(): mixed => Merge\Keyed::merge(
+                    [self::SECRET => self::SECRET],
+                    [self::SECRET => new stdClass()],
+                    [self::SECRET => [self::SECRET]],
+                ),
+            ],
+            'a digest that is no string' => [
+                static fn(): mixed => Merge\Keyed::digested(
+                    [self::SECRET => self::SECRET],
+                    [self::SECRET => self::SECRET],
+                    [self::SECRET => self::SECRET],
+                    // @phpstan-ignore argument.type (handed wrong on purpose, to be refused)
+                    [self::SECRET => 1],
+                    [self::SECRET => self::SECRET],
+                ),
             ],
             'a text that is not YAML' => [static fn(): mixed => Yaml\Yaml::read('[' . self::SECRET)],
             'a key written twice' => [

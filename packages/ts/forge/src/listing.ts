@@ -191,6 +191,7 @@ export class Listing<T> implements Flow<Listed<T> | undefined> {
     readonly #first: string;
     readonly #read: PageReader<T> | Graph<T>;
     readonly #polling: Polling<T> | undefined;
+    readonly #absent: number | undefined;
     /**
      * The page last asked for: one the forge led to is held as `nextPageOf` gave it, its origin
      * shown and the rest a secret, since a forge may sign the links it pages with.
@@ -204,16 +205,24 @@ export class Listing<T> implements Flow<Listed<T> | undefined> {
     /**
      * The listing of `first`, the URL of its first page below `api`, each page read by `read`,
      * which answers the items it lists that are asked for, how many it lists in all, and where the
-     * listing stands after it, or which is the GraphQL connection `first` answers; and `polling`
-     * says how a poll reads it back, where one can.
+     * listing stands after it, or which is the GraphQL connection `first` answers; `polling` says
+     * how a poll reads it back, where one can; and `absent` is the status, beside `404`, the forge
+     * answers a first page with where what it lists is not there.
      *
      * @internal
      */
-    constructor(api: Api, first: string, read: PageReader<T> | Graph<T>, polling?: Polling<T>) {
+    constructor(
+        api: Api,
+        first: string,
+        read: PageReader<T> | Graph<T>,
+        polling?: Polling<T>,
+        absent?: number,
+    ) {
         this.#api = api;
         this.#first = first;
         this.#read = read;
         this.#polling = polling;
+        this.#absent = absent;
         this.#url = SecretText.of(first);
     }
 
@@ -497,7 +506,8 @@ export class Listing<T> implements Flow<Listed<T> | undefined> {
             const items = graphed.items ?? (weighing ? [] : present(weighed));
             return { items, weighed, listed: weighed.length, end };
         }
-        if (this.onFirst() && response.status === 404) {
+        const { status } = response;
+        if (this.onFirst() && (status === 404 || status === this.#absent)) {
             return undefined;
         }
         const body = checked(forge, response);
@@ -660,7 +670,7 @@ export class Listing<T> implements Flow<Listed<T> | undefined> {
 
     /** The same listing, its first page at `first`, and none of its pages read. */
     #with(first: string): Listing<T> {
-        return new Listing(this.#api, first, this.#read, this.#polling);
+        return new Listing(this.#api, first, this.#read, this.#polling, this.#absent);
     }
 
     /**

@@ -1,6 +1,6 @@
 {
   "name": "@nightworksio/lunarlight-forge-contents",
-  "description": "GitHub's, GitLab's and Forgejo's repository contents past what @nightworksio/lunarlight-forge reads: a repository read whole, a milestone by its id and a GitLab group's own milestones, issue counts of a milestone, the issues in a milestone and those of a GitLab group, an organization's or a group's security alerts, a GitLab project's container images and their tags, one directory with each entry's size, a file at any reference with its ETag, a file's bytes alone, asked again only for a change, and a branch made with no history, its first commit a change of files",
+  "description": "GitHub's, GitLab's and Forgejo's repository contents past what @nightworksio/lunarlight-forge reads: a repository read whole, a milestone by its id and a GitLab group's own milestones, issue counts of a milestone, the issues in a milestone and those of a GitLab group, an organization's or a group's security alerts, a GitLab project's container images and their tags, one directory with each entry's size, a tree found to be nothing only where nothing is there, a file at any reference with its ETag, a file's bytes alone, asked again only for a change, and a branch made with no history, its first commit a change of files",
   "version": "0.0.0",
   "private": true,
   "license": "LicenseRef-Hippocratic-3.0",

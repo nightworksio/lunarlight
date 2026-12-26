@@ -1,6 +1,6 @@
 //! The facts of one source, the same for every language.
 
-use crate::{Location, Text, Value};
+use crate::{Comment, Location, Text, Value};
 
 /// What one source says, in the order it says it.
 ///
@@ -28,6 +28,8 @@ pub struct Facts {
     pub bindings: Vec<Binding>,
     /// Everything that is imported.
     pub imports: Vec<Import>,
+    /// Every comment, Blade's and a Vue template's too.
+    pub comments: Vec<Comment>,
     /// What could not be read. The facts are then those of the rest of the
     /// source, and may lack some of what surrounds the error.
     pub errors: Vec<Error>,

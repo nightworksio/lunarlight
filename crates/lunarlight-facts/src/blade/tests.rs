@@ -1,6 +1,7 @@
 //! What a template gives, construct by construct.
 
 mod comments;
+mod markup;
 
 use super::*;
 use crate::{Kind, Literal, Value};
@@ -61,11 +62,11 @@ fn directive(name: &str, at: &str) -> Written {
 
 #[test]
 fn the_text_between_the_code_is_output_unless_it_is_blank() {
-    let source = "\u{feff}<p>Pay</p>{{ $a }} \n\t{{ $b }}<b>é</b>";
-    assert_eq!(shown(source), ["\u{feff}<p>Pay</p>", "<b>é</b>"]);
+    let source = "\u{feff}Pay{{ $a }} \n\t{{ $b }}<b>é</b>";
+    assert_eq!(shown(source), ["\u{feff}Pay", "é"]);
     let facts = read(source);
     let last = facts.strings.last().unwrap();
-    assert_eq!(last.text.value(), Some("<b>é</b>"));
+    assert_eq!(last.text.value(), Some("é"));
     assert_eq!(
         (last.text.quote, last.within, last.partial),
         (Quote::Bare, None, false)
@@ -83,16 +84,13 @@ fn an_echo_is_php_whose_text_is_output() {
         .iter()
         .map(|literal| literal.position)
         .collect();
-    let pay = Position::Argument { call: 0, index: 0 };
-    assert_eq!(
-        found,
-        [Position::Output, Position::Output, pay, Position::Output]
-    );
+    let pay = Position::Argument { call: 1, index: 0 };
+    assert_eq!(found, [Position::Output, pay]);
     assert_eq!(
         written(source, &facts.strings, |literal| literal.at),
-        ["<p>\n  ", "'Pay'", "'cart.pay'", "\n</p>"]
+        ["'Pay'", "'cart.pay'"]
     );
-    let call = facts.calls.first().unwrap();
+    let call = facts.calls.get(1).unwrap();
     assert_eq!((call.at.position.line, call.at.position.column), (2, 19));
     assert_eq!(
         call.arguments.first().unwrap().value.at.text(source),
@@ -220,8 +218,11 @@ fn a_directive_blade_does_not_know_is_one_where_its_arguments_are_php() {
         [directive("Livewire::styles", "@Livewire::styles()")]
     );
     let style = "<style>@media (max-width: 600px) { a { b: c } }</style>";
-    assert_eq!((read(style).calls, read(style).errors), (vec![], vec![]));
-    assert_eq!(shown(style), [style]);
+    assert_eq!(calls(style), [call(CallKind::Element, "style", "<style>")]);
+    assert_eq!(
+        (read(style).errors, shown(style)),
+        (vec![], Vec::<&str>::new())
+    );
     // What follows a name that is no directive is still read.
     assert_eq!(calls("@media (a {{ f() }})").len(), 1);
     // A known one says what is wrong with its arguments.

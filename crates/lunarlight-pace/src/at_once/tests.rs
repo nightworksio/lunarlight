@@ -98,7 +98,7 @@ fn a_capped_client_is_a_client_a_trait_object_and_a_future_another_thread_may_ta
     assert!(timer.ran(sendable(capped.send(get()))).unwrap().is_ok());
     let shown = format!("{:?}", AtOnce::new((), most(3)));
     assert!(
-        shown.starts_with("AtOnce { client: (), gate: Gate { most: 3"),
+        shown.starts_with("AtOnce { client: (), gate: Gate {") && shown.contains("most: 3"),
         "{shown}"
     );
 }

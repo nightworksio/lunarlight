@@ -1,0 +1,12 @@
+{
+  "component": "codegen",
+  "case": "property/bare-snake",
+  "input": {
+    "name": "user_id"
+  },
+  "expect": {
+    "ok": {
+      "property": "user_id"
+    }
+  }
+}

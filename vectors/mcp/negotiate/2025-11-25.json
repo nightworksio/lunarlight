@@ -1,0 +1,10 @@
+{
+  "component": "mcp",
+  "case": "negotiate/2025-11-25",
+  "input": {
+    "requested": "2025-11-25"
+  },
+  "expect": {
+    "ok": "2025-11-25"
+  }
+}

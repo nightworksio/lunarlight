@@ -1,0 +1,12 @@
+{
+  "component": "codegen",
+  "case": "property/digits",
+  "input": {
+    "name": "42"
+  },
+  "expect": {
+    "ok": {
+      "property": "\"42\""
+    }
+  }
+}

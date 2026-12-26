@@ -1,0 +1,28 @@
+{
+  "component": "merge",
+  "case": "keyed/digest/ours-edits",
+  "input": {
+    "base": {
+      "a": "v1",
+      "b": "v1"
+    },
+    "ours": {
+      "a": "v2 new",
+      "b": "v1 old"
+    },
+    "theirs": {
+      "a": "v1 old",
+      "b": "v1 old"
+    },
+    "judge": "digest"
+  },
+  "expect": {
+    "ok": {
+      "merged": {
+        "a": "v2 new",
+        "b": "v1 old"
+      },
+      "conflicts": []
+    }
+  }
+}

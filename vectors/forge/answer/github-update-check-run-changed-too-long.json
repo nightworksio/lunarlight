@@ -1,0 +1,58 @@
+{
+  "component": "forge",
+  "case": "answer/github-update-check-run-changed-too-long",
+  "input": {
+    "forge": "github",
+    "call": {
+      "update_check_run": {
+        "id": 4,
+        "conclusion": "failure",
+        "output": {
+          "title": "2 findings",
+          "summary": "## Lint\n\n2 findings in 1 file.",
+          "text": "| file | line |\n|---|---|"
+        },
+        "annotations": [
+          {
+            "path": "src/lib.rs",
+            "line": 12,
+            "level": "warning",
+            "message": "unused import",
+            "columns": [
+              5,
+              18
+            ],
+            "title": "lint",
+            "raw_details": "warning: unused import: `Value`"
+          },
+          {
+            "path": "docs/a b.md",
+            "line": 3,
+            "through": 8,
+            "level": "failure",
+            "message": "A paragraph of 9 lines."
+          },
+          {
+            "path": "Cargo.toml",
+            "line": 1,
+            "level": "notice",
+            "message": "Checked."
+          }
+        ]
+      }
+    },
+    "status": 200,
+    "headers": [],
+    "body": null
+  },
+  "expect": {
+    "ok": {
+      "failed": {
+        "error": "too_long",
+        "status": null,
+        "said": null,
+        "sent": 3
+      }
+    }
+  }
+}

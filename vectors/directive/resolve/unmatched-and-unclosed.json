@@ -1,0 +1,79 @@
+{
+  "component": "directive",
+  "case": "resolve/unmatched-and-unclosed",
+  "input": {
+    "tool": "lint",
+    "lines": 6,
+    "comments": [
+      {
+        "text": "lint-enable",
+        "first": 1,
+        "last": 1,
+        "trailing": false
+      },
+      {
+        "text": "lint-enable a",
+        "first": 2,
+        "last": 2,
+        "trailing": false
+      },
+      {
+        "text": "lint-disable",
+        "first": 3,
+        "last": 3,
+        "trailing": false
+      },
+      {
+        "text": "lint-enable a",
+        "first": 4,
+        "last": 4,
+        "trailing": false
+      },
+      {
+        "text": "lint-disable a",
+        "first": 5,
+        "last": 5,
+        "trailing": false
+      }
+    ]
+  },
+  "expect": {
+    "ok": [
+      {
+        "comment": 0,
+        "form": "enable",
+        "covers": {
+          "nothing": "unmatched"
+        }
+      },
+      {
+        "comment": 1,
+        "form": "enable",
+        "covers": {
+          "nothing": "unmatched"
+        }
+      },
+      {
+        "comment": 2,
+        "form": "disable",
+        "covers": {
+          "unclosed": 3
+        }
+      },
+      {
+        "comment": 3,
+        "form": "enable",
+        "covers": {
+          "nothing": "unmatched"
+        }
+      },
+      {
+        "comment": 4,
+        "form": "disable",
+        "covers": {
+          "unclosed": 5
+        }
+      }
+    ]
+  }
+}

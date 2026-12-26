@@ -1,0 +1,76 @@
+{
+  "component": "mcp",
+  "case": "http/stream/the-oldest-forgotten-by-count",
+  "input": {
+    "number": 3,
+    "limits": {
+      "events": 2,
+      "held": 64
+    },
+    "steps": [
+      {
+        "event": "a"
+      },
+      {
+        "event": "b"
+      },
+      {
+        "event": "c"
+      },
+      {
+        "event": "d"
+      },
+      {
+        "replay": "3-1"
+      },
+      {
+        "replay": "3-0"
+      },
+      {
+        "replay": "3-2"
+      },
+      {
+        "replay": "3-3"
+      },
+      {
+        "expose": true
+      }
+    ]
+  },
+  "expect": {
+    "ok": [
+      {
+        "ok": "id: 3-1\ndata: a\n\n"
+      },
+      {
+        "ok": "id: 3-2\ndata: b\n\n"
+      },
+      {
+        "ok": "id: 3-3\ndata: c\n\n"
+      },
+      {
+        "ok": "id: 3-4\ndata: d\n\n"
+      },
+      {
+        "error": "forgotten"
+      },
+      {
+        "error": "forgotten"
+      },
+      {
+        "ok": [
+          "id: 3-3\ndata: c\n\n",
+          "id: 3-4\ndata: d\n\n"
+        ]
+      },
+      {
+        "ok": [
+          "id: 3-4\ndata: d\n\n"
+        ]
+      },
+      {
+        "ok": "{\"stream\":3,\"next\":5,\"floor\":2,\"kept\":[[3,\"c\"],[4,\"d\"]]}"
+      }
+    ]
+  }
+}

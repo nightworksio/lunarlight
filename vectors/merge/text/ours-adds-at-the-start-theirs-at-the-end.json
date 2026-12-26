@@ -1,0 +1,20 @@
+{
+  "component": "merge",
+  "case": "text/ours-adds-at-the-start-theirs-at-the-end",
+  "input": {
+    "base": "one\ntwo\nthree\nfour\nfive\n",
+    "ours": "zero\none\ntwo\nthree\nfour\nfive\n",
+    "theirs": "one\ntwo\nthree\nfour\nfive\nsix\n"
+  },
+  "expect": {
+    "ok": {
+      "clean": true,
+      "hunks": [
+        {
+          "clean": "zero\none\ntwo\nthree\nfour\nfive\nsix\n"
+        }
+      ],
+      "written": "zero\none\ntwo\nthree\nfour\nfive\nsix\n"
+    }
+  }
+}

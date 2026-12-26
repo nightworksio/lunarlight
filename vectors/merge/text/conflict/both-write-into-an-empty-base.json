@@ -1,0 +1,22 @@
+{
+  "component": "merge",
+  "case": "text/conflict/both-write-into-an-empty-base",
+  "input": {
+    "base": "",
+    "ours": "ours\n",
+    "theirs": "theirs\n"
+  },
+  "expect": {
+    "ok": {
+      "clean": false,
+      "hunks": [
+        {
+          "base": "",
+          "ours": "ours\n",
+          "theirs": "theirs\n"
+        }
+      ],
+      "written": "<<<<<<< ours\nours\n=======\ntheirs\n>>>>>>> theirs\n"
+    }
+  }
+}

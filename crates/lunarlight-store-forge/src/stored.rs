@@ -10,7 +10,7 @@ const DRAWN: usize = 16;
 
 /// How many bytes a stamp is written in: two hexadecimal digits for each it
 /// was drawn from.
-const WRITTEN: usize = DRAWN * 2;
+pub(crate) const STAMP: usize = DRAWN * 2;
 
 /// A stamp no earlier write drew, written in lower-case hexadecimal.
 ///
@@ -27,27 +27,30 @@ pub(crate) fn written(stamp: &str, value: &[u8]) -> Vec<u8> {
     [stamp.as_bytes(), b"\n", value].concat()
 }
 
+/// What stands at a key's path is not a file this store wrote.
+pub(crate) fn foreign() -> StoreError {
+    StoreError::foreign("a file at a key's path holds no write stamp: the store did not write it")
+}
+
 /// The value the file `content` holds, and its stamp.
 ///
 /// # Errors
 ///
-/// Where the file is not one this store wrote: what another wrote at a key's
-/// path is refused, not taken for a value.
+/// As [`foreign`] where the file is not one this store wrote: what another
+/// wrote at a key's path is refused, not taken for a value.
 pub(crate) fn read(mut content: Vec<u8>) -> Result<Stamped, StoreError> {
-    let stamped = content.get(..=WRITTEN).is_some_and(|head| {
-        let (stamp, line) = head.split_at(WRITTEN);
+    let stamped = content.get(..=STAMP).is_some_and(|head| {
+        let (stamp, line) = head.split_at(STAMP);
         line == b"\n"
             && stamp
                 .iter()
                 .all(|byte| matches!(byte, b'0'..=b'9' | b'a'..=b'f'))
     });
     if !stamped {
-        return Err(StoreError::refused(
-            "a file at a key's path holds no write stamp: the store did not write it",
-        ));
+        return Err(foreign());
     }
-    let value = content.split_off(WRITTEN.saturating_add(1));
-    content.truncate(WRITTEN);
+    let value = content.split_off(STAMP.saturating_add(1));
+    content.truncate(STAMP);
     let stamp = String::from_utf8(content).map_err(StoreError::refused)?;
     Ok(Stamped {
         value,

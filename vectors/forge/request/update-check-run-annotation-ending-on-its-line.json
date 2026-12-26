@@ -1,0 +1,52 @@
+{
+  "component": "forge",
+  "case": "request/update-check-run-annotation-ending-on-its-line",
+  "input": {
+    "forge": "github",
+    "call": {
+      "update_check_run": {
+        "id": 4,
+        "output": {
+          "title": "t",
+          "summary": "s"
+        },
+        "annotations": [
+          {
+            "path": "src/lib.rs",
+            "line": 12,
+            "level": "warning",
+            "message": "unused import",
+            "through": 12
+          }
+        ]
+      }
+    }
+  },
+  "expect": {
+    "ok": {
+      "method": "PATCH",
+      "url": "https://api.github.com/repos/acme/app/check-runs/4",
+      "headers": [
+        "Accept: application/vnd.github+json",
+        "X-GitHub-Api-Version: 2022-11-28",
+        "User-Agent: lunarlight-forge",
+        "Content-Type: application/json"
+      ],
+      "body": {
+        "output": {
+          "title": "t",
+          "summary": "s",
+          "annotations": [
+            {
+              "path": "src/lib.rs",
+              "start_line": 12,
+              "end_line": 12,
+              "annotation_level": "warning",
+              "message": "unused import"
+            }
+          ]
+        }
+      }
+    }
+  }
+}

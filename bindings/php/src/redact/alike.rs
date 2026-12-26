@@ -7,7 +7,7 @@ use ext_php_rs::types::{ZendHashTable, Zval};
 use lunarlight_bridge::redact as bridge;
 use serde_json::{Map, Value};
 
-use super::value::{key_bytes, scalar};
+use super::value::scalar;
 use crate::thrown::made_by_factories;
 use crate::{bridged, failure};
 
@@ -138,7 +138,7 @@ fn json(value: &Zval, depth: usize) -> Result<Value, PhpException> {
 fn object(fields: &ZendHashTable, depth: usize) -> Result<Value, PhpException> {
     let mut object = Map::new();
     for (name, value) in fields {
-        let name = String::from_utf8(key_bytes(&name)).map_err(|_| unread())?;
+        let name = String::from_utf8(crate::keys::key_bytes(&name)).map_err(|_| unread())?;
         object.insert(name, json(value, depth.saturating_add(1))?);
     }
     Ok(Value::Object(object))

@@ -1,0 +1,166 @@
+{
+  "component": "mcp",
+  "case": "session/cancelled/within-a-batch",
+  "input": {
+    "server": {
+      "name": "acme",
+      "version": "1.0.0",
+      "title": "Acme",
+      "limits": {
+        "page": 2,
+        "pending": 2,
+        "batch": 3,
+        "uri": 16
+      },
+      "tools": [
+        {
+          "name": "add",
+          "input": "{\"type\":\"object\",\"properties\":{\"a\":{\"type\":\"integer\"}},\"required\":[\"a\"]}",
+          "output": "{\"type\":\"object\",\"required\":[\"sum\"]}",
+          "title": "Add",
+          "description": "Adds."
+        },
+        {
+          "name": "echo",
+          "input": "{\"type\":\"object\"}"
+        },
+        {
+          "name": "third",
+          "input": "{\"type\":\"object\"}"
+        }
+      ],
+      "resources": [
+        {
+          "uri": "file:///a",
+          "name": "a",
+          "title": "A",
+          "description": "First.",
+          "mime": "text/plain"
+        }
+      ],
+      "templates": [
+        {
+          "uri": "file:///{p}",
+          "name": "files"
+        }
+      ],
+      "prompts": [
+        {
+          "name": "review",
+          "title": "Review",
+          "description": "Reviews.",
+          "arguments": [
+            {
+              "name": "code",
+              "description": "Code.",
+              "required": true
+            },
+            {
+              "name": "style"
+            }
+          ]
+        }
+      ]
+    },
+    "resumed": {
+      "revision": "2025-03-26",
+      "phase": "ready"
+    },
+    "steps": [
+      {
+        "receive": "[{\"jsonrpc\":\"2.0\",\"id\":5,\"method\":\"tools/call\",\"params\":{\"name\":\"echo\"}},{\"jsonrpc\":\"2.0\",\"id\":6,\"method\":\"ping\",\"params\":{}}]"
+      },
+      {
+        "receive": "{\"jsonrpc\":\"2.0\",\"method\":\"notifications/cancelled\",\"params\":{\"requestId\":5,\"reason\":\"late\"}}"
+      },
+      {
+        "receive": "[{\"jsonrpc\":\"2.0\",\"id\":7,\"method\":\"tools/call\",\"params\":{\"name\":\"echo\"}}]"
+      },
+      {
+        "receive": "{\"jsonrpc\":\"2.0\",\"method\":\"notifications/cancelled\",\"params\":{\"requestId\":7,\"reason\":\"late\"}}"
+      },
+      {
+        "receive": "[{\"jsonrpc\":\"2.0\",\"id\":8,\"method\":\"tools/call\",\"params\":{\"name\":\"echo\"}},{\"jsonrpc\":\"2.0\",\"method\":\"notifications/cancelled\",\"params\":{\"requestId\":8,\"reason\":\"late\"}},{\"jsonrpc\":\"2.0\",\"id\":9,\"method\":\"ping\",\"params\":{}}]"
+      }
+    ]
+  },
+  "expect": {
+    "ok": [
+      {
+        "steps": [
+          {
+            "ask": {
+              "ticket": 2,
+              "progress": false,
+              "tool": {
+                "name": "echo",
+                "arguments": "{}"
+              }
+            }
+          }
+        ],
+        "phase": "ready",
+        "pending": 1
+      },
+      {
+        "steps": [
+          {
+            "cancelled": 2
+          },
+          {
+            "reply": "[{\"jsonrpc\":\"2.0\",\"result\":{},\"id\":6}]"
+          }
+        ],
+        "phase": "ready",
+        "pending": 0
+      },
+      {
+        "steps": [
+          {
+            "ask": {
+              "ticket": 4,
+              "progress": false,
+              "tool": {
+                "name": "echo",
+                "arguments": "{}"
+              }
+            }
+          }
+        ],
+        "phase": "ready",
+        "pending": 1
+      },
+      {
+        "steps": [
+          {
+            "cancelled": 4
+          }
+        ],
+        "phase": "ready",
+        "pending": 0
+      },
+      {
+        "steps": [
+          {
+            "ask": {
+              "ticket": 6,
+              "progress": false,
+              "tool": {
+                "name": "echo",
+                "arguments": "{}"
+              }
+            }
+          },
+          {
+            "cancelled": 6
+          },
+          {
+            "reply": "[{\"jsonrpc\":\"2.0\",\"result\":{},\"id\":9}]"
+          }
+        ],
+        "phase": "ready",
+        "pending": 0
+      }
+    ]
+  }
+}

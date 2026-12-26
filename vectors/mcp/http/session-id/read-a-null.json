@@ -1,0 +1,10 @@
+{
+  "component": "mcp",
+  "case": "http/session-id/read-a-null",
+  "input": {
+    "read": "a\u0000"
+  },
+  "expect": {
+    "error": "bad_session"
+  }
+}

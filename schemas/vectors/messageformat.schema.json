@@ -112,6 +112,16 @@
           "required": [
             "laravel_coverage"
           ]
+        },
+        {
+          "required": [
+            "pseudo"
+          ]
+        },
+        {
+          "required": [
+            "pseudo_laravel"
+          ]
         }
       ],
       "type": "object"

@@ -1,0 +1,31 @@
+{
+  "component": "codegen",
+  "case": "generate/rust/uses-in-version-order",
+  "input": {
+    "language": "rust",
+    "documents": [
+      [
+        "",
+        "{\"$defs\": {\"Step2\": {\"type\": \"string\"}, \"Step10\": {\"type\": \"string\"}}}"
+      ]
+    ]
+  },
+  "expect": {
+    "ok": {
+      "files": [
+        {
+          "path": "mod.rs",
+          "text": "// Generated from a JSON Schema. Edit the schema, not this file.\n\nmod step10;\nmod step2;\n\npub use self::step2::Step2;\npub use self::step10::Step10;\n"
+        },
+        {
+          "path": "step10.rs",
+          "text": "// Generated from a JSON Schema. Edit the schema, not this file.\n\npub type Step10 = ::std::string::String;\n"
+        },
+        {
+          "path": "step2.rs",
+          "text": "// Generated from a JSON Schema. Edit the schema, not this file.\n\npub type Step2 = ::std::string::String;\n"
+        }
+      ]
+    }
+  }
+}

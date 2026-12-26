@@ -1,0 +1,16 @@
+{
+  "component": "browser",
+  "case": "bidi/message/error-with-no-id",
+  "input": {
+    "frame": "{\"type\":\"error\",\"id\":null,\"error\":\"invalid argument\",\"message\":\"unreadable\"}"
+  },
+  "expect": {
+    "ok": {
+      "failure": {
+        "code": "invalid argument",
+        "id": null,
+        "session": null
+      }
+    }
+  }
+}

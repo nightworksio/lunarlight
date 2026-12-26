@@ -1,0 +1,28 @@
+{
+  "component": "codegen",
+  "case": "generate/typescript/wide-mixed-enum",
+  "input": {
+    "language": "typescript",
+    "documents": [
+      [
+        "",
+        "{\"type\": \"object\", \"properties\": {\"score\": {\"enum\": [1, 2.5, \"x\", true, null, \"a word of the set\", \"another word of the set\", \"a third word of the set\", \"the last word of the set\"]}}, \"required\": [\"score\"]}"
+      ]
+    ],
+    "root": "Grade"
+  },
+  "expect": {
+    "ok": {
+      "files": [
+        {
+          "path": "grade.ts",
+          "text": "// Generated from a JSON Schema. Edit the schema, not this file.\n\nexport interface Grade {\n  score:\n    | 1\n    | 2.5\n    | \"x\"\n    | true\n    | null\n    | \"a word of the set\"\n    | \"another word of the set\"\n    | \"a third word of the set\"\n    | \"the last word of the set\";\n}\n"
+        },
+        {
+          "path": "index.ts",
+          "text": "// Generated from a JSON Schema. Edit the schema, not this file.\n\nexport type { Grade } from \"./grade.js\";\n"
+        }
+      ]
+    }
+  }
+}

@@ -1,0 +1,38 @@
+{
+  "component": "forge",
+  "case": "pages/forgejo-confirmed-directory-of-a-commit-not-there",
+  "input": {
+    "forge": "forgejo",
+    "call": {
+      "confirmed_directory": {
+        "reference": "main",
+        "path": "state"
+      }
+    },
+    "answers": [
+      {
+        "status": 400,
+        "body": "{\"message\": \"sha not found [main:state]\"}"
+      },
+      {
+        "status": 400,
+        "body": "{\"message\": \"sha not found [main]\"}"
+      },
+      {
+        "status": 404,
+        "body": "{}"
+      }
+    ]
+  },
+  "expect": {
+    "ok": {
+      "found": null,
+      "whole": null,
+      "asked": [
+        "https://codeberg.org/api/v1/repos/acme/app/git/trees/main:state?per_page=50",
+        "https://codeberg.org/api/v1/repos/acme/app/git/trees/main?per_page=50",
+        "https://codeberg.org/api/v1/repos/acme/app/git/commits/main"
+      ]
+    }
+  }
+}

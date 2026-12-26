@@ -1,0 +1,10 @@
+{
+  "component": "mcp",
+  "case": "http/begins/nothing",
+  "input": {
+    "body": ""
+  },
+  "expect": {
+    "ok": false
+  }
+}

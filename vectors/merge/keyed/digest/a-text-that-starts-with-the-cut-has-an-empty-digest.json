@@ -1,0 +1,28 @@
+{
+  "component": "merge",
+  "case": "keyed/digest/a-text-that-starts-with-the-cut-has-an-empty-digest",
+  "input": {
+    "base": {
+      "a": "",
+      "b": ""
+    },
+    "ours": {
+      "a": " ours",
+      "b": "x"
+    },
+    "theirs": {
+      "a": " theirs",
+      "b": ""
+    },
+    "judge": "digest"
+  },
+  "expect": {
+    "ok": {
+      "merged": {
+        "a": " ours",
+        "b": "x"
+      },
+      "conflicts": []
+    }
+  }
+}

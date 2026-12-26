@@ -23,11 +23,22 @@
 //!   list of bytes, or the location of an expression as `{ "at": … }`.
 //! - A step of the path of a binding is `{ "property": … }`, `{ "index": … }`
 //!   or `{ "back": … }`, or the name of a step that holds nothing.
+//! - A comment is its `kind`, its `text` between its marks, its `at` with
+//!   its marks, and the declaration it is `within`.
 //! - An error is its `code` and its `at`. Its sentence may be reworded.
+//!
+//! An input with a `tool` asks for the directives of that tool in the
+//! comments, and `expect` is `{ "ok": { "directives": [ … ] } }` alone. A
+//! directive is the index of its `comment`, its `form` (`ignore`,
+//! `ignore_next_line`, `ignore_file`, `disable` or `enable`), what it
+//! `covers`, and the fact it is `on`, as `{ "<list>": <index> }` with the
+//! list named as `Facts` names it. What it covers is `{ "lines": [first,
+//! last] }`, `{ "unclosed": first }`, `"file"`, `{ "ends": [ … ] }`, or
+//! `{ "nothing": "past_the_end" }` or `{ "nothing": "unmatched" }`.
 
 use lunarlight_facts::{
-    Argument, Element, Exit, Facts, Kind, Location, Piece, Position, Step, Text, Value, blade, php,
-    rust, script,
+    Argument, Covers, Element, Exit, Fact, Facts, Form, Kind, Location, Nothing, Piece, Position,
+    Step, Text, Value, blade, php, rust, script,
 };
 use lunarlight_testkit::vectors::Vector;
 use script::Dialect;
@@ -40,6 +51,7 @@ use serde_json::{Map, Value as Json, json};
 struct Input {
     language: Language,
     source: String,
+    tool: Option<String>,
 }
 
 /// The language of a source.
@@ -67,7 +79,50 @@ fn answer(input: &Input) -> Json {
         Language::TypeScript => script::read(source, Dialect::TypeScript),
         Language::Vue => script::read(source, Dialect::Vue),
     };
-    json!({ "ok": written(&facts) })
+    match &input.tool {
+        Some(tool) => json!({ "ok": { "directives": directives(&facts, source, tool) } }),
+        None => json!({ "ok": written(&facts) }),
+    }
+}
+
+/// The directives for `tool` in the comments of `source`, read as `facts`.
+fn directives(facts: &Facts, source: &str, tool: &str) -> Json {
+    let directed = facts.directives(source, tool);
+    each(&directed, |found| {
+        let form = match found.directive.form {
+            Form::Ignore => "ignore",
+            Form::IgnoreNextLine => "ignore_next_line",
+            Form::IgnoreFile => "ignore_file",
+            Form::Disable => "disable",
+            Form::Enable => "enable",
+            _ => "a form the vectors do not name",
+        };
+        let covers = match &found.covers {
+            Covers::Lines { first, last } => json!({ "lines": [first, last] }),
+            Covers::Unclosed { first } => json!({ "unclosed": first }),
+            Covers::File => json!("file"),
+            Covers::Ends(regions) => json!({ "ends": regions }),
+            Covers::Nothing(Nothing::PastTheEnd) => json!({ "nothing": "past_the_end" }),
+            Covers::Nothing(Nothing::Unmatched) => json!({ "nothing": "unmatched" }),
+            _ => json!("a reach the vectors do not name"),
+        };
+        let on = found.on.map_or(Json::Null, |fact| match fact {
+            Fact::Declaration(index) => json!({ "declarations": index }),
+            Fact::Call(index) => json!({ "calls": index }),
+            Fact::Attribute(index) => json!({ "attributes": index }),
+            Fact::Literal(index) => json!({ "strings": index }),
+            Fact::Exit(index) => json!({ "exits": index }),
+            Fact::Binding(index) => json!({ "bindings": index }),
+            Fact::Import(index) => json!({ "imports": index }),
+            _ => json!("a list the vectors do not name"),
+        });
+        object([
+            ("comment", json!(found.comment)),
+            ("form", json!(form)),
+            ("covers", covers),
+            ("on", on),
+        ])
+    })
 }
 
 /// An object of `fields`, without those that say nothing.
@@ -248,6 +303,14 @@ fn written(facts: &Facts) -> Json {
             ("within", bound.within.into()),
         ])
     });
+    let comments = each(&facts.comments, |comment| {
+        object([
+            ("kind", Json::from(comment.kind.name())),
+            ("text", comment.text.clone().into()),
+            ("at", at(&comment.at)),
+            ("within", comment.within.into()),
+        ])
+    });
     let errors = each(
         &facts.errors,
         |error| json!({ "code": error.kind(), "at": at(error.at()) }),
@@ -260,6 +323,7 @@ fn written(facts: &Facts) -> Json {
         ("exits", each(&facts.exits, exit)),
         ("bindings", bindings),
         ("imports", imports),
+        ("comments", comments),
         ("errors", errors),
     ])
 }

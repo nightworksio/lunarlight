@@ -1,0 +1,38 @@
+{
+  "component": "directive",
+  "case": "read/forms",
+  "input": {
+    "tool": "lint",
+    "texts": [
+      "lint-ignore",
+      " lint-ignore-next-line",
+      "lint-ignore-file ",
+      "\tlint-disable",
+      "lint-enable"
+    ]
+  },
+  "expect": {
+    "ok": [
+      {
+        "form": "ignore",
+        "rules": []
+      },
+      {
+        "form": "ignore-next-line",
+        "rules": []
+      },
+      {
+        "form": "ignore-file",
+        "rules": []
+      },
+      {
+        "form": "disable",
+        "rules": []
+      },
+      {
+        "form": "enable",
+        "rules": []
+      }
+    ]
+  }
+}

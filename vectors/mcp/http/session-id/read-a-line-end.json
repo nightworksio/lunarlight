@@ -1,0 +1,10 @@
+{
+  "component": "mcp",
+  "case": "http/session-id/read-a-line-end",
+  "input": {
+    "read": "a\n"
+  },
+  "expect": {
+    "error": "bad_session"
+  }
+}

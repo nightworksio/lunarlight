@@ -37,6 +37,18 @@
           "name": "a"
         }
       ],
+      "comments": [
+        {
+          "at": [
+            23,
+            29,
+            1,
+            24
+          ],
+          "kind": "markup",
+          "text": " c"
+        }
+      ],
       "errors": [
         {
           "at": [

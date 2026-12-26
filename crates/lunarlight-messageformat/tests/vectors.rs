@@ -15,8 +15,8 @@ mod runner {
     use lunarlight_messageformat::{
         Arguments, Call, Category, Direction, Finding, FormFinding, Formatted, FormattedPart,
         Formatter, FunctionErrorKind, Input, Message, MessageError, MessageFunction, Number,
-        Options, PluralForms, PluralFormsError, PluralRules, Resolved, Sample, Selection, Span,
-        Syntax, Value as Given, laravel,
+        Options, PluralForms, PluralFormsError, PluralRules, Pseudo, PseudoError, PseudoPreset,
+        Resolved, Sample, Selection, Span, Syntax, Value as Given, laravel,
     };
     use lunarlight_testkit::vectors::Vector;
     use serde_json::{Map, Value, json};
@@ -223,6 +223,50 @@ mod runner {
 
     fn parse(text: &str, syntax: Syntax) -> Value {
         Message::parse(text, syntax).map_or_else(|found| errors(&found), |_| json!(true))
+    }
+
+    /// The options a vector writes: a preset by its name, or all four. A
+    /// share past what the crate's type holds is past its bound.
+    fn pseudo_options(options: &Value) -> Result<Pseudo, PseudoError> {
+        if let Some(preset) = options.get("preset") {
+            let preset = PseudoPreset::named(preset.as_str().unwrap()).unwrap();
+            return Ok(Pseudo::preset(preset));
+        }
+        let share = u16::try_from(options["share"].as_u64().unwrap())
+            .map_err(|_| PseudoError::ShareOutOfBounds)?;
+        Pseudo::new(
+            options["accents"].as_bool().unwrap(),
+            share,
+            options["open"].as_str().unwrap(),
+            options["close"].as_str().unwrap(),
+        )
+    }
+
+    /// Each message of each group as its options write it, or why it is
+    /// not written: the kind, and for a message that cannot be read the
+    /// place of its first error. No `syntax` is a plain message of Laravel.
+    fn pseudo(groups: &Value, syntax: Option<Syntax>) -> Value {
+        let groups = groups.as_array().unwrap().iter();
+        groups
+            .map(|group| {
+                let options = pseudo_options(&group["options"]);
+                texts(&group["messages"], |text| {
+                    let written = options.clone().and_then(|pseudo| match syntax {
+                        Some(syntax) => pseudo.write(text, syntax),
+                        None => pseudo.laravel(text),
+                    });
+                    match written {
+                        Ok(written) => json!(written),
+                        Err(refused) => match refused.errors().first() {
+                            Some(first) => {
+                                json!([first.kind(), first.span().start, first.span().end])
+                            }
+                            None => json!([refused.kind()]),
+                        },
+                    }
+                })
+            })
+            .collect()
     }
 
     fn arguments(message: &Message) -> Value {
@@ -591,6 +635,8 @@ mod runner {
         match asked.as_str() {
             "parse" => texts(given, |text| parse(text, syntax)),
             "arguments" => texts(given, |text| arguments(&read(text))),
+            "pseudo" => pseudo(given, Some(syntax)),
+            "pseudo_laravel" => pseudo(given, None),
             "check" => each(given, |locale, messages| {
                 let locale = locale.parse().unwrap();
                 texts(messages, |text| findings(&read(text).check(&locale)))

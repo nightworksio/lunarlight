@@ -1,12 +1,14 @@
-//! A report, written six ways: as text and as JSON always, and for a CI,
-//! with the `ci` feature, as annotations, a step's summary, SARIF and a
-//! Code Quality report.
+//! A report, written seven ways: as text and as JSON always, and for a CI,
+//! with the `ci` feature, as annotations, a step's summary, SARIF, a Code
+//! Quality report and the annotations of a check run.
 //!
 //! Each renderer is a `Display` over a borrowed report, so none of them
 //! prints and none of them chooses where its output goes: the application
 //! writes it to its standard output, a file or an HTTP answer. What a
-//! report says is the same in all six. Only who reads it differs.
+//! report says is the same in all seven. Only who reads it differs.
 
+#[cfg(feature = "ci")]
+mod annotated;
 #[cfg(feature = "ci")]
 mod code_quality;
 #[cfg(feature = "ci")]
@@ -20,6 +22,8 @@ mod markdown;
 mod sarif;
 mod text;
 
+#[cfg(feature = "ci")]
+pub use annotated::{Annotated, Placed};
 #[cfg(feature = "ci")]
 pub use code_quality::CodeQuality;
 #[cfg(feature = "ci")]
@@ -37,7 +41,8 @@ use crate::report::Checked;
 /// What a finding says to a CI, one sentence or one piece of evidence to a
 /// line: its `what`, `means` and `todo`, and then each piece of evidence as
 /// its name and its value, each credential in it redacted. An annotation,
-/// a SARIF result and a Code Quality issue each say this.
+/// a SARIF result, a Code Quality issue and an annotation of a check run
+/// each say this.
 #[cfg(feature = "ci")]
 fn message(checked: &Checked) -> String {
     let finding = checked.finding();

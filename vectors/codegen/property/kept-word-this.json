@@ -1,0 +1,12 @@
+{
+  "component": "codegen",
+  "case": "property/kept-word-this",
+  "input": {
+    "name": "this"
+  },
+  "expect": {
+    "ok": {
+      "property": "this"
+    }
+  }
+}

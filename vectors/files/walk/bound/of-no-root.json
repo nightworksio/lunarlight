@@ -1,0 +1,43 @@
+{
+  "component": "files",
+  "case": "walk/bound/of-no-root",
+  "input": {
+    "adapter": "objects",
+    "directory": "docs",
+    "deep": true,
+    "after": "w1.objects.d.1.646f63732f612e6d64..9758365baa8d1b69",
+    "entries": [
+      {
+        "path": "docs",
+        "kind": "directory"
+      },
+      {
+        "path": "docs/b.md",
+        "kind": "file"
+      },
+      {
+        "path": "docs/a.md",
+        "kind": "file"
+      },
+      {
+        "path": "docs/deep",
+        "kind": "directory"
+      },
+      {
+        "path": "docs/deep/c.md",
+        "kind": "file"
+      },
+      {
+        "path": "docs.md",
+        "kind": "file"
+      },
+      {
+        "path": "readme.md",
+        "kind": "file"
+      }
+    ]
+  },
+  "expect": {
+    "error": "bad_cursor"
+  }
+}

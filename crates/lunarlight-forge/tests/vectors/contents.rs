@@ -41,6 +41,9 @@
 //!   "digest", "revision", "size", "created" }`.
 //! - `directory` `{ "reference", "path" }`, `path` `null` for the root. An
 //!   entry is written as `tree` writes one, with its `size` beside.
+//! - `confirmed_tree` and `confirmed_directory` `{ "reference", "path" }`,
+//!   as `directory`: a tree however deep, or one directory, found to be
+//!   nothing only where nothing is there.
 //! - `raw` `{ "path", "reference", "etag" }`, `reference` `null` for the
 //!   default branch and `etag` `null` where the read is not conditional;
 //!   what it finds is written `"unchanged"` or `{ "base64", "etag" }`.
@@ -51,8 +54,8 @@
 use std::collections::BTreeMap;
 
 use lunarlight_forge::{
-    AlertTool, Details, Entry, Error, File, Flow, Image, ImageTag, Issue, IssueCounts, Milestone,
-    Owner, OwnerKind, RawRead, Repository, SquashOption, Step, Validators, Which,
+    AlertTool, Confirming, Details, Entry, Error, File, Flow, Image, ImageTag, Issue, IssueCounts,
+    Milestone, Owner, OwnerKind, RawRead, Repository, SquashOption, Step, Validators, Which,
 };
 use lunarlight_testkit::exchange::response;
 use serde::Deserialize;
@@ -115,6 +118,17 @@ struct Placed {
     reference: Option<String>,
     #[serde(default)]
     etag: Option<String>,
+}
+
+/// The flow `confirming` makes of the reference and the path `value` names,
+/// each entry it finds written with its size.
+fn confirmed(
+    value: &Json,
+    confirming: impl FnOnce(&str, Option<&str>) -> Result<Confirming, Error>,
+) -> Result<Made, Error> {
+    let asked: Placed = read(value);
+    let reference = asked.reference.unwrap_or_default();
+    confirming(&reference, asked.path.as_deref()).map(|flow| listed(flow, sized))
 }
 
 /// The flow the call `name` makes of `value` on `repository`, or `None`
@@ -191,6 +205,12 @@ pub(crate) fn flow(
                 .directory(&reference, asked.path.as_deref())
                 .map(|list| listed(list, sized))
         }
+        "confirmed_tree" => confirmed(value, |reference, path| {
+            repository.confirmed_tree(reference, path)
+        }),
+        "confirmed_directory" => confirmed(value, |reference, path| {
+            repository.confirmed_directory(reference, path)
+        }),
         "raw" => {
             let asked: Placed = read(value);
             let path = asked.path.unwrap_or_default();

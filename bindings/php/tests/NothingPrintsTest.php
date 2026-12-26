@@ -67,12 +67,14 @@ use Lunarlight\Locale\Languages;
 use Lunarlight\Locale\Range;
 use Lunarlight\Locale\Tag;
 use Lunarlight\Locale\TagError;
+use Lunarlight\Merge;
 use Lunarlight\MessageFormat\Formatter;
 use Lunarlight\MessageFormat\FunctionError;
 use Lunarlight\MessageFormat\Message;
 use Lunarlight\MessageFormat\Number;
 use Lunarlight\MessageFormat\PluralForms;
 use Lunarlight\MessageFormat\PluralRules;
+use Lunarlight\MessageFormat\Pseudo;
 use Lunarlight\Named\Budget;
 use Lunarlight\Named\Nearest;
 use Lunarlight\Native\Trace;
@@ -127,6 +129,9 @@ final class NothingPrintsTest extends TestCase
 
     /** What no printing may show of {@see self::SECRET}: it, without the prefix every vendor shares. */
     private const string SHOWN = 'n0t-a-real-one-4u';
+
+    /** A bracket of a pseudo-localised message, which is 16 bytes at most and so shorter than {@see self::SHOWN}. */
+    private const string BRACKET = 'n0t-a-bracket';
 
     /** A span's context, read from a request. */
     private const string TRACEPARENT = '00-0af7651916cd43dd8448eb211c80319c-b7ad6b7169203331-01';
@@ -415,6 +420,48 @@ final class NothingPrintsTest extends TestCase
             Range::class => [static fn(): object => Range::parse('en'), self::SHOWN],
             Languages::class => [null, self::SHOWN],
             AcceptLanguage::class => [static fn(): object => AcceptLanguage::read('en, nl;q=0.5'), self::SHOWN],
+            // merge: what a map or a text holds is behind a method, a key among it
+            Merge\MergeError::class => [
+                static fn(): object => Printing::thrown(
+                    static fn(): mixed => Merge\TextMerge::of(
+                        '',
+                        self::SECRET . "\n" . self::SECRET,
+                        '',
+                        new Merge\Limits()->lines(1),
+                    ),
+                ),
+                self::SHOWN,
+            ],
+            Merge\Limits::class => [static fn(): object => new Merge\Limits(), self::SHOWN],
+            Merge\Keyed::class => [null, self::SHOWN],
+            Merge\Merged::class => [
+                static fn(): object => Merge\Keyed::merge(
+                    [],
+                    [self::SECRET => self::SECRET],
+                    ['other' => [self::SECRET]],
+                ),
+                self::SHOWN,
+            ],
+            Merge\Conflict::class => [
+                static fn(): object => Merge\Keyed::merge(
+                    [self::SECRET => self::SECRET . '0'],
+                    [self::SECRET => self::SECRET . '1'],
+                    [self::SECRET => self::SECRET . '2'],
+                )->conflicts()[0],
+                self::SHOWN,
+            ],
+            Merge\TextMerge::class => [
+                static fn(): object => Merge\TextMerge::of(self::SECRET, self::SECRET . '1', self::SECRET . '2'),
+                self::SHOWN,
+            ],
+            Merge\Hunk::class => [
+                static fn(): object => Merge\TextMerge::of(
+                    self::SECRET,
+                    self::SECRET . '1',
+                    self::SECRET . '2',
+                )->hunks()[0],
+                self::SHOWN,
+            ],
             // messageformat
             Number::class => [static fn(): object => new Number('1.50'), self::SHOWN],
             Message::class => [static fn(): object => Message::parse('Hello {$name}'), self::SHOWN],
@@ -448,6 +495,14 @@ final class NothingPrintsTest extends TestCase
                 static fn(): object => Printing::thrown(
                     static fn(): mixed => PluralForms::parse('nplurals=2; plural=n/0;')->evaluate('1'),
                 ),
+                self::SHOWN,
+            ],
+            Pseudo::class => [
+                static fn(): object => new Pseudo(true, 40, self::BRACKET, self::BRACKET),
+                self::BRACKET,
+            ],
+            'Lunarlight\\MessageFormat\\PseudoRefused' => [
+                static fn(): object => Printing::thrown(static fn(): mixed => new Pseudo(true, 0, self::SECRET, '')),
                 self::SHOWN,
             ],
             // secret: a binding, what is kept of a bound secret and a refusal hold a name and hosts and

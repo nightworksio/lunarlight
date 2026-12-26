@@ -78,6 +78,38 @@ services](l2-services.md) and [L2 engines that read the web](l2-web.md).
   any of them reads, and its tags, refusing nothing, with overlaps settled
   by the first and then the longest and each syntax bounded in its
   refusals.
+- `Pseudo` writes a message of MF1 or MF2 as a pseudo-localised one of
+  the same syntax, so an interface is tried before it is translated. The
+  source is written byte for byte and only the text of a pattern anew:
+  every argument, key, option and markup stays, and so does a tag in a
+  text, as `<b>`, from its `<` to its `>`.
+- Its options are whether `a` to `z` and `A` to `Z` are written as the
+  accented letters of `Pseudo::LOWER` and `UPPER`, the share in 100 each
+  text is lengthened by, 200 at most, and the brackets around all a
+  message says. A bracket is 16 bytes at most and holds no control
+  character and none of ``{}#'\|.<>:``. `accented`, `bracketed` and
+  `expanded` are presets, and options past a bound are refused by its
+  kind.
+- Each text is lengthened by itself: `~` is written the share of its
+  characters that are not blank and of no tag, rounded up, after the last
+  of them. A character that is no ASCII letter stays, so text in another
+  script is lengthened and bracketed alone. The brackets go around the
+  whole pattern, and around each variant's in a `.match` of MF2.
+- What `Pseudo` writes reads back with the arguments, variants and markup
+  of its source, and one over the 65536 bytes a message is read within is
+  refused as `pseudo_too_long`. Written again it keeps its accents and is
+  lengthened and bracketed once more.
+- `Pseudo::laravel` writes a plain message of Laravel, read as `laravel`
+  reads it. Each segment is written by itself, in the brackets, within
+  the space around it; its condition, each `|` and each placeholder
+  `placeholder` reads of Laravel stay. What is written has the
+  placeholders of its source, no more and no fewer.
+- A segment without a condition that would begin with one in its
+  brackets, as `5` in `[` and `]`, is written without them. A bracket
+  that ends or begins with a letter, a digit or `_` is left out next to a
+  placeholder it would make another of, and the closing one after a colon.
+- The other syntaxes `placeholder` reads have no writer, so `Pseudo`
+  writes none of them.
 - In PHP the extension's classes answer as the crate does. A TypeScript
   package answers the same; the module does not carry it, so in TypeScript
   the package is the engine on its own.
@@ -90,17 +122,33 @@ services](l2-services.md) and [L2 engines that read the web](l2-web.md).
   feature: PHP, TypeScript/JavaScript and Rust. Blade templates are behind a
   feature too: a scanner of the crate's own finds their directives, echoes,
   components and text, and the PHP parser reads the PHP in them, with every
-  fact at its place in the template. A comment of Blade's gives nothing
-  wherever it stands, and what PHP's own tokens say is a string or a comment
-  ends no arguments.
+  fact at its place in the template. A comment of Blade's gives nothing but
+  itself wherever it stands, and what PHP's own tokens say is a string or a
+  comment ends no arguments.
+- The HTML of a Blade template and of a PHP file is read as a Vue
+  component's is: an element is a call whose arguments are its
+  attributes, the text between tags is output, and what a script or a
+  style sheet holds is no text. An attribute that PHP or an echo is in
+  joins its text with what the PHP gives.
 - One model for every language: calls with their callee, arguments and
   location; declarations, a function's with its parameters; attributes and
   decorators; string literals with their syntactic position; returns and
   throws; the names given values, each with where in the value a pattern
-  takes it from; imports. A value says what it is made of: the operands of
-  a concatenation in their order, the values a `?:`, a `??` or a `match`
-  chooses among, and which parameter of which function it is. The
-  language's own syntax tree stays reachable for what the model leaves out.
+  takes it from; imports; comments. A value says what it is made of: the
+  operands of a concatenation in their order, the values a `?:`, a `??` or
+  a `match` chooses among, and which parameter of which function it is.
+  The language's own syntax tree stays reachable for what the model leaves
+  out.
+- Every comment, with its kind (line, block, doc, or markup: Blade's
+  `{{-- --}}` and HTML's `<!-- -->`), its text between its
+  marks, its place, and the innermost declaration whose bytes hold it, so
+  a tool can say which fact a comment sits on. PHP's come from its tokens,
+  a script's and a Vue expression's from the parser, and Rust's, which the
+  parser lets go of, from a walk over the source.
+- The directives of a tool in the comments, `<tool>-ignore-next-line` and
+  a region from `<tool>-disable` to its enable among them, through
+  `lunarlight-directive`: what each covers and the outermost fact on its
+  first line. One that covers nothing is answered as such.
 - Lookups over the facts of one source, each put in order once so that a
   lookup takes the logarithm of their number: the call a value is, the
   literals inside a value, the declarations around a fact from the

@@ -1,0 +1,86 @@
+{
+  "component": "mcp",
+  "case": "http/stream/a-client-that-resumes-is-sent-what-it-missed",
+  "input": {
+    "number": 3,
+    "steps": [
+      {
+        "event": "a"
+      },
+      {
+        "event": "b"
+      },
+      {
+        "event": "c"
+      },
+      {
+        "replay": "3-1"
+      },
+      {
+        "replay": "3-0"
+      },
+      {
+        "replay": "3-3"
+      },
+      {
+        "replay": "2-1"
+      },
+      {
+        "replay": "4-1"
+      },
+      {
+        "replay": "3-4"
+      },
+      {
+        "replay": "x"
+      },
+      {
+        "replay": "3-01"
+      }
+    ]
+  },
+  "expect": {
+    "ok": [
+      {
+        "ok": "id: 3-1\ndata: a\n\n"
+      },
+      {
+        "ok": "id: 3-2\ndata: b\n\n"
+      },
+      {
+        "ok": "id: 3-3\ndata: c\n\n"
+      },
+      {
+        "ok": [
+          "id: 3-2\ndata: b\n\n",
+          "id: 3-3\ndata: c\n\n"
+        ]
+      },
+      {
+        "ok": [
+          "id: 3-1\ndata: a\n\n",
+          "id: 3-2\ndata: b\n\n",
+          "id: 3-3\ndata: c\n\n"
+        ]
+      },
+      {
+        "ok": []
+      },
+      {
+        "error": "forgotten"
+      },
+      {
+        "error": "forgotten"
+      },
+      {
+        "error": "forgotten"
+      },
+      {
+        "error": "bad_event_id"
+      },
+      {
+        "error": "bad_event_id"
+      }
+    ]
+  }
+}

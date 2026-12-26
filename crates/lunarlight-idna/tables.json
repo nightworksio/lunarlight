@@ -1,0 +1,38 @@
+{
+  "ACE": "xn--",
+  "HOST": {
+    "FAULTS": [
+      [
+        "empty",
+        "the host name is empty"
+      ],
+      [
+        "too_long",
+        "the host name is longer than a name is"
+      ],
+      [
+        "empty_label",
+        "the host name has an empty label"
+      ],
+      [
+        "label_too_long",
+        "the host name has a label longer than a label is"
+      ],
+      [
+        "character",
+        "the host name holds a character other than a letter, digit, hyphen or dot"
+      ],
+      [
+        "hyphen",
+        "the host name has a label that begins or ends with a hyphen"
+      ],
+      [
+        "numeric",
+        "the host name ends in a number, which is read as an address"
+      ]
+    ],
+    "MOST_BYTES": 253,
+    "MOST_LABEL_BYTES": 63
+  },
+  "UNICODE": "17.0.0"
+}

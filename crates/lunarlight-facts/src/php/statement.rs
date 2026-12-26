@@ -11,11 +11,10 @@ use php_ast::{
 };
 
 use super::Reader;
+use super::markup::Html;
 use crate::place::Place;
 use crate::scope::Sees;
-use crate::{
-    DeclarationKind, ExitKind, Import, ImportKind, Parent, ParentKind, Piece, Position, Quote, Text,
-};
+use crate::{DeclarationKind, ExitKind, Import, ImportKind, Parent, ParentKind, Position};
 
 impl Reader<'_> {
     /// Reads a statement.
@@ -26,8 +25,15 @@ impl Reader<'_> {
                 for output in outputs.iter() {
                     self.expression(output, Place::of(Position::Output));
                 }
+                // What one value echoed is, for an attribute of HTML that
+                // it is written in.
+                if let [output] = &**outputs {
+                    let value = self.value(output);
+                    let bytes = span.start as usize..span.end as usize;
+                    self.echoes.push((bytes, value));
+                }
             }
-            StmtKind::InlineHtml(text) => self.markup(text, span),
+            StmtKind::InlineHtml(_) => self.inline(span),
             StmtKind::Return(value) => self.exit(ExitKind::Return, *value, span),
             StmtKind::Throw(value) => self.exit(ExitKind::Throw, Some(value), span),
             StmtKind::Switch(switch) => self.switch(switch),
@@ -105,17 +111,13 @@ impl Reader<'_> {
         }
     }
 
-    /// Keeps the text around the code, unless it is blank. The line break
-    /// that ends most files is of no use to anyone who looks for text.
-    fn markup(&mut self, text: &str, span: Span) {
-        let blank = |character: char| character.is_whitespace() || character == '\u{feff}';
-        if !text.chars().all(blank) {
-            let text = Text {
-                quote: Quote::Bare,
-                pieces: vec![Piece::Text(text.to_owned())],
-            };
-            self.literal(text, Place::of(Position::Output), span);
-        }
+    /// Keeps where HTML is, outside the PHP, and the declaration it is in:
+    /// it is read once the PHP is, as a tag may have PHP in it.
+    fn inline(&mut self, span: Span) {
+        self.html.push(Html {
+            bytes: span.start as usize..span.end as usize,
+            within: self.within,
+        });
     }
 
     /// Reads a `switch`, whose values are compared with its subject.

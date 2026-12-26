@@ -70,7 +70,7 @@ function bytesOf(body: string | Uint8Array | undefined): Uint8Array {
     return typeof body === 'string' ? new TextEncoder().encode(body) : (body ?? new Uint8Array());
 }
 
-const owned = new Owned(KEY, ACTOR, PublicKey.fromPem(PEM));
+const owned = Owned.kept(KEY, ACTOR, PublicKey.fromPem(PEM), rules());
 
 /** A request of `method` to `url` with no headers, sending `body`, reading one byte of the answer. */
 function asked(method: string, url: string, body?: string): HttpRequest {
@@ -126,12 +126,15 @@ test('a delivery is verified only with the key it names, of the algorithm it nam
     const inbox = new Inbox('inbox.example');
     const signed = await inbox.check(received(await delivered()), clock);
     await expect(
-        signed.verify(new Owned(`${ACTOR}#other`, ACTOR, owned.key), rules()),
+        signed.verify(Owned.kept(`${ACTOR}#other`, ACTOR, owned.key, rules()), rules()),
     ).rejects.toMatchObject({
         kind: 'misnamed',
     });
     await expect(
-        signed.verify(new Owned(KEY, 'https://social.example/users/bo', owned.key), rules()),
+        signed.verify(
+            Owned.kept(KEY, 'https://social.example/users/bo', owned.key, rules()),
+            rules(),
+        ),
     ).rejects.toMatchObject({
         kind: 'impersonated',
     });
@@ -430,7 +433,10 @@ test('a signature by an ECDSA key is checked where it names the algorithm, and o
         clock,
     );
     const signed = await inbox.check(renamed(ec), clock);
-    const verified = await signed.verify(new Owned(KEY, ACTOR, PublicKey.fromPem(pem)), rules());
+    const verified = await signed.verify(
+        Owned.kept(KEY, ACTOR, PublicKey.fromPem(pem), rules()),
+        rules(),
+    );
     expect(verified.actor).toBe(ACTOR);
     const ed = await inbox.check(renamed(await delivered()), clock);
     await expect(ed.verify(owned, rules())).rejects.toMatchObject({ kind: 'algorithm' });
@@ -493,7 +499,10 @@ test('a signature that names an algorithm is verified by a key of that algorithm
         [ec, 'rsa-sha256', false],
     ] as const) {
         const [signed, pem] = await signedBy(made, named);
-        const verifying = signed.verify(new Owned(KEY, ACTOR, PublicKey.fromPem(pem)), rules());
+        const verifying = signed.verify(
+            Owned.kept(KEY, ACTOR, PublicKey.fromPem(pem), rules()),
+            rules(),
+        );
         if (verified) {
             expect((await verifying).actor).toBe(ACTOR);
         } else {

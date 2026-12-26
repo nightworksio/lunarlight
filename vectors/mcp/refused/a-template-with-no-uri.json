@@ -1,0 +1,19 @@
+{
+  "component": "mcp",
+  "case": "refused/a-template-with-no-uri",
+  "input": {
+    "server": {
+      "name": "acme",
+      "version": "1",
+      "templates": [
+        {
+          "uri": "",
+          "name": "a"
+        }
+      ]
+    }
+  },
+  "expect": {
+    "error": "bad_name"
+  }
+}

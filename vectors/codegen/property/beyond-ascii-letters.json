@@ -1,0 +1,12 @@
+{
+  "component": "codegen",
+  "case": "property/beyond-ascii-letters",
+  "input": {
+    "name": "gr\u00f6\u00dfe"
+  },
+  "expect": {
+    "ok": {
+      "property": "\"gr\u00f6\u00dfe\""
+    }
+  }
+}

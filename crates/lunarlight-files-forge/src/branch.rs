@@ -4,13 +4,14 @@ use std::fmt;
 
 use lunarlight_files::{Below, Entry, EntryKind, FilesError, FilesErrorKind, Names, Place};
 use lunarlight_forge::{
-    Change, Entry as Listed, EntryKind as Git, Error as ForgeError, Forge, Kind, Repository,
-    Revision, run,
+    Change, Entry as Listed, EntryKind as Git, Error as ForgeError, Flow, Forge, Kind,
+    Listed as Found, Repository, Revision, run,
 };
 use lunarlight_http::Http;
 
 use crate::remembered::Remembered;
 use crate::stage::Stage;
+use crate::trees::Trees;
 
 /// How many times a call is tried where the forge refuses its commit as a
 /// conflict: the branch moved on between the call's read and its write, so
@@ -83,6 +84,7 @@ pub struct BranchFiles<H> {
     guard: String,
     pub(crate) http: H,
     remembered: Remembered,
+    pub(crate) trees: Trees<Listed>,
 }
 
 impl<H> BranchFiles<H> {
@@ -109,6 +111,7 @@ impl<H> BranchFiles<H> {
             guard: GUARD.to_owned(),
             http,
             remembered: Remembered::default(),
+            trees: Trees::default(),
         })
     }
 
@@ -178,6 +181,15 @@ impl<H> BranchFiles<H> {
         self.remembered.forget();
     }
 
+    /// What tells the root of these files from every other a handle
+    /// reaches: the repository by the URL of its API, the branch, and the
+    /// directory of it the files are rooted at. None of it is a secret,
+    /// and the cursor of a walk is bound to it.
+    pub(crate) fn told(&self) -> String {
+        let root = self.root.join("/");
+        format!("{}\n{}\n{root}", self.repository.url(), self.branch)
+    }
+
     /// The path of the repository that `segments`, below the root, name.
     pub(crate) fn full(&self, segments: &[String]) -> String {
         let all: Vec<&str> = self
@@ -223,12 +235,22 @@ impl<H> BranchFiles<H> {
         if guard || name == self.marker {
             return None;
         }
-        let kind = match entry.kind() {
-            Git::File | Git::Executable => EntryKind::File,
-            Git::Directory => EntryKind::Directory,
-            _ => EntryKind::Other,
-        };
-        Some(Entry::new(name, kind))
+        Some(Entry::new(name, kind(entry.kind())))
+    }
+
+    /// The entry of a tree as a walk names it, by its path below the
+    /// root, or nothing where a segment of that path is a marker's name
+    /// or, at the root of the branch, its first is the guard's directory:
+    /// what no call may name.
+    pub(crate) fn placed(&self, entry: &Listed) -> Option<Entry> {
+        // A tree listed below the root names nothing beside it, so what
+        // follows the root's segments is the path below it.
+        let below: Vec<&str> = entry.path().split('/').skip(self.root.len()).collect();
+        let guarded = self.root.is_empty() && below.first() == Some(&self.guard.as_str());
+        if guarded || below.contains(&self.marker.as_str()) {
+            return None;
+        }
+        Some(Entry::new(below.join("/"), kind(entry.kind())))
     }
 
     /// What `entry` stands as, found in the listing `beside` of the
@@ -247,6 +269,16 @@ impl<H> BranchFiles<H> {
             plain,
             marked: directory.is_empty() || beside.iter().any(|other| other.path() == marker),
         }
+    }
+}
+
+/// What the port names an entry of git's `kind` as: a link or a submodule
+/// is neither a file nor a directory.
+const fn kind(kind: Git) -> EntryKind {
+    match kind {
+        Git::File | Git::Executable => EntryKind::File,
+        Git::Directory => EntryKind::Directory,
+        _ => EntryKind::Other,
     }
 }
 
@@ -271,20 +303,41 @@ impl<H: Http> BranchFiles<H> {
     /// GitLab answers a path that is no directory with none, so a listing
     /// of none is no directory.
     ///
+    /// The listing confirms that nothing is there: Forgejo answers a
+    /// directory it could not read as it answers one that is not there, and
+    /// one taken for empty would be written over or left out of a walk.
+    ///
     /// # Errors
     ///
     /// [`Refused`](FilesErrorKind::Refused) where it holds more than the
-    /// API's limits read, and as the forge refuses.
+    /// API's limits read, or is there and was not read, and as the forge
+    /// refuses.
     pub(crate) async fn entries(
         &self,
         at: &str,
         directory: Option<&str>,
         place: Place<'_>,
     ) -> Result<Option<Vec<Listed>>, FilesError> {
-        let flow = self
-            .repository
-            .directory(at, directory)
-            .map_err(|error| failed(place, &error))?;
+        let flow = self.repository.confirmed_directory(at, directory);
+        self.whole(flow, place).await
+    }
+
+    /// What `flow`, the listing of one directory, finds, as
+    /// [`entries`](Self::entries) answers it.
+    ///
+    /// # Errors
+    ///
+    /// [`Refused`](FilesErrorKind::Refused) where the directory holds more
+    /// than the API's limits read, and as the forge refuses.
+    async fn whole<F>(
+        &self,
+        flow: Result<F, ForgeError>,
+        place: Place<'_>,
+    ) -> Result<Option<Vec<Listed>>, FilesError>
+    where
+        F: Flow<Output = Option<Found<Listed>>, Error = ForgeError> + Send,
+    {
+        let flow = flow.map_err(|error| failed(place, &error))?;
         let listed = run(flow, &self.http)
             .await
             .map_err(|error| failed(place, &error))?;
@@ -309,12 +362,16 @@ impl<H: Http> BranchFiles<H> {
     /// trees, so a listing that answers vouches for every directory above
     /// it. Where none answers, the directory above is listed in turn, up
     /// to the root, until one does: what it holds at the next name is a
-    /// file on the way, or nothing, a directory that is not there.
+    /// file on the way, or nothing, a directory that is not there. So the
+    /// way up confirms what was not listed, and the root of these files,
+    /// which has nothing above it here, is confirmed by its listing.
     ///
     /// # Errors
     ///
     /// [`Escaped`](FilesErrorKind::Escaped) where something that is no
-    /// directory stands on the way, and as a listing is refused.
+    /// directory stands on the way, [`Refused`](FilesErrorKind::Refused)
+    /// where a directory stands there that the forge did not list, and as a
+    /// listing is refused.
     pub(crate) async fn seen(&self, at: &str, path: &Below) -> Result<Seen, FilesError> {
         let segments = path.segments();
         let place = Place::Below(path);
@@ -324,7 +381,13 @@ impl<H: Http> BranchFiles<H> {
             let directory = segments.get(..depth).unwrap_or_default();
             let listed = Some(self.full(directory)).filter(|full| !full.is_empty());
             let way = depth == deepest;
-            let Some(entries) = self.entries(at, listed.as_deref(), place).await? else {
+            let entries = if depth == 0 {
+                self.entries(at, listed.as_deref(), place).await?
+            } else {
+                let flow = self.repository.directory(at, listed.as_deref());
+                self.whole(flow, place).await?
+            };
+            let Some(entries) = entries else {
                 if depth == 0 {
                     return Ok(Seen {
                         standing: Standing::Nothing,
@@ -345,6 +408,11 @@ impl<H: Http> BranchFiles<H> {
                     standing: self.standing(entry, &entries, directory),
                     way,
                 }),
+                (Some(entry), false) if entry.kind() == Git::Directory => Err(FilesError::new(
+                    FilesErrorKind::Refused,
+                    path,
+                    format_args!("`{child}` is there, and the forge did not list it"),
+                )),
                 (Some(_), false) => Err(FilesError::new(
                     FilesErrorKind::Escaped,
                     path,

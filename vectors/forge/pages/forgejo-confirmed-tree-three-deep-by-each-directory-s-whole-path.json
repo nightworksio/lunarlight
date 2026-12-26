@@ -1,0 +1,43 @@
+{
+  "component": "forge",
+  "case": "pages/forgejo-confirmed-tree-three-deep-by-each-directory-s-whole-path",
+  "input": {
+    "forge": "forgejo",
+    "call": {
+      "confirmed_tree": {
+        "reference": "main",
+        "path": "apps/state/kv"
+      }
+    },
+    "answers": [
+      {
+        "status": 400,
+        "body": "{\"message\": \"sha not found [main:apps/state/kv]\"}"
+      },
+      {
+        "status": 400,
+        "body": "{\"message\": \"sha not found [main:apps/state]\"}"
+      },
+      {
+        "status": 200,
+        "body": "{\"sha\": \"t\", \"truncated\": false, \"tree\": [{\"path\": \"other\", \"mode\": \"040000\", \"type\": \"tree\", \"sha\": \"1\"}]}"
+      },
+      {
+        "status": 200,
+        "body": "{\"sha\": \"t\", \"truncated\": false, \"tree\": []}"
+      }
+    ]
+  },
+  "expect": {
+    "ok": {
+      "found": null,
+      "whole": null,
+      "asked": [
+        "https://codeberg.org/api/v1/repos/acme/app/git/trees/main:apps/state/kv?recursive=true&per_page=50",
+        "https://codeberg.org/api/v1/repos/acme/app/git/trees/main:apps/state?per_page=50",
+        "https://codeberg.org/api/v1/repos/acme/app/git/trees/main:apps?per_page=50",
+        "https://codeberg.org/api/v1/repos/acme/app/git/trees/main:apps?per_page=50&page=2"
+      ]
+    }
+  }
+}

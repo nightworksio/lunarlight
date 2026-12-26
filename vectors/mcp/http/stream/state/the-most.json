@@ -1,0 +1,23 @@
+{
+  "component": "mcp",
+  "case": "http/stream/state/the-most",
+  "input": {
+    "limits": {
+      "events": 2,
+      "held": 4
+    },
+    "state": "{\"stream\":4294967295,\"next\":9007199254740992,\"floor\":9007199254740990,\"kept\":[[9007199254740991,\"a\"]]}",
+    "steps": [
+      {
+        "expose": true
+      }
+    ]
+  },
+  "expect": {
+    "ok": [
+      {
+        "ok": "{\"stream\":4294967295,\"next\":9007199254740992,\"floor\":9007199254740990,\"kept\":[[9007199254740991,\"a\"]]}"
+      }
+    ]
+  }
+}

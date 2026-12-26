@@ -1,0 +1,132 @@
+{
+  "component": "mcp",
+  "case": "session/envelope/a-reply-and-an-unknown-notification-are-passed-over",
+  "input": {
+    "server": {
+      "name": "acme",
+      "version": "1.0.0",
+      "title": "Acme",
+      "limits": {
+        "page": 2,
+        "pending": 2,
+        "batch": 3,
+        "uri": 16
+      },
+      "tools": [
+        {
+          "name": "add",
+          "input": "{\"type\":\"object\",\"properties\":{\"a\":{\"type\":\"integer\"}},\"required\":[\"a\"]}",
+          "output": "{\"type\":\"object\",\"required\":[\"sum\"]}",
+          "title": "Add",
+          "description": "Adds."
+        },
+        {
+          "name": "echo",
+          "input": "{\"type\":\"object\"}"
+        },
+        {
+          "name": "third",
+          "input": "{\"type\":\"object\"}"
+        }
+      ],
+      "resources": [
+        {
+          "uri": "file:///a",
+          "name": "a",
+          "title": "A",
+          "description": "First.",
+          "mime": "text/plain"
+        }
+      ],
+      "templates": [
+        {
+          "uri": "file:///{p}",
+          "name": "files"
+        }
+      ],
+      "prompts": [
+        {
+          "name": "review",
+          "title": "Review",
+          "description": "Reviews.",
+          "arguments": [
+            {
+              "name": "code",
+              "description": "Code.",
+              "required": true
+            },
+            {
+              "name": "style"
+            }
+          ]
+        }
+      ]
+    },
+    "resumed": {
+      "revision": "2025-11-25",
+      "phase": "greeted"
+    },
+    "steps": [
+      {
+        "receive": "{\"jsonrpc\":\"2.0\",\"result\":{},\"id\":9}"
+      },
+      {
+        "receive": "{\"jsonrpc\":\"2.0\",\"error\":{\"code\":-1,\"message\":\"no\"},\"id\":9}"
+      },
+      {
+        "receive": "{\"jsonrpc\":\"2.0\",\"method\":\"notifications/nope\"}"
+      },
+      {
+        "receive": "{\"jsonrpc\":\"2.0\",\"method\":\"tools/list\"}"
+      },
+      {
+        "receive": "{\"jsonrpc\":\"2.0\",\"method\":\"notifications/cancelled\",\"params\":{\"requestId\":9}}"
+      },
+      {
+        "receive": "{\"jsonrpc\":\"2.0\",\"method\":\"notifications/cancelled\"}"
+      },
+      {
+        "receive": "{\"method\":\"notifications/initialized\",\"params\":[],\"id\":null}"
+      }
+    ]
+  },
+  "expect": {
+    "ok": [
+      {
+        "steps": [],
+        "phase": "greeted",
+        "pending": 0
+      },
+      {
+        "steps": [],
+        "phase": "greeted",
+        "pending": 0
+      },
+      {
+        "steps": [],
+        "phase": "greeted",
+        "pending": 0
+      },
+      {
+        "steps": [],
+        "phase": "greeted",
+        "pending": 0
+      },
+      {
+        "steps": [],
+        "phase": "greeted",
+        "pending": 0
+      },
+      {
+        "steps": [],
+        "phase": "greeted",
+        "pending": 0
+      },
+      {
+        "steps": [],
+        "phase": "greeted",
+        "pending": 0
+      }
+    ]
+  }
+}

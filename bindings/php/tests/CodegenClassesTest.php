@@ -479,6 +479,22 @@ final class CodegenClassesTest extends TestCase
         );
     }
 
+    public function testAPropertyIsNamedBareQuotedOrComputed(): void
+    {
+        self::assertSame('userId', Writer::property('userId'));
+        self::assertSame('class', Writer::property('class'));
+        self::assertSame('"user-id"', Writer::property('user-id'));
+        self::assertSame('"1"', Writer::property('1'));
+        self::assertSame('"größe"', Writer::property('größe'));
+        self::assertSame("'user-id'", Writer::property('user-id', new Style()->prefer(Quote::Single)));
+        self::assertSame('"user-id"', Writer::property('user-id', null));
+        self::assertSame('"caf\xe9"', Writer::property('café', new Style()->ascii(true)));
+        foreach (Language::TypeScript->reserved(Place::Member) as $name) {
+            self::assertSame("[\"{$name}\"]", Writer::property($name));
+        }
+        self::assertSame("['__proto__']", Writer::property('__proto__', new Style()->prefer(Quote::Single)));
+    }
+
     public function testAWriterCountsItsDepthAndNoLessThanNone(): void
     {
         $writer = new Writer(Language::Rust);

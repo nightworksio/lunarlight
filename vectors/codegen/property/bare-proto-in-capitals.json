@@ -1,0 +1,12 @@
+{
+  "component": "codegen",
+  "case": "property/bare-proto-in-capitals",
+  "input": {
+    "name": "__PROTO__"
+  },
+  "expect": {
+    "ok": {
+      "property": "__PROTO__"
+    }
+  }
+}

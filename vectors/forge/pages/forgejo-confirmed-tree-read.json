@@ -1,0 +1,40 @@
+{
+  "component": "forge",
+  "case": "pages/forgejo-confirmed-tree-read",
+  "input": {
+    "forge": "forgejo",
+    "call": {
+      "confirmed_tree": {
+        "reference": "main",
+        "path": "state"
+      }
+    },
+    "answers": [
+      {
+        "status": 200,
+        "body": "{\"sha\": \"t\", \"truncated\": false, \"tree\": [{\"path\": \"a\", \"mode\": \"100644\", \"type\": \"blob\", \"sha\": \"2\"}]}"
+      },
+      {
+        "status": 200,
+        "body": "{\"sha\": \"t\", \"truncated\": false, \"tree\": []}"
+      }
+    ]
+  },
+  "expect": {
+    "ok": {
+      "found": [
+        {
+          "path": "state/a",
+          "sha": "2",
+          "kind": "file",
+          "size": null
+        }
+      ],
+      "whole": true,
+      "asked": [
+        "https://codeberg.org/api/v1/repos/acme/app/git/trees/main:state?recursive=true&per_page=50",
+        "https://codeberg.org/api/v1/repos/acme/app/git/trees/main:state?recursive=true&per_page=50&page=2"
+      ]
+    }
+  }
+}

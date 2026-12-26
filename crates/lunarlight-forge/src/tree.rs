@@ -2,6 +2,7 @@
 //! every file, link, directory and submodule, however deep, or those of one
 //! directory alone.
 
+use lunarlight_http::status;
 use serde::Deserialize;
 
 use crate::answer::{Counted, json};
@@ -10,6 +11,10 @@ use crate::error::Error;
 use crate::file::{checked_path, path_segments};
 use crate::list::{End, List, Page};
 use crate::repository::{Repository, queried, segment};
+
+mod confirming;
+
+pub use confirming::Confirming;
 
 /// The mode git gives an executable file.
 const EXECUTABLE: &str = "100755";
@@ -143,6 +148,18 @@ struct LabEntry {
 /// says.
 type Read = (String, String, String, String, Option<u64>);
 
+/// The status, beside `404`, `forge` answers a tree with that is not
+/// there. Forgejo answers `400` for every reference and path it finds no
+/// tree at. GitHub answers `422` for a path that is a file, and for a
+/// commit it does not hold whose whole tree is asked for from the root.
+const fn absent(forge: Forge) -> Option<u16> {
+    match forge {
+        Forge::GitHub => Some(status::UNPROCESSABLE),
+        Forge::Forgejo => Some(status::BAD_REQUEST),
+        Forge::GitLab => None,
+    }
+}
+
 /// The entries one page of `forge`'s lists of the tree at `below`.
 ///
 /// GitHub answers a tree in one page, and cuts it short past its own limit,
@@ -208,7 +225,10 @@ impl Repository {
     /// The flow that lists what lies below `path`, or below the root where
     /// it names none, at `reference`, a branch, a tag or a commit: every
     /// entry, however deep, in the order the forge lists them, or nothing
-    /// where there is no such path or reference.
+    /// where there is no such path or reference, or the path is a file.
+    /// Forgejo answers a tree it could not read as it answers one that is
+    /// not there, which [`confirmed_tree`](Self::confirmed_tree) tells
+    /// apart.
     ///
     /// GitHub lists a tree in one answer and cuts it short past its own
     /// limit, which the listing says by not being
@@ -273,7 +293,8 @@ impl Repository {
                 format!("/git/trees/{tree}{query}")
             }
         };
-        Ok(List::below(self, &tail, page, path.unwrap_or_default()))
+        let listed = List::below(self, &tail, page, path.unwrap_or_default());
+        Ok(listed.absent_as(absent(forge)))
     }
 }
 

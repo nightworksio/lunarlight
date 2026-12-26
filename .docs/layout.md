@@ -20,12 +20,14 @@ lunarlight/
     lunarlight-codeowners/ -hls/ -ci/ -oci/ -files/ -files-std/ -files-s3/ -files-r2/ -files-forge/ -shown/
     lunarlight-backoff/ -mail/ -gateway/ -forge/ -activitypub/ -codegen/
     lunarlight-schedule/ -config/ -named/ -ip/ -csv/ -units/ -cbor/
-    lunarlight-bytes/ -ident/ -calendar/ -gitconfig/ -crawl/ -jsonld/
+    lunarlight-bytes/ -ident/ -calendar/ -gitconfig/ -crawl/ -jsonld/ -mcp/ -browser/
     lunarlight-slack/ -socket/ -schema/ -llm/ -llm-workers/ -llm-spin/ -token/ -webpush/ -ical/ -idna/ -encoding/
-    lunarlight-unicode/
+    lunarlight-unicode/ -lock/
     lunarlight-webauthn/ -session/ -registry/ -native/ -egress-tokio/
-    lunarlight-egress-workers/ -chat/ -url/ -trace/ -trace-grpc/ -tar/ -gzip/ -translate/
+    lunarlight-egress-workers/ -chat/ -url/ -trace/ -trace-grpc/ -tar/ -gzip/ -translate/ -merge/
+    lunarlight-directive/
     lunarlight-check/     `check`, the quality baseline a project's CI runs
+    lunarlight-shots/     `shots`, a local browser shooting pages' marked elements
     lunarlight-moth/      Moth's core (2.4), its feature crates, hosts and derives:
     lunarlight-moth-sql/ -moth-queue/ -moth-workflow/ -moth-auth/
     lunarlight-moth-otel/ -moth-contract/ -moth-mail/ -moth-cli/
@@ -78,7 +80,8 @@ lunarlight/
                           schedule, config, llm, token, ip, ci, lines, csv,
                           units, registry, socket, aws, xml, crawl, jsonld,
                           schema, backoff, cbor, chat, gitconfig, ical, ident,
-                          webauthn, webpush, tar, gzip, translate
+                          webauthn, webpush, tar, gzip, translate, mcp,
+                          browser, merge, directive
   deny.toml clippy.toml rustfmt.toml cliff.toml typos.toml lychee.toml justfile
   LICENSE.md (Hippocratic 3.0) NOTICE.md SECURITY.md CONTRIBUTING.md CODE_OF_CONDUCT.md
 ```

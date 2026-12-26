@@ -18,9 +18,10 @@ use crate::{ATTEMPTS, Directory, failed, found, larger, staging};
 mod more;
 
 // On Unix this module is built for its tests alone, which reach each call
-// where it is written.
+// where it is written. The tests of a walk hold it to this listing too.
+pub(crate) use more::list;
 #[cfg(not(unix))]
-pub(crate) use more::{create, create_open, exists, list, make_directory, modified, rename};
+pub(crate) use more::{create, create_open, exists, make_directory, modified, rename};
 
 /// What Windows is asked to open a name as the link standing at it, rather
 /// than what the link points at: `FILE_FLAG_OPEN_REPARSE_POINT`.

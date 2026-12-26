@@ -1,0 +1,12 @@
+{
+  "component": "codegen",
+  "case": "property/kept-word-true",
+  "input": {
+    "name": "true"
+  },
+  "expect": {
+    "ok": {
+      "property": "true"
+    }
+  }
+}

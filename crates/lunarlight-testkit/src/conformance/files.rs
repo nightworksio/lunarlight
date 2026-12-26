@@ -1,6 +1,9 @@
 //! What every implementation of files below a directory does.
 
-use lunarlight_files::{Below, Entry, EntryKind, Files, FilesError, FilesErrorKind, Kept, Place};
+use lunarlight_files::{
+    Below, Cursor, Entry, EntryKind, Files, FilesError, FilesErrorKind, Found, Kept, Place, Walk,
+    Walked,
+};
 
 use super::{Failure, ensure, together};
 
@@ -18,10 +21,18 @@ crate::suite! {
     /// directory once, and lists what a directory holds, in order and
     /// within a bound.
     ///
-    /// An implementation with no move that is one step, or with no
-    /// listing, refuses the call as [`FilesErrorKind::Unsupported`] and
-    /// passes, where the refusal changed nothing. A file made only where
-    /// nothing stands is asked of every one.
+    /// It walks the files below a directory, those of the directory alone
+    /// or of every one below it, each by its path from the root, in the
+    /// order of the bytes of the paths. It goes on a page at a time after
+    /// the cursor of the page before, refuses a cursor that was changed
+    /// or is another listing's, and goes no deeper and names no more
+    /// files than the walk is bound to, the files of every page counted.
+    ///
+    /// An implementation with no move that is one step, with no listing
+    /// or with no walk, refuses the call as
+    /// [`FilesErrorKind::Unsupported`] and passes, where the refusal
+    /// changed nothing. A file made only where nothing stands is asked of
+    /// every one.
     ///
     /// What the port cannot make, a link or a directory that is somebody
     /// else's, it cannot ask about either: an implementation's own tests
@@ -49,6 +60,9 @@ crate::suite! {
         what_stands_at_a_path_is_told_and_when_it_was_changed,
         a_directory_is_made_once_and_never_where_a_file_stands,
         a_listing_names_what_a_directory_holds_in_order,
+        a_walk_names_the_files_below_a_directory_in_the_order_of_their_paths,
+        a_walk_goes_on_a_page_at_a_time_after_the_cursor_of_the_page_before,
+        a_walk_goes_no_deeper_and_names_no_more_files_than_it_is_bound_to,
 }
 
 /// Contents no text holds, so an implementation that keeps them as text
@@ -547,6 +561,232 @@ async fn a_listing_names_what_a_directory_holds_in_order<F: Files>(
     ensure(
         root.is_some_and(|root| root.contains(&ours)),
         "a listing of the root does not name a directory in it",
+    )
+}
+
+/// The files a case about a walk writes below its directory, in the order
+/// a walk names them: that of the bytes of their paths, in which `.` sorts
+/// before `/`, and `/` before `0`.
+const WALKED: [&str; 6] = ["a.txt", "a/b", "a/c", "a/d/e", "a0", "b"];
+
+/// Writes the files of [`WALKED`] below the directory of the case `name`,
+/// the last first, and answers the directory and the files in order.
+async fn grown<F: Files>(files: &F, name: &str) -> Result<(Below, Vec<Below>), Failure> {
+    let directory = path(name, "directory")?;
+    let mut paths = Vec::new();
+    for rest in WALKED {
+        paths.push(path(name, &format!("directory/{rest}"))?);
+    }
+    for at in paths.iter().rev() {
+        written(files, at, b"walked").await?;
+    }
+    Ok((directory, paths))
+}
+
+/// Whether `page` names `paths`, in order, each as a file.
+fn names(page: &Walked, paths: &[&Below]) -> bool {
+    page.found()
+        .iter()
+        .map(Found::path)
+        .eq(paths.iter().copied())
+        && page
+            .found()
+            .iter()
+            .all(|found| found.kind() == EntryKind::File)
+}
+
+/// A walk that names a directory, or a file by its name alone, hands its
+/// caller a path that reads nothing, and one in another order is one no
+/// two implementations page alike.
+async fn a_walk_names_the_files_below_a_directory_in_the_order_of_their_paths<F: Files>(
+    files: &F,
+) -> Result<(), Failure> {
+    let (directory, paths) = grown(files, "walked").await?;
+    let absent = path("walked", "absent")?;
+    let unmade = path("walked", "never-made/absent")?;
+    let start = Cursor::start();
+    let place = Place::Below(&directory);
+    let walked = files.walk(place, Walk::deep(), &start).await;
+    if refused(&walked, FilesErrorKind::Unsupported) {
+        return Ok(());
+    }
+    let all: Vec<&Below> = paths.iter().collect();
+    ensure(
+        walked?.is_some_and(|page| names(&page, &all) && page.next().is_none()),
+        "a walk names other than the files below its directory, each by its path from the \
+         root, in the order of the bytes of the paths, or goes on after the last",
+    )?;
+    let level = directory.segments().len().saturating_add(1);
+    let inside = |at: &&Below| at.segments().len() == level;
+    let alone: Vec<&Below> = paths.iter().filter(inside).collect();
+    let shallow = files.walk(place, Walk::shallow(), &start).await?;
+    ensure(
+        shallow.is_some_and(|page| names(&page, &alone)),
+        "a walk of a directory alone names other than the files in it, in order",
+    )?;
+    for none in [&absent, &unmade] {
+        let walked = files.walk(Place::Below(none), Walk::deep(), &start).await?;
+        ensure(walked.is_none(), "a directory that is not there was walked")?;
+    }
+    let file = paths.first().unwrap_or(&directory);
+    ensure(
+        refused(
+            &files.walk(Place::Below(file), Walk::deep(), &start).await,
+            FilesErrorKind::Escaped,
+        ),
+        "a walk of a file was not refused as escaped",
+    )?;
+    let root = files
+        .walk(Place::Root, Walk::shallow().by(1), &start)
+        .await?;
+    let in_it = |found: &Found| found.path().segments().len() == 1;
+    ensure(
+        root.is_some_and(|page| page.found().iter().all(in_it)),
+        "a walk of the root alone was of no directory, or names what is not in it",
+    )
+}
+
+/// `cursor` with its last character another: what a caller that makes up
+/// a cursor hands in.
+fn changed(cursor: &Cursor) -> Cursor {
+    let mut text = cursor.as_str().to_owned();
+    let last = text.pop();
+    text.push(if last == Some('0') { '1' } else { '0' });
+    Cursor::new(text)
+}
+
+/// A cursor comes back from whoever the pages were handed to. One that is
+/// trusted as it comes names a place of its sender's choosing, and a walk
+/// that does not go on from its cursor never ends, or names a file twice.
+async fn a_walk_goes_on_a_page_at_a_time_after_the_cursor_of_the_page_before<F: Files>(
+    files: &F,
+) -> Result<(), Failure> {
+    let (directory, paths) = grown(files, "paged").await?;
+    let other = path("paged", "other")?;
+    let place = Place::Below(&directory);
+    let walk = Walk::deep().by(2);
+    let first = files.walk(place, walk, &Cursor::start()).await;
+    if refused(&first, FilesErrorKind::Unsupported) {
+        return Ok(());
+    }
+    let given = first?.and_then(|page| page.next().cloned());
+    let given = given.ok_or_else(|| {
+        Failure::new("a page with more files after it gave no cursor to go on after")
+    })?;
+    ensure(
+        refused(
+            &files.walk(place, walk, &changed(&given)).await,
+            FilesErrorKind::BadCursor,
+        ),
+        "a cursor that was changed was not refused as a bad cursor",
+    )?;
+    ensure(
+        refused(
+            &files.walk(place, Walk::shallow().by(2), &given).await,
+            FilesErrorKind::BadCursor,
+        ),
+        "a cursor of a walk that goes deep was taken by one of the directory alone",
+    )?;
+    ensure(
+        refused(
+            &files.walk(Place::Below(&other), walk, &given).await,
+            FilesErrorKind::BadCursor,
+        ),
+        "a cursor of a walk of another directory was not refused as a bad cursor",
+    )?;
+    // Every path the cursor could name lies below the directory above too,
+    // so only what the cursor is bound to tells the two walks apart.
+    let above = Below::new(&directory.parents().join("/"))?;
+    ensure(
+        refused(
+            &files.walk(Place::Below(&above), walk, &given).await,
+            FilesErrorKind::BadCursor,
+        ),
+        "a cursor of a walk of a directory was taken by a walk of the directory above it",
+    )?;
+    let mut found: Vec<Below> = Vec::new();
+    let mut after = Cursor::start();
+    let mut ended = false;
+    // A page that goes on names a file, so there are no more pages than
+    // files.
+    for _ in &paths {
+        let page = files.walk(place, walk, &after).await?;
+        let (named, next) = page.map(Walked::into_parts).unwrap_or_default();
+        ensure(named.len() <= 2, "a page names more files than it takes")?;
+        found.extend(named.into_iter().map(Found::into_path));
+        let Some(next) = next else {
+            ended = true;
+            break;
+        };
+        after = next;
+    }
+    ensure(
+        ended,
+        "a walk did not end within as many pages as it has files",
+    )?;
+    ensure(
+        found == paths,
+        "a walk a page at a time names other than the files below its directory, in order",
+    )
+}
+
+/// A walk with no bound is memory and time a stranger's directory can
+/// take, and one cut short at a bound is a tree the caller takes for
+/// whole. A bound a page at a time is no bound on the walk.
+async fn a_walk_goes_no_deeper_and_names_no_more_files_than_it_is_bound_to<F: Files>(
+    files: &F,
+) -> Result<(), Failure> {
+    let (directory, paths) = grown(files, "bounded").await?;
+    let place = Place::Below(&directory);
+    let start = Cursor::start();
+    let every = |walked: Result<Option<Walked>, FilesError>| {
+        walked.is_ok_and(|page| page.is_some_and(|page| page.found().len() == paths.len()))
+    };
+    // The deepest file lies three levels down, in a directory two down.
+    let shallowest = files
+        .walk(place, Walk::deep().within_depth(2), &start)
+        .await;
+    if refused(&shallowest, FilesErrorKind::Unsupported) {
+        return Ok(());
+    }
+    ensure(
+        refused(&shallowest, FilesErrorKind::TooDeep),
+        "a walk that met a directory as deep as it goes was not refused as too deep",
+    )?;
+    ensure(
+        every(
+            files
+                .walk(place, Walk::deep().within_depth(3), &start)
+                .await,
+        ),
+        "a walk that goes as deep as its files lie names other than every file",
+    )?;
+    let fewer = paths.len().saturating_sub(1);
+    ensure(
+        refused(
+            &files.walk(place, Walk::deep().at_most(fewer), &start).await,
+            FilesErrorKind::TooLarge,
+        ),
+        "a walk of more files than its bound was not refused as too large",
+    )?;
+    ensure(
+        every(
+            files
+                .walk(place, Walk::deep().at_most(paths.len()), &start)
+                .await,
+        ),
+        "a walk of as many files as its bound names other than every file",
+    )?;
+    let paged = Walk::deep().by(3).at_most(fewer);
+    let first = files.walk(place, paged, &start).await;
+    let next = first.as_ref().ok().and_then(Option::as_ref);
+    let rest = match next.and_then(Walked::next) {
+        Some(next) => files.walk(place, paged, next).await,
+        None => Ok(None),
+    };
+    ensure(
+        refused(&rest, FilesErrorKind::TooLarge),
+        "the files of the pages before were not counted in the bound of a walk",
     )
 }
 

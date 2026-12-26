@@ -1,7 +1,7 @@
 // Reading MF2.
 import { points } from '@nightworksio/lunarlight-bytes';
 
-import { inName, isBidi, isSpace, item, nfc, point, startsName, width } from './chars.ts';
+import { inName, isBidi, isBlank, isSpace, item, nfc, point, startsName, width } from './chars.ts';
 import { MessageError, Mistake } from './error.ts';
 import { Reader } from './reader.ts';
 import type {
@@ -26,17 +26,13 @@ export function parseMf2(bytes: Uint8Array): [Declaration[], Pattern, MessageErr
     const mf2 = new Mf2(reader);
     let start = 0;
     // Past the end is a zero, which is no space.
-    while (blank(point(bytes, start))) {
+    while (isBlank(point(bytes, start))) {
         start += width(item(bytes, start, 0));
     }
     const first = bytes[start];
     const complex = first === 0x2e || (first === 0x7b && bytes[start + 1] === 0x7b);
     const [declarations, pattern] = complex ? mf2.complex() : [[], mf2.pattern(false)];
     return [declarations, pattern, reader.errors];
-}
-
-function blank(code: number): boolean {
-    return isSpace(code) || isBidi(code);
 }
 
 /** The error a mistake while reading is, which anything else thrown is not. */
@@ -405,7 +401,7 @@ class Mf2 {
 
     /** Passes over white space and marks of direction, and answers whether there was white space. */
     space(): boolean {
-        return points(this.#reader.take(blank)).some(isSpace);
+        return points(this.#reader.take(isBlank)).some(isSpace);
     }
 
     /** Passes over white space when there is some and a `wanted` character is after it. */

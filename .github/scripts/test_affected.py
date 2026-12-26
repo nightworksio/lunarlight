@@ -71,6 +71,9 @@ class Workflows(unittest.TestCase):
         for suite in ("postgres", "dynamodb", "spin", "deno-kv", "contract-clients"):
             with self.subTest(suite=suite):
                 self.assertEqual(set(re.findall(r"-p (lunarlight-[\w-]+)", adapters[suite])), affected.CRATES[suite])
+        # The layout job builds no crate: it makes the fixture of the one its suite names.
+        self.assertEqual(affected.CRATES["codegen-layout"], {"lunarlight-codegen"})
+        self.assertIn("      - run: python3 .github/scripts/codegen_layout.py --check\n", jobs("ci")["codegen-layout"])
         listed = re.search(r"(?ms)^crates=\((.*?)^\)", (HERE / "workerd.sh").read_text()).group(1)
         self.assertEqual(set(listed.split()), affected.CRATES["workerd"])
         windows = jobs("ci")["windows"]
@@ -114,6 +117,12 @@ class Suites(unittest.TestCase):
     def test_a_crate_reaches_the_suites_that_build_from_it(self):
         found = suites(["crates/lunarlight-glob/src/lib.rs"], "crate lunarlight-glob\nts glob\nvectors glob\n")
         self.assertEqual(found, {"clippy", "rust", "coverage", "wasm", "vectors", "ts", "php", "php-platforms"})
+
+    def test_the_generator_reaches_the_job_that_makes_its_layouts_again(self):
+        found = suites(["crates/lunarlight-codegen/src/lib.rs"], "crate lunarlight-codegen\n")
+        # The extension is built from the crate, so its suites are reached too.
+        self.assertEqual(found, {"clippy", "rust", "coverage", "php", "php-platforms", "codegen-layout"})
+        self.assertNotIn("codegen-layout", suites(["crates/lunarlight-glob/src/lib.rs"], "crate lunarlight-glob\n"))
 
     def test_a_host_s_adapter_reaches_its_backend_and_the_hosts(self):
         found = suites(["crates/lunarlight-moth-tokio/src/lib.rs"], "crate lunarlight-moth-tokio\n")

@@ -1,20 +1,22 @@
 //! A branch, as a key-value store.
 
-use std::collections::{BTreeMap, BTreeSet};
 use std::fmt;
 use std::sync::atomic::{AtomicBool, Ordering};
 
-use lunarlight_forge::{
-    Change, Committing, EntryKind, Error, FileAt, Forge, Kind, MOST_CHANGED, MOST_TEXTS,
-    Repository, Revision,
-};
+use lunarlight_forge::{Change, Committed, Committing, Error, Forge, Kind, Repository, Revision};
 use lunarlight_http::{Http, run};
 use lunarlight_rand::Random;
 use lunarlight_store::{Kv, Pair, Stamped, StoreError, Versionstamp};
 
-use crate::key::{directory, key_of, mark, path, taken};
+use crate::key::{mark, path, taken};
 use crate::remembered::Remembered;
-use crate::stored::{drawn, read, written};
+use crate::stored::{drawn, foreign, read, written};
+
+mod listing;
+mod moving;
+
+pub use listing::Listing;
+pub use moving::{Moved, Moving};
 
 /// How many times a write is tried where the forge refuses it as a conflict
 /// while the file still holds what the caller expects. GitHub refuses a
@@ -25,6 +27,9 @@ const MOST_TRIES: usize = 5;
 
 /// The message of each commit a write makes, where the caller names none.
 const MESSAGE: &str = "Write the stored values";
+
+/// What names the commit of each write of a key.
+type Naming = Box<dyn Fn(&[String]) -> String + Send + Sync>;
 
 /// What a file of the store holds where it is read to be written: its stamp
 /// and the revision a write names to replace it.
@@ -40,8 +45,11 @@ struct Held {
 /// parts, below the store's directory: `["jobs", "Nightly"]` is kept in
 /// `_jobs/_%4Eightly/value`. Each part is written with `_` before it, and
 /// with every byte but a lower-case letter, a digit, `-` and `_` escaped, so
-/// a key is one path on any file system the branch is checked out to, and a
-/// part is written in no more than the 255 bytes a file's name takes. Each
+/// a key is one path on any file system the branch is checked out to. A part
+/// written in more than the 255 bytes a file's name takes goes on in a
+/// directory below its first, whose name starts with `-`, and a key whose
+/// path is longer than `lunarlight-forge`'s
+/// [`MOST_FILE_PATH`](lunarlight_forge::MOST_FILE_PATH) is refused. Each
 /// file holds the 32 hexadecimal digits of its write stamp, a line feed, and
 /// the value as it was given.
 ///
@@ -60,8 +68,12 @@ struct Held {
 /// GitHub's and GitLab's GraphQL APIs a hundred to a query, and through the
 /// REST API one request each where the forge has none, refuses the query,
 /// or answers a file that is not text, or not whole. [`keys`](Kv::keys)
-/// reads the tree alone. A file another wrote at a key's path is refused,
-/// so keep the store below a directory of its own.
+/// reads the tree alone.
+///
+/// A file another wrote at a key's path is refused as
+/// [`Foreign`](lunarlight_store::FailedKind::Foreign), and a
+/// [`listing`](BranchKv::listing) passes over it and names its key; one
+/// anywhere else in the branch is passed over by both.
 ///
 /// [`Limits`]: lunarlight_forge::Limits
 pub struct BranchKv<H, R> {
@@ -69,6 +81,8 @@ pub struct BranchKv<H, R> {
     branch: String,
     root: String,
     message: String,
+    // What names the commit of a key's write, where it is not `message`.
+    naming: Option<Naming>,
     http: H,
     random: R,
     // Whether the branch was found, so each write does not ask again; one
@@ -107,6 +121,7 @@ impl<H: Http, R: Random> BranchKv<H, R> {
             branch: branch.to_owned(),
             root: String::new(),
             message: MESSAGE.to_owned(),
+            naming: None,
             http,
             random,
             found: AtomicBool::new(false),
@@ -138,8 +153,9 @@ impl<H: Http, R: Random> BranchKv<H, R> {
     ///
     /// Where `change` is no first commit of a branch: it writes no file,
     /// has a blank message, writes more than
-    /// [`MOST_CHANGED`] files or one twice, names a path that is not a
-    /// file's or one of the store's, or replaces or removes a file; and
+    /// [`MOST_CHANGED`](lunarlight_forge::MOST_CHANGED) files or one twice,
+    /// names a path that is not a file's or one of the store's, or replaces
+    /// or removes a file; and
     /// where the branch's name is no name git gives a branch.
     pub fn making_branch(mut self, change: Change) -> Result<Self, StoreError> {
         self.repository
@@ -171,7 +187,8 @@ impl<H: Http, R: Random> BranchKv<H, R> {
         Ok(self)
     }
 
-    /// The same store, each of its commits made with `message`: one a CI
+    /// The same store, each of its commits made with `message`, but where
+    /// [`message_for`](Self::message_for) names a key's: one a CI
     /// that runs on every push passes over, such as GitHub's and GitLab's
     /// `[skip ci]`, keeps the store's writes from running it.
     ///
@@ -179,11 +196,39 @@ impl<H: Http, R: Random> BranchKv<H, R> {
     ///
     /// Where `message` is blank, which a commit's message may not be.
     pub fn message(mut self, message: &str) -> Result<Self, StoreError> {
-        if message.trim().is_empty() {
-            return Err(StoreError::refused("a commit's message is empty"));
-        }
-        message.clone_into(&mut self.message);
+        self.message = said(message.to_owned())?;
         Ok(self)
+    }
+
+    /// The same store, the commit that writes or deletes the value of a key
+    /// made with the message `message` answers of the key, so the branch's
+    /// history says what each commit wrote. A commit of many values, as
+    /// [`import`](Self::import) makes, has no one key, and is made with the
+    /// store's own [`message`](Self::message).
+    ///
+    /// The message is read by whoever may read the branch, as each key's
+    /// path is. A key for which it answers a blank one, which a commit's
+    /// message may not be, is refused before anything is asked of the
+    /// forge.
+    #[must_use]
+    pub fn message_for(
+        mut self,
+        message: impl Fn(&[String]) -> String + Send + Sync + 'static,
+    ) -> Self {
+        self.naming = Some(Box::new(message));
+        self
+    }
+
+    /// The message of the commit that writes or deletes the value of `key`.
+    ///
+    /// # Errors
+    ///
+    /// Where the caller answers a blank one.
+    fn message_of(&self, key: &[String]) -> Result<String, StoreError> {
+        match &self.naming {
+            Some(naming) => said(naming(key)),
+            None => Ok(self.message.clone()),
+        }
     }
 
     /// The file at `path`, its stamp read, where there is one: read at the
@@ -212,8 +257,11 @@ impl<H: Http, R: Random> BranchKv<H, R> {
         path: &str,
     ) -> Result<Option<(Stamped, Revision)>, StoreError> {
         let flow = self.repository.file(reference, path).map_err(failed)?;
-        let Some(file) = run(flow, &self.http).await.map_err(failed)? else {
-            return Ok(None);
+        let file = match run(flow, &self.http).await {
+            Ok(Some(file)) => file,
+            Ok(None) => return Ok(None),
+            Err(error) if matches!(error.reason(), Kind::NotAFile) => return Err(foreign()),
+            Err(error) => return Err(failed(error)),
         };
         let revision = file.revision().clone();
         Ok(Some((read(file.into_content())?, revision)))
@@ -310,9 +358,15 @@ impl<H: Http, R: Random> BranchKv<H, R> {
             .repository
             .commit_files(&self.branch, change)
             .map_err(failed)?;
-        match run(flow, &self.http).await {
+        self.answered(run(flow, &self.http).await)
+    }
+
+    /// The commit a write was `answered` with, or nothing where the forge
+    /// refused it as [`wrote`](Self::wrote) says.
+    fn answered(&self, answered: Result<Committed, Error>) -> Result<Option<String>, StoreError> {
+        match answered {
             Ok(committed) => Ok(Some(committed.commit().to_owned())),
-            Err(error) if matches!(error.reason(), Kind::Conflict | Kind::Missing) => {
+            Err(error) if conflicting(&error) => {
                 self.found.store(false, Ordering::Release);
                 Ok(None)
             }
@@ -372,220 +426,22 @@ impl<H: Http, R: Random> BranchKv<H, R> {
     }
 }
 
-impl<H: Http, R: Random> BranchKv<H, R> {
-    /// `change`, which also makes the files that hold `value` at `key`,
-    /// each only where no file is: the value's, stamped as each write's
-    /// is, and on GitLab the mark of its stamp. A caller that moves values
-    /// into the store from files of its own commits each with the change
-    /// that removes its old file, so every commit leaves each value in one
-    /// place alone. Answers the change and the value's versionstamp.
-    ///
-    /// # Errors
-    ///
-    /// Where `key` has no part, or a part longer than a file's name may be,
-    /// and where the host has no randomness to give, which may pass.
-    pub fn creating(
-        &self,
-        change: Change,
-        key: &[String],
-        value: &[u8],
-    ) -> Result<(Change, Versionstamp), StoreError> {
-        let path = path(&self.root, key)?;
-        let stamp = drawn(&self.random)?;
-        let change = change.create(&path, written(&stamp, value));
-        let change = self.marked(change, &path, None, Some(stamp.as_str()));
-        Ok((change, Versionstamp(stamp)))
-    }
+/// Whether the forge refused a write as the branch holds other than it
+/// expects: a file changed, or is not there, or the branch moved on.
+fn conflicting(error: &Error) -> bool {
+    matches!(error.reason(), Kind::Conflict | Kind::Missing)
+}
 
-    /// Writes each of `pairs` whose key holds no value, in as few commits
-    /// as the forge takes, each of at most [`MOST_CHANGED`] files: a file
-    /// for each value, and on GitLab the mark of its stamp beside it. A key
-    /// that holds a value, or a file another wrote at its path, is left as
-    /// it is, so an import that stopped part of the way is run again to
-    /// finish. Answers the versionstamp of each value written, in the
-    /// order of `pairs`, and nothing for each key left.
-    ///
-    /// # Errors
-    ///
-    /// Before anything is written, where a key is given twice, has no part
-    /// or a part longer than a file's name may be, or the store holds more
-    /// than a tree is read of, as [`keys`](Kv::keys) is refused. Where
-    /// the forge refuses a commit, as where another wrote a key the import
-    /// makes while it ran, it is unavailable, and the commits before it
-    /// stand.
-    pub async fn import(&self, pairs: Vec<Pair>) -> Result<Vec<Option<Versionstamp>>, StoreError> {
-        let mut paths = BTreeSet::new();
-        for pair in &pairs {
-            if !paths.insert(path(&self.root, &pair.key)?) {
-                return Err(StoreError::refused("a key is imported twice"));
-            }
-        }
-        self.found().await?;
-        let held: BTreeSet<Vec<String>> = self.keys(&[]).await?.into_iter().collect();
-        let files = if self.repository.forge() == Forge::GitLab {
-            2
-        } else {
-            1
-        };
-        let mut stamps = Vec::with_capacity(pairs.len());
-        let mut change = Change::new(&self.message);
-        let mut made = Vec::new();
-        for pair in pairs {
-            if held.contains(&pair.key) {
-                stamps.push(None);
-                continue;
-            }
-            if change.len().saturating_add(files) > MOST_CHANGED {
-                let full = std::mem::replace(&mut change, Change::new(&self.message));
-                self.imported(&full, &mut made).await?;
-            }
-            let (more, stamp) = self.creating(change, &pair.key, &pair.value)?;
-            change = more;
-            made.push(path(&self.root, &pair.key)?);
-            stamps.push(Some(stamp));
-        }
-        if !change.is_empty() {
-            self.imported(&change, &mut made).await?;
-        }
-        Ok(stamps)
+/// `message`, where a commit may be made with it.
+///
+/// # Errors
+///
+/// Where it is blank.
+fn said(message: String) -> Result<String, StoreError> {
+    if message.trim().is_empty() {
+        return Err(StoreError::refused("a commit's message is empty"));
     }
-
-    /// Commits `change`, which makes the values whose files are at `made`,
-    /// and keeps that the store made them.
-    ///
-    /// # Errors
-    ///
-    /// Where the forge refuses it, which is unavailable, as an import run
-    /// again finishes, or does not answer.
-    async fn imported(&self, change: &Change, made: &mut Vec<String>) -> Result<(), StoreError> {
-        let Some(commit) = self.wrote(change).await? else {
-            return Err(StoreError::unavailable(
-                "the forge refused a commit of the import, as a key it makes was written \
-                 while it ran or the branch moved on: the commits before it stand, and \
-                 the import run again finishes",
-            ));
-        };
-        for path in made.drain(..) {
-            self.remember(&path, &commit, None, false);
-        }
-        Ok(())
-    }
-
-    /// The value of each of `listed`, read through the forge's GraphQL API
-    /// a hundred at a time where it has one that reads them, and through
-    /// its REST API where it has none, refuses the query, or answers a file
-    /// it does not hold whole as text; none where the file is gone.
-    ///
-    /// # Errors
-    ///
-    /// Where a file is not one the store wrote, or the forge does not
-    /// answer, or answers that it may later.
-    async fn values(&self, listed: &[Listed]) -> Result<Vec<Option<Vec<u8>>>, StoreError> {
-        let mut values = Vec::with_capacity(listed.len());
-        for some in listed.chunks(MOST_TEXTS) {
-            let asked: Vec<FileAt> = some
-                .iter()
-                .map(|listed| {
-                    FileAt::new(listed.at.as_deref().unwrap_or(&self.branch), &listed.path)
-                })
-                .collect();
-            for (answered, file) in self.texts(&asked).await?.into_iter().zip(&asked) {
-                let value = match answered {
-                    Some(content) => Some(read(content)?.value),
-                    None => self
-                        .read_at(file.reference(), file.path())
-                        .await?
-                        .map(|(stamped, _)| stamped.value),
-                };
-                values.push(value);
-            }
-        }
-        Ok(values)
-    }
-
-    /// What the forge's GraphQL API answers of each of `asked`: nothing of
-    /// any where the forge has none that reads them, or it refuses the
-    /// query, as where the token may not use it, so each is read through
-    /// the REST API.
-    ///
-    /// # Errors
-    ///
-    /// Where it does not answer, or answers that it may later.
-    async fn texts(&self, asked: &[FileAt]) -> Result<Vec<Option<Vec<u8>>>, StoreError> {
-        let none = || vec![None; asked.len()];
-        let Ok(flow) = self.repository.texts(asked) else {
-            return Ok(none());
-        };
-        match run(flow, &self.http).await {
-            Ok(read) => Ok(read),
-            Err(error) if error.transient() => Err(failed(error)),
-            Err(_) => Ok(none()),
-        }
-    }
-
-    /// The file of each value below `prefix`, longer than it, as the tree
-    /// of the prefix's directory lists them, and where each is read: on
-    /// GitHub, a file the store wrote that the tree lists as it was before
-    /// the write is read at the write's commit, or passed over where the
-    /// write removed it, and one it made that the tree does not list yet is
-    /// read there too.
-    ///
-    /// # Errors
-    ///
-    /// Where the tree is longer than is read, or the forge does not answer.
-    async fn listed(&self, prefix: &[String]) -> Result<Vec<Listed>, StoreError> {
-        let below = directory(&self.root, prefix)?;
-        let tree = self
-            .repository
-            .tree(
-                &self.branch,
-                Some(below.as_str()).filter(|below| !below.is_empty()),
-            )
-            .map_err(failed)?;
-        let entries = match run(tree, &self.http).await.map_err(failed)? {
-            Some(listed) if !listed.whole() => {
-                return Err(StoreError::refused(
-                    "the tree below the prefix is longer than is read: raise the API's limits",
-                ));
-            }
-            Some(listed) => listed.into_items(),
-            None => Vec::new(),
-        };
-        let mut files: BTreeMap<String, (Vec<String>, Option<Revision>)> = BTreeMap::new();
-        for entry in entries {
-            let Some(key) = key_of(&self.root, entry.path()) else {
-                continue;
-            };
-            if entry.kind() == EntryKind::File && key.len() > prefix.len() {
-                let revision = Revision::new(entry.sha());
-                files.insert(entry.path().to_owned(), (key, Some(revision)));
-            }
-        }
-        let mut at = BTreeMap::new();
-        for (path, wrote) in self.remembered.below(&below) {
-            let seen = files.get(&path).and_then(|(_, revision)| revision.as_ref());
-            if !wrote.before(seen) {
-                self.remembered.forget(&path);
-                continue;
-            }
-            if wrote.gone {
-                files.remove(&path);
-                continue;
-            }
-            if let Some(key) = key_of(&self.root, &path).filter(|key| key.len() > prefix.len()) {
-                files.entry(path.clone()).or_insert((key, None));
-                at.insert(path, wrote.commit);
-            }
-        }
-        Ok(files
-            .into_iter()
-            .map(|(path, (key, _))| Listed {
-                key,
-                at: at.remove(&path),
-                path,
-            })
-            .collect())
-    }
+    Ok(message)
 }
 
 /// Whether `change`, a branch's first commit, keeps out of the paths the
@@ -601,14 +457,6 @@ fn apart(root: &str, change: &Change) -> Result<(), StoreError> {
         ));
     }
     Ok(())
-}
-
-/// The file of a value a tree lists, and the commit it is read at where it
-/// is not read at the branch.
-struct Listed {
-    key: Vec<String>,
-    path: String,
-    at: Option<String>,
 }
 
 impl<H, R> fmt::Debug for BranchKv<H, R> {
@@ -635,9 +483,9 @@ impl<H: Http, R: Random> Kv for BranchKv<H, R> {
         expected: Option<Versionstamp>,
     ) -> Result<Option<Versionstamp>, StoreError> {
         let path = path(&self.root, key)?;
-        let message = self.message.as_str();
+        let message = self.message_of(key)?;
         self.tried(&path, false, |held| {
-            let change = Change::new(message);
+            let change = Change::new(&message);
             let (change, stamp) = match (held, &expected) {
                 (None, None) => {
                     // Drawn for each try, so no two files a write made are
@@ -667,12 +515,12 @@ impl<H: Http, R: Random> Kv for BranchKv<H, R> {
 
     async fn delete_if(&self, key: &[String], expected: Versionstamp) -> Result<bool, StoreError> {
         let path = path(&self.root, key)?;
-        let message = self.message.as_str();
+        let message = self.message_of(key)?;
         let deleted = self
             .tried(&path, true, |held| {
                 let held = held.filter(|held| held.stamp == expected);
                 Ok(held.map(|held| {
-                    let change = Change::new(message).delete(&path, held.revision.clone());
+                    let change = Change::new(&message).delete(&path, held.revision.clone());
                     (self.marked(change, &path, Some(&held), None), ())
                 }))
             })
@@ -680,20 +528,18 @@ impl<H: Http, R: Random> Kv for BranchKv<H, R> {
         Ok(deleted.is_some())
     }
 
+    /// Every value below `prefix`, and refused as
+    /// [`Foreign`](lunarlight_store::FailedKind::Foreign) where one path
+    /// there holds what the store did not write, as a list has nowhere to
+    /// say it left one out; [`listing`](Self::listing) passes over it and
+    /// names it.
     async fn list(&self, prefix: &[String]) -> Result<Vec<Pair>, StoreError> {
-        let listed = self.listed(prefix).await?;
-        let values = self.values(&listed).await?;
-        // A file deleted since the tree was read is passed over.
-        Ok(listed
-            .into_iter()
-            .zip(values)
-            .filter_map(|(listed, value)| {
-                Some(Pair {
-                    key: listed.key,
-                    value: value?,
-                })
-            })
-            .collect())
+        let listing = self.listing(prefix).await?;
+        if listing.passed.is_empty() {
+            Ok(listing.pairs)
+        } else {
+            Err(foreign())
+        }
     }
 
     /// One read of the tree of the prefix's directory, with none of the
@@ -701,12 +547,13 @@ impl<H: Http, R: Random> Kv for BranchKv<H, R> {
     /// within the API's [`Limits`](lunarlight_forge::Limits), and a list
     /// reads it so before it reads every value.
     ///
-    /// A file at a key's path is listed as the key's whoever wrote it, as
-    /// its value is not read; [`get`](Kv::get) refuses one the store did
-    /// not write.
+    /// What stands at a key's path is listed as the key's whoever wrote it,
+    /// as its value is not read; [`get`](Kv::get) refuses one the store did
+    /// not write, as [`Foreign`](lunarlight_store::FailedKind::Foreign).
     async fn keys(&self, prefix: &[String]) -> Result<Vec<Vec<String>>, StoreError> {
-        let listed = self.listed(prefix).await?;
-        Ok(listed.into_iter().map(|listed| listed.key).collect())
+        let standing = self.standing(prefix).await?;
+        let written = standing.files.into_iter().map(|listed| listed.key);
+        Ok(written.chain(standing.others).collect())
     }
 }
 

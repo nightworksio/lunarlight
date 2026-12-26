@@ -1,0 +1,16 @@
+{
+  "component": "browser",
+  "case": "bidi/command/with-params",
+  "input": {
+    "id": 3,
+    "method": "browsingContext.create",
+    "params": {
+      "type": "tab"
+    }
+  },
+  "expect": {
+    "ok": {
+      "frame": "{\"id\":3,\"method\":\"browsingContext.create\",\"params\":{\"type\":\"tab\"}}"
+    }
+  }
+}

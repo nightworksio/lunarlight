@@ -1,0 +1,12 @@
+{
+  "component": "codegen",
+  "case": "property/hidden-joiner",
+  "input": {
+    "name": "a\u200db"
+  },
+  "expect": {
+    "ok": {
+      "property": "\"a\\u200db\""
+    }
+  }
+}

@@ -1,0 +1,14 @@
+{
+  "component": "aws",
+  "case": "s3/answer/list-cut-short-in-its-contents",
+  "input": {
+    "s3_answer": {
+      "operation": "list",
+      "status": 200,
+      "body": "<?xml version=\"1.0\" encoding=\"UTF-8\"?>\n<ListBucketResult xmlns=\"http://s3.amazonaws.com/doc/2006-03-01/\"><Name>notes</Name><Prefix>state/</Prefix><KeyCount>2</KeyCount><MaxKeys>1000</MaxKeys><Delimiter>%2F</Delimiter><EncodingType>url</EncodingType><IsTruncated>false</IsTruncated><Contents><Key>state/a</Key><LastModified>2026-12-14T12:00:00.000Z</LastModified><ETag>&quot;9a0364b9e99bb480dd25e1f0284c8555&quot;</ETag><Size>4</Size><StorageClass>STANDARD</StorageClass></Contents><Contents><Key>state/b</Key><LastModified>2026-12-14T12:00:00.000Z</LastModified><ETag>&quot;9a0364b9e99bb480dd25e1f0284c8555&quot;</ETag><Size>4</Size><StorageClass>STANDARD</StorageClass></ListBucketResult>"
+    }
+  },
+  "expect": {
+    "error": "bad_listing"
+  }
+}

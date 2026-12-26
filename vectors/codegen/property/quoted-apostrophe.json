@@ -1,0 +1,12 @@
+{
+  "component": "codegen",
+  "case": "property/quoted-apostrophe",
+  "input": {
+    "name": "it's"
+  },
+  "expect": {
+    "ok": {
+      "property": "\"it's\""
+    }
+  }
+}

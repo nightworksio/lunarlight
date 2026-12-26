@@ -6,7 +6,15 @@ import { describe, expect, test } from 'vitest';
 
 import type { Fields } from '../../tools/vectors.ts';
 import { kinds } from '../src/generate/open.ts';
-import { type Body, type Item, keyed, Members, Plan, type Planned } from '../src/generate/plan.ts';
+import {
+    type Body,
+    type Fields as Struct,
+    type Item,
+    keyed,
+    Members,
+    Plan,
+    type Planned,
+} from '../src/generate/plan.ts';
 import { warned } from '../src/generate/rust.ts';
 import { typescriptFiles } from '../src/generate/typescript.ts';
 import {
@@ -524,6 +532,29 @@ test('typescript writes an alias that names itself bare as unknown', () => {
         JSON.stringify({ $defs: { Tree: { type: 'array', items: { $ref: '#/$defs/Tree' } } } }),
     );
     expect(find(tree, 'tree.ts').endsWith('export type Tree = Tree[];\n')).toBe(true);
+});
+
+test('typescript writes a struct of no field as its index, or as nothing', () => {
+    // A schema's object of a typed rest alone is a map before it is a model, so the plan is built
+    // here.
+    const struct = (name: string, rest: Struct['rest']): Item => ({
+        name,
+        stem: name.toLowerCase(),
+        doc: undefined,
+        body: { kind: 'struct', fields: { fields: [], rest } },
+    });
+    const typescript = typescriptFiles(
+        new Plan([
+            struct('Bag', { kind: 'typed', name: 'rest', type: { kind: 'string' } }),
+            struct('Closed', { kind: 'closed' }),
+            struct('Open', { kind: 'open' }),
+        ]),
+    );
+    expect(find(typescript, 'bag.ts')).toContain(
+        'export interface Bag {\n  [key: string]: string;\n}\n',
+    );
+    expect(find(typescript, 'closed.ts')).toContain('export interface Closed {}\n');
+    expect(find(typescript, 'open.ts')).toContain('export interface Open {}\n');
 });
 
 test('null, a false constant, a word written twice and a list of a union are written in each language', () => {

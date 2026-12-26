@@ -27,9 +27,9 @@ fn a_quote_or_a_bracket_in_a_comment_of_the_arguments_is_no_php() {
         "/*/ ' */",
         "// a / * ' ? >\n",
     ] {
-        let source = format!("@props(['name', {comment} 'size' => f()])\n<b>{{{{ g() }}}}</b>");
+        let source = format!("@props(['name', {comment} 'size' => f()])\nx {{{{ g() }}}} y");
         assert_eq!(names(&source), ["props", "f", "g"], "{source}");
-        assert_eq!(shown(&source), ["\n<b>", "</b>"], "{source}");
+        assert_eq!(shown(&source), ["\nx ", " y"], "{source}");
         let other = format!("@own('a' {comment}, f()) x");
         assert_eq!(names(&other), ["own", "f"], "{other}");
         assert_eq!(shown(&other), [" x"], "{other}");

@@ -1,0 +1,10 @@
+{
+  "component": "mcp",
+  "case": "http/begins/initialize",
+  "input": {
+    "body": "{\"jsonrpc\":\"2.0\",\"id\":0,\"method\":\"initialize\",\"params\":{}}"
+  },
+  "expect": {
+    "ok": true
+  }
+}

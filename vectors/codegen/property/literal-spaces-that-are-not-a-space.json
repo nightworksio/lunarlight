@@ -1,0 +1,12 @@
+{
+  "component": "codegen",
+  "case": "property/literal-spaces-that-are-not-a-space",
+  "input": {
+    "name": "\u00a0\u3000 "
+  },
+  "expect": {
+    "ok": {
+      "property": "\"\\xa0\\u3000 \""
+    }
+  }
+}
