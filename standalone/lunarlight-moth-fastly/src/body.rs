@@ -1,10 +1,15 @@
 //! How much of a request's body is read before the application is handed
-//! the request.
+//! the request, one its handler reads piece by piece, and one it writes so.
 
-use std::io::{self, ErrorKind, Read};
+use std::io::{self, ErrorKind, Read, Write};
+use std::task::{Context, Poll};
 
 use http::HeaderMap;
-use lunarlight_moth::Taken;
+use lunarlight_clock::SystemClock;
+use lunarlight_moth::{BodySource, Pieces, PolledTimer, Taken, Unread};
+use lunarlight_port::poll_once;
+
+use crate::received::Waiting;
 
 /// The most of a body read at once, onto the stack, before it is kept.
 const PART: usize = 8192;
@@ -34,15 +39,67 @@ pub(crate) fn read(
         // A read is held to what is wanted, so no byte past it is asked of
         // the client.
         let wanted = u64::try_from(wanted).unwrap_or(u64::MAX);
-        let size = match Read::take(&mut *body, wanted).read(&mut part) {
-            Ok(0) => break,
-            Ok(size) => size,
-            Err(error) if error.kind() == ErrorKind::Interrupted => continue,
-            Err(error) => return Err(error),
-        };
+        let size = part_of(&mut Read::take(&mut *body, wanted), &mut part)?;
+        if size == 0 {
+            break;
+        }
         taken.took(part.get(..size).unwrap_or_default());
     }
     Ok(taken.into_body())
+}
+
+/// Reads what there is of `body` into `part`, and answers how much that is:
+/// nothing once it ended. A read that was interrupted is asked again.
+fn part_of(body: &mut dyn Read, part: &mut [u8]) -> io::Result<usize> {
+    loop {
+        match body.read(part) {
+            Err(error) if error.kind() == ErrorKind::Interrupted => {}
+            read => return read,
+        }
+    }
+}
+
+/// A request's body, read as its handler asks: a read waits in the host until
+/// there is some of it.
+pub(crate) struct Asked(pub(crate) Waiting);
+
+impl BodySource for Asked {
+    fn poll_piece(&mut self, _: &mut Context<'_>) -> Poll<Option<Result<Vec<u8>, Unread>>> {
+        let mut part = vec![0_u8; PART];
+        Poll::Ready(match part_of(&mut self.0, &mut part) {
+            Ok(0) => None,
+            Ok(size) => {
+                part.truncate(size);
+                Some(Ok(part))
+            }
+            Err(_) => Some(Err(Unread::Broken)),
+        })
+    }
+}
+
+/// Writes `pieces` to `client`, each as its handler writes it, and answers
+/// whether they ended whole: where they did not, or the client went, the host
+/// is to break the answer off.
+///
+/// The next piece is polled for once, as an answer is: what waits then waits
+/// for nothing that will come.
+pub(crate) fn wrote(pieces: Pieces, client: &mut dyn Write) -> bool {
+    let mut writing = pieces.writing(PolledTimer(SystemClock));
+    loop {
+        match poll_once(writing.piece()) {
+            Poll::Ready(Some(Ok(piece))) => {
+                if client
+                    .write_all(&piece)
+                    .and_then(|()| client.flush())
+                    .is_err()
+                {
+                    return false;
+                }
+            }
+            Poll::Ready(None) => return true,
+            Poll::Ready(Some(Err(_))) | Poll::Pending => return false,
+        }
+    }
 }
 
 #[cfg(test)]

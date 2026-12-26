@@ -2,10 +2,13 @@
 //! file compiles only for a Compute service, and is proved by the example
 //! service, which tests/viceroy.mjs serves in Viceroy.
 
+use fastly::http::FramingHeadersMode;
+use http::header::CONTENT_LENGTH;
 use lunarlight_moth::{App, note_panics};
 use lunarlight_port::poll_once;
 use lunarlight_rand::SystemRandom;
 
+use crate::body::wrote;
 use crate::received::Received;
 use crate::served::respond;
 
@@ -17,7 +20,9 @@ use crate::served::respond;
 /// application built: a build opens its stores, and so calls the host.
 /// The application is started next, each request's id is drawn from
 /// [`SystemRandom`], and the request is read as far as the application
-/// reads one. An application that could not be built, that did not start,
+/// reads one, or as its handler asks where it takes a body piece by piece. An
+/// answer written so is streamed, and abandoned where it broke off. An
+/// application that could not be built, that did not start,
 /// or that waited, and a request whose URL is no URI, are answered by the
 /// host, each with a line on the standard error that says why, through a
 /// redactor, as the crate's documentation lists. A request whose body broke
@@ -47,20 +52,41 @@ where
         client: request.get_client_ip_addr(),
         body: Box::new(body),
     };
-    let (response, after, line) = match respond(made, SystemRandom, received) {
-        Ok(answered) => (answered.response, answered.after, answered.line),
-        Err(unanswered) => (unanswered.unserved.response(), None, Some(*unanswered.line)),
+    let mut answered = match respond(made, SystemRandom, received) {
+        Ok(answered) => answered,
+        Err(unanswered) => {
+            unanswered.line.write_to(std::io::stderr());
+            let response = unanswered.unserved.response();
+            fastly::Response::from(response.map(fastly::Body::from)).send_to_client();
+            return;
+        }
     };
-    if let Some(line) = line {
+    if let Some(line) = &answered.line {
         line.write_to(std::io::stderr());
     }
-    fastly::Response::from(response.map(fastly::Body::from)).send_to_client();
+    let response = std::mem::take(&mut answered.response);
+    let mut response = fastly::Response::from(response.map(fastly::Body::from));
+    if let Some(pieces) = answered.pieces.take() {
+        if response.contains_header(CONTENT_LENGTH) {
+            // Fastly drops the length of an answer it streams, and sends it in
+            // chunks, unless it is told to keep what the headers say.
+            response.set_framing_headers_mode(FramingHeadersMode::ManuallyFromHeaders);
+        }
+        let mut client = response.stream_to_client();
+        if wrote(pieces, &mut client) {
+            // Nothing is left to do for a client that went at the very end.
+            client.finish().ok();
+        }
+        // Let go of unfinished, the answer is one that broke off.
+    } else {
+        response.send_to_client();
+    }
     // The answer is sent, and the run ends once this returns, so the work
     // no request waits for is done now, polled once as the answer was.
     // Work that waits for what never comes is cut as it is dropped, and
     // what it was sending is counted by what sends it: a tracer counts the
     // spans of a send it cut as failed.
-    if let Some(work) = after {
+    if let Some(work) = answered.after() {
         let _ = poll_once(work);
     }
 }

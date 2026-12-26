@@ -22,7 +22,8 @@ mod service {
         let limiter = Limiter::new(kv()?, SystemClock, vec!["limits".to_owned()]);
         let receipts = vec!["receipts".to_owned()];
         let once = Once::new(kv()?, SystemClock, SystemRandom, receipts);
-        Ok(conformance::application(limiter, once)?)
+        let app = conformance::application(limiter, once)?;
+        Ok(conformance::streaming(app)?)
     }
 
     /// Answers the request this run was started for.

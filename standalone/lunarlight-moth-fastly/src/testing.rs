@@ -24,7 +24,7 @@ pub(crate) fn received<'h>(
     method: &'h Method,
     url: &'h str,
     headers: &'h [(HeaderName, HeaderValue)],
-    body: impl Read + 'h,
+    body: impl Read + Send + 'static,
 ) -> Received<'h, Pairs<'h>> {
     Received {
         method,

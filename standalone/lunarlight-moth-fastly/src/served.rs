@@ -6,11 +6,14 @@ use std::task::Poll;
 
 use http::{HeaderName, HeaderValue, Request};
 use lunarlight_clock::SystemClock;
-use lunarlight_moth::{App, Level, Line, Response, Runs, Then, host_line};
+use lunarlight_moth::{
+    App, Connection, Level, Line, Pieces, PolledTimer, Response, Runs, Then, Unread, host_line,
+};
 use lunarlight_port::{Boxed, poll_once};
 use lunarlight_rand::Random;
 use lunarlight_redact::Redactor;
 
+use crate::body;
 use crate::received::Received;
 use crate::unserved::Unserved;
 
@@ -45,28 +48,37 @@ impl Unanswered {
     }
 }
 
-/// What the application answered, and the work it does once it has
-/// answered, which the host does after the answer is sent.
-pub(crate) struct Answered {
+/// What the application answered, and the application itself, whose work after
+/// an answer the host does once it is sent.
+pub(crate) struct Answered<C> {
     /// The answer.
     pub(crate) response: Response,
-    /// The work, as all that is held: a run of a Compute service ends with
-    /// its request, so nothing is kept for the next.
-    pub(crate) after: Option<Boxed<'static, ()>>,
+    /// The rest of the answer, where its handler writes it piece by piece.
+    pub(crate) pieces: Option<Pieces>,
+    /// The application, which is asked for its work once the answer is sent.
+    app: App<C>,
     /// The line the host writes on the standard error, where the request's
     /// body broke off and the answer is the application's refusal of it.
     pub(crate) line: Option<Line>,
 }
 
-/// The answer, whether there is work after it, which is a future, and the
-/// host's line.
-impl fmt::Debug for Answered {
+impl<C: Send + Sync + 'static> Answered<C> {
+    /// The work the application does once it has answered, all that is held: a
+    /// run of a Compute service ends with its request, so nothing is kept for
+    /// the next.
+    pub(crate) fn after(&self) -> Option<Boxed<'static, ()>> {
+        self.app.afterwards(Then::Stops)
+    }
+}
+
+/// The answer, whether more of it is written, and the host's line.
+impl<C> fmt::Debug for Answered<C> {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
         f.debug_struct("Answered")
             .field("response", &self.response)
-            .field("after", &self.after.is_some())
+            .field("pieces", &self.pieces)
             .field("line", &self.line)
-            .finish()
+            .finish_non_exhaustive()
     }
 }
 
@@ -80,9 +92,9 @@ fn said(why: impl fmt::Display) -> String {
 ///
 /// Its start is awaited before the request is read, so a request is never
 /// read for an application that will not answer it; then the request is
-/// read as far as the application reads one, and answered; one whose body
-/// broke off is the application's to refuse, with a line of the host's
-/// beside the answer. The start and the answer are each polled once: a
+/// read as far as the application reads one, or handed over unread where its
+/// handler takes it piece by piece, and answered; one whose body broke off is
+/// the application's to refuse, with a line of the host's beside the answer. The start and the answer are each polled once: a
 /// Compute service has no executor, and whatever its host is asked has
 /// answered by the time the call returns, so what is not done then waits
 /// for nothing that will come.
@@ -101,7 +113,7 @@ pub(crate) fn respond<'h, C, E, H>(
     built: Result<App<C>, E>,
     random: impl Random + Send + 'static,
     received: Received<'h, H>,
-) -> Result<Answered, Unanswered>
+) -> Result<Answered<C>, Unanswered>
 where
     C: Send + Sync + 'static,
     H: IntoIterator<Item = (&'h HeaderName, &'h HeaderValue)>,
@@ -110,30 +122,40 @@ where
         .map_err(|_| Unanswered::shipped(Unserved::Unbuilt))?
         .random(random)
         .clock(SystemClock);
-    let app = match poll_once(app.start(Runs::nothing().afterwards())) {
+    let app = match poll_once(app.start(Runs::nothing().afterwards().streams())) {
         Poll::Ready(Ok(app)) => app,
         Poll::Ready(Err(failed)) => return Err(Unanswered::shipped(Unserved::Unstarted(failed))),
         Poll::Pending => return Err(Unanswered::shipped(Unserved::StartWaiting)),
     };
     app.note_panics(|line| line.write_to(std::io::stderr()));
-    let (head, body) = match received.request(app.most_body()) {
+    let (head, mut body) = match received.request() {
         Ok(request) => request.into_parts(),
         Err(unserved) => return Err(Unanswered::of(&app, unserved)),
     };
-    let line = body.is_err().then(|| {
-        let line = said("the request's body broke off before it was read");
-        app.host_line(Level::Error, &line)
-    });
-    let answering = match body {
-        Ok(body) => poll_once(app.answer(Request::from_parts(head, body))),
-        Err(unread) => poll_once(app.answer_unread(Request::from_parts(head, ()), unread)),
+    let mut line = None;
+    let answering = if app.reads_pieces(&head) {
+        let request = Request::from_parts(head, body::Asked(body));
+        poll_once(app.answer_pieces(request, PolledTimer(SystemClock), None))
+    } else if let Ok(body) = body::read(body.as_mut(), &head.headers, app.most_body()) {
+        poll_once(app.answer(Request::from_parts(head, body)))
+    } else {
+        let broke = said("the request's body broke off before it was read");
+        line = Some(app.host_line(Level::Error, &broke));
+        poll_once(app.answer_unread(Request::from_parts(head, ()), Unread::Broken))
     };
     match answering {
-        Poll::Ready(response) => Ok(Answered {
-            response,
-            after: app.afterwards(Then::Stops),
-            line,
-        }),
+        Poll::Ready(mut response) => {
+            let pieces = match Connection::taken(&mut response) {
+                Some(Connection::Body(pieces)) => Some(pieces),
+                _ => None,
+            };
+            Ok(Answered {
+                response,
+                pieces,
+                app,
+                line,
+            })
+        }
         Poll::Pending => Err(Unanswered::of(&app, Unserved::AnswerWaiting)),
     }
 }

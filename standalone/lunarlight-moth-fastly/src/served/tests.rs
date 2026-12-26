@@ -6,7 +6,7 @@ use std::sync::atomic::{AtomicBool, Ordering};
 
 use http::Method;
 use http::header::{CONTENT_LENGTH, CONTENT_TYPE};
-use lunarlight_moth::{After, Body, Feature, Limits, RouteError};
+use lunarlight_moth::{After, AnswerStream, Body, Feature, Limits, RouteError, conformance};
 use lunarlight_rand::SystemRandom;
 
 use super::*;
@@ -14,16 +14,6 @@ use crate::testing::{Broken, received};
 
 /// The body of a request that has none.
 const NONE: &[u8] = b"";
-
-/// What the tests' application holds: whether its start has run.
-struct Context {
-    started: Arc<AtomicBool>,
-}
-
-/// Whether the application had started when it was asked.
-async fn has_started(context: Arc<Context>) -> String {
-    context.started.load(Ordering::SeqCst).to_string()
-}
 
 /// The body it was handed.
 async fn echo(Body(body): Body) -> Vec<u8> {
@@ -36,18 +26,22 @@ async fn waits() -> &'static str {
 }
 
 /// The tests' application, which reads at most four bytes of a body, and
-/// marks its context started as it starts.
-fn app() -> Result<App<Context>, RouteError> {
+/// says at `/started` whether it had started when it was asked. Every one here
+/// holds nothing, so a request is served through one instantiation of the
+/// host's code, which is measured whole.
+fn app() -> Result<App<()>, RouteError> {
     let started = Arc::new(AtomicBool::new(false));
     let marked = Arc::clone(&started);
     let mark = async move {
         marked.store(true, Ordering::SeqCst);
         Ok::<(), Infallible>(())
     };
-    App::new(Context { started })
+    App::new(())
         .limits(Limits::new().body(4))
         .starting("mark", mark)
-        .get("/started", has_started)?
+        .get("/started", move || {
+            future::ready(started.load(Ordering::SeqCst).to_string())
+        })?
         .post("/echo", echo)?
         .get("/waits", waits)
 }
@@ -59,7 +53,7 @@ fn answered<C: Send + Sync + 'static>(
     method: &Method,
     path: &str,
     headers: &[(HeaderName, HeaderValue)],
-    body: impl Read,
+    body: impl Read + Send + 'static,
 ) -> Result<Response, Unanswered> {
     let url = format!("https://notes.example{path}");
     respond(built, SystemRandom, received(method, &url, headers, body))
@@ -68,7 +62,7 @@ fn answered<C: Send + Sync + 'static>(
 
 /// What the tests' application answers `method` to `path` with, with no
 /// header and `body`.
-fn answer(method: &Method, path: &str, body: impl Read) -> Response {
+fn answer(method: &Method, path: &str, body: impl Read + Send + 'static) -> Response {
     answered(app(), method, path, &[], body).unwrap()
 }
 
@@ -152,7 +146,7 @@ fn a_handler_that_panics_is_answered_and_its_line_written() {
 
 #[test]
 fn an_application_that_was_not_built_answers_nothing() {
-    let built = Err::<App<Context>, _>("the store could not be opened");
+    let built = Err::<App<()>, _>("the store could not be opened");
     let received = received(&Method::GET, "https://notes.example/started", &[], Broken);
     let unanswered = respond(built, SystemRandom, received).unwrap_err();
     assert!(
@@ -246,13 +240,13 @@ fn a_body_that_breaks_off_is_refused_by_the_application_with_a_line_of_the_host_
     let headers = answered.response.headers();
     assert_eq!(headers[CONTENT_TYPE], "application/problem+json");
     assert!(headers.contains_key("x-request-id"));
-    let line = answered.line.unwrap();
+    let line = answered.line.as_ref().unwrap();
     assert_eq!(line.level(), Level::Error);
     assert_eq!(
         line.text(),
         "lunarlight-moth-fastly: the request's body broke off before it was read"
     );
-    assert!(poll_once(answered.after.unwrap()).is_ready());
+    assert!(poll_once(answered.after().unwrap()).is_ready());
     assert!(done.load(Ordering::SeqCst));
 }
 
@@ -285,28 +279,59 @@ fn an_answer_comes_with_the_work_the_application_does_once_it_has_answered() {
     let url = "https://notes.example/started";
     let answered = respond(built, SystemRandom, received(&Method::GET, url, &[], NONE)).unwrap();
     assert_eq!(answered.response.status(), 200);
-    assert!(poll_once(answered.after.unwrap()).is_ready());
+    assert!(poll_once(answered.after().unwrap()).is_ready());
     assert!(done.load(Ordering::SeqCst));
     let alone = respond(app(), SystemRandom, received(&Method::GET, url, &[], NONE)).unwrap();
-    assert!(alone.after.is_none());
+    assert!(alone.after().is_none());
     assert!(alone.line.is_none());
 }
 
 #[test]
-fn an_answer_shows_its_response_and_whether_work_comes_after_it() {
+fn an_answer_shows_its_response_and_whether_more_of_it_is_written() {
     let url = "https://notes.example/started";
-    let built = app().map(|app| app.after(Done(Arc::new(AtomicBool::new(false)))));
-    let answered = respond(built, SystemRandom, received(&Method::GET, url, &[], NONE)).unwrap();
-    let shown = format!("{answered:?}");
+    let answered = respond(app(), SystemRandom, received(&Method::GET, url, &[], NONE)).unwrap();
     let response = format!("{:?}", answered.response);
     assert_eq!(
-        shown,
-        format!("Answered {{ response: {response}, after: true, line: None }}")
+        format!("{answered:?}"),
+        format!("Answered {{ response: {response}, pieces: None, line: None, .. }}")
     );
-    let alone = respond(app(), SystemRandom, received(&Method::GET, url, &[], NONE)).unwrap();
-    let response = format!("{:?}", alone.response);
-    assert_eq!(
-        format!("{alone:?}"),
-        format!("Answered {{ response: {response}, after: false, line: None }}")
-    );
+}
+
+/// How many bytes `body` has, as the route every host is held to reads it
+/// piece by piece and answers it.
+fn measuring(body: impl Read + Send + 'static) -> Answered<()> {
+    let built = conformance::streaming(App::new(()));
+    let url = "https://notes.example/measured";
+    let sent = received(&Method::POST, url, &[], body);
+    respond(built, SystemRandom, sent).unwrap()
+}
+
+#[test]
+fn a_body_its_handler_takes_piece_by_piece_is_read_as_it_asks() {
+    let answered = measuring(io::repeat(7).take(20_000));
+    assert_eq!(answered.response.body(), b"20000 bytes");
+    let broken = measuring(Broken);
+    assert_eq!(broken.response.status(), 400);
+    // Its handler was told, so the host has nothing to say.
+    assert!(broken.line.is_none());
+}
+
+#[test]
+fn an_answer_its_handler_writes_piece_by_piece_is_handed_over_to_be_written() {
+    async fn numbers(answer: AnswerStream) -> Pieces {
+        answer.produced(1, |mut writer| async move {
+            for number in ["one", "two", "three"] {
+                writer.send(number).await?;
+            }
+            writer.end()
+        })
+    }
+    let built = App::new(()).get("/numbers", numbers);
+    let url = "https://notes.example/numbers";
+    let sent = received(&Method::GET, url, &[], NONE);
+    let mut answered = respond(built, SystemRandom, sent).unwrap();
+    assert_eq!(answered.response.body(), b"");
+    let mut client = Vec::new();
+    assert!(body::wrote(answered.pieces.take().unwrap(), &mut client));
+    assert_eq!(client, b"onetwothree");
 }

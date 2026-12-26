@@ -1,5 +1,6 @@
 use http::HeaderValue;
 use http::header::CONTENT_LENGTH;
+use lunarlight_moth::{AnswerStream, App, Connection};
 
 use super::*;
 use crate::testing::Broken;
@@ -168,4 +169,72 @@ fn a_read_that_was_interrupted_is_asked_again() {
         let error = read(&mut body, &none, most).unwrap_err();
         assert_eq!(error.kind(), io::ErrorKind::ConnectionReset);
     }
+}
+
+/// The next piece of `asked`, which waits for nothing.
+fn next(asked: &mut Asked) -> Option<Result<Vec<u8>, Unread>> {
+    let mut context = Context::from_waker(std::task::Waker::noop());
+    match asked.poll_piece(&mut context) {
+        Poll::Ready(piece) => piece,
+        Poll::Pending => panic!("a read waits in the host"),
+    }
+}
+
+#[test]
+fn a_body_is_read_a_part_at_a_time_as_it_is_asked_for() {
+    let mut asked = Asked(Box::new(std::io::repeat(7).take(8195)));
+    assert_eq!(next(&mut asked), Some(Ok(vec![7; PART])));
+    assert_eq!(next(&mut asked), Some(Ok(vec![7; 3])));
+    assert_eq!(next(&mut asked), None);
+    let mut broken = Asked(Box::new(Broken));
+    assert_eq!(next(&mut broken), Some(Err(Unread::Broken)));
+    let interrupted = Failing::new(io::ErrorKind::Interrupted, b"abc");
+    let mut interrupted = Asked(Box::new(interrupted));
+    assert_eq!(next(&mut interrupted), Some(Ok(b"abc".to_vec())));
+    assert_eq!(next(&mut interrupted), None);
+}
+
+/// The body a handler writes, which `ends` it or lets it break off.
+fn written(ends: bool) -> Pieces {
+    let handler = move |answer: AnswerStream| async move {
+        answer.produced(1, move |mut writer| async move {
+            for piece in ["ab", "cd"] {
+                writer.send(piece).await?;
+            }
+            if ends { writer.end() } else { Ok(()) }
+        })
+    };
+    let app = App::new(()).get("/", handler).unwrap();
+    let request = http::Request::get("/").body(Vec::new()).unwrap();
+    let Poll::Ready(mut response) = poll_once(app.answer(request)) else {
+        panic!("the handler answers at once");
+    };
+    match Connection::taken(&mut response) {
+        Some(Connection::Body(pieces)) => pieces,
+        other => panic!("a body written piece by piece, and not {other:?}"),
+    }
+}
+
+/// A client that went.
+struct Gone;
+
+impl Write for Gone {
+    fn write(&mut self, _: &[u8]) -> io::Result<usize> {
+        Err(io::Error::from(ErrorKind::BrokenPipe))
+    }
+
+    fn flush(&mut self) -> io::Result<()> {
+        Ok(())
+    }
+}
+
+#[test]
+fn an_answer_is_written_whole_or_said_to_have_broken_off() {
+    let mut client = Vec::new();
+    assert!(wrote(written(true), &mut client));
+    assert_eq!(client, b"abcd");
+    let mut client = Vec::new();
+    assert!(!wrote(written(false), &mut client));
+    assert_eq!(client, b"abcd");
+    assert!(!wrote(written(true), &mut Gone));
 }

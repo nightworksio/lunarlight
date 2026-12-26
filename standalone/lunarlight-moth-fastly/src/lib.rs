@@ -111,6 +111,12 @@
 //! `413` as it refuses every body too long. An application without a limit
 //! is handed the whole body.
 //!
+//! A body its handler takes as a `BodyStream` is read as the handler asks,
+//! and an answer of an `AnswerStream` is streamed to the client as it is
+//! written, and abandoned where it broke off. One that says its length is sent
+//! with that `Content-Length`, and not in chunks. There is no timer here, so
+//! the time of either is read from the clock at each piece.
+//!
 //! # Waiting
 //!
 //! A Compute service has no executor, and needs none: Fastly answers each
