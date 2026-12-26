@@ -244,6 +244,11 @@ a `filename*` as RFC 8187 encodes it beside a `filename` of ASCII. It
 says its version by an `ETag`, strong or weak, and a `Last-Modified`.
 One that cannot be made is refused as `file` (500).
 
+`File::written` is a `File` of a length whose bytes are written as they are
+sent, through an `AnswerStream`, so none is held whole. It is handed the first
+byte asked for, and an answer it does not end whole breaks off. One longer than
+`Limits::writing`, or a part that is, is refused as `file` before its head.
+
 A handler that takes `FileAsked` answers what a `GET` or a `HEAD` asks
 of a file, in the order RFC 9110, section 13.2.2 gives:
 

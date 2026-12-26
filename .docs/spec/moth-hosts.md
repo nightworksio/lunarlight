@@ -97,7 +97,7 @@ and Fastly.
 
 ## Where files are kept
 
-| Host | `Files` and `StagedFiles` | A link to one file |
+| Host | `Files`, `StagedFiles` and `OpenedFiles` | A link to one file |
 |---|---|---|
 | A native process | `Host::files`, a directory of the machine | `GrantedLinks`, which `moth-files` serves |
 | Cloudflare Workers | `Env::r2`, an R2 bucket | `R2Links`, or `GrantedLinks` where an upload is held to a size |

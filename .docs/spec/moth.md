@@ -660,6 +660,10 @@ prefix. A bucket checks its own links; this is for files that have no server.
   `application/octet-stream` unless the application says otherwise, an
   attachment, with `nosniff`, a policy of `default-src 'none'; sandbox`, and
   `private, no-store`.
+- **A download is streamed**, a piece read from the files as the client takes
+  the one before, all of the version its `ETag` names. A file changed meanwhile
+  breaks the answer off. It answers a `Range` and a request's conditions, and
+  says no `Last-Modified`, as two versions may be of one second.
 - **A path is a stranger's text**, read as a `Below` every platform takes. One
   that is none, encoded or not, is `404`.
 

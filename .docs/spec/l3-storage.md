@@ -614,7 +614,18 @@ A value kept for a time over any `Kv`, worked out once however many ask.
   of which is held: S3 and R2. A file no longer than a part is put whole.
 - R2's binding names no unfinished upload, so a sweep there is `Unsupported`:
   R2 lets go of each itself, in seven days.
-- `files-forge` implements no `StagedFiles`: a branch takes a file whole.
+- One is read a piece at a time through `OpenedFiles`, a port of its own:
+  `open` answers an `Opened` for a path, whose `version` says its length, its
+  strong entity tag and when it was changed, and whose `read` answers bytes
+  from wherever it is asked.
+- Every piece is of the version that was opened, or the read is refused as
+  `Changed`. `files-std` holds the file open, so one moved in its place is not
+  seen, and looks at its time and its length after each piece for one written
+  over where it stands.
+- `ObjectFiles` opens over any store that is `RangedObjects` too, which answers
+  a range of the object with a tag: S3 by an `If-Match`, held to the answer's
+  own `ETag` as well, and R2 by `onlyIf`. Both are asked for 1 MiB at once.
+- `files-forge` implements neither: a branch takes a file, and gives it, whole.
 - `files-forge` is `Files` over one branch of a repository on GitHub,
   GitLab or Forgejo, through `forge`'s flows and any `Http`. Every call
   reads the branch's head and then everything else at that commit.

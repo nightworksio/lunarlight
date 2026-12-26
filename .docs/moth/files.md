@@ -83,11 +83,19 @@ let png = |path: &Below| {
     let (_, kind) = path.name().rsplit_once('.')?;
     (kind == "png").then_some("image/png")
 };
-served.kept(Kept::SHARED).most_read(3).media(png)
+served.kept(Kept::SHARED).media(png)
 ```
 
-A file is held in memory while it is sent, 64 MiB at most unless you say
-`most_read`.
+It is read from its storage as the client takes it, so none is held whole. One
+longer than [`Limits::writing`](large-bodies.md#the-bounds), 64 MiB unless you
+raise it, is refused; a client reads it a part at a time with a `Range`.
+
+- The answer has an `ETag`, and answers `Range`, `If-Range`, `If-None-Match`
+  and `If-Match`. A client whose download broke off asks for the rest with the
+  tag it has.
+- A file that changes while it is sent breaks the answer off. Bytes of two
+  versions are never joined. On a disk a file replaced by a write is read to
+  its end as it was.
 
 ## Where it runs
 

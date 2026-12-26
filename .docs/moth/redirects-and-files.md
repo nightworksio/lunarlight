@@ -122,6 +122,33 @@ what a `GET` or a `HEAD` asks of them, the first of these that holds:
 
 `kept` says how long the file is kept, and by whom.
 
+### A file too large to be held
+
+`File::new` holds the bytes. `File::written` is handed how long the file is, and
+a function that writes it as it is sent:
+
+<!-- from: crates/lunarlight-moth/src/file/written.rs -->
+
+```rust
+async fn zeros(answer: AnswerStream, asked: FileAsked) -> File<Written> {
+    let file = File::written(answer, 1 << 20, |_, mut writer| async move {
+        while let Some(left @ 1..) = writer.left() {
+            writer.send(vec![0; usize::try_from(left).unwrap_or(4096).min(4096)]).await?;
+        }
+        writer.end()
+    });
+    file.asked(asked)
+}
+```
+
+The function is handed the first byte that was asked for, and
+`PieceWriter::left` says how many are still to write. Everything above holds for
+it alike, a range among it.
+
+- A file, or a part, longer than [`Limits::writing`](large-bodies.md#the-bounds)
+  is refused before its head is sent. A client reads it a part at a time.
+- A function that ends before it wrote them all breaks the answer off.
+
 ### Any other answer
 
 `Cached` does the same for whatever a handler answers. Here the tag is
