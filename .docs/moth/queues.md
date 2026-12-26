@@ -129,9 +129,7 @@ makes a message with an id, and `after` holds it back:
 
 ```rust
 let id = MessageId::new(&word).map_err(|_| StatusCode::BAD_REQUEST)?;
-let queue = QueueName::new("work").map_err(|_| StatusCode::INTERNAL_SERVER_ERROR)?;
-let words = words().map_err(|_| StatusCode::INTERNAL_SERVER_ERROR)?;
-let queue = Queue::new(queue, words);
+let queue = work().map_err(|_| StatusCode::INTERNAL_SERVER_ERROR)?;
 let outgoing = queue.outgoing(id, &Word(word.clone()));
 ```
 
@@ -151,6 +149,42 @@ request that sent it, `trace` being the
 [`Trace`](../../crates/lunarlight-moth-otel/README.md) a handler takes. Its
 consumer reads it with `received.trace()`, and begins its span with that as
 the parent.
+
+## A message sent with its data
+
+An order that is saved and a message about it are kept together or not at
+all where the message is one more statement of the order's transaction.
+Where the queue is a table of the same database, on a native process and on
+Spin, `queue.statement` is that statement. On Cloudflare Workers an `Outbox`
+in D1 keeps the message, and a job sends it on to Workers Queues:
+
+<!-- from: crates/lunarlight-moth-workers/examples/moth_worker.rs -->
+
+```rust
+let sent = notes.outbox.statement(queue.name(), &word, &outgoing);
+let kept = Statement::change(
+    "INSERT INTO placed (word) VALUES (?1)",
+    vec![Value::Text(word)],
+);
+let both = notes.db.transaction(vec![kept, sent]).await;
+```
+
+<!-- from: crates/lunarlight-moth-workers/examples/moth_worker.rs -->
+
+```rust
+/// The job that sends the words of the outbox, a hundred at most.
+async fn relay(notes: Arc<Notes>, _: Fired) -> Result<(), StoreError> {
+    notes.outbox.run(&notes.queues, 10).await.map(drop)
+}
+```
+
+You list that job yourself, with `app.schedule`. Messages about one thing,
+which the second argument names, are sent in the order they were written.
+AWS Lambda takes an `Outbox` over a SQL database you bring; its own store
+has none.
+
+With [`lunarlight-sql`](sql.md), the statement is a `Bound` among those of
+`Database::together`, by `.into()`.
 
 ## At least once
 

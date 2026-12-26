@@ -23,7 +23,7 @@ rows are read back as a type you name:
 | `scalar::<T>(sql, params)` | the one value of the one row |
 | `rows_named`, `one_named`, `optional_named` | the same, each row read into a struct by its columns' names |
 | `change(sql, params)` | how many rows it changed |
-| `together(statements)` | several statements in one transaction |
+| `together(statements)` | several statements in one transaction, [a message](queues.md#a-message-sent-with-its-data) among them |
 
 <!-- from: crates/lunarlight-sql/tests/database.rs -->
 

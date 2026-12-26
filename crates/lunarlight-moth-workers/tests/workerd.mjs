@@ -1,7 +1,8 @@
 // Builds the example application into a Worker, with this crate's worker.js as
 // its main module, runs it inside workerd, and prints what failed of it, or
 // that it conforms: its requests, the files port over R2, its job fired by a
-// cron trigger, its queue's messages done, tried again and set aside, a
+// cron trigger, its queue's messages done, tried again, set aside and sent
+// from an outbox in D1, a
 // workflow whose steps Cloudflare's Workflows record, a stream of events and a
 // WebSocket held in the isolate, the same stream answered in its Durable
 // Object, the SQL of the object, and a room of sockets and streams the object
@@ -352,6 +353,28 @@ try {
       queued = await (await ask("/queued")).text();
     }
     check(`the messages are done, tried again and set aside, not ${JSON.stringify(queued)}`, queued === all);
+    // An outbox: a word kept in D1 with its message, in one transaction. The
+    // same word is refused and leaves no second message, and nothing is sent
+    // until a firing of the job that relays.
+    for (const [word, status] of [
+      ["placed", 202],
+      ["placed", 409],
+      ["paid", 202],
+    ]) {
+      answer = await ask(`/outbox/${word}`, { method: "POST" });
+      check(`the word ${word} is answered ${status}, not ${answer.status}`, answer.status === status);
+      await answer.arrayBuffer();
+    }
+    check("a message waits in the outbox until it is relayed", (await (await ask("/queued")).text()) === all);
+    const relayed = due + 300_000;
+    answer = await ask(`/cdn-cgi/handler/scheduled?cron=${encodeURIComponent("* * * * *")}&time=${relayed}`);
+    check("the firing that relays runs", (await answer.text()) === "ok");
+    const withPlaced = "again:2,dead:never,dead:unread,done:1,later:1,paid:1,placed:1";
+    for (let tries = 0; tries < 60 && queued !== withPlaced; tries += 1) {
+      await sleep(250);
+      queued = await (await ask("/queued")).text();
+    }
+    check(`each word kept is sent once, not ${JSON.stringify(queued)}`, queued === withPlaced);
     // What the glue asked of the queue, word by word: the delay each
     // message was sent with, and the options of the first retry of the one
     // its handler tried again.

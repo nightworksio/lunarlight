@@ -41,8 +41,8 @@ mod worker {
     };
     use lunarlight_moth_workflow::AppWorkflows;
     use lunarlight_queue::{
-        Consumer, Envelope, EventError, Failure, Message, MessageId, Queue, QueueName, Received,
-        Sender as _, Tries, UNREAD, Unfit,
+        Consumer, Envelope, EventError, Failure, Message, MessageId, Outbox, Queue, QueueName,
+        Received, Sender as _, Tries, UNREAD, Unfit,
     };
     use lunarlight_rand::{SystemRandom, Undrawn};
     use lunarlight_redact::Redactor;
@@ -62,8 +62,8 @@ mod worker {
     };
     use send_wrapper::SendWrapper;
 
-    /// What the handlers use: the D1 database, the queue it sends to, the
-    /// database of the Durable Object `kept`, the workflow of orders with
+    /// What the handlers use: the D1 database, the queue it sends to and the
+    /// outbox it sends from, the database of the Durable Object `kept`, the workflow of orders with
     /// the Workflow its instances run in, the files of an R2 bucket, and
     /// the sessions it begins, kept in D1; the counter of its requests to
     /// `/counted`, whose points are written to Analytics Engine; and how
@@ -73,6 +73,7 @@ mod worker {
         db: Arc<D1>,
         files: R2Files,
         queues: WorkersQueues,
+        outbox: Arc<Words>,
         kept: Reached,
         orders: Flow<String>,
         flows: WorkersWorkflows,
@@ -123,6 +124,19 @@ mod worker {
     fn words() -> Result<Envelope, EventError> {
         Envelope::new("https://words.example", "example.word.said")
     }
+
+    /// The queue of words, each tried three times.
+    fn work() -> Result<Queue<Word>, Box<dyn Error>> {
+        let tries = Tries {
+            attempts: 3,
+            ..Tries::STANDARD
+        };
+        Ok(Queue::new(QueueName::new("work")?, words()?).tries(tries))
+    }
+
+    /// The words an application writes in D1 with their data, and what
+    /// sends them to Workers Queues from there.
+    type Words = Outbox<Arc<D1>, SystemClock>;
 
     /// The texts of the first column of `answer`'s rows, joined by commas.
     fn joined(answer: Answer) -> String {
@@ -409,9 +423,7 @@ mod worker {
         Param(word): Param<Written>,
     ) -> Result<StatusCode, StatusCode> {
         let id = MessageId::new(&word).map_err(|_| StatusCode::BAD_REQUEST)?;
-        let queue = QueueName::new("work").map_err(|_| StatusCode::INTERNAL_SERVER_ERROR)?;
-        let words = words().map_err(|_| StatusCode::INTERNAL_SERVER_ERROR)?;
-        let queue = Queue::new(queue, words);
+        let queue = work().map_err(|_| StatusCode::INTERNAL_SERVER_ERROR)?;
         let outgoing = queue.outgoing(id, &Word(word.clone()));
         let outgoing = outgoing.map_err(|_| StatusCode::INTERNAL_SERVER_ERROR)?;
         // `later` is held back two seconds before it is first delivered.
@@ -426,6 +438,43 @@ mod worker {
             .await
             .map_err(|_| StatusCode::INTERNAL_SERVER_ERROR)?;
         Ok(StatusCode::ACCEPTED)
+    }
+
+    /// Keeps a word once, and its message with it: a word that is kept
+    /// already is answered `409`, and no message of it is written.
+    async fn place(
+        notes: Arc<Notes>,
+        Param(word): Param<Written>,
+    ) -> Result<StatusCode, StatusCode> {
+        let failed = StatusCode::INTERNAL_SERVER_ERROR;
+        let id = MessageId::new(&word).map_err(|_| StatusCode::BAD_REQUEST)?;
+        let queue = work().map_err(|_| failed)?;
+        let outgoing = queue.outgoing(id, &Word(word.clone()));
+        let outgoing = outgoing.map_err(|_| failed)?;
+        let sent = notes.outbox.statement(queue.name(), &word, &outgoing);
+        let kept = Statement::change(
+            "INSERT INTO placed (word) VALUES (?1)",
+            vec![Value::Text(word)],
+        );
+        let both = notes.db.transaction(vec![kept, sent]).await;
+        both.map_err(|_| StatusCode::CONFLICT)?;
+        Ok(StatusCode::ACCEPTED)
+    }
+
+    /// The job that sends the words of the outbox, a hundred at most.
+    async fn relay(notes: Arc<Notes>, _: Fired) -> Result<(), StoreError> {
+        notes.outbox.run(&notes.queues, 10).await.map(drop)
+    }
+
+    /// `app`, whose words are kept with their messages in `outbox`, laid out
+    /// as it starts, and sent from there every five minutes.
+    fn outboxed(app: App<Notes>, outbox: Arc<Words>) -> Result<App<Notes>, Box<dyn Error>> {
+        let every_five = Schedule::new(Cron::parse("*/5 * * * *")?, TimeZone::UTC);
+        let app = app
+            .starting("outbox", async move { outbox.lay_out().await })
+            .post("/outbox/{word}", place)?
+            .schedule("relay", every_five, relay)?;
+        Ok(app)
     }
 
     /// The table of the Durable Object's database, made where it is not.
@@ -668,6 +717,7 @@ mod worker {
         let tables = [
             "CREATE TABLE IF NOT EXISTS notes (word TEXT NOT NULL)",
             "CREATE TABLE IF NOT EXISTS queued (said TEXT NOT NULL)",
+            "CREATE TABLE IF NOT EXISTS placed (word TEXT NOT NULL PRIMARY KEY)",
             "CREATE TABLE IF NOT EXISTS fired (name TEXT NOT NULL, due INTEGER NOT NULL)",
             "CREATE TABLE IF NOT EXISTS flowed (said TEXT NOT NULL)",
         ];
@@ -690,8 +740,10 @@ mod worker {
 
     fn build(env: &Env) -> Result<Worker<Notes, Held>, Box<dyn Error>> {
         let db = Arc::new(env.d1("DB")?);
-        let queue = QueueName::new("work")?;
-        let dead = QueueName::new("dead")?;
+        let queue = work()?;
+        let dead = Queue::new(QueueName::new("dead")?, words()?.also(UNREAD));
+        let outbox = Outbox::new(Arc::clone(&db), SystemClock, Duration::from_mins(5))?;
+        let outbox = Arc::new(outbox);
         let orders_flow = Flow::new(WorkflowName::new("orders")?);
         let (bearers, sessions, kv) = signing(env, &db)?;
         let (counted, analytics) = metered(env)?;
@@ -699,7 +751,8 @@ mod worker {
         let context = Notes {
             db: Arc::clone(&db),
             files: env.r2("FILES")?,
-            queues: env.queues(&[(queue.clone(), "WORK")])?,
+            queues: env.queues(&[(queue.name().clone(), "WORK")])?,
+            outbox: Arc::clone(&outbox),
             kept: env.object_sql("HELD", "kept")?,
             orders: orders_flow.clone(),
             flows: env.workflows("FLOWS")?,
@@ -742,12 +795,9 @@ mod worker {
                 }
             }
         };
-        let tries = Tries {
-            attempts: 3,
-            ..Tries::STANDARD
-        };
         let every_five = Schedule::new(Cron::parse("*/5 * * * *")?, TimeZone::UTC);
-        let app = checked(signed_in(App::new(context), bearers, sessions, &kv)?, &db)?
+        let app = signed_in(App::new(context), bearers, sessions, &kv)?;
+        let app = outboxed(checked(app, &db)?, outbox)?
             .log(Console)
             .listening(Listening::here(env.var("PORT")?.parse()?))
             .limits(Limits::new().body(16))
@@ -774,16 +824,8 @@ mod worker {
             .socket("/echo", echo)?
             .keep_workflows(orders(orders_flow, Arc::clone(&db))?)
             .schedule("tick", every_five, tick)?
-            .queue(Consumer::new(
-                Queue::new(queue, words()?).tries(tries),
-                worked,
-                Undrawn,
-            ))?
-            .queue(Consumer::new(
-                Queue::new(dead, words()?.also(UNREAD)),
-                buried,
-                Undrawn,
-            ))?;
+            .queue(Consumer::new(queue, worked, Undrawn))?
+            .queue(Consumer::new(dead, buried, Undrawn))?;
         let served = Worker::new(app)
             .dead_letters("DEAD")
             .forward("HELD", room_of)
