@@ -79,6 +79,7 @@ values = [
   "ident",
   "json",
   "locale",
+  "merge",
   "problem",
   "schedule",
   "schema",
@@ -220,6 +221,7 @@ markdown = [
   "dep:lunarlight-markdown",
   "lunarlight-markdown/html",
 ]
+merge = ["dep:lunarlight-merge"]
 messageformat = [
   "dep:lunarlight-messageformat",
   "lunarlight-messageformat/dates",
@@ -279,6 +281,7 @@ problem = [
   "lunarlight-locale?/problem",
   "lunarlight-mail?/problem",
   "lunarlight-markdown?/problem",
+  "lunarlight-merge?/problem",
   "lunarlight-messageformat?/problem",
   "lunarlight-oauth?/problem",
   "lunarlight-oci?/problem",
@@ -407,6 +410,7 @@ lunarlight-llm-workers = { workspace = true, optional = true }
 lunarlight-locale = { workspace = true, optional = true }
 lunarlight-mail = { workspace = true, optional = true }
 lunarlight-markdown = { workspace = true, optional = true }
+lunarlight-merge = { workspace = true, optional = true }
 lunarlight-messageformat = { workspace = true, optional = true }
 lunarlight-named = { workspace = true, optional = true }
 lunarlight-oauth = { workspace = true, optional = true }
