@@ -18,7 +18,7 @@ mod runner {
         Options, PluralForms, PluralFormsError, PluralRules, Pseudo, PseudoError, PseudoPreset,
         Resolved, Sample, Selection, Span, Syntax, Value as Given, laravel,
     };
-    use lunarlight_testkit::vectors::Vector;
+    use lunarlight_testkit::vectors::{Vector, described};
     use serde_json::{Map, Value, json};
 
     /// What `answer` gives for each entry of an object, under its name.
@@ -443,6 +443,81 @@ mod runner {
         }
     }
 
+    /// The kind of a function's error named `name`.
+    fn failure(name: &str) -> FunctionErrorKind {
+        let mut kinds = FunctionErrorKind::ALL.into_iter();
+        kinds.find(|kind| kind.name() == name).unwrap()
+    }
+
+    /// The options an answer holds, each a value and its own options.
+    fn held(options: &Value) -> Options {
+        let options = options.as_object().into_iter().flatten();
+        options
+            .map(|(name, option)| {
+                let input = Input {
+                    value: given(&option["value"]),
+                    options: held(&option["options"]),
+                };
+                (name.clone(), input)
+            })
+            .collect()
+    }
+
+    /// `:test:answer`, which answers what a message holds: its `answer` when
+    /// it is asked to format, and its `selection` when it is asked to select.
+    struct Answering {
+        resolved: Resolved,
+        selection: Selection,
+    }
+
+    impl Answering {
+        /// What `asked` holds, where it holds an answer.
+        fn of(asked: &Value) -> Option<Self> {
+            let answer = asked.get("answer")?;
+            let resolved = if let Some(text) = answer.as_str() {
+                Resolved::from(text.to_owned())
+            } else {
+                let errors = described::texts(&answer["errors"]).unwrap();
+                let direction = answer["direction"].as_str();
+                Resolved {
+                    value: given(&answer["value"]),
+                    options: held(&answer["options"]),
+                    text: match &answer["text"] {
+                        Value::String(text) => Ok(text.clone()),
+                        stopped => Err(failure(stopped["error"].as_str().unwrap())),
+                    },
+                    direction: direction.map(|direction| match direction {
+                        "rtl" => Direction::Rtl,
+                        _ => Direction::Ltr,
+                    }),
+                    selects: answer["selects"] == true,
+                    errors: errors.into_iter().map(failure).collect(),
+                }
+            };
+            let keys = |field: &str| -> Vec<String> {
+                let keys = described::texts(&asked["selection"][field]).unwrap();
+                keys.into_iter().map(str::to_owned).collect()
+            };
+            Some(Self {
+                resolved,
+                selection: Selection {
+                    matches: keys("matches"),
+                    bad: keys("bad"),
+                },
+            })
+        }
+    }
+
+    impl MessageFunction for Answering {
+        fn format(&self, _: &Call) -> Result<Resolved, FunctionErrorKind> {
+            Ok(self.resolved.clone())
+        }
+
+        fn select(&self, _: &Input, _: &[String], _: &Tag) -> Result<Selection, FunctionErrorKind> {
+            Ok(self.selection.clone())
+        }
+    }
+
     fn part(part: &FormattedPart) -> Value {
         let (mut written, id) = match part {
             FormattedPart::Text(text) => return json!(text),
@@ -490,17 +565,21 @@ mod runner {
         if missing.contains(&(false, asked["needs"].as_str().unwrap_or_default())) {
             return expected.clone();
         }
-        // `:test:answer` answers in a host's own values, which a function
-        // answering in Rust's types cannot get wrong.
-        if asked.get("answer").is_some() {
+        // An answer that is refused has no shape an answer has, which a
+        // function answering in Rust's types cannot give.
+        if expected.get("refused").is_some() {
             return expected.clone();
         }
+        let answering = Answering::of(asked);
         let locale = asked["locale"].as_str().unwrap_or("en");
         let mut formatter = Formatter::new(locale.parse().unwrap());
         for (name, function) in &TESTED {
             formatter = formatter.with(name, function);
         }
         formatter = formatter.with("test:locale", &Localed);
+        if let Some(answering) = &answering {
+            formatter = formatter.with("test:answer", answering);
+        }
         if let Some(isolate) = asked["isolate"].as_bool() {
             formatter = formatter.isolating(isolate);
         }
