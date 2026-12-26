@@ -25,6 +25,7 @@ import {
     type Tag,
     Validators,
     apiOf,
+    containerRegistryOf,
     forgeNamed,
     forgeOf,
     isServer,
@@ -223,13 +224,18 @@ export function host(input: Fields): unknown {
     const forge = input['forge'] === undefined ? undefined : forgeNamed(text(input['forge']));
     const [named, api] = [input['host'], input['api']];
     if (forge === undefined && named !== undefined && api === undefined) {
-        return { forge: forgeOf(text(named)) ?? null, api: null, server: null };
+        return { forge: forgeOf(text(named)) ?? null, api: null, server: null, registry: null };
     }
     if (forge !== undefined && named !== undefined && api === undefined) {
-        return { forge: null, api: apiOf(forge, text(named)), server: null };
+        return { forge: null, api: apiOf(forge, text(named)), server: null, registry: null };
     }
     if (forge !== undefined && named === undefined && api !== undefined) {
-        return { forge: null, api: null, server: isServer(forge, text(api)) };
+        return {
+            forge: null,
+            api: null,
+            server: isServer(forge, text(api)),
+            registry: containerRegistryOf(forge, text(api)) ?? null,
+        };
     }
     throw new TypeError('a host case names a host, a forge and a host, or a forge and an API');
 }

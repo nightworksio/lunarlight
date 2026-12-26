@@ -1,5 +1,6 @@
-// The API a forge's host answers at, the forge a host is, and whether an API is a server of its own
-// rather than the forge's public instance, as the Rust crate's `hosts` reads them.
+// The API a forge's host answers at, the forge a host is, whether an API is a server of its own
+// rather than the forge's public instance, and the host of the container registry beside an API, as
+// the Rust crate's `hosts` reads them.
 //
 // A person names a forge by the host its web pages are at, as a remote's URL or a link to an issue
 // does; a client asks the forge's API. These read one into the other, as each forge places its API:
@@ -108,6 +109,29 @@ export function forgeOf(host: string): Forge | undefined {
 }
 
 /**
+ * Where the host of an API stands among its forge's: the forge's public instance, or any other by
+ * the host of its web pages, with any port, a `tenant` of GHE.com, which GitHub runs, or a server
+ * run by whoever runs it.
+ */
+type Placed = 'public' | { readonly host: string; readonly tenant: boolean };
+
+/** Where the API of `forge` at `api` stands, by its origin; nothing where it is no API's URL. */
+function placed(forge: Forge, api: string): Placed | undefined {
+    const origin = originOf(api, 'allowed');
+    if (origin === undefined) {
+        return undefined;
+    }
+    if (origin === originOf(publicApi(forge), 'refused')) {
+        return 'public';
+    }
+    const host = origin.slice(origin.indexOf('://') + 3);
+    const web = host.slice('api.'.length);
+    return forge === 'github' && host.startsWith('api.') && tenant(web)
+        ? { host: web, tenant: true }
+        : { host, tenant: false };
+}
+
+/**
  * Whether the API at `api` is a server of `forge`'s own, run by whoever runs it, rather than the
  * forge's public instance or, on GitHub, a GHE.com tenant, which GitHub runs: what a caller tells
  * apart where a server may lag the public instance, as GitHub Enterprise Server does. It is told by
@@ -115,10 +139,30 @@ export function forgeOf(host: string): Forge | undefined {
  * no API's URL is no server.
  */
 export function isServer(forge: Forge, api: string): boolean {
-    const origin = originOf(api, 'allowed');
-    if (origin === undefined || origin === originOf(publicApi(forge), 'refused')) {
-        return false;
+    const at = placed(forge, api);
+    return typeof at === 'object' && !at.tenant;
+}
+
+/**
+ * The host of the container registry beside `forge`'s API at `api`, with any port, as an image's
+ * name begins with it: `ghcr.io` for github.com, `containers.<host>` for a GHE.com tenant and for a
+ * GitHub Enterprise Server, which has one where its administrator turned on subdomain isolation;
+ * `registry.gitlab.com` for GitLab.com; and on Forgejo the instance's own host. Nothing for a
+ * self-managed GitLab, whose administrator chooses the host and the port and whose API names them
+ * with each image, and for what is no API's URL.
+ */
+export function containerRegistryOf(forge: Forge, api: string): string | undefined {
+    const at = placed(forge, api);
+    if (at === undefined) {
+        return undefined;
     }
-    const host = origin.slice(origin.indexOf('://') + 3);
-    return !(forge === 'github' && host.startsWith('api.') && tenant(host.slice('api.'.length)));
+    const host = at === 'public' ? undefined : at.host;
+    switch (forge) {
+        case 'github':
+            return host === undefined ? 'ghcr.io' : `containers.${host}`;
+        case 'gitlab':
+            return host === undefined ? 'registry.gitlab.com' : undefined;
+        case 'forgejo':
+            return host ?? CODEBERG_HOST;
+    }
 }

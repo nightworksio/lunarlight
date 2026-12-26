@@ -149,8 +149,9 @@ const BUDGETS: Readonly<Record<string, number>> = {
     // removed and moved, and a refusal that says whether it may pass later and the file it names.
     // Raised for a pull request edited and closed, and one way of keeping a comment or a pull
     // request, which stops at the page it finds it on. Raised for the last commit that changed a
-    // path, and for a change committed from the head a caller names.
-    forge: 32_600,
+    // path, and for a change committed from the head a caller names. Raised for the host of the
+    // container registry beside an API.
+    forge: 32_750,
     // The building blocks of the families' packages, each an entry a family imports alone for what
     // it needs. Built alone, each holds what it re-exports of the core, which the families share
     // with `forge` in a bundle, and the error the core refuses with, near 2,100 of it, is in each.
