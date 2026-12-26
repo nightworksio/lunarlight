@@ -108,6 +108,12 @@ async fn main() -> Result<(), Box<dyn std::error::Error>> {
   A job or a poll that panics ends that run alone, and is noted. The
   application's own lines are written where it names a sink with
   `App::log`, as each host leaves them.
+- **It outlives a panic.** A handler that panics is answered `500` by
+  the application, and no other request of its connection is touched.
+  What the panic said is written through the application's redactor, in
+  place of what the standard library writes of it as it is, unless the
+  application is `App::keeping_panic_hook`. A build with
+  `panic = "abort"` ends the process instead, its connections with it.
 
 ## What is here
 

@@ -235,7 +235,9 @@ impl Host {
     /// First the application is given this process's source of random bytes
     /// for its requests' ids and started: its start steps run, the last of
     /// them laying the queues' table out where it consumes a queue or was
-    /// handed one to send to. Then each of its
+    /// handed one to send to. From then on each panic of the process is
+    /// written where the host's lines are, through the application's
+    /// redactor. Then each of its
     /// scheduled jobs is fired at the instants its schedule fires, its
     /// queues are polled and each message handed to its consumer, and each
     /// connection is served as the configuration's `connections` say, in
@@ -279,6 +281,7 @@ impl Host {
         }
         let runs = Runs::nothing().jobs().feature::<Consumers>();
         let mut app = app.start(runs).await.map_err(HostError::Start)?;
+        notes.panics(&app);
         // The consumers are read once, as the host sets up: the
         // application answers no request with them.
         let queues = app.take_queues();

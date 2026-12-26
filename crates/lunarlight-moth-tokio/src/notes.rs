@@ -2,11 +2,11 @@
 //! it stops. Each line passes through a redactor before it is written,
 //! as each line an application logs does, by the core's `host_line`.
 
-use std::io::{self, Write};
+use std::io;
 use std::sync::{Arc, Mutex, PoisonError};
 use std::time::Duration;
 
-use lunarlight_moth::{Level, Line, host_line};
+use lunarlight_moth::{App, Hold, Level, Line, host_line};
 use lunarlight_redact::Redactor;
 use tokio::time::Instant;
 
@@ -31,7 +31,7 @@ impl Notes {
     /// rule that ships.
     pub(crate) fn new() -> Self {
         Self {
-            sink: Arc::new(|line: &Line| written(io::stderr(), line)),
+            sink: Arc::new(|line: &Line| line.write_to(io::stderr())),
             redactor: Redactor::builder().build().ok(),
         }
     }
@@ -40,6 +40,14 @@ impl Notes {
     /// none, a line that says so in its place.
     pub(crate) fn write(&self, level: Level, text: &str) {
         (self.sink)(&host_line(self.redactor.as_ref(), level, text));
+    }
+
+    /// Writes each panic of the process where these lines go, through the
+    /// redactor of `app`, unless it keeps a hook of its own: what the
+    /// standard library writes of one withholds nothing.
+    pub(crate) fn panics<C: Send + Sync + 'static, K: Hold>(&self, app: &App<C, K>) {
+        let sink = Arc::clone(&self.sink);
+        app.note_panics(move |line| sink(line));
     }
 }
 
@@ -70,13 +78,6 @@ impl Seldom {
         unsaid.last = Some(Instant::now());
         Some(std::mem::take(&mut unsaid.count))
     }
-}
-
-/// Writes `line` as a line of `out`: the process's standard error, which a
-/// container's runtime collects. A line that cannot be written is lost, as
-/// there is nowhere else to say so.
-fn written(mut out: impl Write, line: &Line) {
-    writeln!(out, "{line}").ok();
 }
 
 #[cfg(test)]
@@ -129,8 +130,8 @@ mod tests {
         assert!(notes.redactor.is_some());
         notes.write(Level::Debug, "a line of the host's own tests");
         let mut out = Vec::new();
-        written(&mut out, &host_line(None, Level::Info, "written as it is"));
-        written(&mut out, &host_line(None, Level::Info, "and again"));
+        host_line(None, Level::Info, "written as it is").write_to(&mut out);
+        host_line(None, Level::Info, "and again").write_to(&mut out);
         let withheld = host_line(None, Level::Info, "written as it is").to_string();
         let again = host_line(None, Level::Info, "and again").to_string();
         assert_eq!(

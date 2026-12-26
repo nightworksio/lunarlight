@@ -135,7 +135,9 @@ impl Server {
     /// jobs are fired at the instants their schedules fire; and each
     /// connection is served as [`Connections`] says. Once `stop` is done,
     /// no connection is accepted and no job begins, and what is under way
-    /// is given its grace.
+    /// is given its grace. The process's panics are written where the
+    /// server's lines are, through the application's redactor, once it
+    /// started.
     ///
     /// # Errors
     ///
@@ -152,6 +154,7 @@ impl Server {
         let Self { terms, notes } = self;
         let app = app.random(SystemRandom).start(Runs::nothing().jobs()).await;
         let app = Arc::new(app.map_err(HostError::Start)?);
+        notes.panics(&app);
         let (stopping, told) = watch::channel(false);
         let tasks = jobs::spawned(&app, &told, &notes);
         let background = Background { tasks, stopping };
