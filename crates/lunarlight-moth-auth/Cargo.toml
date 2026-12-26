@@ -35,6 +35,8 @@ lunarlight-clock.workspace = true
 lunarlight-crypto.workspace = true
 # The application, its extractors and the answers a handler returns.
 lunarlight-moth.workspace = true
+# The future the work after an answer is boxed as.
+lunarlight-port.workspace = true
 lunarlight-problem = { workspace = true, optional = true }
 # The random bytes a test's session is drawn from.
 lunarlight-rand.workspace = true

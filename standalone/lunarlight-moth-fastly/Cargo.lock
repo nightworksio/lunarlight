@@ -751,6 +751,7 @@ dependencies = [
  "lunarlight-clock",
  "lunarlight-crypto",
  "lunarlight-moth",
+ "lunarlight-port",
  "lunarlight-problem",
  "lunarlight-rand",
  "lunarlight-signin",

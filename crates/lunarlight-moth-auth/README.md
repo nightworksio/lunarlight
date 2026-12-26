@@ -16,12 +16,14 @@ What is here:
   `app.sessions(sessions, kv, clock)`. It puts what each request it
   routes carries beside it, on every host alike: an extractor reads what
   a request holds and does not wait, so what has to wait for the store
-  or a verifier is done before the handler runs.
+  or a verifier is done before the handler runs. `app.outbox(outbox)`
+  sends what a sign-in put there once the request was answered.
 - The arguments a handler takes: a `Session`, a `MaybeSession` for a
   page anyone may see, a `Bearer`, `SameOrigin` for a request that
   changes something, an `Allowed` policy, a `Callback` for the
-  browser that comes back from a provider, and a `Followed` for the
-  browser that followed a sign-in link.
+  browser that comes back from a provider, a `Followed` for the
+  browser that followed a sign-in link, and an `Outbox` for what a
+  password's work and a link's send.
 - `Asker`, who a policy's subject is read from a request as.
 - `Redirect`, the answer that sends a browser to a provider.
 - `AuthRefusal`, the engine's refusal as an application answers it:

@@ -1,5 +1,6 @@
 //! What an application gains with this crate: each request's bearer token
-//! and session found before its route's handler runs.
+//! and session found before its route's handler runs, and what a sign-in
+//! sends sent once it was answered.
 //!
 //! An extractor reads what a request holds and does not wait, so a token's
 //! signature and a session in the store are checked first, by an admission
@@ -10,10 +11,11 @@ use http::request::Parts;
 use lunarlight_clock::Clock;
 use lunarlight_crypto::{DynVerifier, Verifier};
 use lunarlight_moth::{Admission, App, Hold, mark_admitted};
-use lunarlight_signin::{Bearers, Sessions, SignInRefusal};
+use lunarlight_signin::{Bearers, Outbox, Sessions, SignInRefusal};
 use lunarlight_store::{DynKv, Kv};
 
 use crate::bearer::Carried;
+use crate::outbox::Posting;
 use crate::session::Admitted;
 
 /// What an application gains with this crate: the bearer token and the
@@ -122,6 +124,18 @@ pub trait AppAuth: Sized {
     where
         K: Kv + Send + 'static,
         T: Clock + Send + 'static;
+
+    /// The application, handing `outbox` to each handler that takes an
+    /// [`Outbox`](crate::Outbox), and sending what is put in it once the
+    /// request was answered, as the work `App::after` keeps: a native
+    /// process within a second and within its grace as it stops, and every
+    /// other host before it is done with the event.
+    ///
+    /// An application one of whose routes takes one and that names none
+    /// does not start, and neither does one that names one on a host that
+    /// works no longer than its answer.
+    #[must_use]
+    fn outbox(self, outbox: Outbox) -> Self;
 }
 
 impl<C: Send + Sync + 'static, H: Hold> AppAuth for App<C, H> {
@@ -157,6 +171,11 @@ impl<C: Send + Sync + 'static, H: Hold> AppAuth for App<C, H> {
         T: Clock + Send + 'static,
     {
         self.admitting(SessionAdmission::new(sessions, kv, clock))
+    }
+
+    fn outbox(self, outbox: Outbox) -> Self {
+        self.admitting(Posting(outbox.clone()))
+            .after(Posting(outbox))
     }
 }
 
