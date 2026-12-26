@@ -3,6 +3,7 @@ package egress_test
 import (
 	"errors"
 	"fmt"
+	"slices"
 	"strings"
 	"testing"
 
@@ -15,7 +16,7 @@ import (
 // Every vector of vectors/egress/ the bridge answers, through this package
 // as the bridge's own runner answers it: the dials and the WebSocket
 // handshakes a policy judges, with every name it looks up answered from
-// the vector's names. A tunnel's vectors read a proxy's request head, a
+// the vector's names, and the ranges refused as internal. A tunnel's vectors read a proxy's request head, a
 // proxy's vectors read a proxy's URL under the policy's proxy_basic, and a
 // list of pins is read for the TLS a host makes itself, none of which the
 // engine carries.
@@ -38,7 +39,7 @@ func policy(given map[string]any) egress.Policy {
 	special, _ := given["special_use"].(string)
 	return egress.Policy{
 		Outward: egress.Outward(outward), Hosts: texts(given["hosts"]),
-		SpecialUse: egress.SpecialUse(special), Own: texts(given["own"]),
+		SpecialUse: egress.SpecialUse(special), OneLabel: texts(given["one_label"]), Own: texts(given["own"]),
 	}
 }
 
@@ -67,6 +68,11 @@ func resolver(names map[string]any) egress.Resolver {
 
 // answer is what this package answers for the vector of name.
 func answer(name string, given map[string]any) (any, error) {
+	kind, _, _ := strings.Cut(name, "/")
+	if kind == "ranges" {
+		ranges, err := egress.InternalRanges()
+		return map[string]any{"ok": ranges}, err
+	}
 	judge, err := egress.New(policy(vectors.Object(given["policy"])))
 	if err != nil {
 		return nil, err
@@ -74,7 +80,6 @@ func answer(name string, given map[string]any) (any, error) {
 	defer judge.Close()
 	resolve := resolver(vectors.Object(given["names"]))
 	held := texts(given["held"])
-	kind, _, _ := strings.Cut(name, "/")
 	var passed egress.Passed
 	switch kind {
 	case "dial":
@@ -113,10 +118,11 @@ func answer(name string, given map[string]any) (any, error) {
 	return map[string]any{"ok": answered}, nil
 }
 
-func TestEveryDialAndHandshakeIsAnsweredAsItExpects(t *testing.T) {
+func TestEveryDialHandshakeAndRangeIsAnsweredAsItExpects(t *testing.T) {
 	var cases []vectors.Case
 	for _, one := range vectors.Read(t, "egress") {
-		if strings.HasPrefix(one.Name, "dial/") || strings.HasPrefix(one.Name, "handshake/") {
+		kind, _, _ := strings.Cut(one.Name, "/")
+		if slices.Contains([]string{"dial", "handshake", "ranges"}, kind) {
 			cases = append(cases, one)
 		}
 	}
