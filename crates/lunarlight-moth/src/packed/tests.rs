@@ -376,3 +376,30 @@ fn a_kept_answer_s_304_is_told_of_as_its_200_is() {
     assert_eq!(never.headers()[ETAG], tag.trim_start_matches("W/"));
     assert_eq!(said(&never), LEFT);
 }
+
+#[test]
+fn a_304_made_elsewhere_is_told_of_the_body_it_stands_for() {
+    let same = |length: Option<usize>| {
+        let handler = move || {
+            let mut same = Response::new(Vec::new());
+            *same.status_mut() = StatusCode::NOT_MODIFIED;
+            let tag = HeaderValue::from_static("\"v1\"");
+            same.headers_mut().insert(ETAG, tag);
+            let same = same.answer();
+            std::future::ready(match length {
+                Some(length) => same.standing_for(length, "text/plain"),
+                None => same,
+            })
+        };
+        let app = App::new(()).get("/", handler).unwrap();
+        asked(&app, Method::GET, &[TAKES])
+    };
+    let packed = same(Some(LONG));
+    assert_eq!(packed.headers()[ETAG], "W/\"v1\"");
+    assert_eq!(said(&packed), PLAIN);
+    for plain in [None, Some(3)] {
+        let plain = same(plain);
+        assert_eq!(plain.headers()[ETAG], "\"v1\"");
+        assert_eq!(said(&plain), LEFT);
+    }
+}

@@ -9,6 +9,8 @@ use lunarlight_http::{coding, is_token, media};
 #[cfg(feature = "problem")]
 use lunarlight_problem::Problem;
 
+#[cfg(feature = "compression")]
+use crate::packed::stands_for_body;
 use crate::refusal::Refusal;
 
 /// A response, as the `http` crate holds one, with its whole body: what an
@@ -36,7 +38,31 @@ impl Answered {
         }
         self
     }
+
+    /// The same answer, a `304`, standing for a body of `length` bytes said to
+    /// be `media`, which the application's pipeline would have packed.
+    ///
+    /// A `304` says neither, and its client holds the answer as it was packed,
+    /// whose entity tag is weak. Told of the body, the pipeline writes the
+    /// `304` the tag and the `Vary` the whole answer has. [`File`](crate::File)
+    /// and `Cached` say it themselves: this is for an answer made elsewhere.
+    ///
+    /// It is not said of a `304` for a body that was packed beforehand, which
+    /// the pipeline leaves as it is, its tag among it. An application that
+    /// packs nothing is told nothing by it, and a refusal or a problem is left
+    /// as it is.
+    #[must_use]
+    pub fn standing_for(mut self, length: usize, media: &str) -> Self {
+        if let Outcome::Response(response) = &mut self.0 {
+            stands_for_body(response, length, HeaderValue::from_str(media).ok());
+        }
+        self
+    }
 }
+
+/// Nothing is packed without the feature, so nothing is kept of the body.
+#[cfg(not(feature = "compression"))]
+fn stands_for_body(_: &mut Response, _: usize, _: Option<HeaderValue>) {}
 
 /// What an [`Answered`] holds.
 pub(crate) enum Outcome {
