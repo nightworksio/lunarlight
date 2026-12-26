@@ -146,6 +146,18 @@ fn routes_lists_each_route_in_the_order_it_was_added_and_starts_nothing() {
 }
 
 #[test]
+fn routes_lists_the_fallback_after_every_route() {
+    let kept = Context::default();
+    let app = app(&kept).fallback(hello).unwrap();
+    let routes = run(cli(app), &["routes"]);
+    assert_eq!(routes.code(), 0);
+    assert_eq!(
+        routes.out(),
+        "GET /hello\nPOST /notes/{id}\n* (every path no route matches)\n"
+    );
+}
+
+#[test]
 fn jobs_lists_each_job_with_the_next_instant_it_is_due_at() {
     let kept = Context::default();
     let jobs = run(cli(app(&kept)), &["jobs"]);
