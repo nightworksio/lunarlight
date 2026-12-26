@@ -22,6 +22,18 @@ fn read(mut taken: Taken, body: &[u8]) -> (Vec<u8>, Vec<u64>) {
     (taken.into_body(), asked_for)
 }
 
+#[test]
+fn a_part_of_nothing_is_no_part() {
+    assert_eq!(any(Vec::new()), None);
+    assert_eq!(any(b"p".to_vec()), Some(b"p".to_vec()));
+}
+
+#[test]
+fn a_body_that_came_too_late_is_told_from_one_that_broke_off() {
+    assert_eq!(went(Unread::Late), "did not arrive in time");
+    assert_eq!(went(Unread::Broken), "broke off");
+}
+
 /// Nothing taken yet of a body held to `most`, which announces `length`
 /// where it is given.
 fn taken(most: Option<usize>, length: Option<&str>) -> Taken {

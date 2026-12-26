@@ -110,6 +110,7 @@ tests = "spin"
 files = [
     "crates/lunarlight-moth-spin/src/component.rs",
     "crates/lunarlight-moth-spin/src/host.rs",
+    "crates/lunarlight-moth-spin/src/until.rs",
 ]
 
 # Its glue to a Worker's runtime: the entry points, the bindings, the

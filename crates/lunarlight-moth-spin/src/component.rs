@@ -8,26 +8,24 @@ use std::task::{Context, Poll};
 use http::Request;
 use lunarlight_clock::SystemClock;
 use lunarlight_moth::{
-    App, BodySource, Connection, Level, Line, Pieces, PolledTimer, Taken, Then, Unread, Unserved,
-    note_panics,
+    App, BodySource, Connection, Level, Limits, Line, Pieces, PolledTimer, Taken, Then, Unread,
+    Unserved, note_panics,
 };
 use wasip2::exports::http::incoming_handler::{IncomingRequest, ResponseOutparam};
 use wasip2::http::types::{Fields, IncomingBody, OutgoingBody, OutgoingResponse};
-use wasip2::io::streams::{InputStream, StreamError};
+use wasip2::io::poll::Pollable;
+use wasip2::io::streams::{InputStream, OutputStream, StreamError};
 
 use crate::config::Config;
 use crate::cron::tick;
 use crate::head::Head;
 use crate::host::Host;
 use crate::notes::{self, shipped};
-use crate::reading::{PART, asked};
+use crate::reading::{PART, any, asked, went};
 use crate::run::{Stalled, run};
 use crate::sent::Sent;
 use crate::start::{configured, runs};
-
-/// The most of a body that is written to the host at once, which is what
-/// it takes in one call.
-const WRITTEN: usize = 4096;
+use crate::until::Until;
 
 /// Writes `line`, which says a panic, before the instance traps with it.
 fn panicked(line: &Line) {
@@ -108,10 +106,12 @@ pub fn serve<C, E, F, D>(
     let (sent, app) = answered(configure, build, request, &mut notes);
     notes::write(std::io::stderr(), &notes);
     let Some((app, pieces)) = app else {
-        send(out, &sent, None).ok();
+        let until = Until::after(Limits::new().most_written().within());
+        send(out, &sent, None, &until).ok();
         return;
     };
-    if let Err(stalled) = send(out, &sent, pieces) {
+    let until = Until::after(app.most_written().within());
+    if let Err(stalled) = send(out, &sent, pieces, &until) {
         let line = format!("the answer broke off: {stalled}");
         let line = app.host_line(Level::Error, &line);
         notes::write(std::io::stderr(), &[line]);
@@ -132,8 +132,8 @@ pub fn serve<C, E, F, D>(
 /// in its place where it cannot answer it, and no application.
 ///
 /// A body its handler takes piece by piece is read as the handler asks. A
-/// request whose body, read whole, broke off is the application's to refuse,
-/// and a line of the component's says so.
+/// request whose body, read whole, broke off or came too late is the
+/// application's to refuse, and a line of the component's says so.
 fn answered<C, E, F, D>(
     configure: impl FnOnce() -> F,
     build: impl FnOnce(&Host) -> Result<App<C>, E>,
@@ -160,15 +160,20 @@ where
             return (Sent::unserved(Unserved::Unread), None);
         }
     };
+    let until = Until::after(app.most_read().within());
     let answer = if app.reads_pieces(&parts) {
-        let request = Request::from_parts(parts, Asked::of(request));
+        let request = Request::from_parts(parts, Asked::of(request, until));
         run(app.answer_pieces(request, PolledTimer(SystemClock), None))
-    } else if let Some(body) = read(request, app.taken(&parts.headers)) {
-        run(app.answer(Request::from_parts(parts, body)))
     } else {
-        let line = format!("{}: its body broke off", Unserved::Unread);
-        notes.push(app.host_line(Level::Warning, &line));
-        run(app.answer_unread(Request::from_parts(parts, ()), Unread::Broken))
+        match read(request, app.taken(&parts.headers), &until) {
+            Ok(body) => run(app.answer(Request::from_parts(parts, body))),
+            Err(unread) => {
+                let why = went(unread);
+                let line = format!("{}: its body {why}", Unserved::Unread);
+                notes.push(app.host_line(Level::Warning, &line));
+                run(app.answer_unread(Request::from_parts(parts, ()), unread))
+            }
+        }
     };
     match answer {
         Ok(mut response) => {
@@ -216,65 +221,92 @@ fn head_of(request: &IncomingRequest) -> Head {
     }
 }
 
-/// The body of `request`, read into `taken` as far as it reads one, or
-/// nothing where the host failed to hand it over.
-fn read(request: &IncomingRequest, mut taken: Taken) -> Option<Vec<u8>> {
+/// The body of `request`, read into `taken` as far as it reads one, or why
+/// it was not: the host failed to hand it over, or it was not there `until`
+/// then.
+fn read(request: &IncomingRequest, mut taken: Taken, until: &Until) -> Result<Vec<u8>, Unread> {
     if asked(&taken).is_none() {
-        return Some(taken.into_body());
+        return Ok(taken.into_body());
     }
-    let body = request.consume().ok()?;
+    let broken = |()| Unread::Broken;
+    let body = request.consume().map_err(broken)?;
     {
-        let stream = body.stream().ok()?;
+        let stream = body.stream().map_err(broken)?;
+        let ready = stream.subscribe();
         while let Some(wanted) = asked(&taken) {
-            match stream.blocking_read(wanted) {
-                Ok(part) => taken.took(&part),
-                Err(StreamError::Closed) => break,
-                Err(StreamError::LastOperationFailed(_)) => return None,
+            match part(&stream, &ready, wanted, until)? {
+                Some(part) => taken.took(&part),
+                None => break,
             }
         }
     }
     drop(IncomingBody::finish(body));
-    Some(taken.into_body())
+    Ok(taken.into_body())
+}
+
+/// The next bytes of `stream`, `most` at most, once `ready` says there are
+/// some, and nothing where it ended.
+fn part(
+    stream: &InputStream,
+    ready: &Pollable,
+    most: u64,
+    until: &Until,
+) -> Result<Option<Vec<u8>>, Unread> {
+    loop {
+        if !until.waited_for(ready) {
+            return Err(Unread::Late);
+        }
+        match stream.read(most) {
+            Ok(part) => {
+                if let Some(part) = any(part) {
+                    return Ok(Some(part));
+                }
+            }
+            Err(StreamError::Closed) => return Ok(None),
+            Err(StreamError::LastOperationFailed(_)) => return Err(Unread::Broken),
+        }
+    }
 }
 
 /// A request's body, which the host is asked for as its handler asks: a call
-/// waits in the host until there is some of it.
+/// waits in the host until there is some of it, or its time is up.
 struct Asked {
-    /// Its bytes, let go of before the body they are of; nothing where the
-    /// host failed to hand it over.
-    stream: Option<InputStream>,
+    /// Whether there is some of it, and its bytes, each let go of before what
+    /// it is of; nothing where the host failed to hand it over.
+    stream: Option<(Pollable, InputStream)>,
     /// What the host holds them by.
     _body: Option<IncomingBody>,
+    until: Until,
 }
 
 impl Asked {
-    /// The body of `request`, not read yet.
-    fn of(request: &IncomingRequest) -> Self {
+    /// The body of `request`, not read yet, and read no longer than `until`.
+    fn of(request: &IncomingRequest, until: Until) -> Self {
         let body = request.consume().ok();
+        let stream = body.as_ref().and_then(|body| body.stream().ok());
         Self {
-            stream: body.as_ref().and_then(|body| body.stream().ok()),
+            stream: stream.map(|stream| (stream.subscribe(), stream)),
             _body: body,
+            until,
         }
     }
 }
 
 impl BodySource for Asked {
     fn poll_piece(&mut self, _: &mut Context<'_>) -> Poll<Option<Result<Vec<u8>, Unread>>> {
-        let Some(stream) = &self.stream else {
+        let Some((ready, stream)) = &self.stream else {
             return Poll::Ready(Some(Err(Unread::Broken)));
         };
-        Poll::Ready(match stream.blocking_read(PART) {
-            Ok(part) => Some(Ok(part)),
-            Err(StreamError::Closed) => None,
-            Err(StreamError::LastOperationFailed(_)) => Some(Err(Unread::Broken)),
-        })
+        Poll::Ready(part(stream, ready, PART, &self.until).transpose())
     }
 }
 
 /// Hands `sent` to the host, and then its `pieces`, where its body is one
 /// written piece by piece, each as it is written. A response the host refuses
 /// a field of is sent without it; one it refuses altogether, or whose body it
-/// stops taking, is lost, as the host has closed the exchange.
+/// stops taking, is lost, as the host has closed the exchange; and so is one
+/// whose client has not taken it `until` then, or a client that reads nothing
+/// would hold the instance for as long as it likes.
 ///
 /// A body that broke off is dropped and not finished, which the host takes for
 /// a body cut short.
@@ -283,7 +315,12 @@ impl BodySource for Asked {
 ///
 /// [`Stalled`] where what writes the body waits for what never comes: why any
 /// other broke off, the application's log says.
-fn send(out: ResponseOutparam, sent: &Sent, pieces: Option<Pieces>) -> Result<(), Stalled> {
+fn send(
+    out: ResponseOutparam,
+    sent: &Sent,
+    pieces: Option<Pieces>,
+    until: &Until,
+) -> Result<(), Stalled> {
     let fields = Fields::new();
     for (name, value) in &sent.fields {
         // The host refuses the fields it sets itself, which it sends.
@@ -300,18 +337,14 @@ fn send(out: ResponseOutparam, sent: &Sent, pieces: Option<Pieces>) -> Result<()
     let Ok(stream) = body.write() else {
         return Ok(());
     };
-    let write = |piece: &[u8]| {
-        let mut parts = piece.chunks(WRITTEN);
-        parts.all(|part| stream.blocking_write_and_flush(part).is_ok())
-    };
-    if !write(&sent.body) {
+    if !wrote(&stream, &sent.body, until) {
         return Ok(());
     }
     if let Some(pieces) = pieces {
         let mut writing = pieces.writing(PolledTimer(SystemClock));
         loop {
             match run(writing.piece())? {
-                Some(Ok(piece)) if write(&piece) => {}
+                Some(Ok(piece)) if wrote(&stream, &piece, until) => {}
                 Some(_) => return Ok(()),
                 None => break,
             }
@@ -320,6 +353,31 @@ fn send(out: ResponseOutparam, sent: &Sent, pieces: Option<Pieces>) -> Result<()
     drop(stream);
     OutgoingBody::finish(body, None).ok();
     Ok(())
+}
+
+/// Writes `bytes` to `stream` and on to the client, and answers whether the
+/// host took them all `until` then.
+fn wrote(stream: &OutputStream, mut bytes: &[u8], until: &Until) -> bool {
+    if bytes.is_empty() {
+        return true;
+    }
+    let ready = stream.subscribe();
+    while !bytes.is_empty() {
+        if !until.waited_for(&ready) {
+            return false;
+        }
+        let Ok(room) = stream.check_write() else {
+            return false;
+        };
+        let room = usize::try_from(room).unwrap_or(usize::MAX);
+        let (part, rest) = bytes.split_at(room.min(bytes.len()));
+        if stream.write(part).is_err() {
+            return false;
+        }
+        bytes = rest;
+    }
+    // Ready again once what was written has gone.
+    stream.flush().is_ok() && until.waited_for(&ready) && stream.check_write().is_ok()
 }
 
 /// Runs a tick of Spin's cron trigger: the application `build` makes,

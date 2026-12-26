@@ -54,10 +54,15 @@
 //! refuses it `413` without the host holding it whole. One that breaks off
 //! is the application's to refuse, as `lunarlight_moth::Refusal::Broken`.
 //!
+//! One that has not arrived in the time of `Limits::reading`, five minutes
+//! unless you say, is refused as late, whether its client sends nothing more
+//! or a byte at a time.
+//!
 //! A body its handler takes as a `BodyStream` is asked of the host a piece
 //! at a time, and an answer of an `AnswerStream` is written to it so. Each
-//! call waits in the host, which has no timer to give: the time of either
-//! is read from the clock at each piece.
+//! call waits in the host, and no longer than the time of `Limits::reading`
+//! or of `Limits::writing` leaves it. An answer held whole is given up on by
+//! the second as well, so a client that reads nothing holds no instance.
 //!
 //! Once its answer is sent, and once a tick has run, the component does the
 //! work the application does once it has answered, through
@@ -187,6 +192,8 @@ mod testing;
 mod component;
 #[cfg(all(target_os = "wasi", target_env = "p2"))]
 mod host;
+#[cfg(all(target_os = "wasi", target_env = "p2"))]
+mod until;
 
 #[cfg(all(target_os = "wasi", target_env = "p2"))]
 pub use component::{scheduled, serve};

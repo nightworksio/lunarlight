@@ -13,6 +13,7 @@ mod component {
     use std::fmt;
     use std::sync::Arc;
     use std::task::Poll;
+    use std::time::Duration;
 
     use http::StatusCode;
     use lunarlight_clock::SystemClock;
@@ -22,7 +23,7 @@ mod component {
     use lunarlight_egress_spin::SpinHttp;
     use lunarlight_json::{New, Node};
     use lunarlight_moth::doctor::{Check, Finding};
-    use lunarlight_moth::{App, Body, Fired, Health, Limits, Param, Parameter};
+    use lunarlight_moth::{App, Body, Fired, Health, Limits, Param, Parameter, StreamBounds};
     use lunarlight_moth_auth::{AppAuth, Bearer};
     use lunarlight_moth_queue::AppQueues;
     use lunarlight_moth_spin::{Config, Host, HostQueue, HostSql};
@@ -310,7 +311,12 @@ mod component {
                 SystemClock,
             )
             .log(host.log())
-            .limits(Limits::new().body(1024))
+            // Two seconds, so that a client that sends nothing is late soon.
+            .limits(
+                Limits::new()
+                    .body(1024)
+                    .reading(StreamBounds::new(1024, Duration::from_secs(2))),
+            )
             .starting("the table of the marks", async move {
                 let layout = Migration::new("the marks", [MARKS]);
                 migrate(&laid, "example-marks", &[layout]).await

@@ -4,7 +4,7 @@
 //
 // Each instance runs the component from Spin's HTTP trigger and from its cron
 // trigger, which ticks each second. The application answers a request as Moth
-// does, refuses a body past its limit, consumes from its queue at a tick what a
+// does, refuses a body past its limit or its time, consumes from its queue at a tick what a
 // request sent to it, and runs its job of each minute once a minute, however many
 // instances tick. Its webhooks are sent by a job of each minute as well: one leaves
 // for the internet, and one addressed inside the network is never asked of Spin,
@@ -18,9 +18,10 @@
 import { execFileSync, spawn } from "node:child_process";
 import { createHmac, randomBytes } from "node:crypto";
 import { copyFileSync, mkdtempSync, readdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import { request as asked } from "node:http";
 import { join } from "node:path";
 
-import { started } from "../../lunarlight-moth/tests/hosts.mjs";
+import { ANSWERED, started } from "../../lunarlight-moth/tests/hosts.mjs";
 
 const MODE = process.argv[3] ?? "";
 
@@ -113,7 +114,7 @@ try {
         hosts.push(host);
         return host;
       },
-      async (port) => (await fetch(`http://127.0.0.1:${port}/hello`)).text(),
+      async (port) => (await fetch(`http://127.0.0.1:${port}/hello`, { signal: AbortSignal.timeout(ANSWERED) })).text(),
     );
   // The one after the other, so that a start that fails leaves none starting.
   const instances = [await instance(), await instance()];
@@ -121,7 +122,7 @@ try {
   const gone = Promise.race(instances.map((one) => one.gone));
   gone.catch(() => {});
   const url = `http://127.0.0.1:${instances[0].port}`;
-  const ask = (path, init) => fetch(`${url}${path}`, init);
+  const ask = (path, init) => fetch(`${url}${path}`, { ...init, signal: AbortSignal.timeout(ANSWERED) });
   const mark = async (name) => (await ask(`/marks/${name}`)).text();
   const race = (work) => Promise.race([work, gone]);
 
@@ -144,6 +145,18 @@ try {
   checkEqual("the echo", await echo.text(), "ping");
   const over = await ask("/echo", { method: "POST", body: "x".repeat(2048) });
   checkEqual("the status of a body past the limit", over.status, 413);
+  // A client that says four bytes and sends two holds the component no longer than
+  // the application lets a body take.
+  const stopped = new Promise((answered, failed) => {
+    const sent = asked(`${url}/echo`, { method: "POST", agent: false, headers: { "content-length": 4 } }, (answer) => {
+      answered(answer.statusCode);
+      answer.resume();
+      sent.destroy();
+    });
+    sent.on("error", failed);
+    sent.write("pi");
+  });
+  checkEqual("the status of a body that stops", await race(Promise.race([stopped, waited(30_000)])), 408);
   checkEqual("the status of a path of no route", (await ask("/nowhere")).status, 404);
 
   // Each line of the application's is an object of JSON on a line of its own of
