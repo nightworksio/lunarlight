@@ -103,6 +103,11 @@ impl Explain for S3Error {
                 "Nothing was sent to AWS.",
                 "Name the bucket as S3 names one, and the object by a key of at most 1024 bytes with no segment that is . or ..",
             ),
+            S3Kind::MediaType => (
+                "The media type an upload is held to is not one.",
+                "Nothing was signed, and nothing was sent to AWS.",
+                "Name one as a Content-Type writes it, such as image/png.",
+            ),
             S3Kind::Refused => (
                 "S3 refused the request for an object.",
                 if self.status().is_some_and(|status| status >= 500) {
@@ -229,6 +234,16 @@ mod tests {
         let named = Bucket::new("No", &endpoint).unwrap_err().explain(AWS);
         assert_eq!(named.code(), AWS);
         assert_eq!(named.means(), "Nothing was sent to AWS.");
+        let bucket = Bucket::new("notes", &endpoint).unwrap();
+        let untyped = bucket.upload("kept", "png", 1).unwrap_err().explain(AWS);
+        assert_eq!(
+            untyped.what(),
+            "The media type an upload is held to is not one."
+        );
+        assert_eq!(
+            untyped.means(),
+            "Nothing was signed, and nothing was sent to AWS."
+        );
         let refused = object(Response::new(403, Headers::new(), ""), 1)
             .unwrap_err()
             .explain(AWS);

@@ -13,20 +13,21 @@ mod runner {
         Credentials, Endpoint, Error, Escaping, PathForm, Payload, Presign, Rules, Signer,
         TokenPlace, Unkeyed, configured,
     };
-    use lunarlight_encoding::{decode_base64, encode_base64};
+    use lunarlight_encoding::{decode_base64, decode_hex, encode_base64};
     use lunarlight_http::{Headers, Method, Request, Response};
     use lunarlight_secret::{Secret, SecretText};
     use lunarlight_testkit::vectors::Vector;
     use serde::Deserialize;
     use serde_json::{Value as Json, json};
 
-    /// What a vector asks: one of twelve things.
+    /// What a vector asks: one of fourteen things.
     #[derive(Deserialize)]
     #[serde(deny_unknown_fields, rename_all = "snake_case")]
     enum Input {
         Sign(Box<Signing>),
         Presign(Box<Presigning>),
         Preview(Box<Previewing>),
+        Policy(Box<SignedPolicy>),
         Endpoint(Reached),
         Configured(Named),
         SecretRequest(Box<AskedSecret>),
@@ -36,6 +37,32 @@ mod runner {
         LambdaResponse(Answering),
         S3Request(AskedObject),
         S3Answer(AnsweredObject),
+        S3Form(Box<AskedForm>),
+    }
+
+    #[derive(Deserialize)]
+    #[serde(deny_unknown_fields)]
+    struct SignedPolicy {
+        url: String,
+        policy: String,
+        credentials: Keys,
+        region: String,
+        now: String,
+    }
+
+    #[derive(Deserialize)]
+    #[serde(deny_unknown_fields)]
+    struct AskedForm {
+        bucket: String,
+        key: String,
+        media_type: String,
+        most: u64,
+        sha256: Option<String>,
+        region: String,
+        given: Option<String>,
+        credentials: Keys,
+        now: String,
+        expires: u32,
     }
 
     #[derive(Deserialize)]
@@ -49,6 +76,7 @@ mod runner {
         given: Option<String>,
         most: Option<u64>,
         body: Option<String>,
+        media_type: Option<String>,
         prefix: Option<String>,
         after: Option<String>,
         deep: Option<bool>,
@@ -493,6 +521,50 @@ mod runner {
 
     /// The request a vector asks for, unsigned: the endpoint read first,
     /// then the bucket's name, then the key.
+    /// S3's rules, which sign its requests, its policies and its forms.
+    fn s3_signer(keys: &Keys, region: &str) -> Result<Signer, Error> {
+        let ruled = Ruled {
+            path: "as_written".to_owned(),
+            escaping: "once".to_owned(),
+            payload: "sent".to_owned(),
+            session: "signed".to_owned(),
+        };
+        signer(keys, region, s3::SERVICE, &ruled)
+    }
+
+    fn policy(asked: &SignedPolicy) -> Result<Json, Error> {
+        let signer = s3_signer(&asked.credentials, &asked.region)?;
+        let signature = signer.policy(&asked.url, &asked.policy, asked.now.parse().unwrap())?;
+        Ok(json!(signature.expose()))
+    }
+
+    fn s3_form(asked: &AskedForm) -> Result<Json, &'static str> {
+        let endpoint = Endpoint::resolved(s3::SERVICE, &asked.region, asked.given.as_deref())
+            .map_err(Error::kind)?;
+        let bucket = Bucket::new(&asked.bucket, &endpoint).map_err(|e| e.kind())?;
+        let mut upload = bucket
+            .upload(&asked.key, &asked.media_type, asked.most)
+            .map_err(|e| e.kind())?;
+        if let Some(sha256) = &asked.sha256 {
+            upload = upload.sha256(decode_hex(sha256).unwrap().try_into().unwrap());
+        }
+        let held = Presign::new(asked.expires).map_err(Error::kind)?;
+        let signer = s3_signer(&asked.credentials, &asked.region).map_err(Error::kind)?;
+        let form = upload
+            .form(&signer, asked.now.parse().unwrap(), held)
+            .map_err(Error::kind)?;
+        let fields: Vec<(&str, String)> = form
+            .fields()
+            .iter()
+            .map(|(name, value)| (*name, value.expose().to_string()))
+            .collect();
+        let policy = fields.iter().find(|(name, _)| *name == "policy").unwrap();
+        let policy = String::from_utf8(decode_base64(&policy.1).unwrap()).unwrap();
+        // What is signed is JSON, however its `$` is written.
+        serde_json::from_str::<Json>(&policy).unwrap();
+        Ok(json!({ "url": form.url(), "fields": fields, "policy": policy }))
+    }
+
     fn s3_request(asked: &AskedObject) -> Result<Json, &'static str> {
         let endpoint = Endpoint::resolved(s3::SERVICE, &asked.region, asked.given.as_deref())
             .map_err(Error::kind)?;
@@ -503,6 +575,7 @@ mod runner {
             "head" => bucket.head(key),
             "put" => bucket.put(key, asked.body.clone().unwrap().into_bytes()),
             "put_absent" => bucket.put_absent(key, asked.body.clone().unwrap().into_bytes()),
+            "put_as" => bucket.put_as(key, asked.media_type.as_deref().unwrap()),
             "delete" => bucket.delete(key),
             "list" => bucket.list(
                 asked.prefix.as_deref().unwrap(),
@@ -596,6 +669,8 @@ mod runner {
             Input::LambdaRequest(event) => lambda_request(event),
             Input::LambdaResponse(answering) => lambda_response(answering),
             Input::S3Request(asked) => s3_request(asked),
+            Input::Policy(asked) => policy(asked).map_err(Error::kind),
+            Input::S3Form(asked) => s3_form(asked),
             Input::S3Answer(_) | Input::SecretAnswer(_) | Input::SecretValues(_) => {
                 unreachable!("an answer that names more than its kind is answered in `answer`")
             }

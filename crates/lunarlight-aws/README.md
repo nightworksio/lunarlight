@@ -40,7 +40,9 @@ What is here:
   not and a refusal named by its code. The keys of a bucket are named
   in the order of their bytes, below a prefix and after a key, each
   read whatever bytes it holds, and a listing that is not whole is
-  refused.
+  refused. A `PostForm` lets a browser put one object
+  without the keys, held to a size, a media type and a checksum by a
+  policy that `Signer::policy` signs.
 - `lambda`: the request a Lambda function URL or an API Gateway HTTP
   API hands a function in payload 2.0, read with its cookies joined into
   its `cookie` header again, and written back; and a response written as

@@ -314,6 +314,7 @@ fn each_kind_has_its_name() {
     for (kind, name) in [
         (S3Kind::Bucket, "bad_bucket"),
         (S3Kind::Key, "bad_key"),
+        (S3Kind::MediaType, "bad_media_type"),
         (S3Kind::Refused, "refused"),
         (S3Kind::TooLarge, "too_large"),
         (S3Kind::Undated, "undated"),
