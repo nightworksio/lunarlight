@@ -116,8 +116,8 @@ expect(formatted.toString()).toBe(`Hi ${FSI}Ana${PDI} ${FSI}{$gone}${PDI}`);
 ```
 
 Also here: `PluralRules` with CLDR's samples, gettext's `Plural-Forms`
-read and mapped to CLDR's categories, `Pseudo`, which writes a message as
-a pseudo-localised one of the same syntax, and, in Rust alone, the
+read and mapped to CLDR's categories, `Pseudo`, which writes a message of
+MF1, MF2 or Laravel as a pseudo-localised one, and, in Rust alone, the
 placeholders of `printf`, Python, Android, Apple, i18next and others
 compared.
 
