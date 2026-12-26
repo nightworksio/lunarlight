@@ -37,6 +37,10 @@ Read the key from your secrets; the one above is an example's. In place of
 process, `env.r2("FILES")` on Workers. The [table of the
 hosts](../spec/moth-hosts.md#where-files-are-kept) has each.
 
+Name each file yourself, by an id, and keep the name your user gave it beside
+it. `A.txt` and `a.txt` are one file on the disks of macOS and Windows, so of
+two users who choose their names the second may write over the first.
+
 Make a link where a handler decides who may, with `links.read_link` or
 `links.upload`. It is a secret until it expires: keep it out of your logs.
 
@@ -49,6 +53,11 @@ The client sends a `PUT` to the link, with the `Content-Type` the link names.
   size and, where you gave one, its SHA-256.
 - It is at its place once all of it came, and the answer is `204`. Until then
   the file that was there is there.
+
+A link works until it expires, as often as it is used, and at once too: each
+upload is written apart, and the last to end is the file. So a client may have
+as many files half written as it has requests under way, each up to the grant's
+size.
 
 An upload is held to [your own bounds](large-bodies.md#the-bounds) as well, 64
 MiB in five minutes: raise `Limits::reading` for a larger one.
