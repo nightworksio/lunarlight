@@ -1,0 +1,16 @@
+{
+  "component": "files",
+  "case": "grant/takes/another-parameter",
+  "input": {
+    "upload": {
+      "media_type": "text/plain",
+      "most": 5,
+      "sha256_hex": "2cf24dba5fb0a30e26e83b2ac5b9e29e1b161e5c1fa7425e73043362938b9824"
+    },
+    "sent_as": "text/plain; charset=utf-8",
+    "contents_hex": "68656c6c6f"
+  },
+  "expect": {
+    "error": "other_media_type"
+  }
+}

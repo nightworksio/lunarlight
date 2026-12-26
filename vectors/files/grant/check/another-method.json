@@ -1,0 +1,15 @@
+{
+  "component": "files",
+  "case": "grant/check/another-method",
+  "input": {
+    "key_hex": "000102030405060708090a0b0c0d0e0f101112131415161718191a1b1c1d1e1f",
+    "route": "files",
+    "now": "2026-12-26T12:00:00Z",
+    "grant": "eyJhbGciOiJIUzI1NiIsInR5cCI6ImZpbGVzLWdyYW50K2p3dCJ9.eyJhdWQiOiJmaWxlcyIsImV4cCI6MTc5ODI4NzMwMCwiaHRtIjoiR0VUIiwicGF0aCI6ImluL3Bob3RvLnBuZyJ9.e2cVD27Jh1eys17eC_YP2E-hwpAevIoXx_rJ3GfhcgQ",
+    "method": "PUT",
+    "path": "in/photo.png"
+  },
+  "expect": {
+    "error": "other_method"
+  }
+}

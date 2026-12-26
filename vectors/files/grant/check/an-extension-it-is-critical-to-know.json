@@ -1,0 +1,15 @@
+{
+  "component": "files",
+  "case": "grant/check/an-extension-it-is-critical-to-know",
+  "input": {
+    "key_hex": "000102030405060708090a0b0c0d0e0f101112131415161718191a1b1c1d1e1f",
+    "route": "files",
+    "now": "2026-12-26T12:00:00Z",
+    "grant": "eyJhbGciOiJIUzI1NiIsInR5cCI6ImZpbGVzLWdyYW50K2p3dCIsImNyaXQiOlsiYjY0Il19.eyJhdWQiOiJmaWxlcyIsImV4cCI6MTc5ODI4NzMwMCwiaHRtIjoiR0VUIiwicGF0aCI6ImluL3Bob3RvLnBuZyJ9.Tm8Rub28rkPRtdd9nE94H6IuuBRatfNMumoXD7oFi4Y",
+    "method": "GET",
+    "path": "in/photo.png"
+  },
+  "expect": {
+    "error": "malformed"
+  }
+}

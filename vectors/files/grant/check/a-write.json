@@ -1,0 +1,18 @@
+{
+  "component": "files",
+  "case": "grant/check/a-write",
+  "input": {
+    "key_hex": "000102030405060708090a0b0c0d0e0f101112131415161718191a1b1c1d1e1f",
+    "route": "files",
+    "now": "2026-12-26T12:00:00Z",
+    "grant": "eyJhbGciOiJIUzI1NiIsInR5cCI6ImZpbGVzLWdyYW50K2p3dCJ9.eyJhdWQiOiJmaWxlcyIsImV4cCI6MTc5ODI4NzMwMCwiaHRtIjoiUFVUIiwicGF0aCI6ImluL3Bob3RvLnBuZyIsIm1lZGlhIjoiaW1hZ2UvcG5nIiwibW9zdCI6MTA0ODU3NjB9.S6wBCm49fsIySXjXpBtUVsiJaqNPbthLxR2Zs1M3O-4",
+    "method": "PUT",
+    "path": "in/photo.png"
+  },
+  "expect": {
+    "ok": {
+      "media_type": "image/png",
+      "most": 10485760
+    }
+  }
+}
