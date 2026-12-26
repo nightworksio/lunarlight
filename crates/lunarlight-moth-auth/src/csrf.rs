@@ -19,7 +19,8 @@ use crate::session::Session;
 ///
 /// Where the application admits no session there is none to forge a request
 /// of, so it needs none: what a browser says of where a request came from
-/// is checked all the same.
+/// is checked all the same. Where it admits them, the session is found for
+/// a route that takes this alone too, so that its token is checked.
 ///
 /// It looks for the token in a form's field as well, so it reads the body
 /// whole: a handler that reads its body piece by piece takes
@@ -31,7 +32,8 @@ impl<C: Holds<Csrf>> Extract<C> for SameOrigin {
     type Refused = AuthRefusal;
 
     fn wiring() -> Wiring {
-        Wiring::whole_body_or("a CSRF field", "`SameOriginHeader`")
+        let whole = Wiring::whole_body_or("a CSRF field", "`SameOriginHeader`");
+        whole.and(Wiring::where_given(Session::need()))
     }
 
     fn extract(incoming: &Incoming, context: &Arc<C>) -> Result<Self, AuthRefusal> {
@@ -71,7 +73,7 @@ impl<C: Holds<Csrf>> Extract<C> for SameOriginHeader {
     type Refused = AuthRefusal;
 
     fn wiring() -> Wiring {
-        Wiring::nothing()
+        Wiring::where_given(Session::need())
     }
 
     fn extract(incoming: &Incoming, context: &Arc<C>) -> Result<Self, AuthRefusal> {

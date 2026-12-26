@@ -28,6 +28,11 @@ const UNADMITTED: &str = "admission of sessions";
 pub struct Session(lunarlight_signin::Session);
 
 impl Session {
+    /// What a handler that takes one asks of its application.
+    pub(crate) fn need() -> Need {
+        Need::admission::<SessionAdmission>("a session", "`AppAuth::sessions`")
+    }
+
     /// The session admitted beside a request whose `extensions` are
     /// these: for a connection a host holds past the router, whose request
     /// the application admitted as it admits any.
@@ -65,8 +70,7 @@ impl<C> Extract<C> for Session {
     type Refused = AuthRefusal;
 
     fn wiring() -> Wiring {
-        let by = "`AppAuth::sessions`";
-        Wiring::of(Need::admission::<SessionAdmission>("a session", by))
+        Wiring::of(Self::need())
     }
 
     fn extract(incoming: &Incoming, _: &Arc<C>) -> Result<Self, AuthRefusal> {

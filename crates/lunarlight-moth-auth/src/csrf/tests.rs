@@ -72,6 +72,18 @@ fn a_handler_that_changes_something_takes_same_origin_first() {
 }
 
 #[test]
+fn a_route_that_takes_no_session_is_held_to_the_one_its_request_carries() {
+    let ports = Ports::seeded(1);
+    let app = app(&ports);
+    let started = ports.started(&Sessions::new(), "a");
+    let signed_out = |pairs: &[_]| posted(&app, "/sign-out", browser(&started), pairs);
+    assert_eq!(signed_out(&[]), StatusCode::FORBIDDEN, "no token is sent");
+    let token = started.session().csrf().expose();
+    let sent = [("x-csrf-token", token)];
+    assert_eq!(signed_out(&sent), StatusCode::NO_CONTENT);
+}
+
+#[test]
 fn a_session_that_was_refused_carries_no_token_to_check() {
     let ports = Ports::seeded(1);
     let gone = [("cookie", "__Host-session=gone")];
