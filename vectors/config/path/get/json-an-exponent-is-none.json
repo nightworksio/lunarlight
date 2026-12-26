@@ -1,0 +1,14 @@
+{
+  "component": "config",
+  "case": "path/get/json-an-exponent-is-none",
+  "input": {
+    "format": "json",
+    "text": "{\"a\": 1e3}",
+    "path": [
+      "a"
+    ]
+  },
+  "expect": {
+    "ok": null
+  }
+}

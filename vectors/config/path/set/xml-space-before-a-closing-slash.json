@@ -1,0 +1,15 @@
+{
+  "component": "config",
+  "case": "path/set/xml-space-before-a-closing-slash",
+  "input": {
+    "format": "xml",
+    "text": "<a b='1' />",
+    "path": [
+      "a"
+    ],
+    "value": "x"
+  },
+  "expect": {
+    "ok": "<a b='1'>x</a>"
+  }
+}

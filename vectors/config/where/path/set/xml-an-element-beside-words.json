@@ -1,0 +1,27 @@
+{
+  "component": "config",
+  "case": "where/path/set/xml-an-element-beside-words",
+  "input": {
+    "format": "xml",
+    "text": "<a><b>x</b></a>",
+    "path": [
+      "a",
+      "b",
+      "c"
+    ],
+    "value": "v"
+  },
+  "expect": {
+    "ok": {
+      "at": 3,
+      "column": 4,
+      "error": "mismatch",
+      "line": 1,
+      "path": [
+        "a",
+        "b",
+        "c"
+      ]
+    }
+  }
+}

@@ -1,0 +1,14 @@
+{
+  "component": "config",
+  "case": "path/get/json-the-empty-key",
+  "input": {
+    "format": "json",
+    "text": "{\n  \"server\": {\n    \"port\": 80,\n    \"on\": true,\n    \"ratio\": 1.5,\n    \"big\": 12345678901234567890,\n    \"none\": null,\n    \"name\": \"\\u00e9 \\\"x\\\"\",\n    \"list\": [\"a\", {\"b\": -1}]\n  },\n  \"\": \"nameless\"\n}\n",
+    "path": [
+      ""
+    ]
+  },
+  "expect": {
+    "ok": "nameless"
+  }
+}

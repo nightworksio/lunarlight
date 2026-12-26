@@ -56,8 +56,11 @@
 //! refused as [`Kind::Php`]. Every other byte stays as it was.
 //!
 //! - [`path`] reaches a value by a dotted path, `server.auth.token`, in a
-//!   YAML, an INI, a `.env`, a TOML or a PHP file alike, through [`Format`]. YAML
-//!   is read and edited by `lunarlight-yaml`, and TOML by `lunarlight-toml`.
+//!   YAML, an INI, a `.env`, a TOML, a PHP, a JSON or an XML file alike,
+//!   through [`Format`]. YAML is read and edited by `lunarlight-yaml`, TOML
+//!   by `lunarlight-toml` and JSON by `lunarlight-json`. In XML, read by
+//!   `lunarlight-xml`, a path names an element by its name from the root's
+//!   on, or an attribute as `@name`.
 //! - [`Regions`] are blocks of another program's file that the caller
 //!   writes and owns, between a line that opens one and a line that closes
 //!   it, each naming the owner.
@@ -127,6 +130,9 @@
 //! let yaml = "service:\n  port: 80 # inside\n";
 //! let changed = path::set(Format::Yaml, yaml, &["service", "port"], "8080", &Limits::new())?;
 //! assert_eq!(changed, "service:\n  port: 8080 # inside\n");
+//! let xml = "<config>\n  <port>80</port> <!-- inside -->\n</config>\n";
+//! let changed = path::set(Format::Xml, xml, &["config", "port"], "8080", &Limits::new())?;
+//! assert_eq!(changed, "<config>\n  <port>8080</port> <!-- inside -->\n</config>\n");
 //!
 //! let regions = Regions::new("# >>> app: ", "# <<< app: ")?;
 //! let wired = regions.put("other: settings\n", "proxy", "route: /app\n")?;
@@ -148,6 +154,7 @@
 pub mod dotenv;
 mod error;
 pub mod ini;
+mod json;
 mod limits;
 mod lined;
 mod ours;
@@ -158,6 +165,7 @@ mod problem;
 mod region;
 #[cfg(test)]
 mod tables;
+pub mod xml;
 
 pub use dotenv::Dotenv;
 pub use error::{Error, Kind};

@@ -1,0 +1,14 @@
+{
+  "component": "config",
+  "case": "path/get/xml-text-and-cdata-as-they-say",
+  "input": {
+    "format": "xml",
+    "text": "<s:a x:b='1&#9;\t'> v<!-- c --><![CDATA[<w>]]>&amp; </s:a>",
+    "path": [
+      "s:a"
+    ]
+  },
+  "expect": {
+    "ok": " v<w>& "
+  }
+}

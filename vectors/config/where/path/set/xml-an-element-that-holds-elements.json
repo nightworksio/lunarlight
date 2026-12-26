@@ -1,0 +1,23 @@
+{
+  "component": "config",
+  "case": "where/path/set/xml-an-element-that-holds-elements",
+  "input": {
+    "format": "xml",
+    "text": "\n<a><b/></a>",
+    "path": [
+      "a"
+    ],
+    "value": "v"
+  },
+  "expect": {
+    "ok": {
+      "at": 1,
+      "column": 1,
+      "error": "not_scalar",
+      "line": 2,
+      "path": [
+        "a"
+      ]
+    }
+  }
+}

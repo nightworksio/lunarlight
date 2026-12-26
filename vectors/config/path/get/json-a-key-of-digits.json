@@ -1,0 +1,14 @@
+{
+  "component": "config",
+  "case": "path/get/json-a-key-of-digits",
+  "input": {
+    "format": "json",
+    "text": "{\"0\": \"x\"}",
+    "path": [
+      "0"
+    ]
+  },
+  "expect": {
+    "ok": "x"
+  }
+}

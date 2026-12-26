@@ -1,0 +1,24 @@
+{
+  "component": "config",
+  "case": "where/path/get/xml-an-empty-step",
+  "input": {
+    "format": "xml",
+    "text": "<a/>",
+    "path": [
+      "a",
+      ""
+    ]
+  },
+  "expect": {
+    "ok": {
+      "at": null,
+      "column": null,
+      "error": "path",
+      "line": null,
+      "path": [
+        "a",
+        ""
+      ]
+    }
+  }
+}

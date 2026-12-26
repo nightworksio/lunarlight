@@ -1,0 +1,23 @@
+{
+  "component": "config",
+  "case": "where/path/get/json-past-the-bytes",
+  "input": {
+    "format": "json",
+    "text": "{\"a\": 1}",
+    "path": [
+      "a"
+    ],
+    "limits": {
+      "bytes": 7
+    }
+  },
+  "expect": {
+    "ok": {
+      "at": 7,
+      "column": 8,
+      "error": "too_large",
+      "line": 1,
+      "path": null
+    }
+  }
+}

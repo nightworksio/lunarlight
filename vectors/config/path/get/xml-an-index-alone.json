@@ -1,0 +1,14 @@
+{
+  "component": "config",
+  "case": "path/get/xml-an-index-alone",
+  "input": {
+    "format": "xml",
+    "text": "<?xml version=\"1.0\"?>\n<config>\n  <!-- Where it listens. -->\n  <port>80</port> <!-- inside -->\n  <server name='a'>\n    <url>http://a</url>\n  </server>\n  <server name='b'/>\n</config>\n",
+    "path": [
+      "0"
+    ]
+  },
+  "expect": {
+    "ok": null
+  }
+}

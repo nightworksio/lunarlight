@@ -1,0 +1,16 @@
+{
+  "component": "config",
+  "case": "path/set/xml-after-a-comment-alone",
+  "input": {
+    "format": "xml",
+    "text": "<a><!-- c --></a>",
+    "path": [
+      "a",
+      "b"
+    ],
+    "value": "v"
+  },
+  "expect": {
+    "ok": "<a><!-- c -->\n  <b>v</b>\n</a>"
+  }
+}

@@ -30,8 +30,8 @@
 //!   text, as the `.env` edits do.
 //! - `path/dotted/…`: `{ "path" }`, and its steps.
 //! - `path/get/…`: `{ "format", "text", "path" }`, `format` one of `yaml`,
-//!   `ini`, `dotenv` and `toml` and `path` a list of steps, and the value
-//!   as text or `null`.
+//!   `ini`, `dotenv`, `toml`, `php`, `json` and `xml` and `path` a list of
+//!   steps, and the value as text or `null`.
 //! - `path/set/…`: `{ "format", "text", "path", "value" }`, and the text.
 //! - `region/…`: `{ "opens", "closes", "note", "text" }`, `note` left out
 //!   for none, and for `put/` an `owner` and a `body`, which answers the
@@ -64,10 +64,12 @@
 //! refused for, in the text it would make, and
 //! `null` for both where what was asked is the reason or a TOML reader
 //! named no place. The kinds are `too_large`, `too_many_lines`,
-//! `line_break`, `key`, `path`, `no_path`, `mismatch`, `key_exists`,
-//! `marks`, `body`, `unclosed`, `nested`,
-//! those `lunarlight-yaml` names, those `lunarlight-toml` names, and for a
-//! PHP file's `php`, `php_too_deep`, `php_no_array` and `php_expression`. A
+//! `line_break`, `key`, `path`, `no_path`, `mismatch`, `not_scalar`,
+//! `key_exists`, `marks`, `body`, `unclosed`, `nested`,
+//! those `lunarlight-yaml` names, those `lunarlight-toml` names, those
+//! `lunarlight-json` names, for a PHP file `php`, `php_too_deep`,
+//! `php_no_array` and `php_expression`, and for an XML file `xml`,
+//! `doctype`, `entity`, `too_deep`, `no_root` and `unwritable`. A
 //! refusal a TOML reader would give answers `fix` too: the sentence that
 //! says how to put it right, as `lunarlight-toml` words it.
 //!
@@ -249,6 +251,8 @@ mod runner {
             "dotenv" => Format::Dotenv,
             "toml" => Format::Toml,
             "php" => Format::Php,
+            "json" => Format::Json,
+            "xml" => Format::Xml,
             other => panic!("no format {other}"),
         }
     }

@@ -1,0 +1,16 @@
+{
+  "component": "config",
+  "case": "path/set/xml-into-an-element-of-spaces",
+  "input": {
+    "format": "xml",
+    "text": "<a>  </a>",
+    "path": [
+      "a",
+      "b"
+    ],
+    "value": "v"
+  },
+  "expect": {
+    "ok": "<a>\n  <b>v</b>\n</a>"
+  }
+}

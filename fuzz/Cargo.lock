@@ -877,8 +877,10 @@ name = "lunarlight-config"
 version = "0.0.0"
 dependencies = [
  "lunarlight-crypto",
+ "lunarlight-json",
  "lunarlight-lines",
  "lunarlight-toml",
+ "lunarlight-xml",
  "lunarlight-yaml",
 ]
 

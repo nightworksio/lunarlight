@@ -1,0 +1,16 @@
+{
+  "component": "config",
+  "case": "path/set/xml-no-indentation-as-the-file-has-none",
+  "input": {
+    "format": "xml",
+    "text": "<a>\n<b/>\n</a>",
+    "path": [
+      "a",
+      "c"
+    ],
+    "value": "v"
+  },
+  "expect": {
+    "ok": "<a>\n<b/>\n<c>v</c>\n</a>"
+  }
+}

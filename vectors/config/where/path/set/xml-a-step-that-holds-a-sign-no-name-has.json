@@ -1,0 +1,25 @@
+{
+  "component": "config",
+  "case": "where/path/set/xml-a-step-that-holds-a-sign-no-name-has",
+  "input": {
+    "format": "xml",
+    "text": "<a/>",
+    "path": [
+      "a",
+      "×"
+    ],
+    "value": "v"
+  },
+  "expect": {
+    "ok": {
+      "at": null,
+      "column": null,
+      "error": "key",
+      "line": null,
+      "path": [
+        "a",
+        "×"
+      ]
+    }
+  }
+}

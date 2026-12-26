@@ -1,0 +1,16 @@
+{
+  "component": "config",
+  "case": "path/set/json-the-keys-on-the-way-are-added",
+  "input": {
+    "format": "json",
+    "text": "{\n  \"a\": 1\n}\n",
+    "path": [
+      "b",
+      "c"
+    ],
+    "value": "x"
+  },
+  "expect": {
+    "ok": "{\n  \"a\": 1,\n  \"b\": {\n    \"c\": \"x\"\n  }\n}\n"
+  }
+}

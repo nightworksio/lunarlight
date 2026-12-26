@@ -29,21 +29,31 @@ pub enum Kind {
     LineBreak,
     /// A key or a section that the format cannot write: in a `.env` file
     /// anything but letters, digits, `_`, `.` and `-`; an empty key or
-    /// section in an INI file; an empty owner of a region.
+    /// section in an INI file; a step that is no name in an XML file; an
+    /// empty owner of a region.
     Key,
     /// A path that the format cannot name: an empty step, a `\` in a dotted
-    /// path that escapes neither `.` nor `\`, or a number of steps the
-    /// format has no place for.
+    /// path that escapes neither `.` nor `\`, a number of steps the format
+    /// has no place for, or in an XML file an attribute that has no name,
+    /// is no last step or is in no element.
     Path,
     /// A key the file, its section or its array does not have, or in a PHP
     /// file an index past the last element of an array or, for an edit
     /// that needs a key, the array the file returns. In a PHP file it is
     /// at the first byte of the array the path stops in; in a `.env` or an
-    /// INI file, what was asked is the reason.
+    /// INI file, what was asked is the reason. In an XML file it is a root
+    /// element of another name, or an index no element has, at the first
+    /// byte of the element the path stops in.
     NoPath,
-    /// In a PHP file, a path that steps into a value that is no array, at
-    /// the first byte of that value.
+    /// In a PHP file, a path that steps into a value that is no array, and
+    /// in an XML file one that would add an element beside words, at the
+    /// first byte of that value or element.
     Mismatch,
+    /// In a JSON or an XML file, a value to be written over that is no
+    /// single one, at its first byte: an array or an object, or an element
+    /// that holds an element, a comment or an instruction. They would be
+    /// lost without a word.
+    NotScalar,
     /// A key added to the file, its section or its array, which has it
     /// already, at the first byte of the key that is there.
     KeyExists,
@@ -73,13 +83,20 @@ pub enum Kind {
     /// [`Php`](crate::Php) refuses a file, or a value to write, for the
     /// reason it names.
     Php(crate::php::Reason),
+    /// The JSON is refused, or an edit of it, for the reason
+    /// `lunarlight-json` names.
+    Json(lunarlight_json::Kind),
+    /// An XML file is refused, or a value to write into one, for the reason
+    /// it names.
+    Xml(crate::xml::Reason),
 }
 
 impl Kind {
     /// The kind's name, in `snake_case`: what a caller logs and matches on,
     /// and what a vector expects. A refusal of the YAML is named as
     /// `lunarlight-yaml` names it, and one of the TOML as `lunarlight-toml`
-    /// names it, a TOML reader's by its [`Reason`](crate::toml::Reason).
+    /// names it, a TOML reader's by its [`Reason`](crate::toml::Reason). One
+    /// of the JSON is named as `lunarlight-json` names it.
     #[must_use]
     pub const fn name(self) -> &'static str {
         match self {
@@ -90,6 +107,7 @@ impl Kind {
             Self::Path => "path",
             Self::NoPath => "no_path",
             Self::Mismatch => "mismatch",
+            Self::NotScalar => "not_scalar",
             Self::KeyExists => "key_exists",
             Self::Marks => "marks",
             Self::Body => "body",
@@ -98,6 +116,8 @@ impl Kind {
             Self::Yaml(kind) => kind.name(),
             Self::Toml(kind) => kind.name(),
             Self::Php(reason) => reason.name(),
+            Self::Json(kind) => kind.name(),
+            Self::Xml(reason) => reason.name(),
         }
     }
 }
@@ -114,6 +134,7 @@ impl fmt::Display for Kind {
             Self::Path => f.write_str("the format cannot name the path"),
             Self::NoPath => f.write_str("the path names no value"),
             Self::Mismatch => f.write_str("the path steps into a value of another kind"),
+            Self::NotScalar => f.write_str("the path names what is no single value"),
             Self::KeyExists => f.write_str("the table has that key already"),
             Self::Marks => f.write_str("the marks could be read as each other or as nothing"),
             Self::Body => f.write_str("the region's body holds a line that starts as a mark"),
@@ -122,6 +143,8 @@ impl fmt::Display for Kind {
             Self::Yaml(kind) => kind.fmt(f),
             Self::Toml(kind) => kind.fmt(f),
             Self::Php(reason) => reason.fmt(f),
+            Self::Json(kind) => kind.fmt(f),
+            Self::Xml(reason) => reason.fmt(f),
         }
     }
 }
@@ -154,7 +177,7 @@ impl Error {
     }
 
     /// The error of `kind` at byte `at` of `text`, on the lines `ends` ends.
-    fn placed(kind: Kind, text: &str, ends: Ends, at: usize) -> Self {
+    pub(crate) fn placed(kind: Kind, text: &str, ends: Ends, at: usize) -> Self {
         Self {
             kind,
             place: Some(Place::new(text, ends, at)),
@@ -452,6 +475,21 @@ mod tests {
                 Kind::Mismatch,
                 "mismatch",
                 "the path steps into a value of another kind",
+            ),
+            (
+                Kind::NotScalar,
+                "not_scalar",
+                "the path names what is no single value",
+            ),
+            (
+                Kind::Json(lunarlight_json::Kind::Trailing),
+                "trailing",
+                "something follows the value",
+            ),
+            (
+                Kind::Xml(crate::xml::Reason::NoRoot),
+                "no_root",
+                "the file has no element",
             ),
             (
                 Kind::KeyExists,

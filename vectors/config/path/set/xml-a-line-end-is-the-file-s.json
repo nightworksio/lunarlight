@@ -1,0 +1,15 @@
+{
+  "component": "config",
+  "case": "path/set/xml-a-line-end-is-the-file-s",
+  "input": {
+    "format": "xml",
+    "text": "<a>1</a>\r\n",
+    "path": [
+      "a"
+    ],
+    "value": "x\ny"
+  },
+  "expect": {
+    "ok": "<a>x\r\ny</a>\r\n"
+  }
+}

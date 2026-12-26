@@ -1,0 +1,27 @@
+{
+  "component": "config",
+  "case": "where/path/set/xml-an-index-not-there",
+  "input": {
+    "format": "xml",
+    "text": "<a><b/></a>",
+    "path": [
+      "a",
+      "b",
+      "1"
+    ],
+    "value": "v"
+  },
+  "expect": {
+    "ok": {
+      "at": 3,
+      "column": 4,
+      "error": "no_path",
+      "line": 1,
+      "path": [
+        "a",
+        "b",
+        "1"
+      ]
+    }
+  }
+}

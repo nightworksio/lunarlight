@@ -1,0 +1,25 @@
+{
+  "component": "config",
+  "case": "where/path/set/xml-an-attribute-that-ends-its-value",
+  "input": {
+    "format": "xml",
+    "text": "<a/>",
+    "path": [
+      "a",
+      "@b='1' c"
+    ],
+    "value": "v"
+  },
+  "expect": {
+    "ok": {
+      "at": null,
+      "column": null,
+      "error": "key",
+      "line": null,
+      "path": [
+        "a",
+        "@b='1' c"
+      ]
+    }
+  }
+}

@@ -18,8 +18,16 @@
 //!   key `""` is a step like any other, so that the path of an error about
 //!   a setting is one [`get`] reaches it by.
 //! - In a PHP file, each step is a key of an array, as [`Php`] follows one,
-//!   and `''` is a key like any other too. In every other format an empty
-//!   step names nothing.
+//!   and `''` is a key like any other too.
+//! - In JSON, each step is a key of an object, or the index of an item of
+//!   an array, and `""` is a key like any other.
+//! - In XML, the first step is the name of the root element and each one
+//!   after it that of an element within, as the file writes it. Where there
+//!   are several of one name, an index after the name picks one, from 0,
+//!   and the first is meant without it. A last step that starts with `@` is
+//!   an attribute: `config.server.1.@name`.
+//!
+//! In every other format an empty step names nothing.
 
 use lunarlight_yaml::edit::{self, Scalar};
 use lunarlight_yaml::{Node, Value};
@@ -27,7 +35,7 @@ use lunarlight_yaml::{Node, Value};
 use crate::ini::Value as IniValue;
 use crate::php::Value as PhpValue;
 use crate::toml::Value as TomlValue;
-use crate::{Dotenv, Error, Ini, Kind, Limits, Php, Toml};
+use crate::{Dotenv, Error, Ini, Kind, Limits, Php, Toml, json, xml};
 
 /// The format of a file a value is reached in.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
@@ -43,6 +51,11 @@ pub enum Format {
     Toml,
     /// A PHP file that returns an array, as [`Php`] reads it.
     Php,
+    /// JSON, read and edited by `lunarlight-json`.
+    Json,
+    /// XML, read by `lunarlight-xml`: the text of an element, or the value
+    /// of an attribute.
+    Xml,
 }
 
 /// The steps of the dotted path `path`: parted at each `.`, where `\.`
@@ -75,18 +88,22 @@ pub fn dotted(path: &str) -> Result<Vec<String>, Error> {
 
 /// The value at `path` of `text`, a file in `format`, as text: a string as
 /// it reads; in YAML and TOML an integer in decimal and a boolean as `true`
-/// or `false`; in an INI file a byte array that is UTF-8 as its text.
+/// or `false`, and in JSON too, a whole number as it is written; in an INI
+/// file a byte array that is UTF-8 as its text; in XML the text of an
+/// element, its white space with it, or the value of an attribute.
 /// Nothing where the file holds no such value, or holds a null, a float,
 /// which has no one spelling in every language, a sequence or a mapping
 /// there, in TOML an array, a table, a date or a time, in an INI file a
-/// list, a geometry, no value or a binary stream, or in PHP an array or
-/// any other expression than a string that says a text.
+/// list, a geometry, no value or a binary stream, in PHP an array or
+/// any other expression than a string that says a text, or in XML an
+/// element that holds elements.
 ///
 /// # Errors
 ///
-/// [`Kind::Path`] for a path with an empty step, but in TOML and PHP, or with a
-/// number of steps the format has no place for; whatever the format's reader refuses the
-/// file for, within `limits`.
+/// [`Kind::Path`] for a path with an empty step, but in TOML, PHP and JSON,
+/// or with a number of steps the format has no place for, and in XML for an
+/// attribute that has no name, is no last step or is in no element; whatever
+/// the format's reader refuses the file for, within `limits`.
 pub fn get(
     format: Format,
     text: &str,
@@ -151,6 +168,8 @@ fn got(
                 PhpValue::Array(_) | PhpValue::Expression => None,
             }))
         }
+        Format::Json => json::get(text, path, *limits),
+        Format::Xml => xml::get(text, path, *limits),
     }
 }
 
@@ -167,11 +186,23 @@ fn got(
 /// keeps its kind the same way, `value` read as a bare value of TOML is,
 /// and is set as [`Toml::put`] sets it, the keys on the way added. In PHP
 /// it is written as text, as [`Php::put`] writes it, the keys on the way
-/// added.
+/// added. In JSON a value keeps its kind as in YAML, and the keys on the way
+/// are added in the layout the file has.
+///
+/// In XML the text of the element, or the value of the attribute, is
+/// written over, a CDATA section with it. An attribute the element lacks is
+/// added after its last, and the elements on the way after the last one
+/// beside them, on lines of their own where that one is.
 ///
 /// # Errors
 ///
-/// As [`get`], and whatever the format's writer refuses the value for.
+/// As [`get`], and whatever the format's writer refuses the value for. In
+/// JSON and XML, [`Kind::NotScalar`] where the value at the path is an array
+/// or an object, or an element that holds an element, a comment or an
+/// instruction, which would go with it. In XML, [`Kind::NoPath`] where the
+/// root element has another name or an index names no element,
+/// [`Kind::Mismatch`] where an element would be added beside words, and
+/// [`Kind::Key`] where a step is no name XML can write.
 pub fn set(
     format: Format,
     text: &str,
@@ -189,12 +220,15 @@ pub(crate) fn steps<S: AsRef<str>>(path: &[S]) -> Vec<&str> {
 }
 
 /// `error`, about the setting at `path` where the path is what it is about:
-/// a path the format cannot name, or one a YAML edit cannot follow. A file
-/// past its bounds or YAML that does not read is about no one setting.
+/// a path the format cannot name, or one a YAML or a JSON edit cannot
+/// follow. A file past its bounds or one that does not read is about no one
+/// setting.
 fn about(error: Error, path: &[&str]) -> Error {
+    use lunarlight_json::Kind as Json;
     use lunarlight_yaml::Kind as Yaml;
     match error.reason() {
         Kind::Path
+        | Kind::Json(Json::NoPath | Json::Mismatch)
         | Kind::Yaml(Yaml::NoPath | Yaml::Mismatch | Yaml::NotScalar | Yaml::Shared | Yaml::Flow) => {
             error.about(path)
         }
@@ -245,13 +279,15 @@ fn written(
             file.put(path, &PhpValue::Text(value.to_owned()))?;
             Ok(file.text().to_owned())
         }
+        Format::Json => json::set(text, path, value, *limits),
+        Format::Xml => xml::set(text, path, value, *limits),
     }
 }
 
-/// Refuses a path with an empty step, but in TOML and PHP, which read the
-/// empty key `""` as a key like any other.
+/// Refuses a path with an empty step, but in TOML, PHP and JSON, which read
+/// the empty key `""` as a key like any other.
 fn checked(format: Format, path: &[&str]) -> Result<(), Error> {
-    let empty = matches!(format, Format::Toml | Format::Php);
+    let empty = matches!(format, Format::Toml | Format::Php | Format::Json);
     if !empty && path.iter().any(|step| step.is_empty()) {
         return Err(Error::asked(Kind::Path));
     }
@@ -281,16 +317,23 @@ fn kept<'v>(text: &str, path: &[&str], value: &'v str, limits: &Limits) -> Scala
 fn at<'d>(node: Node<'d>, path: &[&str]) -> Option<Node<'d>> {
     path.iter().try_fold(node, |node, step| match node.value() {
         Value::Mapping(mapping) => mapping.get(step),
-        Value::Sequence(sequence) => {
-            let digits = step.bytes().all(|byte| byte.is_ascii_digit());
-            let leading = step.len() > 1 && step.starts_with('0');
-            let index = (digits && !leading)
-                .then(|| step.parse::<usize>().ok())
-                .flatten()?;
-            sequence.get(index)
-        }
+        Value::Sequence(sequence) => sequence.get(index(step)?),
         _ => None,
     })
+}
+
+/// The index `step` names, counted from 0: none for a number past any
+/// index a list has here.
+pub(crate) fn index(step: &str) -> Option<usize> {
+    is_count(step).then(|| step.parse().ok()).flatten()
+}
+
+/// Whether `text` is a count in decimal digits, without a leading zero.
+pub(crate) fn is_count(text: &str) -> bool {
+    text == "0"
+        || (!text.is_empty()
+            && !text.starts_with('0')
+            && text.bytes().all(|byte| byte.is_ascii_digit()))
 }
 
 /// The one step of a `.env` file's path.

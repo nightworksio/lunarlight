@@ -1,0 +1,23 @@
+{
+  "component": "config",
+  "case": "where/path/set/xml-an-element-that-holds-a-comment",
+  "input": {
+    "format": "xml",
+    "text": "<a>1<!-- c --></a>",
+    "path": [
+      "a"
+    ],
+    "value": "v"
+  },
+  "expect": {
+    "ok": {
+      "at": 0,
+      "column": 1,
+      "error": "not_scalar",
+      "line": 1,
+      "path": [
+        "a"
+      ]
+    }
+  }
+}

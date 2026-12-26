@@ -1,0 +1,15 @@
+{
+  "component": "config",
+  "case": "path/set/xml-nothing-in-an-empty-element",
+  "input": {
+    "format": "xml",
+    "text": "<a />",
+    "path": [
+      "a"
+    ],
+    "value": ""
+  },
+  "expect": {
+    "ok": "<a />"
+  }
+}

@@ -1,0 +1,17 @@
+{
+  "component": "config",
+  "case": "path/set/xml-in-an-empty-element-on-the-line-of-others",
+  "input": {
+    "format": "xml",
+    "text": "<a><b/></a>",
+    "path": [
+      "a",
+      "b",
+      "c"
+    ],
+    "value": "v"
+  },
+  "expect": {
+    "ok": "<a><b><c>v</c></b></a>"
+  }
+}

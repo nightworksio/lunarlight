@@ -1,0 +1,14 @@
+{
+  "component": "config",
+  "case": "path/get/xml-a-name-without-its-prefix",
+  "input": {
+    "format": "xml",
+    "text": "<s:a x:b='1&#9;\t'> v<!-- c --><![CDATA[<w>]]>&amp; </s:a>",
+    "path": [
+      "a"
+    ]
+  },
+  "expect": {
+    "ok": null
+  }
+}

@@ -1,0 +1,15 @@
+{
+  "component": "config",
+  "case": "path/set/json-text-given-a-number-stays-text",
+  "input": {
+    "format": "json",
+    "text": "{ \"a\" : \"x\" }\n",
+    "path": [
+      "a"
+    ],
+    "value": "80"
+  },
+  "expect": {
+    "ok": "{ \"a\" : \"80\" }\n"
+  }
+}

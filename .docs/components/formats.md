@@ -12,7 +12,7 @@ never what.
 | [`toml`](#toml) | TOML read with spans and edited in place, and its strings written one way | yes | | yes |
 | [`xml`](#xml) | XML and HTML read with spans, escaped one way | yes | | |
 | [`csv`](#csv) | CSV read and written, with the spreadsheet guard | yes | yes | yes |
-| [`config`](#config) | `.env`, INI, TOML and PHP arrays edited in place, regions of others' files | yes | | yes |
+| [`config`](#config) | `.env`, INI, TOML and PHP arrays edited in place, a value at a path of any format, regions of others' files | yes | | yes |
 | [`gitconfig`](#gitconfig) | git's config read as git reads it | yes | | |
 | [`tar`](#tar) | tar archives read within limits, no path let out, no link followed, and written | yes | | |
 | [`gzip`](#gzip) | gzip read to bytes within bounds on size and ratio | yes | | |
@@ -184,8 +184,9 @@ See the [crate README](../../crates/lunarlight-csv/README.md),
 ## `config`
 
 `.env` as Compose reads it, INI as Qt's settings do, TOML, and a PHP
-file that returns an array, each edited in place; a dotted path into any of them, YAML included; and
-`Regions`, the blocks of another program's file that are yours.
+file that returns an array, each edited in place; a dotted path into any
+of them, and into YAML, JSON and XML; and `Regions`, the blocks of another
+program's file that are yours.
 
 <!-- from: crates/lunarlight-config/src/lib.rs -->
 

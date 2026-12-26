@@ -1,0 +1,16 @@
+{
+  "component": "config",
+  "case": "path/set/xml-into-an-element-of-a-line-end",
+  "input": {
+    "format": "xml",
+    "text": "<a>\r\n</a>",
+    "path": [
+      "a",
+      "b"
+    ],
+    "value": "v"
+  },
+  "expect": {
+    "ok": "<a>\r\n  <b>v</b>\r\n</a>"
+  }
+}

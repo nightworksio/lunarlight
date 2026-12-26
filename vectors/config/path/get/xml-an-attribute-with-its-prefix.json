@@ -1,0 +1,15 @@
+{
+  "component": "config",
+  "case": "path/get/xml-an-attribute-with-its-prefix",
+  "input": {
+    "format": "xml",
+    "text": "<s:a x:b='1&#9;\t'> v<!-- c --><![CDATA[<w>]]>&amp; </s:a>",
+    "path": [
+      "s:a",
+      "@x:b"
+    ]
+  },
+  "expect": {
+    "ok": "1\t "
+  }
+}
