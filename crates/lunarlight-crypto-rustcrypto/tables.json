@@ -12,7 +12,11 @@
   "PKCS12": {
     "floor_iterations": 10000,
     "iterations": 10000,
+    "most_bags": 64,
+    "most_bytes": 262144,
+    "most_depth": 4,
     "most_iterations": 100000,
+    "most_read_iterations": 1000000,
     "salt_length": 16
   }
 }

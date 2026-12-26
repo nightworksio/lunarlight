@@ -140,6 +140,9 @@ pZGH6SRpkNtoIAiw4 = "pZGH6SRpkNtoIAiw4"
 # The plural of GTIN, GS1's Global Trade Item Number, which is cut at its
 # small letter into `GTI` and `Ns`.
 GTINs = "GTINs"
+# The `des` crate's name of triple DES, encrypt, decrypt and encrypt under
+# three keys, which is cut into `Tdes` and `Ede`.
+TdesEde3 = "TdesEde3"
 
 # The countries of SWIFT's IBAN Registry by their codes of ISO 3166-1, which
 # ident's crate, its tables.json and its TypeScript twin list with each

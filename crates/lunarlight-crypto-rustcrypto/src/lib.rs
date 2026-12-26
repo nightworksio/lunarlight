@@ -40,6 +40,11 @@
 //! iterations unless the caller asks for fewer by name with
 //! [`Bundling::below_floor`].
 //!
+//! It reads a bundle anybody wrote too ([`RustCrypto::unbundled`]), by its
+//! password and within bounds: its MAC is compared in constant time before
+//! anything is decrypted, and what is written under SHA-1, triple DES or
+//! RC2 is read only where the caller names each ([`OldAlgorithm`]).
+//!
 //! It draws a private key from that source too ([`RustCrypto::drawn`]), so
 //! that a certificate made for a server
 //! ([`SelfSigned`](lunarlight_crypto::x509::SelfSigned)) needs no key from
@@ -101,7 +106,7 @@
 //! Each family of algorithms is a feature, all on by default but one:
 //! `rsa`, `ecdsa`, `ed25519`, `ml-dsa`, `seal` for sealing, `sealed-box`
 //! for libsodium's sealed box, `ecdh` for the key agreement, `push` for
-//! the content coding and Web Push, and `pkcs12` for the bundle, each of
+//! the content coding and Web Push, and `pkcs12` for the bundles, each of
 //! the last four a build without it does not carry out at all.
 //!
 //! A build that turns one off leaves its arithmetic out, and answers its
@@ -158,8 +163,9 @@ pub use drawing::{DrawError, MOST_SCALAR_DRAWS, RSA_DRAWN_BITS, RSA_DRAWN_EXPONE
 pub use keys::{FEWEST_RSA_BITS, KEPT, MOST_RSA_BITS};
 #[cfg(feature = "pkcs12")]
 pub use pkcs12::{
-    BundleError, Bundling, FLOOR_PKCS12_ITERATIONS, MOST_PKCS12_ITERATIONS, PKCS12_ITERATIONS,
-    PKCS12_SALT_LENGTH,
+    BundleError, Bundling, FLOOR_PKCS12_ITERATIONS, MOST_PKCS12_BAGS, MOST_PKCS12_BYTES,
+    MOST_PKCS12_DEPTH, MOST_PKCS12_ITERATIONS, MOST_PKCS12_READ_ITERATIONS, OldAlgorithm,
+    PKCS12_ITERATIONS, PKCS12_SALT_LENGTH, UnbundleError, Unbundled, Unbundling,
 };
 
 /// Signs, verifies and seals in pure Rust.

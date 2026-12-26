@@ -31,6 +31,18 @@ fn of(drawn: Vec<u8>) -> RustCrypto<FakeRandom> {
     RustCrypto::new(FakeRandom::of(drawn))
 }
 
+/// The key a bundle's MAC is taken with.
+fn mac_key(password: &str, salt: &[u8], iterations: u32) -> Zeroizing<Vec<u8>> {
+    derived(
+        Hash::Sha256,
+        Use::Mac,
+        password,
+        salt,
+        iterations,
+        KEY_LENGTH,
+    )
+}
+
 /// The Ed25519 key of RFC 8037, named `server`.
 fn key() -> PrivateKey {
     let pem = example(RFC8037).key.private().unwrap().to_pem();
@@ -239,11 +251,12 @@ fn the_mac_key_is_derived_as_openssl_derives_it() {
 #[test]
 fn a_salt_or_a_password_longer_than_a_block_is_filled_to_whole_blocks() {
     let long = vec![7; 65];
-    let filled = filled(&long);
+    let filled = derive::filled(&long, SHA256_BLOCK);
     assert_eq!(filled.len(), 128);
     assert!(filled.iter().all(|&byte| byte == 7));
-    assert_eq!(*super::filled(&[1, 2, 3]), [1, 2, 3].repeat(22)[..64]);
-    assert!(super::filled(&[]).is_empty());
+    let short = derive::filled(&[1, 2, 3], SHA256_BLOCK);
+    assert_eq!(*short, [1, 2, 3].repeat(22)[..64]);
+    assert_eq!(*derive::filled(&[], SHA256_BLOCK), Vec::<u8>::new());
 }
 
 #[test]

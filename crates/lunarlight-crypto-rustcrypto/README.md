@@ -42,6 +42,11 @@ Its keys are derived with at least `FLOOR_PKCS12_ITERATIONS`
 iterations unless the caller asks for fewer by name with
 `Bundling::below_floor`.
 
+It reads a bundle anybody wrote too (`RustCrypto::unbundled`), by its
+password and within bounds: its MAC is compared in constant time before
+anything is decrypted, and what is written under SHA-1, triple DES or
+RC2 is read only where the caller names each (`OldAlgorithm`).
+
 It draws a private key from that source too (`RustCrypto::drawn`), so
 that a certificate made for a server
 (`SelfSigned`) needs no key from
@@ -103,7 +108,7 @@ and draws RSA with `lunarlight-crypto-native` where it can.
 Each family of algorithms is a feature, all on by default but one:
 `rsa`, `ecdsa`, `ed25519`, `ml-dsa`, `seal` for sealing, `sealed-box`
 for libsodium's sealed box, `ecdh` for the key agreement, `push` for
-the content coding and Web Push, and `pkcs12` for the bundle, each of
+the content coding and Web Push, and `pkcs12` for the bundles, each of
 the last four a build without it does not carry out at all.
 
 A build that turns one off leaves its arithmetic out, and answers its

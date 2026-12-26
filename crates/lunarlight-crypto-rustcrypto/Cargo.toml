@@ -27,9 +27,20 @@ ed25519 = ["dep:ed25519-dalek", "dep:lunarlight-secret", "dep:zeroize"]
 # ML-DSA-44, ML-DSA-65 and ML-DSA-87 (FIPS 204), checked and never made.
 ml-dsa = ["dep:ml-dsa"]
 # A certificate and its key written in a PKCS#12 bundle, encrypted with
-# AES-256-CBC under a key PBKDF2 derives. The key's public half is worked
-# out by the family of algorithms it is of, which the build turns on beside.
-pkcs12 = ["dep:aes-gcm", "dep:hmac", "dep:lunarlight-secret", "dep:pbkdf2", "dep:zeroize"]
+# AES-256-CBC under a key PBKDF2 derives, and a bundle anybody wrote read,
+# under SHA-1, triple DES and RC2 only where its caller names them. The
+# key's public half is worked out by the family of algorithms it is of,
+# which the build turns on beside.
+pkcs12 = [
+  "dep:aes-gcm",
+  "dep:des",
+  "dep:hmac",
+  "dep:lunarlight-secret",
+  "dep:pbkdf2",
+  "dep:rc2",
+  "dep:sha1",
+  "dep:zeroize",
+]
 # RSA, with PKCS#1 v1.5 and PSS padding, and keys of it drawn.
 rsa = ["dep:lunarlight-secret", "dep:rsa"]
 # RSA PKCS#1 v1.5 over SHA-1, checked and never made, and off unless a
@@ -70,6 +81,8 @@ chacha20poly1305 = { workspace = true, optional = true }
 ecdsa = { workspace = true, optional = true }
 # The X25519 of a sealed box.
 curve25519-dalek = { workspace = true, optional = true }
+# What an older PKCS#12 bundle is encrypted with, read where it is allowed.
+des = { workspace = true, optional = true }
 ed25519-dalek = { workspace = true, optional = true }
 hkdf = { workspace = true, optional = true }
 # The HMAC-SHA256 a PKCS#12 bundle is held to. Every other HMAC is the
@@ -90,6 +103,8 @@ p384 = { workspace = true, optional = true }
 pbkdf2 = { workspace = true, optional = true }
 # The tag of a sealed box.
 poly1305 = { workspace = true, optional = true }
+# What an older PKCS#12 bundle's certificates are encrypted with.
+rc2 = { workspace = true, optional = true }
 # With the reader and the writer of a PKCS#8 key.
 rsa = { workspace = true, features = ["encoding"], optional = true }
 # With the identifier of each hash, which an RSA PKCS#1 signature carries.
@@ -97,7 +112,8 @@ rsa = { workspace = true, features = ["encoding"], optional = true }
 # when it is dropped.
 salsa20 = { workspace = true, features = ["zeroize"], optional = true }
 sha2 = { workspace = true, features = ["oid"] }
-# With its identifier too, for RSA PKCS#1 over SHA-1.
+# With its identifier too, for RSA PKCS#1 over SHA-1; and what PBKDF2
+# derives an older PKCS#12 bundle's keys with.
 sha1 = { workspace = true, features = ["oid"], optional = true }
 # A sealed box's tag compared in the same time whatever it holds.
 subtle = { workspace = true, optional = true }
