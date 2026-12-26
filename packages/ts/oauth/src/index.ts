@@ -6,9 +6,9 @@
  * form posted there and a JSON object answered. What differs between services is where the
  * endpoint is and which grant and proof it takes, which the caller knows; what is the same is
  * written here once: the body, the client's proof, the answer read with a refusal named and
- * nothing it said repeated, and the token held until shortly before it ends. Nothing here sends a
- * request, reads a clock of its own or names a service's address: the caller hands over the
- * endpoint, the clock and the client that sends. Where the services most callers ask publish
+ * nothing it said repeated, and the token held until shortly before it ends. Nothing here names a
+ * service's address, reads a clock of its own or sends by itself: the caller hands over the
+ * endpoint, the clock and what sends. Where the services most callers ask publish
  * their endpoints is the entry `@nightworksio/lunarlight-oauth/vendors`.
  *
  * - {@link Grant}, the grant a token is asked for with, a device's code (RFC 8628) among them, and
@@ -35,6 +35,10 @@
  *   challenge of its PKCE {@link Verifier}, and {@link callback}, the code it comes back with.
  * - {@link WellKnown} and {@link Metadata}: where a service publishes what it is, and that read for
  *   the issuer that was asked.
+ * - {@link ProviderKeys}, the keys an OpenID provider signs with (RFC 7517), fetched from the
+ *   `jwks_uri` of its metadata with the `Send` it is handed, and kept: one request at a time, a least
+ *   time between two whoever asks, and the kept set used until its last while no other can be
+ *   fetched.
  * - {@link Failure}, why a request cannot be written or an answer gives nothing, by its kind.
  *
  * Every URL a credential is sent to is `https`, or `http` to this machine alone, unless the caller
@@ -60,7 +64,8 @@ export type { Encoding } from './form.ts';
 export { DEVICE_CODE, Exchange, Grant, JWT_BEARER, TOKEN_EXCHANGE, tokenType } from './grant.ts';
 export type { Preview } from './preview.ts';
 export { Held, LONGEST, MARGIN } from './held.ts';
-export type { HttpRequest, HttpResponse } from '@nightworksio/lunarlight-http';
+export { type Keeping, ProviderKeys } from './keys.ts';
+export type { HttpRequest, HttpResponse, Send } from '@nightworksio/lunarlight-http';
 export type { Random } from '@nightworksio/lunarlight-bytes';
 export { DRAWN_BYTES, MOST_STATE_CHARS, MOST_VERIFIER_CHARS, State, Verifier } from './pkce.ts';
 export { Revocation } from './revocation.ts';

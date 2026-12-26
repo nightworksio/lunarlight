@@ -14,6 +14,9 @@ const SAYS = {
     wrong_state: 'the browser came back with another state than it was sent with',
     unsigned: 'the assertion could not be signed',
     unrandom: 'no random bytes could be drawn',
+    unanswered: "nothing answered the request for the provider's keys",
+    unknown_key: 'the provider publishes no key the token names',
+    unfit_key: 'the provider publishes no key that fits how the token is signed',
 } as const;
 
 /**
@@ -36,6 +39,10 @@ const SAYS = {
  * - `wrong_state`: the browser came back with another state than it was sent with, or with none.
  * - `unsigned`: the signer did not sign the assertion.
  * - `unrandom`: no random bytes could be drawn.
+ * - `unanswered`: nothing answered the request for a provider's keys.
+ * - `unknown_key`: a token names a key its provider does not publish.
+ * - `unfit_key`: the key a token names is not one for the algorithm the token is signed with, or
+ *   cannot be read; or the token names none, and its provider does not publish one alone.
  */
 export type Reason = keyof typeof SAYS;
 
