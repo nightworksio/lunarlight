@@ -1,10 +1,10 @@
 # TODO: what the kit and the framework grow
 
-Work packages P9.130 to P9.156, P9.163 to P9.169, P9.173 to P9.179 and
-P9.182: what a self-hosted application, its clients and its plugins need of
-the kit. [TODO.md](../../TODO.md) holds the order, the rules and every
-other package. Each box lands whole, with its vectors, its twins and its
-docs, as a pull request of its own or a stack of them.
+Work packages P9.130 to P9.156, P9.163 to P9.169, P9.173 to P9.179, P9.181
+and P9.182: what a self-hosted application, its clients and its plugins
+need of the kit. [TODO.md](../../TODO.md) holds the order, the rules and
+every other package. Each box lands whole, with its vectors, its twins and
+its docs, as a pull request of its own or a stack of them.
 
 ## Clients written from a contract
 
@@ -236,3 +236,9 @@ docs, as a pull request of its own or a stack of them.
       tool that starts a local Chrome, Chromium, Edge or Firefox and
       writes each PNG and a manifest. Safari is out: it has no WebSocket
       to drive it over.
+- [ ] **P9.181 `forge`: what a check came to, written on a commit.**
+      (agent: `lunarlight-extractor`, M) A status on GitHub, GitLab and
+      Forgejo, one set of states with one a forge cannot say refused;
+      and GitHub's check run made and changed, its annotations fifty to a
+      request and those sent counted where one fails. The Rust crate,
+      its vectors and the TypeScript twin in `forge-ci` carry it.
