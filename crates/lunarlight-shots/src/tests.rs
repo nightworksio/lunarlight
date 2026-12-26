@@ -1,0 +1,446 @@
+use std::collections::{BTreeMap, VecDeque};
+use std::io;
+use std::sync::{Arc, Mutex};
+use std::time::Duration;
+
+use jiff::Timestamp;
+use lunarlight_browser::{CLOSE, Frame, Plan};
+use lunarlight_http::{HttpError, UnansweredKind};
+use lunarlight_secret::SecretText;
+use lunarlight_socket::Received;
+use lunarlight_testkit::{Scratch, ScriptedWebSocket, ScriptedWebSockets};
+use serde_json::{Value as Json, json};
+
+use super::*;
+
+/// The eight bytes every PNG begins with, in base64.
+const PNG: &str = "iVBORw0KGgo=";
+
+/// A clock that only a socket's waits move.
+#[derive(Clone)]
+struct Waited(Arc<Mutex<Timestamp>>);
+
+impl Clock for Waited {
+    fn now(&self) -> Timestamp {
+        *self.0.lock().unwrap()
+    }
+}
+
+/// A browser that speaks the `DevTools` Protocol well enough for a run, but
+/// for what a test asks of it.
+struct Browser {
+    clock: Waited,
+    /// What is received next, in turn.
+    receives: VecDeque<Result<Received, UnansweredKind>>,
+    /// The methods of the commands sent, in their order.
+    sent: Vec<String>,
+    /// The method whose command cannot be sent.
+    unsendable: Option<&'static str>,
+    /// The code it was closed with.
+    closed: Option<u16>,
+}
+
+impl Browser {
+    fn new() -> Self {
+        Self {
+            clock: Waited(Arc::new(Mutex::new(Timestamp::UNIX_EPOCH))),
+            receives: VecDeque::new(),
+            sent: Vec::new(),
+            unsendable: None,
+            closed: None,
+        }
+    }
+
+    /// The reply to the command `sent`, none where the page is the slow
+    /// one, which never loads.
+    fn result(sent: &Json) -> Option<Json> {
+        let measure = r#"{"width":10,"height":20,"elements":[["hero",0,0,5,5],["gone",0,0,0,1]]}"#;
+        Some(match sent["method"].as_str().unwrap() {
+            "Target.createTarget" => json!({ "targetId": "T" }),
+            "Target.attachToTarget" => json!({ "sessionId": "S" }),
+            "Page.navigate" if sent["params"]["url"] == "https://slow.example/" => return None,
+            "Page.navigate" => json!({ "frameId": "F" }),
+            "Page.createIsolatedWorld" => json!({ "executionContextId": 1 }),
+            "Runtime.callFunctionOn" => {
+                json!({ "result": { "type": "string", "value": measure } })
+            }
+            "Page.captureScreenshot" => json!({ "data": PNG }),
+            _ => json!({}),
+        })
+    }
+}
+
+fn broken(kind: UnansweredKind) -> HttpError {
+    HttpError::new(kind, &SecretText::plain("ws://127.0.0.1:9222/"), "gone")
+}
+
+impl Socket for Browser {
+    fn send(&mut self, frame: Frame) -> Result<(), HttpError> {
+        let sent: Json = serde_json::from_str(frame.as_str()).unwrap();
+        let method = sent["method"].as_str().unwrap();
+        if self.unsendable == Some(method) {
+            return Err(broken(UnansweredKind::Broken));
+        }
+        self.sent.push(method.to_owned());
+        if let Some(result) = Self::result(&sent) {
+            let reply = json!({ "id": sent["id"], "result": result });
+            self.receives
+                .push_back(Ok(Received::Text(reply.to_string())));
+        }
+        Ok(())
+    }
+
+    fn receive(&mut self, wait: Duration) -> Result<Option<Received>, HttpError> {
+        if let Some(received) = self.receives.pop_front() {
+            return received.map(Some).map_err(broken);
+        }
+        let mut now = self.clock.0.lock().unwrap();
+        *now = now.checked_add(wait).unwrap();
+        Ok(None)
+    }
+
+    fn close(&mut self, code: u16) {
+        self.closed = Some(code);
+    }
+}
+
+/// The files a run wrote, by name, and the name that cannot be written.
+#[derive(Default)]
+struct Kept {
+    written: BTreeMap<String, Vec<u8>>,
+    unwritable: Option<&'static str>,
+}
+
+impl Files for Kept {
+    fn write(&mut self, name: &str, bytes: &[u8]) -> io::Result<()> {
+        if self.unwritable == Some(name) {
+            return Err(io::Error::other("the disk is full"));
+        }
+        self.written.insert(name.to_owned(), bytes.to_vec());
+        Ok(())
+    }
+}
+
+/// A run of `urls` over `browser` into `files`: its code, and what it
+/// wrote to its output and of what went wrong.
+fn shot(browser: &mut Browser, files: &mut Kept, urls: &[&str]) -> (u8, String, String) {
+    let shots = Shots::new(Plan::new(urls).unwrap(), Protocol::Cdp);
+    let clock = browser.clock.clone();
+    let (mut out, mut err) = (Vec::new(), Vec::new());
+    let code = shoot(
+        shots,
+        Protocol::Cdp,
+        browser,
+        &clock,
+        files,
+        &mut out,
+        &mut err,
+    );
+    (
+        code,
+        String::from_utf8(out).unwrap(),
+        String::from_utf8(err).unwrap(),
+    )
+}
+
+const URLS: [&str; 2] = ["https://a.example/x?token=t-1", "https://b.example/"];
+
+#[test]
+fn every_page_is_written_whole_and_by_its_elements_with_a_manifest() {
+    let (mut browser, mut files) = (Browser::new(), Kept::default());
+    // A ping and bytes say nothing to a run.
+    browser.receives.push_back(Ok(Received::Heard));
+    browser.receives.push_back(Ok(Received::Binary(vec![1])));
+    let (code, out, err) = shot(&mut browser, &mut files, &URLS);
+    assert_eq!((code, err.as_str()), (SHOT, ""));
+    assert_eq!(
+        out,
+        "shot 0 https://a.example/x\nshot 1 https://b.example/\n"
+    );
+    assert_eq!(browser.closed, Some(CLOSE));
+    assert_eq!(browser.clock.now(), Timestamp::UNIX_EPOCH);
+    let names: Vec<&str> = files.written.keys().map(String::as_str).collect();
+    assert_eq!(
+        names,
+        [
+            "manifest.json",
+            "page-0-0-hero.png",
+            "page-0.png",
+            "page-1-0-hero.png",
+            "page-1.png"
+        ]
+    );
+    let png = [0x89, b'P', b'N', b'G', b'\r', b'\n', 0x1a, b'\n'];
+    assert_eq!(files.written["page-0.png"], png);
+    assert_eq!(files.written["page-1-0-hero.png"], png);
+    let manifest = String::from_utf8(files.written["manifest.json"].clone()).unwrap();
+    // A member to a line, and a line end at the end.
+    assert!(manifest.contains("\n  \"protocol\": \"cdp\""), "{manifest}");
+    assert!(manifest.ends_with("}\n"), "{manifest}");
+    assert!(!manifest.contains("t-1"));
+    let page = |index: usize, url: &str| {
+        json!({
+            "index": index,
+            "url": url,
+            "width": 10,
+            "height": 20,
+            "truncated": false,
+            "file": format!("page-{index}.png"),
+            "elements": [
+                {
+                    "name": "hero",
+                    "rect": { "x": 0, "y": 0, "width": 5, "height": 5 },
+                    "file": format!("page-{index}-0-hero.png"),
+                },
+                {
+                    "name": "gone",
+                    "rect": { "x": 0, "y": 0, "width": 0, "height": 1 },
+                    "skipped": "zero_size",
+                },
+            ],
+        })
+    };
+    assert_eq!(
+        serde_json::from_str::<Json>(&manifest).unwrap(),
+        json!({
+            "protocol": "cdp",
+            "pages": [page(0, "https://a.example/x"), page(1, "https://b.example/")],
+            "failed": [],
+        })
+    );
+}
+
+#[test]
+fn a_page_that_is_not_shot_is_said_and_noted_and_the_run_fails() {
+    let (mut browser, mut files) = (Browser::new(), Kept::default());
+    let urls = ["https://slow.example/", "https://b.example/"];
+    let (code, out, err) = shot(&mut browser, &mut files, &urls);
+    assert_eq!((code, err.as_str()), (FAILED, ""));
+    assert_eq!(
+        out,
+        "failed 0 https://slow.example/: the page was not shot within its time\nshot 1 https://b.example/\n"
+    );
+    assert_eq!(browser.clock.now().as_millisecond(), 30_000);
+    let manifest: Json = serde_json::from_slice(&files.written["manifest.json"]).unwrap();
+    assert_eq!(
+        manifest["failed"],
+        json!([{ "index": 0, "url": "https://slow.example/", "reason": "timed_out" }])
+    );
+    assert_eq!(manifest["pages"][0]["index"], 1);
+    assert!(files.written.contains_key("page-1.png"));
+    assert!(!files.written.contains_key("page-0.png"));
+}
+
+#[test]
+fn a_browser_that_is_lost_ends_the_run_and_is_said() {
+    let (mut browser, mut files) = (Browser::new(), Kept::default());
+    browser.unsendable = Some("Page.navigate");
+    let (code, out, err) = shot(&mut browser, &mut files, &URLS);
+    assert_eq!(code, FAILED);
+    assert!(
+        err.starts_with("lunarlight-shots: the browser was lost: "),
+        "{err}"
+    );
+    assert_eq!(err.lines().count(), 1);
+    assert_eq!(
+        out,
+        "failed 0 https://a.example/x: the connection to the browser ended\nfailed 1 https://b.example/: the connection to the browser ended\n"
+    );
+    assert_eq!(browser.closed, Some(CLOSE));
+    assert_eq!(files.written.len(), 1);
+
+    let (mut browser, mut files) = (Browser::new(), Kept::default());
+    browser.receives.push_back(Err(UnansweredKind::Broken));
+    let (code, out, err) = shot(&mut browser, &mut files, &URLS[..1]);
+    assert_eq!(code, FAILED);
+    assert!(
+        err.starts_with("lunarlight-shots: the browser was lost: "),
+        "{err}"
+    );
+    assert_eq!(out.lines().count(), 1);
+
+    // A browser that closes the socket is not lost to an error, and the
+    // pages left still fail.
+    let (mut browser, mut files) = (Browser::new(), Kept::default());
+    browser.receives.push_back(Ok(Received::Closed(Some(1001))));
+    let (code, out, err) = shot(&mut browser, &mut files, &URLS[..1]);
+    assert_eq!((code, err.as_str()), (FAILED, ""));
+    assert_eq!(
+        out,
+        "failed 0 https://a.example/x: the connection to the browser ended\n"
+    );
+}
+
+#[test]
+fn a_file_that_cannot_be_written_fails_the_run_and_the_manifest_is_still_written() {
+    for (unwritable, noted) in [
+        ("page-0.png", 1),
+        ("page-0-0-hero.png", 1),
+        ("manifest.json", 2),
+    ] {
+        let (mut browser, mut files) = (Browser::new(), Kept::default());
+        files.unwritable = Some(unwritable);
+        let (code, out, err) = shot(&mut browser, &mut files, &URLS);
+        assert_eq!(code, FAILED, "{unwritable}");
+        assert_eq!(
+            err,
+            "lunarlight-shots: a file could not be written: the disk is full\n"
+        );
+        assert_eq!(out.lines().count(), noted, "{unwritable}");
+        assert_eq!(
+            files.written.contains_key("manifest.json"),
+            unwritable != "manifest.json"
+        );
+    }
+}
+
+/// What a call of the command with `arguments` answers, and what it
+/// wrote and said went wrong, with nothing on its PATH, its profiles
+/// under `temp` and the sockets `sockets` makes.
+fn ran_over(
+    arguments: &[&str],
+    temp: &Path,
+    sockets: impl FnOnce(Policy) -> Result<ScriptedWebSockets, String>,
+) -> (u8, String, String) {
+    let owned: Vec<String> = arguments
+        .iter()
+        .map(|argument| (*argument).to_owned())
+        .collect();
+    let (mut out, mut err) = (Vec::new(), Vec::new());
+    let code = run_over(&owned, OsStr::new(""), temp, &mut out, &mut err, sockets);
+    (
+        code,
+        String::from_utf8(out).unwrap(),
+        String::from_utf8(err).unwrap(),
+    )
+}
+
+/// What a call of the command with `arguments` answers, and says went
+/// wrong, where it never comes to open a socket.
+fn ran(arguments: &[&str], temp: &Path) -> (u8, String) {
+    let (code, out, err) = ran_over(arguments, temp, |_| Err("sockets were made".to_owned()));
+    assert_eq!(out, "");
+    assert!(!err.contains("sockets were made"), "{err}");
+    (code, err)
+}
+
+#[test]
+fn a_command_that_cannot_begin_says_why() {
+    let scratch = Scratch::new("shots-unbegun").unwrap();
+    let temp = scratch.path();
+    let (code, err) = ran(&["https://a.example/"], temp);
+    assert_eq!(code, UNBEGUN);
+    assert_eq!(
+        err,
+        format!("lunarlight-shots: --out names no directory\n\n{USAGE}\n")
+    );
+
+    let out = temp.join("out");
+    let out = out.to_str().unwrap();
+    let (code, err) = ran(&["--out", out, "https://a.example/"], temp);
+    assert_eq!(code, UNBEGUN);
+    assert_eq!(
+        err,
+        "lunarlight-shots: no chrome is on the PATH: name its program with --binary\n"
+    );
+    assert!(Path::new(out).is_dir());
+
+    let missing = format!("{out}/no-such-browser");
+    let arguments = ["--out", out, "--binary", &missing, "https://a.example/"];
+    let (code, err) = ran(&arguments, temp);
+    assert_eq!(code, UNBEGUN);
+    assert!(
+        err.starts_with("lunarlight-shots: the browser could not be started: "),
+        "{err}"
+    );
+
+    let under = format!("{out}/file/under");
+    std::fs::write(format!("{out}/file"), "").unwrap();
+    let (code, err) = ran(&["--out", &under, "https://a.example/"], temp);
+    assert_eq!(code, UNBEGUN);
+    assert!(
+        err.starts_with("lunarlight-shots: the output directory cannot be made: "),
+        "{err}"
+    );
+
+    // Sockets that cannot be made are said, and nothing is shot.
+    let endpoint = "ws://127.0.0.1:9222/devtools/browser/guid-1";
+    let arguments = ["--out", out, "--endpoint", endpoint, "https://a.example/"];
+    let (code, wrote, err) = ran_over(&arguments, temp, |_| {
+        Err("the policy cannot be kept".to_owned())
+    });
+    assert_eq!(code, UNBEGUN);
+    assert_eq!(
+        (wrote.as_str(), err.as_str()),
+        ("", "lunarlight-shots: the policy cannot be kept\n")
+    );
+
+    // A socket that does not open is said too.
+    let (code, wrote, err) = ran_over(&arguments, temp, |_| Ok(ScriptedWebSockets::default()));
+    assert_eq!((code, wrote.as_str()), (UNBEGUN, ""));
+    assert!(err.starts_with("lunarlight-shots: "), "{err}");
+    assert!(err.len() > "lunarlight-shots: \n".len(), "{err}");
+}
+
+#[test]
+fn a_command_runs_over_the_socket_to_the_endpoint_it_is_given() {
+    let scratch = Scratch::new("shots-over").unwrap();
+    let out = scratch.path().join("out");
+    let endpoint = "ws://127.0.0.1:9222/devtools/browser/guid-1";
+    let arguments = [
+        "--out",
+        out.to_str().unwrap(),
+        "--endpoint",
+        endpoint,
+        "https://a.example/",
+    ];
+    let create = r#"{"id":1,"method":"Target.createTarget","params":{"url":"about:blank"}}"#;
+    let (code, wrote, err) = ran_over(&arguments, scratch.path(), |policy| {
+        let listed = policy
+            .hosts
+            .as_ref()
+            .map(|hosts| hosts.iter().collect::<Vec<_>>());
+        assert_eq!(listed, Some(vec!["127.0.0.1"]));
+        let socket = ScriptedWebSocket::default()
+            .expects(create)
+            .receives(Received::Closed(None));
+        Ok(ScriptedWebSockets::default().opening(endpoint, socket))
+    });
+    assert_eq!((code, err.as_str()), (FAILED, ""));
+    assert_eq!(
+        wrote,
+        "failed 0 https://a.example/: the connection to the browser ended\n"
+    );
+    let manifest = std::fs::read_to_string(out.join(MANIFEST)).unwrap();
+    assert!(manifest.contains("\"reason\": \"closed\""), "{manifest}");
+}
+
+#[cfg(unix)]
+#[test]
+fn a_command_starts_its_browser_and_takes_it_away_when_the_run_is_over() {
+    let (home, program) = launch::tests::fake("shots-through", &launch::tests::listening());
+    let (out, temp) = (home.path().join("out"), home.path().join("temp"));
+    std::fs::create_dir_all(&temp).unwrap();
+    let arguments = [
+        "--out",
+        out.to_str().unwrap(),
+        "--binary",
+        program.to_str().unwrap(),
+        "https://a.example/",
+    ];
+    let create = r#"{"id":1,"method":"Target.createTarget","params":{"url":"about:blank"}}"#;
+    let (code, wrote, err) = ran_over(&arguments, &temp, |_| {
+        let socket = ScriptedWebSocket::default()
+            .expects(create)
+            .receives(Received::Closed(None));
+        let endpoint = "ws://127.0.0.1:41327/devtools/browser/guid-1";
+        Ok(ScriptedWebSockets::default().opening(endpoint, socket))
+    });
+    assert_eq!((code, err.as_str()), (FAILED, ""));
+    assert_eq!(
+        wrote,
+        "failed 0 https://a.example/: the connection to the browser ended\n"
+    );
+    let left = temp.read_dir().unwrap().count();
+    assert_eq!(left, 0, "the browser's profile was left behind");
+}
