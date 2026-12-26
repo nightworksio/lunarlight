@@ -111,6 +111,9 @@ the areas.
 - [`spa`](components/apps.md#spa): a built single-page app, served from
   memory.
 - [`client`](components/apps.md#client): what its page asks the API, typed.
+- [`shortcuts`](components/page.md#shortcuts),
+  [`parts`](components/page.md#parts), [`dom`](components/page.md#dom): the
+  keyboard, the focus and the parts of a page in a browser.
 - [`oauth`](components/services.md#oauth), [`aws`](components/services.md#aws),
   [`llm`](components/services.md#llm), [`mail`](components/services.md#mail),
   [`gateway`](components/services.md#gateway),

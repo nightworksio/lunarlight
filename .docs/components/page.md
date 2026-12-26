@@ -1,0 +1,120 @@
+# A page in a browser
+
+What an application that runs in a browser needs of its page, for a person
+who has no mouse or does not see it. The engines name no browser and no
+framework: values go in, values come out. One thin crate joins them to the
+DOM.
+
+| Component | What it is for | Rust | PHP | TypeScript |
+|---|---|---|---|---|
+| [`shortcuts`](#shortcuts) | an application's keyboard shortcuts as one list | yes | | yes |
+| [`parts`](#parts) | what the parts of a page do, without a look | yes | | yes |
+| [`dom`](#dom) | a browser's page, for both | yes | | |
+
+## `shortcuts`
+
+<!-- from: crates/lunarlight-shortcuts/src/lib.rs -->
+
+```rust
+use lunarlight_shortcuts::{
+    Answer, Keys, Modifier, Platform, Press, Scope, Shortcut, Shortcuts, Way,
+};
+
+#[derive(Debug, Clone, Copy, PartialEq)]
+enum Does {
+    Save,
+    GoHome,
+}
+
+let mut shortcuts = Shortcuts::new(
+    Platform::Apple,
+    1_000,
+    vec![Scope::over("page"), Scope::alone("dialog")],
+    vec![
+        Shortcut::new(Does::Save, "Save", "page", Keys::read("Primary+s")?).takes_over(),
+        Shortcut::new(Does::GoHome, "Go home", "page", Keys::read("g h")?)
+            .character(Way::Setting),
+    ],
+)?;
+
+let save = Press::new("s", "KeyS").holding(Modifier::Meta);
+assert_eq!(shortcuts.press(&save, 0), Answer::Act(Does::Save));
+assert_eq!(shortcuts.press(&Press::new("g", "KeyG"), 10), Answer::Begun);
+assert_eq!(shortcuts.press(&Press::new("h", "KeyH"), 20), Answer::Act(Does::GoHome));
+```
+
+Every shortcut is in one list, with its keys, what it does and the scope it
+holds in. Two that clash are refused as the list is made, and so are the
+keys a browser, a system or a screen reader has for itself. While a text is
+typed only a shortcut with a modifier holds, and while an input method
+composes none does. `help` is the list for a page that shows it, written as
+each platform writes its keys.
+
+A list holds 1,000 shortcuts, of up to four strokes each. See the
+[crate README](../../crates/lunarlight-shortcuts/README.md),
+[the spec](../spec/l2-page.md) and
+[`vectors/shortcuts`](../../vectors/shortcuts).
+
+## `parts`
+
+<!-- from: crates/lunarlight-parts/src/lib.rs -->
+
+```rust
+use lunarlight_parts::{Key, List, Role, View};
+
+let rows = (0..5_000).map(|row| format!("row-{row}")).collect();
+let mut list = List::new("messages", Role::Listbox, rows, 20)?;
+
+// Only what is near the view is drawn.
+let view = View { top: 40_000, height: 600, beyond: 100 };
+let drawn = list.draw(&view);
+assert_eq!((drawn.first, drawn.end), (1_995, 2_036));
+
+// A key answers where the focus goes.
+list.go("row-2000");
+let moved = list.press(Key::Down, view.height);
+assert_eq!(moved.map(|to| to.id), Some("messages-row-2001".to_owned()));
+
+// The row that has the focus is taken away, and its neighbour gets it.
+let mut left = list.keys().to_vec();
+left.retain(|key| key != "row-2001");
+let changed = list.change(left, view.top)?;
+assert_eq!(changed.moved.map(|to| to.key), Some("row-2002".to_owned()));
+```
+
+`List` keeps by a row's key which is active and how high each is, and draws
+only what is near the view. Beside it are `Dialog`, `Tabs`, `Notices` and
+`Field`, and `Writing` for the language and direction of a text.
+
+A `Plan` says where the focus goes after an action: the first of the places
+the caller names that is there.
+
+<!-- from: packages/ts/parts/test/parts.test.ts -->
+
+```ts
+const plan = { wanted: ['opener', 'toolbar'], last: 'main' };
+const to = (...there: readonly string[]): unknown => settle(plan, (one) => there.includes(one));
+expect(to('main', 'toolbar', 'opener')).toBe('opener');
+expect(to('main', 'toolbar')).toBe('toolbar');
+expect([to('main'), to()]).toEqual(['main', undefined]);
+```
+
+`Asking` waits until a person who types pauses, says which question to ask
+and which to drop, and keeps the last good answer meanwhile. `Leaving` is one
+guard over a link, back and the closing of the tab while a text is not saved.
+
+A list holds 1,048,576 rows, and is refused where two have one key. It has no
+look: a page is styled by the attributes the parts name. See the
+[crate README](../../crates/lunarlight-parts/README.md),
+[the spec](../spec/l2-page.md) and [`vectors/parts`](../../vectors/parts).
+
+## `dom`
+
+`listen` answers the presses that reach a window, `dress` gives an element
+its attributes, `settle` puts the focus where a plan says, and `open` and
+`closed` are for a `<dialog>`. A `Listener` and a `Timer` end with the value
+that holds them. It is for `wasm32-unknown-unknown` and names no framework.
+
+What only a browser and a screen reader show is tried by hand, on
+[a page made for it](../guides/try-a-page.md). See the
+[crate README](../../crates/lunarlight-dom/README.md).
