@@ -26,6 +26,8 @@ fn each_queue_added_is_consumed_and_a_host_delivers_to_it() {
         .unwrap()
         .queue(consumer("pages"))
         .unwrap();
+    let part = app.feature::<Consumers>().unwrap();
+    assert_eq!(part.work(), Some("the consumers of its queues"));
     let queues = app.queues().unwrap();
     let names: Vec<&str> = queues.names().map(QueueName::as_str).collect();
     assert_eq!(names, ["mail", "pages"]);
