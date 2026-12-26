@@ -136,8 +136,23 @@ is left on a guess:
   for a person or a link signed for them, are left where each stands
   alone, and go where they are glued to more.
 
+## Telling that two secrets are one
+
+With `Builder::marker_key` each marker is drawn from the value it
+stands for, `[REDACTED:~1f0c9ae2]`, so a reader of a log sees that two
+places held one secret. It is an HMAC under a `MarkerKey`, cut to 32
+bits: whoever has no key learns that two are the same and nothing else,
+and can test no guess at a short one.
+
+Whoever holds the key can, and so can whoever has texts of their own
+redacted with it and reads what comes out. The key is one the caller
+gives, or one drawn for the process, which tells nothing once it ends.
+
 ## Beside the redactor
 
+- **What leaked** (`Redactor::scan`): the rule that found each secret
+  in a text and the byte and the line it starts at, as a `Sighting`,
+  which holds nothing of the secret and may be printed anywhere.
 - **What was taken** (`Redactor::taken`): the text each marker stands
   for. A secret the rules find where it is written plainly, as in a URL's
   path, is then known by its value where it is written otherwise: echoed

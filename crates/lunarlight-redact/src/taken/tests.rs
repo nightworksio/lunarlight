@@ -3,7 +3,7 @@ use super::*;
 /// The places taken, as pairs, which read more plainly than ranges.
 fn taken(places: &Places) -> Vec<(usize, usize)> {
     let taken = places.clone().taken().into_iter();
-    taken.map(|range| (range.start, range.end)).collect()
+    taken.map(|(range, _)| (range.start, range.end)).collect()
 }
 
 fn mark(range: Range<usize>, taken: bool) -> Mark {
@@ -13,6 +13,8 @@ fn mark(range: Range<usize>, taken: bool) -> Mark {
         taken,
         shown: Shown::Open,
         quote: None,
+        value: None,
+        drawn: None,
     }
 }
 
@@ -36,6 +38,20 @@ fn a_marker_stands_for_what_it_took_through_every_reading() {
     assert_eq!(taken(&places), [(3, 9)]);
     places.read(&[mark(0..9, true)], 9, |_| 3);
     assert_eq!(taken(&places), [(0, 12)]);
+}
+
+#[test]
+fn a_marker_is_of_the_rule_that_wrote_it_last() {
+    let ruled = |range, order| Mark {
+        order,
+        ..mark(range, true)
+    };
+    let mut places = Places::new(12);
+    places.read(&[ruled(0..2, 4), ruled(3..9, 5)], 12, |_| 3);
+    assert_eq!(places.clone().taken(), [(0..2, 4), (3..9, 5)]);
+    // The second marker is taken with what follows it, by another rule.
+    places.read(&[ruled(4..10, 6)], 10, |_| 3);
+    assert_eq!(places.taken(), [(0..2, 4), (3..12, 6)]);
 }
 
 #[test]

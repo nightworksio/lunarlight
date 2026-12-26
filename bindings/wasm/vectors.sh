@@ -26,7 +26,7 @@ cd "$(dirname "$0")/../.."
 # carries (bundle.sh).
 budget() {
   case "$1" in
-    redact) echo 290000 ;;
+    redact) echo 318500 ;;
     webhook) echo 239500 ;;
     webhook-id-token) echo 295000 ;;
     webhook-sign) echo 290000 ;;

@@ -20,6 +20,13 @@ pub(crate) struct Mark {
     /// it stands for a number, or a list or an object that its bracket
     /// closes, after a quoted key.
     pub(crate) quote: Option<Range<usize>>,
+    /// What a marker is drawn from, where one may be: the longest text a
+    /// rule took from where the mark starts, and not all the mark stands
+    /// for. What a stream has not seen may still go on from it, and a stream
+    /// writes the marker a whole text has.
+    pub(crate) value: Option<Range<usize>>,
+    /// The marker drawn from that, where markers are drawn.
+    pub(crate) drawn: Option<String>,
 }
 
 /// Which marker a mark is written as, by the known values it stands for,
@@ -57,7 +64,9 @@ impl Shown {
 struct Piece {
     now: Range<usize>,
     given: Range<usize>,
-    taken: bool,
+    /// The order of the rule the marker is counted for, where it is one a
+    /// rule wrote.
+    taken: Option<usize>,
 }
 
 /// Where each part of a text as it reads now came from.
@@ -70,7 +79,7 @@ impl Places {
         Self(vec![Piece {
             now: 0..length,
             given: 0..length,
-            taken: false,
+            taken: None,
         }])
     }
 
@@ -91,7 +100,7 @@ impl Places {
                 pieces.push(Piece {
                     now: written..end,
                     given: self.start(mark.range.start)..self.end(mark.range.end),
-                    taken: true,
+                    taken: Some(mark.order),
                 });
                 written = end;
             } else {
@@ -104,23 +113,32 @@ impl Places {
     }
 
     /// The ranges of the text as it was given that a marker in the text as
-    /// it reads now stands for, in order.
+    /// it reads now stands for, in order, each with the order of the rule it
+    /// is counted for.
     ///
     /// A marker written between quotes is read again as a marker, a wall
     /// within them, which cuts it in three pieces. Pieces that follow one
     /// another and stand for the same text are the one marker they were
     /// cut from.
-    pub(crate) fn taken(self) -> Vec<Range<usize>> {
-        let mut taken: Vec<Piece> = Vec::new();
-        for piece in self.0.into_iter().filter(|piece| piece.taken) {
+    pub(crate) fn taken(self) -> Vec<(Range<usize>, usize)> {
+        // Where each ends in the text as it reads now, beside what it is.
+        let mut taken: Vec<(usize, Range<usize>, usize)> = Vec::new();
+        for Piece {
+            now,
+            given,
+            taken: order,
+        } in self.0
+        {
+            let Some(order) = order else { continue };
             match taken.last_mut() {
-                Some(last) if last.now.end == piece.now.start && last.given == piece.given => {
-                    last.now.end = piece.now.end;
-                }
-                _ => taken.push(piece),
+                Some((end, last, _)) if *end == now.start && *last == given => *end = now.end,
+                _ => taken.push((now.end, given, order)),
             }
         }
-        taken.into_iter().map(|piece| piece.given).collect()
+        taken
+            .into_iter()
+            .map(|(_, given, order)| (given, order))
+            .collect()
     }
 
     /// Adds the pieces that `range` of the text as it reads now is copied
@@ -137,7 +155,7 @@ impl Places {
             if length == 0 {
                 continue;
             }
-            let given = if piece.taken {
+            let given = if piece.taken.is_some() {
                 piece.given.clone()
             } else {
                 let start = piece
@@ -163,7 +181,7 @@ impl Places {
             .0
             .get(self.0.partition_point(|piece| piece.now.end <= at));
         piece.map_or(at, |piece| {
-            if piece.taken {
+            if piece.taken.is_some() {
                 piece.given.start
             } else {
                 let past = at.saturating_sub(piece.now.start);
@@ -178,7 +196,7 @@ impl Places {
             .0
             .get(self.0.partition_point(|piece| piece.now.end < at));
         piece.map_or(at, |piece| {
-            if piece.taken {
+            if piece.taken.is_some() {
                 piece.given.end
             } else {
                 let past = at.saturating_sub(piece.now.start);

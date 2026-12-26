@@ -4,9 +4,10 @@
 //! what a segment of a URL's path is written with, the parts of a private
 //! key's block, the bounds of a line, what a line is made of to slow a
 //! rule down, how long values learned are held and how many are many,
-//! which names a marker shows, what a reference's name is and what goes on
-//! a value handed, and which JSON scalars after a quoted key are left or
-//! written between quotes.
+//! which names a marker shows, how a drawn marker begins, how many bytes it
+//! writes and the shortest key it is drawn with, what a reference's name is
+//! and what goes on a value handed, and which JSON scalars after a quoted
+//! key are left or written between quotes.
 
 use std::str;
 
@@ -15,6 +16,7 @@ use serde_json::json;
 
 use crate::block::{BODY, BODY_START, FULL, HEADER, LONGEST_EDGE, NAME, PATTERN, RUN, WITHIN};
 use crate::checksum::Checksum;
+use crate::drawn::{DRAWN, DRAWN_BYTES};
 use crate::fields::flags::{BETWEEN, DATABASES, LOGINS};
 use crate::fields::{
     ABOUT, BELOW, LITERALS, LONGEST_NAME, NESTED, NEXT, NUMBER, ONE_WORD, PLACE, SHORTEST_KEY,
@@ -32,7 +34,7 @@ use crate::shape::{ESCAPED, RANDOM, SEGMENT, SHAPES, SLASH};
 use crate::spared::{GLUED, GLUED_AFTER, NAMED_MARKER};
 use crate::stream::LONGEST;
 use crate::testing::PARTS;
-use crate::{Learned, MOST_LAYERS};
+use crate::{Learned, MOST_LAYERS, MarkerKey};
 
 #[test]
 fn the_tables_are_the_constants() {
@@ -53,6 +55,8 @@ fn the_tables_are_the_constants() {
         "CREDENTIAL_LAST_WORDS": CREDENTIAL_LAST_WORDS,
         "MANY_VALUES": Learned::MANY_VALUES,
         "DATABASES": DATABASES,
+        "DRAWN": DRAWN,
+        "DRAWN_BYTES": DRAWN_BYTES,
         "FULL": FULL,
         "HEADER": HEADER,
         "LITERALS": LITERALS,
@@ -94,6 +98,7 @@ fn the_tables_are_the_constants() {
             ]))
             .collect::<Vec<_>>(),
         "SHORTEST_KEY": SHORTEST_KEY,
+        "SHORTEST_MARKER_KEY": MarkerKey::SHORTEST,
         "SHORTEST_PASSWORD": SHORTEST_PASSWORD,
         "SHOWN_NAME_SIGNS": SHOWN_NAME_SIGNS,
         "SLASH": SLASH,

@@ -1,11 +1,13 @@
 //! How the spans a text loses are written: the markers that stand for
 //! them, and the names a known value is shown by in its marker.
 
+use std::cmp::Ordering;
 use std::ops::Range;
 
 use lunarlight_secret::{Secret, redaction};
 
-use super::{MARKER, Span, line_end, start};
+use super::{MARKER, Rules, Span, line_end, start};
+use crate::drawn::drawn_at;
 use crate::taken::{Mark, Shown};
 
 /// The longest name, in bytes, a known value is shown by in its marker.
@@ -26,6 +28,63 @@ fn is_shown(name: &str) -> bool {
         && name
             .bytes()
             .all(|byte| byte.is_ascii_alphanumeric() || SHOWN_NAME_SIGNS.as_bytes().contains(&byte))
+}
+
+impl Rules {
+    /// The marker of `value`, a text a document holds: drawn from it, where
+    /// markers are.
+    pub(crate) fn marker_of(&self, value: &str) -> String {
+        self.key
+            .as_ref()
+            .map_or_else(|| self.marker.clone(), |key| key.marker(value.as_bytes()))
+    }
+
+    /// Whether `value`, a text a document holds, is a marker already.
+    pub(crate) fn is_marker(&self, value: &str) -> bool {
+        value == self.marker
+            || (self.key.is_some()
+                && drawn_at(value.as_bytes(), 0).is_some_and(|marker| marker.end == value.len()))
+    }
+
+    /// Where the pattern at `pattern` of the automaton is in `text`, found
+    /// at `range`. Of a drawn marker, the last pattern where they are drawn,
+    /// only the beginning is looked for, and the rest is read here: nothing
+    /// where it is not one.
+    pub(super) fn found(
+        &self,
+        text: &[u8],
+        pattern: usize,
+        range: Range<usize>,
+    ) -> Option<Range<usize>> {
+        let last = self.exact.patterns_len().saturating_sub(1);
+        if self.key.is_some() && pattern == last {
+            drawn_at(text, range.start)
+        } else {
+            Some(range)
+        }
+    }
+
+    /// The marker `mark` is written as: the one that names it, the one drawn
+    /// from its value, or the marker.
+    pub(super) fn written<'m>(&'m self, mark: &'m Mark) -> &'m str {
+        match mark.shown {
+            Shown::Named(at) => self.named.get(at).map_or(&self.marker, String::as_str),
+            Shown::Open | Shown::Plain => mark.drawn.as_deref().unwrap_or(&self.marker),
+        }
+    }
+
+    /// The markers `spans` of `text` are written as, in a part that starts
+    /// at `from`, each drawn from its value where markers are.
+    pub(super) fn marked(&self, text: &[u8], spans: Vec<Span>, from: usize) -> Marked {
+        let mut marked = Marked::new(spans, from, |order| self.shown(order));
+        if let Some(key) = &self.key {
+            for mark in &mut marked.marks {
+                let value = mark.value.clone().and_then(|value| text.get(value));
+                mark.drawn = value.map(|value| key.marker(value));
+            }
+        }
+        marked
+    }
 }
 
 /// The markers that spans are written as.
@@ -57,11 +116,15 @@ impl Marked {
         // The quote that a span asks the last mark to be written between, and
         // where that span ends.
         let mut quoted: Option<(usize, Range<usize>)> = None;
+        // Where the text the last mark is drawn from ends, and whether it is
+        // a part of a value alone.
+        let mut value = Value::default();
         for Span {
             range,
             order,
             joins,
             quote,
+            part,
         } in spans
         {
             let taken = order != MARKER;
@@ -72,10 +135,12 @@ impl Marked {
             marked.covered = marked.covered.max(range.end);
             match marked.marks.last_mut() {
                 Some(last) if !starts => {
-                    if range.start == last.range.start
-                        && let Some(quote) = quote
-                    {
-                        quoted = Some((range.end, quote));
+                    if range.start == last.range.start {
+                        value.and(range.end, part);
+                        last.value = value.of(range.start);
+                        if let Some(quote) = quote {
+                            quoted = Some((range.end, quote));
+                        }
                     }
                     last.range.end = marked.covered;
                     last.taken |= taken;
@@ -84,7 +149,13 @@ impl Marked {
                 _ if starts => {
                     marked.quote_last(quoted.take());
                     quoted = quote.map(|quote| (range.end, quote));
+                    value = Value {
+                        end: range.end,
+                        part,
+                    };
                     marked.marks.push(Mark {
+                        value: value.of(range.start),
+                        drawn: None,
                         range: range.start..marked.covered,
                         order,
                         taken,
@@ -110,6 +181,32 @@ impl Marked {
         {
             last.quote = Some(quote);
         }
+    }
+}
+
+/// Where the longest text a rule took from where a mark starts ends, and
+/// whether it is a part of a value alone.
+#[derive(Clone, Copy, Default)]
+struct Value {
+    end: usize,
+    part: bool,
+}
+
+impl Value {
+    /// Takes in a span from the same start that ends at `end`, and is a
+    /// `part` of a value or not: the longest says, and of two as long,
+    /// either that says it is a part.
+    fn and(&mut self, end: usize, part: bool) {
+        match end.cmp(&self.end) {
+            Ordering::Less => {}
+            Ordering::Equal => self.part |= part,
+            Ordering::Greater => *self = Self { end, part },
+        }
+    }
+
+    /// The range it is, from `start`, where it is a value.
+    fn of(self, start: usize) -> Option<Range<usize>> {
+        (!self.part).then_some(start..self.end)
     }
 }
 
