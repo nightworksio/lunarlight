@@ -5,7 +5,7 @@
 
 use std::sync::atomic::{AtomicBool, AtomicUsize, Ordering};
 
-use lunarlight_moth_sql::Dialect;
+use lunarlight_sql::Dialect;
 use lunarlight_store::{Answer, Kv, Pair, Stamped, Statement, Value, Versionstamp};
 
 use super::*;

@@ -9,6 +9,7 @@ and in a test.
 | [`store`](#store) | `Kv` and `Sql` ports, records, migrations, rate limits | yes | | |
 | [`store-*` backends](#the-backends) | each port over one database | yes | | |
 | [`cache`](#cache) | a value kept for a time, worked out once however many ask | yes | | |
+| [`sql`](#sql) | statements written by hand, their rows and pages, and migrations | yes | | |
 | [`files`](#files) | files below a directory, written whole or not at all | yes | | |
 | [`files-*` backends](#the-backends) | the files port over a disk or a bucket | yes | | |
 
@@ -92,8 +93,7 @@ assert_eq!(refused.wait(), Some(Duration::from_secs(60)));
 
 A `StoreError` says why a port did not do what it was asked, and whether
 it may work the next time, by SQLite's and Postgres's own codes, never
-quoting a row. Moth's [SQL page](../moth/sql.md) shows statements,
-migrations and a test database at work. See the
+quoting a row. See the
 [crate README](../../crates/lunarlight-store/README.md) and
 [the spec](../spec/l3-storage.md).
 
@@ -125,6 +125,33 @@ application calls on a schedule.
 
 See the [crate README](../../crates/lunarlight-cache/README.md) and
 [the spec](../spec/l3-storage.md).
+
+## `sql`
+
+SQL you write by hand over any `Sql`. A `Database` binds each value by its
+Rust type and reads rows back as a type you name, by the order of their
+columns or by their names:
+
+<!-- from: crates/lunarlight-sql/src/lib.rs -->
+
+```rust
+impl Named for Note {
+    fn named(columns: &mut Columns<'_>) -> Result<Self, SqlError> {
+        Ok(Self {
+            id: columns.get("id")?,
+            owner: columns.get("owner")?,
+            rank: columns.get("rank")?,
+        })
+    }
+}
+```
+
+`Offset` and `Keyset` page a statement by a number and by a signed cursor,
+`Factory` makes the rows of a test, and `Migrator` runs a list of
+migrations once, under a lease, however many copies of a program start
+together. Moth's [SQL page](../moth/sql.md) shows each at work. See the
+[crate README](../../crates/lunarlight-sql/README.md) and
+[the spec](../spec/l3-work.md).
 
 ## `files`
 

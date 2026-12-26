@@ -7,11 +7,11 @@
 //!
 //! # A row by the names of its columns
 //!
-//! `lunarlight-moth-sql` reads a row into a struct by the names of its
+//! `lunarlight-sql` reads a row into a struct by the names of its
 //! columns, a line for each field:
 //!
 //! ```
-//! use lunarlight_moth_sql::{Columns, Named, SqlError};
+//! use lunarlight_sql::{Columns, Named, SqlError};
 //!
 //! struct Note {
 //!     id: i64,
@@ -35,7 +35,7 @@
 //!
 //! ```
 //! use lunarlight_moth_derive::Named;
-//! use lunarlight_moth_sql::{Columns, Named, SqlError, Value};
+//! use lunarlight_sql::{Columns, Named, SqlError, Value};
 //!
 //! #[derive(Debug, PartialEq, Named)]
 //! struct Note {
@@ -127,7 +127,7 @@
 //! wasm32 build compiles it, and it is in no application that runs.
 //!
 //! The `impl` a derive writes names its trait by the crate's own name,
-//! `::lunarlight_moth_sql::Named` and `::lunarlight_moth_contract::Typed`,
+//! `::lunarlight_sql::Named` and `::lunarlight_moth_contract::Typed`,
 //! so the application names that crate in its manifest under the name it
 //! is published by.
 
@@ -142,7 +142,7 @@ mod schema;
 mod testing;
 mod words;
 
-/// Writes `lunarlight_moth_sql::Named` for a struct: each field read from
+/// Writes `lunarlight_sql::Named` for a struct: each field read from
 /// the column of its name, as `Columns::get` reads it.
 ///
 /// The names are those the database reports for the rows a statement
@@ -165,7 +165,7 @@ mod words;
 ///
 /// ```
 /// use lunarlight_moth_derive::Named;
-/// use lunarlight_moth_sql::{Columns, Named, SqlError, Value};
+/// use lunarlight_sql::{Columns, Named, SqlError, Value};
 ///
 /// #[derive(Debug, PartialEq, Named)]
 /// struct Note {

@@ -1,6 +1,6 @@
 # From an ORM to SQL
 
-[`lunarlight-moth-sql`](../../crates/lunarlight-moth-sql/README.md) has no
+[`lunarlight-sql`](../../crates/lunarlight-sql/README.md) has no
 models and builds no query. What runs is the SQL you wrote.
 
 This page takes the habits of an ORM one at a time, and shows each as a
@@ -15,7 +15,7 @@ reads the same on Postgres.
 A table has no class. A row is read into a struct of your own by the
 names of its columns, a line for each field:
 
-<!-- from: crates/lunarlight-moth-sql/tests/guide.rs -->
+<!-- from: crates/lunarlight-sql/tests/guide.rs -->
 
 ```rust
 /// A note, as the application holds one.
@@ -29,7 +29,7 @@ struct Note {
 }
 ```
 
-<!-- from: crates/lunarlight-moth-sql/tests/guide.rs -->
+<!-- from: crates/lunarlight-sql/tests/guide.rs -->
 
 ```rust
 impl Named for Note {
@@ -59,13 +59,13 @@ column.
 `find` is a `SELECT` by the key. `optional_named` answers `None` where
 the row is not there, and `one_named` refuses with `SqlError::NoRow`:
 
-<!-- from: crates/lunarlight-moth-sql/tests/guide.rs -->
+<!-- from: crates/lunarlight-sql/tests/guide.rs -->
 
 ```rust
 const FIND: &str = "SELECT id, author, title, pinned, created FROM notes WHERE id = $1";
 ```
 
-<!-- from: crates/lunarlight-moth-sql/tests/guide.rs -->
+<!-- from: crates/lunarlight-sql/tests/guide.rs -->
 
 ```rust
 let found: Option<Note> = database.optional_named(FIND, (4_i64,)).await.unwrap();
@@ -85,7 +85,7 @@ assert_eq!(missing, Err(SqlError::NoRow));
 A `where` chain is a `WHERE`. A filter that is sometimes there is two
 statements, and the program chooses one:
 
-<!-- from: crates/lunarlight-moth-sql/tests/guide.rs -->
+<!-- from: crates/lunarlight-sql/tests/guide.rs -->
 
 ```rust
 const BY_AUTHOR: &str = "SELECT id, author, title, pinned, created FROM notes \
@@ -94,7 +94,7 @@ const PINNED_BY_AUTHOR: &str = "SELECT id, author, title, pinned, created FROM n
     WHERE author = $1 AND pinned = $2 ORDER BY id";
 ```
 
-<!-- from: crates/lunarlight-moth-sql/tests/guide.rs -->
+<!-- from: crates/lunarlight-sql/tests/guide.rs -->
 
 ```rust
 /// The notes of `author`: all of them, or those pinned or not.
@@ -116,7 +116,7 @@ async fn notes_of(
 
 A count, a sum or any one value is a `scalar`:
 
-<!-- from: crates/lunarlight-moth-sql/tests/guide.rs -->
+<!-- from: crates/lunarlight-sql/tests/guide.rs -->
 
 ```rust
 let pinned: u64 = database
@@ -133,14 +133,14 @@ ways to read one, and you choose by the statement you write.
 **A join** reads both sides in one statement. The struct it is read
 into is the shape of that answer, not of a table:
 
-<!-- from: crates/lunarlight-moth-sql/tests/guide.rs -->
+<!-- from: crates/lunarlight-sql/tests/guide.rs -->
 
 ```rust
 const TITLED: &str = "SELECT notes.title, authors.name AS author_name FROM notes \
     JOIN authors ON authors.id = notes.author ORDER BY notes.id";
 ```
 
-<!-- from: crates/lunarlight-moth-sql/tests/guide.rs -->
+<!-- from: crates/lunarlight-sql/tests/guide.rs -->
 
 ```rust
 /// A note's title beside its author's name.
@@ -155,7 +155,7 @@ struct Titled {
 once. The list of parameters is the one part the program writes, and it
 writes numbers alone:
 
-<!-- from: crates/lunarlight-moth-sql/tests/guide.rs -->
+<!-- from: crates/lunarlight-sql/tests/guide.rs -->
 
 ```rust
 /// `$1, $2` and on, for `count` values: the one part of a statement
@@ -166,7 +166,7 @@ fn placeholders(count: usize) -> String {
 }
 ```
 
-<!-- from: crates/lunarlight-moth-sql/tests/guide.rs -->
+<!-- from: crates/lunarlight-sql/tests/guide.rs -->
 
 ```rust
 let authors: Vec<Value> = names.iter().map(|(id, _)| Value::Integer(*id)).collect();
@@ -187,7 +187,7 @@ test can count it.
 
 A database that counts what it is sent is a few lines over the port:
 
-<!-- from: crates/lunarlight-moth-sql/tests/guide.rs -->
+<!-- from: crates/lunarlight-sql/tests/guide.rs -->
 
 ```rust
 /// A database that counts the transactions it is sent.
@@ -197,7 +197,7 @@ struct Counting<S> {
 }
 ```
 
-<!-- from: crates/lunarlight-moth-sql/tests/guide.rs -->
+<!-- from: crates/lunarlight-sql/tests/guide.rs -->
 
 ```rust
 impl<S: Sql> Sql for Counting<S> {
@@ -215,7 +215,7 @@ impl<S: Sql> Sql for Counting<S> {
 A statement for each author is as many as there are authors, and the
 join is one:
 
-<!-- from: crates/lunarlight-moth-sql/tests/guide.rs -->
+<!-- from: crates/lunarlight-sql/tests/guide.rs -->
 
 ```rust
 // A statement for each author: as many as there are authors.
@@ -235,7 +235,7 @@ assert_eq!(sent(&database) - before, 1);
 There is no transaction to open and forget. `together` runs a list of
 statements all or none:
 
-<!-- from: crates/lunarlight-moth-sql/tests/guide.rs -->
+<!-- from: crates/lunarlight-sql/tests/guide.rs -->
 
 ```rust
 // The second author's notes become the first's, and the author goes.
@@ -255,7 +255,7 @@ assert_eq!(changed, [2, 1]);
 
 One the database refuses undoes those before it:
 
-<!-- from: crates/lunarlight-moth-sql/tests/guide.rs -->
+<!-- from: crates/lunarlight-sql/tests/guide.rs -->
 
 ```rust
 // One that the database refuses undoes the one before it.
@@ -276,7 +276,7 @@ The statements are given at once, as that is what a database behind a
 binding or an HTTP call can do. A change that depends on what is there
 says so in its `WHERE`, and the count tells whether it was:
 
-<!-- from: crates/lunarlight-moth-sql/tests/guide.rs -->
+<!-- from: crates/lunarlight-sql/tests/guide.rs -->
 
 ```rust
 // A change that depends on what is there says so in its WHERE,
@@ -292,14 +292,14 @@ assert_eq!(database.change(pin, (1_i64,)).await, Ok(0));
 bounds, and gives what the statement's `LIMIT` and `OFFSET` are bound
 with:
 
-<!-- from: crates/lunarlight-moth-sql/tests/guide.rs -->
+<!-- from: crates/lunarlight-sql/tests/guide.rs -->
 
 ```rust
 const PAGE: &str = "SELECT id, author, title, pinned, created FROM notes \
     ORDER BY created, id LIMIT $1 OFFSET $2";
 ```
 
-<!-- from: crates/lunarlight-moth-sql/tests/guide.rs -->
+<!-- from: crates/lunarlight-sql/tests/guide.rs -->
 
 ```rust
 // What a request asked for, held to at most fifty rows a page.
@@ -322,7 +322,7 @@ assert!(page.more);
 page costs the same however deep it is, and a row added meanwhile moves
 none. The statement orders by columns that together are unique:
 
-<!-- from: crates/lunarlight-moth-sql/tests/guide.rs -->
+<!-- from: crates/lunarlight-sql/tests/guide.rs -->
 
 ```rust
 const FIRST: &str = "SELECT id, author, title, pinned, created FROM notes \
@@ -331,7 +331,7 @@ const AFTER: &str = "SELECT id, author, title, pinned, created FROM notes \
     WHERE (created, id) > ($1, $2) ORDER BY created, id LIMIT $3";
 ```
 
-<!-- from: crates/lunarlight-moth-sql/tests/guide.rs -->
+<!-- from: crates/lunarlight-sql/tests/guide.rs -->
 
 ```rust
 /// The page of notes after `cursor`, or the first.
@@ -351,7 +351,7 @@ async fn page_of_notes(
 }
 ```
 
-<!-- from: crates/lunarlight-moth-sql/tests/guide.rs -->
+<!-- from: crates/lunarlight-sql/tests/guide.rs -->
 
 ```rust
 let key = SharedKey::new(Secret::named("CURSOR_KEY", vec![7_u8; 32])).unwrap();
@@ -371,7 +371,7 @@ assert_eq!((ids(&third.items), third.next), (vec![5], None));
 A cursor is signed with your key and made for one query by its name. A
 client cannot make or change one, and another query refuses it:
 
-<!-- from: crates/lunarlight-moth-sql/tests/guide.rs -->
+<!-- from: crates/lunarlight-sql/tests/guide.rs -->
 
 ```rust
 // A cursor of this query pages no other.
@@ -391,7 +391,7 @@ A `Page` and a `Slice` are answered as JSON by `Json(page)`.
 A factory describes a row once: the `INSERT` you wrote, and what makes
 each of its parameters.
 
-<!-- from: crates/lunarlight-moth-sql/tests/guide.rs -->
+<!-- from: crates/lunarlight-sql/tests/guide.rs -->
 
 ```rust
 /// A note of the first author, not pinned, made a minute after the
@@ -410,7 +410,7 @@ fn notes() -> Factory {
 
 A test asks for rows and sets only what it cares about:
 
-<!-- from: crates/lunarlight-moth-sql/tests/guide.rs -->
+<!-- from: crates/lunarlight-sql/tests/guide.rs -->
 
 ```rust
 let random = FakeRandom::seeded(7);

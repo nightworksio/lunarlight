@@ -35,7 +35,7 @@ http.workspace = true
 lunarlight-port.workspace = true
 # The trait `Named` writes, the same written by hand beside it, and the
 # rows both read.
-lunarlight-moth-sql.workspace = true
+lunarlight-sql.workspace = true
 # The formats a schema asserts, which the derive's own list is held to.
 lunarlight-schema.workspace = true
 # The types a body is read into.

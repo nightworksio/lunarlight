@@ -57,6 +57,7 @@ lunarlight-moth = { git = "https://github.com/nightworksio/lunarlight" }
 lunarlight-moth-contract = { git = "https://github.com/nightworksio/lunarlight" }
 lunarlight-moth-sql = { git = "https://github.com/nightworksio/lunarlight" }
 lunarlight-moth-tokio = { git = "https://github.com/nightworksio/lunarlight" }
+lunarlight-sql = { git = "https://github.com/nightworksio/lunarlight" }
 lunarlight-store = { git = "https://github.com/nightworksio/lunarlight", features = ["lease"] }
 serde = { version = "1", features = ["derive"] }
 tokio = { version = "1", features = ["macros", "rt"] }

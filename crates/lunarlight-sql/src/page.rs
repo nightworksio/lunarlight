@@ -70,7 +70,7 @@ fn kept<T>(rows: &mut Vec<T>, per_page: u32) -> bool {
 /// the application allows, is one of a row or of that many.
 ///
 /// ```
-/// use lunarlight_moth_sql::Offset;
+/// use lunarlight_sql::Offset;
 ///
 /// // What a statement ending `LIMIT $1 OFFSET $2` is bound with.
 /// let third = Offset::new(3, 20, 100);
@@ -178,7 +178,7 @@ impl<T: Serialize> Serialize for Page<T> {
 /// as `#/$defs/` and its name, as a contract's schemas name each other.
 ///
 /// ```
-/// const NOTES: &str = lunarlight_moth_sql::page_schema!("Note");
+/// const NOTES: &str = lunarlight_sql::page_schema!("Note");
 /// assert!(NOTES.contains(r##""items": {"$ref": "#/$defs/Note"}"##));
 /// ```
 #[macro_export]
@@ -261,7 +261,7 @@ impl std::error::Error for CursorError {}
 ///
 /// ```
 /// use lunarlight_crypto::SharedKey;
-/// use lunarlight_moth_sql::{CursorError, Keyset};
+/// use lunarlight_sql::{CursorError, Keyset};
 /// use lunarlight_secret::Secret;
 ///
 /// let key = SharedKey::new(Secret::named("CURSOR_KEY", vec![7_u8; 32]))?;
@@ -494,7 +494,7 @@ impl<T: Serialize> Serialize for Slice<T> {
 /// as [`page_schema!`](crate::page_schema) is a page's.
 ///
 /// ```
-/// const NOTES: &str = lunarlight_moth_sql::slice_schema!("Note");
+/// const NOTES: &str = lunarlight_sql::slice_schema!("Note");
 /// assert!(NOTES.contains(r#""next": {"type": "string"}"#));
 /// ```
 #[macro_export]

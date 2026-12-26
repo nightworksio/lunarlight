@@ -584,6 +584,11 @@ pub(super) const ROWS: &[Component] = &[
     // values or kept in a table of its SQL. Its table is tested over SQLite,
     // through `store-sqlite`, which it stands a rank above.
     at(3, core("lunarlight-queue", Layer::Edges)),
+    // Statements written by hand over `store`'s SQL port, with typed values
+    // and rows, pages written through `serde`, and migrations run once under
+    // its lease. It is tested over SQLite, through `store-sqlite`, which it
+    // stands a rank above.
+    at(3, core("lunarlight-sql", Layer::Edges)),
     // The golden files: a fixture directory is listed and read, an opt-in
     // variable asks for the goldens to be written again, and the tests make
     // their own directories to read. A test's scratch directory is made
@@ -628,14 +633,13 @@ pub(super) const ROWS: &[Component] = &[
     },
     // Its feature crates, each a part an application may leave out, built
     // for both wasm32 targets with no runtime. Each is held to an empty
-    // list until the box that builds it says what it takes: sql writes a
-    // page of rows through `serde`, as the core writes the answer it is
-    // the body of; auth reads a request's headers and writes its answer's
-    // in the `http` crate's types, as the core does, and otel reads a
-    // request's `traceparent` so, hands each attribute to the redactor as
-    // a `serde_json` value, and reads a collector's answer as one.
+    // list until the box that builds it says what it takes: auth reads a
+    // request's headers and writes its answer's in the `http` crate's
+    // types, as the core does, and otel reads a request's `traceparent`
+    // so, hands each attribute to the redactor as a `serde_json` value,
+    // and reads a collector's answer as one.
     Component {
-        outside: Some(&["serde"]),
+        outside: Some(&[]),
         ..core("lunarlight-moth-sql", Layer::MothFeatures)
     },
     Component {
@@ -728,7 +732,7 @@ pub(super) const ROWS: &[Component] = &[
     // of them names it, for its tests either: the `impl` a derive writes is
     // written by hand against public API everywhere in Moth, and only an
     // application takes the shorter spelling. Its own tests name the
-    // feature crates whose traits it writes. `syn` reads the struct and
+    // crates whose traits it writes. `syn` reads the struct and
     // `quote` writes the `impl`, over `proc-macro2`'s tokens.
     Component {
         outside: Some(&["proc-macro2", "quote", "syn"]),

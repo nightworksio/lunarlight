@@ -5,9 +5,10 @@
 use clap::builder::PossibleValuesParser;
 use clap::{Arg, ArgAction, ArgGroup, ArgMatches, Command, value_parser};
 use lunarlight_moth::{Level, host_line};
-use lunarlight_moth_sql::{Listed, Migrating, Repair};
+use lunarlight_moth_sql::{Listed, Migrating};
 use lunarlight_port::Boxed;
 use lunarlight_redact::Redactor;
+use lunarlight_sql::Repair;
 
 use crate::cli::{Fault, told, unoffered};
 use crate::outcome::Outcome;

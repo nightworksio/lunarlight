@@ -10,11 +10,11 @@ mod guide {
     use std::sync::atomic::{AtomicUsize, Ordering};
 
     use lunarlight_crypto::SharedKey;
-    use lunarlight_moth_sql::{
+    use lunarlight_secret::Secret;
+    use lunarlight_sql::{
         Answer, Bound, Columns, CursorError, Database, Dialect, Factory, Keyset, Named, Offset,
         Page, Slice, Sql, SqlError, Value,
     };
-    use lunarlight_secret::Secret;
     use lunarlight_store::{Statement, StoreError};
     use lunarlight_store_sqlite::Sqlite;
     use lunarlight_testkit::FakeRandom;

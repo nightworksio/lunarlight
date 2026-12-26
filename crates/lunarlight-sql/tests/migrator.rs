@@ -12,7 +12,7 @@ mod migrator {
     use std::time::Duration;
 
     use lunarlight_clock::Timer;
-    use lunarlight_moth_sql::{
+    use lunarlight_sql::{
         Applied, Database, Ddl, Migrated, Migration, MigrationError, Migrations, Migrator, Repair,
         SetError, Sql, migrations,
     };
@@ -149,7 +149,7 @@ mod migrator {
     }
 
     /// Where each entry stands, by its version and the name of its state.
-    fn states(entries: &[lunarlight_moth_sql::Entry]) -> Vec<(i64, &'static str)> {
+    fn states(entries: &[lunarlight_sql::Entry]) -> Vec<(i64, &'static str)> {
         entries
             .iter()
             .map(|entry| (entry.version, entry.state.name()))

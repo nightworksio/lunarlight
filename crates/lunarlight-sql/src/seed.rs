@@ -181,7 +181,7 @@ impl From<SqlError> for SeedError {
 /// description of a row serves every test, each with its own few values.
 ///
 /// ```
-/// use lunarlight_moth_sql::{Factory, Value};
+/// use lunarlight_sql::{Factory, Value};
 /// use lunarlight_rand::Undrawn;
 ///
 /// let notes = Factory::new("INSERT INTO notes (id, owner, pinned) VALUES ($1, $2, $3)")
@@ -195,7 +195,7 @@ impl From<SqlError> for SeedError {
 ///     vec![Value::Integer(1), Value::Text("bo".to_owned()), Value::Integer(0)],
 ///     vec![Value::Integer(2), Value::Text("bo".to_owned()), Value::Integer(0)],
 /// ]);
-/// # Ok::<(), lunarlight_moth_sql::SeedError>(())
+/// # Ok::<(), lunarlight_sql::SeedError>(())
 /// ```
 #[derive(Clone)]
 pub struct Factory {

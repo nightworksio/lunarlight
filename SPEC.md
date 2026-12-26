@@ -261,6 +261,7 @@ L3 edges     .0 egress · pace · store · files
              .2 egress-reqwest · egress-tokio · trace-grpc · store-js
                 store-postgres · store-spin · store-sqlite
              .3 store-d1 · store-deno-kv · store-durable-object · queue
+                sql
 L4 proof     testkit · cassette · doctor
 moth core    moth
 moth features .0 moth-sql · moth-queue · moth-workflow · moth-auth
@@ -325,7 +326,8 @@ What stands above another in its own layer, and why:
   `store-js`, the glue they share.
 - **L3, over `pace` and `store`.** `queue` has a message tried again by the
   rule `pace` decides failed work by, and keeps its marks and its table
-  through `store`. A rank counts a crate's tests, and its are run over
+  through `store`, and `sql` runs its statements and its migrations over
+  it. A rank counts a crate's tests, and theirs are run over
   `store-sqlite`.
 - **Adapters.** An adapter uses the component it adapts, so it stands a
   rank above it. `egress-fastly` and `store-fastly-kv` are each in a
@@ -419,7 +421,8 @@ Each layer's components are described in a file of their own:
   data](.docs/spec/l3-storage.md), and [those that carry an application's
   work](.docs/spec/l3-work.md): `egress`, `native`, `trace-grpc`, `pace`, `store`, `cache`,
   `store-js`, `store-postgres-dialect`, `store-sqlite-dialect`, `files`,
-  `files-std`, `files-s3`, `files-r2`, `files-forge`, `queue`.
+  `files-std`, `files-s3`, `files-r2`, `files-forge`, `queue`,
+  `sql`.
 - [L4 proof](.docs/spec/l4.md): `testkit`, `cassette`, `doctor`.
 
 ### 2.3 Bindings

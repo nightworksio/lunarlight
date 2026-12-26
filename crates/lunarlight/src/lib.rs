@@ -304,6 +304,9 @@ pub use lunarlight_pace as pace;
 #[cfg(feature = "queue")]
 pub use lunarlight_queue as queue;
 
+#[cfg(feature = "sql")]
+pub use lunarlight_sql as sql;
+
 #[cfg(feature = "store")]
 pub use lunarlight_store as store;
 

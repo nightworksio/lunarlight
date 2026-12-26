@@ -20,11 +20,11 @@ use crate::value::Field;
 ///
 /// It is written by hand, a line for each field: it asks [`Columns::get`]
 /// for each column by its name, in any order, and reads no column it does
-/// not name. The `Named` derive of `lunarlight-moth-derive`, a crate this
-/// one does not name, writes those lines and nothing else.
+/// not name. Those lines are all a derive of it writes, and this crate
+/// brings none.
 ///
 /// ```
-/// use lunarlight_moth_sql::{Columns, Named, SqlError, Value};
+/// use lunarlight_sql::{Columns, Named, SqlError, Value};
 ///
 /// #[derive(Debug, PartialEq)]
 /// struct Note {

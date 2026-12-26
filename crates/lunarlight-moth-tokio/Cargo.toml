@@ -111,6 +111,7 @@ lunarlight-moth-contract.workspace = true
 lunarlight-moth-otel.workspace = true
 # The statements and the migrations of the starter project.
 lunarlight-moth-sql.workspace = true
+lunarlight-sql.workspace = true
 # The rate limits' buckets, kept in the database the host opened, and the
 # lease the starter project's migrations run under.
 lunarlight-store = { workspace = true, features = ["lease", "limit"] }
