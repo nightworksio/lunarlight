@@ -1,0 +1,29 @@
+{
+  "component": "forge",
+  "case": "request/asking-below-the-path-of-a-server-s-api",
+  "input": {
+    "forge": "forgejo",
+    "token": {
+      "access": "t0ken"
+    },
+    "api": "https://git.example/forge/api/v1",
+    "call": {
+      "asking": {
+        "method": "DELETE",
+        "path": "/user@host:80/a..b/..."
+      }
+    }
+  },
+  "expect": {
+    "ok": {
+      "method": "DELETE",
+      "url": "https://git.example/forge/api/v1/user@host:80/a..b/...",
+      "headers": [
+        "Accept: application/json",
+        "User-Agent: lunarlight-forge",
+        "Authorization: token t0ken"
+      ],
+      "body": null
+    }
+  }
+}

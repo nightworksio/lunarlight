@@ -1,0 +1,19 @@
+{
+  "component": "forge",
+  "case": "request/asking-a-port-written-on-to-the-host-is-refused",
+  "input": {
+    "forge": "github",
+    "token": {
+      "access": "t0ken"
+    },
+    "call": {
+      "asking": {
+        "method": "GET",
+        "path": ":8443/a"
+      }
+    }
+  },
+  "expect": {
+    "error": "bad_path"
+  }
+}

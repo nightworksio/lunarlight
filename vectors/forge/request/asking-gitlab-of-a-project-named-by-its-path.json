@@ -1,0 +1,28 @@
+{
+  "component": "forge",
+  "case": "request/asking-gitlab-of-a-project-named-by-its-path",
+  "input": {
+    "forge": "gitlab",
+    "token": {
+      "job": "t0ken"
+    },
+    "call": {
+      "asking": {
+        "method": "GET",
+        "path": "/projects/acme%2Fapp/jobs"
+      }
+    }
+  },
+  "expect": {
+    "ok": {
+      "method": "GET",
+      "url": "https://gitlab.com/api/v4/projects/acme%2Fapp/jobs",
+      "headers": [
+        "Accept: application/json",
+        "User-Agent: lunarlight-forge",
+        "JOB-TOKEN: t0ken"
+      ],
+      "body": null
+    }
+  }
+}

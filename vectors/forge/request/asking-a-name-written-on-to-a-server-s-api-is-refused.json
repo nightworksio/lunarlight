@@ -1,0 +1,20 @@
+{
+  "component": "forge",
+  "case": "request/asking-a-name-written-on-to-a-server-s-api-is-refused",
+  "input": {
+    "forge": "gitlab",
+    "token": {
+      "access": "t0ken"
+    },
+    "api": "https://git.example/api/v4",
+    "call": {
+      "asking": {
+        "method": "GET",
+        "path": "2/user"
+      }
+    }
+  },
+  "expect": {
+    "error": "bad_path"
+  }
+}
