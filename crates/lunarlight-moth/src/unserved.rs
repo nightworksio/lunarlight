@@ -9,11 +9,12 @@ use crate::answer::{Response, empty};
 /// Why a host answers a request in its application's place.
 ///
 /// A host hands each request to its application, and answers one itself
-/// only where it cannot: the application is not there to answer, or the
-/// request cannot be handed to it. Every host answers each of these alike,
-/// with its status alone and no body, so that a client meets the same
-/// answer wherever the application runs. It names no value of the request,
-/// so a host writes it whole to its log, beside what it knows of why.
+/// only where it cannot: the application is not there to answer, the
+/// request cannot be handed to it, or the host cannot carry its answer on.
+/// Every host answers each of these alike, with its status alone and no
+/// body, so that a client meets the same answer wherever the application
+/// runs. It names no value of the request, so a host writes it whole to its
+/// log, beside what it knows of why.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
 #[non_exhaustive]
 pub enum Unserved {
@@ -33,6 +34,11 @@ pub enum Unserved {
     /// its host wakes: its own fault, which asking again does not mend.
     /// `500`.
     Waited,
+    /// The answer holds a stream of events or a WebSocket open, and its host
+    /// holds as many as it may: one more would keep a place that requests
+    /// answered at once need. `503`: asked again once one has ended, it is
+    /// answered.
+    Crowded,
 }
 
 impl Unserved {
@@ -45,6 +51,7 @@ impl Unserved {
             Self::Unstarted => "unstarted",
             Self::Unread => "unread",
             Self::Waited => "waited",
+            Self::Crowded => "crowded",
         }
     }
 
@@ -52,7 +59,7 @@ impl Unserved {
     #[must_use]
     pub const fn status(&self) -> StatusCode {
         match self {
-            Self::Unbuilt | Self::Unstarted => StatusCode::SERVICE_UNAVAILABLE,
+            Self::Unbuilt | Self::Unstarted | Self::Crowded => StatusCode::SERVICE_UNAVAILABLE,
             Self::Unread => StatusCode::BAD_REQUEST,
             Self::Waited => StatusCode::INTERNAL_SERVER_ERROR,
         }
@@ -73,6 +80,7 @@ impl fmt::Display for Unserved {
             Self::Unstarted => "the application did not start",
             Self::Unread => "the request could not be read",
             Self::Waited => "the application waited for what nothing on its host wakes",
+            Self::Crowded => "the host holds as many connections open as it may",
         })
     }
 }
@@ -107,6 +115,12 @@ mod tests {
                 "waited",
                 500,
                 "the application waited for what nothing on its host wakes",
+            ),
+            (
+                Unserved::Crowded,
+                "crowded",
+                503,
+                "the host holds as many connections open as it may",
             ),
         ] {
             assert_eq!(unserved.kind(), kind);
