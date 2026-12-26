@@ -190,7 +190,8 @@
 //!   "summary", "package", "ecosystem", "path", "resolution", "url",
 //!   "repository", "created", "confirmed", "updated", "closed" }`;
 //! - a package: `{ "id", "name", "kind", "version", "tags", "repository",
-//!   "repository_id", "visibility", "url", "created", "updated" }`; an
+//!   "repository_id", "linked", "visibility", "url", "created",
+//!   "updated" }`, `linked` the repository as an event's `source` is; an
 //!   owner's activity: `{ "id", "said", "action", "actor", "repository",
 //!   "repository_id", "ref", "ref_kind", "created" }`; an owner's
 //!   repository: `{ "id", "name", "path", "description", "url",

@@ -11,7 +11,7 @@ use serde::Deserialize;
 use serde_json::{Value as Json, json};
 
 use crate::call::{Call, Made, acted, got, listed, polled};
-use crate::item::{account, time};
+use crate::item::{account, info, time};
 
 #[derive(Deserialize)]
 #[serde(deny_unknown_fields)]
@@ -269,6 +269,7 @@ pub(crate) fn package(package: &Package) -> Json {
         "id": package.id(), "name": package.name(), "kind": package.kind(),
         "version": package.version(), "tags": package.tags(),
         "repository": package.repository(), "repository_id": package.repository_id(),
+        "linked": package.linked().map(info),
         "visibility": package.visibility().map(Visibility::name), "url": package.url(),
         "created": time(package.created()), "updated": time(package.updated()),
     })
