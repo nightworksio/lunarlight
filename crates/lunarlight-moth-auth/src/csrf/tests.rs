@@ -97,3 +97,18 @@ fn a_page_s_client_knows_the_token_s_header_and_the_end_of_a_session_by_their_na
         ended.each_ref().map(SignInRefusal::kind)
     );
 }
+
+#[test]
+fn a_page_s_field_is_not_looked_for_in_a_body_read_piece_by_piece() {
+    let ports = Ports::seeded(1);
+    let uploaded = |_: SameOrigin, _: lunarlight_moth::BodyStream| async {};
+    let app = app(&ports).post("/uploads", uploaded).unwrap();
+    let runs = lunarlight_moth::Runs::nothing().streams();
+    let refused = run(app.start(runs)).err().unwrap();
+    assert_eq!(refused.kind(), "unwired");
+    let said = refused.to_string();
+    assert!(
+        said.contains("a CSRF field, which needs it whole"),
+        "{said}"
+    );
+}

@@ -27,7 +27,7 @@ impl<C: Holds<Csrf>> Extract<C> for SameOrigin {
     type Refused = AuthRefusal;
 
     fn wiring() -> Wiring {
-        Wiring::nothing()
+        Wiring::whole_body("a CSRF field")
     }
 
     fn extract(incoming: &Incoming, context: &Arc<C>) -> Result<Self, AuthRefusal> {
