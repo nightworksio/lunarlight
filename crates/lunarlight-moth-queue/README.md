@@ -36,7 +36,8 @@ What is here:
 - `Queues`, each consumer of an application by its queue's name, for
   a host that is handed a delivery and the name of its queue, and
   `AppQueues`, through which a Moth application adds a consumer for
-  each of its queues, `app.queue(consumer)`, and keeps them for its host.
+  each of its queues, `app.queue(consumer)`, and keeps them for its host
+  as its `Consumers`, the part of it a host says it runs.
 - `Once`, which keeps a mark in a store's `Kv` for each message that
   was done, so that a host that may deliver one twice has it done once.
 - `SqlQueue`, a queue kept in a table of a store's `Sql` database, for

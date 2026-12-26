@@ -1,7 +1,7 @@
 //! The queues of a Moth application: a consumer added for each, kept in
 //! the application for its host to hand each delivery to.
 
-use lunarlight_moth::{App, Hold};
+use lunarlight_moth::{App, Feature, Hold};
 use lunarlight_rand::Random;
 
 use crate::consumer::{Consumer, Handler};
@@ -11,10 +11,11 @@ use crate::queues::{Doubled, Queues};
 /// What an application gains with this crate: a consumer for each of its
 /// queues, and the [`Queues`] its host hands each delivery to.
 ///
-/// The consumers are kept in the application, under the type [`Queues`],
-/// as the core keeps what a feature crate adds; the core names no queue.
-/// A host reads them once, as it sets up, and binds each queue it has to
-/// the consumer of its name.
+/// The consumers are a part of the application, its [`Consumers`], as the
+/// core keeps what a feature crate adds; the core names no queue. A host
+/// reads them once, as it sets up, and binds each queue it has to the
+/// consumer of its name. One that delivers no message does not say that it
+/// runs them, and refuses to start the application.
 ///
 /// ```
 /// use lunarlight_json::{New, Node, Step};
@@ -71,6 +72,18 @@ pub trait AppQueues: Sized {
     fn take_queues(&mut self) -> Option<Queues>;
 }
 
+/// The consumers of an application's queues, as the part of it they are:
+/// what a host that delivers messages names among what it runs, and what
+/// [`AppQueues`] adds to and reads.
+#[derive(Debug, Default)]
+pub struct Consumers(Queues);
+
+impl Feature for Consumers {
+    fn work(&self) -> Option<&'static str> {
+        Some("the consumers of its queues")
+    }
+}
+
 impl<C: Send + Sync + 'static, K: Hold> AppQueues for App<C, K> {
     fn queue<M, H, R>(mut self, consumer: Consumer<M, H, R>) -> Result<Self, Doubled>
     where
@@ -79,15 +92,16 @@ impl<C: Send + Sync + 'static, K: Hold> AppQueues for App<C, K> {
         R: Random + Send + 'static,
     {
         let queues = self.take_queues().unwrap_or_default();
-        Ok(self.extend(queues.with(consumer)?))
+        Ok(self.keep(Consumers(queues.with(consumer)?)))
     }
 
     fn queues(&self) -> Option<&Queues> {
-        self.extension::<Queues>()
+        self.feature::<Consumers>().map(|consumers| &consumers.0)
     }
 
     fn take_queues(&mut self) -> Option<Queues> {
-        self.take_extension::<Queues>()
+        self.take_feature::<Consumers>()
+            .map(|consumers| consumers.0)
     }
 }
 
