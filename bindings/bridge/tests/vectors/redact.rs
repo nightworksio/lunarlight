@@ -298,6 +298,8 @@ fn answer(input: &Value) -> Result<Value, Failure> {
             "text": deep(&redactor.text(given))["text"],
             "taken": deep(&redactor.taken(given)),
         })
+    } else if let Some(given) = input["scan"].as_str() {
+        deep(&redactor.scan(given))
     } else if input.get("pieces").is_some() {
         let longest = input["longest_line"]
             .as_u64()

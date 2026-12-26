@@ -226,6 +226,7 @@ fn a_stream_answers_as_the_text_does_wherever_it_is_cut() {
     let bridged = bridge::Redactor::new("{}", &[]).unwrap();
     for text in TEXTS {
         assert_eq!(redactor.taken(text), bridged.taken(text));
+        assert_eq!(redactor.scan(text), bridged.scan(text));
     }
 }
 
