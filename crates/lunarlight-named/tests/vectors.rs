@@ -9,9 +9,10 @@
 //!
 //! A budget is `{ "fewest", "letters_per_edit" }`: it allows a name of `n`
 //! characters `max(fewest, n ÷ letters_per_edit)` edits, the division
-//! rounded down, and `fewest` alone where `letters_per_edit` is 0. Where a
-//! case leaves it out, the budget is the standard one, `{ "fewest": 1,
-//! "letters_per_edit": 3 }`.
+//! rounded down, and `fewest` alone where `letters_per_edit` is 0. Where it
+//! has `"adds": true` it allows the two together, `fewest + n ÷
+//! letters_per_edit`. Where a case leaves it out, the budget is the standard
+//! one, `{ "fewest": 1, "letters_per_edit": 3 }`.
 //!
 //! - `edits/…`: `input` is `{ "one", "other" }`. `expect` is
 //!   `{ "ok": { "edits": <n> } }`, how many characters must be inserted,
@@ -48,6 +49,8 @@ mod runner {
     struct Allowance {
         fewest: usize,
         letters_per_edit: usize,
+        #[serde(default)]
+        adds: bool,
     }
 
     #[derive(Deserialize)]
@@ -88,7 +91,12 @@ mod runner {
 
     fn budget(given: Option<Allowance>) -> Budget {
         given.map_or(Budget::STANDARD, |given| {
-            Budget::new(given.fewest, given.letters_per_edit)
+            let made = if given.adds {
+                Budget::adding
+            } else {
+                Budget::new
+            };
+            made(given.fewest, given.letters_per_edit)
         })
     }
 
