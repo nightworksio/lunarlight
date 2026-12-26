@@ -125,7 +125,9 @@ Its steps, each named where it fails with why and what to do:
 The same crate and files are the same bytes: nothing of the time or the
 machine is written, and what packs in brotli is a library the lock file pins.
 `vectors/spa/list/a-build-of-a-crate.json` is a list this tool writes and a
-server reads.
+server reads. CI builds a small crate with the real tools, in two directories,
+to the same bytes, runs its module, serves it from a Moth application, and
+holds each platform's archive to its pin.
 
 It is a tool and no component: it starts programs, which no core crate does.
 Only it names a writer of brotli, and nothing names it.

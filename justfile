@@ -343,12 +343,14 @@ spin ADDRESS='postgres://postgres:lunarlight@localhost/postgres?sslmode=disable'
     cargo nextest run --locked -p lunarlight-llm-spin --run-ignored only
 
 # It needs deno and the wasm-bindgen of the version in Cargo.lock, which
-# `just deno-kv --install` builds.
+# `just deno-kv --install` builds, and the network: it downloads the archive
+# of every pin of lunarlight-bundle, some hundred megabytes.
 
-# The Deno KV adapter inside Deno.
+# The Deno KV adapter inside Deno, and a crate built by lunarlight-bundle, run there and served.
 deno-kv *ARGS:
     .github/scripts/wasm-bindgen.sh {{ARGS}}
-    cargo nextest run --locked -p lunarlight-store-deno-kv --run-ignored only
+    LUNARLIGHT_TEST_APP="${TMPDIR:-/tmp}/lunarlight-app" cargo nextest run --locked -p lunarlight-store-deno-kv -p lunarlight-bundle --run-ignored only
+    LUNARLIGHT_TEST_APP="${TMPDIR:-/tmp}/lunarlight-app" cargo nextest run --locked -p lunarlight-moth-spa --run-ignored only
 
 # It needs node 22.18 or later, a Python of 3.12 or later and PHP 8.4 or
 # later.

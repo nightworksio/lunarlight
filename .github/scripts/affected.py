@@ -49,7 +49,7 @@ CRATES = {
     "postgres": {"lunarlight-store-postgres", "lunarlight-moth-tokio"},
     "dynamodb": {"lunarlight-store-dynamodb", "lunarlight-moth-lambda"},
     "spin": {"lunarlight-store-spin", "lunarlight-moth-spin", "lunarlight-llm-spin"},
-    "deno-kv": {"lunarlight-store-deno-kv"},
+    "deno-kv": {"lunarlight-store-deno-kv", "lunarlight-bundle", "lunarlight-moth-spa"},
     "contract-clients": {"lunarlight-moth-contract"},
     "codegen-layout": {"lunarlight-codegen"},
     "workerd": {

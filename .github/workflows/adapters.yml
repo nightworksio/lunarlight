@@ -1,6 +1,7 @@
 # The jobs of ci.yml that test an adapter against its real backend or
 # runtime, Postgres, DynamoDB, workerd, wasmtime, Spin and Deno, and a
-# contract's clients in their languages. ci.yml calls it, so they are jobs of
+# contract's clients in their languages, and that builds a crate for the
+# browser with the real tools. ci.yml calls it, so they are jobs of
 # its run and of its report, with the suites the change reaches
 # (affected.py), one of which each job names in its `if`.
 name: adapters
@@ -201,10 +202,19 @@ jobs:
   # lunarlight-store-deno-kv's suite built for wasm32-unknown-unknown, bound
   # by wasm-bindgen and run in Deno over a store in memory (its
   # tests/deno.mjs), with the wasm-bindgen of the cache of `rust / vectors`.
+  #
+  # The same tools and the same runtime prove lunarlight-bundle, so it is
+  # proven here and takes no machine of its own: a small crate built twice, by
+  # that wasm-bindgen and a wasm-opt the command downloads, to the same bytes,
+  # its module run in Deno, and the archive of every pin, of each platform,
+  # held to its hash. The build it leaves is then served by an application,
+  # in lunarlight-moth-spa's test.
   deno-kv:
     if: ${{ contains(fromJSON(inputs.suites), 'deno-kv') }}
     runs-on: ubuntu-latest
     timeout-minutes: 30
+    env:
+      LUNARLIGHT_TEST_APP: /tmp/lunarlight-app
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -217,7 +227,8 @@ jobs:
       - run: .github/scripts/install-tool.sh cargo-nextest
       - run: .github/scripts/install-tool.sh deno
       - run: .github/scripts/wasm-bindgen.sh --install
-      - run: cargo nextest run --locked -p lunarlight-store-deno-kv --run-ignored only
+      - run: cargo nextest run --locked -p lunarlight-store-deno-kv -p lunarlight-bundle --run-ignored only
+      - run: cargo nextest run --locked -p lunarlight-moth-spa --run-ignored only
 
   # The clients lunarlight-moth-contract writes in Python, PHP and
   # TypeScript, each compiled and run over its round trip by its language's
