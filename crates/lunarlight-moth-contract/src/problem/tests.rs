@@ -65,7 +65,7 @@ fn a_document_not_read_as_a_contract_says_what_is_read() {
         );
         assert_eq!(
             problem.todo(),
-            "Hand over an OpenAPI 3.1 or 3.0 document within what the reader takes."
+            "Hand over an OpenAPI 3.2, 3.1 or 3.0 document within what the reader takes."
         );
     }
 }

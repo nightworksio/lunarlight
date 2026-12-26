@@ -4,7 +4,8 @@ use std::fmt;
 
 use crate::error::Error;
 
-/// Why a part of a document is not in the contract read from it.
+/// Why a part of a document is not in the contract read from it, or a part
+/// of a contract not in the document written of it.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
 #[non_exhaustive]
 pub enum Reason {
@@ -13,7 +14,8 @@ pub enum Reason {
     /// headers of a response, an extension, a webhook that is not JSON of a
     /// component.
     Unheld,
-    /// An operation the contract cannot hold, left out whole: its
+    /// An operation the contract cannot hold, one of a method it does not
+    /// know among them, left out whole: its
     /// [`error`](Skipped::error) says what of it is not taken.
     Operation,
     /// A parameter of a header or a cookie, or one that is not written as
@@ -49,11 +51,16 @@ pub enum Reason {
     /// A type whose schema does not read as types, left out: its
     /// [`error`](Skipped::error) says why.
     Schema,
+    /// A part of a contract that the version of `OpenAPI` a document is
+    /// written in has no word for, left out of the document, as
+    /// [`Contract::unsaid`](crate::Contract::unsaid) lists each: no reader
+    /// says it of a document.
+    Unsaid,
 }
 
 impl Reason {
     /// Every reason, in the order they are declared.
-    pub const ALL: [Self; 12] = [
+    pub const ALL: [Self; 13] = [
         Self::Unheld,
         Self::Operation,
         Self::Parameter,
@@ -66,6 +73,7 @@ impl Reason {
         Self::Reference,
         Self::Keyword,
         Self::Schema,
+        Self::Unsaid,
     ];
 
     /// The reason's name, in `snake_case`: what a generator shows, and
@@ -85,6 +93,7 @@ impl Reason {
             Self::Reference => "reference",
             Self::Keyword => "keyword",
             Self::Schema => "schema",
+            Self::Unsaid => "unsaid",
         }
     }
 
@@ -122,13 +131,16 @@ impl fmt::Display for Reason {
             Self::Reference => "the reference is not followed",
             Self::Keyword => "the keyword is none of JSON Schema 2020-12",
             Self::Schema => "the schema is not one that reads as types",
+            Self::Unsaid => "the version of OpenAPI has no word for it",
         })
     }
 }
 
 /// One part of a document that [`Contract::read_any`](crate::Contract::read_any)
-/// left out of the contract, or kept as less than it says: where it is, and
-/// why. It names a place in the document, and never a value it holds.
+/// left out of the contract, or kept as less than it says, or that
+/// [`Contract::unsaid`](crate::Contract::unsaid) says a version leaves out:
+/// where it is, and why. It names a place in the document, and never a
+/// value it holds.
 ///
 /// ```
 /// use lunarlight_moth_contract::{Contract, Reason};

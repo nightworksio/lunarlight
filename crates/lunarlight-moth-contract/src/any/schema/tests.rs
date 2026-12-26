@@ -18,6 +18,7 @@ fn written(old: bool, schema: &str) -> Written {
     let mut skips = Skips::new();
     let mut writer = Writer {
         old,
+        latest: None,
         skips: &mut skips,
         names: Vec::new(),
         broken: None,

@@ -88,10 +88,13 @@ one that breaks a client.
   breaking a client, one route named by one set of parameters, and no
   body where its method or its status carries none.
 - `Contract::openapi` writes it as an `OpenAPI` 3.1 document, and
+  `Contract::openapi_in` as one of the `Version` it is asked for:
+  3.2 says what each event of a stream is, which 3.1 has no word for,
+  and `Contract::unsaid` lists what a version leaves out.
   `Contract::read` reads one back, so the contract released is kept as
   the document it was published as.
 - `Contract::read_any` reads a document of any writer, of `OpenAPI`
-  3.1 or 3.0: it keeps what a contract holds, and lists each part it
+  3.2, 3.1 or 3.0: it keeps what a contract holds, and lists each part it
   does not as a `Skipped`, by its place and its `Reason`.
 - `diff` compares the contract released with the one an application
   builds, and `Diff::holds` fails where a change breaks a client

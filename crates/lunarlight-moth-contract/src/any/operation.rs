@@ -7,6 +7,7 @@ use lunarlight_codegen::Casing;
 use lunarlight_http::PathTemplate;
 use lunarlight_json::{Node, Value};
 
+use super::latest::local;
 use super::schema::COMPONENTS;
 use super::skipped::Reason;
 use super::{Found, Guard, Reader, token};
@@ -268,7 +269,13 @@ impl<'d> Reader<'d> {
 
     /// The parameter `written` is, or names by a `$ref`.
     fn parameter(&mut self, written: Node<'d>) -> Option<Node<'d>> {
-        Self::resolved(&mut self.skips, &self.parameters, "parameters", written)
+        Self::resolved(
+            &mut self.skips,
+            self.latest,
+            &self.parameters,
+            "parameters",
+            written,
+        )
     }
 
     /// Whether `parameter` is texts repeated, each a pair of its own: a
@@ -301,8 +308,14 @@ impl<'d> Reader<'d> {
     /// operation `name`, and whether the body is a list of it. A body a
     /// request may leave out is listed, and each other media type.
     fn body(&mut self, written: Node<'d>, name: &str) -> Result<(String, bool), Error> {
-        let body = Self::resolved(&mut self.skips, &self.bodies, "requestBodies", written)
-            .ok_or_else(|| unread(written))?;
+        let body = Self::resolved(
+            &mut self.skips,
+            self.latest,
+            &self.bodies,
+            "requestBodies",
+            written,
+        )
+        .ok_or_else(|| unread(written))?;
         self.skips.rest(body, &["required", "content"]);
         let content = body.get("content".into()).ok_or_else(|| unread(body))?;
         let json = self.json(content).ok_or_else(|| unread(content))?;
@@ -343,8 +356,16 @@ impl<'d> Reader<'d> {
     /// each item where its schema is a list, written in place or as the
     /// component it names. A type written in place is named after `base`.
     fn carried(&mut self, media: Node<'d>, base: &str) -> Result<(String, bool), Error> {
+        let media = self.media(media)?;
         self.skips.rest(media, &["schema"]);
         let schema = media.get("schema".into()).ok_or_else(|| unread(media))?;
+        self.said(schema, base)
+    }
+
+    /// The name of the type the schema `schema` of a body, an answer or an
+    /// event is, and whether it is a list of it, as
+    /// [`carried`](Self::carried) says.
+    fn said(&mut self, schema: Node<'d>, base: &str) -> Result<(String, bool), Error> {
         let named = self.named(schema);
         let each = match &named {
             // A component that is a list is the list its user carries.
@@ -376,7 +397,7 @@ impl<'d> Reader<'d> {
         let component = reference
             .filter(|_| alone)
             .and_then(|reference| reference.as_str())
-            .and_then(|to| to.strip_prefix(COMPONENTS))
+            .and_then(|to| local(self.latest, to).strip_prefix(COMPONENTS))
             .filter(|name| !name.is_empty() && !name.contains('/'))?;
         for beside in schema.children().filter(|member| member.name() != "$ref") {
             self.skips.push(Reason::Keyword, beside);
@@ -422,9 +443,13 @@ impl<'d> Reader<'d> {
         let mut successes = Vec::new();
         for written in responses.children() {
             let status = written.name().parse::<u16>().ok();
-            let Some(response) =
-                Self::resolved(&mut self.skips, &self.responses, "responses", written)
-            else {
+            let Some(response) = Self::resolved(
+                &mut self.skips,
+                self.latest,
+                &self.responses,
+                "responses",
+                written,
+            ) else {
                 continue;
             };
             match status {
@@ -512,15 +537,18 @@ impl<'d> Reader<'d> {
         }
         if let Some(events) = of(content, EVENTS) {
             self.others(content, events);
-            let (answer, listed) = self.carried(events, base)?;
+            let media = self.media(events)?;
+            let schema = self.events(media)?;
+            let (answer, listed) = self.said(schema, base)?;
             // Each event's data is one value of its type.
             if listed {
                 return Err(unread(events));
             }
             return Ok(Success::new(status, Some(answer), Form::Events));
         }
-        let file = of(content, FILE).unwrap_or(first);
-        self.others(content, file);
+        let written = of(content, FILE).unwrap_or(first);
+        self.others(content, written);
+        let file = self.media(written)?;
         self.skips.rest(file, &["schema", STREAMED]);
         let bytes = |schema: Node<'d>| {
             schema.children().all(|said| match said.name() {
@@ -536,7 +564,7 @@ impl<'d> Reader<'d> {
         } else {
             Held::Memory
         };
-        Ok(Success::file(status, held, &essence(file.name())))
+        Ok(Success::file(status, held, &essence(written.name())))
     }
 }
 

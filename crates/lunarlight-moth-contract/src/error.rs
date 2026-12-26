@@ -58,7 +58,7 @@ pub enum Kind {
     /// one a client or HTTP writes itself, `accept` or `content-type`.
     Header,
     /// A document of any writer is of a version of `OpenAPI` that is not
-    /// read: any but 3.1 and 3.0.
+    /// read: any but 3.2, 3.1 and 3.0.
     Version,
     /// A document of any writer holds more operations, or more parts a
     /// contract does not hold, than one is read with.

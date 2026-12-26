@@ -9,7 +9,7 @@
 //!
 //! # What is read
 //!
-//! - `openapi`: `3.1.x`, or `3.0.x`, whose schemas are translated into
+//! - `openapi`: `3.2.x`, `3.1.x`, or `3.0.x`, whose schemas are translated into
 //!   JSON Schema 2020-12. Any other version is a [`Kind::Version`].
 //! - `components.schemas`: each a type of the contract, by its name. A
 //!   keyword 2020-12 does not have is left out of it. A type whose schema
@@ -33,10 +33,15 @@
 //!   its `items` the type of each item: a route that lists is kept. A
 //!   `422` that names each place a body is off, as this crate writes one,
 //!   says the body is checked.
-//! - `webhooks`, of 3.1: each `post` whose body is JSON of a component, by
+//! - `webhooks`, of 3.1 and 3.2: each `post` whose body is JSON of a component, by
 //!   its name. One whose body is written in place, of another method, or of
 //!   a type that is no object is listed: a contract names the type a
 //!   subscriber reads, and no client is written to send one.
+//! - What 3.2 says anew: the events of a stream by `itemSchema`, whose
+//!   `data` is JSON of its `contentSchema`; a media type by a `$ref` to
+//!   `#/components/mediaTypes/Name`; and `$self`, by which a reference may
+//!   name the document. An operation of `query` or of a method
+//!   `additionalOperations` names is listed, as a contract knows neither.
 //! - `security`: one scheme the document requires, a key in a header or
 //!   a bearer token, which `oauth2` and `openIdConnect` are sent as. Where
 //!   the document requires none, the first one an operation requires is
@@ -71,9 +76,10 @@ use lunarlight_schema::DIALECT;
 use crate::carrier::Carrier;
 use crate::contract::Contract;
 use crate::error::{Error, Kind};
-use crate::openapi::WEBHOOKS;
+use crate::openapi::{Version, WEBHOOKS};
 use crate::operation::Method;
 
+mod latest;
 mod naming;
 mod operation;
 mod schema;
@@ -83,12 +89,9 @@ mod webhooks;
 
 pub use skipped::{Reason, Skipped};
 
+use latest::{Latest, MEDIA_TYPES, OWN, local};
 use schema::Writer;
 use types::Candidate;
-
-/// The prefix of the version of a document whose schemas are of JSON
-/// Schema 2020-12.
-const NEW: &str = "3.1.";
 
 /// The prefix of the version of a document whose schemas are of the
 /// dialect of `OpenAPI` 3.0.
@@ -122,7 +125,7 @@ const FOLLOWED: usize = 16;
 
 impl Contract {
     /// The contract an `OpenAPI` document of any writer holds, of version
-    /// 3.1 or 3.0, and each part of the document the contract does not
+    /// 3.2, 3.1 or 3.0, and each part of the document the contract does not
     /// hold, in the order the document writes them.
     ///
     /// The operations are in the order of their paths and of their
@@ -158,20 +161,23 @@ impl Contract {
     ///
     /// [`Error`] of the kind [`Kind::Unread`] where the document is not
     /// JSON with each key once, of a megabyte and 128 levels at most;
-    /// [`Kind::Version`] where it is not of `OpenAPI` 3.1 or 3.0;
-    /// [`Kind::TooLarge`] where it holds more than 1024 operations or more
-    /// than 32768 parts to skip; and [`Kind::Schema`] where its schemas do
-    /// not read as types once 64 of them are left out one by one.
+    /// [`Kind::Version`] where it is not of `OpenAPI` 3.2, 3.1 or 3.0;
+    /// [`Kind::TooLarge`] where it holds more than 1024 operations, 1024
+    /// webhooks or 32768 parts to skip, or names components of more than 32
+    /// megabytes in all; and [`Kind::Schema`] where its schemas do not read
+    /// as types once 64 of them are left out one by one.
     pub fn read_any(openapi: &str) -> Result<(Self, Vec<Skipped>), Error> {
         let document =
             parse_unique(openapi, &Options::new()).map_err(|_| Error::new(Kind::Unread, ""))?;
         let root = document.root();
-        let old = match root.get("openapi".into()).and_then(|node| node.as_str()) {
-            Some(version) if version.starts_with(NEW) => false,
-            Some(version) if version.starts_with(OLD) => true,
-            _ => return Err(Error::new(Kind::Version, "/openapi")),
-        };
-        let mut reader = Reader::new(root, old);
+        let written = root.get("openapi".into()).and_then(|node| node.as_str());
+        let version = written.and_then(Version::read);
+        let old = version.is_none();
+        if old && !written.is_some_and(|written| written.starts_with(OLD)) {
+            return Err(Error::new(Kind::Version, "/openapi"));
+        }
+        let latest = (version == Some(Version::V3_2)).then(|| Latest::of(root));
+        let mut reader = Reader::new(root, old, latest);
         reader.around(root);
         let found = reader.found(root)?;
         let ids: Vec<(Option<&str>, Method, &str)> = found
@@ -403,11 +409,15 @@ struct Guard<'d> {
 struct Reader<'d> {
     /// Whether the document is of `OpenAPI` 3.0.
     old: bool,
+    /// What the document says as one of 3.2, where it is one.
+    latest: Option<Latest<'d>>,
     skips: Skips,
     parameters: Named<'d>,
     responses: Named<'d>,
     bodies: Named<'d>,
     schemes: Named<'d>,
+    /// The media types a document of 3.2 has among its components.
+    media: Named<'d>,
     /// Each schema among the components, as the document writes it: what
     /// a body or an answer that names one is read by.
     schemas: Named<'d>,
@@ -423,15 +433,17 @@ struct Reader<'d> {
 impl<'d> Reader<'d> {
     /// The reader of the document `root`, with each of its components'
     /// schemas a type the contract may hold.
-    fn new(root: Node<'d>, old: bool) -> Self {
+    fn new(root: Node<'d>, old: bool, latest: Option<Latest<'d>>) -> Self {
         let components = root.get("components".into());
         let mut reader = Self {
             old,
+            latest,
             skips: Skips::new(),
             parameters: named(components, "parameters"),
             responses: named(components, "responses"),
             bodies: named(components, "requestBodies"),
             schemes: named(components, "securitySchemes"),
+            media: named(components, MEDIA_TYPES),
             schemas: named(components, "schemas"),
             candidates: Vec::new(),
             types: BTreeMap::new(),
@@ -455,6 +467,7 @@ impl<'d> Reader<'d> {
     fn candidate(&mut self, name: &str, node: Node<'d>) -> Candidate {
         let mut writer = Writer {
             old: self.old,
+            latest: self.latest,
             skips: &mut self.skips,
             names: Vec::new(),
             broken: None,
@@ -488,6 +501,9 @@ impl<'d> Reader<'d> {
         if !self.old {
             known.push(WEBHOOKS);
         }
+        if self.latest.is_some() {
+            known.push(OWN);
+        }
         self.skips.rest(root, &known);
         if let Some(info) = root.get("info".into()) {
             self.skips.rest(info, &["title", "version"]);
@@ -498,13 +514,16 @@ impl<'d> Reader<'d> {
             self.skips.push(Reason::Unheld, dialect);
         }
         if let Some(components) = root.get("components".into()) {
-            let known = [
+            let mut known = vec![
                 "schemas",
                 "securitySchemes",
                 "parameters",
                 "responses",
                 "requestBodies",
             ];
+            if self.latest.is_some() {
+                known.push(MEDIA_TYPES);
+            }
             self.skips.rest(components, &known);
         }
     }
@@ -530,9 +549,7 @@ impl<'d> Reader<'d> {
                     .into_iter()
                     .find(|method| method.key() == item.name());
                 let Some(method) = method else {
-                    if item.name() != "parameters" {
-                        self.skips.push(Reason::Unheld, item);
-                    }
+                    self.beside(item);
                     continue;
                 };
                 if found.len() == OPERATIONS {
@@ -551,10 +568,12 @@ impl<'d> Reader<'d> {
     }
 
     /// The component `node` is, or names by a `$ref` to one of `kind`
-    /// among `components`; where it names none, it is listed and nothing
+    /// among `components`, by its own URI where `latest` says it has one;
+    /// where it names none, it is listed and nothing
     /// is answered.
     fn resolved(
         skips: &mut Skips,
+        latest: Option<Latest<'d>>,
         components: &Named<'d>,
         kind: &str,
         node: Node<'d>,
@@ -564,7 +583,7 @@ impl<'d> Reader<'d> {
             let Some(to) = at.get("$ref".into()).and_then(|to| to.as_str()) else {
                 return Some(at);
             };
-            let next = to
+            let next = local(latest, to)
                 .strip_prefix("#/components/")
                 .and_then(|rest| rest.strip_prefix(kind))
                 .and_then(|rest| rest.strip_prefix('/'))

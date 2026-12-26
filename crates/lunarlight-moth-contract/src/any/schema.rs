@@ -13,11 +13,14 @@
 //!   that number, and `exclusiveMaximum` likewise;
 //! - what stands beside a `$ref` is passed over, as 3.0 reads it.
 //!
-//! In either version `example` is `examples` of that one value.
+//! In every version `example` is `examples` of that one value. In 3.2 a
+//! `$schema` that names a dialect of `OpenAPI`'s own is left out, as each
+//! word that dialect adds to 2020-12 is.
 
 use lunarlight_json::{Node, Value, quote_into};
 use lunarlight_schema::KEYWORDS;
 
+use super::latest::{Latest, is_dialect, local};
 use super::skipped::Reason;
 use super::{Skips, token};
 use crate::contract::DEFS;
@@ -81,6 +84,8 @@ impl Beside<'_> {
 pub(super) struct Writer<'s, 'd> {
     /// Whether the document is of `OpenAPI` 3.0.
     pub(super) old: bool,
+    /// What the document says as one of 3.2, where it is one.
+    pub(super) latest: Option<Latest<'d>>,
     pub(super) skips: &'s mut Skips,
     /// The name of each component the schema names.
     pub(super) names: Vec<String>,
@@ -196,15 +201,22 @@ impl<'d> Writer<'_, 'd> {
             }
             "minimum" if beside.above.is_some() => {}
             "maximum" if beside.below.is_some() => {}
-            _ if !KEYWORDS.contains(&name) || APART.contains(&name) => {
-                self.skips.push(Reason::Keyword, member);
-            }
+            _ if self.left_out(member) => self.skips.push(Reason::Keyword, member),
             _ => {
                 quote_into(out, name);
                 out.push(':');
                 self.held(member, out);
             }
         }
+    }
+
+    /// Whether the keyword `member` is left out: one 2020-12 does not have,
+    /// or that no type of a contract has.
+    fn left_out(&self, member: Node<'_>) -> bool {
+        let name = member.name();
+        !KEYWORDS.contains(&name)
+            || APART.contains(&name)
+            || (self.latest.is_some() && is_dialect(member))
     }
 
     /// The value of the keyword `member` written onto `out`: each schema
@@ -244,7 +256,7 @@ impl<'d> Writer<'_, 'd> {
     fn reference(&mut self, member: Node<'d>, out: &mut String) {
         let rest = member
             .as_str()
-            .and_then(|to| to.strip_prefix(COMPONENTS))
+            .and_then(|to| local(self.latest, to).strip_prefix(COMPONENTS))
             .filter(|rest| !rest.is_empty());
         let Some(rest) = rest else {
             if self.broken.is_none() {

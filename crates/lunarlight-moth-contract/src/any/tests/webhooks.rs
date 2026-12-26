@@ -165,7 +165,7 @@ fn a_document_of_as_many_webhooks_as_are_read_is_read_and_nothing_of_one_more() 
     assert_eq!((error.reason(), error.at()), (Kind::TooLarge, "/webhooks"));
     // Were the one past the most read, its reference would be listed.
     let read = parse_unique(&more, &Options::new()).unwrap();
-    let mut reader = Reader::new(read.root(), false);
+    let mut reader = Reader::new(read.root(), false, None);
     assert!(reader.deliveries(read.root()).is_err(), "one is too many");
     assert_eq!(reader.skips.found, Vec::<(usize, Skipped)>::new());
 }

@@ -23,7 +23,7 @@ impl Explain for Error {
             Kind::Version | Kind::TooLarge => [
                 "A document could not be read as a contract.",
                 "No contract is read from it, and no client is written.",
-                "Hand over an OpenAPI 3.1 or 3.0 document within what the reader takes.",
+                "Hand over an OpenAPI 3.2, 3.1 or 3.0 document within what the reader takes.",
             ],
             Kind::Namespace => [
                 "A client's namespace is not one PHP writes.",

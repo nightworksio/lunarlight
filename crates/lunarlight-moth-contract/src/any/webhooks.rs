@@ -53,8 +53,15 @@ impl<'d> Reader<'d> {
     /// is JSON of a component.
     fn delivery(&mut self, name: &str, item: Node<'d>) -> Option<Delivery> {
         let written = item.get("requestBody".into())?;
-        let body = Self::resolved(&mut self.skips, &self.bodies, "requestBodies", written)?;
+        let body = Self::resolved(
+            &mut self.skips,
+            self.latest,
+            &self.bodies,
+            "requestBodies",
+            written,
+        )?;
         let json = self.json(body.get("content".into())?)?;
+        let json = self.media(json).ok()?;
         let payload = self.named(json.get("schema".into())?)?;
         self.skips.rest(json, &["schema"]);
         self.skips.rest(body, &["required", "content"]);

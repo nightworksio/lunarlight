@@ -5,6 +5,7 @@ use crate::{Carrier, Form, Held, Operation};
 mod checked;
 mod files;
 mod guarded;
+mod latest;
 mod lists;
 mod operations;
 mod types;
@@ -304,7 +305,7 @@ fn a_schema_is_translated_in_a_document_of_3_0_alone() {
 
 #[test]
 fn a_document_of_any_other_version_is_refused_by_its_version() {
-    for version in ["2.0", "3.2.0", "4.0.0", "3.1", "3.0", "31.0.0", ""] {
+    for version in ["2.0", "3.3.0", "4.0.0", "3.1", "3.0", "31.0.0", ""] {
         let error = Contract::read_any(&document(version, "{}", "{}")).unwrap_err();
         assert_eq!((error.reason(), error.at()), (Kind::Version, "/openapi"));
     }

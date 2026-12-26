@@ -1,6 +1,7 @@
-//! The contract as an `OpenAPI` 3.1 document, and read back from one.
+//! The contract as an `OpenAPI` document of 3.1 or 3.2, and read back
+//! from one.
 //!
-//! The document is one any tool of `OpenAPI` 3.1 reads, and says no more
+//! The document is one any tool of its version reads, and says no more
 //! than the contract does:
 //!
 //! - `openapi`, `info` (its title and version) and `jsonSchemaDialect`,
@@ -13,7 +14,8 @@
 //!   its `parameters`, those of its path and of its query, each a string,
 //!   its `requestBody` of `application/json`, and its `responses`: each
 //!   status it answers on success, with a body of `application/json`, a
-//!   stream of `text/event-stream` whose schema is each event's data, a
+//!   stream of `text/event-stream` whose schema is each event's data in
+//!   3.1 and whose `itemSchema` is each event in 3.2, a
 //!   file of its content type, or of `application/octet-stream` where it
 //!   is of any, `x-streamed` where a client streams it, or none, each
 //!   status of a problem it names, whose member `code` is one of theirs,
@@ -55,17 +57,15 @@ use crate::operation::{Carried, Form, Held, Method, Operation, Query, Success};
 use crate::typed::Types;
 use crate::valid::{ERRORS, ERRORS_CUT, POINTER, REASON};
 
+mod events;
 mod rules;
+mod version;
 mod webhooks;
 
+pub(crate) use events::{DATA, ITEM, data};
 pub(crate) use rules::ruled_by;
+pub use version::Version;
 pub(crate) use webhooks::{POST, WEBHOOKS};
-
-/// The version of `OpenAPI` the document is written in.
-const OPENAPI: &str = "3.1.1";
-
-/// The prefix of the version a document is read back in.
-const READ: &str = "3.1.";
 
 /// The dialect every schema is written in.
 const DIALECT: &str = "https://json-schema.org/draft/2020-12/schema";
@@ -93,9 +93,28 @@ impl Contract {
     /// `version`, laid out over lines with two spaces for each level.
     ///
     /// The paths are in the order their first operation was added, and
-    /// each operation under its path in the order it was added.
+    /// each operation under its path in the order it was added. What 3.1
+    /// has no word for is left out, and [`unsaid`](Self::unsaid) lists it;
+    /// [`openapi_in`](Self::openapi_in) writes a document of 3.2.
     #[must_use]
     pub fn openapi(&self, title: &str, version: &str) -> String {
+        self.openapi_in(Version::V3_1, title, version)
+    }
+
+    /// The contract as a document of the version `written` of `OpenAPI`,
+    /// titled `title` at `version`, as [`openapi`](Self::openapi) writes
+    /// one of 3.1.
+    ///
+    /// ```
+    /// use lunarlight_moth_contract::{Contract, Version};
+    ///
+    /// let document = Contract::new().openapi_in(Version::V3_2, "Notes", "1.0.0");
+    /// assert!(document.starts_with("{\n  \"openapi\": \"3.2.1\","));
+    /// assert_eq!(Contract::read(&document)?, Contract::new());
+    /// # Ok::<(), lunarlight_moth_contract::Error>(())
+    /// ```
+    #[must_use]
+    pub fn openapi_in(&self, written: Version, title: &str, version: &str) -> String {
         let options = Options::new();
         let documents: Vec<(&str, Document<'_>)> = self
             .types
@@ -148,7 +167,10 @@ impl Contract {
                     .zip(ids)
                     .zip(refs)
                     .map(|((operation, id), refs)| {
-                        (operation.method.key(), written(operation, id, refs))
+                        (
+                            operation.method.key(),
+                            operated(operation, id, refs, written),
+                        )
                     })
                     .collect();
                 (*template, New::Object(methods))
@@ -160,7 +182,7 @@ impl Contract {
             .map(|delivery| place(&delivery.body))
             .collect();
         let mut members = vec![
-            ("openapi", New::String(OPENAPI)),
+            ("openapi", New::String(written.as_str())),
             (
                 "info",
                 New::Object(vec![
@@ -206,7 +228,7 @@ impl Contract {
     /// # Errors
     ///
     /// [`Error`] of the kind [`Kind::Unread`] where the document is not
-    /// JSON with each key once, is not of `OpenAPI` 3.1, has a path that
+    /// JSON with each key once, is not of `OpenAPI` 3.1 or 3.2, has a path that
     /// holds more than its operations, or an operation in other parts than
     /// the ones written: a body or an answer
     /// of another media type, a parameter of a header or a cookie, a
@@ -226,10 +248,11 @@ impl Contract {
         let document =
             parse_unique(openapi, &Options::new()).map_err(|_| Error::new(Kind::Unread, ""))?;
         let root = document.root();
-        let version = root.get("openapi".into()).and_then(|node| node.as_str());
-        if !version.is_some_and(|version| version.starts_with(READ)) {
-            return Err(Error::new(Kind::Unread, "/openapi"));
-        }
+        let version = root
+            .get("openapi".into())
+            .and_then(|node| node.as_str())
+            .and_then(Version::read)
+            .ok_or_else(|| Error::new(Kind::Unread, "/openapi"))?;
         let mut types = Types::default();
         if let Some(schemas) = root
             .get("components".into())
@@ -253,7 +276,7 @@ impl Contract {
                         .into_iter()
                         .find(|method| method.key() == item.name())
                         .ok_or_else(|| unread(item))?;
-                    let mut operation = operation(method, path.name(), item)?;
+                    let mut operation = operation(method, path.name(), item, version)?;
                     if let Some(security) = item.get("security".into()) {
                         match requirement(security)? {
                             None => operation = operation.public(),
@@ -340,8 +363,14 @@ fn component(place: &str) -> Option<String> {
     tokens.next().is_none().then_some(name)
 }
 
-/// `operation`, named `id`, as the object of a path's method.
-fn written<'a>(operation: &'a Operation, id: &'a str, refs: &'a Refs<'a>) -> New<'a> {
+/// `operation`, named `id`, as the object of a path's method in a document
+/// of `version`.
+fn operated<'a>(
+    operation: &'a Operation,
+    id: &'a str,
+    refs: &'a Refs<'a>,
+    version: Version,
+) -> New<'a> {
     let mut members = vec![("operationId", New::String(id))];
     if let Some(doc) = &operation.doc {
         members.push(("description", New::String(doc)));
@@ -394,11 +423,14 @@ fn written<'a>(operation: &'a Operation, id: &'a str, refs: &'a Refs<'a>) -> New
                     ])
                 }
                 (Some(answer), form) => {
-                    let media = if form == Form::Events { EVENTS } else { JSON };
-                    let carried = carrying(answer, success.listed);
+                    let content = if form == Form::Events {
+                        New::Object(vec![(EVENTS, events::written(answer, version))])
+                    } else {
+                        content(JSON, carrying(answer, success.listed))
+                    };
                     New::Object(vec![
                         ("description", New::String("The answer.")),
-                        ("content", content(media, carried)),
+                        ("content", content),
                     ])
                 }
                 (None, _) => New::Object(vec![("description", New::String("No content."))]),
@@ -625,16 +657,27 @@ fn queries(item: Node<'_>) -> Result<Vec<Query>, Error> {
     Ok(queries)
 }
 
-/// The operation of `method` on `template` that `item` writes.
-fn operation(method: Method, template: &str, item: Node<'_>) -> Result<Operation, Error> {
+/// The operation of `method` on `template` that `item` writes in a
+/// document of `version`.
+fn operation(
+    method: Method,
+    template: &str,
+    item: Node<'_>,
+    version: Version,
+) -> Result<Operation, Error> {
     let text = |key: &str| item.get(key.into()).and_then(|node| node.as_str());
     let name = text("operationId").ok_or_else(|| unread(item))?;
     let mut operation = Operation::new(method, name, template);
     operation.doc = text("description").map(str::to_owned);
     operation.query = queries(item)?;
     if let Some(body) = item.get("requestBody".into()) {
-        let (named, listed, media) =
-            carried(body, true, &mut operation.types, &format!("{name} body"))?;
+        let (named, listed, media) = carried(
+            body,
+            true,
+            &mut operation.types,
+            &format!("{name} body"),
+            version,
+        )?;
         if media.name() != JSON {
             return Err(unread(media));
         }
@@ -665,7 +708,8 @@ fn operation(method: Method, template: &str, item: Node<'_>) -> Result<Operation
             } else {
                 format!("{name} answer")
             };
-            let (answer, listed, media) = carried(response, false, &mut operation.types, &base)?;
+            let (answer, listed, media) =
+                carried(response, false, &mut operation.types, &base, version)?;
             let form = if media.name() == EVENTS {
                 Form::Events
             } else {
@@ -898,6 +942,7 @@ fn carried<'n>(
     required: bool,
     types: &mut Types,
     base: &str,
+    version: Version,
 ) -> Result<(String, bool, Node<'n>), Error> {
     if required
         && !matches!(
@@ -912,10 +957,12 @@ fn carried<'n>(
     let [json] = only.as_slice() else {
         return Err(unread(content));
     };
-    let schema = json
-        .get("schema".into())
-        .filter(|_| json.name() == JSON || json.name() == EVENTS)
-        .ok_or_else(|| unread(*json))?;
+    let schema = match json.name() {
+        JSON => json.get("schema".into()),
+        EVENTS => events::read(*json, version),
+        _ => None,
+    }
+    .ok_or_else(|| unread(*json))?;
     let members = object(schema)?;
     let each = items(schema, &members);
     let (schema, members, listed) = match each {

@@ -19,6 +19,7 @@ fn each_reason_has_its_name_and_its_sentence() {
             "reference",
             "keyword",
             "schema",
+            "unsaid",
         ]
     );
     let said: Vec<String> = Reason::ALL.iter().map(ToString::to_string).collect();
@@ -37,6 +38,7 @@ fn each_reason_has_its_name_and_its_sentence() {
             "the reference is not followed",
             "the keyword is none of JSON Schema 2020-12",
             "the schema is not one that reads as types",
+            "the version of OpenAPI has no word for it",
         ]
     );
 }
