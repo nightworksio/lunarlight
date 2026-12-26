@@ -1,0 +1,44 @@
+{
+  "component": "files",
+  "case": "walk/bound/a-root-that-ends-as-the-directory-begins",
+  "input": {
+    "adapter": "std",
+    "root": "/srv\u0000docs",
+    "directory": ".",
+    "deep": true,
+    "after": "w1.std.d.1.646f63732f612e6d64..c2878aae63a63375",
+    "entries": [
+      {
+        "path": "docs",
+        "kind": "directory"
+      },
+      {
+        "path": "docs/b.md",
+        "kind": "file"
+      },
+      {
+        "path": "docs/a.md",
+        "kind": "file"
+      },
+      {
+        "path": "docs/deep",
+        "kind": "directory"
+      },
+      {
+        "path": "docs/deep/c.md",
+        "kind": "file"
+      },
+      {
+        "path": "docs.md",
+        "kind": "file"
+      },
+      {
+        "path": "readme.md",
+        "kind": "file"
+      }
+    ]
+  },
+  "expect": {
+    "error": "bad_cursor"
+  }
+}

@@ -1,0 +1,55 @@
+{
+  "component": "files",
+  "case": "walk/bytes-order/a-dot-before-a-slash",
+  "input": {
+    "adapter": "std",
+    "directory": ".",
+    "deep": true,
+    "entries": [
+      {
+        "path": "a",
+        "kind": "directory"
+      },
+      {
+        "path": "a/z",
+        "kind": "file"
+      },
+      {
+        "path": "a.z",
+        "kind": "file"
+      },
+      {
+        "path": "a-z",
+        "kind": "file"
+      },
+      {
+        "path": "a0",
+        "kind": "file"
+      }
+    ]
+  },
+  "expect": {
+    "ok": {
+      "found": [
+        {
+          "path": "a-z",
+          "kind": "file"
+        },
+        {
+          "path": "a.z",
+          "kind": "file"
+        },
+        {
+          "path": "a/z",
+          "kind": "file"
+        },
+        {
+          "path": "a0",
+          "kind": "file"
+        }
+      ],
+      "next": null,
+      "pin": null
+    }
+  }
+}

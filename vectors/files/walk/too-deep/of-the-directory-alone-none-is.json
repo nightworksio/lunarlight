@@ -1,0 +1,39 @@
+{
+  "component": "files",
+  "case": "walk/too-deep/of-the-directory-alone-none-is",
+  "input": {
+    "adapter": "std",
+    "directory": ".",
+    "deep": false,
+    "entries": [
+      {
+        "path": "a",
+        "kind": "file"
+      },
+      {
+        "path": "b",
+        "kind": "directory"
+      },
+      {
+        "path": "b/c",
+        "kind": "directory"
+      },
+      {
+        "path": "b/c/d",
+        "kind": "file"
+      }
+    ]
+  },
+  "expect": {
+    "ok": {
+      "found": [
+        {
+          "path": "a",
+          "kind": "file"
+        }
+      ],
+      "next": null,
+      "pin": null
+    }
+  }
+}

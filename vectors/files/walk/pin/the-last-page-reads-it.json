@@ -1,0 +1,58 @@
+{
+  "component": "files",
+  "case": "walk/pin/the-last-page-reads-it",
+  "input": {
+    "adapter": "forge",
+    "root": "https://api.github.com/repos/acme/app\nstate\n",
+    "directory": ".",
+    "deep": true,
+    "page": 2,
+    "after": "w1.forge.d.4.612f642f65.35663665313064353734376164643530383937353636386431303431383735366530663238663238.61191e72117ad6ab",
+    "entries": [
+      {
+        "path": "a0",
+        "kind": "file"
+      },
+      {
+        "path": "a",
+        "kind": "directory"
+      },
+      {
+        "path": "a/c",
+        "kind": "file"
+      },
+      {
+        "path": "a/b",
+        "kind": "other"
+      },
+      {
+        "path": "a.txt",
+        "kind": "file"
+      },
+      {
+        "path": "a/d",
+        "kind": "directory"
+      },
+      {
+        "path": "a/d/e",
+        "kind": "file"
+      },
+      {
+        "path": "empty",
+        "kind": "directory"
+      }
+    ]
+  },
+  "expect": {
+    "ok": {
+      "found": [
+        {
+          "path": "a0",
+          "kind": "file"
+        }
+      ],
+      "next": null,
+      "pin": "5f6e10d5747add508975668d10418756e0f28f28"
+    }
+  }
+}

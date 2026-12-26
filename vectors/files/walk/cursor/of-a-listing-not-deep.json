@@ -1,0 +1,47 @@
+{
+  "component": "files",
+  "case": "walk/cursor/of-a-listing-not-deep",
+  "input": {
+    "adapter": "std",
+    "directory": ".",
+    "deep": true,
+    "after": "w1.std.s.1.612e747874..b33c8be0318ca099",
+    "entries": [
+      {
+        "path": "a0",
+        "kind": "file"
+      },
+      {
+        "path": "a",
+        "kind": "directory"
+      },
+      {
+        "path": "a/c",
+        "kind": "file"
+      },
+      {
+        "path": "a/b",
+        "kind": "other"
+      },
+      {
+        "path": "a.txt",
+        "kind": "file"
+      },
+      {
+        "path": "a/d",
+        "kind": "directory"
+      },
+      {
+        "path": "a/d/e",
+        "kind": "file"
+      },
+      {
+        "path": "empty",
+        "kind": "directory"
+      }
+    ]
+  },
+  "expect": {
+    "error": "bad_cursor"
+  }
+}

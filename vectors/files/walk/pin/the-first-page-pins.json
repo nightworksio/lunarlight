@@ -1,0 +1,62 @@
+{
+  "component": "files",
+  "case": "walk/pin/the-first-page-pins",
+  "input": {
+    "adapter": "forge",
+    "root": "https://api.github.com/repos/acme/app\nstate\n",
+    "directory": ".",
+    "deep": true,
+    "page": 2,
+    "pin": "5f6e10d5747add508975668d10418756e0f28f28",
+    "entries": [
+      {
+        "path": "a0",
+        "kind": "file"
+      },
+      {
+        "path": "a",
+        "kind": "directory"
+      },
+      {
+        "path": "a/c",
+        "kind": "file"
+      },
+      {
+        "path": "a/b",
+        "kind": "other"
+      },
+      {
+        "path": "a.txt",
+        "kind": "file"
+      },
+      {
+        "path": "a/d",
+        "kind": "directory"
+      },
+      {
+        "path": "a/d/e",
+        "kind": "file"
+      },
+      {
+        "path": "empty",
+        "kind": "directory"
+      }
+    ]
+  },
+  "expect": {
+    "ok": {
+      "found": [
+        {
+          "path": "a.txt",
+          "kind": "file"
+        },
+        {
+          "path": "a/b",
+          "kind": "other"
+        }
+      ],
+      "next": "w1.forge.d.2.612f62.35663665313064353734376164643530383937353636386431303431383735366530663238663238.f5e779624da21ea8",
+      "pin": "5f6e10d5747add508975668d10418756e0f28f28"
+    }
+  }
+}

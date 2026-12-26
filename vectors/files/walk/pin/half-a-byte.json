@@ -1,0 +1,47 @@
+{
+  "component": "files",
+  "case": "walk/pin/half-a-byte",
+  "input": {
+    "adapter": "std",
+    "directory": ".",
+    "deep": true,
+    "after": "w1.std.d.2.612f62.356.91d3789ac5640c8f",
+    "entries": [
+      {
+        "path": "a0",
+        "kind": "file"
+      },
+      {
+        "path": "a",
+        "kind": "directory"
+      },
+      {
+        "path": "a/c",
+        "kind": "file"
+      },
+      {
+        "path": "a/b",
+        "kind": "other"
+      },
+      {
+        "path": "a.txt",
+        "kind": "file"
+      },
+      {
+        "path": "a/d",
+        "kind": "directory"
+      },
+      {
+        "path": "a/d/e",
+        "kind": "file"
+      },
+      {
+        "path": "empty",
+        "kind": "directory"
+      }
+    ]
+  },
+  "expect": {
+    "error": "bad_cursor"
+  }
+}
