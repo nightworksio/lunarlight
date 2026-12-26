@@ -2,11 +2,16 @@
 
 use lunarlight_c::egress::{
     LunarlightEgress, lunarlight_egress_dialing, lunarlight_egress_free, lunarlight_egress_new,
-    lunarlight_egress_opening,
+    lunarlight_egress_opening, lunarlight_egress_ranges,
 };
 
 use super::secret::{Secret, handles, lent};
-use super::{Failure, Owned, Step, called, stepped};
+use super::{Failure, Owned, Step, called, stepped, text};
+
+/// The ranges a policy refuses as internal.
+pub fn internal_ranges() -> String {
+    text(called(|out, failure| lunarlight_egress_ranges(out, failure)).unwrap())
+}
 
 /// A policy of where a connection may be made.
 pub struct Egress(pub Owned<LunarlightEgress>);

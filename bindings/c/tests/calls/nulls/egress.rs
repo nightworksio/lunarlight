@@ -9,7 +9,7 @@ use super::{NO_SECRETS, NOTHING, unplaced};
 fn a_policy_refuses_a_null_and_frees_one() {
     use lunarlight_c::egress::{
         lunarlight_egress_dialing, lunarlight_egress_free, lunarlight_egress_new,
-        lunarlight_egress_opening,
+        lunarlight_egress_opening, lunarlight_egress_ranges,
     };
 
     unplaced(|failure| {
@@ -40,6 +40,8 @@ fn a_policy_refuses_a_null_and_frees_one() {
             lunarlight_egress_opening(None, NOTHING, 0, NO_SECRETS, Some(&mut out), None, failure)
         }
     });
+
+    unplaced(|failure| lunarlight_egress_ranges(None, failure));
 
     let mut task = Out::uninit();
     unheld("the policy", |out, failure| {

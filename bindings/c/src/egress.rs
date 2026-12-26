@@ -6,14 +6,17 @@
 //! `ASKS` with a task whose question asks the host's resolver, and
 //! `lunarlight_task_answer` takes the task on with what the resolver
 //! answered.
+//!
+//! `lunarlight_egress_ranges` answers the ranges a policy refuses as
+//! internal, for a host to show or to write into a firewall.
 
 use std::mem::MaybeUninit;
 
-use lunarlight_bridge::egress::Egress;
+use lunarlight_bridge::egress::{Egress, internal_ranges};
 
 use crate::abi::{
-    LunarlightBuffer, LunarlightFailure, LunarlightStatus, called, handed, held, place, secrets,
-    text,
+    LunarlightBuffer, LunarlightFailure, LunarlightStatus, answered, called, handed, held, place,
+    secrets, text,
 };
 use crate::secret::LunarlightSecrets;
 use crate::task::{self, LunarlightTask};
@@ -96,6 +99,21 @@ pub unsafe extern "C" fn lunarlight_egress_opening(
         // SAFETY: the caller lends the handles of `secrets`.
         let secrets = unsafe { self::secrets(secrets) }?;
         task::stepped(out, task, || egress.0.opening(handshake, &secrets))
+    })
+}
+
+/// The ranges a policy refuses as internal, a JSON list of texts in CIDR
+/// notation, in the order of their addresses. An address is judged by
+/// `lunarlight_egress_dialing` and not by this list, as an IPv6 address
+/// that carries an IPv4 one is judged by the IPv4 one.
+#[unsafe(no_mangle)]
+pub extern "C" fn lunarlight_egress_ranges(
+    out: Option<&mut MaybeUninit<LunarlightBuffer>>,
+    failure: Option<&mut MaybeUninit<LunarlightFailure>>,
+) -> LunarlightStatus {
+    called(failure, || {
+        let out = place(out)?;
+        Ok(answered(out, internal_ranges()))
     })
 }
 
