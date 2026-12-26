@@ -53,9 +53,18 @@ The type between `mcp::<` and `>` is the guard: an extractor of yours, asked
 before a post is read. `Anyone` lets everybody in, and says so where you
 mount the server.
 
-For a server on the internet, name the extractor your access tokens are read
-by, so a post without one is answered `401`. A tool that not everyone may
-call takes an extractor of its own that says who may.
+For a server on the internet, name [`AccessToken`](auth.md#access-tokens-of-a-sign-in-server)
+with the scopes a caller needs, so a post without one is answered `401` and
+told where to get one. A tool that not everyone may call takes an extractor
+of its own, such as an `AccessToken` of more scopes:
+
+<!-- from: crates/lunarlight-moth-tokio/tests/tools.rs -->
+
+```rust
+async fn write(_: AccessToken<Writes>) -> &'static str {
+    "written"
+}
+```
 
 `Listening` is where your clients reach the server, its name and port. A
 page that rebinds a name to a server on its visitor's machine is refused by

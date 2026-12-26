@@ -35,8 +35,9 @@ or a name listed twice is refused as the application is built.
   an `Origin` that is neither there nor given with `Mcp::origin` `403`.
 - **Who sent it.** The route is mounted with a guard, an extractor the
   application names; `Anyone` is the one of an open server. Its refusal is
-  the answer, so an access token's check answers `401` with the challenge
-  that names its metadata (RFC 9728). That check is an admission's.
+  the answer, so `moth-auth`'s `AccessToken` answers `401` with the
+  challenge that names its metadata (RFC 9728). Neither crate names the
+  other: the token's check is an admission's.
 - **What they may do.** An extractor of a tool's own that refuses answers
   the post, and no tool of it runs.
 

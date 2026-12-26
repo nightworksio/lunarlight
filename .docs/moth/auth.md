@@ -32,6 +32,7 @@ extractors:
 | Extractor | What it gives |
 |---|---|
 | `Bearer` | the token's subject and claims; refused `401` with a challenge where there is none |
+| `AccessToken<S>` | what an access token of your sign-in server says, with the scopes `S` names |
 | `Session` | the signed-in session; refused where there is none |
 | `MaybeSession` | a session where there is one, for a page anyone may see |
 | `SameOrigin` | a request that changes something and passed the CSRF check |
@@ -62,6 +63,46 @@ let app = App::new(())
         bearer.subject().unwrap_or_default().to_owned()
     })?;
 ```
+
+## Access tokens of a sign-in server
+
+Where a company's sign-in server issues the tokens your API takes, `Bearers`
+is not for them. `AppAuth::access_tokens` admits them, and a route names the
+scopes it needs in the type it takes:
+
+<!-- from: crates/lunarlight-moth-auth/src/app.rs -->
+
+```rust
+struct Reads;
+
+impl Scopes for Reads {
+    const SCOPES: &[&str] = &["notes:read"];
+}
+
+async fn notes(token: AccessToken<Reads>) -> String {
+    format!("the notes of {}", token.subject().unwrap_or("nobody"))
+}
+```
+
+An `ApiAccess` says what your API is and how a token is checked: `signed`
+for JWTs, under the keys your issuer publishes, or `introspected` for tokens
+it is asked after:
+
+<!-- from: crates/lunarlight-moth-auth/src/app.rs -->
+
+```rust
+let api = ProtectedResource::new("https://api.example")?
+    .authorization_server("https://id.example")
+    .scope("notes:read");
+let client = Client::basic("notes-api", Secret::named("CLIENT_SECRET", "s3cr3t"));
+let issuer = Introspector::new(endpoint, client)?.audience("https://api.example");
+let access = ApiAccess::introspected(api, issuer, http, FakeClock::default())?;
+let app = App::new(()).access_tokens(access)?.get("/notes", notes)?;
+```
+
+A request without a good token is answered `401`, and one that lacks a scope
+`403`. Each names the scopes and the URL of your API's metadata, which the
+application answers itself, so a client learns where to ask for a token.
 
 ## On a real host
 

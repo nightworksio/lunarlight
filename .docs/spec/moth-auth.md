@@ -15,13 +15,24 @@ of a handler.
   pipeline: a problem document, of `about:blank` or under a code of the
   application's, with a line in the log.
 - **Arguments.** `Session`, `MaybeSession`, `Bearer`, `SameOrigin`,
-  `Allowed`, `Callback`, `Followed` and `Outbox` each hold the engine's type of that
-  name, and read as it. They are types of `moth-auth`'s, since a trait of
+  `Allowed`, `Callback`, `Followed` and `Outbox` each hold the engine's type
+  of that name, and read as it. They are types of `moth-auth`'s, since a trait of
   the core's is implemented by the crate of the trait or of the type.
 - **Tokens that outlive a reset.** `AppAuth::bearers` asks the store
   whether a token's subject was signed out since it was issued.
   `AppAuth::bearers_outliving_resets` admits tokens without the store,
   each until it expires, for tokens of no account with a password.
+- **Access tokens.** `AppAuth::access_tokens` admits the tokens of an
+  authorization server, by [`oauth`](l2.md)'s `AccessTokens` or
+  `Introspector`, and answers the API's metadata (RFC 9728) at its
+  well-known path. A handler takes an `AccessToken<S>`, whose `S` names the
+  scopes the route needs; one that is no scope is refused `unwired` as the
+  application starts.
+- **A challenge.** A request with no token, a refused one or one that lacks
+  a scope is answered `401`, `401` or `403`, with the route's scopes and the
+  URL of the metadata (RFC 6750). Which claim was wrong is the log's alone.
+  An issuer that does not answer is a `503` with no challenge, and a token
+  bound to a key (RFC 9449) is refused.
 - **Policies.** A handler takes an `Allowed` as an argument, which reads
   who asks from the session or the bearer token admitted beside the
   request, and is refused as that is where there is none.
