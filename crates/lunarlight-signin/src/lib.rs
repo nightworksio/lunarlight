@@ -58,7 +58,8 @@
 //!   `Origin` first, and the synchronizer token of the session's forms for
 //!   a request that says neither.
 //! - [`Bearers`]: bearer tokens of `lunarlight-token`, made for a purpose
-//!   under the application's keys, checked without the store.
+//!   under the application's keys, and of the issuer and for the audience it
+//!   names, checked without the store.
 //!   [`Sessions::still`] then holds one to its subject's sessions, at the
 //!   cost of a read: one issued no later than they were last all ended is
 //!   refused, so a password reset ends an account's tokens too.

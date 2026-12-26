@@ -21,17 +21,31 @@ use lunarlight_clock::Clock;
 use lunarlight_crypto::Verifier;
 use lunarlight_http::{Authorization, Headers};
 use lunarlight_secret::Secret;
-use lunarlight_token::{Claims, Expect, Keys, Kind, LEEWAY};
+use lunarlight_token::{Claims, Expect, Keys, Kind, LEEWAY, MOST_SUBJECT_BYTES};
 
 use crate::refused::SignInRefusal;
 
-/// How bearer tokens are checked: the keys they are read under, and the
-/// purpose they are made for.
+/// What setting the refusal of an issuer no token names, names.
+const ISSUER: &str = "bearer token's issuer";
+
+/// What setting the refusal of an audience no token names, names.
+const AUDIENCE: &str = "bearer token's audience";
+
+/// How bearer tokens are checked: the keys they are read under, the purpose
+/// they are made for, and, where the application names them, who made them
+/// and whom they are for.
+///
+/// They are tokens of the application's own, or of another service of its
+/// owner's, minted by `lunarlight-token` under a key both hold. The tokens
+/// of an authorization server are another kind, which `lunarlight-oauth`
+/// checks by its metadata and its published keys.
 #[derive(Debug, Clone)]
 pub struct Bearers {
     keys: Keys,
     purpose: String,
     leeway: Duration,
+    issuer: Option<String>,
+    audience: Option<String>,
 }
 
 impl Bearers {
@@ -43,7 +57,47 @@ impl Bearers {
             keys,
             purpose: purpose.to_owned(),
             leeway: LEEWAY,
+            issuer: None,
+            audience: None,
         }
+    }
+
+    /// Bearer tokens `issuer` made: one whose `iss` names another, or that
+    /// has none, is refused (RFC 8725, section 3.8). Where none is named,
+    /// who a token says made it is not asked.
+    ///
+    /// It is for keys that sign for more than one issuer, and for whoever
+    /// reads the tokens of a service that is not this one.
+    ///
+    /// # Errors
+    ///
+    /// [`SignInRefusal::Setting`] where `issuer` is empty or longer than
+    /// the 128 bytes a token carries, so that none could name it.
+    pub fn issuer(self, issuer: &str) -> Result<Self, SignInRefusal> {
+        Ok(Self {
+            issuer: Some(carried(issuer, ISSUER)?),
+            ..self
+        })
+    }
+
+    /// Bearer tokens made for `audience`, the name this application goes by
+    /// to whoever makes them, such as its address: one whose `aud` does not
+    /// name it, or that has none, is refused (RFC 8725, section 3.9).
+    ///
+    /// Where none is named, a token that has an `aud` is refused, as nothing
+    /// says that it is for the reader. So it is named wherever one issuer
+    /// makes tokens for more than one application, and a token made for one
+    /// opens no other.
+    ///
+    /// # Errors
+    ///
+    /// [`SignInRefusal::Setting`] where `audience` is empty or longer than
+    /// the 128 bytes a token carries, so that none could name it.
+    pub fn audience(self, audience: &str) -> Result<Self, SignInRefusal> {
+        Ok(Self {
+            audience: Some(carried(audience, AUDIENCE)?),
+            ..self
+        })
     }
 
     /// Bearer tokens read with `leeway` either side of their times.
@@ -103,7 +157,13 @@ impl Bearers {
         C: Clock + ?Sized,
     {
         let token = Self::presented(headers)?;
-        let expect = Expect::new(&self.purpose).leeway(self.leeway);
+        let mut expect = Expect::new(&self.purpose).leeway(self.leeway);
+        if let Some(issuer) = &self.issuer {
+            expect = expect.issuer(issuer);
+        }
+        if let Some(audience) = &self.audience {
+            expect = expect.audience(audience);
+        }
         match self
             .keys
             .read(verifier, clock, token.expose(), &expect)
@@ -117,6 +177,16 @@ impl Bearers {
                 what: "bearer token's keys",
             }),
         }
+    }
+}
+
+/// `name`, where it is one a token carries; the refusal of the setting
+/// `what` where it is not.
+fn carried(name: &str, what: &'static str) -> Result<String, SignInRefusal> {
+    if (1..=MOST_SUBJECT_BYTES).contains(&name.len()) {
+        Ok(name.to_owned())
+    } else {
+        Err(SignInRefusal::Setting { what })
     }
 }
 
