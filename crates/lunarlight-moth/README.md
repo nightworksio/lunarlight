@@ -305,7 +305,10 @@ sees it:
   in a store every instance shares, through `lunarlight-store`'s
   `Limiter`; a request past one is refused `429` with a
   `Retry-After`, and each limit `Fails` open or closed where its
-  store does not answer, as the application says of it.
+  store does not answer, as the application says of it. An answer says
+  what is left of them and when they are whole again, in the
+  `RateLimit` fields of the IETF draft, unless
+  `RateLimits::untold` leaves them out.
 
 A limit holds a client by what the application makes of its request,
 its `Peer` among it: the address it came from, which its host puts

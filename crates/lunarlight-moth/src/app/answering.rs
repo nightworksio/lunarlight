@@ -10,6 +10,8 @@ use lunarlight_http::PathTemplate;
 
 use super::App;
 use crate::answer::{Answer, Answered, Response, empty};
+#[cfg(feature = "limit")]
+use crate::carried::Carried;
 use crate::held::Hold;
 use crate::ids::RequestId;
 use crate::incoming::Incoming;
@@ -79,7 +81,7 @@ impl<C: Send + Sync + 'static, K: Hold> App<C, K> {
                 (answered, None)
             } else {
                 #[cfg(feature = "limit")]
-                let limited = self.limited(asked, id.as_ref()).await;
+                let limited = self.limited(asked, id.as_ref(), &carried).await;
                 #[cfg(not(feature = "limit"))]
                 let limited: Option<Refusal> = None;
                 if let Some(refusal) = limited {
@@ -106,7 +108,7 @@ impl<C: Send + Sync + 'static, K: Hold> App<C, K> {
             if let Some(crossing) = crossing {
                 crossing.carry(response.headers_mut());
             }
-            carried.write(response.headers_mut());
+            carried.write(response.status(), response.headers_mut());
             let ended = Ended::Answered {
                 status: response.status(),
                 route: route.as_deref(),
@@ -119,15 +121,19 @@ impl<C: Send + Sync + 'static, K: Hold> App<C, K> {
     /// The refusal of the request that `asked` says is each subject to the
     /// rate limits, or that a panic of a limit's was found instead: of a
     /// limit past which it is, and of a panic, as a limit that broke holds
-    /// nobody.
+    /// nobody. What is left of the limits is held in `carried`.
     #[cfg(feature = "limit")]
     pub(super) async fn limited(
         &self,
         asked: Result<Asked, Panic>,
         id: Option<&RequestId>,
+        carried: &Carried,
     ) -> Option<Refusal> {
         let held = match asked {
-            Ok(asked) => caught(self.guards.limit(&asked, &self.pipeline.logs, id)).await,
+            Ok(asked) => {
+                let logs = &self.pipeline.logs;
+                caught(self.guards.limit(&asked, logs, id, carried)).await
+            }
             Err(panic) => Err(panic),
         };
         match held {

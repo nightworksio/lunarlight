@@ -1,6 +1,7 @@
 //! What an answer carries that its handler did not write: the security
-//! headers of its application or its group, held for each request beside
-//! it until its answer is written.
+//! headers of its application or its group, and what is left of the limits
+//! that counted its request, held for each request beside it until its
+//! answer is written.
 //!
 //! What is written depends on what answered: a group may have headers of
 //! its own, and a page's nonce is drawn only where its handler asked for
@@ -12,7 +13,9 @@ use std::sync::{Arc, Mutex, MutexGuard, PoisonError};
 
 use http::header::CACHE_CONTROL;
 use http::request::Parts;
-use http::{HeaderMap, HeaderName, HeaderValue};
+use http::{HeaderMap, HeaderName, HeaderValue, StatusCode};
+#[cfg(feature = "limit")]
+use lunarlight_http::quota::{self, Policy, Standing};
 use lunarlight_http::{Nonce, SecurityHeaders};
 use lunarlight_rand::Random;
 
@@ -50,6 +53,13 @@ struct Held {
     security: Option<Arc<SecurityHeaders>>,
     /// The answer's nonce, where its handler took one.
     nonce: Option<Nonce>,
+    /// What each limit that counted the request allows.
+    #[cfg(feature = "limit")]
+    policies: Vec<Policy>,
+    /// What is left of the limit nearest its end of each set that counted
+    /// the request, the application's and each group's.
+    #[cfg(feature = "limit")]
+    standings: Vec<Standing>,
 }
 
 impl Carried {
@@ -67,6 +77,10 @@ impl Carried {
             held: Mutex::new(Held {
                 security,
                 nonce: None,
+                #[cfg(feature = "limit")]
+                policies: Vec::new(),
+                #[cfg(feature = "limit")]
+                standings: Vec::new(),
             }),
         }))
     }
@@ -88,6 +102,22 @@ impl Carried {
         if let Some(held) = &mut self.held().security {
             *held = Arc::clone(security);
         }
+    }
+
+    /// Says in the answer that the limits of `policies` counted the
+    /// request, and that `standing` is left of the one nearest its end. Two
+    /// limits of one name, in any case, are said as one, by the one that
+    /// has the fewest left, as a field names no limit twice.
+    #[cfg(feature = "limit")]
+    pub(crate) fn counted(
+        &self,
+        policies: impl IntoIterator<Item = Policy>,
+        standing: Option<Standing>,
+    ) {
+        let mut held = self.held();
+        held.policies.extend(policies);
+        held.standings.extend(standing);
+        held.standings.sort_by_key(Standing::left);
     }
 
     /// The nonce of the answer, drawn once however often it is asked for.
@@ -113,13 +143,17 @@ impl Carried {
         Ok(nonce)
     }
 
-    /// Writes what it holds into the headers of the answer.
+    /// Writes what it holds into the headers of the answer of `status`.
     ///
     /// A header the answer has already is its handler's to say, and is left
     /// as it is. An answer whose nonce was taken is kept by no cache,
     /// whatever its handler says: a nonce read from a kept page marks the
     /// script of whoever reads it.
-    pub(crate) fn write(&self, answer: &mut HeaderMap) {
+    ///
+    /// The answer that sends a client elsewhere, a `3xx`, says nothing of
+    /// the limits, as the draft of their fields asks: a client may read them
+    /// as those of where it is sent.
+    pub(crate) fn write(&self, status: StatusCode, answer: &mut HeaderMap) {
         let held = self.held();
         if held.nonce.is_some() {
             answer.insert(CACHE_CONTROL, HeaderValue::from_static("no-store"));
@@ -132,12 +166,30 @@ impl Carried {
             .iter()
             .flat_map(|security| security.write(held.nonce.as_ref(), self.0.encrypted));
         for (name, value) in written {
-            if !answer.contains_key(name)
-                && let Ok(value) = HeaderValue::from_str(&value)
-            {
-                answer.insert(HeaderName::from_static(name), value);
+            put(answer, name, &value);
+        }
+        #[cfg(not(feature = "limit"))]
+        let _ = status;
+        #[cfg(feature = "limit")]
+        if !status.is_redirection() {
+            let policies = quota::policies(&held.policies);
+            let standings = quota::standings(&held.standings);
+            for (name, value) in [(quota::POLICY, policies), (quota::LIMIT, standings)] {
+                if let Some(value) = value {
+                    put(answer, name, &value);
+                }
             }
         }
+    }
+}
+
+/// Puts the header `name` of `value` in `answer`, where it has none of the
+/// name.
+fn put(answer: &mut HeaderMap, name: &'static str, value: &str) {
+    if !answer.contains_key(name)
+        && let Ok(value) = HeaderValue::from_str(value)
+    {
+        answer.insert(HeaderName::from_static(name), value);
     }
 }
 

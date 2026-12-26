@@ -8,6 +8,8 @@ use http::uri::Authority;
 use http::{HeaderMap, Uri};
 use lunarlight_http::{Headers, Listening, NotHereKind};
 
+#[cfg(feature = "limit")]
+use crate::carried::Carried;
 use crate::cors::{Cors, Crossing};
 #[cfg(feature = "limit")]
 use crate::ids::RequestId;
@@ -79,7 +81,8 @@ impl Guards {
     }
 
     /// Holds the request that `asked` says is each subject to the rate
-    /// limits, as [`RateLimits`] says.
+    /// limits, as [`RateLimits`] says, what is left of them held in
+    /// `carried`.
     ///
     /// # Errors
     ///
@@ -90,9 +93,10 @@ impl Guards {
         asked: &Asked,
         logs: &Logs,
         id: Option<&RequestId>,
+        carried: &Carried,
     ) -> Result<(), Refusal> {
         match &self.limits {
-            Some(limits) => limits.admit(asked, logs, id).await,
+            Some(limits) => limits.admit(asked, logs, id, Some(carried)).await,
             None => Ok(()),
         }
     }

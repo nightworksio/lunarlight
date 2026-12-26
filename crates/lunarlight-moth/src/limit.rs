@@ -6,9 +6,11 @@ use std::time::Duration;
 
 use http::request::Parts;
 use lunarlight_clock::Clock;
+use lunarlight_http::quota::{Policy, Standing};
 use lunarlight_port::Boxed;
-use lunarlight_store::{Kv, Limit, Limiter, RecordError, Verdict};
+use lunarlight_store::{Kv, Limit, Limiter, Mode, RecordError, Verdict};
 
+use crate::carried::Carried;
 use crate::ids::RequestId;
 use crate::log::{Level, Logs};
 use crate::peer::Peer;
@@ -86,6 +88,13 @@ impl<K: Kv + Send, C: Clock + Send> Limiting for Limiter<K, C> {
 /// `Retry-After` of the wait in whole seconds, rounded up, and costs the
 /// limits before it nothing.
 ///
+/// An answer says what the limits that counted its request allow, in a
+/// `RateLimit-Policy`, and in a `RateLimit` what is left of the one nearest
+/// its end and in how many seconds it is whole again, or, past it, in how
+/// many a request goes: the fields of the IETF draft that
+/// `lunarlight_http::quota::DRAFT` names, each limit by its own name, which
+/// a client then reads. [`RateLimits::untold`] leaves them out.
+///
 /// A browser's preflight costs a limit nothing, and nor does a request
 /// the guards before it refuse: a preflight is the browser's own, sent
 /// before the request it means to send, which is counted, so counting it
@@ -120,6 +129,8 @@ impl<K: Kv + Send, C: Clock + Send> Limiting for Limiter<K, C> {
 pub struct RateLimits {
     limiter: Box<dyn Limiting>,
     limits: Vec<Guarded>,
+    /// Whether an answer says what is left of them.
+    told: bool,
 }
 
 /// The subjects a request was found to be: each limit that holds it, by
@@ -144,6 +155,7 @@ impl RateLimits {
         Self {
             limiter: Box::new(limiter),
             limits: Vec::new(),
+            told: true,
         }
     }
 
@@ -162,6 +174,18 @@ impl RateLimits {
             fails,
             subject: Box::new(subject),
         });
+        self
+    }
+
+    /// The same, no answer saying what the limits allow or what is left of
+    /// them: a `429` names its wait in a `Retry-After` alone.
+    ///
+    /// The fields tell whoever asks how a limit is built and how near its
+    /// end a subject is, which a limit against guessing, or one a subject
+    /// shares with others, may rather keep to itself.
+    #[must_use]
+    pub fn untold(mut self) -> Self {
+        self.told = false;
         self
     }
 
@@ -194,7 +218,8 @@ impl RateLimits {
     }
 
     /// Holds the request that `asked` says is each subject to its limits,
-    /// writing to `logs` under `id` where it could not be counted.
+    /// writing to `logs` under `id` where it could not be counted, and
+    /// holding what is left of them in `carried` where it was.
     ///
     /// The limits are asked as one chain. Where it cannot be counted, those
     /// that fail closed are asked again alone, as the chain says no more
@@ -222,7 +247,9 @@ impl RateLimits {
         asked: &Asked,
         logs: &Logs,
         id: Option<&RequestId>,
+        carried: Option<&Carried>,
     ) -> Result<(), Refusal> {
+        let carried = carried.filter(|_| self.told);
         if asked.peerless {
             logs.write(
                 Level::Warning,
@@ -242,7 +269,7 @@ impl RateLimits {
         if holding.is_empty() {
             return Ok(());
         }
-        let fault = match self.held(&holding).await {
+        let fault = match self.held(&holding, carried).await {
             Ok(held) => return held,
             Err(fault @ (RecordError::Store(_) | RecordError::Contended { .. })) => fault,
             Err(fault) => return Err(Refusal::LimitUnkept { fault }),
@@ -268,36 +295,72 @@ impl RateLimits {
         if closed.is_empty() {
             return Ok(());
         }
-        match self.held(&closed).await {
+        match self.held(&closed, carried).await {
             Ok(held) => held,
             Err(fault) => Err(unkept(fault)),
         }
     }
 
     /// What `chain` makes of a request: whether it goes, or the refusal of
-    /// the limit that decided.
+    /// the limit that decided; and what is left of it, held in `carried`.
     ///
     /// # Errors
     ///
     /// The store's, where it failed.
-    async fn held(&self, chain: &[(&Guarded, &str)]) -> Result<Result<(), Refusal>, RecordError> {
+    async fn held(
+        &self,
+        chain: &[(&Guarded, &str)],
+        carried: Option<&Carried>,
+    ) -> Result<Result<(), Refusal>, RecordError> {
         let pairs: Vec<(&Limit, &str)> = chain
             .iter()
             .map(|(guarded, subject)| (&guarded.limit, *subject))
             .collect();
         let verdict = self.limiter.limit(&pairs).await?;
+        let decided = verdict.limit().and_then(|place| chain.get(place));
+        if let Some(carried) = carried {
+            let policies = pairs.iter().filter_map(|(limit, _)| policy(limit));
+            let limit = decided.map(|(guarded, _)| &guarded.limit);
+            let standing = limit
+                .filter(|limit| policy(limit).is_some())
+                .map(|limit| standing(limit, &verdict));
+            carried.counted(policies, standing);
+        }
         if verdict.admitted() {
             return Ok(Ok(()));
         }
-        let limit = verdict
-            .limit()
-            .and_then(|place| chain.get(place))
-            .map(|(guarded, _)| guarded.limit.name().to_owned());
         Ok(Err(Refusal::RateLimited {
-            limit,
+            limit: decided.map(|(guarded, _)| guarded.limit.name().to_owned()),
             wait: verdict.wait(),
         }))
     }
+}
+
+/// What `limit` allows, as an answer says it: how many requests, and in how
+/// long, a bucket's time to fill from empty or a window's length. None where
+/// it limits nothing, as neither takes any time.
+fn policy(limit: &Limit) -> Option<Policy> {
+    let (quota, window) = match limit.mode() {
+        Mode::Bucket(rate) => {
+            let burst = rate.burst.max(1);
+            (burst, rate.every.saturating_mul(burst))
+        }
+        Mode::Window(window) => (window.holds.max(1), window.length),
+    };
+    (!window.is_zero()).then(|| Policy::new(limit.name(), u64::from(quota)).window(window))
+}
+
+/// What `verdict` leaves of `limit`, which decided it: how many
+/// requests, and how long until it is whole again, or, for a request it
+/// refused, until the next one goes, which is its `Retry-After`.
+fn standing(limit: &Limit, verdict: &Verdict) -> Standing {
+    let standing = Standing::new(limit.name(), u64::from(verdict.remaining()));
+    let window = if verdict.admitted() {
+        Some(verdict.full_in())
+    } else {
+        verdict.wait()
+    };
+    window.into_iter().fold(standing, Standing::window)
 }
 
 /// The refusal of a request a limit that fails closed could not count as

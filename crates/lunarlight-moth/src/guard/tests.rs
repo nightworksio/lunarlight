@@ -344,7 +344,9 @@ mod limits {
     use std::time::Duration;
 
     use lunarlight_port::poll_once;
-    use lunarlight_store::{Kv, Limit, Limiter, Pair, Rate, Stamped, StoreError, Versionstamp};
+    use lunarlight_store::{
+        Kv, Limit, Limiter, Pair, Rate, Stamped, StoreError, Versionstamp, Window,
+    };
     use lunarlight_testkit::{FakeClock, FakeKv};
     use serde_json::Value;
 
@@ -448,6 +450,87 @@ mod limits {
         );
         kept.clock.advance(Duration::from_millis(1500));
         assert_eq!(answered(&app, get()).status(), StatusCode::OK);
+    }
+
+    /// What `answer` says the limits allow, and what is left of them.
+    fn said(answer: &crate::Response) -> [Option<&str>; 2] {
+        ["ratelimit-policy", "ratelimit"].map(|name| {
+            let field = answer.headers().get(name);
+            field.map(|value| value.to_str().unwrap())
+        })
+    }
+
+    #[test]
+    fn a_limited_answer_says_what_is_left_and_when_it_is_whole_or_when_to_ask_again() {
+        let ran = Arc::new(AtomicUsize::new(0));
+        let kept = Kept::default();
+        let minute = Window::of(Duration::from_mins(1)).holds(50);
+        let limits = kept
+            .limits()
+            .limit(per_second("per-client", 2), Fails::Closed, everyone())
+            .limit(Limit::new("everyone", minute), Fails::Closed, everyone())
+            .limit(
+                Limit::new("unpaced", Rate::UNPACED),
+                Fails::Closed,
+                everyone(),
+            );
+        let app = notes(&ran).rate_limits(limits);
+        let ask = || answered(&app, request(Method::GET, &[]));
+        let policy = Some(r#""per-client";q=2;w=2, "everyone";q=50;w=60"#);
+        assert_eq!(said(&ask()), [policy, Some(r#""per-client";a=1;w=1"#)]);
+        kept.clock.advance(Duration::from_millis(500));
+        assert_eq!(said(&ask()), [policy, Some(r#""per-client";a=0;w=2"#)]);
+        let refused = ask();
+        assert_eq!(refused.headers()[RETRY_AFTER], "1");
+        assert_eq!(said(&refused), [policy, Some(r#""per-client";a=0;w=1"#)]);
+    }
+
+    #[test]
+    fn an_answer_says_nothing_of_a_limit_that_counted_nothing_or_is_not_to_be_told() {
+        let ran = Arc::new(AtomicUsize::new(0));
+        let limited = |limits: RateLimits| {
+            let limits = limits.limit(per_second("each", 1), Fails::Open, Peer::subject_of);
+            notes(&ran).rate_limits(limits)
+        };
+        let kept = Kept::default();
+        let app = limited(kept.limits());
+        let nobody = answered(&app, request(Method::GET, &[]));
+        assert_eq!(said(&nobody), [None, None]);
+        let app = limited(kept.limits().untold());
+        let client = || from(request(Method::GET, &[]), [192, 0, 2, 7]);
+        assert_eq!(said(&answered(&app, client())), [None, None]);
+        let refused = answered(&app, client());
+        assert_eq!(refused.status(), StatusCode::TOO_MANY_REQUESTS);
+        assert_eq!(said(&refused), [None, None]);
+        assert!(refused.headers().contains_key(RETRY_AFTER));
+        let uncounted = limited(kept.limits());
+        kept.fail();
+        let answer = answered(&uncounted, client());
+        assert_eq!(answer.status(), StatusCode::OK);
+        assert_eq!(said(&answer), [None, None]);
+    }
+
+    #[test]
+    fn an_answer_that_sends_a_client_elsewhere_says_nothing_of_its_limits() {
+        let kept = Kept::default();
+        let limits = kept
+            .limits()
+            .limit(per_second("each", 9), Fails::Closed, everyone());
+        let app = App::new(())
+            .rate_limits(limits)
+            .get("/notes", || async { StatusCode::SEE_OTHER })
+            .unwrap()
+            .put("/notes", || async {
+                let mut answer = crate::Response::new(Vec::new());
+                let own = http::HeaderValue::from_static("own");
+                answer.headers_mut().insert("ratelimit", own);
+                answer
+            })
+            .unwrap();
+        let sent = answered(&app, request(Method::GET, &[]));
+        assert_eq!(said(&sent), [None, None]);
+        let own = answered(&app, request(Method::PUT, &[]));
+        assert_eq!(said(&own), [Some(r#""each";q=9;w=9"#), Some("own")]);
     }
 
     #[test]

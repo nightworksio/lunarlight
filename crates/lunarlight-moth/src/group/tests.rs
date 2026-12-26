@@ -594,6 +594,32 @@ mod limited {
     }
 
     #[test]
+    fn a_group_s_limit_is_said_beside_the_application_s_and_the_nearest_its_end_of_one_name() {
+        let everyone = |_: &Parts| Some(String::new());
+        let of = |name: &str, burst| {
+            let limiter = Limiter::new(FakeKv::default(), FakeClock::default(), Vec::new());
+            let limit = Limit::new(name, Rate::every(Duration::from_secs(1)).burst(burst));
+            RateLimits::new(limiter).limit(limit, Fails::Closed, everyone)
+        };
+        let app = App::new(())
+            .rate_limits(of("all", 9))
+            .group(Group::new("/a").rate_limits(of("group", 3)), |app| {
+                app.get("", home)
+            })
+            .unwrap()
+            .group(Group::new("/b").rate_limits(of("ALL", 3)), |app| {
+                app.get("", home)
+            })
+            .unwrap();
+        let left = |path: &str| {
+            let answer = asked(&app, Method::GET, path);
+            answer.headers()["ratelimit"].to_str().unwrap().to_owned()
+        };
+        assert_eq!(left("/a"), r#""group";a=2;w=1, "all";a=8;w=1"#);
+        assert_eq!(left("/b"), r#""ALL";a=2;w=1"#);
+    }
+
+    #[test]
     fn a_subject_of_one_route_is_never_a_subject_of_another() {
         let limits = once(|request: &Parts| {
             let named = request.headers.get("x-subject")?;

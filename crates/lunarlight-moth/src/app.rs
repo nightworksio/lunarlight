@@ -11,7 +11,7 @@ use std::sync::{Arc, Mutex, PoisonError};
 use std::time::SystemTime;
 
 use http::request::Parts;
-use http::{Method, Request};
+use http::{Method, Request, StatusCode};
 use lunarlight_http::{Listening, PathTemplate};
 use lunarlight_port::Boxed;
 #[cfg(feature = "problem")]
@@ -864,7 +864,10 @@ impl<C: Send + Sync + 'static, K: Hold> App<C, K> {
             #[cfg(feature = "limit")]
             let stopped = match stopped {
                 Some(answered) => Some(answered),
-                None => self.limited(asked, id.as_ref()).await.map(Answer::answer),
+                None => self
+                    .limited(asked, id.as_ref(), &carried)
+                    .await
+                    .map(Answer::answer),
             };
             let stopped = if stopped.is_some() {
                 stopped
@@ -888,7 +891,7 @@ impl<C: Send + Sync + 'static, K: Hold> App<C, K> {
                 if let Some(crossing) = crossing {
                     crossing.carry(response.headers_mut());
                 }
-                carried.write(response.headers_mut());
+                carried.write(response.status(), response.headers_mut());
                 return Err(response);
             }
             let mut headers = http::HeaderMap::new();
@@ -896,7 +899,8 @@ impl<C: Send + Sync + 'static, K: Hold> App<C, K> {
             if let Some(crossing) = crossing {
                 crossing.carry(&mut headers);
             }
-            carried.write(&mut headers);
+            // Whatever answers it, it is sent nowhere else.
+            carried.write(StatusCode::OK, &mut headers);
             if let Some(id) = id {
                 request.extensions.insert(id);
             }
@@ -922,10 +926,9 @@ impl<C: Send + Sync + 'static, K: Hold> App<C, K> {
         if let Some(crossing) = self.guards.crossing(request) {
             crossing.carry(response.headers_mut());
         }
-        match Carried::of(request) {
-            Some(carried) => carried.write(response.headers_mut()),
-            None => self.carried(None).write(response.headers_mut()),
-        }
+        let own = || self.carried(None);
+        let carried = Carried::of(request).cloned().unwrap_or_else(own);
+        carried.write(response.status(), response.headers_mut());
         response
     }
 }

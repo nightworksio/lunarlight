@@ -83,7 +83,9 @@ impl Layer {
                 let template = incoming.template().map_or("", PathTemplate::as_str);
                 let asked = limits.asked_at(incoming.parts(), template);
                 let logger = incoming.logger().clone();
-                let counted = limits.admit(&asked, logger.logs(), logger.id()).await;
+                let carried = Carried::of(incoming.parts()).cloned();
+                let (logs, id) = (logger.logs(), logger.id());
+                let counted = limits.admit(&asked, logs, id, carried.as_ref()).await;
                 counted.map_err(Answer::answer)?;
             }
         }
