@@ -185,7 +185,7 @@ nothing prints one.
   opens the link on the page's `POST`, which the CSRF check holds to
   the application's own pages; a mail scanner that fetches the link
   then spends none. It asks before it ends a session of another
-  subject, answers the page with `Referrer-Policy: no-referrer`, and
+  subject, answers the page with `Referrer-Policy: same-origin`, and
   sends the browser on to an address with no token in it.
 - **Policies.** A policy is one ability of the application's, named
   for its log, and the rule of who has it: a function of who asks and

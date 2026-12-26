@@ -486,7 +486,7 @@ ask for. No cookie and no CSRF check holds it off.
 Write the callback so that its `GET` signs nobody in:
 
 1. On `GET`, take a `Followed` and call `check`. Show a page that names
-   the account and asks, with `Referrer-Policy: no-referrer`.
+   the account and asks, with `Referrer-Policy: same-origin`.
 2. The page's form posts the token back. Take `SameOrigin`, read the
    field, and call `open` with `Followed::carrying`.
 3. Set the session's cookie, and send the browser on to an address with

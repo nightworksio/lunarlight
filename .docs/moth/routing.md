@@ -335,12 +335,17 @@ Every answer is held to a strict set until you say otherwise:
 
 ```rust
 let headers = SecurityHeaders::strict()
-    .referrer(Referrer::SameOrigin)
+    .referrer(Referrer::StrictOrigin)
     .without(SecurityPart::Csp);
 let app = App::new(())
     .security_headers(headers)
     .get("/", || async { "notes" })?;
 ```
+
+The strict set tells another site nothing of a page's address
+(`same-origin`). `Referrer::NoReferrer` tells your own pages nothing
+either, and a browser then posts their forms with `Origin: null`, which
+an application with `listening` refuses.
 
 `Group::security_headers` says it for the routes of a group, in place of
 the application's. A page that a partner frames, or that loads a script
