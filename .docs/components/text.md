@@ -1,8 +1,8 @@
 # Languages, messages and text
 
-Language tags, translated messages, Markdown, places in a text, globs,
-names and Unicode's tables, each read the same in every language that
-ships it.
+Language tags, translated messages, Markdown, places in a text, merges,
+globs, names and Unicode's tables, each read the same in every language
+that ships it.
 
 | Component | What it is for | Rust | PHP | TypeScript |
 |---|---|---|---|---|
@@ -10,6 +10,7 @@ ships it.
 | [`messageformat`](#messageformat) | ICU MessageFormat 1 and 2, CLDR plurals, gettext | yes | yes | yes |
 | [`markdown`](#markdown) | Markdown and MDX with spans, front matter edited in place | yes | | |
 | [`lines`](#lines) | a byte offset as a line and a column, and back | yes | | yes |
+| [`merge`](#merge) | two maps merged by their keys and two texts by their lines, with the conflicts named | yes | yes | yes |
 | [`glob`](#glob) | `*`, `?` and `**` matched in bounded time | yes | yes | yes |
 | [`named`](#named) | an enum written as one name, and the name a typo meant | yes | yes | yes |
 | [`unicode`](#unicode) | what Unicode says of a character, from one set of tables | yes | | |
@@ -174,6 +175,57 @@ assert_eq!(lines.line(3).map(|line| line.content), Some(22..27));
 
 See the [crate README](../../crates/lunarlight-lines/README.md) and
 [the spec](../spec/l0.md).
+
+## `merge`
+
+Two copies changed apart are made one again over what both started
+from. What one side changed is taken, and what both changed to something
+else is a conflict, written between `git`'s markers.
+
+<!-- from: crates/lunarlight-merge/src/lib.rs -->
+
+```rust
+use std::collections::BTreeMap;
+
+use lunarlight_merge::{Equal, Markers, TextOptions, merge, merge_text};
+
+let base = BTreeMap::from([("host", "a.example"), ("port", "80")]);
+let ours = BTreeMap::from([("host", "b.example"), ("port", "80")]);
+let theirs = BTreeMap::from([("host", "a.example"), ("port", "443")]);
+let merged = merge(&base, &ours, &theirs, &Equal);
+assert!(merged.is_clean());
+assert_eq!(merged.merged, BTreeMap::from([("host", "b.example"), ("port", "443")]));
+
+let merged = merge_text("a\nb\n", "a\nours\n", "a\ntheirs\n", &TextOptions::new()).unwrap();
+assert_eq!(
+    merged.written(&Markers::new("HEAD", "incoming")),
+    "a\n<<<<<<< HEAD\nours\n=======\ntheirs\n>>>>>>> incoming\n"
+);
+```
+
+<!-- from: bindings/php/tests/MergeClassesTest.php -->
+
+```php
+$merged = Keyed::merge(
+    ['edited' => 'a', 'ours-gone' => 'b', 'theirs-gone' => 'c'],
+    ['added' => ['x'], 'edited' => 'x', 'theirs-gone' => 'x'],
+    ['added' => ['y'], 'edited' => 'y', 'ours-gone' => 'y'],
+);
+```
+
+<!-- from: packages/ts/merge/test/merge.test.ts -->
+
+```ts
+const merged = mergeText('a\nb\nc\n', 'A\nb\nc\n', 'a\nb\nC\n');
+expect(merged.hunks()).toEqual([clean('A\nb\nC\n')]);
+expect([merged.clean, merged.text()]).toEqual([true, 'A\nb\nC\n']);
+```
+
+A key both sides changed to values that are not the same is left out of
+the merged map and named as a conflict of its kind. Texts past the
+`Limits` are refused, and nothing coarser is tried. See the
+[crate README](../../crates/lunarlight-merge/README.md),
+[the spec](../spec/l1.md) and [`vectors/merge`](../../vectors/merge).
 
 ## `glob`
 
