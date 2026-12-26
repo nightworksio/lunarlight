@@ -34,7 +34,7 @@ use lunarlight_crypto::{Algorithm, CryptoError, Verifier, VerifyingKey};
 use lunarlight_http::{Headers, Http, HttpError, Request, Response};
 use lunarlight_oauth::{
     AccessTokens, BearerChallenge, Client, Device, Introspector, Metadata, Polling,
-    ProtectedResource, ProviderKeys, Reason, Refused, Revocation, Token,
+    ProtectedResource, ProviderKeys, Reason, Refused, Revocation, Token, TokenForm,
 };
 use lunarlight_testkit::{FakeClock, answered};
 
@@ -211,9 +211,10 @@ impl Verifier for Holds {
 /// Metadata that is read names the API it was asked for, and issuers that
 /// are `https` or on this machine. A token that is taken is for the API, of
 /// the issuer where it is a JWT, and has not expired; one that is not is
-/// refused by a fault a challenge writes, or was not checked. The issuer is
-/// asked once for an opaque token, and for a JWT only where all it claims
-/// is as it has to be.
+/// refused by a fault a challenge writes, or was not checked. One of an
+/// issuer whose form tells it by its audience is not for its own client. The
+/// issuer is asked once for an opaque token, and for a JWT only where all it
+/// claims is as it has to be.
 fn guarding(response: &Response) {
     let body = response.body.as_deref().unwrap_or_default();
     if let Ok(read) = ProtectedResource::read(response, API) {
@@ -243,16 +244,27 @@ fn guarding(response: &Response) {
 
     let metadata = Response::new(200, Headers::new(), METADATA);
     let metadata = Metadata::read(&metadata, ISSUER).expect("the metadata is written as it is");
-    let keys = ProviderKeys::new(&metadata).expect("it names where the keys are");
-    let signed = AccessTokens::new(keys, API, &[Algorithm::Ed25519]);
-    let issuer = Provider {
-        answer: Response::new(200, Headers::new(), PUBLISHED),
-        asked: AtomicUsize::new(0),
-    };
+    let keys = || ProviderKeys::new(&metadata).expect("it names where the keys are");
+    let form = TokenForm::plain("azp").told_by_audience();
+    let formed = AccessTokens::of_form(keys(), form, API, &[Algorithm::Ed25519])
+        .expect("the form tells an ID token apart");
+    let signed = AccessTokens::new(keys(), API, &[Algorithm::Ed25519]);
     let claimed = compact(&signing_input(HEADER, body), b"signature");
-    for presented in [claimed.as_str(), &String::from_utf8_lossy(body)] {
-        match answered(signed.check(&issuer, &clock, &Holds, presented)).expect("at once") {
+    let whole = String::from_utf8_lossy(body);
+    for (tokens, presented) in [
+        (&signed, claimed.as_str()),
+        (&signed, &*whole),
+        (&formed, claimed.as_str()),
+    ] {
+        let issuer = Provider {
+            answer: Response::new(200, Headers::new(), PUBLISHED),
+            asked: AtomicUsize::new(0),
+        };
+        match answered(tokens.check(&issuer, &clock, &Holds, presented)).expect("at once") {
             Ok(token) => {
+                let client = token.client_id().expect("a token names its client");
+                let meant = token.audiences().iter().any(|audience| audience == client);
+                assert!(!meant || std::ptr::eq(tokens, &signed));
                 assert_eq!(token.issuer(), Some(ISSUER));
                 assert!(token.audiences().iter().any(|audience| audience == API));
                 assert!(token.subject().is_some_and(|subject| !subject.is_empty()));

@@ -62,6 +62,7 @@
 "\"iss\""
 "\"sub\""
 "\"client_id\""
+"\"azp\""
 "\"jti\""
 "\"iat\""
 "\"exp\""
