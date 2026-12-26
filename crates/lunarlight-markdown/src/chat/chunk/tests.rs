@@ -215,6 +215,36 @@ fn an_empty_item_goes_with_the_item_after_it() {
 }
 
 #[test]
+fn a_cut_between_blocks_leaves_something_shown_on_each_side() {
+    let kept = |cuts: &[usize], leaves: &[bool]| showing(cuts, leaves.iter().copied());
+    let nothing: [usize; 0] = [];
+    assert_eq!(kept(&[1, 2], &[true, true, true]), [1, 2]);
+    // Two steps that show before a cut are as good as one.
+    assert_eq!(kept(&[2], &[true, true, true]), [2]);
+    // A step shows at the place itself, which is after the cut.
+    assert_eq!(kept(&[1], &[false, true]), nothing);
+    // What shows nothing goes with what is after it, or, at the end, before.
+    assert_eq!(kept(&[1, 2, 3], &[true, false, false, true]), [1]);
+    assert_eq!(kept(&[1, 2], &[true, true, false]), [1]);
+    assert_eq!(kept(&[1], &[true, false]), nothing);
+    assert_eq!(kept(&[], &[true, true]), nothing);
+}
+
+#[test]
+fn each_step_of_a_list_of_empty_items_is_walked_once() {
+    for count in [100_usize, 400] {
+        let steps = Cell::new(0_usize);
+        let cuts: Vec<usize> = (1..count).collect();
+        let leaves = (0..count).map(|at| {
+            steps.set(steps.get() + 1);
+            at + 1 == count
+        });
+        assert_eq!(showing(&cuts, leaves), Vec::<usize>::new());
+        assert_eq!(steps.get(), count);
+    }
+}
+
+#[test]
 fn inline_code_cut_in_two_is_code_on_both_sides() {
     assert_eq!(
         cut("`aaaa bbbb`", &room(backslash(), 8, 8)),

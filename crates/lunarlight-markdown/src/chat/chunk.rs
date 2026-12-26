@@ -493,19 +493,9 @@ const fn block(tag: &Tag) -> bool {
 /// `piece` cut before each of the steps at `cuts`, where each side shows
 /// something.
 fn at_events(piece: &Piece, cuts: &[usize]) -> Vec<Piece> {
-    let mut accepted: Vec<usize> = Vec::new();
-    let mut from = 0;
-    for &cut in cuts {
-        if shows(piece.events.get(from..cut)) {
-            accepted.push(cut);
-            from = cut;
-        }
-    }
-    if !shows(piece.events.get(from..)) {
-        accepted.pop();
-    }
+    let leaves = piece.events.iter().map(Event::is_leaf);
+    let mut cuts = showing(cuts, leaves).into_iter().peekable();
     let mut cutter = Cutter::new(piece);
-    let mut cuts = accepted.into_iter().peekable();
     for (index, event) in piece.events.iter().enumerate() {
         if cuts.next_if_eq(&index).is_some() {
             cutter.cut();
@@ -515,9 +505,25 @@ fn at_events(piece: &Piece, cuts: &[usize]) -> Vec<Piece> {
     cutter.finish()
 }
 
-/// Whether `events` hold one that shows something.
-fn shows(events: Option<&[Event]>) -> bool {
-    events.is_some_and(|events| events.iter().any(Event::is_leaf))
+/// Those of `cuts`, the places of steps in order, that leave something
+/// shown on each side, where `leaves` says of each step whether it shows
+/// something. The steps are walked once, however many places before one
+/// that shows are passed over, as in a list of many empty items.
+fn showing(cuts: &[usize], leaves: impl Iterator<Item = bool>) -> Vec<usize> {
+    let mut accepted = Vec::new();
+    let mut cuts = cuts.iter().copied().peekable();
+    let mut shown = false;
+    for (index, leaf) in leaves.enumerate() {
+        if cuts.next_if_eq(&index).is_some() && shown {
+            accepted.push(index);
+            shown = false;
+        }
+        shown = shown || leaf;
+    }
+    if !shown {
+        accepted.pop();
+    }
+    accepted
 }
 
 /// What a step shows, as the cuts within a piece count it: its text, and a
