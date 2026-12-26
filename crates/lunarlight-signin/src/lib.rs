@@ -208,7 +208,8 @@
 //! off, new recovery codes, one that was used, and an access key made.
 //! Whoever did not make the change learns of it there.
 //!
-//! [`Contacts`] says where each is reached, and is asked before anything is
+//! [`Contacts`] says where each is reached, which [`AccountContacts`] does for
+//! an application that has [`Accounts`], and is asked before anything is
 //! changed; the [`Notice`] goes out through the [`Outbox`].
 //!
 //! A session somebody else took is not to make such a change. A second
@@ -303,7 +304,7 @@ pub use access_key::{
 };
 pub use account::{Account, Accounts, DynAccounts, MOST_ADDRESS, Unkept};
 pub use bearer::{Bearer, Bearers};
-pub use contacts::{Contacts, DynContacts};
+pub use contacts::{AccountContacts, Contacts, DynContacts};
 pub use csrf::{CSRF_FIELD, CSRF_HEADER, Csrf};
 #[cfg(feature = "oauth")]
 pub use device::{DEVICE_COOKIE, DeviceBegun, Polled};

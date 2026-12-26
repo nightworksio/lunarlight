@@ -1,6 +1,7 @@
 //! A password reset, and an address verified, by a link.
 
 use super::*;
+use crate::contacts::{AccountContacts, Contacts};
 use crate::testing::{Counting, NOW, carrying};
 
 /// A reset asked for by `address`, and the token of the link it was sent,
@@ -789,4 +790,15 @@ fn a_person_is_told_that_their_password_was_changed_or_reset() {
     let next = secret("another password");
     run(passwords.change(&ports, &told, &sessions, session, &new, &next)).unwrap();
     assert_eq!(told.sent(), [notice.clone(), notice]);
+}
+
+#[test]
+fn a_person_with_an_account_is_reached_at_the_address_it_signs_in_by() {
+    let (book, held) = fresh();
+    registered(&book, &held, ADA, GOOD);
+    let contacts = AccountContacts(&book);
+    assert_eq!(run(contacts.address("u0")), Ok(Some(ADA.to_owned())));
+    assert_eq!(run(contacts.address("u1")), Ok(None));
+    book.unread.store(true, SeqCst);
+    assert_eq!(run(contacts.address("u0")), Err(Unkept));
 }

@@ -209,7 +209,8 @@ password changed or reset, a passkey registered, an app enrolled or turned
 off, new recovery codes, one that was used, and an access key made.
 Whoever did not make the change learns of it there.
 
-`Contacts` says where each is reached, and is asked before anything is
+`Contacts` says where each is reached, which `AccountContacts` does for
+an application that has `Accounts`, and is asked before anything is
 changed; the `Notice` goes out through the `Outbox`.
 
 A session somebody else took is not to make such a change. A second

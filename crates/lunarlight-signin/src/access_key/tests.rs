@@ -376,6 +376,10 @@ fn a_key_has_no_scope_its_maker_does_not_have() {
     assert_eq!(refused(&by_key, "notes:write"), unmade(Unmade::Beyond));
     let second = made(&access, &held, &by_key, &reading()).unwrap();
     assert_eq!(second.entry().subject(), ADA);
+    // Nor does it outlive itself by the keys it makes.
+    held.later(1);
+    let longer = made(&access, &held, &by_key, &reading()).unwrap_err();
+    assert_eq!(longer, unmade(Unmade::Lasts));
     // A scope asked for twice is one.
     let twice = reading().scope("notes:write").scope("notes:read");
     let third = made(&access, &held, &ada(), &twice).unwrap();

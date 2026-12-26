@@ -1,7 +1,7 @@
 //! Where a person is reached, as the application says, to be told of a
 //! change to their account.
 
-use crate::account::{Unkept, unkept};
+use crate::account::{Accounts, Unkept, unkept};
 use crate::notice::Notice;
 use crate::outbox::Outbox;
 use crate::refused::SignInRefusal;
@@ -39,6 +39,18 @@ lunarlight_port::port! {
     /// it starts. A `dyn DynContacts` is a [`Contacts`] again, and so are a
     /// reference to one, a `Box` of one and an `Arc` of one.
     pub trait DynContacts;
+}
+
+/// The [`Contacts`] of an application that keeps [`Accounts`]: each person is
+/// reached at the address their account signs in by.
+#[derive(Debug, Clone, Copy)]
+pub struct AccountContacts<A>(pub A);
+
+impl<A: Accounts> Contacts for AccountContacts<A> {
+    async fn address(&self, subject: &str) -> Result<Option<String>, Unkept> {
+        let account = self.0.of(subject).await?;
+        Ok(account.map(|account| account.address))
+    }
 }
 
 /// Where `subject` is reached, as `contacts` say.

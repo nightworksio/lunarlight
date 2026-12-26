@@ -137,7 +137,8 @@ pub enum Unmade {
     /// Its name is empty, longer than [`MOST_KEY_NAME`] bytes, or holds a
     /// control character.
     Name,
-    /// It would last less than a second, or longer than a key does here.
+    /// It would last less than a second, longer than a key does here, or
+    /// longer than the key that makes it.
     Lasts,
     /// A scope asked for is none that OAuth writes.
     Scope,
@@ -294,20 +295,25 @@ impl AccessKeys {
         if maker.subject.is_empty() {
             return Err(SignInRefusal::Setting { what: SUBJECT });
         }
+        let created = whole_second(ports.clock.now());
+        let expires = created.saturating_add(whole_seconds(asked.lasts));
         self.fits(maker, asked).map_err(unmade)?;
+        // A key that could make one lasting longer would have no end.
+        if maker.until.is_some_and(|until| expires > until) {
+            return Err(unmade(Unmade::Lasts));
+        }
         if self.list(kv, &maker.subject).await?.len() >= self.most {
             return Err(unmade(Unmade::TooMany));
         }
         let secret = self.written(drawn_hex(ports.random, KEY_BYTES)?.expose());
         let hash = Hash::of(secret.expose());
-        let created = whole_second(ports.clock.now());
         let entry = AccessKey {
             id: hash.hex(),
             subject: maker.subject.clone(),
             name: asked.name.clone(),
             scopes: asked.scopes.clone(),
             created,
-            expires: created.saturating_add(whole_seconds(asked.lasts)),
+            expires,
             used: None,
         };
         let told = reached(ports.contacts, &entry.subject).await?;
@@ -519,6 +525,8 @@ fn identified(id: &str) -> Option<Hash> {
 pub struct Maker {
     subject: String,
     scopes: Vec<String>,
+    /// The second no key it makes lasts past, where it is a key itself.
+    until: Option<i64>,
 }
 
 impl Maker {
@@ -532,15 +540,20 @@ impl Maker {
         Self {
             subject: subject.into(),
             scopes: scopes.into_iter().map(Into::into).collect(),
+            until: None,
         }
     }
 }
 
 /// The holder of a key that makes another: with the scopes of that key and
-/// no others, whatever its holder has.
+/// no others, whatever its holder has, and until that key's time is up at
+/// most. Revoking a key leaves those it made, which its holder's list shows.
 impl From<&AccessKey> for Maker {
     fn from(key: &AccessKey) -> Self {
-        Self::new(key.subject.clone(), key.scopes.iter().cloned())
+        Self {
+            until: Some(key.expires),
+            ..Self::new(key.subject.clone(), key.scopes.iter().cloned())
+        }
     }
 }
 
