@@ -61,6 +61,20 @@
       "kind": "release",
       "event": {
         "repository": "forgejo/forgejo",
+        "source": {
+          "id": 73144,
+          "name": "forgejo",
+          "title": "forgejo",
+          "path": "forgejo/forgejo",
+          "url": "https://codeberg.org/forgejo/forgejo",
+          "visibility": null,
+          "topics": null,
+          "properties": null,
+          "archived": null,
+          "fork": null,
+          "template": null,
+          "language": null
+        },
         "action": "edited",
         "said": "updated",
         "release": {

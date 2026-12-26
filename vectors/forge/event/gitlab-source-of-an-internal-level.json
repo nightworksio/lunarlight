@@ -1,0 +1,50 @@
+{
+  "component": "forge",
+  "case": "event/gitlab-source-of-an-internal-level",
+  "input": {
+    "headers": [
+      [
+        "X-Gitlab-Event",
+        "Release Hook"
+      ]
+    ],
+    "body": "{\"action\": \"create\", \"tag\": \"v1.0.0\", \"url\": \"https://l.example/v1.0.0\", \"project\": {\"id\": 9, \"name\": \"My App\", \"path_with_namespace\": \"group/sub/app\", \"web_url\": \"https://l.example/group/sub/app\", \"visibility_level\": 10}}"
+  },
+  "expect": {
+    "ok": {
+      "forge": "gitlab",
+      "name": "Release Hook",
+      "kind": "release",
+      "event": {
+        "repository": "group/sub/app",
+        "source": {
+          "id": 9,
+          "name": "app",
+          "title": "My App",
+          "path": "group/sub/app",
+          "url": "https://l.example/group/sub/app",
+          "visibility": "internal",
+          "topics": null,
+          "properties": null,
+          "archived": null,
+          "fork": null,
+          "template": null,
+          "language": null
+        },
+        "action": "published",
+        "said": "create",
+        "release": {
+          "tag": "v1.0.0",
+          "name": null,
+          "body": null,
+          "draft": false,
+          "prerelease": null,
+          "upcoming": null,
+          "url": "https://l.example/v1.0.0",
+          "created": null,
+          "published": null
+        }
+      }
+    }
+  }
+}

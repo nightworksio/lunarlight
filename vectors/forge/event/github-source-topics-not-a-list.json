@@ -1,0 +1,16 @@
+{
+  "component": "forge",
+  "case": "event/github-source-topics-not-a-list",
+  "input": {
+    "headers": [
+      [
+        "X-GitHub-Event",
+        "release"
+      ]
+    ],
+    "body": "{\"action\": \"published\", \"release\": {\"tag_name\": \"v1.0.0\", \"html_url\": \"https://h.example/acme/app/releases/v1.0.0\", \"draft\": false, \"prerelease\": false}, \"repository\": {\"full_name\": \"acme/app\", \"topics\": \"cli\"}}"
+  },
+  "expect": {
+    "error": "malformed"
+  }
+}

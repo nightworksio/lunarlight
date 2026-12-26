@@ -21,6 +21,20 @@
       "kind": "workflow_run",
       "event": {
         "repository": "forgejo/forgejo",
+        "source": {
+          "id": 76,
+          "name": "forgejo",
+          "title": "forgejo",
+          "path": "forgejo/forgejo",
+          "url": "https://codeberg.org/forgejo/forgejo",
+          "visibility": "public",
+          "topics": null,
+          "properties": null,
+          "archived": null,
+          "fork": null,
+          "template": null,
+          "language": null
+        },
         "id": 30433,
         "number": 562,
         "attempt": null,

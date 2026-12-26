@@ -1,0 +1,50 @@
+{
+  "component": "forge",
+  "case": "event/github-source-flagged-alone",
+  "input": {
+    "headers": [
+      [
+        "X-GitHub-Event",
+        "release"
+      ]
+    ],
+    "body": "{\"action\": \"published\", \"release\": {\"tag_name\": \"v1.0.0\", \"html_url\": \"https://h.example/acme/app/releases/v1.0.0\", \"draft\": false, \"prerelease\": false}, \"repository\": {\"id\": 1, \"full_name\": \"acme/app\", \"private\": true, \"topics\": [], \"language\": null}}"
+  },
+  "expect": {
+    "ok": {
+      "forge": "github",
+      "name": "release",
+      "kind": "release",
+      "event": {
+        "repository": "acme/app",
+        "source": {
+          "id": 1,
+          "name": "app",
+          "title": "app",
+          "path": "acme/app",
+          "url": null,
+          "visibility": "private",
+          "topics": [],
+          "properties": null,
+          "archived": null,
+          "fork": null,
+          "template": null,
+          "language": null
+        },
+        "action": "published",
+        "said": "published",
+        "release": {
+          "tag": "v1.0.0",
+          "name": null,
+          "body": null,
+          "draft": false,
+          "prerelease": false,
+          "upcoming": null,
+          "url": "https://h.example/acme/app/releases/v1.0.0",
+          "created": null,
+          "published": null
+        }
+      }
+    }
+  }
+}

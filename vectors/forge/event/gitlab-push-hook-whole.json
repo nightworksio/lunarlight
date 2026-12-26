@@ -37,6 +37,20 @@
       "kind": "push",
       "event": {
         "repository": "mike/diaspora",
+        "source": {
+          "id": 15,
+          "name": "diaspora",
+          "title": "Diaspora",
+          "path": "mike/diaspora",
+          "url": "http://example.com/mike/diaspora",
+          "visibility": "private",
+          "topics": null,
+          "properties": null,
+          "archived": null,
+          "fork": null,
+          "template": null,
+          "language": null
+        },
         "ref": "refs/heads/master",
         "branch": "master",
         "tag": null,
