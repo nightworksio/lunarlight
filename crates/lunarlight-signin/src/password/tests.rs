@@ -670,6 +670,7 @@ fn a_sender_that_fails_changes_no_answer_and_was_handed_the_notice() {
     assert_eq!(
         run(passwords().reset(
             &ports(&book, &held),
+            &Recorded::new(),
             &Sessions::new(),
             token,
             &secret("a new password")

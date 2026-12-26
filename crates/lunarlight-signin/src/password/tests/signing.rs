@@ -14,7 +14,14 @@ fn changed(
     let sessions = Sessions::new();
     let ports = ports(book, held);
     let (current, new) = (secret(current), secret(new));
-    run(passwords.change(&ports, &sessions, started.session(), &current, &new))
+    run(passwords.change(
+        &ports,
+        &Recorded::new(),
+        &sessions,
+        started.session(),
+        &current,
+        &new,
+    ))
 }
 
 #[test]
@@ -471,7 +478,14 @@ fn a_changed_password_whose_sessions_could_not_be_ended_says_so() {
     };
     let (current, new) = (secret(GOOD), secret("a new password"));
     let sessions = Sessions::new();
-    let unended = run(passwords().change(&ports, &sessions, here.session(), &current, &new));
+    let unended = run(passwords().change(
+        &ports,
+        &Recorded::new(),
+        &sessions,
+        here.session(),
+        &current,
+        &new,
+    ));
     assert_eq!(
         unended.unwrap_err(),
         SignInRefusal::Store {

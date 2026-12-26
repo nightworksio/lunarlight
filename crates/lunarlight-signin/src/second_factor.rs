@@ -474,7 +474,7 @@ impl SecondFactor {
         R: Random + ?Sized,
         C: Clock + ?Sized,
     {
-        self.just_signed_in(ports.clock, session)?;
+        session.signed_in_within(ports.clock, self.fresh)?;
         let subject = session.subject();
         let totp = Totp::draw(ports.random).map_err(|_| SignInRefusal::Unrandom)?;
         let uri = totp.uri(&self.issuer, account);
@@ -589,7 +589,7 @@ impl SecondFactor {
         R: Random + ?Sized,
         C: Clock + ?Sized,
     {
-        self.just_signed_in(ports.clock, session)?;
+        session.signed_in_within(ports.clock, self.fresh)?;
         let subject = session.subject();
         if self.sessions.factor(ports.kv, subject).await?.is_some() {
             let told = reached(ports.contacts, subject).await?;
@@ -625,7 +625,7 @@ impl SecondFactor {
         R: Random + ?Sized,
         C: Clock + ?Sized,
     {
-        self.just_signed_in(ports.clock, session)?;
+        session.signed_in_within(ports.clock, self.fresh)?;
         let subject = session.subject();
         let key = self.sessions.factor_key(subject);
         let (codes, recovery) = Recovery::drawn(ports.random)?;
@@ -812,20 +812,6 @@ impl SecondFactor {
             Ok((half, subject, epoch))
         } else {
             Err(SignInRefusal::NoFlow)
-        }
-    }
-
-    /// That whoever holds `session` signed in lately enough to change what
-    /// their account is proven by.
-    fn just_signed_in<C>(&self, clock: &C, session: &Session) -> Result<(), SignInRefusal>
-    where
-        C: Clock + ?Sized,
-    {
-        let since = whole_second(clock.now()).saturating_sub(session.created());
-        if since < whole_seconds(self.fresh) {
-            Ok(())
-        } else {
-            Err(SignInRefusal::NotFresh)
         }
     }
 

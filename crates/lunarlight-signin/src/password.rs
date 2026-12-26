@@ -149,7 +149,11 @@ impl Passwords {
     /// [`Hashing::below_floor`] for a test.
     ///
     /// A password kept under another way of hashing still checks, and is
-    /// hashed again this way as its holder next signs in.
+    /// hashed again this way as its holder next signs in. Until then a wrong
+    /// password tried for that account costs what the old way costs, and one
+    /// tried for nobody what this way does: the times tell the two apart, so
+    /// an application that changes its hashing has the accounts that do not
+    /// come back set a new password.
     #[must_use]
     pub fn hashing(mut self, making: impl Into<Making>) -> Self {
         self.making = making.into();
@@ -362,6 +366,10 @@ impl Passwords {
     /// their ending leaves the password the new one: where the store did
     /// not answer, changing it again ends them.
     ///
+    /// [`Notice::PasswordChanged`] is put in `outbox` for the account's
+    /// address once the password is kept, for a holder who did not change
+    /// it.
+    ///
     /// The password tried is counted against the account, as a sign-in's
     /// is against its address: a session somebody else holds does not let
     /// them guess at it.
@@ -378,6 +386,7 @@ impl Passwords {
     pub async fn change<A, K, R, C>(
         &self,
         ports: &PasswordPorts<'_, A, K, R, C>,
+        outbox: &Outbox,
         sessions: &Sessions,
         session: &Session,
         current: &Secret<String>,
@@ -398,6 +407,9 @@ impl Passwords {
         let hash = self.made(ports.random, new)?;
         let kept = ports.accounts.keep(&account.subject, &hash.written()).await;
         kept.map_err(unkept)?;
+        outbox.put(Notice::PasswordChanged {
+            address: account.address,
+        });
         sessions
             .end_others(ports.kv, ports.random, ports.clock, session)
             .await
@@ -464,6 +476,9 @@ impl Passwords {
     /// was used, or a password changed since, ends every link asked for
     /// before it. Nobody is signed in by it.
     ///
+    /// [`Notice::PasswordChanged`] is put in `outbox` for the account's
+    /// address once the password is kept.
+    ///
     /// Every session of the account is ended, as [`Sessions::end_all`]
     /// ends them: before the password is kept, so that whoever held one
     /// is out whatever comes after, and once it is kept, so that one
@@ -486,6 +501,7 @@ impl Passwords {
     pub async fn reset<A, K, R, C>(
         &self,
         ports: &PasswordPorts<'_, A, K, R, C>,
+        outbox: &Outbox,
         sessions: &Sessions,
         token: &str,
         new: &Secret<String>,
@@ -499,7 +515,11 @@ impl Passwords {
         self.fits(new)?;
         let opened = self.reset.take(ports.kv, ports.clock, token).await?;
         match self.set(ports, sessions, opened.expose(), new).await {
-            Ok(subject) => sessions.end_all(ports.kv, ports.clock, &subject).await,
+            Ok(account) => {
+                let (subject, address) = (account.subject, account.address);
+                outbox.put(Notice::PasswordChanged { address });
+                sessions.end_all(ports.kv, ports.clock, &subject).await
+            }
             // The token's own: it opens nothing, now or ever.
             Err(SignInRefusal::NoToken) => Err(SignInRefusal::NoToken),
             Err(refused) => {
@@ -513,15 +533,15 @@ impl Passwords {
     }
 
     /// The password of the account a reset's record `taken` names, set to
-    /// `new` once the account's sessions are ended, and the account's
-    /// subject. Nothing is kept where it refuses.
+    /// `new` once the account's sessions are ended, and the account as it was
+    /// found. Nothing is kept where it refuses.
     async fn set<A, K, R, C>(
         &self,
         ports: &PasswordPorts<'_, A, K, R, C>,
         sessions: &Sessions,
         taken: &str,
         new: &Secret<String>,
-    ) -> Result<String, SignInRefusal>
+    ) -> Result<Account, SignInRefusal>
     where
         A: Accounts + ?Sized,
         K: Kv + ?Sized,
@@ -540,7 +560,7 @@ impl Passwords {
             .await?;
         let kept = ports.accounts.keep(&account.subject, &hash.written()).await;
         kept.map_err(unkept)?;
-        Ok(account.subject)
+        Ok(account)
     }
 
     /// The link that verifies its address, put in `outbox` again for the

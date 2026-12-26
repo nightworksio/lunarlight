@@ -22,8 +22,11 @@ use lunarlight_webauthn::{
     RegistrationResponse, RelyingParty, User,
 };
 
+use crate::contacts::{Contacts, reached, tell};
 use crate::flow::Flow;
 use crate::kept::Record;
+use crate::notice::Notice;
+use crate::outbox::Outbox;
 use crate::refused::SignInRefusal;
 
 /// The cookie that names a passkey ceremony in the browser unless the
@@ -32,6 +35,30 @@ pub const PASSKEY_COOKIE: &str = "__Host-passkey";
 
 /// The member of a ceremony's record that holds the ceremony.
 const CEREMONY: &str = "ceremony";
+
+/// The ports a passkey is registered through, as a handler holds them in its
+/// context: where a person is told of it and what sends that, the store, the
+/// check of a signature, and the clock.
+///
+/// Its `Debug` shows none of them.
+pub struct PasskeyPorts<'p, A: ?Sized, K: ?Sized, V: ?Sized, C: ?Sized> {
+    /// Where the person of an account is reached.
+    pub contacts: &'p A,
+    /// Where what they are told waits until the request was answered.
+    pub outbox: &'p Outbox,
+    /// The store a ceremony is kept in.
+    pub kv: &'p K,
+    /// What an attestation's signature is checked through.
+    pub verifier: &'p V,
+    /// The time a ceremony ends at.
+    pub clock: &'p C,
+}
+
+impl<A: ?Sized, K: ?Sized, V: ?Sized, C: ?Sized> fmt::Debug for PasskeyPorts<'_, A, K, V, C> {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        f.debug_struct("PasskeyPorts").finish_non_exhaustive()
+    }
+}
 
 /// How a relying party's passkeys are registered and signed in with.
 #[derive(Debug, Clone)]
@@ -118,41 +145,50 @@ impl Passkeys {
     }
 
     /// The browser's answer, `response` as its `toJSON()` writes it, to the
-    /// registration its `headers` name, checked through `verifier` at the
-    /// time `clock` reads: the passkey's record, for the application to
-    /// keep with the user's account.
+    /// registration its `headers` name: the passkey's record, for the
+    /// application to keep with the account of `subject`.
+    ///
+    /// [`Notice::Passkey`] is put in the outbox for the address the person is
+    /// reached at, as a passkey opens the account to whoever has it. A
+    /// person who is signed in adds one with a sign-in of just now, which
+    /// the application asks for with
+    /// [`Session::signed_in_within`](crate::Session::signed_in_within):
+    /// whoever took a session would keep the account by a passkey of theirs.
     ///
     /// # Errors
     ///
     /// [`SignInRefusal::NoFlow`] and [`SignInRefusal::FlowExpired`] where the
     /// browser names no ceremony that stands, answered already among them;
     /// [`SignInRefusal::Passkey`] where the answer does not hold, or names a
-    /// ceremony that signs in; and [`SignInRefusal::Store`] where the store
-    /// did not answer.
-    pub async fn finish_registration<K, V, C>(
+    /// ceremony that signs in; and [`SignInRefusal::Accounts`] and
+    /// [`SignInRefusal::Store`] where either did not answer.
+    pub async fn finish_registration<A, K, V, C>(
         &self,
-        kv: &K,
-        verifier: &V,
-        clock: &C,
+        ports: &PasskeyPorts<'_, A, K, V, C>,
         headers: &HeaderMap,
+        subject: &str,
         response: &[u8],
     ) -> Result<PasskeyRegistered, SignInRefusal>
     where
+        A: Contacts + ?Sized,
         K: Kv + ?Sized,
         V: Verifier + ?Sized,
         C: Clock + ?Sized,
     {
-        let ceremony = self.taken(kv, clock, headers).await?;
+        let told = reached(ports.contacts, subject).await?;
+        let ceremony = self.taken(ports.kv, ports.clock, headers).await?;
         let response =
             RegistrationResponse::from_json(response).map_err(|error| refused(&error))?;
         let registered = self
             .party
-            .register(verifier, &ceremony, &response, clock.now())
+            .register(ports.verifier, &ceremony, &response, ports.clock.now())
             .await
             .map_err(|error| refused(&error))?;
+        let cleared = self.flow.cleared()?;
+        tell(ports.outbox, told, |address| Notice::Passkey { address });
         Ok(PasskeyRegistered {
             registered,
-            cleared: self.flow.cleared()?,
+            cleared,
         })
     }
 
@@ -161,6 +197,10 @@ impl Passkeys {
     /// options the browser is handed, asking for one of `allowed`, or for
     /// any passkey of the relying party the person chooses where none is
     /// named.
+    ///
+    /// The options name each passkey of `allowed`, so whoever is handed them
+    /// learns that the account has them. For an address somebody typed and
+    /// proved nothing of, hand none.
     ///
     /// # Errors
     ///

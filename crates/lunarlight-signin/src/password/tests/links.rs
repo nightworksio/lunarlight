@@ -16,7 +16,13 @@ fn forgotten(passwords: &Passwords, book: &Book, held: &Ports, address: &str) ->
 /// What setting the password a reset's `token` opens to `new` answers.
 fn reset(book: &Book, held: &Ports, token: &str, new: &str) -> Result<(), SignInRefusal> {
     let sessions = Sessions::new();
-    run(passwords().reset(&ports(book, held), &sessions, token, &secret(new)))
+    run(passwords().reset(
+        &ports(book, held),
+        &Recorded::new(),
+        &sessions,
+        token,
+        &secret(new),
+    ))
 }
 
 /// What setting the password a reset's `token` opens answers, over the
@@ -29,7 +35,7 @@ fn reset_over<K: Kv>(book: &Book, held: &Ports, kv: &K, token: &str) -> Result<(
         clock: &held.clock,
     };
     let (sessions, new) = (Sessions::new(), secret("a new password"));
-    run(passwords().reset(&ports, &sessions, token, &new))
+    run(passwords().reset(&ports, &Recorded::new(), &sessions, token, &new))
 }
 
 /// `value` kept as a link of `kind` under the token `token`.
@@ -317,6 +323,7 @@ fn a_reset_asked_for_before_the_password_changed_opens_nothing() {
     let sessions = Sessions::new();
     run(passwords().change(
         &ports(&book, &held),
+        &Recorded::new(),
         &sessions,
         started.session(),
         &secret("a new password"),
@@ -758,4 +765,28 @@ fn a_record_that_is_no_verification_s_opens_nothing() {
         run(passwords().verify(&ports(&odd, &held), &token)),
         Ok("u\"0\\".to_owned())
     );
+}
+
+#[test]
+fn a_person_is_told_that_their_password_was_changed_or_reset() {
+    let (book, held) = fresh();
+    registered(&book, &held, ADA, GOOD);
+    let (sessions, told) = (Sessions::new(), Recorded::new());
+    let ports = ports(&book, &held);
+    let notice = Notice::PasswordChanged {
+        address: ADA.to_owned(),
+    };
+    let token = forgotten(&passwords(), &book, &held, ADA).unwrap();
+    let new = secret("a new password");
+    run(passwords().reset(&ports, &told, &sessions, &token, &new)).unwrap();
+    assert_eq!(told.sent(), std::slice::from_ref(&notice));
+    let started = signed_in(&passwords(), &book, &held, ADA, "a new password").unwrap();
+    let (session, wrong) = (started.session(), secret("a wrong one"));
+    let passwords = passwords();
+    let refused = run(passwords.change(&ports, &told, &sessions, session, &wrong, &new));
+    assert_eq!(refused.unwrap_err(), SignInRefusal::Credentials);
+    assert_eq!(told.sent().len(), 1, "nothing was changed");
+    let next = secret("another password");
+    run(passwords.change(&ports, &told, &sessions, session, &new, &next)).unwrap();
+    assert_eq!(told.sent(), [notice.clone(), notice]);
 }

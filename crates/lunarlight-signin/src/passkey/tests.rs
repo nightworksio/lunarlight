@@ -4,7 +4,8 @@ use lunarlight_store::Kv;
 use lunarlight_testkit::FakeRandom;
 
 use super::*;
-use crate::testing::{Ports, carrying, headers, run, written};
+use crate::account::Unkept;
+use crate::testing::{Ports, Reached, Recorded, carrying, headers, run, written};
 
 mod factor;
 
@@ -95,14 +96,30 @@ fn registered(
     browser: &HeaderMap,
     response: &str,
 ) -> Result<PasskeyRegistered, SignInRefusal> {
-    let verifier = RustCrypto::verifying();
-    run(passkeys.finish_registration(
-        &ports.kv,
-        &verifier,
-        &ports.clock,
-        browser,
-        response.as_bytes(),
-    ))
+    told(ports, passkeys, browser, response, &Reached(Ok(None))).0
+}
+
+/// What a registration is answered whose person `contacts` reach, and what
+/// they are told.
+fn told(
+    ports: &Ports,
+    passkeys: &Passkeys,
+    browser: &HeaderMap,
+    response: &str,
+    contacts: &Reached,
+) -> (Result<PasskeyRegistered, SignInRefusal>, Vec<Notice>) {
+    let outbox = Recorded::new();
+    let with = PasskeyPorts {
+        contacts,
+        outbox: &outbox,
+        kv: &ports.kv,
+        verifier: &RustCrypto::verifying(),
+        clock: &ports.clock,
+    };
+    assert_eq!(format!("{with:?}"), "PasskeyPorts { .. }");
+    let response = response.as_bytes();
+    let registered = passkeys.finish_registration(&with, browser, "account-7", response);
+    (run(registered), outbox.sent())
 }
 
 /// The example's passkey, registered.
@@ -157,6 +174,28 @@ fn a_passkey_is_registered_by_the_browser_that_was_asked() {
         run(ports.kv.list(&[])).unwrap(),
         Vec::<lunarlight_store::Pair>::new()
     );
+}
+
+#[test]
+fn a_person_is_told_of_a_passkey_registered_for_them() {
+    let ports = Ports::seeded(1);
+    let passkeys = passkeys();
+    let asked = begun_registration(&ports, &passkeys, &drawing(REGISTRATION_CHALLENGE));
+    let browser = carrying(asked.cookie());
+    let answer = registration();
+    // One whose person cannot be looked up leaves the ceremony as it was.
+    let down = Reached(Err(Unkept));
+    let (refused, none) = told(&ports, &passkeys, &browser, &answer, &down);
+    assert_eq!(refused.unwrap_err(), SignInRefusal::Accounts);
+    assert_eq!(none, Vec::<Notice>::new());
+    let ada = Reached(Ok(Some("ada@example.org")));
+    let (registered, sent) = told(&ports, &passkeys, &browser, &answer, &ada);
+    assert!(registered.is_ok());
+    let address = "ada@example.org".to_owned();
+    assert_eq!(sent, [Notice::Passkey { address }]);
+    let (again, sent) = told(&ports, &passkeys, &browser, &answer, &ada);
+    assert_eq!(again.unwrap_err(), SignInRefusal::NoFlow);
+    assert_eq!(sent, Vec::<Notice>::new());
 }
 
 #[test]

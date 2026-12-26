@@ -201,13 +201,21 @@ that has one, so a route that forgets to ask for the code signs nobody in.
 `SecondFactor::waive` is the one way past it, for a sign-in that was of
 two factors elsewhere, and is named so that it is found.
 
+## A change to an account
+
 A person is told of each change to what their account is proven by, at an
-address the application knew before it (NIST SP 800-63B, section 4.6): an
-app enrolled or turned off, new recovery codes, one that was used, and an
-access key made. Whoever did not make the change learns of it there.
+address the application knew before it (NIST SP 800-63B, section 4.6): a
+password changed or reset, a passkey registered, an app enrolled or turned
+off, new recovery codes, one that was used, and an access key made.
+Whoever did not make the change learns of it there.
 
 `Contacts` says where each is reached, and is asked before anything is
 changed; the `Notice` goes out through the `Outbox`.
+
+A session somebody else took is not to make such a change. A second
+factor's asks for a sign-in of minutes ago by itself, and a password's for
+the password. A route that adds a passkey, makes an access key or changes an
+address asks for one with `Session::signed_in_within`.
 
 ## What is kept, and where
 

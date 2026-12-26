@@ -36,7 +36,7 @@ use std::fmt;
 use std::time::Duration;
 
 use http::{HeaderMap, Response};
-use lunarlight_clock::{Clock, whole_second};
+use lunarlight_clock::{Clock, whole_second, whole_seconds};
 use lunarlight_http::SetCookie;
 use lunarlight_json::New;
 use lunarlight_rand::Random;
@@ -679,6 +679,26 @@ impl Session {
     #[must_use]
     pub const fn created(&self) -> i64 {
         self.created
+    }
+
+    /// That its holder signed in less than `within` ago, by the time `clock`
+    /// reads: for a change to what their account is proven by, or to where
+    /// they are reached, which a session somebody else took is not to make
+    /// (OWASP's ASVS 5.0, 7.5.1).
+    ///
+    /// # Errors
+    ///
+    /// [`SignInRefusal::NotFresh`] where they did not.
+    pub fn signed_in_within<C>(&self, clock: &C, within: Duration) -> Result<(), SignInRefusal>
+    where
+        C: Clock + ?Sized,
+    {
+        let since = whole_second(clock.now()).saturating_sub(self.created);
+        if since < whole_seconds(within) {
+            Ok(())
+        } else {
+            Err(SignInRefusal::NotFresh)
+        }
     }
 
     /// When it was last written as used, in seconds since 1970.

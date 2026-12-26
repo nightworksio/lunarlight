@@ -5,7 +5,6 @@ use lunarlight_secret::Secret;
 use lunarlight_token::{Hash, Totp};
 
 use super::*;
-use crate::testing::{Reached, Recorded};
 use crate::{FactorPorts, SecondFactor, Sessions, SignInStep};
 
 /// The first key of RFC 8032 (section 7.1), as an authenticator's: its

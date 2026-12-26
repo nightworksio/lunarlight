@@ -6,10 +6,10 @@
 //! application's: it is handed a [`Notice`], and writes the token into
 //! the link itself.
 //!
-//! What was changed of what an account is proven by, its second factor or
-//! an access key, is told as well, to an address the application knew
-//! before: whoever did not do it learns of it there (NIST SP 800-63B,
-//! section 4.6).
+//! What was changed of what an account is proven by, its password, a
+//! passkey, its second factor or an access key, is told as well, to an
+//! address the application knew before: whoever did not do it learns of it
+//! there (NIST SP 800-63B, section 4.6).
 //!
 //! A link that signs a person in is handed over written: the mail the
 //! application worded for it, the link in its text and escaped in its
@@ -71,6 +71,17 @@ pub enum Notice {
         /// How long the link lasts from when it was made.
         lasts: Duration,
     },
+    /// The account's password was changed, by whoever knew it or through a
+    /// reset's link, and its other sessions ended.
+    PasswordChanged {
+        /// The address the account signs in by.
+        address: String,
+    },
+    /// A passkey signs in to the account from here on.
+    Passkey {
+        /// The address the application knows the person by.
+        address: String,
+    },
     /// An authenticator app is the account's second factor from here on, or
     /// is in place of another.
     FactorOn {
@@ -111,6 +122,8 @@ impl Notice {
             | Self::Reset { address, .. }
             | Self::Taken { address }
             | Self::SignIn { address, .. }
+            | Self::PasswordChanged { address }
+            | Self::Passkey { address }
             | Self::FactorOn { address }
             | Self::FactorOff { address }
             | Self::RecoveryCodes { address }
@@ -150,8 +163,8 @@ impl Notice {
     }
 
     /// Which notice it is, in `snake_case`: `verify`, `reset`, `taken`,
-    /// `sign_in`, `factor_on`, `factor_off`, `recovery_codes`,
-    /// `recovery_used` or `access_key`.
+    /// `sign_in`, `password_changed`, `passkey`, `factor_on`, `factor_off`,
+    /// `recovery_codes`, `recovery_used` or `access_key`.
     #[must_use]
     pub const fn kind(&self) -> &'static str {
         match self {
@@ -159,6 +172,8 @@ impl Notice {
             Self::Reset { .. } => "reset",
             Self::Taken { .. } => "taken",
             Self::SignIn { .. } => "sign_in",
+            Self::PasswordChanged { .. } => "password_changed",
+            Self::Passkey { .. } => "passkey",
             Self::FactorOn { .. } => "factor_on",
             Self::FactorOff { .. } => "factor_off",
             Self::RecoveryCodes { .. } => "recovery_codes",
@@ -254,7 +269,10 @@ mod tests {
     fn a_change_to_an_account_is_told_by_its_kind_to_an_address() {
         let address = || "ada@example.test".to_owned();
         let name = "a script".to_owned();
+        let changed = Notice::PasswordChanged { address: address() };
         let notices = [
+            (changed, "password_changed", None),
+            (Notice::Passkey { address: address() }, "passkey", None),
             (Notice::FactorOn { address: address() }, "factor_on", None),
             (Notice::FactorOff { address: address() }, "factor_off", None),
             (
