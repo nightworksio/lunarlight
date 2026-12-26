@@ -10,3 +10,5 @@ mod making;
 mod model;
 #[cfg(test)]
 mod modelled;
+#[cfg(test)]
+mod moving;
