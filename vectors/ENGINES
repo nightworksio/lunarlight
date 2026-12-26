@@ -36,5 +36,6 @@ lunarlight-browser
 lunarlight-spa
 lunarlight-client
 lunarlight-shortcuts
+lunarlight-dom
 lunarlight-activitypub
 lunarlight-chat

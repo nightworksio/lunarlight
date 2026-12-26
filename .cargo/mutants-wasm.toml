@@ -48,6 +48,16 @@ files = [
     "crates/lunarlight-crypto-webcrypto/src/webcrypto.rs",
 ]
 
+# A page's events and elements. Node has the events of a browser, and the
+# elements are the tests' own.
+[[crate]]
+package = "lunarlight-dom"
+tests = "node"
+files = [
+    "crates/lunarlight-dom/src/keys.rs",
+    "crates/lunarlight-dom/src/listener.rs",
+]
+
 # Egress through `fetch`.
 [[crate]]
 package = "lunarlight-egress-fetch"

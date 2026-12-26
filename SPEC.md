@@ -254,6 +254,7 @@ L2 engines   .0 slack · redact · webhook · statement · messageformat · fact
                 webauthn · session · registry · crawl · jsonld · translate
                 mcp · browser · prose · spa · client · shortcuts
              .1 gateway · activitypub · aws-lambda · llm-workers · llm-spin
+                dom
              .2 chat
 L3 edges     .0 egress · pace · store · files · open
              .1 cache · native · egress-fetch · egress-spin · egress-workers
@@ -346,6 +347,7 @@ What stands above another in its own layer, and why:
   by `webhook`.
 - **L3, over an adapter, for its tests.** A rank counts a crate's tests:
   those of `queue` and `sql` are run over `store-sqlite`.
+- **L2, over a page.** `dom` reads a page's events for `shortcuts`.
 - **Adapters.** An adapter uses the component it adapts, so it stands a
   rank above it. `egress-fastly` and `store-fastly-kv` are each in a
   workspace of its own. `crypto-native` uses `crypto-rustcrypto` for what
@@ -437,7 +439,7 @@ Each layer's components are described in a file of their own:
   `feed`, `signature`, `oauth`, `codeowners`, `hls`, `ci`, `oci`, `mail`,
   `gateway`, `forge`, `config`, `llm`, `llm-workers`, `llm-spin`, `token`,
   `webpush`, `ical`, `webauthn`, `session`, `registry`, `crawl`, `jsonld`,
-  `translate`, `mcp`, `browser`, `prose`, `spa`, `client`, `shortcuts`,
+  `translate`, `mcp`, `browser`, `prose`, `spa`, `client`, `shortcuts`, `dom`,
   `activitypub` and `chat`.
 - [L3 edges](.docs/spec/l3.md), [those that keep
   data](.docs/spec/l3-storage.md), [those that carry an application's

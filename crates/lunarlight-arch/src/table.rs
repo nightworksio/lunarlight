@@ -45,8 +45,9 @@ pub enum Layer {
     /// `token`, `webpush`, `ical`, `webauthn`, `session`, `registry`,
     /// `crawl`, `jsonld`, `translate`, `mcp`, `browser`, `prose`,
     /// `spa`, `client` and `shortcuts`, which name no engine; a rank above them `gateway`,
-    /// `activitypub`, `aws-lambda`, the adapter of `aws`, and `llm-workers`
-    /// and `llm-spin`, the adapters of `llm`; and above those `chat`. These are the engines,
+    /// `activitypub`, `aws-lambda`, the adapter of `aws`, `llm-workers` and
+    /// `llm-spin`, the adapters of `llm`, and `dom`, the adapter of
+    /// `shortcuts`; and above those `chat`. These are the engines,
     /// and they answer the shared vectors.
     Engines,
     /// L3: `egress`, `pace`, `store`, `files` and `open`, which opens a page

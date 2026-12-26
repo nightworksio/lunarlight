@@ -74,6 +74,7 @@ fn the_engines_are_the_crates_of_layer_two() {
             "lunarlight-spa",
             "lunarlight-client",
             "lunarlight-shortcuts",
+            "lunarlight-dom",
             "lunarlight-activitypub",
             "lunarlight-chat"
         ]
@@ -482,6 +483,7 @@ fn every_rank_above_the_lowest_is_the_one_spec_2_2_writes() {
             ("gateway", 1),
             ("llm-workers", 1),
             ("llm-spin", 1),
+            ("dom", 1),
             ("activitypub", 1),
             ("chat", 2),
         ]

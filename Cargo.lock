@@ -1764,6 +1764,7 @@ dependencies = [
  "lunarlight-csv",
  "lunarlight-directive",
  "lunarlight-doctor",
+ "lunarlight-dom",
  "lunarlight-egress",
  "lunarlight-egress-fetch",
  "lunarlight-egress-reqwest",
@@ -2367,6 +2368,17 @@ dependencies = [
  "schemars",
  "serde",
  "serde_json",
+]
+
+[[package]]
+name = "lunarlight-dom"
+version = "0.0.0"
+dependencies = [
+ "js-sys",
+ "lunarlight-shortcuts",
+ "wasm-bindgen",
+ "wasm-bindgen-test",
+ "web-sys",
 ]
 
 [[package]]

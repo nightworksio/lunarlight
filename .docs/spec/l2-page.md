@@ -8,7 +8,7 @@ Each names no browser type and no framework. A key, a focus or a scroll
 place is a value it is handed, and what to do is a value it answers, so it
 is tested as a function and held by vectors.
 
-## L2 `lunarlight-shortcuts` (Rust + TS)
+## L2 `lunarlight-shortcuts` (+ `lunarlight-dom`)
 
 - An application lists its shortcuts in one place, each a typed value: its
   `Keys`, what it does in the application's own type, its label and its
@@ -101,6 +101,21 @@ is tested as a function and held by vectors.
   whose keys differ from one keyboard to the next: both answer none.
 - A key known by its place is shown as the keyboard of the United States
   has it. Only Chromium's `Keyboard.getLayoutMap` tells another's.
+
+### The page
+
+- `dom` is the adapter over a browser's DOM, and names no framework. `press`
+  reads a `KeyboardEvent` as the engine's `Press`, `platform` the
+  navigator's, and `listen` asks for the answer to each press on a target,
+  calls `preventDefault` where it was taken and says what is to be done.
+  Its `Listener` listens until it is dropped.
+- A text is typed where the innermost element of the event's path takes one,
+  so a field inside an open shadow root counts. In a closed one the page
+  sees the host alone, and a component that has one stops the event itself.
+- An event another listener kept from the browser already is that
+  listener's: a part that uses a key of its own wins over the page.
+- A `keydown` with no `key`, which a browser sends to a field it fills in
+  for the person, is no press and is passed over.
 
 The lists of keys and words are in `tables.json`, which the twins' tests
 read. Vectors under `vectors/shortcuts/`.

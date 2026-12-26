@@ -1,0 +1,32 @@
+[package]
+name = "lunarlight-dom"
+description = "What a browser's page tells the engine of shortcuts and is told by it, over the DOM and no framework"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+repository.workspace = true
+authors.workspace = true
+publish.workspace = true
+
+# A page exists only beside a browser: anywhere else the crate is empty.
+[target.'cfg(all(target_family = "wasm", target_os = "unknown"))'.dependencies]
+js-sys.workspace = true
+lunarlight-shortcuts.workspace = true
+wasm-bindgen.workspace = true
+# The browser's own interfaces, each by its feature.
+web-sys = { workspace = true, features = [
+  "Event",
+  "EventTarget",
+  "KeyboardEvent",
+  "Navigator",
+] }
+
+# The tests run in Node, whose `EventTarget` and `Event` are a browser's. The
+# elements of their page are written in JavaScript and read in by `eval`.
+[target.'cfg(all(target_family = "wasm", target_os = "unknown"))'.dev-dependencies]
+js-sys = { workspace = true, features = ["unsafe-eval"] }
+wasm-bindgen-test.workspace = true
+
+[lints]
+workspace = true

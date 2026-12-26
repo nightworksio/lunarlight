@@ -59,6 +59,7 @@ lunarlight-csv = { path = "crates/lunarlight-csv" }
 # names `ci`, and one that runs checks alone, as Moth's readiness does,
 # builds none of them.
 lunarlight-directive = { path = "crates/lunarlight-directive" }
+lunarlight-dom = { path = "crates/lunarlight-dom" }
 lunarlight-doctor = { path = "crates/lunarlight-doctor", default-features = false }
 lunarlight-egress = { path = "crates/lunarlight-egress" }
 lunarlight-egress-fetch = { path = "crates/lunarlight-egress-fetch" }
@@ -190,6 +191,9 @@ js-sys = { version = "0.3", default-features = false, features = ["std"] }
 # they were made on, which a port's `Send` futures ask for and a Worker keeps.
 send_wrapper = { version = "0.6", default-features = false, features = ["futures"] }
 wasm-bindgen = { version = "0.2", default-features = false, features = ["std"] }
+# The interfaces of a browser's page, for `lunarlight-dom`: a crate names each
+# it uses as a feature. On the version beneath `worker`.
+web-sys = { version = "0.3", default-features = false, features = ["std"] }
 wasm-bindgen-futures = { version = "0.4", default-features = false, features = ["std"] }
 # The harness of a test that runs on wasm32-unknown-unknown in Node, where a
 # crate calls into its JavaScript host, run by the wasm-bindgen-test-runner

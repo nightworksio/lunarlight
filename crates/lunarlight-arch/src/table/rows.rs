@@ -381,6 +381,19 @@ pub(super) const ROWS: &[Component] = &[
     // An application's keyboard shortcuts: a modifier found by its name
     // through `named`, in the base layer, and nothing else.
     core("lunarlight-shortcuts", Layer::Engines),
+    // The page of a browser, read and told through `web-sys`: an adapter
+    // that names no framework, so that one of any framework is written over
+    // it. It keeps the workspace's bans.
+    at(
+        1,
+        Row::new(
+            "lunarlight-dom",
+            Layer::Engines,
+            Role::Adapter {
+                of: "lunarlight-shortcuts",
+            },
+        ),
+    ),
     // ActivityPub's documents, inbox checks and deliveries, over
     // `signature`'s `cavage`, a rank below it.
     at(1, core("lunarlight-activitypub", Layer::Engines)),

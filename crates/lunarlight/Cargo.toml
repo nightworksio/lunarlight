@@ -26,6 +26,7 @@ default = [
   "aws-lambda",
   "llm-workers",
   "llm-spin",
+  "dom",
   "egress-reqwest",
   "egress-tokio",
   "egress-fetch",
@@ -202,6 +203,7 @@ crypto-rustcrypto = [
 crypto-native = ["dep:lunarlight-crypto-native"]
 crypto-webcrypto = ["dep:lunarlight-crypto-webcrypto"]
 directive = ["dep:lunarlight-directive"]
+dom = ["dep:lunarlight-dom"]
 doctor = ["dep:lunarlight-doctor", "lunarlight-doctor/ci"]
 egress = ["dep:lunarlight-egress"]
 egress-fetch = ["dep:lunarlight-egress-fetch"]
@@ -445,6 +447,7 @@ lunarlight-csv = { workspace = true, optional = true }
 lunarlight-crypto-rustcrypto = { workspace = true, optional = true }
 lunarlight-crypto-webcrypto = { workspace = true, optional = true }
 lunarlight-directive = { workspace = true, optional = true }
+lunarlight-dom = { workspace = true, optional = true }
 lunarlight-doctor = { workspace = true, optional = true }
 lunarlight-egress = { workspace = true, optional = true }
 lunarlight-egress-fetch = { workspace = true, optional = true }
