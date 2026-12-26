@@ -1,0 +1,125 @@
+{
+  "component": "forge",
+  "case": "flow/github-replace-tree-refused-at-the-commit-is-made",
+  "input": {
+    "forge": "github",
+    "call": {
+      "replace_tree": {
+        "branch": "main",
+        "head": "1111111111111111111111111111111111111111",
+        "message": "Sync\n\nWhy it is",
+        "files": [
+          {
+            "path": "a",
+            "content": "1"
+          }
+        ]
+      }
+    },
+    "answers": [
+      {
+        "status": 200,
+        "headers": [],
+        "body": "{\"data\": {\"repository\": {\"id\": \"R_1\", \"ref\": {\"target\": {\"oid\": \"1111111111111111111111111111111111111111\"}}}}}"
+      },
+      {
+        "status": 201,
+        "headers": [],
+        "body": "{\"sha\": \"t1\"}"
+      },
+      {
+        "status": 201,
+        "headers": [],
+        "body": "{\"sha\": \"2222222222222222222222222222222222222222\"}"
+      },
+      {
+        "status": 200,
+        "headers": [],
+        "body": "{\"data\": {\"updateRefs\": null}, \"errors\": [{\"type\": \"UNPROCESSABLE\", \"path\": [\"updateRefs\"], \"message\": \"Reference update failed\"}]}"
+      },
+      {
+        "status": 200,
+        "headers": [],
+        "body": "{\"data\": {\"repository\": {\"id\": \"R_1\", \"ref\": {\"target\": {\"oid\": \"2222222222222222222222222222222222222222\"}}}}}"
+      }
+    ]
+  },
+  "expect": {
+    "ok": {
+      "found": {
+        "commit": "2222222222222222222222222222222222222222"
+      },
+      "asked": [
+        {
+          "method": "POST",
+          "url": "https://api.github.com/graphql",
+          "body": {
+            "query": "query($owner: String!, $name: String!, $ref: String!) { repository(owner: $owner, name: $name) { id ref(qualifiedName: $ref) { target { oid } } } }",
+            "variables": {
+              "owner": "acme",
+              "name": "app",
+              "ref": "refs/heads/main"
+            }
+          }
+        },
+        {
+          "method": "POST",
+          "url": "https://api.github.com/repos/acme/app/git/trees",
+          "body": {
+            "tree": [
+              {
+                "path": "a",
+                "mode": "100644",
+                "type": "blob",
+                "content": "1"
+              }
+            ]
+          }
+        },
+        {
+          "method": "POST",
+          "url": "https://api.github.com/repos/acme/app/git/commits",
+          "body": {
+            "message": "Sync\n\nWhy it is",
+            "tree": "t1",
+            "parents": [
+              "1111111111111111111111111111111111111111"
+            ]
+          }
+        },
+        {
+          "method": "POST",
+          "url": "https://api.github.com/graphql",
+          "body": {
+            "query": "mutation($input: UpdateRefsInput!) { updateRefs(input: $input) { clientMutationId } }",
+            "variables": {
+              "input": {
+                "repositoryId": "R_1",
+                "refUpdates": [
+                  {
+                    "name": "refs/heads/main",
+                    "beforeOid": "1111111111111111111111111111111111111111",
+                    "afterOid": "2222222222222222222222222222222222222222",
+                    "force": false
+                  }
+                ]
+              }
+            }
+          }
+        },
+        {
+          "method": "POST",
+          "url": "https://api.github.com/graphql",
+          "body": {
+            "query": "query($owner: String!, $name: String!, $ref: String!) { repository(owner: $owner, name: $name) { id ref(qualifiedName: $ref) { target { oid } } } }",
+            "variables": {
+              "owner": "acme",
+              "name": "app",
+              "ref": "refs/heads/main"
+            }
+          }
+        }
+      ]
+    }
+  }
+}
