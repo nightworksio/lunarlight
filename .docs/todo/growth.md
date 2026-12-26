@@ -161,12 +161,16 @@ pull request of its own or a stack of them.
       reader with, formally and informally, and where a text has them:
       whole words, each with its bytes and whether it is ambiguous, and
       no verdict. In every twin, with vectors and a fuzz target.
-- [ ] **P9.153 `shown` and text for a terminal.** (agent:
-      `lunarlight-extractor`, S) A byte that is no text shown as `\xx`, a
-      bounded cut, and lines wrapped to a width.
-- [ ] **P9.154 `yaml` and `config`.** (agent: `lunarlight-extractor`, M)
-      A sequence's item added and removed, and XML and JSON as formats of
-      a path.
+- [x] **P9.153 `shown` and text for a terminal.** (agent:
+      `lunarlight-extractor`, S) A byte that is no text shown as `\xff`, a
+      cut at a number of columns and lines wrapped to a width, each with no
+      control character, escape sequence or bidirectional override in it,
+      over `unicode`'s `columns`. In TypeScript and PHP too, with vectors.
+- [x] **P9.154 `yaml` and `config`.** (agent: `lunarlight-extractor`, M)
+      `edit::push`, `insert_at` and `remove_at`: a sequence's item added
+      and removed in place, refused as `layout` where any other value would
+      change, in TypeScript and PHP too. XML and JSON as formats of a path
+      in `config`, in TypeScript too. Each with vectors.
 - [ ] **P9.155 `named` and `testkit`.** (agent:
       `lunarlight-extractor`, S) `named`'s `Budget::adding` adds its share
       of the length to its fewest, in every language it has. Left, in
