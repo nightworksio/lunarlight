@@ -1,7 +1,8 @@
 # lunarlight-egress-fetch
 
 Layer 3, edges, runtime adapter: the egress policy carried out with
-`fetch`, for Cloudflare Workers.
+`fetch`, for Cloudflare Workers, and the requests of a page to its own
+server.
 
 `client` is an `Http` that checks
 every request against a `Policy` before it is
@@ -31,6 +32,20 @@ certificates and connects by its own rules. So:
 - workerd reads a header's bytes as UTF-8 and hands over the text, so a
   byte past ASCII that is no part of a character is U+FFFD, where Fetch
   reads each byte as the character of its own number.
+
+## In a page
+
+`page` is an `Http` over the same `fetch` for an app that runs in a
+browser, held to the origin the page came from, which `page_origin` names.
+It sends the browser's cookies of that origin along, gives a request up by
+its two time limits, and aborts one whose future is dropped, as one that is
+asked anew or whose page is left is. `lunarlight-client` asks an
+application's API through it.
+
+- A browser that says it is offline sends nothing, and the request is
+  unconnected. One that failed on its way may have been acted on.
+- A redirect is not followed, and a page is not shown where it leads: the
+  request is broken off.
 
 ## Lunarlight
 

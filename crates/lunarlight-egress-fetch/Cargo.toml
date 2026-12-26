@@ -1,6 +1,6 @@
 [package]
 name = "lunarlight-egress-fetch"
-description = "The egress policy carried out with fetch, for Workers"
+description = "The egress policy carried out with fetch, for Workers, and a page's requests to its own server"
 version.workspace = true
 edition.workspace = true
 rust-version.workspace = true

@@ -3,9 +3,10 @@
 
 #[cfg(all(target_family = "wasm", target_os = "unknown"))]
 mod worker {
-    use js_sys::Function;
+    use js_sys::{Array, Function, Object, Promise, Reflect, global};
     use lunarlight_egress::{Outward, Policy, Timeout};
-    use lunarlight_http::{Http, Method, Request};
+    use lunarlight_egress_fetch::{page, page_origin};
+    use lunarlight_http::{Http, Method, Request, UnansweredKind};
     use lunarlight_secret::SecretText;
     use lunarlight_testkit::hosted::{CONFORMS, HeaderBytes, Timers, egress_conformance, said};
     use wasm_bindgen::prelude::*;
@@ -69,6 +70,114 @@ mod worker {
         Err("a request given up on at its deadline was not aborted".to_owned())
     }
 
+    /// A member of the host's, held to another value until this is dropped.
+    struct Held {
+        name: &'static str,
+        was: JsValue,
+    }
+
+    impl Held {
+        /// The host's `name`, as `value` until this is dropped.
+        fn at(name: &'static str, value: &JsValue) -> Self {
+            let was = Reflect::get(&global(), &name.into()).unwrap_or(JsValue::UNDEFINED);
+            define(name, value);
+            Self { name, was }
+        }
+    }
+
+    impl Drop for Held {
+        fn drop(&mut self) {
+            define(self.name, &self.was);
+        }
+    }
+
+    /// Defines the host's `name` as `value`, a member of the host's own that
+    /// only answers among them.
+    fn define(name: &str, value: &JsValue) {
+        let how = object(&[
+            ("value", value.clone()),
+            ("configurable", true.into()),
+            ("writable", true.into()),
+        ]);
+        Object::define_property(&global(), &name.into(), &how);
+    }
+
+    /// An object of `members`.
+    fn object(members: &[(&str, JsValue)]) -> Object {
+        let members = members.iter();
+        let pairs: Array = members
+            .map(|(name, value)| Array::of2(&(*name).into(), value))
+            .collect();
+        Object::from_entries(&pairs).unwrap_or_default()
+    }
+
+    /// What a page's client answers `path` of `service` with: its status, or
+    /// why nothing answered.
+    async fn asked(service: &str, path: &str) -> Result<u16, (UnansweredKind, String)> {
+        let url = SecretText::plain(format!("{service}{path}"));
+        let client = page(Timeout::seconds::<30>(), Timeout::seconds::<1>());
+        let answer = client.send(Request::new(Method::Get, url)).await;
+        answer
+            .map(|answer| answer.status)
+            .map_err(|error| (error.unanswered(), error.reason().to_owned()))
+    }
+
+    /// Each thing a page's client did otherwise than it does: it sends to the
+    /// page's own origin alone, nothing while the browser is offline, and
+    /// gives up in time.
+    async fn paged(service: &str) -> Vec<String> {
+        let mut wrong = Vec::new();
+        let mut held = |what: &str, held: bool| {
+            if !held {
+                wrong.push(format!("a page's client: {what}"));
+            }
+        };
+        let refused = |answer: &Result<u16, (UnansweredKind, String)>, kind| matches!(answer, Err((unanswered, _)) if *unanswered == kind);
+        held("it names an origin in no page", page_origin().is_none());
+        let nowhere = asked(service, "/said").await;
+        held(
+            "it sends from no page",
+            refused(&nowhere, UnansweredKind::Refused),
+        );
+
+        let origin = object(&[("origin", service.into())]);
+        let _page = Held::at("location", &origin);
+        held("its origin", page_origin().as_deref() == Some(service));
+        held(
+            "it is not answered",
+            asked(service, "/said").await == Ok(200),
+        );
+        let elsewhere = asked("https://other.example", "/").await;
+        held(
+            "it sends elsewhere",
+            refused(&elsewhere, UnansweredKind::Refused),
+        );
+        let late = asked(service, "/dripping").await;
+        held("it waits on", refused(&late, UnansweredKind::TimedOut));
+
+        for (online, unanswered) in [(false, true), (true, false)] {
+            let navigator = object(&[("onLine", online.into())]);
+            let _navigator = Held::at("navigator", &navigator);
+            let answer = asked(service, "/said").await;
+            let offline = refused(&answer, UnansweredKind::Unconnected);
+            held("it is offline as the browser is", offline == unanswered);
+        }
+
+        // What a browser answers a page with where the server redirects.
+        let redirected = Closure::<dyn FnMut() -> Promise>::new(|| {
+            let headers = Array::new();
+            let answer = object(&[("status", 0.into()), ("headers", headers.into())]);
+            Promise::resolve(&JsValue::from(answer))
+        });
+        let _fetch = Held::at("fetch", redirected.as_ref());
+        let answer = asked(service, "/said").await;
+        held(
+            "it hands over a redirect",
+            refused(&answer, UnansweredKind::Broken),
+        );
+        wrong
+    }
+
     /// Runs the suite against `service`, with `timers` counting the timers
     /// the Worker set that wait, and answers what failed.
     #[wasm_bindgen]
@@ -79,6 +188,7 @@ mod worker {
         let suite = egress_conformance(lunarlight_egress_fetch::client, &service, reads).await;
         let mut failures = timed(&service, &timers).await;
         failures.extend(aborted(&service).await.err());
+        failures.extend(paged(&service).await);
         if suite != CONFORMS {
             failures.insert(0, suite);
         }

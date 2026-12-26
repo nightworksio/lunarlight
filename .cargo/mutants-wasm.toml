@@ -54,6 +54,7 @@ package = "lunarlight-egress-fetch"
 tests = "workerd"
 files = [
     "crates/lunarlight-egress-fetch/src/fetch.rs",
+    "crates/lunarlight-egress-fetch/src/page.rs",
     "crates/lunarlight-egress-fetch/src/timer.rs",
 ]
 

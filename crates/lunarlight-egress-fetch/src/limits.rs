@@ -1,6 +1,7 @@
 //! What `fetch` can be asked, and what it says of a failure.
 
 use lunarlight_egress::held_to_addresses;
+use lunarlight_http::base::origin_of;
 use lunarlight_http::{HttpError, Method, Request, UnansweredKind};
 
 /// Why `request` cannot be sent with `fetch` as it is, or nothing where it can:
@@ -20,6 +21,23 @@ pub(crate) fn unsendable(request: &Request) -> Option<HttpError> {
     held_to_addresses(request.addresses.as_deref())
         .or(bodied)
         .map(|why| HttpError::new(UnansweredKind::Refused, &request.url, why))
+}
+
+/// Why a page of `origin` does not send `request`, or nothing where it does:
+/// that it leads elsewhere than to the page's own origin, or that the browser
+/// says it is `offline`, and so sends nothing. A page that names no origin
+/// has none a request could be held to.
+pub(crate) fn unpaged(request: &Request, origin: Option<&str>, offline: bool) -> Option<HttpError> {
+    let own = origin.and_then(origin_of);
+    let (unanswered, why) = if own.is_none() || origin_of(&request.url.expose()) != own {
+        let why = "it leads to another origin than the page's";
+        (UnansweredKind::Refused, why)
+    } else if offline {
+        (UnansweredKind::Unconnected, "the browser is offline")
+    } else {
+        return None;
+    };
+    Some(HttpError::new(unanswered, &request.url, why))
 }
 
 /// `message` without `url`, which is as the host spells it: a secret in it may
@@ -80,6 +98,41 @@ mod tests {
         ] {
             assert_eq!(unsendable(&unsent), unsent.unsendable(), "{unsent}");
         }
+    }
+
+    #[test]
+    fn a_page_sends_to_its_own_origin_and_nothing_while_it_is_offline() {
+        let asked = request(Method::Post, "{}");
+        let refused = |origin, offline| {
+            let refused = unpaged(&asked, origin, offline);
+            refused.map(|error| (error.unanswered(), error.reason().to_owned()))
+        };
+        let own = Some("https://api.example");
+        assert_eq!(refused(own, false), None);
+        assert_eq!(refused(Some("https://API.example:443"), false), None);
+        let elsewhere = "it leads to another origin than the page's".to_owned();
+        for origin in [
+            Some("https://app.example"),
+            Some("http://api.example"),
+            Some("https://api.example:8443"),
+            Some("null"),
+            None,
+        ] {
+            for offline in [false, true] {
+                let expected = Some((UnansweredKind::Refused, elsewhere.clone()));
+                assert_eq!(refused(origin, offline), expected, "{origin:?}");
+            }
+        }
+        assert_eq!(
+            refused(own, true),
+            Some((
+                UnansweredKind::Unconnected,
+                "the browser is offline".to_owned()
+            ))
+        );
+        // A URL that is none leads nowhere, a page of no origin among them.
+        let none = Request::new(Method::Get, SecretText::plain("/api"));
+        assert!(unpaged(&none, None, false).is_some());
     }
 
     #[test]

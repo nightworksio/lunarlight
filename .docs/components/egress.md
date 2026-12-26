@@ -101,7 +101,7 @@ the same checks as a request. See the
 |---|---|---|
 | [`egress-reqwest`](../../crates/lunarlight-egress-reqwest/README.md) | native | requests, over reqwest and rustls |
 | [`egress-tokio`](../../crates/lunarlight-egress-tokio/README.md) | native | streams and WebSockets, over tokio and rustls |
-| [`egress-fetch`](../../crates/lunarlight-egress-fetch/README.md) | Cloudflare Workers | requests, over `fetch` |
+| [`egress-fetch`](../../crates/lunarlight-egress-fetch/README.md) | Cloudflare Workers, and a page in a browser | requests, over `fetch` |
 | [`egress-workers`](../../crates/lunarlight-egress-workers/README.md) | Cloudflare Workers | streams and WebSockets, over the Worker's sockets |
 | [`egress-spin`](../../crates/lunarlight-egress-spin/README.md) | Spin | requests, over `wasi:http` |
 

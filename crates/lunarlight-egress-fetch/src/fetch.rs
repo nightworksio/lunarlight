@@ -115,16 +115,25 @@ impl Http for FetchHttp {
     /// only one there is. That makes it `Send`, as the port asks, although the
     /// JavaScript values in it are not.
     fn send(&self, request: Request) -> impl Future<Output = Result<Response, HttpError>> + Send {
-        let (idle, total) = (timer_millis(self.idle), self.total.map(timer_millis));
-        SendWrapper::new(async move {
-            if let Some(refused) = unsendable(&request) {
-                return Err(refused);
-            }
-            exchange(&request, idle, total)
-                .await
-                .map_err(|(unanswered, why)| HttpError::new(unanswered, &request.url, why))
-        })
+        let (idle, total) = (self.idle, self.total);
+        SendWrapper::new(async move { sent(&request, idle, total).await })
     }
+}
+
+/// What `request` is answered with, where `fetch` can send it, within
+/// `total` where there is one, and with nothing coming back for no more than
+/// `idle`.
+pub(crate) async fn sent(
+    request: &Request,
+    idle: Timeout,
+    total: Option<Timeout>,
+) -> Result<Response, HttpError> {
+    if let Some(refused) = unsendable(request) {
+        return Err(refused);
+    }
+    exchange(request, timer_millis(idle), total.map(timer_millis))
+        .await
+        .map_err(|(unanswered, why)| HttpError::new(unanswered, &request.url, why))
 }
 
 /// The timers a request is given up on by, which abort it through one
