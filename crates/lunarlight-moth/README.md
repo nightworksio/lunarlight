@@ -109,6 +109,11 @@ assert_eq!(response.body(), b"Buy milk");
   `Destinations` list, and a `File` answered with its type, its name
   and its version, which answers what a request asks of it, held as a
   `FileAsked`: one range, or only a version the client does not hold.
+- `Cached`: an answer that says how long it is kept, by whom, which
+  version it is and what it varies by, as `lunarlight-http` writes each,
+  and that answers the `Conditions` of its request with a `304` or a
+  `412`; and `precondition`, which holds a change to the version it is
+  for.
 - `Refusal`: each way a request is answered in its handler's place,
   or refused by it, its own kind with its own status, and
   `RouteError`, each way a route is not added. A feature crate's
@@ -207,6 +212,7 @@ that takes none to leave out:
 | `health` | the health routes |
 | `schedule` | jobs |
 | `limit` | rate limits |
+| `caching` | answers that are kept, and conditions |
 | `audit` | the audit log |
 | `sse` | streams of events |
 | `socket` | sockets |

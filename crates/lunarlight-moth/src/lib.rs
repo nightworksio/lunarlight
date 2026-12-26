@@ -108,6 +108,11 @@
 //!   [`Destinations`] list, and a [`File`] answered with its type, its name
 //!   and its version, which answers what a request asks of it, held as a
 //!   [`FileAsked`]: one range, or only a version the client does not hold.
+//! - [`Cached`]: an answer that says how long it is kept, by whom, which
+//!   version it is and what it varies by, as `lunarlight-http` writes each,
+//!   and that answers the `Conditions` of its request with a `304` or a
+//!   `412`; and [`precondition`], which holds a change to the version it is
+//!   for.
 //! - [`Refusal`]: each way a request is answered in its handler's place,
 //!   or refused by it, its own kind with its own status, and
 //!   [`RouteError`], each way a route is not added. A feature crate's
@@ -206,6 +211,7 @@
 //! | `health` | the health routes |
 //! | `schedule` | jobs |
 //! | `limit` | rate limits |
+//! | `caching` | answers that are kept, and conditions |
 //! | `audit` | the audit log |
 //! | `sse` | streams of events |
 //! | `socket` | sockets |
@@ -489,6 +495,8 @@ mod app;
 #[cfg(feature = "audit")]
 mod audit;
 mod before;
+#[cfg(feature = "caching")]
+mod cached;
 mod carried;
 #[cfg(feature = "limit")]
 pub mod conformance;
@@ -548,6 +556,8 @@ pub use app::App;
 #[cfg(feature = "audit")]
 pub use audit::{Audit, AuditError, Entry, Field, MOST_ACTION, MOST_ACTOR, MOST_TARGET};
 pub use before::{Before, BeforeFn, DynBefore, before_fn};
+#[cfg(feature = "caching")]
+pub use cached::{Cached, OtherVersion, precondition};
 pub use cors::{Cors, CorsError, CorsRefused};
 #[cfg(feature = "sse")]
 pub use events::{

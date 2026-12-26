@@ -10,12 +10,17 @@ authors.workspace = true
 publish.workspace = true
 
 [features]
-default = ["audit", "health", "limit", "problem", "schedule", "socket", "sse", "webhook"]
+default = ["audit", "caching", "health", "limit", "problem", "schedule", "socket", "sse", "webhook"]
 # An audit log: who did what to what, and when, each entry kept once in
 # `lunarlight-store`'s key-value store every instance shares, at the
 # instant the host's clock reads. On by default, as every part of an
 # application is; an application that keeps no log leaves out the store.
 audit = ["dep:lunarlight-clock", "dep:lunarlight-shown", "dep:lunarlight-store"]
+# An answer that says how long it is kept and which version it is, and a
+# request answered only where its client holds another (RFC 9111, RFC 9110).
+# On by default, as every part of an application is; an application that
+# keeps nothing leaves out the digest a tag is made with.
+caching = ["dep:lunarlight-crypto"]
 # Liveness, readiness and doctor's report: routes an application mounts,
 # whose checks are `lunarlight-doctor`'s. On by default, as every part of
 # an application is; an application that mounts none leaves out the
@@ -58,8 +63,9 @@ http.workspace = true
 # until, a rate limit's buckets judged by and an audit entry written at;
 # and the timer a stream of events is kept open by.
 lunarlight-clock = { workspace = true, optional = true }
-# The port a webhook's signature is checked through, and the digest and
-# base64 a WebSocket's handshake is answered with.
+# The port a webhook's signature is checked through, the digest and base64
+# a WebSocket's handshake is answered with, and the digest an answer's
+# entity tag is made of.
 lunarlight-crypto = { workspace = true, optional = true }
 # The checks readiness asks and doctor's report runs, and the report
 # written as JSON, every credential in its evidence withheld. Without its

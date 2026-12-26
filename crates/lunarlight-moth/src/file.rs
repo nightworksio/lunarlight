@@ -307,7 +307,7 @@ impl File {
 /// `headers` with `name` saying `value`, which is printable ASCII: a media
 /// type, a range, a tag, a date, or a name written as one, each of which a
 /// header's value holds as it is.
-fn said(headers: &mut HeaderMap, name: HeaderName, value: &str) {
+pub(crate) fn said(headers: &mut HeaderMap, name: HeaderName, value: &str) {
     if let Ok(value) = HeaderValue::from_str(value) {
         headers.insert(name, value);
     }

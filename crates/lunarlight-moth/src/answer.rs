@@ -3,9 +3,15 @@
 use std::convert::Infallible;
 use std::fmt;
 
+#[cfg(feature = "caching")]
+use http::HeaderMap;
+#[cfg(feature = "caching")]
+use http::header::VARY;
 use http::header::{ALLOW, CONTENT_TYPE};
 use http::{HeaderValue, Method, StatusCode};
 use lunarlight_http::media;
+#[cfg(feature = "caching")]
+use lunarlight_http::{coding, is_token};
 #[cfg(feature = "problem")]
 use lunarlight_problem::Problem;
 
@@ -167,6 +173,28 @@ pub(crate) fn written(media: &'static str, body: Vec<u8>) -> Response {
         .headers_mut()
         .insert(CONTENT_TYPE, HeaderValue::from_static(media));
     response
+}
+
+/// `headers` varying by what `names` lists as well, in one `Vary` that names
+/// each header once. One that is there and cannot be read may name anything,
+/// so the answer then varies by everything.
+#[cfg(feature = "caching")]
+pub(crate) fn vary_by(headers: &mut HeaderMap, names: &str) {
+    let held = headers.get_all(VARY).iter();
+    let held = held.map(|value| value.to_str().unwrap_or("*"));
+    let listed = held.chain([names]).flat_map(|line| line.split(','));
+    let merged =
+        listed
+            .map(str::trim)
+            .filter(|name| is_token(name))
+            .fold(String::new(), |merged, name| match name {
+                "*" => name.to_owned(),
+                name => coding::vary(Some(&merged), name),
+            });
+    let value = HeaderValue::from_str(&merged);
+    if let Some(value) = value.ok().filter(|value| !value.is_empty()) {
+        headers.insert(VARY, value);
+    }
 }
 
 /// `response` with an `Allow` that names `methods`, where there are any,
