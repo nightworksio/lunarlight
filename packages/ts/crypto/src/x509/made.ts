@@ -35,7 +35,8 @@ import { signatureToDer } from '../ecdsa.ts';
 import type { Sign } from '../jws.ts';
 import type { PrivateKey } from '../private.ts';
 import type { PublicKey } from '../public.ts';
-import { Certificate, MOST_CERTIFICATE_BYTES, X509Error } from '../x509.ts';
+import { Certificate, MOST_CERTIFICATE_BYTES } from '../x509.ts';
+import { X509Error } from './errors.ts';
 
 /** The first second a certificate's date is written for: `00000101000000Z`. */
 export const FIRST_SECOND = -62_167_219_200;
@@ -62,6 +63,7 @@ const KEY_USAGE = Uint8Array.of(0x55, 0x1d, 0x0f);
 const EXTENDED_KEY_USAGE = Uint8Array.of(0x55, 0x1d, 0x25);
 const SUBJECT_ALT_NAME = Uint8Array.of(0x55, 0x1d, 0x11);
 const SUBJECT_KEY_IDENTIFIER = Uint8Array.of(0x55, 0x1d, 0x0e);
+const AUTHORITY_KEY_IDENTIFIER = Uint8Array.of(0x55, 0x1d, 0x23);
 const SERVER_AUTH = Uint8Array.of(0x2b, 0x06, 0x01, 0x05, 0x05, 0x07, 0x03, 0x01);
 const CLIENT_AUTH = Uint8Array.of(0x2b, 0x06, 0x01, 0x05, 0x05, 0x07, 0x03, 0x02);
 
@@ -103,7 +105,16 @@ const CRITICAL = Uint8Array.of(0x01, 0x01, 0xff);
 const VERSION_3 = Uint8Array.of(0xa0, 0x03, 0x02, 0x01, 0x02);
 
 /** Why a certificate is not made, by its name in every language. */
-export type MadeReason = 'no_name' | 'name' | 'common_name' | 'dates' | 'algorithm';
+export type MadeReason =
+    | 'no_name'
+    | 'name'
+    | 'common_name'
+    | 'dates'
+    | 'algorithm'
+    | 'not_an_authority'
+    | 'unreadable_constraints'
+    | 'unpaired'
+    | 'outside_constraints';
 
 const MADE_SAYS: Readonly<Record<MadeReason, string>> = {
     no_name: 'a certificate is made out to at least one name or address',
@@ -112,10 +123,17 @@ const MADE_SAYS: Readonly<Record<MadeReason, string>> = {
     dates: 'a certificate holds from a date to a later one, each from the year 0 to the year 9999',
     algorithm:
         'the algorithm is not one a certificate is signed under here with a key of this kind',
+    not_an_authority:
+        'a certificate is issued by one that is an authority, may sign certificates and has a name',
+    unreadable_constraints: 'the name constraints of the authority are not ones that are read here',
+    unpaired: "the authority's key is not the one its certificate is for",
+    outside_constraints: 'the certificate would bear a name its authority may not vouch for',
 };
 
 /**
- * Why a certificate is not made: `no_name`, `name`, `common_name`, `dates` or `algorithm`. A
+ * Why a certificate is not made: `no_name`, `name`, `common_name`, `dates` or `algorithm`; and
+ * where an authority issues it, `not_an_authority`, `unreadable_constraints`, `unpaired` or
+ * `outside_constraints`. A
  * certificate too large to be read is refused with the {@link X509Error} `too_large`, and a key
  * the implementation of the ports refuses with its `CryptoError`.
  */
@@ -194,6 +212,9 @@ interface Asked {
     readonly algorithm: Algorithm | undefined;
 }
 
+/** What a certificate to be made holds. */
+let askedOf: (made: SelfSigned) => Asked;
+
 /**
  * A certificate to be made, signed by its own key: the names and addresses it is made out to, its
  * common name, the dates it holds between, the purposes of its key and the algorithm it is signed
@@ -207,13 +228,18 @@ interface Asked {
  * and the extensions: no authority, critical; a digital signature and, for RSA, a key's
  * encipherment, critical; the purposes, a server's by default; the names in their order; and the
  * key's identifier, the first 20 bytes of the SHA-256 of its `BIT STRING`'s bytes, as RFC 7093's
- * first method derives one.
+ * first method derives one. An `Authority` the caller holds issues the same certificate, but for
+ * the parts that say who signed it.
  */
 export class SelfSigned {
     readonly #asked: Asked;
 
     private constructor(asked: Asked) {
         this.#asked = asked;
+    }
+
+    static {
+        askedOf = (made) => made.#asked;
     }
 
     /**
@@ -288,96 +314,169 @@ export class SelfSigned {
      * is read.
      */
     async sign(sign: Sign, publicOf: PublicOf, key: PrivateKey): Promise<Certificate> {
-        const kind = key.kind();
-        const algorithm = this.#asked.algorithm ?? DEFAULTS[kind] ?? 'RsaPkcs1Sha256';
-        const named = IDENTIFIERS[algorithm];
-        if (named === undefined || !fits(algorithm, kind)) {
-            throw new MadeError('algorithm');
-        }
-        const [content, isNull] = named;
-        const identifier = write(SEQUENCE, oid(content), ...(isNull ? [write(NULL)] : []));
-        const tbs = this.#toBeSigned(identifier, await publicOf(key));
-        if (tbs.length > MOST_CERTIFICATE_BYTES) {
-            throw new X509Error('too_large');
-        }
-        const signature = new Uint8Array(await sign(algorithm, key, tbs));
-        // X.509 writes an ECDSA signature as DER, and the ports make `r` and `s` at the length of
-        // the curve.
-        const curve = curveOf(kind);
-        const written = curve === undefined ? signature : signatureToDer(curve, signature);
-        if (written === undefined) {
-            throw new CryptoError('refused', key.name());
-        }
-        const bits = write(BIT_STRING, Uint8Array.of(0), written);
-        return Certificate.read(write(SEQUENCE, tbs, identifier, bits));
+        const signed = under(this, key.kind());
+        const tbs = toBeSigned(this, signed.identifier, await publicOf(key));
+        return certificateOf(signed, sign, key, tbs);
     }
+}
 
-    /** The signed part of the certificate of `key`, under the algorithm `identifier` names. */
-    #toBeSigned(identifier: Bytes, key: PublicKey): Bytes {
-        const asked = this.#asked;
-        const spki = key.toSpki();
-        // A name in DNS is of ASCII alone, so its length is its count of characters.
-        const named =
-            asked.commonName ??
-            asked.names
-                .map((name) => writtenOf(name)[1])
-                .find((name) => name !== undefined && name.length <= MOST_COMMON_NAME);
-        const subject =
-            named === undefined
-                ? write(SEQUENCE)
-                : write(
-                      SEQUENCE,
-                      write(
-                          SET,
-                          write(SEQUENCE, oid(COMMON_NAME), write(UTF8_STRING, utf8(named))),
-                      ),
-                  );
-        const validity = write(SEQUENCE, moment(asked.notBefore), moment(asked.notAfter));
-        const extensions = this.#extensions(key, spki, named === undefined);
-        const serial = sha256(joined([spki, subject, validity, extensions])).slice(0, 20);
-        const first = new DataView(serial.buffer);
-        first.setUint8(0, (first.getUint8(0) & 0x7f) | 0x40);
-        return write(
-            SEQUENCE,
-            VERSION_3,
-            write(INTEGER, serial),
-            identifier,
-            subject,
-            validity,
-            subject,
-            spki,
-            write(explicit(3), extensions),
-        );
-    }
+/** Who issues a certificate, where that is not its own key: the name it issues under, as DER, and the identifier of its key. */
+export interface Issuer {
+    readonly name: Bytes;
+    readonly identifier: Bytes;
+}
 
-    /**
-     * The `SEQUENCE` of the extensions of a certificate of `key`, whose `SubjectPublicKeyInfo` is
-     * `spki`, its names marked critical where its subject is empty.
-     */
-    #extensions(key: PublicKey, spki: Bytes, unnamed: boolean): Bytes {
-        const asked = this.#asked;
-        const usage = key.kind() === 'rsa' ? SIGNS_AND_ENCIPHERS : SIGNS;
-        const written = [
-            extension(BASIC_CONSTRAINTS, true, NO_AUTHORITY),
-            extension(KEY_USAGE, true, usage),
-        ];
-        const purposes = (
-            [
-                ['server', SERVER_AUTH],
-                ['client', CLIENT_AUTH],
-            ] as const
-        )
-            .filter(([purpose]) => asked.purposes.includes(purpose))
-            .map(([, named]) => oid(named));
-        if (purposes.length > 0) {
-            written.push(extension(EXTENDED_KEY_USAGE, false, write(SEQUENCE, ...purposes)));
-        }
-        const names = asked.names.map((name) => writtenOf(name)[0]);
-        written.push(extension(SUBJECT_ALT_NAME, unnamed, write(SEQUENCE, ...names)));
-        const identifier = sha256(subjectKey(spki)).subarray(0, IDENTIFIER_BYTES);
-        written.push(extension(SUBJECT_KEY_IDENTIFIER, false, write(OCTET_STRING, identifier)));
-        return write(SEQUENCE, ...written);
+/** What a certificate is signed under: the algorithm, and the `AlgorithmIdentifier` that names it. */
+export interface Under {
+    readonly algorithm: Algorithm;
+    readonly identifier: Bytes;
+}
+
+/**
+ * The algorithm a key of the kind `kind` signs what is `asked` under. It throws the
+ * {@link MadeError} `algorithm` where it does not fit the key or is not one a certificate is signed
+ * under here.
+ */
+export function under(asked: SelfSigned, kind: KeyKind): Under {
+    const algorithm = askedOf(asked).algorithm ?? DEFAULTS[kind] ?? 'RsaPkcs1Sha256';
+    const named = IDENTIFIERS[algorithm];
+    if (named === undefined || !fits(algorithm, kind)) {
+        throw new MadeError('algorithm');
     }
+    const [content, isNull] = named;
+    const identifier = write(SEQUENCE, oid(content), ...(isNull ? [write(NULL)] : []));
+    return { algorithm, identifier };
+}
+
+/**
+ * The certificate whose signed part is `tbs`, signed by `sign` with `key` as `signed` says, read
+ * back. The signed part alone is held to the size a certificate is read from before `sign` is asked.
+ */
+export async function certificateOf(
+    signed: Under,
+    sign: Sign,
+    key: PrivateKey,
+    tbs: Bytes,
+): Promise<Certificate> {
+    if (tbs.length > MOST_CERTIFICATE_BYTES) {
+        throw new X509Error('too_large');
+    }
+    const signature = new Uint8Array(await sign(signed.algorithm, key, tbs));
+    // X.509 writes an ECDSA signature as DER, and the ports make `r` and `s` at the length of the
+    // curve.
+    const curve = curveOf(key.kind());
+    const written = curve === undefined ? signature : signatureToDer(curve, signature);
+    if (written === undefined) {
+        throw new CryptoError('refused', key.name());
+    }
+    const bits = write(BIT_STRING, Uint8Array.of(0), written);
+    return Certificate.read(write(SEQUENCE, tbs, signed.identifier, bits));
+}
+
+/** The common name `asked` is given, or the first name in DNS that fits one. */
+function common(asked: Asked): string | undefined {
+    // A name in DNS is of ASCII alone, so its length is its count of characters.
+    return (
+        asked.commonName ??
+        asked.names
+            .map((name) => writtenOf(name)[1])
+            .find((name) => name !== undefined && name.length <= MOST_COMMON_NAME)
+    );
+}
+
+/** The name of the subject of what is `asked`, as DER. */
+export function subjectOf(asked: SelfSigned): Bytes {
+    const named = common(askedOf(asked));
+    return named === undefined
+        ? write(SEQUENCE)
+        : write(
+              SEQUENCE,
+              write(SET, write(SEQUENCE, oid(COMMON_NAME), write(UTF8_STRING, utf8(named)))),
+          );
+}
+
+/** The names `asked` is made out to, as the `GeneralNames` its extension holds. */
+export function generalNames(asked: SelfSigned): Bytes {
+    return write(SEQUENCE, ...askedOf(asked).names.map((name) => writtenOf(name)[0]));
+}
+
+/**
+ * The signed part of the certificate of `key` that is `asked`, under the algorithm `identifier`
+ * names, issued by `issuer`, or by the key itself where there is none.
+ */
+export function toBeSigned(
+    asked: SelfSigned,
+    identifier: Bytes,
+    key: PublicKey,
+    issuer?: Issuer,
+): Bytes {
+    const { notBefore, notAfter } = askedOf(asked);
+    const spki = key.toSpki();
+    const subject = subjectOf(asked);
+    const validity = write(SEQUENCE, moment(notBefore), moment(notAfter));
+    const extensions = extensionsOf(asked, key, spki, issuer);
+    const serial = sha256(joined([spki, subject, validity, extensions])).slice(0, 20);
+    const first = new DataView(serial.buffer);
+    first.setUint8(0, (first.getUint8(0) & 0x7f) | 0x40);
+    return write(
+        SEQUENCE,
+        VERSION_3,
+        write(INTEGER, serial),
+        identifier,
+        issuer?.name ?? subject,
+        validity,
+        subject,
+        spki,
+        write(explicit(3), extensions),
+    );
+}
+
+/**
+ * The `SEQUENCE` of the extensions of the certificate of `key`, whose `SubjectPublicKeyInfo` is
+ * `spki`, that is `asked`: its names marked critical where its subject is empty, and the key of
+ * `issuer` named last where there is one.
+ */
+function extensionsOf(
+    asked: SelfSigned,
+    key: PublicKey,
+    spki: Bytes,
+    issuer: Issuer | undefined,
+): Bytes {
+    const parts = askedOf(asked);
+    const usage = key.kind() === 'rsa' ? SIGNS_AND_ENCIPHERS : SIGNS;
+    const written = [
+        extension(BASIC_CONSTRAINTS, true, NO_AUTHORITY),
+        extension(KEY_USAGE, true, usage),
+    ];
+    const purposes = (
+        [
+            ['server', SERVER_AUTH],
+            ['client', CLIENT_AUTH],
+        ] as const
+    )
+        .filter(([purpose]) => parts.purposes.includes(purpose))
+        .map(([, named]) => oid(named));
+    if (purposes.length > 0) {
+        written.push(extension(EXTENDED_KEY_USAGE, false, write(SEQUENCE, ...purposes)));
+    }
+    const unnamed = common(parts) === undefined;
+    written.push(
+        extension(SUBJECT_ALT_NAME, unnamed, generalNames(asked)),
+        extension(SUBJECT_KEY_IDENTIFIER, false, write(OCTET_STRING, keyIdentifier(spki))),
+    );
+    if (issuer !== undefined) {
+        const named = write(SEQUENCE, write(implicit(0), issuer.identifier));
+        written.push(extension(AUTHORITY_KEY_IDENTIFIER, false, named));
+    }
+    return write(SEQUENCE, ...written);
+}
+
+/**
+ * The identifier of the key whose `SubjectPublicKeyInfo` is `spki`, as RFC 7093's first method
+ * derives one.
+ */
+export function keyIdentifier(spki: Bytes): Bytes {
+    return sha256(subjectKey(spki)).slice(0, IDENTIFIER_BYTES);
 }
 
 /**

@@ -33,7 +33,7 @@ function costly({ input, expect: expected }: Vector): boolean {
 /** The directories of vectors/crypto/ the package answers, each the vectors of a test of its own. */
 const DIRECTORIES = [...new Set(every.map(({ path }) => path.slice(0, path.indexOf('/'))))];
 
-test('the vectors of algorithm/, der/, der-tag/, der-write/, pem/, cose-key/, key/, ecdsa/, jwk-set/, jws/, claims/, jwt/, x509/read/, vapid/key/, vapid/subject/, parts/, digest/, hash/, bucket/, rollout/, jwk-write/, password/ and coded-read/ are answered', () => {
+test('the vectors of algorithm/, der/, der-tag/, der-write/, pem/, cose-key/, key/, ecdsa/, jwk-set/, jws/, claims/, jwt/, x509/read/, x509/names/, vapid/key/, vapid/subject/, parts/, digest/, hash/, bucket/, rollout/, jwk-write/, password/ and coded-read/ are answered', () => {
     expect(every.length).toBeGreaterThanOrEqual(744);
     for (const part of [
         'algorithm/cose/',
@@ -54,6 +54,7 @@ test('the vectors of algorithm/, der/, der-tag/, der-write/, pem/, cose-key/, ke
         'claims/',
         'jwt/',
         'x509/read/',
+        'x509/names/',
         'vapid/key/',
         'vapid/subject/',
         'parts/',

@@ -98,8 +98,9 @@ const BUDGETS: Readonly<Record<string, number>> = {
     // written as an issuer publishes it, and the ciphers a value is sealed with by name; a
     // password's hash read, written, made and checked in its three forms, with Argon2id, the
     // BLAKE2b beneath it and bcrypt's Blowfish, whose tables are worked out from π, near 5,000 of
-    // it; SHA-256 is `bytes`'.
-    crypto: 22_700,
+    // it; SHA-256 is `bytes`'. Raised for a certificate's names read by their kinds, a chain held
+    // to its authorities' name constraints, and a certificate an authority issues, near 2,400 of it.
+    crypto: 25_400,
     // Every signature of the ports made and checked with WebCrypto, Ed25519 checked strictly
     // before WebCrypto is asked, and ML-DSA checked without it, with SHAKE of its own, near 2,300
     // of it; ECDH on P-256, and the records of the aes128gcm coding and of a push message; and a

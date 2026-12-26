@@ -64,7 +64,10 @@
  *   carries its key's certificates in `x5c` is checked by them ({@link Compact.verifyChained}).
  *   A certificate is made there too, signed through the implementation of the ports by its own
  *   key for the names and the addresses a server is reached by (`x509.SelfSigned`), for a party
- *   that pins it rather than trusting a root.
+ *   that pins it rather than trusting a root, or issued by an authority the caller holds
+ *   (`x509.Authority`), which refuses a name outside its name constraints, as a chain's check does
+ *   (`x509.NameConstraints`); and the names a certificate bears are read each by its kind
+ *   (`x509.AlternativeName`).
  */
 
 export {

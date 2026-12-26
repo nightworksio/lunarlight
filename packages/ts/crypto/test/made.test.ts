@@ -298,7 +298,17 @@ test('a signed part of the most bytes read is signed, and one a byte past it is 
 });
 
 test('a refusal is named and says why', () => {
-    for (const kind of ['no_name', 'name', 'common_name', 'dates', 'algorithm'] as const) {
+    for (const kind of [
+        'no_name',
+        'name',
+        'common_name',
+        'dates',
+        'algorithm',
+        'not_an_authority',
+        'unreadable_constraints',
+        'unpaired',
+        'outside_constraints',
+    ] as const) {
         const error = new MadeError(kind);
         expect(error.kind).toBe(kind);
         expect(error.message).not.toBe('');
