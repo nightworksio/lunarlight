@@ -1,0 +1,10 @@
+{
+  "component": "crypto",
+  "case": "x509/names/mailbox-with-a-line-break",
+  "input": {
+    "der": "MIIBPzCB8qADAgECAgEDMAUGAytlcDA5MQswCQYDVQQGEwJOTDEbMBkGA1UECgwSTHVuYXJsaWdodCBWZWN0b3JzMQ0wCwYDVQQDDARsZWFmMB4XDTI1MDEwMTAwMDAwMFoXDTM1MDEwMTAwMDAwMFowOTELMAkGA1UEBhMCTkwxGzAZBgNVBAoMEkx1bmFybGlnaHQgVmVjdG9yczENMAsGA1UEAwwEbGVhZjAqMAUGAytlcAMhAM9mecf9jevo8mHsWJ6c2X858ehcVggytUdlEaDPsa8Hox8wHTAbBgNVHREEFDASgRBhbm5AZXhhbXBsZS5vcmcKMAUGAytlcANBAKu/asIaF+ic86tsNQBUoEszpHsyRAo7zU1jEbIjT3G6DqVyMu/wffMzIJoy5XQTfwtsdEeVndpk3BlV7Wl78AA="
+  },
+  "expect": {
+    "error": "unreadable_name"
+  }
+}

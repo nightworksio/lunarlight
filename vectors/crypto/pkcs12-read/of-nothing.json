@@ -1,0 +1,14 @@
+{
+  "component": "crypto",
+  "case": "pkcs12-read/of-nothing",
+  "input": {
+    "bundle": "MFUCAQMwEQYJKoZIhvcNAQcBoAQEAjAAMD0wMTANBglghkgBZQMEAgEFAAQg3pjLFjI6Z4E2gnSAlZqXI30PROoRUSdDNcevXH0+SJoECAEBAQEBAQEB",
+    "password": "p"
+  },
+  "expect": {
+    "ok": {
+      "key": null,
+      "certificates": []
+    }
+  }
+}

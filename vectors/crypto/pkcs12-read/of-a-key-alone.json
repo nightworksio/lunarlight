@@ -1,0 +1,14 @@
+{
+  "component": "crypto",
+  "case": "pkcs12-read/of-a-key-alone",
+  "input": {
+    "bundle": "MIIBNQIBAzCB5AYJKoZIhvcNAQcBoIHWBIHTMIHQMIHNBgkqhkiG9w0BBwGggb8EgbwwgbkwgbYGCyqGSIb3DQEMCgECoIGmMIGjMF8GCSqGSIb3DQEFDTBSMDEGCSqGSIb3DQEFDDAkBBBHcj75YSnat5lJhIJuy4ryAgIIADAMBggqhkiG9w0CCQUAMB0GCWCGSAFlAwQBKgQQKSep76HL6ZD7FX/D0T5LsARANVQPYnV2j/ahD2PuyxaswOIAz4+CQzqdGFAMPiI9bFFRptE8ZymbFEi66pSuiFLcWzjId6OlwuJ3CWOdleRgzDBJMDEwDQYJYIZIAWUDBAIBBQAEII8z0qMGaee9IQdOB0ycE5U/wWuu5NqUD9AUGiWSDcqwBBAj25+JRqhZ7DQbca5eFmLmAgIIAA==",
+    "password": "p"
+  },
+  "expect": {
+    "ok": {
+      "key": "MC4CAQAwBQYDK2VwBCIEIJ1hsZ3v/VpguoRK9JLsLMREScVpezJpGXA7rAMcrn9g",
+      "certificates": []
+    }
+  }
+}

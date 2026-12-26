@@ -1,0 +1,23 @@
+{
+  "component": "crypto",
+  "case": "x509/names/in-their-order",
+  "input": {
+    "der": "MIIBTzCCAQGgAwIBAgIBAzAFBgMrZXAwOTELMAkGA1UEBhMCTkwxGzAZBgNVBAoMEkx1bmFybGlnaHQgVmVjdG9yczENMAsGA1UEAwwEbGVhZjAeFw0yNTAxMDEwMDAwMDBaFw0zNTAxMDEwMDAwMDBaMDkxCzAJBgNVBAYTAk5MMRswGQYDVQQKDBJMdW5hcmxpZ2h0IFZlY3RvcnMxDTALBgNVBAMMBGxlYWYwKjAFBgMrZXADIQDPZnnH/Y3r6PJh7FienNl/OfHoXFYIMrVHZRGgz7GvB6MuMCwwKgYDVR0RBCMwIYIJYi5leGFtcGxlgglhLmV4YW1wbGWCCWIuZXhhbXBsZTAFBgMrZXADQQCFPmzLXCzMfyyuU7eATTSPo6s8Ja3D55RNRk2nMRna7NbzXFhutp9eMMrCeaFjbgV8pikqoYpMDbnTyb+ZB48L"
+  },
+  "expect": {
+    "ok": [
+      [
+        "dns",
+        "b.example"
+      ],
+      [
+        "dns",
+        "a.example"
+      ],
+      [
+        "dns",
+        "b.example"
+      ]
+    ]
+  }
+}

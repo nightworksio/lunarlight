@@ -1,0 +1,27 @@
+{
+  "component": "crypto",
+  "case": "x509/issue/es256-signed-over-sha-384",
+  "input": {
+    "authority": "MIIBuzCCAWKgAwIBAgIBBzAKBggqhkjOPQQDAjBEMQswCQYDVQQGEwJOTDEbMBkGA1UECgwSTHVuYXJsaWdodCBWZWN0b3JzMRgwFgYDVQQDDA9WZWN0b3JzIElzc3VpbmcwHhcNMjUwMTAxMDAwMDAwWhcNMzUwMTAxMDAwMDAwWjBEMQswCQYDVQQGEwJOTDEbMBkGA1UECgwSTHVuYXJsaWdodCBWZWN0b3JzMRgwFgYDVQQDDA9WZWN0b3JzIElzc3VpbmcwWTATBgcqhkjOPQIBBggqhkjOPQMBBwNCAAR/zc4ncPbEXUGDy+5v20t7WAczNXvp7xO6z248e9FURcfxRM0bvZt+hyzf7bnuufSzaV1uqQskrYpGIyiFiOWto0UwQzASBgNVHRMBAf8ECDAGAQH/AgEAMA4GA1UdDwEB/wQEAwIBBjAdBgNVHQ4EFgQU3NJEbKmIMMhDxJOmcjZLqXHWdPswCgYIKoZIzj0EAwIDRwAwRAIgdYt1HkI/wdCRBvOD9cW7n9TnzTjCqN70L51Pt5Qz+boCIB82yBPwJKbLahwMUbHJEtnflADtT9ZE8ZqCQsb3/Zdi",
+    "authority_key": {
+      "kty": "EC",
+      "crv": "P-256",
+      "x": "f83OJ3D2xF1Bg8vub9tLe1gHMzV76e8Tus9uPHvRVEU",
+      "y": "x_FEzRu9m36HLN_tue659LNpXW6pCyStikYjKIWI5a0",
+      "d": "jpsQnnGQmL-YBIffH1136cspYG6-0iY7X1fCE9-E9LI"
+    },
+    "key": "MCowBQYDK2VwAyEADrcC3sKjlLilzPGe2S+HD2NDxQtBDRwUi/xjKMrAzHw=",
+    "names": [
+      {
+        "dns": "localhost"
+      }
+    ],
+    "algorithm": "EcdsaP256Sha384"
+  },
+  "expect": {
+    "ok": {
+      "signed": "MIIBYKADAgECAhRimsMlnsh7FMJna5xNSdY54oaOBzAKBggqhkjOPQQDAzBEMQswCQYDVQQGEwJOTDEbMBkGA1UECgwSTHVuYXJsaWdodCBWZWN0b3JzMRgwFgYDVQQDDA9WZWN0b3JzIElzc3VpbmcwIBcNNzAwMTAxMDAwMDAwWhgPOTk5OTEyMzEyMzU5NTlaMBQxEjAQBgNVBAMMCWxvY2FsaG9zdDAqMAUGAytlcAMhAA63At7Co5S4pczxntkvhw9jQ8ULQQ0cFIv8YyjKwMx8o4GMMIGJMAwGA1UdEwEB/wQCMAAwDgYDVR0PAQH/BAQDAgeAMBMGA1UdJQQMMAoGCCsGAQUFBwMBMBQGA1UdEQQNMAuCCWxvY2FsaG9zdDAdBgNVHQ4EFgQUM3MnbU2gLmSCdg0XtsEqwwvL/MswHwYDVR0jBBgwFoAU3NJEbKmIMMhDxJOmcjZLqXHWdPs=",
+      "signature": null
+    }
+  }
+}

@@ -1,0 +1,10 @@
+{
+  "component": "crypto",
+  "case": "x509/names/followed-by-a-byte",
+  "input": {
+    "der": "MIIBOzCB7qADAgECAgEDMAUGAytlcDA5MQswCQYDVQQGEwJOTDEbMBkGA1UECgwSTHVuYXJsaWdodCBWZWN0b3JzMQ0wCwYDVQQDDARsZWFmMB4XDTI1MDEwMTAwMDAwMFoXDTM1MDEwMTAwMDAwMFowOTELMAkGA1UEBhMCTkwxGzAZBgNVBAoMEkx1bmFybGlnaHQgVmVjdG9yczENMAsGA1UEAwwEbGVhZjAqMAUGAytlcAMhAM9mecf9jevo8mHsWJ6c2X858ehcVggytUdlEaDPsa8HoxswGTAXBgNVHREEEDANggtleGFtcGxlLm9yZwAwBQYDK2VwA0EAvJEnaIEjgEXwy4eDyBvo8JKtRerTfO16GFXVbea7rL6qtGSDH6Zi/UGlnxJaH1h61+BWrXbktNSF7AhXRJhEAQ=="
+  },
+  "expect": {
+    "error": "malformed"
+  }
+}

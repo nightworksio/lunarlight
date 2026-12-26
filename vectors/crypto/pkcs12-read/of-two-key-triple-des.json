@@ -1,0 +1,16 @@
+{
+  "component": "crypto",
+  "case": "pkcs12-read/of-two-key-triple-des",
+  "input": {
+    "bundle": "MIIDDgIBAzCCArwGCSqGSIb3DQEHAaCCAq0EggKpMIICpTCCAfcGCSqGSIb3DQEHBqCCAegwggHkAgEAMIIB3QYJKoZIhvcNAQcBMBwGCiqGSIb3DQEMAQQwDgQIX7EDPnyCVrICAggAgIIBsHgOjy2a40Wm0z34cJRgAsMeBfUrZ0crRnlBzwiTiZA5eXtHmvVHkcCAiCfkwEKFW+XXkcc5eCbi0uS+MuHjMSG9XL9Sm7142RcSlkYQ5+GKh1yT1uFWjpNrEVIZ1PxgV8adOMkNA5aSD2XhCZPStimc00dI6UZ0d2fUjvOzvkfSzHHtTDgkiTqnnuFaEGxLi9K5GPgK5ucx6BotOZgTAqEHhazfjjDfHbgLXo2SKOM8H9tb/q2NzD2TwTVllU9ow5ijybaPIUHjzd/aP6JXxVC7j/kix9bXSUdPeXnee0pG89m0UeZIvbrkyevBOjJfH80KWDABoPZ8kQifWFX0jhicFHiGYrc2u1IrEeZ/c99MVcODudv9P4ua/UnrT6f501O1nXvwNQnWKH+LIjuqFYpZIECTwagCWQGn1zxueKkSp71KOE1+CqgEyrEBtpxslEbyjcv79A6kItzTBNCSy9yuhTQaZ+UoGQcqNi+xG3Gkvr76ADketvKBp33GM4neLppcH6/8N8QbOK1NRU0S693qYA/XGcXU3Ab+F4CcIFklixiQA2jRvywQmesnYvMU/TCBpwYJKoZIhvcNAQcBoIGZBIGWMIGTMIGQBgsqhkiG9w0BDAoBAqBaMFgwHAYKKoZIhvcNAQwBAzAOBAj7lzL8czdGkgICCAAEOGzl18UuhYZwxKf4lGrB0ISIwKd/zJDtGH1/gHlkttYz7qaLiBBZYL7tgJibTVB7wDTyJAKTaQiCMSUwIwYJKoZIhvcNAQkVMRYEFAsv4XNBOlzAo96W+WVJGe9dcQ2NMEkwMTANBglghkgBZQMEAgEFAAQgjdojzTebQ3hJ9/+w++VuPZL2V6lwx9Zvzh27FRu64AQEEM0T90j9dxt4APlwX5UC3WYCAggA",
+    "password": "p",
+    "allowed": [
+      "sha1",
+      "triple_des",
+      "rc2"
+    ]
+  },
+  "expect": {
+    "error": "unsupported"
+  }
+}

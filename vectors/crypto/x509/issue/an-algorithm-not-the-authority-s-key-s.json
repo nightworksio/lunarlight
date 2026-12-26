@@ -1,0 +1,24 @@
+{
+  "component": "crypto",
+  "case": "x509/issue/an-algorithm-not-the-authority-s-key-s",
+  "input": {
+    "authority": "MIIBfDCCAS6gAwIBAgIBBzAFBgMrZXAwRDELMAkGA1UEBhMCTkwxGzAZBgNVBAoMEkx1bmFybGlnaHQgVmVjdG9yczEYMBYGA1UEAwwPVmVjdG9ycyBJc3N1aW5nMB4XDTI1MDEwMTAwMDAwMFoXDTM1MDEwMTAwMDAwMFowRDELMAkGA1UEBhMCTkwxGzAZBgNVBAoMEkx1bmFybGlnaHQgVmVjdG9yczEYMBYGA1UEAwwPVmVjdG9ycyBJc3N1aW5nMCowBQYDK2VwAyEA11qYAYKxCrfVS/7TyWQHOg7hcvPapiMlrwIaaPcHURqjRTBDMBIGA1UdEwEB/wQIMAYBAf8CAQAwDgYDVR0PAQH/BAQDAgEGMB0GA1UdDgQWBBQh/jHfoVSiYWJr+FQEb9InG3vtSzAFBgMrZXADQQBjDktSpY/MLhFOlXI1Q0+4VlksMzIPAnwuCv8+QKdjVS1j07T5Ld83Z2p5tVQX0SaTRHn2Jy07tIqWIEz4dmEJ",
+    "authority_key": {
+      "kty": "EC",
+      "crv": "P-256",
+      "x": "f83OJ3D2xF1Bg8vub9tLe1gHMzV76e8Tus9uPHvRVEU",
+      "y": "x_FEzRu9m36HLN_tue659LNpXW6pCyStikYjKIWI5a0",
+      "d": "jpsQnnGQmL-YBIffH1136cspYG6-0iY7X1fCE9-E9LI"
+    },
+    "key": "MCowBQYDK2VwAyEADrcC3sKjlLilzPGe2S+HD2NDxQtBDRwUi/xjKMrAzHw=",
+    "names": [
+      {
+        "dns": "localhost"
+      }
+    ],
+    "algorithm": "EdDSA"
+  },
+  "expect": {
+    "error": "algorithm"
+  }
+}

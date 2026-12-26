@@ -1,0 +1,10 @@
+{
+  "component": "crypto",
+  "case": "x509/names/other-name-without-a-value",
+  "input": {
+    "der": "MIIBMzCB5qADAgECAgEDMAUGAytlcDA5MQswCQYDVQQGEwJOTDEbMBkGA1UECgwSTHVuYXJsaWdodCBWZWN0b3JzMQ0wCwYDVQQDDARsZWFmMB4XDTI1MDEwMTAwMDAwMFoXDTM1MDEwMTAwMDAwMFowOTELMAkGA1UEBhMCTkwxGzAZBgNVBAoMEkx1bmFybGlnaHQgVmVjdG9yczENMAsGA1UEAwwEbGVhZjAqMAUGAytlcAMhAM9mecf9jevo8mHsWJ6c2X858ehcVggytUdlEaDPsa8HoxMwETAPBgNVHREECDAGoAQGAioDMAUGAytlcANBAFjMzARP+K+C1T9qk+yc+N/88aTuZm22DA3BvxxNvfWN4CDxeeeSTPcBX16QyqSpgRZs5KgytZ11YGNmNroRsw0="
+  },
+  "expect": {
+    "error": "unreadable_name"
+  }
+}

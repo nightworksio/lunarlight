@@ -1,0 +1,10 @@
+{
+  "component": "crypto",
+  "case": "x509/names/dns-with-a-nul",
+  "input": {
+    "der": "MIIBRzCB+qADAgECAgEDMAUGAytlcDA5MQswCQYDVQQGEwJOTDEbMBkGA1UECgwSTHVuYXJsaWdodCBWZWN0b3JzMQ0wCwYDVQQDDARsZWFmMB4XDTI1MDEwMTAwMDAwMFoXDTM1MDEwMTAwMDAwMFowOTELMAkGA1UEBhMCTkwxGzAZBgNVBAoMEkx1bmFybGlnaHQgVmVjdG9yczENMAsGA1UEAwwEbGVhZjAqMAUGAytlcAMhAM9mecf9jevo8mHsWJ6c2X858ehcVggytUdlEaDPsa8HoycwJTAjBgNVHREEHDAaghhleGFtcGxlLm9yZwAuZXhhbXBsZS5uZXQwBQYDK2VwA0EAG0tOvSyb5sy8vo1W2gfoVZiuetZbYJ9xuuMqUz6cz2z7/vrXN+m1V95bk9LVme0aviiex+3IW1BHaDK2HJ8iBw=="
+  },
+  "expect": {
+    "error": "unreadable_name"
+  }
+}

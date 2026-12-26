@@ -1,0 +1,15 @@
+{
+  "component": "crypto",
+  "case": "x509/names/marked-critical",
+  "input": {
+    "der": "MIIBPTCB8KADAgECAgEDMAUGAytlcDA5MQswCQYDVQQGEwJOTDEbMBkGA1UECgwSTHVuYXJsaWdodCBWZWN0b3JzMQ0wCwYDVQQDDARsZWFmMB4XDTI1MDEwMTAwMDAwMFoXDTM1MDEwMTAwMDAwMFowOTELMAkGA1UEBhMCTkwxGzAZBgNVBAoMEkx1bmFybGlnaHQgVmVjdG9yczENMAsGA1UEAwwEbGVhZjAqMAUGAytlcAMhAM9mecf9jevo8mHsWJ6c2X858ehcVggytUdlEaDPsa8Hox0wGzAZBgNVHREBAf8EDzANggtleGFtcGxlLm9yZzAFBgMrZXADQQCLUs2UBYKkif2zFMK4SPg8HxRk8GslUx7E+B1uDuWSsCts6+ISgBX7/mXFg9nETLhSUcP6K0qDJ5pIGUMm+QYH"
+  },
+  "expect": {
+    "ok": [
+      [
+        "dns",
+        "example.org"
+      ]
+    ]
+  }
+}

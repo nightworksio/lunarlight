@@ -1,0 +1,10 @@
+{
+  "component": "crypto",
+  "case": "x509/names/directory-name-that-is-none",
+  "input": {
+    "der": "MIIBNDCB56ADAgECAgEDMAUGAytlcDA5MQswCQYDVQQGEwJOTDEbMBkGA1UECgwSTHVuYXJsaWdodCBWZWN0b3JzMQ0wCwYDVQQDDARsZWFmMB4XDTI1MDEwMTAwMDAwMFoXDTM1MDEwMTAwMDAwMFowOTELMAkGA1UEBhMCTkwxGzAZBgNVBAoMEkx1bmFybGlnaHQgVmVjdG9yczENMAsGA1UEAwwEbGVhZjAqMAUGAytlcAMhAM9mecf9jevo8mHsWJ6c2X858ehcVggytUdlEaDPsa8HoxQwEjAQBgNVHREECTAHpAUMA0FubjAFBgMrZXADQQDFju5nZdfNe0NIEC4qS0+SPoxKYW+4Rlxr/taiVfWp8zwQ6PSrC3gFAMmYnGSm3ZGyZsicBbJh6eLwDQmb6WQF"
+  },
+  "expect": {
+    "error": "unreadable_name"
+  }
+}

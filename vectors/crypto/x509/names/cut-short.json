@@ -1,0 +1,10 @@
+{
+  "component": "crypto",
+  "case": "x509/names/cut-short",
+  "input": {
+    "der": "MIIBMDCB46ADAgECAgEDMAUGAytlcDA5MQswCQYDVQQGEwJOTDEbMBkGA1UECgwSTHVuYXJsaWdodCBWZWN0b3JzMQ0wCwYDVQQDDARsZWFmMB4XDTI1MDEwMTAwMDAwMFoXDTM1MDEwMTAwMDAwMFowOTELMAkGA1UEBhMCTkwxGzAZBgNVBAoMEkx1bmFybGlnaHQgVmVjdG9yczENMAsGA1UEAwwEbGVhZjAqMAUGAytlcAMhAM9mecf9jevo8mHsWJ6c2X858ehcVggytUdlEaDPsa8HoxAwDjAMBgNVHREEBTADggVhMAUGAytlcANBABL8ZK2/Z9CM9sMCeeElz41oPywIkeersAa6Nnt0JRewhc6vfTQF5iJmG9RELMBbHBioBNZ5ZZbvrrBfNrmLRwc="
+  },
+  "expect": {
+    "error": "malformed"
+  }
+}

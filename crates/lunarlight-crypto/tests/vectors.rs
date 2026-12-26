@@ -236,7 +236,17 @@
 //!   the first rule the chain breaks, in the order `empty`, `too_long`,
 //!   `critical_extension`, `out_of_date`, then, link by link from the key's
 //!   own up, `unlinked`, `not_an_authority`, `path_too_long`,
-//!   `unaccepted_algorithm` and `unsigned`, and last `no_root`.
+//!   `unaccepted_algorithm` and `unsigned`, then `no_root`, and last, each
+//!   authority's name constraints asked of what is below it, the lowest
+//!   first, `unreadable_constraints`, `uncompared_name` and
+//!   `outside_constraints`.
+//! - `x509/names/…`: `input` is `{ "der" }`, one certificate. `expect` is
+//!   `{ "ok": [[kind, value], …] }`, its subject alternative names in their
+//!   order: `email`, `dns`, `uri` and `registered` with their text,
+//!   `address` with its bytes in hex, `directory` with its attributes as
+//!   `x509/read/` writes a name, `other` with `[type, value in hex]`, and
+//!   `x400` and `edi_party` with their content in hex. The errors are
+//!   `malformed`, `too_large` past 1024 and `unreadable_name`.
 //! - `x509/make/…`: `input` is `{ "key", "names" }`: a private key as a
 //!   JWK, and the names the certificate is made out to, in order, each `{
 //!   "dns" }`, a host's name, or `{ "address" }`, an address's four or
@@ -252,6 +262,14 @@
 //!   its signed part and no other message. The errors are `name`,
 //!   `no_name`, `common_name`, `dates` and `algorithm`, asked in that
 //!   order.
+//! - `x509/issue/…`: `input` is that of `x509/make/` with `authority`, the
+//!   certificate of the authority that issues it, in base64,
+//!   `authority_key`, its private key as a JWK, and `key` the
+//!   `SubjectPublicKeyInfo` certified, in base64. `expect` is that of
+//!   `x509/make/`, and the certificate alone is a chain to the authority.
+//!   After the errors of what is asked for come `not_an_authority`,
+//!   `unreadable_constraints`, `algorithm`, `unpaired` and
+//!   `outside_constraints`.
 //! - `pkcs12/…`: `input` is `{ "certificate", "key", "password", "drawn"
 //!   }`: a certificate's DER and a private key's PKCS#8 in base64, the
 //!   password, and the eighty bytes the bundle draws, in hex; and `name`
@@ -259,6 +277,13 @@
 //!   are derived with other than 10,000. `expect` is `{ "ok": "<the
 //!   bundle's DER in base64>" }`, or the error `iterations`, `name`,
 //!   `unpaired`, or the error of the ports, asked in that order.
+//! - `pkcs12-read/…`: `input` is `{ "bundle", "password" }`, a bundle's DER
+//!   in base64, with `allowed`, the old algorithms it may be under by name
+//!   (`sha1`, `triple_des`, `rc2`), and `iterations`, the most it may take
+//!   in all where that is not 1,000,000. `expect` is `{ "ok": { "key",
+//!   "certificates" } }`, the key's PKCS#8 in base64 or null, and each
+//!   certificate's DER, the key's own first; or the error of the first
+//!   thing that refuses it, as `UnbundleError` names each.
 //! - `drawn/…`: `input` is `{ "kind", "drawn" }`: the kind of key, by its
 //!   name, and in hex the bytes the implementation draws, 32 for an
 //!   Ed25519 key's seed, and the curve's length for a scalar on P-256 or
@@ -428,15 +453,19 @@
 //! roots of one name, the one that signed the chain anchors it. Each that
 //! is refused, OpenSSL refuses too, but where it is refused by a rule
 //! OpenSSL does not keep: RSA over SHA-1, RSASSA-PSS and an RSA key shorter
-//! than 2048 bits, which sign nothing here; a name constraint, which no one
-//! here holds a certificate to; a key's certificate that is a root alone;
-//! and the algorithms the caller accepts. The certificates of `x509/make/`
+//! than 2048 bits, which sign nothing here; a key's certificate that is a
+//! root alone; the algorithms the caller accepts; and of name constraints,
+//! ones RFC 5280 has no authority write, a wildcard over an excluded host
+//! and a name two readers take two ways, which OpenSSL lets through. The
+//! certificates of `x509/make/` and `x509/issue/`
 //! were written byte by byte by Python from the rules above, and signed by
 //! OpenSSL with RFC 7515's A.2 and A.3 keys and RFC 8037's, ECDSA with RFC
 //! 6979's nonces; `openssl verify` takes each as its own root, but where
 //! its dates do not hold. The bundles of `pkcs12/` were written by Python
 //! from RFC 7292 and RFC 8018, with OpenSSL's AES-256-CBC, and each is read
-//! back whole by `openssl pkcs12`. The keys of `drawn/` are RFC 8032's
+//! back whole by `openssl pkcs12`, as is each of `pkcs12-read/` that reads:
+//! those named after OpenSSL and those of its choices it wrote itself, and
+//! the others were laid out by Python around what its `enc` encrypted. The keys of `drawn/` are RFC 8032's
 //! first seed, RFC 6979's keys of appendices A.2.5 and A.2.6, and the
 //! least and the greatest scalar of each curve, each written, with its
 //! point and its public half, by `openssl pkey` from the scalar or the seed
@@ -895,7 +924,12 @@ mod runner {
         ("x509/make/", |_, input, expected| {
             x509::make(input, expected)
         }),
+        ("x509/names/", |_, input, _| x509::names(input)),
+        ("x509/issue/", |_, input, expected| {
+            x509::issue(input, expected)
+        }),
         ("pkcs12/", |_, input, _| x509::pkcs12(input)),
+        ("pkcs12-read/", |_, input, _| x509::unbundled(input)),
         ("drawn/", |_, input, _| drawn(input)),
         ("x5c/", |_, input, _| x509::x5c(input)),
         ("vapid/key/", |_, input, _| vapid::vapid_key(input)),

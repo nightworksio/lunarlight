@@ -1,0 +1,22 @@
+{
+  "component": "crypto",
+  "case": "x509/issue/constraints-that-cannot-be-read",
+  "input": {
+    "authority": "MIIBijCCATygAwIBAgIBBzAFBgMrZXAwRDELMAkGA1UEBhMCTkwxGzAZBgNVBAoMEkx1bmFybGlnaHQgVmVjdG9yczEYMBYGA1UEAwwPVmVjdG9ycyBJc3N1aW5nMB4XDTI1MDEwMTAwMDAwMFoXDTM1MDEwMTAwMDAwMFowRDELMAkGA1UEBhMCTkwxGzAZBgNVBAoMEkx1bmFybGlnaHQgVmVjdG9yczEYMBYGA1UEAwwPVmVjdG9ycyBJc3N1aW5nMCowBQYDK2VwAyEA11qYAYKxCrfVS/7TyWQHOg7hcvPapiMlrwIaaPcHURqjUzBRMBIGA1UdEwEB/wQIMAYBAf8CAQAwDgYDVR0PAQH/BAQDAgEGMB0GA1UdDgQWBBQh/jHfoVSiYWJr+FQEb9InG3vtSzAMBgNVHR4BAf8EAjAAMAUGAytlcANBAHeaVZASW8KGEcsk0LJDXmHb8IoR9aZ85cG4nzRE8muWfAX6eckwsN+l1qDtAtl8669t8v54OSUZ4Q4UqImiGgE=",
+    "authority_key": {
+      "kty": "OKP",
+      "crv": "Ed25519",
+      "d": "nWGxne_9WmC6hEr0kuwsxERJxWl7MmkZcDusAxyuf2A",
+      "x": "11qYAYKxCrfVS_7TyWQHOg7hcvPapiMlrwIaaPcHURo"
+    },
+    "key": "MCowBQYDK2VwAyEADrcC3sKjlLilzPGe2S+HD2NDxQtBDRwUi/xjKMrAzHw=",
+    "names": [
+      {
+        "dns": "localhost"
+      }
+    ]
+  },
+  "expect": {
+    "error": "unreadable_constraints"
+  }
+}

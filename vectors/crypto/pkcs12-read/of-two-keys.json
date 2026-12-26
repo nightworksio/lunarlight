@@ -1,0 +1,11 @@
+{
+  "component": "crypto",
+  "case": "pkcs12-read/of-two-keys",
+  "input": {
+    "bundle": "MIHyAgEDMIGtBgkqhkiG9w0BBwGggZ8EgZwwgZkwgZYGCSqGSIb3DQEHAaCBiASBhTCBgjA/BgsqhkiG9w0BDAoBAaAwMC4CAQAwBQYDK2VwBCIEIJ1hsZ3v/VpguoRK9JLsLMREScVpezJpGXA7rAMcrn9gMD8GCyqGSIb3DQEMCgEBoDAwLgIBADAFBgMrZXAEIgQgnWGxne/9WmC6hEr0kuwsxERJxWl7MmkZcDusAxyuf2AwPTAxMA0GCWCGSAFlAwQCAQUABCD/CW49MmOI0KIYXmE8h84+iRgrAiMya4i3gtoo9e1CdwQIAQEBAQEBAQE=",
+    "password": "p"
+  },
+  "expect": {
+    "error": "several_keys"
+  }
+}

@@ -1,0 +1,14 @@
+{
+  "component": "crypto",
+  "case": "pkcs12-read/of-a-bag-with-attributes",
+  "input": {
+    "bundle": "MIG9AgEDMHkGCSqGSIb3DQEHAaBsBGowaDBmBgkqhkiG9w0BBwGgWQRXMFUwUwYLKoZIhvcNAQwKAQGgMDAuAgEAMAUGAytlcAQiBCCdYbGd7/1aYLqESvSS7CzEREnFaXsyaRlwO6wDHK5/YDESMBAGCSqGSIb3DQEJFTEDBAEBMD0wMTANBglghkgBZQMEAgEFAAQgYaURm00tNfzABzWEY0XebHK9E6zkvaVSPqJJBFl/MmoECAEBAQEBAQEB",
+    "password": "p"
+  },
+  "expect": {
+    "ok": {
+      "key": "MC4CAQAwBQYDK2VwBCIEIJ1hsZ3v/VpguoRK9JLsLMREScVpezJpGXA7rAMcrn9g",
+      "certificates": []
+    }
+  }
+}

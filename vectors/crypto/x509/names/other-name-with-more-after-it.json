@@ -1,0 +1,10 @@
+{
+  "component": "crypto",
+  "case": "x509/names/other-name-with-more-after-it",
+  "input": {
+    "der": "MIIBOTCB7KADAgECAgEDMAUGAytlcDA5MQswCQYDVQQGEwJOTDEbMBkGA1UECgwSTHVuYXJsaWdodCBWZWN0b3JzMQ0wCwYDVQQDDARsZWFmMB4XDTI1MDEwMTAwMDAwMFoXDTM1MDEwMTAwMDAwMFowOTELMAkGA1UEBhMCTkwxGzAZBgNVBAoMEkx1bmFybGlnaHQgVmVjdG9yczENMAsGA1UEAwwEbGVhZjAqMAUGAytlcAMhAM9mecf9jevo8mHsWJ6c2X858ehcVggytUdlEaDPsa8HoxkwFzAVBgNVHREEDjAMoAoGAioDoAIFAAUAMAUGAytlcANBAG2+8MPGDLbiYOQ7zvHhqBUWQ+uNftLxKNL02iLarGggchSOFjswx/ZkOanRYbPBE6aDH/0nqW6LY5V86IGwgAQ="
+  },
+  "expect": {
+    "error": "unreadable_name"
+  }
+}

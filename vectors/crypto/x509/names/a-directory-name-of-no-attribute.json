@@ -1,0 +1,15 @@
+{
+  "component": "crypto",
+  "case": "x509/names/a-directory-name-of-no-attribute",
+  "input": {
+    "der": "MIIBMTCB5KADAgECAgEDMAUGAytlcDA5MQswCQYDVQQGEwJOTDEbMBkGA1UECgwSTHVuYXJsaWdodCBWZWN0b3JzMQ0wCwYDVQQDDARsZWFmMB4XDTI1MDEwMTAwMDAwMFoXDTM1MDEwMTAwMDAwMFowOTELMAkGA1UEBhMCTkwxGzAZBgNVBAoMEkx1bmFybGlnaHQgVmVjdG9yczENMAsGA1UEAwwEbGVhZjAqMAUGAytlcAMhAM9mecf9jevo8mHsWJ6c2X858ehcVggytUdlEaDPsa8HoxEwDzANBgNVHREEBjAEpAIwADAFBgMrZXADQQD2SlI4y3FwQRJ1ybBVpuXZydlAFkWA53AO2aOI/kmYCzDw1SsIuwt2FzOOjtfAqKnUP1Qd5tuCqcB/UPBhj3gC"
+  },
+  "expect": {
+    "ok": [
+      [
+        "directory",
+        []
+      ]
+    ]
+  }
+}

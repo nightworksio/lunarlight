@@ -1,0 +1,11 @@
+{
+  "component": "crypto",
+  "case": "pkcs12-read/of-a-bag-with-more-after-it",
+  "input": {
+    "bundle": "MIGrAgEDMGcGCSqGSIb3DQEHAaBaBFgwVjBUBgkqhkiG9w0BBwGgRwRFMEMwQQYLKoZIhvcNAQwKAQGgMDAuAgEAMAUGAytlcAQiBCCdYbGd7/1aYLqESvSS7CzEREnFaXsyaRlwO6wDHK5/YAUAMD0wMTANBglghkgBZQMEAgEFAAQgDvDFECmFCwFADNTCh/s1s5h+VaG7XjI9xiOsPl01sbkECAEBAQEBAQEB",
+    "password": "p"
+  },
+  "expect": {
+    "error": "malformed"
+  }
+}
