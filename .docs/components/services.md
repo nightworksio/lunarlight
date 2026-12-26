@@ -127,6 +127,12 @@ for _ in 0..2 {
 http.finish().expect("one request was sent");
 ```
 
+Keycloak, Microsoft Entra ID, Auth0 and Okta do not write their tokens by RFC
+9068 by default. An API names such a server with its `TokenForm`
+(`AccessTokens::with_form`), for that server alone, and `vendors` has the form
+of each. A form says what tells an access token from an ID token there, and
+one that cannot is refused.
+
 Each answers an `AccessToken`, whose `granted` asks for the scopes a route
 needs, or a `Refused`. `BearerChallenge` writes the refusal into
 `WWW-Authenticate`, and `ProtectedResource` the document that tells a client

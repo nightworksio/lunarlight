@@ -124,7 +124,10 @@ write. What is missing is refused as the application starts.
       access tokens of an issuer it names: JWTs by RFC 9068, or opaque ones
       asked after by RFC 7662. It names its issuers by RFC 9728.
       In the tree: `oauth`'s `AccessTokens`, `Introspector`,
-      `ProtectedResource` and `BearerChallenge`, in Rust and TypeScript.
+      `ProtectedResource` and `BearerChallenge`, in Rust and TypeScript. An
+      issuer that does not write its tokens by RFC 9068 is named with its
+      `TokenForm`; `vendors` has those of Keycloak, Microsoft Entra ID, Auth0
+      and Okta, none of which takes an ID token.
       Left, for the crate that joins sign-in to Moth: a route takes an
       `AccessToken` as an argument and names its scopes, a refusal is answered
       with the challenge, and the application serves its metadata at its

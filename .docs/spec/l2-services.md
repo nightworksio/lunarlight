@@ -111,11 +111,24 @@ one that speaks to GitHub, GitLab and Forgejo in
   and the algorithms; none of a shared secret is taken. What a token says of
   its issuer only picks among those named, and a key it carries or links to is
   never read.
-- A token is asked its form, its `typ` (`at+jwt`, or `application/at+jwt`), its
-  algorithm, its claims, its issuer, its audience and its times, a minute
+- A token is asked its form, its algorithm, its issuer, its `typ` (`at+jwt`, or
+  `application/at+jwt`), its claims, its audience and its times, a minute
   either side by default, and then its signature. The claims are one JSON
   object, each once, with every one RFC 9068 requires. So keys are asked for a
   token that could pass alone, and an ID token never passes for one.
+- `TokenForm` is how one named issuer writes its tokens where it does not write
+  them as RFC 9068 does, which stays the default for every other
+  (`AccessTokens::with_form`, `of_form`). It says where the client, the id, the
+  scopes and the roles are. It changes nothing of the audience, the times, the
+  algorithm or the signature.
+- A form whose `typ` is `JWT` or absent says what tells an access token from an
+  ID token: a claim no ID token of the issuer makes, a claim's text, or an
+  audience that is not the token's own client. One that says nothing, or names a
+  claim an ID token may make, is refused as `bad_setting`. A token with a
+  `nonce`, an `at_hash` or a `c_hash` is an ID token to any of them.
+- An issuer with a `{` or a `}` beside a form is a template, the issuer of no
+  token, and is refused. A form may be of one issuer alone, and may name an
+  audience whose tokens others cannot check. `vectors/oauth/access/form/`.
 - `Introspector` asks an issuer after an opaque token (RFC 7662), as a
   `Client`, its answer read within 64 KiB. Where the API names the issuer or an
   audience, `active` alone is refused. An answer that says another `token_type`
@@ -148,6 +161,13 @@ one that speaks to GitHub, GitLab and Forgejo in
   for a tenant checked before it is written into a path, with the issuer a
   tenant named by its id is read for, under the cloud's own issuer host;
   Google; and the forges.
+- `vendors` also has a `token_form` for Keycloak, Microsoft, Auth0 and Okta,
+  each cited from the vendor's own documentation. Keycloak's access token is told
+  by its claim `typ` of `Bearer`, Microsoft's by `azpacr` or `scp`, Auth0's by an
+  audience that is not its client, and Okta's by `cid`.
+- Microsoft's form is of one tenant, named by its id in a `Cloud`, and never
+  takes a token for Microsoft Graph. Okta's is of a custom authorization server,
+  and never of an organization's own. `vectors/oauth/vendors/access/`.
 - `vendors::forge::Instance` is GitHub, GitLab or Forgejo on its public host
   or at a base of one's own, and names its authorization and token endpoints
   and its issuer. A base is held as `http`'s `Base` holds one, to `https`
