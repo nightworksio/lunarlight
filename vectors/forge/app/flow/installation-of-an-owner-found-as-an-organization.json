@@ -30,6 +30,7 @@
           "login": "octocat",
           "bot": false
         },
+        "enterprise": null,
         "target": "Organization",
         "selection": "selected",
         "permissions": {

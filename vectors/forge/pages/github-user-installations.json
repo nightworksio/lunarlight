@@ -25,6 +25,7 @@
             "login": "acme",
             "bot": false
           },
+          "enterprise": null,
           "target": "Organization",
           "selection": "all",
           "permissions": {
