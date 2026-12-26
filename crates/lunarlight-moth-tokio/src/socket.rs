@@ -314,4 +314,4 @@ impl<S: AsyncRead + AsyncWrite + Unpin + Send> WebSocket for Lent<S> {
 }
 
 #[cfg(test)]
-mod tests;
+pub(crate) mod tests;

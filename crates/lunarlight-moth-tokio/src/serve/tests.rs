@@ -1,13 +1,15 @@
 use std::collections::VecDeque;
 use std::sync::Arc;
 
-use lunarlight_moth::{After, App};
+use lunarlight_moth::{After, App, Held, Upgrade};
 use lunarlight_port::Boxed;
+use lunarlight_socket::{Received, WebSocket as _};
 use tokio::io::{AsyncReadExt as _, AsyncWriteExt as _, DuplexStream, duplex};
 use tokio::sync::{mpsc, oneshot};
 
 use super::*;
 use crate::connections::Connections;
+use crate::socket::tests::HANDSHAKE;
 use lunarlight_moth::Line;
 
 /// A listener that hands over what a test gave it, in order, and then
@@ -80,41 +82,50 @@ fn within(grace: Duration) -> Terms {
     }
 }
 
+/// Every line `said` holds by now.
+fn lines(said: &mut mpsc::UnboundedReceiver<String>) -> Vec<String> {
+    std::iter::from_fn(|| said.try_recv().ok()).collect()
+}
+
+/// Serves `app` on what `listener` hands over, under `terms`, while
+/// `client` asks it, and stops once the client is done: what the client
+/// answered, and what the host said.
+async fn asked<K: Hold, T>(
+    app: App<(), K>,
+    listener: Given,
+    terms: Terms,
+    client: impl Future<Output = T>,
+) -> (T, Vec<String>) {
+    let (notes, mut said) = sent();
+    let (stop, stopped) = oneshot::channel::<()>();
+    let stop_told = async {
+        stopped.await.ok();
+    };
+    let serving = serve(Arc::new(app), listener, stop_told, idle(), terms, &notes);
+    let asking = async {
+        let answered = client.await;
+        stop.send(()).ok();
+        answered
+    };
+    let ((), answered) = tokio::join!(serving, asking);
+    (answered, lines(&mut said))
+}
+
 /// How long a client of a listener that first fails by each of `errors`
 /// waits for its answer, and what the host said meanwhile.
 async fn answered_after(errors: Vec<io::Error>) -> (Duration, Vec<String>) {
     let (client, server) = connected(HELLO).await;
     let failing = errors.into_iter().map(Err);
     let listener = Given(failing.chain([Ok(server)]).collect());
-    let (notes, mut said) = sent();
-    let (stop, stopped) = oneshot::channel::<()>();
-    let stop_told = async {
-        stopped.await.ok();
-    };
-    let terms = within(SECOND);
-    let serving = serve(
-        Arc::new(hello()),
-        listener,
-        stop_told,
-        idle(),
-        terms,
-        &notes,
-    );
     let asking = async {
         let began = tokio::time::Instant::now();
         let answered = answer(client).await;
-        let waited = began.elapsed();
-        stop.send(()).ok();
-        (answered, waited)
+        (answered, began.elapsed())
     };
-    let ((), (answered, waited)) = tokio::join!(serving, asking);
+    let ((answered, waited), said) = asked(hello(), listener, within(SECOND), asking).await;
     assert!(answered.starts_with("HTTP/1.1 200 OK\r\n"), "{answered}");
     assert!(answered.ends_with("\r\n\r\nhello"), "{answered}");
-    let mut lines = Vec::new();
-    while let Ok(line) = said.try_recv() {
-        lines.push(line);
-    }
-    (waited, lines)
+    (waited, said)
 }
 
 #[tokio::test(start_paused = true)]
@@ -402,42 +413,10 @@ async fn work_after_the_answers_that_panics_is_noted_and_the_process_goes_on() {
     )
     .await;
     assert_eq!(telling.try_recv(), Ok(Then::Stops));
-    let mut lines = Vec::new();
-    while let Ok(line) = said.try_recv() {
-        lines.push(line);
-    }
+    let lines = lines(&mut said);
     let panicked = "error the work after the answers stopped with a panic";
     assert_eq!(lines.iter().filter(|line| *line == panicked).count(), 3);
     assert!(lines.contains(&"info stopped".to_owned()));
-}
-
-#[test]
-fn a_request_with_no_host_is_given_the_host_and_the_port_it_was_sent_to() {
-    let host = |uri: &str, sent: Option<&str>| {
-        let mut request = Request::get(uri);
-        if let Some(sent) = sent {
-            request = request.header(HOST, sent);
-        }
-        let mut request = request.body(()).unwrap();
-        hosted(&mut request);
-        request
-            .headers()
-            .get(HOST)
-            .map(|host| host.to_str().unwrap().to_owned())
-    };
-    assert_eq!(
-        host("http://notes.example/a", None).as_deref(),
-        Some("notes.example")
-    );
-    assert_eq!(
-        host("https://user:pass@[::1]:8443/a", None).as_deref(),
-        Some("[::1]:8443")
-    );
-    assert_eq!(
-        host("http://notes.example/a", Some("other.example")).as_deref(),
-        Some("other.example")
-    );
-    assert_eq!(host("/a", None), None);
 }
 
 /// Work after the answers that is never done as the process stops, and
@@ -466,10 +445,7 @@ async fn work_after_the_answers_still_under_way_as_the_process_ends_is_cut() {
     )
     .await;
     assert_eq!(began.elapsed(), LAST);
-    let mut lines = Vec::new();
-    while let Ok(line) = said.try_recv() {
-        lines.push(line);
-    }
+    let lines = lines(&mut said);
     assert_eq!(
         lines,
         [
@@ -477,4 +453,34 @@ async fn work_after_the_answers_still_under_way_as_the_process_ends_is_cut() {
             "warning the work after the answers was cut after 5000 ms"
         ]
     );
+}
+
+/// An application whose `/socket` is held until its client closes it.
+fn socketed() -> App<(), Held> {
+    App::new(())
+        .socket("/socket", |upgrade: Upgrade| async move {
+            upgrade.on(|mut socket| async move {
+                while let Ok(Received::Text(_)) = socket.receive().await {}
+            })
+        })
+        .unwrap()
+}
+
+#[tokio::test(start_paused = true)]
+async fn a_client_that_leaves_before_its_socket_opens_leaves_nothing_behind() {
+    // A connection that holds less than the head of the `101`, so the
+    // server is still writing it as the client leaves.
+    let (mut client, server) = duplex(64);
+    let listener = Given(VecDeque::from([Ok(server)]));
+    let leaving = async move {
+        client.write_all(HANDSHAKE).await.unwrap();
+        client.read_u8().await.unwrap();
+    };
+    let ((), said) = asked(socketed(), listener, within(SECOND), leaving).await;
+    let unopened = "debug a WebSocket was not handed its connection: ";
+    assert!(
+        said.iter().any(|line| line.starts_with(unopened)),
+        "{said:?}"
+    );
+    assert_eq!(said.last().unwrap(), "info stopped", "{said:?}");
 }

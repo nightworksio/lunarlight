@@ -1,9 +1,7 @@
-//! The connections a native process accepts, each served by `hyper` in
-//! HTTP/1.1 or HTTP/2, a connection upgraded to a WebSocket carried on
-//! past its answer, and its stop: no connection accepted after it, and the
-//! work under way given its grace.
+//! The connections a native process accepts, the work it does beside
+//! them, and its stop: no connection accepted after it, and the work under
+//! way given its grace.
 
-use std::convert::Infallible;
 use std::future::Future;
 use std::io;
 use std::net::IpAddr;
@@ -11,20 +9,14 @@ use std::pin::pin;
 use std::sync::Arc;
 use std::time::Duration;
 
-use http::header::HOST;
-use http::{HeaderValue, Request};
-use hyper::body::Incoming;
-use hyper::service::service_fn;
-use hyper_util::rt::{TokioExecutor, TokioIo};
-use hyper_util::server::conn::auto::Builder;
-use lunarlight_moth::{App, Hold, Level, Peer, Then};
+use lunarlight_moth::{App, Hold, Level, Then};
 use lunarlight_port::{Raced, first};
 use tokio::io::{AsyncRead, AsyncWrite};
 use tokio::net::{TcpListener, TcpStream};
 use tokio::sync::watch;
 use tokio::task::JoinSet;
 
-use crate::body::{Carrying, respond};
+use crate::connection::Serving;
 use crate::connections::Terms;
 use crate::notes::{Notes, Seldom};
 use crate::task::{isolated, stopped};
@@ -68,12 +60,10 @@ pub(crate) struct Background {
     pub(crate) stopping: watch::Sender<bool>,
 }
 
-/// Serves `app` on each connection `listener` accepts until `stop` is
-/// done, each request with the [`Peer`] that connected beside it, for the
-/// application's rate limits and its handlers, and with a `Host`, as
-/// [`hosted`] says; then accepts no other, asks each connection and
-/// `background` to stop, and gives them the grace of `terms` to finish
-/// before they are cut.
+/// Serves `app` on each connection `listener` accepts, as
+/// [`Serving::carry`] says, until `stop` is done; then accepts no other,
+/// asks each connection and `background` to stop, and gives them the grace
+/// of `terms` to finish before they are cut.
 ///
 /// A connection that is asked to stop answers the requests under way and
 /// no other: an idle one closes at once, one in HTTP/1.1 closes after its
@@ -101,7 +91,11 @@ pub(crate) async fn serve<C, K, L>(
         connections: held,
         grace,
     } = terms;
-    let builder = builder();
+    let serving = Arc::new(Serving::new(
+        Arc::clone(&app),
+        background.stopping.subscribe(),
+        notes.clone(),
+    ));
     let unaccepted = Seldom::default();
     let mut connections = JoinSet::new();
     let mut after = JoinSet::new();
@@ -116,45 +110,7 @@ pub(crate) async fn serve<C, K, L>(
         match accepted {
             Raced::One(()) => break,
             Raced::Other(Ok((stream, client))) => {
-                let app = Arc::clone(&app);
-                let peer = client.map(Peer::new);
-                let told = background.stopping.subscribe();
-                let carrying = Carrying::new(told.clone(), notes.clone());
-                let carried = carrying.clone();
-                let service = service_fn(move |mut request: Request<Incoming>| {
-                    let (app, carrying) = (Arc::clone(&app), carrying.clone());
-                    if let Some(peer) = peer {
-                        request.extensions_mut().insert(peer);
-                    }
-                    hosted(&mut request);
-                    async move { Ok::<_, Infallible>(respond(&app, request, &carrying).await) }
-                });
-                let connection = builder
-                    .serve_connection_with_upgrades(TokioIo::new(stream), service)
-                    .into_owned();
-                let notes = notes.clone();
-                connections.spawn(async move {
-                    let mut connection = pin!(connection);
-                    let ended = match first(connection.as_mut(), stopped(told)).await {
-                        Raced::One(ended) => ended,
-                        Raced::Other(()) => {
-                            connection.as_mut().graceful_shutdown();
-                            connection.await
-                        }
-                    };
-                    if let Err(error) = ended {
-                        notes.write(
-                            Level::Debug,
-                            &format!("a connection ended in an error: {error}"),
-                        );
-                    }
-                    // A connection upgraded to a WebSocket is handed back
-                    // once its `101` is sent, and served on here, so that
-                    // the process's stop waits for it as for any other.
-                    if let Some(socket) = carried.socket() {
-                        socket.await;
-                    }
-                });
+                connections.spawn(Arc::clone(&serving).carry(stream, client));
             }
             Raced::Other(Err(error)) => {
                 if let Some(count) = unaccepted.due() {
@@ -272,16 +228,6 @@ async fn answered<C: Send + Sync + 'static, K: Hold>(
     }
 }
 
-/// What serves a connection: HTTP/1.1 or HTTP/2, as the connection's first
-/// bytes say, each on tokio's timer, so that a client that never finishes
-/// its request's head is let go of after `hyper`'s thirty seconds.
-fn builder() -> Builder<TokioExecutor> {
-    let mut builder = Builder::new(TokioExecutor::new());
-    builder.http1().timer(hyper_util::rt::TokioTimer::new());
-    builder.http2().timer(hyper_util::rt::TokioTimer::new());
-    builder
-}
-
 /// Done once the process is told to stop: by `SIGTERM`, as a container's
 /// orchestrator tells it, or `SIGINT`, as ctrl-c does.
 ///
@@ -313,30 +259,6 @@ pub(crate) fn signalled() -> io::Result<impl Future<Output = ()> + Send> {
     Ok(async {
         tokio::signal::ctrl_c().await.ok();
     })
-}
-
-/// Gives `request` a `Host` of the host and the port it was sent to,
-/// where it has none. A request in HTTP/2 names them in its `:authority`,
-/// which `hyper` puts in its URI and in no `Host`, and the application's
-/// guard of where a request was sent and its routes read `Host`, as every
-/// request in HTTP/1.1 carries one. A login the authority names is left
-/// out, as no `Host` carries one. A `Host` that names another than the
-/// authority is left as it is, for the application's guard of where a
-/// request was sent to refuse.
-fn hosted<B>(request: &mut Request<B>) {
-    if request.headers().contains_key(HOST) {
-        return;
-    }
-    let Some(authority) = request.uri().authority() else {
-        return;
-    };
-    let host = match authority.port() {
-        Some(port) => format!("{}:{port}", authority.host()),
-        None => authority.host().to_owned(),
-    };
-    if let Ok(value) = HeaderValue::from_str(&host) {
-        request.headers_mut().insert(HOST, value);
-    }
 }
 
 #[cfg(test)]
