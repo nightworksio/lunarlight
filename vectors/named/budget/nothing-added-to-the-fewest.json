@@ -1,0 +1,17 @@
+{
+  "component": "named",
+  "case": "budget/nothing-added-to-the-fewest",
+  "input": {
+    "name": "abcdefgh",
+    "budget": {
+      "fewest": 2,
+      "letters_per_edit": 0,
+      "adds": true
+    }
+  },
+  "expect": {
+    "ok": {
+      "edits": 2
+    }
+  }
+}

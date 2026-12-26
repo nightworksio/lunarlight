@@ -1,0 +1,21 @@
+{
+  "component": "named",
+  "case": "nearest/within-a-budget-that-adds",
+  "input": {
+    "name": "abcd",
+    "known": [
+      "wxyz",
+      "axyz"
+    ],
+    "budget": {
+      "fewest": 2,
+      "letters_per_edit": 4,
+      "adds": true
+    }
+  },
+  "expect": {
+    "ok": {
+      "nearest": "axyz"
+    }
+  }
+}
