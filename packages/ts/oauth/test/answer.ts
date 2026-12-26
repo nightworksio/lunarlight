@@ -4,6 +4,7 @@
 
 import { StoppedClock } from '@nightworksio/lunarlight-clock';
 import { Limits, fromJws } from '@nightworksio/lunarlight-crypto';
+import { verify } from '@nightworksio/lunarlight-crypto-rustcrypto';
 import { type HttpRequest, exposedBody, misdirected } from '@nightworksio/lunarlight-http';
 import { Secret } from '@nightworksio/lunarlight-secret';
 import { wholeSeconds } from '@nightworksio/lunarlight-units';
@@ -19,8 +20,11 @@ import {
 } from '../../tools/vectors.ts';
 import type { Vector } from '../../tools/vectors.ts';
 import {
+    type AccessToken,
+    AccessTokens,
     Assertion,
     Authorization,
+    type BearerFault,
     Client,
     Device,
     DeviceAuthorization,
@@ -31,17 +35,22 @@ import {
     Grant,
     Held,
     INTERVAL,
+    Introspector,
     JwkSigner,
     LISTS,
     Metadata,
     Polling,
     type Preview,
+    ProtectedResource,
     ProviderKeys,
+    Refused,
     Revocation,
     State,
     Token,
     Verifier,
     WellKnown,
+    bearerChallenge,
+    bearerStatus,
     callback,
 } from '../src/index.ts';
 import { forge, google, microsoft } from '../src/vendors.ts';
@@ -80,6 +89,12 @@ const KINDS: readonly (readonly [string, (input: Fields) => unknown])[] = [
     ['revocation/read/', revocationRead],
     ['discovery/url/', discoveryUrl],
     ['discovery/read/', discoveryRead],
+    ['access/', access],
+    ['introspection/request/', introspectionRequest],
+    ['introspection/check/', introspectionCheck],
+    ['resource/write/', resourceWrite],
+    ['resource/read/', resourceRead],
+    ['challenge/', challenge],
     ['vendors/microsoft/endpoints/', endpoints],
     ['vendors/microsoft/tenant/', tenant],
     ['vendors/microsoft/scope/', scope],
@@ -676,6 +691,177 @@ function discoveryRead(input: Fields): unknown {
         pkce: metadata.pkce(),
         iss_parameter: metadata.issParameter,
     };
+}
+
+/** The texts of the list `name` of `input`, where it has one. */
+function listed(input: Fields, name: string): string[] | undefined {
+    return input[name] === undefined ? undefined : list(input[name]).map(text);
+}
+
+/** The number `name` of `input`, as an option of that name, where it has one. */
+function counted(input: Fields, name: string): object {
+    return input[name] === undefined ? {} : { [name]: Number(input[name]) };
+}
+
+/** What is sent with, for a step that is given its own `answer`, and whether it was asked. */
+class Service {
+    asked = false;
+    readonly #answer: unknown;
+
+    constructor(answer: unknown) {
+        this.#answer = answer ?? null;
+    }
+
+    readonly send = () => {
+        this.asked = true;
+        if (this.#answer === null) {
+            throw new Error('nothing answered');
+        }
+        return response(fields(this.#answer, ['status', 'headers', 'body']));
+    };
+}
+
+/** What came of a token `check` checks through `service`, as a vector writes it. */
+async function told(service: Service, check: () => Promise<AccessToken>): Promise<unknown> {
+    const seconds = (at: Date | undefined) => (at === undefined ? null : at.getTime() / 1000);
+    try {
+        const token = await check();
+        return {
+            asked: service.asked,
+            token: {
+                issuer: token.issuer ?? null,
+                audiences: token.audiences,
+                subject: token.subject ?? null,
+                client_id: token.clientId ?? null,
+                id: token.id ?? null,
+                issued: seconds(token.issued),
+                expires: seconds(token.expires),
+                scopes: token.scopes,
+                roles: token.roles,
+                groups: token.groups,
+                entitlements: token.entitlements,
+            },
+        };
+    } catch (error) {
+        if (!(error instanceof Refused)) {
+            throw error;
+        }
+        const why = error.unchecked === undefined ? {} : { why: error.unchecked.kind };
+        return { asked: service.asked, failed: error.kind, ...why };
+    }
+}
+
+/** The keys of `issuer`, at its `/keys`. */
+function keysOf(issuer: string): ProviderKeys {
+    const document = JSON.stringify({ issuer, jwks_uri: `${issuer}/keys` });
+    return new ProviderKeys(Metadata.read({ status: 200, headers: [], body: document }, issuer));
+}
+
+async function access(input: Fields): Promise<unknown> {
+    fields(input, ['issuers', 'audiences', 'algorithms', 'leeway', 'at', 'token', 'answer']);
+    const algorithms = list(input['algorithms']).map((name) => fromJws(text(name)));
+    const api = new AccessTokens({
+        issuers: list(input['issuers']).map((issuer) => keysOf(text(issuer))),
+        audiences: list(input['audiences']).map(text),
+        algorithms: algorithms.filter((algorithm) => algorithm !== undefined),
+        ...counted(input, 'leeway'),
+    });
+    const service = new Service(input['answer']);
+    const clock = new StoppedClock(new Date(text(input['at'])));
+    return await told(service, () => api.check(service.send, clock, verify, text(input['token'])));
+}
+
+async function introspectionRequest(input: Fields): Promise<unknown> {
+    fields(input, ['endpoint', 'client', 'token', 'allowing_http']);
+    const api = new Introspector(text(input['endpoint']), client(input['client']), {
+        allowingHttp: allowingHttp(input),
+    });
+    const asked: HttpRequest[] = [];
+    const send = (request: HttpRequest) => {
+        asked.push(request);
+        return { status: 200, headers: [], body: '{"active":true}' };
+    };
+    await api.check(send, new StoppedClock(new Date(0)), text(input['token']));
+    const [request] = asked;
+    if (request === undefined) {
+        throw new Error('no request was sent');
+    }
+    return sent(request, input);
+}
+
+async function introspectionCheck(input: Fields): Promise<unknown> {
+    fields(input, ['steps', 'issuer', 'audiences', 'leeway', 'keep']);
+    const issuer = optional(input['issuer']);
+    const api = new Introspector(
+        'https://id.example/introspect',
+        Client.basic('notes-api', Secret.of('s3cr3t')),
+        {
+            ...(issuer === undefined ? {} : { issuer }),
+            audiences: listed(input, 'audiences') ?? [],
+            ...counted(input, 'leeway'),
+            ...counted(input, 'keep'),
+        },
+    );
+    const found: unknown[] = [];
+    for (const value of list(input['steps'])) {
+        const step = fields(value, ['at', 'token', 'answer']);
+        const service = new Service(step['answer']);
+        const clock = new StoppedClock(new Date(text(step['at'])));
+        found.push(await told(service, () => api.check(service.send, clock, text(step['token']))));
+    }
+    return found;
+}
+
+function resourceWrite(input: Fields): unknown {
+    fields(input, [
+        'resource',
+        'authorization_servers',
+        'scopes',
+        'bearer_methods',
+        'name',
+        'allowing_http',
+    ]);
+    const api = ProtectedResource.of(text(input['resource']), {
+        issuers: listed(input, 'authorization_servers'),
+        scopes: listed(input, 'scopes'),
+        methods: listed(input, 'bearer_methods'),
+        name: optional(input['name']),
+        allowingHttp: allowingHttp(input),
+    });
+    return { url: api.metadataUrl, document: api.document() };
+}
+
+function resourceRead(input: Fields): unknown {
+    fields(input, ['resource', 'status', 'body', 'allowing_http']);
+    const answered = response({ ...input, headers: [] });
+    const resource = text(input['resource']);
+    const api = allowingHttp(input)
+        ? ProtectedResource.readAllowingHttp(answered, resource)
+        : ProtectedResource.read(answered, resource);
+    return {
+        resource: api.resource,
+        authorization_servers: api.issuers,
+        scopes: api.scopes,
+        bearer_methods: api.methods ?? null,
+        name: api.name ?? null,
+    };
+}
+
+function challenge(input: Fields): unknown {
+    fields(input, ['realm', 'fault', 'refused', 'scopes', 'resource']);
+    const refused = optional(input['refused']);
+    const fault =
+        refused === undefined
+            ? (optional(input['fault']) as BearerFault | undefined)
+            : new Refused(refused as 'expired').fault;
+    const resource = optional(input['resource']);
+    const header = bearerChallenge({
+        realm: optional(input['realm']),
+        fault,
+        scopes: listed(input, 'scopes'),
+        resource: resource === undefined ? undefined : ProtectedResource.of(resource),
+    });
+    return { status: bearerStatus(fault), header };
 }
 
 function endpoints(input: Fields): unknown {

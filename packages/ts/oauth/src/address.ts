@@ -43,6 +43,18 @@ export function based(url: string, pathOnly: boolean, plain: Plain, endpoint?: s
     }
 }
 
+/**
+ * `url`, a URL {@link secure} took, parted after its host: its scheme and authority, and the path or
+ * the query that follows them, where a well-known path is written between the two (RFC 8615).
+ */
+export function parted(url: string): readonly [string, string] {
+    // A secure URL opens with its scheme and `://`.
+    const host = url.indexOf('://') + 3;
+    const ends = url.slice(host).search(/[/?]/);
+    const at = ends === -1 ? url.length : host + ends;
+    return [url.slice(0, at), url.slice(at)];
+}
+
 /** `base` with `pairs` added to its query, which it keeps. */
 export function withQuery(base: string, pairs: string): string {
     const at = base.indexOf('?');

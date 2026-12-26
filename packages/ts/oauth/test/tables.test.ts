@@ -4,8 +4,10 @@ import { describe, expect, test } from 'vitest';
 import { tables } from '../../tools/files.ts';
 import { MOST_CODE, MOST_DEPTH } from '../src/answer.ts';
 import {
+    AccessTokens,
     DRAWN_BYTES,
     INTERVAL,
+    Introspector,
     LONGEST,
     MARGIN,
     MOST_ANSWER_BYTES,
@@ -21,10 +23,15 @@ import {
 describe('the bounds and the waits', () => {
     test("are the Rust crate's, in bytes, characters and whole seconds", () => {
         expect({
+            ACCESS_LEEWAY: AccessTokens.LEEWAY,
             DRAWN_BYTES,
             HELD_LONGEST: LONGEST,
             HELD_MARGIN: MARGIN,
             INTERVAL,
+            INTROSPECTED_KEEP: Introspector.KEEP,
+            INTROSPECTED_LEEWAY: Introspector.LEEWAY,
+            INTROSPECTED_LONGEST: Introspector.LONGEST,
+            INTROSPECTED_MOST_KEPT: Introspector.MOST_KEPT,
             KEYS_BETWEEN: ProviderKeys.BETWEEN,
             KEYS_LAST: ProviderKeys.LAST,
             KEYS_LEAST: ProviderKeys.LEAST,

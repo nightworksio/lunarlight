@@ -415,9 +415,7 @@ describe("a provider's keys", () => {
     });
 
     test('are refused in words of their own', () => {
-        expect(new Failure('unanswered').message).toBe(
-            "nothing answered the request for the provider's keys",
-        );
+        expect(new Failure('unanswered').message).toBe('nothing answered the request');
         expect(new Failure('unknown_key').message).toBe(
             'the provider publishes no key the token names',
         );

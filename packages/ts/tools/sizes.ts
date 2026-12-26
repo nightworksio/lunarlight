@@ -361,8 +361,10 @@ const BUDGETS: Readonly<Record<string, number>> = {
     // discovery and a JWK signer, which signs through `crypto-rustcrypto`; the vendors' entry is
     // `oauth/vendors`. Raised for the bound credentials of a form, which hold its request to their
     // hosts, near 70 of it. Raised for a provider's keys fetched and kept, near 1,600 of it: when a
-    // set is due, who waits, and an answer's `Cache-Control`; a key is read by `crypto`.
-    oauth: 9_600,
+    // set is due, who waits, and an answer's `Cache-Control`; a key is read by `crypto`. Raised for the
+    // access tokens an API takes, near 3,300 of it: a JWT's claims held to RFC 9068, an opaque
+    // token's introspection kept, the kinds each is refused by, an API's metadata and its challenge.
+    oauth: 13_000,
     // The endpoints of the Microsoft identity platform in each of its clouds, a tenant checked
     // before it is written into a path, and Google's token endpoint, issuer and lifetimes. Raised
     // for the forges' endpoints and an instance's base, near 700 of it.

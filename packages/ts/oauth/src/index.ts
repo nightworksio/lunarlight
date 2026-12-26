@@ -39,15 +39,28 @@
  *   `jwks_uri` of its metadata with the `Send` it is handed, and kept: one request at a time, a least
  *   time between two whoever asks, and the kept set used until its last while no other can be
  *   fetched.
+ * - {@link AccessTokens}, the JWT access tokens an API takes (RFC 9068): of the issuers it names, for
+ *   its own audience, signed with an algorithm it allows by a key of {@link ProviderKeys}, which are
+ *   asked for a token that could pass alone. An ID token never passes for one. {@link Introspector},
+ *   its opaque ones, each asked after at its issuer (RFC 7662), and the answer kept for a short time
+ *   under the token's hash. Either answers an {@link AccessToken}, whom it is about and what it may
+ *   do, or throws a {@link Refused}, why it is not taken; one bound to a key is no bearer token, and is
+ *   refused as that.
+ * - {@link ProtectedResource}, what an API says of itself (RFC 9728): the document it serves, which
+ *   names the issuers of its tokens, and that read by a client for the API it asked.
+ *   {@link bearerChallenge}, the `WWW-Authenticate` a request without a good token is answered with
+ *   (RFC 6750): its {@link BearerFault}, the scopes it needs and where that document is.
  * - {@link Failure}, why a request cannot be written or an answer gives nothing, by its kind.
  *
  * Every URL a credential is sent to is `https`, or `http` to this machine alone, unless the caller
  * allows plain `http` to any host: `Grant.allowingHttp`, `DeviceAuthorization.allowingHttp`,
  * `Device.readAllowingHttp`, `Revocation.allowingHttp`, `Authorization.allowingHttp`,
- * `WellKnown.urlAllowingHttp` and `Metadata.readAllowingHttp`, for a service on a network the
- * caller trusts that serves no TLS.
+ * `WellKnown.urlAllowingHttp`, `Metadata.readAllowingHttp`, `ProtectedResource.readAllowingHttp`, and
+ * the `allowingHttp` an `Introspector` and a `ProtectedResource` are made with, for a service on a
+ * network the caller trusts that serves no TLS.
  */
 
+export { type Accepting, AccessTokens } from './access.ts';
 export { MOST_ANSWER_BYTES } from './answer.ts';
 export { Assertion } from './assertion.ts';
 export {
@@ -56,18 +69,23 @@ export {
     MOST_CALLBACK_FIELDS,
     callback,
 } from './authorization.ts';
+export { type BearerFault, type BearerSays, bearerChallenge, bearerStatus } from './bearer.ts';
 export { CLIENT_ASSERTION_TYPE, Client } from './client.ts';
 export { Device, DeviceAuthorization, INTERVAL, Polling, SHORTEST, SLOWER } from './device.ts';
 export { ENDPOINTS, LISTS, Metadata, WellKnown } from './discovery.ts';
 export { type Details, Failure, type Reason } from './failure.ts';
 export type { Encoding } from './form.ts';
 export { DEVICE_CODE, Exchange, Grant, JWT_BEARER, TOKEN_EXCHANGE, tokenType } from './grant.ts';
+export { AccessToken } from './granted.ts';
 export type { Preview } from './preview.ts';
 export { Held, LONGEST, MARGIN } from './held.ts';
+export { type Asking, Introspector } from './introspection.ts';
 export { type Keeping, ProviderKeys } from './keys.ts';
 export type { HttpRequest, HttpResponse, Send } from '@nightworksio/lunarlight-http';
 export type { Random } from '@nightworksio/lunarlight-bytes';
 export { DRAWN_BYTES, MOST_STATE_CHARS, MOST_VERIFIER_CHARS, State, Verifier } from './pkce.ts';
+export { Refused, type RefusedKind } from './refused.ts';
+export { type Described, ProtectedResource } from './resource.ts';
 export { Revocation } from './revocation.ts';
 export { JwkSigner, type Signer, Unsigned, type UnsignedKind } from './signer.ts';
 export { Token } from './token.ts';

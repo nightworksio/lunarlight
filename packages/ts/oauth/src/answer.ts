@@ -143,6 +143,21 @@ export function text(root: JsonObject, name: string): string | undefined {
 }
 
 /**
+ * The texts of the list `name` of `root`, where it has one: `malformed` where it is no list, or an
+ * item is no string.
+ */
+export function strings(root: JsonObject, name: string): readonly string[] | undefined {
+    const list = root.member(name);
+    if (list === undefined) {
+        return undefined;
+    }
+    if (!Array.isArray(list) || !list.every((item) => typeof item === 'string')) {
+        throw new Failure('malformed');
+    }
+    return list;
+}
+
+/**
  * The member `name` of `root` as a count of whole seconds, where it has one: none for a negative
  * count, and one past the largest number held exactly is that; or `malformed` where it is there and
  * is no whole number. A number written as a string of digits is read too, as some services write

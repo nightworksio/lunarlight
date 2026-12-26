@@ -1,0 +1,345 @@
+import { inspect } from 'node:util';
+
+import { utf8 } from '@nightworksio/lunarlight-bytes';
+import { StoppedClock } from '@nightworksio/lunarlight-clock';
+import { type Algorithm, compact, signingInput } from '@nightworksio/lunarlight-crypto';
+import { verify } from '@nightworksio/lunarlight-crypto-rustcrypto';
+import type { HttpResponse } from '@nightworksio/lunarlight-http';
+import { Secret } from '@nightworksio/lunarlight-secret';
+import { describe, expect, test } from 'vitest';
+
+import { kindOf, rejected, thrown } from '../../tools/thrown.ts';
+import {
+    type AccessToken,
+    AccessTokens,
+    Failure,
+    JwkSigner,
+    Metadata,
+    ProviderKeys,
+    Refused,
+    type RefusedKind,
+    bearerStatus,
+} from '../src/index.ts';
+
+const ISSUER = 'https://id.example';
+const API = 'https://api.example';
+const HEADER = { typ: 'at+jwt', alg: 'EdDSA', kid: 'one' };
+const CLAIMS = {
+    iss: ISSUER,
+    aud: API,
+    sub: 'u1',
+    client_id: 'app',
+    jti: 'id-1',
+    iat: 1000,
+    exp: 2000,
+    scope: 'notes:read  notes:write',
+};
+
+/** RFC 8037's key of appendix A.1. */
+const SIGNER = JwkSigner.of(
+    Secret.of(
+        JSON.stringify({
+            kty: 'OKP',
+            crv: 'Ed25519',
+            d: 'nWGxne_9WmC6hEr0kuwsxERJxWl7MmkZcDusAxyuf2A',
+            x: '11qYAYKxCrfVS_7TyWQHOg7hcvPapiMlrwIaaPcHURo',
+        }),
+    ),
+);
+
+/** What the issuer publishes: the key that signs, named `one`. */
+const PUBLISHED: HttpResponse = {
+    status: 200,
+    headers: [],
+    body: JSON.stringify({
+        keys: [
+            {
+                kty: 'OKP',
+                crv: 'Ed25519',
+                kid: 'one',
+                x: '11qYAYKxCrfVS_7TyWQHOg7hcvPapiMlrwIaaPcHURo',
+            },
+        ],
+    }),
+};
+
+const keysOf = (issuer: string) =>
+    new ProviderKeys(
+        Metadata.read(
+            {
+                status: 200,
+                headers: [],
+                body: JSON.stringify({ issuer, jwks_uri: `${issuer}/keys` }),
+            },
+            issuer,
+        ),
+    );
+
+const api = (algorithms: readonly Algorithm[] = ['Ed25519'], leeway?: number) =>
+    new AccessTokens({
+        issuers: [keysOf(ISSUER)],
+        audiences: [API],
+        algorithms,
+        ...(leeway === undefined ? {} : { leeway }),
+    });
+
+/** The token of `header` and `claims`, signed. */
+async function token(claims: object = CLAIMS, header: object = HEADER): Promise<string> {
+    const input = signingInput(utf8(JSON.stringify(header)), utf8(JSON.stringify(claims)));
+    return compact(input, await SIGNER.sign('Ed25519', utf8(input)));
+}
+
+/** What `tokens` makes of `presented` at 1500, its issuer answering `answer`, and where it was asked. */
+async function checked(
+    tokens: AccessTokens,
+    presented: string,
+    answer?: HttpResponse,
+): Promise<{ readonly asked: readonly string[]; readonly came: Promise<AccessToken> }> {
+    const asked: string[] = [];
+    const came = tokens.check(
+        (request) => {
+            asked.push(request.url.expose());
+            if (answer === undefined) {
+                throw new Error('nothing answered');
+            }
+            return answer;
+        },
+        new StoppedClock(new Date(1_500_000)),
+        verify,
+        presented,
+    );
+    await came.catch(() => undefined);
+    return { asked, came };
+}
+
+/** Why `tokens` refuses `presented`, with its issuer asked for nothing. */
+async function unasked(tokens: AccessTokens, presented: string): Promise<unknown> {
+    const { asked, came } = await checked(tokens, presented, PUBLISHED);
+    expect(asked).toEqual([]);
+    return ((await rejected(came)) as Refused).kind;
+}
+
+describe('a JWT access token', () => {
+    test('of a named issuer for this API is taken, and says what it claims', async () => {
+        const claims = {
+            ...CLAIMS,
+            acr: '2',
+            roles: ['admin'],
+            groups: [{ value: 'g1', display: 'Guides' }],
+        };
+        const { asked, came } = await checked(api(), await token(claims), PUBLISHED);
+        const says = await came;
+        expect(asked).toEqual(['https://id.example/keys']);
+        expect([says.issuer, says.audiences, says.subject, says.clientId, says.id]).toEqual([
+            ISSUER,
+            [API],
+            'u1',
+            'app',
+            'id-1',
+        ]);
+        expect([says.issued, says.expires]).toEqual([new Date(1_000_000), new Date(2_000_000)]);
+        expect([says.scopes, says.roles, says.groups, says.entitlements]).toEqual([
+            ['notes:read', 'notes:write'],
+            ['admin'],
+            ['g1'],
+            [],
+        ]);
+        expect([says.claim('acr'), says.claim('exp'), says.claim('amr')]).toEqual([
+            '2',
+            undefined,
+            undefined,
+        ]);
+        says.granted([]);
+        says.granted(['notes:write', 'notes:read']);
+        expect(
+            kindOf(() => {
+                says.granted(['notes:read', 'admin']);
+            }),
+        ).toBe('insufficient_scope');
+    });
+
+    test('is shown with nothing of a person', async () => {
+        const { came } = await checked(api(), await token(), PUBLISHED);
+        const says = await came;
+        expect(JSON.parse(JSON.stringify(says))).toEqual({
+            issuer: ISSUER,
+            audiences: [API],
+            clientId: 'app',
+            scopes: ['notes:read', 'notes:write'],
+            expires: '1970-01-01T00:33:20.000Z',
+            subject: '[REDACTED]',
+        });
+        expect(inspect(says)).toContain('AccessToken {');
+        expect(inspect(says)).not.toContain('u1');
+    });
+
+    test('says it is one, as an ID token does not', async () => {
+        for (const typ of ['application/at+jwt', 'AT+JWT']) {
+            const { came } = await checked(
+                api(),
+                await token(CLAIMS, { ...HEADER, typ }),
+                PUBLISHED,
+            );
+            expect((await came).subject).toBe('u1');
+        }
+        for (const typ of [undefined, 'JWT', 'text/at+jwt', 'xat+jwt', 'at+jwtx', 'atjwt', 1]) {
+            expect([typ, await unasked(api(), await token(CLAIMS, { ...HEADER, typ }))]).toEqual([
+                typ,
+                'wrong_type',
+            ]);
+        }
+    });
+
+    test('is signed with an algorithm of the API, never a shared secret', async () => {
+        const good = await token();
+        expect(await unasked(api([]), good)).toBe('wrong_algorithm');
+        expect(await unasked(api(['EcdsaP256Sha256']), good)).toBe('wrong_algorithm');
+        const shared = await token(CLAIMS, { ...HEADER, alg: 'HS256' });
+        expect(await unasked(api(['HmacSha256', 'Ed25519']), shared)).toBe('wrong_algorithm');
+    });
+
+    test('that cannot pass has no key asked for', async () => {
+        const without = (name: string) =>
+            Object.fromEntries(Object.entries(CLAIMS).filter(([claim]) => claim !== name));
+        const cases: readonly (readonly [object, RefusedKind])[] = [
+            [{ ...CLAIMS, iss: `${ISSUER}/` }, 'wrong_issuer'],
+            [{ ...CLAIMS, aud: ISSUER }, 'wrong_audience'],
+            [{ ...CLAIMS, aud: [] }, 'wrong_audience'],
+            [without('aud'), 'wrong_audience'],
+            [{ ...CLAIMS, exp: 1440 }, 'expired'],
+            [{ ...CLAIMS, iat: 1561 }, 'not_yet_valid'],
+            [{ ...CLAIMS, nbf: 1561 }, 'not_yet_valid'],
+            [{ ...CLAIMS, cnf: {} }, 'bound'],
+            [{ ...CLAIMS, sub: '' }, 'malformed'],
+            ...['iss', 'sub', 'client_id', 'jti', 'iat', 'exp'].map(
+                (name) => [without(name), 'malformed'] as const,
+            ),
+            ...[
+                { exp: '2000' },
+                { exp: -1 },
+                { exp: 1e21 },
+                { exp: 253_402_207_201 },
+                { scope: [] },
+                { aud: [1] },
+                { aud: 1 },
+                { roles: 'admin' },
+                { groups: [1] },
+                { groups: [{ display: 'a' }] },
+            ].map((wrong) => [{ ...CLAIMS, ...wrong }, 'malformed'] as const),
+        ];
+        for (const [claims, kind] of cases) {
+            expect([claims, await unasked(api(), await token(claims))]).toEqual([claims, kind]);
+        }
+        expect(await unasked(api(), 'a.b')).toBe('malformed');
+        const [head, body] = (await token()).split('.');
+        expect(await unasked(api(), `${String(head)}.${String(body)}.`)).toBe('malformed');
+    });
+
+    test('holds to the last second of its leeway, and its fraction is passed over', async () => {
+        for (const claims of [
+            { ...CLAIMS, exp: 1441 },
+            { ...CLAIMS, iat: 1560, nbf: 1560.75 },
+            { ...CLAIMS, exp: 253_402_207_200 },
+        ]) {
+            const { came } = await checked(api(), await token(claims), PUBLISHED);
+            expect((await came).subject).toBe('u1');
+        }
+        expect(await unasked(api(['Ed25519'], 0), await token({ ...CLAIMS, exp: 1500 }))).toBe(
+            'expired',
+        );
+        expect(thrown(() => api(['Ed25519'], -1))).toEqual(
+            new RangeError('a leeway is not negative'),
+        );
+        expect(thrown(() => api(['Ed25519'], Number.NaN))).toBeInstanceOf(RangeError);
+    });
+
+    test('is checked by the keys of the issuer it names among those of the API', async () => {
+        const other = 'https://other.example';
+        const both = new AccessTokens({
+            issuers: [keysOf(ISSUER), keysOf(other)],
+            audiences: [API, 'notes'],
+            algorithms: ['Ed25519'],
+        });
+        expect(both.issuers()).toEqual([ISSUER, other]);
+        const presented = await token({ ...CLAIMS, iss: other, aud: ['x', 'notes'] });
+        const { asked, came } = await checked(both, presented, PUBLISHED);
+        expect(asked).toEqual(['https://other.example/keys']);
+        expect((await came).issuer).toBe(other);
+    });
+
+    test('that is forged, or names a key that is not there, is refused', async () => {
+        const signature = (await token()).split('.')[2];
+        const raised = (await token({ ...CLAIMS, scope: 'admin' })).split('.');
+        const forged = `${String(raised[0])}.${String(raised[1])}.${String(signature)}`;
+        const unknown = await token(CLAIMS, { ...HEADER, kid: 'two' });
+        for (const [presented, kind] of [
+            [forged, 'wrong_signature'],
+            [unknown, 'unknown_key'],
+        ] as const) {
+            const { came } = await checked(api(), presented, PUBLISHED);
+            const refused = (await rejected(came)) as Refused;
+            expect([refused.kind, refused.unchecked]).toEqual([kind, undefined]);
+        }
+    });
+
+    test('whose issuer does not answer is unchecked, and is not called bad', async () => {
+        const { came } = await checked(api(), await token());
+        const refused = (await rejected(came)) as Refused;
+        expect([refused.name, refused.kind, refused.unchecked?.kind]).toEqual([
+            'Refused',
+            'unchecked',
+            'unanswered',
+        ]);
+        expect(refused.fault).toBeUndefined();
+        expect(refused.message).toBe(
+            'the access token could not be checked: nothing answered the request',
+        );
+        expect(refused.cause).toBe(refused.unchecked);
+    });
+
+    test('that meets a fault that is no refusal hands it on', async () => {
+        const fault = new TypeError('no time');
+        const throwing = {
+            now: () => {
+                throw fault;
+            },
+        };
+        const send = () => PUBLISHED;
+        expect(await rejected(api().check(send, throwing, verify, await token()))).toBe(fault);
+    });
+});
+
+describe('a refusal', () => {
+    test('says what is wrong, and tells a client a missing scope from a bad token alone', () => {
+        const says = {
+            malformed: 'the access token is not written as its specification writes it',
+            wrong_type: 'the token does not say it is an access token',
+            wrong_algorithm: 'the access token is signed with an algorithm that is not accepted',
+            wrong_issuer: 'the access token is of no issuer that is accepted',
+            bound: 'the access token is bound to a key, whose proof is not checked',
+            wrong_audience: 'the access token is not meant for this API',
+            expired: 'the access token has expired',
+            not_yet_valid: 'the access token is not valid yet',
+            unknown_key: 'the access token names a key its issuer does not publish',
+            unfit_key: 'the key the access token names does not fit how it is signed',
+            wrong_signature: "the access token's signature is not its key's",
+            inactive: "the access token's issuer says it is not active",
+            insufficient_scope: 'the access token lacks a scope that is asked for',
+        };
+        for (const [kind, message] of Object.entries(says)) {
+            const refused = new Refused(kind as keyof typeof says);
+            const fault = kind === 'insufficient_scope' ? kind : 'invalid_token';
+            expect([refused.kind, refused.message, refused.fault]).toEqual([kind, message, fault]);
+            expect([refused.unchecked, refused.cause]).toEqual([undefined, undefined]);
+        }
+    });
+
+    test("of a key that is not there is the token's, and any other failure is not", () => {
+        for (const kind of ['unknown_key', 'unfit_key'] as const) {
+            expect(Refused.of(new Failure(kind)).kind).toBe(kind);
+        }
+        const busy = new Failure('busy');
+        expect([Refused.of(busy).kind, Refused.of(busy).unchecked]).toEqual(['unchecked', busy]);
+        expect(bearerStatus(Refused.of(busy).fault)).toBe(401);
+    });
+});

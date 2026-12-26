@@ -4,8 +4,8 @@
 import { type HttpRequest, httpRequest } from '@nightworksio/lunarlight-http';
 import { SecretText } from '@nightworksio/lunarlight-secret';
 
-import { secure } from './address.ts';
-import { MOST_ANSWER_BYTES, body, object, text } from './answer.ts';
+import { parted, secure } from './address.ts';
+import { MOST_ANSWER_BYTES, body, object, strings, text } from './answer.ts';
 import { Failure } from './failure.ts';
 import type { HttpResponse } from './http.ts';
 
@@ -106,15 +106,13 @@ export class WellKnown {
         if (this.name === 'openid-configuration') {
             return `${trimmed}/.well-known/openid-configuration`;
         }
-        // A secure URL opens with its scheme and `://`.
-        const path = trimmed.indexOf('/', trimmed.indexOf('://') + 3);
-        const at = path === -1 ? trimmed.length : path;
-        return `${trimmed.slice(0, at)}/.well-known/oauth-authorization-server${trimmed.slice(at)}`;
+        const [origin, path] = parted(trimmed);
+        return `${origin}/.well-known/oauth-authorization-server${path}`;
     }
 }
 
 /** A `GET` of `url` that asks for JSON and reads at most {@link MOST_ANSWER_BYTES} of the answer. */
-function fetching(url: string): HttpRequest {
+export function fetching(url: string): HttpRequest {
     return httpRequest({
         method: 'GET',
         url: SecretText.of(url),
@@ -236,11 +234,8 @@ export class Metadata {
         }
         const lists = new Map<string, readonly string[]>();
         for (const name of LISTS) {
-            const list = root.member(name);
+            const list = strings(root, name);
             if (list !== undefined) {
-                if (!Array.isArray(list) || !list.every((item) => typeof item === 'string')) {
-                    throw new Failure('malformed');
-                }
                 lists.set(name, list);
             }
         }

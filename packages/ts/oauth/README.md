@@ -3,7 +3,8 @@
 OAuth 2.0 token requests as values, and their answers read, as in the Rust
 crate `lunarlight-oauth`: client credentials, a refresh token, a JWT presented
 as the grant, token exchange, the authorization code with PKCE, a device's
-grant, a token revoked, and discovery.
+grant, a token revoked, and discovery. An API checks the access tokens it is
+sent with it.
 Nothing of Node's: it runs in a Worker as it does in Node.
 
 ```ts
@@ -76,13 +77,23 @@ itself: the caller hands over the endpoint, the clock and what sends.
   `keyOf` the one a token names itself. A key that is not held is asked for
   once more, one request at a time and no sooner than thirty seconds after
   the last; the kept set is used while none can be fetched, for two days.
+- `AccessTokens` takes the JWT access tokens of an API (RFC 9068): of the
+  issuers it names by their `ProviderKeys`, for its own audience, signed with
+  an algorithm it allows. The keys are asked for a token that could pass
+  alone, and an ID token never passes for one. `Introspector` asks an issuer
+  after an opaque token (RFC 7662) and keeps the answer for a short time.
+  Each answers an `AccessToken`, whose `granted` asks for scopes, or throws a
+  `Refused` that says why by its `kind`.
+- `ProtectedResource` writes and reads what an API says of itself (RFC 9728),
+  and `bearerChallenge` is the `WWW-Authenticate` a request without a good
+  token is answered with (RFC 6750).
 - `Failure` says why, by its `kind`, the same kinds as the Rust crate's; a URL
   refused names its `fault`, as http's `Base` does, and a refusal of
   metadata the `endpoint` it is about.
 
 Every URL a credential is sent to is `https`, or `http` to this machine alone,
 unless the caller allows plain `http` to any host with `allowingHttp`,
-`urlAllowingHttp` or `readAllowingHttp`.
+`urlAllowingHttp` or `readAllowingHttp`, or the option of that name.
 
 The entry `@nightworksio/lunarlight-oauth/vendors` names the addresses of the
 services most callers ask, kept apart so that a caller who needs none takes

@@ -115,6 +115,6 @@ function secret(root: JsonObject, name: string): Secret | undefined {
  * a bearer token, one word of a token68's characters (RFC 6750, section 2.1), and a server would
  * read one with a space as a token and something after it.
  */
-function sendable(token: string): boolean {
+export function sendable(token: string): boolean {
     return !token.includes(' ') && Credential.refusal(token) === undefined;
 }

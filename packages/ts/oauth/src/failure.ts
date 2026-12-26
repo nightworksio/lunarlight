@@ -11,10 +11,11 @@ const SAYS = {
     malformed: 'the answer is not written as its specification writes it',
     tokenless: 'the answer holds no token or code that can be sent',
     wrong_issuer: 'the answer names another issuer than the one asked',
+    wrong_resource: 'the metadata names another API than the one it was asked for',
     wrong_state: 'the browser came back with another state than it was sent with',
     unsigned: 'the assertion could not be signed',
     unrandom: 'no random bytes could be drawn',
-    unanswered: "nothing answered the request for the provider's keys",
+    unanswered: 'nothing answered the request',
     unknown_key: 'the provider publishes no key the token names',
     unfit_key: 'the provider publishes no key that fits how the token is signed',
 } as const;
@@ -36,10 +37,11 @@ const SAYS = {
  *   read, repeat one, or hold no code.
  * - `tokenless`: the answer succeeded and holds no token, or no device code, that can be sent.
  * - `wrong_issuer`: the answer names another issuer than the one asked.
+ * - `wrong_resource`: the metadata names another API than the one it was asked for.
  * - `wrong_state`: the browser came back with another state than it was sent with, or with none.
  * - `unsigned`: the signer did not sign the assertion.
  * - `unrandom`: no random bytes could be drawn.
- * - `unanswered`: nothing answered the request for a provider's keys.
+ * - `unanswered`: nothing answered the request for a provider's keys or after a token.
  * - `unknown_key`: a token names a key its provider does not publish.
  * - `unfit_key`: the key a token names is not one for the algorithm the token is signed with, or
  *   cannot be read; or the token names none, and its provider does not publish one alone.
