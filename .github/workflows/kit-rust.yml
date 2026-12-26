@@ -132,11 +132,11 @@ on:
         type: string
         default: ""
       supply-chain:
-        description: The supply-chain tier's commands
+        description: The supply-chain tier's commands, which read EVENT and BASE, the commit a change is held against, empty on a run that brings none
         type: string
         default: |
           cargo deny --locked check bans licenses sources
-          ADVISORIES_ROOT=. "${KIT}/.github/scripts/advisories.sh"
+          ADVISORIES_ROOT=. "${KIT}/.github/scripts/advisories.sh" --since "$BASE"
       supply-chain-tools:
         description: The tools the supply-chain tier installs
         type: string
@@ -507,17 +507,37 @@ jobs:
       - if: ${{ inputs.cache && inputs.coverage-target }}
         uses: ./.lunarlight-kit/.github/actions/rust-cache-save # zizmor: ignore[self-repository] the $/ form is one actionlint refuses
 
+  # The advisories are judged by the change (advisories.sh --since). A pull
+  # request fails for one it brings, against its base, and a push for one
+  # brought since the last push where this tier passed, so one that landed
+  # stays red until it is gone. One published today against what was there
+  # already is told in the summary of both, and fails the runs that bring no
+  # change: a nightly one, one started by hand, and one of `everything`.
   supply-chain:
     needs: kit
     if: ${{ contains(format(' {0} ', inputs.tiers), ' supply-chain ') }}
     runs-on: ubuntu-latest
     timeout-minutes: 15
+    permissions:
+      contents: read
+      actions: read
     outputs:
       outcome: ${{ steps.verdict.outputs.outcome }}
       failed: ${{ steps.verdict.outputs.failed }}
     steps:
-      - *project
+      - *history
       - *kit
+      - id: base
+        env:
+          EVENT: ${{ github.event_name }}
+          BEFORE: ${{ github.event.before }}
+          BASE: ${{ github.event.pull_request.base.sha }}
+          GH_TOKEN: ${{ github.token }}
+          WORKFLOW_REF: ${{ github.workflow_ref }}
+          BRANCHES: ${{ github.ref_name }} ${{ github.event.repository.default_branch }}
+          EVERYTHING: ${{ inputs.everything }}
+          CALLER: ${{ inputs.caller }}
+        run: '"${KIT}/.github/scripts/kit-base.sh" supply-chain "${CALLER} / supply-chain"'
       - uses: ./.lunarlight-kit/.github/actions/kit-setup # zizmor: ignore[self-repository] the $/ form is one actionlint refuses
         with:
           setup: ${{ inputs.supply-chain-setup }}
@@ -529,6 +549,11 @@ jobs:
       - id: run
         continue-on-error: true
         uses: ./.lunarlight-kit/.github/actions/kit-run # zizmor: ignore[self-repository] the $/ form is one actionlint refuses
+        env:
+          EVENT: ${{ github.event_name }}
+          BASE: ${{ steps.base.outputs.supply-chain }}
+          # A reading a registry did not answer is made again.
+          ADVISORIES_TRIES: 3
         with:
           commands: ${{ inputs.supply-chain }}
           variables: ${{ inputs.variables }}

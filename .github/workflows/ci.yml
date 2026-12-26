@@ -306,15 +306,17 @@ jobs:
       # minute to restore, and one job reads it. The tier builds them anew.
       coverage-target: false
       coverage-report: coverage.txt
-      # Licences, bans and sources, and the advisories and yanked crates of
-      # every lockfile git tracks, each read by its own tool (advisories.sh),
-      # nightly too, so one published today is known the next morning. `just
-      # deny` and `just advisories` run the same.
+      # Licences, bans and sources, and the advisories and yanked crates of every
+      # lockfile git tracks (advisories.sh). A pull request or a push fails for
+      # one it brings, and tells one published since in its summary. The nightly
+      # run fails for every one, so the ci-red issue names it by morning, and the
+      # release train takes no commit without that run green. `just deny` and
+      # `just advisories` run the same, for every one.
       supply-chain-setup: php node
       supply-chain-tools: cargo-deny cargo-audit uv
       supply-chain: |
         cargo deny --locked check bans licenses sources
-        .github/scripts/advisories.sh
+        .github/scripts/advisories.sh --since "$BASE"
       # A pull request mutates what its diff touches, and a push what changed
       # since the last push that kept a ledger, with what that push left
       # unproven, up to 16 shards of about 150 each, carrying the rest to the

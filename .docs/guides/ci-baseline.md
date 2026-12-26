@@ -28,7 +28,8 @@ Each tier is a job, named `<caller> / <tier>` in a run:
 - **mutants** fails while a mutant of the change survives (cargo-mutants,
   Stryker or Infection); see [Mutants](#mutants).
 - **supply-chain** reads the advisories of every lockfile git tracks, and
-  for Rust the bans, licences and sources cargo-deny checks.
+  for Rust the bans, licences and sources cargo-deny checks; see
+  [Advisories](#advisories).
 - **secrets** runs gitleaks over the history.
 - **vectors** starts the project's vector runner over each component it
   names and holds its report to the files, as
@@ -96,6 +97,33 @@ The projects in [examples/ci](../../examples/ci) are each called with every
 tier in `kit.yml`, and are the smallest shape of a project that passes them:
 one function, its test, a runner of its own vectors, and the tools' own
 configuration.
+
+## Advisories
+
+An advisory is judged by the change it is read beside. The supply-chain
+tier's default command, `advisories.sh --since "$BASE"`, fails for one the
+change brings, and tells one that was there already as a warning and in the
+job's summary. So an advisory published today turns no pull request red
+that has nothing to do with it.
+
+| Run | Fails for |
+| --- | --- |
+| a pull request | what it brings, against its base |
+| a push | what came since the last push where the tier passed |
+| a schedule, one started by hand, or `everything` | every advisory |
+
+A project therefore needs a scheduled run that calls the tier, since that
+is the run that fails for an advisory nobody's change brought. Lunarlight's
+is `ci.yml`'s nightly run: the `ci-red` issue names what it found, and the
+release train takes no commit that run did not pass on.
+
+One was there already where nothing the reading reads changed, or where the
+same reading of `BASE`'s own tree names it too. A yanked crate counts as an
+advisory. A reading that fails and names nothing, as where a registry did
+not answer, is made up to three times.
+
+A project that hands its own `supply-chain` commands is given `BASE` too,
+and `advisories.sh` without `--since` fails for every advisory on every run.
 
 ## Mutants
 

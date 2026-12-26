@@ -25,11 +25,27 @@
 # required alone (--no-dev) or everything, so its second reading names a
 # shipped dependency's advisory again, as tooling. A tooling one is read
 # once, for everything it names, since all of it is tooling. It asks the
-# network.
+# network, and a reading that fails and names no advisory is asked again, up
+# to ADVISORIES_TRIES times in all (1 by default), ADVISORIES_PAUSE seconds
+# apart (10).
 #
-#   advisories.sh           read every lockfile
-#   advisories.sh --list    name each lockfile, its reader and what it is
-#                           for, reading nothing
+# With --since, the advisories are judged by the change since a commit, as a
+# pull request's and a push's are: one the change brings fails, and one that
+# was there already is told as a warning and in the step's summary, and
+# fails nothing, since an advisory published today is no fault of the change
+# it is read beside. A reading that fails is of what was there already where
+# nothing it reads changed since the commit, or where the same reading of
+# the commit's own tree names every advisory it does. A reading that names
+# none it can tell apart fails where what it reads changed. A run without
+# --since, the nightly one and a release's, fails for all of them. Where
+# the commit is empty, or no commit of this history, all of them are read
+# so too.
+#
+#   advisories.sh                    read every lockfile
+#   advisories.sh --since <commit>   the same, and fail for what the change
+#                                    since the commit brings alone
+#   advisories.sh --list             name each lockfile, its reader and what
+#                                    it is for, reading nothing
 #
 # It reads the repository it is in, or the one ADVISORIES_ROOT names, as the
 # kit's supply-chain tier names the project it checks. A Cargo.lock with no
@@ -67,8 +83,51 @@ rules() {
   echo "${directory}/deny.toml"
 }
 
+# The files whose change can change what a reading of a lockfile finds: the
+# lockfile, and those that say which advisories its reader passes over.
+read_from() {
+  local kind="$1" directory
+  directory="$(dirname "$2")"
+  echo "$2"
+  case "$kind" in
+    cargo)
+      while [[ "$directory" != . ]]; do
+        echo "${directory}/deny.toml"
+        directory="$(dirname "$directory")"
+      done
+      echo deny.toml
+      ;;
+    pnpm) printf '%s\n' "${directory}/package.json" "${directory}/pnpm-workspace.yaml" "${directory}/.npmrc" ;;
+    npm) printf '%s\n' "${directory}/package.json" "${directory}/.npmrc" ;;
+    composer) echo "${directory}/composer.json" ;;
+    uv) printf '%s\n' "${directory}/pyproject.toml" "${directory}/uv.toml" ;;
+    *) ;;
+  esac
+}
+
+# What the output of a reading on stdin names, one to a line, sorted: the id
+# of each advisory, under every name its reader gives it, and each yanked
+# crate with its version, by cargo audit's word for it. What cargo deny says
+# of an advisory its configuration ignores and nothing has is no finding.
+findings() {
+  sed $'s/\x1b\\[[0-9;]*m//g' | awk '
+    /^warning\[advisory-not-detected\]/ { passed = 1 }
+    /^[[:space:]]*$/ { passed = 0 }
+    passed { next }
+    /^Crate:/ { crate = $2 }
+    /^Version:/ { version = $2 }
+    /^Warning:[[:space:]]*yanked/ { print "yanked " crate "@" version; next }
+    {
+      line = $0
+      while (match(line, /(RUSTSEC|PYSEC|CVE|MAL)-[0-9]+-[0-9]+|(GHSA|PKSA)(-[0-9a-z][0-9a-z][0-9a-z][0-9a-z])+/)) {
+        print substr(line, RSTART, RLENGTH)
+        line = substr(line, RSTART + RLENGTH)
+      }
+    }' | sort -u
+}
+
 read_one() {
-  local kind="$1" lockfile="$2" directory config id
+  local kind="$1" lockfile="$2" directory config id bad=0
   directory="$(dirname "$lockfile")"
   case "$kind" in
     cargo)
@@ -82,8 +141,9 @@ read_one() {
           ignored+=(--ignore "$id")
         done < <(grep -o 'RUSTSEC-[0-9]*-[0-9]*' "$config" || true)
       fi
-      cargo deny --locked --manifest-path "${directory}/Cargo.toml" ${given[@]+"${given[@]}"} check advisories &&
-        cargo audit --deny warnings ${ignored[@]+"${ignored[@]}"} --file "$lockfile"
+      cargo deny --locked --manifest-path "${directory}/Cargo.toml" ${given[@]+"${given[@]}"} check advisories || bad=1
+      cargo audit --deny warnings ${ignored[@]+"${ignored[@]}"} --file "$lockfile" || bad=1
+      return "$bad"
       ;;
     pnpm)
       # pnpm reads every dependency where it is told neither part.
@@ -119,6 +179,11 @@ for lockfile in "${lockfiles[@]}"; do
 done
 [[ "$unknown" -eq 0 ]] || exit 1
 
+case "${1:-}" in
+  "" | --list) ;;
+  --since) [[ "$#" -eq 2 ]] || { echo "usage: advisories.sh --since <commit>" >&2; exit 2; } ;;
+  *) echo "usage: advisories.sh [--list | --since <commit>]" >&2; exit 2 ;;
+esac
 if [[ "${1:-}" == --list ]]; then
   for lockfile in "${lockfiles[@]}"; do
     echo "$(reader "$lockfile") ${lockfile} $(purpose "$lockfile")"
@@ -139,13 +204,88 @@ for lockfile in "${lockfiles[@]}"; do
   fi
 done
 
-failed=()
+scratch="$(mktemp -d)"
+since=""
+before="${scratch}/before"
+ended() {
+  [[ ! -d "$before" ]] || git worktree remove --force "$before"
+  rm -rf "$scratch"
+}
+trap ended EXIT
+if [[ "${1:-}" == --since ]]; then
+  if [[ -n "$2" ]] && git rev-parse --verify --quiet --end-of-options "${2}^{commit}" > "${scratch}/since"; then
+    since="$(<"${scratch}/since")"
+    echo "advisories: one that ${since} has already is told, and one the change since brings fails"
+  else
+    echo "advisories: ${2:-no commit} is nothing to hold the change against, so every advisory fails"
+  fi
+fi
+
+# One reading in this directory, its output kept in a file, asked again
+# where it failed and names nothing, as it does where a registry did not
+# answer.
+asked() {
+  local out="$1" try=1
+  shift
+  until read_one "$@" > "$out" 2>&1; do
+    [[ "$try" -lt "${ADVISORIES_TRIES:-1}" && -z "$(findings < "$out")" ]] || return 1
+    try=$((try + 1))
+    sleep "${ADVISORIES_PAUSE:-10}"
+  done
+}
+
+# Whether the change since the commit brings what a failed reading found.
+# What it brings, or what was there, is left in `named`.
+brought() {
+  local kind="$1" lockfile="$2" share="$3" file files=() prefix
+  named="$(findings < "${scratch}/now" | paste -sd ' ' -)"
+  while IFS= read -r file; do
+    files+=("$file")
+  done < <(read_from "$kind" "$lockfile")
+  ! git diff --quiet "$since" -- "${files[@]}" || return 1
+  prefix="$(git rev-parse --show-prefix)"
+  git cat-file -e "${since}:${prefix}${lockfile}" 2>/dev/null || return 0
+  [[ -d "$before" ]] || git worktree add --quiet --detach "$before" "$since"
+  if (cd "${before}/${prefix}" && asked "${scratch}/then" "$kind" "$lockfile" "$share"); then
+    return 0
+  fi
+  [[ -n "$named" ]] || return 0
+  file="$(comm -23 <(findings < "${scratch}/now") <(findings < "${scratch}/then") | paste -sd ' ' -)"
+  [[ -n "$file" ]] || return 1
+  named="$file"
+}
+
+failed=() told=()
 for reading in "${readings[@]}"; do
   read -r lockfile kind part <<<"$reading"
   echo "::group::advisories: ${lockfile} (${kind})"
-  read_one "$(reader "$lockfile")" "$lockfile" "$part" || failed+=("$reading")
+  passed=yes
+  asked "${scratch}/now" "$(reader "$lockfile")" "$lockfile" "$part" || passed=no
+  cat "${scratch}/now"
   echo "::endgroup::"
+  [[ "$passed" == no ]] || continue
+  if [[ -z "$since" ]]; then
+    failed+=("$reading")
+  elif brought "$(reader "$lockfile")" "$lockfile" "$part"; then
+    echo "advisories: the change brings ${named:-what the reading above fails for} to ${lockfile}"
+    failed+=("$reading")
+  else
+    told+=("| \`${lockfile}\` | ${kind} | ${named:-the reading failed and named none} |")
+    echo "::warning file=${lockfile}::advisories (${kind}): ${lockfile} had this before the change, which does not fail for it: ${named:-the reading failed and named none}"
+  fi
 done
+if [[ "${#told[@]}" -gt 0 && -n "${GITHUB_STEP_SUMMARY:-}" ]]; then
+  {
+    echo "### Advisories there before the change"
+    echo
+    echo "They fail the nightly run and hold a release, and not this change."
+    echo
+    echo "| lockfile | of what is | advisories |"
+    echo "| --- | --- | --- |"
+    printf '%s\n' "${told[@]}"
+    echo
+  } >> "$GITHUB_STEP_SUMMARY"
+fi
 for kind in shipped tooling; do
   for reading in ${failed[@]+"${failed[@]}"}; do
     read -r lockfile of _ <<<"$reading"

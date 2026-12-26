@@ -120,6 +120,179 @@ class Lockfiles(unittest.TestCase):
         self.assertNotIn("vectors/", run.stdout)
 
 
+class Since(unittest.TestCase):
+    """--since over a repository whose composer names the advisories a lockfile holds, one to a line."""
+
+    COMPOSER = ("#!/bin/sh\n"
+                'while [ "$#" -gt 1 ]; do shift; done\n'
+                'echo "$PWD/$1" >> "$RAN"\n'
+                '[ ! -s "$OFFLINE" ] || { sed -i.old 1d "$OFFLINE"; echo "the registry did not answer"; exit 100; }\n'
+                'grep -v "^#" "$1/composer.lock" && exit 1\n'
+                "exit 0\n")
+    OLD, NEW = "PKSA-b3p7-s4gx-q5h5", "GHSA-3hfg-7jjg-93f8"
+
+    def setUp(self):
+        self.root = pathlib.Path(self.enterContext(tempfile.TemporaryDirectory())).resolve()
+        self.repository = self.root / "repository"
+        (self.repository / ".github/scripts").mkdir(parents=True)
+        shutil.copy(SCRIPT, self.repository / ".github/scripts/advisories.sh")
+        (self.root / "bin").mkdir()
+        (self.root / "bin/composer").write_text(self.COMPOSER)
+        (self.root / "bin/composer").chmod(0o755)
+        self.git("init", "-q")
+
+    def git(self, *arguments: str) -> str:
+        return subprocess.run(["git", *arguments], cwd=self.repository, capture_output=True, text=True, check=True,
+                              env={**os.environ, "GIT_CONFIG_GLOBAL": os.devnull, "GIT_CONFIG_NOSYSTEM": "1"}
+                              ).stdout.strip()
+
+    def commit(self, files: dict[str, str]) -> str:
+        for name, text in files.items():
+            (self.repository / name).parent.mkdir(parents=True, exist_ok=True)
+            (self.repository / name).write_text(text)
+        self.git("add", "-A")
+        self.git("-c", "user.name=t", "-c", "user.email=t@t", "commit", "-q", "--allow-empty", "-m", "c")
+        return self.git("rev-parse", "HEAD")
+
+    def read(self, *arguments: str, offline: int = 0, **more) -> subprocess.CompletedProcess:
+        for name in ["ran", "summary"]:
+            (self.root / name).write_text("")
+        (self.root / "offline").write_text("x\n" * offline)
+        run = subprocess.run(["bash", str(self.repository / ".github/scripts/advisories.sh"), *arguments],
+                             cwd=self.repository, capture_output=True, text=True, check=False,
+                             env={**os.environ, "PATH": f"{self.root / 'bin'}{os.pathsep}{os.environ['PATH']}",
+                                  "RAN": str(self.root / "ran"), "OFFLINE": str(self.root / "offline"),
+                                  "GITHUB_STEP_SUMMARY": str(self.root / "summary"), "ADVISORIES_PAUSE": "0", **more})
+        # The tree of the commit before is left nowhere.
+        self.assertEqual(len(self.git("worktree", "list").splitlines()), 1)
+        return run
+
+    def ran(self) -> int:
+        return len((self.root / "ran").read_text().splitlines())
+
+    LOCK = "examples/ci/php/composer.lock"
+
+    def test_one_published_since_is_told_of_a_change_that_has_nothing_to_do_with_it(self):
+        """Run 51979504522: two advisories of a package the change left alone."""
+        base = self.commit({self.LOCK: f"| {self.OLD} |\n"})
+        self.commit({"README.md": "x"})
+        run = self.read("--since", base)
+        self.assertEqual(run.returncode, 0, run.stdout + run.stderr)
+        self.assertIn(f"::warning file={self.LOCK}::advisories (tooling): {self.LOCK} had this before the change, "
+                      f"which does not fail for it: {self.OLD}", run.stdout)
+        self.assertIn(f"| `{self.LOCK}` | tooling | {self.OLD} |", (self.root / "summary").read_text())
+        self.assertNotIn("::error", run.stdout)
+        self.assertEqual(self.ran(), 1)
+        # Every other run fails for it.
+        for arguments in [[], ["--since", ""], ["--since", "0" * 40]]:
+            with self.subTest(arguments=arguments):
+                run = self.read(*arguments)
+                self.assertEqual(run.returncode, 1)
+                self.assertIn(f"::error file={self.LOCK}::advisories (tooling)", run.stdout)
+                self.assertEqual((self.root / "summary").read_text(), "")
+
+    def test_one_the_change_brings_fails_and_is_named_apart_from_what_was_there(self):
+        clean, old = (self.commit({self.LOCK: text}) for text in ["# none\n", f"{self.OLD}\n"])
+        self.commit({self.LOCK: f"{self.OLD}\n{self.NEW}\n"})
+        run = self.read("--since", old)
+        self.assertEqual(run.returncode, 1, run.stdout)
+        self.assertIn(f"the change brings {self.NEW} to {self.LOCK}", run.stdout)
+        self.assertEqual((self.root / "summary").read_text(), "")
+        run = self.read("--since", clean)
+        self.assertEqual(run.returncode, 1)
+        self.assertIn(f"the change brings {self.NEW} {self.OLD} to {self.LOCK}", run.stdout)
+
+    def test_a_lockfile_changed_for_something_else_or_mended_in_part_is_told(self):
+        base = self.commit({self.LOCK: f"{self.OLD}\n{self.NEW}\n"})
+        self.commit({self.LOCK: f"# another\n{self.OLD}\n"})
+        run = self.read("--since", base)
+        self.assertEqual(run.returncode, 0, run.stdout + run.stderr)
+        self.assertIn(f"which does not fail for it: {self.OLD}", run.stdout)
+        self.assertEqual(self.ran(), 2)
+
+    def test_a_new_lockfile_brings_what_it_holds(self):
+        base = self.commit({"README.md": "x"})
+        self.commit({self.LOCK: f"{self.OLD}\n"})
+        run = self.read("--since", base)
+        self.assertEqual(run.returncode, 1, run.stdout)
+        self.assertIn(f"the change brings {self.OLD} to {self.LOCK}", run.stdout)
+
+    def test_a_change_of_what_the_reader_passes_over_is_a_change_of_what_it_finds(self):
+        base = self.commit({self.LOCK: "# none\n", "examples/ci/php/composer.json": "{}"})
+        (self.repository / "examples/ci/php/composer.json").write_text('{"config": {}}')
+        self.commit({self.LOCK: "a finding with no id\n"})
+        self.assertEqual(self.read("--since", base).returncode, 1)
+
+    def test_a_finding_with_no_id_fails_only_where_what_it_reads_changed(self):
+        base = self.commit({self.LOCK: "quarantined\n"})
+        self.commit({"README.md": "x"})
+        run = self.read("--since", base)
+        self.assertEqual(run.returncode, 0, run.stdout)
+        self.assertIn("the reading failed and named none", run.stdout)
+        self.commit({self.LOCK: "quarantined\n# more\n"})
+        self.assertEqual(self.read("--since", base).returncode, 1)
+
+    def test_a_reading_nobody_answered_is_made_again_and_one_that_found_something_is_not(self):
+        self.commit({self.LOCK: "# none\n"})
+        run = self.read(offline=2, ADVISORIES_TRIES="3")
+        self.assertEqual((run.returncode, self.ran()), (0, 3), run.stdout)
+        run = self.read(offline=3, ADVISORIES_TRIES="3")
+        self.assertEqual((run.returncode, self.ran()), (1, 3), run.stdout)
+        run = self.read(offline=1)
+        self.assertEqual((run.returncode, self.ran()), (1, 1), run.stdout)
+        self.commit({self.LOCK: f"{self.OLD}\n"})
+        run = self.read(ADVISORIES_TRIES="3")
+        self.assertEqual((run.returncode, self.ran()), (1, 1), run.stdout)
+
+    def test_a_project_below_the_root_is_held_against_its_own_directory(self):
+        base = self.commit({"app/composer.lock": f"{self.OLD}\n", "app/composer.json": "{}"})
+        self.commit({"app/composer.lock": f"{self.OLD}\n#\n"})
+        run = self.read("--since", base, ADVISORIES_ROOT=str(self.repository / "app"))
+        self.assertEqual(run.returncode, 0, run.stdout + run.stderr)
+        self.assertEqual(run.stdout.count("::warning file=composer.lock::"), 2)
+
+    def test_arguments_it_does_not_know_are_refused(self):
+        self.commit({self.LOCK: "# none\n"})
+        for arguments in [["--since"], ["--since", "a", "b"], ["--everything"], ["HEAD"]]:
+            with self.subTest(arguments=arguments):
+                self.assertEqual(self.read(*arguments).returncode, 2)
+
+
+class Findings(unittest.TestCase):
+    def test_what_each_reader_says_is_read(self):
+        body = re.search(r"(?ms)^findings\(\) \{.*?^\}", SCRIPT.read_text()).group(0)
+        said = ("warning[advisory-not-detected]: advisory was not encountered\n  12 | \"RUSTSEC-2023-0071\"\n\n"
+                "ID:        \x1b[1mRUSTSEC-2024-0002\x1b[0m\n"
+                "Crate:     foo\nVersion:   1.0.0\nWarning:   yanked\n\n"
+                "Crate:     bar\nVersion:   2.0.0\nWarning:   unmaintained\nID:        RUSTSEC-2024-0003\n"
+                "| PKSA-nd2j-dhbc-377c | sibling of CVE-2026-141398 / CVE-2026-140253 |\n"
+                "https://github.com/advisories/GHSA-5cvh-686p-h46c\nPYSEC-2024-1\n")
+        run = subprocess.run(["bash", "-c", f"{body}\nfindings"], input=said, capture_output=True, text=True,
+                             check=True, env={**os.environ, "LC_ALL": "C"})
+        self.assertEqual(run.stdout.splitlines(), [
+            "CVE-2026-140253", "CVE-2026-141398", "GHSA-5cvh-686p-h46c", "PKSA-nd2j-dhbc-377c", "PYSEC-2024-1",
+            "RUSTSEC-2024-0002", "RUSTSEC-2024-0003", "yanked foo@1.0.0"])
+
+
+class Workflows(unittest.TestCase):
+    def test_a_change_is_held_against_its_base_and_a_night_against_nothing(self):
+        for kit in ["rust", "ts", "php"]:
+            text = (ROOT / f".github/workflows/kit-{kit}.yml").read_text()
+            with self.subTest(kit=kit):
+                self.assertIn('/.github/scripts/advisories.sh" --since "$BASE"\n', text)
+                job = text[text.index("\n  supply-chain:\n"):]
+                job = job[:job.index("      - *verdict\n")]
+                self.assertIn("      - *history\n", job)
+                self.assertIn('kit-base.sh" supply-chain "${CALLER} / supply-chain"', job)
+                self.assertIn("          BASE: ${{ steps.base.outputs.supply-chain }}\n", job)
+                self.assertIn("          ADVISORIES_TRIES: 3\n", job)
+        gate = (ROOT / ".github/workflows/ci.yml").read_text()
+        self.assertIn('        .github/scripts/advisories.sh --since "$BASE"\n', gate)
+        self.assertRegex(gate, r"(?m)^  schedule:$")
+        # The train takes no commit the nightly gate did not pass on.
+        self.assertRegex((ROOT / ".github/workflows/train.yml").read_text(), r"(?m)^      sweeps: ci\.yml ")
+
+
 class OnlyHere(unittest.TestCase):
     def callers(self) -> list[tuple[str, str]]:
         """Each line of a workflow, a script or the justfile that runs a
