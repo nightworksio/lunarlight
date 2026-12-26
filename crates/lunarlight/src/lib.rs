@@ -91,6 +91,9 @@ pub use lunarlight_ip as ip;
 #[cfg(feature = "lines")]
 pub use lunarlight_lines as lines;
 
+#[cfg(feature = "lock")]
+pub use lunarlight_lock as lock;
+
 #[cfg(feature = "named")]
 pub use lunarlight_named as named;
 

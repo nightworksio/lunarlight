@@ -171,7 +171,7 @@ HTTP fixtures, and `doctor` reports.
    the L0 errors therefore live in `lunarlight-problem` itself:
    `SecretError` and the errors of `lines`, every reader's `Refusal` among
    them, always, and the errors of `glob`, `rand`, `ip`, `cbor`, `units`,
-   `bytes` and `clock` behind its features of those names.
+   `bytes`, `clock` and `lock` behind its features of those names.
    Errors are shaped one way, and the architecture test holds it: a port's
    is `<Port>Error` and a reader's is `Error`; every public error answers
    `kind() -> &'static str`, the word a vector expects; a kind is an enum
@@ -229,7 +229,7 @@ Every editor of a structured text names its edits and refusals as
 
 ```
 L0 base      secret · clock · rand · lines · glob · port · shown · backoff
-             named · ip · cbor · units · slack · bytes · calendar · idna · encoding · unicode
+             named · ip · cbor · units · slack · bytes · calendar · idna · encoding · unicode · lock
 L1 values    http · socket · problem · locale · xml · json · yaml · sse
              version · codegen · schedule · csv · ident · gitconfig · url
              schema · trace · tar · gzip · crypto (+ crypto-rustcrypto, crypto-native, crypto-webcrypto)
@@ -373,7 +373,7 @@ Each layer's components are described in a file of their own:
 
 - [L0 base](.docs/spec/l0.md): `secret`, `clock`, `rand`, `port`, `lines`,
   `glob`, `shown`, `backoff`, `named`, `ip`, `cbor`, `units`, `slack`,
-  `bytes`, `calendar`, `idna`, `encoding`, `unicode`.
+  `bytes`, `calendar`, `idna`, `encoding`, `unicode`, `lock`.
 - [L1 values](.docs/spec/l1.md), [those that read and write a written
   form](.docs/spec/l1-formats.md), [those that read an
   archive](.docs/spec/l1-archives.md), and [keys, signatures and sealed

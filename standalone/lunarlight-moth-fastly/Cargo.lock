@@ -782,6 +782,10 @@ dependencies = [
 ]
 
 [[package]]
+name = "lunarlight-lock"
+version = "0.0.0"
+
+[[package]]
 name = "lunarlight-moth"
 version = "0.0.0"
 dependencies = [
@@ -881,6 +885,7 @@ dependencies = [
  "lunarlight-http",
  "lunarlight-json",
  "lunarlight-lines",
+ "lunarlight-lock",
  "lunarlight-port",
  "lunarlight-rand",
  "lunarlight-secret",

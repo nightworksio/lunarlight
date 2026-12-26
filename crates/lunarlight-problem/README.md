@@ -38,9 +38,10 @@ What is here:
   `lunarlight_idna::Error` with the `idna` feature,
   `lunarlight_cbor::Error` with the `cbor` feature,
   `lunarlight_units::Error` and `lunarlight_units::time::Error` with the
-  `units` feature, `lunarlight_bytes::Error` with the `bytes` feature
-  and `lunarlight_clock::NoTimeout` with the `clock` feature, each off
-  by default.
+  `units` feature, `lunarlight_bytes::Error` with the `bytes` feature,
+  `lunarlight_clock::NoTimeout` with the `clock` feature and
+  `lunarlight_lock::TooManyKeys` with the `lock` feature, each off by
+  default.
 - What every problem's wording passes through: `withheld`, which keeps a
   credential out of it, `still_failing`, for a failure that survived
   being tried again, and `plural`, for a count in a sentence.

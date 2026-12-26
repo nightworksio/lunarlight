@@ -1,0 +1,17 @@
+[package]
+name = "lunarlight-lock"
+description = "An async lock with no runtime, fair and safe to cancel, and one lock for each key"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+repository.workspace = true
+authors.workspace = true
+publish.workspace = true
+
+[dev-dependencies]
+# The waker that counts how often it was woken, and the poll with it.
+lunarlight-testkit.workspace = true
+
+[lints]
+workspace = true
