@@ -191,6 +191,7 @@ describe('a change written in one GraphQL commit', () => {
             200,
             'Resource not accessible; and more',
         ]);
+        expect(refused(held(), answer([{ type: 'NOT_FOUND' }]))[0]).toBe('missing');
         expect(refused(held(), '{"data":{"createCommitOnBranch":null}}')[0]).toBe('malformed');
         const unnamed = '{"data":{"createCommitOnBranch":{"commit":{"oid":7}}}}';
         expect(refused(held(), unnamed)[0]).toBe('malformed');

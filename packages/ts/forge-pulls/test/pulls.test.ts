@@ -1,6 +1,6 @@
 import { describe, expect, test } from 'vitest';
 
-import { driven } from '../../tools/flows.ts';
+import { answeredJson as answered, driven } from '../../tools/flows.ts';
 import {
     Api,
     type Flow,
@@ -33,11 +33,6 @@ import {
     pullsInto,
     pushes,
 } from '../src/index.ts';
-
-/** An answer of `status` whose body is `body` written as JSON. */
-function answered(body: unknown, status = 200): HttpResponse {
-    return { status, headers: [], body: JSON.stringify(body) };
-}
 
 /** What `flow` finds over `answers`, or what it threw. */
 function found<T>(flow: Flow<T>, ...answers: HttpResponse[]): unknown {

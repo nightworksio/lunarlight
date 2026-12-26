@@ -402,8 +402,12 @@ export function answered(forge: Forge, response: HttpResponse): Answered {
     throw declined(response.status, said);
 }
 
-/** What `errors` say, each message joined to the next by `; `. */
-function saidBy(errors: readonly Unresolved[]): string {
+/**
+ * What `errors` say, each message joined to the next by `; `.
+ *
+ * @internal
+ */
+export function saidBy(errors: readonly Unresolved[]): string {
     return errors.flatMap((error) => error.message() ?? []).join('; ');
 }
 
