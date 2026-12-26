@@ -193,3 +193,21 @@ fn a_rule_over_several_settings_is_a_fault_of_the_application() {
         "1 setting cannot be used: TLS_KEY is not set beside TLS_CERT"
     );
 }
+
+#[test]
+fn a_setting_that_another_needs_is_missing_and_told_as_any_that_is() {
+    let secrets = set(&[("USERNAME", "ada"), ("PASSWORDS", "s3cr3t")]);
+    let mut from = Reader::new(&secrets).given(["USERNAME", "PASSWORDS"]);
+    let username = now(from.optional::<String>("USERNAME")).unwrap();
+    let password = now(from.optional::<Secret<String>>("PASSWORD")).unwrap();
+    let both = match (username, password) {
+        (Some(_), None) => Err(from.missing("PASSWORD")),
+        _ => Ok(()),
+    };
+    assert_eq!(both, Err(Fault::missing("PASSWORD")));
+    let error = from.finish(|| both).unwrap_err();
+    assert_eq!(
+        error.to_string(),
+        "1 setting cannot be used: PASSWORD is missing, though PASSWORDS is set"
+    );
+}

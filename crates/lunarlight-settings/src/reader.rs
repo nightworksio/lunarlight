@@ -114,6 +114,13 @@ impl<'s, S: Secrets + ?Sized> Reader<'s, S> {
         self.kept(Fault::wrong(name, expects))
     }
 
+    /// The fault of the setting `name`, which was asked for as one that is
+    /// [`optional`](Self::optional) and is needed all the same, as another is
+    /// set: a password, where there is the name of whoever signs in with it.
+    pub fn missing(&mut self, name: &str) -> Fault {
+        self.kept(Fault::missing(name))
+    }
+
     /// The settings that were asked for and are not set, each with the name
     /// that is set, that nothing asked for and that is near it: of those
     /// that are optional or have a default too, which are used without a
