@@ -90,7 +90,7 @@ impl Compression {
         Self { least: 1024 }
     }
 
-    /// Answers of at least `bytes`.
+    /// Answers of at least `bytes`, and never one of none.
     #[must_use]
     pub const fn least(mut self, bytes: usize) -> Self {
         self.least = bytes;
@@ -133,7 +133,10 @@ impl Compression {
     fn gains(self, length: usize, media: Option<&HeaderValue>) -> bool {
         let media = media.and_then(|media| media.to_str().ok());
         let media = media.and_then(MediaType::parse);
-        length >= self.least
+        // Nothing is no shorter packed; and an answer whose body its host is
+        // still to send has none here.
+        length > 0
+            && length >= self.least
             && media.is_some_and(|media| {
                 media.kind() == "text"
                     || media.is_json()

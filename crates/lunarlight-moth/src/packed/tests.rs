@@ -403,3 +403,19 @@ fn a_304_made_elsewhere_is_told_of_the_body_it_stands_for() {
         assert_eq!(said(&plain), LEFT);
     }
 }
+
+#[test]
+fn an_answer_with_no_body_or_one_still_to_be_written_is_never_packed() {
+    let written = |answer: crate::AnswerStream| {
+        let pieces = answer.produced(1, |writer| std::future::ready(writer.end()));
+        std::future::ready(pieces.media(HeaderValue::from_static("text/csv")))
+    };
+    let app = App::new(())
+        .get("/", written)
+        .unwrap()
+        .compression(Compression::new().least(0));
+    assert_eq!(said(&asked(&app, Method::GET, &[TAKES])), LEFT);
+    let shortest = || long(1, "text/plain", &[]);
+    let app = answering(shortest).compression(Compression::new().least(0));
+    assert_eq!(said(&asked(&app, Method::GET, &[TAKES])), PACKED);
+}
