@@ -33,9 +33,11 @@ use crate::canonical::encoded;
 use crate::endpoint::Endpoint;
 
 mod listing;
+mod parts;
 mod upload;
 
 pub use listing::{Listed, MOST_AFTER_BYTES, MOST_KEYS, MOST_LISTING_BYTES, listed};
+pub use parts::{MOST_PARTS, MOST_UPLOADS, Unfinished, begun, joined, let_gone, part_tag, uploads};
 pub use upload::{FILE_FIELD, PostForm, Upload};
 
 /// The first label of S3's host, and the name it signs with.
@@ -419,6 +421,9 @@ pub enum S3Kind {
     Undated,
     /// S3 answered a listing of keys that is not one, or not whole.
     Listing,
+    /// A part of an upload has a number S3 gives none, an upload is joined of
+    /// no part or of too many, or S3 answered one with no id or no tag.
+    Part,
 }
 
 impl S3Kind {
@@ -433,6 +438,7 @@ impl S3Kind {
             Self::TooLarge => "too_large",
             Self::Undated => "undated",
             Self::Listing => "bad_listing",
+            Self::Part => "bad_part",
         }
     }
 }
@@ -518,6 +524,9 @@ impl fmt::Display for S3Error {
             S3Kind::Listing => {
                 f.write_str("S3 answered a listing of keys that is not one, or not whole")
             }
+            S3Kind::Part => f.write_str(
+                "an upload has 1 to 10000 parts, and S3 names each upload and tags each part",
+            ),
         }
     }
 }

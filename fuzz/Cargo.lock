@@ -868,6 +868,7 @@ dependencies = [
  "lunarlight-lines",
  "lunarlight-secret",
  "lunarlight-url",
+ "lunarlight-xml",
  "sha2",
  "zeroize",
 ]

@@ -132,6 +132,11 @@ impl Explain for S3Error {
                 "No key was read from it, and nothing was changed.",
                 "Check that the endpoint is S3's or one that speaks its API whole: it answers ListObjectsV2 with a ListBucketResult.",
             ),
+            S3Kind::Part => (
+                "An S3 object was not put in parts.",
+                "No object was put, and any that was there is there still.",
+                "Put 1 to 10000 parts, at an endpoint that is S3's or speaks its API whole: it names each upload and tags each part.",
+            ),
         };
         Problem::new(code, what, means, todo)
     }

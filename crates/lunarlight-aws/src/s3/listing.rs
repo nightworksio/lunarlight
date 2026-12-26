@@ -142,7 +142,7 @@ fn read(response: &Response) -> Option<Listed> {
         "false" => false,
         _ => return None,
     };
-    let escaped = element(result, "EncodingType") == Some(ESCAPED);
+    let escaped = escapes(result);
     let keys = named(result, "Contents", "Key", escaped)?;
     let prefixes = named(result, "CommonPrefixes", "Prefix", escaped)?;
     // S3 names keys and prefixes in one order, so the last it named is
@@ -154,6 +154,12 @@ fn read(response: &Response) -> Option<Listed> {
         prefixes,
         more,
     })
+}
+
+/// Whether the listing `result` says its keys are escaped as a URL writes
+/// them.
+pub(super) fn escapes(result: &str) -> bool {
+    element(result, "EncodingType") == Some(ESCAPED)
 }
 
 /// What each `block` of `text` names in its `name`, where every block
@@ -173,7 +179,7 @@ fn named(text: &str, block: &str, name: &str, escaped: bool) -> Option<Vec<Strin
 /// escaped as a URL writes it a name holds neither, and one that is not
 /// holds a reference this does not resolve, which read as it stands would
 /// be another key.
-fn plain(text: &str, escaped: bool) -> Option<String> {
+pub(super) fn plain(text: &str, escaped: bool) -> Option<String> {
     if text.contains(['&', '<']) {
         return None;
     }

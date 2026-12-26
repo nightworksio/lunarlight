@@ -1904,6 +1904,7 @@ dependencies = [
  "lunarlight-secret",
  "lunarlight-testkit",
  "lunarlight-url",
+ "lunarlight-xml",
  "serde",
  "serde_json",
  "sha2",

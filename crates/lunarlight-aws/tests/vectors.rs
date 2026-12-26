@@ -77,6 +77,9 @@ mod runner {
         most: Option<u64>,
         body: Option<String>,
         media_type: Option<String>,
+        upload: Option<String>,
+        number: Option<u16>,
+        tags: Option<Vec<String>>,
         prefix: Option<String>,
         after: Option<String>,
         deep: Option<bool>,
@@ -90,6 +93,7 @@ mod runner {
         body: Option<String>,
         most: Option<u64>,
         last_modified: Option<String>,
+        etag: Option<String>,
     }
 
     #[derive(Deserialize)]
@@ -577,6 +581,21 @@ mod runner {
             "put_absent" => bucket.put_absent(key, asked.body.clone().unwrap().into_bytes()),
             "put_as" => bucket.put_as(key, asked.media_type.as_deref().unwrap()),
             "delete" => bucket.delete(key),
+            "begin" => bucket.begin(key),
+            "put_part" => {
+                let contents = asked.body.clone().unwrap().into_bytes();
+                let upload = asked.upload.as_deref().unwrap();
+                bucket.put_part(key, upload, asked.number.unwrap(), contents)
+            }
+            "join" => {
+                let upload = asked.upload.as_deref().unwrap();
+                bucket.join(key, upload, asked.tags.as_deref().unwrap())
+            }
+            "let_go" => bucket.let_go(key, asked.upload.as_deref().unwrap()),
+            "uploads" => {
+                let upload = asked.upload.as_deref();
+                bucket.uploads(upload.map(|upload| (key, upload)))
+            }
             "list" => bucket.list(
                 asked.prefix.as_deref().unwrap(),
                 asked.after.as_deref().unwrap_or_default(),
@@ -600,7 +619,9 @@ mod runner {
     /// what it says.
     fn s3_answer(answered: &AnsweredObject) -> Result<Json, Json> {
         let told = answered.last_modified.as_deref();
-        let headers = Headers::received(told.map(|told| ("Last-Modified", told)));
+        let told = told.map(|told| ("Last-Modified", told));
+        let tag = answered.etag.as_deref().map(|tag| ("ETag", tag));
+        let headers = Headers::received(told.into_iter().chain(tag));
         let mut response = Response::new(answered.status, headers, "");
         response.body = answered.body.clone().map(String::into_bytes);
         let read = match answered.operation.as_str() {
@@ -612,6 +633,20 @@ mod runner {
             "put_absent" => s3::put_new(&response).map(|put| json!({ "put": put })),
             "modified" => s3::modified(&response)
                 .map(|put| json!({ "modified": put.map(|put| put.to_string()) })),
+            "begin" => s3::begun(&response).map(|upload| json!({ "upload": upload })),
+            "put_part" => s3::part_tag(&response).map(|tag| json!({ "tag": tag })),
+            "join" => s3::joined(&response).map(|()| json!({ "done": true })),
+            "let_go" => s3::let_gone(&response).map(|()| json!({ "done": true })),
+            "uploads" => s3::uploads(&response).map(|uploads| {
+                let uploads = uploads.iter().map(|one| {
+                    json!({
+                        "key": one.key,
+                        "upload": one.upload,
+                        "begun": one.begun.to_string(),
+                    })
+                });
+                json!({ "uploads": uploads.collect::<Vec<Json>>() })
+            }),
             "list" => s3::listed(&response).map(|listed| {
                 json!({
                     "keys": listed.keys(),
