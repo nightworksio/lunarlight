@@ -73,6 +73,9 @@ namespace Lunarlight\Yaml {
 
         /** A key would be added to a flow mapping. */
         case Flow = 'flow';
+
+        /** An item cannot be added to a sequence, or taken out, with every other value as it is. */
+        case Layout = 'layout';
     }
 
     /** How a text value is written, by the word every language spells it with. */
@@ -315,9 +318,10 @@ namespace Lunarlight\Yaml {
     }
 
     /**
-     * A scalar of a text set at a path, with every other byte of the text as it was, comments and
-     * blank lines among them. A path is a list of steps, each a key of a mapping or, where the value
-     * is a sequence, an index in decimal digits from 0. Its methods are static, and nothing makes one.
+     * A scalar of a text set at a path, and an item of a sequence added or taken out, with every
+     * other byte of the text as it was, comments and blank lines among them. A path is a list of
+     * steps, each a key of a mapping or, where the value is a sequence, an index in decimal digits
+     * from 0. Its methods are static, and nothing makes one.
      */
     final class Edit
     {
@@ -369,6 +373,69 @@ namespace Lunarlight\Yaml {
             array $path,
             #[SensitiveParameter]
             bool|int|string|null $value,
+            ?Options $options = null,
+        ): string {
+        }
+
+        /**
+         * `text` with `value` added as an item after the last of the sequence at `path`: a line of its
+         * own at the column of the others, or in the brackets they stand in.
+         *
+         * @param list<string> $path
+         * @throws YamlError as {@see Edit::set()}, but `mismatch` where `path` names no sequence, and
+         *                   `layout` where the item cannot be written there with every other value as
+         *                   it is
+         * @throws TypeError where a step is no string
+         * @throws ValueError where a step or `value` is not UTF-8
+         */
+        public static function push(
+            #[SensitiveParameter]
+            string $text,
+            #[SensitiveParameter]
+            array $path,
+            #[SensitiveParameter]
+            bool|int|string|null $value,
+            ?Options $options = null,
+        ): string {
+        }
+
+        /**
+         * `text` with `value` added to the sequence at `path` as its item at `index`, from 0, before
+         * the one that has it. A comment above that one stays above it, but in brackets, where the
+         * new item stands right before it.
+         *
+         * @param list<string> $path
+         * @throws YamlError as {@see Edit::push()}, and `no_path` where `index` is past the end
+         * @throws TypeError where a step is no string
+         * @throws ValueError where a step or `value` is not UTF-8, or `index` is below zero
+         */
+        public static function insertAt(
+            #[SensitiveParameter]
+            string $text,
+            #[SensitiveParameter]
+            array $path,
+            int $index,
+            #[SensitiveParameter]
+            bool|int|string|null $value,
+            ?Options $options = null,
+        ): string {
+        }
+
+        /**
+         * `text` without the item at `index`, from 0, of the sequence at `path`, whatever it is. The
+         * comments around it stay, and `[]` is left where it was the only one.
+         *
+         * @param list<string> $path
+         * @throws YamlError as {@see Edit::insertAt()}, and `shared` where the item holds an anchor
+         * @throws TypeError where a step is no string
+         * @throws ValueError where a step is not UTF-8, or `index` is below zero
+         */
+        public static function removeAt(
+            #[SensitiveParameter]
+            string $text,
+            #[SensitiveParameter]
+            array $path,
+            int $index,
             ?Options $options = null,
         ): string {
         }

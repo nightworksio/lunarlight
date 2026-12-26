@@ -57,11 +57,14 @@ pub enum Reason {
     Shared,
     /// A key would be added to a flow mapping.
     Flow,
+    /// An item cannot be added to a sequence, or taken out of it, with
+    /// every other value as it is.
+    Layout,
 }
 
 impl Reason {
     /// Every case, in the order they are declared.
-    const ALL: [Self; 18] = [
+    const ALL: [Self; 19] = [
         Self::Syntax,
         Self::Empty,
         Self::Documents,
@@ -80,6 +83,7 @@ impl Reason {
         Self::NotScalar,
         Self::Shared,
         Self::Flow,
+        Self::Layout,
     ];
 
     /// The name of the case, the crate's kind.
@@ -103,6 +107,7 @@ impl Reason {
             Self::NotScalar => "not_scalar",
             Self::Shared => "shared",
             Self::Flow => "flow",
+            Self::Layout => "layout",
         }
     }
 
@@ -132,6 +137,7 @@ enumeration::enumeration!(Reason, "Lunarlight\\Yaml\\Reason", [
     NotScalar = "NotScalar": "not_scalar",
     Shared = "Shared": "shared",
     Flow = "Flow": "flow",
+    Layout = "Layout": "layout",
 ]);
 
 /// Why a text was not read, or an edit not made: the reason, the byte and
