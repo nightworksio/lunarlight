@@ -24,6 +24,15 @@ pub(crate) const LONGEST: usize = 64 * 1024;
 /// whole. A line that is longer comes out as one marker, however it was cut,
 /// and so do the lines of a private key that begins in it.
 ///
+/// One thing is answered otherwise, and it takes a known value that spans
+/// lines. What still has something in it after it was read eight times goes
+/// with the whole of its line, and the marker of such a value makes one line
+/// of the two it lies between. A stream may have shown what is before the
+/// marker by the time it reads what is after it, so it takes out the side
+/// that still has something in it, and leaves the other: how much goes
+/// beside such a marker hangs on where the input was cut, and never whether
+/// what the rules match does.
+///
 /// **What it holds back.**
 ///
 /// - With known values alone, and neither keys nor shapes: as many bytes as the
@@ -40,8 +49,8 @@ pub(crate) const LONGEST: usize = 64 * 1024;
 ///   an end that has none runs back over: 128. One that is not ends them.
 /// - A marker that names a known value, while another value may still start
 ///   within what it stands for: one of another name makes it the plain marker.
-///   Nothing it stands for is held, however long values go on overlapping, and
-///   with keys or shapes what is written of the line before it is.
+///   Nothing it stands for is held, however long values go on overlapping, nor
+///   is anything before it, however many of them make one line.
 /// - What the redaction writes is read again, as often as a whole text is,
 ///   since removing one thing can uncover another. Each of those readings
 ///   keeps what its last line left to the next, so a private key that only a
@@ -67,9 +76,6 @@ pub struct Stream {
     /// The marker of what is `covered`, where it is not written yet: its name
     /// hangs on what else starts within it.
     open: Option<Mark>,
-    /// What the first reading wrote of the line before the marker that is
-    /// `open`, where lines are read: the next reading reads the line whole.
-    begun: Vec<u8>,
     /// Whether `held` starts within a line that is too long.
     overlong: bool,
     /// Whether the front of that line is forgotten, so that `held` may start
@@ -112,7 +118,6 @@ impl Stream {
             held: Vec::new(),
             covered: 0,
             open: None,
-            begun: Vec::new(),
             overlong: false,
             cut: false,
             unbroken: 0,
@@ -198,11 +203,7 @@ impl Stream {
                 return;
             }
             match self.open.take() {
-                Some(open) => {
-                    let mut line = std::mem::take(&mut self.begun);
-                    self.rules.close(open, &mut line, &mut self.report);
-                    out.extend(self.read_again(line));
-                }
+                Some(open) => self.rules.close(open, out, &mut self.report),
                 None if self.covered == 0 => self.rules.mark(OVERLONG, out, &mut self.report),
                 None => {}
             }
@@ -255,7 +256,7 @@ impl Stream {
             let before = ..cut;
             spans.retain(|span| before.contains(&span.range.start));
         }
-        let mut written = std::mem::take(&mut self.begun);
+        let mut written = Vec::new();
         self.covered = self.rules.write(
             &self.held,
             &(self.covered..until),
@@ -268,11 +269,27 @@ impl Stream {
         self.hold = None;
         self.broken = self.broken.saturating_sub(until);
         self.unbroken = self.unbroken.saturating_sub(until);
-        if self.open.is_some() && self.rules.by_line() {
-            let last = written.iter().rposition(|byte| breaks(*byte));
-            self.begun = written.split_off(last.map_or(0, |last| last.saturating_add(1)));
+        out.extend(self.read_before(written));
+    }
+
+    /// What `written` comes to once it is read again, with the marker that is
+    /// open after it, where one is.
+    ///
+    /// Whichever way that marker is shown in the end, it is a wall: what is
+    /// before it reads the same whatever comes after it, so nothing has to
+    /// wait for it, but it reads otherwise than what a line ends with. So it
+    /// is read with a marker behind it, and that marker is left off again. A
+    /// line that went whole took the marker with it, and leaves none.
+    fn read_before(&mut self, mut written: Vec<u8>) -> Vec<u8> {
+        let wall = self.open.as_ref().map_or_else(Vec::new, |open| {
+            self.rules.written(open).as_bytes().to_vec()
+        });
+        written.extend(&wall);
+        let mut read = self.read_again(written);
+        if read.ends_with(&wall) {
+            read.truncate(read.len().saturating_sub(wall.len()));
         }
-        out.extend(self.read_again(written));
+        read
     }
 
     /// What the first reading `written` comes to once it is read again as
@@ -288,10 +305,10 @@ impl Stream {
     /// Nothing written is held for it. Where lines are read, what is let go
     /// of ends where a line of the text does, and what a reading writes of it
     /// ends with a break or a marker, as a break that a reading removes leaves
-    /// a marker or joins one. A marker that is still open is written with its
-    /// line. So the next reading reads its lines whole, and a marker is a wall
-    /// that nothing after it changes how what is before it reads. Where known
-    /// values alone are looked for, nothing is read by its line.
+    /// a marker or joins one. So the next reading reads its lines whole, and a
+    /// marker is a wall that nothing after it changes how what is before it
+    /// reads. Where known values alone are looked for, nothing is read by its
+    /// line.
     fn read_again(&mut self, written: Vec<u8>) -> Vec<u8> {
         // What the first reading wrote is new to the second.
         let mut changed = true;

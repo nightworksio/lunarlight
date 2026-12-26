@@ -67,7 +67,7 @@ impl Rules {
 
     /// The marker `mark` is written as: the one that names it, the one drawn
     /// from its value, or the marker.
-    pub(super) fn written<'m>(&'m self, mark: &'m Mark) -> &'m str {
+    pub(crate) fn written<'m>(&'m self, mark: &'m Mark) -> &'m str {
         match mark.shown {
             Shown::Named(at) => self.named.get(at).map_or(&self.marker, String::as_str),
             Shown::Open | Shown::Plain => mark.drawn.as_deref().unwrap_or(&self.marker),

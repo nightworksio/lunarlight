@@ -65,7 +65,10 @@ Four promises hold for every one of them:
   text, or one that names a known value, is a wall no rule reads into or
   across.
 - **A `Stream` answers as `Redactor::text` does**, wherever its input
-  was cut.
+  was cut, and holds no more of it for a stranger's text than for any
+  other. One answer differs: what eight readings leave goes with its whole
+  line, and beside a known value that spans lines a stream takes out the
+  side it is on alone.
 - **Twice the text is twice the work**, whatever is in it. A log line is
   written by whoever sends the request.
 

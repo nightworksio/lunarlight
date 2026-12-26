@@ -142,10 +142,10 @@ fn a_named_marker_that_waits_holds_nothing_it_stands_for() {
     assert_eq!(stream.report().total(), 1);
 }
 
-/// Where lines are read, the line before a marker that waits is read again
-/// with it, as it is in a whole text.
+/// Where lines are read, what is before a marker that waits is read again as
+/// it is before a marker in a whole text.
 #[test]
-fn a_named_marker_that_waits_across_lines_is_read_again_with_its_line() {
+fn what_is_before_a_named_marker_that_waits_is_read_again_before_it() {
     let values = [("A", "a\nbcd"), ("B", "cdef")];
     let shapes = [("end", "z$"), ("start", "^y")];
     let shapes = shapes.map(|(name, pattern)| Shape::new(name, pattern).unwrap());
@@ -159,11 +159,70 @@ fn a_named_marker_that_waits_across_lines_is_read_again_with_its_line() {
         ("a\nbcd", "[REDACTED:A]"),
         ("a\nbcdef", "[REDACTED]"),
         ("ok\nxza\nbcdef yz", "ok\nx[REDACTED][REDACTED] y[REDACTED]"),
-        ("zzzzzzzzza\nbcdy", "[REDACTED]"),
+        ("xz a\nbcdy", "xz [REDACTED:A][REDACTED]"),
     ] {
         let text = format!("{text}{after}");
         let written = cut_anywhere(&redactor, &text);
         assert_eq!(written, format!("{expected}{after}"), "{text:?}");
+    }
+}
+
+/// A value of several lines whose markers make one line of a whole log: each
+/// is shown once its name is settled, and as little is held after a thousand
+/// of them as after one.
+#[test]
+fn a_named_marker_on_every_line_break_holds_no_more_than_one() {
+    let redactor = named(&[("A", "a\nb")]).build().unwrap();
+    let mut stream = redactor.stream();
+    let mut out = stream.push("b a\n".repeat(8).as_bytes());
+    let held = stream.held.len();
+    for _ in 0..1_000 {
+        let shown = stream.push(b"b a\n");
+        assert_eq!(String::from_utf8_lossy(&shown), "[REDACTED:A] ");
+        assert_eq!(stream.held.len(), held);
+        out.extend(shown);
+    }
+    out.extend(stream.finish());
+    let text = "b a\n".repeat(1_008);
+    assert_eq!(
+        (String::from_utf8(out).unwrap(), stream.report().clone()),
+        whole(&redactor, &text)
+    );
+
+    let work = |lines: usize| {
+        let text = "b a\n".repeat(lines);
+        looks(|| drop(streamed(redactor.stream(), text.as_bytes().chunks(4))))
+    };
+    let (once, twice) = (work(500), work(1_000));
+    assert!(twice < once * 5 / 2, "{once} {twice}");
+}
+
+/// What eight readings leave goes with its line, whole in a whole text. A
+/// stream that let go of what is before the marker of a value of several
+/// lines takes out each side that still has something in it by itself,
+/// whether the marker is named or not.
+#[test]
+fn what_the_last_reading_takes_beside_a_value_of_several_lines_is_its_own_side() {
+    let after = "\nx".repeat(20);
+    let text = format!("ok\nzzzzzzzzza\nbcdy{after}");
+    let one = format!("ok\n[REDACTED]{after}");
+    for (rules, apart) in [
+        (
+            named(&[("A", "a\nbcd")]),
+            "[REDACTED][REDACTED:A][REDACTED]",
+        ),
+        (
+            Redactor::builder().known(known(&["a\nbcd"])),
+            "[REDACTED][REDACTED]",
+        ),
+    ] {
+        let edges = [("end", "z$"), ("start", "^y")]
+            .map(|(name, pattern)| Shape::new(name, pattern).unwrap());
+        let redactor = rules.shapes(edges.to_vec()).build().unwrap();
+        assert_eq!(redactor.text(&text), one);
+        assert_eq!(streamed(redactor.stream(), [text.as_bytes()]).0, one);
+        let (shown, _) = streamed(redactor.stream(), text.as_bytes().chunks(1));
+        assert_eq!(shown, format!("ok\n{apart}{after}"));
     }
 }
 
