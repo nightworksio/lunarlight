@@ -1,0 +1,31 @@
+{
+  "component": "forge",
+  "case": "pages/forgejo-confirmed-tree-the-directory-above-names",
+  "input": {
+    "forge": "forgejo",
+    "call": {
+      "confirmed_tree": {
+        "reference": "main",
+        "path": "state/kv"
+      }
+    },
+    "answers": [
+      {
+        "status": 400,
+        "body": "{\"message\": \"sha not found [main:state/kv]\"}"
+      },
+      {
+        "status": 200,
+        "body": "{\"sha\": \"t\", \"truncated\": false, \"tree\": [{\"path\": \"kv\", \"mode\": \"040000\", \"type\": \"tree\", \"sha\": \"1\"}]}"
+      },
+      {
+        "status": 200,
+        "body": "{\"sha\": \"t\", \"truncated\": false, \"tree\": []}"
+      }
+    ]
+  },
+  "expect": {
+    "error": "answered",
+    "said": "sha not found [main:state/kv]"
+  }
+}

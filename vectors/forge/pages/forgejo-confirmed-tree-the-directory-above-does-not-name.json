@@ -1,0 +1,38 @@
+{
+  "component": "forge",
+  "case": "pages/forgejo-confirmed-tree-the-directory-above-does-not-name",
+  "input": {
+    "forge": "forgejo",
+    "call": {
+      "confirmed_tree": {
+        "reference": "main",
+        "path": "state/kv"
+      }
+    },
+    "answers": [
+      {
+        "status": 400,
+        "body": "{\"message\": \"sha not found [main:state/kv]\"}"
+      },
+      {
+        "status": 200,
+        "body": "{\"sha\": \"t\", \"truncated\": false, \"tree\": [{\"path\": \"other\", \"mode\": \"100644\", \"type\": \"blob\", \"sha\": \"2\"}]}"
+      },
+      {
+        "status": 200,
+        "body": "{\"sha\": \"t\", \"truncated\": false, \"tree\": []}"
+      }
+    ]
+  },
+  "expect": {
+    "ok": {
+      "found": null,
+      "whole": null,
+      "asked": [
+        "https://codeberg.org/api/v1/repos/acme/app/git/trees/main:state/kv?recursive=true&per_page=50",
+        "https://codeberg.org/api/v1/repos/acme/app/git/trees/main:state?per_page=50",
+        "https://codeberg.org/api/v1/repos/acme/app/git/trees/main:state?per_page=50&page=2"
+      ]
+    }
+  }
+}

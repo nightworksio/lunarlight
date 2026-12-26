@@ -1,0 +1,28 @@
+{
+  "component": "forge",
+  "case": "pages/github-confirmed-directory-not-there",
+  "input": {
+    "forge": "github",
+    "call": {
+      "confirmed_directory": {
+        "reference": "main",
+        "path": "state"
+      }
+    },
+    "answers": [
+      {
+        "status": 404,
+        "body": "{}"
+      }
+    ]
+  },
+  "expect": {
+    "ok": {
+      "found": null,
+      "whole": null,
+      "asked": [
+        "https://api.github.com/repos/acme/app/git/trees/main:state"
+      ]
+    }
+  }
+}
