@@ -131,8 +131,18 @@ fuzz_target!(|case: Case| {
     if let Ok(Some(hit)) = results::read_lookup(&response) {
         assert!(!format!("{hit:?}").contains("sig="));
     }
+    // An answer that holds no `ok`, written out or by an escape, says
+    // nothing to go on; a conflict's status alone says an entry is taken.
+    if !case.text.contains("ok") && !case.text.contains('\\') && case.status != 409 {
+        assert!(results::read_lookup(&response).is_err());
+        assert!(results::read_reserved(&response).is_err());
+        assert!(results::read_finalized(&response).is_err());
+    }
     if let Ok(Reservation::Upload(signed)) = results::read_reserved(&response) {
         assert!(signed.origin().starts_with("http"));
+        if let Ok(secure) = signed.https_only() {
+            assert!(secure.origin().starts_with("https://"));
+        }
     }
     let _ = results::read_finalized(&response);
     let _ = results::read_created(&response);
