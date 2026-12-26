@@ -3,8 +3,8 @@
 
 use serde_json::{Value as Json, json};
 
-use super::{APPLICATION, SERVICE, activity, bot, command, form, press, public};
-use crate::inbox::{SLACK_HOOKS, discord, matrix, slack, teams};
+use super::{APPLICATION, SERVICE, activity, bot, command, form, press, public, slack_one};
+use crate::inbox::{discord, matrix, teams};
 
 /// A Discord command, given in a server's channel by a member with roles.
 fn discord_command() -> Json {
@@ -75,17 +75,14 @@ fn a_discord_interaction_names_its_server_its_member_s_roles_and_itself() {
 
 #[test]
 fn a_slack_command_and_press_name_their_workspace_and_organization() {
-    let asked = command(slack::read(
-        SLACK_HOOKS,
-        &form(&[
-            ("command", "/d"),
-            ("channel_id", "C1"),
-            ("user_id", "U1"),
-            ("team_id", "T1"),
-            ("enterprise_id", "E1"),
-            ("response_url", super::RESPONSE),
-        ]),
-    ));
+    let asked = command(slack_one(&form(&[
+        ("command", "/d"),
+        ("channel_id", "C1"),
+        ("user_id", "U1"),
+        ("team_id", "T1"),
+        ("enterprise_id", "E1"),
+        ("response_url", super::RESPONSE),
+    ])));
     assert_eq!(
         (asked.workspace(), asked.enterprise()),
         (Some("T1"), Some("E1"))
@@ -100,12 +97,7 @@ fn a_slack_command_and_press_name_their_workspace_and_organization() {
         "response_url": "https://hooks.slack.com/actions/T1/1/x",
         "actions": [{ "action_id": "go" }]
     });
-    let read = |payload: &Json| {
-        slack::read(
-            SLACK_HOOKS,
-            &form(&[("payload", payload.to_string().as_str())]),
-        )
-    };
+    let read = |payload: &Json| slack_one(&form(&[("payload", payload.to_string().as_str())]));
     let pressed = press(read(&payload));
     assert_eq!(
         (pressed.workspace(), pressed.enterprise()),
@@ -146,7 +138,7 @@ fn a_press_names_an_id_of_any_script_as_it_was_written() {
             "actions": [{ "action_id": block["elements"][0]["action_id"] }]
         });
         let sent = form(&[("payload", payload.to_string().as_str())]);
-        assert_eq!(press(slack::read(SLACK_HOOKS, &sent)).action(), id);
+        assert_eq!(press(slack_one(&sent)).action(), id);
         // A Teams card names it as its `verb`.
         let mut body = activity();
         body["type"] = json!("invoke");
