@@ -9,6 +9,7 @@ declare(strict_types=1);
 
 namespace Lunarlight\Shown {
     use SensitiveParameter;
+    use ValueError;
 
     /**
      * Text from elsewhere, written so that a terminal or a log shows what it is.
@@ -17,7 +18,8 @@ namespace Lunarlight\Shown {
      * `\u{1b}` and the like for the rest. A character that shows as nothing, a format character of
      * Unicode ({@see Shown::FORMAT}) or a line or paragraph separator, is written as its escape
      * too, such as `\u{202e}`. Every other character is written as itself. The escapes are those of
-     * Rust's `char::escape_default`. A piece of the text that is not UTF-8 is written as U+FFFD.
+     * Rust's `char::escape_default`. A piece of the text that is not UTF-8 is written as U+FFFD by
+     * `value` and `lines`, and as the escape of each of its bytes by the others.
      */
     final class Shown
     {
@@ -51,6 +53,49 @@ namespace Lunarlight\Shown {
          * line's ending; one anywhere else is escaped.
          */
         public static function lines(#[SensitiveParameter] string $text): string
+        {
+        }
+
+        /**
+         * Bytes that should be text and need not be, such as a file's name, written as `value`
+         * writes a text, each byte that is no text as `\x` and its two hexadecimal digits. So two
+         * names that differ in a byte are shown as two.
+         */
+        public static function bytes(#[SensitiveParameter] string $bytes): string
+        {
+        }
+
+        /**
+         * How many columns of a terminal `text` takes, on one line: two for an ideograph or an
+         * emoji, none for a mark over another character, and one for any other. Where terminals
+         * differ, as on a family of emoji joined into one, the larger is counted.
+         */
+        public static function columns(#[SensitiveParameter] string $text): int
+        {
+        }
+
+        /**
+         * One value, written as `bytes` writes it and held to `columns` of a terminal: as it is
+         * where it fits, and otherwise cut, with `…` after what is kept, counted in `columns`. The
+         * cut is never within a character a reader sees as one or within an escape.
+         *
+         * @throws ValueError where `columns` is below zero
+         */
+        public static function within(#[SensitiveParameter] string $value, int $columns): string
+        {
+        }
+
+        /**
+         * Text of several lines, such as the output of a command, as lines of at most `columns` of
+         * a terminal, two at the least, each written as `bytes` writes a value. A line is broken at
+         * the last space that leaves it within them, and a word wider than a line within it. A line
+         * that goes on is not told from a line of the text: a caller that has to, indents each.
+         *
+         * @return list<string>
+         *
+         * @throws ValueError where `columns` is below zero
+         */
+        public static function wrapped(#[SensitiveParameter] string $text, int $columns): array
         {
         }
 

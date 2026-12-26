@@ -284,6 +284,7 @@ pub(crate) fn randomizer(
     feature = "redact",
     feature = "schedule",
     feature = "secret",
+    feature = "shown",
     feature = "sse",
     feature = "statement",
     feature = "units",
