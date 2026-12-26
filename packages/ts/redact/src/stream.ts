@@ -13,6 +13,7 @@ import {
     lines,
 } from './rules.ts';
 import type { Range } from './scan.ts';
+import type { LeftOpen } from './taken.ts';
 
 /** The longest line that is read whole, in bytes, unless the caller says otherwise. */
 export const LONGEST: number = 64 * 1024;
@@ -36,6 +37,16 @@ export class Stream implements Public {
     #length = 0;
     /** How much of the front of what is held a marker already written stands for. */
     #covered = 0;
+    /**
+     * The marker of what is covered, where it is not written yet: its name hangs on what else starts
+     * within it.
+     */
+    #open: LeftOpen | undefined;
+    /**
+     * What the first reading wrote of the line before the marker that is open, where lines are read:
+     * the next reading reads the line whole.
+     */
+    #begun: Uint8Array = new Uint8Array();
     /** Whether what is held starts within a line that is too long. */
     #overlong = false;
     /** Whether the front of that line is forgotten, so that what is held may start within a word of it. */
@@ -153,7 +164,13 @@ export class Stream implements Public {
             if (line <= this.#longest) {
                 return;
             }
-            if (this.#covered === 0) {
+            if (this.#open !== undefined) {
+                const line = [this.#begun];
+                this.#rules.close(this.#open, line, this.report);
+                this.#open = undefined;
+                this.#begun = new Uint8Array();
+                out.push(this.#readAgain(joined(line)));
+            } else if (this.#covered === 0) {
                 this.#rules.mark(OVERLONG, out, this.report);
             }
         }
@@ -193,17 +210,22 @@ export class Stream implements Public {
         const until = this.#rules.byLine ? most : Rules.cut(found, most);
         this.#overlong = false;
         this.#cut = false;
-        const written: Uint8Array[] = [];
-        this.#covered = this.#rules.write(
+        const written = [this.#begun];
+        const { covered, open } = this.#rules.write(
             this.#held,
             [this.#covered, until],
             [...found, ...overlong],
+            this.#open,
             written,
             this.report,
         );
+        this.#covered = covered;
+        this.#open = open;
         const once = joined(written);
         this.#forget(until);
-        out.push(this.#readAgain(once));
+        const whole = open !== undefined && this.#rules.byLine ? lastLine(once) : once.length;
+        this.#begun = once.subarray(whole);
+        out.push(this.#readAgain(once.subarray(0, whole)));
     }
 
     /**
@@ -216,9 +238,10 @@ export class Stream implements Public {
      *
      * Nothing written is held for it. Where lines are read, what is let go of ends where a line of the
      * text does, and what a reading writes of it ends with a break or a marker, as a break that a
-     * reading removes leaves a marker or joins one. So the next reading reads its lines whole, and a
-     * marker is a wall that nothing after it changes how what is before it reads. Where known values
-     * alone are looked for, nothing is read by its line.
+     * reading removes leaves a marker or joins one. A marker that is still open is written with its
+     * line. So the next reading reads its lines whole, and a marker is a wall that nothing after it
+     * changes how what is before it reads. Where known values alone are looked for, nothing is read by
+     * its line.
      */
     #readAgain(written: Uint8Array): Uint8Array {
         // What the first reading wrote is new to the second.
