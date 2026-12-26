@@ -1,0 +1,76 @@
+{
+  "component": "moth",
+  "case": "hosts/idempotency/reused",
+  "input": {
+    "exchanges": [
+      {
+        "method": "POST",
+        "path": "/receipts",
+        "headers": [
+          [
+            "idempotency-key",
+            "reused"
+          ]
+        ],
+        "body": "5 EUR",
+        "reads": [
+          "set-cookie"
+        ]
+      },
+      {
+        "method": "POST",
+        "path": "/receipts",
+        "headers": [
+          [
+            "idempotency-key",
+            "reused"
+          ]
+        ],
+        "body": "6 EUR",
+        "reads": [
+          "set-cookie"
+        ]
+      },
+      {
+        "method": "POST",
+        "path": "/receipts",
+        "headers": [
+          [
+            "idempotency-key",
+            "reused"
+          ]
+        ],
+        "body": "5 EUR",
+        "reads": [
+          "set-cookie"
+        ]
+      }
+    ]
+  },
+  "expect": {
+    "ok": [
+      {
+        "status": 201,
+        "headers": {
+          "content-type": "text/plain; charset=utf-8",
+          "set-cookie": "receipt=1"
+        },
+        "body": "receipt for 5 EUR"
+      },
+      {
+        "status": 422,
+        "headers": {
+          "content-type": "application/problem+json"
+        },
+        "kind": "idempotency_key_reused"
+      },
+      {
+        "status": 201,
+        "headers": {
+          "content-type": "text/plain; charset=utf-8"
+        },
+        "body": "receipt for 5 EUR"
+      }
+    ]
+  }
+}

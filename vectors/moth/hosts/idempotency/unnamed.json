@@ -1,0 +1,48 @@
+{
+  "component": "moth",
+  "case": "hosts/idempotency/unnamed",
+  "input": {
+    "exchanges": [
+      {
+        "method": "POST",
+        "path": "/receipts",
+        "body": "5 EUR",
+        "reads": [
+          "set-cookie"
+        ]
+      },
+      {
+        "method": "POST",
+        "path": "/receipts",
+        "headers": [
+          [
+            "idempotency-key",
+            "\"unread"
+          ]
+        ],
+        "body": "5 EUR",
+        "reads": [
+          "set-cookie"
+        ]
+      }
+    ]
+  },
+  "expect": {
+    "ok": [
+      {
+        "status": 400,
+        "headers": {
+          "content-type": "application/problem+json"
+        },
+        "kind": "idempotency_key_missing"
+      },
+      {
+        "status": 400,
+        "headers": {
+          "content-type": "application/problem+json"
+        },
+        "kind": "idempotency_key_unread"
+      }
+    ]
+  }
+}

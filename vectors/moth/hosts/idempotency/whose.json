@@ -1,0 +1,89 @@
+{
+  "component": "moth",
+  "case": "hosts/idempotency/whose",
+  "input": {
+    "exchanges": [
+      {
+        "method": "POST",
+        "path": "/receipts",
+        "headers": [
+          [
+            "idempotency-key",
+            "whose"
+          ],
+          [
+            "forwarded",
+            "for=192.0.2.7"
+          ]
+        ],
+        "body": "5 EUR",
+        "reads": [
+          "set-cookie"
+        ]
+      },
+      {
+        "method": "POST",
+        "path": "/receipts",
+        "headers": [
+          [
+            "idempotency-key",
+            "whose"
+          ],
+          [
+            "forwarded",
+            "for=192.0.2.8"
+          ]
+        ],
+        "body": "5 EUR",
+        "reads": [
+          "set-cookie"
+        ]
+      },
+      {
+        "method": "POST",
+        "path": "/receipts",
+        "headers": [
+          [
+            "idempotency-key",
+            "whose"
+          ],
+          [
+            "forwarded",
+            "for=192.0.2.7"
+          ]
+        ],
+        "body": "5 EUR",
+        "reads": [
+          "set-cookie"
+        ]
+      }
+    ]
+  },
+  "expect": {
+    "ok": [
+      {
+        "status": 201,
+        "headers": {
+          "content-type": "text/plain; charset=utf-8",
+          "set-cookie": "receipt=1"
+        },
+        "body": "receipt for 5 EUR"
+      },
+      {
+        "status": 201,
+        "headers": {
+          "content-type": "text/plain; charset=utf-8",
+          "set-cookie": "receipt=1"
+        },
+        "body": "receipt for 5 EUR"
+      },
+      {
+        "status": 201,
+        "headers": {
+          "content-type": "text/plain; charset=utf-8"
+        },
+        "body": "receipt for 5 EUR"
+      }
+    ]
+  }
+}
