@@ -21,6 +21,7 @@ use serde_json::{Map, Number, Value};
 use super::TooMany;
 use super::redactor::{redacted, text};
 use super::{Fired, Report};
+use crate::keys::key_bytes;
 use crate::{bridged, failure, php};
 
 /// What the bridge answers of a value of one field, `{ "value", "report" }`.
@@ -287,16 +288,6 @@ const ANOTHER: &str = "the engine answered a scalar with a list or a map";
 /// Why a value of one field was not redacted: the engine refused it, which
 /// it does only for a value of more values than it reads.
 const REFUSED: &str = "the engine refused a value of one field";
-
-/// The bytes of an array's key, as PHP's `(string)` writes it. A key of
-/// PHP's own holds bytes, which may be no text; any other is written as
-/// it reads.
-pub(super) fn key_bytes(key: &ArrayKey<'_>) -> Vec<u8> {
-    match key {
-        ArrayKey::ZendString(text) => text.as_bytes().to_vec(),
-        other => other.to_string().into_bytes(),
-    }
-}
 
 /// `fields` as a `stdClass`, as PHP's `(object)` makes one.
 fn object_of(fields: &ZendHashTable) -> Result<Zval, PhpException> {
