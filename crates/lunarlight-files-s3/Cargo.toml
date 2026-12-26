@@ -17,13 +17,13 @@ lunarlight-clock.workspace = true
 # The port and the files kept in a store of objects.
 lunarlight-files.workspace = true
 lunarlight-http.workspace = true
+# A link, which is a credential until it expires.
+lunarlight-secret.workspace = true
 
 [dev-dependencies]
 # The suite every implementation of the files port passes, a clock that
 # stands still, and a future answered at once.
 lunarlight-testkit = { workspace = true, features = ["clock", "files", "http"] }
-# The tests' credentials.
-lunarlight-secret.workspace = true
 
 [lints]
 workspace = true

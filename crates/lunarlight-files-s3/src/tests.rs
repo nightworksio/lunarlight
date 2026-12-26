@@ -10,7 +10,7 @@ use super::*;
 
 const KEPT: &str = "https://s3.eu-west-1.amazonaws.com/notes/state/kept.json";
 
-fn bucket() -> Bucket {
+pub(super) fn bucket() -> Bucket {
     Bucket {
         name: "notes".to_owned(),
         region: "eu-west-1".to_owned(),
@@ -18,7 +18,7 @@ fn bucket() -> Bucket {
     }
 }
 
-fn keys() -> Credentials {
+pub(super) fn keys() -> Credentials {
     Credentials::new(Secret::new("AKIDEXAMPLE"), Secret::new("wJalrXUtnFEMI"))
 }
 

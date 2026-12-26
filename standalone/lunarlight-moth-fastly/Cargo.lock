@@ -724,6 +724,7 @@ dependencies = [
  "lunarlight-clock",
  "lunarlight-files",
  "lunarlight-http",
+ "lunarlight-secret",
 ]
 
 [[package]]
