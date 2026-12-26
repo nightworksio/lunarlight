@@ -1,0 +1,25 @@
+{
+  "component": "config",
+  "case": "where/path/set/yaml-an-index-at-two-to-the-53",
+  "input": {
+    "format": "yaml",
+    "text": "list:\n  - 1\n",
+    "path": [
+      "list",
+      "9007199254740992"
+    ],
+    "value": "2"
+  },
+  "expect": {
+    "ok": {
+      "at": 8,
+      "column": 3,
+      "error": "no_path",
+      "line": 2,
+      "path": [
+        "list",
+        "9007199254740992"
+      ]
+    }
+  }
+}

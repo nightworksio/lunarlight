@@ -1,0 +1,25 @@
+{
+  "component": "config",
+  "case": "where/path/set/json-an-index-at-two-to-the-53",
+  "input": {
+    "format": "json",
+    "text": "{\"a\": [1]}",
+    "path": [
+      "a",
+      "9007199254740992"
+    ],
+    "value": "v"
+  },
+  "expect": {
+    "ok": {
+      "at": 6,
+      "column": 7,
+      "error": "no_path",
+      "line": 1,
+      "path": [
+        "a",
+        "9007199254740992"
+      ]
+    }
+  }
+}
