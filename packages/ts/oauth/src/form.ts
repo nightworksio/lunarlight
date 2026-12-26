@@ -181,11 +181,3 @@ export function tried(form: Built, change: (form: Form) => Form): Built {
         return error as Failure;
     }
 }
-
-/** What `built` holds, or the failure it holds, thrown. */
-export function held(built: Built): Form {
-    if (built instanceof Failure) {
-        throw built;
-    }
-    return built;
-}

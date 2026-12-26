@@ -26,8 +26,8 @@ if (held.current(systemClock) === undefined) {
 const token = held.current(systemClock)?.expose();
 ```
 
-Nothing here sends a request, reads a clock of its own or names a service's
-address: the caller hands over the endpoint, the clock and what sends.
+Nothing here names a service's address, reads a clock of its own or sends by
+itself: the caller hands over the endpoint, the clock and what sends.
 
 - `Grant` is the grant a token is asked for with, and `Exchange` a token
   exchange (RFC 8693). `request` writes it as an `HttpRequest` of
@@ -69,6 +69,13 @@ address: the caller hands over the endpoint, the clock and what sends.
   read for the issuer that was asked: every endpoint it names held to the rule
   below, or only those the caller names (`readEndpoints`), so a service that
   names an endpoint the caller never sends to is still read.
+- `ProviderKeys` fetches the keys an OpenID provider signs with (RFC 7517)
+  from the `jwks_uri` of its `Metadata`, with the `Send` it is handed, and
+  keeps them as long as the answer's `Cache-Control` says, within a least and
+  a most. `key` answers the one key a token's `kid` and algorithm name, and
+  `keyOf` the one a token names itself. A key that is not held is asked for
+  once more, one request at a time and no sooner than thirty seconds after
+  the last; the kept set is used while none can be fetched, for two days.
 - `Failure` says why, by its `kind`, the same kinds as the Rust crate's; a URL
   refused names its `fault`, as http's `Base` does, and a refusal of
   metadata the `endpoint` it is about.
@@ -80,7 +87,8 @@ unless the caller allows plain `http` to any host with `allowingHttp`,
 The entry `@nightworksio/lunarlight-oauth/vendors` names the addresses of the
 services most callers ask, kept apart so that a caller who needs none takes
 none: `microsoft`, its clouds and a tenant checked before it is written into a
-path, and `google`.
+path, `google`, and `forge`, an `Instance` of GitHub, GitLab or Forgejo on its
+public host or on one's own.
 
 The answers are those of `vectors/oauth/`, which every implementation passes.
 

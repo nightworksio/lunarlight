@@ -1,3 +1,4 @@
+import { Limits } from '@nightworksio/lunarlight-crypto';
 import { describe, expect, test } from 'vitest';
 
 import { tables } from '../../tools/files.ts';
@@ -12,6 +13,7 @@ import {
     MOST_CALLBACK_FIELDS,
     MOST_STATE_CHARS,
     MOST_VERIFIER_CHARS,
+    ProviderKeys,
     SHORTEST,
     SLOWER,
 } from '../src/index.ts';
@@ -23,6 +25,12 @@ describe('the bounds and the waits', () => {
             HELD_LONGEST: LONGEST,
             HELD_MARGIN: MARGIN,
             INTERVAL,
+            KEYS_BETWEEN: ProviderKeys.BETWEEN,
+            KEYS_LAST: ProviderKeys.LAST,
+            KEYS_LEAST: ProviderKeys.LEAST,
+            KEYS_MOST: ProviderKeys.MOST,
+            KEYS_MOST_BYTES: new Limits().mostBytes(),
+            KEYS_MOST_KEYS: new Limits().mostKeys(),
             MOST_ANSWER_BYTES,
             MOST_ANSWER_DEPTH: MOST_DEPTH,
             MOST_CALLBACK_BYTES,

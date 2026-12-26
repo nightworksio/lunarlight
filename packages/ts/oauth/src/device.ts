@@ -9,8 +9,8 @@ import { inspectedAs, Secret } from '@nightworksio/lunarlight-secret';
 import { secure } from './address.ts';
 import { body, missing, object, readable, seconds, text } from './answer.ts';
 import type { Client } from './client.ts';
-import { Failure } from './failure.ts';
-import { type Built, type Encoding, Form, type Secrets, held, tried } from './form.ts';
+import { Failure, unfailed } from './failure.ts';
+import { type Built, type Encoding, Form, type Secrets, tried } from './form.ts';
 import { Grant } from './grant.ts';
 import type { HttpResponse } from './http.ts';
 import { type Preview, previewOf } from './preview.ts';
@@ -121,7 +121,7 @@ export class DeviceAuthorization {
 
     #written(endpoint: string, client: Client, secrets: Secrets): HttpRequest {
         return this.#sending.written(endpoint, client, secrets, () =>
-            client.form().followedBy(held(this.#added)),
+            client.form().followedBy(unfailed(this.#added)),
         );
     }
 

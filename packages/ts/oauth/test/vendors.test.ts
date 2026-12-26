@@ -1,6 +1,7 @@
 import { describe, expect, test } from 'vitest';
 
-import { google, microsoft } from '../src/vendors.ts';
+import { kindOf, thrown } from '../../tools/thrown.ts';
+import { forge, google, microsoft } from '../src/vendors.ts';
 
 describe('Microsoft', () => {
     const { Cloud, Tenant, defaultScope } = microsoft;
@@ -118,5 +119,69 @@ describe('Google', () => {
         ).toBe(
             '//iam.googleapis.com/projects/1/locations/global/workloadIdentityPools/p/providers/q',
         );
+    });
+});
+
+describe('a forge', () => {
+    const { Instance } = forge;
+
+    test('is asked at its own endpoints on its public host', () => {
+        const asked = (['github', 'gitlab', 'forgejo'] as const).map((name) => {
+            const instance = Instance.public(name);
+            expect(instance.forge).toBe(name);
+            expect(Instance.at(name, instance.base)).toEqual(instance);
+            return [instance.authorizeUrl(), instance.tokenUrl(), instance.issuer()];
+        });
+        expect(asked).toEqual([
+            [
+                'https://github.com/login/oauth/authorize',
+                'https://github.com/login/oauth/access_token',
+                undefined,
+            ],
+            [
+                'https://gitlab.com/oauth/authorize',
+                'https://gitlab.com/oauth/token',
+                'https://gitlab.com',
+            ],
+            [
+                'https://codeberg.org/login/oauth/authorize',
+                'https://codeberg.org/login/oauth/access_token',
+                'https://codeberg.org',
+            ],
+        ]);
+    });
+
+    test('is below its root, and a path where it may have one', () => {
+        for (const name of ['gitlab', 'forgejo'] as const) {
+            const below = Instance.at(name, 'https://example.com:8443/a/git//');
+            expect(below.base).toBe('https://example.com:8443/a/git');
+            expect(below.issuer()).toBe('https://example.com:8443/a/git');
+        }
+        const server = Instance.at('github', 'https://github.example/');
+        expect(server.base).toBe('https://github.example');
+        expect(server.issuer()).toBeUndefined();
+        expect(kindOf(() => Instance.at('github', 'https://example.com/github'))).toBe(
+            'bad_setting',
+        );
+    });
+
+    test('is refused a base no credential is sent below', () => {
+        for (const [base, fault] of [
+            ['http://git.example', 'plain'],
+            ['http://localhost:3000', 'plain'],
+            ['git.example', 'scheme'],
+            ['https://user@git.example', 'login'],
+            ['https://git.example/?a', 'query'],
+            ['https://git.example/#a', 'fragment'],
+        ] as const) {
+            const refused = thrown(() => Instance.at('forgejo', base));
+            expect([base, refused]).toMatchObject([base, { kind: 'bad_url', fault }]);
+        }
+        for (const path of ['https://git.example/a/../b', String.raw`https://git.example/a\b`]) {
+            expect([path, kindOf(() => Instance.at('gitlab', path))]).toEqual([
+                path,
+                'bad_setting',
+            ]);
+        }
     });
 });

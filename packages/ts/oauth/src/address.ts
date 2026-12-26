@@ -10,7 +10,7 @@
 // and serves no TLS, such as one on a private network beside it or one a test starts: what crosses
 // it can then be read by whoever is on the way. Nothing else of the rule is lifted.
 
-import { Base, type BaseError } from '@nightworksio/lunarlight-http';
+import { Base, type BaseError, type Plain } from '@nightworksio/lunarlight-http';
 
 import { Failure } from './failure.ts';
 
@@ -25,19 +25,22 @@ export function secure(
     anywhere: boolean,
     endpoint?: string,
 ): string {
-    const plain = anywhere ? 'allowed' : 'loopback';
+    based(url, pathOnly, anywhere ? 'allowed' : 'loopback', endpoint);
+    return url;
+}
+
+/**
+ * `url` as http's base, over plain `http` where `plain` allows, and refused as {@link secure}
+ * refuses one: for what reads the parts of a URL a credential may be sent to.
+ */
+export function based(url: string, pathOnly: boolean, plain: Plain, endpoint?: string): Base {
     try {
-        if (pathOnly) {
-            Base.new(url, plain);
-        } else {
-            Base.endpoint(url, plain);
-        }
+        return pathOnly ? Base.new(url, plain) : Base.endpoint(url, plain);
     } catch (error) {
         // A URL is refused with a `BaseError`, and nothing else.
         const fault = (error as BaseError).kind;
         throw new Failure('bad_url', endpoint === undefined ? { fault } : { fault, endpoint });
     }
-    return url;
 }
 
 /** `base` with `pairs` added to its query, which it keeps. */

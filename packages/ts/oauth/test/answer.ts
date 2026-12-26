@@ -3,7 +3,7 @@
 // each input is handed over with its case's path as `case`.
 
 import { StoppedClock } from '@nightworksio/lunarlight-clock';
-import { fromJws } from '@nightworksio/lunarlight-crypto';
+import { Limits, fromJws } from '@nightworksio/lunarlight-crypto';
 import { type HttpRequest, exposedBody, misdirected } from '@nightworksio/lunarlight-http';
 import { Secret } from '@nightworksio/lunarlight-secret';
 import { wholeSeconds } from '@nightworksio/lunarlight-units';
@@ -36,6 +36,7 @@ import {
     Metadata,
     Polling,
     type Preview,
+    ProviderKeys,
     Revocation,
     State,
     Token,
@@ -43,7 +44,7 @@ import {
     WellKnown,
     callback,
 } from '../src/index.ts';
-import { google, microsoft } from '../src/vendors.ts';
+import { forge, google, microsoft } from '../src/vendors.ts';
 
 /**
  * The places a refusal names beside its kind: the most bytes read of an answer too long, the
@@ -65,6 +66,7 @@ const KINDS: readonly (readonly [string, (input: Fields) => unknown])[] = [
     ['token/', token],
     ['refusal/', refusal],
     ['held/', held],
+    ['keys/', keys],
     ['assertion/', assertion],
     ['pkce/', pkce],
     ['authorization/', authorization],
@@ -83,6 +85,7 @@ const KINDS: readonly (readonly [string, (input: Fields) => unknown])[] = [
     ['vendors/microsoft/scope/', scope],
     ['vendors/google/table/', table],
     ['vendors/google/audience/', audience],
+    ['vendors/forge/endpoints/', forgeEndpoints],
 ];
 
 /** What this package answers for `input`, the case it is of named by `case`. */
@@ -466,6 +469,66 @@ function held(input: Fields): unknown {
     });
 }
 
+/** The times of a provider's keys a vector gives, in seconds. */
+const TIMES = ['least', 'most', 'last', 'between'] as const;
+
+/** The keys of the provider `input` gives, with its settings. */
+function provider(input: Fields): ProviderKeys {
+    fields(input, ['steps', 'jwks_uri', 'most_bytes', 'most_keys', ...TIMES]);
+    const issuer = 'https://id.example';
+    const uri = input['jwks_uri'] === undefined ? 'https://id.example/keys' : input['jwks_uri'];
+    const metadata = Metadata.readAllowingHttp(
+        { status: 200, headers: [], body: JSON.stringify({ issuer, jwks_uri: uri }) },
+        issuer,
+    );
+    const count = (name: string, otherwise: number) => Number(input[name] ?? otherwise);
+    const limits = new Limits();
+    return new ProviderKeys(metadata, {
+        ...Object.fromEntries(
+            TIMES.filter((name) => input[name] !== undefined).map((name) => [
+                name,
+                Number(input[name]),
+            ]),
+        ),
+        limits: new Limits(
+            count('most_bytes', limits.mostBytes()),
+            count('most_keys', limits.mostKeys()),
+        ),
+    });
+}
+
+/** A provider's keys asked for step by step, each step answered by its own `answer`. */
+async function keys(input: Fields): Promise<unknown> {
+    const kept = provider(input);
+    const found: unknown[] = [];
+    for (const value of list(input['steps'])) {
+        const step = fields(value, ['at', 'alg', 'kid', 'answer']);
+        const algorithm = fromJws(text(step['alg']));
+        if (algorithm === undefined) {
+            throw new Error('the vector names no algorithm');
+        }
+        let asked = false;
+        const send = () => {
+            asked = true;
+            if ((step['answer'] ?? null) === null) {
+                throw new Error('nothing answered');
+            }
+            return response(fields(step['answer'], ['status', 'headers', 'body']));
+        };
+        const clock = new StoppedClock(new Date(text(step['at'])));
+        try {
+            const set = await kept.key(send, clock, optional(step['kid']), algorithm);
+            found.push({ asked, key: JSON.parse(set.only()?.toPublicJson() ?? 'null') as unknown });
+        } catch (error) {
+            if (!(error instanceof Failure)) {
+                throw error;
+            }
+            found.push({ asked, failed: error.kind });
+        }
+    }
+    return found;
+}
+
 async function assertion(input: Fields): Promise<unknown> {
     fields(input, [
         'issuer',
@@ -657,4 +720,18 @@ function table(input: Fields): unknown {
 function audience(input: Fields): unknown {
     fields(input, ['provider']);
     return google.workloadAudience(text(input['provider']));
+}
+
+function forgeEndpoints(input: Fields): unknown {
+    fields(input, ['forge', 'base']);
+    const named = text(input['forge']) as forge.Forge;
+    const base = optional(input['base']);
+    const instance =
+        base === undefined ? forge.Instance.public(named) : forge.Instance.at(named, base);
+    return {
+        base: instance.base,
+        authorize: instance.authorizeUrl(),
+        token: instance.tokenUrl(),
+        issuer: instance.issuer() ?? null,
+    };
 }

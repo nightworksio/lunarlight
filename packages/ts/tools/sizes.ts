@@ -354,11 +354,13 @@ const BUDGETS: Readonly<Record<string, number>> = {
     // Every grant, a device's codes and its polling, a revocation, the answers read, PKCE,
     // discovery and a JWK signer, which signs through `crypto-rustcrypto`; the vendors' entry is
     // `oauth/vendors`. Raised for the bound credentials of a form, which hold its request to their
-    // hosts, near 70 of it.
-    oauth: 7_900,
+    // hosts, near 70 of it. Raised for a provider's keys fetched and kept, near 1,600 of it: when a
+    // set is due, who waits, and an answer's `Cache-Control`; a key is read by `crypto`.
+    oauth: 9_600,
     // The endpoints of the Microsoft identity platform in each of its clouds, a tenant checked
-    // before it is written into a path, and Google's token endpoint, issuer and lifetimes.
-    'oauth/vendors': 1_800,
+    // before it is written into a path, and Google's token endpoint, issuer and lifetimes. Raised
+    // for the forges' endpoints and an instance's base, near 700 of it.
+    'oauth/vendors': 2_600,
     // A pace of a rate and a budget, a cap on requests at once, an allowance in the caller's units,
     // a retry that reads the waits an answer names, its body's through `json`, and a breaker kept
     // through a store; the bucket, the backoff and the breaker are `backoff`'s. Raised for a request

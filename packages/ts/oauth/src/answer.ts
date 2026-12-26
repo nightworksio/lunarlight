@@ -31,14 +31,21 @@ export const MOST_CODE = 64;
  * or is longer than {@link MOST_ANSWER_BYTES}, naming the least of the two limits, the one that held.
  */
 export function body(response: HttpResponse): Uint8Array {
+    return bodyWithin(response, MOST_ANSWER_BYTES);
+}
+
+/**
+ * The body of `response` as {@link body} answers it, of at most `most` bytes: for an answer that is
+ * longer than a token's, as a set of keys may be.
+ */
+export function bodyWithin(response: HttpResponse, most: number): Uint8Array {
     const failed = failure(response);
     if (failed !== undefined) {
         throw failed;
     }
-    const held = within(response);
+    const held = within(response, most);
     if (held === null) {
-        const most = Math.min(response.mostBytes ?? MOST_ANSWER_BYTES, MOST_ANSWER_BYTES);
-        throw new Failure('too_large', { mostBytes: most });
+        throw new Failure('too_large', { mostBytes: Math.min(response.mostBytes ?? most, most) });
     }
     return held;
 }
@@ -67,13 +74,13 @@ export function failure(response: HttpResponse): Failure | undefined {
  * {@link MOST_ANSWER_BYTES}, which is read as no JSON.
  */
 export function readable(response: HttpResponse): Uint8Array {
-    return within(response) ?? new Uint8Array();
+    return within(response, MOST_ANSWER_BYTES) ?? new Uint8Array();
 }
 
-/** The body of `response`, where it was kept and is no longer than {@link MOST_ANSWER_BYTES}. */
-function within(response: HttpResponse): Uint8Array | null {
+/** The body of `response`, where it was kept and is no longer than `most` bytes. */
+function within(response: HttpResponse, most: number): Uint8Array | null {
     const read = bytesOf(response);
-    return read !== null && read.length <= MOST_ANSWER_BYTES ? read : null;
+    return read !== null && read.length <= most ? read : null;
 }
 
 /**

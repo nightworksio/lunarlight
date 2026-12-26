@@ -5,7 +5,8 @@ import type { Secret } from '@nightworksio/lunarlight-secret';
 
 import { failure } from './answer.ts';
 import type { Client } from './client.ts';
-import { type Built, type Encoding, Form, type Secrets, held, tried } from './form.ts';
+import { unfailed } from './failure.ts';
+import { type Built, type Encoding, Form, type Secrets, tried } from './form.ts';
 import type { HttpResponse } from './http.ts';
 import { type Preview, previewOf } from './preview.ts';
 import { Sending } from './sending.ts';
@@ -132,7 +133,7 @@ export class Revocation {
 
     #written(endpoint: string, client: Client, secrets: Secrets): HttpRequest {
         return this.#sending.written(endpoint, client, secrets, () =>
-            held(this.#form).followedBy(held(this.#added)).followedBy(client.form()),
+            unfailed(this.#form).followedBy(unfailed(this.#added)).followedBy(client.form()),
         );
     }
 

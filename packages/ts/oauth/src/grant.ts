@@ -5,7 +5,8 @@ import type { HttpRequest } from '@nightworksio/lunarlight-http';
 import type { Secret } from '@nightworksio/lunarlight-secret';
 
 import type { Client } from './client.ts';
-import { type Built, type Encoding, Form, type Secrets, type Value, held, tried } from './form.ts';
+import { unfailed } from './failure.ts';
+import { type Built, type Encoding, Form, type Secrets, type Value, tried } from './form.ts';
 import type { Verifier } from './pkce.ts';
 import { type Preview, previewOf } from './preview.ts';
 import { Sending } from './sending.ts';
@@ -63,7 +64,7 @@ export class Exchange {
 
     /** The parameters it sends, in the order RFC 8693 lists them. */
     form(): Form {
-        return held(this.#form);
+        return unfailed(this.#form);
     }
 }
 
@@ -293,7 +294,7 @@ export class Grant {
     #written(endpoint: string, client: Client, secrets: Secrets): HttpRequest {
         const { form, added, exchange, sending } = this.#parts;
         return sending.written(endpoint, client, secrets, () => {
-            const written = held(form).followedBy(held(added));
+            const written = unfailed(form).followedBy(unfailed(added));
             return (
                 exchange === undefined ? written : written.followedBy(exchange.form())
             ).followedBy(client.form());
