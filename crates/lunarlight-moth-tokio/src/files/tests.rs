@@ -1,5 +1,6 @@
+use lunarlight_clock::{Clock as _, SystemClock};
 use lunarlight_testkit::Scratch;
-use lunarlight_testkit::conformance::files_conformance;
+use lunarlight_testkit::conformance::{files_conformance, staged_conformance};
 
 use super::*;
 
@@ -10,6 +11,7 @@ async fn a_directory_on_blocking_threads_passes_again_and_again() {
     assert_eq!(files.directory().root(), made.path());
     for _ in 0..2 {
         assert_eq!(files_conformance().run(&files).await, Ok(()));
+        assert_eq!(staged_conformance().run(&files).await, Ok(()));
     }
 }
 
@@ -104,4 +106,51 @@ async fn a_listing_is_handed_the_place_it_was_asked_for() {
     assert_eq!(asked.await, Ok("state/sessions".to_owned()));
     let root = blocking_at(None, |place| Ok(place.as_str().to_owned()));
     assert_eq!(root.await, Ok(".".to_owned()));
+}
+
+#[test]
+fn a_file_let_go_of_is_taken_away_by_a_thread_for_blocking_work() {
+    let made = Scratch::new("lunarlight-moth-tokio-files-let-go").unwrap();
+    let files = TokioFiles::new(Directory::new(made.path()));
+    let at = Below::new("photo.png").unwrap();
+    let left = || made.path().read_dir().unwrap().count();
+    let runtime = tokio::runtime::Builder::new_current_thread()
+        .max_blocking_threads(1)
+        .build()
+        .unwrap();
+    runtime.block_on(async {
+        let mut staged = files.stage(&at, Kept::PRIVATE).await.unwrap();
+        staged.add_boxed(b"half".to_vec()).await.unwrap();
+        // While the one thread for blocking work is held, nothing is taken away.
+        let (go, wait) = std::sync::mpsc::channel::<()>();
+        let held = tokio::task::spawn_blocking(move || wait.recv().is_err());
+        drop(staged);
+        assert_eq!(left(), 1);
+        drop(go);
+        assert!(held.await.unwrap());
+        // It does what it is handed in turn.
+        tokio::task::spawn_blocking(|| ()).await.unwrap();
+        assert_eq!(left(), 0);
+    });
+}
+
+#[tokio::test(flavor = "current_thread")]
+async fn a_file_let_go_of_half_written_is_taken_from_the_disk() {
+    let made = Scratch::new("lunarlight-moth-tokio-files-staged").unwrap();
+    let files = TokioFiles::new(Directory::new(made.path()));
+    let at = Below::new("photo.png").unwrap();
+    let mut staged = files.stage(&at, Kept::PRIVATE).await.unwrap();
+    staged.add_boxed(b"half".to_vec()).await.unwrap();
+    let left = || made.path().read_dir().unwrap().count();
+    assert_eq!(left(), 1);
+    drop(staged);
+    for _ in 0..1000 {
+        if left() == 0 {
+            break;
+        }
+        tokio::time::sleep(std::time::Duration::from_millis(5)).await;
+    }
+    assert_eq!(left(), 0);
+    let now = SystemTime::try_from(SystemClock.now()).unwrap();
+    assert_eq!(files.sweep(now, 1).await, Ok(0));
 }

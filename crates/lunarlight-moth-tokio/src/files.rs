@@ -6,9 +6,11 @@ use std::sync::Arc;
 use std::time::SystemTime;
 
 use lunarlight_files::{
-    Below, Cursor, Entry, Files, FilesError, FilesErrorKind, Kept, Place, Walk, Walked,
+    Below, Cursor, DynStaged, Entry, Files, FilesError, FilesErrorKind, Kept, Place, Staged,
+    StagedFiles, Walk, Walked,
 };
-use lunarlight_files_std::Directory;
+use lunarlight_files_std::{Directory, StagedFile};
+use tokio::runtime::Handle;
 
 /// Files below a directory of the machine, behind the kit's files port,
 /// each call done on one of tokio's threads for blocking work.
@@ -174,6 +176,88 @@ impl Files for TokioFiles {
     ) -> impl Future<Output = Result<Option<SystemTime>, FilesError>> + Send {
         let directory = Arc::clone(&self.directory);
         blocking(path.clone(), move |path| directory.modified_blocking(path))
+    }
+}
+
+/// A file being written, each piece on one of tokio's threads for blocking
+/// work.
+struct TokioStaged {
+    path: Below,
+    /// The file, but for while a thread has it, and once it is spent.
+    file: Option<StagedFile>,
+}
+
+impl TokioStaged {
+    /// What `work` answers of the file, done on one of tokio's threads for
+    /// blocking work, the file kept where it is to be written on.
+    ///
+    /// Where nobody waits for it any more, that thread is done with the file
+    /// all the same, and takes it away as it lets go of it.
+    async fn worked(
+        &mut self,
+        work: impl FnOnce(&mut StagedFile) -> Result<(), FilesError> + Send + 'static,
+    ) -> Result<(), FilesError> {
+        let Some(mut file) = self.file.take() else {
+            return Err(FilesError::new(
+                FilesErrorKind::Refused,
+                &self.path,
+                "the file is no longer being written",
+            ));
+        };
+        let worked = blocking(self.path.clone(), move |_| {
+            work(&mut file)?;
+            Ok(file)
+        });
+        self.file = Some(worked.await?);
+        Ok(())
+    }
+}
+
+/// A file let go of is taken away from the disk, which a thread that answers
+/// requests does not wait for.
+impl Drop for TokioStaged {
+    fn drop(&mut self) {
+        if let Some(file) = self.file.take()
+            && let Ok(runtime) = Handle::try_current()
+        {
+            runtime.spawn_blocking(move || drop(file));
+        }
+    }
+}
+
+impl Staged for TokioStaged {
+    fn add(&mut self, piece: Vec<u8>) -> impl Future<Output = Result<(), FilesError>> + Send {
+        self.worked(move |file| file.add_blocking(&piece))
+    }
+
+    fn land(&mut self) -> impl Future<Output = Result<(), FilesError>> + Send {
+        self.worked(StagedFile::land_blocking)
+    }
+
+    fn abandon(&mut self) -> impl Future<Output = Result<(), FilesError>> + Send {
+        self.worked(StagedFile::abandon_blocking)
+    }
+}
+
+impl StagedFiles for TokioFiles {
+    async fn stage(&self, path: &Below, kept: Kept) -> Result<Box<dyn DynStaged>, FilesError> {
+        let directory = Arc::clone(&self.directory);
+        let staged = blocking(path.clone(), move |path| {
+            directory.stage_blocking(path, kept)
+        });
+        Ok(Box::new(TokioStaged {
+            path: path.clone(),
+            file: Some(staged.await?),
+        }))
+    }
+
+    fn sweep(
+        &self,
+        before: SystemTime,
+        most: usize,
+    ) -> impl Future<Output = Result<usize, FilesError>> + Send {
+        let directory = Arc::clone(&self.directory);
+        blocking_at(None, move |_| directory.sweep_blocking(before, most))
     }
 }
 

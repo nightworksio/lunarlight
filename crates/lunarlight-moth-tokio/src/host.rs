@@ -163,7 +163,8 @@ impl Host {
     /// The files below `root`, a directory of the machine, behind the
     /// kit's files port: `lunarlight-files-std`'s, which follows no link on
     /// the way and lands each write whole, each call done on tokio's
-    /// threads for blocking work.
+    /// threads for blocking work. A file too large to be held whole is written
+    /// to it a piece at a time, as a `StagedFiles`.
     ///
     /// The directory is reached as it is named, and nothing is asked of it
     /// until a file is: a write makes the directories on the way where its

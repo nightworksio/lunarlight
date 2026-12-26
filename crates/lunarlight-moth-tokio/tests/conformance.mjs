@@ -2,6 +2,8 @@
 // natively, and asks it the shared suite of vectors/moth/hosts/ over HTTP; prints that
 // it conforms, or each answer that was not the one its case expects.
 import { execFileSync, spawn } from "node:child_process";
+import { mkdtempSync, rmSync } from "node:fs";
+import { tmpdir } from "node:os";
 import { createInterface } from "node:readline";
 import { join } from "node:path";
 
@@ -21,8 +23,11 @@ const program = built
   .find((message) => message.reason === "compiler-artifact" && message.target?.name === "conformance")?.executable;
 if (!program) throw new Error("cargo built no example `conformance`");
 
-const host = spawn(program, [], { stdio: ["ignore", "ignore", "pipe"] });
+// The files it serves are kept in a directory of this run alone.
+const files = mkdtempSync(join(tmpdir(), "lunarlight-moth-tokio-"));
+const host = spawn(program, [], { stdio: ["pipe", "ignore", "pipe"] });
 try {
+  host.stdin.end(`${files}\n`);
   const gone = new Promise((_, failed) => {
     host.on("error", failed);
     host.on("exit", (code) => failed(new Error(`the process ended with ${code}`)));
@@ -44,4 +49,5 @@ try {
   said(await Promise.race([conform(send), gone]));
 } finally {
   host.kill();
+  rmSync(files, { recursive: true, force: true });
 }

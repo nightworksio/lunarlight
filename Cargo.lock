@@ -3247,6 +3247,7 @@ dependencies = [
  "lunarlight-moth",
  "lunarlight-moth-auth",
  "lunarlight-moth-contract",
+ "lunarlight-moth-files",
  "lunarlight-moth-mcp",
  "lunarlight-moth-otel",
  "lunarlight-moth-queue",

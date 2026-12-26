@@ -111,6 +111,8 @@ lunarlight-token.workspace = true
 # The contract of the starter project, `tests/starter/`, and the body it
 # holds to a type.
 lunarlight-moth-contract.workspace = true
+# The directory the application every host is held to serves by its grants.
+lunarlight-moth-files.workspace = true
 # A meter of how long each request took, scraped past the same token as
 # Prometheus' text.
 lunarlight-moth-otel.workspace = true
