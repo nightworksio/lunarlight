@@ -3206,6 +3206,7 @@ dependencies = [
  "lunarlight-crypto",
  "lunarlight-crypto-rustcrypto",
  "lunarlight-encoding",
+ "lunarlight-gitconfig",
  "lunarlight-http",
  "lunarlight-json",
  "lunarlight-problem",

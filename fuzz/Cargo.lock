@@ -1389,6 +1389,7 @@ dependencies = [
  "jiff",
  "lunarlight-clock",
  "lunarlight-crypto",
+ "lunarlight-gitconfig",
  "lunarlight-http",
  "lunarlight-json",
  "lunarlight-rand",

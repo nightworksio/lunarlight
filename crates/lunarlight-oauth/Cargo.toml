@@ -13,9 +13,10 @@ publish.workspace = true
 # `Error` converts into a `lunarlight_problem::Problem`. Off by default, so
 # that taking this crate never brings in the error model.
 problem = ["dep:lunarlight-problem"]
-# Microsoft's and Google's addresses, in `vendors`. Off by default, so that
-# the engine names no service's address unless its caller asks for these.
-vendors = []
+# Microsoft's, Google's and the forges' addresses, in `vendors`. Off by
+# default, so that the engine names no service's address unless its caller
+# asks for these.
+vendors = ["dep:lunarlight-gitconfig"]
 
 [dependencies]
 # The instant an assertion is issued at and a held token is let go at.
@@ -26,6 +27,8 @@ lunarlight-clock.workspace = true
 # writer of its header and its claims, in the order they are given, and the
 # base64url a PKCE verifier, its challenge and a state are written in.
 lunarlight-crypto.workspace = true
+# The forge an instance is of, named as every component names one.
+lunarlight-gitconfig = { workspace = true, optional = true }
 # The requests this crate writes and the responses it reads, and the
 # parameters a browser comes back with, read as every form is.
 lunarlight-http.workspace = true
