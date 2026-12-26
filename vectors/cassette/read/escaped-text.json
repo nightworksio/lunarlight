@@ -1,0 +1,39 @@
+{
+  "component": "cassette",
+  "case": "read/escaped-text",
+  "input": {
+    "file": "../files/escaped-text.cassette"
+  },
+  "expect": {
+    "ok": {
+      "recorded_at": null,
+      "exchanges": [
+        {
+          "request": {
+            "method": "GET",
+            "url": "https://api.example/v1/text",
+            "headers": [],
+            "body": {
+              "text": "",
+              "scrubbed": false
+            }
+          },
+          "response": {
+            "status": 200,
+            "headers": [
+              [
+                "Content-Type",
+                "text/plain; charset=utf-8"
+              ]
+            ],
+            "body": {
+              "text": "\"quoted\" \\ / <&>\b\f\r\t\u0000\u001f\u007f \u00e9 \u2028 \ud83d\ude00\nlast",
+              "scrubbed": false
+            }
+          },
+          "latency_ms": null
+        }
+      ]
+    }
+  }
+}
