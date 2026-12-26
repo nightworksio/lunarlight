@@ -608,15 +608,22 @@ mod runner {
 
     #[test]
     fn every_vector_is_answered_as_it_expects() {
-        let answered = lunarlight_testkit::vectors::answer_vectors(
+        let mut suites = [0, 0];
+        lunarlight_testkit::vectors::answer_vectors(
             concat!(env!("CARGO_MANIFEST_DIR"), "/../../vectors/aws"),
             "aws",
-            |vector: Vector<Input>| (vector.expect, answer(&vector.input)),
+            |vector: Vector<Input>| {
+                for (count, suite) in suites.iter_mut().zip(["sign/suite/", "presign/suite/"]) {
+                    *count += usize::from(vector.case.starts_with(suite));
+                }
+                (vector.expect, answer(&vector.input))
+            },
         )
         .unwrap();
-        assert!(
-            answered >= 72,
-            "AWS's own suite has 36 cases here, each signed twice"
+        assert_eq!(
+            suites,
+            [38, 38],
+            "AWS's own suite has 38 cases, each signed in its headers and presigned"
         );
     }
 }
