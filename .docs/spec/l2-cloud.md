@@ -77,6 +77,18 @@ registries images and packages are published to; the others are in
   reads the answer of at most `MOST_LISTING_BYTES`: its keys, its common
   prefixes and the key to ask on after. An answer that is no such
   document, read whole, is `S3Kind::Listing`.
+- `Bucket::upload` is one object a browser may put by S3's POST Object: its
+  key, its media type, the most bytes it holds and, where one is given, the
+  SHA-256 of them. `Upload::form` signs it as a `PostForm`: a URL and the
+  fields before the file, every one of them a condition of its policy.
+- `Bucket::put_as` is a `PUT` to presign, which signs the key, the media
+  type and the time. A form is what bounds a size, as that signs none. It
+  is S3's own: R2 does not take one. The bytes are held to the size and the
+  checksum and to nothing else, so the media type says what the object is
+  kept as and not what it is.
+- A key that holds `${` is refused, as S3 fills in the file's name there.
+  `Signer::policy` signs a policy a caller wrote, and AWS's published one is
+  a vector.
 - `lambda`: the HTTP payload 2.0 a function URL or an API Gateway HTTP API
   hands a function, read into a `RequestPayload` within `Limits` (6 MiB,
   the most Lambda hands a function it waits for, and 128 deep), its
