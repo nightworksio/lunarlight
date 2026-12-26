@@ -2,10 +2,14 @@
 //! a time and a way of speaking for each, all of them with a default, so
 //! that a server nobody tuned is a bounded one.
 
+use std::num::NonZeroU32;
 use std::time::Duration;
 
 /// How long a listener that could not accept rests, unless it is told.
 const REST: Duration = Duration::from_millis(100);
+
+/// What a connection may speak, unless it is told.
+const PROTOCOLS: Protocols = Protocols::One;
 
 /// How the connections of a native process are held.
 ///
@@ -21,13 +25,19 @@ pub struct Connections {
     /// closes, and trying again at once would only spin. A connection its
     /// own client gave up on is no reason to rest.
     pub rest: Duration,
+    /// What a connection may speak: HTTP/1.1 alone, [`Protocols::One`],
+    /// unless it is set.
+    pub protocols: Protocols,
 }
 
 impl Connections {
     /// The connections a native process has unless it is told otherwise.
     #[must_use]
     pub const fn new() -> Self {
-        Self { rest: REST }
+        Self {
+            rest: REST,
+            protocols: PROTOCOLS,
+        }
     }
 }
 
@@ -35,6 +45,28 @@ impl Default for Connections {
     fn default() -> Self {
         Self::new()
     }
+}
+
+/// What a connection to a native process may speak, always in plain text:
+/// TLS is the proxy's in front of the process.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+#[non_exhaustive]
+pub enum Protocols {
+    /// HTTP/1.1 alone, in which a connection carries one request at a time,
+    /// so that a bound on connections is one on requests too. A client that
+    /// opens in HTTP/2 has its connection closed.
+    ///
+    /// It is what a proxy speaks to the process behind it unless it is told
+    /// otherwise. A browser speaks HTTP/2 over TLS alone, so to the proxy.
+    One,
+    /// HTTP/1.1 or HTTP/2, as a connection's first bytes say: for a proxy
+    /// that speaks HTTP/2 to the process.
+    OneAndTwo {
+        /// How many requests one connection of HTTP/2 may have under way at
+        /// a time. A bound on connections is one on this many requests
+        /// each, every one with its body in memory, so it has no default.
+        streams: NonZeroU32,
+    },
 }
 
 /// What a process holds each of its connections to.
@@ -54,6 +86,7 @@ mod tests {
     fn a_server_nobody_tuned_is_bounded() {
         let connections = Connections::new();
         assert_eq!(connections.rest, Duration::from_millis(100));
+        assert_eq!(connections.protocols, Protocols::One);
         assert_eq!(Connections::default(), connections);
     }
 }

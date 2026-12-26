@@ -9,6 +9,7 @@ mod served {
     use std::future::{Future, poll_fn};
     use std::io;
     use std::net::SocketAddr;
+    use std::num::NonZeroU32;
     use std::pin::pin;
     use std::time::Duration;
 
@@ -28,7 +29,7 @@ mod served {
         AppQueues as _, Consumer, Failure, Message, MessageId, Queue, QueueName, Received,
         Sender as _, Unfit,
     };
-    use lunarlight_moth_tokio::{Backend, Config, DATABASE_URL, Host, HostError};
+    use lunarlight_moth_tokio::{Backend, Config, DATABASE_URL, Host, HostError, Protocols};
     use lunarlight_rand::{SystemRandom, Undrawn};
     use lunarlight_redact::Redactor;
     use lunarlight_secret::{Secret, SecretText};
@@ -46,7 +47,21 @@ mod served {
     /// A process over `backend`, which writes what it says of itself to the
     /// channel it answers with.
     async fn opened(backend: Backend) -> (Host, mpsc::UnboundedReceiver<String>) {
-        let mut config = Config::new(backend);
+        configured(Config::new(backend)).await
+    }
+
+    /// The same, over a database in memory, of clients that may speak
+    /// HTTP/2.
+    async fn speaking_both() -> (Host, mpsc::UnboundedReceiver<String>) {
+        let mut config = Config::new(Backend::Memory);
+        config.connections.protocols = Protocols::OneAndTwo {
+            streams: NonZeroU32::MIN,
+        };
+        configured(config).await
+    }
+
+    /// The process `config` describes, its notes sent to the channel.
+    async fn configured(mut config: Config) -> (Host, mpsc::UnboundedReceiver<String>) {
         config.grace = Duration::from_secs(5);
         let (sender, said) = mpsc::unbounded_channel();
         let host = Host::open(config).await.unwrap().notes(move |line: &Line| {
@@ -180,7 +195,7 @@ mod served {
 
     #[tokio::test]
     async fn a_request_is_answered_in_http_1_1_and_in_http_2() {
-        let (host, mut said) = opened(Backend::Memory).await;
+        let (host, mut said) = speaking_both().await;
         let (answers, served) = served(host, hello(), |address| async move {
             let get = Request::get("/hello")
                 .header("host", "notes.example")
@@ -302,7 +317,7 @@ mod served {
 
     #[tokio::test]
     async fn the_guards_hold_each_request_by_where_it_was_sent_and_the_client_that_sent_it() {
-        let (host, _) = opened(Backend::Memory).await;
+        let (host, _) = speaking_both().await;
         let kv = host.kv("limits");
         let laid = kv.clone();
         let limiter = Limiter::new(kv, host.clock(), vec!["limits".to_owned()]);
@@ -648,7 +663,7 @@ mod served {
 
     #[tokio::test]
     async fn the_meter_is_scraped_past_its_guard_as_prometheus_text() {
-        let (host, _) = opened(Backend::Memory).await;
+        let (host, _) = speaking_both().await;
         let redactor = Redactor::builder().build().unwrap();
         let meter = Metering::new("notes", redactor, Temporality::Cumulative).start(SystemClock);
         let keys = Keys::new().hmac("ops-1", operator_key()).unwrap();

@@ -12,6 +12,8 @@ use crate::connections::Connections;
 use crate::socket::tests::HANDSHAKE;
 use lunarlight_moth::Line;
 
+mod speaking;
+
 /// A listener that hands over what a test gave it, in order, and then
 /// waits for ever.
 struct Given(VecDeque<io::Result<DuplexStream>>);

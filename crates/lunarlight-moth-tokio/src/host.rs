@@ -242,8 +242,8 @@ impl Host {
     /// handed one to send to. Then each of its
     /// scheduled jobs is fired at the instants its schedule fires, its
     /// queues are polled and each message handed to its consumer, and each
-    /// connection is served in HTTP/1.1 or HTTP/2 as its first bytes say,
-    /// in plain text: TLS is the proxy's in front of the process. Each
+    /// connection is served as the configuration's `connections` say, in
+    /// plain text: TLS is the proxy's in front of the process. Each
     /// request's body is read within the application's limit and the
     /// request handed to `App::answer`. A stream of events is written as
     /// its publishers hand it events, and a request upgraded to a

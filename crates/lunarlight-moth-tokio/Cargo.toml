@@ -13,7 +13,7 @@ publish.workspace = true
 # The request and the response an application answers, as `hyper` hands
 # them over.
 http.workspace = true
-# The server of a connection, in HTTP/1.1 and HTTP/2, and its bodies.
+# The server of a connection, in HTTP/1.1 or HTTP/2, and its bodies.
 hyper = { workspace = true, features = ["http1", "http2", "server"] }
 # The bridge from tokio's connections and timer to `hyper`'s, HTTP/1.1 or
 # HTTP/2 chosen by a connection's first bytes, a connection handed back
