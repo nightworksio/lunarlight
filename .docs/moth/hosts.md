@@ -19,6 +19,11 @@ application that asks for a queue on Fastly does not compile there, and
 neither does one with a stream or a socket on a host that holds no
 connection: that is an `App<C, Held>`, and such a host takes an `App<C>`.
 
+What a type cannot say, the start does. An application that keeps the
+consumers of its queues, its workflows or a job on a host that runs none
+does not start: it is refused `unrun`, with what the host leaves undone.
+[What a host runs](../spec/moth-wiring.md#what-a-host-runs) lists each.
+
 A host answers in the application's place only where the application
 cannot, with its status alone: `503` where it did not start or the host
 holds as many streams and sockets as it may, `400` where the request
@@ -38,7 +43,7 @@ under way get the configured grace before they are cut.
 ### Without a database
 
 `Server` serves an application and opens nothing for it. Scheduled jobs
-run; an application that consumes a queue is refused:
+run; an application that consumes a queue does not start:
 
 <!-- from: crates/lunarlight-moth-tokio/src/server.rs -->
 

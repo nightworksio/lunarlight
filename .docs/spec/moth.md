@@ -120,10 +120,10 @@ The core names no feature crate. A feature crate adds to an application
 through an extension trait of its own, `app.queue(consumer)` of
 `moth-queue` and `app.migrate(migrator, migrations)` of `moth-sql`.
 
-It keeps what it adds beside the application, one value of each type,
-which a host reads by its type as it sets up and never while a request is
-answered: `moth-queue` keeps the consumers of its queues so, and
-`moth-sql` runs the migrations as a start step.
+What it adds is a [typed part](moth-wiring.md#what-a-feature-crate-adds)
+of the application, which says what of it is its host's to run. A host
+that does not run it [refuses to start](moth-wiring.md#what-a-host-runs)
+the application.
 
 ### Routes and handlers
 
@@ -727,8 +727,8 @@ is a name, the type of its input, and a body, an async function of its
 steps and its input.
 
 An application keeps its workflows with `app.keep_workflows`, or
-`app.run_workflows` on a host without workflows of its own, and starts an instance of one through its host's
-`Instances` under an id, once: an instance started again under its id
+`app.run_workflows` on a host without workflows of its own, and starts an
+instance of one through its host's `Instances` under an id, once: an instance started again under its id
 is the one started first.
 
 - **Steps.** A body does its work through its steps. A step's work runs

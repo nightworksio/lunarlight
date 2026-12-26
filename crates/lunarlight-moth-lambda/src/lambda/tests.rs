@@ -12,7 +12,7 @@ use lunarlight_http::Headers;
 use lunarlight_http::Method::{Get, Post};
 use lunarlight_moth::{Fired, Text};
 use lunarlight_moth_auth::{AppAuth, Bearer, Bearers};
-use lunarlight_moth_queue::{Consumer, Failure as Failed, Queue, Queues, Received};
+use lunarlight_moth_queue::{AppQueues as _, Consumer, Failure as Failed, Queue, Queues, Received};
 use lunarlight_rand::{SystemRandom, Undrawn};
 use lunarlight_schedule::{Cron, Schedule};
 use lunarlight_secret::Secret;
@@ -414,6 +414,26 @@ fn an_application_starts_its_steps_before_it_serves() {
     let failing = Lambda::new(failing).unwrap();
     let error = answered(failing.start()).unwrap().unwrap_err();
     assert!(error.to_string().contains("migrate"), "{error}");
+}
+
+#[test]
+fn an_application_that_keeps_its_consumers_from_its_deliveries_is_not_started() {
+    let fires = Fires::default();
+    let chores = |_: Received<Chore>| async { Ok::<(), Failed>(()) };
+    let consumer = Consumer::new(Queue::new(mail()), chores, Undrawn);
+    let mut app = app(&fires).queue(consumer).unwrap();
+    let queues = app.take_queues().unwrap();
+    assert_eq!(queues.names().count(), 1);
+    let started = answered(Lambda::new(app).unwrap().start()).unwrap();
+    assert!(started.is_ok(), "its jobs are the rules'");
+    let chores = |_: Received<Chore>| async { Ok::<(), Failed>(()) };
+    let consumer = Consumer::new(Queue::new(mail()), chores, Undrawn);
+    let kept = App::new(()).queue(consumer).unwrap();
+    let refused = answered(Lambda::new(kept).unwrap().start()).unwrap();
+    assert_eq!(
+        refused.unwrap_err().to_string(),
+        "the application keeps what its host does not run: the consumers of its queues"
+    );
 }
 
 #[test]

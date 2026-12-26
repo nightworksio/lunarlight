@@ -5,7 +5,7 @@ use std::fmt;
 use std::task::Poll;
 
 use http::{HeaderName, HeaderValue, Request};
-use lunarlight_moth::{App, Level, Line, Response, Then, host_line};
+use lunarlight_moth::{App, Level, Line, Response, Runs, Then, host_line};
 use lunarlight_port::{Boxed, poll_once};
 use lunarlight_rand::Random;
 use lunarlight_redact::Redactor;
@@ -90,7 +90,8 @@ fn said(why: impl fmt::Display) -> String {
 /// Why it was not answered, with its line, as [`Unanswered`] says:
 /// [`Unserved::Unbuilt`] where `built` is an error, which is not looked at:
 /// its words may quote whatever a port connected to.
-/// [`Unserved::Unstarted`] where a start step failed and
+/// [`Unserved::Unstarted`] where a start step failed, or the application
+/// keeps work of its own, as nothing here runs a job or a queue's consumer;
 /// [`Unserved::StartWaiting`] where the start was not done when polled;
 /// [`Unserved::Target`] where the request could not be read; and
 /// [`Unserved::AnswerWaiting`] where the answer was not done when polled.
@@ -106,7 +107,7 @@ where
     let app = built
         .map_err(|_| Unanswered::shipped(Unserved::Unbuilt))?
         .random(random);
-    let app = match poll_once(app.start()) {
+    let app = match poll_once(app.start(Runs::nothing())) {
         Poll::Ready(Ok(app)) => app,
         Poll::Ready(Err(failed)) => return Err(Unanswered::shipped(Unserved::Unstarted(failed))),
         Poll::Pending => return Err(Unanswered::shipped(Unserved::StartWaiting)),

@@ -1,12 +1,20 @@
 //! What the host adds to an application's start: the making of its
-//! queues' table, where it has a queue.
+//! queues' table, where it has a queue; and what it runs of an application
+//! beside its requests.
 
 use std::time::Duration;
 
 use lunarlight_clock::SystemClock;
-use lunarlight_moth::App;
-use lunarlight_moth_queue::{AppQueues as _, SqlQueue};
+use lunarlight_moth::{App, Runs};
+use lunarlight_moth_queue::{AppQueues as _, Consumers, SqlQueue};
 use lunarlight_store::Sql;
+
+/// What a tick of Spin's cron trigger runs of an application: its scheduled
+/// jobs and the consumers of its queues. Spin has no workflows, so an
+/// application that keeps its own for its host is not started.
+pub(crate) fn runs() -> Runs {
+    Runs::nothing().jobs().feature::<Consumers>()
+}
 
 /// `app`, whose start makes the queues' table in `sql` where it consumes a
 /// queue or was handed one to send to, `queued`, and does not where it
@@ -31,6 +39,7 @@ where
 mod tests {
     use std::sync::Arc;
 
+    use lunarlight_moth::Feature;
     use lunarlight_moth_queue::{Consumer, Failure, Received};
     use lunarlight_rand::Undrawn;
     use lunarlight_store::{Answer, Statement};
@@ -63,8 +72,30 @@ mod tests {
             app
         };
         let app = laid_out(app, sends, Arc::clone(&sqlite), visibility);
-        assert!(app.start().await.is_ok());
+        assert!(app.start(runs()).await.is_ok());
         laid(&sqlite).await
+    }
+
+    /// A part of an application that no tick of Spin's runs.
+    struct Kept;
+
+    impl Feature for Kept {
+        fn work(&self) -> Option<&'static str> {
+            Some("its workflows")
+        }
+    }
+
+    #[tokio::test]
+    async fn an_application_of_work_no_tick_runs_is_not_started() {
+        let refused = App::new(()).keep(Kept).start(runs()).await.unwrap_err();
+        assert_eq!(refused.kind(), "unrun");
+        let nightly = lunarlight_testkit::schedule::utc("0 3 * * *").unwrap();
+        let ticked = App::new(())
+            .schedule("sweep", nightly, |_, _| async {
+                Ok::<_, std::io::Error>(())
+            })
+            .unwrap();
+        assert!(ticked.start(runs()).await.is_ok());
     }
 
     #[tokio::test]

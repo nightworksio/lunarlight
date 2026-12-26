@@ -17,7 +17,7 @@ mod app {
     use std::sync::Arc;
     use std::sync::atomic::{AtomicUsize, Ordering};
 
-    use lunarlight_moth::{App, Feature as _};
+    use lunarlight_moth::{App, Feature as _, Runs};
     use lunarlight_moth_sql::{
         AppSql, Database, Listed, MigrationError, Migrations, Repair, SetError, State, Step,
     };
@@ -47,10 +47,10 @@ mod app {
         let app = laid_out(&sqlite)
             .migrate(runner(&sqlite), one("CREATE TABLE notes (id INTEGER);"))
             .unwrap();
-        let app = app.start().await.unwrap();
+        let app = app.start(Runs::nothing()).await.unwrap();
         assert_eq!(recorded(&sqlite, "app").await, [(1, "done".to_owned())]);
         // Started, it has no step left, and runs none again.
-        assert!(app.start().await.is_ok());
+        assert!(app.start(Runs::nothing()).await.is_ok());
     }
 
     #[tokio::test]
@@ -59,7 +59,7 @@ mod app {
         let app = laid_out(&sqlite)
             .migrate(runner(&sqlite), one("INSERT INTO nowhere VALUES (1);"))
             .unwrap();
-        let failed = app.start().await.unwrap_err();
+        let failed = app.start(Runs::nothing()).await.unwrap_err();
         assert_eq!(failed.step(), Some("migrations of app"));
         let source = failed.source().unwrap();
         let migration = source.downcast_ref::<MigrationError>().unwrap();
@@ -72,7 +72,7 @@ mod app {
         let app = App::new(())
             .migrate(runner(&sqlite), one("CREATE TABLE notes (id INTEGER);"))
             .unwrap();
-        let failed = app.start().await.unwrap_err();
+        let failed = app.start(Runs::nothing()).await.unwrap_err();
         let source = failed.source().unwrap();
         let migration = source.downcast_ref::<MigrationError>().unwrap();
         assert_eq!(migration.kind(), "unreached");
@@ -87,7 +87,7 @@ mod app {
             })
             .migrate(runner(&sqlite), one("CREATE TABLE notes (id INTEGER);"))
             .unwrap();
-        let failed = app.start().await.unwrap_err();
+        let failed = app.start(Runs::nothing()).await.unwrap_err();
         assert_eq!(failed.step(), Some(LEASES));
         assert_eq!(failed.source().unwrap().to_string(), "no room");
     }
@@ -144,7 +144,7 @@ mod app {
         assert_eq!(recorded(&sqlite, "app").await, Vec::new());
         assert!(!queues.repair(1, Repair::Undone).await.unwrap());
         // The start runs what was not run yet.
-        let app = app.start().await.unwrap();
+        let app = app.start(Runs::nothing()).await.unwrap();
         assert_eq!(made.load(Ordering::SeqCst), 2);
         assert_eq!(recorded(&sqlite, "app").await, [(1, "done".to_owned())]);
         assert!(app.migrating().is_some());
@@ -166,7 +166,7 @@ mod app {
         laid_out(&sqlite)
             .migrate(runner(&sqlite), list("app", &first))
             .unwrap()
-            .start()
+            .start(Runs::nothing())
             .await
             .unwrap();
         let app = laid_out(&sqlite)
@@ -184,7 +184,7 @@ mod app {
         laid_out(&sqlite)
             .migrate(runner(&sqlite), list("app", &first))
             .unwrap()
-            .start()
+            .start(Runs::nothing())
             .await
             .unwrap();
         let app = laid_out(&sqlite)

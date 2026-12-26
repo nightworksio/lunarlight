@@ -244,43 +244,6 @@ fn a_json_body_is_read_and_a_json_answer_written() {
     assert!(document.ends_with(r#","kind":"media"}"#));
 }
 
-/// What a feature crate keeps in an application, of a type of its own.
-#[derive(Debug, PartialEq)]
-struct Consumers(Vec<&'static str>);
-
-#[test]
-fn an_application_keeps_one_value_of_each_type_for_its_host_to_read() {
-    let mut app = app().extend(Consumers(vec!["mail"]));
-    assert_eq!(app.extension::<Consumers>(), Some(&Consumers(vec!["mail"])));
-    assert_eq!(app.extension::<String>(), None);
-    if let Some(consumers) = app.extension_mut::<Consumers>() {
-        consumers.0.push("pages");
-    }
-    let mut app = app.extend("kept".to_owned());
-    assert_eq!(app.extension::<String>().map(String::as_str), Some("kept"));
-    assert_eq!(
-        app.take_extension::<Consumers>(),
-        Some(Consumers(vec!["mail", "pages"]))
-    );
-    assert_eq!(app.take_extension::<Consumers>(), None);
-    assert_eq!(app.extension_mut::<Consumers>(), None);
-    let app = app
-        .extend(Consumers(Vec::new()))
-        .extend(Consumers(vec!["again"]));
-    assert_eq!(
-        app.extension::<Consumers>(),
-        Some(&Consumers(vec!["again"]))
-    );
-    // What it keeps travels with it through its start.
-    let Poll::Ready(Ok(started)) = poll_once(app.start()) else {
-        panic!("an application with no step starts at once");
-    };
-    assert_eq!(
-        started.extension::<String>().map(String::as_str),
-        Some("kept")
-    );
-}
-
 /// A source that answers each byte as `7`.
 struct Sevens;
 
@@ -490,11 +453,11 @@ fn an_application_runs_its_start_steps_once_before_it_serves() {
         })
         .get("/greet/{name}", greet)
         .unwrap();
-    let Poll::Ready(Ok(app)) = poll_once(app.start()) else {
+    let Poll::Ready(Ok(app)) = poll_once(app.start(Runs::nothing())) else {
         panic!("a step that succeeds at once starts the application");
     };
     assert_eq!(ran.load(Ordering::SeqCst), 1);
-    let Poll::Ready(Ok(app)) = poll_once(app.start()) else {
+    let Poll::Ready(Ok(app)) = poll_once(app.start(Runs::nothing())) else {
         panic!("an application started has no step left to run");
     };
     assert_eq!(ran.load(Ordering::SeqCst), 1);
@@ -509,7 +472,7 @@ fn a_step_that_fails_fails_the_start_with_its_error_kept() {
             Err::<(), _>(std::io::Error::other("no database"))
         })
         .starting("never", async { Ok::<_, std::io::Error>(1) });
-    let Poll::Ready(Err(failed)) = poll_once(app.start()) else {
+    let Poll::Ready(Err(failed)) = poll_once(app.start(Runs::nothing())) else {
         panic!("a step that fails at once fails the start");
     };
     assert_eq!(failed.kind(), "failed");

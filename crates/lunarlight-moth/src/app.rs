@@ -26,12 +26,11 @@ use crate::after::{After, Afters, Then};
 use crate::answer::{Answer, Response};
 use crate::before::Middleware;
 use crate::cors::Cors;
-use crate::extensions::Extensions;
 use crate::group::Scope;
 use crate::guard::Guards;
 use crate::handler::{Answering, Handler};
 use crate::held::{Hold, Unheld};
-use crate::hosted::Features;
+use crate::hosted::{Features, Runs};
 use crate::ids::{RequestId, RequestIds};
 use crate::incoming::Incoming;
 #[cfg(feature = "schedule")]
@@ -99,9 +98,6 @@ pub struct App<C, K: Hold = Unheld> {
     /// builders and its start reach through `&mut` alone, for the
     /// application to be shared across threads as a host serves it.
     steps: Mutex<Vec<Step>>,
-    /// What the parts of the application that the core does not know keep
-    /// in it, one value of each type.
-    extensions: Extensions,
     /// What the feature crates added to it.
     pub(crate) features: Features,
     /// Its jobs, in the order they were added.
@@ -134,7 +130,6 @@ impl<C: Send + Sync + 'static> App<C> {
             scope: Scope::default(),
             unwired: Vec::new(),
             steps: Mutex::new(Vec::new()),
-            extensions: Extensions::default(),
             features: Features::default(),
             #[cfg(feature = "schedule")]
             jobs: Vec::new(),
@@ -160,7 +155,6 @@ impl<C: Send + Sync + 'static, K: Hold> App<C, K> {
             scope: self.scope,
             unwired: self.unwired,
             steps: self.steps,
-            extensions: self.extensions,
             features: self.features,
             #[cfg(feature = "schedule")]
             jobs: self.jobs,
@@ -190,64 +184,31 @@ impl<C: Send + Sync + 'static, K: Hold> App<C, K> {
         self
     }
 
-    /// The application, its start steps run: what a host awaits once,
-    /// before it hands the application a request.
+    /// The application, its start steps run, on a host that runs `runs` of
+    /// it beside its requests: what a host awaits once, before it hands the
+    /// application a request.
     ///
     /// Each route is asked first whether something gives it what its
-    /// handler takes, so an application that could not answer one runs no
+    /// handler takes, and each part a feature crate added whether its host
+    /// runs it, so an application that would leave either undone runs no
     /// step. The steps then run in the order they were added, and the first
     /// that fails stops the rest.
     ///
     /// # Errors
     ///
     /// [`StartError::Unwired`] where a route's handler takes what nothing
-    /// gives it, and [`StartError::Failed`] where a step failed, its own
-    /// error the source.
-    pub fn start(mut self) -> impl Future<Output = Result<Self, StartError>> + Send {
+    /// gives it, [`StartError::Unrun`] where the application keeps work that
+    /// `runs` does not name, and [`StartError::Failed`] where a step failed,
+    /// its own error the source.
+    pub fn start(mut self, runs: Runs) -> impl Future<Output = Result<Self, StartError>> + Send {
         let steps = self.steps.get_mut().unwrap_or_else(PoisonError::into_inner);
         let steps = std::mem::take(steps);
-        let wired = self.wired();
+        let whole = self.wired().and_then(|()| self.run_by(&runs));
         async move {
-            wired?;
+            whole?;
             start::run(steps).await?;
             Ok(self)
         }
-    }
-
-    /// The application, keeping `value` beside it, in place of any value of
-    /// its type it kept before.
-    ///
-    /// A feature crate adds to an application through an extension trait
-    /// of its own, and keeps what it adds here, under a type of its own:
-    /// the consumers of its queues, say, which its host reads as it sets
-    /// up. The core holds the value and knows nothing of it, so it names
-    /// no feature crate. A value is read by its type as the host sets up,
-    /// before it serves, and never while a request is answered: a handler
-    /// takes what it needs from the context, which the compiler checks.
-    #[must_use]
-    pub fn extend<T: Send + Sync + 'static>(mut self, value: T) -> Self {
-        self.extensions.insert(value);
-        self
-    }
-
-    /// The value of type `T` it keeps, where it keeps one: what a host
-    /// reads of the parts a feature crate added.
-    #[must_use]
-    pub fn extension<T: 'static>(&self) -> Option<&T> {
-        self.extensions.get()
-    }
-
-    /// The value of type `T` it keeps, to change, where it keeps one.
-    #[must_use]
-    pub fn extension_mut<T: 'static>(&mut self) -> Option<&mut T> {
-        self.extensions.get_mut()
-    }
-
-    /// The value of type `T` it keeps, taken out, where it keeps one: for
-    /// an extension trait that rebuilds the value it keeps, or a host that
-    /// owns what it reads.
-    pub fn take_extension<T: 'static>(&mut self) -> Option<T> {
-        self.extensions.remove()
     }
 
     /// The application, with `stage` of its pipeline taken out.

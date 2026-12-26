@@ -14,7 +14,7 @@ use lunarlight_moth_queue::Once;
 use lunarlight_rand::SystemRandom;
 use lunarlight_store::Kv;
 
-use crate::application::Application;
+use crate::application::{Application, runs};
 use crate::connections::Connections;
 use crate::console::said;
 use crate::env::Env;
@@ -120,7 +120,7 @@ impl<C: Send + Sync + 'static, K: Hold> Worker<C, K> {
 
     /// The same, started: its start steps run.
     async fn start(self) -> Result<Host, StartError> {
-        let app = self.app.start().await?;
+        let app = self.app.start(runs()).await?;
         Ok(Host {
             app: Box::new(app),
             every: self.every,

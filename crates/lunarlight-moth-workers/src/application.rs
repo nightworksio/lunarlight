@@ -5,10 +5,22 @@ use std::time::SystemTime;
 
 use http::request::Parts;
 use http::{HeaderMap, Request};
-use lunarlight_moth::{App, Hold, JobError, Level, Line, Refusal, Response, Taken, Then, Unread};
-use lunarlight_moth_queue::{AppQueues, Queues};
-use lunarlight_moth_workflow::{AppWorkflows, Workflows};
+use lunarlight_moth::{
+    App, Hold, JobError, Level, Line, Refusal, Response, Runs, Taken, Then, Unread,
+};
+use lunarlight_moth_queue::{AppQueues, Consumers, Queues};
+use lunarlight_moth_workflow::{AppWorkflows, KeptWorkflows, Workflows};
 use lunarlight_port::Boxed;
+
+/// What a Worker runs of an application beside its requests: its scheduled
+/// jobs by a cron trigger, the consumers of its queues by Workers Queues,
+/// and its workflows on Cloudflare's.
+pub(crate) fn runs() -> Runs {
+    Runs::nothing()
+        .jobs()
+        .feature::<Consumers>()
+        .feature::<KeptWorkflows>()
+}
 
 /// What a Worker asks of its application: a request's body read and the
 /// request answered, the consumers of its queues, its workflows, its jobs

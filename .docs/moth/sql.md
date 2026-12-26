@@ -268,10 +268,10 @@ let sqlite = sqlite();
 let app = laid_out(&sqlite)
     .migrate(runner(&sqlite), one("CREATE TABLE notes (id INTEGER);"))
     .unwrap();
-let app = app.start().await.unwrap();
+let app = app.start(Runs::nothing()).await.unwrap();
 assert_eq!(recorded(&sqlite, "app").await, [(1, "done".to_owned())]);
 // Started, it has no step left, and runs none again.
-assert!(app.start().await.is_ok());
+assert!(app.start(Runs::nothing()).await.is_ok());
 ```
 
 The `Migrator` takes a lease first, so however many copies of the

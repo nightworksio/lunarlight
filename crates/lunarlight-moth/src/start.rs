@@ -55,6 +55,13 @@ pub enum StartError {
         /// added.
         unwired: Vec<Unwired>,
     },
+    /// It keeps work its host does not run: consumers of queues no message
+    /// would be handed to, workflows, or scheduled jobs. No step was run.
+    Unrun {
+        /// What its host leaves undone, each in a word or two of the crate
+        /// that added it, such as "the consumers of its queues".
+        work: Vec<&'static str>,
+    },
     /// A step failed, and those after it were not run. The step's own error
     /// is the source.
     Failed {
@@ -71,6 +78,7 @@ impl StartError {
     pub const fn kind(&self) -> &'static str {
         match self {
             Self::Unwired { .. } => "unwired",
+            Self::Unrun { .. } => "unrun",
             Self::Failed { .. } => "failed",
         }
     }
@@ -80,7 +88,7 @@ impl StartError {
     pub fn step(&self) -> Option<&str> {
         match self {
             Self::Failed { step, .. } => Some(step),
-            Self::Unwired { .. } => None,
+            Self::Unwired { .. } | Self::Unrun { .. } => None,
         }
     }
 }
@@ -99,6 +107,11 @@ impl fmt::Display for StartError {
                     each.join("; ")
                 )
             }
+            Self::Unrun { work } => write!(
+                f,
+                "the application keeps what its host does not run: {}",
+                work.join(", ")
+            ),
             Self::Failed { step, .. } => write!(f, "the start step `{step}` failed"),
         }
     }
@@ -117,7 +130,7 @@ impl fmt::Debug for StartError {
 impl Error for StartError {
     fn source(&self) -> Option<&(dyn Error + 'static)> {
         match self {
-            Self::Unwired { .. } => None,
+            Self::Unwired { .. } | Self::Unrun { .. } => None,
             Self::Failed { fault, .. } => Some(&**fault),
         }
     }

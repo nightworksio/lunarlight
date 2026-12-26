@@ -6,7 +6,7 @@ use std::net::SocketAddr;
 use std::sync::Arc;
 use std::time::Duration;
 
-use lunarlight_moth::{App, Hold, Line};
+use lunarlight_moth::{App, Hold, Line, Runs};
 use lunarlight_moth_queue::AppQueues as _;
 use lunarlight_rand::SystemRandom;
 use lunarlight_redact::Redactor;
@@ -155,7 +155,7 @@ impl Server {
             return Err(HostError::Unqueued);
         }
         let Self { terms, notes } = self;
-        let app = app.random(SystemRandom).start().await;
+        let app = app.random(SystemRandom).start(Runs::nothing().jobs()).await;
         let app = Arc::new(app.map_err(HostError::Start)?);
         let (stopping, told) = watch::channel(false);
         let tasks = jobs::spawned(&app, &told, &notes);

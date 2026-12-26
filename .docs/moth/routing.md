@@ -163,7 +163,7 @@ request to find:
 
 ```rust
 let misnamed = App::new(()).get("/notes/{note}", show)?;
-let Poll::Ready(Err(refused)) = lunarlight_port::poll_once(misnamed.start()) else {
+let Poll::Ready(Err(refused)) = lunarlight_port::poll_once(misnamed.start(Runs::nothing())) else {
     return Err("the template does not name what the handler takes".into());
 };
 assert_eq!(

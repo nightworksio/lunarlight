@@ -34,7 +34,8 @@ A host gives the application what it has and says what it has not: an
 application that asks for a queue on Fastly fails to build, by a missing
 implementation of the port, not at its first message. So does one that
 holds a connection, an `App<C, Held>`, on a host that holds none, which
-takes an `App<C>` alone.
+takes an `App<C>` alone. One that keeps a consumer, a workflow or a job no
+host of its kind runs [does not start](moth-wiring.md#what-a-host-runs).
 
 Each host turns its own request into an `http` crate `Request` and a `Response` back into its
 own, through `lunarlight-http`'s conversion (P9.94), and does nothing else
@@ -111,7 +112,7 @@ over `hyper` on `tokio`.
   a second unless it is set, otherwise.
 - **With no database.** `Server` serves an application and opens nothing:
   the same connections, bounds and scheduled jobs. An application that
-  consumes a queue is refused before it starts, as nothing would poll it.
+  consumes a queue does not start, as nothing would poll it.
   Without the crate's `host` feature, on by default, neither SQLite,
   Postgres nor the outgoing clients is compiled.
 - **Stopping.** On `SIGTERM` or `SIGINT` it accepts no connection, begins

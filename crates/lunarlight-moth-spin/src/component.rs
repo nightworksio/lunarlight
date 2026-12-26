@@ -20,6 +20,7 @@ use crate::notes::{self, shipped};
 use crate::reading::asked;
 use crate::run::run;
 use crate::sent::Sent;
+use crate::start::runs;
 
 /// The most of a body that is written to the host at once, which is what
 /// it takes in one call.
@@ -55,7 +56,7 @@ where
             return Err(Unserved::Unbuilt);
         }
     };
-    match run(app.start()) {
+    match run(app.start(runs())) {
         Ok(Ok(app)) => Ok((host, app)),
         Ok(Err(fault)) => {
             let line = format!("{}: {fault}", Unserved::Unstarted);

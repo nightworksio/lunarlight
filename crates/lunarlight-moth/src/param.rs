@@ -36,7 +36,7 @@ pub trait Parameter {
 /// ```
 /// use std::task::Poll;
 ///
-/// use lunarlight_moth::{App, Param, Parameter};
+/// use lunarlight_moth::{App, Param, Parameter, Runs};
 ///
 /// /// The note a path names.
 /// struct NoteId;
@@ -58,7 +58,7 @@ pub trait Parameter {
 /// assert_eq!(response.body(), b"note 7");
 ///
 /// let misnamed = App::new(()).get("/notes/{note}", show)?;
-/// let Poll::Ready(Err(refused)) = lunarlight_port::poll_once(misnamed.start()) else {
+/// let Poll::Ready(Err(refused)) = lunarlight_port::poll_once(misnamed.start(Runs::nothing())) else {
 ///     return Err("the template does not name what the handler takes".into());
 /// };
 /// assert_eq!(
