@@ -30,6 +30,8 @@ lunarlight-problem = { workspace = true, optional = true }
 lunarlight-spa.workspace = true
 
 [dev-dependencies]
+# An application that packs its answers, which the app's stand beside.
+lunarlight-moth = { workspace = true, features = ["compression"] }
 # A future that answers at once, polled with no runtime.
 lunarlight-testkit.workspace = true
 

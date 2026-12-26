@@ -72,9 +72,9 @@ impl<C> Handler<C, Whole> for Serving {
 /// Every answer of the app passes here. One whose bytes were packed
 /// beforehand says so in its `content-encoding`, so nothing packs it again on
 /// its way out. A `304` has no such header, and [`Answer::whole`] says what it
-/// stands for: where that has a coding, the `304` is told of no plain body
-/// that would have been packed, and its tag stays strong, as the tag of the
-/// bytes the client holds is.
+/// stands for. Where that has a coding, its tag stays strong, as the tag of the
+/// bytes the client holds is. Where it has none, the pipeline may have packed
+/// it, and is told of the body, so that the `304` says the tag it gave.
 fn said(answer: &Answer<'_>) -> Answered {
     let mut response = Response::new(answer.body().to_vec());
     // The engine answers with statuses and headers HTTP has.
@@ -86,7 +86,12 @@ fn said(answer: &Answer<'_>) -> Answered {
             response.headers_mut().insert(name, value);
         }
     }
-    response.answer()
+    match answer.whole() {
+        Some(whole) if whole.coding.is_none() => {
+            response.answer().standing_for(whole.length, whole.media)
+        }
+        _ => response.answer(),
+    }
 }
 
 #[cfg(test)]

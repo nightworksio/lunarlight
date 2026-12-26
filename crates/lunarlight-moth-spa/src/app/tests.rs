@@ -126,3 +126,27 @@ fn an_app_is_whole_and_takes_no_prefix() {
     );
     assert!(std::error::Error::source(&error).is_none());
 }
+
+#[test]
+fn a_304_says_the_tag_its_answer_was_packed_with_here_or_beforehand() {
+    let text = "start();".repeat(400);
+    let beforehand = lunarlight_spa::Coding::Brotli;
+    let asset = Asset::hashed(SCRIPT, "text/javascript", text.into_bytes());
+    let tag = |asset: Asset| {
+        let site = Spa::new(Page::new(PAGE.as_bytes())).asset(asset);
+        let host = host(App::new(()).spa(site.path("/").site().unwrap()).unwrap());
+        let asked = || host.get(SCRIPT).header("accept-encoding", "gzip, br");
+        let whole = asked().answer().unwrap().into_response();
+        let tag = whole.headers()["etag"].to_str().unwrap().to_owned();
+        let same = asked().header("if-none-match", &tag).answer().unwrap();
+        let same = same.into_response();
+        assert_eq!(same.status(), StatusCode::NOT_MODIFIED);
+        assert_eq!(same.headers()["etag"], tag);
+        assert_eq!(same.headers()["vary"], whole.headers()["vary"]);
+        tag
+    };
+    let here = tag(asset.clone());
+    assert!(here.starts_with("W/\""), "{here}");
+    let packed = tag(asset.packed(beforehand, "packed".repeat(400).into_bytes()));
+    assert!(packed.starts_with('"'), "{packed}");
+}
