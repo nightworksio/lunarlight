@@ -7,6 +7,7 @@
  */
 
 export * from './alert.ts';
+export * from './confirming.ts';
 export * from './counts.ts';
 export * from './details.ts';
 export * from './directory.ts';
