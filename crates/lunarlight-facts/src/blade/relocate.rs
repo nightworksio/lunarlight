@@ -4,7 +4,7 @@
 use std::ops::Range;
 
 use super::template::Template;
-use crate::{Argument, Element, Facts, Kind, Location, Piece, Text, Value};
+use crate::{Argument, Comment, Element, Facts, Kind, Location, Piece, Text, Value};
 
 /// Where the PHP made from a part of a template came from.
 pub(super) struct Origin<'template> {
@@ -75,11 +75,21 @@ impl Origin<'_> {
             import.at = self.at(import.at);
         }
         for comment in &mut facts.comments {
+            self.trim(comment);
             comment.at = self.at(comment.at);
         }
         for error in &mut facts.errors {
             error.at = self.at(error.at);
         }
+    }
+
+    /// Takes what was written after the part out of a comment that nothing
+    /// closes, which goes on to the end of the PHP and so holds it.
+    fn trim(&self, comment: &mut Comment) {
+        let end = self.before.saturating_add(self.part.len());
+        let past = comment.at.end.saturating_sub(end);
+        let kept = comment.text.len().saturating_sub(past);
+        comment.text.truncate(kept);
     }
 
     fn arguments(&self, arguments: &mut [Argument]) {
