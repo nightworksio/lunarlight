@@ -2,8 +2,7 @@
 //! keeps its state in, where it may reach out to, and how long it gives
 //! its work to finish when it is told to stop.
 
-use std::fmt;
-use std::net::{Ipv4Addr, SocketAddr};
+use std::net::SocketAddr;
 use std::path::PathBuf;
 use std::time::Duration;
 
@@ -13,19 +12,9 @@ use lunarlight_store::address::Address;
 pub use lunarlight_store::address::{DATABASE_URL, Unaddressed};
 use lunarlight_store_postgres::Options;
 
-use crate::connections::Connections;
-
-/// The variable [`Config::from_environment`] reads the whole address to
-/// listen on from, such as `[::]:8080`.
-pub const LISTEN: &str = "LISTEN";
-
-/// The variable [`Config::from_environment`] reads a port from, as a
-/// platform that runs a container tells it the one it routes to.
-pub const PORT: &str = "PORT";
-
-/// Where a native process listens unless it is told: this machine alone,
-/// so that a process started by hand is reached by nobody else.
-const LOCAL: SocketAddr = SocketAddr::new(std::net::IpAddr::V4(Ipv4Addr::LOCALHOST), 8080);
+use crate::connections::{Connections, GRACE};
+use crate::error::ConfigError;
+use crate::listen::{LOCAL, listen_from_environment};
 
 /// How long a SQLite file is waited for while another process writes to
 /// it, unless the configuration says otherwise.
@@ -71,7 +60,7 @@ impl Config {
             listen: LOCAL,
             backend,
             egress: Policy::default(),
-            grace: Duration::from_secs(20),
+            grace: GRACE,
             polling: Polling::new(),
             connections: Connections::new(),
         }
@@ -83,11 +72,8 @@ impl Config {
     ///
     /// - [`DATABASE_URL`]: the database's address, as
     ///   [`Backend::from_address`] reads it, kept as a secret of that name.
-    /// - [`LISTEN`]: the whole address to listen on, where it is set.
-    /// - [`PORT`]: otherwise, a port, listened on at every address of the
-    ///   machine, as a platform that sets it routes to it from outside.
-    ///
-    /// Without either, it listens on `127.0.0.1:8080`.
+    /// - `LISTEN` or else `PORT`: where it listens, as
+    ///   [`listen_from_environment`] reads them.
     ///
     /// # Errors
     ///
@@ -98,14 +84,7 @@ impl Config {
     pub fn from_environment(read: impl Fn(&str) -> Option<String>) -> Result<Self, ConfigError> {
         let address = read(DATABASE_URL).ok_or(ConfigError::Missing(DATABASE_URL))?;
         let mut config = Self::new(Backend::from_address(Secret::named(DATABASE_URL, address))?);
-        if let Some(listen) = read(LISTEN) {
-            config.listen = listen
-                .parse()
-                .map_err(|_| ConfigError::Unreadable(LISTEN))?;
-        } else if let Some(port) = read(PORT) {
-            let port: u16 = port.parse().map_err(|_| ConfigError::Unreadable(PORT))?;
-            config.listen = SocketAddr::new(Ipv4Addr::UNSPECIFIED.into(), port);
-        }
+        config.listen = listen_from_environment(read)?;
         Ok(config)
     }
 }
@@ -213,49 +192,6 @@ impl Default for Polling {
         Self::new()
     }
 }
-
-/// Why a configuration could not be read.
-#[derive(Debug, Clone, PartialEq, Eq)]
-#[non_exhaustive]
-pub enum ConfigError {
-    /// A variable the configuration needs is not set.
-    Missing(&'static str),
-    /// A variable is set to what it cannot be read as. Its value is not
-    /// quoted: it is the environment's, which may hold anything.
-    Unreadable(&'static str),
-    /// A database's address names no database this host opens.
-    Unaddressed {
-        /// The address as a secret is shown, by its name alone.
-        address: String,
-        /// Why.
-        why: Unaddressed,
-    },
-}
-
-impl ConfigError {
-    /// The error's kind, in `snake_case`: `missing`, `unreadable` or
-    /// `unaddressed`.
-    #[must_use]
-    pub const fn kind(&self) -> &'static str {
-        match self {
-            Self::Missing(_) => "missing",
-            Self::Unreadable(_) => "unreadable",
-            Self::Unaddressed { .. } => "unaddressed",
-        }
-    }
-}
-
-impl fmt::Display for ConfigError {
-    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
-        match self {
-            Self::Missing(name) => write!(f, "{name} is not set"),
-            Self::Unreadable(name) => write!(f, "{name} cannot be read"),
-            Self::Unaddressed { address, why } => write!(f, "{address} {why}"),
-        }
-    }
-}
-
-impl std::error::Error for ConfigError {}
 
 #[cfg(test)]
 mod tests;

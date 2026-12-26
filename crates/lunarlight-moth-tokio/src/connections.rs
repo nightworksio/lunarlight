@@ -39,6 +39,10 @@ const KEPT: bool = true;
 /// What a connection may speak, unless it is told.
 const PROTOCOLS: Protocols = Protocols::One;
 
+/// How long work under way is given to finish as a process stops, unless it
+/// is told.
+pub(crate) const GRACE: Duration = Duration::from_secs(20);
+
 /// How the connections of a native process are held.
 ///
 /// Made with [`Connections::new`], and each field set after. They are the
