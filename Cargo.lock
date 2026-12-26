@@ -2197,6 +2197,7 @@ dependencies = [
  "boon",
  "lunarlight-ci",
  "lunarlight-crypto",
+ "lunarlight-forge",
  "lunarlight-http",
  "lunarlight-json",
  "lunarlight-lines",
