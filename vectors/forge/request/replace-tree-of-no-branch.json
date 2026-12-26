@@ -1,0 +1,23 @@
+{
+  "component": "forge",
+  "case": "request/replace-tree-of-no-branch",
+  "input": {
+    "forge": "github",
+    "call": {
+      "replace_tree": {
+        "branch": "",
+        "head": "1111111111111111111111111111111111111111",
+        "message": "Sync\n\nWhy it is",
+        "files": [
+          {
+            "path": "a",
+            "content": "1"
+          }
+        ]
+      }
+    }
+  },
+  "expect": {
+    "error": "bad_name"
+  }
+}

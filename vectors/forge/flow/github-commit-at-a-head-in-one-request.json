@@ -1,0 +1,80 @@
+{
+  "component": "forge",
+  "case": "flow/github-commit-at-a-head-in-one-request",
+  "input": {
+    "forge": "github",
+    "call": {
+      "commit_at": {
+        "branch": "main",
+        "head": "1111111111111111111111111111111111111111",
+        "message": "Sync\n\nWhy it is",
+        "files": [
+          {
+            "path": "a",
+            "content": "1"
+          },
+          {
+            "path": "b",
+            "base64": "/wA="
+          },
+          {
+            "path": "gone"
+          }
+        ]
+      }
+    },
+    "answers": [
+      {
+        "status": 200,
+        "headers": [],
+        "body": "{\"data\": {\"createCommitOnBranch\": {\"commit\": {\"oid\": \"2222222222222222222222222222222222222222\"}}}}"
+      }
+    ]
+  },
+  "expect": {
+    "ok": {
+      "found": {
+        "commit": "2222222222222222222222222222222222222222"
+      },
+      "asked": [
+        {
+          "method": "POST",
+          "url": "https://api.github.com/graphql",
+          "body": {
+            "query": "mutation($input: CreateCommitOnBranchInput!) { createCommitOnBranch(input: $input) { commit { oid } } }",
+            "variables": {
+              "input": {
+                "branch": {
+                  "repositoryNameWithOwner": "acme/app",
+                  "branchName": "main"
+                },
+                "message": {
+                  "headline": "Sync",
+                  "body": "Why it is"
+                },
+                "expectedHeadOid": "1111111111111111111111111111111111111111",
+                "fileChanges": {
+                  "additions": [
+                    {
+                      "path": "a",
+                      "contents": "MQ=="
+                    },
+                    {
+                      "path": "b",
+                      "contents": "/wA="
+                    }
+                  ],
+                  "deletions": [
+                    {
+                      "path": "gone"
+                    }
+                  ]
+                }
+              }
+            }
+          }
+        }
+      ]
+    }
+  }
+}

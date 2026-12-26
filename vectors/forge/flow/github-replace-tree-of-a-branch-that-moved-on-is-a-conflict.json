@@ -1,0 +1,50 @@
+{
+  "component": "forge",
+  "case": "flow/github-replace-tree-of-a-branch-that-moved-on-is-a-conflict",
+  "input": {
+    "forge": "github",
+    "call": {
+      "replace_tree": {
+        "branch": "main",
+        "head": "1111111111111111111111111111111111111111",
+        "message": "Sync\n\nWhy it is",
+        "files": [
+          {
+            "path": "a",
+            "content": "1"
+          }
+        ]
+      }
+    },
+    "answers": [
+      {
+        "status": 200,
+        "headers": [],
+        "body": "{\"data\": {\"repository\": {\"id\": \"R_1\", \"ref\": {\"target\": {\"oid\": \"1111111111111111111111111111111111111111\"}}}}}"
+      },
+      {
+        "status": 201,
+        "headers": [],
+        "body": "{\"sha\": \"t1\"}"
+      },
+      {
+        "status": 201,
+        "headers": [],
+        "body": "{\"sha\": \"2222222222222222222222222222222222222222\"}"
+      },
+      {
+        "status": 200,
+        "headers": [],
+        "body": "{\"data\": {\"updateRefs\": null}, \"errors\": [{\"type\": \"UNPROCESSABLE\", \"path\": [\"updateRefs\"], \"message\": \"Reference update failed\"}]}"
+      },
+      {
+        "status": 200,
+        "headers": [],
+        "body": "{\"data\": {\"repository\": {\"id\": \"R_1\", \"ref\": {\"target\": {\"oid\": \"3333333333333333333333333333333333333333\"}}}}}"
+      }
+    ]
+  },
+  "expect": {
+    "error": "conflict"
+  }
+}

@@ -1,0 +1,23 @@
+{
+  "component": "forge",
+  "case": "request/replace-tree-blank-message",
+  "input": {
+    "forge": "github",
+    "call": {
+      "replace_tree": {
+        "branch": "main",
+        "head": "1111111111111111111111111111111111111111",
+        "message": " ",
+        "files": [
+          {
+            "path": "a",
+            "content": "1"
+          }
+        ]
+      }
+    }
+  },
+  "expect": {
+    "error": "empty"
+  }
+}

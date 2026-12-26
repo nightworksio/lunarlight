@@ -1,0 +1,167 @@
+{
+  "component": "forge",
+  "case": "flow/github-replace-tree-with-the-files-alone",
+  "input": {
+    "forge": "github",
+    "call": {
+      "replace_tree": {
+        "branch": "main",
+        "head": "1111111111111111111111111111111111111111",
+        "message": "Sync\n\nWhy it is",
+        "files": [
+          {
+            "path": "a",
+            "content": "one\n"
+          },
+          {
+            "path": "b",
+            "base64": "/wA="
+          },
+          {
+            "path": "gone"
+          },
+          {
+            "path": "c",
+            "content": "﻿é"
+          },
+          {
+            "path": "d",
+            "content": "a\u0000b"
+          }
+        ]
+      }
+    },
+    "answers": [
+      {
+        "status": 200,
+        "headers": [],
+        "body": "{\"data\": {\"repository\": {\"id\": \"R_1\", \"ref\": {\"target\": {\"oid\": \"3333333333333333333333333333333333333333\"}}}}}"
+      },
+      {
+        "status": 201,
+        "headers": [],
+        "body": "{\"sha\": \"b1\"}"
+      },
+      {
+        "status": 201,
+        "headers": [],
+        "body": "{\"sha\": \"d1\"}"
+      },
+      {
+        "status": 201,
+        "headers": [],
+        "body": "{\"sha\": \"t1\"}"
+      },
+      {
+        "status": 201,
+        "headers": [],
+        "body": "{\"sha\": \"2222222222222222222222222222222222222222\"}"
+      },
+      {
+        "status": 200,
+        "headers": [],
+        "body": "{\"data\": {\"updateRefs\": {\"clientMutationId\": null}}}"
+      }
+    ]
+  },
+  "expect": {
+    "ok": {
+      "found": {
+        "commit": "2222222222222222222222222222222222222222"
+      },
+      "asked": [
+        {
+          "method": "POST",
+          "url": "https://api.github.com/graphql",
+          "body": {
+            "query": "query($owner: String!, $name: String!, $ref: String!) { repository(owner: $owner, name: $name) { id ref(qualifiedName: $ref) { target { oid } } } }",
+            "variables": {
+              "owner": "acme",
+              "name": "app",
+              "ref": "refs/heads/main"
+            }
+          }
+        },
+        {
+          "method": "POST",
+          "url": "https://api.github.com/repos/acme/app/git/blobs",
+          "body": {
+            "content": "/wA=",
+            "encoding": "base64"
+          }
+        },
+        {
+          "method": "POST",
+          "url": "https://api.github.com/repos/acme/app/git/blobs",
+          "body": {
+            "content": "YQBi",
+            "encoding": "base64"
+          }
+        },
+        {
+          "method": "POST",
+          "url": "https://api.github.com/repos/acme/app/git/trees",
+          "body": {
+            "tree": [
+              {
+                "path": "a",
+                "mode": "100644",
+                "type": "blob",
+                "content": "one\n"
+              },
+              {
+                "path": "b",
+                "mode": "100644",
+                "type": "blob",
+                "sha": "b1"
+              },
+              {
+                "path": "c",
+                "mode": "100644",
+                "type": "blob",
+                "content": "﻿é"
+              },
+              {
+                "path": "d",
+                "mode": "100644",
+                "type": "blob",
+                "sha": "d1"
+              }
+            ]
+          }
+        },
+        {
+          "method": "POST",
+          "url": "https://api.github.com/repos/acme/app/git/commits",
+          "body": {
+            "message": "Sync\n\nWhy it is",
+            "tree": "t1",
+            "parents": [
+              "1111111111111111111111111111111111111111"
+            ]
+          }
+        },
+        {
+          "method": "POST",
+          "url": "https://api.github.com/graphql",
+          "body": {
+            "query": "mutation($input: UpdateRefsInput!) { updateRefs(input: $input) { clientMutationId } }",
+            "variables": {
+              "input": {
+                "repositoryId": "R_1",
+                "refUpdates": [
+                  {
+                    "name": "refs/heads/main",
+                    "beforeOid": "1111111111111111111111111111111111111111",
+                    "afterOid": "2222222222222222222222222222222222222222",
+                    "force": false
+                  }
+                ]
+              }
+            }
+          }
+        }
+      ]
+    }
+  }
+}

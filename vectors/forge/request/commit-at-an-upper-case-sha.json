@@ -1,0 +1,23 @@
+{
+  "component": "forge",
+  "case": "request/commit-at-an-upper-case-sha",
+  "input": {
+    "forge": "github",
+    "call": {
+      "commit_at": {
+        "branch": "main",
+        "head": "AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA",
+        "message": "Sync\n\nWhy it is",
+        "files": [
+          {
+            "path": "a",
+            "content": "1"
+          }
+        ]
+      }
+    }
+  },
+  "expect": {
+    "error": "bad_name"
+  }
+}

@@ -1,0 +1,37 @@
+{
+  "component": "forge",
+  "case": "flow/github-commit-at-a-head-the-branch-left-is-a-conflict",
+  "input": {
+    "forge": "github",
+    "call": {
+      "commit_at": {
+        "branch": "main",
+        "head": "1111111111111111111111111111111111111111",
+        "message": "Sync\n\nWhy it is",
+        "files": [
+          {
+            "path": "a",
+            "content": "1"
+          },
+          {
+            "path": "b",
+            "base64": "/wA="
+          },
+          {
+            "path": "gone"
+          }
+        ]
+      }
+    },
+    "answers": [
+      {
+        "status": 200,
+        "headers": [],
+        "body": "{\"data\": {\"createCommitOnBranch\": null}, \"errors\": [{\"type\": \"STALE_DATA\", \"path\": [\"createCommitOnBranch\"], \"message\": \"no\"}]}"
+      }
+    ]
+  },
+  "expect": {
+    "error": "conflict"
+  }
+}

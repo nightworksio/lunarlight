@@ -1,0 +1,23 @@
+{
+  "component": "forge",
+  "case": "request/commit-at-on-forgejo",
+  "input": {
+    "forge": "forgejo",
+    "call": {
+      "commit_at": {
+        "branch": "main",
+        "head": "1111111111111111111111111111111111111111",
+        "message": "Sync\n\nWhy it is",
+        "files": [
+          {
+            "path": "a",
+            "content": "1"
+          }
+        ]
+      }
+    }
+  },
+  "expect": {
+    "error": "unsupported"
+  }
+}

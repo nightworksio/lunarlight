@@ -1,0 +1,30 @@
+{
+  "component": "forge",
+  "case": "flow/github-replace-tree-of-no-repository-is-missing",
+  "input": {
+    "forge": "github",
+    "call": {
+      "replace_tree": {
+        "branch": "main",
+        "head": "1111111111111111111111111111111111111111",
+        "message": "Sync\n\nWhy it is",
+        "files": [
+          {
+            "path": "a",
+            "content": "1"
+          }
+        ]
+      }
+    },
+    "answers": [
+      {
+        "status": 200,
+        "headers": [],
+        "body": "{\"data\": {\"repository\": null}, \"errors\": [{\"type\": \"NOT_FOUND\", \"path\": [\"repository\"], \"message\": \"Could not resolve\"}]}"
+      }
+    ]
+  },
+  "expect": {
+    "error": "missing"
+  }
+}

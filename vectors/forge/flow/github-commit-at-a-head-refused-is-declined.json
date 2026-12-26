@@ -1,0 +1,38 @@
+{
+  "component": "forge",
+  "case": "flow/github-commit-at-a-head-refused-is-declined",
+  "input": {
+    "forge": "github",
+    "call": {
+      "commit_at": {
+        "branch": "main",
+        "head": "1111111111111111111111111111111111111111",
+        "message": "Sync\n\nWhy it is",
+        "files": [
+          {
+            "path": "a",
+            "content": "1"
+          },
+          {
+            "path": "b",
+            "base64": "/wA="
+          },
+          {
+            "path": "gone"
+          }
+        ]
+      }
+    },
+    "answers": [
+      {
+        "status": 200,
+        "headers": [],
+        "body": "{\"data\": {\"createCommitOnBranch\": null}, \"errors\": [{\"type\": \"FORBIDDEN\", \"path\": [\"createCommitOnBranch\"], \"message\": \"Resource not accessible by integration\"}]}"
+      }
+    ]
+  },
+  "expect": {
+    "error": "declined",
+    "said": "Resource not accessible by integration"
+  }
+}
