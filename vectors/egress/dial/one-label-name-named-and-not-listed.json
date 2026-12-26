@@ -1,0 +1,28 @@
+{
+  "component": "egress",
+  "case": "dial/one-label-name-named-and-not-listed",
+  "input": {
+    "host": "db",
+    "port": 5432,
+    "tls": false,
+    "held": null,
+    "policy": {
+      "outward": "only",
+      "hosts": [
+        "api.out-there"
+      ],
+      "special_use": "refused",
+      "one_label": [
+        "db"
+      ]
+    },
+    "names": {
+      "db": [
+        "10.0.0.5"
+      ]
+    }
+  },
+  "expect": {
+    "error": "unlisted"
+  }
+}

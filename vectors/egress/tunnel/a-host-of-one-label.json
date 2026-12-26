@@ -1,0 +1,24 @@
+{
+  "component": "egress",
+  "case": "tunnel/a-host-of-one-label",
+  "input": {
+    "head": "CONNECT db:443 HTTP/1.1\r\nHost: db:443\r\n\r\n",
+    "ports": [
+      443
+    ],
+    "policy": {
+      "outward": "only",
+      "hosts": null,
+      "special_use": "refused"
+    },
+    "names": {
+      "db": [
+        "192.88.99.10"
+      ]
+    }
+  },
+  "expect": {
+    "error": "one_label",
+    "status": 403
+  }
+}
