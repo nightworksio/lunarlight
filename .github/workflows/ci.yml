@@ -60,10 +60,10 @@ env:
 
 jobs:
   # The commit each kind of job is held against, by green-base.sh on a push:
-  # the merge base with the newest commit pushed to main where that job
-  # passed, so what one push left missed is asked of the next until a run
-  # passes; on a pull request, its base. An empty one takes everything. The
-  # kit's tiers find their own (kit-base.sh).
+  # the merge base with the newest commit pushed to main where that job passed,
+  # or that landed what a pull request answered, so what one push left missed is
+  # asked of the next until a run passes; on a pull request, its base. An empty
+  # one takes everything. The kit's tiers find their own (kit-base.sh).
   bases:
     runs-on: ubuntu-latest
     timeout-minutes: 10
@@ -92,16 +92,17 @@ jobs:
           BRANCHES: ${{ github.ref_name }} ${{ github.event.repository.default_branch }}
         run: |
           set -euo pipefail
-          # Every workspace's job of mutants under standalone/ is held to
-          # the last push where all of them passed.
-          for tier in "standalone=standalone-mutants .+" "commits=commits" "ts=ts" "age=package-age"; do
+          # Each tier: its output, its jobs, held to the last push where all of
+          # them passed, and the job a push skips that lands an answered commit.
+          for tier in "standalone=standalone-mutants .+=standalone-mutants .+" "commits=commits=commits" "ts=ts / test=ts" "age=package-age="; do
+            IFS="=" read -r output jobs skipped <<<"$tier"
             base="$BASE"
             # Whether a commit builds cannot change, so the commits a run
             # found broken are not asked again (green-base.sh, ANSWERED).
             answered=""
-            if [ "${tier#*=}" = commits ]; then answered=yes; fi
-            if [ "$EVENT" = push ]; then base="$(ANSWERED="$answered" .github/scripts/green-base.sh "${tier#*=}" "$BEFORE")"; fi
-            echo "${tier%%=*}=${base}" >> "$GITHUB_OUTPUT"
+            if [ "$output" = commits ]; then answered=yes; fi
+            if [ "$EVENT" = push ]; then base="$(ANSWERED="$answered" SKIPPED="$skipped" DECIDES="bases|reach" .github/scripts/green-base.sh "$jobs" "$BEFORE")"; fi
+            echo "${output}=${base}" >> "$GITHUB_OUTPUT"
           done
       # The pushed commit, where its pull request's run answered for it.
       - id: landed

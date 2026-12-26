@@ -15,6 +15,13 @@
 # every later push to it, so the base moves past it, and only what a run
 # cancelled, timed out or skipped never answered is asked again.
 #
+# Where SKIPPED is set, a run counts too where every job SKIPPED names was
+# skipped, every job DECIDES names, which said so, passed, and nothing
+# cancelled the run. That is for a push that lands a commit its pull
+# request's run answered for, whose jobs are passed over: the
+# pull request answered for that commit, so what the next push asks starts
+# there and not at the last push that ran the job itself.
+#
 # JOBS is an extended regular expression a job's whole name matches, such as
 # `php [0-9.]+` for every PHP job of a matrix. WORKFLOW is the workflow's
 # file (ci.yml by default), and the run asking (GITHUB_RUN_ID) is not read.
@@ -49,7 +56,7 @@ fi
 listed="$(printf '%s\n' "${branches[@]}" | sort -u | while read -r branch; do
   "${api[@]}" "repos/${repository}/actions/workflows/${workflow}/runs?branch=${branch}&event=push&per_page=${runs}"
 done | jq -s '[.[].workflow_runs[]] | unique_by(.id) | reverse')"
-while IFS=$'\t' read -r id sha; do
+while IFS=$'\t' read -r id sha ended; do
   [[ "$id" != "${GITHUB_RUN_ID:-}" ]] || continue
   git cat-file -e "${sha}^{commit}" 2>/dev/null || continue
   # Every page of the run's jobs: a run of many shards holds more than the
@@ -57,13 +64,20 @@ while IFS=$'\t' read -r id sha; do
   answer="$("${api[@]}" --paginate --slurp "repos/${repository}/actions/runs/${id}/jobs?filter=latest&per_page=100")"
   passed="$(jq --arg jobs "^(${jobs})$" --argjson answers "$answers" \
     '[.[].jobs[] | select(.name | test($jobs))] | length > 0 and all(.conclusion | IN($answers[]))' <<<"$answer")"
+  how="$said"
+  if [[ "$passed" != true && -n "${SKIPPED:-}" && "$ended" != cancelled ]]; then
+    how="passed over as answered"
+    passed="$(jq --arg skipped "^(${SKIPPED})$" --arg decides "^(${DECIDES:?DECIDES names the jobs that say what is skipped})$" '
+      def ended($jobs; $as): [.[].jobs[] | select(.name | test($jobs))] | length > 0 and all(.conclusion == $as);
+      ended($skipped; "skipped") and ended($decides; "success")' <<<"$answer")"
+  fi
   if [[ "$passed" == true ]]; then
-    echo "green-base: ${jobs} ${said} on ${sha}" >&2
+    echo "green-base: ${jobs} ${how} on ${sha}" >&2
     git merge-base "$sha" HEAD
     exit 0
   fi
 done < <(jq -r --arg repository "$repository" \
-  '.[] | select(.head_repository.full_name == $repository) | "\(.id)\t\(.head_sha)"' <<<"$listed")
+  '.[] | select(.head_repository.full_name == $repository) | "\(.id)\t\(.head_sha)\t\(.conclusion)"' <<<"$listed")
 
 if [[ -n "$fallback" ]] && git cat-file -e "${fallback}^{commit}" 2>/dev/null; then
   echo "green-base: ${jobs} ${said} in none of the last ${runs} pushes, so the base is ${fallback}" >&2

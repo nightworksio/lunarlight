@@ -48,7 +48,7 @@ class GreenBase(unittest.TestCase):
         """The base, with `runs` pushes to main, and `more["staging"]` pushes to staging."""
         def listing(branch: str, listed: list) -> dict:
             return {f"repos/{REPOSITORY}/actions/workflows/ci.yml/runs?branch={branch}&event=push&per_page=20": {
-                "workflow_runs": [{"id": number, "head_sha": sha,
+                "workflow_runs": [{"id": number, "head_sha": sha, "conclusion": more.get(f"ended{number}", "success"),
                                    "head_repository": {"full_name": more.get(f"repository{number}", REPOSITORY)}}
                                   for number, sha, _ in listed]}}
         answers = listing("main", runs) | listing("staging", more.get("staging", []))
@@ -61,6 +61,7 @@ class GreenBase(unittest.TestCase):
         env = {**os.environ, "FAKE_ANSWERS": json.dumps(answers), "GITHUB_REPOSITORY": REPOSITORY,
                "GREEN_BASE_API": f"{sys.executable} {self.root / 'fake.py'}",
                "GITHUB_RUN_ID": str(more.get("current", 0)), "ANSWERED": more.get("ANSWERED", ""),
+               "SKIPPED": more.get("SKIPPED", ""), "DECIDES": more.get("DECIDES", ""),
                "BRANCHES": more.get("BRANCHES", "")}
         run = subprocess.run(["bash", str(SCRIPT), jobs, fallback], cwd=self.root, env=env,
                              capture_output=True, text=True, check=True)
@@ -85,6 +86,31 @@ class GreenBase(unittest.TestCase):
         found, said = self.base([(3, c, {"commits": "timed_out"})], jobs="commits", fallback=a, ANSWERED="yes")
         self.assertEqual(found, a)
         self.assertIn("commits answered in none of the last 20 pushes", said)
+
+    def test_a_push_that_landed_an_answered_commit_is_a_base_where_its_jobs_say_so(self):
+        """Run 51979504522 landed a pull request's commit, so it skipped `commits`, and the push after it asked
+        each commit since the last push that ran them, though the pull requests' runs had."""
+        a, b, _, _ = self.commits
+        decided = {"bases": "success", "reach": "success"}
+        before = (1, a, {**decided, "commits": "success", "ts / test": "success"})
+        asked = {"SKIPPED": "commits", "DECIDES": "bases|reach"}
+        found, said = self.base([(2, b, {**decided, "commits": "skipped"}), before], jobs="commits", **asked)
+        self.assertEqual(found, b)
+        self.assertIn("commits passed over as answered on", said)
+        # A job whose name is another's in a run that skips it, as a called workflow's is.
+        found, _ = self.base([(2, b, {**decided, "ts": "skipped"}), before], jobs="ts / test", SKIPPED="ts",
+                             DECIDES="bases|reach")
+        self.assertEqual(found, b)
+        for name, run, more in [
+            ("nothing says it may be", {**decided, "commits": "skipped"}, {}),
+            ("a job that says so failed", {**decided, "reach": "failure", "commits": "skipped"}, asked),
+            ("no job says so", {"commits": "skipped"}, asked),
+            ("the run was cancelled", {**decided, "commits": "skipped"}, {**asked, "ended2": "cancelled"}),
+            ("it failed", {**decided, "commits": "failure"}, asked),
+            ("it is not there", decided, asked),
+        ]:
+            with self.subTest(name):
+                self.assertEqual(self.base([(2, b, run), before], jobs="commits", **more)[0], a)
 
     def test_every_job_of_a_matrix_must_have_passed(self):
         a, b, _, _ = self.commits
@@ -148,6 +174,17 @@ class GreenBase(unittest.TestCase):
         found, said = self.base(runs, fallback="0" * 40)
         self.assertEqual(found, "")
         self.assertIn("everything is taken", said)
+
+
+class Tiers(unittest.TestCase):
+    def test_each_tier_of_the_gate_reads_a_job_a_run_names(self):
+        """A job that calls a workflow is no name of a run's that ran it: `ts` alone matched none."""
+        text = (SCRIPT.parents[1] / "workflows/ci.yml").read_text()
+        tiers = [tier.split("=") for tier in re.findall(r'"([^"]+)"', re.search(r"for tier in (.*); do", text)[1])]
+        self.assertEqual(tiers, [["standalone", "standalone-mutants .+", "standalone-mutants .+"],
+                                 ["commits", "commits", "commits"], ["ts", "ts / test", "ts"],
+                                 ["age", "package-age", ""]])
+        self.assertIn('SKIPPED="$skipped" DECIDES="bases|reach" .github/scripts/green-base.sh "$jobs" "$BEFORE"', text)
 
 
 class Callers(unittest.TestCase):

@@ -757,7 +757,7 @@ class Job(unittest.TestCase):
     def test_the_green_base_is_that_of_the_job_s_own_name(self):
         bases = self.jobs["bases"]
         self.assertIn("      age: ${{ steps.bases.outputs.age }}\n", bases)
-        self.assertRegex(bases, r'(?m)^          for tier in .* "age=package-age"; do$')
+        self.assertRegex(bases, r'(?m)^          for tier in .* "age=package-age="; do$')
 
     def test_the_script_is_a_program(self):
         self.assertTrue(os.access(HERE / "package-age.py", os.X_OK))
