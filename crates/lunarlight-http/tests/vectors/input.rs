@@ -77,4 +77,5 @@ pub(crate) struct Input {
     pub(crate) most_name_bytes: Option<usize>,
     pub(crate) carried: Option<Vec<crate::bound::Held>>,
     pub(crate) to: Option<String>,
+    pub(crate) offered: Option<Vec<String>>,
 }

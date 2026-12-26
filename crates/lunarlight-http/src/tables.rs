@@ -21,8 +21,8 @@ use crate::structured::{self, StructuredError};
 use crate::template::{self, FillError, TemplateError};
 use crate::{
     CallKind, CredentialKind, FormKind, HeaderKind, IdempotencyKeyKind, Method, NextPageError,
-    Refusal, Request, SessionKind, TargetKind, UnansweredKind, Untaken, authorization, call, form,
-    idempotency, media, session, target,
+    Refusal, Request, SessionKind, TargetKind, UnansweredKind, Untaken, authorization, call,
+    coding, form, idempotency, media, session, target,
 };
 
 #[test]
@@ -58,6 +58,12 @@ fn the_tables_are_the_constants() {
             "CALL": {
                 "KINDS": (every!(CallKind: Status, TooLong, NotJson).map(CallKind::name)),
                 "MOST_SAID": call::MOST_SAID,
+            },
+            "CODING": {
+                "ACCEPT_ENCODING": coding::ACCEPT_ENCODING,
+                "GZIP": coding::GZIP,
+                "IDENTITY": coding::IDENTITY,
+                "MOST_CODINGS": coding::MOST_CODINGS,
             },
             "COOKIE": cookie(),
             "CREDENTIAL_KINDS": credentials,

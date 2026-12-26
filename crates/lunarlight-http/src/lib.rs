@@ -142,6 +142,10 @@
 //!   whole of known length, and whether what came back is the part that
 //!   was asked for, so a reader that seeks is never handed the wrong bytes
 //!   at the right place.
+//! - The content [`coding`] an answer is sent in, chosen of those a server
+//!   has by the request's `Accept-Encoding` and its weights (RFC 9110
+//!   §12.5.3), with the `Vary` that says so and the `ETag` made weak where
+//!   the bytes are changed.
 //! - The client a request came from, as the [`proxy`]s a server trusts
 //!   name it in `Forwarded` or `X-Forwarded-For`, read from the right and
 //!   believed no further than they are trusted, and a message's headers
@@ -191,6 +195,7 @@ pub mod base;
 pub mod call;
 mod capped;
 pub mod challenge;
+pub mod coding;
 #[cfg(feature = "http")]
 mod converted;
 pub mod cookie;
