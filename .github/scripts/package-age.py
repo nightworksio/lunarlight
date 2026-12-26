@@ -15,8 +15,11 @@ version asks nothing.
 
 A young version is allowed where it fixes an advisory: where a version of
 the same package in the base lockfile has an advisory the new one has not,
-as OSV answers for both, which is the database the ecosystems' own audit
-tools read (advisories.sh). It is printed with the advisories it fixes.
+as OSV answers for both. Of a Composer package Packagist is asked beside
+it, since `composer audit` (advisories.sh) reads Packagist's advisories,
+which hold one from the hour its maintainer publishes it, and OSV only once
+GitHub has reviewed it: a fix the audit asks for would be refused here until
+then. A version is printed with the advisories it fixes.
 
 Each lockfile is read by its name, as advisories.sh reads them: Cargo.lock,
 pnpm-lock.yaml, package-lock.json, composer.lock, uv.lock and go.sum. One
@@ -38,6 +41,7 @@ it is given what it cannot read."""
 import datetime
 import fnmatch
 import json
+import operator
 import re
 import subprocess
 import sys
@@ -60,6 +64,15 @@ LOCKFILES = ["*.lock", "*-lock.json", "*-lock.yaml", "*.lockb", "go.sum"]
 # its `packages`: a name, scoped or not, and a version.
 ENTRY = re.compile(r" {2}\S")
 PNPM_ENTRY = re.compile(r""" {2}(['"]?)((?:@[^@/'"\s]+/)?[^@/'"\s]+)@(\d[^'"\s:()]*)\1:""")
+# A version as Composer writes one, and a term of the versions an advisory of
+# Packagist's affects: a bound, or the two ends of a range.
+VERSION = r"v?(\d+(?:\.\d+){0,3})(?:[-.]?(dev|alpha|a|beta|b|rc|patch|pl|p)[-.]?(\d*))?"
+RELEASE = re.compile(VERSION + r"(?:\+\S*)?", re.IGNORECASE)
+TERM = re.compile(rf"(?:(?P<low>{VERSION})\s+-\s+(?P<high>{VERSION})|(?P<sign>[<>]=?|==?)?\s*(?P<bound>{VERSION}))"
+                  r"(?:\s*,\s*|\s+|$)", re.IGNORECASE)
+# What comes before a release and after it, in Composer's order.
+RANKS = {"dev": -4, "alpha": -3, "a": -3, "beta": -2, "b": -2, "rc": -1, None: 0, "patch": 1, "pl": 1, "p": 1}
+SIGNS = {"<": operator.lt, "<=": operator.le, ">": operator.gt, ">=": operator.ge, "=": operator.eq, "==": operator.eq}
 
 
 class Unanswered(Exception):
@@ -198,6 +211,51 @@ def escaped(module: str) -> str:
     return urllib.parse.quote(re.sub("[A-Z]", lambda letter: "!" + letter.group().lower(), module), safe="/!")
 
 
+def release(version: str, open_ended: bool = False) -> tuple[list[int], int, int]:
+    """A version as one that compares in Composer's order. A bound that is
+    `open_ended`, `<` or `>=`, and names no stability is the first of its
+    versions, the `-dev` before them all, as Composer reads one: the beta of
+    3.0 is not below 3.0."""
+    found = RELEASE.fullmatch(version)
+    if found is None:
+        raise ValueError(f"{version!r} is no version of numbers")
+    numbers, stability, count = found.groups()
+    if stability is None and open_ended:
+        stability = "dev"
+    parts = [int(part) for part in numbers.split(".")]
+    return parts + [0] * (4 - len(parts)), RANKS[stability and stability.lower()], int(count or 0)
+
+
+def terms(constraint: str) -> list[tuple[str, str]]:
+    """The bounds a version is within all of to be in `constraint`, each a
+    sign and a version."""
+    found, at = [], 0
+    while at < len(constraint):
+        term = TERM.match(constraint, at)
+        if term is None:
+            raise ValueError(f"{constraint!r} is no range of versions")
+        if term["low"] is None:
+            found.append((term["sign"] or "=", term["bound"]))
+        elif term["high"].count(".") < 2:
+            # Composer reads the end `2.1` as all of 2.1, and no advisory
+            # seen is written so.
+            raise ValueError(f"{constraint!r} ends at no one version")
+        else:
+            found += [(">=", term["low"]), ("<=", term["high"])]
+        at = term.end()
+    if not found:
+        raise ValueError("a range of no versions")
+    return found
+
+
+def affected(version: str, constraint: str) -> bool:
+    """Whether `version` is one of those `constraint` names, the ranges of
+    Packagist's `affectedVersions`, any of which holds it."""
+    ranges = [terms(part.strip()) for part in re.split(r"\|\|?", constraint)]
+    return any(all(SIGNS[sign](release(version), release(bound, sign in ("<", ">="))) for sign, bound in bounds)
+               for bounds in ranges)
+
+
 class Registry:
     """The registries, each address asked once."""
 
@@ -253,6 +311,27 @@ class Registry:
             raise Unanswered(f"{ecosystem} names no time {name} {version} was published at: {error!r}") from error
 
     def advisories(self, ecosystem: str, name: str, version: str) -> set[str]:
+        """The advisories held against a version, by OSV and, for a package
+        of Packagist's, by Packagist too."""
+        found = self.osv(ecosystem, name, version)
+        return found | self.packagist(name, version) if ecosystem == "Packagist" else found
+
+    def packagist(self, name: str, version: str) -> set[str]:
+        """The advisories Packagist holds against a version, each by every id
+        its sources give it, so that one OSV holds too is the same one."""
+        answer = self.answer("https://packagist.org/api/security-advisories/?packages%5B%5D="
+                             f"{urllib.parse.quote(name)}")
+        try:
+            held = member(answer, "advisories")
+            # Where it holds none it answers an empty array, not an object.
+            of_package = [] if held == [] else listed(member(held, name))
+            return {member(source, "remoteId") for advisory in of_package
+                    if affected(version, member(advisory, "affectedVersions"))
+                    for source in listed(member(advisory, "sources"))}
+        except (KeyError, TypeError, ValueError) as error:
+            raise Unanswered(f"Packagist's advisories for {name} {version} cannot be read: {error!r}") from error
+
+    def osv(self, ecosystem: str, name: str, version: str) -> set[str]:
         """The advisories OSV holds against a version, every page of them."""
         found, page = set(), None
         while True:

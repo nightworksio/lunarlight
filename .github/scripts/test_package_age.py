@@ -243,6 +243,16 @@ class Network:
 
 
 OSV = "https://api.osv.dev/v1/query"
+PACKAGIST = "https://packagist.org/api/security-advisories/?packages%5B%5D="
+
+
+def held(name: str, *advisories: tuple) -> dict:
+    """What Packagist answers of the advisories of `name`, each the versions
+    it affects and the ids its sources give it."""
+    return {"advisories": {name: [{"advisoryId": "PKSA-1", "affectedVersions": versions,
+                                   "sources": [{"name": "GitHub", "remoteId": remote} for remote in ids]}
+                                  for versions, *ids in advisories]}}
+
 CRATE = "https://crates.io/api/v1/crates/"
 
 
@@ -387,6 +397,34 @@ class Registries(unittest.TestCase):
         with self.assertRaisesRegex(age.Unanswered, "^api.osv.dev did not answer "):
             registry.advisories("npm", "a", "1.0.0")
 
+    def test_packagist_is_asked_beside_osv_for_a_composer_package_alone(self):
+        network = Network({(OSV, "v/a", "1.0.0", None): {"vulns": [{"id": "GHSA-1"}]},
+                           (OSV, "a", "1.0.0", None): {},
+                           f"{PACKAGIST}v/a": held("v/a", ("<1.0.1", "GHSA-1", "v/a/2.yaml"), ("<1.0.0", "GHSA-3"))})
+        registry = network.registry()
+        self.assertEqual(registry.advisories("Packagist", "v/a", "1.0.0"), {"GHSA-1", "v/a/2.yaml"})
+        self.assertEqual(network.asked[1], (f"{PACKAGIST}v/a", None))
+        self.assertEqual(registry.advisories("npm", "a", "1.0.0"), set())
+        self.assertEqual(len(network.asked), 3)
+
+    def test_a_package_packagist_holds_no_advisory_of_has_osv_s_alone(self):
+        registry = Network({(OSV, "v/a", "dev-main", None): {}, f"{PACKAGIST}v/a": {"advisories": []}}).registry()
+        self.assertEqual(registry.advisories("Packagist", "v/a", "dev-main"), set())
+
+    def test_an_answer_of_packagist_s_that_cannot_be_read_or_does_not_come_is_no_answer(self):
+        for answer in [[], {}, {"advisories": {}}, {"advisories": {"v/b": []}}, {"advisories": {"v/a": ["text"]}},
+                       {"advisories": {"v/a": [{"affectedVersions": "<2"}]}}, {"advisories": {"v/a": [{"sources": []}]}},
+                       {"advisories": {"v/a": [{"affectedVersions": "<2", "sources": [{}]}]}},
+                       {"advisories": {"v/a": [{"affectedVersions": 2, "sources": []}]}},
+                       held("v/a", ("~1.0", "GHSA-1"))]:
+            with self.subTest(answer=answer):
+                registry = Network({(OSV, "v/a", "1.0.0", None): {}, f"{PACKAGIST}v/a": answer}).registry()
+                with self.assertRaisesRegex(age.Unanswered, "^Packagist's advisories for v/a 1.0.0 cannot be read: "):
+                    registry.advisories("Packagist", "v/a", "1.0.0")
+        registry = Network({(OSV, "v/a", "1.0.0", None): {}}).registry()
+        with self.assertRaisesRegex(age.Unanswered, "^packagist.org did not answer "):
+            registry.advisories("Packagist", "v/a", "1.0.0")
+
     def test_a_version_fixes_the_advisories_an_older_one_has_and_it_has_not(self):
         network = Network({(OSV, "a", "1.0.0", None): {"vulns": [{"id": "GHSA-1"}, {"id": "GHSA-kept"}]},
                            (OSV, "a", "0.9.0", None): {"vulns": [{"id": "GHSA-0"}]},
@@ -408,6 +446,52 @@ class Registries(unittest.TestCase):
         self.assertEqual(age.escaped("github.com/Azure/go-AutoRest"), "github.com/!azure/go-!auto!rest")
         self.assertEqual(age.escaped("golang.org/x/sys"), "golang.org/x/sys")
         self.assertEqual(age.escaped("example.com/a b"), "example.com/a%20b")
+
+
+class Affected(unittest.TestCase):
+    """The ranges are written as Packagist's answers write them."""
+
+    def test_a_version_is_affected_within_every_bound_of_any_range(self):
+        for constraint, within, without in [
+                ("<3.17.0", ["3.16.9", "v3.16.9", "2.99.99.99", "0.1"], ["3.17.0", "3.17", "3.17.0.1", "4.0.0"]),
+                ("<=3.15.1", ["3.15.1", "3.15.1.0", "3.15.1-RC1"], ["3.15.2", "3.15.1.1", "3.15.1-p1"]),
+                (">1.2.3", ["1.2.4", "1.2.3-patch2"], ["1.2.3", "1.2.3-beta1"]),
+                (">=2.0.0,<=3.15.1", ["2.0.0", "3.15.1"], ["1.9.9", "3.15.2"]),
+                (">=3.0.0 <3.8.4|<2.72.6", ["3.0.0", "3.8.3", "2.72.5"], ["2.72.6", "2.99.0", "3.8.4"]),
+                (">= 3.0 , < 3.8 || = 1.5", ["3.0.0", "3.7.10", "1.5.0"], ["3.8.0", "1.5.1", "1.4.9"]),
+                ("1.0.0 - 1.4.2", ["1.0.0", "1.4.2"], ["0.9.9", "1.4.3"]),
+                ("==2.1|2.3.0", ["2.1.0", "2.3"], ["2.2.0", "2.1.1", "2.3.1"]),
+                (">=4.0.0-beta2,<4.0.0-rc3", ["4.0.0-beta2", "4.0.0-beta10", "4.0.0-RC2"],
+                 ["4.0.0-beta1", "4.0.0-alpha3", "4.0.0-RC3", "4.0.0"])]:
+            for version in within:
+                with self.subTest(constraint=constraint, version=version):
+                    self.assertTrue(age.affected(version, constraint))
+            for version in without:
+                with self.subTest(constraint=constraint, version=version):
+                    self.assertFalse(age.affected(version, constraint))
+
+    def test_a_bound_of_a_release_takes_in_what_was_published_ahead_of_it(self):
+        # As Composer reads one: `<3.0` ends before 3.0's betas, and `>=3.0`
+        # starts with them.
+        self.assertFalse(age.affected("3.0.0-beta1", "<3.0.0"))
+        self.assertTrue(age.affected("3.0.0-beta1", ">=3.0.0"))
+        self.assertFalse(age.affected("3.0.0-dev", "<3.0.0"))
+
+    def test_the_stabilities_are_in_composer_s_order(self):
+        ordered = ["1.0-dev", "1.0-alpha1", "1.0a2", "1.0-beta1", "1.0b2", "1.0-RC1", "1.0rc2", "1.0+build", "1.0-p1",
+                   "1.0pl2", "1.0-patch3", "1.0.1"]
+        self.assertEqual(sorted(reversed(ordered), key=age.release), ordered)
+
+    def test_a_range_or_a_version_that_cannot_be_read_is_refused_and_never_passes(self):
+        for constraint in ["", "|<2", "<2|", "*", "^1.0", "~1.2", "1.*", "!=1.0", "<", "<1.0;", "dev-main", "1.0 - 2.1",
+                           "<1.2.3.4.5"]:
+            with self.subTest(constraint=constraint):
+                with self.assertRaises(ValueError):
+                    age.affected("1.0.0", constraint)
+        for version in ["dev-main", "1.x-dev", "", "1.0.0 "]:
+            with self.subTest(version=version):
+                with self.assertRaises(ValueError):
+                    age.affected(version, "<2.0")
 
 
 def crate(name: str, version: str, **passed: float) -> tuple[str, dict]:
@@ -480,10 +564,23 @@ class Checked(unittest.TestCase):
                                    {"https://repo.packagist.org/p2/v/a.json": {"packages": {"v/a": [
                                        {"version": "1.0.1", "time": ago(days=2)}]}},
                                     (OSV, "v/a", "1.0.0", None): {"vulns": [{"id": "GHSA-x"}]},
-                                    (OSV, "v/a", "1.0.1", None): {}}, path="bindings/php/tests/composer.lock")
+                                    (OSV, "v/a", "1.0.1", None): {}, f"{PACKAGIST}v/a": {"advisories": []}},
+                                   path="bindings/php/tests/composer.lock")
         self.assertEqual(failed, 0, lines)
         self.assertIn("fixes GHSA-x of v/a 1.0.0", lines[0])
         self.assertEqual(self.network.asked[1][1]["package"], {"name": "v/a", "ecosystem": "Packagist"})
+
+    def test_a_young_composer_version_is_taken_where_packagist_alone_holds_what_it_fixes(self):
+        for versions, taken in [("<1.0.1", True), ("<=1.0.1", False), ("<1.0.0", False)]:
+            with self.subTest(versions=versions):
+                lines, failed = self.check('{"packages-dev": [{"name": "v/a", "version": "1.0.0"}]}',
+                                           '{"packages-dev": [{"name": "v/a", "version": "1.0.1"}]}',
+                                           {"https://repo.packagist.org/p2/v/a.json": {"packages": {"v/a": [
+                                               {"version": "1.0.1", "time": ago(days=2)}]}},
+                                            (OSV, "v/a", "1.0.0", None): {}, (OSV, "v/a", "1.0.1", None): {},
+                                            f"{PACKAGIST}v/a": held("v/a", (versions, "GHSA-x"))}, path="composer.lock")
+                self.assertEqual(failed, 0 if taken else 1, lines)
+                self.assertIn("fixes GHSA-x of v/a 1.0.0" if taken else "a release waits 7 days", lines[0])
 
     def test_a_lockfile_that_gains_nothing_asks_nothing(self):
         text = cargo_lock(("a", "1.0.0", REGISTRY))
