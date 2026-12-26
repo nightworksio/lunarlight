@@ -1,0 +1,15 @@
+{
+  "component": "chat",
+  "case": "interaction/slack/envelope-command-answered-off-slack",
+  "input": {
+    "inbox": {
+      "vendor": "slack"
+    },
+    "now": "2027-01-15T08:00:00Z",
+    "envelope": "slash_commands",
+    "body": "{\"token\":\"xyzz0WbapA4vBCDEFasx0q6G\",\"team_id\":\"T1DC2JH3J\",\"team_domain\":\"testteamnow\",\"channel_id\":\"G8PSS9T3V\",\"channel_name\":\"foobar\",\"user_id\":\"U2CERLKJA\",\"user_name\":\"roadrunner\",\"command\":\"/webhook-collect\",\"text\":\" lunar share \",\"is_enterprise_install\":\"false\",\"response_url\":\"https://evil.example/commands/1\",\"trigger_id\":\"398738663015.47445629121.803a0bc887a14d10d2c447fce8b6703c\"}"
+  },
+  "expect": {
+    "error": "unread"
+  }
+}

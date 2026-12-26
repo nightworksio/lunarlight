@@ -1,0 +1,51 @@
+{
+  "component": "chat",
+  "case": "interaction/slack/envelope-press-of-two-actions",
+  "input": {
+    "inbox": {
+      "vendor": "slack"
+    },
+    "now": "2027-01-15T08:00:00Z",
+    "envelope": "interactive",
+    "body": "{\"type\":\"block_actions\",\"user\":{\"id\":\"U0123ABCD\",\"username\":\"grace\"},\"team\":{\"id\":\"T12345678\"},\"channel\":{\"id\":\"C0123456789\"},\"container\":{\"type\":\"message\",\"message_ts\":\"1512085950.000216\",\"channel_id\":\"C0123456789\"},\"response_url\":\"https://hooks.slack.com/actions/T12345678/1234567890/AbCdEf\",\"actions\":[{\"type\":\"button\",\"action_id\":\"merge\",\"block_id\":\"b1\",\"value\":\"lunar/widget#12\",\"action_ts\":\"1512085960.000300\"},{\"type\":\"static_select\",\"action_id\":\"snooze\",\"block_id\":\"b1\",\"selected_option\":{\"text\":{\"type\":\"plain_text\",\"text\":\"A week\"},\"value\":\"week\"},\"action_ts\":\"1512085960.000300\"}]}"
+  },
+  "expect": {
+    "ok": {
+      "read": [
+        {
+          "kind": "press",
+          "action": "merge",
+          "value": "lunar/widget#12",
+          "message": "1512085950.000216",
+          "place": "C0123456789",
+          "user": "U0123ABCD",
+          "reply": "slack",
+          "service": null,
+          "workspace": "T12345678",
+          "enterprise": null,
+          "parent": null,
+          "roles": null,
+          "member": null,
+          "interaction": null
+        },
+        {
+          "kind": "press",
+          "action": "snooze",
+          "value": "week",
+          "message": "1512085950.000216",
+          "place": "C0123456789",
+          "user": "U0123ABCD",
+          "reply": "slack",
+          "service": null,
+          "workspace": "T12345678",
+          "enterprise": null,
+          "parent": null,
+          "roles": null,
+          "member": null,
+          "interaction": null
+        }
+      ],
+      "acknowledgement": ""
+    }
+  }
+}
