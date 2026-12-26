@@ -12,12 +12,17 @@ use crate::limits::Limits;
 use crate::method;
 use crate::revision::Revision;
 use crate::server::Server;
+use crate::wire::object_of;
 
 mod calls;
+mod exchange;
 mod lists;
 mod told;
 
+pub use calls::MOST_PLACES;
+pub use exchange::{Exchange, Opened};
 pub use told::List;
+use told::Report;
 
 /// How far a session has come.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
@@ -216,10 +221,8 @@ struct Pending {
     ticket: u64,
     id: Held,
     wanted: Wanted,
-    /// The token the client wants its progress reported by.
-    token: Option<Held>,
-    /// The last progress reported, which the next is above.
-    last: Option<f64>,
+    /// How far it has come, and whether the client is told.
+    report: Report,
     /// The batch its reply is written in, where it came in one.
     batch: Option<u64>,
 }
@@ -281,16 +284,23 @@ impl Session {
     /// A session no client has begun.
     #[must_use]
     pub const fn new() -> Self {
-        Self::resumed(Revision::LATEST, Phase::New)
+        Self::resumed(Revision::GREETED, Phase::New)
     }
 
     /// A session taken up where another process left it: in `phase`, and
     /// speaking `revision`. It holds none of the requests the other held.
+    ///
+    /// A session never speaks a revision that has none, so one of those is
+    /// taken as [`Revision::GREETED`].
     #[must_use]
     pub const fn resumed(revision: Revision, phase: Phase) -> Self {
         Self {
             phase,
-            revision,
+            revision: if revision.stateless() {
+                Revision::GREETED
+            } else {
+                revision
+            },
             next: 1,
             pending: Vec::new(),
             batches: Vec::new(),
@@ -304,7 +314,7 @@ impl Session {
     }
 
     /// The revision it speaks: the one settled on once it was greeted, and
-    /// the newest before.
+    /// the newest that has sessions before.
     #[must_use]
     pub const fn revision(&self) -> Revision {
         self.revision
@@ -328,18 +338,7 @@ impl Session {
         let options = Options::new().limits(limits.json());
         let document = match parse_unique(message, &options) {
             Ok(document) => document,
-            Err(error) => {
-                // JSON that is too long, too deep or names a member twice
-                // is JSON, and is refused as no request; anything else is
-                // no JSON at all.
-                let failure = match error.reason() {
-                    Kind::TooLarge { .. } | Kind::TooDeep { .. } | Kind::Repeated => {
-                        Failure::INVALID_REQUEST
-                    }
-                    _ => Failure::PARSE_ERROR,
-                };
-                return vec![Step::Reply(failed(Id::Null, failure))];
-            }
+            Err(error) => return vec![Step::Reply(failed(Id::Null, unread(&error)))],
         };
         let root = document.root();
         let mut steps = Vec::new();
@@ -417,7 +416,7 @@ impl Session {
                 steps.push(Step::Ask(Asked {
                     ticket: Ticket(pending.ticket),
                     ask,
-                    progress: pending.token.is_some(),
+                    progress: pending.report.is_wanted(),
                 }));
                 self.pending.push(pending);
                 None
@@ -444,40 +443,11 @@ impl Session {
         if self.phase == Phase::New {
             return Err(Failure::INVALID_REQUEST);
         }
-        let limits = server.limits();
-        match name {
-            method::TOOLS_LIST if lists::offers_tools(server) => {
-                lists::tools(server, self.revision, params(request)?).map(Done::Result)
+        match sought(server, self.revision, request)? {
+            Sought::Result(result) => Ok(Done::Result(result)),
+            Sought::Ask { wanted, ask, token } => {
+                self.ask(server.limits(), wanted, ask, id, token, batch)
             }
-            method::TOOLS_CALL if lists::offers_tools(server) => {
-                match calls::tool(server, self.revision, params(request)?)? {
-                    calls::Called::Off(result) => Ok(Done::Result(result)),
-                    calls::Called::Asked(name, arguments, token) => {
-                        let wanted = Wanted::Tool(name.clone());
-                        let ask = Ask::Tool { name, arguments };
-                        self.ask(limits, wanted, ask, id, token, batch)
-                    }
-                }
-            }
-            method::RESOURCES_LIST if lists::offers_resources(server) => {
-                lists::resources(server, self.revision, params(request)?).map(Done::Result)
-            }
-            method::TEMPLATES_LIST if lists::offers_resources(server) => {
-                lists::templates(server, self.revision, params(request)?).map(Done::Result)
-            }
-            method::RESOURCES_READ if lists::offers_resources(server) => {
-                let (uri, token) = calls::resource(limits, params(request)?)?;
-                let ask = Ask::Resource { uri: uri.clone() };
-                self.ask(limits, Wanted::Resource(uri), ask, id, token, batch)
-            }
-            method::PROMPTS_LIST if lists::offers_prompts(server) => {
-                lists::prompts(server, self.revision, params(request)?).map(Done::Result)
-            }
-            method::PROMPTS_GET if lists::offers_prompts(server) => {
-                let (ask, token) = calls::prompt(server, params(request)?)?;
-                self.ask(limits, Wanted::Prompt, ask, id, token, batch)
-            }
-            _ => Err(Failure::METHOD_NOT_FOUND),
         }
     }
 
@@ -493,9 +463,9 @@ impl Session {
             object.get(key).is_some_and(|node| node.as_str().is_some())
         };
         let asked = params.get("protocolVersion").and_then(|node| node.as_str());
-        let client = calls::object_of(params, "clientInfo")
+        let client = object_of(params, "clientInfo")
             .filter(|client| said(*client, "name") && said(*client, "version"));
-        let capabilities = calls::object_of(params, "capabilities");
+        let capabilities = object_of(params, "capabilities");
         let (Some(asked), Some(_), Some(_)) = (asked, client, capabilities) else {
             return Err(Failure::INVALID_PARAMS);
         };
@@ -553,8 +523,7 @@ impl Session {
             ticket: self.number(),
             id,
             wanted,
-            token,
-            last: None,
+            report: Report::new(token),
             batch,
         };
         Ok(Done::Ask(pending, ask))
@@ -608,28 +577,94 @@ impl Session {
         let index = found.ok_or_else(unasked)?;
         let pending = self.pending.get(index).ok_or_else(unasked)?;
         let id = pending.id.id();
-        let result = match (&pending.wanted, outcome) {
-            (_, Outcome::Failed) => Err(Failure::INTERNAL_ERROR),
-            (Wanted::Tool(name), Outcome::Tool(given)) => {
-                Ok(calls::tool_result(server, self.revision, name, given)?)
-            }
-            (Wanted::Resource(_), Outcome::Resource(contents)) => Ok(calls::read_result(contents)),
-            (Wanted::Resource(uri), Outcome::NotFound) => Err(Failure::new(
-                method::RESOURCE_NOT_FOUND,
-                "Resource not found",
-            )
-            .data(New::Object(vec![("uri", New::String(uri))]))),
-            (Wanted::Prompt, Outcome::Prompt(prompted)) => {
-                Ok(calls::prompt_result(self.revision, prompted)?)
-            }
-            _ => return Err(Error::new(Reason::Mismatched)),
-        };
-        let reply = match result {
-            Ok(result) => Reply::result(Version::Two, id, New::Raw(&result)).compact(),
-            Err(failure) => failed(id, failure),
-        };
+        let result = calls::resulted(server, self.revision, &pending.wanted, outcome)?;
+        let reply = replied(id, result);
         let batch = self.pending.remove(index).batch;
         Ok(self.settled(batch, Some(reply)))
+    }
+}
+
+/// What a request for what a server offers comes to.
+enum Sought {
+    /// A result, as compact JSON.
+    Result(String),
+    /// A question to the application.
+    Ask {
+        /// What the request is of.
+        wanted: Wanted,
+        /// What the application is asked.
+        ask: Ask,
+        /// The token the client wants its progress reported by.
+        token: Option<Held>,
+    },
+}
+
+/// What `request` comes to in `revision`, where it asks for something
+/// `server` offers: a page of a list, or a call the application answers.
+fn sought(
+    server: &Server,
+    revision: Revision,
+    request: &Request<'_>,
+) -> Result<Sought, Failure<'static>> {
+    let params = || params(request);
+    match request.method() {
+        method::TOOLS_LIST if lists::offers_tools(server) => {
+            lists::tools(server, revision, params()?).map(Sought::Result)
+        }
+        method::TOOLS_CALL if lists::offers_tools(server) => {
+            Ok(match calls::tool(server, revision, params()?)? {
+                calls::Called::Off(result) => Sought::Result(result),
+                calls::Called::Asked(name, arguments, token) => Sought::Ask {
+                    wanted: Wanted::Tool(name.clone()),
+                    ask: Ask::Tool { name, arguments },
+                    token,
+                },
+            })
+        }
+        method::RESOURCES_LIST if lists::offers_resources(server) => {
+            lists::resources(server, revision, params()?).map(Sought::Result)
+        }
+        method::TEMPLATES_LIST if lists::offers_resources(server) => {
+            lists::templates(server, revision, params()?).map(Sought::Result)
+        }
+        method::RESOURCES_READ if lists::offers_resources(server) => {
+            let (uri, token) = calls::resource(server.limits(), params()?)?;
+            Ok(Sought::Ask {
+                wanted: Wanted::Resource(uri.clone()),
+                ask: Ask::Resource { uri },
+                token,
+            })
+        }
+        method::PROMPTS_LIST if lists::offers_prompts(server) => {
+            lists::prompts(server, revision, params()?).map(Sought::Result)
+        }
+        method::PROMPTS_GET if lists::offers_prompts(server) => {
+            let (ask, token) = calls::prompt(server, params()?)?;
+            Ok(Sought::Ask {
+                wanted: Wanted::Prompt,
+                ask,
+                token,
+            })
+        }
+        _ => Err(Failure::METHOD_NOT_FOUND),
+    }
+}
+
+/// The failure a message is refused with that is not read as `error` says.
+/// JSON that is too long, too deep or names a member twice is JSON, and is
+/// refused as no request; anything else is no JSON at all.
+fn unread(error: &lunarlight_json::Error) -> Failure<'static> {
+    match error.reason() {
+        Kind::TooLarge { .. } | Kind::TooDeep { .. } | Kind::Repeated => Failure::INVALID_REQUEST,
+        _ => Failure::PARSE_ERROR,
+    }
+}
+
+/// The reply to the request named `id`, whose answer is `result`.
+fn replied(id: Id<'_>, result: Result<String, Failure<'_>>) -> String {
+    match result {
+        Ok(result) => Reply::result(Version::Two, id, New::Raw(&result)).compact(),
+        Err(failure) => failed(id, failure),
     }
 }
 

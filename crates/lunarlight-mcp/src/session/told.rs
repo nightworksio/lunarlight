@@ -4,7 +4,7 @@
 use lunarlight_json::rpc::{Call, Params, Version};
 use lunarlight_json::{New, number};
 
-use super::{Phase, Session, Ticket};
+use super::{Held, Phase, Session, Ticket};
 use crate::error::{Error, Reason};
 use crate::method;
 use crate::server::Server;
@@ -74,16 +74,48 @@ impl Session {
     ) -> Result<Option<String>, Error> {
         let found = self.pending.iter_mut().find(|held| held.ticket == ticket.0);
         let pending = found.ok_or_else(|| Error::new(Reason::Unasked))?;
+        pending.report.come(progress, total, message)
+    }
+}
+
+/// How far a request has come, as its client is told of it.
+#[derive(Clone)]
+pub(super) struct Report {
+    /// The token the client wants it told by, where it wants to be.
+    token: Option<Held>,
+    /// The last progress reported, which the next is above.
+    last: Option<f64>,
+}
+
+impl Report {
+    /// Nothing reported yet, to be told by `token` where there is one.
+    pub(super) const fn new(token: Option<Held>) -> Self {
+        Self { token, last: None }
+    }
+
+    /// Whether the client wants to be told.
+    pub(super) const fn is_wanted(&self) -> bool {
+        self.token.is_some()
+    }
+
+    /// The notification that the request has come as far as `progress`, as
+    /// [`Session::progress`] has it.
+    pub(super) fn come(
+        &mut self,
+        progress: f64,
+        total: Option<f64>,
+        message: Option<&str>,
+    ) -> Result<Option<String>, Error> {
         let bad = || Error::new(Reason::Progress);
         let came = number(progress).ok_or_else(bad)?;
         let of = total
             .map(|total| number(total).ok_or_else(bad))
             .transpose()?;
-        if pending.last.is_some_and(|last| progress <= last) {
+        if self.last.is_some_and(|last| progress <= last) {
             return Err(bad());
         }
-        pending.last = Some(progress);
-        let Some(token) = &pending.token else {
+        self.last = Some(progress);
+        let Some(token) = &self.token else {
             return Ok(None);
         };
         let mut members = vec![

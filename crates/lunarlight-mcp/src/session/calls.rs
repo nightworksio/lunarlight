@@ -1,24 +1,18 @@
 //! The requests that ask the application: what each must hold before it
 //! is asked, and how what it answers is written.
 
-use lunarlight_json::rpc::Failure;
+use lunarlight_json::rpc::{self, Failure};
 use lunarlight_json::{New, Object, Options, Value, parse_unique};
 
-use super::{Ask, Held};
-use crate::content::{Content, Contents, Prompted, ToolResult};
+use super::lists::{Kept, result};
+use super::{Ask, Held, Wanted};
+use crate::content::{Content, Contents, Outcome, Prompted, ToolResult};
 use crate::error::{Error, Reason};
 use crate::limits::Limits;
+use crate::method;
 use crate::revision::Revision;
 use crate::server::Server;
 use crate::wire::squeezed;
-
-/// A member that is an object.
-pub(super) fn object_of<'d>(object: Object<'d>, key: &str) -> Option<Object<'d>> {
-    match object.get(key).map(|node| node.value()) {
-        Some(Value::Object(found)) => Some(found),
-        _ => None,
-    }
-}
 
 /// The token a request asks its progress to be reported by: the
 /// `progressToken` of its `_meta`, a string or an integer, where it has
@@ -47,6 +41,10 @@ pub(super) fn whole(written: &str) -> bool {
         .all(|byte| byte.is_ascii_digit() || byte == b'-')
 }
 
+/// The most places of a call's arguments that its failure names. One past
+/// them is not named, and the failure says that there is more.
+pub const MOST_PLACES: usize = 16;
+
 /// What a call of a tool comes to before the application hears of it.
 pub(super) enum Called {
     /// The arguments are off the tool's schema, which in `2025-11-25` is
@@ -64,8 +62,9 @@ pub(super) enum Called {
 /// object, is invalid parameters in every revision. Arguments off the
 /// tool's schema are invalid parameters before `2025-11-25`, and from it on
 /// the tool's own failure, which a model reads and corrects itself by: the
-/// result names the keyword and its place in the schema, which are the
-/// server's own words, and nothing of the arguments.
+/// result names each place that is off, by its JSON Pointer in the arguments
+/// and the keyword it does not meet. A pointer is made of the client's own
+/// keys and is answered to that client alone; no value is said.
 pub(super) fn tool(
     server: &Server,
     revision: Revision,
@@ -82,25 +81,64 @@ pub(super) fn tool(
         Some(_) => return Err(Failure::INVALID_PARAMS),
     };
     let token = token_of(params)?;
-    let off = tool
+    let every = tool
         .input
-        .check(arguments)
+        .check_every(arguments, MOST_PLACES)
         .map_err(|_| Failure::INVALID_PARAMS)?;
-    let Some(off) = off else {
+    if every.holds() {
         return Ok(Called::Asked(name.to_owned(), arguments.to_owned(), token));
-    };
+    }
     if revision < Revision::November2025 {
         return Err(Failure::INVALID_PARAMS);
     }
+    let places = every.places().iter();
+    let places: Vec<String> = places
+        .map(|place| format!("\"{}\" ({})", place.pointer(), place.failure().keyword()))
+        .collect();
+    let more = if every.is_cut() { " and elsewhere" } else { "" };
     let said = format!(
-        "The arguments do not meet the tool's input schema: {} at \"{}\".",
-        off.keyword(),
-        off.at()
+        "The arguments do not meet the tool's input schema at {}{more}.",
+        places.join(", ")
     );
     let block = Content::text(&said);
     let content = New::Array(vec![block.value()]);
-    let result = New::Object(vec![("content", content), ("isError", New::Bool(true))]);
-    Ok(Called::Off(result.compact()))
+    let members = vec![("content", content), ("isError", New::Bool(true))];
+    Ok(Called::Off(result(server, revision, Kept::Unsaid, members)))
+}
+
+/// What the application's `outcome` answers the question `wanted` with in
+/// `revision`: a result, or the failure the request is refused with.
+///
+/// A resource that is not there has a code of its own in a session, and is
+/// invalid parameters from `2026-07-28` on.
+pub(super) fn resulted<'w>(
+    server: &Server,
+    revision: Revision,
+    wanted: &'w Wanted,
+    outcome: &Outcome,
+) -> Result<Result<String, Failure<'w>>, Error> {
+    match (wanted, outcome) {
+        (_, Outcome::Failed) => Ok(Err(Failure::INTERNAL_ERROR)),
+        (Wanted::Tool(name), Outcome::Tool(given)) => {
+            tool_result(server, revision, name, given).map(Ok)
+        }
+        (Wanted::Resource(_), Outcome::Resource(contents)) => {
+            Ok(Ok(read_result(server, revision, contents)))
+        }
+        (Wanted::Resource(uri), Outcome::NotFound) => {
+            let code = if revision.stateless() {
+                rpc::INVALID_PARAMS
+            } else {
+                method::RESOURCE_NOT_FOUND
+            };
+            let uri = New::Object(vec![("uri", New::String(uri))]);
+            Ok(Err(Failure::new(code, "Resource not found").data(uri)))
+        }
+        (Wanted::Prompt, Outcome::Prompt(prompted)) => {
+            prompt_result(server, revision, prompted).map(Ok)
+        }
+        _ => Err(Error::new(Reason::Mismatched)),
+    }
 }
 
 /// What a tool gave, as the result of `tools/call` in `revision`.
@@ -110,7 +148,7 @@ pub(super) fn tool(
 /// `name`, where the server still has it and it promises one: a tool that
 /// did not fail gives an object that meets it. `2025-03-26` has no form for
 /// the object, so there it is checked and not written.
-pub(super) fn tool_result(
+fn tool_result(
     server: &Server,
     revision: Revision,
     name: &str,
@@ -151,7 +189,7 @@ pub(super) fn tool_result(
     if given.failed {
         members.push(("isError", New::Bool(true)));
     }
-    Ok(New::Object(members).compact())
+    Ok(result(server, revision, Kept::Unsaid, members))
 }
 
 /// `content` as the protocol writes each block, where `revision` has a
@@ -187,10 +225,11 @@ pub(super) fn resource(
     Ok((uri.to_owned(), token_of(params)?))
 }
 
-/// What a resource holds, as the result of `resources/read`.
-pub(super) fn read_result(contents: &[Contents]) -> String {
+/// What a resource holds, as the result of `resources/read` in `revision`.
+fn read_result(server: &Server, revision: Revision, contents: &[Contents]) -> String {
     let parts = contents.iter().map(Contents::value).collect();
-    New::Object(vec![("contents", New::Array(parts))]).compact()
+    let members = vec![("contents", New::Array(parts))];
+    result(server, revision, Kept::Once, members)
 }
 
 /// A request for a prompt, from the parameters of `prompts/get`: the
@@ -237,7 +276,11 @@ pub(super) fn prompt(
 }
 
 /// A prompt's messages, as the result of `prompts/get` in `revision`.
-pub(super) fn prompt_result(revision: Revision, prompted: &Prompted) -> Result<String, Error> {
+fn prompt_result(
+    server: &Server,
+    revision: Revision,
+    prompted: &Prompted,
+) -> Result<String, Error> {
     let content = blocks(
         revision,
         prompted.messages.iter().map(|(_, content)| content),
@@ -256,5 +299,5 @@ pub(super) fn prompt_result(revision: Revision, prompted: &Prompted) -> Result<S
         members.push(("description", New::String(description)));
     }
     members.push(("messages", New::Array(messages)));
-    Ok(New::Object(members).compact())
+    Ok(result(server, revision, Kept::Unsaid, members))
 }

@@ -14,6 +14,7 @@ fn refusal(judged: Result<Entry, Error>) -> (&'static str, Option<u16>) {
 fn named(entry: Entry) -> Named {
     match entry {
         Entry::Post(named) | Entry::End(named) | Entry::Listen { named, .. } => named,
+        Entry::Exchange(_) => unreachable!(),
     }
 }
 
@@ -162,17 +163,73 @@ fn a_post_accepts_json_and_a_stream_and_a_get_a_stream() {
 }
 
 #[test]
-fn a_revision_header_names_a_revision_that_is_spoken() {
+fn a_revision_header_names_a_revision_of_a_session_or_an_exchange() {
     let gate = Gate::new();
     let with = |version| headers(&[("Accept", BOTH), ("MCP-Protocol-Version", version)]);
-    for revision in Revision::ALL {
+    for revision in [
+        Revision::March2025,
+        Revision::June2025,
+        Revision::November2025,
+    ] {
         let entry = gate.judge(Method::Post, &with(revision.name())).unwrap();
+        assert_eq!(entry.exchange("{}", Limits::new()), None);
         assert_eq!(named(entry).stated(), Some(revision));
     }
-    for bad in ["2024-11-05", "", "2025-11", "latest"] {
-        let judged = gate.judge(Method::Post, &with(bad));
-        assert_eq!(refusal(judged), ("bad_version", Some(400)), "{bad:?}");
+    // One with no session, and those an exchange says are not spoken.
+    for other in ["2026-07-28", "2024-11-05", "", "2025-11", "latest"] {
+        let entry = gate.judge(Method::Post, &with(other)).unwrap();
+        let mirrored = Mirrored::of(&with(other));
+        assert_eq!(entry, Entry::Exchange(mirrored.clone()), "{other:?}");
+        // Whatever its body is, an exchange answers it.
+        assert_eq!(entry.exchange("", Limits::new()), Some(&mirrored));
+        for method in [Method::Get, Method::Delete] {
+            let judged = gate.judge(method, &with(other));
+            assert_eq!(refusal(judged), ("bad_version", Some(400)), "{other:?}");
+        }
     }
+}
+
+#[test]
+fn a_post_whose_body_states_its_revision_is_an_exchange() {
+    let gate = Gate::new();
+    let judged = |method, pairs: &[(&str, &str)]| gate.judge(method, &headers(pairs)).unwrap();
+    let post = judged(Method::Post, &[("Accept", BOTH), ("Mcp-Method", "ping")]);
+    let states = r#"{"params":{"_meta":{"io.modelcontextprotocol/protocolVersion":"2026-07-28"}}}"#;
+    let mirrored = Mirrored::of(&headers(&[("Mcp-Method", "ping")]));
+    assert_eq!(post.exchange(states, Limits::new()), Some(&mirrored));
+    for body in [
+        r#"{"params":{"_meta":{"progressToken":1}}}"#,
+        r#"{"params":{"_meta":[]}}"#,
+        r#"{"params":{}}"#,
+        r#"{"params":[]}"#,
+        "{}",
+        "[]",
+        "{",
+    ] {
+        assert_eq!(post.exchange(body, Limits::new()), None, "{body}");
+    }
+    // A body past the limits is no exchange's: the session refuses it.
+    let short = Limits::new().bytes(states.len() - 1);
+    assert_eq!(post.exchange(states, short), None);
+
+    let session = ("Mcp-Session-Id", "abc");
+    let listens = judged(Method::Get, &[("Accept", BOTH), session]);
+    assert_eq!(listens.exchange(states, Limits::new()), None);
+    let ends = judged(Method::Delete, &[session]);
+    assert_eq!(ends.exchange(states, Limits::new()), None);
+}
+
+#[test]
+fn an_exchange_is_answered_by_its_status_or_by_events_with_no_id() {
+    let reply = replied(404, "{}");
+    assert_eq!(reply.status, 404);
+    assert_eq!(reply.body.as_deref(), Some(&b"{}"[..]));
+    assert_eq!(
+        header(&reply, "content-type").as_deref(),
+        Some("application/json")
+    );
+    assert_eq!(reply.headers.iter().count(), 1);
+    assert_eq!(event("{}"), "data: {}\n\n");
 }
 
 #[test]
@@ -313,7 +370,8 @@ fn an_answer_names_the_session_a_post_began() {
     assert_eq!(of("content-type").as_deref(), Some("text/event-stream"));
     assert_eq!(of("cache-control").as_deref(), Some("no-cache"));
     assert_eq!(of("mcp-session-id").as_deref(), Some("hunter2-hunter2"));
-    assert_eq!(streaming(None).iter().count(), 2);
+    assert_eq!(of("x-accel-buffering").as_deref(), Some("no"));
+    assert_eq!(streaming(None).iter().count(), 3);
 
     let done = ended();
     assert_eq!(done.status, 200);
@@ -322,6 +380,7 @@ fn an_answer_names_the_session_a_post_began() {
     let named = Named {
         session: Some(id),
         revision: None,
+        mirrored: Mirrored::default(),
     };
     let shown = format!("{:?}", Entry::Post(named));
     assert!(!shown.contains("hunter2"), "{shown}");

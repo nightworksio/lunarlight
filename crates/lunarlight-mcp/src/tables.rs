@@ -8,7 +8,7 @@ use std::collections::BTreeMap;
 use lunarlight_testkit::tables::Tables;
 use serde_json::json;
 
-use crate::{Limits, Reason, Revision, http, method};
+use crate::{Limits, MOST_PLACES, Reason, Revision, http, method};
 
 #[test]
 fn the_tables_are_the_constants() {
@@ -28,10 +28,14 @@ fn the_tables_are_the_constants() {
         .check(&json!({
             "CODES": {
                 "BUSY": method::BUSY,
+                "HEADER_MISMATCH": method::HEADER_MISMATCH,
                 "RESOURCE_NOT_FOUND": method::RESOURCE_NOT_FOUND,
+                "UNSUPPORTED_VERSION": method::UNSUPPORTED_VERSION,
             },
             "HEADERS": {
                 "EVENT_STREAM": http::EVENT_STREAM,
+                "METHOD": http::METHOD_HEADER,
+                "NAME": http::NAME_HEADER,
                 "SESSION": http::SESSION_HEADER,
                 "VERSION": http::VERSION_HEADER,
             },
@@ -47,8 +51,14 @@ fn the_tables_are_the_constants() {
                 "pending": limits.most_pending(),
                 "uri": limits.most_uri(),
             },
+            "META": {
+                "CLIENT_CAPABILITIES": method::CLIENT_CAPABILITIES,
+                "PROTOCOL_VERSION": method::PROTOCOL_VERSION,
+                "SERVER_INFO": method::SERVER_INFO,
+            },
             "METHODS": {
                 "CANCELLED": method::CANCELLED,
+                "DISCOVER": method::DISCOVER,
                 "INITIALIZE": method::INITIALIZE,
                 "INITIALIZED": method::INITIALIZED,
                 "PING": method::PING,
@@ -64,12 +74,14 @@ fn the_tables_are_the_constants() {
                 "TOOLS_CHANGED": method::TOOLS_CHANGED,
                 "TOOLS_LIST": method::TOOLS_LIST,
             },
+            "MOST_PLACES": MOST_PLACES,
             "MOST_SESSION_ID": http::MOST_SESSION_ID,
             "REASONS": reasons,
             "REVISIONS": {
                 "ALL": names(&Revision::ALL),
                 "ASSUMED": Revision::ASSUMED.name(),
                 "BATCHES": names(&batches),
+                "GREETED": Revision::GREETED.name(),
                 "LATEST": Revision::LATEST.name(),
             },
         }))

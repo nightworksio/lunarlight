@@ -1,9 +1,11 @@
 //! What a server says of itself: the greeting that answers `initialize`,
-//! and its lists, a page at a time.
+//! what it is discovered as, and its lists, a page at a time; and how a
+//! result is written.
 
 use lunarlight_json::rpc::Failure;
 use lunarlight_json::{New, Object};
 
+use crate::method;
 use crate::revision::Revision;
 use crate::server::{Argument, Hints, Offered, Prompt, Resource, Server};
 use crate::wire::{MOST_COUNTED, counted};
@@ -24,12 +26,61 @@ pub(super) fn offers_prompts(server: &Server) -> bool {
     server.changes() || !server.prompts().is_empty()
 }
 
-/// The answer to `initialize` in `revision`: the revision, a capability
-/// for each kind the server has to speak of, who it is, and what it tells a
-/// client of its use. A title has a form from `2025-06-18` on.
-pub(super) fn greeting(server: &Server, revision: Revision) -> String {
+/// How long a client may keep a result, which it is told from
+/// `2026-07-28` on.
+#[derive(Clone, Copy, PartialEq, Eq)]
+pub(super) enum Kept {
+    /// Nothing is said of it: it answers one call, and no other.
+    Unsaid,
+    /// It is the client's own, and stale at once: what a resource holds,
+    /// which the application alone knows the life of.
+    Once,
+    /// As the server says of its lists.
+    Listed,
+}
+
+/// The result `members`, as `revision` writes one. From `2026-07-28` on it
+/// says that it is whole, who the server is, and how long it may be `kept`.
+pub(super) fn result(
+    server: &Server,
+    revision: Revision,
+    kept: Kept,
+    members: Vec<(&str, New<'_>)>,
+) -> String {
+    let fresh = match kept {
+        Kept::Listed => server.fresh(),
+        Kept::Once | Kept::Unsaid => 0,
+    };
+    let fresh = fresh.to_string();
+    let mut members: Vec<(&str, New<'_>)> = members;
+    if revision.stateless() {
+        members.insert(0, ("resultType", New::String("complete")));
+        if kept != Kept::Unsaid {
+            let shared = kept == Kept::Listed && server.is_shared();
+            let scope = if shared { "public" } else { "private" };
+            members.push(("ttlMs", New::Number(&fresh)));
+            members.push(("cacheScope", New::String(scope)));
+        }
+        let who = New::Object(vec![(method::SERVER_INFO, who(server, revision))]);
+        members.push(("_meta", who));
+    }
+    New::Object(members).compact()
+}
+
+/// Who `server` is, as `revision` writes it.
+fn who(server: &Server, revision: Revision) -> New<'_> {
+    let info = server.info();
+    let mut who = vec![("name", New::String(info.name()))];
+    who.extend(titled(revision, info.shown()));
+    who.push(("version", New::String(info.version())));
+    New::Object(who)
+}
+
+/// A capability for each kind `server` has to speak of, each saying that
+/// its list changes where `changes`.
+fn capabilities(server: &Server, changes: bool) -> New<'static> {
     let capability = || {
-        if server.changes() {
+        if changes {
             New::Object(vec![("listChanged", New::Bool(true))])
         } else {
             New::Object(Vec::new())
@@ -45,19 +96,48 @@ pub(super) fn greeting(server: &Server, revision: Revision) -> String {
     if offers_tools(server) {
         capabilities.push(("tools", capability()));
     }
-    let info = server.info();
-    let mut who = vec![("name", New::String(info.name()))];
-    who.extend(titled(revision, info.shown()));
-    who.push(("version", New::String(info.version())));
+    New::Object(capabilities)
+}
+
+/// The answer to `initialize` in `revision`: the revision, what the server
+/// can do, who it is, and what it tells a client of its use. A title has a
+/// form from `2025-06-18` on.
+pub(super) fn greeting(server: &Server, revision: Revision) -> String {
     let mut members = vec![
         ("protocolVersion", New::String(revision.name())),
-        ("capabilities", New::Object(capabilities)),
-        ("serverInfo", New::Object(who)),
+        ("capabilities", capabilities(server, server.changes())),
+        ("serverInfo", who(server, revision)),
     ];
     if let Some(told) = server.told() {
         members.push(("instructions", New::String(told)));
     }
     New::Object(members).compact()
+}
+
+/// The answer to `server/discover` in `revision`: every revision spoken,
+/// the newest first, what the server can do, and what it tells a client of
+/// its use.
+///
+/// No list is said to change: a client is told of a change on a stream of
+/// `subscriptions/listen`, which this server does not open, and goes by how
+/// long it may keep a list.
+pub(super) fn discovered(server: &Server, revision: Revision) -> String {
+    let mut members = vec![
+        ("supportedVersions", spoken()),
+        ("capabilities", capabilities(server, false)),
+    ];
+    members.extend(
+        server
+            .told()
+            .map(|told| ("instructions", New::String(told))),
+    );
+    result(server, revision, Kept::Listed, members)
+}
+
+/// Every revision spoken, the newest first.
+pub(super) fn spoken() -> New<'static> {
+    let names = Revision::ALL.iter().rev();
+    New::Array(names.map(|revision| New::String(revision.name())).collect())
 }
 
 /// The `title` member of `title`, where there is one and `revision` has a
@@ -98,14 +178,18 @@ fn page<'e, T>(
     Ok((entries.get(start..end).unwrap_or_default(), next))
 }
 
-/// The list `key` of `items`, with the cursor of the next page where
-/// there is one.
-fn listed(key: &'static str, items: Vec<New<'_>>, next: Option<&str>) -> String {
+/// The list `key` of `items` as `revision` writes it, with the cursor of the
+/// next page where there is one.
+fn listed(
+    server: &Server,
+    revision: Revision,
+    key: &'static str,
+    items: Vec<New<'_>>,
+    next: Option<&str>,
+) -> String {
     let mut members = vec![(key, New::Array(items))];
-    if let Some(next) = next {
-        members.push(("nextCursor", New::String(next)));
-    }
-    New::Object(members).compact()
+    members.extend(next.map(|next| ("nextCursor", New::String(next))));
+    result(server, revision, Kept::Listed, members)
 }
 
 /// A page of the tools, as the result of `tools/list` in `revision`. A
@@ -117,7 +201,7 @@ pub(super) fn tools(
 ) -> Result<String, Failure<'static>> {
     let (entries, next) = page(server.tools(), server.limits().most_page(), params)?;
     let items = entries.iter().map(|tool| tool_of(revision, tool)).collect();
-    Ok(listed("tools", items, next.as_deref()))
+    Ok(listed(server, revision, "tools", items, next.as_deref()))
 }
 
 /// One tool, as a list names it.
@@ -165,7 +249,13 @@ pub(super) fn resources(
         .iter()
         .map(|resource| resource_of(revision, "uri", resource))
         .collect();
-    Ok(listed("resources", items, next.as_deref()))
+    Ok(listed(
+        server,
+        revision,
+        "resources",
+        items,
+        next.as_deref(),
+    ))
 }
 
 /// A page of the templates, as the result of `resources/templates/list`.
@@ -179,7 +269,13 @@ pub(super) fn templates(
         .iter()
         .map(|template| resource_of(revision, "uriTemplate", template))
         .collect();
-    Ok(listed("resourceTemplates", items, next.as_deref()))
+    Ok(listed(
+        server,
+        revision,
+        "resourceTemplates",
+        items,
+        next.as_deref(),
+    ))
 }
 
 /// One resource or template, as a list names it, its URI under `key`.
@@ -205,7 +301,7 @@ pub(super) fn prompts(
         .iter()
         .map(|prompt| prompt_of(revision, prompt))
         .collect();
-    Ok(listed("prompts", items, next.as_deref()))
+    Ok(listed(server, revision, "prompts", items, next.as_deref()))
 }
 
 /// One prompt, as a list names it: its arguments where it takes any.

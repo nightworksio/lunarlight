@@ -13,9 +13,9 @@
 //! a process's standard input, behind an HTTP route and in a test that
 //! hands it messages.
 //!
-//! - [`Revision`] is a revision of the protocol, and
-//!   [`Revision::negotiate`] the one a client and this server settle on:
-//!   `2025-11-25` and the two before it are spoken.
+//! - [`Revision`] is a revision of the protocol: `2026-07-28` and the three
+//!   before it are spoken. The three hold a session, and
+//!   [`Revision::negotiate`] is the one a client and this server settle on.
 //! - [`Limits`] bound everything: a message's bytes and depth, the entries
 //!   listed and the page they are listed by, the requests held unanswered,
 //!   a batch, and the events a stream keeps.
@@ -27,6 +27,9 @@
 //!   is a reply to write, a question to the application, an [`Asked`] that
 //!   is answered with an [`Outcome`] by its [`Ticket`], or a cancellation.
 //!   It writes how far a request has come and that a [`List`] changed.
+//! - An [`Exchange`] is one request of `2026-07-28`, which has no session:
+//!   each request says its revision and is answered by itself, so any
+//!   process of many may answer it.
 //! - [`stdio`] frames one message a line, in and out, within the bound.
 //! - [`http`] judges a request of the streamable HTTP transport by its
 //!   method and its headers, draws a session's id, and numbers the events
@@ -86,6 +89,10 @@
 //! resource, fills the prompt. The host reads and writes: the lines of a
 //! process's input and output, or the requests of a route. Sampling,
 //! elicitation, roots, tasks, completion and authorization are not here.
+//! Nor is `subscriptions/listen`, so in `2026-07-28` a server says that no
+//! list of its changes, and a client goes by how long it may keep one, as
+//! [`Server::fresh_for`] says. An exchange is of the streamable HTTP
+//! transport, and a client on stdio is served a session.
 
 #![forbid(unsafe_code)]
 // A session counts tickets, entries and events, and an overflow there
@@ -113,4 +120,4 @@ pub use error::{Error, Reason};
 pub use limits::Limits;
 pub use revision::Revision;
 pub use server::{Argument, Hints, Info, Prompt, Resource, Server, Template, Tool};
-pub use session::{Ask, Asked, List, Phase, Session, Step, Ticket};
+pub use session::{Ask, Asked, Exchange, List, MOST_PLACES, Opened, Phase, Session, Step, Ticket};

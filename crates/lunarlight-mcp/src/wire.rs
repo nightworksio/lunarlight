@@ -1,4 +1,14 @@
-//! JSON as a message carries it: on one line.
+//! JSON as a message carries it: on one line, and read by its members.
+
+use lunarlight_json::{Object, Value};
+
+/// The member `key` of `object`, where it is an object.
+pub(crate) fn object_of<'d>(object: Object<'d>, key: &str) -> Option<Object<'d>> {
+    match object.get(key).map(|node| node.value()) {
+        Some(Value::Object(found)) => Some(found),
+        _ => None,
+    }
+}
 
 /// `text`, which is JSON, without the space JSON allows between its
 /// values: every byte of a string kept, every space, tab and line end

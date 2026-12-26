@@ -111,7 +111,7 @@ fn text(said: &str) -> Outcome {
 fn before_it_is_greeted_a_session_answers_a_ping_and_nothing_else() {
     let mut session = Session::default();
     assert_eq!(session.phase(), Phase::New);
-    assert_eq!(session.revision(), Revision::LATEST);
+    assert_eq!(session.revision(), Revision::GREETED);
     assert_eq!(session.pending(), 0);
     let ping = r#"{"jsonrpc":"2.0","id":"p","method":"ping"}"#;
     assert_eq!(session.receive(&server(), ping), result(r#""p""#, "{}"));
@@ -137,6 +137,17 @@ fn before_it_is_greeted_a_session_answers_a_ping_and_nothing_else() {
         ],
         ["new", "greeted", "ready"]
     );
+}
+
+#[test]
+fn a_session_never_speaks_a_revision_that_has_none() {
+    for revision in Revision::ALL {
+        let held = match revision {
+            Revision::July2026 => Revision::November2025,
+            spoken => spoken,
+        };
+        assert_eq!(Session::resumed(revision, Phase::Ready).revision(), held);
+    }
 }
 
 #[test]
@@ -323,7 +334,7 @@ fn what_is_no_request_of_the_protocol_is_refused_by_its_id() {
     let old = r#"{"method":"ping","params":[],"id":1.5}"#;
     assert_eq!(session.receive(&server, old), invalid("null"));
     let old = r#"{"method":"notifications/initialized","params":[],"id":null}"#;
-    let mut greeted = Session::resumed(Revision::LATEST, Phase::Greeted);
+    let mut greeted = Session::resumed(Revision::GREETED, Phase::Greeted);
     assert_eq!(greeted.receive(&server, old), Vec::new());
     assert_eq!(greeted.phase(), Phase::Greeted);
 
@@ -527,8 +538,8 @@ fn a_call_of_a_tool_asks_the_application_and_writes_what_it_gave() {
 fn arguments_off_the_schema_are_the_tools_failure_from_november_2025_on() {
     let server = server();
     for (arguments, said) in [
-        ("{}", r#"required at \"/required\""#),
-        (r#"{"a":"x"}"#, r#"type at \"/properties/a/type\""#),
+        ("{}", r#"\"/a\" (required)"#),
+        (r#"{"a":"x"}"#, r#"\"/a\" (type)"#),
     ] {
         let message = call(
             "1",
@@ -537,7 +548,7 @@ fn arguments_off_the_schema_are_the_tools_failure_from_november_2025_on() {
         );
         let mut session = ready("2025-11-25");
         let off = format!(
-            r#"{{"content":[{{"type":"text","text":"The arguments do not meet the tool's input schema: {said}."}}],"isError":true}}"#
+            r#"{{"content":[{{"type":"text","text":"The arguments do not meet the tool's input schema at {said}."}}],"isError":true}}"#
         );
         assert_eq!(session.receive(&server, &message), result("1", &off));
         assert_eq!(session.pending(), 0);
@@ -546,6 +557,67 @@ fn arguments_off_the_schema_are_the_tools_failure_from_november_2025_on() {
             assert_eq!(session.receive(&server, &message), params("1"));
         }
     }
+}
+
+/// What a session of `2025-11-25` answers a call of `tool`, the tool `t`,
+/// with `arguments` with.
+fn called(tool: Tool, arguments: &str) -> Vec<Step> {
+    let server = bare().tool(tool).unwrap();
+    let params = format!(r#"{{"name":"t","arguments":{arguments}}}"#);
+    ready("2025-11-25").receive(&server, &call("1", "tools/call", &params))
+}
+
+/// The tool's own failure that says its arguments are off `at`.
+fn off(at: &str) -> Vec<Step> {
+    result(
+        "1",
+        &format!(
+            r#"{{"content":[{{"type":"text","text":"The arguments do not meet the tool's input schema at {at}."}}],"isError":true}}"#
+        ),
+    )
+}
+
+#[test]
+fn each_place_that_is_off_is_named_up_to_a_bound() {
+    let numbers = r#"{"type":"object","additionalProperties":{"type":"integer"}}"#;
+    let texts = |count: usize| {
+        let members: Vec<String> = (0..count).map(|at| format!(r#""m{at}":"x""#)).collect();
+        called(
+            Tool::new("t", numbers),
+            &format!("{{{}}}", members.join(",")),
+        )
+    };
+    let named = |count: usize| {
+        let places: Vec<String> = (0..count)
+            .map(|at| format!(r#"\"/m{at}\" (type)"#))
+            .collect();
+        places.join(", ")
+    };
+    assert_eq!(texts(2), off(&named(2)));
+    assert_eq!(texts(16), off(&named(16)));
+    let more = format!("{} and elsewhere", named(16));
+    assert_eq!(texts(17), off(&more));
+}
+
+#[test]
+fn a_format_holds_a_call_where_the_tool_asserts_it() {
+    let input = r#"{"type":"object","properties":{"mail":{"format":"email"}}}"#;
+    let arguments = r#"{"mail":"hunter2"}"#;
+    let asks = called(Tool::new("t", input), arguments);
+    assert!(matches!(asks.as_slice(), [Step::Ask(_)]), "{asks:?}");
+    let asserting = || Tool::new("t", input).asserting_formats();
+    assert_eq!(called(asserting(), arguments), off(r#"\"/mail\" (format)"#));
+    let asks = called(asserting(), r#"{"mail":"ada@example.com"}"#);
+    assert!(matches!(asks.as_slice(), [Step::Ask(_)]), "{asks:?}");
+}
+
+#[test]
+fn arguments_the_schema_reader_cannot_read_are_refused_as_parameters() {
+    // A schema reads a value within a mebibyte, and a session a message
+    // within four.
+    let pad = "x".repeat(1024 * 1024);
+    let refused = called(Tool::new("t", OBJECT), &format!(r#"{{"pad":"{pad}"}}"#));
+    assert_eq!(refused, params("1"));
 }
 
 #[test]

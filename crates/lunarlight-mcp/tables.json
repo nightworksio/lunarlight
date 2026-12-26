@@ -1,10 +1,14 @@
 {
   "CODES": {
     "BUSY": -32000,
-    "RESOURCE_NOT_FOUND": -32002
+    "HEADER_MISMATCH": -32020,
+    "RESOURCE_NOT_FOUND": -32002,
+    "UNSUPPORTED_VERSION": -32022
   },
   "HEADERS": {
     "EVENT_STREAM": "text/event-stream",
+    "METHOD": "Mcp-Method",
+    "NAME": "Mcp-Name",
     "SESSION": "Mcp-Session-Id",
     "VERSION": "MCP-Protocol-Version"
   },
@@ -20,8 +24,14 @@
     "pending": 64,
     "uri": 2048
   },
+  "META": {
+    "CLIENT_CAPABILITIES": "io.modelcontextprotocol/clientCapabilities",
+    "PROTOCOL_VERSION": "io.modelcontextprotocol/protocolVersion",
+    "SERVER_INFO": "io.modelcontextprotocol/serverInfo"
+  },
   "METHODS": {
     "CANCELLED": "notifications/cancelled",
+    "DISCOVER": "server/discover",
     "INITIALIZE": "initialize",
     "INITIALIZED": "notifications/initialized",
     "PING": "ping",
@@ -37,6 +47,7 @@
     "TOOLS_CHANGED": "notifications/tools/list_changed",
     "TOOLS_LIST": "tools/list"
   },
+  "MOST_PLACES": 16,
   "MOST_SESSION_ID": 128,
   "REASONS": {
     "bad_event_id": 400,
@@ -69,12 +80,14 @@
     "ALL": [
       "2025-03-26",
       "2025-06-18",
-      "2025-11-25"
+      "2025-11-25",
+      "2026-07-28"
     ],
     "ASSUMED": "2025-03-26",
     "BATCHES": [
       "2025-03-26"
     ],
-    "LATEST": "2025-11-25"
+    "GREETED": "2025-11-25",
+    "LATEST": "2026-07-28"
   }
 }

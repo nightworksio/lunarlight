@@ -8,22 +8,30 @@
 //! `DELETE`. Nothing here listens or holds a session: a [`Gate`] judges a
 //! request by its method and its headers, and a [`Stream`] is a value the
 //! application keeps.
+//!
+//! From `2026-07-28` on the endpoint takes a `POST` alone, and there is no
+//! session and no resuming: each request says its revision in its headers
+//! and in its body, and [`Entry::exchange`] tells such a post from one of a
+//! session's, so one endpoint serves both.
 
 use lunarlight_http::{Headers, MediaType, Method, Response, media};
 use lunarlight_json::rpc::{self, Batched, Failure, Id, Reply, Version};
-use lunarlight_json::{Options, parse};
+use lunarlight_json::{Options, Value, parse};
 use lunarlight_secret::SecretText;
-use lunarlight_sse::Reconnect;
+use lunarlight_sse::{Frame, Reconnect};
 
 use crate::error::{Error, Reason};
 use crate::limits::Limits;
 use crate::method;
 use crate::revision::Revision;
+use crate::wire::object_of;
 
 mod id;
+mod mirrored;
 mod stream;
 
 pub use id::{EventId, MOST_SESSION_ID, SessionId};
+pub use mirrored::Mirrored;
 pub use stream::{Stream, retry};
 
 /// The header that names a session. A header's name is read in any case.
@@ -33,6 +41,13 @@ pub const SESSION_HEADER: &str = "Mcp-Session-Id";
 /// on.
 pub const VERSION_HEADER: &str = "MCP-Protocol-Version";
 
+/// The header that names a request's method, from `2026-07-28` on.
+pub const METHOD_HEADER: &str = "Mcp-Method";
+
+/// The header that names the tool, the prompt or the URI a request is of,
+/// from `2026-07-28` on.
+pub const NAME_HEADER: &str = "Mcp-Name";
+
 /// The media type of a stream of events.
 pub const EVENT_STREAM: &str = "text/event-stream";
 
@@ -41,6 +56,7 @@ pub const EVENT_STREAM: &str = "text/event-stream";
 pub struct Named {
     session: Option<SessionId>,
     revision: Option<Revision>,
+    mirrored: Mirrored,
 }
 
 impl Named {
@@ -83,7 +99,14 @@ impl Named {
 pub enum Entry {
     /// A message posted: its body goes to the session it names, or begins
     /// one where it is an `initialize` and names none.
+    ///
+    /// Its headers do not say it is an exchange, and its body may:
+    /// [`Entry::exchange`] tells.
     Post(Named),
+    /// A message posted that says it speaks a revision with no session, or
+    /// one this server does not know: an [`Exchange`](crate::Exchange)
+    /// answers it by itself.
+    Exchange(Mirrored),
     /// A stream to listen on for what the server says unasked, or, with
     /// `resume`, the stream that event is of, from the event after it.
     Listen {
@@ -94,6 +117,35 @@ pub enum Entry {
     },
     /// The end of the session the request names.
     End(Named),
+}
+
+impl Entry {
+    /// What the headers of a post say of the request in `body`, where that is
+    /// one an [`Exchange`](crate::Exchange) answers: its headers say so, or
+    /// its body states its own revision, which no request of a session does.
+    /// Nothing where it is a session's, or no post at all.
+    #[must_use]
+    pub fn exchange(&self, body: &str, limits: Limits) -> Option<&Mirrored> {
+        match self {
+            Self::Exchange(mirrored) => Some(mirrored),
+            Self::Post(named) => states(body, limits).then_some(&named.mirrored),
+            Self::Listen { .. } | Self::End(_) => None,
+        }
+    }
+}
+
+/// Whether `body` is a message that states its own revision, in its
+/// `_meta`.
+fn states(body: &str, limits: Limits) -> bool {
+    let Ok(document) = parse(body, &Options::new().limits(limits.json())) else {
+        return false;
+    };
+    let Value::Object(message) = document.root().value() else {
+        return false;
+    };
+    object_of(message, "params")
+        .and_then(|params| object_of(params, "_meta"))
+        .is_some_and(|meta| meta.get(method::PROTOCOL_VERSION).is_some())
 }
 
 /// What judges a request before its body is read.
@@ -143,7 +195,8 @@ impl Gate {
     /// [`Reason::Method`] for a method the endpoint does not take;
     /// [`Reason::Accept`] where a `POST` does not accept both JSON and a
     /// stream of events, or a `GET` not a stream;
-    /// [`Reason::Version`] for a revision header that names none spoken;
+    /// [`Reason::Version`] for a revision header that names none of a
+    /// session's, but on a `POST`, which an exchange answers;
     /// [`Reason::SessionId`] for a session id not written as one;
     /// [`Reason::NoSession`] where a `GET` or a `DELETE` names no session;
     /// and [`Reason::EventId`] for a `Last-Event-ID` that is none of a
@@ -172,17 +225,23 @@ impl Gate {
         if !accepted {
             return Err(Error::new(Reason::Accept));
         }
-        let revision = match headers.get(VERSION_HEADER).map(SecretText::expose) {
-            Some(named) => {
-                Some(Revision::named(&named).ok_or_else(|| Error::new(Reason::Version))?)
-            }
+        let mirrored = Mirrored::of(headers);
+        let held = |name| Revision::named(name).filter(|revision| !revision.stateless());
+        let revision = match mirrored.version().map(held) {
+            Some(None) if method == Method::Post => return Ok(Entry::Exchange(mirrored)),
+            Some(None) => return Err(Error::new(Reason::Version)),
+            Some(Some(revision)) => Some(revision),
             None => None,
         };
         let session = match headers.get(SESSION_HEADER).map(SecretText::expose) {
             Some(id) if !self.stateless => Some(SessionId::read(&id)?),
             _ => None,
         };
-        let named = Named { session, revision };
+        let named = Named {
+            session,
+            revision,
+            mirrored,
+        };
         match method {
             Method::Post => Ok(Entry::Post(named)),
             Method::Get => {
@@ -284,12 +343,28 @@ pub fn answered(reply: &str, session: Option<&SessionId>) -> Response {
     Response::new(200, typed(media::JSON, session), reply.as_bytes().to_vec())
 }
 
+/// The answer to a post as JSON that an exchange wrote at once: `reply`,
+/// with the status the protocol has for it.
+#[must_use]
+pub fn replied(status: u16, reply: &str) -> Response {
+    Response::new(status, typed(media::JSON, None), reply.as_bytes().to_vec())
+}
+
+/// `message` as an event of the stream an exchange is answered with, which
+/// has no id, as such a stream is not resumed.
+#[must_use]
+pub fn event(message: &str) -> String {
+    Frame::message(message).write()
+}
+
 /// The headers of an answer that is a stream of events, with `session`
-/// named where the post began one. No cache keeps a stream.
+/// named where the post began one. No cache keeps a stream, and no proxy
+/// that heeds `X-Accel-Buffering` holds its events back.
 #[must_use]
 pub fn streaming(session: Option<&SessionId>) -> Headers {
     let mut headers = typed(EVENT_STREAM, session);
     headers.add("Cache-Control", SecretText::plain("no-cache"));
+    headers.add("X-Accel-Buffering", SecretText::plain("no"));
     headers
 }
 

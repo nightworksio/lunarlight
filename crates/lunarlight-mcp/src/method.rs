@@ -46,7 +46,26 @@ pub const PROMPTS_GET: &str = "prompts/get";
 /// The notification that the prompts changed.
 pub const PROMPTS_CHANGED: &str = "notifications/prompts/list_changed";
 
-/// The code of a resource that is not there, as the protocol names it.
+/// The request for what a server speaks and offers, from `2026-07-28` on.
+pub const DISCOVER: &str = "server/discover";
+
+/// The member of a request's `_meta` that names the revision it speaks.
+pub const PROTOCOL_VERSION: &str = "io.modelcontextprotocol/protocolVersion";
+
+/// The member of a request's `_meta` that says what its client can do.
+pub const CLIENT_CAPABILITIES: &str = "io.modelcontextprotocol/clientCapabilities";
+
+/// The member of a result's `_meta` that says who the server is.
+pub const SERVER_INFO: &str = "io.modelcontextprotocol/serverInfo";
+
+/// The code of a request whose headers do not say what its body says.
+pub const HEADER_MISMATCH: i64 = -32_020;
+
+/// The code of a request that speaks a revision this server does not.
+pub const UNSUPPORTED_VERSION: i64 = -32_022;
+
+/// The code of a resource that is not there, as the protocol names it in a
+/// session. From `2026-07-28` on it is the code of invalid parameters.
 pub const RESOURCE_NOT_FOUND: i64 = -32_002;
 
 /// The code of a request refused because the session holds as many

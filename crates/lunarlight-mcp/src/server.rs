@@ -1,12 +1,14 @@
 //! What a server offers: its tools, its resources and their templates, and
 //! its prompts, each held to the limits as it is given.
 
+use std::time::Duration;
+
 use lunarlight_json::{Options, Value, parse};
 use lunarlight_schema::Schema;
 
 use crate::error::{Error, Reason};
 use crate::limits::Limits;
-use crate::wire::squeezed;
+use crate::wire::{MOST_COUNTED, squeezed};
 
 /// Who a server is: its name and its version, and a title to show.
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -118,6 +120,7 @@ pub struct Tool {
     title: Option<String>,
     description: Option<String>,
     input: String,
+    formats: bool,
     output: Option<String>,
     hints: Hints,
 }
@@ -132,6 +135,7 @@ impl Tool {
             title: None,
             description: None,
             input: input.to_owned(),
+            formats: false,
             output: None,
             hints: Hints::new(),
         }
@@ -148,6 +152,15 @@ impl Tool {
     #[must_use]
     pub fn description(mut self, description: &str) -> Self {
         self.description = Some(description.to_owned());
+        self
+    }
+
+    /// The same, a call of which is held to each `format` of its arguments'
+    /// schema too, which JSON Schema has say something of a value and refuse
+    /// none by default.
+    #[must_use]
+    pub const fn asserting_formats(mut self) -> Self {
+        self.formats = true;
         self
     }
 
@@ -347,6 +360,10 @@ pub struct Server {
     instructions: Option<String>,
     limits: Limits,
     changing: bool,
+    /// How long a client may keep a list, in milliseconds.
+    fresh: u64,
+    /// Whether what it lists is the same for every client.
+    shared: bool,
     tools: Vec<Offered>,
     resources: Vec<Resource>,
     templates: Vec<Resource>,
@@ -362,6 +379,8 @@ impl Server {
             instructions: None,
             limits,
             changing: false,
+            fresh: 0,
+            shared: false,
             tools: Vec::new(),
             resources: Vec::new(),
             templates: Vec::new(),
@@ -386,6 +405,28 @@ impl Server {
         self
     }
 
+    /// The same server, letting a client keep its lists and what it says of
+    /// itself for `time`, to the millisecond. It is written from
+    /// `2026-07-28` on. A server that is not told lets a client keep none.
+    ///
+    /// A time longer than a number holds exactly in every host is cut to
+    /// that.
+    #[must_use]
+    pub fn fresh_for(mut self, time: Duration) -> Self {
+        let millis = u64::try_from(time.as_millis()).unwrap_or(MOST_COUNTED);
+        self.fresh = millis.min(MOST_COUNTED);
+        self
+    }
+
+    /// The same server, saying that its lists are the same for every client,
+    /// so a cache may keep one for them all. A server that is not told says
+    /// that each is its client's own.
+    #[must_use]
+    pub const fn shared(mut self) -> Self {
+        self.shared = true;
+        self
+    }
+
     /// The same server, offering `tool` after its tools.
     ///
     /// # Errors
@@ -400,7 +441,10 @@ impl Server {
         named(&tool.name, self.limits.most_name())?;
         self.room(self.tools.len())?;
         once(self.tools.iter().all(|held| held.name != tool.name))?;
-        let (input_text, input) = self.schema(&tool.input)?;
+        let (input_text, mut input) = self.schema(&tool.input)?;
+        if tool.formats {
+            input = input.asserting_formats();
+        }
         let output = match &tool.output {
             Some(output) => Some(self.schema(output)?),
             None => None,
@@ -486,6 +530,16 @@ impl Server {
     /// Whether its lists change.
     pub(crate) const fn changes(&self) -> bool {
         self.changing
+    }
+
+    /// How long a client may keep a list, in milliseconds.
+    pub(crate) const fn fresh(&self) -> u64 {
+        self.fresh
+    }
+
+    /// Whether what it lists is the same for every client.
+    pub(crate) const fn is_shared(&self) -> bool {
+        self.shared
     }
 
     /// Its tools, in the order they were given.

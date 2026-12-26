@@ -11,11 +11,11 @@
 //! "changing", "limits", "tools", "resources", "templates", "prompts" }`,
 //! all but the first two left out where it has none. `limits` holds any of
 //! the bounds by the name of its setter. A tool is `{ "name", "input",
-//! "output", "title", "description", "hints" }`, its schemas as JSON text
+//! "formats", "output", "title", "description", "hints" }`, its schemas as
+//! JSON text, `formats` true where a call is held to those of its input,
 //! and its hints as any of `{ "read_only", "destructive", "idempotent",
-//! "open_world" }`, each true or false; a
-//! resource or a template `{ "uri", "name", "title", "description",
-//! "mime" }`; a prompt `{ "name", "title", "description", "arguments" }`
+//! "open_world" }`, each true or false; a resource or a template `{ "uri",
+//! "name", "title", "description", "mime" }`; a prompt `{ "name", "title", "description", "arguments" }`
 //! with each argument as `{ "name", "description", "required" }`.
 //!
 //! - `negotiate/…`: `input` is `{ "requested" }`, and `expect` is `{ "ok":
@@ -41,6 +41,13 @@
 //!   "uri", "name", "mime" } }` or `{ "embedded": <contents> }`, and
 //!   contents are `{ "uri", "mime", "text" }` or `{ "uri", "mime", "blob" }`
 //!   with the bytes in base64.
+//! - `exchange/…`: `input` is `{ "server", "headers", "body", "steps" }`,
+//!   the server also with `fresh_ms` and `shared`, and each header a pair.
+//!   `expect` is `{ "ok": { "passed": true } }`, `{ "ok": { "status",
+//!   "reply" } }`, or `{ "ok": { "ask", "steps" } }`: the question as a
+//!   session's, without a ticket, and an answer for each step, one of
+//!   `{ "answer": <an outcome> }` and `{ "progress": { "progress", "total",
+//!   "message" } }`, as a session's steps are answered.
 //! - `refused/…`: `input` is `{ "server" }`, and `expect` is `{ "error" }`,
 //!   how the server is refused as it is built, with the schema reader's
 //!   word beside it as `detail` where the refusal has one.
@@ -53,10 +60,14 @@
 //! - `http/judge/…`: `input` is `{ "origins", "stateless", "method",
 //!   "headers" }`, each header a pair, and `expect` is `{ "ok": { "entry",
 //!   "session", "stated", "revision", "resume" } }`, the entry as `post`,
-//!   `listen` or `end`, or `{ "ok": { "refused", "status", "allow", "body"
-//!   } }`, the kind of the refusal and the answer the gate gives it.
+//!   `exchange`, `listen` or `end`, or `{ "ok": { "refused", "status",
+//!   "allow", "body" } }`, the kind of the refusal and the answer the gate
+//!   gives it.
 //! - `http/begins/…`: `input` is `{ "body", "bytes" }`, and `expect` is
 //!   `{ "ok": <whether the body begins a session> }`.
+//! - `http/exchange/…`: `input` is `{ "headers", "body", "bytes" }`, the
+//!   headers of a post, and `expect` is `{ "ok": <whether an exchange
+//!   answers it> }`.
 //! - `http/session-id/…`: `input` is `{ "draw": <random bytes in
 //!   hexadecimal> }` or `{ "read": <a text> }`, and `expect` is `{ "ok":
 //!   <the id> }` or `{ "error" }`.
@@ -83,11 +94,11 @@ mod runner {
 
     use lunarlight_encoding::decode_base64 as unbase64;
     use lunarlight_http::{Headers, Method};
-    use lunarlight_mcp::http::{self, Entry, EventId, Gate, SessionId, Stream};
+    use lunarlight_mcp::http::{self, Entry, EventId, Gate, Mirrored, SessionId, Stream};
     use lunarlight_mcp::{
-        Argument, Ask, Content, Contents, Error, Hints, Info, Limits, List, Outcome, Phase, Prompt,
-        Prompted, Resource, Revision, Server, Session, Step, Template, Ticket, Tool, ToolResult,
-        stdio,
+        Argument, Ask, Content, Contents, Error, Exchange, Hints, Info, Limits, List, Opened,
+        Outcome, Phase, Prompt, Prompted, Resource, Revision, Server, Session, Step, Template,
+        Ticket, Tool, ToolResult, stdio,
     };
     use lunarlight_testkit::FakeRandom;
     use lunarlight_testkit::vectors::{Vector, unhex};
@@ -193,6 +204,9 @@ mod runner {
         if let Some(description) = text(given, "description") {
             tool = tool.description(description);
         }
+        if given.get("formats") == Some(&json!(true)) {
+            tool = tool.asserting_formats();
+        }
         if let Some(output) = text(given, "output") {
             tool = tool.output(output);
         }
@@ -234,6 +248,12 @@ mod runner {
         }
         if given.get("changing") == Some(&json!(true)) {
             server = server.changing();
+        }
+        if let Some(fresh) = given.get("fresh_ms").and_then(Json::as_u64) {
+            server = server.fresh_for(Duration::from_millis(fresh));
+        }
+        if given.get("shared") == Some(&json!(true)) {
+            server = server.shared();
         }
         for given in each(given, "tools") {
             server = server.tool(tool(given))?;
@@ -324,25 +344,70 @@ mod runner {
             Step::Reply(reply) => json!({ "reply": reply }),
             Step::Cancelled(ticket) => json!({ "cancelled": ticket.number() }),
             Step::Ask(asked) => {
-                let (kind, what) = match asked.ask() {
-                    Ask::Tool { name, arguments } => {
-                        ("tool", json!({ "name": name, "arguments": arguments }))
-                    }
-                    Ask::Resource { uri } => ("resource", json!({ "uri": uri })),
-                    Ask::Prompt { name, arguments } => {
-                        ("prompt", json!({ "name": name, "arguments": arguments }))
-                    }
-                    _ => panic!("a question this runner does not know"),
-                };
-                let mut ask = json!({
-                    "ticket": asked.ticket().number(),
-                    "progress": asked.wants_progress(),
-                });
-                ask[kind] = what;
+                let mut ask = question(asked.ask(), asked.wants_progress());
+                ask["ticket"] = json!(asked.ticket().number());
                 json!({ "ask": ask })
             }
             _ => panic!("a step this runner does not know"),
         }
+    }
+
+    fn question(ask: &Ask, progress: bool) -> Json {
+        let (kind, what) = match ask {
+            Ask::Tool { name, arguments } => {
+                ("tool", json!({ "name": name, "arguments": arguments }))
+            }
+            Ask::Resource { uri } => ("resource", json!({ "uri": uri })),
+            Ask::Prompt { name, arguments } => {
+                ("prompt", json!({ "name": name, "arguments": arguments }))
+            }
+            _ => panic!("a question this runner does not know"),
+        };
+        let mut asked = json!({ "progress": progress });
+        asked[kind] = what;
+        asked
+    }
+
+    fn pairs(given: &Json) -> Headers {
+        Headers::received(each(given, "headers").map(|pair| {
+            (
+                pair[0].as_str().unwrap().to_owned(),
+                pair[1].as_str().unwrap().to_owned(),
+            )
+        }))
+    }
+
+    fn exchange(given: &Json) -> Json {
+        let server = server(&given["server"]).unwrap();
+        let mirrored = Mirrored::of(&pairs(given));
+        let mut exchange = match Exchange::open(&server, &mirrored, word(given, "body")) {
+            Opened::Passed => return json!({ "ok": { "passed": true } }),
+            Opened::Reply { status, reply } => {
+                return json!({ "ok": { "status": status, "reply": reply } });
+            }
+            Opened::Ask(exchange) => exchange,
+            _ => panic!("what a post comes to that this runner does not know"),
+        };
+        let ask = question(exchange.ask(), exchange.wants_progress());
+        let steps: Vec<Json> = each(given, "steps")
+            .map(|step| {
+                if let Some(given) = step.get("answer") {
+                    replied(exchange.answer(&server, &outcome(given)).map(Some))
+                } else {
+                    let told = &step["progress"];
+                    let total = told.get("total").and_then(Json::as_f64);
+                    let came = told["progress"].as_f64().unwrap();
+                    replied(exchange.progress(came, total, text(told, "message")))
+                }
+            })
+            .collect();
+        json!({ "ok": { "ask": ask, "steps": steps } })
+    }
+
+    fn exchanges(given: &Json) -> Json {
+        let entry = Gate::new().judge(Method::Post, &pairs(given)).unwrap();
+        let exchange = entry.exchange(word(given, "body"), limits(Some(given)));
+        json!({ "ok": exchange.is_some() })
     }
 
     fn session(given: &Json) -> Json {
@@ -424,13 +489,14 @@ mod runner {
             "PATCH" => Method::Patch,
             _ => Method::Head,
         };
-        let pairs = each(given, "headers").map(|pair| {
-            (
-                pair[0].as_str().unwrap().to_owned(),
-                pair[1].as_str().unwrap().to_owned(),
-            )
-        });
-        match gate.judge(method, &Headers::received(pairs)) {
+        match gate.judge(method, &pairs(given)) {
+            Ok(Entry::Exchange(_)) => json!({ "ok": {
+                "entry": "exchange",
+                "session": null,
+                "stated": null,
+                "revision": null,
+                "resume": null,
+            } }),
             Ok(entry) => {
                 let (kind, named, resume) = match &entry {
                     Entry::Post(named) => ("post", named, None),
@@ -515,11 +581,13 @@ mod runner {
         let kinds = [
             "negotiate/",
             "session/",
+            "exchange/",
             "refused/",
             "stdio/read/",
             "stdio/write/",
             "http/judge/",
             "http/begins/",
+            "http/exchange/",
             "http/session-id/",
             "http/stream/",
         ];
@@ -530,6 +598,7 @@ mod runner {
         match kind {
             "negotiate/" => json!({ "ok": Revision::negotiate(word(given, "requested")).name() }),
             "session/" => session(given),
+            "exchange/" => exchange(given),
             "refused/" => match server(&given["server"]) {
                 Ok(_) => json!({ "ok": null }),
                 Err(error) => {
@@ -549,6 +618,7 @@ mod runner {
             "http/begins/" => {
                 json!({ "ok": http::begins(word(given, "body"), limits(Some(given))) })
             }
+            "http/exchange/" => exchanges(given),
             "http/session-id/" => session_id(given),
             _ => stream(given),
         }
