@@ -34,7 +34,9 @@
 //!   `owner_document`) holds. `input` is `{ "host", "method", "path",
 //!   "headers", "body", "now", "key_document" }`, `headers` a list of
 //!   `[name, value]`, and may have `owner_document` and `window`, the
-//!   window either side of now in seconds, 300 where it is left out.
+//!   window either side of now in seconds, 300 where it is left out. A
+//!   case with `kept`, `{ "key_id", "actor", "pem" }`, a key kept from an
+//!   earlier delivery, is verified with that key and gives no document.
 //!   `expect` is `{ "ok": { "actor", "key_id", "type" } }`: the sender,
 //!   the key it signed with, and its activity's type.
 //! - `webfinger/request/…`: `input` is `{ "resource", "rels" }`, and may
@@ -98,10 +100,10 @@ mod runner {
     use lunarlight_activitypub::outbox::{self, Outcome};
     use lunarlight_activitypub::webfinger::{self, Jrd, Resource};
     use lunarlight_activitypub::{
-        Activity, Actor, Context, Delivery, Found, Ids, Inbox, Limits, Rules, document_of, fetch,
-        key, media,
+        Activity, Actor, Context, Delivery, Found, Ids, Inbox, Limits, Owned, Rules, document_of,
+        fetch, key, media,
     };
-    use lunarlight_crypto::Jwk;
+    use lunarlight_crypto::{Jwk, PublicKey};
     use lunarlight_crypto_rustcrypto::RustCrypto;
     use lunarlight_http::{Headers, MediaReading, Method, Request, Response};
     use lunarlight_json::New;
@@ -208,11 +210,20 @@ mod runner {
         headers: Vec<(String, String)>,
         body: String,
         now: String,
-        key_document: String,
+        key_document: Option<String>,
         owner_document: Option<String>,
+        kept: Option<Keeping>,
         window: Option<i64>,
         #[serde(default)]
         rules: Ruled,
+    }
+
+    #[derive(Deserialize)]
+    #[serde(deny_unknown_fields)]
+    struct Keeping {
+        key_id: String,
+        actor: String,
+        pem: String,
     }
 
     #[derive(Deserialize)]
@@ -353,6 +364,24 @@ mod runner {
         }))
     }
 
+    /// The key `document` holds for `key_id`, confirmed by `listing`, its
+    /// owner's document, where it names one.
+    fn fetched(
+        document: &str,
+        listing: Option<&str>,
+        key_id: &str,
+        rules: &Rules,
+    ) -> Result<Owned, lunarlight_activitypub::Error> {
+        match key(document.as_bytes(), key_id, rules)? {
+            Found::Held(owned) => Ok(owned),
+            Found::Claimed(claimed) => {
+                let listing = listing
+                    .expect("the key's document names its owner, whose document the case gives");
+                claimed.confirm(listing.as_bytes(), rules)
+            }
+        }
+    }
+
     fn inbox(input: Json) -> Answer {
         let input: Delivered = serde_json::from_value(input).unwrap();
         let rules = input.rules.rules();
@@ -371,14 +400,16 @@ mod runner {
         )?;
         let asked = signed.fetch(&rules, "vectors")?;
         assert_eq!(asked.url.expose().as_str(), document_of(signed.key_id()));
-        let owned = match key(input.key_document.as_bytes(), signed.key_id(), &rules)? {
-            Found::Held(owned) => owned,
-            Found::Claimed(claimed) => {
-                let owner = input
-                    .owner_document
-                    .expect("the key's document names its owner, whose document the case gives");
-                claimed.confirm(owner.as_bytes(), &rules)?
+        let owned = match (&input.kept, &input.key_document) {
+            (Some(kept), None) => {
+                let key = PublicKey::from_pem(&kept.pem).expect("the kept key is one");
+                Owned::kept(&kept.key_id, &kept.actor, key, &rules)?
             }
+            (None, Some(document)) => {
+                let listing = input.owner_document.as_deref();
+                fetched(document, listing, signed.key_id(), &rules)?
+            }
+            _ => panic!("a case gives the key's document or a kept key"),
         };
         let verified = answered(signed.verify(&RustCrypto::verifying(), &owned, &rules))
             .expect("a check through the library answers at once")?;
