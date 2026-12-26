@@ -1596,6 +1596,7 @@ dependencies = [
  "lunarlight-encoding",
  "lunarlight-rand",
  "lunarlight-secret",
+ "serde_json",
 ]
 
 [[package]]

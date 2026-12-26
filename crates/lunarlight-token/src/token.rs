@@ -23,9 +23,9 @@ pub const RANDOM_BYTES: usize = 32;
 pub struct Token(Secret<String>);
 
 impl Token {
-    /// The token `text`, as it was made.
-    pub(crate) fn new(text: String) -> Self {
-        Self(Secret::new(text))
+    /// The token `made`, held as the secret it was made as.
+    pub(crate) const fn new(made: Secret<String>) -> Self {
+        Self(made)
     }
 
     /// A token of [`RANDOM_BYTES`] drawn from `random` and nothing else, in
@@ -41,7 +41,7 @@ impl Token {
         random.fill(&mut drawn).map_err(Error::random)?;
         // Held as a secret from here, so the bytes are wiped once written.
         let drawn = Secret::<Vec<u8>>::new(drawn);
-        Ok(Self::new(encode_base64url(drawn.expose())))
+        Ok(Self::new(Secret::new(encode_base64url(drawn.expose()))))
     }
 
     /// The token, to write into the link or the cookie it is sent in.

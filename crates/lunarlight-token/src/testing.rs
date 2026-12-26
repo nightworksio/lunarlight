@@ -4,7 +4,8 @@
 use std::time::Duration;
 
 use jiff::Timestamp;
-use lunarlight_crypto::{PrivateKey, PublicKey, SharedKey};
+use lunarlight_crypto::jws::{self, signing_input};
+use lunarlight_crypto::{Algorithm, PrivateKey, PublicKey, SharedKey, SigningKey};
 use lunarlight_crypto_rustcrypto::RustCrypto;
 use lunarlight_secret::Secret;
 use lunarlight_testkit::{FakeClock, FakeRandom, answered};
@@ -13,12 +14,14 @@ use crate::{Claims, Error, Expect, Keys, Kind, Mint, Minted, Signing};
 
 /// Every kind, in the order it is declared: the refusals of a presented
 /// token first, in the order they are asked.
-pub(crate) const KINDS: [Kind; 23] = [
+pub(crate) const KINDS: [Kind; 27] = [
     Kind::Malformed,
-    Kind::UnknownVersion,
     Kind::UnknownKey,
+    Kind::WrongAlgorithm,
     Kind::BadSignature,
     Kind::WrongPurpose,
+    Kind::WrongIssuer,
+    Kind::WrongAudience,
     Kind::NotYetValid,
     Kind::Expired,
     Kind::AlreadyUsed,
@@ -28,6 +31,8 @@ pub(crate) const KINDS: [Kind; 23] = [
     Kind::BadPurpose,
     Kind::BadLasts,
     Kind::BadSubject,
+    Kind::BadIssuer,
+    Kind::BadAudience,
     Kind::BadTime,
     Kind::BadHash,
     Kind::BadDigits,
@@ -121,6 +126,36 @@ pub(crate) fn invite() -> String {
     let signing = Signing::hmac("k1", key()).unwrap();
     let minted = minted(&signing, &Mint::new("invite", Duration::from_hours(24))).unwrap();
     minted.token().expose().to_owned()
+}
+
+/// The header of an invite signed under [`key`], as it is written.
+pub(crate) const HEADER: &str = r#"{"alg":"HS256","typ":"invite+jwt","kid":"k1"}"#;
+
+/// The claims of [`invite`], as they are written.
+pub(crate) const CLAIMS: &str =
+    r#"{"exp":1800086400,"iat":1800000000,"jti":"AAECAwQFBgcICQoLDA0ODw"}"#;
+
+/// The token of `header`, `claims` and `signature`, which is written
+/// already. A test puts a token together so, as a scanner of secrets takes
+/// one that is written whole for somebody's.
+pub(crate) fn put(header: &str, claims: &str, signature: &str) -> String {
+    let input = signing_input(header.as_bytes(), claims.as_bytes());
+    format!("{input}.{signature}")
+}
+
+/// The token of `header` and `claims`, whatever they say, signed under
+/// [`key`].
+pub(crate) fn signed(header: &str, claims: &str) -> String {
+    let (crypto, key) = (crypto(), key());
+    let signing = SigningKey::Shared(&key);
+    let made = jws::sign(
+        &crypto,
+        Algorithm::HmacSha256,
+        signing,
+        header.as_bytes(),
+        claims.as_bytes(),
+    );
+    answered(made).unwrap().unwrap().expose().clone()
 }
 
 /// The keys the tests read with: [`key`] as `k1`, and RFC 8037's Ed25519

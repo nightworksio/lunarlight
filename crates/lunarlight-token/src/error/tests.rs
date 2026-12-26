@@ -21,9 +21,9 @@ fn each_kind_has_a_name_of_its_own_in_snake_case() {
 }
 
 #[test]
-fn the_first_eight_refuse_a_presented_token_and_the_rest_are_the_callers() {
+fn the_first_ten_refuse_a_presented_token_and_the_rest_are_the_callers() {
     let refused: Vec<Kind> = KINDS.into_iter().filter(|kind| kind.refused()).collect();
-    assert_eq!(refused, KINDS[..8]);
+    assert_eq!(refused, KINDS[..10]);
 }
 
 #[test]
@@ -34,7 +34,9 @@ fn each_kind_says_what_went_wrong_with_its_bounds() {
     assert!(Kind::BadPurpose.to_string().contains("1 to 64"));
     assert!(Kind::WeakKey.to_string().contains("32 bytes"));
     assert!(Kind::BadLasts.to_string().contains("34560000 seconds"));
-    assert!(Kind::BadSubject.to_string().contains("128 bytes"));
+    for kind in [Kind::BadSubject, Kind::BadIssuer, Kind::BadAudience] {
+        assert!(kind.to_string().contains("128 bytes"), "{kind}");
+    }
 }
 
 #[test]

@@ -1,6 +1,7 @@
 use lunarlight_testkit::FakeRandom;
 
 use super::*;
+use crate::MOST_SUBJECT_BYTES;
 use crate::testing::{key, shared};
 
 /// The codes the tests mint, under the tests' key.

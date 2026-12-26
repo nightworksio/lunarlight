@@ -1,43 +1,37 @@
-//! A token's parts, written and read one way.
+//! What a token is written as, and what of one is read.
 //!
-//! Every part is URL-safe ASCII, so a token goes into an address as it is,
-//! and every part has one spelling, so a token has one hash: a number has
-//! no leading zero, and a base64url part has no padding and no bit set
-//! past its last byte.
+//! A token is a JWT (RFC 7519), signed in the compact form of `crypto`'s
+//! JWS, which reads and writes it. What is here is what its header and its
+//! claims say, held to RFC 8725: the type that names its purpose, the times
+//! and the bounds of each.
 
 use std::time::Duration;
 
-use lunarlight_crypto::{decode_base64url, encode_base64url};
+use serde_json::{Map, Value};
 
 use crate::error::Kind;
 
-/// The first part of a token of this form: [`VERSION_PREFIX`] and the version.
-pub const VERSION: &str = "llt1";
+/// What a token's `typ` ends in, after its purpose: `invite+jwt`. Each
+/// purpose has a type of its own (RFC 8725, section 3.11), so a token of one
+/// passes for none of another, nor for any other JWT the same key signs.
+pub const TYPE_SUFFIX: &str = "+jwt";
 
-/// What the first part of a token of any version starts with, before the
-/// version's digits: letters no word starts with, so a secret scanner that
-/// meets them knows a token is there.
-pub const VERSION_PREFIX: &str = "llt";
-
-/// What a token's signature is made over before the token up to its last
-/// `.`: a signature made with the same key for another protocol does not
-/// pass for a token's.
-pub const LABEL: &[u8] = b"lunarlight-token\n";
-
-/// The most bytes a token is read from. The longest a token of this form
-/// can be is 440, with an Ed25519 signature and the longest subject.
-pub const MOST_TOKEN_BYTES: usize = 512;
+/// The most bytes a token is read from, asked before anything of it is
+/// decoded. The longest a token written here can be is 3507, with every text
+/// it carries as long as it may be and escaped to six times that.
+pub const MOST_TOKEN_BYTES: usize = 4096;
 
 /// The most bytes of a key id or a purpose.
 pub const MOST_NAME_BYTES: usize = 64;
 
-/// The most bytes of a subject. It travels in an address, so it is kept
-/// small: an id, not a record.
+/// The most bytes of a subject, and of an issuer, an audience and a token's
+/// own id. Each travels in an address, so it is kept small: an id, not a
+/// record.
 pub const MOST_SUBJECT_BYTES: usize = 128;
 
-/// The random bytes of a token's nonce: 128 bits, so no two tokens are
-/// alike and the hash kept of one cannot be guessed back.
-pub const NONCE_BYTES: usize = 16;
+/// The random bytes of a token's id, its `jti`: 128 bits, so no two tokens
+/// are alike and the hash kept of one cannot be guessed back.
+pub const JTI_BYTES: usize = 16;
 
 /// The bytes of an HMAC-SHA-256 signature.
 pub const HMAC_BYTES: usize = 32;
@@ -54,116 +48,74 @@ pub const MOST_LIFE: Duration = Duration::from_secs(MOST_LIFE_SECONDS.unsigned_a
 /// every sum of it and a leeway stays within a 64-bit integer.
 pub const MOST_SECOND: i64 = 99_999_999_999;
 
-/// The digits of [`MOST_SECOND`].
-const MOST_DIGITS: usize = 11;
-
 /// [`MOST_LIFE`] in seconds, as the times are written: 400 days of 86 400.
 const MOST_LIFE_SECONDS: i64 = 34_560_000;
 
-/// The parts of a token that was read, before anything it says is
-/// believed.
+/// What a token claims, read once its signature holds.
 #[derive(Debug, Clone, PartialEq, Eq)]
-pub(crate) struct Parts<'a> {
-    /// The id of the key it is signed under.
-    pub(crate) key_id: &'a str,
-    /// What it is for.
-    pub(crate) purpose: &'a str,
-    /// When it was issued, in seconds since 1970.
-    pub(crate) issued: i64,
-    /// When it expires, in seconds since 1970.
-    pub(crate) expires: i64,
-    /// The caller's subject, where it has one.
+pub(crate) struct Said {
+    /// Who issued it, its `iss`, where it says.
+    pub(crate) issuer: Option<String>,
+    /// The caller's subject, its `sub`, where it has one.
     pub(crate) subject: Option<String>,
-    /// The token up to its last `.`, which the signature is made over
-    /// after [`LABEL`].
-    pub(crate) signed: &'a str,
-    /// The signature's bytes.
-    pub(crate) signature: Vec<u8>,
+    /// Whom it is for, its `aud`, where it says.
+    audiences: Option<Vec<String>>,
+    /// When it was issued, its `iat`, in seconds since 1970.
+    pub(crate) issued: i64,
+    /// When it expires, its `exp`, in seconds since 1970.
+    pub(crate) expires: i64,
+    /// From when it is valid: when it was issued, or its `nbf` where that
+    /// is later.
+    pub(crate) begins: i64,
 }
 
-/// The parts of `token`.
+impl Said {
+    /// Whether it is for `audience`, or for nobody by name where the reader
+    /// names none. A token that says whom it is for is for nobody else
+    /// (RFC 7519, section 4.1.3), so a reader that does not say who it is
+    /// takes none that does.
+    pub(crate) fn is_for(&self, audience: Option<&str>) -> bool {
+        match (&self.audiences, audience) {
+            (None, None) => true,
+            (Some(named), Some(audience)) => named.iter().any(|one| one == audience),
+            _ => false,
+        }
+    }
+}
+
+/// What `claims` say of a token.
+///
+/// A claim that is not known here is passed over, as RFC 7519 has it
+/// (section 4).
 ///
 /// # Errors
 ///
-/// [`Kind::UnknownVersion`] where its first part is [`VERSION_PREFIX`] and digits
-/// other than [`VERSION`]'s, and [`Kind::Malformed`] where it is no token of this
-/// form.
-pub(crate) fn read(token: &str) -> Result<Parts<'_>, Kind> {
-    if token.len() > MOST_TOKEN_BYTES {
-        return Err(Kind::Malformed);
-    }
-    let mut parts = token.split('.');
-    let version = parts.next().unwrap_or_default();
-    if version != VERSION {
-        return Err(if versioned(version) {
-            Kind::UnknownVersion
-        } else {
-            Kind::Malformed
-        });
-    }
-    let parts: Vec<&str> = parts.collect();
-    let Ok([key_id, purpose, issued, expires, nonce, subject, signature]) =
-        <[&str; 7]>::try_from(parts)
-    else {
-        return Err(Kind::Malformed);
-    };
-    let (signed, _) = token.rsplit_once('.').ok_or(Kind::Malformed)?;
-    if !name(key_id) || !name(purpose) {
-        return Err(Kind::Malformed);
-    }
-    let issued = second(issued).ok_or(Kind::Malformed)?;
-    let expires = second(expires).ok_or(Kind::Malformed)?;
+/// [`Kind::Malformed`] where they are not those of a token: with no `iat`,
+/// `exp` or `jti`, with a life of less than a second or more than
+/// [`MOST_LIFE`], or with a claim that is not of its kind or not within its
+/// bounds.
+pub(crate) fn said(claims: &Map<String, Value>) -> Result<Said, Kind> {
+    let issued = second(claims, "iat")?.ok_or(Kind::Malformed)?;
+    let expires = second(claims, "exp")?.ok_or(Kind::Malformed)?;
     // Both are at most eleven digits, so the difference is far within an
     // `i64`.
-    let lasts = expires.saturating_sub(issued);
-    if !(1..=MOST_LIFE_SECONDS).contains(&lasts) {
+    if !(1..=MOST_LIFE_SECONDS).contains(&expires.saturating_sub(issued)) {
         return Err(Kind::Malformed);
     }
-    if decode_base64url(nonce).is_none_or(|nonce| nonce.len() != NONCE_BYTES) {
-        return Err(Kind::Malformed);
-    }
-    let subject = if subject.is_empty() {
-        None
-    } else {
-        let bytes = decode_base64url(subject)
-            .filter(|bytes| !bytes.is_empty() && bytes.len() <= MOST_SUBJECT_BYTES)
-            .ok_or(Kind::Malformed)?;
-        Some(String::from_utf8(bytes).map_err(|_| Kind::Malformed)?)
-    };
-    let signature = decode_base64url(signature)
-        .filter(|signature| !signature.is_empty())
-        .ok_or(Kind::Malformed)?;
-    Ok(Parts {
-        key_id,
-        purpose,
+    text(claims, "jti")?.ok_or(Kind::Malformed)?;
+    Ok(Said {
+        issuer: text(claims, "iss")?,
+        subject: text(claims, "sub")?,
+        audiences: audiences(claims)?,
         issued,
         expires,
-        subject,
-        signed,
-        signature,
+        begins: second(claims, "nbf")?.map_or(issued, |begins| begins.max(issued)),
     })
 }
 
-/// The token's parts up to its signature, joined as a token writes them:
-/// what is signed after [`LABEL`], and what the signature follows.
-pub(crate) fn unsigned(
-    key_id: &str,
-    purpose: &str,
-    issued: i64,
-    expires: i64,
-    nonce: &[u8],
-    subject: Option<&str>,
-) -> String {
-    let subject = subject.map_or_else(String::new, |subject| encode_base64url(subject.as_bytes()));
-    format!(
-        "{VERSION}.{key_id}.{purpose}.{issued}.{expires}.{}.{subject}",
-        encode_base64url(nonce)
-    )
-}
-
-/// What a token's signature is made over: [`LABEL`], then `unsigned`.
-pub(crate) fn signed(unsigned: &str) -> Vec<u8> {
-    [LABEL, unsigned.as_bytes()].concat()
+/// The `typ` of a token for `purpose`.
+pub(crate) fn typ(purpose: &str) -> String {
+    format!("{purpose}{TYPE_SUFFIX}")
 }
 
 /// Whether `text` is 1 to [`MOST_NAME_BYTES`] of the ASCII letters, digits,
@@ -176,23 +128,53 @@ pub(crate) fn name(text: &str) -> bool {
             .all(|byte| byte.is_ascii_alphanumeric() || byte == b'-' || byte == b'_')
 }
 
-/// Whether `text` is [`VERSION_PREFIX`] and digits, as the first part of a token
-/// of any version is written.
-fn versioned(text: &str) -> bool {
-    text.strip_prefix(VERSION_PREFIX).is_some_and(|digits| {
-        !digits.is_empty() && digits.bytes().all(|byte| byte.is_ascii_digit())
-    })
+/// Whether `text` is 1 to [`MOST_SUBJECT_BYTES`] bytes, as each text a token
+/// claims is.
+pub(crate) fn carried(text: &str) -> bool {
+    (1..=MOST_SUBJECT_BYTES).contains(&text.len())
 }
 
-/// The second `text` writes in decimal, with no sign and no leading zero,
-/// where it is at most [`MOST_SECOND`].
-fn second(text: &str) -> Option<i64> {
-    let digits = !text.is_empty()
-        && text.len() <= MOST_DIGITS
-        && text.bytes().all(|byte| byte.is_ascii_digit())
-        && (text == "0" || !text.starts_with('0'));
-    // Eleven digits are within an `i64`, so the parse cannot fail here.
-    digits.then(|| text.parse().ok()).flatten()
+/// The claim `name`, where it is there, as a text a token carries.
+fn text(claims: &Map<String, Value>, name: &str) -> Result<Option<String>, Kind> {
+    claims.get(name).map(written).transpose()
+}
+
+/// Whom `claims` say the token is for, where they say: one, or a list.
+fn audiences(claims: &Map<String, Value>) -> Result<Option<Vec<String>>, Kind> {
+    match claims.get("aud") {
+        Some(Value::Array(listed)) => {
+            let named: Result<Vec<String>, Kind> = listed.iter().map(written).collect();
+            named.map(Some)
+        }
+        Some(one) => written(one).map(|one| Some(vec![one])),
+        None => Ok(None),
+    }
+}
+
+/// `value`, where it is a text a token carries.
+fn written(value: &Value) -> Result<String, Kind> {
+    value
+        .as_str()
+        .filter(|text| carried(text))
+        .map(str::to_owned)
+        .ok_or(Kind::Malformed)
+}
+
+/// The claim `name`, where it is there, as whole seconds since 1970, at most
+/// [`MOST_SECOND`]. A number is judged by its value and not by how it is
+/// written, as RFC 7519's `NumericDate` allows and every language reads one:
+/// `1.0` and `1e9` are whole.
+fn second(claims: &Map<String, Value>, name: &str) -> Result<Option<i64>, Kind> {
+    let Some(value) = claims.get(name) else {
+        return Ok(None);
+    };
+    // A whole number is displayed without a fraction, and those digits read
+    // as an integer; the digits of one with a fraction do not.
+    let second = value
+        .as_f64()
+        .and_then(|number| number.to_string().parse::<i64>().ok())
+        .filter(|second| (0..=MOST_SECOND).contains(second));
+    second.map(Some).ok_or(Kind::Malformed)
 }
 
 #[cfg(test)]
