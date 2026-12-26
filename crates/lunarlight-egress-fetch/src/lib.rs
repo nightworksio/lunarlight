@@ -6,6 +6,9 @@
 //! sent. It exists on `wasm32-unknown-unknown`, beside the JavaScript host that
 //! has `fetch`: anywhere else this crate is empty.
 //!
+//! A policy's deadline over a request and every redirect it follows is kept,
+//! on the host's `setTimeout`, and what is under way as it passes is aborted.
+//!
 //! # What cannot be kept here
 //!
 //! A Worker has no socket, only `fetch`, and `fetch` looks names up, trusts
@@ -33,6 +36,10 @@
 mod fetch;
 #[cfg(any(test, all(target_family = "wasm", target_os = "unknown")))]
 mod limits;
+#[cfg(all(target_family = "wasm", target_os = "unknown"))]
+mod timer;
 
 #[cfg(all(target_family = "wasm", target_os = "unknown"))]
 pub use fetch::{FetchHttp, client};
+#[cfg(all(target_family = "wasm", target_os = "unknown"))]
+pub use timer::FetchTimer;

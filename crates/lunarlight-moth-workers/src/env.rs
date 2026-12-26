@@ -5,8 +5,8 @@ use std::error::Error;
 use std::fmt;
 
 use js_sys::Function;
-use lunarlight_egress::{Egress, NoResolver, Policy, Unkept};
-use lunarlight_egress_fetch::FetchHttp;
+use lunarlight_egress::{Egress, NoResolver, Policy, Timed, Unkept};
+use lunarlight_egress_fetch::{FetchHttp, FetchTimer};
 use lunarlight_egress_workers::Workers;
 use lunarlight_files_r2::{R2Files, R2Objects};
 use lunarlight_moth_queue::QueueName;
@@ -153,7 +153,7 @@ impl Env {
 /// # Errors
 ///
 /// When the policy asks what `fetch` cannot keep, as [`Unkept`] says.
-pub fn http(policy: Policy) -> Result<Egress<FetchHttp, NoResolver>, Unkept> {
+pub fn http(policy: Policy) -> Result<Egress<FetchHttp, Timed<FetchTimer>>, Unkept> {
     lunarlight_egress_fetch::client(policy)
 }
 
