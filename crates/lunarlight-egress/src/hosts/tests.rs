@@ -262,3 +262,13 @@ fn a_host_listed_twice_is_held_once() {
     let hosts = list(&["api.example", "API.EXAMPLE."]);
     assert_eq!(hosts.iter().collect::<Vec<_>>(), ["api.example"]);
 }
+
+#[test]
+fn a_host_with_more_labels_than_its_list_takes_says_so() {
+    let refused = crate::OneLabel::new(["db", "api.example"]).unwrap_err();
+    assert_eq!(refused.kind(), "not_a_host");
+    assert_eq!(
+        refused.to_string(),
+        "host number 2 on the list: the host is not a name of one label, at byte 3"
+    );
+}

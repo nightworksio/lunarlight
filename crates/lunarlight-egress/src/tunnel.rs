@@ -478,6 +478,7 @@ impl Refused {
             | Self::Inward(
                 Inward::Internal(_)
                 | Inward::SpecialUse(_)
+                | Inward::OneLabel
                 | Inward::Unlisted(_)
                 | Inward::Cleartext
                 | Inward::Own(_),

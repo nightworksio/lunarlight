@@ -28,7 +28,7 @@ use lunarlight_socket::{
 };
 
 use super::Egress;
-use crate::outward::{self, Inward};
+use crate::outward::{self, Inward, Names};
 use crate::policy::{Outward, Policy, SpecialUse};
 use crate::resolver::Resolver;
 
@@ -52,21 +52,23 @@ impl<C, R: Resolver> Egress<C, R> {
         }
         let held = dial.addresses.take();
         let host = dial.host();
+        let names = self.policy.names();
         dial.addresses = match self.policy.outward {
             // Where names go unchecked the host is judged as it is written,
             // and a dial held to addresses is judged by them.
             Outward::NamesUnchecked if held.is_none() => {
-                outward::as_written(host)?;
+                outward::as_written(host, names.one_label)?;
                 None
             }
             Outward::NamesUnchecked => {
-                let special = SpecialUse::Refused;
-                Some(outward::held_to(&self.resolver, host, held, special).await?)
+                let special_use = SpecialUse::Refused;
+                let names = Names {
+                    special_use,
+                    ..names
+                };
+                Some(outward::held_to(&self.resolver, host, held, names).await?)
             }
-            Outward::Only => {
-                let special = self.policy.special_use;
-                Some(outward::held_to(&self.resolver, host, held, special).await?)
-            }
+            Outward::Only => Some(outward::held_to(&self.resolver, host, held, names).await?),
             Outward::InternalAllowed => held,
         };
         // Wherever else it may lead, it does not lead back here.

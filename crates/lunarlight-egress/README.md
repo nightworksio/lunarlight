@@ -65,9 +65,10 @@ What is here:
   rotated, or a `NotAPinList` with the `PinListFault` and the line
   that say why,
   `Identity`, the certificate a client shows,
-  `Hosts`, the only hosts it may lead to, and `SpecialUse`, whether a
+  `Hosts`, the only hosts it may lead to, `SpecialUse`, whether a
   special-use name such as `printer.local` is refused unasked, as it is
-  by default.
+  by default, and `OneLabel`, the hosts of one label, such as `db`, it may
+  lead to wherever they are, each other one being refused unasked.
 - `Policy::IDLE_PASSED` and `Policy::TOTAL_PASSED`, why an adapter
   says it gave a request up, the same in every one.
 - `Origins`, the other origins one request may be redirected to, sent

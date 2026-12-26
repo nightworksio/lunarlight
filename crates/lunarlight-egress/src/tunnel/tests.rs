@@ -308,6 +308,7 @@ fn each_refusal_has_its_kind_and_status() {
             "unlisted",
             403,
         ),
+        (Refused::Inward(Inward::OneLabel), "one_label", 403),
         (Refused::Inward(Inward::Cleartext), "cleartext", 403),
         (Refused::Inward(Inward::Own(address)), "own", 403),
         (Refused::Unreached, "unreached", 502),

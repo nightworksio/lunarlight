@@ -80,6 +80,8 @@ What a `Policy` holds:
   to;
 - `Hosts`, the only hosts a request may lead to, and the host's own
   addresses, which nothing may lead back to;
+- `OneLabel`, the hosts of one label, such as `db`, a request may lead to
+  though they are on your own network: every other one is refused;
 - `Roots`, `Pin`s and the client's `Identity`;
 - a `Proxy`, which is told who asks only where you allow it.
 
