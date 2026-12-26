@@ -7,11 +7,13 @@ use http::header::CONTENT_SECURITY_POLICY;
 use http::{HeaderValue, StatusCode};
 use lunarlight_clock::Clock;
 use lunarlight_files::{
-    Below, DynStaged, Files, FilesError, GrantError, Granted, Grants, Kept, Receiving, StagedFiles,
+    Below, DynOpened, DynStaged, FilesError, GrantError, Granted, Grants, Kept, OpenedFiles,
+    Receiving, StagedFiles,
 };
 use lunarlight_http::CacheControl;
 use lunarlight_moth::{
-    Answer, Answered, App, BodyStream, File, FileAsked, Hold, Logger, Refusal, RouteError,
+    Answer, AnswerStream, Answered, App, BodyFault, BodyStream, File, FileAsked, Hold, Logger,
+    PieceWriter, Refusal, RouteError, Written,
 };
 
 use crate::FileRefused;
@@ -21,9 +23,6 @@ use crate::asked::{Asked, DEPTH, template};
 /// runs nothing, and is of no origin.
 const POLICY: HeaderValue = HeaderValue::from_static("default-src 'none'; sandbox");
 
-/// The most bytes of a file that are read, unless the application says.
-const MOST_READ: u64 = 64 << 20;
-
 /// What the application says a file is, by its path.
 type Media = Box<dyn Fn(&Below) -> Option<&'static str> + Send + Sync>;
 
@@ -32,7 +31,6 @@ pub struct Served<F, T> {
     files: F,
     grants: Grants<T>,
     kept: Kept,
-    most: u64,
     media: Option<Media>,
 }
 
@@ -42,7 +40,6 @@ impl<F, T> fmt::Debug for Served<F, T> {
         f.debug_struct("Served")
             .field("grants", &self.grants)
             .field("kept", &self.kept)
-            .field("most", &self.most)
             .finish_non_exhaustive()
     }
 }
@@ -56,7 +53,6 @@ impl<F, T> Served<F, T> {
             files,
             grants,
             kept: Kept::PRIVATE,
-            most: MOST_READ,
             media: None,
         }
     }
@@ -67,14 +63,6 @@ impl<F, T> Served<F, T> {
     #[must_use]
     pub const fn kept(mut self, kept: Kept) -> Self {
         self.kept = kept;
-        self
-    }
-
-    /// The same, reading at most `most` bytes of a file, 64 MiB unless this
-    /// says: each is held in memory while it is sent.
-    #[must_use]
-    pub const fn most_read(mut self, most: u64) -> Self {
-        self.most = most;
         self
     }
 
@@ -96,7 +84,7 @@ impl<F, T> Served<F, T> {
 }
 
 /// A file as it is served.
-struct Sent(File);
+struct Sent(File<Written>);
 
 impl Answer for Sent {
     fn answer(self) -> Answered {
@@ -111,7 +99,33 @@ fn failed(error: &FilesError, logger: &Logger) -> Refusal {
     FileRefused::from(error).into()
 }
 
-impl<F: Files + StagedFiles, T: Clock> Served<F, T> {
+/// Writes the bytes of `opened` from `first` on to `writer`, as many as it
+/// takes, a piece read while the one before it waits for the client.
+///
+/// Every piece is of the version whose head was sent. Where the file is another
+/// by then the answer breaks off, and its client asks for the rest again, by
+/// the tag it holds.
+async fn written(
+    mut opened: Box<dyn DynOpened>,
+    mut first: u64,
+    mut writer: PieceWriter,
+    logger: Logger,
+) -> Result<(), BodyFault> {
+    while let Some(left @ 1..) = writer.left() {
+        let piece = opened.read_boxed(first, left).await.map_err(|error| {
+            logger.error(&format!("a file could not be read on: {error}"));
+            BodyFault::Broken
+        })?;
+        if piece.is_empty() {
+            break;
+        }
+        first = first.saturating_add(u64::try_from(piece.len()).unwrap_or(u64::MAX));
+        writer.send(piece).await?;
+    }
+    writer.end()
+}
+
+impl<F: OpenedFiles + StagedFiles, T: Clock> Served<F, T> {
     /// What the grant of `asked` lets it do to the file it names.
     fn granted(&self, asked: &Asked) -> Result<Granted, FileRefused> {
         let grant = asked.grant.as_deref().unwrap_or_default();
@@ -120,16 +134,30 @@ impl<F: Files + StagedFiles, T: Clock> Served<F, T> {
     }
 
     /// The file `asked` names, whole or the range `part` asks of it.
-    async fn read(&self, asked: &Asked, part: FileAsked, logger: &Logger) -> Result<Sent, Refusal> {
+    async fn read(
+        &self,
+        asked: &Asked,
+        part: FileAsked,
+        answer: AnswerStream,
+        logger: &Logger,
+    ) -> Result<Sent, Refusal> {
         self.granted(asked)?;
-        let held = self.files.read(&asked.path, self.most).await;
-        let held = held.map_err(|error| failed(&error, logger))?;
-        let mut file = File::new(held.ok_or(Refusal::NotFound)?);
+        let opened = self.files.open(&asked.path).await;
+        let opened = opened.map_err(|error| failed(&error, logger))?;
+        let opened = opened.ok_or(Refusal::NotFound)?;
+        let version = opened.version_erased();
+        let own = logger.clone();
+        let file = File::written(answer, version.length, move |first, writer| {
+            written(opened, first, writer, own)
+        });
+        // Its tag alone tells its version. The second it was last changed at
+        // may be two versions', and a client would join them by an `If-Range`
+        // of it.
+        let mut file = file.etag(&version.tag)?;
         if let Some(media) = self.media.as_ref().and_then(|media| media(&asked.path)) {
-            file = file.media(media).map_err(|_| Refusal::Unwritten)?;
+            file = file.media(media)?;
         }
-        let file = file.attachment(asked.path.name());
-        let file = file.map_err(|_| Refusal::Unwritten)?;
+        let file = file.attachment(asked.path.name())?;
         Ok(Sent(file.kept(CacheControl::unkept()).asked(part)))
     }
 
@@ -202,14 +230,14 @@ pub trait AppFiles: Sized {
     /// As [`App::route`] says.
     fn serve_files<F, T>(self, prefix: &str, served: Served<F, T>) -> Result<Self, RouteError>
     where
-        F: Files + StagedFiles + Send + 'static,
+        F: OpenedFiles + StagedFiles + Send + 'static,
         T: Clock + Send + 'static;
 }
 
 impl<C: Send + Sync + 'static, K: Hold> AppFiles for App<C, K> {
     fn serve_files<F, T>(self, prefix: &str, served: Served<F, T>) -> Result<Self, RouteError>
     where
-        F: Files + StagedFiles + Send + 'static,
+        F: OpenedFiles + StagedFiles + Send + 'static,
         T: Clock + Send + 'static,
     {
         let served = Arc::new(served);
@@ -217,10 +245,11 @@ impl<C: Send + Sync + 'static, K: Hold> AppFiles for App<C, K> {
         for depth in 1..=DEPTH {
             let template = template(prefix, depth);
             let reading = Arc::clone(&served);
-            let read = move |asked: Asked, part: FileAsked, logger: Logger| {
-                let served = Arc::clone(&reading);
-                async move { served.read(&asked, part, &logger).await }
-            };
+            let read =
+                move |asked: Asked, part: FileAsked, answer: AnswerStream, logger: Logger| {
+                    let served = Arc::clone(&reading);
+                    async move { served.read(&asked, part, answer, &logger).await }
+                };
             let writing = Arc::clone(&served);
             let write = move |asked: Asked, body: BodyStream, logger: Logger| {
                 let served = Arc::clone(&writing);

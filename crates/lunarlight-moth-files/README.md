@@ -26,14 +26,16 @@ there.
 - **The head first.** The grant, the `Content-Type` and the
   `Content-Length` are checked before a byte of the body is read.
 - **A piece at a time.** The body is a
-  `BodyStream`, held to the size of the grant, and each piece is written as it comes to a file beside its
-  place (`StagedFiles`). None is held whole in memory.
+  `BodyStream`, held to the size of the
+  grant, and each piece is written as it comes to a file beside its place
+  (`StagedFiles`). None is held whole in memory.
 - **Whole or not at all.** The file lands once all of it came and its
   SHA-256 is the grant's, where the grant names one. Else it is abandoned.
 
 A crash leaves a file half written that nobody sees. Sweep them from a
 scheduled job with `StagedFiles::sweep`, by an age past the time of
-`Limits::reading`.
+`Limits::reading`, once the files were
+told which of them are the application's.
 
 ## A file is read
 
@@ -49,8 +51,18 @@ application's origin:
 | `Content-Security-Policy: default-src 'none'; sandbox` | shown all the same, it runs no script and has no origin |
 | `Cache-Control: private, no-store` | who holds the link reads it, and no cache for them |
 
-A file is read whole, at most `Served::most_read` bytes, and a `Range` is
-answered.
+It is read a piece at a time (`OpenedFiles`) as its client takes it, so none
+is held whole, and it is held to the application's
+`Limits::writing`: a longer one is
+refused before its head is sent, and is read a part at a time.
+
+Its version is its `ETag`, and no `Last-Modified`: two versions may be of
+one second. A `Range` is answered, and the conditions of a request are
+weighed, `If-Range` among them, so a client whose download broke off asks for
+the rest of the same version by its tag, or is sent the new one whole.
+
+A file that is changed as it is sent breaks its answer off: every byte sent
+is of the version whose tag was, and none of two are joined.
 
 ## A name is a stranger's
 
@@ -70,6 +82,7 @@ in `Content-Disposition` is one segment, escaped as RFC 6266 has it.
 | of other bytes than the grant's checksum | `400`, `file_checksum` |
 | for a file that is not there | `404`, `not_found` |
 | whose file the platform refused | `500`, `file_failed` |
+| for a file, or a part, longer than the application's answers may be | `500`, `file` |
 
 Which of the reasons for a `403` it was is in the log alone. With the
 `problem` feature, on by default as Moth's core has it, a `FileRefused`

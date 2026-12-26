@@ -2,10 +2,10 @@ use std::sync::Mutex;
 
 use http::{Method, Request};
 use lunarlight_crypto::SharedKey;
-use lunarlight_files::{FilesErrorKind, Lifetime, Upload};
-use lunarlight_moth::{Limits, Line, Response, StreamBounds, TestHost};
+use lunarlight_files::{Files, FilesErrorKind, Lifetime, ObjectFiles, Upload};
+use lunarlight_moth::{Connection, Limits, Line, Response, Runs, StreamBounds, TestHost};
 use lunarlight_secret::Secret;
-use lunarlight_testkit::{FakeClock, FakeFiles, answered};
+use lunarlight_testkit::{FakeClock, FakeFiles, FakeObjects, FakeTimer, answered};
 
 use super::*;
 
@@ -13,6 +13,15 @@ use super::*;
 fn grants(clock: &FakeClock) -> Grants<FakeClock> {
     let key = SharedKey::new(Secret::new(vec![7; 32])).unwrap();
     Grants::new(key, "files", clock.clone()).unwrap()
+}
+
+/// The grant of `granted` for the file at `path`, for a minute from now by
+/// `clock`.
+fn grant(clock: &FakeClock, granted: &Granted, path: &str) -> String {
+    let path = Below::new(path).unwrap();
+    let minute = Lifetime::new(std::time::Duration::from_secs(60)).unwrap();
+    let (grant, _) = grants(clock).grant(granted, &path, minute).unwrap();
+    grant.expose().clone()
 }
 
 /// An application that serves `files`, what signs its links, and what it
@@ -49,10 +58,7 @@ impl Bench {
 
     /// The grant of `granted` for the file at `path`, for a minute.
     fn grant(&self, granted: &Granted, path: &str) -> String {
-        let path = Below::new(path).unwrap();
-        let minute = Lifetime::new(std::time::Duration::from_secs(60)).unwrap();
-        let (grant, _) = grants(&self.clock).grant(granted, &path, minute).unwrap();
-        grant.expose().clone()
+        grant(&self.clock, granted, path)
     }
 
     /// The answer to a request of `method` for `path` with `grant`, its body
@@ -78,6 +84,20 @@ impl Bench {
     fn get(&self, path: &str) -> Response {
         let grant = self.grant(&Granted::Read, path);
         self.asked(Method::GET, path, &grant, b"")
+    }
+
+    /// The answer to a `GET` of `a.txt` under a grant to read it, with
+    /// `headers`.
+    fn get_with(&self, headers: &[(&str, &str)]) -> Response {
+        let grant = self.grant(&Granted::Read, "a.txt");
+        let request = Request::get(format!("/files/a.txt?grant={grant}"));
+        let request = headers
+            .iter()
+            .fold(request, |request, (name, value)| {
+                request.header(*name, *value)
+            })
+            .header("host", "localhost");
+        answered(self.host.answer(request.body(Vec::new()).unwrap())).unwrap()
     }
 
     /// Whether a line of its log holds `text`.
@@ -239,12 +259,11 @@ fn a_file_is_kept_read_and_typed_as_the_application_says() {
             let (_, kind) = path.name().rsplit_once('.')?;
             (kind == "png").then_some("image/png")
         };
-        served.kept(Kept::SHARED).most_read(3).media(png)
+        served.kept(Kept::SHARED).media(png)
     });
     assert_eq!(bench.put(text(9), b"abcd").status(), StatusCode::NO_CONTENT);
     let at = Below::new("a.txt").unwrap();
     assert_eq!(bench.files.kept(&at), Some(Kept::SHARED));
-    assert_eq!(refused(&bench.get("a.txt")), kind(500, "file_failed"));
     for name in ["in/a.png", "in/a.gif"] {
         let at = Below::new(name).unwrap();
         let wrote = bench.files.write(&at, b"png".to_vec(), Kept::PRIVATE);
@@ -268,15 +287,67 @@ fn a_file_is_kept_read_and_typed_as_the_application_says() {
 fn a_part_of_a_file_is_read_by_its_range() {
     let bench = Bench::new();
     bench.put(text(9), b"abcd");
-    let grant = bench.grant(&Granted::Read, "a.txt");
-    let request = Request::get(format!("/files/a.txt?grant={grant}"))
-        .header("host", "localhost")
-        .header("range", "bytes=1-2")
-        .body(Vec::new())
-        .unwrap();
-    let part = answered(bench.host.answer(request)).unwrap();
+    let part = bench.get_with(&[("range", "bytes=1-2")]);
     assert_eq!(part.status(), StatusCode::PARTIAL_CONTENT);
     assert_eq!(part.body(), b"bc");
+}
+
+#[test]
+fn a_download_that_broke_off_is_gone_on_with_where_the_file_is_still_the_same() {
+    let bench = Bench::new();
+    bench.put(text(9), b"abcd");
+    let whole = bench.get("a.txt");
+    let tag = whole.headers()["etag"].to_str().unwrap().to_owned();
+    assert!(!whole.headers().contains_key("last-modified"));
+    let rest = |held: &str| {
+        let answer = bench.get_with(&[("range", "bytes=2-"), ("if-range", held)]);
+        (answer.status().as_u16(), answer.into_body())
+    };
+    assert_eq!(rest(&tag), (206, b"cd".to_vec()));
+    // The second the file was changed at names no version of it.
+    let second = "Thu, 01 Jan 1970 00:00:01 GMT";
+    assert_eq!(rest(second), (200, b"abcd".to_vec()));
+    let held = bench.get_with(&[("if-none-match", &tag)]);
+    assert_eq!((held.status().as_u16(), held.body().len()), (304, 0));
+    bench.put(text(9), b"ABCD");
+    assert_eq!(rest(&tag), (200, b"ABCD".to_vec()));
+    let other = bench.get_with(&[("if-match", &tag)]);
+    assert_eq!(other.status(), StatusCode::PRECONDITION_FAILED);
+}
+
+#[test]
+fn a_file_changed_as_it_is_sent_breaks_its_answer_off() {
+    let (objects, clock) = (
+        Arc::new(FakeObjects::new().parting(2)),
+        FakeClock::default(),
+    );
+    objects.hold("a.txt", *b"abcdef");
+    let lines = Arc::new(Mutex::new(Vec::new()));
+    let kept = Arc::clone(&lines);
+    let files = ObjectFiles::new(Arc::clone(&objects));
+    let app = App::new(())
+        .log(move |line: &Line| kept.lock().unwrap().push(line.to_string()))
+        .serve_files("/files", Served::new(files, grants(&clock)))
+        .unwrap();
+    let app = answered(app.start(Runs::nothing().streams()));
+    let app = app.unwrap().unwrap();
+    let grant = grant(&clock, &Granted::Read, "a.txt");
+    let request = Request::get(format!("/files/a.txt?grant={grant}")).header("host", "localhost");
+    let mut head = answered(app.answer(request.body(Vec::new()).unwrap())).unwrap();
+    assert_eq!(head.headers()["content-length"], "6");
+    let Some(Connection::Body(pieces)) = Connection::taken(&mut head) else {
+        panic!("a file is sent as it is read");
+    };
+    let mut writing = pieces.writing(FakeTimer::default());
+    let mut next = || answered(writing.piece()).unwrap();
+    assert_eq!(next(), Some(Ok(b"ab".to_vec())));
+    objects.hold("a.txt", *b"ABCDEF");
+    // One piece was read before the file was changed, and is the old one's.
+    assert_eq!(next(), Some(Ok(b"cd".to_vec())));
+    assert_eq!(next(), Some(Err(BodyFault::Broken)));
+    assert_eq!(next(), None);
+    let said = lines.lock().unwrap().concat();
+    assert!(said.contains("could not be read on"), "{said}");
 }
 
 #[test]
@@ -296,4 +367,33 @@ fn an_upload_past_what_the_application_reads_is_refused_whatever_its_grant_takes
     };
     assert_eq!(refused(&bench.put(text(9), b"abc")), kind(413, "too_large"));
     assert_eq!(bench.files.paths(), Vec::<String>::new());
+}
+
+#[test]
+fn a_file_longer_than_an_answer_may_be_is_read_a_part_at_a_time() {
+    let (files, clock) = (FakeFiles::new(), FakeClock::default());
+    let bounds = StreamBounds::new(3, std::time::Duration::from_secs(1));
+    let app = App::new(())
+        .limits(Limits::new().writing(bounds))
+        .serve_files("/files", Served::new(files.clone(), grants(&clock)))
+        .unwrap();
+    let bench = Bench {
+        files,
+        clock,
+        host: answered(TestHost::start(app)).unwrap().unwrap(),
+        lines: Arc::default(),
+    };
+    bench.put(text(9), b"abcd");
+    assert_eq!(refused(&bench.get("a.txt")), kind(500, "file"));
+    let part = bench.get_with(&[("range", "bytes=0-2")]);
+    assert_eq!(part.body(), b"abc");
+    assert_eq!(part.headers()["content-range"], "bytes 0-2/4");
+}
+
+#[test]
+fn a_file_of_nothing_is_served() {
+    let bench = Bench::new();
+    bench.put(text(9), b"");
+    let empty = bench.get("a.txt");
+    assert_eq!((empty.status().as_u16(), empty.body().len()), (200, 0));
 }

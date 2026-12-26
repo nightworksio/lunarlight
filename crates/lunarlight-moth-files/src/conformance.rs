@@ -6,7 +6,7 @@ use std::error::Error;
 
 use lunarlight_clock::{Clock, Timestamp};
 use lunarlight_crypto::SharedKey;
-use lunarlight_files::{FEWEST_KEY_BYTES, Files, Grants, StagedFiles};
+use lunarlight_files::{FEWEST_KEY_BYTES, Grants, OpenedFiles, StagedFiles};
 use lunarlight_moth::{App, Hold};
 use lunarlight_secret::Secret;
 
@@ -42,7 +42,7 @@ pub fn serving<C, K, F>(app: App<C, K>, files: F) -> Result<App<C, K>, Box<dyn E
 where
     C: Send + Sync + 'static,
     K: Hold,
-    F: Files + StagedFiles + Send + 'static,
+    F: OpenedFiles + StagedFiles + Send + 'static,
 {
     let key = SharedKey::new(Secret::new(vec![KEY; FEWEST_KEY_BYTES]))?;
     let grants = Grants::new(key, ROUTE, Stopped)?;
