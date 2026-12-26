@@ -122,6 +122,11 @@ impl Explain for S3Error {
                 "The object is there, and nothing was changed.",
                 "Check that the endpoint is S3's or one that speaks its API whole: it leaves out Last-Modified.",
             ),
+            S3Kind::Listing => (
+                "S3 answered a listing of keys that is not one, or not whole.",
+                "No key was read from it, and nothing was changed.",
+                "Check that the endpoint is S3's or one that speaks its API whole: it answers ListObjectsV2 with a ListBucketResult.",
+            ),
         };
         Problem::new(code, what, means, todo)
     }
@@ -250,6 +255,17 @@ mod tests {
         assert_eq!(
             undated.means(),
             "The object is there, and nothing was changed."
+        );
+        let unlisted = crate::s3::listed(&Response::new(200, Headers::new(), ""))
+            .unwrap_err()
+            .explain(AWS);
+        assert_eq!(
+            unlisted.what(),
+            "S3 answered a listing of keys that is not one, or not whole."
+        );
+        assert_eq!(
+            unlisted.means(),
+            "No key was read from it, and nothing was changed."
         );
     }
 
