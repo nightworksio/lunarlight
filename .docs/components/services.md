@@ -148,7 +148,7 @@ let asked = BearerChallenge::new().resource(&api);
 assert_eq!(asked.status(), 401);
 ```
 
-Moth's [sign-in](../moth/auth.md) is built on it. See the
+Moth's [sign-in](../moth/sign-in.md) is built on it. See the
 [crate README](../../crates/lunarlight-oauth/README.md),
 [the spec](../spec/l2-services.md) and [`vectors/oauth`](../../vectors/oauth).
 

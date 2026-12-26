@@ -216,9 +216,10 @@ changed; the `Notice` goes out through the `Outbox`.
 
 A session somebody else took is not to make such a change. A second
 factor's and an access key made in a session ask for a sign-in of minutes
-ago by themselves, and a password's for the password. A route that adds a
-passkey or changes an address asks for one with
-`Session::signed_in_within`.
+ago by themselves, and a password's for the password. So does a passkey
+added by `Passkeys::finish_adding`; `Passkeys::finish_sign_up` asks for
+none, and is for the account a sign-up makes. A route that changes an address
+asks for one with `Session::signed_in_within`.
 
 ## What is kept, and where
 

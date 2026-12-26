@@ -28,6 +28,7 @@ use crate::kept::Record;
 use crate::notice::Notice;
 use crate::outbox::Outbox;
 use crate::refused::SignInRefusal;
+use crate::session::{FRESH, Session};
 
 /// The cookie that names a passkey ceremony in the browser unless the
 /// application names another.
@@ -35,6 +36,10 @@ pub const PASSKEY_COOKIE: &str = "__Host-passkey";
 
 /// The member of a ceremony's record that holds the ceremony.
 const CEREMONY: &str = "ceremony";
+
+/// The member of a ceremony's record that holds whose account a passkey is
+/// added to: none for a sign-up's, and for a sign-in's.
+const SUBJECT: &str = "subject";
 
 /// The ports a passkey is registered through, as a handler holds them in its
 /// context: where a person is told of it and what sends that, the store, the
@@ -65,6 +70,7 @@ impl<A: ?Sized, K: ?Sized, V: ?Sized, C: ?Sized> fmt::Debug for PasskeyPorts<'_,
 pub struct Passkeys {
     party: RelyingParty,
     flow: Flow,
+    fresh: Duration,
 }
 
 impl Passkeys {
@@ -74,6 +80,7 @@ impl Passkeys {
         Self {
             party,
             flow: Flow::new(PASSKEY_COOKIE, "passkey"),
+            fresh: FRESH,
         }
     }
 
@@ -107,28 +114,73 @@ impl Passkeys {
         }
     }
 
+    /// A passkey added within `fresh` of the person's sign-in, in place of
+    /// [`FRESH`].
+    #[must_use]
+    pub const fn fresh(mut self, fresh: Duration) -> Self {
+        self.fresh = fresh;
+        self
+    }
+
     /// The relying party.
     #[must_use]
     pub const fn party(&self) -> &RelyingParty {
         &self.party
     }
 
-    /// A passkey's registration for `user` begun, at the time `clock`
-    /// reads: its challenge drawn from `random`, the ceremony kept in
-    /// `kv`, and the options the browser is handed, asking for a passkey
-    /// none of `excluded` is on the same authenticator as.
+    /// The registration of the first passkey of `user` begun, at the time
+    /// `clock` reads, for a person who signs up and whose account has no
+    /// other way in: its challenge drawn from `random`, the ceremony kept in
+    /// `kv`, and the options the browser is handed.
+    ///
+    /// An account that has a way in already is added one by
+    /// [`begin_adding`](Self::begin_adding), which asks who adds it.
     ///
     /// # Errors
     ///
-    /// [`SignInRefusal::Setting`] where the user or the list is not one
+    /// [`SignInRefusal::Setting`] where the user is not one
     /// `lunarlight-webauthn` takes, [`SignInRefusal::Unrandom`] where nothing
     /// could be drawn, and [`SignInRefusal::Store`] where the store did not
     /// answer.
-    pub async fn begin_registration<K, R, C>(
+    pub async fn begin_sign_up<K, R, C>(
         &self,
         kv: &K,
         random: &R,
         clock: &C,
+        user: &User<'_>,
+    ) -> Result<Asked, SignInRefusal>
+    where
+        K: Kv + ?Sized,
+        R: Random + ?Sized,
+        C: Clock + ?Sized,
+    {
+        self.registering(kv, random, clock, user, (&[], None)).await
+    }
+
+    /// The registration of one more passkey begun for `user`, the person
+    /// signed in to `session`, as [`begin_sign_up`](Self::begin_sign_up)
+    /// begins a first one: asking for a passkey none of `excluded`, the ones
+    /// they have, is on the same authenticator as.
+    ///
+    /// The ceremony is kept for the account `session` is of, and is finished in
+    /// a session of that account alone. `user` is that account as well, its
+    /// handle and its names read from what the application keeps of it and
+    /// never from the request: nothing here knows which handle is whose, and
+    /// the browser lists the passkey under the names it is given.
+    ///
+    /// It asks for the recent sign-in that [`finish_adding`](Self::finish_adding)
+    /// does, so that nobody makes a passkey only to have it refused.
+    ///
+    /// # Errors
+    ///
+    /// [`SignInRefusal::NotFresh`] where they signed in too long ago; and as
+    /// [`begin_sign_up`](Self::begin_sign_up) says, of the list too.
+    pub async fn begin_adding<K, R, C>(
+        &self,
+        kv: &K,
+        random: &R,
+        clock: &C,
+        session: &Session,
         user: &User<'_>,
         excluded: &[CredentialRecord],
     ) -> Result<Asked, SignInRefusal>
@@ -137,32 +189,36 @@ impl Passkeys {
         R: Random + ?Sized,
         C: Clock + ?Sized,
     {
-        let begun = self
-            .party
-            .begin_registration(random, clock.now(), user, excluded)
-            .map_err(|error| begun(error.reason()))?;
-        self.asked(kv, random, clock, begun.into_parts()).await
+        session.signed_in_within(clock, self.fresh)?;
+        let asked = (excluded, Some(session.subject()));
+        self.registering(kv, random, clock, user, asked).await
     }
 
     /// The browser's answer, `response` as its `toJSON()` writes it, to the
     /// registration its `headers` name: the passkey's record, for the
-    /// application to keep with the account of `subject`.
+    /// application to keep with the account of `subject`, which this sign-up
+    /// makes.
+    ///
+    /// Nobody is asked to have signed in, as nobody could have. A passkey for
+    /// an account that has any other way in is
+    /// [`finish_adding`](Self::finish_adding)'s: by this, whoever took a
+    /// session would keep the account by a passkey of theirs.
     ///
     /// [`Notice::Passkey`] is put in the outbox for the address the person is
-    /// reached at, as a passkey opens the account to whoever has it. A
-    /// person who is signed in adds one with a sign-in of just now, which
-    /// the application asks for with
-    /// [`Session::signed_in_within`](crate::Session::signed_in_within):
-    /// whoever took a session would keep the account by a passkey of theirs.
+    /// reached at, as a passkey opens the account to whoever has it. It is put
+    /// there before the application keeps the record, so a person may be told
+    /// of a passkey that then could not be kept, and is told of each one that
+    /// was.
     ///
     /// # Errors
     ///
     /// [`SignInRefusal::NoFlow`] and [`SignInRefusal::FlowExpired`] where the
-    /// browser names no ceremony that stands, answered already among them;
+    /// browser names no ceremony that stands, answered already and begun by
+    /// [`begin_adding`](Self::begin_adding) among them;
     /// [`SignInRefusal::Passkey`] where the answer does not hold, or names a
     /// ceremony that signs in; and [`SignInRefusal::Accounts`] and
     /// [`SignInRefusal::Store`] where either did not answer.
-    pub async fn finish_registration<A, K, V, C>(
+    pub async fn finish_sign_up<A, K, V, C>(
         &self,
         ports: &PasskeyPorts<'_, A, K, V, C>,
         headers: &HeaderMap,
@@ -175,21 +231,46 @@ impl Passkeys {
         V: Verifier + ?Sized,
         C: Clock + ?Sized,
     {
-        let told = reached(ports.contacts, subject).await?;
-        let ceremony = self.taken(ports.kv, ports.clock, headers).await?;
-        let response =
-            RegistrationResponse::from_json(response).map_err(|error| refused(&error))?;
-        let registered = self
-            .party
-            .register(ports.verifier, &ceremony, &response, ports.clock.now())
+        self.registered(ports, headers, (subject, None), response)
             .await
-            .map_err(|error| refused(&error))?;
-        let cleared = self.flow.cleared()?;
-        tell(ports.outbox, told, |address| Notice::Passkey { address });
-        Ok(PasskeyRegistered {
-            registered,
-            cleared,
-        })
+    }
+
+    /// The browser's answer to a registration, as
+    /// [`finish_sign_up`](Self::finish_sign_up) reads it, for the account of
+    /// the person signed in to `session`, who adds a passkey to it.
+    ///
+    /// They signed in within [`FRESH`], as whoever took a session is not to
+    /// keep the account by a passkey of theirs. The sign-in is asked for here
+    /// whatever began the ceremony, and one refused leaves the ceremony as
+    /// it was.
+    ///
+    /// The ceremony is one [`begin_adding`](Self::begin_adding) began for the
+    /// same account. So a passkey asked for in one account is added to no
+    /// other, where somebody else signed in to the browser meanwhile, and nor
+    /// is one of a sign-up's, whose user anybody names.
+    ///
+    /// # Errors
+    ///
+    /// [`SignInRefusal::NotFresh`] where they signed in too long ago;
+    /// [`SignInRefusal::NoFlow`] where the ceremony is of another account or of
+    /// a sign-up; and as [`finish_sign_up`](Self::finish_sign_up) says.
+    pub async fn finish_adding<A, K, V, C>(
+        &self,
+        ports: &PasskeyPorts<'_, A, K, V, C>,
+        headers: &HeaderMap,
+        session: &Session,
+        response: &[u8],
+    ) -> Result<PasskeyRegistered, SignInRefusal>
+    where
+        A: Contacts + ?Sized,
+        K: Kv + ?Sized,
+        V: Verifier + ?Sized,
+        C: Clock + ?Sized,
+    {
+        session.signed_in_within(ports.clock, self.fresh)?;
+        let subject = session.subject();
+        self.registered(ports, headers, (subject, Some(subject)), response)
+            .await
     }
 
     /// A sign-in by passkey begun, at the time `clock` reads: its
@@ -204,7 +285,7 @@ impl Passkeys {
     ///
     /// # Errors
     ///
-    /// As [`begin_registration`](Self::begin_registration) says.
+    /// As [`begin_sign_up`](Self::begin_sign_up) says, of the list.
     pub async fn begin_authentication<K, R, C>(
         &self,
         kv: &K,
@@ -221,7 +302,8 @@ impl Passkeys {
             .party
             .begin_authentication(random, clock.now(), allowed)
             .map_err(|error| begun(error.reason()))?;
-        self.asked(kv, random, clock, begun.into_parts()).await
+        self.asked(kv, random, clock, begun.into_parts(), None)
+            .await
     }
 
     /// The browser's answer to a sign-in by passkey, as its `toJSON()`
@@ -243,7 +325,7 @@ impl Passkeys {
     ///
     /// # Errors
     ///
-    /// As [`finish_registration`](Self::finish_registration) says, of a
+    /// As [`finish_sign_up`](Self::finish_sign_up) says, of a
     /// sign-in.
     pub async fn finish_authentication<K, V, C>(
         &self,
@@ -259,7 +341,7 @@ impl Passkeys {
         V: Verifier + ?Sized,
         C: Clock + ?Sized,
     {
-        let ceremony = self.taken(kv, clock, headers).await?;
+        let (ceremony, _) = self.taken(kv, clock, headers).await?;
         let authenticated = self
             .party
             .authenticate(verifier, &ceremony, response, record, clock.now())
@@ -271,14 +353,74 @@ impl Passkeys {
         })
     }
 
-    /// The ceremony of `(options, ceremony)` kept, and what the browser
-    /// is handed.
+    /// A registration begun for `user`, on no authenticator that holds one
+    /// of `excluded`, for the account of `adding` where one is added to.
+    async fn registering<K, R, C>(
+        &self,
+        kv: &K,
+        random: &R,
+        clock: &C,
+        user: &User<'_>,
+        (excluded, adding): (&[CredentialRecord], Option<&str>),
+    ) -> Result<Asked, SignInRefusal>
+    where
+        K: Kv + ?Sized,
+        R: Random + ?Sized,
+        C: Clock + ?Sized,
+    {
+        let begun = self
+            .party
+            .begin_registration(random, clock.now(), user, excluded)
+            .map_err(|error| begun(error.reason()))?;
+        self.asked(kv, random, clock, begun.into_parts(), adding)
+            .await
+    }
+
+    /// The registration the browser's `headers` name, answered by `response`
+    /// for the account of `subject`, whose person is told of it: one that was
+    /// begun for the account of `adding`, or for none.
+    async fn registered<A, K, V, C>(
+        &self,
+        ports: &PasskeyPorts<'_, A, K, V, C>,
+        headers: &HeaderMap,
+        (subject, adding): (&str, Option<&str>),
+        response: &[u8],
+    ) -> Result<PasskeyRegistered, SignInRefusal>
+    where
+        A: Contacts + ?Sized,
+        K: Kv + ?Sized,
+        V: Verifier + ?Sized,
+        C: Clock + ?Sized,
+    {
+        let told = reached(ports.contacts, subject).await?;
+        let (ceremony, begun_for) = self.taken(ports.kv, ports.clock, headers).await?;
+        if begun_for.as_deref() != adding {
+            return Err(SignInRefusal::NoFlow);
+        }
+        let response =
+            RegistrationResponse::from_json(response).map_err(|error| refused(&error))?;
+        let registered = self
+            .party
+            .register(ports.verifier, &ceremony, &response, ports.clock.now())
+            .await
+            .map_err(|error| refused(&error))?;
+        let cleared = self.flow.cleared()?;
+        tell(ports.outbox, told, |address| Notice::Passkey { address });
+        Ok(PasskeyRegistered {
+            registered,
+            cleared,
+        })
+    }
+
+    /// The ceremony of `(options, ceremony)` kept, with whose account a
+    /// passkey is added to where one is, and what the browser is handed.
     async fn asked<K, R, C>(
         &self,
         kv: &K,
         random: &R,
         clock: &C,
         (options, ceremony): (String, Ceremony),
+        adding: Option<&str>,
     ) -> Result<Asked, SignInRefusal>
     where
         K: Kv + ?Sized,
@@ -286,18 +428,20 @@ impl Passkeys {
         C: Clock + ?Sized,
     {
         let kept = ceremony.to_json();
-        let members = vec![(CEREMONY, New::Raw(&kept))];
+        let mut members = vec![(CEREMONY, New::Raw(&kept))];
+        members.extend(adding.map(|subject| (SUBJECT, New::String(subject))));
         let cookie = self.flow.begin(kv, random, clock, members, None).await?;
         Ok(Asked { options, cookie })
     }
 
-    /// The ceremony the browser's `headers` name, taken.
+    /// The ceremony the browser's `headers` name, taken, and whose account a
+    /// passkey is added to by it, where one is.
     async fn taken<K, C>(
         &self,
         kv: &K,
         clock: &C,
         headers: &HeaderMap,
-    ) -> Result<Ceremony, SignInRefusal>
+    ) -> Result<(Ceremony, Option<String>), SignInRefusal>
     where
         K: Kv + ?Sized,
         C: Clock + ?Sized,
@@ -305,7 +449,8 @@ impl Passkeys {
         let taken = self.flow.take(kv, clock, headers).await?;
         let record = Record::read(taken.expose()).ok_or(SignInRefusal::NoFlow)?;
         let kept = record.raw(CEREMONY).ok_or(SignInRefusal::NoFlow)?;
-        Ceremony::from_json(kept.as_bytes()).map_err(|_| SignInRefusal::NoFlow)
+        let ceremony = Ceremony::from_json(kept.as_bytes()).map_err(|_| SignInRefusal::NoFlow)?;
+        Ok((ceremony, record.text(SUBJECT).map(str::to_owned)))
     }
 }
 
@@ -390,7 +535,9 @@ impl PasskeyRegistered {
 
 /// A sign-in by passkey that holds: the record brought up to date, and the
 /// cookie that takes the ceremony's name away from the browser. Whose the
-/// passkey is, is its record's [`user`](CredentialRecord::user), and the
+/// passkey is, is the account the application kept its record with, which it
+/// found by the record's id: the record's [`user`](CredentialRecord::user) is
+/// the handle a registration was begun with, and says no more than that. The
 /// application begins their session with
 /// [`Sessions::start`](crate::Sessions::start), or, where an account may
 /// have a second factor, with

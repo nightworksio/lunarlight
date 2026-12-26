@@ -159,7 +159,8 @@ where an account has a second. What a password reset ends is every session,
 bearer token, link and access key of its account. Turn the default features
 off to leave `password`, `oauth`, `passkey` or `access-key` out.
 
-Moth's [auth page](../moth/auth.md) shows each of them in an application.
+Moth's [sign-in](../moth/sign-in.md) and [auth](../moth/auth.md) pages show
+each of them in an application.
 See the [crate README](../../crates/lunarlight-signin/README.md) and
 [the spec](../spec/l3-signin.md).
 

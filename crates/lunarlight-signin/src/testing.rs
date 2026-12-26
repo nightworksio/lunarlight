@@ -322,6 +322,14 @@ impl Contacts for Reached {
     }
 }
 
+/// A session of `subject`, signed in to at [`NOW`].
+pub(crate) fn session(subject: &str) -> Session {
+    let ports = Ports::seeded(9);
+    let (sessions, none) = (Sessions::new(), HeaderMap::new());
+    let started = sessions.start(&*ports.kv, &ports.random, &ports.clock, &none, subject);
+    run(started).unwrap().session().clone()
+}
+
 /// What `future` answers, which every port here answers at once; it must
 /// be one a host may move to another thread.
 pub(crate) fn run<F: Future + Send>(future: F) -> F::Output {

@@ -3,7 +3,9 @@ use lunarlight_testkit::FakeRandom;
 
 use super::*;
 use crate::account::Unkept;
-use crate::testing::{Counting, Crowded, NOW, Ports, Reached, Recorded, headers, keys, run};
+use crate::testing::{
+    Counting, Crowded, NOW, Ports, Reached, Recorded, headers, keys, run, session,
+};
 
 /// The account most tests make keys for.
 const ADA: &str = "account-7";
@@ -24,14 +26,6 @@ fn ada() -> Maker {
 /// Bo, who may read notes.
 fn bo() -> Maker {
     Maker::signed_in(&session("account-8"), ["notes:read"])
-}
-
-/// A session of `subject`, signed in to at [`NOW`].
-fn session(subject: &str) -> Session {
-    let ports = Ports::seeded(9);
-    let (sessions, none) = (Sessions::new(), HeaderMap::new());
-    let started = sessions.start(&*ports.kv, &ports.random, &ports.clock, &none, subject);
-    run(started).unwrap().session().clone()
 }
 
 /// A key that reads notes for a day.

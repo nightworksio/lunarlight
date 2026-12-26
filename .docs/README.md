@@ -168,6 +168,7 @@ application on any host.
 - [Getting started](moth/getting-started.md) and
   [hosts](moth/hosts.md): tokio, Workers, Spin, Fastly and Lambda.
 - [Routing and handlers](moth/routing.md), [auth](moth/auth.md),
+  [sign-in](moth/sign-in.md),
   [queues](moth/queues.md), [workflows](moth/workflows.md),
   [webhooks that go out](moth/webhooks.md),
   [SQL](moth/sql.md), [from an ORM to SQL](moth/from-an-orm.md), [events and sockets](moth/streams.md).

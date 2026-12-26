@@ -7,6 +7,7 @@ use super::*;
 use crate::account::Unkept;
 use crate::testing::{Ports, Reached, Recorded, carrying, headers, run, written};
 
+mod adding;
 mod factor;
 
 // Web Authentication Level 3's example of section 16.2, an ES256 passkey
@@ -87,7 +88,7 @@ fn user() -> User<'static> {
 }
 
 fn begun_registration(ports: &Ports, passkeys: &Passkeys, random: &FakeRandom) -> Asked {
-    run(passkeys.begin_registration(&ports.kv, random, &ports.clock, &user(), &[])).unwrap()
+    run(passkeys.begin_sign_up(&ports.kv, random, &ports.clock, &user())).unwrap()
 }
 
 fn registered(
@@ -118,7 +119,7 @@ fn told(
     };
     assert_eq!(format!("{with:?}"), "PasskeyPorts { .. }");
     let response = response.as_bytes();
-    let registered = passkeys.finish_registration(&with, browser, "account-7", response);
+    let registered = passkeys.finish_sign_up(&with, browser, "account-7", response);
     (run(registered), outbox.sent())
 }
 
@@ -355,8 +356,7 @@ fn no_ceremony_is_begun_for_no_user_or_without_random_bytes() {
     let passkeys = passkeys();
     let nobody = User::new(b"", "ada@example.org", "Ada");
     assert_eq!(
-        run(passkeys.begin_registration(&ports.kv, &ports.random, &ports.clock, &nobody, &[]))
-            .unwrap_err(),
+        run(passkeys.begin_sign_up(&ports.kv, &ports.random, &ports.clock, &nobody)).unwrap_err(),
         SignInRefusal::Setting {
             what: "passkey ceremony's user or list"
         }

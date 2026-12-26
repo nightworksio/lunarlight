@@ -255,7 +255,12 @@ nothing prints one.
 - **Passkeys.** Each ceremony of `webauthn`'s, a registration or a
   sign-in, is kept in the store under a token the cookie
   `__Host-passkey` names, and the browser's answer takes it, whether the
-  answer holds or not.
+  answer holds or not. The first of an account is a sign-up's, by
+  `begin_sign_up` and `finish_sign_up`. One more is added by `begin_adding`
+  and `finish_adding`, which take the session and refuse one signed in to
+  ten minutes ago or more, unless the application says, as `not_fresh`. A
+  ceremony that adds one keeps whose account it is, and is `no_flow` in
+  another's session and as a sign-up; a sign-up's adds none.
 - **A second factor.** A person confirms a sign-in by a TOTP code of
   `token`'s, or by a recovery code. `Passwords::prove` and
   `MagicLinks::prove` say whose a first factor is and begin no session;
@@ -317,8 +322,8 @@ nothing prints one.
   application's `Contacts` name, asked for before anything is changed: where
   they do not answer nothing is, and where they know none nobody is told.
 - **A sign-in of just now.** `Session::signed_in_within` refuses a session
-  signed in to longer ago, `not_fresh`. A route asks it before it adds a
-  passkey or changes an address.
+  signed in to longer ago, `not_fresh`. A route asks it before it changes
+  an address.
 - **Beside a passkey.** A passkey whose authenticator verified the person
   is two factors in one and is not phished (NIST SP 800-63B, sections
   3.1.7 and 3.2.5), so `begin_with_passkey` begins a session. One that did

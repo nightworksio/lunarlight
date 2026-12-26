@@ -118,8 +118,10 @@ assert_eq!(response.body(), b"Buy milk");
 - [Redirects and files](redirects-and-files.md): a redirect that leads
   only where the application chose, and a file with its name and ranges.
 - [The hosts](hosts.md): tokio, Workers, Spin, Fastly and Lambda.
-- [Auth](auth.md): sessions, CSRF, bearer tokens, passwords, sign-in at
-  a provider, passkeys and policies.
+- [Auth](auth.md): sessions, CSRF, bearer tokens, access tokens, access
+  keys and policies.
+- [Sign-in](sign-in.md): passwords, links, a provider, passkeys, a second
+  factor, and what a person is sent.
 - [Mail](mail.md): a mailer over SMTP or a provider's API, a mail of
   your own, and the notices of sign-in.
 - [Tools for assistants](tools.md): functions an assistant calls over the

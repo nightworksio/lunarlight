@@ -1,0 +1,597 @@
+# Sign-in
+
+How a person proves who they are: by a password, by a link sent to their
+address, at a provider or by a passkey, with a second factor where their
+account has one. Each ends in a session of
+[`lunarlight-signin`](../../crates/lunarlight-signin/README.md)'s, begun
+under a new id.
+
+What a request is then let do, by its session or by a token, is on the
+[auth](auth.md) page: how an application admits them, access keys, policies,
+and what all of it promises.
+
+## Sign-in by a password
+
+`Passwords` wires an address and a password to your own accounts. It
+hashes with `crypto`'s Argon2id, counts each guess in the store, begins
+the session through `Sessions`, and keeps a link's token as its SHA-256.
+
+It reaches your accounts and your mail through two ports you implement.
+
+| Port | Method | What it does |
+|---|---|---|
+| `Accounts` | `find(address)` | the account that signs in by an address |
+| | `of(subject)` | the account of your own id |
+| | `add(address, hash)` | a new account, or none where the address is taken, in one step |
+| | `keep(subject, hash)` | a password's hash in place of the one it had |
+| | `verify(subject)` | the address kept as verified |
+| `Notices` | `send(notice)` | a `Notice` sent to its address: a link, or word of a change |
+
+Over a `Notices` you make an `Outbox`, which is what `Passwords`,
+`MagicLinks` and the others take: see [what a person is sent](#what-a-person-is-sent).
+
+Each port has a twin that is a trait object, `DynAccounts` and
+`DynNotices`, for an application that chooses one as it starts. An
+`Unkept` and an `Unsent` each explain themselves as a problem.
+
+[`lunarlight-signin-mailer`](mail.md) is a `Notices` that mails each notice
+in your words, for an application that writes none of its own.
+
+Over a table of your own, `find` is a `SELECT` and `add` an `INSERT`
+that a unique key refuses. Over a list in memory, as a test keeps them:
+
+<!-- from: crates/lunarlight-signin/src/password/tests.rs -->
+
+```rust
+fn find(&self, address: &str) -> impl Future<Output = Result<Option<Account>, Unkept>> + Send {
+    ready(self.read(|accounts| {
+        let found = accounts.iter().find(|account| account.address == address);
+        found.cloned()
+    }))
+}
+```
+
+<!-- from: crates/lunarlight-signin/src/password/tests.rs -->
+
+```rust
+fn add(
+    &self,
+    address: &str,
+    hash: &Secret<String>,
+) -> impl Future<Output = Result<Option<String>, Unkept>> + Send {
+    ready(self.write(|accounts| {
+        if accounts.iter().any(|account| account.address == address) {
+            return None;
+        }
+        let subject = format!("u{}", accounts.len());
+        accounts.push(Account::new(subject.clone(), address).password(hash.clone()));
+        Some(subject)
+    }))
+}
+```
+
+A handler hands the ports over as `PasswordPorts`:
+
+<!-- from: crates/lunarlight-signin/src/password/tests.rs -->
+
+```rust
+/// The ports of a password's work over `book` and what `held` holds.
+fn ports<'p>(
+    book: &'p Book,
+    held: &'p Ports,
+) -> PasswordPorts<'p, Book, FakeKv, FakeRandom, FakeClock> {
+    PasswordPorts {
+        accounts: book,
+        kv: &held.kv,
+        random: &held.random,
+        clock: &held.clock,
+    }
+}
+```
+
+### An account
+
+`register` makes the account, unverified, and sends the link that
+verifies its address. The address is kept trimmed and in lower case.
+
+<!-- from: crates/lunarlight-signin/src/password/tests.rs -->
+
+```rust
+assert_eq!(
+    run(passwords().register(
+        &ports(&book, &held),
+        &sender,
+        "  Ada@Example.TEST ",
+        &secret(GOOD)
+    )),
+    Ok(())
+);
+```
+
+The application writes the notice's token into a link, and the route
+that link names hands it to `verify`:
+
+<!-- from: crates/lunarlight-signin/src/password/tests.rs -->
+
+```rust
+assert_eq!((address.as_str(), *lasts), (ADA, VERIFY_LASTS));
+assert_eq!(
+    run(passwords().verify(&ports(&book, &held), token.expose())),
+    Ok("u0".to_owned())
+);
+assert!(book.account("u0").is_verified());
+```
+
+An address that has an account answers the same, and its holder is sent
+`Notice::Taken`. So nobody learns from the answer, or from the time it
+takes your store, who has an account, and nobody is signed in by asking
+for one.
+
+<!-- from: crates/lunarlight-signin/src/password/tests.rs -->
+
+```rust
+// Nothing was made, and the account's password is the one it had.
+assert_eq!(book.len(), 1);
+assert!(signed_in(&passwords(), &book, &held, ADA, GOOD).is_ok());
+assert_eq!(
+    signed_in(&passwords(), &book, &held, ADA, "another password").unwrap_err(),
+    SignInRefusal::Credentials
+);
+assert_eq!(
+    sender.sent(),
+    [Notice::Taken {
+        address: ADA.to_owned()
+    }]
+);
+```
+
+### Signing in
+
+`sign_in` answers the `Started` session, whose cookie the answer sets.
+The session the browser carried is ended.
+
+<!-- from: crates/lunarlight-signin/src/password/tests.rs -->
+
+```rust
+let sessions = Sessions::new();
+let none = HeaderMap::new();
+let ports = ports(book, held);
+run(passwords.sign_in(&ports, &sessions, &none, address, &secret(password)))
+```
+
+No account, no password and a wrong password are one refusal,
+`credentials`, and each costs the hashing of a password.
+
+Each address is let five guesses at once and one more a minute, counted
+before the password is checked. Past them the answer is `429` with a
+`Retry-After`:
+
+<!-- from: crates/lunarlight-signin/src/password/tests/signing.rs -->
+
+```rust
+// The sixth is refused, right as it is, and begins no session.
+let throttled = SignInRefusal::Throttled {
+    wait: Some(Duration::from_mins(1)),
+};
+let answered = signed_in(&passwords(), &book, &held, ADA, GOOD);
+assert_eq!(answered.unwrap_err(), throttled);
+assert_eq!(keys(&held, &["auth", "session"]), Vec::<Vec<String>>::new());
+```
+
+`Passwords::guesses` and `Passwords::mails` name other rates. This limit
+is by address. A limit by client, on the route, is
+[`App::rate_limits`](routing.md).
+
+A password kept under another way of hashing still checks, and is
+hashed again as its holder signs in.
+
+`verified_only` refuses an account whose address is not verified, and
+says so only to who holds the password:
+
+<!-- from: crates/lunarlight-signin/src/password/tests/signing.rs -->
+
+```rust
+let strict = passwords().verified_only();
+assert_eq!(
+    signed_in(&strict, &book, &held, ADA, GOOD).unwrap_err(),
+    SignInRefusal::Unverified
+);
+// Who does not hold the password is not told the address is unverified.
+assert_eq!(
+    signed_in(&strict, &book, &held, ADA, "a wrong one").unwrap_err(),
+    SignInRefusal::Credentials
+);
+assert_eq!(keys(&held, &["auth", "session"]), Vec::<Vec<String>>::new());
+run(strict.verify(&ports(&book, &held), &token)).unwrap();
+assert!(signed_in(&strict, &book, &held, ADA, GOOD).is_ok());
+```
+
+### A password changed
+
+`change` asks for the current password, and begins the session again
+under a new id. Every other session of the account is ended:
+
+<!-- from: crates/lunarlight-signin/src/password/tests/signing.rs -->
+
+```rust
+let rotated = changed(
+    &passwords(),
+    &book,
+    &held,
+    &started,
+    (GOOD, "a new password"),
+);
+let rotated = rotated.unwrap();
+assert_eq!(rotated.session().subject(), "u0");
+// A copy of the cookie taken before is of no use.
+assert_eq!(loaded(&held, &before), Err(SignInRefusal::NoSession));
+```
+
+<!-- from: crates/lunarlight-signin/src/password/tests/signing.rs -->
+
+```rust
+let kept = changed(&passwords(), &book, &held, &here, (GOOD, "a new password")).unwrap();
+for ended in [&here, &there] {
+    assert_eq!(
+        loaded(&held, &carrying(ended.cookie())),
+        Err(SignInRefusal::NoSession)
+    );
+}
+let found = loaded(&held, &carrying(kept.cookie())).unwrap();
+assert_eq!(found.as_ref(), Some(kept.session()));
+```
+
+The sessions are ended once the password is kept. A refusal of their
+ending leaves the password the new one.
+
+### A password reset
+
+`forgot` answers the same whether the address has an account or not.
+Where it has, the address is sent `Notice::Reset`:
+
+<!-- from: crates/lunarlight-signin/src/password/tests/links.rs -->
+
+```rust
+assert_eq!(
+    run(passwords().forgot(&ports(&book, &held), &sender, " Ada@Example.test ")),
+    Ok(())
+);
+```
+
+`reset` sets the new password and signs nobody in:
+
+<!-- from: crates/lunarlight-signin/src/password/tests/links.rs -->
+
+```rust
+assert_eq!((address.as_str(), *lasts), (ADA, RESET_LASTS));
+assert_eq!(
+    reset(&book, &held, token.expose(), "a new password"),
+    Ok(())
+);
+```
+
+<!-- from: crates/lunarlight-signin/src/password/tests/links.rs -->
+
+```rust
+// The link opened it once.
+assert_eq!(
+    reset(&book, &held, token.expose(), "yet another one"),
+    Err(SignInRefusal::NoToken)
+);
+```
+
+| A link's token | |
+|---|---|
+| is 256 random bits | kept in the store as its SHA-256 alone |
+| lasts | an hour for a reset, a day for a verification, unless you say |
+| is taken as it is read | of requests that carry it at once, one is answered |
+| opens one thing | a reset's verifies nothing, and a verification's resets nothing |
+| ends with the password | a reset asked for before the password changed is `no_token` |
+| is not spent on an outage | a reset's that set no password, because your accounts or the store did not answer, is put back until its time is up |
+
+A reset ends every session of the account, in whichever browser:
+
+<!-- from: crates/lunarlight-signin/src/password/tests/links.rs -->
+
+```rust
+let token = forgotten(&passwords(), &book, &held, ADA).unwrap();
+assert_eq!(reset(&book, &held, &token, "a new password"), Ok(()));
+for ended in [&laptop, &phone] {
+    assert_eq!(
+        loaded(&held, &carrying(ended.cookie())),
+        Err(SignInRefusal::NoSession)
+    );
+}
+```
+
+They are ended before the password is kept and again once it is, so a
+session begun under the old password between the two is ended too.
+
+A bearer token of the account, issued in the second of the reset or
+before it, is refused `bearer_ended` from then on.
+
+### What a person is sent
+
+`Passwords`, `MagicLinks`, `Passkeys`, `SecondFactor` and `AccessKeys` put
+each notice in an `Outbox`, and never send one while a request waits. A
+mail takes a whole dialogue with a server, and an answer that waited for it
+would say by its time that the address has an account.
+
+Hand the application the outbox, and take it as an argument:
+
+<!-- from: crates/lunarlight-moth-auth/src/outbox.rs -->
+
+```rust
+async fn forgot(outbox: Outbox) -> &'static str {
+    outbox.put(Notice::Taken { address: "ada@example.test".to_owned() });
+    "Look for our mail."
+}
+
+let outbox = lunarlight_signin::Outbox::new(Mailed, |lost| eprintln!("{lost}"));
+let app = App::new(()).outbox(outbox).post("/forgot", forgot)?;
+```
+
+| | |
+|---|---|
+| sent | once the request is answered: within a second on a native process, and before the event is done elsewhere |
+| at once | eight at a time |
+| waiting | 256 at most, or what `Outbox::bounded` says |
+| past the bound | the notice is let go of, and the answer is the same |
+| as a process stops | within its grace, and five seconds more |
+| not sent | told to the function you give, by its kind and why alone |
+
+The list is in memory, as a notice holds a link that signs its reader in:
+a process that is killed loses it, and whoever asked asks again. A route
+that takes an `Outbox` in an application with none is refused as the
+application starts.
+
+This is sign-in's `Outbox`. The one of the queues,
+[a message sent with its data](queues.md#a-message-sent-with-its-data), is a
+table that a stop loses nothing of, and is for your application's own
+messages.
+
+| Refused as | Status | Where |
+|---|---|---|
+| `credentials` | 401 | the address and the password sign nobody in |
+| `throttled` | 429 | past an address's guesses or mails |
+| `unverified` | 403 | the password holds, and only verified accounts sign in |
+| `password_short`, `password_long` | 422 | a password chosen is not 8 characters to 1024 bytes |
+| `address` | 422 | the address is empty or longer than 254 bytes |
+| `no_token`, `token_expired` | 400 | a link's token opens nothing, or its time is up |
+| `accounts` | 503 | your accounts did not answer |
+
+## Sign-in by a link
+
+`MagicLinks` mails a person a link that signs them in. You give it the
+key its tokens are signed with, the keys they are read under, your
+callback's address and the words of the mail.
+
+| You give | What it is |
+|---|---|
+| `Addresses` | a port: the subject that signs in by an address, or none |
+| `Outbox` | where a password's notices go too; it is handed `Notice::SignIn` |
+| `LinkMail` | a subject, a text and an HTML part, with `{link}` where the link goes |
+
+| Call | What it does |
+|---|---|
+| `ask(ports, outbox, address, client)` | counts the address and the client, and puts the link's mail in the outbox where the address signs somebody in |
+| `check(ports, sessions, followed)` | the link's subject, with nothing spent |
+| `open(ports, sessions, followed)` | spends the link and begins the session |
+
+A link lasts fifteen minutes. `lasts` sets it, within a minute to an
+hour. An address is let three links at once and one more every ten
+minutes, and a client ten at once and one more a minute; `mails` and
+`clients` set them. The client is a text that names it, as a `Peer`'s
+`subject` does, or none.
+
+The link is written into your text as it is, and into your HTML part
+escaped, so it goes between the quotes of an `href`.
+
+### What asking says
+
+`ask` answers the same whether the address signs anybody in or not. It
+does the same work for both: it counts, asks your `Addresses`, signs a
+token and writes the mail. Nothing is sent to an address nobody signs in
+by.
+
+The mail is sent after the answer. One thing is yours to keep alike: your
+`Addresses` takes as long to find nobody as to find somebody.
+
+### The callback
+
+A link opens in whichever browser its mail is read in. Nothing binds it
+to the browser that asked, so another site can send the request that
+opens one.
+
+That opens nobody else's account. It signs a browser in to the account
+of whoever asked for the link, which the person at that browser did not
+ask for. No cookie and no CSRF check holds it off.
+
+Write the callback so that its `GET` signs nobody in:
+
+1. On `GET`, take a `Followed` and call `check`. Show a page that names
+   the account and asks, with `Referrer-Policy: same-origin`.
+2. The page's form posts the token back. Take `SameOrigin`, read the
+   field, and call `open` with `Followed::carrying`, or `prove` where an
+   account may have a second factor.
+3. Set the session's cookie, and send the browser on to an address with
+   no token in it.
+
+A mail scanner that fetches the link then spends nothing. Ask before
+you end a session of another subject: every sign-in ends the one the
+browser carried.
+
+### A link refused
+
+Every link that can no longer be used is `SignInRefusal::Link`, `400`,
+with one sentence. Its `Unusable` names why for your log: the token's
+own kind, `ended` or `nobody`.
+
+A link asked for before `Sessions::end_all` ended its subject's
+sessions opens nothing. A link whose session could not be begun, as
+where the store was down, is given back and opens later.
+
+## Sign-in at a provider
+
+A `Provider` is made from a client, two endpoints and the address the
+browser comes back to. `begin` sends the browser there, and `finish` takes
+its answer.
+
+For GitHub, GitLab and Forgejo, `oauth`'s `vendors::forge` names the
+endpoints and `forge`'s `identity_scopes` the scopes. GitHub issues no ID
+token, so ask `forge`'s `Api::identity` whose the token is. GitLab and
+Forgejo are OpenID providers too: read their discovery document at
+`Instance::issuer`.
+
+An OpenID provider's ID token is checked with its published keys. Make one
+`ProviderKeys` from the provider's `Metadata` as the application starts, keep
+it in your context, and hand it to `finish_kept`. It fetches the keys, keeps
+them, and asks again for a key it does not hold, no oftener than every thirty
+seconds. `finish` takes a `JwkSet` you fetched yourself.
+
+## A second factor
+
+`SecondFactor` asks for a code of an authenticator app (TOTP, RFC 6238),
+or for a recovery code, between the first factor and the session. It is
+made with the name an app lists it by and a key of 32 bytes or more its
+secrets are sealed under.
+
+`Passwords::prove` and `MagicLinks::prove` say whose a first factor is
+and begin no session. Hand the subject to `begin`: an account with no
+second factor is signed in, and one that has it is in a half sign-in.
+
+No other way in passes it by. `Sessions::start`, `sign_in` and `open` refuse
+an account that has a second factor, so a route that forgets to ask signs
+nobody in. `waive` signs one in with no code: write it where another server
+asked for two factors, and say why.
+
+<!-- from: crates/lunarlight-moth-auth/src/app/tests/second_factor.rs -->
+
+```rust
+/// The password held: a session, or a half sign-in where the account has a
+/// second factor.
+async fn password(
+    desk: Arc<Desk>,
+    outbox: Outbox,
+    headers: HeaderMap,
+) -> Result<Response, AuthRefusal> {
+    let step = desk
+        .factor
+        .begin(&desk.ports(&outbox), &headers, ADA)
+        .await?;
+    let mut response = Response::new(Vec::new());
+    step.set(&mut response)?;
+    Ok(response)
+}
+```
+
+A half sign-in is no session. It opens no route that takes a `Session`,
+lasts five minutes, and is ended by whatever ends its account's sessions.
+`answer` takes a code, and `recover` a recovery code; the session is begun
+under an id of its own:
+
+<!-- from: crates/lunarlight-moth-auth/src/app/tests/second_factor.rs -->
+
+```rust
+/// The code of the person's app.
+async fn code(
+    desk: Arc<Desk>,
+    outbox: Outbox,
+    headers: HeaderMap,
+    Text(typed): Text,
+) -> Result<Response, AuthRefusal> {
+    let typed = Secret::new(typed);
+    let held = desk
+        .factor
+        .answer(&desk.ports(&outbox), &headers, &typed)
+        .await?;
+    let mut response = Response::new(Vec::new());
+    held.set(&mut response)?;
+    Ok(response)
+}
+```
+
+A code is taken once, and so is each recovery code. An account is let five
+tries at once and one more every five minutes, from wherever they come. A
+hundred wrong codes in a row turn the app off until a recovery code holds.
+
+### An app enrolled
+
+`enrol` answers the secret, once: `secret()` to type, and `uri()` to draw
+as a QR code. Draw it yourself or in the browser, since a service that
+draws it for you holds the secret.
+
+<!-- from: crates/lunarlight-moth-auth/src/app/tests/second_factor.rs -->
+
+```rust
+/// The secret an app reads, shown once.
+async fn enrol(desk: Arc<Desk>, outbox: Outbox, session: Session) -> Result<String, AuthRefusal> {
+    let enrolling = desk
+        .factor
+        .enrol(&desk.ports(&outbox), &session, "ada@example.test")
+        .await?;
+    Ok(enrolling.secret().expose().clone())
+}
+```
+
+The account has a second factor once a first code of the app holds.
+`confirm` then answers ten recovery codes, once, and begins the session
+again under a new id:
+
+<!-- from: crates/lunarlight-moth-auth/src/app/tests/second_factor.rs -->
+
+```rust
+/// The first code of the app, and the recovery codes, shown once.
+async fn confirm(
+    desk: Arc<Desk>,
+    outbox: Outbox,
+    session: Session,
+    Text(typed): Text,
+) -> Result<Response, AuthRefusal> {
+    let typed = Secret::new(typed);
+    let enrolled = desk
+        .factor
+        .confirm(&desk.ports(&outbox), &session, &typed)
+        .await?;
+    let codes = enrolled.codes().codes().iter();
+    let page: Vec<&str> = codes.map(|code| code.expose().as_str()).collect();
+    let mut response = Response::new(page.join("\n").into_bytes());
+    enrolled.started().set(&mut response)?;
+    Ok(response)
+}
+```
+
+Enrolling, `turn_off` and `renew`, which makes new recovery codes, ask for
+a sign-in within ten minutes, or are refused `not_fresh`. Then:
+
+- Offer to end the person's other sessions, with `Sessions::end_others`,
+  which ends their bearer tokens and access keys too.
+- The person is told of the change, and of a recovery code that was used,
+  at the address your `Contacts` name.
+
+Each of these routes changes something, so take `SameOrigin` before the
+rest, as any form's route does.
+
+To replace the key secrets are sealed under, make `SecondFactor` with the
+new one and name the old with `sealed_before`.
+
+### Beside a passkey
+
+A passkey whose authenticator checked the person, by a fingerprint or a
+PIN, is two factors in one. It answers your origin alone, so it is not
+phished, as a code typed into the wrong page is. `begin_with_passkey` begins
+its session at once, and asks for a code after one that did not check them.
+Offer a passkey first, and a code to whoever has none.
+
+Register the passkey a sign-up makes its account with by `begin_sign_up` and
+`finish_sign_up`. For an account that has a way in, call `begin_adding` and
+`finish_adding`: they take the session, and refuse a sign-in of ten minutes
+ago or more as `not_fresh`, so whoever took a session adds no passkey.
+
+A ceremony is finished in a session of the account it was begun for. Read the
+`User` you hand `begin_adding` from that account and never from the request,
+and find whose a passkey is by the account you kept its record with.
+
+The components underneath are on [tokens, passkeys and push](../components/crypto.md)
+and [services](../components/services.md#oauth). The specification is
+[l3-signin.md](../spec/l3-signin.md).

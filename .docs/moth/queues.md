@@ -213,7 +213,7 @@ AWS Lambda takes an `Outbox` over a SQL database you bring; its own store
 has none.
 
 It is not the `Outbox` a handler takes for
-[a sign-in's notices](auth.md#what-a-person-is-sent), a list in memory of
+[a sign-in's notices](sign-in.md#what-a-person-is-sent), a list in memory of
 what is sent once the request is answered.
 
 With [`lunarlight-sql`](sql.md), the statement is a `Bound` among those of

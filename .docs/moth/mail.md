@@ -193,7 +193,7 @@ elsewhere, you escape.
 
 ## The notices of sign-in
 
-A `Notifier` is the `Notices` that [`signin`](auth.md) hands each
+A `Notifier` is the `Notices` that [`signin`](sign-in.md) hands each
 notice to, over a mailer. You say once what each says, with `{link}`
 where its link goes, and `{name}` where an access key's name does:
 
@@ -264,7 +264,7 @@ let outbox = Outbox::new(notifier, |lost| eprintln!("{lost}"));
 
 `app.outbox(outbox)`, of `lunarlight-moth-auth`, gives it to each handler
 that takes an `Outbox` and has the host send what is in it after the
-answer. [Sign-in](auth.md#what-a-person-is-sent) says the rest.
+answer. [Sign-in](sign-in.md#what-a-person-is-sent) says the rest.
 
 ## When a mail is not sent
 
