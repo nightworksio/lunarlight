@@ -122,6 +122,22 @@
 //!   [`CheckValidators`]; and two references [`Compared`] by the commits
 //!   each holds past the other, of one [`CompareStatus`], and a pull
 //!   request's [`ChangedFile`]s, each of one [`FileStatus`].
+//! - What a check came to, written: [`Repository::set_status`] sets a
+//!   [`NewStatus`] on a commit, of a [`StatusState`] that each forge has
+//!   a word for or is refused, and reads the [`CommitStatus`] made. On
+//!   GitHub, with an app's token that has the `checks: write` permission,
+//!   [`Repository::create_check_run`] makes a [`NewCheckRun`] at one
+//!   [`Progress`], done with a [`Conclusion`], showing a [`CheckOutput`],
+//!   and [`Repository::update_check_run`] changes one by a
+//!   [`CheckRunEdit`], [`Annotating`] it with each [`Annotation`] of one
+//!   [`AnnotationLevel`], [`MOST_ANNOTATIONS`] to a request, an
+//!   [`AnnotateError`] counting those sent before a refusal. Each is
+//!   [`Reporting`] a status or a [`CheckRun`]. A text is held to what
+//!   GitHub documents, [`MOST_CHECK_SUMMARY`], [`MOST_CHECK_TEXT`],
+//!   [`MOST_ANNOTATION_MESSAGE`], [`MOST_ANNOTATION_TITLE`] and
+//!   [`MOST_ANNOTATION_DETAILS`], and a status's to [`most_status_text`],
+//!   on GitLab [`GITLAB_MOST_STATUS_TEXT`]; a longer one is
+//!   [`Kind::TooLong`].
 //! - A repository's contents and how it is kept: its [`Details`], who may
 //!   see it, its topics, its default branch and the [`MergeMethods`] it
 //!   lets, with GitLab's [`SquashOption`] and [`MergeTrains`]; the
@@ -297,6 +313,7 @@ mod queue;
 mod raw;
 mod release;
 mod relisted;
+mod report;
 mod repository;
 mod rerun;
 mod review;
@@ -384,6 +401,12 @@ pub use queue::{Asking, QueueEntry, QueueState, Queueing};
 pub use raw::{Raw, RawRead, ReadRaw};
 pub use release::{NewRelease, Release};
 pub use relisted::{Relisted, Relisting};
+pub use report::{
+    AnnotateError, Annotating, Annotation, AnnotationLevel, CheckOutput, CheckRun, CheckRunEdit,
+    Conclusion, GITLAB_MOST_STATUS_TEXT, MOST_ANNOTATION_DETAILS, MOST_ANNOTATION_MESSAGE,
+    MOST_ANNOTATION_TITLE, MOST_ANNOTATIONS, MOST_CHECK_SUMMARY, MOST_CHECK_TEXT, NewCheckRun,
+    NewStatus, Progress, Reporting, StatusState, most_status_text,
+};
 pub use repository::{MOST_GITLAB_NAMES, MOST_NAME, MOST_NUMBER, MOST_PATH, Repository};
 pub use review::{Approval, Review, ReviewState};
 pub use runs::{CheckSuite, CommitStatus, Job, JobQuery, Run, RunQuery};
