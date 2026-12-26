@@ -1,0 +1,32 @@
+{
+  "component": "chat",
+  "case": "post/slack/button-confirm-text-past-its-bound",
+  "input": {
+    "target": {
+      "vendor": "slack",
+      "token": "xoxb-test-token",
+      "place": "C0123456789"
+    },
+    "post": {
+      "title": "Release 2.0",
+      "markdown": "It is out.",
+      "buttons": [
+        {
+          "label": "Merge",
+          "id": "merge",
+          "confirm": {
+            "title": "Merge  it?",
+            "text": "ééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééé",
+            "yes": "Merge",
+            "no": "Not now"
+          }
+        }
+      ]
+    }
+  },
+  "expect": {
+    "error": "bad_button",
+    "count": 301,
+    "most": 300
+  }
+}

@@ -1,0 +1,25 @@
+{
+  "component": "chat",
+  "case": "post/discord/button-plain-value-unsupported",
+  "input": {
+    "target": {
+      "vendor": "discord",
+      "token": "bot-test-token",
+      "place": "1566184281406177531"
+    },
+    "post": {
+      "title": "Release 2.0",
+      "markdown": "It is out.",
+      "buttons": [
+        {
+          "label": "Merge",
+          "id": "merge",
+          "plain": "12"
+        }
+      ]
+    }
+  },
+  "expect": {
+    "error": "unsupported"
+  }
+}

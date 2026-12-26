@@ -1,0 +1,26 @@
+{
+  "component": "chat",
+  "case": "post/teams/bot-button-plain-value-unsupported",
+  "input": {
+    "target": {
+      "vendor": "teams",
+      "token": "bot-test-token",
+      "place": "19:abc@thread.tacv2",
+      "base": "https://smba.trafficmanager.net/teams"
+    },
+    "post": {
+      "title": "Release 2.0",
+      "markdown": "It is out.",
+      "buttons": [
+        {
+          "label": "Merge",
+          "id": "merge",
+          "plain": "12"
+        }
+      ]
+    }
+  },
+  "expect": {
+    "error": "unsupported"
+  }
+}

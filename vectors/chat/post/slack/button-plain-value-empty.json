@@ -1,0 +1,25 @@
+{
+  "component": "chat",
+  "case": "post/slack/button-plain-value-empty",
+  "input": {
+    "target": {
+      "vendor": "slack",
+      "token": "xoxb-test-token",
+      "place": "C0123456789"
+    },
+    "post": {
+      "title": "Release 2.0",
+      "markdown": "It is out.",
+      "buttons": [
+        {
+          "label": "Merge",
+          "id": "merge",
+          "plain": ""
+        }
+      ]
+    }
+  },
+  "expect": {
+    "error": "bad_button"
+  }
+}
