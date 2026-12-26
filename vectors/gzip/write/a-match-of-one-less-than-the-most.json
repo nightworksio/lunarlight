@@ -1,0 +1,17 @@
+{
+  "component": "gzip",
+  "case": "write/a-match-of-one-less-than-the-most",
+  "input": {
+    "pieces": [
+      {
+        "hex": "61",
+        "times": 258
+      }
+    ]
+  },
+  "expect": {
+    "ok": {
+      "gzip_hex": "1f8b08000000000000ff4b1cf100002eda49a302010000"
+    }
+  }
+}

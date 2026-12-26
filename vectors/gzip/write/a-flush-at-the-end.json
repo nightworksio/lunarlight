@@ -1,0 +1,19 @@
+{
+  "component": "gzip",
+  "case": "write/a-flush-at-the-end",
+  "input": {
+    "pieces": [
+      {
+        "hex": "646174613a206f6e650a0a"
+      },
+      {
+        "flush": true
+      }
+    ]
+  },
+  "expect": {
+    "ok": {
+      "gzip_hex": "1f8b08000000000000ff4a492c49b452c8cf4be5e202000000ffff03003d9ea39b0b000000"
+    }
+  }
+}

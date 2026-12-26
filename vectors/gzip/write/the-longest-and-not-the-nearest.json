@@ -1,0 +1,16 @@
+{
+  "component": "gzip",
+  "case": "write/the-longest-and-not-the-nearest",
+  "input": {
+    "pieces": [
+      {
+        "hex": "61626364656631616263643261626364656667"
+      }
+    ]
+  },
+  "expect": {
+    "ok": {
+      "gzip_hex": "1f8b08000000000000ff4b4c4a4e494d3304514610763a009237817d13000000"
+    }
+  }
+}

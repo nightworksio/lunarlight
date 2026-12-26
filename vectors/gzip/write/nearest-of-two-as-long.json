@@ -1,0 +1,16 @@
+{
+  "component": "gzip",
+  "case": "write/nearest-of-two-as-long",
+  "input": {
+    "pieces": [
+      {
+        "hex": "616263643161626364326162636433"
+      }
+    ]
+  },
+  "expect": {
+    "ok": {
+      "gzip_hex": "1f8b08000000000000ff4b4c4a4e3104114620c218008ed71ed50f000000"
+    }
+  }
+}
