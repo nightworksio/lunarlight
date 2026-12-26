@@ -11,28 +11,102 @@
 //! `{ "error", "place" }`: the kind of the refusal by name, and the place
 //! in the input the reader stood at.
 //!
+//! A case below `write/` holds `pieces` instead, what is written, in turn:
+//! each `{ "hex" }`, bytes in hex, `times` over where it says so, or
+//! `{ "flush": true }`, where what was held back is asked for. Its answer
+//! is `{ "ok": { "gzip_hex" } }`, the whole gzip in hex, to the byte.
+//!
 //! # Where the cases come from
 //!
 //! A case's first directory says what it is about: `read/` what a packer
-//! writes, `hostile/` what is written to mislead or to exhaust, and
-//! `limits/` an input at a limit and one past it. A case named `python-…`
+//! writes, `hostile/` what is written to mislead or to exhaust, `limits/`
+//! an input at a limit and one past it, and `write/` what is packed here.
+//! A case named `python-…`
 //! is packed by zlib through Python and one named `gzip-…` by `gzip`
 //! itself; the others are written a bit at a time. Every input zlib reads
 //! is answered as zlib answers it, and every one refused here for anything
 //! but a limit is refused by zlib too.
+//!
+//! The answers below `write/` were worked out by a second implementation
+//! of the writer, apart from the crate's, and each was read by zlib as the
+//! bytes that went in.
 
 #[cfg(test)]
 mod runner {
-    use lunarlight_gzip::{Error, Limits, read, read_bit_by_bit};
+    use lunarlight_gzip::{Error, Limits, Packer, read, read_bit_by_bit, write};
     use lunarlight_testkit::Seeded;
     use lunarlight_testkit::vectors::{Vector, hex, unhex};
     use serde::Deserialize;
     use serde_json::{Value as Json, json};
 
+    /// What a vector asks: bytes read, or bytes written.
+    #[derive(Deserialize)]
+    #[serde(untagged)]
+    enum Input {
+        Read(Reading),
+        Write(Writing),
+    }
+
+    /// What is written, piece by piece.
+    #[derive(Deserialize)]
+    #[serde(deny_unknown_fields)]
+    struct Writing {
+        pieces: Vec<Piece>,
+    }
+
+    #[derive(Deserialize)]
+    #[serde(untagged)]
+    enum Piece {
+        Bytes(Repeated),
+        Flush(Flush),
+    }
+
+    #[derive(Deserialize)]
+    #[serde(deny_unknown_fields)]
+    struct Repeated {
+        hex: String,
+        times: Option<usize>,
+    }
+
+    #[derive(Deserialize)]
+    #[serde(deny_unknown_fields)]
+    struct Flush {
+        flush: bool,
+    }
+
+    /// The gzip of `writing`, read again as what went in; and the same,
+    /// where nothing was flushed, as the whole written at once.
+    fn written(writing: &Writing) -> Json {
+        let mut packer = Packer::new();
+        let (mut packed, mut whole) = (Vec::new(), Vec::new());
+        let mut flushed = false;
+        for piece in &writing.pieces {
+            match piece {
+                Piece::Bytes(bytes) => {
+                    let bytes = unhex(&bytes.hex).unwrap().repeat(bytes.times.unwrap_or(1));
+                    packed.extend(packer.push(&bytes));
+                    whole.extend(bytes);
+                }
+                Piece::Flush(asked) => {
+                    assert!(asked.flush, "a piece that is no flush says so");
+                    packed.extend(packer.flush());
+                    flushed = true;
+                }
+            }
+        }
+        packed.extend(packer.finish());
+        let any = Limits::new().ratio(u64::MAX);
+        assert_eq!(both(&packed, any), Ok(whole.clone()), "read again");
+        if !flushed {
+            assert_eq!(write(&whole), packed, "written at once");
+        }
+        json!({ "ok": { "gzip_hex": hex(&packed) } })
+    }
+
     /// What a vector reads: the bytes, and the limits it names.
     #[derive(Deserialize)]
     #[serde(deny_unknown_fields)]
-    struct Input {
+    struct Reading {
         gzip_hex: String,
         output_bytes: Option<u64>,
         ratio: Option<u64>,
@@ -43,7 +117,7 @@ mod runner {
         extra_bytes: Option<usize>,
     }
 
-    impl Input {
+    impl Reading {
         /// The reader's own limits, with each the vector names in its
         /// place.
         fn limits(&self) -> Limits {
@@ -67,14 +141,15 @@ mod runner {
     }
 
     /// The answer to a vector of `case`, as a vector holds it. Every kind
-    /// of case asks the same, what the bytes are read as, and a case of no
-    /// kind this runner knows is refused.
+    /// of case but `write` asks the same, what the bytes are read as, and a
+    /// case of no kind this runner knows is refused.
     fn answer(case: &str, input: &Input) -> Json {
         let kind = case.split('/').next();
-        assert!(
-            matches!(kind, Some("read" | "hostile" | "limits")),
-            "{case} is no kind of case this runner knows"
-        );
+        let input = match (kind, input) {
+            (Some("read" | "hostile" | "limits"), Input::Read(reading)) => reading,
+            (Some("write"), Input::Write(writing)) => return written(writing),
+            _ => panic!("{case} is no kind of case this runner knows"),
+        };
         let packed = unhex(&input.gzip_hex).unwrap();
         match both(&packed, input.limits()) {
             Ok(bytes) => json!({ "ok": { "hex": hex(&bytes) } }),
@@ -113,8 +188,11 @@ mod runner {
             concat!(env!("CARGO_MANIFEST_DIR"), "/../../vectors/gzip"),
             "gzip",
             |vector: Vector<Input>| {
-                let packed = unhex(&vector.input.gzip_hex).unwrap();
-                let limits = vector.input.limits();
+                let Input::Read(input) = &vector.input else {
+                    return (vector.expect.clone(), vector.expect);
+                };
+                let packed = unhex(&input.gzip_hex).unwrap();
+                let limits = input.limits();
                 if packed.len() <= MOST_BYTES {
                     let step = packed.len().div_ceil(MOST_CUTS).max(1);
                     for cut in (0..packed.len()).step_by(step) {
