@@ -137,6 +137,16 @@ impl Explain for S3Error {
                 "No object was put, and any that was there is there still.",
                 "Put 1 to 10000 parts, at an endpoint that is S3's or speaks its API whole: it names each upload and tags each part.",
             ),
+            S3Kind::Changed => (
+                "The S3 object was replaced or taken away while it was being read.",
+                "What was read of it is the start of the old one, and nothing of the new one was read.",
+                "Read it again from its start.",
+            ),
+            S3Kind::Unversioned | S3Kind::Piece => (
+                "The S3 object cannot be read a piece at a time.",
+                "Nothing was read from the answer, and nothing was changed.",
+                "Check that the endpoint is S3's or one that speaks its API whole: it answers a HEAD with a Content-Length and an ETag, and a Range with those bytes.",
+            ),
         };
         Problem::new(code, what, means, todo)
     }
@@ -287,6 +297,46 @@ mod tests {
             unlisted.means(),
             "No key was read from it, and nothing was changed."
         );
+    }
+
+    #[test]
+    fn an_object_in_parts_or_pieces_says_what_the_endpoint_has_to_answer() {
+        use crate::s3;
+        use lunarlight_http::range::Part;
+        use lunarlight_http::{Headers, Response};
+
+        let answer = |status| Response::new(status, Headers::new(), "");
+        let first = Part::new(0, 0).unwrap();
+        let whole = "Check that the endpoint is S3's or one that speaks its API whole: it answers a HEAD with a Content-Length and an ETag, and a Range with those bytes.";
+        let unread = "Nothing was read from the answer, and nothing was changed.";
+        let pieces = "The S3 object cannot be read a piece at a time.";
+        for (error, what, means, todo) in [
+            (
+                s3::begun(&answer(200)).unwrap_err(),
+                "An S3 object was not put in parts.",
+                "No object was put, and any that was there is there still.",
+                "Put 1 to 10000 parts, at an endpoint that is S3's or speaks its API whole: it names each upload and tags each part.",
+            ),
+            (
+                s3::piece(answer(412), "", first).unwrap_err(),
+                "The S3 object was replaced or taken away while it was being read.",
+                "What was read of it is the start of the old one, and nothing of the new one was read.",
+                "Read it again from its start.",
+            ),
+            (s3::stored(&answer(200)).unwrap_err(), pieces, unread, whole),
+            (
+                s3::piece(answer(200), "", first).unwrap_err(),
+                pieces,
+                unread,
+                whole,
+            ),
+        ] {
+            let problem = error.explain(AWS);
+            assert_eq!(problem.code(), AWS);
+            assert_eq!(problem.what(), what);
+            assert_eq!(problem.means(), means);
+            assert_eq!(problem.todo(), todo);
+        }
     }
 
     #[test]

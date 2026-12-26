@@ -320,6 +320,9 @@ fn each_kind_has_its_name() {
         (S3Kind::Undated, "undated"),
         (S3Kind::Listing, "bad_listing"),
         (S3Kind::Part, "bad_part"),
+        (S3Kind::Changed, "changed"),
+        (S3Kind::Unversioned, "unversioned"),
+        (S3Kind::Piece, "bad_piece"),
     ] {
         assert_eq!(kind.name(), name);
         assert_ne!(S3Error::new(kind).to_string(), "");

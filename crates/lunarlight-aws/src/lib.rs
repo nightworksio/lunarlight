@@ -39,7 +39,8 @@
 //!   in the order of their bytes, below a prefix and after a key, each
 //!   read whatever bytes it holds, and a listing that is not whole is
 //!   refused. One too large to be held whole is put in parts, joined into the
-//!   object at once, and the uploads nobody finished are named. A
+//!   object at once, and the uploads nobody finished are named; and it is
+//!   read a piece at a time, each piece of the version the first was. A
 //!   [`PostForm`](s3::PostForm) lets a browser put one object
 //!   without the keys, held to a size, a media type and a checksum by a
 //!   policy that [`Signer::policy`] signs.

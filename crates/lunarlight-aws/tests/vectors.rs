@@ -14,6 +14,7 @@ mod runner {
         TokenPlace, Unkeyed, configured,
     };
     use lunarlight_encoding::{decode_base64, decode_hex, encode_base64};
+    use lunarlight_http::range::Part;
     use lunarlight_http::{Headers, Method, Request, Response};
     use lunarlight_secret::{Secret, SecretText};
     use lunarlight_testkit::vectors::Vector;
@@ -83,6 +84,9 @@ mod runner {
         prefix: Option<String>,
         after: Option<String>,
         deep: Option<bool>,
+        tag: Option<String>,
+        first: Option<u64>,
+        last: Option<u64>,
     }
 
     #[derive(Deserialize)]
@@ -94,6 +98,11 @@ mod runner {
         most: Option<u64>,
         last_modified: Option<String>,
         etag: Option<String>,
+        content_length: Option<String>,
+        content_range: Option<String>,
+        tag: Option<String>,
+        first: Option<u64>,
+        last: Option<u64>,
     }
 
     #[derive(Deserialize)]
@@ -576,6 +585,10 @@ mod runner {
         let key = asked.key.as_str();
         let request = match asked.operation.as_str() {
             "get" => bucket.get(key, asked.most.unwrap()),
+            "get_piece" => {
+                let piece = Part::new(asked.first.unwrap(), asked.last.unwrap()).unwrap();
+                bucket.get_piece(key, asked.tag.as_deref().unwrap(), piece)
+            }
             "head" => bucket.head(key),
             "put" => bucket.put(key, asked.body.clone().unwrap().into_bytes()),
             "put_absent" => bucket.put_absent(key, asked.body.clone().unwrap().into_bytes()),
@@ -624,13 +637,30 @@ mod runner {
         let told = answered.last_modified.as_deref();
         let told = told.map(|told| ("Last-Modified", told));
         let tag = answered.etag.as_deref().map(|tag| ("ETag", tag));
-        let headers = Headers::received(told.into_iter().chain(tag));
+        let length = answered.content_length.as_deref();
+        let length = length.map(|length| ("Content-Length", length));
+        let range = answered.content_range.as_deref();
+        let range = range.map(|range| ("Content-Range", range));
+        let headers = told.into_iter().chain(tag).chain(length).chain(range);
+        let headers = Headers::received(headers);
         let mut response = Response::new(answered.status, headers, "");
         response.body = answered.body.clone().map(String::into_bytes);
         let read = match answered.operation.as_str() {
             "get" => s3::object(response, answered.most.unwrap()).map(
                 |object| json!({ "object": object.map(|bytes| String::from_utf8(bytes).unwrap()) }),
             ),
+            "get_piece" => {
+                let piece = Part::new(answered.first.unwrap(), answered.last.unwrap()).unwrap();
+                s3::piece(response, answered.tag.as_deref().unwrap(), piece)
+                    .map(|bytes| json!({ "piece": String::from_utf8(bytes).unwrap() }))
+            }
+            "stored" => s3::stored(&response).map(|stored| {
+                json!({ "stored": stored.map(|stored| json!({
+                    "length": stored.length,
+                    "tag": stored.tag,
+                    "modified": stored.modified.map(|put| put.to_string()),
+                })) })
+            }),
             "head" => s3::found(&response).map(|found| json!({ "found": found })),
             "put" | "delete" => s3::done(&response).map(|()| json!({ "done": true })),
             "put_absent" => s3::put_new(&response).map(|put| json!({ "put": put })),

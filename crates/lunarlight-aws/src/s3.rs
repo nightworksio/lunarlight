@@ -34,10 +34,12 @@ use crate::endpoint::Endpoint;
 
 mod listing;
 mod parts;
+mod pieces;
 mod upload;
 
 pub use listing::{Listed, MOST_AFTER_BYTES, MOST_KEYS, MOST_LISTING_BYTES, listed};
 pub use parts::{MOST_PARTS, MOST_UPLOADS, Unfinished, begun, joined, let_gone, part_tag, uploads};
+pub use pieces::{Stored, piece, stored};
 pub use upload::{FILE_FIELD, PostForm, Upload};
 
 /// The first label of S3's host, and the name it signs with.
@@ -424,6 +426,14 @@ pub enum S3Kind {
     /// A part of an upload has a number S3 gives none, an upload is joined of
     /// no part or of too many, or S3 answered one with no id or no tag.
     Part,
+    /// Another object, or none, is at the key than the one whose piece was
+    /// asked for: nothing of it was read.
+    Changed,
+    /// S3 answered that an object is there, and not how long it is or by which
+    /// strong tag its version is told.
+    Unversioned,
+    /// S3 answered a piece of an object with other bytes than those asked for.
+    Piece,
 }
 
 impl S3Kind {
@@ -439,6 +449,9 @@ impl S3Kind {
             Self::Undated => "undated",
             Self::Listing => "bad_listing",
             Self::Part => "bad_part",
+            Self::Changed => "changed",
+            Self::Unversioned => "unversioned",
+            Self::Piece => "bad_piece",
         }
     }
 }
@@ -527,6 +540,15 @@ impl fmt::Display for S3Error {
             S3Kind::Part => f.write_str(
                 "an upload has 1 to 10000 parts, and S3 names each upload and tags each part",
             ),
+            S3Kind::Changed => {
+                f.write_str("another object, or none, is at the key than the one being read")
+            }
+            S3Kind::Unversioned => {
+                f.write_str("S3 answered an object with no length or no strong entity tag")
+            }
+            S3Kind::Piece => {
+                f.write_str("S3 answered other bytes of the object than those asked for")
+            }
         }
     }
 }
