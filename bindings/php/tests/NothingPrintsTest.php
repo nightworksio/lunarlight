@@ -719,6 +719,7 @@ final class NothingPrintsTest extends TestCase
             ...IdentPrintsNothingTest::made(),
             ...SocketPrintsNothingTest::made(),
             ...EgressPrintsNothingTest::made(),
+            ...CloudEventsPrintsNothingTest::made(),
         ]);
         sort($made);
         $registered = array_values(array_filter(

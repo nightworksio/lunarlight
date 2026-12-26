@@ -12,8 +12,8 @@ reads, and what it answers into PHP's, and names no engine.
 A component the extension alone carries, as `secret`, `clock`, `cbor`,
 `named`, `shown`, `backoff`, `glob`, `ip`, `units`, `csv`, `json`,
 `problem`, `sse`, `yaml`, `schedule`, `codegen`, `crypto`, `crawl`,
-`jsonld`, `prose`, `http`, `socket`, `merge` or `egress`, is glue over its crate
-instead.
+`jsonld`, `prose`, `http`, `socket`, `merge`, `cloudevents` or `egress`, is
+glue over its crate instead.
 
 Where an engine asks something only PHP can answer, the bridge asks it
 through its question loop: an application's functions as a message is
@@ -27,9 +27,9 @@ Each layer is one that turns on the components of that layer it carries:
 
 - `base` is `secret`, `clock`, `cbor`, `named`, `shown`, `backoff`,
   `glob`, `ip` and `units`;
-- `values` is `codegen`, `crypto`, `csv`, `http`, `ident`, `json`,
-  `locale`, `merge`, `problem`, `schedule`, `socket`, `sse`, `trace` and
-  `yaml`;
+- `values` is `cloudevents`, `codegen`, `crypto`, `csv`, `http`, `ident`,
+  `json`, `locale`, `merge`, `problem`, `schedule`, `socket`, `sse`,
+  `trace` and `yaml`;
 - `engines` is `redact`, `webhook`, `statement`, `messageformat`, `crawl`,
   `jsonld` and `prose`;
 - `edges` is `egress`.
@@ -68,6 +68,7 @@ is behind a method.
 | `json` | `Json`, `Document` (`$duplicates`), `Node` (`$kind`, `$span`, `$shadowed`), `Key` (`$span`), `JsonNumber`, `JsonObject`, `Pointer`, `Limits`, `Layout` (`$indent`, `$lineEnd`), `NewValue`, `Edits`, `Replacement` (`$range`), `Session`, `JsonError` (`$reason`, `$at`, `$textLine`, `$limit`), `PointerError` (`$reason`, `$at`), each of which implements `Problem\Explain` where the build carries `problem`, `RpcCall`, `RpcFailure` (`$code`), `RpcReply`, `Rpc`, `RpcBatched` (`$isBatch`), `RpcRequest` (`$version`, `$method`, `$notification`), `RpcAnswer` (`$version`), `RpcFault`, `RpcInvalid` (`$reason`, `$at`, `$version`), which implements `Problem\Explain` too, the enums `Reason`, `PointerKind`, `LineEnd`, `Integers`, `RpcVersion` and `RpcFlaw` | |
 | `csv` | `Limits`, `Reading`, `Table` (`$delimiter`, `$encoding`, `$marked`), `Row` (`$line`), `Writer`, `Guard`, `CsvError` (`$reason`, `$fileLine`, `$at`, `$most`), which implements `Problem\Explain` where the build carries `problem`, the enums `Delimiter` and `Reason` | |
 | `merge` | `Keyed`, of static members alone, `Merged` (`$clean`), `Conflict` (`$kind`, `$deleted`), `TextMerge` (`$clean`), `Hunk` (`$clean`), each of which keeps a map's keys and values or a text's lines behind methods, `Limits`, `MergeError` (`$reason`, `$version`, `$most`), which holds nothing of a text and implements `Problem\Explain` where the build carries `problem`, the enums `Kind`, `Side`, `Version` and `Reason` | |
+| `cloudevents` | `Event` (`$id`, `$type`), whose source, subject and extensions are behind methods, `Data` (`$kind`, `$length`), `Limits`, `Message`, whose headers are `Http\Headers`, `Received` (`$mode`), `CloudEventError` (`$reason`, `$attribute`, `$event`), which implements `Problem\Explain` where the build carries `problem`, the enums `Reason`, `Mode` and `DataKind` | |
 | `problem` | the interface `Explain`, `Code` (`$code`, `$status`, `$severity`, `$exit`, `$title`, `$docs`, `$index`, `$retired`), `Problem` (`$code`, `$what`, `$means`, `$todo`, `$retryAfter`, `$cause`, `$status`, `$severity`, `$exit`), `Repeated` (`$problem`, `$times`, `$said`), `Retry` (`$attempts`, `$backoff`), the enum `Severity` | |
 | `sse` | `Limits`, `Event` (`$name`, `$id`), `Parser`, `Reconnect` (`$lastEventId`, `$retry`), `Frame`, `SseError` (`$reason`, `$limit`), which implements `Problem\Explain` where the build carries `problem`, the enum `Reason` | |
 | `socket` | `Frames` (`$over`), which reads a server's frames or, made by `fromClient()`, a client's, `Arrived` (`$kind`, `$length`, `$code`), `Frame` and `Close`, of static members alone, `Handshake` (`$protocols`, `$most`, `$cleartext`), which hands its URL over as a `SecretText` and shows it withheld, `Place` (`$secured`, `$host`, `$port`, `$authority`), `Dial` (`$host`, `$address`, `$port`, `$opensSecured`, `$allowsCleartext`), `Received` (`$kind`, `$length`, `$code`), which shows its length alone, `FrameError` (`$reason`, `$closeCode`, `$why`), `NotASocket` and `NotADial` (`$reason`), each of which implements `Problem\Explain` where the build carries `problem`, the enums `Opcode`, `ReceivedKind`, `FrameFault`, `NotASocketKind` and `NotADialKind` | |

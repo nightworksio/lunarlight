@@ -69,6 +69,8 @@
 //! - `locale`: language tags, ranges, `Accept-Language` and spellings;
 //! - `merge`: two maps merged by their keys and two texts by their lines,
 //!   over what both started from, each with its conflicts named;
+//! - `cloudevents`: an event as CloudEvents 1.0 writes one, read from JSON,
+//!   a batch and HTTP, and written as each;
 //! - `messageformat`: reading, checking and writing translated messages;
 //! - `trace`: traces, metrics and logs as OpenTelemetry carries them, each
 //!   text through a redactor, written as the request that sends them.
@@ -136,6 +138,8 @@ mod cases;
 mod cbor;
 #[cfg(feature = "clock")]
 mod clock;
+#[cfg(feature = "cloudevents")]
+mod cloudevents;
 #[cfg(feature = "codegen")]
 mod codegen;
 #[cfg(feature = "crawl")]

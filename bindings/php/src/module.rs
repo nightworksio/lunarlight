@@ -51,6 +51,8 @@ pub fn get_module(module: ModuleBuilder) -> ModuleBuilder {
     let module = crate::sse::register(module);
     #[cfg(feature = "units")]
     let module = crate::units::register(module);
+    #[cfg(feature = "cloudevents")]
+    let module = crate::cloudevents::register(module);
     #[cfg(feature = "codegen")]
     let module = crate::codegen::register(module);
     #[cfg(feature = "locale")]
@@ -112,6 +114,9 @@ fn started(kind: i32, module_number: i32) -> i32 {
         exceptions,
         #[cfg(feature = "cbor")]
         crate::cbor::startup,
+        // `cloudevents`' enums are made as `http`'s are.
+        #[cfg(feature = "cloudevents")]
+        crate::cloudevents::startup,
         // `codegen`'s `Language` has methods of its cases, and its `Place` a
         // case named `Function`, a word of PHP's, which
         // `#[php_enum]` refuses.
