@@ -10,6 +10,7 @@
     }
   },
   "expect": {
-    "error": "address"
+    "error": "address",
+    "fault": "plain"
   }
 }

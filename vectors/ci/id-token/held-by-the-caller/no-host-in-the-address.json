@@ -1,0 +1,14 @@
+{
+  "component": "ci",
+  "case": "id-token/held-by-the-caller/no-host-in-the-address",
+  "input": {
+    "github": {
+      "url": "https:///idtoken",
+      "token": "an-invented-request-token"
+    }
+  },
+  "expect": {
+    "error": "address",
+    "fault": "host"
+  }
+}
