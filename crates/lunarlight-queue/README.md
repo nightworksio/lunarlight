@@ -50,6 +50,8 @@ What is here:
   they belong to, and sent from there to a host's own queue.
 - `Letters`, the messages those two tables keep set aside, each table
   a `Shelf`, for an operator's tools to read, send again and let go of.
+- `Receivers`, each receiver of one event with a queue of its own, and
+  the `Topic` the event is sent through to all of them.
 
 ```rust
 use lunarlight_json::{New, Node, Step};
@@ -168,6 +170,13 @@ Where it is the host's own, `Outbox::statement` writes the
 message to a table there, and `Outbox::run`, which a job of the
 application calls, sends it on: once at least, in order about each
 thing, whichever of any number of relays takes it.
+
+## One event and several receivers
+
+An event that several parts of an application act on goes to each in a
+queue of its own, all of them listed in one place, as `Receivers`. Each
+is tried again and set aside alone, and one that fails holds up no other.
+A receiver added later is sent the events from then on.
 
 ## Hosts
 

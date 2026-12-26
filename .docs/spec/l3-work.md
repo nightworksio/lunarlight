@@ -102,6 +102,13 @@ an application, and a program takes each with no crate of Moth, as
   queue that cannot be reached is asked again after a wait of five seconds,
   doubled up to a quarter of an hour, and never given up; a message its
   queue refuses is set aside with the queue's words, and holds up nothing.
+- **One event, several receivers.** `Receivers` lists them in one place:
+  each a queue of its own, its tries and its handler. A `Topic` sends the
+  event to each, under one id, so each is tried again and set aside alone
+  and one that fails holds up no other. Where one queue cannot be reached
+  the others are sent it all the same, and the failure is answered. None is
+  discovered. A receiver added later is sent the events from then on, and
+  none from before.
 - What is set aside, in the table or the outbox, is read a bounded number at
   a time, taken up again or let go of by its id. `Letters` holds those of
   both tables for an operator's tools, whatever their database.

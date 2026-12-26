@@ -80,6 +80,22 @@ fn a_second_consumer_of_a_queue_is_refused() {
 }
 
 #[test]
+fn the_consumers_of_two_are_joined_where_no_queue_is_in_both() {
+    let done = |_: Received<Note>| async { Ok::<(), Failure>(()) };
+    let of = |name: &str| {
+        let queue = Queue::new(QueueName::new(name).unwrap(), notes());
+        Queues::new()
+            .with(Consumer::new(queue, done, Undrawn))
+            .unwrap()
+    };
+    let joined = queues().and(of("post")).unwrap();
+    let names: Vec<_> = joined.names().map(QueueName::as_str).collect();
+    assert_eq!(names, ["mail", "pages", "post"]);
+    let doubled = queues().and(of("pages")).unwrap_err();
+    assert_eq!(doubled.queue(), &pages());
+}
+
+#[test]
 fn a_body_is_opened_and_delivered() {
     let queues = queues();
     let body = event("n-1", HI);

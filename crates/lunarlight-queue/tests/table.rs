@@ -13,7 +13,7 @@ mod table {
     use lunarlight_json::{New, Node, Step};
     use lunarlight_queue::{
         AsideKind, Consumer, DeadLetter, Delivery, Envelope, Failure, Message, MessageId, Polled,
-        Queue, QueueName, Queues, Received, Sender, SqlQueue, Tries, Unfit, Verdict,
+        Queue, QueueName, Queues, Received, Receivers, Sender, SqlQueue, Tries, Unfit, Verdict,
     };
     use lunarlight_rand::Undrawn;
     use lunarlight_store::{Sql as _, Statement, Value};
@@ -456,6 +456,47 @@ mod table {
         send(&queue, &[("f-1", 1)]).await;
         assert_eq!(queue.poll(&queues).await.unwrap(), polled(1, 0, 0));
         assert_eq!(handled(&log), BTreeMap::from([("f-1".to_owned(), 2)]));
+    }
+
+    #[tokio::test]
+    async fn a_receiver_that_fails_is_tried_again_alone() {
+        let sqlite = Sqlite::in_memory().unwrap();
+        let clock = FakeClock::default();
+        let queue = table(&sqlite, &clock);
+        queue.lay_out().await.unwrap();
+        let (does, fails) = (Log::default(), Log::default());
+        let logged = |log: &Log, answer: Answer| {
+            let log = Arc::clone(log);
+            move |received: Received<Job>| {
+                let id = received.id().to_string();
+                *log.lock().unwrap().entry(id).or_default() += 1;
+                std::future::ready(answer(received.message()))
+            }
+        };
+        let name = |text: &str| QueueName::new(text).unwrap();
+        let receivers = Receivers::new(job())
+            .with(name("mailing"), steady(3), logged(&does, DONE), Undrawn)
+            .unwrap()
+            .with(name("counting"), steady(3), logged(&fails, down), Undrawn)
+            .unwrap();
+        let topic = receivers.topic();
+        let event = topic.outgoing(id("e-1"), &Job { n: 1 }).unwrap();
+        sqlite
+            .transaction(topic.sent(&queue, &event))
+            .await
+            .unwrap();
+        // Sent again under its id, it is no second event.
+        topic.send(&queue, &event).await.unwrap();
+        let queues = receivers.into_queues();
+        assert_eq!(queue.poll(&queues).await.unwrap(), polled(1, 1, 0));
+        clock.advance(Duration::from_secs(1));
+        assert_eq!(queue.poll(&queues).await.unwrap(), polled(0, 1, 0));
+        clock.advance(Duration::from_secs(2));
+        assert_eq!(queue.poll(&queues).await.unwrap(), polled(0, 0, 1));
+        assert_eq!(handled(&does), BTreeMap::from([("e-1".to_owned(), 1)]));
+        assert_eq!(handled(&fails), BTreeMap::from([("e-1".to_owned(), 3)]));
+        let counting = queue.aside(&name("counting"), 9).await.unwrap();
+        assert_eq!(counting.len(), 1);
     }
 
     #[tokio::test]

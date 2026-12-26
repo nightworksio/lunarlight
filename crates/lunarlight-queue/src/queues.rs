@@ -85,6 +85,21 @@ impl Queues {
         Ok(self)
     }
 
+    /// The same, with each consumer of `others` as well.
+    ///
+    /// # Errors
+    ///
+    /// [`Doubled`] where the two have a consumer of one queue each.
+    pub fn and(mut self, others: Self) -> Result<Self, Doubled> {
+        for (name, consumer) in others.consumers {
+            if self.consumers.contains_key(&name) {
+                return Err(Doubled(name));
+            }
+            self.consumers.insert(name, consumer);
+        }
+        Ok(self)
+    }
+
     /// The name of each queue that has a consumer, in order.
     pub fn names(&self) -> impl Iterator<Item = &QueueName> {
         self.consumers.keys()
