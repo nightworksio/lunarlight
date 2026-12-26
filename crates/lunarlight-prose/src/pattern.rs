@@ -1,6 +1,8 @@
 //! A pattern a value is written by: printf's, and a date's in the letters
 //! of `strftime`, of ICU and Java, and of PHP.
 
+use lunarlight_unicode::is_alphanumeric;
+
 use crate::PatternKind;
 use crate::cursor::Cursor;
 
@@ -61,7 +63,7 @@ fn is_printf(text: &str) -> bool {
                 found = true;
                 resume = end;
             }
-        } else if character.is_alphanumeric() {
+        } else if is_alphanumeric(character) {
             return false;
         }
     }

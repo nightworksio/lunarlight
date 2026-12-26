@@ -13,6 +13,9 @@ publish.workspace = true
 # The words of a name, by which a camel or Pascal case identifier is told
 # from one word.
 lunarlight-named.workspace = true
+# The letters and the digits of any script, at the one version of Unicode
+# every component reads a character by.
+lunarlight-unicode.workspace = true
 # A URL read as a browser reads one, so that what is called a URL is one.
 lunarlight-url.workspace = true
 
