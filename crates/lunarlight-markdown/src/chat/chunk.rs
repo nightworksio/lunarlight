@@ -554,19 +554,32 @@ fn places(piece: &Piece, level: Level) -> Vec<usize> {
         Level::Characters => text.char_indices().map(|(at, _)| at).collect(),
         _ => text.grapheme_indices(true).map(|(at, _)| at).collect(),
     };
-    starts
-        .into_iter()
-        .filter(|&at| at > 0)
-        .filter(|&at| !links.iter().any(|&(start, end)| start < at && at < end))
-        .filter(|&at| {
-            let before = bytes.get(at.saturating_sub(1)).copied();
-            match level {
-                Level::Lines => before == Some(b'\n'),
-                Level::Words => before == Some(b' ') && bytes.get(at) != Some(&b' '),
-                Level::Blocks | Level::Graphemes | Level::Characters => true,
-            }
-        })
-        .collect()
+    // The first starts the piece, where no cut is.
+    let starts = starts.into_iter().skip(1).filter(|&at| {
+        let before = bytes.get(at.saturating_sub(1)).copied();
+        match level {
+            Level::Lines => before == Some(b'\n'),
+            Level::Words => before == Some(b' ') && bytes.get(at) != Some(&b' '),
+            Level::Blocks | Level::Graphemes | Level::Characters => true,
+        }
+    });
+    outside(starts, links.into_iter()).collect()
+}
+
+/// Those of `places` that are within none of `links`, each its start and
+/// its end: a place at either edge of a link is not within it. Both are in
+/// order and no two links overlap, so a link that ends at or before one
+/// place is passed for every later one, and each is walked once: a line of
+/// many links takes time in proportion to its length.
+fn outside(
+    places: impl Iterator<Item = usize>,
+    links: impl Iterator<Item = (usize, usize)>,
+) -> impl Iterator<Item = usize> {
+    let mut links = links.peekable();
+    places.filter(move |&at| {
+        while links.next_if(|&(_, end)| end <= at).is_some() {}
+        links.peek().is_none_or(|&(start, _)| at <= start)
+    })
 }
 
 /// `piece` cut at each of `cuts`, in bytes of what it shows. A cut where
@@ -628,14 +641,19 @@ impl Cutter {
         self.current.push(event);
     }
 
+    /// Ends the piece being filled, where it holds a step. One that holds
+    /// none would leave the piece it is cut from whole beside it, to be cut
+    /// again the same way for ever.
     fn cut(&mut self) {
-        let before = std::mem::replace(&mut self.before, self.stack.clone());
-        self.pieces.push(Piece {
-            before,
-            events: std::mem::take(&mut self.current),
-            after: self.stack.clone(),
-            at: self.at,
-        });
+        if !self.current.is_empty() {
+            let before = std::mem::replace(&mut self.before, self.stack.clone());
+            self.pieces.push(Piece {
+                before,
+                events: std::mem::take(&mut self.current),
+                after: self.stack.clone(),
+                at: self.at,
+            });
+        }
     }
 
     fn finish(mut self) -> Vec<Piece> {
