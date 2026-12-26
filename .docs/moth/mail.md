@@ -231,6 +231,7 @@ kind says so: `without_passwords`, `without_passkeys`,
 | `Verify`, `Reset` | your wording, its link your callback with the token as `token` |
 | `Taken`, `PasswordChanged`, `Passkey` | your wording, which carries no link |
 | `FactorOn`, `FactorOff`, `RecoveryCodes`, `RecoveryUsed` | your wording, which carries no link |
+| `AppOff` | your wording: say that the password should be changed, as whoever tried a hundred codes had it |
 | `AccessKey` | your wording, the key's name where `{name}` stands, escaped in the HTML part |
 | `SignIn` | the mail `MagicLinks` wrote from its `LinkMail`, as it is |
 

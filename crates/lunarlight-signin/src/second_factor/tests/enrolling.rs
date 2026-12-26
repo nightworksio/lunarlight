@@ -145,6 +145,36 @@ fn a_change_to_the_factor_asks_for_a_sign_in_of_just_now() {
     assert!(!asks(&desk));
 }
 
+/// A password reset, or a sign-out, while a request of the session is under
+/// way: whoever held it neither locks the account with an app of theirs nor
+/// takes its own away.
+#[test]
+fn a_session_ended_meanwhile_changes_nothing_of_the_factor() {
+    for reset in [true, false] {
+        let (desk, ..) = Desk::enrolled();
+        let started = desk.session(ADA);
+        let session = started.session();
+        let app = shown(&desk, session);
+        let before = desk.record("second-factor");
+        let (kv, clock) = (&*desk.held.kv, &desk.held.clock);
+        if reset {
+            run(desk.sessions.end_all(kv, clock, ADA)).unwrap();
+        } else {
+            run(desk.sessions.end(kv, session)).unwrap();
+        }
+        desk.told.last();
+        let ports = desk.ports();
+        let refused = [
+            confirmed(&desk, session, &desk.code(&app, 0)).err(),
+            run(desk.factor.renew(&ports, session)).err(),
+            run(desk.factor.turn_off(&ports, session)).err(),
+        ];
+        assert_eq!(refused, [const { Some(SignInRefusal::NoSession) }; 3]);
+        assert_eq!(desk.record("second-factor"), before, "{reset}");
+        assert_eq!(desk.told.sent(), Vec::<Notice>::new(), "{reset}");
+    }
+}
+
 #[test]
 fn the_last_second_of_a_fresh_sign_in_is_fresh() {
     let (desk, ..) = Desk::enrolled();

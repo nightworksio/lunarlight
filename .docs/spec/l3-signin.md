@@ -313,6 +313,11 @@ nothing prints one.
   counted apart. A hundred wrong codes in a row turn the app off for the
   account (NIST SP 800-63B, section 3.2.2), `throttled` with no wait, until
   a recovery code holds or an app is enrolled again.
+- **An app turned off is told.** Whoever tried the hundred codes had proved
+  the first factor, so the person is sent `app_off`, whose mail says that the
+  password should be changed. Where they are reached is asked before the last
+  of the hundred is looked at: where that is not answered it is `accounts`,
+  and is neither judged nor counted.
 - **Recovery codes.** Ten at a time, each 112 random bits as 28 hex digits
   in groups of four, shown once. At 112 bits a plain hash is enough (NIST
   SP 800-63B, section 3.1.2.2), so each is kept as its SHA-256; one is

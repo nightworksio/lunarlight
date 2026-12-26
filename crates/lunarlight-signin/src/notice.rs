@@ -93,6 +93,17 @@ pub enum Notice {
         /// The address the application knows the person by.
         address: String,
     },
+    /// The account's authenticator app was turned off, as
+    /// [`MOST_WRONG`](crate::MOST_WRONG) of its codes in a row were wrong, and
+    /// a recovery code alone confirms a sign-in until one held.
+    ///
+    /// Whoever tried them had proved the first factor. So the mail says that
+    /// the password should be changed, where the account has one, which ends
+    /// what they had begun as well.
+    AppOff {
+        /// The address the application knows the person by.
+        address: String,
+    },
     /// New recovery codes were made, and those before them open nothing.
     RecoveryCodes {
         /// The address the application knows the person by.
@@ -126,6 +137,7 @@ impl Notice {
             | Self::Passkey { address }
             | Self::FactorOn { address }
             | Self::FactorOff { address }
+            | Self::AppOff { address }
             | Self::RecoveryCodes { address }
             | Self::RecoveryUsed { address }
             | Self::AccessKey { address, .. } => address,
@@ -164,7 +176,7 @@ impl Notice {
 
     /// Which notice it is, in `snake_case`: `verify`, `reset`, `taken`,
     /// `sign_in`, `password_changed`, `passkey`, `factor_on`, `factor_off`,
-    /// `recovery_codes`, `recovery_used` or `access_key`.
+    /// `app_off`, `recovery_codes`, `recovery_used` or `access_key`.
     #[must_use]
     pub const fn kind(&self) -> &'static str {
         match self {
@@ -176,6 +188,7 @@ impl Notice {
             Self::Passkey { .. } => "passkey",
             Self::FactorOn { .. } => "factor_on",
             Self::FactorOff { .. } => "factor_off",
+            Self::AppOff { .. } => "app_off",
             Self::RecoveryCodes { .. } => "recovery_codes",
             Self::RecoveryUsed { .. } => "recovery_used",
             Self::AccessKey { .. } => "access_key",
@@ -275,6 +288,7 @@ mod tests {
             (Notice::Passkey { address: address() }, "passkey", None),
             (Notice::FactorOn { address: address() }, "factor_on", None),
             (Notice::FactorOff { address: address() }, "factor_off", None),
+            (Notice::AppOff { address: address() }, "app_off", None),
             (
                 Notice::RecoveryCodes { address: address() },
                 "recovery_codes",

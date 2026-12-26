@@ -8,6 +8,7 @@ fn notice(kind: &str) -> Notice {
     match kind {
         "factor_on" => Notice::FactorOn { address },
         "factor_off" => Notice::FactorOff { address },
+        "app_off" => Notice::AppOff { address },
         "recovery_codes" => Notice::RecoveryCodes { address },
         _ => Notice::RecoveryUsed { address },
     }
@@ -34,6 +35,44 @@ fn a_person_is_told_of_each_change_and_of_a_recovery_code_used() {
     // There is nothing to turn off again.
     run(desk.factor.turn_off(&desk.ports(), off.session())).unwrap();
     assert_eq!(kinds(), 1);
+}
+
+#[test]
+fn a_person_is_told_that_their_app_was_turned_off_by_whoever_had_their_password() {
+    let (mut desk, totp, codes) = Desk::enrolled();
+    assert_eq!(desk.told.last(), Some(notice("factor_on")));
+    let many = Rate::every(Duration::from_secs(1)).burst(300);
+    desk.factor = desk.factor.guesses(many);
+    let browser = desk.half();
+    let wrong = |desk: &Desk| desk.answer(&browser, &typed("no")).unwrap_err();
+    for _ in 1..MOST_WRONG {
+        assert_eq!(wrong(&desk), SignInRefusal::SecondFactor);
+    }
+    // A wrong recovery code turns nothing off.
+    assert!(desk.recover(&browser, "no").is_err());
+    assert_eq!(desk.told.sent(), Vec::<Notice>::new());
+    // The last is not looked at where nobody could be told, right or wrong.
+    desk.contacts = Reached(Err(Unkept));
+    assert_eq!(wrong(&desk), SignInRefusal::Accounts);
+    let right = desk.answer(&browser, &desk.code(&totp, 0));
+    assert_eq!(right.unwrap_err(), SignInRefusal::Accounts);
+    assert!(!desk.kept().unwrap().app_off());
+    desk.contacts = Reached(Ok(Some(MAIL)));
+    assert_eq!(wrong(&desk), SignInRefusal::SecondFactor);
+    assert!(desk.kept().unwrap().app_off());
+    assert_eq!(desk.told.sent(), [notice("app_off")]);
+    // Those tried after it say nothing more.
+    assert_eq!(wrong(&desk), SignInRefusal::Throttled { wait: None });
+    assert_eq!(desk.told.sent().len(), 1);
+    // The last turns nothing off where it holds.
+    desk.recover(&browser, &codes[0]).unwrap();
+    assert_eq!(desk.told.last(), Some(notice("recovery_used")));
+    let browser = desk.half();
+    for _ in 1..MOST_WRONG {
+        assert!(desk.answer(&browser, &typed("no")).is_err());
+    }
+    desk.answer(&browser, &desk.code(&totp, 0)).unwrap();
+    assert_eq!(desk.told.sent(), [notice("app_off")]);
 }
 
 #[test]

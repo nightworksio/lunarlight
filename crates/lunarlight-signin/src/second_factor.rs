@@ -69,6 +69,9 @@ pub const ENROL_LASTS: Duration = Duration::from_mins(10);
 /// that holds counts them from none again.
 pub const MOST_WRONG: u32 = 100;
 
+/// The wrong codes in a row after which one more turns the app off.
+const LAST_WRONG: u32 = MOST_WRONG.saturating_sub(1);
+
 /// The fewest bytes of the key a secret is sealed under: 256 bits, as many
 /// as the cipher's.
 pub const FEWEST_SEALING_BYTES: usize = 32;
@@ -383,15 +386,21 @@ impl SecondFactor {
     /// step holds again, whoever carries it. A wrong one leaves the half
     /// sign-in as it was, to be tried again.
     ///
+    /// [`Notice::AppOff`] is put in the outbox for the person once
+    /// [`MOST_WRONG`] in a row were wrong, as whoever tried them had proved
+    /// the first factor. Where to is asked before the last of them is looked
+    /// at, so that the app is not turned off with nobody told.
+    ///
     /// # Errors
     ///
     /// As [`waiting`](Self::waiting) says; [`SignInRefusal::SecondFactor`]
     /// where the code does not hold, was taken, or is of a step before one
     /// that was; [`SignInRefusal::Throttled`] past the account's codes, and
     /// with no wait once [`MOST_WRONG`] in a row were wrong, after which a
-    /// recovery code alone signs in; [`SignInRefusal::Unrandom`] where no id
-    /// could be drawn; and [`SignInRefusal::Setting`] where the secret opens
-    /// under no key.
+    /// recovery code alone signs in; [`SignInRefusal::Accounts`] where the
+    /// contacts were asked and did not answer, the code then not looked at;
+    /// [`SignInRefusal::Unrandom`] where no id could be drawn; and
+    /// [`SignInRefusal::Setting`] where the secret opens under no key.
     pub async fn answer<A, K, S, R, C>(
         &self,
         ports: &FactorPorts<'_, A, K, S, R, C>,
@@ -507,7 +516,8 @@ impl SecondFactor {
     ///
     /// [`SignInRefusal::NoFactor`] where no enrolment waits, or it was begun
     /// longer ago than [`ENROL_LASTS`]; [`SignInRefusal::SecondFactor`]
-    /// where the code does not hold; [`SignInRefusal::Unrandom`] where
+    /// where the code does not hold; [`SignInRefusal::NoSession`] where
+    /// `session` was ended since it was found, and the enrolment waits still; [`SignInRefusal::Unrandom`] where
     /// nothing could be drawn; [`SignInRefusal::Setting`] where the secret
     /// opens under no key; and [`SignInRefusal::Accounts`] and
     /// [`SignInRefusal::Store`] where either did not answer.
@@ -536,6 +546,7 @@ impl SecondFactor {
         let step = held_at(&totp, ports.clock, code, None)?.ok_or(SignInRefusal::SecondFactor)?;
         let (codes, recovery) = Recovery::drawn(ports.random)?;
         let told = reached(ports.contacts, subject).await?;
+        self.sessions.stands(ports.kv, session).await?;
         // Taken before the factor is kept, so of two requests that carry
         // the first code one is shown recovery codes, and they are the ones
         // that hold.
@@ -567,8 +578,9 @@ impl SecondFactor {
     /// # Errors
     ///
     /// [`SignInRefusal::NotFresh`] where the person signed in too long ago;
-    /// [`SignInRefusal::Store`] where the store did not answer, the factor
-    /// then turned off or not; [`SignInRefusal::Accounts`] where the
+    /// [`SignInRefusal::NoSession`] where `session` was ended since it was
+    /// found, and the factor stands; [`SignInRefusal::Store`] where the store
+    /// did not answer, the factor then turned off or not; [`SignInRefusal::Accounts`] where the
     /// contacts did not answer, and it was not; and
     /// [`SignInRefusal::Unrandom`] where no id could be drawn.
     pub async fn turn_off<A, K, S, R, C>(
@@ -587,6 +599,7 @@ impl SecondFactor {
         let subject = session.subject();
         if self.sessions.factor(ports.kv, subject).await?.is_some() {
             let told = reached(ports.contacts, subject).await?;
+            self.sessions.stands(ports.kv, session).await?;
             kept::gone(ports.kv, &self.sessions.factor_key(subject)).await?;
             tell(ports.outbox, told, |address| Notice::FactorOff { address });
         }
@@ -602,7 +615,9 @@ impl SecondFactor {
     /// # Errors
     ///
     /// [`SignInRefusal::NotFresh`] where the person signed in too long ago;
-    /// [`SignInRefusal::NoFactor`] where the account has no second factor;
+    /// [`SignInRefusal::NoSession`] where `session` was ended since it was
+    /// found; [`SignInRefusal::NoFactor`] where the account has no second
+    /// factor;
     /// [`SignInRefusal::Unrandom`] where nothing could be drawn;
     /// [`SignInRefusal::Setting`] where what is kept cannot be read; and
     /// [`SignInRefusal::Accounts`] and [`SignInRefusal::Store`] where either
@@ -624,6 +639,7 @@ impl SecondFactor {
         let key = self.sessions.factor_key(subject);
         let (codes, recovery) = Recovery::drawn(ports.random)?;
         let told = reached(ports.contacts, subject).await?;
+        self.sessions.stands(ports.kv, session).await?;
         for _ in 0..TRIES {
             let stamped = kept::read(ports.kv, &key).await?;
             let stamped = stamped.ok_or(SignInRefusal::NoFactor)?;
@@ -713,7 +729,7 @@ impl SecondFactor {
     /// counted or a recovery code gone, is written over what it was judged
     /// by alone, and judged again where another request wrote first: so of
     /// two requests that carry one code, one is let in, and no wrong one
-    /// goes uncounted.
+    /// goes uncounted. The person is told where it turned their app off.
     async fn spend<A, K, S, R, C>(
         &self,
         ports: &FactorPorts<'_, A, K, S, R, C>,
@@ -721,7 +737,7 @@ impl SecondFactor {
         given: &Given<'_>,
     ) -> Result<usize, SignInRefusal>
     where
-        A: ?Sized,
+        A: Contacts + ?Sized,
         K: Kv + ?Sized,
         S: Sealer + ?Sized,
         R: ?Sized,
@@ -734,6 +750,12 @@ impl SecondFactor {
             // no more than that a password held: the sign-in is begun again.
             let stamped = stamped.ok_or(SignInRefusal::NoFlow)?;
             let mut factor = Factor::kept(&stamped.value)?;
+            let told = match given {
+                Given::Code(_) if factor.wrong == LAST_WRONG => {
+                    reached(ports.contacts, subject).await?
+                }
+                _ => None,
+            };
             let holds = match given {
                 Given::Recovery(code) => factor.recovery.spend(code),
                 Given::Code(code) => self.takes(ports, subject, &mut factor, code).await?,
@@ -745,11 +767,11 @@ impl SecondFactor {
             };
             let stamp = Some(stamped.versionstamp);
             if kept::written(ports.kv, &key, &factor.written(), stamp).await? {
-                return if holds {
-                    Ok(factor.recovery.left())
-                } else {
-                    Err(SignInRefusal::SecondFactor)
-                };
+                if holds {
+                    return Ok(factor.recovery.left());
+                }
+                tell(ports.outbox, told, |address| Notice::AppOff { address });
+                return Err(SignInRefusal::SecondFactor);
             }
         }
         Err(CONTENDED)

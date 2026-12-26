@@ -531,6 +531,8 @@ async fn code(
 A code is taken once, and so is each recovery code. An account is let five
 tries at once and one more every five minutes, from wherever they come. A
 hundred wrong codes in a row turn the app off until a recovery code holds.
+The person is then sent `Notice::AppOff`: whoever tried them had the password,
+so your mail says that it should be changed.
 
 ### An app enrolled
 

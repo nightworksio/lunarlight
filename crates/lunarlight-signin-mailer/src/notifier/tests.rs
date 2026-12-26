@@ -206,6 +206,11 @@ fn a_change_to_an_account_is_worded_as_its_kind_is_and_a_key_by_its_name() {
             "It is off.",
         ),
         (
+            Notice::AppOff { address: address() },
+            "Wrong",
+            "Too many were.",
+        ),
+        (
             Notice::RecoveryCodes { address: address() },
             "Codes",
             "They are new.",
