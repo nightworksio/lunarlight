@@ -1,0 +1,145 @@
+# Lunarlight — TODO, P10: what Moth gains next (agent: per item)
+
+Part of [TODO.md](../../TODO.md), after [the parts it has](moth.md).
+
+Every part here follows one rule. It is explicit and typed, and works alone:
+an engine is a component of the kit, and a thin crate joins it to Moth. It
+follows an open standard where there is one. It holds no global state, finds
+nothing by a name's convention, and wires nothing the application did not
+write. What is missing is refused as the application starts.
+
+## The rule kept by what is there
+
+- [ ] **P10.41 The parts work without the framework.** (XL) The engines of the
+      queue, SQL, the workflow, mail and sign-in are components of the kit,
+      which name no crate of Moth; `moth-queue`, `moth-sql`, `moth-workflow`,
+      `moth-mail` and `moth-auth` join each to an application and hold nothing
+      else. `lunarlight-arch` holds the line.
+- [ ] **P10.42 Missing wiring is refused at the start.** (M) An application
+      whose route takes what nothing gives it, a bearer token, a session, a
+      verified webhook or a parameter its path does not name, does not start,
+      and says which route and what is missing. No such fault is left to a
+      request.
+- [ ] **P10.43 What an application keeps, its host runs.** (S) A host that
+      cannot run the workflows or the queues an application keeps refuses to
+      start it, by a kind, on every host.
+- [ ] **P10.44 A host takes no default in silence.** (S) `moth-spin` is handed
+      what reads its settings, as the native host is, and a database that is
+      not named is refused, or named by the application.
+- [ ] **P10.45 No state of the process, no open bag.** (M) `moth-contract`
+      keeps the schemas of an application in its contract and not in a
+      `static`. What a feature crate adds to an application is a typed part of
+      it, in place of a map by type. The one start of an isolate that a
+      platform forces says so.
+- [ ] **P10.46 A signed token in a standard form.** (M) `token` writes and
+      reads tokens another library can check, by a published standard and one
+      algorithm the application fixes, which no token chooses. The owner
+      chooses the standard on a short comparison: JWT held to RFC 8725, or
+      PASETO.
+
+## HTTP, safer and nearer to its standards
+
+- [ ] **P10.47 Security headers.** (S) Every answer carries a strict set by
+      default: a Content-Security-Policy (CSP 3) with a nonce for each answer,
+      `Strict-Transport-Security` (RFC 6797) over TLS, `nosniff`, a referrer
+      policy and no framing. Each is changed by a typed builder, for a group
+      too, and a part left out is left out by name.
+- [ ] **P10.48 The client behind a proxy.** (S) `Peer` is the client that
+      `http`'s proxy reader finds in `Forwarded` (RFC 7239) or the header the
+      application names, where the connection comes from a proxy it trusts.
+      None is trusted by default. Limits, logs and the audit read it.
+- [ ] **P10.49 HTTP caching.** (M) An answer says how long it is kept and by
+      whom (RFC 9111), carries an entity tag made from its body or given, and
+      a conditional request is answered `304` or `412` (RFC 9110). An answer
+      to someone signed in is private unless it says otherwise.
+- [ ] **P10.50 Compressed answers.** (M) `gzip` writes as well as reads. A
+      host that has no compression of its own compresses by `Accept-Encoding`
+      (RFC 9110), above a size, never an answer that is compressed already,
+      and never one that holds a secret beside what a client sent.
+- [ ] **P10.51 Limits a client can see.** (S) A limited route names what is
+      left and when it is whole again, in the `RateLimit` fields of the IETF
+      draft, whose version is named in one place.
+- [ ] **P10.52 Large bodies as a stream.** (L) A handler reads a body, and
+      answers with one, piece by piece, within bounds of size and time. A host
+      that cannot says so as the application starts.
+- [ ] **P10.53 A crash answered as a `500`.** (S) A panic in a handler is a
+      problem document (RFC 9457) and a line in the log with the request's id
+      on the native host, and shows nothing of itself. A wasm host, whose
+      instance ends, says what it does.
+
+## The contract
+
+- [ ] **P10.54 A route that is retired.** (S) A route is marked deprecated,
+      with the day it goes and what follows it: `Deprecation` (RFC 9745),
+      `Sunset` (RFC 8594), a `Link`, and `deprecated` in the document. The
+      diff refuses a route taken out before its day.
+- [ ] **P10.55 Rules of the application's own.** (M) A rule over a checked
+      value, or one that asks a store, answers in the same `422` beside the
+      schema's faults, each by its JSON pointer. A rule is a value the route
+      names, run in the order written.
+- [ ] **P10.56 OpenAPI 3.2.** (M) The document describes a stream's events by
+      `itemSchema` and the webhooks an application sends. 3.1 stays what is
+      written unless 3.2 is asked for, and both are read.
+
+## Work in the background
+
+- [ ] **P10.57 A message in a standard envelope.** (M) A queue carries
+      CloudEvents 1.0, with the W3C Trace Context, so another system reads it
+      and a trace follows a request into its job. The reader and the writer
+      are a component of the kit, in every language.
+- [ ] **P10.58 A message sent with its data.** (M) A message is a statement of
+      the same transaction as the data it belongs to, where the queue is a
+      table in that database; elsewhere a relay sends it from an outbox, once
+      at least and in order.
+- [ ] **P10.59 Webhooks that go out.** (M) A subscriber's deliveries are
+      signed by Standard Webhooks, retried with a growing wait, given up on by
+      a rule, kept as a record without their secrets, and sent only to public
+      addresses.
+- [ ] **P10.60 Commands for what failed.** (S) `moth-cli` lists the messages
+      set aside with why, sends one or all again, and lets one go.
+- [ ] **P10.61 One event, several receivers.** (M) An event goes to each
+      receiver the application lists in one place, each retried alone. None is
+      discovered.
+
+## Accounts and access
+
+- [ ] **P10.62 A second factor.** (M) A sign-in is confirmed by a code of an
+      authenticator app (RFC 6238), used once, or by a recovery code, kept as
+      a hash and used once. Tries are limited by account, the secret is sealed
+      at rest, and a half sign-in opens nothing but that step.
+- [ ] **P10.63 Access keys people make.** (M) A key has a name, scopes, an
+      expiry and a last use, is shown once, listed and revoked, and kept as a
+      hash. A route names the scope it asks, and one that is missing is
+      `insufficient_scope` (RFC 6750).
+- [ ] **P10.64 Tokens of a company's sign-in server.** (M) An API takes the
+      access tokens of an issuer it names: JWTs by RFC 9068, or opaque ones
+      asked after by RFC 7662. It names its issuers by RFC 9728.
+- [ ] **P10.65 Tools for assistants.** (M) `mcp`'s server is mounted at a
+      route, behind the `Origin` guard and the tokens of P10.64, each tool a
+      typed function the application lists.
+
+## Data, files and people
+
+- [ ] **P10.66 A cache.** (M) A component of its own over `store`: a value
+      kept for a time, worked out once however many ask, and served stale
+      while it is worked out again, as RFC 5861 means it. A key names whom a
+      value is for where it is not for everyone.
+- [ ] **P10.67 Uploads straight to storage.** (M) The files port signs a link
+      by which a client puts or gets one object for a time, held to a size, a
+      media type and a checksum. A directory of the host answers by a signed
+      route.
+- [ ] **P10.68 The reader's language.** (M) After the pilot of `translate`: a
+      request's language is found by RFC 4647 among those an application has,
+      handed to the handler as a value, and pages, mails and problems are
+      written in it by `messageformat`.
+
+## Running it
+
+- [ ] **P10.69 Logs a machine reads.** (M) A line has typed fields, the trace
+      and the span it belongs to, by OpenTelemetry's log model, written as
+      text, as JSON or over OTLP. Each field passes the redactor.
+- [ ] **P10.70 Settings as one type.** (M) An application reads its settings
+      once at the start into a type it wrote, from a reader it hands in, and
+      every one that is missing or wrong is listed at once, none by its value.
+
+`Idempotency-Key`, which belongs among these, is P9.142.
