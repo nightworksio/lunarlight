@@ -56,8 +56,9 @@ written form are in [L1 formats](l1-formats.md).
 ## L1 `lunarlight-gzip` (Rust only)
 
 - gzip read from bytes to bytes, so that what a stranger packed is
-  bounded before it is unpacked. Nothing touches a disk, and there is no
-  writer. The inflate is the crate's own.
+  bounded before it is unpacked, and written from bytes to bytes, whole or
+  in pieces. Nothing touches a disk. The inflate and the deflate are the
+  crate's own.
 - `read` reads the members of RFC 1952, one after the other, and answers
   the bytes they hold together. A member is a header, a deflate stream
   of RFC 1951 and its CRC-32 and size. What follows the last member must
@@ -97,6 +98,22 @@ written form are in [L1 formats](l1-formats.md).
   `incomplete`, `symbol`, `distance`, `checksum`, `size` and `truncated`.
   The error holds nothing of the bytes, and explains itself behind
   `problem`.
+- `write` packs bytes as one member, and a `Packer` those of a stream:
+  `push` takes a piece, `flush` packs what was held back for a reader that
+  waits, and `finish` ends the member. It holds at most 64 KiB.
+- What is written is the same on every host and at every time. The header
+  says no time, no name and no system, and a block is 32 KiB of the bytes
+  wherever the pieces were cut, unless a flush ends it sooner.
+- A block is stored, packed by the fixed code or by one of its own,
+  whichever is the fewest bits. So the gzip is longer than the bytes by at
+  most 20 bytes and 6 for each 32 KiB, begun or whole.
+- A match is looked for at 32 places at most, within 32 KiB and 258 bytes
+  long, so packing costs no more for bytes written to slow it down. A code
+  is held to deflate's 15 bits by package-merge.
+- A run of one byte packs a thousand times, past the ratio `read` takes by
+  default. A length tells how alike the parts are, so an answer that holds
+  a secret beside what a stranger chose is not packed.
 - Vectors under `vectors/gzip/`: those named `python-…` packed by zlib
   and `gzip-…` by `gzip`, and every input zlib reads answered as zlib
-  answers it. Fuzz target `gzip_read`.
+  answers it. Those below `write/` are held to the byte. Fuzz targets
+  `gzip_read` and `gzip_write`.
