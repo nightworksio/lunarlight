@@ -5,7 +5,9 @@ use std::future::Future;
 use std::sync::Arc;
 use std::time::SystemTime;
 
-use lunarlight_files::{Below, Entry, Files, FilesError, FilesErrorKind, Kept, Place};
+use lunarlight_files::{
+    Below, Cursor, Entry, Files, FilesError, FilesErrorKind, Kept, Place, Walk, Walked,
+};
 use lunarlight_files_std::Directory;
 
 /// Files below a directory of the machine, behind the kit's files port,
@@ -149,6 +151,21 @@ impl Files for TokioFiles {
             Place::Below(below) => Some(below.clone()),
         };
         blocking_at(place, move |place| files.list_blocking(place, most))
+    }
+
+    fn walk(
+        &self,
+        directory: Place<'_>,
+        walk: Walk,
+        after: &Cursor,
+    ) -> impl Future<Output = Result<Option<Walked>, FilesError>> + Send {
+        let files = Arc::clone(&self.directory);
+        let place = match directory {
+            Place::Root => None,
+            Place::Below(below) => Some(below.clone()),
+        };
+        let after = after.clone();
+        blocking_at(place, move |place| files.walk_blocking(place, walk, &after))
     }
 
     fn modified(
