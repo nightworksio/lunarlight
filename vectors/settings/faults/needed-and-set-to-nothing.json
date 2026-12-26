@@ -1,0 +1,26 @@
+{
+  "component": "settings",
+  "case": "faults/needed-and-set-to-nothing",
+  "input": {
+    "set": {
+      "KEY": ""
+    },
+    "ask": [
+      {
+        "name": "KEY",
+        "as": "secret"
+      }
+    ]
+  },
+  "expect": {
+    "ok": {
+      "faults": [
+        {
+          "name": "KEY",
+          "kind": "missing"
+        }
+      ],
+      "says": "1 setting cannot be used: KEY is missing"
+    }
+  }
+}

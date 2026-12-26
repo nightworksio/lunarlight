@@ -1,0 +1,28 @@
+{
+  "component": "settings",
+  "case": "types/i32",
+  "input": {
+    "set": {
+      "LEAST": "-2147483648",
+      "MOST": "2147483647"
+    },
+    "ask": [
+      {
+        "name": "LEAST",
+        "as": "i32"
+      },
+      {
+        "name": "MOST",
+        "as": "i32"
+      }
+    ]
+  },
+  "expect": {
+    "ok": {
+      "settings": {
+        "LEAST": "-2147483648",
+        "MOST": "2147483647"
+      }
+    }
+  }
+}

@@ -1,0 +1,32 @@
+{
+  "component": "settings",
+  "case": "types/usize",
+  "input": {
+    "set": {
+      "A": "12",
+      "B": "-1"
+    },
+    "ask": [
+      {
+        "name": "A",
+        "as": "usize"
+      },
+      {
+        "name": "B",
+        "as": "usize"
+      }
+    ]
+  },
+  "expect": {
+    "ok": {
+      "faults": [
+        {
+          "name": "B",
+          "kind": "wrong",
+          "expects": "a whole number that is not negative"
+        }
+      ],
+      "says": "1 setting cannot be used: B is not a whole number that is not negative"
+    }
+  }
+}

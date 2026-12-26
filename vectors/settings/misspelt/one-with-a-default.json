@@ -1,0 +1,30 @@
+{
+  "component": "settings",
+  "case": "misspelt/one-with-a-default",
+  "input": {
+    "given": true,
+    "set": {
+      "WORKRES": "9"
+    },
+    "ask": [
+      {
+        "name": "WORKERS",
+        "as": "u8",
+        "or": "4"
+      }
+    ]
+  },
+  "expect": {
+    "ok": {
+      "settings": {
+        "WORKERS": "4"
+      },
+      "misspelt": [
+        [
+          "WORKERS",
+          "WORKRES"
+        ]
+      ]
+    }
+  }
+}

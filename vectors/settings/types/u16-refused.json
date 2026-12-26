@@ -1,0 +1,57 @@
+{
+  "component": "settings",
+  "case": "types/u16-refused",
+  "input": {
+    "set": {
+      "UNDER": "-1",
+      "OVER": "65536",
+      "SPACED": " 1",
+      "FRACTION": "1.0"
+    },
+    "ask": [
+      {
+        "name": "UNDER",
+        "as": "u16"
+      },
+      {
+        "name": "OVER",
+        "as": "u16"
+      },
+      {
+        "name": "SPACED",
+        "as": "u16"
+      },
+      {
+        "name": "FRACTION",
+        "as": "u16"
+      }
+    ]
+  },
+  "expect": {
+    "ok": {
+      "faults": [
+        {
+          "name": "UNDER",
+          "kind": "wrong",
+          "expects": "a whole number from 0 to 65535"
+        },
+        {
+          "name": "OVER",
+          "kind": "wrong",
+          "expects": "a whole number from 0 to 65535"
+        },
+        {
+          "name": "SPACED",
+          "kind": "wrong",
+          "expects": "a whole number from 0 to 65535"
+        },
+        {
+          "name": "FRACTION",
+          "kind": "wrong",
+          "expects": "a whole number from 0 to 65535"
+        }
+      ],
+      "says": "4 settings cannot be used: UNDER is not a whole number from 0 to 65535; OVER is not a whole number from 0 to 65535; SPACED is not a whole number from 0 to 65535; FRACTION is not a whole number from 0 to 65535"
+    }
+  }
+}

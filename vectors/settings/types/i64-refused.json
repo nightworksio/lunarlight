@@ -1,0 +1,57 @@
+{
+  "component": "settings",
+  "case": "types/i64-refused",
+  "input": {
+    "set": {
+      "UNDER": "-9223372036854775809",
+      "OVER": "9223372036854775808",
+      "SPACED": " 1",
+      "FRACTION": "1.0"
+    },
+    "ask": [
+      {
+        "name": "UNDER",
+        "as": "i64"
+      },
+      {
+        "name": "OVER",
+        "as": "i64"
+      },
+      {
+        "name": "SPACED",
+        "as": "i64"
+      },
+      {
+        "name": "FRACTION",
+        "as": "i64"
+      }
+    ]
+  },
+  "expect": {
+    "ok": {
+      "faults": [
+        {
+          "name": "UNDER",
+          "kind": "wrong",
+          "expects": "a whole number from -9223372036854775808 to 9223372036854775807"
+        },
+        {
+          "name": "OVER",
+          "kind": "wrong",
+          "expects": "a whole number from -9223372036854775808 to 9223372036854775807"
+        },
+        {
+          "name": "SPACED",
+          "kind": "wrong",
+          "expects": "a whole number from -9223372036854775808 to 9223372036854775807"
+        },
+        {
+          "name": "FRACTION",
+          "kind": "wrong",
+          "expects": "a whole number from -9223372036854775808 to 9223372036854775807"
+        }
+      ],
+      "says": "4 settings cannot be used: UNDER is not a whole number from -9223372036854775808 to 9223372036854775807; OVER is not a whole number from -9223372036854775808 to 9223372036854775807; SPACED is not a whole number from -9223372036854775808 to 9223372036854775807; FRACTION is not a whole number from -9223372036854775808 to 9223372036854775807"
+    }
+  }
+}

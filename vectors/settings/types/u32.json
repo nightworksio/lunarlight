@@ -1,0 +1,28 @@
+{
+  "component": "settings",
+  "case": "types/u32",
+  "input": {
+    "set": {
+      "LEAST": "0",
+      "MOST": "4294967295"
+    },
+    "ask": [
+      {
+        "name": "LEAST",
+        "as": "u32"
+      },
+      {
+        "name": "MOST",
+        "as": "u32"
+      }
+    ]
+  },
+  "expect": {
+    "ok": {
+      "settings": {
+        "LEAST": "0",
+        "MOST": "4294967295"
+      }
+    }
+  }
+}

@@ -1,0 +1,28 @@
+{
+  "component": "settings",
+  "case": "types/u16",
+  "input": {
+    "set": {
+      "LEAST": "0",
+      "MOST": "65535"
+    },
+    "ask": [
+      {
+        "name": "LEAST",
+        "as": "u16"
+      },
+      {
+        "name": "MOST",
+        "as": "u16"
+      }
+    ]
+  },
+  "expect": {
+    "ok": {
+      "settings": {
+        "LEAST": "0",
+        "MOST": "65535"
+      }
+    }
+  }
+}

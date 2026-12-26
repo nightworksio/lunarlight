@@ -1,0 +1,57 @@
+{
+  "component": "settings",
+  "case": "types/addresses-refused",
+  "input": {
+    "set": {
+      "A": "192.0.2.256",
+      "B": "2001:db8::1",
+      "C": "192.0.2.1",
+      "D": "localhost:80"
+    },
+    "ask": [
+      {
+        "name": "A",
+        "as": "ip"
+      },
+      {
+        "name": "B",
+        "as": "ipv4"
+      },
+      {
+        "name": "C",
+        "as": "ipv6"
+      },
+      {
+        "name": "D",
+        "as": "address"
+      }
+    ]
+  },
+  "expect": {
+    "ok": {
+      "faults": [
+        {
+          "name": "A",
+          "kind": "wrong",
+          "expects": "an IP address"
+        },
+        {
+          "name": "B",
+          "kind": "wrong",
+          "expects": "an IPv4 address"
+        },
+        {
+          "name": "C",
+          "kind": "wrong",
+          "expects": "an IPv6 address"
+        },
+        {
+          "name": "D",
+          "kind": "wrong",
+          "expects": "an address and a port, such as 127.0.0.1:8080"
+        }
+      ],
+      "says": "4 settings cannot be used: A is not an IP address; B is not an IPv4 address; C is not an IPv6 address; D is not an address and a port, such as 127.0.0.1:8080"
+    }
+  }
+}

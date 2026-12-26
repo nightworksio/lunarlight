@@ -1,0 +1,30 @@
+{
+  "component": "settings",
+  "case": "misspelt/in-another-case",
+  "input": {
+    "given": true,
+    "set": {
+      "region": "eu"
+    },
+    "ask": [
+      {
+        "name": "REGION",
+        "as": "text",
+        "optional": true
+      }
+    ]
+  },
+  "expect": {
+    "ok": {
+      "settings": {
+        "REGION": null
+      },
+      "misspelt": [
+        [
+          "REGION",
+          "region"
+        ]
+      ]
+    }
+  }
+}

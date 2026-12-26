@@ -1,0 +1,28 @@
+{
+  "component": "settings",
+  "case": "types/bool",
+  "input": {
+    "set": {
+      "A": "true",
+      "B": "false"
+    },
+    "ask": [
+      {
+        "name": "A",
+        "as": "bool"
+      },
+      {
+        "name": "B",
+        "as": "bool"
+      }
+    ]
+  },
+  "expect": {
+    "ok": {
+      "settings": {
+        "A": "true",
+        "B": "false"
+      }
+    }
+  }
+}

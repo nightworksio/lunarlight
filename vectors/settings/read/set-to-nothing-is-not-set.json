@@ -1,0 +1,30 @@
+{
+  "component": "settings",
+  "case": "read/set-to-nothing-is-not-set",
+  "input": {
+    "set": {
+      "WORKERS": "",
+      "REGION": ""
+    },
+    "ask": [
+      {
+        "name": "WORKERS",
+        "as": "u8",
+        "or": "4"
+      },
+      {
+        "name": "REGION",
+        "as": "text",
+        "optional": true
+      }
+    ]
+  },
+  "expect": {
+    "ok": {
+      "settings": {
+        "WORKERS": "4",
+        "REGION": null
+      }
+    }
+  }
+}

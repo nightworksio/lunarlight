@@ -1,0 +1,27 @@
+{
+  "component": "settings",
+  "case": "faults/names-none-that-is-far",
+  "input": {
+    "given": true,
+    "set": {
+      "PATH": "a"
+    },
+    "ask": [
+      {
+        "name": "DATABASE_URL",
+        "as": "text"
+      }
+    ]
+  },
+  "expect": {
+    "ok": {
+      "faults": [
+        {
+          "name": "DATABASE_URL",
+          "kind": "missing"
+        }
+      ],
+      "says": "1 setting cannot be used: DATABASE_URL is missing"
+    }
+  }
+}

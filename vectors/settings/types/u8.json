@@ -1,0 +1,28 @@
+{
+  "component": "settings",
+  "case": "types/u8",
+  "input": {
+    "set": {
+      "LEAST": "0",
+      "MOST": "255"
+    },
+    "ask": [
+      {
+        "name": "LEAST",
+        "as": "u8"
+      },
+      {
+        "name": "MOST",
+        "as": "u8"
+      }
+    ]
+  },
+  "expect": {
+    "ok": {
+      "settings": {
+        "LEAST": "0",
+        "MOST": "255"
+      }
+    }
+  }
+}

@@ -1,0 +1,31 @@
+{
+  "component": "settings",
+  "case": "faults/names-none-that-is-asked-for",
+  "input": {
+    "given": true,
+    "set": {
+      "CACHE_URL": "a"
+    },
+    "ask": [
+      {
+        "name": "CACHE_URI",
+        "as": "text"
+      },
+      {
+        "name": "CACHE_URL",
+        "as": "text"
+      }
+    ]
+  },
+  "expect": {
+    "ok": {
+      "faults": [
+        {
+          "name": "CACHE_URI",
+          "kind": "missing"
+        }
+      ],
+      "says": "1 setting cannot be used: CACHE_URI is missing"
+    }
+  }
+}

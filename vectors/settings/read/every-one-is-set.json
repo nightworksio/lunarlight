@@ -1,0 +1,48 @@
+{
+  "component": "settings",
+  "case": "read/every-one-is-set",
+  "input": {
+    "set": {
+      "LISTEN": "127.0.0.1:8080",
+      "DATABASE_URL": "postgres://app:s3cr3t@db/app",
+      "WORKERS": "9",
+      "REGION": "eu",
+      "DATA": "data/app"
+    },
+    "ask": [
+      {
+        "name": "LISTEN",
+        "as": "address"
+      },
+      {
+        "name": "DATABASE_URL",
+        "as": "secret"
+      },
+      {
+        "name": "WORKERS",
+        "as": "u8",
+        "or": "4"
+      },
+      {
+        "name": "REGION",
+        "as": "text",
+        "optional": true
+      },
+      {
+        "name": "DATA",
+        "as": "path"
+      }
+    ]
+  },
+  "expect": {
+    "ok": {
+      "settings": {
+        "LISTEN": "127.0.0.1:8080",
+        "DATABASE_URL": "[REDACTED:DATABASE_URL]",
+        "WORKERS": "9",
+        "REGION": "eu",
+        "DATA": "data/app"
+      }
+    }
+  }
+}

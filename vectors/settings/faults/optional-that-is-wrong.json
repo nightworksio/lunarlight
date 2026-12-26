@@ -1,0 +1,28 @@
+{
+  "component": "settings",
+  "case": "faults/optional-that-is-wrong",
+  "input": {
+    "set": {
+      "DEBUG": "1"
+    },
+    "ask": [
+      {
+        "name": "DEBUG",
+        "as": "bool",
+        "optional": true
+      }
+    ]
+  },
+  "expect": {
+    "ok": {
+      "faults": [
+        {
+          "name": "DEBUG",
+          "kind": "wrong",
+          "expects": "true or false"
+        }
+      ],
+      "says": "1 setting cannot be used: DEBUG is not true or false"
+    }
+  }
+}

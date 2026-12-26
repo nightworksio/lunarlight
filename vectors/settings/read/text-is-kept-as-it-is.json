@@ -1,0 +1,22 @@
+{
+  "component": "settings",
+  "case": "read/text-is-kept-as-it-is",
+  "input": {
+    "set": {
+      "NAME": "  é \"a\" \n"
+    },
+    "ask": [
+      {
+        "name": "NAME",
+        "as": "text"
+      }
+    ]
+  },
+  "expect": {
+    "ok": {
+      "settings": {
+        "NAME": "  é \"a\" \n"
+      }
+    }
+  }
+}

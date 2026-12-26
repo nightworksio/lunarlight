@@ -1,0 +1,57 @@
+{
+  "component": "settings",
+  "case": "types/i32-refused",
+  "input": {
+    "set": {
+      "UNDER": "-2147483649",
+      "OVER": "2147483648",
+      "SPACED": " 1",
+      "FRACTION": "1.0"
+    },
+    "ask": [
+      {
+        "name": "UNDER",
+        "as": "i32"
+      },
+      {
+        "name": "OVER",
+        "as": "i32"
+      },
+      {
+        "name": "SPACED",
+        "as": "i32"
+      },
+      {
+        "name": "FRACTION",
+        "as": "i32"
+      }
+    ]
+  },
+  "expect": {
+    "ok": {
+      "faults": [
+        {
+          "name": "UNDER",
+          "kind": "wrong",
+          "expects": "a whole number from -2147483648 to 2147483647"
+        },
+        {
+          "name": "OVER",
+          "kind": "wrong",
+          "expects": "a whole number from -2147483648 to 2147483647"
+        },
+        {
+          "name": "SPACED",
+          "kind": "wrong",
+          "expects": "a whole number from -2147483648 to 2147483647"
+        },
+        {
+          "name": "FRACTION",
+          "kind": "wrong",
+          "expects": "a whole number from -2147483648 to 2147483647"
+        }
+      ],
+      "says": "4 settings cannot be used: UNDER is not a whole number from -2147483648 to 2147483647; OVER is not a whole number from -2147483648 to 2147483647; SPACED is not a whole number from -2147483648 to 2147483647; FRACTION is not a whole number from -2147483648 to 2147483647"
+    }
+  }
+}

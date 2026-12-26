@@ -1,0 +1,26 @@
+{
+  "component": "settings",
+  "case": "faults/names-none-unless-it-is-told-them",
+  "input": {
+    "set": {
+      "DATABASE_URI": "a"
+    },
+    "ask": [
+      {
+        "name": "DATABASE_URL",
+        "as": "secret"
+      }
+    ]
+  },
+  "expect": {
+    "ok": {
+      "faults": [
+        {
+          "name": "DATABASE_URL",
+          "kind": "missing"
+        }
+      ],
+      "says": "1 setting cannot be used: DATABASE_URL is missing"
+    }
+  }
+}

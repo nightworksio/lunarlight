@@ -1,0 +1,34 @@
+{
+  "component": "settings",
+  "case": "faults/names-the-one-that-was-meant",
+  "input": {
+    "given": true,
+    "set": {
+      "DATABASE_URI": "a"
+    },
+    "ask": [
+      {
+        "name": "DATABASE_URL",
+        "as": "secret"
+      }
+    ]
+  },
+  "expect": {
+    "ok": {
+      "faults": [
+        {
+          "name": "DATABASE_URL",
+          "kind": "missing",
+          "near": "DATABASE_URI"
+        }
+      ],
+      "says": "1 setting cannot be used: DATABASE_URL is missing, though DATABASE_URI is set",
+      "misspelt": [
+        [
+          "DATABASE_URL",
+          "DATABASE_URI"
+        ]
+      ]
+    }
+  }
+}

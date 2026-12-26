@@ -1,0 +1,46 @@
+{
+  "component": "settings",
+  "case": "faults/every-one-at-once",
+  "input": {
+    "set": {
+      "LISTEN": "8080",
+      "WORKERS": "many"
+    },
+    "ask": [
+      {
+        "name": "LISTEN",
+        "as": "address"
+      },
+      {
+        "name": "DATABASE_URL",
+        "as": "secret"
+      },
+      {
+        "name": "WORKERS",
+        "as": "u8",
+        "or": "4"
+      }
+    ]
+  },
+  "expect": {
+    "ok": {
+      "faults": [
+        {
+          "name": "LISTEN",
+          "kind": "wrong",
+          "expects": "an address and a port, such as 127.0.0.1:8080"
+        },
+        {
+          "name": "DATABASE_URL",
+          "kind": "missing"
+        },
+        {
+          "name": "WORKERS",
+          "kind": "wrong",
+          "expects": "a whole number from 0 to 255"
+        }
+      ],
+      "says": "3 settings cannot be used: LISTEN is not an address and a port, such as 127.0.0.1:8080; DATABASE_URL is missing; WORKERS is not a whole number from 0 to 255"
+    }
+  }
+}
