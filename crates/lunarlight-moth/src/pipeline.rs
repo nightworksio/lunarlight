@@ -14,6 +14,7 @@ use lunarlight_json::Limits as JsonLimits;
 
 use crate::answer::{Answered, Outcome, Response, allow, empty};
 use crate::document;
+use crate::group::Going;
 use crate::held;
 use crate::ids::{Ids, RequestId};
 use crate::log::{Level, Logs};
@@ -199,6 +200,8 @@ pub(crate) struct Pipeline {
     pub(crate) proxies: Option<TrustedProxies>,
     /// The security headers of each answer, where its group has none.
     pub(crate) security: Arc<SecurityHeaders>,
+    /// Its routes that are going, in the order they were added.
+    pub(crate) going: Vec<Going>,
     /// What is told of each request and each job, in the order the
     /// application took them.
     pub(crate) watches: Vec<Box<dyn Watch>>,
@@ -218,6 +221,7 @@ impl Pipeline {
             hooked: true,
             proxies: None,
             security: Arc::new(SecurityHeaders::strict()),
+            going: Vec::new(),
             watches: Vec::new(),
         }
     }

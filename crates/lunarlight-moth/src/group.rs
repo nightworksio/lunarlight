@@ -294,6 +294,13 @@ impl fmt::Debug for Group {
     }
 }
 
+/// A route that is going, and when.
+pub(crate) struct Going {
+    method: Method,
+    template: String,
+    retirement: Arc<Retirement>,
+}
+
 /// What every route added now shares: the prefix of the groups it is
 /// added inside, and what each of them holds a request by, the outermost
 /// first. Outside any group it is no prefix and nothing held.
@@ -308,6 +315,12 @@ impl Scope {
     /// prefix among them.
     pub(crate) fn is_in_a_group(&self) -> bool {
         !self.layers.is_empty()
+    }
+
+    /// What the innermost group here that says its routes are going says.
+    fn retirement(&self) -> Option<Arc<Retirement>> {
+        let mut layers = self.layers.iter().rev();
+        layers.find_map(|layer| layer.retirement.clone())
     }
 
     /// This scope with `group` inside it: its prefix after this one's, and
@@ -451,10 +464,31 @@ impl<C: Send + Sync + 'static, K: Hold> App<C, K> {
         let Wiring { needs, kept } = self.scope.given(wiring);
         let route = format!("{method} {written}");
         let handler = self.scope.guarded(keeping(kept, handler));
-        let template = self.router.add(method, &written, handler)?;
+        let template = self.router.add(method.clone(), &written, handler)?;
         self.unwired
             .extend(Unwired::of(&route, Some(&template), needs));
+        if let Some(retirement) = self.scope.retirement() {
+            let going = Going {
+                method,
+                template: written,
+                retirement,
+            };
+            self.pipeline.going.push(going);
+        }
         Ok(())
+    }
+
+    /// When the route of `method` and `template`, its whole template, goes,
+    /// where the innermost group that says so has it, as
+    /// [`Group::retired`] has: what a contract of the application's routes
+    /// says of it too.
+    #[must_use]
+    pub fn retirement(&self, method: &Method, template: &str) -> Option<&Retirement> {
+        self.pipeline
+            .going
+            .iter()
+            .find(|going| going.method == *method && going.template == template)
+            .map(|going| &*going.retirement)
     }
 }
 

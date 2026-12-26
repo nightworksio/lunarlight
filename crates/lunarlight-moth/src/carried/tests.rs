@@ -1,4 +1,4 @@
-use http::{Request, StatusCode};
+use http::{Method, Request, StatusCode};
 use lunarlight_http::{Csp, Listening, SecurityPart};
 use lunarlight_testkit::FakeRandom;
 
@@ -227,4 +227,26 @@ fn every_answer_of_a_route_that_is_going_says_so_a_refusal_among_them_and_no_oth
         let written: Vec<_> = answer.headers().get_all(LINK).iter().collect();
         assert_eq!(written, links, "{path}");
     }
+}
+
+#[test]
+fn an_application_says_which_of_its_routes_are_going_by_their_whole_template() {
+    let fine = || async { "fine" };
+    let app = App::new(())
+        .group(Group::new("/old").retired(going(1)), |app| {
+            app.get("/{id}", fine)?
+                .group(Group::new("/later").retired(going(2)), |app| {
+                    app.get("", fine)?.post("", fine)
+                })
+        })
+        .unwrap()
+        .get("/new", fine)
+        .unwrap();
+    let said = |method: Method, template: &str| app.retirement(&method, template).cloned();
+    assert_eq!(said(Method::GET, "/old/{id}"), Some(going(1)));
+    assert_eq!(said(Method::GET, "/old/later"), Some(going(2)));
+    assert_eq!(said(Method::POST, "/old/later"), Some(going(2)));
+    assert_eq!(said(Method::POST, "/old/{id}"), None);
+    assert_eq!(said(Method::GET, "/{id}"), None);
+    assert_eq!(said(Method::GET, "/new"), None);
 }
