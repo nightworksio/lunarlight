@@ -1,0 +1,18 @@
+{
+  "component": "aws",
+  "case": "s3/request/get-piece-of-a-key-that-climbs",
+  "input": {
+    "s3_request": {
+      "operation": "get_piece",
+      "bucket": "notes",
+      "key": "in/../a",
+      "region": "eu-west-1",
+      "tag": "\"v1\"",
+      "first": 8,
+      "last": 1048583
+    }
+  },
+  "expect": {
+    "error": "bad_key"
+  }
+}

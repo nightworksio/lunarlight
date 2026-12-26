@@ -217,7 +217,7 @@ The kind is `bad_status`, for a status below 100 or past 599.
 
 | Key | What it holds |
 |-----|---------------|
-| `operation` | `get`, `head`, `put`, `put_absent`, `put_as`, `delete` or `list`; or, of an object in parts, `begin`, `put_part`, `join`, `let_go` or `uploads`. |
+| `operation` | `get`, `get_piece`, `head`, `put`, `put_absent`, `put_as`, `delete` or `list`; or, of an object in parts, `begin`, `put_part`, `join`, `let_go` or `uploads`. |
 | `bucket`, `key` | The bucket's name, and the object's key, which `list` has none of, nor `uploads` unless it goes on after one. |
 | `region`, `given` | The region, and the base URL S3 is reached at where one is given, read as `endpoint` reads them, its prefix `s3`. |
 | `most` | For `get`, the most bytes of the object that are read. |
@@ -226,6 +226,7 @@ The kind is `bad_status`, for a status below 100 or past 599.
 | `upload` | For `put_part`, `join` and `let_go`, what S3 calls the upload; for `uploads`, the one of `key` it goes on after. |
 | `number`, `tags` | For `put_part`, the number of the part, and for `join`, the tag of each part in the order of their numbers. |
 | `prefix`, `after` | For `list` and `uploads`, what the keys begin with, and for `list`, what they sort after, left out where that is nothing. |
+| `tag`, `first`, `last` | For `get_piece`, the entity tag the object is to have, and the first and the last byte that are read of it. |
 | `deep` | For `list`, whether a key with a `/` after the prefix is named itself, and not by what it begins with. |
 
 The request is not signed: it is signed as any other, under S3's rules.
@@ -237,14 +238,16 @@ empty but for `put` and `put_absent`.
 
 The headers are `Content-Type: application/octet-stream` for `put`, that and
 `If-None-Match: *` for `put_absent`, the `media_type` as the `Content-Type`
-for `put_as`, and none otherwise.
+for `put_as`, a `Range` of the bytes and an `If-Match` of the `tag` for
+`get_piece`, and none otherwise.
 
 Beside them are `sealed`, whether the body is shown by its length alone, as
-`put`'s is; `most`, the most bytes of the answer read, 8192 or `get`'s
-`most` where that is more; and `repeatable`, whether it is said to be sent
-again where it went unanswered, as `put` and `delete` are. `put_absent` is
-not: sent again, it is answered that an object is there, which may be its
-own.
+`put`'s is; and `most`, the most bytes of the answer read: 8192, or `get`'s
+`most` or the bytes of a `get_piece` where that is more.
+
+`repeatable` is whether it is said to be sent again where it went unanswered,
+as `put` and `delete` are. `put_absent` is not: sent again, it is answered
+that an object is there, which may be its own.
 
 The kinds are those of `endpoint`, which is read first; then
 `bad_bucket`, for a bucket's name that is not 3 to 63 bytes of lower-case
@@ -276,19 +279,23 @@ of more than those.
 
 The input holds:
 
-- `operation`, as in `s3_request`, or `modified`, an answer to `head` read
-  for when the object was last put;
+- `operation`, as in `s3_request`, or, of an answer to `head`, `modified`, read
+  for when the object was last put, or `stored`, for all it says of it;
 - `status`;
 - `body`, the body as text, or `null` where it was longer than the request
   read;
 - `most`, for `get`;
-- `last_modified` and `etag`, the answer's `Last-Modified` and `ETag` headers
-  where it has them.
+- `last_modified`, `etag`, `content_length` and `content_range`, the answer's
+  headers of those names where it has them;
+- `tag`, `first` and `last`, for `get_piece`, what was asked for.
 
 `expect.ok` holds, by operation:
 
 - `get`: `object`, the object as text, or `null` where the key holds none;
+- `get_piece`: `piece`, the bytes as text;
 - `head`: `found`;
+- `stored`: `stored`, the object's `length`, its `tag` and when it was
+  `modified`, `null` where S3 does not say, or `null` where the key holds none;
 - `put` and `delete`: `done`, `true`;
 - `put_absent`: `put`, which is `false` where the status is `412`, an
   object being there;
@@ -306,6 +313,11 @@ The input holds:
   whose code is `NoSuchUpload`;
 - `uploads`: `uploads`, the `key`, the `upload` and when it was `begun` of each
   `Upload` of a `ListMultipartUploadsResult`.
+
+An object `stored` with no `Content-Length` or no strong `ETag` is the error
+`unversioned`. A `get_piece` answered `412`, `404` for its key, or with another
+`ETag` is `changed`, and one answered with other bytes than those asked for is
+`bad_piece`.
 
 A `begin` or a `put_part` that names no upload or no tag is the error
 `bad_part`, and an answer to `uploads` that is no such listing, whole, is

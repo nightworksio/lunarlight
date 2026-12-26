@@ -1,0 +1,17 @@
+{
+  "component": "aws",
+  "case": "s3/answer/stored-with-a-weak-tag",
+  "input": {
+    "s3_answer": {
+      "operation": "stored",
+      "status": 200,
+      "body": "",
+      "content_length": "7",
+      "etag": "W/\"v1\"",
+      "last_modified": "Mon, 14 Dec 2026 12:00:00 GMT"
+    }
+  },
+  "expect": {
+    "error": "unversioned"
+  }
+}

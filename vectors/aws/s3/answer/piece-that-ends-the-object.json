@@ -1,0 +1,21 @@
+{
+  "component": "aws",
+  "case": "s3/answer/piece-that-ends-the-object",
+  "input": {
+    "s3_answer": {
+      "operation": "get_piece",
+      "status": 206,
+      "body": "cde",
+      "etag": "\"v1\"",
+      "content_range": "bytes 2-4/5",
+      "tag": "\"v1\"",
+      "first": 2,
+      "last": 4
+    }
+  },
+  "expect": {
+    "ok": {
+      "piece": "cde"
+    }
+  }
+}

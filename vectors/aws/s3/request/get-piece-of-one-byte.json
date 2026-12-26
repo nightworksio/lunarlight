@@ -1,0 +1,35 @@
+{
+  "component": "aws",
+  "case": "s3/request/get-piece-of-one-byte",
+  "input": {
+    "s3_request": {
+      "operation": "get_piece",
+      "bucket": "notes",
+      "key": "in/a b.png",
+      "region": "eu-west-1",
+      "tag": "\"v1\"",
+      "first": 0,
+      "last": 0
+    }
+  },
+  "expect": {
+    "ok": {
+      "method": "GET",
+      "url": "https://s3.eu-west-1.amazonaws.com/notes/in/a%20b.png",
+      "headers": [
+        [
+          "Range",
+          "bytes=0-0"
+        ],
+        [
+          "If-Match",
+          "\"v1\""
+        ]
+      ],
+      "body": "",
+      "sealed": false,
+      "most": 8192,
+      "repeatable": false
+    }
+  }
+}
