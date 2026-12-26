@@ -160,5 +160,8 @@ write. What is missing is refused as the application starts.
 - [ ] **P10.70 Settings as one type.** (M) An application reads its settings
       once at the start into a type it wrote, from a reader it hands in, and
       every one that is missing or wrong is listed at once, none by its value.
+      In the tree: `settings`, over `secret`'s port. Left: the `Config` of
+      `moth-tokio` and of `moth-spin` read through it, so that a host tells
+      its own settings and the application's in one error.
 
 `Idempotency-Key`, which belongs among these, is P9.142.

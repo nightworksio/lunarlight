@@ -6,6 +6,7 @@ hold one anyway.
 | Component | What it is for | Rust | PHP | TypeScript |
 |---|---|---|---|---|
 | [`secret`](#secret) | a value that prints as its name, never its value | yes | yes | yes |
+| [`settings`](#settings) | an application's settings read once into its own type | yes | | |
 | [`redact`](#redact) | credentials taken out of text, JSON and streams | yes | yes | yes |
 | [`shown`](#shown) | text from elsewhere, written so a terminal shows what it is | yes | yes | yes |
 
@@ -110,6 +111,73 @@ missing, two sources clash, it is unreadable, or its store is
 unavailable. See the
 [crate README](../../crates/lunarlight-secret/README.md),
 [the spec](../spec/l0.md) and [`vectors/secret`](../../vectors/secret).
+
+## `settings`
+
+An application reads its settings once at its start, into a type it wrote,
+through the `Secrets` port it hands over. Every one that is missing or wrong
+is told at once, by its name and never by its value. A credential is a
+`Secret` in the type, and a default is written where it is read:
+
+<!-- from: crates/lunarlight-settings/src/lib.rs -->
+
+```rust
+use std::net::SocketAddr;
+
+use lunarlight_secret::{EnvSecrets, Secret, Secrets};
+use lunarlight_settings::{Error, Reader};
+use lunarlight_testkit::answered;
+
+struct Config {
+    listen: SocketAddr,
+    database: Secret<String>,
+    workers: u8,
+    region: Option<String>,
+}
+
+impl Config {
+    async fn read(secrets: &impl Secrets) -> Result<Self, Error> {
+        let mut from = Reader::new(secrets);
+        let listen = from.needed("LISTEN").await;
+        let database = from.needed("DATABASE_URL").await;
+        let workers = from.or("WORKERS", 4).await;
+        let region = from.optional("REGION").await;
+        from.finish(|| {
+            Ok(Self {
+                listen: listen?,
+                database: database?,
+                workers: workers?,
+                region: region?,
+            })
+        })
+    }
+}
+
+let set = |vars: &[(&str, &str)]| {
+    EnvSecrets::from_vars(vars.iter().map(|(name, value)| ((*name).into(), (*value).into())))
+};
+let given = set(&[("LISTEN", "127.0.0.1:8080"), ("DATABASE_URL", "postgres://app@db")]);
+let config = answered(Config::read(&given))??;
+assert_eq!((config.listen.port(), config.workers), (8080, 4));
+assert_eq!(config.region, None);
+assert_eq!(config.database.to_string(), "[REDACTED:DATABASE_URL]");
+
+let refused = answered(Config::read(&set(&[("LISTEN", "8080"), ("WORKERS", "many")])))?;
+assert_eq!(
+    refused.err().map(|error| error.to_string()).as_deref(),
+    Some(
+        "3 settings cannot be used: \
+         LISTEN is not an address and a port, such as 127.0.0.1:8080; \
+         DATABASE_URL is missing; \
+         WORKERS is not a whole number from 0 to 255"
+    )
+);
+```
+
+Told the names that are set, the reader names the one that was most likely
+meant for a missing setting, and finds a misspelt one that has a default. See
+the [crate README](../../crates/lunarlight-settings/README.md),
+[the spec](../spec/l1.md) and [`vectors/settings`](../../vectors/settings).
 
 ## `redact`
 

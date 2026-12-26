@@ -66,6 +66,8 @@ the areas.
   edited in place.
 - [`locale`](components/text.md#locale): language tags and the best
   match.
+- [`settings`](components/secrets.md#settings): an application's settings
+  read once into its own type, with every fault told at once.
 - [`merge`](components/text.md#merge): two maps or two texts merged over
   what both started from.
 - [`directive`](components/code.md#directive): a tool's directives in
