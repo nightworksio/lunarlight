@@ -419,3 +419,31 @@ fn an_answer_with_no_body_or_one_still_to_be_written_is_never_packed() {
     let app = answering(shortest).compression(Compression::new().least(0));
     assert_eq!(said(&asked(&app, Method::GET, &[TAKES])), PACKED);
 }
+
+#[test]
+fn a_file_written_as_it_is_sent_keeps_its_strong_tag_in_its_304_too() {
+    use crate::{AnswerStream, File, FileAsked};
+
+    let file = |answer: AnswerStream, asked: FileAsked| async move {
+        let length = u64::try_from(LONG).unwrap();
+        let file = File::written(answer, length, |_, mut writer| async move {
+            writer.send(vec![b'a'; LONG]).await?;
+            writer.end()
+        });
+        let file = file.media("text/plain")?.etag("\"v1\"")?;
+        Ok::<_, crate::FileError>(file.asked(asked))
+    };
+    let app = App::new(()).get("/", file).unwrap();
+    for (headers, status) in [
+        (vec![TAKES], StatusCode::OK),
+        (
+            vec![TAKES, ("if-none-match", "\"v1\"")],
+            StatusCode::NOT_MODIFIED,
+        ),
+    ] {
+        let answer = asked(&app, Method::GET, &headers);
+        assert_eq!(answer.status(), status);
+        assert_eq!(answer.headers()[ETAG], "\"v1\"");
+        assert_eq!(said(&answer), LEFT);
+    }
+}

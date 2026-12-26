@@ -3,6 +3,7 @@
 //! for.
 
 pub(crate) mod asked;
+mod written;
 
 use std::fmt;
 use std::time::SystemTime;
@@ -20,11 +21,11 @@ use lunarlight_http::{CacheControl, EntityTag, Kept, MediaType, Revision, media}
 
 pub use self::asked::FileAsked;
 use self::asked::Verdict;
+pub use self::written::Written;
 use crate::answer::{Answer, Answered, Response, empty};
 use crate::feature::FeatureRefusal;
-#[cfg(feature = "compression")]
-use crate::packed::stands_for_body;
 use crate::refusal::Refusal;
+use crate::stream::counted;
 
 /// A file a handler answers with: its bytes, what they are, and the name
 /// they are saved under where it has one.
@@ -75,6 +76,14 @@ use crate::refusal::Refusal;
 /// file: by a strong tag that is the file's, or by the very second it was
 /// last changed at. A weak tag names no bytes, so it never does.
 ///
+/// # A file too large to be held
+///
+/// [`File::new`] holds the bytes. [`File::written`] holds none: it is handed
+/// how long the file is, and writes what was asked of it, the whole or a part,
+/// a piece at a time through an [`AnswerStream`](crate::AnswerStream).
+/// Everything above is said of it alike. It is packed by nobody, so its tag
+/// stays as it is.
+///
 /// ```
 /// use std::task::Poll;
 ///
@@ -109,8 +118,8 @@ use crate::refusal::Refusal;
 /// # Ok::<(), Box<dyn std::error::Error>>(())
 /// ```
 #[derive(Clone)]
-pub struct File {
-    content: Vec<u8>,
+pub struct File<B = Vec<u8>> {
+    content: B,
     media: String,
     disposition: Option<String>,
     revision: Revision,
@@ -122,8 +131,15 @@ impl File {
     /// The file of `content`, said to be `application/octet-stream`.
     #[must_use]
     pub fn new(content: impl Into<Vec<u8>>) -> Self {
+        Self::holding(content.into())
+    }
+}
+
+impl<B> File<B> {
+    /// The file of `content`, of which nothing else is said.
+    fn holding(content: B) -> Self {
         Self {
-            content: content.into(),
+            content,
             media: media::OCTET_STREAM.to_owned(),
             disposition: None,
             revision: Revision::new(),
@@ -245,9 +261,35 @@ impl fmt::Debug for File {
 
 impl Answer for File {
     fn answer(self) -> Answered {
-        let length = u64::try_from(self.content.len()).unwrap_or(u64::MAX);
+        let length = self.content.len();
+        let media = self.media.clone();
+        let bytes = counted(&self.content);
+        let sent = self.sent(bytes, |content, part| {
+            Ok::<_, FileError>(Response::new(match part {
+                Some(part) => cut(&content, part),
+                None => content,
+            }))
+        });
+        match sent {
+            // The pipeline may have packed what the client holds.
+            Ok(unchanged) if unchanged.status() == StatusCode::NOT_MODIFIED => {
+                unchanged.answer().standing_for(length, &media)
+            }
+            sent => sent.answer(),
+        }
+    }
+}
+
+impl<B> File<B> {
+    /// The answer of the file, of `length` bytes, to what was asked of it, the
+    /// bytes of it that are sent, the whole or a part, `made` into a response.
+    fn sent<E>(
+        self,
+        length: u64,
+        made: impl FnOnce(B, Option<range::Part>) -> Result<Response, E>,
+    ) -> Result<Response, E> {
         let asked = match self.asked.weigh(&self.revision, length) {
-            Verdict::Failed => return empty(StatusCode::PRECONDITION_FAILED).answer(),
+            Verdict::Failed => return Ok(empty(StatusCode::PRECONDITION_FAILED)),
             Verdict::NotModified => {
                 // What a `200` would say of the version, which is what a
                 // cache updates what it holds by.
@@ -255,13 +297,7 @@ impl Answer for File {
                 self.version(response.headers_mut(), |name| {
                     not_modified_keeps(name, self.revision.tag().is_some())
                 });
-                #[cfg(feature = "compression")]
-                stands_for_body(
-                    &mut response,
-                    self.content.len(),
-                    HeaderValue::from_str(&self.media).ok(),
-                );
-                return response.answer();
+                return Ok(response);
             }
             Verdict::Sent(asked) => asked,
         };
@@ -283,21 +319,22 @@ impl Answer for File {
             }
             self.version(&mut headers, |_| true);
         }
-        let (status, body) = match part {
-            Some(part) => (StatusCode::PARTIAL_CONTENT, cut(&self.content, part)),
-            None if unsatisfiable => (StatusCode::RANGE_NOT_SATISFIABLE, Vec::new()),
-            None => (StatusCode::OK, self.content),
+        let (status, sent) = match part {
+            Some(part) => (StatusCode::PARTIAL_CONTENT, part.length()),
+            None if unsatisfiable => (StatusCode::RANGE_NOT_SATISFIABLE, 0),
+            None => (StatusCode::OK, length),
         };
-        let sent = u64::try_from(body.len()).unwrap_or(u64::MAX);
         headers.insert(CONTENT_LENGTH, HeaderValue::from(sent));
-        let mut response = Response::new(body);
+        let mut response = if unsatisfiable {
+            Response::new(Vec::new())
+        } else {
+            made(self.content, part)?
+        };
         *response.status_mut() = status;
         *response.headers_mut() = headers;
-        response.answer()
+        Ok(response)
     }
-}
 
-impl File {
     /// `headers` saying the version the file is, by each of its headers
     /// that `keeps` lets it say, and how long it is kept.
     fn version(&self, headers: &mut HeaderMap, keeps: impl Fn(&str) -> bool) {
@@ -333,7 +370,7 @@ fn cut(content: &[u8], part: range::Part) -> Vec<u8> {
 /// A handler answers with it as a [`Refusal::Feature`] of the kind `file`,
 /// a `500`: what a file is said to be, what it is named and what version it
 /// is are the application's to get right before it answers, a name a
-/// stranger gave among them.
+/// stranger gave among them, and so is how long an answer may be.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 #[non_exhaustive]
 pub enum FileError {
@@ -345,6 +382,9 @@ pub enum FileError {
     Tag,
     /// The time the file was last changed at is one no HTTP date writes.
     Modified,
+    /// What was asked of the file is more bytes than the application's
+    /// [`Limits::writing`](crate::Limits::writing) lets an answer have.
+    TooLarge,
 }
 
 impl FileError {
@@ -356,6 +396,7 @@ impl FileError {
             Self::Name => "name",
             Self::Tag => "tag",
             Self::Modified => "modified",
+            Self::TooLarge => "too_large",
         }
     }
 }
@@ -367,6 +408,7 @@ impl fmt::Display for FileError {
             Self::Name => "a file's name is not one segment of a path",
             Self::Tag => "a file's entity tag is not written as one",
             Self::Modified => "a file was last changed at a time no HTTP date writes",
+            Self::TooLarge => "a file is longer than the application lets an answer be",
         })
     }
 }
@@ -380,7 +422,7 @@ impl From<FileError> for Refusal {
             .explained(
                 "The application could not answer with a file.",
                 "The request was not acted on: the fault is the application's.",
-                "Report it to whoever runs the application: a file is answered with a type, a name, a tag or a time that is none.",
+                "Report it to whoever runs the application: a file is answered with a type, a name, a tag or a time that is none, or is longer than its answers may be.",
             )
             .into()
     }

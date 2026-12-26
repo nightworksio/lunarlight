@@ -80,6 +80,12 @@ pub(super) enum Verdict {
 }
 
 impl FileAsked {
+    /// Whether it is a `HEAD` that asks, which is sent no byte of the file.
+    pub(super) fn is_head(&self) -> bool {
+        let method = self.held.as_ref().map(|asked| asked.method);
+        method == Some(lunarlight_http::Method::Head)
+    }
+
     /// What a file of `length` bytes whose version is `held` answers: what
     /// its conditions make of the version, and where they hold, the range a
     /// `GET` asks for, unless its `If-Range` names another version.

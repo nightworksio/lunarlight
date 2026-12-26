@@ -13,7 +13,7 @@ use lunarlight_http::media;
 use lunarlight_port::Boxed;
 
 use super::{BodyFault, StreamBounds, counted};
-use crate::answer::{Answer, Answered, empty};
+use crate::answer::{Answer, Answered, Response, empty};
 use crate::extract::Extract;
 use crate::held::{self, Connection};
 use crate::incoming::Incoming;
@@ -97,6 +97,13 @@ impl<C> Extract<C> for AnswerStream {
 }
 
 impl AnswerStream {
+    /// The most bytes of it, as the application's
+    /// [`Limits::writing`](crate::Limits::writing) say.
+    #[must_use]
+    pub const fn most(&self) -> u64 {
+        self.bounds.most()
+    }
+
     /// The answer, and what its pieces are written to: for a body whose
     /// pieces come from elsewhere. It keeps `capacity` pieces its client has
     /// not taken at most, one at least.
@@ -237,6 +244,14 @@ impl PieceWriter {
         })
     }
 
+    /// How many bytes are left of the length its answer said, where it said
+    /// one: none once every one of them is written.
+    #[must_use]
+    pub fn left(&self) -> Option<u64> {
+        self.length
+            .map(|length| length.saturating_sub(self.written))
+    }
+
     /// Whether the client went, so that nothing more is read.
     #[must_use]
     pub fn is_gone(&self) -> bool {
@@ -314,12 +329,19 @@ impl Pieces {
     }
 }
 
-impl Answer for Pieces {
-    fn answer(mut self) -> Answered {
+impl Pieces {
+    /// The response whose body it is.
+    pub(crate) fn response(mut self) -> Response {
         let mut response = empty(StatusCode::OK);
         *response.headers_mut() = std::mem::take(&mut self.headers);
         held::hold(&mut response, Connection::Body(self));
-        response.answer()
+        response
+    }
+}
+
+impl Answer for Pieces {
+    fn answer(self) -> Answered {
+        self.response().answer()
     }
 }
 

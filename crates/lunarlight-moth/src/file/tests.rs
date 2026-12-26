@@ -369,6 +369,11 @@ fn each_refusal_of_a_file_has_its_kind_and_its_sentence_and_answers_a_500() {
             "modified",
             "a file was last changed at a time no HTTP date writes",
         ),
+        (
+            FileError::TooLarge,
+            "too_large",
+            "a file is longer than the application lets an answer be",
+        ),
     ] {
         assert_eq!(refused.kind(), kind);
         assert_eq!(refused.to_string(), sentence);
@@ -388,7 +393,7 @@ fn each_refusal_of_a_file_has_its_kind_and_its_sentence_and_answers_a_500() {
             [
                 "The application could not answer with a file.",
                 "The request was not acted on: the fault is the application's.",
-                "Report it to whoever runs the application: a file is answered with a type, a name, a tag or a time that is none.",
+                "Report it to whoever runs the application: a file is answered with a type, a name, a tag or a time that is none, or is longer than its answers may be.",
             ]
         );
     }

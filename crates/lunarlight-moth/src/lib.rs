@@ -640,7 +640,7 @@ pub use events::{
 };
 pub use extract::{Body, Extract, Holds, Part, Path, Query, Text};
 pub use feature::FeatureRefusal;
-pub use file::{File, FileAsked, FileError};
+pub use file::{File, FileAsked, FileError, Written};
 pub use form::{Form, FormRefused, Multipart, MultipartRefused};
 pub use group::Group;
 pub use handler::{Answering, Handler};
