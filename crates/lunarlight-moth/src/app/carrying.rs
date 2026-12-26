@@ -10,6 +10,7 @@ use super::App;
 use crate::carried::Carried;
 use crate::held::Hold;
 use crate::pipeline::Stage;
+use crate::proxies::TrustedProxies;
 
 impl<C: Send + Sync + 'static, K: Hold> App<C, K> {
     /// The application, answering with `headers`, in place of the strict
@@ -25,9 +26,10 @@ impl<C: Send + Sync + 'static, K: Hold> App<C, K> {
     /// [`Group::security_headers`](crate::Group::security_headers) says.
     ///
     /// `Strict-Transport-Security` is written only where the application
-    /// says it is served over TLS, by an encrypted [`App::listening`]: it
-    /// binds a browser to TLS for as long as it says, so no answer guesses
-    /// it.
+    /// says it is served over TLS, by an encrypted [`App::listening`], or a
+    /// proxy it trusts says the client's connection is, as
+    /// [`App::trusting`] has it: it binds a browser to TLS for as long as it
+    /// says, so no answer guesses it.
     ///
     /// ```
     /// use std::task::Poll;
@@ -62,24 +64,47 @@ impl<C: Send + Sync + 'static, K: Hold> App<C, K> {
         self.pipeline.ids.random().is_some()
     }
 
+    /// The application, taking the word of `proxies` for whom a request
+    /// came from, in place of any it trusted before: none unless it is
+    /// told of one.
+    ///
+    /// The [`Peer`](crate::Peer) beside each request is then the client
+    /// they name, before anything else reads it, so a rate limit holds the
+    /// client and not the proxy, and a handler, a guard and a watch each
+    /// see it. Where they say whether the client's connection is over TLS,
+    /// that decides whether `Strict-Transport-Security` is written, and
+    /// [`App::listening`] does where they do not.
+    ///
+    /// Which host the client asked for is not read from them:
+    /// [`App::listening`] names the host, the port and the scheme the
+    /// application's clients reach.
+    #[must_use]
+    pub fn trusting(mut self, proxies: TrustedProxies) -> Self {
+        self.pipeline.proxies = Some(proxies);
+        self
+    }
+
     /// The slot of what the answer to the request of `parts` carries, put
-    /// beside it for whatever it passes to add to.
+    /// beside it for whatever it passes to add to, once the client the
+    /// trusted proxies name is beside it.
     pub(super) fn carrying(&self, parts: &mut Parts) -> Carried {
-        let carried = self.carried();
+        let proxies = self.pipeline.proxies.as_ref();
+        let carried = self.carried(proxies.and_then(|proxies| proxies.settle(parts)));
         parts.extensions.insert(carried.clone());
         carried
     }
 
-    /// A slot that holds what the application itself declares.
-    pub(super) fn carried(&self) -> Carried {
+    /// A slot that holds what the application itself declares, for a
+    /// connection `encrypted` as a trusted proxy says, or as the
+    /// application says of where it listens where none does.
+    pub(super) fn carried(&self, encrypted: Option<bool>) -> Carried {
         let security = self
             .is_on(Stage::SecurityHeaders)
             .then(|| Arc::clone(&self.pipeline.security));
-        let encrypted = self
-            .guards
-            .listening
-            .as_ref()
-            .is_some_and(Listening::is_encrypted);
+        let encrypted = encrypted.unwrap_or_else(|| {
+            let listening = self.guards.listening.as_ref();
+            listening.is_some_and(Listening::is_encrypted)
+        });
         Carried::new(security, self.pipeline.ids.random(), encrypted)
     }
 }

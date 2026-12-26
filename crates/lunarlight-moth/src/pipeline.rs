@@ -17,6 +17,7 @@ use crate::document;
 use crate::held;
 use crate::ids::{Ids, RequestId};
 use crate::log::{Level, Logs};
+use crate::proxies::TrustedProxies;
 use crate::refusal::Refusal;
 use crate::taken;
 use crate::watch::{Watch, Watching};
@@ -190,6 +191,8 @@ pub(crate) struct Pipeline {
     pub(crate) explainer: Option<Explainer>,
     /// What writes a refusal's answer, asked before it is explained.
     pub(crate) writer: Option<Writer>,
+    /// The proxies whose word on who sent a request is taken.
+    pub(crate) proxies: Option<TrustedProxies>,
     /// The security headers of each answer, where its group has none.
     pub(crate) security: Arc<SecurityHeaders>,
     /// What is told of each request and each job, in the order the
@@ -208,6 +211,7 @@ impl Pipeline {
             logs: Arc::new(Logs::new()),
             explainer: None,
             writer: None,
+            proxies: None,
             security: Arc::new(SecurityHeaders::strict()),
             watches: Vec::new(),
         }

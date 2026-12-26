@@ -238,8 +238,8 @@
 //!   until [`App::security_headers`] or [`Group::security_headers`] says
 //!   otherwise: a policy of what a page loads, that its type is believed,
 //!   that it is framed by no page and tells no other its address, and,
-//!   where the application says it is served over TLS, that it is asked
-//!   for over TLS alone. A page whose handler takes a `Nonce` writes it on
+//!   where the application or a proxy it trusts says it is served over
+//!   TLS, that it is asked for over TLS alone. A page whose handler takes a `Nonce` writes it on
 //!   its own scripts, and no cache keeps the page.
 //!
 //! # Wiring
@@ -288,7 +288,10 @@
 //!
 //! A limit holds a client by what the application makes of its request,
 //! its [`Peer`] among it: the address it came from, which its host puts
-//! beside it.
+//! beside it. Behind a proxy that address is the proxy's, and
+//! [`App::trusting`] names the [`TrustedProxies`] whose word on the client
+//! is taken in its place: none unless the application names it, as a
+//! client may write the same header.
 //!
 //! A host that hands a request to a connection it holds by means of its
 //! own, past the router, holds it to the same guards and admissions
@@ -494,6 +497,7 @@ mod peer;
 mod pipeline;
 #[cfg(feature = "problem")]
 mod problem;
+mod proxies;
 mod redirect;
 mod refusal;
 mod router;
@@ -554,6 +558,7 @@ pub use nonce::NonceUndrawn;
 pub use param::{Param, Parameter};
 pub use peer::Peer;
 pub use pipeline::{Limits, Stage};
+pub use proxies::TrustedProxies;
 pub use redirect::{Destinations, Redirect, RedirectError};
 pub use refusal::Refusal;
 pub use router::RouteError;

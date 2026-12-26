@@ -920,7 +920,7 @@ impl<C: Send + Sync + 'static, K: Hold> App<C, K> {
         }
         match Carried::of(request) {
             Some(carried) => carried.write(response.headers_mut()),
-            None => self.carried().write(response.headers_mut()),
+            None => self.carried(None).write(response.headers_mut()),
         }
         response
     }

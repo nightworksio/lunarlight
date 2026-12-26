@@ -24,7 +24,9 @@ const NETWORK_GROUPS: usize = 4;
 /// Spin the header their platform sets, `CF-Connecting-IP` and
 /// `spin-client-addr`, which it writes over whatever the client sent.
 /// A header any client may write is read by none: an address a request
-/// names of itself is the request's to choose.
+/// names of itself is the request's to choose. Where the address is a
+/// proxy's that [`App::trusting`](crate::App::trusting) names, the pipeline
+/// puts the client that proxy says in its place before anything reads it.
 ///
 /// A rate limit holds each client to its [`subject`](Self::subject), and
 /// a handler takes it as an `Option<Peer>`, `None` where the host knows of
