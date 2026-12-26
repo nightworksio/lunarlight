@@ -360,8 +360,9 @@ The other engines that speak to a service are in
   an address nobody proved theirs, so its mark is its administrator's.
 - The scopes are `GITHUB_IDENTITY_SCOPES` (`read:user`, `user:email`),
   `GITLAB_IDENTITY_SCOPES` (`read_user`) and `FORGEJO_IDENTITY_SCOPES`
-  (`read:user`), and `identity_scopes(forge)` answers a forge's. The
-  token is a secret the caller binds to the forge's hosts.
+  (`read:user`), and `identity_scopes(forge)` answers a forge's. Where a
+  sign-in asks for them is `oauth`'s `vendors::forge`. The token is a secret
+  the caller binds to the forge's hosts.
 - A hostile answer is a refusal of a named kind. A login past
   `MOST_LOGIN`, a name past `MOST_DISPLAY_NAME`, an address taken past
   `MOST_EMAIL` and a list past `MOST_EMAILS` are `too_long`. A number

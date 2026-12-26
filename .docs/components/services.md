@@ -74,6 +74,27 @@ token exchange (RFC 8693), the authorization code with PKCE, and the
 device code. A client proves itself with a secret in Basic or the body,
 or with a signed JWT. Revocation (RFC 7009) is here too.
 
+`vendors::forge` names where GitHub, GitLab and Forgejo are asked for a
+sign-in, on their public hosts and on an instance of your own:
+
+<!-- from: crates/lunarlight-oauth/src/vendors/forge.rs -->
+
+```rust
+use lunarlight_gitconfig::Forge;
+use lunarlight_oauth::vendors::forge::Instance;
+
+let github = Instance::public(Forge::GitHub);
+assert_eq!(github.token_url(), "https://github.com/login/oauth/access_token");
+
+let own = Instance::at(Forge::GitLab, "https://example.com/gitlab/")?;
+assert_eq!(own.authorize_url(), "https://example.com/gitlab/oauth/authorize");
+assert_eq!(own.issuer(), Some("https://example.com/gitlab"));
+```
+
+`ProviderKeys` fetches an OpenID provider's signing keys and keeps them, for
+the check of its ID tokens. A token that names a key it does not hold has the
+provider asked once more, and no oftener than every thirty seconds.
+
 Moth's [sign-in](../moth/auth.md) is built on it. See the
 [crate README](../../crates/lunarlight-oauth/README.md),
 [the spec](../spec/l2-services.md) and [`vectors/oauth`](../../vectors/oauth).

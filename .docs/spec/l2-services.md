@@ -84,14 +84,46 @@ one that speaks to GitHub, GitLab and Forgejo in
   `Revocation::allowing_http`, `Authorization::allowing_http`,
   `WellKnown::url_allowing_http`, `Metadata::read_allowing_http`), for a
   service on a network it trusts that serves no TLS.
-- It sends nothing, reads no clock of its own and names no service's
-  address: the caller hands over the endpoint, the clock and the client.
+- `ProviderKeys` fetches the keys an `OpenID` provider signs with (RFC
+  7517) through the `Http` and the `Clock` it is handed, and keeps them. It
+  is made from a `Metadata` alone, so its URL is the `jwks_uri` of a
+  document read for the issuer asked, over `https` or on this machine. Its
+  request carries that host as a bound secret's, so a client follows no
+  redirect to another host or to plain `http`.
+- A set is kept as long as its answer's `Cache-Control` says, its `max-age`
+  less its `Age` (RFC 9111), within five minutes and a day. While none can
+  be fetched it is used until it is two days old, and never after. One
+  request is under way at a time; who comes meanwhile is given a key the
+  kept set holds, and waits otherwise.
+- A key that is not held is asked for once more, no sooner than thirty
+  seconds after the last request, whoever asks. The same least time stands
+  after a failure, which is answered again until it has passed. An answer is
+  read within 256 KiB and 64 keys. The caller sets each of these.
+- It gives a set of the one key a token names that is for the token's
+  algorithm (`key`), or reads both from the token's header (`key_of`):
+  `unknown_key` where the provider publishes none of that id, `unfit_key`
+  where it is for another algorithm or use, and `unanswered` where nothing
+  answered. A token that names no key has the only one. `vectors/oauth/keys/`.
+- It sends nothing but the request for those keys, reads no clock of its own
+  and names no service's address: the caller hands over the endpoint, the
+  clock and the client.
 - `vendors`, a feature that is off by default, names the addresses of the
   services most callers ask, apart from the engine, which takes them like
   any other: the Microsoft identity platform in each of Microsoft's clouds,
   for a tenant checked before it is written into a path, with the issuer a
   tenant named by its id is read for, under the cloud's own issuer host;
-  and Google.
+  Google; and the forges.
+- `vendors::forge::Instance` is GitHub, GitLab or Forgejo on its public host
+  or at a base of one's own, and names its authorization and token endpoints
+  and its issuer. A base is held as `http`'s `Base` holds one, to `https`
+  alone, with no login, query or fragment. It may have a path on GitLab and
+  Forgejo, and none on GitHub. The scopes a sign-in asks for are `forge`'s
+  `identity_scopes`. `vectors/oauth/vendors/forge/`.
+- Each takes the client's secret in the body and a PKCE challenge of `S256`,
+  which GitHub documents for no Enterprise Server, and answers JSON where
+  `Accept` asks, as every `Grant` does. GitLab and Forgejo are `OpenID`
+  providers with a discovery document at their issuer; GitHub issues no ID
+  token, so its issuer is none.
 - The TypeScript package is pure, and writes and reads the same requests
   and answers; `vendors` is an entry of its own. It reads JSON, URLs and
   keys with the `json`, `http` and `crypto` packages. Vectors under

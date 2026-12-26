@@ -492,6 +492,24 @@ A link asked for before `Sessions::end_all` ended its subject's
 sessions opens nothing. A link whose session could not be begun, as
 where the store was down, is given back and opens later.
 
+## Sign-in at a provider
+
+A `Provider` is made from a client, two endpoints and the address the
+browser comes back to. `begin` sends the browser there, and `finish` takes
+its answer.
+
+For GitHub, GitLab and Forgejo, `oauth`'s `vendors::forge` names the
+endpoints and `forge`'s `identity_scopes` the scopes. GitHub issues no ID
+token, so ask `forge`'s `Api::identity` whose the token is. GitLab and
+Forgejo are OpenID providers too: read their discovery document at
+`Instance::issuer`.
+
+An OpenID provider's ID token is checked with its published keys. Make one
+`ProviderKeys` from the provider's `Metadata` as the application starts, keep
+it in your context, and hand it to `finish_kept`. It fetches the keys, keeps
+them, and asks again for a key it does not hold, no oftener than every thirty
+seconds. `finish` takes a `JwkSet` you fetched yourself.
+
 ## Policies
 
 A session says who a request is from. Whether that one may edit this
