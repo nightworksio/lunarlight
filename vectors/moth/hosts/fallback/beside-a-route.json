@@ -1,0 +1,68 @@
+{
+  "component": "moth",
+  "case": "hosts/fallback/beside-a-route",
+  "input": {
+    "exchanges": [
+      {
+        "method": "GET",
+        "path": "/hello"
+      },
+      {
+        "method": "GET",
+        "path": "/hello/there"
+      },
+      {
+        "method": "DELETE",
+        "path": "/hello"
+      },
+      {
+        "method": "GET",
+        "path": "/elsewhere"
+      },
+      {
+        "method": "GET",
+        "path": "/elsewhere/hello"
+      }
+    ]
+  },
+  "expect": {
+    "ok": [
+      {
+        "status": 200,
+        "headers": {
+          "content-type": "text/plain; charset=utf-8"
+        },
+        "body": "hello"
+      },
+      {
+        "status": 404,
+        "headers": {
+          "content-type": "application/problem+json"
+        },
+        "kind": "not_found"
+      },
+      {
+        "status": 405,
+        "headers": {
+          "allow": "GET, HEAD",
+          "content-type": "application/problem+json"
+        },
+        "kind": "method_not_allowed"
+      },
+      {
+        "status": 404,
+        "headers": {
+          "content-type": "application/problem+json"
+        },
+        "kind": "not_found"
+      },
+      {
+        "status": 200,
+        "headers": {
+          "content-type": "text/plain; charset=utf-8"
+        },
+        "body": "GET hello of 0 bytes"
+      }
+    ]
+  }
+}
