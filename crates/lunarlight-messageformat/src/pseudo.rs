@@ -9,14 +9,20 @@
 //! [`Text`](crate::Text) of a pattern is written anew, from what the reader
 //! read it as, with the escapes its syntax asks for. A tag in a text, such
 //! as `<b>`, is markup too, and is written as it was read.
+//!
+//! A plain message of Laravel is written the same way, segment by segment:
+//! the condition a segment begins with, the `|` between two and each `:name`
+//! are the source's own bytes.
 
 use std::fmt;
 use std::iter::repeat_n;
 use std::ops::Range;
 
+use crate::laravel::{Choice, Condition, space};
 use crate::markup::tagged;
 use crate::name::{is_bidi, is_space};
-use crate::tree::{Part, Select};
+use crate::placeholder::laravel_names;
+use crate::tree::{Part, Select, Text};
 use crate::{Message, MessageError, Span, Syntax};
 
 /// The white space that text is not lengthened for, so that the filler is
@@ -158,9 +164,10 @@ impl Pseudo {
     /// What a text is lengthened with.
     pub const FILLER: char = '~';
 
-    /// The characters a bracket may not hold, because MF1 or MF2 gives
-    /// them a meaning in text or at its start, or because they write a tag.
-    pub const BRACKET_REFUSED: &str = "{}#'\\|.<>";
+    /// The characters a bracket may not hold, because MF1, MF2 or Laravel
+    /// gives them a meaning in text or at its start, or because they write
+    /// a tag.
+    pub const BRACKET_REFUSED: &str = "{}#'\\|.<>:";
 
     /// What `a` to `z` are written as, in that order.
     pub const LOWER: &str = "áƀçðéƒĝĥíĵķļɱñöþǫŕšţüṽŵẋýž";
@@ -278,6 +285,127 @@ impl Pseudo {
         }
         Ok(writer.written)
     }
+
+    /// `text`, a plain message of Laravel, written as a pseudo-localised
+    /// one: what `__` and `trans_choice` take, read as
+    /// [`Choice`](crate::laravel::Choice) reads it.
+    ///
+    /// - Each segment is written by itself, as each text of [`write`] is:
+    ///   accented, lengthened and with its tags as they are. The `|`
+    ///   between two segments and the condition one begins with, as `{0}`
+    ///   and `[2,*]`, are the source's bytes.
+    /// - A placeholder, the `:name` that
+    ///   [`placeholder::laravel`](crate::placeholder::laravel) reads, is
+    ///   written as it is and is not lengthened for, in whatever case the
+    ///   name is written. A colon it reads no placeholder at, as that of
+    ///   `10:30` and `Note:done`, is text.
+    /// - The brackets go around what each segment says, within the white
+    ///   space it begins and ends with, which Laravel trims. A segment
+    ///   without a condition that would begin with one in its brackets, as
+    ///   `5` in `[` and `]`, is written without them.
+    /// - A bracket is left out where it would make another placeholder of
+    ///   the one next to it: the opening one that ends with a letter, a
+    ///   digit or `_` before a segment that begins with a placeholder, and
+    ///   the closing one that begins so after a segment that ends with a
+    ///   placeholder or a colon.
+    ///
+    /// What is written has the segments, the conditions and the
+    /// placeholders of its source, no more and no fewer, and written again
+    /// it has the same accents, and is lengthened and bracketed once more.
+    ///
+    /// # Errors
+    ///
+    /// A message longer than [`Message::MOST_BYTES`], or one that would be
+    /// written longer.
+    ///
+    /// [`write`]: Self::write
+    pub fn laravel(&self, text: &str) -> Result<String, PseudoError> {
+        if text.len() > Message::MOST_BYTES {
+            return Err(PseudoError::PseudoTooLong);
+        }
+        let mut written = String::new();
+        for segment in Choice::parse(text).segments() {
+            // A segment starts after the `|` that ends the one before it.
+            if segment.span.start > 0 {
+                written.push('|');
+            }
+            let condition = text.get(segment.span.start..segment.text.start);
+            written.push_str(condition.unwrap_or_default());
+            let said = text.get(segment.text.clone()).unwrap_or_default();
+            written.push_str(&self.segment(said, segment.condition == Condition::Bare));
+        }
+        if written.len() > Message::MOST_BYTES {
+            return Err(PseudoError::PseudoTooLong);
+        }
+        Ok(written)
+    }
+
+    /// What a segment of Laravel says, as it is written. `bare` is whether
+    /// it begins with no condition, so that what it is written as may not
+    /// begin with one either.
+    fn segment(&self, text: &str, bare: bool) -> String {
+        let rest = text.trim_start_matches(space);
+        let said = rest.trim_end_matches(space);
+        // Both are ends of `text`.
+        let before = text.len().saturating_sub(rest.len());
+        let lead = text.get(..before).unwrap_or_default();
+        let tail = rest.get(said.len()..).unwrap_or_default();
+        let part = Part::Text(Text {
+            text: said.to_owned(),
+            span: 0..said.len(),
+        });
+        let tags = tagged(std::slice::from_ref(&part));
+        let names: Vec<_> = laravel_names(said).collect();
+        // A letter, a digit or `_` before a colon makes text of a
+        // placeholder, and one after a name or a colon makes another of it.
+        let joins = |character: char| character.is_alphanumeric() || character == '_';
+        let first = names.first().is_some_and(|name| name.start == 0);
+        let last = names.last().is_some_and(|name| name.end == said.len());
+        let open = if first && self.open.ends_with(joins) {
+            ""
+        } else {
+            self.open.as_str()
+        };
+        let close = if (last || said.ends_with(':')) && self.close.starts_with(joins) {
+            ""
+        } else {
+            self.close.as_str()
+        };
+        let kept: Vec<_> = tags.into_iter().map(|(_, tag)| tag).chain(names).collect();
+        let body = lengthened(self, said, &kept);
+        let within = format!("{lead}{open}{body}{close}{tail}");
+        let conditional = |text: &str| {
+            let read = Choice::parse(text);
+            let first = read.segments().first();
+            first.is_some_and(|first| first.condition != Condition::Bare)
+        };
+        if bare && conditional(&within) {
+            return format!("{lead}{body}{tail}");
+        }
+        within
+    }
+}
+
+/// A text accented and lengthened, but for what of it is `kept`: the tags
+/// and names in it. The filler is after the last character it is written
+/// for, so before the white space, the tag and the name a text ends in.
+fn lengthened(options: &Pseudo, text: &str, kept: &[Range<usize>]) -> String {
+    let within = |at: &usize| kept.iter().any(|kept| kept.contains(at));
+    let said = |(at, next): &(usize, char)| !BLANK.contains(next) && !within(at);
+    let counted = text.char_indices().filter(said).count();
+    let last = text.char_indices().rfind(said).map(|(at, _)| at);
+    let filler = counted
+        .saturating_mul(usize::from(options.share))
+        .div_ceil(100);
+    let mut plain = String::new();
+    for (at, next) in text.char_indices() {
+        let kept = !options.accents || within(&at);
+        plain.push(if kept { next } else { accented(next) });
+        if last == Some(at) {
+            plain.extend(repeat_n(Pseudo::FILLER, filler));
+        }
+    }
+    plain
 }
 
 /// Whether a bracket may not hold it.
@@ -396,7 +524,7 @@ impl Writer<'_> {
             match part {
                 Part::Text(text) => {
                     let tags = tags.iter().filter(|(part, _)| *part == at);
-                    let tags: Vec<_> = tags.map(|(_, tag)| tag).collect();
+                    let tags: Vec<_> = tags.map(|(_, tag)| tag.clone()).collect();
                     let written = self.text(&text.text, hash, &tags);
                     self.keep(text.span.start);
                     self.written.push_str(&written);
@@ -414,25 +542,9 @@ impl Writer<'_> {
     }
 
     /// A text as it is written: accented and lengthened but for its `tags`,
-    /// and with the escapes of the syntax. The filler is after the last
-    /// character it is written for, so before the white space and the tag a
-    /// text ends in.
-    fn text(&self, text: &str, hash: bool, tags: &[&Range<usize>]) -> String {
-        let within = |at: &usize| tags.iter().any(|tag| tag.contains(at));
-        let said = |(at, next): &(usize, char)| !BLANK.contains(next) && !within(at);
-        let counted = text.char_indices().filter(said).count();
-        let last = text.char_indices().rfind(said).map(|(at, _)| at);
-        let filler = counted
-            .saturating_mul(usize::from(self.options.share))
-            .div_ceil(100);
-        let mut plain = String::new();
-        for (at, next) in text.char_indices() {
-            let kept = !self.options.accents || within(&at);
-            plain.push(if kept { next } else { accented(next) });
-            if last == Some(at) {
-                plain.extend(repeat_n(Pseudo::FILLER, filler));
-            }
-        }
+    /// and with the escapes of the syntax.
+    fn text(&self, text: &str, hash: bool, tags: &[Range<usize>]) -> String {
+        let plain = lengthened(self.options, text, tags);
         match self.syntax {
             Syntax::One => quoted(&plain, hash),
             Syntax::Two => escaped(&plain),
