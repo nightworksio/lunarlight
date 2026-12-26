@@ -5,6 +5,7 @@ use std::fmt;
 use std::task::Poll;
 
 use http::{HeaderName, HeaderValue, Request};
+use lunarlight_clock::SystemClock;
 use lunarlight_moth::{App, Level, Line, Response, Runs, Then, host_line};
 use lunarlight_port::{Boxed, poll_once};
 use lunarlight_rand::Random;
@@ -107,7 +108,8 @@ where
 {
     let app = built
         .map_err(|_| Unanswered::shipped(Unserved::Unbuilt))?
-        .random(random);
+        .random(random)
+        .clock(SystemClock);
     let app = match poll_once(app.start(Runs::nothing())) {
         Poll::Ready(Ok(app)) => app,
         Poll::Ready(Err(failed)) => return Err(Unanswered::shipped(Unserved::Unstarted(failed))),

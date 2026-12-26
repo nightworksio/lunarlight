@@ -102,6 +102,17 @@ fn each_request_s_id_is_drawn_from_the_host_s_random_bytes() {
 }
 
 #[test]
+fn what_the_application_logs_is_timed_by_the_service_s_clock() {
+    let timed = Arc::new(AtomicBool::new(false));
+    let marked = Arc::clone(&timed);
+    let built = app().map(|app| {
+        app.log(move |line: &Line| marked.store(line.time().is_some(), Ordering::SeqCst))
+    });
+    answered(built, &Method::GET, "/started", &[], NONE).unwrap();
+    assert!(timed.load(Ordering::SeqCst));
+}
+
+#[test]
 fn a_request_is_routed_by_the_path_of_its_url() {
     let response = answer(&Method::GET, "/nowhere", NONE);
     assert_eq!(response.status(), 404);

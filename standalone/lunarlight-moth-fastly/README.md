@@ -81,7 +81,10 @@ fn main() {
 
 The application's lines are written where it names a sink with
 `App::log`: what a Compute program writes
-to its standard error is shown by Fastly's log tail.
+to its standard error is shown by Fastly's log tail, which a person
+reads, so `LogLines::stderr(LogForm::Text)` writes a line
+as text there; and `LogForm::Json` writes JSON lines to a log endpoint
+of the service, for whatever it sends them to.
 
 ## A panic
 
