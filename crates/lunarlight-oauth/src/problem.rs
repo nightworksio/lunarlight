@@ -64,6 +64,21 @@ impl Explain for Error {
                 "Nothing was sent.",
                 "Check the host's source of random bytes.",
             ),
+            Reason::Unanswered => (
+                "Nothing answered the request for the provider's keys.",
+                "No token of the provider's can be checked until its keys are read.",
+                "Check that the jwks_uri of the provider's metadata can be reached from here.",
+            ),
+            Reason::UnknownKey => (
+                "The token names a key its provider does not publish.",
+                "The token was not checked, and nothing it says was taken.",
+                "Sign in again; if it goes on, check that the token is the provider's.",
+            ),
+            Reason::UnfitKey => (
+                "The provider publishes no key that fits how the token is signed.",
+                "The token was not checked, and nothing it says was taken.",
+                "Check which algorithm the provider signs with and that its keys are for it.",
+            ),
         };
         Problem::new(code, what, means, todo)
     }
@@ -92,6 +107,9 @@ mod tests {
             Reason::State,
             Reason::Unsigned,
             Reason::Unrandom,
+            Reason::Unanswered,
+            Reason::UnknownKey,
+            Reason::UnfitKey,
         ] {
             let problem = Error::from(reason).explain(OAUTH);
             assert_eq!(problem.code(), OAUTH);

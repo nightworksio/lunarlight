@@ -870,6 +870,7 @@ dependencies = [
  "lunarlight-crypto",
  "lunarlight-http",
  "lunarlight-json",
+ "lunarlight-lock",
  "lunarlight-rand",
  "lunarlight-secret",
  "sha2 0.11.3",
