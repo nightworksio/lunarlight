@@ -17,6 +17,12 @@ answers each such case alike, with its status alone, as the core's
 not start, `400` where the request cannot be handed to it, and `500`
 where its start or its answer waited for what nothing on the host wakes.
 
+A request whose head was read and whose body broke off is one the
+application answers. The host hands it the head with `App::answer_unread`,
+and the refusal, `broken` (400), carries the request's id and its CORS as
+any other does, as [Moth's requests](moth-requests.md#a-body-that-was-not-read)
+say.
+
 A host gives the application what it has and says what it has not: an
 application that asks for a queue on Fastly fails to build, by a missing
 implementation of the port, not at its first message. So does one that
@@ -73,8 +79,8 @@ over `hyper` on `tokio`.
   of.
 - **The body.** As `App::taken` reads one: none where its
   `Content-Length` announces more than the limit, and one byte past the
-  limit otherwise. A body that breaks off is answered `400` and reaches
-  no handler.
+  limit otherwise. A body that breaks off, or is not written as HTTP
+  writes one, is the application's to refuse, as `broken`.
 - **Held connections.** A stream of events is written as it is
   published, chunked, its heartbeat on `tokio`'s timer, and ends when the
   process stops. A WebSocket is upgraded to in HTTP/1.1, as RFC 8441's
@@ -199,11 +205,12 @@ runtime and the kit's Workers adapters.
   or, where the isolate holds none, one of the rules that ship: `503`
   where the application could not be built or did not start, its step
   named and its error withheld;
-  `400` where the request is no `http` request or its body broke off;
+  `400` where the request is no `http` request;
   `426` where a WebSocket is opened for a request that asks for no
   upgrade; and `500` where a binding the request is sent on through is
   missing, or where the application answered with a connection the host
-  was not handed to hold.
+  was not handed to hold. A body that broke off is the application's to
+  refuse, and a line on the console says so.
 
 Its mappings are tested off the target. CI builds an example Worker,
 serves it in workerd under Miniflare over D1, two queues and a Durable
@@ -265,8 +272,9 @@ WebSocket:
   error, through the application's redactor or, where there is no
   application, one of the rules that ship: `503` where the configuration
   could not be read, or the application could not be built or did not
-  start; `400` where the request is no `http` request or its body broke
-  off; and `500` where the start or the answer waited.
+  start; `400` where the request is no `http` request; and `500` where
+  the start or the answer waited. A body that broke off is the
+  application's to refuse, with such a line as well.
 
 Its mapping and its tick are tested off the target, the tick over SQLite
 in memory. CI builds an example component, serves it with two instances
@@ -304,9 +312,9 @@ under `standalone/` (ADR-0006), beside the two adapters it names by path.
   error that names no value of the request, through the application's
   redactor or, where none was started, one of the rules that ship: `503`
   where the application could not be built or did not start, its step
-  named and its error withheld; `400` where the request's URL is no URI
-  or its body broke off; and `500` where the start or the answer
-  waited.
+  named and its error withheld; `400` where the request's URL is no URI;
+  and `500` where the start or the answer waited. A body that broke off
+  is the application's to refuse, with such a line as well.
 
 Its mapping is tested off the target. CI builds an example service,
 serves it in Viceroy over an empty KV store, and asks it over HTTP.

@@ -137,10 +137,11 @@ answered: `moth-queue` keeps the consumers of its queues so, and
   parameter, of two segments with parameters the one with more text and
   then the one added first, and a route that leads nowhere, or does not
   answer the method, gives way to the next. A path no route matches is
-  answered `404`, and one routed for other methods alone `405`, with an
-  `Allow` that names them, `HEAD` beside `GET`. A `HEAD` is answered by
-  its `GET` where it has no route of its own, with no body. A `.` or `..`
-  segment, encoded or not, matches no route.
+  answered by the application's
+  [fallback](moth-requests.md#the-fallback), or `404`, and one routed for
+  other methods alone `405`, with an `Allow` that names them, `HEAD` beside
+  `GET`. A `HEAD` is answered by its `GET` where it has no route of its
+  own, with no body. A `.` or `..` segment, encoded or not, matches no route.
 - Routes in groups, under a shared prefix and guards, and middleware of
   the application's own, asked before a handler runs, are in
   [Moth's requests](moth-requests.md).
@@ -163,8 +164,8 @@ answered: `moth-queue` keeps the consumers of its queues so, and
   not decode to text, or where a name the handler reads one value of is
   given twice; the `Body` as bytes, as `Text` or as `Json` of a type of
   the application's; and the method, the target, the version and the
-  headers, as the `http` crate holds them, or the headers as `http`'s
-  received ones, for a verifier.
+  headers, or the request whole, as the `http` crate holds them, or the
+  headers as `http`'s received ones, for a verifier.
 - A `Json` body is taken from a request whose one `Content-Type` is JSON,
   so that a form another site posts is not read as one. It is read as a
   stranger's text is, through `json`'s parser, within the length and the
@@ -178,23 +179,23 @@ answered: `moth-queue` keeps the consumers of its queues so, and
 - Each refusal is its own kind with its own status: `not_found` (404),
   `method_not_allowed` (405), `parameter`, `query`, `missing`,
   `repeated`, `unreadable` and `text` (400), `json` (400, and 413 where
-  the body passes a bound), `too_large` (413), `media` (415), a body
-  that is not of the type the handler reads, `unfit` (422), a JSON body
-  that is not of the application's type, `unverified` (as below),
+  the body passes a bound), `too_large` (413), `late` (408) and `broken`
+  (400), a [body its host could not
+  read](moth-requests.md#a-body-that-was-not-read), `media` (415), a
+  body that is not of the type the handler reads, `unfit` (422), a JSON
+  body that is not of the application's type, `unverified` (as below),
   `unnamed` (500), a handler that asks for a parameter its route does
   not name, `unwritten` (500), an answer that cannot be written as JSON,
   `unhooked` (500), a handler that asks for a webhook's delivery on a
   route that verifies none, `unheld` (500), a handler that asks for a
   stream of events or a socket on a route that holds neither,
   `unupgraded` (426), a socket's request that asks for no WebSocket, and
-  `handshake` (400), one whose handshake is broken. Each names a parameter and never a value the
-  request wrote, and explains itself as a problem.
-- A feature crate's refusal, `moth-auth`'s among them, passes through the
-  same: the crate hands the core a refusal of its own kind and status,
-  its sentence, its component's reason for the log, the headers its
-  answer carries, such as a challenge, and how it explains itself. It is
-  answered as `about:blank` or under the code the application names for
-  it, which names one by the crate's own value, and logged as a refusal.
+  `handshake` (400), one whose handshake is broken. Each names a
+  parameter and never a value the request wrote, and explains itself as
+  a problem.
+- A [feature crate's refusal](moth-requests.md#a-feature-crates-refusal),
+  `moth-auth`'s among them, is answered, explained and logged as one of
+  the core's.
 
 ## The pipeline
 
@@ -206,11 +207,12 @@ on for each part below):
   `problem`. A handler's own problem answers under its code, with the
   status its code declares and a `Retry-After` where it gives a wait. A
   refusal answers under the code the application names for it, or else
-  as `about:blank`, the status's reason its title, the refusal's sentence
-  its detail and its kind beside it. Without the part, each answers by
-  its status alone. A problem's document is the one `problem` writes of
-  it, and a refusal's of `about:blank` is written through `json`'s
-  quoting.
+  as `about:blank`, the status's reason its title, the refusal's
+  sentence its detail and its kind beside it. Without the part, each
+  answers by its status alone. A refusal the application [writes
+  itself](moth-requests.md#a-refusal-the-application-writes) is answered
+  as written. A problem's document is the one `problem` writes of it,
+  and a refusal's of `about:blank` is written through `json`'s quoting.
 - **Request ids and logs.** Every request carries an id, answered in a
   header (`x-request-id` unless the application names another). The id a
   request arrives with is kept where it is the one such header and a token
@@ -477,17 +479,18 @@ reaches no runtime, and builds for both wasm32 targets.
 - **Its commands.** Each is offered where it has something to act on:
   `serve`, where the program was given a host's serving, which it hands
   the application to, and which runs where the program is named no
-  command; `routes`, each route's method and template; `jobs`, each job
-  and the next instant it is due at, and `job NAME`, one job run once
-  for the instant `--at` gives in RFC 3339 or for the clock's now, where
-  the application has jobs; `migrate run`, `migrate status` and
-  `migrate repair VERSION --undone` or `--done`, each with `--history`
-  to name one list, where the application keeps lists; and each of the
-  application's own, a `clap` command and a function of the context and
-  what `clap` read. The names `serve`, `routes`, `jobs`, `job`,
-  `migrate` and `help` are the program's whether it offers them or not:
-  a command of the application's named or aliased as one is refused as
-  `reserved`, and one named as another of its own as `repeated`.
+  command; `routes`, each route's method and template, and last the
+  fallback; `jobs`, each job and the next instant it is due at, and
+  `job NAME`, one job run once for the instant `--at` gives in RFC 3339
+  or for the clock's now, where the application has jobs; `migrate run`,
+  `migrate status` and `migrate repair VERSION --undone` or `--done`,
+  each with `--history` to name one list, where the application keeps
+  lists; and each of the application's own, a `clap` command and a
+  function of the context and what `clap` read. The names `serve`,
+  `routes`, `jobs`, `job`, `migrate` and `help` are the program's
+  whether it offers them or not: a command of the application's named or
+  aliased as one is refused as `reserved`, and one named as another of
+  its own as `repeated`.
 - **What starts.** A job and a command of the application's run on the
   application started, its start steps run first, as a host runs a
   request and a job. `routes` and `jobs` start nothing, and neither does
