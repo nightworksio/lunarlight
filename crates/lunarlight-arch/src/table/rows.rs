@@ -775,6 +775,26 @@ pub(super) const ROWS: &[Component] = &[
         ..Row::new("lunarlight-check", Layer::Tools, Role::Host)
     },
     Component {
+        // The command that has a browser on this machine shoot the marked
+        // elements of pages. It starts the browser on a profile it makes
+        // and removes, waits for it to say where it listens, reads its
+        // arguments and the PATH, and writes each PNG and the manifest,
+        // which are the bans it lifts; it holds every other.
+        bans: Bans::Lifts(&[
+            "std::env::args_os",
+            "std::env::vars_os",
+            "std::env::temp_dir",
+            "std::fs::read_to_string",
+            "std::fs::write",
+            "std::fs::create_dir_all",
+            "std::fs::remove_dir_all",
+            "std::thread::sleep",
+            "std::fs::File",
+            "std::process::Command",
+        ]),
+        ..Row::new("lunarlight-shots", Layer::Tools, Role::Host)
+    },
+    Component {
         // It reads the manifests and the sources from disk. Its README says
         // how another workspace takes it, which is written by hand.
         bans: Bans::Own,
