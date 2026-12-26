@@ -374,7 +374,8 @@
 //! offered past this machine and the names it answers to besides
 //! loopback's, and `headers`, the request's. `expect` is `{ "ok": true }`
 //! where it is let through, and `{ "error" }`, `host` or `origin`, where
-//! it is refused.
+//! it is refused. A case of `local/host/` asks for its `Host` alone, and
+//! one of `local/origin/` for its `Origin` alone.
 //!
 //! A case of `session/signed/` is flows sent one after another through one
 //! session: `input` has `session`, `{ "opening", "sign_in", "header",
@@ -651,7 +652,7 @@ mod runner {
             "form" => form(case, input),
             "multipart" => crate::multipart::answer(case, input),
             "poll" => crate::poll::answer(input),
-            "local" => crate::local::answer(input),
+            "local" => crate::local::answer(case, input),
             "proxy" => crate::proxy::answer(case, input),
             "range" => crate::range::answer(case, input),
             "session" => crate::session::answer(input),

@@ -19,7 +19,7 @@ pub(crate) struct Place {
 }
 
 /// The answer to a vector below `local/`.
-pub(crate) fn answer(input: &Input) -> Json {
+pub(crate) fn answer(case: &str, input: &Input) -> Json {
     let place = input
         .listening
         .as_ref()
@@ -35,7 +35,14 @@ pub(crate) fn answer(input: &Input) -> Json {
         listening = listening.named(HostName::new(name).expect("a name it answers to is one"));
     }
     let headers = Headers::received(input.headers.clone().expect("the vector names headers"));
-    match listening.admits(&headers) {
+    let answer = if case.starts_with("local/host/") {
+        listening.admits_host(&headers)
+    } else if case.starts_with("local/origin/") {
+        listening.admits_origin(&headers)
+    } else {
+        listening.admits(&headers)
+    };
+    match answer {
         Ok(()) => json!({ "ok": true }),
         Err(refused) => json!({ "error": refused.kind() }),
     }

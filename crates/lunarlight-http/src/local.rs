@@ -23,6 +23,10 @@
 //! command-line client are entitled to say nothing of where they are; it
 //! is the browser this exists to catch, and a browser always names it.
 //!
+//! [`Listening::admits`] asks for both. Each is asked on its own by
+//! [`Listening::admits_host`] and [`Listening::admits_origin`], for a
+//! caller to whom the other is somebody else's to hold.
+//!
 //! This is one of two things a local API stands behind: a secret the
 //! caller carries, which a page cannot read and so cannot send, is the
 //! other, and is the caller's own.
@@ -126,6 +130,20 @@ impl Listening {
     /// twice or names elsewhere, and `origin` where the `Origin` is sent
     /// twice, cannot be read or names elsewhere. The `Host` is read first.
     pub fn admits(&self, headers: &Headers) -> Result<(), NotHere> {
+        self.admits_host(headers)?;
+        self.admits_origin(headers)
+    }
+
+    /// Whether the one `Host` of `headers` names a name this answers to at
+    /// its port, whatever the `Origin` says: for a service that lets pages
+    /// of other origins ask it, as its own CORS says, and has still to
+    /// refuse a name rebound to it.
+    ///
+    /// # Errors
+    ///
+    /// [`NotHere`] of the kind `host` where the `Host` is missing, sent
+    /// twice or names elsewhere.
+    pub fn admits_host(&self, headers: &Headers) -> Result<(), NotHere> {
         let mut hosts = headers.all("host");
         let host = hosts.next().ok_or(NotHere(NotHereKind::Host))?;
         let default = if self.encrypted {
@@ -136,6 +154,20 @@ impl Listening {
         if hosts.next().is_some() || !self.answers(&host.expose(), default) {
             return Err(NotHere(NotHereKind::Host));
         }
+        Ok(())
+    }
+
+    /// Whether the `Origin` of `headers`, where it has one, names an origin
+    /// this listens at, whatever the `Host` says: for a server behind a
+    /// proxy that writes the `Host` itself. On its own it stops no name
+    /// rebound to this machine, whose pages name themselves in both, so
+    /// what stands before the server has to hold the `Host`.
+    ///
+    /// # Errors
+    ///
+    /// [`NotHere`] of the kind `origin` where the `Origin` is sent twice,
+    /// cannot be read or names elsewhere.
+    pub fn admits_origin(&self, headers: &Headers) -> Result<(), NotHere> {
         let mut origins = headers.all("origin");
         let Some(origin) = origins.next() else {
             return Ok(());
