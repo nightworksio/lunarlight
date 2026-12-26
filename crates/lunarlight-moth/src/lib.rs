@@ -529,6 +529,7 @@ mod incoming;
 #[cfg(feature = "schedule")]
 mod jobs;
 mod json;
+mod keyed;
 #[cfg(feature = "limit")]
 mod limit;
 mod log;
@@ -592,6 +593,7 @@ pub use incoming::Incoming;
 #[cfg(feature = "schedule")]
 pub use jobs::{Fired, JobError};
 pub use json::Json;
+pub use keyed::Keyed;
 #[cfg(feature = "limit")]
 pub use limit::{Fails, RateLimits};
 pub use log::{Level, Line, Log, Logger, host_line};

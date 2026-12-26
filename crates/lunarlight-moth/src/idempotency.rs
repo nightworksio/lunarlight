@@ -22,6 +22,7 @@ use crate::extract::Extract;
 use crate::feature::FeatureRefusal;
 use crate::handler::Answering;
 use crate::incoming::Incoming;
+use crate::keyed::Keyed;
 use crate::refusal::{Refusal, whole_seconds};
 use crate::wiring::Wiring;
 
@@ -275,6 +276,15 @@ impl Idempotent {
     pub fn rolling_back(mut self) -> Self {
         self.rolls_back = true;
         self
+    }
+
+    /// Whether each request to a route held to it names a key.
+    pub(crate) const fn keyed(&self) -> Keyed {
+        if self.optional {
+            Keyed::Optional
+        } else {
+            Keyed::Required
+        }
     }
 
     /// What a route held to it is given beside what its handler takes.

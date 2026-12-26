@@ -408,9 +408,16 @@ impl Scope {
         Ok(format!("{}{template}", self.prefix))
     }
 
+    /// What a route of `method` added now is carried out once for each key
+    /// by: what the innermost group that says so has, where sending a
+    /// request to it again does its work twice.
+    #[cfg(feature = "idempotency")]
+    fn once(&self, method: &Method) -> Option<&Arc<Idempotent>> {
+        self.idempotent().filter(|_| !method.is_idempotent())
+    }
+
     /// `wiring` and `handler` of a route of `method`, carried out once for
-    /// each key where the innermost group that says so has it, and the
-    /// route is one that sending again does twice.
+    /// each key where it is to be.
     #[cfg(feature = "idempotency")]
     fn repeated<C: Send + Sync + 'static>(
         &self,
@@ -418,8 +425,7 @@ impl Scope {
         wiring: Wiring,
         handler: Erased<C>,
     ) -> (Wiring, Erased<C>) {
-        let idempotent = self.idempotent().filter(|_| !method.is_idempotent());
-        match idempotent {
+        match self.once(method) {
             Some(idempotent) => (wiring.and(idempotent.wiring()), idempotent.around(handler)),
             None => (wiring, handler),
         }
@@ -527,6 +533,11 @@ impl<C: Send + Sync + 'static, K: Hold> App<C, K> {
         let template = self.router.add(method.clone(), &written, handler)?;
         self.unwired
             .extend(Unwired::of(&route, Some(&template), needs));
+        #[cfg(feature = "idempotency")]
+        if let Some(idempotent) = self.scope.once(&method) {
+            let asking = (method.clone(), written.clone(), idempotent.keyed());
+            self.pipeline.asking.push(asking);
+        }
         if let Some(retirement) = self.scope.retirement() {
             let going = Going {
                 method,

@@ -17,6 +17,7 @@ use crate::document;
 use crate::group::Going;
 use crate::held;
 use crate::ids::{Ids, RequestId};
+use crate::keyed::Keyed;
 use crate::log::{Level, Logs};
 use crate::panics::caught_at_once;
 use crate::proxies::TrustedProxies;
@@ -202,6 +203,9 @@ pub(crate) struct Pipeline {
     pub(crate) security: Arc<SecurityHeaders>,
     /// Its routes that are going, in the order they were added.
     pub(crate) going: Vec<Going>,
+    /// Its routes whose requests name an `Idempotency-Key`, each by its
+    /// method and its whole template, in the order they were added.
+    pub(crate) asking: Vec<(Method, String, Keyed)>,
     /// What is told of each request and each job, in the order the
     /// application took them.
     pub(crate) watches: Vec<Box<dyn Watch>>,
@@ -222,6 +226,7 @@ impl Pipeline {
             proxies: None,
             security: Arc::new(SecurityHeaders::strict()),
             going: Vec::new(),
+            asking: Vec::new(),
             watches: Vec::new(),
         }
     }

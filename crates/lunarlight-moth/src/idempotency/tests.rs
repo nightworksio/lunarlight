@@ -271,6 +271,29 @@ fn a_route_whose_caller_nothing_finds_does_not_start() {
     assert_eq!(unwired(app), Vec::<String>::new());
 }
 
+#[test]
+fn an_application_says_which_of_its_routes_are_asked_with_a_key_by_their_whole_template() {
+    let bench = Bench::default();
+    let fine = || async { "fine" };
+    let own = Group::new("/later").idempotent(bench.idempotent().optional());
+    let app = App::new(())
+        .group(Group::new("/work").idempotent(bench.idempotent()), |app| {
+            app.post("/{id}", fine)?
+                .put("/{id}", fine)?
+                .group(own, |app| app.patch("", fine))
+        })
+        .unwrap()
+        .post("/plain", fine)
+        .unwrap();
+    let said = |method: Method, template: &str| app.keyed(&method, template);
+    assert_eq!(said(Method::POST, "/work/{id}"), Some(Keyed::Required));
+    assert_eq!(said(Method::PATCH, "/work/later"), Some(Keyed::Optional));
+    assert_eq!(said(Method::PUT, "/work/{id}"), None);
+    assert_eq!(said(Method::PATCH, "/work/{id}"), None);
+    assert_eq!(said(Method::POST, "/{id}"), None);
+    assert_eq!(said(Method::POST, "/plain"), None);
+}
+
 /// A key's caller found by what is made once as the route is added.
 struct Prefixed(String);
 
