@@ -261,7 +261,7 @@ of a file, in the order RFC 9110, section 13.2.2 gives:
 The same answers one range of a `GET` through `http`'s `range`, `206` or
 `416`. Several ranges, one that cannot be read and an `If-Range` that
 does not name the file are answered the whole: it names the file by its
-strong tag, or by the very second it was last changed at.
+strong tag, or where it has none by the very second it was last changed at.
 
 ## How long an answer is kept
 

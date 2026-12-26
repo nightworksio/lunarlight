@@ -89,9 +89,12 @@ application's to know, which takes the part `compression` out.
 A host that streams says `Runs::streams`. On any other, an application
 with a route that takes a `BodyStream` or an `AnswerStream` does not start.
 
-Spin and Fastly have no timer. The time of a body is asked of the clock at
-each piece there, so one whose client sends nothing more is ended by the
-platform. An answer that broke off is an error of `hyper`'s body on a native
+Spin and Fastly have no timer. On Spin a wait for a client ends at the time
+of `Limits::reading` or `Limits::writing`, which hold a body read or an answer
+sent whole as well. On Fastly the time is asked of the clock at each piece, so
+a body whose client sends nothing more is ended by the platform.
+
+An answer that broke off is an error of `hyper`'s body on a native
 process, an aborted stream on Workers, and a body dropped unfinished on Spin
 and Fastly.
 

@@ -209,9 +209,9 @@ The same `FileAsked` answers a `GET` for one range:
 | an `If-Range` that does not name the file | `200`, the whole |
 | any method but `GET` | `200`, the whole |
 
-An `If-Range` names the file by a strong tag that is the file's, or by
-the very second it was last changed at. A weak tag names no bytes, so
-it never does.
+An `If-Range` names the file by a strong tag that is the file's. Only a file
+with no tag is named by the very second it was last changed at, as two versions
+may be of one second. A weak tag names no bytes, so it never does.
 
 The bytes of a `File` are held whole in memory. An answer too large for that
 is [written piece by piece](large-bodies.md).
