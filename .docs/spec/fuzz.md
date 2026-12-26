@@ -4,7 +4,9 @@ Part of [SPEC.md](../../SPEC.md), whose section 4 says how the targets
 are run and what counts as a finding. They are the workspace `fuzz/`, and
 this is what each of them holds:
 
-- `redact::Stream` against `Redactor::text` wherever the input is cut.
+- `redact::Stream` against `Redactor::text` wherever the input is cut,
+  writing one marker and drawing each from its value, and a scan's places
+  in order and within the text.
 - Every `statement` reader.
 - `webhook::verify` over every vendor of the catalogue in one target.
 - `webhook_id_token`: a token the target signed held by `openid`'s rules to

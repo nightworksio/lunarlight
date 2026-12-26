@@ -195,6 +195,15 @@ Four promises hold for every rule:
 - a `Stream` answers as `text` does, wherever its input was cut;
 - twice the text is twice the work, whatever is in it.
 
+With a `MarkerKey`, each marker is drawn from its value,
+`[REDACTED:~1f0c9ae2]`, so a reader of a log sees that two places held one
+secret. It is an HMAC cut to 32 bits: without the key, no guess at a PIN or
+a password can be tried against it. Whoever holds the key can try them, and
+so can whoever has texts of their own redacted with it.
+
+`scan` says what leaked without showing it: for each secret, the rule that
+found it and the byte and line it starts at.
+
 Beside the redactor:
 
 - `Gate` checks a text once more for the secrets you hold, before it is
