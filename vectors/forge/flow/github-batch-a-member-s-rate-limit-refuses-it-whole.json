@@ -1,0 +1,30 @@
+{
+  "component": "forge",
+  "case": "flow/github-batch-a-member-s-rate-limit-refuses-it-whole",
+  "input": {
+    "forge": "github",
+    "call": {
+      "batch": {
+        "members": [
+          {
+            "path": "acme/app"
+          },
+          {
+            "path": "acme/closed"
+          }
+        ]
+      }
+    },
+    "answers": [
+      {
+        "headers": [],
+        "status": 200,
+        "body": "{\"data\": {\"m0\": {\"databaseId\": 1, \"url\": \"https://github.com/acme/app\"}, \"m1\": null}, \"errors\": [{\"type\": \"RATE_LIMITED\", \"path\": [\"m1\"], \"message\": \"API rate limit exceeded\"}]}"
+      }
+    ]
+  },
+  "expect": {
+    "error": "rate_limited",
+    "said": "API rate limit exceeded"
+  }
+}

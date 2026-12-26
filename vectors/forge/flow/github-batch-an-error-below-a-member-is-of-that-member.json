@@ -1,0 +1,66 @@
+{
+  "component": "forge",
+  "case": "flow/github-batch-an-error-below-a-member-is-of-that-member",
+  "input": {
+    "forge": "github",
+    "call": {
+      "batch": {
+        "members": [
+          {
+            "path": "acme/app"
+          },
+          {
+            "path": "acme/closed"
+          }
+        ]
+      }
+    },
+    "answers": [
+      {
+        "headers": [],
+        "status": 200,
+        "body": "{\"data\": {\"m0\": {\"databaseId\": 1, \"url\": \"https://github.com/acme/app\"}, \"m1\": {\"databaseId\": 2, \"url\": null, \"refs\": null}}, \"errors\": [{\"type\": \"NOT_FOUND\", \"path\": [\"m1\", \"refs\", \"nodes\", 0, \"target\"], \"message\": \"gone\"}, {\"type\": \"INTERNAL\", \"path\": [\"m1\"], \"message\": \"later\"}]}"
+      }
+    ]
+  },
+  "expect": {
+    "ok": {
+      "found": [
+        {
+          "id": 1,
+          "url": "https://github.com/acme/app",
+          "releases": [],
+          "tags": []
+        },
+        {
+          "refused": {
+            "message": "gone",
+            "kind": "NOT_FOUND",
+            "path": [
+              "m1",
+              "refs",
+              "nodes",
+              0,
+              "target"
+            ]
+          }
+        }
+      ],
+      "asked": [
+        {
+          "method": "POST",
+          "url": "https://api.github.com/graphql",
+          "body": {
+            "query": "query($o0: String!, $n0: String!, $o1: String!, $n1: String!) { m0: repository(owner: $o0, name: $n0) { databaseId url } m1: repository(owner: $o1, name: $n1) { databaseId url } }",
+            "variables": {
+              "o0": "acme",
+              "n0": "app",
+              "o1": "acme",
+              "n1": "closed"
+            }
+          }
+        }
+      ]
+    }
+  }
+}

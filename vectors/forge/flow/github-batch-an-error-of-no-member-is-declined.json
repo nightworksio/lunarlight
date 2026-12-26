@@ -1,0 +1,30 @@
+{
+  "component": "forge",
+  "case": "flow/github-batch-an-error-of-no-member-is-declined",
+  "input": {
+    "forge": "github",
+    "call": {
+      "batch": {
+        "members": [
+          {
+            "path": "acme/app"
+          },
+          {
+            "path": "acme/closed"
+          }
+        ]
+      }
+    },
+    "answers": [
+      {
+        "headers": [],
+        "status": 200,
+        "body": "{\"data\": {\"m0\": {\"databaseId\": 1, \"url\": \"https://github.com/acme/app\"}, \"m1\": null}, \"errors\": [{\"type\": \"FORBIDDEN\", \"path\": [\"m1\"], \"message\": \"Resource not accessible by integration\"}, {\"message\": \"Something went wrong\"}]}"
+      }
+    ]
+  },
+  "expect": {
+    "error": "declined",
+    "said": "Resource not accessible by integration; Something went wrong"
+  }
+}

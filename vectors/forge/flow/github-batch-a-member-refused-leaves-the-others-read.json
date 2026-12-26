@@ -1,0 +1,68 @@
+{
+  "component": "forge",
+  "case": "flow/github-batch-a-member-refused-leaves-the-others-read",
+  "input": {
+    "forge": "github",
+    "call": {
+      "batch": {
+        "members": [
+          {
+            "path": "acme/app"
+          },
+          {
+            "path": "acme/closed"
+          },
+          {
+            "path": "acme/gone"
+          }
+        ]
+      }
+    },
+    "answers": [
+      {
+        "headers": [],
+        "status": 200,
+        "body": "{\"data\": {\"m0\": {\"databaseId\": 1, \"url\": \"https://github.com/acme/app\"}, \"m1\": null, \"m2\": null}, \"errors\": [{\"type\": \"FORBIDDEN\", \"path\": [\"m1\"], \"message\": \"Resource not accessible by integration\"}, {\"type\": \"NOT_FOUND\", \"path\": [\"m2\"], \"message\": \"Could not resolve to a Repository.\"}]}"
+      }
+    ]
+  },
+  "expect": {
+    "ok": {
+      "found": [
+        {
+          "id": 1,
+          "url": "https://github.com/acme/app",
+          "releases": [],
+          "tags": []
+        },
+        {
+          "refused": {
+            "message": "Resource not accessible by integration",
+            "kind": "FORBIDDEN",
+            "path": [
+              "m1"
+            ]
+          }
+        },
+        null
+      ],
+      "asked": [
+        {
+          "method": "POST",
+          "url": "https://api.github.com/graphql",
+          "body": {
+            "query": "query($o0: String!, $n0: String!, $o1: String!, $n1: String!, $o2: String!, $n2: String!) { m0: repository(owner: $o0, name: $n0) { databaseId url } m1: repository(owner: $o1, name: $n1) { databaseId url } m2: repository(owner: $o2, name: $n2) { databaseId url } }",
+            "variables": {
+              "o0": "acme",
+              "n0": "app",
+              "o1": "acme",
+              "n1": "closed",
+              "o2": "acme",
+              "n2": "gone"
+            }
+          }
+        }
+      ]
+    }
+  }
+}
