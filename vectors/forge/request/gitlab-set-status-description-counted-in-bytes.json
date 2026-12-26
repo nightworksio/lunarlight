@@ -1,0 +1,17 @@
+{
+  "component": "forge",
+  "case": "request/gitlab-set-status-description-counted-in-bytes",
+  "input": {
+    "forge": "gitlab",
+    "call": {
+      "set_status": {
+        "sha": "6dcb09b5b57875f334f61aebed695e2e4193db5e",
+        "state": "pending",
+        "description": "éééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééé"
+      }
+    }
+  },
+  "expect": {
+    "error": "too_long"
+  }
+}

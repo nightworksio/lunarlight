@@ -1,0 +1,28 @@
+{
+  "component": "forge",
+  "case": "request/github-update-check-run-its-name-alone",
+  "input": {
+    "forge": "github",
+    "call": {
+      "update_check_run": {
+        "id": 4,
+        "name": "lint"
+      }
+    }
+  },
+  "expect": {
+    "ok": {
+      "method": "PATCH",
+      "url": "https://api.github.com/repos/acme/app/check-runs/4",
+      "headers": [
+        "Accept: application/vnd.github+json",
+        "X-GitHub-Api-Version: 2022-11-28",
+        "User-Agent: lunarlight-forge",
+        "Content-Type: application/json"
+      ],
+      "body": {
+        "name": "lint"
+      }
+    }
+  }
+}

@@ -1,0 +1,23 @@
+{
+  "component": "forge",
+  "case": "answer/forgejo-set-status-forbidden",
+  "input": {
+    "forge": "forgejo",
+    "call": {
+      "set_status": {
+        "sha": "6dcb09b5b57875f334f61aebed695e2e4193db5e",
+        "state": "failed",
+        "context": "ci/lint",
+        "description": "2 findings",
+        "target_url": "https://ci.example/runs/7"
+      }
+    },
+    "status": 403,
+    "headers": [],
+    "body": "{\"message\": \"token has no rights\"}"
+  },
+  "expect": {
+    "error": "forbidden",
+    "said": "token has no rights"
+  }
+}
