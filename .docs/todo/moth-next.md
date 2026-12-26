@@ -81,11 +81,11 @@ write. What is missing is refused as the application starts.
       with the day it goes and what follows it: `Deprecation` (RFC 9745),
       `Sunset` (RFC 8594), a `Link`, and `deprecated` in the document. The
       diff refuses a route taken out before its day.
-- [ ] **P10.55 Rules of the application's own.** (M) A rule over a checked
+- [x] **P10.55 Rules of the application's own.** (M) A rule over a checked
       value, or one that asks a store, answers in the same `422` beside the
       schema's faults, each by its JSON pointer. A rule is a value the route
       names, run in the order written.
-- [ ] **P10.56 OpenAPI 3.2.** (M) The document describes a stream's events by
+- [x] **P10.56 OpenAPI 3.2.** (M) The document describes a stream's events by
       `itemSchema` and the webhooks an application sends. 3.1 stays what is
       written unless 3.2 is asked for, and both are read.
 
