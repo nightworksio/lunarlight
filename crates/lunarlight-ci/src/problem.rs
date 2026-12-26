@@ -111,7 +111,9 @@ impl Explain for ResultsError {
             ResultsKind::NotSet | ResultsKind::NoRun => {
                 "Pass on the ACTIONS_RESULTS_URL and ACTIONS_RUNTIME_TOKEN the runner hands an action."
             }
-            ResultsKind::Address => "Reach the results service and its storage over https.",
+            ResultsKind::Address => {
+                "Reach the results service and its storage at an https address with no login in it."
+            }
             _ => {
                 "Ask again; GitHub changes the service as its toolkit changes, so check the toolkit if it answers the same."
             }

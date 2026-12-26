@@ -14,6 +14,9 @@ fn token(scopes: &str) -> String {
     )
 }
 
+/// How an answer is refused by the one that reads it.
+type Refusal = fn(&Response) -> ResultsError;
+
 const RUN: &str = "Actions.GenericRead:00000000 Actions.Results:run-1:job-2";
 
 fn results() -> Results {
@@ -33,7 +36,9 @@ fn header(request: &Request, name: &str) -> String {
 }
 
 fn signed() -> Signed {
-    Signed::read("https://blob.example/c/k?sig=an-invented-signature").unwrap()
+    let url = "https://blob.example/c/k?sig=an-invented-signature";
+    let body = json!({ "signed_url": url }).to_string();
+    read_address(&answer(200, &body)).unwrap()
 }
 
 #[test]
@@ -221,6 +226,18 @@ fn the_service_is_named_by_the_job_s_variables() {
     );
     let plain = Results::new("http://results.example", Secret::new(token(RUN))).unwrap_err();
     assert_eq!(plain.reason(), ResultsKind::Address);
+    assert_eq!((plain.field(), plain.fault()), (None, Some(Fault::Plain)));
+    assert_eq!(
+        plain.to_string(),
+        "the address of the results service is refused: the URL is plain http to a host it may not be sent to"
+    );
+    let login = Results::new(
+        "https://user:hunter2@results.example",
+        Secret::new(token(RUN)),
+    )
+    .unwrap_err();
+    assert_eq!(login.fault(), Some(Fault::Login));
+    assert!(!login.to_string().contains("hunter2"), "{login}");
     assert!(Results::new("http://127.0.0.1:9000/", Secret::new(token(RUN))).is_ok());
 }
 
@@ -318,6 +335,64 @@ fn a_lookup_answers_the_entry_or_none() {
         r#"{"ok":true,"signed_download_url":"http://blob.example/x","matched_key":"k"}"#,
     ));
     assert_eq!(plain.unwrap_err().reason(), ResultsKind::Address);
+}
+
+#[test]
+fn an_address_refused_says_which_field_held_it_and_what_is_wrong_with_it() {
+    let refused = |read: Refusal, name: &str, url: &str| {
+        let body = json!({ "ok": true, "matched_key": "k", name: url }).to_string();
+        read(&answer(200, &body))
+    };
+    let readers: [(&str, Refusal); 4] = [
+        ("signed_download_url", |read| read_lookup(read).unwrap_err()),
+        ("signed_upload_url", |read| read_reserved(read).unwrap_err()),
+        ("signed_upload_url", |read| read_created(read).unwrap_err()),
+        ("signed_url", |read| read_address(read).unwrap_err()),
+    ];
+    for (name, read) in readers {
+        for (url, fault) in [
+            ("http://blob.example/x", Fault::Plain),
+            ("https://user:hunter2@blob.example/x", Fault::Login),
+            ("https://blob.example/x#y", Fault::Fragment),
+            ("ftp://blob.example/x", Fault::Scheme),
+        ] {
+            let error = refused(read, name, url);
+            assert_eq!(error.reason(), ResultsKind::Address, "{name} {url}");
+            assert_eq!((error.field(), error.fault()), (Some(name), Some(fault)));
+            assert_eq!(
+                error.to_string(),
+                format!("the address the results service answered as {name} is refused: {fault}")
+            );
+        }
+        let error = refused(read, name, "");
+        assert_eq!(error.reason(), ResultsKind::Unanswered, "{name}");
+        assert_eq!((error.field(), error.fault()), (Some(name), None));
+    }
+}
+
+#[test]
+fn an_answer_that_is_not_its_method_s_says_which_field_is_not() {
+    let hit = r#"{"ok":true,"signed_download_url":"https://blob.example/x"}"#;
+    let error = read_lookup(&answer(200, hit)).unwrap_err();
+    assert_eq!(error.field(), Some("matched_key"));
+    assert_eq!(
+        error.to_string(),
+        "the results service answered with what its method does not, at matched_key"
+    );
+    let whole = read_lookup(&answer(200, "[]")).unwrap_err();
+    assert_eq!((whole.field(), whole.fault()), (None, None));
+    assert_eq!(
+        whole.to_string(),
+        "the results service answered with what its method does not"
+    );
+    for (listed, field) in [
+        (r#"{"artifacts":{}}"#, "artifacts"),
+        (r#"{"artifacts":[1]}"#, "artifacts"),
+        (r#"{"artifacts":[{"database_id":"1"}]}"#, "name"),
+    ] {
+        let error = read_listed(&answer(200, listed)).unwrap_err();
+        assert_eq!(error.field(), Some(field), "{listed}");
+    }
 }
 
 #[test]
@@ -550,6 +625,7 @@ fn every_kind_has_its_name_and_its_sentence() {
         let error = ResultsError::new(kind);
         assert_eq!((error.reason(), error.kind()), (kind, name));
         assert_eq!((error.status(), error.said()), (None, None));
+        assert_eq!((error.field(), error.fault()), (None, None));
         assert!(error.unanswered_by().is_none());
         assert!(std::error::Error::source(&error).is_none());
         assert!(error.to_string().contains("the "), "{error}");

@@ -32,7 +32,8 @@ use std::fmt;
 use lunarlight_crypto::jws::Compact;
 use lunarlight_http::{
     Base, CallError, Credential, HttpError, MediaReading, Method, Plain, Request, Response,
-    ServiceAnswer, base,
+    ServiceAnswer,
+    base::{self, Fault},
 };
 use lunarlight_secret::{Secret, SecretText};
 use serde_json::{Map, Value, json};
@@ -104,11 +105,12 @@ impl Results {
     /// # Errors
     ///
     /// [`ResultsKind::Address`] where `url` is not `https`, or plain
-    /// `http` to this machine, and [`ResultsKind::BadToken`] where `token`
-    /// holds a character its header cannot carry as it is written.
+    /// `http` to this machine, or has another fault, which
+    /// [`ResultsError::fault`] says, and [`ResultsKind::BadToken`] where
+    /// `token` holds a character its header cannot carry as it is written.
     pub fn new(url: &str, token: Secret<String>) -> Result<Self, ResultsError> {
         let origin = Base::endpoint(url, Plain::Loopback)
-            .map_err(|_| ResultsError::new(ResultsKind::Address))?
+            .map_err(|refused| ResultsError::address(refused.reason(), None))?
             .origin();
         let token = Credential::new(token).map_err(|_| ResultsError::new(ResultsKind::BadToken))?;
         let run = run_of(token.secret().expose());
@@ -295,14 +297,15 @@ pub struct Signed {
 }
 
 impl Signed {
-    /// `url` as a signed address, where it is `https`, or plain `http` to
-    /// this machine.
-    fn read(url: &str) -> Result<Self, ResultsError> {
-        Base::endpoint(url, Plain::Loopback)
-            .map(|_| Self {
-                url: Secret::named("a signed address", url.to_owned()),
-            })
-            .map_err(|_| ResultsError::new(ResultsKind::Address))
+    /// The address `answer` holds as `field`, where it is `https`, or plain
+    /// `http` to this machine.
+    fn read(answer: &Map<String, Value>, field: &'static str) -> Result<Self, ResultsError> {
+        let url = text(answer, field)?;
+        Base::endpoint(&url, Plain::Loopback)
+            .map_err(|refused| ResultsError::address(refused.reason(), Some(field)))?;
+        Ok(Self {
+            url: Secret::named("a signed address", url),
+        })
     }
 
     /// The address, which grants whoever holds it the blob.
@@ -426,15 +429,16 @@ impl Artifact {
 /// As every answer of the service is refused: [`ResultsKind::Refused`]
 /// where its status is no success, [`ResultsKind::TooLong`] where it is
 /// longer than is read, and [`ResultsKind::Unanswered`] where it is not
-/// the JSON the method answers; and [`ResultsKind::Address`] where the
-/// address it names is not `https`.
+/// the JSON the method answers, at the field [`ResultsError::field`] names
+/// where it is one; and [`ResultsKind::Address`] where the address it names
+/// is refused, for what [`ResultsError::fault`] says.
 pub fn read_lookup(response: &Response) -> Result<Option<Hit>, ResultsError> {
     let answer = answered(response)?;
     if !flag(&answer, "ok")? {
         return Ok(None);
     }
     let key = text(&answer, "matched_key")?;
-    let address = Signed::read(&text(&answer, "signed_download_url")?)?;
+    let address = Signed::read(&answer, "signed_download_url")?;
     Ok(Some(Hit { key, address }))
 }
 
@@ -452,10 +456,7 @@ pub fn read_reserved(response: &Response) -> Result<Reservation, ResultsError> {
     }
     let answer = answered(response)?;
     if flag(&answer, "ok")? {
-        return Ok(Reservation::Upload(Signed::read(&text(
-            &answer,
-            "signed_upload_url",
-        )?)?));
+        return Signed::read(&answer, "signed_upload_url").map(Reservation::Upload);
     }
     let message = field(&answer, "message").and_then(Value::as_str);
     Ok(match message {
@@ -487,7 +488,7 @@ pub fn read_created(response: &Response) -> Result<Signed, ResultsError> {
     if !flag(&answer, "ok")? {
         return Err(ResultsError::new(ResultsKind::NotKept));
     }
-    Signed::read(&text(&answer, "signed_upload_url")?)
+    Signed::read(&answer, "signed_upload_url")
 }
 
 /// The id of the artifact the answer to [`Results::finalize_artifact`]
@@ -523,7 +524,7 @@ pub fn read_listed(response: &Response) -> Result<Vec<Artifact>, ResultsError> {
     let Some(listed) = field(&answer, "artifacts") else {
         return Ok(Vec::new());
     };
-    let unanswered = || ResultsError::new(ResultsKind::Unanswered);
+    let unanswered = || ResultsError::at(ResultsKind::Unanswered, "artifacts");
     listed
         .as_array()
         .ok_or_else(unanswered)?
@@ -549,7 +550,7 @@ pub fn read_listed(response: &Response) -> Result<Vec<Artifact>, ResultsError> {
 ///
 /// As [`read_lookup`] refuses an answer.
 pub fn read_address(response: &Response) -> Result<Signed, ResultsError> {
-    Signed::read(&text(&answered(response)?, "signed_url")?)
+    Signed::read(&answered(response)?, "signed_url")
 }
 
 /// The object an answer of the service is.
@@ -564,7 +565,7 @@ fn answered(response: &Response) -> Result<Map<String, Value>, ResultsError> {
 }
 
 /// The id a method answers under `name` where it says it is `ok`.
-fn kept(response: &Response, name: &str) -> Result<u64, ResultsError> {
+fn kept(response: &Response, name: &'static str) -> Result<u64, ResultsError> {
     let answer = answered(response)?;
     if !flag(&answer, "ok")? {
         return Err(ResultsError::new(ResultsKind::NotKept));
@@ -596,27 +597,27 @@ fn camel(name: &str) -> String {
 
 /// A boolean field, `false` where it is left out, as protobuf's JSON
 /// leaves out a field at its default.
-fn flag(answer: &Map<String, Value>, name: &str) -> Result<bool, ResultsError> {
+fn flag(answer: &Map<String, Value>, name: &'static str) -> Result<bool, ResultsError> {
     match field(answer, name) {
         None => Ok(false),
         Some(Value::Bool(flag)) => Ok(*flag),
-        Some(_) => Err(ResultsError::new(ResultsKind::Unanswered)),
+        Some(_) => Err(ResultsError::at(ResultsKind::Unanswered, name)),
     }
 }
 
 /// A text field that is there and not empty.
-fn text(answer: &Map<String, Value>, name: &str) -> Result<String, ResultsError> {
+fn text(answer: &Map<String, Value>, name: &'static str) -> Result<String, ResultsError> {
     field(answer, name)
         .and_then(Value::as_str)
         .filter(|text| !text.is_empty())
         .map(str::to_owned)
-        .ok_or_else(|| ResultsError::new(ResultsKind::Unanswered))
+        .ok_or_else(|| ResultsError::at(ResultsKind::Unanswered, name))
 }
 
 /// A 64-bit field, which protobuf's JSON writes as decimal text and may
 /// write as a number; zero where it is left out, as its default.
-fn number(answer: &Map<String, Value>, name: &str) -> Result<u64, ResultsError> {
-    let unanswered = || ResultsError::new(ResultsKind::Unanswered);
+fn number(answer: &Map<String, Value>, name: &'static str) -> Result<u64, ResultsError> {
+    let unanswered = || ResultsError::at(ResultsKind::Unanswered, name);
     match field(answer, name) {
         None => Ok(0),
         Some(Value::String(text))
@@ -641,8 +642,9 @@ pub enum ResultsKind {
     /// space, or a space at an end, so its header cannot carry it as it is
     /// written.
     BadToken,
-    /// The service's address, or a signed address it answers, is not
-    /// `https`, nor plain `http` to this machine.
+    /// The service's address, or a signed address it answers, is refused:
+    /// it is not `https`, nor plain `http` to this machine, or it has a
+    /// login or another fault, which [`ResultsError::fault`] says.
     Address,
     /// The runtime token names no run and job, which an artifact belongs
     /// to.
@@ -679,11 +681,14 @@ impl ResultsKind {
 }
 
 /// Why a request to the results service was not written, or its answer
-/// says nothing to go on: the [`ResultsKind`], and for a refusal the status
+/// says nothing to go on: the [`ResultsKind`], the field of the answer it
+/// is about, what is wrong with an address, and for a refusal the status
 /// and what the service said, withheld. It quotes no token and no address.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct ResultsError {
     kind: ResultsKind,
+    field: Option<&'static str>,
+    fault: Option<Fault>,
     answered: ServiceAnswer,
 }
 
@@ -691,7 +696,27 @@ impl ResultsError {
     const fn new(kind: ResultsKind) -> Self {
         Self {
             kind,
+            field: None,
+            fault: None,
             answered: ServiceAnswer::NONE,
+        }
+    }
+
+    /// An error about the field `field` of an answer.
+    fn at(kind: ResultsKind, field: &'static str) -> Self {
+        Self {
+            field: Some(field),
+            ..Self::new(kind)
+        }
+    }
+
+    /// An address refused for `fault`: the one an answer holds as `field`,
+    /// or else the service's own.
+    fn address(fault: Fault, field: Option<&'static str>) -> Self {
+        Self {
+            field,
+            fault: Some(fault),
+            ..Self::new(ResultsKind::Address)
         }
     }
 
@@ -718,6 +743,24 @@ impl ResultsError {
     pub const fn kind(&self) -> &'static str {
         self.kind.name()
     }
+
+    /// The field of the service's answer the error is about, by its name in
+    /// the protocol, such as `signed_download_url`, whichever way the answer
+    /// writes it. There is none where the error is about the whole answer,
+    /// or about the address the service itself is asked at.
+    #[must_use]
+    pub const fn field(&self) -> Option<&'static str> {
+        self.field
+    }
+
+    /// What is wrong with an address, where the reason is
+    /// [`ResultsKind::Address`], so a login in it is told from plain HTTP.
+    /// The address itself is in no error, as what it holds may be a
+    /// credential.
+    #[must_use]
+    pub const fn fault(&self) -> Option<Fault> {
+        self.fault
+    }
 }
 
 impl From<HttpError> for ResultsError {
@@ -737,9 +780,19 @@ impl fmt::Display for ResultsError {
                 "{RESULTS_URL} or {RUNTIME_TOKEN} is not set; the runner hands them to an action, and a step passes them on"
             ),
             ResultsKind::BadToken => f.write_str(Credential::REFUSED),
-            ResultsKind::Address => f.write_str(
-                "the results service, or an address it answered, is not https, nor plain http to this machine",
-            ),
+            ResultsKind::Address => {
+                match self.field {
+                    Some(field) => {
+                        write!(f, "the address the results service answered as {field}")?;
+                    }
+                    None => f.write_str("the address of the results service")?,
+                }
+                f.write_str(" is refused")?;
+                match self.fault {
+                    Some(fault) => write!(f, ": {fault}"),
+                    None => Ok(()),
+                }
+            }
             ResultsKind::NoRun => {
                 f.write_str("the runtime token names no run and job for an artifact to belong to")
             }
@@ -759,9 +812,15 @@ impl fmt::Display for ResultsError {
                 self.answered.clause()
             ),
             ResultsKind::Unanswered => {
-                f.write_str("the results service answered with what its method does not")
+                f.write_str("the results service answered with what its method does not")?;
+                match self.field {
+                    Some(field) => write!(f, ", at {field}"),
+                    None => Ok(()),
+                }
             }
-            ResultsKind::NotKept => f.write_str("the results service did not keep what it was asked to"),
+            ResultsKind::NotKept => {
+                f.write_str("the results service did not keep what it was asked to")
+            }
             ResultsKind::Unreachable => match self.answered.unanswered_by() {
                 Some(http) => write!(f, "the results service went unanswered: {http}"),
                 None => f.write_str("the results service went unanswered"),

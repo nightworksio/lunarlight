@@ -104,7 +104,11 @@
 //!   (an id), `created` or `address` (a signed address), or `listed`
 //!   (each `{ "id", "name", "size", "digest" }`). An error is `address`,
 //!   `refused`, `too_long`, `unanswered` or `not_kept`, `too_long` with
-//!   `most_bytes` as in `id-token/…`.
+//!   `most_bytes` as in `id-token/…`, and one about a field of the answer
+//!   with its name as `field`.
+//!
+//! An `address` error of either kind has the `fault` `http` names in the
+//! address.
 //!
 //! The variables of a job hold no credential: every token here is
 //! invented, and so is every JWT, whose signature signs nothing.
@@ -490,10 +494,24 @@ mod runner {
         }))
     }
 
+    /// An error of the results service as a vector expects it: as
+    /// [`failed`] writes one, with the field it is about and what is wrong
+    /// with an address, where it names them.
+    fn results_failed(error: &ResultsError) -> Value {
+        let mut failed = failed(error.kind(), error.most());
+        if let Some(field) = error.field() {
+            failed["field"] = json!(field);
+        }
+        if let Some(fault) = error.fault() {
+            failed["fault"] = json!(fault.kind());
+        }
+        failed
+    }
+
     /// The results service of `results/…`: `request/…` asks for the
     /// request of a `call`, and `answer/…` reads an answer as `read` says.
     fn results(case: &str, input: &Value) -> Result<Value, Value> {
-        let refused = |error: ResultsError| failed(error.kind(), error.most());
+        let refused = |error: ResultsError| results_failed(&error);
         let shown =
             |made: Result<Request, ResultsError>| made.map(|made| request(&made)).map_err(refused);
         if case.starts_with("results/request/") {
