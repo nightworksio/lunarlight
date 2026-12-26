@@ -20,6 +20,9 @@ const BUDGETS: Readonly<Record<string, number>> = {
     // Raised for the token bucket and its rate, worked out in whole numbers past 2^53 as Rust's
     // 64 bits are, and the JSON it is kept as.
     backoff: 2_700,
+    // Both protocols' frames, the run over them and the measuring function it hands a browser,
+    // with the JSON reader of a frame, the reader of an address and base64 read strictly.
+    browser: 8_000,
     // With SHA-256, which a package that needs a digest at once takes from here, ASCII's case both
     // ways, where bytes stop being UTF-8, and JSON somebody else wrote read as serde_json reads it,
     // its integers exact where asked, a text cut after its first characters, the bytes of UTF-8 a

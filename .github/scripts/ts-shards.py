@@ -58,15 +58,15 @@ TOKEN = re.compile(r"""'(?:[^'\\\n]|\\.)*'|"(?:[^"\\\n]|\\.)*"|`(?:[^`\\]|\\.)*`
 # static mutants, from one whose tests are quick: a shard of redact's or
 # crypto's takes some six times one of the forge families'.
 RATE = {
-    "activitypub": 33, "backoff": 33, "bytes": 40, "calendar": 40, "cassette": 30, "cbor": 8, "ci": 8,
-    "clock": 8, "codegen": 20, "config": 18, "crawl": 23, "crypto": 51, "crypto-rustcrypto": 27, "csv": 22,
-    "doctor": 22, "forge": 20, "forge-admin": 10, "forge-ci": 8, "forge-contents": 8, "forge-events": 7,
-    "forge-graphql": 7, "forge-pulls": 7, "gateway": 10, "glob": 23, "handoff": 23, "hls": 23, "http": 25,
-    "ical": 30, "ident": 40, "ip": 46, "json": 28, "jsonld": 20, "lines": 20, "locale": 18, "mail": 16,
-    "messageformat": 21, "named": 13, "oauth": 13, "pace": 30, "problem": 30, "redact": 51, "schedule": 20,
-    "schema": 18, "secret": 16, "shown": 13, "sse": 13, "statement": 13, "token": 13, "tools": 13,
-    "trace": 29, "units": 15, "url": 12, "version": 12, "webauthn": 22, "webhook": 22, "webpush": 23,
-    "yaml": 28,
+    "activitypub": 33, "backoff": 33, "browser": 10, "bytes": 40, "calendar": 40, "cassette": 30, "cbor": 8,
+    "ci": 8, "clock": 8, "codegen": 20, "config": 18, "crawl": 23, "crypto": 51, "crypto-rustcrypto": 27,
+    "csv": 22, "doctor": 22, "forge": 20, "forge-admin": 10, "forge-ci": 8, "forge-contents": 8,
+    "forge-events": 7, "forge-graphql": 7, "forge-pulls": 7, "gateway": 10, "glob": 23, "handoff": 23,
+    "hls": 23, "http": 25, "ical": 30, "ident": 40, "ip": 46, "json": 28, "jsonld": 20, "lines": 20,
+    "locale": 18, "mail": 16, "messageformat": 21, "named": 13, "oauth": 13, "pace": 30, "problem": 30,
+    "redact": 51, "schedule": 20, "schema": 18, "secret": 16, "shown": 13, "sse": 13, "statement": 13,
+    "token": 13, "tools": 13, "trace": 29, "units": 15, "url": 12, "version": 12, "webauthn": 22, "webhook": 22,
+    "webpush": 23, "yaml": 28,
 }
 # The rate of a package `rates` has not measured, a new one: more than three
 # in four of those measured, so a new package is no shard's surprise.

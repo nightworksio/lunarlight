@@ -476,7 +476,7 @@ there, so no credential is written into the JSON either way.
 | `crawl` | package | yes | no | no | no | no | A robots.txt is read once for each site a crawl visits and asked a path at a time, and a sitemap is read or written once for each crawl, which crossing into the module costs more than. In PHP the extension is the one implementation, as it is of every component PHP has. |
 | `jsonld` | package | yes | no | no | no | no | A page is read once for each visit to it and a block written once for each page served, each a few kilobytes, which crossing into the module costs more than. In PHP the extension is the one implementation, as it is of every component PHP has. |
 | `mcp` | package | no | no | no | no | no | A message of a few kilobytes is read and answered once for each request of a client, which crossing into a binding costs more than. |
-| `browser` | no | no | no | no | no | no | A run is a few commands for each page and waits on the browser between them, which crossing into a binding costs more than. |
+| `browser` | package | no | no | no | no | no | A run is a few commands for each page and waits on the browser between them, which crossing into a binding costs more than. |
 | `hls` | package | no | no | no | no | no | A playlist is read once for each fetch of it and rewritten once for each one served, from a few kilobytes to a few megabytes, which crossing into a binding costs more than. |
 | every other component | no | no | no | no | no | no | Rust only (ADR-0007). |
 
