@@ -69,6 +69,14 @@ impl<'a> User<'a> {
             display_name,
         }
     }
+
+    /// The handle: for a caller that holds it to the one the account's other
+    /// passkeys were registered under, which is each record's
+    /// [`user`](CredentialRecord::user).
+    #[must_use]
+    pub const fn id(&self) -> &'a [u8] {
+        self.id
+    }
 }
 
 /// Which ceremony it is, and what it holds beside the challenge.

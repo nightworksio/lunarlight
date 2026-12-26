@@ -144,6 +144,7 @@ fn a_ceremony_is_not_begun_for_a_user_out_of_bounds_too_many_passkeys_or_no_rand
     let record = SELF.record(&party);
     let many = vec![record; MOST_LISTED + 1];
     let user = User::new(b"u", "n", "");
+    assert_eq!(user.id(), b"u");
     assert_eq!(
         party
             .begin_registration(&random(), now(), &user, &many)
