@@ -81,7 +81,7 @@ pub(crate) struct Object<T>(pub(crate) T);
 
 impl<'de, T: Deserialize<'de>> Deserialize<'de> for Object<T> {
     fn deserialize<D: Deserializer<'de>>(deserializer: D) -> Result<Self, D::Error> {
-        T::deserialize(Strict(deserializer)).map(Object)
+        T::deserialize(Strict::new(deserializer)).map(Object)
     }
 }
 

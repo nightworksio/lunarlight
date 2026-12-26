@@ -33,10 +33,11 @@
 //! # Ok::<(), serde_json::Error>(())
 //! ```
 
+use std::cell::Cell;
 use std::fmt;
 
 use serde::de::{
-    DeserializeOwned, DeserializeSeed, Deserializer, EnumAccess, MapAccess, SeqAccess,
+    DeserializeOwned, DeserializeSeed, Deserializer, EnumAccess, IgnoredAny, MapAccess, SeqAccess,
     VariantAccess, Visitor,
 };
 
@@ -50,7 +51,7 @@ use crate::{Error, Limits, Options, parse_unique};
 /// among them an array where `T` reads a struct.
 pub fn from_slice<T: DeserializeOwned>(bytes: &[u8]) -> Result<T, serde_json::Error> {
     let mut read = serde_json::Deserializer::from_slice(bytes);
-    let value = T::deserialize(Strict(&mut read))?;
+    let value = T::deserialize(Strict::new(&mut read))?;
     read.end()?;
     Ok(value)
 }
@@ -71,7 +72,63 @@ pub fn from_str<T: DeserializeOwned>(text: &str) -> Result<T, serde_json::Error>
 /// Where `value` is not a `T`: among them an array where `T` reads a
 /// struct.
 pub fn from_value<T: DeserializeOwned>(value: serde_json::Value) -> Result<T, serde_json::Error> {
-    T::deserialize(Strict(value))
+    T::deserialize(Strict::new(value))
+}
+
+/// The member [`from_slice`] did not read `bytes` as a `T` for, by the name
+/// the type gives it: the innermost of a struct that is missing, written
+/// twice or not what it is read as, or that holds what is not in a list or a
+/// map of it. It is for a caller to say after a read was refused, as `bytes`
+/// are read again for it.
+///
+/// It is a name the type was written with and never a part of `bytes`, which
+/// may hold a credential: a key the type does not name, such as one of a map,
+/// is passed over for the member the map is. serde's own message, which
+/// quotes what it could not read, is not handed on for the same reason.
+///
+/// None where `bytes` is read, or is no JSON, or where no member of a struct
+/// is at fault, as where the whole is of another kind. A member below a
+/// flattened struct or an untagged enum is told as the one that holds it,
+/// since serde buffers what it reads of one.
+///
+/// ```
+/// use lunarlight_json::strict::unread_member;
+/// use serde::Deserialize;
+///
+/// #[derive(Deserialize)]
+/// struct Branch {
+///     name: String,
+///     commit: Commit,
+/// }
+///
+/// #[derive(Deserialize)]
+/// struct Commit {
+///     sha: String,
+/// }
+///
+/// let read = |text: &str| unread_member::<Branch>(text.as_bytes());
+/// assert_eq!(read(r#"{"name": "main", "commit": {"sha": 7}}"#), Some("sha"));
+/// assert_eq!(read(r#"{"name": "main", "commit": {}}"#), Some("sha"));
+/// assert_eq!(read(r#"{"name": "main", "commit": "s3cret"}"#), Some("commit"));
+/// assert_eq!(read("[]"), None);
+/// ```
+#[must_use]
+pub fn unread_member<T: DeserializeOwned>(bytes: &[u8]) -> Option<&'static str> {
+    // A text that is no JSON is refused for that, whatever was read of it
+    // before the reader came to where it is none.
+    serde_json::from_slice::<IgnoredAny>(bytes).ok()?;
+    let trail = Trail::default();
+    let mut read = serde_json::Deserializer::from_slice(bytes);
+    let told = Told {
+        trail: Some(&trail),
+        key: false,
+    };
+    let refused = T::deserialize(Strict {
+        inner: &mut read,
+        told,
+    })
+    .err()?;
+    trail.stopped(&refused.to_string())
 }
 
 /// What [`unique`] does with a byte order mark before the value.
@@ -211,30 +268,113 @@ pub fn unique<T: DeserializeOwned>(text: &str, limits: Limits, mark: Mark) -> Re
 /// within, a field's, an item's or a variant's, is read through `Strict`
 /// again.
 #[derive(Debug)]
-pub struct Strict<D>(pub D);
+pub struct Strict<'t, D> {
+    inner: D,
+    told: Told<'t>,
+}
 
-impl<'de, D: Deserializer<'de>> Deserializer<'de> for Strict<D> {
+impl<D> Strict<'_, D> {
+    /// What `inner` reads, each struct from an object alone.
+    #[must_use]
+    pub const fn new(inner: D) -> Self {
+        Self {
+            inner,
+            told: Told::UNTOLD,
+        }
+    }
+}
+
+/// Where a read stands, for [`unread_member`] to say where it stopped: the
+/// member of a struct it is within, and the members of the struct it is
+/// reading, by the names their type gives them and never by a key of the
+/// text.
+#[derive(Debug, Default)]
+struct Trail {
+    at: Cell<Option<&'static str>>,
+    fields: Cell<&'static [&'static str]>,
+}
+
+impl Trail {
+    /// The member the read stopped at, where it was refused with `said`: the
+    /// one serde says is missing, which it names as the type does, or the
+    /// one it was within.
+    fn stopped(&self, said: &str) -> Option<&'static str> {
+        said.strip_prefix("missing field `")
+            .and_then(|rest| rest.split_once('`'))
+            .and_then(|(name, _)| self.named(name))
+            .or_else(|| self.at.get())
+    }
+
+    /// The member of the struct being read that `key` names.
+    fn named(&self, key: &str) -> Option<&'static str> {
+        self.fields.get().iter().copied().find(|name| *name == key)
+    }
+}
+
+/// The trail a read keeps, where one is kept, and whether what is read is a
+/// key.
+#[derive(Debug, Clone, Copy)]
+struct Told<'t> {
+    trail: Option<&'t Trail>,
+    key: bool,
+}
+
+impl Told<'_> {
+    /// A read that keeps no trail.
+    const UNTOLD: Self = Self {
+        trail: None,
+        key: false,
+    };
+
+    /// The same trail, of what is or is not a key.
+    const fn of_key(self, key: bool) -> Self {
+        Self { key, ..self }
+    }
+
+    /// An object is read next, a struct's of the members `fields`, or none
+    /// of a struct's.
+    fn enters(self, fields: &'static [&'static str]) {
+        if let (Some(trail), false) = (self.trail, self.key) {
+            trail.fields.set(fields);
+        }
+    }
+
+    /// `text` is read: where it is a key that names a member of the struct
+    /// being read, the read is within that member.
+    fn reads(self, text: &str) {
+        if let (Some(trail), true) = (self.trail, self.key)
+            && let Some(name) = trail.named(text)
+        {
+            trail.at.set(Some(name));
+        }
+    }
+}
+
+impl<'de, D: Deserializer<'de>> Deserializer<'de> for Strict<'_, D> {
     type Error = D::Error;
 
     fn deserialize_any<V: Visitor<'de>>(self, visitor: V) -> Result<V::Value, D::Error> {
-        self.0.deserialize_any(Within(visitor))
+        self.told.enters(&[]);
+        self.inner.deserialize_any(Within(visitor, self.told))
     }
 
     fn deserialize_struct<V: Visitor<'de>>(
         self,
         _name: &'static str,
-        _fields: &'static [&'static str],
+        fields: &'static [&'static str],
         visitor: V,
     ) -> Result<V::Value, D::Error> {
-        self.0.deserialize_map(Within(visitor))
+        self.told.enters(fields);
+        self.inner.deserialize_map(Within(visitor, self.told))
     }
 
     fn deserialize_map<V: Visitor<'de>>(self, visitor: V) -> Result<V::Value, D::Error> {
-        self.0.deserialize_map(Within(visitor))
+        self.told.enters(&[]);
+        self.inner.deserialize_map(Within(visitor, self.told))
     }
 
     fn deserialize_option<V: Visitor<'de>>(self, visitor: V) -> Result<V::Value, D::Error> {
-        self.0.deserialize_option(Within(visitor))
+        self.inner.deserialize_option(Within(visitor, self.told))
     }
 
     fn deserialize_newtype_struct<V: Visitor<'de>>(
@@ -242,7 +382,8 @@ impl<'de, D: Deserializer<'de>> Deserializer<'de> for Strict<D> {
         name: &'static str,
         visitor: V,
     ) -> Result<V::Value, D::Error> {
-        self.0.deserialize_newtype_struct(name, Within(visitor))
+        self.inner
+            .deserialize_newtype_struct(name, Within(visitor, self.told))
     }
 
     fn deserialize_enum<V: Visitor<'de>>(
@@ -251,11 +392,12 @@ impl<'de, D: Deserializer<'de>> Deserializer<'de> for Strict<D> {
         variants: &'static [&'static str],
         visitor: V,
     ) -> Result<V::Value, D::Error> {
-        self.0.deserialize_enum(name, variants, Within(visitor))
+        self.inner
+            .deserialize_enum(name, variants, Within(visitor, self.told))
     }
 
     fn deserialize_ignored_any<V: Visitor<'de>>(self, visitor: V) -> Result<V::Value, D::Error> {
-        self.0.deserialize_ignored_any(visitor)
+        self.inner.deserialize_ignored_any(visitor)
     }
 
     // Every other kind of value is told by what the JSON holds, which is
@@ -268,9 +410,9 @@ impl<'de, D: Deserializer<'de>> Deserializer<'de> for Strict<D> {
 
 /// A visitor that reads what the one it wraps reads, every value within
 /// read through [`Strict`].
-struct Within<V>(V);
+struct Within<'t, V>(V, Told<'t>);
 
-impl<'de, V: Visitor<'de>> Visitor<'de> for Within<V> {
+impl<'de, V: Visitor<'de>> Visitor<'de> for Within<'_, V> {
     type Value = V::Value;
 
     fn expecting(&self, formatter: &mut fmt::Formatter<'_>) -> fmt::Result {
@@ -294,14 +436,17 @@ impl<'de, V: Visitor<'de>> Visitor<'de> for Within<V> {
     }
 
     fn visit_str<E: serde::de::Error>(self, value: &str) -> Result<V::Value, E> {
+        self.1.reads(value);
         self.0.visit_str(value)
     }
 
     fn visit_borrowed_str<E: serde::de::Error>(self, value: &'de str) -> Result<V::Value, E> {
+        self.1.reads(value);
         self.0.visit_borrowed_str(value)
     }
 
     fn visit_string<E: serde::de::Error>(self, value: String) -> Result<V::Value, E> {
+        self.1.reads(&value);
         self.0.visit_string(value)
     }
 
@@ -314,78 +459,117 @@ impl<'de, V: Visitor<'de>> Visitor<'de> for Within<V> {
     }
 
     fn visit_some<D: Deserializer<'de>>(self, value: D) -> Result<V::Value, D::Error> {
-        self.0.visit_some(Strict(value))
+        self.0.visit_some(Strict {
+            inner: value,
+            told: self.1,
+        })
     }
 
     fn visit_newtype_struct<D: Deserializer<'de>>(self, value: D) -> Result<V::Value, D::Error> {
-        self.0.visit_newtype_struct(Strict(value))
+        self.0.visit_newtype_struct(Strict {
+            inner: value,
+            told: self.1,
+        })
     }
 
     fn visit_seq<A: SeqAccess<'de>>(self, items: A) -> Result<V::Value, A::Error> {
-        self.0.visit_seq(Within(items))
+        self.0.visit_seq(Within(items, self.1))
     }
 
     fn visit_map<A: MapAccess<'de>>(self, members: A) -> Result<V::Value, A::Error> {
-        self.0.visit_map(Within(members))
+        self.0.visit_map(Members::of(members, self.1))
     }
 
     fn visit_enum<A: EnumAccess<'de>>(self, data: A) -> Result<V::Value, A::Error> {
-        self.0.visit_enum(Within(data))
+        self.0.visit_enum(Within(data, self.1))
     }
 }
 
 /// A seed that reads what the one it wraps reads, through [`Strict`].
-struct Seed<S>(S);
+struct Seed<'t, S>(S, Told<'t>);
 
-impl<'de, S: DeserializeSeed<'de>> DeserializeSeed<'de> for Seed<S> {
+impl<'de, S: DeserializeSeed<'de>> DeserializeSeed<'de> for Seed<'_, S> {
     type Value = S::Value;
 
     fn deserialize<D: Deserializer<'de>>(self, value: D) -> Result<S::Value, D::Error> {
-        self.0.deserialize(Strict(value))
+        self.0.deserialize(Strict {
+            inner: value,
+            told: self.1,
+        })
     }
 }
 
-impl<'de, A: SeqAccess<'de>> SeqAccess<'de> for Within<A> {
+impl<'de, A: SeqAccess<'de>> SeqAccess<'de> for Within<'_, A> {
     type Error = A::Error;
 
     fn next_element_seed<T: DeserializeSeed<'de>>(
         &mut self,
         seed: T,
     ) -> Result<Option<T::Value>, A::Error> {
-        self.0.next_element_seed(Seed(seed))
+        self.0.next_element_seed(Seed(seed, self.1))
     }
 }
 
-impl<'de, A: MapAccess<'de>> MapAccess<'de> for Within<A> {
+/// The members of an object, each value read through [`Strict`], and the
+/// trail set back to where the object is as each member ends: the member the
+/// object is within, and its own members.
+struct Members<'t, A> {
+    inner: A,
+    told: Told<'t>,
+    at: Option<&'static str>,
+    fields: &'static [&'static str],
+}
+
+impl<'t, A> Members<'t, A> {
+    /// The members `inner` reads, of the object the trail has entered.
+    fn of(inner: A, told: Told<'t>) -> Self {
+        Self {
+            inner,
+            told,
+            at: told.trail.and_then(|trail| trail.at.get()),
+            fields: told
+                .trail
+                .map(|trail| trail.fields.get())
+                .unwrap_or_default(),
+        }
+    }
+}
+
+impl<'de, A: MapAccess<'de>> MapAccess<'de> for Members<'_, A> {
     type Error = A::Error;
 
     fn next_key_seed<K: DeserializeSeed<'de>>(
         &mut self,
         seed: K,
     ) -> Result<Option<K::Value>, A::Error> {
-        self.0.next_key_seed(Seed(seed))
+        if let Some(trail) = self.told.trail {
+            trail.at.set(self.at);
+            trail.fields.set(self.fields);
+        }
+        self.inner.next_key_seed(Seed(seed, self.told.of_key(true)))
     }
 
     fn next_value_seed<T: DeserializeSeed<'de>>(&mut self, seed: T) -> Result<T::Value, A::Error> {
-        self.0.next_value_seed(Seed(seed))
+        self.inner
+            .next_value_seed(Seed(seed, self.told.of_key(false)))
     }
 }
 
-impl<'de, A: EnumAccess<'de>> EnumAccess<'de> for Within<A> {
+impl<'de, 't, A: EnumAccess<'de>> EnumAccess<'de> for Within<'t, A> {
     type Error = A::Error;
-    type Variant = Within<A::Variant>;
+    type Variant = Within<'t, A::Variant>;
 
     fn variant_seed<T: DeserializeSeed<'de>>(
         self,
         seed: T,
-    ) -> Result<(T::Value, Within<A::Variant>), A::Error> {
+    ) -> Result<(T::Value, Within<'t, A::Variant>), A::Error> {
         self.0
-            .variant_seed(Seed(seed))
-            .map(|(variant, data)| (variant, Within(data)))
+            .variant_seed(Seed(seed, self.1))
+            .map(|(variant, data)| (variant, Within(data, self.1)))
     }
 }
 
-impl<'de, A: VariantAccess<'de>> VariantAccess<'de> for Within<A> {
+impl<'de, A: VariantAccess<'de>> VariantAccess<'de> for Within<'_, A> {
     type Error = A::Error;
 
     fn unit_variant(self) -> Result<(), A::Error> {
@@ -393,11 +577,11 @@ impl<'de, A: VariantAccess<'de>> VariantAccess<'de> for Within<A> {
     }
 
     fn newtype_variant_seed<T: DeserializeSeed<'de>>(self, seed: T) -> Result<T::Value, A::Error> {
-        self.0.newtype_variant_seed(Seed(seed))
+        self.0.newtype_variant_seed(Seed(seed, self.1))
     }
 
     fn tuple_variant<V: Visitor<'de>>(self, len: usize, visitor: V) -> Result<V::Value, A::Error> {
-        self.0.tuple_variant(len, Within(visitor))
+        self.0.tuple_variant(len, Within(visitor, self.1))
     }
 
     fn struct_variant<V: Visitor<'de>>(
@@ -406,7 +590,7 @@ impl<'de, A: VariantAccess<'de>> VariantAccess<'de> for Within<A> {
         visitor: V,
     ) -> Result<V::Value, A::Error> {
         // A struct variant is read as a map, as a struct is.
-        self.0.newtype_variant_seed(Seed(Variant(visitor)))
+        self.0.newtype_variant_seed(Seed(Variant(visitor), self.1))
     }
 }
 
