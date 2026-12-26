@@ -640,10 +640,14 @@ dependencies = [
 name = "lunarlight-files"
 version = "0.0.0"
 dependencies = [
+ "lunarlight-clock",
+ "lunarlight-crypto",
  "lunarlight-encoding",
  "lunarlight-glob",
+ "lunarlight-http",
  "lunarlight-port",
  "lunarlight-secret",
+ "serde_json",
 ]
 
 [[package]]
@@ -775,10 +779,12 @@ dependencies = [
  "lunarlight-clock",
  "lunarlight-crypto",
  "lunarlight-crypto-rustcrypto",
+ "lunarlight-egress",
  "lunarlight-egress-fastly",
  "lunarlight-files-s3",
  "lunarlight-moth",
  "lunarlight-moth-auth",
+ "lunarlight-moth-files",
  "lunarlight-port",
  "lunarlight-rand",
  "lunarlight-redact",
@@ -787,6 +793,20 @@ dependencies = [
  "lunarlight-store",
  "lunarlight-store-fastly-kv",
  "lunarlight-token",
+]
+
+[[package]]
+name = "lunarlight-moth-files"
+version = "0.0.0"
+dependencies = [
+ "http",
+ "lunarlight-clock",
+ "lunarlight-crypto",
+ "lunarlight-files",
+ "lunarlight-http",
+ "lunarlight-moth",
+ "lunarlight-problem",
+ "lunarlight-secret",
 ]
 
 [[package]]

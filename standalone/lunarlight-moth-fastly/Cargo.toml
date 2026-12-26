@@ -77,6 +77,10 @@ lunarlight-store = { path = "../../crates/lunarlight-store", features = ["limit"
 lunarlight-crypto = { path = "../../crates/lunarlight-crypto" }
 lunarlight-crypto-rustcrypto = { path = "../../crates/lunarlight-crypto-rustcrypto", default-features = false }
 lunarlight-moth-auth = { path = "../../crates/lunarlight-moth-auth" }
+# The files the application every host is held to serves, and the policy of the
+# client that reaches their bucket.
+lunarlight-egress = { path = "../../crates/lunarlight-egress" }
+lunarlight-moth-files = { path = "../../crates/lunarlight-moth-files" }
 lunarlight-secret = { path = "../../crates/lunarlight-secret" }
 lunarlight-signin = { path = "../../crates/lunarlight-signin", default-features = false }
 lunarlight-token = { path = "../../crates/lunarlight-token" }
