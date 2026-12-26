@@ -80,6 +80,9 @@ What is here:
 - What a server writes beside a body: `SecurityHeaders` with a `Csp` of
   typed parts, `quota`, the `RateLimit` fields, and `Retirement`,
   `Deprecation` and `Sunset`.
+- How long an answer is kept, a `CacheControl` of `CacheDirective`s, and
+  the version it is, a `Revision` by its `EntityTag`, which a request's
+  `Conditions` are weighed against.
 - `Base`, `HostName` and `PathTemplate`; `form`, and `multipart`, a
   form posted in parts with its files; `proxy`, the client
   behind trusted proxies; `local::Listening`, the guard against DNS
