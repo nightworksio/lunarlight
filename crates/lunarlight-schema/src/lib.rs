@@ -19,7 +19,9 @@
 //!   as the 2020-12 dialect reads them by default: as words about a value
 //!   that assert nothing; and `format` as an assertion where a caller asks
 //!   for the format-assertion vocabulary ([`Schema::asserting_formats`]),
-//!   each of the [`FORMATS`] read as its RFC writes it;
+//!   each of the [`FORMATS`] read as its RFC writes it, three of them asked
+//!   of a text without a schema too, by [`is_date_time`], [`is_uri`] and
+//!   [`is_uri_reference`];
 //! - `pattern` and `patternProperties` in the part of ECMA-262's regular
 //!   expressions that every language reads alike, searched for in linear
 //!   time by one machine, written here and in the TypeScript package
@@ -120,7 +122,7 @@ pub use check::{Every, Failure, Unmet};
 pub use compare::{Change, What, compare};
 pub use compile::Schema;
 pub use error::{Error, Kind};
-pub use format::FORMATS;
+pub use format::{FORMATS, is_date_time, is_uri, is_uri_reference};
 pub use keyword::{DIALECT, KEYWORDS};
 pub use limits::Limits;
 pub use model::{Constant, Definition, Field, Model, Rest, Shape, Struct, Tagged, Type, Variant};

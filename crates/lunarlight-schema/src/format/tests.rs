@@ -67,3 +67,13 @@ fn a_quoted_local_part_takes_past_ascii_with_smtputf8_alone() {
     assert!(!of("idn-email", "\"\u{7f}\"@example.com"));
     assert!(of("email", "\"a b\"@example.com"));
 }
+
+#[test]
+fn a_text_is_asked_for_its_format_without_a_schema() {
+    assert!(is_date_time("2026-12-15T09:30:00Z"));
+    assert!(!is_date_time("2026-12-15"));
+    assert!(is_uri("https://example.com/a#b"));
+    assert!(!is_uri("/a"));
+    assert!(is_uri_reference("/a") && is_uri_reference("https://example.com"));
+    assert!(!is_uri_reference("a b"));
+}
