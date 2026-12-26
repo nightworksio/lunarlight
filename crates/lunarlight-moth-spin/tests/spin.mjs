@@ -26,14 +26,15 @@ const MODE = process.argv[3] ?? "";
 const tokenKey = "the operator's key of the tests, 32 bytes or more";
 
 // A bearer token of lunarlight-token's, made as the application's keys read one:
-// its parts, and an HMAC-SHA256 under `key` of them after the token's label. It is
-// for `purpose`, issued `ago` seconds before now and lasting an hour.
+// a JWT whose type is its purpose, signed with HMAC-SHA256 under `key`. It is for
+// `purpose`, issued `ago` seconds before now and lasting an hour.
 const minted = ({ key = tokenKey, purpose = "operator", ago = 0 } = {}) => {
-  const issued = Math.floor(Date.now() / 1000) - ago;
-  const parts = ["llt1", "ops-1", purpose, issued, issued + 3600, randomBytes(16).toString("base64url")];
-  const unsigned = `${parts.join(".")}.${Buffer.from("operator").toString("base64url")}`;
-  const signature = createHmac("sha256", key).update(`lunarlight-token\n${unsigned}`).digest("base64url");
-  return `${unsigned}.${signature}`;
+  const iat = Math.floor(Date.now() / 1000) - ago;
+  const written = (part) => Buffer.from(JSON.stringify(part)).toString("base64url");
+  const header = written({ alg: "HS256", typ: `${purpose}+jwt`, kid: "ops-1" });
+  const claims = written({ sub: "operator", exp: iat + 3600, iat, jti: randomBytes(16).toString("base64url") });
+  const signature = createHmac("sha256", key).update(`${header}.${claims}`).digest("base64url");
+  return `${header}.${claims}.${signature}`;
 };
 
 // What the manifest gives the component of the Postgres server: its address, and
