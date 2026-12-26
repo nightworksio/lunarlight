@@ -708,6 +708,12 @@ importers:
         specifier: workspace:^
         version: link:../units
 
+  merge:
+    dependencies:
+      '@nightworksio/lunarlight-bytes':
+        specifier: workspace:^
+        version: link:../bytes
+
   messageformat:
     dependencies:
       '@nightworksio/lunarlight-bytes':
