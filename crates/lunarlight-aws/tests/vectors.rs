@@ -43,11 +43,15 @@ mod runner {
     struct AskedObject {
         operation: String,
         bucket: String,
+        #[serde(default)]
         key: String,
         region: String,
         given: Option<String>,
         most: Option<u64>,
         body: Option<String>,
+        prefix: Option<String>,
+        after: Option<String>,
+        deep: Option<bool>,
     }
 
     #[derive(Deserialize)]
@@ -500,6 +504,11 @@ mod runner {
             "put" => bucket.put(key, asked.body.clone().unwrap().into_bytes()),
             "put_absent" => bucket.put_absent(key, asked.body.clone().unwrap().into_bytes()),
             "delete" => bucket.delete(key),
+            "list" => bucket.list(
+                asked.prefix.as_deref().unwrap(),
+                asked.after.as_deref().unwrap_or_default(),
+                asked.deep.unwrap(),
+            ),
             other => panic!("no operation is {other}"),
         }
         .map_err(|e| e.kind())?;
@@ -530,6 +539,13 @@ mod runner {
             "put_absent" => s3::put_new(&response).map(|put| json!({ "put": put })),
             "modified" => s3::modified(&response)
                 .map(|put| json!({ "modified": put.map(|put| put.to_string()) })),
+            "list" => s3::listed(&response).map(|listed| {
+                json!({
+                    "keys": listed.keys(),
+                    "prefixes": listed.prefixes(),
+                    "more": listed.more(),
+                })
+            }),
             other => panic!("no operation is {other}"),
         };
         read.map_err(|error| {
