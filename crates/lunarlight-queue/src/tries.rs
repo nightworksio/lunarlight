@@ -186,6 +186,20 @@ impl AsideKind {
 
 lunarlight_named::named!(AsideKind);
 
+/// The most characters kept of why a message was set aside, or of what a
+/// queue said as it refused one: a kibibyte or two of a failure's own words
+/// tells an operator what happened, and a handler that fails with the whole
+/// answer of a service would have it stored for each message.
+///
+/// The cut is made once the credentials are withheld, and what it leaves is
+/// withheld again, which may make it a few characters longer.
+pub const MOST_REASON_CHARS: usize = 2048;
+
+/// `said`, with every credential withheld and no more than is kept of it.
+pub(crate) fn kept(said: impl fmt::Display) -> Quoted {
+    Quoted::excerpt(&said.to_string(), MOST_REASON_CHARS)
+}
+
 /// Why a message was set aside: its kind, and the reason it was given,
 /// with every credential in it withheld.
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -195,12 +209,13 @@ pub struct Aside {
 }
 
 impl Aside {
-    /// A message set aside as `kind` says, for `reason`.
+    /// A message set aside as `kind` says, for `reason`, of which
+    /// [`MOST_REASON_CHARS`] are kept.
     #[must_use]
     pub fn new(kind: AsideKind, reason: impl fmt::Display) -> Self {
         Self {
             kind,
-            reason: Quoted::new(reason),
+            reason: kept(reason),
         }
     }
 

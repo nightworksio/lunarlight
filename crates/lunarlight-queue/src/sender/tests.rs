@@ -133,3 +133,12 @@ fn a_queues_own_words_are_kept_without_a_credential() {
     assert!(!error.to_string().contains("hunter2"));
     assert!(!format!("{error:?}").contains("hunter2"));
 }
+
+#[test]
+fn a_queues_own_words_are_kept_to_a_bound() {
+    let whole = "a".repeat(crate::MOST_REASON_CHARS);
+    let long = format!("{whole}b");
+    for error in [SenderError::unavailable(&long), SenderError::refused(&long)] {
+        assert_eq!(error.said(), whole);
+    }
+}

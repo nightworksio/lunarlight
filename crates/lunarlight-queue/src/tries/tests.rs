@@ -141,6 +141,20 @@ fn a_reason_is_kept_with_its_credentials_withheld() {
 }
 
 #[test]
+fn a_reason_is_kept_to_a_bound_with_what_it_begins_with() {
+    let whole = "é".repeat(MOST_REASON_CHARS);
+    let kept = Aside::new(AsideKind::Refused, &whole);
+    assert_eq!(kept.reason(), whole);
+    let longer = Aside::new(AsideKind::Refused, format!("{whole}b"));
+    assert_eq!(longer.reason(), whole);
+    let failure = Failure::again(format!("{whole}b"));
+    let verdict = Tries::ONCE.decide(1, &failure, None);
+    let (_, reason) = aside(&verdict);
+    assert!(reason.starts_with("its last try, 1 of 1, failed: é"));
+    assert_eq!(reason.chars().count(), MOST_REASON_CHARS);
+}
+
+#[test]
 fn each_verdict_and_kind_has_its_name() {
     assert_eq!(Verdict::Done.name(), "done");
     assert_eq!(again(SECOND).name(), "again");

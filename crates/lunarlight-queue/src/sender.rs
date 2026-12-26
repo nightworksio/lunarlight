@@ -12,7 +12,7 @@ use lunarlight_trace::{SpanContext, TraceState};
 use crate::event::Envelope;
 use crate::message::{Message, written};
 use crate::name::{MessageId, QueueName};
-use crate::tries::Tries;
+use crate::tries::{Tries, kept};
 
 /// A queue of messages of the type `M`: its name, the [`Envelope`] that says
 /// what its messages are as events, and the [`Tries`] each is held to.
@@ -272,21 +272,23 @@ pub struct SenderError {
 }
 
 impl SenderError {
-    /// A queue that could not be reached, for `said`, its own words.
+    /// A queue that could not be reached, for `said`, its own words, of
+    /// which [`MOST_REASON_CHARS`](crate::MOST_REASON_CHARS) are kept.
     #[must_use]
     pub fn unavailable(said: impl fmt::Display) -> Self {
         Self {
             kind: SenderErrorKind::Unavailable,
-            said: Quoted::new(said),
+            said: kept(said),
         }
     }
 
-    /// A queue that refused the messages, for `said`, its own words.
+    /// A queue that refused the messages, for `said`, its own words, of
+    /// which [`MOST_REASON_CHARS`](crate::MOST_REASON_CHARS) are kept.
     #[must_use]
     pub fn refused(said: impl fmt::Display) -> Self {
         Self {
             kind: SenderErrorKind::Refused,
-            said: Quoted::new(said),
+            said: kept(said),
         }
     }
 

@@ -243,4 +243,4 @@ pub use queues::{Doubled, Queues, Unconsumed};
 pub use sender::{DynSender, Outgoing, Queue, Sender, SenderError, SenderErrorKind};
 pub use table::{NoVisibility, Outbox, Polled, Relayed, SqlQueue};
 pub use topic::{Receivers, Topic};
-pub use tries::{Aside, AsideKind, Tries, Verdict};
+pub use tries::{Aside, AsideKind, MOST_REASON_CHARS, Tries, Verdict};
