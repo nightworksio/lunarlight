@@ -1,0 +1,12 @@
+{
+  "component": "codegen",
+  "case": "property/digits-fraction",
+  "input": {
+    "name": "1.5"
+  },
+  "expect": {
+    "ok": {
+      "property": "\"1.5\""
+    }
+  }
+}

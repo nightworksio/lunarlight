@@ -1,0 +1,12 @@
+{
+  "component": "codegen",
+  "case": "property/kept-word-static",
+  "input": {
+    "name": "static"
+  },
+  "expect": {
+    "ok": {
+      "property": "static"
+    }
+  }
+}

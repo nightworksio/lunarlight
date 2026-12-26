@@ -1,0 +1,12 @@
+{
+  "component": "codegen",
+  "case": "property/kept-word-new",
+  "input": {
+    "name": "new"
+  },
+  "expect": {
+    "ok": {
+      "property": "new"
+    }
+  }
+}

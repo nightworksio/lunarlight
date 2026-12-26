@@ -11,9 +11,8 @@ use serde_json::{Value, json};
 
 use self::types::{Colour, Confused, Held, Reach, ReachOnly, ReachOption1, Shape, Told};
 
-/// The types as they are written. They are written as the generator writes
-/// them, and not as rustfmt would.
-#[rustfmt::skip]
+/// The types as they are written, which is as rustfmt writes them: it
+/// reads them through this module, and finds nothing to change.
 #[path = "open/types/mod.rs"]
 mod types;
 

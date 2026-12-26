@@ -1,0 +1,12 @@
+{
+  "component": "codegen",
+  "case": "property/kept-word-null",
+  "input": {
+    "name": "null"
+  },
+  "expect": {
+    "ok": {
+      "property": "null"
+    }
+  }
+}

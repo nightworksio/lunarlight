@@ -20,10 +20,12 @@ import {
     type Named,
     PLACES,
     type Place,
+    property,
     type Quote,
     reserved,
     Scope,
     span,
+    type Style,
     Unnamed,
     unreserved,
     words,
@@ -72,13 +74,13 @@ export function answer(input: Fields): unknown {
                 quote: preferred,
                 ascii,
             } = fields(rest, ['language', 'text', 'quote', 'ascii']);
-            // A case that names no quote leaves the package to choose its own, as Rust's runner does.
-            const named = optional(preferred);
-            const style = {
-                ...(named === undefined ? {} : { quote: quote(named) }),
-                ascii: ascii === true,
+            return { literal: literal(language(spoken), text(said), styled(preferred, ascii)) };
+        }
+        case 'property': {
+            const asked = fields(rest, ['name', 'quote', 'ascii']);
+            return {
+                property: property(text(asked['name']), styled(asked['quote'], asked['ascii'])),
             };
-            return { literal: literal(language(spoken), text(said), style) };
         }
         case 'doc': {
             const asked = fields(rest, ['language', 'inert', 'span']);
@@ -183,6 +185,18 @@ function casing(value: unknown): Casing {
 
 function quote(value: string): Quote {
     return value === 'single' || value === 'double' ? value : fail(`no quote ${value}`);
+}
+
+/**
+ * The style a case asks for. One that names no quote leaves the package to choose its own, as
+ * Rust's runner does.
+ */
+function styled(preferred: unknown, ascii: unknown): Style {
+    const named = optional(preferred);
+    return {
+        ...(named === undefined ? {} : { quote: quote(named) }),
+        ascii: ascii === true,
+    };
 }
 
 function fail(message: string): never {

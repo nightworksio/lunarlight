@@ -413,6 +413,25 @@ jobs:
           node: "26"
       - run: pnpm --dir packages/ts run temporal
 
+  # The lines lunarlight-codegen's layouts are held to, in its
+  # tests/fixtures/layout.json, made again and compared: rustfmt of the
+  # pinned toolchain and the Prettier the TypeScript packages install write
+  # every case, and the job fails where the file is not what they write,
+  # naming each case that is not (codegen_layout.py). It runs where the
+  # change reaches the crate. `just codegen-layout` runs the same.
+  codegen-layout:
+    needs: reach
+    if: ${{ contains(fromJSON(needs.reach.outputs.suites), 'codegen-layout') }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: ${{ github.sha }}
+          persist-credentials: false
+      - uses: ./.github/actions/pnpm # zizmor: ignore[self-repository] the $/ form is one actionlint refuses
+      - run: python3 .github/scripts/codegen_layout.py --check
+
   # Each workspace of its own under standalone/, which no other job reaches,
   # one job each: standalone.sh runs each gate from inside it, the tests in
   # Viceroy among them, and what the workspace runs there besides. node is
@@ -921,7 +940,7 @@ jobs:
   # Every job's result, as a table in the run's summary and as ci-report.json,
   # kept for a month (report.py). It fails where a job failed.
   report:
-    needs: [bases, clippy, reach, commits, rust, adapters, ts, temporal, standalone, standalone-mutants, docs, bench, msrv, wasm, moth-hosts, c, miri, go, alone, unused, links, markdown, lines, signed-off, package-age, scripts, auth]
+    needs: [bases, clippy, reach, commits, rust, adapters, ts, temporal, codegen-layout, standalone, standalone-mutants, docs, bench, msrv, wasm, moth-hosts, c, miri, go, alone, unused, links, markdown, lines, signed-off, package-age, scripts, auth]
     if: ${{ always() }}
     runs-on: ubuntu-latest
     timeout-minutes: 5

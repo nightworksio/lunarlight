@@ -1,0 +1,12 @@
+{
+  "component": "codegen",
+  "case": "property/beyond-ascii-ideographs",
+  "input": {
+    "name": "\u540d\u524d"
+  },
+  "expect": {
+    "ok": {
+      "property": "\"\u540d\u524d\""
+    }
+  }
+}

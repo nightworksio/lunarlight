@@ -1,0 +1,12 @@
+{
+  "component": "codegen",
+  "case": "property/beyond-ascii-digit",
+  "input": {
+    "name": "a\u0661"
+  },
+  "expect": {
+    "ok": {
+      "property": "\"a\u0661\""
+    }
+  }
+}

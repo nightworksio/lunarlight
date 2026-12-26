@@ -11,6 +11,8 @@
  *   sources that give one, a word the language keeps.
  * - {@link literal}: a string literal that reads back as exactly its text, in a {@link Style}
  *   where the language leaves a choice.
+ * - {@link property}: a property's name as TypeScript writes one, bare where that is the same name
+ *   and quoted where it is not, and `__proto__` where it is a name and nothing else.
  * - {@link Writer}: lines indented by an {@link Indent}, with doc comments and comments in the form
  *   of each language, which nothing in their text can end early.
  * - {@link inert} and {@link span}: a text from anywhere written for a doc comment so that it
@@ -33,6 +35,7 @@ export {
     Unread,
 } from './generate.ts';
 export { literal, type Quote, type Style } from './literal.ts';
+export { property } from './property.ts';
 export { identifier, isReserved, PLACES, type Place, reserved, unreserved } from './reserved.ts';
 export { type Named, type Refusal, Scope, type ScopeOptions, Unnamed } from './scope.ts';
 export { type Indent, indentOf, Writer } from './writer.ts';

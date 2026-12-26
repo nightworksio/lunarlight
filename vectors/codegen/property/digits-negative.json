@@ -1,0 +1,12 @@
+{
+  "component": "codegen",
+  "case": "property/digits-negative",
+  "input": {
+    "name": "-1"
+  },
+  "expect": {
+    "ok": {
+      "property": "\"-1\""
+    }
+  }
+}

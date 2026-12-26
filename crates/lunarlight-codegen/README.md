@@ -31,6 +31,9 @@ They are written once here, for `Language::Rust`,
   ASCII that a name would leave out.
 - `Language::literal`: a string literal that reads back as exactly its
   text, in a `Style` where the language leaves a choice.
+- `property`: a property's name as TypeScript writes one, bare where
+  that is the same name and quoted where it is not, and `__proto__`
+  where it is a name and nothing else.
 - `Writer`: lines indented by an `Indent`, with doc comments and
   comments in the form of each language, which nothing in their text
   can end early.
@@ -53,9 +56,16 @@ They are written once here, for `Language::Rust`,
   `Collided`,
   and `Generator::kept` keeps no file the language's own grammar does
   not read back.
+- The Rust is written as rustfmt writes it and the TypeScript as
+  Prettier does, each with its defaults: `cargo fmt --check` and
+  `prettier --check` pass over the files, however long a schema's names.
 
 The answers are in `vectors/codegen/`, for every implementation that
 reads them, and the TypeScript package gives the same.
+
+The two layouts are held to `tests/fixtures/layout.json`, each case of it
+as rustfmt or Prettier itself writes it. `just codegen-layout` makes it
+again with both and compares.
 
 With the `problem` feature, which is off by default, a `Collided`, an
 `Unread`, an `Unkept` and an `Unnamed` each explain themselves as

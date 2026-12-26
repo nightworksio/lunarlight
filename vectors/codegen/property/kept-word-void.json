@@ -1,0 +1,12 @@
+{
+  "component": "codegen",
+  "case": "property/kept-word-void",
+  "input": {
+    "name": "void"
+  },
+  "expect": {
+    "ok": {
+      "property": "void"
+    }
+  }
+}

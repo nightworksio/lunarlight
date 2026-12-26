@@ -1,0 +1,12 @@
+{
+  "component": "codegen",
+  "case": "property/kept-word-class",
+  "input": {
+    "name": "class"
+  },
+  "expect": {
+    "ok": {
+      "property": "class"
+    }
+  }
+}

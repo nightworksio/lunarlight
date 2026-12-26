@@ -51,6 +51,11 @@ new Writer('php').doc('What it says.').line(`const NOTE = ${literal('php', 'Say 
   ASCII too with `{ ascii: true }`. The quote is the preferred one unless the
   other needs fewer escapes; PHP's single quotes give way where a character
   needs an escape.
+- `property` writes a property's name as TypeScript reads one: bare where it
+  is ASCII letters, digits, `_` and `$` that no digit starts, a kept word
+  among them, and otherwise a string literal. A name of digits is quoted,
+  since bare it is a number, and `__proto__`, `constructor` and `prototype`
+  are computed, `["__proto__"]`, where each is a name and nothing else.
 - `Writer` indents lines by the language's own indent or the one given, and
   writes doc comments and comments in each language's form, which nothing in
   their text can end early: `*/` in a block, `?>` in a PHP comment, a line
@@ -71,6 +76,13 @@ new Writer('php').doc('What it says.').line(`const NOTE = ${literal('php', 'Say 
   (`PetOwner`), the document's by the root given (`Root` by default). `kept`
   hands every file to the language's grammar and throws an `Unread` for the
   first it does not read.
+- The Rust is written as rustfmt writes it and the TypeScript as Prettier
+  does, each with its defaults, so `cargo fmt --check` and `prettier --check`
+  pass over the files. A line a long name makes too wide is broken where the
+  formatter breaks it; the `impl` that reads an open enum is
+  `#[rustfmt::skip]`, and a TypeScript line nested deeper than that, or
+  named beyond ASCII, is under `// prettier-ignore`. A number is written
+  as Prettier writes one, `2.50` as `2.5` and `1E+05` as `1e5`.
 - Two names of a schema that the language writes alike (`pet-owner` and
   `petOwner`) are a `Collided`, thrown with every such two. With
   `{ numbered: true }` the second takes the first number from 2 that frees

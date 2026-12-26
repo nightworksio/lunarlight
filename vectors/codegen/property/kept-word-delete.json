@@ -1,0 +1,12 @@
+{
+  "component": "codegen",
+  "case": "property/kept-word-delete",
+  "input": {
+    "name": "delete"
+  },
+  "expect": {
+    "ok": {
+      "property": "delete"
+    }
+  }
+}
