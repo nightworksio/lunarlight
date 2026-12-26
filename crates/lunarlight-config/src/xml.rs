@@ -14,7 +14,9 @@
 use std::fmt;
 use std::ops::Range;
 
-use lunarlight_xml::{Document, Element, Escape, LineEnd, Node, Options, Quote, is_space, parse};
+use lunarlight_xml::{
+    Attribute, Document, Element, Escape, LineEnd, Node, Options, Quote, is_space, parse,
+};
 
 use crate::lined::{line_end, lines};
 use crate::path::index;
@@ -112,7 +114,7 @@ pub(crate) fn set(text: &str, path: &[&str], value: &str, limits: Limits) -> Res
     let (at, new) = match (left.split_last(), attribute) {
         (None, Some(name)) => {
             let old = element.attribute(name);
-            let quote = old.map_or(Quote::Double, |old| old.quote());
+            let quote = old.map_or(Quote::Double, Attribute::quote);
             let value = escaped(text, path, value, Some(quote))?;
             old.map_or_else(
                 || {
