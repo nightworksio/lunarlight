@@ -661,8 +661,10 @@ version = "0.0.0"
 dependencies = [
  "jiff",
  "lunarlight-clock",
+ "lunarlight-cloudevents",
  "lunarlight-crypto",
  "lunarlight-crypto-rustcrypto",
+ "lunarlight-encoding",
  "lunarlight-http",
  "lunarlight-locale",
  "lunarlight-messageformat",
@@ -695,6 +697,18 @@ version = "0.0.0"
 dependencies = [
  "jiff",
  "lunarlight-port",
+]
+
+[[package]]
+name = "lunarlight-cloudevents"
+version = "0.0.0"
+dependencies = [
+ "jiff",
+ "lunarlight-encoding",
+ "lunarlight-http",
+ "lunarlight-json",
+ "lunarlight-schema",
+ "lunarlight-trace",
 ]
 
 [[package]]
@@ -869,6 +883,17 @@ dependencies = [
  "regex",
  "serde",
  "serde_json",
+]
+
+[[package]]
+name = "lunarlight-schema"
+version = "0.0.0"
+dependencies = [
+ "lunarlight-calendar",
+ "lunarlight-http",
+ "lunarlight-idna",
+ "lunarlight-ip",
+ "lunarlight-json",
 ]
 
 [[package]]

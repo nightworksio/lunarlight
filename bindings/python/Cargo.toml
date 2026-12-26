@@ -75,8 +75,9 @@ default = [
   "webhook-sign",
 ]
 base = ["secret"]
-values = ["locale", "trace"]
+values = ["cloudevents", "locale", "trace"]
 engines = ["messageformat", "redact", "statement", "webhook"]
+cloudevents = ["lunarlight-bridge/cloudevents"]
 locale = ["lunarlight-bridge/locale"]
 messageformat = ["lunarlight-bridge/messageformat"]
 messageformat-dates = ["messageformat", "lunarlight-bridge/messageformat-dates"]

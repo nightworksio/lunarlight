@@ -15,6 +15,8 @@
 //!
 //! Each component is behind a feature of its name, as in the bridge:
 //!
+//! - `cloudevents`: an event as CloudEvents 1.0 writes one, read from JSON, a
+//!   batch and HTTP, and written as each;
 //! - `locale`: language tags, the ranges someone asks for,
 //!   `Accept-Language`, and how systems spell a language;
 //! - `messageformat`: reading, checking and writing translated messages,
@@ -104,6 +106,8 @@
 #![forbid(unsafe_code)]
 #![deny(clippy::arithmetic_side_effects)]
 
+#[cfg(feature = "cloudevents")]
+mod cloudevents;
 mod failure;
 #[cfg(feature = "locale")]
 mod locale;
@@ -135,6 +139,8 @@ use pyo3::prelude::*;
 #[pyfunction]
 fn versions() -> String {
     lunarlight_bridge::versions_of(&[
+        #[cfg(feature = "cloudevents")]
+        "cloudevents",
         #[cfg(feature = "locale")]
         "locale",
         #[cfg(feature = "messageformat")]
@@ -170,6 +176,8 @@ fn native(module: &Bound<'_, PyModule>) -> PyResult<()> {
     module.add_function(wrap_pyfunction!(versions, module)?)?;
     #[cfg(any(feature = "messageformat", feature = "webhook"))]
     module.add_class::<task::Task>()?;
+    #[cfg(feature = "cloudevents")]
+    cloudevents::register(module)?;
     #[cfg(feature = "locale")]
     locale::register(module)?;
     #[cfg(feature = "messageformat")]
