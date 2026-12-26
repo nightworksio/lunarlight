@@ -16,6 +16,7 @@ Moth, and a feature crate joins it to an application
 | `mailer` | L3, rank 1 | the mailer, its transports, its errors and the wording of a notice | none: an application holds a `Mailer` in its context |
 | `signin` | L3, rank 1 | sessions, bearer tokens, sign-in by a password, a link, a provider or a passkey, the check of a request's origin, policies and every refusal | `moth-auth`: `AppAuth`, which admits a request's session and token and sends its outbox once it was answered, and the arguments of a handler |
 | `signin-mailer` | L3, rank 2 | `Notifier`, which sends the notices of `signin` through a mailer | none: an application makes the `Outbox` of `Passwords` and `MagicLinks` over it |
+| `webhook-sender` | L3, rank 4 | the webhooks an application sends: their signing, their tries, the rule that switches a subscriber off, and their records | `moth-webhook`: `AppWebhooks`, the job that sends them, and `Sending`, which a handler takes |
 
 Each is an edge: it reads a clock, draws random bytes and reaches a store,
 a database or a server, each through a port it is handed. None is a
@@ -25,13 +26,13 @@ A rank is what a crate's dependencies give it (SPEC 2.2), its tests'
 among them. `queue` and `sql` are tested over SQLite in memory,
 `store-sqlite`, which stands at rank 2. `workflow`, `mailer` and
 `signin` name `pace`, `store` or both, at rank 0, and `signin-mailer`
-names those last two.
+names those last two. `webhook-sender` keeps its deliveries through `queue`.
 
 ## What goes where
 
 - **A new component** where a program without Moth would take the part by
-  itself. `queue`, `sql`, `workflow`, `mailer`, `signin` and
-  `signin-mailer` are each one.
+  itself. `queue`, `sql`, `workflow`, `mailer`, `signin`,
+  `signin-mailer` and `webhook-sender` are each one.
 - **A component there is** where the type is its subject. `Failure` is
   read from an answer by `pace`'s own `Retry`, so it is `pace`'s, and no
   engine names another for it.
@@ -57,6 +58,8 @@ of its stored form, the same whoever runs it:
   layout under the history `lunarlight-sql`, and a cursor is signed for
   `lunarlight-sql.cursor.v1`;
 - `workflow`'s keys are below `lunarlight-workflow`;
+- `webhook-sender`'s tables are `lunarlight_webhook_delivery` and
+  `lunarlight_webhook_standing`, beside `queue`'s;
 - `signin`'s keys are below `auth` unless the program names another
   prefix, and its cookies are `__Host-session`, `__Host-sign-in`,
   `__Host-device` and `__Host-passkey`.

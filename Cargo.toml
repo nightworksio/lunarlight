@@ -163,6 +163,7 @@ lunarlight-units = { path = "crates/lunarlight-units" }
 lunarlight-url = { path = "crates/lunarlight-url" }
 lunarlight-version = { path = "crates/lunarlight-version" }
 lunarlight-webhook = { path = "crates/lunarlight-webhook" }
+lunarlight-webhook-sender = { path = "crates/lunarlight-webhook-sender" }
 lunarlight-webauthn = { path = "crates/lunarlight-webauthn" }
 lunarlight-webpush = { path = "crates/lunarlight-webpush" }
 lunarlight-workflow = { path = "crates/lunarlight-workflow" }

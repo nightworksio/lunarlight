@@ -18,7 +18,9 @@
 //!   each instance of a workflow it is asked to start, and [`FakeJournal`]
 //!   the record of each step. [`FakeAccounts`] and [`FakeAddresses`] hold
 //!   who signs in, [`FakeNotices`] keeps each notice a person is sent, and
-//!   [`FakeTransport`] each mail it is handed. [`FakeFunction`] and
+//!   [`FakeTransport`] each mail it is handed.
+//!   [`FakeSubscribers`] holds who is sent webhooks, and keeps what
+//!   an application is told of them. [`FakeFunction`] and
 //!   [`FakeServe`] answer an invocation and a request as the test says,
 //!   and keep what they were handed. [`FakeCrypto`] signs, verifies, seals
 //!   and agrees keys with no cryptography in it, for the test of what
@@ -134,6 +136,7 @@
     feature = "socket",
     feature = "store",
     feature = "webhook",
+    feature = "webhook-sender",
     feature = "workflow"
 ))]
 mod awaited;
@@ -166,6 +169,7 @@ pub mod golden;
     feature = "signin",
     feature = "socket",
     feature = "store",
+    feature = "webhook-sender",
     feature = "workflow"
 ))]
 mod held;
@@ -219,6 +223,8 @@ mod silent;
 mod spin_sql;
 #[cfg(feature = "store")]
 mod sql;
+#[cfg(feature = "webhook-sender")]
+mod subscribers;
 #[cfg(feature = "tables")]
 pub mod tables;
 #[cfg(feature = "socket")]
@@ -291,6 +297,8 @@ pub use silent::SilentHost;
 pub use spin_sql::{ScriptedDatabase, ScriptedServer};
 #[cfg(feature = "store")]
 pub use sql::ScriptedSql;
+#[cfg(feature = "webhook-sender")]
+pub use subscribers::FakeSubscribers;
 pub use texts::every_text;
 #[cfg(feature = "clock")]
 pub use time::{FakeClock, FakeTimer};

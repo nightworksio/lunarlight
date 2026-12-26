@@ -354,3 +354,52 @@ bounds, the SMTP dialogue and each provider's request and answer are
   the mail may have arrived all the same. `MailError::failure` answers it
   as `pace`'s `Failure`.
 - `testkit`'s `FakeTransport` keeps each mail it is handed.
+
+## L3 `lunarlight-webhook-sender` (Rust only)
+
+`webhook-sender` sends an application's own webhooks. `webhook` verifies
+those that come in, and signs these.
+
+- **Written with its data.** `Webhooks::statements` writes an event for
+  each subscriber the application names, in the application's transaction.
+  Each waits in the table `lunarlight_queue`, in a queue of its subscriber's
+  own, `webhooks-to-` and the id.
+- **What is sent.** The event as the JSON of CloudEvents 1.0, in a `POST`
+  signed by Standard Webhooks. `webhook-id` is the event's id, the same on
+  every try and for every subscriber. An id with a full stop, which the
+  signature has between its parts, is refused as it is written.
+- **Two keys.** A subscriber has one key, or two while one is replaced. A
+  delivery then carries both signatures in the one header.
+- **Out alone.** Each request goes through `egress`. `Webhooks::new` takes
+  no client whose policy lets a request inside, follows a redirect or has no
+  total time. An address that is not `https` is not sent to.
+- **On a host that looks names up itself.** A policy that leaves names
+  unchecked is taken, as a Worker can have no other. There an address
+  written out is refused, and a name that leads inside is the host's network
+  to refuse.
+- **Each by itself.** A run asks which subscribers have a delivery due, the
+  one waiting longest first, and sends to sixteen of them at once unless
+  told. One subscriber's are sent one after the other. A request on Spin
+  holds the component until it is answered, so there one is sent at a time,
+  and a slow subscriber holds up the others for one request.
+- **A run ends.** It begins nothing after twenty seconds, sends one
+  subscriber a hundred at most, and ends within that time and one request.
+- **One that is down.** No answer, `5xx`, `408` and `429` have the
+  subscriber rest: half a minute, doubled after each failure in a row up to
+  a quarter of an hour, or as long as its `Retry-After` says where that is
+  longer, up to twelve hours. No delivery of its spends a try meanwhile.
+- **Tried again.** An answer of `2xx` is a yes. Any other failure is tried
+  again by `queue`'s `Tries`, thirteen times over about a day and a half
+  unless told. `410`, and a request the policy refuses, are not.
+- **Given up.** A delivery past its last try is set aside, and sent again by
+  `resend` under its id.
+- **Switched off.** A subscriber that answers `410`, or that fails as often
+  in a row and for as long as the `Rule` says, ten times over three days, is
+  sent nothing more. What waits is set aside until `switch_on`, and sent by
+  `resend_all`. The application is told of both kinds, at least once.
+- **A record.** `lunarlight_webhook_delivery` holds each delivery's state,
+  its tries, the last status, why it failed and the first 512 characters of
+  the answer, its credentials withheld: no address, no key and no event.
+- **Keys.** They are read through the port `Subscribers`, which the
+  application answers from where it seals them. `signing_key` draws one.
+- `testkit`'s `FakeSubscribers` holds a test's, and keeps what it is told.

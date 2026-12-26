@@ -1,0 +1,66 @@
+[package]
+name = "lunarlight-webhook-sender"
+description = "An application's webhooks: each delivery signed, sent only to public addresses, tried again alone, recorded, and given up on by a rule"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+repository.workspace = true
+authors.workspace = true
+publish.workspace = true
+
+[features]
+# Every error explains itself as a `lunarlight_problem::Problem`. Off by
+# default, so that taking this crate never brings in the error model.
+problem = ["dep:lunarlight-problem", "lunarlight-queue/problem"]
+
+[dependencies]
+# The growing wait between two tries, and that of a subscriber that is down.
+lunarlight-backoff.workspace = true
+# The time a delivery is signed at and a record is written at.
+lunarlight-clock.workspace = true
+# The port a signature is made through, which a shared key never asks.
+lunarlight-crypto.workspace = true
+# The policy every delivery is sent through, so that none leads into the
+# network.
+lunarlight-egress.workspace = true
+# A drawn signing key, written in base64.
+lunarlight-encoding.workspace = true
+# The request a delivery is, and what is answered.
+lunarlight-http.workspace = true
+# The state of a delivery found by the word its record keeps.
+lunarlight-named.workspace = true
+# Whether a delivery that failed is tried again, and the wait its answer
+# names.
+lunarlight-pace.workspace = true
+# The port an application's subscribers are read through.
+lunarlight-port.workspace = true
+# Each error explained, with the `problem` feature.
+lunarlight-problem = { workspace = true, optional = true }
+# The table each subscriber's deliveries wait in, and the rules they are
+# tried again by.
+lunarlight-queue.workspace = true
+# The draws that spread a wait, and the bytes of a signing key.
+lunarlight-rand.workspace = true
+# The signing keys and the addresses, which nothing prints, and the part of
+# an answer that is kept, with every credential in it withheld.
+lunarlight-secret.workspace = true
+# The tables of the records and of the subscribers that fail.
+lunarlight-store.workspace = true
+# The signature of Standard Webhooks.
+lunarlight-webhook = { workspace = true, features = ["sign"] }
+
+[dev-dependencies]
+# The verifier a receiver checks a delivery with.
+lunarlight-crypto-rustcrypto.workspace = true
+# The event a test sends.
+lunarlight-json.workspace = true
+# What a real database keeps of the statements.
+lunarlight-store-sqlite.workspace = true
+# The fakes: a client that answers what a test scripted, a resolver, a
+# clock, random bytes and a database.
+lunarlight-testkit = { workspace = true, features = ["clock", "egress", "http", "rand", "store"] }
+tokio = { workspace = true, features = ["macros", "rt", "sync", "time"] }
+
+[lints]
+workspace = true

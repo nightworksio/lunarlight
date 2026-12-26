@@ -265,6 +265,7 @@ L3 edges     .0 egress · pace · store · files · open
                 store-postgres · store-spin · store-sqlite · signin-mailer
              .3 store-d1 · store-deno-kv · store-durable-object · queue
                 sql
+             .4 webhook-sender
 L4 proof     testkit · cassette · doctor
 moth core    moth
 moth features .0 moth-sql · moth-queue · moth-workflow · moth-auth
@@ -340,6 +341,9 @@ What stands above another in its own layer, and why:
   limit's count in the store's keys and values.
 - **L3, over `signin` and `mailer`.** `signin-mailer` sends the notices of
   the first through the second, so that neither names the other.
+- **L3, over `queue`.** `webhook-sender` keeps each subscriber's webhooks
+  in a queue of `queue`'s table, sends each through `egress` and signs it
+  by `webhook`.
 - **L3, over an adapter, for its tests.** A rank counts a crate's tests:
   those of `queue` and `sql` are run over `store-sqlite`.
 - **Adapters.** An adapter uses the component it adapts, so it stands a
@@ -437,7 +441,7 @@ Each layer's components are described in a file of their own:
   `store-js`, `store-postgres-dialect`, `store-sqlite-dialect`, `files`,
   `files-std`, `files-s3`, `files-r2`, `files-forge`, `queue`,
   `sql`, `workflow`, `mailer`, `signin`,
-  `signin-mailer`.
+  `signin-mailer`, `webhook-sender`.
 - [L4 proof](.docs/spec/l4.md): `testkit`, `cassette`, `doctor`.
 
 ### 2.3 Bindings

@@ -143,6 +143,8 @@ the areas.
   your store.
 - [`signin-mailer`](components/work.md#signin-mailer): a sign-in's
   notices, sent as mail.
+- [`webhook-sender`](components/work.md#webhook-sender): your own
+  webhooks, sent to each subscriber.
 - [`sql`](components/storage.md#sql): SQL written by hand, and
   migrations.
 - [`native`](components/egress.md#native),

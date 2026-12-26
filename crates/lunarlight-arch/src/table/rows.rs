@@ -616,6 +616,10 @@ pub(super) const ROWS: &[Component] = &[
     // The notices of `signin` sent as mail: its port for them, implemented
     // over a mailer of `mailer`.
     at(2, core("lunarlight-signin-mailer", Layer::Edges)),
+    // The webhooks an application sends: signed by `webhook`, sent through
+    // `egress`, each subscriber's waiting in a queue of `queue`'s table,
+    // which it stands a rank above.
+    at(4, core("lunarlight-webhook-sender", Layer::Edges)),
     // The golden files: a fixture directory is listed and read, an opt-in
     // variable asks for the goldens to be written again, and the tests make
     // their own directories to read. A test's scratch directory is made

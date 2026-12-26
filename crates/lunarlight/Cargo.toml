@@ -143,6 +143,7 @@ edges = [
   "signin-mailer",
   "sql",
   "store",
+  "webhook-sender",
   "workflow",
 ]
 proof = [
@@ -258,6 +259,7 @@ oauth = [
 oci = ["dep:lunarlight-oci"]
 pace = ["dep:lunarlight-pace"]
 signin-mailer = ["dep:lunarlight-signin-mailer"]
+webhook-sender = ["dep:lunarlight-webhook-sender"]
 signin = [
   "dep:lunarlight-signin",
   "lunarlight-signin/oauth",
@@ -349,6 +351,7 @@ problem = [
   "lunarlight-url?/problem",
   "lunarlight-version?/problem",
   "lunarlight-webauthn?/problem",
+  "lunarlight-webhook-sender?/problem",
   "lunarlight-webhook?/problem",
   "lunarlight-webpush?/problem",
   "lunarlight-xml?/problem",
@@ -516,6 +519,7 @@ lunarlight-url = { workspace = true, optional = true }
 lunarlight-version = { workspace = true, optional = true }
 lunarlight-webauthn = { workspace = true, optional = true }
 lunarlight-webhook = { workspace = true, optional = true }
+lunarlight-webhook-sender = { workspace = true, optional = true }
 lunarlight-webpush = { workspace = true, optional = true }
 lunarlight-xml = { workspace = true, optional = true }
 lunarlight-yaml = { workspace = true, optional = true }

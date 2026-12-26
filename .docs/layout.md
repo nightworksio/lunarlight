@@ -26,7 +26,7 @@ lunarlight/
     lunarlight-webauthn/ -session/ -registry/ -native/ -open/ -egress-tokio/
     lunarlight-egress-workers/ -chat/ -url/ -trace/ -trace-grpc/ -tar/ -gzip/ -translate/ -merge/
     lunarlight-directive/ -prose/ -queue/ -sql/ -workflow/ -mailer/ -signin/ -signin-mailer/
-    lunarlight-settings/
+    lunarlight-settings/ -webhook-sender/
     lunarlight-check/     `check`, the quality baseline a project's CI runs
     lunarlight-shots/     `shots`, a local browser shooting pages' marked elements
     lunarlight-moth/      Moth's core (2.4), its feature crates, hosts and derives:

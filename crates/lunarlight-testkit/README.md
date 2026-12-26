@@ -20,7 +20,9 @@ What is here:
   each instance of a workflow it is asked to start, and `FakeJournal`
   the record of each step. `FakeAccounts` and `FakeAddresses` hold
   who signs in, `FakeNotices` keeps each notice a person is sent, and
-  `FakeTransport` each mail it is handed. `FakeFunction` and
+  `FakeTransport` each mail it is handed.
+  `FakeSubscribers` holds who is sent webhooks, and keeps what
+  an application is told of them. `FakeFunction` and
   `FakeServe` answer an invocation and a request as the test says,
   and keep what they were handed. `FakeCrypto` signs, verifies, seals
   and agrees keys with no cryptography in it, for the test of what

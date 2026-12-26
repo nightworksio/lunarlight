@@ -12,6 +12,7 @@ bytes, and starts no task of its own.
 | [`mailer`](#mailer) | mail over an SMTP server or a provider's API | yes | | |
 | [`signin`](#signin) | who a request is from: sessions and every sign-in | yes | | |
 | [`signin-mailer`](#signin-mailer) | the notices of a sign-in, sent as mail | yes | | |
+| [`webhook-sender`](#webhook-sender) | the webhooks you send, each subscriber's by itself | yes | | |
 
 [Moth](../moth/README.md) joins each to an application, and each works
 without it.
@@ -169,3 +170,19 @@ hand it to `signin`'s `Outbox`, which sends once the answer is. See
 Moth's [mail page](../moth/mail.md#the-notices-of-sign-in), the
 [crate README](../../crates/lunarlight-signin-mailer/README.md) and
 [the spec](../spec/l3-signin.md).
+
+## `webhook-sender`
+
+`Webhooks` sends an event to each subscriber you name: signed by Standard
+Webhooks, over `https`, and never to an address inside your network. You
+write it in the transaction that saves the data it tells of, and a job sends
+it.
+
+A subscriber that is slow or down holds up no other. Each delivery is tried
+again after a growing wait and leaves a record; a subscriber that keeps
+failing is switched off, and you are told.
+
+Your subscribers and their keys stay in your own store, behind the port
+`Subscribers`. While you replace a key, both are valid. See the
+[crate README](../../crates/lunarlight-webhook-sender/README.md) and
+[the spec](../spec/l3-work.md).
