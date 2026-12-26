@@ -2,7 +2,7 @@
 //! store by a scheduled job where the host has no workflows of its own.
 
 use lunarlight_clock::Clock;
-use lunarlight_moth::{App, Hold, JobError};
+use lunarlight_moth::{App, Feature, Hold, JobError};
 use lunarlight_rand::Random;
 use lunarlight_schedule::Schedule;
 use lunarlight_store::Kv;
@@ -16,10 +16,13 @@ pub const JOB: &str = "workflows";
 /// What an application gains with this crate: its workflows, kept for its
 /// host, and run over a store where the host has none of its own.
 ///
-/// The workflows are kept in the application, under the type
-/// [`Workflows`], as the core keeps what a feature crate adds; the core
-/// names no workflow. A host with workflows of its own reads them once, as
-/// it sets up, and runs each instance its platform hands it.
+/// The workflows are a part of the application, its [`KeptWorkflows`], as
+/// the core keeps what a feature crate adds; the core names no workflow. A
+/// host with workflows of its own reads them once, as it sets up, and runs
+/// each instance its platform hands it. One that has none does not say that
+/// it runs them, and refuses to start an application that keeps its
+/// workflows for its host; one that runs them from a job it takes, where it
+/// runs jobs.
 ///
 /// ```
 /// use std::time::Duration;
@@ -58,7 +61,8 @@ pub const JOB: &str = "workflows";
 /// ```
 pub trait AppWorkflows: Sized {
     /// The application, keeping `workflows` for a host that runs them on
-    /// workflows of its own.
+    /// workflows of its own, Cloudflare Workers. Any other refuses to start
+    /// the application: it would run none of them.
     #[must_use]
     fn keep_workflows(self, workflows: Workflows) -> Self;
 
@@ -91,9 +95,29 @@ pub trait AppWorkflows: Sized {
     fn workflows(&self) -> Option<&Workflows>;
 }
 
+/// The workflows of an application, as the part of it they are: what a
+/// host with workflows of its own names among what it runs, and what
+/// [`AppWorkflows`] keeps and reads.
+#[derive(Debug)]
+pub struct KeptWorkflows {
+    workflows: Workflows,
+    /// Whether a job of the application runs them, so that nothing is left
+    /// for its host but the job.
+    scheduled: bool,
+}
+
+impl Feature for KeptWorkflows {
+    fn work(&self) -> Option<&'static str> {
+        (!self.scheduled).then_some("its workflows")
+    }
+}
+
 impl<A: Send + Sync + 'static, Holding: Hold> AppWorkflows for App<A, Holding> {
     fn keep_workflows(self, workflows: Workflows) -> Self {
-        self.extend(workflows)
+        self.keep(KeptWorkflows {
+            workflows,
+            scheduled: false,
+        })
     }
 
     fn run_workflows<K, C, R>(
@@ -108,15 +132,18 @@ impl<A: Send + Sync + 'static, Holding: Hold> AppWorkflows for App<A, Holding> {
         R: Random + Send + 'static,
     {
         let run = workflows.clone();
-        self.keep_workflows(workflows)
-            .schedule(JOB, schedule, move |_, _| {
-                let (engine, workflows) = (engine.clone(), run.clone());
-                async move { engine.run_due(&workflows).await.map(drop) }
-            })
+        let kept = KeptWorkflows {
+            workflows,
+            scheduled: true,
+        };
+        self.keep(kept).schedule(JOB, schedule, move |_, _| {
+            let (engine, workflows) = (engine.clone(), run.clone());
+            async move { engine.run_due(&workflows).await.map(drop) }
+        })
     }
 
     fn workflows(&self) -> Option<&Workflows> {
-        self.extension::<Workflows>()
+        self.feature::<KeptWorkflows>().map(|kept| &kept.workflows)
     }
 }
 

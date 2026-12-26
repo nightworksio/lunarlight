@@ -131,7 +131,7 @@ mod stop;
 mod tries;
 mod workflow;
 
-pub use app::{AppWorkflows, JOB};
+pub use app::{AppWorkflows, JOB, KeptWorkflows};
 pub use engine::{Came, Engine, LIFETIME, MOST_LAPSES, Ran};
 pub use instances::{DynInstances, InstanceError, InstanceErrorKind, Instances, Started, Status};
 pub use journal::{DynJournal, Journal, Work};
