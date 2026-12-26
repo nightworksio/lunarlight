@@ -24,6 +24,9 @@ So:
   request held to addresses.
 - The host may not time how long a connection takes to open. It is then part
   of the whole, which is kept to the end of the body.
+- A request blocks the component until it is answered, so nothing gives up
+  one that follows redirects as a whole: a policy with a
+  `deadline` is refused.
 
 ## Waiting
 
