@@ -176,7 +176,8 @@ pub(crate) const SHAPES: &[(&str, &str, Option<&str>, Option<Checksum>)] = &[
         None,
     ),
     // A JWT, by the one rule every reader of one holds to, which the
-    // withholder of `lunarlight-secret` keeps and says the reasons for.
+    // withholder of `lunarlight-secret` keeps and says the reasons for. A
+    // token of `lunarlight-token`'s is one.
     ("jwt", lunarlight_secret::withheld::JWT, None, None),
     (
         "github",
@@ -265,15 +266,6 @@ pub(crate) const SHAPES: &[(&str, &str, Option<&str>, Option<Checksum>)] = &[
     (
         "cloudflare",
         r"cf(?:k|ut|at)_[A-Za-z0-9_-]{40,}|cfoat_[A-Za-z0-9._-]{20,}",
-        None,
-        None,
-    ),
-    // A signed token of `lunarlight-token`'s form. Its first part, `llt1`, is
-    // there for scanners to find, and every part after it is held to the form,
-    // so a dotted name that starts with it is left alone.
-    (
-        "lunarlight_token",
-        r"llt1\.[A-Za-z0-9_-]{1,64}\.[A-Za-z0-9_-]{1,64}\.(?:0|[1-9][0-9]{0,10})\.[1-9][0-9]{0,10}\.[A-Za-z0-9_-]{22}\.[A-Za-z0-9_-]{0,171}\.[A-Za-z0-9_-]{43,86}",
         None,
         None,
     ),
