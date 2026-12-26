@@ -9,6 +9,7 @@ use lunarlight_http::{Credential, Flow, Request, Response, Step, Validators, med
 use crate::answer::checked;
 use crate::api::Api;
 use crate::error::{Error, Kind};
+use crate::hub::TagOrder;
 use crate::registry::Registry;
 use crate::release::{Answered, Page, Read, Release, Releases};
 use crate::{crates_io, hub, npm, packagist, pypi};
@@ -64,8 +65,9 @@ impl Package {
 
     /// The flow that reads the package's newest versions: every version npm,
     /// Packagist and a Python index list, which each answers at once, and
-    /// the first page of crates.io's versions or Docker Hub's tags, the most
-    /// recently published first, or the pages back to a moment where
+    /// the first page of crates.io's versions, the most recently published
+    /// first, or of Docker Hub's tags, the most recently updated first or as
+    /// [`tags_by`](Versions::tags_by) says, or the pages back to a moment where
     /// [`since`](Versions::since) names one.
     #[must_use]
     pub fn versions(&self) -> Versions {
@@ -110,6 +112,7 @@ pub struct Versions {
     package: Package,
     dev: bool,
     since: Option<Timestamp>,
+    order: TagOrder,
     asked_with: Validators,
     stage: Stage,
     exchanged: Option<Credential>,
@@ -124,6 +127,7 @@ impl Versions {
             package,
             dev,
             since: None,
+            order: TagOrder::LastUpdated,
             asked_with: Validators::none(),
             stage: Stage::First,
             exchanged: None,
@@ -143,6 +147,21 @@ impl Versions {
     #[must_use]
     pub const fn since(mut self, at: Timestamp) -> Self {
         self.since = Some(at);
+        self
+    }
+
+    /// The same flow, asking Docker Hub for the tags in `order`, the most
+    /// recently updated first where nothing says. It changes nothing on
+    /// another registry.
+    ///
+    /// Tags ordered by name have no moment to be read back to: with
+    /// [`since`](Self::since) their pages are read until the listing ends
+    /// or as many are read as the limits say,
+    /// [`Releases::reached`] is never so, and [`Releases::whole`] says
+    /// whether they were all read.
+    #[must_use]
+    pub const fn tags_by(mut self, order: TagOrder) -> Self {
+        self.order = order;
         self
     }
 
@@ -181,7 +200,7 @@ impl Versions {
             Registry::CratesIo => crates_io::path(name, page),
             Registry::Packagist => packagist::path(name, self.dev),
             Registry::PyPi => pypi::path(name),
-            Registry::DockerHub => hub::path(name, page),
+            Registry::DockerHub => hub::path(name, page, self.order),
         };
         let url = format!("{}{path}", self.package.api.base());
         self.asked_with.asked(self.get(&url))
@@ -196,7 +215,7 @@ impl Versions {
             Registry::Npm => Page::whole(npm::found(body)?),
             Registry::Packagist => Page::whole(packagist::found(name, body)?),
             Registry::PyPi => Page::whole(pypi::found(name, response, body)?),
-            Registry::DockerHub => hub::found(body)?,
+            Registry::DockerHub => hub::found(body, self.order)?,
             Registry::CratesIo => {
                 let page = crates_io::found(body)?;
                 let next = page.next.map(|query| {
