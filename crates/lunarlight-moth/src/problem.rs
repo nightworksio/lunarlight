@@ -92,11 +92,7 @@ impl Explain for Refusal {
                 UNDONE,
                 "Send the document the route reads: the detail says where the one sent first differs from it.",
             ),
-            Self::TooLarge { .. } => (
-                "The request's body is longer than the application reads.",
-                UNDONE,
-                "Send a shorter body: the detail says how long one may be.",
-            ),
+            Self::TooLarge { .. } | Self::Late | Self::Broken => self.unread(),
             Self::Unnamed { .. } => (
                 "The application asked for a value its route does not have.",
                 FAULTED,
@@ -150,6 +146,28 @@ fn membered(problem: Problem, members: &[(&'static str, String)]) -> Problem {
 }
 
 impl Refusal {
+    /// What a refusal of a body that was not read whole says happened, what
+    /// it means and what to do.
+    fn unread(&self) -> (&'static str, &'static str, &'static str) {
+        match self {
+            Self::Late => (
+                "The request's body did not arrive in time.",
+                UNDONE,
+                "Send the request again, over a connection that carries its body sooner, or with a shorter body.",
+            ),
+            Self::Broken => (
+                "The request's body broke off before its end.",
+                UNDONE,
+                "Send the request again, with its whole body.",
+            ),
+            _ => (
+                "The request's body is longer than the application reads.",
+                UNDONE,
+                "Send a shorter body: the detail says how long one may be.",
+            ),
+        }
+    }
+
     /// What a refusal of a connection says happened, what it means and what
     /// to do.
     fn held(&self) -> (&'static str, &'static str, &'static str) {
@@ -515,6 +533,33 @@ mod tests {
         let means = never.means();
         assert!(means.starts_with("It is given up at once"), "{means}");
         assert_eq!(never.detail(), Some("the account is gone"));
+    }
+
+    #[test]
+    fn a_body_not_read_whole_is_sent_again_and_one_too_long_shorter() {
+        for (refusal, what, todo) in [
+            (
+                Refusal::Late,
+                "The request's body did not arrive in time.",
+                "Send the request again, over",
+            ),
+            (
+                Refusal::Broken,
+                "The request's body broke off before its end.",
+                "Send the request again, with its whole body.",
+            ),
+            (
+                Refusal::TooLarge { most: 1 },
+                "The request's body is longer than the application reads.",
+                "Send a shorter body",
+            ),
+        ] {
+            let explained = refusal.explain(REFUSED);
+            assert_eq!(explained.what(), what);
+            assert_eq!(explained.means(), UNDONE);
+            assert!(explained.todo().starts_with(todo), "{}", explained.todo());
+            assert_eq!(explained.detail(), Some(refusal.to_string().as_str()));
+        }
     }
 
     #[test]

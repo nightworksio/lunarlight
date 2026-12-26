@@ -83,6 +83,11 @@ pub enum Refusal {
         /// The most bytes of a body the application reads.
         most: usize,
     },
+    /// The body did not arrive in the time its host waits for one. `408`.
+    Late,
+    /// The body broke off before its end, or was sent as no body is
+    /// written, so its host could not read it whole. `400`.
+    Broken,
     /// The handler asks for a parameter of the path that its route's
     /// template does not name: the application's fault, not the
     /// request's. `500`.
@@ -185,6 +190,8 @@ impl Refusal {
             Self::Json { .. } => "json",
             Self::Unfit { .. } => "unfit",
             Self::TooLarge { .. } => "too_large",
+            Self::Late => "late",
+            Self::Broken => "broken",
             Self::Unnamed { .. } => "unnamed",
             Self::Unwritten => "unwritten",
             #[cfg(feature = "webhook")]
@@ -216,7 +223,8 @@ impl Refusal {
             | Self::Missing { .. }
             | Self::Repeated { .. }
             | Self::Unreadable { .. }
-            | Self::Text => StatusCode::BAD_REQUEST,
+            | Self::Text
+            | Self::Broken => StatusCode::BAD_REQUEST,
             Self::Media { .. } => StatusCode::UNSUPPORTED_MEDIA_TYPE,
             Self::Json { fault } => match fault.reason() {
                 lunarlight_json::Kind::TooLarge { .. } => StatusCode::PAYLOAD_TOO_LARGE,
@@ -224,6 +232,7 @@ impl Refusal {
             },
             Self::Unfit { .. } => StatusCode::UNPROCESSABLE_ENTITY,
             Self::TooLarge { .. } => StatusCode::PAYLOAD_TOO_LARGE,
+            Self::Late => StatusCode::REQUEST_TIMEOUT,
             Self::Unnamed { .. } | Self::Unwritten => StatusCode::INTERNAL_SERVER_ERROR,
             #[cfg(feature = "webhook")]
             Self::Unverified { refused } => match refused {
@@ -365,6 +374,10 @@ impl fmt::Display for Refusal {
             Self::TooLarge { most } => {
                 write!(f, "the body is longer than the {most} bytes the application reads")
             }
+            Self::Late => {
+                f.write_str("the body did not arrive in the time its host waits for one")
+            }
+            Self::Broken => f.write_str("the body broke off before it was read whole"),
             Self::Unnamed { name } => write!(
                 f,
                 "the handler asks for the path's value of `{name}`, which its route does not name"
@@ -527,6 +540,18 @@ mod tests {
                 "too_large",
                 413,
                 "the body is longer than the 10 bytes the application reads",
+            ),
+            (
+                Refusal::Late,
+                "late",
+                408,
+                "the body did not arrive in the time its host waits for one",
+            ),
+            (
+                Refusal::Broken,
+                "broken",
+                400,
+                "the body broke off before it was read whole",
             ),
             (
                 Refusal::Unnamed { name: name() },

@@ -147,6 +147,9 @@
 //!   a guard the application chooses, as [Health](#health) says.
 //! - [`Audit`]: who did what to what, and when, kept in the store every
 //!   instance shares, as [The audit log](#the-audit-log) says.
+//! - [`App::answer_unread`]: the answer to a request whose body its host
+//!   could not read whole, late or broken off as an [`Unread`] says: a
+//!   refusal as any other, behind the guards, which no handler sees.
 //! - [`Unserved`]: why a host answers a request in its application's
 //!   place, which every host answers alike, with its status alone.
 //! - [`Failure`]: why a piece of work was not done, and whether trying
@@ -444,6 +447,7 @@ mod taken;
 mod test_host;
 #[cfg(test)]
 mod testing;
+mod unread;
 mod unserved;
 #[cfg(feature = "socket")]
 mod upgrade;
@@ -498,6 +502,7 @@ pub use router::RouteError;
 pub use start::StartError;
 pub use taken::Taken;
 pub use test_host::{Actor, TestAnswer, TestHost, TestRequest, Unasked, Unmet};
+pub use unread::Unread;
 pub use unserved::Unserved;
 #[cfg(feature = "socket")]
 pub use upgrade::{Accepted, CLOSING, MOST_MESSAGE, PING, Upgrade, Upgraded, close};

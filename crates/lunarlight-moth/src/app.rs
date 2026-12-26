@@ -41,6 +41,7 @@ use crate::refusal::Refusal;
 use crate::router::{RouteError, Router};
 use crate::start::{self, StartError, Step};
 use crate::taken::Taken;
+use crate::unread::Unread;
 use crate::watch::Watch;
 #[cfg(feature = "schedule")]
 use crate::watch::{self, Ended};
@@ -719,7 +720,7 @@ impl<C: Send + Sync + 'static, K: Hold> App<C, K> {
         &self,
         request: Request<B>,
     ) -> impl Future<Output = Response> + Send + '_ {
-        self.answering(request, None)
+        self.answering(request.map(|body| Ok(body.into())), None)
     }
 
     /// The answer to `request`, which opens a connection its host holds
@@ -738,7 +739,29 @@ impl<C: Send + Sync + 'static, K: Hold> App<C, K> {
         request: Request<B>,
         admits: &'a (dyn Fn(&Parts) -> Result<(), Refusal> + Sync),
     ) -> impl Future<Output = Response> + Send + 'a {
-        self.answering(request, Some(admits))
+        self.answering(request.map(|body| Ok(body.into())), Some(admits))
+    }
+
+    /// The answer to `request`, whose head a host received and whose body
+    /// it could not read whole, as `unread` says: the refusal
+    /// [`Refusal::Late`] or [`Refusal::Broken`], answered as
+    /// [`App::answer`] answers any refusal, and logged and told to each
+    /// watch as one. The body is left out, whatever the host read of it,
+    /// and no route, no [`App::before`] and no handler sees the request.
+    ///
+    /// The guards hold it first: one sent elsewhere is refused as that, and
+    /// one whose `Content-Length` announces more than the application reads
+    /// as too large. A browser's preflight is refused as any other request
+    /// is. The rate limits are not asked, and nothing is taken from them, as
+    /// for any request a guard refuses before them: no handler is reached,
+    /// so no limit is got past, and a client that breaks off its bodies
+    /// costs the limits' store nothing.
+    pub fn answer_unread(
+        &self,
+        request: Request<()>,
+        unread: Unread,
+    ) -> impl Future<Output = Response> + Send + '_ {
+        self.answering(request.map(|()| Err(unread)), None)
     }
 
     /// What the guards the application declared make of `request`, which
@@ -775,7 +798,7 @@ impl<C: Send + Sync + 'static, K: Hold> App<C, K> {
         let preflight = crossing
             .as_mut()
             .and_then(|crossing| crossing.preflight.take());
-        let stopped = self.stopped(request, 0, preflight);
+        let stopped = self.stopped(request, Ok(0), preflight);
         #[cfg(feature = "limit")]
         let asked = self.guards.asked(request);
         async move {

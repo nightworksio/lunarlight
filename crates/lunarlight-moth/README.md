@@ -148,6 +148,9 @@ assert_eq!(response.body(), b"Buy milk");
   a guard the application chooses, as Health says.
 - `Audit`: who did what to what, and when, kept in the store every
   instance shares, as The audit log says.
+- `App::answer_unread`: the answer to a request whose body its host
+  could not read whole, late or broken off as an `Unread` says: a
+  refusal as any other, behind the guards, which no handler sees.
 - `Unserved`: why a host answers a request in its application's
   place, which every host answers alike, with its status alone.
 - `Failure`: why a piece of work was not done, and whether trying
