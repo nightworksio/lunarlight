@@ -57,7 +57,8 @@ async fn main() -> Result<(), Box<dyn std::error::Error>> {
 - **It reads each body within the application's limit.** A byte past
   the limit at most, so that the application refuses the request as too
   large, and none of a body whose `Content-Length` announces more. A
-  body that cannot be read is answered `400` and reaches no handler.
+  body that cannot be read is the application's to refuse, `400`, and
+  reaches no handler.
 - **It speaks HTTP/1.1 and HTTP/2** on one port, as each connection's
   first bytes say, in plain text: TLS is the proxy's in front of the
   process. A client that never finishes its request's head is let go of
