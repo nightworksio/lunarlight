@@ -44,6 +44,20 @@ const DATE = new RegExp(
         String.raw`(?:${S}*:${S}*(\d{2})${S}+|${S}+)([+-]\d{4}|[^ \t\n\f\r]{1,5})([^]*)$`,
 );
 
+/** The first second of the year 0, the first whose year is four digits. */
+const FIRST = -62_167_219_200;
+
+/**
+ * The second `seconds` since 1970 as an HTTP date (RFC 9110, section 5.6.7), in IMF-fixdate, the one
+ * form a sender may write: a part of a second is left out. Nothing where it is before the year 0, or
+ * past the last moment a timestamp of this package holds, at the end of the year 9999.
+ */
+export function writeHttpDate(seconds: number): string | undefined {
+    return seconds >= FIRST && seconds < LATEST_TIMESTAMP + 1
+        ? new Date(Math.floor(seconds) * 1000).toUTCString()
+        : undefined;
+}
+
 /** The seconds since 1970 that `text` names, or nothing where it is no date. */
 export function httpDate(text: string): number | undefined {
     let date = trimmed(text, ' \t');

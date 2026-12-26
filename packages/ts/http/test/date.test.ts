@@ -1,9 +1,21 @@
 import { expect, test } from 'vitest';
 
-import { httpDate, mailDate } from '../src/index.ts';
+import { httpDate, mailDate, writeHttpDate } from '../src/index.ts';
 
 /** The seconds since 1970 of the moment `Date.UTC` names. */
 const utc = (...parts: [number, number, number, number?]) => Date.UTC(...parts) / 1000;
+
+test('a second is written as the HTTP date it is read back from', () => {
+    const date = 'Sun, 06 Nov 1994 08:49:37 GMT';
+    expect(writeHttpDate(784_111_777)).toBe(date);
+    expect(writeHttpDate(784_111_777.999)).toBe(date);
+    expect(httpDate(date)).toBe(784_111_777);
+    expect(writeHttpDate(-62_167_219_200)).toBe('Sat, 01 Jan 0000 00:00:00 GMT');
+    expect(writeHttpDate(253_402_207_200.5)).toBe('Thu, 30 Dec 9999 22:00:00 GMT');
+    for (const none of [-62_167_219_200.5, 253_402_207_201, Number.NaN]) {
+        expect(writeHttpDate(none)).toBeUndefined();
+    }
+});
 
 test('every month is read by its name, in any case', () => {
     const months = [

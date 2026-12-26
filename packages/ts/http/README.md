@@ -99,6 +99,7 @@ timestamp('2026-01-01T00:00:00.5+01:00'); // 1767222000500000000n
   obsolete name, seconds left out, a comment after the zone. The two obsolete
   forms of HTTP are not read. The weekday has to be one, but is not held
   against the date: services copy examples that name the wrong one.
+  `writeHttpDate` writes a second as one.
   `mailDate` reads a date as RFC 5322 writes it, as mail and RSS do: the
   weekday left out, or written in any case and not held against the date.
 - `retryAfter` is the wait in nanoseconds, a `bigint`, as the crate's
@@ -393,7 +394,7 @@ timestamp('2026-01-01T00:00:00.5+01:00'); // 1767222000500000000n
 A URL to be read and written as a browser does is the platform's `URL`, which
 every runtime this runs in has; nothing here stands in for it.
 
-The answers are those of `vectors/http/date/`, `retry-after/`,
+The answers are those of `vectors/http/date/`, `date-write/`, `retry-after/`,
 `structured/dictionary/`, `host/`, `resolve/`, `base/`, `rate-limit/`,
 `link/`, `percent/`, `media/read/`, `cookie/`, `idempotency/`,
 `unanswered/`, `call/`, `authorization/read/`, `target/read/`, `form/`,

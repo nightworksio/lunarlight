@@ -107,6 +107,7 @@ import {
     Session,
     SessionError,
     headerIn,
+    writeHttpDate,
 } from '../src/index.ts';
 
 /**
@@ -159,6 +160,10 @@ export function answer(input: Fields): unknown {
         return host(input);
     }
     const path = typeof input['case'] === 'string' ? input['case'] : '';
+    if (path.startsWith('date-write/')) {
+        fields(input, ['case', 'seconds']);
+        return writeHttpDate(number(input['seconds'])) ?? null;
+    }
     if (path.startsWith('mail-date/')) {
         fields(input, ['case', 'text']);
         return mailDate(text(input['text'])) ?? null;

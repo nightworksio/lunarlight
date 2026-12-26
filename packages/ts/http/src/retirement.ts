@@ -2,6 +2,7 @@
 // since when it is deprecated (`Deprecation`, RFC 9745), when it goes (`Sunset`, RFC 8594), and by a
 // `Link` what follows it and where the change is explained.
 
+import { writeHttpDate } from './date.ts';
 import { timestamp } from './timestamp.ts';
 
 /** Why a route's retirement cannot be said, by its name in every language. */
@@ -77,8 +78,9 @@ export class Retirement {
     write(): readonly (readonly [string, string])[] {
         const { since, sunset, successor, documentation } = this.#said;
         const headers: (readonly [string, string])[] = [['deprecation', `@${since}`]];
-        if (sunset !== undefined) {
-            headers.push(['sunset', new Date(sunset * 1000).toUTCString()]);
+        const date = sunset === undefined ? undefined : writeHttpDate(sunset);
+        if (date !== undefined) {
+            headers.push(['sunset', date]);
         }
         const links = [
             ...link(successor, 'successor-version'),

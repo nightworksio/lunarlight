@@ -61,7 +61,7 @@ export {
 } from './coding.ts';
 export { Credential, CredentialError, type CredentialKind } from './credential.ts';
 export { Csp, type Directive, Nonce, type Source } from './csp.ts';
-export { httpDate, mailDate } from './date.ts';
+export { httpDate, mailDate, writeHttpDate } from './date.ts';
 export { isToken } from './field.ts';
 export {
     type Flow,
