@@ -23,7 +23,12 @@ even between one step and the next, is refused rather than followed.
   name is replaced and not written through. A write that fails takes its
   own file away. The hidden name is `.<name>.<process>.<count>.writing`;
   one left by a process that died mid-write holds a copy of what it was
-  writing, made as the write asked, and is the caller's to clear.
+  writing, made as the write asked, and `Directory::sweep_blocking`
+  takes it away once it is old.
+- A file staged is written a piece at a time under such a name, held open
+  beside its place, and lands as a write does: flushed, renamed over the
+  target, and its directory flushed. One let go of before is taken away at
+  once.
 - A removal takes the name away through its directory's handle.
 - A file made only where none is is written whole under a hidden name,
   as a write's is, and given its own name in one step that refuses to
@@ -52,7 +57,7 @@ even between one step and the next, is refused rather than followed.
   as it refuses a listing. The cursor of a page is bound to the root's
   path as it was given, which is written in no cursor.
 
-Beside the port, `Directory::create_open` makes a file only where none
+Beside the ports, `Directory::create_open` makes a file only where none
 is and hands back its handle, for a caller that writes more than it
 holds in memory. That file stands at its name from the start and fills
 as it is written, so a reader may see part of it.

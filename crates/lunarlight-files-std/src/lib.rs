@@ -21,7 +21,12 @@
 //!   name is replaced and not written through. A write that fails takes its
 //!   own file away. The hidden name is `.<name>.<process>.<count>.writing`;
 //!   one left by a process that died mid-write holds a copy of what it was
-//!   writing, made as the write asked, and is the caller's to clear.
+//!   writing, made as the write asked, and [`Directory::sweep_blocking`]
+//!   takes it away once it is old.
+//! - A file staged is written a piece at a time under such a name, held open
+//!   beside its place, and lands as a write does: flushed, renamed over the
+//!   target, and its directory flushed. One let go of before is taken away at
+//!   once.
 //! - A removal takes the name away through its directory's handle.
 //! - A file made only where none is is written whole under a hidden name,
 //!   as a write's is, and given its own name in one step that refuses to
@@ -50,7 +55,7 @@
 //!   as it refuses a listing. The cursor of a page is bound to the root's
 //!   path as it was given, which is written in no cursor.
 //!
-//! Beside the port, [`Directory::create_open`] makes a file only where none
+//! Beside the ports, [`Directory::create_open`] makes a file only where none
 //! is and hands back its handle, for a caller that writes more than it
 //! holds in memory. That file stands at its name from the start and fills
 //! as it is written, so a reader may see part of it.
@@ -147,6 +152,7 @@
 
 use std::fs::File;
 use std::future::ready;
+use std::io::Write as _;
 use std::path::{Path, PathBuf};
 use std::sync::atomic::{AtomicU64, Ordering};
 use std::time::SystemTime;
@@ -167,9 +173,11 @@ mod looked;
 #[cfg(not(unix))]
 use looked as platform;
 
+mod staged;
 mod unpack;
 mod walked;
 
+pub use staged::StagedFile;
 pub use unpack::{PassedOver, Unpack, UnpackError, Unpacked};
 
 /// Files below a directory of the host's file system.
@@ -446,6 +454,12 @@ fn staging(name: &str) -> String {
 /// `path` was refused for `reason`, the platform saying `detail`.
 fn failed(reason: FilesErrorKind, path: &Below, detail: impl std::fmt::Display) -> FilesError {
     FilesError::new(reason, path, detail)
+}
+
+/// Writes `piece`, of the file for `path`, into `file` after what was written.
+fn added(file: &mut File, path: &Below, piece: &[u8]) -> Result<(), FilesError> {
+    let written = file.write_all(piece);
+    written.map_err(|error| failed(FilesErrorKind::Refused, path, error))
 }
 
 /// The directory a read or a removal reached, or nothing where a step on

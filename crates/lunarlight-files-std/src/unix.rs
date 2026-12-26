@@ -2,7 +2,7 @@
 //! of the one above it, refusing a link and refusing to wait.
 
 use std::fs::File;
-use std::io::{Read as _, Write as _};
+use std::io::Read as _;
 
 use lunarlight_files::{Below, FilesError, FilesErrorKind, Kept, Place};
 use rustix::fd::OwnedFd;
@@ -12,7 +12,7 @@ use rustix::fs::{
 };
 use rustix::io::Errno;
 
-use crate::{ATTEMPTS, Directory, failed, found, larger, staging};
+use crate::{ATTEMPTS, Directory, added, failed, found, larger, staging};
 
 mod made;
 mod seen;
@@ -169,33 +169,95 @@ fn written(
     meanwhile: &dyn Fn(),
     calls: &Calls<'_>,
 ) -> Result<(), FilesError> {
-    let here = walked(directory, path, Some(kept))?;
-    meanwhile();
-    let (staged, file) = created(&here, path, kept, calls)?;
-    let written = (&file)
-        .write_all(contents)
-        .and_then(|()| file.sync_all())
-        .map_err(|error| failed(FilesErrorKind::Refused, path, error))
-        .and_then(|()| {
-            renameat(&here, staged.as_str(), &here, path.name())
-                .map_err(|error| refused(path, error))
-        });
-    if let Err(error) = written {
+    let mut stage = staged(directory, path, kept, meanwhile, calls)?;
+    if let Err(error) = stage.add(path, contents) {
         // The write's own error is the one to report; a hidden file that
         // cannot be taken away either is left for the caller to clear.
-        let _ = unlinkat(&here, staged.as_str(), AtFlags::empty());
+        let _ = stage.take_away(path);
         return Err(error);
     }
-    (calls.fsync)(&here).map_err(|error| {
-        failed(
-            FilesErrorKind::Refused,
-            path,
-            format_args!(
-                "the file is in place, and its directory was not flushed: {}",
-                std::io::Error::from(error)
-            ),
-        )
-    })
+    stage.landed(path, calls)
+}
+
+/// A file being written under a hidden name, in the directory it lands in.
+pub(crate) struct Stage {
+    /// The directory, held open, so the file lands where it was made whatever
+    /// is put on the way to it since.
+    here: OwnedFd,
+    name: String,
+    file: File,
+}
+
+/// A file made for `path` below `directory` under a hidden name beside it, as
+/// `StagedFiles::stage` says, with `meanwhile` run between reaching its
+/// directory and making it.
+pub(crate) fn stage(
+    directory: &Directory,
+    path: &Below,
+    kept: Kept,
+    meanwhile: &dyn Fn(),
+) -> Result<Stage, FilesError> {
+    staged(directory, path, kept, meanwhile, &SYSTEM)
+}
+
+/// [`stage`], through `calls`.
+fn staged(
+    directory: &Directory,
+    path: &Below,
+    kept: Kept,
+    meanwhile: &dyn Fn(),
+    calls: &Calls<'_>,
+) -> Result<Stage, FilesError> {
+    let here = walked(directory, path, Some(kept))?;
+    meanwhile();
+    let (name, file) = created(&here, path, kept, calls)?;
+    Ok(Stage { here, name, file })
+}
+
+impl Stage {
+    /// Writes `piece`, of the file for `path`, after what was written.
+    pub(crate) fn add(&mut self, path: &Below, piece: &[u8]) -> Result<(), FilesError> {
+        added(&mut self.file, path, piece)
+    }
+
+    /// Flushes the file and moves it to `path`, and takes it away where
+    /// either fails.
+    pub(crate) fn land(self, path: &Below) -> Result<(), FilesError> {
+        self.landed(path, &SYSTEM)
+    }
+
+    /// [`Stage::land`], through `calls`.
+    fn landed(self, path: &Below, calls: &Calls<'_>) -> Result<(), FilesError> {
+        let synced = self.file.sync_all();
+        let placed = synced
+            .map_err(|error| failed(FilesErrorKind::Refused, path, error))
+            .and_then(|()| {
+                renameat(&self.here, self.name.as_str(), &self.here, path.name())
+                    .map_err(|error| refused(path, error))
+            });
+        if let Err(error) = placed {
+            let _ = self.take_away(path);
+            return Err(error);
+        }
+        (calls.fsync)(&self.here).map_err(|error| {
+            failed(
+                FilesErrorKind::Refused,
+                path,
+                format_args!(
+                    "the file is in place, and its directory was not flushed: {}",
+                    std::io::Error::from(error)
+                ),
+            )
+        })
+    }
+
+    /// Takes the hidden file away, which was for `path`.
+    pub(crate) fn take_away(self, path: &Below) -> Result<(), FilesError> {
+        match unlinkat(&self.here, self.name.as_str(), AtFlags::empty()) {
+            Ok(()) | Err(Errno::NOENT) => Ok(()),
+            Err(error) => Err(refused(path, error)),
+        }
+    }
 }
 
 /// The file `path` is written to first, made new under a hidden name in

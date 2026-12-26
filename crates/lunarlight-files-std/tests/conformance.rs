@@ -5,7 +5,7 @@
 #[cfg(test)]
 mod conformance {
     use lunarlight_files_std::Directory;
-    use lunarlight_testkit::conformance::files_conformance;
+    use lunarlight_testkit::conformance::{files_conformance, staged_conformance};
     use lunarlight_testkit::{Scratch, answered};
 
     #[test]
@@ -14,6 +14,7 @@ mod conformance {
         let files = Directory::new(made.path());
         for _ in 0..2 {
             assert_eq!(answered(files_conformance().run(&files)).unwrap(), Ok(()));
+            assert_eq!(answered(staged_conformance().run(&files)).unwrap(), Ok(()));
         }
     }
 }

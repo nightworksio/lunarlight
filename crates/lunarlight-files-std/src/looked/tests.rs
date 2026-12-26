@@ -12,7 +12,9 @@ use std::path::Path;
 
 use lunarlight_files::{FilesErrorKind, Kept};
 
-use super::{Calls, SYSTEM, named, plain, read, reading, remove, unfollowed, write, written};
+use super::{
+    Calls, SYSTEM, named, plain, read, reading, remove, stage, unfollowed, write, written,
+};
 use crate::tests::{below, link_directory, link_file, names, scratch};
 use crate::{ATTEMPTS, Directory};
 
@@ -529,4 +531,40 @@ fn what_windows_reads_as_more_than_a_name_is_refused_before_it_is_reached() {
         read(&files, &below("config/kept.json"), 64, &|| ()),
         Ok(Some(b"state".to_vec()))
     );
+}
+
+#[test]
+fn a_file_is_staged_beside_its_place_and_lands_or_is_taken_away() {
+    let made = scratch("looked-staged");
+    let files = Directory::new(made.path());
+    let at = below("a");
+    let staged = || stage(&files, &at, Kept::SHARED, &|| ()).unwrap();
+    let mut landed = staged();
+    landed.add(&at, b"on").unwrap();
+    landed.add(&at, b"e").unwrap();
+    assert!(!made.path().join("a").exists());
+    landed.land(&at).unwrap();
+    assert_eq!(std::fs::read(made.path().join("a")).unwrap(), b"one");
+    staged().take_away(&at).unwrap();
+    assert_eq!(std::fs::read_dir(made.path()).unwrap().count(), 1);
+    std::fs::remove_file(made.path().join("a")).unwrap();
+    std::fs::create_dir(made.path().join("a")).unwrap();
+    assert!(staged().land(&at).is_err());
+    assert_eq!(std::fs::read_dir(made.path()).unwrap().count(), 1);
+}
+
+#[test]
+fn a_staged_file_that_is_gone_is_taken_away_and_one_that_cannot_be_is_told() {
+    let made = scratch("looked-taken-away");
+    let files = Directory::new(made.path());
+    let at = below("a");
+    for (put_back, taken) in [(false, true), (true, false)] {
+        let staged = stage(&files, &at, Kept::SHARED, &|| ()).unwrap();
+        let hidden = made.path().join(&names(made.path())[0]);
+        std::fs::remove_file(&hidden).unwrap();
+        if put_back {
+            std::fs::create_dir(&hidden).unwrap();
+        }
+        assert_eq!(staged.take_away(&at).is_ok(), taken);
+    }
 }

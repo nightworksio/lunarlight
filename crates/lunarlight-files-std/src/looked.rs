@@ -13,7 +13,7 @@ use std::path::{Component, Path, PathBuf};
 
 use lunarlight_files::{Below, FilesError, FilesErrorKind, Kept, Place, Separators};
 
-use crate::{ATTEMPTS, Directory, failed, found, larger, staging};
+use crate::{ATTEMPTS, Directory, added, failed, found, larger, staging};
 
 mod more;
 
@@ -161,16 +161,13 @@ fn written(
     meanwhile: &dyn Fn(),
     calls: &Calls<'_>,
 ) -> Result<(), FilesError> {
-    let here = walked(directory, path, Some(kept), calls)?;
-    meanwhile();
-    let (staged, file) = created(&here, path, calls)?;
-    let written =
-        synced(file, contents).and_then(|()| std::fs::rename(&staged, here.join(path.name())));
-    written.map_err(|error| {
+    let mut stage = staged(directory, path, kept, meanwhile, calls)?;
+    if let Err(error) = stage.add(path, contents) {
         // The write's own error is the one to report.
-        let _ = std::fs::remove_file(&staged);
-        failed(FilesErrorKind::Refused, path, error)
-    })
+        let _ = stage.take_away(path);
+        return Err(error);
+    }
+    stage.land(path)
 }
 
 /// `contents` written whole into `file` and on to the disk, and the file
@@ -178,6 +175,80 @@ fn written(
 fn synced(mut file: File, contents: &[u8]) -> std::io::Result<()> {
     file.write_all(contents)?;
     file.sync_all()
+}
+
+/// A file being written under a hidden name, beside where it lands.
+pub(crate) struct Stage {
+    staged: PathBuf,
+    target: PathBuf,
+    file: File,
+}
+
+/// A file made for `path` below `directory` under a hidden name beside it, as
+/// `StagedFiles::stage` says, with `meanwhile` run between reaching its
+/// directory and making it.
+pub(crate) fn stage(
+    directory: &Directory,
+    path: &Below,
+    kept: Kept,
+    meanwhile: &dyn Fn(),
+) -> Result<Stage, FilesError> {
+    staged(directory, path, kept, meanwhile, &SYSTEM)
+}
+
+/// [`stage`], through `calls`.
+fn staged(
+    directory: &Directory,
+    path: &Below,
+    kept: Kept,
+    meanwhile: &dyn Fn(),
+    calls: &Calls<'_>,
+) -> Result<Stage, FilesError> {
+    let here = walked(directory, path, Some(kept), calls)?;
+    meanwhile();
+    let (staged, file) = created(&here, path, calls)?;
+    Ok(Stage {
+        staged,
+        target: here.join(path.name()),
+        file,
+    })
+}
+
+impl Stage {
+    /// Writes `piece`, of the file for `path`, after what was written.
+    pub(crate) fn add(&mut self, path: &Below, piece: &[u8]) -> Result<(), FilesError> {
+        added(&mut self.file, path, piece)
+    }
+
+    /// Flushes the file and moves it to `path`, and takes it away where
+    /// either fails. It is closed first: Windows renames no file that is
+    /// still open.
+    pub(crate) fn land(self, path: &Below) -> Result<(), FilesError> {
+        let Self {
+            staged,
+            target,
+            file,
+        } = self;
+        let synced = file.sync_all();
+        drop(file);
+        synced
+            .and_then(|()| std::fs::rename(&staged, target))
+            .map_err(|error| {
+                let _ = std::fs::remove_file(&staged);
+                failed(FilesErrorKind::Refused, path, error)
+            })
+    }
+
+    /// Takes the hidden file away, which was for `path`, once it is closed.
+    pub(crate) fn take_away(self, path: &Below) -> Result<(), FilesError> {
+        drop(self.file);
+        match std::fs::remove_file(&self.staged) {
+            Err(error) if error.kind() != ErrorKind::NotFound => {
+                Err(failed(FilesErrorKind::Refused, path, error))
+            }
+            _ => Ok(()),
+        }
+    }
 }
 
 /// The file `path` is written to first, made new under a hidden name in
