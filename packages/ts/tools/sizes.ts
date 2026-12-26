@@ -410,7 +410,9 @@ const BUDGETS: Readonly<Record<string, number>> = {
     // origin's reading `http`'s. Raised for the module it hands its ids, standing and check to,
     // and the refusal where a package requires it and none is given.
     session: 2_900,
-    shown: 600,
+    // Text written so a terminal shows what it is. Raised for text held to a terminal's width: the
+    // table of how many columns a character takes, near 2,400 of it, and the cut and the wrapping.
+    shown: 4_300,
     // A WebSocket's frames read and written as the Rust crate does, with UTF-8 checked as a text
     // arrives, where a handshake's URL leads, a dial and what a handshake cannot send; a header is
     // judged by `http`'s request, and addresses are `ip`'s. Raised for a handshake and a dial held
