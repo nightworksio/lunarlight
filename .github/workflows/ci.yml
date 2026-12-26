@@ -539,9 +539,8 @@ jobs:
           path: standalone/${{ matrix.workspace }}/mutants.out
           retention-days: 7
 
-  # The API documentation of every crate, every feature on, with every warning
-  # an error: a link that leads nowhere or a doc that does not render is a
-  # doc that misleads. `just docs` runs the same.
+  # The API documentation of every crate, every feature on, with every warning an
+  # error: a link that leads nowhere misleads. `just docs` runs the same.
   docs:
     needs: reach
     if: ${{ contains(fromJSON(needs.reach.outputs.suites), 'rust') }}
@@ -563,10 +562,9 @@ jobs:
           kind: clippy
       - run: .github/scripts/over.sh cargo doc --workspace --no-deps --all-features --locked
 
-  # The benchmarks that hold a bound, nightly and when started by hand: a
-  # time measured on a shared runner is no gate of a change. `full_pass` of
-  # lunarlight-facts fails where a full pass takes longer than its bound.
-  # `just bench` runs the same.
+  # The benchmarks that hold a bound, nightly and when started by hand: a time
+  # measured on a shared runner is no gate of a change. lunarlight-facts'
+  # `full_pass` fails past its bound. `just bench` runs the same.
   bench:
     if: ${{ github.event.schedule == '17 2 * * *' || github.event_name == 'workflow_dispatch' }}
     runs-on: ubuntu-latest
@@ -834,10 +832,8 @@ jobs:
           .github/scripts/alone.sh --on "$PLACE" ${crates[@]+"${crates[@]}"}
       - *save
 
-  # No crate of any workspace names a dependency it does not use: cargo
-  # machete reads every manifest below the root, and a crate whose use it
-  # cannot see names it in its manifest's ignored list, with why. `just
-  # unused` runs the same.
+  # No crate of any workspace names a dependency it does not use, but one its
+  # manifest's ignored list names with why (cargo machete). `just unused` too.
   unused:
     runs-on: ubuntu-latest
     timeout-minutes: 10
@@ -849,12 +845,14 @@ jobs:
       - run: .github/scripts/install-tool.sh cargo-machete
       - run: cargo machete --with-metadata .
 
-  # lychee.toml turns hidden files on and holds the accepted status codes.
-  # A slow host that leaves a runner without an answer says nothing about
-  # the change, so the hosts lychee.toml names as slow are left out of the
-  # first pass and checked alone by the second, where a timeout passes and
-  # a link that is wrong, a 404 or a 410, still fails.
+  # lychee.toml turns hidden files on and holds the accepted status codes. A slow
+  # host that leaves a runner without an answer says nothing of the change, so
+  # those it names are left to the second pass alone, where a timeout passes and
+  # a link that is wrong, a 404 or a 410, still fails. A push that lands a
+  # checked commit asks no host again: one that is gone since is a night's find.
   links:
+    needs: reach
+    if: ${{ contains(fromJSON(needs.reach.outputs.suites), 'links') }}
     runs-on: ubuntu-latest
     timeout-minutes: 10
     steps:

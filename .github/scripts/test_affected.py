@@ -19,7 +19,7 @@ spec.loader.exec_module(affected)
 GATED = ("ci", "adapters", "php", "python")
 # The jobs of ci.yml that run whatever a change reaches: they read the whole
 # tree in a minute, or say what the others follow.
-ALWAYS = {"bases", "reach", "commits", "rust", "bench", "unused", "links", "markdown", "lines", "signed-off",
+ALWAYS = {"bases", "reach", "commits", "rust", "bench", "unused", "markdown", "lines", "signed-off",
           "package-age", "scripts", "report", "adapters"}
 CORE = {"lunarlight-glob"}
 HOSTS = {"lunarlight-moth-tokio", "lunarlight-moth-fastly"}
@@ -39,7 +39,10 @@ def reach(paths: list[str], answer: str = "", lock=frozenset(), manifest=frozens
 
 
 def suites(paths: list[str], answer: str = "", **more) -> set[str]:
-    return set(affected.suites(reach(paths, answer, **more), ROOT, HOSTS, CORE))
+    """The suites the change reaches, but `links`, which every change does."""
+    found = set(affected.suites(reach(paths, answer, **more), ROOT, HOSTS, CORE))
+    assert ("links" in found) == bool(paths)
+    return found - {"links"}
 
 
 class Workflows(unittest.TestCase):
@@ -131,8 +134,8 @@ class Again(unittest.TestCase):
 
 class Suites(unittest.TestCase):
     def test_a_file_every_check_reads_reaches_every_suite(self):
-        self.assertEqual(suites([".cargo/config.toml"], "everything\n"), set(affected.SUITES))
-        self.assertEqual(suites(["Cargo.toml"], manifest=None), set(affected.SUITES))
+        self.assertEqual(suites([".cargo/config.toml"], "everything\n"), set(affected.SUITES) - {"links"})
+        self.assertEqual(suites(["Cargo.toml"], manifest=None), set(affected.SUITES) - {"links"})
 
     def test_prose_reaches_none(self):
         self.assertEqual(suites(["README.md"]), set())

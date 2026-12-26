@@ -64,7 +64,7 @@ CRATES = {
 }
 # The suites that follow from what else is reached (`suites`).
 FOLLOWING = {"clippy", "rust", "coverage", "vectors", "ts", "wasmtime", "moth-hosts", "miri", "php",
-             "php-platforms", "python", "wheels", "wasm"}
+             "php-platforms", "python", "wheels", "wasm", "links"}
 SUITES = sorted(FOLLOWING | set(CRATES))
 LANGUAGES = {
     "actions": (".yml", ".yaml"),
@@ -251,6 +251,9 @@ def suites(reach: Reach, root: pathlib.Path, hosts: set[str], core: set[str]) ->
     php, python = ("bindings/php/", "packages/php/"), ("bindings/python/", "packages/python/")
     wasmtime = {script.parts[-3] for script in root.glob("crates/*/tests/wasmtime.mjs")}
     holds = {
+        # A link may be in any file, so any change is asked, and a push that
+        # lands a checked commit changes none.
+        "links": reach.paths,
         "clippy": reach.crates,
         "rust": reach.crates,
         "wasm": core & reach.crates,

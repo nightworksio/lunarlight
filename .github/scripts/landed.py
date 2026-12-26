@@ -45,9 +45,9 @@ from typing import Any
 # (affected.py) that ask it again, none where every push runs it.
 JOBS: dict[str, list[tuple[str, tuple[str, ...]]]] = {
     "ci.yml": [
-        (r"links|unused|markdown|lines|signed-off|scripts|package-age|report", ()),
+        (r"unused|markdown|lines|signed-off|scripts|package-age|report", ()),
         (r"rust / (smoke|supply-chain)", ()),
-        (r"clippy|codegen-layout|wasm|moth-hosts|c|miri|windows|go|auth", ("{job}",)),
+        (r"links|clippy|codegen-layout|wasm|moth-hosts|c|miri|windows|go|auth", ("{job}",)),
         (r"rust / (test|mutants|mutants shard .+)|docs|msrv", ("rust",)),
         # The targets it builds for are those of the suite `wasm`.
         (r"alone on .+", ("rust", "wasm")),
