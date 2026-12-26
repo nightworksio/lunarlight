@@ -1,4 +1,5 @@
-//! Layer 1, values: gzip read from bytes to bytes, within limits.
+//! Layer 1, values: gzip read from bytes to bytes, within limits, and
+//! written, whole or in pieces.
 //!
 //! A release, a backup and an upload each arrive packed, and each is a
 //! stranger's bytes. A kilobyte of gzip says nothing of how much it holds:
@@ -32,8 +33,28 @@
 //!   member's CRC-32 and size. What follows the last member must be a
 //!   member.
 //!
+//! And gzip is written here, one member of the crate's own deflate:
+//!
+//! - [`write()`] packs bytes that are there, and a [`Packer`] those of a
+//!   stream, a piece at a time, holding at most 64 KiB of them. The pieces
+//!   are the gzip of the whole, wherever they were cut.
+//! - The same bytes are the same gzip on every host and at every time: the
+//!   header says no time, no name and no system.
+//! - A block is stored, packed by the code every reader knows or by one of
+//!   its own, whichever is the fewest bits, so bytes that do not pack are
+//!   longer by a few bytes and no more. A place in the bytes is held to so
+//!   many places before it, so a stranger's file costs its length.
+//! - [`Packer::flush`] packs what was held back, for a stream whose reader
+//!   waits for what was written.
+//!
+//! A long run of one byte packs a thousand times, which is more than
+//! [`Limits::RATIO`] lets [`read`] read out: a reader of its own files names
+//! another [`ratio`](Limits::ratio).
+//!
+//! How long a gzip is tells how alike what it holds is. An answer that
+//! holds a secret beside what a stranger chose is not packed.
+//!
 //! Nothing here touches a disk or waits: bytes go in and bytes come out.
-//! There is no writer.
 //!
 //! # What is not read
 //!
@@ -44,13 +65,13 @@
 //! # Nothing printed
 //!
 //! An [`Error`] holds a kind and a place in the input, and nothing of the
-//! bytes.
+//! bytes, and a [`Packer`] shows how many wait and none of them.
 //!
 //! With the `problem` feature, which is off by default, [`Error`]
 //! explains itself as a `lunarlight_problem::Problem`.
 //!
 //! ```
-//! use lunarlight_gzip::{Kind, Limits, read};
+//! use lunarlight_gzip::{Kind, Limits, read, write};
 //!
 //! // "hello", stored as it is, with its CRC-32 and its size after it.
 //! let packed = [
@@ -63,6 +84,10 @@
 //! let small = read(&packed, Limits::new().output_bytes(4)).unwrap_err();
 //! assert_eq!(small.reason(), Kind::TooLarge { most: 4 });
 //! assert_eq!((small.kind(), small.place()), ("too_large", 15));
+//!
+//! // What is written is read again, and is the same each time.
+//! assert_eq!(read(&write(b"hello"), Limits::new())?, b"hello");
+//! assert_eq!(write(b"hello"), write(b"hello"));
 //! # Ok::<(), lunarlight_gzip::Error>(())
 //! ```
 
@@ -87,7 +112,9 @@ mod table;
 #[cfg(test)]
 mod tables;
 mod window;
+mod write;
 
 pub use error::{Error, Kind};
 pub use limits::Limits;
 pub use read::{read, read_bit_by_bit};
+pub use write::{Packer, write};

@@ -7,14 +7,14 @@ use crate::huffman::Code;
 use crate::table::{DISTANCE_BITS, LITERAL_BITS, ORDER_BITS, Table};
 
 /// The symbol that ends a block.
-const END: u16 = 256;
+pub(crate) const END: u16 = 256;
 
 /// The first symbol that is a match's length.
-const FIRST_LENGTH: u16 = 257;
+pub(crate) const FIRST_LENGTH: u16 = 257;
 
 /// The length each symbol from [`FIRST_LENGTH`] starts at, and how many
 /// bits after the symbol are added to it.
-const LENGTHS: [(u16, u8); 29] = [
+pub(crate) const LENGTHS: [(u16, u8); 29] = [
     (3, 0),
     (4, 0),
     (5, 0),
@@ -48,7 +48,7 @@ const LENGTHS: [(u16, u8); 29] = [
 
 /// The distance each distance symbol starts at, and how many bits after
 /// the symbol are added to it.
-const DISTANCES: [(u16, u8); 30] = [
+pub(crate) const DISTANCES: [(u16, u8); 30] = [
     (1, 0),
     (2, 0),
     (3, 0),
@@ -83,14 +83,14 @@ const DISTANCES: [(u16, u8); 30] = [
 
 /// The order the lengths of the code that code lengths are written in
 /// come in: the ones most often used first, so that the rest are left out.
-const ORDER: [usize; 19] = [
+pub(crate) const ORDER: [usize; 19] = [
     16, 17, 18, 0, 8, 7, 9, 6, 10, 5, 11, 4, 12, 3, 13, 2, 14, 1, 15,
 ];
 
 /// The most symbols a block's own code has for literals and lengths, and
 /// for distances.
-const MOST_LITERALS: usize = 286;
-const MOST_DISTANCES: usize = 30;
+pub(crate) const MOST_LITERALS: usize = 286;
+pub(crate) const MOST_DISTANCES: usize = 30;
 
 /// What is read out, and how much of it there may be.
 pub(crate) struct Out<'o> {
@@ -197,21 +197,31 @@ fn packed<'i, S: Source<'i>>(
     }
 }
 
-/// The codes every reader knows, which a block of type 1 is packed by:
-/// made once for all that is read, since a block of that type may hold
-/// nothing and there may be as many as there are bytes.
-pub(crate) fn fixed() -> (Table, Table) {
-    let literals: Vec<u8> = (0..288)
+/// How long each code every reader knows is, of the literals and the
+/// lengths: 288 of them, the last two no symbol's a block holds.
+pub(crate) fn fixed_literals() -> Vec<u8> {
+    (0..288)
         .map(|symbol| match symbol {
             0..=143 | 280..=287 => 8,
             144..=255 => 9,
             _ => 7,
         })
-        .collect();
-    // Thirty-two codes of five bits, the last two of them no distance's.
+        .collect()
+}
+
+/// How long each code every reader knows is, of the distances: thirty-two
+/// of five bits, the last two of them no distance's.
+pub(crate) fn fixed_distances() -> Vec<u8> {
+    vec![5; 32]
+}
+
+/// The codes every reader knows, which a block of type 1 is packed by:
+/// made once for all that is read, since a block of that type may hold
+/// nothing and there may be as many as there are bytes.
+pub(crate) fn fixed() -> (Table, Table) {
     (
-        Table::new(Code::of(&literals), LITERAL_BITS),
-        Table::new(Code::of(&[5; 32]), DISTANCE_BITS),
+        Table::new(Code::of(&fixed_literals()), LITERAL_BITS),
+        Table::new(Code::of(&fixed_distances()), DISTANCE_BITS),
     )
 }
 

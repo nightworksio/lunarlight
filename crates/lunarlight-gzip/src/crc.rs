@@ -27,7 +27,13 @@ impl Crc {
 
     /// The CRC-32 of `bytes`.
     pub(crate) fn of(&self, bytes: &[u8]) -> u32 {
-        !bytes.iter().fold(u32::MAX, |sum, byte| {
+        self.after(0, bytes)
+    }
+
+    /// The CRC-32 of the bytes `sum` is of and `bytes` after them: a file
+    /// that comes in pieces is summed a piece at a time, from 0.
+    pub(crate) fn after(&self, sum: u32, bytes: &[u8]) -> u32 {
+        !bytes.iter().fold(!sum, |sum, byte| {
             let [low, ..] = sum.to_le_bytes();
             // A byte is a place in a table of 256.
             let turned = self.table.get(usize::from(low ^ byte)).copied();
@@ -52,6 +58,9 @@ mod tests {
             crc.of(b"The quick brown fox jumps over the lazy dog"),
             0x414F_A339
         );
+        let half = crc.after(0, b"12345");
+        assert_eq!(crc.after(half, b"6789"), 0xCBF4_3926);
+        assert_eq!(crc.after(half, b""), half);
         assert_eq!(crc.table[0], 0);
         assert_eq!(crc.table[1], 0x7707_3096);
         assert_eq!(crc.table[255], 0x2D02_EF8D);
