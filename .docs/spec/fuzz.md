@@ -177,7 +177,7 @@ this is what each of them holds:
   off it at a keyword it has within the value's bytes, the same twice, and the
   types read from it changing nothing compared with themselves.
 - `token_read`: a text nobody signed read against a ring of keys it cannot
-  sign with, and a token minted from any purpose, life, subject, nonce and
+  sign with, and a token minted from any purpose, life, subject, id and
   time read back as the same claims and hash.
 - `webpush_read`: any endpoint, subscription and push service's answer, and
   the request of any message, held to what a push service takes.

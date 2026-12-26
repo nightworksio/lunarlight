@@ -31,11 +31,12 @@ write. What is missing is refused as the application starts.
       `static`. What a feature crate adds to an application is a typed part of
       it, in place of a map by type. The one start of an isolate that a
       platform forces says so.
-- [ ] **P10.46 A signed token in a standard form.** (M) `token` writes and
-      reads tokens another library can check, by a published standard and one
-      algorithm the application fixes, which no token chooses. The owner
-      chooses the standard on a short comparison: JWT held to RFC 8725, or
-      PASETO.
+- [x] **P10.46 A signed token in a standard form.** (M) `token` writes and
+      reads JWT (RFC 7519) held to RFC 8725, which another library can
+      check: one algorithm, the key's, which no token chooses; a type of its
+      own for each purpose; an issuer and an audience checked where the
+      application names them; and one text for each token, by whose hash it
+      is spent.
 
 ## HTTP, safer and nearer to its standards
 

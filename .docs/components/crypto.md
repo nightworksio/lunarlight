@@ -148,11 +148,13 @@ expect(signing.algorithm()).toBe('Ed25519');
 expect(claims.hash().equals(minted.hash)).toBe(true);
 ```
 
-A token is `llt1.` and dotted parts, so a scanner knows it. It is
-refused as `expired`, `wrong_purpose`, `bad_signature`, `already_used`
-and the rest, each a kind of `TokenError`. Keys rotate by id. See the
-[crate README](../../crates/lunarlight-token/README.md),
-[the spec](../spec/l2.md) and
+A token is a JWT held to RFC 8725: its type names its purpose, and its
+algorithm is its key's, which no token chooses. It is refused as
+`expired`, `wrong_purpose`, `bad_signature`, `already_used` and the rest,
+each a kind of `TokenError`. Keys rotate by id.
+
+See the [crate README](../../crates/lunarlight-token/README.md),
+[the spec](../spec/l2-signin.md) and
 [`vectors/token`](../../vectors/token).
 
 ## `webauthn`
