@@ -76,6 +76,10 @@ GitLab and Forgejo in one that holds none.
 Of two stores that make one branch, one makes it, and the other reads it
 and writes on it.
 
+Each commit is made with one message, the caller's or the store's own, or
+with one the caller makes of the key it writes,
+`BranchKv::message_for`, so the branch's history names what was written.
+
 A write is a commit, so a branch keeps what is written seldom: settings, a
 cursor, a lease, the state of a scheduled job. Every write is a request or
 two and a commit, a forge limits how often a token may ask, and a branch

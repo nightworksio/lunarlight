@@ -424,6 +424,51 @@ async fn each_commit_is_made_with_the_message_given() {
     assert_eq!(model.messages(), ["Write the stored values"]);
 }
 
+#[tokio::test]
+async fn each_key_s_commit_is_made_with_the_message_the_caller_gives_it() {
+    for forge in FORGES {
+        let repository = repository(forge, 100);
+        let model = Model::new(&repository);
+        let kv = store(&model, repository)
+            .message_for(|key| match key {
+                [silent] if silent == "silent" => " \n".to_owned(),
+                key => format!("state: {}", key.join("/")),
+            })
+            .message("Fill the store")
+            .unwrap();
+        let key = vec!["jobs".to_owned(), "Nightly".to_owned()];
+        let made = kv.set_if(&key, b"1".to_vec(), None).await.unwrap();
+        assert!(kv.delete_if(&key, made.unwrap()).await.unwrap());
+        // A commit of many values has no one key.
+        let pairs = vec![Pair {
+            key: at("a"),
+            value: b"1".to_vec(),
+        }];
+        kv.import(pairs).await.unwrap();
+        assert_eq!(
+            model.messages(),
+            [
+                "state: jobs/Nightly",
+                "state: jobs/Nightly",
+                "Fill the store"
+            ],
+            "{forge:?}"
+        );
+        let asked = model.asked().len();
+        let stamp = Versionstamp("s".to_owned());
+        for refused in [
+            kv.set_if(&at("silent"), b"1".to_vec(), None)
+                .await
+                .unwrap_err(),
+            kv.delete_if(&at("silent"), stamp).await.unwrap_err(),
+        ] {
+            assert_eq!(refused.failed(), FailedKind::Refused);
+            assert!(refused.reason().contains("message is empty"));
+        }
+        assert_eq!(model.asked().len(), asked, "{forge:?}");
+    }
+}
+
 #[test]
 fn a_store_is_named_as_the_forge_takes_names() {
     let repository = repository(Forge::GitHub, 100);
