@@ -252,6 +252,32 @@ fn a_token_is_asked_of_https_alone_or_of_this_machine() {
 }
 
 #[test]
+fn an_address_refused_says_what_is_wrong_with_it() {
+    for (url, fault) in [
+        ("http://token.example/idtoken", Fault::Plain),
+        ("https://user:pass@token.example/", Fault::Login),
+        ("https://token.example/idtoken#part", Fault::Fragment),
+        ("ftp://token.example/", Fault::Scheme),
+    ] {
+        let named = github(&[(GITHUB_REQUEST_URL, url)]);
+        let error = id_token(&named, &Ask::new()).unwrap_err();
+        assert_eq!(
+            (error.reason(), error.fault()),
+            (IdTokenKind::Address, Some(fault)),
+            "{url}"
+        );
+        assert_eq!(error.ci(), Some(Ci::GithubActions));
+        assert_eq!(
+            error.to_string(),
+            format!("GitHub Actions names an address for ID tokens that is refused: {fault}")
+        );
+        let url = Secret::new(url.to_owned());
+        let held = Asking::github(&url, Secret::new("t".to_owned()), &Ask::new());
+        assert_eq!(held.unwrap_err(), error);
+    }
+}
+
+#[test]
 fn github_s_answer_is_read_under_value() {
     let token = jwt(r#"{"aud":"aud","sub":"repo:acme/app"}"#);
     let asking = asked(&github(&[]), &Ask::new().audience("aud"));
@@ -609,6 +635,7 @@ fn every_kind_has_its_name_and_says_what_to_do() {
         assert_eq!(error.ci(), ci);
         assert_eq!(error.status(), None);
         assert_eq!(error.said(), None);
+        assert_eq!(error.fault(), None);
         assert!(std::error::Error::source(&error).is_none());
         let said = error.to_string();
         assert_ne!(said, "");

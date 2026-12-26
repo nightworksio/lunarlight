@@ -55,7 +55,9 @@ impl Explain for IdTokenError {
             IdTokenKind::Unnamed | IdTokenKind::NotSet | IdTokenKind::NotGranted => {
                 "Give the job its ID token as its CI's documentation says, and name what the CI leaves to the job."
             }
-            IdTokenKind::Address => "Run the job where the CI's address for ID tokens is https.",
+            IdTokenKind::Address => {
+                "Run the job where the CI's address for ID tokens is https, with no login in it."
+            }
             IdTokenKind::Audience => {
                 "Ask for the audience the token is made for, or have the CI make it for the one asked."
             }

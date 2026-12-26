@@ -21,6 +21,7 @@
 use std::fmt;
 
 use lunarlight_crypto::jws::Compact;
+use lunarlight_http::base::Fault;
 use lunarlight_http::percent::{self, Kept};
 use lunarlight_http::{
     Base, CallError, Credential, Flow, HttpError, MediaReading, Method, Plain, Request, Response,
@@ -171,7 +172,8 @@ pub enum Found {
 /// variable that holds it is not set; [`IdTokenKind::NotGranted`] where the
 /// variables a request is made of are not, as for a job not granted the
 /// token; [`IdTokenKind::Address`] where the URL to ask is not `https`, or
-/// plain `http` to this machine; [`IdTokenKind::BadToken`] where the token
+/// plain `http` to this machine, or has another fault, which
+/// [`IdTokenError::fault`] says; [`IdTokenKind::BadToken`] where the token
 /// a request is made with holds a character its header cannot carry as it
 /// is written; and, for a token held, as [`Asking::read`] checks one.
 pub fn id_token(variables: &Variables<'_>, ask: &Ask) -> Result<Found, IdTokenError> {
@@ -302,7 +304,7 @@ impl From<Url> for SecretText {
 /// the secret it was read from.
 fn endpoint(url: &Secret<String>, ci: Ci) -> Result<Url, IdTokenError> {
     let base = Base::endpoint(url.expose(), Plain::Loopback)
-        .map_err(|_| IdTokenError::new(IdTokenKind::Address, Some(ci)))?;
+        .map_err(|refused| IdTokenError::address(refused.reason(), ci))?;
     let written = base.as_str().to_owned();
     Ok(Url {
         query: written.contains('?'),
@@ -359,7 +361,8 @@ impl Asking {
     ///
     /// [`IdTokenKind::Address`] where the URL is not `https`, or plain
     /// `http` to this machine: the request token would go in clear to any
-    /// host. [`IdTokenKind::BadToken`] where the request token holds a
+    /// host; or where it has another fault, which [`IdTokenError::fault`]
+    /// says. [`IdTokenKind::BadToken`] where the request token holds a
     /// character its header cannot carry as it is written.
     pub fn github(
         url: &Secret<String>,
@@ -484,7 +487,9 @@ pub enum IdTokenKind {
     /// printable ASCII or a space, or a space at an end, so its header
     /// cannot carry it as it is written.
     BadToken,
-    /// The URL to ask is not `https`, or plain `http` to this machine.
+    /// The URL to ask is refused: it is not `https`, nor plain `http` to
+    /// this machine, or it has a login or another fault, which
+    /// [`IdTokenError::fault`] says.
     Address,
     /// The CI answered with a status that is no success.
     Refused,
@@ -524,14 +529,16 @@ impl IdTokenKind {
     }
 }
 
-/// Why the run's ID token was not had: the [`IdTokenKind`], the CI, and
-/// for a refusal the status and what the CI said, withheld.
+/// Why the run's ID token was not had: the [`IdTokenKind`], the CI, what is
+/// wrong with the URL to ask, and for a refusal the status and what the CI
+/// said, withheld.
 ///
 /// It quotes no token, no request token and no URL.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct IdTokenError {
     kind: IdTokenKind,
     ci: Option<Ci>,
+    fault: Option<Fault>,
     answered: ServiceAnswer,
 }
 
@@ -540,7 +547,16 @@ impl IdTokenError {
         Self {
             kind,
             ci,
+            fault: None,
             answered: ServiceAnswer::NONE,
+        }
+    }
+
+    /// The URL `ci` is asked at is refused for `fault`.
+    fn address(fault: Fault, ci: Ci) -> Self {
+        Self {
+            fault: Some(fault),
+            ..Self::new(IdTokenKind::Address, Some(ci))
         }
     }
 
@@ -573,6 +589,14 @@ impl IdTokenError {
     #[must_use]
     pub const fn ci(&self) -> Option<Ci> {
         self.ci
+    }
+
+    /// What is wrong with the URL to ask, where the reason is
+    /// [`IdTokenKind::Address`], so a login in it is told from plain HTTP.
+    /// The URL itself is in no error, as what it holds may be a credential.
+    #[must_use]
+    pub const fn fault(&self) -> Option<Fault> {
+        self.fault
     }
 }
 
@@ -627,10 +651,13 @@ impl fmt::Display for IdTokenError {
                 "{}, so no ID token is asked of {ci}",
                 Credential::REFUSED
             ),
-            IdTokenKind::Address => write!(
-                f,
-                "{ci} names an address for ID tokens that is not https, nor plain http to this machine"
-            ),
+            IdTokenKind::Address => {
+                write!(f, "{ci} names an address for ID tokens that is refused")?;
+                match self.fault {
+                    Some(fault) => write!(f, ": {fault}"),
+                    None => Ok(()),
+                }
+            }
             IdTokenKind::Refused => {
                 write!(f, "{ci} refused the request for an ID token")?;
                 if let Some(status) = self.status() {

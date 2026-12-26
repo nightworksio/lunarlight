@@ -65,7 +65,8 @@
 //!   whatever the variables say. An error is `no_ci`, `unsupported`,
 //!   `unnamed`, `not_set`, `not_granted`, `bad_token`, `address`,
 //!   `refused`, `too_long`, `unanswered`, `unreadable` or `audience`;
-//!   `too_long` names `most_bytes` beside it, the limit that held.
+//!   `too_long` names `most_bytes` beside it, the limit that held, and
+//!   `address` the `fault` `http` names in the URL to ask.
 //! - `uses/…`: `input` is `{ "text" }`, a `uses:`. `expect` is `{ "ok": {
 //!   "form", "pinned", "owner", "repository", "path", "reference",
 //!   "image", "digest" } }`, `form` `action`, `local` or `docker` and each
@@ -107,10 +108,8 @@
 //!   the caller takes a signed address that is `https` alone. An error is `address`,
 //!   `refused`, `too_long`, `unanswered`, `unsaid` or `not_kept`, `too_long`
 //!   with `most_bytes` as in `id-token/…`, and one about a field of the
-//!   answer with its name as `field`.
-//!
-//! An `address` error of either kind has the `fault` `http` names in the
-//! address.
+//!   answer with its name as `field`. An `address` error of either kind
+//!   has its `fault`, as in `id-token/…`.
 //!
 //! The variables of a job hold no credential: every token here is
 //! invented, and so is every JWT, whose signature signs nothing.
@@ -125,6 +124,7 @@ mod runner {
         Annotation, Ask, Asking, Found, IdTokenError, Inline, Job, Level, LogLine, PullRequest,
         Summary, Variables, continuing, inert, inert_json, inert_json_within, masks, output,
     };
+    use lunarlight_http::base::Fault;
     use lunarlight_http::{Headers, Request, Response};
     use lunarlight_secret::Secret;
     use lunarlight_testkit::vectors::{Vector, error_on_line};
@@ -285,12 +285,16 @@ mod runner {
         })
     }
 
-    /// An error as a vector expects it: its kind, and the most bytes read
-    /// of an answer too long, where it names them.
-    fn failed(kind: &str, most: Option<usize>) -> Value {
+    /// An error as a vector expects it: its kind, the most bytes read of an
+    /// answer too long, and what is wrong with an address, where it names
+    /// them.
+    fn failed(kind: &str, most: Option<usize>, fault: Option<Fault>) -> Value {
         let mut failed = json!({ "error": kind });
         if let Some(most) = most {
             failed["most_bytes"] = json!(most);
+        }
+        if let Some(fault) = fault {
+            failed["fault"] = json!(fault.kind());
         }
         failed
     }
@@ -329,7 +333,7 @@ mod runner {
     }
 
     fn id_token(input: &Value) -> Result<Value, Value> {
-        let refused = |error: IdTokenError| failed(error.kind(), error.most());
+        let refused = |error: IdTokenError| failed(error.kind(), error.most(), error.fault());
         let mut ask = Ask::new();
         let asked = &input["ask"];
         if let Some(audience) = asked["audience"].as_str() {
@@ -497,15 +501,11 @@ mod runner {
     }
 
     /// An error of the results service as a vector expects it: as
-    /// [`failed`] writes one, with the field it is about and what is wrong
-    /// with an address, where it names them.
+    /// [`failed`] writes one, with the field it is about, where it names it.
     fn results_failed(error: &ResultsError) -> Value {
-        let mut failed = failed(error.kind(), error.most());
+        let mut failed = failed(error.kind(), error.most(), error.fault());
         if let Some(field) = error.field() {
             failed["field"] = json!(field);
-        }
-        if let Some(fault) = error.fault() {
-            failed["fault"] = json!(fault.kind());
         }
         failed
     }
