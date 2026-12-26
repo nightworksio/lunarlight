@@ -274,6 +274,9 @@ pub use lunarlight_signature as signature;
 #[cfg(feature = "slack")]
 pub use lunarlight_slack as slack;
 
+#[cfg(feature = "spa")]
+pub use lunarlight_spa as spa;
+
 #[cfg(feature = "statement")]
 pub use lunarlight_statement as statement;
 

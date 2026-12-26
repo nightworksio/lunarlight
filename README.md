@@ -52,6 +52,7 @@ WebAssembly, C, Python and Go, held to one answer by shared test vectors.
 | Text | `locale` · `messageformat` · `markdown` · `prose` · `lines` · `merge` · `glob` · `named` · `unicode` | [text](.docs/components/text.md) |
 | Money | `statement` · `ident` | [money](.docs/components/money.md) |
 | The web | `feed` · `crawl` · `jsonld` · `hls` · `activitypub` · `browser` | [web](.docs/components/web.md) |
+| Apps in the browser | `spa` | [apps](.docs/components/apps.md) |
 | Services | `oauth` · `aws` · `llm` · `mail` · `chat` · `gateway` · `mcp` · `forge` · `registry` · `oci` · `translate` | [services](.docs/components/services.md) |
 | State | `store` · `cache` · `files`, with a backend per database | [storage](.docs/components/storage.md) |
 | Code | `facts` · `directive` · `codeowners` · `ci` · `version` · `check` | [code](.docs/components/code.md) |

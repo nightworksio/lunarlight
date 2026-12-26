@@ -252,7 +252,7 @@ L2 engines   .0 slack · redact · webhook · statement · messageformat · fact
                 markdown · aws · feed · signature · oauth · codeowners · hls · ci
                 oci · mail · forge · config · llm · token · webpush · ical
                 webauthn · session · registry · crawl · jsonld · translate
-                mcp · browser · prose
+                mcp · browser · prose · spa
              .1 gateway · activitypub · aws-lambda · llm-workers · llm-spin
              .2 chat
 L3 edges     .0 egress · pace · store · files · open
@@ -428,13 +428,14 @@ Each layer's components are described in a file of their own:
   forge](.docs/spec/l2-forge.md) and [to
   chats](.docs/spec/l2-chat.md), [those that read the
   web](.docs/spec/l2-web.md), [those that read what people
-  write](.docs/spec/l2-text.md), and [those of
-  sign-in](.docs/spec/l2-signin.md): `slack`, `redact`, `webhook`,
+  write](.docs/spec/l2-text.md), [those of
+  sign-in](.docs/spec/l2-signin.md), and [those of an app in the
+  browser](.docs/spec/l2-app.md): `slack`, `redact`, `webhook`,
   `statement`, `messageformat`, `facts`, `markdown`, `aws`, `aws-lambda`,
   `feed`, `signature`, `oauth`, `codeowners`, `hls`, `ci`, `oci`, `mail`,
   `gateway`, `forge`, `config`, `llm`, `llm-workers`, `llm-spin`, `token`,
   `webpush`, `ical`, `webauthn`, `session`, `registry`, `crawl`, `jsonld`,
-  `translate`, `mcp`, `browser`, `prose`, `activitypub` and `chat`.
+  `translate`, `mcp`, `browser`, `prose`, `spa`, `activitypub` and `chat`.
 - [L3 edges](.docs/spec/l3.md), [those that keep
   data](.docs/spec/l3-storage.md), [those that carry an application's
   work](.docs/spec/l3-work.md), and [sign-in](.docs/spec/l3-signin.md): `egress`, `native`, `trace-grpc`, `open`, `pace`, `store`, `cache`,

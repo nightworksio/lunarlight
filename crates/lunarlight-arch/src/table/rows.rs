@@ -371,6 +371,10 @@ pub(super) const ROWS: &[Component] = &[
     // each address as `url` reads one, and a run carried over `socket`'s
     // WebSocket by `clock`'s time.
     core("lunarlight-browser", Layer::Engines),
+    // A built single-page app served from memory: its page read by `xml`'s
+    // HTML reader, its policy, its ranges and its conditions `http`'s, and
+    // its tags `crypto`'s SHA-256.
+    core("lunarlight-spa", Layer::Engines),
     // ActivityPub's documents, inbox checks and deliveries, over
     // `signature`'s `cavage`, a rank below it.
     at(1, core("lunarlight-activitypub", Layer::Engines)),

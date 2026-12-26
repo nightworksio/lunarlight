@@ -108,6 +108,8 @@ the areas.
   the web read within bounds.
 - [`browser`](components/web.md#browser): a browser driven over its
   WebSocket, and screenshots of a page's marked elements.
+- [`spa`](components/apps.md#spa): a built single-page app, served from
+  memory.
 - [`oauth`](components/services.md#oauth), [`aws`](components/services.md#aws),
   [`llm`](components/services.md#llm), [`mail`](components/services.md#mail),
   [`gateway`](components/services.md#gateway),
@@ -215,6 +217,7 @@ links each layer's page:
 | [l2-forge.md](spec/l2-forge.md) | L2, the engine that speaks to a forge |
 | [l2-chat.md](spec/l2-chat.md) | L2, the engines that speak to chats |
 | [l2-signin.md](spec/l2-signin.md) | L2, the engines of sign-in |
+| [l2-app.md](spec/l2-app.md) | L2, the engines of an app in the browser |
 | [l3.md](spec/l3.md) | L3, the edges |
 | [l3-storage.md](spec/l3-storage.md) | L3, the edges that keep data |
 | [l3-work.md](spec/l3-work.md) | L3, the edges that carry an application's work |

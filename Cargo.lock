@@ -1788,6 +1788,7 @@ dependencies = [
  "lunarlight-signin-mailer",
  "lunarlight-slack",
  "lunarlight-socket",
+ "lunarlight-spa",
  "lunarlight-sql",
  "lunarlight-sse",
  "lunarlight-statement",
@@ -3651,6 +3652,21 @@ dependencies = [
  "serde",
  "serde_json",
  "zeroize",
+]
+
+[[package]]
+name = "lunarlight-spa"
+version = "0.0.0"
+dependencies = [
+ "lunarlight-crypto",
+ "lunarlight-encoding",
+ "lunarlight-gzip",
+ "lunarlight-http",
+ "lunarlight-problem",
+ "lunarlight-testkit",
+ "lunarlight-xml",
+ "serde",
+ "serde_json",
 ]
 
 [[package]]

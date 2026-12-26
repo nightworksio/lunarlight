@@ -125,6 +125,7 @@ engines = [
   "session",
   "signature",
   "slack",
+  "spa",
   "statement",
   "token",
   "translate",
@@ -341,6 +342,7 @@ problem = [
   "lunarlight-session?/problem",
   "lunarlight-settings?/problem",
   "lunarlight-socket?/problem",
+  "lunarlight-spa?/problem",
   "lunarlight-sse?/problem",
   "lunarlight-statement?/problem",
   "lunarlight-store?/problem",
@@ -369,6 +371,7 @@ session = ["dep:lunarlight-session"]
 settings = ["dep:lunarlight-settings"]
 shown = ["dep:lunarlight-shown"]
 slack = ["dep:lunarlight-slack"]
+spa = ["dep:lunarlight-spa"]
 signature = ["dep:lunarlight-signature"]
 socket = ["dep:lunarlight-socket"]
 sse = ["dep:lunarlight-sse"]
@@ -496,6 +499,7 @@ lunarlight-settings = { workspace = true, optional = true }
 lunarlight-shown = { workspace = true, optional = true }
 lunarlight-signature = { workspace = true, optional = true }
 lunarlight-slack = { workspace = true, optional = true }
+lunarlight-spa = { workspace = true, optional = true }
 lunarlight-socket = { workspace = true, optional = true }
 lunarlight-sse = { workspace = true, optional = true }
 lunarlight-statement = { workspace = true, optional = true }

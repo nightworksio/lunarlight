@@ -135,6 +135,7 @@ lunarlight-signin = { path = "crates/lunarlight-signin", default-features = fals
 lunarlight-signin-mailer = { path = "crates/lunarlight-signin-mailer" }
 lunarlight-slack = { path = "crates/lunarlight-slack" }
 lunarlight-socket = { path = "crates/lunarlight-socket" }
+lunarlight-spa = { path = "crates/lunarlight-spa" }
 lunarlight-sql = { path = "crates/lunarlight-sql" }
 lunarlight-sse = { path = "crates/lunarlight-sse" }
 lunarlight-statement = { path = "crates/lunarlight-statement" }
