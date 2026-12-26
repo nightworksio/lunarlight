@@ -1,0 +1,147 @@
+{
+  "CLOSE": 1000,
+  "DESTROYED": "browsingContext.contextDestroyed",
+  "LEAST_SCALE": 25,
+  "LIMITS": {
+    "bytes": 67108864,
+    "depth": 64
+  },
+  "MARKER": "data-shot",
+  "MOST_COORDINATE": 16777216,
+  "MOST_ELEMENTS": 64,
+  "MOST_MARKER": 64,
+  "MOST_NAME": 64,
+  "MOST_PAGES": 256,
+  "MOST_REACHED": 8,
+  "MOST_SCALE": 800,
+  "MOST_SIDE": 16384,
+  "MOST_URL": 2048,
+  "PROTOCOLS": [
+    "cdp",
+    "bidi"
+  ],
+  "REASONS": [
+    [
+      "unreadable",
+      "the frame is not JSON"
+    ],
+    [
+      "too_large",
+      "the frame is longer than the run reads"
+    ],
+    [
+      "too_deep",
+      "the frame nests deeper than the run reads"
+    ],
+    [
+      "repeated",
+      "the frame names a member twice"
+    ],
+    [
+      "malformed",
+      "the frame is not written as the protocol writes one"
+    ],
+    [
+      "no_pages",
+      "the plan names no page"
+    ],
+    [
+      "too_many_pages",
+      "the plan names more pages than a run takes"
+    ],
+    [
+      "bad_url",
+      "the page's address is no http or https URL a run takes"
+    ],
+    [
+      "bad_marker",
+      "the marker is no attribute name a run takes"
+    ],
+    [
+      "bad_viewport",
+      "the viewport has a side a run does not take"
+    ],
+    [
+      "bad_scale",
+      "the device scale is outside what a run takes"
+    ],
+    [
+      "timed_out",
+      "the page was not shot within its time"
+    ],
+    [
+      "navigation",
+      "the browser could not go to the page"
+    ],
+    [
+      "crashed",
+      "the page's tab crashed or was closed"
+    ],
+    [
+      "refused",
+      "the browser answered a command with an error"
+    ],
+    [
+      "bad_measure",
+      "the page did not answer the measuring script as it writes"
+    ],
+    [
+      "bad_name",
+      "a marked element's name is not one a run takes"
+    ],
+    [
+      "duplicate_name",
+      "two marked elements have the same name"
+    ],
+    [
+      "too_many",
+      "the page marks more elements than a run shoots"
+    ],
+    [
+      "bad_rect",
+      "a rectangle is further out than any page reaches"
+    ],
+    [
+      "bad_image",
+      "the browser's capture is not a PNG in base64"
+    ],
+    [
+      "closed",
+      "the connection to the browser ended"
+    ]
+  ],
+  "SCALE": 100,
+  "SCRIPT": "function(marker,most){var root=document.documentElement,body=document.body,width=Math.max(root.scrollWidth,root.clientWidth,body?body.scrollWidth:0),height=Math.max(root.scrollHeight,root.clientHeight,body?body.scrollHeight:0),found=document.querySelectorAll('['+marker+']'),elements=[];for(var at=0;at<found.length&&at<=most;at++){var box=found[at].getBoundingClientRect(),left=Math.floor(box.left+window.scrollX),top=Math.floor(box.top+window.scrollY);elements.push([String(found[at].getAttribute(marker)),left,top,Math.ceil(box.right+window.scrollX)-left,Math.ceil(box.bottom+window.scrollY)-top]);}return JSON.stringify({width:width,height:height,elements:elements});}",
+  "SIGNATURE": [
+    137,
+    80,
+    78,
+    71,
+    13,
+    10,
+    26,
+    10
+  ],
+  "SKIPPED": [
+    "zero_size",
+    "off_page"
+  ],
+  "VIEWPORT": [
+    1280,
+    800
+  ],
+  "WAITS": [
+    [
+      "loaded",
+      "load",
+      "complete"
+    ],
+    [
+      "parsed",
+      "DOMContentLoaded",
+      "interactive"
+    ]
+  ],
+  "WITHIN": 30000,
+  "WORLD": "lunarlight"
+}
