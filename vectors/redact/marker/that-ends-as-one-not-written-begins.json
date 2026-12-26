@@ -1,0 +1,24 @@
+{
+  "component": "redact",
+  "case": "marker/that-ends-as-one-not-written-begins",
+  "input": {
+    "rules": {
+      "known": [
+        {
+          "name": "DB",
+          "value": "hunter2"
+        }
+      ],
+      "marker": "x["
+    },
+    "text": "hunter2 x"
+  },
+  "expect": {
+    "ok": {
+      "text": "x[ x",
+      "report": {
+        "known:DB": 1
+      }
+    }
+  }
+}

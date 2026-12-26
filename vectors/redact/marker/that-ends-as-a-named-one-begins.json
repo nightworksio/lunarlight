@@ -1,0 +1,20 @@
+{
+  "component": "redact",
+  "case": "marker/that-ends-as-a-named-one-begins",
+  "input": {
+    "rules": {
+      "named_known": true,
+      "known": [
+        {
+          "name": "DB",
+          "value": "hunter2"
+        }
+      ],
+      "marker": "x["
+    },
+    "text": "x"
+  },
+  "expect": {
+    "error": "marker"
+  }
+}

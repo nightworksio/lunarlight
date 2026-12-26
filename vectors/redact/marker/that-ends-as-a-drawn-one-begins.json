@@ -1,0 +1,14 @@
+{
+  "component": "redact",
+  "case": "marker/that-ends-as-a-drawn-one-begins",
+  "input": {
+    "rules": {
+      "marker_key": "kkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkk",
+      "marker": "x[REDACTED:~"
+    },
+    "text": "x"
+  },
+  "expect": {
+    "error": "marker"
+  }
+}
