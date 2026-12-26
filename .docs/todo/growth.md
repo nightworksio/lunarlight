@@ -1,7 +1,7 @@
 # TODO: what the kit and the framework grow
 
-Work packages P9.130 to P9.156, P9.163 and P9.164: what a self-hosted
-application, its clients and its plugins need of the kit. [TODO.md](../../TODO.md) holds
+Work packages P9.130 to P9.156, P9.163 to P9.169 and P9.180: what a
+self-hosted application, its clients and its plugins need of the kit. [TODO.md](../../TODO.md) holds
 the order, the rules and every other package. Each box lands whole, with
 its vectors, its twins and its docs, as a pull request of its own or a
 stack of them.
@@ -176,3 +176,13 @@ stack of them.
       characters is cut by. Every test Unicode publishes of the rules is
       run, `vectors/unicode/graphemes/` holds the answers for any
       language, and a fuzz target holds the ends of any text.
+- [ ] **P9.180 `files`: the files below a directory, walked.** (agent:
+      `lunarlight-extractor`, L) `Files::walk` names every file below a
+      directory by pages, in the order of the bytes of the paths, within
+      bounds on depth and on files, after a cursor bound to the root and
+      the directory it was made for. A branch's walk is pinned to one
+      commit, and its handle keeps the last tree it listed.
+      `files-std`, `files-s3`, `files-r2`, `files-forge` and `moth-tokio`
+      walk, `files_conformance` holds them to it, and
+      `vectors/files/walk/` and `aws`'s listing vectors hold the cursor
+      and S3's answers.
