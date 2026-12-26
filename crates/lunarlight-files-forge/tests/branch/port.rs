@@ -6,7 +6,7 @@ use lunarlight_files::{Entry, EntryKind, Files as _, FilesErrorKind, Kept, Place
 use lunarlight_files_forge::{BranchFiles, MOST_TRIES};
 use lunarlight_forge::Forge;
 
-use super::stand::{BRANCH, Stand};
+use super::stand::{BRANCH, Stand, several_of};
 use super::{FORGES, below, driven, files};
 
 /// The request that writes one file on `forge`, by its method and path.
@@ -23,15 +23,6 @@ fn removal_of(forge: Forge) -> &'static str {
     match forge {
         Forge::GitLab => "POST /repository/commits",
         Forge::GitHub | Forge::Forgejo => "DELETE /contents/",
-    }
-}
-
-/// The request that lands a commit of several files on `forge`.
-fn several_of(forge: Forge) -> &'static str {
-    match forge {
-        Forge::GitHub => "PATCH /git/refs/",
-        Forge::GitLab => "POST /repository/commits",
-        Forge::Forgejo => "POST /contents",
     }
 }
 
@@ -506,7 +497,7 @@ fn every_call_that_writes_gives_up_after_as_many_conflicts() {
         // they answer was asked before.
         let conflicts = |needle: &str| {
             for _ in 0..MOST_TRIES {
-                stand.answering(needle, 409, "{\"message\":\"the branch moved on\"}");
+                stand.conflicting(needle);
             }
             stand.count(needle)
         };

@@ -5,18 +5,8 @@ use lunarlight_files::{Files as _, FilesErrorKind, Kept};
 use lunarlight_files_forge::{BranchFiles, Error, Expect, MOST_TRIES};
 use lunarlight_forge::{Forge, Revision};
 
-use super::stand::{BRANCH, Stand};
+use super::stand::{BRANCH, COMPARING_MOVE, Stand, several_of};
 use super::{FORGES, below, driven, files};
-
-/// The request that writes several files on `forge`, by its method and
-/// path: on GitHub the last rung, which moves the branch.
-fn commit_of(forge: Forge) -> &'static str {
-    match forge {
-        Forge::GitHub => "PATCH /git/refs/heads/state",
-        Forge::GitLab => "POST /repository/commits",
-        Forge::Forgejo => "POST /contents",
-    }
-}
 
 fn revision(stand: &Stand, path: &str) -> Revision {
     Revision::new(stand.revision(path).unwrap())
@@ -135,7 +125,7 @@ fn a_conflict_names_every_file_that_broke_its_expectation_and_nothing_is_written
         assert_eq!(refused.paths(), broken, "{forge:?}");
         assert_eq!(refused.kind(), "conflict");
         assert_eq!(stand.head(), head, "{forge:?}");
-        assert_eq!(stand.count(commit_of(forge)), 0, "{forge:?}");
+        assert_eq!(stand.count(several_of(forge)), 0, "{forge:?}");
         assert_eq!(stand.strays(), Vec::<String>::new(), "{forge:?}");
     }
 }
@@ -191,6 +181,23 @@ fn a_file_another_changed_under_a_stage_is_a_conflict_and_not_written_over() {
 }
 
 #[test]
+fn a_stage_lands_through_the_rest_api_where_graphql_refuses_the_token() {
+    let stand = Stand::new(Forge::GitHub);
+    let files = files(&stand);
+    stand.answering("POST /graphql", 403, r#"{"message":"no"}"#);
+    let landed = files
+        .stage()
+        .put(&below("a"), b"1".to_vec(), Expect::Absent)
+        .put(&below("b"), b"2".to_vec(), Expect::Absent)
+        .commit();
+    assert_eq!(driven(landed).unwrap().commit(), stand.head());
+    assert_eq!(stand.file("b"), Some(b"2".to_vec()));
+    assert_eq!(stand.count(COMPARING_MOVE), 0);
+    assert_eq!(stand.count("PATCH /git/refs/heads/state"), 1);
+    assert_eq!(stand.strays(), Vec::<String>::new());
+}
+
+#[test]
 fn a_stage_no_commit_is_made_of_is_refused_as_the_port_refuses() {
     for forge in FORGES {
         let stand = Stand::new(forge);
@@ -239,25 +246,17 @@ fn a_stage_refused_as_a_conflict_by_the_forge_is_tried_so_many_times() {
                 .put(&below("b"), b"2".to_vec(), Expect::Absent)
         };
         for _ in 0..MOST_TRIES {
-            stand.answering(
-                commit_of(forge),
-                409,
-                "{\"message\":\"the branch moved on\"}",
-            );
+            stand.conflicting(several_of(forge));
         }
         let refused = driven(stage().commit()).unwrap_err();
         assert_eq!(refused.kind(), "refused", "{forge:?}");
-        assert_eq!(stand.count(commit_of(forge)), MOST_TRIES, "{forge:?}");
+        assert_eq!(stand.count(several_of(forge)), MOST_TRIES, "{forge:?}");
         assert_eq!(stand.file("a"), None);
         for _ in 0..MOST_TRIES - 1 {
-            stand.answering(
-                commit_of(forge),
-                409,
-                "{\"message\":\"the branch moved on\"}",
-            );
+            stand.conflicting(several_of(forge));
         }
         driven(stage().commit()).unwrap();
-        assert_eq!(stand.count(commit_of(forge)), 2 * MOST_TRIES, "{forge:?}");
+        assert_eq!(stand.count(several_of(forge)), 2 * MOST_TRIES, "{forge:?}");
         assert_eq!(stand.file("b"), Some(b"2".to_vec()), "{forge:?}");
         // What the port writes is unchanged by a stage beside it.
         driven(files.write(&below("a"), b"3".to_vec(), Kept::PRIVATE)).unwrap();
