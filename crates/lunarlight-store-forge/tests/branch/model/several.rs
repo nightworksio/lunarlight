@@ -12,6 +12,9 @@ use serde_json::{Value, json};
 
 use super::{File, Held, State, answer, blob};
 
+/// The node id GitHub's GraphQL API names the repository by.
+const NODE: &str = "R_1";
+
 impl State {
     /// GitHub's or GitLab's answer to a query of its GraphQL API, as much
     /// of it as the store asks: GitHub's blobs, each by an expression under
@@ -26,6 +29,9 @@ impl State {
         let query = body.get("query")?.as_str()?;
         let variables = body.get("variables")?;
         if let Some(input) = variables.get("input") {
+            if query.contains("updateRefs(input: $input) { clientMutationId }") {
+                return self.moved(input);
+            }
             return self.graphed(query, input);
         }
         if forge == Forge::GitHub && query.contains("ref(qualifiedName: $ref)") {
@@ -97,7 +103,8 @@ impl State {
     }
 
     /// GitHub's answer to a query of the branch's head, as late as it
-    /// answers the branch, and of each file asked for at it.
+    /// answers the branch, and of each file asked for at it, beside the
+    /// repository's node id where it is asked for.
     fn graphed_head(&self, query: &str, variables: &Value) -> Option<Response> {
         let text = |name: &str| variables.get(name).and_then(Value::as_str);
         if text("ref") != Some("refs/heads/state") {
@@ -123,7 +130,11 @@ impl State {
             Held::Branch => json!({ "target": target }),
             Held::Elsewhere | Held::Empty => Value::Null,
         };
-        let data = json!({ "repository": { "ref": head } });
+        let mut repository = json!({ "ref": head });
+        if query.contains("{ id ref(") {
+            repository["id"] = NODE.into();
+        }
+        let data = json!({ "repository": repository });
         Some(answer(200, &json!({ "data": data })))
     }
 
@@ -160,6 +171,40 @@ impl State {
         let commit = self.commit_files(changes);
         let written = json!({"createCommitOnBranch": {"commit": {"oid": commit}}});
         Some(answer(200, &json!({ "data": written })))
+    }
+
+    /// GitHub's answer to the mutation that moves the branch from the commit
+    /// it is expected at alone to one its Git data API made on it.
+    fn moved(&mut self, input: &Value) -> Option<Response> {
+        let [update] = input.get("refUpdates")?.as_array()?.as_slice() else {
+            return None;
+        };
+        if input.get("repositoryId")? != NODE
+            || update.get("name")? != "refs/heads/state"
+            || update.get("force")? != &Value::Bool(false)
+        {
+            return None;
+        }
+        let before = self.commit_of(update.get("beforeOid")?.as_str()?);
+        let sha = update.get("afterOid")?.as_str()?;
+        if before != self.head() || !self.moved_to(sha)? {
+            let error = json!({"type": "UNPROCESSABLE", "path": ["updateRefs"], "message": "the branch moved on"});
+            return Some(answer(
+                200,
+                &json!({"data": {"updateRefs": null}, "errors": [error]}),
+            ));
+        }
+        let moved = json!({"updateRefs": {"clientMutationId": null}});
+        Some(answer(200, &json!({ "data": moved })))
+    }
+
+    /// The commit of the branch `sha` is: one GitHub's Git data API made is
+    /// the branch's by a sha of its own.
+    fn commit_of(&self, sha: &str) -> String {
+        self.landed
+            .get(sha)
+            .cloned()
+            .unwrap_or_else(|| sha.to_owned())
     }
 
     /// GitHub's answer to a read of the commit `sha` for its tree.
@@ -232,25 +277,12 @@ impl State {
                     return None;
                 }
                 let sha = body.get("sha")?.as_str()?.to_owned();
-                let (tree, parent, message) = self.pending.remove(&sha)?;
-                if self.busy > 0 {
-                    self.busy -= 1;
-                    return Some(answer(422, &json!({"message": "the branch moved on"})));
-                }
-                // The commit it made there before is the branch's by its sha.
-                let parent = parent.map(|sha| self.landed.get(&sha).cloned().unwrap_or(sha));
-                if parent != Some(self.head()) {
+                if !self.moved_to(&sha)? {
                     return Some(answer(
                         422,
                         &json!({"message": "Update is not a fast forward"}),
                     ));
                 }
-                let changes = self.trees.remove(&tree)?;
-                self.messages.push(message);
-                let commit = self.commit_files(changes);
-                let files = self.history.get(&commit)?.clone();
-                self.history.insert(sha.clone(), files);
-                self.landed.insert(sha.clone(), commit);
                 Some(answer(
                     200,
                     &json!({"ref": "refs/heads/state", "object": {"sha": sha}}),
@@ -268,12 +300,7 @@ impl State {
                 if self.branch == Held::Branch || std::mem::take(&mut self.taken) {
                     return Some(answer(422, &json!({"message": "Reference already exists"})));
                 }
-                let changes = self.trees.remove(&tree)?;
-                self.messages.push(message);
-                let commit = self.commit_files(changes);
-                let files = self.history.get(&commit)?.clone();
-                self.history.insert(sha.clone(), files);
-                self.landed.insert(sha.clone(), commit);
+                self.lands(&sha, &tree, message)?;
                 Some(answer(
                     201,
                     &json!({"ref": "refs/heads/state", "object": {"sha": sha}}),
@@ -281,6 +308,33 @@ impl State {
             }
             _ => None,
         }
+    }
+
+    /// Whether the branch is moved on to the commit `sha` GitHub's Git data
+    /// API made: not where it is busy with another's, or is not at that
+    /// commit's parent.
+    fn moved_to(&mut self, sha: &str) -> Option<bool> {
+        let (tree, parent, message) = self.pending.remove(sha)?;
+        if self.busy > 0 {
+            self.busy -= 1;
+            return Some(false);
+        }
+        if parent.map(|parent| self.commit_of(&parent)) != Some(self.head()) {
+            return Some(false);
+        }
+        self.lands(sha, &tree, message)?;
+        Some(true)
+    }
+
+    /// Makes the commit `sha` of the tree `tree` the branch's.
+    fn lands(&mut self, sha: &str, tree: &str, message: String) -> Option<()> {
+        let changes = self.trees.remove(tree)?;
+        self.messages.push(message);
+        let commit = self.commit_files(changes);
+        let files = self.history.get(&commit)?.clone();
+        self.history.insert(sha.to_owned(), files);
+        self.landed.insert(sha.to_owned(), commit);
+        Some(())
     }
 
     /// Forgejo's answer to a write of several files through its API of
