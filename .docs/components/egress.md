@@ -86,6 +86,10 @@ What a `Policy` holds:
 - `Roots`, `Pin`s and the client's `Identity`;
 - a `Proxy`, which is told who asks only where you allow it.
 
+`Egress::keeping` makes a client that keeps cookies in `http`'s `Jar`, and
+sends each request, and each redirect it follows, the cookies of its own
+host alone.
+
 `Egress` is a `Dialer` and a `WebSockets` as well, so a connection passes
 the same checks as a request. See the
 [crate README](../../crates/lunarlight-egress/README.md),

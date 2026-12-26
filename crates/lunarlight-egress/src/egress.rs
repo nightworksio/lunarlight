@@ -3,7 +3,7 @@
 use std::time::Duration;
 
 use lunarlight_clock::{Clock, Timer};
-use lunarlight_http::{Http, HttpError, Request, Response, UnansweredKind};
+use lunarlight_http::{Http, HttpError, Jar, Request, Response, UnansweredKind};
 
 use crate::destination::Destination;
 use crate::hosted::{NoResolver, Timed, Unkept};
@@ -14,6 +14,9 @@ use crate::redirect;
 use crate::resolver::Resolver;
 
 mod connect;
+mod keeping;
+
+pub use keeping::Keeping;
 
 /// Any [`Http`], sending only what the policy allows.
 ///
@@ -56,6 +59,7 @@ impl<H, R> Egress<H, R> {
         Following {
             egress: self,
             origins,
+            jar: None,
         }
     }
 }
@@ -207,16 +211,19 @@ impl<H: Http, R: Resolver + Timer + Clock> Egress<H, R> {
     /// The answer to `request` by the policy's deadline, where it has one:
     /// what [`sent`](Self::sent) comes to, or that it timed out, with
     /// whatever was under way dropped.
-    async fn by_deadline(
+    async fn by_deadline<C: Clock>(
         &self,
         request: Request,
         origins: Option<&Origins>,
+        jar: Option<&Jar<C>>,
     ) -> Result<Response, HttpError> {
         let Some(deadline) = self.policy.deadline else {
-            return self.sent(request, origins).await;
+            return self.sent(request, origins, jar).await;
         };
         let url = request.url.clone();
-        let sent = self.within(deadline, self.sent(request, origins)).await;
+        let sent = self
+            .within(deadline, self.sent(request, origins, jar))
+            .await;
         sent.unwrap_or_else(|| {
             let passed = Policy::DEADLINE_PASSED;
             Err(HttpError::new(UnansweredKind::TimedOut, &url, passed))
@@ -224,11 +231,17 @@ impl<H: Http, R: Resolver + Timer + Clock> Egress<H, R> {
     }
 
     /// The answer to `request`, with its redirects followed as the policy
-    /// says, or as `origins` say where it is sent with them.
-    async fn sent(
+    /// says, or as `origins` say where it is sent with them, and the cookies
+    /// of every hop kept in `jar` and sent from it, where there is one.
+    ///
+    /// The request a redirect leads on from is the one the policy let
+    /// through, without the jar's cookies: each hop is given those of its
+    /// own URL as it leaves, so none is carried from one to the next.
+    async fn sent<C: Clock>(
         &self,
         request: Request,
         origins: Option<&Origins>,
+        jar: Option<&Jar<C>>,
     ) -> Result<Response, HttpError> {
         // A request held to addresses before it came here was checked for one
         // host, and by somebody else: no other host is theirs to have meant.
@@ -248,7 +261,7 @@ impl<H: Http, R: Resolver + Timer + Clock> Egress<H, R> {
             (origins, own)
         });
         for _ in 0..follows {
-            let response = self.client.send(request.clone()).await?;
+            let response = self.exchanged(request.clone(), jar).await?;
             let Some(next) = redirect::next(&request, &response) else {
                 return Ok(response);
             };
@@ -271,29 +284,35 @@ impl<H: Http, R: Resolver + Timer + Clock> Egress<H, R> {
                 })
                 .await?;
         }
-        self.client.send(request).await
+        self.exchanged(request, jar).await
     }
 }
 
 impl<H: Http, R: Resolver + Timer + Clock> Http for Egress<H, R> {
     async fn send(&self, request: Request) -> Result<Response, HttpError> {
-        self.by_deadline(request, None).await
+        self.by_deadline(request, None, None::<&Jar<NoResolver>>)
+            .await
     }
 }
 
 /// An [`Egress`] whose requests may each follow redirects to the origins
-/// named for them, made by [`Egress::following`].
+/// named for them, made by [`Egress::following`], or by
+/// [`Keeping::following`] with the cookies it keeps.
 ///
 /// It is an [`Http`] itself, so it can be handed to whatever sends the
 /// requests that are known to be redirected.
 #[derive(Debug)]
-pub struct Following<'a, H, R> {
+pub struct Following<'a, H, R, C = NoResolver> {
     egress: &'a Egress<H, R>,
     origins: &'a Origins,
+    /// The cookies it keeps, where it keeps any, by the clock `C`.
+    jar: Option<&'a Jar<C>>,
 }
 
-impl<H: Http, R: Resolver + Timer + Clock> Http for Following<'_, H, R> {
+impl<H: Http, R: Resolver + Timer + Clock, C: Clock> Http for Following<'_, H, R, C> {
     async fn send(&self, request: Request) -> Result<Response, HttpError> {
-        self.egress.by_deadline(request, Some(self.origins)).await
+        self.egress
+            .by_deadline(request, Some(self.origins), self.jar)
+            .await
     }
 }
