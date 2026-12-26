@@ -713,6 +713,7 @@ fn a_refusal_a_host_makes_is_the_one_the_engine_tells() {
             }),
         ),
         ("known", failed(RuleError::Known)),
+        ("marker_key", failed(RuleError::MarkerKey)),
         (
             "too_many",
             Failure::new("too_many", lunarlight_redact::TooMany),
