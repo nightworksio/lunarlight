@@ -272,15 +272,15 @@ impl Passwords {
     /// the request's `headers` carried ended, as [`Sessions::start`]
     /// does.
     ///
-    /// It is for an application whose accounts have no second factor. One
-    /// whose accounts may have one asks for the password alone, with
-    /// [`prove`](Self::prove), and hands whose it is to
+    /// It is for an application whose accounts have no second factor, and
+    /// refuses an account that has one. An application whose accounts may
+    /// have one asks for the password alone, with [`prove`](Self::prove),
+    /// and hands whose it is to
     /// [`SecondFactor::begin`](crate::SecondFactor::begin).
     ///
     /// # Errors
     ///
-    /// As [`prove`](Self::prove) says, and [`SignInRefusal::Unrandom`] where
-    /// no id could be drawn.
+    /// As [`prove`](Self::prove) and [`Sessions::start`] say.
     pub async fn sign_in<A, K, R, C>(
         &self,
         ports: &PasswordPorts<'_, A, K, R, C>,

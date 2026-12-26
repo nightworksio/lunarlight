@@ -31,7 +31,7 @@ fn neither_the_secret_nor_a_code_is_in_the_store() {
 fn a_secret_sealed_for_one_account_opens_for_no_other() {
     let (desk, totp, _) = Desk::enrolled();
     let adas = desk.record("second-factor");
-    let bos = desk.factor.factors.of_token("account-8");
+    let bos = desk.sessions.factor_key("account-8");
     kept_over(&desk, &bos, &adas);
     let step = desk.begin(&HeaderMap::new(), "account-8").unwrap();
     let SignInStep::Half(half) = step else {
@@ -52,7 +52,7 @@ fn a_key_that_was_replaced_opens_what_it_sealed_until_it_is_sealed_anew() {
     desk.answer(&desk.half(), &desk.code(&totp, 0)).unwrap();
     assert_eq!(sealed(&desk), before, "sealed as it was under its key");
     desk.held.later(30);
-    desk.factor = SecondFactor::new("Notes", key(8)).unwrap();
+    desk.factor = SecondFactor::new("Notes", key(8), Sessions::new()).unwrap();
     let refused = desk.answer(&desk.half(), &desk.code(&totp, 0));
     assert_eq!(refused.unwrap_err(), setting(SEALING));
     desk.factor = desk.factor.sealed_before(key(7)).unwrap();
@@ -60,14 +60,14 @@ fn a_key_that_was_replaced_opens_what_it_sealed_until_it_is_sealed_anew() {
     assert_ne!(sealed(&desk), before);
     // The old key is let go of.
     desk.held.later(30);
-    desk.factor = SecondFactor::new("Notes", key(8)).unwrap();
+    desk.factor = SecondFactor::new("Notes", key(8), Sessions::new()).unwrap();
     assert!(desk.answer(&desk.half(), &desk.code(&totp, 0)).is_ok());
 }
 
 #[test]
 fn a_record_that_cannot_be_read_lets_nobody_in() {
     let (desk, totp, _) = Desk::enrolled();
-    let place = desk.factor.factors.of_token(ADA);
+    let place = desk.sessions.factor_key(ADA);
     let started = desk.session(ADA);
     let mut garbled = vec!["{}".to_owned()];
     let whole = desk.record("second-factor");
@@ -108,12 +108,9 @@ fn an_enrolment_or_a_half_sign_in_that_cannot_be_read_is_none() {
     let started = desk.session(ADA);
     let waits = desk.factor.pending.of_token(ADA);
     kept_over(&desk, &waits, r#"{"sealed":"AA"}"#);
-    let refused = run(desk.factor.confirm(
-        &desk.ports(),
-        &desk.sessions,
-        started.session(),
-        &desk.code(&totp, 0),
-    ));
+    let refused = run(desk
+        .factor
+        .confirm(&desk.ports(), started.session(), &desk.code(&totp, 0)));
     assert_eq!(refused.unwrap_err(), SignInRefusal::NoFactor);
     let browser = desk.half();
     let half = keys(&desk.held, &["auth", "half-sign-in"]).remove(0);
@@ -129,13 +126,13 @@ fn an_enrolment_or_a_half_sign_in_that_cannot_be_read_is_none() {
 #[test]
 fn a_setting_that_cannot_be_used_is_refused_as_it_is_made() {
     for issuer in ["", "No:tes", &"a".repeat(129)] {
-        let refused = SecondFactor::new(issuer, key(7)).unwrap_err();
+        let refused = SecondFactor::new(issuer, key(7), Sessions::new()).unwrap_err();
         assert_eq!(refused, setting(ISSUER), "{issuer}");
     }
     let short = || SharedKey::new(Secret::new(vec![7; 31])).unwrap();
-    let refused = SecondFactor::new("Notes", short()).unwrap_err();
+    let refused = SecondFactor::new("Notes", short(), Sessions::new()).unwrap_err();
     assert_eq!(refused, setting(SEALING));
-    let factor = SecondFactor::new("Notes", key(7)).unwrap();
+    let factor = SecondFactor::new("Notes", key(7), Sessions::new()).unwrap();
     let refused = factor.clone().sealed_before(short()).unwrap_err();
     assert_eq!(refused, setting(SEALING));
     let refused = factor.cookie("no good").unwrap_err();
@@ -149,8 +146,9 @@ fn a_setting_that_cannot_be_used_is_refused_as_it_is_made() {
 #[test]
 fn it_is_named_timed_and_kept_as_the_application_says() {
     let mut desk = Desk::fresh();
-    desk.factor = desk
-        .factor
+    desk.sessions = Sessions::new().prefix("notes");
+    desk.factor = SecondFactor::new("Notes", key(7), desk.sessions.clone())
+        .unwrap()
         .cookie("__Host-notes")
         .unwrap()
         .lasts(Duration::from_mins(1))
@@ -172,11 +170,13 @@ fn it_is_named_timed_and_kept_as_the_application_says() {
         .map(|key| key[1].clone())
         .collect();
     kinds.sort();
+    kinds.dedup();
     let expected = [
         "half-sign-in",
         "limit",
         "second-factor",
         "second-factor-enrolment",
+        "session",
     ];
     assert_eq!(kinds, expected);
 }
@@ -231,12 +231,9 @@ fn nothing_shows_a_secret_a_code_or_a_key() {
     let secret = enrolling.secret().expose().clone();
     assert!(!format!("{enrolling:?}").contains(&secret));
     let app = Totp::from_base32(&secret).unwrap();
-    let enrolled = run(desk.factor.confirm(
-        &desk.ports(),
-        &desk.sessions,
-        started.session(),
-        &desk.code(&app, 0),
-    ))
+    let enrolled = run(desk
+        .factor
+        .confirm(&desk.ports(), started.session(), &desk.code(&app, 0)))
     .unwrap();
     let shown = format!("{enrolled:?}");
     for code in enrolled.codes().codes() {

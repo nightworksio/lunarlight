@@ -402,6 +402,10 @@ impl MagicLinks {
     /// for before it. A link made in the second they were ended is among
     /// those, since nothing says which came first.
     ///
+    /// An account with a second factor is not signed in here, and its link is
+    /// given back: an application whose accounts may have one takes
+    /// [`prove`](Self::prove).
+    ///
     /// What is kept of a spent link is its token's SHA-256 and the
     /// second its time is up, from which the application may clear it.
     ///
@@ -412,7 +416,7 @@ impl MagicLinks {
     /// [`SignInRefusal::Store`] where the store did not answer;
     /// [`SignInRefusal::Unrandom`] where no id could be drawn; and
     /// [`SignInRefusal::Setting`] where the token could not be checked
-    /// with its key.
+    /// with its key, or the account has a second factor.
     pub async fn open<A, K, S, R, C>(
         &self,
         ports: &LinkPorts<'_, A, K, S, R, C>,

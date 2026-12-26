@@ -190,9 +190,15 @@
 //! A passkey stands beside it and asks for none of it. One whose
 //! authenticator checked the person, by a fingerprint or a PIN, is two
 //! factors in one, and is not phished, as it answers its own origin alone;
-//! a code of an app is typed into whichever page asks. So a sign-in by a
-//! passkey whose `user_verified` holds begins a session, and one whose does
-//! not goes on to [`SecondFactor::begin`], as a password does.
+//! a code of an app is typed into whichever page asks. So
+//! [`SecondFactor::begin_with_passkey`] begins a session for one that
+//! verified the person, and a half sign-in for one that did not.
+//!
+//! No other way in passes a second factor by. [`Sessions::start`], which a
+//! password's, a link's and a provider's sign-in end in, refuses an account
+//! that has one, so a route that forgets to ask for the code signs nobody in.
+//! [`SecondFactor::waive`] is the one way past it, for a sign-in that was of
+//! two factors elsewhere, and is named so that it is found.
 //!
 //! A person who has just changed what their account is proven by is told so
 //! by the application, at an address it knows them by (NIST SP 800-63B,

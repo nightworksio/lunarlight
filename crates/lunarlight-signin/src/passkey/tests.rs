@@ -6,6 +6,8 @@ use lunarlight_testkit::FakeRandom;
 use super::*;
 use crate::testing::{Ports, carrying, headers, run, written};
 
+mod factor;
+
 // Web Authentication Level 3's example of section 16.2, an ES256 passkey
 // with no attestation, registered for `example.org` and signed in with.
 

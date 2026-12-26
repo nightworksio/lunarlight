@@ -24,6 +24,13 @@
 //! A list of each subject's sessions would cost that read nothing and a
 //! write on every sign-in, and could not end a session that was being
 //! begun while the list was read.
+//!
+//! A subject who has a second factor is signed in by [`SecondFactor`]
+//! alone, which begins their session once a code held. Every other sign-in
+//! reads whether they have one, one read more, and is refused where they
+//! do.
+//!
+//! [`SecondFactor`]: crate::SecondFactor
 
 use std::fmt;
 use std::time::Duration;
@@ -35,7 +42,7 @@ use lunarlight_json::New;
 use lunarlight_rand::Random;
 use lunarlight_secret::Secret;
 use lunarlight_session::{FormToken, Limits, SessionId, SessionKey, Standing};
-use lunarlight_store::{FailedKind, Kv, Versionstamp};
+use lunarlight_store::{FailedKind, Kv, Stamped, Versionstamp};
 
 use crate::bearer::Bearer;
 use crate::cookie::{self, Jar, Presented};
@@ -57,6 +64,10 @@ const WHAT: &str = "session's cookie";
 /// moved on no further, names.
 const EPOCH: &str = "epoch of a subject's sessions";
 
+/// What setting the refusal of a sign-in that asks an account for no second
+/// factor, though it has one, names.
+const UNASKED: &str = "sign-in, which asks for no second factor";
+
 /// What setting the refusal of a subject that is none names.
 const SUBJECT: &str = "session's subject";
 
@@ -74,6 +85,8 @@ pub struct Sessions {
     limits: Limits,
     place: Place,
     epochs: Place,
+    /// Where [`SecondFactor`](crate::SecondFactor) keeps an account's.
+    factors: Place,
 }
 
 impl Default for Sessions {
@@ -93,6 +106,7 @@ impl Sessions {
             limits: Limits::new(),
             place: Place::new(crate::PREFIX, "session"),
             epochs: Place::new(crate::PREFIX, "session-epoch"),
+            factors: Place::new(crate::PREFIX, "second-factor"),
         }
     }
 
@@ -139,12 +153,13 @@ impl Sessions {
     }
 
     /// Sessions kept below `prefix` in the store, beside what else the
-    /// application keeps there.
+    /// application keeps there, and the second factors of their subjects.
     #[must_use]
     pub fn prefix(self, prefix: &str) -> Self {
         Self {
             place: self.place.below(prefix),
             epochs: self.epochs.below(prefix),
+            factors: self.factors.below(prefix),
             ..self
         }
     }
@@ -163,12 +178,63 @@ impl Sessions {
     /// The subject is the application's own id of whoever signed in, such
     /// as an account's number, and no secret.
     ///
+    /// A subject that has a second factor is refused, and no session begun:
+    /// they are signed in by [`SecondFactor`](crate::SecondFactor) alone. So
+    /// a route that forgets to ask for a code, whatever a person proved
+    /// there, a link, a password or a provider's word, lets nobody past it.
+    ///
     /// # Errors
     ///
-    /// [`SignInRefusal::Setting`] where `subject` is empty,
-    /// [`SignInRefusal::Unrandom`] where no id could be drawn, and
+    /// [`SignInRefusal::Setting`] where `subject` is empty or has a second
+    /// factor, [`SignInRefusal::Unrandom`] where no id could be drawn, and
     /// [`SignInRefusal::Store`] where the store did not answer.
     pub async fn start<K, R, C>(
+        &self,
+        kv: &K,
+        random: &R,
+        clock: &C,
+        headers: &HeaderMap,
+        subject: &str,
+    ) -> Result<Started, SignInRefusal>
+    where
+        K: Kv + ?Sized,
+        R: Random + ?Sized,
+        C: Clock + ?Sized,
+    {
+        if self.factor(kv, subject).await?.is_some() {
+            return Err(SignInRefusal::Setting { what: UNASKED });
+        }
+        self.start_proven(kv, random, clock, headers, subject).await
+    }
+
+    /// The record of `subject`'s second factor, where they have one.
+    ///
+    /// # Errors
+    ///
+    /// [`SignInRefusal::Store`] where the store did not answer.
+    pub(crate) async fn factor<K>(
+        &self,
+        kv: &K,
+        subject: &str,
+    ) -> Result<Option<Stamped>, SignInRefusal>
+    where
+        K: Kv + ?Sized,
+    {
+        kept::read(kv, &self.factor_key(subject)).await
+    }
+
+    /// The key of the record of `subject`'s second factor.
+    pub(crate) fn factor_key(&self, subject: &str) -> Vec<String> {
+        self.factors.of_token(subject)
+    }
+
+    /// A session begun as [`start`](Self::start) begins one, for a subject
+    /// who proved every factor they have, or has one alone.
+    ///
+    /// # Errors
+    ///
+    /// As [`start`](Self::start) says, but of a second factor.
+    pub(crate) async fn start_proven<K, R, C>(
         &self,
         kv: &K,
         random: &R,
@@ -184,16 +250,57 @@ impl Sessions {
         if subject.is_empty() {
             return Err(SignInRefusal::Setting { what: SUBJECT });
         }
-        if let Presented::One(before) = self.jar.presented(headers) {
-            kept::remove(kv, &self.place.of_session(&SessionKey::of(before.expose()))).await?;
-        }
         // Read before the session is written: where the subject's sessions
         // are ended between the two, this one was begun under the number
         // they were ended at, and is ended with them.
-        let (epoch, _) = self.epoch(kv, subject).await?;
-        let now = whole_second(clock.now());
-        self.begun(kv, random, subject, epoch.number, (now, now))
+        let epoch = self.under(kv, subject).await?;
+        self.start_under(kv, random, clock, headers, (subject, epoch))
             .await
+    }
+
+    /// A session begun as [`start_proven`](Self::start_proven) begins one,
+    /// under `epoch`, the number read as the subject began to prove who they
+    /// are: where their sessions were all ended since, this one is ended with
+    /// them.
+    ///
+    /// # Errors
+    ///
+    /// [`SignInRefusal::Unrandom`] where no id could be drawn, and
+    /// [`SignInRefusal::Store`] where the store did not answer.
+    pub(crate) async fn start_under<K, R, C>(
+        &self,
+        kv: &K,
+        random: &R,
+        clock: &C,
+        headers: &HeaderMap,
+        (subject, epoch): (&str, i64),
+    ) -> Result<Started, SignInRefusal>
+    where
+        K: Kv + ?Sized,
+        R: Random + ?Sized,
+        C: Clock + ?Sized,
+    {
+        if let Presented::One(before) = self.jar.presented(headers) {
+            kept::remove(kv, &self.place.of_session(&SessionKey::of(before.expose()))).await?;
+        }
+        let now = whole_second(clock.now());
+        self.begun(kv, random, subject, epoch, (now, now)).await
+    }
+
+    /// The number a session of `subject` is begun under, which moves on as
+    /// their sessions are all ended: for what is kept in the store and is to
+    /// end with them, which keeps the number and stands while it is this one.
+    /// A second would not do, as of two things in one second none says which
+    /// came first.
+    ///
+    /// # Errors
+    ///
+    /// As [`ended`](Self::ended) says.
+    pub(crate) async fn under<K>(&self, kv: &K, subject: &str) -> Result<i64, SignInRefusal>
+    where
+        K: Kv + ?Sized,
+    {
+        Ok(self.epoch(kv, subject).await?.0.number)
     }
 
     /// The session the request's `headers` carry, where they carry its

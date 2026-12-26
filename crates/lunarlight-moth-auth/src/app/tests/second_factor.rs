@@ -22,7 +22,6 @@ struct Desk {
     ports: Ports,
     sealer: RustCrypto<FakeRandom>,
     factor: SecondFactor,
-    sessions: Sessions,
 }
 
 impl Desk {
@@ -39,8 +38,7 @@ impl Desk {
 /// The password held: a session, or a half sign-in where the account has a
 /// second factor.
 async fn password(desk: Arc<Desk>, headers: HeaderMap) -> Result<Response, AuthRefusal> {
-    let (factor, sessions) = (&desk.factor, &desk.sessions);
-    let step = factor.begin(&desk.ports(), sessions, &headers, ADA).await?;
+    let step = desk.factor.begin(&desk.ports(), &headers, ADA).await?;
     let mut response = Response::new(Vec::new());
     step.set(&mut response)?;
     Ok(response)
@@ -52,11 +50,8 @@ async fn code(
     headers: HeaderMap,
     Text(typed): Text,
 ) -> Result<Response, AuthRefusal> {
-    let (factor, sessions) = (&desk.factor, &desk.sessions);
     let typed = Secret::new(typed);
-    let held = factor
-        .answer(&desk.ports(), sessions, &headers, &typed)
-        .await?;
+    let held = desk.factor.answer(&desk.ports(), &headers, &typed).await?;
     let mut response = Response::new(Vec::new());
     held.set(&mut response)?;
     Ok(response)
@@ -77,11 +72,8 @@ async fn confirm(
     session: Session,
     Text(typed): Text,
 ) -> Result<Response, AuthRefusal> {
-    let (factor, sessions) = (&desk.factor, &desk.sessions);
     let typed = Secret::new(typed);
-    let enrolled = factor
-        .confirm(&desk.ports(), sessions, &session, &typed)
-        .await?;
+    let enrolled = desk.factor.confirm(&desk.ports(), &session, &typed).await?;
     let codes = enrolled.codes().codes().iter();
     let page: Vec<&str> = codes.map(|code| code.expose().as_str()).collect();
     let mut response = Response::new(page.join("\n").into_bytes());
@@ -115,8 +107,7 @@ fn a_sign_in_with_a_second_factor_opens_nothing_until_its_code_holds() {
     let desk = Desk {
         ports,
         sealer: RustCrypto::new(FakeRandom::seeded(3)),
-        factor: SecondFactor::new("Notes", key).unwrap(),
-        sessions: Sessions::new(),
+        factor: SecondFactor::new("Notes", key, Sessions::new()).unwrap(),
     };
     let app = App::new(desk)
         .sessions(Sessions::new(), kv, clock.clone())

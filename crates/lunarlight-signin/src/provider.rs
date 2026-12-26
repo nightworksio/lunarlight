@@ -626,7 +626,9 @@ impl fmt::Debug for Callback {
 ///
 /// Whom the person is, as the application's account, is the application's
 /// to find from the ID token's issuer and subject, and then it begins
-/// their session with [`Sessions::start`](crate::Sessions::start). Its
+/// their session with [`Sessions::start`](crate::Sessions::start), or, where
+/// an account may have a second factor, hands them to
+/// [`SecondFactor::begin`](crate::SecondFactor::begin). Its
 /// `Debug` shows the ID token's issuer and nothing of whom.
 #[derive(Clone)]
 pub struct SignedIn {

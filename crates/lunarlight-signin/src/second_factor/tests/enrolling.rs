@@ -8,9 +8,7 @@ fn confirmed(
     session: &Session,
     code: &Secret<String>,
 ) -> Result<Enrolled, SignInRefusal> {
-    run(desk
-        .factor
-        .confirm(&desk.ports(), &desk.sessions, session, code))
+    run(desk.factor.confirm(&desk.ports(), session, code))
 }
 
 /// The secret an enrolment of `session`'s account shows.
@@ -126,9 +124,7 @@ fn of_two_first_codes_at_once_one_is_shown_the_recovery_codes() {
         clock: ports.clock,
     };
     let code = desk.code(&totp, 0);
-    let lost = desk
-        .factor
-        .confirm(&ports, &desk.sessions, started.session(), &code);
+    let lost = desk.factor.confirm(&ports, started.session(), &code);
     assert_eq!(run(lost).unwrap_err(), SignInRefusal::NoFactor);
     assert!(!asks(&desk));
 }
@@ -144,7 +140,7 @@ fn a_change_to_the_factor_asks_for_a_sign_in_of_just_now() {
         [
             run(desk.factor.enrol(&ports, session, "ada")).err(),
             run(desk.factor.renew(&ports, session)).err(),
-            run(desk.factor.turn_off(&ports, &desk.sessions, session)).err(),
+            run(desk.factor.turn_off(&ports, session)).err(),
         ]
     };
     let stale = Some(SignInRefusal::NotFresh);
@@ -167,10 +163,7 @@ fn the_last_second_of_a_fresh_sign_in_is_fresh() {
 fn a_factor_turned_off_is_gone_with_its_codes_and_the_session_goes_on() {
     let (desk, ..) = Desk::enrolled();
     let started = desk.session(ADA);
-    let off = run(desk
-        .factor
-        .turn_off(&desk.ports(), &desk.sessions, started.session()))
-    .unwrap();
+    let off = run(desk.factor.turn_off(&desk.ports(), started.session())).unwrap();
     assert_eq!(desk.kept(), None);
     let old = loaded(&desk.held, &carrying(started.cookie()));
     assert_eq!(old, Err(SignInRefusal::NoSession));
@@ -228,7 +221,7 @@ fn what_other_requests_keep_writing_is_refused_and_never_said_to_be_done() {
             random,
             clock,
         };
-        let off = run(desk.factor.turn_off(&ports, &desk.sessions, session));
+        let off = run(desk.factor.turn_off(&ports, session));
         assert_eq!(off.err(), told, "{busy}");
         assert_eq!(desk.kept().is_none(), holds, "{busy}");
     }

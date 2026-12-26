@@ -45,7 +45,7 @@ impl Desk {
         Self {
             held: Ports::seeded(1),
             sealer: RustCrypto::new(FakeRandom::seeded(2)),
-            factor: SecondFactor::new("Notes", key(7)).unwrap(),
+            factor: SecondFactor::new("Notes", key(7), Sessions::new()).unwrap(),
             sessions: Sessions::new(),
         }
     }
@@ -71,9 +71,9 @@ impl Desk {
     /// A session of `subject`, signed in to just now.
     fn session(&self, subject: &str) -> Started {
         let (ports, none) = (self.ports(), HeaderMap::new());
-        let started = self
-            .sessions
-            .start(ports.kv, ports.random, ports.clock, &none, subject);
+        let started =
+            self.sessions
+                .start_proven(ports.kv, ports.random, ports.clock, &none, subject);
         run(started).unwrap()
     }
 
@@ -87,10 +87,7 @@ impl Desk {
             .enrol(&self.ports(), session, "ada@example.test"));
         let totp = Totp::from_base32(shown.unwrap().secret().expose()).unwrap();
         let first = self.code(&totp, 0);
-        let enrolled = run(self
-            .factor
-            .confirm(&self.ports(), &self.sessions, session, &first))
-        .unwrap();
+        let enrolled = run(self.factor.confirm(&self.ports(), session, &first)).unwrap();
         let codes = enrolled.codes().codes().iter();
         (totp, codes.map(|code| code.expose().clone()).collect())
     }
@@ -104,7 +101,7 @@ impl Desk {
 
     fn begin(&self, browser: &HeaderMap, subject: &str) -> Result<SignInStep, SignInRefusal> {
         let ports = self.ports();
-        run(self.factor.begin(&ports, &self.sessions, browser, subject))
+        run(self.factor.begin(&ports, browser, subject))
     }
 
     /// The browser of a half sign-in of [`ADA`]'s begun now.
@@ -120,21 +117,17 @@ impl Desk {
         browser: &HeaderMap,
         code: &Secret<String>,
     ) -> Result<FactorHeld, SignInRefusal> {
-        run(self
-            .factor
-            .answer(&self.ports(), &self.sessions, browser, code))
+        run(self.factor.answer(&self.ports(), browser, code))
     }
 
     fn recover(&self, browser: &HeaderMap, code: &str) -> Result<FactorHeld, SignInRefusal> {
         let code = typed(code);
-        run(self
-            .factor
-            .recover(&self.ports(), &self.sessions, browser, &code))
+        run(self.factor.recover(&self.ports(), browser, &code))
     }
 
     fn waiting(&self, browser: &HeaderMap) -> Result<String, SignInRefusal> {
         let (kv, clock) = (&*self.held.kv, &self.held.clock);
-        run(self.factor.waiting(kv, clock, &self.sessions, browser))
+        run(self.factor.waiting(kv, clock, browser))
     }
 
     /// The second factor [`ADA`] has.
@@ -301,14 +294,12 @@ fn a_half_sign_in_is_ended_with_its_subject_s_sessions() {
     desk.held.later(1);
     let same = desk.half();
     run(desk.sessions.end_all(&*desk.held.kv, &desk.held.clock, ADA)).unwrap();
-    // One begun in the second they were ended is of before, for all that
-    // can be told.
     for browser in [&before, &same] {
         assert_eq!(desk.waiting(browser), Err(SignInRefusal::NoFlow));
         let refused = desk.answer(browser, &desk.code(&totp, 0)).unwrap_err();
         assert_eq!(refused, SignInRefusal::NoFlow);
     }
-    desk.held.later(1);
+    // One begun after they were is not, though the second is the same.
     let after = desk.half();
     assert!(desk.answer(&after, &desk.code(&totp, 0)).is_ok());
 }
@@ -426,7 +417,7 @@ fn a_factor_another_request_wrote_is_judged_again_a_few_times() {
             clock: ports.clock,
         };
         let code = desk.code(&totp, 0);
-        let answered = run(desk.factor.answer(&ports, &desk.sessions, &browser, &code));
+        let answered = run(desk.factor.answer(&ports, &browser, &code));
         assert_eq!(answered.err(), (!holds).then_some(DOWN), "{busy}");
     }
 }
@@ -436,14 +427,39 @@ fn a_half_sign_in_of_an_account_whose_factor_was_turned_off_is_begun_again() {
     let (desk, totp, codes) = Desk::enrolled();
     let browser = desk.half();
     let owner = desk.session(ADA);
-    run(desk
-        .factor
-        .turn_off(&desk.ports(), &desk.sessions, owner.session()))
-    .unwrap();
+    run(desk.factor.turn_off(&desk.ports(), owner.session())).unwrap();
     let refused = desk.answer(&browser, &desk.code(&totp, 0)).unwrap_err();
     assert_eq!(refused, SignInRefusal::NoFlow);
     let refused = desk.recover(&browser, &codes[0]).unwrap_err();
     assert_eq!(refused, SignInRefusal::NoFlow);
     let step = desk.begin(&HeaderMap::new(), ADA).unwrap();
     assert!(matches!(step, SignInStep::SignedIn(_)));
+}
+
+#[test]
+fn no_other_sign_in_passes_a_second_factor_by() {
+    let (desk, ..) = Desk::enrolled();
+    let browser = carrying(desk.session("somebody-else").cookie());
+    let before = sessions_kept(&desk);
+    let start = |sessions: &Sessions, subject: &str| {
+        let (kv, clock) = (&*desk.held.kv, &desk.held.clock);
+        run(sessions.start(kv, &desk.held.random, clock, &browser, subject))
+    };
+    let refused = start(&desk.sessions, ADA).unwrap_err();
+    let what = "sign-in, which asks for no second factor";
+    assert_eq!(refused, SignInRefusal::Setting { what });
+    assert_eq!(sessions_kept(&desk), before, "and no session is ended");
+    assert!(start(&desk.sessions, "account-8").is_ok());
+    // Sessions kept elsewhere are of another application.
+    assert!(start(&Sessions::new().prefix("other"), ADA).is_ok());
+}
+
+#[test]
+fn a_sign_in_of_two_factors_elsewhere_is_let_past_where_the_application_says() {
+    let (desk, ..) = Desk::enrolled();
+    let waived = run(desk.factor.waive(&desk.ports(), &HeaderMap::new(), ADA)).unwrap();
+    assert_eq!(waived.session().subject(), ADA);
+    let nobody = run(desk.factor.waive(&desk.ports(), &HeaderMap::new(), ""));
+    let what = "session's subject";
+    assert_eq!(nobody.unwrap_err(), SignInRefusal::Setting { what });
 }

@@ -320,3 +320,15 @@ fn a_link_proven_alone_is_spent_and_begins_no_session() {
     assert_eq!(prove(), refused(Kind::AlreadyUsed));
     assert_eq!(keys(&held, &["auth", "session"]), Vec::<Vec<String>>::new());
 }
+
+#[test]
+fn a_link_of_an_account_with_a_second_factor_opens_no_session_and_is_not_spent() {
+    let held = fresh();
+    let token = minted(&held, &signing("link-1"), MAGIC_PURPOSE, Some(ACCOUNT));
+    let factor = Sessions::new().factor_key(ACCOUNT);
+    run(crate::kept::put_over(&*held.kv, &factor, "{}")).unwrap();
+    let what = "sign-in, which asks for no second factor";
+    let refused = opened(&links(), &held, &token);
+    assert_eq!(refused, Err(SignInRefusal::Setting { what }));
+    assert_eq!(checked(&links(), &held, &token), Ok(ACCOUNT.to_owned()));
+}

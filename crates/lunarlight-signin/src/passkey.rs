@@ -352,7 +352,9 @@ impl PasskeyRegistered {
 /// cookie that takes the ceremony's name away from the browser. Whose the
 /// passkey is, is its record's [`user`](CredentialRecord::user), and the
 /// application begins their session with
-/// [`Sessions::start`](crate::Sessions::start).
+/// [`Sessions::start`](crate::Sessions::start), or, where an account may
+/// have a second factor, with
+/// [`SecondFactor::begin_with_passkey`](crate::SecondFactor::begin_with_passkey).
 #[derive(Debug, Clone)]
 pub struct PasskeySignedIn {
     authenticated: Authenticated,
