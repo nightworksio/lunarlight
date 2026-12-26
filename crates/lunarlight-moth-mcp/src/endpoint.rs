@@ -305,7 +305,7 @@ where
     G: Extract<C> + 'static,
 {
     fn wiring() -> Wiring {
-        G::wiring()
+        G::wiring().and(Wiring::whole_body("a message of the protocol"))
     }
 
     fn call(&self, incoming: Incoming, context: &Arc<C>) -> Answering {

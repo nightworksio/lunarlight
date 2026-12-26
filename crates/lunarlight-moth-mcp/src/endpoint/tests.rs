@@ -458,3 +458,29 @@ fn a_progress_kept_past_its_call_tells_nothing() {
     assert!(wrote.starts_with("data: ") && wrote.contains(r#""content":[]"#));
     kept.recv().unwrap().come(1.0, None, None);
 }
+
+/// A guard that takes the body piece by piece, which leaves none of it.
+struct Reads;
+
+impl<C> Extract<C> for Reads {
+    type Refused = lunarlight_moth::Refusal;
+
+    fn wiring() -> Wiring {
+        <lunarlight_moth::BodyStream as Extract<C>>::wiring()
+    }
+
+    fn extract(incoming: &Incoming, context: &Arc<C>) -> Result<Self, Self::Refused> {
+        lunarlight_moth::BodyStream::extract(incoming, context).map(|_| Self)
+    }
+}
+
+#[test]
+fn a_guard_that_reads_the_body_itself_never_starts() {
+    let app = App::new(()).mcp::<Reads>("/mcp", tools().unwrap()).unwrap();
+    let Err(StartError::Unwired { unwired }) = answered(TestHost::start(app)).unwrap() else {
+        panic!("a message is read whole");
+    };
+    let said: Vec<String> = unwired.iter().map(ToString::to_string).collect();
+    let whole = "a message of the protocol, which needs it whole";
+    assert!(said.iter().all(|said| said.contains(whole)), "{said:?}");
+}
