@@ -154,15 +154,12 @@ fn the_shortest_wait_a_provider_asked_for_is_the_wait() {
 
 #[test]
 fn the_notice_an_error_is_about_is_said_after_its_kind() {
-    #[cfg(feature = "auth")]
-    {
-        let error = MailError::unworded("reset");
-        assert_eq!(error.reason(), MailErrorKind::Unworded);
-        assert_eq!(error.notice(), Some("reset"));
-        assert_eq!(error.to_string(), "a notice has no wording (reset)");
-        assert!(!error.transient());
-        assert_ne!(error, MailError::unworded("verify"));
-    }
+    let error = MailError::unworded("reset");
+    assert_eq!(error.reason(), MailErrorKind::Unworded);
+    assert_eq!(error.notice(), Some("reset"));
+    assert_eq!(error.to_string(), "a notice has no wording (reset)");
+    assert!(!error.transient());
+    assert_ne!(error, MailError::unworded("verify"));
     assert_eq!(MailError::new(MailErrorKind::Unworded).notice(), None);
 }
 

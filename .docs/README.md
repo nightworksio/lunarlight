@@ -135,6 +135,8 @@ the areas.
   aside.
 - [`workflow`](components/work.md#workflow): steps that survive a
   restart.
+- [`mailer`](components/work.md#mailer): mail sent over SMTP or a
+  provider's API.
 - [`sql`](components/storage.md#sql): SQL written by hand, and
   migrations.
 - [`native`](components/egress.md#native),

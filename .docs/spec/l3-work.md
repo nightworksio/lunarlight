@@ -236,3 +236,34 @@ refused, by its run, by every pass and by its status, rather than read
 as this one's.
 
 `testkit`'s `FakeInstances` and `FakeJournal` stand in for a host's.
+
+## L3 `lunarlight-mailer` (Rust only)
+
+`mailer` is a mailer a program builds once: whom its mail is from, the
+domain its messages' ids are written at, and a transport. The message, its
+bounds, the SMTP dialogue and each provider's request and answer are
+`mail`'s.
+
+- **Transports.** A port of one method takes a written message. Two are
+  given: an SMTP server over the host's dialer, and a list of providers'
+  HTTP APIs over its HTTP client, asked in turn as `mail`'s `vendors`
+  says. Amazon SES's API is refused as the transport is built, since its
+  requests are signed by their caller.
+- **A mail.** Each address is read as one mailbox, so no text handed
+  over adds a field or a recipient. A message is dated by the clock,
+  known by an id of 128 random bits, and held to a megabyte as it is
+  written unless the application says another.
+- **Notices.** A `Wording` says what each notice of a password's work
+  says. A link that verifies or resets is the application's callback with
+  the token as its `token` parameter, written into the wording where
+  `{link}` stands, escaped in the HTML part.
+- **No wording, no notice.** A notice with no wording, a link's wording
+  with a part that has no place for it, and a callback that is not
+  `https`, or `http` at this machine, are each refused as the
+  program starts.
+- **Failures.** An error names its kind, a stage, a code and a provider,
+  and never an address, a link or a server's words. It says whether the
+  same mail may pass later, the wait a provider asked for, and whether
+  the mail may have arrived all the same. `MailError::failure` answers it
+  as `pace`'s `Failure`.
+- `testkit`'s `FakeTransport` keeps each mail it is handed.

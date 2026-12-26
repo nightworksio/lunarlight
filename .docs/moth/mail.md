@@ -1,8 +1,10 @@
 # Mail
 
+[`lunarlight-mailer`](../../crates/lunarlight-mailer/README.md) sends an
+application's mail: one `Mailer` built as it starts, over an SMTP server or
+a provider's HTTP API, whichever its host can reach. It works without Moth.
 [`lunarlight-moth-mail`](../../crates/lunarlight-moth-mail/README.md)
-sends an application's mail: one `Mailer` built as it starts, over an
-SMTP server or a provider's HTTP API, whichever its host can reach.
+sends the notices of its sign-in through one.
 
 | Part | What it is | Built on |
 |---|---|---|
@@ -11,7 +13,8 @@ SMTP server or a provider's HTTP API, whichever its host can reach.
 | `Smtp` | a server mail is submitted to, over the host's dialer | `mail`'s dialogue, `socket` |
 | `Apis` | Postmark, Resend, Mailgun, Microsoft Graph and Gmail, in turn | `mail`'s `vendors`, `http` |
 | `Template` | what a mail says, with `{link}` where a link goes | `xml`'s HTML escape |
-| `Notifier` | `moth-auth`'s `Sender`: its notices sent as mail (feature `auth`) | `moth-auth` |
+| `Wording` | what each notice of a password's work says | `Template` |
+| `Notifier` | `moth-auth`'s `Sender`: its notices sent as mail, in `lunarlight-moth-mail` | `moth-auth` |
 
 | Host | The transport it gives |
 |---|---|
@@ -27,11 +30,11 @@ connection and request to your policy.
 for a reason of its own, its rate limit or its state, or does not answer.
 A recipient one provider refused is offered to no other.
 
-<!-- from: crates/lunarlight-moth-mail/src/lib.rs -->
+<!-- from: crates/lunarlight-mailer/src/lib.rs -->
 
 ```rust
 use lunarlight_http::{Headers, Method, Response};
-use lunarlight_moth_mail::{Api, Apis, Mail, Mailbox, Mailer};
+use lunarlight_mailer::{Api, Apis, Mail, Mailbox, Mailer};
 use lunarlight_secret::Secret;
 use lunarlight_testkit::{FakeClock, FakeRandom, ScriptedHttp, answered};
 
@@ -74,10 +77,10 @@ interface, or write a `Transport` that signs.
 machine greets it with. `over` hands it the host's dialer, clock and
 timer.
 
-<!-- from: crates/lunarlight-moth-mail/src/smtp.rs -->
+<!-- from: crates/lunarlight-mailer/src/smtp.rs -->
 
 ```rust
-use lunarlight_moth_mail::{Auth, Mailbox, Mailer, Opening, Smtp};
+use lunarlight_mailer::{Auth, Mailbox, Mailer, Opening, Smtp};
 use lunarlight_secret::Secret;
 use lunarlight_testkit::{FakeClock, FakeRandom, FakeTimer, ScriptedDialer};
 
@@ -130,14 +133,14 @@ elsewhere, you escape.
 
 ## The notices of sign-in
 
-With the `auth` feature, a mailer is the `Sender` that
-[`moth-auth`](auth.md) hands its notices to. You say once what each
-says, with `{link}` where its link goes:
+A `Notifier` is the `Sender` that [`moth-auth`](auth.md) hands its
+notices to, over a mailer. You say once what each says, with `{link}`
+where its link goes:
 
-<!-- from: crates/lunarlight-moth-mail/src/notice.rs -->
+<!-- from: crates/lunarlight-mailer/src/wording.rs -->
 
 ```rust
-use lunarlight_moth_mail::{Template, Wording};
+use lunarlight_mailer::{Template, Wording};
 
 let verify = Template::new("Verify your address", "Open {link} to verify it.")
     .html("<p><a href=\"{link}\">Verify your address</a></p>");
@@ -151,7 +154,7 @@ let wording = Wording::new()
 assert_ne!(wording, Wording::new());
 ```
 
-`mailer.notifying(wording)?` is the `Notifier` you hand `Passwords` and
+`Notifier::new(mailer, wording)?` is what you hand `Passwords` and
 `MagicLinks`. A notice with no wording is refused there, as the
 application starts, as `unworded` with the notice it leaves out.
 
@@ -169,8 +172,8 @@ wording that has one.
 A callback is an address of `https`, or of `http` at this machine. The
 token is added as its `token` parameter, after a query it already has.
 
-An application that signs in by links alone takes `mailer.lettering()`,
-which sends `SignIn` and refuses every other notice.
+An application that signs in by links alone takes
+`Notifier::lettering(mailer)`, which sends `SignIn` and refuses every other notice.
 
 ### What a notice says by its time
 

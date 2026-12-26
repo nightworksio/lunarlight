@@ -310,6 +310,9 @@ pub use lunarlight_sql as sql;
 #[cfg(feature = "workflow")]
 pub use lunarlight_workflow as workflow;
 
+#[cfg(feature = "mailer")]
+pub use lunarlight_mailer as mailer;
+
 #[cfg(feature = "store")]
 pub use lunarlight_store as store;
 

@@ -1761,6 +1761,7 @@ dependencies = [
  "lunarlight-locale",
  "lunarlight-lock",
  "lunarlight-mail",
+ "lunarlight-mailer",
  "lunarlight-markdown",
  "lunarlight-mcp",
  "lunarlight-merge",
@@ -2790,6 +2791,24 @@ dependencies = [
 ]
 
 [[package]]
+name = "lunarlight-mailer"
+version = "0.0.0"
+dependencies = [
+ "lunarlight-clock",
+ "lunarlight-encoding",
+ "lunarlight-http",
+ "lunarlight-mail",
+ "lunarlight-pace",
+ "lunarlight-port",
+ "lunarlight-problem",
+ "lunarlight-rand",
+ "lunarlight-secret",
+ "lunarlight-socket",
+ "lunarlight-testkit",
+ "lunarlight-xml",
+]
+
+[[package]]
 name = "lunarlight-markdown"
 version = "0.0.0"
 dependencies = [
@@ -3008,19 +3027,12 @@ dependencies = [
  "lunarlight-clock",
  "lunarlight-crypto",
  "lunarlight-crypto-rustcrypto",
- "lunarlight-encoding",
- "lunarlight-http",
- "lunarlight-mail",
+ "lunarlight-mailer",
  "lunarlight-moth-auth",
- "lunarlight-pace",
- "lunarlight-port",
- "lunarlight-problem",
  "lunarlight-rand",
  "lunarlight-secret",
- "lunarlight-socket",
  "lunarlight-testkit",
  "lunarlight-token",
- "lunarlight-xml",
 ]
 
 [[package]]
@@ -3763,6 +3775,7 @@ dependencies = [
  "lunarlight-http",
  "lunarlight-json",
  "lunarlight-llm",
+ "lunarlight-mailer",
  "lunarlight-pace",
  "lunarlight-port",
  "lunarlight-queue",

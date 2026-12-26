@@ -95,6 +95,7 @@ lunarlight-llm-workers = { path = "crates/lunarlight-llm-workers" }
 lunarlight-locale = { path = "crates/lunarlight-locale" }
 lunarlight-lock = { path = "crates/lunarlight-lock" }
 lunarlight-mail = { path = "crates/lunarlight-mail" }
+lunarlight-mailer = { path = "crates/lunarlight-mailer" }
 lunarlight-markdown = { path = "crates/lunarlight-markdown" }
 lunarlight-mcp = { path = "crates/lunarlight-mcp" }
 lunarlight-merge = { path = "crates/lunarlight-merge" }
