@@ -17,11 +17,34 @@ export interface Mark {
     readonly order: number;
     readonly taken: boolean;
     shown: Shown;
+    /** What a marker is drawn from, where markers are. */
+    value: Value;
     /**
      * The quote in what was read that the marker is written between, where it stands for a number, or
      * a list or an object that its bracket closes, after a quoted key.
      */
     quote?: Range;
+}
+
+/**
+ * The longest text a rule took from where a mark starts: where it ends, and whether it is a `part` of
+ * a value alone, which no marker is drawn from. What another rule took from further on is none of
+ * it, as a stream may have let go of the mark before that is read.
+ */
+export interface Value {
+    readonly end: number;
+    readonly part: boolean;
+}
+
+/** The longest of two, and of two as long, a part where either is one. */
+export function longest(one: Value, other: Value): Value {
+    if (one.end > other.end) {
+        return one;
+    }
+    if (one.end < other.end) {
+        return other;
+    }
+    return { end: one.end, part: one.part || other.part };
 }
 
 /**
@@ -47,12 +70,18 @@ export function shownWith(one: Shown, other: Shown): Shown {
 
 /**
  * A run of the text as it reads now, and where it came from in the text as it was given: the same
- * bytes, or a marker that stands for `given`.
+ * bytes, or a marker that stands for `given`, with the order of the rule it is counted for.
  */
 interface Piece {
     readonly now: Range;
     readonly given: Range;
-    readonly taken: boolean;
+    readonly order?: number | undefined;
+}
+
+/** A range of a text as it was given that a marker stands for, and the rule it is counted for. */
+export interface Taken {
+    readonly given: Range;
+    readonly order: number;
 }
 
 /** Where each part of a text as it reads now came from. */
@@ -61,7 +90,7 @@ export class Places {
 
     /** A text of `length` bytes that nothing has been read in yet. */
     constructor(length: number) {
-        this.#pieces = [{ now: [0, length], given: [0, length], taken: false }];
+        this.#pieces = [{ now: [0, length], given: [0, length] }];
     }
 
     /**
@@ -78,7 +107,7 @@ export class Places {
             if (mark.taken) {
                 const given: Range = [this.#start(mark.start), this.#end(mark.end)];
                 const end = written + marker(mark);
-                pieces.push({ now: [written, end], given, taken: true });
+                pieces.push({ now: [written, end], given, order: mark.order });
                 written = end;
             } else {
                 written = this.#copied([mark.start, mark.end], written, pieces);
@@ -90,23 +119,23 @@ export class Places {
     }
 
     /**
-     * The ranges of the text as it was given that a marker in the text as it reads now stands for.
+     * The ranges of the text as it was given that a marker in the text as it reads now stands for,
+     * each with the order of the rule it is counted for.
      *
      * A marker written between quotes is read again as a marker, a wall within them, which cuts it in
-     * three pieces. Pieces that follow one another and stand for the same text are the one marker
-     * they were cut from.
+     * three pieces. Those stand for the same text, one after another, and are the one marker they
+     * were cut from.
      */
-    taken(): Range[] {
-        const taken: Piece[] = [];
-        for (const piece of this.#pieces.filter((one) => one.taken)) {
+    taken(): Taken[] {
+        const taken: Taken[] = [];
+        for (const { given, order } of this.#pieces) {
             const last = taken.at(-1);
-            if (last?.now[1] === piece.now[0] && sameRange(last.given, piece.given)) {
-                taken[taken.length - 1] = { ...last, now: [last.now[0], piece.now[1]] };
-            } else {
-                taken.push(piece);
+            const again = last !== undefined && sameRange(last.given, given);
+            if (order !== undefined && !again) {
+                taken.push({ given, order });
             }
         }
-        return taken.map((piece) => piece.given);
+        return taken;
     }
 
     /**
@@ -123,8 +152,9 @@ export class Places {
             const start = Math.max(from, piece.now[0]);
             const length = Math.min(to, piece.now[1]) - start;
             const offset = piece.given[0] + start - piece.now[0];
-            const given: Range = piece.taken ? piece.given : [offset, offset + length];
-            pieces.push({ now: [at, at + length], given, taken: piece.taken });
+            const { order } = piece;
+            const given: Range = order === undefined ? [offset, offset + length] : piece.given;
+            pieces.push({ now: [at, at + length], given, order });
             at += length;
             index++;
             piece = this.#pieces[index];
@@ -138,7 +168,7 @@ export class Places {
         if (piece === undefined) {
             return at;
         }
-        return piece.taken ? piece.given[0] : piece.given[0] + at - piece.now[0];
+        return piece.order === undefined ? piece.given[0] + at - piece.now[0] : piece.given[0];
     }
 
     /** Where in the text as it was given what ends at `at` now ends. */
@@ -147,7 +177,7 @@ export class Places {
         if (piece === undefined) {
             return at;
         }
-        return piece.taken ? piece.given[1] : piece.given[1] - piece.now[1] + at;
+        return piece.order === undefined ? piece.given[1] - piece.now[1] + at : piece.given[1];
     }
 
     /**

@@ -19,6 +19,10 @@
  * `vectors/redact/`, and the Rust crate's documentation lists what is left and what is taken that need
  * not be.
  *
+ * With {@link Options.markerKey}, each marker is drawn from its value, so two places that held one
+ * secret can be told to be the same, and {@link Redactor.scan} says which rules found a secret in a
+ * text and where, and nothing of the secret.
+ *
  * Beside the redactor:
  *
  * - **The gate** ({@link Gate}) checks a text once more, for the secrets the caller holds, before it
@@ -46,7 +50,7 @@
 
 export { Alike, Difference } from './alike.ts';
 export { CHECKSUMS, type Checksum } from './checksum.ts';
-export { MOST_DEPTH, MOST_VALUES, type Options, type Stream } from './engine.ts';
+export { MOST_DEPTH, MOST_VALUES, type Options, type Sighting, type Stream } from './engine.ts';
 export { RuleError, TooMany } from './error.ts';
 export { Checked, Gate, Leak, MOST_LAYERS } from './gate.ts';
 export type { KeySet, Keys } from './keys.ts';

@@ -73,6 +73,40 @@ const found = redactor.taken('GET /password/reset/3f9ac2e1?email=a'); // [Secret
 const everywhere = new Redactor({ known: found.map((secret) => ({ value: secret.expose() })) });
 ```
 
+## What leaked
+
+`scan()` tells the same without a part of it: a `Sighting` for each secret, with
+the `rule` that found it and the `offset` and `line` it starts at, for a check
+that refuses a recording or a log and is read by anyone.
+
+```ts
+import { Redactor } from '@nightworksio/lunarlight-redact';
+
+new Redactor().scan('ok\npassword=hunter2'); // [{ rule: 'key:password', offset: 12, line: 2 }]
+```
+
+## Two places, one secret
+
+With a `markerKey`, each marker is drawn from its value, `[REDACTED:~1f0c9ae2]`,
+so two places that held one secret can be told to be the same:
+
+```ts
+import { Redactor } from '@nightworksio/lunarlight-redact';
+
+const markerKey = Array.from({ length: 2 }, () => crypto.randomUUID()).join('');
+const redactor = new Redactor({ markerKey });
+```
+
+It is an HMAC under the key, cut to 32 bits. Without the key no guess at a PIN
+or a password can be tried against it. Whoever holds the key can try them, and
+so can whoever has texts of their own redacted with it and reads what comes
+out. A key of fewer than 32 bytes is refused, as `marker_key`.
+
+A key drawn for one process, as above, tells that process's places apart; a
+secret the processes share tells those of them all. A private key of several
+lines, a line too long to be read, and what is no text under a key in a value
+are written as the marker.
+
 ## Values
 
 `value()` takes what is JSON or becomes it, and gives back a new value. What
