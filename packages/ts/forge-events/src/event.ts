@@ -1,6 +1,7 @@
 // A forge's webhook deliveries: which forge sent one and which event it is, told by its headers,
 // and its push, release, pull request, workflow run or issue read from its body into one model, as
-// the Rust crate's `event` module reads them.
+// the Rust crate's `event` module reads them; and what an owner's references, packages, repositories
+// and app installations came to, on the forges that say so.
 
 import { longerThan, lower } from '@nightworksio/lunarlight-bytes';
 import {
@@ -33,6 +34,12 @@ import type { Node } from '@nightworksio/lunarlight-json';
 
 import { hookAt, hookAtAny, hubRepository, labProject } from './delivered.ts';
 import { IssueEvent } from './issue-event.ts';
+import {
+    CreateEvent,
+    InstallationRepositoriesEvent,
+    PackageEvent,
+    RepositoryEvent,
+} from './owner-event.ts';
 import { WORKFLOW_RUN, WorkflowRun } from './run.ts';
 
 /**
@@ -79,9 +86,23 @@ const FORGEJO_RUNS = ['workflow_run_', 'action_run_'];
  * Which of the events read here a delivery is: a push (`push`), a release's (`release`), a pull
  * request's (`pull_request`), a workflow run's (`workflow_run`), an issue's (`issue`: `issues`, and
  * GitLab's `Issue Hook` and `Confidential Issue Hook` alike, the issue telling whether it is
- * confidential), or any other, which is not read (`other`).
+ * confidential), a branch or a tag made (`create`, which GitHub and Forgejo say beside the push), a
+ * package's version published, changed or deleted (`package`: GitHub's `package` and
+ * `registry_package`, Forgejo's `package`), a repository made, deleted or changed (`repository`), an
+ * app's installation given repositories or losing them (`installation_repositories`, GitHub's), or
+ * any other, which is not read (`other`).
  */
-export type EventKind = 'push' | 'release' | 'pull_request' | 'workflow_run' | 'issue' | 'other';
+export type EventKind =
+    | 'push'
+    | 'release'
+    | 'pull_request'
+    | 'workflow_run'
+    | 'issue'
+    | 'create'
+    | 'package'
+    | 'repository'
+    | 'installation_repositories'
+    | 'other';
 
 /** Every kind, in the order Rust lists them. */
 export const EVENT_KINDS: readonly EventKind[] = [
@@ -90,6 +111,10 @@ export const EVENT_KINDS: readonly EventKind[] = [
     'pull_request',
     'workflow_run',
     'issue',
+    'create',
+    'package',
+    'repository',
+    'installation_repositories',
     'other',
 ];
 
@@ -118,9 +143,16 @@ function kindOf(forge: Forge, name: string): EventKind {
         case 'release':
         case 'pull_request':
         case WORKFLOW_RUN:
+        case 'create':
+        case 'package':
+        case 'repository':
             return name;
         case 'issues':
             return 'issue';
+        case 'registry_package':
+            return forge === 'github' ? 'package' : 'other';
+        case 'installation_repositories':
+            return forge === 'github' ? name : 'other';
         default:
             return forge === 'forgejo' && forgejoRun(name) ? 'workflow_run' : 'other';
     }
@@ -183,7 +215,16 @@ export class EventLimits {
 }
 
 /** A delivery's event, read into one model whichever forge wrote it, or `undefined` for an event of no kind read. */
-export type Event = Push | ReleaseEvent | PullEvent | WorkflowRun | IssueEvent;
+export type Event =
+    | Push
+    | ReleaseEvent
+    | PullEvent
+    | WorkflowRun
+    | IssueEvent
+    | CreateEvent
+    | PackageEvent
+    | RepositoryEvent
+    | InstallationRepositoriesEvent;
 
 /**
  * A webhook delivery, as its headers name it: the forge that sent it and its event.
@@ -284,6 +325,14 @@ export class Delivery {
                 return WorkflowRun.read(forge, this.#name, within());
             case 'issue':
                 return IssueEvent.read(forge, within());
+            case 'create':
+                return CreateEvent.read(forge, within());
+            case 'package':
+                return PackageEvent.read(forge, within());
+            case 'repository':
+                return RepositoryEvent.read(forge, within());
+            case 'installation_repositories':
+                return InstallationRepositoriesEvent.read(within());
             default:
                 return undefined;
         }

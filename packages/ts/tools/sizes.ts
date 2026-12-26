@@ -204,8 +204,9 @@ const BUDGETS: Readonly<Record<string, number>> = {
     'forge-contents': 6_700,
     // A webhook delivery named by its headers and its push, release, pull request, run or issue read
     // from its body; the items it holds and their readers are `forge`'s. Raised for the repository
-    // each names as the delivery describes it.
-    'forge-events': 4_300,
+    // each names as the delivery describes it, and for a reference made, a package published, a
+    // repository changed and an installation's repositories.
+    'forge-events': 4_900,
     // A caller's own GraphQL queries, mutations and connections, and the batch of several
     // repositories' releases and tags in one query; the GraphQL request and its readers are
     // `forge`'s. Raised for many files read in one query, each blob's size read as Rust's `u64`

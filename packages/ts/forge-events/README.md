@@ -15,6 +15,12 @@ the core's `Commit`, `Release`, `PullRequest` or `Issue`. Its `source` is
 the repository as the delivery describes it: its id, its page, who may see it,
 its topics and the rest, and what the forge did not say left unsaid.
 
+What an owner's repositories came to is read too, where GitHub and Forgejo say
+it: a branch or a tag made (`CreateEvent`), a package's version published
+(`PackageEvent`), a repository made or changed (`RepositoryEvent`), and an app's
+installation given repositories or losing them
+(`InstallationRepositoriesEvent`).
+
 Whether a delivery came from its forge is `@nightworksio/lunarlight-webhook`'s
 to verify, by the scheme of the forge the headers name, before its body is
 read.
