@@ -8,7 +8,7 @@ use lunarlight_http::{Http, HttpError, Request, Response};
 use crate::destination::Destination;
 use crate::hosted::{NoResolver, Unkept};
 use crate::origins::{self, Origins};
-use crate::outward::{self, Inward};
+use crate::outward::{self, Inward, Names};
 use crate::policy::{Outward, Policy, SpecialUse};
 use crate::redirect;
 use crate::resolver::Resolver;
@@ -141,20 +141,26 @@ impl<C, R: Resolver> Egress<C, R> {
         if let Some(hosts) = &self.policy.hosts {
             hosts.admit(&Destination::of(&request.url)?)?;
         }
+        let names = self.policy.names();
         let judged = match self.policy.outward {
             // A request held to addresses is judged by them, and no resolver
             // is asked for others.
-            Outward::NamesUnchecked if request.addresses.is_none() => outward::written(request),
+            Outward::NamesUnchecked if request.addresses.is_none() => {
+                outward::written(request, names.one_label)
+            }
             // Where names go unchecked a special-use name is refused as it
             // is written, whatever the policy says of looking one up: a
             // request held to addresses is judged by them, and nothing is
             // looked up for it either.
             Outward::NamesUnchecked => {
-                outward::checking(&self.resolver, request, SpecialUse::Refused).await
+                let special_use = SpecialUse::Refused;
+                let names = Names {
+                    special_use,
+                    ..names
+                };
+                outward::checking(&self.resolver, request, names).await
             }
-            Outward::Only => {
-                outward::checking(&self.resolver, request, self.policy.special_use).await
-            }
+            Outward::Only => outward::checking(&self.resolver, request, names).await,
             Outward::InternalAllowed => anywhere(request),
         }?;
         // Wherever else it may lead, it does not lead back here.

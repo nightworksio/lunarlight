@@ -7,7 +7,8 @@ use lunarlight_secret::SecretText;
 
 use crate::hosts::Hosts;
 use crate::identity::Identity;
-use crate::outward::ends_at;
+use crate::one_label::OneLabel;
+use crate::outward::{Names, ends_at};
 use crate::pin::Pin;
 
 /// What every request an application sends is held to.
@@ -84,6 +85,11 @@ pub struct Policy {
     /// Whether a special-use name is refused or looked up, where internal
     /// addresses are not allowed. [`SpecialUse`] says which names are.
     pub special_use: SpecialUse,
+    /// The hosts of one label, such as `db` or `localhost`, a request may
+    /// lead to where internal addresses are not allowed; every other name of
+    /// one label is refused unasked. [`OneLabel`] says what naming one lets
+    /// through.
+    pub one_label: OneLabel,
     /// The certificate shown to a service that asks who connects, on every
     /// TLS connection, a request's and a stream's alike.
     pub identity: Option<Identity>,
@@ -145,6 +151,7 @@ impl Policy {
         redirects: 0,
         hosts: None,
         special_use: SpecialUse::Refused,
+        one_label: OneLabel::NONE,
         identity: None,
         own: Vec::new(),
     };
@@ -231,6 +238,41 @@ impl Policy {
         Self {
             special_use: SpecialUse::LookedUp,
             ..self
+        }
+    }
+
+    /// The policy with a request let lead to the hosts of one label `hosts`
+    /// names, wherever they are, this network and this machine included.
+    ///
+    /// Where a policy lets requests out on the internet alone, a name of one
+    /// label is refused before anyone is asked what it stands for. A named
+    /// one is looked up, and `localhost` is this machine's address without
+    /// being asked about; what it stands for is what the request is held
+    /// to, and is not judged for being internal. The policy's
+    /// [`hosts`](Self::hosts) and [`own`](Self::own) hold for it as for any
+    /// other. Where names go unchecked it passes as it is written, and where
+    /// internal addresses are allowed every name does.
+    ///
+    /// ```
+    /// use lunarlight_egress::{OneLabel, Policy};
+    ///
+    /// let policy = Policy::STANDARD.one_label(OneLabel::new(["db"])?);
+    /// assert!(policy.one_label.iter().eq(["db"]));
+    /// # Ok::<(), lunarlight_egress::NotAHost>(())
+    /// ```
+    #[must_use]
+    pub fn one_label(self, hosts: OneLabel) -> Self {
+        Self {
+            one_label: hosts,
+            ..self
+        }
+    }
+
+    /// How it takes the names no resolver on the internet answers for.
+    pub(crate) const fn names(&self) -> Names<'_> {
+        Names {
+            special_use: self.special_use,
+            one_label: &self.one_label,
         }
     }
 
@@ -494,6 +536,7 @@ mod tests {
                 redirects: 0,
                 hosts: None,
                 special_use: SpecialUse::Refused,
+                one_label: OneLabel::NONE,
                 identity: None,
                 own: Vec::new(),
             }
@@ -605,6 +648,22 @@ mod tests {
             }
         );
         assert_eq!(SpecialUse::default(), SpecialUse::Refused);
+    }
+
+    #[test]
+    fn naming_hosts_of_one_label_changes_nothing_else() {
+        let policy = Policy {
+            redirects: 3,
+            ..Policy::STANDARD
+        };
+        let one_label = OneLabel::new(["db"]).unwrap();
+        assert_eq!(
+            policy.clone().one_label(one_label.clone()),
+            Policy {
+                one_label,
+                ..policy
+            }
+        );
     }
 
     #[test]

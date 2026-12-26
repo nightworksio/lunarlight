@@ -32,6 +32,9 @@ impl Explain for Inward {
             Self::SpecialUse(_) => {
                 "Give an address on the internet, or allow internal ones if this name is your own service's."
             }
+            Self::OneLabel => {
+                "Give an address on the internet, or name this host in the policy if it is your own service."
+            }
             Self::Unlisted(_) => {
                 "Give an address on a host the policy lists, or list the host if it is meant to be reached."
             }
@@ -100,6 +103,17 @@ const UNLISTED: &str = "The list was not taken, so nothing is allowed by it.";
 /// what is wrong with it as the detail where the error says more.
 impl Explain for NotAHost {
     fn explain(&self, code: Code) -> Problem {
+        if self.reason() == EntryFault::Labels {
+            return Problem::new(
+                code,
+                format!(
+                    "Host number {} on the list is not a name of one label.",
+                    self.place()
+                ),
+                UNLISTED,
+                "Write it as one label, such as db, and leave out a longer name or an address, which is judged by where it leads.",
+            );
+        }
         let problem = Problem::new(
             code,
             format!(
@@ -254,7 +268,7 @@ mod tests {
     use std::net::{IpAddr, Ipv4Addr};
 
     use super::*;
-    use crate::{Hosts, Origins};
+    use crate::{Hosts, OneLabel, Origins};
     use lunarlight_http::HostName;
 
     lunarlight_problem::codes! {
@@ -294,6 +308,11 @@ mod tests {
                 Inward::SpecialUse("local"),
                 "The address may not be reached: its host is a special-use name, which leads nowhere on the internet.",
                 "Give an address on the internet, or allow internal ones if this name is your own service's.",
+            ),
+            (
+                Inward::OneLabel,
+                "The address may not be reached: its host is a name of one label, which no host on the internet has.",
+                "Give an address on the internet, or name this host in the policy if it is your own service.",
             ),
             (
                 Inward::Unlisted("cdn.example".to_owned()),
@@ -447,6 +466,23 @@ mod tests {
                 "The host name holds a character other than a letter, digit, hyphen or dot, at byte 5."
             )
         );
+
+        let longer = OneLabel::new(["db", "api.example"]).unwrap_err();
+        let longer = longer.explain(INWARD);
+        assert_eq!(longer.code(), INWARD);
+        assert_eq!(
+            longer.what(),
+            "Host number 2 on the list is not a name of one label."
+        );
+        assert_eq!(
+            longer.means(),
+            "The list was not taken, so nothing is allowed by it."
+        );
+        assert_eq!(
+            longer.todo(),
+            "Write it as one label, such as db, and leave out a longer name or an address, which is judged by where it leads."
+        );
+        assert_eq!(longer.detail(), None);
 
         let listed = std::iter::repeat_n("https://cdn.example", 11).chain(["cdn.example"]);
         let origin = Origins::new(listed).unwrap_err().explain(INWARD);

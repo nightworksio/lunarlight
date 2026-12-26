@@ -12,6 +12,8 @@ mod egress;
 #[cfg(test)]
 mod following;
 #[cfg(test)]
+mod one_label;
+#[cfg(test)]
 mod outward;
 #[cfg(test)]
 mod resolver;

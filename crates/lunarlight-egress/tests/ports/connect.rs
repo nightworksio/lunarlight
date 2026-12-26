@@ -95,6 +95,25 @@ fn a_dial_is_judged_by_the_rules_a_request_is() {
     assert!(judged(listed.outward(Outward::InternalAllowed), &resolver, upper).is_ok());
 }
 
+/// Where names go unchecked, a special-use name is refused as it is written,
+/// though the policy would have one looked up and the dial says where it
+/// leads: nobody looked, so nobody knows that it leads there.
+#[test]
+fn a_dial_of_a_special_use_name_is_refused_where_names_go_unchecked() {
+    let resolver = FakeResolver::default();
+    let policy = Policy::STANDARD
+        .outward(Outward::NamesUnchecked)
+        .special_use_looked_up();
+    let printer = || Dial::plain("printer.local", 25).unwrap();
+    for dial in [printer(), held(printer(), &[OUT_V4])] {
+        assert_eq!(
+            judged(policy.clone(), &resolver, dial),
+            Err(Inward::SpecialUse("local"))
+        );
+    }
+    assert_eq!(resolver.asked(), Vec::<String>::new());
+}
+
 #[test]
 fn a_dial_held_to_addresses_already_is_judged_by_them() {
     let resolver = FakeResolver::default();

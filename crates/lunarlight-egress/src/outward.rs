@@ -23,18 +23,24 @@
 //! so wherever one leads is near or nowhere, and a resolver asked for it
 //! tells whoever listens which internal names a caller tried.
 //!
+//! Any other name of one label, such as `db`, is refused unasked as well: no
+//! host on the internet has one. A policy names the few it lets a request
+//! lead to, [`OneLabel`], and each leads where it leads, this network
+//! included.
+//!
 //! `localhost` and the names beneath it stand for this machine on every
 //! machine: they are its address in another spelling, and are judged as that
 //! wherever a special-use name is looked up, so no resolver is asked for one
 //! and none can say it stands for anywhere else.
 
 use std::fmt;
-use std::net::{IpAddr, Ipv4Addr};
+use std::net::{IpAddr, Ipv4Addr, Ipv6Addr};
 
 use lunarlight_http::host::{customary, special_use};
 use lunarlight_http::{Request, UnansweredKind};
 
 use crate::destination::{Destination, has_empty_label};
+use crate::one_label::{OneLabel, one_label};
 use crate::policy::{Policy, SpecialUse};
 use crate::resolver::{Resolver, Unresolved};
 
@@ -70,6 +76,9 @@ pub enum Inward {
     /// nowhere on the internet: one of IANA's registry, `internal`, or a
     /// customary name of a local network, `lan` or `localdomain`.
     SpecialUse(&'static str),
+    /// The host is a name of one label, such as `db`, which no host on the
+    /// internet has, and not one the policy names.
+    OneLabel,
     /// The host, as a resolver would be asked for it, is not one the policy
     /// lists.
     Unlisted(String),
@@ -95,6 +104,7 @@ impl Inward {
             | Self::Nowhere
             | Self::Internal(_)
             | Self::SpecialUse(_)
+            | Self::OneLabel
             | Self::Unlisted(_)
             | Self::Cleartext
             | Self::Own(_) => UnansweredKind::Refused,
@@ -112,6 +122,7 @@ impl Inward {
             Self::Nowhere => "nowhere",
             Self::Internal(_) => "internal",
             Self::SpecialUse(_) => "special_use",
+            Self::OneLabel => "one_label",
             Self::Unlisted(_) => "unlisted",
             Self::Cleartext => "cleartext",
             Self::Own(_) => "own",
@@ -138,6 +149,9 @@ impl fmt::Display for Inward {
             Self::SpecialUse(_) => {
                 f.write_str("its host is a special-use name, which leads nowhere on the internet")
             }
+            Self::OneLabel => {
+                f.write_str("its host is a name of one label, which no host on the internet has")
+            }
             Self::Unlisted(_) => f.write_str("its host is not one the policy lists"),
             Self::Cleartext => {
                 f.write_str("it is not secured, so no secret is sent in its handshake")
@@ -149,6 +163,23 @@ impl fmt::Display for Inward {
 
 impl std::error::Error for Inward {}
 
+/// How a policy takes the names no resolver on the internet answers for.
+#[derive(Debug, Clone, Copy)]
+pub(crate) struct Names<'a> {
+    /// Whether a special-use name is refused or looked up.
+    pub(crate) special_use: SpecialUse,
+    /// The hosts of one label it lets a request lead to, wherever they are.
+    pub(crate) one_label: &'a OneLabel,
+}
+
+impl Names<'static> {
+    /// Each refused, as the standard policy refuses them.
+    const REFUSED: Self = Self {
+        special_use: SpecialUse::Refused,
+        one_label: &OneLabel::NONE,
+    };
+}
+
 /// Every address `host` stands for, each out on the internet.
 ///
 /// An address written as the host is judged as it is written, and the
@@ -156,27 +187,33 @@ impl std::error::Error for Inward {}
 ///
 /// # Errors
 ///
-/// Where the name has an empty label or is a special-use one, it stands
-/// for nothing, the resolver could not answer, or any address it stands for
-/// is internal, even beside one that is not.
+/// Where the name has an empty label, is a special-use one or has one label
+/// alone, it stands for nothing, the resolver could not answer, or any
+/// address it stands for is internal, even beside one that is not.
 pub async fn addresses(resolver: &impl Resolver, host: &str) -> Result<Vec<IpAddr>, Inward> {
-    looked_up(resolver, host, SpecialUse::Refused).await
+    looked_up(resolver, host, Names::REFUSED).await
 }
 
-/// Every address `host` stands for, each out on the internet, with a
-/// special-use name refused or looked up as `special` says.
+/// Every address `host` stands for, each out on the internet but where
+/// `names` lets the host lead anywhere, with every other name refused or
+/// looked up as they say.
 async fn looked_up(
     resolver: &impl Resolver,
     host: &str,
-    special: SpecialUse,
+    names: Names<'_>,
 ) -> Result<Vec<IpAddr>, Inward> {
-    let found = if let Some(address) = literal(host) {
-        vec![address]
-    } else {
-        named(host, special)?;
-        resolver.addresses(host).await.map_err(Inward::Unresolved)?
-    };
-    outside(found)
+    if let Some(address) = literal(host) {
+        return outside(vec![address]);
+    }
+    let let_in = names.one_label.names(host);
+    if let_in && here(host) {
+        return Ok(vec![Ipv4Addr::LOCALHOST.into(), Ipv6Addr::LOCALHOST.into()]);
+    }
+    if !let_in {
+        named(host, names.special_use)?;
+    }
+    let found = resolver.addresses(host).await.map_err(Inward::Unresolved)?;
+    if let_in { some(found) } else { outside(found) }
 }
 
 /// `request`, held to the addresses its host was just checked against, and
@@ -190,18 +227,18 @@ async fn looked_up(
 ///
 /// Where the URL names no host that may be reached, as [`Inward`] says.
 pub async fn checked(resolver: &impl Resolver, request: Request) -> Result<Request, Inward> {
-    checking(resolver, request, SpecialUse::Refused).await
+    checking(resolver, request, Names::REFUSED).await
 }
 
-/// `request`, checked as [`checked`] checks it, with a special-use name
-/// refused or looked up as `special` says.
+/// `request`, checked as [`checked`] checks it, with the names nobody on the
+/// internet answers for taken as `names` say.
 pub(crate) async fn checking(
     resolver: &impl Resolver,
     request: Request,
-    special: SpecialUse,
+    names: Names<'_>,
 ) -> Result<Request, Inward> {
     let destination = Destination::of(&request.url)?;
-    let found = held_to(resolver, destination.host(), request.addresses, special).await?;
+    let found = held_to(resolver, destination.host(), request.addresses, names).await?;
     Ok(Request {
         url: destination.spelled(request.url),
         addresses: Some(found),
@@ -211,23 +248,25 @@ pub(crate) async fn checking(
 
 /// The addresses a connection to `host` may be made to: those it is `held`
 /// to where it is, judged as they are, and otherwise those it is looked up
-/// as, with a special-use name refused or looked up as `special` says.
+/// as, with the names nobody on the internet answers for taken as `names`
+/// say.
 ///
 /// What a request and a connection alike are checked by, once each.
 pub(crate) async fn held_to(
     resolver: &impl Resolver,
     host: &str,
     held: Option<Vec<IpAddr>>,
-    special: SpecialUse,
+    names: Names<'_>,
 ) -> Result<Vec<IpAddr>, Inward> {
     match (held, literal(host)) {
-        (None, _) => looked_up(resolver, host, special).await,
+        (None, _) => looked_up(resolver, host, names).await,
         // A client handed an address as the host connects to that address,
         // whatever else it was told, so it has to be one of them.
         (Some(held), Some(written)) if !held.contains(&written) => Err(Inward::Nowhere),
         (Some(held), Some(_)) => outside(held),
+        (Some(held), None) if names.one_label.names(host) => some(held),
         (Some(held), None) => {
-            named(host, special)?;
+            named(host, names.special_use)?;
             outside(held)
         }
     }
@@ -240,29 +279,32 @@ pub(crate) async fn held_to(
 /// but a special-use name, `localhost` and the names beneath it among them,
 /// is refused as it is written. It is refused whatever the policy says of
 /// looking one up: nothing is looked up here, so one that passed would be
-/// judged by nothing at all.
-pub(crate) fn written(request: Request) -> Result<Request, Inward> {
+/// judged by nothing at all. So is a name of one label, but for one `let_in`
+/// names.
+pub(crate) fn written(request: Request, let_in: &OneLabel) -> Result<Request, Inward> {
     let destination = Destination::of(&request.url)?;
-    as_written(destination.host())?;
+    as_written(destination.host(), let_in)?;
     Ok(Request {
         url: destination.spelled(request.url),
         ..request
     })
 }
 
-/// Nothing where `host`, as it is written, is no internal address and no
-/// special-use name, which is all that is judged where names go unchecked.
-pub(crate) fn as_written(host: &str) -> Result<(), Inward> {
+/// Nothing where `host`, as it is written, is no internal address, no
+/// special-use name and no name of one label but one `let_in` names, which
+/// is all that is judged where names go unchecked.
+pub(crate) fn as_written(host: &str, let_in: &OneLabel) -> Result<(), Inward> {
     match literal(host) {
         Some(address) => outside(vec![address]).map(drop),
+        None if let_in.names(host) => Ok(()),
         None => named(host, SpecialUse::Refused),
     }
 }
 
 /// Nothing where `name` may be asked about: it has no empty label, it is no
 /// special-use name and no customary name of a local network, or `special`
-/// has such a name looked up, and it is not one of the names of this
-/// machine.
+/// has such a name looked up, it is not one of the names of this machine,
+/// and it has more than one label.
 fn named(name: &str, special: SpecialUse) -> Result<(), Inward> {
     if has_empty_label(name) {
         return Err(Inward::Nameless);
@@ -274,6 +316,9 @@ fn named(name: &str, special: SpecialUse) -> Result<(), Inward> {
     }
     if here(name) {
         return Err(Inward::Internal(IpAddr::V4(Ipv4Addr::LOCALHOST)));
+    }
+    if one_label(name) {
+        return Err(Inward::OneLabel);
     }
     Ok(())
 }
@@ -303,11 +348,18 @@ pub(crate) fn elsewhere(
     }
 }
 
+/// `addresses`, where there are any.
+fn some(addresses: Vec<IpAddr>) -> Result<Vec<IpAddr>, Inward> {
+    if addresses.is_empty() {
+        Err(Inward::Nowhere)
+    } else {
+        Ok(addresses)
+    }
+}
+
 /// `addresses`, where there are any and none is internal.
 fn outside(addresses: Vec<IpAddr>) -> Result<Vec<IpAddr>, Inward> {
-    if addresses.is_empty() {
-        return Err(Inward::Nowhere);
-    }
+    let addresses = some(addresses)?;
     match addresses.iter().find(|address| internal(**address)) {
         Some(address) => Err(Inward::Internal(*address)),
         None => Ok(addresses),

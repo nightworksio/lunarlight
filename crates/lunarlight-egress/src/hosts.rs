@@ -64,7 +64,7 @@ impl Hosts {
     pub fn new<S: AsRef<str>>(listed: impl IntoIterator<Item = S>) -> Result<Self, NotAHost> {
         list::read(listed, list::host)
             .map(Self)
-            .map_err(|refused| NotAHost { refused })
+            .map_err(NotAHost::refused)
     }
 
     /// Whether `host`, spelled any way a URL may spell it, is on the list.
@@ -112,7 +112,8 @@ fn reached_form(host: &str) -> Option<String> {
     Some(unrooted(&host.to_string()).to_owned())
 }
 
-/// An entry of a host list that is not a host.
+/// An entry of a host list that is not a host, or of a list of hosts of one
+/// label that has more.
 ///
 /// It says where the entry stands, what is wrong with it and the byte of
 /// the entry the fault is at, and not what the entry says: an entry that is
@@ -123,6 +124,11 @@ pub struct NotAHost {
 }
 
 impl NotAHost {
+    /// The entry `refused` says is no host its list holds.
+    pub(crate) const fn refused(refused: Refused) -> Self {
+        Self { refused }
+    }
+
     /// Where the entry stands in the list, the first being 1.
     #[must_use]
     pub const fn place(&self) -> usize {
@@ -156,6 +162,11 @@ impl NotAHost {
 
 impl fmt::Display for NotAHost {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        // A host with more labels than its list takes is a host on its own.
+        if self.reason() == EntryFault::Labels {
+            let (place, fault, at) = (self.place(), self.reason(), self.at());
+            return write!(f, "host number {place} on the list: {fault}, at byte {at}");
+        }
         // Every fault of a host has a detail: only an origin's has none.
         let detail = list::detail(self.reason(), self.at())
             .map(|detail| format!(": {detail}"))

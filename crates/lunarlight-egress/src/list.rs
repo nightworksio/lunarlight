@@ -54,6 +54,9 @@ pub enum EntryFault {
     /// written, and browsers, Node and the Rust clients read it through
     /// UTS #46 and refuse it, so no request reaches the host.
     Unreached,
+    /// The entry of a list of hosts of one label has more than one, or is an
+    /// address.
+    Labels,
     /// The entry of a list of origins is not an origin on its own: it is
     /// not an `http` or `https` URL with a host, or carries a user, a path,
     /// a query or a fragment.
@@ -70,6 +73,7 @@ impl EntryFault {
             Self::Name(fault) => fault.kind(),
             Self::Address => "address",
             Self::Unreached => "unreached",
+            Self::Labels => "labels",
             Self::Origin => "not_an_origin",
         }
     }
@@ -83,6 +87,7 @@ impl fmt::Display for EntryFault {
             Self::Name(fault) => fmt::Display::fmt(fault, f),
             Self::Address => f.write_str("the host is not written as an address is"),
             Self::Unreached => f.write_str("the host has an A-label no client reaches"),
+            Self::Labels => f.write_str("the host is not a name of one label"),
             Self::Origin => {
                 f.write_str("the entry is not a scheme and a host, with any port, on their own")
             }
@@ -157,6 +162,18 @@ pub(crate) fn host(host: &str) -> Result<String, Misread> {
         // its owner reads that it is the spelling that is wrong.
         Err(_) => Err((EntryFault::Address, 0)),
     }
+}
+
+/// `entry`, a host name of one label, in the form [`host`] gives it. Where it
+/// is a host with more, or an address, the byte of `entry` its first label
+/// ends at.
+pub(crate) fn label(entry: &str) -> Result<String, Misread> {
+    const ENDS: [char; 2] = ['.', ':'];
+    let name = host(entry)?;
+    if name.contains(ENDS) {
+        return Err((EntryFault::Labels, entry.find(ENDS).unwrap_or_default()));
+    }
+    Ok(name)
 }
 
 /// `host` as a URL writes it.
@@ -302,6 +319,11 @@ mod tests {
                 EntryFault::Unreached,
                 "unreached",
                 "the host has an A-label no client reaches",
+            ),
+            (
+                EntryFault::Labels,
+                "labels",
+                "the host is not a name of one label",
             ),
             (
                 EntryFault::Origin,

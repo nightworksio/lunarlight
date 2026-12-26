@@ -43,6 +43,11 @@ fn each_refusal_says_why_and_whether_asking_again_may_help() {
             "its host is a special-use name, which leads nowhere on the internet",
         ),
         (
+            Inward::OneLabel,
+            "one_label",
+            "its host is a name of one label, which no host on the internet has",
+        ),
+        (
             Inward::Unlisted("cdn.example".to_owned()),
             "unlisted",
             "its host is not one the policy lists",
@@ -63,14 +68,14 @@ fn each_refusal_says_why_and_whether_asking_again_may_help() {
 #[test]
 fn a_request_judged_as_written_is_refused_for_an_internal_host_and_held_to_nothing() {
     for url in ["http://127.1/", "http://0xa9fea9fe/", "http://[::1]/"] {
-        let refused = written(calling(url));
+        let refused = written(calling(url), &OneLabel::NONE);
         assert!(
             matches!(refused, Err(Inward::Internal(_))),
             "{url}: {refused:?}"
         );
     }
     assert_eq!(
-        written(calling("ftp://api.out-there/")),
+        written(calling("ftp://api.out-there/"), &OneLabel::NONE),
         Err(Inward::Nameless)
     );
     for (url, spelled) in [
@@ -79,10 +84,13 @@ fn a_request_judged_as_written_is_refused_for_an_internal_host_and_held_to_nothi
             "https://localhost.out-there/x",
             "https://localhost.out-there/x",
         ),
-        ("https://notlocalhost/x", "https://notlocalhost/x"),
         ("https:\\\\api.out-there\\x", "https://api.out-there/x"),
     ] {
-        assert_eq!(written(calling(url)), Ok(calling(spelled)), "{url}");
+        assert_eq!(
+            written(calling(url), &OneLabel::NONE),
+            Ok(calling(spelled)),
+            "{url}"
+        );
     }
 }
 
@@ -103,7 +111,7 @@ fn a_special_use_name_is_refused_as_written() {
         ("https://box.localdomain/", "localdomain"),
     ] {
         assert_eq!(
-            written(calling(url)),
+            written(calling(url), &OneLabel::NONE),
             Err(Inward::SpecialUse(listed)),
             "{url}"
         );
@@ -131,8 +139,6 @@ fn the_names_of_this_machine_are_its_address_wherever_names_are_looked_up() {
     }
     for name in [
         "localhost.out-there",
-        "notlocalhost",
-        "localhost-a",
         "printer.local",
         "db.internal",
         "nas.lan",
@@ -168,5 +174,28 @@ fn an_address_of_the_hosts_own_is_refused_however_it_is_reached() {
         elsewhere(&Policy::STANDARD, "192.88.99.10", Some(&[own])),
         Ok(()),
         "a policy that names none refuses none"
+    );
+}
+
+/// A name of one label is refused as it is written, whether or not
+/// special-use names are looked up, and one the policy names is not.
+#[test]
+fn a_name_of_one_label_is_refused_unless_it_is_named() {
+    for name in ["db", "db.", "notlocalhost", "localhost-a"] {
+        for special in SpecialUse::ALL {
+            assert_eq!(named(name, special), Err(Inward::OneLabel), "{name}");
+        }
+    }
+    let let_in = OneLabel::new(["db", "localhost"]).unwrap();
+    for url in ["http://db:5432/", "http://DB./", "http://localhost/"] {
+        assert!(written(calling(url), &let_in).is_ok(), "{url}");
+    }
+    assert_eq!(
+        written(calling("http://redis/"), &let_in),
+        Err(Inward::OneLabel)
+    );
+    assert_eq!(
+        written(calling("http://app.localhost/"), &let_in),
+        Err(Inward::SpecialUse("localhost"))
     );
 }
