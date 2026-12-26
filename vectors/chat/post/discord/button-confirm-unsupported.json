@@ -1,0 +1,30 @@
+{
+  "component": "chat",
+  "case": "post/discord/button-confirm-unsupported",
+  "input": {
+    "target": {
+      "vendor": "discord",
+      "token": "bot-test-token",
+      "place": "1566184281406177531"
+    },
+    "post": {
+      "title": "Release 2.0",
+      "markdown": "It is out.",
+      "buttons": [
+        {
+          "label": "Merge",
+          "id": "merge",
+          "confirm": {
+            "title": "Merge  it?",
+            "text": "Merges *#12* into main.\nNo one is asked again.",
+            "yes": "Merge",
+            "no": "Not now"
+          }
+        }
+      ]
+    }
+  },
+  "expect": {
+    "error": "unsupported"
+  }
+}

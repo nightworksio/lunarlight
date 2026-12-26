@@ -1,0 +1,143 @@
+{
+  "component": "chat",
+  "case": "post/slack/buttons-confirmed-and-of-any-value",
+  "input": {
+    "target": {
+      "vendor": "slack",
+      "token": "xoxb-test-token",
+      "place": "C0123456789"
+    },
+    "post": {
+      "title": "Release 2.0",
+      "markdown": "It is out.",
+      "buttons": [
+        {
+          "label": "Merge",
+          "id": "merge",
+          "style": "primary",
+          "plain": "lunar/widget#12",
+          "confirm": {
+            "title": "Merge  it?",
+            "text": "Merges *#12* into main.\nNo one is asked again.",
+            "yes": "Merge",
+            "no": "Not now"
+          }
+        },
+        {
+          "label": "Drop",
+          "id": "drop",
+          "style": "danger",
+          "value": "{\"number\":12}",
+          "confirm": {
+            "title": "Merge  it?",
+            "text": "Merges *#12* into main.\nNo one is asked again.",
+            "yes": "Merge",
+            "no": "Not now"
+          }
+        }
+      ]
+    }
+  },
+  "expect": {
+    "ok": {
+      "title": "Release 2.0",
+      "requests": [
+        {
+          "method": "POST",
+          "url": "https://slack.com/api/chat.postMessage",
+          "headers": [
+            "Authorization: Bearer xoxb-test-token",
+            "Content-Type: application/json; charset=utf-8"
+          ],
+          "body": {
+            "channel": "C0123456789",
+            "text": "Release 2.0\n\nIt is out.",
+            "blocks": [
+              {
+                "type": "header",
+                "text": {
+                  "type": "plain_text",
+                  "text": "Release 2.0",
+                  "emoji": true
+                }
+              },
+              {
+                "type": "section",
+                "text": {
+                  "type": "mrkdwn",
+                  "text": "It is out.",
+                  "verbatim": true
+                }
+              },
+              {
+                "type": "actions",
+                "elements": [
+                  {
+                    "type": "button",
+                    "text": {
+                      "type": "plain_text",
+                      "text": "Merge"
+                    },
+                    "action_id": "merge",
+                    "value": "lunar/widget#12",
+                    "style": "primary",
+                    "confirm": {
+                      "title": {
+                        "type": "plain_text",
+                        "text": "Merge it?"
+                      },
+                      "text": {
+                        "type": "plain_text",
+                        "text": "Merges *#12* into main.\nNo one is asked again."
+                      },
+                      "confirm": {
+                        "type": "plain_text",
+                        "text": "Merge"
+                      },
+                      "deny": {
+                        "type": "plain_text",
+                        "text": "Not now"
+                      }
+                    }
+                  },
+                  {
+                    "type": "button",
+                    "text": {
+                      "type": "plain_text",
+                      "text": "Drop"
+                    },
+                    "action_id": "drop",
+                    "value": "{\"number\":12}",
+                    "style": "danger",
+                    "confirm": {
+                      "title": {
+                        "type": "plain_text",
+                        "text": "Merge it?"
+                      },
+                      "text": {
+                        "type": "plain_text",
+                        "text": "Merges *#12* into main.\nNo one is asked again."
+                      },
+                      "confirm": {
+                        "type": "plain_text",
+                        "text": "Merge"
+                      },
+                      "deny": {
+                        "type": "plain_text",
+                        "text": "Not now"
+                      },
+                      "style": "danger"
+                    }
+                  }
+                ]
+              }
+            ],
+            "unfurl_links": false,
+            "unfurl_media": false
+          },
+          "repeatable": false
+        }
+      ]
+    }
+  }
+}

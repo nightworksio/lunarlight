@@ -33,11 +33,14 @@
 //! - `footer`: Markdown its first message ends with;
 //! - `buttons`: each `{ "label", "url" }`, a link, or `{ "label", "id" }`,
 //!   an action, with `style`, `primary`, `secondary` (where it is left
-//!   out) or `danger`, and `value`, a JSON object written as text.
+//!   out) or `danger`, and `value`, a JSON object written as text, or
+//!   `plain`, a value of any text, and `confirm`, the dialog that confirms
+//!   it, `{ "title", "text", "yes", "no" }`.
 
 use jiff::Timestamp;
 use lunarlight_chat::{
-    ArchiveAfter, Button, Error, Limits, Mention, Post, Statuses, Style, Target, Vendor, Visibility,
+    ArchiveAfter, Button, Confirm, Error, Limits, Mention, Post, Statuses, Style, Target, Vendor,
+    Visibility,
 };
 use lunarlight_http::{Headers, IdempotencyKey, Request, Response};
 use lunarlight_secret::Secret;
@@ -128,7 +131,7 @@ pub(crate) struct Said {
 }
 
 /// A button a `post` carries: a link with `url`, or an action with `id`,
-/// `style` and perhaps `value`.
+/// `style` and perhaps `value` or `plain`, and `confirm`.
 #[derive(Deserialize)]
 #[serde(deny_unknown_fields)]
 pub(crate) struct Pressed {
@@ -137,6 +140,18 @@ pub(crate) struct Pressed {
     id: Option<String>,
     style: Option<String>,
     value: Option<String>,
+    plain: Option<String>,
+    confirm: Option<Confirming>,
+}
+
+/// The dialog a button is confirmed in.
+#[derive(Deserialize)]
+#[serde(deny_unknown_fields)]
+pub(crate) struct Confirming {
+    title: String,
+    text: String,
+    yes: String,
+    no: String,
 }
 
 /// The button `pressed` names.
@@ -153,8 +168,19 @@ pub(crate) fn button(pressed: &Pressed) -> Result<Button, Error> {
         }
         _ => panic!("a button names a url or an id"),
     };
-    match &pressed.value {
-        Some(value) => button.value(value),
+    let button = match (&pressed.value, &pressed.plain) {
+        (Some(value), None) => button.value(value)?,
+        (None, Some(value)) => button.plain_value(value)?,
+        (None, None) => button,
+        _ => panic!("a button carries one value"),
+    };
+    match &pressed.confirm {
+        Some(Confirming {
+            title,
+            text,
+            yes,
+            no,
+        }) => button.confirm(Confirm::new(title, text, yes, no)?),
         None => Ok(button),
     }
 }
