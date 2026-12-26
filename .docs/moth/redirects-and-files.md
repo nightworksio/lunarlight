@@ -118,7 +118,28 @@ what a `GET` or a `HEAD` asks of them, the first of these that holds:
 - A `*` names any version, so it holds for every file.
 - A condition that cannot be read is passed over.
 - A request of another method is not weighed: a handler that changes
-  something weighs its own conditions.
+  something weighs its own conditions, with `precondition`.
+
+`kept` says how long the file is kept, and by whom.
+
+### Any other answer
+
+`Cached` does the same for whatever a handler answers. Here the tag is
+made of the body:
+
+<!-- from: crates/lunarlight-moth/src/cached.rs -->
+
+```rust
+async fn rates(asked: Conditions) -> Result<Cached<&'static str>, Refusal> {
+    let minutes = CacheDirective::MaxAge(Duration::from_mins(5));
+    let kept = CacheControl::new([CacheDirective::Public, minutes])?;
+    Ok(Cached::new("1 EUR is 1.08 USD", kept).etag_of_body().asked(asked))
+}
+```
+
+An answer to someone who signed in is `private, no-store` unless you say
+how it is kept, and one that sets a cookie is never kept by a cache that
+several clients share.
 
 ### One range of it
 

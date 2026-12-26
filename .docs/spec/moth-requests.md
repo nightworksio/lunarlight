@@ -215,6 +215,63 @@ The same answers one range of a `GET` through `http`'s `range`, `206` or
 does not name the file are answered the whole: it names the file by its
 strong tag, or by the very second it was last changed at.
 
+## How long an answer is kept
+
+`Cached` puts `http`'s `CacheControl` on a successful answer, with the
+version it is, a `Revision` the handler knows or a tag made of its body,
+and what it varies by in one `Vary`. Handed the request's `Conditions`, it
+answers a client that holds the version a `304` with every header of the
+`200` that says nothing of a body, and one that asks for another a `412`.
+
+`precondition` holds a change to the version it is for, refused as
+`precondition` (412). A `File` weighs the same conditions by the same code.
+
+What an answer says is held to whose it is:
+
+- One to a request an admission let in, which it says by `mark_admitted`,
+  is `private, no-store` unless its handler writes a `Cache-Control`.
+  `moth-auth` says it of a bearer token and of a session that held.
+- One that sets a cookie is kept by no cache several clients share: a
+  `Cache-Control` its handler wrote is made `private`, and without one, or
+  with one that cannot be read, it is `private, no-store`.
+- One whose handler took the nonce is `no-store`.
+
+The headers that tell a server's own cache otherwise, `CDN-Cache-Control`
+among them, are taken from the last two.
+
+## A request sent again
+
+`Group::idempotent` carries out a change once for each `Idempotency-Key`,
+as draft-ietf-httpapi-idempotency-key-header-09 describes it, over
+`store`'s `Once`. It is asked last, inside every group's guards, so who may
+no longer have an answer is not given it again. A route that holds a
+connection cannot be added inside: `streamed`.
+
+| The request | The answer |
+|---|---|
+| no key | `idempotency_key_missing` (400), or carried out where it is `optional` |
+| a key that cannot be read, or two | `idempotency_key_unread` (400) |
+| it lacks what names its caller | as a handler that takes it refuses it |
+| nobody is named by it | `idempotency_key_callerless` (403) |
+| the first of its key | carried out |
+| sent again | the first answer |
+| its key was used for another | `idempotency_key_reused` (422) |
+| the first is under way | `idempotency_key_busy` (409), `Retry-After` |
+| what became of the first is not known | `idempotency_key_unsettled` (409) |
+| the first's answer is not given twice | `idempotency_key_unkept` (409) |
+| the store fails | `idempotency_key_unavailable` (503) |
+
+- A key is its caller's, whom the application names of an extractor, so
+  that a group whose routes nothing gives it is `unwired` at the start.
+- A request is its method, path, query and body, to the byte.
+- A method that is idempotent by RFC 9110 is let past without a key.
+- A `2xx` or a `3xx` is kept, without its cookies, its headers marked
+  sensitive and what says of the connection. One that says `no-store`, took
+  the nonce or is longer than the store keeps is not given again.
+- A `4xx` says that nothing was done and frees the key. A `5xx` holds it
+  until its end, a day, unless the group says `rolling_back`. A panic, a
+  client that goes away and a process that ends hold it as well.
+
 ## A test's requests
 
 A test writes a request for the test host part by part, as a

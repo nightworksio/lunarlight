@@ -394,6 +394,38 @@ does: a refusal is a problem document, and the answer has the request's
 id, its CORS headers and its line in the log. A `Before` may wait, as an
 admission may.
 
+## A request sent again
+
+A client that got no answer cannot know whether its payment was made.
+Hold the route to an `Idempotency-Key`, and the client sends the request
+again with the same key and is given the first answer:
+
+<!-- from: crates/lunarlight-moth/src/idempotency.rs -->
+
+```rust
+let keys = vec!["once".to_owned()];
+let once = Once::new(FakeKv::default(), FakeClock::default(), FakeRandom::seeded(1), keys);
+let payments = Group::new("/payments").idempotent(Idempotent::new(once, |Account(id): Account| Some(id)));
+let app = App::new(()).admitting(Accounts).group(payments, |app| app.post("", || async { "paid" }))?;
+```
+
+The function names who sent the request, of what a handler could take: a
+`Session` or a `Bearer` of `moth-auth`, or an extractor of your own as
+here. A key is theirs alone, so nobody reads another's answer by guessing
+one. Where nothing admits what it takes, the application does not start.
+
+What your handler answers says what happens to the key:
+
+- A `2xx` or a `3xx` is given again for a day, without its cookies. Write
+  `Cache-Control: no-store` on an answer that shows a secret once.
+- A `4xx` frees it, so answer one only where nothing was done.
+- A `5xx` holds it, as nobody can tell what was done. Say `rolling_back`
+  where your handlers leave nothing behind one.
+
+`optional` lets a request without a key past. Run `Once::sweep` in a job,
+or keys nobody asks with again stay in the store. A page of another origin
+sends the header only where your `Cors` lets it.
+
 ## Guards
 
 Each guard is off until you declare it, and holds a request before any
@@ -591,7 +623,7 @@ assert!(!format!("{:?}", entries[0]).contains("user:7"));
 
 Each part is a feature of `lunarlight-moth`, on by default, for an
 application that takes none of it to leave out: `webhook`, `health`,
-`schedule`, `limit`, `audit`, `sse` and `socket`.
+`schedule`, `limit`, `caching`, `idempotency`, `audit`, `sse` and `socket`.
 
 The specification is [moth.md](../spec/moth.md#an-application), and
 [moth-requests.md](../spec/moth-requests.md) for groups and middleware.
