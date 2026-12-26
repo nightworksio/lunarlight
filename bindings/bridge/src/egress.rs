@@ -6,7 +6,7 @@
 //!
 //! ```text
 //! { "outward": "only", "hosts": ["api.example", "192.0.2.7"], "special_use": "refused",
-//!   "own": ["203.0.113.9"] }
+//!   "one_label": ["db"], "own": ["203.0.113.9"] }
 //! ```
 //!
 //! `outward` is where a connection may lead, by the [`name`](Outward::name)
@@ -18,10 +18,11 @@
 //! the only hosts a connection may lead to, or `null` or left out for any;
 //! and `special_use`, by the [`name`](SpecialUse::name) of a
 //! [`SpecialUse`], `refused` or `looked_up`, whether a special-use name
-//! such as `printer.local` is refused unasked; and `own` this host's own
-//! addresses, which no connection leads back to however the rest is
-//! judged. Each may be left out for the policy's default: `only`, any
-//! host, `refused`, none. A policy's timeouts, its connect, its idle and
+//! such as `printer.local` is refused unasked; `one_label` the hosts of one
+//! label a connection may lead to wherever they are, each other one being
+//! refused unasked; and `own` this host's own addresses, which no connection
+//! leads back to however the rest is judged. Each may be left out for the
+//! policy's default: `only`, any host, `refused`, none, none. A policy's timeouts, its connect, its idle and
 //! any total, are not written: they hold a connection or a request that is
 //! made, which the host makes, and the check judges only where it may be.
 //!
@@ -49,12 +50,18 @@
 //! `{ "error": "<kind>" }` where it could not be looked up. A refusal is a
 //! [`Failure`] of the dial's own kind, `host` or `port`, or of what the
 //! policy refuses it for: `nameless`, `addressed`, `unresolved`, `nowhere`,
-//! `internal`, `special_use`, `unlisted`, `cleartext` or `own`.
+//! `internal`, `special_use`, `one_label`, `unlisted`, `cleartext` or `own`.
+//!
+//! [`internal_ranges`] answers the ranges a policy refuses as internal, a
+//! JSON list of them in CIDR notation, for a host to show or to write into
+//! a firewall.
 
 use std::net::IpAddr;
 use std::sync::Arc;
 
-use lunarlight_egress::{Egress as Judge, Hosts, Outward, Resolver, SpecialUse, Unresolved};
+use lunarlight_egress::{
+    Egress as Judge, Hosts, NotAHost, OneLabel, Outward, Resolver, SpecialUse, Unresolved, outward,
+};
 use lunarlight_secret::{SecretText, Segment};
 use lunarlight_socket::{Dial, Handshake};
 use serde::{Deserialize, Deserializer, de};
@@ -75,7 +82,21 @@ struct Given {
     #[serde(default, deserialize_with = "taking")]
     special_use: SpecialUse,
     #[serde(default)]
+    one_label: Vec<String>,
+    #[serde(default)]
     own: Vec<IpAddr>,
+}
+
+/// The ranges a policy refuses as internal, in the order of their addresses
+/// and none within a wider one, as a JSON list of texts in CIDR notation.
+///
+/// An address is judged by [`Egress::dialing`] and not by this list, as an
+/// IPv6 address that carries an IPv4 one is judged by the IPv4 one.
+#[must_use]
+pub fn internal_ranges() -> String {
+    let ranges = outward::internal_ranges();
+    let ranges: Vec<String> = ranges.iter().map(ToString::to_string).collect();
+    written(&ranges)
 }
 
 /// Where a connection leads where a policy does not say: where the
@@ -134,27 +155,20 @@ impl Egress {
     /// # Errors
     ///
     /// A [`Failure`] of kind `not_a_host` where an entry of `hosts` is no
-    /// host, with where it stands (`place`, the first being 1), what is
-    /// wrong with it (`reason`) and the byte it is at (`at`) in its detail
-    /// and nothing of what it says; and of kind `request` where `policy` is
-    /// not JSON of the shape above.
+    /// host, or one of `one_label` no host of one label, with where it
+    /// stands (`place`, the first being 1), what is wrong with it (`reason`)
+    /// and the byte it is at (`at`) in its detail and nothing of what it
+    /// says; and of kind `request` where `policy` is not JSON of the shape
+    /// above.
     pub fn new(policy: &str) -> Result<Self, Failure> {
         let given: Given = read_object(policy)?;
-        let hosts = given
-            .hosts
-            .map(|listed| {
-                Hosts::new(listed).map_err(|refused| {
-                    Failure::new(refused.kind(), refused)
-                        .with("place", refused.place())
-                        .with("reason", refused.reason().name())
-                        .with("at", refused.at())
-                })
-            })
-            .transpose()?;
+        let hosts = given.hosts.map(Hosts::new).transpose().map_err(misnamed)?;
+        let one_label = OneLabel::new(given.one_label).map_err(misnamed)?;
         Ok(Self(lunarlight_egress::Policy {
             outward: given.outward,
             hosts,
             special_use: given.special_use,
+            one_label,
             own: given.own,
             ..lunarlight_egress::Policy::STANDARD
         }))
@@ -232,6 +246,15 @@ impl Egress {
             })))
         })
     }
+}
+
+/// An entry of a list of hosts that is refused, as a host is told it: where
+/// it stands, what is wrong with it and the byte it is at.
+fn misnamed(refused: NotAHost) -> Failure {
+    Failure::new(refused.kind(), refused)
+        .with("place", refused.place())
+        .with("reason", refused.reason().name())
+        .with("at", refused.at())
 }
 
 /// The handshake `handshake` writes, each secret of its URL and its headers
@@ -384,6 +407,15 @@ mod tests {
         let looked = policy(&json!({ "special_use": "looked_up" }));
         let asks = looked.dialing(&special.to_string());
         assert!(matches!(asks, Step::Asks(_)));
+        let near = json!({ "host": "db", "port": 5432, "tls": false });
+        let refused = done(policy(&json!({})).dialing(&near.to_string())).unwrap_err();
+        assert_eq!(refused.kind, "one_label");
+        let labelled = policy(&json!({ "one_label": ["db"] }));
+        let dialed = looked_up(
+            labelled.dialing(&near.to_string()),
+            r#"{ "ok": ["10.0.0.7"] }"#,
+        );
+        assert_eq!(dialed.unwrap()["addresses"], json!(["10.0.0.7"]));
         let own = policy(&json!({ "outward": "internal_allowed", "own": ["10.0.0.7"] }));
         let refused = done(own.dialing(&internal.to_string())).unwrap_err();
         assert_eq!(refused.kind, "own");
@@ -455,6 +487,17 @@ mod tests {
     }
 
     #[test]
+    fn the_ranges_refused_are_the_crate_s_in_its_order() {
+        let ranges: Vec<String> = serde_json::from_str(&internal_ranges()).unwrap();
+        let crates = outward::internal_ranges();
+        assert_eq!(
+            ranges,
+            crates.iter().map(ToString::to_string).collect::<Vec<_>>()
+        );
+        assert!(ranges.contains(&"10.0.0.0/8".to_owned()), "{ranges:?}");
+    }
+
+    #[test]
     fn a_policy_leads_where_the_name_of_an_outward_says() {
         for outward in Outward::ALL {
             let given = json!({ "outward": outward.name() }).to_string();
@@ -483,6 +526,11 @@ mod tests {
         assert_eq!(refused.detail["reason"], "address");
         assert_eq!(refused.detail["at"], 0);
         assert!(!refused.message.contains("127.1"), "{refused}");
+        let refused = Egress::new(r#"{ "one_label": ["db", "api.example"] }"#).unwrap_err();
+        assert_eq!(refused.kind, "not_a_host");
+        assert_eq!(refused.detail["place"], 2);
+        assert_eq!(refused.detail["reason"], "labels");
+        assert_eq!(refused.detail["at"], 3);
         for wrong in [
             r#"{ "outward": "out" }"#,
             r#"{ "special_use": "maybe" }"#,
