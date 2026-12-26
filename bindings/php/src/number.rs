@@ -11,6 +11,7 @@
     feature = "http",
     feature = "json",
     feature = "jsonld",
+    feature = "merge",
     feature = "named",
     feature = "problem",
     feature = "secret",
@@ -30,6 +31,7 @@ use crate::failure;
     feature = "http",
     feature = "json",
     feature = "jsonld",
+    feature = "merge",
     feature = "named",
     feature = "problem",
     feature = "redact",
@@ -53,6 +55,7 @@ pub(crate) fn whole(count: impl TryInto<i64>) -> i64 {
     feature = "http",
     feature = "json",
     feature = "jsonld",
+    feature = "merge",
     feature = "named",
     feature = "problem",
     feature = "secret",
@@ -85,6 +88,7 @@ pub(crate) fn count<T: TryFrom<i64>>(
     feature = "http",
     feature = "json",
     feature = "jsonld",
+    feature = "merge",
     feature = "sse",
     feature = "yaml"
 ))]

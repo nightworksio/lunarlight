@@ -55,6 +55,8 @@ pub fn get_module(module: ModuleBuilder) -> ModuleBuilder {
     let module = crate::codegen::register(module);
     #[cfg(feature = "locale")]
     let module = crate::locale::register(module);
+    #[cfg(feature = "merge")]
+    let module = crate::merge::register(module);
     #[cfg(feature = "messageformat")]
     let module = crate::messageformat::register(module);
     #[cfg(feature = "problem")]

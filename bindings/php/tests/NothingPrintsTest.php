@@ -67,6 +67,7 @@ use Lunarlight\Locale\Languages;
 use Lunarlight\Locale\Range;
 use Lunarlight\Locale\Tag;
 use Lunarlight\Locale\TagError;
+use Lunarlight\Merge;
 use Lunarlight\MessageFormat\Formatter;
 use Lunarlight\MessageFormat\FunctionError;
 use Lunarlight\MessageFormat\Message;
@@ -419,6 +420,48 @@ final class NothingPrintsTest extends TestCase
             Range::class => [static fn(): object => Range::parse('en'), self::SHOWN],
             Languages::class => [null, self::SHOWN],
             AcceptLanguage::class => [static fn(): object => AcceptLanguage::read('en, nl;q=0.5'), self::SHOWN],
+            // merge: what a map or a text holds is behind a method, a key among it
+            Merge\MergeError::class => [
+                static fn(): object => Printing::thrown(
+                    static fn(): mixed => Merge\TextMerge::of(
+                        '',
+                        self::SECRET . "\n" . self::SECRET,
+                        '',
+                        new Merge\Limits()->lines(1),
+                    ),
+                ),
+                self::SHOWN,
+            ],
+            Merge\Limits::class => [static fn(): object => new Merge\Limits(), self::SHOWN],
+            Merge\Keyed::class => [null, self::SHOWN],
+            Merge\Merged::class => [
+                static fn(): object => Merge\Keyed::merge(
+                    [],
+                    [self::SECRET => self::SECRET],
+                    ['other' => [self::SECRET]],
+                ),
+                self::SHOWN,
+            ],
+            Merge\Conflict::class => [
+                static fn(): object => Merge\Keyed::merge(
+                    [self::SECRET => self::SECRET . '0'],
+                    [self::SECRET => self::SECRET . '1'],
+                    [self::SECRET => self::SECRET . '2'],
+                )->conflicts()[0],
+                self::SHOWN,
+            ],
+            Merge\TextMerge::class => [
+                static fn(): object => Merge\TextMerge::of(self::SECRET, self::SECRET . '1', self::SECRET . '2'),
+                self::SHOWN,
+            ],
+            Merge\Hunk::class => [
+                static fn(): object => Merge\TextMerge::of(
+                    self::SECRET,
+                    self::SECRET . '1',
+                    self::SECRET . '2',
+                )->hunks()[0],
+                self::SHOWN,
+            ],
             // messageformat
             Number::class => [static fn(): object => new Number('1.50'), self::SHOWN],
             Message::class => [static fn(): object => Message::parse('Hello {$name}'), self::SHOWN],
