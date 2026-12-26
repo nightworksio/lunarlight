@@ -6,9 +6,10 @@ use std::time::Duration;
 use jiff::Timestamp;
 use lunarlight_clock::{Clock, whole_second};
 use lunarlight_crypto::Verifier;
+use lunarlight_crypto::jws::Compact;
 
 use crate::error::{Error, Kind};
-use crate::format::{self, MOST_LIFE, name, signed};
+use crate::format::{MOST_LIFE, MOST_TOKEN_BYTES, carried, name, said, typ};
 use crate::hash::Hash;
 use crate::keys::Keys;
 use crate::mint::at;
@@ -20,11 +21,13 @@ use crate::mint::at;
 pub const LEEWAY: Duration = Duration::from_secs(60);
 
 /// What a presented token has to be: for a purpose, within a leeway of
-/// its times.
+/// its times, and from an issuer and for an audience where they are named.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub struct Expect<'a> {
     purpose: &'a str,
     leeway: Duration,
+    issuer: Option<&'a str>,
+    audience: Option<&'a str>,
 }
 
 impl<'a> Expect<'a> {
@@ -34,6 +37,31 @@ impl<'a> Expect<'a> {
         Self {
             purpose,
             leeway: LEEWAY,
+            issuer: None,
+            audience: None,
+        }
+    }
+
+    /// The same, made by `issuer`: a token that says another did, or says
+    /// nothing, is refused. Where none is named, who a token says made it is
+    /// not asked, and [`Claims::issuer`] says it.
+    #[must_use]
+    pub const fn issuer(self, issuer: &'a str) -> Self {
+        Self {
+            issuer: Some(issuer),
+            ..self
+        }
+    }
+
+    /// The same, read as `audience`: a token for others, or one that does
+    /// not say whom it is for, is refused. Where none is named, a token that
+    /// says whom it is for is refused too, since it is not said to be the
+    /// reader.
+    #[must_use]
+    pub const fn audience(self, audience: &'a str) -> Self {
+        Self {
+            audience: Some(audience),
+            ..self
         }
     }
 
@@ -57,6 +85,7 @@ pub struct Claims {
     issued: Timestamp,
     expires: Timestamp,
     subject: Option<String>,
+    issuer: Option<String>,
     spend: Spend,
 }
 
@@ -89,6 +118,13 @@ impl Claims {
     #[must_use]
     pub fn subject(&self) -> Option<&str> {
         self.subject.as_deref()
+    }
+
+    /// Who it says made it, where it says: the issuer that was expected,
+    /// where one was.
+    #[must_use]
+    pub fn issuer(&self) -> Option<&str> {
+        self.issuer.as_deref()
     }
 
     /// The hash of the token, by which its issuer finds what it kept of it.
@@ -127,6 +163,7 @@ impl fmt::Debug for Claims {
             .field("issued", &self.issued)
             .field("expires", &self.expires)
             .field("subject", &self.subject)
+            .field("issuer", &self.issuer)
             .field("spend", &self.spend)
             .finish()
     }
@@ -176,11 +213,13 @@ impl Keys {
     ///
     /// # Errors
     ///
-    /// [`Kind::BadPurpose`] where the purpose expected is no purpose a
-    /// token carries; then, of the token, [`Kind::Malformed`],
-    /// [`Kind::UnknownVersion`], [`Kind::UnknownKey`],
-    /// [`Kind::BadSignature`], [`Kind::WrongPurpose`], [`Kind::NotYetValid`]
-    /// and [`Kind::Expired`]; and [`Kind::Crypto`] where `verifier` could
+    /// [`Kind::BadPurpose`], [`Kind::BadIssuer`] and [`Kind::BadAudience`]
+    /// where what is expected is nothing a token carries; then, of the
+    /// token, [`Kind::Malformed`], [`Kind::UnknownKey`],
+    /// [`Kind::WrongAlgorithm`], [`Kind::BadSignature`],
+    /// [`Kind::WrongPurpose`], [`Kind::WrongIssuer`],
+    /// [`Kind::WrongAudience`], [`Kind::NotYetValid`] and
+    /// [`Kind::Expired`]; and [`Kind::Crypto`] where `verifier` could
     /// not check with the key.
     pub async fn read<V, C>(
         &self,
@@ -196,37 +235,62 @@ impl Keys {
         if !name(expect.purpose) {
             return Err(Error::new(Kind::BadPurpose));
         }
-        let parts = format::read(presented)?;
-        let (algorithm, key, length) = self.reader(parts.key_id).ok_or(Kind::UnknownKey)?;
+        if !expect.issuer.is_none_or(carried) {
+            return Err(Error::new(Kind::BadIssuer));
+        }
+        if !expect.audience.is_none_or(carried) {
+            return Err(Error::new(Kind::BadAudience));
+        }
+        let token =
+            Compact::read_within(presented, MOST_TOKEN_BYTES).map_err(|_| Kind::Malformed)?;
+        // The id picks one of the keys held, and is no place to look for
+        // another; and the key says the algorithm, which the header has only
+        // to agree with.
+        let key_id = token.key_id().ok_or(Kind::UnknownKey)?;
+        let (algorithm, key, length) = self.reader(key_id).ok_or(Kind::UnknownKey)?;
+        token
+            .algorithm(&[algorithm])
+            .map_err(|_| Kind::WrongAlgorithm)?;
         // A signature of another length is checked by no key of this kind,
         // and is refused as one that does not hold, without asking.
-        let holds = parts.signature.len() == length
+        let message = token.signing_input().as_bytes();
+        let holds = token.signature().len() == length
             && verifier
-                .verify(algorithm, key, &signed(parts.signed), &parts.signature)
+                .verify(algorithm, key, message, token.signature())
                 .await
                 .map_err(Error::crypto)?;
         if !holds {
             return Err(Error::new(Kind::BadSignature));
         }
-        if parts.purpose != expect.purpose {
+        // Nothing of the header or the claims is believed before this.
+        if token.member("typ") != Some(typ(expect.purpose).as_str()) {
             return Err(Error::new(Kind::WrongPurpose));
+        }
+        let claims = token.unverified_claims().map_err(|_| Kind::Malformed)?;
+        let said = said(&claims)?;
+        if expect.issuer.is_some() && said.issuer.as_deref() != expect.issuer {
+            return Err(Error::new(Kind::WrongIssuer));
+        }
+        if !said.is_for(expect.audience) {
+            return Err(Error::new(Kind::WrongAudience));
         }
         let now = whole_second(clock.now());
         let leeway = i64::try_from(expect.leeway.min(MOST_LIFE).as_secs()).unwrap_or_default();
-        if now.saturating_add(leeway) < parts.issued {
+        if now.saturating_add(leeway) < said.begins {
             return Err(Error::new(Kind::NotYetValid));
         }
         // Both are far within an `i64`: eleven digits, and 400 days.
-        let until = parts.expires.saturating_add(leeway);
+        let until = said.expires.saturating_add(leeway);
         if now >= until {
             return Err(Error::new(Kind::Expired));
         }
         Ok(Claims {
-            key_id: parts.key_id.to_owned(),
-            purpose: parts.purpose.to_owned(),
-            issued: at(parts.issued),
-            expires: at(parts.expires),
-            subject: parts.subject,
+            key_id: key_id.to_owned(),
+            purpose: expect.purpose.to_owned(),
+            issued: at(said.issued),
+            expires: at(said.expires),
+            subject: said.subject,
+            issuer: said.issuer,
             spend: Spend {
                 hash: Hash::of(presented),
                 until: at(until),

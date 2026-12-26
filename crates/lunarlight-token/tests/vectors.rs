@@ -89,6 +89,12 @@ mod runner {
         if let Some(subject) = input.get("subject") {
             asked = asked.subject(text(subject));
         }
+        if let Some(issuer) = input.get("issuer") {
+            asked = asked.issuer(text(issuer));
+        }
+        if let Some(audience) = input.get("audience") {
+            asked = asked.audience(text(audience));
+        }
         let random = FakeRandom::of(unhex(&input["nonce"]));
         let clock = FakeClock::at(time(&input["now"]));
         let minted = answered(signing.mint(&crypto(), &random, &clock, &asked)).unwrap()?;
@@ -106,6 +112,12 @@ mod runner {
         if let Some(leeway) = input.get("leeway") {
             expect = expect.leeway(Duration::from_secs(whole(leeway)));
         }
+        if let Some(issuer) = input.get("issuer") {
+            expect = expect.issuer(text(issuer));
+        }
+        if let Some(audience) = input.get("audience") {
+            expect = expect.audience(text(audience));
+        }
         let clock = FakeClock::at(time(&input["now"]));
         let token = text(&input["token"]);
         let mut claims = answered(keys.read(&crypto(), &clock, token, &expect)).unwrap()?;
@@ -118,6 +130,7 @@ mod runner {
             "issued": written(claims.issued()),
             "expires": written(claims.expires()),
             "subject": claims.subject(),
+            "issuer": claims.issuer(),
             "hash": claims.hash().to_string(),
             "until": written(claims.spend().until()),
         }))

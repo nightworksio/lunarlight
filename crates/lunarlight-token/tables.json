@@ -15,13 +15,13 @@
       true
     ],
     [
-      "unknown_version",
-      "the token is of a version this does not read",
+      "unknown_key",
+      "the token names a key that is not held",
       true
     ],
     [
-      "unknown_key",
-      "the token names a key that is not held",
+      "wrong_algorithm",
+      "the token asks to be checked otherwise than its key is",
       true
     ],
     [
@@ -32,6 +32,16 @@
     [
       "wrong_purpose",
       "the token was made for another purpose",
+      true
+    ],
+    [
+      "wrong_issuer",
+      "the token was made by another issuer",
+      true
+    ],
+    [
+      "wrong_audience",
+      "the token is for another audience",
       true
     ],
     [
@@ -80,6 +90,16 @@
       false
     ],
     [
+      "bad_issuer",
+      "the issuer is empty, or longer than 128 bytes",
+      false
+    ],
+    [
+      "bad_audience",
+      "the audience is empty, or longer than 128 bytes",
+      false
+    ],
+    [
       "bad_time",
       "the clock reads a time no token is written at",
       false
@@ -125,7 +145,6 @@
       false
     ]
   ],
-  "LABEL": "lunarlight-token\n",
   "LEEWAY": 60,
   "MOST_DIGITS": 10,
   "MOST_DRAWS": 4,
@@ -133,7 +152,7 @@
   "MOST_NAME_BYTES": 64,
   "MOST_SECOND": 99999999999,
   "MOST_SUBJECT_BYTES": 128,
-  "MOST_TOKEN_BYTES": 512,
+  "MOST_TOKEN_BYTES": 4096,
   "NONCE_BYTES": 16,
   "RANDOM_BYTES": 32,
   "TOTP_DIGITS": 6,
@@ -144,6 +163,5 @@
   "TOTP_SECRET_BYTES": 20,
   "TOTP_STEP": 30,
   "TOTP_WINDOW": 1,
-  "VERSION": "llt1",
-  "VERSION_PREFIX": "llt"
+  "TYPE_SUFFIX": "+jwt"
 }

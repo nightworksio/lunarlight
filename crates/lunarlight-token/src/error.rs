@@ -14,25 +14,35 @@ use crate::totp::{
 
 /// What went wrong.
 ///
-/// The first eight are refusals of a presented token, in the order
+/// The first ten are refusals of a presented token, in the order
 /// [`Keys::read`](crate::Keys::read) asks; [`refused`](Kind::refused) tells
 /// them from the rest, which are the caller's own input and the host's
 /// ports. None of them holds a part of a token.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
 #[non_exhaustive]
 pub enum Kind {
-    /// The token is not written as a token is: too long, not eight parts,
-    /// or a part outside its form.
+    /// The token is not written as a token is: too long, no JWS in its
+    /// compact form, or, once its signature holds, without the claims of a
+    /// token or with one outside its bounds.
     Malformed,
-    /// The token is of a version this does not read.
-    UnknownVersion,
-    /// The token names a key id none of the keys has.
+    /// The token names a key id none of the keys has, or names none.
     UnknownKey,
+    /// The token asks to be checked otherwise than its key is: its `alg` is
+    /// another than the key's, `none` among them, or its header marks an
+    /// extension as critical, and none is understood here.
+    WrongAlgorithm,
     /// The token's signature is not its key's of what it says.
     BadSignature,
-    /// The token was made for another purpose than the one expected.
+    /// The token was made for another purpose than the one expected, or is
+    /// another kind of JWT: its `typ` is not the purpose's.
     WrongPurpose,
-    /// The token is issued later than now and the leeway.
+    /// The token was made by another issuer than the one expected, or does
+    /// not say which.
+    WrongIssuer,
+    /// The token is for others than the reader, or does not say it is for
+    /// the one the reader names.
+    WrongAudience,
+    /// The token is issued, or valid, later than now and the leeway.
     NotYetValid,
     /// The token expired, the leeway past.
     Expired,
@@ -58,6 +68,12 @@ pub enum Kind {
     /// The subject is empty, or longer than
     /// [`MOST_SUBJECT_BYTES`](crate::MOST_SUBJECT_BYTES).
     BadSubject,
+    /// The issuer a token is made or read by is empty, or longer than
+    /// [`MOST_SUBJECT_BYTES`](crate::MOST_SUBJECT_BYTES).
+    BadIssuer,
+    /// The audience a token is made for or read as is empty, or longer than
+    /// [`MOST_SUBJECT_BYTES`](crate::MOST_SUBJECT_BYTES).
+    BadAudience,
     /// The clock reads a time no token is written at: before 1970, or so
     /// late that the token would expire past
     /// [`MOST_SECOND`](crate::MOST_SECOND).
@@ -96,10 +112,12 @@ impl Kind {
     pub const fn name(self) -> &'static str {
         match self {
             Self::Malformed => "malformed",
-            Self::UnknownVersion => "unknown_version",
             Self::UnknownKey => "unknown_key",
+            Self::WrongAlgorithm => "wrong_algorithm",
             Self::BadSignature => "bad_signature",
             Self::WrongPurpose => "wrong_purpose",
+            Self::WrongIssuer => "wrong_issuer",
+            Self::WrongAudience => "wrong_audience",
             Self::NotYetValid => "not_yet_valid",
             Self::Expired => "expired",
             Self::AlreadyUsed => "already_used",
@@ -109,6 +127,8 @@ impl Kind {
             Self::BadPurpose => "bad_purpose",
             Self::BadLasts => "bad_lasts",
             Self::BadSubject => "bad_subject",
+            Self::BadIssuer => "bad_issuer",
+            Self::BadAudience => "bad_audience",
             Self::BadTime => "bad_time",
             Self::BadHash => "bad_hash",
             Self::BadDigits => "bad_digits",
@@ -129,10 +149,12 @@ impl Kind {
         matches!(
             self,
             Self::Malformed
-                | Self::UnknownVersion
                 | Self::UnknownKey
+                | Self::WrongAlgorithm
                 | Self::BadSignature
                 | Self::WrongPurpose
+                | Self::WrongIssuer
+                | Self::WrongAudience
                 | Self::NotYetValid
                 | Self::Expired
                 | Self::AlreadyUsed
@@ -144,10 +166,14 @@ impl fmt::Display for Kind {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
         match self {
             Self::Malformed => f.write_str("the token is not written as a token is"),
-            Self::UnknownVersion => f.write_str("the token is of a version this does not read"),
             Self::UnknownKey => f.write_str("the token names a key that is not held"),
+            Self::WrongAlgorithm => {
+                f.write_str("the token asks to be checked otherwise than its key is")
+            }
             Self::BadSignature => f.write_str("the token's signature does not hold"),
             Self::WrongPurpose => f.write_str("the token was made for another purpose"),
+            Self::WrongIssuer => f.write_str("the token was made by another issuer"),
+            Self::WrongAudience => f.write_str("the token is for another audience"),
             Self::NotYetValid => f.write_str("the token is not valid yet"),
             Self::Expired => f.write_str("the token has expired"),
             Self::AlreadyUsed => f.write_str("the token was used before"),
@@ -172,6 +198,14 @@ impl fmt::Display for Kind {
             Self::BadSubject => write!(
                 f,
                 "the subject is empty, or longer than {MOST_SUBJECT_BYTES} bytes"
+            ),
+            Self::BadIssuer => write!(
+                f,
+                "the issuer is empty, or longer than {MOST_SUBJECT_BYTES} bytes"
+            ),
+            Self::BadAudience => write!(
+                f,
+                "the audience is empty, or longer than {MOST_SUBJECT_BYTES} bytes"
             ),
             Self::BadTime => f.write_str("the clock reads a time no token is written at"),
             Self::BadHash => {

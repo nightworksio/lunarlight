@@ -17,7 +17,7 @@ const UNMADE: &str = "No token was made or read.";
 impl Explain for Error {
     fn explain(&self, code: Code) -> Problem {
         let (what, means, todo) = match self.reason() {
-            Kind::Malformed | Kind::UnknownVersion | Kind::UnknownKey | Kind::BadSignature => (
+            Kind::Malformed | Kind::UnknownKey | Kind::WrongAlgorithm | Kind::BadSignature => (
                 "The token is not one this application made.",
                 REFUSED,
                 "Use the link or the token as it was sent, whole; a link made under a key since retired opens nothing.",
@@ -26,6 +26,11 @@ impl Explain for Error {
                 "The token was made for something else.",
                 REFUSED,
                 "Use the link that was sent for this.",
+            ),
+            Kind::WrongIssuer | Kind::WrongAudience => (
+                "The token was made by, or for, somebody else.",
+                REFUSED,
+                "Present it to the application it was made for, and check the issuer and the audience this one names.",
             ),
             Kind::NotYetValid => (
                 "The token is not valid yet.",
@@ -43,10 +48,14 @@ impl Explain for Error {
                 UNMADE,
                 "Name each key by 1 to 64 letters, digits, `-` and `_`, once, and give a shared key of 32 random bytes or more, or an Ed25519 key.",
             ),
-            Kind::BadPurpose | Kind::BadLasts | Kind::BadSubject => (
+            Kind::BadPurpose
+            | Kind::BadLasts
+            | Kind::BadSubject
+            | Kind::BadIssuer
+            | Kind::BadAudience => (
                 "What a token was asked to carry is outside what a token carries.",
                 UNMADE,
-                "Name the purpose by 1 to 64 letters, digits, `-` and `_`, let it last from a second to 400 days, and keep a subject from 1 to 128 bytes.",
+                "Name the purpose by 1 to 64 letters, digits, `-` and `_`, let it last from a second to 400 days, and keep a subject, an issuer and an audience from 1 to 128 bytes.",
             ),
             Kind::BadTime => (
                 "The clock reads a time no token is written at.",
@@ -101,10 +110,12 @@ mod tests {
     fn each_kind_says_what_it_means_and_what_to_do() {
         for (kind, what) in [
             (Kind::Malformed, "The token is not one"),
-            (Kind::UnknownVersion, "The token is not one"),
             (Kind::UnknownKey, "The token is not one"),
+            (Kind::WrongAlgorithm, "The token is not one"),
             (Kind::BadSignature, "The token is not one"),
             (Kind::WrongPurpose, "The token was made for"),
+            (Kind::WrongIssuer, "The token was made by, or for,"),
+            (Kind::WrongAudience, "The token was made by, or for,"),
             (Kind::NotYetValid, "The token is not valid yet"),
             (Kind::Expired, "The token has expired"),
             (Kind::AlreadyUsed, "The token was used before"),
@@ -114,6 +125,8 @@ mod tests {
             (Kind::BadPurpose, "What a token was asked"),
             (Kind::BadLasts, "What a token was asked"),
             (Kind::BadSubject, "What a token was asked"),
+            (Kind::BadIssuer, "What a token was asked"),
+            (Kind::BadAudience, "What a token was asked"),
             (Kind::BadTime, "The clock reads"),
             (Kind::BadHash, "A kept hash"),
             (Kind::BadDigits, "A one-time code"),

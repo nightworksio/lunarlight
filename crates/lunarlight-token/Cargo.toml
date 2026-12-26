@@ -30,6 +30,8 @@ lunarlight-rand.workspace = true
 # The token is a secret, and the one comparison in constant time is a
 # secret's equality.
 lunarlight-secret.workspace = true
+# A token's claims as crypto's JWS reads them.
+serde_json.workspace = true
 
 [dev-dependencies]
 # The ports carried out for real, so a token minted here is checked as any
@@ -38,7 +40,6 @@ lunarlight-crypto-rustcrypto = { workspace = true, features = ["ed25519"] }
 # A clock, random bytes and a signer that fails as a test asks, every vector
 # answered, and the constants the twins read written.
 lunarlight-testkit = { workspace = true, features = ["clock", "crypto", "rand", "tables", "vectors"] }
-serde_json.workspace = true
 
 [lints]
 workspace = true

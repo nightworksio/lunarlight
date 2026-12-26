@@ -47,7 +47,9 @@ What is here:
   HMAC-SHA-256 under a `SharedKey` by
   default, or Ed25519 by a `PrivateKey`.
   `Signing::mint` makes a `Minted` token for a `Mint`: a purpose,
-  how long it lasts and a small subject, through `crypto`'s
+  how long it lasts, a small subject and, where more than one
+  application issues or reads tokens, who made it for whom, through
+  `crypto`'s
   `Signer`, with its nonce drawn from
   `rand`'s `Random` and its time read from
   `clock`'s `Clock`.
@@ -73,75 +75,103 @@ What is here:
   drawn as `TOTP_SECRET_BYTES` bytes and shown as base32, whose
   `Totp::check` answers the step a code of `TOTP_DIGITS` digits
   holds at, so the caller takes each code once.
-- `Error`, whose `Kind` tells a malformed token, one of a version
-  not read here, one under a key not held, a signature that does not
-  hold, the wrong purpose, a token not valid yet, an expired one and one
-  used before apart, and the caller's own mistakes from those.
+- `Error`, whose `Kind` tells a malformed token, one under a key not
+  held, one that asks for another algorithm, a signature that does not
+  hold, the wrong purpose, issuer or audience, a token not valid yet, an
+  expired one and one used before apart, and the caller's own mistakes
+  from those.
 
 ## The token
 
-A token is eight parts of URL-safe ASCII joined by `.`, so it is written
-into an address as it is, and its claims can be read by eye:
+A token is a JSON Web Token (JWT, RFC 7519) in the compact form of a
+JSON Web Signature (RFC 7515), held to the best practices of RFC 8725:
+three parts of URL-safe ASCII joined by `.`, which any JWT library
+checks, given the key. Its header and its claims are written with no
+space, their members in this order:
 
 ```text
-llt1.<key id>.<purpose>.<issued>.<expires>.<nonce>.<subject>.<signature>
+{"alg":"HS256","typ":"invite+jwt","kid":"2026-12"}
+{"sub":"project-7","exp":1800086400,"iat":1800000000,"jti":"AAECAwQFBgcICQoLDA0ODw"}
 ```
 
-- `llt1` is the version: `VERSION_PREFIX` and the version's digits. A
-  first part of `llt` and digits other than `1` is a token of another
-  version, `Kind::UnknownVersion`, told apart from one that is not a
-  token at all, so a reader that meets a later format says so.
-- `llt` is there for a secret scanner. No word starts with it, so a
-  pattern for a token finds one in a log, a commit or a paste and
-  nothing else, and `lunarlight-redact` withholds one by that pattern.
-  It is joined to the key id by a `.`, as every part is, and not by the
-  `_` other credentials take: a key id may start with `_`, and no part
-  holds a `.`, so where the version ends is plain to a reader and a
-  pattern alike.
-- The key id names the key the token is signed under, and the purpose
-  what it is for. Each is 1 to `MOST_NAME_BYTES` of the ASCII letters,
-  digits, `-` and `_`.
-- `issued` and `expires` are whole seconds since 1970 in decimal, with
-  no sign and no leading zero, at most `MOST_SECOND`. A token expires
-  after it is issued, and at most `MOST_LIFE` after: no issuer here
-  writes a longer one, so a reader refuses it.
-- The nonce is `NONCE_BYTES` random bytes. No two tokens are alike,
-  and the hash a store keeps of one is of a text nobody can guess.
-- The subject is empty, or 1 to `MOST_SUBJECT_BYTES` bytes of UTF-8
-  the caller chose, such as the id of an invite: small, because it
-  travels in an address, and not a secret, because it can be read from
-  the token.
-- The signature is the HMAC-SHA-256 (`HMAC_BYTES` bytes) or the
-  Ed25519 signature (`ED25519_BYTES` bytes) of `LABEL` and the token
-  up to its last `.`. The label keeps a signature made with the same key
-  for another protocol from passing for a token's. The algorithm is the
-  key's: a token names none, so it cannot ask to be checked a weaker
-  way.
+- `alg` is `HS256`, HMAC-SHA-256, or `EdDSA`, Ed25519. It is the key's,
+  which the application fixes: a token that names another, `none` among
+  them, is refused before its signature is looked at, so a token never
+  chooses how it is checked.
+- `typ` is the purpose and `TYPE_SUFFIX`: a type of its own for each
+  purpose, so that a token of one never passes for one of another, nor
+  for any other JWT the same key signs, which carries another type or
+  none. A purpose is 1 to `MOST_NAME_BYTES` of the ASCII letters,
+  digits, `-` and `_`. One that shares its key with another standard's
+  JWTs is not named as those are typed, such as `at` or `logout`.
+- `kid` is the id of the key it is signed under, written as a purpose is.
+  It picks one of the keys held and is nothing else: no key is fetched
+  for it, nor read from `jwk`, `jku`, `x5c` or `x5u`, which are passed
+  over.
+- `exp` and `iat` are when it expires and when it was issued, in whole
+  seconds since 1970, at most `MOST_SECOND`. A token expires after it
+  is issued, and at most `MOST_LIFE` after: no issuer here writes a
+  longer one, so a reader refuses it.
+- `jti` is `NONCE_BYTES` random bytes in base64url. No two tokens are
+  alike, and the hash a store keeps of one is of a text nobody can guess.
+- `sub`, where it is there, is the subject the caller chose, such as the
+  id of an invite: small, because it travels in an address, and not a
+  secret, because it can be read from the token.
+- `iss` and `aud`, where the caller names them, are who made it and whom
+  it is for: for tokens that more than one application issues, or reads.
+  They stand first and third, around `sub`.
 
-The nonce, the subject and the signature are base64url without padding,
-and each is written one way only, with the bits past its last byte
-zero, so a token has one spelling and one hash. A token is at most
-`MOST_TOKEN_BYTES` long.
+Each text is 1 to `MOST_SUBJECT_BYTES` bytes of UTF-8. A token is at
+most `MOST_TOKEN_BYTES` long, which is asked before anything of it is
+decoded.
+
+A token another library made is read too, where it says what is above:
+its members in any order, an `aud` that lists several, an `nbf`, held to
+as `iat` is, and claims that are not known here, which are passed over.
+A header that marks an extension as critical, with `crit`, is refused, as
+none is understood here.
+
+## One spelling
+
+A token has one text, and so one hash, which is what a token used once
+is spent by. Its signature is made over its header and its claims as they
+are written, so either written another way is a changed token, and does
+not hold.
+
+The signature itself is no part of what is signed. It is base64url
+without padding, with the bits past its last byte zero, and any other
+spelling of the same bytes is `Kind::Malformed`; and no other bytes
+hold in their place, as an HMAC has one tag, and Ed25519's verifier
+refuses the second form RFC 8032 rules out (section 5.1.7).
+
+That is why ES256 is not offered: of each ECDSA signature anybody makes
+a second that holds as well, and a token used once would be used twice.
 
 ## Reading a token
 
 A token is checked in this order, and refused at the first check it
 fails:
 
-1. its form, as above: `Kind::Malformed` or `Kind::UnknownVersion`;
+1. its form, as a JWS within its bound: `Kind::Malformed`;
 2. its key id among the keys: `Kind::UnknownKey`;
-3. its signature, by that key: `Kind::BadSignature`;
-4. its purpose, which is the one expected: `Kind::WrongPurpose`;
-5. its time, against the clock with the leeway `Expect` states, by
+3. its algorithm, which is that key's: `Kind::WrongAlgorithm`;
+4. its signature, by that key: `Kind::BadSignature`;
+5. its purpose, which is the one expected: `Kind::WrongPurpose`;
+6. its claims, as above: `Kind::Malformed`;
+7. its issuer, where `Expect` names one: `Kind::WrongIssuer`;
+8. its audience, which is the one `Expect` names, or none where it
+   names none: `Kind::WrongAudience`;
+9. its time, against the clock with the leeway `Expect` states, by
    default `LEEWAY`: `Kind::NotYetValid` where it is issued later
    than now and the leeway, and `Kind::Expired` from its expiry and
    the leeway on;
-6. and, where it is used once, the caller's store: `Kind::AlreadyUsed`.
+10. and, where it is used once, the caller's store:
+    `Kind::AlreadyUsed`.
 
-Nothing a token claims is believed before its signature holds, so a
-forged one is told only that its form, its version, its key id or its
+Nothing a token claims is read before its signature holds, so a forged
+one is told only that its form, its key id, its algorithm or its
 signature is wrong, each of which its maker can see for themselves. A
-purpose, a time or an earlier use is said only of a token the
+purpose, a claim, a time or an earlier use is said only of a token the
 application signed.
 
 ## Used once

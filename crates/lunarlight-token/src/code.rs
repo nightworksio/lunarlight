@@ -21,7 +21,7 @@ use lunarlight_rand::Random;
 use lunarlight_secret::Secret;
 
 use crate::error::{Error, Kind};
-use crate::format::{MOST_SUBJECT_BYTES, name};
+use crate::format::{carried, name};
 use crate::keys::strong;
 
 /// What a code's HMAC is made over before its purpose: a tag made with the
@@ -137,8 +137,8 @@ impl Codes {
     /// [`Kind::BadPurpose`] where `purpose` is not 1 to
     /// [`MOST_NAME_BYTES`](crate::MOST_NAME_BYTES) of the ASCII letters,
     /// digits, `-` and `_`, [`Kind::BadSubject`] where `subject` is empty or
-    /// longer than [`MOST_SUBJECT_BYTES`], [`Kind::BadCode`] where
-    /// `code` is not as many ASCII digits as these codes have, and
+    /// longer than [`MOST_SUBJECT_BYTES`](crate::MOST_SUBJECT_BYTES),
+    /// [`Kind::BadCode`] where `code` is not as many ASCII digits as these codes have, and
     /// [`Kind::Crypto`] where the HMAC came back of another length than a
     /// SHA-256 digest: no tag is made up in its place.
     pub fn kept(&self, purpose: &str, subject: &str, code: &str) -> Result<KeptCode, Error> {
@@ -243,7 +243,7 @@ fn asked(purpose: &str, subject: &str) -> Result<(), Error> {
     if !name(purpose) {
         return Err(Error::new(Kind::BadPurpose));
     }
-    if subject.is_empty() || subject.len() > MOST_SUBJECT_BYTES {
+    if !carried(subject) {
         return Err(Error::new(Kind::BadSubject));
     }
     Ok(())

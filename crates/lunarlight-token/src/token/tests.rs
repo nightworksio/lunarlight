@@ -4,11 +4,11 @@ use super::*;
 
 #[test]
 fn a_token_never_prints() {
-    let token = Token::new("llt1.k1.invite".to_owned());
+    let token = Token::new(Secret::new("e30.e30.AA".to_owned()));
     assert_eq!(format!("{token:?}"), "Token([REDACTED])");
     assert_eq!(token.to_string(), "[REDACTED]");
-    assert_eq!(token.expose(), "llt1.k1.invite");
-    assert_eq!(token.hash(), Hash::of("llt1.k1.invite"));
+    assert_eq!(token.expose(), "e30.e30.AA");
+    assert_eq!(token.hash(), Hash::of("e30.e30.AA"));
 }
 
 #[test]
