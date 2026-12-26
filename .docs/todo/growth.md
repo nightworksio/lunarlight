@@ -182,13 +182,12 @@ pull request of its own or a stack of them.
       their vectors and `oauth` carry it; the twins answer
       `vectors/secret/bound/`, `vectors/http/bound/` and
       `vectors/egress/bound/` before the batch is pushed.
-- [ ] **P9.167 `json`: a stranger's text read once-keyed and then
+- [x] **P9.167 `json`: a stranger's text read once-keyed and then
       through serde, in one call.** (agent: `lunarlight-extractor`, S)
       `strict::unique` is the bounded reader and then serde, within
       `Limits`, refused as `strict::Unread`, a byte order mark as
-      `strict::Mark` says. `llm`, `webhook`, `oci` and `moth` read through
-      it. Left: `translate`'s `read.rs`, which takes the two steps by
-      `parse_unique` and `serde_json` of its own.
+      `strict::Mark` says. `llm`, `webhook`, `oci`, `moth` and `translate`
+      read through it.
 - [ ] **P9.189 `store`: the keys under a prefix, a page at a time.**
       (agent: `lunarlight-extractor`, M) `Kv::page` answers a `PageSize` of
       keys and a `Cursor` for the next, and `kv_conformance` holds every
