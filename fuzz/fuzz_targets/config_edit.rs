@@ -4,13 +4,14 @@
 //! a region put is found holding its body and taken out again, a file
 //! marked is the caller's until a byte of it changes, and a PHP file read
 //! as the same text with a value put, inserted at an index, renamed and
-//! taken out. A TOML file is `toml_edit`'s to read and edit.
+//! taken out. A value set at a path of a JSON or an XML file reads back, or
+//! the edit is refused. A TOML file is `toml_edit`'s to read and edit.
 
 #![no_main]
 
 use libfuzzer_sys::fuzz_target;
 use lunarlight_config::ini::Value;
-use lunarlight_config::{Dotenv, Ini, Limits, Marker, Php, Regions, Standing, php};
+use lunarlight_config::{Dotenv, Format, Ini, Limits, Marker, Php, Regions, Standing, path, php};
 
 /// Values that each writer writes in its own way, or not at all.
 const VALUES: [&str; 8] = [
@@ -22,6 +23,19 @@ const VALUES: [&str; 8] = [
     "x\ny",
     "a,b;c#d",
     "é😀\\",
+];
+
+/// Paths into the small names a fuzzer writes, of keys, items, elements and
+/// attributes, and of what is no name in XML.
+const PATHS: [&[&str]; 8] = [
+    &["a"],
+    &["a", "b"],
+    &["a", "0"],
+    &["a", "b", "1", "c"],
+    &["a", "@b"],
+    &["a", "b", "c", "@d"],
+    &["a", "b c"],
+    &[],
 ];
 
 fuzz_target!(|data: &[u8]| {
@@ -56,6 +70,14 @@ fuzz_target!(|data: &[u8]| {
     let changed = format!("{marked}.");
     assert_eq!(marker.check(&changed), Standing::Changed);
     php_file(text, limits, which, value);
+    let steps = PATHS[usize::from(which) % PATHS.len()];
+    for format in [Format::Json, Format::Xml] {
+        if let Ok(set) = path::set(format, text, steps, value, &limits) {
+            let read = path::get(format, &set, steps, &limits);
+            let read = read.expect("a file that is written reads");
+            assert_eq!(read.as_deref(), Some(value), "a value set reads back");
+        }
+    }
 });
 
 /// The paths of `value` and of every value within it that a key names.
