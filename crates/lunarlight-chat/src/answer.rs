@@ -19,14 +19,21 @@ use lunarlight_secret::withheld::Quoted;
 use lunarlight_slack::Refusal;
 
 use crate::error::{Error, Kind};
+use crate::mention::slack_id;
 use crate::post::web;
 use crate::target::{Target, Way, snowflake};
 use crate::vendor::{MATRIX_TO, Vendor};
 
-/// The most bytes of an answer that are read: a vendor answers with the
-/// message it posted, a few kilobytes, or a refusal, and a longer answer is
-/// read as one with nothing in it.
-pub const MOST_ANSWER_BYTES: usize = 64 * 1024;
+/// The most bytes of an answer that are read.
+///
+/// Slack and Discord answer a message they took with the whole message
+/// again: its text, its blocks or embeds, its buttons and its metadata,
+/// each letter outside ASCII perhaps written as an escape of six bytes, or
+/// of twelve. So the answer to a post is longer than the post, and its
+/// bound holds the longest message either takes, as
+/// [`MOST_DELIVERY_BYTES`](crate::MOST_DELIVERY_BYTES) holds one a press
+/// repeats. A longer answer is read as one with nothing in it.
+pub const MOST_ANSWER_BYTES: usize = 1024 * 1024;
 /// The most bytes of a message's id that is kept: an id longer than this,
 /// or not written as its vendor writes one, is not kept, and the message is
 /// posted all the same.
@@ -38,8 +45,9 @@ pub const MOST_CODE: usize = 64;
 pub const MOST_NEEDED_BYTES: usize = 256;
 
 /// How deep an answer is read. Every member read is at most two objects
-/// below the top.
-const MOST_DEPTH: usize = 16;
+/// below the top, and the message an answer repeats nests its blocks below
+/// them, as one in a page of history does.
+const MOST_DEPTH: usize = 64;
 
 /// Discord's codes of a channel or a webhook that is not there: `10003`,
 /// `Unknown Channel`, and `10015`, `Unknown Webhook`
@@ -77,6 +85,8 @@ pub struct Posted {
     /// the channel it was posted to: a Discord forum post's thread, or the
     /// thread a Discord message was posted into.
     thread: Option<String>,
+    /// The Slack channel the message is in, by the id Slack answered with.
+    channel: Option<String>,
 }
 
 impl Posted {
@@ -97,6 +107,7 @@ impl Posted {
             id: Some(id.to_owned()),
             permalink: None,
             thread: None,
+            channel: None,
         })
     }
 
@@ -132,6 +143,7 @@ impl Posted {
             id: Some(id),
             permalink,
             thread: None,
+            channel: None,
         }
     }
 
@@ -175,6 +187,16 @@ impl Posted {
     pub fn thread(&self) -> Option<&str> {
         self.thread.as_deref()
     }
+
+    /// The channel the message is in, by its id, as Slack's Web API answers
+    /// a post with it: a target may name its channel by name, or a person
+    /// by theirs, and a caller that keeps where a post went keeps this.
+    /// Nothing from any other vendor, for a message kept or found, or where
+    /// the answer names no channel by an id.
+    #[must_use]
+    pub fn channel(&self) -> Option<&str> {
+        self.channel.as_deref()
+    }
 }
 
 impl Target {
@@ -186,6 +208,13 @@ impl Target {
     /// false`, as it answers every refusal. The message was taken whatever
     /// its id is, so an id that is not written as the vendor writes one is
     /// not kept, and a later message that replies to it cannot be written.
+    ///
+    /// Slack repeats the message in its answer, so an answer may be longer
+    /// than is read, [`MOST_ANSWER_BYTES`] or what the client that sent the
+    /// request reads. Slack answers a refusal in a few words, and only a
+    /// message it took at length, so a `2xx` too long to read is a message
+    /// posted, with no id: said to be refused, it would be posted again by
+    /// a caller that sends again what did not land.
     ///
     /// # Errors
     ///
@@ -214,14 +243,16 @@ impl Target {
     ///   which is never followed with a credential.
     pub fn read(&self, response: &Response) -> Result<Posted, Error> {
         let vendor = self.vendor;
-        let document = response
+        let whole = response
             .body
             .as_deref()
-            .filter(|body| body.len() <= MOST_ANSWER_BYTES)
-            .and_then(object);
+            .filter(|body| body.len() <= MOST_ANSWER_BYTES);
+        let document = whole.and_then(object);
         let slack_api = vendor == Vendor::Slack && !self.is_webhook();
+        // An answer too long to read is no refusal, which is a few words.
         let refused_ok = slack_api
             && response.succeeded()
+            && whole.is_some()
             && !document
                 .as_ref()
                 .and_then(|read| member(read, "ok"))
@@ -236,8 +267,14 @@ impl Target {
                 .filter(|id| shaped(vendor, id))
                 .filter(|_| !self.is_webhook() || vendor == Vendor::Discord)
                 .map(ToOwned::to_owned);
+            let channel = document
+                .as_ref()
+                .filter(|_| slack_api)
+                .and_then(|read| text(read, "channel"))
+                .filter(|channel| slack_id(channel, &['C', 'D', 'G']));
             return Ok(Posted {
                 vendor,
+                channel: channel.map(ToOwned::to_owned),
                 permalink: self.answered_link(document.as_ref(), id.as_deref()),
                 id,
                 thread: thread
