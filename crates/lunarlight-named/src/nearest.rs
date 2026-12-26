@@ -13,7 +13,8 @@
 
 /// How many edits a misspelt name may be from a known one and still be
 /// taken for it: one edit for every `letters_per_edit` characters of the
-/// misspelt name, and never fewer than `fewest`.
+/// misspelt name, and never fewer than `fewest`, or, as [`Budget::adding`]
+/// makes one, that share and `fewest` together.
 ///
 /// A short name has few letters to go wrong, so a share of its length
 /// alone would allow it none, and `fewest` lets a two-letter name still
@@ -23,6 +24,7 @@
 pub struct Budget {
     fewest: usize,
     letters_per_edit: usize,
+    adds: bool,
 }
 
 impl Budget {
@@ -40,6 +42,28 @@ impl Budget {
         Self {
             fewest,
             letters_per_edit,
+            adds: false,
+        }
+    }
+
+    /// A budget of `fewest` edits, and one more for every
+    /// `letters_per_edit` characters of the misspelt name. It grows from
+    /// the first characters on, where [`Budget::new`] allows `fewest`
+    /// alone until the share of the length passes it. A `letters_per_edit`
+    /// of 0 adds nothing.
+    ///
+    /// ```
+    /// use lunarlight_named::Budget;
+    ///
+    /// assert_eq!(Budget::new(2, 4).allows("coverage"), 2);
+    /// assert_eq!(Budget::adding(2, 4).allows("coverage"), 4);
+    /// ```
+    #[must_use]
+    pub const fn adding(fewest: usize, letters_per_edit: usize) -> Self {
+        Self {
+            fewest,
+            letters_per_edit,
+            adds: true,
         }
     }
 
@@ -56,6 +80,14 @@ impl Budget {
         self.letters_per_edit
     }
 
+    /// Whether the share of the length is added to the fewest, as
+    /// [`Budget::adding`] makes one, or allowed in its place where it is
+    /// more.
+    #[must_use]
+    pub const fn adds(self) -> bool {
+        self.adds
+    }
+
     /// How many edits it allows `name`, counted from its characters.
     #[must_use]
     pub fn allows(self, name: &str) -> usize {
@@ -63,10 +95,15 @@ impl Budget {
     }
 
     fn allowed(self, characters: usize) -> usize {
-        characters
+        let share = characters
             .checked_div(self.letters_per_edit)
-            .unwrap_or_default()
-            .max(self.fewest)
+            .unwrap_or_default();
+        if self.adds {
+            // A budget of the most there is allows every name already.
+            self.fewest.saturating_add(share)
+        } else {
+            self.fewest.max(share)
+        }
     }
 }
 

@@ -201,6 +201,25 @@ fn a_budget_allows_its_fewest_or_its_share_of_the_length() {
 }
 
 #[test]
+fn a_budget_that_adds_allows_its_fewest_and_its_share_of_the_length() {
+    let adding = Budget::adding(2, 4);
+    assert_eq!((adding.fewest(), adding.letters_per_edit()), (2, 4));
+    assert!(adding.adds());
+    assert!(!Budget::new(2, 4).adds());
+    assert_ne!(adding, Budget::new(2, 4));
+    let allowed = ["", "abc", "abcd", "abcdefg", "abcdefgh"].map(|name| adding.allows(name));
+    assert_eq!(allowed, [2, 2, 3, 3, 4]);
+    assert_eq!(Budget::adding(2, 0).allows("abcdefgh"), 2);
+    assert_eq!(Budget::adding(0, 3).allows("éééééé"), 2);
+    assert_eq!(Budget::adding(usize::MAX, 1).allows("abc"), usize::MAX);
+    assert_eq!(
+        nearest("abcd", ["axyz"], Budget::adding(2, 4)),
+        Some("axyz")
+    );
+    assert_eq!(nearest("abcd", ["axyz"], Budget::new(2, 4)), None);
+}
+
+#[test]
 fn a_tighter_or_a_looser_budget_moves_what_is_near() {
     assert_eq!(nearest("tress", ["trees"], Budget::new(0, 0)), None);
     assert_eq!(
