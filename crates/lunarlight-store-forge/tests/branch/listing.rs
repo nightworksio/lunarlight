@@ -292,6 +292,10 @@ async fn a_tree_forgejo_does_not_read_is_empty_only_where_it_is_not_there() {
     let refused = kv.keys(&[]).await.unwrap_err();
     assert_eq!(refused.failed(), FailedKind::Refused);
     assert!(refused.reason().contains("400"), "{}", refused.reason());
+    model.failing(Failing::Pass);
+    model.failing(unread());
+    let refused = kv.parts(&[]).await.unwrap_err();
+    assert_eq!(refused.failed(), FailedKind::Refused);
     // Nor where nothing above it is read, or nothing is answered of it.
     model.failing(Failing::Pass);
     for _ in 0..3 {
