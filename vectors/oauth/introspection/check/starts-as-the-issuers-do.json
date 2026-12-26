@@ -1,0 +1,98 @@
+{
+  "component": "oauth",
+  "case": "introspection/check/starts-as-the-issuers-do",
+  "input": {
+    "prefixes": [
+      "nwt_",
+      "old-"
+    ],
+    "steps": [
+      {
+        "at": "2026-01-01T00:00:00Z",
+        "token": "nwt_a",
+        "answer": {
+          "status": 200,
+          "headers": [],
+          "body": "{\"active\":true,\"sub\":\"u1\"}"
+        }
+      },
+      {
+        "at": "2026-01-01T00:00:00Z",
+        "token": "old-b",
+        "answer": {
+          "status": 200,
+          "headers": [],
+          "body": "{\"active\":true,\"sub\":\"u1\"}"
+        }
+      },
+      {
+        "at": "2026-01-01T00:00:00Z",
+        "token": "opaque"
+      },
+      {
+        "at": "2026-01-01T00:00:00Z",
+        "token": "nwt"
+      },
+      {
+        "at": "2026-01-01T00:00:00Z",
+        "token": "NWT_a"
+      },
+      {
+        "at": "2026-01-01T00:00:00Z",
+        "token": "a-nwt_b"
+      }
+    ]
+  },
+  "expect": {
+    "ok": [
+      {
+        "asked": true,
+        "token": {
+          "issuer": null,
+          "audiences": [],
+          "subject": "u1",
+          "client_id": null,
+          "id": null,
+          "issued": null,
+          "expires": null,
+          "scopes": [],
+          "roles": [],
+          "groups": [],
+          "entitlements": []
+        }
+      },
+      {
+        "asked": true,
+        "token": {
+          "issuer": null,
+          "audiences": [],
+          "subject": "u1",
+          "client_id": null,
+          "id": null,
+          "issued": null,
+          "expires": null,
+          "scopes": [],
+          "roles": [],
+          "groups": [],
+          "entitlements": []
+        }
+      },
+      {
+        "asked": false,
+        "failed": "malformed"
+      },
+      {
+        "asked": false,
+        "failed": "malformed"
+      },
+      {
+        "asked": false,
+        "failed": "malformed"
+      },
+      {
+        "asked": false,
+        "failed": "malformed"
+      }
+    ]
+  }
+}

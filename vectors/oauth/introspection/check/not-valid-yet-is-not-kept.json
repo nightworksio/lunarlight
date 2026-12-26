@@ -1,0 +1,50 @@
+{
+  "component": "oauth",
+  "case": "introspection/check/not-valid-yet-is-not-kept",
+  "input": {
+    "steps": [
+      {
+        "at": "2026-01-01T00:00:00Z",
+        "token": "opaque",
+        "answer": {
+          "status": 200,
+          "headers": [],
+          "body": "{\"active\":true,\"sub\":\"u1\",\"nbf\":1767225661}"
+        }
+      },
+      {
+        "at": "2026-01-01T00:00:01Z",
+        "token": "opaque",
+        "answer": {
+          "status": 200,
+          "headers": [],
+          "body": "{\"active\":true,\"sub\":\"u1\"}"
+        }
+      }
+    ]
+  },
+  "expect": {
+    "ok": [
+      {
+        "asked": true,
+        "failed": "not_yet_valid"
+      },
+      {
+        "asked": true,
+        "token": {
+          "issuer": null,
+          "audiences": [],
+          "subject": "u1",
+          "client_id": null,
+          "id": null,
+          "issued": null,
+          "expires": null,
+          "scopes": [],
+          "roles": [],
+          "groups": [],
+          "entitlements": []
+        }
+      }
+    ]
+  }
+}
