@@ -15,7 +15,8 @@
 //!              { "name": "account", "pattern": "account ([A-Z0-9 ]+)", "checksum": "iban" }],
 //!   "known": [0, 1],
 //!   "references": { "named": ["secret"] },
-//!   "handed": [2] }
+//!   "handed": [2],
+//!   "marker_key": 3 }
 //! ```
 //!
 //! `known` names values this process holds, each the place of a secret
@@ -25,6 +26,11 @@
 //! gate looks for. With `named_known`, each is written as
 //! `[REDACTED:NAME]` where its name can be shown, as
 //! `lunarlight_redact::Builder::named_known` says.
+//!
+//! `marker_key` names the key each marker is drawn from its value with, a
+//! secret handle as `known` is, whose value is the key's bytes: 32 or more,
+//! and random. Left out, no marker is drawn, as
+//! `lunarlight_redact::Builder::marker_key` says.
 //!
 //! `references` are keys, written as `keys` is, under which a secret's name
 //! is left, and with them a marker that names a secret, as
@@ -64,13 +70,13 @@ use std::sync::atomic::{AtomicU64, Ordering};
 use jiff::{SignedDuration, Timestamp};
 use lunarlight_clock::Clock;
 use lunarlight_redact::{
-    Builder, Checksum, Keys, Leak, MOST_DEPTH, Report, RuleError, Shape, TooMany,
+    Builder, Checksum, Keys, Leak, MOST_DEPTH, MarkerKey, Report, RuleError, Shape, TooMany,
 };
 use serde::Deserialize;
 use serde_json::{Value, json};
 
 use crate::failure::{Failure, read, written};
-use crate::secret::{Secret, Written, instant, text, whole};
+use crate::secret::{Secret, Written, handed, instant, text, whole};
 
 /// What stands in place of what is removed, unless the rules name another:
 /// the marker of `lunarlight-secret`, as the engine's own default is.
@@ -94,6 +100,7 @@ pub(crate) struct Rules {
     references: Option<GivenKeys>,
     #[serde(default)]
     handed: Vec<usize>,
+    marker_key: Option<usize>,
 }
 
 /// Why rules that hand a value are refused where no redactor is made of
@@ -192,11 +199,12 @@ fn builder(rules: &str, secrets: &[&Secret]) -> Result<Builder, Failure> {
 }
 
 impl Rules {
-    /// Whether they know values: a cassette's scrub is told of each as a
-    /// secret handle, so its rules know none, and hand none.
+    /// Whether they name a secret the call is handed: a cassette's scrub is
+    /// told of each on its own, so its rules know none, hand none and draw
+    /// no marker with one.
     #[cfg(feature = "cassette")]
     pub(crate) const fn knows(&self) -> bool {
-        !self.known.is_empty() || self.hands()
+        !self.known.is_empty() || self.hands() || self.marker_key.is_some()
     }
 
     /// Whether they hand a value.
@@ -212,7 +220,8 @@ impl Rules {
 ///
 /// A [`Failure`] of kind `pattern` for a shape that cannot be made, and of
 /// kind `request` for a checksum there is none of, a place no shape ships
-/// at, or a value the call was not handed or that is not UTF-8.
+/// at, or a value the call was not handed or that is not UTF-8, and of kind
+/// `marker_key` for a key too short to draw markers with.
 pub(crate) fn built(rules: Rules, secrets: &[&Secret]) -> Result<Builder, Failure> {
     let mut builder = lunarlight_redact::Redactor::builder().named_known(rules.named_known);
     if let Some(marker) = &rules.marker {
@@ -227,6 +236,11 @@ pub(crate) fn built(rules: Rules, secrets: &[&Secret]) -> Result<Builder, Failur
     if let Some(given) = rules.shapes {
         let shapes = given.into_iter().map(made).collect::<Result<_, _>>()?;
         builder = builder.shapes(shapes);
+    }
+    if let Some(place) = rules.marker_key {
+        let key = handed(secrets, place)?;
+        let key = lunarlight_secret::Secret::named_if(key.name(), key.expose());
+        builder = builder.marker_key(MarkerKey::new(key).map_err(failed)?);
     }
     let known = rules.known.into_iter().map(|place| whole(secrets, place));
     Ok(builder.known(known.collect::<Result<_, _>>()?))
@@ -365,17 +379,18 @@ impl Redactor {
     ///
     /// # Errors
     ///
-    /// A [`Failure`] of the kind of the `RuleError`, `marker` or `pattern`,
+    /// A [`Failure`] of the kind of the `RuleError`, `marker`, `pattern`,
+    /// `marker_key` or `known`,
     /// or of kind `request` where `rules` is not JSON of the shape above or
     /// names a value it was not handed.
     pub fn new(rules: &str, secrets: &[&Secret]) -> Result<Self, Failure> {
         let mut rules: Rules = read(rules)?;
-        let handed = std::mem::take(&mut rules.handed)
+        let shown = std::mem::take(&mut rules.handed)
             .into_iter()
             .map(|place| whole(secrets, place))
             .collect::<Result<Vec<_>, _>>()?;
         let redactor = built(rules, secrets)?.build().map_err(failed)?;
-        redactor.handing(&handed).map(Self).map_err(failed)
+        redactor.handing(&shown).map(Self).map_err(failed)
     }
 
     /// The engine's redactor, which a trace's texts pass through.
@@ -422,6 +437,27 @@ impl Redactor {
         let taken = self.0.taken(text).into_iter();
         let taken: Vec<String> = taken.map(|value| value.expose().clone()).collect();
         written(&json!(taken))
+    }
+
+    /// Each secret the rules find in `text`, as a JSON list of
+    /// `{ "rule", "offset", "line" }`: the rule that found it, the byte it
+    /// starts at and the line that is on, from 1. Nothing of a secret is in
+    /// it.
+    #[must_use]
+    pub fn scan(&self, text: &str) -> String {
+        let found = self.0.scan(text);
+        let found = found.iter().map(|secret| {
+            let place = secret.place();
+            json!({ "rule": secret.rule(), "offset": place.offset(), "line": place.line() })
+        });
+        written(&Value::from_iter(found))
+    }
+
+    /// Whether `text` is a marker and nothing else, for a host that walks a
+    /// value of its own and asks whether a field was removed.
+    #[must_use]
+    pub fn is_marker(&self, text: &str) -> bool {
+        self.0.is_marker(text)
     }
 
     /// The JSON `value` without what the rules match, and the report:

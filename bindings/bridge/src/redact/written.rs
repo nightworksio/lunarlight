@@ -1,6 +1,6 @@
 //! Rules a host writes value by value, as it reads them from its own
 //! arguments: the marker, the keys and the shapes, and each known value and
-//! value handed, held as a secret the rules name by its place. A host's
+//! value handed and the key markers are drawn with, held as a secret the rules name by its place. A host's
 //! `Rules` is this, so its glue reads its values and decides nothing.
 
 use serde_json::{Map, Value, json};
@@ -12,13 +12,14 @@ use crate::secret::Secret;
 /// every place; one that is not UTF-8 is refused, as the engine looks for
 /// text, and read lossily it would be looked for as another value and never
 /// found, so the credential would stay in every line.
-#[derive(Debug)]
+#[derive(Debug, Clone)]
 pub struct Writing {
     marker: String,
     rules: Map<String, Value>,
     secrets: Vec<Secret>,
     known: Vec<usize>,
     handed: Vec<usize>,
+    marker_key: Option<usize>,
 }
 
 /// That a value is not UTF-8, which is all the engine's rules are made of.
@@ -40,6 +41,7 @@ impl Writing {
             secrets: Vec::new(),
             known: Vec::new(),
             handed: Vec::new(),
+            marker_key: None,
         }
     }
 
@@ -82,18 +84,30 @@ impl Writing {
         Ok(())
     }
 
+    /// The key each marker is drawn from its value with, in place of one
+    /// given before: any bytes, the one value the rules name that is no
+    /// text. One too short is refused where a redactor is made, an empty one
+    /// among them.
+    pub fn marker_key(&mut self, key: &[u8]) {
+        let key = Secret::new(key, None);
+        match self.marker_key.and_then(|at| self.secrets.get_mut(at)) {
+            Some(held) => *held = key,
+            None => self.marker_key = Some(self.held(key)),
+        }
+    }
+
     /// The rules written, with every value they name.
     #[must_use]
-    pub fn written(mut self) -> Written {
-        let (known, handed) = (self.known.len(), self.handed.len());
-        self.rules.insert("known".to_owned(), json!(self.known));
-        self.rules.insert("handed".to_owned(), json!(self.handed));
+    pub fn written(self) -> Written {
+        let mut rules = self.rules.clone();
+        rules.insert("known".to_owned(), json!(self.known));
+        rules.insert("handed".to_owned(), json!(self.handed));
+        if let Some(place) = self.marker_key {
+            rules.insert("marker_key".to_owned(), json!(place));
+        }
         Written {
-            marker: self.marker,
-            rules: Value::Object(self.rules).to_string(),
-            secrets: self.secrets,
-            known,
-            handed,
+            rules: Value::Object(rules).to_string(),
+            writing: self,
         }
     }
 
@@ -103,9 +117,14 @@ impl Writing {
             return Ok(None);
         }
         std::str::from_utf8(value).map_err(|_| NotText)?;
+        Ok(Some(self.held(Secret::new(value, name))))
+    }
+
+    /// The place of `secret` among the secrets.
+    fn held(&mut self, secret: Secret) -> usize {
         let place = self.secrets.len();
-        self.secrets.push(Secret::new(value, name));
-        Ok(Some(place))
+        self.secrets.push(secret);
+        place
     }
 }
 
@@ -114,11 +133,8 @@ impl Writing {
 /// and each secret's redaction.
 #[derive(Debug)]
 pub struct Written {
-    marker: String,
+    writing: Writing,
     rules: String,
-    secrets: Vec<Secret>,
-    known: usize,
-    handed: usize,
 }
 
 impl Written {
@@ -128,10 +144,19 @@ impl Written {
         Writing::new(MARKER, false).written()
     }
 
+    /// The same rules, each marker drawn from its value with `key`, as
+    /// [`Writing::marker_key`] says.
+    #[must_use]
+    pub fn with_marker_key(&self, key: &[u8]) -> Self {
+        let mut writing = self.writing.clone();
+        writing.marker_key(key);
+        writing.written()
+    }
+
     /// What a redactor of them writes in place of what it removes.
     #[must_use]
     pub fn marker(&self) -> &str {
-        &self.marker
+        &self.writing.marker
     }
 
     /// The rules as [`Redactor::new`](super::Redactor::new) reads them.
@@ -143,19 +168,19 @@ impl Written {
     /// Each value they name, in its place.
     #[must_use]
     pub fn secrets(&self) -> Vec<&Secret> {
-        self.secrets.iter().collect()
+        self.writing.secrets.iter().collect()
     }
 
     /// How many known values they hold.
     #[must_use]
     pub const fn known(&self) -> usize {
-        self.known
+        self.writing.known.len()
     }
 
     /// How many values handed they hold.
     #[must_use]
     pub const fn handed(&self) -> usize {
-        self.handed
+        self.writing.handed.len()
     }
 }
 

@@ -744,6 +744,42 @@ fn what_is_taken_is_a_list_of_texts() {
 }
 
 #[test]
+fn a_scan_is_a_list_of_rules_and_places() {
+    let redactor =
+        Redactor::new(r#"{ "known": [0] }"#, &[&secret("swordfish", Some("DB"))]).unwrap();
+    let found = redactor.scan("a line\n[REDACTED] swordfish password=hunter2");
+    assert_eq!(
+        serde_json::from_str::<Value>(&found).unwrap(),
+        json!([
+            { "rule": "known:DB", "offset": 18, "line": 2 },
+            { "rule": "key:password", "offset": 37, "line": 2 },
+        ])
+    );
+    assert_eq!(redactor.scan("an ordinary line"), "[]");
+}
+
+#[test]
+fn markers_are_drawn_with_the_key_the_rules_name() {
+    let key = secret("a key for tests, and for no log!!", Some("LOG_KEY"));
+    let rules = r#"{ "marker_key": 0 }"#;
+    let redactor = Redactor::new(rules, &[&key]).unwrap();
+    let said: Value = serde_json::from_str(&redactor.text("password=hunter2")).unwrap();
+    assert_eq!(said["text"], "password=[REDACTED:~d1c32dd6]");
+    for (text, marker) in [
+        ("[REDACTED:~d1c32dd6]", true),
+        ("[REDACTED]", true),
+        ("hunter2", false),
+    ] {
+        assert_eq!(redactor.is_marker(text), marker, "{text}");
+    }
+    let short = secret("hunter2", None);
+    let refused = Redactor::new(rules, &[&short]).unwrap_err();
+    assert_eq!(refused.kind, "marker_key");
+    assert!(!refused.message.contains("hunter2"), "{refused}");
+    assert_eq!(Redactor::new(rules, &[]).unwrap_err().kind, "request");
+}
+
+#[test]
 fn a_name_and_a_value_handed_are_left_where_the_rules_say() {
     let token = secret("t0ken5ecret5", Some("STATUS"));
     let answer = |rules: &str, text: &str| {

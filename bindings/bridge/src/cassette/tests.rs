@@ -129,7 +129,11 @@ fn a_scrub_takes_out_what_it_is_told_of_and_refuses_what_it_cannot() {
         unhanded.message,
         "the request names the secret at 2, which the call was not handed"
     );
-    for rules in [json!({ "known": [0] }), json!({ "handed": [0] })] {
+    for rules in [
+        json!({ "known": [0] }),
+        json!({ "handed": [0] }),
+        json!({ "marker_key": 0 }),
+    ] {
         let given = json!({ "rules": rules });
         let refused = cassette
             .scrubbed(&given.to_string(), &[&token])
