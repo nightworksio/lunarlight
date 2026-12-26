@@ -1,0 +1,45 @@
+{
+  "component": "token",
+  "case": "read/ok/times-written-with-a-fraction",
+  "input": {
+    "keys": [
+      {
+        "id": "2026-12",
+        "jwk": {
+          "kty": "oct",
+          "k": "g_Y7VUjF6ChSH7cpdhuVh0WvxisesKpNQpyVXS5d_C8"
+        }
+      },
+      {
+        "id": "2026-06",
+        "jwk": {
+          "kty": "oct",
+          "k": "qEyLI8JwSTbRa_gD_eINgmRHfJ83297o9qD4GR1VTa8"
+        }
+      },
+      {
+        "id": "e1",
+        "jwk": {
+          "kty": "OKP",
+          "crv": "Ed25519",
+          "x": "11qYAYKxCrfVS_7TyWQHOg7hcvPapiMlrwIaaPcHURo"
+        }
+      }
+    ],
+    "token": "eyJhbGciOiJIUzI1NiIsInR5cCI6Imludml0ZStqd3QiLCJraWQiOiIyMDI2LTEyIn0.eyJleHAiOjEuODAwMDg2NGU5LCJpYXQiOjE4MDAwMDAwMDAuMCwianRpIjoiQUFFQ0F3UUZCZ2NJQ1FvTERBME9EdyJ9._4vZHehkEFz5r9w6T8ZgIMXd2w2V8M2OyluUq5xi-ak",
+    "purpose": "invite",
+    "now": "2027-01-15T08:00:00Z"
+  },
+  "expect": {
+    "ok": {
+      "key_id": "2026-12",
+      "purpose": "invite",
+      "issued": "2027-01-15T08:00:00Z",
+      "expires": "2027-01-16T08:00:00Z",
+      "subject": null,
+      "issuer": null,
+      "hash": "sha256:1e6a61ed9ae7454cefd61185777eeb3a4bc92a10b51040ba34813a34dc6e6a73",
+      "until": "2027-01-16T08:01:00Z"
+    }
+  }
+}

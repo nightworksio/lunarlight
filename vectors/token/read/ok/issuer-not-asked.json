@@ -1,0 +1,45 @@
+{
+  "component": "token",
+  "case": "read/ok/issuer-not-asked",
+  "input": {
+    "keys": [
+      {
+        "id": "2026-12",
+        "jwk": {
+          "kty": "oct",
+          "k": "g_Y7VUjF6ChSH7cpdhuVh0WvxisesKpNQpyVXS5d_C8"
+        }
+      },
+      {
+        "id": "2026-06",
+        "jwk": {
+          "kty": "oct",
+          "k": "qEyLI8JwSTbRa_gD_eINgmRHfJ83297o9qD4GR1VTa8"
+        }
+      },
+      {
+        "id": "e1",
+        "jwk": {
+          "kty": "OKP",
+          "crv": "Ed25519",
+          "x": "11qYAYKxCrfVS_7TyWQHOg7hcvPapiMlrwIaaPcHURo"
+        }
+      }
+    ],
+    "token": "eyJhbGciOiJIUzI1NiIsInR5cCI6Imludml0ZStqd3QiLCJraWQiOiIyMDI2LTEyIn0.eyJpc3MiOiJodHRwczovL2lkLmV4YW1wbGUiLCJleHAiOjE4MDAwODY0MDAsImlhdCI6MTgwMDAwMDAwMCwianRpIjoiQUFFQ0F3UUZCZ2NJQ1FvTERBME9EdyJ9.X8r-SRHjjKRm3xObBCWf3bAOlQfOo6Ndd9towHr_PmA",
+    "purpose": "invite",
+    "now": "2027-01-15T08:00:00Z"
+  },
+  "expect": {
+    "ok": {
+      "key_id": "2026-12",
+      "purpose": "invite",
+      "issued": "2027-01-15T08:00:00Z",
+      "expires": "2027-01-16T08:00:00Z",
+      "subject": null,
+      "issuer": "https://id.example",
+      "hash": "sha256:8fc355c45ef15899553aed9790f61f21c550f73a9acfc8696837dc9bc402a72d",
+      "until": "2027-01-16T08:01:00Z"
+    }
+  }
+}

@@ -1,0 +1,26 @@
+{
+  "component": "token",
+  "case": "mint/hmac/audience",
+  "input": {
+    "signing": {
+      "id": "2026-12",
+      "jwk": {
+        "kty": "oct",
+        "k": "g_Y7VUjF6ChSH7cpdhuVh0WvxisesKpNQpyVXS5d_C8"
+      }
+    },
+    "purpose": "invite",
+    "lasts": 86400,
+    "now": "2027-01-15T08:00:00Z",
+    "nonce": "000102030405060708090a0b0c0d0e0f",
+    "audience": "notes"
+  },
+  "expect": {
+    "ok": {
+      "token": "eyJhbGciOiJIUzI1NiIsInR5cCI6Imludml0ZStqd3QiLCJraWQiOiIyMDI2LTEyIn0.eyJhdWQiOiJub3RlcyIsImV4cCI6MTgwMDA4NjQwMCwiaWF0IjoxODAwMDAwMDAwLCJqdGkiOiJBQUVDQXdRRkJnY0lDUW9MREEwT0R3In0.a7cJCnpaSW1K6_MXLR8zs-iLmWzaxpj5yMkhFEBOvLI",
+      "hash": "sha256:6a2bab3d4040027cef230f71ad055a4660482850c636d3f1ada9dcafd21f19a4",
+      "issued": "2027-01-15T08:00:00Z",
+      "expires": "2027-01-16T08:00:00Z"
+    }
+  }
+}

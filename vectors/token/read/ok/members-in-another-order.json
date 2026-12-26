@@ -1,0 +1,45 @@
+{
+  "component": "token",
+  "case": "read/ok/members-in-another-order",
+  "input": {
+    "keys": [
+      {
+        "id": "2026-12",
+        "jwk": {
+          "kty": "oct",
+          "k": "g_Y7VUjF6ChSH7cpdhuVh0WvxisesKpNQpyVXS5d_C8"
+        }
+      },
+      {
+        "id": "2026-06",
+        "jwk": {
+          "kty": "oct",
+          "k": "qEyLI8JwSTbRa_gD_eINgmRHfJ83297o9qD4GR1VTa8"
+        }
+      },
+      {
+        "id": "e1",
+        "jwk": {
+          "kty": "OKP",
+          "crv": "Ed25519",
+          "x": "11qYAYKxCrfVS_7TyWQHOg7hcvPapiMlrwIaaPcHURo"
+        }
+      }
+    ],
+    "token": "eyJraWQiOiIyMDI2LTEyIiwgInR5cCI6Imludml0ZStqd3QiLCJhbGciOiJIUzI1NiIgfQ.eyAianRpIjoiQUFFQ0F3UUZCZ2NJQ1FvTERBME9EdyIsImlhdCI6MTgwMDAwMDAwMCwiZXhwIjoxODAwMDg2NDAwLCJzdWIiOiJwcm9qZWN0LTcifQ.eD1vzp03tTG9zEfE22_DEQi9z4rxIMAimA5M9U4jV-c",
+    "purpose": "invite",
+    "now": "2027-01-15T08:00:00Z"
+  },
+  "expect": {
+    "ok": {
+      "key_id": "2026-12",
+      "purpose": "invite",
+      "issued": "2027-01-15T08:00:00Z",
+      "expires": "2027-01-16T08:00:00Z",
+      "subject": "project-7",
+      "issuer": null,
+      "hash": "sha256:b28c378f60f08758c4ab4ecd3c847aa98b2f7fadb40633555ff3df389f655b32",
+      "until": "2027-01-16T08:01:00Z"
+    }
+  }
+}

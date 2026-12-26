@@ -1,0 +1,36 @@
+{
+  "component": "token",
+  "case": "read/refused/algorithm-missing",
+  "input": {
+    "keys": [
+      {
+        "id": "2026-12",
+        "jwk": {
+          "kty": "oct",
+          "k": "g_Y7VUjF6ChSH7cpdhuVh0WvxisesKpNQpyVXS5d_C8"
+        }
+      },
+      {
+        "id": "2026-06",
+        "jwk": {
+          "kty": "oct",
+          "k": "qEyLI8JwSTbRa_gD_eINgmRHfJ83297o9qD4GR1VTa8"
+        }
+      },
+      {
+        "id": "e1",
+        "jwk": {
+          "kty": "OKP",
+          "crv": "Ed25519",
+          "x": "11qYAYKxCrfVS_7TyWQHOg7hcvPapiMlrwIaaPcHURo"
+        }
+      }
+    ],
+    "token": "eyJ0eXAiOiJpbnZpdGUrand0Iiwia2lkIjoiMjAyNi0xMiJ9.eyJleHAiOjE4MDAwODY0MDAsImlhdCI6MTgwMDAwMDAwMCwianRpIjoiQUFFQ0F3UUZCZ2NJQ1FvTERBME9EdyJ9.NUuoLSUP3nnNuou9cg_tdzY4gVCLyRODkn7Cw3-Dk_s",
+    "purpose": "invite",
+    "now": "2027-01-15T08:00:00Z"
+  },
+  "expect": {
+    "error": "wrong_algorithm"
+  }
+}

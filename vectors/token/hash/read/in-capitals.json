@@ -2,8 +2,8 @@
   "component": "token",
   "case": "hash/read/in-capitals",
   "input": {
-    "written": "sha256:130A83F7F792F8D5A7981E3BD7C6733E7D58957414D42FE1FE46BCE9659D99B4",
-    "token": "llt1.2026-12.invite.1800000000.1800086400.AAECAwQFBgcICQoLDA0ODw..Ijz36nR49z9cSc36s-OK2boZDEx9acPQikV9RsFxBUY"
+    "written": "sha256:6BA418713C24832C2C5C2005321A5EF4C3B69BA3F67F62486DD65D1810E0C003",
+    "token": "eyJhbGciOiJIUzI1NiIsInR5cCI6Imludml0ZStqd3QiLCJraWQiOiIyMDI2LTEyIn0.eyJleHAiOjE4MDAwODY0MDAsImlhdCI6MTgwMDAwMDAwMCwianRpIjoiQUFFQ0F3UUZCZ2NJQ1FvTERBME9EdyJ9.-IsqL-G0S9mlzMIPDt8zPeXEFIkk0j26ZmkzLkgvDYk"
   },
   "expect": {
     "error": "bad_hash"

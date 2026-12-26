@@ -16,8 +16,8 @@
   },
   "expect": {
     "ok": {
-      "token": "llt1.kkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkk.pppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppp.1800000000.1800086400.AAECAwQFBgcICQoLDA0ODw..IAFeaSndvj0ZKM3tPBOCkr52Kv1wgubbnrd0QX-Nqb4",
-      "hash": "sha256:8d15adc4f0ea024e9c8175fef3a7a9d83960f587b39621d4e2c231c91fdbae46",
+      "token": "eyJhbGciOiJIUzI1NiIsInR5cCI6InBwcHBwcHBwcHBwcHBwcHBwcHBwcHBwcHBwcHBwcHBwcHBwcHBwcHBwcHBwcHBwcHBwcHBwcHBwcHBwcHBwcHArand0Iiwia2lkIjoia2tra2tra2tra2tra2tra2tra2tra2tra2tra2tra2tra2tra2tra2tra2tra2tra2tra2tra2tra2tra2trayJ9.eyJleHAiOjE4MDAwODY0MDAsImlhdCI6MTgwMDAwMDAwMCwianRpIjoiQUFFQ0F3UUZCZ2NJQ1FvTERBME9EdyJ9.idQocDlY--mgdAMivun0b96krEqGLwW4wvQ23X14dKY",
+      "hash": "sha256:469ffd96c0d10db31f3ac527ff6553c91229d04e93b505ca1c415ada94e1f9c9",
       "issued": "2027-01-15T08:00:00Z",
       "expires": "2027-01-16T08:00:00Z"
     }

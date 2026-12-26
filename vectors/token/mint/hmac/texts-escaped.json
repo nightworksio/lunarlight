@@ -1,0 +1,28 @@
+{
+  "component": "token",
+  "case": "mint/hmac/texts-escaped",
+  "input": {
+    "signing": {
+      "id": "2026-12",
+      "jwk": {
+        "kty": "oct",
+        "k": "g_Y7VUjF6ChSH7cpdhuVh0WvxisesKpNQpyVXS5d_C8"
+      }
+    },
+    "purpose": "invite",
+    "lasts": 86400,
+    "now": "2027-01-15T08:00:00Z",
+    "nonce": "000102030405060708090a0b0c0d0e0f",
+    "subject": "a\"\\/\u0001\n<\u00e9>",
+    "issuer": "\u2028",
+    "audience": "\u007f"
+  },
+  "expect": {
+    "ok": {
+      "token": "eyJhbGciOiJIUzI1NiIsInR5cCI6Imludml0ZStqd3QiLCJraWQiOiIyMDI2LTEyIn0.eyJpc3MiOiLigKgiLCJzdWIiOiJhXCJcXC9cdTAwMDFcbjzDqT4iLCJhdWQiOiJ_IiwiZXhwIjoxODAwMDg2NDAwLCJpYXQiOjE4MDAwMDAwMDAsImp0aSI6IkFBRUNBd1FGQmdjSUNRb0xEQTBPRHcifQ.vwql_DsDyEwlmjIbFLsA33ur-ElL8SRxkk8dewkqAJA",
+      "hash": "sha256:e942da716027dc3b1e464131668c88172e2fe289c0ad19fd2343acdd5e5de5ce",
+      "issued": "2027-01-15T08:00:00Z",
+      "expires": "2027-01-16T08:00:00Z"
+    }
+  }
+}
