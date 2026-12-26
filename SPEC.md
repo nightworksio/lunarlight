@@ -278,7 +278,7 @@ umbrella     lunarlight
 bindings     .0 bridge
              .1 php (ext-lunarlight) · c (lunarlight.h) · python (lunarlight-native) · wasm (@nightworksio/lunarlight-wasm)
 harnesses    fuzz · redact-probe
-tools        check · shots
+tools        check · shots · bundle
 ```
 
 A component may use anything placed lower: in a lower layer, or in its own
@@ -401,7 +401,8 @@ uses them. `php`, `c`, `python` and `wasm` reach every engine through
 a layer over, and stand a rank above it.
 
 Above the harnesses, the tools: programs a project that builds on
-Lunarlight runs, made of components (`check`, `shots`). They may name any
+Lunarlight runs, made of components (`check`, `shots`,
+`bundle`). They may name any
 component, and nothing names them.
 
 Nothing else uses the `lunarlight` crate. `lunarlight-arch` is tooling

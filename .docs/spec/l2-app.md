@@ -91,6 +91,45 @@ Rust only (ADR-0007): in TypeScript an app is served by the platform or by
 what bundles it, and no application there asks for this. Vectors under
 `vectors/spa/`: an app served and refused, and a list read.
 
+### The build
+
+`lunarlight-bundle`, a tool, makes a crate into those files and their list.
+Its steps, each named where it fails with why and what to do:
+
+1. `options`: the page, each file and the pins are read, before anything is
+   compiled.
+2. `tools`: `wasm-bindgen` and `wasm-opt`, each at one version. One on the
+   PATH that says it is that version is taken; any other is downloaded, held
+   to the SHA-256 of its pin before it is unpacked, and kept.
+3. `compile`: cargo builds the crate for wasm32-unknown-unknown, small and as
+   one, each path of the machine written from a neutral root.
+4. `bind` and `shrink`: the tools run over the module.
+5. `name`: each file is named by 16 hexadecimal digits of its SHA-256, and
+   that name written into the glue, the stylesheets and the page. In a
+   stylesheet an address is read as CSS Syntax Level 3 has it, in quotes or in
+   none, with its escapes, and against the stylesheet's path. A path with a
+   part that begins with a dot is refused, but below `/.well-known/`
+   (RFC 8615). Each is packed in brotli and gzip, and kept so where that is
+   smaller.
+6. `check`: `Spa::of` reads the list and the files as a server does, so what
+   it would refuse is never written. A source of another origin is the
+   application's to name, so that alone is left to its start.
+7. `budget`: the smallest form of the module, which a visitor downloads, is
+   held to the bytes the caller gives.
+8. `write`: the files, the list and `files.rs`, which embeds them. Only what a
+   build before wrote is taken out or written over. A directory or a file of
+   somebody's is refused, and so is a link below the directory, all before
+   anything is changed. A build stopped half way says what it may have
+   written, and the next takes its place.
+
+The same crate and files are the same bytes: nothing of the time or the
+machine is written, and what packs in brotli is a library the lock file pins.
+`vectors/spa/list/a-build-of-a-crate.json` is a list this tool writes and a
+server reads.
+
+It is a tool and no component: it starts programs, which no core crate does.
+Only it names a writer of brotli, and nothing names it.
+
 ## L2 `lunarlight-client` (Rust only)
 
 - What an application's page asks its own API, over `http`'s `Http` port: a

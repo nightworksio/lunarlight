@@ -1,0 +1,95 @@
+# lunarlight-bundle
+
+A crate for the browser made into the files that are served, as one
+command, `lunarlight-bundle`.
+
+What stands between `cargo build` and a page that runs is the same for
+every app: the module bound and shrunk, each file named by what it holds
+so that a browser may keep it for good, the page written with those names,
+and each file packed once and not for each visitor. The command does it,
+and writes the list that `lunarlight-spa` serves the files by.
+
+```text
+lunarlight-bundle --package notes-page --name notes --page web/index.html --asset web/style.css --file web/robots.txt --budget 300000 --out dist
+```
+
+## The page
+
+The page is yours, and names each file by the path it has before its
+hash, in quotes and from the root:
+
+```text
+<link rel="stylesheet" href="/style.css">
+<script type="module">import start from "/notes.js"; start();</script>
+```
+
+The command writes the name with the hash in its place, in the page and in
+a stylesheet that names a picture, a font or another stylesheet. There an
+address is read as CSS says: in `url(…)` without quotes too, with its
+escapes, and against the stylesheet's own path.
+
+`/<name>.js` is the script that loads the module, and `/<name>_bg.wasm` the
+module, which a page may preload. The inline script runs under the policy
+`lunarlight-spa` makes of the page, which holds its hash.
+
+## What it writes
+
+- `index.html`, each file by its name with its hash, and each one that is
+  given with `--file` by its own.
+- Beside each, `.br` and `.gz`, where that is smaller.
+- `list.json`, which `lunarlight_spa::List` reads.
+- `files.rs`, which embeds them all: `LIST`, and `read`, the bytes of a
+  file by its name. A program takes it as a module, `#[path =
+  "../dist/files.rs"] mod files;`, and makes its app of the two with
+  `Spa::of`.
+
+They take the place of those a build before wrote there, whole or stopped
+half way, and of nothing else: a directory or a file that no build wrote,
+and a link, are refused before anything is changed.
+
+The app is read as its server reads it before any of it is written, so a
+page that names a file nobody gave fails the build and not the start. What
+the page loads from another origin is the application's to name, with
+`Spa::outside`, and is looked for as it starts.
+
+A path with a part that begins with a dot is refused, as `.env` and
+`.git/config` are where they are by mistake. `/.well-known/` at the root is
+taken, which every site has to be read by all.
+
+The same crate, page and files make the same bytes, on any machine of the
+same system and toolchain: no file holds a time, a machine's name or a
+path of it.
+
+## How the crate is compiled
+
+Small and as one module, with the flags of `rustc` the command's own: they
+take the machine's paths out of it. cargo reads flags from one place alone,
+so `RUSTFLAGS` and the `rustflags` of a `.cargo/config.toml` are passed
+over. A `cfg` the crate cannot be built without is given by a feature, or
+by its build script.
+
+## The tools
+
+`wasm-bindgen` and `wasm-opt` each run at one version. One on the PATH that
+says it is that version is taken. Any other is downloaded with `curl`, held
+to the SHA-256 its pin names before `tar` unpacks it, and kept below
+`--tools`, which is `lunarlight-bundle` in cargo's home where nothing is
+said.
+
+The pins are the command's own, and `--pins` names others, as JSON of the
+same form as `src/pins.json` in this crate. `wasm-bindgen` writes glue for
+the library of its own version alone, so the crate's lock file and the pin
+name one.
+
+## The exit code
+
+`0` where the files were written, and `1` where a step failed: the command
+names the step, what went wrong and what to do about it. A module larger
+than `--budget`, as its smallest form is downloaded, is such a failure.
+
+## Lunarlight
+
+One of [Lunarlight](../../README.md)'s independent components: take it alone,
+and it brings only the components below it. It is open source under the
+[MIT licence](../../LICENSE-MIT) or the [Apache License 2.0](../../LICENSE-APACHE),
+as you choose.

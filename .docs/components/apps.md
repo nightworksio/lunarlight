@@ -42,7 +42,38 @@ page names and you did not give, two files at one path, an `onclick` or
 another site's script the policy would stop. Name such a site with `outside`
 where you mean it.
 
-A build can write a `List` of its files, and `Spa::of` makes the app of it.
+### From a crate to its files
+
+`lunarlight-bundle` builds a crate for the browser and writes the files:
+
+```sh
+lunarlight-bundle --package notes-page --name notes \
+  --page web/index.html --asset web/style.css --file web/robots.txt \
+  --budget 300000 --out dist
+```
+
+Write your page with plain names, `/style.css` and `/notes.js`. The command
+puts each file's hash in its name and writes that name into the page. It packs
+each file, and fails where the module is larger than your budget or the page
+names a file you did not give.
+
+It writes a `List` of the files, and `files.rs`, which embeds them. `Spa::of`
+makes the app of the two:
+
+<!-- not run: `files` is the module your own build writes -->
+
+```rust
+#[path = "../dist/files.rs"]
+mod files;
+
+let site = Spa::of(&List::read(files::LIST)?, files::read)?
+    .path("/")
+    .path("/notes/{id}")
+    .site()?;
+```
+
+Its [README](../../crates/lunarlight-bundle/README.md) says how it finds its
+tools. Another build can write a `List` as well.
 See the [crate README](../../crates/lunarlight-spa/README.md),
 [the spec](../spec/l2-app.md) and [`vectors/spa`](../../vectors/spa).
 

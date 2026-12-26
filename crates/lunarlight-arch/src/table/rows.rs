@@ -891,6 +891,27 @@ pub(super) const ROWS: &[Component] = &[
         ..Row::new("lunarlight-shots", Layer::Tools, Role::Host)
     },
     Component {
+        // The command that makes a crate for the browser into the files
+        // `spa` serves. It starts cargo and the pinned tools, reads its
+        // arguments, its environment, the page and what the tools wrote,
+        // keeps a tool it downloaded, and writes the files in place of those
+        // a build before wrote, which are the bans it lifts; it holds every
+        // other.
+        bans: Bans::Lifts(&[
+            "std::env::args_os",
+            "std::env::vars_os",
+            "std::fs::read",
+            "std::fs::read_dir",
+            "std::fs::write",
+            "std::fs::create_dir_all",
+            "std::fs::remove_dir_all",
+            "std::fs::remove_file",
+            "std::fs::rename",
+            "std::process::Command",
+        ]),
+        ..Row::new("lunarlight-bundle", Layer::Tools, Role::Host)
+    },
+    Component {
         // It reads the manifests and the sources from disk. Its README says
         // how another workspace takes it, which is written by hand.
         bans: Bans::Own,

@@ -36,6 +36,7 @@ fn no_crate_of_the_kit_names_a_crate_of_moth() {
         "lunarlight-redact-probe",
         "lunarlight-check",
         "lunarlight-shots",
+        "lunarlight-bundle",
     ] {
         for to in [
             "lunarlight-moth",
@@ -80,6 +81,7 @@ fn moth_names_the_components_and_nothing_above_them() {
         "lunarlight-fuzz",
         "lunarlight-check",
         "lunarlight-shots",
+        "lunarlight-bundle",
     ] {
         let workspace = with_each(&[("lunarlight-moth", above), ("lunarlight-moth-tokio", above)]);
         assert_eq!(

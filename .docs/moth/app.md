@@ -55,9 +55,10 @@ An app whose scripts ask another origin adds it to the policy:
 
 ## Where the files come from
 
-Embed them in the program, or read them when the host starts. A build that
-writes a `List` of its files spares you naming each: `Spa::of` takes the list
-and a function from a file's name to its bytes.
+Embed them in the program, or read them when the host starts.
+[`lunarlight-bundle`](../components/apps.md#from-a-crate-to-its-files) builds
+them from a crate and writes a `List`, which spares you naming each: `Spa::of`
+takes the list and a function from a file's name to its bytes.
 
 On Workers, a CDN or a file server of your platform, give the platform the
 files with a hash in their name and keep the page in the application.

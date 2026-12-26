@@ -220,6 +220,10 @@ getrandom = "0.4"
 # which colour a terminal's text and guess at a mistyped command; the crate
 # adds what it reads.
 clap = { version = "4.6", default-features = false, features = ["std"] }
+# Brotli's writer, for `lunarlight-bundle`, which packs a built app's files
+# once and beforehand. Its format is served by `lunarlight-spa`, which packs
+# nothing; no core crate names it.
+brotli = { version = "9.1", default-features = false, features = ["std"] }
 
 # Reading the dependency graph the way cargo resolves it, for the
 # architecture rules.

@@ -1,0 +1,33 @@
+[package]
+name = "lunarlight-bundle"
+description = "A crate for the browser made into the files that are served: its module, its page, each named by its hash and packed, as one command"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+repository.workspace = true
+authors.workspace = true
+publish.workspace = true
+
+[dependencies]
+# Each file packed in brotli beforehand. No program that writes it has a
+# build for each system to pin, and one of another version writes other
+# bytes; the version of the library is the lock file's.
+brotli.workspace = true
+# The hash a file is named by and a download is held to.
+lunarlight-crypto.workspace = true
+# Each file packed in gzip.
+lunarlight-gzip.workspace = true
+# The list a server reads, the app checked as it is served, and what each
+# file is said to be.
+lunarlight-spa.workspace = true
+# The pins of the tools, and what cargo says of what it built.
+serde = { workspace = true, features = ["derive", "std"] }
+serde_json.workspace = true
+
+[dev-dependencies]
+# A directory of a test's own.
+lunarlight-testkit.workspace = true
+
+[lints]
+workspace = true

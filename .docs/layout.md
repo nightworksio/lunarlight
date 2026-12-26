@@ -29,6 +29,7 @@ lunarlight/
     lunarlight-settings/ -webhook-sender/ -spa/ -client/
     lunarlight-check/     `check`, the quality baseline a project's CI runs
     lunarlight-shots/     `shots`, a local browser shooting pages' marked elements
+    lunarlight-bundle/    `bundle`, a crate for the browser made into served files
     lunarlight-moth/      Moth's core (2.4), its feature crates, hosts and derives:
     lunarlight-moth-sql/ -moth-queue/ -moth-workflow/ -moth-webhook/ -moth-auth/
     lunarlight-moth-otel/ -moth-contract/ -moth-mcp/ -moth-spa/ -moth-cli/
