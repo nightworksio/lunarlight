@@ -18,8 +18,13 @@ import {
     ProviderKeys,
     Refused,
     type RefusedKind,
+    type Tell,
+    TokenForm,
+    type Written,
     bearerStatus,
 } from '../src/index.ts';
+import { IN_AN_ID_TOKEN } from '../src/token-form.ts';
+import { auth0, keycloak, microsoft, okta } from '../src/vendors.ts';
 
 const ISSUER = 'https://id.example';
 const API = 'https://api.example';
@@ -306,6 +311,199 @@ describe('a JWT access token', () => {
         };
         const send = () => PUBLISHED;
         expect(await rejected(api().check(send, throwing, verify, await token()))).toBe(fault);
+    });
+});
+
+describe('a form of its own', () => {
+    const OTHER = 'https://other.example';
+    const header = { typ: 'JWT', alg: 'EdDSA', kid: 'one' };
+    const { client_id: azp, ...shared } = CLAIMS;
+    const claims = { ...shared, azp };
+    const of = (tells: readonly Tell[], written?: Written, client = 'azp', issuer = ISSUER) =>
+        new AccessTokens({
+            issuers: [{ keys: keysOf(issuer), form: TokenForm.plain(client, tells, written) }],
+            audiences: [API],
+            algorithms: ['Ed25519'],
+        });
+
+    test('is of the issuer it was named for, and of no other', async () => {
+        const both = new AccessTokens({
+            issuers: [
+                keysOf(ISSUER),
+                { keys: keysOf(OTHER), form: TokenForm.plain('azp', ['audience']) },
+            ],
+            audiences: [API],
+            algorithms: ['Ed25519'],
+        });
+        expect(both.issuers()).toEqual([ISSUER, OTHER]);
+        const foreign = await token({ ...claims, iss: OTHER }, header);
+        const { asked, came } = await checked(both, foreign, PUBLISHED);
+        expect(asked).toEqual(['https://other.example/keys']);
+        expect((await came).clientId).toBe('app');
+        expect(await unasked(both, await token(claims, header))).toBe('wrong_type');
+        expect(await unasked(both, await token(claims))).toBe('malformed');
+    });
+
+    test('says what its typ may be, as freely as any media type is written', async () => {
+        for (const typ of [undefined, 'jwt', 'application/JWT', 'at+jwt']) {
+            const { came } = await checked(
+                of(['audience']),
+                await token(claims, { ...header, typ }),
+                PUBLISHED,
+            );
+            expect((await came).subject).toBe('u1');
+        }
+        for (const typ of ['', 'xjwt', 'jwtx', 'text/jwt', 'logout+jwt']) {
+            const presented = await token(claims, { ...header, typ });
+            expect([typ, await unasked(of(['audience']), presented)]).toEqual([typ, 'wrong_type']);
+        }
+    });
+
+    test('takes a token that any one thing it names tells apart, and no other', async () => {
+        const own = { ...claims, aud: ['app', API] };
+        const api = of(['audience', { claim: 'grant' }, { claim: 'use', text: 'access' }]);
+        for (const told of [claims, { ...own, grant: [] }, { ...own, use: 'access' }]) {
+            const { came } = await checked(api, await token(told, header), PUBLISHED);
+            expect((await came).subject).toBe('u1');
+        }
+        for (const untold of [
+            own,
+            { ...own, use: 'id' },
+            { ...own, use: ['access'] },
+            { ...own, grant: null },
+            { ...claims, azp: '' },
+            { ...claims, azp: undefined },
+            { ...claims, nonce: 'n' },
+            { ...claims, at_hash: 'h' },
+            { ...claims, c_hash: 'h' },
+        ]) {
+            const kind = await unasked(api, await token(untold, header));
+            expect([untold, kind]).toEqual([untold, 'wrong_type']);
+        }
+    });
+
+    test('has each claim where it says', async () => {
+        const api = of(
+            ['audience'],
+            { id: 'uti', scopes: 'scp', listed: true, roles: ['access', 'roles'] },
+            'cid',
+        );
+        const bare = { ...shared, cid: 'web', uti: 'u-1', roles: ['no'] };
+        const elsewhere = { ...bare, scp: ['a b'] };
+        const access = { roles: ['editor'] };
+        const { came } = await checked(
+            api,
+            await token({ ...elsewhere, access }, header),
+            PUBLISHED,
+        );
+        const says = await came;
+        expect([says.clientId, says.id, says.scopes, says.roles]).toEqual([
+            'web',
+            'u-1',
+            ['a b'],
+            ['editor'],
+        ]);
+        for (const none of [{}, { access: 'editor' }, { access: {} }]) {
+            const { came: read } = await checked(
+                api,
+                await token({ ...bare, ...none }, header),
+                PUBLISHED,
+            );
+            expect([(await read).scopes, (await read).roles]).toEqual([[], []]);
+        }
+        for (const wrong of [
+            { ...elsewhere, scp: 'a' },
+            { ...elsewhere, uti: undefined },
+            { ...elsewhere, access: { roles: 'editor' } },
+        ]) {
+            expect(await unasked(api, await token(wrong, header))).toBe('malformed');
+        }
+        const { came: read } = await checked(
+            of(['audience'], { id: null, roles: [] }),
+            await token({ ...claims, roles: ['a'] }, header),
+            PUBLISHED,
+        );
+        expect([(await read).id, (await read).roles]).toEqual([undefined, []]);
+        const deep = of(['audience'], { id: null, roles: ['access', 'app', 'roles'] });
+        for (const [access, held] of [
+            [{ app: { roles: ['editor'] } }, ['editor']],
+            ['editor', []],
+        ]) {
+            const { came: found } = await checked(
+                deep,
+                await token({ ...claims, access }, header),
+                PUBLISHED,
+            );
+            expect((await found).roles).toEqual(held);
+        }
+    });
+
+    test('changes nothing else that is asked', async () => {
+        const api = of(['audience']);
+        const cases: readonly (readonly [object, RefusedKind])[] = [
+            [{ ...claims, aud: 'https://x.example' }, 'wrong_audience'],
+            [{ ...claims, exp: 1440 }, 'expired'],
+            [{ ...claims, cnf: {} }, 'bound'],
+            [{ ...claims, sub: undefined }, 'malformed'],
+        ];
+        for (const [made, kind] of cases) {
+            expect(await unasked(api, await token(made, header))).toBe(kind);
+        }
+        const apart = of(['audience'], { neverFor: ['https://x.example', API] });
+        expect(await unasked(apart, await token(claims, header))).toBe('wrong_audience');
+    });
+
+    test('is refused where it cannot tell an ID token apart, or is of no issuer', () => {
+        const refused = (...made: Parameters<typeof of>) => kindOf(() => of(...made));
+        expect(refused([])).toBe('bad_setting');
+        for (const claim of [...IN_AN_ID_TOKEN, '']) {
+            // Another that is enough alone does not make up for it, as either lets a token pass.
+            expect([claim, refused(['audience', { claim }])]).toEqual([claim, 'bad_setting']);
+            expect(refused([{ claim, text: 'a' }])).toBe('bad_setting');
+        }
+        for (const written of [
+            { id: '' },
+            { scopes: '' },
+            { roles: ['a', ''] },
+            { issuer: OTHER },
+        ]) {
+            expect([written, refused(['audience'], written)]).toEqual([written, 'bad_setting']);
+        }
+        expect(refused(['audience'], {}, '')).toBe('bad_setting');
+        for (const template of [`${ISSUER}/{tenantid}`, `${ISSUER}/{`, `${ISSUER}/}`]) {
+            expect(refused(['audience'], {}, 'azp', template)).toBe('bad_setting');
+        }
+        expect(of(['audience'], { issuer: ISSUER }).issuers()).toEqual([ISSUER]);
+    });
+
+    test('of a vendor is of the one issuer it is made for, where it is made for one', () => {
+        const suits = (form: TokenForm, issuer: string) =>
+            new AccessTokens({
+                issuers: [{ keys: keysOf(issuer), form }],
+                audiences: [API],
+                algorithms: ['Ed25519'],
+            }).issuers();
+        expect(suits(keycloak.tokenForm(), ISSUER)).toEqual([ISSUER]);
+        expect(suits(auth0.tokenForm(), ISSUER)).toEqual([ISSUER]);
+        const server = 'https://example.okta.com/oauth2/default';
+        expect(suits(okta.tokenForm(server), server)).toEqual([server]);
+        expect(kindOf(() => suits(okta.tokenForm(server), ISSUER))).toBe('bad_setting');
+
+        const id = 'aaaabbbb-0000-cccc-1111-dddd2222eeee';
+        for (const cloud of microsoft.Cloud.ALL) {
+            const form = microsoft.tokenForm(cloud, microsoft.Tenant.of(id));
+            const issuer = cloud.issuer(microsoft.Tenant.of(id)) ?? '';
+            expect(suits(form, issuer)).toEqual([issuer]);
+            expect(kindOf(() => suits(form, ISSUER))).toBe('bad_setting');
+            expect(form.isApart(['x', cloud.graph()])).toBe(true);
+            expect(form.isApart(['x', id])).toBe(false);
+        }
+    });
+
+    test("of Keycloak reads an API's own roles where it is told to", () => {
+        const roles = ['resource_access', 'notes-api', 'roles'];
+        expect(keycloak.tokenForm(roles).roles).toEqual(roles);
+        expect(keycloak.tokenForm().roles).toEqual(['realm_access', 'roles']);
     });
 });
 

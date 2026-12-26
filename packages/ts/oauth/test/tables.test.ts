@@ -19,14 +19,16 @@ import {
     SHORTEST,
     SLOWER,
 } from '../src/index.ts';
+import { IN_AN_ID_TOKEN, OF_AN_ID_TOKEN } from '../src/token-form.ts';
 
-describe('the bounds and the waits', () => {
+describe('the bounds, the waits and the claims', () => {
     test("are the Rust crate's, in bytes, characters and whole seconds", () => {
         expect({
             ACCESS_LEEWAY: AccessTokens.LEEWAY,
             DRAWN_BYTES,
             HELD_LONGEST: LONGEST,
             HELD_MARGIN: MARGIN,
+            IN_AN_ID_TOKEN,
             INTERVAL,
             INTROSPECTED_KEEP: Introspector.KEEP,
             INTROSPECTED_LEEWAY: Introspector.LEEWAY,
@@ -45,6 +47,7 @@ describe('the bounds and the waits', () => {
             MOST_CODE,
             MOST_STATE_CHARS,
             MOST_VERIFIER_CHARS,
+            OF_AN_ID_TOKEN,
             SHORTEST,
             SLOWER,
         }).toEqual(tables('oauth'));

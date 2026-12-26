@@ -80,9 +80,14 @@ itself: the caller hands over the endpoint, the clock and what sends.
 - `AccessTokens` takes the JWT access tokens of an API (RFC 9068): of the
   issuers it names by their `ProviderKeys`, for its own audience, signed with
   an algorithm it allows. The keys are asked for a token that could pass
-  alone, and an ID token never passes for one. `Introspector` asks an issuer
+  alone, and an ID token never passes for one.
+- `TokenForm` is how one issuer writes its access tokens where it does not
+  write them as RFC 9068 does, handed over beside that issuer's keys. It says
+  where each claim is and what tells one from an ID token, and is refused
+  where nothing does.
+- `Introspector` asks an issuer
   after an opaque token (RFC 7662) and keeps the answer for a short time.
-  Each answers an `AccessToken`, whose `granted` asks for scopes, or throws a
+  It and `AccessTokens` answer an `AccessToken`, whose `granted` asks for scopes, or throws a
   `Refused` that says why by its `kind`.
 - `ProtectedResource` writes and reads what an API says of itself (RFC 9728),
   and `bearerChallenge` is the `WWW-Authenticate` a request without a good
@@ -99,7 +104,8 @@ The entry `@nightworksio/lunarlight-oauth/vendors` names the addresses of the
 services most callers ask, kept apart so that a caller who needs none takes
 none: `microsoft`, its clouds and a tenant checked before it is written into a
 path, `google`, and `forge`, an `Instance` of GitHub, GitLab or Forgejo on its
-public host or on one's own.
+public host or on one's own. `keycloak`, `auth0`, `okta` and `microsoft` have
+a `tokenForm`, how each writes the access tokens of an API.
 
 The answers are those of `vectors/oauth/`, which every implementation passes.
 

@@ -46,14 +46,16 @@ import {
     Refused,
     Revocation,
     State,
+    type Tell,
     Token,
+    TokenForm,
     Verifier,
     WellKnown,
     bearerChallenge,
     bearerStatus,
     callback,
 } from '../src/index.ts';
-import { forge, google, microsoft } from '../src/vendors.ts';
+import { auth0, forge, google, keycloak, microsoft, okta } from '../src/vendors.ts';
 
 /**
  * The places a refusal names beside its kind: the most bytes read of an answer too long, the
@@ -89,7 +91,7 @@ const KINDS: readonly (readonly [string, (input: Fields) => unknown])[] = [
     ['revocation/read/', revocationRead],
     ['discovery/url/', discoveryUrl],
     ['discovery/read/', discoveryRead],
-    ['access/', access],
+    ['access/', (input) => access(input, formOf(input['form']))],
     ['introspection/request/', introspectionRequest],
     ['introspection/check/', introspectionCheck],
     ['resource/write/', resourceWrite],
@@ -101,6 +103,7 @@ const KINDS: readonly (readonly [string, (input: Fields) => unknown])[] = [
     ['vendors/google/table/', table],
     ['vendors/google/audience/', audience],
     ['vendors/forge/endpoints/', forgeEndpoints],
+    ['vendors/access/', (input) => access(input, vendorForm(input))],
 ];
 
 /** What this package answers for `input`, the case it is of named by `case`. */
@@ -753,15 +756,81 @@ async function told(service: Service, check: () => Promise<AccessToken>): Promis
 
 /** The keys of `issuer`, at its `/keys`. */
 function keysOf(issuer: string): ProviderKeys {
-    const document = JSON.stringify({ issuer, jwks_uri: `${issuer}/keys` });
+    const document = JSON.stringify({ issuer, jwks_uri: `${issuer.replace(/\/$/, '')}/keys` });
     return new ProviderKeys(Metadata.read({ status: 200, headers: [], body: document }, issuer));
 }
 
-async function access(input: Fields): Promise<unknown> {
-    fields(input, ['issuers', 'audiences', 'algorithms', 'leeway', 'at', 'token', 'answer']);
+/** The form `value` says, where it says one. */
+function formOf(value: unknown): TokenForm | undefined {
+    if (value === undefined) {
+        return undefined;
+    }
+    const given = fields(value, [
+        'client',
+        'told_by',
+        'id',
+        'scopes',
+        'scopes_listed',
+        'roles',
+        'issuer',
+        'never_for',
+    ]);
+    const tells = list(given['told_by']).map((one): Tell => {
+        const { claim, text: said } = fields(one, ['claim', 'text', 'audience']);
+        if (claim === undefined) {
+            return 'audience';
+        }
+        return said === undefined
+            ? { claim: text(claim) }
+            : { claim: text(claim), text: text(said) };
+    });
+    const scopes = optional(given['scopes_listed'] ?? given['scopes']);
+    const issuer = optional(given['issuer']);
+    const roles = listed(given, 'roles');
+    const id = given['id'];
+    return TokenForm.plain(text(given['client']), tells, {
+        ...(id === undefined ? {} : { id: id === null ? null : text(id) }),
+        ...(scopes === undefined ? {} : { scopes }),
+        listed: given['scopes_listed'] !== undefined,
+        ...(roles === undefined ? {} : { roles }),
+        ...(issuer === undefined ? {} : { issuer }),
+        neverFor: listed(given, 'never_for') ?? [],
+    });
+}
+
+/** The form of the vendor `input` names, for its first issuer. */
+function vendorForm(input: Fields): TokenForm {
+    switch (text(input['vendor'])) {
+        case 'keycloak':
+            return keycloak.tokenForm();
+        case 'auth0':
+            return auth0.tokenForm();
+        case 'okta':
+            return okta.tokenForm(text(list(input['issuers'])[0]));
+        case 'microsoft':
+            return microsoft.tokenForm(cloudOf(input), microsoft.Tenant.of(text(input['tenant'])));
+        default:
+            throw new TypeError(`no vendor ${text(input['vendor'])}`);
+    }
+}
+
+/** The cloud `input` names. */
+function cloudOf(input: Fields): microsoft.Cloud {
+    return microsoft.Cloud.ALL.find((one) => one.name === input['cloud']) ?? microsoft.Cloud.PUBLIC;
+}
+
+/** What comes of the token of `input`, the first issuer writing its own as `form` says. */
+async function access(input: Fields, form: TokenForm | undefined): Promise<unknown> {
+    fields(input, [
+        ...['issuers', 'audiences', 'algorithms', 'leeway', 'at', 'token', 'answer', 'form'],
+        ...['vendor', 'cloud', 'tenant'],
+    ]);
     const algorithms = list(input['algorithms']).map((name) => fromJws(text(name)));
     const api = new AccessTokens({
-        issuers: list(input['issuers']).map((issuer) => keysOf(text(issuer))),
+        issuers: list(input['issuers']).map((issuer, at) => {
+            const keys = keysOf(text(issuer));
+            return form === undefined || at > 0 ? keys : { keys, form };
+        }),
         audiences: list(input['audiences']).map(text),
         algorithms: algorithms.filter((algorithm) => algorithm !== undefined),
         ...counted(input, 'leeway'),
@@ -866,8 +935,7 @@ function challenge(input: Fields): unknown {
 
 function endpoints(input: Fields): unknown {
     fields(input, ['cloud', 'tenant']);
-    const cloud =
-        microsoft.Cloud.ALL.find((one) => one.name === input['cloud']) ?? microsoft.Cloud.PUBLIC;
+    const cloud = cloudOf(input);
     const of = microsoft.Tenant.of(text(input['tenant']));
     return {
         login: cloud.login(),

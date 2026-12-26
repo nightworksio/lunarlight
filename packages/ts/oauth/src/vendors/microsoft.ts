@@ -13,10 +13,14 @@
 // the tenant by its id, whatever the tenant was asked by, and in China it names another host than
 // the one signed in at. `Cloud.issuer` is the issuer a tenant's documents and tokens name, which is
 // known beforehand only for a tenant named by its id.
+//
+// An API that is handed access tokens names the tenant it takes them of by that id too: `tokenForm` is
+// how the platform writes them.
 
 import { trimmedEnd } from '@nightworksio/lunarlight-bytes';
 
 import { Failure } from '../failure.ts';
+import { TokenForm } from '../token-form.ts';
 
 /**
  * What a {@link Tenant} names: `id`, one tenant by its id, a GUID; `domain`, one tenant by a domain
@@ -224,4 +228,53 @@ export class Cloud {
  */
 export function defaultScope(resource: string): string {
     return `${trimmedEnd(resource, '/')}/.default`;
+}
+
+/**
+ * The id Microsoft Graph has as an application, in every tenant
+ * (<https://learn.microsoft.com/en-us/graph/permissions-grant-via-msgraph>, step 1), by which a token
+ * may name it as its audience.
+ */
+const GRAPH = '00000003-0000-0000-c000-000000000000';
+
+/**
+ * How `cloud` writes the v2.0 access tokens of `tenant` for an API that is registered there, for
+ * `AccessTokens` (<https://learn.microsoft.com/en-us/entra/identity-platform/access-token-claims-reference>).
+ *
+ * The `typ` of every token is `JWT`, an ID token's too. The client is in `azp`, the token's id in
+ * `uti`, and the scopes in `scp`, one text cut at each space; a token of an application itself has no
+ * `scp`, and its permissions in `roles`.
+ *
+ * **What tells one from an ID token** is `azpacr`, how the client proved itself, or `scp`. Neither is a
+ * claim of an ID token
+ * (<https://learn.microsoft.com/en-us/entra/identity-platform/id-token-claims-reference>), and no policy
+ * of a tenant writes either into one, as both are restricted
+ * (<https://learn.microsoft.com/en-us/entra/identity-platform/reference-claims-customization>). The
+ * audience does not tell them apart: an API's v2.0 tokens name its client id in `aud`, as an ID token
+ * does where one registration is both. So the audience an API names here is its client id, and not its
+ * `api://` address.
+ *
+ * It is of one tenant, named by its id, and an API that takes the tokens of several names each with its
+ * own keys. One named by a domain or one of the three words is refused as `bad_setting`: the document
+ * of a domain names the id, and that of `common` and of `organizations` a template, `{tenantid}`, in
+ * place of an issuer. A token for Microsoft Graph is refused whatever audience the API names: Graph's
+ * have a form of their own, which others cannot check
+ * (<https://learn.microsoft.com/en-us/entra/identity-platform/access-tokens>, "Validate tokens").
+ *
+ * An API is given v1.0 tokens, of another issuer and with other claims, unless its registration sets
+ * `requestedAccessTokenVersion` to `2` (the same page, "Token formats"). Those are refused here, by
+ * their issuer.
+ */
+export function tokenForm(cloud: Cloud, tenant: Tenant): TokenForm {
+    const issuer = cloud.issuer(tenant);
+    if (issuer === undefined) {
+        throw new Failure('bad_setting');
+    }
+    const graph = cloud.graph();
+    return TokenForm.plain('azp', [{ claim: 'azpacr' }, { claim: 'scp' }], {
+        id: 'uti',
+        scopes: 'scp',
+        issuer,
+        neverFor: [GRAPH, graph, `${graph}/`],
+    });
 }

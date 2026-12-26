@@ -364,11 +364,14 @@ const BUDGETS: Readonly<Record<string, number>> = {
     // set is due, who waits, and an answer's `Cache-Control`; a key is read by `crypto`. Raised for the
     // access tokens an API takes, near 3,300 of it: a JWT's claims held to RFC 9068, an opaque
     // token's introspection kept, the kinds each is refused by, an API's metadata and its challenge.
-    oauth: 13_000,
+    // Raised for the form an issuer writes its tokens in, near 900 of it: where each claim is, and the
+    // claims that tell nobody an access token from an ID token.
+    oauth: 13_900,
     // The endpoints of the Microsoft identity platform in each of its clouds, a tenant checked
     // before it is written into a path, and Google's token endpoint, issuer and lifetimes. Raised
-    // for the forges' endpoints and an instance's base, near 700 of it.
-    'oauth/vendors': 2_600,
+    // for the forges' endpoints and an instance's base, near 700 of it. Raised for the forms of four
+    // vendors' access tokens, near 1,000 of it, most of it the form they are written in.
+    'oauth/vendors': 3_600,
     // A pace of a rate and a budget, a cap on requests at once, an allowance in the caller's units,
     // a retry that reads the waits an answer names, its body's through `json`, and a breaker kept
     // through a store; the bucket, the backoff and the breaker are `backoff`'s. Raised for a request

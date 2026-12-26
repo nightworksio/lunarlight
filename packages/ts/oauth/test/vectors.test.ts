@@ -7,7 +7,7 @@ import { cases } from './workerd.ts';
 
 test('every vector is answered', async () => {
     const vectors = withCases(vectorsOf('oauth'));
-    expect(vectors.length).toBeGreaterThanOrEqual(260);
+    expect(vectors.length).toBeGreaterThanOrEqual(330);
     expect(await failures(vectors, answer, places)).toEqual([]);
 });
 

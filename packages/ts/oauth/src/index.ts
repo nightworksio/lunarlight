@@ -41,7 +41,9 @@
  *   fetched.
  * - {@link AccessTokens}, the JWT access tokens an API takes (RFC 9068): of the issuers it names, for
  *   its own audience, signed with an algorithm it allows by a key of {@link ProviderKeys}, which are
- *   asked for a token that could pass alone. An ID token never passes for one. {@link Introspector},
+ *   asked for a token that could pass alone. An ID token never passes for one. {@link TokenForm} is how one
+ *   issuer writes its tokens where it does not write them as RFC 9068 does, named for that issuer alone,
+ *   and refused where it cannot tell an ID token apart. {@link Introspector},
  *   its opaque ones, each asked after at its issuer (RFC 7662), and the answer kept for a short time
  *   under the token's hash. Either answers an {@link AccessToken}, whom it is about and what it may
  *   do, or throws a {@link Refused}, why it is not taken; one bound to a key is no bearer token, and is
@@ -60,7 +62,7 @@
  * network the caller trusts that serves no TLS.
  */
 
-export { type Accepting, AccessTokens } from './access.ts';
+export { type Accepting, AccessTokens, type IssuerOfForm } from './access.ts';
 export { MOST_ANSWER_BYTES } from './answer.ts';
 export { Assertion } from './assertion.ts';
 export {
@@ -89,3 +91,4 @@ export { type Described, ProtectedResource } from './resource.ts';
 export { Revocation } from './revocation.ts';
 export { JwkSigner, type Signer, Unsigned, type UnsignedKind } from './signer.ts';
 export { Token } from './token.ts';
+export { type Tell, TokenForm, type Written } from './token-form.ts';

@@ -28,7 +28,8 @@ const SAYS = {
  *   as critical, claims that are no JSON object, one that names a member twice, lacks a claim RFC
  *   9068 requires or has one of another type; or a text that is no bearer token.
  * - `wrong_type`: it does not say it is an access token: its `typ` is not `at+jwt`, as an ID token's
- *   is not, or its issuer says it is of another type.
+ *   is not, or nothing the issuer's `TokenForm` names tells it from an ID token; or its issuer says it
+ *   is of another type.
  * - `wrong_algorithm`: it is signed with an algorithm the API does not take.
  * - `wrong_issuer`: it is of no issuer the API names, or its issuer does not say so.
  * - `bound`: it is bound to a key, by a `cnf` or as a DPoP token (RFC 9449), and so is no bearer

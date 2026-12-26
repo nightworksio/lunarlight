@@ -15,11 +15,17 @@
  *   last.
  * - `forge`: where GitHub, GitLab and Forgejo are asked for a sign-in, on their public hosts and on
  *   an `Instance` of one's own, and what each expects of it.
+ * - `microsoft.tokenForm`, `keycloak`, `auth0` and `okta`: how each writes the access tokens an API is
+ *   handed, and what tells one from an ID token there, as a `TokenForm`.
  *
- * Nothing here sends a request or changes how an answer is read: the addresses are handed to
+ * Nothing here sends a request or changes how an answer is read by itself: a form is handed to
+ * `AccessTokens` beside the issuer it is of, and the addresses are handed to
  * `Grant.request`, `Authorization.url` and `WellKnown` like any other.
  */
 
+export * as auth0 from './vendors/auth0.ts';
 export * as forge from './vendors/forge.ts';
 export * as google from './vendors/google.ts';
+export * as keycloak from './vendors/keycloak.ts';
 export * as microsoft from './vendors/microsoft.ts';
+export * as okta from './vendors/okta.ts';

@@ -14,6 +14,7 @@ import { AccessToken, unbound } from './granted.ts';
 import { Refused } from './refused.ts';
 import { Sending } from './sending.ts';
 import { sendable } from './token.ts';
+import { TokenForm } from './token-form.ts';
 
 /** What an API asks of an opaque token, and how it asks after one. */
 export interface Asking {
@@ -189,7 +190,7 @@ export class Introspector {
         if (type !== 'bearer') {
             throw new Refused(type === 'dpop' ? 'bound' : 'wrong_type');
         }
-        const says = AccessToken.read(root);
+        const says = AccessToken.read(root, TokenForm.RFC_9068);
         if (this.#issuer !== undefined && says.issuer !== this.#issuer) {
             throw new Refused('wrong_issuer');
         }

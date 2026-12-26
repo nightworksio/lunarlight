@@ -8,6 +8,7 @@ import { inspectedAs, redaction } from '@nightworksio/lunarlight-secret';
 import { count, strings, text } from './answer.ts';
 import { Failure } from './failure.ts';
 import { Refused } from './refused.ts';
+import type { TokenForm } from './token-form.ts';
 
 /** What a token says, member by member. */
 interface Says {
@@ -32,7 +33,8 @@ interface Says {
  * {@link AccessTokens} answers one for a JWT (RFC 9068), and {@link Introspector} one for a token its
  * issuer was asked about (RFC 7662), so an API reads either the same way. A JWT always says who
  * issued it, whom it is about, the client it was given to, its id and its times; an introspected one
- * says what its issuer answered.
+ * says what its issuer answered. Where the issuer's {@link TokenForm} has a claim in another place than
+ * RFC 9068 does, it is read there.
  *
  * It does not hold the token. What it says is often personal, so its JSON and what Node's inspector
  * prints show who issued it, for whom, the client and the scopes, and neither whom it is about nor
@@ -48,15 +50,21 @@ export class AccessToken {
      * person took part (RFC 9068, section 2.2).
      */
     readonly subject: string | undefined;
-    /** The client it was given to, its `client_id`. */
+    /** The client it was given to, its `client_id`, or what stands for it in the issuer's {@link TokenForm}. */
     readonly clientId: string | undefined;
-    /** Its own id, its `jti`, for a record of what was done with it. */
+    /**
+     * Its own id, its `jti`, for a record of what was done with it, or what stands for it in the
+     * issuer's {@link TokenForm}, and nothing where a token of that form has none.
+     */
     readonly id: string | undefined;
     /** When it was issued, its `iat`. */
     readonly issued: Date | undefined;
     /** When it expires, its `exp`, without the leeway it was checked with. */
     readonly expires: Date | undefined;
-    /** The scopes it was granted, its `scope` cut at each space. */
+    /**
+     * The scopes it was granted, its `scope` cut at each space, or what stands for it in the issuer's
+     * {@link TokenForm}.
+     */
     readonly scopes: readonly string[];
     /**
      * The roles of whom it is about, its `roles` (RFC 9068, section 2.2.3.1): each a text, or the
@@ -87,24 +95,24 @@ export class AccessToken {
     }
 
     /**
-     * What `root`, a token's claims or an introspection's answer, says: `malformed` where a member
-     * read here is not of its type. The two name what they share alike (RFC 7662, section 2.2).
+     * What `root`, a token's claims or an introspection's answer, says, each thing where `form` has it:
+     * `malformed` where a member read here is not of its type. The two name what they share alike (RFC
+     * 7662, section 2.2).
      *
      * @internal
      */
-    static read(root: JsonObject): AccessToken {
-        const scope = text(root, 'scope') ?? '';
+    static read(root: JsonObject, form: TokenForm): AccessToken {
         return new AccessToken({
             issuer: text(root, 'iss'),
             audiences: audiences(root),
             subject: text(root, 'sub'),
-            clientId: text(root, 'client_id'),
-            id: text(root, 'jti'),
+            clientId: text(root, form.client),
+            id: form.id === undefined ? undefined : text(root, form.id),
             issued: instant(root, 'iat'),
             begins: instant(root, 'nbf'),
             expires: instant(root, 'exp'),
-            scopes: scope.split(' ').filter((one) => one !== ''),
-            roles: rights(root, 'roles'),
+            scopes: scopes(root, form),
+            roles: roles(root, form.roles),
             groups: rights(root, 'groups'),
             entitlements: rights(root, 'entitlements'),
             claims: new Map(root.members()),
@@ -113,13 +121,15 @@ export class AccessToken {
 
     /**
      * Whether it says all a JWT access token has to: its issuer, its subject, its client and its id,
-     * none of them empty, and when it was issued and expires (RFC 9068, section 2.2).
+     * none of them empty, and when it was issued and expires (RFC 9068, section 2.2); and its id only
+     * where `form` has one.
      *
      * @internal
      */
-    isWhole(): boolean {
+    isWhole(form: TokenForm): boolean {
         return (
-            [this.issuer, this.subject, this.clientId, this.id].every((said) => said) &&
+            [this.issuer, this.subject, this.clientId].every(Boolean) &&
+            (form.id === undefined || Boolean(this.id)) &&
             this.issued !== undefined &&
             this.expires !== undefined
         );
@@ -229,6 +239,29 @@ function instant(root: JsonObject, name: string): Date | undefined {
         throw new Failure('malformed');
     }
     return new Date(second * 1000);
+}
+
+/**
+ * The scopes `root` grants, where `form` has them: one text cut at each space (RFC 6749, section 3.3),
+ * or a list with a text for each. It is `malformed` where they are not written as `form` says.
+ */
+function scopes(root: JsonObject, form: TokenForm): readonly string[] {
+    return form.listed
+        ? (strings(root, form.scopes) ?? [])
+        : (text(root, form.scopes) ?? '').split(' ').filter((scope) => scope !== '');
+}
+
+/**
+ * The roles in the list `path` leads to from `root`, read as {@link rights} reads one, and none where
+ * it leads to nothing.
+ */
+function roles(root: JsonObject, path: readonly string[]): readonly string[] {
+    const last = path.at(-1);
+    let at: Json | undefined = root;
+    for (const name of path.slice(0, -1)) {
+        at = at instanceof JsonObject ? at.member(name) : undefined;
+    }
+    return last !== undefined && at instanceof JsonObject ? rights(at, last) : [];
 }
 
 /**
