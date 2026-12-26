@@ -209,6 +209,30 @@ class Answering:
         return self.selection
 
 
+def held_input(given: Any) -> Any:
+    """An option an answer holds, as the Input a function answers it as, or
+    as it is where it is no value with options of its own, or a field of
+    another name beside it: an Input holds neither."""
+    if not isinstance(given, dict) or "value" not in given or not set(given) <= {"value", "options"}:
+        return given
+    return Input(given["value"], held_options(given.get("options", {})))
+
+
+def held_options(given: Any) -> Any:
+    """The options an answer holds, each an Input where it is one."""
+    if not isinstance(given, dict):
+        return given
+    return {name: held_input(one) for name, one in given.items()}
+
+
+def held_answer(given: Any) -> Any:
+    """An answer a message holds, its options as Inputs, and otherwise as it
+    is."""
+    if not isinstance(given, dict) or "options" not in given:
+        return given
+    return {**given, "options": held_options(given["options"])}
+
+
 CONFORMANCE: dict[str, MessageFunction] = {
     "test:function": Conformance(True, True),
     "test:format": Conformance(True, False),
@@ -329,7 +353,7 @@ def written(asked: dict[str, Any], syntax: str, expected: dict[str, Any]) -> Any
     if selection is not None and ("matches" not in selection or not set(selection) <= {"matches", "bad"}):
         # A Selection holds its matches and its bad keys, and nothing else.
         return expected
-    answering = Answering(asked.get("answer"), None if selection is None else Selection(**selection))
+    answering = Answering(held_answer(asked.get("answer")), None if selection is None else Selection(**selection))
     formatter = Formatter(asked.get("locale", "en"), asked.get("isolate"), {**CONFORMANCE, "test:answer": answering})
     return each(expected, questioned(outcome(formatter, asked["message"], syntax, arguments)))
 
