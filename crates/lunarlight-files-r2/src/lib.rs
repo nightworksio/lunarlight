@@ -26,6 +26,10 @@
 //! A binding does not say which bucket it reaches, so `R2Objects::new` is
 //! told its name, and the cursor of a walk is bound to it: a bucket called
 //! otherwise refuses the cursor.
+//!
+//! A binding presigns nothing, so there is no link to one object here. A
+//! Worker signs one with `lunarlight-files-s3`'s `R2Links` and the keys of
+//! an R2 API token, and asks R2 nothing to do it.
 
 #![forbid(unsafe_code)]
 
