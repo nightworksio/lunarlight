@@ -33,6 +33,7 @@ fn each_route_described_is_an_operation_of_the_contract_in_its_order() {
     let contract = app.contract().unwrap();
     let names: Vec<&str> = contract.operations().iter().map(Operation::name).collect();
     assert_eq!(names, ["write note", "show note"]);
+    assert_eq!(contract.work(), None);
     assert_eq!(contract.types().count(), 3);
 }
 
