@@ -86,6 +86,16 @@ impl Range {
         Self(lunarlight_ip::key(address.0))
     }
 
+    /// The ranges whose addresses are not public, in the order of their
+    /// addresses, IPv4's first, with none a wider one holds: the table
+    /// `Address::public()` judges by, for a firewall's rules or a list an
+    /// application shows. An address is asked of `Address::public()`, as an
+    /// IPv6 one that carries an IPv4 one is judged by the IPv4 one, which
+    /// no range says.
+    pub fn not_public() -> Vec<Self> {
+        lunarlight_ip::not_public().into_iter().map(Self).collect()
+    }
+
     /// The first address of the range.
     pub fn first(&self) -> Address {
         Address(self.0.first())
