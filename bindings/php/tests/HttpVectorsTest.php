@@ -15,6 +15,7 @@ use Lunarlight\Http\ByteRange;
 use Lunarlight\Http\ByteRangeError;
 use Lunarlight\Http\ByteRanges;
 use Lunarlight\Http\ContentRange;
+use Lunarlight\Http\ContentCoding;
 use Lunarlight\Http\CookieError;
 use Lunarlight\Http\Cookies;
 use Lunarlight\Http\Credential;
@@ -100,6 +101,7 @@ final class HttpVectorsTest extends VectorsTestCase
             return ['ok' => match ($kind) {
                 'authorization' => self::authorization($path, $input),
                 'base' => self::base($path, $input),
+                'coding' => self::coding($path, $input),
                 'cookie' => self::cookie($path, $input),
                 'credential' => self::credential($input),
                 'date' => self::seconds(HttpDate::read($input->text('text'))),
@@ -444,6 +446,23 @@ final class HttpVectorsTest extends VectorsTestCase
             'parameters' => $media->parameters,
             'written' => $media->written,
         ];
+    }
+
+    /** What a case below `coding/` asks: a coding chosen, a `Vary`, or an `ETag` of other bytes. */
+    private static function coding(string $path, Input $input): ?string
+    {
+        return match (true) {
+            str_starts_with($path, 'coding/choose/') => ContentCoding::choose(
+                $input->texts('offered'),
+                $input->maybe('field'),
+            ),
+            str_starts_with($path, 'coding/vary/') => ContentCoding::vary(
+                $input->text('name'),
+                $input->maybe('field'),
+            ),
+            str_starts_with($path, 'coding/weakened/') => ContentCoding::weakened($input->text('text')),
+            default => throw new RuntimeException("{$path} is no case of a content coding"),
+        };
     }
 
     /** What a case below `percent/text/` asks: a text decoded strictly, or where it is refused. */

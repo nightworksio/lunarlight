@@ -2,7 +2,7 @@
 
 // The classes ext-lunarlight registers for `http`, under `Lunarlight\Http\`, as PHP declares them,
 // for an analysis and for an editor: headers, host names, dates, an `Authorization` and a
-// credential, percent-encoding and media types. The stubs of `http` are a file for each part of it,
+// credential, percent-encoding, content codings and media types. The stubs of `http` are a file for each part of it,
 // `http-<part>.stub.php`. A plain value is a `readonly` property, which the extension serves by a
 // getter; what may hold a credential is behind a method, and hands it over as a `Secret` or a
 // `SecretText`. It is never loaded: the extension defines these classes. The extension's
@@ -565,6 +565,62 @@ namespace Lunarlight\Http {
         }
 
         public function explain(Problem\Code $code): Problem\Problem
+        {
+        }
+    }
+
+    /**
+     * A content coding of RFC 9110, section 8.4: which of those a server has an answer in the
+     * client takes best, the `Vary` that says how it was chosen, and the `ETag` of an answer whose
+     * bytes were changed on the way out. None of it is a credential.
+     */
+    final class ContentCoding
+    {
+        /** The coding of gzip. */
+        public const string GZIP = 'gzip';
+
+        /** No coding at all. */
+        public const string IDENTITY = 'identity';
+
+        /** The header a client says its codings in, which `vary()` is given. */
+        public const string ACCEPT_ENCODING = 'Accept-Encoding';
+
+        /** How many entries of an `Accept-Encoding` are read. */
+        public const int MOST_CODINGS = 32;
+
+        private function __construct()
+        {
+        }
+
+        /**
+         * The coding of `offered` that suits the client best whose request has the
+         * `Accept-Encoding` `field`, `null` where it has none, or `null` where the client takes
+         * none of them. `offered` is every coding the answer can be sent in, the one the server
+         * likes best first, and `identity` among them where it can be sent as it is.
+         *
+         * @param list<string> $offered
+         *
+         * @throws TypeError where a member of `offered` is no text
+         */
+        public static function choose(array $offered, ?string $field = null): ?string
+        {
+        }
+
+        /**
+         * The `Vary` of an answer that was chosen by the request's header `name`, beside what it
+         * says already, `present`: on every answer the header might have changed, one it left as it
+         * is among them.
+         */
+        public static function vary(string $name, ?string $present = null): string
+        {
+        }
+
+        /**
+         * The `ETag` of an answer whose bytes are not the ones `tag` was made of: the same tag,
+         * weak, or `null` where it is no entity tag in printable ASCII, and the answer then has
+         * none.
+         */
+        public static function weakened(string $tag): ?string
         {
         }
     }

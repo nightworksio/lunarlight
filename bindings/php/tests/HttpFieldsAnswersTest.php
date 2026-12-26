@@ -7,6 +7,7 @@ namespace Lunarlight\Native\Tests;
 use Closure;
 use Lunarlight\Http\Authorization;
 use Lunarlight\Http\Base;
+use Lunarlight\Http\ContentCoding;
 use Lunarlight\Http\Cookies;
 use Lunarlight\Http\Credential;
 use Lunarlight\Http\FillError;
@@ -45,6 +46,18 @@ use ValueError;
  */
 final class HttpFieldsAnswersTest extends TestCase
 {
+    public function testAnAnswersCodingIsChosenAndSaidBesideIt(): void
+    {
+        $offered = ['gzip', 'identity'];
+        self::assertSame('gzip', ContentCoding::choose($offered, 'br, gzip;q=0.5'));
+        self::assertSame('identity', ContentCoding::choose($offered));
+        self::assertNull(ContentCoding::choose($offered, '*;q=0'));
+        self::assertSame('Origin, Accept-Encoding', ContentCoding::vary('Accept-Encoding', 'Origin'));
+        self::assertSame('Accept-Encoding', ContentCoding::vary('Accept-Encoding'));
+        self::assertSame('W/"v1"', ContentCoding::weakened('"v1"'));
+        self::assertNull(ContentCoding::weakened('v1'));
+    }
+
     public function testAnAuthorizationSaysItsSchemeAndEachParameterInAnyCase(): void
     {
         $digest = Authorization::parse('Digest Username="ada", realm="vault-7"');

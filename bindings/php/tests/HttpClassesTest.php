@@ -36,6 +36,12 @@ final class HttpClassesTest extends TestCase
                 ],
                 'BASE' => ['LED' => Http\Base::LED],
                 'CALL' => ['MOST_SAID' => Http\CallError::MOST_SAID],
+                'CODING' => [
+                    'ACCEPT_ENCODING' => Http\ContentCoding::ACCEPT_ENCODING,
+                    'GZIP' => Http\ContentCoding::GZIP,
+                    'IDENTITY' => Http\ContentCoding::IDENTITY,
+                    'MOST_CODINGS' => Http\ContentCoding::MOST_CODINGS,
+                ],
                 'COOKIE' => [
                     'MOST_BYTES' => Http\SetCookie::MOST_BYTES,
                     'MOST_HEADER_BYTES' => Http\Cookies::MOST_HEADER_BYTES,
