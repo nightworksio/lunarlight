@@ -22,6 +22,8 @@ use crate::handler::Handler;
 use crate::router::RouteError;
 #[cfg(feature = "socket")]
 use crate::upgrade::{Accepted, Upgrade};
+#[cfg(any(feature = "sse", feature = "socket"))]
+use crate::wiring::Wiring;
 #[cfg(not(all(feature = "sse", feature = "socket")))]
 use std::convert::Infallible;
 #[cfg(not(all(feature = "sse", feature = "socket")))]
@@ -193,8 +195,36 @@ impl<C: Send + Sync + 'static, K: Hold> App<C, K> {
     where
         F: Handler<C, Args>,
     {
-        self.holding::<Held>()
-            .held::<EventStream, _, _>(template, Holds::Events, handler)
+        self.streamed(Method::GET, template, Wiring::nothing(), handler)
+    }
+
+    /// The application, with `method` of `template` that `handler` may answer
+    /// with a stream of server-sent events, as [`App::events`] has a `GET`
+    /// answered, and wired to `wiring` as [`App::mounted`] says: for a
+    /// protocol whose client posts a request and reads its answer as events.
+    /// The handler may answer with anything else in the stream's place.
+    ///
+    /// # Errors
+    ///
+    /// As [`App::route`] says.
+    #[cfg(feature = "sse")]
+    pub fn streamed<F, Args>(
+        self,
+        method: Method,
+        template: &str,
+        wiring: Wiring,
+        handler: F,
+    ) -> Result<App<C, Held>, RouteError>
+    where
+        F: Handler<C, Args>,
+    {
+        self.holding::<Held>().held::<EventStream, _, _>(
+            method,
+            template,
+            Holds::Events,
+            wiring,
+            handler,
+        )
     }
 
     /// The application, with a `GET` of `template` that `handler` answers
@@ -216,17 +246,25 @@ impl<C: Send + Sync + 'static, K: Hold> App<C, K> {
     where
         F: Handler<C, Args>,
     {
-        self.holding::<Held>()
-            .held::<Upgrade, _, _>(template, Holds::Socket, handler)
+        self.holding::<Held>().held::<Upgrade, _, _>(
+            Method::GET,
+            template,
+            Holds::Socket,
+            Wiring::nothing(),
+            handler,
+        )
     }
 
-    /// The application, with a `GET` of `template` answered by `handler`,
-    /// each request it routes there carrying `holds` beside it, which gives
-    /// the handler the `T` it opens the connection with.
+    /// The application, with `method` of `template` answered by `handler`,
+    /// wired to `wiring` too, each request it routes there carrying `holds`
+    /// beside it, which gives the handler the `T` it opens the connection
+    /// with.
     fn held<T, F, Args>(
         mut self,
+        method: Method,
         template: &str,
         holds: Holds,
+        wiring: Wiring,
         handler: F,
     ) -> Result<Self, RouteError>
     where
@@ -238,12 +276,12 @@ impl<C: Send + Sync + 'static, K: Hold> App<C, K> {
             let written = template.to_owned();
             return Err(RouteError::Streamed { written });
         }
-        let wiring = F::wiring().given(TypeId::of::<T>());
+        let wiring = F::wiring().and(wiring).given(TypeId::of::<T>());
         let erased: Erased<C> = Box::new(move |mut incoming, context| {
             incoming.extensions_mut().insert(holds);
             handler.call(incoming, context)
         });
-        self.add(Method::GET, template, wiring, erased)?;
+        self.add(method, template, wiring, erased)?;
         Ok(self)
     }
 }

@@ -10,7 +10,7 @@ use http::{Method, Request, StatusCode};
 use lunarlight_port::poll_once;
 
 use crate::testing::{answered, kind, listening};
-use crate::{App, Connection, Cors, Held, Response, Unheld};
+use crate::{Answer, App, Connection, Cors, Held, Response, Unheld, Wiring};
 
 /// A request of `method` for `path`, sent to `notes.example`, with
 /// `headers`.
@@ -87,6 +87,30 @@ fn an_application_holds_a_connection_once_a_route_of_events_or_a_socket_is_added
         ]
     );
     assert_eq!(ran.load(Ordering::SeqCst), 0);
+}
+
+#[test]
+fn a_post_is_answered_with_a_stream_and_with_whatever_else_its_handler_gives() {
+    let answers = |headers: http::HeaderMap, stream: crate::EventStream| async move {
+        if headers.contains_key("x-stream") {
+            stream.channel(1).1.answer()
+        } else {
+            "nothing to stream".answer()
+        }
+    };
+    let app: App<(), Held> = App::new(())
+        .streamed(Method::POST, "/ask", Wiring::nothing(), answers)
+        .unwrap();
+    let mut plain = answered(&app, request(Method::POST, "/ask", &[]));
+    assert_eq!(plain.body(), b"nothing to stream");
+    assert!(Connection::taken(&mut plain).is_none());
+    let mut streamed = answered(&app, request(Method::POST, "/ask", &[("x-stream", "1")]));
+    assert!(matches!(
+        Connection::taken(&mut streamed),
+        Some(Connection::Events(_))
+    ));
+    let gets = answered(&app, request(Method::GET, "/ask", &[]));
+    assert_eq!(gets.status(), StatusCode::METHOD_NOT_ALLOWED);
 }
 
 #[test]

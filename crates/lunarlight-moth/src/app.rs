@@ -56,7 +56,7 @@ use crate::watch::Watch;
 use crate::watch::{self, Ended};
 #[cfg(feature = "webhook")]
 use crate::webhook::{Hooked, Webhook};
-use crate::wiring::Unwired;
+use crate::wiring::{Unwired, Wiring};
 
 mod answering;
 mod carrying;
@@ -505,7 +505,7 @@ impl<C: Send + Sync + 'static, K: Hold> App<C, K> {
     /// template written alike. Inside [`App::group`], the template is the
     /// group's prefix and `template`.
     pub fn route<H, Args>(
-        mut self,
+        self,
         method: Method,
         template: &str,
         handler: H,
@@ -513,8 +513,29 @@ impl<C: Send + Sync + 'static, K: Hold> App<C, K> {
     where
         H: Handler<C, Args>,
     {
+        self.mounted(method, template, Wiring::nothing(), handler)
+    }
+
+    /// The application, with `method` of `template` answered by `handler`,
+    /// which is wired to `wiring` as well as to its arguments: for a feature
+    /// crate whose handler hands a request on to others it was given, each
+    /// with extractors of its own, as a server of tools does.
+    ///
+    /// # Errors
+    ///
+    /// As [`App::route`] says.
+    pub fn mounted<H, Args>(
+        mut self,
+        method: Method,
+        template: &str,
+        wiring: Wiring,
+        handler: H,
+    ) -> Result<Self, RouteError>
+    where
+        H: Handler<C, Args>,
+    {
         let erased: Erased<C> = Box::new(move |incoming, context| handler.call(incoming, context));
-        self.add(method, template, H::wiring(), erased)?;
+        self.add(method, template, H::wiring().and(wiring), erased)?;
         Ok(self)
     }
 

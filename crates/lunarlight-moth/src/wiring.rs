@@ -86,8 +86,11 @@ impl Need {
         Self(Asked::Fault(fault.into()))
     }
 
-    /// `what`, which the type `T` puts beside a request and `by` names.
-    pub(crate) fn given<T: 'static>(what: &'static str, by: &'static str) -> Self {
+    /// `what`, which the type `T` stands for and the way its route was added,
+    /// which `by` names, puts beside each request: what a feature crate's own
+    /// route gives, as it says with [`Wiring::giving`].
+    #[must_use]
+    pub fn given<T: 'static>(what: &'static str, by: &'static str) -> Self {
         Self(Asked::Given {
             kind: TypeId::of::<T>(),
             what,
@@ -254,6 +257,13 @@ impl Wiring {
             extensions.insert(value.clone());
         }));
         self
+    }
+
+    /// The same, but for each [`Need::given`] of `T`, which the route this is
+    /// the wiring of puts beside its requests: what a feature crate says that
+    /// adds such a route, with [`App::mounted`](crate::App::mounted).
+    pub fn giving<T: 'static>(self) -> Self {
+        self.given(TypeId::of::<T>())
     }
 
     /// The same, but for what the type `kind` puts beside each request of

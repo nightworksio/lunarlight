@@ -130,6 +130,9 @@ assert_eq!(response.body(), b"Buy milk");
 - `App::events` and `App::socket`: a route that holds its connection
   open past its answer, a stream of server-sent events or a WebSocket,
   which its host carries on, as Connections says.
+  `App::streamed` is a route of any method that may answer so, and
+  `App::mounted` one wired to more than its handler takes, both for a
+  feature crate that hands a request on to handlers of its own.
 - `App::starting`: the steps an application runs once before it
   serves, and `StartError`, why it did not start.
 - `App::webhook`: a route whose request a `Webhook` verifies by

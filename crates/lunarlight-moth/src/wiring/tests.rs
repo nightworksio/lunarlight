@@ -193,6 +193,29 @@ fn a_route_s_parameters_are_those_its_whole_template_names() {
 }
 
 #[test]
+fn a_route_mounted_with_a_wiring_needs_it_besides_its_handler_s() {
+    let team = || Need::given::<Team>("a team", "`Teams`");
+    let mounted = |wiring: Wiring| {
+        App::new(())
+            .mounted(http::Method::POST, "/tools", wiring, sender)
+            .unwrap()
+    };
+    assert_eq!(
+        unwired(mounted(Wiring::of(team()))),
+        [
+            "POST /tools takes a sender, which `Admits` gives",
+            "POST /tools takes a team, which `Teams` gives",
+        ]
+    );
+    // What the route gives itself is no need of it, and nothing else is.
+    let given = Wiring::of(team()).giving::<Sender>().giving::<Team>();
+    assert_eq!(
+        unwired(mounted(given)),
+        ["POST /tools takes a sender, which `Admits` gives"]
+    );
+}
+
+#[test]
 fn what_every_request_carries_is_taken_of_no_admission() {
     let app = App::new(())
         .get("/method", |_: http::Method| async {})

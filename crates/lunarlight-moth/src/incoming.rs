@@ -10,6 +10,8 @@ use lunarlight_http::PathTemplate;
 use crate::ids::RequestId;
 use crate::log::Logger;
 use crate::pipeline::Limits;
+use crate::refusal::Refusal;
+use crate::wiring::Need;
 
 /// A request a route or an application's fallback answers, as its
 /// extractors read it: what the `http` crate holds of it, its whole body,
@@ -113,6 +115,22 @@ impl Incoming {
     /// extractor of its handler made once for every request.
     pub(crate) const fn extensions_mut(&mut self) -> &mut Extensions {
         &mut self.parts.extensions
+    }
+
+    /// The `T` put beside it, for an extractor that takes what an
+    /// admission, middleware or the way its route was added gives.
+    ///
+    /// # Errors
+    ///
+    /// [`Refusal::Unwired`] with the need `need` names, where nothing gave
+    /// one: the need the extractor's [`Extract::wiring`](crate::Extract::wiring)
+    /// says, which an application that started has met.
+    pub fn given<T: Clone + Send + Sync + 'static>(
+        &self,
+        need: impl FnOnce() -> Need,
+    ) -> Result<T, Refusal> {
+        let found = self.extensions().get::<T>().cloned();
+        found.ok_or_else(|| Refusal::Unwired { need: need() })
     }
 
     /// The request, with `value` put beside it, in place of any of its type:
