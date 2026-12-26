@@ -155,7 +155,7 @@
 //!   that rebinds a name to it is refused ([`local`]).
 //! - The security headers of an answer, [`SecurityHeaders`]: a
 //!   Content-Security-Policy written from typed parts ([`csp`]), with a
-//!   [`Nonce`](csp::Nonce) for one answer, `Strict-Transport-Security` over
+//!   [`Nonce`] for one answer, `Strict-Transport-Security` over
 //!   TLS alone, `nosniff`, a [`Referrer`] policy and who may frame a page,
 //!   each on until it is left out by its name.
 //! - What a limit allows and what a client has left of one, written in the
@@ -261,6 +261,7 @@ pub use challenge::{Challenge, ChallengeError};
 pub use converted::ConversionError;
 pub use cookie::{CookieError, CookieKind, SameSite, SetCookie, cookie_header, cookies};
 pub use credential::{Credential, CredentialError, CredentialKind};
+pub use csp::{Csp, Nonce};
 pub use date::{http_date, mail_date};
 pub use error::{HttpError, UnansweredKind};
 pub use field::is_token;
