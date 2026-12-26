@@ -1,0 +1,12 @@
+{
+  "component": "sql",
+  "case": "cursor/read/text-that-is-no-utf-8",
+  "input": {
+    "key": "0707070707070707070707070707070707070707070707070707070707070707",
+    "query": "notes by id",
+    "cursor": "AgAAAAH_kU_XThmo5wWf7XN-qJziLS5JwwB_Dx4P8xat7LB9kdo"
+  },
+  "expect": {
+    "error": "unfit"
+  }
+}

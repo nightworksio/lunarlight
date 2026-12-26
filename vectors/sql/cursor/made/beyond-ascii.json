@@ -1,0 +1,16 @@
+{
+  "component": "sql",
+  "case": "cursor/made/beyond-ascii",
+  "input": {
+    "key": "0707070707070707070707070707070707070707070707070707070707070707",
+    "query": "notes per größe",
+    "values": [
+      {
+        "text": "ada 🌙"
+      }
+    ]
+  },
+  "expect": {
+    "ok": "AgAAAAhhZGEg8J-MmRwAwK8Ej-TAAG0m1m_9JFexTcZmlXOdsI-USvFpnIxX"
+  }
+}

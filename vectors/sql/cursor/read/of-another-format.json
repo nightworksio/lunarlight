@@ -1,0 +1,12 @@
+{
+  "component": "sql",
+  "case": "cursor/read/of-another-format",
+  "input": {
+    "key": "0707070707070707070707070707070707070707070707070707070707070707",
+    "query": "notes by id",
+    "cursor": "AQAAAAAAAAALGXPTDxDXm5Ms6ouCbMtnE0eqV40P0KvVEbpxXJHZS3M"
+  },
+  "expect": {
+    "error": "forged"
+  }
+}

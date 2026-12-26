@@ -1,0 +1,25 @@
+{
+  "component": "sql",
+  "case": "cursor/read/extremes",
+  "input": {
+    "key": "0707070707070707070707070707070707070707070707070707070707070707",
+    "query": "notes by id",
+    "cursor": "AYAAAAAAAAAAAX__________AgAAAAADAAAAAMzLXzbiE7zq_OKW6CRT2qLzdDcoOxxglOKMwliu1una"
+  },
+  "expect": {
+    "ok": [
+      {
+        "integer": "-9223372036854775808"
+      },
+      {
+        "integer": "9223372036854775807"
+      },
+      {
+        "text": ""
+      },
+      {
+        "hex": ""
+      }
+    ]
+  }
+}

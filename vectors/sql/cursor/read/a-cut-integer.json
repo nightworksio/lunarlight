@@ -1,0 +1,12 @@
+{
+  "component": "sql",
+  "case": "cursor/read/a-cut-integer",
+  "input": {
+    "key": "0707070707070707070707070707070707070707070707070707070707070707",
+    "query": "notes by id",
+    "cursor": "AQAAAAAAAABhuNjfZgVMSkoxcV8X5qbKH6VzlQJkzIWsOj7uxCybtQ"
+  },
+  "expect": {
+    "error": "unfit"
+  }
+}

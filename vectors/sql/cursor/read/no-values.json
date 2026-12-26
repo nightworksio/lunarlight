@@ -1,0 +1,12 @@
+{
+  "component": "sql",
+  "case": "cursor/read/no-values",
+  "input": {
+    "key": "0707070707070707070707070707070707070707070707070707070707070707",
+    "query": "notes by id",
+    "cursor": "7JdmKOpi7KpW6JfrSduZHFe-0-EOEj79ID73tfgvIOQ"
+  },
+  "expect": {
+    "ok": []
+  }
+}

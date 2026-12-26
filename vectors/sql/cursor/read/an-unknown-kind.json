@@ -1,0 +1,12 @@
+{
+  "component": "sql",
+  "case": "cursor/read/an-unknown-kind",
+  "input": {
+    "key": "0707070707070707070707070707070707070707070707070707070707070707",
+    "query": "notes by id",
+    "cursor": "BPtcgl1p1KZQ2i6fKBYC5EbrwBlxJ_E6sv5TnBgGhxdt"
+  },
+  "expect": {
+    "error": "unfit"
+  }
+}

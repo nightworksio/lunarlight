@@ -1,0 +1,12 @@
+{
+  "component": "sql",
+  "case": "cursor/read/a-tag-alone",
+  "input": {
+    "key": "0707070707070707070707070707070707070707070707070707070707070707",
+    "query": "notes by id",
+    "cursor": "AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA"
+  },
+  "expect": {
+    "error": "forged"
+  }
+}

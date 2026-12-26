@@ -1,0 +1,12 @@
+{
+  "component": "sql",
+  "case": "cursor/read/a-bit-past-the-last-byte",
+  "input": {
+    "key": "0707070707070707070707070707070707070707070707070707070707070707",
+    "query": "notes by id",
+    "cursor": "AQAAAAAAAAALyXJlp7qV-jI-RQj8jzZlozK3R5ROMAHwa4-IrcFWTTp"
+  },
+  "expect": {
+    "error": "unreadable"
+  }
+}
