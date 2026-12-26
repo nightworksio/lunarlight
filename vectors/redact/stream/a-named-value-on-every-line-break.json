@@ -1,0 +1,37 @@
+{
+  "component": "redact",
+  "case": "stream/a-named-value-on-every-line-break",
+  "input": {
+    "rules": {
+      "named_known": true,
+      "known": [
+        {
+          "name": "A",
+          "value": "a\nb"
+        }
+      ]
+    },
+    "pieces": [
+      "b a\n",
+      "b a\n",
+      "b a\n",
+      "b a\n",
+      "b a\n",
+      "b a\n",
+      "b a\n",
+      "b a\n",
+      "b a\n",
+      "b a\n",
+      "b a\n",
+      "b a\n"
+    ]
+  },
+  "expect": {
+    "ok": {
+      "text": "b [REDACTED:A] [REDACTED:A] [REDACTED:A] [REDACTED:A] [REDACTED:A] [REDACTED:A] [REDACTED:A] [REDACTED:A] [REDACTED:A] [REDACTED:A] [REDACTED:A] a\n",
+      "report": {
+        "known:A": 11
+      }
+    }
+  }
+}

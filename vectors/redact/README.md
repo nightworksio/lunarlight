@@ -331,8 +331,14 @@ each step, or the error the rules are refused with.
 
 For a `text`, that redacting the answer again changes nothing and reports
 nothing, and that a stream gives the same answer and report wherever the text
-is cut. For a `value`, a `nested` and a `repeated`, that redacting the
+is cut, but for the one answer below. For a `value`, a `nested` and a `repeated`, that redacting the
 answer again changes nothing and reports nothing.
+
+What still has something in it after eight readings goes with the whole of
+its line, and the marker of a known value that spans lines makes one line of
+two. A stream may have let go of what is before that marker, so it takes out
+the side of it that still has something in it, and no more: a stream's case
+of that kind gives the pieces that say which.
 
 Where a language can tell, a runner also checks what JSON has no way to say:
 

@@ -1,0 +1,40 @@
+{
+  "component": "redact",
+  "case": "stream/a-named-value-of-several-lines-between-what-eight-readings-leave",
+  "input": {
+    "rules": {
+      "named_known": true,
+      "known": [
+        {
+          "name": "A",
+          "value": "a\nbcd"
+        }
+      ],
+      "shapes": [
+        {
+          "name": "end",
+          "pattern": "z$"
+        },
+        {
+          "name": "start",
+          "pattern": "^y"
+        }
+      ]
+    },
+    "pieces": [
+      "ok\nzzzzzzzzza\nbcdy ok and so on, for as long",
+      " as it takes\n",
+      "x"
+    ]
+  },
+  "expect": {
+    "ok": {
+      "text": "ok\n[REDACTED][REDACTED:A][REDACTED] ok and so on, for as long as it takes\nx",
+      "report": {
+        "known:A": 1,
+        "shape:end": 8,
+        "shape:start": 1
+      }
+    }
+  }
+}
