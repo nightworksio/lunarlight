@@ -113,6 +113,10 @@ leaving `Runs::afterwards` out, and refuse the application. A host whose
 platform packs the answers says so with `Runs::packs`, and the application
 packs none.
 
+A host that reads a body and sends an answer
+[piece by piece](moth-hosts.md#what-streams-a-body) says `Runs::streams`,
+which is what gives a route its `BodyStream` and its `AnswerStream`.
+
 Workflows kept with `keep_workflows` are left to the host, and those of
 `run_workflows` to a job of the application. On Lambda the consumers an
 application keeps are taken out with `take_queues` and handed to its

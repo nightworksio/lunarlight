@@ -118,6 +118,8 @@ assert_eq!(response.body(), b"Buy milk");
   a form in parts with its files.
 - [Redirects and files](redirects-and-files.md): a redirect that leads
   only where the application chose, and a file with its name and ranges.
+- [Large bodies](large-bodies.md): a body read, and an answer written, a
+  piece at a time.
 - [The hosts](hosts.md): tokio, Workers, Spin, Fastly and Lambda.
 - [Auth](auth.md): sessions, CSRF, bearer tokens, access tokens, access
   keys and policies.

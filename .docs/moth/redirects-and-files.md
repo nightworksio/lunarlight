@@ -186,7 +186,7 @@ An `If-Range` names the file by a strong tag that is the file's, or by
 the very second it was last changed at. A weak tag names no bytes, so
 it never does.
 
-The bytes are held whole in memory: a response has its whole body, on
-every host.
+The bytes of a `File` are held whole in memory. An answer too large for that
+is [written piece by piece](large-bodies.md).
 
 The specification is [moth-requests.md](../spec/moth-requests.md#redirects-and-files).

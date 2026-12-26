@@ -262,6 +262,9 @@ on for each part below):
   of its crate refuses, in the handler's place, a request that does not
   carry what it needs. The core names no feature crate, so every host
   admits alike, as each hands every request to `App::answer`.
+- **Large bodies.** A request's body read, and an answer written,
+  [piece by piece](moth-requests.md#a-body-that-goes-by-in-pieces), within
+  bounds of size and time.
 - **Streams and connections.** A response streamed as server-sent events
   through `sse`, and a connection upgraded to a WebSocket through
   `socket`, on a host that holds a connection, as the section below

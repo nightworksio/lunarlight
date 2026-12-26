@@ -111,7 +111,7 @@ let server = Server::new().connections(connections);
 | `most` | 512 connections at a time | the process may open more than 1,024 files |
 | `held` | 256 streams and WebSockets | the application is mostly these; raise `most` too |
 | `head` | 30 s to send a head, or idle | your proxy keeps idle connections longer |
-| `body` | 30 s for a whole body | you raise `Limits::body` |
+| `body` | 30 s for a whole body | you raise `Limits::body`; a body [read in pieces](large-bodies.md) has bounds of its own |
 | `stalled` | 30 s with nothing read | clients pause for longer |
 | `life` | 5 min | a handler runs for longer |
 | `rest` | 100 ms after a failed accept | rarely |

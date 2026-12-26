@@ -114,6 +114,49 @@ says why: `Late`, refused `late` (408), or `Broken`, refused `broken`
   handler is reached. A client that breaks off its bodies costs the
   limits' store nothing, and takes from no other's bucket.
 
+## A body that goes by in pieces
+
+A body is read whole before its handler runs, and an answer held whole
+before it is sent, unless the handler takes them otherwise. A `BodyStream`
+is the request's body, asked of the host a piece at a time once every guard,
+limit and admission let the request in. An `AnswerStream` makes `Pieces`,
+an answer whose `PieceWriter` is written to while it is sent.
+
+- **Each end waits for the other.** A handler that reads slowly holds its
+  client back, and a client that reads slowly holds back what writes to it:
+  a writer waits while as many pieces wait as the handler said.
+- **A size and a time.** `Limits::reading` and `Limits::writing` hold each
+  to `StreamBounds`, 64 MiB in five minutes unless the application says. A
+  handler holds one body to less with `at_most`.
+- **An answer that broke off looks so.** It is whole once its writer says
+  `end`. Dropped before, by a fault, a panic or its time, the host breaks the
+  connection off, and a line of the request's says why.
+- **A client that goes** drops what writes its answer, and the body with it.
+
+| The body of a request | `BodyFault` |
+|---|---|
+| says it is past the bound | `too_large` (413), before the handler |
+| goes past the bound | `too_large` (413) |
+| takes longer than it may | `late` (408) |
+| breaks off | `broken` (400) |
+| ends before its `Content-Length` | `body_shorter` (400) |
+| goes on past it | `body_longer` (400) |
+
+A fault is the answer of the piece asked for, and of every one after it. A
+host's own server may see that a body is not as long as it said before the
+handler does, and answers `broken` or closes the connection.
+
+What needs a body whole cannot stand beside a `BodyStream`: a JSON document,
+a form, a webhook's signature, the fingerprint of an `Idempotency-Key`, a
+CSRF field, a message of MCP's. Each says so in its `wiring`, by
+`Wiring::whole_body`, and an application whose route takes both
+[does not start](moth-wiring.md). Nor does one whose answer is to be given
+again and is written in pieces.
+
+A stream of events is written through the same pipe, and is not held to a
+size or a time: it is meant to last, and its host is one that
+[holds connections](moth.md#streams-and-connections).
+
 ## Middleware
 
 `App::before` takes a `Before`: what an application of its own does with
@@ -274,7 +317,8 @@ A client that is to send its tag back in an `If-Match` is given a strong
 one, which `Packed::never` keeps: a weak tag matches none there.
 
 `Group::idempotent` keeps the plain answer, and one given again is never
-packed. A stream is written as its handler hands it over.
+packed. A stream, and an answer written in pieces, is sent as its handler
+writes it.
 
 ## A request sent again
 

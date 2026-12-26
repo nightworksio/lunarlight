@@ -76,6 +76,25 @@ as it is on every host.
 A proxy or a cache in front of any host that packs on its own is the
 application's to know, which takes the part `compression` out.
 
+## What streams a body
+
+| Host | A body is read, and an answer sent, piece by piece |
+|---|---|
+| A native process | yes |
+| Cloudflare Workers | yes, in the isolate and in a Durable Object |
+| Spin | yes: each read and each write waits in the host |
+| Fastly Compute | yes, as on Spin |
+| AWS Lambda | no: an invocation is handed over and answered whole |
+
+A host that streams says `Runs::streams`. On any other, an application
+with a route that takes a `BodyStream` or an `AnswerStream` does not start.
+
+Spin and Fastly have no timer. The time of a body is asked of the clock at
+each piece there, so one whose client sends nothing more is ended by the
+platform. An answer that broke off is an error of `hyper`'s body on a native
+process, an aborted stream on Workers, and a body dropped unfinished on Spin
+and Fastly.
+
 ## The client of a request
 
 | Host | Its client is |
