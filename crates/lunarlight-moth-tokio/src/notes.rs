@@ -3,10 +3,16 @@
 //! as each line an application logs does, by the core's `host_line`.
 
 use std::io::{self, Write};
-use std::sync::Arc;
+use std::sync::{Arc, Mutex, PoisonError};
+use std::time::Duration;
 
 use lunarlight_moth::{Level, Line, host_line};
 use lunarlight_redact::Redactor;
+use tokio::time::Instant;
+
+/// How long a line that may come up many times a second is held back after
+/// it was written: a minute.
+const SELDOM: Duration = Duration::from_mins(1);
 
 /// Where the host's lines are written.
 pub(crate) type Sink = Arc<dyn Fn(&Line) + Send + Sync>;
@@ -34,6 +40,35 @@ impl Notes {
     /// none, a line that says so in its place.
     pub(crate) fn write(&self, level: Level, text: &str) {
         (self.sink)(&host_line(self.redactor.as_ref(), level, text));
+    }
+}
+
+/// A line that may come up many times a second, a client able to bring it
+/// up at will, written once each [`SELDOM`] at most: a log it fills would
+/// hide every other line.
+#[derive(Default)]
+pub(crate) struct Seldom(Mutex<Unsaid>);
+
+/// What came up since the line was last written.
+#[derive(Default)]
+struct Unsaid {
+    /// When it was written, where it was.
+    last: Option<Instant>,
+    /// How many times it came up since.
+    count: u64,
+}
+
+impl Seldom {
+    /// Counts one more time it came up, and answers how many a line written
+    /// at this moment stands for, where one is due.
+    pub(crate) fn due(&self) -> Option<u64> {
+        let mut unsaid = self.0.lock().unwrap_or_else(PoisonError::into_inner);
+        unsaid.count = unsaid.count.saturating_add(1);
+        if unsaid.last.is_some_and(|last| last.elapsed() < SELDOM) {
+            return None;
+        }
+        unsaid.last = Some(Instant::now());
+        Some(std::mem::take(&mut unsaid.count))
     }
 }
 
@@ -74,6 +109,18 @@ mod tests {
         let line = &written[0];
         assert_eq!(line.level(), Level::Error);
         assert!(!line.text().contains("127.0.0.1"));
+    }
+
+    #[tokio::test(start_paused = true)]
+    async fn a_line_that_comes_up_often_is_due_once_a_minute_and_counts_the_rest() {
+        let seldom = Seldom::default();
+        assert_eq!(seldom.due(), Some(1));
+        assert_eq!(seldom.due(), None);
+        tokio::time::advance(Duration::from_millis(59_999)).await;
+        assert_eq!(seldom.due(), None);
+        tokio::time::advance(Duration::from_millis(1)).await;
+        assert_eq!(seldom.due(), Some(3));
+        assert_eq!(seldom.due(), None);
     }
 
     #[test]

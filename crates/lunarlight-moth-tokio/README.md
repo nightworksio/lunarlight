@@ -105,7 +105,8 @@ async fn main() -> Result<(), Box<dyn std::error::Error>> {
 
 - `Config`, how a process runs, read from its environment or made in
   code; `Backend`, its database; `Polling`, how its queues are
-  polled; `ConfigError` and `Unaddressed`, why a configuration
+  polled; `Connections`, how those of its clients are held;
+  `ConfigError` and `Unaddressed`, why a configuration
   cannot be read.
 - `Host`, the process opened, with what it hands an application:
   `Store`, its database behind the store's `Sql` port, a key-value

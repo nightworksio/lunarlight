@@ -7,6 +7,7 @@ use tokio::io::{AsyncReadExt as _, AsyncWriteExt as _, DuplexStream, duplex};
 use tokio::sync::{mpsc, oneshot};
 
 use super::*;
+use crate::connections::Connections;
 use lunarlight_moth::Line;
 
 /// A listener that hands over what a test gave it, in order, and then
@@ -71,53 +72,92 @@ fn hello() -> App<()> {
     App::new(()).get("/hello", || async { "hello" }).unwrap()
 }
 
-#[tokio::test(start_paused = true)]
-async fn a_listener_that_fails_rests_and_accepts_again() {
+/// The terms of a process nobody tuned, which gives its work `grace`.
+fn within(grace: Duration) -> Terms {
+    Terms {
+        connections: Connections::new(),
+        grace,
+    }
+}
+
+/// How long a client of a listener that first fails by each of `errors`
+/// waits for its answer, and what the host said meanwhile.
+async fn answered_after(errors: Vec<io::Error>) -> (Duration, Vec<String>) {
     let (client, server) = connected(HELLO).await;
-    let listener = Given(VecDeque::from([
-        Err(io::Error::other("too many open files")),
-        Ok(server),
-    ]));
+    let failing = errors.into_iter().map(Err);
+    let listener = Given(failing.chain([Ok(server)]).collect());
     let (notes, mut said) = sent();
     let (stop, stopped) = oneshot::channel::<()>();
     let stop_told = async {
         stopped.await.ok();
     };
+    let terms = within(SECOND);
     let serving = serve(
         Arc::new(hello()),
         listener,
         stop_told,
         idle(),
-        SECOND,
+        terms,
         &notes,
     );
     let asking = async {
+        let began = tokio::time::Instant::now();
         let answered = answer(client).await;
+        let waited = began.elapsed();
         stop.send(()).ok();
-        answered
+        (answered, waited)
     };
-    let ((), answered) = tokio::join!(serving, asking);
+    let ((), (answered, waited)) = tokio::join!(serving, asking);
     assert!(answered.starts_with("HTTP/1.1 200 OK\r\n"), "{answered}");
     assert!(answered.ends_with("\r\n\r\nhello"), "{answered}");
-    assert_eq!(
-        said.recv().await.unwrap(),
-        "warning a connection could not be accepted: too many open files"
-    );
-    assert_eq!(said.recv().await.unwrap(), "info stopped");
+    let mut lines = Vec::new();
+    while let Ok(line) = said.try_recv() {
+        lines.push(line);
+    }
+    (waited, lines)
 }
 
-#[tokio::test]
+#[tokio::test(start_paused = true)]
+async fn a_listener_that_fails_rests_a_tenth_of_a_second_each_time_and_says_so_once() {
+    let full = || io::Error::other("too many open files");
+    let (waited, lines) = answered_after(vec![full(), full()]).await;
+    assert_eq!(waited, Duration::from_millis(200));
+    assert_eq!(
+        lines,
+        [
+            "warning connections not accepted: 1, the last by: too many open files",
+            "info stopped"
+        ]
+    );
+}
+
+#[tokio::test(start_paused = true)]
+async fn a_connection_its_client_gave_up_on_keeps_the_next_one_waiting_for_nothing() {
+    for kind in [
+        io::ErrorKind::ConnectionAborted,
+        io::ErrorKind::ConnectionReset,
+        io::ErrorKind::Interrupted,
+    ] {
+        let (waited, lines) = answered_after(vec![io::Error::from(kind)]).await;
+        assert_eq!(waited, Duration::ZERO, "{kind}");
+        assert_eq!(lines.len(), 2, "{lines:?}");
+    }
+}
+
+#[tokio::test(start_paused = true)]
 async fn a_stop_cuts_a_listener_s_rest() {
     let listener = Given(VecDeque::from([Err(io::Error::other(
         "too many open files",
     ))]));
     let (notes, mut said) = sent();
-    // A stop that is done the second time it is asked: after the accept
-    // that failed, as the listener rests.
-    let stop = tokio::task::yield_now();
-    serve(Arc::new(hello()), listener, stop, idle(), SECOND, &notes).await;
+    let began = tokio::time::Instant::now();
+    let halfway = Duration::from_millis(50);
+    let stop = tokio::time::sleep(halfway);
+    let terms = within(SECOND);
+    serve(Arc::new(hello()), listener, stop, idle(), terms, &notes).await;
+    assert_eq!(began.elapsed(), halfway);
     let first = said.recv().await.unwrap();
-    assert!(first.starts_with("warning a connection could not be accepted"));
+    assert!(first.starts_with("warning connections not accepted: 1"));
     assert_eq!(said.recv().await.unwrap(), "info stopped");
 }
 
@@ -135,7 +175,7 @@ async fn a_connection_that_ends_in_an_error_is_noted() {
         listener,
         stop_told,
         idle(),
-        SECOND,
+        within(SECOND),
         &notes,
     );
     let asking = async {
@@ -166,7 +206,7 @@ async fn a_client_that_never_finishes_its_request_s_head_is_let_go_of_after_thir
         listener,
         stop_told,
         idle(),
-        SECOND,
+        within(SECOND),
         &notes,
     );
     let asking = async {
@@ -210,7 +250,7 @@ async fn work_still_under_way_after_the_grace_is_cut() {
         listener,
         stop_told,
         background,
-        grace,
+        within(grace),
         &notes,
     );
     let asking = async {
@@ -242,7 +282,7 @@ async fn the_work_beside_the_connections_is_told_to_stop_and_waited_for() {
         listener,
         async {},
         background,
-        SECOND,
+        within(SECOND),
         &notes,
     )
     .await;
@@ -270,7 +310,15 @@ async fn the_work_after_the_answers_is_done_each_second_and_once_more_as_the_pro
     let (notes, _said) = sent();
     let stop = tokio::time::sleep(Duration::from_millis(2_500));
     let listener = Given(VecDeque::new());
-    serve(Arc::new(app), listener, stop, idle(), SECOND, &notes).await;
+    serve(
+        Arc::new(app),
+        listener,
+        stop,
+        idle(),
+        within(SECOND),
+        &notes,
+    )
+    .await;
     let mut thens = Vec::new();
     while let Ok(then) = telling.try_recv() {
         thens.push(then);
@@ -297,7 +345,14 @@ async fn what_is_held_is_sent_as_the_process_stops_though_its_grace_was_spent() 
         stopped.await.ok();
     };
     let grace = Duration::from_millis(100);
-    let serving = serve(Arc::new(app), listener, stop_told, idle(), grace, &notes);
+    let serving = serve(
+        Arc::new(app),
+        listener,
+        stop_told,
+        idle(),
+        within(grace),
+        &notes,
+    );
     let asking = async {
         entering.recv().await.unwrap();
         stop.send(()).ok();
@@ -337,7 +392,15 @@ async fn work_after_the_answers_that_panics_is_noted_and_the_process_goes_on() {
     let (notes, mut said) = sent();
     let stop = tokio::time::sleep(Duration::from_millis(2_500));
     let listener = Given(VecDeque::new());
-    serve(Arc::new(app), listener, stop, idle(), SECOND, &notes).await;
+    serve(
+        Arc::new(app),
+        listener,
+        stop,
+        idle(),
+        within(SECOND),
+        &notes,
+    )
+    .await;
     assert_eq!(telling.try_recv(), Ok(Then::Stops));
     let mut lines = Vec::new();
     while let Ok(line) = said.try_recv() {
@@ -393,7 +456,15 @@ async fn work_after_the_answers_still_under_way_as_the_process_ends_is_cut() {
     let (notes, mut said) = sent();
     let listener = Given(VecDeque::new());
     let began = tokio::time::Instant::now();
-    serve(Arc::new(app), listener, async {}, idle(), SECOND, &notes).await;
+    serve(
+        Arc::new(app),
+        listener,
+        async {},
+        idle(),
+        within(SECOND),
+        &notes,
+    )
+    .await;
     assert_eq!(began.elapsed(), LAST);
     let mut lines = Vec::new();
     while let Ok(line) = said.try_recv() {
