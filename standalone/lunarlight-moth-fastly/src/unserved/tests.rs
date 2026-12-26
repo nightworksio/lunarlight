@@ -28,7 +28,6 @@ fn each_is_answered_with_its_status_and_no_body() {
         (unstarted(), 503),
         (Unserved::StartWaiting, 500),
         (Unserved::Target, 400),
-        (Unserved::Body, 400),
         (Unserved::AnswerWaiting, 500),
     ] {
         assert_eq!(unserved.common().status(), status, "{unserved}");
@@ -54,10 +53,6 @@ fn each_says_why_and_names_no_value_of_the_request_or_of_a_step_s_error() {
         (
             Unserved::Target,
             "the request's URL is no URI the http crate reads",
-        ),
-        (
-            Unserved::Body,
-            "the request's body broke off before it was read",
         ),
         (
             Unserved::AnswerWaiting,

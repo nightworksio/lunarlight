@@ -4,7 +4,7 @@
 use std::fmt;
 use std::task::Poll;
 
-use http::{HeaderName, HeaderValue};
+use http::{HeaderName, HeaderValue, Request};
 use lunarlight_moth::{App, Level, Line, Response, Then, host_line};
 use lunarlight_port::{Boxed, poll_once};
 use lunarlight_rand::Random;
@@ -51,21 +51,26 @@ pub(crate) struct Answered {
     /// The work, as all that is held: a run of a Compute service ends with
     /// its request, so nothing is kept for the next.
     pub(crate) after: Option<Boxed<'static, ()>>,
+    /// The line the host writes on the standard error, where the request's
+    /// body broke off and the answer is the application's refusal of it.
+    pub(crate) line: Option<Line>,
 }
 
-/// The answer, and whether there is work after it, which is a future.
+/// The answer, whether there is work after it, which is a future, and the
+/// host's line.
 impl fmt::Debug for Answered {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
         f.debug_struct("Answered")
             .field("response", &self.response)
             .field("after", &self.after.is_some())
+            .field("line", &self.line)
             .finish()
     }
 }
 
-/// The text of the host's line of `unserved`, named as this host's.
-fn said(unserved: &Unserved) -> String {
-    format!("lunarlight-moth-fastly: {unserved}")
+/// The text of the host's line that says `why`, named as this host's.
+fn said(why: impl fmt::Display) -> String {
+    format!("lunarlight-moth-fastly: {why}")
 }
 
 /// What the application `built` answers `received` with, drawing each
@@ -73,10 +78,12 @@ fn said(unserved: &Unserved) -> String {
 ///
 /// Its start is awaited before the request is read, so a request is never
 /// read for an application that will not answer it; then the request is
-/// read as far as the application reads one, and answered. The start and
-/// the answer are each polled once: a Compute service has no executor, and
-/// whatever its host is asked has answered by the time the call returns,
-/// so what is not done then waits for nothing that will come.
+/// read as far as the application reads one, and answered; one whose body
+/// broke off is the application's to refuse, with a line of the host's
+/// beside the answer. The start and the answer are each polled once: a
+/// Compute service has no executor, and whatever its host is asked has
+/// answered by the time the call returns, so what is not done then waits
+/// for nothing that will come.
 ///
 /// # Errors
 ///
@@ -85,9 +92,8 @@ fn said(unserved: &Unserved) -> String {
 /// its words may quote whatever a port connected to.
 /// [`Unserved::Unstarted`] where a start step failed and
 /// [`Unserved::StartWaiting`] where the start was not done when polled;
-/// [`Unserved::Target`] and [`Unserved::Body`] where the request could not
-/// be read; and [`Unserved::AnswerWaiting`] where the answer was not done
-/// when polled.
+/// [`Unserved::Target`] where the request could not be read; and
+/// [`Unserved::AnswerWaiting`] where the answer was not done when polled.
 pub(crate) fn respond<'h, C, E, H>(
     built: Result<App<C>, E>,
     random: impl Random + Send + 'static,
@@ -105,15 +111,23 @@ where
         Poll::Ready(Err(failed)) => return Err(Unanswered::shipped(Unserved::Unstarted(failed))),
         Poll::Pending => return Err(Unanswered::shipped(Unserved::StartWaiting)),
     };
-    let request = match received.request(app.most_body()) {
-        Ok(request) => request,
+    let (head, body) = match received.request(app.most_body()) {
+        Ok(request) => request.into_parts(),
         Err(unserved) => return Err(Unanswered::of(&app, unserved)),
     };
-    let answering = poll_once(app.answer(request));
+    let line = body.is_err().then(|| {
+        let line = said("the request's body broke off before it was read");
+        app.host_line(Level::Error, &line)
+    });
+    let answering = match body {
+        Ok(body) => poll_once(app.answer(Request::from_parts(head, body))),
+        Err(unread) => poll_once(app.answer_unread(Request::from_parts(head, ()), unread)),
+    };
     match answering {
         Poll::Ready(response) => Ok(Answered {
             response,
             after: app.afterwards(Then::Stops),
+            line,
         }),
         Poll::Pending => Err(Unanswered::of(&app, Unserved::AnswerWaiting)),
     }

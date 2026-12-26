@@ -114,9 +114,12 @@ no application was started:
   whose words may quote what the step connected to, as Moth's own
   explanation of a start withholds them; for the same reason, the error
   of an application that was not built is not written.
-- `400` where the request's URL is no URI the `http` crate reads, or
-  its body broke off before it was read.
+- `400` where the request's URL is no URI the `http` crate reads.
 - `500` where the application's start or its answer waited.
+
+A request whose body broke off before it was read is the application's to
+refuse, as `lunarlight_moth::Refusal::Broken`, and a line on the standard
+error says so as well.
 
 ## Moth
 

@@ -189,14 +189,30 @@ fn an_application_whose_start_waits_answers_nothing_and_its_request_is_not_read(
 }
 
 #[test]
-fn a_request_that_cannot_be_read_is_answered_in_the_application_s_place() {
-    let unserved_target = unserved(app(), &Method::GET, "/a b");
-    assert!(
-        matches!(unserved_target, Unserved::Target),
-        "{unserved_target}"
+fn a_request_that_is_none_is_answered_in_the_application_s_place() {
+    let unserved = unserved(app(), &Method::GET, "/a b");
+    assert!(matches!(unserved, Unserved::Target), "{unserved}");
+}
+
+#[test]
+fn a_body_that_breaks_off_is_refused_by_the_application_with_a_line_of_the_host_s() {
+    let done = Arc::new(AtomicBool::new(false));
+    let built = app().map(|app| app.after(Done(Arc::clone(&done))));
+    let url = "https://notes.example/echo";
+    let sent = received(&Method::POST, url, &[], Broken);
+    let answered = respond(built, SystemRandom, sent).unwrap();
+    assert_eq!(answered.response.status(), 400);
+    let headers = answered.response.headers();
+    assert_eq!(headers[CONTENT_TYPE], "application/problem+json");
+    assert!(headers.contains_key("x-request-id"));
+    let line = answered.line.unwrap();
+    assert_eq!(line.level(), Level::Error);
+    assert_eq!(
+        line.text(),
+        "lunarlight-moth-fastly: the request's body broke off before it was read"
     );
-    let unserved_body = unserved(app(), &Method::POST, "/echo");
-    assert!(matches!(unserved_body, Unserved::Body), "{unserved_body}");
+    assert!(poll_once(answered.after.unwrap()).is_ready());
+    assert!(done.load(Ordering::SeqCst));
 }
 
 #[test]
@@ -232,6 +248,7 @@ fn an_answer_comes_with_the_work_the_application_does_once_it_has_answered() {
     assert!(done.load(Ordering::SeqCst));
     let alone = respond(app(), SystemRandom, received(&Method::GET, url, &[], NONE)).unwrap();
     assert!(alone.after.is_none());
+    assert!(alone.line.is_none());
 }
 
 #[test]
@@ -243,12 +260,12 @@ fn an_answer_shows_its_response_and_whether_work_comes_after_it() {
     let response = format!("{:?}", answered.response);
     assert_eq!(
         shown,
-        format!("Answered {{ response: {response}, after: true }}")
+        format!("Answered {{ response: {response}, after: true, line: None }}")
     );
     let alone = respond(app(), SystemRandom, received(&Method::GET, url, &[], NONE)).unwrap();
     let response = format!("{:?}", alone.response);
     assert_eq!(
         format!("{alone:?}"),
-        format!("Answered {{ response: {response}, after: false }}")
+        format!("Answered {{ response: {response}, after: false, line: None }}")
     );
 }

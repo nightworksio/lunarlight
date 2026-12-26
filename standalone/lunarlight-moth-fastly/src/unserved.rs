@@ -21,8 +21,6 @@ pub(crate) enum Unserved {
     StartWaiting,
     /// The request's URL is no URI the `http` crate reads.
     Target,
-    /// The request's body broke off before it was read.
-    Body,
     /// The application's answer waited for what nothing here wakes.
     AnswerWaiting,
 }
@@ -36,7 +34,7 @@ impl Unserved {
         match self {
             Self::Unbuilt => lunarlight_moth::Unserved::Unbuilt,
             Self::Unstarted(_) => lunarlight_moth::Unserved::Unstarted,
-            Self::Target | Self::Body => lunarlight_moth::Unserved::Unread,
+            Self::Target => lunarlight_moth::Unserved::Unread,
             Self::StartWaiting | Self::AnswerWaiting => lunarlight_moth::Unserved::Waited,
         }
     }
@@ -58,7 +56,6 @@ impl fmt::Display for Unserved {
                 f.write_str("the application's start waited for what nothing here wakes")
             }
             Self::Target => f.write_str("the request's URL is no URI the http crate reads"),
-            Self::Body => f.write_str("the request's body broke off before it was read"),
             Self::AnswerWaiting => {
                 f.write_str("the application's answer waited for what nothing here wakes")
             }
