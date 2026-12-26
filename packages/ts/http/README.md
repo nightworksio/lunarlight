@@ -24,6 +24,8 @@ HTTP read as the Rust crate `lunarlight-http` reads it:
   file's name held as a stranger's text;
 - percent-encoding written and read, and a `Form`'s fields read within
   bounds;
+- the content coding an answer is sent in, chosen by a request's
+  `Accept-Encoding`, with the `Vary` and the weak `ETag` it is sent with;
 - a listing read back by a poll to where the poll before stopped;
 - byte ranges read, written and answered;
 - the client a request came from as the proxies a server trusts name it,
@@ -380,7 +382,7 @@ The answers are those of `vectors/http/date/`, `retry-after/`,
 `structured/dictionary/`, `host/`, `resolve/`, `base/`, `rate-limit/`,
 `link/`, `percent/`, `media/read/`, `cookie/`, `idempotency/`,
 `unanswered/`, `call/`, `authorization/read/`, `target/read/`, `form/`,
-`proxy/`, `range/` and `local/`.
+`proxy/`, `range/`, `coding/` and `local/`.
 
 The rest of the crate, its other fields, its request builders and its port
 for a client, is Rust's alone.

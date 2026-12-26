@@ -1,5 +1,5 @@
 // What this package answers for a vector of `vectors/http/date/`, `mail-date/`, `retry-after/`,
-// `structured/dictionary/`, `host/`, `resolve/`, `base/`, `rate-limit/`, `refusal/`, `announced/`, `link/`, `percent/`, `media/`, `cookie/`, `idempotency/`, `unanswered/`, `call/`, `authorization/`, `credential/`, `target/`, `form/`, `multipart/`, `poll/read/`, `proxy/`, `range/`, `local/`, `session/`, `token/` and `bound/`, here and inside
+// `structured/dictionary/`, `host/`, `resolve/`, `base/`, `rate-limit/`, `refusal/`, `announced/`, `link/`, `percent/`, `media/`, `cookie/`, `idempotency/`, `unanswered/`, `call/`, `authorization/`, `credential/`, `target/`, `form/`, `multipart/`, `poll/read/`, `proxy/`, `range/`, `local/`, `session/`, `token/`, `coding/` and `bound/`, here and inside
 // workerd, as the Rust crate's `tests/vectors.rs` describes them.
 
 import { StoppedClock } from '@nightworksio/lunarlight-clock';
@@ -19,6 +19,7 @@ import {
 } from '../../tools/vectors.ts';
 
 import { bound } from './answer-bound.ts';
+import { coding } from './answer-coding.ts';
 import { cookie } from './answer-cookie.ts';
 import { multipart } from './answer-multipart.ts';
 import {
@@ -134,6 +135,9 @@ export function places(error: unknown): Readonly<Record<string, unknown>> {
 export function answer(input: Fields): unknown {
     if (typeof input['case'] === 'string' && input['case'].startsWith('cookie/')) {
         return cookie(input, input['case']);
+    }
+    if (typeof input['case'] === 'string' && input['case'].startsWith('coding/')) {
+        return coding(input, input['case']);
     }
     if (typeof input['case'] === 'string' && input['case'].startsWith('form/')) {
         return form(input, input['case']);
