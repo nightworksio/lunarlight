@@ -52,7 +52,7 @@ write. What is missing is refused as the application starts.
       `http`'s proxy reader finds in `Forwarded` (RFC 7239) or the header the
       application names, where the connection comes from a proxy it trusts.
       None is trusted by default. Limits, logs and the audit read it.
-- [ ] **P10.49 HTTP caching.** (M) An answer says how long it is kept and by
+- [x] **P10.49 HTTP caching.** (M) An answer says how long it is kept and by
       whom (RFC 9111), carries an entity tag made from its body or given, and
       a conditional request is answered `304` or `412` (RFC 9110). An answer
       to someone signed in is private unless it says otherwise.

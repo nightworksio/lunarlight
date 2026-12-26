@@ -108,7 +108,7 @@ pull request of its own or a stack of them.
       a request's headers and one for its body.
 - [ ] **P9.141 `moth-tokio`: a host without a database.** (agent:
       `lunarlight-extractor`, M)
-- [ ] **P9.142 `moth`: an `Idempotency-Key` replayed.** (agent:
+- [x] **P9.142 `moth`: an `Idempotency-Key` replayed.** (agent:
       `lunarlight-extractor`, M)
 
 ## Requests that go out
