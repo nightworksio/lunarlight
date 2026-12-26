@@ -4,7 +4,7 @@
 // take a marker of an earlier one into one of its own. So what a marker stands for is followed back
 // through every reading to the text as it was given.
 
-import type { Range } from './scan.ts';
+import { type Range, firstOf } from './scan.ts';
 
 /**
  * A marker a reading writes: where it stands in what was read, the rule it is counted for, and
@@ -192,22 +192,10 @@ export class Places {
 
     /**
      * The first piece whose end, in the text as it reads now, `past` holds for. The pieces are in
-     * order and apart, so it holds for every piece after it, and a reading of many markers is not
-     * one walk over the pieces for each.
+     * order and apart, so it holds for every piece after it.
      */
     #first(past: (end: number) => boolean): number {
-        let low = 0;
-        let high = this.#pieces.length;
-        while (low < high) {
-            const middle = (low + high) >>> 1;
-            const piece = this.#pieces[middle];
-            if (piece !== undefined && past(piece.now[1])) {
-                high = middle;
-            } else {
-                low = middle + 1;
-            }
-        }
-        return low;
+        return firstOf(this.#pieces, ({ now }) => past(now[1]));
     }
 }
 

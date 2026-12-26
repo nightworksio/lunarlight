@@ -44,6 +44,26 @@ export function back(text: Uint8Array, like: Like, to: number, from = 0): number
     return start + text.subarray(start, to).findLastIndex((byte) => !like(byte)) + 1;
 }
 
+/**
+ * Where the first of `sorted` is that `holds`, which holds for each after it too, or how many there
+ * are where it holds for none. It is halved to, so that a line of many places is not one walk over
+ * them for each.
+ */
+export function firstOf<T>(sorted: readonly T[], holds: (one: T) => boolean): number {
+    let low = 0;
+    let high = sorted.length;
+    while (low < high) {
+        const middle = (low + high) >>> 1;
+        const [isPast] = sorted.slice(middle, middle + 1).map(holds);
+        if (isPast === true) {
+            high = middle;
+        } else {
+            low = middle + 1;
+        }
+    }
+    return low;
+}
+
 /** As much from `from` on as a pattern may look at. */
 export function window(text: Uint8Array, from: number): Uint8Array {
     return text.subarray(from, from + LOOK);

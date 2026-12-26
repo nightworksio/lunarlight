@@ -162,21 +162,33 @@ test('a stream holds back the lines of a body an end could run back over, and no
         unspared,
     );
     const full = 'QUJD'.repeat(16);
-    const held = (text: string, open?: { before: number }) =>
-        rules.heldBack(utf8(text), text.length, open && { open });
+    const held = (text: string, open?: { before: number }, covered = 0) =>
+        rules.heldBack(utf8(text), covered, text.length, open && { open });
     expect(held(`a b\n${full}\n${full}\nQUI=\n`)).toBe(4);
     expect(held(`a b\n${full}\n`)).toBe(4);
     expect(held('a b\nQUI=\n')).toBe(9);
     expect(held(`a b\nQUI=\n${full}\n`)).toBe(9);
+    expect(held(`a b\n${full}\nQUI=\n${full}\n`)).toBe(74);
     expect(held(`1 w ${full}\n`)).toBe(0);
     expect(held(`${full}\n`.repeat(RUN + 1))).toBe(full.length + 1);
+    // What is right after a marker may be of a body, and right after what one written already stands
+    // for. The lines an end before it runs back over are held with it, and no more of them than one
+    // end takes.
+    expect(held(`a b\n-[X]${full}\n`)).toBe(4);
+    expect(held(`a b\n[X]-${full}\n`)).toBe(73);
+    expect(held(`a b\n[X]${full} -\n`)).toBe(74);
+    expect(held(`-${full}\n`, undefined, 1)).toBe(0);
+    const ended = joined(`-----END PRIV<>ATE KEY-----[X]${full}\n`);
+    expect(held(`a b\n${full}\nQUI=\n${ended}`)).toBe(4);
+    expect(held(`a b\n${full}\nQUI=\n-[X]${full}\n`)).toBe(74);
+    expect(held(ended.repeat(RUN + 1))).toBe(ended.length);
     // The lines of a key that is open are its own, and the line that is not one of them may be of
     // another.
     expect(held(`${full}\n${full}\n1 ${full}\n${full}\n`, { before: 0 })).toBe(130);
     expect(held(`${full}\n${full}\n`, { before: 0 })).toBe(130);
     expect(held(`${full}\n${full}\n`, undefined)).toBe(0);
     const none = new Rules('[X]', [], [], [], false, unspared);
-    expect(none.heldBack(utf8(`${full}\n`), 65, undefined)).toBe(65);
+    expect(none.heldBack(utf8(`${full}\n`), 0, 65, undefined)).toBe(65);
 });
 
 test('the lines of a body are read back once, and not again for each piece after them', () => {
@@ -260,6 +272,9 @@ test('the last reading takes each line in which something starts, wherever it is
     expect(last('Authorization: Bearer abcdef\nhunter2\n')).toBe('[X]\n[X]\n');
     // A value that starts with a break starts in the line before it.
     expect(last('a\nfoo\nb')).toBe('[X]\nfoo\nb');
+    // A key goes on into what follows the last break, a line of nothing.
+    const begin = joined('-----BEGIN PRIV<>ATE KEY-----');
+    expect(last(`${begin}\n${'QUJD'.repeat(16)}\n`)).toBe('[X]\n[X]\n[X]');
 });
 
 test('a reading that finds nothing but markers answers nothing', () => {
@@ -453,6 +468,32 @@ test('what is before a named marker that waits across lines is read again before
         ['a\nbcdef', '[REDACTED]'],
         ['ok\nxza\nbcdef yz', 'ok\nx[REDACTED][REDACTED] y[REDACTED]'],
         ['xz a\nbcdy', 'xz [REDACTED:A][REDACTED]'],
+    ] as const) {
+        expect(cutAnywhere(redactor, text + after), text).toBe(expected + after);
+    }
+});
+
+test('a name is not settled by a key whose next line is still to come', () => {
+    const redactor = new Redactor(naming(['A', 'a\nb'], ['B', 'b'], ['C', 'c\nd']));
+    const begin = joined('-----BEGIN PRIV<>ATE KEY-----');
+    const after = '\nq'.repeat(30);
+    expect(cutAnywhere(redactor, `${begin}a\nb x${after}`)).toBe(`[REDACTED] x${after}`);
+    expect(cutAnywhere(redactor, `${begin}c\nd x${after}`)).toBe(`[REDACTED:C] x${after}`);
+});
+
+test('a body right after a marker is held until its end may have come', () => {
+    const redactor = new Redactor({ known: known('x-', 'cd', '\n~') });
+    const body = 'QUJD'.repeat(16);
+    const end = joined('-----END PRIV<>ATE KEY-----');
+    const after = '\nq'.repeat(60);
+    for (const [text, expected] of [
+        [`ok\n[REDACTED]${body}\n${end}`, 'ok\n[REDACTED][REDACTED]'],
+        [`ok\nx-${body}\n${end}`, 'ok\n[REDACTED][REDACTED]'],
+        [`ok\nx-x-cd${body} \n${end}`, `ok\n${'[REDACTED]'.repeat(4)}`],
+        [`ok\n~${body}\n${end}`, 'ok[REDACTED][REDACTED]'],
+        // The end of one key, and a body of the next right after it.
+        [`${body}\nb\n${end}[REDACTED]${body}\n${end}`, '[REDACTED][REDACTED][REDACTED]'],
+        [`ok\nx-${body}\nno end`, `ok\n[REDACTED]${body}\nno end`],
     ] as const) {
         expect(cutAnywhere(redactor, text + after), text).toBe(expected + after);
     }

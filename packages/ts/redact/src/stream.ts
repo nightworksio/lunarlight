@@ -111,7 +111,10 @@ export class Stream implements Public {
         if (this.#holding?.from !== until) {
             // A line too long to read is not read for a key either.
             const carried = this.#overlong ? undefined : this.#carried;
-            this.#holding = { from: until, to: this.#rules.heldBack(this.#held, until, carried) };
+            this.#holding = {
+                from: until,
+                to: this.#rules.heldBack(this.#held, this.#covered, until, carried),
+            };
         }
         return this.#holding.to;
     }

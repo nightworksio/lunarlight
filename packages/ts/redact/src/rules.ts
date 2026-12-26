@@ -25,7 +25,7 @@ import { Filter } from './filter.ts';
 import { type Entry, isSetting, position } from './keys.ts';
 import { shownBy } from './named.ts';
 import { type Report, count } from './report.ts';
-import { type Range, back, run } from './scan.ts';
+import { type Range, back, firstOf, run } from './scan.ts';
 import type { Compiled } from './shape.ts';
 import { Places as Held, Spared } from './spared.ts';
 import {
@@ -291,17 +291,62 @@ export class Rules {
      * Where to let go of an unfinished `text` instead of at `until`, the start of a line: before the
      * lines of a key's body that an end in a line still to come could run back over. The lines of a
      * key that was open before `text`, as `carried` says, are none of those.
+     *
+     * A body may begin right after a marker, or after a known value that is one once the text is read
+     * again, and not at the start of a word. What is `covered` of the front of `text` is one that was
+     * written already. Where an end comes before it on its line, the lines that end runs back over are
+     * held with it, as many as one end runs back over in all.
      */
-    heldBack(text: Uint8Array, until: number, carried: Carried | undefined): number {
+    heldBack(
+        text: Uint8Array,
+        covered: number,
+        until: number,
+        carried: Carried | undefined,
+    ): number {
         if (!this.#shapes.some((shape) => shape.isBlock)) {
             return until;
         }
         const floor = afterKey(text.subarray(0, until), carried?.open);
-        const start = runStart(text, floor, until, ([from, to]) =>
-            mayBeBodyIn(text.subarray(from, to)),
-        );
-        // The line it is in is let go of whole.
-        return start === undefined ? until : back(text, isWithinLine, start);
+        let left = RUN;
+        const body = ([from, to]: Range): Range | undefined => {
+            const read = (at: number): Range | undefined => {
+                const word = mayBeBodyIn(text.subarray(at, to));
+                return word && [at - from + word[0], at - from + word[1]];
+            };
+            left--;
+            return left < 0
+                ? undefined
+                : (read(from) ?? read(this.#bodyAfter(text, covered, [from, to])));
+        };
+        let held = until;
+        let start = runStart(text, floor, held, body);
+        while (start !== undefined) {
+            // The line it is in is let go of whole.
+            held = back(text, isWithinLine, start);
+            start = firstEnd(text.subarray(held, start)) && runStart(text, floor, held, body);
+        }
+        return held;
+    }
+
+    /**
+     * The first place in a line of `text` that a marker or a known value ends at and that a line of a
+     * key's body may begin at, or where nothing of the line is left. What is after a later one is of
+     * that body too, so the first is halved to. One that begins on a line before is no longer than is
+     * held back.
+     */
+    #bodyAfter(text: Uint8Array, covered: number, [start, end]: Range): number {
+        const from = Math.max(start - this.#reach, 0);
+        const { known, markers } = this.#exactly(text.subarray(from, end));
+        const ends = [...known.map((span) => span.end), ...markers.map(([, last]) => last)]
+            .map((last) => from + last)
+            .concat(covered)
+            .map((last) => Math.max(last, start))
+            .toSorted((one, other) => one - other);
+        const first = firstOf(ends, (at) => {
+            const rest = text.subarray(at, end);
+            return mayBeBodyIn(rest) !== undefined || wordCount(rest) === 0;
+        });
+        return ends[first] ?? end;
     }
 
     /**
@@ -746,9 +791,11 @@ function marked(
     shown: (order: number) => Shown,
     open?: LeftOpen,
 ): Marked {
-    const sorted = spans.toSorted(
-        (one, other) => one.start - other.start || one.order - other.order,
-    );
+    // What follows the last break of a text is a line of nothing. Whether the key goes on there is
+    // said by what comes after it.
+    const sorted = spans
+        .filter(({ start, end, joins }) => joins !== true || start !== end)
+        .toSorted((one, other) => one.start - other.start || one.order - other.order);
     const marks: Mark[] = open === undefined ? [] : [{ ...open, start: from, end: from }];
     const found: Marked = { from, marks, covered: from, joined: false };
     // Where in this text the last mark starts: one left open, nowhere.
@@ -951,18 +998,8 @@ function wholeLines(text: Uint8Array, spans: readonly Span[]): Span[] {
 
 /** Whether one of `ranges`, which are in order and apart, shares text with `start` to `end`. */
 function meets(ranges: readonly Range[], start: number, end: number): boolean {
-    let low = 0;
-    let high = ranges.length;
-    while (low < high) {
-        const middle = (low + high) >> 1;
-        const range = ranges[middle];
-        if (range && range[1] <= start) {
-            low = middle + 1;
-        } else {
-            high = middle;
-        }
-    }
-    return (ranges[low]?.[0] ?? Infinity) < end;
+    const next = ranges[firstOf(ranges, ([, last]) => last > start)];
+    return (next?.[0] ?? Infinity) < end;
 }
 
 /**
