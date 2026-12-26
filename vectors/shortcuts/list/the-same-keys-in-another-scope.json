@@ -1,0 +1,39 @@
+{
+  "component": "shortcuts",
+  "case": "list/the-same-keys-in-another-scope",
+  "input": {
+    "scopes": [
+      [
+        "page",
+        false
+      ],
+      [
+        "panel",
+        false
+      ],
+      [
+        "dialog",
+        true
+      ]
+    ],
+    "shortcuts": [
+      {
+        "does": "a",
+        "scope": "page",
+        "keys": [
+          "Delete"
+        ]
+      },
+      {
+        "does": "b",
+        "scope": "panel",
+        "keys": [
+          "Delete"
+        ]
+      }
+    ]
+  },
+  "expect": {
+    "ok": 2
+  }
+}

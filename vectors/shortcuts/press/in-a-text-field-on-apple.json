@@ -1,0 +1,129 @@
+{
+  "component": "shortcuts",
+  "case": "press/in-a-text-field-on-apple",
+  "input": {
+    "scopes": [
+      [
+        "page",
+        false
+      ],
+      [
+        "panel",
+        false
+      ],
+      [
+        "dialog",
+        true
+      ]
+    ],
+    "shortcuts": [
+      {
+        "does": "next",
+        "scope": "page",
+        "keys": [
+          "j"
+        ],
+        "character": "setting"
+      },
+      {
+        "does": "save",
+        "scope": "page",
+        "keys": [
+          "Primary+s"
+        ],
+        "takes_over": true
+      },
+      {
+        "does": "bold",
+        "scope": "page",
+        "keys": [
+          "Primary+k b"
+        ],
+        "takes_over": true
+      },
+      {
+        "does": "undo",
+        "scope": "page",
+        "keys": [
+          "Primary+z"
+        ],
+        "takes_over": true,
+        "typing": "never"
+      },
+      {
+        "does": "leave",
+        "scope": "page",
+        "keys": [
+          "Escape"
+        ],
+        "typing": "always"
+      },
+      {
+        "does": "other",
+        "scope": "page",
+        "keys": [
+          "F13"
+        ]
+      },
+      {
+        "does": "menu",
+        "scope": "page",
+        "keys": [
+          "Alt+at:KeyM"
+        ],
+        "takes_over": true
+      }
+    ],
+    "platform": "apple",
+    "pause_ms": 1000,
+    "steps": [
+      {
+        "at_ms": 0,
+        "press": {
+          "key": "s",
+          "code": "KeyS",
+          "held": [
+            "Meta"
+          ],
+          "is": [
+            "typing"
+          ]
+        }
+      },
+      {
+        "at_ms": 1,
+        "press": {
+          "key": "µ",
+          "code": "KeyM",
+          "held": [
+            "Alt"
+          ],
+          "is": [
+            "typing"
+          ]
+        }
+      },
+      {
+        "at_ms": 2,
+        "press": {
+          "key": "µ",
+          "code": "KeyM",
+          "held": [
+            "Alt"
+          ]
+        }
+      }
+    ]
+  },
+  "expect": {
+    "ok": [
+      {
+        "act": "save"
+      },
+      "passed",
+      {
+        "act": "menu"
+      }
+    ]
+  }
+}

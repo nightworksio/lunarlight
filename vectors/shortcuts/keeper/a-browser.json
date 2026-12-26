@@ -1,0 +1,82 @@
+{
+  "component": "shortcuts",
+  "case": "keeper/a-browser",
+  "input": {
+    "strokes": [
+      "Primary+s",
+      "Primary+7",
+      "Alt+d",
+      "F5",
+      "Control+F5",
+      "ArrowUp",
+      "Alt+ArrowLeft",
+      "Space",
+      "Enter",
+      "/",
+      "'",
+      "at:Slash",
+      "Primary+at:Numpad0",
+      "at:NumpadDivide"
+    ]
+  },
+  "expect": {
+    "ok": {
+      "Primary+s": {
+        "apple": "browser",
+        "other": "browser"
+      },
+      "Primary+7": {
+        "apple": "browser",
+        "other": "browser"
+      },
+      "Alt+d": {
+        "apple": "browser",
+        "other": "browser"
+      },
+      "F5": {
+        "apple": "browser",
+        "other": "browser"
+      },
+      "Control+F5": {
+        "apple": "browser",
+        "other": "browser"
+      },
+      "ArrowUp": {
+        "apple": "browser",
+        "other": "browser"
+      },
+      "Alt+ArrowLeft": {
+        "apple": "browser",
+        "other": "browser"
+      },
+      "Space": {
+        "apple": "browser",
+        "other": "browser"
+      },
+      "Enter": {
+        "apple": "browser",
+        "other": "browser"
+      },
+      "/": {
+        "apple": "browser",
+        "other": "browser"
+      },
+      "'": {
+        "apple": "browser",
+        "other": "browser"
+      },
+      "at:Slash": {
+        "apple": "browser",
+        "other": "browser"
+      },
+      "Primary+at:Numpad0": {
+        "apple": "browser",
+        "other": "browser"
+      },
+      "at:NumpadDivide": {
+        "apple": "browser",
+        "other": "browser"
+      }
+    }
+  }
+}

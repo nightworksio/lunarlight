@@ -1,0 +1,10 @@
+{
+  "component": "shortcuts",
+  "case": "read/a-modifier-twice",
+  "input": {
+    "keys": "Shift+Shift+s"
+  },
+  "expect": {
+    "error": "modifier"
+  }
+}

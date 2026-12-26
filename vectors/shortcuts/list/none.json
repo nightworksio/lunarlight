@@ -1,0 +1,24 @@
+{
+  "component": "shortcuts",
+  "case": "list/none",
+  "input": {
+    "scopes": [
+      [
+        "page",
+        false
+      ],
+      [
+        "panel",
+        false
+      ],
+      [
+        "dialog",
+        true
+      ]
+    ],
+    "shortcuts": []
+  },
+  "expect": {
+    "ok": 0
+  }
+}

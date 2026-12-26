@@ -1,0 +1,10 @@
+{
+  "component": "shortcuts",
+  "case": "read/five-strokes",
+  "input": {
+    "keys": "a b c d e"
+  },
+  "expect": {
+    "error": "long"
+  }
+}

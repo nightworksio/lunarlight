@@ -1,0 +1,144 @@
+{
+  "component": "shortcuts",
+  "case": "help/on-other",
+  "input": {
+    "scopes": [
+      [
+        "page",
+        false
+      ],
+      [
+        "panel",
+        false
+      ],
+      [
+        "dialog",
+        true
+      ]
+    ],
+    "shortcuts": [
+      {
+        "does": "save",
+        "scope": "page",
+        "keys": [
+          "Primary+Shift+s"
+        ],
+        "label": "Save as",
+        "takes_over": true
+      },
+      {
+        "does": "up",
+        "scope": "page",
+        "keys": [
+          "Alt+ArrowUp",
+          "g u"
+        ],
+        "label": "Up",
+        "takes_over": true,
+        "character": "setting"
+      },
+      {
+        "does": "help",
+        "scope": "panel",
+        "keys": [
+          "?"
+        ],
+        "label": "Help",
+        "character": "setting"
+      },
+      {
+        "does": "bold",
+        "scope": "dialog",
+        "keys": [
+          "Primary+at:Comma"
+        ],
+        "label": "Less",
+        "takes_over": true
+      },
+      {
+        "does": "more",
+        "scope": "dialog",
+        "keys": [
+          "Primary+at:NumpadAdd"
+        ],
+        "label": "More",
+        "takes_over": true
+      }
+    ],
+    "platform": "other"
+  },
+  "expect": {
+    "ok": [
+      {
+        "does": "save",
+        "label": "Save as",
+        "scope": "page",
+        "on": true,
+        "keys": [
+          {
+            "shown": "Ctrl+Shift+S",
+            "spoken": "Control Shift S",
+            "aria": "Control+Shift+S"
+          }
+        ]
+      },
+      {
+        "does": "up",
+        "label": "Up",
+        "scope": "page",
+        "on": true,
+        "keys": [
+          {
+            "shown": "Alt+↑",
+            "spoken": "Alt Up Arrow",
+            "aria": "Alt+ArrowUp"
+          },
+          {
+            "shown": "G U",
+            "spoken": "G then U",
+            "aria": null
+          }
+        ]
+      },
+      {
+        "does": "help",
+        "label": "Help",
+        "scope": "panel",
+        "on": true,
+        "keys": [
+          {
+            "shown": "?",
+            "spoken": "Question Mark",
+            "aria": null
+          }
+        ]
+      },
+      {
+        "does": "bold",
+        "label": "Less",
+        "scope": "dialog",
+        "on": true,
+        "keys": [
+          {
+            "shown": "Ctrl+,",
+            "spoken": "Control Comma",
+            "aria": "Control+,"
+          }
+        ]
+      },
+      {
+        "does": "more",
+        "label": "More",
+        "scope": "dialog",
+        "on": true,
+        "keys": [
+          {
+            "shown": "Ctrl++",
+            "spoken": "Control Plus",
+            "aria": "Control+Plus"
+          }
+        ]
+      }
+    ]
+  }
+}

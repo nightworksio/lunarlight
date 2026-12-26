@@ -1,0 +1,40 @@
+{
+  "component": "shortcuts",
+  "case": "list/a-browser-s-that-is-not-said",
+  "input": {
+    "scopes": [
+      [
+        "page",
+        false
+      ],
+      [
+        "panel",
+        false
+      ],
+      [
+        "dialog",
+        true
+      ]
+    ],
+    "shortcuts": [
+      {
+        "does": "a",
+        "scope": "page",
+        "keys": [
+          "Delete"
+        ]
+      },
+      {
+        "does": "b",
+        "scope": "page",
+        "keys": [
+          "Primary+s"
+        ]
+      }
+    ]
+  },
+  "expect": {
+    "error": "browser",
+    "at": 1
+  }
+}

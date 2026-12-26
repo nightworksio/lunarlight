@@ -1,0 +1,33 @@
+{
+  "component": "shortcuts",
+  "case": "list/a-capital-that-is-not-spared",
+  "input": {
+    "scopes": [
+      [
+        "page",
+        false
+      ],
+      [
+        "panel",
+        false
+      ],
+      [
+        "dialog",
+        true
+      ]
+    ],
+    "shortcuts": [
+      {
+        "does": "a",
+        "scope": "page",
+        "keys": [
+          "Shift+k"
+        ]
+      }
+    ]
+  },
+  "expect": {
+    "error": "character",
+    "at": 0
+  }
+}

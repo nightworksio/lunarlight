@@ -1,0 +1,52 @@
+{
+  "component": "shortcuts",
+  "case": "keeper/windows-and-tabs",
+  "input": {
+    "strokes": [
+      "Primary+n",
+      "Primary+q",
+      "Primary+t",
+      "Primary+w",
+      "Primary+Shift+n",
+      "Control+w",
+      "Alt+w",
+      "Shift+w"
+    ]
+  },
+  "expect": {
+    "ok": {
+      "Primary+n": {
+        "apple": "system",
+        "other": "system"
+      },
+      "Primary+q": {
+        "apple": "system",
+        "other": "system"
+      },
+      "Primary+t": {
+        "apple": "system",
+        "other": "system"
+      },
+      "Primary+w": {
+        "apple": "system",
+        "other": "system"
+      },
+      "Primary+Shift+n": {
+        "apple": "system",
+        "other": "system"
+      },
+      "Control+w": {
+        "apple": "browser",
+        "other": "system"
+      },
+      "Alt+w": {
+        "apple": "browser",
+        "other": "browser"
+      },
+      "Shift+w": {
+        "apple": null,
+        "other": null
+      }
+    }
+  }
+}

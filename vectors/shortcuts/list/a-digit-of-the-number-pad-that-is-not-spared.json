@@ -1,0 +1,33 @@
+{
+  "component": "shortcuts",
+  "case": "list/a-digit-of-the-number-pad-that-is-not-spared",
+  "input": {
+    "scopes": [
+      [
+        "page",
+        false
+      ],
+      [
+        "panel",
+        false
+      ],
+      [
+        "dialog",
+        true
+      ]
+    ],
+    "shortcuts": [
+      {
+        "does": "a",
+        "scope": "page",
+        "keys": [
+          "at:Numpad5"
+        ]
+      }
+    ]
+  },
+  "expect": {
+    "error": "character",
+    "at": 0
+  }
+}

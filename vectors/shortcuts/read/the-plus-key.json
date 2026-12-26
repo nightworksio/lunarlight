@@ -1,0 +1,10 @@
+{
+  "component": "shortcuts",
+  "case": "read/the-plus-key",
+  "input": {
+    "keys": "Control+Plus"
+  },
+  "expect": {
+    "ok": "Control+Plus"
+  }
+}

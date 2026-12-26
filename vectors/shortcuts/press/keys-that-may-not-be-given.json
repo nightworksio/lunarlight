@@ -1,0 +1,132 @@
+{
+  "component": "shortcuts",
+  "case": "press/keys-that-may-not-be-given",
+  "input": {
+    "scopes": [
+      [
+        "page",
+        false
+      ],
+      [
+        "panel",
+        false
+      ],
+      [
+        "dialog",
+        true
+      ]
+    ],
+    "shortcuts": [
+      {
+        "does": "next",
+        "scope": "page",
+        "keys": [
+          "j"
+        ],
+        "character": "setting"
+      },
+      {
+        "does": "away",
+        "scope": "page",
+        "keys": [
+          "Delete"
+        ]
+      }
+    ],
+    "platform": "other",
+    "pause_ms": 1000,
+    "steps": [
+      {
+        "remap": "next",
+        "keys": []
+      },
+      {
+        "remap": "next",
+        "keys": [
+          "Delete"
+        ]
+      },
+      {
+        "remap": "away",
+        "keys": [
+          "k"
+        ]
+      },
+      {
+        "remap": "next",
+        "keys": [
+          "Tab"
+        ]
+      },
+      {
+        "remap": "next",
+        "keys": [
+          "Shift"
+        ]
+      },
+      {
+        "remap": "nothing",
+        "keys": [
+          "F13"
+        ]
+      },
+      {
+        "remap": "away",
+        "keys": [
+          "F13"
+        ]
+      },
+      {
+        "remap": "next",
+        "keys": [
+          "Delete"
+        ]
+      },
+      {
+        "restore": "away"
+      },
+      {
+        "at_ms": 0,
+        "press": {
+          "key": "Delete",
+          "code": "Delete"
+        }
+      }
+    ]
+  },
+  "expect": {
+    "ok": [
+      {
+        "error": "empty",
+        "at": 0
+      },
+      {
+        "error": "clash",
+        "at": 0,
+        "with": 1
+      },
+      {
+        "error": "character",
+        "at": 1
+      },
+      {
+        "error": "system",
+        "at": 0
+      },
+      {
+        "error": "key"
+      },
+      false,
+      true,
+      true,
+      {
+        "error": "clash",
+        "at": 1,
+        "with": 0
+      },
+      {
+        "act": "next"
+      }
+    ]
+  }
+}

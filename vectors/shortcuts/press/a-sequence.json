@@ -1,0 +1,74 @@
+{
+  "component": "shortcuts",
+  "case": "press/a-sequence",
+  "input": {
+    "scopes": [
+      [
+        "page",
+        false
+      ],
+      [
+        "panel",
+        false
+      ],
+      [
+        "dialog",
+        true
+      ]
+    ],
+    "shortcuts": [
+      {
+        "does": "inbox",
+        "scope": "page",
+        "keys": [
+          "g i"
+        ],
+        "character": "setting"
+      },
+      {
+        "does": "in",
+        "scope": "page",
+        "keys": [
+          "i"
+        ],
+        "character": "setting"
+      }
+    ],
+    "platform": "other",
+    "pause_ms": 1000,
+    "steps": [
+      {
+        "at_ms": 0,
+        "press": {
+          "key": "g",
+          "code": "KeyG"
+        }
+      },
+      {
+        "at_ms": 1000,
+        "press": {
+          "key": "i",
+          "code": "KeyI"
+        }
+      },
+      {
+        "at_ms": 1001,
+        "press": {
+          "key": "i",
+          "code": "KeyI"
+        }
+      }
+    ]
+  },
+  "expect": {
+    "ok": [
+      "begun",
+      {
+        "act": "inbox"
+      },
+      {
+        "act": "in"
+      }
+    ]
+  }
+}

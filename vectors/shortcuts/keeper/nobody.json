@@ -1,0 +1,47 @@
+{
+  "component": "shortcuts",
+  "case": "keeper/nobody",
+  "input": {
+    "strokes": [
+      "k",
+      "Shift+k",
+      "?",
+      "Escape",
+      "Shift+Escape",
+      "Delete",
+      "F13"
+    ]
+  },
+  "expect": {
+    "ok": {
+      "k": {
+        "apple": null,
+        "other": null
+      },
+      "Shift+k": {
+        "apple": null,
+        "other": null
+      },
+      "?": {
+        "apple": null,
+        "other": null
+      },
+      "Escape": {
+        "apple": null,
+        "other": null
+      },
+      "Shift+Escape": {
+        "apple": null,
+        "other": null
+      },
+      "Delete": {
+        "apple": null,
+        "other": null
+      },
+      "F13": {
+        "apple": null,
+        "other": null
+      }
+    }
+  }
+}

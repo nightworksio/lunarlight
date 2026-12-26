@@ -1,0 +1,10 @@
+{
+  "component": "shortcuts",
+  "case": "read/shift-beside-a-symbol",
+  "input": {
+    "keys": "Shift+?"
+  },
+  "expect": {
+    "error": "shifted"
+  }
+}

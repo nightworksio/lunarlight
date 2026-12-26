@@ -1,0 +1,57 @@
+{
+  "component": "shortcuts",
+  "case": "list/one-of-each",
+  "input": {
+    "scopes": [
+      [
+        "page",
+        false
+      ],
+      [
+        "panel",
+        false
+      ],
+      [
+        "dialog",
+        true
+      ]
+    ],
+    "shortcuts": [
+      {
+        "does": "save",
+        "scope": "page",
+        "keys": [
+          "Primary+s"
+        ],
+        "takes_over": true
+      },
+      {
+        "does": "home",
+        "scope": "page",
+        "keys": [
+          "g h"
+        ],
+        "character": "setting"
+      },
+      {
+        "does": "close",
+        "scope": "dialog",
+        "keys": [
+          "Escape"
+        ],
+        "typing": "always"
+      },
+      {
+        "does": "next",
+        "scope": "panel",
+        "keys": [
+          "j"
+        ],
+        "character": "focus"
+      }
+    ]
+  },
+  "expect": {
+    "ok": 4
+  }
+}

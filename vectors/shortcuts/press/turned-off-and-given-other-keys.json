@@ -1,0 +1,135 @@
+{
+  "component": "shortcuts",
+  "case": "press/turned-off-and-given-other-keys",
+  "input": {
+    "scopes": [
+      [
+        "page",
+        false
+      ],
+      [
+        "panel",
+        false
+      ],
+      [
+        "dialog",
+        true
+      ]
+    ],
+    "shortcuts": [
+      {
+        "does": "next",
+        "scope": "page",
+        "keys": [
+          "j"
+        ],
+        "character": "setting"
+      },
+      {
+        "does": "away",
+        "scope": "page",
+        "keys": [
+          "Delete"
+        ]
+      }
+    ],
+    "platform": "other",
+    "pause_ms": 1000,
+    "steps": [
+      {
+        "turn": "next",
+        "on": false
+      },
+      {
+        "at_ms": 0,
+        "press": {
+          "key": "j",
+          "code": "KeyJ"
+        }
+      },
+      {
+        "turn": "next",
+        "on": true
+      },
+      {
+        "at_ms": 1,
+        "press": {
+          "key": "j",
+          "code": "KeyJ"
+        }
+      },
+      {
+        "turn": "nothing",
+        "on": true
+      },
+      {
+        "remap": "next",
+        "keys": [
+          "Primary+j",
+          "F13"
+        ]
+      },
+      {
+        "at_ms": 2,
+        "press": {
+          "key": "j",
+          "code": "KeyJ"
+        }
+      },
+      {
+        "at_ms": 3,
+        "press": {
+          "key": "j",
+          "code": "KeyJ",
+          "held": [
+            "Control"
+          ]
+        }
+      },
+      {
+        "at_ms": 4,
+        "press": {
+          "key": "F13",
+          "code": "F13"
+        }
+      },
+      {
+        "restore": "next"
+      },
+      {
+        "at_ms": 5,
+        "press": {
+          "key": "j",
+          "code": "KeyJ"
+        }
+      },
+      {
+        "restore": "nothing"
+      }
+    ]
+  },
+  "expect": {
+    "ok": [
+      true,
+      "passed",
+      true,
+      {
+        "act": "next"
+      },
+      false,
+      true,
+      "passed",
+      {
+        "act": "next"
+      },
+      {
+        "act": "next"
+      },
+      true,
+      {
+        "act": "next"
+      },
+      false
+    ]
+  }
+}

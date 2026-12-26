@@ -1,0 +1,10 @@
+{
+  "component": "shortcuts",
+  "case": "read/a-sequence",
+  "input": {
+    "keys": "g i"
+  },
+  "expect": {
+    "ok": "g i"
+  }
+}

@@ -1,0 +1,10 @@
+{
+  "component": "shortcuts",
+  "case": "read/a-name-in-lower-case",
+  "input": {
+    "keys": "enter"
+  },
+  "expect": {
+    "error": "key"
+  }
+}

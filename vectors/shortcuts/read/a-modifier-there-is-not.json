@@ -1,0 +1,10 @@
+{
+  "component": "shortcuts",
+  "case": "read/a-modifier-there-is-not",
+  "input": {
+    "keys": "Ctrl+s"
+  },
+  "expect": {
+    "error": "modifier"
+  }
+}

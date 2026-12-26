@@ -1,0 +1,140 @@
+{
+  "component": "shortcuts",
+  "case": "press/while-an-input-method-composes",
+  "input": {
+    "scopes": [
+      [
+        "page",
+        false
+      ],
+      [
+        "panel",
+        false
+      ],
+      [
+        "dialog",
+        true
+      ]
+    ],
+    "shortcuts": [
+      {
+        "does": "leave",
+        "scope": "page",
+        "keys": [
+          "Escape"
+        ],
+        "typing": "always"
+      },
+      {
+        "does": "two",
+        "scope": "page",
+        "keys": [
+          "F13 F14"
+        ]
+      },
+      {
+        "does": "one",
+        "scope": "page",
+        "keys": [
+          "F14"
+        ]
+      }
+    ],
+    "platform": "other",
+    "pause_ms": 1000,
+    "steps": [
+      {
+        "at_ms": 0,
+        "press": {
+          "key": "Escape",
+          "code": "Escape",
+          "is": [
+            "typing"
+          ]
+        }
+      },
+      {
+        "at_ms": 1,
+        "press": {
+          "key": "Escape",
+          "code": "Escape",
+          "is": [
+            "typing",
+            "composing"
+          ]
+        }
+      },
+      {
+        "at_ms": 2,
+        "press": {
+          "key": "Escape",
+          "code": "Escape",
+          "key_code": 229,
+          "is": [
+            "typing"
+          ]
+        }
+      },
+      {
+        "at_ms": 3,
+        "press": {
+          "key": "Process",
+          "code": "Escape"
+        }
+      },
+      {
+        "at_ms": 4,
+        "press": {
+          "key": "Escape",
+          "code": "Escape",
+          "key_code": 27,
+          "is": [
+            "typing"
+          ]
+        }
+      },
+      {
+        "at_ms": 5,
+        "press": {
+          "key": "F13",
+          "code": "F13"
+        }
+      },
+      {
+        "at_ms": 6,
+        "press": {
+          "key": "a",
+          "code": "KeyA",
+          "is": [
+            "composing"
+          ]
+        }
+      },
+      {
+        "at_ms": 7,
+        "press": {
+          "key": "F14",
+          "code": "F14"
+        }
+      }
+    ]
+  },
+  "expect": {
+    "ok": [
+      {
+        "act": "leave"
+      },
+      "passed",
+      "passed",
+      "passed",
+      {
+        "act": "leave"
+      },
+      "begun",
+      "passed",
+      {
+        "act": "one"
+      }
+    ]
+  }
+}

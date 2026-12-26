@@ -1,0 +1,43 @@
+{
+  "component": "shortcuts",
+  "case": "list/a-letter-and-its-place",
+  "input": {
+    "scopes": [
+      [
+        "page",
+        false
+      ],
+      [
+        "panel",
+        false
+      ],
+      [
+        "dialog",
+        true
+      ]
+    ],
+    "shortcuts": [
+      {
+        "does": "a",
+        "scope": "page",
+        "keys": [
+          "k"
+        ],
+        "character": "setting"
+      },
+      {
+        "does": "b",
+        "scope": "page",
+        "keys": [
+          "at:KeyK"
+        ],
+        "character": "setting"
+      }
+    ]
+  },
+  "expect": {
+    "error": "clash",
+    "at": 1,
+    "with": 0
+  }
+}

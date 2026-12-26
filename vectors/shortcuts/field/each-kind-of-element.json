@@ -1,0 +1,78 @@
+{
+  "component": "shortcuts",
+  "case": "field/each-kind-of-element",
+  "input": {
+    "elements": [
+      [
+        "input",
+        "text",
+        false
+      ],
+      [
+        "INPUT",
+        "Search",
+        false
+      ],
+      [
+        "input",
+        "date",
+        false
+      ],
+      [
+        "input",
+        "checkbox",
+        false
+      ],
+      [
+        "input",
+        "SUBMIT",
+        false
+      ],
+      [
+        "input",
+        "range",
+        false
+      ],
+      [
+        "textarea",
+        "textarea",
+        false
+      ],
+      [
+        "select",
+        "select-one",
+        false
+      ],
+      [
+        "button",
+        "button",
+        false
+      ],
+      [
+        "div",
+        "",
+        false
+      ],
+      [
+        "div",
+        "",
+        true
+      ]
+    ]
+  },
+  "expect": {
+    "ok": [
+      true,
+      true,
+      true,
+      false,
+      false,
+      false,
+      true,
+      true,
+      false,
+      false,
+      true
+    ]
+  }
+}

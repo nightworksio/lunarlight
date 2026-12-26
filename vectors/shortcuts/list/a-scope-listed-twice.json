@@ -1,0 +1,20 @@
+{
+  "component": "shortcuts",
+  "case": "list/a-scope-listed-twice",
+  "input": {
+    "scopes": [
+      [
+        "page",
+        false
+      ],
+      [
+        "page",
+        true
+      ]
+    ],
+    "shortcuts": []
+  },
+  "expect": {
+    "error": "scope"
+  }
+}

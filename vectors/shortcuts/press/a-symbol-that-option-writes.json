@@ -1,0 +1,76 @@
+{
+  "component": "shortcuts",
+  "case": "press/a-symbol-that-option-writes",
+  "input": {
+    "scopes": [
+      [
+        "page",
+        false
+      ],
+      [
+        "panel",
+        false
+      ],
+      [
+        "dialog",
+        true
+      ]
+    ],
+    "shortcuts": [
+      {
+        "does": "at",
+        "scope": "page",
+        "keys": [
+          "@"
+        ],
+        "character": "setting"
+      }
+    ],
+    "platform": "apple",
+    "pause_ms": 1000,
+    "steps": [
+      {
+        "at_ms": 0,
+        "press": {
+          "key": "@",
+          "code": "KeyL",
+          "held": [
+            "Alt"
+          ]
+        }
+      },
+      {
+        "at_ms": 1,
+        "press": {
+          "key": "@",
+          "code": "Digit2",
+          "held": [
+            "Shift"
+          ]
+        }
+      },
+      {
+        "at_ms": 2,
+        "press": {
+          "key": "@",
+          "code": "KeyL",
+          "held": [
+            "Alt",
+            "Meta"
+          ]
+        }
+      }
+    ]
+  },
+  "expect": {
+    "ok": [
+      {
+        "act": "at"
+      },
+      {
+        "act": "at"
+      },
+      "passed"
+    ]
+  }
+}

@@ -1,0 +1,34 @@
+{
+  "component": "shortcuts",
+  "case": "list/the-system-s-though-it-is-said",
+  "input": {
+    "scopes": [
+      [
+        "page",
+        false
+      ],
+      [
+        "panel",
+        false
+      ],
+      [
+        "dialog",
+        true
+      ]
+    ],
+    "shortcuts": [
+      {
+        "does": "a",
+        "scope": "page",
+        "keys": [
+          "Primary+w"
+        ],
+        "takes_over": true
+      }
+    ]
+  },
+  "expect": {
+    "error": "system",
+    "at": 0
+  }
+}

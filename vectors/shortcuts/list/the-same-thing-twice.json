@@ -1,0 +1,48 @@
+{
+  "component": "shortcuts",
+  "case": "list/the-same-thing-twice",
+  "input": {
+    "scopes": [
+      [
+        "page",
+        false
+      ],
+      [
+        "panel",
+        false
+      ],
+      [
+        "dialog",
+        true
+      ]
+    ],
+    "shortcuts": [
+      {
+        "does": "a",
+        "scope": "page",
+        "keys": [
+          "Delete"
+        ]
+      },
+      {
+        "does": "b",
+        "scope": "page",
+        "keys": [
+          "F13"
+        ]
+      },
+      {
+        "does": "a",
+        "scope": "page",
+        "keys": [
+          "F14"
+        ]
+      }
+    ]
+  },
+  "expect": {
+    "error": "twice",
+    "at": 2,
+    "with": 0
+  }
+}

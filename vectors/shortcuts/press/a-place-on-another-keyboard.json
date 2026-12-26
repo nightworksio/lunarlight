@@ -1,0 +1,66 @@
+{
+  "component": "shortcuts",
+  "case": "press/a-place-on-another-keyboard",
+  "input": {
+    "scopes": [
+      [
+        "page",
+        false
+      ],
+      [
+        "panel",
+        false
+      ],
+      [
+        "dialog",
+        true
+      ]
+    ],
+    "shortcuts": [
+      {
+        "does": "up",
+        "scope": "page",
+        "keys": [
+          "at:KeyW"
+        ],
+        "character": "setting"
+      }
+    ],
+    "platform": "other",
+    "pause_ms": 1000,
+    "steps": [
+      {
+        "at_ms": 0,
+        "press": {
+          "key": "z",
+          "code": "KeyW"
+        }
+      },
+      {
+        "at_ms": 1,
+        "press": {
+          "key": "w",
+          "code": "KeyZ"
+        }
+      },
+      {
+        "at_ms": 2,
+        "press": {
+          "key": "ц",
+          "code": "KeyW"
+        }
+      }
+    ]
+  },
+  "expect": {
+    "ok": [
+      {
+        "act": "up"
+      },
+      "passed",
+      {
+        "act": "up"
+      }
+    ]
+  }
+}

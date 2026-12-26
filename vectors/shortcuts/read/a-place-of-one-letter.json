@@ -1,0 +1,10 @@
+{
+  "component": "shortcuts",
+  "case": "read/a-place-of-one-letter",
+  "input": {
+    "keys": "at:K"
+  },
+  "expect": {
+    "error": "key"
+  }
+}

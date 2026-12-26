@@ -1,0 +1,33 @@
+{
+  "component": "shortcuts",
+  "case": "list/a-character-after-a-modifier",
+  "input": {
+    "scopes": [
+      [
+        "page",
+        false
+      ],
+      [
+        "panel",
+        false
+      ],
+      [
+        "dialog",
+        true
+      ]
+    ],
+    "shortcuts": [
+      {
+        "does": "a",
+        "scope": "page",
+        "keys": [
+          "Primary+k s"
+        ],
+        "takes_over": true
+      }
+    ]
+  },
+  "expect": {
+    "ok": 1
+  }
+}

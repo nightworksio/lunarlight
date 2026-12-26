@@ -1,0 +1,10 @@
+{
+  "component": "shortcuts",
+  "case": "read/shift-beside-a-digit",
+  "input": {
+    "keys": "Shift+1"
+  },
+  "expect": {
+    "error": "shifted"
+  }
+}

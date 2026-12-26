@@ -1,0 +1,10 @@
+{
+  "component": "shortcuts",
+  "case": "read/a-letter-that-is-two-in-lower-case",
+  "input": {
+    "keys": "Shift+İ"
+  },
+  "expect": {
+    "ok": "Shift+i"
+  }
+}

@@ -1,0 +1,41 @@
+{
+  "component": "shortcuts",
+  "case": "list/two-sequences-with-one-start",
+  "input": {
+    "scopes": [
+      [
+        "page",
+        false
+      ],
+      [
+        "panel",
+        false
+      ],
+      [
+        "dialog",
+        true
+      ]
+    ],
+    "shortcuts": [
+      {
+        "does": "a",
+        "scope": "page",
+        "keys": [
+          "g i"
+        ],
+        "character": "setting"
+      },
+      {
+        "does": "b",
+        "scope": "page",
+        "keys": [
+          "g h"
+        ],
+        "character": "setting"
+      }
+    ]
+  },
+  "expect": {
+    "ok": 2
+  }
+}

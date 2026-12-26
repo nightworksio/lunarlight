@@ -1,0 +1,10 @@
+{
+  "component": "shortcuts",
+  "case": "read/nothing",
+  "input": {
+    "keys": ""
+  },
+  "expect": {
+    "error": "empty"
+  }
+}

@@ -1,0 +1,10 @@
+{
+  "component": "shortcuts",
+  "case": "read/the-space-bar",
+  "input": {
+    "keys": "Shift+Space"
+  },
+  "expect": {
+    "ok": "Shift+Space"
+  }
+}

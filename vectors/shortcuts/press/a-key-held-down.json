@@ -1,0 +1,105 @@
+{
+  "component": "shortcuts",
+  "case": "press/a-key-held-down",
+  "input": {
+    "scopes": [
+      [
+        "page",
+        false
+      ],
+      [
+        "panel",
+        false
+      ],
+      [
+        "dialog",
+        true
+      ]
+    ],
+    "shortcuts": [
+      {
+        "does": "once",
+        "scope": "page",
+        "keys": [
+          "F13"
+        ]
+      },
+      {
+        "does": "again",
+        "scope": "page",
+        "keys": [
+          "F14"
+        ],
+        "repeats": true
+      },
+      {
+        "does": "two",
+        "scope": "page",
+        "keys": [
+          "F15 F16"
+        ]
+      }
+    ],
+    "platform": "other",
+    "pause_ms": 1000,
+    "steps": [
+      {
+        "at_ms": 0,
+        "press": {
+          "key": "F13",
+          "code": "F13"
+        }
+      },
+      {
+        "at_ms": 1,
+        "press": {
+          "key": "F13",
+          "code": "F13",
+          "is": [
+            "repeated"
+          ]
+        }
+      },
+      {
+        "at_ms": 2,
+        "press": {
+          "key": "F14",
+          "code": "F14",
+          "is": [
+            "repeated"
+          ]
+        }
+      },
+      {
+        "at_ms": 3,
+        "press": {
+          "key": "F15",
+          "code": "F15",
+          "is": [
+            "repeated"
+          ]
+        }
+      },
+      {
+        "at_ms": 4,
+        "press": {
+          "key": "F16",
+          "code": "F16"
+        }
+      }
+    ]
+  },
+  "expect": {
+    "ok": [
+      {
+        "act": "once"
+      },
+      "kept",
+      {
+        "act": "again"
+      },
+      "kept",
+      "passed"
+    ]
+  }
+}

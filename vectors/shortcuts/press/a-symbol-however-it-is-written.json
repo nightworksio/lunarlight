@@ -1,0 +1,110 @@
+{
+  "component": "shortcuts",
+  "case": "press/a-symbol-however-it-is-written",
+  "input": {
+    "scopes": [
+      [
+        "page",
+        false
+      ],
+      [
+        "panel",
+        false
+      ],
+      [
+        "dialog",
+        true
+      ]
+    ],
+    "shortcuts": [
+      {
+        "does": "help",
+        "scope": "page",
+        "keys": [
+          "?"
+        ],
+        "character": "setting"
+      },
+      {
+        "does": "at",
+        "scope": "page",
+        "keys": [
+          "@"
+        ],
+        "character": "setting"
+      }
+    ],
+    "platform": "other",
+    "pause_ms": 1000,
+    "steps": [
+      {
+        "at_ms": 0,
+        "press": {
+          "key": "?",
+          "code": "Slash",
+          "held": [
+            "Shift"
+          ]
+        }
+      },
+      {
+        "at_ms": 1,
+        "press": {
+          "key": "?",
+          "code": "KeyM"
+        }
+      },
+      {
+        "at_ms": 2,
+        "press": {
+          "key": "?",
+          "code": "Slash",
+          "held": [
+            "Control",
+            "Shift"
+          ]
+        }
+      },
+      {
+        "at_ms": 3,
+        "press": {
+          "key": "@",
+          "code": "KeyQ",
+          "held": [
+            "Control",
+            "Alt"
+          ],
+          "is": [
+            "alt_graph"
+          ]
+        }
+      },
+      {
+        "at_ms": 4,
+        "press": {
+          "key": "@",
+          "code": "KeyQ",
+          "held": [
+            "Control",
+            "Alt"
+          ]
+        }
+      }
+    ]
+  },
+  "expect": {
+    "ok": [
+      {
+        "act": "help"
+      },
+      {
+        "act": "help"
+      },
+      "passed",
+      {
+        "act": "at"
+      },
+      "passed"
+    ]
+  }
+}

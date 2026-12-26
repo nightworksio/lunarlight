@@ -1,0 +1,10 @@
+{
+  "component": "shortcuts",
+  "case": "read/a-modifier-alone",
+  "input": {
+    "keys": "Shift"
+  },
+  "expect": {
+    "error": "key"
+  }
+}

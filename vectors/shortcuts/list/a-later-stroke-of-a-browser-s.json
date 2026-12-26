@@ -1,0 +1,33 @@
+{
+  "component": "shortcuts",
+  "case": "list/a-later-stroke-of-a-browser-s",
+  "input": {
+    "scopes": [
+      [
+        "page",
+        false
+      ],
+      [
+        "panel",
+        false
+      ],
+      [
+        "dialog",
+        true
+      ]
+    ],
+    "shortcuts": [
+      {
+        "does": "a",
+        "scope": "page",
+        "keys": [
+          "F13 F5"
+        ]
+      }
+    ]
+  },
+  "expect": {
+    "error": "browser",
+    "at": 0
+  }
+}

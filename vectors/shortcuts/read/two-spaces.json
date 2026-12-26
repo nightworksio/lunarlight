@@ -1,0 +1,10 @@
+{
+  "component": "shortcuts",
+  "case": "read/two-spaces",
+  "input": {
+    "keys": "a  b"
+  },
+  "expect": {
+    "error": "key"
+  }
+}

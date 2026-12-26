@@ -1,0 +1,106 @@
+{
+  "component": "shortcuts",
+  "case": "press/a-place-that-option-writes-at",
+  "input": {
+    "scopes": [
+      [
+        "page",
+        false
+      ],
+      [
+        "panel",
+        false
+      ],
+      [
+        "dialog",
+        true
+      ]
+    ],
+    "shortcuts": [
+      {
+        "does": "open",
+        "scope": "page",
+        "keys": [
+          "Alt+at:KeyE"
+        ],
+        "takes_over": true
+      },
+      {
+        "does": "at",
+        "scope": "page",
+        "keys": [
+          "@"
+        ],
+        "character": "setting"
+      }
+    ],
+    "platform": "apple",
+    "pause_ms": 1000,
+    "steps": [
+      {
+        "at_ms": 0,
+        "press": {
+          "key": "€",
+          "code": "KeyE",
+          "held": [
+            "Alt"
+          ],
+          "is": [
+            "alt_graph"
+          ]
+        }
+      },
+      {
+        "at_ms": 1,
+        "press": {
+          "key": "€",
+          "code": "KeyE",
+          "held": [
+            "Alt"
+          ]
+        }
+      },
+      {
+        "at_ms": 2,
+        "press": {
+          "key": "@",
+          "code": "KeyL",
+          "held": [
+            "Alt"
+          ],
+          "is": [
+            "alt_graph"
+          ]
+        }
+      },
+      {
+        "at_ms": 3,
+        "press": {
+          "key": "@",
+          "code": "KeyL",
+          "held": [
+            "Control",
+            "Alt"
+          ],
+          "is": [
+            "alt_graph"
+          ]
+        }
+      }
+    ]
+  },
+  "expect": {
+    "ok": [
+      {
+        "act": "open"
+      },
+      {
+        "act": "open"
+      },
+      {
+        "act": "at"
+      },
+      "passed"
+    ]
+  }
+}

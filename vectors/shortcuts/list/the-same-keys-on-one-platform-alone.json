@@ -1,0 +1,43 @@
+{
+  "component": "shortcuts",
+  "case": "list/the-same-keys-on-one-platform-alone",
+  "input": {
+    "scopes": [
+      [
+        "page",
+        false
+      ],
+      [
+        "panel",
+        false
+      ],
+      [
+        "dialog",
+        true
+      ]
+    ],
+    "shortcuts": [
+      {
+        "does": "a",
+        "scope": "page",
+        "keys": [
+          "Primary+k"
+        ],
+        "takes_over": true
+      },
+      {
+        "does": "b",
+        "scope": "page",
+        "keys": [
+          "Control+k"
+        ],
+        "takes_over": true
+      }
+    ]
+  },
+  "expect": {
+    "error": "clash",
+    "at": 1,
+    "with": 0
+  }
+}

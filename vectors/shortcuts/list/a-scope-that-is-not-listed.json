@@ -1,0 +1,33 @@
+{
+  "component": "shortcuts",
+  "case": "list/a-scope-that-is-not-listed",
+  "input": {
+    "scopes": [
+      [
+        "page",
+        false
+      ],
+      [
+        "panel",
+        false
+      ],
+      [
+        "dialog",
+        true
+      ]
+    ],
+    "shortcuts": [
+      {
+        "does": "a",
+        "scope": "nowhere",
+        "keys": [
+          "Delete"
+        ]
+      }
+    ]
+  },
+  "expect": {
+    "error": "scope",
+    "at": 0
+  }
+}

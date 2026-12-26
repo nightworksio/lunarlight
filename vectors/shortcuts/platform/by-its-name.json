@@ -1,0 +1,32 @@
+{
+  "component": "shortcuts",
+  "case": "platform/by-its-name",
+  "input": {
+    "names": [
+      "MacIntel",
+      "macOS",
+      "iPhone",
+      "iPad",
+      "iOS",
+      "Win32",
+      "Windows",
+      "Linux x86_64",
+      "Android",
+      ""
+    ]
+  },
+  "expect": {
+    "ok": {
+      "MacIntel": "apple",
+      "macOS": "apple",
+      "iPhone": "apple",
+      "iPad": "apple",
+      "iOS": "apple",
+      "Win32": "other",
+      "Windows": "other",
+      "Linux x86_64": "other",
+      "Android": "other",
+      "": "other"
+    }
+  }
+}

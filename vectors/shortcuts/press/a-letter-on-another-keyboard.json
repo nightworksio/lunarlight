@@ -1,0 +1,76 @@
+{
+  "component": "shortcuts",
+  "case": "press/a-letter-on-another-keyboard",
+  "input": {
+    "scopes": [
+      [
+        "page",
+        false
+      ],
+      [
+        "panel",
+        false
+      ],
+      [
+        "dialog",
+        true
+      ]
+    ],
+    "shortcuts": [
+      {
+        "does": "save",
+        "scope": "page",
+        "keys": [
+          "Primary+s",
+          "Primary+at:KeyS"
+        ],
+        "takes_over": true
+      }
+    ],
+    "platform": "other",
+    "pause_ms": 1000,
+    "steps": [
+      {
+        "at_ms": 0,
+        "press": {
+          "key": "ы",
+          "code": "KeyS",
+          "held": [
+            "Control"
+          ]
+        }
+      },
+      {
+        "at_ms": 1,
+        "press": {
+          "key": "s",
+          "code": "KeyR",
+          "held": [
+            "Control"
+          ]
+        }
+      },
+      {
+        "at_ms": 2,
+        "press": {
+          "key": "r",
+          "code": "KeyR",
+          "held": [
+            "Control"
+          ]
+        }
+      }
+    ]
+  },
+  "expect": {
+    "ok": [
+      {
+        "act": "save"
+      },
+      {
+        "act": "save"
+      },
+      "passed"
+    ]
+  }
+}

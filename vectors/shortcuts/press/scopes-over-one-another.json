@@ -1,0 +1,144 @@
+{
+  "component": "shortcuts",
+  "case": "press/scopes-over-one-another",
+  "input": {
+    "scopes": [
+      [
+        "page",
+        false
+      ],
+      [
+        "panel",
+        false
+      ],
+      [
+        "dialog",
+        true
+      ]
+    ],
+    "shortcuts": [
+      {
+        "does": "page",
+        "scope": "page",
+        "keys": [
+          "F13"
+        ]
+      },
+      {
+        "does": "below",
+        "scope": "page",
+        "keys": [
+          "F14"
+        ]
+      },
+      {
+        "does": "panel",
+        "scope": "panel",
+        "keys": [
+          "F13"
+        ]
+      },
+      {
+        "does": "dialog",
+        "scope": "dialog",
+        "keys": [
+          "F15"
+        ]
+      }
+    ],
+    "platform": "other",
+    "pause_ms": 1000,
+    "steps": [
+      {
+        "at_ms": 0,
+        "press": {
+          "key": "F13",
+          "code": "F13"
+        }
+      },
+      {
+        "open": "panel"
+      },
+      {
+        "open": "panel"
+      },
+      {
+        "at_ms": 1,
+        "press": {
+          "key": "F13",
+          "code": "F13"
+        }
+      },
+      {
+        "at_ms": 2,
+        "press": {
+          "key": "F14",
+          "code": "F14"
+        }
+      },
+      {
+        "open": "dialog"
+      },
+      {
+        "at_ms": 3,
+        "press": {
+          "key": "F14",
+          "code": "F14"
+        }
+      },
+      {
+        "at_ms": 4,
+        "press": {
+          "key": "F15",
+          "code": "F15"
+        }
+      },
+      {
+        "close": "dialog"
+      },
+      {
+        "close": "dialog"
+      },
+      {
+        "at_ms": 5,
+        "press": {
+          "key": "F13",
+          "code": "F13"
+        }
+      },
+      {
+        "close": "page"
+      },
+      {
+        "open": "nowhere"
+      }
+    ]
+  },
+  "expect": {
+    "ok": [
+      {
+        "act": "page"
+      },
+      true,
+      false,
+      {
+        "act": "panel"
+      },
+      {
+        "act": "below"
+      },
+      true,
+      "passed",
+      {
+        "act": "dialog"
+      },
+      true,
+      false,
+      {
+        "act": "panel"
+      },
+      false,
+      false
+    ]
+  }
+}

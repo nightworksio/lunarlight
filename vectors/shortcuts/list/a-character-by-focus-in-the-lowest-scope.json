@@ -1,0 +1,34 @@
+{
+  "component": "shortcuts",
+  "case": "list/a-character-by-focus-in-the-lowest-scope",
+  "input": {
+    "scopes": [
+      [
+        "page",
+        false
+      ],
+      [
+        "panel",
+        false
+      ],
+      [
+        "dialog",
+        true
+      ]
+    ],
+    "shortcuts": [
+      {
+        "does": "a",
+        "scope": "page",
+        "keys": [
+          "k"
+        ],
+        "character": "focus"
+      }
+    ]
+  },
+  "expect": {
+    "error": "character",
+    "at": 0
+  }
+}

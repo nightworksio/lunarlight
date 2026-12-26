@@ -1,0 +1,42 @@
+{
+  "component": "shortcuts",
+  "case": "keeper/the-system",
+  "input": {
+    "strokes": [
+      "Tab",
+      "Shift+Tab",
+      "Primary+Space",
+      "Control+Escape",
+      "Meta+k",
+      "Alt+F4"
+    ]
+  },
+  "expect": {
+    "ok": {
+      "Tab": {
+        "apple": "system",
+        "other": "system"
+      },
+      "Shift+Tab": {
+        "apple": "system",
+        "other": "system"
+      },
+      "Primary+Space": {
+        "apple": "system",
+        "other": "system"
+      },
+      "Control+Escape": {
+        "apple": "system",
+        "other": "system"
+      },
+      "Meta+k": {
+        "apple": "browser",
+        "other": "system"
+      },
+      "Alt+F4": {
+        "apple": "browser",
+        "other": "system"
+      }
+    }
+  }
+}

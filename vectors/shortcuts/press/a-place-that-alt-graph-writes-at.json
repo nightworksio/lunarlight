@@ -1,0 +1,96 @@
+{
+  "component": "shortcuts",
+  "case": "press/a-place-that-alt-graph-writes-at",
+  "input": {
+    "scopes": [
+      [
+        "page",
+        false
+      ],
+      [
+        "panel",
+        false
+      ],
+      [
+        "dialog",
+        true
+      ]
+    ],
+    "shortcuts": [
+      {
+        "does": "up",
+        "scope": "page",
+        "keys": [
+          "at:KeyE"
+        ],
+        "character": "setting"
+      },
+      {
+        "does": "open",
+        "scope": "page",
+        "keys": [
+          "Primary+Alt+at:KeyE"
+        ],
+        "takes_over": true
+      }
+    ],
+    "platform": "other",
+    "pause_ms": 1000,
+    "steps": [
+      {
+        "at_ms": 0,
+        "press": {
+          "key": "€",
+          "code": "KeyE",
+          "is": [
+            "alt_graph"
+          ]
+        }
+      },
+      {
+        "at_ms": 1,
+        "press": {
+          "key": "€",
+          "code": "KeyE",
+          "held": [
+            "Control",
+            "Alt"
+          ],
+          "is": [
+            "alt_graph"
+          ]
+        }
+      },
+      {
+        "at_ms": 2,
+        "press": {
+          "key": "€",
+          "code": "KeyE",
+          "held": [
+            "Control",
+            "Alt"
+          ]
+        }
+      },
+      {
+        "at_ms": 3,
+        "press": {
+          "key": "€",
+          "code": "KeyE"
+        }
+      }
+    ]
+  },
+  "expect": {
+    "ok": [
+      "passed",
+      "passed",
+      {
+        "act": "open"
+      },
+      {
+        "act": "up"
+      }
+    ]
+  }
+}

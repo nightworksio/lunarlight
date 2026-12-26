@@ -1,0 +1,43 @@
+{
+  "component": "shortcuts",
+  "case": "list/a-sign-and-its-place-on-the-number-pad",
+  "input": {
+    "scopes": [
+      [
+        "page",
+        false
+      ],
+      [
+        "panel",
+        false
+      ],
+      [
+        "dialog",
+        true
+      ]
+    ],
+    "shortcuts": [
+      {
+        "does": "a",
+        "scope": "page",
+        "keys": [
+          "*"
+        ],
+        "character": "setting"
+      },
+      {
+        "does": "b",
+        "scope": "page",
+        "keys": [
+          "at:NumpadMultiply"
+        ],
+        "character": "setting"
+      }
+    ]
+  },
+  "expect": {
+    "error": "clash",
+    "at": 1,
+    "with": 0
+  }
+}

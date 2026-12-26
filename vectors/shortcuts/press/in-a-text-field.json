@@ -1,0 +1,217 @@
+{
+  "component": "shortcuts",
+  "case": "press/in-a-text-field",
+  "input": {
+    "scopes": [
+      [
+        "page",
+        false
+      ],
+      [
+        "panel",
+        false
+      ],
+      [
+        "dialog",
+        true
+      ]
+    ],
+    "shortcuts": [
+      {
+        "does": "next",
+        "scope": "page",
+        "keys": [
+          "j"
+        ],
+        "character": "setting"
+      },
+      {
+        "does": "save",
+        "scope": "page",
+        "keys": [
+          "Primary+s"
+        ],
+        "takes_over": true
+      },
+      {
+        "does": "bold",
+        "scope": "page",
+        "keys": [
+          "Primary+k b"
+        ],
+        "takes_over": true
+      },
+      {
+        "does": "undo",
+        "scope": "page",
+        "keys": [
+          "Primary+z"
+        ],
+        "takes_over": true,
+        "typing": "never"
+      },
+      {
+        "does": "leave",
+        "scope": "page",
+        "keys": [
+          "Escape"
+        ],
+        "typing": "always"
+      },
+      {
+        "does": "other",
+        "scope": "page",
+        "keys": [
+          "F13"
+        ]
+      },
+      {
+        "does": "menu",
+        "scope": "page",
+        "keys": [
+          "Alt+at:KeyM"
+        ],
+        "takes_over": true
+      }
+    ],
+    "platform": "other",
+    "pause_ms": 1000,
+    "steps": [
+      {
+        "at_ms": 0,
+        "press": {
+          "key": "j",
+          "code": "KeyJ",
+          "is": [
+            "typing"
+          ]
+        }
+      },
+      {
+        "at_ms": 1,
+        "press": {
+          "key": "j",
+          "code": "KeyJ"
+        }
+      },
+      {
+        "at_ms": 2,
+        "press": {
+          "key": "s",
+          "code": "KeyS",
+          "held": [
+            "Control"
+          ],
+          "is": [
+            "typing"
+          ]
+        }
+      },
+      {
+        "at_ms": 3,
+        "press": {
+          "key": "k",
+          "code": "KeyK",
+          "held": [
+            "Control"
+          ],
+          "is": [
+            "typing"
+          ]
+        }
+      },
+      {
+        "at_ms": 4,
+        "press": {
+          "key": "b",
+          "code": "KeyB",
+          "is": [
+            "typing"
+          ]
+        }
+      },
+      {
+        "at_ms": 5,
+        "press": {
+          "key": "z",
+          "code": "KeyZ",
+          "held": [
+            "Control"
+          ],
+          "is": [
+            "typing"
+          ]
+        }
+      },
+      {
+        "at_ms": 6,
+        "press": {
+          "key": "z",
+          "code": "KeyZ",
+          "held": [
+            "Control"
+          ]
+        }
+      },
+      {
+        "at_ms": 7,
+        "press": {
+          "key": "Escape",
+          "code": "Escape",
+          "is": [
+            "typing"
+          ]
+        }
+      },
+      {
+        "at_ms": 8,
+        "press": {
+          "key": "F13",
+          "code": "F13",
+          "is": [
+            "typing"
+          ]
+        }
+      },
+      {
+        "at_ms": 9,
+        "press": {
+          "key": "m",
+          "code": "KeyM",
+          "held": [
+            "Alt"
+          ],
+          "is": [
+            "typing"
+          ]
+        }
+      }
+    ]
+  },
+  "expect": {
+    "ok": [
+      "passed",
+      {
+        "act": "next"
+      },
+      {
+        "act": "save"
+      },
+      "begun",
+      {
+        "act": "bold"
+      },
+      "passed",
+      {
+        "act": "undo"
+      },
+      {
+        "act": "leave"
+      },
+      "passed",
+      {
+        "act": "menu"
+      }
+    ]
+  }
+}

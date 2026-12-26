@@ -1,0 +1,70 @@
+{
+  "component": "shortcuts",
+  "case": "press/the-platform-s-own-modifier-on-apple",
+  "input": {
+    "scopes": [
+      [
+        "page",
+        false
+      ],
+      [
+        "panel",
+        false
+      ],
+      [
+        "dialog",
+        true
+      ]
+    ],
+    "shortcuts": [
+      {
+        "does": "save",
+        "scope": "page",
+        "keys": [
+          "Primary+s"
+        ],
+        "takes_over": true
+      }
+    ],
+    "platform": "apple",
+    "pause_ms": 1000,
+    "steps": [
+      {
+        "at_ms": 0,
+        "press": {
+          "key": "s",
+          "code": "KeyS",
+          "held": [
+            "Meta"
+          ]
+        }
+      },
+      {
+        "at_ms": 1,
+        "press": {
+          "key": "s",
+          "code": "KeyS",
+          "held": [
+            "Control"
+          ]
+        }
+      },
+      {
+        "at_ms": 2,
+        "press": {
+          "key": "s",
+          "code": "KeyS"
+        }
+      }
+    ]
+  },
+  "expect": {
+    "ok": [
+      {
+        "act": "save"
+      },
+      "passed",
+      "passed"
+    ]
+  }
+}

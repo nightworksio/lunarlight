@@ -1,0 +1,10 @@
+{
+  "component": "shortcuts",
+  "case": "read/a-letter-with-modifiers",
+  "input": {
+    "keys": "Shift+Primary+S"
+  },
+  "expect": {
+    "ok": "Primary+Shift+s"
+  }
+}

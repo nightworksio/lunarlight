@@ -1,0 +1,10 @@
+{
+  "component": "shortcuts",
+  "case": "read/a-place",
+  "input": {
+    "keys": "Alt+at:KeyB"
+  },
+  "expect": {
+    "ok": "Alt+at:KeyB"
+  }
+}

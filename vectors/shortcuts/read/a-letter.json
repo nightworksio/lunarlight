@@ -1,0 +1,10 @@
+{
+  "component": "shortcuts",
+  "case": "read/a-letter",
+  "input": {
+    "keys": "S"
+  },
+  "expect": {
+    "ok": "s"
+  }
+}

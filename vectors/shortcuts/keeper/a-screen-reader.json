@@ -1,0 +1,27 @@
+{
+  "component": "shortcuts",
+  "case": "keeper/a-screen-reader",
+  "input": {
+    "strokes": [
+      "Insert",
+      "Shift+Insert",
+      "Control+Alt+k"
+    ]
+  },
+  "expect": {
+    "ok": {
+      "Insert": {
+        "apple": "assistive",
+        "other": "assistive"
+      },
+      "Shift+Insert": {
+        "apple": "assistive",
+        "other": "assistive"
+      },
+      "Control+Alt+k": {
+        "apple": "assistive",
+        "other": "browser"
+      }
+    }
+  }
+}
