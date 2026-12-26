@@ -1,5 +1,7 @@
 //! A path of a file system.
 
+use lunarlight_unicode::is_alphanumeric;
+
 /// The marks a segment of a path takes beside letters and digits.
 ///
 /// The list is short on purpose. White space is left out, so that a
@@ -53,7 +55,7 @@ pub(crate) fn is_path(text: &str) -> bool {
 
 /// Whether `character` is one a segment is written with.
 fn is_named(character: char) -> bool {
-    character.is_alphanumeric() || PATH_MARKS.contains(character)
+    is_alphanumeric(character) || PATH_MARKS.contains(character)
 }
 
 /// Whether `rest` is segments with one slash between each two, a
