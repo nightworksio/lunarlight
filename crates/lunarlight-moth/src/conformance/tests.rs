@@ -36,6 +36,31 @@ fn a_host_that_names_no_client_is_told_apart_and_its_requests_go_unlimited() {
 }
 
 #[test]
+fn a_missing_note_is_refused_in_the_application_s_words_and_no_other_refusal_is() {
+    let host = hosted();
+    assert_eq!(got(&host, "/noted?note=milk"), (200, "milk".to_owned()));
+    let missing = got(&host, "/noted");
+    assert_eq!(missing, (400, "a note is missing".to_owned()));
+    let (status, repeated) = got(&host, "/noted?note=a&note=b");
+    assert_eq!(status, 400);
+    assert!(repeated.contains(r#""kind":"repeated""#), "{repeated}");
+}
+
+#[test]
+fn a_path_no_route_matches_is_answered_under_elsewhere_alone() {
+    let host = hosted();
+    assert_eq!(
+        got(&host, "/elsewhere/a/b"),
+        (200, "GET a/b of 0 bytes".to_owned())
+    );
+    for path in ["/elsewhere", "/nowhere"] {
+        let (status, missing) = got(&host, path);
+        assert_eq!(status, 404, "{path}");
+        assert!(missing.contains(r#""kind":"not_found""#), "{missing}");
+    }
+}
+
+#[test]
 fn the_limit_holds_its_own_route_alone() {
     let host = hosted();
     for _ in 0..=BURST {
