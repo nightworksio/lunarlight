@@ -9,6 +9,7 @@ use Lunarlight\Shown\Shown;
 use Lunarlight\Tests\Support\Tables;
 use PHPUnit\Framework\TestCase;
 use ReflectionClass;
+use ValueError;
 
 /**
  * `Shown` of `Lunarlight\Shown\`, for what the vectors do not ask: every character, text that is
@@ -54,6 +55,26 @@ final class ShownClassesTest extends TestCase
     {
         self::assertSame("a\u{FFFD}\\u{1b}\u{FFFD}", Shown::value("a\xFF\u{1b}\xE1\x80"));
         self::assertSame("\u{FFFD}\n\\t\u{FFFD}", Shown::lines("\xF0\x90\x80\r\n\t\xC0"));
+    }
+
+    public function testAByteThatIsNoTextIsShownAsItself(): void
+    {
+        self::assertSame('caf\xe9\n', Shown::bytes("caf\xE9\n"));
+        self::assertSame('a\xff…', Shown::within("a\xFF\xFF", 8));
+        self::assertSame(['a\xff', 'b'], Shown::wrapped("a\xFF\nb", 9));
+        self::assertSame(2, Shown::columns("a\xFF"));
+    }
+
+    public function testAWidthBelowZeroIsRefused(): void
+    {
+        foreach ([Shown::within(...), Shown::wrapped(...)] as $held) {
+            try {
+                $held('a', -1);
+                self::fail('a width below zero was taken');
+            } catch (ValueError $refused) {
+                self::assertSame('a width is a count from 0, not -1', $refused->getMessage());
+            }
+        }
     }
 
     public function testALongTextIsReadWhole(): void

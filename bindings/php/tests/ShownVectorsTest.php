@@ -4,14 +4,15 @@ declare(strict_types=1);
 
 namespace Lunarlight\Native\Tests;
 
+use Closure;
 use Lunarlight\Shown\Shown;
 use Lunarlight\Tests\Support\Input;
 use Lunarlight\Tests\Support\VectorsTestCase;
 
 /**
  * Every vector under `vectors/shown/`, a list of texts and how each is written, as the crate's
- * `tests/vectors.rs` describes them: `shown` by {@see Shown::value()}, and `shown_lines` by
- * {@see Shown::lines()}.
+ * `tests/vectors.rs` describes them: under the name of what is asked, the texts, or the columns
+ * they are held to and the texts.
  */
 final class ShownVectorsTest extends VectorsTestCase
 {
@@ -19,11 +20,41 @@ final class ShownVectorsTest extends VectorsTestCase
 
     protected function answer(Input $input): array
     {
-        $asked = $input->has('shown') ? 'shown' : 'shown_lines';
-        $shown = $asked === 'shown' ? Shown::value(...) : Shown::lines(...);
+        foreach (['within', 'wrapped'] as $asked) {
+            if ($input->has($asked)) {
+                $held = $input->object($asked);
+                $columns = $held->number('columns');
+
+                return self::answers($held->texts('texts'), match ($asked) {
+                    'within' => static fn(string $text): string => Shown::within($text, $columns),
+                    'wrapped' => static fn(string $text): array => Shown::wrapped($text, $columns),
+                });
+            }
+        }
+
+        return match (true) {
+            $input->has('shown_lines') => self::answers($input->texts('shown_lines'), Shown::lines(...)),
+            $input->has('shown_bytes') => self::answers(
+                $input->texts('shown_bytes'),
+                static fn(string $hex): string => Shown::bytes((string) hex2bin($hex)),
+            ),
+            $input->has('columns') => self::answers($input->texts('columns'), Shown::columns(...)),
+            default => self::answers($input->texts('shown'), Shown::value(...)),
+        };
+    }
+
+    /**
+     * What `show` answers of each of `texts`, under the text.
+     *
+     * @param list<string> $texts
+     * @param Closure(string): mixed $show
+     * @return array{ok: array<string, mixed>}
+     */
+    private static function answers(array $texts, Closure $show): array
+    {
         $answers = [];
-        foreach ($input->texts($asked) as $text) {
-            $answers[$text] = $shown($text);
+        foreach ($texts as $text) {
+            $answers[$text] = $show($text);
         }
 
         return ['ok' => $answers];

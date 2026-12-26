@@ -15,6 +15,7 @@
     feature = "named",
     feature = "problem",
     feature = "secret",
+    feature = "shown",
     feature = "sse",
     feature = "units",
     feature = "yaml"
@@ -36,6 +37,7 @@ use crate::failure;
     feature = "problem",
     feature = "redact",
     feature = "secret",
+    feature = "shown",
     feature = "sse",
     feature = "yaml"
 ))]
@@ -59,6 +61,7 @@ pub(crate) fn whole(count: impl TryInto<i64>) -> i64 {
     feature = "named",
     feature = "problem",
     feature = "secret",
+    feature = "shown",
     feature = "sse",
     feature = "units",
     feature = "yaml"

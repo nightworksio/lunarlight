@@ -6,13 +6,18 @@
 //! sequence moves the cursor, and a right-to-left override shows it
 //! backwards. Every control character and every character that shows as
 //! nothing is written as its escape, as Rust's `char::escape_default`
-//! writes it. A piece of the text that is not UTF-8 is written as U+FFFD.
+//! writes it. A piece of a text that is not UTF-8 is written as U+FFFD,
+//! and `bytes`, `within` and `wrapped` write each of its bytes as `\xff`
+//! is.
 
 use ext_php_rs::binary_slice::BinarySlice;
 use ext_php_rs::builders::ModuleBuilder;
+use ext_php_rs::exception::PhpException;
 use ext_php_rs::flags::ClassFlags;
 use ext_php_rs::prelude::*;
-use lunarlight_shown::{ShownLines, is_format, is_invisible};
+use lunarlight_shown::{ShownBytes, ShownLines, is_format, is_invisible};
+
+use crate::number::{count, whole};
 
 /// The class of the component.
 pub(crate) fn register(module: ModuleBuilder) -> ModuleBuilder {
@@ -52,6 +57,44 @@ impl Shown {
     #[php(sensitive(text))]
     pub fn lines(text: BinarySlice<u8>) -> String {
         ShownLines(&String::from_utf8_lossy(text.into())).to_string()
+    }
+
+    /// Bytes that should be text and need not be, such as a file's name,
+    /// written as `value` writes a text, each byte that is no text as `\x`
+    /// and its two hexadecimal digits.
+    #[php(sensitive(bytes))]
+    pub fn bytes(bytes: BinarySlice<u8>) -> String {
+        ShownBytes(bytes.into()).to_string()
+    }
+
+    /// How many columns of a terminal `text` takes, on one line: two for an
+    /// ideograph or an emoji, none for a mark over another character, and
+    /// one for any other. A piece that is not UTF-8 is read as U+FFFD.
+    #[php(sensitive(text))]
+    pub fn columns(text: BinarySlice<u8>) -> i64 {
+        whole(lunarlight_shown::columns(&String::from_utf8_lossy(
+            text.into(),
+        )))
+    }
+
+    /// One value, written as `bytes` writes it and held to `columns` of a
+    /// terminal: as it is where it fits, and otherwise cut, with `…` after
+    /// what is kept, counted in `columns`.
+    #[php(sensitive(value))]
+    pub fn within(value: BinarySlice<u8>, columns: i64) -> Result<String, PhpException> {
+        let most = count(columns, "a width")?;
+        let value: &[u8] = value.into();
+        Ok(lunarlight_shown::shown_within(value, most))
+    }
+
+    /// Text of several lines as lines of at most `columns` of a terminal,
+    /// two at the least, each written as `bytes` writes a value and broken
+    /// at a space where one leaves it within them.
+    #[php(sensitive(text))]
+    pub fn wrapped(text: BinarySlice<u8>, columns: i64) -> Result<Vec<String>, PhpException> {
+        let width = count(columns, "a width")?;
+        let text: &[u8] = text.into();
+        Ok(lunarlight_shown::wrapped(text, width))
     }
 
     /// Whether `character`, one character in UTF-8, is a format character
