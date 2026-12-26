@@ -161,6 +161,31 @@ pub unsafe extern "C" fn lunarlight_redactor_taken(
     })
 }
 
+/// Each secret the rules find in the text at `text`, as a JSON list of
+/// `{ "rule", "offset", "line" }`, in the order they stand: the rule that
+/// found it, the byte it starts at and the line that is on, from 1, and
+/// nothing of the secret.
+///
+/// # Safety
+///
+/// Each pointer is null or valid for what it is, as of every function.
+#[unsafe(no_mangle)]
+pub unsafe extern "C" fn lunarlight_redactor_scan(
+    redactor: Option<&LunarlightRedactor>,
+    text: *const u8,
+    text_len: usize,
+    out: Option<&mut MaybeUninit<LunarlightBuffer>>,
+    failure: Option<&mut MaybeUninit<LunarlightFailure>>,
+) -> LunarlightStatus {
+    called(failure, || {
+        let out = place(out)?;
+        let redactor = held(redactor, "the redactor")?;
+        // SAFETY: the caller lends `text_len` bytes at `text`.
+        let text = unsafe { self::text(text, text_len) }?;
+        Ok(answered(out, redactor.0.scan(text)))
+    })
+}
+
 /// The JSON value at `value` without what the rules match, and the report:
 /// `{ "value", "report" }`.
 ///

@@ -1074,6 +1074,20 @@ enum LunarlightStatus lunarlight_redactor_taken(const struct LunarlightRedactor 
                                                 struct LunarlightBuffer *out,
                                                 struct LunarlightFailure *failure);
 
+// Each secret the rules find in the text at `text`, as a JSON list of
+// `{ "rule", "offset", "line" }`, in the order they stand: the rule that
+// found it, the byte it starts at and the line that is on, from 1, and
+// nothing of the secret.
+//
+// # Safety
+//
+// Each pointer is null or valid for what it is, as of every function.
+enum LunarlightStatus lunarlight_redactor_scan(const struct LunarlightRedactor *redactor,
+                                               const uint8_t *text,
+                                               size_t text_len,
+                                               struct LunarlightBuffer *out,
+                                               struct LunarlightFailure *failure);
+
 // The JSON value at `value` without what the rules match, and the report:
 // `{ "value", "report" }`.
 //

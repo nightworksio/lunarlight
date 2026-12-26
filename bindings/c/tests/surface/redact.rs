@@ -16,10 +16,10 @@ use lunarlight_c::redact::{
     LunarlightAlike, LunarlightRedactor, LunarlightStream, lunarlight_alike_difference,
     lunarlight_alike_free, lunarlight_alike_new, lunarlight_redact_is_reference,
     lunarlight_redact_spellings, lunarlight_redact_standard, lunarlight_redactor_free,
-    lunarlight_redactor_new, lunarlight_redactor_stream, lunarlight_redactor_taken,
-    lunarlight_redactor_text, lunarlight_redactor_texts, lunarlight_redactor_value,
-    lunarlight_stream_finish, lunarlight_stream_free, lunarlight_stream_push,
-    lunarlight_stream_report,
+    lunarlight_redactor_new, lunarlight_redactor_scan, lunarlight_redactor_stream,
+    lunarlight_redactor_taken, lunarlight_redactor_text, lunarlight_redactor_texts,
+    lunarlight_redactor_value, lunarlight_stream_finish, lunarlight_stream_free,
+    lunarlight_stream_push, lunarlight_stream_report,
 };
 use serde_json::{Value, json};
 
@@ -84,6 +84,16 @@ impl Redactor {
             }
         });
         super::text(taken.unwrap())
+    }
+
+    pub fn scan(&self, text: &str) -> String {
+        let found = called(|out, failure| {
+            // SAFETY: the text is lent for the call.
+            unsafe {
+                lunarlight_redactor_scan(self.0.lent(), text.as_ptr(), text.len(), out, failure)
+            }
+        });
+        super::text(found.unwrap())
     }
 
     pub fn value(&self, value: &str) -> Result<String, Failure> {
