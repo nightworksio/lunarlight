@@ -49,15 +49,19 @@ use crate::operation::Operation;
 /// ```
 pub trait AppContract: Sized {
     /// The application, with `operation` described in its contract, going
-    /// where its route is, as `lunarlight_moth::Group::retired` has it.
+    /// where its route is, as `lunarlight_moth::Group::retired` has it, and
+    /// asked with an `Idempotency-Key` where its route is, as
+    /// `lunarlight_moth::Group::idempotent` has it.
     ///
     /// # Errors
     ///
     /// [`Error`] of the kind [`Kind::Unrouted`] where the application
     /// routes nothing of the operation's method to a template written as
     /// its is, of the kind [`Kind::Retirement`] where the operation says it
-    /// goes and its route does not say the same, and as [`Contract::with`]
-    /// refuses it otherwise.
+    /// goes and its route does not say the same, of the kind
+    /// [`Kind::IdempotencyKey`] where it says it is asked with a key and its
+    /// route is not asked so, and as [`Contract::with`] refuses it
+    /// otherwise.
     fn describe(self, operation: Operation) -> Result<Self, Error>;
 
     /// The application, whose contract's operations but a public one are
@@ -116,17 +120,25 @@ impl<C: Send + Sync + 'static, K: Hold> AppContract for App<C, K> {
             let at = format!("{} {}", operation.method.as_str(), operation.template);
             return Err(Error::new(Kind::Unrouted, &at));
         }
-        let method = operation.method.as_str().parse::<http::Method>();
-        let going = method.ok().and_then(|method| {
-            let route = self.retirement(&method, &operation.template);
-            route.cloned()
+        let method = operation.method.as_str().parse::<http::Method>().ok();
+        let (going, keyed) = method.map_or((None, None), |method| {
+            let going = self.retirement(&method, &operation.template);
+            (going.cloned(), self.keyed(&method, &operation.template))
         });
-        if operation.retirement.is_some() && operation.retirement != going {
+        let other = if operation.retirement.is_some() && operation.retirement != going {
+            Some(Kind::Retirement)
+        } else if operation.keyed.is_some() && operation.keyed != keyed {
+            Some(Kind::IdempotencyKey)
+        } else {
+            None
+        };
+        if let Some(kind) = other {
             let at = format!("{} {}", operation.method.as_str(), operation.template);
-            return Err(Error::new(Kind::Retirement, &at));
+            return Err(Error::new(kind, &at));
         }
         let operation = Operation {
             retirement: going,
+            keyed,
             ..operation
         };
         let contract = self.take_feature::<Contract>().unwrap_or_default();

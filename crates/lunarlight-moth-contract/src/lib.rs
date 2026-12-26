@@ -99,7 +99,10 @@
 //!   written against the first: a release's check. An operation of a route
 //!   that is going, as `lunarlight_moth::Group::retired` has it, is
 //!   `deprecated` in the document with the day it goes, and [`diff_on`]
-//!   lets it be taken out on that day and no sooner.
+//!   lets it be taken out on that day and no sooner. One of a route that is
+//!   asked with an `Idempotency-Key`, as `lunarlight_moth::Group::idempotent`
+//!   has it, names the header in the document and the kind of each problem a
+//!   key is refused by.
 //! - [`Client`] writes a client of the contract in Rust, TypeScript, PHP
 //!   or Python: the types through `lunarlight-codegen`'s generator, and
 //!   the operations beside them, over a transport of the caller's. Two
@@ -202,6 +205,7 @@ mod delivery;
 mod diff;
 mod error;
 mod format;
+mod keyed;
 mod keyword;
 mod media;
 mod moved;
@@ -232,6 +236,9 @@ pub use lunarlight_codegen::Language;
 /// A JSON Pointer (RFC 6901), `lunarlight-json`'s: the place in a body a
 /// rule names.
 pub use lunarlight_json::Pointer;
+/// Whether each request names an `Idempotency-Key`, as Moth's
+/// `App::keyed` says of a route.
+pub use lunarlight_moth::Keyed;
 /// How a type changed, as `lunarlight-schema` compares two: what a
 /// [`Change::Type`] holds.
 pub use lunarlight_schema::What;

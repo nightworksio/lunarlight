@@ -80,11 +80,15 @@ pub enum Kind {
     /// application: a client would read one day in the document and another
     /// in an answer.
     Retirement,
+    /// An operation is said to be asked with an `Idempotency-Key` otherwise
+    /// than its route is in the application: a client would send none where
+    /// it is refused for it, or think a request safe to send again.
+    IdempotencyKey,
 }
 
 impl Kind {
     /// Every kind, in the order they are declared.
-    pub const ALL: [Self; 21] = [
+    pub const ALL: [Self; 22] = [
         Self::Unrouted,
         Self::Repeated,
         Self::Name,
@@ -106,6 +110,7 @@ impl Kind {
         Self::Format,
         Self::Rule,
         Self::Retirement,
+        Self::IdempotencyKey,
     ];
 
     /// The kind's name, in `snake_case`: what a caller logs and matches on.
@@ -133,6 +138,7 @@ impl Kind {
             Self::Format => "format",
             Self::Rule => "rule",
             Self::Retirement => "retirement",
+            Self::IdempotencyKey => "idempotency_key",
         }
     }
 }
@@ -161,6 +167,7 @@ impl fmt::Display for Kind {
             Self::Format => "the format is not one the contract knows",
             Self::Rule => "the kind of the rule is not a word of its own",
             Self::Retirement => "the operation goes otherwise than its route says",
+            Self::IdempotencyKey => "the operation is asked with a key otherwise than its route",
         })
     }
 }

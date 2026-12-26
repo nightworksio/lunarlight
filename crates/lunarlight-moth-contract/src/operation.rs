@@ -3,6 +3,7 @@
 
 use lunarlight_codegen::words;
 use lunarlight_http::{PathTemplate, Retirement};
+use lunarlight_moth::Keyed;
 
 use crate::media::{EVERY, FILE};
 use crate::rule::Rules;
@@ -382,6 +383,9 @@ pub struct Operation {
     pub(crate) rules: Vec<String>,
     /// Since when it is deprecated and when it goes, where it is going.
     pub(crate) retirement: Option<Retirement>,
+    /// Whether each request names an `Idempotency-Key`, where it is asked
+    /// with one.
+    pub(crate) keyed: Option<Keyed>,
     pub(crate) types: Types,
     /// Its template as `lunarlight-http` reads it, which a contract reads
     /// as it takes the operation.
@@ -410,6 +414,7 @@ impl Operation {
             checked: false,
             rules: Vec::new(),
             retirement: None,
+            keyed: None,
             types: Types::default(),
             path: None,
         }
@@ -583,6 +588,28 @@ impl Operation {
     #[must_use]
     pub const fn retirement(&self) -> Option<&Retirement> {
         self.retirement.as_ref()
+    }
+
+    /// The operation, asked with an `Idempotency-Key` as `keyed` says and
+    /// carried out once for each. The document names the header, and the
+    /// kind of each problem a request is refused with for its key.
+    ///
+    /// An application's own operation is told so by its route, as
+    /// `lunarlight_moth::Group::idempotent` has it, when it is described;
+    /// this is for a contract built with no application.
+    #[must_use]
+    pub fn keyed(self, keyed: Keyed) -> Self {
+        Self {
+            keyed: Some(keyed),
+            ..self
+        }
+    }
+
+    /// Whether each request names an `Idempotency-Key`, where it is asked
+    /// with one.
+    #[must_use]
+    pub const fn asks_a_key(&self) -> Option<Keyed> {
+        self.keyed
     }
 
     /// The operation, reading the text `name` of the query, which a

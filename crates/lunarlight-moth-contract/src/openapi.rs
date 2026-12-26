@@ -14,6 +14,7 @@
 //!   when, until when and what follows it,
 //!   `security` of none where it is public,
 //!   its `parameters`, those of its path and of its query, each a string,
+//!   and the header `Idempotency-Key` where it is asked with one,
 //!   its `requestBody` of `application/json`, and its `responses`: each
 //!   status it answers on success, with a body of `application/json`, a
 //!   stream of `text/event-stream` whose schema is each event's data in
@@ -21,6 +22,8 @@
 //!   file of its content type, or of `application/octet-stream` where it
 //!   is of any, `x-streamed` where a client streams it, or none, each
 //!   status of a problem it names, whose member `code` is one of theirs,
+//!   each status it is refused on for its key, whose member `kind` is one
+//!   of Moth's for it or any other,
 //!   `422` where its body is checked, a problem that names each place the
 //!   body is off its type in `errors`, with the kind of each rule it is held
 //!   to beside its type, and `default`, an RFC 9457 problem
@@ -35,7 +38,7 @@
 //!   credential: a key of `apiKey` in its header, or a token of `http` and
 //!   `bearer`.
 //!
-//! Servers, headers, examples, callbacks and links are not written: the
+//! Servers, other headers, examples, callbacks and links are not written: the
 //! contract holds none of them. A document is read back
 //! by the same parts, so the contract last released is kept as the
 //! document it was published as, and compared with the one an application
@@ -48,11 +51,13 @@ use lunarlight_http::PathTemplate;
 use lunarlight_json::{
     Document, Indent, LineEnd, New, Node, Options, Pointer, Value, parse, parse_unique,
 };
+use lunarlight_moth::Keyed;
 
 use crate::carrier::Carrier;
 use crate::contract::{Contract, DEFS};
 use crate::error::{Error, Kind};
 use crate::format::Formats;
+use crate::keyed::{self, HEADER};
 use crate::media::{EVENTS, FILE, JSON, PROBLEM, STREAMED, is_json};
 use crate::moved::{moved, tree};
 use crate::operation::{Carried, Form, Held, Method, Operation, Query, Success};
@@ -68,7 +73,7 @@ mod webhooks;
 
 pub(crate) use events::{DATA, ITEM, data};
 use problems::{invalid, problem};
-pub(crate) use rules::ruled_by;
+pub(crate) use rules::{opened, ruled_by};
 pub use version::Version;
 pub(crate) use webhooks::{POST, WEBHOOKS};
 
@@ -236,11 +241,12 @@ impl Contract {
     /// JSON with each key once, is not of `OpenAPI` 3.1 or 3.2, has a path that
     /// holds more than its operations, or an operation in other parts than
     /// the ones written: an `x-retirement` that says no retirement, a body
-    /// or an answer
-    /// of another media type, a parameter of a header or a cookie, a
+    /// or an answer of another media type, a parameter of a cookie or of a
+    /// header but one `Idempotency-Key`, a
     /// response of a status that is not a success, or none that is, or of
-    /// an error's status but neither of a problem that names its codes nor
-    /// the `422` of a body that is checked; a webhook that is not a `post`
+    /// an error's status but neither of a problem that names its codes, nor
+    /// of one that names its kinds where the operation is asked with a key,
+    /// nor the `422` of a body that is checked; a webhook that is not a `post`
     /// whose body is JSON of a component; or a
     /// requirement of security of another scheme than the one the document
     /// requires, of scopes, or of several schemes, or a scheme that is not a
@@ -308,11 +314,19 @@ struct Refs<'a> {
     /// Each status of success, the place of the type answered on it, and
     /// how it is answered.
     successes: Vec<(String, Option<String>, &'a Success)>,
-    /// Each status of a problem the operation names, and the codes of
-    /// those it answers with on it.
-    refused: Vec<(String, Vec<&'a str>)>,
+    /// Each status of an error the document names.
+    refused: Vec<(String, Refused<'a>)>,
     /// What says when the operation goes, where it is going.
     retirement: Option<Vec<(&'static str, String)>>,
+}
+
+/// The problems an operation answers with on one status.
+#[derive(Default)]
+struct Refused<'a> {
+    /// The code of each it names.
+    codes: Vec<&'a str>,
+    /// The kind of each it is refused with for its key.
+    kinds: &'static [&'static str],
 }
 
 /// The places `operation`'s types are named at in the document.
@@ -324,18 +338,21 @@ fn refs(operation: &Operation) -> Refs<'_> {
             _ => refused.push((refusal.status, vec![&refusal.code])),
         }
     }
-    // The answer to a checked body is one response with the problems the
-    // operation names on its status, and one of no code where it names
-    // none there.
-    if operation.checked {
-        let at = refused.partition_point(|(status, _)| *status < UNPROCESSABLE);
-        if refused.get(at).map(|(status, _)| *status) != Some(UNPROCESSABLE) {
-            refused.insert(at, (UNPROCESSABLE, Vec::new()));
+    // The answer to a checked body, and to a key that is refused, is one
+    // response with the problems the operation names on its status, and one
+    // of no code where it names none there.
+    let checked = operation.checked.then_some(UNPROCESSABLE);
+    for status in checked.into_iter().chain(keyed::statuses(operation.keyed)) {
+        if let Err(at) = refused.binary_search_by_key(&status, |(status, _)| *status) {
+            refused.insert(at, (status, Vec::new()));
         }
     }
     let refused = refused
         .into_iter()
-        .map(|(status, codes)| (status.to_string(), codes))
+        .map(|(status, codes)| {
+            let kinds = keyed::kinds(operation.keyed, status);
+            (status.to_string(), Refused { codes, kinds })
+        })
         .collect();
     Refs {
         refused,
@@ -402,6 +419,8 @@ fn operated<'a>(
             .iter()
             .map(|query| parameter(&query.name, "query", query.required, query.repeated)),
     );
+    let keyed = operation.keyed.map(|keyed| keyed == Keyed::Required);
+    parameters.extend(keyed.map(|required| parameter(HEADER, "header", required, false)));
     if !parameters.is_empty() {
         members.push(("parameters", New::Array(parameters)));
     }
@@ -450,20 +469,20 @@ fn operated<'a>(
             (status.as_str(), answer)
         })
         .collect();
-    responses.extend(refs.refused.iter().map(|(status, codes)| {
+    responses.extend(refs.refused.iter().map(|(status, refused)| {
         let answer = if operation.checked && status == INVALID {
-            invalid(codes, &operation.rules)
+            invalid(refused, &operation.rules)
         } else {
-            problem(codes)
+            problem(refused)
         };
         (status.as_str(), answer)
     }));
-    responses.push(("default", problem(&[])));
+    responses.push(("default", problem(&Refused::default())));
     members.push(("responses", New::Object(responses)));
     New::Object(members)
 }
 
-/// A parameter of a string, `name`, in the path or the query.
+/// A parameter of a string, `name`, in the path, the query or a header.
 ///
 /// A `repeated` one is a list of strings, each written as a pair of its
 /// own, as the `form` style `OpenAPI` writes a query in by default does.
@@ -546,13 +565,14 @@ pub(crate) fn unread(node: Node<'_>) -> Error {
     Error::new(Kind::Unread, &node.pointer().to_string())
 }
 
-/// Each parameter of the query that `item` writes. One of its path is its
-/// template's own, and one of anything else is not as an operation is
-/// written.
-fn queries(item: Node<'_>) -> Result<Vec<Query>, Error> {
-    let mut queries = Vec::new();
+/// Each parameter of the query that `item` writes, and whether each request
+/// names an `Idempotency-Key`, where it writes that header. One of its path
+/// is its template's own, and one of anything else is not as an operation
+/// is written.
+fn queries(item: Node<'_>) -> Result<(Vec<Query>, Option<Keyed>), Error> {
+    let (mut queries, mut keyed) = (Vec::new(), None);
     let Some(parameters) = item.get("parameters".into()) else {
-        return Ok(queries);
+        return Ok((queries, keyed));
     };
     let Value::Array(array) = parameters.value() else {
         return Err(unread(parameters));
@@ -570,10 +590,13 @@ fn queries(item: Node<'_>) -> Result<Vec<Query>, Error> {
                     repeated,
                 });
             }
+            (Some(Value::String(HEADER)), Some(Value::String("header"))) if keyed.is_none() => {
+                keyed = Some(keyed::asked(required));
+            }
             _ => return Err(unread(parameter)),
         }
     }
-    Ok(queries)
+    Ok((queries, keyed))
 }
 
 /// The operation of `method` on `template` that `item` writes in a
@@ -591,7 +614,7 @@ fn operation(
     if let Some(going) = item.get(RETIREMENT.into()) {
         operation.retirement = Some(retirement::read(going).ok_or_else(|| unread(going))?);
     }
-    operation.query = queries(item)?;
+    (operation.query, operation.keyed) = queries(item)?;
     if let Some(body) = item.get("requestBody".into()) {
         let (named, listed, media) = carried(
             body,
@@ -675,7 +698,8 @@ fn refusing(
         // The places a body is off are read back by the member that
         // holds them, and the codes of the problems it names by theirs.
         // A response of an error's status with neither is no part of a
-        // contract.
+        // contract, but where it is one a request is refused with for the
+        // key the operation is asked with.
         if name == INVALID && checks(response) {
             operation.checked = true;
             operation.rules = members(response)
@@ -687,6 +711,10 @@ fn refusing(
             if coded(response).is_none() {
                 continue;
             }
+        }
+        let of_its_key = operation.keyed.is_some() && keyed::refuses(members(response));
+        if of_its_key && coded(response).is_none() {
+            continue;
         }
         for code in codes(response)? {
             operation = operation.refuses(code, status);

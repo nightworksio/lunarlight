@@ -101,7 +101,10 @@ one that breaks a client.
   written against the first: a release's check. An operation of a route
   that is going, as `lunarlight_moth::Group::retired` has it, is
   `deprecated` in the document with the day it goes, and `diff_on`
-  lets it be taken out on that day and no sooner.
+  lets it be taken out on that day and no sooner. One of a route that is
+  asked with an `Idempotency-Key`, as `lunarlight_moth::Group::idempotent`
+  has it, names the header in the document and the kind of each problem a
+  key is refused by.
 - `Client` writes a client of the contract in Rust, TypeScript, PHP
   or Python: the types through `lunarlight-codegen`'s generator, and
   the operations beside them, over a transport of the caller's. Two

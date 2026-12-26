@@ -19,7 +19,8 @@ pub enum Reason {
     /// [`error`](Skipped::error) says what of it is not taken.
     Operation,
     /// A parameter of a header or a cookie, or one that is not written as
-    /// a parameter is, left out of its operation.
+    /// a parameter is, left out of its operation; but an `Idempotency-Key`
+    /// of an operation that is refused for it as Moth refuses one is held.
     Parameter,
     /// A parameter's schema that says more than a text or texts repeated:
     /// the parameter is kept, as the text a request writes it as.

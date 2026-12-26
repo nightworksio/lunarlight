@@ -50,7 +50,13 @@ php-rs-parser.workspace = true
 syn.workspace = true
 # The run of a client in Python and in PHP by its own program, which
 # tests/clients.mjs drives.
-lunarlight-testkit.workspace = true
+# The store, the clock and the random bytes of a route whose requests are
+# asked with a key.
+lunarlight-testkit = { workspace = true, features = ["clock", "rand"] }
+# A route whose requests are asked with an `Idempotency-Key`, what it keeps
+# them through, and the kinds it refuses them by.
+lunarlight-moth = { workspace = true, features = ["idempotency"] }
+lunarlight-store = { workspace = true, features = ["once"] }
 # What the client in Rust that the tests compile is written with, and the
 # types a body is read into.
 serde = { workspace = true, features = ["derive", "std"] }

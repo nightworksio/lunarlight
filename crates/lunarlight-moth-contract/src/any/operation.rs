@@ -6,6 +6,7 @@ use std::collections::BTreeSet;
 use lunarlight_codegen::Casing;
 use lunarlight_http::PathTemplate;
 use lunarlight_json::{Node, Value};
+use lunarlight_moth::Keyed;
 
 use super::latest::local;
 use super::schema::COMPONENTS;
@@ -13,6 +14,7 @@ use super::skipped::Reason;
 use super::{Found, Guard, Reader, token};
 use crate::carrier::Carrier;
 use crate::error::{Error, Kind};
+use crate::keyed::{self, HEADER};
 use crate::media::{EVENTS, FILE, JSON, PROBLEM, STREAMED, is_json};
 use crate::openapi::{UNPROCESSABLE, ruled_by, unread};
 use crate::operation::{Carried, Form, Held, Operation, Query, Success};
@@ -205,7 +207,13 @@ impl<'d> Reader<'d> {
             .and_then(|node| node.as_str())
             .map(str::to_owned);
         operation.retirement = retirement;
-        operation.query = self.parameters(found);
+        // Another writer's header of this name is not said to be refused as
+        // Moth refuses one, so it is listed as any other header is.
+        let refused = item.get("responses".into()).is_some_and(|responses| {
+            let mut responses = responses.children();
+            responses.any(|response| keyed::refuses(members(response)))
+        });
+        (operation.query, operation.keyed) = self.parameters(found, refused);
         if let Some(body) = item.get("requestBody".into()) {
             let (named, listed) = self.body(body, name)?;
             operation.body = Some(named);
@@ -223,8 +231,11 @@ impl<'d> Reader<'d> {
 
     /// The parameters of the query of `found`: those of its path item
     /// that it does not write itself, then its own. A parameter of the
-    /// path is its template's already; any other is listed.
-    fn parameters(&mut self, found: &Found<'d>) -> Vec<Query> {
+    /// path is its template's already, and the header of an
+    /// `Idempotency-Key` says whether each request names one, where the
+    /// operation is `refused` for its key as Moth refuses one; any other is
+    /// listed.
+    fn parameters(&mut self, found: &Found<'d>, refused: bool) -> (Vec<Query>, Option<Keyed>) {
         let own: Vec<Node<'d>> = found
             .item
             .get("parameters".into())
@@ -244,7 +255,7 @@ impl<'d> Reader<'d> {
             .filter_map(|node| self.parameter(node))
             .filter(|shared| !written.contains(&placed(shared)))
             .collect();
-        let mut query = Vec::new();
+        let (mut query, mut keyed) = (Vec::new(), None);
         for parameter in shared.into_iter().chain(own) {
             let field = |key: &str| parameter.get(key.into()).and_then(|it| it.as_str());
             let known = [
@@ -269,10 +280,17 @@ impl<'d> Reader<'d> {
                         repeated: self.texts(parameter),
                     });
                 }
+                (Some("header"), Some(name))
+                    if refused && keyed.is_none() && name.eq_ignore_ascii_case(HEADER) =>
+                {
+                    self.skips.rest(parameter, &known);
+                    let _listed = self.texts(parameter);
+                    keyed = Some(keyed::asked(yes(parameter, "required")));
+                }
                 _ => self.skips.push(Reason::Parameter, parameter),
             }
         }
-        query
+        (query, keyed)
     }
 
     /// The parameter `written` is, or names by a `$ref`.
@@ -480,6 +498,7 @@ impl<'d> Reader<'d> {
                             }
                         }
                         None if checked => {}
+                        None if operation.keyed.is_some() && keyed::refuses(members(response)) => {}
                         None => self.skips.push(Reason::Response, written),
                     }
                 }

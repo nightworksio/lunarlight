@@ -2959,6 +2959,7 @@ dependencies = [
  "lunarlight-port",
  "lunarlight-problem",
  "lunarlight-schema",
+ "lunarlight-store",
  "lunarlight-testkit",
  "oxc_allocator",
  "oxc_parser",

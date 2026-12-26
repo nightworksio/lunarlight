@@ -14,6 +14,10 @@
 //! - an operation coming to be going, or no longer going, breaks none, and
 //!   nor does another day, but an earlier one: its clients were told the
 //!   later;
+//! - an `Idempotency-Key` newly required breaks an operation, as a request
+//!   without one is refused, and so does one an operation is no longer asked
+//!   with, as a client sent a request again and trusted it to be carried out
+//!   once; one that a request may come to name, or may leave out, does not;
 //! - an operation's name and a parameter of its path's name are not on the
 //!   wire as a client checks them, and break none;
 //! - an operation of one success that answers another status on success
@@ -63,6 +67,7 @@ use std::collections::BTreeSet;
 use std::fmt;
 use std::time::SystemTime;
 
+use lunarlight_moth::Keyed;
 use lunarlight_schema::{Model, Rest, Shape, Struct, Type, What, compare};
 
 use crate::contract::Contract;
@@ -170,6 +175,15 @@ pub enum Change {
     Kept,
     /// An operation goes on another day, or another thing follows it.
     RetirementChanged,
+    /// Each request to an operation names an `Idempotency-Key`, where it
+    /// named none or could leave it out.
+    KeyRequired,
+    /// A request to an operation may name an `Idempotency-Key`, where it
+    /// named none or could not leave it out.
+    KeyOptional,
+    /// An operation is asked with no `Idempotency-Key`, where it was: a
+    /// request sent again is carried out again.
+    KeyRemoved,
     /// A type changed, as `lunarlight-schema` compares two types.
     Type(What),
 }
@@ -217,6 +231,9 @@ impl Change {
             Self::Retired => "retired",
             Self::Kept => "kept",
             Self::RetirementChanged => "retirement_changed",
+            Self::KeyRequired => "key_required",
+            Self::KeyOptional => "key_optional",
+            Self::KeyRemoved => "key_removed",
             Self::Type(what) => what.name(),
         }
     }
@@ -464,6 +481,18 @@ fn going(at: &str, was: &Operation, now: &Operation, push: &mut impl FnMut(Strin
     push(at.to_owned(), change, breaks);
 }
 
+/// The change of whether `was` is asked with an `Idempotency-Key` to
+/// whether `now` is, one operation at `at`.
+fn keyed(at: &str, was: &Operation, now: &Operation, push: &mut impl FnMut(String, Change, bool)) {
+    let (change, breaks) = match (was.keyed, now.keyed) {
+        (None | Some(Keyed::Optional), Some(Keyed::Required)) => (Change::KeyRequired, true),
+        (None | Some(Keyed::Required), Some(Keyed::Optional)) => (Change::KeyOptional, false),
+        (Some(_), None) => (Change::KeyRemoved, true),
+        _ => return,
+    };
+    push(at.to_owned(), change, breaks);
+}
+
 /// Whether `was` and `now` are one operation: one method and one template,
 /// whatever its parameters are named.
 fn same(was: &Operation, now: &Operation) -> bool {
@@ -518,6 +547,7 @@ fn operation(
         push(at.to_owned(), Change::Renamed, false);
     }
     going(at, was, now, push);
+    keyed(at, was, now, push);
     sent(at, was, now, push);
     if let ([one], [other]) = (was.successes.as_slice(), now.successes.as_slice()) {
         let answer = format!("{at} answer");

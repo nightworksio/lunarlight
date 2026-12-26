@@ -3,8 +3,9 @@
 
 use lunarlight_json::New;
 
-use super::rules::reason;
-use super::{CODE, content};
+use super::rules::{open, reason};
+use super::{CODE, Refused, content};
+use crate::keyed::KIND;
 use crate::media::PROBLEM;
 use crate::valid::{ERRORS, ERRORS_CUT, POINTER, REASON};
 
@@ -13,9 +14,9 @@ fn of_type<'a>(name: &'static str) -> New<'a> {
     New::Object(vec![("type", New::String(name))])
 }
 
-/// The members of a problem, as RFC 9457 writes them, and `code`, one of
-/// `codes`, where it names any.
-fn problem_members<'a>(codes: &[&'a str]) -> Vec<(&'static str, New<'a>)> {
+/// The members of a problem, as RFC 9457 writes them, and `code` and
+/// `kind`, each where `refused` names any of it.
+fn problem_members<'a>(refused: &Refused<'a>) -> Vec<(&'static str, New<'a>)> {
     let mut members = vec![
         ("type", of_type("string")),
         ("title", of_type("string")),
@@ -23,9 +24,12 @@ fn problem_members<'a>(codes: &[&'a str]) -> Vec<(&'static str, New<'a>)> {
         ("detail", of_type("string")),
         ("instance", of_type("string")),
     ];
-    if !codes.is_empty() {
-        let named = codes.iter().copied().map(New::String).collect();
+    if !refused.codes.is_empty() {
+        let named = refused.codes.iter().copied().map(New::String).collect();
         members.push((CODE, New::Object(vec![("enum", New::Array(named))])));
+    }
+    if !refused.kinds.is_empty() {
+        members.push((KIND, open(refused.kinds.iter().copied())));
     }
     members
 }
@@ -52,11 +56,12 @@ fn problem_of<'a>(
 }
 
 /// The answer to an error: a problem, as RFC 9457 writes its members, of
-/// one of `codes` where it names any, in its member `code`.
-pub(super) fn problem<'a>(codes: &[&'a str]) -> New<'a> {
+/// one of the codes of `refused` where it names any, in its member `code`,
+/// and of one of its kinds or any other, in its member `kind`.
+pub(super) fn problem<'a>(refused: &Refused<'a>) -> New<'a> {
     problem_of(
         "A problem, as RFC 9457 writes one.",
-        problem_members(codes),
+        problem_members(refused),
         &[],
     )
 }
@@ -65,9 +70,10 @@ pub(super) fn problem<'a>(codes: &[&'a str]) -> New<'a> {
 /// place it is off, as [`Valid`](crate::Valid) answers one. `errors` holds
 /// each place, the JSON Pointer of it in the body and the keyword of the
 /// type's schema it does not meet or the kind of the rule of `ruled` it
-/// breaks, and `errors_cut` whether there are more places than it holds. Both are always there, but where the status is
-/// one of a problem of `codes` too, which holds neither.
-pub(super) fn invalid<'a>(codes: &[&'a str], ruled: &'a [String]) -> New<'a> {
+/// breaks, and `errors_cut` whether there are more places than it holds.
+/// Both are always there, but where the status is one of a problem of
+/// `refused` too, which holds neither.
+pub(super) fn invalid<'a>(refused: &Refused<'a>, ruled: &'a [String]) -> New<'a> {
     let place = New::Object(vec![
         ("type", New::String("object")),
         (
@@ -79,13 +85,13 @@ pub(super) fn invalid<'a>(codes: &[&'a str], ruled: &'a [String]) -> New<'a> {
             New::Array(vec![New::String(POINTER), New::String(REASON)]),
         ),
     ]);
-    let mut members = problem_members(codes);
+    let mut members = problem_members(refused);
     members.push((
         ERRORS,
         New::Object(vec![("type", New::String("array")), ("items", place)]),
     ));
     members.push((ERRORS_CUT, of_type("boolean")));
-    let required: &[&'static str] = if codes.is_empty() {
+    let required: &[&'static str] = if refused.codes.is_empty() && refused.kinds.is_empty() {
         &[ERRORS, ERRORS_CUT]
     } else {
         &[]
