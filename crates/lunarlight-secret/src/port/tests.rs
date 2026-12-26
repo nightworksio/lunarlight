@@ -1,6 +1,8 @@
 use std::future::{Future, ready};
 use std::sync::Arc;
 
+use lunarlight_testkit::sendable;
+
 use super::*;
 use crate::testing::now;
 
@@ -91,11 +93,8 @@ fn a_borrowed_an_owned_and_a_shared_port_are_the_port() {
 
 #[test]
 fn a_port_and_its_future_cross_threads() {
-    fn sent<T: Send>(value: T) -> T {
-        value
-    }
     let shared: Arc<dyn DynSecrets + Send> = Arc::new(Named);
-    let shared = sent(shared);
-    assert_eq!(now(sent(shared.get("T"))), found("T"));
-    assert_eq!(now(sent(Named.get_boxed("U"))), found("U"));
+    let shared = sendable(shared);
+    assert_eq!(now(sendable(shared.get("T"))), found("T"));
+    assert_eq!(now(sendable(Named.get_boxed("U"))), found("U"));
 }
