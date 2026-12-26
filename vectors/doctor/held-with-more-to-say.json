@@ -49,6 +49,7 @@
   },
   "expect": {
     "ok": {
+      "annotations": "{\"placed\":[],\"unplaced\":[\"disk\"]}",
       "code_quality": "[]",
       "github": "::notice title=doctor%3A The disk::The disk was not measured.\n",
       "json": "{\"version\":1,\"name\":\"doctor\",\"status\":\"ok\",\"checks\":[{\"id\":\"runtime\",\"title\":\"The runtime\",\"status\":\"ok\",\"what\":\"The runtime is 8.5.7.\",\"means\":\"It is supported until the end of next year.\",\"todo\":\"Nothing yet.\",\"location\":null,\"evidence\":[{\"name\":\"version\",\"value\":\"8.5.7\"},{\"name\":\"empty\",\"value\":\"\"},{\"name\":\"nothing\",\"value\":\"\"}]},{\"id\":\"disk\",\"title\":\"The disk\",\"status\":\"skip\",\"what\":\"The disk was not measured.\",\"means\":null,\"todo\":null,\"location\":null,\"evidence\":[]}]}",
