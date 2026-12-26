@@ -24,6 +24,7 @@
 #[cfg(test)]
 mod runner {
     use lunarlight_gzip::{Error, Limits, read, read_bit_by_bit};
+    use lunarlight_testkit::Seeded;
     use lunarlight_testkit::vectors::{Vector, hex, unhex};
     use serde::Deserialize;
     use serde_json::{Value as Json, json};
@@ -94,19 +95,6 @@ mod runner {
         .unwrap();
     }
 
-    /// Numbers that look like chance and are the same every time: a
-    /// xorshift, which a test needs no crate for.
-    struct Chance(u64);
-
-    impl Chance {
-        fn next(&mut self, below: usize) -> usize {
-            self.0 ^= self.0 << 13;
-            self.0 ^= self.0 >> 7;
-            self.0 ^= self.0 << 17;
-            usize::try_from(self.0 % u64::try_from(below.max(1)).unwrap()).unwrap()
-        }
-    }
-
     /// The most cuts and the most changes one vector is read with: every
     /// one of a short vector, and some of a long one.
     const MOST_CUTS: usize = 96;
@@ -119,7 +107,7 @@ mod runner {
 
     #[test]
     fn every_vector_cut_short_and_changed_is_answered_the_same_by_both_readers() {
-        let mut chance = Chance(0x9E37_79B9_7F4A_7C15);
+        let mut chance = Seeded::new(0x9E37_79B9);
         let mut read = 0_usize;
         lunarlight_testkit::vectors::answer_vectors(
             concat!(env!("CARGO_MANIFEST_DIR"), "/../../vectors/gzip"),
@@ -135,14 +123,14 @@ mod runner {
                     }
                     for _ in 0..CHANGES {
                         let mut changed = packed.clone();
-                        for _ in 0..=chance.next(3) {
-                            let at = chance.next(changed.len());
+                        for _ in 0..=chance.below(3) {
+                            let at = chance.below(changed.len());
                             if let Some(byte) = changed.get_mut(at) {
-                                *byte ^= 1 << chance.next(8);
+                                *byte ^= 1 << chance.below(8);
                             }
                         }
                         let _ = both(&changed, limits);
-                        let most = u64::try_from(chance.next(600)).unwrap();
+                        let most = u64::try_from(chance.below(600)).unwrap();
                         let _ = both(&changed, limits.output_bytes(most));
                         read += 2;
                     }
