@@ -3,7 +3,7 @@
 import { handoff, through as handed } from '@nightworksio/lunarlight-handoff';
 import { REDACTED } from '@nightworksio/lunarlight-secret';
 
-import type { Engine, Options, Stream } from './engine.ts';
+import type { Engine, Options, Sighting, Stream } from './engine.ts';
 import { RuleError, TooMany } from './error.ts';
 import type { Keys } from './keys.ts';
 import type { Finds } from './layers.ts';
@@ -43,6 +43,7 @@ export interface Compares {
 interface Made {
     text(text: string): string;
     taken(text: string): string;
+    scan(text: string): string;
     value(value: string): string;
     stream(longestLine?: number): Running;
 }
@@ -163,6 +164,10 @@ class Wasm implements Engine {
         return JSON.parse(this.#made.taken(given)) as string[];
     }
 
+    scan(given: string): Sighting[] {
+        return JSON.parse(this.#made.scan(given)) as Sighting[];
+    }
+
     value(value: unknown, report: Report): unknown {
         const json = JSON.stringify(value);
         const { value: out, report: fired } = read(through(() => this.#made.value(json)));
@@ -219,7 +224,7 @@ class Streamed implements Stream {
  * know is added to `values`, with its name at the same place in `names`, and named by its place.
  */
 function written(
-    { marker, namedKnown, keys, shapes, known, references, handed }: Options,
+    { marker, namedKnown, keys, shapes, known, references, handed, markerKey }: Options,
     values: string[],
     names: Named,
 ): object {
@@ -240,6 +245,7 @@ function written(
         })),
         known: known?.map(({ value, name }) => lent(value, name)),
         handed: handed?.map((value) => lent(value)),
+        marker_key: markerKey === undefined ? undefined : lent(markerKey),
     };
 }
 
@@ -268,9 +274,16 @@ function added(report: Report, fired: Record<string, number>): boolean {
  */
 function through<T>(call: () => T): T {
     return handed(call, (kind, said) => {
-        if (kind === 'marker' || kind === 'pattern' || kind === 'known') {
-            return new RuleError(kind, said);
+        switch (kind) {
+            case 'marker':
+            case 'pattern':
+            case 'known':
+            case 'marker_key':
+                return new RuleError(kind, said);
+            case 'too_many':
+                return new TooMany();
+            default:
+                return undefined;
         }
-        return kind === 'too_many' ? new TooMany() : undefined;
     });
 }

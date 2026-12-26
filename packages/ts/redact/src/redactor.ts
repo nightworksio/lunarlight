@@ -1,6 +1,6 @@
 import { Secret } from '@nightworksio/lunarlight-secret';
 
-import type { Engine, Options, Stream } from './engine.ts';
+import type { Engine, Options, Sighting, Stream } from './engine.ts';
 import { held, restored } from './json.ts';
 import { type Report, inOrder } from './report.ts';
 import { engine } from './wasm.ts';
@@ -16,7 +16,7 @@ export class Redactor {
     readonly #engine: Engine;
     readonly #options: Options;
 
-    /** @throws {@link RuleError} where the marker or a pattern cannot be used. */
+    /** @throws {@link RuleError} where the marker, its key or a pattern cannot be used. */
     constructor(options: Options = {}) {
         this.#engine = engine(options);
         this.#options = options;
@@ -57,6 +57,15 @@ export class Redactor {
      */
     taken(given: string): Secret[] {
         return this.#engine.taken(given).map((value) => new Secret(value));
+    }
+
+    /**
+     * Every secret the rules find in `given`, in the order they stand: what {@link taken} takes, told
+     * without a part of it, so a check that refuses a recording or a log says what leaked and may be
+     * read by anyone. A marker that was in `given` already is no secret.
+     */
+    scan(given: string): Sighting[] {
+        return this.#engine.scan(given);
     }
 
     /**

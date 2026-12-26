@@ -144,6 +144,7 @@ test('only the rules the package reads are handed over', async () => {
         known: [{ value: 'g', name: 'h', more: 1 }],
         references: { named: ['secret'], more: 1 },
         handed: ['i'],
+        markerKey: 'j'.repeat(32),
         more: 1,
     } as const;
     new Redactor(options);
@@ -154,11 +155,12 @@ test('only the rules the package reads are handed over', async () => {
         known: [0],
         references: { named: ['secret'] },
         handed: [1],
+        marker_key: 2,
     });
     // A value the rules know or hand is handed beside them, which name it by its place.
     expect(lent).toEqual([
-        ['g', 'i'],
-        ['h', undefined],
+        ['g', 'i', 'j'.repeat(32)],
+        ['h', undefined, undefined],
     ]);
     new Redactor();
     expect(given).toBe('{}');
@@ -177,6 +179,7 @@ test('what a module refuses is refused as the package refuses it', async () => {
     };
     for (const [options, kind] of [
         [{ marker: '' }, 'marker'],
+        [{ markerKey: 'short' }, 'marker_key'],
         [{ shapes: [{ name: 'a', pattern: '(?i)a' }] }, 'pattern'],
     ] as const) {
         const error = refused(options);

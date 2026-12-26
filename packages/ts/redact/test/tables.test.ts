@@ -3,6 +3,7 @@
 import { expect, test } from 'vitest';
 
 import * as block from '../src/block.ts';
+import { DRAWN, DRAWN_BYTES, SHORTEST_MARKER_KEY } from '../src/drawn.ts';
 import * as fields from '../src/fields.ts';
 import * as flags from '../src/flags.ts';
 import * as keys from '../src/keys.ts';
@@ -75,6 +76,9 @@ test.each([
     ['LONGEST_SHOWN_NAME', LONGEST_SHOWN_NAME],
     ['SHOWN_NAME_SIGNS', SHOWN_NAME_SIGNS],
     ['LONGEST', LONGEST],
+    ['DRAWN', DRAWN],
+    ['DRAWN_BYTES', DRAWN_BYTES],
+    ['SHORTEST_MARKER_KEY', SHORTEST_MARKER_KEY],
     ['LONGEST_EDGE', block.LONGEST_EDGE],
     ['MARGIN_SECONDS', Learned.MARGIN],
     ['RETAINED_SECONDS', Learned.RETAINED],

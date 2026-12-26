@@ -18,6 +18,7 @@ import {
     wordCount,
 } from './block.ts';
 import { anyOf, isBlank, noneOf } from './bytes.ts';
+import { DRAWN, DRAWN_LENGTH, type MarkerKey, drawnAt } from './drawn.ts';
 import { RuleError } from './error.ts';
 import { Exact } from './exact.ts';
 import { type Below, fieldsIn, partOf } from './fields.ts';
@@ -27,7 +28,15 @@ import { type Report, count } from './report.ts';
 import { type Range, back, run } from './scan.ts';
 import type { Compiled } from './shape.ts';
 import { Places as Held, Spared } from './spared.ts';
-import { type Mark, Places, type Shown, shownWith } from './taken.ts';
+import {
+    type Mark,
+    Places,
+    type Shown,
+    type Taken,
+    type Value,
+    longest,
+    shownWith,
+} from './taken.ts';
 
 /**
  * The order of the rule for a line too long to be read whole. Before every other, so that where
@@ -94,6 +103,11 @@ export interface Span {
     readonly joins?: boolean;
     /** The quote its marker is written between, where it stands for exactly this span. */
     readonly quote?: Range;
+    /**
+     * Whether it is a part of a value alone: the line a private key goes on past, or one that is left
+     * after the last reading. No marker is drawn from it.
+     */
+    readonly part?: boolean;
 }
 
 /** What a line leaves to the next one, which is all that is remembered of it. */
@@ -164,8 +178,10 @@ export class Rules {
     readonly #shapes: readonly Compiled[];
     /** Whether a line may have one of the shapes. */
     readonly #filter: Filter;
-    /** The marker, the known values and the named markers. */
+    /** The marker, the known values, the named markers, and what a drawn marker begins with. */
     readonly #exact: Exact;
+    /** Which of those is what a drawn marker begins with, where markers are drawn. */
+    readonly #drawn: number | undefined;
     /** How many known values there are. */
     readonly #known: number;
     /** What a report calls each rule, by its order. A marker that was there is none. */
@@ -179,12 +195,14 @@ export class Rules {
     readonly #reach: number;
     /** The references and the values handed, which no key or shape takes. */
     readonly #spared: Spared;
+    /** The key markers are drawn with, where they are. */
+    readonly #key: MarkerKey | undefined;
 
     /**
      * The rules over `known`, `keys` and `shapes`, writing `marker`, and for a known value of a name
      * that is shown, where they are `named`, the marker that names it. A name under one of
      * `references` says where a secret lives, where they are given, and each of `handed` is left
-     * where it stands alone.
+     * where it stands alone. Each marker is drawn from its value with `key`, where that is given.
      *
      * @throws {@link RuleError} where the marker cannot stand for a credential.
      */
@@ -195,6 +213,7 @@ export class Rules {
         shapes: readonly Compiled[],
         named: boolean,
         spared: Spared,
+        key?: MarkerKey,
     ) {
         if (!standsAlone(marker)) {
             throw new RuleError(
@@ -216,7 +235,10 @@ export class Rules {
         // A body that begins with no line before it is a private key's as well.
         const block = shapes.some((shape) => shape.isBlock) ? [bodyStart] : [];
         this.#filter = new Filter([...shapes.map(({ pattern }) => pattern), ...block]);
-        this.#exact = new Exact([this.#marker, ...values, ...walls]);
+        this.#key = key;
+        const drawn = key === undefined ? [] : [utf8(DRAWN)];
+        this.#exact = new Exact([this.#marker, ...values, ...walls, ...drawn]);
+        this.#drawn = key && 1 + values.length + walls.length;
         this.#names = [
             'overlong',
             undefined,
@@ -231,11 +253,11 @@ export class Rules {
         // A stream that reads by lines lets go at the end of one, and only a value of several lines
         // can lie across one. A named marker is as much a wall as the marker is.
         const across = this.byLine ? values.filter((value) => value.some(isBreak)) : values;
-        const longest = walls.reduce(
-            (most, wall) => Math.max(most, wall.length),
-            this.#marker.length,
+        const wall = walls.reduce(
+            (most, { length }) => Math.max(most, length),
+            Math.max(this.#marker.length, key === undefined ? 0 : DRAWN_LENGTH),
         );
-        this.#reach = across.reduce((reach, value) => Math.max(reach, value.length + longest), 0);
+        this.#reach = across.reduce((reach, value) => Math.max(reach, value.length + wall), 0);
         this.kept = Math.max(this.#reach, LONGEST_EDGE);
     }
 
@@ -243,6 +265,26 @@ export class Rules {
     key(key: string): string | undefined {
         const found = position(this.#keys, key);
         return found < 0 ? undefined : this.#names[this.#firstKey + found];
+    }
+
+    /** What a report calls the rule of `order`, which is not the marker's. */
+    name(order: number): string {
+        return String(this.#names[order]);
+    }
+
+    /** The marker of `value`, a text a document holds: drawn from it, where markers are. */
+    markerOf(value: string): string {
+        return this.#key?.marker(utf8(value)) ?? this.marker;
+    }
+
+    /** Whether `value`, a text a document holds, is a marker already. */
+    isMarker(value: string): boolean {
+        return (
+            value === this.marker ||
+            (this.#key !== undefined &&
+                value.length === DRAWN_LENGTH &&
+                drawnAt(utf8(value), 0) !== undefined)
+        );
     }
 
     /** Whether `key` is one of the settings' keys, whose value goes whatever it says. */
@@ -309,15 +351,7 @@ export class Rules {
         unread: readonly Range[] = [],
         cut?: boolean,
     ): Span[] {
-        const known: Span[] = [];
-        const markers: Range[] = [];
-        for (const { which, range } of this.#exact.found(text)) {
-            if (which === 0 || which > this.#known) {
-                markers.push(range);
-            } else {
-                known.push({ start: range[0], end: range[1], order: MARKER + which });
-            }
-        }
+        const { known, markers } = this.#exactly(text);
         // A marker of one's own may share text with a named one. Where two walls do, they are one.
         const apart = together(markers);
         const spans = known.filter(({ start, end }) => start < until && !meets(apart, start, end));
@@ -339,6 +373,22 @@ export class Rules {
             ...this.#spare(text, spans),
             ...walls.map(([start, end]) => ({ start, end, order: MARKER })),
         ];
+    }
+
+    /** The known values and the markers in `text`, also where they overlap. */
+    #exactly(text: Uint8Array): { known: Span[]; markers: Range[] } {
+        const known: Span[] = [];
+        const markers: Range[] = [];
+        for (const { which, range } of this.#exact.found(text)) {
+            // Of a drawn marker the beginning alone is looked for, and the rest is read here.
+            const marker = which === this.#drawn ? drawnAt(text, range[0]) : range;
+            if (which >= 1 && which <= this.#known) {
+                known.push({ start: range[0], end: range[1], order: MARKER + which });
+            } else if (marker !== undefined) {
+                markers.push(marker);
+            }
+        }
+        return { known, markers };
     }
 
     /**
@@ -488,7 +538,8 @@ export class Rules {
             }
             for (const [at, [from, to]] of found.entries()) {
                 const isOpen = open !== undefined && at === found.length - 1;
-                spans.push({ start: start + from, end: isOpen ? whole : start + to, order });
+                const end = isOpen ? whole : start + to;
+                spans.push({ start: start + from, end, order, part: isOpen });
             }
         }
     }
@@ -528,7 +579,7 @@ export class Rules {
             out.push(text.subarray(written, mark.start));
             if (mark.taken) {
                 const quote = mark.quote ? text.subarray(...mark.quote) : new Uint8Array();
-                out.push(quote, this.#written(mark.shown), quote);
+                out.push(quote, this.#written(text, mark), quote);
             } else {
                 out.push(text.subarray(mark.start, mark.end));
             }
@@ -560,9 +611,17 @@ export class Rules {
         return this.#shown[order - MARKER - 1] ?? 'open';
     }
 
-    /** The marker a mark that is `shown` so is written as. */
-    #written(shown: Shown): Uint8Array {
-        return typeof shown === 'string' ? this.#marker : shown;
+    /**
+     * The marker a mark in `text` is written as: the one that names it, the one drawn from its value,
+     * or the marker.
+     */
+    #written(text: Uint8Array, { start, shown, value }: Mark): Uint8Array {
+        if (typeof shown !== 'string') {
+            return shown;
+        }
+        return this.#key === undefined || value.part
+            ? this.#marker
+            : utf8(this.#key.marker(text.subarray(start, value.end)));
     }
 
     /**
@@ -593,9 +652,10 @@ export class Rules {
 
     /**
      * The ranges of `text` that each marker {@link redacted} writes in it stands for, in order, where
-     * a rule took them. A marker that was there already is none of them.
+     * a rule took them, each with the order of the rule it is counted for. A marker that was there
+     * already is none of them.
      */
-    taken(text: Uint8Array): Range[] {
+    taken(text: Uint8Array): Taken[] {
         const places = new Places(text.length);
         this.redacted(text, 0, new Map(), places);
         return places.taken();
@@ -618,7 +678,7 @@ export class Rules {
         if (read !== undefined) {
             places?.read(read.marks, text.length, (mark) => {
                 const quote = mark.quote ? mark.quote[1] - mark.quote[0] : 0;
-                return this.#written(mark.shown).length + 2 * quote;
+                return this.#written(text, mark).length + 2 * quote;
             });
         }
         return read?.out;
@@ -686,7 +746,8 @@ function marked(spans: readonly Span[], from: number, shown: (order: number) => 
     const found: Marked = { from, marks: [], covered: from };
     // The quote that a span asks the last mark to be written between, and where that span ends.
     let quoted: Quoted | undefined;
-    for (const { start, end, order, joins, quote } of sorted) {
+    for (const span of sorted) {
+        const { start, end, order, joins, quote } = span;
         const taken = order !== MARKER;
         const starts = start > found.covered || (start === found.covered && joins !== true);
         if (found.marks.length === 0 && starts) {
@@ -697,7 +758,14 @@ function marked(spans: readonly Span[], from: number, shown: (order: number) => 
         if (starts) {
             quoteLast(found.marks, quoted);
             quoted = quote && { end, quote };
-            found.marks.push({ start, end: found.covered, order, taken, shown: shown(order) });
+            found.marks.push({
+                start,
+                end: found.covered,
+                order,
+                taken,
+                shown: shown(order),
+                value: valueOf(span),
+            });
         } else if (last !== undefined) {
             if (quote && start === last.start) {
                 quoted = { end, quote };
@@ -705,6 +773,7 @@ function marked(spans: readonly Span[], from: number, shown: (order: number) => 
             // A marker that was there shares no text with what a rule took, so what a mark goes on
             // with was taken as the mark was.
             last.end = found.covered;
+            last.value = valueWith(last, span);
             last.shown = shownWith(last.shown, shown(order));
         }
     }
@@ -713,6 +782,19 @@ function marked(spans: readonly Span[], from: number, shown: (order: number) => 
         found.from = found.covered;
     }
     return found;
+}
+
+/**
+ * What a marker of `span` is drawn from. What is of a line too long to be read, or of the lines after
+ * the one a private key begins on, is a part alone.
+ */
+function valueOf({ end, order, part }: Span): Value {
+    return { end, part: part === true || order === OVERLONG };
+}
+
+/** What a marker of `mark` is drawn from once `span`, which goes on from it or is in it, is taken in. */
+function valueWith({ start, value }: Mark, span: Span): Value {
+    return span.start === start ? longest(value, valueOf(span)) : value;
 }
 
 /** The quote a span asks its mark to be written between, and where the span ends. */
@@ -861,7 +943,7 @@ function wholeLines(text: Uint8Array, spans: readonly Span[]): Span[] {
         }
         const found = sorted.slice(first, next);
         const span = found.find(({ order }) => order !== MARKER);
-        whole.push(...(span ? [{ start, end, order: span.order }] : found));
+        whole.push(...(span ? [{ start, end, order: span.order, part: true }] : found));
     }
     return whole;
 }

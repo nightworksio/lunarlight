@@ -76,6 +76,39 @@ export interface Options {
      * value handed, a stream holds back the line that has not ended, as it does with keys or shapes.
      */
     readonly handed?: readonly string[] | undefined;
+    /**
+     * The key each marker is drawn from its value with, written `[REDACTED:~1f0c9ae2]`, so a reader
+     * of a log sees that two places held one secret. None, unless it is given, and every marker is
+     * then the same.
+     *
+     * The marker is an HMAC under the key, cut to 32 bits, of the value as it is written, but for a
+     * scheme before it (`Bearer`). Without the key it says nothing more, and no guess at a PIN or a
+     * password can be tried against it, as one can against a plain hash. Whoever holds the key can
+     * try them, and so can whoever has texts of their own redacted with it and reads what comes out.
+     *
+     * The key's bytes are its UTF-8, 32 or more, and random: for one process
+     * `Array.from({ length: 2 }, () => crypto.randomUUID()).join('')`, or a secret the processes
+     * share. Keep it apart from the logs. A shorter one is refused, as `marker_key`.
+     *
+     * What says nothing of sameness is written as the marker: a private key that goes on past its
+     * line, a line too long to be read, and in a value whatever under a key is no text. A known
+     * value written by its name, with {@link namedKnown}, is written so. A drawn marker already in a
+     * text is left as it is, whichever key drew it.
+     */
+    readonly markerKey?: string | undefined;
+}
+
+/**
+ * A secret found in a text: the rule that found it and where it starts, and nothing of the secret,
+ * neither a part of it nor how long it is. It may be printed and logged.
+ */
+export interface Sighting {
+    /** The rule, as a {@link Report} names it: `known:SMTP_PASSWORD`, or `shape:jwt`. */
+    readonly rule: string;
+    /** The byte of the text's UTF-8 it starts at. */
+    readonly offset: number;
+    /** The line that is on, from 1, as an editor counts lines. */
+    readonly line: number;
 }
 
 /**
@@ -113,6 +146,8 @@ export interface Engine {
     text(given: string, report: Report): string;
     /** What each marker that {@link text} writes stands for, in their order. */
     taken(given: string): string[];
+    /** Every secret the rules find in `given`, in the order they stand. */
+    scan(given: string): Sighting[];
     /**
      * `value`, which is JSON, redacted.
      *

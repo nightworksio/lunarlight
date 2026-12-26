@@ -79,9 +79,23 @@ test("a stream answers and reports as the package's own", () => {
     expect(theirs.report).toEqual(ours.report);
 });
 
+test('a marker is drawn, and a text scanned, as by the package itself', async () => {
+    const [ours, theirs] = await both({ markerKey: 'a key for tests, and for no log!!' });
+    const text = 'é password=hunter2\r\nAuthorization: Bearer hunter2';
+    const before = count.calls();
+    expect(theirs.text(text)).toBe(ours.text(text));
+    expect(theirs.scan(text)).toEqual(ours.scan(text));
+    expect(theirs.value({ token: 'hunter2', pin: 1 })).toEqual({
+        token: '[REDACTED:~d1c32dd6]',
+        pin: '[REDACTED]',
+    });
+    expect(count.calls()).toBeGreaterThan(before);
+});
+
 test('a rule that cannot be made is refused by the same kind', async () => {
     const refused: Options[] = [
         { marker: '' },
+        { markerKey: 'x'.repeat(31) },
         { shapes: [{ name: 'a', pattern: '(?i)a' }] },
         { shapes: [{ name: 'a', pattern: 'b', proof: '(?i)c' }] },
     ];

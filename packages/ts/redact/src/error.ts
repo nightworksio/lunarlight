@@ -12,9 +12,9 @@ export class RuleError extends Error {
     /**
      * The name it has in every language. `known` is where the known values are too many or too long
      * to be looked for at once, which the wasm module alone refuses: the package's own code looks for
-     * any number of them.
+     * any number of them. `marker_key` is a key too short to draw markers with.
      */
-    readonly kind: 'marker' | 'pattern' | 'known';
+    readonly kind: 'marker' | 'pattern' | 'known' | 'marker_key';
 
     constructor(kind: RuleError['kind'], message: string) {
         super(message);

@@ -1,12 +1,20 @@
-import { lossy, utf8 } from '@nightworksio/lunarlight-bytes';
+import { lineAt, lossy, utf8 } from '@nightworksio/lunarlight-bytes';
 import { REDACTED } from '@nightworksio/lunarlight-secret';
 
+import { MarkerKey } from './drawn.ts';
 import { type Keys, isCount, listed, meansOtherwise } from './keys.ts';
 import { type Report, count } from './report.ts';
 import { Rules } from './rules.ts';
 import { Compiled, shapes } from './shape.ts';
 import { Spared } from './spared.ts';
-import { type Engine, MOST_DEPTH, MOST_VALUES, type Options, type Stream } from './engine.ts';
+import {
+    type Engine,
+    MOST_DEPTH,
+    MOST_VALUES,
+    type Options,
+    type Sighting,
+    type Stream,
+} from './engine.ts';
 import { TooMany } from './error.ts';
 import { Stream as OwnStream } from './stream.ts';
 
@@ -20,7 +28,7 @@ export class Own implements Engine {
     readonly marker: string;
     readonly #rules: Rules;
 
-    /** @throws {@link RuleError} where the marker or a pattern cannot be used. */
+    /** @throws {@link RuleError} where the marker, its key or a pattern cannot be used. */
     constructor(options: Options) {
         this.marker = options.marker ?? REDACTED;
         this.#rules = new Rules(
@@ -30,6 +38,7 @@ export class Own implements Engine {
             (options.shapes ?? shapes).map((shape) => new Compiled(shape)),
             options.namedKnown ?? false,
             new Spared(options.references && listed(options.references), options.handed ?? []),
+            options.markerKey === undefined ? undefined : new MarkerKey(options.markerKey),
         );
     }
 
@@ -40,7 +49,20 @@ export class Own implements Engine {
 
     taken(given: string): string[] {
         const text = utf8(given);
-        return this.#rules.taken(text).map(([start, end]) => lossy(text.subarray(start, end)));
+        return this.#rules
+            .taken(text)
+            .map(({ given: [start, end] }) => lossy(text.subarray(start, end)));
+    }
+
+    scan(given: string): Sighting[] {
+        const text = utf8(given);
+        // The lines are counted on from the secret before, so each byte is looked at once.
+        let [from, line] = [0, 1];
+        return this.#rules.taken(text).map(({ given: [offset], order }) => {
+            line += lineAt(text.subarray(from), offset - from) - 1;
+            from = offset;
+            return { rule: this.#rules.name(order), offset, line };
+        });
     }
 
     value(value: unknown, report: Report): unknown {
@@ -93,20 +115,31 @@ export class Own implements Engine {
             const shown = this.#texted(name, report, reading);
             const matched = this.#rules.key(name) === undefined ? shown : name;
             const rule = this.#rules.key(matched);
-            let left: unknown = marker;
             // What is spared stays, and is read as text is. A setting's value goes whatever it
             // says, as the withholder takes it; a key of another set keeps a count or a result.
             const spared = typeof value === 'string' && this.#rules.spares(matched, value);
             const otherwise = !this.#rules.setting(matched) && isOtherwise(name, value);
-            if (rule === undefined || spared || otherwise) {
-                left = this.#read(value, depth, report, another(reading));
-            } else if (value !== marker) {
-                count(report, rule);
-            }
+            const left =
+                rule === undefined || spared || otherwise
+                    ? this.#read(value, depth, report, another(reading))
+                    : this.#removed(value, rule, report);
             redacted.set(shown, redacted.has(shown) ? marker : left);
         }
         // Not by assigning each, which would make `__proto__` something else than a name.
         return Object.fromEntries(redacted);
+    }
+
+    /**
+     * The marker that stands for `value`, which `rule` of a key removes, counted unless the value is a
+     * marker already. One is drawn from a text alone.
+     */
+    #removed(value: unknown, rule: string, report: Report): string {
+        const text = typeof value === 'string' ? value : undefined;
+        if (text !== undefined && this.#rules.isMarker(text)) {
+            return text;
+        }
+        count(report, rule);
+        return text === undefined ? this.marker : this.#rules.markerOf(text);
     }
 
     /**
