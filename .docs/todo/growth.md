@@ -165,8 +165,10 @@ pull request of its own or a stack of them.
       A sequence's item added and removed, and XML and JSON as formats of
       a path.
 - [ ] **P9.155 `named` and `testkit`.** (agent:
-      `lunarlight-extractor`, S) A budget that adds to a fewest, and
-      holders, a wait and a sweep for tests.
+      `lunarlight-extractor`, S) `named`'s `Budget::adding` adds its share
+      of the length to its fewest, in every language it has. Left, in
+      `testkit`: holders, a wait and a sweep for tests, once the owner
+      says what each is to hold.
 - [ ] **P9.156 `version`, and Python over it.** (agent:
       `lunarlight-extractor`, M) Two builds of one release put in order,
       and `oci`, `registry`, `version` and `forge` for a script in
