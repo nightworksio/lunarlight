@@ -469,10 +469,23 @@ fn operation(writer: &mut Writer, call: &Call<'_>, namespace: &str, model: Optio
     if streamed::written(writer, call, &sent, &class) {
         return;
     }
+    // The answers of several statuses are told apart below, one it declines
+    // a request with among them, and only a problem is an error for sure.
+    let (answered, wrong) = if call.declines() {
+        (
+            "[$_status, $_answer, $_headers]",
+            "if (Json::problem($_headers)) {",
+        )
+    } else {
+        (
+            "[$_status, $_answer]",
+            "if ($_status < 200 || $_status > 299) {",
+        )
+    };
     writer.line(&format!(
-        "[$_status, $_answer] = $this->transport->send({method}, $_target, {headers}, {body});"
+        "{answered} = $this->transport->send({method}, $_target, {headers}, {body});"
     ));
-    writer.open("if ($_status < 200 || $_status > 299) {");
+    writer.open(wrong);
     writer.line(&failed(call));
     writer.close("}");
     returned(writer, call, &class);

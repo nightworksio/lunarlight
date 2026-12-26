@@ -374,7 +374,7 @@ impl<T: Transport> Client<T> {
 
     /// # Errors
     ///
-    /// [`Error`] where the request was not sent, the service did not answer with a success the operation names, or a body was not JSON of its type.
+    /// [`Error`] where the request was not sent, the service did not answer as the operation names, or a body was not JSON of its type.
     pub async fn archive_note(&self, id: &str) -> Result<ArchiveNoteAnswer, Error<T::Error>> {
         let mut target_ = String::new();
         target_.push_str("/notes/");
@@ -390,9 +390,11 @@ impl<T: Transport> Client<T> {
         };
         let answer_ = self.transport.send(request_).await.map_err(Error::Transport)?;
         match answer_.status {
+            _ if problem_(&answer_) => Err(refused_(answer_, &[Refusal::NoteShipped, Refusal::NoteGone])),
             200 => ::serde_json::from_slice(&answer_.body).map(ArchiveNoteAnswer::Ok).map_err(Error::Json),
             202 => ::serde_json::from_slice(&answer_.body).map(ArchiveNoteAnswer::Accepted).map_err(Error::Json),
             204 => Ok(ArchiveNoteAnswer::NoContent),
+            409 => ::serde_json::from_slice(&answer_.body).map(ArchiveNoteAnswer::Conflict).map_err(Error::Json),
             _ => Err(refused_(answer_, &[Refusal::NoteShipped, Refusal::NoteGone])),
         }
     }
@@ -469,7 +471,7 @@ impl<T: Transport> Client<T> {
 
     /// # Errors
     ///
-    /// [`Error`] where the request was not sent, the service did not answer with a success the operation names, or a body was not JSON of its type.
+    /// [`Error`] where the request was not sent, the service did not answer as the operation names, or a body was not JSON of its type.
     pub async fn replace_notes(&self, body: &[super::types::NewNote]) -> Result<ReplaceNotesAnswer, Error<T::Error>> {
         let mut target_ = String::new();
         target_.push_str("/notebook");
@@ -620,7 +622,7 @@ impl<T: Streams> Client<T> {
     }
 }
 
-/// What `archive_note` answers with: a variant for each status it succeeds on.
+/// What `archive_note` answers with: a variant for each status it answers on.
 #[derive(Debug, Clone, PartialEq)]
 pub enum ArchiveNoteAnswer {
     /// Answered on `200`.
@@ -629,9 +631,11 @@ pub enum ArchiveNoteAnswer {
     Accepted(super::types::Owner),
     /// Answered on `204`.
     NoContent,
+    /// Answered on `409`.
+    Conflict(super::types::Note),
 }
 
-/// What `replace_notes` answers with: a variant for each status it succeeds on.
+/// What `replace_notes` answers with: a variant for each status it answers on.
 #[derive(Debug, Clone, PartialEq)]
 pub enum ReplaceNotesAnswer {
     /// Answered on `200`.
@@ -678,6 +682,15 @@ fn refused_<E>(answer: Answer, named: &[Refusal]) -> Error<E> {
         Some(refusal) => Error::Refused(*refusal, answer),
         None => Error::Status(answer),
     }
+}
+
+/// Whether `answer` is a problem, as RFC 9457 writes one, by its content
+/// type: an error, though its status is one the operation answers on.
+fn problem_(answer: &Answer) -> bool {
+    answer.headers.iter().any(|(name, value)| {
+        let value = value.trim_start().to_ascii_lowercase();
+        name.eq_ignore_ascii_case("content-type") && value.starts_with("application/problem+json")
+    })
 }
 
 /// The value of the header `name` among `headers`, where one is there.

@@ -21,7 +21,9 @@ pub enum Kind {
     Name,
     /// A template is not a path template.
     Template,
-    /// A status is not a success, `2xx`.
+    /// A status is not a success, `2xx`, or one an operation declines a
+    /// request on is not an error of the request, `4xx`, or is told beside a
+    /// stream of events or a file.
     Status,
     /// A parameter of the query is given twice, or shares a name with one
     /// of the path, or is named `body`, the name of the body's own, or
@@ -151,7 +153,7 @@ impl fmt::Display for Kind {
             Self::Repeated => "the operation is in the contract already",
             Self::Name => "the name is not one every client can write",
             Self::Template => "the template is not a path template",
-            Self::Status => "the status is not a success",
+            Self::Status => "the status is not one the operation can answer on",
             Self::Parameter => "the parameter is named as another is, or as its route's is not",
             Self::Conflict => "two of one name, types or refusals, are described otherwise",
             Self::Reference => "the reference names no type of the contract",

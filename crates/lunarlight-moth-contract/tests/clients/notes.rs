@@ -71,7 +71,8 @@ impl Typed for Shape {
 
 /// The contract the round trips call: one operation of each kind, each
 /// but a public one sent with a credential in a header of its own, two
-/// that name the problems they refuse with, one that streams events,
+/// that name the problems they refuse with, one of which declines with an
+/// answer too, one that streams events,
 /// two that answer a file, in memory and streamed, one that answers a
 /// list, one that reads a list and answers one or nothing, one that
 /// answers a file of one content type, and two asked with a key, one that
@@ -93,6 +94,7 @@ pub fn notes() -> Result<Contract, Error> {
             .answers::<Note>(200)
             .answers::<Owner>(202)
             .answers_nothing(204)
+            .declines::<Note>(409)
             .refuses("NOTE_SHIPPED", 409)
             .refuses("NOTE_GONE", 410),
         Operation::get("find notes", "/notes")

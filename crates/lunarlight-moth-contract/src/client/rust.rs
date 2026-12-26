@@ -281,6 +281,17 @@ fn refused_<E>(answer: Answer, named: &[Refusal]) -> Error<E> {
     }
 }"#;
 
+/// The function that tells a problem from an answer an operation declines a
+/// request with on the same status.
+const PROBLEM: &str = r#"/// Whether `answer` is a problem, as RFC 9457 writes one, by its content
+/// type: an error, though its status is one the operation answers on.
+fn problem_(answer: &Answer) -> bool {
+    answer.headers.iter().any(|(name, value)| {
+        let value = value.trim_start().to_ascii_lowercase();
+        name.eq_ignore_ascii_case("content-type") && value.starts_with("application/problem+json")
+    })
+}"#;
+
 /// The client of a contract of no credential.
 const CLIENT: &str = r"/// The service's operations, each sent through the transport it holds.
 pub struct Client<T>(pub T);";
@@ -362,11 +373,11 @@ const ERRORS: &str = "# Errors\n\n[`Error`] where the request was not sent, the 
 const ERRORS_OF_A_STREAM: &str = "# Errors\n\n[`Error`] where the request was not sent, or the service did not answer with a success.";
 
 /// What the doc of an operation of several successes says of its errors.
-const ERRORS_OF_SEVERAL: &str = "# Errors\n\n[`Error`] where the request was not sent, the service did not answer with a success the operation names, or a body was not JSON of its type.";
+const ERRORS_OF_SEVERAL: &str = "# Errors\n\n[`Error`] where the request was not sent, the service did not answer as the operation names, or a body was not JSON of its type.";
 
 /// The reason RFC 9110 and the IANA registry give each status of success,
-/// as words a variant is named by.
-const REASONS: [(u16, &str); 10] = [
+/// and each a request is declined on most, as words a variant is named by.
+const REASONS: [(u16, &str); 16] = [
     (200, "ok"),
     (201, "created"),
     (202, "accepted"),
@@ -377,6 +388,12 @@ const REASONS: [(u16, &str); 10] = [
     (207, "multi status"),
     (208, "already reported"),
     (226, "im used"),
+    (404, "not found"),
+    (409, "conflict"),
+    (410, "gone"),
+    (412, "precondition failed"),
+    (422, "unprocessable content"),
+    (423, "locked"),
 ];
 
 /// The files of the client of `calls`: `mod.rs` and `client.rs`, and
@@ -450,6 +467,10 @@ pub(super) fn files(
         client.blank();
         client.line(REFUSED);
     }
+    if calls.iter().any(Call::declines) {
+        client.blank();
+        client.line(PROBLEM);
+    }
     if calls
         .iter()
         .any(|call| call.streamed() || call.file().is_some())
@@ -470,24 +491,23 @@ pub(super) fn files(
         client.line(FINITE);
     }
     let mut files = vec![
-        Source {
-            path: "mod.rs".to_owned(),
-            text: module.finish(),
-        },
-        Source {
-            path: "client.rs".to_owned(),
-            text: client.finish(),
-        },
+        source("mod.rs", module.finish()),
+        source("client.rs", client.finish()),
     ];
     if untyped {
         let mut types = Writer::new(Language::Rust);
         types.comment(HEADER);
-        files.push(Source {
-            path: "types/mod.rs".to_owned(),
-            text: types.finish(),
-        });
+        files.push(source("types/mod.rs", types.finish()));
     }
     files
+}
+
+/// The file at `path` of `text`.
+fn source(path: &str, text: String) -> Source {
+    Source {
+        path: path.to_owned(),
+        text,
+    }
 }
 
 /// Writes what `client.rs` holds before its operations: the request, the
@@ -583,7 +603,7 @@ fn variable(name: &str) -> String {
     named(Language::Rust, name, Casing::Snake, Place::Variable)
 }
 
-/// The name of the enum of what `call` answers with, where it succeeds on
+/// The name of the enum of what `call` answers with, where it answers on
 /// several statuses.
 fn answers_name(call: &Call<'_>) -> String {
     let name = format!("{} answer", call.operation.name);
@@ -613,7 +633,7 @@ fn answers(writer: &mut Writer, call: &Call<'_>) {
         Place::Member,
     );
     writer.doc(&format!(
-        "What `{function}` answers with: a variant for each status it succeeds on."
+        "What `{function}` answers with: a variant for each status it answers on."
     ));
     writer.line("#[derive(Debug, Clone, PartialEq)]");
     writer.open(&format!("pub enum {} {{", answers_name(call)));
@@ -841,6 +861,9 @@ fn returned(writer: &mut Writer, call: &Call<'_>) {
     }
     let answers = answers_name(call);
     writer.open("match answer_.status {");
+    if call.declines() {
+        writer.line(&format!("_ if problem_(&answer_) => Err({failed}),"));
+    }
     for answered in &call.answers {
         let variant = format!("{answers}::{}", variant(answered));
         let read = if answered.answer.is_some() {

@@ -366,17 +366,29 @@ def _sent(
     credentialed: dict[str, str] | None,
     refused: tuple[_enum.Enum, ...],
     accept: str = "application/json",
+    declined: _typing.Collection[int] = (),
 ) -> tuple[int, bytes, dict[str, str]]:
     """Sends a request that asks for `accept`, of `body` as JSON where it is
     not None, and with the headers of `credentialed`, a credential's and a
     key's, and answers the status, the body and the headers of its answer,
-    which is a success; an error of one of `refused` where its problem says
-    so."""
+    which is a success, or of a status of `declined` and no problem; an
+    error of one of `refused` where its problem says so."""
     headers, sent = _headed(accept, body, credentialed)
     status, answer, answered = transport.send(method, target, headers, sent)
-    if not 200 <= status <= 299:
+    wrong = not 200 <= status <= 299 and status not in declined
+    if wrong or (declined and _problem(answered)):
         raise _failed(status, answer, refused)
     return status, answer, answered
+
+def _problem(headers: dict[str, str]) -> bool:
+    """Whether an answer of `headers` is a problem, as RFC 9457 writes one,
+    by its content type: an error, though its status is one the operation
+    answers on."""
+    return any(
+        name.lower() == "content-type"
+        and value.lstrip().lower().startswith("application/problem+json")
+        for name, value in headers.items()
+    )
 
 def _answered(status: int, answer: bytes, hint: object) -> _typing.Any:
     """`answer` read as JSON of `hint`, or None where `hint` is None."""
@@ -426,7 +438,10 @@ def _calls(
 ) -> _typing.Any:
     """Sends a request and answers the status of its answer and its body,
     read as JSON of the type `hints` gives the status, which names it."""
-    status, answer, _ = _sent(transport, method, target, body, credentialed, refused)
+    declined = [status for status in hints if status >= 400]
+    status, answer, _ = _sent(
+        transport, method, target, body, credentialed, refused, declined=declined
+    )
     if status not in hints:
         raise _failed(status, answer, refused)
     return status, _answered(status, answer, hints[status])

@@ -315,4 +315,27 @@ foreach (['', ' a', 'a ', '"a', "a\nb", "a\n", "caf\u{e9}", str_repeat('k', 256)
     }
 }
 
+// A note archived before is answered with the note that is there,
+// and a problem of the same status is an error.
+$problem = ['Content-Type' => ' Application/Problem+JSON; charset=utf-8'];
+$archiving = new Client(new Fake([
+    [200, '{"text": "mine"}', []],
+    [409, '{"text": "theirs"}', []],
+    [409, '{"code": "NOTE_SHIPPED", "text": "none"}', $problem],
+    [409, '{"text": "none"}', $problem],
+    [410, '{"text": "none"}', []],
+]), 's3cret');
+foreach ([[200, 'mine'], [409, 'theirs']] as [$status, $text]) {
+    $archived = $archiving->archiveNote('a');
+    holds($archived['status'] === $status && $archived['body']->text === $text, 'the note archived read ' . var_export($archived, true));
+}
+foreach ([[409, Refusal::NoteShipped], [409, null], [410, null]] as [$status, $refusal]) {
+    try {
+        $archiving->archiveNote('a');
+        throw new RuntimeException("an error of {$status} was taken");
+    } catch (ClientError $error) {
+        holds($error->status === $status && $error->refusal === $refusal, "the error of {$status} said {$error->status}");
+    }
+}
+
 echo "it conforms\n";

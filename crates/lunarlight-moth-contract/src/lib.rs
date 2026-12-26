@@ -243,7 +243,7 @@ pub use lunarlight_moth::Keyed;
 /// [`Change::Type`] holds.
 pub use lunarlight_schema::What;
 pub use openapi::Version;
-pub use operation::{Form, Held, Method, Operation, Query, Refusal, Success};
+pub use operation::{Declined, Form, Held, Method, Operation, Query, Refusal, Success};
 pub use rule::{Ask, Asking, Faults, Ruled, Rules};
 pub use typed::{Described, Typed, Types};
 pub use valid::{INVALID, Invalid, MOST_PLACES, MOST_PLACES_BYTES, UNCHECKED, Unchecked, Valid};

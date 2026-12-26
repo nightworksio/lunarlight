@@ -47,6 +47,16 @@ its model. It holds to these rules:
   299 as it; a client of several reads which status was answered, and
   takes one it does not name as an error. `diff` holds a status of several
   newly answered to break a client.
+- An operation may decline a request with an answer its caller reads, on a
+  status of `4xx` beside its successes: `declines`, a save that comes after
+  another's answered `409` with the text that is there. Each client answers
+  with it by its status, as with one of several successes. A problem on that
+  status is an error still, told by its content type,
+  `application/problem+json`. OpenAPI writes both under the one status.
+  `diff` holds its type changing to break a client, and a status new or gone
+  to break none. An operation of a stream, a file or a `HEAD` declines with
+  no answer. A document another wrote is read without them, each listed:
+  there an error's JSON is said of every failure.
 - An operation may say its body is checked: one off its type is answered
   `422` with a problem whose `errors` names each place, by its JSON
   Pointer in the body and the keyword it does not meet, and whose

@@ -267,4 +267,29 @@ for text in ("", " a", "a ", '"a', "a\nb", "a\n", "caf\u00e9", "k" * 256):
     else:
         raise AssertionError(f"{text!r} was taken as a key")
 
+# A note archived before is answered with the note that is there,
+# and a problem of the same status is an error.
+problem = {"Content-Type": " Application/Problem+JSON; charset=utf-8"}
+archiving = Client(
+    Fake(
+        [
+            (200, b'{"text": "mine"}', {}),
+            (409, b'{"text": "theirs"}', {}),
+            (409, b'{"code": "NOTE_SHIPPED", "text": "none"}', problem),
+            (409, b'{"text": "none"}', problem),
+            (410, b'{"text": "none"}', {}),
+        ]
+    ),
+    "s3cret",
+)
+assert archiving.archive_note("a") == (200, types.Note(text="mine"))
+assert archiving.archive_note("a") == (409, types.Note(text="theirs"))
+for status, refusal in ((409, Refusal.NOTE_SHIPPED), (409, None), (410, None)):
+    try:
+        archiving.archive_note("a")
+    except ClientError as error:
+        assert (error.status, error.refusal) == (status, refusal), error
+    else:
+        raise AssertionError(f"an error of {status} was taken")
+
 print("it conforms")

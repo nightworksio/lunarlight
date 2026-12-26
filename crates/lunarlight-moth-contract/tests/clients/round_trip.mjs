@@ -240,4 +240,27 @@ for (const text of ["", " a", "a ", '"a', "a\nb", "a\n", "caf\u00e9", "k".repeat
   assert.throws(() => new IdempotencyKey(text), RangeError);
 }
 
+// A note archived before is answered with the note that is there,
+// and a problem of the same status is an error.
+const problem = { "content-type": " Application/Problem+JSON; charset=utf-8" };
+answers.push(
+  [200, '{"text": "mine"}'],
+  [409, '{"text": "theirs"}'],
+  [409, '{"code": "NOTE_SHIPPED", "text": "none"}', problem],
+  [409, '{"text": "none"}', problem],
+  [410, '{"text": "none"}'],
+);
+assert.deepEqual(await client.archiveNote("a"), { status: 200, body: { text: "mine" } });
+assert.deepEqual(await client.archiveNote("a"), { status: 409, body: { text: "theirs" } });
+for (const [status, refusal] of [
+  [409, "NOTE_SHIPPED"],
+  [409, undefined],
+  [410, undefined],
+]) {
+  await assert.rejects(
+    client.archiveNote("a"),
+    (error) => error instanceof ClientError && error.status === status && error.refusal === refusal,
+  );
+}
+
 console.log("it conforms");

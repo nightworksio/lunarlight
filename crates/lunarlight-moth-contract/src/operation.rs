@@ -9,6 +9,10 @@ use crate::media::{EVERY, FILE};
 use crate::rule::Rules;
 use crate::typed::{Described, Typed, Types};
 
+mod declined;
+
+pub use declined::Declined;
+
 /// The content types of a file of any: the bytes of anything, and the
 /// range of every type.
 const ANY: [&str; 2] = [FILE, EVERY];
@@ -370,6 +374,9 @@ pub struct Operation {
     /// Whether its successes are the `204` of nothing it has until it is
     /// told one, which the first it is told takes the place of.
     pub(crate) untold: bool,
+    /// What it answers with where it declines a request with an answer of a
+    /// type, in the order of their statuses.
+    pub(crate) declined: Vec<Declined>,
     /// Each problem it names, in the order of their statuses, and of their
     /// naming within one.
     pub(crate) refusals: Vec<Refusal>,
@@ -409,6 +416,7 @@ impl Operation {
             body_carried: Carried::One,
             successes: vec![Success::new(204, None, Form::Json)],
             untold: true,
+            declined: Vec::new(),
             refusals: Vec::new(),
             public: false,
             checked: false,
@@ -853,11 +861,12 @@ impl Operation {
     }
 
     /// The name of each type it answers with, in the order of their
-    /// statuses.
+    /// statuses, a success's before one it declines with.
     pub(crate) fn answers_named(&self) -> impl Iterator<Item = &String> {
         self.successes
             .iter()
             .filter_map(|success| success.answer.as_ref())
+            .chain(self.declined.iter().map(|declined| &declined.answer))
     }
 
     /// Its route, whatever its parameters are named: its template's

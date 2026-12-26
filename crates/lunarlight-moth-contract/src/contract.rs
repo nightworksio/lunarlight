@@ -15,7 +15,7 @@ use crate::error::{Error, Kind};
 use crate::format::Formats;
 use crate::keyword::identifiers;
 use crate::media::{EVENTS, is_json};
-use crate::operation::{Method, Operation, Refusal, Success, folded, shape};
+use crate::operation::{Form, Method, Operation, Refusal, Success, folded, shape};
 use crate::rule::kinds;
 use crate::typed::Types;
 
@@ -331,9 +331,17 @@ impl Contract {
         {
             return Err(Error::new(Kind::Status, name));
         }
+        // A client takes a stream or a file on any success, so it has no
+        // other answer to tell one from.
+        let alone = successes.iter().any(|success| success.form != Form::Json);
+        let mut declined = operation.declined.iter();
+        if declined.any(|declined| alone || !(400..=499).contains(&declined.status)) {
+            return Err(Error::new(Kind::Status, name));
+        }
         let unread = matches!(operation.method, Method::Get | Method::Head | Method::Trace);
         let unanswered = |status| operation.method == Method::Head || matches!(status, 204 | 205);
         if (unread && operation.body.is_some())
+            || (operation.method == Method::Head && !operation.declined.is_empty())
             || successes
                 .iter()
                 .any(|success| unanswered(success.status) && success.carries())

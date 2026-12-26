@@ -499,7 +499,16 @@ impl<'d> Reader<'d> {
                         }
                         None if checked => {}
                         None if operation.keyed.is_some() && keyed::refuses(members(response)) => {}
-                        None => self.skips.push(Reason::Response, written),
+                        None => {
+                            self.skips.push(Reason::Response, written);
+                            continue;
+                        }
+                    }
+                    let content = response.get("content".into());
+                    if let Some(content) = content
+                        && let Some(problem) = of(content, PROBLEM)
+                    {
+                        self.others(content, problem);
                     }
                 }
                 None if written.name() == "default" && problem(response) => {}

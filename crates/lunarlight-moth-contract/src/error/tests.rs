@@ -42,7 +42,7 @@ fn each_kind_has_its_name_and_its_sentence() {
             "the operation is in the contract already",
             "the name is not one every client can write",
             "the template is not a path template",
-            "the status is not a success",
+            "the status is not one the operation can answer on",
             "the parameter is named as another is, or as its route's is not",
             "two of one name, types or refusals, are described otherwise",
             "the reference names no type of the contract",

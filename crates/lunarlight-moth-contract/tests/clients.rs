@@ -455,6 +455,55 @@ fn the_rust_client_reads_an_answer_by_the_status_it_was_answered_on() {
 }
 
 #[test]
+fn the_rust_client_answers_with_what_a_request_is_declined_with_and_a_problem_is_an_error() {
+    let answer = |status: u16, media: &str, body: &str| Answer {
+        status,
+        headers: vec![("Content-Type".to_owned(), media.to_owned())],
+        body: body.as_bytes().to_vec(),
+    };
+    let problem = " Application/Problem+JSON; charset=utf-8";
+    let taken = r#"{"code": "NOTE_SHIPPED", "text": "none"}"#;
+    let client = client(vec![
+        answer(200, "application/json", r#"{"text": "mine"}"#),
+        answer(409, "application/json", r#"{"text": "theirs"}"#),
+        answer(409, problem, taken),
+        answer(409, problem, r#"{"text": "none"}"#),
+        answer(410, "application/json", r#"{"text": "none"}"#),
+    ]);
+    let archive = || answered(client.archive_note("a")).unwrap();
+    let note = |text: &str| types::Note {
+        text: text.to_owned(),
+        created_at: None,
+        owner: None,
+        tags: None,
+        meta: None,
+    };
+    assert_eq!(
+        archive().unwrap(),
+        rust::ArchiveNoteAnswer::Ok(note("mine"))
+    );
+    assert_eq!(
+        archive().unwrap(),
+        rust::ArchiveNoteAnswer::Conflict(note("theirs"))
+    );
+    let refused = archive();
+    assert!(
+        matches!(
+            refused,
+            Err(rust::Error::Refused(rust::Refusal::NoteShipped, _))
+        ),
+        "{refused:?}"
+    );
+    for status in [409, 410] {
+        let failed = archive();
+        assert!(
+            matches!(&failed, Err(rust::Error::Status(answer)) if answer.status == status),
+            "{failed:?}"
+        );
+    }
+}
+
+#[test]
 fn the_rust_client_writes_each_text_of_a_repeated_query_as_a_pair() {
     let found = Answer {
         status: 200,
@@ -564,11 +613,19 @@ fn the_rust_client_tells_a_refusal_its_operation_names_from_any_other_error() {
         headers: Vec::new(),
         body: body.as_bytes().to_vec(),
     };
+    // On a status an operation declines on, the media type tells a problem.
+    let problem = Answer {
+        headers: vec![(
+            "Content-Type".to_owned(),
+            "application/problem+json".to_owned(),
+        )],
+        ..answer(409, r#"{"code": "NOTE_GONE"}"#)
+    };
     let client = client(vec![
         answer(409, r#"{"title": "Taken", "code": "NOTE_TAKEN"}"#),
         answer(409, r#"{"title": "Shipped", "code": "NOTE_SHIPPED"}"#),
         answer(410, r#"{"code": "NOTE_GONE"}"#),
-        answer(409, r#"{"code": "NOTE_GONE"}"#),
+        problem,
         answer(206, r#"{"code": "NOTE_SHIPPED"}"#),
         answer(500, "not a problem"),
     ]);

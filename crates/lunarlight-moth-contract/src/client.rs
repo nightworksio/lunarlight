@@ -304,14 +304,14 @@ struct Call<'c> {
     body: Option<String>,
     /// Whether the body is a list.
     body_listed: bool,
-    /// What it answers with on each status of success, in their order.
+    /// What it answers with on each status of success, in their order, and
+    /// then on each status it declines a request on.
     answers: Vec<Answered<'c>>,
     /// Whether it is sent with the contract's credential.
     guarded: bool,
 }
 
-/// What an operation answers with on one status of success, as a client
-/// reads it.
+/// What an operation answers with on one status, as a client reads it.
 struct Answered<'c> {
     status: u16,
     /// The type, by its name in the contract and the name the language
@@ -376,19 +376,32 @@ impl<'c> Call<'c> {
                     listed: success.listed,
                     media: success.content_type(),
                 })
+                .chain(operation.declined.iter().map(|declined| Answered {
+                    status: declined.status,
+                    answer: Some((declined.answer(), written(&declined.answer))),
+                    form: Form::Json,
+                    listed: false,
+                    media: None,
+                }))
                 .collect(),
             guarded: guarded && !operation.public,
         }
     }
 
-    /// What it answers with where it succeeds on one status, which a client
-    /// takes any success as; and nothing where it succeeds on several,
+    /// What it answers with where it answers on one status, which a client
+    /// takes any success as; and nothing where it answers on several,
     /// which a client tells apart by their status.
     fn single(&self) -> Option<&Answered<'c>> {
         match self.answers.as_slice() {
             [one] => Some(one),
             _ => None,
         }
+    }
+
+    /// Whether it declines a request with an answer, which a client tells
+    /// from a problem of the same status.
+    fn declines(&self) -> bool {
+        !self.operation.declined.is_empty()
     }
 
     /// The type of each event's data, by its name in the contract and the

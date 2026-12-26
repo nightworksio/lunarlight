@@ -873,3 +873,23 @@ fn what_stands_beside_a_reference_to_a_type_is_listed_in_3_0() {
         )]
     );
 }
+
+#[test]
+fn an_answer_beside_a_problem_that_names_its_codes_is_listed() {
+    let problem =
+        r#""application/problem+json": {"schema": {"properties": {"code": {"enum": ["TAKEN"]}}}}"#;
+    let (contract, skipped) = answering(&format!(
+        r#""200": {}, "409": {{"description": "Taken.", "content": {{"application/json": {{}}, {problem}}}}}"#,
+        note()
+    ));
+    let operation = &contract.operations()[0];
+    assert_eq!(operation.refusals()[0].code(), "TAKEN");
+    assert_eq!(operation.declined(), []);
+    assert_eq!(
+        places(&skipped),
+        [(
+            "/paths/~1notes/get/responses/409/content/application~1json",
+            "media_type"
+        )]
+    );
+}

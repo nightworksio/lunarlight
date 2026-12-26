@@ -8,6 +8,7 @@ use crate::Typed;
 use crate::carrier::Carrier;
 use crate::testing::{Note, Shape, notes};
 
+mod declined;
 mod keyed;
 mod listed;
 mod refused;
@@ -679,7 +680,7 @@ fn each_client_answers_an_operation_of_several_successes_with_its_status() {
         "_ => Err(Error::Status(answer_)),",
         "pub enum ArchiveNoteAnswer {",
         "Accepted(super::types::Shape),",
-        "a success the operation names",
+        "the service did not answer as the operation names",
     ] {
         assert!(written.contains(line), "{line}\n{written}");
     }

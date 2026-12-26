@@ -907,3 +907,30 @@ fn a_change_of_what_a_webhook_carries_breaks_whoever_reads_it() {
     );
     assert_eq!(changes(&page, &page), []);
 }
+
+#[test]
+fn what_a_request_is_declined_with_breaks_a_client_where_its_type_changes_alone() {
+    let save = || Operation::put("save", "/notes/{id}").answers_nothing(204);
+    let none = contract([save()]);
+    let one = contract([save().declines::<Note>(409)]);
+    let at = "PUT /notes/{id} answer 409";
+    let added = changes(&none, &one);
+    assert!(
+        added.contains(&change(at, "status_added", false)),
+        "{added:?}"
+    );
+    let removed = changes(&one, &none);
+    assert!(
+        removed.contains(&change(at, "status_removed", false)),
+        "{removed:?}"
+    );
+    assert_eq!(changes(&one, &one.clone()), []);
+    let other = contract([save().declines::<Other>(409)]);
+    let retyped = changes(&one, &other);
+    assert!(
+        retyped.contains(&change(at, "answer_retyped", true)),
+        "{retyped:?}"
+    );
+    assert!(!has(&retyped, "status_added"), "{retyped:?}");
+    assert!(!has(&retyped, "status_removed"), "{retyped:?}");
+}

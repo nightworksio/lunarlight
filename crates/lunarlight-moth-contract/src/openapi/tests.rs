@@ -3,6 +3,7 @@ use crate::testing::{NewNote, notes};
 use crate::typed::Described;
 use crate::{Carrier, Client, Language};
 
+mod declined;
 mod forms;
 mod lists;
 mod refused;

@@ -75,6 +75,23 @@ let successes: Vec<(u16, Option<&str>)> = operation
 assert_eq!(successes, [(200, Some("Note")), (202, None)]);
 ```
 
+A status that is no success may hold an answer too. A save that comes after
+another's is answered `409` with the note that is there, so its caller can
+show both. Say so with `declines`:
+
+<!-- from: crates/lunarlight-moth-contract/src/operation/declined.rs -->
+
+```rust
+// The note as it is saved, or as another saved it before.
+let save = Operation::put("save note", "/notes/{id}")
+    .body::<Note>()
+    .answers::<Note>(200)
+    .declines::<Note>(409);
+```
+
+Each client then answers with the note of either status and tells you which.
+Any other failure is an error, and so is a problem (RFC 9457) on `409`.
+
 A type that names another adds it with `uses`, so the contract holds
 every type its schemas name:
 

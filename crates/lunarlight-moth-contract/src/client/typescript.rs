@@ -573,6 +573,17 @@ const OPENED: [(&str, &str, &str); 4] = [
     ),
 ];
 
+/// The function that tells a problem from an answer an operation declines a
+/// request with on the same status.
+const PROBLEM: &str = r#"/**
+ * Whether `answer` is a problem, as RFC 9457 writes one, by its content
+ * type: an error, though its status is one the operation answers on.
+ */
+function _problem(answer: Response): boolean {
+  const type = (answer.headers.get("content-type") ?? "").trimStart().toLowerCase();
+  return type.startsWith("application/problem+json");
+}"#;
+
 /// The function that writes a body.
 const WRITE: &str = r#"/**
  * `value` as JSON, refusing a number that is not finite, which JSON has no
@@ -634,6 +645,10 @@ pub(super) fn files(
     if !refused.is_empty() {
         client.blank();
         client.line(REFUSED);
+    }
+    if calls.iter().any(Call::declines) {
+        client.blank();
+        client.line(PROBLEM);
     }
     if calls.iter().any(|call| call.operation.body.is_some()) {
         client.blank();
@@ -786,7 +801,13 @@ fn operation(writer: &mut Writer, call: &Call<'_>) {
         writer.line("body: _json(body),");
     }
     writer.close("});");
-    writer.open("if (!_answer.ok) {");
+    // The answers of several statuses are told apart below, one it declines
+    // a request with among them, and only a problem is an error for sure.
+    writer.open(if call.declines() {
+        "if (_problem(_answer)) {"
+    } else {
+        "if (!_answer.ok) {"
+    });
     writer.line(&failed(call));
     writer.close("}");
     returned(writer, call);

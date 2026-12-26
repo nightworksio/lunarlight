@@ -119,10 +119,12 @@ pub enum Change {
     /// An operation of one success answers another status on it.
     StatusChanged,
     /// An operation of several successes, or of one where it had several,
-    /// answers on a status of success it did not answer on.
+    /// answers on a status of success it did not answer on, or an operation
+    /// declines a request with an answer on a status it did not.
     StatusAdded,
     /// An operation of several successes, or of one where it had several,
-    /// no longer answers on a status of success.
+    /// no longer answers on a status of success, or an operation no longer
+    /// declines a request with an answer on a status.
     StatusRemoved,
     /// An operation reads a parameter of its query that is new.
     QueryAdded,
@@ -572,6 +574,7 @@ fn operation(
             }
         }
     }
+    declined(at, was, now, push);
     for query in &was.query {
         let place = format!("{at} ?{}", query.name);
         let found = now.query.iter().find(|other| other.name == query.name);
@@ -603,6 +606,34 @@ fn operation(
         }
     }
     refusals(at, was, now, push);
+}
+
+/// Each change of what `was` declines a request with to what `now` does, one
+/// operation at `at`. A client that is answered on a status it does not name
+/// takes it as an error, so one that is new or gone breaks none.
+fn declined(
+    at: &str,
+    was: &Operation,
+    now: &Operation,
+    push: &mut impl FnMut(String, Change, bool),
+) {
+    for one in &was.declined {
+        let place = format!("{at} answer {}", one.status);
+        let found = now.declined.iter().find(|it| it.status == one.status);
+        match found {
+            None => push(place, Change::StatusRemoved, false),
+            Some(other) if other.answer != one.answer => {
+                push(place, Change::AnswerRetyped, true);
+            }
+            Some(_) => {}
+        }
+    }
+    for one in &now.declined {
+        if !was.declined.iter().any(|it| it.status == one.status) {
+            let place = format!("{at} answer {}", one.status);
+            push(place, Change::StatusAdded, false);
+        }
+    }
 }
 
 /// Each change of the problems `was` names to those `now` does, one

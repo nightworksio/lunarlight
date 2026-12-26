@@ -24,6 +24,8 @@
 //!   status of a problem it names, whose member `code` is one of theirs,
 //!   each status it is refused on for its key, whose member `kind` is one
 //!   of Moth's for it or any other,
+//!   each status it declines a request on with an answer, whose body of
+//!   `application/json` names its type beside the problem of that status,
 //!   `422` where its body is checked, a problem that names each place the
 //!   body is off its type in `errors`, with the kind of each rule it is held
 //!   to beside its type, and `default`, an RFC 9457 problem
@@ -44,7 +46,7 @@
 //! document it was published as, and compared with the one an application
 //! builds.
 
-use std::collections::BTreeMap;
+use std::collections::{BTreeMap, BTreeSet};
 
 use lunarlight_codegen::Casing;
 use lunarlight_http::PathTemplate;
@@ -58,12 +60,11 @@ use crate::contract::{Contract, DEFS};
 use crate::error::{Error, Kind};
 use crate::format::Formats;
 use crate::keyed::{self, HEADER};
-use crate::media::{EVENTS, FILE, JSON, PROBLEM, STREAMED, is_json};
+use crate::media::{EVENTS, FILE, JSON, STREAMED, is_json};
 use crate::moved::{moved, tree};
 use crate::operation::{Carried, Form, Held, Method, Operation, Query, Success};
 use crate::retirement::{self, RETIREMENT};
 use crate::typed::Types;
-use crate::valid::ERRORS;
 
 mod events;
 mod problems;
@@ -72,7 +73,7 @@ mod version;
 mod webhooks;
 
 pub(crate) use events::{DATA, ITEM, data};
-use problems::{invalid, problem};
+use problems::{checks, coded, codes, error, invalid, members, or_answer, problem};
 pub(crate) use rules::{opened, ruled_by};
 pub use version::Version;
 pub(crate) use webhooks::{POST, WEBHOOKS};
@@ -314,8 +315,9 @@ struct Refs<'a> {
     /// Each status of success, the place of the type answered on it, and
     /// how it is answered.
     successes: Vec<(String, Option<String>, &'a Success)>,
-    /// Each status of an error the document names.
-    refused: Vec<(String, Refused<'a>)>,
+    /// Each status of an error the document names, with the problems it is
+    /// one of, and the place of the type of the answer it declines with.
+    refused: Vec<(String, Option<Refused<'a>>, Option<String>)>,
     /// What says when the operation goes, where it is going.
     retirement: Option<Vec<(&'static str, String)>>,
 }
@@ -331,27 +333,33 @@ struct Refused<'a> {
 
 /// The places `operation`'s types are named at in the document.
 fn refs(operation: &Operation) -> Refs<'_> {
-    let mut refused: Vec<(u16, Vec<&str>)> = Vec::new();
+    let mut problems: BTreeMap<u16, Vec<&str>> = BTreeMap::new();
     for refusal in &operation.refusals {
-        match refused.last_mut() {
-            Some((last, codes)) if *last == refusal.status => codes.push(&refusal.code),
-            _ => refused.push((refusal.status, vec![&refusal.code])),
-        }
+        problems
+            .entry(refusal.status)
+            .or_default()
+            .push(&refusal.code);
     }
     // The answer to a checked body, and to a key that is refused, is one
     // response with the problems the operation names on its status, and one
     // of no code where it names none there.
     let checked = operation.checked.then_some(UNPROCESSABLE);
     for status in checked.into_iter().chain(keyed::statuses(operation.keyed)) {
-        if let Err(at) = refused.binary_search_by_key(&status, |(status, _)| *status) {
-            refused.insert(at, (status, Vec::new()));
-        }
+        problems.entry(status).or_default();
     }
-    let refused = refused
+    let mut declined: BTreeMap<u16, String> = operation
+        .declined
+        .iter()
+        .map(|declined| (declined.status, place(&declined.answer)))
+        .collect();
+    let statuses: BTreeSet<u16> = problems.keys().chain(declined.keys()).copied().collect();
+    let refused = statuses
         .into_iter()
-        .map(|(status, codes)| {
+        .map(|status| {
             let kinds = keyed::kinds(operation.keyed, status);
-            (status.to_string(), Refused { codes, kinds })
+            let problem = problems.remove(&status);
+            let problem = problem.map(|codes| Refused { codes, kinds });
+            (status.to_string(), problem, declined.remove(&status))
         })
         .collect();
     Refs {
@@ -469,13 +477,20 @@ fn operated<'a>(
             (status.as_str(), answer)
         })
         .collect();
-    responses.extend(refs.refused.iter().map(|(status, refused)| {
-        let answer = if operation.checked && status == INVALID {
-            invalid(refused, &operation.rules)
-        } else {
-            problem(refused)
+    let errors = refs.refused.iter();
+    responses.extend(errors.filter_map(|(status, refused, declined)| {
+        let problem = refused.as_ref().map(|refused| {
+            if operation.checked && status == INVALID {
+                invalid(refused, &operation.rules)
+            } else {
+                problem(refused)
+            }
+        });
+        let answer = match declined {
+            Some(place) => Some(or_answer(schema(place), problem)),
+            None => problem,
         };
-        (status.as_str(), answer)
+        answer.map(|answer| (status.as_str(), answer))
     }));
     responses.push(("default", problem(&Refused::default())));
     members.push(("responses", New::Object(responses)));
@@ -630,7 +645,7 @@ fn operation(
         operation.body_carried = Carried::of(listed);
     }
     let responses = item.get("responses".into()).ok_or_else(|| unread(item))?;
-    let (mut operation, successes) = refusing(operation, responses)?;
+    let (mut operation, successes) = refusing(operation, responses, version)?;
     if successes.is_empty() {
         return Err(unread(responses));
     }
@@ -678,12 +693,13 @@ fn operation(
     Ok(operation)
 }
 
-/// `operation`, refusing as each response of an error's status among
-/// `responses` says, and the responses of any other status but `default`,
+/// `operation`, refusing and declining as each response of an error's status
+/// among `responses` says, and the responses of any other status but `default`,
 /// which are read as its successes.
 fn refusing(
     mut operation: Operation,
     responses: Node<'_>,
+    version: Version,
 ) -> Result<(Operation, Vec<Node<'_>>), Error> {
     let mut successes = Vec::new();
     for response in object(responses)? {
@@ -695,6 +711,22 @@ fn refusing(
             successes.push(response);
             continue;
         };
+        // JSON of a type, beside a problem or alone, is an answer the
+        // operation declines a request with.
+        let answer = response
+            .get("content".into())
+            .and_then(|content| content.get(JSON.into()));
+        if let Some(answer) = answer {
+            let base = format!("{} answer {status}", operation.name);
+            let (named, listed) = typed(answer, &mut operation.types, &base, version)?;
+            if listed {
+                return Err(unread(answer));
+            }
+            operation = operation.declining(status, named);
+            if members(response).is_none() {
+                continue;
+            }
+        }
         // The places a body is off are read back by the member that
         // holds them, and the codes of the problems it names by theirs.
         // A response of an error's status with neither is no part of a
@@ -721,51 +753,6 @@ fn refusing(
         }
     }
     Ok((operation, successes))
-}
-
-/// The members of the problem `response` answers with, where it is one.
-fn members(response: Node<'_>) -> Option<Node<'_>> {
-    response
-        .get("content".into())
-        .and_then(|content| content.get(PROBLEM.into()))
-        .and_then(|media| media.get("schema".into()))
-        .and_then(|schema| schema.get("properties".into()))
-}
-
-/// Whether `response` is the answer to a body that is off its type, as
-/// this crate writes it: a problem with the member that holds each place.
-fn checks(response: Node<'_>) -> bool {
-    members(response).is_some_and(|members| members.get(ERRORS.into()).is_some())
-}
-
-/// The codes the problem `response` answers with is one of, where its
-/// member `code` names any.
-fn coded(response: Node<'_>) -> Option<Node<'_>> {
-    members(response)
-        .and_then(|members| members.get(CODE.into()))
-        .and_then(|code| code.get("enum".into()))
-}
-
-/// The status of an error `key` of a response names, `4xx` or `5xx`.
-fn error(key: &str) -> Option<u16> {
-    key.parse::<u16>()
-        .ok()
-        .filter(|status| (400..=599).contains(status))
-}
-
-/// The code of each problem `response` answers with, as its member `code`
-/// names them; a response of anything else is not as a document is
-/// written.
-fn codes(response: Node<'_>) -> Result<Vec<&str>, Error> {
-    let codes = coded(response).ok_or_else(|| unread(response))?;
-    let Value::Array(array) = codes.value() else {
-        return Err(unread(codes));
-    };
-    let named: Vec<&str> = array.items().filter_map(|code| code.as_str()).collect();
-    if named.is_empty() || named.len() != array.items().count() {
-        return Err(unread(codes));
-    }
-    Ok(named)
 }
 
 /// The scheme of security the document `root` requires of each operation,
@@ -907,12 +894,24 @@ fn carried<'n>(
     let [json] = only.as_slice() else {
         return Err(unread(content));
     };
+    let (name, listed) = typed(*json, types, base, version)?;
+    Ok((name, listed, *json))
+}
+
+/// The name of the type `json` carries, a media type of a body or an
+/// answer, and whether it carries a list of it, as [`carried`] reads one.
+fn typed(
+    json: Node<'_>,
+    types: &mut Types,
+    base: &str,
+    version: Version,
+) -> Result<(String, bool), Error> {
     let schema = match json.name() {
         JSON => json.get("schema".into()),
-        EVENTS => events::read(*json, version),
+        EVENTS => events::read(json, version),
         _ => None,
     }
-    .ok_or_else(|| unread(*json))?;
+    .ok_or_else(|| unread(json))?;
     let members = object(schema)?;
     let each = items(schema, &members);
     let (schema, members, listed) = match each {
@@ -924,13 +923,13 @@ fn carried<'n>(
         && let Some(place) = reference.as_str()
     {
         return component(place)
-            .map(|name| (name, listed, *json))
-            .ok_or_else(|| unread(*json));
+            .map(|name| (name, listed))
+            .ok_or_else(|| unread(json));
     }
     let name = Casing::Pascal.of(base);
     let moved = moving(schema, COMPONENTS, DEFS);
     types.insert(&name, &tree(schema, &moved).compact());
-    Ok((name, listed, *json))
+    Ok((name, listed))
 }
 
 #[cfg(test)]

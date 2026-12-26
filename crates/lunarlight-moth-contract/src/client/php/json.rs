@@ -92,6 +92,19 @@ pub(super) const JSON_BODY: &str = r#"    ];
     }
 
     /**
+     * Whether an answer of `headers` is a problem, as RFC 9457 writes one, by
+     * its content type: an error, though its status is one the operation
+     * answers on.
+     *
+     * @param array<string, string> $headers
+     */
+    public static function problem(array $headers): bool
+    {
+        $type = array_change_key_case($headers)['content-type'] ?? '';
+        return str_starts_with(strtolower(ltrim($type)), 'application/problem+json');
+    }
+
+    /**
      * Whether `value` is of `type`, and what it reads as.
      *
      * @param array{string, mixed} $type
