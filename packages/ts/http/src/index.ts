@@ -16,7 +16,9 @@
 // itself; and a session with a service, carried on each request of one and opened again where it is
 // refused; and a request held to the hosts its secrets are bound to: which secret it would take
 // where it may not go, at its own URL and at the URL a redirect leads to, a body sealed from a text
-// that keeps its secrets' hosts, and a URL written from a bound secret that stays bound.
+// that keeps its secrets' hosts, and a URL written from a bound secret that stays bound; and what a
+// server writes beside a body: the security headers of an answer with a Content-Security-Policy of
+// typed parts, what a limit allows and what is left of it, and a route's retirement.
 
 export { Authorization } from './authorization.ts';
 export {
@@ -58,6 +60,7 @@ export {
     weakenedTag,
 } from './coding.ts';
 export { Credential, CredentialError, type CredentialKind } from './credential.ts';
+export { Csp, type Directive, Nonce, type Source } from './csp.ts';
 export { httpDate, mailDate } from './date.ts';
 export { isToken } from './field.ts';
 export {
@@ -149,6 +152,15 @@ export {
     SessionError,
     type SessionKind,
 } from './session.ts';
+export {
+    type QuotaPolicy,
+    type QuotaStanding,
+    RATE_LIMIT,
+    RATE_LIMIT_DRAFT,
+    RATE_LIMIT_POLICY,
+    quotaPolicies,
+    quotaStandings,
+} from './quota.ts';
 export { type Client, type Forwarding, HOP_BY_HOP, endToEnd, forwardedClient } from './proxy.ts';
 export {
     ByteRange,
@@ -188,6 +200,8 @@ export {
     succeeded,
     tooLongClause,
 } from './response.ts';
+export { Retirement, RetirementError, type RetirementFault } from './retirement.ts';
+export { HSTS_SECONDS, type Referrer, SecurityHeaders, type SecurityPart } from './security.ts';
 export { passes, type Refusal, refusalOf } from './refusal.ts';
 export { type Headers, header, headerValues, retryAfter } from './retry.ts';
 export {

@@ -34,7 +34,9 @@ HTTP read as the Rust crate `lunarlight-http` reads it:
 - a conversation with a service held as values, which sends nothing itself;
 - a session with a service, carried on each request of one and opened again
   where it is refused;
-- a request held to the hosts its secrets are bound to.
+- a request held to the hosts its secrets are bound to;
+- the security headers of an answer, what a limit allows and what is left
+  of it, and a route's retirement, each written.
 
 It needs `@nightworksio/lunarlight-bytes`, `@nightworksio/lunarlight-calendar`,
 `@nightworksio/lunarlight-clock`, `@nightworksio/lunarlight-ip`,
@@ -244,6 +246,19 @@ timestamp('2026-01-01T00:00:00.5+01:00'); // 1767222000500000000n
   answers beyond this machine, and a port left out is the scheme's.
   `admitsHost` and `admitsOrigin` ask for one of the two alone, for a
   caller to whom the other is somebody else's to hold.
+- `SecurityHeaders.strict()` is the security headers of an answer: a
+  Content-Security-Policy, `Strict-Transport-Security`, `nosniff`, a
+  referrer policy and no framing, each changed by a method and left out by
+  its name (`without`). `write` answers them, the second only where the
+  client's connection is over TLS. A `Csp` is written from typed parts, so
+  no text ends a directive, and `'nonce'` is the answer's `Nonce`, made of
+  16 bytes drawn for that answer alone, which is never kept.
+- `quotaPolicies` and `quotaStandings` write `RateLimit-Policy` and
+  `RateLimit` by the version of the IETF draft that `RATE_LIMIT_DRAFT`
+  names, and are nothing where a limit cannot be written.
+- A `Retirement` writes `Deprecation`, `Sunset` and the links to what
+  follows a route and to where its going is explained. A `RetirementError`
+  is of the kind `moment`, `order` or `target`.
 - A `Flow` is a conversation with a service, held as values: `start` is the
   first `HttpRequest`, and `answer` reads each `HttpResponse` to a `Step`,
   `{ act: 'send', request }` or `{ act: 'done', found }`. It sends nothing,
@@ -382,7 +397,7 @@ The answers are those of `vectors/http/date/`, `retry-after/`,
 `structured/dictionary/`, `host/`, `resolve/`, `base/`, `rate-limit/`,
 `link/`, `percent/`, `media/read/`, `cookie/`, `idempotency/`,
 `unanswered/`, `call/`, `authorization/read/`, `target/read/`, `form/`,
-`proxy/`, `range/`, `coding/` and `local/`.
+`proxy/`, `range/`, `coding/`, `local/`, `security/`, `quota/` and `retirement/`.
 
 The rest of the crate, its other fields, its request builders and its port
 for a client, is Rust's alone.
