@@ -36,6 +36,10 @@ const FACTOR_ON: &str = "factor_on";
 /// The kind of the notice that a second factor was turned off.
 const FACTOR_OFF: &str = "factor_off";
 
+/// The kind of the notice that an authenticator app was turned off, as too
+/// many of its codes were wrong.
+const APP_OFF: &str = "app_off";
+
 /// The kind of the notice that new recovery codes were made.
 const RECOVERY_CODES: &str = "recovery_codes";
 
@@ -52,7 +56,13 @@ const PASSWORDS: [&str; 4] = [VERIFY, RESET, TAKEN, PASSWORD_CHANGED];
 const PASSKEYS: [&str; 1] = [PASSKEY];
 
 /// The notices of a second factor.
-const SECOND_FACTOR: [&str; 4] = [FACTOR_ON, FACTOR_OFF, RECOVERY_CODES, RECOVERY_USED];
+const SECOND_FACTOR: [&str; 5] = [
+    FACTOR_ON,
+    FACTOR_OFF,
+    APP_OFF,
+    RECOVERY_CODES,
+    RECOVERY_USED,
+];
 
 /// The notices of access keys.
 const ACCESS_KEYS: [&str; 1] = [ACCESS_KEY];
@@ -236,6 +246,21 @@ impl Wording {
     /// As [`taken`](Self::taken) says.
     pub fn factor_off(self, template: Template) -> Result<Self, MailError> {
         self.plain(FACTOR_OFF, template)
+    }
+
+    /// The same, the mail that tells a person that their authenticator app
+    /// was turned off, as a hundred of its codes in a row were wrong, worded
+    /// as `template`.
+    ///
+    /// Whoever tried them had proved the first factor. So it says that the
+    /// password should be changed, where the person has one, and that a
+    /// recovery code signs in and turns the app on again.
+    ///
+    /// # Errors
+    ///
+    /// As [`taken`](Self::taken) says.
+    pub fn app_off(self, template: Template) -> Result<Self, MailError> {
+        self.plain(APP_OFF, template)
     }
 
     /// The same, the mail that tells a person that new recovery codes

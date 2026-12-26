@@ -42,6 +42,7 @@ fn changes(wording: Wording) -> Result<Wording, MailError> {
         .passkey(said("passkey"))?
         .factor_on(said("factor_on"))?
         .factor_off(said("factor_off"))?
+        .app_off(said("app_off"))?
         .recovery_codes(said("recovery_codes"))?
         .recovery_used(said("recovery_used"))?
         .access_key(Template::new("access_key", "{name}: was it you?").html("<b>{name}</b>"))
@@ -96,6 +97,7 @@ fn a_change_to_an_account_is_told_in_the_words_of_its_kind() {
         "passkey",
         "factor_on",
         "factor_off",
+        "app_off",
         "recovery_codes",
         "recovery_used",
     ] {
@@ -128,9 +130,13 @@ fn an_application_that_has_none_of_a_kind_says_so_and_words_the_rest() {
         assert_eq!(none.plain(kind, ADA), Err(MailError::unworded(kind)));
     }
     let first = || Wording::new().without_passwords();
+    let plain = || Template::new("s", "t");
+    let factor = first().without_passkeys().factor_on(plain());
+    let factor = factor.and_then(|some| some.factor_off(plain())).unwrap();
     let left = [
         (first(), "passkey"),
         (first().without_passkeys(), "factor_on"),
+        (factor, "app_off"),
         (
             first().without_passkeys().without_second_factor(),
             "access_key",

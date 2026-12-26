@@ -67,6 +67,7 @@ fn wording() -> Wording {
         .and_then(|some| some.passkey(Template::new("Pass", "One was added.")))
         .and_then(|some| some.factor_on(Template::new("On", "It is on.")))
         .and_then(|some| some.factor_off(Template::new("Off", "It is off.")))
+        .and_then(|some| some.app_off(Template::new("Wrong", "Too many were.")))
         .and_then(|some| some.recovery_codes(Template::new("Codes", "They are new.")))
         .and_then(|some| some.recovery_used(Template::new("Used", "One was used.")))
         .and_then(|some| some.access_key(Template::new("Key", "{name} was made.")))
