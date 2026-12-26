@@ -218,7 +218,8 @@ and its implementations; the other values are in [L1 values](l1.md) and
   `Verifier`; it writes the signing input and the token and signs
   through `Signer`. `Compact::unverified_claims` reads what a signed
   token says of itself, its payload as a JSON object, without checking
-  its signature, for a party that only hands the token on.
+  its signature, for a party that only hands the token on. A payload in
+  which an object names a member twice, however deep, is `malformed`.
 - A JWT a caller signs has its header written by `jwt_header`, or by
   `typed_jwt_header` under a type of its own (RFC 8725, section 3.11), and
   its `Claims` in the order they are added, with no space, so the bytes
@@ -521,8 +522,8 @@ and its implementations; the other values are in [L1 values](l1.md) and
   are held as secrets: a dump shows what names them alone.
 - It answers `claims/` too: `Compact::unverifiedClaims()` reads the
   claims a token makes of itself, unchecked, as `json_decode` reads them,
-  in their order, and refuses a token with no signature or a payload that
-  is no JSON object as `JwsReason::Malformed`.
+  in their order, and refuses a token with no signature, or a payload that
+  is no JSON object or names a member twice, as `JwsReason::Malformed`.
 - It answers `cose-key/` too: `PublicKey::fromCose()` reads the
   `COSE_Key` some bytes start with, within the crate's bounds, as a
   `CoseKey` of the key, the algorithm its `alg` names and the bytes it
