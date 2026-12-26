@@ -1,6 +1,7 @@
-//! A PKCS#12 bundle (RFC 7292) of a certificate and its private key, as a
-//! server that takes its certificate and key as one file reads it, which
-//! [`Bundling`] describes byte by byte.
+//! A PKCS#12 bundle (RFC 7292) of a certificate and its private key: one
+//! written as a server that takes its certificate and key as one file reads
+//! it, which [`Bundling`] describes byte by byte, and one anybody wrote
+//! read within bounds, as [`Unbundling`] says.
 
 use std::fmt;
 
@@ -9,13 +10,23 @@ use aes_gcm::aes::{Aes256, Block};
 use hmac::{Hmac, Mac as _};
 use lunarlight_crypto::der::{self, Tag};
 use lunarlight_crypto::x509::Certificate;
-use lunarlight_crypto::{CryptoError, PrivateKey};
+use lunarlight_crypto::{CryptoError, Hash, PrivateKey};
 use lunarlight_rand::Random;
 use lunarlight_secret::Secret;
 use sha2::{Digest as _, Sha256};
 use zeroize::Zeroizing;
 
 use crate::RustCrypto;
+
+mod cipher;
+mod derive;
+mod read;
+
+use derive::{Use, derived};
+pub use read::{
+    MOST_PKCS12_BAGS, MOST_PKCS12_BYTES, MOST_PKCS12_DEPTH, MOST_PKCS12_READ_ITERATIONS,
+    OldAlgorithm, UnbundleError, Unbundled, Unbundling,
+};
 
 /// The iterations each key of a bundle is derived with, where the caller
 /// names no other.
@@ -43,14 +54,10 @@ const KEY_LENGTH: usize = 32;
 /// The bytes of AES's block.
 const BLOCK: usize = 16;
 
-/// The bytes SHA-256 hashes at a time, which RFC 7292's derivation fills its
-/// salt and its password out to.
+/// The bytes SHA-256 hashes at a time.
 const SHA256_BLOCK: usize = 64;
 
-/// The identifier RFC 7292's derivation takes for a MAC's key.
-const MAC_KEY: u8 = 3;
-
-/// The contents of the object identifiers written here.
+/// The contents of the object identifiers written and read here.
 const DATA: &[u8] = &[0x2a, 0x86, 0x48, 0x86, 0xf7, 0x0d, 0x01, 0x07, 0x01];
 const ENCRYPTED_DATA: &[u8] = &[0x2a, 0x86, 0x48, 0x86, 0xf7, 0x0d, 0x01, 0x07, 0x06];
 const SHROUDED_KEY_BAG: &[u8] = &[
@@ -465,51 +472,26 @@ fn cbc(key: &[u8; KEY_LENGTH], iv: [u8; BLOCK], plain: &[u8]) -> Vec<u8> {
 }
 
 /// The HMAC-SHA256 of `safe` under the key RFC 7292's appendix B derives
-/// for a MAC from `password` and `salt` with `iterations` of SHA-256.
+/// for a MAC from `password` and `salt` with `iterations` of SHA-256: the
+/// password as a `BMPString` ending in two zero bytes.
 fn mac(password: &str, salt: &[u8], iterations: u32, safe: &[u8]) -> [u8; KEY_LENGTH] {
     // HMAC fills a key shorter than its hash's block with zeros, so the key
     // so filled is the same key, of the one length its type takes whole.
     let mut key = Zeroizing::new([0; SHA256_BLOCK]);
-    for (byte, derived) in key
-        .iter_mut()
-        .zip(mac_key(password, salt, iterations).iter())
-    {
-        *byte = *derived;
+    let taken = derived(
+        Hash::Sha256,
+        Use::Mac,
+        password,
+        salt,
+        iterations,
+        KEY_LENGTH,
+    );
+    for (byte, taken) in key.iter_mut().zip(taken.iter()) {
+        *byte = *taken;
     }
     let mut hmac = <Hmac<Sha256> as KeyInit>::new((&*key).into());
     hmac.update(safe);
     hmac.finalize().into_bytes().into()
-}
-
-/// The key RFC 7292's appendix B derives for a MAC from `password` and
-/// `salt` with `iterations` of SHA-256: the hash of a block of the
-/// identifier 3, the salt and the password as a `BMPString` ending in two
-/// zero bytes, each repeated to a whole number of blocks, hashed again
-/// `iterations` less one times. A key of SHA-256's length takes one hash,
-/// so the derivation's later rounds are never reached.
-fn mac_key(password: &str, salt: &[u8], iterations: u32) -> Zeroizing<[u8; KEY_LENGTH]> {
-    // UTF-16, as OpenSSL writes a password of characters past the first
-    // plane: in two units each.
-    let mut unicode: Zeroizing<Vec<u8>> =
-        Zeroizing::new(password.encode_utf16().flat_map(u16::to_be_bytes).collect());
-    unicode.extend_from_slice(&[0, 0]);
-    let mut input = Zeroizing::new(vec![MAC_KEY; SHA256_BLOCK]);
-    input.extend_from_slice(&filled(salt));
-    input.extend_from_slice(&filled(&unicode));
-    let mut key = Zeroizing::new([0; KEY_LENGTH]);
-    key.copy_from_slice(&Sha256::digest(input.as_slice()));
-    for _ in 1..iterations {
-        let again = Sha256::digest(key.as_slice());
-        key.copy_from_slice(&again);
-    }
-    key
-}
-
-/// `bytes` repeated to the least whole number of SHA-256's blocks that holds
-/// them.
-fn filled(bytes: &[u8]) -> Zeroizing<Vec<u8>> {
-    let length = bytes.len().next_multiple_of(SHA256_BLOCK);
-    Zeroizing::new(bytes.iter().copied().cycle().take(length).collect())
 }
 
 #[cfg(test)]

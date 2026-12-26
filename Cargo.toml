@@ -350,6 +350,11 @@ aes-gcm = { version = "0.11", default-features = false, features = ["aes", "zero
 # a host without AES in its instructions. In the same family, on the
 # `aead` and `poly1305` above.
 chacha20poly1305 = { version = "0.11", default-features = false, features = ["zeroize"] }
+# The ciphers of an older PKCS#12 bundle, triple DES and RC2, which is read
+# only where its caller allows each by name and nothing is ever written
+# under. In the family of `aes-gcm`'s AES, on the same `cipher`.
+des = { version = "0.9", default-features = false, features = ["zeroize"] }
+rc2 = { version = "0.9", default-features = false, features = ["zeroize"] }
 hkdf = { version = "0.13", default-features = false }
 # What a libsodium sealed box is written with: X25519 on the curve
 # `ed25519-dalek` already brings, HSalsa20 and XSalsa20, Poly1305, and

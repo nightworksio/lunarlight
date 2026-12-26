@@ -17,4 +17,14 @@ whether it holds, and where it is from:
   half was not kept. ACVP's cases with an empty context all fail to hold,
   so these are the ones that hold.
 
+`pkcs12.json` holds PKCS#12 bundles to read: the password they are all
+under, the private key in PKCS#8 and its certificate each of them holds,
+another certificate that is not the key's, and each bundle in base64 with
+the old algorithms it is read under. The key is RFC 8037's, of its
+appendix A, and the certificates were signed by a key made for these tests
+whose private half was not kept. `sha256_aes256`, `legacy`, `triple_des`
+and `rc2_128` were written by OpenSSL 4.1's `pkcs12 -export`; the others,
+whose choices its command line does not offer, were laid out by hand, each
+value encrypted by its `enc`, and its `pkcs12` reads each.
+
 None of them is a credential.
