@@ -484,6 +484,26 @@ async fn a_request_with_no_total_is_given_up_on_at_the_idle_and_not_before() {
     assert_eq!(body_of(&quiet, get(&url)).await, "ab".repeat(10));
 }
 
+/// The redirect and the answer it leads to are each well within the policy's
+/// total, and the answer keeps coming: the deadline is over both.
+#[tokio::test]
+async fn a_request_led_to_an_answer_that_keeps_coming_is_given_up_on_at_the_deadline() {
+    let pause = Duration::from_millis(20);
+    let dripping = pausing(500, pause, Duration::ZERO).await;
+    let onward = format!("Location: http://127.0.0.1:{dripping}/\r\n");
+    let (port, _) = serve(vec![answer("302 Found", &onward, "")]).await;
+    let policy = Policy {
+        redirects: 1,
+        ..Policy::STANDARD.outward(Outward::InternalAllowed)
+    };
+    let brief = Timeout::new(Duration::from_millis(300)).unwrap();
+    let client = crate::client(policy.deadline(brief)).unwrap();
+    let url = format!("http://127.0.0.1:{port}/");
+    let passed = client.send(get(&url)).await.unwrap_err();
+    assert_eq!(passed.unanswered(), UnansweredKind::TimedOut);
+    assert_eq!(passed.reason(), Policy::DEADLINE_PASSED);
+}
+
 fn through(proxy: Proxy) -> Policy {
     Policy {
         proxy,
