@@ -113,12 +113,14 @@ const BUDGETS: Readonly<Record<string, number>> = {
     // and a row written with each cell guarded and quoted; its bytes are read as UTF-8, UTF-16 or
     // Windows-1252 by `lines`' decoders, and a text's UTF-8 is `bytes`'.
     csv: 2_700,
-    // A report's findings with their evidence and places, and its six renderings: text, JSON,
+    // A report's findings with their evidence and places, and its renderings: text, JSON,
     // GitHub's annotations, a step's summary kept within its size, SARIF and GitLab's Code Quality
     // with the fingerprint the two share; a workflow command's escapes are `ci`'s, the digest
     // `crypto`'s and a value's secrets `secret`'s. Raised for an application's own object, read
-    // with each key once and written compacted as it was spelt, near 150 of it.
-    doctor: 3_900,
+    // with each key once and written compacted as it was spelt, near 150 of it; and for a
+    // seventh rendering, a report as the annotations of a check run, each check placed or listed
+    // apart, as records and as JSON.
+    doctor: 4_300,
     // Base64 in its four spellings, each read back as it is written, and the one lenient reader;
     // hexadecimal in either case; and the percent-encoder and decoder over bytes with the two sets
     // an encoder keeps.

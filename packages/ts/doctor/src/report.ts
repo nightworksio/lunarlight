@@ -1,6 +1,7 @@
 import { utf8 } from '@nightworksio/lunarlight-bytes';
 import { parseObject } from '@nightworksio/lunarlight-json';
 
+import { type Annotated, annotated, annotations } from './annotated.ts';
 import { type Finding, type Status, worst } from './finding.ts';
 import { STEP_SUMMARY, codeQuality, markdown, sarif } from './ci.ts';
 import { github, text } from './render.ts';
@@ -206,6 +207,25 @@ export class Report {
      */
     codeQuality(unplacedAt?: string, indented = false): string {
         return codeQuality(this, unplacedAt, indented);
+    }
+
+    /**
+     * The report as the annotations of a check run on a forge: one for each check that did not
+     * simply hold, at the line its finding points at or at line 1 of its file. A finding that
+     * points at no file is at line 1 of `unplacedAt` where it is given, and is listed apart
+     * otherwise, since a check run takes no annotation without a file.
+     */
+    annotated(unplacedAt?: string): Annotated {
+        return annotated(this, unplacedAt);
+    }
+
+    /**
+     * The report as the annotations of a check run, written as JSON: what {@link Report.annotated}
+     * places, each as its `path`, `line`, `column`, `level`, `title` and `message`, and the id of
+     * each check it leaves unplaced. One line, or indented where `indented` is asked.
+     */
+    annotations(unplacedAt?: string, indented = false): string {
+        return annotations(this, unplacedAt, indented);
     }
 
     /**
