@@ -1,0 +1,33 @@
+{
+  "component": "redact",
+  "case": "stream/named-not-where-a-value-of-another-name-overlaps-one-let-go-of",
+  "input": {
+    "rules": {
+      "named_known": true,
+      "known": [
+        {
+          "name": "A",
+          "value": "abcd"
+        },
+        {
+          "name": "B",
+          "value": "cdef"
+        }
+      ],
+      "keys": {},
+      "shapes": []
+    },
+    "pieces": [
+      "x abcdef and all of",
+      " what is after it, y abcd"
+    ]
+  },
+  "expect": {
+    "ok": {
+      "text": "x [REDACTED] and all of what is after it, y [REDACTED:A]",
+      "report": {
+        "known:A": 2
+      }
+    }
+  }
+}

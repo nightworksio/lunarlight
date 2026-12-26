@@ -1,0 +1,25 @@
+{
+  "component": "redact",
+  "case": "known/named-not-by-what-is-in-the-lines-of-a-private-key",
+  "input": {
+    "rules": {
+      "named_known": true,
+      "known": [
+        {
+          "name": "K",
+          "value": "QUJDREVG"
+        }
+      ]
+    },
+    "text": "-----BEGIN PRIV<>ATE KEY-----\nQUJDREVGR0hJSktMTU5PUFFSU1RVVldYWVo=\nQUJDREVGR0hJSktMTU5PUFFSU1RVVldYWVo=\n-----END PRIV<>ATE KEY-----\na QUJDREVG\n"
+  },
+  "expect": {
+    "ok": {
+      "text": "[REDACTED]\na [REDACTED:K]\n",
+      "report": {
+        "known:K": 1,
+        "shape:private_key": 1
+      }
+    }
+  }
+}

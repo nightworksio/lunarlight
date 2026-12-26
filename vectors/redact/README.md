@@ -51,8 +51,13 @@ as the marker.
 Where matches overlap, their one marker names them only where every known
 value among them has the one name that is shown; what a key or a shape takes
 with them does not change that. A line left after the last reading is the
-marker. A named marker already in the text is a wall, as the marker is, and
-where a marker of one's own shares text with one, the two are one wall.
+marker, and so is a line too long to be read. A named marker already in the
+text is a wall, as the marker is, and where a marker of one's own shares text
+with one, the two are one wall.
+
+A private key that goes on past its line is named by the known values that
+start on that line alone. What is in the lines after it changes nothing: a
+stream has written the marker by then.
 
 With a `marker_key`, each marker is drawn from the value it stands for:
 `[REDACTED:~`, eight lower-case hexadecimal digits and `]`, whatever
