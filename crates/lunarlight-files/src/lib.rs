@@ -103,6 +103,23 @@
 //! A listing whose pin is gone is refused as
 //! [`FilesErrorKind::Expired`], and is started again.
 //!
+//! # A file written in pieces
+//!
+//! A [`Files`] is handed a file whole. One too large for that is staged:
+//! [`StagedFiles::stage`] makes it beside its place under a name of its own,
+//! [`Staged::add`] writes each piece as it comes, and [`Staged::land`] makes
+//! it durable and moves it to its place, whole or not at all, so no reader
+//! sees part of one.
+//!
+//! One given up on is taken away, by [`Staged::abandon`] or as it is let go
+//! of where the platform can. What a crash leaves is taken away by
+//! [`StagedFiles::sweep`], by its age.
+//!
+//! In a store of objects each is a write in parts, which [`PartedObjects`]
+//! asks of the store and [`ObjectFiles`] makes files of. An implementation
+//! that has no such write implements neither port: files kept on a branch
+//! are written whole.
+//!
 //! # Links
 //!
 //! A client that sends a large file through the program holds the program
@@ -123,9 +140,11 @@
 //! With the `grants` feature, which is off by default, `Grants` makes and
 //! checks what a directory of the host is served by: a grant is a JWT (RFC
 //! 7519, held to RFC 8725) for one method on one path of one route until it
-//! expires, and `GrantedLinks` the links that carry one. The route asks
-//! `Grants::check` before it opens the file, and `Upload::takes` before it
-//! keeps one.
+//! expires, and `GrantedLinks` the links that carry one.
+//!
+//! The route asks `Grants::check` before it opens the file, and holds what it
+//! is sent to the grant's `Upload`: whole by `Upload::takes`, or a piece at a
+//! time by `Upload::receiving`.
 //!
 //! # Credentials
 //!
@@ -172,9 +191,11 @@ mod kept;
 mod links;
 mod object_files;
 mod objects;
+mod parts;
 mod port;
 #[cfg(feature = "problem")]
 mod problem;
+mod staged;
 mod walk;
 
 pub use below::{Below, MOST_SEGMENT_BYTES, Names, Reading, Separators};
@@ -184,7 +205,7 @@ pub use failed::{FilesError, FilesErrorKind};
 #[cfg(feature = "grants")]
 pub use grants::{
     FEWEST_KEY_BYTES, GrantError, Granted, GrantedLinks, Grants, MOST_GRANT_BYTES, PARAMETER,
-    UploadError,
+    Receiving, UploadError,
 };
 pub use kept::Kept;
 pub use links::{
@@ -194,5 +215,7 @@ pub use links::{
 };
 pub use object_files::ObjectFiles;
 pub use objects::{DynObjects, Keys, Objects, ObjectsError};
+pub use parts::{DynPartedObjects, PartedObjects, Unfinished};
 pub use port::{DynFiles, Files};
+pub use staged::{DynStaged, DynStagedFiles, Staged, StagedFiles};
 pub use walk::{Asked, Cursor, Descent, Found, Listing, MOST_CURSOR_BYTES, Walk, Walked};

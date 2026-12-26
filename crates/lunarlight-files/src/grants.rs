@@ -17,7 +17,7 @@ use std::fmt;
 
 use lunarlight_clock::{Clock, whole_second};
 use lunarlight_crypto::jws::{Claims, Compact, compact, signing_input};
-use lunarlight_crypto::{Algorithm, Digest, Hash, SharedKey, hmac, hmac_holds};
+use lunarlight_crypto::{Algorithm, Digesting, Hash, SharedKey, hmac, hmac_holds};
 use lunarlight_encoding::percent::{self, Kept};
 use lunarlight_encoding::{decode_base64url, encode_base64url};
 use lunarlight_http::{Base, MediaType};
@@ -237,17 +237,77 @@ impl Upload {
     /// The first of [`UploadError::TooLarge`], [`UploadError::MediaType`]
     /// and [`UploadError::Checksum`] that holds.
     pub fn takes(&self, sent_as: Option<&str>, contents: &[u8]) -> Result<(), UploadError> {
-        if u64::try_from(contents.len()).unwrap_or(u64::MAX) > self.most() {
-            return Err(UploadError::TooLarge);
-        }
+        let mut receiving = Receiving::of(self);
+        receiving.take(contents)?;
+        self.sent_as(sent_as)?;
+        receiving.ended()
+    }
+
+    /// The same, of an upload whose bytes come a piece at a time, said to be
+    /// `sent_as`: what holds each piece to it, so that a file is never held
+    /// whole and no more of one is read than it may have.
+    ///
+    /// # Errors
+    ///
+    /// [`UploadError::MediaType`] where it was not sent as its media type.
+    pub fn receiving(&self, sent_as: Option<&str>) -> Result<Receiving, UploadError> {
+        self.sent_as(sent_as)?;
+        Ok(Receiving::of(self))
+    }
+
+    /// Whether `sent_as` is its media type.
+    fn sent_as(&self, sent_as: Option<&str>) -> Result<(), UploadError> {
         let sent_as = sent_as.and_then(MediaType::parse);
         if sent_as.is_none() || sent_as != MediaType::parse(self.media_type()) {
             return Err(UploadError::MediaType);
         }
-        let digest = Digest::of(contents);
+        Ok(())
+    }
+}
+
+/// An upload under way, held to its size and its checksum as its bytes come:
+/// what [`Upload::receiving`] answers.
+#[derive(Debug)]
+pub struct Receiving {
+    /// How many bytes more it may have.
+    left: u64,
+    /// The SHA-256 of the bytes it is held to.
+    wanted: Option<[u8; 32]>,
+    digesting: Digesting,
+}
+
+impl Receiving {
+    /// None of the bytes of `upload` yet.
+    fn of(upload: &Upload) -> Self {
+        Self {
+            left: upload.most(),
+            wanted: upload.checksum().copied(),
+            digesting: Digesting::new(),
+        }
+    }
+
+    /// Takes the bytes that come next.
+    ///
+    /// # Errors
+    ///
+    /// [`UploadError::TooLarge`] where they are more than it may have.
+    pub fn take(&mut self, piece: &[u8]) -> Result<(), UploadError> {
+        let length = u64::try_from(piece.len()).unwrap_or(u64::MAX);
+        self.left = self.left.checked_sub(length).ok_or(UploadError::TooLarge)?;
+        self.digesting.take(piece);
+        Ok(())
+    }
+
+    /// Whether the bytes, once all of them came, are those it is held to.
+    ///
+    /// # Errors
+    ///
+    /// [`UploadError::Checksum`] where its checksum is of others.
+    pub fn ended(self) -> Result<(), UploadError> {
+        let digest = self.digesting.digest();
         if self
-            .checksum()
-            .is_some_and(|sha256| sha256 != digest.as_bytes())
+            .wanted
+            .is_some_and(|wanted| wanted != *digest.as_bytes())
         {
             return Err(UploadError::Checksum);
         }

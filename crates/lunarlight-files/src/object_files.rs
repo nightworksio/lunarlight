@@ -196,6 +196,20 @@ impl<O: Objects> ObjectFiles<O> {
         Ok(())
     }
 
+    /// The way to `path` made as `kept` says, where a file may be put there:
+    /// where no directory stands at its name.
+    pub(crate) async fn made_for(&self, path: &Below, kept: Kept) -> Result<(), FilesError> {
+        self.made_way(path, kept).await?;
+        if self.holds(path, &marker(path.as_str())).await? {
+            return Err(FilesError::new(
+                FilesErrorKind::Refused,
+                path,
+                "a directory stands at its name",
+            ));
+        }
+        Ok(())
+    }
+
     /// What the store names of the keys that begin with `prefix` and sort
     /// after `after`, held to their order; its refusal said of
     /// `directory`.
@@ -355,14 +369,7 @@ impl<O: Objects> Files for ObjectFiles<O> {
     }
 
     async fn write(&self, path: &Below, contents: Vec<u8>, kept: Kept) -> Result<(), FilesError> {
-        self.made_way(path, kept).await?;
-        if self.holds(path, &marker(path.as_str())).await? {
-            return Err(FilesError::new(
-                FilesErrorKind::Refused,
-                path,
-                "a directory stands at its name",
-            ));
-        }
+        self.made_for(path, kept).await?;
         self.objects
             .put(path.as_str(), contents)
             .await

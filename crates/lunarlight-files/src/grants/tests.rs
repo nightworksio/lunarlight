@@ -1,5 +1,6 @@
 use std::time::Duration;
 
+use lunarlight_crypto::Digest;
 use lunarlight_http::Plain;
 use lunarlight_testkit::FakeClock;
 
@@ -305,4 +306,24 @@ fn each_refusal_has_its_name_and_its_sentence() {
     ] {
         assert_eq!((error.kind(), error.to_string().as_str()), (kind, said));
     }
+}
+
+#[test]
+fn an_upload_is_held_to_its_size_and_checksum_as_its_pieces_come() {
+    let digest = Digest::of("hello");
+    let upload = Upload::new("text/plain", 5).sha256(*digest.as_bytes());
+    let refused = upload.receiving(Some("text/html")).unwrap_err();
+    assert_eq!(refused, UploadError::MediaType);
+    let receiving = || upload.receiving(Some("Text/Plain")).unwrap();
+    let mut whole = receiving();
+    for piece in ["he", "", "llo"] {
+        assert_eq!(whole.take(piece.as_bytes()), Ok(()));
+    }
+    assert_eq!(whole.take(b"!"), Err(UploadError::TooLarge));
+    assert_eq!(whole.ended(), Ok(()));
+    let mut cut = receiving();
+    assert_eq!(cut.take(b"hell"), Ok(()));
+    assert_eq!(cut.ended(), Err(UploadError::Checksum));
+    let any = Upload::new("text/plain", 5);
+    assert_eq!(any.receiving(Some("text/plain")).unwrap().ended(), Ok(()));
 }
