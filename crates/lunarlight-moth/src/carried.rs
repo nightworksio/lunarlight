@@ -11,12 +11,12 @@
 
 use std::sync::{Arc, Mutex, MutexGuard, PoisonError};
 
-use http::header::{CACHE_CONTROL, LINK};
+use http::header::{CACHE_CONTROL, LINK, SET_COOKIE};
 use http::request::Parts;
 use http::{HeaderMap, HeaderName, HeaderValue, StatusCode};
 #[cfg(feature = "limit")]
 use lunarlight_http::quota::{self, Policy, Standing};
-use lunarlight_http::{Nonce, Retirement, SecurityHeaders};
+use lunarlight_http::{CacheControl, Nonce, Retirement, SecurityHeaders};
 use lunarlight_rand::Random;
 
 use crate::nonce::{self, NonceUndrawn};
@@ -53,6 +53,8 @@ struct Held {
     security: Option<Arc<SecurityHeaders>>,
     /// The answer's nonce, where its handler took one.
     nonce: Option<Nonce>,
+    /// Whether an admission found who sent the request.
+    admitted: bool,
     /// That the route is going, as the innermost group that says so has it.
     retirement: Option<Arc<Retirement>>,
     /// What each limit that counted the request allows.
@@ -79,6 +81,7 @@ impl Carried {
             held: Mutex::new(Held {
                 security,
                 nonce: None,
+                admitted: false,
                 retirement: None,
                 #[cfg(feature = "limit")]
                 policies: Vec::new(),
@@ -105,6 +108,12 @@ impl Carried {
         if let Some(held) = &mut self.held().security {
             *held = Arc::clone(security);
         }
+    }
+
+    /// Says that an admission found who sent the request, so that its answer
+    /// is theirs alone unless its handler says otherwise.
+    pub(crate) fn admitted(&self) {
+        self.held().admitted = true;
     }
 
     /// Says in the answer that its route is going, as `retirement` says, in
@@ -157,7 +166,7 @@ impl Carried {
     /// A header the answer has already is its handler's to say, and is left
     /// as it is. An answer whose nonce was taken is kept by no cache,
     /// whatever its handler says: a nonce read from a kept page marks the
-    /// script of whoever reads it.
+    /// script of whoever reads it. Any other is kept as [`kept`] has it.
     ///
     /// The answer that sends a client elsewhere, a `3xx`, says nothing of
     /// the limits, as the draft of their fields asks: a client may read them
@@ -169,6 +178,8 @@ impl Carried {
             for name in KEPT_ANYWAY {
                 answer.remove(name);
             }
+        } else {
+            kept(answer, held.admitted);
         }
         let written = held
             .security
@@ -201,6 +212,44 @@ impl Carried {
             }
         }
     }
+}
+
+/// Holds an answer that is one client's own to that client.
+///
+/// One to a request that was `admitted` is `private, no-store`, unless its
+/// handler wrote a `Cache-Control`, which names who may keep it: what an
+/// answer says to whoever signed in, no cache gives to another. One that
+/// sets a cookie is kept by no cache that several clients share, whatever
+/// its handler says: that cookie may be a session, and RFC 9111, section
+/// 7.3, has a cache keep it as any other header.
+fn kept(answer: &mut HeaderMap, admitted: bool) {
+    let cookie = answer.contains_key(SET_COOKIE);
+    let written = if answer.contains_key(CACHE_CONTROL) {
+        cookie.then(|| {
+            let said = cache_control(answer);
+            said.map_or_else(CacheControl::unkept, |said| said.unshared())
+        })
+    } else {
+        (admitted || cookie).then(CacheControl::unkept)
+    };
+    if cookie {
+        for name in KEPT_ANYWAY {
+            answer.remove(name);
+        }
+    }
+    if let Some(value) = written.and_then(|kept| HeaderValue::from_str(&kept.to_string()).ok()) {
+        answer.insert(CACHE_CONTROL, value);
+    }
+}
+
+/// What the `Cache-Control` of `answer` says, its lines read as one: nothing
+/// where it is not one `lunarlight-http` writes.
+pub(crate) fn cache_control(answer: &HeaderMap) -> Option<CacheControl> {
+    let lines = answer.get_all(CACHE_CONTROL).iter();
+    let lines = lines
+        .map(HeaderValue::to_str)
+        .collect::<Result<Vec<_>, _>>();
+    CacheControl::read(&lines.ok()?.join(", "))
 }
 
 /// Puts the header `name` of `value` in `answer`, where it has none of the

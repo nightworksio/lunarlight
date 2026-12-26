@@ -15,6 +15,7 @@ use http::request::Parts;
 
 use crate::app::App;
 use crate::before::kinds;
+use crate::carried::Carried;
 use crate::held::Hold;
 
 lunarlight_port::port! {
@@ -43,6 +44,51 @@ lunarlight_port::port! {
     /// how an application keeps the admissions of the feature crates it is
     /// handed.
     pub trait DynAdmission;
+}
+
+/// Says that an admission found who sent `request`, and that it lets them
+/// in: what an [`Admission`] calls where a credential held, as
+/// `lunarlight-moth-auth`'s of a bearer token and of a session do.
+///
+/// The answer is then theirs alone: it is `Cache-Control: private,
+/// no-store` (RFC 9111), so no cache keeps it and none gives it to
+/// another, unless the handler writes a `Cache-Control` of its own, which
+/// names who may keep it. A page anyone may see that greets whoever signed
+/// in is theirs too, so a page that many read is one no admission is asked
+/// about, or one whose handler says how it is kept.
+///
+/// ```
+/// use std::task::Poll;
+///
+/// use http::request::Parts;
+/// use lunarlight_moth::{Admission, App, mark_admitted};
+///
+/// /// Admits whoever shows the pass of the office.
+/// struct Office;
+///
+/// impl Admission for Office {
+///     fn admit(&self, request: &mut Parts) -> impl Future<Output = ()> + Send {
+///         if request.headers.contains_key("x-office") {
+///             mark_admitted(request);
+///         }
+///         std::future::ready(())
+///     }
+/// }
+///
+/// let app = App::new(()).admitting(Office).get("/", || async { "rota" })?;
+/// let kept = |request: http::Request<Vec<u8>>| match lunarlight_port::poll_once(app.answer(request)) {
+///     Poll::Ready(answer) => answer.headers().get("cache-control").cloned(),
+///     Poll::Pending => None,
+/// };
+/// let inside = http::Request::get("/").header("x-office", "1").body(Vec::new())?;
+/// assert_eq!(kept(inside).ok_or("nothing said")?, "private, no-store");
+/// assert_eq!(kept(http::Request::get("/").body(Vec::new())?), None);
+/// # Ok::<(), Box<dyn std::error::Error>>(())
+/// ```
+pub fn mark_admitted(request: &Parts) {
+    if let Some(carried) = Carried::of(request) {
+        carried.admitted();
+    }
 }
 
 /// The admissions an application took, one of each type, in the order it
@@ -82,6 +128,10 @@ impl<C: Send + Sync + 'static, K: Hold> App<C, K> {
     /// admissions it took before found, and in place of any admission of
     /// the same type: who sent it, as a bearer token or a session says,
     /// which `lunarlight-moth-auth` admits.
+    ///
+    /// The answer to whoever was admitted is theirs alone, and no cache
+    /// keeps it, unless the handler says otherwise, as [`mark_admitted`]
+    /// has it.
     ///
     /// A request is admitted once the guards of [`App::listening`], the
     /// body limit, a browser's preflight and the rate limits have let it

@@ -1,13 +1,13 @@
 use std::sync::atomic::{AtomicUsize, Ordering};
 
+use http::StatusCode;
 use http::request::Parts;
-use http::{Request, StatusCode};
 
 use super::*;
 use crate::answer::Answered;
 use crate::extract::Extract;
 use crate::refusal::Refusal;
-use crate::testing::{answered, beside, kind, unwired};
+use crate::testing::{answered, beside, get, kind, unwired};
 use crate::{Group, Param, Parameter};
 
 /// Who sent a request, as [`Admits`] finds it.
@@ -97,11 +97,6 @@ async fn one(Param(id): Param<Id>) -> String {
 }
 
 async fn each(_: Sender, _: Team, _: Param<Id>) {}
-
-/// A `GET` of `path` with no body.
-fn get(path: &str) -> Request<Vec<u8>> {
-    Request::get(path).body(Vec::new()).unwrap()
-}
 
 #[test]
 fn a_need_says_what_is_taken_and_what_gives_it() {

@@ -150,7 +150,8 @@
 //!   its route answers who sent it, before the handler runs, for the
 //!   extractors of a feature crate, such as `lunarlight-moth-auth`'s, to
 //!   read: whatever waits for a store or a verifier, which an extractor
-//!   does not.
+//!   does not. The answer to whoever it says it let in, with
+//!   [`mark_admitted`], is kept by no cache unless the handler says so.
 //! - [`App::before`]: a [`Before`], middleware of the application's own,
 //!   asked of each request its route answers once every guard and each
 //!   admission let it past, which may answer in the handler's place.
@@ -540,7 +541,7 @@ mod watch;
 mod webhook;
 mod wiring;
 
-pub use admission::{Admission, DynAdmission};
+pub use admission::{Admission, DynAdmission, mark_admitted};
 pub use after::{After, DynAfter, Then};
 pub use answer::{Answer, Answered, Response};
 pub use app::App;

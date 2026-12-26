@@ -1,7 +1,8 @@
-//! What the tests of every module share: an answer taken at once, the
-//! response an answer is or is not, a request as an extractor reads one,
-//! what something put beside one, the kind of a problem document, what
-//! follows a request for a watch, and where the tests' application listens.
+//! What the tests of every module share: a request, an answer taken at
+//! once, the response an answer is or is not, a request as an extractor
+//! reads one, what something put beside one, the kind of a problem
+//! document, what follows a request for a watch, and where the tests'
+//! application listens.
 
 use std::sync::{Arc, Mutex};
 
@@ -25,6 +26,11 @@ impl Watching for Following {
     fn ended(self: Box<Self>, ended: &Ended<'_>) {
         self.0.lock().unwrap().push(format!("{ended:?}"));
     }
+}
+
+/// A `GET` of `path` with no body.
+pub(crate) fn get(path: &str) -> Request<Vec<u8>> {
+    Request::get(path).body(Vec::new()).unwrap()
 }
 
 /// The answer of `app` to `request`, which everything it asks answers at

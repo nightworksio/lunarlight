@@ -3,13 +3,8 @@ use lunarlight_http::{Csp, Listening, SecurityPart};
 use lunarlight_testkit::FakeRandom;
 
 use super::*;
-use crate::testing::{answered, listening};
-use crate::{App, Group, Refusal, Response, Stage};
-
-/// A `GET` of `path`.
-fn get(path: &str) -> Request<Vec<u8>> {
-    Request::get(path).body(Vec::new()).unwrap()
-}
+use crate::testing::{answered, get, listening};
+use crate::{Admission, App, Group, Refusal, Response, Stage, mark_admitted};
 
 /// The value of the header `name` of `answer`.
 fn said<'a>(answer: &'a Response, name: &str) -> Option<&'a str> {
@@ -182,6 +177,103 @@ fn a_page_that_takes_the_nonce_names_it_in_its_policy_and_is_kept_by_no_cache() 
         drawn.push(nonce);
     }
     assert_ne!(drawn.first(), drawn.last(), "each answer has its own");
+}
+
+/// Admits a request that names itself in `x-pass`.
+struct Pass;
+
+impl Admission for Pass {
+    fn admit(&self, request: &mut Parts) -> impl Future<Output = ()> + Send {
+        if request.headers.contains_key("x-pass") {
+            mark_admitted(request);
+        }
+        std::future::ready(())
+    }
+}
+
+/// How the answer to a request that is admitted, or is not, says it is
+/// kept, where its handler writes `headers`: its `Cache-Control`, and its
+/// `CDN-Cache-Control`.
+fn says_kept(
+    admitted: bool,
+    headers: &'static [(&'static str, &'static str)],
+) -> (Option<String>, Option<String>) {
+    let app = App::new(())
+        .admitting(Pass)
+        .get("/", move || async move {
+            let mut answer = Response::new(Vec::new());
+            for (name, value) in headers {
+                let value = HeaderValue::from_static(value);
+                answer.headers_mut().append(*name, value);
+            }
+            answer
+        })
+        .unwrap();
+    let mut request = get("/");
+    if admitted {
+        let pass = HeaderValue::from_static("1");
+        request.headers_mut().insert("x-pass", pass);
+    }
+    let answer = answered(&app, request);
+    let said = |name| said(&answer, name).map(str::to_owned);
+    (said("cache-control"), said("cdn-cache-control"))
+}
+
+#[test]
+fn an_answer_to_whoever_was_admitted_is_theirs_alone_unless_its_handler_says_otherwise() {
+    let unkept = Some("private, no-store".to_owned());
+    assert_eq!(says_kept(true, &[]), (unkept, None));
+    assert_eq!(says_kept(false, &[]), (None, None));
+    let any = &[("cache-control", "public, max-age=60")];
+    let public = Some("public, max-age=60".to_owned());
+    assert_eq!(says_kept(true, any), (public.clone(), None));
+    assert_eq!(says_kept(false, any), (public, None));
+    // A refusal is an answer to them as well.
+    let app = App::new(())
+        .admitting(Pass)
+        .get("/", || async { Refusal::NotFound })
+        .unwrap();
+    let mut request = get("/");
+    let pass = HeaderValue::from_static("1");
+    request.headers_mut().insert("x-pass", pass);
+    let refused = answered(&app, request);
+    assert_eq!(said(&refused, "cache-control"), Some("private, no-store"));
+}
+
+#[test]
+fn an_answer_that_sets_a_cookie_is_kept_by_no_cache_several_share() {
+    const COOKIE: (&str, &str) = ("set-cookie", "theme=dark");
+    const CDN: (&str, &str) = ("cdn-cache-control", "max-age=60");
+    let unkept = Some("private, no-store".to_owned());
+    for admitted in [true, false] {
+        assert_eq!(says_kept(admitted, &[COOKIE, CDN]), (unkept.clone(), None));
+        let public: &[_] = &[
+            COOKIE,
+            CDN,
+            ("cache-control", "public, max-age=60, s-maxage=9"),
+        ];
+        let own = Some("private, max-age=60".to_owned());
+        assert_eq!(says_kept(admitted, public), (own, None));
+        // Two lines are read as one, and one that is not read as the
+        // least careful.
+        let lines: &[_] = &[
+            COOKIE,
+            ("cache-control", "max-age=60"),
+            ("cache-control", "public"),
+        ];
+        let own = Some("private, max-age=60".to_owned());
+        assert_eq!(says_kept(admitted, lines), (own, None));
+        for unread in ["kept=forever", "caf\u{e9}"] {
+            let unread = HeaderValue::from_bytes(unread.as_bytes()).unwrap();
+            let mut answer = HeaderMap::new();
+            answer.insert(CACHE_CONTROL, unread);
+            answer.insert(SET_COOKIE, HeaderValue::from_static("a=b"));
+            kept(&mut answer, admitted);
+            assert_eq!(answer[CACHE_CONTROL], "private, no-store");
+        }
+    }
+    // What a cache of the server's own is told of any other answer stands.
+    assert_eq!(says_kept(true, &[CDN]).1.as_deref(), Some("max-age=60"));
 }
 
 /// A route deprecated on `day` of June 2026.
