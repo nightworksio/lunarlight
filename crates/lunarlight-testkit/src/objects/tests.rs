@@ -342,13 +342,16 @@ fn an_upload_is_unfinished_until_it_is_let_go_of() {
     let begun: Vec<String> = ["b", "a", "b"]
         .map(|key| finished(objects.begin(key)).unwrap())
         .to_vec();
-    let named = finished(objects.unfinished(None)).unwrap();
+    let named = finished(objects.unfinished("", None)).unwrap();
     let keys: Vec<&str> = named.iter().map(|one| one.key.as_str()).collect();
     assert_eq!(keys, ["b", "a"]);
     assert_eq!(named[0].begun, at(1));
-    let rest = finished(objects.unfinished(named.last().cloned())).unwrap();
+    let rest = finished(objects.unfinished("", named.last().cloned())).unwrap();
     assert_eq!(rest.len(), 1);
     assert_eq!(rest[0].upload, begun[2]);
+    let below = finished(objects.unfinished("a", None)).unwrap();
+    assert_eq!(below.len(), 1);
+    assert_eq!(below[0].upload, begun[1]);
     assert!(finished(objects.let_go("a", &begun[0])).is_err());
     finished(objects.let_go("b", &begun[0])).unwrap();
     assert_eq!(objects.uploads(), ["a", "b"]);

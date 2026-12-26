@@ -525,21 +525,23 @@ fn uploads_a_crash_left_are_let_go_of_by_when_they_were_begun() {
             &format!("<ListMultipartUploadsResult>{uploads}</ListMultipartUploadsResult>"),
         )
     };
-    let two = [
-        upload("a", "2026-12-14T10:00:00.000Z"),
-        upload("b", "2026-12-14T11:00:00.000Z"),
+    let named = [
+        upload("ours/a", "2026-12-14T10:00:00.000Z"),
+        upload("ours/b", "2026-12-14T11:00:00.000Z"),
+        // As a service that does not know the prefix names it.
+        upload("theirs", "2026-12-14T10:00:00.000Z"),
     ];
-    let first = "encoding-type=url&max-uploads=1000&prefix=&uploads=";
-    let next = "encoding-type=url&key-marker=b&max-uploads=1000&prefix=&upload-id-marker=u&uploads=";
+    let first = "encoding-type=url&max-uploads=1000&prefix=ours%2F&uploads=";
+    let next = "encoding-type=url&key-marker=theirs&max-uploads=1000&prefix=ours%2F&upload-id-marker=u&uploads=";
     let http = ScriptedHttp::default()
         .answering(
             Method::Get,
             format!("{NOTES}?{first}"),
-            listed(&two.concat()),
+            listed(&named.concat()),
         )
         .answering(
             Method::Delete,
-            format!("{NOTES}/a?uploadId=u"),
+            format!("{NOTES}/ours/a?uploadId=u"),
             answer(204, ""),
         )
         .answering(Method::Get, format!("{NOTES}?{next}"), listed(""));
@@ -547,7 +549,8 @@ fn uploads_a_crash_left_are_let_go_of_by_when_they_were_begun() {
     let objects = S3Objects::new(&bucket(), keys(), Arc::clone(&http), clock()).unwrap();
     let before = SystemTime::try_from(clock().now()).unwrap();
     let before = before.checked_sub(Duration::from_hours(1)).unwrap();
-    let swept = answered(S3Files::new(objects).sweep(before, 9)).unwrap();
+    let files = S3Files::new(objects).sweeping_below(&Below::new("ours").unwrap());
+    let swept = answered(files.sweep(before, 9)).unwrap();
     assert_eq!(swept, Ok(1));
     http.finish().unwrap();
 }

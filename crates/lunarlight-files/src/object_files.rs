@@ -89,6 +89,9 @@ const ADAPTER: &str = "objects";
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct ObjectFiles<O> {
     objects: O,
+    /// What the keys begin with whose unfinished uploads a sweep lets go of,
+    /// where its maker said.
+    swept: Option<String>,
 }
 
 impl<O> ObjectFiles<O> {
@@ -99,7 +102,36 @@ impl<O> ObjectFiles<O> {
     /// The files kept in `objects`, from the root of its keys.
     #[must_use]
     pub const fn new(objects: O) -> Self {
-        Self { objects }
+        Self {
+            objects,
+            swept: None,
+        }
+    }
+
+    /// The same files, whose [`sweep`](crate::StagedFiles::sweep) lets go of
+    /// the unfinished uploads below `directory`, which is this program's own:
+    /// no other writes there.
+    ///
+    /// An upload to a file outside it is staged all the same, and is left to
+    /// whoever sweeps there.
+    #[must_use]
+    pub fn sweeping_below(mut self, directory: &Below) -> Self {
+        self.swept = Some(marker(directory.as_str()));
+        self
+    }
+
+    /// The same files, whose [`sweep`](crate::StagedFiles::sweep) lets go of
+    /// every unfinished upload in the store by its age alone, whichever program
+    /// began it: for a bucket that is this program's and nobody else's.
+    #[must_use]
+    pub fn sweeping_the_whole_store(mut self) -> Self {
+        self.swept = Some(String::new());
+        self
+    }
+
+    /// What the keys begin with whose unfinished uploads a sweep lets go of.
+    pub(crate) fn swept(&self) -> Option<&str> {
+        self.swept.as_deref()
     }
 
     /// The store the files are kept in.

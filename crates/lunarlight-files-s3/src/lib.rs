@@ -74,10 +74,13 @@
 //! part is a `PUT`.
 //!
 //! What a crash leaves is an upload that S3 keeps and bills until it is let
-//! go of. `StagedFiles::sweep` lets go of the bucket's by their age, of every
-//! program's that writes to it. A lifecycle rule of the bucket with
-//! `AbortIncompleteMultipartUpload` does the same with no program, and R2 has
-//! one of seven days unless it is changed.
+//! go of. `StagedFiles::sweep` lets go of them by their age, below the
+//! directory `ObjectFiles::sweeping_below` names: S3 does not say which program
+//! began one. `ObjectFiles::sweeping_the_whole_store` lets go of every
+//! program's, and a sweep told neither is refused.
+//!
+//! A lifecycle rule of the bucket with `AbortIncompleteMultipartUpload` does
+//! the same with no program, and R2 has one of seven days unless it is changed.
 //!
 //! # Links
 //!
@@ -377,10 +380,14 @@ impl<H: Http, C: Clock> PartedObjects for S3Objects<H, C> {
         s3::let_gone(&answer).map_err(ObjectsError::refused)
     }
 
-    async fn unfinished(&self, after: Option<Unfinished>) -> Result<Vec<Unfinished>, ObjectsError> {
+    async fn unfinished(
+        &self,
+        prefix: &str,
+        after: Option<Unfinished>,
+    ) -> Result<Vec<Unfinished>, ObjectsError> {
         let after = after.as_ref();
         let after = after.map(|after| (after.key.as_str(), after.upload.as_str()));
-        let answer = self.sent(self.bucket.uploads("", after)).await?;
+        let answer = self.sent(self.bucket.uploads(prefix, after)).await?;
         let uploads = s3::uploads(&answer).map_err(ObjectsError::refused)?;
         let uploads = uploads.into_iter().map(|one| {
             // A time the platform's clock does not hold is no time to answer.

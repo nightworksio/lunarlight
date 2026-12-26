@@ -417,16 +417,22 @@ impl PartedObjects for FakeObjects {
         .await
     }
 
-    async fn unfinished(&self, after: Option<Unfinished>) -> Result<Vec<Unfinished>, ObjectsError> {
+    async fn unfinished(
+        &self,
+        prefix: &str,
+        after: Option<Unfinished>,
+    ) -> Result<Vec<Unfinished>, ObjectsError> {
         let most = self.names();
         awaited(|| {
-            self.answer("", |store| {
+            self.answer(prefix, |store| {
                 // They are named in the order they were begun.
                 let later = |begun: SystemTime| {
                     let after = after.as_ref();
                     after.is_none_or(|after| begun > after.begun)
                 };
-                let left = store.uploads.iter().map(|(count, one)| Unfinished {
+                let below = store.uploads.iter();
+                let below = below.filter(|(_, one)| one.key.starts_with(prefix));
+                let left = below.map(|(count, one)| Unfinished {
                     key: one.key.clone(),
                     upload: upload_id(*count),
                     begun: at(*count),

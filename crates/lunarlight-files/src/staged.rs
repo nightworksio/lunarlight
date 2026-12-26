@@ -35,13 +35,15 @@ lunarlight_port::port! {
         ///
         /// A file still being staged is told from one left behind by its age
         /// alone, so `before` lies further back than the longest a file takes
-        /// to come.
+        /// to come. And it is told from another program's by what the
+        /// implementation was told is this program's own.
         ///
         /// # Errors
         ///
         /// [`FilesErrorKind::Unsupported`](crate::FilesErrorKind::Unsupported)
-        /// where the platform does not name what was left, and its refusal
-        /// otherwise.
+        /// where the platform does not name what was left, or the
+        /// implementation was not told which of it is this program's, and the
+        /// platform's refusal otherwise.
         fn sweep(
             &self,
             before: SystemTime,

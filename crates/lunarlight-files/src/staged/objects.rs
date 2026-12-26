@@ -142,8 +142,14 @@ impl<O: Objects + PartedObjects + Send> Staged for StagedObject<O> {
 /// part is put whole.
 ///
 /// The store is asked nothing as one is let go of, so what a client that went
-/// leaves behind is swept with what a crash does. The uploads swept are every
-/// unfinished one of the bucket, whatever program began it.
+/// leaves behind is swept with what a crash does.
+///
+/// A store does not say which program began an upload, so a sweep takes away
+/// what its maker said is the program's: what is below
+/// [`ObjectFiles::sweeping_below`]'s directory, or every upload of the store,
+/// with [`ObjectFiles::sweeping_the_whole_store`]. Told neither, it is refused
+/// as [`Unsupported`](FilesErrorKind::Unsupported), and the store is asked
+/// nothing.
 impl<O> StagedFiles for ObjectFiles<O>
 where
     O: Objects + PartedObjects + Clone + Send + 'static,
@@ -163,14 +169,22 @@ where
     async fn sweep(&self, before: SystemTime, most: usize) -> Result<usize, FilesError> {
         let store = self.objects();
         let refused = |error: &ObjectsError| error.over(Place::Root);
+        let Some(prefix) = self.swept() else {
+            return Err(refused(&ObjectsError::unsupported(
+                "nothing says which of the store's uploads are this program's",
+            )));
+        };
         let (mut swept, mut after) = (0_usize, None::<Unfinished>);
         for _ in 0..Self::MOST_ASKS {
-            let named = store.unfinished(after.take()).await;
+            let named = store.unfinished(prefix, after.take()).await;
             let named = named.map_err(|error| refused(&error))?;
             let Some(last) = named.last().cloned() else {
                 return Ok(swept);
             };
-            for left in named.iter().filter(|left| left.begun < before) {
+            // A store that names more than it was asked is not trusted with
+            // what it names.
+            let ours = |left: &&Unfinished| left.key.starts_with(prefix) && left.begun < before;
+            for left in named.iter().filter(ours) {
                 if swept >= most {
                     return Ok(swept);
                 }

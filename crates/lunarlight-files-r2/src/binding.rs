@@ -466,6 +466,7 @@ impl PartedObjects for R2Objects {
 
     fn unfinished(
         &self,
+        _prefix: &str,
         _after: Option<Unfinished>,
     ) -> impl Future<Output = Result<Vec<Unfinished>, ObjectsError>> + Send {
         std::future::ready(Err(ObjectsError::unsupported(

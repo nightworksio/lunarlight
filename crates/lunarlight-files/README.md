@@ -115,7 +115,8 @@ sees part of one.
 
 One given up on is taken away, by `Staged::abandon` or as it is let go
 of where the platform can. What a crash leaves is taken away by
-`StagedFiles::sweep`, by its age.
+`StagedFiles::sweep`, by its age, of what the implementation was told is
+this program's own: a directory of a bucket, or a writer's name on a disk.
 
 In a store of objects each is a write in parts, which `PartedObjects`
 asks of the store and `ObjectFiles` makes files of. An implementation

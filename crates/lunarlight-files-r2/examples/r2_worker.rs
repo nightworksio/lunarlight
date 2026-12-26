@@ -59,7 +59,8 @@ mod worker {
             return Err("a file in parts did not land whole".to_owned());
         }
         files.remove(&at).await.map_err(told)?;
-        let swept = files.sweep(std::time::UNIX_EPOCH, 1).await;
+        let swept = files.clone().sweeping_the_whole_store();
+        let swept = swept.sweep(std::time::UNIX_EPOCH, 1).await;
         if !swept.is_err_and(|refused| refused.reason() == FilesErrorKind::Unsupported) {
             return Err("a sweep was answered, and R2 names nothing to sweep".to_owned());
         }

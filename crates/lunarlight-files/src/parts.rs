@@ -65,9 +65,11 @@ lunarlight_port::port! {
             upload: &str,
         ) -> impl Future<Output = Result<(), ObjectsError>> + Send => let_go_boxed;
 
-        /// The uploads that were neither joined nor let go of, those after
-        /// `after` where one is given, in the store's order and as many as it
-        /// names in one answer: none once there are no more.
+        /// The uploads to a key that begins with `prefix` that were neither
+        /// joined nor let go of, those after `after` where one is given, in the
+        /// store's order and as many as it names in one answer: none once there
+        /// are no more. An empty `prefix` is every upload of the store,
+        /// whichever program began it.
         ///
         /// # Errors
         ///
@@ -75,6 +77,7 @@ lunarlight_port::port! {
         /// where the store names none, and its refusal otherwise.
         fn unfinished(
             &self,
+            prefix: &str,
             after: Option<Unfinished>,
         ) -> impl Future<Output = Result<Vec<Unfinished>, ObjectsError>> + Send => unfinished_boxed;
     }

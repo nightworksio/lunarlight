@@ -71,10 +71,13 @@ held at a time: nobody reads it until it lands, whole. One shorter than a
 part is a `PUT`.
 
 What a crash leaves is an upload that S3 keeps and bills until it is let
-go of. `StagedFiles::sweep` lets go of the bucket's by their age, of every
-program's that writes to it. A lifecycle rule of the bucket with
-`AbortIncompleteMultipartUpload` does the same with no program, and R2 has
-one of seven days unless it is changed.
+go of. `StagedFiles::sweep` lets go of them by their age, below the
+directory `ObjectFiles::sweeping_below` names: S3 does not say which program
+began one. `ObjectFiles::sweeping_the_whole_store` lets go of every
+program's, and a sweep told neither is refused.
+
+A lifecycle rule of the bucket with `AbortIncompleteMultipartUpload` does
+the same with no program, and R2 has one of seven days unless it is changed.
 
 ## Links
 
