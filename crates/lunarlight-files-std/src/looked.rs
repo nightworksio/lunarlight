@@ -63,6 +63,17 @@ const SYSTEM: Calls<'static> = Calls {
     plain: &plain,
 };
 
+/// The plain file at `path` below `directory`, opened to be read, as
+/// `Files::read` reaches one, with `meanwhile` run between reaching its
+/// directory and opening it.
+pub(crate) fn open(
+    directory: &Directory,
+    path: &Below,
+    meanwhile: &dyn Fn(),
+) -> Result<Option<File>, FilesError> {
+    opening(directory, path, meanwhile, &SYSTEM)
+}
+
 /// What `path` holds below `directory`, as `Files::read` says, with
 /// `meanwhile` run between reaching its directory and opening it.
 pub(crate) fn read(
@@ -74,14 +85,14 @@ pub(crate) fn read(
     reading(directory, path, most, meanwhile, &SYSTEM)
 }
 
-/// [`read`], through `calls`.
-fn reading(
+/// The plain file at `path` below `directory`, opened to be read through
+/// `calls`.
+fn opening(
     directory: &Directory,
     path: &Below,
-    most: u64,
     meanwhile: &dyn Fn(),
     calls: &Calls<'_>,
-) -> Result<Option<Vec<u8>>, FilesError> {
+) -> Result<Option<File>, FilesError> {
     let Some(here) = found(walked(directory, path, None, calls))? else {
         return Ok(None);
     };
@@ -114,6 +125,20 @@ fn reading(
             "it is not a plain file",
         ));
     }
+    Ok(Some(file))
+}
+
+/// [`read`], through `calls`.
+fn reading(
+    directory: &Directory,
+    path: &Below,
+    most: u64,
+    meanwhile: &dyn Fn(),
+    calls: &Calls<'_>,
+) -> Result<Option<Vec<u8>>, FilesError> {
+    let Some(file) = opening(directory, path, meanwhile, calls)? else {
+        return Ok(None);
+    };
     // The size the file says it has is a promise nobody keeps: it is read
     // one byte past the bound at most, and refused.
     let mut held = Vec::new();

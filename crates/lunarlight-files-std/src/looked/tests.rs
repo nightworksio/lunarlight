@@ -13,7 +13,7 @@ use std::path::Path;
 use lunarlight_files::{FilesErrorKind, Kept};
 
 use super::{
-    Calls, SYSTEM, named, plain, read, reading, remove, stage, unfollowed, write, written,
+    Calls, SYSTEM, named, open, plain, read, reading, remove, stage, unfollowed, write, written,
 };
 use crate::tests::{below, link_directory, link_file, names, scratch};
 use crate::{ATTEMPTS, Directory};
@@ -73,6 +73,17 @@ fn a_file_written_reads_back_whole_and_goes_when_taken_away() {
     assert_eq!(remove(&files, &at, &|| ()), Ok(true));
     assert_eq!(read(&files, &at, 64, &|| ()), Ok(None));
     assert_eq!(remove(&files, &at, &|| ()), Ok(false));
+}
+
+#[test]
+fn a_file_is_opened_where_there_is_one() {
+    let made = scratch("looked-open");
+    let files = Directory::new(made.path());
+    let at = below("a");
+    assert!(open(&files, &at, &|| ()).unwrap().is_none());
+    std::fs::write(made.path().join("a"), "kept").unwrap();
+    let file = open(&files, &at, &|| ()).unwrap().unwrap();
+    assert_eq!(file.metadata().unwrap().len(), 4);
 }
 
 #[test]

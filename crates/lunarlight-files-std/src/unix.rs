@@ -49,15 +49,15 @@ const CREATING: OFlags = OFlags::RDWR
     .union(OFlags::NONBLOCK)
     .union(OFlags::CLOEXEC);
 
-/// What `path` holds below `directory`, as `Files::read` says, with
-/// `meanwhile` run between reaching its directory and opening it: nothing
-/// in a run, and in a test whatever another writer could do in that moment.
-pub(crate) fn read(
+/// The plain file at `path` below `directory`, opened to be read, as
+/// `Files::read` reaches one, with `meanwhile` run between reaching its
+/// directory and opening it: nothing in a run, and in a test whatever another
+/// writer could do in that moment.
+pub(crate) fn open(
     directory: &Directory,
     path: &Below,
-    most: u64,
     meanwhile: &dyn Fn(),
-) -> Result<Option<Vec<u8>>, FilesError> {
+) -> Result<Option<File>, FilesError> {
     let Some(here) = found(walked(directory, path, None))? else {
         return Ok(None);
     };
@@ -82,12 +82,25 @@ pub(crate) fn read(
             "it has more than one name",
         ));
     }
+    Ok(Some(File::from(file)))
+}
+
+/// What `path` holds below `directory`, as `Files::read` says, with
+/// `meanwhile` run as [`open`] runs it.
+pub(crate) fn read(
+    directory: &Directory,
+    path: &Below,
+    most: u64,
+    meanwhile: &dyn Fn(),
+) -> Result<Option<Vec<u8>>, FilesError> {
+    let Some(file) = open(directory, path, meanwhile)? else {
+        return Ok(None);
+    };
     // The size the file says it has is a promise nobody keeps, as one that
     // grows while it is read breaks it: it is read one byte past the bound
     // at most, and refused.
     let mut held = Vec::new();
-    File::from(file)
-        .take(most.saturating_add(1))
+    file.take(most.saturating_add(1))
         .read_to_end(&mut held)
         .map_err(|error| failed(FilesErrorKind::Refused, path, error))?;
     if larger(held.len(), most) {

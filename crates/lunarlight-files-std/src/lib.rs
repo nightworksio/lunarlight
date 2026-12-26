@@ -33,6 +33,11 @@
 //!   beside its place, and lands as a write does: flushed, renamed over the
 //!   target, and its directory flushed. One let go of before is taken away at
 //!   once.
+//! - A file is read a piece at a time through the handle it was opened by, as
+//!   a read opens one, so another file moved in its place changes nothing for
+//!   its reader. One written over where it stands is looked at after each
+//!   piece, and refused as changed: by when it was last written, as finely as
+//!   the file system keeps that, and by its length.
 //! - A removal takes the name away through its directory's handle.
 //! - A file made only where none is is written whole under a hidden name,
 //!   as a write's is, and given its own name in one step that refuses to
@@ -179,11 +184,13 @@ mod looked;
 use looked as platform;
 
 mod hidden;
+mod opened;
 mod staged;
 mod unpack;
 mod walked;
 
 use hidden::unhidden;
+pub use opened::OpenedFile;
 pub use staged::StagedFile;
 pub use unpack::{PassedOver, Unpack, UnpackError, Unpacked};
 
