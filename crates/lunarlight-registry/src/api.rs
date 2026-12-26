@@ -48,6 +48,7 @@ pub struct Api {
     base: String,
     access: Option<Access>,
     agent: Option<String>,
+    numbered: bool,
     limits: Limits,
 }
 
@@ -60,6 +61,7 @@ impl Api {
             base: registry.public_api().to_owned(),
             access: None,
             agent: None,
+            numbered: false,
             limits: Limits::new(),
         }
     }
@@ -182,6 +184,20 @@ impl Api {
     #[must_use]
     pub const fn limits(mut self, limits: Limits) -> Self {
         self.limits = limits;
+        self
+    }
+
+    /// The same API, each page after the first of a Docker Hub listing asked
+    /// for by its number, `page`, at the address the first was asked at,
+    /// where the answer names a next page, wherever that is: for a mirror
+    /// that hands on Docker Hub's answers as they are, whose next pages are
+    /// on Docker Hub and would end every listing at its first page.
+    ///
+    /// It changes nothing on another registry: crates.io names a next page
+    /// by its query alone, and the others list all at once.
+    #[must_use]
+    pub const fn pages_by_number(mut self) -> Self {
+        self.numbered = true;
         self
     }
 
@@ -308,11 +324,22 @@ impl Api {
 
     /// The URL a listing's next page is asked for at, where the registry
     /// names it at `next`: itself, below the base, and nothing outside it.
+    /// Where pages are asked for [by their number](Self::pages_by_number),
+    /// it is `first`, the URL of the first page, which has a query, with the
+    /// number of the page after the `read` ones.
     ///
     /// # Errors
     ///
     /// Where `next` is outside the API, where it is said to be.
-    pub(crate) fn following(&self, next: String) -> Result<String, Elsewhere> {
+    pub(crate) fn following(
+        &self,
+        next: String,
+        first: &str,
+        read: usize,
+    ) -> Result<String, Elsewhere> {
+        if self.numbered && self.registry == Registry::DockerHub {
+            return Ok(format!("{first}&page={}", read.saturating_add(1)));
+        }
         if self.holds(&next) {
             Ok(next)
         } else {

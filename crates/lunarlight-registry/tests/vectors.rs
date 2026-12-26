@@ -8,8 +8,10 @@
 //! is the registry's public one where it is left out; `http`, `true` where
 //! the base may be plain `http` to any host; `agent`, who the requests say
 //! ask, none where it is left out; `token`, a token's text; `account`, `{
-//! "username", "token" }`; and `limits`, `{ "answer", "page", "pages",
-//! "versions", "listed" }`, each left out where it is the reader's own.
+//! "username", "token" }`; `pages_by_number`, `true` where each page after
+//! the first is asked for by its number; and `limits`, `{ "answer",
+//! "page", "pages", "versions", "listed" }`, each left out where it is the
+//! reader's own.
 //!
 //! - `normalized/…`: `input` is `{ "project" }`. `expect` is `{ "ok":
 //!   <the project's name as PEP 503 normalizes it> }`.
@@ -112,6 +114,7 @@ mod runner {
         agent: Option<String>,
         token: Option<String>,
         account: Option<Account>,
+        pages_by_number: Option<bool>,
         #[serde(default)]
         limits: Bounds,
         name: Option<String>,
@@ -146,6 +149,9 @@ mod runner {
         }
         if let Some(account) = &input.account {
             api = api.account(&account.username, Secret::new(account.token.clone()))?;
+        }
+        if input.pages_by_number == Some(true) {
+            api = api.pages_by_number();
         }
         let bounds = &input.limits;
         let mut limits = Limits::new();

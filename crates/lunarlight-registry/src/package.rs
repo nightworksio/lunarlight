@@ -191,8 +191,8 @@ impl Versions {
             .get(url, self.accepted(), self.exchanged.as_ref())
     }
 
-    /// The first request for the versions, asked with the validators.
-    fn first(&self) -> Request {
+    /// The URL of the first page of the versions.
+    fn first_url(&self) -> String {
         let name = &self.package.name;
         let page = self.package.api.read_within().most_page();
         let path = match self.package.registry() {
@@ -202,8 +202,12 @@ impl Versions {
             Registry::PyPi => pypi::path(name),
             Registry::DockerHub => hub::path(name, page, self.order),
         };
-        let url = format!("{}{path}", self.package.api.base());
-        self.asked_with.asked(self.get(&url))
+        format!("{}{path}", self.package.api.base())
+    }
+
+    /// The first request for the versions, asked with the validators.
+    fn first(&self) -> Request {
+        self.asked_with.asked(self.get(&self.first_url()))
     }
 
     /// The versions one page holds, how far back it reaches, and the URL of
@@ -253,7 +257,8 @@ impl Versions {
         if !back {
             return Ok(self.done());
         }
-        match self.package.api.following(next) {
+        let first = self.first_url();
+        match self.package.api.following(next, &first, self.pages) {
             Ok(url) => {
                 self.stage = Stage::Next;
                 Ok(Step::Send(self.get(&url)))

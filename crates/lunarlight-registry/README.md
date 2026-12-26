@@ -83,9 +83,14 @@ pages.
 A next page is followed only below the API it was asked of, where the
 credential may go. A page anywhere else is asked for by no request: it
 ends the listing, and what was read is found with `Elsewhere` saying
-where the rest is, and `whole` that it is not all of it. Every JSON
-answer is read through `json`'s strict reader, so a struct is read from
-an object alone.
+where the rest is, and `whole` that it is not all of it.
+
+A mirror that hands on Docker Hub's own links is read to its end where
+`Api::pages_by_number` asks for each page by its number, below the
+mirror's own base.
+
+Every JSON answer is read through `json`'s strict reader, so a struct is
+read from an object alone.
 
 A credential is held as a secret, so no `Debug` or error shows one, and
 a refusal keeps what the registry said with anything that reads as a

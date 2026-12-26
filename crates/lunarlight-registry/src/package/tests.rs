@@ -246,7 +246,10 @@ fn a_registry_that_answers_at_once_reaches_back_by_its_versions() {
 #[test]
 fn a_reading_back_stops_at_its_pages_or_at_the_end() {
     let since: Timestamp = "2020-01-01T00:00:00Z".parse().unwrap();
-    let api = api(Registry::CratesIo).limits(Limits::new().pages(2));
+    // crates.io's next page is asked for as it names it, by number or not.
+    let api = api(Registry::CratesIo)
+        .limits(Limits::new().pages(2))
+        .pages_by_number();
     let mut flow = api.package("jiff").unwrap().versions().since(since);
     flow.start();
     let page = |num: &str, next: Option<&str>| {
@@ -306,6 +309,33 @@ fn a_next_page_outside_the_api_ends_the_reading_and_keeps_what_was_read() {
     let releases = found.found().unwrap();
     assert_eq!(releases.elsewhere(), None);
     assert!(releases.whole());
+}
+
+#[test]
+fn a_mirror_s_tags_are_asked_for_by_the_number_of_their_page() {
+    let since: Timestamp = "2020-01-01T00:00:00Z".parse().unwrap();
+    let mirror = Api::at(Registry::DockerHub, "https://mirror.example/v2").unwrap();
+    let read = |api: Api| {
+        let mut flow = api.package("acme/app").unwrap().versions().since(since);
+        flow.start();
+        flow
+    };
+    let handed_on = "https://hub.docker.com/v2/namespaces/acme/repositories/app/tags?page=2";
+    let page = tags(&[("1.0", "2026-02-01T00:00:00Z")], Some(handed_on));
+    let mut flow = read(mirror.clone().pages_by_number());
+    for number in [2, 3] {
+        let asked = sent(flow.answer(response(200, &[], page.clone())).unwrap()).unwrap();
+        assert_eq!(
+            asked.url.expose().as_str(),
+            format!(
+                "https://mirror.example/v2/namespaces/acme/repositories/app/tags?page_size=100&ordering=last_updated&page={number}"
+            )
+        );
+    }
+    // Asked for where the registry says, it is nowhere the mirror answers.
+    let mut led = read(mirror);
+    let found = done(led.answer(response(200, &[], page)).unwrap()).unwrap();
+    assert!(found.found().unwrap().elsewhere().is_some());
 }
 
 #[test]
