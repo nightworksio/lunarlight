@@ -2,7 +2,7 @@
 // the core's runner: the shapes are written at the head of `crates/lunarlight-forge/tests/vectors.rs`,
 // and each call's in `crates/lunarlight-forge/tests/vectors/ci.rs`.
 
-import { type Fields, fields, list, number, text } from '../../tools/vectors.ts';
+import { type Fields, fields, list, number, optional, text } from '../../tools/vectors.ts';
 import { answerWith } from '../../forge/test/answer.ts';
 import { account, time } from '../../forge/test/item.ts';
 import type { Answer } from '../../tools/vectors.ts';
@@ -10,26 +10,38 @@ import {
     type Check,
     type Commit,
     type Flow,
+    type ForgeError,
     type Listed,
     type Repository,
     type Required,
     Validators,
 } from '@nightworksio/lunarlight-forge';
 import {
+    AnnotateError,
+    type Annotating,
+    type Annotation,
+    type AnnotationLevel,
     ChangedFile,
+    type CheckOutput,
+    CheckRun,
+    type CheckRunEdit,
     CheckSuite,
     CheckValidators,
     CommitStatus,
     Compared,
+    type Conclusion,
     Job,
     JobQuery,
+    type Progress,
     Run,
     type Rechecked,
     RunQuery,
+    type StatusState,
     changedFiles,
     checksRelisted,
     checkSuites,
     compare,
+    createCheckRun,
     job,
     jobs,
     pipelineChecks,
@@ -38,8 +50,10 @@ import {
     rerunJob,
     run,
     runs,
+    setStatus,
     statuses,
     tasks,
+    updateCheckRun,
 } from '../src/index.ts';
 import { ci } from './family.ts';
 
@@ -164,6 +178,109 @@ function jobsOf(repository: Repository, asked: Fields): Flow<unknown> {
     return jobs(repository, number(asked['run']), query);
 }
 
+/** The parts of a check run a case names, as `create_check_run` and `update_check_run` read them. */
+const REPORTED = ['name', 'status', 'conclusion', 'output', 'details_url', 'external_id'];
+
+/** A check run as its case writes it. */
+function runOf(found: CheckRun): unknown {
+    return {
+        id: found.id(),
+        name: found.name(),
+        head_sha: found.headSha(),
+        state: found.state(),
+        said: found.said(),
+        url: found.url() ?? null,
+        details_url: found.detailsUrl() ?? null,
+        external_id: found.externalId() ?? null,
+    };
+}
+
+/** How far `held` says its run is, where it says: done where it names a conclusion. */
+function progressOf(held: Fields): Progress | undefined {
+    const conclusion = optional(held['conclusion']);
+    if (conclusion !== undefined) {
+        return { completed: conclusion as Conclusion };
+    }
+    return optional(held['status']) as Progress | undefined;
+}
+
+/** The output `value` names, where it names one. */
+function outputOf(value: unknown): CheckOutput | undefined {
+    if (value === undefined) {
+        return undefined;
+    }
+    const { title, summary, text: below } = fields(value, ['title', 'summary', 'text']);
+    return { title: text(title), summary: text(summary), text: optional(below) };
+}
+
+/** The annotation `value` names. */
+function annotationOf(value: unknown): Annotation {
+    const held = fields(value, [
+        'path',
+        'line',
+        'through',
+        'columns',
+        'level',
+        'message',
+        'title',
+        'raw_details',
+    ]);
+    const [from, to] = list(held['columns']);
+    return {
+        path: text(held['path']),
+        line: number(held['line']),
+        through: held['through'] === undefined ? undefined : number(held['through']),
+        columns: held['columns'] === undefined ? undefined : [number(from), number(to)],
+        level: text(held['level']) as AnnotationLevel,
+        message: text(held['message']),
+        title: optional(held['title']),
+        rawDetails: optional(held['raw_details']),
+    };
+}
+
+/** The change of a check run `held` names. */
+function editOf(held: Fields): CheckRunEdit {
+    return {
+        name: optional(held['name']),
+        progress: progressOf(held),
+        output: outputOf(held['output']),
+        detailsUrl: optional(held['details_url']),
+        externalId: optional(held['external_id']),
+        annotations: list(held['annotations']).map(annotationOf),
+    };
+}
+
+/**
+ * A check run changed: what it found written as `{ run }`, and what it failed with as `{ failed }`
+ * beside the requests it had asked for by then.
+ */
+function changing(flow: Annotating): Flow<unknown> {
+    return {
+        start: () => flow.start(),
+        answer: (response) => {
+            try {
+                const step = flow.answer(response);
+                if (step.act === 'send') {
+                    return step;
+                }
+                return { act: 'done', found: new Written({ run: runOf(step.found) }) };
+            } catch (error) {
+                if (!(error instanceof AnnotateError)) {
+                    throw error;
+                }
+                const cause = error.cause as ForgeError;
+                const failed = {
+                    error: error.kind,
+                    status: cause.status ?? null,
+                    said: cause.said ?? null,
+                    sent: error.sent,
+                };
+                return { act: 'done', found: new Written({ failed }) };
+            }
+        },
+    };
+}
+
 /** The flow the call `name` makes of `value` on `asked`. */
 function flow(asked: Repository, name: string, value: unknown): Flow<unknown> {
     switch (name) {
@@ -213,6 +330,31 @@ function flow(asked: Repository, name: string, value: unknown): Flow<unknown> {
             return rerunFailed(asked, number(value));
         case 'rerun_job':
             return rerunJob(asked, number(value));
+        case 'set_status': {
+            const held = fields(value, ['sha', 'state', 'context', 'description', 'target_url']);
+            return setStatus(asked, text(held['sha']), {
+                state: text(held['state']) as StatusState,
+                context: optional(held['context']),
+                description: optional(held['description']),
+                targetUrl: optional(held['target_url']),
+            });
+        }
+        case 'create_check_run': {
+            const held = fields(value, [...REPORTED, 'head_sha']);
+            const edit = editOf(held);
+            return createCheckRun(asked, {
+                name: text(held['name']),
+                headSha: text(held['head_sha']),
+                progress: edit.progress,
+                output: edit.output,
+                detailsUrl: edit.detailsUrl,
+                externalId: edit.externalId,
+            });
+        }
+        case 'update_check_run': {
+            const held = fields(value, [...REPORTED, 'id', 'annotations']);
+            return changing(updateCheckRun(asked, number(held['id']), editOf(held)));
+        }
         default:
             throw new TypeError(`no call of this family is named ${name}`);
     }
@@ -283,6 +425,9 @@ function written(found: unknown): unknown {
             created: time(found.created()),
             updated: time(found.updated()),
         };
+    }
+    if (found instanceof CheckRun) {
+        return runOf(found);
     }
     if (found instanceof Compared) {
         return {

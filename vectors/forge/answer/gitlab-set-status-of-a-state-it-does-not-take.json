@@ -1,0 +1,23 @@
+{
+  "component": "forge",
+  "case": "answer/gitlab-set-status-of-a-state-it-does-not-take",
+  "input": {
+    "forge": "gitlab",
+    "call": {
+      "set_status": {
+        "sha": "6dcb09b5b57875f334f61aebed695e2e4193db5e",
+        "state": "failed",
+        "context": "ci/lint",
+        "description": "2 findings",
+        "target_url": "https://ci.example/runs/7"
+      }
+    },
+    "status": 400,
+    "headers": [],
+    "body": "{\"error\": \"state does not have a valid value\"}"
+  },
+  "expect": {
+    "error": "answered",
+    "said": "state does not have a valid value"
+  }
+}

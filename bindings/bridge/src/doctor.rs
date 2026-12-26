@@ -1,4 +1,4 @@
-//! A doctor's report, from what its checks found as JSON, and its six
+//! A doctor's report, from what its checks found as JSON, and its seven
 //! renderings.
 //!
 //! ```text
@@ -192,6 +192,18 @@ impl Report {
             None => quality.to_string(),
         }
     }
+
+    /// The report as the annotations of a check run, JSON of each check
+    /// that is one and the id of each that is none, with a finding that
+    /// points at no file put at `unplaced` where there is one.
+    #[must_use]
+    pub fn annotations(&self, unplaced: Option<&str>) -> String {
+        let annotated = self.0.annotated();
+        match unplaced {
+            Some(file) => annotated.unplaced_at(file).to_string(),
+            None => annotated.to_string(),
+        }
+    }
 }
 
 /// The finding `checked` describes.
@@ -262,7 +274,7 @@ mod tests {
     }
 
     #[test]
-    fn a_report_is_rendered_six_ways_and_none_shows_a_secret() {
+    fn a_report_is_rendered_seven_ways_and_none_shows_a_secret() {
         let secret = Secret::new(KEY, Some("CACHE_PASSWORD"));
         let mut warned = checked("warn");
         warned["location"] = json!({ "file": "app.toml", "line": 9, "column": 3 });
@@ -283,6 +295,8 @@ mod tests {
             report.sarif(None, None),
             report.code_quality(Some("doctor.toml")),
             report.code_quality(None),
+            report.annotations(Some("doctor.toml")),
+            report.annotations(None),
         ];
         for rendering in &renderings {
             assert!(!rendering.contains("hunter2"), "{rendering}");
@@ -293,6 +307,19 @@ mod tests {
         assert!(renderings[4].contains("file:///home/someone/acme/"));
         assert!(!renderings[5].contains("file:///"));
         assert_ne!(report.markdown(1), renderings[3]);
+        let placed = r#"{"placed":[{"path":"app.toml","line":9,"column":3,"level":"warning","#;
+        assert!(renderings[9].starts_with(placed), "{}", renderings[9]);
+        assert!(renderings[9].ends_with(r#""unplaced":[]}"#));
+        let nowhere = self::report(&json!([checked("fail")]), &[]).unwrap();
+        assert_eq!(
+            nowhere.annotations(None),
+            r#"{"placed":[],"unplaced":["cache.url"]}"#
+        );
+        let put = nowhere.annotations(Some("doctor.toml"));
+        assert!(put.starts_with(
+            r#"{"placed":[{"path":"doctor.toml","line":1,"column":null,"level":"failure","#
+        ));
+        assert!(put.ends_with(r#""unplaced":[]}"#), "{put}");
         assert!(!format!("{report:?}").contains("hunter2"));
     }
 

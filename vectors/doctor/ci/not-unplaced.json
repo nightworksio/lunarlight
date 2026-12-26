@@ -33,6 +33,7 @@
   },
   "expect": {
     "ok": {
+      "annotations": "{\"placed\":[{\"path\":\"config/app.toml\",\"line\":1,\"column\":null,\"level\":\"warning\",\"title\":\"doctor: A whole file\",\"message\":\"what\\nmeans\\ntodo\"}],\"unplaced\":[\"nowhere\"]}",
       "code_quality": "[{\"description\":\"what\\nmeans\\ntodo\",\"check_name\":\"whole\",\"fingerprint\":\"1126e986ac0b6d560ad135959b84953bcbca06ea414a02660441902862723b41\",\"severity\":\"minor\",\"location\":{\"path\":\"config/app.toml\",\"lines\":{\"begin\":1}}}]",
       "github": "::error title=doctor%3A No file::The cache does not answer.%0ANothing is cached.%0AStart it.\n::warning title=doctor%3A A whole file,file=config/app.toml::what%0Ameans%0Atodo\n",
       "json": "{\"version\":1,\"name\":\"doctor\",\"status\":\"fail\",\"checks\":[{\"id\":\"nowhere\",\"title\":\"No file\",\"status\":\"fail\",\"what\":\"The cache does not answer.\",\"means\":\"Nothing is cached.\",\"todo\":\"Start it.\",\"location\":null,\"evidence\":[]},{\"id\":\"whole\",\"title\":\"A whole file\",\"status\":\"warn\",\"what\":\"what\",\"means\":\"means\",\"todo\":\"todo\",\"location\":{\"file\":\"config/app.toml\",\"line\":null,\"column\":null},\"evidence\":[]}]}",

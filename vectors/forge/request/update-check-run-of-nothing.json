@@ -1,0 +1,15 @@
+{
+  "component": "forge",
+  "case": "request/update-check-run-of-nothing",
+  "input": {
+    "forge": "github",
+    "call": {
+      "update_check_run": {
+        "id": 4
+      }
+    }
+  },
+  "expect": {
+    "error": "empty"
+  }
+}

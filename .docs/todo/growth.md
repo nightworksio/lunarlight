@@ -1,10 +1,10 @@
 # TODO: what the kit and the framework grow
 
-Work packages P9.130 to P9.156, P9.163, P9.164 and P9.173: what a self-hosted
-application, its clients and its plugins need of the kit. [TODO.md](../../TODO.md) holds
-the order, the rules and every other package. Each box lands whole, with
-its vectors, its twins and its docs, as a pull request of its own or a
-stack of them.
+Work packages P9.130 to P9.156, P9.163 to P9.169, P9.173, P9.181 and P9.183:
+what a self-hosted application, its clients and its plugins need of the kit.
+[TODO.md](../../TODO.md) holds the order, the rules and every other
+package. Each box lands whole, with its vectors, its twins and its docs,
+as a pull request of its own or a stack of them.
 
 ## Clients written from a contract
 
@@ -182,3 +182,17 @@ stack of them.
       name, and its primary address only where GitHub, GitLab or Forgejo
       marks it verified. The Rust crate, its vectors and the TypeScript
       twin in `forge-admin` carry it.
+- [ ] **P9.181 `forge`: what a check came to, written on a commit.**
+      (agent: `lunarlight-extractor`, M) A status on GitHub, GitLab and
+      Forgejo, one set of states with one a forge cannot say refused;
+      and GitHub's check run made and changed, its annotations fifty to a
+      request and those sent counted where one fails. The Rust crate,
+      its vectors and the TypeScript twin in `forge-ci` carry it.
+- [ ] **P9.183 `doctor`: a report as the annotations of a check run.**
+      (agent: `lunarlight-extractor`, M) A seventh rendering: each check
+      that did not simply hold on its line, one about a whole file on
+      line 1, and one that points at no file listed apart or put at a
+      file the caller names, written as JSON. A `forge` feature, off by
+      default, hands each over as the forge crate's annotation. The Rust
+      crate, its vectors, the TypeScript twin, the bridge, the C surface
+      and the Go module carry it.

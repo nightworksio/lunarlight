@@ -17,7 +17,8 @@ use lunarlight_secret::withheld::Quoted;
 #[non_exhaustive]
 pub enum Kind {
     /// An API's base is not the URL of a host over HTTPS, or over HTTP to
-    /// this machine, with no login, query or fragment.
+    /// this machine, with no login, query or fragment; or the page a check
+    /// links to is no `https` or `http` URL.
     BadUrl,
     /// A token is empty, or holds a byte that is not printable ASCII or a
     /// space, or a space at an end, so its header cannot carry it as it is
@@ -28,8 +29,9 @@ pub enum Kind {
     BadRepository,
     /// A tag, a branch or a commit named in a path is empty, `.` or `..`, or
     /// longer than is read; a branch to be made has a name git gives no
-    /// branch; or a number asked for is larger than
-    /// [`MOST_NUMBER`](crate::MOST_NUMBER).
+    /// branch; a number asked for is larger than
+    /// [`MOST_NUMBER`](crate::MOST_NUMBER); or an annotation's line or
+    /// column is none, or ends before it starts.
     BadName,
     /// A file's path is empty, starts or ends with `/`, holds an empty,
     /// `.` or `..` name or a NUL, or is longer than
@@ -37,7 +39,9 @@ pub enum Kind {
     BadPath,
     /// A title, a comment, a commit's message, a pull request's branch, a
     /// change of files or an app's issuer is empty, or a batch names no
-    /// repository.
+    /// repository; or a check's name, title, summary or message is blank,
+    /// or a change of a check run names nothing, or annotations with no
+    /// output.
     Empty,
     /// A change names more files than
     /// [`MOST_CHANGED`](crate::MOST_CHANGED), or names one twice; or a
@@ -52,8 +56,9 @@ pub enum Kind {
     /// An answer's body is longer than the request reads, or a webhook
     /// delivery's than [`EventLimits`](crate::EventLimits) reads; a
     /// listing a kept item is looked for in is longer than its limits read;
-    /// or the login, the name, the address or the list of addresses of the
-    /// account a token is, is longer than is read.
+    /// the login, the name, the address or the list of addresses of the
+    /// account a token is, is longer than is read; or a text a check is
+    /// written with is longer than its forge takes.
     TooLong,
     /// A `Link` of a listing is not written as RFC 8288 says.
     BadLink,
@@ -80,9 +85,10 @@ pub enum Kind {
     Conflict,
     /// What a write names is not there: the repository, the branch, the
     /// commit a branch is made from, the run or the job started again, the
-    /// variable, or the pull request handed to a merge queue; or the
-    /// project or the connection a listing's later GraphQL page names,
-    /// gone while it was read.
+    /// variable, the pull request handed to a merge queue, the commit a
+    /// check is reported on, or the check run changed; or the project or
+    /// the connection a listing's later GraphQL page names, gone while it
+    /// was read.
     Missing,
     /// A webhook delivery's headers name no forge's event: none of
     /// `X-GitHub-Event`, `X-Gitlab-Event`, `X-Forgejo-Event` and

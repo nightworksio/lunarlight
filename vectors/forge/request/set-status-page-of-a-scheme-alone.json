@@ -1,0 +1,17 @@
+{
+  "component": "forge",
+  "case": "request/set-status-page-of-a-scheme-alone",
+  "input": {
+    "forge": "github",
+    "call": {
+      "set_status": {
+        "sha": "6dcb09b5b57875f334f61aebed695e2e4193db5e",
+        "state": "pending",
+        "target_url": "https://"
+      }
+    }
+  },
+  "expect": {
+    "error": "bad_url"
+  }
+}

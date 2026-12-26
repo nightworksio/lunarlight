@@ -1,0 +1,16 @@
+{
+  "component": "forge",
+  "case": "request/gitlab-create-check-run-is-github-s-alone",
+  "input": {
+    "forge": "gitlab",
+    "call": {
+      "create_check_run": {
+        "name": "lint",
+        "head_sha": "6dcb09b5b57875f334f61aebed695e2e4193db5e"
+      }
+    }
+  },
+  "expect": {
+    "error": "unsupported"
+  }
+}

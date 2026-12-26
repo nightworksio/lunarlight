@@ -1,0 +1,16 @@
+{
+  "component": "forge",
+  "case": "request/update-check-run-name-blank",
+  "input": {
+    "forge": "github",
+    "call": {
+      "update_check_run": {
+        "id": 4,
+        "name": ""
+      }
+    }
+  },
+  "expect": {
+    "error": "empty"
+  }
+}

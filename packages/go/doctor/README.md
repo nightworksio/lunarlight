@@ -1,10 +1,10 @@
 # doctor
 
-A doctor's report, from what its checks found, rendered six ways in Go: as
-text, as JSON, as GitHub Actions annotations, as a step's summary in
-Markdown, as SARIF and as GitLab's Code Quality, with the engine of the
-Rust crate `lunarlight-doctor`, embedded in the module
-`github.com/nightworksio/lunarlight-go`.
+A doctor's report, from what its checks found, rendered seven ways in Go:
+as text, as JSON, as GitHub Actions annotations, as a step's summary in
+Markdown, as SARIF, as GitLab's Code Quality and as the annotations of a
+check run, with the engine of the Rust crate `lunarlight-doctor`,
+embedded in the module `github.com/nightworksio/lunarlight-go`.
 
 ```go
 import (
@@ -35,6 +35,12 @@ No rendering shows a secret's value: it is written as its redaction, and
 a value that is a credential and nothing else is `null` in the JSON. The
 report's `Status` is the worst of its checks', and `ExitCode` the code a
 process exits with for it.
+
+`Annotations` is JSON for a program to send to a forge: `placed`, each
+check that did not simply hold as its `path`, `line`, `column`, `level`,
+`title` and `message`, on line 1 of its file where its finding names no
+line, and `unplaced`, the id of each that points at no file, unless the
+file `Annotations` is given names where to put it.
 
 The last argument of `NewReport` is the JSON text of the application's
 own object, a section of its own beside the checks, none where it is

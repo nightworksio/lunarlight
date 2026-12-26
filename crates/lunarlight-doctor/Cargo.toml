@@ -11,13 +11,19 @@ publish.workspace = true
 
 [features]
 default = ["ci"]
-# The four renderers for a CI: GitHub Actions' annotations, the Markdown of
-# a step's summary, SARIF 2.1.0 and GitLab's Code Quality report, with the
-# fingerprint the last two share. On by default, as a doctor run in a CI
+# The five renderers for a CI: GitHub Actions' annotations, the Markdown of
+# a step's summary, SARIF 2.1.0, GitLab's Code Quality report and the
+# annotations of a check run, with the fingerprint SARIF and Code Quality
+# share. On by default, as a doctor run in a CI
 # writes them; a caller that only runs checks and writes the text or the
 # JSON, such as a service's readiness, leaves them out, and with them the
 # CI's escapes, the digest and the URL encoder they are written with.
 ci = ["dep:lunarlight-ci", "dep:lunarlight-crypto", "dep:lunarlight-http"]
+# Each annotation of a check run is handed over as a
+# `lunarlight_forge::Annotation`, as the forge crate writes one on a commit.
+# Off by default, so that taking this crate never brings in the client of a
+# forge; it needs the renderer whose records it hands over.
+forge = ["ci", "dep:lunarlight-forge"]
 # A `lunarlight_problem::Problem` becomes a `Finding`, so a project that
 # raises its errors as problems reports them in this format without writing
 # them out twice. Off by default, so that taking this crate never brings in
@@ -40,6 +46,7 @@ lunarlight-crypto = { workspace = true, optional = true }
 # A file's URI and the directory it is resolved against are percent-encoded
 # by http's one encoder, as every other part of a URL is.
 lunarlight-http = { workspace = true, optional = true }
+lunarlight-forge = { workspace = true, optional = true }
 # An application's own object is read as a stranger's object is, one JSON
 # object with each key once, within bounds, before a report keeps it.
 lunarlight-json.workspace = true
@@ -78,7 +85,7 @@ lunarlight-schema.workspace = true
 # and the tables the twins read, written.
 lunarlight-testkit = { workspace = true, features = ["tables", "vectors"] }
 
-# Every vector holds the output of all six renderers, and the SARIF log is
+# Every vector holds the output of all seven renderers, and the SARIF log is
 # held to its schema, so both need the renderers for a CI.
 [[test]]
 name = "sarif"
