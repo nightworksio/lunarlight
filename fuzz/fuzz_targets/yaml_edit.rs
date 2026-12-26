@@ -5,12 +5,13 @@
 //!
 //! The path is one the document has, picked by the input, so the edit
 //! reaches as far into a text as the reader does; a put adds keys beside
-//! the scalar it names, where its mapping is a block mapping.
+//! the scalar it names, where its mapping is a block mapping. Where the
+//! scalar is an item, one is added in its place and it is taken out besides.
 
 #![no_main]
 
 use libfuzzer_sys::fuzz_target;
-use lunarlight_yaml::edit::{Scalar, put, set};
+use lunarlight_yaml::edit::{Scalar, insert_at, put, remove_at, set};
 use lunarlight_yaml::{Limits, Node, Options, Quoting, Value, read};
 
 /// Texts that each style writes in its own way, or not at all.
@@ -58,6 +59,7 @@ fuzz_target!(|data: &[u8]| {
         _ => Scalar::Text(said),
     };
     let steps: Vec<&str> = path.iter().map(String::as_str).collect();
+    items(text, document.root(), &steps, value, &options);
     // A key added beside the scalar, in the mapping it is a value of.
     let mut longer: Vec<&str> = steps
         .iter()
@@ -77,12 +79,7 @@ fuzz_target!(|data: &[u8]| {
     let again = read(&written, &options).expect("what an edit writes reads again");
     let target = if adds { &longer } else { &steps };
     let node = at(again.root(), target).expect("the path names the value written");
-    match value {
-        Scalar::Null => assert!(node.is_null()),
-        Scalar::Bool(flag) => assert_eq!(node.as_bool(), Some(flag)),
-        Scalar::Integer(number) => assert_eq!(node.as_i64(), Some(number)),
-        Scalar::Text(said) => assert_eq!(node.as_str(), Some(said)),
-    }
+    holds(node, value);
     let after = leaves(again.root());
     for (path, said) in &before {
         let changed = path.iter().map(String::as_str).eq(target.iter().copied());
@@ -95,6 +92,42 @@ fuzz_target!(|data: &[u8]| {
         }
     }
 });
+
+/// Holds `node` to say what `value` does.
+fn holds(node: Node<'_>, value: Scalar<'_>) {
+    match value {
+        Scalar::Null => assert!(node.is_null()),
+        Scalar::Bool(flag) => assert_eq!(node.as_bool(), Some(flag)),
+        Scalar::Integer(number) => assert_eq!(node.as_i64(), Some(number)),
+        Scalar::Text(said) => assert_eq!(node.as_str(), Some(said)),
+    }
+}
+
+/// Where the scalar at `path` is an item, holds an item added at its index
+/// to be the value, and the sequence without it to be one shorter.
+fn items(text: &str, root: Node<'_>, path: &[&str], value: Scalar<'_>, options: &Options) {
+    let Some((last, list)) = path.split_last() else {
+        return;
+    };
+    let Some(Value::Sequence(old)) = at(root, list).map(Node::value) else {
+        return;
+    };
+    let index: usize = last.parse().expect("an item is named by its index");
+    if let Ok(written) = insert_at(text, list, index, value, options) {
+        let again = read(&written, options).expect("what an edit writes reads again");
+        let node = at(again.root(), list).expect("the sequence is there still");
+        holds(node.item(index).expect("the item is there"), value);
+        assert!(node.item(old.len()).is_some() && node.item(old.len() + 1).is_none());
+    }
+    if let Ok(written) = remove_at(text, list, index, options) {
+        let again = read(&written, options).expect("what an edit writes reads again");
+        let node = at(again.root(), list).expect("the sequence is there still");
+        let Value::Sequence(kept) = node.value() else {
+            panic!("the sequence is one still");
+        };
+        assert_eq!(kept.len() + 1, old.len());
+    }
+}
 
 /// Every scalar of the document, up to [`MOST`], with its path and what it
 /// says, written so two of them compare.
