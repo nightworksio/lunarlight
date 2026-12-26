@@ -9,19 +9,16 @@ mod laws {
     use lunarlight_merge::{
         Conflict, Equal, Hunk, Limits, Merged, TextMerge, TextOptions, merge, merge_text,
     };
+    use lunarlight_testkit::Seeded;
 
-    /// Numbers drawn from a seed, by Marsaglia's xorshift: the same ones
-    /// for the same seed, and spread well enough to reach every small
-    /// input.
-    struct Drawn(u64);
+    /// Maps and texts drawn from a seed: the same ones for the same seed,
+    /// and spread well enough to reach every small input.
+    struct Drawn(Seeded);
 
     impl Drawn {
         /// A number below `below`.
         fn below(&mut self, below: usize) -> usize {
-            self.0 ^= self.0 << 13;
-            self.0 ^= self.0 >> 7;
-            self.0 ^= self.0 << 17;
-            usize::try_from(self.0 % u64::try_from(below).unwrap()).unwrap()
+            self.0.below(below)
         }
 
         /// A map of up to four of five keys, each with one of three values.
@@ -60,7 +57,7 @@ mod laws {
 
     #[test]
     fn maps_merge_by_the_laws() {
-        let mut drawn = Drawn(0x9E37_79B9_7F4A_7C15);
+        let mut drawn = Drawn(Seeded::new(0x9E37_79B9));
         for _ in 0..20_000 {
             let (base, ours, theirs) = (drawn.map(), drawn.map(), drawn.map());
             // A map merged with itself over itself is that map.
@@ -119,7 +116,7 @@ mod laws {
         let merged = |base: &str, ours: &str, theirs: &str| {
             merge_text(base, ours, theirs, &options).unwrap()
         };
-        let mut drawn = Drawn(0xD1B5_4A32_D192_ED03);
+        let mut drawn = Drawn(Seeded::new(0xD1B5_4A32));
         for _ in 0..20_000 {
             let (base, ours, theirs) = (drawn.text(), drawn.text(), drawn.text());
             // A text merged with itself over itself is that text.
