@@ -1691,6 +1691,7 @@ name = "lunarlight-prose"
 version = "0.0.0"
 dependencies = [
  "lunarlight-named",
+ "lunarlight-unicode",
  "lunarlight-url",
 ]
 

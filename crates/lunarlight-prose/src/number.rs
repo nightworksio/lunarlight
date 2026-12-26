@@ -1,5 +1,7 @@
 //! A number, with the sign and the unit it is written with.
 
+use lunarlight_unicode::is_alphabetic;
+
 /// The signs a number starts with: plus, the hyphen and the minus sign.
 const SIGNS: [char; 3] = ['+', '-', '\u{2212}'];
 
@@ -62,6 +64,5 @@ fn is_unit(unit: &str) -> bool {
 
 /// Whether `letters` is letters alone, [`UNIT_LETTERS`] at most.
 fn is_short(letters: &str) -> bool {
-    letters.chars().all(char::is_alphabetic)
-        && (1..=UNIT_LETTERS).contains(&letters.chars().count())
+    letters.chars().all(is_alphabetic) && (1..=UNIT_LETTERS).contains(&letters.chars().count())
 }

@@ -1,6 +1,7 @@
 //! A name of code, and the style it is written in.
 
 use lunarlight_named::words;
+use lunarlight_unicode::is_lowercase;
 
 use crate::Style;
 
@@ -32,7 +33,7 @@ pub(crate) fn style(text: &str) -> Option<Style> {
         (false, true) if !upper && text.split('-').all(|word| !word.is_empty()) => {
             Some(Style::Kebab)
         }
-        (false, false) if words(text).len() >= 2 => Some(if text.starts_with(char::is_lowercase) {
+        (false, false) if words(text).len() >= 2 => Some(if text.starts_with(is_lowercase) {
             Style::Camel
         } else {
             Style::Pascal
