@@ -69,7 +69,7 @@ fn a_refusal_of_the_engine_is_answered_as_a_problem_with_its_status_and_headers(
         );
         assert_eq!(
             header(headers, WWW_AUTHENTICATE).as_deref(),
-            refusal.challenge(),
+            refusal.challenge().as_deref(),
             "{kind}"
         );
         assert_eq!(

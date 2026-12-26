@@ -262,16 +262,20 @@ fn a_refusal_of_a_bearer_token_alone_challenges() {
         let bearer = ["no_bearer", "bearer", "bearer_ended"].contains(&refusal.kind());
         assert_eq!(refusal.challenge().is_some(), bearer, "{}", refusal.kind());
     }
-    assert_eq!(SignInRefusal::NoBearer.challenge(), Some("Bearer"));
+    assert_eq!(
+        SignInRefusal::NoBearer.challenge().as_deref(),
+        Some("Bearer")
+    );
     assert_eq!(
         SignInRefusal::Bearer {
             reason: lunarlight_token::Kind::BadSignature
         }
-        .challenge(),
+        .challenge()
+        .as_deref(),
         Some("Bearer error=\"invalid_token\"")
     );
     assert_eq!(
-        SignInRefusal::BearerEnded.challenge(),
+        SignInRefusal::BearerEnded.challenge().as_deref(),
         Some("Bearer error=\"invalid_token\"")
     );
     assert_eq!(SignInRefusal::BearerEnded.cause(), None);

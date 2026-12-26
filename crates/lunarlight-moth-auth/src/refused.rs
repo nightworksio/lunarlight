@@ -73,10 +73,9 @@ impl From<AuthRefusal> for FeatureRefusal {
         let refused = Self::new(refusal, kind, status)
             .because(cause)
             .explained(what, means, todo);
+        let challenge = challenge.and_then(|said| HeaderValue::from_str(&said).ok());
         let refused = match challenge {
-            Some(challenge) => {
-                refused.header(WWW_AUTHENTICATE, HeaderValue::from_static(challenge))
-            }
+            Some(challenge) => refused.header(WWW_AUTHENTICATE, challenge),
             None => refused,
         };
         match retry_after {

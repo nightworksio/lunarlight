@@ -1,5 +1,6 @@
 //! Why a request is not let in, or a sign-in is not taken.
 
+use std::borrow::Cow;
 use std::fmt;
 use std::time::Duration;
 
@@ -211,10 +212,12 @@ impl SignInRefusal {
     /// None for any other: a session's cookie is no scheme of HTTP's, and
     /// a browser shows no prompt for it.
     #[must_use]
-    pub const fn challenge(&self) -> Option<&'static str> {
+    pub fn challenge(&self) -> Option<Cow<'static, str>> {
         match self {
-            Self::NoBearer => Some("Bearer"),
-            Self::Bearer { .. } | Self::BearerEnded => Some("Bearer error=\"invalid_token\""),
+            Self::NoBearer => Some(Cow::Borrowed("Bearer")),
+            Self::Bearer { .. } | Self::BearerEnded => {
+                Some(Cow::Borrowed("Bearer error=\"invalid_token\""))
+            }
             _ => None,
         }
     }
