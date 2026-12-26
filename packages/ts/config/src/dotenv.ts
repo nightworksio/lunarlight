@@ -2,14 +2,15 @@
 // Rust crate's `Dotenv` does.
 
 import {
+    byteRanges,
     cut,
     lineEnd,
     placed,
-    taken,
     trimmed,
     trimmedEnd,
     utf8,
 } from '@nightworksio/lunarlight-bytes';
+import { without } from '@nightworksio/lunarlight-lines';
 
 import { ConfigError } from './error.ts';
 import { Limits } from './limits.ts';
@@ -196,7 +197,8 @@ export class Dotenv {
         this.#found(key);
         const lines = this.#entries.filter((held) => held.key === key);
         const spans = lines.map((entry): [number, number] => [entry.start, entry.end]);
-        this.#become(new Dotenv(taken(this.#text, spans), this.#limits));
+        const left = without(this.#text, byteRanges(this.#text, spans), 'newline');
+        this.#become(new Dotenv(left, this.#limits));
     }
 
     /**

@@ -3,8 +3,8 @@
 Files other programs own, edited a value at a time with every other character
 as it was, as the Rust crate `lunarlight-config` edits them: the same values,
 the same text written and the same refusals by the same names. It needs
-nothing of Node's and only the toml, yaml and bytes packages of its version:
-it runs in a Worker as it does in Node.
+nothing of Node's and only the toml, yaml, lines, encoding and bytes packages
+of its version: it runs in a Worker as it does in Node.
 
 ```ts
 import {

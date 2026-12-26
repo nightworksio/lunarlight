@@ -274,6 +274,19 @@ describe('a file of settings', () => {
         expect(ini.text).toBe('[s]\n[t]\nk=0\n[s]\n');
     });
 
+    test('takes lines out by their bytes, and the line end before the last with them', () => {
+        const env = Dotenv.read('# é€😀\nA=1\nB=2 # é\nA=3');
+        env.remove('A');
+        expect(env.text).toBe('# é€😀\nB=2 # é');
+        const ini = Ini.read('b=é€😀\na=1\nc=2\na=3');
+        ini.remove(undefined, 'a');
+        expect(ini.text).toBe('b=é€😀\nc=2');
+        // A lone `\r` ends no line, so a file that ends in one has no line end after its last.
+        const lone = Dotenv.read('A=1\nB=2\r');
+        lone.remove('B');
+        expect(lone.text).toBe('A=1');
+    });
+
     test('reads a long run of space inside a key or a value once', () => {
         const run = ' \t'.repeat(40_000);
         const file = Dotenv.read(`A${run}B=1\nC=1${run}2${run}\n`);

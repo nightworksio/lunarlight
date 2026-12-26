@@ -2,15 +2,16 @@
 // Rust crate's `Ini` does after Qt 6's `qsettings.cpp`.
 
 import {
+    byteRanges,
     cut,
     lineEnd,
     lower,
     placed,
-    taken,
     trimmed,
     trimmedEnd,
     utf8,
 } from '@nightworksio/lunarlight-bytes';
+import { without } from '@nightworksio/lunarlight-lines';
 
 import { ConfigError } from './error.ts';
 import { Limits } from './limits.ts';
@@ -225,7 +226,8 @@ export class Ini {
         this.#found(section, key);
         const lines = this.#of(section, key);
         const spans = lines.map((entry): [number, number] => [entry.start, entry.end]);
-        this.#become(new Ini(taken(this.#text, spans), this.#limits));
+        const left = without(this.#text, byteRanges(this.#text, spans), 'newline');
+        this.#become(new Ini(left, this.#limits));
     }
 
     /**
