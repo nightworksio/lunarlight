@@ -10,7 +10,7 @@ P9.96 and P9.100. Before P10.18: P9.97.
 
 ## Skeleton
 
-- [ ] **P10.1 Moth's place in the architecture.** (M, `lunarlight-architect`)
+- [x] **P10.1 Moth's place in the architecture.** (M, `lunarlight-architect`)
       `lunarlight-arch`'s table holds Moth's rows: `moth`, each feature
       crate and each host crate, with the outside crates each may use; a
       rule fails a crate of the kit that names one of Moth's, a core or
@@ -21,15 +21,15 @@ P9.96 and P9.100. Before P10.18: P9.97.
 
 ## The core
 
-- [ ] **P10.2 The router and the context.** (L) `moth`: routes over `http`
+- [x] **P10.2 The router and the context.** (L) `moth`: routes over `http`
       crate types with `http`'s templates, an application's `Context`, its
       extractors, and `App`'s builders; the error of each refusal its own
       kind.
-- [ ] **P10.3 The pipeline.** (M) Problems through `problem`, request ids,
+- [x] **P10.3 The pipeline.** (M) Problems through `problem`, request ids,
       every log line through `redact`, a body limit; each on by default and
       taken out by name.
 
-- [ ] **P10.26 Groups and middleware.** (M) `App::group`: routes under a
+- [x] **P10.26 Groups and middleware.** (M) `App::group`: routes under a
       shared prefix, guards, rate limits counted by each route's
       template, and middleware, nestable, the table flat; and
       `App::before`, middleware of the application's own, asked after
@@ -41,44 +41,44 @@ P9.96 and P9.100. Before P10.18: P9.97.
 - [ ] **P10.4 `moth-tokio`.** (M) A native process over `hyper`, with
       `egress-reqwest` and `egress-tokio`, `store-postgres` and
       `store-sqlite`, and a timer for scheduled jobs.
-- [ ] **P10.5 `moth-workers`.** (M) Workers over `worker`, with
+- [x] **P10.5 `moth-workers`.** (M) Workers over `worker`, with
       `egress-workers`, `store-d1` and `store-durable-object`, cron
       triggers, Workers Queues and connections held in a Durable Object.
-- [ ] **P10.6 `moth-spin`.** (M) Spin over `wasip2` and `wit-bindgen`, as
+- [x] **P10.6 `moth-spin`.** (M) Spin over `wasip2` and `wit-bindgen`, as
       the kit's Spin adapters, with `egress-spin`, `store-spin`, Spin's
       SQLite and its cron trigger.
-- [ ] **P10.7 `moth-fastly`.** (M) Fastly Compute over `fastly`, with
+- [x] **P10.7 `moth-fastly`.** (M) Fastly Compute over `fastly`, with
       `store-fastly-kv`: `lunarlight-moth-fastly` takes `fastly`, so it is a
       workspace of its own under `standalone/`, as `store-fastly-kv` is.
-- [ ] **P10.8 `moth-lambda`.** (M) AWS Lambda over the kit's
+- [x] **P10.8 `moth-lambda`.** (M) AWS Lambda over the kit's
       `aws-lambda` runtime, with `store-dynamodb`, SQS and EventBridge
       rules. The owner's choice: the kit's own runtime, not AWS's
       `lambda_runtime`.
-- [ ] **P10.9 The test host and host conformance.** (L) A host in the
+- [x] **P10.9 The test host and host conformance.** (L) A host in the
       test's process over `testkit`'s fakes and `cassette`'s recordings,
       and one suite CI runs against every real host: natively, in
       `workerd`, in Spin, and in Fastly's and Lambda's local runtimes.
 
 ## Entry points
 
-- [ ] **P10.10 Scheduled jobs.** (S) A `schedule` and a handler, mapped by
+- [x] **P10.10 Scheduled jobs.** (S) A `schedule` and a handler, mapped by
       each host to its trigger.
-- [ ] **P10.11 Queues.** (M) `moth-queue`: a typed queue, its retries by
+- [x] **P10.11 Queues.** (M) `moth-queue`: a typed queue, its retries by
       `backoff` and `pace`, and a message set aside after its last try;
       Workers Queues, SQS, and a table natively and on Spin.
-- [ ] **P10.12 Inbound webhooks.** (S) A route verified by `webhook`'s
+- [x] **P10.12 Inbound webhooks.** (S) A route verified by `webhook`'s
       scheme before its handler runs.
-- [ ] **P10.13 Commands.** (M) `moth-cli`: the application as a
+- [x] **P10.13 Commands.** (M) `moth-cli`: the application as a
       command-line program, over `clap`.
 
 ## The pipeline's parts
 
-- [ ] **P10.14 Guards.** (M) CORS, the Origin and DNS-rebinding guard, and
+- [x] **P10.14 Guards.** (M) CORS, the Origin and DNS-rebinding guard, and
       the inbound rate limit of P9.96, on every host by P9.100. Whether a
       limit lets a request through when its store fails is set per limit
       in the app (the owner, 2026-12-14): closed for one that guards a
       sign-in, open for one that is a courtesy; store stays neutral.
-- [ ] **P10.15 Auth.** (L) `moth-auth`: bearer tokens by `token`, OAuth
+- [x] **P10.15 Auth.** (L) `moth-auth`: bearer tokens by `token`, OAuth
       and OpenID Connect sign-in by `oauth` and `webhook`'s ID tokens,
       passkeys by `webauthn`, and cookie sessions with a CSRF check.
       `Bearers` and `Sessions` are admitted by `App::admitting` alike on
@@ -87,18 +87,18 @@ P9.96 and P9.100. Before P10.18: P9.97.
       owner on 2026-12-15: a `Bearer` or `Session` guard on an app that
       wired no admission answers 500 and logs why, since it is the app's
       setup fault.
-- [ ] **P10.16 Streams and connections.** (M) Server-sent events through
+- [x] **P10.16 Streams and connections.** (M) Server-sent events through
       `sse`, and WebSockets through `socket`, on each host that holds a
       connection.
 
 ## Data
 
-- [ ] **P10.17 The store per host.** (S) Each host gives the `store` port
+- [x] **P10.17 The store per host.** (S) Each host gives the `store` port
       its backend.
-- [ ] **P10.18 SQL and migrations.** (L) `moth-sql`: hand-written SQL with
+- [x] **P10.18 SQL and migrations.** (L) `moth-sql`: hand-written SQL with
       typed parameters over postgres, sqlite, D1 and Spin's SQLite, and
       versioned migrations run by a command or at start.
-- [ ] **P10.30 Rows, pages and factories.** (M) `moth-sql`: a row read
+- [x] **P10.30 Rows, pages and factories.** (M) `moth-sql`: a row read
       into a struct by the names of its columns, with no macro and a
       trait a derive can write; pages by number and by a signed cursor,
       each answered as JSON a contract describes; factories that make
@@ -106,7 +106,7 @@ P9.96 and P9.100. Before P10.18: P9.97.
       an ORM's habits to SQL. The owner's choice (2026-12-22): hand
       SQL stays, with no query builder and no models. The derive is a
       crate of its own (P10.35).
-- [ ] **P10.31 Sign-in by a password.** (M) `moth-auth`: `Passwords`
+- [x] **P10.31 Sign-in by a password.** (M) `moth-auth`: `Passwords`
       over the application's own accounts: an account asked for, signed
       in to with each guess counted against its address, a password
       changed, a reset and a verification by a link whose token is kept
@@ -114,39 +114,39 @@ P9.96 and P9.100. Before P10.18: P9.97.
       sessions ended by a reset and a change, and a port the
       application sends through, with one that records for a test. A
       mailer is a part of its own, P10.38.
-- [ ] **P10.32 Policies.** (S) `moth-auth`: a `Policy` of who may do
+- [x] **P10.32 Policies.** (S) `moth-auth`: a `Policy` of who may do
       what to which thing, an `Allowed` argument a handler asks it by,
       a thing denied answered `403` and a thing hidden `404` as one
       that is not there, and a rule a test asks with no host.
-- [ ] **P10.19 Workflows.** (L) `moth-workflow`: steps that survive a
+- [x] **P10.19 Workflows.** (L) `moth-workflow`: steps that survive a
       restart, over the store's lease (P9.97) and over Cloudflare's
       Workflows.
-- [ ] **P10.20 Files.** (S) The `files` port per host: a directory, R2 and
+- [x] **P10.20 Files.** (S) The `files` port per host: a directory, R2 and
       S3.
 
 ## Observing
 
-- [ ] **P10.21 Health and `doctor`.** (S) Liveness, readiness and
+- [x] **P10.21 Health and `doctor`.** (S) Liveness, readiness and
       `doctor`'s report, behind an auth guard.
-- [ ] **P10.22 Tracing.** (M) `moth-otel`: spans over OTLP, each attribute
+- [x] **P10.22 Tracing.** (M) `moth-otel`: spans over OTLP, each attribute
       through `redact`.
-- [ ] **P10.23 Metrics and an audit log.** (M) Counters and histograms as
+- [x] **P10.23 Metrics and an audit log.** (M) Counters and histograms as
       Prometheus text and through Analytics Engine, and who did what to
       what, kept in the store.
 
 ## The contract
 
-- [ ] **P10.24 The contract and its clients.** (L) `moth-contract`: the
+- [x] **P10.24 The contract and its clients.** (L) `moth-contract`: the
       routes' types as a contract in `schema`'s subset (P9.74), OpenAPI
       3.1, a diff that fails a breaking change, and clients in Rust,
       TypeScript, PHP and Python by `codegen`'s emitters (P9.93).
-- [ ] **P10.27 A checked body.** (M) `Valid<T>` in `moth-contract`: a
+- [x] **P10.27 A checked body.** (M) `Valid<T>` in `moth-contract`: a
       body held to its type's schema, answered `422` with one problem
       whose `errors` names every place it is off and whose `errors_cut`
       says whether there are more; `Operation::checked` describes it,
       OpenAPI and `diff` take it, and each client reads it. A feature
       crate's refusal carries members of its problem document.
-- [ ] **P10.28 Forms, uploads, redirects and files.** (M) `Form<T>` over
+- [x] **P10.28 Forms, uploads, redirects and files.** (M) `Form<T>` over
       `http`'s form reader and `Multipart` over its reader of
       `multipart/form-data` (RFC 7578), bounded and with vectors, a fuzz
       target and the PHP and TypeScript twins; a `Redirect` that leads to
@@ -154,7 +154,7 @@ P9.96 and P9.100. Before P10.18: P9.97.
       `File` with its type, its name as RFC 8187 writes it, `nosniff`,
       its `ETag` and `Last-Modified`, the conditions of RFC 9110 a
       request asks of them, and one range through `http`'s `range`.
-- [ ] **P10.38 Mail.** (M) `moth-mail`: a `Mailer` of a sender, the
+- [x] **P10.38 Mail.** (M) `moth-mail`: a `Mailer` of a sender, the
       domain its messages' ids are written at and a transport, an SMTP
       server over the host's dialer or providers' HTTP APIs over its
       HTTP client asked in turn; a mail the application composed, each
@@ -181,14 +181,14 @@ P9.96 and P9.100. Before P10.18: P9.97.
       `hosts/refusals/` hold every host, and the program's `routes` lists
       the fallback last. No host waits a bounded time for a body, so none
       says `late`.
-- [ ] **P10.29 A test's requests and answers.** (S) On `TestHost`, a
+- [x] **P10.29 A test's requests and answers.** (S) On `TestHost`, a
       request written part by part, with a query, headers, a body of
       JSON, of a form's fields or of a form's parts; an answer held to
       its status, a header, its JSON at a pointer, a problem's type and
       members, a `422`'s `errors`, a redirect's place and a file; and a
       request made as an `Actor`, which `moth-auth` gives as a session
       behind its `testing` feature.
-- [ ] **P10.35 Derives.** (M) `moth-derive`, one optional crate that no
+- [x] **P10.35 Derives.** (M) `moth-derive`, one optional crate that no
       crate of Moth names: `Named` from a struct's fields, with a column
       of another name and an optional one, and `Typed` with the keywords
       a schema of plain fields holds by hand. Each writes the `impl`
@@ -196,12 +196,12 @@ P9.96 and P9.100. Before P10.18: P9.97.
       form, and refuses what it cannot write at the place that is off.
       The owner's choice: one crate for both, and no core crate depends
       on it.
-- [ ] **P10.36 A checked body's formats.** (S) `Valid<T>` in
+- [x] **P10.36 A checked body's formats.** (S) `Valid<T>` in
       `moth-contract` holds a body to each `format` its schema names
       that `schema` asserts: a string not of it is a place of the
       reason `format` in the `422`. The owner's choice: `Valid`
       enforces formats.
-- [ ] **P10.37 A declared schema's formats are known ones.** (S)
+- [x] **P10.37 A declared schema's formats are known ones.** (S)
       `moth-contract` refuses a type an application declares whose
       schema names a `format` it does not know for a value of its type:
       `Kind::Format`, with an `Unknown` of the type, the pointer, the
@@ -213,7 +213,7 @@ P9.96 and P9.100. Before P10.18: P9.97.
 
 ## A first project
 
-- [ ] **P10.33 A starter.** (M) `moth-cli`'s `moth new NAME [--host
+- [x] **P10.33 A starter.** (M) `moth-cli`'s `moth new NAME [--host
       HOST]`: a small, complete project written through the files port
       into a directory of its own, for the tokio host: a group of routes
       behind a middleware, a checked body, a table with its migration
@@ -221,7 +221,7 @@ P9.96 and P9.100. Before P10.18: P9.97.
       name is held to a crate's and to a directory's on every platform,
       a directory that holds something is left as it is, and the project
       is built and run as the tokio host's test `tests/starter`.
-- [ ] **P10.34 A tutorial.** (S) `.docs/moth/tutorial.md`: from `moth
+- [x] **P10.34 A tutorial.** (S) `.docs/moth/tutorial.md`: from `moth
       new` to a deployed endpoint, each block a run of lines of the
       project `new` writes, which `docs.py` and a test of it hold.
 
