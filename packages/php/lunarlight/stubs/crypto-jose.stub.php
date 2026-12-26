@@ -29,7 +29,7 @@ namespace Lunarlight\Crypto {
         {
         }
 
-        /** @throws KeyError where `json` is no JWK of a key read here */
+        /** @throws KeyError where `json` is no JWK of a key read here, or names a member twice */
         public static function read(#[SensitiveParameter] string $json): self
         {
         }
@@ -181,7 +181,8 @@ namespace Lunarlight\Crypto {
         /**
          * The keys of the set `json` holds, within `limits`, or the reader's own.
          *
-         * @throws KeyError where it passes a limit, or is not a JSON object with a list of `keys`
+         * @throws KeyError where it passes a limit, is not a JSON object with a list of `keys`, or
+         *                  names a member twice, in the set or in one of its keys
          */
         public static function read(#[SensitiveParameter] string $json, ?Limits $limits = null): self
         {
