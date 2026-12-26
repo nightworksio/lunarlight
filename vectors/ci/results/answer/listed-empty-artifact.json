@@ -1,0 +1,25 @@
+{
+  "component": "ci",
+  "case": "results/answer/listed-empty-artifact",
+  "input": {
+    "read": "listed",
+    "status": 200,
+    "headers": [
+      [
+        "Content-Type",
+        "application/json"
+      ]
+    ],
+    "body": "{\"artifacts\": [{\"database_id\": \"13\", \"name\": \"empty\", \"size\": \"0\"}]}"
+  },
+  "expect": {
+    "ok": [
+      {
+        "id": 13,
+        "name": "empty",
+        "size": 0,
+        "digest": null
+      }
+    ]
+  }
+}

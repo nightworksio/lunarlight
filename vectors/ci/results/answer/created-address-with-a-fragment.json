@@ -1,0 +1,20 @@
+{
+  "component": "ci",
+  "case": "results/answer/created-address-with-a-fragment",
+  "input": {
+    "read": "created",
+    "status": 200,
+    "headers": [
+      [
+        "Content-Type",
+        "application/json"
+      ]
+    ],
+    "body": "{\"ok\": true, \"signed_upload_url\": \"https://blob.example/x#y\"}"
+  },
+  "expect": {
+    "error": "address",
+    "field": "signed_upload_url",
+    "fault": "fragment"
+  }
+}

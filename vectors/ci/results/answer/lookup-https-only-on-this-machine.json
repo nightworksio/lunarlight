@@ -1,0 +1,21 @@
+{
+  "component": "ci",
+  "case": "results/answer/lookup-https-only-on-this-machine",
+  "input": {
+    "read": "lookup",
+    "status": 200,
+    "headers": [
+      [
+        "Content-Type",
+        "application/json"
+      ]
+    ],
+    "body": "{\"ok\": true, \"signed_download_url\": \"http://127.0.0.1:9000/x\", \"matched_key\": \"k\"}",
+    "https_only": true
+  },
+  "expect": {
+    "error": "address",
+    "field": "signed_download_url",
+    "fault": "plain"
+  }
+}

@@ -13,6 +13,7 @@
     "body": "{\"ok\": true}"
   },
   "expect": {
-    "error": "unanswered"
+    "error": "unanswered",
+    "field": "signed_upload_url"
   }
 }

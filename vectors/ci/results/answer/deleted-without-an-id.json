@@ -1,0 +1,18 @@
+{
+  "component": "ci",
+  "case": "results/answer/deleted-without-an-id",
+  "input": {
+    "read": "deleted",
+    "status": 200,
+    "headers": [
+      [
+        "Content-Type",
+        "application/json"
+      ]
+    ],
+    "body": "{\"ok\": true}"
+  },
+  "expect": {
+    "ok": "unnamed"
+  }
+}

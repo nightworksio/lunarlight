@@ -13,6 +13,6 @@
     "body": "{\"ok\": true}"
   },
   "expect": {
-    "ok": 0
+    "ok": "unnamed"
   }
 }

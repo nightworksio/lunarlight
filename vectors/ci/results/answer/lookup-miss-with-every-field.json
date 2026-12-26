@@ -1,0 +1,18 @@
+{
+  "component": "ci",
+  "case": "results/answer/lookup-miss-with-every-field",
+  "input": {
+    "read": "lookup",
+    "status": 200,
+    "headers": [
+      [
+        "Content-Type",
+        "application/json"
+      ]
+    ],
+    "body": "{\"ok\": false, \"signed_download_url\": \"\", \"matched_key\": \"\"}"
+  },
+  "expect": {
+    "ok": null
+  }
+}

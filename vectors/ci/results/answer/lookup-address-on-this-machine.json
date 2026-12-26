@@ -1,0 +1,21 @@
+{
+  "component": "ci",
+  "case": "results/answer/lookup-address-on-this-machine",
+  "input": {
+    "read": "lookup",
+    "status": 200,
+    "headers": [
+      [
+        "Content-Type",
+        "application/json"
+      ]
+    ],
+    "body": "{\"ok\": true, \"signed_download_url\": \"http://127.0.0.1:9000/x\", \"matched_key\": \"k\"}"
+  },
+  "expect": {
+    "ok": {
+      "key": "k",
+      "address": "http://127.0.0.1:9000/x"
+    }
+  }
+}

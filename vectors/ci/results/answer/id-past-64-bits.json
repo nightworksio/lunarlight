@@ -13,6 +13,6 @@
     "body": "{\"ok\": true, \"entry_id\": \"18446744073709551616\"}"
   },
   "expect": {
-    "error": "unanswered"
+    "ok": "unnamed"
   }
 }

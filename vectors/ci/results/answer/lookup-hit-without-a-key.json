@@ -13,6 +13,7 @@
     "body": "{\"ok\": true, \"signed_download_url\": \"https://blob.example/cache/0001?sv=2024-01-01&sig=an-invented-signature\"}"
   },
   "expect": {
-    "error": "unanswered"
+    "error": "unanswered",
+    "field": "matched_key"
   }
 }

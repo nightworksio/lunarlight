@@ -10,7 +10,7 @@
         "application/json"
       ]
     ],
-    "body": "{}"
+    "body": "{\"artifacts\": []}"
   },
   "expect": {
     "ok": []

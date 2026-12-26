@@ -1,0 +1,20 @@
+{
+  "component": "ci",
+  "case": "results/answer/address-of-no-scheme",
+  "input": {
+    "read": "address",
+    "status": 200,
+    "headers": [
+      [
+        "Content-Type",
+        "application/json"
+      ]
+    ],
+    "body": "{\"signed_url\": \"blob.example/x\"}"
+  },
+  "expect": {
+    "error": "address",
+    "field": "signed_url",
+    "fault": "scheme"
+  }
+}

@@ -1,0 +1,19 @@
+{
+  "component": "ci",
+  "case": "results/answer/finalized-says-no-ok",
+  "input": {
+    "read": "finalized",
+    "status": 200,
+    "headers": [
+      [
+        "Content-Type",
+        "application/json"
+      ]
+    ],
+    "body": "{}"
+  },
+  "expect": {
+    "error": "unsaid",
+    "field": "ok"
+  }
+}

@@ -13,6 +13,7 @@
     "body": "{\"ok\": \"true\"}"
   },
   "expect": {
-    "error": "unanswered"
+    "error": "unsaid",
+    "field": "ok"
   }
 }

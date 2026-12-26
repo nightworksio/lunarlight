@@ -1,0 +1,22 @@
+{
+  "component": "ci",
+  "case": "results/answer/lookup-https-only",
+  "input": {
+    "read": "lookup",
+    "status": 200,
+    "headers": [
+      [
+        "Content-Type",
+        "application/json"
+      ]
+    ],
+    "body": "{\"ok\": true, \"signed_download_url\": \"https://blob.example/cache/0001?sv=2024-01-01&sig=an-invented-signature\", \"matched_key\": \"k\"}",
+    "https_only": true
+  },
+  "expect": {
+    "ok": {
+      "key": "k",
+      "address": "https://blob.example/cache/0001?sv=2024-01-01&sig=an-invented-signature"
+    }
+  }
+}

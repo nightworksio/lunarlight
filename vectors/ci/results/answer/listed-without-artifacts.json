@@ -1,8 +1,8 @@
 {
   "component": "ci",
-  "case": "results/answer/lookup-miss-left-out",
+  "case": "results/answer/listed-without-artifacts",
   "input": {
-    "read": "lookup",
+    "read": "listed",
     "status": 200,
     "headers": [
       [
@@ -13,6 +13,7 @@
     "body": "{}"
   },
   "expect": {
-    "ok": null
+    "error": "unanswered",
+    "field": "artifacts"
   }
 }

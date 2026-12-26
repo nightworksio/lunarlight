@@ -13,6 +13,8 @@
     "body": "{\"ok\": true, \"signed_download_url\": \"http://blob.example/x\", \"matched_key\": \"k\"}"
   },
   "expect": {
-    "error": "address"
+    "error": "address",
+    "field": "signed_download_url",
+    "fault": "plain"
   }
 }

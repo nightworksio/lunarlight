@@ -1,0 +1,18 @@
+{
+  "component": "ci",
+  "case": "results/answer/id-zero",
+  "input": {
+    "read": "finalized",
+    "status": 200,
+    "headers": [
+      [
+        "Content-Type",
+        "application/json"
+      ]
+    ],
+    "body": "{\"ok\": true, \"entry_id\": \"0\"}"
+  },
+  "expect": {
+    "ok": "unnamed"
+  }
+}

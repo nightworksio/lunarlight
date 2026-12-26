@@ -1,0 +1,19 @@
+{
+  "component": "ci",
+  "case": "results/answer/listed-without-an-id",
+  "input": {
+    "read": "listed",
+    "status": 200,
+    "headers": [
+      [
+        "Content-Type",
+        "application/json"
+      ]
+    ],
+    "body": "{\"artifacts\": [{\"name\": \"report\", \"size\": \"20\"}]}"
+  },
+  "expect": {
+    "error": "unanswered",
+    "field": "database_id"
+  }
+}

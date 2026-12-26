@@ -23,7 +23,7 @@
       {
         "id": 12,
         "name": "logs",
-        "size": 0,
+        "size": null,
         "digest": null
       }
     ]
