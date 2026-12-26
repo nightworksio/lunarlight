@@ -13,6 +13,7 @@ use lunarlight_secret::SecretText;
 use crate::error::{Error, Kind};
 use crate::flow::{Asking, led_to};
 use crate::read::read_body;
+use crate::reference::MOST_NAME;
 use crate::registry::{PageBy, Registry};
 use crate::session::{Answer, Session};
 
@@ -20,6 +21,11 @@ use crate::session::{Answer, Session};
 /// that filters a listing may answer a few before one that holds an entry,
 /// and one that answers no other has no end.
 const MOST_EMPTY_PAGES: usize = 100;
+
+/// The most names of entries passed over that a listing keeps, the first
+/// ones: enough to say what is wrong with the registry, and few enough to
+/// be shown. The others are counted.
+pub const MOST_PASSED_OVER: usize = 100;
 
 /// A listing as the registry answered it: its entries, in its order, the
 /// `Date` its first page was answered with, and whether it lists more than
@@ -29,6 +35,7 @@ pub struct Listing<T> {
     entries: Vec<T>,
     date: Option<Timestamp>,
     more: bool,
+    passed_over: PassedOver,
 }
 
 impl<T> Listing<T> {
@@ -62,6 +69,81 @@ impl<T> Listing<T> {
     pub const fn more(&self) -> bool {
         self.more
     }
+
+    /// The entries the registry lists that are not among
+    /// [`entries`](Self::entries), as none can be asked for by its name.
+    /// Only a catalog passes over one; a listing of tags refuses a tag that
+    /// is not one.
+    #[must_use]
+    pub const fn passed_over(&self) -> &PassedOver {
+        &self.passed_over
+    }
+
+    /// The same listing, of what `read` makes of each entry, each it hands
+    /// back the name of passed over.
+    pub(crate) fn sorted<U>(self, read: impl Fn(T) -> Result<U, String>) -> Listing<U> {
+        let mut entries = Vec::new();
+        let mut passed_over = PassedOver::default();
+        for entry in self.entries {
+            match read(entry) {
+                Ok(entry) => entries.push(entry),
+                Err(name) => passed_over.add(&name),
+            }
+        }
+        Listing {
+            entries,
+            date: self.date,
+            more: self.more,
+            passed_over,
+        }
+    }
+}
+
+/// What a listing passed over: the names the registry gave that are not
+/// written as one is, so a caller can say which it left out.
+///
+/// A name is the registry's own word, whatever it holds: a control
+/// character, or a text in any script. Escape it where it is shown, as its
+/// `Debug` does.
+#[derive(Debug, Clone, PartialEq, Eq, Default)]
+pub struct PassedOver {
+    names: Vec<String>,
+    count: usize,
+}
+
+impl PassedOver {
+    /// The first [`MOST_PASSED_OVER`] of the names, in the order the
+    /// registry lists them. One longer than [`MOST_NAME`] bytes is cut to
+    /// them at the edge of a character, and ends in `…`.
+    #[must_use]
+    pub fn names(&self) -> &[String] {
+        &self.names
+    }
+
+    /// How many entries were passed over, those whose names are not kept
+    /// among them.
+    #[must_use]
+    pub const fn count(&self) -> usize {
+        self.count
+    }
+
+    /// `name` counted, and kept where there is room.
+    fn add(&mut self, name: &str) {
+        self.count = self.count.saturating_add(1);
+        if self.names.len() < MOST_PASSED_OVER {
+            self.names.push(shortened(name));
+        }
+    }
+}
+
+/// `name`, cut to its first [`MOST_NAME`] bytes at the edge of a character
+/// where it is longer, with a `…` that says so.
+fn shortened(name: &str) -> String {
+    if name.len() <= MOST_NAME {
+        return name.to_owned();
+    }
+    let edge = name.floor_char_boundary(MOST_NAME);
+    format!("{}…", name.get(..edge).unwrap_or_default())
 }
 
 /// What a listing names: how one page of it is read, and the name each
@@ -198,6 +280,7 @@ impl<T: Listed> Paging<T> {
             entries: std::mem::take(&mut self.found),
             date: self.date,
             more,
+            passed_over: PassedOver::default(),
         }))
     }
 
