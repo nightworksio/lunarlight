@@ -122,10 +122,28 @@ nothing prints one.
   one makes nothing, tells the address so, and answers as a new address
   is answered; a reset asked for answers alike whether the address has
   an account or not. What a person is sent, a link's token or that the
-  address is taken, is handed to a port the application implements, and
-  whether it went changes no answer. An address is held to three such
+  address is taken, is put in an outbox, and whether it went changes no
+  answer. An address is held to three such
   mails at once and one more every ten minutes unless the application
   says.
+- **Sent once the answer is.** A mail takes a dialogue with a server, and
+  only an address with an account is sent one, so an answer that waited
+  for it would say so by its time. A password's work and a link's take an
+  `Outbox` and no other sender: a list in memory over the port the
+  application implements, which holds a notice and answers at once.
+- **The outbox's work.** The program runs it once it has answered, eight
+  notices at a time at most: `begin` for one that goes on, `finish` for one
+  that may stop once it is done. Work that is dropped leaves what it had
+  not begun to the next.
+- **An outbox that is full.** It holds 256 notices unless the program
+  says. One more is let go of and the answer is as ever. A refusal would
+  name the address, as one with no account puts nothing there. The program
+  is told as the next work is asked for, and not while the request waits,
+  so that a slow log says nothing either.
+- **A notice that was lost** is told to the program by its kind, how many
+  and why, `unsent`, `cut` or `full`, and never by its address, its link or
+  its words. A notice is written to no store, as it holds a live link: a
+  process that is killed loses what waits, and its reader asks again.
 - **Sign-in by a link.** A person asks by an address and is mailed a
   link to the application's own callback: an address of `https`, or of
   `http` at this machine, with no fragment. The link carries a `token`
@@ -146,16 +164,14 @@ nothing prints one.
   address is, a token is signed and the mail is written, whoever the
   address is of: for an address nobody signs in by, both are let go,
   nothing is sent, and the answer is the same. What the application's
-  own ports take, to find somebody or nobody and to send, is not made
-  equal. A subject no token carries is a `setting`, which is said of an
+  own port takes to find somebody or nobody is not made equal. A subject no token carries is a `setting`, which is said of an
   address that signs somebody in alone.
 - **A link's mail.** The application words a subject, a text and, where
   it has one, an HTML part, each part with `{link}` where the link
   goes; a part without it is a `setting`. The link is written into the
   text as it is, and into the HTML part with `&`, `<`, `>`, `"` and `'`
-  escaped. The subject is sent as it is written. The mail is handed to
-  the port a password's notices go through, and whether it went changes
-  no answer.
+  escaped. The subject is sent as it is written. The mail is put in the
+  outbox a password's notices are, and whether it went changes no answer.
 - **Opening a link.** The token is read from the query, where it is
   named once, or handed over from a form's field. It is checked as a
   bearer token is. One that names no subject opens nothing, and neither

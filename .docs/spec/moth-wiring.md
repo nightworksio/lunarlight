@@ -89,8 +89,8 @@ one event to the next, and hands it on from there as a value
 ## What a host runs
 
 A host says what it runs of an application beside its requests as it
-starts it, `App::start(runs)`: its scheduled jobs, and each part by its
-type. An application that keeps work its host leaves undone is refused
+starts it, `App::start(runs)`: its scheduled jobs, the work it does once
+it has answered, and each part by its type. An application that keeps work its host leaves undone is refused
 `unrun` before any step runs, with all of it named, since it would be
 found out otherwise by what piled up.
 
@@ -102,6 +102,10 @@ found out otherwise by what piled up.
 | Spin | yes | yes | by a job |
 | Fastly Compute | no | no | no |
 | AWS Lambda | yes | those its deliveries are handed | by a job |
+
+Each of these does the work an application keeps for once it has answered,
+such as a mail or a span to send: a host that could not would say so by
+leaving `Runs::afterwards` out, and refuse the application.
 
 Workflows kept with `keep_workflows` are left to the host, and those of
 `run_workflows` to a job of the application. On Lambda the consumers an

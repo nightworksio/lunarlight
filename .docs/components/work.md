@@ -162,7 +162,8 @@ See the [crate README](../../crates/lunarlight-signin/README.md) and
 ## `signin-mailer`
 
 A `Notifier` is the `Notices` that `signin` hands what a person is sent,
-over a `Mailer`. You say once what each notice says, in a `Wording`. See
+over a `Mailer`. You say once what each notice says, in a `Wording`, and
+hand it to `signin`'s `Outbox`, which sends once the answer is. See
 Moth's [mail page](../moth/mail.md#the-notices-of-sign-in), the
 [crate README](../../crates/lunarlight-signin-mailer/README.md) and
 [the spec](../spec/l3-signin.md).

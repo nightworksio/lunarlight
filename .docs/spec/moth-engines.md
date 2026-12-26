@@ -14,8 +14,8 @@ Moth, and a feature crate joins it to an application
 | `sql` | L3, rank 3 | typed statements, rows, pages, cursors, factories and the runner of migrations | `moth-sql`: `AppSql`, migrations run as an application starts |
 | `workflow` | L3, rank 1 | steps, their journal, the port of instances and the engine over a store | `moth-workflow`: `AppWorkflows`, an application's workflows and their job |
 | `mailer` | L3, rank 1 | the mailer, its transports, its errors and the wording of a notice | none: an application holds a `Mailer` in its context |
-| `signin` | L3, rank 1 | sessions, bearer tokens, sign-in by a password, a link, a provider or a passkey, the check of a request's origin, policies and every refusal | `moth-auth`: `AppAuth`, which admits a request's session and token, and the arguments of a handler |
-| `signin-mailer` | L3, rank 2 | `Notifier`, which sends the notices of `signin` through a mailer | none: an application hands it to `Passwords` and `MagicLinks` |
+| `signin` | L3, rank 1 | sessions, bearer tokens, sign-in by a password, a link, a provider or a passkey, the check of a request's origin, policies and every refusal | `moth-auth`: `AppAuth`, which admits a request's session and token and sends its outbox once it was answered, and the arguments of a handler |
+| `signin-mailer` | L3, rank 2 | `Notifier`, which sends the notices of `signin` through a mailer | none: an application makes the `Outbox` of `Passwords` and `MagicLinks` over it |
 
 Each is an edge: it reads a clock, draws random bytes and reaches a store,
 a database or a server, each through a port it is handed. None is a

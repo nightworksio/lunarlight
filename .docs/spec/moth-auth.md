@@ -15,7 +15,7 @@ of a handler.
   pipeline: a problem document, of `about:blank` or under a code of the
   application's, with a line in the log.
 - **Arguments.** `Session`, `MaybeSession`, `Bearer`, `SameOrigin`,
-  `Allowed`, `Callback` and `Followed` each hold the engine's type of that
+  `Allowed`, `Callback`, `Followed` and `Outbox` each hold the engine's type of that
   name, and read as it. They are types of `moth-auth`'s, since a trait of
   the core's is implemented by the crate of the trait or of the type.
 - **Tokens that outlive a reset.** `AppAuth::bearers` asks the store
@@ -33,6 +33,14 @@ of a handler.
   A handler takes a `Bearer`, a `Session`, a `MaybeSession` or
   `SameOrigin` as an argument, and a request whose session or token was
   refused is answered with the refusal in its place.
+- **What a sign-in sends.** `AppAuth::outbox` takes an `Outbox` of
+  `signin`'s, gives it to each handler that takes `moth-auth`'s, and hands
+  its work to the host as an `After` of the core's. A native process asks
+  for it each second, and as it stops within what is left of its grace and
+  five seconds more; Workers through `waitUntil`; Spin, Fastly and Lambda
+  once the answer is sent, before the event is done. A route that takes an
+  outbox no one gave is refused `unwired` as the application starts, and an
+  application with one on a host that does no such work, `unrun`.
 - **Not wired.** An application one of whose routes takes a `Bearer`, a
   `Session`, a `MaybeSession` or an `Allowed` policy of one of them, and
   that does not admit it, does not start, as no request could ever pass

@@ -154,8 +154,8 @@ let wording = Wording::new()
 assert_ne!(wording, Wording::new());
 ```
 
-`Notifier::new(mailer, wording)?` is what you hand `Passwords` and
-`MagicLinks`. A notice with no wording is refused there, as the
+`Notifier::new(mailer, wording)?` is what you make the `Outbox` of
+`Passwords` and `MagicLinks` over. A notice with no wording is refused there, as the
 application starts, as `unworded` with the notice it leaves out.
 
 | Notice | Its mail |
@@ -175,15 +175,26 @@ token is added as its `token` parameter, after a query it already has.
 An application that signs in by links alone takes
 `Notifier::lettering(mailer)`, which sends `SignIn` and refuses every other notice.
 
-### What a notice says by its time
+### Sent once the answer is
 
-A notice goes out only where its address has an account. A sender that
-waits for a server says by its time what the answer does not.
+A notice goes out only where its address has an account. Sent before the
+answer, a mail would say by its time what the answer does not. So
+`Passwords` and `MagicLinks` take an `Outbox` and nothing else: it holds
+the notice and answers at once.
 
-Hand the notice to a [queue](queues.md) and send it from the queue's
-consumer where that matters. `MailError::failure` answers a try there:
-again where the same mail may pass later, after the wait a provider
-asked for, and never otherwise.
+Make one over your `Notifier`, and hand it to the application:
+
+<!-- from: crates/lunarlight-signin-mailer/src/lib.rs -->
+
+```rust
+let notifier = Notifier::lettering(mailer)
+    .telling(|kind, error| eprintln!("the notice `{kind}` was not sent: {error}"));
+let outbox = Outbox::new(notifier, |lost| eprintln!("{lost}"));
+```
+
+`app.outbox(outbox)`, of `lunarlight-moth-auth`, gives it to each handler
+that takes an `Outbox` and has the host send what is in it after the
+answer. [Sign-in](auth.md#what-a-person-is-sent) says the rest.
 
 ## When a mail is not sent
 

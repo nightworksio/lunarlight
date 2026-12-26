@@ -120,6 +120,12 @@ write. What is missing is refused as the application starts.
       expiry and a last use, is shown once, listed and revoked, and kept as a
       hash. A route names the scope it asks, and one that is missing is
       `insufficient_scope` (RFC 6750).
+- [x] **P10.71 A notice sent once the answer is.** (M) `Passwords` and
+      `MagicLinks` take an `Outbox` alone, a bounded list in memory over what
+      sends a notice, so that no answer waits for a mail and says by its time
+      whether an address has an account. The host sends it after the answer
+      and within its grace, one that is lost is told by its kind and why, and
+      a full outbox answers a known address as an unknown one.
 - [ ] **P10.64 Tokens of a company's sign-in server.** (M) An API takes the
       access tokens of an issuer it names: JWTs by RFC 9068, or opaque ones
       asked after by RFC 7662. It names its issuers by RFC 9728.

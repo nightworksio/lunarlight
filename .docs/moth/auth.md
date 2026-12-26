@@ -143,6 +143,9 @@ It reaches your accounts and your mail through two ports you implement.
 | | `verify(subject)` | the address kept as verified |
 | `Notices` | `send(notice)` | a `Notice` sent to its address: `Verify`, `Reset` or `Taken` |
 
+Over a `Notices` you make an `Outbox`, which is what `Passwords` and
+`MagicLinks` take: see [what a person is sent](#what-a-person-is-sent).
+
 Each port has a twin that is a trait object, `DynAccounts` and
 `DynNotices`, for an application that chooses one as it starts. An
 `Unkept` and an `Unsent` each explain themselves as a problem.
@@ -422,8 +425,40 @@ session begun under the old password between the two is ended too.
 A bearer token of the account, issued in the second of the reset or
 before it, is refused `bearer_ended` from then on.
 
-A `Notices` that hands the notice to a queue and answers at once keeps
-the time of an answer from saying what the answer does not.
+### What a person is sent
+
+`Passwords` and `MagicLinks` put each notice in an `Outbox`, and never
+send one while a request waits. A mail takes a whole dialogue with a
+server, and an answer that waited for it would say by its time that the
+address has an account.
+
+Hand the application the outbox, and take it as an argument:
+
+<!-- from: crates/lunarlight-moth-auth/src/outbox.rs -->
+
+```rust
+async fn forgot(outbox: Outbox) -> &'static str {
+    outbox.put(Notice::Taken { address: "ada@example.test".to_owned() });
+    "Look for our mail."
+}
+
+let outbox = lunarlight_signin::Outbox::new(Mailed, |lost| eprintln!("{lost}"));
+let app = App::new(()).outbox(outbox).post("/forgot", forgot)?;
+```
+
+| | |
+|---|---|
+| sent | once the request is answered: within a second on a native process, and before the event is done elsewhere |
+| at once | eight at a time |
+| waiting | 256 at most, or what `Outbox::bounded` says |
+| past the bound | the notice is let go of, and the answer is the same |
+| as a process stops | within its grace, and five seconds more |
+| not sent | told to the function you give, by its kind and why alone |
+
+The list is in memory, as a notice holds a link that signs its reader in:
+a process that is killed loses it, and whoever asked asks again. A route
+that takes an `Outbox` in an application with none is refused as the
+application starts.
 
 | Refused as | Status | Where |
 |---|---|---|
@@ -444,12 +479,12 @@ callback's address and the words of the mail.
 | You give | What it is |
 |---|---|
 | `Addresses` | a port: the subject that signs in by an address, or none |
-| `Notices` | the port a password's notices go through; it is handed `Notice::SignIn` |
+| `Outbox` | where a password's notices go too; it is handed `Notice::SignIn` |
 | `LinkMail` | a subject, a text and an HTML part, with `{link}` where the link goes |
 
 | Call | What it does |
 |---|---|
-| `ask(ports, notices, address, client)` | counts the address and the client, and mails the link where the address signs somebody in |
+| `ask(ports, outbox, address, client)` | counts the address and the client, and puts the link's mail in the outbox where the address signs somebody in |
 | `check(ports, sessions, followed)` | the link's subject, with nothing spent |
 | `open(ports, sessions, followed)` | spends the link and begins the session |
 
@@ -469,9 +504,8 @@ does the same work for both: it counts, asks your `Addresses`, signs a
 token and writes the mail. Nothing is sent to an address nobody signs in
 by.
 
-Two things are yours to keep alike. Your `Addresses` takes as long to
-find nobody as to find somebody. Your `Notices` hands the mail to a queue
-and answers at once.
+The mail is sent after the answer. One thing is yours to keep alike: your
+`Addresses` takes as long to find nobody as to find somebody.
 
 ### The callback
 

@@ -618,8 +618,8 @@ An application sends its mail through [`mailer`](l3-work.md), a component
 of the kit, over the dialer or the HTTP client its host gives.
 
 The notices of its sign-in go through one by [`signin-mailer`](l3-signin.md),
-a component too, whose `Notifier` an application hands `Passwords` and
-`MagicLinks`.
+a component too, whose `Notifier` an application makes the outbox of
+`Passwords` and `MagicLinks` over.
 
 A feature crate names no other but [`moth-mcp`](moth-mcp.md), a rank above
 the rest, which names `moth-contract` and reads its types as that does.
@@ -665,7 +665,8 @@ the rest, which names `moth-contract` and reads its types as that does.
   the event's `waitUntil`; a Compute service once its answer is sent; a
   Spin component once its answer is sent or its tick has run; Lambda
   between two invocations; and a native process each second, and once more
-  as it stops. Where the host goes on, what is due is sent; where it may
+  as it stops. Each `After`'s work is done beside the others', so that one
+  that waits holds up no other. Where the host goes on, what is due is sent; where it may
   stop once it is done, all that is held.
 - **Metrics.** Counters and histograms of `trace`'s `Meter`, each
   attribute through `redact`. `moth-otel`'s `Metered` measures how long
