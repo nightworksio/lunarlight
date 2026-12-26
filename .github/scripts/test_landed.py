@@ -118,6 +118,14 @@ class Landed(unittest.TestCase):
         self.assertEqual(self.answer(main="failure", more=[(7, "success")]), self.head)
         self.assertEqual(self.answer(main="success", more=[(7, "cancelled")]), "")
 
+    def test_a_workflow_that_asks_of_its_own_change_alone_is_not_asked_of_the_push_before(self):
+        """Run 51109222457: a push fuzzed again what its pull request had, and found an input by chance."""
+        for main in ("success", "failure", None):
+            with self.subTest(main=main):
+                self.assertEqual(self.answer(main=main, workflow="fuzz.yml"), self.head)
+        self.assertEqual(self.answer(pull="failure", workflow="fuzz.yml"), "")
+        self.assertEqual(self.answer(against=self.aside, workflow="fuzz.yml"), "")
+
     def test_the_jobs_of_the_other_workflows_are_theirs(self):
         for workflow, job, asked in [
             ("php.yml", "php-ext 8.4", " php"), ("php.yml", "php-ext features", " php"),
@@ -193,6 +201,18 @@ class Table(unittest.TestCase):
 
 
 class Workflows(unittest.TestCase):
+    def test_a_landed_push_fuzzes_nothing_and_a_night_fuzzes_everything(self):
+        text = (ROOT / ".github/workflows/fuzz.yml").read_text()
+        changed = text[text.index("\n  changed:\n"):]
+        self.assertIn('run: python3 .github/scripts/landed.py fuzz.yml >> "$GITHUB_OUTPUT"\n', changed)
+        self.assertIn("      - id: reached\n        if: ${{ steps.landed.outputs.commit == '' }}\n", changed)
+        self.assertIn("name: checked-against-${{ steps.against.outputs.base }}\n", changed)
+        # Every step after it runs only where a target was reached, or a step failed.
+        for step in changed[changed.index("      - id: reached\n"):].split("\n      - ")[1:]:
+            with self.subTest(step=step.splitlines()[0]):
+                self.assertRegex(step, r"^if: (steps\.reached\.outputs\.any == 'yes'|failure\(\))\n")
+        self.assertRegex(text, r"(?m)^  schedule:$")
+
     def test_each_workflow_asks_of_itself_and_keeps_what_it_was_checked_against(self):
         for name in ("ci", "php", "python"):
             text = (ROOT / f".github/workflows/{name}.yml").read_text()

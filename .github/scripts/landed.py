@@ -15,7 +15,9 @@ empty where any of this does not hold, so the push runs everything:
   or was passed over since it was answered before that. A job every push
   runs is asked by being run. One that is not listed, such as one the
   others wait for, asks everything, and so does a run that was cancelled or has
-  not ended, since what it did not reach is not told apart;
+  not ended, since what it did not reach is not told apart. A workflow
+  whose push asks of its own change alone (OWN), as fuzz.yml's does, was
+  left nothing by BEFORE, and its run there is not read;
 - a run of <workflow file> for a pull request of this repository passed on
   the new head, against a base that BEFORE holds. GitHub forgets the base
   of a run once its pull request is closed, so the run keeps it as the name
@@ -64,6 +66,9 @@ JOBS: dict[str, list[tuple[str, tuple[str, ...]]]] = {
         (r"wheel .+", ("wheels",)),
     ],
 }
+# The workflows whose push run asks of what the push changed and of nothing a
+# push before it left.
+OWN = ("fuzz.yml",)
 PAGE = 100
 COMMIT = re.compile(r"[0-9a-f]{40}")
 KEPT = re.compile(r"checked-against-([0-9a-f]{40})")
@@ -152,7 +157,7 @@ def landed(workflow: str) -> tuple[str, set[str]]:
         raise Everything("it is no push")
     if not (COMMIT.fullmatch(before) and COMMIT.fullmatch(head)) or not holds(head, before):
         raise Everything("it is no fast-forward")
-    left = unanswered(repository, workflow, before)
+    left = set() if workflow in OWN else unanswered(repository, workflow, before)
     for run in runs(repository, workflow, "pull_request", head):
         if run["conclusion"] == "success" and any(holds(before, base) for base in bases(repository, run["id"])):
             print(f"landed: run {run['id']} answered for {head[:12]}, and what {before[:12]} left red is asked "
@@ -163,9 +168,9 @@ def landed(workflow: str) -> tuple[str, set[str]]:
 
 def main(arguments: list[str]) -> int:
     # The name asked with is the one written above, never the argument's own.
-    asked = [workflow for workflow in JOBS if [workflow] == arguments]
+    asked = [workflow for workflow in (*JOBS, *OWN) if [workflow] == arguments]
     if not asked:
-        print(f"usage: landed.py {' | '.join(JOBS)}", file=sys.stderr)
+        print(f"usage: landed.py {' | '.join((*JOBS, *OWN))}", file=sys.stderr)
         return 2
     commit, left = "", set()
     try:
