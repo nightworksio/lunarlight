@@ -213,6 +213,12 @@ try {
     const levels = [["debug", "debug"], ["info", "info"], ["warning", "warn"], ["error", "error"]];
     const line = (level) => logged.find(({ message }) => message.includes(`hello, at ${level}`));
     await eventually(() => levels.every(([level]) => line(level) !== undefined));
+    // An object writes its level and its time as members of its own, by the
+    // names Workers Logs indexes, where a text would begin with the word. How
+    // the runtime prints an object, its quotes and its colours, is its own.
+    const object = line("info")?.message ?? "";
+    check(`a line is an object, not ${object}`, /level[^,]*INFO/.test(object));
+    check(`a line is timed, not ${object}`, /timestamp[^,]*20\d\d-\d\d-\d\dT/.test(object));
     for (const [level, console] of levels) {
       check(`a line at ${level} is written at the console's ${console}, not ${line(level)?.level}`, line(level)?.level === console);
     }
