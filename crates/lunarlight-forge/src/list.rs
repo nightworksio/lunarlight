@@ -232,6 +232,9 @@ pub struct List<T> {
     /// The status, beside `404`, the forge answers a first page with where
     /// what it lists is not there.
     absent: Option<u16>,
+    /// Whether the caller says it is listed the newest made first, where
+    /// the forge does not say.
+    newest_first: bool,
 }
 
 impl<T> List<T> {
@@ -348,6 +351,7 @@ impl<T> List<T> {
             found: Vec::new(),
             total: None,
             absent: None,
+            newest_first: false,
         }
     }
 
@@ -356,6 +360,17 @@ impl<T> List<T> {
     pub(crate) const fn absent_as(mut self, status: Option<u16>) -> Self {
         self.absent = status;
         self
+    }
+
+    /// The same listing, said to be the newest made first.
+    pub(crate) const fn said_newest_first(mut self) -> Self {
+        self.newest_first = true;
+        self
+    }
+
+    /// Whether the caller says it is listed the newest made first.
+    pub(crate) const fn is_newest_first(&self) -> bool {
+        self.newest_first
     }
 
     /// Whether `status` answers a first page of what is not there.

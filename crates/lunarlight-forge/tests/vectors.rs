@@ -141,7 +141,9 @@
 //!   tool where it is left out.
 //! - `packages` `{ "organization", "user", "kind" }`, a GitLab project's
 //!   own where it names neither owner; `package_versions` `{
-//!   "organization", "user", "kind", "name" }`; `activity` `{
+//!   "organization", "user", "kind", "name", "newest_first" }`,
+//!   `newest_first` `true` where the caller says they are the newest first,
+//!   which may be left out; `activity` `{
 //!   "organization", "user" }`; `repositories` `{ "organization", "user",
 //!   "subgroups" }`, `subgroups` `true` where a GitLab group's subgroups
 //!   are listed too, which may be left out. An owner is an organization or

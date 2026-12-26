@@ -69,6 +69,13 @@
 //! the next cursor remembers every name the read may list, the most pages
 //! times a page's tags, as a read whole of items with no time tells what
 //! is fresh by the names alone.
+//!
+//! GitHub does not say in what order it lists an owner's packages or a
+//! package's versions, so a poll reads either whole. A caller that takes
+//! them to be the newest first says so, by
+//! [`newest_first`](List::newest_first), and a poll then stops at the page
+//! that reaches what the poll before had read, and asks its first page with
+//! the cursor's validators.
 
 use std::convert::identity;
 
@@ -217,12 +224,14 @@ impl<T: Pollable> List<T> {
     /// which bound a listing read whole. A listing of issues is asked for
     /// those changed since the cursor's mark alone, and read to its end,
     /// as Forgejo's issues are at a first poll, with no mark to ask since,
-    /// and GitLab's vulnerabilities at every poll. GitHub's alerts are
-    /// asked by when each last changed.
+    /// and GitLab's vulnerabilities at every poll, and GitHub's packages and
+    /// their versions unless the caller says they are
+    /// [`newest_first`](List::newest_first). GitHub's alerts are asked by
+    /// when each last changed.
     #[must_use]
     pub fn read_back(self, cursor: Cursor, most_pages: usize) -> Poll<T> {
         let list = T::by_change(self);
-        let by_made = T::by_made(list.forge());
+        let by_made = T::by_made(list.forge()) && !list.is_newest_first();
         let (list, since) = match cursor.mark() {
             Some(mark) => T::since(list, mark),
             None => (list, false),

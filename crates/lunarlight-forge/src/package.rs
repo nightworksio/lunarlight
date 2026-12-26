@@ -381,7 +381,10 @@ impl Owner {
     }
 
     /// The flow that lists the versions of its GitHub package `name` of
-    /// the type `kind`, the newest first, each with its container's tags.
+    /// the type `kind`, each with its container's tags, in the order GitHub
+    /// lists them, which its documentation does not name: a caller that
+    /// polls them and takes it to be the newest first says so by
+    /// [`newest_first`](List::newest_first).
     ///
     /// # Errors
     ///
@@ -431,11 +434,33 @@ impl Repository {
     }
 }
 
+impl List<Package> {
+    /// The same listing, which the caller says is the newest published
+    /// first: a poll of it stops at the page that reaches what the poll
+    /// before had read, and asks its first page with the cursor's
+    /// validators, so a poll that finds nothing new is one request, which
+    /// the forge answers that nothing changed.
+    ///
+    /// GitLab, asked so, and Forgejo list packages the newest first, and
+    /// are read back so whatever is said. GitHub's documentation names no
+    /// order for a package's [versions](Owner::package_versions), though
+    /// each example it shows lists the newest first, and none for an
+    /// owner's packages. So a poll of either reads the listing whole unless
+    /// this is said. Where it is said of a listing in another order, a poll
+    /// passes over what was published since on a page past the one it
+    /// stops at.
+    #[must_use]
+    pub const fn newest_first(self) -> Self {
+        self.said_newest_first()
+    }
+}
+
 impl sealed::Sealed for Package {
     /// On GitHub, which says nothing of the order it lists an owner's
     /// packages or a package's versions in, so a poll reads the listing
     /// whole, and asks with no validators, as a first page that did not
-    /// change says nothing of those past it. GitLab, asked so, and Forgejo
+    /// change says nothing of those past it, unless the caller says it is
+    /// [`newest_first`](List::newest_first). GitLab, asked so, and Forgejo
     /// list each version the newest first, so a poll reads them back to
     /// one the poll before had read.
     fn by_made(forge: Forge) -> bool {
