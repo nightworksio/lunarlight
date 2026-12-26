@@ -330,12 +330,13 @@ bounds, the SMTP dialogue and each provider's request and answer are
   written unless the application says another.
 - **From an environment.** `Ways` names what a program can send through, an
   SMTP server, a provider's API or either, over the ports it hands over, and
-  `mailer` reads which of them to use, whom the mail is from and the
-  credential. The program that hands over no dialer cannot be told to use a
+  `mailer` asks which of them to use, whom the mail is from and the
+  credential of the program's own `Reader`, of `settings`. The program that hands over no dialer cannot be told to use a
   server.
 - **Every fault at once.** A variable that is missing, or is not what it has
-  to be, is named with what it has to be, all of them in one error and none
-  by its value. A credential is a secret of its variable's name. A password
+  to be, is named with what it has to be, all of them in one error with the
+  program's other settings and none by its value. A credential is a secret of
+  its variable's name. A password
   with no TLS is refused, as is one without its user name.
 - **What it leaves out.** Microsoft Graph and Gmail take a token of an hour,
   which a program renews in code; Amazon SES is reached by its SMTP

@@ -34,10 +34,18 @@ credential. On a native process:
 <!-- not run: it takes a host that opened its database -->
 
 ```rust,ignore
+let secrets = EnvSecrets::from_env();
+let mut from = Reader::new(&secrets);
 let mailer = Ways::smtp(host.sockets(), host.clock(), host.timer())
     .or_api(host.http())
-    .mailer(|name| std::env::var(name).ok(), host.clock(), host.random())?;
+    .mailer(&mut from, host.clock(), host.random())
+    .await;
+let mailer = from.finish(|| mailer)?;
 ```
+
+The `Reader` is the one of [`lunarlight-settings`](../components/secrets.md#settings)
+that reads your program's other settings, so `finish` tells every fault of
+all of them in one error.
 
 A host that opens no connection starts from `Ways::api(http)`.
 
@@ -58,15 +66,18 @@ what it has to be, and never by its value:
 <!-- from: crates/lunarlight-mailer/src/settings.rs -->
 
 ```rust
-let refused = Ways::api(ScriptedHttp::default())
-    .or_smtp(ScriptedDialer::default(), clock.clone(), timer)
-    .mailer(set, clock, FakeRandom::seeded(7));
+let mut from = Reader::new(&secrets);
+let workers = answered(from.needed::<u8>("WORKERS"))?;
+let listen = answered(from.needed::<std::net::SocketAddr>("LISTEN"))?;
+let mailer = answered(ways.mailer(&mut from, clock, FakeRandom::seeded(7)))?;
+let refused = from.finish(|| Ok((workers?, listen?, mailer?)));
 assert_eq!(
     refused.err().map(|error| error.to_string()).as_deref(),
     Some(
-        "2 settings cannot be used: \
-         SMTP_HOST is missing; \
-         SMTP_PORT is not a port, from 1 to 65535"
+        "3 settings cannot be used: \
+         LISTEN is missing; \
+         SMTP_PORT is not a port, from 1 to 65535; \
+         SMTP_HOST is missing"
     )
 );
 ```
