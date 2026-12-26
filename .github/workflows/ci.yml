@@ -733,22 +733,14 @@ jobs:
           persist-credentials: false
       - run: .github/scripts/c.sh miri
 
-  # The files adapter over the standard library, lunarlight-files-std, on
-  # Windows. The way it walks a directory there, each step looked at before
-  # it is taken, is what ships for a platform that is not Unix, and Unix
-  # builds it for its tests alone. So the suite holds that way to what a
-  # test answers in the platform's place, and this job to what Windows
-  # itself answers: a link, a junction, a link that points at nothing, a
-  # name that is a device's or a stream's. No other job builds the crate
-  # for such a platform, so clippy reads it here too, with every warning an
-  # error, whatever the tests said. lunarlight-open, which starts another
-  # program there than elsewhere, is held the same.
+  # The crates whose code on Windows is another than on Unix, on Windows:
+  # windows.sh names them and says why each is.
   #
   # The runner's user is an administrator, who may make the symbolic links
   # the tests put in the way. .gitattributes has git check every text file
   # out with LF and the vectors byte for byte, whatever the runner's git is
   # set to, and no tracked path holds a name Windows refuses
-  # (test_paths.py). Nothing is cached: the crate builds on a handful of
+  # (test_paths.py). Nothing is cached: the crates build on a handful of
   # others, and a cache of them would be this job's alone.
   windows:
     needs: reach
@@ -764,10 +756,10 @@ jobs:
       - shell: bash
         run: rustup toolchain install
       - shell: bash
-        run: cargo test --locked -p lunarlight-files-std -p lunarlight-open --all-features
+        run: .github/scripts/windows.sh test
       - if: ${{ !cancelled() }}
         shell: bash
-        run: cargo clippy --locked -p lunarlight-files-std -p lunarlight-open --all-features --all-targets -- -D warnings
+        run: .github/scripts/windows.sh clippy
 
   # The Go module (SPEC 2.3): the engine built for wasm32-unknown-unknown as
   # the c job builds it, whose cache it reads, and written where the module

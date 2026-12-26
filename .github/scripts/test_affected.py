@@ -81,13 +81,15 @@ class Workflows(unittest.TestCase):
         self.assertEqual(set(listed.split()), affected.CRATES["workerd"])
         windows = jobs("ci")["windows"]
         self.assertIn("    runs-on: windows-latest\n", windows)
-        commands = re.findall(r"(?m)^        run: (cargo .*)$", windows)
+        self.assertEqual(re.findall(r"windows\.sh (\w+)\n", windows), ["test", "clippy"])
+        script = (HERE / "windows.sh").read_text()
+        listed = re.search(r"(?ms)^crates=\((.*?)^\)", script).group(1)
+        self.assertEqual(set(listed.split()), affected.CRATES["windows"])
+        commands = re.findall(r"(?m)^  \w+\) (cargo .*) ;;$", script)
         self.assertEqual([command.split()[1] for command in commands], ["test", "clippy"])
         for command in commands:
             with self.subTest(command=command):
-                self.assertEqual(set(re.findall(r"-p (lunarlight-[\w-]+)", command)), affected.CRATES["windows"])
-                self.assertIn(" --locked ", command)
-                self.assertIn(" --all-features", command)
+                self.assertIn(' --locked "${named[@]}" --all-features', command)
         self.assertTrue(commands[1].endswith(" --all-targets -- -D warnings"))
 
     def test_a_pull_request_is_held_against_its_base_and_a_landed_push_against_itself(self):
