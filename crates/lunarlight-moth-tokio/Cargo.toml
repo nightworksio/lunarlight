@@ -9,6 +9,23 @@ repository.workspace = true
 authors.workspace = true
 publish.workspace = true
 
+[features]
+default = ["host"]
+# `Host` and what it opens: the database, the clients an application asks
+# out through, the files below a directory, and the queues. On by default,
+# as every part of an application is; a server that needs none of it builds
+# without SQLite, Postgres and the outgoing clients, and serves through
+# `Server`.
+host = [
+  "dep:lunarlight-egress",
+  "dep:lunarlight-egress-reqwest",
+  "dep:lunarlight-egress-tokio",
+  "dep:lunarlight-files",
+  "dep:lunarlight-files-std",
+  "dep:lunarlight-store-postgres",
+  "dep:lunarlight-store-sqlite",
+]
+
 [dependencies]
 # The request and the response an application answers, as `hyper` hands
 # them over.
@@ -23,21 +40,21 @@ hyper-util = { workspace = true, features = ["server-auto", "tokio"] }
 # and the wait a job's runs and the queues' polls are paced by.
 lunarlight-clock.workspace = true
 # The policy every request and connection an application makes is held to.
-lunarlight-egress.workspace = true
+lunarlight-egress = { workspace = true, optional = true }
 # The requests an application sends.
-lunarlight-egress-reqwest.workspace = true
+lunarlight-egress-reqwest = { workspace = true, optional = true }
 # The connections an application makes.
-lunarlight-egress-tokio.workspace = true
+lunarlight-egress-tokio = { workspace = true, optional = true }
 # The files port, over a directory of the machine.
-lunarlight-files.workspace = true
-lunarlight-files-std.workspace = true
+lunarlight-files = { workspace = true, optional = true }
+lunarlight-files-std = { workspace = true, optional = true }
 # The error a WebSocket's work is told its socket broke off with.
 lunarlight-http.workspace = true
 # The application served, its scheduled jobs, which this host fires, and
 # the streams of events and WebSockets it holds open.
 lunarlight-moth = { workspace = true, features = ["schedule", "socket", "sse"] }
 # The application's consumers, handed the messages polled from a table of
-# the database.
+# the database, or refused where there is none.
 lunarlight-moth-queue.workspace = true
 # Two futures raced: a stop against a wait, an accept or the grace.
 lunarlight-port.workspace = true
@@ -53,10 +70,11 @@ lunarlight-secret.workspace = true
 # A WebSocket's frames, read from a client and written to it, and the port
 # its work is handed it through.
 lunarlight-socket.workspace = true
-# The ports a database is handed to an application through.
+# The ports a database is handed to an application through, and why an
+# address names none.
 lunarlight-store.workspace = true
-lunarlight-store-postgres.workspace = true
-lunarlight-store-sqlite.workspace = true
+lunarlight-store-postgres = { workspace = true, optional = true }
+lunarlight-store-sqlite = { workspace = true, optional = true }
 # The listener, the tasks beside it, the signals a process stops on, the
 # timer, and the reads and writes of a WebSocket's connection.
 tokio = { workspace = true, features = ["io-util", "net", "rt", "signal", "sync", "time"] }
@@ -103,6 +121,31 @@ lunarlight-testkit = { workspace = true, features = ["clock", "files", "schedule
 serde = { workspace = true, features = ["derive", "std"] }
 serde_json.workspace = true
 tokio = { workspace = true, features = ["io-util", "macros", "rt", "test-util"] }
+
+# What a process that opened its database does, and an example of one.
+[[test]]
+name = "conformance"
+required-features = ["host"]
+
+[[test]]
+name = "held"
+required-features = ["host"]
+
+[[test]]
+name = "served"
+required-features = ["host"]
+
+[[test]]
+name = "signal"
+required-features = ["host"]
+
+[[test]]
+name = "starter"
+required-features = ["host"]
+
+[[example]]
+name = "conformance"
+required-features = ["host"]
 
 # A signal raised by a test to the process it runs in.
 [target.'cfg(unix)'.dev-dependencies]

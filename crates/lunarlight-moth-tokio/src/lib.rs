@@ -125,6 +125,13 @@
 //!   [`listen_from_environment`] says or on any other address, and refuses
 //!   an application that consumes a queue.
 //!
+//! # A smaller build
+//!
+//! The `host` feature is `Host` with its [`Config`], the store, the egress,
+//! the files and the queues it opens. It is on by default. A server that
+//! opens nothing takes the crate without default features, and builds
+//! [`Server`] alone, with neither SQLite, Postgres nor the outgoing clients.
+//!
 //! # Its place
 //!
 //! A host crate turns its own request into an `http` crate `Request`, and a
@@ -145,34 +152,43 @@
 #![deny(clippy::arithmetic_side_effects)]
 
 mod body;
+#[cfg(feature = "host")]
 mod config;
 mod connection;
 mod connections;
 mod error;
+#[cfg(feature = "host")]
 mod files;
+#[cfg(feature = "host")]
 mod host;
 mod jobs;
 mod listen;
 mod notes;
 mod open;
 mod places;
+#[cfg(feature = "host")]
 mod polling;
 mod serve;
 mod server;
 mod socket;
 mod stalled;
+#[cfg(feature = "host")]
 mod store;
 mod task;
 #[cfg(test)]
 mod testing;
 mod timer;
 
-pub use config::{Backend, Config, DATABASE_URL, Polling, Unaddressed};
+#[cfg(feature = "host")]
+pub use config::{Backend, Config, DATABASE_URL, Polling};
 pub use connections::{Connections, Protocols};
-pub use error::{ConfigError, HostError};
+pub use error::{ConfigError, HostError, Unaddressed};
+#[cfg(feature = "host")]
 pub use files::TokioFiles;
+#[cfg(feature = "host")]
 pub use host::{Host, HttpEgress, SocketEgress, TableQueue};
 pub use listen::{LISTEN, PORT, listen_from_environment};
 pub use server::Server;
+#[cfg(feature = "host")]
 pub use store::Store;
 pub use timer::TokioTimer;
