@@ -41,6 +41,8 @@ fn an_application_keeps_its_workflows_for_its_host() {
         .collect();
     assert_eq!(names, ["orders"]);
     assert_eq!(app.jobs().count(), 0);
+    let part = app.feature::<KeptWorkflows>().unwrap();
+    assert_eq!(part.work(), Some("its workflows"));
     assert!(App::new(()).workflows().is_none());
 }
 
@@ -63,6 +65,9 @@ fn the_job_runs_each_instance_that_is_due_over_the_engine() {
     let app = App::new(())
         .run_workflows(orders(), engine.clone(), utc("* * * * *").unwrap())
         .unwrap();
+    let part = app.feature::<KeptWorkflows>().unwrap();
+    assert_eq!(part.work(), None, "a job of the application's runs them");
+    assert_eq!(app.workflows().unwrap().names().count(), 1);
     let due = SystemTime::UNIX_EPOCH
         .checked_add(Duration::from_mins(1))
         .unwrap();
