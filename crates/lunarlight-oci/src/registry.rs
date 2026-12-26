@@ -281,8 +281,10 @@ pub enum PageBy {
     #[default]
     Link,
     /// By the last entry of a page alone, after a full page or one whose
-    /// `Link` names a next page, wherever it names it. A `Link` that cannot
-    /// be read is passed over.
+    /// `Link` names a next page, wherever it names it, or cannot be read. A
+    /// registry answers fewer entries than it was asked for only where it
+    /// has no more or gives a `Link`, so a short page whose `Link` cannot be
+    /// read may not be the last, and the page after it is asked for.
     Last,
 }
 

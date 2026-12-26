@@ -188,13 +188,13 @@ fn a_catalog_s_first_page_is_read_alone_with_the_number_asked() {
         vec![response(200, &[], catalog(&[]))],
     );
     assert!(!found.unwrap().unwrap().more());
-    // Paged by `last` alone, a Link that cannot be read says nothing.
+    // Paged by `last` alone, a Link that cannot be read may name a page.
     let by_last = registry.page_by(PageBy::Last);
     let (found, asked) = driven(
         by_last.catalog().first_page(5),
         vec![response(200, &[("Link", "next")], catalog(&["a"]))],
     );
-    assert!(!found.unwrap().unwrap().more());
+    assert!(found.unwrap().unwrap().more());
     assert_eq!(asked, ["https://registry.example/v2/_catalog?n=5"]);
 }
 
