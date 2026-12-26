@@ -20,9 +20,10 @@ use crate::served::respond;
 /// The application is started next, each request's id is drawn from
 /// [`SystemRandom`], and the request is read as far as the application
 /// reads one. An application that could not be built, that did not start,
-/// or that waited, and a request that could not be read, are answered by
-/// the host, each with a line on the standard error that says why, through
-/// a redactor, as the crate's documentation lists.
+/// or that waited, and a request whose URL is no URI, are answered by the
+/// host, each with a line on the standard error that says why, through a
+/// redactor, as the crate's documentation lists. A request whose body broke
+/// off is the application's to refuse, with such a line as well.
 ///
 /// Once the answer is sent, the work the application does once it has
 /// answered is done, through `lunarlight_moth::App::afterwards`, as all
@@ -46,14 +47,14 @@ where
         client: request.get_client_ip_addr(),
         body: Box::new(body),
     };
-    let (response, after) = match respond(made, SystemRandom, received) {
-        Ok(answered) => (answered.response, answered.after),
-        Err(unanswered) => {
-            // Nothing is left to do where the line cannot be written.
-            let _ = writeln!(std::io::stderr(), "{}", unanswered.line);
-            (unanswered.unserved.response(), None)
-        }
+    let (response, after, line) = match respond(made, SystemRandom, received) {
+        Ok(answered) => (answered.response, answered.after, answered.line),
+        Err(unanswered) => (unanswered.unserved.response(), None, Some(unanswered.line)),
     };
+    if let Some(line) = line {
+        // Nothing is left to do where the line cannot be written.
+        let _ = writeln!(std::io::stderr(), "{line}");
+    }
     fastly::Response::from(response.map(fastly::Body::from)).send_to_client();
     // The answer is sent, and the run ends once this returns, so the work
     // no request waits for is done now, polled once as the answer was.
