@@ -1,0 +1,93 @@
+{
+  "component": "moth",
+  "case": "hosts/caching/kept",
+  "input": {
+    "exchanges": [
+      {
+        "method": "GET",
+        "path": "/kept",
+        "reads": [
+          "cache-control",
+          "etag"
+        ]
+      },
+      {
+        "method": "GET",
+        "path": "/kept",
+        "headers": [
+          [
+            "if-none-match",
+            "\"v0\", W/\"v1\""
+          ]
+        ],
+        "reads": [
+          "cache-control",
+          "etag"
+        ]
+      },
+      {
+        "method": "GET",
+        "path": "/kept",
+        "headers": [
+          [
+            "if-none-match",
+            "\"v0\""
+          ]
+        ],
+        "reads": [
+          "cache-control",
+          "etag"
+        ]
+      },
+      {
+        "method": "GET",
+        "path": "/kept",
+        "headers": [
+          [
+            "if-match",
+            "\"v0\""
+          ]
+        ],
+        "reads": [
+          "cache-control",
+          "etag"
+        ]
+      }
+    ]
+  },
+  "expect": {
+    "ok": [
+      {
+        "status": 200,
+        "headers": {
+          "cache-control": "public, max-age=60",
+          "content-type": "text/plain; charset=utf-8",
+          "etag": "\"v1\""
+        },
+        "body": "kept"
+      },
+      {
+        "status": 304,
+        "headers": {
+          "cache-control": "public, max-age=60",
+          "etag": "\"v1\""
+        },
+        "body": ""
+      },
+      {
+        "status": 200,
+        "headers": {
+          "cache-control": "public, max-age=60",
+          "content-type": "text/plain; charset=utf-8",
+          "etag": "\"v1\""
+        },
+        "body": "kept"
+      },
+      {
+        "status": 412,
+        "headers": {},
+        "body": ""
+      }
+    ]
+  }
+}

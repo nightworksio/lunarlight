@@ -1,0 +1,28 @@
+{
+  "component": "moth",
+  "case": "hosts/caching/cookie",
+  "input": {
+    "exchanges": [
+      {
+        "method": "GET",
+        "path": "/greeting",
+        "reads": [
+          "cache-control",
+          "set-cookie"
+        ]
+      }
+    ]
+  },
+  "expect": {
+    "ok": [
+      {
+        "status": 200,
+        "headers": {
+          "cache-control": "private, max-age=60",
+          "set-cookie": "greeted=yes; Path=/; Secure; HttpOnly"
+        },
+        "body": "welcome"
+      }
+    ]
+  }
+}

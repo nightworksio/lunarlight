@@ -114,7 +114,10 @@ const through = (port) => async (request) => {
   const answer = JSON.parse(await invoked.text());
   if (typeof answer.statusCode !== "number") throw new Error(`the function answered ${JSON.stringify(answer)}`);
   const body = answer.isBase64Encoded ? Buffer.from(answer.body ?? "", "base64").toString("utf8") : (answer.body ?? "");
-  return { status: answer.statusCode, headers: Object.entries(answer.headers ?? {}), body };
+  // Each cookie an answer sets is beside its headers in the payload, and a header
+  // of its own to a client.
+  const cookies = (answer.cookies ?? []).map((cookie) => ["set-cookie", cookie]);
+  return { status: answer.statusCode, headers: [...Object.entries(answer.headers ?? {}), ...cookies], body };
 };
 
 // The emulator on a free port, started again on another where it ends before the
