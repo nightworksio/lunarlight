@@ -29,6 +29,9 @@ const MOST_TRIES: usize = 5;
 /// The message of each commit a write makes, where the caller names none.
 const MESSAGE: &str = "Write the stored values";
 
+/// What names the commit of each write of a key.
+type Naming = Box<dyn Fn(&[String]) -> String + Send + Sync>;
+
 /// What a file of the store holds where it is read to be written: its stamp
 /// and the revision a write names to replace it.
 struct Held {
@@ -76,6 +79,8 @@ pub struct BranchKv<H, R> {
     branch: String,
     root: String,
     message: String,
+    // What names the commit of a key's write, where it is not `message`.
+    naming: Option<Naming>,
     http: H,
     random: R,
     // Whether the branch was found, so each write does not ask again; one
@@ -114,6 +119,7 @@ impl<H: Http, R: Random> BranchKv<H, R> {
             branch: branch.to_owned(),
             root: String::new(),
             message: MESSAGE.to_owned(),
+            naming: None,
             http,
             random,
             found: AtomicBool::new(false),
@@ -178,7 +184,8 @@ impl<H: Http, R: Random> BranchKv<H, R> {
         Ok(self)
     }
 
-    /// The same store, each of its commits made with `message`: one a CI
+    /// The same store, each of its commits made with `message`, but where
+    /// [`message_for`](Self::message_for) names a key's: one a CI
     /// that runs on every push passes over, such as GitHub's and GitLab's
     /// `[skip ci]`, keeps the store's writes from running it.
     ///
@@ -186,11 +193,39 @@ impl<H: Http, R: Random> BranchKv<H, R> {
     ///
     /// Where `message` is blank, which a commit's message may not be.
     pub fn message(mut self, message: &str) -> Result<Self, StoreError> {
-        if message.trim().is_empty() {
-            return Err(StoreError::refused("a commit's message is empty"));
-        }
-        message.clone_into(&mut self.message);
+        self.message = said(message.to_owned())?;
         Ok(self)
+    }
+
+    /// The same store, the commit that writes or deletes the value of a key
+    /// made with the message `message` answers of the key, so the branch's
+    /// history says what each commit wrote. A commit of many values, as
+    /// [`import`](Self::import) makes, has no one key, and is made with the
+    /// store's own [`message`](Self::message).
+    ///
+    /// The message is read by whoever may read the branch, as each key's
+    /// path is. A key for which it answers a blank one, which a commit's
+    /// message may not be, is refused before anything is asked of the
+    /// forge.
+    #[must_use]
+    pub fn message_for(
+        mut self,
+        message: impl Fn(&[String]) -> String + Send + Sync + 'static,
+    ) -> Self {
+        self.naming = Some(Box::new(message));
+        self
+    }
+
+    /// The message of the commit that writes or deletes the value of `key`.
+    ///
+    /// # Errors
+    ///
+    /// Where the caller answers a blank one.
+    fn message_of(&self, key: &[String]) -> Result<String, StoreError> {
+        match &self.naming {
+            Some(naming) => said(naming(key)),
+            None => Ok(self.message.clone()),
+        }
     }
 
     /// The file at `path`, its stamp read, where there is one: read at the
@@ -482,6 +517,18 @@ impl<H: Http, R: Random> BranchKv<H, R> {
     }
 }
 
+/// `message`, where a commit may be made with it.
+///
+/// # Errors
+///
+/// Where it is blank.
+fn said(message: String) -> Result<String, StoreError> {
+    if message.trim().is_empty() {
+        return Err(StoreError::refused("a commit's message is empty"));
+    }
+    Ok(message)
+}
+
 /// Whether `change`, a branch's first commit, keeps out of the paths the
 /// store kept below `root` takes for its own.
 ///
@@ -521,9 +568,9 @@ impl<H: Http, R: Random> Kv for BranchKv<H, R> {
         expected: Option<Versionstamp>,
     ) -> Result<Option<Versionstamp>, StoreError> {
         let path = path(&self.root, key)?;
-        let message = self.message.as_str();
+        let message = self.message_of(key)?;
         self.tried(&path, false, |held| {
-            let change = Change::new(message);
+            let change = Change::new(&message);
             let (change, stamp) = match (held, &expected) {
                 (None, None) => {
                     // Drawn for each try, so no two files a write made are
@@ -553,12 +600,12 @@ impl<H: Http, R: Random> Kv for BranchKv<H, R> {
 
     async fn delete_if(&self, key: &[String], expected: Versionstamp) -> Result<bool, StoreError> {
         let path = path(&self.root, key)?;
-        let message = self.message.as_str();
+        let message = self.message_of(key)?;
         let deleted = self
             .tried(&path, true, |held| {
                 let held = held.filter(|held| held.stamp == expected);
                 Ok(held.map(|held| {
-                    let change = Change::new(message).delete(&path, held.revision.clone());
+                    let change = Change::new(&message).delete(&path, held.revision.clone());
                     (self.marked(change, &path, Some(&held), None), ())
                 }))
             })
