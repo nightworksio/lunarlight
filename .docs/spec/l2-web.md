@@ -3,9 +3,12 @@
 Part of [SPEC.md](../../SPEC.md), whose section 2.2 places every layer
 and says what a component of each may use. These are the engines that
 read what a site publishes for others to read: its feeds, its robots.txt
-and sitemaps, and the data its pages hold; the others are in
-[L2 engines](l2.md), [L2 engines that speak to services](l2-services.md)
-and [L2 engines that read what people write](l2-text.md).
+and sitemaps, and the data its pages hold; and the one that has a
+browser show a page.
+
+The others are in [L2 engines](l2.md),
+[L2 engines that speak to services](l2-services.md) and
+[L2 engines that read what people write](l2-text.md).
 
 ## L2 `lunarlight-feed` (Rust only)
 
@@ -167,3 +170,75 @@ and [L2 engines that read what people write](l2-text.md).
   and types told by methods so that a dump of one shows where it is and
   not what it says; its `DurationError` and `Stop` implement
   `Problem\Explain` where the build carries `problem`.
+
+## L2 `lunarlight-browser` (Rust only)
+
+- A browser driven over its WebSocket, with no I/O and no runtime, in
+  the two protocols browsers speak there: the Chrome DevTools Protocol
+  (`cdp`: Chrome, Chromium, Edge) and WebDriver BiDi (`bidi`: Firefox,
+  and a driver of any browser). `cdp::command` writes a command with
+  its id and, for a tab, its `sessionId`; `bidi::command` writes one
+  with its id. `read` reads a frame as one JSON object within `Limits`
+  (64 MiB, 64 deep), no member named twice, and `cdp::message` and
+  `bidi::message` say what it is: a `Message::Reply`, a `Failure` or an
+  `Event`.
+- `Shots` runs a `Plan` and is written once, over a seam of four things
+  asked of a browser: a tab of its own with a viewport and a device
+  scale, a page loaded as far as the plan's `Wait` says, the measuring
+  function called, and a rectangle of the document captured as a PNG.
+  Over the DevTools Protocol those are `Target.createTarget`,
+  `Target.attachToTarget` (flat), `Page.enable`,
+  `Page.setLifecycleEventsEnabled`, `Emulation.setDeviceMetricsOverride`,
+  `Page.navigate` and its `Page.lifecycleEvent`,
+  `Page.createIsolatedWorld`, `Runtime.callFunctionOn`,
+  `Page.captureScreenshot` with a `clip` beyond the viewport, and
+  `Target.closeTarget`. Over BiDi they are `session.new`,
+  `session.subscribe`, `browsingContext.create`,
+  `browsingContext.setViewport`, `browsingContext.navigate` with its
+  `wait`, `script.callFunction` in a sandbox,
+  `browsingContext.captureScreenshot` with `origin: document` and a
+  `clip`, and `browsingContext.close`.
+- A run is told the time with each call (`start`, `received`, `tick`,
+  `closed`) and answers with `Effect`s in their order: `Send`, `Page`,
+  `Failed`, `Done` and, last while it goes on, `Wait`, the instant
+  `deadline` names. The effects and the results are the same whichever
+  protocol is spoken. Each page has a tab of its own, and a time
+  (`WITHIN`, 30 seconds, or the plan's) from its tab being asked for to
+  its last capture. Each command takes the next id, so a reply to a
+  command given up on is the reply to nothing.
+- Boxes are measured by one function, the constant `SCRIPT`, called in a
+  world of its own with the marker and the most elements as arguments;
+  nothing of a plan is written into its text. It measures every element
+  at one moment of the layout and serves both protocols, which the
+  DevTools Protocol's box model does neither of. It answers the page's
+  size and, for each marked element, its name and its box in whole CSS
+  pixels of the document.
+- Nothing a page answers is trusted. A plan takes `http` and `https`
+  addresses with a host and no login, 2048 bytes and 256 pages at most;
+  a marker is `[a-z][a-z0-9-]*`, 64 bytes at most; a viewport's side is
+  1 to 16,384 and a device scale 0.25 to 8, in hundredths. A name is
+  letters, digits, `.`, `_` and `-`, no dot first, 64 bytes at most,
+  and no other element's of its page. A page marks 64 elements at most
+  unless the plan says otherwise. No number is past 2²⁴. A capture is
+  16,384 CSS pixels a side at most, the page `truncated` where it is
+  larger. A capture is strict base64 of bytes that begin as a PNG does.
+- A page that breaks a bound fails with a `Reason` (`timed_out`,
+  `navigation`, `crashed`, `refused`, `bad_measure`, `bad_name`,
+  `duplicate_name`, `too_many`, `bad_rect`, `bad_image`, or the reason
+  a frame was refused for), and the run goes on. An element nothing
+  wide or high (`zero_size`) or with nothing of it on the captured page
+  (`off_page`) is kept and not shot, and any other is cut to the page. A
+  connection that ends fails every page left as `closed`.
+- `Driven` carries a run over a `socket::WebSockets` by the caller's
+  `Clock` and `Timer`, the socket told to read no frame longer than the
+  plan's. It connects to the browser's endpoint alone: the pages are
+  loaded by the browser, from where the browser runs, so a plan made
+  from a stranger's addresses needs the browser kept from what it must
+  not reach.
+- An `Address` is shown without its query, and a `Frame`, a `Page` and
+  an `Element` by the length of what they hold. Behind the `problem`
+  feature an `Error` and a `Reason` explain themselves as a `Problem`.
+  Vectors under `vectors/browser/`, written by hand from the published
+  protocols and not recorded from a browser.
+- Safari is not driven: it speaks neither protocol over a WebSocket of
+  its own, only `safaridriver`'s HTTP.
