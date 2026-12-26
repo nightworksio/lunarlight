@@ -54,15 +54,16 @@
 //! - **It reads each body within the application's limit.** A byte past
 //!   the limit at most, so that the application refuses the request as too
 //!   large, and none of a body whose `Content-Length` announces more. A
-//!   body that cannot be read is the application's to refuse, `400`, and
-//!   reaches no handler.
+//!   body that cannot be read is the application's to refuse, `400`, and so
+//!   is one that has not arrived in time, `408`; neither reaches a handler.
 //! - **It speaks HTTP/1.1**, and HTTP/2 on the same port where
 //!   [`Protocols`] names it, in plain text: TLS is the proxy's in front of
-//!   the process. A client that never finishes its request's head is let go
-//!   of after thirty seconds.
+//!   the process.
 //! - **It bounds its connections**, as [`Connections`] says, whether or not
 //!   anyone tuned it: 512 at a time, a stream or a WebSocket among them. The
-//!   next one waits for a place, and is accepted once one is given back.
+//!   next one waits for a place, and is accepted once one is given back. A
+//!   client has thirty seconds to send a request's head, which is how long a
+//!   connection stays idle too, and thirty to send its body.
 //! - **It holds a connection open** for a route of `App::events` or
 //!   `App::socket`, so it serves an `App<C, Held>` as it serves any other.
 //!   A stream of events is written as its publishers hand it events, on

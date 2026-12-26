@@ -8,11 +8,13 @@ use std::future::poll_fn;
 use std::pin::{Pin, pin};
 use std::sync::{Arc, Mutex, PoisonError};
 use std::task::{Context, Poll};
+use std::time::Duration;
 
-use http::{Request, Response};
+use http::header::CONNECTION;
+use http::{HeaderValue, Request, Response, Version};
 use hyper::body::{Body, Bytes, Frame, SizeHint};
 use lunarlight_moth::{App, Connection, Hold, Taken, Unread, Writing};
-use lunarlight_port::Boxed;
+use lunarlight_port::{Boxed, Raced, first};
 use lunarlight_secret::SecretText;
 use tokio::sync::watch;
 
@@ -28,6 +30,8 @@ use crate::timer::TokioTimer;
 pub(crate) struct Carrying {
     /// Whether the process stops.
     pub(crate) told: watch::Receiver<bool>,
+    /// How long a request's body may take to arrive.
+    pub(crate) body: Duration,
     /// The work over the socket the connection was upgraded to, where it
     /// was.
     pub(crate) socket: Arc<Mutex<Option<Boxed<'static, ()>>>>,
@@ -36,10 +40,11 @@ pub(crate) struct Carrying {
 
 impl Carrying {
     /// What carries on the answers of a connection of a process that `told`
-    /// says stops.
-    pub(crate) fn new(told: watch::Receiver<bool>, notes: Notes) -> Self {
+    /// says stops, each request's body waited `body` for.
+    pub(crate) fn new(told: watch::Receiver<bool>, body: Duration, notes: Notes) -> Self {
         Self {
             told,
+            body,
             socket: Arc::default(),
             notes,
         }
@@ -66,7 +71,8 @@ impl Carrying {
 ///
 /// A body that cannot be read, cut short or written wrongly, is the
 /// application's to refuse, as [`Unread::Broken`], and reaches no handler:
-/// one handed half a body would act on what was never sent.
+/// one handed half a body would act on what was never sent. So is one that
+/// has not arrived in the time `carrying` gives it, as [`Unread::Late`].
 ///
 /// An answer that holds a stream of events is sent as the stream is
 /// written, paced by tokio's timer, and ends as the process stops. One
@@ -88,11 +94,28 @@ where
     let place = SecretText::plain(request.uri().path());
     let (parts, body) = request.into_parts();
     let taken = app.taken(&parts.headers);
-    let mut response = if let Ok(bytes) = read(body, taken).await {
-        app.answer(Request::from_parts(parts, bytes)).await
-    } else {
-        let head = Request::from_parts(parts, ());
-        app.answer_unread(head, Unread::Broken).await
+    // The time is asked for once the body is waited for, so a request whose
+    // body is there, or has none, sets no timer.
+    let late = async { tokio::time::sleep(carrying.body).await };
+    let arrived = match first(read(body, taken), late).await {
+        Raced::One(arrived) => arrived.map_err(|_| Unread::Broken),
+        Raced::Other(()) => Err(Unread::Late),
+    };
+    let mut response = match arrived {
+        Ok(bytes) => app.answer(Request::from_parts(parts, bytes)).await,
+        Err(unread) => {
+            // What is left of a late body is never read, so nothing can be
+            // sent after it: the client is told, in HTTP/1.1. HTTP/2 lets
+            // go of the one request, and has no such header.
+            let closes = unread == Unread::Late && parts.version != Version::HTTP_2;
+            let head = Request::from_parts(parts, ());
+            let mut refused = app.answer_unread(head, unread).await;
+            if closes {
+                let close = HeaderValue::from_static("close");
+                refused.headers_mut().insert(CONNECTION, close);
+            }
+            refused
+        }
     };
     let streamed = match Connection::taken(&mut response) {
         Some(Connection::Events(events)) => Some(Sent::Streamed {

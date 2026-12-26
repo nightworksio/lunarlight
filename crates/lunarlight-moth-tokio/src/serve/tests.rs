@@ -1,4 +1,5 @@
 use std::collections::VecDeque;
+use std::num::NonZeroU32;
 use std::sync::Arc;
 
 use lunarlight_moth::{After, App, Held, Upgrade};
@@ -8,12 +9,13 @@ use tokio::io::{AsyncReadExt as _, AsyncWriteExt as _, DuplexStream, duplex};
 use tokio::sync::{mpsc, oneshot};
 
 use super::*;
-use crate::connections::Connections;
+use crate::connections::{Connections, Protocols};
 use crate::socket::tests::HANDSHAKE;
 use lunarlight_moth::Line;
 
 mod full;
 mod speaking;
+mod times;
 
 /// A listener that hands over what a test gave it, in order, and then
 /// waits for ever.
@@ -73,6 +75,18 @@ const SLOW: &[u8] = b"GET /slow HTTP/1.1\r\nHost: notes.example\r\n\r\n";
 /// A request for `/hello` after which the connection closes.
 const HELLO: &[u8] = b"GET /hello HTTP/1.1\r\nHost: notes.example\r\nConnection: close\r\n\r\n";
 
+/// A request for `/hello` after which the connection is kept.
+const KEEPING: &[u8] = b"GET /hello HTTP/1.1\r\nHost: notes.example\r\n\r\n";
+
+/// Each protocol a connection may speak HTTP/1.1 in.
+const EACH: [Protocols; 2] = [
+    Protocols::One,
+    Protocols::OneAndTwo {
+        streams: NonZeroU32::MIN,
+    },
+];
+
+/// An application that greets.
 fn hello() -> App<()> {
     App::new(()).get("/hello", || async { "hello" }).unwrap()
 }
@@ -112,6 +126,18 @@ async fn asked<K: Hold, T>(
     };
     let ((), answered) = tokio::join!(serving, asking);
     (answered, lines(&mut said))
+}
+
+/// Serves `app` to a client that wrote `request` and writes nothing more:
+/// what it was answered by the time the server closed its connection, how
+/// long that took, and what the host said.
+async fn closed(app: App<()>, request: &[u8], terms: Terms) -> (String, Duration, Vec<String>) {
+    let (client, server) = connected(request).await;
+    let listener = Given(VecDeque::from([Ok(server)]));
+    let began = tokio::time::Instant::now();
+    let asking = async { (answer(client).await, began.elapsed()) };
+    let ((answered, waited), said) = asked(app, listener, terms, asking).await;
+    (answered, waited, said)
 }
 
 /// How long a client of a listener that first fails by each of `errors`
@@ -203,40 +229,6 @@ async fn a_connection_that_ends_in_an_error_is_noted() {
     assert!(
         line.starts_with("debug a connection ended in an error: "),
         "{line}"
-    );
-}
-
-#[tokio::test(start_paused = true)]
-async fn a_client_that_never_finishes_its_request_s_head_is_let_go_of_after_thirty_seconds() {
-    let (client, server) = connected(b"GET /hello HTTP/1.1\r\nHost: notes").await;
-    let listener = Given(VecDeque::from([Ok(server)]));
-    let (notes, mut said) = sent();
-    let (stop, stopped) = oneshot::channel::<()>();
-    let stop_told = async {
-        stopped.await.ok();
-    };
-    let serving = serve(
-        Arc::new(hello()),
-        listener,
-        stop_told,
-        idle(),
-        within(SECOND),
-        &notes,
-    );
-    let asking = async {
-        let began = tokio::time::Instant::now();
-        let answered = tokio::time::timeout(Duration::from_secs(60), answer(client)).await;
-        let waited = began.elapsed();
-        let line = said.recv().await.unwrap();
-        stop.send(()).ok();
-        (answered, waited, line)
-    };
-    let ((), (answered, waited, line)) = tokio::join!(serving, asking);
-    assert_eq!(answered.as_deref(), Ok(""));
-    assert_eq!(waited, Duration::from_secs(30));
-    assert_eq!(
-        line,
-        "debug a connection ended in an error: read header from client timeout"
     );
 }
 

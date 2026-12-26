@@ -69,10 +69,13 @@ fn limited(most: Option<usize>) -> Taken {
     Taken::new(most, &HeaderMap::new())
 }
 
+/// How long the tests' bodies have to arrive.
+const SECOND: Duration = Duration::from_secs(1);
+
 /// What carries on the answers of a connection: these hold none, so
 /// whether the process stops is never asked.
 fn carrying() -> Carrying {
-    Carrying::new(watch::channel(false).1, Notes::new())
+    Carrying::new(watch::channel(false).1, SECOND, Notes::new())
 }
 
 /// What `future`, which waits for nothing, answers.
@@ -219,10 +222,48 @@ fn a_body_that_cannot_be_read_is_answered_400_and_reaches_no_handler() {
         "application/problem+json"
     );
     assert!(response.headers().contains_key("x-request-id"));
+    assert!(!response.headers().contains_key(CONNECTION));
     let (_, document) = opened(response);
     let document = String::from_utf8(document).unwrap();
     assert!(document.contains(r#""kind":"broken""#), "{document}");
     assert_eq!(reached.load(Ordering::SeqCst), 0);
+}
+
+/// A body whose next frame never arrives.
+struct Stuck;
+
+impl Body for Stuck {
+    type Data = Bytes;
+    type Error = Cut;
+
+    fn poll_frame(
+        self: Pin<&mut Self>,
+        _: &mut Context<'_>,
+    ) -> Poll<Option<Result<Frame<Bytes>, Cut>>> {
+        Poll::Pending
+    }
+}
+
+#[tokio::test(start_paused = true)]
+async fn a_body_that_does_not_arrive_is_answered_408_and_its_connection_closed() {
+    let app = echo(5);
+    for (version, closes) in [
+        (Version::HTTP_10, true),
+        (Version::HTTP_11, true),
+        (Version::HTTP_2, false),
+    ] {
+        let began = tokio::time::Instant::now();
+        let mut request = posted(Stuck, &[]);
+        *request.version_mut() = version;
+        let response = respond(&app, request, &carrying()).await;
+        assert_eq!(began.elapsed(), SECOND);
+        assert_eq!(response.status(), StatusCode::REQUEST_TIMEOUT);
+        let connection = response.headers().get(CONNECTION);
+        assert_eq!(connection.is_some_and(|told| told == "close"), closes);
+        let (_, document) = opened(response);
+        let document = String::from_utf8(document).unwrap();
+        assert!(document.contains(r#""kind":"late""#), "{document}");
+    }
 }
 
 #[test]

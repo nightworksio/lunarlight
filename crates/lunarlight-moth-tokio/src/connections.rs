@@ -13,6 +13,12 @@ const MOST: NonZeroU32 = match NonZeroU32::new(512) {
     None => NonZeroU32::MIN,
 };
 
+/// How long a client has to send a request's head, unless it is told.
+const HEAD: Duration = Duration::from_secs(30);
+
+/// How long a client has to send a request's body, unless it is told.
+const BODY: Duration = Duration::from_secs(30);
+
 /// How long a listener that could not accept rests, unless it is told.
 const REST: Duration = Duration::from_millis(100);
 
@@ -43,6 +49,27 @@ pub struct Connections {
     /// holds for its clients is this many of `Limits::body`, times
     /// [`Protocols::OneAndTwo`]'s `streams` where HTTP/2 is spoken.
     pub most: NonZeroU32,
+    /// How long a client has to send a request's head, from when the
+    /// connection could carry one to the head's last byte: thirty seconds
+    /// unless it is set. A connection that has not sent one by then is
+    /// closed with no answer.
+    ///
+    /// It is one time for both, so it is the longest a connection stays
+    /// idle between two requests too. A proxy that keeps its connections
+    /// idle for longer meets a closed one as it sends the next request:
+    /// set this above the proxy's own time. A connection of HTTP/2 is held
+    /// to it until its client's first bytes.
+    pub head: Duration,
+    /// How long a client has to send a request's body, from its head to its
+    /// last byte: thirty seconds unless it is set. A body that has not
+    /// arrived by then is the application's to refuse, `408`, and an
+    /// HTTP/1.1 connection is closed after that answer.
+    ///
+    /// It is the whole body's time and not a read's, so a client that sends
+    /// a byte now and then does not make it longer. The application's
+    /// default limit of a mebibyte asks for 35 kilobytes a second: one that
+    /// raises `Limits::body` raises this with it.
+    pub body: Duration,
     /// How long the listener rests after it could not accept a connection,
     /// before it tries again: a tenth of a second unless it is set. A
     /// process out of file descriptors fails each accept until a connection
@@ -65,6 +92,8 @@ impl Connections {
     pub const fn new() -> Self {
         Self {
             most: MOST,
+            head: HEAD,
+            body: BODY,
             rest: REST,
             kept: KEPT,
             protocols: PROTOCOLS,
@@ -117,6 +146,8 @@ mod tests {
     fn a_server_nobody_tuned_is_bounded() {
         let connections = Connections::new();
         assert_eq!(connections.most.get(), 512);
+        assert_eq!(connections.head, Duration::from_secs(30));
+        assert_eq!(connections.body, Duration::from_secs(30));
         assert_eq!(connections.rest, Duration::from_millis(100));
         assert!(connections.kept);
         assert_eq!(connections.protocols, Protocols::One);

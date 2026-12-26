@@ -1,9 +1,6 @@
 //! What a connection may speak.
 
-use std::num::NonZeroU32;
-
 use super::*;
-use crate::connections::Protocols;
 
 /// What a client that speaks HTTP/2 opens its connection with (RFC 9113
 /// §3.4), before its settings.
@@ -58,17 +55,6 @@ async fn a_client_of_http_1_1_is_answered_where_http_2_is_named_too() {
     let (answered, _) = asked(hello(), listener, terms, answer(client)).await;
     assert!(answered.ends_with("\r\n\r\nhello"), "{answered}");
 }
-
-/// A request for `/hello` after which the connection is kept.
-const KEEPING: &[u8] = b"GET /hello HTTP/1.1\r\nHost: notes.example\r\n\r\n";
-
-/// Each protocol a connection may speak HTTP/1.1 in.
-const EACH: [Protocols; 2] = [
-    Protocols::One,
-    Protocols::OneAndTwo {
-        streams: NonZeroU32::MIN,
-    },
-];
 
 /// The terms of a process whose clients speak `protocols`, each connection
 /// kept for another request where `kept`.

@@ -10,6 +10,7 @@ use std::net::IpAddr;
 use std::num::NonZeroU32;
 use std::pin::{Pin, pin};
 use std::sync::Arc;
+use std::time::Duration;
 
 use http::header::HOST;
 use http::{HeaderValue, Request};
@@ -28,6 +29,11 @@ use crate::connections::{Connections, Protocols};
 use crate::notes::Notes;
 use crate::places::Place;
 use crate::task::stopped;
+
+/// The longest a client is given for a request's head, ten years: `hyper`
+/// adds the time it is told to an instant, and one the instant cannot hold
+/// would end the connection in a panic.
+const LONGEST: Duration = Duration::from_hours(87_600);
 
 /// What serves each connection of a process.
 pub(crate) struct Serving<C, K: Hold> {
@@ -67,7 +73,7 @@ impl<C: Send + Sync + 'static, K: Hold> Serving<C, K> {
     where
         S: AsyncRead + AsyncWrite + Unpin + Send + 'static,
     {
-        let carrying = Carrying::new(self.told.clone(), self.notes.clone());
+        let carrying = Carrying::new(self.told.clone(), self.connections.body, self.notes.clone());
         let carried = carrying.clone();
         let (app, peer) = (Arc::clone(&self.app), client.map(Peer::new));
         let service = service_fn(move |mut request: Request<Incoming>| {
@@ -129,9 +135,8 @@ impl<C: Send + Sync + 'static, K: Hold> Serving<C, K> {
     }
 }
 
-/// What serves a connection in HTTP/1.1 alone, on tokio's timer, so that a
-/// client that never finishes its request's head is let go of after
-/// `hyper`'s thirty seconds.
+/// What serves a connection in HTTP/1.1 alone, on tokio's timer, which a
+/// client that never finishes its request's head is let go of by.
 ///
 /// It is `hyper`'s own server of HTTP/1.1, as the one that reads which of
 /// the two a connection speaks cannot be told to speak HTTP/1.1 alone where
@@ -140,6 +145,7 @@ fn one(connections: &Connections) -> http1::Builder {
     let mut builder = http1::Builder::new();
     builder
         .timer(TokioTimer::new())
+        .header_read_timeout(connections.head.min(LONGEST))
         .keep_alive(connections.kept);
     builder
 }
@@ -151,6 +157,7 @@ fn one_and_two(connections: &Connections, streams: NonZeroU32) -> auto::Builder<
     builder
         .http1()
         .timer(TokioTimer::new())
+        .header_read_timeout(connections.head.min(LONGEST))
         .keep_alive(connections.kept);
     builder
         .http2()
