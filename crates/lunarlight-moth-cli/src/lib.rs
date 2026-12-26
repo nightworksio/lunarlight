@@ -62,7 +62,7 @@
 //! leases in its `lunarlight_kv`:
 //!
 //! ```text
-//! let host = Host::open(Config::from_environment(|name| std::env::var(name).ok())?).await?;
+//! let host = Host::open(Config::from_secrets(&EnvSecrets::from_env()).await?).await?;
 //! let migrations = migrations!("notes", "migrations", ["0001_notes.sql"])?;
 //! let leases = Leases::new(host.kv("leases"), host.clock(), vec!["migrations".to_owned()], LIFETIME)?;
 //! let kv = host.kv("leases");

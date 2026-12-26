@@ -1,15 +1,16 @@
-//! Where a native process listens, as its environment says.
+//! Where a native process listens, as its settings say.
 
 use std::net::{Ipv4Addr, SocketAddr};
 
-use crate::error::ConfigError;
+use lunarlight_secret::Secrets;
+use lunarlight_settings::{Fault, Reader};
 
-/// The variable [`listen_from_environment`] reads the whole address to
-/// listen on from, such as `[::]:8080`.
+/// The setting [`listen_address`] reads the whole address to listen on
+/// from, such as `[::]:8080`.
 pub const LISTEN: &str = "LISTEN";
 
-/// The variable [`listen_from_environment`] reads a port from, as a
-/// platform that runs a container tells it the one it routes to.
+/// The setting [`listen_address`] reads a port from, as a platform that runs
+/// a container tells it the one it routes to.
 pub const PORT: &str = "PORT";
 
 /// Where a native process listens unless it is told: this machine alone,
@@ -17,9 +18,7 @@ pub const PORT: &str = "PORT";
 pub(crate) const LOCAL: SocketAddr =
     SocketAddr::new(std::net::IpAddr::V4(Ipv4Addr::LOCALHOST), 8080);
 
-/// Where a process listens, each variable read through `read`, which
-/// answers a variable's value where it is set:
-/// `|name| std::env::var(name).ok()`.
+/// Where a process listens, asked of `from`, the reader of its settings:
 ///
 /// - [`LISTEN`]: the whole address to listen on, where it is set.
 /// - [`PORT`]: otherwise, a port, listened on at every address of the
@@ -29,32 +28,37 @@ pub(crate) const LOCAL: SocketAddr =
 ///
 /// # Errors
 ///
-/// [`ConfigError::Unreadable`] where `LISTEN` is no socket's address or
-/// `PORT` no port.
-pub fn listen_from_environment(
-    read: impl Fn(&str) -> Option<String>,
-) -> Result<SocketAddr, ConfigError> {
-    if let Some(listen) = read(LISTEN) {
-        return listen.parse().map_err(|_| ConfigError::Unreadable(LISTEN));
+/// The [`Fault`] where `LISTEN` is no socket's address or `PORT` no port,
+/// which the reader keeps.
+pub async fn listen_address<S: Secrets + ?Sized>(
+    from: &mut Reader<'_, S>,
+) -> Result<SocketAddr, Fault> {
+    if let Some(listen) = from.optional(LISTEN).await? {
+        return Ok(listen);
     }
-    let Some(port) = read(PORT) else {
-        return Ok(LOCAL);
-    };
-    let port: u16 = port.parse().map_err(|_| ConfigError::Unreadable(PORT))?;
-    Ok(SocketAddr::new(Ipv4Addr::UNSPECIFIED.into(), port))
+    let port = from.optional::<u16>(PORT).await?;
+    Ok(port.map_or(LOCAL, |port| {
+        SocketAddr::new(Ipv4Addr::UNSPECIFIED.into(), port)
+    }))
 }
 
 #[cfg(test)]
 mod tests {
-    use super::*;
+    use lunarlight_testkit::answered;
 
-    /// Where a process of an environment of `variables` listens.
-    fn listening(variables: &[(&str, &str)]) -> Result<String, ConfigError> {
-        let read = |name: &str| {
-            let set = variables.iter().find(|(set, _)| *set == name);
-            set.map(|(_, value)| (*value).to_owned())
-        };
-        listen_from_environment(read).map(|listen| listen.to_string())
+    use super::*;
+    use crate::testing::set;
+
+    /// Where a process of an environment of `variables` listens, or why
+    /// nowhere.
+    fn listening(variables: &[(&str, &str)]) -> Result<String, String> {
+        let secrets = set(variables);
+        let mut from = Reader::new(&secrets);
+        let listen = answered(listen_address(&mut from)).unwrap();
+        let listen = from.finish(|| listen);
+        listen
+            .map(|listen| listen.to_string())
+            .map_err(|refused| refused.to_string())
     }
 
     #[test]
@@ -66,10 +70,15 @@ mod tests {
     }
 
     #[test]
-    fn a_place_that_cannot_be_read_says_which_variable() {
-        let port = listening(&[(PORT, "eighty")]).unwrap_err();
-        assert_eq!(port, ConfigError::Unreadable(PORT));
+    fn a_place_that_cannot_be_read_says_which_setting() {
+        assert_eq!(
+            listening(&[(PORT, "eighty")]).unwrap_err(),
+            "1 setting cannot be used: PORT is not a whole number from 0 to 65535"
+        );
         let listen = listening(&[(LISTEN, "localhost"), (PORT, "3000")]).unwrap_err();
-        assert_eq!(listen, ConfigError::Unreadable(LISTEN));
+        assert_eq!(
+            listen,
+            "1 setting cannot be used: LISTEN is not an address and a port, such as 127.0.0.1:8080"
+        );
     }
 }

@@ -5,6 +5,7 @@ use std::error::Error;
 use std::io::Write;
 
 use lunarlight_moth_tokio::{Backend, Config, Host, Store};
+use lunarlight_secret::EnvSecrets;
 
 use field_notes::{app, openapi};
 
@@ -16,7 +17,7 @@ async fn main() -> Result<(), Box<dyn Error>> {
         std::io::stdout().write_all(document.as_bytes())?;
         return Ok(());
     }
-    let config = Config::from_environment(|name| std::env::var(name).ok())?;
+    let config = Config::from_secrets(&EnvSecrets::from_env()).await?;
     let host = Host::open(config).await?;
     let served = app(host.store())?;
     host.serve(served).await?;

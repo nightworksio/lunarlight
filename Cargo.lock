@@ -3160,6 +3160,7 @@ dependencies = [
  "lunarlight-redact",
  "lunarlight-schedule",
  "lunarlight-secret",
+ "lunarlight-settings",
  "lunarlight-signin",
  "lunarlight-socket",
  "lunarlight-sql",

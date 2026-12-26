@@ -4,8 +4,15 @@ use std::sync::{Arc, Mutex};
 
 use lunarlight_moth::Line;
 use lunarlight_redact::Redactor;
+use lunarlight_secret::EnvSecrets;
+use lunarlight_testkit::pairs;
 
 use crate::notes::Notes;
+
+/// An environment of `variables`.
+pub(crate) fn set(variables: &[(&str, &str)]) -> EnvSecrets {
+    EnvSecrets::from_vars(pairs(variables))
+}
 
 /// The lines a test reads back.
 pub(crate) type Kept = Arc<Mutex<Vec<Line>>>;

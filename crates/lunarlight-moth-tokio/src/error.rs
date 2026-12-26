@@ -1,5 +1,4 @@
-//! Why a native process could not be configured, did not open or did not
-//! serve.
+//! Why a native process did not open or did not serve.
 
 use std::error::Error;
 use std::fmt;
@@ -12,7 +11,6 @@ use lunarlight_moth::StartError;
 use lunarlight_queue::NoVisibility;
 #[cfg(feature = "host")]
 use lunarlight_store::StoreError;
-pub use lunarlight_store::address::Unaddressed;
 
 /// Why a native process did not open, or stopped serving before it was
 /// told to.
@@ -104,49 +102,6 @@ impl Error for HostError {
         Some(source)
     }
 }
-
-/// Why a configuration could not be read.
-#[derive(Debug, Clone, PartialEq, Eq)]
-#[non_exhaustive]
-pub enum ConfigError {
-    /// A variable the configuration needs is not set.
-    Missing(&'static str),
-    /// A variable is set to what it cannot be read as. Its value is not
-    /// quoted: it is the environment's, which may hold anything.
-    Unreadable(&'static str),
-    /// A database's address names no database this host opens.
-    Unaddressed {
-        /// The address as a secret is shown, by its name alone.
-        address: String,
-        /// Why.
-        why: Unaddressed,
-    },
-}
-
-impl ConfigError {
-    /// The error's kind, in `snake_case`: `missing`, `unreadable` or
-    /// `unaddressed`.
-    #[must_use]
-    pub const fn kind(&self) -> &'static str {
-        match self {
-            Self::Missing(_) => "missing",
-            Self::Unreadable(_) => "unreadable",
-            Self::Unaddressed { .. } => "unaddressed",
-        }
-    }
-}
-
-impl fmt::Display for ConfigError {
-    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
-        match self {
-            Self::Missing(name) => write!(f, "{name} is not set"),
-            Self::Unreadable(name) => write!(f, "{name} cannot be read"),
-            Self::Unaddressed { address, why } => write!(f, "{address} {why}"),
-        }
-    }
-}
-
-impl Error for ConfigError {}
 
 #[cfg(test)]
 mod tests {

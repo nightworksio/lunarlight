@@ -19,6 +19,7 @@
 //! ```no_run
 //! use lunarlight_moth::{App, Holds, Part};
 //! use lunarlight_moth_tokio::{Config, Host, Store};
+//! use lunarlight_secret::EnvSecrets;
 //!
 //! /// The application's context: the database the host opened.
 //! struct Context {
@@ -37,7 +38,7 @@
 //!
 //! #[tokio::main(flavor = "current_thread")]
 //! async fn main() -> Result<(), Box<dyn std::error::Error>> {
-//!     let config = Config::from_environment(|name| std::env::var(name).ok())?;
+//!     let config = Config::from_secrets(&EnvSecrets::from_env()).await?;
 //!     let host = Host::open(config).await?;
 //!     let context = Context { store: host.store() };
 //!     let app = App::new(context).get("/health", health)?;
@@ -121,12 +122,13 @@
 //!
 //! # What is here
 //!
-//! - [`Config`], how a process runs, read from its environment or made in
-//!   code; [`Backend`], its database; [`Polling`], how its queues are
-//!   polled; [`ConfigError`] and [`Unaddressed`], why a configuration
-//!   cannot be read.
+//! - [`Config`], how a process runs, made in code or read through the
+//!   `Reader` of `lunarlight-settings` that reads the application's own
+//!   settings, so that one error tells of both; [`Backend`], its database,
+//!   and [`Unaddressed`], why an address names none; [`Polling`], how its
+//!   queues are polled.
 //! - [`Connections`], how the connections of its clients are held, and
-//!   [`Protocols`], what they may speak; [`proxies_from_environment`], the
+//!   [`Protocols`], what they may speak; [`trusted_proxies`], the
 //!   proxies in front of the process.
 //! - [`Host`], the process opened, with what it hands an application:
 //!   [`Store`], its database behind the store's `Sql` port, a key-value
@@ -136,7 +138,7 @@
 //!   and [`HostError`], why it did not open or serve.
 //! - [`Server`], a process that opens nothing: it serves a request, a stream,
 //!   a WebSocket and a scheduled job as `Host` does, where
-//!   [`listen_from_environment`] says or on any other address, and refuses
+//!   [`listen_address`] says or on any other address, and refuses
 //!   an application that consumes a queue.
 //! - [`Queued`], a sink for the application's lines that writes them on a
 //!   thread of its own, and loses those its output does not take in time.
@@ -199,15 +201,15 @@ mod testing;
 mod timer;
 
 #[cfg(feature = "host")]
-pub use config::{Backend, Config, DATABASE_URL, Polling};
+pub use config::{Backend, Config, DATABASE_URL, Polling, Unaddressed};
 pub use connections::{Connections, Protocols};
-pub use error::{ConfigError, HostError, Unaddressed};
+pub use error::HostError;
 #[cfg(feature = "host")]
 pub use files::TokioFiles;
 #[cfg(feature = "host")]
 pub use host::{Host, HttpEgress, SocketEgress, TableQueue};
-pub use listen::{LISTEN, PORT, listen_from_environment};
-pub use proxies::{FORWARDED_HEADER, TRUSTED_PROXIES, proxies_from_environment};
+pub use listen::{LISTEN, PORT, listen_address};
+pub use proxies::{FORWARDED_HEADER, TRUSTED_PROXIES, trusted_proxies};
 pub use queued::Queued;
 pub use server::Server;
 #[cfg(feature = "host")]

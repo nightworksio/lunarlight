@@ -28,11 +28,16 @@ use crate::serve::{self, Background};
 ///
 /// ```no_run
 /// use lunarlight_moth::App;
-/// use lunarlight_moth_tokio::{Server, listen_from_environment};
+/// use lunarlight_moth_tokio::{Server, listen_address};
+/// use lunarlight_secret::EnvSecrets;
+/// use lunarlight_settings::Reader;
 ///
 /// #[tokio::main(flavor = "current_thread")]
 /// async fn main() -> Result<(), Box<dyn std::error::Error>> {
-///     let listen = listen_from_environment(|name| std::env::var(name).ok())?;
+///     let secrets = EnvSecrets::from_env();
+///     let mut from = Reader::new(&secrets);
+///     let listen = listen_address(&mut from).await;
+///     let listen = from.finish(|| listen)?;
 ///     let app = App::new(()).get("/hello", || async { "hello" })?;
 ///     Server::new().serve(app, listen).await?;
 ///     Ok(())

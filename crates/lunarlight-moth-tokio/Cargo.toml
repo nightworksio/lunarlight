@@ -70,6 +70,8 @@ lunarlight-redact.workspace = true
 lunarlight-schedule.workspace = true
 # A database's address, which may hold a password.
 lunarlight-secret.workspace = true
+# The reader a process's settings are asked of, beside its application's.
+lunarlight-settings.workspace = true
 # A WebSocket's frames, read from a client and written to it, and the port
 # its work is handed it through.
 lunarlight-socket.workspace = true

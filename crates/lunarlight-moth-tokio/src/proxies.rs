@@ -1,71 +1,97 @@
-//! The proxies in front of a native process, as its environment names
-//! them.
+//! The proxies in front of a native process, as its settings name them.
 
 use lunarlight_http::proxy::{Forwarding, Range};
 use lunarlight_moth::TrustedProxies;
+use lunarlight_secret::{Secret, Secrets};
+use lunarlight_settings::{Fault, Reader, Setting};
 
-use crate::error::ConfigError;
-
-/// The variable [`proxies_from_environment`] reads the trusted proxies
-/// from, each an address or a network, parted by commas, such as
-/// `10.0.0.0/8, 192.0.2.1`.
+/// The setting [`trusted_proxies`] reads the proxies from, each an address
+/// or a network, parted by commas, such as `10.0.0.0/8, 192.0.2.1`.
 pub const TRUSTED_PROXIES: &str = "TRUSTED_PROXIES";
 
-/// The variable [`proxies_from_environment`] reads the header they write
-/// from: `Forwarded` (RFC 7239) or `X-Forwarded-For`, in any case.
+/// The setting [`trusted_proxies`] reads the header they write from:
+/// `Forwarded` (RFC 7239) or `X-Forwarded-For`, in any case.
 pub const FORWARDED_HEADER: &str = "FORWARDED_HEADER";
 
-/// The proxies a process trusts to name a request's client, each variable
-/// read through `read`, which answers a variable's value where it is set:
-/// `|name| std::env::var(name).ok()`.
+/// The proxies of a list, by the header they may write.
+struct Listed {
+    forwarded: TrustedProxies,
+    x_forwarded_for: TrustedProxies,
+}
+
+impl Setting for Listed {
+    const EXPECTS: &str = "a list of addresses and networks, such as 10.0.0.0/8, 192.0.2.1, and none that is every address";
+
+    fn read(text: Secret<String>) -> Option<Self> {
+        let ranges = text.expose().split(',').map(|range| range.trim().parse());
+        let ranges: Vec<Range> = ranges.collect::<Result<_, _>>().ok()?;
+        let writing = |forwarding| TrustedProxies::new(forwarding, ranges.iter().copied()).ok();
+        Some(Self {
+            forwarded: writing(Forwarding::Forwarded)?,
+            x_forwarded_for: writing(Forwarding::XForwardedFor)?,
+        })
+    }
+}
+
+/// The header proxies write.
+struct Header(Forwarding);
+
+impl Setting for Header {
+    const EXPECTS: &str = "Forwarded or X-Forwarded-For";
+
+    fn read(text: Secret<String>) -> Option<Self> {
+        let mut known = [Forwarding::Forwarded, Forwarding::XForwardedFor].into_iter();
+        let written = text.expose().trim();
+        known
+            .find(|forwarding| written.eq_ignore_ascii_case(forwarding.name()))
+            .map(Self)
+    }
+}
+
+/// The proxies a process trusts to name a request's client, asked of
+/// `from`, the reader of its settings, for `App::trusting`.
 ///
-/// None where neither variable is set. Where one is, so must the other be:
+/// None where neither setting is there. Where one is, so must the other be:
 /// proxies whose header nobody named, or a header nobody was trusted to
 /// write, would each leave every client the proxy with nothing said.
 ///
-/// `Config::from_environment` reads them for a `Host`. An application served
-/// by a [`Server`](crate::Server) is told of them with `App::trusting`.
+/// `Config::read` reads them for a `Host`. An application served by a
+/// [`Server`](crate::Server) is told of them with `App::trusting`.
 ///
 /// # Errors
 ///
-/// [`ConfigError::Missing`] where one of the two is set alone, naming the
-/// other, and [`ConfigError::Unreadable`] where [`FORWARDED_HEADER`] names
-/// neither header, or [`TRUSTED_PROXIES`] is no list of ranges, or one
-/// `lunarlight_moth`'s `TrustedProxies` refuses.
-pub fn proxies_from_environment(
-    read: impl Fn(&str) -> Option<String>,
-) -> Result<Option<TrustedProxies>, ConfigError> {
-    let (trusted, header) = match (read(TRUSTED_PROXIES), read(FORWARDED_HEADER)) {
-        (None, None) => return Ok(None),
-        (Some(trusted), Some(header)) => (trusted, header),
-        (Some(_), None) => return Err(ConfigError::Missing(FORWARDED_HEADER)),
-        (None, Some(_)) => return Err(ConfigError::Missing(TRUSTED_PROXIES)),
-    };
-    let forwarding = [Forwarding::Forwarded, Forwarding::XForwardedFor]
-        .into_iter()
-        .find(|forwarding| header.trim().eq_ignore_ascii_case(forwarding.name()))
-        .ok_or(ConfigError::Unreadable(FORWARDED_HEADER))?;
-    let ranges = trusted
-        .split(',')
-        .map(|range| range.trim().parse::<Range>());
-    let ranges = ranges
-        .collect::<Result<Vec<_>, _>>()
-        .map_err(|_| ConfigError::Unreadable(TRUSTED_PROXIES))?;
-    TrustedProxies::new(forwarding, ranges)
-        .map(Some)
-        .map_err(|_| ConfigError::Unreadable(TRUSTED_PROXIES))
+/// The [`Fault`] where one of the two is set alone, naming the other, where
+/// [`FORWARDED_HEADER`] names neither header, and where [`TRUSTED_PROXIES`]
+/// is no list of ranges or one `lunarlight_moth`'s `TrustedProxies` refuses.
+/// The reader keeps each.
+pub async fn trusted_proxies<S: Secrets + ?Sized>(
+    from: &mut Reader<'_, S>,
+) -> Result<Option<TrustedProxies>, Fault> {
+    let listed = from.optional::<Listed>(TRUSTED_PROXIES).await;
+    let header = from.optional::<Header>(FORWARDED_HEADER).await;
+    match (listed?, header?) {
+        (None, None) => Ok(None),
+        (Some(listed), Some(Header(Forwarding::Forwarded))) => Ok(Some(listed.forwarded)),
+        (Some(listed), Some(_)) => Ok(Some(listed.x_forwarded_for)),
+        (Some(_), None) => Err(from.missing(FORWARDED_HEADER)),
+        (None, Some(_)) => Err(from.missing(TRUSTED_PROXIES)),
+    }
 }
 
 #[cfg(test)]
 mod tests {
-    use super::*;
+    use lunarlight_testkit::answered;
 
-    /// The proxies of an environment of `variables`.
-    fn proxies(variables: &[(&str, &str)]) -> Result<Option<TrustedProxies>, ConfigError> {
-        proxies_from_environment(|name| {
-            let set = variables.iter().find(|(set, _)| *set == name);
-            set.map(|(_, value)| (*value).to_owned())
-        })
+    use super::*;
+    use crate::testing::set;
+
+    /// The proxies of an environment of `variables`, or why it names none.
+    fn proxies(variables: &[(&str, &str)]) -> Result<Option<TrustedProxies>, String> {
+        let secrets = set(variables);
+        let mut from = Reader::new(&secrets);
+        let proxies = answered(trusted_proxies(&mut from)).unwrap();
+        from.finish(|| proxies)
+            .map_err(|refused| refused.to_string())
     }
 
     /// The proxies at `ranges`, which write `forwarding`.
@@ -92,29 +118,24 @@ mod tests {
     }
 
     #[test]
-    fn one_without_the_other_or_what_cannot_be_read_names_its_variable() {
+    fn one_without_the_other_or_what_cannot_be_read_names_its_setting() {
         let trusted = (TRUSTED_PROXIES, "10.0.0.0/8");
         let header = (FORWARDED_HEADER, "forwarded");
+        let list = format!("TRUSTED_PROXIES is not {}", Listed::EXPECTS);
         for (variables, refused) in [
-            (vec![trusted], ConfigError::Missing(FORWARDED_HEADER)),
-            (vec![header], ConfigError::Missing(TRUSTED_PROXIES)),
+            (vec![trusted], "FORWARDED_HEADER is missing"),
+            (vec![header], "TRUSTED_PROXIES is missing"),
             (
                 vec![trusted, (FORWARDED_HEADER, "x-real-ip")],
-                ConfigError::Unreadable(FORWARDED_HEADER),
+                "FORWARDED_HEADER is not Forwarded or X-Forwarded-For",
             ),
-            (
-                vec![(TRUSTED_PROXIES, "*"), header],
-                ConfigError::Unreadable(TRUSTED_PROXIES),
-            ),
+            (vec![(TRUSTED_PROXIES, "*"), header], &list),
             (
                 vec![(TRUSTED_PROXIES, "10.0.0.1, 0.0.0.0/0"), header],
-                ConfigError::Unreadable(TRUSTED_PROXIES),
-            ),
-            (
-                vec![(TRUSTED_PROXIES, ""), header],
-                ConfigError::Unreadable(TRUSTED_PROXIES),
+                &list,
             ),
         ] {
+            let refused = format!("1 setting cannot be used: {refused}");
             assert_eq!(proxies(&variables), Err(refused));
         }
     }

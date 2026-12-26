@@ -9,15 +9,15 @@ use std::time::Duration;
 
 use lunarlight_egress::Policy;
 use lunarlight_moth::TrustedProxies;
-use lunarlight_secret::Secret;
+use lunarlight_secret::{Secret, Secrets};
+use lunarlight_settings::{Error, Fault, Reader, Setting};
 use lunarlight_store::address::Address;
-pub use lunarlight_store::address::DATABASE_URL;
+pub use lunarlight_store::address::{DATABASE_URL, Unaddressed};
 use lunarlight_store_postgres::Options;
 
 use crate::connections::{Connections, GRACE};
-use crate::error::{ConfigError, Unaddressed};
-use crate::listen::{LOCAL, listen_from_environment};
-use crate::proxies::proxies_from_environment;
+use crate::listen::{LOCAL, listen_address};
+use crate::proxies::trusted_proxies;
 
 /// How long a SQLite file is waited for while another process writes to
 /// it, unless the configuration says otherwise.
@@ -25,8 +25,8 @@ const BUSY: Duration = Duration::from_secs(5);
 
 /// How a native process is run.
 ///
-/// Made with [`Config::new`] or [`Config::from_environment`], and each
-/// field set after.
+/// Made with [`Config::new`], [`Config::from_secrets`] or, beside an
+/// application's own settings, [`Config::read`], and each field set after.
 #[derive(Debug, Clone)]
 #[non_exhaustive]
 pub struct Config {
@@ -75,30 +75,76 @@ impl Config {
         }
     }
 
-    /// A process configured by its environment, each variable read
-    /// through `read`, which answers a variable's value where it is set:
-    /// `|name| std::env::var(name).ok()`.
+    /// A process configured by its settings, each asked of `from`, the
+    /// reader that asks for the application's own beside them, so that every
+    /// one of either that is missing or wrong is told in one error:
     ///
     /// - [`DATABASE_URL`]: the database's address, as
-    ///   [`Backend::from_address`] reads it, kept as a secret of that name.
-    /// - `LISTEN` or else `PORT`: where it listens, as
-    ///   [`listen_from_environment`] reads them.
+    ///   [`Backend::from_address`] reads it, kept as the secret it is.
+    /// - `LISTEN` or else `PORT`: where it listens, as [`listen_address`]
+    ///   reads them.
     /// - `TRUSTED_PROXIES` and `FORWARDED_HEADER`: the proxies in front of
-    ///   it, as [`proxies_from_environment`] reads them.
+    ///   it, as [`trusted_proxies`] reads them.
+    ///
+    /// ```
+    /// use lunarlight_moth_tokio::Config;
+    /// use lunarlight_secret::{EnvSecrets, Secret, Secrets};
+    /// use lunarlight_settings::{Error, Reader};
+    /// use lunarlight_testkit::answered;
+    ///
+    /// /// What the program is told, its host's settings among them.
+    /// struct Settings {
+    ///     host: Config,
+    ///     key: Secret<String>,
+    /// }
+    ///
+    /// impl Settings {
+    ///     async fn read(secrets: &impl Secrets) -> Result<Self, Error> {
+    ///         let mut from = Reader::new(secrets);
+    ///         let host = Config::read(&mut from).await;
+    ///         let key = from.needed("API_KEY").await;
+    ///         from.finish(|| Ok(Self { host: host?, key: key? }))
+    ///     }
+    /// }
+    ///
+    /// let set = [("DATABASE_URL", "sqlite::memory:"), ("PORT", "eighty")];
+    /// let set = set.map(|(name, value)| (name.to_owned(), value.to_owned()));
+    /// let refused = answered(Settings::read(&EnvSecrets::from_vars(set)))?;
+    /// assert_eq!(
+    ///     refused.err().map(|error| error.to_string()).as_deref(),
+    ///     Some(
+    ///         "2 settings cannot be used: \
+    ///          PORT is not a whole number from 0 to 65535; \
+    ///          API_KEY is missing"
+    ///     )
+    /// );
+    /// # Ok::<(), Box<dyn std::error::Error>>(())
+    /// ```
     ///
     /// # Errors
     ///
-    /// [`ConfigError::Missing`] where `DATABASE_URL` is not set,
-    /// [`ConfigError::Unreadable`] where `LISTEN` is no socket's address or
-    /// `PORT` no port, [`ConfigError::Unaddressed`] as
-    /// [`Backend::from_address`] says, and as [`proxies_from_environment`]
-    /// says.
-    pub fn from_environment(read: impl Fn(&str) -> Option<String>) -> Result<Self, ConfigError> {
-        let address = read(DATABASE_URL).ok_or(ConfigError::Missing(DATABASE_URL))?;
-        let mut config = Self::new(Backend::from_address(Secret::named(DATABASE_URL, address))?);
-        config.listen = listen_from_environment(&read)?;
-        config.proxies = proxies_from_environment(read)?;
+    /// The first [`Fault`] there is; the reader keeps every one.
+    pub async fn read<S: Secrets + ?Sized>(from: &mut Reader<'_, S>) -> Result<Self, Fault> {
+        let backend = from.needed(DATABASE_URL).await;
+        let listen = listen_address(from).await;
+        let proxies = trusted_proxies(from).await;
+        let mut config = Self::new(backend?);
+        config.listen = listen?;
+        config.proxies = proxies?;
         Ok(config)
+    }
+
+    /// The same, where the application has no settings of its own: each read
+    /// from `secrets`, a process's environment among them, as
+    /// `lunarlight_secret`'s `EnvSecrets::from_env` reads it.
+    ///
+    /// # Errors
+    ///
+    /// [`Error`], with every setting that is missing or wrong.
+    pub async fn from_secrets(secrets: &impl Secrets) -> Result<Self, Error> {
+        let mut from = Reader::new(secrets);
+        let config = Self::read(&mut from).await;
+        from.finish(|| config)
     }
 }
 
@@ -140,15 +186,11 @@ impl Backend {
     ///
     /// # Errors
     ///
-    /// [`ConfigError::Unaddressed`] where `address` names none of these, or
-    /// a SQLite file with options after a `?`, which are not read: a file
-    /// opened otherwise than it says would be a surprise found later. The
-    /// error names the secret, and never quotes it.
-    pub fn from_address(address: Secret<String>) -> Result<Self, ConfigError> {
-        let unaddressed = |why| ConfigError::Unaddressed {
-            address: address.redacted(),
-            why,
-        };
+    /// [`Unaddressed`] where `address` names none of these, or a SQLite file
+    /// with options after a `?`, which are not read: a file opened otherwise
+    /// than it says would be a surprise found later. The error never quotes
+    /// the address.
+    pub fn from_address(address: Secret<String>) -> Result<Self, Unaddressed> {
         let opened = match Address::read(&address) {
             Ok(Address::Postgres) => None,
             Ok(Address::Memory) => Some(Self::Memory),
@@ -158,7 +200,7 @@ impl Backend {
             }),
             // An address of a kind this host has no driver for is unknown
             // to it.
-            other => return Err(unaddressed(other.err().unwrap_or(Unaddressed::Unknown))),
+            other => return Err(other.err().unwrap_or(Unaddressed::Unknown)),
         };
         match opened {
             Some(backend) => Ok(backend),
@@ -167,6 +209,15 @@ impl Backend {
                 options: Options::default(),
             }),
         }
+    }
+}
+
+/// A database is a setting, read from its address.
+impl Setting for Backend {
+    const EXPECTS: &str = "a database's address, such as postgres://app@db/app, sqlite:data/app.db or sqlite::memory:, with no options after a SQLite one";
+
+    fn read(text: Secret<String>) -> Option<Self> {
+        Self::from_address(text).ok()
     }
 }
 

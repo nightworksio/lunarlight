@@ -1,23 +1,21 @@
-use std::collections::BTreeMap;
 use std::path::Path;
 
 use lunarlight_http::proxy::Forwarding;
+use lunarlight_testkit::answered;
 
 use super::*;
 use crate::listen::{LISTEN, PORT};
 use crate::proxies::{FORWARDED_HEADER, TRUSTED_PROXIES};
+use crate::testing::set;
 
-/// The configuration of an environment of `variables`.
-fn read(variables: &[(&str, &str)]) -> Result<Config, ConfigError> {
-    let variables: BTreeMap<String, String> = variables
-        .iter()
-        .map(|(name, value)| ((*name).to_owned(), (*value).to_owned()))
-        .collect();
-    Config::from_environment(|name| variables.get(name).cloned())
+/// The configuration of an environment of `variables`, or why it is none.
+fn read(variables: &[(&str, &str)]) -> Result<Config, String> {
+    let read = answered(Config::from_secrets(&set(variables))).unwrap();
+    read.map_err(|refused| refused.to_string())
 }
 
 /// The backend `address` names.
-fn backend(address: &str) -> Result<Backend, ConfigError> {
+fn backend(address: &str) -> Result<Backend, Unaddressed> {
     Backend::from_address(Secret::named(DATABASE_URL, address))
 }
 
@@ -64,26 +62,27 @@ fn an_environment_names_the_proxies_in_front_of_the_process() {
     let proxies = TrustedProxies::new(Forwarding::XForwardedFor, [range]).unwrap();
     assert_eq!(read(&set).unwrap().proxies, Some(proxies));
     let refused = read(&set[..2]).unwrap_err();
-    assert_eq!(refused, ConfigError::Missing(FORWARDED_HEADER));
+    assert_eq!(
+        refused,
+        "1 setting cannot be used: FORWARDED_HEADER is missing"
+    );
 }
 
 #[test]
-fn an_environment_that_cannot_be_read_says_which_variable() {
-    let missing = read(&[(PORT, "3000")]).unwrap_err();
-    assert_eq!(missing, ConfigError::Missing(DATABASE_URL));
-    assert_eq!(missing.kind(), "missing");
-    assert_eq!(missing.to_string(), "DATABASE_URL is not set");
-
-    let port = read(&[(DATABASE_URL, "sqlite::memory:"), (PORT, "eighty")]).unwrap_err();
-    assert_eq!(port, ConfigError::Unreadable(PORT));
-    assert_eq!(port.kind(), "unreadable");
-    assert_eq!(port.to_string(), "PORT cannot be read");
-
-    let listen = read(&[(DATABASE_URL, "sqlite::memory:"), (LISTEN, "localhost")]);
-    assert_eq!(listen.unwrap_err(), ConfigError::Unreadable(LISTEN));
-
-    let unknown = read(&[(DATABASE_URL, "mysql://root:hunter2@db/app")]).unwrap_err();
-    assert_eq!(unknown.kind(), "unaddressed");
+fn every_setting_that_cannot_be_used_is_told_at_once_and_none_by_its_value() {
+    let refused = read(&[(LISTEN, "localhost"), (TRUSTED_PROXIES, "10.0.0.0/8")]);
+    assert_eq!(
+        refused.unwrap_err(),
+        "3 settings cannot be used: DATABASE_URL is missing; \
+         LISTEN is not an address and a port, such as 127.0.0.1:8080; \
+         FORWARDED_HEADER is missing"
+    );
+    let refused = read(&[(DATABASE_URL, "mysql://root:hunter2@db/app")]).unwrap_err();
+    let expects = Backend::EXPECTS;
+    assert_eq!(
+        refused,
+        format!("1 setting cannot be used: DATABASE_URL is not {expects}")
+    );
 }
 
 #[test]
@@ -126,7 +125,7 @@ fn a_sqlite_address_names_its_file() {
 }
 
 #[test]
-fn an_address_of_no_database_this_host_opens_is_refused_by_the_secret_s_name() {
+fn an_address_of_no_database_this_host_opens_is_refused_and_not_quoted() {
     for (address, why) in [
         ("mysql://root:hunter2@db/app", Unaddressed::Unknown),
         ("postgres:db", Unaddressed::Unknown),
@@ -138,19 +137,7 @@ fn an_address_of_no_database_this_host_opens_is_refused_by_the_secret_s_name() {
         ),
     ] {
         let refused = backend(address).unwrap_err();
-        assert_eq!(
-            refused,
-            ConfigError::Unaddressed {
-                address: "[REDACTED:DATABASE_URL]".to_owned(),
-                why,
-            }
-        );
-        assert_eq!(refused.kind(), "unaddressed");
-        assert_eq!(
-            refused.to_string(),
-            format!("[REDACTED:DATABASE_URL] {why}")
-        );
+        assert_eq!(refused, why);
         assert!(!refused.to_string().contains("hunter2"));
-        assert!(!format!("{refused:?}").contains("hunter2"));
     }
 }
