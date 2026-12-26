@@ -1,0 +1,82 @@
+{
+  "component": "merge",
+  "case": "keyed/conflicts-in-the-order-of-the-keys-bytes",
+  "input": {
+    "base": {},
+    "ours": {
+      "b": 1,
+      "B": 1,
+      "a": 1,
+      "é": 1,
+      "\uffff": 1,
+      "😀": 1,
+      "": 1,
+      "aa": 1
+    },
+    "theirs": {
+      "b": 2,
+      "B": 2,
+      "a": 2,
+      "é": 2,
+      "\uffff": 2,
+      "😀": 2,
+      "": 2,
+      "aa": 2
+    }
+  },
+  "expect": {
+    "ok": {
+      "merged": {},
+      "conflicts": [
+        {
+          "key": "",
+          "kind": "both_added",
+          "ours": 1,
+          "theirs": 2
+        },
+        {
+          "key": "B",
+          "kind": "both_added",
+          "ours": 1,
+          "theirs": 2
+        },
+        {
+          "key": "a",
+          "kind": "both_added",
+          "ours": 1,
+          "theirs": 2
+        },
+        {
+          "key": "aa",
+          "kind": "both_added",
+          "ours": 1,
+          "theirs": 2
+        },
+        {
+          "key": "b",
+          "kind": "both_added",
+          "ours": 1,
+          "theirs": 2
+        },
+        {
+          "key": "é",
+          "kind": "both_added",
+          "ours": 1,
+          "theirs": 2
+        },
+        {
+          "key": "\uffff",
+          "kind": "both_added",
+          "ours": 1,
+          "theirs": 2
+        },
+        {
+          "key": "😀",
+          "kind": "both_added",
+          "ours": 1,
+          "theirs": 2
+        }
+      ]
+    }
+  }
+}

@@ -1,0 +1,20 @@
+{
+  "component": "merge",
+  "case": "text/ours-changes-a-line",
+  "input": {
+    "base": "one\ntwo\nthree\nfour\nfive\n",
+    "ours": "one\nTWO\nthree\nfour\nfive\n",
+    "theirs": "one\ntwo\nthree\nfour\nfive\n"
+  },
+  "expect": {
+    "ok": {
+      "clean": true,
+      "hunks": [
+        {
+          "clean": "one\nTWO\nthree\nfour\nfive\n"
+        }
+      ],
+      "written": "one\nTWO\nthree\nfour\nfive\n"
+    }
+  }
+}

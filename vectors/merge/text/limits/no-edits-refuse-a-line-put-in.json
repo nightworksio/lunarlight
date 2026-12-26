@@ -1,0 +1,16 @@
+{
+  "component": "merge",
+  "case": "text/limits/no-edits-refuse-a-line-put-in",
+  "input": {
+    "base": "1\n2\n3\n",
+    "ours": "1\n2\n3\n",
+    "theirs": "1\n2\n3\n4\n",
+    "limits": {
+      "edits": 0
+    }
+  },
+  "expect": {
+    "error": "too_many_edits",
+    "version": "theirs"
+  }
+}

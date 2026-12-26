@@ -1,0 +1,33 @@
+{
+  "component": "merge",
+  "case": "text/conflict/two-conflicts",
+  "input": {
+    "base": "a\nb\nc\nd\ne\n",
+    "ours": "a\nours\nc\nd\nmine\n",
+    "theirs": "a\ntheirs\nc\nd\nyours\n"
+  },
+  "expect": {
+    "ok": {
+      "clean": false,
+      "hunks": [
+        {
+          "clean": "a\n"
+        },
+        {
+          "base": "b\n",
+          "ours": "ours\n",
+          "theirs": "theirs\n"
+        },
+        {
+          "clean": "c\nd\n"
+        },
+        {
+          "base": "e\n",
+          "ours": "mine\n",
+          "theirs": "yours\n"
+        }
+      ],
+      "written": "a\n<<<<<<< ours\nours\n=======\ntheirs\n>>>>>>> theirs\nc\nd\n<<<<<<< ours\nmine\n=======\nyours\n>>>>>>> theirs\n"
+    }
+  }
+}

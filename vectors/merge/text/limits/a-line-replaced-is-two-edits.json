@@ -1,0 +1,23 @@
+{
+  "component": "merge",
+  "case": "text/limits/a-line-replaced-is-two-edits",
+  "input": {
+    "base": "a\n",
+    "ours": "b\n",
+    "theirs": "a\n",
+    "limits": {
+      "edits": 2
+    }
+  },
+  "expect": {
+    "ok": {
+      "clean": true,
+      "hunks": [
+        {
+          "clean": "b\n"
+        }
+      ],
+      "written": "b\n"
+    }
+  }
+}

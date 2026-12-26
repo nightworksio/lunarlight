@@ -1,0 +1,25 @@
+{
+  "component": "merge",
+  "case": "text/line-ends/a-marker-ends-as-the-first-line-of-a-conflict-does",
+  "input": {
+    "base": "a\r\nb\n",
+    "ours": "ours\r\nb\n",
+    "theirs": "theirs\nb\n"
+  },
+  "expect": {
+    "ok": {
+      "clean": false,
+      "hunks": [
+        {
+          "base": "a\r\n",
+          "ours": "ours\r\n",
+          "theirs": "theirs\n"
+        },
+        {
+          "clean": "b\n"
+        }
+      ],
+      "written": "<<<<<<< ours\r\nours\r\n=======\r\ntheirs\n>>>>>>> theirs\r\nb\n"
+    }
+  }
+}

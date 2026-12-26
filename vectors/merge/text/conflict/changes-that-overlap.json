@@ -1,0 +1,28 @@
+{
+  "component": "merge",
+  "case": "text/conflict/changes-that-overlap",
+  "input": {
+    "base": "a\nb\nc\nd\ne\nf\n",
+    "ours": "a\nB\nC\nD\ne\nf\n",
+    "theirs": "a\nb\nc\nX\nY\nf\n"
+  },
+  "expect": {
+    "ok": {
+      "clean": false,
+      "hunks": [
+        {
+          "clean": "a\n"
+        },
+        {
+          "base": "b\nc\nd\ne\n",
+          "ours": "B\nC\nD\ne\n",
+          "theirs": "b\nc\nX\nY\n"
+        },
+        {
+          "clean": "f\n"
+        }
+      ],
+      "written": "a\n<<<<<<< ours\nB\nC\nD\ne\n=======\nb\nc\nX\nY\n>>>>>>> theirs\nf\n"
+    }
+  }
+}

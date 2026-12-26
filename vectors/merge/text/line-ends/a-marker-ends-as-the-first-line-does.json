@@ -1,0 +1,25 @@
+{
+  "component": "merge",
+  "case": "text/line-ends/a-marker-ends-as-the-first-line-does",
+  "input": {
+    "base": "a\nb\r\n",
+    "ours": "a\nours\r\n",
+    "theirs": "a\ntheirs\r\n"
+  },
+  "expect": {
+    "ok": {
+      "clean": false,
+      "hunks": [
+        {
+          "clean": "a\n"
+        },
+        {
+          "base": "b\r\n",
+          "ours": "ours\r\n",
+          "theirs": "theirs\r\n"
+        }
+      ],
+      "written": "a\n<<<<<<< ours\nours\r\n=======\ntheirs\r\n>>>>>>> theirs\n"
+    }
+  }
+}

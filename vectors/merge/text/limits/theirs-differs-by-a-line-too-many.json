@@ -1,0 +1,16 @@
+{
+  "component": "merge",
+  "case": "text/limits/theirs-differs-by-a-line-too-many",
+  "input": {
+    "base": "1\n2\n3\n",
+    "ours": "1\n2\n3\n",
+    "theirs": "1\n2\n3\n4\n5\n6\n",
+    "limits": {
+      "edits": 2
+    }
+  },
+  "expect": {
+    "error": "too_many_edits",
+    "version": "theirs"
+  }
+}

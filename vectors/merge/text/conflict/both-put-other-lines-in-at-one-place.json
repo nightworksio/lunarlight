@@ -1,0 +1,33 @@
+{
+  "component": "merge",
+  "case": "text/conflict/both-put-other-lines-in-at-one-place",
+  "input": {
+    "base": "a\nb\n",
+    "ours": "a\nours\nb\n",
+    "theirs": "a\ntheirs\nb\n",
+    "markers": {
+      "ours": "ours",
+      "theirs": "theirs",
+      "base": "base"
+    }
+  },
+  "expect": {
+    "ok": {
+      "clean": false,
+      "hunks": [
+        {
+          "clean": "a\n"
+        },
+        {
+          "base": "",
+          "ours": "ours\n",
+          "theirs": "theirs\n"
+        },
+        {
+          "clean": "b\n"
+        }
+      ],
+      "written": "a\n<<<<<<< ours\nours\n||||||| base\n=======\ntheirs\n>>>>>>> theirs\nb\n"
+    }
+  }
+}

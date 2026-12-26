@@ -1,0 +1,28 @@
+{
+  "component": "merge",
+  "case": "text/lines-that-repeat/a-change-among-them",
+  "input": {
+    "base": "x\nx\nx\nx\n",
+    "ours": "x\nO\nx\nx\n",
+    "theirs": "x\nx\nT\nx\n"
+  },
+  "expect": {
+    "ok": {
+      "clean": false,
+      "hunks": [
+        {
+          "clean": "x\n"
+        },
+        {
+          "base": "x\nx\n",
+          "ours": "O\nx\n",
+          "theirs": "x\nT\n"
+        },
+        {
+          "clean": "x\n"
+        }
+      ],
+      "written": "x\n<<<<<<< ours\nO\nx\n=======\nx\nT\n>>>>>>> theirs\nx\n"
+    }
+  }
+}

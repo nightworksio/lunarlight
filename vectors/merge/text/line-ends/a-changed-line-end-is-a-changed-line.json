@@ -1,0 +1,20 @@
+{
+  "component": "merge",
+  "case": "text/line-ends/a-changed-line-end-is-a-changed-line",
+  "input": {
+    "base": "a\nb\nc\n",
+    "ours": "a\r\nb\nc\n",
+    "theirs": "a\nb\nC\n"
+  },
+  "expect": {
+    "ok": {
+      "clean": true,
+      "hunks": [
+        {
+          "clean": "a\r\nb\nC\n"
+        }
+      ],
+      "written": "a\r\nb\nC\n"
+    }
+  }
+}

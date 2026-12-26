@@ -1,0 +1,28 @@
+{
+  "component": "merge",
+  "case": "text/conflict/one-change-within-another",
+  "input": {
+    "base": "a\nb\nc\nd\ne\n",
+    "ours": "a\nX\ne\n",
+    "theirs": "a\nb\nC\nd\ne\n"
+  },
+  "expect": {
+    "ok": {
+      "clean": false,
+      "hunks": [
+        {
+          "clean": "a\n"
+        },
+        {
+          "base": "b\nc\nd\n",
+          "ours": "X\n",
+          "theirs": "b\nC\nd\n"
+        },
+        {
+          "clean": "e\n"
+        }
+      ],
+      "written": "a\n<<<<<<< ours\nX\n=======\nb\nC\nd\n>>>>>>> theirs\ne\n"
+    }
+  }
+}

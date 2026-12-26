@@ -1,0 +1,20 @@
+{
+  "component": "merge",
+  "case": "text/no-final-newline/ours-adds-it",
+  "input": {
+    "base": "a\nb",
+    "ours": "a\nb\n",
+    "theirs": "a\nb"
+  },
+  "expect": {
+    "ok": {
+      "clean": true,
+      "hunks": [
+        {
+          "clean": "a\nb\n"
+        }
+      ],
+      "written": "a\nb\n"
+    }
+  }
+}

@@ -1,0 +1,23 @@
+{
+  "component": "merge",
+  "case": "keyed/a-text-is-not-the-number-it-writes",
+  "input": {
+    "base": {
+      "a": "1"
+    },
+    "ours": {
+      "a": 1
+    },
+    "theirs": {
+      "a": "1"
+    }
+  },
+  "expect": {
+    "ok": {
+      "merged": {
+        "a": 1
+      },
+      "conflicts": []
+    }
+  }
+}
