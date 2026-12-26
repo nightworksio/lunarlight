@@ -22,7 +22,7 @@ Each component is behind a feature of its name, as in the bridge:
 - `cassette`: reading a cassette of recorded HTTP exchanges, scrubbing
   it, replaying it, and recording one through the host's own client,
   asked through the question loop;
-- `doctor`: a doctor's report, from what its checks found, and its six
+- `doctor`: a doctor's report, from what its checks found, and its seven
   renderings;
 - `egress`: the address check, where a connection may be made by a
   policy, with the host's resolver asked through the question loop;

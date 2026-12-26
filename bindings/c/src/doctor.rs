@@ -179,6 +179,32 @@ pub unsafe extern "C" fn lunarlight_report_code_quality(
     })
 }
 
+/// The report as the annotations of a check run, JSON of each check that
+/// is one and the id of each that is none, with a finding that points at
+/// no file put at the file the text at `unplaced` names, or listed as
+/// unplaced where its pointer is null.
+///
+/// # Safety
+///
+/// Each pointer is null or valid for what it is, as of every function.
+#[unsafe(no_mangle)]
+pub unsafe extern "C" fn lunarlight_report_annotations(
+    report: Option<&LunarlightReport>,
+    unplaced: *const u8,
+    unplaced_len: usize,
+    out: Option<&mut MaybeUninit<LunarlightBuffer>>,
+    failure: Option<&mut MaybeUninit<LunarlightFailure>>,
+) -> LunarlightStatus {
+    called(failure, || {
+        let out = place(out)?;
+        let report = held(report, "the report")?;
+        // SAFETY: the caller lends `unplaced_len` bytes at `unplaced`, or
+        // none.
+        let unplaced = unsafe { text_or_none(unplaced, unplaced_len) }?;
+        Ok(answered(out, report.0.annotations(unplaced)))
+    })
+}
+
 /// Hands over what `render` makes of `report`.
 fn rendered(
     report: Option<&LunarlightReport>,
