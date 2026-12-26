@@ -5,7 +5,7 @@ use std::future::Future;
 use std::time::{Duration, SystemTime, UNIX_EPOCH};
 
 use js_sys::{Array, Date, Error, Object, Promise, Reflect, Uint8Array};
-use lunarlight_files::{Keys, ObjectFiles, Objects, ObjectsError};
+use lunarlight_files::{Keys, ObjectFiles, Objects, ObjectsError, PartedObjects, Unfinished};
 use lunarlight_secret::withheld::Quoted;
 use send_wrapper::SendWrapper;
 use wasm_bindgen::prelude::*;
@@ -36,6 +36,34 @@ extern "C" {
 
     #[wasm_bindgen(method, catch)]
     async fn delete(this: &Bucket, key: &str) -> Result<JsValue, JsValue>;
+
+    /// Begins an upload in parts to `key`.
+    #[wasm_bindgen(method, catch, js_name = createMultipartUpload)]
+    async fn create_multipart_upload(this: &Bucket, key: &str) -> Result<JsValue, JsValue>;
+
+    /// The upload `id` to `key`, whether or not R2 knows it: nothing is asked
+    /// of R2 for it.
+    #[wasm_bindgen(method, catch, js_name = resumeMultipartUpload)]
+    fn resume_multipart_upload(this: &Bucket, key: &str, id: &str) -> Result<Upload, JsValue>;
+
+    /// An upload in parts.
+    type Upload;
+
+    #[wasm_bindgen(method, getter, js_name = uploadId)]
+    fn upload_id(this: &Upload) -> String;
+
+    #[wasm_bindgen(method, catch, js_name = uploadPart)]
+    async fn upload_part(
+        this: &Upload,
+        number: u16,
+        value: &Uint8Array,
+    ) -> Result<JsValue, JsValue>;
+
+    #[wasm_bindgen(method, catch)]
+    async fn complete(this: &Upload, parts: &Array) -> Result<JsValue, JsValue>;
+
+    #[wasm_bindgen(method, catch)]
+    async fn abort(this: &Upload) -> Result<JsValue, JsValue>;
 
     /// The keys `options` asks for, in the order of their bytes.
     #[wasm_bindgen(method, catch)]
@@ -91,6 +119,7 @@ pub type R2Files = ObjectFiles<R2Objects>;
 
 /// The objects of a Cloudflare R2 bucket, through the binding a Worker has
 /// to it.
+#[derive(Clone)]
 pub struct R2Objects {
     bucket: SendWrapper<Bucket>,
     /// What the caller says the bucket is called.
@@ -340,5 +369,107 @@ impl Objects for R2Objects {
                 )),
             }
         })
+    }
+}
+
+/// How many bytes a part of a file is: more than the 5 MiB R2 takes at least,
+/// and few enough that an isolate of 128 MB holds several uploads at once.
+const PART: usize = 8 << 20;
+
+/// The part `number`, tagged `tag`, as R2 is told of it to join it.
+fn told(number: u16, tag: &str) -> Result<Object, JsValue> {
+    let part = Object::new();
+    let set = |name: &str, value: JsValue| Reflect::set(&part, &JsValue::from_str(name), &value);
+    set("partNumber", JsValue::from(number))?;
+    set("etag", JsValue::from_str(tag))?;
+    Ok(part)
+}
+
+/// The parts tagged `tags`, in the order of their numbers from one, as R2 is
+/// told of them.
+fn listed_parts(tags: &[String]) -> Result<Array, JsValue> {
+    let parts = Array::new();
+    for (number, tag) in (1_u16..).zip(tags) {
+        let part = told(number, tag)?;
+        parts.push(&part);
+    }
+    Ok(parts)
+}
+
+/// R2's upload in parts.
+///
+/// R2 names no upload nobody finished through its binding, so a sweep is
+/// refused as unsupported: it lets go of each itself, seven days after it was
+/// begun unless the bucket's lifecycle rules say otherwise.
+impl PartedObjects for R2Objects {
+    fn part_bytes(&self) -> usize {
+        PART
+    }
+
+    fn begin(&self, key: &str) -> impl Future<Output = Result<String, ObjectsError>> + Send {
+        let (bucket, key) = (self.bucket.clone(), key.to_owned());
+        SendWrapper::new(async move {
+            let upload = bucket.create_multipart_upload(&key).await;
+            let upload: Upload = upload.map_err(|threw| thrown(&threw))?.unchecked_into();
+            Ok(upload.upload_id())
+        })
+    }
+
+    fn put_part(
+        &self,
+        key: &str,
+        upload: &str,
+        number: u16,
+        contents: Vec<u8>,
+    ) -> impl Future<Output = Result<String, ObjectsError>> + Send {
+        let upload = self.bucket.resume_multipart_upload(key, upload);
+        SendWrapper::new(async move {
+            let upload = upload.map_err(|threw| thrown(&threw))?;
+            let value = Uint8Array::from(contents.as_slice());
+            let part = upload.upload_part(number, &value).await;
+            let part = part.map_err(|threw| thrown(&threw))?;
+            let tag = Reflect::get(&part, &JsValue::from_str("etag"));
+            let tag = tag.map_err(|threw| thrown(&threw))?.as_string();
+            tag.ok_or_else(|| ObjectsError::refused("R2 put a part and gave it no tag"))
+        })
+    }
+
+    fn join(
+        &self,
+        key: &str,
+        upload: &str,
+        tags: &[String],
+    ) -> impl Future<Output = Result<(), ObjectsError>> + Send {
+        let upload = self.bucket.resume_multipart_upload(key, upload);
+        let parts = listed_parts(tags);
+        SendWrapper::new(async move {
+            let upload = upload.map_err(|threw| thrown(&threw))?;
+            let parts = parts.map_err(|threw| thrown(&threw))?;
+            let joined = upload.complete(&parts).await;
+            joined.map_err(|threw| thrown(&threw))?;
+            Ok(())
+        })
+    }
+
+    fn let_go(
+        &self,
+        key: &str,
+        upload: &str,
+    ) -> impl Future<Output = Result<(), ObjectsError>> + Send {
+        let upload = self.bucket.resume_multipart_upload(key, upload);
+        SendWrapper::new(async move {
+            let upload = upload.map_err(|threw| thrown(&threw))?;
+            upload.abort().await.map_err(|threw| thrown(&threw))?;
+            Ok(())
+        })
+    }
+
+    fn unfinished(
+        &self,
+        _after: Option<Unfinished>,
+    ) -> impl Future<Output = Result<Vec<Unfinished>, ObjectsError>> + Send {
+        std::future::ready(Err(ObjectsError::unsupported(
+            "R2 names no unfinished upload through its binding, and lets go of each itself",
+        )))
     }
 }

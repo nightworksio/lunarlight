@@ -27,6 +27,12 @@
 //! told its name, and the cursor of a walk is bound to it: a bucket called
 //! otherwise refuses the cursor.
 //!
+//! A file staged is R2's multipart upload, in parts of 8 MiB, one of which is
+//! held at a time: nobody reads it until it lands, whole. The binding names no
+//! upload nobody finished, so a sweep is refused as unsupported: R2 lets go of
+//! each itself, seven days after it was begun unless the bucket's lifecycle
+//! rules say otherwise.
+//!
 //! A binding presigns nothing, so there is no link to one object here. A
 //! Worker signs one with `lunarlight-files-s3`'s `R2Links` and the keys of
 //! an R2 API token, and asks R2 nothing to do it.

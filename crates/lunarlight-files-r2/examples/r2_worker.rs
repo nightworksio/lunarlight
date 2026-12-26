@@ -6,9 +6,11 @@
 
 #[cfg(all(target_family = "wasm", target_os = "unknown"))]
 mod worker {
-    use lunarlight_files::{Cursor, Files, FilesErrorKind, Place, Walk};
+    use lunarlight_files::{
+        Below, Cursor, Files, FilesError, FilesErrorKind, Kept, Place, StagedFiles, Walk,
+    };
     use lunarlight_files_r2::{R2Files, R2Objects};
-    use lunarlight_testkit::conformance::files_conformance;
+    use lunarlight_testkit::conformance::{files_conformance, staged_conformance};
     use lunarlight_testkit::hosted::{kind_alone, said};
     use wasm_bindgen::prelude::*;
 
@@ -16,7 +18,7 @@ mod worker {
     /// of one file and then the page after it: what the suite left. The
     /// cursor of the page is one `other`, a bucket called otherwise, refuses.
     async fn lists(files: &R2Files, other: &R2Files) -> Result<(), String> {
-        let told = |refused: lunarlight_files::FilesError| refused.to_string();
+        let told = |refused: FilesError| refused.to_string();
         let listed = files.list(Place::Root, 1000).await.map_err(told)?;
         if listed.is_none_or(|listed| listed.is_empty()) {
             return Err("the root of the bucket was listed as holding nothing".to_owned());
@@ -43,6 +45,27 @@ mod worker {
         }
     }
 
+    /// Whether a file longer than a part lands whole, and a sweep is refused.
+    async fn in_parts(files: &R2Files) -> Result<(), String> {
+        let told = |failed: FilesError| failed.to_string();
+        let at = Below::new("lunarlight-conformance/in-parts").map_err(|bad| bad.to_string())?;
+        let whole = vec![7_u8; (8 << 20) + 3];
+        let mut staged = files.stage(&at, Kept::PRIVATE).await.map_err(told)?;
+        for piece in whole.chunks(3 << 20) {
+            staged.add_boxed(piece.to_vec()).await.map_err(told)?;
+        }
+        staged.land_boxed().await.map_err(told)?;
+        if files.read(&at, 9 << 20).await.map_err(told)? != Some(whole) {
+            return Err("a file in parts did not land whole".to_owned());
+        }
+        files.remove(&at).await.map_err(told)?;
+        let swept = files.sweep(std::time::UNIX_EPOCH, 1).await;
+        if !swept.is_err_and(|refused| refused.reason() == FilesErrorKind::Unsupported) {
+            return Err("a sweep was answered, and R2 names nothing to sweep".to_owned());
+        }
+        Ok(())
+    }
+
     /// Runs the suite over `bucket` twice, and answers what failed,
     /// whether the bucket lists and walks what it holds, and whether it
     /// shows more of itself than its kind.
@@ -54,10 +77,13 @@ mod worker {
         let files = R2Files::new(objects);
         let first = files_conformance().run(&files).await;
         let again = files_conformance().run(&files).await;
+        let staged = staged_conformance().run(&files).await;
         let lists = lists(&files, &other).await;
         said([
             first.map_err(|failed| failed.to_string()),
             again.map_err(|failed| failed.to_string()),
+            staged.map_err(|failed| failed.to_string()),
+            in_parts(&files).await,
             lists,
             shown,
         ])
