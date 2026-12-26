@@ -5,12 +5,11 @@
 #![cfg(test)]
 
 use std::future::Future;
-use std::pin::pin;
-use std::task::{Context, Poll, Waker};
 
 use lunarlight_files::Below;
 use lunarlight_files_forge::BranchFiles;
 use lunarlight_forge::Forge;
+use lunarlight_testkit::FakeTimer;
 
 use self::stand::{BRANCH, Stand};
 
@@ -26,19 +25,10 @@ mod walked;
 const FORGES: [Forge; 3] = [Forge::GitHub, Forge::GitLab, Forge::Forgejo];
 
 /// What `future` answers. Nothing here waits on anything but its own turn,
-/// so it is polled again at once, and one that never answers fails the
-/// test in place of hanging it.
+/// so it is polled again at once, and one that waits for anything else
+/// fails the test in place of hanging it.
 fn driven<F: Future>(future: F) -> F::Output {
-    let mut future = pin!(future);
-    let mut context = Context::from_waker(Waker::noop());
-    let mut turns = 0_u32;
-    loop {
-        if let Poll::Ready(answered) = future.as_mut().poll(&mut context) {
-            return answered;
-        }
-        turns += 1;
-        assert!(turns < 1_000_000, "the future never answered");
-    }
+    FakeTimer::default().ran(future).unwrap()
 }
 
 fn below(path: &str) -> Below {
