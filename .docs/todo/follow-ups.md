@@ -53,14 +53,13 @@ in [quality.md](quality.md).
       message and `problem`'s to-do list three ways a secret is given; with
       `EnvSecrets::holding` there are four.
 
-- [ ] **One reader of `Authorization`, case-insensitive.** (agent:
+- [x] **One reader of `Authorization`, case-insensitive.** (agent:
       `lunarlight-webhook`, M) Webhook rows with a `Bearer` or `Basic`
-      prefix (`vendors.rs`), `openid`'s bearer token and the ID-token
-      check read the header through `lunarlight-http`'s `Authorization`,
-      which matches the scheme word without regard to case (RFC 9110), and
-      the webhook vectors gain a Basic case written `BASIC`, in every
-      language. The reader is in http, and a Matrix case written `bearer`
-      is a vector.
+      scheme (`vendors.rs`) and `openid`'s bearer token are read through
+      `lunarlight-http`'s `Authorization`, which matches the scheme word
+      without regard to case (RFC 9110). The vectors hold `BASIC` for
+      `pipedrive`, and `bearer` for `matrix_appservice`, Pub/Sub and the Bot
+      Framework, in every language.
 
 - [x] **Guard markdown-rs's crash.** (agent: `lunarlight-extractor`, M) First
       in line: `parse("1. ~~~\n-")` ends the process inside markdown-rs 1.0.0
@@ -92,16 +91,17 @@ in [quality.md](quality.md).
       language; RSA, ECDSA and HMAC sign with the platform, and sealing is
       Rust's. Rust gains SEC1 `EC PRIVATE KEY` PEM and ECDSA signatures
       converted between DER and fixed length. In the tree.
-- [ ] **The ID-token check takes every algorithm crypto names.** (agent:
-      `lunarlight-webhook`, M) RS384/512, PS256/384/512 and ES256/384
-      beside the RS256 and EdDSA of `openid::ALGORITHMS`, and
-      `at_hash`/`c_hash` checked where a token carries them, with vectors
-      in every language and a fuzz target `webhook_id_token`.
-- [ ] **webhook takes the time through the Clock port.** (agent:
-      `lunarlight-webhook`, M) Every check that takes `now: Timestamp`
-      (`verify` and `verify_sent` in `check.rs`, `openid::verify`) takes
-      `&impl Clock`, as `openid::Rules::check` does; the twins and the wasm
-      glue follow, and the crate doc says who reads the clock.
+- [x] **The ID-token check takes every algorithm crypto names.** (agent:
+      `lunarlight-webhook`, M) `openid::ALGORITHMS` holds RS256/384/512,
+      PS256/384/512, ES256/384 and EdDSA, and `at_hash`/`c_hash` are checked
+      where a token carries them, with vectors in every language and a fuzz
+      target `webhook_id_token`. The vectors refuse `none`, HS256 with the
+      public key or a shared key of the set, and a key of another algorithm.
+- [x] **webhook takes the time through the Clock port.** (agent:
+      `lunarlight-webhook`, M) Every check (`verify`, `verify_sent`,
+      `openid::verify`, `openid::Rules::check` and `screen`) takes
+      `&impl Clock`, and each language's package takes a clock of its own.
+      The crate doc says when it is read.
 - [ ] **More shared helpers.** (agent: `lunarlight-extractor`, S) One lenient
       RFC 2822 date reader in http for `http::date` and `feed`; a URL joined
       against a base by `lunarlight-url`'s `Url::join`, which egress
@@ -300,7 +300,8 @@ in [quality.md](quality.md).
       and the ESLint rule that keeps `TextDecoder` in `bytes` reaches the
       tests and tools too.
 - [ ] **Digests leave WebCrypto where `bytes` has them.** (agent:
-      `lunarlight-bindings`, S) TS webhook's SHA-256 in `signature.ts` is
-      `bytes`' SHA-256; activitypub's `Digest` keeps WebCrypto, which it
-      needs for SHA-512. PHP's signing in one package retires with the PHP
-      packages (P4.0).
+      `lunarlight-bindings`, S) TS webhook's SHA-256 in `signature.ts` and
+      the key identifier of crypto's `SelfSigned` are `bytes`' SHA-256.
+      `digestBy`, which takes the hash by its name, keeps WebCrypto for
+      SHA-384 and SHA-512, and activitypub's `Digest` and the hashes of an
+      ID token go through it. In the tree.
