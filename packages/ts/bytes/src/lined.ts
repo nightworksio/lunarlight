@@ -1,6 +1,6 @@
 // What an editor of a file of lines asks of its text: the place of a byte as an editor counts it,
-// the line end a line added to it takes, a line's indentation, and the text with some of it taken
-// out.
+// the bytes a place in a string is at, the line end a line added to it takes, and a line's
+// indentation.
 
 import { firstLineEnd } from './refused.ts';
 import { byteLength, utf8 } from './text.ts';
@@ -90,26 +90,6 @@ export function indentAt(text: string, start: number): string {
         end += 1;
     }
     return text.slice(start, end);
-}
-
-/**
- * `text` with the characters of each of `ranges`, in the order they start, taken out, where one may
- * overlap another.
- * Where the last ends a text with no line end after its last line, the line end before it goes too,
- * so that no empty line is left at the end; that line end is the one before what is left of the
- * text, however many lines taken out come between.
- */
-export function taken(text: string, ranges: readonly (readonly [number, number])[]): string {
-    let left = '';
-    let kept = 0;
-    for (const [start, end] of ranges) {
-        left += text.slice(kept, start);
-        kept = Math.max(kept, end);
-    }
-    if (kept === text.length && !text.endsWith('\n')) {
-        left = left.replace(/\r?\n$/u, '');
-    }
-    return left + text.slice(kept);
 }
 
 /**

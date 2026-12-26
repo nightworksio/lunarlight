@@ -41,7 +41,7 @@ const BUDGETS: Readonly<Record<string, number>> = {
     // for the line end a text is written with. Raised near 100 for the character class a table of
     // Unicode's is made into.
     // Raised near 500 for what the editors of a file of lines share: a byte's line and column, the
-    // line end a file keeps, a line's indentation and a text with some of it taken out.
+    // bytes a string's places are at, the line end a file keeps and a line's indentation.
     bytes: 9_000,
     // A date as the days from 1970 and back, by Howard Hinnant's algorithms, whether a year is a
     // leap year, and the days of a month.
