@@ -65,8 +65,9 @@ const BUDGETS: Readonly<Record<string, number>> = {
     // `bytes`'. Near 6,700 of it is a PHP file that returns an array, edited in place: its own
     // reader of PHP's strings, heredocs, comments, brackets and integer keys in every base, the
     // edits of json's session with each string's quotes and escapes kept, and the layout a person
-    // writes, aligned `=>` and trailing commas among it.
-    config: 16_900,
+    // writes, aligned `=>` and trailing commas among it. Raised for a value at a path of JSON, whose
+    // reader and edits are `json`'s, and of XML, read by `bytes` and written in place here.
+    config: 21_500,
     // The four languages' reserved words, the literal of each and the writer; the characters that
     // show as nothing are `shown`'s, and a name's words and casings `named`'s. Raised for the
     // generator of a client's types from a schema's model: the plan that names every type, and the
