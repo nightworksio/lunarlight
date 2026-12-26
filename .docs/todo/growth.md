@@ -340,5 +340,7 @@ pull request of its own or a stack of them.
       a refusal of its own kind, never an empty cache, and a listing with
       no `artifacts` is refused. An entry kept is `Done`, its id known or
       not. An error names the field at fault, and what is wrong with an
-      address. A signed address takes its caller's name, or `https` alone.
-      The Rust crate, its vectors and the fuzz target carry it.
+      address, and so does the one of the run's ID token. A signed address
+      takes its caller's name, or `https` alone. The Rust crate, its
+      vectors and the fuzz target carry it, and the TypeScript twin what is
+      the ID token's.
