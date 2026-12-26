@@ -87,6 +87,10 @@ final class CryptoJwsTest extends TestCase
         self::assertSame($signed[0]->expose(), $signed[1]->expose());
         self::assertSame('{"alg":"HS256","typ":"JWT"}', $header);
         self::assertNull(Jws::jwtHeader(Algorithm::RsaPkcs1Sha1));
+        self::assertSame(
+            '{"alg":"HS256","typ":"invite+jwt","kid":"k1"}',
+            Jws::jwtHeader(Algorithm::HmacSha256, 'k1', 'invite+jwt'),
+        );
         self::assertInstanceOf(
             CryptoError::class,
             self::thrown(static fn(): Secret => Jws::sign(Algorithm::Ed25519, new SharedKey('k'), $header, '')),

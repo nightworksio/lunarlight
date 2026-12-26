@@ -87,11 +87,19 @@ impl Jws {
         ))
     }
 
-    /// The header of a JWT signed under `algorithm`: `alg`, `typ` as `JWT`,
-    /// and `kid` where one is given, in that order with no space; `null`
-    /// where JWS gives the algorithm no name.
-    pub fn jwt_header(algorithm: Algorithm, kid: Option<&str>) -> Option<String> {
-        jws::jwt_header(algorithm.read(), kid)
+    /// The header of a JWT signed under `algorithm`: `alg`, `typ` as `JWT`
+    /// or as the type of its own that is given, and `kid` where one is
+    /// given, in that order with no space; `null` where JWS gives the
+    /// algorithm no name.
+    pub fn jwt_header(
+        algorithm: Algorithm,
+        kid: Option<&str>,
+        typ: Option<&str>,
+    ) -> Option<String> {
+        match typ {
+            Some(typ) => jws::typed_jwt_header(algorithm.read(), typ, kid),
+            None => jws::jwt_header(algorithm.read(), kid),
+        }
     }
 }
 
