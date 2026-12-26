@@ -24,6 +24,7 @@ fn a_process_listens_on_this_machine_alone_unless_it_is_told() {
     assert_eq!(config.egress, Policy::default());
     assert_eq!(config.grace, Duration::from_secs(20));
     assert_eq!(config.polling, Polling::new());
+    assert_eq!(config.connections, Connections::new());
     assert_eq!(Polling::default(), Polling::new());
     assert_eq!(Polling::new().pause, Duration::from_secs(1));
     assert_eq!(Polling::new().visibility, Duration::from_secs(300));

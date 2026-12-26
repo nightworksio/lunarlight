@@ -13,6 +13,8 @@ use lunarlight_store::address::Address;
 pub use lunarlight_store::address::{DATABASE_URL, Unaddressed};
 use lunarlight_store_postgres::Options;
 
+use crate::connections::Connections;
+
 /// The variable [`Config::from_environment`] reads the whole address to
 /// listen on from, such as `[::]:8080`.
 pub const LISTEN: &str = "LISTEN";
@@ -55,6 +57,8 @@ pub struct Config {
     pub grace: Duration,
     /// How the queues kept in the database are polled.
     pub polling: Polling,
+    /// How the connections of its clients are held.
+    pub connections: Connections,
 }
 
 impl Config {
@@ -69,6 +73,7 @@ impl Config {
             egress: Policy::default(),
             grace: Duration::from_secs(20),
             polling: Polling::new(),
+            connections: Connections::new(),
         }
     }
 

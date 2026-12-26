@@ -23,6 +23,7 @@ use tokio::sync::watch;
 use tokio::task::JoinSet;
 
 use crate::config::Config;
+use crate::connections::Terms;
 use crate::error::HostError;
 use crate::files::TokioFiles;
 use crate::jobs;
@@ -318,7 +319,12 @@ impl Host {
             notes.write(Level::Info, &format!("listening on {address}"));
         }
         let background = Background { tasks, stopping };
-        serve::serve(app, listener, stop, background, config.grace, &notes).await;
+        let terms = Terms {
+            connections: config.connections,
+            grace: config.grace,
+        };
+        // On the heap, as a caller awaits this within a future of its own.
+        Box::pin(serve::serve(app, listener, stop, background, terms, &notes)).await;
         Ok(())
     }
 }

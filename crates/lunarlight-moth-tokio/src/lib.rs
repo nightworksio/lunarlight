@@ -103,7 +103,8 @@
 //!
 //! - [`Config`], how a process runs, read from its environment or made in
 //!   code; [`Backend`], its database; [`Polling`], how its queues are
-//!   polled; [`ConfigError`] and [`Unaddressed`], why a configuration
+//!   polled; [`Connections`], how those of its clients are held;
+//!   [`ConfigError`] and [`Unaddressed`], why a configuration
 //!   cannot be read.
 //! - [`Host`], the process opened, with what it hands an application:
 //!   [`Store`], its database behind the store's `Sql` port, a key-value
@@ -135,6 +136,7 @@
 
 mod body;
 mod config;
+mod connections;
 mod error;
 mod files;
 mod host;
@@ -150,6 +152,7 @@ mod testing;
 mod timer;
 
 pub use config::{Backend, Config, ConfigError, DATABASE_URL, LISTEN, PORT, Polling, Unaddressed};
+pub use connections::Connections;
 pub use error::HostError;
 pub use files::TokioFiles;
 pub use host::{Host, HttpEgress, SocketEgress, TableQueue};

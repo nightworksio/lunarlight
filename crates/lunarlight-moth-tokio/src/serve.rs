@@ -25,13 +25,9 @@ use tokio::sync::watch;
 use tokio::task::JoinSet;
 
 use crate::body::{Carrying, respond};
-use crate::notes::Notes;
+use crate::connections::Terms;
+use crate::notes::{Notes, Seldom};
 use crate::task::{isolated, stopped};
-
-/// How long a listener that failed to accept a connection rests before it
-/// tries again: a process out of file descriptors fails every accept until
-/// a connection closes, and trying again at once would only spin.
-const ACCEPT_PAUSE: Duration = Duration::from_secs(1);
 
 /// How often a process asks its application for the work it does once it
 /// has answered: what is due by then, such as a batch of spans whose oldest
@@ -76,8 +72,8 @@ pub(crate) struct Background {
 /// done, each request with the [`Peer`] that connected beside it, for the
 /// application's rate limits and its handlers, and with a `Host`, as
 /// [`hosted`] says; then accepts no other, asks each connection and
-/// `background` to stop, and gives them `grace` to finish before they are
-/// cut.
+/// `background` to stop, and gives them the grace of `terms` to finish
+/// before they are cut.
 ///
 /// A connection that is asked to stop answers the requests under way and
 /// no other: an idle one closes at once, one in HTTP/1.1 closes after its
@@ -94,14 +90,19 @@ pub(crate) async fn serve<C, K, L>(
     mut listener: L,
     stop: impl Future<Output = ()>,
     mut background: Background,
-    grace: Duration,
+    terms: Terms,
     notes: &Notes,
 ) where
     C: Send + Sync + 'static,
     K: Hold,
     L: Listener,
 {
+    let Terms {
+        connections: held,
+        grace,
+    } = terms;
     let builder = builder();
+    let unaccepted = Seldom::default();
     let mut connections = JoinSet::new();
     let mut after = JoinSet::new();
     after.spawn(afterwards(
@@ -156,11 +157,16 @@ pub(crate) async fn serve<C, K, L>(
                 });
             }
             Raced::Other(Err(error)) => {
-                notes.write(
-                    Level::Warning,
-                    &format!("a connection could not be accepted: {error}"),
-                );
-                let rested = first(stop.as_mut(), tokio::time::sleep(ACCEPT_PAUSE)).await;
+                if let Some(count) = unaccepted.due() {
+                    notes.write(
+                        Level::Warning,
+                        &format!("connections not accepted: {count}, the last by: {error}"),
+                    );
+                }
+                if given_up(&error) {
+                    continue;
+                }
+                let rested = first(stop.as_mut(), tokio::time::sleep(held.rest)).await;
                 if let Raced::One(()) = rested {
                     break;
                 }
@@ -206,6 +212,18 @@ pub(crate) async fn serve<C, K, L>(
             ),
         );
     }
+}
+
+/// Whether `error` is a connection its own client gave up on before it was
+/// accepted, which says nothing of the next one: a listener that rested
+/// after it would be deaf for as long as a client cared to keep it so.
+fn given_up(error: &io::Error) -> bool {
+    matches!(
+        error.kind(),
+        io::ErrorKind::ConnectionAborted
+            | io::ErrorKind::ConnectionReset
+            | io::ErrorKind::Interrupted
+    )
 }
 
 /// Does the work `app` does once it has answered, as each [`AFTERWARDS`]
