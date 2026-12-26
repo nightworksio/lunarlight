@@ -43,6 +43,9 @@ export function answer(input: Fields): unknown {
                 .map(block);
         case 'public':
             return Address.read(text(fields(rest, ['address'])['address'])).public();
+        case 'not-public':
+            fields(rest, []);
+            return Range.notPublic().map((range) => range.toString());
         default:
             throw new TypeError(`no kind of case ${String(kind)}`);
     }

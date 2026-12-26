@@ -240,8 +240,9 @@ const BUDGETS: Readonly<Record<string, number>> = {
     // another, which is 33,000 more; Punycode is `bytes`'.
     idna: 20_000,
     // Addresses and ranges read step for step as the Rust crate reads them, IANA's special-purpose
-    // registries, whole, which are near 900 of it, and whether an address is public.
-    ip: 3_800,
+    // registries, whole, which are near 900 of it, and whether an address is public. Raised for
+    // the ranges whose addresses are not, as a list in order.
+    ip: 4_000,
     // An HTTP date, a Retry-After, a rate limit's fields, an RFC 3339 timestamp with its
     // annotations read a run at a time, the whole of a structured dictionary's reader, a host name,
     // a base with the origin every reader of a URL finds and a URL's host and port read one way, a
