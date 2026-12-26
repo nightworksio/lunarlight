@@ -29,12 +29,22 @@ import { split } from './reference.ts';
  */
 export type Plain = 'refused' | 'loopback' | 'allowed';
 
-/** What is wrong with a text that is no base, by its name in every language. */
-export type BaseFault = 'character' | 'scheme' | 'plain' | 'login' | 'host' | 'query' | 'fragment';
+/**
+ * What is wrong with a text that is no base, by its name in every language.
+ *
+ * `host_not_ascii` is a host written past ASCII, as `bücher.example` is, which is not
+ * percent-encoded: it is written in its ASCII form, here `xn--bcher-kva.example`. The Rust crate
+ * `lunarlight-idna` writes that form, and so does the platform's own `URL`, in its `hostname`. It is
+ * not written so for the caller, so that where a credential goes is what the caller wrote.
+ */
+export type BaseFault =
+    'character' | 'host_not_ascii' | 'scheme' | 'plain' | 'login' | 'host' | 'query' | 'fragment';
 
 /** What each fault says, as a sentence without its full stop. */
 const SAYS: Readonly<Record<BaseFault, string>> = {
     character: 'holds a character a URL writes encoded',
+    host_not_ascii:
+        'has a host past ASCII: write it in its ASCII form (xn--), which lunarlight-idna gives',
     scheme: 'is neither https nor http',
     plain: 'is plain http to a host it may not be sent to',
     login: 'has a login in it',
@@ -119,7 +129,7 @@ export class Base {
 
     static #read(text: string, plain: Plain, query: boolean): Base {
         if (!/^[\x21-\x7e]*$/.test(text)) {
-            throw new BaseError('character');
+            throw new BaseError(hostPastAscii(text) ? 'host_not_ascii' : 'character');
         }
         const parts = split(text);
         if (
@@ -211,6 +221,21 @@ export class Base {
             path[root.length] === '/'
         );
     }
+}
+
+/** What comes before the first `:`, where a character past ASCII is in it. */
+const PAST_ASCII = /^[^:]*[\u0080-\uffff]/;
+
+/**
+ * Whether `url` has a host with a character past ASCII in it: what is after the last `@` of its
+ * authority, as RFC 3986 splits it, and before the first `:` there. A login, a port or a path past
+ * ASCII is none.
+ */
+function hostPastAscii(url: string): boolean {
+    const { authority } = split(url);
+    return (
+        authority !== undefined && PAST_ASCII.test(authority.slice(authority.lastIndexOf('@') + 1))
+    );
 }
 
 /**

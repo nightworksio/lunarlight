@@ -279,8 +279,9 @@ const BUDGETS: Readonly<Record<string, number>> = {
     // a REST API, and a form's fields read within bounds, each value a secret. Raised for a form
     // posted in parts, read within its limits and refused by its kind, its byte and its part.
     // Raised for a request held to the hosts its secrets are bound to, a body sealed from a text
-    // and a URL written from a bound secret; the hosts and the refusal are `secret`'s.
-    http: 26_400,
+    // and a URL written from a bound secret; the hosts and the refusal are `secret`'s. Raised for a
+    // base's host past ASCII told from another character, and what it says to write.
+    http: 26_550,
     // The reader of a calendar's content lines, its events and their times, the writer with its
     // escapes and folds, and what each refusal says; recurrence rules read and walked period by
     // period, the file's own zones, the expansion with its exceptions and overrides, and the
