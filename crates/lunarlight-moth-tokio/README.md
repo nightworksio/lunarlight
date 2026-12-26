@@ -65,7 +65,8 @@ async fn main() -> Result<(), Box<dyn std::error::Error>> {
   anyone tuned it: 512 at a time, a stream or a WebSocket among them. The
   next one waits for a place, and is accepted once one is given back. A
   client has thirty seconds to send a request's head, which is how long a
-  connection stays idle too, and thirty to send its body.
+  connection stays idle too, and thirty to send its body; one that reads
+  nothing of its answer for thirty is let go of.
 - **It holds a connection open** for a route of `App::events` or
   `App::socket`, so it serves an `App<C, Held>` as it serves any other.
   A stream of events is written as its publishers hand it events, on

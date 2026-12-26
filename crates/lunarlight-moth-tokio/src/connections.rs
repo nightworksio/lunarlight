@@ -19,6 +19,9 @@ const HEAD: Duration = Duration::from_secs(30);
 /// How long a client has to send a request's body, unless it is told.
 const BODY: Duration = Duration::from_secs(30);
 
+/// How long a write may make no progress, unless it is told.
+const STALLED: Duration = Duration::from_secs(30);
+
 /// How long a listener that could not accept rests, unless it is told.
 const REST: Duration = Duration::from_millis(100);
 
@@ -70,6 +73,12 @@ pub struct Connections {
     /// default limit of a mebibyte asks for 35 kilobytes a second: one that
     /// raises `Limits::body` raises this with it.
     pub body: Duration,
+    /// How long a write to a client may make no progress before its
+    /// connection is closed: thirty seconds unless it is set. A client that
+    /// stops reading its answer, a stream or a WebSocket would keep its
+    /// place for ever otherwise; one that reads slowly is written to for as
+    /// long as it reads at all.
+    pub stalled: Duration,
     /// How long the listener rests after it could not accept a connection,
     /// before it tries again: a tenth of a second unless it is set. A
     /// process out of file descriptors fails each accept until a connection
@@ -94,6 +103,7 @@ impl Connections {
             most: MOST,
             head: HEAD,
             body: BODY,
+            stalled: STALLED,
             rest: REST,
             kept: KEPT,
             protocols: PROTOCOLS,
@@ -148,6 +158,7 @@ mod tests {
         assert_eq!(connections.most.get(), 512);
         assert_eq!(connections.head, Duration::from_secs(30));
         assert_eq!(connections.body, Duration::from_secs(30));
+        assert_eq!(connections.stalled, Duration::from_secs(30));
         assert_eq!(connections.rest, Duration::from_millis(100));
         assert!(connections.kept);
         assert_eq!(connections.protocols, Protocols::One);

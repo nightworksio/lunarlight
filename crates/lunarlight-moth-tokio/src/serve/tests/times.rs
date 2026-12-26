@@ -103,3 +103,27 @@ async fn a_client_whose_body_is_late_is_told_so_and_let_go_of() {
     assert!(answered.contains(r#""kind":"late""#), "{answered}");
     assert_eq!(waited, Duration::from_secs(30));
 }
+
+/// What a client reads that begins to read its answer once `pause` is over,
+/// over a connection that holds less than the answer's head.
+async fn read_after(pause: Duration, protocols: Protocols) -> String {
+    let (mut client, server) = duplex(64);
+    client.write_all(HELLO).await.unwrap();
+    let listener = Given(VecDeque::from([Ok(server)]));
+    let reading = async {
+        tokio::time::sleep(pause).await;
+        answer(client).await
+    };
+    let terms = terms(protocols, |_| {});
+    asked(hello(), listener, terms, reading).await.0
+}
+
+#[tokio::test(start_paused = true)]
+async fn a_client_that_reads_nothing_of_its_answer_is_let_go_of_after_thirty_seconds() {
+    for protocols in EACH {
+        let answered = read_after(Duration::from_secs(29), protocols).await;
+        assert!(answered.ends_with("\r\n\r\nhello"), "{answered}");
+        let cut = read_after(Duration::from_secs(31), protocols).await;
+        assert_eq!(cut.len(), 64, "what the connection held: {cut}");
+    }
+}
