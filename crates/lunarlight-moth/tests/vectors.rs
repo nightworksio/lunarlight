@@ -50,14 +50,19 @@
 //! - `hosts/…`: the shared suite every host is held to, which the test
 //!   host answers here over a store and a clock in memory, and
 //!   `tests/hosts.mjs` asks each real host over HTTP. `input` is `{
-//!   "exchanges" }`, the requests sent in turn to one application, that of
-//!   `lunarlight_moth::conformance`, each `{ "method", "path", "headers",
-//!   "body" }`: its headers as `[name, value]`, in order, with a `Host` of
-//!   `localhost` where they name none, and its body as text, each of the
-//!   two left out where it is empty. `expect` is `{ "ok": [answer] }`, an
+//!   "exchanges", "needs" }`, the requests sent in turn to one application,
+//!   that of `lunarlight_moth::conformance`, each `{ "method", "path",
+//!   "headers", "body", "reads" }`: its headers as `[name, value]`, in
+//!   order, with a `Host` of `localhost` where they name none, its body as
+//!   text, and the names of the headers read of its answer beside the ones
+//!   always read, each of the three left out where it is empty. `needs` is
+//!   left out but for `unwinding`, a case asked only of a host whose
+//!   process outlives a panic. `expect` is `{ "ok": [answer] }`, an
 //!   answer for each request: `{ "status", "headers" }`, with each of its
 //!   headers named `access-control-…`, `vary`, `allow` or `content-type`,
-//!   by its name, the values of one name joined by `, `; the `kind` of the
+//!   and of those the request `reads`, by its name, the values of one name
+//!   joined by `, `, and the nonce its `content-security-policy` names
+//!   written `drawn` there and in its body; the `kind` of the
 //!   problem document it holds or else its `body` as text; and `"waits":
 //!   true` where it says how many whole seconds to wait in a
 //!   `Retry-After`, which is left out where it says none. The client of
@@ -261,6 +266,8 @@ mod runner {
         headers: Vec<(String, String)>,
         #[serde(default)]
         body: String,
+        #[serde(default)]
+        reads: Vec<String>,
     }
 
     /// The requests of a case of the shared suite.
@@ -268,13 +275,16 @@ mod runner {
     #[serde(deny_unknown_fields)]
     struct Exchanges {
         exchanges: Vec<Exchange>,
+        needs: Option<String>,
     }
 
     /// What the shared suite reads of an answer, as its runner in
     /// `tests/hosts.mjs` reads it of each real host's.
-    fn read(response: &Response<Vec<u8>>) -> Json {
+    fn read(response: &Response<Vec<u8>>, reads: &[String]) -> Json {
         let kept = |name: &str| {
-            name.starts_with("access-control-") || matches!(name, "vary" | "allow" | "content-type")
+            name.starts_with("access-control-")
+                || matches!(name, "vary" | "allow" | "content-type")
+                || reads.iter().any(|read| read == name)
         };
         let mut answer = json!({
             "status": response.status().as_u16(),
@@ -297,7 +307,19 @@ mod runner {
         if let Some(wait) = waits {
             answer["waits"] = json!(wait.parse::<u64>().is_ok_and(|seconds| seconds > 0));
         }
+        let policy = answer["headers"]["content-security-policy"].as_str();
+        if let Some(nonce) = policy.and_then(nonce).map(str::to_owned) {
+            return serde_json::from_str(&answer.to_string().replace(&nonce, "drawn")).unwrap();
+        }
         answer
+    }
+
+    /// The nonce `policy` names, sixteen bytes in base64, where it names
+    /// one.
+    fn nonce(policy: &str) -> Option<&str> {
+        let (_, named) = policy.split_once("'nonce-")?;
+        let (nonce, _) = named.split_once('\'')?;
+        (nonce.len() == 24).then_some(nonce)
     }
 
     fn hosted(input: Json) -> Json {
@@ -307,7 +329,11 @@ mod runner {
             FakeClock::default(),
             vec!["limits".to_owned()],
         );
+        // The test host unwinds, so it is asked every case.
+        let needs = exchanges.needs.as_deref();
+        assert!(needs.is_none_or(|needs| needs == "unwinding"), "{needs:?}");
         let app = conformance::application(limiter).unwrap();
+        let app = app.random(FakeRandom::seeded(1));
         let host = polled(TestHost::start(app)).unwrap().unwrap();
         let answers: Vec<Json> = exchanges
             .exchanges
@@ -327,7 +353,7 @@ mod runner {
                     request = request.header(name, value);
                 }
                 let request = request.body(exchange.body.into_bytes()).unwrap();
-                read(&polled(host.answer(request)).unwrap())
+                read(&polled(host.answer(request)).unwrap(), &exchange.reads)
             })
             .collect();
         json!({ "ok": answers })

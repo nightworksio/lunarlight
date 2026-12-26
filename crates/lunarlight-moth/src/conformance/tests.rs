@@ -36,6 +36,11 @@ fn a_host_that_names_no_client_is_told_apart_and_its_requests_go_unlimited() {
 }
 
 #[test]
+fn what_the_suite_asks_to_panic_answers_where_nothing_is_wrong() {
+    assert_eq!(panicking(true), "calm");
+}
+
+#[test]
 fn a_missing_note_is_refused_in_the_application_s_words_and_no_other_refusal_is() {
     let host = hosted();
     assert_eq!(got(&host, "/noted?note=milk"), (200, "milk".to_owned()));

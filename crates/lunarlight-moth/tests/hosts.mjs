@@ -9,9 +9,10 @@
 // a `Host` of `localhost` where the case names none. What is sent answers `{ status,
 // headers, body }`, its headers as `[name, value]` in the order they came, and its body
 // as text. An answer is read as tests/vectors.rs reads it: its status, each header
-// named `access-control-…`, `vary`, `allow` or `content-type`, the values of one name
-// joined by `, `, the kind of its problem document or else its body, and whether a
-// `Retry-After` says how many whole seconds to wait.
+// named `access-control-…`, `vary`, `allow` or `content-type`, and each its request
+// `reads`, the values of one name joined by `, `, the kind of its problem document or
+// else its body, and whether a `Retry-After` says how many whole seconds to wait. The
+// nonce a page's policy names is written `drawn`, there and in its body.
 import { readdirSync, readFileSync } from "node:fs";
 import { request as asked } from "node:http";
 import { join } from "node:path";
@@ -36,12 +37,15 @@ const written = ({ method, path, headers = [], body = "" }) => {
   return { method, path, headers: named ? headers : [["host", "localhost"], ...headers], body };
 };
 
-// What the suite reads of an answer.
-export const read = ({ status, headers, body }) => {
+// The nonce a policy names: sixteen bytes in base64.
+const NONCE = /'nonce-([A-Za-z0-9+/]{22}==)'/;
+
+// What the suite reads of an answer, and of the headers `reads` names beside.
+export const read = ({ status, headers, body }, reads = []) => {
   const kept = new Map();
   for (const [name, value] of headers) {
     const lower = name.toLowerCase();
-    if (lower.startsWith("access-control-") || ["vary", "allow", "content-type"].includes(lower)) {
+    if (lower.startsWith("access-control-") || ["vary", "allow", "content-type", ...reads].includes(lower)) {
       kept.set(lower, [...(kept.get(lower) ?? []), value]);
     }
   }
@@ -60,7 +64,8 @@ export const read = ({ status, headers, body }) => {
   }
   const waits = headers.filter(([name]) => name.toLowerCase() === "retry-after").map(([, value]) => value);
   if (waits.length > 0) answer.waits = waits.length === 1 && /^[0-9]+$/.test(waits[0]) && Number(waits[0]) > 0;
-  return answer;
+  const nonce = answer.headers["content-security-policy"]?.match(NONCE)?.[1];
+  return nonce === undefined ? answer : JSON.parse(JSON.stringify(answer).replaceAll(nonce, "drawn"));
 };
 
 // A value written with its members in order, so two are compared as JSON is.
@@ -73,14 +78,20 @@ const canonical = (value) =>
 
 // Asks the host each case through `send`, and answers each way an answer was not
 // the one its case expects, by the case and the request: none where it conforms.
-export const conform = async (send) => {
+//
+// A host whose instance ends with a panic does not `unwind`, and is not asked the cases
+// that need it to: its platform answers in its place, and what it says of it is in the
+// host's own documentation.
+export const conform = async (send, { unwinds = true } = {}) => {
   const failures = [];
   for (const { case: name, input, expect } of cases()) {
+    if (input.needs !== undefined && input.needs !== "unwinding") failures.push(`${name}: needs ${input.needs}`);
+    if (input.needs === "unwinding" && !unwinds) continue;
     for (const [place, exchange] of input.exchanges.entries()) {
       const wanted = expect.ok[place];
       let got;
       try {
-        got = read(await send(written(exchange)));
+        got = read(await send(written(exchange)), exchange.reads);
       } catch (error) {
         got = `no answer: ${error}`;
       }

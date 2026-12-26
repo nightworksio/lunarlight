@@ -17,9 +17,18 @@
 //! - `POST /echo`, the body it was sent, of at most [`MOST_BODY`] bytes.
 //! - `GET /peer`, `known` where its host put the client beside the
 //!   request, and `unknown` where it did not.
+//! - `GET /client`, the client's address: loopback's, or the one a
+//!   `Forwarded` names, as it trusts a proxy on this machine to name one.
 //! - `GET /limited`, `counted`, to [`BURST`] requests of one client a
 //!   minute, and `429` past them: the limit holds the client by the
-//!   [`Peer`] its host names, and holds no other route.
+//!   [`Peer`] its host names, or that proxy does, and holds no other route.
+//!   Its answers say what is left.
+//! - `GET /page`, the nonce of its answer, as `text/html`; and `GET
+//!   /framed`, `framed`, which a page of its own origin may frame, and no
+//!   page may frame any other answer.
+//! - `GET /retired`, `retired`, which is deprecated since 2026, goes in
+//!   2100, and is followed by `/hello`.
+//! - `GET /panicking`, which panics, on a host whose process unwinds.
 //! - `GET /staff`, `desk`, and `GET /staff/{name}`, the `name` the path
 //!   names: the routes of a group, behind its guard, which hides them,
 //!   `404`, from a request that carries no `x-staff`. The group's
@@ -43,18 +52,20 @@
 //! send a `PUT` and the header `x-note` besides what every page may, and
 //! read the answer's `x-request-id`.
 
+use std::hint::black_box;
 use std::time::Duration;
 
 use http::header::CONTENT_TYPE;
 use http::request::Parts;
-use http::{HeaderName, Method, Request, StatusCode};
+use http::{HeaderName, HeaderValue, Method, Request, StatusCode};
 use lunarlight_clock::Clock;
-use lunarlight_http::Listening;
+use lunarlight_http::proxy::Forwarding;
+use lunarlight_http::{Listening, Nonce, Retirement, SecurityHeaders};
 use lunarlight_store::{Kv, Limit, Limiter, Rate};
 
 use crate::{
     Answer, Answered, App, Before, Body, Cors, Fails, Group, Limits, Path, Peer, Query, RateLimits,
-    Refusal, Response, RouteError, before_fn,
+    Refusal, Response, RouteError, TrustedProxies, before_fn,
 };
 
 /// The most bytes of a body it reads.
@@ -89,7 +100,15 @@ where
         .methods([Method::PUT])
         .headers([HeaderName::from_static("x-note")])
         .exposed([HeaderName::from_static("x-request-id")]);
+    // Each is a range as it is written, so none is left out.
+    let here = ["127.0.0.0/8", "::1/128"].into_iter();
+    let here = here.filter_map(|range| range.parse().ok());
+    let framed = SecurityHeaders::strict().framed_by_own_pages();
+    let office = Group::new("/staff")
+        .guard(staff)
+        .before(before_fn(on_leave));
     App::new(())
+        .trusting(TrustedProxies::new(Forwarding::Forwarded, here))
         .listening(Listening::here(PORT))
         .cors(cors)
         .rate_limits(limits)
@@ -100,15 +119,26 @@ where
         .get("/items/{id}", item)?
         .post("/echo", echo)?
         .get("/peer", peer)?
+        .get("/client", client)?
+        .get("/page", page)?
+        .get("/panicking", || async { panicking(black_box(false)) })?
         .get("/limited", counted)?
         .get("/noted", noted)?
         .fallback(elsewhere)?
-        .group(
-            Group::new("/staff")
-                .guard(staff)
-                .before(before_fn(on_leave)),
-            |staff| staff.get("", desk)?.get("/{name}", member),
-        )
+        .group(office, |app| app.get("", desk)?.get("/{name}", member))?
+        .group(Group::new("/framed").security_headers(framed), |app| {
+            app.get("", || async { "framed" })
+        })?
+        .group(retiring(), |app| app.get("", || async { "retired" }))
+}
+
+/// The group of the one route that is going. What it says is a retirement
+/// as it is written, so it is always said.
+fn retiring() -> Group {
+    let going = Retirement::read("2026-06-30T00:00:00Z", Some("2100-01-01T00:00:00Z"));
+    let going = going.and_then(|going| going.followed_by("/hello"));
+    let group = Group::new("/retired");
+    going.into_iter().fold(group, Group::retired)
 }
 
 /// The middleware of the group `/staff`: a request that carries `x-leave`
@@ -170,6 +200,26 @@ async fn echo(Body(body): Body) -> Vec<u8> {
 
 async fn peer(peer: Option<Peer>) -> &'static str {
     if peer.is_some() { "known" } else { "unknown" }
+}
+
+async fn client(peer: Option<Peer>) -> String {
+    peer.map(|peer| peer.address().to_string())
+        .unwrap_or_default()
+}
+
+/// A page that holds the nonce of its answer and nothing else.
+async fn page(nonce: Nonce) -> Response {
+    let mut page = Response::new(nonce.as_str().as_bytes().to_vec());
+    let html = HeaderValue::from_static("text/html; charset=utf-8");
+    page.headers_mut().insert(CONTENT_TYPE, html);
+    page
+}
+
+/// Panics unless `holds`, which is what the suite asks of it, saying a
+/// password that neither the answer nor the log may show.
+fn panicking(holds: bool) -> &'static str {
+    assert!(holds, "the suite asks for a panic, password=hunter2");
+    "calm"
 }
 
 async fn counted() -> &'static str {
