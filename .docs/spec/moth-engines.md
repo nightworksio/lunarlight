@@ -1,0 +1,61 @@
+# Lunarlight — specification, Moth's engines
+
+Part of [Moth's specification](moth.md). What a part of an application
+does without a request is a component of the kit, usable with no crate of
+Moth, and a feature crate joins it to an application
+([ADR-0012](../adr/0012-moth-a-framework-above-the-kit.md), decision 8).
+
+## Which crate holds what
+
+| Component | Place | What it holds | The feature crate, and what it adds |
+|---|---|---|---|
+| `pace` | L3, rank 0 | `Failure`, why a piece of work was not done, and the rule that says whether and when it is tried again | none: `queue`, `workflow` and `mailer` answer with it |
+| `queue` | L3, rank 3 | messages, consumers, tries, dead letters, the marks of work done and the queue in a table | `moth-queue`: `AppQueues`, an application's consumers |
+| `sql` | L3, rank 3 | typed statements, rows, pages, cursors, factories and the runner of migrations | `moth-sql`: `AppSql`, migrations run as an application starts |
+| `workflow` | L3, rank 1 | steps, their journal, the port of instances and the engine over a store | `moth-workflow`: `AppWorkflows`, an application's workflows and their job |
+| `mailer` | L3, rank 1 | the mailer, its transports, its errors and the wording of a notice | `moth-mail`: the notices of `moth-auth` sent through it |
+
+Each is an edge: it reads a clock, draws random bytes and reaches a store,
+a database or a server, each through a port it is handed. None is a
+runtime's, and each builds for both wasm32 targets.
+
+A rank is what a crate's dependencies give it (SPEC 2.2), its tests'
+among them. `queue` and `sql` are tested over SQLite in memory,
+`store-sqlite`, which stands at rank 2. `workflow` and `mailer` name
+`pace` alone, or `pace` and `store`, at rank 0.
+
+## What goes where
+
+- **A new component** where a program without Moth would take the part by
+  itself. `queue`, `sql`, `workflow` and `mailer` are each one.
+- **A component there is** where the type is its subject. `Failure` is
+  read from an answer by `pace`'s own `Retry`, so it is `pace`'s, and no
+  engine names another for it.
+- **The feature crate** for what names `App`, `Hold`, a start step, a job
+  of an application, an extractor, an answer or a route.
+
+A feature crate re-exports nothing of its engine: an application names
+`lunarlight-queue` for a `Consumer` and `lunarlight-moth-queue` for
+`app.queue(consumer)`. An engine re-exports what its own caller writes
+beside it, as `queue` does `Failure`.
+
+An engine keeps its `problem` feature off, as every component does. The
+feature crate that joins it has the feature on, and turns on the
+engine's.
+
+## What an engine keeps
+
+What an engine writes is named apart from the crate that joins it, and is
+the same whoever runs it:
+
+- `queue`'s table is `lunarlight_queue`;
+- `sql`'s record of migrations is `moth_migrations`, its own layout under
+  the history `moth-sql`, and a cursor is signed for
+  `lunarlight-moth-sql.cursor.v1`;
+- `workflow`'s keys are below `moth-workflow`.
+
+## Sign-in
+
+`moth-auth` holds its engine and its extractors in one crate. Its parts
+below it are components: `session`, `token`, `oauth`, `webauthn`, `webhook`
+and `crypto`'s `password`.

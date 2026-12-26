@@ -117,8 +117,8 @@ An application is built with `App::new(context)` and its builders:
   `moth-cli`.
 
 The core names no feature crate. A feature crate adds to an application
-through an extension trait of its own, `app.queue(consumer)` of
-`moth-queue` and `app.migrate(migrator, migrations)` of `moth-sql`.
+through a trait of its own, `app.queue(consumer)` of `moth-queue`, and its
+engine is a component of the kit, as [Moth's engines](moth-engines.md) says.
 
 What it adds is a [typed part](moth-wiring.md#what-a-feature-crate-adds)
 of the application, which says what of it is its host's to run. A host
