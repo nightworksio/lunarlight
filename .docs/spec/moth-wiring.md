@@ -109,7 +109,9 @@ found out otherwise by what piled up.
 
 Each of these does the work an application keeps for once it has answered,
 such as a mail or a span to send: a host that could not would say so by
-leaving `Runs::afterwards` out, and refuse the application.
+leaving `Runs::afterwards` out, and refuse the application. A host whose
+platform packs the answers says so with `Runs::packs`, and the application
+packs none.
 
 Workflows kept with `keep_workflows` are left to the host, and those of
 `run_workflows` to a job of the application. On Lambda the consumers an

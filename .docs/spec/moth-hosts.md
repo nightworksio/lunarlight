@@ -58,6 +58,24 @@ architecture table names beside it: a native process and Lambda on the
 machine's own, Workers on `wasm32-unknown-unknown`, Spin on
 `wasm32-wasip2` and Fastly Compute on `wasm32-wasip1`.
 
+## What packs an answer
+
+| Host | An answer is packed by |
+|---|---|
+| A native process | the application |
+| Cloudflare Workers | Cloudflare's edge, by its own rules, so the application packs none |
+| Spin | the application |
+| Fastly Compute | the application: Fastly packs what a service sends only where it asks, with `X-Compress-Hint` |
+| AWS Lambda | the application: neither a function URL nor an HTTP API packs |
+
+The edge of Cloudflare knows nothing of what an answer holds. A page that
+holds a secret beside what a client sent says `Cache-Control: no-transform`
+there, which the edge leaves as it is. An answer its handler packed is sent
+as it is on every host.
+
+A proxy or a cache in front of any host that packs on its own is the
+application's to know, which takes the part `compression` out.
+
 ## The client of a request
 
 | Host | Its client is |

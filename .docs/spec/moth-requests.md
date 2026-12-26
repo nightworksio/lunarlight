@@ -239,6 +239,43 @@ What an answer says is held to whose it is:
 The headers that tell a server's own cache otherwise, `CDN-Cache-Control`
 among them, are taken from the last two.
 
+## An answer that is packed
+
+An answer is packed with `gzip` for a client whose `Accept-Encoding` takes
+it, chosen by `http`'s `coding`. The part `compression` of the pipeline does
+it, on as each is, over what every other part wrote: a host does nothing for
+it, but for one whose platform packs, which says so.
+
+- **What gains by it.** A body of at least 1024 bytes, which
+  `App::compression` changes, of text, JSON, XML, JavaScript or WebAssembly
+  by its `Content-Type`. One with a `Content-Encoding`, a `Content-Range` or
+  a digest of its bytes is left as it is.
+- **What it says.** Each answer that would be packed for another client
+  varies by `Accept-Encoding`. A packed one has a weak `ETag` and offers no
+  ranges, and the `304` that stands for it says the weak tag. A part of a
+  file is always one of its plain bytes.
+- **A `HEAD`** is told what its `GET` is told, its length among it.
+
+What is packed tells by its length whether a page repeats what a client
+sent, and so a secret that stands beside it (BREACH). The core packs only
+what is sure to hold no client's secret:
+
+| An answer | Packed |
+|---|---|
+| to a request with no `Cookie` and no `Authorization`, that no admission let in | yes |
+| whose `Cache-Control` is `public` | yes, whoever asked |
+| whose `Cache-Control` is `private` or `no-store`, or cannot be read | no |
+| that sets a cookie, or has a `Nonce` | no, as it is one of those |
+| any other, to someone known | no |
+| in a `Packed::holding_no_secret` | yes, whoever asked |
+| in a `Packed::never` | no |
+
+A client that is to send its tag back in an `If-Match` is given a strong
+one, which `Packed::never` keeps: a weak tag matches none there.
+
+`Group::idempotent` keeps the plain answer, and one given again is never
+packed. A stream is written as its handler hands it over.
+
 ## A request sent again
 
 `Group::idempotent` carries out a change once for each `Idempotency-Key`,
@@ -390,11 +427,12 @@ The application every host is held to has a group behind a guard with
 middleware of its own, a `Before`, a fallback and a refusal it writes
 itself. The shared suite of `vectors/moth/hosts/` asks each host for
 each: `groups/`, `middleware/`, `fallback/`, `refusals/`, `security/`,
-`proxies/`, `panics/`, `caching/` and `idempotency/`. A host does nothing
-for any of them, as each is the application's own.
+`proxies/`, `panics/`, `caching/`, `packing/` and `idempotency/`. A host
+does nothing for any of them, as each is the application's own.
 
 A case that needs a host whose process outlives a panic says so, and is
-asked of the test host, a native process and Lambda.
+asked of the test host, a native process and Lambda. One that asks for a
+packed answer is asked of every host but Workers.
 
 A body that was not read is no exchange a file can write, so each host
 that reads one in parts holds it by a test of its own.

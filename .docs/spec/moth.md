@@ -235,6 +235,10 @@ on for each part below):
   limit otherwise, so that a host and the application read the
   announcement alike. A `Json` body is held to `json`'s bounds as well,
   which the application sets beside it.
+- **Compression.** An answer that gains by it is packed with `gzip` for a
+  client that takes it, but for one that may hold a secret beside what a
+  client sent, as [Moth's
+  requests](moth-requests.md#an-answer-that-is-packed) say.
 - **Auth.** Bearer tokens checked by `token`; sign-in by a password
   hashed by `crypto`, by a link whose token `token` signs, by OAuth and
   OpenID Connect through `oauth` and `webhook`'s ID tokens, and by

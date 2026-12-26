@@ -141,6 +141,35 @@ An answer to someone who signed in is `private, no-store` unless you say
 how it is kept, and one that sets a cookie is never kept by a cache that
 several clients share.
 
+### An answer that is packed
+
+A long answer of text or JSON is packed with gzip for a client that takes
+it. You do nothing for it, and nothing that could hold a secret is packed:
+its length would tell a stranger whether a guess is right.
+
+So an answer to a request with a cookie, a token or a session is sent as it
+is. Say otherwise where you know what it holds:
+
+<!-- from: crates/lunarlight-moth/src/packed.rs -->
+
+```rust
+/// The same table for everyone, asked for with a session's cookie.
+async fn rates() -> Packed<String> {
+    Packed::holding_no_secret("1 EUR is 1.08 USD\n".repeat(100))
+}
+```
+
+- An answer kept as `public` is packed whoever asks, as you said that a
+  cache may give it to anyone.
+- `Packed::never` leaves one plain: one that holds a secret though nobody
+  signed in, or whose tag a client sends back in an `If-Match`.
+- `App::compression` changes the least length, 1024 bytes, and
+  `App::without(Stage::Compression)` packs nothing.
+
+On Workers the edge packs instead, by its own rules.
+[The specification](../spec/moth-requests.md#an-answer-that-is-packed) lists
+what is packed and what is not.
+
 ### One range of it
 
 The same `FileAsked` answers a `GET` for one range:

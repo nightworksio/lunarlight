@@ -271,6 +271,7 @@ it out:
 | `Stage::Logs` | each request, answer and refusal is a line, through a redactor first |
 | `Stage::BodyLimit` | a body over `Limits::most_body` is refused `413` before it is routed |
 | `Stage::SecurityHeaders` | each answer carries the [security headers](#security-headers) of its group or its application |
+| `Stage::Compression` | an answer is [packed with gzip](redirects-and-files.md#an-answer-that-is-packed) where that tells nothing |
 
 A line a handler writes passes the redactor too, as the logging example
 in the crate doc shows. A sink takes each line, and a stage may be left
@@ -623,7 +624,8 @@ assert!(!format!("{:?}", entries[0]).contains("user:7"));
 
 Each part is a feature of `lunarlight-moth`, on by default, for an
 application that takes none of it to leave out: `webhook`, `health`,
-`schedule`, `limit`, `caching`, `idempotency`, `audit`, `sse` and `socket`.
+`schedule`, `limit`, `caching`, `compression`, `idempotency`, `audit`, `sse`
+and `socket`.
 
 The specification is [moth.md](../spec/moth.md#an-application), and
 [moth-requests.md](../spec/moth-requests.md) for groups and middleware.
