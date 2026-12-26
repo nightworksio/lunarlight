@@ -20,7 +20,7 @@ use lunarlight_dom::{
     Listener, Timer, ask_before_closing, closed, direction, dress, height, listen, open, platform,
     press, pressed, say, scroll, settle, stay, view,
 };
-use lunarlight_parts::{Attribute, Dialog, Direction, Key, Name, Notices, Plan, View};
+use lunarlight_parts::{Attribute, Dialog, Direction, Key, List, Name, Notices, Plan, Role, View};
 use lunarlight_shortcuts::{Answer, Modifier, Platform, Press};
 use wasm_bindgen::{JsCast as _, JsValue};
 use wasm_bindgen_test::wasm_bindgen_test;
@@ -299,6 +299,37 @@ fn the_focus_goes_to_the_first_place_that_takes_it() {
     assert_eq!(done(&window), "focus disabled\nfocus toolbar");
     let nowhere = Plan::new("gone");
     assert_eq!(settle(&page, &nowhere), None);
+}
+
+#[wasm_bindgen_test]
+fn a_list_has_one_stop_and_a_neighbour_takes_the_focus_of_a_row_that_is_gone() {
+    let window = window("l-a l-b l-c main", "ltr");
+    let page = document(&window);
+    let rows = |text: &str| text.chars().map(String::from).collect::<Vec<_>>();
+    let mut list = List::new("l", Role::Listbox, rows("abc"), 10).unwrap();
+    let stops = |list: &List| {
+        let mut stops = Vec::new();
+        for key in list.keys() {
+            let row = found(&window, &format!("l-{key}"));
+            dress(&row, &list.row(key).unwrap()).unwrap();
+            if of(&of(&row, "attributes"), "tabindex")
+                .as_string()
+                .as_deref()
+                == Some("0")
+            {
+                stops.push(key.clone());
+            }
+        }
+        stops.join(" ")
+    };
+    assert_eq!(stops(&list), "a");
+    list.go("b");
+    assert_eq!(stops(&list), "b");
+    let moved = list.change(rows("ac"), 0).unwrap().moved.unwrap();
+    assert_eq!(stops(&list), "c");
+    let plan = Plan::new("main").or(&moved.id);
+    assert_eq!(settle(&page, &plan), Some("l-c"));
+    assert_eq!(done(&window), "focus l-c");
 }
 
 #[wasm_bindgen_test]

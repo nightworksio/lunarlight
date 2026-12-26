@@ -1,9 +1,10 @@
 # Trying a page by hand
 
 The parts of a page and the shortcuts are held by vectors and by tests in
-Node. Those cannot tell what Tab reaches in a browser, whether the focus is
-seen, or what a screen reader says. A person can, with the page in
-[`crates/lunarlight-dom/examples/`](../../crates/lunarlight-dom/examples).
+Node. What a page looks and sounds like, only a person can tell, with the
+page in [`crates/lunarlight-dom/examples/`](../../crates/lunarlight-dom/examples).
+What a browser could check by itself is listed in
+[P10.91](../todo/moth-next.md).
 
 ## Building it
 
@@ -27,26 +28,25 @@ with each pair:
 - NVDA with Firefox and with Chrome, on Windows.
 - TalkBack with Chrome, on an Android phone.
 
-And once with a keyboard alone, with no screen reader and no mouse.
+And once with the keyboard alone and no screen reader, to see where the
+focus is.
 
-## What to look for
+## What to hear and to see
 
 | Part | Do | It is right when |
 |---|---|---|
-| Shortcuts | press `j`, `g` then `t`, and Control or Command with `s` | each does what the table says, and the table is read as words, not signs |
-| Shortcuts | type a `j` in a field, and write with a Japanese or Chinese input method | the text is written and nothing else happens |
-| Shortcuts | press Escape, then `j` | single letters are off, and it is said |
-| The list | press Tab until the list, then Tab again | it is one stop, and the next Tab leaves it |
-| The list | walk by the arrows, Page Down and End | the row is seen, and its place is said "of 5000" |
-| The list | scroll the active row far away by the wheel, then press an arrow | the list comes back to the row after it |
-| The list | delete the last row, and one in the middle | the neighbour has the focus, and the deletion is said once |
-| The dialog | open it, press Tab around, press Escape | its question is said, Cancel has the focus first, and the button that opened it has it after |
-| The dialog | press `j` while it is open | nothing moves behind it |
-| Tabs | walk by the arrows, turn the page's direction, walk again | the arrow goes to the tab it points at |
+| Every part | press Tab through the page | the focus is always seen, and moves in the order the page is read |
+| Shortcuts | read the table | the keys are said as words, not signs |
+| Shortcuts | write in the text with a Japanese or Chinese input method | the text is written as anywhere else, and nothing else happens |
+| Shortcuts | press Escape outside a field | it is said that single letters are off |
+| The list | walk by the arrows, Page Down and End | the row is seen whole, and its place is said "of 5000" |
+| The list | delete one in the middle | the neighbour is said, and the deletion once |
+| The dialog | open it, then press Escape | its question and its warning are said, then the button that has the focus |
+| Tabs | walk by the arrows | each tab is said with its place and that it is selected |
 | Tabs | open the second | its text is read by an Arabic voice, where one is installed |
 | The name | type quickly, then wait | "Checking" is said once, then what came of it, and nothing at each key |
-| The name | type a name with an `x`, then go back to the field | the error is read with the label, and before the help |
-| The text | change it, then use the link, then close the tab | the page asks for the link, and the browser for the tab |
+| The name | type a name with an `x`, then go back to the field | the error is said with the label, and before the help |
+| The text | change it, then close the tab | the browser asks, in words of its own |
 
 A phone may close the tab without a question: browsers do not promise one
 there.
