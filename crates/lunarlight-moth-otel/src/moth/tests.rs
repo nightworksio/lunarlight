@@ -66,7 +66,6 @@ fn a_request_is_a_server_span_of_its_route_carrying_on_its_trace() {
     let (tracer, _) = tracer();
     let collector = Arc::new(ScriptedHttp::default());
     let app = app(&tracer, &collector);
-    assert!(app.extension::<Tracer>().is_some());
     let response = answered(app.answer(request("GET", "/notes/7", Some(PARENT)))).unwrap();
     assert_eq!(response.body(), b"4bf92f3577b34da6a3ce929d0e0e4736");
     let export = tracer.take().unwrap();

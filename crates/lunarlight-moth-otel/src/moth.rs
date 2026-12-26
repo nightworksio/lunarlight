@@ -37,7 +37,6 @@ pub trait Traced {
     /// has run, and what the tracer holds sent through `http` once it has
     /// answered, where its host can do work that answers no one: what is
     /// due where the host goes on, and all of it where the host may stop.
-    /// The tracer is kept beside it too, for its host to find by its type.
     ///
     /// `http` is the client the application's own requests go through, its
     /// host's, so a collector is reached as the egress policy allows.
@@ -49,7 +48,6 @@ impl<C: Send + Sync + 'static, K: Hold> Traced for App<C, K> {
     fn traced<H: Http + Send + 'static>(self, tracer: &Tracer, http: H) -> Self {
         self.watch(Watched(tracer.clone()))
             .after(Sending::new(tracer.clone(), http))
-            .extend(tracer.clone())
     }
 }
 
