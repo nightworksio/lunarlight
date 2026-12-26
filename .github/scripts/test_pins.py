@@ -431,6 +431,7 @@ class DataFiles(unittest.TestCase):
             ("crates/lunarlight-unicode/data/small-letters.txt", "unicode"),
             ("crates/lunarlight-unicode/data/uts46.txt", "unicode"),
             ("crates/lunarlight-unicode/data/white-space.txt", "unicode"),
+            ("crates/lunarlight-unicode/data/width.txt", "unicode"),
             ("crates/lunarlight-unicode/data/word.txt", "unicode"),
         ])
 
@@ -558,7 +559,7 @@ class ReadAt(unittest.TestCase):
         unicode = pins.read_at(pins.ROOT, found)
         self.assertEqual(sorted(unicode), ["crates/lunarlight-unicode/data/regenerate.py"])
         read = [item for item in found if item.source == "unicode"]
-        self.assertEqual(len(read), 11)
+        self.assertEqual(len(read), 12)
         self.assertEqual(pins.stale(read, {}, [], unicode), [])
 
 

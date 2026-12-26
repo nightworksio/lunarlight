@@ -1,0 +1,10 @@
+{
+  "component": "unicode",
+  "case": "columns/emoji",
+  "input": {
+    "text": "\u2764\u2764\ufe0f1\ufe0f\u20e3\ud83d\ude00\ud83c\uddf3\ud83c\uddf1"
+  },
+  "expect": {
+    "ok": 9
+  }
+}
