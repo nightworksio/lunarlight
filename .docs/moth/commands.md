@@ -76,9 +76,18 @@ Ok(ExitCode::from(outcome.code()))
 | `routes` | each route, its method and its template, and the fallback last |
 | `jobs` | each scheduled job and when it is next due |
 | `job NAME [--at INSTANT]` | runs one job once, for the instant given or now |
+| `letters list [--queue QUEUE] [--text]` | the messages set aside, each with why, and what it says where `--text` asks |
+| `letters again QUEUE ID` or `--all` | tries one, or all of a queue, again from the first try |
+| `letters forget QUEUE ID --yes` | lets one go for good |
 | `migrate run` | runs the migrations that have not run |
 | `migrate status` | where each migration stands |
 | `migrate repair VERSION --done` or `--undone` | marks one by hand, after a failure was looked at |
+
+The `letters` commands read the tables your application names with
+`app.keep_letters`: those of `SqlQueue` and of an [outbox](queues.md). Where
+it keeps both, `--in queue` or `--in outbox` says which. Workers Queues and
+SQS keep their dead letters in a queue of their own, which their own tools
+read and move back.
 
 Each `migrate` command takes `--history` to name one list, and runs
 without starting the application. These names are the program's

@@ -10,7 +10,7 @@ use lunarlight_port::Boxed;
 use lunarlight_redact::Redactor;
 use lunarlight_sql::Repair;
 
-use crate::cli::{Fault, told, unoffered};
+use crate::cli::{Fault, flag, told, unoffered};
 use crate::outcome::Outcome;
 
 /// The `migrate` command and its own, where the application keeps a list
@@ -166,16 +166,6 @@ pub(crate) fn chosen(
 /// lines of its failure, each at its level, none where it did what it was
 /// asked.
 type Said = (Vec<String>, Vec<(Level, String)>);
-
-/// Whether the flag `id` of `matches` was given.
-fn flag(matches: &ArgMatches, id: &str) -> bool {
-    matches
-        .try_get_one::<bool>(id)
-        .ok()
-        .flatten()
-        .copied()
-        .unwrap_or_default()
-}
 
 /// Runs each of `lists` in turn, and stops at the first that fails: what
 /// ran of each, and why the run failed where one did, after the migrations

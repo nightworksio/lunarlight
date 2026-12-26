@@ -13,6 +13,8 @@ use clap::{Arg, ArgMatches, Command};
 use jiff::Timestamp;
 use lunarlight_clock::Clock;
 use lunarlight_moth::{App, Hold, Level, Runs, Unheld, host_line};
+#[cfg(feature = "queue")]
+use lunarlight_moth_queue::AppQueues as _;
 #[cfg(feature = "sql")]
 use lunarlight_moth_sql::AppSql as _;
 use lunarlight_port::Boxed;
@@ -60,6 +62,10 @@ struct Own<C> {
 /// - `job NAME [--at INSTANT]`: the application started, and the job run
 ///   once, for the instant given in RFC 3339 or for the clock's now, as a
 ///   host runs it when its schedule fires.
+/// - `letters list|again|forget`, where the application says where its
+///   messages set aside are kept, with `moth-queue`'s
+///   `AppQueues::keep_letters`: read, sent again and let go of there,
+///   without starting the application.
 /// - `migrate run|status|repair`, where the application keeps lists of
 ///   migrations, each given with its runner to `moth-sql`'s
 ///   `AppSql::migrate`: run, read and repaired through that runner, after
@@ -74,8 +80,8 @@ struct Own<C> {
 /// runs on the application started, its start steps run first, as a host
 /// runs each request and job: what it reads was laid out by them. One that
 /// reads what the application declares, its routes and its jobs, starts
-/// nothing, and neither does `migrate`, which runs the migrations the
-/// start would.
+/// nothing, and neither does `letters`, which asks the database alone, nor
+/// `migrate`, which runs the migrations the start would.
 ///
 /// It drives an application that holds a connection open, an
 /// `App<C, Held>`, as it drives any other; its `serve` is then a host's
@@ -299,6 +305,10 @@ impl<C: Send + Sync + 'static, K: Hold> Cli<C, K> {
                         ),
                 );
         }
+        #[cfg(feature = "queue")]
+        if let Some(letters) = crate::letters::command(self.app.letters()) {
+            command = command.subcommand(letters);
+        }
         #[cfg(feature = "sql")]
         if let Some(migrate) = crate::sql::command(self.app.migrating()) {
             command = command.subcommand(migrate);
@@ -330,6 +340,8 @@ impl<C: Send + Sync + 'static, K: Hold> Cli<C, K> {
             "routes" => Box::pin(ready(routes(&app))),
             "jobs" => Box::pin(ready(jobs(&app, &*clock))),
             "job" => job(app, &matches, &*clock, redactor),
+            #[cfg(feature = "queue")]
+            "letters" => crate::letters::chosen(app.letters(), matches, redactor),
             #[cfg(feature = "sql")]
             "migrate" => crate::sql::chosen(app.migrating(), matches, redactor),
             _ => match own.into_iter().find(|own| own.command.get_name() == name) {
@@ -361,6 +373,17 @@ pub(crate) fn unoffered(name: &str) -> Boxed<'static, Outcome> {
     Box::pin(ready(Outcome::refused(format_args!(
         "the program has no command `{name}`"
     ))))
+}
+
+/// Whether the flag `id` of `matches` was given.
+#[cfg(any(feature = "queue", feature = "sql"))]
+pub(crate) fn flag(matches: &ArgMatches, id: &str) -> bool {
+    matches
+        .try_get_one::<bool>(id)
+        .ok()
+        .flatten()
+        .copied()
+        .unwrap_or_default()
 }
 
 /// The words of `error` and of each error beneath it, in turn.

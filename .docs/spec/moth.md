@@ -471,19 +471,21 @@ reaches no runtime, and builds for both wasm32 targets.
   command; `routes`, each route's method and template, and last the
   fallback; `jobs`, each job and the next instant it is due at, and
   `job NAME`, one job run once for the instant `--at` gives in RFC 3339
-  or for the clock's now, where the application has jobs; `migrate run`,
+  or for the clock's now, where the application has jobs; `letters list`,
+  `letters again` and `letters forget`, where the application says where
+  its messages set aside are; `migrate run`,
   `migrate status` and `migrate repair VERSION --undone` or `--done`,
   each with `--history` to name one list, where the application keeps
   lists; and each of the application's own, a `clap` command and a
   function of the context and what `clap` read. The names `serve`,
-  `routes`, `jobs`, `job`, `migrate` and `help` are the program's
+  `routes`, `jobs`, `job`, `letters`, `migrate` and `help` are the program's
   whether it offers them or not: a command of the application's named or
   aliased as one is refused as `reserved`, and one named as another of
   its own as `repeated`.
 - **What starts.** A job and a command of the application's run on the
   application started, its start steps run first, as a host runs a
-  request and a job. `routes` and `jobs` start nothing, and neither does
-  `migrate`, which runs the migrations a start would, through the
+  request and a job. `routes` and `jobs` start nothing, and neither do
+  `letters`, which ask the database alone, and `migrate`, which runs the migrations a start would, through the
   runner `app.migrate` runs them through, over the same database, after
   the steps the application gives before them: the store the leases are
   kept in, laid out.
@@ -495,6 +497,15 @@ reaches no runtime, and builds for both wasm32 targets.
   history, its version, its state, its name and when it ran, and runs
   none. `migrate repair` repairs one begun as undone or as done, and
   fails where the record holds none begun.
+- **Letters.** `app.keep_letters` of `moth-queue` names the tables that keep
+  an application's messages set aside, `SqlQueue`'s and an `Outbox`'s, each
+  with its queues. `letters list` says each message's queue, its id, the
+  kind of aside, its tries and its reason, at most twenty of a queue unless
+  told, and what it says only with `--text`. `letters again` has one, or all
+  of a queue, tried again. `letters forget` lets one go, and changes nothing
+  without `--yes`. Every line passes through the redactor, a control
+  character written as a space. Dead letters of Workers Queues and SQS are a
+  queue of the platform's, which its own tools read and move back.
 - **What it says.** A command that did what it was asked ends with `0`,
   and says its answer on the standard output, the application's own as
   it wrote it. One that failed ends with `1`, and says why on the

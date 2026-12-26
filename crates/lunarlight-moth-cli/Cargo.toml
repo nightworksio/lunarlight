@@ -10,12 +10,22 @@ authors.workspace = true
 publish.workspace = true
 
 [features]
-default = ["problem", "sql"]
+default = ["problem", "queue", "sql"]
 # A command that cannot be added explains itself as a
 # `lunarlight_problem::Problem`. On by default, as Moth's core is, since an
 # application answers each error as a problem; the crate of problems stays
 # an optional dependency, for an application that answers otherwise.
-problem = ["dep:lunarlight-problem", "lunarlight-moth/problem", "lunarlight-moth-sql?/problem"]
+problem = [
+  "dep:lunarlight-problem",
+  "lunarlight-moth/problem",
+  "lunarlight-moth-queue?/problem",
+  "lunarlight-moth-sql?/problem",
+]
+# The `letters` commands: the messages an application keeps set aside
+# through `lunarlight-moth-queue` read, sent again and let go of. On by
+# default, as every part of an application is; an application with no queue
+# leaves out the crate of queues.
+queue = ["dep:lunarlight-moth-queue", "dep:lunarlight-queue"]
 # The `migrate` commands: the migrations an application keeps through
 # `lunarlight-moth-sql` run, read and repaired. On by default, as every
 # part of an application is; an application that keeps no SQL database
@@ -35,12 +45,16 @@ lunarlight-files.workspace = true
 lunarlight-clock.workspace = true
 # The application driven, its routes, its jobs and its start.
 lunarlight-moth = { workspace = true, features = ["schedule"] }
+# The messages the application keeps set aside, and the tables they are in.
+lunarlight-moth-queue = { workspace = true, optional = true }
 # The migrations the application keeps, each list with the runner it
 # starts with.
 lunarlight-moth-sql = { workspace = true, optional = true }
 # The future a command's work is boxed as.
 lunarlight-port.workspace = true
 lunarlight-problem = { workspace = true, optional = true }
+# A message set aside, its queue and its id, as the command line names them.
+lunarlight-queue = { workspace = true, optional = true }
 # What every line of a failure passes through before it is said.
 lunarlight-redact.workspace = true
 # How a migration left begun is repaired.
@@ -49,6 +63,10 @@ lunarlight-sql = { workspace = true, optional = true }
 [dev-dependencies]
 # The directory the example program writes a project into.
 lunarlight-files-std.workspace = true
+# The messages the tests' queues set aside, written as JSON.
+lunarlight-json.workspace = true
+lunarlight-moth-queue.workspace = true
+lunarlight-queue.workspace = true
 # The tests' jobs' schedules, read in UTC.
 lunarlight-schedule.workspace = true
 # A secret an application's own redactor knows, in the tests of what a
@@ -62,9 +80,9 @@ lunarlight-store.workspace = true
 # SQLite in memory, the database the migrations are proved on, which runs
 # each transaction on one of tokio's blocking threads.
 lunarlight-store-sqlite.workspace = true
-# A clock that reads what a test set, and its timer; and the files a
-# project is written into.
-lunarlight-testkit = { workspace = true, features = ["clock", "files"] }
+# A clock that reads what a test set, and its timer; the files a project is
+# written into; and a queue that refuses what it is sent.
+lunarlight-testkit = { workspace = true, features = ["clock", "files", "queue"] }
 tokio = { workspace = true, features = ["macros", "rt"] }
 
 [lints]

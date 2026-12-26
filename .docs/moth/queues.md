@@ -186,6 +186,19 @@ has none.
 With [`lunarlight-sql`](sql.md), the statement is a `Bound` among those of
 `Database::together`, by `.into()`.
 
+## What was set aside
+
+A message set aside waits for you with its reason. Say where they are, and
+`moth-cli`'s [`letters` commands](commands.md) list them, try them again and
+let one go:
+
+<!-- from: crates/lunarlight-moth-queue/src/app.rs -->
+
+```rust
+let letters = Letters::new().queue(Arc::new(table), [mail]);
+let app = App::new(()).keep_letters(letters);
+```
+
 ## At least once
 
 A message may arrive twice: a host whose consumer stopped half way

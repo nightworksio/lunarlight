@@ -96,6 +96,13 @@
 //! - `jobs` and `job NAME [--at INSTANT]`: each scheduled job with the next
 //!   instant it is due at; and the application started and one job run
 //!   once, for the instant given in RFC 3339 or for the clock's now.
+//! - `letters list`, `letters again QUEUE ID` or `--all`, and `letters
+//!   forget QUEUE ID --yes`, where the application says where its messages
+//!   set aside are, with `moth-queue`'s `AppQueues::keep_letters`: each
+//!   with why it was set aside, tried or sent again, and let go of, without
+//!   starting it. A message's text is shown with `--text` alone, through
+//!   the redactor, and nothing is let go of without `--yes`. With the
+//!   `queue` feature, on by default.
 //! - `migrate run`, `migrate status` and `migrate repair VERSION --undone`
 //!   or `--done`, each with `--history` to name one list, where the
 //!   application keeps lists of `moth-sql`'s migrations: run, read and
@@ -160,6 +167,8 @@
 
 mod cli;
 mod error;
+#[cfg(feature = "queue")]
+mod letters;
 mod outcome;
 #[cfg(feature = "problem")]
 mod problem;

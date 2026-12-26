@@ -6,7 +6,9 @@ use std::fmt;
 /// each or not, which no command of the application's takes: a command of
 /// the application's never changes what it means as the program gains a
 /// part, and `help` is `clap`'s.
-pub const RESERVED: &[&str] = &["help", "job", "jobs", "migrate", "routes", "serve"];
+pub const RESERVED: &[&str] = &[
+    "help", "job", "jobs", "letters", "migrate", "routes", "serve",
+];
 
 /// Why a command cannot be added to a program.
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -64,7 +66,7 @@ mod tests {
                     name: "serve".to_owned(),
                 },
                 "reserved",
-                "the name `serve` is one of the program's own commands: help, job, jobs, migrate, routes, serve",
+                "the name `serve` is one of the program's own commands: help, job, jobs, letters, migrate, routes, serve",
             ),
             (
                 CommandError::Repeated {
