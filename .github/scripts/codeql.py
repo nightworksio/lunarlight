@@ -11,6 +11,8 @@ import os
 import pathlib
 import re
 import sys
+import time
+import urllib.error
 import urllib.parse
 import urllib.request
 
@@ -39,6 +41,23 @@ def shipped(alerts: list[dict], globs: list[str]) -> list[dict]:
             if not any(p.match(alert["most_recent_instance"]["location"]["path"]) for p in patterns)]
 
 
+TRIES = 3
+
+
+def answer(request: urllib.request.Request, pause: float = 5) -> list[dict]:
+    """What the API answers, asked TRIES times at most, `pause` seconds apart:
+    an answer it fails to give once is no alert."""
+    for left in range(TRIES - 1, -1, -1):
+        try:
+            with urllib.request.urlopen(request, timeout=60) as given:
+                return json.loads(given.read())
+        except (urllib.error.URLError, TimeoutError, ValueError):
+            if not left:
+                raise
+            time.sleep(pause)
+    return []
+
+
 def fetch(token: str, repository: str, ref: str) -> list[dict]:
     alerts, page = [], 1
     while True:
@@ -48,8 +67,7 @@ def fetch(token: str, repository: str, ref: str) -> list[dict]:
             f"https://api.github.com/repos/{repository}/code-scanning/alerts?{query}",
             headers={"Authorization": f"Bearer {token}", "Accept": "application/vnd.github+json",
                      "X-GitHub-Api-Version": "2022-11-28", "User-Agent": "lunarlight-codeql"})
-        with urllib.request.urlopen(request, timeout=60) as answer:
-            batch = json.loads(answer.read())
+        batch = answer(request)
         alerts += batch
         if len(batch) < 100:
             return alerts
