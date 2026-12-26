@@ -4,6 +4,9 @@
 //! ways, and earlier than something earlier is earlier, on every triple the
 //! fuzzer writes.
 //!
+//! Builds ordered by a form of the fuzzer's own stand as an order has them,
+//! and as without it wherever the two were told apart.
+//!
 //! A version written as SemVer and PEP 440 write it reads again as itself.
 //!
 //! Each text read as a bot's title is none past the most bytes; a bump read
@@ -30,7 +33,7 @@
 use libfuzzer_sys::arbitrary::{self, Arbitrary};
 use libfuzzer_sys::fuzz_target;
 use lunarlight_version::{
-    Bump, BumpPattern, Bumps, Evidence, Limits, MOST_FIELD_BYTES, MOST_MESSAGE_BYTES,
+    BuildForm, Bump, BumpPattern, Bumps, Evidence, Limits, MOST_FIELD_BYTES, MOST_MESSAGE_BYTES,
     MOST_PATTERN_BYTES, MOST_TITLE_BYTES, MOST_UPDATES, Scheme, Standing, Step, Version,
 };
 
@@ -107,6 +110,7 @@ fuzz_target!(|input: Input| {
             }
         }
     }
+    built(&read, &input.texts[0]);
     for text in &input.texts {
         bumped(text, &limits);
         messaged(text);
@@ -128,6 +132,30 @@ fuzz_target!(|input: Input| {
         }
     }
 });
+
+/// Every promise the order of builds by the form `before` begins keeps.
+fn built(read: &[&Version], before: &str) {
+    let written = format!("{before}{{build}}");
+    let form = match BuildForm::new(&written) {
+        Ok(form) => form,
+        Err(error) => {
+            assert!(!error.kind().is_empty() && !error.to_string().is_empty());
+            return;
+        }
+    };
+    assert_eq!(form.to_string(), written);
+    for one in read {
+        for two in read {
+            let standing = one.against_built(two, &form);
+            assert_eq!(two.against_built(one, &form), standing.reversed());
+            let without = one.against(two);
+            assert!(
+                without == standing || without == Standing::Untellable,
+                "{one} {two}"
+            );
+        }
+    }
+}
 
 /// Every promise a bump read from `title` keeps.
 fn bumped(title: &str, limits: &Limits) {
