@@ -1,0 +1,16 @@
+{
+  "component": "oauth",
+  "case": "vendors/forge/endpoints/gitlab-below-a-path",
+  "input": {
+    "forge": "gitlab",
+    "base": "https://example.com:8443/tools/gitlab/"
+  },
+  "expect": {
+    "ok": {
+      "base": "https://example.com:8443/tools/gitlab",
+      "authorize": "https://example.com:8443/tools/gitlab/oauth/authorize",
+      "token": "https://example.com:8443/tools/gitlab/oauth/token",
+      "issuer": "https://example.com:8443/tools/gitlab"
+    }
+  }
+}

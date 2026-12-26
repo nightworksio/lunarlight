@@ -1,0 +1,12 @@
+{
+  "component": "oauth",
+  "case": "vendors/forge/endpoints/refused/a-fragment",
+  "input": {
+    "forge": "gitlab",
+    "base": "https://git.example/#a"
+  },
+  "expect": {
+    "error": "bad_url",
+    "fault": "fragment"
+  }
+}

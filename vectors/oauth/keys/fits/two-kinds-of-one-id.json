@@ -1,0 +1,60 @@
+{
+  "component": "oauth",
+  "case": "keys/fits/two-kinds-of-one-id",
+  "input": {
+    "steps": [
+      {
+        "at": "2026-01-01T00:00:00Z",
+        "alg": "EdDSA",
+        "kid": "id",
+        "answer": {
+          "status": 200,
+          "headers": [
+            [
+              "Cache-Control",
+              "max-age=600"
+            ]
+          ],
+          "body": "{\"keys\":[{\"kty\":\"EC\",\"crv\":\"P-256\",\"kid\":\"id\",\"x\":\"f83OJ3D2xF1Bg8vub9tLe1gHMzV76e8Tus9uPHvRVEU\",\"y\":\"x_FEzRu9m36HLN_tue659LNpXW6pCyStikYjKIWI5a0\"},{\"kty\":\"OKP\",\"crv\":\"Ed25519\",\"kid\":\"id\",\"x\":\"11qYAYKxCrfVS_7TyWQHOg7hcvPapiMlrwIaaPcHURo\"}]}"
+        }
+      },
+      {
+        "at": "2026-01-01T00:00:00Z",
+        "alg": "ES256",
+        "kid": "id"
+      },
+      {
+        "at": "2026-01-01T00:00:00Z",
+        "alg": "RS256",
+        "kid": "id"
+      }
+    ]
+  },
+  "expect": {
+    "ok": [
+      {
+        "asked": true,
+        "key": {
+          "crv": "Ed25519",
+          "kid": "id",
+          "kty": "OKP",
+          "x": "11qYAYKxCrfVS_7TyWQHOg7hcvPapiMlrwIaaPcHURo"
+        }
+      },
+      {
+        "asked": false,
+        "key": {
+          "crv": "P-256",
+          "kid": "id",
+          "kty": "EC",
+          "x": "f83OJ3D2xF1Bg8vub9tLe1gHMzV76e8Tus9uPHvRVEU",
+          "y": "x_FEzRu9m36HLN_tue659LNpXW6pCyStikYjKIWI5a0"
+        }
+      },
+      {
+        "asked": false,
+        "failed": "unfit_key"
+      }
+    ]
+  }
+}

@@ -1,0 +1,15 @@
+{
+  "component": "oauth",
+  "case": "vendors/forge/endpoints/github",
+  "input": {
+    "forge": "github"
+  },
+  "expect": {
+    "ok": {
+      "base": "https://github.com",
+      "authorize": "https://github.com/login/oauth/authorize",
+      "token": "https://github.com/login/oauth/access_token",
+      "issuer": null
+    }
+  }
+}

@@ -1,0 +1,12 @@
+{
+  "component": "oauth",
+  "case": "vendors/forge/endpoints/refused/http",
+  "input": {
+    "forge": "forgejo",
+    "base": "http://git.example"
+  },
+  "expect": {
+    "error": "bad_url",
+    "fault": "plain"
+  }
+}

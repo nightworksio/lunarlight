@@ -1,0 +1,13 @@
+{
+  "component": "oauth",
+  "case": "keys/refused/http-elsewhere",
+  "input": {
+    "jwks_uri": "http://id.example/keys",
+    "steps": []
+  },
+  "expect": {
+    "error": "bad_url",
+    "endpoint": "jwks_uri",
+    "fault": "plain"
+  }
+}

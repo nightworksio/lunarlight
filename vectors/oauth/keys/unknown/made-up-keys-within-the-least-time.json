@@ -1,0 +1,119 @@
+{
+  "component": "oauth",
+  "case": "keys/unknown/made-up-keys-within-the-least-time",
+  "input": {
+    "steps": [
+      {
+        "at": "2026-01-01T00:00:00Z",
+        "alg": "EdDSA",
+        "kid": "one",
+        "answer": {
+          "status": 200,
+          "headers": [
+            [
+              "Cache-Control",
+              "max-age=600"
+            ]
+          ],
+          "body": "{\"keys\":[{\"kty\":\"OKP\",\"crv\":\"Ed25519\",\"kid\":\"one\",\"x\":\"11qYAYKxCrfVS_7TyWQHOg7hcvPapiMlrwIaaPcHURo\"}]}"
+        }
+      },
+      {
+        "at": "2026-01-01T00:00:01Z",
+        "alg": "EdDSA",
+        "kid": "a"
+      },
+      {
+        "at": "2026-01-01T00:00:02Z",
+        "alg": "EdDSA",
+        "kid": "b"
+      },
+      {
+        "at": "2026-01-01T00:00:29Z",
+        "alg": "EdDSA",
+        "kid": "c"
+      },
+      {
+        "at": "2026-01-01T00:00:30Z",
+        "alg": "EdDSA",
+        "kid": "d",
+        "answer": {
+          "status": 200,
+          "headers": [
+            [
+              "Cache-Control",
+              "max-age=600"
+            ]
+          ],
+          "body": "{\"keys\":[{\"kty\":\"OKP\",\"crv\":\"Ed25519\",\"kid\":\"one\",\"x\":\"11qYAYKxCrfVS_7TyWQHOg7hcvPapiMlrwIaaPcHURo\"}]}"
+        }
+      },
+      {
+        "at": "2026-01-01T00:00:31Z",
+        "alg": "EdDSA",
+        "kid": "e"
+      },
+      {
+        "at": "2026-01-01T00:00:59Z",
+        "alg": "EdDSA",
+        "kid": "f"
+      },
+      {
+        "at": "2026-01-01T00:01:00Z",
+        "alg": "EdDSA",
+        "kid": "g",
+        "answer": {
+          "status": 200,
+          "headers": [
+            [
+              "Cache-Control",
+              "max-age=600"
+            ]
+          ],
+          "body": "{\"keys\":[{\"kty\":\"OKP\",\"crv\":\"Ed25519\",\"kid\":\"one\",\"x\":\"11qYAYKxCrfVS_7TyWQHOg7hcvPapiMlrwIaaPcHURo\"}]}"
+        }
+      }
+    ]
+  },
+  "expect": {
+    "ok": [
+      {
+        "asked": true,
+        "key": {
+          "crv": "Ed25519",
+          "kid": "one",
+          "kty": "OKP",
+          "x": "11qYAYKxCrfVS_7TyWQHOg7hcvPapiMlrwIaaPcHURo"
+        }
+      },
+      {
+        "asked": false,
+        "failed": "unknown_key"
+      },
+      {
+        "asked": false,
+        "failed": "unknown_key"
+      },
+      {
+        "asked": false,
+        "failed": "unknown_key"
+      },
+      {
+        "asked": true,
+        "failed": "unknown_key"
+      },
+      {
+        "asked": false,
+        "failed": "unknown_key"
+      },
+      {
+        "asked": false,
+        "failed": "unknown_key"
+      },
+      {
+        "asked": true,
+        "failed": "unknown_key"
+      }
+    ]
+  }
+}

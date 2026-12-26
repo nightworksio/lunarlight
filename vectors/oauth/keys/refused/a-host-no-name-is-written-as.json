@@ -1,0 +1,13 @@
+{
+  "component": "oauth",
+  "case": "keys/refused/a-host-no-name-is-written-as",
+  "input": {
+    "jwks_uri": "https://id..example/keys",
+    "steps": []
+  },
+  "expect": {
+    "error": "bad_url",
+    "endpoint": "jwks_uri",
+    "fault": "host"
+  }
+}

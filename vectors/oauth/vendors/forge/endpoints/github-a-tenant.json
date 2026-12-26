@@ -1,0 +1,16 @@
+{
+  "component": "oauth",
+  "case": "vendors/forge/endpoints/github-a-tenant",
+  "input": {
+    "forge": "github",
+    "base": "https://acme.ghe.com"
+  },
+  "expect": {
+    "ok": {
+      "base": "https://acme.ghe.com",
+      "authorize": "https://acme.ghe.com/login/oauth/authorize",
+      "token": "https://acme.ghe.com/login/oauth/access_token",
+      "issuer": null
+    }
+  }
+}

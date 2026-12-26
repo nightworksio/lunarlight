@@ -1,0 +1,12 @@
+{
+  "component": "oauth",
+  "case": "vendors/forge/endpoints/refused/a-login",
+  "input": {
+    "forge": "gitlab",
+    "base": "https://user@git.example"
+  },
+  "expect": {
+    "error": "bad_url",
+    "fault": "login"
+  }
+}

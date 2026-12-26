@@ -1,0 +1,26 @@
+{
+  "component": "oauth",
+  "case": "keys/failing/not-found",
+  "input": {
+    "steps": [
+      {
+        "at": "2026-01-01T00:00:00Z",
+        "alg": "EdDSA",
+        "kid": "one",
+        "answer": {
+          "status": 404,
+          "headers": [],
+          "body": ""
+        }
+      }
+    ]
+  },
+  "expect": {
+    "ok": [
+      {
+        "asked": true,
+        "failed": "refused"
+      }
+    ]
+  }
+}
