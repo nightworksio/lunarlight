@@ -1,0 +1,212 @@
+{
+  "component": "forge",
+  "case": "flow/github-files-failed-at-the-move-that-was-made",
+  "input": {
+    "forge": "github",
+    "call": {
+      "commit_files": {
+        "branch": "main",
+        "message": "Sync",
+        "files": [
+          {
+            "create": "a",
+            "content": "1"
+          },
+          {
+            "update": "b",
+            "content": "2",
+            "revision": "r1"
+          },
+          {
+            "delete": "c",
+            "revision": "r2"
+          }
+        ]
+      }
+    },
+    "answers": [
+      {
+        "status": 200,
+        "headers": [],
+        "body": "{\"name\": \"main\", \"commit\": {\"sha\": \"h1\", \"commit\": {\"tree\": {\"sha\": \"t1\"}}}}"
+      },
+      {
+        "status": 404,
+        "headers": [],
+        "body": "{\"message\": \"Not Found\"}"
+      },
+      {
+        "status": 200,
+        "headers": [],
+        "body": "{\"type\": \"file\", \"sha\": \"r1\"}"
+      },
+      {
+        "status": 200,
+        "headers": [],
+        "body": "{\"type\": \"file\", \"sha\": \"r2\"}"
+      },
+      {
+        "status": 201,
+        "headers": [],
+        "body": "{\"sha\": \"b1\"}"
+      },
+      {
+        "status": 201,
+        "headers": [],
+        "body": "{\"sha\": \"b2\"}"
+      },
+      {
+        "status": 201,
+        "headers": [],
+        "body": "{\"sha\": \"t2\"}"
+      },
+      {
+        "status": 201,
+        "headers": [],
+        "body": "{\"sha\": \"c2\"}"
+      },
+      {
+        "status": 200,
+        "headers": [],
+        "body": "{\"data\": {\"repository\": {\"id\": \"R_1\", \"ref\": {\"target\": {\"oid\": \"h1\"}}}}}"
+      },
+      {
+        "status": 502,
+        "headers": [],
+        "body": "{\"message\": \"Bad Gateway\"}"
+      },
+      {
+        "status": 200,
+        "headers": [],
+        "body": "{\"data\": {\"repository\": {\"id\": \"R_1\", \"ref\": {\"target\": {\"oid\": \"c2\"}}}}}"
+      }
+    ]
+  },
+  "expect": {
+    "ok": {
+      "found": {
+        "commit": "c2"
+      },
+      "asked": [
+        {
+          "method": "GET",
+          "url": "https://api.github.com/repos/acme/app/branches/main",
+          "body": null
+        },
+        {
+          "method": "GET",
+          "url": "https://api.github.com/repos/acme/app/contents/a?ref=h1",
+          "body": null
+        },
+        {
+          "method": "GET",
+          "url": "https://api.github.com/repos/acme/app/contents/b?ref=h1",
+          "body": null
+        },
+        {
+          "method": "GET",
+          "url": "https://api.github.com/repos/acme/app/contents/c?ref=h1",
+          "body": null
+        },
+        {
+          "method": "POST",
+          "url": "https://api.github.com/repos/acme/app/git/blobs",
+          "body": {
+            "content": "MQ==",
+            "encoding": "base64"
+          }
+        },
+        {
+          "method": "POST",
+          "url": "https://api.github.com/repos/acme/app/git/blobs",
+          "body": {
+            "content": "Mg==",
+            "encoding": "base64"
+          }
+        },
+        {
+          "method": "POST",
+          "url": "https://api.github.com/repos/acme/app/git/trees",
+          "body": {
+            "base_tree": "t1",
+            "tree": [
+              {
+                "path": "a",
+                "mode": "100644",
+                "type": "blob",
+                "sha": "b1"
+              },
+              {
+                "path": "b",
+                "mode": "100644",
+                "type": "blob",
+                "sha": "b2"
+              },
+              {
+                "path": "c",
+                "mode": "100644",
+                "type": "blob",
+                "sha": null
+              }
+            ]
+          }
+        },
+        {
+          "method": "POST",
+          "url": "https://api.github.com/repos/acme/app/git/commits",
+          "body": {
+            "message": "Sync",
+            "tree": "t2",
+            "parents": [
+              "h1"
+            ]
+          }
+        },
+        {
+          "method": "POST",
+          "url": "https://api.github.com/graphql",
+          "body": {
+            "query": "query($owner: String!, $name: String!, $ref: String!) { repository(owner: $owner, name: $name) { id ref(qualifiedName: $ref) { target { oid } } } }",
+            "variables": {
+              "owner": "acme",
+              "name": "app",
+              "ref": "refs/heads/main"
+            }
+          }
+        },
+        {
+          "method": "POST",
+          "url": "https://api.github.com/graphql",
+          "body": {
+            "query": "mutation($input: UpdateRefsInput!) { updateRefs(input: $input) { clientMutationId } }",
+            "variables": {
+              "input": {
+                "repositoryId": "R_1",
+                "refUpdates": [
+                  {
+                    "name": "refs/heads/main",
+                    "beforeOid": "h1",
+                    "afterOid": "c2",
+                    "force": false
+                  }
+                ]
+              }
+            }
+          }
+        },
+        {
+          "method": "POST",
+          "url": "https://api.github.com/graphql",
+          "body": {
+            "query": "query($owner: String!, $name: String!, $ref: String!) { repository(owner: $owner, name: $name) { id ref(qualifiedName: $ref) { target { oid } } } }",
+            "variables": {
+              "owner": "acme",
+              "name": "app",
+              "ref": "refs/heads/main"
+            }
+          }
+        }
+      ]
+    }
+  }
+}

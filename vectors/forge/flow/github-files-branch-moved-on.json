@@ -66,14 +66,23 @@
         "body": "{\"sha\": \"c2\"}"
       },
       {
-        "status": 422,
+        "status": 200,
         "headers": [],
-        "body": "{\"message\": \"Update is not a fast forward\"}"
+        "body": "{\"data\": {\"repository\": {\"id\": \"R_1\", \"ref\": {\"target\": {\"oid\": \"h1\"}}}}}"
+      },
+      {
+        "status": 200,
+        "headers": [],
+        "body": "{\"data\": {\"updateRefs\": null}, \"errors\": [{\"type\": \"UNPROCESSABLE\", \"path\": [\"updateRefs\"], \"message\": \"Reference update failed\"}]}"
+      },
+      {
+        "status": 200,
+        "headers": [],
+        "body": "{\"data\": {\"repository\": {\"id\": \"R_1\", \"ref\": {\"target\": {\"oid\": \"h9\"}}}}}"
       }
     ]
   },
   "expect": {
-    "error": "conflict",
-    "said": "Update is not a fast forward"
+    "error": "conflict"
   }
 }
