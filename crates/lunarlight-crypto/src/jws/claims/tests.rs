@@ -52,6 +52,19 @@ fn the_header_names_the_algorithm_the_type_and_the_key() {
 }
 
 #[test]
+fn a_header_names_a_type_of_its_own() {
+    assert_eq!(
+        typed_jwt_header(Algorithm::HmacSha256, "invite+jwt", Some("k1")).as_deref(),
+        Some(r#"{"alg":"HS256","typ":"invite+jwt","kid":"k1"}"#)
+    );
+    assert_eq!(
+        typed_jwt_header(Algorithm::Ed25519, "a\"b", None).as_deref(),
+        Some(r#"{"alg":"EdDSA","typ":"a\"b"}"#)
+    );
+    assert_eq!(typed_jwt_header(Algorithm::MlDsa44, "a", None), None);
+}
+
+#[test]
 fn claims_show_their_names_and_nothing_they_say() {
     let shown = format!("{:?}", Claims::new().text("sub", "joe@example.com"));
     assert!(shown.contains("sub"), "{shown}");

@@ -199,10 +199,11 @@
 //!   it is, read without its signature checked, or the error `malformed`
 //!   for a token that is not in its form, whose signature is empty, or
 //!   whose payload is not a JSON object.
-//! - `jwt/…`: `input` is `{ "algorithm", "claims" }`, and `key_id` where
-//!   the header names a key: the algorithm by its JWS name, or by its
-//!   name here where JWS gives it none, and the claims a list of
-//!   `[name, value]` in the order they are added, each value a text or a
+//! - `jwt/…`: `input` is `{ "algorithm", "claims" }`, `key_id` where the
+//!   header names a key, and `typ` where its type is not `JWT`: the
+//!   algorithm by its JWS name, or by its name here where JWS gives it
+//!   none, and the claims a list of `[name, value]` in the order they are
+//!   added, each value a text or a
 //!   whole number. `expect` is `{ "ok": { "header", "claims" } }`, the
 //!   texts a JWT's header and its claims are written as, with no space,
 //!   each `null` where it is not written: a header of an algorithm JWS
