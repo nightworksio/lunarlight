@@ -48,6 +48,24 @@ pub(crate) const GRACE: Duration = Duration::from_secs(20);
 /// Made with [`Connections::new`], and each field set after. They are the
 /// application's numbers and not its platform's, so they are written in its
 /// code and read from no variable of the environment.
+///
+/// ```
+/// use std::time::Duration;
+///
+/// use lunarlight_moth_tokio::{Connections, Server};
+///
+/// let mut connections = Connections::new();
+/// connections.held = 400;
+/// connections.body = Duration::from_secs(120);
+/// let server = Server::new().connections(connections);
+/// ```
+///
+/// Together they let go of a client that is slow, silent or gone. None of
+/// them counts a client's connections: behind a proxy every client has the
+/// proxy's address, so a limit for each address would hold them all to
+/// one's. A process on the internet with no proxy in front can have every
+/// place taken by one client that keeps connecting: put a proxy before it
+/// that limits each client.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 #[non_exhaustive]
 pub struct Connections {
