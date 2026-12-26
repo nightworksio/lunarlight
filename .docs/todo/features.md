@@ -153,7 +153,7 @@ the architecture table lands with the crate.
       through `Endpoint::host`; any 2xx answer is created; TypeScript's
       `HttpRequest` body takes bytes, so a push request is an
       `HttpRequest` in every language.
-- [ ] **P9.8 `crawl`: robots.txt and sitemaps.** (agent:
+- [x] **P9.8 `crawl`: robots.txt and sitemaps.** (agent:
       `lunarlight-extractor`, then `lunarlight-bindings`, M) A new L2
       component with PHP and TS twins: robots.txt (RFC 9309) read within
       bounds, whether an agent may fetch a path, its crawl delay, and the
@@ -174,7 +174,7 @@ the architecture table lands with the crate.
       holds the one-backtrack matcher and good test cases, one reads the
       RFC's group but builds an unbounded pattern), a sitemap writer and
       two sitemap readers that use patterns rather than XML.
-- [ ] **P9.9 `jsonld`: JSON-LD in HTML.** (agent: `lunarlight-extractor`,
+- [x] **P9.9 `jsonld`: JSON-LD in HTML.** (agent: `lunarlight-extractor`,
       then `lunarlight-bindings`, M) A new L2 component with PHP and TS
       twins: JSON-LD script blocks found through `xml`'s HTML reader
       within bounds, a broken one skipped, `@graph` and arrays flattened,
@@ -195,7 +195,7 @@ the architecture table lands with the crate.
       `@graph`; one takes only a top-level object whose `@type` is exactly
       one name; none reads a full IRI; one reads only `PT#H#M#S` durations
       and drops the seconds.
-- [ ] **P9.10 `ident`: standard identifiers.** (agent:
+- [x] **P9.10 `ident`: standard identifiers.** (agent:
       `lunarlight-extractor`, then `lunarlight-bindings`, M) A new L1
       component with PHP and TS twins: GTIN with GS1's restricted
       prefixes, IBAN by mod 97, EU VAT numbers by each country's check,
@@ -437,7 +437,7 @@ the architecture table lands with the crate.
       crate's tables, which the PHP and TS twins read. The hard part: each
       shape passes the must-not-match corpus, and a checksum keeps a
       number in prose from being taken for an IBAN or a BSN.
-- [ ] **P9.25 `webhook`: a third wave of vendors.** (agent:
+- [x] **P9.25 `webhook`: a third wave of vendors.** (agent:
       `lunarlight-webhook`, S each) Plug&Pay, Booking Experts, WebinarGeek
       and Resos, each from the vendor's own documentation, with vectors,
       in every language, and each in `.docs/webhook-vendors.md`. The hard
@@ -541,11 +541,11 @@ the architecture table lands with the crate.
 - [x] **P9.35 `aws`: Secrets Manager.** (agent: `lunarlight-extractor`, S)
       `GetSecretValue` as a request value, signed by SigV4, and its answer
       read into named values, each a `Secret`; Rust only.
-- [ ] **P9.36 `forge`: GraphQL requests.** (agent: `lunarlight-extractor`,
+- [x] **P9.36 `forge`: GraphQL requests.** (agent: `lunarlight-extractor`,
       M) GitHub's and GitLab's GraphQL: an owner's repositories in one
       query, merge-queue entries, their paging and the rate-limit answers
       `pace` reads, sans-IO, with vectors.
-- [ ] **P9.37 A Durable Object store from a Worker.** (agent:
+- [x] **P9.37 A Durable Object store from a Worker.** (agent:
       `lunarlight-extractor`, M) `store-durable-object` reached from a
       Worker through a stub made in each request, the `Sql` port on the
       Worker side.
@@ -556,7 +556,7 @@ the architecture table lands with the crate.
       `lunarlight-extractor`, S) For a key-value store whose values are
       small (Akamai EdgeKV): one value written over numbered keys and read
       back whole, with a conformance test.
-- [ ] **P9.40 `config`: a TOML error with its place.** (agent:
+- [x] **P9.40 `config`: a TOML error with its place.** (agent:
       `lunarlight-extractor`, S) A TOML or serde error read into its line,
       column and key path, as `config`'s own errors are, for the
       consumers that turn them into those today, in the crate and its TS
@@ -794,7 +794,7 @@ the architecture table lands with the crate.
       time. `Cursor::knows` says that an item changed after the mark is
       new whatever its id, so a caller that announces an item once for
       each of its states keeps its own record of what it announced.
-- [ ] **P9.56 `oci`: a session's credentials, and who answered.**
+- [x] **P9.56 `oci`: a session's credentials, and who answered.**
       (agent: `lunarlight-extractor`, M) Asked 2026-12-13. A token a
       session mints and a Link page's URL are named secrets, after the
       credential or as the registry's token, so a caller that refuses an
@@ -806,7 +806,7 @@ the architecture table lands with the crate.
       where the caller asks. A caller can choose not to fetch a new token
       on a 403. A realm that carries a login is refused, as a next page's
       is.
-- [ ] **P9.57 `oci`: what a read follows and keeps.** (agent:
+- [x] **P9.57 `oci`: what a read follows and keeps.** (agent:
       `lunarlight-extractor`, M) Asked 2026-12-13. A blob redirect is
       followed to the registry's own origin with the credential, to a
       named blob origin without it, and answered as `Redirected(origin)`
@@ -819,37 +819,37 @@ the architecture table lands with the crate.
       entries that are not followed are read leniently: no
       `schemaVersion`, `mediaType` or `size` asked of them, and a digest
       not supported is no error.
-- [ ] **P9.58 `oci`: names and bases.** (agent: `lunarlight-extractor`,
+- [x] **P9.58 `oci`: names and bases.** (agent: `lunarlight-extractor`,
       S) Asked 2026-12-13. `Registry::under(base)` takes a registry whose
       base URL has a path. `repository_written` is public. `version`
       makes a tag's longest length public, for a refusal to name it.
-- [ ] **P9.59 Postgres's silence, and validators a header can carry.**
+- [x] **P9.59 Postgres's silence, and validators a header can carry.**
       (agent: `lunarlight-extractor`, S) Asked 2026-12-13. A question
       that goes unanswered past the answer bound fails with
       `Closing::Silent { waited }`, as the reconnect after it does.
       `Request::conditional` sends only a validator a header can carry,
       as `Validators::of` keeps only those, so a cursor made again from a
       stored value never makes a request that cannot be sent.
-- [ ] **P9.60 What a poll hands back with its items.** (agent:
+- [x] **P9.60 What a poll hands back with its items.** (agent:
       `lunarlight-extractor`, M) Asked 2026-12-13. feed's `Poll` hands
       back the feed's own fields, its title at least, and the first
       page's `Date`, beside what it found. forge's `Poll` can hand back
       every item the pages it read listed, each with whether it is fresh,
       for a caller that sorts them by its own record. A poll of GitLab's
       issues can ask for those that are not confidential alone.
-- [ ] **P9.61 `config`: a key path's place in its file.** (agent:
+- [x] **P9.61 `config`: a key path's place in its file.** (agent:
       `lunarlight-extractor`, S) A program that refuses a setting after
       the reader took it, by a check of its own, names the setting by its
       key path, and the place it is written is found from that path, as
       a reader's refusal is found from its span, in the crate and its TS
       twin, with vectors.
-- [ ] **P9.62 `redact` finds an IBAN through `ident`.** (agent:
+- [x] **P9.62 `redact` finds an IBAN through `ident`.** (agent:
       `lunarlight-extractor`, S) `redact` holds its own table of IBAN
       lengths and its own MOD 97, beside `ident`'s, a layer below it. It
       reads an IBAN through `ident`, in the crate and its TS twin, and
       the copy goes; the BSN's 11-test and the Dutch VAT number's are one
       weighted check, held once where both read it.
-- [ ] **P9.63 A fuzz target for a phone number.** (agent:
+- [x] **P9.63 A fuzz target for a phone number.** (agent:
       `lunarlight-extractor`, S) `ident`'s `Phone::read_in` walks a
       number's characters by hand. A fuzz target reads any bytes as one,
       and finds no panic and no answer past its bound.
