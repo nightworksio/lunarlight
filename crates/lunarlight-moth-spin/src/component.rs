@@ -20,7 +20,7 @@ use crate::notes::{self, shipped};
 use crate::reading::asked;
 use crate::run::run;
 use crate::sent::Sent;
-use crate::start::runs;
+use crate::start::{configured, runs};
 
 /// The most of a body that is written to the host at once, which is what
 /// it takes in one call.
@@ -31,17 +31,19 @@ const WRITTEN: usize = 4096;
 ///
 /// The host holds no application until it starts, so what is noted here
 /// passes through a redactor of the rules that ship.
-fn started<C, E>(
-    configure: fn(Config) -> Config,
+fn started<C, E, F, D>(
+    configure: impl FnOnce() -> F,
     build: impl FnOnce(&Host) -> Result<App<C>, E>,
     notes: &mut Vec<Line>,
 ) -> Result<(Host, App<C>), Unserved>
 where
     C: Send + Sync + 'static,
     E: Display,
+    F: Future<Output = Result<Config, D>>,
+    D: Display,
 {
-    let host = match Host::open(configure) {
-        Ok(host) => host,
+    let host = match configured(configure) {
+        Ok(config) => Host::open(config),
         Err(fault) => {
             let line = format!("the configuration could not be read: {fault}");
             notes.push(shipped(Level::Error, &line));
@@ -78,14 +80,16 @@ where
 /// writes why to its log: `503` where its application could not be built
 /// or did not start, `400` where the request is no HTTP request, and
 /// `500` where its start or its answer waited.
-pub fn serve<C, E>(
-    configure: fn(Config) -> Config,
+pub fn serve<C, E, F, D>(
+    configure: impl FnOnce() -> F,
     build: impl FnOnce(&Host) -> Result<App<C>, E>,
     request: &IncomingRequest,
     out: ResponseOutparam,
 ) where
     C: Send + Sync + 'static,
     E: Display,
+    F: Future<Output = Result<Config, D>>,
+    D: Display,
 {
     let mut notes = Vec::new();
     let (sent, after) = answered(configure, build, request, &mut notes);
@@ -105,8 +109,8 @@ pub fn serve<C, E>(
 /// has answered; or what the component answers in its place where it
 /// cannot answer it, and no work. A request whose body broke off is the
 /// application's to refuse, and a line of the component's says so.
-fn answered<C, E>(
-    configure: fn(Config) -> Config,
+fn answered<C, E, F, D>(
+    configure: impl FnOnce() -> F,
     build: impl FnOnce(&Host) -> Result<App<C>, E>,
     request: &IncomingRequest,
     notes: &mut Vec<Line>,
@@ -114,6 +118,8 @@ fn answered<C, E>(
 where
     C: Send + Sync + 'static,
     E: Display,
+    F: Future<Output = Result<Config, D>>,
+    D: Display,
 {
     let (_host, app) = match started(configure, build, notes) {
         Ok(started) => started,
@@ -234,13 +240,15 @@ fn send(out: ResponseOutparam, sent: &Sent) {
 ///
 /// What broke, by its name alone, which Spin writes to its log; the
 /// faults themselves are written to the component's, through a redactor.
-pub fn scheduled<C, E>(
-    configure: fn(Config) -> Config,
+pub fn scheduled<C, E, F, D>(
+    configure: impl FnOnce() -> F,
     build: impl FnOnce(&Host) -> Result<App<C>, E>,
 ) -> Result<(), String>
 where
     C: Send + Sync + 'static,
     E: Display,
+    F: Future<Output = Result<Config, D>>,
+    D: Display,
 {
     let mut notes = Vec::new();
     let said = ticked(configure, build, &mut notes);
@@ -249,14 +257,16 @@ where
 }
 
 /// What a tick came to, its lines kept in `notes`.
-fn ticked<C, E>(
-    configure: fn(Config) -> Config,
+fn ticked<C, E, F, D>(
+    configure: impl FnOnce() -> F,
     build: impl FnOnce(&Host) -> Result<App<C>, E>,
     notes: &mut Vec<Line>,
 ) -> Result<(), String>
 where
     C: Send + Sync + 'static,
     E: Display,
+    F: Future<Output = Result<Config, D>>,
+    D: Display,
 {
     let Ok((host, app)) = started(configure, build, notes) else {
         return Err("the application did not start".to_owned());

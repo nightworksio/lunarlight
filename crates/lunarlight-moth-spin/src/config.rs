@@ -8,11 +8,6 @@ use lunarlight_secret::{Secret, SecretError, Secrets};
 use lunarlight_store::address::Address;
 pub use lunarlight_store::address::{DATABASE_URL, Unaddressed};
 
-/// The database a component has unless it is told another: Spin's own
-/// SQLite, which every component that names it under `sqlite_databases`
-/// is given.
-const DEFAULT: &str = "default";
-
 /// How long a transaction waits for another component to let go of a
 /// SQLite database, unless the configuration says otherwise.
 const BUSY: Duration = Duration::from_secs(5);
@@ -42,23 +37,24 @@ impl Config {
         }
     }
 
-    /// A component configured by the secrets it is given, a Spin
-    /// component's environment among them: [`DATABASE_URL`] is the
-    /// database's address, as [`Backend::from_address`] reads it, and
-    /// where it is not set, the database is Spin's own SQLite, `default`.
+    /// A component configured by the secrets it is handed, a Spin
+    /// component's environment among them, as `lunarlight_secret`'s
+    /// `EnvSecrets::from_env` reads it: [`DATABASE_URL`] is the database's
+    /// address, as [`Backend::from_address`] reads it.
+    ///
+    /// No database is taken for granted. Spin's own SQLite is
+    /// `sqlite:default`, or `Config::new(Backend::sqlite("default"))` in an
+    /// application that names it itself.
     ///
     /// # Errors
     ///
-    /// [`ConfigError::Unread`] where the address could not be read, as the
-    /// secret's error says, and [`ConfigError::Unaddressed`] as
+    /// [`ConfigError::Unread`] where the address is not set or could not be
+    /// read, as the secret's error says, and [`ConfigError::Unaddressed`] as
     /// [`Backend::from_address`] says.
     pub async fn from_secrets(secrets: &impl Secrets) -> Result<Self, ConfigError> {
-        let backend = match secrets.get(DATABASE_URL).await {
-            Ok(address) => Backend::from_address(address)?,
-            Err(SecretError::Missing { .. }) => Backend::sqlite(DEFAULT),
-            Err(unread) => return Err(ConfigError::Unread(unread)),
-        };
-        Ok(Self::new(backend))
+        let address = secrets.get(DATABASE_URL).await;
+        let address = address.map_err(ConfigError::Unread)?;
+        Ok(Self::new(Backend::from_address(address)?))
     }
 }
 

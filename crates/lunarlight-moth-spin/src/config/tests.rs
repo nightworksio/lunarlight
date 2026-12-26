@@ -17,9 +17,22 @@ fn address(text: &str) -> Secret<String> {
 }
 
 #[test]
-fn a_component_told_no_database_keeps_its_state_in_spin_s_own_sqlite() {
-    let config = configured(&[]).unwrap();
-    assert_eq!(config.backend, Backend::sqlite("default"));
+fn a_component_told_no_database_is_refused_by_the_name_of_what_it_was_not_told() {
+    // A variable set to nothing is not set.
+    let none: &[(&str, &str)] = &[];
+    for vars in [none, &[("DATABASE_URL", "")]] {
+        let refused = configured(vars).unwrap_err();
+        assert_eq!(refused.kind(), "unread");
+        let missing = SecretError::Missing {
+            name: "DATABASE_URL".to_owned(),
+        };
+        assert_eq!(refused, ConfigError::Unread(missing));
+    }
+}
+
+#[test]
+fn spin_s_own_sqlite_is_named_as_any_database_is() {
+    let config = configured(&[("DATABASE_URL", "sqlite:default")]).unwrap();
     assert_eq!(
         config.backend,
         Backend::Sqlite {
@@ -28,9 +41,6 @@ fn a_component_told_no_database_keeps_its_state_in_spin_s_own_sqlite() {
         }
     );
     assert_eq!(config.polling, Polling::new());
-    // A variable set to nothing is not set.
-    let empty = configured(&[("DATABASE_URL", "")]).unwrap();
-    assert_eq!(empty.backend, Backend::sqlite("default"));
 }
 
 #[test]
@@ -133,7 +143,7 @@ fn a_configuration_shows_no_address() {
         format!("{config:?}"),
         "Config { backend: Postgres { address: [REDACTED:DATABASE_URL], roots: None }, polling: Polling { visibility: 300s, batch: 10, rounds: 5 } }"
     );
-    let config = configured(&[]).unwrap();
+    let config = configured(&[("DATABASE_URL", "sqlite:default")]).unwrap();
     assert_eq!(
         format!("{config:?}"),
         "Config { backend: Sqlite { label: \"default\", busy: 5s }, polling: Polling { visibility: 300s, batch: 10, rounds: 5 } }"

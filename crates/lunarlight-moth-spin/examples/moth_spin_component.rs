@@ -24,10 +24,10 @@ mod component {
     use lunarlight_moth_queue::{
         AppQueues, Consumer, Failure, Message, MessageId, Queue, QueueName, Received, Unfit,
     };
-    use lunarlight_moth_spin::{Host, HostQueue, HostSql};
+    use lunarlight_moth_spin::{Config, ConfigError, Host, HostQueue, HostSql};
     use lunarlight_rand::{SystemRandom, Undrawn};
     use lunarlight_schedule::{Cron, Schedule};
-    use lunarlight_secret::{Secret, Secrets as _};
+    use lunarlight_secret::{EnvSecrets, Secret, Secrets as _};
     use lunarlight_store::{Answer, Migration, Sql, Statement, StoreError, Value, migrate};
     use lunarlight_token::Keys;
 
@@ -176,14 +176,20 @@ mod component {
         }
     }
 
+    /// The component's configuration, read from its environment, which its
+    /// manifest gives under `environment`.
+    async fn config() -> Result<Config, ConfigError> {
+        Config::from_secrets(&EnvSecrets::from_env()).await
+    }
+
     /// The key an operator's bearer tokens are signed with, `TOKEN_KEY` of
-    /// the component's secrets, where they hold one. The environment is
-    /// read as the secret is asked for, so it answers when it is first
-    /// polled.
-    fn token_key(host: &Host) -> Option<Secret<String>> {
-        match lunarlight_port::poll_once(host.secrets().get("TOKEN_KEY")) {
-            Poll::Ready(Ok(key)) => Some(key),
-            Poll::Ready(Err(_)) | Poll::Pending => None,
+    /// the component's environment. The environment is read as the secret is
+    /// asked for, so it answers when it is first polled.
+    fn token_key() -> Result<Secret<String>, Unbuilt> {
+        let secrets = EnvSecrets::from_env();
+        match lunarlight_port::poll_once(secrets.get("TOKEN_KEY")) {
+            Poll::Ready(Ok(key)) => Ok(key),
+            Poll::Ready(Err(_)) | Poll::Pending => Err(Unbuilt("the token's key")),
         }
     }
 
@@ -204,25 +210,19 @@ mod component {
             queue,
             shown: format!("{host:?}"),
         };
-        let app = App::new(context);
         // Doctor's report opens to a bearer token of an operator's, made
-        // under the key the secrets hold. Where they hold none, nothing
-        // admits a token, and the report is the component's setting's
-        // fault: `500`, with a line in the log that says so.
-        let app = match token_key(host) {
-            Some(key) => {
-                let key = SharedKey::from_text(&key).map_err(|_| Unbuilt("the token's key"))?;
-                let keys = Keys::new().hmac("ops-1", key);
-                let keys = keys.map_err(|_| Unbuilt("the token's key"))?;
-                app.bearers_outliving_resets(
-                    Bearers::new(keys, "operator"),
-                    RustCrypto::new(Undrawn),
-                    SystemClock,
-                )
-            }
-            None => app,
-        };
-        app.log(host.log())
+        // under the key the environment holds. Without one nothing could
+        // open the route, so there is no component without one.
+        let key = SharedKey::from_text(&token_key()?).map_err(|_| Unbuilt("the token's key"))?;
+        let keys = Keys::new().hmac("ops-1", key);
+        let keys = keys.map_err(|_| Unbuilt("the token's key"))?;
+        App::new(context)
+            .bearers_outliving_resets(
+                Bearers::new(keys, "operator"),
+                RustCrypto::new(Undrawn),
+                SystemClock,
+            )
+            .log(host.log())
             .limits(Limits::new().body(1024))
             .starting("the table of the marks", async move {
                 let layout = Migration::new("the marks", [MARKS]);
@@ -243,5 +243,5 @@ mod component {
             .map_err(|_| Unbuilt("a route"))
     }
 
-    lunarlight_moth_spin::export!(app);
+    lunarlight_moth_spin::export!(app, config);
 }

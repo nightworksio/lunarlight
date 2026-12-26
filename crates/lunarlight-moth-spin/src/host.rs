@@ -1,6 +1,6 @@
 //! What the host hands an application to build itself over: its
-//! configuration, its secrets, its database, its outbound HTTP, its
-//! key-value stores, its files in a bucket, its clock and its randomness.
+//! configuration, its database, its outbound HTTP, its key-value stores,
+//! its files in a bucket, its clock and its randomness.
 //! This file compiles only for a component.
 
 use std::fmt;
@@ -16,12 +16,10 @@ use lunarlight_http::Http;
 use lunarlight_moth::{App, Line, Log};
 use lunarlight_moth_queue::{NoVisibility, SqlQueue};
 use lunarlight_rand::SystemRandom;
-use lunarlight_secret::EnvSecrets;
 use lunarlight_store::{DynSql, StoreError};
 use lunarlight_store_spin::{Spin, SpinKv, SpinPostgres, SpinPostgresSql, SpinSql, SpinSqlite};
 
 use crate::config::{Backend, Config};
-use crate::run::run;
 use crate::start::laid_out;
 
 /// The database a component keeps its state in, whichever its
@@ -35,14 +33,13 @@ pub type HostQueue = SqlQueue<HostSql, SystemClock>;
 /// and each tick: Spin makes a new instance of the component for each.
 pub struct Host {
     config: Config,
-    secrets: EnvSecrets,
     sql: HostSql,
     /// Whether the application was handed a queue, whose table its start
     /// then makes.
     queued: AtomicBool,
 }
 
-/// Its configuration, which shows no address, and nothing of its secrets.
+/// Its configuration, which shows no address.
 impl fmt::Debug for Host {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
         f.debug_struct("Host")
@@ -52,19 +49,9 @@ impl fmt::Debug for Host {
 }
 
 impl Host {
-    /// The host of a component configured by its environment, as
-    /// [`Config::from_secrets`] says, then by `configure`.
-    ///
-    /// What could not be read is answered in words of its own, which name
-    /// a secret and never quote it.
-    pub(crate) fn open(configure: fn(Config) -> Config) -> Result<Self, String> {
-        let secrets = EnvSecrets::from_env();
-        // The environment is read before the call answers, so nothing
-        // waits; a configuration that did is not read.
-        let config = run(Config::from_secrets(&secrets))
-            .map_err(|stalled| stalled.to_string())?
-            .map_err(|fault| fault.to_string())?;
-        let config = configure(config);
+    /// The host of a component that `config` describes, which the
+    /// application made: nothing of the environment is read here.
+    pub(crate) fn open(config: Config) -> Self {
         let sql: HostSql = match &config.backend {
             Backend::Sqlite { label, busy } => {
                 Arc::new(SpinSql::new(SpinSqlite::new(label), *busy))
@@ -78,25 +65,17 @@ impl Host {
                 Arc::new(SpinPostgresSql::new(server))
             }
         };
-        Ok(Self {
+        Self {
             config,
-            secrets,
             sql,
             queued: AtomicBool::new(false),
-        })
+        }
     }
 
     /// How the component is run.
     #[must_use]
     pub const fn config(&self) -> &Config {
         &self.config
-    }
-
-    /// The component's secrets: its environment, which its manifest gives
-    /// under `environment` and `spin up --env` adds to.
-    #[must_use]
-    pub const fn secrets(&self) -> &EnvSecrets {
-        &self.secrets
     }
 
     /// The database the component keeps its state in: the application's
@@ -135,8 +114,7 @@ impl Host {
     ///
     /// `http` is a client of [`egress`](Self::egress), and the bucket's host
     /// one the manifest names under `allowed_outbound_hosts`. The
-    /// credentials are the component's to read, from its
-    /// [`secrets`](Self::secrets).
+    /// credentials are the component's to read, as from its environment.
     ///
     /// # Errors
     ///

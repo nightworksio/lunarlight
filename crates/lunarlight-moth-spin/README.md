@@ -14,18 +14,24 @@ the architecture table lists `http`, `wasip2` and `wit-bindgen`.
 
 ## A component
 
-A component is a function that builds the application over its
-`Host`, and `export!` of it, which exports both of its entries:
+A component is a function that says how it is run, one that builds the
+application over its `Host`, and `export!` of the two, which exports
+both of its entries:
 
 ```rust
 use lunarlight_moth::{App, RouteError};
-use lunarlight_moth_spin::Host;
+use lunarlight_moth_spin::{Config, ConfigError, Host};
+use lunarlight_secret::EnvSecrets;
+
+async fn config() -> Result<Config, ConfigError> {
+    Config::from_secrets(&EnvSecrets::from_env()).await
+}
 
 fn app(host: &Host) -> Result<App<()>, RouteError> {
     App::new(()).log(host.log()).get("/hello", || async { "hello" })
 }
 
-lunarlight_moth_spin::export!(app);
+lunarlight_moth_spin::export!(app, config);
 ```
 
 Spin makes a new instance of a component for each request and each tick,
@@ -77,21 +83,25 @@ configuration and hands over:
 - `files`, the kit's files port in a bucket of S3's or of a service
   that speaks its API, through `lunarlight-files-s3` over a client of
   `egress`: Spin has no store of files a component keeps;
-- `secrets`, the component's environment, and `clock`, `random` and
-  `log`.
+- `clock`, `random` and `log`.
 
 ## Its configuration
 
-`Config::from_secrets` reads `DATABASE_URL` from the component's
-environment: `postgres://…` or `postgresql://…` is a Postgres server,
-`sqlite:` and a label one of Spin's SQLite databases, and nothing at all
-Spin's own, `default`.
+The host reads no environment. It is handed a `Config` by the second
+function `export!` names, before it opens anything, and a component
+whose function answers none is not run.
 
-`export!(app, configure)` hands that configuration to `configure`, a
-`fn(Config) -> Config`, before the host opens anything, so a component
-sets what its environment does not say: how long SQLite is waited for,
-the certificate authority of its own Postgres server, and how its queues
-are polled.
+`Config::from_secrets` reads `DATABASE_URL` from the secrets it is
+handed, a component's environment through `lunarlight-secret`'s
+`EnvSecrets` say: `postgres://…` or `postgresql://…` is a Postgres
+server, and `sqlite:` and a label one of Spin's SQLite databases, whose
+own is `sqlite:default`. An address that is not set is refused, by its
+name.
+
+An application that keeps its state in one database wherever it runs
+names it with `Config::new`. Either way the function sets what else it
+knows: how long SQLite is waited for, the certificate authority of its
+own Postgres server, and how its queues are polled.
 
 ## Its scheduled jobs and its queues
 
