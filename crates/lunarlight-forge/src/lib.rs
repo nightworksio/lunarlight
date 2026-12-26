@@ -38,7 +38,8 @@
 //!   GitLab by its number. A [`Forge`] is `lunarlight_gitconfig`'s, the one
 //!   value every component names a forge by; [`public_api`] and
 //!   [`page_of`] say where each forge's public API is and how many items a
-//!   page of it asks for.
+//!   page of it asks for, and [`container_registry_of`] the host of the
+//!   container registry beside an API.
 //! - The flows a repository starts: [`List`] of [`Issue`]s, [`PullRequest`]s,
 //!   [`Commit`]s and [`Release`]s, page by page, as [`Listed`]; [`Get`] of
 //!   one of them; and [`Create`], which opens a [`NewIssue`] or a
@@ -374,7 +375,10 @@ pub use file::{
 pub use gesture::{LabelEvent, PushRecord};
 pub use graphql::{GRAPHQL_RATE_LIMITED, GRAPHQL_RATE_LIMITED_AT};
 pub use hook::{Hook, HookConfig, HookEvent, Integration, NewHook};
-pub use hosts::{CODEBERG_HOST, GHE_COM, GITHUB_HOST, GITLAB_HOST, api_of, forge_of, is_server};
+pub use hosts::{
+    CODEBERG_HOST, GHE_COM, GITHUB_HOST, GITLAB_HOST, api_of, container_registry_of, forge_of,
+    is_server,
+};
 pub use identity::{
     FORGEJO_IDENTITY_SCOPES, GITHUB_IDENTITY_SCOPES, GITLAB_IDENTITY_SCOPES, Identifying, Identity,
     MOST_DISPLAY_NAME, MOST_EMAIL, MOST_EMAILS, MOST_LOGIN, identity_scopes,

@@ -39,7 +39,8 @@ What is here:
   GitLab by its number. A `Forge` is `lunarlight_gitconfig`'s, the one
   value every component names a forge by; `public_api` and
   `page_of` say where each forge's public API is and how many items a
-  page of it asks for.
+  page of it asks for, and `container_registry_of` the host of the
+  container registry beside an API.
 - The flows a repository starts: `List` of `Issue`s, `PullRequest`s,
   `Commit`s and `Release`s, page by page, as `Listed`; `Get` of
   one of them; and `Create`, which opens a `NewIssue` or a
