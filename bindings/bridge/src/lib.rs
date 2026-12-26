@@ -27,6 +27,8 @@
 //!   it, replaying it, and recording one through the host's own client,
 //!   asked through the question loop, with the gate that hands over no
 //!   recording that still holds a secret;
+//! - `cloudevents`: an event as CloudEvents 1.0 writes one, read from JSON, a
+//!   batch and HTTP, and written as each;
 //! - `doctor`: a doctor's report, from what its checks found, and its seven
 //!   renderings;
 //! - `egress`: the address check, where a connection may be made by a
@@ -175,6 +177,8 @@
 
 #[cfg(feature = "cassette")]
 pub mod cassette;
+#[cfg(feature = "cloudevents")]
+pub mod cloudevents;
 #[cfg(feature = "doctor")]
 pub mod doctor;
 #[cfg(feature = "egress")]
@@ -234,6 +238,8 @@ pub const VERSION: &str = env!("CARGO_PKG_VERSION");
 const CARRIED: &[&str] = &[
     #[cfg(feature = "cassette")]
     "cassette",
+    #[cfg(feature = "cloudevents")]
+    "cloudevents",
     #[cfg(feature = "doctor")]
     "doctor",
     #[cfg(feature = "egress")]
@@ -307,6 +313,7 @@ mod tests {
         let mut carried = serde_json::Map::new();
         for (on, name) in [
             (cfg!(feature = "cassette"), "cassette"),
+            (cfg!(feature = "cloudevents"), "cloudevents"),
             (cfg!(feature = "doctor"), "doctor"),
             (cfg!(feature = "egress"), "egress"),
             (cfg!(feature = "locale"), "locale"),

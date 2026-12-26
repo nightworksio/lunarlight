@@ -21,6 +21,7 @@
     test,
     any(
         feature = "cassette",
+        feature = "cloudevents",
         feature = "doctor",
         feature = "egress",
         feature = "locale",
@@ -41,6 +42,8 @@ mod surface {
 
 #[cfg(test)]
 mod cassette;
+#[cfg(test)]
+mod cloudevents;
 #[cfg(test)]
 mod doctor;
 #[cfg(test)]

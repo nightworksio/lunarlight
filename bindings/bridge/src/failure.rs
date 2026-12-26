@@ -120,6 +120,7 @@ pub(crate) trait Kinded: fmt::Display {
 /// The request `json` holds, read as `T`.
 #[cfg(any(
     feature = "cassette",
+    feature = "cloudevents",
     feature = "doctor",
     feature = "egress",
     feature = "locale",
@@ -141,7 +142,7 @@ pub(crate) fn read<'a, T: serde::Deserialize<'a>>(json: &'a str) -> Result<T, Fa
 /// reads a struct from a list as well, by the place of each field, so a
 /// struct whose every field may be left out would read `[]` as `{}`, and
 /// a request of the wrong shape would pass for one that leaves all out.
-#[cfg(any(feature = "cassette", feature = "egress"))]
+#[cfg(any(feature = "cassette", feature = "cloudevents", feature = "egress"))]
 pub(crate) fn read_object<T: serde::de::DeserializeOwned>(json: &str) -> Result<T, Failure> {
     let object: Map<String, Value> = read(json)?;
     T::deserialize(Value::Object(object)).map_err(|error| Failure::request(&error))
@@ -236,6 +237,7 @@ mod tests {
     fn what_is_read_is_what_was_written() {
         #[cfg(any(
             feature = "cassette",
+            feature = "cloudevents",
             feature = "doctor",
             feature = "egress",
             feature = "locale",

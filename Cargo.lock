@@ -1896,6 +1896,7 @@ dependencies = [
  "jiff",
  "lunarlight-cassette",
  "lunarlight-clock",
+ "lunarlight-cloudevents",
  "lunarlight-crypto",
  "lunarlight-crypto-rustcrypto",
  "lunarlight-doctor",
