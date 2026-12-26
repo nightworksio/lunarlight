@@ -18,7 +18,9 @@ an edit is a list of byte ranges to replace.
   stranger's JSON, which two readers could read as saying two things.
   `parse_object` reads a stranger's bytes so in one call, as UTF-8
   and as one object, which is what an answer, a delivery or a record
-  is.
+  is. `parse_frame` reads a text so within its reader's own limits,
+  and refuses it as one of the reader's own reasons, a `Refusal`,
+  which is how a message of a connection is read.
 - `Document::set`, `put`, `insert`,
   `remove` and `rename` plan an
   edit by path as `Edits`, which a caller applies with
@@ -42,6 +44,8 @@ an edit is a list of byte ranges to replace.
   way to it: read within the same `Limits` as a document, written
   back escaped, resolved by `Document::pointed`, and made for any
   value by `Node::pointer`.
+- `Node::as_u64` reads a number written in digits alone as the whole
+  number it is, to 2⁶⁴ − 1, and never through a double.
 - `Node::duration` reads a number as a span of time in a `Unit`,
   the unit of time of `units`, as a service names a wait in a body,
   exactly as it is written in decimal and not through a double, so that

@@ -4,7 +4,9 @@
 use lunarlight_problem::{Code, Explain, Problem};
 
 use crate::placeholder::PlaceholderError;
-use crate::{ErrorKind, EvaluationError, MessageError, NotACount, NotANumber, PluralFormsError};
+use crate::{
+    ErrorKind, EvaluationError, MessageError, NotACount, NotANumber, PluralFormsError, PseudoError,
+};
 
 /// What it means that a message was written with errors.
 const WRITTEN: &str =
@@ -102,6 +104,31 @@ impl Explain for PlaceholderError {
     }
 }
 
+/// A message that cannot be read is explained as the reader explains its
+/// first error; the options are the application's own, and a message too
+/// long to be written is one to lengthen by less.
+impl Explain for PseudoError {
+    fn explain(&self, code: Code) -> Problem {
+        if let Some(first) = self.errors().first() {
+            return first.explain(code);
+        }
+        let (means, todo) = match self {
+            Self::PseudoTooLong => (
+                "What would be written is longer than a message that is read.",
+                "Lengthen it by a smaller share, or make several messages of it.",
+            ),
+            Self::Unreadable(_) => ("Nothing is written of it.", "Correct the message."),
+            _ => (
+                "No message is written with these options.",
+                "Give a share and brackets within their bounds, and brackets without a character \
+                 a message gives a meaning.",
+            ),
+        };
+        let what = "A message could not be written as a pseudo-localised one.";
+        Problem::new(code, what, means, todo).with_detail(&self.to_string())
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -181,6 +208,43 @@ mod tests {
             "gettext shows the first form for that count."
         );
         assert_eq!(problem.todo(), "Correct the expression of the header.");
+    }
+
+    #[test]
+    fn a_message_that_is_not_pseudo_localised_says_why() {
+        let options = (
+            "No message is written with these options.",
+            "Give a share and brackets within their bounds, and brackets without a character \
+             a message gives a meaning.",
+        );
+        let long = (
+            "What would be written is longer than a message that is read.",
+            "Lengthen it by a smaller share, or make several messages of it.",
+        );
+        let unread = ("Nothing is written of it.", "Correct the message.");
+        let explained = [
+            (PseudoError::ShareOutOfBounds, options),
+            (PseudoError::BracketTooLong, options),
+            (PseudoError::BracketCharacter, options),
+            (PseudoError::PseudoTooLong, long),
+            (PseudoError::Unreadable(Vec::new()), unread),
+        ];
+        for (error, (means, todo)) in explained {
+            let problem = error.explain(BAD_MESSAGE);
+            assert_eq!(problem.code(), BAD_MESSAGE);
+            assert_eq!(
+                problem.what(),
+                "A message could not be written as a pseudo-localised one."
+            );
+            assert_eq!(problem.detail(), Some(error.to_string().as_str()));
+            assert_eq!((problem.means(), problem.todo()), (means, todo));
+        }
+        // A message that cannot be read is explained as its first error is.
+        let errors = crate::Message::parse("{a {b} c} {} {d", crate::Syntax::One).unwrap_err();
+        assert!(errors.len() > 1);
+        let problem = PseudoError::Unreadable(errors.clone()).explain(BAD_MESSAGE);
+        assert_eq!(problem, errors[0].explain(BAD_MESSAGE));
+        assert_eq!(problem.what(), "Something is wrong with the message.");
     }
 
     #[test]

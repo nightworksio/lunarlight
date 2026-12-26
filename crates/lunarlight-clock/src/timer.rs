@@ -48,31 +48,14 @@ lunarlight_port::port! {
 
 #[cfg(test)]
 mod tests {
-    use std::future::{Future, pending, ready};
+    use std::future::{Future, pending};
     use std::sync::Arc;
-    use std::sync::Mutex;
     use std::task::Poll;
 
     use lunarlight_testkit::{poll_once, sendable};
 
     use super::*;
-
-    /// A timer that notes each wait it is asked for and waits for none.
-    #[derive(Default)]
-    struct Noted(Mutex<Vec<Duration>>);
-
-    impl Noted {
-        fn asked(&self) -> Vec<Duration> {
-            self.0.lock().unwrap().clone()
-        }
-    }
-
-    impl Timer for Noted {
-        fn sleep(&self, duration: Duration) -> impl Future<Output = ()> + Send {
-            self.0.lock().unwrap().push(duration);
-            ready(())
-        }
-    }
+    use crate::testing::Noted;
 
     /// A timer whose wait never ends.
     struct Never;

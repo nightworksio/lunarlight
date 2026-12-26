@@ -1,0 +1,12 @@
+{
+  "component": "codegen",
+  "case": "property/kept-word-typeof",
+  "input": {
+    "name": "typeof"
+  },
+  "expect": {
+    "ok": {
+      "property": "typeof"
+    }
+  }
+}

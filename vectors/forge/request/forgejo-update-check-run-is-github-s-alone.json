@@ -1,0 +1,16 @@
+{
+  "component": "forge",
+  "case": "request/forgejo-update-check-run-is-github-s-alone",
+  "input": {
+    "forge": "forgejo",
+    "call": {
+      "update_check_run": {
+        "id": 4,
+        "status": "queued"
+      }
+    }
+  },
+  "expect": {
+    "error": "unsupported"
+  }
+}

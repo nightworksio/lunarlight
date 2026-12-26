@@ -1,0 +1,12 @@
+{
+  "component": "codegen",
+  "case": "property/bare-underscore-first",
+  "input": {
+    "name": "_id"
+  },
+  "expect": {
+    "ok": {
+      "property": "_id"
+    }
+  }
+}

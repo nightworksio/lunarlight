@@ -1,0 +1,11 @@
+{
+  "component": "browser",
+  "case": "bidi/message/error-without-its-code",
+  "input": {
+    "frame": "{\"type\":\"error\",\"id\":5,\"message\":\"m\"}"
+  },
+  "expect": {
+    "at": 0,
+    "error": "malformed"
+  }
+}

@@ -1,0 +1,21 @@
+{
+  "component": "mcp",
+  "case": "refused/an-output-schema-that-is-no-object",
+  "input": {
+    "server": {
+      "name": "acme",
+      "version": "1",
+      "tools": [
+        {
+          "name": "a",
+          "input": "{\"type\":\"object\"}",
+          "output": "1"
+        }
+      ]
+    }
+  },
+  "expect": {
+    "error": "bad_schema",
+    "detail": "invalid"
+  }
+}

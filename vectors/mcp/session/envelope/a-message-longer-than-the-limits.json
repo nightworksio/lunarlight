@@ -1,0 +1,35 @@
+{
+  "component": "mcp",
+  "case": "session/envelope/a-message-longer-than-the-limits",
+  "input": {
+    "server": {
+      "name": "acme",
+      "version": "1.0.0",
+      "limits": {
+        "bytes": 8
+      }
+    },
+    "resumed": {
+      "revision": "2025-11-25",
+      "phase": "ready"
+    },
+    "steps": [
+      {
+        "receive": "{\"jsonrpc\":\"2.0\",\"id\":1,\"method\":\"ping\"}"
+      }
+    ]
+  },
+  "expect": {
+    "ok": [
+      {
+        "steps": [
+          {
+            "reply": "{\"jsonrpc\":\"2.0\",\"error\":{\"code\":-32600,\"message\":\"Invalid Request\"},\"id\":null}"
+          }
+        ],
+        "phase": "ready",
+        "pending": 0
+      }
+    ]
+  }
+}

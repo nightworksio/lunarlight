@@ -9,4 +9,6 @@
 // application's own functions, each a [MessageFunction], by their names. A
 // place is the first byte of the message in UTF-8 and the one after the
 // last, as in the vectors.
+//
+// A [Pseudo] writes a message as a pseudo-localised one of the same syntax.
 package messageformat

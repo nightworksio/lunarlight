@@ -1,0 +1,17 @@
+{
+  "component": "browser",
+  "case": "shots/cdp/plan-with-an-address-that-is-a-script",
+  "input": {
+    "plan": {
+      "urls": [
+        "https://a.example/",
+        "javascript:alert(1)"
+      ]
+    },
+    "steps": []
+  },
+  "expect": {
+    "at": 1,
+    "error": "bad_url"
+  }
+}

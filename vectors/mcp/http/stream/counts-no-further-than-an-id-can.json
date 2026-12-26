@@ -1,0 +1,31 @@
+{
+  "component": "mcp",
+  "case": "http/stream/counts-no-further-than-an-id-can",
+  "input": {
+    "state": "{\"stream\":1,\"next\":9007199254740991,\"floor\":0,\"kept\":[]}",
+    "steps": [
+      {
+        "event": "a"
+      },
+      {
+        "event": "b"
+      },
+      {
+        "prime": "2025-11-25"
+      }
+    ]
+  },
+  "expect": {
+    "ok": [
+      {
+        "ok": "id: 1-9007199254740991\ndata: a\n\n"
+      },
+      {
+        "error": "too_many"
+      },
+      {
+        "error": "too_many"
+      }
+    ]
+  }
+}

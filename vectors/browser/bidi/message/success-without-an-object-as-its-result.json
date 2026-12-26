@@ -1,0 +1,11 @@
+{
+  "component": "browser",
+  "case": "bidi/message/success-without-an-object-as-its-result",
+  "input": {
+    "frame": "{\"type\":\"success\",\"id\":5,\"result\":7}"
+  },
+  "expect": {
+    "at": 0,
+    "error": "malformed"
+  }
+}

@@ -72,9 +72,9 @@ and sized.
 - Text: `locale`, `messageformat`, `lines`, `glob`, `named`.
 - Time: `clock`, `backoff`, `pace`, `calendar`, `schedule`, `ical`.
 - Data and the web: `statement`, `ident`, `crawl`, `jsonld`, `hls`,
-  `activitypub`.
-- Services and tools: `mail`, `gateway`, `forge`, `ci`, `version`,
-  `problem`, `trace`, `doctor`, `cassette`.
+  `activitypub`, `browser`.
+- Services and tools: `mail`, `gateway`, `mcp`, `forge`, `ci`,
+  `version`, `problem`, `trace`, `doctor`, `cassette`.
 
 Each [component page](../components/README.md) shows its TypeScript
 beside its Rust.

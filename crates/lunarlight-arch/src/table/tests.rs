@@ -20,7 +20,7 @@ fn the_layers_are_ordered_as_spec_2_2_orders_them() {
 #[test]
 fn the_core_crates_are_every_component_but_the_adapters_and_the_tooling() {
     let core: Vec<&str> = core_crates().collect();
-    assert_eq!(core.len(), 84);
+    assert_eq!(core.len(), 87);
     assert!(core.contains(&"lunarlight-egress"));
     assert!(
         !core
@@ -66,7 +66,9 @@ fn the_engines_are_the_crates_of_layer_two() {
             "lunarlight-registry",
             "lunarlight-crawl",
             "lunarlight-jsonld",
-            "lunarlight-translate"
+            "lunarlight-translate",
+            "lunarlight-mcp",
+            "lunarlight-browser"
         ]
     );
 }
@@ -119,7 +121,8 @@ fn its_own_clippy_toml_is_for_adapters_tooling_two_ports_golden_files_check_and_
             ("lunarlight-clock", 1),
             ("lunarlight-testkit", 9),
             ("lunarlight-php", 1),
-            ("lunarlight-check", 9)
+            ("lunarlight-check", 9),
+            ("lunarlight-shots", 10)
         ],
         "rand asks the host through getrandom, which no ban names"
     );
@@ -196,6 +199,7 @@ fn the_tooling_and_only_the_tooling_is_outside_the_layers() {
             "lunarlight-fuzz",
             "lunarlight-redact-probe",
             "lunarlight-check",
+            "lunarlight-shots",
         ],
         "every other crate that is not core adapts a component, is the native client `trace` sends gRPC through, is what the native adapters share, is one of Moth's hosts, or is Moth's derives"
     );

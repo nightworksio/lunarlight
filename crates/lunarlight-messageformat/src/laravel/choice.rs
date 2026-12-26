@@ -93,7 +93,7 @@ impl Condition {
 
 /// What PHP's `\s` is without Unicode: a space, and a tab to a carriage
 /// return.
-fn space(character: char) -> bool {
+pub(crate) fn space(character: char) -> bool {
     matches!(character, ' ' | '\t'..='\r')
 }
 

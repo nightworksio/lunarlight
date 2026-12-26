@@ -1,0 +1,13 @@
+{
+  "component": "codegen",
+  "case": "property/bare-in-ascii",
+  "input": {
+    "name": "cafe",
+    "ascii": true
+  },
+  "expect": {
+    "ok": {
+      "property": "cafe"
+    }
+  }
+}

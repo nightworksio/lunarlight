@@ -1,0 +1,12 @@
+{
+  "component": "codegen",
+  "case": "property/kept-word-enum",
+  "input": {
+    "name": "enum"
+  },
+  "expect": {
+    "ok": {
+      "property": "enum"
+    }
+  }
+}

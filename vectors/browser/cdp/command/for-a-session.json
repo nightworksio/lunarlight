@@ -1,0 +1,15 @@
+{
+  "component": "browser",
+  "case": "cdp/command/for-a-session",
+  "input": {
+    "id": 7,
+    "method": "Page.enable",
+    "params": {},
+    "session": "S1"
+  },
+  "expect": {
+    "ok": {
+      "frame": "{\"id\":7,\"method\":\"Page.enable\",\"params\":{},\"sessionId\":\"S1\"}"
+    }
+  }
+}

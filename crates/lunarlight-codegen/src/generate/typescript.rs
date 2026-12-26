@@ -7,13 +7,20 @@
 //! itself through aliases and unions alone, with no array, tuple, map or
 //! interface between, is one TypeScript refuses to read (TS2456), so it is
 //! written as `unknown`, as PHP writes `mixed` where it cannot say one.
+//!
+//! Each file is written as Prettier writes it with its defaults, so that
+//! `prettier --check` passes over it: a line a name makes too wide is
+//! broken where Prettier breaks it, or marked as one it leaves.
 
 use lunarlight_schema::Constant;
 
+use super::layout::put;
 use super::plan::{Body, Fields, Item, Plan, Planned, Remaining};
+use super::typescript_layout::{IGNORE, Stated, Type, either, number, statement};
 use super::{File, HEADER};
 use crate::language::Language;
 use crate::literal::Style;
+use crate::property::property;
 use crate::writer::Writer;
 
 /// The files of `plan`: one for each type, and `index.ts`.
@@ -132,38 +139,41 @@ fn written(plan: &Plan, id: usize, item: &Item) -> String {
         Body::Tagged {
             variants, other, ..
         } => {
-            let options: Vec<&str> = variants
+            let options = variants
                 .iter()
                 .map(|choice| &choice.item)
                 .chain(other)
-                .map(|item| item.name.as_str())
+                .map(|item| Type::atom(&item.name))
                 .collect();
-            writer.line(&format!("export type {name} = {};", options.join(" | ")));
+            alias(&mut writer, name, &Type::union(options));
         }
         Body::Untagged(options) => {
-            let options: Vec<String> = options.iter().map(ty).collect();
-            writer.line(&format!("export type {name} = {};", options.join(" | ")));
+            alias(
+                &mut writer,
+                name,
+                &Type::union(options.iter().map(ty).collect()),
+            );
         }
         Body::Words(words) => {
-            let mut values: Vec<String> = words.iter().map(|word| literal(&word.value)).collect();
+            let mut values: Vec<Type> = words
+                .iter()
+                .map(|word| Type::Atom(literal(&word.value)))
+                .collect();
             if item.open {
-                values.push(UNRECOGNISED.to_owned());
+                values.push(Type::atom(UNRECOGNISED));
             }
-            writer.line(&format!("export type {name} = {};", values.join(" | ")));
+            alias(&mut writer, name, &Type::union(values));
         }
-        Body::Alias(planned) => {
-            writer.line(&format!("export type {name} = {};", ty(planned)));
-        }
+        Body::Alias(planned) => alias(&mut writer, name, &ty(planned)),
         Body::Unrecognised { tag: Some(tag), .. } => {
             writer.open(&format!("export interface {name} {{"));
-            writer.line(&format!("{}: {UNRECOGNISED};", key(tag)));
+            member(&mut writer, tag, "", &Type::atom(UNRECOGNISED));
             writer.line("[key: string]: unknown;");
             writer.close("}");
         }
         Body::Unrecognised { tag: None, .. } => {
-            writer.line(&format!(
-                "export type {name} = {UNRECOGNISED} | {{ [key: string]: unknown }};"
-            ));
+            let held = format!("{UNRECOGNISED} | {{ [key: string]: unknown }}");
+            put(&mut writer, either(&format!("export type {name} ="), &held));
         }
     }
     writer.finish()
@@ -218,19 +228,19 @@ fn interface(writer: &mut Writer, name: &str, tag: Option<(&String, &String)>, f
     }
     writer.open(&format!("export interface {name} {{"));
     if let Some((tag, value)) = tag {
-        writer.line(&format!("{}: {};", key(tag), literal(value)));
+        member(writer, tag, "", &Type::Atom(literal(value)));
     }
-    let mut values: Vec<String> = Vec::new();
+    let mut values: Vec<Type> = Vec::new();
     for field in &fields.fields {
         if let Some(doc) = &field.doc {
             writer.doc(doc);
         }
         let written = ty(&field.ty);
         let mark = if field.required { "" } else { "?" };
-        writer.line(&format!("{}{mark}: {written};", key(&field.json)));
+        member(writer, &field.json, mark, &written);
         values.push(written);
         if !field.required {
-            values.push("undefined".to_owned());
+            values.push(Type::atom("undefined"));
         }
     }
     if let Remaining::Typed { ty: rest, .. } = &fields.rest {
@@ -238,53 +248,77 @@ fn interface(writer: &mut Writer, name: &str, tag: Option<(&String, &String)>, f
         // the index's type is each of theirs.
         let mut all = vec![ty(rest)];
         if let Some((_, value)) = tag {
-            all.push(literal(value));
+            all.push(Type::Atom(literal(value)));
         }
         all.extend(values);
-        let mut index: Vec<String> = Vec::with_capacity(all.len());
+        let mut index: Vec<Type> = Vec::with_capacity(all.len());
         for one in all {
             if !index.contains(&one) {
                 index.push(one);
             }
         }
-        let written = if index.iter().any(|one| one == "unknown") {
-            "unknown".to_owned()
+        let unknown = Type::atom("unknown");
+        let written = if index.contains(&unknown) {
+            unknown
         } else {
-            index.join(" | ")
+            Type::union(index)
         };
-        writer.line(&format!("[key: string]: {written};"));
+        let depth = writer.depth();
+        put(
+            writer,
+            statement("[key: string]:", &written, depth, Stated::Index),
+        );
     }
     writer.close("}");
 }
 
 /// `planned` as a TypeScript type.
-fn ty(planned: &Planned) -> String {
+fn ty(planned: &Planned) -> Type {
     match planned {
-        Planned::Any => "unknown".to_owned(),
-        Planned::Null => "null".to_owned(),
-        Planned::Boolean => "boolean".to_owned(),
-        Planned::Integer(_) | Planned::Number => "number".to_owned(),
-        Planned::String => "string".to_owned(),
-        Planned::Constants(values) => {
-            let values: Vec<String> = values.iter().map(constant).collect();
-            values.join(" | ")
-        }
-        Planned::List(item) => {
-            let item = ty(item);
-            if item.contains(" | ") {
-                format!("({item})[]")
-            } else {
-                format!("{item}[]")
-            }
-        }
-        Planned::Tuple(items) => {
-            let items: Vec<String> = items.iter().map(ty).collect();
-            format!("[{}]", items.join(", "))
-        }
-        Planned::Map(value) => format!("{{ [key: string]: {} }}", ty(value)),
-        Planned::Nullable(inner) => format!("{} | null", ty(inner)),
-        Planned::Item(item) => item.name.clone(),
+        Planned::Any => Type::atom("unknown"),
+        Planned::Null => Type::atom("null"),
+        Planned::Boolean => Type::atom("boolean"),
+        Planned::Integer(_) | Planned::Number => Type::atom("number"),
+        Planned::String => Type::atom("string"),
+        Planned::Constants(values) => Type::union(
+            values
+                .iter()
+                .map(|value| Type::Atom(constant(value)))
+                .collect(),
+        ),
+        Planned::List(item) => Type::List(Box::new(ty(item))),
+        Planned::Tuple(items) => Type::Tuple(items.iter().map(ty).collect()),
+        Planned::Map(value) => Type::Map(Box::new(ty(value))),
+        Planned::Nullable(inner) => Type::union(vec![ty(inner), Type::atom("null")]),
+        Planned::Item(item) => Type::atom(&item.name),
     }
+}
+
+/// Writes that the type `name` is `ty`.
+fn alias(writer: &mut Writer, name: &str, ty: &Type) {
+    let depth = writer.depth();
+    let lead = format!("export type {name} =");
+    put(writer, statement(&lead, ty, depth, Stated::Alias));
+}
+
+/// Writes the member `name` of an interface, of `ty`, with `mark` after
+/// its name.
+fn member(writer: &mut Writer, name: &str, mark: &str, ty: &Type) {
+    let lead = format!("{}{mark}:", key(name));
+    // A name written in brackets is one of the few `property` writes so.
+    let stated = if lead.starts_with('[') {
+        Stated::Computed
+    } else {
+        Stated::Member
+    };
+    let mut written = statement(&lead, ty, writer.depth(), stated);
+    // Prettier takes the quotes off a name it reads as an identifier, and
+    // it reads one in letters beyond ASCII, which are quoted here whatever
+    // they are. So such a name is one Prettier is told to leave.
+    if !name.is_ascii() && written.first().is_none_or(|first| first != IGNORE) {
+        written.insert(0, IGNORE.to_owned());
+    }
+    put(writer, written);
 }
 
 /// `value` as a TypeScript literal type.
@@ -293,24 +327,14 @@ fn constant(value: &Constant) -> String {
         Constant::Null => "null".to_owned(),
         Constant::Bool(true) => "true".to_owned(),
         Constant::Bool(false) => "false".to_owned(),
-        Constant::Number(written) => written.clone(),
+        Constant::Number(written) => number(written),
         Constant::String(text) => literal(text),
     }
 }
 
-/// A property's name: as it is where it is an identifier, and otherwise as
-/// a string literal.
+/// A property's name, quoted as Prettier writes one where it is.
 fn key(name: &str) -> String {
-    let mut characters = name.chars();
-    let identifier = characters
-        .next()
-        .is_some_and(|first| first.is_ascii_alphabetic() || first == '_' || first == '$')
-        && characters.all(|next| next.is_ascii_alphanumeric() || next == '_' || next == '$');
-    if identifier {
-        name.to_owned()
-    } else {
-        literal(name)
-    }
+    property(name, Style::default())
 }
 
 /// `text` as a TypeScript string literal, in double quotes as Prettier

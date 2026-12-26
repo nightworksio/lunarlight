@@ -1,0 +1,31 @@
+{
+  "component": "mcp",
+  "case": "http/stream/events-numbered-from-one",
+  "input": {
+    "number": 3,
+    "steps": [
+      {
+        "event": "{}"
+      },
+      {
+        "event": "[1]"
+      },
+      {
+        "expose": true
+      }
+    ]
+  },
+  "expect": {
+    "ok": [
+      {
+        "ok": "id: 3-1\ndata: {}\n\n"
+      },
+      {
+        "ok": "id: 3-2\ndata: [1]\n\n"
+      },
+      {
+        "ok": "{\"stream\":3,\"next\":3,\"floor\":0,\"kept\":[[1,\"{}\"],[2,\"[1]\"]]}"
+      }
+    ]
+  }
+}

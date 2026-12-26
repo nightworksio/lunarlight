@@ -1,0 +1,12 @@
+{
+  "component": "codegen",
+  "case": "property/kept-word-let",
+  "input": {
+    "name": "let"
+  },
+  "expect": {
+    "ok": {
+      "property": "let"
+    }
+  }
+}

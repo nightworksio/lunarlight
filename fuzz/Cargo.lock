@@ -726,6 +726,22 @@ dependencies = [
 ]
 
 [[package]]
+name = "lunarlight-browser"
+version = "0.0.0"
+dependencies = [
+ "jiff",
+ "lunarlight-clock",
+ "lunarlight-encoding",
+ "lunarlight-http",
+ "lunarlight-json",
+ "lunarlight-lines",
+ "lunarlight-port",
+ "lunarlight-secret",
+ "lunarlight-socket",
+ "lunarlight-url",
+]
+
+[[package]]
 name = "lunarlight-bytes"
 version = "0.0.0"
 
@@ -911,6 +927,7 @@ dependencies = [
  "lunarlight-activitypub",
  "lunarlight-aws",
  "lunarlight-backoff",
+ "lunarlight-browser",
  "lunarlight-cbor",
  "lunarlight-chat",
  "lunarlight-ci",
@@ -940,6 +957,7 @@ dependencies = [
  "lunarlight-locale",
  "lunarlight-mail",
  "lunarlight-markdown",
+ "lunarlight-mcp",
  "lunarlight-messageformat",
  "lunarlight-oauth",
  "lunarlight-oci",
@@ -1127,6 +1145,20 @@ dependencies = [
  "markdown",
  "toml",
  "unicode-segmentation",
+]
+
+[[package]]
+name = "lunarlight-mcp"
+version = "0.0.0"
+dependencies = [
+ "lunarlight-encoding",
+ "lunarlight-http",
+ "lunarlight-json",
+ "lunarlight-named",
+ "lunarlight-rand",
+ "lunarlight-schema",
+ "lunarlight-secret",
+ "lunarlight-sse",
 ]
 
 [[package]]

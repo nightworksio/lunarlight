@@ -21,6 +21,7 @@ use Lunarlight\JsonLd\Duration as JsonLdDuration;
 use Lunarlight\JsonLd\Script;
 use Lunarlight\MessageFormat\Message;
 use Lunarlight\MessageFormat\PluralForms;
+use Lunarlight\MessageFormat\Pseudo;
 use Lunarlight\Named\Nearest;
 use Lunarlight\Problem;
 use Lunarlight\Redact\Alike;
@@ -143,6 +144,12 @@ final class NoTraceShowsTest extends TestCase
             ],
             'a key that is no PEM' => [static fn(): mixed => new PrivateKey(self::SECRET)],
             'a message that cannot be read' => [static fn(): mixed => Message::parse('{' . self::SECRET)],
+            'a message that cannot be written as a pseudo-localised one' => [
+                static fn(): mixed => Pseudo::preset('expanded')->write('{' . self::SECRET, 'mf1'),
+            ],
+            'a message of Laravel that is too long to write' => [
+                static fn(): mixed => Pseudo::preset('expanded')->laravel(str_repeat(self::SECRET, 9000)),
+            ],
             'a count that has no form' => [
                 static fn(): mixed => PluralForms::parse('nplurals=2; plural=n/0;')->evaluate('1'),
             ],

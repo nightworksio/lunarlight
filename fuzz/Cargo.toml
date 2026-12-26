@@ -21,6 +21,8 @@ lunarlight-activitypub = { path = "../crates/lunarlight-activitypub" }
 lunarlight-aws = { path = "../crates/lunarlight-aws" }
 # A breaker read from any JSON a store holds, and taken through any run.
 lunarlight-backoff = { path = "../crates/lunarlight-backoff" }
+# A run of the shots handed any frames, in both protocols.
+lunarlight-browser = { path = "../crates/lunarlight-browser" }
 # The keys and attestations of passkeys, read in CTAP2's canonical form.
 lunarlight-cbor = { path = "../crates/lunarlight-cbor" }
 lunarlight-chat = { path = "../crates/lunarlight-chat" }
@@ -60,6 +62,7 @@ lunarlight-mail = { path = "../crates/lunarlight-mail", features = ["vendors"] }
 # With `html`, which is off by default: HTML read into Markdown is a target
 # of its own.
 lunarlight-markdown = { path = "../crates/lunarlight-markdown", features = ["html"] }
+lunarlight-mcp = { path = "../crates/lunarlight-mcp" }
 # With what a locale writes numbers, lists and dates with, so the target
 # writes a message through each.
 lunarlight-messageformat = { path = "../crates/lunarlight-messageformat", features = ["dates", "lists", "numbers"] }
@@ -437,6 +440,15 @@ test = false
 doc = false
 bench = false
 
+# `messageformat::Pseudo::write` in both syntaxes: what is written reads
+# back with the arguments and the markup of its source, once and twice.
+[[bin]]
+name = "messageformat_pseudo"
+path = "fuzz_targets/messageformat_pseudo.rs"
+test = false
+doc = false
+bench = false
+
 # `messageformat::placeholder` in every syntax, each placeholder read back
 # alone from its own bytes, and compared; and the same text as a plain
 # message of Laravel, with what it covers of a locale's categories.
@@ -746,6 +758,34 @@ test = false
 doc = false
 bench = false
 
+# `mcp`'s session against any messages in any order, in each revision:
+# every reply JSON on one line, no more questions held than the limits
+# take, each ticket answered once, and no phase gone back.
+[[bin]]
+name = "mcp_receive"
+path = "fuzz_targets/mcp_receive.rs"
+test = false
+doc = false
+bench = false
+
+# `mcp`'s stdio lines however an input is cut, within the bound, and a
+# message written as a line read back as itself.
+[[bin]]
+name = "mcp_stdio"
+path = "fuzz_targets/mcp_stdio.rs"
+test = false
+doc = false
+bench = false
+
+# `mcp`'s judging of any request over HTTP, and its reading of any session
+# id, event id and stream state, each written back as it was read.
+[[bin]]
+name = "mcp_http"
+path = "fuzz_targets/mcp_http.rs"
+test = false
+doc = false
+bench = false
+
 # `tar`'s reading of any bytes as an archive within the default limits and
 # small ones, every path below its directory and every bound held, and of
 # entries written as an archive, read as themselves and, changed, as any
@@ -785,6 +825,17 @@ bench = false
 [[bin]]
 name = "unicode_graphemes"
 path = "fuzz_targets/unicode_graphemes.rs"
+test = false
+doc = false
+bench = false
+
+# `browser::Shots` handed any frames, closes and times in any order, in
+# both protocols, holding to what it sends, to each page handed over once
+# and to the bounds of a page that was shot, and the same run driven over
+# a socket that receives them.
+[[bin]]
+name = "browser_shots"
+path = "fuzz_targets/browser_shots.rs"
 test = false
 doc = false
 bench = false

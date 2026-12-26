@@ -19,9 +19,12 @@
 //! `InvalidArgumentException` with every error, and an expression of gettext
 //! that has no value for a count an `Unevaluable`, a `RuntimeException` of
 //! its kind: only the extension makes either.
+//!
+//! A `Pseudo` writes a message as a pseudo-localised one of the same syntax.
 
 mod function;
 mod gettext;
+mod pseudo;
 mod samples;
 
 use std::collections::BTreeMap;
@@ -55,6 +58,8 @@ pub(crate) fn register(module: ModuleBuilder) -> ModuleBuilder {
         .class::<gettext::PluralForms>()
         .class::<Unreadable>()
         .class::<gettext::Unevaluable>()
+        .class::<pseudo::Pseudo>()
+        .class::<pseudo::PseudoRefused>()
         .class::<samples::Samples>()
         .class::<samples::Sample>()
 }

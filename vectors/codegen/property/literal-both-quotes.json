@@ -1,0 +1,12 @@
+{
+  "component": "codegen",
+  "case": "property/literal-both-quotes",
+  "input": {
+    "name": "it's \"so\""
+  },
+  "expect": {
+    "ok": {
+      "property": "'it\\'s \"so\"'"
+    }
+  }
+}

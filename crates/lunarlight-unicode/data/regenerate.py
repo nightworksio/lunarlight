@@ -532,7 +532,8 @@ def uts46_lines(status):
 class Copy(NamedTuple):
     """A module of TypeScript that holds copies of files of this directory: where the module is
     from the repository's root, the comment at its head, and each file with the constant the
-    module exports it as and the comment on the constant."""
+    module exports it as and the comment on the constant, and then the names of the lines of the
+    file the copy leaves out, where it holds a part of it."""
     path: str
     head: str
     tables: list
@@ -540,16 +541,26 @@ class Copy(NamedTuple):
 
 COPIES = [
     Copy(
-        "packages/ts/schema/src/format/data.ts",
-        "// What IDNA asks of each character a label may hold, as the Rust crate `lunarlight-schema` reads\n"
-        "// it through `lunarlight-idna`: the file `crates/lunarlight-unicode/data/idna.txt`, whose README\n"
-        "// says what its lines hold. Its `regenerate.py` writes the file and this copy of it, and a test\n"
-        "// holds the copy to the file.\n",
+        "packages/ts/idna/src/data.ts",
+        "// What IDNA asks of each character a label may hold, as the Rust crate `lunarlight-idna` reads it\n"
+        "// through `lunarlight-unicode`: the file `idna.txt` of `crates/lunarlight-unicode/data`, and of\n"
+        "// its `uts46.txt` every line but `mapped`, which only a name that is mapped reads. Its README\n"
+        "// says what their lines hold. Its `regenerate.py` writes the files and these copies of them, and\n"
+        "// a test holds each copy to its file.\n",
         [
             (
                 "idna.txt",
                 "IDNA",
                 "/** The tables, a table to a line: its name, then its runs of code points in hexadecimal. */\n",
+            ),
+            (
+                "uts46.txt",
+                "UTS46",
+                "/**\n"
+                " * What UTS #46's mapping keeps, takes out and reads two ways, a table to a line, without the\n"
+                " * characters it writes as others.\n"
+                " */\n",
+                "mapped",
             ),
         ],
     ),
@@ -618,10 +629,16 @@ def constant(file, name, doc, text):
     return f"{doc}export const {name}: string =\n{quoted};\n"
 
 
+def without(text, left):
+    """`text` without each line whose name, its first word, is one of `left`."""
+    return "".join(line for line in text.splitlines(keepends=True) if line.split(" ", 1)[0] not in left)
+
+
 def module(copy, data):
     """The module of `copy`, from the files of `data`."""
     constants = [
-        constant(file, name, doc, Path(data, file).read_text("utf-8")) for file, name, doc in copy.tables
+        constant(file, name, doc, without(Path(data, file).read_text("utf-8"), left))
+        for file, name, doc, *left in copy.tables
     ]
     return f"{copy.head}\n" + "\n".join(constants)
 

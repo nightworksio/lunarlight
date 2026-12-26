@@ -1,0 +1,194 @@
+{
+  "component": "browser",
+  "case": "shots/bidi/frame-after-the-page-s-time-fails-it-for-its-time",
+  "input": {
+    "plan": {
+      "urls": [
+        "https://app.example/pricing"
+      ]
+    },
+    "steps": [
+      {
+        "at_ms": 0,
+        "start": true
+      },
+      {
+        "at_ms": 10,
+        "frame": {
+          "id": 1,
+          "result": {
+            "capabilities": {},
+            "sessionId": "session-1"
+          },
+          "type": "success"
+        }
+      },
+      {
+        "at_ms": 20,
+        "frame": {
+          "id": 2,
+          "result": {
+            "subscription": "sub-1"
+          },
+          "type": "success"
+        }
+      },
+      {
+        "at_ms": 30,
+        "frame": {
+          "id": 3,
+          "result": {
+            "context": "C1"
+          },
+          "type": "success"
+        }
+      },
+      {
+        "at_ms": 40,
+        "frame": {
+          "id": 4,
+          "result": {},
+          "type": "success"
+        }
+      },
+      {
+        "at_ms": 30000,
+        "frame": {
+          "id": 5,
+          "result": {
+            "navigation": "N1",
+            "url": "https://app.example/pricing"
+          },
+          "type": "success"
+        }
+      },
+      {
+        "at_ms": 30010,
+        "frame": {
+          "id": 6,
+          "result": {},
+          "type": "success"
+        }
+      }
+    ]
+  },
+  "expect": {
+    "ok": [
+      {
+        "out": [
+          {
+            "send": {
+              "id": 1,
+              "method": "session.new",
+              "params": {
+                "capabilities": {}
+              }
+            }
+          },
+          {
+            "wait": 30000
+          }
+        ]
+      },
+      {
+        "out": [
+          {
+            "send": {
+              "id": 2,
+              "method": "session.subscribe",
+              "params": {
+                "events": [
+                  "browsingContext.contextDestroyed"
+                ]
+              }
+            }
+          },
+          {
+            "wait": 30000
+          }
+        ]
+      },
+      {
+        "out": [
+          {
+            "send": {
+              "id": 3,
+              "method": "browsingContext.create",
+              "params": {
+                "type": "tab"
+              }
+            }
+          },
+          {
+            "wait": 30000
+          }
+        ]
+      },
+      {
+        "out": [
+          {
+            "send": {
+              "id": 4,
+              "method": "browsingContext.setViewport",
+              "params": {
+                "context": "C1",
+                "devicePixelRatio": 1,
+                "viewport": {
+                  "height": 800,
+                  "width": 1280
+                }
+              }
+            }
+          },
+          {
+            "wait": 30000
+          }
+        ]
+      },
+      {
+        "out": [
+          {
+            "send": {
+              "id": 5,
+              "method": "browsingContext.navigate",
+              "params": {
+                "context": "C1",
+                "url": "https://app.example/pricing",
+                "wait": "complete"
+              }
+            }
+          },
+          {
+            "wait": 30000
+          }
+        ]
+      },
+      {
+        "out": [
+          {
+            "failed": {
+              "index": 0,
+              "reason": "timed_out",
+              "url": "https://app.example/pricing"
+            }
+          },
+          {
+            "send": {
+              "id": 6,
+              "method": "browsingContext.close",
+              "params": {
+                "context": "C1"
+              }
+            }
+          },
+          {
+            "done": true
+          }
+        ]
+      },
+      {
+        "out": []
+      }
+    ]
+  }
+}

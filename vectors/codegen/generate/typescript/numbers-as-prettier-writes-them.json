@@ -1,0 +1,28 @@
+{
+  "component": "codegen",
+  "case": "generate/typescript/numbers-as-prettier-writes-them",
+  "input": {
+    "language": "typescript",
+    "documents": [
+      [
+        "",
+        "{\"type\": \"object\", \"properties\": {\"score\": {\"enum\": [2.50, 1E10, -1.50, 1.0, 100, 1e-05, 3.5e00, -0.0, 12.3400e+03, \"x\"]}}, \"required\": [\"score\"]}"
+      ]
+    ],
+    "root": "Grade"
+  },
+  "expect": {
+    "ok": {
+      "files": [
+        {
+          "path": "grade.ts",
+          "text": "// Generated from a JSON Schema. Edit the schema, not this file.\n\nexport interface Grade {\n  score: 2.5 | 1e10 | -1.5 | 1.0 | 100 | 1e-5 | 3.5 | -0.0 | 12.34e3 | \"x\";\n}\n"
+        },
+        {
+          "path": "index.ts",
+          "text": "// Generated from a JSON Schema. Edit the schema, not this file.\n\nexport type { Grade } from \"./grade.js\";\n"
+        }
+      ]
+    }
+  }
+}

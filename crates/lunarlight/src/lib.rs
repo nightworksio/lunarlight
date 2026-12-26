@@ -91,6 +91,9 @@ pub use lunarlight_ip as ip;
 #[cfg(feature = "lines")]
 pub use lunarlight_lines as lines;
 
+#[cfg(feature = "lock")]
+pub use lunarlight_lock as lock;
+
 #[cfg(feature = "named")]
 pub use lunarlight_named as named;
 
@@ -178,6 +181,9 @@ pub use lunarlight_yaml as yaml;
 #[cfg(feature = "aws")]
 pub use lunarlight_aws as aws;
 
+#[cfg(feature = "browser")]
+pub use lunarlight_browser as browser;
+
 #[cfg(feature = "ci")]
 pub use lunarlight_ci as ci;
 
@@ -219,6 +225,9 @@ pub use lunarlight_mail as mail;
 
 #[cfg(feature = "markdown")]
 pub use lunarlight_markdown as markdown;
+
+#[cfg(feature = "mcp")]
+pub use lunarlight_mcp as mcp;
 
 #[cfg(feature = "messageformat")]
 pub use lunarlight_messageformat as messageformat;

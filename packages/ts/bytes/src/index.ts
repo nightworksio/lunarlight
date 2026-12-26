@@ -60,6 +60,8 @@ export {
     EARLIEST_TIMESTAMP_MILLIS,
     LATEST_TIMESTAMP,
     LATEST_TIMESTAMP_MILLIS,
+    millisLater,
+    millisOf,
     secondsOf,
 } from './timestamp.ts';
 export {

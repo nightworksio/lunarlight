@@ -1,0 +1,10 @@
+{
+  "component": "mcp",
+  "case": "stdio/write/a-line-end-after",
+  "input": {
+    "message": "{}\n"
+  },
+  "expect": {
+    "error": "embedded_newline"
+  }
+}

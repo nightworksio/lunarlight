@@ -1,0 +1,15 @@
+{
+  "component": "mcp",
+  "case": "http/stream/state/refused/no-floor",
+  "input": {
+    "limits": {
+      "events": 2,
+      "held": 4
+    },
+    "state": "{\"stream\":1,\"next\":1,\"kept\":[]}",
+    "steps": []
+  },
+  "expect": {
+    "error": "bad_state"
+  }
+}

@@ -45,6 +45,12 @@
     "rust",
     "typescript"
   ],
+  "LAYOUT": {
+    "RUST_DERIVE": 96,
+    "RUST_TUPLE": 60,
+    "RUST_WIDTH": 100,
+    "TYPESCRIPT_WIDTH": 80
+  },
   "NAMESPACE": "Types",
   "PLACES": [
     "function",

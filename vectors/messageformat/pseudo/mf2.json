@@ -1,0 +1,157 @@
+{
+  "component": "messageformat",
+  "case": "pseudo/mf2",
+  "input": {
+    "syntax": "mf2",
+    "pseudo": [
+      {
+        "options": {"preset": "expanded"},
+        "messages": [
+          "",
+          "Hello, {$name}!",
+          "{{}}",
+          ".local $x = {1} {{Total: {$x}}}",
+          ".input {$n :number} .match $n one {{{$n} file}} * {{{$n} files \\{sic\\}}}",
+          "{#b}Bold{/b} {|lit| :string}",
+          "Привет {$name}",
+          ".match $a * {{}}"
+        ]
+      },
+      {
+        "options": {"preset": "bracketed"},
+        "messages": [
+          "  a  ",
+          "{$a}",
+          "{{a}}  ",
+          "{{}} \n",
+          ".input {$n :number} .match $n 1 {{}} |{{| {{y}} * {{x}}",
+          "a \\\\ \\| b"
+        ]
+      },
+      {
+        "options": {"preset": "accented"},
+        "messages": [
+          "{|a b| :string @note=|c d|} e {$f :string u:id=g}",
+          ".input {$n :number} .match $n one {{One}} * {{Other}}"
+        ]
+      },
+      {
+        "options": {"accents": true, "share": 50, "open": "«", "close": "»"},
+        "messages": ["abc {$x} d"]
+      },
+      {
+        "options": {"accents": false, "share": 200, "open": "", "close": ""},
+        "messages": ["a\\{ "]
+      },
+      {
+        "options": {"accents": false, "share": 0, "open": ".", "close": ""},
+        "messages": ["a"]
+      },
+      {
+        "options": {"preset": "accented"},
+        "messages": [
+          "<b>Bold</b> text",
+          "a<br>b<br/>c<hr />d",
+          "<my-tag x='a > b'>c",
+          "<a\thref=x>b",
+          "<A1>b</A1>",
+          "<a<b>c",
+          "😀a<b>c😀<i>d",
+          "a <b c",
+          "a < b > c",
+          "<1a>b",
+          "<-a>b",
+          "</>a<>b< a>",
+          "<é>a",
+          ".input {$n :number} .match $n one {{<b}} * {{c>d}}",
+          "Click <a href=|{$url}|>here</a>, {#i}<u>{/i}</u>"
+        ]
+      },
+      {
+        "options": {"accents": false, "share": 100, "open": "", "close": ""},
+        "messages": [
+          "Bold</b>",
+          "<b>Bold",
+          "<br>",
+          "a<br> <br> ",
+          "<b> a </b> ",
+          "a <b"
+        ]
+      },
+      {
+        "options": {"accents": false, "share": 0, "open": "", "close": "b"},
+        "messages": ["a <"]
+      },
+      {
+        "options": {"accents": false, "share": 0, "open": "", "close": ">"},
+        "messages": ["a"]
+      }
+    ]
+  },
+  "expect": {
+    "ok": [
+      {
+        "": "[]",
+        "Hello, {$name}!": "[Ĥéļļö,~~~ {$name}!~]",
+        "{{}}": "{{[]}}",
+        ".local $x = {1} {{Total: {$x}}}": ".local $x = {1} {{[Ţöţáļ:~~~ {$x}]}}",
+        ".input {$n :number} .match $n one {{{$n} file}} * {{{$n} files \\{sic\\}}}": ".input {$n :number} .match $n one {{[{$n} ƒíļé~~]}} * {{[{$n} ƒíļéš \\{šíç\\}~~~~]}}",
+        "{#b}Bold{/b} {|lit| :string}": "[{#b}Ɓöļð~~{/b} {|lit| :string}]",
+        "Привет {$name}": "[Привет~~~ {$name}]",
+        ".match $a * {{}}": ["missing_selector_annotation", 7, 9]
+      },
+      {
+        "  a  ": "[  a  ]",
+        "{$a}": "[{$a}]",
+        "{{a}}  ": "{{[a]}}  ",
+        "{{}} \n": "{{[]}} \n",
+        ".input {$n :number} .match $n 1 {{}} |{{| {{y}} * {{x}}": ".input {$n :number} .match $n 1 {{[]}} |{{| {{[y]}} * {{[x]}}",
+        "a \\\\ \\| b": "[a \\\\ | b]"
+      },
+      {
+        "{|a b| :string @note=|c d|} e {$f :string u:id=g}": "{|a b| :string @note=|c d|} é {$f :string u:id=g}",
+        ".input {$n :number} .match $n one {{One}} * {{Other}}": ".input {$n :number} .match $n one {{Öñé}} * {{Öţĥéŕ}}"
+      },
+      {
+        "abc {$x} d": "«áƀç~~ {$x} ð~»"
+      },
+      {
+        "a\\{ ": "a\\{~~~~ "
+      },
+      {
+        "a": ["bracket_character"]
+      },
+      {
+        "<b>Bold</b> text": "<b>Ɓöļð</b> ţéẋţ",
+        "a<br>b<br/>c<hr />d": "á<br>ƀ<br/>ç<hr />ð",
+        "<my-tag x='a > b'>c": "<my-tag x='a > ƀ'>ç",
+        "<a\thref=x>b": "<a\thref=x>ƀ",
+        "<A1>b</A1>": "<A1>ƀ</A1>",
+        "<a<b>c": "<a<b>ç",
+        "😀a<b>c😀<i>d": "😀á<b>ç😀<i>ð",
+        "a <b c": "á <ƀ ç",
+        "a < b > c": "á < ƀ > ç",
+        "<1a>b": "<1á>ƀ",
+        "<-a>b": "<-á>ƀ",
+        "</>a<>b< a>": "</>á<>ƀ< á>",
+        "<é>a": "<é>á",
+        ".input {$n :number} .match $n one {{<b}} * {{c>d}}": ".input {$n :number} .match $n one {{<ƀ}} * {{ç>ð}}",
+        "Click <a href=|{$url}|>here</a>, {#i}<u>{/i}</u>": "Çļíçķ <a href=|{$url}|>ĥéŕé</a>, {#i}<u>{/i}</u>"
+      },
+      {
+        "Bold</b>": "Bold~~~~</b>",
+        "<b>Bold": "<b>Bold~~~~",
+        "<br>": "<br>",
+        "a<br> <br> ": "a~<br> <br> ",
+        "<b> a </b> ": "<b> a~ </b> ",
+        "a <b": "a <b~~~"
+      },
+      {
+        "a <": "a <b"
+      },
+      {
+        "a": ["bracket_character"]
+      }
+    ]
+  }
+}

@@ -1,0 +1,12 @@
+{
+  "component": "codegen",
+  "case": "property/computed-proto",
+  "input": {
+    "name": "__proto__"
+  },
+  "expect": {
+    "ok": {
+      "property": "[\"__proto__\"]"
+    }
+  }
+}

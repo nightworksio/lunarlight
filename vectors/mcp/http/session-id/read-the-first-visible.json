@@ -1,0 +1,10 @@
+{
+  "component": "mcp",
+  "case": "http/session-id/read-the-first-visible",
+  "input": {
+    "read": "!"
+  },
+  "expect": {
+    "ok": "!"
+  }
+}

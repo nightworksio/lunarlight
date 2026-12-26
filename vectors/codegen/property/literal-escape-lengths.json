@@ -1,0 +1,13 @@
+{
+  "component": "codegen",
+  "case": "property/literal-escape-lengths",
+  "input": {
+    "name": "\u00ff\u0100\uffff\ud800\udc00",
+    "ascii": true
+  },
+  "expect": {
+    "ok": {
+      "property": "\"\\xff\\u0100\\uffff\\u{10000}\""
+    }
+  }
+}

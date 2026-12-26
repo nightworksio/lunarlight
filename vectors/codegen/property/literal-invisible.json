@@ -1,0 +1,12 @@
+{
+  "component": "codegen",
+  "case": "property/literal-invisible",
+  "input": {
+    "name": "\u2028\u2029\u202e\u200b\ufeff\udb40\udc41"
+  },
+  "expect": {
+    "ok": {
+      "property": "\"\\u2028\\u2029\\u202e\\u200b\\ufeff\\u{e0041}\""
+    }
+  }
+}

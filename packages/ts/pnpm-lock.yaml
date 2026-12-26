@@ -293,6 +293,21 @@ importers:
         specifier: workspace:^
         version: link:../bytes
 
+  browser:
+    dependencies:
+      '@nightworksio/lunarlight-bytes':
+        specifier: workspace:^
+        version: link:../bytes
+      '@nightworksio/lunarlight-encoding':
+        specifier: workspace:^
+        version: link:../encoding
+      '@nightworksio/lunarlight-json':
+        specifier: workspace:^
+        version: link:../json
+      '@nightworksio/lunarlight-url':
+        specifier: workspace:^
+        version: link:../url
+
   bytes: {}
 
   calendar: {}
@@ -639,6 +654,12 @@ importers:
         specifier: workspace:^
         version: link:../calendar
 
+  idna:
+    dependencies:
+      '@nightworksio/lunarlight-bytes':
+        specifier: workspace:^
+        version: link:../bytes
+
   ip:
     dependencies:
       '@nightworksio/lunarlight-bytes':
@@ -707,6 +728,30 @@ importers:
       '@nightworksio/lunarlight-units':
         specifier: workspace:^
         version: link:../units
+
+  mcp:
+    dependencies:
+      '@nightworksio/lunarlight-bytes':
+        specifier: workspace:^
+        version: link:../bytes
+      '@nightworksio/lunarlight-encoding':
+        specifier: workspace:^
+        version: link:../encoding
+      '@nightworksio/lunarlight-http':
+        specifier: workspace:^
+        version: link:../http
+      '@nightworksio/lunarlight-json':
+        specifier: workspace:^
+        version: link:../json
+      '@nightworksio/lunarlight-schema':
+        specifier: workspace:^
+        version: link:../schema
+      '@nightworksio/lunarlight-secret':
+        specifier: workspace:^
+        version: link:../secret
+      '@nightworksio/lunarlight-sse':
+        specifier: workspace:^
+        version: link:../sse
 
   messageformat:
     dependencies:
@@ -845,6 +890,9 @@ importers:
       '@nightworksio/lunarlight-http':
         specifier: workspace:^
         version: link:../http
+      '@nightworksio/lunarlight-idna':
+        specifier: workspace:^
+        version: link:../idna
       '@nightworksio/lunarlight-ip':
         specifier: workspace:^
         version: link:../ip
@@ -863,6 +911,9 @@ importers:
       '@nightworksio/lunarlight-encoding':
         specifier: workspace:^
         version: link:../encoding
+      '@nightworksio/lunarlight-idna':
+        specifier: workspace:^
+        version: link:../idna
       '@nightworksio/lunarlight-ip':
         specifier: workspace:^
         version: link:../ip

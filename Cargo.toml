@@ -37,6 +37,7 @@ lunarlight-backoff = { path = "crates/lunarlight-backoff" }
 # The surface the bindings to other languages are layers over. Without its
 # default features: a binding turns on the components it carries.
 lunarlight-bridge = { path = "bindings/bridge", default-features = false }
+lunarlight-browser = { path = "crates/lunarlight-browser" }
 lunarlight-bytes = { path = "crates/lunarlight-bytes" }
 lunarlight-calendar = { path = "crates/lunarlight-calendar" }
 lunarlight-cassette = { path = "crates/lunarlight-cassette" }
@@ -89,8 +90,10 @@ lunarlight-llm = { path = "crates/lunarlight-llm" }
 lunarlight-llm-spin = { path = "crates/lunarlight-llm-spin" }
 lunarlight-llm-workers = { path = "crates/lunarlight-llm-workers" }
 lunarlight-locale = { path = "crates/lunarlight-locale" }
+lunarlight-lock = { path = "crates/lunarlight-lock" }
 lunarlight-mail = { path = "crates/lunarlight-mail" }
 lunarlight-markdown = { path = "crates/lunarlight-markdown" }
+lunarlight-mcp = { path = "crates/lunarlight-mcp" }
 lunarlight-messageformat = { path = "crates/lunarlight-messageformat" }
 # Moth's core. Without its default features: a feature crate needs the
 # application alone, and an application turns on the parts it takes.

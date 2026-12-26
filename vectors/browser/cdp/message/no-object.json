@@ -1,0 +1,11 @@
+{
+  "component": "browser",
+  "case": "cdp/message/no-object",
+  "input": {
+    "frame": "[]"
+  },
+  "expect": {
+    "at": 0,
+    "error": "malformed"
+  }
+}

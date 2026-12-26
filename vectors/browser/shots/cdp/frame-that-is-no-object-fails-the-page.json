@@ -1,0 +1,211 @@
+{
+  "component": "browser",
+  "case": "shots/cdp/frame-that-is-no-object-fails-the-page",
+  "input": {
+    "plan": {
+      "urls": [
+        "https://app.example/pricing"
+      ]
+    },
+    "steps": [
+      {
+        "at_ms": 0,
+        "start": true
+      },
+      {
+        "at_ms": 10,
+        "frame": {
+          "id": 1,
+          "result": {
+            "targetId": "T1"
+          }
+        }
+      },
+      {
+        "at_ms": 20,
+        "frame": {
+          "id": 2,
+          "result": {
+            "sessionId": "S1"
+          }
+        }
+      },
+      {
+        "at_ms": 30,
+        "frame": {
+          "id": 3,
+          "result": {},
+          "sessionId": "S1"
+        }
+      },
+      {
+        "at_ms": 40,
+        "frame": {
+          "id": 4,
+          "result": {},
+          "sessionId": "S1"
+        }
+      },
+      {
+        "at_ms": 50,
+        "frame": {
+          "id": 5,
+          "result": {},
+          "sessionId": "S1"
+        }
+      },
+      {
+        "at_ms": 60,
+        "frame": "[]"
+      },
+      {
+        "at_ms": 60,
+        "tick": true
+      },
+      {
+        "at_ms": 70,
+        "frame": {
+          "id": 7,
+          "result": {
+            "success": true
+          }
+        }
+      }
+    ]
+  },
+  "expect": {
+    "ok": [
+      {
+        "out": [
+          {
+            "send": {
+              "id": 1,
+              "method": "Target.createTarget",
+              "params": {
+                "url": "about:blank"
+              }
+            }
+          },
+          {
+            "wait": 30000
+          }
+        ]
+      },
+      {
+        "out": [
+          {
+            "send": {
+              "id": 2,
+              "method": "Target.attachToTarget",
+              "params": {
+                "flatten": true,
+                "targetId": "T1"
+              }
+            }
+          },
+          {
+            "wait": 30000
+          }
+        ]
+      },
+      {
+        "out": [
+          {
+            "send": {
+              "id": 3,
+              "method": "Page.enable",
+              "params": {},
+              "sessionId": "S1"
+            }
+          },
+          {
+            "wait": 30000
+          }
+        ]
+      },
+      {
+        "out": [
+          {
+            "send": {
+              "id": 4,
+              "method": "Page.setLifecycleEventsEnabled",
+              "params": {
+                "enabled": true
+              },
+              "sessionId": "S1"
+            }
+          },
+          {
+            "wait": 30000
+          }
+        ]
+      },
+      {
+        "out": [
+          {
+            "send": {
+              "id": 5,
+              "method": "Emulation.setDeviceMetricsOverride",
+              "params": {
+                "deviceScaleFactor": 1,
+                "height": 800,
+                "mobile": false,
+                "width": 1280
+              },
+              "sessionId": "S1"
+            }
+          },
+          {
+            "wait": 30000
+          }
+        ]
+      },
+      {
+        "out": [
+          {
+            "send": {
+              "id": 6,
+              "method": "Page.navigate",
+              "params": {
+                "url": "https://app.example/pricing"
+              },
+              "sessionId": "S1"
+            }
+          },
+          {
+            "wait": 30000
+          }
+        ]
+      },
+      {
+        "out": [
+          {
+            "failed": {
+              "index": 0,
+              "reason": "malformed",
+              "url": "https://app.example/pricing"
+            }
+          },
+          {
+            "send": {
+              "id": 7,
+              "method": "Target.closeTarget",
+              "params": {
+                "targetId": "T1"
+              }
+            }
+          },
+          {
+            "done": true
+          }
+        ]
+      },
+      {
+        "out": []
+      },
+      {
+        "out": []
+      }
+    ]
+  }
+}

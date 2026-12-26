@@ -53,6 +53,7 @@
   },
   "expect": {
     "ok": {
+      "annotations": "{\"placed\":[{\"path\":\"b.toml\",\"line\":2,\"column\":null,\"level\":\"failure\",\"title\":\"doctor: B\",\"message\":\"broken\\nmeans\\ntodo\"}],\"unplaced\":[\"c\",\"d\"]}",
       "code_quality": "[{\"description\":\"broken\\nmeans\\ntodo\",\"check_name\":\"b\",\"fingerprint\":\"4291d2bccd498156062155f7f9af6470c5a751de52b9e3b8fe3585216ba78bc8\",\"severity\":\"major\",\"location\":{\"path\":\"b.toml\",\"lines\":{\"begin\":2}}}]",
       "github": "::error title=doctor%3A B,file=b.toml,line=2::broken%0Ameans%0Atodo\n::notice title=doctor%3A C::not looked at\n::warning title=doctor%3A D::costly%0Ameans%0Atodo\n",
       "json": "{\"version\":1,\"name\":\"doctor\",\"status\":\"fail\",\"checks\":[{\"id\":\"a\",\"title\":\"A\",\"status\":\"ok\",\"what\":\"fine\",\"means\":null,\"todo\":null,\"location\":null,\"evidence\":[]},{\"id\":\"b\",\"title\":\"B\",\"status\":\"fail\",\"what\":\"broken\",\"means\":\"means\",\"todo\":\"todo\",\"location\":{\"file\":\"b.toml\",\"line\":2,\"column\":null},\"evidence\":[]},{\"id\":\"c\",\"title\":\"C\",\"status\":\"skip\",\"what\":\"not looked at\",\"means\":null,\"todo\":null,\"location\":null,\"evidence\":[]},{\"id\":\"d\",\"title\":\"D\",\"status\":\"warn\",\"what\":\"costly\",\"means\":\"means\",\"todo\":\"todo\",\"location\":null,\"evidence\":[]}]}",

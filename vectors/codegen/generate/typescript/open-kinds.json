@@ -48,7 +48,7 @@
         },
         {
           "path": "of-apart.ts",
-          "text": "// Generated from a JSON Schema. Edit the schema, not this file.\n\nimport type { SetApart } from \"./set-apart.js\";\n\nexport type OfApart = SetApart[] | number | boolean | string | { [key: string]: string };\n"
+          "text": "// Generated from a JSON Schema. Edit the schema, not this file.\n\nimport type { SetApart } from \"./set-apart.js\";\n\nexport type OfApart =\n  SetApart[] | number | boolean | string | { [key: string]: string };\n"
         },
         {
           "path": "of-bools-option1.ts",

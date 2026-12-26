@@ -155,6 +155,9 @@ ambient I/O it lifts.
   push, and the heavy checks (coverage, the mutants, the vectors in every
   language) run over a batch of commits before it is pushed. A package's
   box in [TODO.md](TODO.md) is ticked once its batch passes.
+- **Each commit is built on its own.** CI's `commits` job runs `cargo check`,
+  tests compiled, at every commit, in each Cargo workspace it touches. The
+  next section says which those are.
 - **A contribution from outside is a pull request,** held to the same
   checks, and its commits land on `main` as they are, rebased and not
   squashed.
@@ -175,6 +178,31 @@ ambient I/O it lifts.
   change that cannot alter an answer says so with a
   `Vectors: unchanged (<component>[, <component>...]), <why>` line in a
   commit message, which waives the components it names and no other.
+
+## What a commit is built in
+
+[`commits.sh`](.github/scripts/commits.sh) builds each commit, and
+[`workspaces.py`](.github/scripts/workspaces.py) reads from the manifests and
+the sources which Cargo workspaces it reaches:
+
+| A commit that touches | is built in |
+|-----------------------|-------------|
+| `crates/`, the root's `Cargo.toml` or `Cargo.lock` | the root workspace |
+| the Rust of `bindings/bridge` | the root workspace, and but for its tests `bindings/python` and `bindings/php` |
+| the Rust of `bindings/c` or `bindings/wasm` | the root workspace |
+| the Rust, manifest or lockfile of `bindings/php`, `bindings/python`, `fuzz`, a directory of `standalone/`, `examples/ci/rust` or redact's probe | that workspace |
+| a file another workspace names in `#[path]` or an `include` macro | that workspace too |
+| `rust-toolchain.toml` | every workspace |
+| no source, such as a page of documentation outside `crates/` | none |
+
+One thing it leaves to the checks of the whole push: a commit to a crate is
+not built in the other workspaces that depend on it. A crate and its callers
+in another workspace land as commits of their own, so such a workspace need
+not build until the caller's commit.
+
+A change to the bridge that breaks a caller in `bindings/php` or
+`bindings/python` carries the caller's change in the same commit. A range that
+reaches `bindings/php` needs a PHP with `php-config`, and libclang.
 
 ## Finding your way
 

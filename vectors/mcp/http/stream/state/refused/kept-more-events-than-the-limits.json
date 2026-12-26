@@ -1,0 +1,15 @@
+{
+  "component": "mcp",
+  "case": "http/stream/state/refused/kept-more-events-than-the-limits",
+  "input": {
+    "limits": {
+      "events": 2,
+      "held": 4
+    },
+    "state": "{\"stream\":1,\"next\":9,\"floor\":0,\"kept\":[[1,\"a\"],[2,\"b\"],[3,\"c\"]]}",
+    "steps": []
+  },
+  "expect": {
+    "error": "bad_state"
+  }
+}

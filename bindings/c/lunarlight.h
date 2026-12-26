@@ -416,6 +416,20 @@ enum LunarlightStatus lunarlight_report_code_quality(const struct LunarlightRepo
                                                      struct LunarlightBuffer *out,
                                                      struct LunarlightFailure *failure);
 
+// The report as the annotations of a check run, JSON of each check that
+// is one and the id of each that is none, with a finding that points at
+// no file put at the file the text at `unplaced` names, or listed as
+// unplaced where its pointer is null.
+//
+// # Safety
+//
+// Each pointer is null or valid for what it is, as of every function.
+enum LunarlightStatus lunarlight_report_annotations(const struct LunarlightReport *report,
+                                                    const uint8_t *unplaced,
+                                                    size_t unplaced_len,
+                                                    struct LunarlightBuffer *out,
+                                                    struct LunarlightFailure *failure);
+
 // Frees `report`. A null `report` is nothing to free.
 void lunarlight_report_free(struct LunarlightReport *report);
 
@@ -729,6 +743,36 @@ enum LunarlightStatus lunarlight_messageformat_is_function_error(const uint8_t *
                                                                  size_t kind_len,
                                                                  bool *out,
                                                                  struct LunarlightFailure *failure);
+
+// The message the text at `text` writes, in the syntax named at `syntax`,
+// written as a pseudo-localised message in the same syntax, as the JSON at
+// `options` asks: a preset by its name, or accents, share, open and close.
+//
+// # Safety
+//
+// Each pointer is null or valid for what it is, as of every function.
+enum LunarlightStatus lunarlight_messageformat_pseudo(const uint8_t *text,
+                                                      size_t text_len,
+                                                      const uint8_t *syntax,
+                                                      size_t syntax_len,
+                                                      const uint8_t *options,
+                                                      size_t options_len,
+                                                      struct LunarlightBuffer *out,
+                                                      struct LunarlightFailure *failure);
+
+// The plain message of Laravel the text at `text` writes, written as a
+// pseudo-localised one, as the JSON at `options` asks: a preset by its
+// name, or accents, share, open and close.
+//
+// # Safety
+//
+// Each pointer is null or valid for what it is, as of every function.
+enum LunarlightStatus lunarlight_messageformat_pseudo_laravel(const uint8_t *text,
+                                                              size_t text_len,
+                                                              const uint8_t *options,
+                                                              size_t options_len,
+                                                              struct LunarlightBuffer *out,
+                                                              struct LunarlightFailure *failure);
 
 // The message the text at `text` writes, in the syntax named at `syntax`:
 // `mf1` or `mf2`.

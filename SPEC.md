@@ -171,7 +171,7 @@ HTTP fixtures, and `doctor` reports.
    the L0 errors therefore live in `lunarlight-problem` itself:
    `SecretError` and the errors of `lines`, every reader's `Refusal` among
    them, always, and the errors of `glob`, `rand`, `ip`, `cbor`, `units`,
-   `bytes` and `clock` behind its features of those names.
+   `bytes`, `clock` and `lock` behind its features of those names.
    Errors are shaped one way, and the architecture test holds it: a port's
    is `<Port>Error` and a reader's is `Error`; every public error answers
    `kind() -> &'static str`, the word a vector expects; a kind is an enum
@@ -229,14 +229,14 @@ Every editor of a structured text names its edits and refusals as
 
 ```
 L0 base      secret · clock · rand · lines · glob · port · shown · backoff
-             named · ip · cbor · units · slack · bytes · calendar · idna · encoding · unicode
+             named · ip · cbor · units · slack · bytes · calendar · idna · encoding · unicode · lock
 L1 values    http · socket · problem · locale · xml · json · yaml · sse
              version · codegen · schedule · csv · ident · gitconfig · url
              schema · trace · tar · gzip · crypto (+ crypto-rustcrypto, crypto-native, crypto-webcrypto)
 L2 engines   redact · webhook · statement · messageformat · facts · markdown
              aws (+ aws-lambda) · feed · signature · oauth · codeowners · hls · ci · oci
              mail · gateway · forge · config · llm (+ llm-workers, llm-spin) · token · webpush
-             ical · webauthn · session · registry · crawl · jsonld · translate
+             ical · webauthn · session · registry · crawl · jsonld · translate · mcp · browser
 L3 edges     egress (+ egress-reqwest, egress-tokio, egress-fetch, egress-spin, egress-workers, egress-fastly)
              native · trace-grpc · pace
              store (+ store-js, store-postgres-dialect, store-sqlite-dialect, store-<backend>, store-fastly-kv)
@@ -252,7 +252,7 @@ moth derive  moth-derive
 umbrella     lunarlight
 bindings     php (ext-lunarlight) · bridge · c (lunarlight.h) · python (lunarlight-native) · wasm (@nightworksio/lunarlight-wasm)
 harnesses    fuzz · redact-probe
-tools        check
+tools        check · shots
 ```
 
 A component may use anything in a lower layer, and nothing in its own layer
@@ -363,7 +363,7 @@ through `bridge`, the surface of JSON and bytes that a binding to any
 language is a layer over.
 
 Above the harnesses, the tools: programs a project that builds on
-Lunarlight runs, made of components (`check`). They may name any
+Lunarlight runs, made of components (`check`, `shots`). They may name any
 component, and nothing names them.
 
 Nothing else uses the `lunarlight` crate. `lunarlight-arch` is tooling
@@ -374,7 +374,7 @@ Each layer's components are described in a file of their own:
 
 - [L0 base](.docs/spec/l0.md): `secret`, `clock`, `rand`, `port`, `lines`,
   `glob`, `shown`, `backoff`, `named`, `ip`, `cbor`, `units`, `slack`,
-  `bytes`, `calendar`, `idna`, `encoding`, `unicode`.
+  `bytes`, `calendar`, `idna`, `encoding`, `unicode`, `lock`.
 - [L1 values](.docs/spec/l1.md), [those that read and write a written
   form](.docs/spec/l1-formats.md), [those that read an
   archive](.docs/spec/l1-archives.md), and [keys, signatures and sealed
@@ -390,8 +390,7 @@ Each layer's components are described in a file of their own:
   sign-in](.docs/spec/l2-signin.md): `redact`, `webhook`, `statement`,
   `messageformat`, `facts`, `markdown`, `aws`, `aws-lambda`, `feed`, `signature`,
   `oauth`, `codeowners`, `hls`, `ci`, `oci`, `mail`, `gateway`, `forge`,
-  `config`, `llm`, `llm-workers`, `llm-spin`, `token`, `webpush`, `ical`, `webauthn`, `session`, `registry`,
-  `crawl`, `jsonld` and `translate`.
+  `config`, `llm`, `llm-workers`, `llm-spin`, `token`, `webpush`, `ical`, `webauthn`, `session`, `registry`, `crawl`, `jsonld`, `translate`, `mcp` and `browser`.
 - [L3 edges](.docs/spec/l3.md), and [those that keep
   data](.docs/spec/l3-storage.md): `egress`, `native`, `trace-grpc`, `pace`, `store`,
   `store-js`, `store-postgres-dialect`, `store-sqlite-dialect`, `files`, `files-std`, `files-s3`, `files-r2`, `files-forge`, `activitypub`, which stands above the
@@ -453,6 +452,7 @@ there, so no credential is written into the JSON either way.
 | `sse` | package | yes | no | no | no | no | An event stream is read a chunk at a time as it arrives, and an event written once for each message a server sends, which crossing into the module costs more than. In PHP the extension is the one implementation, as it is of every component PHP has. |
 | `socket` | package | yes | no | no | no | no | A frame is read a chunk at a time as it arrives, and written once for each message sent, which crossing into a binding costs more than; a Worker's `WebSocket` is the host's, and the package is the values a server that frames its own bytes takes. In PHP the extension is the one implementation, as it is of every component PHP has, and it carries what its socket receives besides (ADR-0013). The ports are Rust's alone. |
 | `ip` | package | yes | no | no | no | no | Addresses and ranges, a few bytes read for each request or each entry of a list, which crossing into the module costs more than. In PHP the extension is the one implementation, as it is of every component PHP has. |
+| `idna` | package | no | no | no | no | no | A label is a few dozen characters, checked against tables once for each name, which crossing into a binding costs more than. The package holds the checks of a label and no mapping: what `secret` asks of a host on a list and `schema` of a host name in any script. |
 | `named` | package | yes | no | no | no | no | A tool refuses a name it does not know with the name that was meant, once for each mistake, which crossing into the module costs more than. In PHP the extension is the one implementation, as it is of every component PHP has. The macro that finds a name in a closed set is Rust's alone. |
 | `cbor` | package | yes | no | no | no | no | A passkey's key, an attestation or an extension is a few kilobytes read once for each ceremony, which crossing into the module costs more than. In PHP the extension is the one implementation, as it is of every component PHP has. |
 | `bytes` | package | no | no | no | no | no | A structure's bytes read big-endian are a few bytes read once for each structure, which crossing into a binding costs more than. The package of that name is what the other packages share, internal to them, and reads a structure with `ByteReader`, which refuses through the caller's own refusal. |
@@ -475,14 +475,15 @@ there, so no credential is written into the JSON either way.
 | `ci` | package | no | no | no | no | no | Its parts are carried apart. The run's ID token (`id_token`) and JSON on one line of a log, within `json`'s limits or ones the caller sets (`inert_json`, `inert_json_within`): the TypeScript package, as a job in any language asks for its token in one request and writes what it found to its log. What a job's variables say of its run, the rest of what it writes to its log and summary, a workflow or an action's `action.yml` read (`workflow`), and GitHub Actions' results service: Rust alone. Each is a few kilobytes read once, which crossing into a binding costs more than, and the package answers the vectors of the parts it carries (`id-token/` and `json/`) and passes over the rest. |
 | `crawl` | package | yes | no | no | no | no | A robots.txt is read once for each site a crawl visits and asked a path at a time, and a sitemap is read or written once for each crawl, which crossing into the module costs more than. In PHP the extension is the one implementation, as it is of every component PHP has. |
 | `jsonld` | package | yes | no | no | no | no | A page is read once for each visit to it and a block written once for each page served, each a few kilobytes, which crossing into the module costs more than. In PHP the extension is the one implementation, as it is of every component PHP has. |
+| `mcp` | package | no | no | no | no | no | A message of a few kilobytes is read and answered once for each request of a client, which crossing into a binding costs more than. |
+| `browser` | package | no | no | no | no | no | A run is a few commands for each page and waits on the browser between them, which crossing into a binding costs more than. |
 | `hls` | package | no | no | no | no | no | A playlist is read once for each fetch of it and rewritten once for each one served, from a few kilobytes to a few megabytes, which crossing into a binding costs more than. |
 | every other component | no | no | no | no | no | no | Rust only (ADR-0007). |
 
-A TypeScript package with no module to hand its work to is pure
-TypeScript, and answers the same vectors as the crate. A package that
-signs or checks with a key reads that key with the `crypto` package, as
-the crate reads it with `crypto`, so a key is refused for the same reason
-in both languages.
+A TypeScript package with no module to hand its work to is pure TypeScript,
+and answers the same vectors as the crate. A package that signs or checks
+with a key reads that key with the `crypto` package, as the crate reads it
+with `crypto`, so a key is refused for the same reason in both languages.
 
 The `crypto` package reads keys, names algorithms and makes and checks a
 password's hash, and is pure code. Every signature is made and checked in

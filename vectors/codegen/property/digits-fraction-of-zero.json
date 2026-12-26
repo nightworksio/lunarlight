@@ -1,0 +1,12 @@
+{
+  "component": "codegen",
+  "case": "property/digits-fraction-of-zero",
+  "input": {
+    "name": "1.0"
+  },
+  "expect": {
+    "ok": {
+      "property": "\"1.0\""
+    }
+  }
+}

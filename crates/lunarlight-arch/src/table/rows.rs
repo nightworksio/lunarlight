@@ -109,6 +109,11 @@ pub(super) const ROWS: &[Component] = &[
     // percent-encoding, which every component that writes or reads a key,
     // a digest, a body or a part of a URL does through. It names nothing.
     core("lunarlight-encoding", Layer::Base),
+    // A lock whose wait is a future over the standard library's wakers,
+    // fair and safe to cancel, and one lock for each key, which a host
+    // with one thread and no runtime holds its work apart by. It names
+    // nothing.
+    core("lunarlight-lock", Layer::Base),
     Component {
         // `http` converts its error into a `Problem` behind its `problem`
         // feature, a sideways edge SPEC 2.2 lists.
@@ -388,6 +393,17 @@ pub(super) const ROWS: &[Component] = &[
     // over `http`'s request and response, each language named by `locale`'s
     // tags and each answer read by `json`'s bounded reader.
     core("lunarlight-translate", Layer::Engines),
+    // A Model Context Protocol server as a state machine: each message read
+    // and each reply written through `json`'s JSON-RPC, a tool's arguments
+    // held to its schema by `schema`, a request over HTTP judged by `http`'s
+    // headers and each event of a stream written by `sse`.
+    core("lunarlight-mcp", Layer::Engines),
+    // A browser driven over the DevTools Protocol or WebDriver BiDi as
+    // state machines, and screenshots of a page's marked elements: each
+    // frame read by `json`'s reader, each capture by `encoding`'s base64,
+    // each address as `url` reads one, and a run carried over `socket`'s
+    // WebSocket by `clock`'s time.
+    core("lunarlight-browser", Layer::Engines),
     core("lunarlight-egress", Layer::Edges),
     // Its TLS and its resolver are `native`'s, which every native adapter
     // shares.
@@ -787,6 +803,26 @@ pub(super) const ROWS: &[Component] = &[
             "std::process::Command",
         ]),
         ..Row::new("lunarlight-check", Layer::Tools, Role::Host)
+    },
+    Component {
+        // The command that has a browser on this machine shoot the marked
+        // elements of pages. It starts the browser on a profile it makes
+        // and removes, waits for it to say where it listens, reads its
+        // arguments and the PATH, and writes each PNG and the manifest,
+        // which are the bans it lifts; it holds every other.
+        bans: Bans::Lifts(&[
+            "std::env::args_os",
+            "std::env::vars_os",
+            "std::env::temp_dir",
+            "std::fs::read_to_string",
+            "std::fs::write",
+            "std::fs::create_dir_all",
+            "std::fs::remove_dir_all",
+            "std::thread::sleep",
+            "std::fs::File",
+            "std::process::Command",
+        ]),
+        ..Row::new("lunarlight-shots", Layer::Tools, Role::Host)
     },
     Component {
         // It reads the manifests and the sources from disk. Its README says

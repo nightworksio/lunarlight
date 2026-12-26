@@ -1,0 +1,737 @@
+{
+  "component": "forge",
+  "case": "flow/github-update-check-run-last-answer-not-a-run",
+  "input": {
+    "forge": "github",
+    "call": {
+      "update_check_run": {
+        "id": 4,
+        "conclusion": "failure",
+        "output": {
+          "title": "2 findings",
+          "summary": "## Lint\n\n2 findings in 1 file.",
+          "text": "| file | line |\n|---|---|"
+        },
+        "annotations": [
+          {
+            "path": "src/lib.rs",
+            "line": 1,
+            "level": "notice",
+            "message": "finding 1"
+          },
+          {
+            "path": "src/lib.rs",
+            "line": 2,
+            "level": "notice",
+            "message": "finding 2"
+          },
+          {
+            "path": "src/lib.rs",
+            "line": 3,
+            "level": "notice",
+            "message": "finding 3"
+          },
+          {
+            "path": "src/lib.rs",
+            "line": 4,
+            "level": "notice",
+            "message": "finding 4"
+          },
+          {
+            "path": "src/lib.rs",
+            "line": 5,
+            "level": "notice",
+            "message": "finding 5"
+          },
+          {
+            "path": "src/lib.rs",
+            "line": 6,
+            "level": "notice",
+            "message": "finding 6"
+          },
+          {
+            "path": "src/lib.rs",
+            "line": 7,
+            "level": "notice",
+            "message": "finding 7"
+          },
+          {
+            "path": "src/lib.rs",
+            "line": 8,
+            "level": "notice",
+            "message": "finding 8"
+          },
+          {
+            "path": "src/lib.rs",
+            "line": 9,
+            "level": "notice",
+            "message": "finding 9"
+          },
+          {
+            "path": "src/lib.rs",
+            "line": 10,
+            "level": "notice",
+            "message": "finding 10"
+          },
+          {
+            "path": "src/lib.rs",
+            "line": 11,
+            "level": "notice",
+            "message": "finding 11"
+          },
+          {
+            "path": "src/lib.rs",
+            "line": 12,
+            "level": "notice",
+            "message": "finding 12"
+          },
+          {
+            "path": "src/lib.rs",
+            "line": 13,
+            "level": "notice",
+            "message": "finding 13"
+          },
+          {
+            "path": "src/lib.rs",
+            "line": 14,
+            "level": "notice",
+            "message": "finding 14"
+          },
+          {
+            "path": "src/lib.rs",
+            "line": 15,
+            "level": "notice",
+            "message": "finding 15"
+          },
+          {
+            "path": "src/lib.rs",
+            "line": 16,
+            "level": "notice",
+            "message": "finding 16"
+          },
+          {
+            "path": "src/lib.rs",
+            "line": 17,
+            "level": "notice",
+            "message": "finding 17"
+          },
+          {
+            "path": "src/lib.rs",
+            "line": 18,
+            "level": "notice",
+            "message": "finding 18"
+          },
+          {
+            "path": "src/lib.rs",
+            "line": 19,
+            "level": "notice",
+            "message": "finding 19"
+          },
+          {
+            "path": "src/lib.rs",
+            "line": 20,
+            "level": "notice",
+            "message": "finding 20"
+          },
+          {
+            "path": "src/lib.rs",
+            "line": 21,
+            "level": "notice",
+            "message": "finding 21"
+          },
+          {
+            "path": "src/lib.rs",
+            "line": 22,
+            "level": "notice",
+            "message": "finding 22"
+          },
+          {
+            "path": "src/lib.rs",
+            "line": 23,
+            "level": "notice",
+            "message": "finding 23"
+          },
+          {
+            "path": "src/lib.rs",
+            "line": 24,
+            "level": "notice",
+            "message": "finding 24"
+          },
+          {
+            "path": "src/lib.rs",
+            "line": 25,
+            "level": "notice",
+            "message": "finding 25"
+          },
+          {
+            "path": "src/lib.rs",
+            "line": 26,
+            "level": "notice",
+            "message": "finding 26"
+          },
+          {
+            "path": "src/lib.rs",
+            "line": 27,
+            "level": "notice",
+            "message": "finding 27"
+          },
+          {
+            "path": "src/lib.rs",
+            "line": 28,
+            "level": "notice",
+            "message": "finding 28"
+          },
+          {
+            "path": "src/lib.rs",
+            "line": 29,
+            "level": "notice",
+            "message": "finding 29"
+          },
+          {
+            "path": "src/lib.rs",
+            "line": 30,
+            "level": "notice",
+            "message": "finding 30"
+          },
+          {
+            "path": "src/lib.rs",
+            "line": 31,
+            "level": "notice",
+            "message": "finding 31"
+          },
+          {
+            "path": "src/lib.rs",
+            "line": 32,
+            "level": "notice",
+            "message": "finding 32"
+          },
+          {
+            "path": "src/lib.rs",
+            "line": 33,
+            "level": "notice",
+            "message": "finding 33"
+          },
+          {
+            "path": "src/lib.rs",
+            "line": 34,
+            "level": "notice",
+            "message": "finding 34"
+          },
+          {
+            "path": "src/lib.rs",
+            "line": 35,
+            "level": "notice",
+            "message": "finding 35"
+          },
+          {
+            "path": "src/lib.rs",
+            "line": 36,
+            "level": "notice",
+            "message": "finding 36"
+          },
+          {
+            "path": "src/lib.rs",
+            "line": 37,
+            "level": "notice",
+            "message": "finding 37"
+          },
+          {
+            "path": "src/lib.rs",
+            "line": 38,
+            "level": "notice",
+            "message": "finding 38"
+          },
+          {
+            "path": "src/lib.rs",
+            "line": 39,
+            "level": "notice",
+            "message": "finding 39"
+          },
+          {
+            "path": "src/lib.rs",
+            "line": 40,
+            "level": "notice",
+            "message": "finding 40"
+          },
+          {
+            "path": "src/lib.rs",
+            "line": 41,
+            "level": "notice",
+            "message": "finding 41"
+          },
+          {
+            "path": "src/lib.rs",
+            "line": 42,
+            "level": "notice",
+            "message": "finding 42"
+          },
+          {
+            "path": "src/lib.rs",
+            "line": 43,
+            "level": "notice",
+            "message": "finding 43"
+          },
+          {
+            "path": "src/lib.rs",
+            "line": 44,
+            "level": "notice",
+            "message": "finding 44"
+          },
+          {
+            "path": "src/lib.rs",
+            "line": 45,
+            "level": "notice",
+            "message": "finding 45"
+          },
+          {
+            "path": "src/lib.rs",
+            "line": 46,
+            "level": "notice",
+            "message": "finding 46"
+          },
+          {
+            "path": "src/lib.rs",
+            "line": 47,
+            "level": "notice",
+            "message": "finding 47"
+          },
+          {
+            "path": "src/lib.rs",
+            "line": 48,
+            "level": "notice",
+            "message": "finding 48"
+          },
+          {
+            "path": "src/lib.rs",
+            "line": 49,
+            "level": "notice",
+            "message": "finding 49"
+          },
+          {
+            "path": "src/lib.rs",
+            "line": 50,
+            "level": "notice",
+            "message": "finding 50"
+          },
+          {
+            "path": "src/lib.rs",
+            "line": 51,
+            "level": "notice",
+            "message": "finding 51"
+          }
+        ]
+      }
+    },
+    "answers": [
+      {
+        "status": 200,
+        "headers": [],
+        "body": "{\"id\": 4, \"head_sha\": \"6dcb09b5b57875f334f61aebed695e2e4193db5e\", \"node_id\": \"MDg\", \"external_id\": \"run-7\", \"url\": \"https://api.github.com/repos/acme/app/check-runs/4\", \"html_url\": \"https://github.com/acme/app/runs/4\", \"details_url\": \"https://ci.example/runs/7\", \"status\": \"completed\", \"conclusion\": \"failure\", \"started_at\": \"2026-12-01T10:00:00Z\", \"completed_at\": \"2026-12-01T10:00:00Z\", \"output\": {\"title\": \"2 findings\", \"summary\": \"## Lint\", \"text\": null, \"annotations_count\": 2, \"annotations_url\": \"https://api.github.com/repos/acme/app/check-runs/4/annotations\"}, \"name\": \"lint\", \"check_suite\": {\"id\": 5}, \"app\": {\"id\": 1, \"slug\": \"acme-ci\"}, \"pull_requests\": []}"
+      },
+      {
+        "status": 200,
+        "headers": [],
+        "body": "{"
+      }
+    ]
+  },
+  "expect": {
+    "ok": {
+      "found": {
+        "failed": {
+          "error": "malformed",
+          "status": null,
+          "said": null,
+          "sent": 51
+        }
+      },
+      "asked": [
+        {
+          "method": "PATCH",
+          "url": "https://api.github.com/repos/acme/app/check-runs/4",
+          "body": {
+            "output": {
+              "title": "2 findings",
+              "summary": "## Lint\n\n2 findings in 1 file.",
+              "text": "| file | line |\n|---|---|",
+              "annotations": [
+                {
+                  "path": "src/lib.rs",
+                  "start_line": 1,
+                  "end_line": 1,
+                  "annotation_level": "notice",
+                  "message": "finding 1"
+                },
+                {
+                  "path": "src/lib.rs",
+                  "start_line": 2,
+                  "end_line": 2,
+                  "annotation_level": "notice",
+                  "message": "finding 2"
+                },
+                {
+                  "path": "src/lib.rs",
+                  "start_line": 3,
+                  "end_line": 3,
+                  "annotation_level": "notice",
+                  "message": "finding 3"
+                },
+                {
+                  "path": "src/lib.rs",
+                  "start_line": 4,
+                  "end_line": 4,
+                  "annotation_level": "notice",
+                  "message": "finding 4"
+                },
+                {
+                  "path": "src/lib.rs",
+                  "start_line": 5,
+                  "end_line": 5,
+                  "annotation_level": "notice",
+                  "message": "finding 5"
+                },
+                {
+                  "path": "src/lib.rs",
+                  "start_line": 6,
+                  "end_line": 6,
+                  "annotation_level": "notice",
+                  "message": "finding 6"
+                },
+                {
+                  "path": "src/lib.rs",
+                  "start_line": 7,
+                  "end_line": 7,
+                  "annotation_level": "notice",
+                  "message": "finding 7"
+                },
+                {
+                  "path": "src/lib.rs",
+                  "start_line": 8,
+                  "end_line": 8,
+                  "annotation_level": "notice",
+                  "message": "finding 8"
+                },
+                {
+                  "path": "src/lib.rs",
+                  "start_line": 9,
+                  "end_line": 9,
+                  "annotation_level": "notice",
+                  "message": "finding 9"
+                },
+                {
+                  "path": "src/lib.rs",
+                  "start_line": 10,
+                  "end_line": 10,
+                  "annotation_level": "notice",
+                  "message": "finding 10"
+                },
+                {
+                  "path": "src/lib.rs",
+                  "start_line": 11,
+                  "end_line": 11,
+                  "annotation_level": "notice",
+                  "message": "finding 11"
+                },
+                {
+                  "path": "src/lib.rs",
+                  "start_line": 12,
+                  "end_line": 12,
+                  "annotation_level": "notice",
+                  "message": "finding 12"
+                },
+                {
+                  "path": "src/lib.rs",
+                  "start_line": 13,
+                  "end_line": 13,
+                  "annotation_level": "notice",
+                  "message": "finding 13"
+                },
+                {
+                  "path": "src/lib.rs",
+                  "start_line": 14,
+                  "end_line": 14,
+                  "annotation_level": "notice",
+                  "message": "finding 14"
+                },
+                {
+                  "path": "src/lib.rs",
+                  "start_line": 15,
+                  "end_line": 15,
+                  "annotation_level": "notice",
+                  "message": "finding 15"
+                },
+                {
+                  "path": "src/lib.rs",
+                  "start_line": 16,
+                  "end_line": 16,
+                  "annotation_level": "notice",
+                  "message": "finding 16"
+                },
+                {
+                  "path": "src/lib.rs",
+                  "start_line": 17,
+                  "end_line": 17,
+                  "annotation_level": "notice",
+                  "message": "finding 17"
+                },
+                {
+                  "path": "src/lib.rs",
+                  "start_line": 18,
+                  "end_line": 18,
+                  "annotation_level": "notice",
+                  "message": "finding 18"
+                },
+                {
+                  "path": "src/lib.rs",
+                  "start_line": 19,
+                  "end_line": 19,
+                  "annotation_level": "notice",
+                  "message": "finding 19"
+                },
+                {
+                  "path": "src/lib.rs",
+                  "start_line": 20,
+                  "end_line": 20,
+                  "annotation_level": "notice",
+                  "message": "finding 20"
+                },
+                {
+                  "path": "src/lib.rs",
+                  "start_line": 21,
+                  "end_line": 21,
+                  "annotation_level": "notice",
+                  "message": "finding 21"
+                },
+                {
+                  "path": "src/lib.rs",
+                  "start_line": 22,
+                  "end_line": 22,
+                  "annotation_level": "notice",
+                  "message": "finding 22"
+                },
+                {
+                  "path": "src/lib.rs",
+                  "start_line": 23,
+                  "end_line": 23,
+                  "annotation_level": "notice",
+                  "message": "finding 23"
+                },
+                {
+                  "path": "src/lib.rs",
+                  "start_line": 24,
+                  "end_line": 24,
+                  "annotation_level": "notice",
+                  "message": "finding 24"
+                },
+                {
+                  "path": "src/lib.rs",
+                  "start_line": 25,
+                  "end_line": 25,
+                  "annotation_level": "notice",
+                  "message": "finding 25"
+                },
+                {
+                  "path": "src/lib.rs",
+                  "start_line": 26,
+                  "end_line": 26,
+                  "annotation_level": "notice",
+                  "message": "finding 26"
+                },
+                {
+                  "path": "src/lib.rs",
+                  "start_line": 27,
+                  "end_line": 27,
+                  "annotation_level": "notice",
+                  "message": "finding 27"
+                },
+                {
+                  "path": "src/lib.rs",
+                  "start_line": 28,
+                  "end_line": 28,
+                  "annotation_level": "notice",
+                  "message": "finding 28"
+                },
+                {
+                  "path": "src/lib.rs",
+                  "start_line": 29,
+                  "end_line": 29,
+                  "annotation_level": "notice",
+                  "message": "finding 29"
+                },
+                {
+                  "path": "src/lib.rs",
+                  "start_line": 30,
+                  "end_line": 30,
+                  "annotation_level": "notice",
+                  "message": "finding 30"
+                },
+                {
+                  "path": "src/lib.rs",
+                  "start_line": 31,
+                  "end_line": 31,
+                  "annotation_level": "notice",
+                  "message": "finding 31"
+                },
+                {
+                  "path": "src/lib.rs",
+                  "start_line": 32,
+                  "end_line": 32,
+                  "annotation_level": "notice",
+                  "message": "finding 32"
+                },
+                {
+                  "path": "src/lib.rs",
+                  "start_line": 33,
+                  "end_line": 33,
+                  "annotation_level": "notice",
+                  "message": "finding 33"
+                },
+                {
+                  "path": "src/lib.rs",
+                  "start_line": 34,
+                  "end_line": 34,
+                  "annotation_level": "notice",
+                  "message": "finding 34"
+                },
+                {
+                  "path": "src/lib.rs",
+                  "start_line": 35,
+                  "end_line": 35,
+                  "annotation_level": "notice",
+                  "message": "finding 35"
+                },
+                {
+                  "path": "src/lib.rs",
+                  "start_line": 36,
+                  "end_line": 36,
+                  "annotation_level": "notice",
+                  "message": "finding 36"
+                },
+                {
+                  "path": "src/lib.rs",
+                  "start_line": 37,
+                  "end_line": 37,
+                  "annotation_level": "notice",
+                  "message": "finding 37"
+                },
+                {
+                  "path": "src/lib.rs",
+                  "start_line": 38,
+                  "end_line": 38,
+                  "annotation_level": "notice",
+                  "message": "finding 38"
+                },
+                {
+                  "path": "src/lib.rs",
+                  "start_line": 39,
+                  "end_line": 39,
+                  "annotation_level": "notice",
+                  "message": "finding 39"
+                },
+                {
+                  "path": "src/lib.rs",
+                  "start_line": 40,
+                  "end_line": 40,
+                  "annotation_level": "notice",
+                  "message": "finding 40"
+                },
+                {
+                  "path": "src/lib.rs",
+                  "start_line": 41,
+                  "end_line": 41,
+                  "annotation_level": "notice",
+                  "message": "finding 41"
+                },
+                {
+                  "path": "src/lib.rs",
+                  "start_line": 42,
+                  "end_line": 42,
+                  "annotation_level": "notice",
+                  "message": "finding 42"
+                },
+                {
+                  "path": "src/lib.rs",
+                  "start_line": 43,
+                  "end_line": 43,
+                  "annotation_level": "notice",
+                  "message": "finding 43"
+                },
+                {
+                  "path": "src/lib.rs",
+                  "start_line": 44,
+                  "end_line": 44,
+                  "annotation_level": "notice",
+                  "message": "finding 44"
+                },
+                {
+                  "path": "src/lib.rs",
+                  "start_line": 45,
+                  "end_line": 45,
+                  "annotation_level": "notice",
+                  "message": "finding 45"
+                },
+                {
+                  "path": "src/lib.rs",
+                  "start_line": 46,
+                  "end_line": 46,
+                  "annotation_level": "notice",
+                  "message": "finding 46"
+                },
+                {
+                  "path": "src/lib.rs",
+                  "start_line": 47,
+                  "end_line": 47,
+                  "annotation_level": "notice",
+                  "message": "finding 47"
+                },
+                {
+                  "path": "src/lib.rs",
+                  "start_line": 48,
+                  "end_line": 48,
+                  "annotation_level": "notice",
+                  "message": "finding 48"
+                },
+                {
+                  "path": "src/lib.rs",
+                  "start_line": 49,
+                  "end_line": 49,
+                  "annotation_level": "notice",
+                  "message": "finding 49"
+                },
+                {
+                  "path": "src/lib.rs",
+                  "start_line": 50,
+                  "end_line": 50,
+                  "annotation_level": "notice",
+                  "message": "finding 50"
+                }
+              ]
+            }
+          }
+        },
+        {
+          "method": "PATCH",
+          "url": "https://api.github.com/repos/acme/app/check-runs/4",
+          "body": {
+            "status": "completed",
+            "conclusion": "failure",
+            "output": {
+              "title": "2 findings",
+              "summary": "## Lint\n\n2 findings in 1 file.",
+              "text": "| file | line |\n|---|---|",
+              "annotations": [
+                {
+                  "path": "src/lib.rs",
+                  "start_line": 51,
+                  "end_line": 51,
+                  "annotation_level": "notice",
+                  "message": "finding 51"
+                }
+              ]
+            }
+          }
+        }
+      ]
+    }
+  }
+}

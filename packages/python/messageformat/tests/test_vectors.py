@@ -21,6 +21,8 @@ from lunarlight.messageformat import (
     Number,
     PluralForms,
     PluralRules,
+    Pseudo,
+    PseudoRefused,
     Resolved,
     Selection,
     Unevaluable,
@@ -61,6 +63,26 @@ def parse(text: str, syntax: str) -> Any:
 
 def arguments(message: Message) -> Any:
     return {name: [one.kinds, one.start, one.end] for name, one in message.arguments().items()}
+
+
+def pseudo(groups: list[dict[str, Any]], syntax: str) -> Any:
+    """Each message of each group as its options write it, or why it is not
+    written: the kind, and for a message that cannot be read its first
+    error."""
+
+    def written(options: dict[str, Any], text: str) -> Any:
+        try:
+            held = Pseudo.preset(options["preset"]) if "preset" in options else Pseudo(**options)
+            return held.laravel(text) if syntax == "laravel" else held.write(text, syntax)
+        except PseudoRefused as refused:
+            return [refused.kind]
+        except Unreadable as refused:
+            return errors(refused.errors)[0]
+
+    def answered(group: dict[str, Any]) -> Any:
+        return under_texts(group["messages"], lambda text: written(group["options"], text))
+
+    return [answered(group) for group in groups]
 
 
 def plural(asked: dict[str, Any], rules: Callable[[str], PluralRules]) -> Any:
@@ -323,6 +345,10 @@ def answer(given: dict[str, Any], expected: Any) -> Any:
         return under_texts(held, lambda text: parse(text, syntax))
     if asked == "arguments":
         return under_texts(held, lambda text: arguments(read(text)))
+    if asked == "pseudo":
+        return pseudo(held, syntax)
+    if asked == "pseudo_laravel":
+        return pseudo(held, "laravel")
     if asked == "check":
         return each(
             held, lambda locale, messages: under_texts(messages, lambda text: findings(read(text).check(locale)))

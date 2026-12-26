@@ -1,0 +1,29 @@
+{
+  "component": "mcp",
+  "case": "http/judge/last-event-id/a-leading-zero",
+  "input": {
+    "method": "GET",
+    "headers": [
+      [
+        "Accept",
+        "application/json, text/event-stream"
+      ],
+      [
+        "Mcp-Session-Id",
+        "abc"
+      ],
+      [
+        "Last-Event-ID",
+        "3-07"
+      ]
+    ]
+  },
+  "expect": {
+    "ok": {
+      "refused": "bad_event_id",
+      "status": 400,
+      "allow": null,
+      "body": "{\"jsonrpc\":\"2.0\",\"error\":{\"code\":-32600,\"message\":\"the event id is none of the stream's\"},\"id\":null}"
+    }
+  }
+}

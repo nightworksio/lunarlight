@@ -1,0 +1,11 @@
+{
+  "component": "browser",
+  "case": "cdp/message/session-that-is-no-string",
+  "input": {
+    "frame": "{\"method\":\"Page.x\",\"sessionId\":7}"
+  },
+  "expect": {
+    "at": 31,
+    "error": "malformed"
+  }
+}

@@ -1,0 +1,12 @@
+{
+  "component": "codegen",
+  "case": "property/hidden-direction-turned",
+  "input": {
+    "name": "\u202ea"
+  },
+  "expect": {
+    "ok": {
+      "property": "\"\\u202ea\""
+    }
+  }
+}

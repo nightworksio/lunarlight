@@ -1,5 +1,7 @@
 //! The marks in what a message says: its markup, and the tags in its text.
 
+use std::ops::Range;
+
 use crate::tree::{MarkupKind, Part, Span, Text};
 
 /// Tags that nothing closes.
@@ -28,6 +30,46 @@ pub(crate) fn marks(pattern: &[Part]) -> Vec<Mark<'_>> {
         }
     }
     marks.found
+}
+
+/// Where the tags of a pattern are in its texts: the place of a part in the
+/// pattern, and the bytes of its text, as it is read, that are of a tag.
+///
+/// They are the tags [`marks`] finds, each from its `<` to its `>`, so a tag
+/// with a value in it, as `<a href="{url}">`, is in the text before the
+/// value and in the one after it. A `<` that starts no tag, and a tag no
+/// `>` of the pattern ends, are text like any other.
+pub(crate) fn tagged(pattern: &[Part]) -> Vec<(usize, Range<usize>)> {
+    let mut found = Vec::new();
+    // What the tag whose `>` is still to come has in the texts before the
+    // one that is read.
+    let mut open: Option<Vec<(usize, Range<usize>)>> = None;
+    for (at, part) in pattern.iter().enumerate() {
+        let Part::Text(words) = part else { continue };
+        let text = words.text.as_str();
+        // Where the open tag starts in this text, and where it is read from.
+        let (mut start, mut from) = (0, 0);
+        loop {
+            let rest = text.get(from..).unwrap_or_default();
+            if let Some(mut parts) = open.take() {
+                let Some(close) = rest.find('>') else {
+                    parts.push((at, start..text.len()));
+                    open = Some(parts);
+                    break;
+                };
+                from = from.saturating_add(close).saturating_add(1);
+                parts.push((at, start..from));
+                found.append(&mut parts);
+                continue;
+            }
+            let Some(less) = rest.find('<') else { break };
+            start = from.saturating_add(less);
+            from = start.saturating_add(1);
+            let after = text.get(from..).unwrap_or_default();
+            open = tag(after, &words.span).map(|_| Vec::new());
+        }
+    }
+    found
 }
 
 /// The marks that open something nothing closes, or close what is not open.

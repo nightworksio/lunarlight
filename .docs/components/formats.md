@@ -326,6 +326,32 @@ A name is ASCII, and a scope is flat and bounded: 1024 names of 255
 bytes, unless `bounded` says otherwise. Names that differ in case alone
 are one in PHP's types and functions, and in a scope made by `folded`.
 
+`property` writes a property's name as TypeScript does: bare where that
+is the same name, quoted where it is not.
+
+<!-- from: crates/lunarlight-codegen/src/property.rs -->
+
+```rust
+use lunarlight_codegen::{Style, property};
+
+let style = Style::default();
+assert_eq!(property("userId", style), "userId");
+assert_eq!(property("class", style), "class");
+assert_eq!(property("user-id", style), "\"user-id\"");
+assert_eq!(property("1", style), "\"1\"");
+assert_eq!(property("__proto__", style), "[\"__proto__\"]");
+```
+
+A `Generator` writes Rust as rustfmt writes it and TypeScript as
+Prettier writes it, each with its defaults, so a formatter's `--check`
+passes over the files with no second pass. A name as long as a schema
+makes it breaks its line where the formatter would.
+
+Two marks say where a formatter is told to leave a line. The `impl`
+that reads an open enum in Rust is `#[rustfmt::skip]`. A TypeScript
+member or alias nested deeper than the generator lays out, or named
+beyond ASCII, is under `// prettier-ignore`.
+
 `inert` writes a stranger's text for a doc comment, where Markdown, a tag
 or a test runner would read more in it than its characters. `span`
 writes one as inline code.

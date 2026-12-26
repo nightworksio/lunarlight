@@ -1,0 +1,11 @@
+{
+  "component": "browser",
+  "case": "cdp/message/member-named-twice",
+  "input": {
+    "frame": "{\"id\": 1, \"id\": 2}"
+  },
+  "expect": {
+    "at": 10,
+    "error": "repeated"
+  }
+}

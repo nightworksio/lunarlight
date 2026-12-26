@@ -1,0 +1,12 @@
+{
+  "component": "codegen",
+  "case": "property/quoted-dotted",
+  "input": {
+    "name": "user.name"
+  },
+  "expect": {
+    "ok": {
+      "property": "\"user.name\""
+    }
+  }
+}

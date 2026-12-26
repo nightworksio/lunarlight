@@ -1,0 +1,16 @@
+{
+  "component": "forge",
+  "case": "request/create-check-run-on-dot-dot",
+  "input": {
+    "forge": "github",
+    "call": {
+      "create_check_run": {
+        "name": "lint",
+        "head_sha": ".."
+      }
+    }
+  },
+  "expect": {
+    "error": "bad_name"
+  }
+}

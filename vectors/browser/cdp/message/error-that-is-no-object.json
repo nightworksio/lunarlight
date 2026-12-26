@@ -1,0 +1,11 @@
+{
+  "component": "browser",
+  "case": "cdp/message/error-that-is-no-object",
+  "input": {
+    "frame": "{\"id\":7,\"error\":\"no\",\"result\":\"no\"}"
+  },
+  "expect": {
+    "at": 0,
+    "error": "malformed"
+  }
+}

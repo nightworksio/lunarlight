@@ -1,0 +1,288 @@
+{
+  "component": "messageformat",
+  "case": "pseudo/mf1",
+  "input": {
+    "syntax": "mf1",
+    "pseudo": [
+      {
+        "options": {"preset": "expanded"},
+        "messages": [
+          "",
+          "Hello {name}!",
+          "{count, plural, one {# file} other {# files}}",
+          "It's {a}'s '{' and #",
+          "{g, select, male {He} other {They {n, plural, one {#} other {'#'#}}}}",
+          "Привет, {name}",
+          "[Ĥí~]",
+          "{",
+          "{a, select, b {}}"
+        ]
+      },
+      {
+        "options": {"preset": "accented"},
+        "messages": [
+          "The quick brown fox jumps over the lazy dog",
+          "THE QUICK BROWN FOX JUMPS OVER THE LAZY DOG",
+          "@[`{0}~ 09 é",
+          "{d, date, yyyy 'at' HH} at {n, number, #,##0}",
+          "Ĥéļļö"
+        ]
+      },
+      {
+        "options": {"preset": "bracketed"},
+        "messages": [
+          "",
+          "{a}",
+          "It's {n, plural, one {a} other {}}"
+        ]
+      },
+      {
+        "options": {"accents": false, "share": 100, "open": "⟦", "close": "⟧"},
+        "messages": [
+          "a b {x} \t",
+          "'{}' }",
+          "日本語"
+        ]
+      },
+      {
+        "options": {"accents": false, "share": 1, "open": "", "close": ""},
+        "messages": [
+          "a",
+          "{a}",
+          " "
+        ]
+      },
+      {
+        "options": {"accents": false, "share": 200, "open": "1234567890123456", "close": "éééééééé"},
+        "messages": ["ab"]
+      },
+      {
+        "options": {"accents": true, "share": 201, "open": "", "close": ""},
+        "messages": [
+          "a",
+          "{"
+        ]
+      },
+      {
+        "options": {"accents": true, "share": 65536, "open": "{", "close": ""},
+        "messages": ["a"]
+      },
+      {
+        "options": {"accents": true, "share": 0, "open": "12345678901234567", "close": ""},
+        "messages": ["a"]
+      },
+      {
+        "options": {"accents": true, "share": 0, "open": "", "close": "ééééééééx"},
+        "messages": ["a"]
+      },
+      {
+        "options": {"accents": true, "share": 0, "open": "{12345678901234567", "close": ""},
+        "messages": ["a"]
+      },
+      {
+        "options": {"accents": true, "share": 0, "open": "{", "close": "12345678901234567"},
+        "messages": ["a"]
+      },
+      {
+        "options": {"accents": true, "share": 0, "open": "<{", "close": ""},
+        "messages": ["a"]
+      },
+      {
+        "options": {"accents": true, "share": 0, "open": "", "close": "}>"},
+        "messages": ["a"]
+      },
+      {
+        "options": {"accents": true, "share": 0, "open": "#", "close": ""},
+        "messages": ["a"]
+      },
+      {
+        "options": {"accents": true, "share": 0, "open": "", "close": "'"},
+        "messages": ["a"]
+      },
+      {
+        "options": {"accents": true, "share": 0, "open": "\\", "close": ""},
+        "messages": ["a"]
+      },
+      {
+        "options": {"accents": true, "share": 0, "open": "", "close": "|"},
+        "messages": ["a"]
+      },
+      {
+        "options": {"accents": true, "share": 0, "open": ".", "close": ""},
+        "messages": ["a"]
+      },
+      {
+        "options": {"accents": true, "share": 0, "open": "", "close": "\u0000"},
+        "messages": ["a"]
+      },
+      {
+        "options": {"accents": true, "share": 0, "open": "\u001f", "close": ""},
+        "messages": ["a"]
+      },
+      {
+        "options": {"accents": true, "share": 0, "open": "", "close": "\u007f"},
+        "messages": ["a"]
+      },
+      {
+        "options": {"accents": true, "share": 0, "open": "\u009f", "close": ""},
+        "messages": ["a"]
+      },
+      {
+        "options": {"accents": true, "share": 0, "open": "  \"", "close": "~!"},
+        "messages": ["a"]
+      },
+      {
+        "options": {"preset": "expanded"},
+        "messages": [
+          "Click <a href=\"{url}\">here</a> now",
+          "<b>Hi</b>",
+          "[<b>Ĥí~</b>]"
+        ]
+      },
+      {
+        "options": {"preset": "accented"},
+        "messages": [
+          "<a {b} c {d}> e",
+          "<a{b}<i>{c}>d</a>",
+          "a <b {c} d",
+          "<b{n, plural, other {x>y<i>z}}>w",
+          "{n, plural, one {<b} other {c>d}}"
+        ]
+      },
+      {
+        "options": {"accents": false, "share": 50, "open": "", "close": ""},
+        "messages": [
+          "Go <a href=\"{url}\">on</a>",
+          "<a {b}>",
+          "<a {b} c"
+        ]
+      },
+      {
+        "options": {"accents": true, "share": 0, "open": "<", "close": ""},
+        "messages": ["a"]
+      },
+      {
+        "options": {"accents": true, "share": 0, "open": "", "close": "b>"},
+        "messages": ["a"]
+      }
+    ]
+  },
+  "expect": {
+    "ok": [
+      {
+        "": "[]",
+        "Hello {name}!": "[Ĥéļļö~~ {name}!~]",
+        "{count, plural, one {# file} other {# files}}": "[{count, plural, one {# ƒíļé~~} other {# ƒíļéš~~}}]",
+        "It's {a}'s '{' and #": "[Îţ''š~~ {a}''š '{' áñð #~~~]",
+        "{g, select, male {He} other {They {n, plural, one {#} other {'#'#}}}}": "[{g, select, male {Ĥé~} other {Ţĥéý~~ {n, plural, one {#} other {'#'~#}}}}]",
+        "Привет, {name}": "[Привет,~~~ {name}]",
+        "[Ĥí~]": "[[Ĥí~]~~]",
+        "{": ["syntax_error", 1, 1],
+        "{a, select, b {}}": ["missing_fallback_variant", 0, 17]
+      },
+      {
+        "The quick brown fox jumps over the lazy dog": "Ţĥé ǫüíçķ ƀŕöŵñ ƒöẋ ĵüɱþš öṽéŕ ţĥé ļážý ðöĝ",
+        "THE QUICK BROWN FOX JUMPS OVER THE LAZY DOG": "ŢĤÉ ǪÛÎÇĶ ƁŔÖŴÑ ƑÖẊ ĴÛṀÞŠ ÖṼÉŔ ŢĤÉ ĻÅŽÝ ÐÖĜ",
+        "@[`{0}~ 09 é": "@[`{0}~ 09 é",
+        "{d, date, yyyy 'at' HH} at {n, number, #,##0}": "{d, date, yyyy 'at' HH} áţ {n, number, #,##0}",
+        "Ĥéļļö": "Ĥéļļö"
+      },
+      {
+        "": "[]",
+        "{a}": "[{a}]",
+        "It's {n, plural, one {a} other {}}": "[It''s {n, plural, one {a} other {}}]"
+      },
+      {
+        "a b {x} \t": "⟦a b~~ {x} \t⟧",
+        "'{}' }": "⟦'{}' '}'~~~⟧",
+        "日本語": "⟦日本語~~~⟧"
+      },
+      {
+        "a": "a~",
+        "{a}": "{a}",
+        " ": " "
+      },
+      {
+        "ab": "1234567890123456ab~~~~éééééééé"
+      },
+      {
+        "a": ["share_out_of_bounds"],
+        "{": ["share_out_of_bounds"]
+      },
+      {
+        "a": ["share_out_of_bounds"]
+      },
+      {
+        "a": ["bracket_too_long"]
+      },
+      {
+        "a": ["bracket_too_long"]
+      },
+      {
+        "a": ["bracket_too_long"]
+      },
+      {
+        "a": ["bracket_character"]
+      },
+      {
+        "a": ["bracket_character"]
+      },
+      {
+        "a": ["bracket_character"]
+      },
+      {
+        "a": ["bracket_character"]
+      },
+      {
+        "a": ["bracket_character"]
+      },
+      {
+        "a": ["bracket_character"]
+      },
+      {
+        "a": ["bracket_character"]
+      },
+      {
+        "a": ["bracket_character"]
+      },
+      {
+        "a": ["bracket_character"]
+      },
+      {
+        "a": ["bracket_character"]
+      },
+      {
+        "a": ["bracket_character"]
+      },
+      {
+        "a": ["bracket_character"]
+      },
+      {
+        "a": "  \"á~!"
+      },
+      {
+        "Click <a href=\"{url}\">here</a> now": "[Çļíçķ~~ <a href=\"{url}\">ĥéŕé</a> ñöŵ~~~]",
+        "<b>Hi</b>": "[<b>Ĥí~</b>]",
+        "[<b>Ĥí~</b>]": "[[<b>Ĥí~</b>]~~]"
+      },
+      {
+        "<a {b} c {d}> e": "<a {b} c {d}> é",
+        "<a{b}<i>{c}>d</a>": "<a{b}<i>{c}>ð</a>",
+        "a <b {c} d": "á <ƀ {c} ð",
+        "<b{n, plural, other {x>y<i>z}}>w": "<b{n, plural, other {ẋ>ý<i>ž}}>ŵ",
+        "{n, plural, one {<b} other {c>d}}": "{n, plural, one {<ƀ} other {ç>ð}}"
+      },
+      {
+        "Go <a href=\"{url}\">on</a>": "Go~ <a href=\"{url}\">on~</a>",
+        "<a {b}>": "<a {b}>",
+        "<a {b} c": "<a~ {b} c~"
+      },
+      {
+        "a": ["bracket_character"]
+      },
+      {
+        "a": ["bracket_character"]
+      }
+    ]
+  }
+}

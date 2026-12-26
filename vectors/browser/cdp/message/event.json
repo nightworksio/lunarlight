@@ -1,0 +1,21 @@
+{
+  "component": "browser",
+  "case": "cdp/message/event",
+  "input": {
+    "frame": "{\"method\":\"Page.lifecycleEvent\",\"params\":{\"frameId\":\"F1\",\"loaderId\":\"L1\",\"name\":\"load\",\"timestamp\":1.5},\"sessionId\":\"S1\"}"
+  },
+  "expect": {
+    "ok": {
+      "event": {
+        "method": "Page.lifecycleEvent",
+        "params": {
+          "frameId": "F1",
+          "loaderId": "L1",
+          "name": "load",
+          "timestamp": 1.5
+        },
+        "session": "S1"
+      }
+    }
+  }
+}

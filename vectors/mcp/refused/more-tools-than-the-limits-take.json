@@ -1,0 +1,26 @@
+{
+  "component": "mcp",
+  "case": "refused/more-tools-than-the-limits-take",
+  "input": {
+    "server": {
+      "name": "acme",
+      "version": "1",
+      "limits": {
+        "entries": 1
+      },
+      "tools": [
+        {
+          "name": "a",
+          "input": "{\"type\":\"object\"}"
+        },
+        {
+          "name": "b",
+          "input": "{\"type\":\"object\"}"
+        }
+      ]
+    }
+  },
+  "expect": {
+    "error": "too_many"
+  }
+}

@@ -1,10 +1,10 @@
 # TODO: what the kit and the framework grow
 
-Work packages P9.130 to P9.156, P9.163 to P9.169, P9.173 and P9.179: what a
-self-hosted application, its clients and its plugins need of the kit. [TODO.md](../../TODO.md) holds
-the order, the rules and every other package. Each box lands whole, with
-its vectors, its twins and its docs, as a pull request of its own or a
-stack of them.
+Work packages P9.130 to P9.156, P9.163 to P9.169, P9.173 to P9.179 and
+P9.181 to P9.183: what a self-hosted application, its clients and its
+plugins need of the kit. [TODO.md](../../TODO.md) holds the order, the
+rules and every other package. Each box lands whole, with its vectors, its
+twins and its docs, as a pull request of its own or a stack of them.
 
 ## Clients written from a contract
 
@@ -55,6 +55,27 @@ stack of them.
       link escaped in its HTML part, through the port a password's
       notices take. Every refusal is one `link`, its reason the log's.
       The callback signs nobody in on `GET`, as the specification says.
+- [ ] **P9.177 `codegen`: a property's name in TypeScript.** (agent:
+      `lunarlight-extractor`, S) `property` writes a name bare where it
+      is the same name and quoted where it is not: a kept word bare, a
+      name of digits or beyond ASCII quoted, and `__proto__` computed.
+- [ ] **P9.178 `codegen`: files a formatter finds nothing to change in.**
+      (agent: `lunarlight-extractor`, M) The generator writes Rust as
+      rustfmt does and TypeScript as Prettier does, each with its
+      defaults: a line a name makes too wide is broken where the
+      formatter breaks it, or marked as one it leaves, and a number is
+      spelled as Prettier spells one. The lines both are held to are a
+      fixture each formatter writes, which `just codegen-layout` makes
+      again and CI compares.
+- [ ] **P9.175 `mcp`: a Model Context Protocol server.** (agent:
+      `lunarlight-extractor`, L) A server of the protocol as a state
+      machine in the engines layer: tools, resources and prompts, with
+      ping, cancellation, progress and paged lists, in `2025-11-25` and
+      the two revisions before it. Its transports are stdio's lines and
+      the whole of streamable HTTP, with sessions and resumed streams,
+      as values a host route drives. The crate, its vectors, its fuzz
+      targets and its TypeScript twin are written. Sampling, elicitation,
+      roots, tasks, completion and authorization wait.
 - [ ] **P9.134 `moth-contract`: the whole of an API.** (agent:
       `lunarlight-extractor`, L) A schema made at run time; several
       answers to an operation, and one written in place; a credential in
@@ -192,3 +213,40 @@ stack of them.
       name, and its primary address only where GitHub, GitLab or Forgejo
       marks it verified. The Rust crate, its vectors and the TypeScript
       twin in `forge-admin` carry it.
+- [ ] **P9.182 `lock`: an async lock with no runtime, and one for each
+      key.** (agent: `lunarlight-extractor`, M) A base crate, in Rust
+      alone: a lock whose wait is a future over the standard library's
+      wakers, first come, first served and safe to cancel, and a lock for
+      each key that keeps a key only while it is held or waited for,
+      within a bound. `problem` explains the refusal of a key past it.
+- [ ] **P9.174 `messageformat`: a message written as a pseudo-localised
+      one.** (agent: `lunarlight-extractor`, M) `Pseudo` writes a message
+      of MF1 or MF2 in the syntax it is read in: its letters accented,
+      each text lengthened by a share, and all it says in brackets, with
+      every argument, key, markup and tag as its source writes it. A plain
+      message of Laravel it writes segment by segment, with each
+      condition, `|` and `:name`. The crate, its vectors in
+      `vectors/messageformat/pseudo/`, a fuzz target and every twin carry
+      it.
+- [ ] **P9.176 `browser`: screenshots of a page's marked elements.**
+      (agent: `lunarlight-extractor`, L) A browser driven over the
+      DevTools Protocol or WebDriver BiDi with no I/O; a run that shoots
+      each page whole and each element marked with an attribute, cut out
+      by the browser, nothing a page answers trusted; and `shots`, the
+      tool that starts a local Chrome, Chromium, Edge or Firefox and
+      writes each PNG and a manifest. Safari is out: it has no WebSocket
+      to drive it over.
+- [ ] **P9.181 `forge`: what a check came to, written on a commit.**
+      (agent: `lunarlight-extractor`, M) A status on GitHub, GitLab and
+      Forgejo, one set of states with one a forge cannot say refused;
+      and GitHub's check run made and changed, its annotations fifty to a
+      request and those sent counted where one fails. The Rust crate,
+      its vectors and the TypeScript twin in `forge-ci` carry it.
+- [ ] **P9.183 `doctor`: a report as the annotations of a check run.**
+      (agent: `lunarlight-extractor`, M) A seventh rendering: each check
+      that did not simply hold on its line, one about a whole file on
+      line 1, and one that points at no file listed apart or put at a
+      file the caller names, written as JSON. A `forge` feature, off by
+      default, hands each over as the forge crate's annotation. The Rust
+      crate, its vectors, the TypeScript twin, the bridge, the C surface
+      and the Go module carry it.

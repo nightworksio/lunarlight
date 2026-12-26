@@ -1,0 +1,12 @@
+{
+  "component": "codegen",
+  "case": "property/literal-backslash-and-line-ends",
+  "input": {
+    "name": "a\\b\n\r\t"
+  },
+  "expect": {
+    "ok": {
+      "property": "\"a\\\\b\\n\\r\\t\""
+    }
+  }
+}

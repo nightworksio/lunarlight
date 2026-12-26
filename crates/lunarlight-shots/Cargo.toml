@@ -1,0 +1,39 @@
+[package]
+name = "lunarlight-shots"
+description = "Screenshots of the marked elements of web pages, taken by a browser on this machine, as one command"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+repository.workspace = true
+authors.workspace = true
+publish.workspace = true
+
+[dependencies]
+# The run, in either protocol, and what a name must be to name a file.
+lunarlight-browser.workspace = true
+# The time a run waits by.
+lunarlight-clock.workspace = true
+# The policy the one connection is held to.
+lunarlight-egress.workspace = true
+# The WebSocket to the browser, each call of it blocking.
+lunarlight-egress-tokio.workspace = true
+# Why a socket was lost.
+lunarlight-http.workspace = true
+# The browser a name names.
+lunarlight-named.workspace = true
+# A frame is handed to the socket as a text that may hold a secret.
+lunarlight-secret.workspace = true
+# The handshake, and what a socket receives.
+lunarlight-socket.workspace = true
+# The manifest is JSON.
+serde_json.workspace = true
+
+[dev-dependencies]
+# The time a test's clock stands at.
+jiff.workspace = true
+# A directory of a test's own, and sockets that answer as a test scripted.
+lunarlight-testkit = { workspace = true, features = ["socket"] }
+
+[lints]
+workspace = true

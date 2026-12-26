@@ -34,16 +34,22 @@
 //!   ([`Report::set_extension`]), which the JSON report and the SARIF log
 //!   write as the application wrote it, so an application keeps a section
 //!   of its own in the one report.
-//! - Six renderers, each a `Display`: [`Text`] for a person, [`Json`] for
-//!   a program, and for a CI [`Github`] (annotations), [`Markdown`] (a
-//!   step's summary, within the size a runner takes), [`Sarif`] (SARIF
-//!   2.1.0) and [`CodeQuality`] (GitLab's Code Quality report). Nothing
-//!   here prints, reads the environment or ends the process.
+//! - Seven renderers, each a `Display`: [`Text`] for a person, [`Json`]
+//!   for a program, and for a CI [`Github`] (annotations), [`Markdown`]
+//!   (a step's summary, within the size a runner takes), [`Sarif`]
+//!   (SARIF 2.1.0), [`CodeQuality`] (GitLab's Code Quality report) and
+//!   [`Annotated`] (the annotations of a check run). Nothing here
+//!   prints, reads the environment or ends the process.
+//! - [`Annotated`] places each check that did not simply hold on the
+//!   line its finding points at, or on line 1 of its file, and lists one
+//!   that points at no file apart, or puts it at a file the caller names,
+//!   so none is left out unsaid. It is written as JSON for a program in
+//!   any language to send.
 //! - A fingerprint for each finding in the SARIF log and the Code Quality
 //!   report, the same in both, made of what the finding is and not of the
 //!   line it is on, so a service that keeps findings across runs tells a
 //!   new one from one it has seen.
-//! - The four renderers for a CI, and the fingerprint, come with the `ci`
+//! - The five renderers for a CI, and the fingerprint, come with the `ci`
 //!   feature, which is on by default. A caller that runs checks and writes
 //!   the text or the JSON alone, such as a service answering its
 //!   readiness, turns the default off and builds none of them, nor the
@@ -62,6 +68,10 @@
 //!   as a finding. A problem has the three sentences of a finding (`what`,
 //!   `means`, `todo`), so a project that raises its errors as problems
 //!   reports them here without writing them twice.
+//! - With the `forge` feature, which is off by default,
+//!   `Annotated::annotations`, which hands each annotation over as a
+//!   `lunarlight_forge::Annotation`, as the forge crate writes one on a
+//!   check run. It turns `ci` on, and brings in the client of a forge.
 //! - With the `testing` feature, which is off by default, `testing::Fixed`,
 //!   a check that answers the finding it is made with and counts how often
 //!   it was asked, and `testing::Never`, one that never answers, for a
@@ -114,7 +124,7 @@ pub use location::Location;
 pub use lunarlight_port::Boxed;
 pub use lunarlight_shown::{Shown, ShownLines};
 #[cfg(feature = "ci")]
-pub use render::{CodeQuality, Github, Markdown, Sarif};
+pub use render::{Annotated, CodeQuality, Github, Markdown, Placed, Sarif};
 pub use render::{Json, Text, VERSION};
 pub use report::{Checked, ExitCodes, Report};
 pub use status::Status;

@@ -1,0 +1,12 @@
+{
+  "component": "codegen",
+  "case": "property/bare-dollar-first",
+  "input": {
+    "name": "$ref"
+  },
+  "expect": {
+    "ok": {
+      "property": "$ref"
+    }
+  }
+}

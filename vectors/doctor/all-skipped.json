@@ -28,6 +28,7 @@
   },
   "expect": {
     "ok": {
+      "annotations": "{\"placed\":[],\"unplaced\":[\"a\",\"a\"]}",
       "code_quality": "[]",
       "github": "::notice title=doctor%3A A::Not looked at.\n::notice title=doctor%3A A::Not looked at either.%0ANothing is known.\n",
       "json": "{\"version\":1,\"name\":\"doctor\",\"status\":\"skip\",\"checks\":[{\"id\":\"a\",\"title\":\"A\",\"status\":\"skip\",\"what\":\"Not looked at.\",\"means\":null,\"todo\":null,\"location\":null,\"evidence\":[]},{\"id\":\"a\",\"title\":\"A\",\"status\":\"skip\",\"what\":\"Not looked at either.\",\"means\":\"Nothing is known.\",\"todo\":null,\"location\":null,\"evidence\":[]}]}",

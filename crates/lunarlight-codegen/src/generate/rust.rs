@@ -18,9 +18,15 @@
 //! in it as a test of the crate the types are in, and links nothing in it.
 //! Where its Markdown is kept instead, it is handed over with no block of
 //! code in it.
+//!
+//! Each file is written as rustfmt writes it, so that `cargo fmt --check`
+//! passes over the crate the types are in: a line a name makes too wide is
+//! broken where rustfmt breaks it.
 
+use super::layout::put;
 use super::open::keys;
 use super::plan::{Body, Choice, Fields, Item, Members, Plan, Planned, Reference, Remaining, Word};
+use super::rust_layout::{Attributed, Layout, Type, derive, version};
 use super::{File, HEADER};
 use crate::casing::Casing;
 use crate::language::Language;
@@ -82,13 +88,20 @@ const OPEN_FUNCTIONS: [(&str, &str, &[&str]); 4] = [
         "tag_of",
         "The string `value` holds under `tag`, which says which variant it is.",
         &[
-            "fn tag_of<'a, E>(value: &'a ::serde_json::Value, tag: &'static str) -> ::std::result::Result<&'a str, E>",
+            "fn tag_of<'a, E>(",
+            "    value: &'a ::serde_json::Value,",
+            "    tag: &'static str,",
+            ") -> ::std::result::Result<&'a str, E>",
             "where",
             "    E: ::serde::de::Error,",
             "{",
             "    match value.get(tag) {",
-            "        ::std::option::Option::Some(::serde_json::Value::String(found)) => ::std::result::Result::Ok(found),",
-            "        ::std::option::Option::Some(_) => ::std::result::Result::Err(E::custom(::std::format_args!(\"`{tag}` is not a string\"))),",
+            "        ::std::option::Option::Some(::serde_json::Value::String(found)) => {",
+            "            ::std::result::Result::Ok(found)",
+            "        }",
+            "        ::std::option::Option::Some(_) => {",
+            "            ::std::result::Result::Err(E::custom(::std::format_args!(\"`{tag}` is not a string\")))",
+            "        }",
             "        ::std::option::Option::None => ::std::result::Result::Err(E::missing_field(tag)),",
             "    }",
             "}",
@@ -203,7 +216,11 @@ impl Rust<'_> {
             writer.line(&format!("mod {};", module(&item.stem)));
         }
         writer.blank();
-        for item in &items {
+        // rustfmt puts a `use` where its path's number says, and a `mod`
+        // where its name's bytes do.
+        let mut used = items.clone();
+        used.sort_by(|one, other| version(&one.stem, &other.stem));
+        for item in &used {
             writer.line(&format!(
                 "pub use self::{}::{};",
                 module(&item.stem),
@@ -254,17 +271,17 @@ impl Rust<'_> {
             Body::Untagged(options) => self.untagged(&mut writer, id, item, options),
             Body::Words(words) => worded(&mut writer, item, words),
             Body::Alias(ty) if self.names_itself(id) => {
-                derive(&mut writer, &DERIVE);
+                put(&mut writer, derive(&DERIVE));
                 writer.line("#[serde(transparent)]");
                 let held = self.ty(ty, Some(id));
-                writer.line(&format!("pub struct {}(pub {held});", item.name));
+                put(&mut writer, TOP.wrapped(&item.name, &held));
             }
             Body::Alias(ty) => {
-                writer.line(&format!(
-                    "pub type {} = {};",
-                    item.name,
-                    self.ty(ty, Some(id))
-                ));
+                let lead = format!("pub type {} =", item.name);
+                put(
+                    &mut writer,
+                    TOP.assigned(&lead, &self.ty(ty, Some(id)), ";"),
+                );
             }
             // An enum has a variant for it, so no plan for Rust holds one, and
             // one that did would be the value that variant holds.
@@ -279,7 +296,8 @@ impl Rust<'_> {
     /// tells apart by the member `tag`.
     fn tagged(&self, writer: &mut Writer, id: usize, item: &Item, tag: &str, variants: &[Choice]) {
         derive_open(writer, item.open, &DERIVE, &DERIVE_OPEN);
-        writer.line(&format!("#[serde(tag = {})]", literal(tag)));
+        let said = format!("tag = {}", literal(tag));
+        put(writer, TOP.attribute(&said, Attributed::Item));
         writer.open(&format!("pub enum {} {{", item.name));
         for choice in variants {
             let doc = self
@@ -290,14 +308,14 @@ impl Rust<'_> {
                 writer.doc(doc);
             }
             let held = self.reference(&choice.item, Some(id));
-            writer.line(&format!("#[serde(rename = {})]", literal(&choice.value)));
-            writer.line(&format!("{}({held}),", choice.name));
+            renamed(writer, &choice.value, Attributed::Item);
+            put(writer, MEMBER.variant(&choice.name, &held));
         }
         if item.open {
             let other = unrecognised(variants.iter().map(|choice| choice.name.as_str()));
             writer.doc(UNRECOGNISED_DOC);
             writer.line("#[serde(untagged)]");
-            writer.line(&format!("{other}(::serde_json::Value),"));
+            put(writer, MEMBER.variant(&other, &value()));
             writer.close("}");
             let tag = literal(tag);
             let read: Vec<(String, String)> = variants
@@ -332,14 +350,14 @@ impl Rust<'_> {
             if matches!(option, Planned::Null) {
                 writer.line(&format!("{name},"));
             } else {
-                writer.line(&format!("{name}({}),", self.ty(option, Some(id))));
+                put(writer, MEMBER.variant(&name, &self.ty(option, Some(id))));
             }
             variants.push(name);
         }
         if item.open {
             let other = unrecognised(variants.iter().map(String::as_str));
             writer.doc(UNRECOGNISED_DOC);
-            writer.line(&format!("{other}(::serde_json::Value),"));
+            put(writer, MEMBER.variant(&other, &value()));
             writer.close("}");
             let keys = keys(&self.plan.items, options).unwrap_or_default();
             let read: Vec<(String, String)> = keys
@@ -367,7 +385,7 @@ impl Rust<'_> {
     /// whether a field is read with `_some`.
     fn fields(&self, writer: &mut Writer, id: usize, item: &Item, fields: &Fields) -> bool {
         let name = &item.name;
-        derive(writer, &DERIVE);
+        put(writer, derive(&DERIVE));
         if !item.open && matches!(fields.rest, Remaining::Closed) {
             writer.line("#[serde(deny_unknown_fields)]");
         }
@@ -382,33 +400,32 @@ impl Rust<'_> {
                 writer.doc(doc);
             }
             if field.json != field.name.trim_start_matches("r#") {
-                writer.line(&format!("#[serde(rename = {})]", literal(&field.json)));
+                renamed(writer, &field.json, Attributed::Field);
             }
             let ty = match (&field.ty, field.required) {
                 (Planned::Nullable(inner), true) => {
                     writer.line(PRESENT);
-                    option(&self.ty(inner, Some(id)))
+                    Type::option(self.ty(inner, Some(id)))
                 }
                 (Planned::Nullable(inner), false) => {
                     some = true;
                     writer.line(OPTIONAL);
                     writer.line(SOME);
-                    option(&option(&self.ty(inner, Some(id))))
+                    Type::option(Type::option(self.ty(inner, Some(id))))
                 }
                 (ty, true) => self.ty(ty, Some(id)),
                 (ty, false) => {
                     writer.line(OPTIONAL);
-                    option(&self.ty(ty, Some(id)))
+                    Type::option(self.ty(ty, Some(id)))
                 }
             };
-            writer.line(&format!("pub {}: {ty},", field.name));
+            let lead = format!("pub {}:", field.name);
+            put(writer, MEMBER.assigned(&lead, &ty, ","));
         }
         if let Remaining::Typed { name, ty } = &fields.rest {
-            let value = self.ty(ty, None);
             writer.line("#[serde(flatten)]");
-            writer.line(&format!(
-                "pub {name}: ::std::collections::BTreeMap<::std::string::String, {value}>,"
-            ));
+            let lead = format!("pub {name}:");
+            put(writer, MEMBER.assigned(&lead, &map(self.ty(ty, None)), ","));
         }
         writer.close("}");
         some
@@ -416,39 +433,34 @@ impl Rust<'_> {
 
     /// `planned` as a Rust type, in the item at `owner` where it is held by
     /// value there, and in a list or a map where it is not.
-    fn ty(&self, planned: &Planned, owner: Option<usize>) -> String {
+    fn ty(&self, planned: &Planned, owner: Option<usize>) -> Type {
         match planned {
-            Planned::Any | Planned::Constants(_) => "::serde_json::Value".to_owned(),
-            Planned::Null => "()".to_owned(),
-            Planned::Boolean => "bool".to_owned(),
-            Planned::Integer(width) => width.rust().to_owned(),
-            Planned::Number => "f64".to_owned(),
-            Planned::String => "::std::string::String".to_owned(),
-            Planned::List(item) => format!("::std::vec::Vec<{}>", self.ty(item, None)),
+            Planned::Any | Planned::Constants(_) => value(),
+            Planned::Null => named("()"),
+            Planned::Boolean => named("bool"),
+            Planned::Integer(width) => named(width.rust()),
+            Planned::Number => named("f64"),
+            Planned::String => string(),
+            Planned::List(item) => Type::Generic("::std::vec::Vec", vec![self.ty(item, None)]),
+            // A schema's tuple holds an element at least, which its
+            // `prefixItems` says.
             Planned::Tuple(items) => {
-                let written: Vec<String> = items.iter().map(|item| self.ty(item, owner)).collect();
-                // A schema's tuple holds an element at least, which its
-                // `prefixItems` says.
-                match written.as_slice() {
-                    [one] => format!("({one},)"),
-                    _ => format!("({})", written.join(", ")),
-                }
+                Type::Tuple(items.iter().map(|item| self.ty(item, owner)).collect())
             }
-            Planned::Map(value) => format!(
-                "::std::collections::BTreeMap<::std::string::String, {}>",
-                self.ty(value, None)
-            ),
-            Planned::Nullable(inner) => option(&self.ty(inner, owner)),
+            Planned::Map(value) => map(self.ty(value, None)),
+            Planned::Nullable(inner) => Type::option(self.ty(inner, owner)),
             Planned::Item(item) => self.reference(item, owner),
         }
     }
 
     /// The type of `item`, boxed where the item at `owner` holds it by
     /// value and it holds that item.
-    fn reference(&self, item: &Reference, owner: Option<usize>) -> String {
-        let name = format!("super::{}", item.name);
+    fn reference(&self, item: &Reference, owner: Option<usize>) -> Type {
+        let name = Type::Name(format!("super::{}", item.name));
         match owner {
-            Some(owner) if self.reaches(item.id, owner) => format!("::std::boxed::Box<{name}>"),
+            Some(owner) if self.reaches(item.id, owner) => {
+                Type::Generic("::std::boxed::Box", vec![name])
+            }
             _ => name,
         }
     }
@@ -559,14 +571,37 @@ fn by_value(planned: &Planned, into: &mut Vec<usize>) {
     }
 }
 
-/// Writes a `derive` of `traits`, one to a line, as rustfmt writes a list
-/// too long for one.
-fn derive(writer: &mut Writer, traits: &[&str]) {
-    writer.open("#[derive(");
-    for name in traits {
-        writer.line(&format!("{name},"));
-    }
-    writer.close(")]");
+/// What is written at no depth: a type, and what is said of it.
+const TOP: Layout = Layout::at(0);
+
+/// What is written a level deep: a field, a variant, and what is said of
+/// either.
+const MEMBER: Layout = Layout::at(1);
+
+/// Writes that what follows, of `kind`, is `json` in the JSON.
+fn renamed(writer: &mut Writer, json: &str, kind: Attributed) {
+    let said = format!("rename = {}", literal(json));
+    put(writer, MEMBER.attribute(&said, kind));
+}
+
+/// The type of `name`, which has no argument.
+fn named(name: &str) -> Type {
+    Type::Name(name.to_owned())
+}
+
+/// The type of any value.
+fn value() -> Type {
+    named("::serde_json::Value")
+}
+
+/// The type of a string.
+fn string() -> Type {
+    named("::std::string::String")
+}
+
+/// The type of a map of `value` by its key.
+fn map(value: Type) -> Type {
+    Type::Generic("::std::collections::BTreeMap", vec![string(), value])
 }
 
 /// Writes the enum of `item`, of `words`.
@@ -574,14 +609,14 @@ fn worded(writer: &mut Writer, item: &Item, words: &[Word]) {
     derive_open(writer, item.open, &DERIVE_WORDS, &DERIVE_OPEN_WORDS);
     writer.open(&format!("pub enum {} {{", item.name));
     for word in words {
-        writer.line(&format!("#[serde(rename = {})]", literal(&word.value)));
+        renamed(writer, &word.value, Attributed::Item);
         writer.line(&format!("{},", word.name));
     }
     if item.open {
         let other = unrecognised(words.iter().map(|word| word.name.as_str()));
         writer.doc(UNRECOGNISED_DOC);
         writer.line("#[serde(untagged)]");
-        writer.line(&format!("{other}(::std::string::String),"));
+        put(writer, MEMBER.variant(&other, &string()));
     }
     writer.close("}");
 }
@@ -591,10 +626,10 @@ fn worded(writer: &mut Writer, item: &Item, words: &[Word]) {
 /// client may name what this one does not recognise.
 fn derive_open(writer: &mut Writer, open: bool, closed: &[&str], opened: &[&str]) {
     if open {
-        derive(writer, opened);
+        put(writer, derive(opened));
         writer.line("#[non_exhaustive]");
     } else {
-        derive(writer, closed);
+        put(writer, derive(closed));
     }
 }
 
@@ -613,6 +648,10 @@ fn unrecognised<'a>(names: impl Iterator<Item = &'a str>) -> String {
 /// says which variant the value is, each of `variants` a pattern of what it
 /// says and the variant's name, `held` is the value as a variant holds it,
 /// and `other` is the variant of what none of them is.
+///
+/// A pattern and a variant's name are as long as a schema makes them, and
+/// rustfmt breaks an arm of the two in more ways than its width says. So
+/// the `impl` is marked as one rustfmt leaves as it is written.
 fn reading(
     writer: &mut Writer,
     name: &str,
@@ -622,6 +661,7 @@ fn reading(
     other: &str,
 ) {
     writer.blank();
+    writer.line("#[rustfmt::skip]");
     writer.open(&format!(
         "impl<'de> ::serde::Deserialize<'de> for {name} {{"
     ));
@@ -653,11 +693,6 @@ fn function(writer: &mut Writer, doc: &str, lines: &[&str]) {
     for line in lines {
         writer.line(line);
     }
-}
-
-/// `ty`, or nothing.
-fn option(ty: &str) -> String {
-    format!("::std::option::Option<{ty}>")
 }
 
 /// `text` as a Rust string literal.

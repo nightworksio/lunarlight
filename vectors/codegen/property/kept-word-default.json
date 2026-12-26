@@ -1,0 +1,12 @@
+{
+  "component": "codegen",
+  "case": "property/kept-word-default",
+  "input": {
+    "name": "default"
+  },
+  "expect": {
+    "ok": {
+      "property": "default"
+    }
+  }
+}

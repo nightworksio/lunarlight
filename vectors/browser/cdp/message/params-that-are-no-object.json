@@ -1,0 +1,11 @@
+{
+  "component": "browser",
+  "case": "cdp/message/params-that-are-no-object",
+  "input": {
+    "frame": "{\"method\":\"Page.x\",\"params\":[1]}"
+  },
+  "expect": {
+    "at": 28,
+    "error": "malformed"
+  }
+}

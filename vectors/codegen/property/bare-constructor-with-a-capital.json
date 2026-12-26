@@ -1,0 +1,12 @@
+{
+  "component": "codegen",
+  "case": "property/bare-constructor-with-a-capital",
+  "input": {
+    "name": "Constructor"
+  },
+  "expect": {
+    "ok": {
+      "property": "Constructor"
+    }
+  }
+}

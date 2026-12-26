@@ -1,0 +1,20 @@
+{
+  "component": "mcp",
+  "case": "refused/a-schema-with-a-keyword-not-taken",
+  "input": {
+    "server": {
+      "name": "acme",
+      "version": "1",
+      "tools": [
+        {
+          "name": "a",
+          "input": "{\"minimun\": 0}"
+        }
+      ]
+    }
+  },
+  "expect": {
+    "error": "bad_schema",
+    "detail": "untaken"
+  }
+}

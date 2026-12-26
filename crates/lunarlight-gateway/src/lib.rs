@@ -152,10 +152,6 @@ mod lost;
 mod problem;
 pub mod slack;
 
-use std::time::Duration;
-
-use jiff::Timestamp;
-
 pub use driven::SILENCE;
 pub use error::{Error, Reason};
 pub use frame::Limits;
@@ -164,26 +160,5 @@ pub use lost::Lost;
 /// name it, so a caller names it from the crate it configures.
 pub use lunarlight_backoff::Backoff;
 
-/// The instant `wait` after `now`, or the last instant there is where that
-/// is past it.
-fn later(now: Timestamp, wait: Duration) -> Timestamp {
-    now.checked_add(wait).unwrap_or(Timestamp::MAX)
-}
-
 #[cfg(test)]
 mod tables;
-
-#[cfg(test)]
-mod tests {
-    use super::*;
-
-    #[test]
-    fn a_wait_past_the_last_instant_ends_there() {
-        let now = Timestamp::UNIX_EPOCH;
-        assert_eq!(
-            later(now, Duration::from_secs(1)),
-            Timestamp::from_second(1).unwrap()
-        );
-        assert_eq!(later(now, Duration::MAX), Timestamp::MAX);
-    }
-}

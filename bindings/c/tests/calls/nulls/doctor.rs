@@ -7,10 +7,10 @@ use super::{NO_SECRETS, NOTHING, unplaced};
 #[test]
 fn a_report_refuses_a_null_and_frees_one() {
     use lunarlight_c::doctor::{
-        lunarlight_report_code_quality, lunarlight_report_exit_code, lunarlight_report_free,
-        lunarlight_report_github, lunarlight_report_json, lunarlight_report_markdown,
-        lunarlight_report_new, lunarlight_report_sarif, lunarlight_report_status,
-        lunarlight_report_text,
+        lunarlight_report_annotations, lunarlight_report_code_quality, lunarlight_report_exit_code,
+        lunarlight_report_free, lunarlight_report_github, lunarlight_report_json,
+        lunarlight_report_markdown, lunarlight_report_new, lunarlight_report_sarif,
+        lunarlight_report_status, lunarlight_report_text,
     };
 
     unplaced(|failure| {
@@ -30,6 +30,10 @@ fn a_report_refuses_a_null_and_frees_one() {
     unplaced(|failure| {
         // SAFETY: nothing is lent.
         unsafe { lunarlight_report_code_quality(None, NOTHING, 0, None, failure) }
+    });
+    unplaced(|failure| {
+        // SAFETY: nothing is lent.
+        unsafe { lunarlight_report_annotations(None, NOTHING, 0, None, failure) }
     });
 
     unheld("the report", |out, failure| {
@@ -57,6 +61,10 @@ fn a_report_refuses_a_null_and_frees_one() {
     unheld("the report", |out, failure| {
         // SAFETY: nothing is lent.
         unsafe { lunarlight_report_code_quality(None, NOTHING, 0, out, failure) }
+    });
+    unheld("the report", |out, failure| {
+        // SAFETY: nothing is lent.
+        unsafe { lunarlight_report_annotations(None, NOTHING, 0, out, failure) }
     });
 
     lunarlight_report_free(None);

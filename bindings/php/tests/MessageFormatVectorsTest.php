@@ -12,6 +12,8 @@ use Lunarlight\MessageFormat\MessageFunction;
 use Lunarlight\MessageFormat\Number;
 use Lunarlight\MessageFormat\PluralForms;
 use Lunarlight\MessageFormat\PluralRules;
+use Lunarlight\MessageFormat\Pseudo;
+use Lunarlight\MessageFormat\PseudoRefused;
 use Lunarlight\MessageFormat\Samples;
 use Lunarlight\MessageFormat\Unevaluable;
 use Lunarlight\MessageFormat\Unreadable;
@@ -81,6 +83,18 @@ final class MessageFormatVectorsTest extends VectorsTestCase
                     static fn(array $argument): array => [$argument['kinds'], $argument['start'], $argument['end']],
                     $read($text)->arguments(),
                 ),
+            )];
+        }
+        if ($input->has('pseudo')) {
+            return ['ok' => array_map(
+                static fn(Input $group): object => self::pseudo($group, $syntax),
+                $input->objects('pseudo'),
+            )];
+        }
+        if ($input->has('pseudo_laravel')) {
+            return ['ok' => array_map(
+                static fn(Input $group): object => self::pseudo($group, 'laravel'),
+                $input->objects('pseudo_laravel'),
             )];
         }
         if ($input->has('check')) {
@@ -203,6 +217,38 @@ final class MessageFormatVectorsTest extends VectorsTestCase
         }
 
         return ['ok' => $answers];
+    }
+
+    /**
+     * Each message of a group as its options write it, or why it is not written: the kind, and for a
+     * message that cannot be read its first error.
+     */
+    private static function pseudo(Input $group, string $syntax): object
+    {
+        $options = $group->object('options');
+        $texts = $group->texts('messages');
+        try {
+            $pseudo = $options->has('preset')
+                ? Pseudo::preset($options->text('preset'))
+                : new Pseudo(
+                    $options->any('accents') === true,
+                    $options->number('share'),
+                    $options->text('open'),
+                    $options->text('close'),
+                );
+        } catch (PseudoRefused $refused) {
+            return self::texts($texts, static fn(): array => [$refused->kind]);
+        }
+
+        return self::texts($texts, static function (string $text) use ($pseudo, $syntax): mixed {
+            try {
+                return $syntax === 'laravel' ? $pseudo->laravel($text) : $pseudo->write($text, $syntax);
+            } catch (PseudoRefused $refused) {
+                return [$refused->kind];
+            } catch (Unreadable $unread) {
+                return self::errors($unread->errors)[0] ?? [];
+            }
+        });
     }
 
     /** What is asked of a message that is written: all that `expected` has. */

@@ -1,0 +1,20 @@
+{
+  "component": "mcp",
+  "case": "refused/a-schema-of-another-dialect",
+  "input": {
+    "server": {
+      "name": "acme",
+      "version": "1",
+      "tools": [
+        {
+          "name": "a",
+          "input": "{\"$schema\": \"http://json-schema.org/draft-07/schema#\"}"
+        }
+      ]
+    }
+  },
+  "expect": {
+    "error": "bad_schema",
+    "detail": "dialect"
+  }
+}

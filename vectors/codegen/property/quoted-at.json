@@ -1,0 +1,12 @@
+{
+  "component": "codegen",
+  "case": "property/quoted-at",
+  "input": {
+    "name": "@type"
+  },
+  "expect": {
+    "ok": {
+      "property": "\"@type\""
+    }
+  }
+}

@@ -1,0 +1,93 @@
+{
+  "component": "browser",
+  "case": "shots/bidi/session-that-is-not-begun-fails-each-page",
+  "input": {
+    "plan": {
+      "urls": [
+        "https://a.example/",
+        "https://b.example/"
+      ]
+    },
+    "steps": [
+      {
+        "at_ms": 0,
+        "start": true
+      },
+      {
+        "at_ms": 10,
+        "frame": {
+          "error": "session not created",
+          "id": 1,
+          "message": "refused",
+          "type": "error"
+        }
+      },
+      {
+        "at_ms": 20,
+        "frame": {
+          "error": "session not created",
+          "id": 2,
+          "message": "refused",
+          "type": "error"
+        }
+      }
+    ]
+  },
+  "expect": {
+    "ok": [
+      {
+        "out": [
+          {
+            "send": {
+              "id": 1,
+              "method": "session.new",
+              "params": {
+                "capabilities": {}
+              }
+            }
+          },
+          {
+            "wait": 30000
+          }
+        ]
+      },
+      {
+        "out": [
+          {
+            "failed": {
+              "index": 0,
+              "reason": "refused",
+              "url": "https://a.example/"
+            }
+          },
+          {
+            "send": {
+              "id": 2,
+              "method": "session.new",
+              "params": {
+                "capabilities": {}
+              }
+            }
+          },
+          {
+            "wait": 30010
+          }
+        ]
+      },
+      {
+        "out": [
+          {
+            "failed": {
+              "index": 1,
+              "reason": "refused",
+              "url": "https://b.example/"
+            }
+          },
+          {
+            "done": true
+          }
+        ]
+      }
+    ]
+  }
+}

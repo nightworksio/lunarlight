@@ -450,3 +450,177 @@ fn a_message_asks_no_more_questions_than_it_may_call_functions() {
     assert_eq!(kinds, vec!["too_many_calls"; 1_000]);
     assert!(!is_function_error("too_many_calls"));
 }
+
+#[test]
+fn a_message_is_written_as_a_pseudo_localised_one() {
+    let expanded = r#"{"preset":"expanded"}"#;
+    assert_eq!(
+        pseudo("Hello {name}!", "mf1", expanded).as_deref(),
+        Ok("[Ĥéļļö~~ {name}!~]")
+    );
+    assert_eq!(
+        pseudo("Hello, {$name}!", "mf2", expanded).as_deref(),
+        Ok("[Ĥéļļö,~~~ {$name}!~]")
+    );
+    let accented = r#"{"preset":"accented"}"#;
+    assert_eq!(pseudo("Hi", "mf1", accented).as_deref(), Ok("Ĥí"));
+    let bracketed = r#"{"preset":"bracketed"}"#;
+    assert_eq!(pseudo("Hi", "mf1", bracketed).as_deref(), Ok("[Hi]"));
+    let own = json!({ "accents": false, "share": 200, "open": "(", "close": ")" });
+    assert_eq!(
+        pseudo("ab", "mf1", &own.to_string()).as_deref(),
+        Ok("(ab~~~~)")
+    );
+    let other = json!({ "accents": true, "share": 0, "open": "", "close": "" });
+    assert_eq!(pseudo("ab", "mf2", &other.to_string()).as_deref(), Ok("áƀ"));
+}
+
+#[test]
+fn pseudo_options_are_a_preset_alone_or_all_four() {
+    let neither = "the options are a preset alone, or accents, share, open and close";
+    for options in [
+        json!({}),
+        json!({ "preset": "expanded", "share": 1 }),
+        json!({ "preset": "expanded", "accents": true }),
+        json!({ "preset": "expanded", "open": "" }),
+        json!({ "preset": "expanded", "close": "" }),
+        json!({ "share": 1, "open": "", "close": "" }),
+        json!({ "accents": true, "open": "", "close": "" }),
+        json!({ "accents": true, "share": 1, "close": "" }),
+        json!({ "accents": true, "share": 1, "open": "" }),
+    ] {
+        let refused = pseudo("a", "mf1", &options.to_string()).unwrap_err();
+        assert_eq!(
+            (refused.kind, refused.message.as_str()),
+            ("request", neither),
+            "{options}"
+        );
+    }
+    let refused = pseudo("a", "mf1", r#"{"preset":"loud"}"#).unwrap_err();
+    assert_eq!(
+        (refused.kind, refused.message.as_str()),
+        ("request", "loud is no preset")
+    );
+    for options in [
+        "no json",
+        r#"{"preset":"expanded","more":1}"#,
+        r#"{"preset":1}"#,
+    ] {
+        let refused = pseudo("a", "mf1", options).unwrap_err();
+        assert_eq!(refused.kind, "request", "{options}");
+        assert_ne!(refused.message, neither, "{options}");
+    }
+    // The syntax is read before the options, and the options before the
+    // message.
+    let refused = pseudo("{", "mf3", "no json").unwrap_err();
+    assert_eq!(refused.message, "mf3 is no syntax; it is mf1 or mf2");
+    let refused = pseudo("{", "mf1", "no json").unwrap_err();
+    assert_eq!(refused.kind, "request");
+}
+
+#[test]
+fn pseudo_options_past_their_bounds_are_refused_by_their_kind() {
+    let asked = |share: Json, open: &str| {
+        let options = json!({ "accents": true, "share": share, "open": open, "close": "" });
+        pseudo("{", "mf1", &options.to_string()).map_err(|refused| {
+            assert_eq!(refused.detail["errors"], json!([]));
+            (refused.kind, refused.message)
+        })
+    };
+    let share = "the text is lengthened by 200 in 100 at most".to_owned();
+    for past in [
+        json!(201),
+        json!(65_535),
+        json!(65_536),
+        json!(u64::MAX),
+        json!(-1),
+        json!(1.5),
+    ] {
+        assert_eq!(asked(past, ""), Err(("share_out_of_bounds", share.clone())));
+    }
+    assert_eq!(
+        asked(json!(0), &"x".repeat(17)),
+        Err((
+            "bracket_too_long",
+            "a bracket is 16 bytes at most".to_owned()
+        ))
+    );
+    assert_eq!(asked(json!(0), "{").unwrap_err().0, "bracket_character");
+    let within = json!({ "accents": false, "share": 200, "open": "x".repeat(16), "close": "" });
+    assert_eq!(
+        pseudo("a", "mf1", &within.to_string()).as_deref(),
+        Ok("xxxxxxxxxxxxxxxxa~~")
+    );
+}
+
+#[test]
+fn a_message_that_is_not_written_as_a_pseudo_localised_one_says_why() {
+    let expanded = r#"{"preset":"expanded"}"#;
+    for (text, syntax) in [("{a {b} c} {} {d", "mf1"), (".match $a * {{}}", "mf2")] {
+        let unread = Message::parse(text, syntax).unwrap_err();
+        let refused = pseudo(text, syntax, expanded).unwrap_err();
+        assert_eq!(refused, unread);
+        assert_ne!(refused.detail["errors"], json!([]));
+    }
+    let accented = r#"{"preset":"accented"}"#;
+    let longest = "a".repeat(32_768);
+    assert_eq!(
+        pseudo(&longest, "mf1", accented).map(|written| written.len()),
+        Ok(65_536)
+    );
+    let refused = pseudo(&format!("{longest}a"), "mf1", accented).unwrap_err();
+    assert_eq!(
+        (refused.kind, refused.message.as_str()),
+        (
+            "pseudo_too_long",
+            "the pseudo-localised message is longer than 65536 bytes"
+        )
+    );
+    assert_eq!(refused.detail["errors"], json!([]));
+}
+
+#[test]
+fn a_plain_message_of_laravel_is_written_by_its_segments() {
+    let expanded = r#"{"preset":"expanded"}"#;
+    assert_eq!(
+        pseudo_laravel("{0} None|[1,*] Some :n", expanded).as_deref(),
+        Ok("{0} [Ñöñé~~]|[1,*] [Šöɱé~~ :n]")
+    );
+    // What MF1 cannot read is a text of Laravel, and what MF1 reads as an
+    // argument is one too.
+    assert_eq!(pseudo_laravel("{a", expanded).as_deref(), Ok("[{á~]"));
+    assert_eq!(pseudo("{a}", "mf1", expanded).as_deref(), Ok("[{a}]"));
+    assert_eq!(pseudo_laravel("{a}", expanded).as_deref(), Ok("[{á}~~]"));
+    let accented = r#"{"preset":"accented"}"#;
+    let longest = "a".repeat(32_768);
+    assert_eq!(
+        pseudo_laravel(&longest, accented).map(|written| written.len()),
+        Ok(65_536)
+    );
+    let refused = pseudo_laravel(&format!("{longest}a"), accented).unwrap_err();
+    assert_eq!(
+        (refused.kind, refused.message.as_str()),
+        (
+            "pseudo_too_long",
+            "the pseudo-localised message is longer than 65536 bytes"
+        )
+    );
+    assert_eq!(refused.detail["errors"], json!([]));
+}
+
+#[test]
+fn the_options_of_a_plain_message_are_those_of_any_other() {
+    let colon = json!({ "accents": false, "share": 0, "open": ":", "close": "" });
+    let refused = pseudo_laravel("a", &colon.to_string()).unwrap_err();
+    assert_eq!(refused.kind, "bracket_character");
+    let refused = pseudo_laravel("a", r#"{"preset":"loud"}"#).unwrap_err();
+    assert_eq!(
+        (refused.kind, refused.message.as_str()),
+        ("request", "loud is no preset")
+    );
+    let refused = pseudo_laravel("a", "no json").unwrap_err();
+    assert_eq!(refused.kind, "request");
+    // Laravel is no syntax a message is parsed in.
+    let refused = pseudo("a", "laravel", r#"{"preset":"accented"}"#).unwrap_err();
+    assert_eq!(refused.message, "laravel is no syntax; it is mf1 or mf2");
+}

@@ -1,0 +1,12 @@
+{
+  "component": "codegen",
+  "case": "property/digit-zero",
+  "input": {
+    "name": "0"
+  },
+  "expect": {
+    "ok": {
+      "property": "\"0\""
+    }
+  }
+}

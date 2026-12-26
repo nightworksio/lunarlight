@@ -78,6 +78,38 @@ services](l2-services.md) and [L2 engines that read the web](l2-web.md).
   any of them reads, and its tags, refusing nothing, with overlaps settled
   by the first and then the longest and each syntax bounded in its
   refusals.
+- `Pseudo` writes a message of MF1 or MF2 as a pseudo-localised one of
+  the same syntax, so an interface is tried before it is translated. The
+  source is written byte for byte and only the text of a pattern anew:
+  every argument, key, option and markup stays, and so does a tag in a
+  text, as `<b>`, from its `<` to its `>`.
+- Its options are whether `a` to `z` and `A` to `Z` are written as the
+  accented letters of `Pseudo::LOWER` and `UPPER`, the share in 100 each
+  text is lengthened by, 200 at most, and the brackets around all a
+  message says. A bracket is 16 bytes at most and holds no control
+  character and none of ``{}#'\|.<>:``. `accented`, `bracketed` and
+  `expanded` are presets, and options past a bound are refused by its
+  kind.
+- Each text is lengthened by itself: `~` is written the share of its
+  characters that are not blank and of no tag, rounded up, after the last
+  of them. A character that is no ASCII letter stays, so text in another
+  script is lengthened and bracketed alone. The brackets go around the
+  whole pattern, and around each variant's in a `.match` of MF2.
+- What `Pseudo` writes reads back with the arguments, variants and markup
+  of its source, and one over the 65536 bytes a message is read within is
+  refused as `pseudo_too_long`. Written again it keeps its accents and is
+  lengthened and bracketed once more.
+- `Pseudo::laravel` writes a plain message of Laravel, read as `laravel`
+  reads it. Each segment is written by itself, in the brackets, within
+  the space around it; its condition, each `|` and each placeholder
+  `placeholder` reads of Laravel stay. What is written has the
+  placeholders of its source, no more and no fewer.
+- A segment without a condition that would begin with one in its
+  brackets, as `5` in `[` and `]`, is written without them. A bracket
+  that ends or begins with a letter, a digit or `_` is left out next to a
+  placeholder it would make another of, and the closing one after a colon.
+- The other syntaxes `placeholder` reads have no writer, so `Pseudo`
+  writes none of them.
 - In PHP the extension's classes answer as the crate does. A TypeScript
   package answers the same; the module does not carry it, so in TypeScript
   the package is the engine on its own.
