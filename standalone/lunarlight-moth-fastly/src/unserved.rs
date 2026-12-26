@@ -15,7 +15,8 @@ pub(crate) enum Unserved {
     /// The application could not be built: its context's ports could not be
     /// made, or a route could not be added.
     Unbuilt,
-    /// A step of the application's start failed.
+    /// A step of the application's start failed, a route of it takes what
+    /// nothing gives, or it keeps work this host does not run.
     Unstarted(StartError),
     /// The application's start waited for what nothing here wakes.
     StartWaiting,
