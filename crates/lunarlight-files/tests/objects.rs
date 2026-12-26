@@ -8,13 +8,14 @@ mod objects {
     use std::time::{Duration, SystemTime, UNIX_EPOCH};
 
     use lunarlight_files::{
-        Below, DynObjects, Files, FilesError, FilesErrorKind, Kept, ObjectFiles, Objects,
+        Below, DynObjects, Files, FilesError, FilesErrorKind, Kept, Keys, ObjectFiles, Objects,
         ObjectsError,
     };
     use lunarlight_testkit::conformance::{files_conformance, together};
     use lunarlight_testkit::{FakeObjects, answered};
 
-    /// A store with no put that it decides, and no time it tells.
+    /// A store with no put that it decides, no time it tells, and no
+    /// names of its keys.
     struct Plain(FakeObjects);
 
     impl Objects for Plain {
@@ -49,6 +50,15 @@ mod objects {
             _: &str,
         ) -> impl Future<Output = Result<Option<SystemTime>, ObjectsError>> + Send {
             ready(Err(ObjectsError::unsupported("it tells no time")))
+        }
+
+        fn list(
+            &self,
+            _: &str,
+            _: &str,
+            _: bool,
+        ) -> impl Future<Output = Result<Keys, ObjectsError>> + Send {
+            ready(Err(ObjectsError::unsupported("it names no keys")))
         }
 
         fn identity(&self) -> String {
