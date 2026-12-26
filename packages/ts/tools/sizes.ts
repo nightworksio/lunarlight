@@ -180,8 +180,9 @@ const BUDGETS: Readonly<Record<string, number>> = {
     // How a listing asks for a page, and an item weighed as a poll weighs it.
     'forge/family/listing': 2_800,
     // The readers of an answer's JSON, an app's permissions, a day, who may see a repository, and
-    // each member of a pull request as GitHub and Forgejo write one, read with its accounts.
-    'forge/family/read': 4_100,
+    // each member of a pull request as GitHub and Forgejo write one, read with its accounts. Raised
+    // for a repository described beside a delivery or a package.
+    'forge/family/read': 4_500,
     // Each family of the forge's calls, a package of its own: its calls, each a free function of the
     // core's repository, owner or API, and what each finds; the flows, the readers and the core's
     // items are `forge`'s.
@@ -202,8 +203,9 @@ const BUDGETS: Readonly<Record<string, number>> = {
     // Raised for a tree whose absence is confirmed by the directories above it.
     'forge-contents': 6_700,
     // A webhook delivery named by its headers and its push, release, pull request, run or issue read
-    // from its body; the items it holds and their readers are `forge`'s.
-    'forge-events': 4_200,
+    // from its body; the items it holds and their readers are `forge`'s. Raised for the repository
+    // each names as the delivery describes it.
+    'forge-events': 4_300,
     // A caller's own GraphQL queries, mutations and connections, and the batch of several
     // repositories' releases and tags in one query; the GraphQL request and its readers are
     // `forge`'s. Raised for many files read in one query, each blob's size read as Rust's `u64`

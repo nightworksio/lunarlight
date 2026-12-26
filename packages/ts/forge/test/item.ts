@@ -2,7 +2,7 @@
 // items a listing names: what `answer.ts` and `rest.ts` both write.
 
 import { optional } from '../../tools/vectors.ts';
-import type { Account, Enterprise, Moment, Person, Which } from '../src/index.ts';
+import type { Account, Enterprise, Moment, Person, RepositoryInfo, Which } from '../src/index.ts';
 
 /** A moment as a vector writes it, or `null`. */
 export function time(at: Moment | undefined): string | null {
@@ -26,6 +26,25 @@ export function person(held: Person | undefined): unknown {
     return held === undefined
         ? null
         : { name: held.name(), email: held.email(), at: time(held.at()) };
+}
+
+/** A repository a forge describes beside something else, as a vector writes it. */
+export function info(held: RepositoryInfo): unknown {
+    const said = {
+        id: held.id,
+        name: held.name,
+        title: held.title,
+        path: held.path,
+        url: held.url,
+        visibility: held.visibility,
+        topics: held.topics,
+        properties: held.properties === undefined ? undefined : Object.fromEntries(held.properties),
+        archived: held.archived,
+        fork: held.fork,
+        template: held.template,
+        language: held.language,
+    };
+    return Object.fromEntries(Object.entries(said).map(([name, value]) => [name, value ?? null]));
 }
 
 /** Which items a listing names: every one where it names none. */
