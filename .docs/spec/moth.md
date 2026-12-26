@@ -331,18 +331,9 @@ on for each part below):
   limit, and the log warns of it once for the request.
 - **The client.** Each host puts a `Peer` beside each request, the
   address its client came from, which a limit holds a client by, an IPv6
-  address by its `/64`, and a handler takes as `Option<Peer>`: a native
-  process the address that connected, Lambda its event's `sourceIp`,
-  Fastly the client's address, and Workers and Spin the header their
-  platform writes over the client's, `CF-Connecting-IP` and
-  `spin-client-addr`, which each platform replaces where a client sends
-  it. Cloudflare's edge writes `CF-Connecting-IP`, but a request another
-  Worker sends over a service binding does not pass the edge, and
-  carries what that Worker put in it. No host reads a header a client may write, such as
-  `X-Forwarded-For`. A host's `Peer` is the address that connected to it,
-  so an application behind a proxy of its own limits by the proxy's
-  address unless its subject names the client by the header that proxy
-  writes, as `Peer::from_header` reads one.
+  address by its `/64`, and a handler takes as `Option<Peer>`. It is the
+  one answer: whatever reads a request's client reads that one, and
+  [its host](moth-hosts.md#the-client-of-a-request) says where it is from.
 
 ### Streams and connections
 

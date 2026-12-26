@@ -480,7 +480,7 @@ the proxies you trust, and `Peer` is the client they say:
 <!-- from: crates/lunarlight-moth/src/proxies.rs -->
 
 ```rust
-let balancers = TrustedProxies::new(Forwarding::Forwarded, ["10.0.0.0/8".parse::<Range>()?]);
+let balancers = TrustedProxies::new(Forwarding::Forwarded, ["10.0.0.0/8".parse::<Range>()?])?;
 let app = App::new(()).trusting(balancers);
 ```
 

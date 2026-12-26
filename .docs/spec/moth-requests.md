@@ -321,10 +321,26 @@ page, as strict as a page that is all its own can be held. The part
 which header they write, `Forwarded` or `X-Forwarded-For`. None is
 trusted unless it is named.
 
+A list that names nobody is refused, and so is one with a range of every
+address, `0.0.0.0/0` or `::/0`: the header would then be read to its far
+end, which a client writes itself. Only one header is read, as a proxy that
+writes one passes on the other as its client sent it.
+
 The `Peer` of a request that arrives from one is the client `http`'s
 proxy reader finds, before a watch, a limit, a guard or a handler reads
 it. The header is read from the end the last proxy wrote, so a client that
 forges it chooses no address of its own.
+
+Of the rest a proxy says, the scheme decides whether
+`Strict-Transport-Security` is written, and nothing else; the host is not
+taken, as a forged one would be a way in:
+
+- the guard of `Host` and `Origin`, CORS and the check of a form are told
+  the names and origins the application is reached at;
+- a cookie of `signin`'s is `Secure` and `__Host-` whatever carried the
+  request, and a sign-in's callback and a mailed link are whole addresses
+  the application configures;
+- a redirect within the application is a path alone.
 
 ## What is left of a limit
 

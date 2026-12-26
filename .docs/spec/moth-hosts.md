@@ -58,6 +58,28 @@ architecture table names beside it: a native process and Lambda on the
 machine's own, Workers on `wasm32-unknown-unknown`, Spin on
 `wasm32-wasip2` and Fastly Compute on `wasm32-wasip1`.
 
+## The client of a request
+
+| Host | Its client is |
+|---|---|
+| A native process | the address that connected |
+| Cloudflare Workers | `CF-Connecting-IP`, which the edge writes over a client's own |
+| Spin | `spin-client-addr`, which Spin writes over a client's own |
+| Fastly Compute | the address Fastly says connected to its edge |
+| AWS Lambda | the `sourceIp` of the event |
+
+Where a proxy the application runs stands in front, every client is that
+proxy. The application names it with
+[`App::trusting`](moth-requests.md#the-client-behind-a-proxy), on whichever
+host it is served. A native process is also told by its environment, in
+`TRUSTED_PROXIES` and `FORWARDED_HEADER`: one without the other is refused.
+
+One connection of a proxy's carries the requests of many clients, so the
+client of each request is read anew.
+
+On Workers, a request another Worker sends over a service binding does not
+pass the edge, and carries what that Worker put in it.
+
 ## A native process
 
 `moth-tokio` serves an application from a process that keeps running,
@@ -162,9 +184,10 @@ each is the application's code to set and no variable of the environment.
 - **A line for each bound, once a minute at most.** Accepts that failed,
   a full process and streams refused are each said with a count where it
   tells more, as a client could otherwise fill the log.
-- **No limit for each address.** Behind a proxy every client has the
-  proxy's address. A process with no proxy in front can have each place
-  taken by one client that keeps connecting, so the proxy is to limit it.
+- **No limit for each address.** Behind a proxy every connection is the
+  proxy's, whichever client's requests it carries. A process with no proxy
+  in front can have each place taken by one client that keeps connecting,
+  so the proxy is to limit it.
 
 ## Cloudflare Workers
 

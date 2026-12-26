@@ -100,6 +100,27 @@ Put a proxy that limits each client in front of a process on the
 internet. The server has no limit for each address, so one client that
 keeps connecting could take every place.
 
+### Behind a proxy
+
+Behind a proxy, every request arrives from the proxy's address, and a rate
+limit for each client would hold everybody to one. Name the proxies you
+run and the header they write, and `Peer` is the client they name:
+
+```bash
+TRUSTED_PROXIES="10.0.0.0/8, 192.0.2.1"
+FORWARDED_HEADER="X-Forwarded-For"   # or Forwarded
+```
+
+`Config::from_environment` reads both, and neither is needed where no
+proxy stands in front. On every host, `App::trusting` names them in code,
+as [Guards](routing.md#guards) shows, and `proxies_from_environment` answers what
+a `Server`'s application hands it.
+
+A header from any other address is never read. The proxy must add to the
+header or replace it, and pass the client's `Host` on: the host it names is
+not taken, so tell `App::listening`, `Csrf` and your callbacks the address
+your clients reach.
+
 ## Cloudflare Workers
 
 [`lunarlight-moth-workers`](../../crates/lunarlight-moth-workers/README.md)
