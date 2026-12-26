@@ -3,10 +3,10 @@
 use std::ptr;
 
 use lunarlight_c::doctor::{
-    LunarlightReport, lunarlight_report_code_quality, lunarlight_report_exit_code,
-    lunarlight_report_free, lunarlight_report_github, lunarlight_report_json,
-    lunarlight_report_markdown, lunarlight_report_new, lunarlight_report_sarif,
-    lunarlight_report_status, lunarlight_report_text,
+    LunarlightReport, lunarlight_report_annotations, lunarlight_report_code_quality,
+    lunarlight_report_exit_code, lunarlight_report_free, lunarlight_report_github,
+    lunarlight_report_json, lunarlight_report_markdown, lunarlight_report_new,
+    lunarlight_report_sarif, lunarlight_report_status, lunarlight_report_text,
 };
 
 use super::secret::{Secret, handles, lent};
@@ -86,6 +86,17 @@ impl Report {
             // SAFETY: the file is lent for the call, or none.
             unsafe {
                 lunarlight_report_code_quality(self.0.lent(), unplaced, unplaced_len, out, failure)
+            }
+        });
+        text(written.unwrap())
+    }
+
+    pub fn annotations(&self, unplaced: Option<&str>) -> String {
+        let (unplaced, unplaced_len) = nullable(unplaced);
+        let written = called(|out, failure| {
+            // SAFETY: the file is lent for the call, or none.
+            unsafe {
+                lunarlight_report_annotations(self.0.lent(), unplaced, unplaced_len, out, failure)
             }
         });
         text(written.unwrap())
