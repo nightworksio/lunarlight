@@ -12,13 +12,12 @@
 // old one did but for the one item. Where it does not, as where a comment left behind would be read
 // as a line of the block above it, the edit is refused as `layout`.
 
-import { wellFormed } from '@nightworksio/lunarlight-bytes';
+import { stepIndex, wellFormed } from '@nightworksio/lunarlight-bytes';
 
 import {
     afterDash,
     afterLine,
     column,
-    index as indexOf,
     lineEnd,
     opening,
     opensFlow,
@@ -563,7 +562,7 @@ function stepIn(value: Value, step: string): Value | 'no_path' | 'mismatch' | 's
         return 'shared';
     }
     if (kind === 'SequenceStart') {
-        const index = indexOf(step);
+        const index = stepIndex(step);
         return index === undefined ? 'mismatch' : (held[index] ?? 'no_path');
     }
     // A key and its value in turn.
