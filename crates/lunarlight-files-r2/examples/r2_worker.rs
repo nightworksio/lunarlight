@@ -7,10 +7,13 @@
 #[cfg(all(target_family = "wasm", target_os = "unknown"))]
 mod worker {
     use lunarlight_files::{
-        Below, Cursor, Files, FilesError, FilesErrorKind, Kept, Place, StagedFiles, Walk,
+        Below, Cursor, Files, FilesError, FilesErrorKind, Kept, OpenedFiles, Place, StagedFiles,
+        Walk,
     };
     use lunarlight_files_r2::{R2Files, R2Objects};
-    use lunarlight_testkit::conformance::{files_conformance, staged_conformance};
+    use lunarlight_testkit::conformance::{
+        files_conformance, opened_conformance, staged_conformance,
+    };
     use lunarlight_testkit::hosted::{kind_alone, said};
     use wasm_bindgen::prelude::*;
 
@@ -55,8 +58,18 @@ mod worker {
             staged.add_boxed(piece.to_vec()).await.map_err(told)?;
         }
         staged.land_boxed().await.map_err(told)?;
-        if files.read(&at, 9 << 20).await.map_err(told)? != Some(whole) {
+        if files.read(&at, 9 << 20).await.map_err(told)?.as_ref() != Some(&whole) {
             return Err("a file in parts did not land whole".to_owned());
+        }
+        let opened = files.open(&at).await.map_err(told)?;
+        let mut opened = opened.ok_or("a file in parts was not opened")?;
+        let mut first = 0_u64;
+        for piece in whole.chunks(1 << 20) {
+            let read = opened.read_boxed(first, u64::MAX).await.map_err(told)?;
+            if read != piece {
+                return Err("a file in parts was not read in its pieces".to_owned());
+            }
+            first = first.saturating_add(1 << 20);
         }
         files.remove(&at).await.map_err(told)?;
         let swept = files.clone().sweeping_the_whole_store();
@@ -79,11 +92,13 @@ mod worker {
         let first = files_conformance().run(&files).await;
         let again = files_conformance().run(&files).await;
         let staged = staged_conformance().run(&files).await;
+        let opened = opened_conformance().run(&files).await;
         let lists = lists(&files, &other).await;
         said([
             first.map_err(|failed| failed.to_string()),
             again.map_err(|failed| failed.to_string()),
             staged.map_err(|failed| failed.to_string()),
+            opened.map_err(|failed| failed.to_string()),
             in_parts(&files).await,
             lists,
             shown,

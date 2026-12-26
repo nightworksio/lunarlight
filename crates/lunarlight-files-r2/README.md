@@ -35,6 +35,11 @@ upload nobody finished, so a sweep is refused as unsupported: R2 lets go of
 each itself, seven days after it was begun unless the bucket's lifecycle
 rules say otherwise.
 
+A file opened is a `head`, which says how long it is and its tag, and each
+piece a `get` of a `range` of at most 1 MiB whose `onlyIf` states an
+`If-Match` of that tag. R2 answers no body once another object is at the
+key, and the read is refused as changed.
+
 A binding presigns nothing, so there is no link to one object here. A
 Worker signs one with `lunarlight-files-s3`'s `R2Links` and the keys of
 an R2 API token, and asks R2 nothing to do it.

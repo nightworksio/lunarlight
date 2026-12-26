@@ -4,8 +4,11 @@ use std::fmt;
 use std::future::Future;
 use std::time::{Duration, SystemTime, UNIX_EPOCH};
 
-use js_sys::{Array, Date, Error, Object, Promise, Reflect, Uint8Array};
-use lunarlight_files::{Keys, ObjectFiles, Objects, ObjectsError, PartedObjects, Unfinished};
+use js_sys::{Array, BigInt, Date, Error, Object, Promise, Reflect, Uint8Array};
+use lunarlight_files::{
+    FilesErrorKind, Keys, ObjectFiles, Objects, ObjectsError, PartedObjects, RangedObjects,
+    Unfinished, Version,
+};
 use lunarlight_secret::withheld::Quoted;
 use send_wrapper::SendWrapper;
 use wasm_bindgen::prelude::*;
@@ -17,6 +20,11 @@ extern "C" {
 
     #[wasm_bindgen(method, catch)]
     async fn get(this: &Bucket, key: &str) -> Result<JsValue, JsValue>;
+
+    /// The range of an object `options` names, under the conditions it names:
+    /// an object with no body where they did not hold.
+    #[wasm_bindgen(method, catch, js_name = get)]
+    async fn get_where(this: &Bucket, key: &str, options: &Object) -> Result<JsValue, JsValue>;
 
     #[wasm_bindgen(method, catch)]
     async fn head(this: &Bucket, key: &str) -> Result<JsValue, JsValue>;
@@ -99,6 +107,10 @@ extern "C" {
 
     #[wasm_bindgen(method, getter)]
     fn body(this: &Held) -> Stream;
+
+    /// Its entity tag, as an `ETag` header writes it.
+    #[wasm_bindgen(method, getter, js_name = httpEtag)]
+    fn http_etag(this: &Held) -> String;
 
     #[wasm_bindgen(method, getter)]
     fn uploaded(this: &Held) -> Date;
@@ -238,10 +250,7 @@ fn named(listed: &Listed) -> Result<Keys, ObjectsError> {
 /// is a whole number of them that a clock holds: a date that is no time
 /// is no number.
 fn at(millis: f64) -> Option<SystemTime> {
-    // A whole number is written without a point, so it reads as the
-    // integer it is, with no cast that could round it.
-    let millis: u64 = millis.to_string().parse().ok()?;
-    UNIX_EPOCH.checked_add(Duration::from_millis(millis))
+    UNIX_EPOCH.checked_add(Duration::from_millis(whole(millis)?))
 }
 
 /// Whether R2 answered an object, rather than `null` for none.
@@ -262,9 +271,7 @@ impl Objects for R2Objects {
                 return Ok(None);
             }
             let held: Held = held.unchecked_into();
-            // A whole number is written without a point, so the size reads
-            // as the integer it is, with no cast that could round it.
-            let size: Option<u64> = held.size().to_string().parse().ok();
+            let size = whole(held.size());
             if size.is_none_or(|size| size > most) {
                 // What is left of the body is not wanted: the stream is let
                 // go of, unread.
@@ -367,6 +374,106 @@ impl Objects for R2Objects {
                 None => Err(ObjectsError::refused(
                     "R2 answered an object and no time it was put",
                 )),
+            }
+        })
+    }
+}
+
+/// The number `counted` is, where it is a whole one: JavaScript makes a
+/// `BigInt` of no other, and one of a size or a time fits.
+fn whole(counted: f64) -> Option<u64> {
+    let whole = BigInt::new(&JsValue::from_f64(counted)).ok()?;
+    u64::try_from(whole).ok()
+}
+
+/// What a read of a range asks R2: the `length` bytes from `first`, of the
+/// object tagged `tag`, stated as the header `If-Match`.
+fn asking_range(tag: &str, first: u64, length: u64) -> Result<Object, JsValue> {
+    let set = |of: &Object, name: &str, value: &JsValue| {
+        Reflect::set(of, &JsValue::from_str(name), value)
+    };
+    let range = Object::new();
+    // JavaScript counts bytes in numbers that hold any size R2 keeps.
+    set(&range, "offset", &counted(first)?)?;
+    set(&range, "length", &counted(length)?)?;
+    let headers = Headers::new();
+    headers.set("If-Match", tag)?;
+    let options = Object::new();
+    set(&options, "range", &range)?;
+    set(&options, "onlyIf", &headers)?;
+    Ok(options)
+}
+
+/// `bytes`, as JavaScript counts them.
+fn counted(bytes: u64) -> Result<JsValue, JsValue> {
+    let number: f64 = bytes
+        .to_string()
+        .parse()
+        .map_err(|_| JsValue::from_str("a count of bytes is no number"))?;
+    Ok(JsValue::from_f64(number))
+}
+
+/// How many bytes of a file are asked for at once: enough that a call for each
+/// is a small part of the time they take, and few enough that an isolate of 128
+/// MB hands out many files at once.
+const PIECE: u64 = 1 << 20;
+
+/// A range of an object, which R2 holds to the object's tag in the one call.
+impl RangedObjects for R2Objects {
+    fn piece_bytes(&self) -> u64 {
+        PIECE
+    }
+
+    fn stored(
+        &self,
+        key: &str,
+    ) -> impl Future<Output = Result<Option<Version>, ObjectsError>> + Send {
+        let (bucket, key) = (self.bucket.clone(), key.to_owned());
+        SendWrapper::new(async move {
+            let held = bucket.head(&key).await.map_err(|threw| thrown(&threw))?;
+            if !answered(&held) {
+                return Ok(None);
+            }
+            let held: Held = held.unchecked_into();
+            let length = whole(held.size())
+                .ok_or_else(|| ObjectsError::refused("R2 answered an object and no size of it"))?;
+            Ok(Some(Version {
+                length,
+                tag: held.http_etag(),
+                modified: at(held.uploaded().get_time()),
+            }))
+        })
+    }
+
+    fn get_piece(
+        &self,
+        key: &str,
+        tag: &str,
+        first: u64,
+        length: u64,
+    ) -> impl Future<Output = Result<Vec<u8>, ObjectsError>> + Send {
+        let (bucket, key, tag) = (self.bucket.clone(), key.to_owned(), tag.to_owned());
+        SendWrapper::new(async move {
+            let options = asking_range(&tag, first, length).map_err(|threw| thrown(&threw))?;
+            let held = bucket.get_where(&key, &options).await;
+            let held = held.map_err(|threw| thrown(&threw))?;
+            let changed = || Err(ObjectsError::new(FilesErrorKind::Changed, ""));
+            if !answered(&held) {
+                return changed();
+            }
+            let held: Held = held.unchecked_into();
+            // R2 answers the object and no body where another has the key.
+            if held.http_etag() != tag || !answered(&held.body()) {
+                return changed();
+            }
+            let buffer = held.array_buffer().await.map_err(|threw| thrown(&threw))?;
+            let bytes = Uint8Array::new(&buffer).to_vec();
+            if u64::try_from(bytes.len()) == Ok(length) {
+                Ok(bytes)
+            } else {
+                Err(ObjectsError::refused(
+                    "R2 answered other bytes than those asked for",
+                ))
             }
         })
     }
