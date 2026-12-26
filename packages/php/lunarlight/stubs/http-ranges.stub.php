@@ -428,6 +428,29 @@ namespace Lunarlight\Http {
         public function admits(Headers $headers): void
         {
         }
+
+        /**
+         * That the one `Host` of `headers` names a name this answers to at its port, whatever the
+         * `Origin` says: for a service that lets pages of other origins ask it, as its own CORS
+         * says, and has still to refuse a name rebound to it.
+         *
+         * @throws NotHere of `host` where it does not
+         */
+        public function admitsHost(Headers $headers): void
+        {
+        }
+
+        /**
+         * That the `Origin` of `headers`, where it has one, names an origin this listens at,
+         * whatever the `Host` says: for a server behind a proxy that writes the `Host` itself. On
+         * its own it stops no name rebound to this machine, so what stands before the server has
+         * to hold the `Host`.
+         *
+         * @throws NotHere of `origin` where it does not
+         */
+        public function admitsOrigin(Headers $headers): void
+        {
+        }
     }
 
     /** Why a local API does not answer a request. */
