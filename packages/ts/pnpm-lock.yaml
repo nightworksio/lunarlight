@@ -1052,6 +1052,9 @@ importers:
       '@nightworksio/lunarlight-calendar':
         specifier: workspace:^
         version: link:../calendar
+      '@nightworksio/lunarlight-lines':
+        specifier: workspace:^
+        version: link:../lines
 
   trace:
     dependencies:

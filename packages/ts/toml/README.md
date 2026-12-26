@@ -3,8 +3,8 @@
 A TOML file another program owns, read and edited a value at a time with every
 other character as it was, as the Rust crate `lunarlight-toml` edits one: the
 same values, at the same bytes, the same text written and the same refusals by
-the same names. It needs `@nightworksio/lunarlight-bytes` and nothing of
-Node's: it runs in a Worker as it does in Node.
+the same names. It needs nothing of Node's and only the bytes, calendar and
+lines packages of its version: it runs in a Worker as it does in Node.
 
 ```ts
 import { Limits, quoted, Toml, TomlError, Value } from '@nightworksio/lunarlight-toml';

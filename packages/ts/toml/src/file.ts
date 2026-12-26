@@ -2,13 +2,14 @@
 // `Toml` edits one.
 
 import {
+    byteRanges,
     bytesBefore,
     indentAt,
     lineEnd,
     placed,
-    taken,
     utf8,
 } from '@nightworksio/lunarlight-bytes';
+import { without } from '@nightworksio/lunarlight-lines';
 
 import { TomlError } from './error.ts';
 import { type Bounds, Limits } from './limits.ts';
@@ -369,7 +370,7 @@ export class Toml {
      * @throws {TomlError} `no_path` and `mismatch` as for {@link Toml.set}
      */
     remove(path: readonly string[]): void {
-        this.#cut(this.#found(path));
+        this.#cut([this.#found(path)]);
     }
 
     /**
@@ -428,14 +429,12 @@ export class Toml {
         }
         if (how === 'dotted' || how === 'implicit') {
             const emptied = Toml.read(this.#text, this.#limits);
-            emptied.#cut(index);
+            emptied.#cut([index]);
             emptied.put(path, TomlValue.table([]));
             this.#become(emptied.#text);
             return;
         }
-        // What is left is shorter and has fewer lines, so it reads within the limits the file was
-        // read within.
-        this.#become(taken(this.#text, document.removal(document.members(index))));
+        this.#cut(document.members(index));
     }
 
     /**
@@ -808,7 +807,7 @@ export class Toml {
             throw this.#refusal('mismatch', index, path);
         } else if (held.shape === 'tables' || (how !== undefined && how !== 'inline')) {
             const taken = Toml.read(this.#text, this.#limits);
-            taken.#cut(index);
+            taken.#cut([index]);
             taken.put(path, value);
             this.#become(taken.#text);
         } else {
@@ -816,11 +815,12 @@ export class Toml {
         }
     }
 
-    /** Takes out the node `index`, as {@link Toml.remove} says. */
-    #cut(index: number): void {
+    /** Takes out the nodes `indices`, each as {@link Toml.remove} says. */
+    #cut(indices: readonly number[]): void {
+        const ranges = byteRanges(this.#text, this.#document.removal(indices));
         // What is left is shorter and has fewer lines, so it reads within the limits the file was
         // read within.
-        this.#become(taken(this.#text, this.#document.removal([index])));
+        this.#become(without(this.#text, ranges, 'newline'));
     }
 
     /** This file made `text`, read within its limits, as it was read in the first place. */
