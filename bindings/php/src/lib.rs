@@ -246,6 +246,8 @@ mod problem;
 mod property;
 #[cfg(feature = "redact")]
 mod redact;
+#[cfg(feature = "csv")]
+mod refused;
 #[cfg(any(feature = "cbor", feature = "ident", feature = "ip", feature = "units"))]
 mod says;
 #[cfg(feature = "schedule")]
