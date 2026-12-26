@@ -72,6 +72,8 @@ pub(crate) type Erased<C> = Box<dyn Fn(Incoming, &Arc<C>) -> Answering + Send + 
 pub struct App<C, K: Hold = Unheld> {
     context: Arc<C>,
     pub(crate) router: Router<Erased<C>>,
+    /// What answers each path no route matches, where it has one.
+    pub(crate) fallback: Option<Erased<C>>,
     pipeline: Pipeline,
     /// What holds each request before any route sees it.
     guards: Guards,
@@ -111,6 +113,7 @@ impl<C: Send + Sync + 'static> App<C> {
         Self {
             context: Arc::new(context),
             router: Router::new(),
+            fallback: None,
             pipeline: Pipeline::new(),
             guards: Guards::default(),
             admissions: Admissions::default(),
@@ -134,6 +137,7 @@ impl<C: Send + Sync + 'static, K: Hold> App<C, K> {
         App {
             context: self.context,
             router: self.router,
+            fallback: self.fallback,
             pipeline: self.pipeline,
             guards: self.guards,
             admissions: self.admissions,
@@ -771,8 +775,9 @@ impl<C: Send + Sync + 'static, K: Hold> App<C, K> {
     /// it, once each admission the application took has put beside it
     /// what it found, as [`App::admitting`] says, and each [`App::before`]
     /// and each guard of its group let it past; a path no route matches
-    /// is answered `404`, and one routed for other methods alone `405`,
-    /// with an `Allow` that names them. The body
+    /// is answered by the handler of [`App::fallback`], behind the same,
+    /// or `404` where there is none, and one routed for other methods alone
+    /// `405`, with an `Allow` that names them. The body
     /// is whatever the host read of it, whole. A refusal and a problem are
     /// answered as problem documents, the answer carries the request's id
     /// and what its CORS says of it, the request and its answer are

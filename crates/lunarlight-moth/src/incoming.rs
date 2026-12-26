@@ -11,14 +11,14 @@ use crate::ids::RequestId;
 use crate::log::Logger;
 use crate::pipeline::Limits;
 
-/// A request a route answers, as its extractors read it: what the `http`
-/// crate holds of it, its whole body, the values its path gives the
-/// route's parameters, its id, what it logs through, and how much of it
-/// the application reads.
+/// A request a route or an application's fallback answers, as its
+/// extractors read it: what the `http` crate holds of it, its whole body,
+/// the values its path gives the route's parameters, its id, what it logs
+/// through, and how much of it the application reads.
 pub struct Incoming {
     parts: Parts,
     body: Vec<u8>,
-    template: Arc<PathTemplate>,
+    template: Option<Arc<PathTemplate>>,
     values: Vec<(String, String)>,
     logger: Logger,
     limits: Limits,
@@ -26,12 +26,13 @@ pub struct Incoming {
 
 impl Incoming {
     /// The request of `parts` and `body`, which `template` matched with
-    /// `values`, each as the path writes it, which logs through `logger`,
-    /// and of which the application reads as much as `limits` say.
+    /// `values`, each as the path writes it, or no route's did, which logs
+    /// through `logger`, and of which the application reads as much as
+    /// `limits` say.
     pub(crate) const fn new(
         parts: Parts,
         body: Vec<u8>,
-        template: Arc<PathTemplate>,
+        template: Option<Arc<PathTemplate>>,
         values: Vec<(String, String)>,
         logger: Logger,
         limits: Limits,
@@ -120,10 +121,12 @@ impl Incoming {
         &self.body
     }
 
-    /// The template of the route that answers it.
+    /// The template of the route that answers it; none where no route
+    /// does, and the handler of [`App::fallback`](crate::App::fallback) is
+    /// handed it.
     #[must_use]
-    pub fn template(&self) -> &PathTemplate {
-        &self.template
+    pub fn template(&self) -> Option<&PathTemplate> {
+        self.template.as_deref()
     }
 
     /// The value its path gives the parameter `name`, as the path writes
@@ -161,7 +164,7 @@ impl fmt::Debug for Incoming {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
         f.debug_struct("Incoming")
             .field("method", self.method())
-            .field("template", &self.template.as_str())
+            .field("template", &self.template().map(PathTemplate::as_str))
             .finish_non_exhaustive()
     }
 }

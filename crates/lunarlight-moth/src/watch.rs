@@ -61,7 +61,9 @@ pub enum Ended<'e> {
     Answered {
         /// The status of its response.
         status: StatusCode,
-        /// The template of the route that answered it, where a route did.
+        /// The template of the route that answered it, where a route did:
+        /// none for a request [`App::fallback`](crate::App::fallback)
+        /// answered, so that no path a client wrote names a metric.
         route: Option<&'e PathTemplate>,
     },
     /// The job ran.

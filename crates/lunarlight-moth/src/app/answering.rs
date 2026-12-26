@@ -65,7 +65,7 @@ impl<C: Send + Sync + 'static, K: Hold> App<C, K> {
                     // A body that was not read stopped the request above.
                     let body = body.unwrap_or_default();
                     match self.begin(parts, body, id.clone(), admits).await {
-                        Ok((answered, template)) => (answered, Some(template)),
+                        Ok(begun) => begun,
                         Err(refusal) => (refusal.answer(), None),
                     }
                 }
@@ -133,29 +133,28 @@ impl<C: Send + Sync + 'static, K: Hold> App<C, K> {
     /// The handler's answer to the request of `parts` and `body` with the
     /// id `id`, once each admission put beside it what it found, each
     /// [`App::before`] let it past and `admits`, where there is one, let
-    /// it in, and its route's template; the answer of a `before` in the
-    /// handler's place; or the refusal of a path no route answers, or of
-    /// `admits`.
+    /// it in, and its route's template, or none where the handler is
+    /// [`App::fallback`]'s; the answer of a `before` in the handler's
+    /// place; or the refusal of a path nothing answers, or of `admits`.
     async fn begin(
         &self,
         mut parts: Parts,
         body: Vec<u8>,
         id: Option<RequestId>,
         admits: Option<Admits<'_>>,
-    ) -> Result<(Answered, Arc<PathTemplate>), Refusal> {
-        let route = match self.router.find(&parts.method, parts.uri.path(), &mut 0) {
-            Found::Route(route) => route,
-            Found::Unrouted => return Err(Refusal::NotFound),
+    ) -> Result<(Answered, Option<Arc<PathTemplate>>), Refusal> {
+        let (handler, template) = match self.router.find(&parts.method, parts.uri.path(), &mut 0) {
+            Found::Route(route) => (&route.handler, Some(Arc::clone(&route.template))),
+            Found::Unrouted => (self.fallback.as_ref().ok_or(Refusal::NotFound)?, None),
             Found::Unallowed(allowed) => return Err(Refusal::MethodNotAllowed { allowed }),
         };
-        let values = route
-            .template
-            .matches(parts.uri.path())
+        let values = template
+            .as_deref()
+            .and_then(|template| template.matches(parts.uri.path()))
             .unwrap_or_default()
             .into_iter()
             .map(|(name, value)| (name.to_owned(), value.to_owned()))
             .collect();
-        let template = Arc::clone(&route.template);
         self.admissions.admit(&mut parts).await;
         if let Err(answered) = self.middleware.before(&mut parts).await {
             return Ok((answered, template));
@@ -165,7 +164,7 @@ impl<C: Send + Sync + 'static, K: Hold> App<C, K> {
         }
         let logger = Logger::new(Arc::clone(&self.pipeline.logs), id);
         let limits = self.pipeline.limits;
-        let incoming = Incoming::new(parts, body, Arc::clone(&template), values, logger, limits);
-        Ok(((route.handler)(incoming, &self.context).await, template))
+        let incoming = Incoming::new(parts, body, template.clone(), values, logger, limits);
+        Ok((handler(incoming, &self.context).await, template))
     }
 }

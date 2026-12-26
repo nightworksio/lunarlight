@@ -60,7 +60,9 @@ impl Layer {
         #[cfg(feature = "limit")]
         {
             if let Some(limits) = &self.limits {
-                let asked = limits.asked_at(incoming.parts(), incoming.template().as_str());
+                // A group holds routes alone, and each has a template.
+                let template = incoming.template().map_or("", PathTemplate::as_str);
+                let asked = limits.asked_at(incoming.parts(), template);
                 let logger = incoming.logger().clone();
                 let counted = limits.admit(&asked, logger.logs(), logger.id()).await;
                 counted.map_err(Answer::answer)?;
@@ -219,6 +221,12 @@ pub(crate) struct Scope {
 }
 
 impl Scope {
+    /// Whether a route added now is added inside a group, one with no
+    /// prefix among them.
+    pub(crate) fn is_in_a_group(&self) -> bool {
+        !self.layers.is_empty()
+    }
+
     /// This scope with `group` inside it: its prefix after this one's, and
     /// what it holds a request by after what these groups do.
     ///
@@ -306,15 +314,17 @@ impl<C: Send + Sync + 'static, K: Hold> App<C, K> {
     /// beside it what it found and each [`App::before`] let it past, and
     /// before any extractor of the route's handler reads it: by its
     /// guards, then its rate limits, then its middleware. A path under
-    /// the prefix that no route answers is `404`, whatever the group
+    /// the prefix that no route matches is no route's of the group: the
+    /// application's fallback answers it, or `404`, whatever the group
     /// would say of it.
     ///
     /// # Errors
     ///
     /// [`RouteError::Template`] where the prefix is not empty and is no
     /// path template or ends with a `/`, or where a route inside is written
-    /// with a template that neither is empty nor starts with a `/`; and
-    /// whatever `routes` fails with.
+    /// with a template that neither is empty nor starts with a `/`;
+    /// [`RouteError::FallbackGrouped`] where `routes` adds a fallback, which
+    /// is the whole application's; and whatever `routes` fails with.
     pub fn group<G: Hold>(
         mut self,
         group: impl Into<Group>,

@@ -19,7 +19,8 @@ use crate::feature::FeatureRefusal;
 #[derive(Debug, Clone, PartialEq, Eq)]
 #[non_exhaustive]
 pub enum Refusal {
-    /// No route's template matches the request's path: `404`.
+    /// No route's template matches the request's path, and the application
+    /// has no fallback: `404`.
     NotFound,
     /// Routes match the request's path, and none of them its method:
     /// `405`, with the methods that are answered there.

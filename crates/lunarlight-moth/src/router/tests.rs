@@ -360,3 +360,23 @@ fn a_search_of_a_forked_table_visits_each_node_once() {
     assert_eq!(router.nodes(), 7);
     assert_eq!(steps(&router, &Method::GET, "/a/a/nowhere"), 7);
 }
+
+#[test]
+fn a_fallback_that_cannot_be_added_says_why_and_has_no_error_beneath() {
+    for (refused, kind, said) in [
+        (
+            RouteError::FallbackRepeated,
+            "fallback_repeated",
+            "the application has a fallback already",
+        ),
+        (
+            RouteError::FallbackGrouped,
+            "fallback_grouped",
+            "a fallback is the whole application's, and was added inside a group",
+        ),
+    ] {
+        assert_eq!(refused.kind(), kind);
+        assert_eq!(refused.to_string(), said);
+        assert!(std::error::Error::source(&refused).is_none());
+    }
+}

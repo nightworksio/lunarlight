@@ -323,6 +323,10 @@ impl Explain for RouteError {
             Self::Repeated { .. } => {
                 "Route the method to one of the two templates alone, or tell them apart by their text."
             }
+            Self::FallbackRepeated => "Answer every path no route matches with one handler.",
+            Self::FallbackGrouped => {
+                "Add the fallback to the application, beside its groups and not inside one."
+            }
         };
         Problem::new(
             code,
@@ -902,6 +906,10 @@ mod tests {
         .explain(REFUSED);
         assert!(repeated.todo().starts_with("Route the method"));
         assert!(repeated.means().starts_with("The application is not built"));
+        let twice = RouteError::FallbackRepeated.explain(REFUSED);
+        assert!(twice.todo().starts_with("Answer every path"));
+        let grouped = RouteError::FallbackGrouped.explain(REFUSED);
+        assert!(grouped.todo().starts_with("Add the fallback to"));
     }
 
     #[test]
