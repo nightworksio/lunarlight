@@ -115,6 +115,19 @@ impl Pseudo {
     pub fn write(&self, text: &str, syntax: &str) -> Result<String, PhpException> {
         bridge::pseudo(text, syntax, &self.options).map_err(|failure| thrown(&failure))
     }
+
+    /// `text`, a plain message of Laravel, written as a pseudo-localised
+    /// one: each segment by itself, and the condition it begins with, the
+    /// `|` between two and every `:name` as they are.
+    ///
+    /// # Errors
+    ///
+    /// A `PseudoRefused` where the message is, or would be written, longer
+    /// than a message that is read.
+    #[php(sensitive(text))]
+    pub fn laravel(&self, text: &str) -> Result<String, PhpException> {
+        bridge::pseudo_laravel(text, &self.options).map_err(|failure| thrown(&failure))
+    }
 }
 
 impl Pseudo {

@@ -67,12 +67,27 @@ final class MessageFormatPseudoTest extends TestCase
         self::assertSame($longest . 'a' . $longest, new Pseudo(false, 0, $longest, $longest)->write('a'));
     }
 
+    public function testAPlainMessageOfLaravelIsWrittenByItsSegments(): void
+    {
+        $expanded = Pseudo::preset('expanded');
+
+        self::assertSame(
+            '{0} [Ñöñé~~]|[1,*] [Šöɱé~~ :n]',
+            $expanded->laravel('{0} None|[1,*] Some :n'),
+        );
+        self::assertSame('[Ĥí~ :Name]', $expanded->laravel('Hi :Name'));
+        // What no syntax of a message reads is a text of Laravel.
+        self::assertSame('[{á~]', $expanded->laravel('{a'));
+        self::assertSame('5', Pseudo::preset('bracketed')->laravel('5'));
+        self::assertSame('[5 a]', Pseudo::preset('bracketed')->laravel('5 a'));
+    }
+
     /** @return iterable<string, array{int, string, string, string, string}> */
     public static function optionsPastTheirBounds(): iterable
     {
         $share = 'the text is lengthened by 200 in 100 at most';
         $long = 'a bracket is 16 bytes at most';
-        $character = 'a bracket holds no control character and none of {}#\'\\|.<>';
+        $character = 'a bracket holds no control character and none of {}#\'\\|.<>:';
         yield 'a share past the most' => [201, '', '', 'share_out_of_bounds', $share];
         yield 'a share below none' => [-1, '', '', 'share_out_of_bounds', $share];
         yield 'a share past every bound' => [\PHP_INT_MAX, '{', '', 'share_out_of_bounds', $share];
@@ -151,6 +166,13 @@ final class MessageFormatPseudoTest extends TestCase
                 ['pseudo_too_long', "the pseudo-localised message is longer than {$most} bytes"],
                 [$refused->kind, $refused->getMessage()],
             );
+        }
+        self::assertSame($most, \strlen($accented->laravel(str_repeat('a', $half))));
+        try {
+            $accented->laravel(str_repeat('a', $half + 1));
+            self::fail('the message was written');
+        } catch (PseudoRefused $refused) {
+            self::assertSame('pseudo_too_long', $refused->kind);
         }
     }
 }
