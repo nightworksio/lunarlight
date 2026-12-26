@@ -59,7 +59,8 @@
 //!   which its [`Unusable`] names for the log alone.
 //! - [`Provider`]: sign-in by OAuth and `OpenID` Connect, its state, its
 //!   PKCE verifier and its nonce kept in the store and answered once, its
-//!   ID token checked by `lunarlight-webhook`'s rules; a device's sign-in
+//!   ID token checked by `lunarlight-webhook`'s rules, with the provider's
+//!   keys handed over or kept by `lunarlight-oauth`; a device's sign-in
 //!   (RFC 8628); and a token revoked once the person signs out.
 //! - [`Passkeys`]: registration and sign-in by passkey through
 //!   `lunarlight-webauthn`, each ceremony kept in the store and answered

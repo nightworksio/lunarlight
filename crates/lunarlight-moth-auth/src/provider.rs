@@ -28,6 +28,7 @@ use lunarlight_rand::Random;
 use lunarlight_secret::Secret;
 use lunarlight_store::Kv;
 use lunarlight_token::Token;
+use lunarlight_webhook::Refused;
 use lunarlight_webhook::openid::{IdToken, Rules};
 
 use crate::cookie;
@@ -46,6 +47,10 @@ const FLOW: &str = "flow's cookie";
 const UNADDRESSED: AuthRefusal = AuthRefusal::Setting {
     what: "provider's authorization endpoint",
 };
+
+/// What an ID token was issued with, where a sign-in has them: the nonce it
+/// was begun with and the code it came back with.
+pub(crate) type Issued = (Option<Secret<String>>, Option<Secret<String>>);
 
 /// A provider a person signs in at: the client the application is to it,
 /// its endpoints, the address it sends the browser back to, and, for
@@ -253,6 +258,9 @@ impl Provider {
     /// `keys`, the provider's published keys, through `verifier` at the
     /// time `clock` reads.
     ///
+    /// The keys are the caller's to fetch and to keep, or
+    /// [`finish_kept`](Self::finish_kept) does both.
+    ///
     /// # Errors
     ///
     /// [`AuthRefusal::NoFlow`] and [`AuthRefusal::FlowExpired`] where the
@@ -280,6 +288,78 @@ impl Provider {
         V: Verifier,
         C: Clock,
     {
+        let (token, issued) = self.redeemed(kv, http, clock, callback).await?;
+        let id_token = self
+            .identified(verifier, clock, keys, &token, issued)
+            .await?;
+        Ok(SignedIn {
+            token,
+            id_token,
+            cleared: self.flow.cleared()?,
+        })
+    }
+
+    /// The same, for an `OpenID` provider whose published keys `keys`
+    /// fetches and keeps: the one key the ID token names is taken from the
+    /// kept set, or fetched through `http` where that is due or does not
+    /// hold it.
+    ///
+    /// The token is held to the rules it can be held to without a key
+    /// first, its issuer, its audience and its times, so the provider is
+    /// asked for the key of no token that could not pass. `keys` is made
+    /// once from the provider's metadata and shared by every sign-in at it,
+    /// as [`oauth::ProviderKeys`] says; the application holds it beside the
+    /// provider.
+    ///
+    /// # Errors
+    ///
+    /// As [`finish`](Self::finish) says; [`AuthRefusal::IdToken`] for a
+    /// token that names a key the provider does not publish, or one that is
+    /// not for its algorithm; and, where the keys could not be fetched and
+    /// none kept is the token's, [`AuthRefusal::Unreachable`] where nothing
+    /// answered and [`AuthRefusal::Keys`] where the answer gave no key set.
+    pub async fn finish_kept<K, H, V, C>(
+        &self,
+        kv: &K,
+        http: &H,
+        verifier: &V,
+        clock: &C,
+        callback: &Callback,
+        keys: &oauth::ProviderKeys,
+    ) -> Result<SignedIn, AuthRefusal>
+    where
+        K: Kv + ?Sized,
+        H: Http + ?Sized,
+        V: Verifier,
+        C: Clock,
+    {
+        let (token, issued) = self.redeemed(kv, http, clock, callback).await?;
+        let published = self.published(http, clock, &token, keys).await?;
+        let id_token = self
+            .identified(verifier, clock, &published, &token, issued)
+            .await?;
+        Ok(SignedIn {
+            token,
+            id_token,
+            cleared: self.flow.cleared()?,
+        })
+    }
+
+    /// The token the code `callback` came back with is redeemed for, its
+    /// flow taken and its state held to the one kept; and what its ID token
+    /// was issued with, the nonce and the code.
+    async fn redeemed<K, H, C>(
+        &self,
+        kv: &K,
+        http: &H,
+        clock: &C,
+        callback: &Callback,
+    ) -> Result<(oauth::Token, Issued), AuthRefusal>
+    where
+        K: Kv + ?Sized,
+        H: Http + ?Sized,
+        C: Clock,
+    {
         let flow = self.flow.take(kv, clock, &callback.headers).await?;
         let record = Record::read(flow.expose()).ok_or(AuthRefusal::NoFlow)?;
         let kept = |name: &str| {
@@ -299,14 +379,29 @@ impl Provider {
             Some(&pkce),
         );
         let token = self.exchange(http, &grant).await?;
-        let id_token = self
-            .identified(verifier, clock, keys, &token, (Some(nonce), Some(code)))
-            .await?;
-        Ok(SignedIn {
-            token,
-            id_token,
-            cleared: self.flow.cleared()?,
-        })
+        Ok((token, (Some(nonce), Some(code))))
+    }
+
+    /// The set of the one key of `keys` the ID token of `token` is checked
+    /// with, which is held to the rules first as far as that needs no key.
+    /// A set of none for a provider of OAuth alone and for a token with no
+    /// ID token, neither of which a key is asked for.
+    pub(crate) async fn published<H: Http + ?Sized, C: Clock>(
+        &self,
+        http: &H,
+        clock: &C,
+        token: &oauth::Token,
+        keys: &oauth::ProviderKeys,
+    ) -> Result<JwkSet, AuthRefusal> {
+        let (Some(rules), Some(id_token)) = (&self.rules, token.id_token()) else {
+            return Ok(JwkSet::default());
+        };
+        rules
+            .screen(id_token.expose(), clock)
+            .map_err(|refused| AuthRefusal::IdToken { refused })?;
+        keys.key_of(http, clock, id_token.expose())
+            .await
+            .map_err(|error| unpublished(&error))
     }
 
     /// `token` revoked at the provider's revocation endpoint through
@@ -397,7 +492,7 @@ impl Provider {
         clock: &C,
         keys: &JwkSet,
         token: &oauth::Token,
-        (nonce, code): (Option<Secret<String>>, Option<Secret<String>>),
+        (nonce, code): Issued,
     ) -> Result<Option<IdToken>, AuthRefusal> {
         let Some(rules) = &self.rules else {
             return Ok(None);
@@ -415,6 +510,22 @@ impl Provider {
             .await
             .map(Some)
             .map_err(|refused| AuthRefusal::IdToken { refused })
+    }
+}
+
+/// The refusal of a sign-in whose ID token's key was not had: the token's
+/// own where the provider publishes no key it may be checked with, and the
+/// provider's where its keys could not be read.
+fn unpublished(error: &oauth::Error) -> AuthRefusal {
+    match error.reason() {
+        oauth::Reason::UnknownKey => AuthRefusal::IdToken {
+            refused: Refused::UnknownKey,
+        },
+        oauth::Reason::UnfitKey => AuthRefusal::IdToken {
+            refused: Refused::UnfitKey,
+        },
+        oauth::Reason::Unanswered => AuthRefusal::Unreachable,
+        reason => AuthRefusal::Keys { reason },
     }
 }
 

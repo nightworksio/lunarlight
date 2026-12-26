@@ -7,7 +7,7 @@ use lunarlight_testkit::{FakeKv, FakeRandom, ScriptedHttp};
 
 use super::*;
 use crate::provider::tests::{
-    DEVICE, TOKEN, answer, crypto, granted, id_token, provider, published,
+    DEVICE, TOKEN, answer, crypto, granted, id_token, kept, provider, published, publishing,
 };
 use crate::testing::{Ports, carrying, run, written};
 
@@ -394,6 +394,49 @@ fn an_id_token_a_device_is_granted_is_checked() {
         polled(&ports, &provider, &http, &begun).unwrap_err(),
         AuthRefusal::NoFlow
     );
+    http.finish().unwrap();
+}
+
+#[test]
+fn a_device_is_signed_in_with_keys_that_are_fetched_and_kept() {
+    let ports = Ports::seeded(1);
+    let (provider, keys, verifier) = (device(), kept(), crypto());
+    let poll = |http: &ScriptedHttp, begun: &DeviceBegun| {
+        let page = carrying(begun.cookie());
+        run(provider.poll_device_kept(&ports.kv, http, &verifier, &ports.clock, &page, &keys))
+    };
+    for asked in [true, false] {
+        let begun = begun(&ports, &provider);
+        // Nothing is asked before the interval has passed.
+        let early = ScriptedHttp::default();
+        assert_eq!(waits(poll(&early, &begun)), 5);
+        early.finish().unwrap();
+        ports.later(5);
+        let http =
+            ScriptedHttp::default().answering(Method::Post, TOKEN, granted(Some(&id_token(None))));
+        let http = if asked { publishing(http) } else { http };
+        let Ok(Polled::SignedIn(signed_in)) = poll(&http, &begun) else {
+            panic!("the person has answered");
+        };
+        assert_eq!(signed_in.subject(), Some("person-1"));
+        assert_eq!(signed_in.cleared().name(), crate::device::DEVICE_COOKIE);
+        http.finish().unwrap();
+    }
+    // The keys of a provider that does not answer are refused as they are
+    // for a browser's sign-in, and the device's sign-in is over.
+    let begun = begun(&ports, &provider);
+    ports.later(5);
+    let http = ScriptedHttp::default()
+        .answering(Method::Post, TOKEN, granted(Some(&id_token(None))))
+        .failing(
+            Method::Get,
+            "https://id.example/keys",
+            UnansweredKind::TimedOut,
+        );
+    let page = carrying(begun.cookie());
+    let refused =
+        run(provider.poll_device_kept(&ports.kv, &http, &verifier, &ports.clock, &page, &kept()));
+    assert_eq!(refused.unwrap_err(), AuthRefusal::Unreachable);
     http.finish().unwrap();
 }
 

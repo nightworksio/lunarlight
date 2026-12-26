@@ -12,6 +12,7 @@
 //! device code is exchanged once.
 
 use std::fmt;
+use std::ops::ControlFlow;
 use std::time::Duration;
 
 use http::HeaderMap;
@@ -142,6 +143,78 @@ impl Provider {
         V: Verifier,
         C: Clock,
     {
+        match self.turned(kv, http, clock, headers).await? {
+            ControlFlow::Continue(interval) => Ok(Polled::Pending { interval }),
+            ControlFlow::Break(token) => self.on_device(verifier, clock, keys, token).await,
+        }
+    }
+
+    /// The same, for an `OpenID` provider whose published keys `keys`
+    /// fetches and keeps, as [`finish_kept`](Self::finish_kept) finishes a
+    /// browser's sign-in.
+    ///
+    /// # Errors
+    ///
+    /// As [`poll_device`](Self::poll_device) says, and for the keys as
+    /// [`finish_kept`](Self::finish_kept) does.
+    pub async fn poll_device_kept<K, H, V, C>(
+        &self,
+        kv: &K,
+        http: &H,
+        verifier: &V,
+        clock: &C,
+        headers: &HeaderMap,
+        keys: &oauth::ProviderKeys,
+    ) -> Result<Polled, AuthRefusal>
+    where
+        K: Kv + ?Sized,
+        H: Http + ?Sized,
+        V: Verifier,
+        C: Clock,
+    {
+        match self.turned(kv, http, clock, headers).await? {
+            ControlFlow::Continue(interval) => Ok(Polled::Pending { interval }),
+            ControlFlow::Break(token) => {
+                let published = self.published(http, clock, &token, keys).await?;
+                self.on_device(verifier, clock, &published, token).await
+            }
+        }
+    }
+
+    /// A device's sign-in finished with `token`, its ID token checked
+    /// against `keys`.
+    async fn on_device<V: Verifier, C: Clock>(
+        &self,
+        verifier: &V,
+        clock: &C,
+        keys: &JwkSet,
+        token: oauth::Token,
+    ) -> Result<Polled, AuthRefusal> {
+        let id_token = self
+            .identified(verifier, clock, keys, &token, (None, None))
+            .await?;
+        Ok(Polled::SignedIn(Box::new(SignedIn {
+            token,
+            id_token,
+            cleared: self.device_flow.cleared()?,
+        })))
+    }
+
+    /// The page's turn to ask the token endpoint: the token it answered,
+    /// which ends the flow, or how long the page waits before it asks
+    /// again.
+    async fn turned<K, H, C>(
+        &self,
+        kv: &K,
+        http: &H,
+        clock: &C,
+        headers: &HeaderMap,
+    ) -> Result<ControlFlow<oauth::Token, Duration>, AuthRefusal>
+    where
+        K: Kv + ?Sized,
+        H: Http + ?Sized,
+        C: Clock,
+    {
         let held = self.device_flow.hold(kv, clock, headers).await?;
         let (code, interval, next) = {
             let record = Record::read(held.record()).ok_or(AuthRefusal::NoFlow)?;
@@ -162,9 +235,7 @@ impl Provider {
         // A page that asks before the provider's interval has passed is
         // told how much of it is left, and the provider is not asked.
         if now < next {
-            return Ok(Polled::Pending {
-                interval: seconds(next.saturating_sub(now)),
-            });
+            return Ok(ControlFlow::Continue(seconds(next.saturating_sub(now))));
         }
         // The turn is claimed before the provider is asked: the next time
         // it may be asked is written first, against the flow as it was
@@ -175,9 +246,7 @@ impl Provider {
         let every = interval.to_string();
         let claimed = now.saturating_add(interval).to_string();
         let Some(held) = Flow::rewrite(kv, held, record(&code, &every, &claimed)).await? else {
-            return Ok(Polled::Pending {
-                interval: seconds(interval),
-            });
+            return Ok(ControlFlow::Continue(seconds(interval)));
         };
         let mut polling = oauth::Polling::every(seconds(interval));
         let response = self
@@ -193,14 +262,7 @@ impl Provider {
             }
             Ok(Some(token)) => {
                 Flow::end(kv, &held).await?;
-                let id_token = self
-                    .identified(verifier, clock, keys, &token, (None, None))
-                    .await?;
-                return Ok(Polled::SignedIn(Box::new(SignedIn {
-                    token,
-                    id_token,
-                    cleared: self.device_flow.cleared()?,
-                })));
+                return Ok(ControlFlow::Break(token));
             }
             Err(error) => {
                 Flow::end(kv, &held).await?;
@@ -221,7 +283,7 @@ impl Provider {
         // as this one waited on the provider, holds the turn, and what it
         // wrote stands.
         Flow::rewrite(kv, held, record(&code, &every, &next)).await?;
-        Ok(Polled::Pending { interval: wait })
+        Ok(ControlFlow::Continue(wait))
     }
 }
 

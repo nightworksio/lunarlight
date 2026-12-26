@@ -28,6 +28,9 @@ pub(crate) fn every() -> Vec<AuthRefusal> {
         AuthRefusal::Exchange {
             reason: lunarlight_oauth::Reason::Refused,
         },
+        AuthRefusal::Keys {
+            reason: lunarlight_oauth::Reason::Busy,
+        },
         AuthRefusal::Unreachable,
         AuthRefusal::NoIdToken,
         AuthRefusal::IdToken {
@@ -127,6 +130,11 @@ const EXPECTED: &[(&str, u16, &str)] = &[
     ),
     ("denied", 403, "the provider would not sign the person in"),
     ("exchange", 502, "the provider answered with no token"),
+    (
+        "provider_keys",
+        502,
+        "the provider's keys could not be read",
+    ),
     ("unreachable", 502, "nothing answered at the provider"),
     ("no_id_token", 502, "the provider answered with no ID token"),
     (
@@ -219,6 +227,7 @@ fn a_refusal_names_the_cause_its_component_gave_for_the_log_alone() {
             ("bearer", "expired"),
             ("callback", "malformed"),
             ("exchange", "refused"),
+            ("provider_keys", "busy"),
             ("id_token", "wrong_nonce"),
             ("passkey", "challenge"),
             ("link", "already_used"),
