@@ -79,6 +79,10 @@ fn the_suite_makes_a_client_under_each_policy_it_holds_a_host_to() {
                 idle: Timeout::new(Duration::from_millis(400)).unwrap(),
                 ..within(Duration::from_millis(400)).without_total()
             },
+            Policy {
+                deadline: Some(Timeout::new(Duration::from_millis(400)).unwrap()),
+                ..internal.clone()
+            },
             Policy::STANDARD.outward(Outward::NamesUnchecked),
         ]
     );
@@ -141,6 +145,7 @@ fn a_host_that_answers_unlike_the_service_is_told_each_answer_in_its_order() {
         ("GET", "silent", "timed_out"),
         ("GET", "stalled", "timed_out"),
         ("GET", "trickling", trickled.as_str()),
+        ("GET", "trickling", "timed_out"),
         ("GET", "broken", "broken"),
         // What nothing listens at is unanswered, and shows nothing of its
         // URL's secret, so no failure is told of it.
@@ -169,6 +174,30 @@ fn a_host_that_answers_where_nothing_listens_is_told_so() {
         "{said}"
     );
     assert!(!said.contains("two"), "{said}");
+}
+
+/// A host that has no timer to give a request up by says so, and is held to
+/// the rest: another refusal of the policy is the suite's answer.
+#[test]
+fn a_host_that_refuses_a_deadline_by_its_kind_is_held_to_the_rest() {
+    let refusing = |unkept: Unkept| {
+        let client = move |policy: Policy| match policy.deadline {
+            Some(_) => Err(unkept),
+            None => Ok(Unlike { listens: false }),
+        };
+        let Poll::Ready(said) = poll_once(egress_conformance(client, SERVICE, HeaderBytes::Latin1))
+        else {
+            panic!("the suite waited for a host that answers at once");
+        };
+        said
+    };
+    let (kept, _) = ran(HeaderBytes::Latin1);
+    let given_up = told(&[("GET", "trickling", "timed_out")]).concat();
+    assert!(kept.lines().any(|line| line == given_up), "{kept}");
+    let without: Vec<&str> = kept.lines().filter(|line| *line != given_up).collect();
+    let said = refusing(Unkept::Deadline);
+    assert_eq!(said.lines().collect::<Vec<_>>(), without);
+    assert_eq!(refusing(Unkept::Proxy), Unkept::Proxy.to_string());
 }
 
 #[test]
