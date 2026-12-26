@@ -5,6 +5,8 @@ use lunarlight_secret::Secret;
 use super::*;
 use crate::{Limits, MOST_PARTS, Statuses};
 
+mod whole;
+
 fn slack() -> Target {
     Target::slack_webhook(Secret::new("https://hooks.slack.com/services/x".to_owned())).unwrap()
 }
