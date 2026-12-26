@@ -193,7 +193,10 @@ impl<C: Send + Sync + 'static> Lambda<C> {
             prefix,
         } = self;
         Ok(Self {
-            app: app.clock(SystemClock).start(Runs::nothing().jobs()).await?,
+            app: app
+                .clock(SystemClock)
+                .start(Runs::nothing().jobs().afterwards())
+                .await?,
             deliveries,
             prefix,
         })
