@@ -65,7 +65,7 @@ jiff.workspace = true
 # report; and the application every host is held to, whose guards hold a
 # rate limit and which carries a request out once for its
 # `Idempotency-Key`.
-lunarlight-moth = { workspace = true, features = ["health", "idempotency", "limit"] }
+lunarlight-moth = { workspace = true, features = ["compression", "health", "idempotency", "limit"] }
 # Doctor's report behind an operator's bearer token, checked in HMAC.
 lunarlight-crypto.workspace = true
 lunarlight-crypto-rustcrypto.workspace = true
