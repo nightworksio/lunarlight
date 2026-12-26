@@ -64,6 +64,18 @@ does not know the header puts over the object there:
 `S3Objects::without_conditional_put` refuses the call as unsupported
 for such a service, before anything is sent.
 
+## A file in pieces
+
+A file staged is S3's multipart upload, in parts of 8 MiB, one of which is
+held at a time: nobody reads it until it lands, whole. One shorter than a
+part is a `PUT`.
+
+What a crash leaves is an upload that S3 keeps and bills until it is let
+go of. `StagedFiles::sweep` lets go of the bucket's by their age, of every
+program's that writes to it. A lifecycle rule of the bucket with
+`AbortIncompleteMultipartUpload` does the same with no program, and R2 has
+one of seven days unless it is changed.
+
 ## Links
 
 `S3Links` signs the right to one object for a time, so that a client
@@ -94,6 +106,9 @@ The role needs `s3:GetObject`, `s3:PutObject` and `s3:DeleteObject` on
 the bucket's objects, and `s3:ListBucket` on the bucket: without it, S3
 answers a key that is not there `403`, which is a refusal and not an
 absent file.
+
+A file in pieces needs `s3:AbortMultipartUpload` on the objects as well, and
+a sweep `s3:ListBucketMultipartUploads` on the bucket.
 
 ## Lunarlight
 

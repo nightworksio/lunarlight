@@ -1,7 +1,10 @@
 use std::fmt::Write as _;
+use std::sync::Arc;
 use std::time::{Duration, UNIX_EPOCH};
 
-use lunarlight_files::{Below, Cursor, EntryKind, Files, FilesErrorKind, Kept, Place, Walk};
+use lunarlight_files::{
+    Below, Cursor, EntryKind, Files, FilesErrorKind, Kept, Place, StagedFiles, Walk,
+};
 use lunarlight_http::{Headers, Method, Response};
 use lunarlight_secret::Secret;
 use lunarlight_testkit::{FakeClock, ScriptedHttp, answered};
@@ -456,5 +459,95 @@ fn a_listing_s3_refuses_or_answers_in_part_is_a_refusal_of_the_directory() {
         cut.detail(),
         "S3 answered a listing of keys that is not one, or not whole"
     );
+    http.finish().unwrap();
+}
+
+/// The bucket, which its queries are asked of.
+const NOTES: &str = "https://s3.eu-west-1.amazonaws.com/notes";
+
+/// An answer whose part was given the tag `tag`.
+fn tagged(tag: &str) -> Response {
+    Response::new(200, Headers::received([("ETag", tag)]), "")
+}
+
+#[test]
+fn a_file_in_pieces_is_an_upload_joined_as_it_lands() {
+    let begun =
+        "<InitiateMultipartUploadResult><UploadId>u1</UploadId></InitiateMultipartUploadResult>";
+    let joined = "<CompleteMultipartUploadResult><Key>a</Key></CompleteMultipartUploadResult>";
+    let part = |number| format!("{NOTES}/a?partNumber={number}&uploadId=u1");
+    let http = ScriptedHttp::default()
+        .answering(Method::Head, format!("{NOTES}/a/"), answer(404, ""))
+        .answering(
+            Method::Post,
+            format!("{NOTES}/a?uploads="),
+            answer(200, begun),
+        )
+        .answering(Method::Put, part(1), tagged("\"1\""))
+        .answering(Method::Put, part(2), tagged("\"2\""))
+        .answering(
+            Method::Post,
+            format!("{NOTES}/a?uploadId=u1"),
+            answer(200, joined),
+        );
+    let http = Arc::new(http);
+    let objects = S3Objects::new(&bucket(), keys(), Arc::clone(&http), clock()).unwrap();
+    assert_eq!(objects.part_bytes(), 8_388_608);
+    let files = S3Files::new(objects);
+    let at = Below::new("a").unwrap();
+    let mut staged = answered(files.stage(&at, Kept::OWNER)).unwrap().unwrap();
+    answered(staged.add_boxed(vec![7; PART])).unwrap().unwrap();
+    answered(staged.add_boxed(b"end".to_vec()))
+        .unwrap()
+        .unwrap();
+    answered(staged.land_boxed()).unwrap().unwrap();
+    http.finish().unwrap();
+    let sent = http.sent();
+    assert_eq!(sent[2].body.len(), PART);
+    assert_eq!(sent[3].body, b"end");
+    let join = String::from_utf8(sent[4].body.clone()).unwrap();
+    assert!(
+        join.contains("<PartNumber>2</PartNumber><ETag>\"2\"</ETag>"),
+        "{join}"
+    );
+}
+
+#[test]
+fn uploads_a_crash_left_are_let_go_of_by_when_they_were_begun() {
+    let upload = |key: &str, at: &str| {
+        format!(
+            "<Upload><Key>{key}</Key><UploadId>u</UploadId><Initiated>{at}</Initiated></Upload>"
+        )
+    };
+    let listed = |uploads: &str| {
+        answer(
+            200,
+            &format!("<ListMultipartUploadsResult>{uploads}</ListMultipartUploadsResult>"),
+        )
+    };
+    let two = [
+        upload("a", "2026-12-14T10:00:00.000Z"),
+        upload("b", "2026-12-14T11:00:00.000Z"),
+    ];
+    let first = "encoding-type=url&max-uploads=1000&uploads=";
+    let next = "encoding-type=url&key-marker=b&max-uploads=1000&upload-id-marker=u&uploads=";
+    let http = ScriptedHttp::default()
+        .answering(
+            Method::Get,
+            format!("{NOTES}?{first}"),
+            listed(&two.concat()),
+        )
+        .answering(
+            Method::Delete,
+            format!("{NOTES}/a?uploadId=u"),
+            answer(204, ""),
+        )
+        .answering(Method::Get, format!("{NOTES}?{next}"), listed(""));
+    let http = Arc::new(http);
+    let objects = S3Objects::new(&bucket(), keys(), Arc::clone(&http), clock()).unwrap();
+    let before = SystemTime::try_from(clock().now()).unwrap();
+    let before = before.checked_sub(Duration::from_hours(1)).unwrap();
+    let swept = answered(S3Files::new(objects).sweep(before, 9)).unwrap();
+    assert_eq!(swept, Ok(1));
     http.finish().unwrap();
 }

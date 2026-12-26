@@ -67,6 +67,18 @@
 //! [`S3Objects::without_conditional_put`] refuses the call as unsupported
 //! for such a service, before anything is sent.
 //!
+//! # A file in pieces
+//!
+//! A file staged is S3's multipart upload, in parts of 8 MiB, one of which is
+//! held at a time: nobody reads it until it lands, whole. One shorter than a
+//! part is a `PUT`.
+//!
+//! What a crash leaves is an upload that S3 keeps and bills until it is let
+//! go of. `StagedFiles::sweep` lets go of the bucket's by their age, of every
+//! program's that writes to it. A lifecycle rule of the bucket with
+//! `AbortIncompleteMultipartUpload` does the same with no program, and R2 has
+//! one of seven days unless it is changed.
+//!
 //! # Links
 //!
 //! [`S3Links`] signs the right to one object for a time, so that a client
@@ -97,6 +109,9 @@
 //! the bucket's objects, and `s3:ListBucket` on the bucket: without it, S3
 //! answers a key that is not there `403`, which is a refusal and not an
 //! absent file.
+//!
+//! A file in pieces needs `s3:AbortMultipartUpload` on the objects as well, and
+//! a sweep `s3:ListBucketMultipartUploads` on the bucket.
 
 #![forbid(unsafe_code)]
 
@@ -106,7 +121,7 @@ use std::time::SystemTime;
 use lunarlight_aws::s3::{self, S3Error, S3Kind};
 use lunarlight_aws::{Endpoint, REGION, Rules, Signer, configured, shown_endpoint};
 use lunarlight_clock::Clock;
-use lunarlight_files::{Keys, ObjectFiles, Objects, ObjectsError};
+use lunarlight_files::{Keys, ObjectFiles, Objects, ObjectsError, PartedObjects, Unfinished};
 use lunarlight_http::{Http, Request, Response};
 
 mod links;
@@ -184,6 +199,7 @@ impl Bucket {
 
 /// A bucket's objects, reached through `H` with each request signed at
 /// `C`'s time.
+#[derive(Clone)]
 pub struct S3Objects<H, C> {
     bucket: s3::Bucket,
     /// The URL of the bucket at its endpoint, which holds no login.
@@ -320,6 +336,61 @@ impl<H: Http, C: Clock> Objects for S3Objects<H, C> {
         put.map(SystemTime::try_from)
             .transpose()
             .map_err(ObjectsError::refused)
+    }
+}
+
+/// How many bytes a part of a file is: more than the 5 MiB S3 takes at least,
+/// so that a file of 80 GB is within the parts one has, and few enough that a
+/// Worker or a component holds several uploads at once.
+const PART: usize = 8 << 20;
+
+/// S3's multipart upload, which R2's S3 API has as well.
+impl<H: Http, C: Clock> PartedObjects for S3Objects<H, C> {
+    fn part_bytes(&self) -> usize {
+        PART
+    }
+
+    async fn begin(&self, key: &str) -> Result<String, ObjectsError> {
+        let answer = self.sent(self.bucket.begin(key)).await?;
+        s3::begun(&answer).map_err(ObjectsError::refused)
+    }
+
+    async fn put_part(
+        &self,
+        key: &str,
+        upload: &str,
+        number: u16,
+        contents: Vec<u8>,
+    ) -> Result<String, ObjectsError> {
+        let part = self.bucket.put_part(key, upload, number, contents);
+        let answer = self.sent(part).await?;
+        s3::part_tag(&answer).map_err(ObjectsError::refused)
+    }
+
+    async fn join(&self, key: &str, upload: &str, tags: &[String]) -> Result<(), ObjectsError> {
+        let answer = self.sent(self.bucket.join(key, upload, tags)).await?;
+        s3::joined(&answer).map_err(ObjectsError::refused)
+    }
+
+    async fn let_go(&self, key: &str, upload: &str) -> Result<(), ObjectsError> {
+        let answer = self.sent(self.bucket.let_go(key, upload)).await?;
+        s3::let_gone(&answer).map_err(ObjectsError::refused)
+    }
+
+    async fn unfinished(&self, after: Option<Unfinished>) -> Result<Vec<Unfinished>, ObjectsError> {
+        let after = after.as_ref();
+        let after = after.map(|after| (after.key.as_str(), after.upload.as_str()));
+        let answer = self.sent(self.bucket.uploads(after)).await?;
+        let uploads = s3::uploads(&answer).map_err(ObjectsError::refused)?;
+        let uploads = uploads.into_iter().map(|one| {
+            // A time the platform's clock does not hold is no time to answer.
+            Ok(Unfinished {
+                begun: SystemTime::try_from(one.begun).map_err(ObjectsError::refused)?,
+                key: one.key,
+                upload: one.upload,
+            })
+        });
+        uploads.collect()
     }
 }
 
