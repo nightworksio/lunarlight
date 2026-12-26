@@ -239,8 +239,8 @@ An application that signs in by links alone takes
 
 A notice goes out only where its address has an account. Sent before the
 answer, a mail would say by its time what the answer does not. So
-`Passwords` and `MagicLinks` take an `Outbox` and nothing else: it holds
-the notice and answers at once.
+`Passwords` and `MagicLinks` take the `Outbox` of `lunarlight-signin` and
+nothing else: it holds the notice in memory and answers at once.
 
 Make one over your `Notifier`, and hand it to the application:
 

@@ -51,7 +51,8 @@ of a handler.
   five seconds more; Workers through `waitUntil`; Spin, Fastly and Lambda
   once the answer is sent, before the event is done. A route that takes an
   outbox no one gave is refused `unwired` as the application starts, and an
-  application with one on a host that does no such work, `unrun`.
+  application with one on a host that does no such work, `unrun`. It is a
+  list in memory, and no table as [`queue`](l3-work.md)'s `Outbox` is.
 - **Not wired.** An application one of whose routes takes a `Bearer`, a
   `Session`, a `MaybeSession` or an `Allowed` policy of one of them, and
   that does not admit it, does not start, as no request could ever pass

@@ -183,8 +183,9 @@ or `topic.written(&outbox, about, &event)`, a statement for each receiver.
 An order that is saved and a message about it are kept together or not at
 all where the message is one more statement of the order's transaction.
 Where the queue is a table of the same database, on a native process and on
-Spin, `queue.statement` is that statement. On Cloudflare Workers an `Outbox`
-in D1 keeps the message, and a job sends it on to Workers Queues:
+Spin, `queue.statement` is that statement. On Cloudflare Workers the `Outbox`
+of `lunarlight-queue`, a table in D1, keeps the message, and a job sends it
+on to Workers Queues:
 
 <!-- from: crates/lunarlight-moth-workers/examples/moth_worker.rs -->
 
@@ -210,6 +211,10 @@ You list that job yourself, with `app.schedule`. Messages about one thing,
 which the second argument names, are sent in the order they were written.
 AWS Lambda takes an `Outbox` over a SQL database you bring; its own store
 has none.
+
+It is not the `Outbox` a handler takes for
+[a sign-in's notices](auth.md#what-a-person-is-sent), a list in memory of
+what is sent once the request is answered.
 
 With [`lunarlight-sql`](sql.md), the statement is a `Bound` among those of
 `Database::together`, by `.into()`.

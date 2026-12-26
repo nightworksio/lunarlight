@@ -605,8 +605,8 @@ queue is:
 | Host | A message and its data in one transaction |
 |------|-------------------------------------------|
 | A native process, Spin | the queue is a table of the host's database: `SqlQueue::statement`, with no relay |
-| Cloudflare Workers | `Outbox` in D1, relayed to Workers Queues by a job of the application |
-| AWS Lambda | `Outbox` only over a SQL database the application brings, relayed to SQS by a job; the host's own store, DynamoDB, has no SQL |
+| Cloudflare Workers | `queue`'s `Outbox` in D1, relayed to Workers Queues by a job of the application |
+| AWS Lambda | that `Outbox` only over a SQL database the application brings, relayed to SQS by a job; the host's own store, DynamoDB, has no SQL |
 | Fastly Compute | none: it has neither a queue nor SQL |
 
 A Durable Object's database is reached by its object alone, so an outbox

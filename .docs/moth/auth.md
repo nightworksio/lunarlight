@@ -502,6 +502,11 @@ a process that is killed loses it, and whoever asked asks again. A route
 that takes an `Outbox` in an application with none is refused as the
 application starts.
 
+This is sign-in's `Outbox`. The one of the queues,
+[a message sent with its data](queues.md#a-message-sent-with-its-data), is a
+table that a stop loses nothing of, and is for your application's own
+messages.
+
 | Refused as | Status | Where |
 |---|---|---|
 | `credentials` | 401 | the address and the password sign nobody in |
