@@ -8,8 +8,8 @@
 //! requests carry no `Authorization`.
 //!
 //! A `target` may also have:
-//! - `unaddressed`: whether a Teams webhook is made with no URL, and then
-//!   given its `webhook` where the case names one;
+//! - `unaddressed`: whether a Teams or a Slack webhook is made with no URL,
+//!   and then given its `webhook` where the case names one;
 //! - `sealed`: whether a webhook's requests show nothing of its URL;
 //! - `forum`: whether a Discord target posts into a forum, each post a
 //!   thread of its own;
@@ -257,6 +257,12 @@ fn limits(bounds: Option<Bounds>) -> Limits {
 pub(crate) fn target(aimed: Aimed) -> Result<Target, Error> {
     let vendor = vendor(&aimed.vendor);
     let mut target = match (vendor, aimed.webhook) {
+        (Vendor::Slack, Some(url)) if aimed.unaddressed == Some(true) => {
+            Target::slack_webhook_unaddressed().addressed(secret(Some(url)))?
+        }
+        (Vendor::Slack, None) if aimed.unaddressed == Some(true) => {
+            Target::slack_webhook_unaddressed()
+        }
         (Vendor::Slack, Some(url)) => Target::slack_webhook(secret(Some(url)))?,
         (Vendor::Discord, Some(url)) => Target::discord_webhook(secret(Some(url)))?,
         (Vendor::Teams, Some(url)) if aimed.unaddressed == Some(true) => {
