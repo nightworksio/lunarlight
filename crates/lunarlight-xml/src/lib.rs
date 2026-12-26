@@ -100,6 +100,7 @@ pub use document::{Document, parse};
 pub use encoding::decoding;
 pub use error::{Error, Kind};
 pub use escape::{Controls, Escape, HtmlEscape, LineEnd, Unwritable};
+pub use name::is_space;
 pub use node::{Attribute, Element, Markup, Node, Quote, Text, Written};
 pub use options::{Doctype, Entities, Options};
 pub use reader::{Event, Reader};
