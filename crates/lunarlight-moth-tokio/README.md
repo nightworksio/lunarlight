@@ -127,6 +127,13 @@ async fn main() -> Result<(), Box<dyn std::error::Error>> {
   `listen_from_environment` says or on any other address, and refuses
   an application that consumes a queue.
 
+## A smaller build
+
+The `host` feature is `Host` with its `Config`, the store, the egress,
+the files and the queues it opens. It is on by default. A server that
+opens nothing takes the crate without default features, and builds
+`Server` alone, with neither SQLite, Postgres nor the outgoing clients.
+
 ## Its place
 
 A host crate turns its own request into an `http` crate `Request`, and a

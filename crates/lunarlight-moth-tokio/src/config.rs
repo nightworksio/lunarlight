@@ -9,11 +9,11 @@ use std::time::Duration;
 use lunarlight_egress::Policy;
 use lunarlight_secret::Secret;
 use lunarlight_store::address::Address;
-pub use lunarlight_store::address::{DATABASE_URL, Unaddressed};
+pub use lunarlight_store::address::DATABASE_URL;
 use lunarlight_store_postgres::Options;
 
 use crate::connections::{Connections, GRACE};
-use crate::error::ConfigError;
+use crate::error::{ConfigError, Unaddressed};
 use crate::listen::{LOCAL, listen_from_environment};
 
 /// How long a SQLite file is waited for while another process writes to

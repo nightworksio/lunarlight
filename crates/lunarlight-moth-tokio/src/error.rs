@@ -5,11 +5,14 @@ use std::error::Error;
 use std::fmt;
 use std::io;
 
+#[cfg(feature = "host")]
 use lunarlight_egress_tokio::BuildError;
 use lunarlight_moth::StartError;
+#[cfg(feature = "host")]
 use lunarlight_moth_queue::NoVisibility;
+#[cfg(feature = "host")]
 use lunarlight_store::StoreError;
-use lunarlight_store::address::Unaddressed;
+pub use lunarlight_store::address::Unaddressed;
 
 /// Why a native process did not open, or stopped serving before it was
 /// told to.
@@ -20,11 +23,14 @@ use lunarlight_store::address::Unaddressed;
 #[non_exhaustive]
 pub enum HostError {
     /// The database could not be opened.
+    #[cfg(feature = "host")]
     Store(StoreError),
     /// The egress policy could not be built into a client.
+    #[cfg(feature = "host")]
     Egress(BuildError),
     /// A message would be claimed for no time, and be due again at once
     /// for every consumer.
+    #[cfg(feature = "host")]
     Visibility(NoVisibility),
     /// The process could not listen for the signals it stops on.
     Signal(io::Error),
@@ -44,8 +50,11 @@ impl HostError {
     #[must_use]
     pub const fn kind(&self) -> &'static str {
         match self {
+            #[cfg(feature = "host")]
             Self::Store(_) => "store",
+            #[cfg(feature = "host")]
             Self::Egress(_) => "egress",
+            #[cfg(feature = "host")]
             Self::Visibility(_) => "visibility",
             Self::Signal(_) => "signal",
             Self::Bind(_) => "bind",
@@ -58,8 +67,11 @@ impl HostError {
 impl fmt::Display for HostError {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
         f.write_str(match self {
+            #[cfg(feature = "host")]
             Self::Store(_) => "the database could not be opened",
+            #[cfg(feature = "host")]
             Self::Egress(_) => "the egress policy could not be built into a client",
+            #[cfg(feature = "host")]
             Self::Visibility(_) => "a message of a queue would be claimed for no time",
             Self::Signal(_) => "the signals a process stops on could not be listened for",
             Self::Bind(_) => "the address could not be listened on",
@@ -82,8 +94,11 @@ impl fmt::Debug for HostError {
 impl Error for HostError {
     fn source(&self) -> Option<&(dyn Error + 'static)> {
         let source: &(dyn Error + 'static) = match self {
+            #[cfg(feature = "host")]
             Self::Store(error) => error,
+            #[cfg(feature = "host")]
             Self::Egress(error) => error,
+            #[cfg(feature = "host")]
             Self::Visibility(error) => error,
             Self::Signal(error) | Self::Bind(error) => error,
             Self::Start(error) => error,
@@ -165,20 +180,24 @@ mod tests {
     #[test]
     fn each_error_names_its_kind_says_what_failed_and_holds_why() {
         let in_use = io::Error::from(io::ErrorKind::AddrInUse).to_string();
+        #[cfg(feature = "host")]
         let unchecked = BuildError::Unchecked.to_string();
         let errors = [
+            #[cfg(feature = "host")]
             (
                 HostError::Store(StoreError::unavailable("connection refused")),
                 "store",
                 "the database could not be opened",
                 StoreError::unavailable("connection refused").to_string(),
             ),
+            #[cfg(feature = "host")]
             (
                 HostError::Egress(BuildError::Unchecked),
                 "egress",
                 "the egress policy could not be built into a client",
                 unchecked,
             ),
+            #[cfg(feature = "host")]
             (
                 HostError::Visibility(NoVisibility),
                 "visibility",

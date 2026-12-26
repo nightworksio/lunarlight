@@ -58,6 +58,7 @@ pub(crate) fn errands() -> lunarlight_moth_queue::QueueName {
 }
 
 /// Sends an errand of each number under its id to `sender`.
+#[cfg(feature = "host")]
 pub(crate) async fn send(sender: &impl lunarlight_moth_queue::Sender, sent: &[(&str, u64)]) {
     let queue = lunarlight_moth_queue::Queue::new(errands());
     let outgoing = sent
