@@ -19,6 +19,7 @@ use lunarlight_secret::SecretText;
 
 use crate::act::segment;
 use crate::answer::{MOST_ANSWER_BYTES, MOST_ID_BYTES, Posted, matrix_to, member, object, shaped};
+use crate::app::app_id;
 use crate::error::{Error, Kind};
 use crate::post::web;
 use crate::request::{MATRIX_MESSAGE, room_url};
@@ -116,6 +117,8 @@ pub(crate) fn marking_name(name: &str) -> bool {
 pub struct Account {
     vendor: Vendor,
     id: Option<String>,
+    /// The Slack app its bot belongs to.
+    pub(crate) app: Option<String>,
     pub(crate) scopes: Option<Vec<String>>,
     pub(crate) enterprise_install: Option<bool>,
 }
@@ -147,6 +150,7 @@ impl Account {
         Self {
             vendor,
             id: None,
+            app: None,
             scopes: None,
             enterprise_install: None,
         }
@@ -194,6 +198,8 @@ impl Cursor {
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct Found {
     posted: Posted,
+    /// The Slack app that posted it.
+    pub(crate) app: Option<String>,
     marker: Option<String>,
     route: Option<String>,
     pinned: Option<bool>,
@@ -287,6 +293,7 @@ impl Found {
         let posted = Posted::kept_in_thread(Vendor::Discord, opened.id(), opened.id()).ok()?;
         Some(Self {
             posted,
+            app: None,
             marker: None,
             route: None,
             pinned: Some(true),
@@ -686,16 +693,19 @@ impl Target {
         }
     }
 
-    /// A Slack message of the channel `place` the bot `account` posted,
-    /// with the marker its metadata carries, whether it is pinned to that
-    /// channel, and the thread it replies in.
+    /// A Slack message of the channel `place` the bot `account` posted, by
+    /// its app where the account names one, with the marker its metadata
+    /// carries, whether it is pinned to that channel, and the thread it
+    /// replies in.
     ///
     /// A message shared to several channels is pinned in each apart, and
     /// `pinned_to` names each it is pinned in
     /// (<https://docs.slack.dev/reference/objects/message-object/>), so it
     /// is pinned here only where that names the target's channel.
     fn slack_found(&self, account: &Account, message: &Node<'_>, place: &str) -> Option<Found> {
-        if !account.is(text_at(message, "bot_id")) {
+        let app = text_at(message, "app_id").filter(|app| app_id(app));
+        let theirs = account.app().is_some_and(|own| app != Some(own));
+        if theirs || !account.is(text_at(message, "bot_id")) {
             return None;
         }
         let ts = text_at(message, "ts").filter(|ts| shaped(Vendor::Slack, ts))?;
@@ -723,6 +733,7 @@ impl Target {
         Some(Found {
             posted: Posted::found(Vendor::Slack, ts.to_owned(), None)
                 .replying_in(replies_to.as_deref()),
+            app: app.map(ToOwned::to_owned),
             marker,
             route,
             pinned: Some(pinned),
@@ -748,6 +759,7 @@ impl Target {
         );
         Some(Found {
             posted: Posted::found(Vendor::Discord, id.to_owned(), None),
+            app: None,
             marker,
             route,
             pinned: flag(message, "pinned"),
@@ -790,6 +802,7 @@ impl Target {
         Some(Found {
             posted: Posted::found(Vendor::Matrix, id.to_owned(), Some(matrix_to(place, id)))
                 .replying_in(replies_to.as_deref()),
+            app: None,
             marker,
             route,
             pinned: None,
@@ -822,6 +835,7 @@ impl Target {
             .map(ToOwned::to_owned);
         Some(Found {
             posted: Posted::found(Vendor::Mastodon, id.to_owned(), permalink),
+            app: None,
             marker,
             route,
             pinned: flag(status, "pinned"),
