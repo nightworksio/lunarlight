@@ -1,3 +1,5 @@
+use lunarlight_testkit::Seeded;
+
 use super::*;
 use crate::limit::Limits;
 use crate::model::Direction;
@@ -616,16 +618,12 @@ fn bytes_that_are_no_statement_never_panic() {
         conversion("CNV-2", "EUR", "-9,20", "PAY-1"),
     )
     .into_bytes();
-    let mut seed: u32 = 0x9E37_79B9;
-    let mut next = move || {
-        seed = seed.wrapping_mul(1_664_525).wrapping_add(1_013_904_223);
-        (seed >> 8) as usize
-    };
+    let mut seeded = Seeded::new(0x9E37_79B9);
     for _ in 0..500 {
         let mut bytes = base.clone();
         for _ in 0..3 {
-            let at = HEADER.len() + next() % (bytes.len() - HEADER.len());
-            bytes[at] = alphabet[next() % alphabet.len()];
+            let at = HEADER.len() + seeded.below(bytes.len() - HEADER.len());
+            bytes[at] = alphabet[seeded.below(alphabet.len())];
         }
         let _ = read(&bytes, &options());
     }

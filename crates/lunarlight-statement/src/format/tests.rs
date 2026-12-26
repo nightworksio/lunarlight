@@ -1,3 +1,5 @@
+use lunarlight_testkit::Seeded;
+
 use super::*;
 
 fn of(text: &str) -> Option<Format> {
@@ -242,12 +244,11 @@ fn each_format_reads_with_its_own_reader() {
 #[test]
 fn bytes_of_no_format_never_panic() {
     let alphabet = b"<>:20,\"\n0 DatumJerking-.'\xE9\xFF";
-    let mut seed: u32 = 0x9E37_79B9;
+    let mut seeded = Seeded::new(0x9E37_79B9);
     for _ in 0..2000 {
         let mut bytes = Vec::new();
         for _ in 0..24 {
-            seed = seed.wrapping_mul(1_664_525).wrapping_add(1_013_904_223);
-            bytes.push(alphabet[(seed >> 16) as usize % alphabet.len()]);
+            bytes.push(alphabet[seeded.below(alphabet.len())]);
         }
         let _ = detect(&bytes);
         let _ = read(&bytes, &Options::in_year(2026));

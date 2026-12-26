@@ -1,4 +1,5 @@
 use jiff::civil::date;
+use lunarlight_testkit::Seeded;
 
 use super::*;
 use crate::limit::Limits;
@@ -240,12 +241,11 @@ fn the_limits_are_held() {
 #[test]
 fn bytes_that_are_no_statement_never_panic() {
     let alphabet = b";'\"\n-.0123456789 EURab\xE9";
-    let mut seed: u32 = 0x9E37_79B9;
+    let mut seeded = Seeded::new(0x9E37_79B9);
     for _ in 0..500 {
         let mut bytes = b"03-04-2026;A;;;1.00;;;\n".to_vec();
         for _ in 0..40 {
-            seed = seed.wrapping_mul(1_664_525).wrapping_add(1_013_904_223);
-            bytes.push(alphabet[(seed >> 16) as usize % alphabet.len()]);
+            bytes.push(alphabet[seeded.below(alphabet.len())]);
         }
         let _ = PROFILE.read(&bytes, &options());
     }

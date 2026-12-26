@@ -1,4 +1,5 @@
 use jiff::civil::date;
+use lunarlight_testkit::Seeded;
 
 use super::*;
 use crate::limit::Limits;
@@ -816,16 +817,12 @@ fn bytes_that_are_no_statement_never_panic() {
     .into_bytes();
     assert_eq!(read(&base, &options()).map(|read| read.len()), Ok(1));
     let alphabet = b"0123456789 \nEURx\xE9";
-    let mut seed: u32 = 0x9E37_79B9;
-    let mut next = move || {
-        seed = seed.wrapping_mul(1_664_525).wrapping_add(1_013_904_223);
-        (seed >> 8) as usize
-    };
+    let mut seeded = Seeded::new(0x9E37_79B9);
     for _ in 0..600 {
         let mut bytes = base.clone();
         for _ in 0..4 {
-            let at = next() % bytes.len();
-            bytes[at] = alphabet[next() % alphabet.len()];
+            let at = seeded.below(bytes.len());
+            bytes[at] = alphabet[seeded.below(alphabet.len())];
         }
         let _ = read(&bytes, &options());
     }
