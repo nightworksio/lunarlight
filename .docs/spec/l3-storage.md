@@ -314,9 +314,8 @@ and the objects they are kept as; the others are in [L3 edges](l3.md).
   `message_for` makes each write's commit message of its key.
 - GitLab and Forgejo list a tree page by page, so `store-forge` lists one
   there at the commit the branch is at, and no write between two pages
-  hides a key. Forgejo answers `400` of a tree that is not there and of one
-  it could not read alike, so it is empty only where a directory above it
-  is read and does not list it, and refused where none says so.
+  hides a key. It lists by `forge`'s `confirmed_tree`, so a store Forgejo
+  did not read is refused and never taken for an empty one.
 - `store-forge` writes many values in as few commits of at most `forge`'s
   `MOST_CHANGED` files as it takes, a value being one file, and two on
   GitLab with its mark. `import` writes each whose key holds none.
@@ -543,6 +542,9 @@ and the objects they are kept as; the others are in [L3 edges](l3.md).
 - A directory holds a marker file, `MARKER`, made with it or in the commit
   that takes a file out of it, so it outlives its files. No listing names
   a marker, and no link or submodule is followed, replaced or removed.
+- A directory is listed and walked by `forge`'s `confirmed_directory` and
+  `confirmed_tree`, so one Forgejo did not read is refused and never taken
+  for one with nothing in it.
 - A walk is of one commit: its first page reads the branch's head and
   pins the commit's id in the cursor, and each page after is read there.
   A commit the forge holds no more is `Expired`. A cursor that pins what
