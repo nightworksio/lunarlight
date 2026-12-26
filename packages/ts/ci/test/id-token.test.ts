@@ -3,7 +3,7 @@
 import { inspect } from 'node:util';
 
 import { base64url } from '@nightworksio/lunarlight-crypto';
-import { Credential, HttpError } from '@nightworksio/lunarlight-http';
+import { type BaseFault, Credential, HttpError } from '@nightworksio/lunarlight-http';
 import { codes } from '@nightworksio/lunarlight-problem';
 import { Secret, SecretText } from '@nightworksio/lunarlight-secret';
 import { expect, test } from 'vitest';
@@ -238,7 +238,7 @@ test('each refusal is said and explained as the crate says it', () => {
         [
             'address',
             'github_actions',
-            'GitHub Actions names an address for ID tokens that is not https, nor plain http to this machine',
+            'GitHub Actions names an address for ID tokens that is refused',
             'Run the job where',
         ],
         ['refused', undefined, 'the CI refused the request for an ID token', 'Ask again'],
@@ -272,6 +272,7 @@ test('each refusal is said and explained as the crate says it', () => {
     for (const [kind, ci, says, todo] of cases) {
         const error = new IdTokenError(kind, ci);
         expect([error.kind, error.name, error.message]).toEqual([kind, 'IdTokenError', says]);
+        expect(error.fault).toBeUndefined();
         const problem = error.explain(code);
         // A request token is refused as every package refuses a credential.
         const [what, means] =
@@ -327,13 +328,34 @@ test('a request token a header cannot carry as it is is refused before it is ask
     expect(kind(both)).toBe('address');
 });
 
-test('an address that is no URL at all is refused', () => {
-    const plain = {
-        GITHUB_ACTIONS: 'true',
-        ACTIONS_ID_TOKEN_REQUEST_URL: 'not a url',
-        ACTIONS_ID_TOKEN_REQUEST_TOKEN: 't',
-    };
-    expect(() => idToken(plain)).toThrow(IdTokenError);
+test('an address refused says what is wrong with it, and shows none of it', () => {
+    const cases: readonly (readonly [string, BaseFault, string])[] = [
+        ['not a url', 'character', 'the URL holds a character a URL writes encoded'],
+        [
+            'http://token.example/idtoken',
+            'plain',
+            'the URL is plain http to a host it may not be sent to',
+        ],
+        ['https://user:pass@token.example/', 'login', 'the URL has a login in it'],
+        ['https://token.example/idtoken#part', 'fragment', 'the URL has a fragment'],
+    ];
+    for (const [url, fault, says] of cases) {
+        const named = {
+            GITHUB_ACTIONS: 'true',
+            ACTIONS_ID_TOKEN_REQUEST_URL: url,
+            ACTIONS_ID_TOKEN_REQUEST_TOKEN: 't',
+        };
+        expect(() => idToken(named), url).toThrow(
+            expect.objectContaining({
+                name: 'IdTokenError',
+                kind: 'address',
+                ci: 'github_actions',
+                fault,
+                status: undefined,
+                message: `GitHub Actions names an address for ID tokens that is refused: ${says}`,
+            }),
+        );
+    }
 });
 
 test('each secret of a request is shown by the name it was read from', () => {

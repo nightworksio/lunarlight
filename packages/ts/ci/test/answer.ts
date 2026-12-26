@@ -5,11 +5,25 @@ import { exposedBody, type HttpRequest, type HttpResponse } from '@nightworksio/
 import { Limits } from '@nightworksio/lunarlight-json';
 import { Secret } from '@nightworksio/lunarlight-secret';
 
-import { type Fields, fields, list, number, optional, text } from '../../tools/vectors.ts';
+import {
+    type Fields,
+    fields,
+    list,
+    mostBytesPlaces,
+    number,
+    optional,
+    placesNamed,
+    text,
+} from '../../tools/vectors.ts';
 import { type Ask, Asking, idToken, inertJson } from '../src/index.ts';
 
-/** The places a refusal names beside its kind: the most bytes read of an answer too long. */
-export { mostBytesPlaces as places } from '../../tools/vectors.ts';
+/**
+ * The places a refusal names beside its kind: the most bytes read of an answer too long, and what is
+ * wrong with the URL to ask.
+ */
+export function places(error: unknown): Readonly<Record<string, unknown>> {
+    return { ...mostBytesPlaces(error), ...placesNamed('fault')(error) };
+}
 
 /** What this package answers for `input`, by its kind. */
 export function answer(input: Fields): unknown {

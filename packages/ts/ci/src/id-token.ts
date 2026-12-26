@@ -4,6 +4,7 @@ import { jsonObject } from '@nightworksio/lunarlight-bytes';
 import { Compact } from '@nightworksio/lunarlight-crypto';
 import {
     Base,
+    type BaseError,
     CallError,
     Credential,
     type Flow,
@@ -212,9 +213,9 @@ function endpoint(url: Secret, ci: Ci): Url {
     let written: string;
     try {
         written = Base.endpoint(url.expose(), 'loopback').toString();
-    } catch {
+    } catch (error) {
         // `Base` refuses with a `BaseError` alone.
-        throw new IdTokenError('address', ci);
+        throw new IdTokenError('address', ci, error as BaseError);
     }
     return { secret: url.derived(written), query: written.includes('?'), added: '' };
 }
@@ -232,7 +233,8 @@ export class Asking implements Flow<Secret> {
      * shows in its place.
      *
      * @throws IdTokenError `address` where the URL is not https, or plain http to this machine: the
-     *   request token would go in clear to any host
+     *   request token would go in clear to any host; or where it has a login or another fault, which
+     *   the error's `fault` says
      */
     static github(url: Secret, token: Secret, ask: Ask = {}): Asking {
         return askedOfGithub(url, token, ask, 'github_actions');

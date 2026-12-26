@@ -1,6 +1,8 @@
 // Why the run's ID token was not had, by the same kinds as in Rust.
 
 import {
+    BaseError,
+    type BaseFault,
     type CallError,
     Credential,
     type HttpError,
@@ -52,9 +54,9 @@ export const ID_TOKEN_KINDS: readonly IdTokenKind[] = [
 ];
 
 /**
- * Why the run's ID token was not had: its kind, the CI, and for a refusal the status and what the
- * CI said, withheld, as the Rust crate's `IdTokenError` says it. It quotes no token, no request
- * token and no URL.
+ * Why the run's ID token was not had: its kind, the CI, what is wrong with the URL to ask, and for a
+ * refusal the status and what the CI said, withheld, as the Rust crate's `IdTokenError` says it. It
+ * quotes no token, no request token and no URL.
  */
 export class IdTokenError extends Error implements Explain {
     override readonly name = 'IdTokenError';
@@ -62,6 +64,11 @@ export class IdTokenError extends Error implements Explain {
     readonly kind: IdTokenKind;
     /** The CI the job runs in, where one runs it. */
     readonly ci: Ci | undefined;
+    /**
+     * What is wrong with the URL to ask, where the kind is `address`, by the name http's `Base` has
+     * for it: a login in it is told from plain HTTP.
+     */
+    readonly fault: BaseFault | undefined;
     /** The status the CI answered with, where it answered. */
     readonly status: number | undefined;
     /** What the CI said of a refusal, with every credential withheld. */
@@ -73,11 +80,12 @@ export class IdTokenError extends Error implements Explain {
     readonly mostBytes: number | undefined;
 
     /** @internal */
-    constructor(kind: IdTokenKind, ci?: Ci, cause?: CallError | HttpError) {
+    constructor(kind: IdTokenKind, ci?: Ci, cause?: BaseError | CallError | HttpError) {
         const call = cause !== undefined && 'status' in cause ? cause : undefined;
         super(says(kind, ci, call, cause), { cause });
         this.kind = kind;
         this.ci = ci;
+        this.fault = cause instanceof BaseError ? cause.kind : undefined;
         this.status = call?.status;
         this.said = call?.said;
         this.mostBytes = call?.mostBytes;
@@ -110,7 +118,7 @@ function todo(kind: IdTokenKind): string {
         case 'not_granted':
             return "Give the job its ID token as its CI's documentation says, and name what the CI leaves to the job.";
         case 'address':
-            return "Run the job where the CI's address for ID tokens is https.";
+            return "Run the job where the CI's address for ID tokens is https, with no login in it.";
         case 'audience':
             return 'Ask for the audience the token is made for, or have the CI make it for the one asked.';
         default:
@@ -150,7 +158,7 @@ function says(
         case 'bad_token':
             return `${Credential.REFUSED}, so no ID token is asked of ${named}`;
         case 'address':
-            return `${named} names an address for ID tokens that is not https, nor plain http to this machine`;
+            return `${named} names an address for ID tokens that is refused${because(cause)}`;
         case 'refused': {
             let refused = `${named} refused the request for an ID token`;
             if (status !== undefined) {
@@ -170,8 +178,11 @@ function says(
         case 'audience':
             return `the ID token from ${named} is not meant for the audience asked`;
         case 'unreachable':
-            return cause === undefined
-                ? 'the request for an ID token went unanswered'
-                : `the request for an ID token went unanswered: ${cause.message}`;
+            return `the request for an ID token went unanswered${because(cause)}`;
     }
+}
+
+/** What `cause` says, as the end of a sentence it is the reason of: nothing where there is none. */
+function because(cause: Error | undefined): string {
+    return cause === undefined ? '' : `: ${cause.message}`;
 }

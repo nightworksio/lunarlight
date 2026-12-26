@@ -28,7 +28,8 @@ const token = found instanceof Asking ? await run(found, send) : found; // send:
   of a stored key.
 - No token, no request token and no URL asked is shown where a request
   is printed, and no `IdTokenError` quotes one; each has a `kind`, the
-  same word in every language, and explains itself as a problem.
+  same word in every language, and explains itself as a problem. One that
+  refuses the URL to ask says what is wrong with it, as its `fault`.
 
 What a job's variables say of its run, what it writes to its log and
 summary, workflow files and GitHub Actions' cache and artifacts are the
