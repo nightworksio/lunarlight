@@ -66,30 +66,49 @@ impl State {
         )
     }
 
-    /// The tree of one directory: GitHub's whole, Forgejo's page by page.
+    /// The tree of one directory, or of all below it where the query
+    /// says `recursive`, each path from the directory listed: GitHub's in
+    /// one answer, cut short where it is told to, and Forgejo's page by
+    /// page.
     fn hub_tree(
         &self,
         forge: Forge,
         tree: &str,
         query: &BTreeMap<String, String>,
     ) -> Option<Response> {
-        if query.contains_key("recursive") {
-            return None;
-        }
+        let deep = query.contains_key("recursive");
         let (reference, directory) = tree.split_once(':').unwrap_or((tree, ""));
-        let listed = self.listed(reference, directory).unwrap_or_default();
+        let listed = if deep {
+            self.below(reference, directory)
+        } else {
+            self.listed(reference, directory)
+        };
+        let listed = listed.unwrap_or_default();
         if listed.is_empty() && (!directory.is_empty() || self.resolved(reference).is_none()) {
-            return Some(said(404, "Not Found"));
+            // What each forge answers a tree that is not there with:
+            // Forgejo `400` whatever is missing, and GitHub `422` for a
+            // file and for a whole tree of no commit, else `404`.
+            let file = |files: &BTreeMap<String, Blob>| files.contains_key(directory);
+            let odd = match (forge, directory) {
+                (Forge::Forgejo, _) => 400,
+                (_, "") if deep => 422,
+                _ if self.files_at(reference).is_some_and(file) => 422,
+                _ => 404,
+            };
+            return Some(said(odd, "it finds no tree"));
         }
+        let from = format!("{directory}/");
         let entries: Vec<Value> = listed
             .into_iter()
             .map(|(at, mut entry)| {
-                entry["path"] = json!(at.rsplit('/').next());
+                entry["path"] = json!(at.strip_prefix(&from).unwrap_or(&at));
                 entry
             })
             .collect();
-        let (entries, truncated) = match forge {
-            Forge::GitHub => (entries, false),
+        let cut = self.cut.filter(|most| deep && entries.len() > *most);
+        let (entries, truncated) = match (forge, cut) {
+            (Forge::GitHub, Some(most)) => (entries.into_iter().take(most).collect(), true),
+            (Forge::GitHub, None) => (entries, false),
             _ => Self::page(entries, query),
         };
         let tree = json!({ "sha": "t", "tree": entries, "truncated": truncated });
