@@ -10,7 +10,7 @@
 //!
 //! let headers = SecurityHeaders::strict()
 //!     .hsts(Duration::from_secs(63_072_000))
-//!     .referrer(Referrer::SameOrigin)
+//!     .referrer(Referrer::StrictOrigin)
 //!     .without(SecurityPart::Csp);
 //! assert_eq!(
 //!     headers.write(None, true),
@@ -18,7 +18,7 @@
 //!         ("content-security-policy", "frame-ancestors 'none'".to_owned()),
 //!         ("strict-transport-security", "max-age=63072000".to_owned()),
 //!         ("x-content-type-options", "nosniff".to_owned()),
-//!         ("referrer-policy", "same-origin".to_owned()),
+//!         ("referrer-policy", "strict-origin".to_owned()),
 //!         ("x-frame-options", "DENY".to_owned()),
 //!     ]
 //! );
@@ -73,7 +73,15 @@ impl SecurityPart {
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
 #[non_exhaustive]
 pub enum Referrer {
-    /// Nothing.
+    /// Nothing, not to its own origin either.
+    ///
+    /// A form of such a page that posts, to its own origin too, is sent
+    /// with `Origin: null`, as Fetch ("append a request `Origin` header",
+    /// <https://fetch.spec.whatwg.org/#append-a-request-origin-header>) has
+    /// each request that is neither a `GET`, a `HEAD` nor one of CORS. A
+    /// service that holds an `Origin` to its own refuses it, as
+    /// [`Listening`](crate::Listening) does. [`SameOrigin`](Self::SameOrigin)
+    /// tells another site as little and leaves the `Origin` whole.
     NoReferrer,
     /// The whole address to its own origin, and nothing to another.
     SameOrigin,
@@ -132,8 +140,9 @@ pub struct SecurityHeaders {
 
 impl SecurityHeaders {
     /// Every part, as strict as a page that is all its own can be held:
-    /// [`Csp::strict`], a year of TLS alone for this host, `nosniff`, no
-    /// referrer, and no framing.
+    /// [`Csp::strict`], a year of TLS alone for this host, `nosniff`,
+    /// [`Referrer::SameOrigin`], which tells another site nothing and leaves
+    /// a page's own forms their `Origin`, and no framing.
     #[must_use]
     pub fn strict() -> Self {
         Self {
@@ -143,7 +152,7 @@ impl SecurityHeaders {
                 subdomains: false,
             }),
             nosniff: true,
-            referrer: Some(Referrer::NoReferrer),
+            referrer: Some(Referrer::SameOrigin),
             framing: Some(Framing::Nobody),
         }
     }

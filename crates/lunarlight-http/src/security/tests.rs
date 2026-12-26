@@ -22,7 +22,7 @@ fn the_strict_set_is_the_default_and_says_hsts_over_tls_alone() {
         ("content-security-policy", policy.to_owned()),
         ("strict-transport-security", "max-age=31536000".to_owned()),
         ("x-content-type-options", "nosniff".to_owned()),
-        ("referrer-policy", "no-referrer".to_owned()),
+        ("referrer-policy", "same-origin".to_owned()),
         ("x-frame-options", "DENY".to_owned()),
     ];
     assert_eq!(strict.write(Some(&nonce), true), expected);
