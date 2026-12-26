@@ -1,0 +1,12 @@
+{
+  "component": "token",
+  "case": "totp/uri/issuer-too-long",
+  "input": {
+    "secret": "GEZDGNBVGY3TQOJQGEZDGNBVGY3TQOJQ",
+    "issuer": "ééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééa",
+    "account": "ada"
+  },
+  "expect": {
+    "error": "bad_label"
+  }
+}

@@ -1,0 +1,13 @@
+{
+  "component": "token",
+  "case": "totp/uri/bad-digits",
+  "input": {
+    "secret": "GEZDGNBVGY3TQOJQGEZDGNBVGY3TQOJQ",
+    "digits": 9,
+    "issuer": "",
+    "account": "ada"
+  },
+  "expect": {
+    "error": "bad_digits"
+  }
+}

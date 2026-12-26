@@ -1,0 +1,12 @@
+{
+  "component": "token",
+  "case": "totp/uri/not-ascii",
+  "input": {
+    "secret": "GEZDGNBVGY3TQOJQGEZDGNBVGY3TQOJQ",
+    "issuer": "Café",
+    "account": "愛@example.test"
+  },
+  "expect": {
+    "ok": "otpauth://totp/Caf%C3%A9:%E6%84%9B%40example.test?secret=GEZDGNBVGY3TQOJQGEZDGNBVGY3TQOJQ&issuer=Caf%C3%A9&algorithm=SHA1&digits=6&period=30"
+  }
+}

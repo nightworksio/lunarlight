@@ -159,6 +159,15 @@ value is `bad_step`: one below zero, in part, past the last, written as
 text or as `null`. It is refused, never read as no step taken, so a code
 taken once is not taken again by a step written another way.
 
+An authenticator app reads the secret from an `otpauth://` address, which
+no standard defines and every app reads alike: `otpauth://totp/`, the
+issuer, a `:` and the account, then the query `secret` in base32,
+`issuer`, `algorithm=SHA1`, `digits` and `period=30`, in that order.
+
+Each byte of a name but the unreserved ones of RFC 3986 (section 2.3) is
+escaped in capitals, a space as `%20`. A name is 1 to 128 bytes of UTF-8
+with no `:` in it, or it is `bad_label`.
+
 ## The cases
 
 Times are RFC 3339 in UTC, and an answer writes each to the second, as
@@ -226,3 +235,7 @@ private half where it signs and its public half where it reads.
 - `totp/base32/…`: `input` is `{ "secret" }`, as a person may type it.
   `expect` is `{ "ok": "<the secret as it is written>" }`, or
   `bad_secret`.
+- `totp/uri/…`: `input` is `{ "secret", "digits", "issuer", "account" }`,
+  the digits where they are not 6. `expect` is `{ "ok": "<the address>"
+  }`, or `bad_secret`, `bad_digits` and `bad_label`, in that order. Each
+  address was written by Python's `urllib.parse.quote`.

@@ -1,0 +1,12 @@
+{
+  "component": "token",
+  "case": "totp/uri/account-with-a-colon",
+  "input": {
+    "secret": "GEZDGNBVGY3TQOJQGEZDGNBVGY3TQOJQ",
+    "issuer": "Notes",
+    "account": "a:da"
+  },
+  "expect": {
+    "error": "bad_label"
+  }
+}

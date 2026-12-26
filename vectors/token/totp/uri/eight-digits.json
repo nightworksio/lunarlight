@@ -1,0 +1,13 @@
+{
+  "component": "token",
+  "case": "totp/uri/eight-digits",
+  "input": {
+    "secret": "GEZDGNBVGY3TQOJQGEZDGNBVGY3TQOJQ",
+    "digits": 8,
+    "issuer": "Notes",
+    "account": "ada"
+  },
+  "expect": {
+    "ok": "otpauth://totp/Notes:ada?secret=GEZDGNBVGY3TQOJQGEZDGNBVGY3TQOJQ&issuer=Notes&algorithm=SHA1&digits=8&period=30"
+  }
+}

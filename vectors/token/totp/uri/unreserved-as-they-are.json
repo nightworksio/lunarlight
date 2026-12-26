@@ -1,0 +1,12 @@
+{
+  "component": "token",
+  "case": "totp/uri/unreserved-as-they-are",
+  "input": {
+    "secret": "GEZDGNBVGY3TQOJQGEZDGNBVGY3TQOJQ",
+    "issuer": "a-b._~",
+    "account": "A-Z0.9_~"
+  },
+  "expect": {
+    "ok": "otpauth://totp/a-b._~:A-Z0.9_~?secret=GEZDGNBVGY3TQOJQGEZDGNBVGY3TQOJQ&issuer=a-b._~&algorithm=SHA1&digits=6&period=30"
+  }
+}

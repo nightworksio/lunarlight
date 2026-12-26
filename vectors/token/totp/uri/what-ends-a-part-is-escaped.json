@@ -1,0 +1,12 @@
+{
+  "component": "token",
+  "case": "totp/uri/what-ends-a-part-is-escaped",
+  "input": {
+    "secret": "GEZDGNBVGY3TQOJQGEZDGNBVGY3TQOJQ",
+    "issuer": "a/b?c#d",
+    "account": "e&f=g+h%i"
+  },
+  "expect": {
+    "ok": "otpauth://totp/a%2Fb%3Fc%23d:e%26f%3Dg%2Bh%25i?secret=GEZDGNBVGY3TQOJQGEZDGNBVGY3TQOJQ&issuer=a%2Fb%3Fc%23d&algorithm=SHA1&digits=6&period=30"
+  }
+}

@@ -1,0 +1,12 @@
+{
+  "component": "token",
+  "case": "totp/uri/spaces-are-percent-twenty",
+  "input": {
+    "secret": "GEZDGNBVGY3TQOJQGEZDGNBVGY3TQOJQ",
+    "issuer": "Big Co",
+    "account": "Ada L"
+  },
+  "expect": {
+    "ok": "otpauth://totp/Big%20Co:Ada%20L?secret=GEZDGNBVGY3TQOJQGEZDGNBVGY3TQOJQ&issuer=Big%20Co&algorithm=SHA1&digits=6&period=30"
+  }
+}

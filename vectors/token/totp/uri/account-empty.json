@@ -1,0 +1,12 @@
+{
+  "component": "token",
+  "case": "totp/uri/account-empty",
+  "input": {
+    "secret": "GEZDGNBVGY3TQOJQGEZDGNBVGY3TQOJQ",
+    "issuer": "Notes",
+    "account": ""
+  },
+  "expect": {
+    "error": "bad_label"
+  }
+}

@@ -1,0 +1,12 @@
+{
+  "component": "token",
+  "case": "totp/uri/issuer-with-a-colon",
+  "input": {
+    "secret": "GEZDGNBVGY3TQOJQGEZDGNBVGY3TQOJQ",
+    "issuer": "No:tes",
+    "account": "ada"
+  },
+  "expect": {
+    "error": "bad_label"
+  }
+}

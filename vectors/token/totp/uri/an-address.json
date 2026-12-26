@@ -1,0 +1,12 @@
+{
+  "component": "token",
+  "case": "totp/uri/an-address",
+  "input": {
+    "secret": "GEZDGNBVGY3TQOJQGEZDGNBVGY3TQOJQ",
+    "issuer": "Notes",
+    "account": "ada@example.test"
+  },
+  "expect": {
+    "ok": "otpauth://totp/Notes:ada%40example.test?secret=GEZDGNBVGY3TQOJQGEZDGNBVGY3TQOJQ&issuer=Notes&algorithm=SHA1&digits=6&period=30"
+  }
+}
