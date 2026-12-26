@@ -2,15 +2,16 @@
 
 [`lunarlight-signin`](../../crates/lunarlight-signin/README.md) says who a
 request is from: sessions in a cookie, a CSRF check, bearer tokens,
-sign-in by a password or by a link sent to an address, OAuth and OpenID
-Connect sign-in, and passkeys. It works without Moth.
+access keys, sign-in by a password or by a link sent to an address, OAuth
+and OpenID Connect sign-in, passkeys, and a second factor. It works without
+Moth.
 
 [`lunarlight-moth-auth`](../../crates/lunarlight-moth-auth/README.md)
 joins it to an application: `AppAuth`, the arguments a handler takes and
 `AuthRefusal`.
 
 The parts below are `lunarlight-signin`'s. Name both crates, and leave out
-its `password`, `oauth` or `passkey` feature by turning its defaults off.
+its `password`, `oauth`, `passkey` or `access-key` feature by turning its defaults off.
 
 | Part | What it is | Built on |
 |---|---|---|
@@ -19,6 +20,8 @@ its `password`, `oauth` or `passkey` feature by turning its defaults off.
 | `Bearers` | bearer tokens made for a purpose under your keys, each held to its subject's sessions | `token`, `store` |
 | `Passwords` | sign-in by an address and a password, a reset and a verification by a link | `crypto`'s password hashes, `token`, `store`'s limits |
 | `MagicLinks` | sign-in by a link sent to an address, with no password | `token`, `store`'s limits |
+| `SecondFactor` | a sign-in confirmed by an authenticator app's code or a recovery code | `token`'s TOTP, `crypto`'s sealing, `store`'s limits |
+| `AccessKeys` | keys people make, with scopes and an expiry, listed and revoked | `store`, `oauth`'s challenge |
 | `Policy`, `Allowed` | who may do what to which thing, asked in a handler | |
 | `Provider` | sign-in by OAuth and OpenID Connect, and a device's sign-in (RFC 8628) | `oauth`, `webhook`'s ID tokens |
 | `Passkeys` | registration and sign-in by passkey | `webauthn` |
@@ -33,6 +36,7 @@ extractors:
 |---|---|
 | `Bearer` | the token's subject and claims; refused `401` with a challenge where there is none |
 | `AccessToken<S>` | what an access token of your sign-in server says, with the scopes `S` names |
+| `AccessKey<S>` | the key a person made, with the scopes `S` names; `401` where there is none, `403` where it lacks one |
 | `Session` | the signed-in session; refused where there is none |
 | `MaybeSession` | a session where there is one, for a page anyone may see |
 | `SameOrigin` | a request that changes something and passed the CSRF check |
@@ -605,6 +609,191 @@ it in your context, and hand it to `finish_kept`. It fetches the keys, keeps
 them, and asks again for a key it does not hold, no oftener than every thirty
 seconds. `finish` takes a `JwkSet` you fetched yourself.
 
+## A second factor
+
+`SecondFactor` asks for a code of an authenticator app (TOTP, RFC 6238),
+or for a recovery code, between the first factor and the session. It is
+made with the name an app lists it by and a key of 32 bytes or more its
+secrets are sealed under.
+
+`Passwords::prove` and `MagicLinks::prove` say whose a first factor is
+and begin no session. Hand the subject to `begin`: an account with no
+second factor is signed in, and one that has it is in a half sign-in.
+
+<!-- from: crates/lunarlight-moth-auth/src/app/tests/second_factor.rs -->
+
+```rust
+/// The password held: a session, or a half sign-in where the account has a
+/// second factor.
+async fn password(desk: Arc<Desk>, headers: HeaderMap) -> Result<Response, AuthRefusal> {
+    let (factor, sessions) = (&desk.factor, &desk.sessions);
+    let step = factor.begin(&desk.ports(), sessions, &headers, ADA).await?;
+    let mut response = Response::new(Vec::new());
+    step.set(&mut response)?;
+    Ok(response)
+}
+```
+
+A half sign-in is no session. It opens no route that takes a `Session`,
+lasts five minutes, and is ended by whatever ends its account's sessions.
+`answer` takes a code, and `recover` a recovery code; the session is begun
+under an id of its own:
+
+<!-- from: crates/lunarlight-moth-auth/src/app/tests/second_factor.rs -->
+
+```rust
+/// The code of the person's app.
+async fn code(
+    desk: Arc<Desk>,
+    headers: HeaderMap,
+    Text(typed): Text,
+) -> Result<Response, AuthRefusal> {
+    let (factor, sessions) = (&desk.factor, &desk.sessions);
+    let typed = Secret::new(typed);
+    let held = factor
+        .answer(&desk.ports(), sessions, &headers, &typed)
+        .await?;
+    let mut response = Response::new(Vec::new());
+    held.set(&mut response)?;
+    Ok(response)
+}
+```
+
+A code is taken once, and so is each recovery code. An account is let five
+tries at once and one more every five minutes, from wherever they come. A
+hundred wrong codes in a row turn the app off until a recovery code holds.
+
+### An app enrolled
+
+`enrol` answers the secret, once: `secret()` to type, and `uri()` to draw
+as a QR code. Draw it yourself or in the browser, since a service that
+draws it for you holds the secret.
+
+<!-- from: crates/lunarlight-moth-auth/src/app/tests/second_factor.rs -->
+
+```rust
+/// The secret an app reads, shown once.
+async fn enrol(desk: Arc<Desk>, session: Session) -> Result<String, AuthRefusal> {
+    let enrolling = desk
+        .factor
+        .enrol(&desk.ports(), &session, "ada@example.test")
+        .await?;
+    Ok(enrolling.secret().expose().clone())
+}
+```
+
+The account has a second factor once a first code of the app holds.
+`confirm` then answers ten recovery codes, once, and begins the session
+again under a new id:
+
+<!-- from: crates/lunarlight-moth-auth/src/app/tests/second_factor.rs -->
+
+```rust
+/// The first code of the app, and the recovery codes, shown once.
+async fn confirm(
+    desk: Arc<Desk>,
+    session: Session,
+    Text(typed): Text,
+) -> Result<Response, AuthRefusal> {
+    let (factor, sessions) = (&desk.factor, &desk.sessions);
+    let typed = Secret::new(typed);
+    let enrolled = factor
+        .confirm(&desk.ports(), sessions, &session, &typed)
+        .await?;
+    let codes = enrolled.codes().codes().iter();
+    let page: Vec<&str> = codes.map(|code| code.expose().as_str()).collect();
+    let mut response = Response::new(page.join("\n").into_bytes());
+    enrolled.started().set(&mut response)?;
+    Ok(response)
+}
+```
+
+Enrolling, `turn_off` and `renew`, which makes new recovery codes, ask for
+a sign-in within ten minutes, or are refused `not_fresh`. Then:
+
+- Offer to end the person's other sessions, with `Sessions::end_others`,
+  which ends their bearer tokens and access keys too.
+- Tell the person of the change at an address you know them by, and of a
+  recovery code that was used.
+
+Each of these routes changes something, so take `SameOrigin` before the
+rest, as any form's route does.
+
+To replace the key secrets are sealed under, make `SecondFactor` with the
+new one and name the old with `sealed_before`.
+
+### Beside a passkey
+
+A passkey whose authenticator checked the person, by a fingerprint or a
+PIN, is two factors in one. It answers your origin alone, so it is not
+phished, as a code typed into the wrong page is. Begin its session at once
+where `user_verified` holds, and go on to `begin` where it does not. Offer
+a passkey first, and a code to whoever has none.
+
+## Access keys people make
+
+`AccessKeys` keeps keys a person makes for a script: each with a name,
+scopes, an expiry and a last use, shown once, listed and revoked. A
+`Maker` says whose the key is and which scopes they have, and no key is
+made with another:
+
+<!-- from: crates/lunarlight-moth-auth/src/access_key/tests.rs -->
+
+```rust
+let maker = Maker::new("account-7", [scope]);
+let asked = NewKey::new("a script", Duration::from_hours(1)).scope(scope);
+let keys = access_keys();
+let made = keys.make(&*ports.kv, &ports.random, &ports.clock, &maker, &asked);
+```
+
+`secret()` is the key, for its maker to see once; what is kept is its
+SHA-256. `list` answers a person's keys, and `revoke` ends one by its id.
+
+A key begins with your own mark, as `acme_` does, and ends with a check of
+itself. Hand `pattern()` to your secret scanner and to what cleans your
+logs. A key that was mistyped is refused without asking the store.
+
+Admit them with `access_keys`, beside `bearers` where you take both:
+
+<!-- from: crates/lunarlight-moth-auth/src/access_key/tests.rs -->
+
+```rust
+App::new(())
+    .access_keys(access_keys(), Arc::clone(&ports.kv), ports.clock.clone())
+    .get("/me", |key: AccessKey| async move {
+        format!("{} by {}", key.subject(), key.name())
+    })
+    .unwrap()
+```
+
+A key ends with its holder's sessions, so a password reset ends one that
+somebody else made. `outliving_resets` leaves it be; show the person their
+keys as they reset the password then.
+
+### A scope a route asks for
+
+A route names the scopes it needs in a type, and takes the key by it:
+
+<!-- from: crates/lunarlight-moth-auth/src/access_key/tests.rs -->
+
+```rust
+/// What writing a note needs.
+struct Writes;
+
+impl Scopes for Writes {
+    const SCOPES: &[&str] = &["notes:write"];
+}
+
+/// The notes a script writes, for whoever made its key.
+async fn write(key: AccessKey<Writes>) -> String {
+    format!("written for {}", key.subject())
+}
+```
+
+No key, or a bad one, is `401`. A key without the scope is `403`
+`insufficient_scope`, and the challenge names the scope (RFC 6750). An
+application that names what is no scope does not start.
+
 ## Policies
 
 A session says who a request is from. Whether that one may edit this
@@ -716,6 +905,12 @@ with `Allowed::of`.
   new tokens refused for that long after a reset. One that is ahead has
   a token minted that long before a reset taken. A token minted in the
   second of the reset is refused: mint one a second later.
+- **A half sign-in opens nothing.** It has a cookie of its own, ends in
+  minutes, and is never the session that follows it.
+- **A second factor's secret is sealed** for its account, so a copy of the
+  store shows none and none opens for another account.
+- **An access key is kept as its hash,** and gives nobody a scope its maker
+  did not have.
 - **What a flow needs is kept server-side.** A provider's state, PKCE
   verifier and nonce, and a passkey's challenge, are kept in the store
   under a random token, and answered once: a replayed answer finds
