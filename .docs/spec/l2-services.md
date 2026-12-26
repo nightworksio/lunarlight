@@ -238,6 +238,23 @@ own, [the L2 engine that speaks to a forge](l2-forge.md).
   repository of the registry, or uploaded where the registry begins an
   upload instead, as `Pushed` says; an artifact's manifest pushed under a
   tag.
+- A listing ends only where the registry says it does. The distribution
+  specification lets a page hold fewer entries than were asked for only
+  where there are no more or where it carries a `Link`. So under
+  `PageBy::Last` a short page whose `Link` cannot be read is not the
+  last: the page after its last entry is asked for, which needs nothing
+  of the `Link`, and a listing that has ended answers it with no entry.
+- A page with no entry is followed where its `Link` leads, unless to
+  itself, through at most 100 such pages. Under `PageBy::Last` it leaves
+  nothing to ask after, so it ends the listing, and `Listing::more` says
+  whether its `Link` may name a next page.
+- A catalog passes over a name that is not written as a repository's,
+  since one registry holds the repositories of many.
+  `Listing::passed_over` counts every one and keeps the first
+  `MOST_PASSED_OVER` (100) names, each cut to `MOST_NAME` (255) bytes.
+  Such a name is listed once at most, counts to `Limits::repositories`,
+  and is what the page after it is asked for by. A tag that is not one is
+  refused.
 - What refers to a manifest (`Session::referrers`), as `Descriptor`s:
   the referrers API's index, paged by its `Link` alone; where the
   registry answers that API with `404`, the index the referrers tag
