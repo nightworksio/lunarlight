@@ -12,32 +12,154 @@
 //!   kept, its segments joined by `/`, and its segments, from the directory
 //!   down; or `{ "ok": null }` for the directory itself.
 //!
-//! An error is its kind: `absolute`, `backslash` or `parent` where the path
-//! leaves its directory, `empty`, `nul` or `unportable`.
+//! - `walk/…`: `input` is `{ "adapter", "root", "directory", "deep",
+//!   "depth", "most", "page", "after", "pin", "entries" }`: one page of
+//!   the listing of `directory`, `.` for the root, by the kind of
+//!   implementation `adapter` names, `std`, `objects`, `forge` or
+//!   `memory`, whose root is told by the text `root`, empty where it is
+//!   left out. `pin` is what the page pins the listing to, where it does;
+//!   a page that pins nothing keeps the pin of its cursor. `deep` says
+//!   whether it goes below the directories it meets; `depth`, `most` and
+//!   `page` are its bounds, each as `Walk` has it where it is left out;
+//!   `after` is the cursor it goes on after, empty or left out at the
+//!   start; and `entries` is every file and directory below the
+//!   directory, each `{ "path", "kind" }` with its path from the root and
+//!   a kind of `file`, `directory` or `other`, in any order.
+//!   `expect` is `{ "ok": { "found", "next", "pin" } }`: the files of the
+//!   page, each `{ "path", "kind" }`, in the order of the bytes of their
+//!   paths, the cursor of the next page, or `null` where the page is the
+//!   last, and what the listing is pinned to, or `null`.
+//!
+//!   A cursor is `w1`, the adapter, `d` or `s` for a deep listing or not,
+//!   the count of files the pages before named, the path of the last and
+//!   the pin, each of the two as the hexadecimal digits of its bytes, and
+//!   a sum, parted by `.`. The sum is FNV-1a in 64 bits, sixteen digits,
+//!   of the cursor before its last `.`, a NUL, the root, a NUL, and the
+//!   directory, which is empty for the root.
+//!
+//! An error is its kind. Of a path: `absolute`, `backslash` or `parent`
+//! where it leaves its directory, `empty`, `nul` or `unportable`. Of a
+//! walk: `bad_cursor`, `too_deep` or `too_large`.
 
 #[cfg(test)]
 mod runner {
-    use lunarlight_files::{Below, Names, Reading, Separators};
+    use lunarlight_files::{
+        Below, Cursor, Entry, EntryKind, Listing, Names, Place, Reading, Separators, Walk,
+    };
     use lunarlight_testkit::vectors::Vector;
     use serde::Deserialize;
     use serde_json::{Value as Json, json};
 
-    /// What a vector reads.
+    /// What a vector reads: a path, or a page of a walk.
+    #[derive(Deserialize)]
+    #[serde(untagged)]
+    enum Input {
+        Below(Read),
+        Walk(Walked),
+    }
+
+    /// A path to read.
     #[derive(Deserialize)]
     #[serde(deny_unknown_fields)]
-    struct Input {
+    struct Read {
         path: String,
         names: Option<String>,
         separators: Option<String>,
         root: Option<bool>,
     }
 
+    /// A page of a walk to fill.
+    #[derive(Deserialize)]
+    #[serde(deny_unknown_fields)]
+    struct Walked {
+        adapter: String,
+        root: Option<String>,
+        directory: String,
+        deep: bool,
+        depth: Option<usize>,
+        most: Option<usize>,
+        page: Option<usize>,
+        after: Option<String>,
+        pin: Option<String>,
+        entries: Vec<Named>,
+    }
+
+    /// A file or a directory by its path from the root.
+    #[derive(Deserialize)]
+    #[serde(deny_unknown_fields)]
+    struct Named {
+        path: String,
+        kind: String,
+    }
+
+    /// The kind `name` names, as `EntryKind::name` writes each.
+    fn kind(case: &str, name: &str) -> EntryKind {
+        let kinds = [EntryKind::File, EntryKind::Directory, EntryKind::Other];
+        let named = kinds.into_iter().find(|kind| kind.name() == name);
+        assert!(named.is_some(), "{case} names no kind of entry: {name}");
+        named.unwrap_or(EntryKind::Other)
+    }
+
+    /// The answer to a vector of `case` that fills a page of a walk.
+    fn walked(case: &str, input: &Walked) -> Json {
+        let adapter = ["std", "objects", "forge", "memory"]
+            .into_iter()
+            .find(|adapter| *adapter == input.adapter);
+        assert!(adapter.is_some(), "{case} names no kind of implementation");
+        let directory = Below::or_root(&input.directory, Names::Any).unwrap();
+        let mut walk = if input.deep {
+            Walk::deep()
+        } else {
+            Walk::shallow()
+        };
+        if let Some(depth) = input.depth {
+            walk = walk.within_depth(depth);
+        }
+        if let Some(most) = input.most {
+            walk = walk.at_most(most);
+        }
+        if let Some(page) = input.page {
+            walk = walk.by(page);
+        }
+        let after = Cursor::new(input.after.clone().unwrap_or_default());
+        let entries = input
+            .entries
+            .iter()
+            .map(|named| Entry::new(named.path.as_str(), kind(case, &named.kind)))
+            .collect();
+        let place = Place::from(directory.as_ref());
+        let root = input.root.as_deref().unwrap_or_default();
+        let listing = Listing::resumed(adapter.unwrap_or_default(), root, place, walk, &after).map(
+            |listing| match &input.pin {
+                Some(pin) => listing.pinned(pin),
+                None => listing,
+            },
+        );
+        let page = listing.and_then(|listing| {
+            let pin = listing.pin().map(str::to_owned);
+            Ok((listing.cut(entries)?, pin))
+        });
+        match page {
+            Ok((page, pin)) => {
+                let found: Vec<Json> = page
+                    .found()
+                    .iter()
+                    .map(|found| json!({ "path": found.path().as_str(), "kind": found.kind().name() }))
+                    .collect();
+                let next = page.next().map(Cursor::as_str);
+                json!({ "ok": { "found": found, "next": next, "pin": pin } })
+            }
+            Err(error) => json!({ "error": error.kind() }),
+        }
+    }
+
     /// The answer to a vector of `case`, as a vector holds it.
     fn answer(case: &str, input: &Input) -> Json {
-        assert!(
-            case.starts_with("below/"),
-            "{case} is no kind of case this runner knows"
-        );
+        let input = match input {
+            Input::Walk(input) if case.starts_with("walk/") => return walked(case, input),
+            Input::Below(input) if case.starts_with("below/") => input,
+            _ => panic!("{case} is no kind of case this runner knows"),
+        };
         let names = match input.names.as_deref() {
             None | Some("any") => Names::Any,
             Some("everywhere") => Names::Everywhere,

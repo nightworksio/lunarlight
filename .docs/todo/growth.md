@@ -1,7 +1,8 @@
 # TODO: what the kit and the framework grow
 
-Work packages P9.130 to P9.156, P9.163, P9.164 and P9.173: what a self-hosted
-application, its clients and its plugins need of the kit. [TODO.md](../../TODO.md) holds
+Work packages P9.130 to P9.156, P9.163 to P9.169, P9.173 and P9.180:
+what a self-hosted application, its clients and its plugins need of the
+kit. [TODO.md](../../TODO.md) holds
 the order, the rules and every other package. Each box lands whole, with
 its vectors, its twins and its docs, as a pull request of its own or a
 stack of them.
@@ -182,3 +183,13 @@ stack of them.
       name, and its primary address only where GitHub, GitLab or Forgejo
       marks it verified. The Rust crate, its vectors and the TypeScript
       twin in `forge-admin` carry it.
+- [ ] **P9.180 `files`: the files below a directory, walked.** (agent:
+      `lunarlight-extractor`, L) `Files::walk` names every file below a
+      directory by pages, in the order of the bytes of the paths, within
+      bounds on depth and on files, after a cursor bound to the root and
+      the directory it was made for. A branch's walk is pinned to one
+      commit, and its handle keeps the last tree it listed.
+      `files-std`, `files-s3`, `files-r2`, `files-forge` and `moth-tokio`
+      walk, `files_conformance` holds them to it, and
+      `vectors/files/walk/` and `aws`'s listing vectors hold the cursor
+      and S3's answers.

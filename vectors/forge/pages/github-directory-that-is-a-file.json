@@ -1,0 +1,28 @@
+{
+  "component": "forge",
+  "case": "pages/github-directory-that-is-a-file",
+  "input": {
+    "forge": "github",
+    "call": {
+      "directory": {
+        "reference": "main",
+        "path": "README.md"
+      }
+    },
+    "answers": [
+      {
+        "status": 422,
+        "body": "{\"message\": \"Invalid object requested. SHA must identify a commit or a tree.\"}"
+      }
+    ]
+  },
+  "expect": {
+    "ok": {
+      "found": null,
+      "whole": null,
+      "asked": [
+        "https://api.github.com/repos/acme/app/git/trees/main:README.md"
+      ]
+    }
+  }
+}

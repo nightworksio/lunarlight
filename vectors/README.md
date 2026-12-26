@@ -211,7 +211,7 @@ validator, and is written from the row.
 | `encoding` | the head of `crates/lunarlight-encoding/tests/vectors.rs` | the directories: `base64/encode/`, `base64/decode/`, `base64/decode-into/`, `base64/lenient/`, `hex/encode/`, `hex/decode/`, `percent/encode/`, `percent/form/` or `percent/decode/` |
 | `facts` | the head of `crates/lunarlight-facts/tests/vectors.rs` | `input.language`: `blade`, `javascript`, `php`, `rust`, `tsx`, `typescript` or `vue` |
 | `feed` | the head of `crates/lunarlight-feed/tests/vectors.rs` | the key of `input`: `text` or `answers` |
-| `files` | the head of `crates/lunarlight-files/tests/vectors.rs` | the directory: `below/` |
+| `files` | the head of `crates/lunarlight-files/tests/vectors.rs` | the directory: `below/` or `walk/` |
 | `forge` | the head of `crates/lunarlight-forge/tests/vectors.rs` | the directory: `repository/`, `request/`, `answer/`, `pages/`, `poll/`, `flow/`, `event/` or `host/`, or a GitHub App's `app/jwt/`, `app/request/` or `app/flow/` |
 | `gateway` | the head of `crates/lunarlight-gateway/tests/vectors.rs` | the directories: `discord/`, `slack/`, `driven/discord/` or `driven/slack/` |
 | `gitconfig` | the head of `crates/lunarlight-gitconfig/tests/vectors.rs` | the directory: `read/`, `get/`, `subsections/`, `include/`, `remote/`, `url/`, `identity/` or `git-dir/` |

@@ -1,0 +1,25 @@
+{
+  "component": "aws",
+  "case": "s3/request/list-a-prefix-escaped",
+  "input": {
+    "s3_request": {
+      "operation": "list",
+      "bucket": "notes",
+      "region": "eu-west-1",
+      "prefix": "a b/ü&=#?+%/",
+      "after": "a b/ü&=#?+%/~-._ *",
+      "deep": false
+    }
+  },
+  "expect": {
+    "ok": {
+      "method": "GET",
+      "url": "https://s3.eu-west-1.amazonaws.com/notes?delimiter=%2F&encoding-type=url&list-type=2&max-keys=1000&prefix=a%20b%2F%C3%BC%26%3D%23%3F%2B%25%2F&start-after=a%20b%2F%C3%BC%26%3D%23%3F%2B%25%2F~-._%20%2A",
+      "headers": [],
+      "body": "",
+      "sealed": false,
+      "most": 4194304,
+      "repeatable": false
+    }
+  }
+}

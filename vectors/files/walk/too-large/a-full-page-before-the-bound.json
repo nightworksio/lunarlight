@@ -1,0 +1,33 @@
+{
+  "component": "files",
+  "case": "walk/too-large/a-full-page-before-the-bound",
+  "input": {
+    "adapter": "std",
+    "directory": ".",
+    "deep": true,
+    "most": 1,
+    "page": 1,
+    "entries": [
+      {
+        "path": "a",
+        "kind": "file"
+      },
+      {
+        "path": "b",
+        "kind": "file"
+      }
+    ]
+  },
+  "expect": {
+    "ok": {
+      "found": [
+        {
+          "path": "a",
+          "kind": "file"
+        }
+      ],
+      "next": "w1.std.d.1.61..201d30e3ce12829e",
+      "pin": null
+    }
+  }
+}

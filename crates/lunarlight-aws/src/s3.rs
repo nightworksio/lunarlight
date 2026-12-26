@@ -1,6 +1,7 @@
 //! Amazon S3's objects: a key read whole within a bound, asked after,
-//! written whole, written only where it holds nothing, and taken away, as
-//! requests to sign and answers to read.
+//! written whole, written only where it holds nothing, and taken away,
+//! and the keys of a bucket named in order, as requests to sign and
+//! answers to read.
 //!
 //! A platform with no file system of its own keeps its files in a bucket,
 //! as a Lambda function keeps them in S3, and a service that speaks S3's
@@ -30,6 +31,10 @@ use lunarlight_secret::withheld::Quoted;
 
 use crate::canonical::encoded;
 use crate::endpoint::Endpoint;
+
+mod listing;
+
+pub use listing::{Listed, MOST_AFTER_BYTES, MOST_KEYS, MOST_LISTING_BYTES, listed};
 
 /// The first label of S3's host, and the name it signs with.
 pub const SERVICE: &str = "s3";
@@ -393,7 +398,8 @@ pub enum S3Kind {
     /// A bucket's name is not one S3 gives a bucket.
     Bucket,
     /// A key is empty, longer than S3 takes, or has a segment that is `.`
-    /// or `..`.
+    /// or `..`, or a listing begins with or goes on after more than a key
+    /// holds.
     Key,
     /// S3 answered with a status that is no success. A write or a removal
     /// answered with a status of 500 or more may still have been done: S3,
@@ -403,6 +409,8 @@ pub enum S3Kind {
     TooLarge,
     /// S3 answered that an object is there, and not when it was last put.
     Undated,
+    /// S3 answered a listing of keys that is not one, or not whole.
+    Listing,
 }
 
 impl S3Kind {
@@ -415,6 +423,7 @@ impl S3Kind {
             Self::Refused => "refused",
             Self::TooLarge => "too_large",
             Self::Undated => "undated",
+            Self::Listing => "bad_listing",
         }
     }
 }
@@ -502,7 +511,7 @@ impl fmt::Display for S3Error {
                 "the bucket's name is not one S3 gives a bucket: 3 to 63 lower-case letters, digits, `.` and `-`",
             ),
             S3Kind::Key => f.write_str(
-                "the key is empty, longer than 1024 bytes, or has a segment that is `.` or `..`",
+                "the key is empty, longer than 1024 bytes, or has a segment that is `.` or `..`, or a listing begins with or goes on after more than a key holds",
             ),
             S3Kind::Refused => {
                 f.write_str("S3 answered")?;
@@ -526,6 +535,9 @@ impl fmt::Display for S3Error {
             }
             S3Kind::Undated => {
                 f.write_str("S3 answered an object and not when it was last put")
+            }
+            S3Kind::Listing => {
+                f.write_str("S3 answered a listing of keys that is not one, or not whole")
             }
         }
     }

@@ -45,8 +45,13 @@ let written = files.write(&path, b"{}".to_vec(), Kept::OWNER);
 - Whether something stands at a path, and when it was last changed, is
   a `HEAD` of the object and of its marker, the time its
   `Last-Modified`.
-- A move and a listing are refused as unsupported, as `ObjectFiles`
-  says why.
+- A directory listed, or the files below one walked, is a `GET` of the
+  bucket's keys below its prefix, S3's `ListObjectsV2`, a thousand an
+  answer and asked on where the bucket holds more; where it names
+  none, a `HEAD` of the directory's name and of each directory on the
+  way. The cursor of a walk is bound to the URL of the bucket at its
+  endpoint, so a bucket of the same name elsewhere refuses it.
+- A move is refused as unsupported, as `ObjectFiles` says why.
 
 A `PUT` and a `DELETE` may be sent again where they went unanswered, as a
 client that retries does: each changes nothing the second time. The

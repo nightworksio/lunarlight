@@ -1,0 +1,24 @@
+{
+  "component": "aws",
+  "case": "s3/request/list-of-the-whole-bucket",
+  "input": {
+    "s3_request": {
+      "operation": "list",
+      "bucket": "notes",
+      "region": "eu-west-1",
+      "prefix": "",
+      "deep": true
+    }
+  },
+  "expect": {
+    "ok": {
+      "method": "GET",
+      "url": "https://s3.eu-west-1.amazonaws.com/notes?encoding-type=url&list-type=2&max-keys=1000&prefix=",
+      "headers": [],
+      "body": "",
+      "sealed": false,
+      "most": 4194304,
+      "repeatable": false
+    }
+  }
+}

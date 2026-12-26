@@ -1,0 +1,48 @@
+{
+  "component": "files",
+  "case": "walk/cursor/a-count-past-the-bound",
+  "input": {
+    "adapter": "std",
+    "directory": ".",
+    "deep": true,
+    "most": 5,
+    "after": "w1.std.d.9.612f62..a393d4d2f096dd36",
+    "entries": [
+      {
+        "path": "a0",
+        "kind": "file"
+      },
+      {
+        "path": "a",
+        "kind": "directory"
+      },
+      {
+        "path": "a/c",
+        "kind": "file"
+      },
+      {
+        "path": "a/b",
+        "kind": "other"
+      },
+      {
+        "path": "a.txt",
+        "kind": "file"
+      },
+      {
+        "path": "a/d",
+        "kind": "directory"
+      },
+      {
+        "path": "a/d/e",
+        "kind": "file"
+      },
+      {
+        "path": "empty",
+        "kind": "directory"
+      }
+    ]
+  },
+  "expect": {
+    "error": "too_large"
+  }
+}

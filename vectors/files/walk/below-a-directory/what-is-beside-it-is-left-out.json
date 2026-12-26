@@ -1,0 +1,52 @@
+{
+  "component": "files",
+  "case": "walk/below-a-directory/what-is-beside-it-is-left-out",
+  "input": {
+    "adapter": "std",
+    "directory": "docs",
+    "deep": true,
+    "depth": 1,
+    "entries": [
+      {
+        "path": "docs",
+        "kind": "file"
+      },
+      {
+        "path": "other",
+        "kind": "directory"
+      },
+      {
+        "path": "other/deep",
+        "kind": "directory"
+      },
+      {
+        "path": "other/deep/x",
+        "kind": "file"
+      },
+      {
+        "path": "doc",
+        "kind": "file"
+      },
+      {
+        "path": "docs/a.md",
+        "kind": "file"
+      },
+      {
+        "path": "docsa/b",
+        "kind": "file"
+      }
+    ]
+  },
+  "expect": {
+    "ok": {
+      "found": [
+        {
+          "path": "docs/a.md",
+          "kind": "file"
+        }
+      ],
+      "next": null,
+      "pin": null
+    }
+  }
+}

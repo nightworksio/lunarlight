@@ -3,7 +3,10 @@
 use std::collections::BTreeMap;
 use std::time::{Duration, SystemTime, UNIX_EPOCH};
 
-use lunarlight_files::{Below, Entry, EntryKind, Files, FilesError, FilesErrorKind, Kept, Place};
+use lunarlight_files::{
+    Below, Cursor, Entry, EntryKind, Files, FilesError, FilesErrorKind, Kept, Listing, Place, Walk,
+    Walked,
+};
 
 use crate::awaited::awaited;
 use crate::held::Held;
@@ -40,6 +43,9 @@ use crate::held::Held;
 ///   where a file stands, which is [`FilesErrorKind::Escaped`].
 /// - A listing names what a directory holds, in order, and is
 ///   [`FilesErrorKind::TooLarge`] past its bound.
+/// - A walk names the files below a directory, those of the directory
+///   alone or of every one below it, in the order of their paths, a page
+///   at a time, each page going on after the cursor of the one before.
 ///
 /// It tells time by what it was asked to change: the first file written or
 /// directory made was changed one second after 1970, the next two, so a
@@ -61,6 +67,13 @@ use crate::held::Held;
 /// credential.
 #[derive(Debug, Default)]
 pub struct FakeFiles(Held<Tree>);
+
+/// The kind of implementation a cursor of a walk here names.
+const ADAPTER: &str = "memory";
+
+/// What the cursor of a walk is bound to as the root: every tree in
+/// memory is the one a test made, and is called nothing.
+const ROOT: &str = "";
 
 /// What it holds, each path as its segments.
 #[derive(Default)]
@@ -305,19 +318,50 @@ impl Tree {
         Ok(true)
     }
 
+    /// Whether a directory stands at `place`, as the root does.
+    ///
+    /// # Errors
+    ///
+    /// [`FilesErrorKind::Escaped`] where a file stands there or on the way.
+    fn holds_directory(&self, place: Place<'_>) -> Result<bool, FilesError> {
+        let Place::Below(path) = place else {
+            return Ok(true);
+        };
+        self.way(path)?;
+        if self.files.contains_key(path.segments()) {
+            return Err(FilesError::new(
+                FilesErrorKind::Escaped,
+                path,
+                "it is a file, not a directory",
+            ));
+        }
+        Ok(self.is_directory(path))
+    }
+
+    fn walk(
+        &self,
+        place: Place<'_>,
+        walk: Walk,
+        after: &Cursor,
+    ) -> Result<Option<Walked>, FilesError> {
+        let listing = Listing::resumed(ADAPTER, ROOT, place, walk, after)?;
+        if !self.holds_directory(place)? {
+            return Ok(None);
+        }
+        // The whole tree: the listing passes over what is not below `place`.
+        let named = |key: &Vec<String>, kind| Entry::new(key.join("/"), kind);
+        let files = self.files.keys();
+        let directories = self.directories.keys();
+        let entries = files
+            .map(|key| named(key, EntryKind::File))
+            .chain(directories.map(|key| named(key, EntryKind::Directory)))
+            .collect();
+        listing.cut(entries).map(Some)
+    }
+
     fn list(&self, place: Place<'_>, most: usize) -> Result<Option<Vec<Entry>>, FilesError> {
-        if let Place::Below(path) = place {
-            self.way(path)?;
-            if self.files.contains_key(path.segments()) {
-                return Err(FilesError::new(
-                    FilesErrorKind::Escaped,
-                    path,
-                    "it is a file, not a directory",
-                ));
-            }
-            if !self.is_directory(path) {
-                return Ok(None);
-            }
+        if !self.holds_directory(place)? {
+            return Ok(None);
         }
         let above = place.segments();
         let inside = |key: &&Vec<String>| key.split_last().is_some_and(|(_, rest)| rest == above);
@@ -492,7 +536,7 @@ impl FakeFiles {
 
     /// How many times `place` was looked at, whatever each look answered:
     /// asked whether something stands there, asked when it was last
-    /// changed, or listed.
+    /// changed, listed, or walked below.
     #[must_use]
     pub fn looks<'a>(&self, place: impl Into<Place<'a>>) -> usize {
         self.counted(place.into()).looks
@@ -574,6 +618,16 @@ impl Files for FakeFiles {
         most: usize,
     ) -> Result<Option<Vec<Entry>>, FilesError> {
         awaited(|| self.answer(directory, Call::Look, |tree| tree.list(directory, most))).await
+    }
+
+    async fn walk(
+        &self,
+        directory: Place<'_>,
+        walk: Walk,
+        after: &Cursor,
+    ) -> Result<Option<Walked>, FilesError> {
+        let walked = |tree: &mut Tree| tree.walk(directory, walk, after);
+        awaited(|| self.answer(directory, Call::Look, walked)).await
     }
 
     async fn modified(&self, path: &Below) -> Result<Option<SystemTime>, FilesError> {

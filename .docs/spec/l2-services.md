@@ -74,6 +74,12 @@ own, [the L2 engine that speaks to a forge](l2-forge.md).
   withheld, cut to `MOST_SAID` characters; nothing of a body that is no
   such document is, as a proxy's page may echo the key. Each is signed
   under `Rules::S3`.
+- `Bucket::list` asks `ListObjectsV2` for the keys that begin with a
+  prefix and sort after a key, at most `MOST_KEYS` an answer, each name
+  URL-encoded, and below one `/` alone where it is not deep. `listed`
+  reads the answer of at most `MOST_LISTING_BYTES`: its keys, its common
+  prefixes and the key to ask on after. An answer that is no such
+  document, read whole, is `S3Kind::Listing`.
 - `lambda`: the HTTP payload 2.0 a function URL or an API Gateway HTTP API
   hands a function, read into a `RequestPayload` within `Limits` (6 MiB,
   the most Lambda hands a function it waits for, and 128 deep), its

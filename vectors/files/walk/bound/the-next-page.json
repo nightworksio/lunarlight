@@ -1,0 +1,54 @@
+{
+  "component": "files",
+  "case": "walk/bound/the-next-page",
+  "input": {
+    "adapter": "objects",
+    "root": "https://s3.eu-west-1.amazonaws.com/notes",
+    "directory": "docs",
+    "deep": true,
+    "page": 1,
+    "after": "w1.objects.d.1.646f63732f612e6d64..9758365baa8d1b69",
+    "entries": [
+      {
+        "path": "docs",
+        "kind": "directory"
+      },
+      {
+        "path": "docs/b.md",
+        "kind": "file"
+      },
+      {
+        "path": "docs/a.md",
+        "kind": "file"
+      },
+      {
+        "path": "docs/deep",
+        "kind": "directory"
+      },
+      {
+        "path": "docs/deep/c.md",
+        "kind": "file"
+      },
+      {
+        "path": "docs.md",
+        "kind": "file"
+      },
+      {
+        "path": "readme.md",
+        "kind": "file"
+      }
+    ]
+  },
+  "expect": {
+    "ok": {
+      "found": [
+        {
+          "path": "docs/b.md",
+          "kind": "file"
+        }
+      ],
+      "next": "w1.objects.d.2.646f63732f622e6d64..d5119091c5a83fbb",
+      "pin": null
+    }
+  }
+}

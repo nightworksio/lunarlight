@@ -1,0 +1,23 @@
+{
+  "component": "files",
+  "case": "walk/too-deep/a-file-with-no-directory-named",
+  "input": {
+    "adapter": "objects",
+    "directory": ".",
+    "deep": true,
+    "depth": 1,
+    "entries": [
+      {
+        "path": "a",
+        "kind": "file"
+      },
+      {
+        "path": "b/c",
+        "kind": "file"
+      }
+    ]
+  },
+  "expect": {
+    "error": "too_deep"
+  }
+}

@@ -57,6 +57,27 @@ async fn the_rest_of_the_port_is_done_as_the_directory_does_it() {
     assert_eq!(names(root.unwrap().unwrap()), ["moved", "state"]);
     let over = files.list(Place::Root, 1).await.unwrap_err();
     assert_eq!(over.reason(), FilesErrorKind::TooLarge);
+
+    // A walk is the directory's, a page at a time after its cursor.
+    let paths = |page: &Walked| -> Vec<String> {
+        let found = page.found().iter();
+        found
+            .map(|found| found.path().as_str().to_owned())
+            .collect()
+    };
+    let walk = Walk::deep().by(1);
+    let first = files.walk(Place::Root, walk, &Cursor::start()).await;
+    let first = first.unwrap().unwrap();
+    assert_eq!(paths(&first), ["moved/kept.json"]);
+    let rest = files.walk(Place::Root, walk, first.next().unwrap()).await;
+    assert_eq!(paths(&rest.unwrap().unwrap()), ["state/kept.json"]);
+    let moved = below("moved");
+    let inside = files
+        .walk(Place::Below(&moved), Walk::shallow(), &Cursor::start())
+        .await;
+    assert_eq!(paths(&inside.unwrap().unwrap()), ["moved/kept.json"]);
+    let bad = files.walk(Place::Root, walk, &Cursor::new("next")).await;
+    assert_eq!(bad.unwrap_err().reason(), FilesErrorKind::BadCursor);
 }
 
 #[tokio::test(flavor = "current_thread")]

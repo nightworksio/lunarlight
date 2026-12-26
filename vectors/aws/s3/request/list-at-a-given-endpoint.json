@@ -1,0 +1,25 @@
+{
+  "component": "aws",
+  "case": "s3/request/list-at-a-given-endpoint",
+  "input": {
+    "s3_request": {
+      "operation": "list",
+      "bucket": "notes",
+      "region": "auto",
+      "given": "https://0123456789abcdef.r2.cloudflarestorage.com/",
+      "prefix": "state/",
+      "deep": false
+    }
+  },
+  "expect": {
+    "ok": {
+      "method": "GET",
+      "url": "https://0123456789abcdef.r2.cloudflarestorage.com/notes?delimiter=%2F&encoding-type=url&list-type=2&max-keys=1000&prefix=state%2F",
+      "headers": [],
+      "body": "",
+      "sealed": false,
+      "most": 4194304,
+      "repeatable": false
+    }
+  }
+}

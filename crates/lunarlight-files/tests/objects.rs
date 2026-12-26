@@ -8,13 +8,14 @@ mod objects {
     use std::time::{Duration, SystemTime, UNIX_EPOCH};
 
     use lunarlight_files::{
-        Below, DynObjects, Files, FilesError, FilesErrorKind, Kept, ObjectFiles, Objects,
-        ObjectsError, Place,
+        Below, DynObjects, Files, FilesError, FilesErrorKind, Kept, Keys, ObjectFiles, Objects,
+        ObjectsError,
     };
     use lunarlight_testkit::conformance::{files_conformance, together};
     use lunarlight_testkit::{FakeObjects, answered};
 
-    /// A store with no put that it decides, and no time it tells.
+    /// A store with no put that it decides, no time it tells, and no
+    /// names of its keys.
     struct Plain(FakeObjects);
 
     impl Objects for Plain {
@@ -49,6 +50,19 @@ mod objects {
             _: &str,
         ) -> impl Future<Output = Result<Option<SystemTime>, ObjectsError>> + Send {
             ready(Err(ObjectsError::unsupported("it tells no time")))
+        }
+
+        fn list(
+            &self,
+            _: &str,
+            _: &str,
+            _: bool,
+        ) -> impl Future<Output = Result<Keys, ObjectsError>> + Send {
+            ready(Err(ObjectsError::unsupported("it names no keys")))
+        }
+
+        fn identity(&self) -> String {
+            self.0.identity()
         }
     }
 
@@ -411,7 +425,7 @@ mod objects {
     }
 
     #[test]
-    fn a_move_and_a_listing_are_refused_and_the_store_is_asked_nothing() {
+    fn a_move_is_refused_and_the_store_is_asked_nothing() {
         let files = ObjectFiles::new(FakeObjects::new());
         let (from, to) = (path("a/b"), path("a/c"));
         answered(files.write(&from, vec![], Kept::OWNER))
@@ -426,14 +440,6 @@ mod objects {
                 "a store of objects copies and then deletes, which is two steps"
             )
         );
-        let unlisted = "a store of objects is asked for one key at a time";
-        let directory = path("a");
-        for (place, named) in [(Place::Below(&directory), "a"), (Place::Root, ".")] {
-            assert_eq!(
-                refusal(answered(files.list(place, 9)).unwrap()),
-                said(FilesErrorKind::Unsupported, named, unlisted)
-            );
-        }
         assert_eq!(asked_since(files.objects(), before), Vec::<String>::new());
         assert_eq!(files.objects().keys(), ["a/", "a/b"]);
     }

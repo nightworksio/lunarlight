@@ -1,0 +1,53 @@
+{
+  "component": "files",
+  "case": "walk/below-a-directory/the-next-page",
+  "input": {
+    "adapter": "objects",
+    "directory": "docs",
+    "deep": true,
+    "page": 1,
+    "after": "w1.objects.d.1.646f63732f612e6d64..42c66421de58df0a",
+    "entries": [
+      {
+        "path": "docs",
+        "kind": "directory"
+      },
+      {
+        "path": "docs/b.md",
+        "kind": "file"
+      },
+      {
+        "path": "docs/a.md",
+        "kind": "file"
+      },
+      {
+        "path": "docs/deep",
+        "kind": "directory"
+      },
+      {
+        "path": "docs/deep/c.md",
+        "kind": "file"
+      },
+      {
+        "path": "docs.md",
+        "kind": "file"
+      },
+      {
+        "path": "readme.md",
+        "kind": "file"
+      }
+    ]
+  },
+  "expect": {
+    "ok": {
+      "found": [
+        {
+          "path": "docs/b.md",
+          "kind": "file"
+        }
+      ],
+      "next": "w1.objects.d.2.646f63732f622e6d64..adca8a38ab5b1a7c",
+      "pin": null
+    }
+  }
+}

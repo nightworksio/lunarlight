@@ -275,6 +275,15 @@ impl Files for Lacking {
         }
     }
 
+    async fn walk(
+        &self,
+        directory: Place<'_>,
+        walk: Walk,
+        after: &Cursor,
+    ) -> Result<Option<Walked>, FilesError> {
+        self.0.walk(directory, walk, after).await
+    }
+
     async fn modified(&self, path: &Below) -> Result<Option<SystemTime>, FilesError> {
         match self.0.modified(path).await {
             Ok(_) if self.is(Lack::TellsNoTime) => Ok(None),

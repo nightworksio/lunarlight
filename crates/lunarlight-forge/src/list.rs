@@ -229,6 +229,9 @@ pub struct List<T> {
     found: Vec<T>,
     /// How many the listing holds, as its first page said.
     total: Option<u64>,
+    /// The status, beside `404`, the forge answers a first page with where
+    /// what it lists is not there.
+    absent: Option<u16>,
 }
 
 impl<T> List<T> {
@@ -344,7 +347,20 @@ impl<T> List<T> {
             pages: 0,
             found: Vec::new(),
             total: None,
+            absent: None,
         }
+    }
+
+    /// The same listing, a first page answered with `status` read as one
+    /// that is not there, as a `404` is.
+    pub(crate) const fn absent_as(mut self, status: Option<u16>) -> Self {
+        self.absent = status;
+        self
+    }
+
+    /// Whether `status` answers a first page of what is not there.
+    fn gone(&self, status: u16) -> bool {
+        self.on_first() && (status == status::NOT_FOUND || Some(status) == self.absent)
     }
 
     /// The same listing, its first page asking for `name=value` too.
@@ -479,7 +495,7 @@ impl<T> List<T> {
                     None => return Err(Error::new(Kind::Missing)),
                 }
             }
-            _ if self.on_first() && response.status == status::NOT_FOUND => None,
+            _ if self.gone(response.status) => None,
             Reader::Items(read) => {
                 let (items, listed) = read(forge, checked(forge, response)?)?;
                 Some((paged(items, listed), Vec::new()))

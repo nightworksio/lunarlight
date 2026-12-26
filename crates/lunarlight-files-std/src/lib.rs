@@ -40,6 +40,15 @@
 //! - A listing reads the names of a directory reached as every step is,
 //!   holds them to a bound as it reads, and names what stands at each
 //!   without following it.
+//! - A walk lists the directory and, where it goes deep, each directory
+//!   below it in turn, and names the files in the order of the bytes of
+//!   their paths, a page at a time. A link, a pipe or a device is named
+//!   as what is neither a file nor a directory, a link to a directory
+//!   among them, and nothing is read through one. A page reads the names
+//!   of the directories on its way again, within twice as many names as
+//!   the walk names files, and a name that is no text refuses the walk
+//!   as it refuses a listing. The cursor of a page is bound to the root's
+//!   path as it was given, which is written in no cursor.
 //!
 //! Beside the port, [`Directory::create_open`] makes a file only where none
 //! is and hands back its handle, for a caller that writes more than it
@@ -142,7 +151,9 @@ use std::path::{Path, PathBuf};
 use std::sync::atomic::{AtomicU64, Ordering};
 use std::time::SystemTime;
 
-use lunarlight_files::{Below, Entry, Files, FilesError, FilesErrorKind, Kept, Place};
+use lunarlight_files::{
+    Below, Cursor, Entry, Files, FilesError, FilesErrorKind, Kept, Place, Walk, Walked,
+};
 
 #[cfg(unix)]
 mod unix;
@@ -157,6 +168,7 @@ mod looked;
 use looked as platform;
 
 mod unpack;
+mod walked;
 
 pub use unpack::{PassedOver, Unpack, UnpackError, Unpacked};
 
@@ -310,6 +322,23 @@ impl Directory {
         platform::list(self, directory, most, &|| ())
     }
 
+    /// What [`Files::walk`] answers, on this thread.
+    ///
+    /// # Errors
+    ///
+    /// As [`Files::walk`] says.
+    pub fn walk_blocking(
+        &self,
+        directory: Place<'_>,
+        walk: Walk,
+        after: &Cursor,
+    ) -> Result<Option<Walked>, FilesError> {
+        let list = |place: Place<'_>, most: usize| platform::list(self, place, most, &|| ());
+        // The root as it was given, which is what a walk of it is told by.
+        let root = self.root.to_string_lossy();
+        walked::walked(&root, directory, walk, after, &list)
+    }
+
     /// What [`Files::modified`] answers, on this thread.
     ///
     /// # Errors
@@ -378,6 +407,15 @@ impl Files for Directory {
         most: usize,
     ) -> impl Future<Output = Result<Option<Vec<Entry>>, FilesError>> + Send {
         ready(self.list_blocking(directory, most))
+    }
+
+    fn walk(
+        &self,
+        directory: Place<'_>,
+        walk: Walk,
+        after: &Cursor,
+    ) -> impl Future<Output = Result<Option<Walked>, FilesError>> + Send {
+        ready(self.walk_blocking(directory, walk, after))
     }
 
     fn modified(

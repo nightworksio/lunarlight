@@ -37,7 +37,10 @@ What is here:
   whole within a bound, asked after, written whole, written only where
   the key holds nothing and taken away, each a request to sign and an
   answer read, with a key that is not there told from a bucket that is
-  not and a refusal named by its code.
+  not and a refusal named by its code. The keys of a bucket are named
+  in the order of their bytes, below a prefix and after a key, each
+  read whatever bytes it holds, and a listing that is not whole is
+  refused.
 - `lambda`: the request a Lambda function URL or an API Gateway HTTP
   API hands a function in payload 2.0, read with its cookies joined into
   its `cookie` header again, and written back; and a response written as
