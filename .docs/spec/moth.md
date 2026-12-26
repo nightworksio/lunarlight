@@ -743,8 +743,8 @@ What a test asks the test host, and what it holds an answer to, is in
 The suite is the cases of `vectors/moth/hosts/`, each a list of requests
 and the answers they must have, asked of one application, the core's
 `conformance`. Every host's crate serves it as it would any other: its
-routes, its body limit, its guards and its rate limit, kept in the store
-each host gives.
+routes, its body limit, its guards, and its rate limit and the keys of its
+requests, kept in the store each host gives.
 
 The test host answers the cases in the core's
 own tests, and one script asks them of each real host over HTTP, of Lambda

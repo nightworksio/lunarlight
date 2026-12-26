@@ -374,10 +374,11 @@ The application every host is held to has a group behind a guard with
 middleware of its own, a `Before`, a fallback and a refusal it writes
 itself. The shared suite of `vectors/moth/hosts/` asks each host for
 each: `groups/`, `middleware/`, `fallback/`, `refusals/`, `security/`,
-`proxies/` and `panics/`. A host does nothing for any of them, as each is
-the application's own.
+`proxies/`, `panics/`, `caching/` and `idempotency/`. A host does nothing
+for any of them, as each is the application's own.
 
-A case that needs a host whose process outlives a panic says so, and is asked of the test host, a native process and Lambda.
+A case that needs a host whose process outlives a panic says so, and is
+asked of the test host, a native process and Lambda.
 
 A body that was not read is no exchange a file can write, so each host
 that reads one in parts holds it by a test of its own.

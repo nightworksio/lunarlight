@@ -193,8 +193,8 @@ cassettes.
 
 ## One suite for every host
 
-`lunarlight_moth::conformance`, with the `limit` feature, is the one
-application every host is held to. The suite in `vectors/moth/hosts/`
+`lunarlight_moth::conformance`, with the `limit` and `idempotency`
+features, is the one application every host is held to. The suite in `vectors/moth/hosts/`
 runs it in `TestHost` and inside each real host: hyper, workerd, Spin,
 Viceroy and the Lambda runtime emulator.
 
