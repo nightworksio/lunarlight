@@ -12,6 +12,7 @@ use crate::connections::Connections;
 use crate::socket::tests::HANDSHAKE;
 use lunarlight_moth::Line;
 
+mod full;
 mod speaking;
 
 /// A listener that hands over what a test gave it, in order, and then
@@ -467,9 +468,10 @@ async fn head(client: &mut DuplexStream) -> String {
     head
 }
 
-/// An application whose `/socket` is held until its client closes it.
+/// An application that greets, and whose `/socket` is held until its
+/// client closes it.
 fn socketed() -> App<(), Held> {
-    App::new(())
+    hello()
         .socket("/socket", |upgrade: Upgrade| async move {
             upgrade.on(|mut socket| async move {
                 while let Ok(Received::Text(_)) = socket.receive().await {}

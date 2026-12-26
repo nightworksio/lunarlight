@@ -26,6 +26,7 @@ use tokio::sync::watch;
 use crate::body::{Carrying, respond};
 use crate::connections::{Connections, Protocols};
 use crate::notes::Notes;
+use crate::places::Place;
 use crate::task::stopped;
 
 /// What serves each connection of a process.
@@ -61,8 +62,8 @@ impl<C: Send + Sync + 'static, K: Hold> Serving<C, K> {
     ///
     /// A connection upgraded to a WebSocket is handed back once its `101`
     /// is sent, and served on here, so that the process's stop waits for it
-    /// as for any other.
-    pub(crate) async fn carry<S>(self: Arc<Self>, stream: S, client: Option<IpAddr>)
+    /// as for any other, and in the one `place` the connection has.
+    pub(crate) async fn carry<S>(self: Arc<Self>, stream: S, client: Option<IpAddr>, place: Place)
     where
         S: AsyncRead + AsyncWrite + Unpin + Send + 'static,
     {
@@ -97,6 +98,7 @@ impl<C: Send + Sync + 'static, K: Hold> Serving<C, K> {
         if let Some(socket) = carried.socket() {
             socket.await;
         }
+        drop(place);
     }
 
     /// Runs `connection` until it ends, `finish` asking it to begin no

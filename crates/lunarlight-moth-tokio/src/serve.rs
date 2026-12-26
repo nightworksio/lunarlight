@@ -19,6 +19,7 @@ use tokio::task::JoinSet;
 use crate::connection::Serving;
 use crate::connections::Terms;
 use crate::notes::{Notes, Seldom};
+use crate::places::Places;
 use crate::task::{isolated, stopped};
 
 /// How often a process asks its application for the work it does once it
@@ -63,7 +64,8 @@ pub(crate) struct Background {
 /// Serves `app` on each connection `listener` accepts, as
 /// [`Serving::carry`] says, until `stop` is done; then accepts no other,
 /// asks each connection and `background` to stop, and gives them the grace
-/// of `terms` to finish before they are cut.
+/// of `terms` to finish before they are cut. It serves as many at a time as
+/// `terms` say, and accepts the next once one of them ends.
 ///
 /// A connection that is asked to stop answers the requests under way and
 /// no other: an idle one closes at once, one in HTTP/1.1 closes after its
@@ -88,15 +90,16 @@ pub(crate) async fn serve<C, K, L>(
     L: Listener,
 {
     let Terms {
-        connections: held,
+        connections: bounds,
         grace,
     } = terms;
     let serving = Arc::new(Serving::new(
         Arc::clone(&app),
-        held,
+        bounds,
         background.stopping.subscribe(),
         notes.clone(),
     ));
+    let places = Places::new(bounds.most.get());
     let unaccepted = Seldom::default();
     let mut connections = JoinSet::new();
     let mut after = JoinSet::new();
@@ -107,11 +110,17 @@ pub(crate) async fn serve<C, K, L>(
     ));
     let mut stop = pin!(stop);
     loop {
+        // A place is taken before a connection is accepted, so one there is
+        // no place for waits where it costs the process nothing.
+        let taken = first(stop.as_mut(), places.next(notes)).await;
+        let Raced::Other(Some(place)) = taken else {
+            break;
+        };
         let accepted = first(stop.as_mut(), listener.accept()).await;
         match accepted {
             Raced::One(()) => break,
             Raced::Other(Ok((stream, client))) => {
-                connections.spawn(Arc::clone(&serving).carry(stream, client));
+                connections.spawn(Arc::clone(&serving).carry(stream, client, place));
             }
             Raced::Other(Err(error)) => {
                 if let Some(count) = unaccepted.due() {
@@ -123,7 +132,7 @@ pub(crate) async fn serve<C, K, L>(
                 if given_up(&error) {
                     continue;
                 }
-                let rested = first(stop.as_mut(), tokio::time::sleep(held.rest)).await;
+                let rested = first(stop.as_mut(), tokio::time::sleep(bounds.rest)).await;
                 if let Raced::One(()) = rested {
                     break;
                 }
