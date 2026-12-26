@@ -1,0 +1,33 @@
+{
+  "component": "chat",
+  "case": "call/slack/note-written-in-thread",
+  "input": {
+    "call": "note",
+    "target": {
+      "vendor": "slack",
+      "token": "xoxb-test-token",
+      "place": "C0123456789"
+    },
+    "message": "1503435956.000247",
+    "written": "*ann* reran <https://example.org/r|the build> of 2.1 &amp; it passed",
+    "noting": "in_thread"
+  },
+  "expect": {
+    "ok": {
+      "method": "POST",
+      "url": "https://slack.com/api/chat.postMessage",
+      "headers": [
+        "Authorization: Bearer xoxb-test-token",
+        "Content-Type: application/json; charset=utf-8"
+      ],
+      "body": {
+        "channel": "C0123456789",
+        "thread_ts": "1503435956.000247",
+        "text": "*ann* reran <https://example.org/r|the build> of 2.1 &amp; it passed",
+        "unfurl_links": false,
+        "unfurl_media": false
+      },
+      "repeatable": false
+    }
+  }
+}

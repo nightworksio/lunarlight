@@ -1,0 +1,23 @@
+{
+  "component": "chat",
+  "case": "call/slack/note-written-longer-than-the-target-s-bound",
+  "input": {
+    "call": "note",
+    "target": {
+      "vendor": "slack",
+      "token": "xoxb-test-token",
+      "place": "C0123456789",
+      "limits": {
+        "rest": 4
+      }
+    },
+    "message": "1503435956.000247",
+    "written": "Done!",
+    "noting": "in_thread"
+  },
+  "expect": {
+    "error": "too_narrow",
+    "count": 5,
+    "most": 4
+  }
+}
