@@ -1,0 +1,83 @@
+{
+  "component": "http",
+  "case": "security/write/every-directive",
+  "input": {
+    "security": {
+      "csp": [
+        [
+          "default-src",
+          []
+        ],
+        [
+          "script-src",
+          []
+        ],
+        [
+          "style-src",
+          []
+        ],
+        [
+          "img-src",
+          []
+        ],
+        [
+          "font-src",
+          []
+        ],
+        [
+          "connect-src",
+          []
+        ],
+        [
+          "media-src",
+          []
+        ],
+        [
+          "object-src",
+          []
+        ],
+        [
+          "frame-src",
+          []
+        ],
+        [
+          "worker-src",
+          []
+        ],
+        [
+          "manifest-src",
+          []
+        ],
+        [
+          "base-uri",
+          []
+        ],
+        [
+          "form-action",
+          []
+        ]
+      ],
+      "encrypted": false
+    }
+  },
+  "expect": {
+    "ok": [
+      [
+        "content-security-policy",
+        "default-src 'none'; script-src 'none'; style-src 'none'; img-src 'none'; font-src 'none'; connect-src 'none'; media-src 'none'; object-src 'none'; frame-src 'none'; worker-src 'none'; manifest-src 'none'; base-uri 'none'; form-action 'none'; frame-ancestors 'none'"
+      ],
+      [
+        "x-content-type-options",
+        "nosniff"
+      ],
+      [
+        "referrer-policy",
+        "no-referrer"
+      ],
+      [
+        "x-frame-options",
+        "DENY"
+      ]
+    ]
+  }
+}

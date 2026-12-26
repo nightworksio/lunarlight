@@ -1,0 +1,30 @@
+{
+  "component": "http",
+  "case": "security/write/strict-over-plain-http",
+  "input": {
+    "security": {
+      "nonce": "00000000000000000000000000000000",
+      "encrypted": false
+    }
+  },
+  "expect": {
+    "ok": [
+      [
+        "content-security-policy",
+        "default-src 'self'; script-src 'self' 'nonce-AAAAAAAAAAAAAAAAAAAAAA=='; style-src 'self' 'nonce-AAAAAAAAAAAAAAAAAAAAAA=='; object-src 'none'; base-uri 'none'; form-action 'self'; frame-ancestors 'none'"
+      ],
+      [
+        "x-content-type-options",
+        "nosniff"
+      ],
+      [
+        "referrer-policy",
+        "no-referrer"
+      ],
+      [
+        "x-frame-options",
+        "DENY"
+      ]
+    ]
+  }
+}

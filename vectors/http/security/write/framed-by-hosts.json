@@ -1,0 +1,33 @@
+{
+  "component": "http",
+  "case": "security/write/framed-by-hosts",
+  "input": {
+    "security": {
+      "framing": [
+        {
+          "host": "A.example"
+        },
+        {
+          "host": "b.example."
+        }
+      ],
+      "encrypted": false
+    }
+  },
+  "expect": {
+    "ok": [
+      [
+        "content-security-policy",
+        "default-src 'self'; script-src 'self'; style-src 'self'; object-src 'none'; base-uri 'none'; form-action 'self'; frame-ancestors a.example b.example"
+      ],
+      [
+        "x-content-type-options",
+        "nosniff"
+      ],
+      [
+        "referrer-policy",
+        "no-referrer"
+      ]
+    ]
+  }
+}

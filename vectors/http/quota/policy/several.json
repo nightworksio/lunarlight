@@ -1,0 +1,21 @@
+{
+  "component": "http",
+  "case": "quota/policy/several",
+  "input": {
+    "limits": [
+      {
+        "name": "burst",
+        "count": 100,
+        "window": 60000
+      },
+      {
+        "name": "daily",
+        "count": 1000,
+        "window": 86400000
+      }
+    ]
+  },
+  "expect": {
+    "ok": "\"burst\";q=100;w=60, \"daily\";q=1000;w=86400"
+  }
+}

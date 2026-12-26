@@ -1,0 +1,22 @@
+{
+  "component": "http",
+  "case": "retirement/write/gone-within-the-second",
+  "input": {
+    "retirement": {
+      "since": "2026-06-30T00:00:00.9Z",
+      "sunset": "2026-06-30T00:00:00.1Z"
+    }
+  },
+  "expect": {
+    "ok": [
+      [
+        "deprecation",
+        "@1782777600"
+      ],
+      [
+        "sunset",
+        "Tue, 30 Jun 2026 00:00:00 GMT"
+      ]
+    ]
+  }
+}

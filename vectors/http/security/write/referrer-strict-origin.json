@@ -1,0 +1,30 @@
+{
+  "component": "http",
+  "case": "security/write/referrer-strict-origin",
+  "input": {
+    "security": {
+      "referrer": "strict-origin",
+      "encrypted": false
+    }
+  },
+  "expect": {
+    "ok": [
+      [
+        "content-security-policy",
+        "default-src 'self'; script-src 'self'; style-src 'self'; object-src 'none'; base-uri 'none'; form-action 'self'; frame-ancestors 'none'"
+      ],
+      [
+        "x-content-type-options",
+        "nosniff"
+      ],
+      [
+        "referrer-policy",
+        "strict-origin"
+      ],
+      [
+        "x-frame-options",
+        "DENY"
+      ]
+    ]
+  }
+}

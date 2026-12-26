@@ -1,0 +1,13 @@
+{
+  "component": "http",
+  "case": "retirement/write/target-past-ascii",
+  "input": {
+    "retirement": {
+      "since": "2026-06-30T00:00:00Z",
+      "successor": "/é"
+    }
+  },
+  "expect": {
+    "error": "target"
+  }
+}

@@ -1,0 +1,10 @@
+{
+  "component": "http",
+  "case": "quota/policy/none",
+  "input": {
+    "limits": []
+  },
+  "expect": {
+    "ok": null
+  }
+}

@@ -1,0 +1,16 @@
+{
+  "component": "http",
+  "case": "quota/policy/window-of-none-is-a-second",
+  "input": {
+    "limits": [
+      {
+        "name": "a",
+        "count": 1,
+        "window": 0
+      }
+    ]
+  },
+  "expect": {
+    "ok": "\"a\";q=1;w=1"
+  }
+}

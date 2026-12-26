@@ -1,0 +1,22 @@
+{
+  "component": "http",
+  "case": "retirement/write/documentation-alone",
+  "input": {
+    "retirement": {
+      "since": "2026-06-30T00:00:00Z",
+      "documentation": "/docs"
+    }
+  },
+  "expect": {
+    "ok": [
+      [
+        "deprecation",
+        "@1782777600"
+      ],
+      [
+        "link",
+        "</docs>; rel=\"deprecation\""
+      ]
+    ]
+  }
+}

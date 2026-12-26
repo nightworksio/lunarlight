@@ -1,0 +1,46 @@
+{
+  "component": "http",
+  "case": "security/write/every-word",
+  "input": {
+    "security": {
+      "csp": [
+        [
+          "script-src",
+          [
+            "self",
+            "https",
+            "data",
+            "blob",
+            "nonce",
+            "strict-dynamic",
+            "wasm-unsafe-eval",
+            "unsafe-inline",
+            "unsafe-eval"
+          ]
+        ]
+      ],
+      "nonce": "00000000000000000000000000000000",
+      "encrypted": false
+    }
+  },
+  "expect": {
+    "ok": [
+      [
+        "content-security-policy",
+        "script-src 'self' https: data: blob: 'nonce-AAAAAAAAAAAAAAAAAAAAAA==' 'strict-dynamic' 'wasm-unsafe-eval' 'unsafe-inline' 'unsafe-eval'; frame-ancestors 'none'"
+      ],
+      [
+        "x-content-type-options",
+        "nosniff"
+      ],
+      [
+        "referrer-policy",
+        "no-referrer"
+      ],
+      [
+        "x-frame-options",
+        "DENY"
+      ]
+    ]
+  }
+}

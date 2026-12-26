@@ -1,0 +1,28 @@
+{
+  "component": "http",
+  "case": "retirement/write/whole",
+  "input": {
+    "retirement": {
+      "since": "2026-06-30T00:00:00Z",
+      "sunset": "2027-06-30T00:00:00Z",
+      "successor": "https://api.example/v2",
+      "documentation": "/docs#v2"
+    }
+  },
+  "expect": {
+    "ok": [
+      [
+        "deprecation",
+        "@1782777600"
+      ],
+      [
+        "sunset",
+        "Wed, 30 Jun 2027 00:00:00 GMT"
+      ],
+      [
+        "link",
+        "<https://api.example/v2>; rel=\"successor-version\", </docs#v2>; rel=\"deprecation\""
+      ]
+    ]
+  }
+}

@@ -1,0 +1,20 @@
+{
+  "component": "http",
+  "case": "quota/standing/several",
+  "input": {
+    "limits": [
+      {
+        "name": "a",
+        "count": 1
+      },
+      {
+        "name": "b",
+        "count": 2,
+        "window": 999
+      }
+    ]
+  },
+  "expect": {
+    "ok": "\"a\";a=1, \"b\";a=2;w=1"
+  }
+}

@@ -1,0 +1,23 @@
+{
+  "component": "http",
+  "case": "quota/policy/one-name-in-two-cases",
+  "input": {
+    "limits": [
+      {
+        "name": "Daily",
+        "count": 1
+      },
+      {
+        "name": "other",
+        "count": 2
+      },
+      {
+        "name": "daily",
+        "count": 3
+      }
+    ]
+  },
+  "expect": {
+    "ok": "\"Daily\";q=1, \"other\";q=2"
+  }
+}

@@ -1,0 +1,12 @@
+{
+  "component": "http",
+  "case": "retirement/write/before-1970",
+  "input": {
+    "retirement": {
+      "since": "1969-12-31T23:59:59.5Z"
+    }
+  },
+  "expect": {
+    "error": "moment"
+  }
+}

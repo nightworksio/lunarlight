@@ -1,0 +1,22 @@
+{
+  "component": "http",
+  "case": "retirement/write/successor-alone",
+  "input": {
+    "retirement": {
+      "since": "2026-06-30T00:00:00Z",
+      "successor": "/v2/notes"
+    }
+  },
+  "expect": {
+    "ok": [
+      [
+        "deprecation",
+        "@1782777600"
+      ],
+      [
+        "link",
+        "</v2/notes>; rel=\"successor-version\""
+      ]
+    ]
+  }
+}

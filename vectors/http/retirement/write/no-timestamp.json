@@ -1,0 +1,12 @@
+{
+  "component": "http",
+  "case": "retirement/write/no-timestamp",
+  "input": {
+    "retirement": {
+      "since": "2026-06-30"
+    }
+  },
+  "expect": {
+    "error": "moment"
+  }
+}

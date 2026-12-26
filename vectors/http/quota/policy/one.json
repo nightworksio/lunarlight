@@ -1,0 +1,16 @@
+{
+  "component": "http",
+  "case": "quota/policy/one",
+  "input": {
+    "limits": [
+      {
+        "name": "per-client",
+        "count": 50,
+        "window": 60000
+      }
+    ]
+  },
+  "expect": {
+    "ok": "\"per-client\";q=50;w=60"
+  }
+}

@@ -1,0 +1,13 @@
+{
+  "component": "http",
+  "case": "retirement/write/target-with-a-space",
+  "input": {
+    "retirement": {
+      "since": "2026-06-30T00:00:00Z",
+      "successor": "/a b"
+    }
+  },
+  "expect": {
+    "error": "target"
+  }
+}

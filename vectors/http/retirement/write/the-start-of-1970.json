@@ -1,0 +1,22 @@
+{
+  "component": "http",
+  "case": "retirement/write/the-start-of-1970",
+  "input": {
+    "retirement": {
+      "since": "1970-01-01T00:00:00Z",
+      "sunset": "1970-01-01T00:00:00Z"
+    }
+  },
+  "expect": {
+    "ok": [
+      [
+        "deprecation",
+        "@0"
+      ],
+      [
+        "sunset",
+        "Thu, 01 Jan 1970 00:00:00 GMT"
+      ]
+    ]
+  }
+}

@@ -1,0 +1,16 @@
+{
+  "component": "http",
+  "case": "quota/standing/window-of-none",
+  "input": {
+    "limits": [
+      {
+        "name": "a",
+        "count": 5,
+        "window": 0
+      }
+    ]
+  },
+  "expect": {
+    "ok": "\"a\";a=5;w=0"
+  }
+}

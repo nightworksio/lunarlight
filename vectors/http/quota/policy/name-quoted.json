@@ -1,0 +1,15 @@
+{
+  "component": "http",
+  "case": "quota/policy/name-quoted",
+  "input": {
+    "limits": [
+      {
+        "name": "a\";q=9\\",
+        "count": 1
+      }
+    ]
+  },
+  "expect": {
+    "ok": "\"a\\\";q=9\\\\\";q=1"
+  }
+}

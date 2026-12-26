@@ -1,0 +1,13 @@
+{
+  "component": "http",
+  "case": "retirement/write/sunset-no-timestamp",
+  "input": {
+    "retirement": {
+      "since": "2026-06-30T00:00:00Z",
+      "sunset": "soon"
+    }
+  },
+  "expect": {
+    "error": "moment"
+  }
+}

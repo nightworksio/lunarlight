@@ -1,0 +1,19 @@
+{
+  "component": "http",
+  "case": "quota/standing/past-the-most",
+  "input": {
+    "limits": [
+      {
+        "name": "a",
+        "count": 1
+      },
+      {
+        "name": "b",
+        "count": 1000000000000000
+      }
+    ]
+  },
+  "expect": {
+    "ok": null
+  }
+}

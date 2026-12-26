@@ -1,0 +1,49 @@
+{
+  "component": "http",
+  "case": "security/write/directive-set-again-keeps-its-place",
+  "input": {
+    "security": {
+      "csp": [
+        [
+          "default-src",
+          [
+            "self"
+          ]
+        ],
+        [
+          "img-src",
+          [
+            "data"
+          ]
+        ],
+        [
+          "default-src",
+          [
+            "https"
+          ]
+        ]
+      ],
+      "encrypted": false
+    }
+  },
+  "expect": {
+    "ok": [
+      [
+        "content-security-policy",
+        "default-src https:; img-src data:; frame-ancestors 'none'"
+      ],
+      [
+        "x-content-type-options",
+        "nosniff"
+      ],
+      [
+        "referrer-policy",
+        "no-referrer"
+      ],
+      [
+        "x-frame-options",
+        "DENY"
+      ]
+    ]
+  }
+}

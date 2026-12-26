@@ -1,0 +1,19 @@
+{
+  "component": "http",
+  "case": "security/write/without-any",
+  "input": {
+    "security": {
+      "without": [
+        "csp",
+        "hsts",
+        "nosniff",
+        "referrer",
+        "framing"
+      ],
+      "encrypted": true
+    }
+  },
+  "expect": {
+    "ok": []
+  }
+}

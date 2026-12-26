@@ -1,0 +1,38 @@
+{
+  "component": "http",
+  "case": "security/write/nonce-of-every-bit",
+  "input": {
+    "security": {
+      "csp": [
+        [
+          "script-src",
+          [
+            "nonce"
+          ]
+        ]
+      ],
+      "nonce": "ffffffffffffffffffffffffffffffff",
+      "encrypted": false
+    }
+  },
+  "expect": {
+    "ok": [
+      [
+        "content-security-policy",
+        "script-src 'nonce-/////////////////////w=='; frame-ancestors 'none'"
+      ],
+      [
+        "x-content-type-options",
+        "nosniff"
+      ],
+      [
+        "referrer-policy",
+        "no-referrer"
+      ],
+      [
+        "x-frame-options",
+        "DENY"
+      ]
+    ]
+  }
+}

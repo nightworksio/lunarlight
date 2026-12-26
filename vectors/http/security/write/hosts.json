@@ -1,0 +1,49 @@
+{
+  "component": "http",
+  "case": "security/write/hosts",
+  "input": {
+    "security": {
+      "csp": [
+        [
+          "connect-src",
+          [
+            {
+              "host": "API.example."
+            },
+            {
+              "host": "api.example",
+              "port": 8443
+            },
+            {
+              "under": "CDN.example"
+            },
+            {
+              "sha256": "0000000000000000000000000000000000000000000000000000000000000000"
+            }
+          ]
+        ]
+      ],
+      "encrypted": false
+    }
+  },
+  "expect": {
+    "ok": [
+      [
+        "content-security-policy",
+        "connect-src api.example api.example:8443 *.cdn.example 'sha256-AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA='; frame-ancestors 'none'"
+      ],
+      [
+        "x-content-type-options",
+        "nosniff"
+      ],
+      [
+        "referrer-policy",
+        "no-referrer"
+      ],
+      [
+        "x-frame-options",
+        "DENY"
+      ]
+    ]
+  }
+}

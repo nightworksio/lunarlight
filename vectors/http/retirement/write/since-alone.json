@@ -1,0 +1,17 @@
+{
+  "component": "http",
+  "case": "retirement/write/since-alone",
+  "input": {
+    "retirement": {
+      "since": "2026-06-30T00:00:00Z"
+    }
+  },
+  "expect": {
+    "ok": [
+      [
+        "deprecation",
+        "@1782777600"
+      ]
+    ]
+  }
+}

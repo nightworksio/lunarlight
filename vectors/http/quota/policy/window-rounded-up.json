@@ -1,0 +1,16 @@
+{
+  "component": "http",
+  "case": "quota/policy/window-rounded-up",
+  "input": {
+    "limits": [
+      {
+        "name": "a",
+        "count": 1,
+        "window": 1001
+      }
+    ]
+  },
+  "expect": {
+    "ok": "\"a\";q=1;w=2"
+  }
+}

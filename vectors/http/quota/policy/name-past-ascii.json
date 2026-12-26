@@ -1,0 +1,15 @@
+{
+  "component": "http",
+  "case": "quota/policy/name-past-ascii",
+  "input": {
+    "limits": [
+      {
+        "name": "café",
+        "count": 1
+      }
+    ]
+  },
+  "expect": {
+    "ok": null
+  }
+}

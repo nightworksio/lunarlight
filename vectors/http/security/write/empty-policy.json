@@ -1,0 +1,25 @@
+{
+  "component": "http",
+  "case": "security/write/empty-policy",
+  "input": {
+    "security": {
+      "csp": [],
+      "without": [
+        "framing"
+      ],
+      "encrypted": false
+    }
+  },
+  "expect": {
+    "ok": [
+      [
+        "x-content-type-options",
+        "nosniff"
+      ],
+      [
+        "referrer-policy",
+        "no-referrer"
+      ]
+    ]
+  }
+}
