@@ -276,3 +276,23 @@ async fn a_schedule_that_fires_no_more_ends_its_job_with_a_warning() {
         ["warning the job `last` has no instant left to run at"]
     );
 }
+
+#[tokio::test]
+async fn each_job_is_a_task_that_ends_as_the_process_stops() {
+    let mut app = App::new(());
+    for name in ["one", "other"] {
+        let daily = schedule("@daily");
+        app = app
+            .schedule(name, daily, |_, _| async { Ok::<(), io::Error>(()) })
+            .unwrap();
+    }
+    let (notes, kept) = redacted();
+    let (stop, told) = watch::channel(false);
+    let mut tasks = spawned(&Arc::new(app), &told, &notes);
+    assert_eq!(tasks.len(), 2);
+    stop.send_replace(true);
+    while let Some(ended) = tasks.join_next().await {
+        ended.unwrap();
+    }
+    assert_eq!(said(&kept), Vec::<String>::new());
+}

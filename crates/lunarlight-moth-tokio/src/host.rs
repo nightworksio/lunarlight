@@ -12,15 +12,13 @@ use lunarlight_egress::Egress;
 use lunarlight_egress_reqwest::ReqwestHttp;
 use lunarlight_egress_tokio::{Native, SystemResolver};
 use lunarlight_files_std::Directory;
-use lunarlight_moth::{App, Hold, Level, Line};
+use lunarlight_moth::{App, Hold, Line};
 use lunarlight_moth_queue::{Queues, SqlQueue};
 use lunarlight_rand::SystemRandom;
 use lunarlight_redact::Redactor;
-use lunarlight_schedule::Schedule;
 use lunarlight_store::SqlKv;
 use tokio::net::TcpListener;
 use tokio::sync::watch;
-use tokio::task::JoinSet;
 
 use crate::config::Config;
 use crate::connections::Terms;
@@ -226,10 +224,7 @@ impl Host {
         self,
         app: App<C, K>,
     ) -> Result<(), HostError> {
-        let signalled = serve::signalled().map_err(HostError::Signal)?;
-        let listener = TcpListener::bind(self.config.listen)
-            .await
-            .map_err(HostError::Bind)?;
+        let (listener, signalled) = serve::bound(self.config.listen).await?;
         self.serve_on(app, listener, signalled).await
     }
 
@@ -286,27 +281,7 @@ impl Host {
         let queues = app.take_extension::<Queues>();
         let app = Arc::new(app);
         let (stopping, told) = watch::channel(false);
-        let mut tasks = JoinSet::new();
-        let scheduled: Vec<(String, Schedule)> = app
-            .jobs()
-            .map(|(name, schedule)| (name.to_owned(), schedule.clone()))
-            .collect();
-        for (name, schedule) in scheduled {
-            let (app, told, notes) = (Arc::clone(&app), told.clone(), notes.clone());
-            tasks.spawn(async move {
-                let stop = stopped(told);
-                jobs::run(
-                    &app,
-                    &name,
-                    &schedule,
-                    &SystemClock,
-                    &TokioTimer,
-                    stop,
-                    &notes,
-                )
-                .await;
-            });
-        }
+        let mut tasks = jobs::spawned(&app, &told, &notes);
         if let Some(queues) = queues {
             let (told, notes) = (told.clone(), notes.clone());
             let pause = config.polling.pause;
@@ -315,16 +290,12 @@ impl Host {
                 polling::poll(queue, queues, &TokioTimer, pause, stopped(told), &notes).await;
             });
         }
-        if let Ok(address) = listener.local_addr() {
-            notes.write(Level::Info, &format!("listening on {address}"));
-        }
         let background = Background { tasks, stopping };
         let terms = Terms {
             connections: config.connections,
             grace: config.grace,
         };
-        // On the heap, as a caller awaits this within a future of its own.
-        Box::pin(serve::serve(app, listener, stop, background, terms, &notes)).await;
+        serve::listening(app, listener, stop, background, terms, &notes).await;
         Ok(())
     }
 }

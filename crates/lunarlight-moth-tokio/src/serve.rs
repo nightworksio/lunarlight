@@ -4,7 +4,7 @@
 
 use std::future::Future;
 use std::io;
-use std::net::IpAddr;
+use std::net::{IpAddr, SocketAddr};
 use std::pin::pin;
 use std::sync::Arc;
 use std::time::Duration;
@@ -18,6 +18,7 @@ use tokio::task::JoinSet;
 
 use crate::connection::Serving;
 use crate::connections::Terms;
+use crate::error::HostError;
 use crate::notes::{Notes, Seldom};
 use crate::places::Places;
 use crate::task::{isolated, stopped};
@@ -59,6 +60,41 @@ pub(crate) struct Background {
     pub(crate) tasks: JoinSet<()>,
     /// What tells them to stop.
     pub(crate) stopping: watch::Sender<bool>,
+}
+
+/// A listener on `listen`, and what is done once a signal tells the process
+/// to stop.
+///
+/// The signals are listened for before the address is, so a process that is
+/// listening is one a signal stops rather than ends.
+///
+/// # Errors
+///
+/// [`HostError::Signal`] where the signals cannot be listened for, and
+/// [`HostError::Bind`] where the address cannot be.
+pub(crate) async fn bound(
+    listen: SocketAddr,
+) -> Result<(TcpListener, impl Future<Output = ()> + Send), HostError> {
+    let signalled = signalled().map_err(HostError::Signal)?;
+    let listener = TcpListener::bind(listen).await.map_err(HostError::Bind)?;
+    Ok((listener, signalled))
+}
+
+/// Serves `app` on `listener`, as [`serve`] says, once `notes` was told
+/// where it listens.
+pub(crate) async fn listening<C: Send + Sync + 'static, K: Hold>(
+    app: Arc<App<C, K>>,
+    listener: TcpListener,
+    stop: impl Future<Output = ()>,
+    background: Background,
+    terms: Terms,
+    notes: &Notes,
+) {
+    if let Ok(address) = listener.local_addr() {
+        notes.write(Level::Info, &format!("listening on {address}"));
+    }
+    // On the heap, as a caller awaits this within a future of its own.
+    Box::pin(serve(app, listener, stop, background, terms, notes)).await;
 }
 
 /// Serves `app` on each connection `listener` accepts, as
@@ -249,7 +285,7 @@ async fn answered<C: Send + Sync + 'static, K: Hold>(
 ///
 /// Where the operating system will not let the process listen for them.
 #[cfg(unix)]
-pub(crate) fn signalled() -> io::Result<impl Future<Output = ()> + Send> {
+fn signalled() -> io::Result<impl Future<Output = ()> + Send> {
     use tokio::signal::unix::{SignalKind, signal};
     let mut terminate = signal(SignalKind::terminate())?;
     let mut interrupt = signal(SignalKind::interrupt())?;
@@ -265,7 +301,7 @@ pub(crate) fn signalled() -> io::Result<impl Future<Output = ()> + Send> {
 ///
 /// None here: ctrl-c is listened for once this is awaited.
 #[cfg(not(unix))]
-pub(crate) fn signalled() -> io::Result<impl Future<Output = ()> + Send> {
+fn signalled() -> io::Result<impl Future<Output = ()> + Send> {
     Ok(async {
         tokio::signal::ctrl_c().await.ok();
     })

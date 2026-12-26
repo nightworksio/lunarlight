@@ -6,13 +6,16 @@ use std::pin::pin;
 use std::sync::Arc;
 use std::time::{Duration, SystemTime};
 
-use lunarlight_clock::{Clock, Timer};
+use lunarlight_clock::{Clock, SystemClock, Timer};
 use lunarlight_moth::{App, Hold, Level};
 use lunarlight_port::{Raced, first};
 use lunarlight_schedule::Schedule;
+use tokio::sync::watch;
+use tokio::task::JoinSet;
 
 use crate::notes::Notes;
-use crate::task::isolated;
+use crate::task::{isolated, stopped};
+use crate::timer::TokioTimer;
 
 /// The longest a wait for a job's instant lasts before the clock is read
 /// again: a minute.
@@ -23,6 +26,37 @@ use crate::task::isolated;
 /// was set back, or as long after its instant as the machine slept; read
 /// again each minute, it runs within a minute of when it should.
 const LONGEST_WAIT: Duration = Duration::from_secs(60);
+
+/// A task for each of `app`'s scheduled jobs, which fires it as [`run`]
+/// says, by the machine's clock and tokio's timer, until `told` says the
+/// process stops.
+pub(crate) fn spawned<C: Send + Sync + 'static, H: Hold>(
+    app: &Arc<App<C, H>>,
+    told: &watch::Receiver<bool>,
+    notes: &Notes,
+) -> JoinSet<()> {
+    let mut tasks = JoinSet::new();
+    let scheduled: Vec<(String, Schedule)> = app
+        .jobs()
+        .map(|(name, schedule)| (name.to_owned(), schedule.clone()))
+        .collect();
+    for (name, schedule) in scheduled {
+        let (app, stop, notes) = (Arc::clone(app), stopped(told.clone()), notes.clone());
+        tasks.spawn(async move {
+            run(
+                &app,
+                &name,
+                &schedule,
+                &SystemClock,
+                &TokioTimer,
+                stop,
+                &notes,
+            )
+            .await;
+        });
+    }
+    tasks
+}
 
 /// Fires `app`'s job `name` at each instant `schedule` fires after
 /// `clock`'s now, waiting on `timer`, until `stop` is done or the schedule

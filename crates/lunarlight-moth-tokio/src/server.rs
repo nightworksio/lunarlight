@@ -1,0 +1,169 @@
+//! A native process that serves an application and opens nothing for it.
+
+use std::fmt;
+use std::future::Future;
+use std::net::SocketAddr;
+use std::sync::Arc;
+use std::time::Duration;
+
+use lunarlight_moth::{App, Hold, Line};
+use lunarlight_moth_queue::Queues;
+use lunarlight_rand::SystemRandom;
+use lunarlight_redact::Redactor;
+use tokio::net::TcpListener;
+use tokio::sync::watch;
+
+use crate::connections::{Connections, GRACE, Terms};
+use crate::error::HostError;
+use crate::jobs;
+use crate::notes::Notes;
+use crate::serve::{self, Background};
+
+/// A native process that serves an application and opens nothing for it: no
+/// database, no egress and no queue.
+///
+/// It serves a request, a stream, a WebSocket and a scheduled job as a
+/// `Host` does, its connections held by the same [`Connections`]. What the
+/// application's context holds is the application's to make.
+///
+/// ```no_run
+/// use lunarlight_moth::App;
+/// use lunarlight_moth_tokio::{Server, listen_from_environment};
+///
+/// #[tokio::main(flavor = "current_thread")]
+/// async fn main() -> Result<(), Box<dyn std::error::Error>> {
+///     let listen = listen_from_environment(|name| std::env::var(name).ok())?;
+///     let app = App::new(()).get("/hello", || async { "hello" })?;
+///     Server::new().serve(app, listen).await?;
+///     Ok(())
+/// }
+/// ```
+pub struct Server {
+    terms: Terms,
+    notes: Notes,
+}
+
+/// How it holds its connections, and how long it gives them as it stops.
+impl fmt::Debug for Server {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        f.debug_struct("Server")
+            .field("connections", &self.terms.connections)
+            .field("grace", &self.terms.grace)
+            .finish_non_exhaustive()
+    }
+}
+
+impl Default for Server {
+    fn default() -> Self {
+        Self::new()
+    }
+}
+
+impl Server {
+    /// A server that holds its connections as [`Connections::new`] says,
+    /// gives its work twenty seconds to finish as it stops, and writes what
+    /// it says of itself to the process's standard error.
+    #[must_use]
+    pub fn new() -> Self {
+        Self {
+            terms: Terms {
+                connections: Connections::new(),
+                grace: GRACE,
+            },
+            notes: Notes::new(),
+        }
+    }
+
+    /// The same, holding its connections as `connections` says.
+    #[must_use]
+    pub fn connections(mut self, connections: Connections) -> Self {
+        self.terms.connections = connections;
+        self
+    }
+
+    /// The same, giving the requests in flight and a scheduled job that is
+    /// running `grace` to finish once it is told to stop, before they are
+    /// cut. What the application keeps to do once it has answered is done
+    /// after, for at most five seconds more.
+    #[must_use]
+    pub fn grace(mut self, grace: Duration) -> Self {
+        self.terms.grace = grace;
+        self
+    }
+
+    /// The same, writing what it says of itself to `sink`, each a line as
+    /// `lunarlight_moth`'s `host_line` writes one.
+    #[must_use]
+    pub fn notes(mut self, sink: impl Fn(&Line) + Send + Sync + 'static) -> Self {
+        self.notes.sink = Arc::new(sink);
+        self
+    }
+
+    /// The same, passing what it says of itself through `redactor`: the one
+    /// the application's lines pass through, which knows the secrets it
+    /// holds.
+    #[must_use]
+    pub fn redactor(mut self, redactor: Redactor) -> Self {
+        self.notes.redactor = Some(redactor);
+        self
+    }
+
+    /// Serves `app` on `listen` until the process is told to stop, by
+    /// `SIGTERM` or ctrl-c, as [`Server::serve_on`] says.
+    ///
+    /// The signals are listened for before the address is, so a process
+    /// that is listening is one a signal stops rather than ends.
+    ///
+    /// # Errors
+    ///
+    /// [`HostError::Signal`] where the signals cannot be listened for,
+    /// [`HostError::Bind`] where the address cannot be, and as
+    /// [`Server::serve_on`] says.
+    pub async fn serve<C: Send + Sync + 'static, K: Hold>(
+        self,
+        app: App<C, K>,
+        listen: SocketAddr,
+    ) -> Result<(), HostError> {
+        let (listener, signalled) = serve::bound(listen).await?;
+        self.serve_on(app, listener, signalled).await
+    }
+
+    /// Serves `app` on the connections `listener` accepts until `stop` is
+    /// done.
+    ///
+    /// The application is given this machine's source of random bytes for
+    /// its requests' ids and started, its start steps run; its scheduled
+    /// jobs are fired at the instants their schedules fire; and each
+    /// connection is served as [`Connections`] says. Once `stop` is done,
+    /// no connection is accepted and no job begins, and what is under way
+    /// is given its grace.
+    ///
+    /// # Errors
+    ///
+    /// [`HostError::Unqueued`] where the application consumes a queue: with
+    /// no database there is none to poll, and a consumer nothing is handed
+    /// to would be found out by the messages that pile up. And
+    /// [`HostError::Start`] where the application did not start. Nothing is
+    /// served after either.
+    pub async fn serve_on<C: Send + Sync + 'static, K: Hold>(
+        self,
+        app: App<C, K>,
+        listener: TcpListener,
+        stop: impl Future<Output = ()>,
+    ) -> Result<(), HostError> {
+        if app.extension::<Queues>().is_some() {
+            return Err(HostError::Unqueued);
+        }
+        let Self { terms, notes } = self;
+        let app = app.random(SystemRandom).start().await;
+        let app = Arc::new(app.map_err(HostError::Start)?);
+        let (stopping, told) = watch::channel(false);
+        let tasks = jobs::spawned(&app, &told, &notes);
+        let background = Background { tasks, stopping };
+        serve::listening(app, listener, stop, background, terms, &notes).await;
+        Ok(())
+    }
+}
+
+#[cfg(test)]
+mod tests;

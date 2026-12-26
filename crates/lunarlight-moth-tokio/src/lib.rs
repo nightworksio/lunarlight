@@ -2,7 +2,8 @@
 //! store in Postgres or a SQLite file, the kit's native egress, a timer for
 //! scheduled jobs, and the queues polled from a table of the database.
 //!
-//! [`Host`] is what an application's `main` builds.
+//! [`Host`] is what an application's `main` builds, or [`Server`] where it
+//! needs no database.
 //!
 //! [`Host::open`] opens the database its [`Config`] names, through
 //! `lunarlight-store-postgres` or `lunarlight-store-sqlite`, chosen where
@@ -119,6 +120,10 @@
 //!   [`TableQueue`], [`TokioFiles`], the files below a directory of the
 //!   machine, the machine's clock and randomness, and [`TokioTimer`];
 //!   and [`HostError`], why it did not open or serve.
+//! - [`Server`], a process that opens nothing: it serves a request, a stream,
+//!   a WebSocket and a scheduled job as `Host` does, where
+//!   [`listen_from_environment`] says or on any other address, and refuses
+//!   an application that consumes a queue.
 //!
 //! # Its place
 //!
@@ -153,6 +158,7 @@ mod open;
 mod places;
 mod polling;
 mod serve;
+mod server;
 mod socket;
 mod stalled;
 mod store;
@@ -167,5 +173,6 @@ pub use error::{ConfigError, HostError};
 pub use files::TokioFiles;
 pub use host::{Host, HttpEgress, SocketEgress, TableQueue};
 pub use listen::{LISTEN, PORT, listen_from_environment};
+pub use server::Server;
 pub use store::Store;
 pub use timer::TokioTimer;

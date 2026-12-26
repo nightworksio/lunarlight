@@ -4,7 +4,8 @@ Moth on a native process: requests served by `hyper` over `tokio`, the
 store in Postgres or a SQLite file, the kit's native egress, a timer for
 scheduled jobs, and the queues polled from a table of the database.
 
-`Host` is what an application's `main` builds.
+`Host` is what an application's `main` builds, or `Server` where it
+needs no database.
 
 `Host::open` opens the database its `Config` names, through
 `lunarlight-store-postgres` or `lunarlight-store-sqlite`, chosen where
@@ -121,6 +122,10 @@ async fn main() -> Result<(), Box<dyn std::error::Error>> {
   `TableQueue`, `TokioFiles`, the files below a directory of the
   machine, the machine's clock and randomness, and `TokioTimer`;
   and `HostError`, why it did not open or serve.
+- `Server`, a process that opens nothing: it serves a request, a stream,
+  a WebSocket and a scheduled job as `Host` does, where
+  `listen_from_environment` says or on any other address, and refuses
+  an application that consumes a queue.
 
 ## Its place
 
