@@ -105,6 +105,30 @@ class Workflows(unittest.TestCase):
         self.assertIn("        smoke supply-chain\n", body)
 
 
+class Again(unittest.TestCase):
+    def outputs(self, paths: list[str], again: set[str], answer: str = "") -> dict:
+        found = affected.outputs("run", reach(paths, answer), ROOT, HOSTS, CORE, frozenset(again))
+        return {**found, "suites": json.loads(found["suites"]), "standalone": json.loads(found["standalone"])}
+
+    def test_a_landed_push_reaches_the_suites_left_red_alone_over_the_whole_workspace(self):
+        found = self.outputs([], {"rust", "wasm"})
+        self.assertEqual((found["suites"], found["packages"], found["standalone"]), (["rust", "wasm"], "", []))
+        self.assertEqual(self.outputs([], set())["suites"], [])
+        found = self.outputs(["crates/lunarlight-codegen/src/lib.rs"], {"go"}, "crate lunarlight-codegen\n")
+        self.assertIn("go", found["suites"])
+        self.assertIn("clippy", found["suites"])
+        self.assertEqual(found["packages"], "")
+
+    def test_the_workspaces_under_standalone_are_asked_again_by_their_name(self):
+        found = self.outputs([], {"standalone"})
+        self.assertEqual(found["suites"], [])
+        self.assertIn("lunarlight-moth-fastly", found["standalone"])
+
+    def test_a_name_that_is_no_suite_s_is_refused(self):
+        with self.assertRaisesRegex(ValueError, "no suite is named clipy"):
+            self.outputs([], {"clipy", "rust"})
+
+
 class Suites(unittest.TestCase):
     def test_a_file_every_check_reads_reaches_every_suite(self):
         self.assertEqual(suites([".cargo/config.toml"], "everything\n"), set(affected.SUITES))

@@ -11,6 +11,10 @@ import tempfile
 import unittest
 
 ROOT = pathlib.Path(__file__).resolve().parents[2]
+sys.path.insert(0, str(ROOT / ".github/scripts"))
+import affected  # noqa: E402
+import landed  # noqa: E402
+
 SCRIPT = ROOT / ".github/scripts/landed.py"
 REPOSITORY = "nightworksio/lunarlight"
 FAKE = """import json, os, sys
@@ -42,23 +46,32 @@ class Landed(unittest.TestCase):
         return self.git("rev-parse", "HEAD")
 
     def answer(self, *, main="success", pull="success", against=None, owner=REPOSITORY, event="push",
-               before=None, head=None, answers=None) -> str:
+               before=None, head=None, answers=None, jobs=(), workflow="ci.yml", more=()) -> str:
+        """The commit answered for, or `<commit> <suites asked again>`, where main's run ended `main` with
+        `jobs`, each a name and how it ended, on a page of a hundred each."""
         before, head = before or self.before, head or self.head
 
         def runs(kind: str, commit: str, number: int, conclusion, repository: str) -> dict:
-            path = f"repos/{REPOSITORY}/actions/workflows/ci.yml/runs?event={kind}&head_sha={commit}&per_page=100"
+            path = f"repos/{REPOSITORY}/actions/workflows/{workflow}/runs?event={kind}&head_sha={commit}&per_page=100"
             return {path: {"workflow_runs": [{"id": number, "conclusion": conclusion, "head_sha": commit,
                                               "head_repository": {"full_name": repository}}]}}
         held = {**runs("push", before, 1, main, REPOSITORY), **runs("pull_request", head, 2, pull, owner),
                 f"repos/{REPOSITORY}/actions/runs/2/artifacts?per_page=100": {"artifacts": [
                     {"name": "ci-report"}, {"name": f"checked-against-{against or self.before}"}]}}
+        ran = next(iter(held.values()))["workflow_runs"]
+        ran += [{**ran[0], "id": number, "conclusion": conclusion} for number, conclusion in more]
+        listed = [{"name": name, "conclusion": conclusion} for name, conclusion in jobs]
+        for page in range(1, len(listed) // 100 + 2):
+            held[f"repos/{REPOSITORY}/actions/runs/{max(run['id'] for run in ran)}/jobs"
+                 f"?filter=latest&per_page=100&page={page}"] = {"jobs": listed[(page - 1) * 100:page * 100]}
         env = {**os.environ, "LANDED_API": f"{sys.executable} {self.root / 'fake.py'}", "EVENT": event,
                "FAKE_ANSWERS": json.dumps(held if answers is None else answers), "BEFORE": before,
                "GITHUB_SHA": head, "GITHUB_REPOSITORY": REPOSITORY}
-        run = subprocess.run([sys.executable, str(SCRIPT), "ci.yml"], cwd=self.root, env=env,
+        run = subprocess.run([sys.executable, str(SCRIPT), workflow], cwd=self.root, env=env,
                              capture_output=True, text=True, check=True)
         self.assertTrue(run.stderr.startswith("landed: "), run.stderr)
-        return run.stdout.strip()
+        found = re.fullmatch(r"commit=(.*)\nagain=(.*)\n", run.stdout)
+        return " ".join(filter(None, found.groups()))
 
     def test_the_head_a_pull_request_was_checked_at_is_answered(self):
         self.assertEqual(self.answer(), self.head)
@@ -72,9 +85,51 @@ class Landed(unittest.TestCase):
         self.assertEqual(self.answer(against="0" * 40), "")
 
     def test_what_main_left_unanswered_is_asked_of_the_push(self):
-        for conclusion in ("failure", "cancelled", None):
+        for conclusion in ("failure", "cancelled", "timed_out", None):
             with self.subTest(conclusion=conclusion):
                 self.assertEqual(self.answer(main=conclusion), "")
+
+    def test_a_red_run_before_leaves_the_suites_of_its_red_jobs_alone(self):
+        passed = [("bases", "success"), ("reach", "success"), ("clippy", "success"), ("wasm", "skipped")]
+        for red, asked in [
+            # Run 51979504522, and 51991295045 after it, which asked everything.
+            ([("rust / supply-chain", "failure"), ("report", "failure")], ""),
+            ([("rust / mutants", "failure"), ("report", "failure")], " rust"),
+            ([("rust / mutants shard 3", "cancelled"), ("adapters / spin", "failure")], " rust spin"),
+            ([("alone on wasm32-wasip2", "timed_out")], " rust wasm"),
+            ([("ts / test", "failure"), ("standalone-mutants lunarlight-moth-fastly", "failure")], " standalone ts"),
+            ([("commits", "failure")], ""),
+            ([("go", "failure"), ("c", "failure")], " c go"),
+        ]:
+            with self.subTest(red=red):
+                self.assertEqual(self.answer(main="failure", jobs=[*passed, *red]), self.head + asked)
+
+    def test_a_job_the_others_wait_for_or_that_did_not_answer_leaves_everything(self):
+        for red in [("reach", "failure"), ("bases", "failure"), ("rust / kit", "failure"), ("rust / bases", "failure"),
+                    ("commits", "cancelled"), ("commits", "timed_out"), ("a job of no table", "failure")]:
+            with self.subTest(red=red):
+                self.assertEqual(self.answer(main="failure", jobs=[("clippy", "failure"), red]), "")
+
+    def test_a_red_job_past_the_first_page_is_read(self):
+        many = [(f"rust / mutants shard {number}", "success") for number in range(100)]
+        self.assertEqual(self.answer(main="failure", jobs=[*many, ("windows", "failure")]), f"{self.head} windows")
+
+    def test_the_newest_run_of_the_commit_pushed_over_is_the_one_that_counts(self):
+        self.assertEqual(self.answer(main="failure", more=[(7, "success")]), self.head)
+        self.assertEqual(self.answer(main="success", more=[(7, "cancelled")]), "")
+
+    def test_the_jobs_of_the_other_workflows_are_theirs(self):
+        for workflow, job, asked in [
+            ("php.yml", "php-ext 8.4", " php"), ("php.yml", "php-ext features", " php"),
+            ("php.yml", "extension / mutants", " php"), ("php.yml", "php-ext 8.5 zts", " php-platforms"),
+            ("python.yml", "python-features", " python"), ("python.yml", "wheel macos-arm64", " wheels"),
+        ]:
+            with self.subTest(job=job):
+                self.assertEqual(self.answer(main="failure", workflow=workflow, jobs=[(job, "failure")]),
+                                 self.head + asked)
+        for workflow, job in [("php.yml", "clippy"), ("python.yml", "reach"), ("php.yml", "commits")]:
+            with self.subTest(job=job):
+                self.assertEqual(self.answer(main="failure", workflow=workflow, jobs=[(job, "failure")]), "")
 
     def test_a_pull_request_whose_run_did_not_pass_answers_for_nothing(self):
         for conclusion in ("failure", "cancelled", None):
@@ -103,12 +158,49 @@ class Landed(unittest.TestCase):
                 self.assertEqual(run.returncode, 2)
 
 
+class Table(unittest.TestCase):
+    # What a job's name is in a run, where its key is not it, and what is no
+    # job of a push or one the others wait for.
+    NAMES = {"standalone": "standalone lunarlight-moth-fastly",
+             "standalone-mutants": "standalone-mutants lunarlight-moth-fastly", "alone": "alone on host",
+             "php-ext": "php-ext 8.4", "php-ext-macos": "php-ext 8.4 macos", "php-ext-zts": "php-ext 8.4 zts",
+             "php-ext-features": "php-ext features", "wheels": "wheel windows-x64"}
+    CALLS = {"rust": ["smoke", "supply-chain", "test", "coverage", "mutants", "vectors"], "ts": ["test", "mutants"],
+             "extension": ["coverage", "mutants"], "adapters": sorted(affected.WORKFLOWS["adapters"])}
+    NONE = {"bases", "reach", "commits", "bench"}
+
+    def test_every_job_of_a_workflow_is_listed_with_the_suite_its_if_names(self):
+        for workflow, listed in landed.JOBS.items():
+            text = (ROOT / ".github/workflows" / workflow).read_text().split("\njobs:\n", 1)[1]
+            for name, body in re.findall(r"(?m)^  ([\w-]+):\n((?:    .*\n|\n)*)", text):
+                if name in self.NONE:
+                    continue
+                named = re.search(r"^    if: .*suites\), '([\w-]+)'\) \}\}$", body, re.M)
+                names = [f"{name} / {tier}" for tier in self.CALLS.get(name, [])] or [self.NAMES.get(name, name)]
+                for job in names:
+                    with self.subTest(workflow=workflow, job=job):
+                        self.assertEqual(sum(bool(re.fullmatch(pattern, job)) for pattern, _ in listed), 1)
+                        asked = landed.suites(workflow, {"name": job, "conclusion": "failure"})
+                        self.assertLessEqual(asked, {*affected.SUITES, "standalone"})
+                        if named:
+                            self.assertIn(named.group(1), asked)
+
+    def test_the_kit_s_tiers_ask_the_suites_their_calls_name(self):
+        rust = (ROOT / ".github/workflows/ci.yml").read_text()
+        for tier, suite in re.findall(r"suites\), '([\w-]+)'\) && '([\w-]+)' \|\| ''", rust):
+            with self.subTest(tier=suite):
+                self.assertEqual(landed.suites("ci.yml", {"name": f"rust / {suite}", "conclusion": "failure"}), {tier})
+
+
 class Workflows(unittest.TestCase):
     def test_each_workflow_asks_of_itself_and_keeps_what_it_was_checked_against(self):
         for name in ("ci", "php", "python"):
             text = (ROOT / f".github/workflows/{name}.yml").read_text()
             with self.subTest(workflow=name):
                 self.assertEqual(re.findall(r"scripts/landed\.py ([\w.-]+)", text), [f"{name}.yml"])
+                self.assertIn(f'run: python3 .github/scripts/landed.py {name}.yml >> "$GITHUB_OUTPUT"\n', text)
+                self.assertRegex(text, r"\n          AGAIN: \$\{\{ (steps\.landed|needs\.bases)\.outputs\.again \}\}\n"
+                                       r"          BASE: .*\n        run: \.github/scripts/affected\.py run ")
                 self.assertIn("name: checked-against-${{ steps.against.outputs.base }}\n", text)
                 self.assertIn('if [ "$(git rev-parse HEAD^1)" = "$BASE" ]; then echo "base=${BASE}"', text)
                 # What a landed push does not ask again, a night does.

@@ -3,14 +3,19 @@ python3 .github/scripts/landed.py <workflow file>
 
 Work lands by fast-forward (land.py), so main's new head is the very commit
 the pull request's checks ran on, and a run of the push would ask the same
-of the same tree again. This prints the pushed commit where that is so,
-which affected.py takes as the base a push reaches nothing since, and
-prints nothing where any of this does not hold, so the push runs
-everything:
+of the same tree again. This prints `commit=` and the pushed commit where
+that is so, which affected.py takes as the base a push reaches nothing
+since, and `again=` and the suites asked again all the same. It prints both
+empty where any of this does not hold, so the push runs everything:
 
 - the commit pushed over, BEFORE, is in the history of the new head, and
-  the run of <workflow file> its own push started passed. What that commit
-  left red, cancelled or unfinished is asked of this push;
+  the run of <workflow file> its own push started has ended. Where it
+  passed, nothing is asked again. Where it failed, the suites of the jobs
+  that failed are (JOBS), and no other: every other job passed on BEFORE,
+  or was passed over since it was answered before that. A job every push
+  runs is asked by being run. One that is not listed, such as one the
+  others wait for, asks everything, and so does a run that was cancelled or has
+  not ended, since what it did not reach is not told apart;
 - a run of <workflow file> for a pull request of this repository passed on
   the new head, against a base that BEFORE holds. GitHub forgets the base
   of a run once its pull request is closed, so the run keeps it as the name
@@ -21,7 +26,7 @@ everything:
 A pull request against another branch is held to the same: its base is a
 commit main holds by the time its head lands, or it answers for nothing.
 
-It reads EVENT, BEFORE and GITHUB_SHA, asks the API through `gh api`, or
+It reads EVENT, BEFORE and GITHUB_SHA, writes step outputs, asks the API through `gh api`, or
 the command LANDED_API names, with GITHUB_REPOSITORY and a GH_TOKEN of
 `actions: read`, and says on stderr why it answers as it does. An API that
 does not answer is a push that runs everything, never a failure."""
@@ -33,8 +38,33 @@ import subprocess
 import sys
 from typing import Any
 
-# The workflows whose pull request runs keep what they were checked against.
-WORKFLOWS = ("ci.yml", "php.yml", "python.yml")
+# The jobs of a push's run, by the workflow whose pull request runs keep what
+# they were checked against: a job's whole name, and the suites
+# (affected.py) that ask it again, none where every push runs it.
+JOBS: dict[str, list[tuple[str, tuple[str, ...]]]] = {
+    "ci.yml": [
+        (r"links|unused|markdown|lines|signed-off|scripts|package-age|report", ()),
+        (r"rust / (smoke|supply-chain)", ()),
+        (r"clippy|codegen-layout|wasm|moth-hosts|c|miri|windows|go|auth", ("{job}",)),
+        (r"rust / (test|mutants|mutants shard .+)|docs|msrv", ("rust",)),
+        # The targets it builds for are those of the suite `wasm`.
+        (r"alone on .+", ("rust", "wasm")),
+        (r"rust / coverage", ("coverage",)),
+        (r"rust / vectors", ("vectors",)),
+        (r"ts / (test|mutants|mutants shard .+)|temporal", ("ts",)),
+        (r"standalone(-mutants)? .+", ("standalone",)),
+        (r"adapters / (?P<adapter>contract-clients|deno-kv|dynamodb|postgres|spin|wasmtime|workerd)", ("{adapter}",)),
+    ],
+    "php.yml": [
+        (r"php-ext ([0-9.]+|features)|extension / (coverage|mutants|mutants shard .+)", ("php",)),
+        (r"php-ext [0-9.]+ (macos|zts)", ("php-platforms",)),
+    ],
+    "python.yml": [
+        (r"python|python-features", ("python",)),
+        (r"wheel .+", ("wheels",)),
+    ],
+}
+PAGE = 100
 COMMIT = re.compile(r"[0-9a-f]{40}")
 KEPT = re.compile(r"checked-against-([0-9a-f]{40})")
 
@@ -60,13 +90,50 @@ def holds(commit: str, ancestor: str) -> bool:
                           capture_output=True, check=False).returncode == 0
 
 
-def passed(repository: str, workflow: str, event: str, commit: str) -> list[int]:
+def runs(repository: str, workflow: str, event: str, commit: str) -> list[dict]:
     """The runs of `workflow` on `commit` for `event`, of this repository's
-    own branches, that passed."""
+    own branches."""
     found = api(f"repos/{repository}/actions/workflows/{workflow}/runs?event={event}&head_sha={commit}&per_page=100")
-    return [run["id"] for run in found["workflow_runs"]
-            if run["conclusion"] == "success" and run["head_sha"] == commit
-            and (run.get("head_repository") or {}).get("full_name") == repository]
+    return [run for run in found["workflow_runs"]
+            if run["head_sha"] == commit and (run.get("head_repository") or {}).get("full_name") == repository]
+
+
+def suites(workflow: str, job: dict) -> set[str]:
+    """The suites that ask `job`, which did not pass, again."""
+    name, ended = job["name"], job["conclusion"]
+    # Whether each commit builds is answered by a run that fails as by one
+    # that passes (green-base.sh, ANSWERED), and by no other.
+    if workflow == "ci.yml" and name == "commits" and ended == "failure":
+        return set()
+    for pattern, asked in JOBS[workflow]:
+        if found := re.fullmatch(pattern, name):
+            return {suite.format(job=name, **found.groupdict()) for suite in asked}
+    raise Everything(f"its job {name} ended {ended}, which no suite asks again alone")
+
+
+def again(repository: str, workflow: str, run: int) -> set[str]:
+    """The suites a failed run of `workflow` leaves to ask again."""
+    left: list[dict] = []
+    page, listed = 1, PAGE
+    while listed == PAGE:
+        jobs = api(f"repos/{repository}/actions/runs/{run}/jobs?filter=latest&per_page={PAGE}&page={page}")["jobs"]
+        left += [job for job in jobs if job["conclusion"] not in ("success", "skipped")]
+        page, listed = page + 1, len(jobs)
+    if not left:
+        raise Everything(f"run {run} failed at no job")
+    return set().union(*(suites(workflow, job) for job in left))
+
+
+def unanswered(repository: str, workflow: str, before: str) -> set[str]:
+    """The suites main's newest run of `workflow` on `before` leaves to ask
+    again."""
+    newest = max(runs(repository, workflow, "push", before), key=lambda run: run["id"], default=None)
+    ended = newest and newest["conclusion"]
+    if ended == "success":
+        return set()
+    if ended == "failure":
+        return again(repository, workflow, newest["id"])
+    raise Everything(f"no push run of {workflow} ended by itself on {before[:12]}, which it goes on from")
 
 
 def bases(repository: str, run: int) -> list[str]:
@@ -76,33 +143,36 @@ def bases(repository: str, run: int) -> list[str]:
     return [name.group(1) for name in names if name]
 
 
-def landed(workflow: str) -> str:
-    """The pushed commit, where its pull request's run answers for it."""
+def landed(workflow: str) -> tuple[str, set[str]]:
+    """The pushed commit, where its pull request's run answers for it, and
+    the suites asked again all the same."""
     repository = os.environ.get("GITHUB_REPOSITORY", "")
     before, head = os.environ.get("BEFORE", ""), os.environ.get("GITHUB_SHA", "")
     if os.environ.get("EVENT") != "push":
         raise Everything("it is no push")
     if not (COMMIT.fullmatch(before) and COMMIT.fullmatch(head)) or not holds(head, before):
         raise Everything("it is no fast-forward")
-    if not passed(repository, workflow, "push", before):
-        raise Everything(f"no push run of {workflow} passed on {before[:12]}, which it goes on from")
-    for run in passed(repository, workflow, "pull_request", head):
-        if any(holds(before, base) for base in bases(repository, run)):
-            print(f"landed: run {run} answered for {head[:12]}", file=sys.stderr)
-            return head
+    left = unanswered(repository, workflow, before)
+    for run in runs(repository, workflow, "pull_request", head):
+        if run["conclusion"] == "success" and any(holds(before, base) for base in bases(repository, run["id"])):
+            print(f"landed: run {run['id']} answered for {head[:12]}, and what {before[:12]} left red is asked "
+                  f"again: {' '.join(sorted(left)) or 'nothing'}", file=sys.stderr)
+            return head, left
     raise Everything(f"no pull request's run of {workflow} answers for {head[:12]}")
 
 
 def main(arguments: list[str]) -> int:
     # The name asked with is the one written above, never the argument's own.
-    asked = [workflow for workflow in WORKFLOWS if [workflow] == arguments]
+    asked = [workflow for workflow in JOBS if [workflow] == arguments]
     if not asked:
-        print(f"usage: landed.py {' | '.join(WORKFLOWS)}", file=sys.stderr)
+        print(f"usage: landed.py {' | '.join(JOBS)}", file=sys.stderr)
         return 2
+    commit, left = "", set()
     try:
-        print(landed(asked[0]))
+        commit, left = landed(asked[0])
     except (Everything, KeyError, TypeError) as why:
         print(f"landed: everything is run, as {why}", file=sys.stderr)
+    print(f"commit={commit}\nagain={' '.join(sorted(left))}")
     return 0
 
 

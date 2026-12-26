@@ -1,31 +1,30 @@
 # The gate: formatting, clippy, every fuzz target built, the suite with the
 # architecture tests, line coverage, the oldest supported toolchain, the
 # wasm32 builds of every core crate, the dependency audits, the age of each
-# release a lockfile gains, the shared
-# vectors, spelling, links, Markdown, the line cap, the sign-offs, the scripts and the workflows
-# themselves, the adapters against their real backends and runtimes, the
-# TypeScript packages, the Go module, the Fastly workspaces, the C ABI's
-# header and its native and wasm32 builds, Miri over the C ABI, Moth's hosts
-# built for their targets, the files adapter's tests on Windows, each crate
-# built by itself, and mutation testing in shards. Formatting, spelling,
-# the workflows, the
-# suite, coverage, the dependency audits, the mutants and the vectors are
-# the kit's tiers (kit-rust.yml, kit-ts.yml), which the rust and ts jobs
-# call as a project that builds on Lunarlight calls them. The
+# release a lockfile gains, the shared vectors, spelling, links, Markdown,
+# the line cap, the sign-offs, the scripts and the workflows themselves, the
+# adapters against their real backends and runtimes, the TypeScript
+# packages, the Go module, the Fastly workspaces, the C ABI's header and its
+# native and wasm32 builds, Miri over the C ABI, Moth's hosts built for
+# their targets, the files adapter's tests on Windows, each crate built by
+# itself, and mutation testing in shards. Formatting, spelling, the
+# workflows, the suite, coverage, the dependency audits, the mutants and the
+# vectors are the kit's tiers (kit-rust.yml, kit-ts.yml), which the rust and
+# ts jobs call as a project that builds on Lunarlight calls them. The
 # ext-lunarlight workspace is php.yml's, and the Python extension and
-# packages are python.yml's. The benchmarks run nightly, every
-# mutant over a week of nights in whole.yml, and the fuzz targets in
-# fuzz.yml. `just ci` runs the same steps locally, in its own order, all
-# but these: the mutants, which are too heavy to run before every push,
-# and the jobs that need a tool or a backend `just ci` does not ask a
-# machine to have. Each of those has a recipe of its own, named beside its
-# job. gitleaks is in security.yml and `just ci` runs it too.
+# packages are python.yml's. The benchmarks run nightly, every mutant over a
+# week of nights in whole.yml, and the fuzz targets in fuzz.yml. `just ci`
+# runs the same steps locally, in its own order, all but these: the mutants,
+# which are too heavy to run before every push, and the jobs that need a
+# tool or a backend `just ci` does not ask a machine to have. Each of those
+# has a recipe of its own, named beside its job. gitleaks is in security.yml
+# and `just ci` runs it too.
 #
 # A pull request runs the suites whose answer its change can alter, over the
 # crates it reaches (the reach job, affected.py). Main's push runs them all,
-# but where it brings the very commit a pull request's run passed on, over a
-# main that passed, which is not asked again (landed.py), and the nightly run
-# takes everything, so nothing lands unasked for long.
+# but where it brings the very commit a pull request's run passed on, which
+# is asked again only what main left red before it (landed.py), and the
+# nightly run takes everything, so nothing lands unasked for long.
 name: ci
 
 # A batch is pushed to main, and this runs on each push, as php.yml,
@@ -77,6 +76,7 @@ jobs:
       ts: ${{ steps.bases.outputs.ts }}
       age: ${{ steps.bases.outputs.age }}
       landed: ${{ steps.landed.outputs.commit }}
+      again: ${{ steps.landed.outputs.again }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -103,14 +103,13 @@ jobs:
             if [ "$EVENT" = push ]; then base="$(ANSWERED="$answered" .github/scripts/green-base.sh "${tier#*=}" "$BEFORE")"; fi
             echo "${tier%%=*}=${base}" >> "$GITHUB_OUTPUT"
           done
-
       # The pushed commit, where its pull request's run answered for it.
       - id: landed
         env:
           EVENT: ${{ github.event_name }}
           BEFORE: ${{ github.event.before }}
           GH_TOKEN: ${{ github.token }}
-        run: echo "commit=$(python3 .github/scripts/landed.py ci.yml)" >> "$GITHUB_OUTPUT"
+        run: python3 .github/scripts/landed.py ci.yml >> "$GITHUB_OUTPUT"
       # What landed.py reads once this commit has landed on main. GitHub can
       # name a base older than the one it merged with, and then nothing is
       # kept, as the change was not read from the tree the run checks.
@@ -163,7 +162,8 @@ jobs:
   # suites it runs, which every job below names in its `if`, and the crates
   # and the workspaces under standalone/ they take. A push, a nightly run and
   # one started by hand run every suite over everything, but a push whose
-  # commit its pull request's run answered for (bases) reaches none.
+  # commit its pull request's run answered for (bases) reaches those main left
+  # red before it alone.
   reach:
     needs: bases
     runs-on: ubuntu-latest
@@ -189,6 +189,7 @@ jobs:
         run: .github/scripts/affected.py ts "$TS"
       - id: suites
         env:
+          AGAIN: ${{ needs.bases.outputs.again }}
           BASE: ${{ github.event.pull_request.base.sha || needs.bases.outputs.landed }}
         run: .github/scripts/affected.py run ${BASE:+"$BASE"}
 
@@ -344,8 +345,7 @@ jobs:
         if [ "$EVENT" = pull_request ]; then .github/scripts/vectors-touched.sh "$(git merge-base "$BASE" HEAD)"; fi
         if [ "$EVENT" = push ]; then .github/scripts/vectors-touched.sh "${BASE:?no push passed rust / vectors, so the vectors rule has nothing to compare with}"; fi
 
-  # The adapters against their real backends and runtimes, and the clients a
-  # contract makes (adapters.yml), each where the change reaches it.
+  # The adapters against their real backends, and a contract's clients.
   adapters:
     needs: reach
     uses: ./.github/workflows/adapters.yml # zizmor: ignore[self-repository] the $/ form is one actionlint refuses
@@ -679,9 +679,8 @@ jobs:
           path: target/lunarlight-web
 
   # Each of Moth's hosts built for the target it runs on, without a warning
-  # (SPEC 2.4): a host reaches its runtime, so the wasm job builds none of
-  # them. The script asks `lunarlight-arch` for each host and its target.
-  # `just moth-hosts` runs the same.
+  # (SPEC 2.4): a host reaches its runtime, so the wasm job builds none of them.
+  # lunarlight-arch names each and its target. `just moth-hosts` runs the same.
   moth-hosts:
     needs: reach
     if: ${{ contains(fromJSON(needs.reach.outputs.suites), 'moth-hosts') }}
@@ -891,9 +890,8 @@ jobs:
             !**/fixtures/**
             !examples/ci/**
 
-  # No tracked file is longer than 1000 lines. Lockfiles, images and vectors
-  # are not counted. No paragraph of prose in the Markdown fills more than
-  # six lines (paragraphs.py).
+  # No tracked file is longer than 1000 lines, but a lockfile, an image or a
+  # vector, and no paragraph of the Markdown than six (paragraphs.py).
   lines:
     runs-on: ubuntu-latest
     timeout-minutes: 10

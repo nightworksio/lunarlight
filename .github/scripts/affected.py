@@ -12,6 +12,10 @@ the suites, the jobs of ci.yml, adapters.yml, php.yml, python.yml and
 codeql.yml, whose answer the change can alter. A pull request runs those alone. A push to main,
 a nightly run and one started by hand run every suite.
 
+AGAIN names suites asked whatever the change reaches, over the whole
+workspace, and `standalone` for every workspace under standalone/: what a
+push that lands a checked commit has still to ask (landed.py).
+
 With no base everything is reached, and so it is where a changed file is one
 every check reads or one nothing here knows, since a check passed over by
 mistake passes unseen.
@@ -293,15 +297,18 @@ def languages(reach: Reach) -> list[str]:
                    for path in reach.paths)]
 
 
-def outputs(name: str, reach: Reach, root: pathlib.Path, hosts: set[str], core: set[str]) -> dict[str, str]:
+def outputs(name: str, reach: Reach, root: pathlib.Path, hosts: set[str], core: set[str],
+            again: frozenset[str] = frozenset()) -> dict[str, str]:
+    if unknown := again - {*SUITES, "standalone"}:
+        raise ValueError(f"no suite is named {', '.join(sorted(unknown))}")
     whole = reach.all()
     return {
         "everything": str(reach.all(name)).lower(),
         "ts": "" if whole else " ".join(sorted(reach.ts)),
         "vectors": "" if whole else " ".join(sorted(reach.vectors)),
-        "suites": json.dumps(suites(reach, root, hosts, core)),
-        "packages": "" if whole else " ".join(sorted(reach.crates)),
-        "standalone": json.dumps(standalone(reach, root)),
+        "suites": json.dumps(sorted({*suites(reach, root, hosts, core), *(again - {"standalone"})})),
+        "packages": "" if whole or again else " ".join(sorted(reach.crates)),
+        "standalone": json.dumps(standalone(Reach(everything={"all"}) if "standalone" in again else reach, root)),
         "languages": json.dumps(languages(reach)),
     }
 
@@ -340,7 +347,9 @@ def main() -> int:
     reach = since(base) if base else Reach(everything={"all"})
     hosts, core = (set() if reach.all() else {line.split(" ")[0] for line in arch(table).splitlines()}
                    for table in ("hosts", "core"))
-    written = "".join(f"{name}-{key}={value}\n" for key, value in outputs(name, reach, ROOT, hosts, core).items())
+    again = frozenset(os.environ.get("AGAIN", "").split())
+    found = outputs(name, reach, ROOT, hosts, core, again)
+    written = "".join(f"{name}-{key}={value}\n" for key, value in found.items())
     print(f"affected: since {base or 'the start'}, the change reaches:\n{written}", end="")
     if target := os.environ.get("GITHUB_OUTPUT"):
         with open(target, "a", encoding="utf-8") as file:

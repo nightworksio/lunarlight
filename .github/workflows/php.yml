@@ -36,8 +36,8 @@ env:
 jobs:
   # Whether a pull request reaches this workflow's suites (affected.py). A
   # push runs every one of them, as a run started by hand and a night do, but
-  # where it brings the very commit a pull request's run passed on, over a
-  # main that passed: it reaches none (landed.py).
+  # where it brings the very commit a pull request's run passed on: it
+  # reaches what main left red before it, and no other (landed.py).
   reach:
     runs-on: ubuntu-latest
     timeout-minutes: 20
@@ -61,9 +61,10 @@ jobs:
           EVENT: ${{ github.event_name }}
           BEFORE: ${{ github.event.before }}
           GH_TOKEN: ${{ github.token }}
-        run: echo "commit=$(python3 .github/scripts/landed.py php.yml)" >> "$GITHUB_OUTPUT"
+        run: python3 .github/scripts/landed.py php.yml >> "$GITHUB_OUTPUT"
       - id: reach
         env:
+          AGAIN: ${{ steps.landed.outputs.again }}
           BASE: ${{ github.event.pull_request.base.sha || steps.landed.outputs.commit }}
         run: .github/scripts/affected.py run ${BASE:+"$BASE"}
       # What landed.py reads once this commit has landed on main. GitHub can
