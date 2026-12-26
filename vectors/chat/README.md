@@ -25,6 +25,8 @@ is.
 as the head of the module of `crates/lunarlight-chat/tests/vectors/` that
 answers it says. `permalink` asks Slack for the link to a message posted.
 
+`app` asks Slack which app a bot belongs to.
+
 `message`, `replies`, `pinned`, `conversation`, `guild` and `permissions`
 read back a message, the replies in its thread, a channel's pins or a
 forum's pinned posts, what a Slack channel is, which server a Discord
@@ -32,7 +34,7 @@ channel is in, and what a Discord bot may do in its channel.
 
 `crosspost` and `thread` act on a Discord message and its thread, `note`
 says one line about a message posted, in Markdown or as it is already
-written for a Discord bot or a Matrix room, and `commands` and `role`
+written for Slack, a Discord bot or a Matrix room, and `commands` and `role`
 register a Discord application's commands and act on a server's roles.
 
 `callback`, `completed` and `refusal` answer an interaction at once, and
@@ -104,4 +106,9 @@ implementation follow it together.
 | Matrix | an answer seen by the asker alone as a thread under the command, and a room read through the bot's own `/sync` | [Fallback for unthreaded clients](https://spec.matrix.org/latest/client-server-api/#fallback-for-unthreaded-clients); [sync](https://spec.matrix.org/latest/client-server-api/#get_matrixclientv3sync) |
 | Matrix | a room's pinned events not read whole, a page of 15 events with its `end` for as long as there is more, an event's 65,536 bytes with what is bundled beside it, a redaction under the caller's key, and a notice already written | [m.room.pinned_events](https://spec.matrix.org/latest/client-server-api/#mroompinned_events); [Room messages](https://spec.matrix.org/latest/client-server-api/#get_matrixclientv3roomsroomidmessages); [Size limits](https://spec.matrix.org/latest/client-server-api/#size-limits); [Aggregations of child events](https://spec.matrix.org/latest/client-server-api/#aggregations-of-child-events); [Redactions](https://spec.matrix.org/latest/client-server-api/#put_matrixclientv3roomsroomidredacteventidtxnid); [m.notice](https://spec.matrix.org/latest/client-server-api/#mnotice) |
 | Matrix | a sync of every room joined, an answer's parts sent as they are written, and a reply to the bot's own answer, read back as one event, as a press | [sync](https://spec.matrix.org/latest/client-server-api/#get_matrixclientv3sync); [Rich replies](https://spec.matrix.org/latest/client-server-api/#rich-replies); [Get a single event](https://spec.matrix.org/latest/client-server-api/#get_matrixclientv3roomsroomideventeventid) |
-| Slack | an answer through a response URL that replaces no message | [Message responses](https://docs.slack.dev/interactivity/handling-user-interaction#message_responses) |
+| Slack | a post's answer, which repeats the message, longer than is read, and the channel it names | [chat.postMessage](https://docs.slack.dev/reference/methods/chat.postMessage/) |
+| Slack | the app a bot belongs to, a page of history read for one app, and a token of no bot that names its scopes | [bots.info](https://docs.slack.dev/reference/methods/bots.info/); [auth.test](https://docs.slack.dev/reference/methods/auth.test/) |
+| Slack | a button's value of any text, 2000 characters at most, and the dialog that confirms it: 100 characters of a title, 300 of a text, 30 of each label | [Button element](https://docs.slack.dev/reference/block-kit/block-elements/button-element/); [Confirmation dialog object](https://docs.slack.dev/reference/block-kit/composition-objects/confirmation-dialog-object/) |
+| Slack | a line already written as a reply, in its channel too with `reply_broadcast`, 4000 characters at most | [chat.postMessage](https://docs.slack.dev/reference/methods/chat.postMessage/) |
+| Slack | each action of a press, and a command, a press and an event as Socket Mode envelopes carry them | [block_actions](https://docs.slack.dev/reference/interaction-payloads/block_actions-payload); [Using Socket Mode](https://docs.slack.dev/apis/events-api/using-socket-mode/) |
+| Slack | an answer through a response URL that replaces no message, or in parts already written | [Message responses](https://docs.slack.dev/interactivity/handling-user-interaction#message_responses) |
