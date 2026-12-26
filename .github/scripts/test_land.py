@@ -69,7 +69,19 @@ class Land(unittest.TestCase):
                     {"name": "docs", "status": "completed", "conclusion": "skipped"}] if runs is None else runs)]},
             f"repos/{REPOSITORY}/commits/{self.head}/status": {"statuses": statuses or []},
         }
-        return subprocess.run([sys.executable, str(SCRIPT), "5"], cwd=self.clone, capture_output=True, text=True,
+        # Main's push runs, newest first, by workflow: how each ended, or
+        # None where it has not, on main's head where it names no other.
+        main = more.pop("main", {"ci": ["success"]})
+        states = more.pop("states", {})
+        answers[f"repos/{REPOSITORY}/actions/workflows?per_page=100"] = {"workflows": [
+            {"id": at, "name": name, "state": states.get(name, "active")} for at, name in enumerate(main)]}
+        for at, ends in enumerate(main.values()):
+            ran = [end if isinstance(end, tuple) else (end, self.remote_main()) for end in ends]
+            answers[f"repos/{REPOSITORY}/actions/workflows/{at}/runs?branch=main&event=push&per_page=10"] = {
+                "workflow_runs": [{"id": 100 - age, "status": "completed" if end else "in_progress", "conclusion": end,
+                                   "head_sha": sha, "html_url": f"https://runs/{100 - age}"}
+                                  for age, (end, sha) in enumerate(ran)]}
+        return subprocess.run([sys.executable, str(SCRIPT), "5", *more.pop("arguments", [])], cwd=self.clone, capture_output=True, text=True,
                               check=False, env={**os.environ, **ISOLATED, "GITHUB_REPOSITORY": REPOSITORY,
                                                 "LAND_API": f"{sys.executable} {self.root / 'fake.py'}",
                                                 "FAKE_ANSWERS": json.dumps(answers), **more})
@@ -79,6 +91,58 @@ class Land(unittest.TestCase):
         self.assertEqual(run.returncode, 0, run.stderr)
         self.assertEqual(self.remote_main(), self.head)
         self.assertIn(f"moved main from {self.base[:12]} to {self.head[:12]}, #5's head", run.stdout)
+
+    def refused(self, said: str, **more) -> None:
+        run = self.land(**more)
+        self.assertEqual(run.returncode, 1, run.stdout)
+        self.assertIn(said, run.stderr)
+        self.assertEqual(self.remote_main(), self.base)
+
+    def test_a_main_that_is_red_or_has_not_finished_takes_nothing_and_is_named(self):
+        for end, said in [("failure", "is failure"), ("cancelled", "is cancelled"), ("timed_out", "is timed_out"),
+                          ("startup_failure", "is startup_failure"), (None, "has not finished")]:
+            with self.subTest(end=end):
+                self.refused(f"main is not steady: ci {said} on {self.base[:12]} (https://runs/100). ",
+                             main={"php": ["success"], "ci": [end, "success"]})
+
+    def test_every_unsteady_workflow_is_named(self):
+        self.refused("ci is failure on", main={"ci": ["failure"], "php": [None]})
+        self.refused("; php has not finished on", main={"ci": ["failure"], "php": [None]})
+
+    def test_a_workflow_the_head_did_not_start_is_held_to_its_last_push(self):
+        older = "a" * 40
+        self.refused(f"kit is failure on {older[:12]}", main={"ci": ["success"], "kit": [("failure", older)]})
+        run = self.land(main={"ci": ["success", ("failure", older)], "kit": [("success", older)], "pins": [],
+                              "docs": ["skipped"], "gone": ["failure"]}, states={"gone": "disabled_manually"})
+        self.assertEqual(run.returncode, 0, run.stderr)
+        self.assertEqual(self.remote_main(), self.head)
+
+    def test_a_main_whose_runs_have_not_started_takes_nothing(self):
+        """GitHub starts a push's runs a while after it, so main's last push but one still looks like the newest."""
+        self.refused(f"no run of {self.base[:12]}, its head, has started", main={"ci": [("success", "a" * 40)]})
+
+    def test_the_landing_that_repairs_main_says_what_it_repairs(self):
+        arguments = ["--repairs", "ci's  rust / mutants"]
+        run = self.land(main={"ci": ["failure"]}, arguments=arguments, DRY_RUN="1")
+        self.assertIn("which repairs ci's rust / mutants, over: ci is failure on", run.stdout)
+        run = self.land(main={"ci": ["failure"]}, arguments=arguments)
+        self.assertEqual(run.returncode, 0, run.stderr)
+        self.assertIn(f"moved main from {self.base[:12]} to {self.head[:12]}, #5's head, which repairs "
+                      "ci's rust / mutants, over: ci is failure on", run.stdout)
+        self.assertEqual(self.remote_main(), self.head)
+
+    def test_a_repair_is_held_to_its_own_checks_and_to_a_main_that_needs_it(self):
+        arguments = ["--repairs", "ci"]
+        self.refused("main is steady, so there is nothing for --repairs to repair", arguments=arguments)
+        self.refused("test is failure", arguments=arguments, main={"ci": ["failure"]},
+                     runs=[{"name": "test", "status": "completed", "conclusion": "failure"}])
+
+    def test_a_repair_that_does_not_say_of_what_is_refused(self):
+        for arguments in [["--repairs"], ["--repairs", " "], ["--force", "x"], ["--repairs", "a", "b"]]:
+            with self.subTest(arguments=arguments):
+                run = self.land(arguments=arguments, main={"ci": ["failure"]})
+                self.assertEqual(run.returncode, 2)
+                self.assertIn("usage: land.py", run.stderr)
 
     def test_a_dry_run_moves_nothing(self):
         run = self.land(DRY_RUN="1")

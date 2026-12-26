@@ -147,6 +147,11 @@ A tag and a release made with a run's own token start no workflow, so a
   each required check succeeded, every other passed, and the head stands
   on main. The ruleset lets the `tag` job make tags.
 
+  It lands nothing on a `main` that is not steady: where the newest push
+  run of any workflow is red or has not ended, it names each and stops, so
+  one pull request lands at a time. The one that mends `main` lands with
+  `--repairs "<what it repairs>"`, held to its own checks as any other.
+
   A cancelled run is set aside where a run of the same check, by the same
   app and on the same commit, started later, as GitHub cancels a run when
   a newer one starts. A check whose only run was cancelled is named, to be

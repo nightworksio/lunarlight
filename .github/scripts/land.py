@@ -1,4 +1,7 @@
-"""Lands a pull request by fast-forward: python3 .github/scripts/land.py <number>
+"""Lands a pull request by fast-forward:
+
+    python3 .github/scripts/land.py <number>
+    python3 .github/scripts/land.py <number> --repairs <what of main it repairs>
 
 Work lands on main as the very commits that were signed and checked: the
 pull request's branch is rebased onto main and signed again by its owner,
@@ -11,7 +14,18 @@ commit is written anew. This refuses to push where
 - any other check run or status on its head has not passed, but a
   cancelled run that a later run of the same check replaced;
 - its head is not a descendant of main as the remote has it, so the push
-  would not be a fast-forward.
+  would not be a fast-forward;
+- main is not steady: the newest run a push to main started, of any of its
+  workflows, is red or has not ended, or no push run of main's own head has
+  started yet. Each is named.
+
+So one pull request lands at a time, each on a main whose answer is known,
+and a red main is mended before more lands on it. The landing that mends it
+says so with --repairs, and what it repairs, which is printed with what was
+passed over; everything else is asked of it as of any other. It is refused
+where main is steady, as there is nothing to repair. Main's nightly runs hold
+nothing back here: what a night finds by chance or by the day's date is the
+ci-red issue's to tell and the release train's to wait for.
 
 The checks main requires are those its rulesets name, or the lines of
 REQUIRED where it is set; Lunarlight's is `report`, ci.yml's gate, which
@@ -50,6 +64,10 @@ GREEN = {"success", "skipped", "neutral"}
 STARTED = re.compile(r"\d{4}-\d\d-\d\dT\d\d:\d\d:\d\dZ", re.ASCII)
 NUMBER = re.compile(r"[1-9]\d{0,9}", re.ASCII)
 REMOTE = re.compile(r"[A-Za-z0-9][A-Za-z0-9_.-]*")
+
+
+# What a push run of main may have ended as and leave it steady.
+STEADY = {"success", "skipped", "neutral"}
 
 
 class Stop(Exception):
@@ -143,7 +161,44 @@ def open_pull(repository: str, number: int) -> dict:
     raise Stop(f"#{number} is no open pull request to {BRANCH}")
 
 
-def land(number: int) -> str:
+def unsteady(repository: str, main: str) -> list[str]:
+    """Each workflow whose newest push run on BRANCH is red or has not
+    ended. A workflow that a push starts only for some paths is held to the
+    last push that started it. GitHub starts a push's runs a while after it,
+    so where none is of `main`, the head, they have yet to start."""
+    pages = api(f"repos/{repository}/actions/workflows?per_page=100", pages=True)
+    found, heads = [], set()
+    for workflow in (each for page in pages for each in page["workflows"] if each["state"] == "active"):
+        runs = api(f"repos/{repository}/actions/workflows/{workflow['id']}/runs"
+                   f"?branch={BRANCH}&event=push&per_page=10")["workflow_runs"]
+        if not runs:
+            continue
+        newest = max(runs, key=lambda run: run["id"])
+        heads.add(newest["head_sha"])
+        ended = newest.get("conclusion") if newest.get("status") == "completed" else None
+        if ended not in STEADY:
+            found.append(f"{workflow['name']} {'is ' + ended if ended else 'has not finished'} on "
+                         f"{newest['head_sha'][:12]} ({newest['html_url']})")
+    if main not in heads:
+        found.append(f"no run of {main[:12]}, its head, has started")
+    return found
+
+
+def steady(repository: str, main: str, repairs: str | None) -> str:
+    """What is said of a landing that repairs main, or nothing; a Stop where
+    main is not steady and the landing does not say it repairs it."""
+    found = unsteady(repository, main)
+    if repairs is None:
+        if found:
+            raise Stop(f"{BRANCH} is not steady: {'; '.join(found)}. Wait for it, or, where this pull request "
+                       "is what mends it, say so with --repairs and what it repairs")
+        return ""
+    if not found:
+        raise Stop(f"{BRANCH} is steady, so there is nothing for --repairs to repair; land it without")
+    return f", which repairs {repairs}, over: {'; '.join(found)}"
+
+
+def land(number: int, repairs: str | None = None) -> str:
     repository = os.environ.get("GITHUB_REPOSITORY", "")
     if not re.fullmatch(r"[\w.-]+/[\w.-]+", repository):
         raise Stop("GITHUB_REPOSITORY names no repository")
@@ -168,20 +223,28 @@ def land(number: int) -> str:
         raise Stop(f"{head[:12]} is not in this clone after the fetch")
     if git("merge-base", "--is-ancestor", main, head).returncode != 0:
         raise Stop(f"{head[:12]} does not stand on {BRANCH} ({main[:12]}); rebase it onto {BRANCH} and sign it again")
+    over = steady(repository, main, repairs)
     if os.environ.get("DRY_RUN") == "1":
-        return f"would move {BRANCH} from {main[:12]} to {head[:12]}, #{number}'s head"
+        return f"would move {BRANCH} from {main[:12]} to {head[:12]}, #{number}'s head{over}"
     pushed = git("push", "--quiet", remote, f"{head}:refs/heads/{BRANCH}")
     if pushed.returncode != 0:
         raise Stop(f"{BRANCH} could not be moved to {head[:12]}: {pushed.stderr.strip()}")
-    return f"moved {BRANCH} from {main[:12]} to {head[:12]}, #{number}'s head"
+    return f"moved {BRANCH} from {main[:12]} to {head[:12]}, #{number}'s head{over}"
 
 
 def main(arguments: list[str]) -> int:
-    if len(arguments) != 1 or not NUMBER.fullmatch(arguments[0]):
-        print("usage: land.py <pull request number>", file=sys.stderr)
+    match arguments:
+        case [number]:
+            repairs = None
+        case [number, "--repairs", what] if what.strip():
+            repairs = " ".join(what.split())
+        case _:
+            number, repairs = "", None
+    if not NUMBER.fullmatch(number):
+        print("usage: land.py <pull request number> [--repairs <what of main it repairs>]", file=sys.stderr)
         return 2
     try:
-        print(f"land: {land(int(arguments[0]))}")
+        print(f"land: {land(int(number), repairs)}")
     except Stop as stop:
         print(f"land: {stop}", file=sys.stderr)
         return 1
