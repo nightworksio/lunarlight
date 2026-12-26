@@ -5,6 +5,9 @@ import { createServer } from "node:http";
 // How often an answer without end was given up by whoever read it.
 let left = 0;
 
+// How often a dripping answer, which never ends, was closed by whoever read it.
+let dropped = 0;
+
 const paths = {
   async echo(request, response) {
     let body = "";
@@ -46,8 +49,12 @@ const paths = {
   silent: () => {},
   dripping(_, response) {
     const drip = setInterval(() => response.write("a"), 20);
-    response.on("close", () => clearInterval(drip));
+    response.on("close", () => {
+      clearInterval(drip);
+      dropped++;
+    });
   },
+  dropped: (_, response) => response.end(String(dropped)),
   stalled: (_, response) => response.write("a"),
   // Forty bytes a fortieth of a second apart, and then its end: longer in all than a reader that
   // waits a little between two parts waits, and never near that long between two.
