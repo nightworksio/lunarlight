@@ -177,17 +177,60 @@ export class Actor {
     }
 }
 
-/** A key, and the actor it is known to be held by. */
+/** The key `keyId`, which `actor`'s own document lists: made here alone, as its document was read. */
+let listedBy: (keyId: string, actor: string, publicKey: PublicKey) => Owned;
+
+/**
+ * A key, and the actor it is known to be held by: by the actor's own document, as {@link key} and
+ * {@link Claimed.confirm} read it, or by the word of a caller that {@link Owned.kept} it from one.
+ */
 export class Owned {
     readonly keyId: string;
     /** The actor that holds it. */
     readonly actor: string;
     readonly key: PublicKey;
+    /**
+     * Whether the caller {@link Owned.kept} it, where a document read for this delivery would say
+     * that the actor lists it.
+     */
+    readonly isKept: boolean;
 
-    constructor(keyId: string, actor: string, key: PublicKey) {
+    // No caller makes one as a document's: that is what tells a kept key from a confirmed one.
+    static {
+        listedBy = (keyId, actor, publicKey) => new Owned(keyId, actor, publicKey, false);
+    }
+
+    private constructor(keyId: string, actor: string, publicKey: PublicKey, isKept: boolean) {
         this.keyId = keyId;
         this.actor = actor;
-        this.key = key;
+        this.key = publicKey;
+        this.isKept = isKept;
+    }
+
+    /**
+     * The key `keyId`, which the caller keeps as `actor`'s from an earlier delivery, so that a
+     * delivery signed with it is checked with no fetch.
+     *
+     * No document is read here, so the caller vouches for what one said: that `keyId`, `actor` and
+     * `publicKey` are the three of one `Owned` that {@link key} or {@link Claimed.confirm} gave,
+     * kept together since where no stranger writes. A key taken from anywhere else, such as a
+     * {@link Claimed} no owner confirmed or the delivery itself, lets whoever holds it sign as
+     * `actor`.
+     *
+     * What needs no document is held as a confirmation holds it: the key's id is one `rules` take,
+     * refused as `bad_id` where it is not, and the actor is on its origin, refused as `misnamed`
+     * where it is not. Whether the actor lists the key still is not known, which
+     * {@link Owned.isKept} says: where a delivery does not hold under a kept key, fetch the key
+     * again before the delivery is refused.
+     */
+    static kept(keyId: string, actor: string, publicKey: PublicKey, rules: Rules): Owned {
+        if (rules.ids.origin(keyId) === undefined) {
+            throw refused('bad_id');
+        }
+        if (!rules.ids.sameOrigin(actor, keyId)) {
+            throw refused('misnamed');
+        }
+        return new Owned(keyId, actor, publicKey, true);
     }
 }
 
@@ -225,7 +268,7 @@ export class Claimed {
         if (!lists) {
             throw refused('unconfirmed');
         }
-        return new Owned(this.keyId, this.owner, this.key);
+        return listedBy(this.keyId, this.owner, this.key);
     }
 }
 
@@ -286,7 +329,7 @@ export function key(body: Body, keyId: string, rules: Rules): Found {
     }
     const publicKey = PublicKey.fromPem(pem);
     if (id === fetched) {
-        return new Owned(keyId, id, publicKey);
+        return listedBy(keyId, id, publicKey);
     }
     // A stub of the actor, served at the key's own URL: the actor it names must list the key in its
     // own document.
