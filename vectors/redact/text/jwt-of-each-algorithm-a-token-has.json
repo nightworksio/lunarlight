@@ -1,0 +1,15 @@
+{
+  "component": "redact",
+  "case": "text/jwt-of-each-algorithm-a-token-has",
+  "input": {
+    "text": "sent https://example.test/join/ey<>JhbGciOiJIUzI1NiIsInR5cCI6Im1hZ2ljLWxpbmsrand0Iiwia2lkIjoiMjAyNi0xMiJ9.eyJleHAiOjE4MDAwMDA5MDAsImlhdCI6MTgwMDAwMDAwMCwianRpIjoiTGVKa19wLVVmcjZ2aGl0TmFfNEdkZyJ9.tTP9jx0FpYLh8XEppWI2qLto0GHWuajfVSPvse132Kw and \"ey<>JhbGciOiJFZERTQSIsInR5cCI6Im1hZ2ljLWxpbmsrand0Iiwia2lkIjoiZTEifQ.eyJzdWIiOiJwcm9qZWN0LTciLCJleHAiOjE4MDAwMDA5MDAsImlhdCI6MTgwMDAwMDAwMCwianRpIjoiQUFFQ0F3UUZCZ2NJQ1FvTERBME9EdyJ9.kEUt1vCZgrxzFUV6HBXLIDYoofvRLXJg7nOG65_aTf3-1JbpOu1mSXQbQsXCA9aE6PqlLC7PhOOKQFQCTF30DA\" to the owner"
+  },
+  "expect": {
+    "ok": {
+      "text": "sent https://example.test/join/[REDACTED] and \"[REDACTED]\" to the owner",
+      "report": {
+        "shape:jwt": 2
+      }
+    }
+  }
+}
