@@ -126,11 +126,12 @@ export async function answer(input: Fields): Promise<unknown> {
         return Compact.read(text(input['token'])).unverifiedClaims();
     }
     if (path.startsWith('jwt/')) {
-        fields(input, ['case', 'algorithm', 'key_id', 'claims']);
+        fields(input, ['case', 'algorithm', 'key_id', 'typ', 'claims']);
         const keyId = input['key_id'] === undefined ? undefined : text(input['key_id']);
+        const typ = input['typ'] === undefined ? undefined : text(input['typ']);
         // Where the crate answers `None`, this package throws a `RangeError`.
         return {
-            header: orNull(() => jwtHeader(algorithm(text(input['algorithm'])), keyId)),
+            header: orNull(() => jwtHeader(algorithm(text(input['algorithm'])), keyId, typ)),
             claims: orNull(() =>
                 list(input['claims'])
                     .reduce((made: JwtClaims, claim) => {

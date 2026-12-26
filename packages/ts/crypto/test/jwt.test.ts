@@ -82,6 +82,16 @@ test('the header names the algorithm, the type and the key', () => {
     );
 });
 
+test('a header names a type of its own where one is given', () => {
+    expect(jwtHeader('HmacSha256', 'k1', 'invite+jwt')).toBe(
+        '{"alg":"HS256","typ":"invite+jwt","kid":"k1"}',
+    );
+    expect(jwtHeader('Ed25519', undefined, 'a"b')).toBe('{"alg":"EdDSA","typ":"a\\"b"}');
+    expect(() => jwtHeader('Ed25519', 'k1', 1 as unknown as string)).toThrow(
+        new RangeError('a type is a string'),
+    );
+});
+
 test('claims show their names and nothing they say', () => {
     const claims = new JwtClaims().text('sub', 'joe@example.com');
     for (const shown of [String(claims), JSON.stringify(claims), inspect(claims)]) {

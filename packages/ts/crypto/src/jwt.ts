@@ -78,14 +78,20 @@ export class JwtClaims {
 inspectedAs(JwtClaims, 'JwtClaims', (one) => one.toJSON());
 
 /**
- * The header of a JWT signed under `algorithm`: `alg`, the algorithm's JWS name, `typ` as `JWT`
- * (RFC 7519, section 5.1), and `kid` as `keyId` where one is given, in that order with no space.
+ * The header of a JWT signed under `algorithm`: `alg`, the algorithm's JWS name, `typ`, and `kid` as
+ * `keyId` where one is given, in that order with no space. `typ` is `JWT` (RFC 7519, section 5.1)
+ * unless the caller gives a type of its own for each kind of JWT (RFC 8725, section 3.11), such as
+ * `invite+jwt`, by which a reader tells a token of one kind from every other its keys sign.
+ *
  * An algorithm JWS gives no name is a `RangeError`, where the crate answers `None`, and so is a
- * `keyId` that is no string, which a caller in JavaScript may hand over.
+ * `keyId` or a `typ` that is no string, which a caller in JavaScript may hand over.
  */
-export function jwtHeader(algorithm: Algorithm, keyId?: string): string {
+export function jwtHeader(algorithm: Algorithm, keyId?: string, typ = 'JWT'): string {
     if (keyId !== undefined && typeof keyId !== 'string') {
         throw new RangeError('a key is named by a string');
+    }
+    if (typeof typ !== 'string') {
+        throw new RangeError('a type is a string');
     }
     const alg = jwsNameOf(algorithm);
     if (alg === undefined) {
@@ -93,7 +99,7 @@ export function jwtHeader(algorithm: Algorithm, keyId?: string): string {
     }
     return object([
         ['alg', alg],
-        ['typ', 'JWT'],
+        ['typ', typ],
         ...(keyId === undefined ? [] : [['kid', keyId] as const]),
     ]);
 }
