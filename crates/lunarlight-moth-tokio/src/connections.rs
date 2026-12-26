@@ -13,6 +13,10 @@ const MOST: NonZeroU32 = match NonZeroU32::new(512) {
     None => NonZeroU32::MIN,
 };
 
+/// How many of those a stream or a WebSocket may hold, unless it is told:
+/// half of them.
+const HELD: u32 = MOST.get() / 2;
+
 /// How long a client has to send a request's head, unless it is told.
 const HEAD: Duration = Duration::from_secs(30);
 
@@ -55,6 +59,16 @@ pub struct Connections {
     /// holds for its clients is this many of `Limits::body`, times
     /// [`Protocols::OneAndTwo`]'s `streams` where HTTP/2 is spoken.
     pub most: NonZeroU32,
+    /// How many may be open at a time, a stream of events or a WebSocket: 256
+    /// unless it is set, half of `most`. One of them lasts for hours and a
+    /// request for moments, so without a bound of their own they could fill
+    /// the process, its health checks shut out with the rest.
+    ///
+    /// One more is answered `503`, `lunarlight_moth::Unserved::Crowded`, in
+    /// place of the application's answer, and the host says so, once a
+    /// minute at most. An application whose every client holds a WebSocket
+    /// raises it, and `most` with it.
+    pub held: u32,
     /// How long a client has to send a request's head, from when the
     /// connection could carry one to the head's last byte: thirty seconds
     /// unless it is set. A connection that has not sent one by then is
@@ -115,6 +129,7 @@ impl Connections {
     pub const fn new() -> Self {
         Self {
             most: MOST,
+            held: HELD,
             head: HEAD,
             body: BODY,
             stalled: STALLED,
@@ -171,6 +186,7 @@ mod tests {
     fn a_server_nobody_tuned_is_bounded() {
         let connections = Connections::new();
         assert_eq!(connections.most.get(), 512);
+        assert_eq!(connections.held, 256);
         assert_eq!(connections.head, Duration::from_secs(30));
         assert_eq!(connections.body, Duration::from_secs(30));
         assert_eq!(connections.stalled, Duration::from_secs(30));

@@ -75,7 +75,8 @@ const SECOND: Duration = Duration::from_secs(1);
 /// What carries on the answers of a connection: these hold none, so
 /// whether the process stops is never asked.
 fn carrying() -> Carrying {
-    Carrying::new(watch::channel(false).1, SECOND, Notes::new())
+    let held = Arc::new(Places::new(1));
+    Carrying::new(watch::channel(false).1, SECOND, held, Notes::new())
 }
 
 /// What `future`, which waits for nothing, answers.

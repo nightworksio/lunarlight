@@ -28,7 +28,7 @@ use crate::body::{Carrying, respond};
 use crate::connections::{Connections, Protocols, Terms};
 use crate::notes::Notes;
 use crate::open::Holding;
-use crate::places::Place;
+use crate::places::{Place, Places};
 use crate::stalled::Stalling;
 use crate::task::stopped;
 
@@ -42,6 +42,8 @@ pub(crate) struct Serving<C, K: Hold> {
     app: Arc<App<C, K>>,
     /// What each is held to.
     terms: Terms,
+    /// The places of what they hold open, a stream or a WebSocket each.
+    held: Arc<Places>,
     /// Whether the process stops.
     told: watch::Receiver<bool>,
     notes: Notes,
@@ -59,6 +61,7 @@ impl<C: Send + Sync + 'static, K: Hold> Serving<C, K> {
         Self {
             app,
             terms,
+            held: Arc::new(Places::new(terms.connections.held)),
             told,
             notes,
         }
@@ -78,6 +81,7 @@ impl<C: Send + Sync + 'static, K: Hold> Serving<C, K> {
         let carrying = Carrying::new(
             self.told.clone(),
             self.terms.connections.body,
+            Arc::clone(&self.held),
             self.notes.clone(),
         );
         let carried = carrying.clone();

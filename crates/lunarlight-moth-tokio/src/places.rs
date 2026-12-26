@@ -1,4 +1,5 @@
-//! The places a process has, one for each connection it serves at a time.
+//! The places a process has: one for each connection it serves at a time,
+//! and of those, one for each stream or WebSocket it holds open.
 
 use std::sync::Arc;
 
@@ -46,6 +47,25 @@ impl Places {
         // The places are never closed, so one is always given.
         Arc::clone(&self.free).acquire_owned().await.ok()
     }
+
+    /// A place for what would hold it open, where one is free: there is no
+    /// saying when the next one will be, so none is waited for. Where none
+    /// is, `notes` is told.
+    pub(crate) fn held(&self, notes: &Notes) -> Option<Place> {
+        let place = Arc::clone(&self.free).try_acquire_owned().ok();
+        if place.is_none()
+            && let Some(refused) = self.full.due()
+        {
+            notes.write(
+                Level::Warning,
+                &format!(
+                    "every place a stream or a WebSocket may hold is taken ({}): refused since this was last said: {refused}",
+                    self.most
+                ),
+            );
+        }
+        place
+    }
 }
 
 #[cfg(test)]
@@ -68,6 +88,28 @@ mod tests {
         assert_eq!(said(&kept), [full], "it is said once");
         drop(first);
         assert!(places.next(&notes).await.is_some());
+    }
+
+    #[tokio::test(start_paused = true)]
+    async fn a_place_to_hold_open_is_given_at_once_or_refused() {
+        let places = Places::new(1);
+        let (notes, kept) = redacted();
+        let one = places.held(&notes);
+        assert!(one.is_some());
+        assert_eq!(said(&kept), Vec::<String>::new());
+        assert!(places.held(&notes).is_none());
+        assert!(places.held(&notes).is_none());
+        let full = |refused: u32| {
+            format!(
+                "warning every place a stream or a WebSocket may hold is taken (1): refused since this was last said: {refused}"
+            )
+        };
+        assert_eq!(said(&kept), [full(1)]);
+        tokio::time::advance(std::time::Duration::from_mins(1)).await;
+        assert!(places.held(&notes).is_none());
+        assert_eq!(said(&kept), [full(1), full(2)]);
+        drop(one);
+        assert!(places.held(&notes).is_some());
     }
 
     #[tokio::test]

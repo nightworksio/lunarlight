@@ -1,5 +1,8 @@
 //! A process each of whose places is taken.
 
+use std::sync::Mutex;
+
+use lunarlight_moth::{EventStream, Publisher};
 use tokio::time::timeout;
 
 use super::*;
@@ -113,4 +116,61 @@ async fn a_stop_ends_the_wait_for_a_place() {
         Duration::from_secs(2),
         "the wait and the grace"
     );
+}
+
+/// The publishers of the streams an application answered with.
+type Kept = Arc<Mutex<Vec<Publisher>>>;
+
+/// An application that greets, whose `/socket` is held until its client
+/// closes it and whose `/events` until its publisher in `kept` goes.
+fn holding(kept: &Kept) -> App<(), Held> {
+    let kept = Arc::clone(kept);
+    socketed()
+        .events("/events", move |stream: EventStream| {
+            let (publisher, events) = stream.channel(4);
+            kept.lock().unwrap().push(publisher);
+            async move { events }
+        })
+        .unwrap()
+}
+
+/// A request for `/events`.
+const EVENTS: &[u8] = b"GET /events HTTP/1.1\r\nHost: notes.example\r\n\r\n";
+
+#[tokio::test(start_paused = true)]
+async fn a_stream_or_a_websocket_more_than_may_be_held_is_refused_and_no_request_is() {
+    for (request, status) in [(EVENTS, "HTTP/1.1 200 "), (HANDSHAKE, "HTTP/1.1 101 ")] {
+        let kept = Kept::default();
+        let (mut one, first_end) = connected(request).await;
+        let (mut stream, second_end) = connected(EVENTS).await;
+        let (mut socket, third_end) = connected(HANDSHAKE).await;
+        let (greeted, fourth_end) = connected(HELLO).await;
+        let (mut later, last_end) = duplex(65_536);
+        let listener = [first_end, second_end, third_end, fourth_end, last_end];
+        let listener = Given(listener.into_iter().map(Ok).collect());
+        let mut terms = within(SECOND);
+        terms.connections.held = 1;
+        let app = holding(&kept);
+        let asking = async {
+            let opened = head(&mut one).await;
+            assert!(opened.starts_with(status), "{opened}");
+            for refused in [&mut stream, &mut socket] {
+                let refused = head(refused).await;
+                assert!(refused.starts_with("HTTP/1.1 503 "), "{refused}");
+                assert!(refused.contains("content-length: 0\r\n"), "{refused}");
+            }
+            let greeted = answer(greeted).await;
+            assert!(greeted.ends_with("\r\n\r\nhello"), "{greeted}");
+            // The one held ends, and gives its place to the next.
+            drop(one);
+            tokio::time::sleep(SECOND).await;
+            later.write_all(request).await.unwrap();
+            let opened = head(&mut later).await;
+            assert!(opened.starts_with(status), "{opened}");
+        };
+        let ((), said) = asked(app, listener, terms, asking).await;
+        let full = "warning every place a stream or a WebSocket may hold is taken (1): refused since this was last said: 1";
+        let count = said.iter().filter(|line| *line == full).count();
+        assert_eq!(count, 1, "{said:?}");
+    }
 }

@@ -60,8 +60,9 @@
 //!   [`Protocols`] names it, in plain text: TLS is the proxy's in front of
 //!   the process.
 //! - **It bounds its connections**, as [`Connections`] says, whether or not
-//!   anyone tuned it: 512 at a time, a stream or a WebSocket among them. The
-//!   next one waits for a place, and is accepted once one is given back. A
+//!   anyone tuned it: 512 at a time, of which 256 may hold a stream or a
+//!   WebSocket. The next one waits for a place, and is accepted once one is
+//!   given back; one more stream or WebSocket is answered `503`. A
 //!   client has thirty seconds to send a request's head, which is how long a
 //!   connection stays idle too, and thirty to send its body; one that reads
 //!   nothing of its answer for thirty is let go of. A connection is kept for
