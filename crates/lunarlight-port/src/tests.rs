@@ -443,6 +443,46 @@ fn a_connection_s_twin_is_the_connection_again() {
     assert_eq!(wire.reads, 2);
 }
 
+/// Work that writes `name` down in `done` the `wakings`th time it is asked.
+fn written(
+    name: &'static str,
+    wakings: u8,
+    done: &Arc<Mutex<Vec<&'static str>>>,
+) -> Boxed<'static, ()> {
+    let (done, mut left) = (Arc::clone(done), wakings);
+    Box::pin(std::future::poll_fn(move |_| {
+        left = left.saturating_sub(1);
+        if left > 0 {
+            return Poll::Pending;
+        }
+        done.lock().unwrap().push(name);
+        Poll::Ready(())
+    }))
+}
+
+#[test]
+fn works_done_beside_each_other_are_done_once_each_is() {
+    use std::task::{Context, Waker};
+
+    use crate::all;
+
+    let done = Arc::new(Mutex::new(Vec::new()));
+    let works = vec![
+        written("slow", 2, &done),
+        written("first", 1, &done),
+        written("second", 1, &done),
+    ];
+    let mut both = Box::pin(sendable(all(works)));
+    let mut context = Context::from_waker(Waker::noop());
+    // What waits holds nothing after it up, and what is done is not asked
+    // again.
+    assert!(both.as_mut().poll(&mut context).is_pending());
+    assert_eq!(*done.lock().unwrap(), ["first", "second"]);
+    assert!(both.as_mut().poll(&mut context).is_ready());
+    assert_eq!(*done.lock().unwrap(), ["first", "second", "slow"]);
+    assert_eq!(poll_once(all(Vec::new())), Poll::Ready(()));
+}
+
 #[test]
 fn the_first_of_two_futures_done_is_the_answer() {
     use crate::{Raced, first};

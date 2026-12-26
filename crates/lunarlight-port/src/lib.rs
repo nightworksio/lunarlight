@@ -83,6 +83,9 @@
 //! connection's read is cancelled where it stands, and a connection whose
 //! reads lose nothing when they are can be read again.
 //!
+//! [`all`] does several pieces of work beside each other, so that a slow one
+//! holds none of the others up, and is done once each of them is.
+//!
 //! ```
 //! use std::task::Poll;
 //!
@@ -150,6 +153,25 @@ pub async fn first<A: Future, B: Future>(one: A, other: B) -> Raced<A::Output, B
         other.as_mut().poll(context).map(Raced::Other)
     })
     .await
+}
+
+/// Done once every one of `works` is, each done beside the others: one that
+/// waits holds none of the others up.
+///
+/// They are asked in their order each time any of them is woken, and one
+/// that is done is let go of at once. Nothing is spawned, so work that never
+/// waits is done in its turn, and it serves a host with one thread and no
+/// runtime. It is for a handful: each waking asks every one still under way.
+pub async fn all(mut works: Vec<Boxed<'_, ()>>) {
+    std::future::poll_fn(|context| {
+        works.retain_mut(|work| work.as_mut().poll(context).is_pending());
+        if works.is_empty() {
+            Poll::Ready(())
+        } else {
+            Poll::Pending
+        }
+    })
+    .await;
 }
 
 /// Writes a port: the trait, its forwards, and, where the twin is named, the

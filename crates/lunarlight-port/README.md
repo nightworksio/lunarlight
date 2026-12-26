@@ -85,6 +85,9 @@ read is given up on at a deadline the caller's own timer keeps: the
 connection's read is cancelled where it stands, and a connection whose
 reads lose nothing when they are can be read again.
 
+`all` does several pieces of work beside each other, so that a slow one
+holds none of the others up, and is done once each of them is.
+
 ```rust
 use std::task::Poll;
 
