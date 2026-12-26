@@ -32,7 +32,7 @@ base = ["secret"]
 edges = ["egress"]
 engines = ["messageformat", "redact", "session", "statement", "token", "webauthn", "webhook"]
 proof = ["cassette", "doctor"]
-values = ["locale", "problem", "trace"]
+values = ["cloudevents", "locale", "problem", "trace"]
 cassette = [
   # The rules of a scrub are a redactor's, read as `redact` reads them, and
   # the host's clock is read as `redact` reads it.
@@ -45,6 +45,13 @@ cassette = [
   # polled once.
   "dep:lunarlight-http",
   "dep:lunarlight-port",
+]
+cloudevents = [
+  "dep:lunarlight-cloudevents",
+  # Data that is bytes, and a message's body, are written in base64.
+  "dep:lunarlight-encoding",
+  # The headers of a message.
+  "dep:lunarlight-http",
 ]
 # Every renderer, those for a CI among them, as each binding writes all six.
 doctor = ["secret", "dep:lunarlight-doctor", "lunarlight-doctor/ci"]
@@ -177,6 +184,7 @@ webhook-sign = [
 jiff = { workspace = true, optional = true }
 lunarlight-cassette = { workspace = true, optional = true }
 lunarlight-clock = { workspace = true, optional = true }
+lunarlight-cloudevents = { workspace = true, optional = true }
 lunarlight-crypto = { workspace = true, optional = true }
 # The Ed25519 and RSA of the catalogue and of a token: nothing the catalogue
 # carries is signed with ECDSA or sealed, and a binding would carry the
