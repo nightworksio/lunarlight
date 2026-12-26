@@ -276,8 +276,8 @@ export function answer(input: Fields): unknown {
     if (path.startsWith('proxy/')) {
         return proxy(input, path);
     }
-    if (path.startsWith('local/admits/')) {
-        return admits(input);
+    if (path.startsWith('local/')) {
+        return admits(input, path);
     }
     if (path.startsWith('session/signed/')) {
         return signed(input);
@@ -614,8 +614,11 @@ function nullable(value: unknown): string | undefined {
     return value === null ? undefined : text(value);
 }
 
-/** Whether the request of a case below `local/admits/` is let through where its API listens. */
-function admits(input: Fields): unknown {
+/**
+ * Whether the request of a case below `local/` is let through where its API listens: by its `Host`
+ * and its `Origin`, or by the one of them its directory names.
+ */
+function admits(input: Fields, path: string): unknown {
     fields(input, ['case', 'listening', 'headers']);
     const place = fields(input['listening'], ['port', 'encrypted', 'beyond', 'names']);
     let listening = Listening.here(number(place['port']));
@@ -628,7 +631,14 @@ function admits(input: Fields): unknown {
     for (const name of list(place['names'])) {
         listening = listening.named(HostName.of(text(name)));
     }
-    listening.admits(headersOf(input));
+    const headers = headersOf(input);
+    if (path.startsWith('local/host/')) {
+        listening.admitsHost(headers);
+    } else if (path.startsWith('local/origin/')) {
+        listening.admitsOrigin(headers);
+    } else {
+        listening.admits(headers);
+    }
     return true;
 }
 

@@ -124,12 +124,35 @@ export class Listening {
      *   read first
      */
     admits(headers: Headers): void {
+        this.admitsHost(headers);
+        this.admitsOrigin(headers);
+    }
+
+    /**
+     * Whether the one `Host` of `headers` names a name this answers to at its port, whatever the
+     * `Origin` says: for a service that lets pages of other origins ask it, as its own CORS says,
+     * and has still to refuse a name rebound to it.
+     *
+     * @throws {NotHere} `host` where the `Host` is missing, sent twice or names elsewhere
+     */
+    admitsHost(headers: Headers): void {
         const hosts = headerValues(headers, 'host');
         const [host] = hosts;
         const fallback = this.#encrypted ? HTTPS_PORT : HTTP_PORT;
         if (host === undefined || hosts.length > 1 || !this.#answers(host, fallback)) {
             throw new NotHere('host');
         }
+    }
+
+    /**
+     * Whether the `Origin` of `headers`, where it has one, names an origin this listens at, whatever
+     * the `Host` says: for a server behind a proxy that writes the `Host` itself. On its own it
+     * stops no name rebound to this machine, whose pages name themselves in both, so what stands
+     * before the server has to hold the `Host`.
+     *
+     * @throws {NotHere} `origin` where the `Origin` is sent twice, cannot be read or names elsewhere
+     */
+    admitsOrigin(headers: Headers): void {
         const origins = headerValues(headers, 'origin');
         const [origin] = origins;
         if (origin !== undefined && (origins.length > 1 || !this.#answersOrigin(origin))) {
