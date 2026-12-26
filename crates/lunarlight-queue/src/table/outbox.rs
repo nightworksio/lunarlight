@@ -81,6 +81,11 @@ const IN_ORDER: &str =
 /// The index the messages that are due are found by.
 const DUE: &str = "CREATE INDEX lunarlight_outbox_due ON lunarlight_outbox (due_at)";
 
+/// The statement that adds the number of each row's latest claim, 0 for one
+/// written before there was a number. A place is no other message's, so
+/// nothing starts the numbers of a row again.
+const CLAIMS: &str = "ALTER TABLE lunarlight_outbox ADD COLUMN claims BIGINT NOT NULL DEFAULT 0";
+
 /// The wait after a queue that could not be reached, before its message is
 /// sent again: five seconds at first, doubled up to a quarter of an hour.
 /// It is never given up, as the data it belongs to is saved.
@@ -144,6 +149,8 @@ struct Claimed {
     id: MessageId,
     body: String,
     attempts: u32,
+    /// The number of its claim.
+    claim: i64,
 }
 
 impl Claimed {
@@ -189,8 +196,11 @@ impl<S: Sql, C: Clock> Outbox<S, C> {
     /// As [`migrate`] says.
     pub async fn lay_out(&self) -> Result<usize, MigrateError> {
         let sql = &self.0.sql;
-        let layout = Migration::new("an outbox's table", [table(sql.dialect()), IN_ORDER, DUE]);
-        migrate(sql, HISTORY, &[layout]).await
+        let layout = [
+            Migration::new("an outbox's table", [table(sql.dialect()), IN_ORDER, DUE]),
+            Migration::new("a number for each claim", [CLAIMS]),
+        ];
+        migrate(sql, HISTORY, &layout).await
     }
 
     /// The statement that writes `message` for `queue`: one of the
@@ -283,13 +293,13 @@ impl<S: Sql, C: Clock> Outbox<S, C> {
         let mut away: BTreeMap<QueueName, SenderError> = BTreeMap::new();
         let mut relayed = Relayed::default();
         for message in claimed {
-            let (place, attempts) = (message.place, message.attempts);
+            let (place, claim, attempts) = (message.place, message.claim, message.attempts);
             let queue = message.queue.clone();
             let sent = match away.get(&queue) {
                 Some(error) => Err(error.clone()),
                 None => message.sent(sender).await,
             };
-            let held = self.settled(place, attempts, &sent).await?;
+            let held = self.settled(place, claim, attempts, &sent).await?;
             let count = match &sent {
                 _ if !held => &mut relayed.lost,
                 Ok(()) => &mut relayed.sent,
@@ -314,7 +324,7 @@ impl<S: Sql, C: Clock> Outbox<S, C> {
         let (now, until, most) = (table.at(1), table.at(2), table.at(3));
         let locked = passing_over(table.sql.dialect());
         let claimed = format!(
-            "UPDATE lunarlight_outbox SET attempts = attempts + 1, due_at = {until} WHERE aside IS NULL AND due_at <= {now} AND place IN (SELECT one.place FROM lunarlight_outbox AS one WHERE one.aside IS NULL AND one.due_at <= {now} AND NOT EXISTS (SELECT 1 FROM lunarlight_outbox AS earlier WHERE earlier.queue = one.queue AND earlier.about = one.about AND earlier.aside IS NULL AND earlier.place < one.place) ORDER BY one.due_at, one.place LIMIT {most}{locked}) RETURNING place, queue, id, body, attempts"
+            "UPDATE lunarlight_outbox SET attempts = attempts + 1, claims = claims + 1, due_at = {until} WHERE aside IS NULL AND due_at <= {now} AND place IN (SELECT one.place FROM lunarlight_outbox AS one WHERE one.aside IS NULL AND one.due_at <= {now} AND NOT EXISTS (SELECT 1 FROM lunarlight_outbox AS earlier WHERE earlier.queue = one.queue AND earlier.about = one.about AND earlier.aside IS NULL AND earlier.place < one.place) ORDER BY one.due_at, one.place LIMIT {most}{locked}) RETURNING place, queue, id, body, attempts, claims"
         );
         let at = table.now();
         let params = vec![
@@ -334,16 +344,18 @@ impl<S: Sql, C: Clock> Outbox<S, C> {
                     Value::Text(name),
                     Value::Text(body),
                     Value::Integer(attempts),
+                    Value::Integer(claim),
                 ] => Ok(Claimed {
                     place: *place,
                     queue: QueueName::new(queue).map_err(|_| unlike(OUTBOX, "a queue's name"))?,
                     id: id(OUTBOX, name)?,
                     body: body.clone(),
                     attempts: attempt(OUTBOX, *attempts)?,
+                    claim: *claim,
                 }),
                 _ => Err(unlike(
                     OUTBOX,
-                    "a place, a queue, an id, a body and a count of tries",
+                    "a place, a queue, an id, a body, a count of tries and a claim's number",
                 )),
             })
             .collect::<Result<Vec<_>, _>>()?;
@@ -352,21 +364,28 @@ impl<S: Sql, C: Clock> Outbox<S, C> {
         Ok(claimed)
     }
 
-    /// Writes what `sent` came to on the message at `place`, claimed on its
-    /// try numbered `attempts`, and answers whether the claim still held.
+    /// Writes what `sent` came to on the message at `place`, claimed by the
+    /// claim numbered `claim` on its try numbered `attempts`, and answers
+    /// whether the claim still held.
     async fn settled(
         &self,
         place: i64,
+        claim: i64,
         attempts: u32,
         sent: &Result<(), SenderError>,
     ) -> Result<bool, StoreError> {
         let table = &self.0;
         let claimed = format!(
-            "place = {} AND attempts = {} AND aside IS NULL",
+            "place = {} AND claims = {} AND attempts = {} AND aside IS NULL",
             table.at(1),
-            table.at(2)
+            table.at(2),
+            table.at(3)
         );
-        let mut params = vec![Value::Integer(place), Value::Integer(i64::from(attempts))];
+        let mut params = vec![
+            Value::Integer(place),
+            Value::Integer(claim),
+            Value::Integer(i64::from(attempts)),
+        ];
         let written = match sent {
             Ok(()) => format!("DELETE FROM lunarlight_outbox WHERE {claimed}"),
             Err(error) => match error.reason() {
@@ -376,7 +395,7 @@ impl<S: Sql, C: Clock> Outbox<S, C> {
                     params.push(Value::Integer(due));
                     format!(
                         "UPDATE lunarlight_outbox SET due_at = {} WHERE {claimed}",
-                        table.at(3)
+                        table.at(4)
                     )
                 }
                 SenderErrorKind::Refused => {
@@ -384,8 +403,8 @@ impl<S: Sql, C: Clock> Outbox<S, C> {
                     params.push(kept(error.said()));
                     format!(
                         "UPDATE lunarlight_outbox SET aside = {}, reason = {} WHERE {claimed}",
-                        table.at(3),
-                        table.at(4)
+                        table.at(4),
+                        table.at(5)
                     )
                 }
             },

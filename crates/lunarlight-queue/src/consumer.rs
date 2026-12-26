@@ -35,6 +35,9 @@ pub struct Delivery {
     id: MessageId,
     body: String,
     attempt: u32,
+    /// The number of the claim it was handed over by, where its queue is a
+    /// table, and 0 where it is not.
+    claim: i64,
 }
 
 /// The body is shown by its length alone: it is the application's, and
@@ -45,6 +48,7 @@ impl fmt::Debug for Delivery {
             .field("id", &self.id)
             .field("body", &format_args!("{} bytes", self.body.len()))
             .field("attempt", &self.attempt)
+            .field("claim", &self.claim)
             .finish()
     }
 }
@@ -59,7 +63,19 @@ impl Delivery {
             id,
             body: body.into(),
             attempt: attempt.max(1),
+            claim: 0,
         }
+    }
+
+    /// The same, handed over by the claim numbered `claim`.
+    pub(crate) const fn claimed(mut self, claim: i64) -> Self {
+        self.claim = claim;
+        self
+    }
+
+    /// The number of the claim it was handed over by.
+    pub(crate) const fn claim(&self) -> i64 {
+        self.claim
     }
 
     /// Its id.
@@ -264,7 +280,9 @@ impl<M: Message, H: Handler<M>, R: Random> Consumer<M, H, R> {
     /// handler.
     pub async fn deliver(&self, delivery: Delivery) -> Verdict {
         let tries = self.queue.held_to();
-        let Delivery { id, body, attempt } = delivery;
+        let Delivery {
+            id, body, attempt, ..
+        } = delivery;
         if let Some(lapsed) = tries.lapsed(attempt) {
             return Verdict::Aside(lapsed);
         }

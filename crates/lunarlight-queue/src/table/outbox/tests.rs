@@ -9,12 +9,10 @@ use super::*;
 use crate::testing::{Kept, event, id, mail, mail_queue, note, now};
 use crate::tries::Aside;
 
-const CLAIM: &str = "UPDATE lunarlight_outbox SET attempts = attempts + 1, due_at = ?2 WHERE aside IS NULL AND due_at <= ?1 AND place IN (SELECT one.place FROM lunarlight_outbox AS one WHERE one.aside IS NULL AND one.due_at <= ?1 AND NOT EXISTS (SELECT 1 FROM lunarlight_outbox AS earlier WHERE earlier.queue = one.queue AND earlier.about = one.about AND earlier.aside IS NULL AND earlier.place < one.place) ORDER BY one.due_at, one.place LIMIT ?3) RETURNING place, queue, id, body, attempts";
-const SENT: &str =
-    "DELETE FROM lunarlight_outbox WHERE place = ?1 AND attempts = ?2 AND aside IS NULL";
-const AGAIN: &str =
-    "UPDATE lunarlight_outbox SET due_at = ?3 WHERE place = ?1 AND attempts = ?2 AND aside IS NULL";
-const ASIDE: &str = "UPDATE lunarlight_outbox SET aside = ?3, reason = ?4 WHERE place = ?1 AND attempts = ?2 AND aside IS NULL";
+const CLAIM: &str = "UPDATE lunarlight_outbox SET attempts = attempts + 1, claims = claims + 1, due_at = ?2 WHERE aside IS NULL AND due_at <= ?1 AND place IN (SELECT one.place FROM lunarlight_outbox AS one WHERE one.aside IS NULL AND one.due_at <= ?1 AND NOT EXISTS (SELECT 1 FROM lunarlight_outbox AS earlier WHERE earlier.queue = one.queue AND earlier.about = one.about AND earlier.aside IS NULL AND earlier.place < one.place) ORDER BY one.due_at, one.place LIMIT ?3) RETURNING place, queue, id, body, attempts, claims";
+const SENT: &str = "DELETE FROM lunarlight_outbox WHERE place = ?1 AND claims = ?2 AND attempts = ?3 AND aside IS NULL";
+const AGAIN: &str = "UPDATE lunarlight_outbox SET due_at = ?4 WHERE place = ?1 AND claims = ?2 AND attempts = ?3 AND aside IS NULL";
+const ASIDE: &str = "UPDATE lunarlight_outbox SET aside = ?4, reason = ?5 WHERE place = ?1 AND claims = ?2 AND attempts = ?3 AND aside IS NULL";
 const LISTED: &str = "SELECT id, body, attempts, aside, reason FROM lunarlight_outbox WHERE queue = ?1 AND aside IS NOT NULL ORDER BY place LIMIT ?2";
 const REVIVED: &str = "UPDATE lunarlight_outbox SET attempts = 0, due_at = ?3, aside = NULL, reason = NULL WHERE queue = ?1 AND id = ?2 AND aside IS NOT NULL";
 const DISCARDED: &str =
@@ -31,7 +29,7 @@ fn outbox(sql: &ScriptedSql) -> Outbox<&ScriptedSql, FakeClock> {
 const HI: &str = r#"{"text":"hi","count":1}"#;
 
 /// The row of the note `id` for the queue `queue`, at `place` on its try
-/// `attempts`.
+/// `attempts`, claimed by the claim numbered forty more.
 fn row(place: i64, queue: &str, id: &str, attempts: i64) -> Vec<Value> {
     vec![
         place.into(),
@@ -39,6 +37,7 @@ fn row(place: i64, queue: &str, id: &str, attempts: i64) -> Vec<Value> {
         id.into(),
         event(id, HI).into(),
         attempts.into(),
+        attempts.saturating_add(40).into(),
     ]
 }
 
@@ -103,16 +102,16 @@ fn a_message_its_queue_took_is_let_go_of() {
     let outgoing = |text| (mail(), queue.outgoing(id(text), &note("hi")).unwrap());
     assert_eq!(sender.sent(), [outgoing("n-1"), outgoing("n-2")]);
     let claim = [1_000_000, 1_060_000, 5].map(Value::Integer).to_vec();
-    let settled = |place: i64, attempts: i64| {
-        let params = vec![place.into(), attempts.into()];
+    let settled = |place: i64, claim: i64, attempt: i64| {
+        let params = [place, claim, attempt].map(Value::Integer).to_vec();
         vec![Statement::change(SENT, params)]
     };
     assert_eq!(
         sql.sent(),
         [
             vec![Statement::query(CLAIM, claim)],
-            settled(1, 1),
-            settled(2, 3)
+            settled(1, 41, 1),
+            settled(2, 43, 3)
         ]
     );
     sql.finish().unwrap();
@@ -157,7 +156,7 @@ fn a_queue_that_is_away_is_asked_once_and_its_messages_wait_longer_each_time() {
     assert_eq!(to, [QueueName::new("pages").unwrap()]);
     let dues: Vec<Value> = sql.sent()[1..3]
         .iter()
-        .map(|sent| sent[0].params[2].clone())
+        .map(|sent| sent[0].params[3].clone())
         .collect();
     assert_eq!(dues, [1_005_000, 1_020_000].map(Value::Integer));
     sql.finish().unwrap();
@@ -179,6 +178,7 @@ fn a_message_its_queue_refused_is_set_aside_with_its_words() {
     );
     let params = vec![
         Value::Integer(1),
+        Value::Integer(42),
         Value::Integer(2),
         "refused".into(),
         "it is too\u{fffd}large".into(),
@@ -282,7 +282,7 @@ fn a_row_the_outbox_did_not_write_is_refused() {
         (row(1, "mail", "a", -1), "a count of tries"),
         (
             vec![Value::Null],
-            "a place, a queue, an id, a body and a count of tries",
+            "a place, a queue, an id, a body, a count of tries and a claim's number",
         ),
     ] {
         assert_eq!(

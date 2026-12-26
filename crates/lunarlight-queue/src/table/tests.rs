@@ -9,12 +9,12 @@ use lunarlight_testkit::{FakeClock, ScriptedSql};
 use super::*;
 use crate::testing::{id, mail, mail_queue, note, now};
 
-const CLAIM: &str = "UPDATE lunarlight_queue SET attempts = attempts + 1, visible_at = ?3 WHERE queue = ?1 AND state = 'waiting' AND visible_at <= ?2 AND id IN (SELECT id FROM lunarlight_queue WHERE queue = ?1 AND state = 'waiting' AND visible_at <= ?2 ORDER BY visible_at, sent_at, id LIMIT ?4) RETURNING id, body, attempts, sent_at";
-const CLAIM_POSTGRES: &str = "UPDATE lunarlight_queue SET attempts = attempts + 1, visible_at = $3 WHERE queue = $1 AND state = 'waiting' AND visible_at <= $2 AND id IN (SELECT id FROM lunarlight_queue WHERE queue = $1 AND state = 'waiting' AND visible_at <= $2 ORDER BY visible_at, sent_at, id LIMIT $4 FOR UPDATE SKIP LOCKED) RETURNING id, body, attempts, sent_at";
-const DONE: &str = "UPDATE lunarlight_queue SET state = 'done', body = '', settled_at = ?4 WHERE queue = ?1 AND id = ?2 AND attempts = ?3 AND state = 'waiting'";
-const AGAIN: &str = "UPDATE lunarlight_queue SET visible_at = ?4 WHERE queue = ?1 AND id = ?2 AND attempts = ?3 AND state = 'waiting'";
-const ASIDE: &str = "UPDATE lunarlight_queue SET state = 'aside', settled_at = ?4, aside = ?5, reason = ?6 WHERE queue = ?1 AND id = ?2 AND attempts = ?3 AND state = 'waiting'";
-const SENT: &str = "INSERT INTO lunarlight_queue (queue, id, body, state, attempts, sent_at, visible_at) VALUES (?1, ?2, ?3, 'waiting', 0, ?4, ?5) ON CONFLICT (queue, id) DO NOTHING";
+const CLAIM: &str = "UPDATE lunarlight_queue SET attempts = attempts + 1, claims = claims + 1, visible_at = ?3 WHERE queue = ?1 AND state = 'waiting' AND visible_at <= ?2 AND id IN (SELECT id FROM lunarlight_queue WHERE queue = ?1 AND state = 'waiting' AND visible_at <= ?2 ORDER BY visible_at, sent_at, id LIMIT ?4) RETURNING id, body, attempts, sent_at, claims";
+const CLAIM_POSTGRES: &str = "UPDATE lunarlight_queue SET attempts = attempts + 1, claims = claims + 1, visible_at = $3 WHERE queue = $1 AND state = 'waiting' AND visible_at <= $2 AND id IN (SELECT id FROM lunarlight_queue WHERE queue = $1 AND state = 'waiting' AND visible_at <= $2 ORDER BY visible_at, sent_at, id LIMIT $4 FOR UPDATE SKIP LOCKED) RETURNING id, body, attempts, sent_at, claims";
+const DONE: &str = "UPDATE lunarlight_queue SET state = 'done', body = '', settled_at = ?5 WHERE queue = ?1 AND id = ?2 AND claims = ?3 AND attempts = ?4 AND state = 'waiting'";
+const AGAIN: &str = "UPDATE lunarlight_queue SET visible_at = ?5 WHERE queue = ?1 AND id = ?2 AND claims = ?3 AND attempts = ?4 AND state = 'waiting'";
+const ASIDE: &str = "UPDATE lunarlight_queue SET state = 'aside', settled_at = ?5, aside = ?6, reason = ?7 WHERE queue = ?1 AND id = ?2 AND claims = ?3 AND attempts = ?4 AND state = 'waiting'";
+const SENT: &str = "INSERT INTO lunarlight_queue (queue, id, body, state, attempts, sent_at, visible_at, claims) VALUES (?1, ?2, ?3, 'waiting', 0, ?4, ?5, ?4) ON CONFLICT (queue, id) DO NOTHING";
 const LISTED: &str = "SELECT id, body, attempts, aside, reason FROM lunarlight_queue WHERE queue = ?1 AND state = 'aside' ORDER BY settled_at, id LIMIT ?2";
 const REVIVED: &str = "UPDATE lunarlight_queue SET state = 'waiting', attempts = 0, visible_at = ?3, settled_at = NULL, aside = NULL, reason = NULL WHERE queue = ?1 AND id = ?2 AND state = 'aside'";
 const DISCARDED: &str =
@@ -34,8 +34,16 @@ fn queue(sql: &ScriptedSql) -> SqlQueue<&ScriptedSql, FakeClock> {
     SqlQueue::new(sql, clock(), Duration::from_mins(1)).unwrap()
 }
 
+/// The row of a message a claim numbered `sent_at` and `attempts` handed over.
 fn row(id: &str, body: &str, attempts: i64, sent_at: i64) -> Vec<Value> {
-    vec![id.into(), body.into(), attempts.into(), sent_at.into()]
+    let claim = sent_at.saturating_add(attempts);
+    [attempts, sent_at, claim]
+        .map(Value::Integer)
+        .into_iter()
+        .fold(vec![id.into(), body.into()], |mut row, value| {
+            row.push(value);
+            row
+        })
 }
 
 #[test]
@@ -50,9 +58,9 @@ fn a_claim_takes_a_batch_of_what_is_due_for_the_visibility() {
     assert_eq!(
         claimed,
         [
-            Delivery::new(id("c"), "[]", 3),
-            Delivery::new(id("a"), "{\"x\":1}", 2),
-            Delivery::new(id("b"), "{}", 1),
+            Delivery::new(id("c"), "[]", 3).claimed(13),
+            Delivery::new(id("a"), "{\"x\":1}", 2).claimed(22),
+            Delivery::new(id("b"), "{}", 1).claimed(21),
         ]
     );
     let params = vec![
@@ -106,7 +114,7 @@ fn a_row_the_queue_did_not_write_is_refused() {
     };
     assert_eq!(
         claimed(vec![vec!["a".into(), "{}".into(), Value::Integer(1)]]),
-        "a row of lunarlight_queue is not an id, a body, a count of tries and an instant"
+        "a row of lunarlight_queue is not an id, a body, a count of tries, an instant and a claim's number"
     );
     assert_eq!(
         claimed(vec![row("a b", "{}", 1, 0)]),
@@ -124,9 +132,10 @@ fn a_row_the_queue_did_not_write_is_refused() {
 
 #[test]
 fn a_verdict_is_written_where_the_claim_still_holds() {
-    let delivery = Delivery::new(id("n-1"), "{}", 2);
-    let claimed = || vec!["mail".into(), "n-1".into(), Value::Integer(2)];
-    let with = |more: Vec<Value>| [claimed(), more].concat();
+    let delivery = Delivery::new(id("n-1"), "{}", 2).claimed(41);
+    let [claim, attempt] = [41, 2].map(Value::Integer);
+    let claimed = vec!["mail".into(), "n-1".into(), claim, attempt];
+    let with = |more: Vec<Value>| [claimed.clone(), more].concat();
     let sql = ScriptedSql::new(Dialect::Sqlite)
         .answering([(DONE, Answer::changed(1))])
         .answering([(AGAIN, Answer::changed(1))])
@@ -174,7 +183,7 @@ fn a_wait_past_what_every_host_carries_is_held_to_it() {
         after: Duration::MAX,
     };
     now(queue(&sql).settle(&mail(), &delivery, &forever)).unwrap();
-    assert_eq!(sql.sent()[0][0].params[3], Value::Integer(EXACT_INTEGER));
+    assert_eq!(sql.sent()[0][0].params[4], Value::Integer(EXACT_INTEGER));
     sql.finish().unwrap();
 }
 

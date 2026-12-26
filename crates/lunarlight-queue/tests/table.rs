@@ -143,7 +143,7 @@ mod table {
     async fn the_table_is_laid_out_once() {
         let sqlite = Sqlite::in_memory().unwrap();
         let queue = table(&sqlite, &FakeClock::default());
-        assert_eq!(queue.lay_out().await.unwrap(), 1);
+        assert_eq!(queue.lay_out().await.unwrap(), 2);
         assert_eq!(queue.lay_out().await.unwrap(), 0);
     }
 
@@ -310,7 +310,9 @@ mod table {
         // The order is there already, so neither it nor its message is kept.
         sqlite.transaction(place(1, "b")).await.unwrap_err();
         let claimed = queue.claim(&jobs()).await.unwrap();
-        assert_eq!(claimed, [Delivery::new(id("a"), sent("a", 1), 1)]);
+        let [message] = claimed.try_into().unwrap();
+        assert_eq!((message.id(), message.attempt()), (&id("a"), 1));
+        assert_eq!(message.body(), sent("a", 1));
     }
 
     #[tokio::test]
@@ -341,6 +343,80 @@ mod table {
         );
         clock.advance(Duration::from_hours(1));
         assert_eq!(first.claim(&jobs()).await.unwrap(), Vec::<Delivery>::new());
+    }
+
+    /// Sends the job `s-1` and claims it, for a consumer that stops.
+    async fn stopped(queue: &SqlQueue<&Sqlite, FakeClock>, clock: &FakeClock) -> Delivery {
+        send(queue, &[("s-1", 1)]).await;
+        let [stopped] = queue.claim(&jobs()).await.unwrap().try_into().unwrap();
+        clock.advance(Duration::from_secs(10));
+        stopped
+    }
+
+    /// Claims the job `s-1`, on its first try, and says that the claim of
+    /// `stopped` holds no more and the new one does.
+    async fn taken_over(queue: &SqlQueue<&Sqlite, FakeClock>, stopped: &Delivery) {
+        let [taken] = queue.claim(&jobs()).await.unwrap().try_into().unwrap();
+        assert_eq!((stopped.attempt(), taken.attempt()), (1, 1));
+        let late = queue.settle(&jobs(), stopped, &Verdict::Done).await;
+        assert!(!late.unwrap(), "the first consumer writes nothing");
+        let done = queue.settle(&jobs(), &taken, &Verdict::Done).await;
+        assert!(done.unwrap());
+    }
+
+    #[tokio::test]
+    async fn a_claim_of_before_a_message_was_taken_up_again_holds_no_more() {
+        let sqlite = Sqlite::in_memory().unwrap();
+        let clock = FakeClock::default();
+        let queue = table(&sqlite, &clock);
+        queue.lay_out().await.unwrap();
+        let queues = consuming(&Log::default(), Tries::ONCE, DONE);
+        let first = stopped(&queue, &clock).await;
+        assert_eq!(queue.poll(&queues).await.unwrap(), polled(0, 0, 1));
+        assert!(queue.revive(&jobs(), &id("s-1")).await.unwrap());
+        taken_over(&queue, &first).await;
+    }
+
+    #[tokio::test]
+    async fn a_claim_of_before_a_message_was_sent_again_holds_no_more() {
+        let sqlite = Sqlite::in_memory().unwrap();
+        let clock = FakeClock::default();
+        let queue = table(&sqlite, &clock);
+        queue.lay_out().await.unwrap();
+        let queues = consuming(&Log::default(), Tries::ONCE, DONE);
+        let first = stopped(&queue, &clock).await;
+        assert_eq!(queue.poll(&queues).await.unwrap(), polled(0, 0, 1));
+        assert!(queue.discard(&jobs(), &id("s-1")).await.unwrap());
+        send(&queue, &[("s-1", 1)]).await;
+        taken_over(&queue, &first).await;
+    }
+
+    #[tokio::test]
+    async fn a_message_stored_before_claims_were_numbered_is_claimed_and_settled() {
+        let sqlite = Sqlite::in_memory().unwrap();
+        let queue = table(&sqlite, &FakeClock::default());
+        queue.lay_out().await.unwrap();
+        let written = "INSERT INTO lunarlight_queue (queue, id, body, state, attempts, sent_at, visible_at) VALUES ('jobs', 'old', '{}', 'waiting', 2, 0, 0)";
+        let written = Statement::change(written, Vec::new());
+        sqlite.transaction(vec![written]).await.unwrap();
+        let [old] = queue.claim(&jobs()).await.unwrap().try_into().unwrap();
+        assert_eq!(old.attempt(), 3);
+        let settled = queue.settle(&jobs(), &old, &Verdict::Done).await;
+        assert!(settled.unwrap());
+    }
+
+    #[tokio::test]
+    async fn a_claim_taken_over_by_a_program_that_numbers_none_holds_no_more() {
+        let sqlite = Sqlite::in_memory().unwrap();
+        let clock = FakeClock::default();
+        let queue = table(&sqlite, &clock);
+        queue.lay_out().await.unwrap();
+        let first = stopped(&queue, &clock).await;
+        let claimed = "UPDATE lunarlight_queue SET attempts = attempts + 1, visible_at = 99999";
+        let claimed = Statement::change(claimed, Vec::new());
+        sqlite.transaction(vec![claimed]).await.unwrap();
+        let late = queue.settle(&jobs(), &first, &Verdict::Done).await;
+        assert!(!late.unwrap());
     }
 
     #[tokio::test]

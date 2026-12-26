@@ -8,10 +8,10 @@ mod outbox {
 
     use lunarlight_json::{New, Node};
     use lunarlight_queue::{
-        DeadLetter, Envelope, Message, MessageId, Outbox, Queue, QueueName, Relayed, SenderError,
-        Unfit,
+        DeadLetter, Envelope, Message, MessageId, Outbox, Outgoing, Queue, QueueName, Relayed,
+        Sender, SenderError, Unfit,
     };
-    use lunarlight_store::Sql as _;
+    use lunarlight_store::{Sql as _, Statement};
     use lunarlight_store_sqlite::Sqlite;
     use lunarlight_testkit::{FakeClock, FakeSender};
 
@@ -206,6 +206,35 @@ mod outbox {
         clock.advance(Duration::from_secs(10));
         assert_eq!(outbox.run(&sender, 10).await.unwrap().sent, 1);
         assert_eq!(sent(&sender), ["a1", "a1"]);
+    }
+
+    #[tokio::test]
+    async fn a_claim_taken_over_by_a_program_that_numbers_none_is_lost() {
+        let sqlite = Sqlite::in_memory().unwrap();
+        let clock = FakeClock::default();
+        let outbox = laid(&sqlite, &clock).await;
+        write(&sqlite, &outbox, &[("a1", "a")], Duration::ZERO).await;
+        let sender = TakenOver(&sqlite);
+        let relayed = outbox.relay(&sender).await.unwrap();
+        assert_eq!((relayed.sent, relayed.lost), (0, 1));
+        // The message is the other program's, and here until that one is done.
+        clock.advance(Duration::from_secs(10));
+        let sender = FakeSender::default();
+        assert_eq!(outbox.run(&sender, 10).await.unwrap().sent, 1);
+        assert_eq!(sent(&sender), ["a1"]);
+    }
+
+    /// A queue that takes a message so slowly that a program which numbers
+    /// no claims claims it meanwhile.
+    struct TakenOver<'a>(&'a Sqlite);
+
+    impl Sender for TakenOver<'_> {
+        async fn send(&self, _: &QueueName, _: Vec<Outgoing>) -> Result<(), SenderError> {
+            let claimed = "UPDATE lunarlight_outbox SET attempts = attempts + 1";
+            let claimed = Statement::change(claimed, Vec::new());
+            self.0.transaction(vec![claimed]).await.unwrap();
+            Ok(())
+        }
     }
 
     /// A database that takes one transaction and fails every one after.

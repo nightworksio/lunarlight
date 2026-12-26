@@ -11,13 +11,23 @@
 //! while, in one statement whose `WHERE` holds it to a message that is
 //! due. So of the consumers that ask at once, one claims each message, and
 //! a message whose consumer stopped half way is due again once the while
-//! is over, and is claimed again with its try counted. The count of tries
-//! is the claim's own name: what a consumer does with a message it claimed
-//! is written only where the count is still the one it claimed at, so a
-//! consumer whose while ran out and whose message another claimed changes
-//! nothing. Each consumer judges the while by its own clock, so it is
-//! chosen well beyond a handler's longest run and the difference between
-//! the clocks.
+//! is over, and is claimed again with its try counted. Each consumer judges
+//! the while by its own clock, so it is chosen well beyond a handler's
+//! longest run and the difference between the clocks.
+//!
+//! Each claim of a message has a number, one more than the claim before it.
+//! What a consumer does with a message it claimed is written only where that
+//! number is still the row's, so a consumer whose while ran out and whose
+//! message another claimed changes nothing. The count of tries does not name
+//! a claim: a message set aside and taken up again counts from none, so its
+//! first try would be taken for the first of long before. The number never
+//! starts over. A row's numbers begin at the instant it was sent, so those
+//! of a message let go of and sent again are not its earlier ones either.
+//!
+//! What a consumer did is held to the count of tries beside the number. A
+//! consumer of a program without the number is stopped before this one
+//! starts, and one that was not counts a try alone: a message it claimed
+//! since is not this one's to write on.
 //!
 //! A message is claimed once it is due, those due first first, and those
 //! due together in the order they were sent; a message tried again is due
@@ -66,6 +76,10 @@ const fn table(dialect: Dialect) -> &'static str {
 /// The index a claim finds the messages that are due by.
 const INDEX: &str =
     "CREATE INDEX lunarlight_queue_due ON lunarlight_queue (queue, state, visible_at)";
+
+/// The statement that adds the number of each row's latest claim, 0 for one
+/// written before there was a number: its next claim is its first.
+const CLAIMS: &str = "ALTER TABLE lunarlight_queue ADD COLUMN claims BIGINT NOT NULL DEFAULT 0";
 
 /// What a claim adds to the query that picks its messages in `dialect`:
 /// in Postgres, a message another consumer is claiming is passed over
@@ -254,8 +268,11 @@ impl<S: Sql, C: Clock> SqlQueue<S, C> {
     ///
     /// As [`migrate`] says.
     pub async fn lay_out(&self) -> Result<usize, MigrateError> {
-        let layout = Migration::new("a queue's table", [table(self.sql.dialect()), INDEX]);
-        migrate(&self.sql, HISTORY, &[layout]).await
+        let layout = [
+            Migration::new("a queue's table", [table(self.sql.dialect()), INDEX]),
+            Migration::new("a number for each claim", [CLAIMS]),
+        ];
+        migrate(&self.sql, HISTORY, &layout).await
     }
 
     /// How a statement names its parameter at `place`.
@@ -290,7 +307,7 @@ impl<S: Sql, C: Clock> SqlQueue<S, C> {
         let dialect = self.sql.dialect();
         let (name, now, until, most) = (self.at(1), self.at(2), self.at(3), self.at(4));
         let claimed = format!(
-            "UPDATE lunarlight_queue SET attempts = attempts + 1, visible_at = {until} WHERE queue = {name} AND state = 'waiting' AND visible_at <= {now} AND id IN (SELECT id FROM lunarlight_queue WHERE queue = {name} AND state = 'waiting' AND visible_at <= {now} ORDER BY visible_at, sent_at, id LIMIT {most}{}) RETURNING id, body, attempts, sent_at",
+            "UPDATE lunarlight_queue SET attempts = attempts + 1, claims = claims + 1, visible_at = {until} WHERE queue = {name} AND state = 'waiting' AND visible_at <= {now} AND id IN (SELECT id FROM lunarlight_queue WHERE queue = {name} AND state = 'waiting' AND visible_at <= {now} ORDER BY visible_at, sent_at, id LIMIT {most}{}) RETURNING id, body, attempts, sent_at, claims",
             passing_over(dialect)
         );
         let at = self.now();
@@ -314,14 +331,15 @@ impl<S: Sql, C: Clock> SqlQueue<S, C> {
                     Value::Text(body),
                     Value::Integer(attempts),
                     Value::Integer(sent_at),
+                    Value::Integer(claim),
                 ] => {
                     let delivery =
                         Delivery::new(id(QUEUE, text)?, body.clone(), attempt(QUEUE, *attempts)?);
-                    Ok((*sent_at, delivery))
+                    Ok((*sent_at, delivery.claimed(*claim)))
                 }
                 _ => Err(unlike(
                     QUEUE,
-                    "an id, a body, a count of tries and an instant",
+                    "an id, a body, a count of tries, an instant and a claim's number",
                 )),
             })
             .collect::<Result<Vec<_>, _>>()?;
@@ -347,28 +365,31 @@ impl<S: Sql, C: Clock> SqlQueue<S, C> {
         delivery: &Delivery,
         verdict: &Verdict,
     ) -> Result<bool, StoreError> {
-        self.settled(queue, delivery.id(), delivery.attempt(), verdict)
-            .await
+        let claim = (delivery.claim(), delivery.attempt());
+        self.settled(queue, delivery.id(), claim, verdict).await
     }
 
-    /// Writes `verdict` on the message `id` of `queue` claimed on its try
-    /// numbered `attempt`, as [`settle`](Self::settle) says.
+    /// Writes `verdict` on the message `id` of `queue` claimed by the claim
+    /// numbered `claim` as its try numbered `attempt`, as
+    /// [`settle`](Self::settle) says.
     async fn settled(
         &self,
         queue: &QueueName,
         id: &MessageId,
-        attempt: u32,
+        (claim, attempt): (i64, u32),
         verdict: &Verdict,
     ) -> Result<bool, StoreError> {
         let claimed = format!(
-            "queue = {} AND id = {} AND attempts = {} AND state = 'waiting'",
+            "queue = {} AND id = {} AND claims = {} AND attempts = {} AND state = 'waiting'",
             self.at(1),
             self.at(2),
-            self.at(3)
+            self.at(3),
+            self.at(4)
         );
         let mut params = vec![
             queue.as_str().into(),
             id.as_str().into(),
+            Value::Integer(claim),
             Value::Integer(i64::from(attempt)),
         ];
         let now = self.now();
@@ -377,14 +398,14 @@ impl<S: Sql, C: Clock> SqlQueue<S, C> {
                 params.push(Value::Integer(now));
                 format!(
                     "UPDATE lunarlight_queue SET state = 'done', body = '', settled_at = {} WHERE {claimed}",
-                    self.at(4)
+                    self.at(5)
                 )
             }
             Verdict::Again { after } => {
                 params.push(Value::Integer(Self::later(now, millis(*after))));
                 format!(
                     "UPDATE lunarlight_queue SET visible_at = {} WHERE {claimed}",
-                    self.at(4)
+                    self.at(5)
                 )
             }
             Verdict::Aside(aside) => {
@@ -393,9 +414,9 @@ impl<S: Sql, C: Clock> SqlQueue<S, C> {
                 params.push(kept(aside.reason()));
                 format!(
                     "UPDATE lunarlight_queue SET state = 'aside', settled_at = {}, aside = {}, reason = {} WHERE {claimed}",
-                    self.at(4),
                     self.at(5),
-                    self.at(6)
+                    self.at(6),
+                    self.at(7)
                 )
             }
         };
@@ -480,9 +501,10 @@ impl<S: Sql, C: Clock> SqlQueue<S, C> {
             let claimed = self.claim(queue).await?;
             polled.more |= claimed.len() >= usize::try_from(self.batch).unwrap_or(usize::MAX);
             for delivery in claimed {
-                let (id, attempt) = (delivery.id().clone(), delivery.attempt());
+                let id = delivery.id().clone();
+                let claim = (delivery.claim(), delivery.attempt());
                 let verdict = consumer.delivered(delivery).await;
-                let count = if self.settled(queue, &id, attempt, &verdict).await? {
+                let count = if self.settled(queue, &id, claim, &verdict).await? {
                     match verdict {
                         Verdict::Done => &mut polled.done,
                         Verdict::Again { .. } => &mut polled.again,
@@ -577,12 +599,12 @@ impl<S: Sql, C: Clock> SqlQueue<S, C> {
     /// or neither. It is what [`Sender::send`] runs by itself.
     #[must_use]
     pub fn statement(&self, queue: &QueueName, message: &Outgoing) -> Statement {
+        let sent_at = self.at(4);
         let sent = format!(
-            "INSERT INTO lunarlight_queue (queue, id, body, state, attempts, sent_at, visible_at) VALUES ({}, {}, {}, 'waiting', 0, {}, {}) ON CONFLICT (queue, id) DO NOTHING",
+            "INSERT INTO lunarlight_queue (queue, id, body, state, attempts, sent_at, visible_at, claims) VALUES ({}, {}, {}, 'waiting', 0, {sent_at}, {}, {sent_at}) ON CONFLICT (queue, id) DO NOTHING",
             self.at(1),
             self.at(2),
             self.at(3),
-            self.at(4),
             self.at(5)
         );
         let now = self.now();
