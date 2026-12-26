@@ -46,6 +46,9 @@
 //! reads them, so it asks a few requests for many values; its
 //! [`keys`](lunarlight_store::Kv::keys) reads the tree alone.
 //!
+//! [`BranchKv::parts`] reads one level alone, the parts that come next after
+//! a prefix, at an entry of the forge's listing for each.
+//!
 //! A file at a key's path that the store did not write is refused as
 //! [`Foreign`](lunarlight_store::FailedKind::Foreign), and never read as a
 //! value or written over. A list has nowhere to name it, so it is refused

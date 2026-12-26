@@ -189,7 +189,8 @@ impl Model {
         self.state().truncated = true;
     }
 
-    /// Takes the file at `path` away once the next tree is listed.
+    /// Takes the file at `path` away, as another writer's commit, once the
+    /// next tree is listed, or its first page where it has more.
     pub fn vanishing_after_tree(&self, path: &str) {
         self.state().vanishing_after_tree = Some(path.to_owned());
     }
@@ -447,7 +448,8 @@ impl State {
     fn files_at(&self, reference: &str) -> Option<&BTreeMap<String, File>> {
         static EMPTY: BTreeMap<String, File> = BTreeMap::new();
         if !self.on_branch(reference) {
-            return self.history.get(reference);
+            let first = || (reference == format!("{:040x}", 0)).then_some(&EMPTY);
+            return self.history.get(reference).or_else(first);
         }
         if self.lag == 0 {
             return Some(&self.files);
@@ -563,10 +565,18 @@ impl State {
         below: &str,
         query: &BTreeMap<String, String>,
     ) -> Response {
+        // Forgejo answers any tree it did not read so, one that is not
+        // there among them: its `GetTree` in routers/api/v1/repo/tree.go.
         let Some(entries) = self.tree(reference, below) else {
-            return answer(404, &json!({"message": "Not Found"}));
+            return if forge == Forge::Forgejo {
+                let message = format!("sha not found [{reference}:{below}]");
+                answer(400, &json!({ "message": message }))
+            } else {
+                answer(404, &json!({"message": "Not Found"}))
+            };
         };
         let from = if below.is_empty() { 0 } else { below.len() + 1 };
+        let entries = level(entries, below, query);
         let written: Vec<Value> = entries
             .iter()
             .map(|(path, sha, directory)| {
@@ -604,7 +614,7 @@ impl State {
             let Some(entries) = self.tree(reference, &below) else {
                 return Some(answer(404, &json!({"message": "404 Tree Not Found"})));
             };
-            let written: Vec<Value> = entries
+            let written: Vec<Value> = level(entries, &below, query)
                 .iter()
                 .map(|(path, sha, directory)| {
                     let (mode, kind) = self.kind(path, *directory);
@@ -786,7 +796,7 @@ impl State {
         }));
         entries.sort();
         if let Some(path) = self.vanishing_after_tree.take() {
-            self.files.remove(&path);
+            self.commit_files(vec![(path, None)]);
         }
         Some(entries)
     }
@@ -833,6 +843,27 @@ impl Written {
             revision: text(file, revision),
         })
     }
+}
+
+/// Those of `entries`, each below `below`, that `query` asks for: every one
+/// where it asks for the levels below too, and else those of the directory
+/// itself.
+fn level(
+    entries: Vec<(String, String, bool)>,
+    below: &str,
+    query: &BTreeMap<String, String>,
+) -> Vec<(String, String, bool)> {
+    let deep = query.contains_key("recursive");
+    let inside = |path: &str| {
+        path.strip_prefix(below)
+            .unwrap_or(path)
+            .trim_start_matches('/')
+            .contains('/')
+    };
+    entries
+        .into_iter()
+        .filter(|(path, _, _)| deep || !inside(path))
+        .collect()
 }
 
 /// The page `query` asks for of `entries`, and whether there are more.

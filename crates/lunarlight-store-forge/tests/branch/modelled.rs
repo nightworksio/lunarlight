@@ -691,7 +691,8 @@ async fn a_gitlab_project_named_by_its_number_is_listed_through_rest() {
     }
     let asked = model.asked().len();
     assert_eq!(kv.list(&[]).await.unwrap().len(), 2);
-    assert_eq!(model.asked().len() - asked, 3);
+    // The branch, its tree, and each file.
+    assert_eq!(model.asked().len() - asked, 4);
     assert_eq!(model.strays(), Vec::<String>::new());
 }
 

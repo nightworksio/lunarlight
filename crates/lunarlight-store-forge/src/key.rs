@@ -67,10 +67,28 @@ fn named(part: &str) -> String {
     written
 }
 
+/// Whether a directory of the name `name` may hold another its part goes on
+/// in: where a piece of [`named`]'s, which is at most the three bytes of an
+/// escaped one, may not have fitted it.
+pub(crate) fn goes_on(name: &str) -> bool {
+    name.len().saturating_add(3) > MOST_NAME
+}
+
+/// The directory `name`, in that of the part begun as `written`, or in a
+/// prefix's where none is begun, as the part's own: nothing where it is
+/// none of this store's, or of another part.
+pub(crate) fn within(written: &str, name: &str) -> Option<String> {
+    if written.is_empty() {
+        name.starts_with('_').then(|| name.to_owned())
+    } else {
+        name.starts_with(MORE).then(|| format!("{written}/{name}"))
+    }
+}
+
 /// The part whose directory is `written`, where [`named`] writes it so: a
 /// directory written any other way is none of this store's, so each key is
 /// at one path alone.
-fn part(written: &str) -> Option<String> {
+pub(crate) fn part(written: &str) -> Option<String> {
     let mut bytes = Vec::with_capacity(written.len());
     let joined = written.strip_prefix('_')?.replace("/-", "");
     let mut rest = joined.bytes();
