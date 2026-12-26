@@ -381,6 +381,30 @@ and the objects they are kept as; the others are in [L3 edges](l3.md).
   caller's bound, each name an `Entry` with its `EntryKind`, nothing in
   it followed. `Place` is the root or a `Below`, for the listing of the
   root.
+- `walk` names the files below a directory, of that directory alone or
+  of every one below it, each a `Found` with its path from the root, in
+  the order of the bytes of the paths, so `a.txt` is before `a/b`. Only
+  files are named: a link, a pipe or a submodule as `EntryKind::Other`,
+  never followed, and a name no `Below` writes not at all.
+- A walk comes by pages. A `Walked` holds a page and the `Cursor` the
+  next is asked after, and a walk is done where a page holds none. A
+  `Walk` bounds it: `Walk::DEPTH` directories deep and `Walk::MOST` files
+  over all its pages, refused past them as `TooDeep` and `TooLarge` and
+  never cut short, and `Walk::PAGE` files a page.
+- A cursor is text an implementation made: its kind, how deep the walk
+  goes, how many files the pages before named, the path of the last,
+  what the implementation pinned the walk to, and a sum.
+- The sum is of that text, of the directory walked and of what the
+  implementation names its root by: a bucket's URL, a directory's path,
+  a repository and a branch. Neither is written in the cursor. So one
+  made by another kind of implementation, for another root or another
+  directory, the one above among them, or changed, is `BadCursor`.
+- A cursor holds no secret, and the sum is no seal: whoever knows the
+  root writes one, and gains a place in a listing they could ask for
+  from its start, or a listing at another pin. A walk whose pin is gone is refused as `Expired`.
+- `Listing` fills a page from names in any order, and `Descent` walks for
+  an implementation that reads one directory at a time, which reads at
+  most twice as many names in a call as the walk names files.
 - A file made new and a move are one step each: of two callers at once
   one wins, and neither loses a file. What an implementation has no one
   step for it refuses as `FilesErrorKind::Unsupported` and never does in
@@ -396,8 +420,15 @@ and the objects they are kept as; the others are in [L3 edges](l3.md).
   are kept apart, as on a disk. A store has no links, modes or owners,
   so a `Kept`'s modes and ownership mean nothing there. A file made new
   and a directory made are each that one put. A move is refused as
-  unsupported, since a store copies and then deletes, and so is a
-  listing, since `Objects` asks for one key at a time.
+  unsupported, since a store copies and then deletes.
+- `Objects::list` names the keys that begin with a prefix and sort after
+  a key, in the order of their bytes, and where it is not deep, what the
+  keys below a `/` begin with, once. `ObjectFiles` lists and walks by it,
+  in at most `ObjectFiles::MOST_ASKS` answers a call. `Objects::identity`
+  is what a store is told from another by, which a cursor is bound to.
+- What a store names is held to its order: an answer out of it, or one
+  that does not go on, is refused. A store that names no keys refuses a
+  listing and a walk as unsupported.
 - `files-std` is the port over a directory of the host. On Unix every
   step below its root is opened through the handle of the one above it,
   with `O_NOFOLLOW`, so a link put on the way, even between two steps, is
@@ -459,12 +490,15 @@ and the objects they are kept as; the others are in [L3 edges](l3.md).
   SDKs read name. Its `put_absent` is a `PUT` with `If-None-Match: *`,
   never sent again where it went unanswered, and
   `S3Objects::without_conditional_put` refuses it, with nothing sent, for
-  a service that does not know the header.
+  a service that does not know the header. Its `list` is `ListObjectsV2`,
+  asked on by `start-after`, and its identity the bucket's URL.
 - `files-r2` is `Objects` over the binding a Worker has to an R2 bucket,
   on `wasm32-unknown-unknown` alone, so `R2Files` keeps the port in it. A
   read takes the object's size before its body, and refuses one larger
   than its bound unread. Its `put_absent` is a `put` whose `onlyIf`
-  states `If-None-Match: *` as headers.
+  states `If-None-Match: *` as headers. Its `list` is the binding's, asked
+  on by `startAfter`. A binding names no bucket, so `R2Objects::new`
+  is told its name, which is the identity.
 - `files-forge` is `Files` over one branch of a repository on GitHub,
   GitLab or Forgejo, through `forge`'s flows and any `Http`. Every call
   reads the branch's head and then everything else at that commit.
@@ -474,6 +508,16 @@ and the objects they are kept as; the others are in [L3 edges](l3.md).
 - A directory holds a marker file, `MARKER`, made with it or in the commit
   that takes a file out of it, so it outlives its files. No listing names
   a marker, and no link or submodule is followed, replaced or removed.
+- A walk is of one commit: its first page reads the branch's head and
+  pins the commit's id in the cursor, and each page after is read there.
+  A commit the forge holds no more is `Expired`. A cursor that pins what
+  is no commit's id is `BadCursor`; one may name any commit of the
+  repository whose id its writer knows, and the walk names its files.
+- A deep walk asks the forge for the whole tree below the directory, and
+  goes a directory at a time where the forge answers part of it, as
+  GitHub does past its own limit. A handle keeps the last whole tree, of
+  at most `MOST_KEPT_ENTRIES` entries, behind a lock of the standard
+  library, so later pages ask nothing; a second handle shares nothing.
 - A `Stage` writes and removes several files as one commit, each with an
   `Expect`: nothing there, or a file at a revision. Where the branch
   differs, `Error::Conflict` names every such path, and nothing is written.
