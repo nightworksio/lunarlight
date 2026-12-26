@@ -1,20 +1,24 @@
 //! A flow read more than once before it is answered, as a device's
-//! sign-in is: held, written again, and taken at its end.
+//! sign-in and a half sign-in are: held, written again, and taken at its
+//! end.
 
 use http::HeaderMap;
 use lunarlight_clock::Clock;
+#[cfg(feature = "oauth")]
 use lunarlight_json::New;
 use lunarlight_secret::Secret;
 use lunarlight_store::{Kv, Versionstamp};
 
 use super::Flow;
 use crate::kept;
+#[cfg(feature = "oauth")]
 use crate::link::Link;
 use crate::refused::{SignInRefusal, stored};
 
 /// A flow read back and left in place, to be written again or taken: a
 /// device's sign-in, which the browser asks about until the person has
-/// answered. Its `Debug` shows its record redacted.
+/// answered, and a half sign-in, which stands while a wrong code is typed
+/// again. Its `Debug` shows its record redacted.
 #[derive(Debug)]
 pub(crate) struct Held {
     key: Vec<String>,
@@ -69,6 +73,7 @@ impl Flow {
     ///
     /// [`SignInRefusal::NoFlow`] where what was read holds no end, and
     /// [`SignInRefusal::Store`] where the store did not answer.
+    #[cfg(feature = "oauth")]
     pub(crate) async fn rewrite<K: Kv + ?Sized>(
         kv: &K,
         held: Held,

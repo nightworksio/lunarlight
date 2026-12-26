@@ -426,12 +426,7 @@ impl MagicLinks {
         R: Random + ?Sized,
         C: Clock + ?Sized,
     {
-        let (claims, subject) = self.read(ports, sessions, followed).await?;
-        let key = self.spent.of_hash(claims.spend().hash());
-        let until = whole_second(claims.spend().until()).to_string();
-        let written = ports.kv.set_if(&key, until.into_bytes(), None).await;
-        let first = written.map_err(|error| stored(&error))?.is_some();
-        claims.once(first).map_err(|error| unread(error.reason()))?;
+        let (key, subject) = self.spend(ports, sessions, followed).await?;
         let started = sessions.start(
             ports.kv,
             ports.random,
@@ -448,6 +443,59 @@ impl MagicLinks {
                 Err(refused)
             }
         }
+    }
+
+    /// Whom the link `followed` carries signs in, as its subject, the link
+    /// spent and no session begun: for an application whose accounts may
+    /// have a second factor, which hands the subject to
+    /// [`SecondFactor::begin`](crate::SecondFactor::begin).
+    ///
+    /// The link is spent whatever comes after it, so one whose half sign-in
+    /// could not be begun is asked for again.
+    ///
+    /// # Errors
+    ///
+    /// As [`open`](Self::open) says, but for a session's.
+    pub async fn prove<A, K, S, R, C>(
+        &self,
+        ports: &LinkPorts<'_, A, K, S, R, C>,
+        sessions: &Sessions,
+        followed: &Followed,
+    ) -> Result<String, SignInRefusal>
+    where
+        A: ?Sized,
+        K: Kv + ?Sized,
+        S: Verifier + ?Sized,
+        R: ?Sized,
+        C: Clock + ?Sized,
+    {
+        let (_, subject) = self.spend(ports, sessions, followed).await?;
+        Ok(subject)
+    }
+
+    /// The link `followed` carries, spent: the key it is kept as spent by,
+    /// and the subject it signs in. Of requests that carry one link, one is
+    /// answered.
+    async fn spend<A, K, S, R, C>(
+        &self,
+        ports: &LinkPorts<'_, A, K, S, R, C>,
+        sessions: &Sessions,
+        followed: &Followed,
+    ) -> Result<(Vec<String>, String), SignInRefusal>
+    where
+        A: ?Sized,
+        K: Kv + ?Sized,
+        S: Verifier + ?Sized,
+        R: ?Sized,
+        C: Clock + ?Sized,
+    {
+        let (claims, subject) = self.read(ports, sessions, followed).await?;
+        let key = self.spent.of_hash(claims.spend().hash());
+        let until = whole_second(claims.spend().until()).to_string();
+        let written = ports.kv.set_if(&key, until.into_bytes(), None).await;
+        let first = written.map_err(|error| stored(&error))?.is_some();
+        claims.once(first).map_err(|error| unread(error.reason()))?;
+        Ok((key, subject))
     }
 
     /// What the token `followed` carries claims, and the subject it signs

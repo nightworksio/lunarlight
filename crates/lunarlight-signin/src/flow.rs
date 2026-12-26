@@ -23,8 +23,9 @@ use crate::cookie::{Jar, Presented};
 use crate::link::Link;
 use crate::refused::SignInRefusal;
 
-#[cfg(feature = "oauth")]
 mod held;
+
+pub(crate) use held::Held;
 
 /// How long a sign-in or a ceremony lasts unless the application says:
 /// long enough to type a password and answer a second factor at the
@@ -118,6 +119,7 @@ impl Flow {
     /// not kept, taken already among them; [`SignInRefusal::FlowExpired`]
     /// where its time is up; and [`SignInRefusal::Store`] where the store did
     /// not answer.
+    #[cfg(any(feature = "oauth", feature = "passkey"))]
     pub(crate) async fn take<K, C>(
         &self,
         kv: &K,

@@ -1,6 +1,6 @@
 [package]
 name = "lunarlight-signin"
-description = "Who a request is from: sessions in a cookie, bearer tokens, sign-in by a password, a link, a provider and a passkey, and who may do what, over a program's own store"
+description = "Who a request is from: sessions in a cookie, bearer tokens, sign-in by a password, a link, a provider and a passkey, a second factor, and who may do what, over a program's own store"
 version.workspace = true
 edition.workspace = true
 rust-version.workspace = true
@@ -31,9 +31,11 @@ http.workspace = true
 # The second a session and a sign-in are begun, used and ended at.
 lunarlight-clock.workspace = true
 # The port a token's, an ID token's and a passkey's signature is checked
-# through, the keys a provider publishes, and a password's hash made and
-# checked.
+# through, the keys a provider publishes, a password's hash made and
+# checked, and the port a second factor's secret is sealed through.
 lunarlight-crypto.workspace = true
+# A recovery code's random bytes, written in hex.
+lunarlight-encoding.workspace = true
 # The cookies set and read back, a bearer token's `Authorization`, an
 # origin as a browser names it, a form's field decoded, and the port a
 # provider is reached through.
@@ -73,8 +75,9 @@ lunarlight-webhook = { workspace = true, optional = true, features = ["id-token"
 # The moment the tests' clock starts at.
 jiff.workspace = true
 # Signatures made and checked in the tests: an ID token's in Ed25519, a
-# bearer token's in HMAC and the example passkey's in ECDSA.
-lunarlight-crypto-rustcrypto = { workspace = true, features = ["ecdsa", "ed25519"] }
+# bearer token's in HMAC and the example passkey's in ECDSA; and a second
+# factor's secret sealed.
+lunarlight-crypto-rustcrypto = { workspace = true, features = ["ecdsa", "ed25519", "seal"] }
 # The store in memory whose next answer can fail, the clock a test moves,
 # random bytes drawn in order, a provider that answers as scripted, and
 # the check that a future may move to another thread.

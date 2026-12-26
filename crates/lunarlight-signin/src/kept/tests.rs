@@ -105,6 +105,42 @@ fn a_record_written_again_between_its_read_and_its_removal_is_read_again() {
 }
 
 #[test]
+fn a_record_that_is_still_there_is_never_said_to_be_gone() {
+    let kv = FakeKv::default();
+    let key = Place::new("auth", "flow").of_token("t");
+    assert_eq!(run(gone(&kv, &key)), Ok(()));
+    for (busy, holds) in [(TRIES - 1, true), (TRIES, false)] {
+        run(put_over(&kv, &key, "{}")).unwrap();
+        let answered = run(gone(&Busy::writing(&kv, busy), &key));
+        assert_eq!(answered.err(), (!holds).then_some(CONTENDED), "{busy}");
+        let read = run(read(&kv, &key)).unwrap();
+        assert_eq!(read.is_none(), holds, "{busy}");
+    }
+}
+
+#[test]
+fn a_record_is_put_over_what_is_there_or_said_not_to_be() {
+    let kv = FakeKv::default();
+    let key = Place::new("auth", "flow").of_token("t");
+    let value = || run(read(&kv, &key)).unwrap().unwrap().value;
+    for text in ["1", "2"] {
+        run(put_over(&kv, &key, text)).unwrap();
+        assert_eq!(value(), text.as_bytes());
+    }
+    run(put_over(&Busy::writing(&kv, TRIES - 1), &key, "3")).unwrap();
+    assert_eq!(value(), b"3");
+    let lost = run(put_over(&Busy::writing(&kv, TRIES), &key, "4"));
+    assert_eq!(lost, Err(CONTENDED));
+    assert_eq!(value(), b"{}");
+    // Only over what was read is it written.
+    assert_eq!(run(written(&kv, &key, "5", None)), Ok(false));
+    let stamp = run(read(&kv, &key)).unwrap().unwrap().versionstamp;
+    assert_eq!(run(written(&kv, &key, "5", Some(stamp))), Ok(true));
+    let down = run(written(&Failing::after_reads(&kv, 0), &key, "6", None));
+    assert_eq!(down, Err(CONTENDED));
+}
+
+#[test]
 fn a_record_is_read_as_one_object_with_each_key_once() {
     let text = r#"{"subject":"ada","created":1800000000,"ceremony":{"a":[1, 2]},"flag":true}"#;
     let record = Record::read(text).unwrap();

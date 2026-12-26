@@ -1,7 +1,7 @@
 //! Layer 3, edges: who a request is from. Sessions in a cookie, bearer
-//! tokens, sign-in by a password, by a link, at a provider and by a
-//! passkey, the check that a request was sent by the application's own
-//! pages, and who may do what.
+//! tokens, sign-in by a password, by a link, at a provider and by a passkey,
+//! a second factor, the check that a request was sent by the application's
+//! own pages, and who may do what.
 //!
 //! What each speaks is a component's of its own, which a program takes
 //! without this one: a password's hash is `crypto`'s, a session's id and
@@ -88,6 +88,13 @@
 //!   answered, and then sent through the application's [`Notices`]. A
 //!   password's work and a link's take no other sender, so no answer waits
 //!   for a mail and says by its time whether an address has an account.
+//! - [`SecondFactor`]: a sign-in confirmed by a code of an authenticator
+//!   app, or by a recovery code. A first factor that held begins a half
+//!   sign-in where the account has a second, which is no session and opens
+//!   nothing but this step; a code that holds begins the session. A code is
+//!   taken once, tries are counted by account, the secret is sealed for its
+//!   account, and an app is the account's factor once a first code of it was
+//!   given.
 //! - [`Provider`]: sign-in by OAuth and `OpenID` Connect, its state, its
 //!   PKCE verifier and its nonce kept in the store and answered once, its
 //!   ID token checked by `lunarlight-webhook`'s rules, with the provider's
@@ -111,9 +118,11 @@
 //! Three parts bring a component or a crate that the rest needs none of,
 //! and each is a feature, on by default: `password` the hashing of
 //! `crypto`'s `password`, `oauth` the sign-in at a provider, and `passkey`
-//! the passkeys. A program that signs in one way turns the defaults off
-//! and names that one; sessions, bearer tokens, links, the check of a
-//! request's origin and policies are there whatever it names.
+//! the passkeys.
+//!
+//! A program that signs in one way turns the defaults off and names that one;
+//! sessions, bearer tokens, links, a second factor, the check of a request's
+//! origin and policies are there whatever it names.
 //!
 //! # Sign-in by a link
 //!
@@ -162,12 +171,33 @@
 //!   answer to the post sends the browser on to an address with no token
 //!   in it.
 //!
+//! # A second factor
+//!
+//! [`Passwords::prove`] and [`MagicLinks::prove`] say whose a password or a
+//! link is and sign nobody in. [`SecondFactor::begin`] takes it from there:
+//! it begins a session where the account has no second factor, and a half
+//! sign-in where it has one, which [`SecondFactor::answer`] or
+//! [`SecondFactor::recover`] turns into a session under an id drawn then.
+//!
+//! A passkey stands beside it and asks for none of it. One whose
+//! authenticator checked the person, by a fingerprint or a PIN, is two
+//! factors in one, and is not phished, as it answers its own origin alone;
+//! a code of an app is typed into whichever page asks. So a sign-in by a
+//! passkey whose `user_verified` holds begins a session, and one whose does
+//! not goes on to [`SecondFactor::begin`], as a password does.
+//!
+//! A person who has just changed what their account is proven by is told so
+//! by the application, at an address it knows them by (NIST SP 800-63B,
+//! section 4.6): an app enrolled, one turned off, a recovery code used.
+//! Whoever did not do it learns of it there.
+//!
 //! # What is kept, and where
 //!
 //! A sign-in by a provider, a device's sign-in and a passkey ceremony each
 //! keep what the browser is not given, in the store and never in a cookie,
 //! under a random token a cookie of its own names: `__Host-sign-in`,
-//! `__Host-device` and `__Host-passkey`.
+//! `__Host-device` and `__Host-passkey`. A half sign-in is kept alike, and
+//! `__Host-second-factor` names it.
 //!
 //! A link that resets a password or verifies an address keeps what it
 //! opens under the token the link carries, and no cookie names it: the
@@ -191,6 +221,9 @@
 //! subject, once its sessions were first ended, and is never removed: a
 //! store that lost it would admit the sessions it ended.
 //!
+//! A second factor is kept until it is turned off, under the SHA-256 of its
+//! account's subject, its secret sealed and its recovery codes as hashes.
+//!
 //! Every secret is a `lunarlight_secret::Secret`, and no type here prints
 //! one: a cookie's value, a state, a verifier, a nonce, a code and a token
 //! are each shown redacted.
@@ -210,11 +243,10 @@ mod cookie;
 mod csrf;
 #[cfg(feature = "oauth")]
 mod device;
-#[cfg(any(feature = "oauth", feature = "passkey"))]
+mod drawn;
 mod flow;
 mod kept;
 mod limited;
-#[cfg(any(feature = "oauth", feature = "passkey", feature = "password"))]
 mod link;
 mod magic;
 mod notice;
@@ -229,6 +261,7 @@ mod problem;
 #[cfg(feature = "oauth")]
 mod provider;
 mod refused;
+mod second_factor;
 mod session;
 
 pub use account::{Account, Accounts, DynAccounts, MOST_ADDRESS, Unkept};
@@ -236,7 +269,6 @@ pub use bearer::{Bearer, Bearers};
 pub use csrf::{CSRF_FIELD, CSRF_HEADER, Csrf};
 #[cfg(feature = "oauth")]
 pub use device::{DEVICE_COOKIE, DeviceBegun, Polled};
-#[cfg(any(feature = "oauth", feature = "passkey"))]
 pub use flow::FLOW_LASTS;
 pub use magic::{
     Addresses, DynAddresses, FEWEST_MAGIC_LASTS, Followed, LINK_MARK, Letter, LinkMail, LinkPorts,
@@ -252,6 +284,11 @@ pub use policy::{Allowed, Policy, Ruling};
 #[cfg(feature = "oauth")]
 pub use provider::{Callback, Provider, Redirect, SIGN_IN_COOKIE, SignedIn};
 pub use refused::SignInRefusal;
+pub use second_factor::{
+    ENROL_LASTS, Enrolled, Enrolling, FACTOR_COOKIE, FEWEST_SEALING_BYTES, FRESH, FactorHeld,
+    FactorKept, FactorPorts, HALF_LASTS, HalfSignedIn, MOST_WRONG, RECOVERY_BYTES, RECOVERY_CODES,
+    RecoveryCodes, SecondFactor, SignInStep,
+};
 pub use session::{ABSOLUTE, IDLE, SESSION_COOKIE, Session, Sessions, Started};
 
 /// The first part of the key of every record this crate keeps in the

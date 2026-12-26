@@ -8,15 +8,21 @@
 
 use lunarlight_json::{Document, Options, Step, Value, parse_object};
 use lunarlight_session::SessionKey;
-use lunarlight_store::{Kv, Stamped, Versionstamp};
+use lunarlight_store::{FailedKind, Kv, Stamped, Versionstamp};
 use lunarlight_token::Hash;
 
 use crate::refused::{SignInRefusal, stored};
 
-/// How many times a record is read again to remove it, where another
-/// request wrote it between the read and the removal: a session touched
-/// by a request beside the one that ends it.
-const TRIES: usize = 3;
+/// How many times a record is read again to remove it or to write it,
+/// where another request wrote it in between: a session touched by a
+/// request beside the one that ends it.
+pub(crate) const TRIES: usize = 3;
+
+/// What a record that other requests wrote each of the [`TRIES`] is refused
+/// as: the store answers, and will take the write once they are done.
+pub(crate) const CONTENDED: SignInRefusal = SignInRefusal::Store {
+    failed: FailedKind::Unavailable,
+};
 
 /// The part of the store one kind of record is kept in: the application's
 /// prefix, then the kind.
@@ -123,22 +129,82 @@ pub(crate) async fn take<K: Kv + ?Sized>(
 ///
 /// [`SignInRefusal::Store`] where the store did not answer.
 pub(crate) async fn remove<K: Kv + ?Sized>(kv: &K, key: &[String]) -> Result<(), SignInRefusal> {
+    // One written again by another request each time it was read is left:
+    // what is there is one write newer, and the next request that reads it
+    // finds a session whose time is up or whose holder has gone, as this
+    // one would.
+    removed(kv, key).await?;
+    Ok(())
+}
+
+/// The record at `key` removed, and refused where it is still there: for
+/// one whose holder is told that it opens nothing any more.
+///
+/// # Errors
+///
+/// [`SignInRefusal::Store`] where the store did not answer, or another
+/// request wrote the record each time it was read.
+pub(crate) async fn gone<K: Kv + ?Sized>(kv: &K, key: &[String]) -> Result<(), SignInRefusal> {
+    if removed(kv, key).await? {
+        Ok(())
+    } else {
+        Err(CONTENDED)
+    }
+}
+
+/// Whether nothing is kept at `key` once it was asked to be removed.
+async fn removed<K: Kv + ?Sized>(kv: &K, key: &[String]) -> Result<bool, SignInRefusal> {
     for _ in 0..TRIES {
         let Some(stamped) = read(kv, key).await? else {
-            return Ok(());
+            return Ok(true);
         };
-        let removed = kv
+        let deleted = kv
             .delete_if(key, stamped.versionstamp)
             .await
             .map_err(|error| stored(&error))?;
-        if removed {
+        if deleted {
+            return Ok(true);
+        }
+    }
+    Ok(false)
+}
+
+/// `value` written at `key`, over whatever is there.
+///
+/// # Errors
+///
+/// [`SignInRefusal::Store`] where the store did not answer, or another
+/// request wrote the record each time it was read.
+pub(crate) async fn put_over<K: Kv + ?Sized>(
+    kv: &K,
+    key: &[String],
+    value: &str,
+) -> Result<(), SignInRefusal> {
+    for _ in 0..TRIES {
+        let stamp = read(kv, key).await?.map(|stamped| stamped.versionstamp);
+        if written(kv, key, value, stamp).await? {
             return Ok(());
         }
     }
-    // Written again by another request each time it was read: what is
-    // there is one write newer, and the next request that reads it finds a
-    // session whose time is up or whose holder has gone, as this one would.
-    Ok(())
+    Err(CONTENDED)
+}
+
+/// Whether `value` was written at `key`, where what is there is still what
+/// was read under `stamp`.
+///
+/// # Errors
+///
+/// [`SignInRefusal::Store`] where the store did not answer.
+pub(crate) async fn written<K: Kv + ?Sized>(
+    kv: &K,
+    key: &[String],
+    value: &str,
+    stamp: Option<Versionstamp>,
+) -> Result<bool, SignInRefusal> {
+    kv.set_if(key, value.as_bytes().to_vec(), stamp)
+        .await
+        .map(|stamp| stamp.is_some())
+        .map_err(|error| stored(&error))
 }
 
 /// A record read back: one JSON object, each key once.

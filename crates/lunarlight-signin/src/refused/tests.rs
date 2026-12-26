@@ -40,6 +40,9 @@ pub(crate) fn every() -> Vec<SignInRefusal> {
             reason: lunarlight_webauthn::Kind::Challenge,
         },
         SignInRefusal::Credentials,
+        SignInRefusal::SecondFactor,
+        SignInRefusal::NoFactor,
+        SignInRefusal::NotFresh,
         SignInRefusal::Throttled {
             wait: Some(Duration::from_secs(30)),
         },
@@ -147,6 +150,21 @@ const EXPECTED: &[(&str, u16, &str)] = &[
         "credentials",
         401,
         "the address and the password sign nobody in",
+    ),
+    (
+        "second_factor",
+        401,
+        "the code given does not hold for the account",
+    ),
+    (
+        "no_second_factor",
+        400,
+        "the account has no second factor that this asks about",
+    ),
+    (
+        "not_fresh",
+        401,
+        "the person signed in too long ago for what the request changes",
     ),
     (
         "throttled",

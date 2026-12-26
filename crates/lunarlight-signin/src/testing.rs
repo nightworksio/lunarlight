@@ -111,6 +111,66 @@ impl Kv for Failing<'_> {
     }
 }
 
+/// A store that keeps what the store it wraps keeps, beside which another
+/// request writes a record of one kind again each of the first `left` times
+/// it is read.
+pub(crate) struct Crowded<'k> {
+    kv: &'k FakeKv,
+    kind: &'static str,
+    left: AtomicUsize,
+}
+
+impl<'k> Crowded<'k> {
+    /// The store, whose records of `kind` are written again `left` times.
+    pub(crate) fn of(kv: &'k FakeKv, kind: &'static str, left: usize) -> Self {
+        Self {
+            kv,
+            kind,
+            left: AtomicUsize::new(left),
+        }
+    }
+}
+
+impl Kv for Crowded<'_> {
+    async fn get(&self, key: &[String]) -> Result<Option<Stamped>, StoreError> {
+        let read = self.kv.get(key).await?;
+        let of_kind = key.get(1).is_some_and(|kind| kind == self.kind);
+        let spend = |left: usize| left.checked_sub(1);
+        if let Some(stamped) = &read
+            && of_kind
+            && self.left.try_update(SeqCst, SeqCst, spend).is_ok()
+        {
+            let stamp = Some(stamped.versionstamp.clone());
+            self.kv.set_if(key, stamped.value.clone(), stamp).await?;
+        }
+        Ok(read)
+    }
+
+    fn set_if(
+        &self,
+        key: &[String],
+        value: Vec<u8>,
+        expected: Option<Versionstamp>,
+    ) -> impl Future<Output = Result<Option<Versionstamp>, StoreError>> + Send {
+        self.kv.set_if(key, value, expected)
+    }
+
+    fn delete_if(
+        &self,
+        key: &[String],
+        expected: Versionstamp,
+    ) -> impl Future<Output = Result<bool, StoreError>> + Send {
+        self.kv.delete_if(key, expected)
+    }
+
+    fn list(
+        &self,
+        prefix: &[String],
+    ) -> impl Future<Output = Result<Vec<Pair>, StoreError>> + Send {
+        self.kv.list(prefix)
+    }
+}
+
 /// A store that keeps what the store it wraps keeps, and what it was asked
 /// for: each call, by its name and the kind of record it was of.
 pub(crate) struct Counting<'k> {

@@ -272,6 +272,39 @@ impl Passwords {
     /// the request's `headers` carried ended, as [`Sessions::start`]
     /// does.
     ///
+    /// It is for an application whose accounts have no second factor. One
+    /// whose accounts may have one asks for the password alone, with
+    /// [`prove`](Self::prove), and hands whose it is to
+    /// [`SecondFactor::begin`](crate::SecondFactor::begin).
+    ///
+    /// # Errors
+    ///
+    /// As [`prove`](Self::prove) says, and [`SignInRefusal::Unrandom`] where
+    /// no id could be drawn.
+    pub async fn sign_in<A, K, R, C>(
+        &self,
+        ports: &PasswordPorts<'_, A, K, R, C>,
+        sessions: &Sessions,
+        headers: &HeaderMap,
+        address: &str,
+        password: &Secret<String>,
+    ) -> Result<Started, SignInRefusal>
+    where
+        A: Accounts + ?Sized,
+        K: Kv + ?Sized,
+        R: Random + ?Sized,
+        C: Clock + ?Sized,
+    {
+        let account = self.prove(ports, address, password).await?;
+        let subject = &account.subject;
+        sessions
+            .start(ports.kv, ports.random, ports.clock, headers, subject)
+            .await
+    }
+
+    /// The account that signs in by `address`, where `password` is its
+    /// password: nobody is signed in by it, and no session is begun.
+    ///
     /// The password tried is counted against the address before it is
     /// checked, right or wrong. An address with no account, and an
     /// account with no password, cost the hashing of a password all the
@@ -287,17 +320,14 @@ impl Passwords {
     /// [`SignInRefusal::Throttled`] past the address's guesses;
     /// [`SignInRefusal::Unverified`] as [`verified_only`](Self::verified_only)
     /// says; [`SignInRefusal::Accounts`] and [`SignInRefusal::Store`] where
-    /// either did not answer; [`SignInRefusal::Unrandom`] where no id could
-    /// be drawn; and [`SignInRefusal::Setting`] where the account's kept
-    /// hash is none `crypto` reads.
-    pub async fn sign_in<A, K, R, C>(
+    /// either did not answer; and [`SignInRefusal::Setting`] where the
+    /// account's kept hash is none `crypto` reads.
+    pub async fn prove<A, K, R, C>(
         &self,
         ports: &PasswordPorts<'_, A, K, R, C>,
-        sessions: &Sessions,
-        headers: &HeaderMap,
         address: &str,
         password: &Secret<String>,
-    ) -> Result<Started, SignInRefusal>
+    ) -> Result<Account, SignInRefusal>
     where
         A: Accounts + ?Sized,
         K: Kv + ?Sized,
@@ -319,15 +349,7 @@ impl Passwords {
             // made again at the next sign-in.
             let _ = ports.accounts.keep(&account.subject, &hash.written()).await;
         }
-        sessions
-            .start(
-                ports.kv,
-                ports.random,
-                ports.clock,
-                headers,
-                &account.subject,
-            )
-            .await
+        Ok(account)
     }
 
     /// The password of the account `session` is of, changed from

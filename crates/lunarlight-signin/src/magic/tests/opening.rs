@@ -305,3 +305,18 @@ fn a_key_that_cannot_check_a_token_is_the_applications_fault() {
     let answer = run(links().open(&ports, &sessions, &followed));
     assert_eq!(answer.map(|_| ()), unchecked);
 }
+
+#[test]
+fn a_link_proven_alone_is_spent_and_begins_no_session() {
+    let held = fresh();
+    let token = minted(&held, &signing("link-1"), MAGIC_PURPOSE, Some(ACCOUNT));
+    let (who, crypto, sessions) = (listed(), crypto(), Sessions::new());
+    let prove = || {
+        let kv: &FakeKv = &held.kv;
+        let (ports, followed) = (over(&who, kv, &crypto, &held), following(&token));
+        run(links().prove(&ports, &sessions, &followed))
+    };
+    assert_eq!(prove(), Ok(ACCOUNT.to_owned()));
+    assert_eq!(prove(), refused(Kind::AlreadyUsed));
+    assert_eq!(keys(&held, &["auth", "session"]), Vec::<Vec<String>>::new());
+}

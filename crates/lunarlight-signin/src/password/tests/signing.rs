@@ -49,6 +49,19 @@ fn signing_in_ends_the_session_the_browser_carried() {
 }
 
 #[test]
+fn a_password_proven_alone_begins_and_ends_no_session() {
+    let (book, held) = fresh();
+    registered(&book, &held, ADA, GOOD);
+    let prove = |password: &str| {
+        let ports = ports(&book, &held);
+        run(passwords().prove(&ports, ADA, &secret(password)))
+    };
+    assert_eq!(prove(GOOD).unwrap().subject(), "u0");
+    assert_eq!(prove("no").unwrap_err(), SignInRefusal::Credentials);
+    assert_eq!(keys(&held, &["auth", "session"]), Vec::<Vec<String>>::new());
+}
+
+#[test]
 fn whatever_signs_nobody_in_is_refused_alike() {
     let (book, held) = fresh();
     registered(&book, &held, ADA, GOOD);

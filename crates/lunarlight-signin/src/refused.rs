@@ -113,6 +113,16 @@ pub enum SignInRefusal {
     /// the address, the account has no password, or the password is
     /// another. Which of them is never said. `401`.
     Credentials,
+    /// The code given does not confirm the sign-in, or the enrolment: it is
+    /// another, it was taken before, or its time is past. Which of them is
+    /// never said. `401`.
+    SecondFactor,
+    /// The account has no second factor that is asked about: none is kept,
+    /// and no enrolment waits for its first code. `400`.
+    NoFactor,
+    /// What the request asks for changes what the account is proven by, and
+    /// its holder signed in too long ago for it. `401`.
+    NotFresh,
     /// More was asked of one address or one account than its limit lets
     /// through: passwords tried, or mails asked for. `429`, with a
     /// `Retry-After` where waiting helps.
@@ -257,6 +267,9 @@ impl SignInRefusal {
             #[cfg(feature = "passkey")]
             Self::Passkey { .. } => &said::PASSKEY,
             Self::Credentials => &said::CREDENTIALS,
+            Self::SecondFactor => &said::SECOND_FACTOR,
+            Self::NoFactor => &said::NO_FACTOR,
+            Self::NotFresh => &said::NOT_FRESH,
             Self::Throttled { .. } => &said::THROTTLED,
             Self::Unverified => &said::UNVERIFIED,
             Self::PasswordShort => &said::PASSWORD_SHORT,

@@ -253,6 +253,39 @@ pub(crate) const CREDENTIALS: Said = Said {
     ],
 };
 
+pub(crate) const SECOND_FACTOR: Said = Said {
+    kind: "second_factor",
+    status: StatusCode::UNAUTHORIZED,
+    sentence: "the code given does not hold for the account",
+    explained: [
+        "The code was refused.",
+        UNDONE,
+        "Wait for the app's next code, and give that one: each is taken once.",
+    ],
+};
+
+pub(crate) const NO_FACTOR: Said = Said {
+    kind: "no_second_factor",
+    status: StatusCode::BAD_REQUEST,
+    sentence: "the account has no second factor that this asks about",
+    explained: [
+        "The account has no second factor, or none waits for its first code.",
+        UNDONE,
+        "Enrol an authenticator app, and give its first code within minutes.",
+    ],
+};
+
+pub(crate) const NOT_FRESH: Said = Said {
+    kind: "not_fresh",
+    status: StatusCode::UNAUTHORIZED,
+    sentence: "the person signed in too long ago for what the request changes",
+    explained: [
+        "This changes how the account is signed in to, and the sign-in is not of just now.",
+        UNDONE,
+        "Sign in again, and send the request again.",
+    ],
+};
+
 pub(crate) const THROTTLED: Said = Said {
     kind: "throttled",
     status: StatusCode::TOO_MANY_REQUESTS,

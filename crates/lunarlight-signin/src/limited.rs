@@ -69,7 +69,6 @@ pub(crate) fn by_address(name: &str) -> String {
 
 /// What a limit counts the account of `subject` by, as [`by_address`]
 /// counts an address.
-#[cfg(feature = "password")]
 pub(crate) fn by_subject(subject: &str) -> String {
     Hash::of(&format!("subject {subject}")).hex()
 }

@@ -51,7 +51,6 @@ impl Link {
     /// The same, a token that nothing is kept by refused as `missing`,
     /// and one whose time is up as `expired`: what carries the token
     /// names the refusal its holder reads.
-    #[cfg(any(feature = "oauth", feature = "passkey"))]
     pub(crate) fn refusing(self, missing: SignInRefusal, expired: SignInRefusal) -> Self {
         Self {
             missing,
@@ -162,6 +161,7 @@ impl Link {
     /// there, taken already among them; that of an expired one where its
     /// time is up; and [`SignInRefusal::Store`] where the store did not
     /// answer.
+    #[cfg(any(feature = "oauth", feature = "passkey", feature = "password"))]
     pub(crate) async fn take_at<K, C>(
         &self,
         kv: &K,
