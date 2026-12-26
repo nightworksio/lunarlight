@@ -27,6 +27,14 @@ function lab(more: object): object {
     return { ...named, ...more };
 }
 
+test('a project shows its own name, and any other repository the last of its path', () => {
+    const gitlab = Api.gitlab().repository('acme/app');
+    expect(read(gitlab, lab({ name: 'My App' }))?.title()).toBe('My App');
+    expect(read(gitlab, lab({ name: 'My App' }))?.name()).toBe('app');
+    expect(read(gitlab, lab({}))?.title()).toBe('app');
+    expect(read(Api.github().repository('acme/app'), hub({}))?.title()).toBe('app');
+});
+
 test('custom properties are ordered by their names, a shorter before one it starts', () => {
     const found = read(
         Api.github().repository('acme/app'),

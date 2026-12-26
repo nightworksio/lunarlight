@@ -150,6 +150,7 @@ const ENFORCED: ReadonlySet<string | undefined> = new Set([
 interface DetailsFields {
     readonly id: number;
     readonly name: string;
+    readonly title: string;
     readonly path: string;
     readonly url: string;
     readonly visibility: Visibility;
@@ -188,10 +189,18 @@ export class Details {
 
     /**
      * Its own name, the last of its path: on GitLab the project's path, and not its name, which
-     * may hold spaces.
+     * may hold spaces and which {@link Details.title} is.
      */
     name(): string {
         return this.#of.name;
+    }
+
+    /**
+     * The name it shows: a GitLab project's display name, which may hold spaces and changes without
+     * its path, and on GitHub and Forgejo, which have none, its own {@link Details.name}.
+     */
+    title(): string {
+        return this.#of.title;
     }
 
     /** Its full path, which names it to `Api.repository`. */
@@ -344,6 +353,7 @@ function hubDetails(forge: Forge, found: Members): Details {
     const said = hub ? read.visibility : undefined;
     return Details.of({
         ...read,
+        title: read.name,
         visibility:
             said === undefined
                 ? visibilityFlagged(read.private, read.internal)
@@ -381,6 +391,7 @@ function labDetails(found: Members): Details {
     return Details.of({
         id: number(found, 'id'),
         name: text(found, 'path'),
+        title: maybeText(found, 'name') ?? text(found, 'path'),
         path: text(found, 'path_with_namespace'),
         url: text(found, 'web_url'),
         visibility: visibility === undefined ? 'private' : visibilityNamed(visibility),
