@@ -9,7 +9,8 @@
     "ok": {
       "forge": null,
       "api": "https://api.github.com",
-      "server": null
+      "server": null,
+      "registry": null
     }
   }
 }

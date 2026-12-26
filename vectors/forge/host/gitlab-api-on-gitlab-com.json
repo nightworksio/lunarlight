@@ -9,7 +9,8 @@
     "ok": {
       "forge": null,
       "api": "https://gitlab.com/api/v4",
-      "server": null
+      "server": null,
+      "registry": null
     }
   }
 }

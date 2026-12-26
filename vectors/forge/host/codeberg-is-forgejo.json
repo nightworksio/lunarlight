@@ -8,7 +8,8 @@
     "ok": {
       "forge": "forgejo",
       "api": null,
-      "server": null
+      "server": null,
+      "registry": null
     }
   }
 }

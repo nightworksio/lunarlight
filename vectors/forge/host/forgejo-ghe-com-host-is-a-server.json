@@ -9,7 +9,8 @@
     "ok": {
       "forge": null,
       "api": null,
-      "server": true
+      "server": true,
+      "registry": "api.acme.ghe.com"
     }
   }
 }
