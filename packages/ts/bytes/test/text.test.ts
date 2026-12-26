@@ -170,6 +170,7 @@ test('a step names an index by its digits alone, with no zero before them', () =
         expect(stepIndex(none), none).toBeUndefined();
     }
     // One past every index a list can have.
-    expect(stepIndex('9007199254740992')).toBeUndefined();
-    expect(stepIndex('9'.repeat(400))).toBeUndefined();
+    for (const past of ['9007199254740992', '18446744073709551616', '9'.repeat(400)]) {
+        expect(stepIndex(past), past).toBe(9_007_199_254_740_991);
+    }
 });

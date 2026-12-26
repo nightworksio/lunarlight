@@ -253,12 +253,13 @@ export function lossy(bytes: Uint8Array): string {
 }
 
 /**
- * The index `step`, a step of a path, names: decimal digits without a leading zero, as a safe
- * integer.
+ * The index `step`, a step of a path, names: decimal digits without a leading zero. A number past the
+ * largest that is held exactly is that one, as no list has an item at either.
  */
 export function stepIndex(step: string): number | undefined {
-    const index = Number(step);
-    return /^(?:0|[1-9]\d*)$/u.test(step) && Number.isSafeInteger(index) ? index : undefined;
+    return /^(?:0|[1-9]\d*)$/u.test(step)
+        ? Math.min(Number(step), Number.MAX_SAFE_INTEGER)
+        : undefined;
 }
 
 /**
