@@ -553,6 +553,8 @@ fn a_file_is_staged_beside_its_place_and_lands_or_is_taken_away() {
     assert_eq!(std::fs::read_dir(made.path()).unwrap().count(), 1);
 }
 
+// Windows keeps the name of a file taken away while it is open.
+#[cfg(unix)]
 #[test]
 fn a_staged_file_that_is_gone_is_taken_away_and_one_that_cannot_be_is_told() {
     let made = scratch("looked-taken-away");

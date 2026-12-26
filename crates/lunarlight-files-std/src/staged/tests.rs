@@ -93,6 +93,8 @@ fn a_file_written_at_the_very_moment_a_sweep_begins_from_is_kept() {
     assert_eq!(files.sweep_blocking(at.unwrap().unwrap(), 9), Ok(0));
 }
 
+// Windows keeps the name of a file taken away while it is open.
+#[cfg(unix)]
 #[test]
 fn a_file_somebody_else_took_away_is_given_up_on_and_one_that_cannot_be_is_told() {
     let made = scratch("taken-away");
