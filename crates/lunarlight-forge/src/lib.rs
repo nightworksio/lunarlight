@@ -97,7 +97,8 @@
 //!   one [`List`]. Each is an [`Alert`] read into one [`AlertTool`],
 //!   [`AlertState`] and [`Severity`], a secret's value never read.
 //! - An [`Owner`], an organization, a GitLab group or a user, lists its
-//!   [`OwnedRepository`]s, each of one [`Visibility`], its [`Package`]s and
+//!   [`OwnedRepository`]s, each of one [`Visibility`], its [`Package`]s,
+//!   each with what the forge says of the repository it is linked to, and
 //!   its [`Activity`].
 //! - GraphQL where a forge answers only there: GitHub's merge queue,
 //!   GitHub's and GitLab's listings of an owner's repositories and GitLab's

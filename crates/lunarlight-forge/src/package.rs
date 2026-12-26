@@ -9,6 +9,7 @@ use serde::Deserialize;
 use crate::answer::{Counted, at_any, json, number};
 use crate::api::Forge;
 use crate::error::{Error, Kind};
+use crate::info::{HubInfo, RepositoryInfo};
 use crate::list::{List, Weighed};
 use crate::owned::Visibility;
 use crate::owner::{Owner, OwnerKind};
@@ -27,7 +28,7 @@ pub struct Package {
     kind: String,
     version: Option<String>,
     tags: Vec<String>,
-    repository: Option<String>,
+    linked: Option<RepositoryInfo>,
     repository_id: Option<u64>,
     visibility: Option<Visibility>,
     url: Option<String>,
@@ -74,7 +75,19 @@ impl Package {
     /// GitLab group lists.
     #[must_use]
     pub fn repository(&self) -> Option<&str> {
-        self.repository.as_deref()
+        self.linked.as_ref().map(RepositoryInfo::path)
+    }
+
+    /// The repository it is linked to, as the forge describes it beside
+    /// the package: GitHub's and Forgejo's with who may see it, its topics,
+    /// its custom properties and the rest, each where the forge says, and
+    /// the project of a package a GitLab group lists by its path and its id
+    /// alone. A repository may be seen by fewer than the package's own
+    /// [`visibility`](Self::visibility) says, so a caller that shows both
+    /// holds them to the stricter.
+    #[must_use]
+    pub const fn linked(&self) -> Option<&RepositoryInfo> {
+        self.linked.as_ref()
     }
 
     /// The id of the repository it is linked to, where the forge names
@@ -115,20 +128,6 @@ impl Package {
     }
 }
 
-/// A repository, as a package names the one it is linked to.
-#[derive(Deserialize)]
-struct Linked {
-    full_name: String,
-    id: Option<Counted>,
-}
-
-/// The id of the repository `linked` names, where it names one.
-fn linked_id(linked: Option<&Linked>) -> Option<u64> {
-    linked
-        .and_then(|linked| linked.id.as_ref())
-        .map(|Counted(id)| *id)
-}
-
 /// The owner of a Forgejo package, as Forgejo names who may see it.
 #[derive(Deserialize)]
 struct JoOwner {
@@ -146,7 +145,7 @@ struct HubPackage {
     name: String,
     package_type: String,
     html_url: Option<String>,
-    repository: Option<Linked>,
+    repository: Option<HubInfo>,
     visibility: Option<String>,
     created_at: Option<String>,
     updated_at: Option<String>,
@@ -209,7 +208,7 @@ struct JoPackage {
     #[serde(rename = "type")]
     kind: String,
     html_url: Option<String>,
-    repository: Option<Linked>,
+    repository: Option<HubInfo>,
     owner: Option<JoOwner>,
     created_at: Option<String>,
 }
@@ -229,14 +228,15 @@ fn page(forge: Forge, body: &[u8]) -> Result<Vec<Weighed<Package>>, Error> {
         Forge::GitHub => json::<Vec<HubPackage>>(body)?
             .into_iter()
             .map(|package| {
+                let linked = package.repository.map(|linked| linked.read(forge));
                 Ok(Package {
                     id: package.id,
                     name: package.name,
                     kind: package.package_type,
                     version: None,
                     tags: Vec::new(),
-                    repository_id: linked_id(package.repository.as_ref()),
-                    repository: package.repository.map(|linked| linked.full_name),
+                    repository_id: linked.as_ref().and_then(RepositoryInfo::id),
+                    linked,
                     visibility: package.visibility.as_deref().map(Visibility::named),
                     url: package.html_url,
                     created: at_any(package.created_at.as_deref())?,
@@ -247,14 +247,18 @@ fn page(forge: Forge, body: &[u8]) -> Result<Vec<Weighed<Package>>, Error> {
         Forge::GitLab => json::<Vec<LabPackage>>(body)?
             .into_iter()
             .map(|package| {
+                let id = package.project_id.map(|Counted(id)| id);
                 Ok(Package {
                     id: package.id,
                     name: package.name,
                     kind: package.package_type,
                     version: package.version,
                     tags: Vec::new(),
-                    repository: package.project_path,
-                    repository_id: package.project_id.map(|Counted(id)| id),
+                    linked: package.project_path.map(|path| RepositoryInfo {
+                        id,
+                        ..RepositoryInfo::at(path)
+                    }),
+                    repository_id: id,
                     visibility: None,
                     url: package.links.and_then(|links| links.web_path),
                     created: at_any(package.created_at.as_deref())?,
@@ -272,14 +276,15 @@ fn page(forge: Forge, body: &[u8]) -> Result<Vec<Weighed<Package>>, Error> {
                         LIMITED => Visibility::Internal,
                         said => Visibility::named(said),
                     });
+                let linked = package.repository.map(|linked| linked.read(forge));
                 Ok(Package {
                     id: package.id,
                     name: package.name,
                     kind: package.kind,
                     version: package.version,
                     tags: Vec::new(),
-                    repository_id: linked_id(package.repository.as_ref()),
-                    repository: package.repository.map(|linked| linked.full_name),
+                    repository_id: linked.as_ref().and_then(RepositoryInfo::id),
+                    linked,
                     visibility,
                     url: package.html_url,
                     created: at_any(package.created_at.as_deref())?,
@@ -312,7 +317,7 @@ fn versions(_forge: Forge, of: &str, body: &[u8]) -> Result<Vec<Weighed<Package>
                     .unwrap_or_else(|| kind.to_owned()),
                 version: Some(version.name),
                 tags,
-                repository: None,
+                linked: None,
                 repository_id: None,
                 visibility: None,
                 url: version.html_url,

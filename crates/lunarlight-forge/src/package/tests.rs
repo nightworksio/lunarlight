@@ -307,6 +307,43 @@ fn a_package_names_its_repository_s_id_and_who_may_see_it() {
 }
 
 #[test]
+fn a_package_describes_the_repository_it_is_linked_to() {
+    let whole = GITHUB_PACKAGE.replace(
+        r#""repository": {"id": 1, "full_name": "acme/app"}"#,
+        r#""repository": {"id": 1, "full_name": "acme/app", "private": true, "visibility": "internal",
+            "topics": ["cli"], "custom_properties": {"team": "core"}}"#,
+    );
+    let package = listed(Forge::GitHub, &whole);
+    let linked = package.linked().unwrap();
+    assert_eq!((linked.name(), linked.path()), ("app", "acme/app"));
+    assert_eq!(linked.visibility(), Some(Visibility::Internal));
+    assert_eq!(package.visibility(), Some(Visibility::Public));
+    assert_eq!(linked.topics(), Some(&["cli".to_owned()][..]));
+    assert_eq!(
+        linked.properties(),
+        Some(&[("team".to_owned(), vec!["core".to_owned()])][..])
+    );
+    let grouped = GITLAB_PACKAGE.replace(r#""id": 3,"#, r#""id": 3, "project_id": 77,"#);
+    let package = listed(Forge::GitLab, &grouped);
+    let linked = package.linked().unwrap();
+    assert_eq!((linked.id(), linked.path()), (Some(77), "acme/app"));
+    assert_eq!((linked.visibility(), linked.topics()), (None, None));
+    let flagged = FORGEJO_PACKAGE.replace(
+        r#""repository": {"#,
+        r#""repository": {"private": false, "internal": true, "#,
+    );
+    let package = listed(Forge::Forgejo, &flagged);
+    assert_eq!(
+        package.linked().and_then(RepositoryInfo::visibility),
+        Some(Visibility::Internal)
+    );
+    let alone = r#"{"id": 3, "name": "a", "package_type": "npm", "project_id": 77}"#;
+    let package = listed(Forge::GitLab, alone);
+    assert_eq!((package.linked(), package.repository()), (None, None));
+    assert_eq!(package.repository_id(), Some(77));
+}
+
+#[test]
 fn a_package_is_weighed_by_its_id_and_when_it_was_published() {
     let body = format!("[{GITLAB_PACKAGE}]");
     let (packages, listed, stamps) = split(page(Forge::GitLab, body.as_bytes()).unwrap());
