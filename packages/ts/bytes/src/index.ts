@@ -98,6 +98,7 @@ export {
     lower,
     same,
     sameAscii,
+    spliced,
     stepIndex,
     textOf,
     trimmed,

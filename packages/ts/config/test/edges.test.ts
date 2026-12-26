@@ -73,7 +73,7 @@ describe('an error', () => {
 
     test('of the YAML is placed on its lines, a `\\r\\n` one end', () => {
         const text = 'ab\r\nc';
-        const refused = ConfigError.yaml(new YamlError('mismatch', utf8(text), 3), text);
+        const refused = ConfigError.read('yaml', new YamlError('mismatch', utf8(text), 3), text);
         expect([refused.kind, refused.line, refused.column, refused.message]).toEqual([
             'mismatch',
             1,
@@ -81,11 +81,13 @@ describe('an error', () => {
             'line 1, column 4: the path steps into a value of another kind',
         ]);
         const later = 'a\nb\nc\nd\ne\nf\ng\nh\ni\nj\nk\nl';
-        const twelfth = ConfigError.yaml(new YamlError('no_path', utf8(later), 22), later);
+        const twelfth = ConfigError.read('yaml', new YamlError('no_path', utf8(later), 22), later);
         expect(twelfth.message).toBe('line 12, column 1: the path names no value');
         // A lone `\r` ends a line of YAML.
         const lone = 'ab\rcd';
-        expect(ConfigError.yaml(new YamlError('no_path', utf8(lone), 4), lone).column).toBe(2);
+        expect(ConfigError.read('yaml', new YamlError('no_path', utf8(lone), 4), lone).column).toBe(
+            2,
+        );
     });
 });
 

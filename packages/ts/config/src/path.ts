@@ -1,20 +1,22 @@
 // A value at a dotted path, in whichever of the formats a file is in, as the Rust crate's `path`
 // reaches one.
 
-import { textOf } from '@nightworksio/lunarlight-bytes';
+import { stepIndex, textOf } from '@nightworksio/lunarlight-bytes';
 import { bare, Toml, TomlError, Value as TomlValue } from '@nightworksio/lunarlight-toml';
 import { type Node, put, read, Sequence, YamlError, Mapping } from '@nightworksio/lunarlight-yaml';
 
 import { Dotenv } from './dotenv.ts';
 import { ConfigError } from './error.ts';
 import { Ini } from './ini.ts';
+import { gotJson, setJson } from './json.ts';
 import { Limits } from './limits.ts';
 import { Php } from './php.ts';
 import { PhpValue } from './php-value.ts';
 import { IniValue } from './qt.ts';
+import { gotXml, setXml } from './xml.ts';
 
 /** The format of a file a value is reached in by a path, by the name every language gives it. */
-export type Format = 'yaml' | 'ini' | 'dotenv' | 'toml' | 'php';
+export type Format = 'yaml' | 'ini' | 'dotenv' | 'toml' | 'php' | 'json' | 'xml';
 
 /**
  * The steps of the dotted path `path`: parted at each `.`, where `\.` is a `.` within a step and
@@ -51,17 +53,23 @@ export function dotted(path: string): string[] {
  * TOML an integer in decimal and a boolean as `true` or `false`; in an INI file a byte array that is
  * UTF-8 as its text. Nothing where the file holds no such value, or a null, a float, a sequence or
  * a mapping there, in TOML an array, a table, a date or a time, in an INI file a list, a geometry,
- * no value or a binary stream, or in PHP an array or an expression. In YAML each step is a key of a mapping, or the index of
+ * no value or a binary stream, in PHP an array or an expression, or in XML an element that holds
+ * elements. In YAML each step is a key of a mapping, or the index of
  * an item of a sequence. In an INI file the first step is the section and the rest is the key,
  * joined by `/` as Qt names a group within a group; a path of one step is a key in no section,
  * which Qt writes under `[General]`. In a `.env` file the one step is the key. In TOML each step is
  * a key of a table, or the index of an item of an array or of an array of tables, as {@link Toml}
  * follows one, and TOML's empty key `""` is a step like any other, so that the path of an error
  * about a setting is one `get` reaches it by. In PHP each step is a key of an array, as
- * {@link Php} follows one, and `''` is a key like any other too.
+ * {@link Php} follows one, and `''` is a key like any other too. In JSON each step is a key of an
+ * object, the empty one among them, or the index of an item, and a whole number is read as it is
+ * written. In XML the first step is the root element's name and each one after it that of an element
+ * within, as the file writes it, or the index of one among those of its name; a last step `@name` is
+ * an attribute; and an element says its text, its white space with it.
  *
- * @throws {ConfigError} `path` for a path with an empty step, but in TOML and PHP, or a number of steps the
- * format has no place for; whatever the format's reader refuses the file for
+ * @throws {ConfigError} `path` for a path with an empty step, but in TOML, PHP and JSON, a number of
+ * steps the format has no place for, or in XML an attribute with no name, on the way or in no element;
+ * whatever the format's reader refuses the file for
  */
 export function get(
     format: Format,
@@ -95,6 +103,10 @@ function got(
             return gotYaml(text, path, limits);
         case 'php':
             return Php.read(text, limits).get(path)?.said();
+        case 'json':
+            return gotJson(text, path, limits);
+        case 'xml':
+            return gotXml(text, path, limits);
     }
 }
 
@@ -151,7 +163,7 @@ function gotYaml(text: string, path: readonly string[], limits: Limits): string 
         if (error instanceof YamlError && error.kind === 'empty') {
             return undefined;
         }
-        throw error instanceof YamlError ? ConfigError.yaml(error, text) : error;
+        throw error instanceof YamlError ? ConfigError.read('yaml', error, text) : error;
     }
     const value = at(root, path)?.value();
     if (typeof value === 'string') {
@@ -166,9 +178,16 @@ function gotYaml(text: string, path: readonly string[], limits: Limits): string 
  * and `value`, read plainly, is one too, it is written as one; anything else is written as text,
  * and the keys on the way a block mapping does not have are added. In TOML a value keeps its kind
  * the same way, `value` read as a bare value of TOML is, and is set as {@link Toml.put} sets it, the
- * keys on the way added. In PHP it is written as text, as {@link Php.put} writes it.
+ * keys on the way added. In PHP it is written as text, as {@link Php.put} writes it. In JSON a value
+ * keeps its kind as in YAML, and the keys on the way are added in the file's layout. In XML the text
+ * of the element, or the value of the attribute, is written over, an attribute the element lacks is
+ * added after its last, and the elements on the way after the last one beside them, as that one
+ * stands.
  *
- * @throws {ConfigError} as {@link get}, and whatever the format's writer refuses the value for
+ * @throws {ConfigError} as {@link get}, and whatever the format's writer refuses the value for; in
+ * JSON and XML `not_scalar` for a value that holds more than one, and in XML `no_path` for a root
+ * element of another name or an index no element has, `mismatch` for an element added beside words
+ * and `key` for a step that is no name
  */
 export function set(
     format: Format,
@@ -184,7 +203,7 @@ export function set(
     }
 }
 
-/** The YAML refusals that are about the path a change follows, as the yaml package names them. */
+/** The refusals that are about the path a change follows, as the yaml and the json package name them. */
 const ABOUT_A_PATH: ReadonlySet<string> = new Set([
     'no_path',
     'mismatch',
@@ -195,13 +214,13 @@ const ABOUT_A_PATH: ReadonlySet<string> = new Set([
 
 /**
  * `error`, about the setting at `path` where the path is what it is about: a path the format cannot
- * name, or one a YAML edit cannot follow. A file past its bounds or YAML that does not read is
- * about no one setting.
+ * name, or one an edit cannot follow. A file past its bounds or one that does not read is about no
+ * one setting.
  */
 function about(error: unknown, path: readonly string[]): unknown {
     if (
         error instanceof ConfigError &&
-        // Only the YAML's refusals are of these kinds.
+        // Only an edit's refusals are of these kinds.
         (error.reason === 'path' || ABOUT_A_PATH.has(error.kind))
     ) {
         return error.about(path);
@@ -243,10 +262,16 @@ function written(
             return file.text;
         });
     }
+    if (format === 'json') {
+        return setJson(text, path, value, limits);
+    }
+    if (format === 'xml') {
+        return setXml(text, path, value, limits);
+    }
     try {
         return put(text, path, kept(text, path, value, limits), limits.yamlOptions());
     } catch (error) {
-        throw error instanceof YamlError ? ConfigError.yaml(error, text) : error;
+        throw error instanceof YamlError ? ConfigError.read('yaml', error, text) : error;
     }
 }
 
@@ -281,10 +306,11 @@ function at(node: Node, path: readonly string[]): Node | undefined {
     let reached: Node | undefined = node;
     for (const step of path) {
         const value: unknown = reached?.value();
+        const index = stepIndex(step);
         if (value instanceof Mapping) {
             reached = value.get(step);
-        } else if (value instanceof Sequence && /^(?:0|[1-9]\d*)$/u.test(step)) {
-            reached = value.get(Number(step));
+        } else if (value instanceof Sequence && index !== undefined) {
+            reached = value.get(index);
         } else {
             return undefined;
         }
@@ -292,9 +318,12 @@ function at(node: Node, path: readonly string[]): Node | undefined {
     return reached;
 }
 
-/** Refuses a path with an empty step, but in TOML, which reads the empty key `""` as any other. */
+/** The formats that read the empty key as any other. */
+const EMPTY_KEYS: ReadonlySet<Format> = new Set(['toml', 'php', 'json']);
+
+/** Refuses a path with an empty step, but in a format that has an empty key. */
 function checked(format: Format, path: readonly string[]): void {
-    if (format !== 'toml' && format !== 'php' && path.includes('')) {
+    if (!EMPTY_KEYS.has(format) && path.includes('')) {
         throw new ConfigError('path');
     }
 }

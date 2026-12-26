@@ -6,7 +6,7 @@ import { cases } from './cases.ts';
 
 test('every vector of dotenv/, ini/, path/, region/, ours/ and php/ is answered', async () => {
     const all = cases();
-    expect(all.length).toBeGreaterThanOrEqual(550);
+    expect(all.length).toBeGreaterThanOrEqual(660);
     expect(await failures(all, answer)).toEqual([]);
 });
 

@@ -6,7 +6,6 @@ import { describe, expect, test, vi } from 'vitest';
 import { linesOf } from '../src/lines.ts';
 import {
     BYTES,
-    ConfigError,
     dotted,
     Dotenv,
     get,
@@ -18,19 +17,7 @@ import {
     Regions,
     set,
 } from '../src/index.ts';
-
-/** The error `edit` is refused with. */
-function refusal(edit: () => unknown): ConfigError {
-    try {
-        edit();
-    } catch (error) {
-        if (error instanceof ConfigError) {
-            return error;
-        }
-        throw error;
-    }
-    throw new Error('it was not refused');
-}
+import { refusal } from './refusal.ts';
 
 describe('an error', () => {
     test('says where the file is the reason, in bytes, and nothing where it is not', () => {

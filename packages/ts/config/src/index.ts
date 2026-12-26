@@ -17,8 +17,9 @@
  *   are written, each value a {@link PhpValue}: a text, an array, or an expression it keeps and
  *   never writes; and edits it as {@link Toml} is edited, with every other character as it was.
  * - {@link get} and {@link set} reach a value by a dotted path, which {@link dotted} reads, in a
- *   YAML, an INI, a `.env`, a TOML or a PHP file alike. YAML is read and edited by the yaml
- *   package, and TOML by the toml package.
+ *   YAML, an INI, a `.env`, a TOML, a PHP, a JSON or an XML file alike. YAML, TOML and JSON are read
+ *   and edited by the packages of those names. In XML a path names an element by its name from the
+ *   root's on, or an attribute as `@name`.
  * - {@link Regions} are blocks of another program's file the caller writes and owns.
  * - {@link Marker} is the first line of a file the caller writes whole, with the SHA-256 of the rest.
  * - `ConfigError.toml` reads a TOML reader's refusal of a program's own settings into the line, the
@@ -42,6 +43,7 @@ export { MOST_DEPTH as PHP_MOST_DEPTH, type PhpReason } from './php-scan.ts';
 export { type PhpKind, PhpValue } from './php-value.ts';
 export { Regions } from './regions.ts';
 export { DotenvValue } from './value.ts';
+export { XML_MOST_DEPTH, type XmlReason } from './xml-reason.ts';
 export {
     MOST_DEPTH as TOML_MOST_DEPTH,
     Toml,

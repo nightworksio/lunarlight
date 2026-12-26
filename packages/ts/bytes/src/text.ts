@@ -353,6 +353,11 @@ export function lower(text: string): string {
     return text.replace(/[A-Z]/g, (capital) => capital.toLowerCase());
 }
 
+/** `text` with `written` in place of what stands from `start` to before `end`, by its units. */
+export function spliced(text: string, start: number, end: number, written: string): string {
+    return text.slice(0, start) + written + text.slice(end);
+}
+
 /** `text` with each ASCII small letter as its capital, and every other character as it is. */
 export function upper(text: string): string {
     return text.replace(/[a-z]/g, (small) => small.toUpperCase());

@@ -2,15 +2,18 @@
 
 import {
     columnOf,
+    lineAt,
     numbered,
     type Placed as Place,
     utf8,
     withSetting,
 } from '@nightworksio/lunarlight-bytes';
 import { TomlError } from '@nightworksio/lunarlight-toml';
+import type { JsonError } from '@nightworksio/lunarlight-json';
 import type { YamlError } from '@nightworksio/lunarlight-yaml';
 
 import type { PhpReason } from './php-scan.ts';
+import { XML_SAYS, type XmlReason } from './xml-reason.ts';
 
 /**
  * Why a file is not read or not changed, by the name it has in every language: `too_large` and
@@ -23,7 +26,11 @@ import type { PhpReason } from './php-scan.ts';
  * `no_path` is a path that names no value, `mismatch` one that steps into a value that is no
  * array, and `key_exists` a key added to an array that has it; `no_path` and `key_exists` in a
  * `.env` and an INI file too; and `php` for a PHP file `Php` refuses, or a value it refuses to
- * write, whose own kind is its `PhpReason`.
+ * write, whose own kind is its `PhpReason`. `json` is a JSON file, or an edit of one, the json package
+ * refuses, whose own kind the error carries, and `xml` an XML file, or a value for one, whose own
+ * kind is its `XmlReason`; there `no_path` is a root element of another name or an index no element
+ * has, `mismatch` an element added beside words, `key` a step that is no name, and `not_scalar`, in
+ * JSON too, a value to write over that holds more than one.
  */
 export type Reason =
     | 'too_large'
@@ -33,6 +40,7 @@ export type Reason =
     | 'path'
     | 'no_path'
     | 'mismatch'
+    | 'not_scalar'
     | 'key_exists'
     | 'marks'
     | 'body'
@@ -40,15 +48,18 @@ export type Reason =
     | 'unclosed'
     | 'yaml'
     | 'toml'
-    | 'php';
+    | 'php'
+    | 'json'
+    | 'xml';
+
+/** The reasons whose own kinds say what they mean. */
+type Named = 'yaml' | 'toml' | 'php' | 'json' | 'xml';
 
 /**
- * What each reason means, with the limit it went past where it has one. A refusal of the YAML or of
- * the TOML says what its own reason means.
+ * What each reason means, with the limit it went past where it has one. A refusal of the YAML, the
+ * TOML, the PHP, the JSON or the XML says what its own kind means.
  */
-const SAYS: Readonly<
-    Record<Exclude<Reason, 'yaml' | 'toml' | 'php'>, (limit: number | undefined) => string>
-> = {
+const SAYS: Readonly<Record<Exclude<Reason, Named>, (limit: number | undefined) => string>> = {
     too_large: (limit) => `the file is longer than ${numbered(Number(limit), 'byte', 'bytes')}`,
     too_many_lines: (limit) => `the file has more than ${numbered(Number(limit), 'line', 'lines')}`,
     line_break: () => 'what is written into one line holds a line end',
@@ -56,6 +67,7 @@ const SAYS: Readonly<
     path: () => 'the format cannot name the path',
     no_path: () => 'the path names no value',
     mismatch: () => 'the path steps into a value of another kind',
+    not_scalar: () => 'the path names what is no single value',
     key_exists: () => 'the table has that key already',
     marks: () => 'the marks could be read as each other or as nothing',
     body: () => "the region's body holds a line that starts as a mark",
@@ -78,7 +90,7 @@ export class ConfigError extends Error {
     readonly reason: Reason;
     /**
      * Its reason's name, the word a vector expects, the same in every language. A refusal of the
-     * YAML is named as the yaml package names it, and one of the TOML as the toml package does.
+     * YAML is named as the yaml package names it, and one of the TOML or the JSON as its package does.
      */
     readonly kind: string;
     /** The byte it is at, where the file is the reason: where it passes a bound, or what YAML names. */
@@ -113,9 +125,9 @@ export class ConfigError extends Error {
      */
     readonly fix: string | undefined;
 
-    /** @internal `says` is what a refusal of the YAML, the TOML or the PHP means, which the others hold. */
+    /** @internal `says` is what a refusal of a {@link Named} reason means, which the others hold. */
     constructor(reason: Reason, place?: Place, path?: readonly string[], says?: string) {
-        const said = says ?? SAYS[reason as Exclude<Reason, 'yaml' | 'toml' | 'php'>](place?.limit);
+        const said = says ?? SAYS[reason as Exclude<Reason, Named>](place?.limit);
         super(place === undefined ? said : `line ${place.line}, column ${place.column}: ${said}`);
         this.reason = reason;
         this.kind = reason;
@@ -128,16 +140,32 @@ export class ConfigError extends Error {
     }
 
     /**
-     * @internal The refusal of the YAML `text`, by the yaml package's reason, at its byte and line,
-     * in the column of that byte on YAML's lines, which `\n`, `\r\n` and a lone `\r` end; about
-     * the setting at `path` where the path is what it is about.
+     * @internal The refusal of the YAML or the JSON `text`, by its package's reason, at its byte and
+     * line, in the column of that byte on the lines both have, which `\n`, `\r\n` and a lone `\r` end.
      */
-    static yaml(error: YamlError, text: string, path?: readonly string[]): ConfigError {
+    static read(reason: 'yaml' | 'json', error: YamlError | JsonError, text: string): ConfigError {
         const column = columnOf(utf8(text), error.at, true);
         const place = { at: error.at, line: error.line, column };
-        const refused = new ConfigError('yaml', place, path, yamlSays(error));
+        // The message without the line it starts with, which the place says.
+        const says = error.message.slice(`line ${error.line}: `.length);
+        const refused = new ConfigError(reason, place, undefined, says);
         Object.defineProperties(refused, { kind: { value: error.kind }, cause: { value: error } });
         return refused;
+    }
+
+    /**
+     * @internal The refusal of the edit of the JSON `text` at `path` for `reason`, at the byte `at`,
+     * on the lines JSON has.
+     */
+    static json(
+        reason: 'not_scalar',
+        text: string,
+        at: number,
+        path: readonly string[],
+    ): ConfigError {
+        const bytes = utf8(text);
+        const place = { at, line: lineAt(bytes, at), column: columnOf(bytes, at, true) };
+        return new ConfigError(reason, place, path);
     }
 
     /**
@@ -202,6 +230,16 @@ export class ConfigError extends Error {
     }
 
     /**
+     * @internal The refusal of an XML file, or of a value to write into one, for `kind`, at `place`
+     * where the file is the reason, about the setting at `path` where it is about one.
+     */
+    static xml(kind: XmlReason, place?: Place, path?: readonly string[]): ConfigError {
+        const refused = new ConfigError('xml', place, path, XML_SAYS[kind]);
+        Object.defineProperty(refused, 'kind', { value: kind });
+        return refused;
+    }
+
+    /**
      * The message with the key path of the setting it is about, for a caller that shows it to the
      * file's author: `line 3, column 5, setting server.port: …`, or `setting server.port: …` where no
      * place in the file is the reason. The path is written as `dotted` reads it back, a `.` or a `\`
@@ -213,7 +251,7 @@ export class ConfigError extends Error {
 
     /**
      * @internal The same error, about the setting whose key path is `path`. It is asked only of a
-     * refusal of a path, or of a YAML edit along one, each made naming no setting of its own: a
+     * refusal of a path, or of an edit along one, which names no setting of its own or this one: a
      * setting at its place, which names itself, is no such refusal.
      */
     about(path: readonly string[]): this {
@@ -229,8 +267,3 @@ const PHP_SAYS: Readonly<Record<PhpReason, string>> = {
     php_no_array: 'the file returns no array written in it',
     php_expression: 'an expression is kept, and never written',
 };
-
-/** What a refusal of the YAML says, without the line the yaml package's message starts with. */
-function yamlSays(error: YamlError): string {
-    return error.message.slice(`line ${error.line}: `.length);
-}

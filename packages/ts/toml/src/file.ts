@@ -7,6 +7,7 @@ import {
     indentAt,
     lineEnd,
     placed,
+    spliced,
     utf8,
 } from '@nightworksio/lunarlight-bytes';
 import { without } from '@nightworksio/lunarlight-lines';
@@ -832,7 +833,7 @@ export class Toml {
 
     /** The text with `written` in place of the characters `range`. */
     #spliced([start, end]: readonly [number, number], written: string): string {
-        return this.#text.slice(0, start) + written + this.#text.slice(end);
+        return spliced(this.#text, start, end, written);
     }
 
     /**

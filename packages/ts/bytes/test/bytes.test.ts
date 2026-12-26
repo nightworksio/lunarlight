@@ -34,6 +34,7 @@ import {
     upperHex,
     same,
     sameAscii,
+    spliced,
     Sha256,
     sha256,
     textOf,
@@ -518,4 +519,10 @@ test('a count is written with the word for one where it is one, and for many whe
     expect(numbered(0, 'byte', 'bytes')).toBe('0 bytes');
     expect(numbered(2, 'entry', 'entries')).toBe('2 entries');
     expect(numbered(4096, 'line', 'lines')).toBe('4096 lines');
+});
+
+test('a text is written into in place of a part of it', () => {
+    expect(spliced('a = 1', 4, 5, '22')).toBe('a = 22');
+    expect(spliced('ab', 1, 1, '-')).toBe('a-b');
+    expect(spliced('ab', 0, 2, '')).toBe('');
 });

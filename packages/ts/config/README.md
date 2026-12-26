@@ -3,8 +3,8 @@
 Files other programs own, edited a value at a time with every other character
 as it was, as the Rust crate `lunarlight-config` edits them: the same values,
 the same text written and the same refusals by the same names. It needs
-nothing of Node's and only the toml, yaml, lines, encoding and bytes packages
-of its version: it runs in a Worker as it does in Node.
+nothing of Node's and only the toml, yaml, json, lines, encoding and bytes
+packages of its version: it runs in a Worker as it does in Node.
 
 ```ts
 import {
@@ -37,6 +37,7 @@ lang.text; // "<?php\n\nreturn [\n    'welcome' => 'Hello',\n    'bye' => 'Goodb
 get('ini', '[Preferences]\nWebUI\\Port=8080\n', dotted('Preferences.WebUI.Port')); // '8080'
 set('yaml', 'service:\n  port: 80 # inside\n', ['service', 'port'], '8080');
 // 'service:\n  port: 8080 # inside\n'
+get('xml', '<config><server name="a"/></config>', dotted('config.server.@name')); // 'a'
 
 const regions = new Regions('# >>> app: ', '# <<< app: ');
 const wired = regions.put('other: settings\n', 'proxy', 'route: /app\n');
@@ -108,8 +109,15 @@ character stays as it was. A PHP value that holds an expression is refused
 as `php_expression`.
 
 - `get` and `set` reach a value by a dotted path, which `dotted` reads, in
-  YAML, INI, `.env`, TOML or PHP alike, and in YAML and TOML a value keeps its
-  kind where the new text is of it.
+  YAML, INI, `.env`, TOML, PHP, JSON or XML alike, and in YAML, TOML and JSON
+  a value keeps its kind where the new text is of it.
+- In XML the first step is the root element's name and each one after it that
+  of an element within, as the file writes it. An index after a name picks
+  among several, `config.server.1.port`, and a last step `@name` is an
+  attribute. What is missing is added after the last element beside it, as
+  that one stands. An element that holds elements, a comment or an
+  instruction is not written over: it is `not_scalar`, as an array or an
+  object of JSON is.
 - `Regions` are blocks of another program's file the caller writes and owns,
   found only where both marks are intact.
 - `Marker` is the first line of a file the caller writes whole, which
