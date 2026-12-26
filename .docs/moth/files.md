@@ -53,9 +53,22 @@ The client sends a `PUT` to the link, with the `Content-Type` the link names.
 An upload is held to [your own bounds](large-bodies.md#the-bounds) as well, 64
 MiB in five minutes: raise `Limits::reading` for a larger one.
 
+## Sweep what a crash left
+
 A crash may leave half a file that nobody sees. Call `files.sweep(before,
 most)` from a [scheduled job](../spec/moth-wiring.md#what-a-host-runs), with a `before` longer ago than an
 upload may take.
+
+Say which files are yours, or the sweep is refused:
+
+| Your files are in | Say it with |
+|---|---|
+| a directory | `host.files(root).writing_as("notes")`, a name no other program there has |
+| S3 | `.sweeping_below(&directory)`, a directory only your application writes to |
+| R2 through its binding | nothing: R2 clears them itself after seven days |
+
+`sweeping_every_writer` and `sweeping_the_whole_store` take away every
+program's. Use them where the directory or the bucket is yours alone.
 
 ## Read a file
 

@@ -602,13 +602,18 @@ A value kept for a time over any `Kv`, worked out once however many ask.
   leaves the file that was there.
 - `sweep` takes away what a process that died left, by when it was last
   written: a file still being written is told from one left by its age alone.
+- It is told which of them are the program's, or refused as `Unsupported`.
+  On a disk that is the writer's name in each hidden name, `writing_as`; in a
+  bucket the directory below which only the program writes, `sweeping_below`.
+  `sweeping_every_writer` and `sweeping_the_whole_store` ask for everybody's
+  by their names.
 - `files-std` stages under the hidden name every write has, held open beside
-  its place; let go of, it is taken away at once. `ObjectFiles` stages over
+  its place; let go of, it is taken away at once. No file is put at a name of
+  that form. `ObjectFiles` stages over
   any store that is `PartedObjects` too, as an upload in parts of 8 MiB, one
   of which is held: S3 and R2. A file no longer than a part is put whole.
-- A sweep of a bucket lets go of every unfinished upload in it, whatever
-  program began it. R2's binding names none, so a sweep there is
-  `Unsupported`: R2 lets go of each itself, in seven days.
+- R2's binding names no unfinished upload, so a sweep there is `Unsupported`:
+  R2 lets go of each itself, in seven days.
 - `files-forge` implements no `StagedFiles`: a branch takes a file whole.
 - `files-forge` is `Files` over one branch of a repository on GitHub,
   GitLab or Forgejo, through `forge`'s flows and any `Http`. Every call
