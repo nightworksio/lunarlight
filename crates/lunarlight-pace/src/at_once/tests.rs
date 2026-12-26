@@ -1,10 +1,8 @@
-use std::future::poll_fn;
 use std::sync::atomic::{AtomicUsize, Ordering};
-use std::task::Poll;
 
 use lunarlight_http::{DynHttp, Headers, Method};
 use lunarlight_testkit::conformance::together;
-use lunarlight_testkit::{poll_once, sendable};
+use lunarlight_testkit::{a_turn, poll_once, sendable};
 
 use super::*;
 use crate::testing::time;
@@ -33,17 +31,7 @@ impl Http for Counting {
         let now = self.now.fetch_add(1, Ordering::SeqCst).saturating_add(1);
         self.most.fetch_max(now, Ordering::SeqCst);
         self.sent.fetch_add(1, Ordering::SeqCst);
-        let mut yielded = false;
-        poll_fn(|context| {
-            if yielded {
-                Poll::Ready(())
-            } else {
-                yielded = true;
-                context.waker().wake_by_ref();
-                Poll::Pending
-            }
-        })
-        .await;
+        a_turn().await;
         self.now.fetch_sub(1, Ordering::SeqCst);
         Ok(Response::new(202, Headers::new(), ""))
     }
