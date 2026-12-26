@@ -1,4 +1,4 @@
-import { type Bytes, joined, same, sha256, utf8 } from '@nightworksio/lunarlight-bytes';
+import { type Bytes, same, utf8 } from '@nightworksio/lunarlight-bytes';
 import { expect, test } from 'vitest';
 
 import {
@@ -16,112 +16,23 @@ import {
     explicit,
     write,
 } from '../src/der.ts';
-import { signatureToDer } from '../src/ecdsa.ts';
-import { type Algorithm, JwsError, PublicKey, type SharedKey, x509 } from '../src/index.ts';
+import { JwsError, PublicKey, x509 } from '../src/index.ts';
 import { dotted } from '../src/x509/fields.ts';
+import {
+    AUTHORITY,
+    COMMON_NAME,
+    ED25519,
+    P256,
+    certificate,
+    fake,
+    handed,
+    key,
+    name,
+    oid,
+    verify,
+} from './certificates.ts';
 
 const { Certificate, ChainError, Check, X509Error } = x509;
-
-/** The object identifier `dotted` writes, as DER. */
-function oid(dotted: string): Bytes {
-    const [top = 0, second = 0, ...rest] = dotted.split('.').map(Number);
-    const bytes = [top * 40 + second, ...rest].flatMap((arc) => {
-        const groups = [arc % 128];
-        for (let left = Math.floor(arc / 128); left > 0; left = Math.floor(left / 128)) {
-            groups.unshift((left % 128) | 0x80);
-        }
-        return groups;
-    });
-    return write(OID, Uint8Array.from(bytes));
-}
-
-const ED25519 = write(SEQUENCE, oid('1.3.101.112'));
-const ECDSA_SHA256 = write(SEQUENCE, oid('1.2.840.10045.4.3.2'));
-const COMMON_NAME = '2.5.4.3';
-
-/** A name of one common name, unless it is empty. */
-function name(common: string): Bytes {
-    return common === ''
-        ? write(SEQUENCE)
-        : write(
-              SEQUENCE,
-              write(SET, write(SEQUENCE, oid(COMMON_NAME), write(UTF8_STRING, utf8(common)))),
-          );
-}
-
-/** The signature the fake verifier holds for `key`'s of `message`: a digest of the two. */
-function fake(key: PublicKey, message: Bytes): Bytes {
-    const digest = sha256(joined([key.toSpki(), message]));
-    return joined([digest, digest]);
-}
-
-/** What the fake verifier was handed, the last time it was asked. */
-let handed: { readonly algorithm: Algorithm; readonly signature: Bytes } | undefined;
-
-/** A verifier that holds the signatures `fake` makes, and those alone. */
-async function verify(
-    algorithm: Algorithm,
-    key: SharedKey | PublicKey,
-    message: Uint8Array<ArrayBuffer>,
-    signature: Uint8Array<ArrayBuffer>,
-): Promise<boolean> {
-    handed = { algorithm, signature };
-    const signer = key as PublicKey;
-    const expected = fake(signer, message);
-    return Promise.resolve(
-        same(signature, signer.kind().startsWith('ec') ? expected : expected.subarray(0, 32)),
-    );
-}
-
-/** A key of its own for each `byte`. */
-function key(byte: number): PublicKey {
-    return PublicKey.ed25519(new Uint8Array(32).fill(byte));
-}
-
-const P256 = PublicKey.ec('P-256', Uint8Array.of(0x04, ...new Uint8Array(64).fill(7)));
-
-/** The constraints of an authority, and its right to sign certificates. */
-const AUTHORITY = write(
-    SEQUENCE,
-    oid('2.5.29.19'),
-    write(OCTET_STRING, write(SEQUENCE, write(BOOLEAN, Uint8Array.of(0xff)))),
-);
-
-/**
- * The certificate of `subject`'s `own` key, issued under `issuer` and signed by `by`, of the serial
- * number `serial` as it is written, and named as signed under `named` where it is given.
- */
-function certificate(
-    subject: string,
-    own: PublicKey,
-    issuer: string,
-    by: PublicKey,
-    extensions: readonly Bytes[] = [],
-    serial: Bytes = Uint8Array.of(1),
-    named?: Bytes,
-): Bytes {
-    const algorithm = named ?? (by.kind() === 'ed25519' ? ED25519 : ECDSA_SHA256);
-    const tbs = write(
-        SEQUENCE,
-        write(explicit(0), write(INTEGER, Uint8Array.of(2))),
-        write(INTEGER, serial),
-        algorithm,
-        name(issuer),
-        write(
-            SEQUENCE,
-            write(UTC_TIME, utf8('250101000000Z')),
-            write(UTC_TIME, utf8('350101000000Z')),
-        ),
-        name(subject),
-        own.toSpki(),
-        ...(extensions.length === 0 ? [] : [write(explicit(3), write(SEQUENCE, ...extensions))]),
-    );
-    const signature =
-        by.kind() === 'ed25519'
-            ? fake(by, tbs).subarray(0, 32)
-            : (signatureToDer('P-256', fake(by, tbs)) ?? new Uint8Array());
-    return write(SEQUENCE, tbs, algorithm, write(BIT_STRING, Uint8Array.of(0), signature));
-}
 
 const MOMENT = new Date('2027-01-15T08:00:00Z');
 const ROOT = Certificate.read(certificate('Root', key(1), 'Root', key(1), [AUTHORITY]));
@@ -132,12 +43,12 @@ test('a key certified by an authority the root signed reads back to it, and its 
     await new Check([ROOT], MOMENT).verify(verify, [own, authority]);
     // The root signed last, with Ed25519, and the authority before it with ECDSA, which reaches
     // the verifier as `r` and `s` at the length of the curve.
-    expect(handed?.algorithm).toBe('Ed25519');
+    expect(handed.last?.algorithm).toBe('Ed25519');
     const check = new Check([ROOT], MOMENT);
     await check.verify(verify, [own, authority, ROOT]);
-    handed = undefined;
+    handed.last = undefined;
     await expect(check.verify(verify, [own])).rejects.toThrow(ChainError);
-    expect(handed).toBeUndefined();
+    expect(handed.last).toBeUndefined();
     await check.verify(
         async (...asked) => {
             const answer = await verify(...asked);
@@ -235,6 +146,14 @@ test('every refusal has a name and says what it is', () => {
             'null_parameters',
             'the certificate names ECDSA with a NULL parameter, which a strict reading refuses',
         ],
+        [
+            'unreadable_name',
+            "one of the certificate's alternative names is not written as its kind is",
+        ],
+        [
+            'unreadable_constraints',
+            "the certificate's name constraints are not written as RFC 5280 writes them",
+        ],
     ];
     for (const [kind, message] of certificates) {
         const error = new X509Error(kind);
@@ -260,6 +179,18 @@ test('every refusal has a name and says what it is', () => {
         ],
         ['unsigned', 'a certificate of the chain is not signed by its issuer'],
         ['no_root', 'the chain does not end in a certificate one of the roots signed'],
+        [
+            'unreadable_constraints',
+            'the name constraints of an authority of the chain are not ones that are read here',
+        ],
+        [
+            'uncompared_name',
+            "a certificate of the chain bears a name that cannot be held to its authority's name constraints",
+        ],
+        [
+            'outside_constraints',
+            'a certificate of the chain bears a name its authority may not vouch for',
+        ],
     ];
     for (const [kind, message] of chains) {
         const error = new ChainError(kind);
@@ -495,7 +426,14 @@ test('an extension of each type read here, or that holds nothing asked of, may b
         );
     const understood = (type: string): boolean =>
         Certificate.read(certificate('own', key(7), 'Root', key(1), [critical(type)])).understood();
-    for (const type of ['2.5.29.37', '2.5.29.17', '2.5.29.32', '2.5.29.14', '2.5.29.35']) {
+    for (const type of [
+        '2.5.29.37',
+        '2.5.29.17',
+        '2.5.29.30',
+        '2.5.29.32',
+        '2.5.29.14',
+        '2.5.29.35',
+    ]) {
         expect([type, understood(type)]).toEqual([type, true]);
     }
     expect(understood('2.5.29.18')).toBe(false);

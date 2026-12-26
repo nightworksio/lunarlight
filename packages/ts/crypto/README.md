@@ -97,6 +97,19 @@ keyOf(fromHttp('rsa-pss-sha512') ?? 'RsaPssSha512'); // 'rsa'
   SHA-1 only where `accepting` names it, and the key's own dates set aside
   only where `ignoringTheKeysDates` says so. A certificate signed under
   RSASSA-PSS is read, and signs nothing a chain is checked with.
+- `alternativeNames` of a certificate reads the names it is made out to
+  beside its subject, each by its `kind`: `email`, `dns`, `uri`, `address`,
+  `directory`, `registered`, `other`, `x400` or `edi_party`. One that is not
+  written as its kind is refuses them all as `unreadable_name`.
+- `nameConstraints` reads what names an authority lets the certificates
+  below it bear, an `x509.NameConstraints`. A chain is held to those of
+  every authority in it and of its root: a name outside them is refused as
+  `outside_constraints`, and one that cannot be compared as
+  `uncompared_name`.
+- `x509.Authority.of` is an authority the caller holds, its certificate and
+  its key, and `issue` the certificate an `x509.SelfSigned` asks for, signed
+  by that key for another's public key. A name outside the authority's
+  constraints is refused before anything is signed.
 - `x509.SelfSigned` makes a certificate signed by its own key, for the
   names (`x509.Named.dns`) and the addresses (`x509.Named.address`) a
   server is reached by, for a party that pins it rather than trusting a
@@ -237,12 +250,13 @@ a certificate from at most 16 KiB with 64 extensions, and a chain of at
 most ten.
 
 The answers are those of `vectors/crypto/algorithm/`, `key/`, `ecdsa/`,
-`jwk-set/`, `jws/`, `x509/read/`, `vapid/key/`, `vapid/subject/`, `parts/`,
+`jwk-set/`, `jws/`, `x509/read/`, `x509/names/`, `vapid/key/`, `vapid/subject/`, `parts/`,
 `digest/`, `bucket/`, `rollout/`, `base64/`, `base64url/`, `hex/`,
 `jwk-write/` and `password/`.
 
 Those of `sign/`, `verify/`, `seal/`, `open/`, `x509/chain/`, `x509/make/`,
-`pkcs12/`, `x5c/` and `vapid/token/` are the adapter's. The sealed box is a
+`x509/issue/`, `pkcs12/`, `pkcs12-read/`, `x5c/` and `vapid/token/` are the
+adapter's. The sealed box is a
 port of the crate whose implementations are Rust's.
 
 ## Lunarlight

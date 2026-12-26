@@ -24,8 +24,8 @@
 // the same one:
 //
 // 1. It holds at least one certificate, the key's own first, and at most `MOST_CHAIN`.
-// 2. No certificate marks critical an extension that is not understood here. Name, policy and
-//    any-policy constraints are read by no one here, so a certificate that marks one critical is
+// 2. No certificate marks critical an extension that is not understood here. Policy and any-policy
+//    constraints are read by no one here, so a certificate that marks one critical is
 //    refused rather than read as though it were met.
 // 3. Each certificate holds at the moment of checking, but the key's own where the caller sets its
 //    dates aside: a phone writes the dates of its key's certificate, and no authority vouched for
@@ -36,6 +36,11 @@
 // 5. The last is signed, under its issuer's name, by one of the roots, whether it is a certificate
 //    the root issued or an issue of the root itself. The key's own certificate is never its own
 //    anchor: one that has a root's name and key is that root, and vouches for no key.
+// 6. Each certificate bears only names the authorities above it, that root among them, may vouch
+//    for, as `NameConstraints` says, marked critical or not. A certificate issued under its own
+//    name is not held to them unless it is the key's own (RFC 5280, section 6.1.4). Names are asked
+//    last, so only what a root vouches for costs a comparison, and where several roots signed the
+//    last certificate, one whose constraints are met is enough.
 //
 // The roots are held to no dates. A root is a trust anchor the caller chose, a name and a key, and
 // not a certificate the chain relies on for its validity (RFC 5280, section 6.1.1, takes the
@@ -45,7 +50,7 @@
 //
 // A certificate is made here too, signed by its own key for the names and the addresses a server is
 // reached by (`SelfSigned`), for a party that pins it, by the SHA-256 of its DER, rather than
-// trusting a root.
+// trusting a root; or issued by an `Authority` the caller holds.
 
 import { type Bytes, same, secondsOf, textOf } from '@nightworksio/lunarlight-bytes';
 
@@ -73,8 +78,15 @@ import {
 import { signatureFromDer } from './ecdsa.ts';
 import type { Verify } from './jws.ts';
 import { PublicKey } from './public.ts';
+import { NameConstraints, constrained } from './x509/constraints.ts';
+import { ChainError, X509Error } from './x509/errors.ts';
 import { boolean, dotted, keyUsage, validity } from './x509/fields.ts';
+import { type AlternativeName, alternativeNames } from './x509/names.ts';
 
+export { Authority } from './x509/authority.ts';
+export { NameConstraints } from './x509/constraints.ts';
+export { ChainError, type ChainReason, X509Error, type X509Reason } from './x509/errors.ts';
+export { type AlternativeName, MOST_NAMES, alternativeNames } from './x509/names.ts';
 export {
     FIRST_SECOND,
     LAST_SECOND,
@@ -106,17 +118,19 @@ const MOST_SERIAL_BYTES = 20;
 const BASIC_CONSTRAINTS = '2.5.29.19';
 const KEY_USAGE = '2.5.29.15';
 const EXTENDED_KEY_USAGE = '2.5.29.37';
+const SUBJECT_ALT_NAME = '2.5.29.17';
+const NAME_CONSTRAINTS = '2.5.29.30';
 
 /**
- * The extensions a certificate may mark critical: those read here, the subject's other names, which
- * a format that reads them holds a certificate to, the policies, which nothing is asked of, and the
- * identifiers of the keys, which only help find an issuer.
+ * The extensions a certificate may mark critical: those read here, the policies, which nothing is
+ * asked of, and the identifiers of the keys, which only help find an issuer.
  */
 const UNDERSTOOD: ReadonlySet<string> = new Set([
     BASIC_CONSTRAINTS,
     KEY_USAGE,
     EXTENDED_KEY_USAGE,
-    '2.5.29.17',
+    SUBJECT_ALT_NAME,
+    NAME_CONSTRAINTS,
     '2.5.29.32',
     '2.5.29.14',
     '2.5.29.35',
@@ -138,77 +152,6 @@ const TEXT: ReadonlySet<number> = new Set([UTF8_STRING, PRINTABLE_STRING, IA5_ST
  * `negative_serial` and the second as `null_parameters`.
  */
 export type Reading = 'lenient' | 'strict';
-
-/** Why a certificate is not read, by its name in every language. */
-export type X509Reason =
-    'too_large' | 'malformed' | 'unreadable_key' | 'negative_serial' | 'null_parameters';
-
-const X509_SAYS: Readonly<Record<X509Reason, string>> = {
-    too_large: 'the certificate is larger than a certificate is read from',
-    malformed: 'the bytes are not one X.509 certificate in DER',
-    unreadable_key: "the certificate's key is not one that is read here",
-    negative_serial: "the certificate's serial number is negative, which a strict reading refuses",
-    null_parameters:
-        'the certificate names ECDSA with a NULL parameter, which a strict reading refuses',
-};
-
-/**
- * Why a certificate is not read: `too_large` past {@link MOST_CERTIFICATE_BYTES} or
- * {@link MOST_PARTS}; `unreadable_key` where its key is not one that is read here; `malformed`
- * where it is not one certificate as the module says; and, read strictly, `negative_serial` and
- * `null_parameters`.
- */
-export class X509Error extends Error {
-    override readonly name = 'X509Error';
-    /** Why, by the name a vector expects. */
-    readonly kind: X509Reason;
-
-    constructor(kind: X509Reason) {
-        super(X509_SAYS[kind]);
-        this.kind = kind;
-    }
-}
-
-/** Why a chain does not vouch for its key, by its name in every language. */
-export type ChainReason =
-    | 'empty'
-    | 'too_long'
-    | 'critical_extension'
-    | 'out_of_date'
-    | 'unlinked'
-    | 'not_an_authority'
-    | 'path_too_long'
-    | 'unaccepted_algorithm'
-    | 'unsigned'
-    | 'no_root';
-
-const CHAIN_SAYS: Readonly<Record<ChainReason, string>> = {
-    empty: 'the chain holds no certificate',
-    too_long: 'the chain holds more certificates than a chain is read with',
-    critical_extension:
-        'a certificate of the chain marks critical an extension that is not understood',
-    out_of_date: 'a certificate of the chain does not hold at this moment',
-    unlinked: 'a certificate of the chain is not issued by the next one',
-    not_an_authority:
-        'a certificate of the chain signed another without being an authority that may',
-    path_too_long: 'an authority of the chain signed below more authorities than it allows',
-    unaccepted_algorithm:
-        'a certificate of the chain is signed under an algorithm that is not accepted',
-    unsigned: 'a certificate of the chain is not signed by its issuer',
-    no_root: 'the chain does not end in a certificate one of the roots signed',
-};
-
-/** Why a chain does not vouch for its key, by the first rule it breaks. */
-export class ChainError extends Error {
-    override readonly name = 'ChainError';
-    /** Why, by the name a vector expects. */
-    readonly kind: ChainReason;
-
-    constructor(kind: ChainReason) {
-        super(CHAIN_SAYS[kind]);
-        this.kind = kind;
-    }
-}
 
 /**
  * What a certificate's signature algorithm names: the scheme and its hash, which with the issuer's
@@ -357,16 +300,16 @@ export class Attribute {
 /** A name, an issuer's or a subject's: the bytes it is written as, which one name is matched to another by, and the attributes it holds. */
 export class Name {
     readonly #der: Bytes;
-    readonly #attributes: readonly Attribute[];
+    readonly #relative: readonly (readonly Attribute[])[];
 
-    private constructor(der: Bytes, attributes: readonly Attribute[]) {
+    private constructor(der: Bytes, relative: readonly (readonly Attribute[])[]) {
         this.#der = der;
-        this.#attributes = attributes;
+        this.#relative = relative;
     }
 
     /** The name whose `SEQUENCE` is `der`, and has the content `content`. */
     static read(der: Bytes, content: Bytes): Name | undefined {
-        const attributes: Attribute[] = [];
+        const relative: Attribute[][] = [];
         const names = new Reader(content);
         while (!names.empty()) {
             const written = names.element(SET);
@@ -374,6 +317,7 @@ export class Name {
             if (written === undefined || written.length === 0) {
                 return undefined;
             }
+            const attributes: Attribute[] = [];
             const set = new Reader(written);
             while (!set.empty()) {
                 // An element that is no `SEQUENCE` is read as nothing, which holds no type.
@@ -385,8 +329,9 @@ export class Name {
                 }
                 attributes.push(new Attribute(oid, value.tag, value.content));
             }
+            relative.push(attributes);
         }
-        return new Name(der, attributes);
+        return new Name(der, relative);
     }
 
     /** The name as it is written, a `SEQUENCE` of sets of attributes, a copy. */
@@ -396,17 +341,24 @@ export class Name {
 
     /** Every attribute of the name, in the order it is written. */
     attributes(): readonly Attribute[] {
-        return this.#attributes;
+        return this.#relative.flat();
+    }
+
+    /** The attributes of each relative name, in the order they are written. */
+    relative(): readonly (readonly Attribute[])[] {
+        return this.#relative;
     }
 
     /** The text of the first attribute of the type `oid`, where it is text. */
     text(oid: string): string | undefined {
-        return this.#attributes.find((attribute) => attribute.oid() === oid)?.text();
+        return this.attributes()
+            .find((attribute) => attribute.oid() === oid)
+            ?.text();
     }
 
     /** Whether the name holds no attribute. */
     isEmpty(): boolean {
-        return this.#attributes.length === 0;
+        return this.#relative.length === 0;
     }
 
     /** Whether `other` is written as the same bytes. */
@@ -677,6 +629,26 @@ export class Certificate {
         return this.#parts.purposes;
     }
 
+    /**
+     * The names its subject alternative name extension makes it out to, each by its kind, in the
+     * order it writes them, and none where it carries no such extension. They are read when they
+     * are asked for; one that is not written as its kind is refuses them all, as
+     * {@link alternativeNames} says.
+     */
+    alternativeNames(): AlternativeName[] {
+        const held = this.extension(SUBJECT_ALT_NAME);
+        return held === undefined ? [] : alternativeNames(held.value());
+    }
+
+    /**
+     * What names it lets the certificates below it bear, where it constrains them. It throws the
+     * {@link X509Error} `unreadable_constraints` as {@link NameConstraints.read} does.
+     */
+    nameConstraints(): NameConstraints | undefined {
+        const held = this.extension(NAME_CONSTRAINTS);
+        return held === undefined ? undefined : NameConstraints.read(held.value());
+    }
+
     /** The algorithm a certificate signed by `key` is signed under, where its name and that key make one. */
     signedWith(key: PublicKey): Algorithm | undefined {
         return SIGNS[this.#parts.signedWith]?.[key.kind()];
@@ -764,7 +736,7 @@ export class Check {
             throw new ChainError('out_of_date');
         }
         await this.#linked(verify, chain);
-        await this.#rooted(verify, last, chain.length === 1);
+        await this.#rooted(verify, last, chain);
     }
 
     /**
@@ -794,24 +766,34 @@ export class Check {
     }
 
     /**
-     * That a root of the check signed `last`, the chain's last certificate, which is the key's own
-     * where `own`: a {@link ChainError} of `no_root` where none did.
+     * That a root of the check signed `last`, the last certificate of `chain`, and that every
+     * certificate of the chain bears only names it and the authorities below it may vouch for: a
+     * {@link ChainError} of `no_root` where none signed it, and of the names where one did.
      */
-    async #rooted(verify: Verify, last: Certificate, own: boolean): Promise<void> {
+    async #rooted(verify: Verify, last: Certificate, chain: readonly Certificate[]): Promise<void> {
+        let refused = new ChainError('no_root');
         for (const root of this.#roots) {
             const itself =
-                own && last.subject().is(root.subject()) && last.key().equals(root.key());
+                chain.length === 1 &&
+                last.subject().is(root.subject()) &&
+                last.key().equals(root.key());
             // A root of the issuer's name that did not sign it is no root of it.
             if (last.issuer().is(root.subject()) && !itself) {
                 try {
                     await signedBy(last, root.key(), verify, this.#accepted);
-                    return;
                 } catch {
                     // Another root of the name may have signed it.
+                    continue;
                 }
+                const outside = constrained(chain, root);
+                if (outside === undefined) {
+                    return;
+                }
+                // Another issue of the root may constrain nothing.
+                refused = new ChainError(outside);
             }
         }
-        throw new ChainError('no_root');
+        throw refused;
     }
 }
 
