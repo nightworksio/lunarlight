@@ -28,6 +28,11 @@
     "local_only",
     "selected"
   ],
+  "ANNOTATION_LEVELS": [
+    "notice",
+    "warning",
+    "failure"
+  ],
   "APP_JWT_BACKDATED": 60,
   "APP_JWT_LASTS": 540,
   "CHECK_KINDS": [
@@ -46,6 +51,15 @@
     "behind",
     "diverged",
     "identical"
+  ],
+  "CONCLUSIONS": [
+    "success",
+    "failure",
+    "neutral",
+    "cancelled",
+    "skipped",
+    "timed_out",
+    "action_required"
   ],
   "DEPLOYMENT_STATES": [
     "queued",
@@ -127,6 +141,7 @@
   "GITLAB_IDENTITY_SCOPES": [
     "read_user"
   ],
+  "GITLAB_MOST_STATUS_TEXT": 255,
   "GRAPHQL_MOST_FIRST": 100,
   "GRAPHQL_MOST_NODES": 500000,
   "GRAPHQL_RATE_LIMITED": "RATE_LIMITED",
@@ -165,9 +180,15 @@
     "rebase",
     "fast_forward"
   ],
+  "MOST_ANNOTATIONS": 50,
+  "MOST_ANNOTATION_DETAILS": 64000,
+  "MOST_ANNOTATION_MESSAGE": 64000,
+  "MOST_ANNOTATION_TITLE": 255,
   "MOST_ANSWER_BYTES": 8388608,
   "MOST_APP_JWT": 600,
   "MOST_CHANGED": 100,
+  "MOST_CHECK_SUMMARY": 65535,
+  "MOST_CHECK_TEXT": 65535,
   "MOST_DISPLAY_NAME": 1024,
   "MOST_EMAIL": 254,
   "MOST_EMAILS": 100,
@@ -244,6 +265,14 @@
     "always",
     "default_on",
     "default_off"
+  ],
+  "STATUS_STATES": [
+    "pending",
+    "running",
+    "passed",
+    "failed",
+    "errored",
+    "cancelled"
   ],
   "UPDATES": [
     "merge",
