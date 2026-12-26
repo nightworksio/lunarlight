@@ -89,6 +89,10 @@ export const FORGEJO_IDENTITY_SCOPES: readonly string[] = ['read:user'];
 /**
  * The scopes a token of `forge`'s needs for {@link identity}, as the forge names them: what a
  * sign-in asks the forge for.
+ *
+ * Where it is asked, the endpoint a browser is sent to and the one a code is exchanged at, on the
+ * forge's public host or on an instance of one's own, is what `forge.Instance` of
+ * `@nightworksio/lunarlight-oauth/vendors` names for the same forge.
  */
 export function identityScopes(forge: Forge): readonly string[] {
     if (forge === 'github') {
