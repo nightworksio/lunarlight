@@ -72,22 +72,25 @@ fn parse(text: &str, syntax: &str) -> Value {
 /// Each message of each group as its options write it, or why it is not
 /// written: the kind, and for a message that cannot be read the place of
 /// its first error.
-fn pseudo(groups: &Value, syntax: &str) -> Value {
+fn pseudo(groups: &Value, syntax: Option<&str>) -> Value {
     let groups = groups.as_array().unwrap().iter();
     groups
         .map(|group| {
             let options = group["options"].to_string();
-            texts(
-                &group["messages"],
-                |text| match crate::surface::messageformat::pseudo(text, syntax, &options) {
+            texts(&group["messages"], |text| {
+                let written = match syntax {
+                    Some(syntax) => crate::surface::messageformat::pseudo(text, syntax, &options),
+                    None => crate::surface::messageformat::pseudo_laravel(text, &options),
+                };
+                match written {
                     Ok(written) => json!(written),
                     Err(failure) => {
                         let kind = failure.kind;
                         let found = errors(&Value::from(failure.detail)["errors"]);
                         found.get(0).cloned().unwrap_or_else(|| json!([kind]))
                     }
-                },
-            )
+                }
+            })
         })
         .collect()
 }
@@ -399,7 +402,8 @@ fn answer(input: &Value, expected: &Value) -> Value {
     match asked.as_str() {
         "parse" => texts(given, |text| parse(text, syntax)),
         "arguments" => texts(given, |text| arguments(&read(text))),
-        "pseudo" => pseudo(given, syntax),
+        "pseudo" => pseudo(given, Some(syntax)),
+        "pseudo_laravel" => pseudo(given, None),
         "check" => each(given, |locale, messages| {
             texts(messages, |text| {
                 findings(&read(text).check(locale).unwrap())

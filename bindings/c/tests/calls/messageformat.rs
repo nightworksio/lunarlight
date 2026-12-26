@@ -6,13 +6,13 @@ use lunarlight_bridge::messageformat as bridge;
 use lunarlight_c::messageformat::{
     lunarlight_message_arguments, lunarlight_message_compare, lunarlight_message_format,
     lunarlight_messageformat_is_function_error, lunarlight_messageformat_number,
-    lunarlight_messageformat_pseudo, lunarlight_plural_forms_nplurals,
-    lunarlight_plural_forms_written, lunarlight_plural_rules_categories,
-    lunarlight_plural_rules_samples,
+    lunarlight_messageformat_pseudo, lunarlight_messageformat_pseudo_laravel,
+    lunarlight_plural_forms_nplurals, lunarlight_plural_forms_written,
+    lunarlight_plural_rules_categories, lunarlight_plural_rules_samples,
 };
 use serde_json::{Value, json};
 
-use super::surface::messageformat::{Message, PluralForms, PluralRules, pseudo};
+use super::surface::messageformat::{Message, PluralForms, PluralRules, pseudo, pseudo_laravel};
 use super::surface::{Out, Step, called};
 use super::{NOT_UTF8, NOWHERE, answered, declined, said};
 
@@ -208,6 +208,50 @@ fn a_message_is_written_as_a_pseudo_localised_one_as_the_bridge_writes_it() {
                     text.len(),
                     syntax.as_ptr(),
                     syntax.len(),
+                    options.as_ptr(),
+                    options.len(),
+                    out,
+                    failure,
+                )
+            }
+        });
+        assert_eq!(
+            said(&declined(unread)),
+            ("request", "the text is not UTF-8"),
+            "{place}"
+        );
+    }
+}
+
+#[test]
+fn a_plain_message_of_laravel_is_written_as_the_bridge_writes_it() {
+    let expanded = r#"{"preset":"expanded"}"#;
+    let own = r#"{"accents":false,"share":0,"open":":","close":""}"#;
+    for (text, options) in [
+        ("{0} None|[1,*] Some :n", expanded),
+        ("{", expanded),
+        ("a", own),
+        ("a", "no json"),
+    ] {
+        assert_eq!(
+            pseudo_laravel(text, options),
+            bridge::pseudo_laravel(text, options),
+            "{text}"
+        );
+    }
+    assert_eq!(pseudo_laravel("Hi :n", expanded).as_deref(), Ok("[Ĥí~ :n]"));
+    // Both texts are read as UTF-8.
+    let lent = [b"a".as_slice(), expanded.as_bytes()];
+    for place in 0..lent.len() {
+        let mut given = lent;
+        given[place] = NOT_UTF8;
+        let [text, options] = given;
+        let unread = answered(|out, failure| {
+            // SAFETY: both are lent for the call.
+            unsafe {
+                lunarlight_messageformat_pseudo_laravel(
+                    text.as_ptr(),
+                    text.len(),
                     options.as_ptr(),
                     options.len(),
                     out,

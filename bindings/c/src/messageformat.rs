@@ -98,6 +98,32 @@ pub unsafe extern "C" fn lunarlight_messageformat_pseudo(
     })
 }
 
+/// The plain message of Laravel the text at `text` writes, written as a
+/// pseudo-localised one, as the JSON at `options` asks: a preset by its
+/// name, or accents, share, open and close.
+///
+/// # Safety
+///
+/// Each pointer is null or valid for what it is, as of every function.
+#[unsafe(no_mangle)]
+pub unsafe extern "C" fn lunarlight_messageformat_pseudo_laravel(
+    text: *const u8,
+    text_len: usize,
+    options: *const u8,
+    options_len: usize,
+    out: Option<&mut MaybeUninit<LunarlightBuffer>>,
+    failure: Option<&mut MaybeUninit<LunarlightFailure>>,
+) -> LunarlightStatus {
+    called(failure, || {
+        let out = place(out)?;
+        // SAFETY: the caller lends `text_len` bytes at `text`.
+        let text = unsafe { self::text(text, text_len) }?;
+        // SAFETY: the caller lends `options_len` bytes at `options`.
+        let options = unsafe { self::text(options, options_len) }?;
+        Ok(answered(out, messageformat::pseudo_laravel(text, options)?))
+    })
+}
+
 /// The message the text at `text` writes, in the syntax named at `syntax`:
 /// `mf1` or `mf2`.
 ///
