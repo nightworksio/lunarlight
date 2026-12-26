@@ -556,3 +556,115 @@ fn a_call_beyond_those_that_is_told_to_fail_changes_nothing() {
     assert_eq!(files.directory_mode(&to), None);
     assert_eq!(finished(files.exists(&at)), Ok(true));
 }
+
+/// The paths a page names.
+fn walked(page: &Walked) -> Vec<&str> {
+    page.found()
+        .iter()
+        .map(|found| found.path().as_str())
+        .collect()
+}
+
+#[test]
+fn a_walk_names_the_files_below_a_directory_in_the_order_of_their_paths() {
+    let files = FakeFiles::new();
+    for path in ["b/z", "b/a", "b/deep/inside", "b/deep.txt", "other", "bb/x"] {
+        finished(files.write(&below(path), vec![], Kept::OWNER)).unwrap();
+    }
+    finished(files.make_directory(&below("b/empty"), Kept::OWNER)).unwrap();
+    let b = below("b");
+    let start = Cursor::start();
+    let all = finished(files.walk(Place::Root, Walk::deep(), &start))
+        .unwrap()
+        .unwrap();
+    assert_eq!(
+        walked(&all),
+        ["b/a", "b/deep.txt", "b/deep/inside", "b/z", "bb/x", "other"]
+    );
+    assert_eq!(all.next(), None);
+    assert!(
+        all.found()
+            .iter()
+            .all(|found| found.kind() == EntryKind::File)
+    );
+    let alone = finished(files.walk(Place::Below(&b), Walk::shallow(), &start))
+        .unwrap()
+        .unwrap();
+    assert_eq!(walked(&alone), ["b/a", "b/deep.txt", "b/z"]);
+
+    // A page at a time, each going on after the cursor of the one before.
+    let walk = Walk::deep().by(2);
+    let first = finished(files.walk(Place::Below(&b), walk, &start))
+        .unwrap()
+        .unwrap();
+    assert_eq!(walked(&first), ["b/a", "b/deep.txt"]);
+    let next = first.next().unwrap();
+    assert!(next.as_str().starts_with("w1.memory.d.2."), "{next}");
+    let second = finished(files.walk(Place::Below(&b), walk, next))
+        .unwrap()
+        .unwrap();
+    assert_eq!(walked(&second), ["b/deep/inside", "b/z"]);
+    assert_eq!(second.next(), None);
+
+    // The bounds are the listing's, and a cursor of another's is refused.
+    let shallowly = finished(files.walk(Place::Root, Walk::deep().within_depth(2), &start));
+    assert_eq!(reason(shallowly), FilesErrorKind::TooDeep);
+    let few = finished(files.walk(Place::Root, Walk::deep().at_most(5), &start));
+    assert_eq!(reason(few), FilesErrorKind::TooLarge);
+    // The count goes on with the cursor: two were named, and one more is
+    // the third.
+    let counted = finished(files.walk(Place::Below(&b), walk.at_most(2), next));
+    assert_eq!(reason(counted), FilesErrorKind::TooLarge);
+    let within = finished(files.walk(Place::Below(&b), walk.at_most(4), next));
+    assert_eq!(within.map(|page| page.is_some()), Ok(true));
+    let foreign = Cursor::new(next.as_str().replacen("memory", "std", 1));
+    let refused = finished(files.walk(Place::Below(&b), walk, &foreign));
+    assert_eq!(reason(refused), FilesErrorKind::BadCursor);
+    // The cursor is of the walk of `b`: the root holds its place too, and
+    // takes it no more than another directory does.
+    let above = finished(files.walk(Place::Root, walk, next));
+    assert_eq!(reason(above), FilesErrorKind::BadCursor);
+}
+
+#[test]
+fn a_walk_is_of_a_directory_that_is_there() {
+    let files = FakeFiles::new();
+    finished(files.write(&below("other"), vec![], Kept::OWNER)).unwrap();
+    let empty = below("empty");
+    finished(files.make_directory(&empty, Kept::OWNER)).unwrap();
+    let start = Cursor::start();
+    let walk = |path: &str, files: &FakeFiles| {
+        let place = below(path);
+        finished(files.walk(Place::Below(&place), Walk::deep(), &start))
+    };
+    assert_eq!(walk("empty", &files), Ok(Some(Walked::new(vec![], None))));
+    for nothing in ["absent", "nowhere/absent", "empty/absent"] {
+        assert_eq!(walk(nothing, &files), Ok(None), "{nothing}");
+    }
+    for no_directory in ["other", "other/below"] {
+        assert_eq!(
+            reason(walk(no_directory, &files)),
+            FilesErrorKind::Escaped,
+            "{no_directory}"
+        );
+    }
+    // A cursor is read before the directory is looked at.
+    let bad = Cursor::new("next");
+    let absent = below("absent");
+    assert_eq!(
+        reason(finished(files.walk(
+            Place::Below(&absent),
+            Walk::deep(),
+            &bad
+        ))),
+        FilesErrorKind::BadCursor
+    );
+    // A walk is a look at its place, and one told to fail names nothing.
+    assert_eq!(files.looks(&absent), 2);
+    let full = FilesError::new(FilesErrorKind::Refused, &empty, "the disk is full");
+    files.fail_next(full.clone());
+    assert_eq!(
+        finished(files.walk(Place::Below(&empty), Walk::deep(), &start)),
+        Err(full)
+    );
+}

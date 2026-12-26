@@ -126,3 +126,144 @@ fn an_object_was_put_when_it_was_last_put_counted_in_puts() {
     assert_eq!(modified("a"), Ok(None));
     assert_eq!(modified("b"), Ok(at(2)));
 }
+
+/// What `objects` names of the keys below `prefix` after `after`: its
+/// keys, its prefixes, and where to ask on.
+fn named(
+    objects: &FakeObjects,
+    prefix: &str,
+    after: &str,
+    deep: bool,
+) -> (Vec<String>, Vec<String>, Option<String>) {
+    let keys = finished(objects.list(prefix, after, deep)).unwrap();
+    (
+        keys.keys().to_vec(),
+        keys.prefixes().to_vec(),
+        keys.more().map(str::to_owned),
+    )
+}
+
+fn texts(texts: &[&str]) -> Vec<String> {
+    texts.iter().map(|text| (*text).to_owned()).collect()
+}
+
+/// A bucket whose keys sort apart from the names of its directories.
+fn bucket() -> FakeObjects {
+    let objects = FakeObjects::new();
+    for key in [
+        "a/", "a/b", "a/c/", "a/c/d", "a/c/e", "a/f", "a.txt", "a0", "b/g",
+    ] {
+        objects.hold(key, *b"x");
+    }
+    objects
+}
+
+#[test]
+fn the_keys_below_a_prefix_are_named_in_the_order_of_their_bytes() {
+    let objects = bucket();
+    assert_eq!(
+        named(&objects, "", "", true),
+        (
+            texts(&[
+                "a.txt", "a/", "a/b", "a/c/", "a/c/d", "a/c/e", "a/f", "a0", "b/g"
+            ]),
+            Vec::new(),
+            None
+        )
+    );
+    assert_eq!(
+        named(&objects, "a/", "", true),
+        (
+            texts(&["a/", "a/b", "a/c/", "a/c/d", "a/c/e", "a/f"]),
+            Vec::new(),
+            None
+        )
+    );
+    // After a key is after it, whether or not the bucket holds it.
+    assert_eq!(
+        named(&objects, "a/", "a/c/d", true).0,
+        texts(&["a/c/e", "a/f"])
+    );
+    assert_eq!(named(&objects, "a/", "a/c0", true).0, texts(&["a/f"]));
+    assert_eq!(
+        named(&objects, "a/", "a/f", true),
+        (Vec::new(), Vec::new(), None)
+    );
+    assert_eq!(objects.asked(), ["", "a/", "a/", "a/", "a/"]);
+}
+
+#[test]
+fn keys_deeper_than_the_prefix_are_named_once_by_what_they_begin_with() {
+    let objects = bucket();
+    assert_eq!(
+        named(&objects, "", "", false),
+        (texts(&["a.txt", "a0"]), texts(&["a/", "b/"]), None)
+    );
+    assert_eq!(
+        named(&objects, "a/", "", false),
+        (texts(&["a/", "a/b", "a/f"]), texts(&["a/c/"]), None)
+    );
+    // A prefix it is asked to go on after is named again, for the keys
+    // below it that sort after it.
+    assert_eq!(
+        named(&objects, "a/", "a/c/", false),
+        (texts(&["a/f"]), texts(&["a/c/"]), None)
+    );
+    assert_eq!(
+        named(&objects, "a/", "a/c/e", false),
+        (texts(&["a/f"]), Vec::new(), None)
+    );
+}
+
+#[test]
+fn an_answer_names_as_many_as_it_is_told_and_where_to_ask_on() {
+    let objects = bucket().naming(2);
+    assert_eq!(
+        named(&objects, "a/", "", true),
+        (texts(&["a/", "a/b"]), Vec::new(), Some("a/b".to_owned()))
+    );
+    assert_eq!(
+        named(&objects, "a/", "a/b", false),
+        (texts(&["a/f"]), texts(&["a/c/"]), None)
+    );
+    // The last it named is a prefix, which a key after it does not change.
+    assert_eq!(
+        named(&objects, "", "", false),
+        (texts(&["a.txt"]), texts(&["a/"]), Some("a/".to_owned()))
+    );
+    // As many as it names is the whole answer, and one more is not.
+    assert_eq!(named(&bucket().naming(6), "a/", "", true).2, None);
+    assert_eq!(
+        named(&bucket().naming(5), "a/", "", true).2,
+        Some("a/c/e".to_owned())
+    );
+    // It names at least one, and a thousand where it is told nothing.
+    let one = bucket().naming(0);
+    assert_eq!(
+        named(&one, "", "", true),
+        (texts(&["a.txt"]), Vec::new(), Some("a.txt".to_owned()))
+    );
+    let many = FakeObjects::new();
+    for key in 0..1_001 {
+        many.hold(&format!("{key:04}"), *b"x");
+    }
+    let (keys, _, more) = named(&many, "", "", true);
+    assert_eq!((keys.len(), more), (1_000, Some("0999".to_owned())));
+}
+
+#[test]
+fn a_listing_that_is_told_to_fail_names_nothing() {
+    let objects = bucket();
+    objects.fail_next(ObjectsError::refused("the bucket is not there"));
+    assert!(finished(objects.list("a/", "", true)).is_err());
+    drop(objects.list("unwaited/", "", true));
+    assert_eq!(objects.asked(), ["a/"]);
+}
+
+#[test]
+fn a_bucket_is_called_what_a_test_says_and_nothing_until_then() {
+    assert_eq!(Objects::identity(&FakeObjects::new()), "");
+    let notes = FakeObjects::new().called("notes");
+    assert_eq!(Objects::identity(&notes), "notes");
+    assert_eq!(Objects::identity(&notes.called("drafts")), "drafts");
+}
