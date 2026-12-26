@@ -13,7 +13,7 @@ use jiff::civil::Date;
 use lunarlight_http::Method;
 use serde::Deserialize;
 
-use crate::answer::{json, number};
+use crate::answer::{Counted, json, number};
 use crate::api::{Api, Forge};
 use crate::error::{Error, Kind};
 use crate::milestone::day;
@@ -264,12 +264,52 @@ fn user_id(forge: Forge, body: &[u8]) -> Result<Option<u64>, Error> {
     })
 }
 
-/// A GitLab token, as it reads itself: its name, the scopes it was given,
-/// and the day it expires, where it does.
+/// One granular scope of a GitLab token: some permissions, and what they
+/// reach.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct GranularScope {
+    access: String,
+    permissions: Vec<String>,
+    project: Option<u64>,
+    group: Option<u64>,
+}
+
+impl GranularScope {
+    /// What its permissions reach, as GitLab names it: `personal_projects`,
+    /// `all_memberships`, `selected_memberships`, `user` or `instance`.
+    #[must_use]
+    pub fn access(&self) -> &str {
+        &self.access
+    }
+
+    /// Its permissions, as GitLab names them, such as `read_job`.
+    #[must_use]
+    pub fn permissions(&self) -> &[String] {
+        &self.permissions
+    }
+
+    /// The project it is for, where it is for one.
+    #[must_use]
+    pub const fn project(&self) -> Option<u64> {
+        self.project
+    }
+
+    /// The group it is for, where it is for one.
+    #[must_use]
+    pub const fn group(&self) -> Option<u64> {
+        self.group
+    }
+}
+
+/// A GitLab token, as it reads itself: its name, whose it is, whether it is
+/// active, the scopes it was given, and the day it expires, where it does.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct TokenInfo {
     name: String,
+    user: Option<u64>,
+    active: Option<bool>,
     scopes: Vec<String>,
+    granular: Vec<GranularScope>,
     expires: Option<Date>,
 }
 
@@ -280,11 +320,35 @@ impl TokenInfo {
         &self.name
     }
 
+    /// The id of the account it acts as, where GitLab says: a person's, or
+    /// the bot's of a project or a group access token, whose access
+    /// [`Repository::member_access`] reads.
+    #[must_use]
+    pub const fn user_id(&self) -> Option<u64> {
+        self.user
+    }
+
+    /// Whether it is active, neither revoked nor expired, where GitLab
+    /// says. A token GitLab does not say it of is not known to be.
+    #[must_use]
+    pub const fn active(&self) -> Option<bool> {
+        self.active
+    }
+
     /// The scopes it was given, as GitLab names them: `api`, `read_api`
-    /// and the others.
+    /// and the others. A token given granular scopes may do what those
+    /// say, which [`granular_scopes`](Self::granular_scopes) reads.
     #[must_use]
     pub fn scopes(&self) -> &[String] {
         &self.scopes
+    }
+
+    /// The granular scopes it was given, where it was given some in place
+    /// of [`scopes`](Self::scopes). A GitLab before 19.5 does not name them
+    /// to the token itself, so there an empty list says nothing.
+    #[must_use]
+    pub fn granular_scopes(&self) -> &[GranularScope] {
+        &self.granular
     }
 
     /// The day it expires, where it does: GitLab ends it at the start of
@@ -295,11 +359,23 @@ impl TokenInfo {
     }
 }
 
+/// A granular scope, as GitLab writes one of a token's.
+#[derive(Deserialize)]
+struct LabGranular {
+    access: String,
+    permissions: Vec<String>,
+    project_id: Option<Counted>,
+    group_id: Option<Counted>,
+}
+
 /// A token, as GitLab writes one.
 #[derive(Deserialize)]
 struct LabToken {
     name: String,
+    user_id: Option<Counted>,
+    active: Option<bool>,
     scopes: Vec<String>,
+    granular_scopes: Option<Vec<LabGranular>>,
     expires_at: Option<String>,
 }
 
@@ -314,7 +390,20 @@ fn token(_: Forge, body: &[u8]) -> Result<Option<TokenInfo>, Error> {
     let expires = read.expires_at.as_deref().map(day).transpose()?;
     Ok(Some(TokenInfo {
         name: read.name,
+        user: read.user_id.map(|Counted(id)| id),
+        active: read.active,
         scopes: read.scopes,
+        granular: read
+            .granular_scopes
+            .unwrap_or_default()
+            .into_iter()
+            .map(|scope| GranularScope {
+                access: scope.access,
+                permissions: scope.permissions,
+                project: scope.project_id.map(|Counted(id)| id),
+                group: scope.group_id.map(|Counted(id)| id),
+            })
+            .collect(),
         expires,
     }))
 }
@@ -391,10 +480,10 @@ impl Api {
         ))
     }
 
-    /// The flow that reads the GitLab token it asks with: its name, its
-    /// scopes and the day it expires. Nothing where the token is not a
-    /// personal, group or project access token, which GitLab answers
-    /// with `404`.
+    /// The flow that reads the GitLab token it asks with: its name, whose
+    /// it is, whether it is active, its scopes and the day it expires.
+    /// Nothing where the token is not a personal, group or project access
+    /// token, which GitLab answers with `404`.
     ///
     /// # Errors
     ///

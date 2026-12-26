@@ -32,8 +32,11 @@
 //!   `hook_config`: a hook's id, written `{ "url", "content_type" }`;
 //!   `create_hook` `{ "url", "secret", "events" }`, `events` the names of
 //!   `HookEvent`, finding the hook made.
-//! - `token_self` `{}`, written `{ "name", "scopes", "expires" }`,
-//!   `expires` a day, `YYYY-MM-DD`, or `null`.
+//! - `token_self` `{}`, written `{ "name", "user_id", "active", "scopes",
+//!   "granular_scopes", "expires" }`, `user_id` and `active` each `null`
+//!   where GitLab does not say, each granular scope `{ "access",
+//!   "permissions", "project", "group" }`, and `expires` a day,
+//!   `YYYY-MM-DD`, or `null`.
 //! - `identity` `{}`, written `{ "id", "login", "name", "email" }`, `name`
 //!   and `email` each `null` where the account has none that is read.
 //! - `own_access` `{}` finds a level's name; `permission`: a login, and
@@ -62,8 +65,8 @@
 
 use lunarlight_encoding::{decode_base64, encode_base64};
 use lunarlight_forge::{
-    AccessLevel, ActionsPermissions, ActionsSecret, AllowedActions, AppInfo, Error, Hook,
-    HookConfig, HookEvent, Identity, Integration, Membership, NamespaceKind, NewHook,
+    AccessLevel, ActionsPermissions, ActionsSecret, AllowedActions, AppInfo, Error, GranularScope,
+    Hook, HookConfig, HookEvent, Identity, Integration, Membership, NamespaceKind, NewHook,
     OwnedRepository, Owner, Permission, Repository, RepositoryOrder, RepositoryProperties,
     SelectedActions, Team, TokenInfo, Validators, Variable, WorkflowPermissions,
 };
@@ -412,8 +415,17 @@ fn config(found: &HookConfig) -> Json {
 
 fn token(found: &TokenInfo) -> Json {
     json!({
-        "name": found.name(), "scopes": found.scopes(),
+        "name": found.name(), "user_id": found.user_id(), "active": found.active(),
+        "scopes": found.scopes(),
+        "granular_scopes": found.granular_scopes().iter().map(granular).collect::<Vec<_>>(),
         "expires": found.expires().map(|day| day.to_string()),
+    })
+}
+
+fn granular(scope: &GranularScope) -> Json {
+    json!({
+        "access": scope.access(), "permissions": scope.permissions(),
+        "project": scope.project(), "group": scope.group(),
     })
 }
 

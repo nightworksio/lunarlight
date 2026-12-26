@@ -201,6 +201,8 @@ fn a_gitlab_token_reads_its_scopes_and_the_day_it_expires() {
     assert_eq!(read.name(), "ci");
     assert_eq!(read.scopes(), ["api", "read_repository"]);
     assert_eq!(read.expires(), Some(jiff::civil::date(2027, 1, 31)));
+    assert_eq!((read.active(), read.user_id()), (Some(true), None));
+    assert_eq!(read.granular_scopes(), [] as [GranularScope; 0]);
     let lasting = answered(
         api.token_self().unwrap(),
         200,
@@ -222,5 +224,46 @@ fn a_gitlab_token_reads_its_scopes_and_the_day_it_expires() {
     }
     for other in [Api::github(), Api::codeberg()] {
         assert_eq!(other.token_self().unwrap_err().reason(), Kind::Unsupported);
+    }
+}
+
+#[test]
+fn a_gitlab_token_reads_whose_it_is_and_what_its_granular_scopes_reach() {
+    let read = |body: &str| answered(Api::gitlab().token_self().unwrap(), 200, body);
+    let found = read(
+        r#"{"name": "ci", "user_id": 7, "active": false, "scopes": ["granular"], "granular_scopes": [
+            {"access": "selected_memberships", "permissions": ["read_job"], "project_id": 6, "group_id": null},
+            {"access": "selected_memberships", "permissions": [], "project_id": null, "group_id": 5},
+            {"access": "user", "permissions": ["read_user"]}
+        ]}"#,
+    )
+    .unwrap()
+    .unwrap();
+    assert_eq!((found.user_id(), found.active()), (Some(7), Some(false)));
+    let [project, group, user] = found.granular_scopes() else {
+        panic!("three scopes");
+    };
+    assert_eq!(project.access(), "selected_memberships");
+    assert_eq!(project.permissions(), ["read_job"]);
+    assert_eq!((project.project(), project.group()), (Some(6), None));
+    assert_eq!((group.project(), group.group()), (None, Some(5)));
+    assert_eq!(user.access(), "user");
+    assert_eq!((user.project(), user.group()), (None, None));
+    let unsaid = read(r#"{"name": "ci", "scopes": [], "granular_scopes": null}"#)
+        .unwrap()
+        .unwrap();
+    assert_eq!((unsaid.active(), unsaid.user_id()), (None, None));
+    assert_eq!(unsaid.granular_scopes(), [] as [GranularScope; 0]);
+    for refused in [
+        r#"{"name": "ci", "scopes": [], "user_id": -1}"#,
+        r#"{"name": "ci", "scopes": [], "active": "yes"}"#,
+        r#"{"name": "ci", "scopes": [], "granular_scopes": [{"permissions": []}]}"#,
+        r#"{"name": "ci", "scopes": [], "granular_scopes": [{"access": "user"}]}"#,
+    ] {
+        assert_eq!(
+            read(refused).unwrap_err().reason(),
+            Kind::Malformed,
+            "{refused}"
+        );
     }
 }

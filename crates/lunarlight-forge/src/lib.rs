@@ -152,7 +152,8 @@
 //! - Administration: an app's installations and an app by its slug, an
 //!   [`AppInfo`]; a GitLab namespace's [`NamespaceKind`]; an account's
 //!   access as one [`AccessLevel`] of a [`Permission`]; a GitLab token's
-//!   scopes in its [`TokenInfo`]; GitHub's [`WorkflowPermissions`] and
+//!   account and scopes in its [`TokenInfo`], each [`GranularScope`] with
+//!   what it reaches; GitHub's [`WorkflowPermissions`] and
 //!   [`ActionsPermissions`]; an owner's [`Team`]s and their members by
 //!   [`Membership`], and its repositories in a [`RepositoryOrder`] and
 //!   their [`RepositoryProperties`]; [`Hook`]s, their address and secret
@@ -395,7 +396,7 @@ pub use namespace::NamespaceKind;
 pub use owned::{OwnedRepository, RepositoryOrder, RepositoryProperties, Visibility};
 pub use owner::{Owner, OwnerKind};
 pub use package::Package;
-pub use permission::{AccessLevel, GITLAB_ACCESS_LEVELS, Permission, TokenInfo};
+pub use permission::{AccessLevel, GITLAB_ACCESS_LEVELS, GranularScope, Permission, TokenInfo};
 pub use poll::{Every, Judged, Poll, Pollable};
 pub use pull::{NewPull, PullEdit, PullRequest};
 pub use query::{
