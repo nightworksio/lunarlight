@@ -16,6 +16,7 @@ use crate::error::{Error, Kind};
 use crate::media::{EVENTS, FILE, JSON, PROBLEM, STREAMED, is_json};
 use crate::openapi::{UNPROCESSABLE, ruled_by, unread};
 use crate::operation::{Carried, Form, Held, Operation, Query, Success};
+use crate::retirement::{self, DEPRECATED, RETIREMENT};
 use crate::rule::named;
 use crate::valid::{ERRORS, ERRORS_CUT, POINTER, REASON};
 
@@ -180,7 +181,10 @@ impl<'d> Reader<'d> {
         scheme: Option<(&str, bool)>,
     ) -> Result<Operation, Error> {
         let item = found.item;
-        let known = [
+        // `deprecated` alone names no day a client is told of, so it is
+        // held only beside a retirement that does.
+        let retirement = item.get(RETIREMENT.into()).and_then(retirement::read);
+        let mut known = vec![
             "operationId",
             "description",
             "parameters",
@@ -188,6 +192,9 @@ impl<'d> Reader<'d> {
             "responses",
             "security",
         ];
+        if retirement.is_some() {
+            known.extend([DEPRECATED, RETIREMENT]);
+        }
         self.skips.rest(item, &known);
         if found.path.is_none() {
             return Err(Error::new(Kind::Template, found.template));
@@ -197,6 +204,7 @@ impl<'d> Reader<'d> {
             .get("description".into())
             .and_then(|node| node.as_str())
             .map(str::to_owned);
+        operation.retirement = retirement;
         operation.query = self.parameters(found);
         if let Some(body) = item.get("requestBody".into()) {
             let (named, listed) = self.body(body, name)?;

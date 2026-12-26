@@ -7,7 +7,13 @@
 //! it reads. It writes the bodies of its requests and the values of its
 //! query, and reads the answers:
 //!
-//! - an operation taken out breaks it; one added does not;
+//! - an operation taken out breaks it; one added does not. One the
+//!   contract before says is going, `Operation::retired`, breaks none once
+//!   its day has come, which [`diff_on`] is told and [`diff`] never takes
+//!   as come;
+//! - an operation coming to be going, or no longer going, breaks none, and
+//!   nor does another day, but an earlier one: its clients were told the
+//!   later;
 //! - an operation's name and a parameter of its path's name are not on the
 //!   wire as a client checks them, and break none;
 //! - an operation of one success that answers another status on success
@@ -55,6 +61,7 @@
 
 use std::collections::BTreeSet;
 use std::fmt;
+use std::time::SystemTime;
 
 use lunarlight_schema::{Model, Rest, Shape, Struct, Type, What, compare};
 
@@ -157,6 +164,12 @@ pub enum Change {
     /// An operation does not name the kind of a rule its body is held to
     /// that it did.
     RuleRemoved,
+    /// An operation is going, where it was not.
+    Retired,
+    /// An operation is not going, where it was.
+    Kept,
+    /// An operation goes on another day, or another thing follows it.
+    RetirementChanged,
     /// A type changed, as `lunarlight-schema` compares two types.
     Type(What),
 }
@@ -201,6 +214,9 @@ impl Change {
             Self::Unchecked => "unchecked",
             Self::RuleAdded => "rule_added",
             Self::RuleRemoved => "rule_removed",
+            Self::Retired => "retired",
+            Self::Kept => "kept",
+            Self::RetirementChanged => "retirement_changed",
             Self::Type(what) => what.name(),
         }
     }
@@ -304,8 +320,39 @@ impl std::error::Error for Breaking {}
 ///
 /// An operation is the same where its method and template are, whatever
 /// the template's parameters are named.
+///
+/// It is told no day, so an operation taken out breaks its clients though
+/// its day has come: [`diff_on`] is told one.
 #[must_use]
 pub fn diff(before: &Contract, after: &Contract) -> Diff {
+    compared(before, after, None)
+}
+
+/// Every change from `before` to `after`, as [`diff`] finds them, at
+/// `now`, the instant a clock reads: an operation taken out on the day the
+/// contract before gave its clients, or after it, breaks none.
+///
+/// ```
+/// use std::time::{Duration, SystemTime};
+///
+/// use lunarlight_http::Retirement;
+/// use lunarlight_moth_contract::{Contract, Operation, diff_on};
+///
+/// let going = Retirement::read("2026-06-30T00:00:00Z", Some("2027-06-30T00:00:00Z"))?;
+/// let released = Contract::new().with(Operation::delete("forget note", "/v1/notes/{id}").retired(going))?;
+/// let day = SystemTime::UNIX_EPOCH + Duration::from_secs(1_814_313_600);
+/// let before = day - Duration::from_secs(1);
+/// assert!(diff_on(&released, &Contract::new(), before).holds().is_err());
+/// assert!(diff_on(&released, &Contract::new(), day).holds().is_ok());
+/// # Ok::<(), Box<dyn std::error::Error>>(())
+/// ```
+#[must_use]
+pub fn diff_on(before: &Contract, after: &Contract, now: SystemTime) -> Diff {
+    compared(before, after, Some(now))
+}
+
+/// Every change from `before` to `after`, at `now` where that is known.
+fn compared(before: &Contract, after: &Contract, now: Option<SystemTime>) -> Diff {
     let mut differences = Vec::new();
     let mut push = |at: String, change: Change, breaks: bool| {
         differences.push(Difference { at, change, breaks });
@@ -322,7 +369,7 @@ pub fn diff(before: &Contract, after: &Contract) -> Diff {
     for was in &before.operations {
         let at = format!("{} {}", was.method.as_str(), was.template);
         match after.operations.iter().find(|now| same(was, now)) {
-            None => push(at, Change::Removed, true),
+            None => push(at, Change::Removed, !gone(was, now)),
             Some(now) => {
                 if was.public != now.public {
                     let change = if now.public {
@@ -395,6 +442,28 @@ fn sent_out(before: &Contract, after: &Contract, push: &mut impl FnMut(String, C
     }
 }
 
+/// Whether the day `was` told its clients it goes on has come by `now`.
+fn gone(was: &Operation, now: Option<SystemTime>) -> bool {
+    let going = was.retirement.as_ref().zip(now);
+    going.is_some_and(|(retirement, now)| retirement.is_over(now))
+}
+
+/// The change of when `was` goes to when `now` does, one operation at
+/// `at`. A client was told the day it was, so an earlier one breaks it.
+fn going(at: &str, was: &Operation, now: &Operation, push: &mut impl FnMut(String, Change, bool)) {
+    let (change, breaks) = match (&was.retirement, &now.retirement) {
+        (None, Some(_)) => (Change::Retired, false),
+        (Some(_), None) => (Change::Kept, false),
+        (Some(one), Some(other)) if one != other => {
+            let days = one.sunset().zip(other.sunset());
+            let earlier = days.is_some_and(|(was, now)| now < was);
+            (Change::RetirementChanged, earlier)
+        }
+        _ => return,
+    };
+    push(at.to_owned(), change, breaks);
+}
+
 /// Whether `was` and `now` are one operation: one method and one template,
 /// whatever its parameters are named.
 fn same(was: &Operation, now: &Operation) -> bool {
@@ -448,6 +517,7 @@ fn operation(
     if folded(&was.name) != folded(&now.name) {
         push(at.to_owned(), Change::Renamed, false);
     }
+    going(at, was, now, push);
     sent(at, was, now, push);
     if let ([one], [other]) = (was.successes.as_slice(), now.successes.as_slice()) {
         let answer = format!("{at} answer");

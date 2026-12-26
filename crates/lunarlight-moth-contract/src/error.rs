@@ -76,11 +76,15 @@ pub enum Kind {
     /// The kind of a rule is not a word in `snake_case`, or is a keyword a
     /// schema's own places are named for.
     Rule,
+    /// An operation is said to go otherwise than its route is in the
+    /// application: a client would read one day in the document and another
+    /// in an answer.
+    Retirement,
 }
 
 impl Kind {
     /// Every kind, in the order they are declared.
-    pub const ALL: [Self; 20] = [
+    pub const ALL: [Self; 21] = [
         Self::Unrouted,
         Self::Repeated,
         Self::Name,
@@ -101,6 +105,7 @@ impl Kind {
         Self::Media,
         Self::Format,
         Self::Rule,
+        Self::Retirement,
     ];
 
     /// The kind's name, in `snake_case`: what a caller logs and matches on.
@@ -127,6 +132,7 @@ impl Kind {
             Self::Media => "media",
             Self::Format => "format",
             Self::Rule => "rule",
+            Self::Retirement => "retirement",
         }
     }
 }
@@ -154,6 +160,7 @@ impl fmt::Display for Kind {
             Self::Media => "the content type is not one a file is answered with",
             Self::Format => "the format is not one the contract knows",
             Self::Rule => "the kind of the rule is not a word of its own",
+            Self::Retirement => "the operation goes otherwise than its route says",
         })
     }
 }

@@ -10,6 +10,8 @@
 //!   operation requires, `credential`;
 //! - `paths`: each template, and under it each operation by its method,
 //!   with its `operationId` (its name in camel case), its `description`,
+//!   `deprecated` where it is going, and beside it `x-retirement`, since
+//!   when, until when and what follows it,
 //!   `security` of none where it is public,
 //!   its `parameters`, those of its path and of its query, each a string,
 //!   its `requestBody` of `application/json`, and its `responses`: each
@@ -54,6 +56,7 @@ use crate::format::Formats;
 use crate::media::{EVENTS, FILE, JSON, PROBLEM, STREAMED, is_json};
 use crate::moved::{moved, tree};
 use crate::operation::{Carried, Form, Held, Method, Operation, Query, Success};
+use crate::retirement::{self, RETIREMENT};
 use crate::typed::Types;
 use crate::valid::ERRORS;
 
@@ -232,7 +235,8 @@ impl Contract {
     /// [`Error`] of the kind [`Kind::Unread`] where the document is not
     /// JSON with each key once, is not of `OpenAPI` 3.1 or 3.2, has a path that
     /// holds more than its operations, or an operation in other parts than
-    /// the ones written: a body or an answer
+    /// the ones written: an `x-retirement` that says no retirement, a body
+    /// or an answer
     /// of another media type, a parameter of a header or a cookie, a
     /// response of a status that is not a success, or none that is, or of
     /// an error's status but neither of a problem that names its codes nor
@@ -307,6 +311,8 @@ struct Refs<'a> {
     /// Each status of a problem the operation names, and the codes of
     /// those it answers with on it.
     refused: Vec<(String, Vec<&'a str>)>,
+    /// What says when the operation goes, where it is going.
+    retirement: Option<Vec<(&'static str, String)>>,
 }
 
 /// The places `operation`'s types are named at in the document.
@@ -333,6 +339,7 @@ fn refs(operation: &Operation) -> Refs<'_> {
         .collect();
     Refs {
         refused,
+        retirement: operation.retirement().map(retirement::members),
         body: operation.body.as_deref().map(place),
         successes: operation
             .successes
@@ -376,6 +383,9 @@ fn operated<'a>(
     let mut members = vec![("operationId", New::String(id))];
     if let Some(doc) = &operation.doc {
         members.push(("description", New::String(doc)));
+    }
+    if let Some(going) = &refs.retirement {
+        members.extend(retirement::written(going));
     }
     if operation.public {
         members.push(("security", New::Array(Vec::new())));
@@ -578,6 +588,9 @@ fn operation(
     let name = text("operationId").ok_or_else(|| unread(item))?;
     let mut operation = Operation::new(method, name, template);
     operation.doc = text("description").map(str::to_owned);
+    if let Some(going) = item.get(RETIREMENT.into()) {
+        operation.retirement = Some(retirement::read(going).ok_or_else(|| unread(going))?);
+    }
     operation.query = queries(item)?;
     if let Some(body) = item.get("requestBody".into()) {
         let (named, listed, media) = carried(

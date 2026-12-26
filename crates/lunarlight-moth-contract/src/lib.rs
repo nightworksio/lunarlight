@@ -96,7 +96,10 @@
 //!   does not as a [`Skipped`], by its place and its [`Reason`].
 //! - [`diff`] compares the contract released with the one an application
 //!   builds, and [`Diff::holds`] fails where a change breaks a client
-//!   written against the first: a release's check.
+//!   written against the first: a release's check. An operation of a route
+//!   that is going, as `lunarlight_moth::Group::retired` has it, is
+//!   `deprecated` in the document with the day it goes, and [`diff_on`]
+//!   lets it be taken out on that day and no sooner.
 //! - [`Client`] writes a client of the contract in Rust, TypeScript, PHP
 //!   or Python: the types through `lunarlight-codegen`'s generator, and
 //!   the operations beside them, over a transport of the caller's. Two
@@ -206,6 +209,7 @@ mod operation;
 mod places;
 #[cfg(feature = "problem")]
 mod problem;
+mod retirement;
 mod rule;
 #[cfg(test)]
 mod testing;
@@ -218,7 +222,7 @@ pub use carrier::Carrier;
 pub use client::{Client, Source};
 pub use contract::Contract;
 pub use delivery::Delivery;
-pub use diff::{Breaking, Change, Diff, Difference, diff};
+pub use diff::{Breaking, Change, Diff, Difference, diff, diff_on};
 pub use error::{Error, Kind};
 pub use format::Unknown;
 /// The languages a client is written in: `lunarlight-codegen`'s, so that a

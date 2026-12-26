@@ -48,13 +48,16 @@ use crate::operation::Operation;
 /// # Ok::<(), Box<dyn std::error::Error>>(())
 /// ```
 pub trait AppContract: Sized {
-    /// The application, with `operation` described in its contract.
+    /// The application, with `operation` described in its contract, going
+    /// where its route is, as `lunarlight_moth::Group::retired` has it.
     ///
     /// # Errors
     ///
     /// [`Error`] of the kind [`Kind::Unrouted`] where the application
     /// routes nothing of the operation's method to a template written as
-    /// its is, and as [`Contract::with`] refuses it otherwise.
+    /// its is, of the kind [`Kind::Retirement`] where the operation says it
+    /// goes and its route does not say the same, and as [`Contract::with`]
+    /// refuses it otherwise.
     fn describe(self, operation: Operation) -> Result<Self, Error>;
 
     /// The application, whose contract's operations but a public one are
@@ -113,6 +116,19 @@ impl<C: Send + Sync + 'static, K: Hold> AppContract for App<C, K> {
             let at = format!("{} {}", operation.method.as_str(), operation.template);
             return Err(Error::new(Kind::Unrouted, &at));
         }
+        let method = operation.method.as_str().parse::<http::Method>();
+        let going = method.ok().and_then(|method| {
+            let route = self.retirement(&method, &operation.template);
+            route.cloned()
+        });
+        if operation.retirement.is_some() && operation.retirement != going {
+            let at = format!("{} {}", operation.method.as_str(), operation.template);
+            return Err(Error::new(Kind::Retirement, &at));
+        }
+        let operation = Operation {
+            retirement: going,
+            ..operation
+        };
         let contract = self.take_feature::<Contract>().unwrap_or_default();
         Ok(self.keep(contract.with(operation)?))
     }

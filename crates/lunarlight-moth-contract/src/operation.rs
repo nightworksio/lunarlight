@@ -2,7 +2,7 @@
 //! the type of its body and what it answers with on success.
 
 use lunarlight_codegen::words;
-use lunarlight_http::PathTemplate;
+use lunarlight_http::{PathTemplate, Retirement};
 
 use crate::media::{EVERY, FILE};
 use crate::rule::Rules;
@@ -380,6 +380,8 @@ pub struct Operation {
     /// The kind of each rule its body is held to beside its type, each
     /// once, in the order they run.
     pub(crate) rules: Vec<String>,
+    /// Since when it is deprecated and when it goes, where it is going.
+    pub(crate) retirement: Option<Retirement>,
     pub(crate) types: Types,
     /// Its template as `lunarlight-http` reads it, which a contract reads
     /// as it takes the operation.
@@ -407,6 +409,7 @@ impl Operation {
             public: false,
             checked: false,
             rules: Vec::new(),
+            retirement: None,
             types: Types::default(),
             path: None,
         }
@@ -557,6 +560,29 @@ impl Operation {
             public: true,
             ..self
         }
+    }
+
+    /// The operation, going as `retirement` says: deprecated since a day,
+    /// taken out on another where that is decided, and what follows it. The
+    /// document names it `deprecated`, and a contract without it breaks its
+    /// clients until its day.
+    ///
+    /// An application's own operation is told so by its route, as
+    /// `lunarlight_moth::Group::retired` has it, when it is described; this
+    /// is for a contract built with no application.
+    #[must_use]
+    pub fn retired(self, retirement: Retirement) -> Self {
+        Self {
+            retirement: Some(retirement),
+            ..self
+        }
+    }
+
+    /// Since when it is deprecated, when it goes and what follows it, where
+    /// it is going.
+    #[must_use]
+    pub const fn retirement(&self) -> Option<&Retirement> {
+        self.retirement.as_ref()
     }
 
     /// The operation, reading the text `name` of the query, which a
