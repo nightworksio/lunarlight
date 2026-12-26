@@ -147,6 +147,14 @@ impl Default for Limits {
 /// a code for it.
 pub(crate) type Explainer = Arc<dyn Fn(&Refusal) -> Option<Answered> + Send + Sync>;
 
+/// What writes a refusal's answer in the application's own way, where it
+/// has one for it.
+pub(crate) type Writer = Box<dyn Fn(&Refusal) -> Option<Response> + Send + Sync>;
+
+/// The lines that say more of an answer than the request's own, each with
+/// its level.
+type Told = Vec<(Level, String)>;
+
 /// What a request's answer is logged as.
 pub(crate) struct Said<'s> {
     /// The request's method.
@@ -170,6 +178,8 @@ pub(crate) struct Pipeline {
     pub(crate) logs: Arc<Logs>,
     /// What turns a refusal into the application's own problem.
     pub(crate) explainer: Option<Explainer>,
+    /// What writes a refusal's answer, asked before it is explained.
+    pub(crate) writer: Option<Writer>,
     /// What is told of each request and each job, in the order the
     /// application took them.
     pub(crate) watches: Vec<Box<dyn Watch>>,
@@ -185,6 +195,7 @@ impl Pipeline {
             ids: Ids::new(),
             logs: Arc::new(Logs::new()),
             explainer: None,
+            writer: None,
             watches: Vec::new(),
         }
     }
@@ -247,16 +258,15 @@ impl Pipeline {
     pub(crate) fn finish(&self, answered: Answered, said: &Said<'_>) -> Response {
         let (mut response, told) = self.written(answered.0);
         self.identify(response.headers_mut(), said.id);
-        let status = response.status();
         let line = format!(
             "{} {} answered {}",
             said.method,
             said.routed,
-            status.as_u16()
+            response.status().as_u16()
         );
         self.logs.write(Level::Info, said.id, &line);
-        if let Some(told) = told {
-            self.logs.write(level(status), said.id, &told);
+        for (level, text) in told {
+            self.logs.write(level, said.id, &text);
         }
         if *said.method == Method::HEAD {
             response.body_mut().clear();
@@ -278,30 +288,18 @@ impl Pipeline {
     }
 
     /// The response `outcome` is written as, and what of it is logged
-    /// beside the request's line: a refusal's kind and sentence, or a
-    /// problem's code, what happened and its detail.
-    fn written(&self, outcome: Outcome) -> (Response, Option<String>) {
+    /// beside the request's line: a refusal's kind and sentence, whatever
+    /// answers it, and a problem's code, what happened and its detail.
+    fn written(&self, outcome: Outcome) -> (Response, Told) {
         match outcome {
-            Outcome::Response(response) => (response, None),
+            Outcome::Response(response) => (response, Told::new()),
             Outcome::Refused(refusal) => {
-                let explained = self
-                    .explainer
-                    .as_ref()
-                    .and_then(|explain| explain(&refusal));
-                if let Some(explained) = explained {
-                    let (mut response, told) = self.written(explained.0);
-                    headed(&mut response, &refusal);
-                    return (response, told);
-                }
-                let status = refusal.status();
-                let mut response = if self.is_on(Stage::Problems) {
-                    problem_json(status, document::blank(&refusal))
-                } else {
-                    empty(status)
-                };
+                let (mut response, beside) = self.refused(&refusal);
                 headed(&mut response, &refusal);
-                let told = format!("refused as {}: {}", refusal.kind(), refusal.detailed());
-                (response, Some(told))
+                let line = format!("refused as {}: {}", refusal.kind(), refusal.detailed());
+                let mut told = vec![(level(refusal.status()), line)];
+                told.extend(beside);
+                (response, told)
             }
             #[cfg(feature = "problem")]
             Outcome::Problem(problem) => {
@@ -321,16 +319,39 @@ impl Pipeline {
                     Some(detail) => format!("{problem} ({detail})"),
                     None => problem.to_string(),
                 };
-                (response, Some(told))
+                (response, vec![(level(status), told)])
             }
         }
+    }
+
+    /// The response `refusal` is written as, before its own headers are
+    /// put in it, and what is logged beside its line: as the application
+    /// writes it, else as the problem the application names a code for,
+    /// else as a problem of no code.
+    fn refused(&self, refusal: &Refusal) -> (Response, Told) {
+        let own = self.writer.as_ref().and_then(|write| write(refusal));
+        if let Some(response) = own {
+            return (response, Told::new());
+        }
+        let explained = self.explainer.as_ref();
+        if let Some(explained) = explained.and_then(|explain| explain(refusal)) {
+            return self.written(explained.0);
+        }
+        let status = refusal.status();
+        let response = if self.is_on(Stage::Problems) {
+            problem_json(status, document::blank(refusal))
+        } else {
+            empty(status)
+        };
+        (response, Told::new())
     }
 }
 
 /// `response` with the headers `refusal` carries: the `Allow` of a `405`,
-/// the `Retry-After` of a rate limit's, in place of any a problem of the
-/// application's named for it, and what a feature crate's refusal adds,
-/// such as a challenge.
+/// the `Retry-After` of a rate limit's, and what a feature crate's refusal
+/// adds, such as a challenge, each in place of any the application wrote
+/// of its name. A client needs each to know what to send next, so whatever
+/// writes the refusal, none is lost and none is answered twice.
 fn headed(response: &mut Response, refusal: &Refusal) {
     allow(response, refusal.allowed());
     if let Some(seconds) = refusal.retry_after()
@@ -339,6 +360,11 @@ fn headed(response: &mut Response, refusal: &Refusal) {
         response.headers_mut().insert(RETRY_AFTER, value);
     }
     if let Some(headers) = refusal.headers() {
+        // Each name goes once, before any of its values is put in: a refusal
+        // may name two challenges, which are two values of one name.
+        for name in headers.keys() {
+            response.headers_mut().remove(name);
+        }
         for (name, value) in headers {
             response.headers_mut().append(name.clone(), value.clone());
         }

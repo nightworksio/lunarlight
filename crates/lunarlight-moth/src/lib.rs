@@ -198,7 +198,9 @@
 //! - [`Stage::Problems`]: a refusal is answered as an RFC 9457 problem
 //!   document, of the type `about:blank` unless the application names a
 //!   code for it with [`App::codes`], and a handler's problem as its own.
-//!   Without it, each is its status alone.
+//!   Without it, each is its status alone. A refusal [`App::refusals`]
+//!   writes is answered as the application writes it, either way, with the
+//!   headers a client needs put in it.
 //! - [`Stage::RequestIds`]: each request has a [`RequestId`], the one it
 //!   arrives with where it is a short token and drawn otherwise, answered
 //!   in a header and written in each line it logs.

@@ -339,7 +339,8 @@ impl<C: Send + Sync + 'static, K: Hold> App<C, K> {
 
     /// The application, answering each refusal that `codes` names a code
     /// for as its own problem of that code, explained as the refusal
-    /// explains itself; a refusal it names none for is answered as a
+    /// explains itself, and logging the refusal and the problem each on a
+    /// line of its own; a refusal it names none for is answered as a
     /// problem of the type `about:blank`, its status alone saying what
     /// it is.
     ///
@@ -359,6 +360,67 @@ impl<C: Send + Sync + 'static, K: Hold> App<C, K> {
         self.pipeline.explainer = Some(Arc::new(move |refusal: &Refusal| {
             codes(refusal).map(|code| refusal.explain(code).answer())
         }));
+        self
+    }
+
+    /// The application, answering each refusal that `write` answers as
+    /// `write` answers it, in place of any it was given before: a page for
+    /// a person, say, where a problem document is for a program.
+    ///
+    /// A refusal `write` answers `None` for is answered as [`App::codes`]
+    /// and [`Stage::Problems`] say. `write` is asked whether or not that
+    /// stage is on, of every refusal: the core's, a handler's and a feature
+    /// crate's. It is handed the refusal and not the request.
+    ///
+    /// What it answers is sent as it is, its status with it, but for what a
+    /// client needs whoever writes the refusal, which the pipeline puts in
+    /// it: the `Allow` of a `405`, the `Retry-After` of a rate limit, a
+    /// feature crate's headers, such as a challenge, each in place of one
+    /// `write` named, the request's id, and what the application's CORS
+    /// says. The answer to a `HEAD` has no body. The refusal's kind and its
+    /// sentence are logged at the level of the refusal's own status, whatever
+    /// `write` answers, so no fault of the application's is hidden by its
+    /// page.
+    ///
+    /// What never reaches the application is not its to write: a request
+    /// its host cannot hand it, which the host answers as an
+    /// [`Unserved`](crate::Unserved).
+    ///
+    /// ```
+    /// use std::task::Poll;
+    ///
+    /// use http::Response;
+    /// use lunarlight_moth::{App, Refusal};
+    ///
+    /// /// The page of an address that leads nowhere.
+    /// fn page(refusal: &Refusal) -> Option<Response<Vec<u8>>> {
+    ///     if !matches!(refusal, Refusal::NotFound) {
+    ///         return None;
+    ///     }
+    ///     Response::builder()
+    ///         .status(refusal.status())
+    ///         .header("content-type", "text/html; charset=utf-8")
+    ///         .body(b"<h1>There is no such page</h1>".to_vec())
+    ///         .ok()
+    /// }
+    ///
+    /// let app = App::new(()).refusals(page);
+    ///
+    /// let request = http::Request::get("/nowhere").body(Vec::<u8>::new())?;
+    /// let Poll::Ready(response) = lunarlight_port::poll_once(app.answer(request)) else {
+    ///     return Err("a refusal is answered at once".into());
+    /// };
+    /// assert_eq!(response.status(), 404);
+    /// assert_eq!(response.body(), b"<h1>There is no such page</h1>");
+    /// assert!(response.headers().contains_key("x-request-id"));
+    /// # Ok::<(), Box<dyn std::error::Error>>(())
+    /// ```
+    #[must_use]
+    pub fn refusals(
+        mut self,
+        write: impl Fn(&Refusal) -> Option<Response> + Send + Sync + 'static,
+    ) -> Self {
+        self.pipeline.writer = Some(Box::new(write));
         self
     }
 

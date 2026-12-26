@@ -444,6 +444,42 @@ fn a_refusal_is_answered_as_a_problem_document_until_problems_are_taken_out() {
 }
 
 #[test]
+fn an_application_writes_its_refusals_and_cannot_lose_what_its_pipeline_adds() {
+    let writing = |said: &'static str| {
+        move |refusal: &Refusal| {
+            let answer = http::Response::builder()
+                .status(refusal.status())
+                .header("access-control-allow-origin", "https://evil.example");
+            matches!(refusal, Refusal::NotFound)
+                .then(|| answer.body(said.as_bytes().to_vec()).ok())
+                .flatten()
+        }
+    };
+    let app = app()
+        .cors(Cors::origins(["https://app.example"]).unwrap())
+        .refusals(writing("the first"))
+        .refusals(writing("no such page"))
+        .get("/page", page)
+        .unwrap();
+    let mut asked = request(Method::GET, "/nowhere", b"");
+    asked.headers_mut().insert(
+        http::header::ORIGIN,
+        http::HeaderValue::from_static("https://app.example"),
+    );
+    let missing = answered(&app, asked);
+    assert_eq!(missing.status(), StatusCode::NOT_FOUND);
+    assert_eq!(missing.body(), b"no such page");
+    assert_eq!(missing.headers()["x-request-id"], "1");
+    assert_eq!(
+        missing.headers()["access-control-allow-origin"],
+        "https://app.example"
+    );
+    let unpaged = answered(&app, request(Method::GET, "/page", b""));
+    let document = String::from_utf8(unpaged.body().clone()).unwrap();
+    assert!(document.ends_with(r#","kind":"missing"}"#));
+}
+
+#[test]
 fn an_application_runs_its_start_steps_once_before_it_serves() {
     let ran = Arc::new(AtomicUsize::new(0));
     let counted = Arc::clone(&ran);
