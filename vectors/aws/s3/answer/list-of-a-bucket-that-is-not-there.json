@@ -1,0 +1,17 @@
+{
+  "component": "aws",
+  "case": "s3/answer/list-of-a-bucket-that-is-not-there",
+  "input": {
+    "s3_answer": {
+      "operation": "list",
+      "status": 404,
+      "body": "<?xml version=\"1.0\" encoding=\"UTF-8\"?>\n<Error><Code>NoSuchBucket</Code><Message>The specified bucket does not exist</Message><BucketName>notes</BucketName></Error>"
+    }
+  },
+  "expect": {
+    "error": "refused",
+    "status": 404,
+    "code": "NoSuchBucket",
+    "said": "The specified bucket does not exist"
+  }
+}

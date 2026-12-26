@@ -1,0 +1,14 @@
+{
+  "component": "aws",
+  "case": "s3/answer/list-that-is-another-document",
+  "input": {
+    "s3_answer": {
+      "operation": "list",
+      "status": 200,
+      "body": "<?xml version=\"1.0\" encoding=\"UTF-8\"?>\n<ListAllMyBucketsResult><Buckets></Buckets></ListAllMyBucketsResult>"
+    }
+  },
+  "expect": {
+    "error": "bad_listing"
+  }
+}

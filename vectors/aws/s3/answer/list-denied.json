@@ -1,0 +1,17 @@
+{
+  "component": "aws",
+  "case": "s3/answer/list-denied",
+  "input": {
+    "s3_answer": {
+      "operation": "list",
+      "status": 403,
+      "body": "<?xml version=\"1.0\" encoding=\"UTF-8\"?>\n<Error><Code>AccessDenied</Code><Message>Access Denied</Message><RequestId>656c76696e6727732072657175657374</RequestId></Error>"
+    }
+  },
+  "expect": {
+    "error": "refused",
+    "status": 403,
+    "code": "AccessDenied",
+    "said": "Access Denied"
+  }
+}
