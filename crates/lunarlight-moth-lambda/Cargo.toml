@@ -58,7 +58,7 @@ tokio = { workspace = true, features = ["rt"] }
 # the stream of events whose application does not build for Lambda, the
 # health routes answered as payload 2.0, and the application every host is
 # held to, which carries a request out once for its `Idempotency-Key`.
-lunarlight-moth = { workspace = true, features = ["health", "idempotency", "limit", "sse"] }
+lunarlight-moth = { workspace = true, features = ["compression", "health", "idempotency", "limit", "sse"] }
 # Doctor's report behind an operator's bearer token, admitted as the
 # application admits any: the token made and checked in HMAC under a key
 # of the test's.
