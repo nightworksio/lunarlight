@@ -241,7 +241,8 @@ impl Span {
     ///
     /// # Errors
     ///
-    /// A `TypeError` for a value that is no string, int, float or bool.
+    /// A `TypeError` for a value that is no string, int, float or bool, and
+    /// no list of one of these.
     pub fn set(&self, key: &str, value: &Zval) -> Result<(), PhpException> {
         let attribute = super::attribute(key, value)?;
         called(self.0.set(&Value::Array(vec![attribute]).to_string()))

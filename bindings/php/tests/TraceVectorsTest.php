@@ -33,6 +33,8 @@ use RuntimeException;
  * runner answers it, each text through a redactor of the rules that ship. A span's ids are drawn
  * from a randomizer that hands the ids the vector names, and each instant is told by a stopped
  * clock: every instant of the vectors is a whole millisecond.
+ *
+ * @phpstan-type Said string|int|float|bool|list<string>|list<int>|list<float>|list<bool>
  */
 final class TraceVectorsTest extends VectorsTestCase
 {
@@ -301,9 +303,9 @@ final class TraceVectorsTest extends VectorsTestCase
     /**
      * The attributes of the list `name`, by their keys, and each in turn as `pairs`.
      *
-     * @param list<array{string, string|int|float|bool}>|null $pairs
-     * @param-out list<array{string, string|int|float|bool}> $pairs
-     * @return array<string, string|int|float|bool>
+     * @param list<array{string, Said}>|null $pairs
+     * @param-out list<array{string, Said}> $pairs
+     * @return array<string, Said>
      */
     private static function attributes(Input $input, string $name, ?array &$pairs = null): array
     {
@@ -315,6 +317,18 @@ final class TraceVectorsTest extends VectorsTestCase
                 $attribute->has('text') => $attribute->text('text'),
                 $attribute->has('int') => $attribute->number('int'),
                 $attribute->has('bool') => (bool) $attribute->any('bool'),
+                $attribute->has('texts') => $attribute->texts('texts'),
+                $attribute->has('ints') => array_map(
+                    static fn(mixed $whole): int => \is_int($whole)
+                        ? $whole
+                        : throw new RuntimeException('a whole number is an int'),
+                    $attribute->list('ints'),
+                ),
+                $attribute->has('bools') => array_map(
+                    static fn(mixed $flag): bool => $flag === true,
+                    $attribute->list('bools'),
+                ),
+                $attribute->has('doubles') => array_map(self::double(...), $attribute->list('doubles')),
                 default => self::double($attribute->any('double')),
             };
             $pairs[] = [$key, $value];

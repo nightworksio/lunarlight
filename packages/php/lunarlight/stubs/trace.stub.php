@@ -228,7 +228,7 @@ namespace Lunarlight\Native\Trace {
         public const string SCOPE = 'lunarlight-trace';
 
         /**
-         * @param array<string, string|int|float|bool>|null $resource
+         * @param array<string, string|int|float|bool|list<string>|list<int>|list<float>|list<bool>>|null $resource
          *
          * @throws TypeError
          */
@@ -317,13 +317,17 @@ namespace Lunarlight\Native\Trace {
         {
         }
 
-        /** @throws TypeError */
-        public function set(string $key, string|int|float|bool $value): void
+        /**
+         * @param string|int|float|bool|list<string>|list<int>|list<float>|list<bool> $value
+         *
+         * @throws TypeError
+         */
+        public function set(string $key, string|int|float|bool|array $value): void
         {
         }
 
         /**
-         * @param array<string, string|int|float|bool> $attributes
+         * @param array<string, string|int|float|bool|list<string>|list<int>|list<float>|list<bool>> $attributes
          *
          * @throws TypeError
          */
@@ -359,7 +363,7 @@ namespace Lunarlight\Native\Trace {
 
         /**
          * @param 'delta'|'cumulative' $temporality
-         * @param array<string, string|int|float|bool>|null $resource
+         * @param array<string, string|int|float|bool|list<string>|list<int>|list<float>|list<bool>>|null $resource
          *
          * @throws ValueError|TypeError
          */
@@ -435,7 +439,7 @@ namespace Lunarlight\Native\Trace {
         public readonly string $name;
 
         /**
-         * @param array<string, string|int|float|bool>|null $attributes
+         * @param array<string, string|int|float|bool|list<string>|list<int>|list<float>|list<bool>>|null $attributes
          *
          * @throws ValueError|TypeError
          */
@@ -449,7 +453,7 @@ namespace Lunarlight\Native\Trace {
         public readonly string $name;
 
         /**
-         * @param array<string, string|int|float|bool>|null $attributes
+         * @param array<string, string|int|float|bool|list<string>|list<int>|list<float>|list<bool>>|null $attributes
          *
          * @throws TypeError
          */
@@ -461,7 +465,7 @@ namespace Lunarlight\Native\Trace {
     final class Logger
     {
         /**
-         * @param array<string, string|int|float|bool>|null $resource
+         * @param array<string, string|int|float|bool|list<string>|list<int>|list<float>|list<bool>>|null $resource
          *
          * @throws TypeError
          */
@@ -477,7 +481,7 @@ namespace Lunarlight\Native\Trace {
 
         /**
          * @param 'trace'|'debug'|'info'|'warn'|'error'|'fatal' $severity
-         * @param array<string, string|int|float|bool>|null $attributes
+         * @param array<string, string|int|float|bool|list<string>|list<int>|list<float>|list<bool>>|null $attributes
          *
          * @throws ValueError|TypeError
          */

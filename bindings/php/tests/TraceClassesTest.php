@@ -131,6 +131,8 @@ final class TraceClassesTest extends TestCase
         self::assertTrue($span->isRecording());
         $span->name('renamed');
         $span->setAll(['int' => 1, 'bool' => true, 'double' => 0.5, 'nan' => NAN, 'up' => INF, 'down' => -INF]);
+        $span->set('texts', ['a', 'b']);
+        $span->setAll(['ints' => [1], 'none' => [], 'flags' => [true, false], 'doubles' => [1, 0.5, NAN]]);
         $span->status('ok');
         self::assertSame('0af7651916cd43dd8448eb211c80319c', $span->context()->traceId);
         $span->end($clock);
@@ -138,8 +140,12 @@ final class TraceClassesTest extends TestCase
         self::assertTrue($tracer->due($clock));
         self::assertSame(1, $tracer->pending());
         $refusals = [
+            static fn() => $span->set('x', [1, 'a']),
+            static fn() => $span->set('x', [true, 0.5]),
             // @phpstan-ignore argument.type (handed wrong on purpose, to be refused)
-            static fn() => $span->set('x', [1]),
+            static fn() => $span->set('x', ['a' => 1]),
+            // @phpstan-ignore argument.type (handed wrong on purpose, to be refused)
+            static fn() => $span->set('x', [[1]]),
             // @phpstan-ignore argument.type (handed wrong on purpose, to be refused)
             static fn() => $span->setAll(['x' => null]),
         ];

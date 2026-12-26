@@ -159,7 +159,8 @@ fn now(clock: Option<&Zval>) -> Result<f64, PhpException> {
 }
 
 /// The attributes of `given`, `[$key => $value, …]`, as the bridge reads
-/// them: a value is a string, a whole number, a float or a bool.
+/// them: a value is a string, a whole number, a float or a bool, or a list
+/// of one of these.
 ///
 /// # Errors
 ///
@@ -173,12 +174,51 @@ fn attributes(given: Option<&ZendHashTable>) -> Result<Value, PhpException> {
 }
 
 /// One attribute as the bridge reads it.
+///
+/// # Errors
+///
+/// A `TypeError` for a value of another type, a list of values of several
+/// types among them.
 fn attribute(key: &str, value: &Zval) -> Result<Value, PhpException> {
+    let refused = || {
+        failure::type_error(
+            "an attribute's value is a string, an int, a float or a bool, or a list of one of them",
+        )
+    };
+    let Some(list) = value.array() else {
+        let (kind, value) = said(value).ok_or_else(refused)?;
+        return Ok(json!({ "key": key, kind: value }));
+    };
+    if !list.has_sequential_keys() && !list.is_empty() {
+        return Err(refused());
+    }
+    let values: Option<Vec<(&str, Value)>> = list.values().map(said).collect();
+    let values = values.ok_or_else(refused)?;
+    // A whole number among floats is a float, as PHP takes one for the
+    // other, and an empty list, which says nothing of its kind, one of
+    // texts.
+    let of = if values.iter().any(|(kind, _)| *kind == "double") {
+        "double"
+    } else {
+        values.first().map_or("text", |(kind, _)| *kind)
+    };
+    let alike = |kind: &str| kind == of || (of == "double" && kind == "int");
+    if !values.iter().all(|(kind, _)| alike(kind)) {
+        return Err(refused());
+    }
+    let values: Vec<Value> = values.into_iter().map(|(_, value)| value).collect();
+    let kinds = format!("{of}s");
+    Ok(json!({ "key": key, kinds: values }))
+}
+
+/// The kind of `value` as the bridge names it, and the value as it reads
+/// it; none for a value of a type no attribute has.
+fn said(value: &Zval) -> Option<(&'static str, Value)> {
     if let Some(flag) = value.is_bool().then(|| value.bool()).flatten() {
-        return Ok(json!({ "key": key, "bool": flag }));
+        return Some(("bool", json!(flag)));
     }
     if let Some(whole) = value.long() {
-        return Ok(json!({ "key": key, "int": whole }));
+        return Some(("int", json!(whole)));
     }
     if let Some(double) = value.double() {
         let written = if double.is_nan() {
@@ -192,14 +232,9 @@ fn attribute(key: &str, value: &Zval) -> Result<Value, PhpException> {
         } else {
             json!(double)
         };
-        return Ok(json!({ "key": key, "double": written }));
+        return Some(("double", written));
     }
-    if let Some(text) = value.str() {
-        return Ok(json!({ "key": key, "text": text }));
-    }
-    Err(failure::type_error(
-        "an attribute's value is a string, an int, a float or a bool",
-    ))
+    value.str().map(|text| ("text", json!(text)))
 }
 
 /// The headers of `given` as the bridge reads them, `[[name, value], …]`:
