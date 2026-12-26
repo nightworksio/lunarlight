@@ -416,6 +416,20 @@ enum LunarlightStatus lunarlight_report_code_quality(const struct LunarlightRepo
                                                      struct LunarlightBuffer *out,
                                                      struct LunarlightFailure *failure);
 
+// The report as the annotations of a check run, JSON of each check that
+// is one and the id of each that is none, with a finding that points at
+// no file put at the file the text at `unplaced` names, or listed as
+// unplaced where its pointer is null.
+//
+// # Safety
+//
+// Each pointer is null or valid for what it is, as of every function.
+enum LunarlightStatus lunarlight_report_annotations(const struct LunarlightReport *report,
+                                                    const uint8_t *unplaced,
+                                                    size_t unplaced_len,
+                                                    struct LunarlightBuffer *out,
+                                                    struct LunarlightFailure *failure);
+
 // Frees `report`. A null `report` is nothing to free.
 void lunarlight_report_free(struct LunarlightReport *report);
 

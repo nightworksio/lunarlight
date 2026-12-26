@@ -37,7 +37,7 @@ fn handed(input: &Value, secrets: &mut Vec<Secret>) -> String {
         .to_string()
 }
 
-/// The six renderings of the report `input` describes, each under the key
+/// The seven renderings of the report `input` describes, each under the key
 /// a vector expects it at, as the vectors compare them.
 fn answer(input: &Value) -> Value {
     let mut secrets = Vec::new();
@@ -49,6 +49,7 @@ fn answer(input: &Value) -> Value {
         .map_or(STEP_SUMMARY, |within| usize::try_from(within).unwrap());
     let (unplaced, root) = (input["unplaced"].as_str(), input["root"].as_str());
     let mut answered = vec![
+        ("annotations", quoted(&report.annotations(unplaced))),
         ("code_quality", quoted(&report.code_quality(unplaced))),
         ("github", quoted(&report.github())),
         ("json", quoted(&report.json())),
