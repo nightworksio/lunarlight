@@ -132,13 +132,21 @@ an answer for two that cannot be told apart:
 <!-- from: crates/lunarlight-version/src/lib.rs -->
 
 ```rust
-use lunarlight_version::{Limits, Scheme, Standing, Step, Version};
+use lunarlight_version::{BuildForm, Limits, Scheme, Standing, Step, Version};
 
 let read = |scheme, text| Version::read(scheme, text, &Limits::default());
 let candidate = read(Scheme::SemVer, "1.0.0-rc.1")?;
 let release = read(Scheme::SemVer, "1.0.0")?;
 assert_eq!(candidate.against(&release), Standing::Earlier);
 assert_eq!(candidate.step(&release), Step::PreRelease);
+
+let rebuilt = read(Scheme::Tag, "4.0.15-ls124")?;
+let built = read(Scheme::Tag, "4.0.15-ls123")?;
+assert_eq!(rebuilt.against(&built), Standing::Untellable);
+assert_eq!(rebuilt.step(&built), Step::Build);
+
+let form = BuildForm::new("ls{build}").unwrap();
+assert_eq!(rebuilt.against_built(&built, &form), Standing::Later);
 ```
 
 It also reads the bump a dependency bot's title proposes. See the
