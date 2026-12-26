@@ -101,7 +101,8 @@
 //!   }`, the answer as in `id-token/…`, read as the answer to `lookup`
 //!   (`{ "key", "address" }` or `null`), `reserved` (`{ "upload" }`,
 //!   `taken` or `denied`), `finalized`, `artifact_finalized` or `deleted`
-//!   (an id), `created` or `address` (a signed address), or `listed`
+//!   (an id, or `unnamed` where it is done and names none that can be
+//!   read), `created` or `address` (a signed address), or `listed`
 //!   (each `{ "id", "name", "size", "digest" }`). An error is `address`,
 //!   `refused`, `too_long`, `unanswered`, `unsaid` or `not_kept`, `too_long`
 //!   with `most_bytes` as in `id-token/…`, and one about a field of the
@@ -115,7 +116,7 @@
 
 #[cfg(test)]
 mod runner {
-    use lunarlight_ci::results::{self, Reservation, Results, ResultsError, Signed};
+    use lunarlight_ci::results::{self, Done, Reservation, Results, ResultsError, Signed};
     use lunarlight_ci::workflow::{
         ActionFile, Options, Permissions, Step, Used, Uses, UsesError, Values, Workflow,
     };
@@ -508,6 +509,11 @@ mod runner {
         failed
     }
 
+    /// What the service did, as a vector expects it.
+    fn done(done: Done) -> Value {
+        done.id().map_or_else(|| json!("unnamed"), |id| json!(id))
+    }
+
     /// The results service of `results/…`: `request/…` asks for the
     /// request of a `call`, and `answer/…` reads an answer as `read` says.
     fn results(case: &str, input: &Value) -> Result<Value, Value> {
@@ -571,14 +577,16 @@ mod runner {
                 Reservation::Denied => json!("denied"),
                 _ => panic!("no other reservation"),
             }),
-            "finalized" => Ok(json!(results::read_finalized(&response).map_err(refused)?)),
+            "finalized" => results::read_finalized(&response)
+                .map(done)
+                .map_err(refused),
             "created" => Ok(json!(signed(
                 &results::read_created(&response).map_err(refused)?
             ))),
-            "artifact_finalized" => Ok(json!(
-                results::read_artifact_finalized(&response).map_err(refused)?
-            )),
-            "deleted" => Ok(json!(results::read_deleted(&response).map_err(refused)?)),
+            "artifact_finalized" => results::read_artifact_finalized(&response)
+                .map(done)
+                .map_err(refused),
+            "deleted" => results::read_deleted(&response).map(done).map_err(refused),
             "address" => Ok(json!(signed(
                 &results::read_address(&response).map_err(refused)?
             ))),

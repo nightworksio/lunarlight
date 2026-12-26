@@ -13,10 +13,11 @@
 //! knows.
 //!
 //! A Twirp server writes every field of its answer, one at its default
-//! too, so a miss is written `"ok": false`. An answer that says neither
-//! `true` nor `false`, `{}` among them, is no method's, and is refused as
-//! [`ResultsKind::Unsaid`]: read as `false` it would tell a caller that
-//! the cache is empty, which then does again what it already did.
+//! too, unless it is told not to, so a miss is written `"ok": false`. An
+//! answer that says neither `true` nor `false`, `{}` among them, is no
+//! method's, and is refused as [`ResultsKind::Unsaid`]: read as `false` it
+//! would tell a caller that the cache is empty, which then does again what
+//! it already did.
 //!
 //! A cache entry or an artifact is written in three steps: a method
 //! reserves it and answers a signed address in Azure's blob storage, the
@@ -391,12 +392,39 @@ pub enum Reservation {
     Denied,
 }
 
+/// That the service did what it was asked, with the id of the entry or the
+/// artifact it did it to.
+///
+/// The two are apart because a caller goes on from the first: what is kept
+/// is kept whether or not its id can be read, and one told of a failure
+/// saves it again.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
+pub enum Done {
+    /// It is done, to what has this id.
+    Id(u64),
+    /// It is done, and the answer names no id that can be read: it is left
+    /// out, is no number of 64 bits, or is 0, which protobuf writes for a
+    /// field that is not set.
+    Unnamed,
+}
+
+impl Done {
+    /// The id, where it is known.
+    #[must_use]
+    pub const fn id(self) -> Option<u64> {
+        match self {
+            Self::Id(id) => Some(id),
+            Self::Unnamed => None,
+        }
+    }
+}
+
 /// An artifact of the run, as the service lists it.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct Artifact {
     id: u64,
     name: String,
-    size: u64,
+    size: Option<u64>,
     digest: Option<String>,
 }
 
@@ -413,9 +441,10 @@ impl Artifact {
         &self.name
     }
 
-    /// How many bytes it holds.
+    /// How many bytes it holds, where the listing says so: an artifact whose
+    /// size cannot be read is not an empty one.
     #[must_use]
-    pub const fn size(&self) -> u64 {
+    pub const fn size(&self) -> Option<u64> {
         self.size
     }
 
@@ -451,8 +480,8 @@ pub fn read_lookup(response: &Response) -> Result<Option<Hit>, ResultsError> {
 
 /// What the answer to [`Results::reserve`] says: the address to put the
 /// bytes at, or why none is given. A conflict's status is an entry taken,
-/// as is an answer that says it is not `ok`; one whose message the service starts
-/// with `cache write denied:` is a job that may not save.
+/// as is an answer that says it is not `ok`; one whose message the service
+/// starts with `cache write denied:` is a job that may not save.
 ///
 /// # Errors
 ///
@@ -472,15 +501,15 @@ pub fn read_reserved(response: &Response) -> Result<Reservation, ResultsError> {
     })
 }
 
-/// The id of the entry the answer to [`Results::finalize`] says the cache
-/// keeps.
+/// That the cache keeps the entry, as the answer to [`Results::finalize`]
+/// says, with its id where it can be read.
 ///
 /// # Errors
 ///
 /// [`ResultsKind::NotKept`] where it is not `ok`, and as [`read_lookup`]
 /// refuses an answer.
-pub fn read_finalized(response: &Response) -> Result<u64, ResultsError> {
-    kept(response, "entry_id")
+pub fn read_finalized(response: &Response) -> Result<Done, ResultsError> {
+    done(response, "entry_id")
 }
 
 /// The address the answer to [`Results::create_artifact`] says the bytes
@@ -498,26 +527,26 @@ pub fn read_created(response: &Response) -> Result<Signed, ResultsError> {
     Signed::read(&answer, "signed_upload_url")
 }
 
-/// The id of the artifact the answer to [`Results::finalize_artifact`]
-/// says the service keeps.
+/// That the service keeps the artifact, as the answer to
+/// [`Results::finalize_artifact`] says, with its id where it can be read.
 ///
 /// # Errors
 ///
 /// [`ResultsKind::NotKept`] where it is not `ok`, and as [`read_lookup`]
 /// refuses an answer.
-pub fn read_artifact_finalized(response: &Response) -> Result<u64, ResultsError> {
-    kept(response, "artifact_id")
+pub fn read_artifact_finalized(response: &Response) -> Result<Done, ResultsError> {
+    done(response, "artifact_id")
 }
 
-/// The id of the artifact the answer to [`Results::delete_artifact`] says
-/// the service deleted.
+/// That the service deleted the artifact, as the answer to
+/// [`Results::delete_artifact`] says, with its id where it can be read.
 ///
 /// # Errors
 ///
 /// [`ResultsKind::NotKept`] where it is not `ok`, and as [`read_lookup`]
 /// refuses an answer.
-pub fn read_deleted(response: &Response) -> Result<u64, ResultsError> {
-    kept(response, "artifact_id")
+pub fn read_deleted(response: &Response) -> Result<Done, ResultsError> {
+    done(response, "artifact_id")
 }
 
 /// The artifacts the answer to [`Results::list_artifacts`] lists, in its
@@ -526,7 +555,8 @@ pub fn read_deleted(response: &Response) -> Result<u64, ResultsError> {
 /// # Errors
 ///
 /// As [`read_lookup`] refuses an answer: one that holds no `artifacts` is
-/// no listing, as the listing of a run with none holds an empty one.
+/// no listing, as the listing of a run with none holds an empty one, and
+/// neither is one of an artifact without its id or its name.
 pub fn read_listed(response: &Response) -> Result<Vec<Artifact>, ResultsError> {
     let answer = answered(response)?;
     let unanswered = || ResultsError::at(ResultsKind::Unanswered, "artifacts");
@@ -537,9 +567,10 @@ pub fn read_listed(response: &Response) -> Result<Vec<Artifact>, ResultsError> {
         .map(|artifact| {
             let artifact = artifact.as_object().ok_or_else(unanswered)?;
             Ok(Artifact {
-                id: number(artifact, "database_id")?,
+                id: id(artifact, "database_id")
+                    .ok_or_else(|| ResultsError::at(ResultsKind::Unanswered, "database_id"))?,
                 name: text(artifact, "name")?,
-                size: number(artifact, "size")?,
+                size: number(artifact, "size"),
                 digest: field(artifact, "digest")
                     .and_then(Value::as_str)
                     .map(str::to_owned),
@@ -569,13 +600,14 @@ fn answered(response: &Response) -> Result<Map<String, Value>, ResultsError> {
     }
 }
 
-/// The id a method answers under `name` where it says it is `ok`.
-fn kept(response: &Response, name: &'static str) -> Result<u64, ResultsError> {
+/// What a method did where it says it is `ok`, with the id it answers under
+/// `name`.
+fn done(response: &Response, name: &str) -> Result<Done, ResultsError> {
     let answer = answered(response)?;
     if !said_ok(&answer)? {
         return Err(ResultsError::new(ResultsKind::NotKept));
     }
-    number(&answer, name)
+    Ok(id(&answer, name).map_or(Done::Unnamed, Done::Id))
 }
 
 /// The field `name` of an answer, under its name in the protocol or in
@@ -619,19 +651,20 @@ fn text(answer: &Map<String, Value>, name: &'static str) -> Result<String, Resul
 }
 
 /// A 64-bit field, which protobuf's JSON writes as decimal text and may
-/// write as a number; zero where it is left out, as its default.
-fn number(answer: &Map<String, Value>, name: &'static str) -> Result<u64, ResultsError> {
-    let unanswered = || ResultsError::at(ResultsKind::Unanswered, name);
-    match field(answer, name) {
-        None => Ok(0),
-        Some(Value::String(text))
-            if !text.is_empty() && text.bytes().all(|byte| byte.is_ascii_digit()) =>
-        {
-            text.parse().map_err(|_| unanswered())
-        }
-        Some(Value::Number(number)) => number.as_u64().ok_or_else(unanswered),
-        Some(_) => Err(unanswered()),
+/// write as a number, where it is there and is one. A sign is no digit,
+/// though Rust's own reading of a number takes a `+`.
+fn number(answer: &Map<String, Value>, name: &str) -> Option<u64> {
+    match field(answer, name)? {
+        Value::String(text) if text.bytes().all(|byte| byte.is_ascii_digit()) => text.parse().ok(),
+        Value::Number(number) => number.as_u64(),
+        _ => None,
     }
+}
+
+/// The id a field holds. 0 is none, as protobuf writes it for a field that
+/// is not set.
+fn id(answer: &Map<String, Value>, name: &str) -> Option<u64> {
+    number(answer, name).filter(|id| *id != 0)
 }
 
 /// Why a request to the results service was not written, or its answer

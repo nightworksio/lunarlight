@@ -14,6 +14,9 @@ fn token(scopes: &str) -> String {
     )
 }
 
+/// How an answer that something is done is read.
+type Reader = fn(&Response) -> Result<Done, ResultsError>;
+
 /// How an answer is refused by the one that reads it.
 type Refusal = fn(&Response) -> ResultsError;
 
@@ -417,6 +420,11 @@ fn an_answer_that_is_not_its_method_s_says_which_field_is_not() {
         (r#"{"artifacts":{}}"#, "artifacts"),
         (r#"{"artifacts":[1]}"#, "artifacts"),
         (r#"{"artifacts":[{"database_id":"1"}]}"#, "name"),
+        (r#"{"artifacts":[{"name":"report"}]}"#, "database_id"),
+        (
+            r#"{"artifacts":[{"database_id":"0","name":"report"}]}"#,
+            "database_id",
+        ),
     ] {
         let error = read_listed(&answer(200, listed)).unwrap_err();
         assert_eq!(error.field(), Some(field), "{listed}");
@@ -463,47 +471,48 @@ fn a_reservation_answers_where_to_put_or_why_nothing_is_put() {
 
 #[test]
 fn what_is_kept_answers_its_id_written_as_text_or_as_a_number() {
-    assert_eq!(
-        read_finalized(&answer(200, r#"{"ok":true,"entry_id":"77"}"#)),
-        Ok(77)
-    );
-    assert_eq!(
-        read_finalized(&answer(200, r#"{"ok":true,"entryId":78}"#)),
-        Ok(78)
-    );
-    assert_eq!(read_finalized(&answer(200, r#"{"ok":true}"#)), Ok(0));
-    assert_eq!(
-        read_finalized(&answer(200, r#"{"ok":false,"message":"too large"}"#))
-            .unwrap_err()
-            .reason(),
-        ResultsKind::NotKept
-    );
-    for unanswered in [
-        r#"{"ok":true,"entry_id":"-1"}"#,
-        r#"{"ok":true,"entry_id":""}"#,
+    let readers: [(Reader, &str, &str); 3] = [
+        (read_finalized, "entry_id", "entryId"),
+        (read_artifact_finalized, "artifact_id", "artifactId"),
+        (read_deleted, "artifact_id", "artifactId"),
+    ];
+    for (read, name, camel) in readers {
+        for (body, id) in [
+            (json!({ "ok": true, name: "77" }), 77),
+            (json!({ "ok": true, camel: 78 }), 78),
+            (json!({ "ok": true, name: "1" }), 1),
+            (json!({ "ok": true, name: u64::MAX.to_string() }), u64::MAX),
+        ] {
+            let done = read(&answer(200, &body.to_string())).unwrap();
+            assert_eq!((done, done.id()), (Done::Id(id), Some(id)), "{body}");
+        }
+        let refused = read(&answer(200, r#"{"ok":false,"message":"too large"}"#));
+        assert_eq!(refused.unwrap_err().reason(), ResultsKind::NotKept);
+    }
+}
+
+#[test]
+fn what_is_kept_is_kept_where_its_id_cannot_be_read() {
+    for unnamed in [
+        json!({ "ok": true }),
+        json!({ "ok": true, "entry_id": null }),
+        json!({ "ok": true, "entry_id": "-1" }),
+        json!({ "ok": true, "entry_id": "" }),
         // A sign is no digit, though Rust's own reading of a number takes
         // a `+`.
-        r#"{"ok":true,"entry_id":"+5"}"#,
-        r#"{"ok":true,"entry_id":"99999999999999999999"}"#,
-        r#"{"ok":true,"entry_id":-1}"#,
-        r#"{"ok":true,"entry_id":true}"#,
+        json!({ "ok": true, "entry_id": "+5" }),
+        json!({ "ok": true, "entry_id": "99999999999999999999" }),
+        json!({ "ok": true, "entry_id": -1 }),
+        json!({ "ok": true, "entry_id": true }),
+        // Protobuf's default, which it writes for a field not set.
+        json!({ "ok": true, "entry_id": "0" }),
+        json!({ "ok": true, "entry_id": 0 }),
+        // The id of an artifact is no entry's.
+        json!({ "ok": true, "artifact_id": "5" }),
     ] {
-        assert_eq!(
-            read_finalized(&answer(200, unanswered))
-                .unwrap_err()
-                .reason(),
-            ResultsKind::Unanswered,
-            "{unanswered}"
-        );
+        let done = read_finalized(&answer(200, &unnamed.to_string())).unwrap();
+        assert_eq!((done, done.id()), (Done::Unnamed, None), "{unnamed}");
     }
-    assert_eq!(
-        read_artifact_finalized(&answer(200, r#"{"ok":true,"artifact_id":"5"}"#)),
-        Ok(5)
-    );
-    assert_eq!(
-        read_deleted(&answer(200, r#"{"ok":true,"artifactId":"6"}"#)),
-        Ok(6)
-    );
 }
 
 #[test]
@@ -546,7 +555,7 @@ fn a_listing_answers_each_artifact() {
             listed[0].size(),
             listed[0].digest()
         ),
-        (11, "report", 20, Some("sha256:ab"))
+        (11, "report", Some(20), Some("sha256:ab"))
     );
     assert_eq!(
         (
@@ -555,8 +564,11 @@ fn a_listing_answers_each_artifact() {
             listed[1].size(),
             listed[1].digest()
         ),
-        (12, "logs", 0, None)
+        (12, "logs", None, None)
     );
+    let empty = r#"{"artifacts":[{"database_id":"13","name":"empty","size":"0"}]}"#;
+    let empty = read_listed(&answer(200, empty)).unwrap();
+    assert_eq!(empty[0].size(), Some(0), "one written as empty is empty");
     assert_eq!(
         read_listed(&answer(200, r#"{"artifacts":[]}"#)).unwrap(),
         []
