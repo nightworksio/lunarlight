@@ -667,7 +667,7 @@ func TestEveryVectorIsAnsweredAsItExpects(t *testing.T) {
 		answered, err := answer(one.Name, given)
 		return expected, answered, err
 	})
-	if ran != 131 {
-		t.Fatalf("vectors/trace holds 131 vectors, and %d were read", ran)
+	if ran != 134 {
+		t.Fatalf("vectors/trace holds 134 vectors, and %d were read", ran)
 	}
 }

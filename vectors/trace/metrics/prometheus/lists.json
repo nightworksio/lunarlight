@@ -1,0 +1,49 @@
+{
+  "case": "metrics/prometheus/lists",
+  "component": "trace",
+  "expect": {
+    "ok": [
+      "# HELP notes_total Notes\n# TYPE notes_total counter\nnotes_total{tags=\"[\\\"a\\\",\\\"b \\\\\\\"c\\\\\\\"\\\"]\",weights=\"[0.5,2]\"} 1\n"
+    ]
+  },
+  "input": {
+    "instruments": [
+      {
+        "description": "Notes",
+        "kind": "counter",
+        "name": "notes",
+        "unit": ""
+      }
+    ],
+    "service": "notes",
+    "start": "1797238800000000000",
+    "steps": [
+      {
+        "record": [
+          {
+            "attributes": [
+              {
+                "key": "tags",
+                "texts": [
+                  "a",
+                  "b \"c\""
+                ]
+              },
+              {
+                "doubles": [
+                  0.5,
+                  2.0
+                ],
+                "key": "weights"
+              }
+            ],
+            "instrument": "notes",
+            "value": 1
+          }
+        ],
+        "time": "1797238810000000000"
+      }
+    ],
+    "temporality": "cumulative"
+  }
+}

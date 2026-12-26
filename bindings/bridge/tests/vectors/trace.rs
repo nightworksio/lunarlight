@@ -259,5 +259,5 @@ fn every_trace_vector_is_answered_through_the_bridge() {
         (vector.expect, answer)
     })
     .unwrap();
-    assert_eq!(ran, 131, "vectors/trace holds 131 vectors");
+    assert_eq!(ran, 134, "vectors/trace holds 134 vectors");
 }

@@ -1,0 +1,191 @@
+{
+  "case": "logs/json/lists",
+  "component": "trace",
+  "expect": {
+    "ok": {
+      "resourceLogs": [
+        {
+          "resource": {
+            "attributes": [
+              {
+                "key": "service.name",
+                "value": {
+                  "stringValue": "notes"
+                }
+              }
+            ]
+          },
+          "scopeLogs": [
+            {
+              "logRecords": [
+                {
+                  "attributes": [
+                    {
+                      "key": "note.tags",
+                      "value": {
+                        "arrayValue": {
+                          "values": [
+                            {
+                              "stringValue": "a"
+                            },
+                            {
+                              "stringValue": "b \"c\""
+                            },
+                            {
+                              "stringValue": ""
+                            }
+                          ]
+                        }
+                      }
+                    },
+                    {
+                      "key": "note.sizes",
+                      "value": {
+                        "arrayValue": {
+                          "values": [
+                            {
+                              "intValue": "1"
+                            },
+                            {
+                              "intValue": "-2"
+                            }
+                          ]
+                        }
+                      }
+                    },
+                    {
+                      "key": "note.read",
+                      "value": {
+                        "arrayValue": {
+                          "values": [
+                            {
+                              "boolValue": true
+                            },
+                            {
+                              "boolValue": false
+                            }
+                          ]
+                        }
+                      }
+                    },
+                    {
+                      "key": "note.weights",
+                      "value": {
+                        "arrayValue": {
+                          "values": [
+                            {
+                              "doubleValue": 0.5
+                            },
+                            {
+                              "doubleValue": 1.5
+                            }
+                          ]
+                        }
+                      }
+                    },
+                    {
+                      "key": "note.none",
+                      "value": {
+                        "arrayValue": {}
+                      }
+                    },
+                    {
+                      "key": "api_key",
+                      "value": {
+                        "stringValue": "[REDACTED]"
+                      }
+                    },
+                    {
+                      "key": "note.links",
+                      "value": {
+                        "arrayValue": {
+                          "values": [
+                            {
+                              "stringValue": "a"
+                            },
+                            {
+                              "stringValue": "password=[REDACTED]"
+                            }
+                          ]
+                        }
+                      }
+                    }
+                  ],
+                  "body": {
+                    "stringValue": "notes were read"
+                  },
+                  "observedTimeUnixNano": "1797238801000000000",
+                  "severityNumber": 9,
+                  "severityText": "INFO",
+                  "timeUnixNano": "1797238801000000000"
+                }
+              ],
+              "scope": {
+                "name": "lunarlight-trace"
+              }
+            }
+          ]
+        }
+      ]
+    }
+  },
+  "input": {
+    "records": [
+      {
+        "attributes": [
+          {
+            "key": "note.tags",
+            "texts": [
+              "a",
+              "b \"c\"",
+              ""
+            ]
+          },
+          {
+            "ints": [
+              1,
+              -2
+            ],
+            "key": "note.sizes"
+          },
+          {
+            "bools": [
+              true,
+              false
+            ],
+            "key": "note.read"
+          },
+          {
+            "doubles": [
+              0.5,
+              1.5
+            ],
+            "key": "note.weights"
+          },
+          {
+            "key": "note.none",
+            "texts": []
+          },
+          {
+            "ints": [
+              1,
+              2
+            ],
+            "key": "api_key"
+          },
+          {
+            "key": "note.links",
+            "texts": [
+              "a",
+              "password=swordfish"
+            ]
+          }
+        ],
+        "body": "notes were read",
+        "severity": "info",
+        "time": "1797238801000000000"
+      }
+    ],
+    "service": "notes"
+  }
+}

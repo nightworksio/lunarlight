@@ -241,4 +241,4 @@ def test_every_vector_is_answered() -> None:
         asked, expect = vector(text, "trace", name)
         return expect, answer(name, asked)
 
-    assert answer_every(((name, (name, text)) for name, text in read("trace")), answered) == 131
+    assert answer_every(((name, (name, text)) for name, text in read("trace")), answered) == 134

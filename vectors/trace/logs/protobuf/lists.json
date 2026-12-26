@@ -1,0 +1,66 @@
+{
+  "case": "logs/protobuf/lists",
+  "component": "trace",
+  "expect": {
+    "ok": "0ac3020a190a170a0c736572766963652e6e616d6512070a056e6f74657312a5020a120a106c756e61726c696768742d7472616365128e0209006a27d62a13f11810091a04494e464f2a110a0f6e6f7465732077657265207265616432210a096e6f74652e7461677312142a120a030a01610a070a0562202263220a020a0032210a0a6e6f74652e73697a657312132a110a0218010a0b18feffffffffffffffff0132170a096e6f74652e72656164120a2a080a0210010a02100032280a0c6e6f74652e7765696768747312182a160a0921000000000000e03f0a0921000000000000f83f320f0a096e6f74652e6e6f6e6512022a0032170a076170695f6b6579120c0a0a5b52454441435445445d322c0a0a6e6f74652e6c696e6b73121e2a1c0a030a01610a150a1370617373776f72643d5b52454441435445445d59006a27d62a13f118"
+  },
+  "input": {
+    "records": [
+      {
+        "attributes": [
+          {
+            "key": "note.tags",
+            "texts": [
+              "a",
+              "b \"c\"",
+              ""
+            ]
+          },
+          {
+            "ints": [
+              1,
+              -2
+            ],
+            "key": "note.sizes"
+          },
+          {
+            "bools": [
+              true,
+              false
+            ],
+            "key": "note.read"
+          },
+          {
+            "doubles": [
+              0.5,
+              1.5
+            ],
+            "key": "note.weights"
+          },
+          {
+            "key": "note.none",
+            "texts": []
+          },
+          {
+            "ints": [
+              1,
+              2
+            ],
+            "key": "api_key"
+          },
+          {
+            "key": "note.links",
+            "texts": [
+              "a",
+              "password=swordfish"
+            ]
+          }
+        ],
+        "body": "notes were read",
+        "severity": "info",
+        "time": "1797238801000000000"
+      }
+    ],
+    "service": "notes"
+  }
+}
