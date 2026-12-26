@@ -87,6 +87,38 @@ test('an origin names where the API listens, or is left out', () => {
     ).toBe('origin');
 });
 
+test('a host and an origin are each asked on their own', () => {
+    const here = Listening.here(8080);
+    const kind = (ask: () => void) => {
+        try {
+            ask();
+            return undefined;
+        } catch (error) {
+            return (error as NotHere).kind;
+        }
+    };
+    const asked = (headers: readonly (readonly [string, string])[]) => [
+        kind(() => {
+            here.admitsHost(headers);
+        }),
+        kind(() => {
+            here.admitsOrigin(headers);
+        }),
+    ];
+    const host = ['Host', 'localhost:8080'] as const;
+    const origin = ['Origin', 'http://[::1]:8080'] as const;
+    const rebound = ['Host', 'a.example:8080'] as const;
+    const elsewhere = ['Origin', 'https://a.example'] as const;
+    expect(asked([host, origin])).toEqual([undefined, undefined]);
+    expect(asked([host, elsewhere])).toEqual([undefined, 'origin']);
+    expect(asked([rebound, origin])).toEqual(['host', undefined]);
+    expect(asked([rebound, elsewhere])).toEqual(['host', 'origin']);
+    // A `Host` has to be there, and an `Origin` does not.
+    expect(asked([])).toEqual(['host', undefined]);
+    expect(asked([host, host])).toEqual(['host', undefined]);
+    expect(asked([origin, origin])).toEqual(['host', 'origin']);
+});
+
 test('a refusal says what named elsewhere, and holds no header', () => {
     const error = new NotHere('origin');
     expect([error.name, error.kind]).toEqual(['NotHere', 'origin']);

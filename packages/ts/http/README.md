@@ -240,6 +240,8 @@ timestamp('2026-01-01T00:00:00.5+01:00'); // 1767222000500000000n
   kind `host` or `origin` otherwise, so a page that rebinds a name to the
   API is refused: loopback's names and addresses answer, any address
   answers beyond this machine, and a port left out is the scheme's.
+  `admitsHost` and `admitsOrigin` ask for one of the two alone, for a
+  caller to whom the other is somebody else's to hold.
 - A `Flow` is a conversation with a service, held as values: `start` is the
   first `HttpRequest`, and `answer` reads each `HttpResponse` to a `Step`,
   `{ act: 'send', request }` or `{ act: 'done', found }`. It sends nothing,
@@ -378,7 +380,7 @@ The answers are those of `vectors/http/date/`, `retry-after/`,
 `structured/dictionary/`, `host/`, `resolve/`, `base/`, `rate-limit/`,
 `link/`, `percent/`, `media/read/`, `cookie/`, `idempotency/`,
 `unanswered/`, `call/`, `authorization/read/`, `target/read/`, `form/`,
-`proxy/`, `range/` and `local/admits/`.
+`proxy/`, `range/` and `local/`.
 
 The rest of the crate, its other fields, its request builders and its port
 for a client, is Rust's alone.
