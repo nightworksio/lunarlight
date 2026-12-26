@@ -12,6 +12,7 @@ use super::*;
 use crate::incoming::Incoming;
 use crate::log::{Level, Line, kept};
 use crate::testing::answered;
+use crate::wiring::Wiring;
 
 /// The check `id`, which finds `finding`, and how often it was asked.
 fn counted(id: &'static str, finding: Finding) -> (Fixed, Arc<AtomicUsize>) {
@@ -31,6 +32,10 @@ struct Operator;
 
 impl<C> Extract<C> for Operator {
     type Refused = StatusCode;
+
+    fn wiring() -> Wiring {
+        Wiring::nothing()
+    }
 
     fn extract(incoming: &Incoming, _: &Arc<C>) -> Result<Self, StatusCode> {
         match incoming.headers().get("x-operator") {

@@ -3,6 +3,8 @@
 //! the answer's head; a host that cannot is handed no application that
 //! holds one, which the compiler checks.
 
+#[cfg(any(feature = "sse", feature = "socket"))]
+use std::any::TypeId;
 use std::fmt;
 use std::sync::{Arc, Mutex, PoisonError};
 
@@ -13,13 +15,13 @@ use crate::answer::Response;
 #[cfg(any(feature = "sse", feature = "socket"))]
 use crate::app::{App, Erased};
 #[cfg(feature = "sse")]
-use crate::events::Events;
+use crate::events::{EventStream, Events};
 #[cfg(any(feature = "sse", feature = "socket"))]
 use crate::handler::Handler;
 #[cfg(any(feature = "sse", feature = "socket"))]
 use crate::router::RouteError;
 #[cfg(feature = "socket")]
-use crate::upgrade::Accepted;
+use crate::upgrade::{Accepted, Upgrade};
 #[cfg(not(all(feature = "sse", feature = "socket")))]
 use std::convert::Infallible;
 #[cfg(not(all(feature = "sse", feature = "socket")))]
@@ -192,7 +194,7 @@ impl<C: Send + Sync + 'static, K: Hold> App<C, K> {
         F: Handler<C, Args>,
     {
         self.holding::<Held>()
-            .held(template, Holds::Events, handler)
+            .held::<EventStream, _, _>(template, Holds::Events, handler)
     }
 
     /// The application, with a `GET` of `template` that `handler` answers
@@ -215,20 +217,28 @@ impl<C: Send + Sync + 'static, K: Hold> App<C, K> {
         F: Handler<C, Args>,
     {
         self.holding::<Held>()
-            .held(template, Holds::Socket, handler)
+            .held::<Upgrade, _, _>(template, Holds::Socket, handler)
     }
 
     /// The application, with a `GET` of `template` answered by `handler`,
-    /// each request it routes there carrying `holds` beside it.
-    fn held<F, Args>(mut self, template: &str, holds: Holds, handler: F) -> Result<Self, RouteError>
+    /// each request it routes there carrying `holds` beside it, which gives
+    /// the handler the `T` it opens the connection with.
+    fn held<T, F, Args>(
+        mut self,
+        template: &str,
+        holds: Holds,
+        handler: F,
+    ) -> Result<Self, RouteError>
     where
+        T: 'static,
         F: Handler<C, Args>,
     {
+        let wiring = F::wiring().given(TypeId::of::<T>());
         let erased: Erased<C> = Box::new(move |mut incoming, context| {
             incoming.extensions_mut().insert(holds);
             handler.call(incoming, context)
         });
-        self.add(Method::GET, template, erased)?;
+        self.add(Method::GET, template, wiring, erased)?;
         Ok(self)
     }
 }

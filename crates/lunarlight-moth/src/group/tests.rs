@@ -511,6 +511,10 @@ struct Team(&'static str);
 impl<C> Extract<C> for Team {
     type Refused = StatusCode;
 
+    fn wiring() -> Wiring {
+        Wiring::nothing()
+    }
+
     fn extract(incoming: &Incoming, _: &Arc<C>) -> Result<Self, StatusCode> {
         let found = incoming.extensions().get::<Self>().cloned();
         found.ok_or(StatusCode::NOT_FOUND)

@@ -1,12 +1,12 @@
 //! What the tests of every module share: an answer taken at once, the
 //! response an answer is or is not, a request as an extractor reads one,
-//! the kind of a problem document, and where the tests' application
-//! listens.
+//! what something put beside one, the kind of a problem document, and
+//! where the tests' application listens.
 
 use std::sync::Arc;
 
-use http::Request;
 use http::header::CONTENT_TYPE;
+use http::{Request, StatusCode};
 use lunarlight_http::{HostName, Listening, PathTemplate};
 use serde_json::Value;
 
@@ -14,7 +14,7 @@ use crate::answer::{Answer, Outcome};
 use crate::incoming::Incoming;
 use crate::log::{Logger, Logs};
 use crate::pipeline::Limits;
-use crate::{App, Hold, Response};
+use crate::{App, Hold, Response, StartError};
 
 /// The answer of `app` to `request`, which everything it asks answers at
 /// once: its handlers, its checks and its store.
@@ -24,6 +24,17 @@ pub(crate) fn answered<C: Send + Sync + 'static, K: Hold>(
 ) -> Response {
     lunarlight_testkit::answered(app.answer(request))
         .expect("an application whose parts answer at once answers when first polled")
+}
+
+/// What `app`, as it starts, refuses its routes for: each route and what
+/// its handler takes that nothing gives, and none where it starts.
+pub(crate) fn unwired<C: Send + Sync + 'static, K: Hold>(app: App<C, K>) -> Vec<String> {
+    let started = lunarlight_testkit::answered(app.start())
+        .expect("an application whose steps answer at once starts when first polled");
+    match started {
+        Err(StartError::Unwired { unwired }) => unwired.iter().map(ToString::to_string).collect(),
+        Err(StartError::Failed { .. }) | Ok(_) => Vec::new(),
+    }
 }
 
 /// The response `answer` is written as, where it is one: none where it
@@ -66,4 +77,14 @@ pub(crate) fn listening() -> Listening {
     Listening::here(443)
         .encrypted()
         .named(HostName::new("notes.example").unwrap())
+}
+
+/// The `T` that an admission or middleware of the tests put beside
+/// `incoming`, or the `500` an extractor of theirs refuses with where none
+/// did.
+pub(crate) fn beside<T: Clone + Send + Sync + 'static>(
+    incoming: &Incoming,
+) -> Result<T, StatusCode> {
+    let found = incoming.extensions().get::<T>().cloned();
+    found.ok_or(StatusCode::INTERNAL_SERVER_ERROR)
 }

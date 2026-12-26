@@ -30,6 +30,7 @@ use crate::extract::Extract;
 use crate::held::{self, Connection, Holds};
 use crate::incoming::Incoming;
 use crate::refusal::Refusal;
+use crate::wiring::{Need, Wiring};
 
 /// The most bytes of one message a socket reads unless its handler says
 /// otherwise: a longer one closes it with `1009`, before it is held whole.
@@ -70,9 +71,8 @@ const KEY: usize = 16;
 /// takes: the client's handshake, read, and the means to answer it by
 /// upgrading the request to a WebSocket.
 ///
-/// A handler of any other route that asks for one is refused
-/// [`Refusal::Unheld`], the application's fault, so that no application a
-/// host cannot hold a socket for answers with one.
+/// An application one of whose other routes takes one does not start, so
+/// that none a host cannot hold a socket for answers with one.
 pub struct Upgrade {
     accept: String,
     offered: Vec<String>,
@@ -99,9 +99,13 @@ impl fmt::Debug for Upgrade {
 impl<C> Extract<C> for Upgrade {
     type Refused = Refusal;
 
+    fn wiring() -> Wiring {
+        Wiring::of(Self::need())
+    }
+
     fn extract(incoming: &Incoming, _: &Arc<C>) -> Result<Self, Refusal> {
         if incoming.extensions().get::<Holds>() != Some(&Holds::Socket) {
-            return Err(Refusal::Unheld);
+            return Err(Refusal::Unwired { need: Self::need() });
         }
         let headers = incoming.headers();
         let mut versions = headers.get_all(SEC_WEBSOCKET_VERSION).iter();
@@ -143,6 +147,11 @@ impl<C> Extract<C> for Upgrade {
 }
 
 impl Upgrade {
+    /// What gives a request a WebSocket to answer with.
+    fn need() -> Need {
+        Need::given::<Self>("a WebSocket", "`App::socket`")
+    }
+
     /// The sub-protocols the client offered, in the order it prefers them.
     pub fn offered(&self) -> impl Iterator<Item = &str> {
         self.offered.iter().map(String::as_str)

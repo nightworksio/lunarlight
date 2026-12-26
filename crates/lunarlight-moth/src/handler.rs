@@ -11,6 +11,7 @@ use lunarlight_port::Boxed;
 use crate::answer::{Answer, Answered};
 use crate::extract::Extract;
 use crate::incoming::Incoming;
+use crate::wiring::Wiring;
 
 /// What answers a route of an application whose context is `C`.
 ///
@@ -26,6 +27,11 @@ use crate::incoming::Incoming;
 /// on a host that spreads its requests over threads as well as on one that
 /// does not.
 pub trait Handler<C, Args>: Send + Sync + 'static {
+    /// What its arguments are wired to, each as its
+    /// [`Extract::wiring`] says, which the application asks once, as it
+    /// adds the route.
+    fn wiring() -> Wiring;
+
     /// The answer to `incoming`, which the route answers, with the
     /// application's `context`.
     fn call(&self, incoming: Incoming, context: &Arc<C>) -> Answering;
@@ -69,6 +75,10 @@ where
     Fut: Future<Output = R> + Send + 'static,
     R: Answer,
 {
+    fn wiring() -> Wiring {
+        Wiring::nothing()
+    }
+
     fn call(&self, _: Incoming, _: &Arc<C>) -> Answering {
         let running = self();
         Answering::new(async move { running.await.answer() })
@@ -87,6 +97,10 @@ macro_rules! handler {
             R: Answer,
             $($kind: Extract<C>,)+
         {
+            fn wiring() -> Wiring {
+                Wiring::nothing()$(.and(<$kind as Extract<C>>::wiring()))+
+            }
+
             fn call(&self, incoming: Incoming, context: &Arc<C>) -> Answering {
                 $(
                     let $value = match <$kind as Extract<C>>::extract(&incoming, context) {

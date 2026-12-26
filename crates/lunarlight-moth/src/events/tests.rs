@@ -8,7 +8,7 @@ use lunarlight_port::poll_once;
 use lunarlight_testkit::{Counted, FakeTimer, poll_with};
 
 use super::*;
-use crate::testing::{answered, kind};
+use crate::testing::{answered, kind, unwired};
 use crate::{App, Held};
 
 /// A `GET` of `/events` with `headers`.
@@ -339,8 +339,12 @@ fn a_stream_asked_for_on_a_route_that_holds_none_is_the_application_s_fault() {
         .unwrap();
     let mut refused = answered(&app, asked(&[]));
     assert_eq!(refused.status(), StatusCode::INTERNAL_SERVER_ERROR);
-    assert_eq!(kind(&refused), "unheld");
+    assert_eq!(kind(&refused), "unwired");
     assert!(Connection::taken(&mut refused).is_none());
+    assert_eq!(
+        unwired(app),
+        ["GET /events takes a stream of events, which `App::events` gives"]
+    );
 }
 
 #[test]

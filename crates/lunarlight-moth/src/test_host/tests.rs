@@ -56,7 +56,7 @@ fn the_start_steps_run_before_the_first_request_and_a_failed_one_stops_it() {
     assert_eq!(host.app().routes().count(), 0);
     let failing = App::new(()).starting("refused", async { Err::<(), _>(io::Error::other("no")) });
     let refused = answered(TestHost::start(failing)).unwrap().unwrap_err();
-    assert_eq!(refused.step(), "refused");
+    assert_eq!(refused.step(), Some("refused"));
 }
 
 /// Work after an answer that notes it was done, and when.

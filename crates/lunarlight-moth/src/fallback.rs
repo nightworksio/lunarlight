@@ -2,10 +2,11 @@
 //! an application's own for an address that leads nowhere, or what stands
 //! before another service and hands on what it does not answer itself.
 
-use crate::app::App;
+use crate::app::{App, Erased};
 use crate::handler::Handler;
 use crate::held::Hold;
 use crate::router::RouteError;
+use crate::wiring::{Unwired, Wiring, keeping};
 
 impl<C: Send + Sync + 'static, K: Hold> App<C, K> {
     /// The application, with each request to a path no route's template
@@ -63,9 +64,11 @@ impl<C: Send + Sync + 'static, K: Hold> App<C, K> {
         if self.has_fallback() {
             return Err(RouteError::FallbackRepeated);
         }
-        self.fallback = Some(Box::new(move |incoming, context| {
-            handler.call(incoming, context)
-        }));
+        let Wiring { needs, kept } = H::wiring();
+        let erased: Erased<C> = Box::new(move |incoming, context| handler.call(incoming, context));
+        self.fallback = Some(keeping(kept, erased));
+        self.unwired
+            .extend(Unwired::of("the fallback", None, needs));
         Ok(self)
     }
 

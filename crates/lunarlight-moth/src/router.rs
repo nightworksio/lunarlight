@@ -256,7 +256,7 @@ impl<H> Router<H> {
     }
 
     /// Adds the route of `method` and the template `written`, answered by
-    /// `handler`.
+    /// `handler`, and answers the template it was read as.
     ///
     /// # Errors
     ///
@@ -268,8 +268,9 @@ impl<H> Router<H> {
         method: Method,
         written: &str,
         handler: H,
-    ) -> Result<(), RouteError> {
+    ) -> Result<Arc<PathTemplate>, RouteError> {
         let template = PathTemplate::new(written).map_err(|fault| unparsed(written, fault))?;
+        let template = Arc::new(template);
         let segments = segments(written)?;
         if let Some(at) = self.reached(&segments)
             && self
@@ -288,7 +289,7 @@ impl<H> Router<H> {
         }
         let route = Route {
             method,
-            template: Arc::new(template),
+            template: Arc::clone(&template),
             handler,
         };
         let added = self.nodes.get_mut(at).map(|node| {
@@ -297,7 +298,7 @@ impl<H> Router<H> {
         });
         self.added.extend(added.map(|place| (at, place)));
         self.deepest = self.deepest.max(template_depth(written));
-        Ok(())
+        Ok(template)
     }
 
     /// Every route, in the order it was added.

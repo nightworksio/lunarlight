@@ -1,0 +1,326 @@
+use std::sync::atomic::{AtomicUsize, Ordering};
+
+use http::request::Parts;
+use http::{Request, StatusCode};
+
+use super::*;
+use crate::answer::Answered;
+use crate::extract::Extract;
+use crate::refusal::Refusal;
+use crate::testing::{answered, beside, kind, unwired};
+use crate::{Group, Param, Parameter};
+
+/// Who sent a request, as [`Admits`] finds it.
+#[derive(Clone)]
+struct Sender;
+
+/// The tests' admission.
+struct Admits;
+
+impl Admission for Admits {
+    fn admit(&self, request: &mut Parts) -> impl Future<Output = ()> + Send {
+        request.extensions.insert(Sender);
+        std::future::ready(())
+    }
+}
+
+/// An admission that finds nothing.
+struct Idle;
+
+impl Admission for Idle {
+    fn admit(&self, _: &mut Parts) -> impl Future<Output = ()> + Send {
+        std::future::ready(())
+    }
+}
+
+impl<C> Extract<C> for Sender {
+    type Refused = StatusCode;
+
+    fn wiring() -> Wiring {
+        Wiring::of(Need::admission::<Admits>("a sender", "`Admits`"))
+    }
+
+    fn extract(incoming: &Incoming, _: &Arc<C>) -> Result<Self, StatusCode> {
+        beside(incoming)
+    }
+}
+
+/// The team a request is for, as [`Teams`] puts it beside one.
+#[derive(Clone)]
+struct Team;
+
+/// The tests' middleware.
+struct Teams;
+
+impl Before for Teams {
+    fn before(&self, request: &mut Parts) -> impl Future<Output = Result<(), Answered>> + Send {
+        request.extensions.insert(Team);
+        std::future::ready(Ok(()))
+    }
+}
+
+/// Middleware that puts nothing beside a request.
+struct Passing;
+
+impl Before for Passing {
+    fn before(&self, _: &mut Parts) -> impl Future<Output = Result<(), Answered>> + Send {
+        std::future::ready(Ok(()))
+    }
+}
+
+impl<C> Extract<C> for Team {
+    type Refused = StatusCode;
+
+    fn wiring() -> Wiring {
+        Wiring::of(Need::middleware::<Teams>("a team", "`Teams`"))
+    }
+
+    fn extract(incoming: &Incoming, _: &Arc<C>) -> Result<Self, StatusCode> {
+        beside(incoming)
+    }
+}
+
+/// The parameter `id`, as text.
+struct Id;
+
+impl Parameter for Id {
+    const NAME: &str = "id";
+    type Value = String;
+}
+
+async fn sender(_: Sender) {}
+
+async fn team(_: Team) {}
+
+async fn one(Param(id): Param<Id>) -> String {
+    id
+}
+
+async fn each(_: Sender, _: Team, _: Param<Id>) {}
+
+/// A `GET` of `path` with no body.
+fn get(path: &str) -> Request<Vec<u8>> {
+    Request::get(path).body(Vec::new()).unwrap()
+}
+
+#[test]
+fn a_need_says_what_is_taken_and_what_gives_it() {
+    let session = Need::admission::<Admits>("a sender", "`Admits`");
+    assert_eq!(session.to_string(), "a sender, which `Admits` gives");
+    assert_eq!(
+        format!("{session:?}"),
+        r#"Need("a sender, which `Admits` gives")"#
+    );
+    let fault = Need::fault("a body of no schema");
+    assert_eq!(fault.to_string(), "a body of no schema");
+    assert_ne!(fault, session);
+    assert_eq!(
+        Need::parameter("id").to_string(),
+        "the path's `id`, which its template does not name"
+    );
+}
+
+#[test]
+fn a_wiring_is_the_needs_of_each_it_is_made_of_and_how_much_it_keeps() {
+    let wiring = Wiring::of(Need::parameter("id"))
+        .keeping(1_u8)
+        .and(Wiring::of(Need::fault("a fault")).keeping(2_u16));
+    assert_eq!(
+        format!("{wiring:?}"),
+        r#"Wiring { needs: [Need("the path's `id`, which its template does not name"), Need("a fault")], kept: 2 }"#
+    );
+    assert_eq!(
+        format!("{:?}", Wiring::nothing()),
+        "Wiring { needs: [], kept: 0 }"
+    );
+}
+
+#[test]
+fn a_route_that_takes_what_an_admission_finds_needs_that_admission() {
+    let route = "GET /me takes a sender, which `Admits` gives";
+    let bare = App::new(()).get("/me", sender).unwrap();
+    assert_eq!(unwired(bare), [route]);
+    let other = App::new(()).admitting(Idle).get("/me", sender).unwrap();
+    assert_eq!(unwired(other), [route], "another admission gives none");
+    let before = App::new(()).admitting(Admits).get("/me", sender).unwrap();
+    assert_eq!(unwired(before), Vec::<String>::new());
+    let after = App::new(()).get("/me", sender).unwrap().admitting(Admits);
+    assert_eq!(unwired(after), Vec::<String>::new());
+}
+
+#[test]
+fn a_route_that_takes_what_middleware_puts_beside_it_needs_that_middleware() {
+    let route = "GET /team takes a team, which `Teams` gives";
+    let other = App::new(()).before(Passing).get("/team", team).unwrap();
+    assert_eq!(unwired(other), [route]);
+    let whole = App::new(()).get("/team", team).unwrap().before(Teams);
+    assert_eq!(unwired(whole), Vec::<String>::new());
+    let grouped = App::new(())
+        .group(Group::new("/in").before(Teams), |inside| {
+            inside
+                .get("/team", team)?
+                .group("/deep", |deep| deep.get("/team", team))
+        })
+        .unwrap()
+        .get("/team", team)
+        .unwrap();
+    assert_eq!(
+        unwired(grouped),
+        [route],
+        "a group gives what its middleware puts to its own routes alone"
+    );
+}
+
+#[test]
+fn a_route_s_parameters_are_those_its_whole_template_names() {
+    let app = App::new(())
+        .get("/notes/{id}", one)
+        .unwrap()
+        .group("/teams/{id}", |teams| teams.get("/home", one))
+        .unwrap()
+        .get("/notes/{note}/text", one)
+        .unwrap();
+    assert_eq!(
+        unwired(app),
+        ["GET /notes/{note}/text takes the path's `id`, which its template does not name"]
+    );
+}
+
+#[test]
+fn what_every_request_carries_is_taken_of_no_admission() {
+    let app = App::new(())
+        .get("/method", |_: http::Method| async {})
+        .unwrap()
+        .get("/version", |_: http::Version| async {})
+        .unwrap()
+        .get("/headers", |_: lunarlight_http::Headers| async {})
+        .unwrap()
+        .post("/form", |_: crate::Form<()>| async {})
+        .unwrap()
+        .post("/files", |_: crate::Multipart| async {})
+        .unwrap();
+    assert_eq!(unwired(app), Vec::<String>::new());
+}
+
+#[test]
+fn every_need_nothing_meets_is_named_in_order_and_no_step_runs() {
+    let ran = Arc::new(AtomicUsize::new(0));
+    let counted = Arc::clone(&ran);
+    let app = App::new(())
+        .starting("count", async move {
+            counted.fetch_add(1, Ordering::SeqCst);
+            Ok::<_, std::io::Error>(())
+        })
+        .post("/each", each)
+        .unwrap()
+        .fallback(one)
+        .unwrap()
+        .get("/me", sender)
+        .unwrap();
+    assert_eq!(
+        unwired(app),
+        [
+            "POST /each takes a sender, which `Admits` gives",
+            "POST /each takes a team, which `Teams` gives",
+            "POST /each takes the path's `id`, which its template does not name",
+            "the fallback takes the path's `id`, which its template does not name",
+            "GET /me takes a sender, which `Admits` gives",
+        ]
+    );
+    assert_eq!(ran.load(Ordering::SeqCst), 0);
+}
+
+#[test]
+fn a_route_not_wired_says_its_route_and_its_need() {
+    let need = Need::parameter("id");
+    let found: Vec<Unwired> = Unwired::of("GET /", None, vec![need.clone()]).collect();
+    assert_eq!(found.len(), 1);
+    assert_eq!(found[0].route(), "GET /");
+    assert_eq!(found[0].need(), &need);
+}
+
+/// How many times [`Made`] was made.
+static MADE: AtomicUsize = AtomicUsize::new(0);
+
+/// What an extractor makes once, as its route is added: its number.
+#[derive(Clone)]
+struct Made(usize);
+
+impl<C> Extract<C> for Made {
+    type Refused = Refusal;
+
+    fn wiring() -> Wiring {
+        Wiring::nothing().keeping(Self(MADE.fetch_add(1, Ordering::SeqCst)))
+    }
+
+    fn extract(incoming: &Incoming, _: &Arc<C>) -> Result<Self, Refusal> {
+        let kept = incoming.extensions().get::<Self>().cloned();
+        kept.ok_or_else(|| Refusal::Unwired {
+            need: Need::fault("what was made"),
+        })
+    }
+}
+
+/// What was made, taken by an extractor that does not say it is wired to
+/// it.
+struct Undeclared(Made);
+
+impl<C> Extract<C> for Undeclared {
+    type Refused = Refusal;
+
+    fn wiring() -> Wiring {
+        Wiring::nothing()
+    }
+
+    fn extract(incoming: &Incoming, context: &Arc<C>) -> Result<Self, Refusal> {
+        Made::extract(incoming, context).map(Self)
+    }
+}
+
+#[test]
+fn what_an_extractor_makes_is_made_once_for_its_route_and_put_beside_each_request() {
+    let made = |Made(number): Made| async move { number.to_string() };
+    let app = App::new(())
+        .get("/one", made)
+        .unwrap()
+        .get("/none", |Undeclared(Made(number)): Undeclared| async move {
+            number.to_string()
+        })
+        .unwrap()
+        .fallback(made)
+        .unwrap();
+    for _ in 0..2 {
+        assert_eq!(answered(&app, get("/one")).body(), b"0");
+        assert_eq!(answered(&app, get("/elsewhere")).body(), b"1");
+    }
+    assert_eq!(MADE.load(Ordering::SeqCst), 2);
+    let undeclared = answered(&app, get("/none"));
+    assert_eq!(undeclared.status(), StatusCode::INTERNAL_SERVER_ERROR);
+    assert_eq!(kind(&undeclared), "unwired");
+    assert_eq!(unwired(app), Vec::<String>::new());
+}
+
+/// An extractor of something that cannot be made.
+struct Broken;
+
+impl<C> Extract<C> for Broken {
+    type Refused = StatusCode;
+
+    fn wiring() -> Wiring {
+        Wiring::of(Need::fault("a body of no schema"))
+    }
+
+    fn extract(_: &Incoming, _: &Arc<C>) -> Result<Self, StatusCode> {
+        Err(StatusCode::INTERNAL_SERVER_ERROR)
+    }
+}
+
+#[test]
+fn a_route_that_takes_what_cannot_be_made_never_starts() {
+    let app = App::new(())
+        .admitting(Admits)
+        .before(Teams)
+        .get("/broken/{id}", |_: Broken| async {})
+        .unwrap();
+    assert_eq!(unwired(app), ["GET /broken/{id} takes a body of no schema"]);
+}

@@ -2,6 +2,8 @@
 //! answers it: middleware of the application's, which may answer in the
 //! handler's place.
 
+use std::any::TypeId;
+
 use http::request::Parts;
 
 use crate::answer::Answered;
@@ -103,12 +105,22 @@ where
     }
 }
 
+/// The type of each of `held`, which an application was handed.
+pub(crate) fn kinds<T>(held: &[(TypeId, T)]) -> impl Iterator<Item = TypeId> {
+    held.iter().map(|(kind, _)| *kind)
+}
+
 /// What an application does before a handler runs, in the order it was
-/// handed each.
+/// handed each, each by its type.
 #[derive(Default)]
-pub(crate) struct Middleware(Vec<Box<dyn DynBefore + Send>>);
+pub(crate) struct Middleware(Vec<(TypeId, Box<dyn DynBefore + Send>)>);
 
 impl Middleware {
+    /// The type of each.
+    pub(crate) fn kinds(&self) -> impl Iterator<Item = TypeId> {
+        kinds(&self.0)
+    }
+
     /// Asks each of `request` in turn.
     ///
     /// # Errors
@@ -116,7 +128,7 @@ impl Middleware {
     /// The answer of the first that answers `request`; those after it are
     /// not asked.
     pub(crate) async fn before(&self, request: &mut Parts) -> Result<(), Answered> {
-        for before in &self.0 {
+        for (_, before) in &self.0 {
             before.before_boxed(request).await?;
         }
         Ok(())
@@ -177,8 +189,10 @@ impl<C: Send + Sync + 'static, K: Hold> App<C, K> {
     /// # Ok::<(), Box<dyn std::error::Error>>(())
     /// ```
     #[must_use]
-    pub fn before(mut self, before: impl Before + Send + 'static) -> Self {
-        self.middleware.0.push(Box::new(before));
+    pub fn before<B: Before + Send + 'static>(mut self, before: B) -> Self {
+        self.middleware
+            .0
+            .push((TypeId::of::<B>(), Box::new(before)));
         self
     }
 }

@@ -14,6 +14,7 @@ use std::any::TypeId;
 use http::request::Parts;
 
 use crate::app::App;
+use crate::before::kinds;
 use crate::held::Hold;
 
 lunarlight_port::port! {
@@ -59,6 +60,11 @@ impl Admissions {
             Some((_, held)) => *held = admission,
             None => self.0.push((kind, admission)),
         }
+    }
+
+    /// The type of each.
+    pub(crate) fn kinds(&self) -> impl Iterator<Item = TypeId> {
+        kinds(&self.0)
     }
 
     /// `request`, with what each admission found of it put beside it, each

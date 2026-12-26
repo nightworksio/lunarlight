@@ -15,6 +15,7 @@ use crate::answer::{Answer, Answered, written};
 use crate::extract::Extract;
 use crate::incoming::Incoming;
 use crate::refusal::Refusal;
+use crate::wiring::Wiring;
 
 /// A JSON document of a `T`: as an argument of a handler, the request's
 /// body read as one, and as what it answers, its value written as one.
@@ -92,6 +93,10 @@ impl<T> fmt::Debug for Json<T> {
 
 impl<C, T: DeserializeOwned> Extract<C> for Json<T> {
     type Refused = Refusal;
+
+    fn wiring() -> Wiring {
+        Wiring::nothing()
+    }
 
     fn extract(incoming: &Incoming, _: &Arc<C>) -> Result<Self, Refusal> {
         if !said_json(incoming) {

@@ -20,6 +20,7 @@ use crate::extract::Extract;
 use crate::feature::FeatureRefusal;
 use crate::incoming::Incoming;
 use crate::refusal::Refusal;
+use crate::wiring::Wiring;
 
 /// What it means that a form was refused: nothing it asked for was done.
 const UNDONE: &str = "The request was not acted on.";
@@ -89,6 +90,10 @@ impl<T> fmt::Debug for Form<T> {
 
 impl<C, T: DeserializeOwned> Extract<C> for Form<T> {
     type Refused = Refusal;
+
+    fn wiring() -> Wiring {
+        Wiring::nothing()
+    }
 
     fn extract(incoming: &Incoming, _: &Arc<C>) -> Result<Self, Refusal> {
         let said = content_type(incoming).and_then(MediaType::parse);
@@ -249,6 +254,10 @@ pub struct Multipart(pub lunarlight_http::Multipart);
 
 impl<C> Extract<C> for Multipart {
     type Refused = Refusal;
+
+    fn wiring() -> Wiring {
+        Wiring::nothing()
+    }
 
     fn extract(incoming: &Incoming, _: &Arc<C>) -> Result<Self, Refusal> {
         let said = content_type(incoming);
