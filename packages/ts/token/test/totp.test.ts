@@ -7,7 +7,14 @@ import { SharedKey } from '@nightworksio/lunarlight-crypto';
 import { SecretBytes } from '@nightworksio/lunarlight-secret';
 import { expect, test, vi } from 'vitest';
 
-import { TOTP_DIGITS, TOTP_MOST_STEP, TOTP_SECRET_BYTES, TokenError, Totp } from '../src/index.ts';
+import {
+    MOST_SUBJECT_BYTES,
+    TOTP_DIGITS,
+    TOTP_MOST_STEP,
+    TOTP_SECRET_BYTES,
+    TokenError,
+    Totp,
+} from '../src/index.ts';
 
 /** RFC 6238's secret for SHA-1, the ASCII of "12345678901234567890", in base32. */
 const RFC = 'GEZDGNBVGY3TQOJQGEZDGNBVGY3TQOJQ';
@@ -117,8 +124,29 @@ test('a drawn secret is twenty bytes, and digits are six to eight', () => {
     expect(Totp.stepOf(new Date(-500))).toBe(0);
 });
 
+test('an app reads the secret from an address that names whose it is', () => {
+    const six = Totp.fromBase32(RFC);
+    expect(six.uri('Notes', 'ada@example.test').expose()).toBe(
+        `otpauth://totp/Notes:ada%40example.test?secret=${RFC}&issuer=Notes&algorithm=SHA1&digits=6&period=30`,
+    );
+    expect(six.digits(8).uri('Big Co', 'é+&').expose()).toBe(
+        `otpauth://totp/Big%20Co:%C3%A9%2B%26?secret=${RFC}&issuer=Big%20Co&algorithm=SHA1&digits=8&period=30`,
+    );
+});
+
+test('an address names an issuer and an account within their bounds', () => {
+    const totp = Totp.fromBase32(RFC);
+    const most = 'é'.repeat(MOST_SUBJECT_BYTES / 2);
+    expect(totp.uri(most, most).expose()).toContain('otpauth://totp/%C3%A9');
+    for (const bad of ['', 'a:b', `${most}a`]) {
+        expect(() => totp.uri(bad, 'ada')).toThrow(new TokenError('bad_label'));
+        expect(() => totp.uri('Notes', bad)).toThrow(new TokenError('bad_label'));
+    }
+});
+
 test('nothing prints the secret', async () => {
     const totp = Totp.fromBase32(RFC).digits(8);
+    expect(String(totp.uri('Notes', 'ada'))).not.toContain('GEZD');
     expect(JSON.stringify(totp)).toBe('{"digits":8}');
     expect(inspect(totp)).toBe('Totp { digits: 8 }');
     expect(String(totp.base32())).not.toContain('GEZD');

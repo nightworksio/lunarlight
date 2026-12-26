@@ -300,6 +300,11 @@ test('each kind explains what happened, what it means and what to do, as the cra
             unmade,
             'Give a step as a whole number from 0 to 2^53 - 1: the step a check answered, kept as it was answered.',
         ],
+        bad_label: [
+            'An authenticator app cannot list a code under the name it was given.',
+            unmade,
+            'Name the application and the account by 1 to 128 bytes each, with no `:` in either.',
+        ],
         crypto: [
             'The key could not sign or check a token here.',
             unmade,

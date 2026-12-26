@@ -28,6 +28,8 @@ export async function answer(input: Fields): Promise<unknown> {
             return totpCode(rest);
         case 'totp/check':
             return totpCheck(rest);
+        case 'totp/uri':
+            return totpUri(rest);
         case 'totp/base32':
             return totpBase32(rest);
         default:
@@ -211,6 +213,24 @@ async function totpCheck(input: Fields): Promise<unknown> {
         after as number | undefined,
     );
     return held ?? null;
+}
+
+async function totpUri(input: Fields): Promise<unknown> {
+    const { secret, digits, issuer, account } = fields(input, [
+        'secret',
+        'digits',
+        'issuer',
+        'account',
+    ]);
+    const totp = totpOf(secret, digits);
+    const uri = totp.uri(text(issuer), text(account)).expose();
+    // The code of a step reaches the module, where one is handed: the secret in the address is the
+    // one its codes are worked out from.
+    const again = Totp.fromBase32(new URL(uri).searchParams.get('secret') ?? '');
+    if ((await again.digits(totp.length()).code(1)).expose() !== (await totp.code(1)).expose()) {
+        throw new TypeError('the secret in an address works out another code');
+    }
+    return uri;
 }
 
 async function totpBase32(input: Fields): Promise<unknown> {

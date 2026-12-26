@@ -100,7 +100,8 @@ TOTP (RFC 6238) is the second factor an authenticator app shows:
 import { Totp } from '@nightworksio/lunarlight-token';
 
 const totp = Totp.draw(); // 20 random bytes
-show(totp.base32().expose()); // once, as text and in an otpauth:// QR code; keep it sealed
+draw(totp.uri('Notes', 'ada@example.org').expose()); // once, as a QR code an app reads
+show(totp.base32().expose()); // and as text, for an app that reads none; keep it sealed
 
 const step = await Totp.fromBase32(kept).check(systemClock, typed, lastStep);
 if (step !== undefined) saveLastStep(step); // a code at or before it holds nothing again

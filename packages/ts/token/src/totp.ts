@@ -5,9 +5,11 @@ import { type Bytes, lower, type Random, utf8 } from '@nightworksio/lunarlight-b
 import type { Clock } from '@nightworksio/lunarlight-clock';
 import { SharedKey } from '@nightworksio/lunarlight-crypto';
 import { hmac } from '@nightworksio/lunarlight-crypto-rustcrypto';
+import { percentEncode } from '@nightworksio/lunarlight-encoding';
 import { Secret, SecretBytes, inspectedAs, same } from '@nightworksio/lunarlight-secret';
 
 import {
+    MOST_SUBJECT_BYTES,
     TOTP_DIGITS,
     TOTP_FEWEST_SECRET_BYTES,
     TOTP_MOST_DIGITS,
@@ -34,7 +36,8 @@ const EITHER_CASE = `${ALPHABET}${lower(ALPHABET)}`;
 /**
  * A secret shared with an authenticator app, and the digits of its codes.
  *
- * The secret never prints, and leaves only through `base32`, where the application shows it once.
+ * The secret never prints, and leaves only through `base32` and `uri`, where the application shows
+ * it once.
  * A code carries no count and no record of its use: `check` answers the step a code holds at, and
  * the caller keeps the last step it took for the person and hands it back as `after`, so a code is
  * taken once, and counts the wrong tries.
@@ -108,8 +111,8 @@ export class Totp {
     }
 
     /**
-     * The secret in base32, upper case and without padding: what the application shows once, and
-     * writes into the `otpauth://` address of a QR code. A `Secret`: it prints as its redaction.
+     * The secret in base32, upper case and without padding: what the application shows once, for a
+     * person to type where their app reads no `uri`. A `Secret`: it prints as its redaction.
      */
     base32(): Secret {
         const bytes = this.#secret.exposeBytes();
@@ -118,6 +121,26 @@ export class Totp {
         } finally {
             bytes.fill(0);
         }
+    }
+
+    /**
+     * The address an authenticator app reads the secret from, most often as a QR code of it:
+     * `otpauth://totp/`, the `issuer` and the `account` with a `:` between them, and the secret, the
+     * issuer again, the algorithm, the digits and the seconds of a step as its query.
+     *
+     * The issuer is the application's name and the account what its holder knows it by, such as an
+     * address. No standard defines the address: it is the form the first apps read, which every
+     * other reads. It holds the secret, so it is a `Secret`, shown once and never sent to another
+     * service to be drawn. Refused as `bad_label` where either name is empty, is longer than
+     * `MOST_SUBJECT_BYTES`, or holds a `:`.
+     */
+    uri(issuer: string, account: string): Secret {
+        const by = labelled(issuer);
+        const label = `${by}:${labelled(account)}`;
+        const secret = this.base32().expose();
+        return new Secret(
+            `otpauth://totp/${label}?secret=${secret}&issuer=${by}&algorithm=SHA1&digits=${this.#digits}&period=${TOTP_STEP}`,
+        );
     }
 
     /**
@@ -192,6 +215,14 @@ export class Totp {
 }
 
 inspectedAs(Totp, 'Totp', (totp) => totp.toJSON());
+
+/** `name`, an issuer or an account, as an `otpauth://` address holds it. */
+function labelled(name: string): string {
+    if (name === '' || utf8(name).length > MOST_SUBJECT_BYTES || name.includes(':')) {
+        throw new TokenError('bad_label');
+    }
+    return percentEncode(name);
+}
 
 /** Refuses `step` as `bad_step` where it is no whole number from 0 to `TOTP_MOST_STEP`. */
 function stepped(step: unknown): asserts step is number {

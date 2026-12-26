@@ -47,6 +47,7 @@ export type Kind =
     | 'bad_kept'
     | 'bad_secret'
     | 'bad_step'
+    | 'bad_label'
     | 'crypto'
     | 'unrandom';
 
@@ -77,6 +78,7 @@ const SAYS: Readonly<Record<Kind, string>> = {
     bad_kept: 'a kept code is not `hmac-sha256:` and 64 lowercase hex digits',
     bad_secret: `a TOTP secret is not base32 of ${TOTP_FEWEST_SECRET_BYTES} to ${TOTP_MOST_SECRET_BYTES} bytes`,
     bad_step: `a TOTP step is not a whole number from 0 to ${TOTP_MOST_STEP}`,
+    bad_label: `an authenticator app's issuer or account is empty, longer than ${MOST_SUBJECT_BYTES} bytes, or holds a \`:\``,
     crypto: 'the key could not sign or check the token',
     unrandom: 'no random bytes could be drawn',
 };
@@ -180,6 +182,12 @@ function explained(kind: Kind): readonly [string, string, string] {
                 'A TOTP step is not one a code is worked out at.',
                 UNMADE,
                 'Give a step as a whole number from 0 to 2^53 - 1: the step a check answered, kept as it was answered.',
+            ];
+        case 'bad_label':
+            return [
+                'An authenticator app cannot list a code under the name it was given.',
+                UNMADE,
+                'Name the application and the account by 1 to 128 bytes each, with no `:` in either.',
             ];
         case 'crypto':
             return [

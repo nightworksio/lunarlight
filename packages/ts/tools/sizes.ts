@@ -453,8 +453,9 @@ const BUDGETS: Readonly<Record<string, number>> = {
     // for TOTP: its secret read and written in base32, a code's truncation and the window it is
     // checked over, the bound of a step taken, and what it hands the module. Raised for what a JWT is
     // held to: its issuer and its audience, a list among them, its times whole and within bounds, and
-    // what each of those refusals says; the JWS and the JSON are `crypto`'s.
-    token: 7_300,
+    // what each of those refusals says; the JWS and the JSON are `crypto`'s. Raised for the address an
+    // authenticator app reads a TOTP secret from, and what refuses a name in it.
+    token: 7_700,
     // A TOML reader's refusal read at its setting through the file's structure, near 2,000 of it,
     // a setting a program refuses found from its key path by the same reading, and the sentence
     // that says how to put each of their reasons right; and TOML edited in place, the rest of
