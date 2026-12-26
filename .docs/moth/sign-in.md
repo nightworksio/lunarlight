@@ -606,8 +606,10 @@ Register the passkey a sign-up makes its account with by `begin_sign_up` and
 ago or more as `not_fresh`, so whoever took a session adds no passkey.
 
 A ceremony is finished in a session of the account it was begun for. Read the
-`User` you hand `begin_adding` from that account and never from the request,
-and find whose a passkey is by the account you kept its record with.
+`User` you hand `begin_adding` from that account and never from the request.
+Its handle has to be the one of the passkeys the account has, which you hand
+over too. An account's first has none to be held to: keep the handle you make
+for it, and find whose a passkey is by the account you kept its record with.
 
 As a passkey signs in, find its record by the answer's `id`, call
 `Sessions::proving` for the account you kept it with, and hand both to

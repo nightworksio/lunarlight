@@ -234,8 +234,16 @@ A session somebody else took is not to make such a change. A second
 factor's and an access key made in a session ask for a sign-in of minutes
 ago by themselves, and a password's for the password. So does a passkey
 added by `Passkeys::finish_adding`; `Passkeys::finish_sign_up` asks for
-none, and is for the account a sign-up makes. A route that changes an address
-asks for one with `Session::signed_in_within`.
+none, and is for the account a sign-up makes.
+
+A route that changes an address asks for one with
+`Session::signed_in_within`, and ends the account's other sessions with
+`Sessions::end_others` once it is kept: a sign-in link sent to the address
+before ends with them.
+
+A session signed out of, or ended by a reset, while a request of it is under
+way makes no such change either: `Sessions::stands` is asked just before
+one is kept.
 
 ## What is kept, and where
 

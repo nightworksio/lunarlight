@@ -276,7 +276,9 @@ nothing prints one.
   and `finish_adding`, which take the session and refuse one signed in to
   ten minutes ago or more, unless the application says, as `not_fresh`. A
   ceremony that adds one keeps whose account it is, and is `no_flow` in
-  another's session and as a sign-up; a sign-up's adds none.
+  another's session and as a sign-up; a sign-up's adds none. A user of
+  another handle than the account's passkeys have is a `setting`; an account
+  with none has no handle to hold it to, and its passkey opens it alone.
 - **A second factor.** A person confirms a sign-in by a TOTP code of
   `token`'s, or by a recovery code. `Passwords::prove` and
   `MagicLinks::prove` say whose a first factor is and begin no session;
