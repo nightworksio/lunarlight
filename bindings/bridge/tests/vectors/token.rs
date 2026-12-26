@@ -6,6 +6,7 @@
 
 use jiff::Timestamp;
 use lunarlight_testkit::vectors::{self, Vector};
+use lunarlight_token::Totp;
 use serde_json::{Value, json};
 
 use crate::surface::Failure;
@@ -80,6 +81,21 @@ fn expected_base32(typed: &str) -> String {
         .to_uppercase()
 }
 
+/// The `otpauth://` address of a secret, which the bridge carries no writing
+/// of, as of a secret in base32: it is the crate's own here, and a package
+/// over the bridge writes it with its own code.
+fn address(input: &Value) -> Value {
+    let named = |name: &str| input[name].as_str().unwrap();
+    let digits = input.get("digits").and_then(Value::as_u64).unwrap_or(6);
+    let uri = Totp::from_base32(named("secret"))
+        .and_then(|totp| totp.digits(usize::try_from(digits).unwrap()))
+        .and_then(|totp| totp.uri(named("issuer"), named("account")));
+    match uri {
+        Ok(uri) => json!({ "ok": uri.expose() }),
+        Err(error) => json!({ "error": error.kind() }),
+    }
+}
+
 /// What the surface answers for a TOTP case: a code of a step, the step a
 /// presented code holds at, or a secret read in base32.
 fn totp(case: &str, input: &Value, lent: &mut Lent) -> Result<Value, Failure> {
@@ -117,6 +133,9 @@ fn totp(case: &str, input: &Value, lent: &mut Lent) -> Result<Value, Failure> {
 }
 
 fn answer(case: &str, input: &Value) -> Value {
+    if case.starts_with("totp/uri/") {
+        return address(input);
+    }
     let mut lent = Lent::default();
     let answered = match case.split('/').next().unwrap() {
         "mint" => {
