@@ -76,6 +76,7 @@ fn the_engines_are_the_crates_of_layer_two() {
             "lunarlight-shortcuts",
             "lunarlight-parts",
             "lunarlight-dom",
+            "lunarlight-leptos",
             "lunarlight-activitypub",
             "lunarlight-chat"
         ]
@@ -485,6 +486,7 @@ fn every_rank_above_the_lowest_is_the_one_spec_2_2_writes() {
             ("llm-workers", 1),
             ("llm-spin", 1),
             ("dom", 1),
+            ("leptos", 2),
             ("activitypub", 1),
             ("chat", 2),
         ]

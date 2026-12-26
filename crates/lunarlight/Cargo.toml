@@ -27,6 +27,7 @@ default = [
   "llm-workers",
   "llm-spin",
   "dom",
+  "leptos",
   "egress-reqwest",
   "egress-tokio",
   "egress-fetch",
@@ -236,6 +237,7 @@ ical = ["dep:lunarlight-ical"]
 ip = ["dep:lunarlight-ip"]
 json = ["dep:lunarlight-json"]
 jsonld = ["dep:lunarlight-jsonld"]
+leptos = ["dep:lunarlight-leptos"]
 lines = ["dep:lunarlight-lines"]
 llm = ["dep:lunarlight-llm"]
 llm-spin = ["dep:lunarlight-llm-spin"]
@@ -477,6 +479,7 @@ lunarlight-ical = { workspace = true, optional = true }
 lunarlight-ip = { workspace = true, optional = true }
 lunarlight-json = { workspace = true, optional = true }
 lunarlight-jsonld = { workspace = true, optional = true }
+lunarlight-leptos = { workspace = true, optional = true }
 lunarlight-lines = { workspace = true, optional = true }
 lunarlight-llm = { workspace = true, optional = true }
 lunarlight-llm-spin = { workspace = true, optional = true }

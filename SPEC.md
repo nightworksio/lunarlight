@@ -255,7 +255,7 @@ L2 engines   .0 slack · redact · webhook · statement · messageformat · fact
                 mcp · browser · prose · spa · client · shortcuts · parts
              .1 gateway · activitypub · aws-lambda · llm-workers · llm-spin
                 dom
-             .2 chat
+             .2 chat · leptos
 L3 edges     .0 egress · pace · store · files · open
              .1 cache · native · egress-fetch · egress-spin · egress-workers
                 egress-fastly · store-postgres-dialect · store-sqlite-dialect
@@ -348,7 +348,8 @@ What stands above another in its own layer, and why:
 - **L3, over an adapter, for its tests.** A rank counts a crate's tests:
   those of `queue` and `sql` are run over `store-sqlite`.
 - **L2, over a page.** `dom` reads a page's events for `shortcuts`,
-  and its places, heights and focus for `parts`.
+  and its places, heights and focus for `parts`. `leptos` holds both for
+  as long as a part of a page lives.
 - **Adapters.** An adapter uses the component it adapts, so it stands a
   rank above it. `egress-fastly` and `store-fastly-kv` are each in a
   workspace of its own. `crypto-native` uses `crypto-rustcrypto` for what
@@ -441,7 +442,7 @@ Each layer's components are described in a file of their own:
   `gateway`, `forge`, `config`, `llm`, `llm-workers`, `llm-spin`, `token`,
   `webpush`, `ical`, `webauthn`, `session`, `registry`, `crawl`, `jsonld`,
   `translate`, `mcp`, `browser`, `prose`, `spa`, `client`, `shortcuts`,
-  `parts`, `dom`, `activitypub` and `chat`.
+  `parts`, `dom`, `leptos`, `activitypub` and `chat`.
 - [L3 edges](.docs/spec/l3.md), [those that keep
   data](.docs/spec/l3-storage.md), [those that carry an application's
   work](.docs/spec/l3-work.md), and [sign-in](.docs/spec/l3-signin.md): `egress`, `native`, `trace-grpc`, `open`, `pace`, `store`, `cache`,

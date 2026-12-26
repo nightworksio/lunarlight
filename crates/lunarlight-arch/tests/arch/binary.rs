@@ -144,6 +144,7 @@ fn it_lists_the_engines_one_to_a_line() {
             "lunarlight-shortcuts",
             "lunarlight-parts",
             "lunarlight-dom",
+            "lunarlight-leptos",
             "lunarlight-activitypub",
             "lunarlight-chat",
         ]

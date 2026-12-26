@@ -47,8 +47,9 @@ pub enum Layer {
     /// `spa`, `client`, `shortcuts` and `parts`, which name no engine; a rank above them
     /// `gateway`, `activitypub`, `aws-lambda`, the adapter of `aws`,
     /// `llm-workers` and `llm-spin`, the adapters of `llm`, and `dom`, the
-    /// adapter of `shortcuts`; and above those `chat`. These are the
-    /// engines, and they answer the shared vectors.
+    /// adapter of `shortcuts`; and above those `chat`, and `leptos`, the
+    /// adapter of `dom`. These are the engines, and they answer the shared
+    /// vectors.
     Engines,
     /// L3: `egress`, `pace`, `store`, `files` and `open`, which opens a page
     /// in the person's browser and names none of them; a rank above them

@@ -26,7 +26,7 @@ lunarlight/
     lunarlight-webauthn/ -session/ -registry/ -native/ -open/ -egress-tokio/
     lunarlight-egress-workers/ -chat/ -url/ -trace/ -trace-grpc/ -tar/ -gzip/ -translate/ -merge/
     lunarlight-directive/ -prose/ -queue/ -sql/ -workflow/ -mailer/ -signin/ -signin-mailer/
-    lunarlight-settings/ -webhook-sender/ -spa/ -client/ -shortcuts/ -parts/ -dom/
+    lunarlight-settings/ -webhook-sender/ -spa/ -client/ -shortcuts/ -parts/ -dom/ -leptos/
     lunarlight-check/     `check`, the quality baseline a project's CI runs
     lunarlight-shots/     `shots`, a local browser shooting pages' marked elements
     lunarlight-bundle/    `bundle`, a crate for the browser made into served files

@@ -287,5 +287,16 @@ out. What a browser lets a page do differs:
 - What a screen reader makes of that tree, and whether the page is pleasant
   to use, a person tells: [the guide](../guides/try-a-page.md) says how.
 
+### In Leptos
+
+- `leptos` joins the page to an application of Leptos. The engines stay
+  values in signals the application has, so it joins only how long a thing
+  lives: `use_shortcuts` a listener, `use_scope` an open scope, `use_asking`
+  the wait for a pause, and `use_unsaved` the question of a closing tab. Two
+  parts that hold one scope need no word between them.
+- It is over `reactive_graph` 0.2.16, the signals and owners that Leptos 0.8
+  re-exports, and not over `leptos`, which brings second versions of crates
+  that `deny.toml` holds to one.
+
 The bounds and names are in `tables.json`, which the twins' tests read.
 Vectors under `vectors/parts/`.

@@ -65,6 +65,16 @@ files = [
     "crates/lunarlight-dom/src/timer.rs",
 ]
 
+# The page joined to Leptos, whose signals run anywhere.
+[[crate]]
+package = "lunarlight-leptos"
+tests = "node"
+files = [
+    "crates/lunarlight-leptos/src/keys.rs",
+    "crates/lunarlight-leptos/src/typed.rs",
+    "crates/lunarlight-leptos/src/unsaved.rs",
+]
+
 # Egress through `fetch`.
 [[crate]]
 package = "lunarlight-egress-fetch"

@@ -1,0 +1,31 @@
+[package]
+name = "lunarlight-leptos"
+description = "The engines of shortcuts and of a page's parts joined to an application of Leptos: listeners, scopes and waits that live as long as the part of the page that asked for them"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+repository.workspace = true
+authors.workspace = true
+publish.workspace = true
+
+# A page exists only beside a browser: anywhere else the crate is empty.
+[target.'cfg(all(target_family = "wasm", target_os = "unknown"))'.dependencies]
+lunarlight-dom.workspace = true
+lunarlight-parts.workspace = true
+lunarlight-shortcuts.workspace = true
+# The signals, effects and owners of Leptos, which it re-exports: what is
+# asked of the framework here, without the rest of it.
+reactive_graph.workspace = true
+# The claim that what a page holds stays on the one thread it has, which an
+# owner's cleanup asks for.
+send_wrapper.workspace = true
+wasm-bindgen.workspace = true
+web-sys = { workspace = true, features = ["EventTarget", "Window"] }
+
+[target.'cfg(all(target_family = "wasm", target_os = "unknown"))'.dev-dependencies]
+js-sys = { workspace = true, features = ["unsafe-eval"] }
+wasm-bindgen-test.workspace = true
+
+[lints]
+workspace = true

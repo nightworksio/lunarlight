@@ -11,6 +11,7 @@ version = 2
 yanked = "deny"
 ignore = [
   { id = "RUSTSEC-2026-0543", reason = "chrono is unmaintained and no release replaces it; Cloudflare's worker 0.9, beneath moth-workers alone, requires it, so it leaves with worker" },
+  { id = "RUSTSEC-2024-0436", reason = "paste is unmaintained and no release replaces it; it is a macro, which runs only while the code is built, and reactive_graph 0.2, beneath lunarlight-leptos alone, requires it, so it leaves with reactive_graph" },
 ]
 
 [bans]

@@ -88,6 +88,7 @@ lunarlight-idna = { path = "crates/lunarlight-idna" }
 lunarlight-ip = { path = "crates/lunarlight-ip" }
 lunarlight-json = { path = "crates/lunarlight-json" }
 lunarlight-jsonld = { path = "crates/lunarlight-jsonld" }
+lunarlight-leptos = { path = "crates/lunarlight-leptos" }
 lunarlight-lines = { path = "crates/lunarlight-lines" }
 lunarlight-llm = { path = "crates/lunarlight-llm" }
 lunarlight-llm-spin = { path = "crates/lunarlight-llm-spin" }
@@ -192,6 +193,9 @@ js-sys = { version = "0.3", default-features = false, features = ["std"] }
 # they were made on, which a port's `Send` futures ask for and a Worker keeps.
 send_wrapper = { version = "0.6", default-features = false, features = ["futures"] }
 wasm-bindgen = { version = "0.2", default-features = false, features = ["std"] }
+# Leptos' signals and owners, for `lunarlight-leptos`: the crate `leptos`
+# re-exports them from, without the rest of it.
+reactive_graph = { version = "0.2.16", default-features = false }
 # The interfaces of a browser's page, for `lunarlight-dom`: a crate names each
 # it uses as a feature. On the version beneath `worker`.
 web-sys = { version = "0.3", default-features = false, features = ["std"] }

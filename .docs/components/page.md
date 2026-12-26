@@ -10,6 +10,7 @@ DOM.
 | [`shortcuts`](#shortcuts) | an application's keyboard shortcuts as one list | yes | | yes |
 | [`parts`](#parts) | what the parts of a page do, without a look | yes | | yes |
 | [`dom`](#dom) | a browser's page, for both | yes | | |
+| [`leptos`](#leptos) | the page, for as long as a part of a Leptos application lives | yes | | |
 
 ## `shortcuts`
 
@@ -126,3 +127,11 @@ that holds them. It is for `wasm32-unknown-unknown` and names no framework.
 What only a browser and a screen reader show is tried by hand, on
 [a page made for it](../guides/try-a-page.md). See the
 [crate README](../../crates/lunarlight-dom/README.md).
+
+## `leptos`
+
+`use_shortcuts`, `use_scope`, `use_asking` and `use_unsaved` hold a listener,
+an open scope, a wait and a guard until the part of the page that asked is
+taken away. The engines are values in the application's own signals. It is
+written over Leptos' signals, `reactive_graph` 0.2, which Leptos 0.8 is built
+on. See the [crate README](../../crates/lunarlight-leptos/README.md).

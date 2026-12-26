@@ -248,11 +248,10 @@ hand, on [a page made for it](../guides/try-a-page.md).
 - [x] **P10.89 Leaving a text that is not saved.** (S) One guard over a link,
       back and the closing of the tab, which says what a browser lets each
       do.
-- [ ] **P10.90 The page joined to Leptos.** (S) The list of shortcuts, a scope
+- [x] **P10.90 The page joined to Leptos.** (S) The list of shortcuts, a scope
       and the parts as signals that end with the part of the page that made
       them, over `reactive_graph`, which is Leptos' own and holds its signals.
-      It waits for the owner's word on `paste`, which every Leptos is built
-      on and which RUSTSEC-2024-0436 says nobody maintains.
+      `leptos`.
 - [x] **P10.91 The page opened by a browser in CI.** (M) The runner's own
       Chrome opens `lunarlight-dom`'s example and is driven by the keyboard
       alone. Tab stops at each part once. The focus is seen, and goes where it

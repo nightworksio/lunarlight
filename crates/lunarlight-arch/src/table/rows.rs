@@ -398,6 +398,19 @@ pub(super) const ROWS: &[Component] = &[
             },
         ),
     ),
+    // The page joined to Leptos, over `dom`: how long a listener, a scope
+    // and a wait live. It names the framework's signals and not the
+    // framework.
+    at(
+        2,
+        Row::new(
+            "lunarlight-leptos",
+            Layer::Engines,
+            Role::Adapter {
+                of: "lunarlight-dom",
+            },
+        ),
+    ),
     // ActivityPub's documents, inbox checks and deliveries, over
     // `signature`'s `cavage`, a rank below it.
     at(1, core("lunarlight-activitypub", Layer::Engines)),

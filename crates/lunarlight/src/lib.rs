@@ -367,6 +367,9 @@ pub use lunarlight_llm_spin as llm_spin;
 #[cfg(feature = "dom")]
 pub use lunarlight_dom as dom;
 
+#[cfg(feature = "leptos")]
+pub use lunarlight_leptos as leptos;
+
 #[cfg(all(feature = "egress-reqwest", not(target_family = "wasm")))]
 pub use lunarlight_egress_reqwest as egress_reqwest;
 

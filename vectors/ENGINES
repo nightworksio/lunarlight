@@ -38,5 +38,6 @@ lunarlight-client
 lunarlight-shortcuts
 lunarlight-parts
 lunarlight-dom
+lunarlight-leptos
 lunarlight-activitypub
 lunarlight-chat

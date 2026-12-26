@@ -22,7 +22,7 @@ in it.
 | [Bank statements and identifiers](money.md) | `statement` · `ident` |
 | [Reading the web](web.md) | `feed` · `crawl` · `jsonld` · `hls` · `activitypub` · `browser` · `open` |
 | [Apps in the browser](apps.md) | `spa` · `client` |
-| [A page in a browser](page.md) | `shortcuts` · `parts` · `dom` |
+| [A page in a browser](page.md) | `shortcuts` · `parts` · `dom` · `leptos` |
 | [Talking to services](services.md) | `oauth` · `aws` · `aws-lambda` · `llm` · `mail` · `chat` · `slack` · `gateway` · `mcp` · `forge` · `registry` · `oci` · `translate` |
 | [Keeping state](storage.md) | `store` and its backends · `cache` · `sql` · `files` and its backends |
 | [Work in the background](work.md) | `queue` · `workflow` · `mailer` · `signin` · `signin-mailer` · `webhook-sender` |
