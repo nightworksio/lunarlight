@@ -18,7 +18,8 @@
 //!   is of any, `x-streamed` where a client streams it, or none, each
 //!   status of a problem it names, whose member `code` is one of theirs,
 //!   `422` where its body is checked, a problem that names each place the
-//!   body is off its type in `errors`, and `default`, an RFC 9457 problem
+//!   body is off its type in `errors`, with the kind of each rule it is held
+//!   to beside its type, and `default`, an RFC 9457 problem
 //!   of `application/problem+json`, which Moth answers every error with. A
 //!   body or an answer of `application/json` names its type by a `$ref`,
 //!   and one that is a list is an `array` whose `items` name it;
@@ -51,6 +52,10 @@ use crate::moved::{moved, tree};
 use crate::operation::{Carried, Form, Held, Method, Operation, Query, Success};
 use crate::typed::Types;
 use crate::valid::{ERRORS, ERRORS_CUT, POINTER, REASON};
+
+mod rules;
+
+pub(crate) use rules::ruled_by;
 
 /// The version of `OpenAPI` the document is written in.
 const OPENAPI: &str = "3.1.1";
@@ -382,7 +387,7 @@ fn written<'a>(operation: &'a Operation, id: &'a str, refs: &'a Refs<'a>) -> New
         .collect();
     responses.extend(refs.refused.iter().map(|(status, codes)| {
         let answer = if operation.checked && status == INVALID {
-            invalid(codes)
+            invalid(codes, &operation.rules)
         } else {
             problem(codes)
         };
@@ -511,17 +516,18 @@ fn problem<'a>(codes: &[&'a str]) -> New<'a> {
 /// The answer to a body that is off its type: a problem that names each
 /// place it is off, as [`Valid`](crate::Valid) answers one. `errors` holds
 /// each place, the JSON Pointer of it in the body and the keyword of the
-/// type's schema it does not meet, and `errors_cut` whether there are more
+/// type's schema it does not meet or the kind of the rule of `ruled` it
+/// breaks, and `errors_cut` whether there are more
 /// places than it holds. Both are always there, but where the status is
 /// one of a problem of `codes` too, which holds neither.
-fn invalid<'a>(codes: &[&'a str]) -> New<'a> {
+fn invalid<'a>(codes: &[&'a str], ruled: &'a [String]) -> New<'a> {
     let place = New::Object(vec![
         ("type", New::String("object")),
         (
             "properties",
             New::Object(vec![
                 (POINTER, of_type("string")),
-                (REASON, of_type("string")),
+                (REASON, rules::reason(ruled)),
             ]),
         ),
         (
@@ -685,6 +691,12 @@ fn refusing(
         // contract.
         if name == INVALID && checks(response) {
             operation.checked = true;
+            operation.rules = members(response)
+                .map(ruled_by)
+                .into_iter()
+                .flatten()
+                .filter_map(|kind| kind.as_str().map(str::to_owned))
+                .collect();
             if coded(response).is_none() {
                 continue;
             }

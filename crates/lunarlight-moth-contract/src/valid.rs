@@ -4,7 +4,7 @@
 use std::any::type_name;
 use std::fmt;
 use std::marker::PhantomData;
-use std::sync::Arc;
+use std::sync::{Arc, Mutex, PoisonError};
 
 use http::StatusCode;
 use lunarlight_json::{New, Pointer};
@@ -12,6 +12,7 @@ use lunarlight_moth::{Extract, FeatureRefusal, Incoming, Json, Need, Refusal, Wi
 use lunarlight_schema::{Every, Failure, Schema};
 
 use crate::format::{Unknown, unknown};
+use crate::places::{By, Places};
 use crate::typed::{Typed, Types};
 
 /// The most places of a body that one answer names.
@@ -33,7 +34,8 @@ pub(crate) const ERRORS_CUT: &str = "errors_cut";
 /// The member of a place that holds its JSON Pointer in the body.
 pub(crate) const POINTER: &str = "pointer";
 
-/// The member of a place that holds the keyword it does not meet.
+/// The member of a place that holds the keyword it does not meet, or the
+/// kind of the rule it breaks.
 pub(crate) const REASON: &str = "reason";
 
 /// The kind of the refusal of a body that is off its type.
@@ -108,6 +110,10 @@ pub const UNCHECKED: &str = "unchecked_body";
 /// schema and the type then say two things, which is the application's
 /// to mend.
 ///
+/// A rule no schema says, an end that is after its start or an address no
+/// one has, is one of the route's [`Rules`](crate::Rules), whose places are
+/// answered in the same document.
+///
 /// A route that reads its body so is described with
 /// [`Operation::checked`](crate::Operation::checked), and the contract's
 /// document then describes the `422` and its two members. Each client
@@ -165,8 +171,9 @@ impl<T> fmt::Debug for Valid<T> {
     }
 }
 
-/// What a body that is off its type is refused as: how many places of it
-/// the answer names, and whether there are more.
+/// What a body that is off its type, or breaks a rule of its route, is
+/// refused as: how many places of it the answer names, and whether there
+/// are more.
 ///
 /// An application names a code for the refusal by it, through
 /// [`FeatureRefusal::refused`]. It holds no place: a place is made of the
@@ -175,9 +182,48 @@ impl<T> fmt::Debug for Valid<T> {
 pub struct Invalid {
     places: usize,
     cut: bool,
+    by: By,
 }
 
 impl Invalid {
+    /// One of `places` that the answer names, and more where `cut`, which
+    /// `by` holds the body to be off at.
+    pub(crate) const fn new(places: usize, cut: bool, by: By) -> Self {
+        Self { places, cut, by }
+    }
+
+    /// The refusal of a body that breaks the rule `kind` at `place`: the
+    /// one a [`Rules`](crate::Rules) answers, for a handler that finds the
+    /// rule broken as it writes.
+    ///
+    /// Two requests that ask a store at once whether an address is taken
+    /// are both told it is not, so a rule decides no race: a unique
+    /// constraint of the database does. A handler answers its refusal with
+    /// this, under the rule's own kind, and a client reads one document
+    /// whichever of the two said it.
+    ///
+    /// ```
+    /// use lunarlight_moth_contract::{Invalid, Pointer};
+    ///
+    /// let place = Pointer::root().child("address");
+    /// let refused = Invalid::by_rule("address_taken", &place);
+    /// assert_eq!((refused.kind(), refused.status().as_u16()), ("invalid_body", 422));
+    /// assert_eq!(refused.to_string(), "the body breaks the rules of its route at 1 place");
+    /// ```
+    #[must_use]
+    pub fn by_rule(kind: &'static str, place: &Pointer) -> FeatureRefusal {
+        let mut places = Places::default();
+        places.add(&place.to_string(), kind);
+        places.refusal(By::Rules)
+    }
+
+    /// Whether the body is of its type and breaks the rules of its route,
+    /// and is not off its type.
+    #[must_use]
+    pub const fn is_ruled(&self) -> bool {
+        matches!(self.by, By::Rules)
+    }
+
     /// How many places the answer names.
     #[must_use]
     pub const fn places(&self) -> usize {
@@ -195,11 +241,11 @@ impl fmt::Display for Invalid {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
         let more = if self.cut { "more than " } else { "" };
         let places = if self.places == 1 { "place" } else { "places" };
-        write!(
-            f,
-            "the body is off its type at {more}{} {places}",
-            self.places
-        )
+        let off = match self.by {
+            By::Schema => "is off its type",
+            By::Rules => "breaks the rules of its route",
+        };
+        write!(f, "the body {off} at {more}{} {places}", self.places)
     }
 }
 
@@ -239,7 +285,7 @@ impl fmt::Display for Untyped {
 
 impl<C, T> Extract<C> for Valid<T>
 where
-    T: Typed + 'static,
+    T: Typed + Send + 'static,
     Json<T>: Extract<C, Refused = Refusal>,
 {
     type Refused = Refusal;
@@ -253,6 +299,12 @@ where
     }
 
     fn extract(incoming: &Incoming, context: &Arc<C>) -> Result<Self, Refusal> {
+        // A route's rules read the body before its handler does, and hand
+        // on the value they passed.
+        let passed = incoming.extensions().get::<Passed<T>>();
+        if let Some(value) = passed.and_then(Passed::take) {
+            return Ok(Self(value));
+        }
         let read = Json::<T>::extract(incoming, context);
         // A body `Json` refuses for anything but its fit to `T` is no JSON
         // the application reads, and is held to nothing.
@@ -301,6 +353,30 @@ impl<T> Clone for Checked<T> {
             schema: Arc::clone(&self.schema),
             of: PhantomData,
         }
+    }
+}
+
+/// A body a route's [`Rules`](crate::Rules) read and passed, put beside its
+/// request for the first [`Valid`] of its handler to take, so that it is
+/// read once. Whatever takes it after that reads the body itself.
+pub(crate) struct Passed<T>(Arc<Mutex<Option<T>>>);
+
+impl<T> Passed<T> {
+    /// `value`, not taken yet.
+    pub(crate) fn new(value: T) -> Self {
+        Self(Arc::new(Mutex::new(Some(value))))
+    }
+
+    /// The value, where nothing took it.
+    fn take(&self) -> Option<T> {
+        self.0.lock().unwrap_or_else(PoisonError::into_inner).take()
+    }
+}
+
+/// The one value, whatever `T` is.
+impl<T> Clone for Passed<T> {
+    fn clone(&self) -> Self {
+        Self(Arc::clone(&self.0))
     }
 }
 
@@ -353,39 +429,16 @@ fn read<T: Typed + ?Sized>() -> Result<Schema, Untyped> {
         .map_err(|_| untyped(None))
 }
 
-/// The refusal of a body that is off at `every`'s places: each of them in
-/// [`ERRORS`], as many as fit in [`MOST_PLACES_BYTES`].
+/// The refusal of a body that is off at `every`'s places.
 fn invalid(every: &Every) -> FeatureRefusal {
-    let mut written: Vec<String> = Vec::new();
-    let mut bytes = 0_usize;
-    let mut cut = every.is_cut();
+    let mut places = Places::default();
     for place in every.places() {
-        let one = New::Object(vec![
-            (POINTER, New::String(place.pointer())),
-            (REASON, New::String(reason(place.failure()))),
-        ])
-        .compact();
-        // Each place and the comma or the bracket after it.
-        bytes = bytes.saturating_add(one.len()).saturating_add(1);
-        if bytes >= MOST_PLACES_BYTES {
-            cut = true;
-            break;
-        }
-        written.push(one);
+        places.add(place.pointer(), reason(place.failure()));
     }
-    let refused = Invalid {
-        places: written.len(),
-        cut,
-    };
-    let places = format!("[{}]", written.join(","));
-    FeatureRefusal::new(refused, INVALID, StatusCode::UNPROCESSABLE_ENTITY)
-        .explained(
-            "The request's body is not of the type the route reads.",
-            "Nothing was done: the body was refused before the route read it.",
-            "Mend each place the answer names in `errors`, by the keyword it does not meet, and send the request again.",
-        )
-        .member(ERRORS, &New::Raw(&places))
-        .member(ERRORS_CUT, &New::Bool(cut))
+    if every.is_cut() {
+        places.cut();
+    }
+    places.refusal(By::Schema)
 }
 
 /// The keywords whose schemas are each under a name or an index, so that

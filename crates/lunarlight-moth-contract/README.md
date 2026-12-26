@@ -101,6 +101,11 @@ file of one content type, a picture of `image/png`, is told with
   is off its type's schema is answered `422` with one problem that
   names every place it is off, before the handler has it. A `format`
   the schema names is held as every other keyword is.
+- `Rules` hold that body to what no schema says, once it is of its
+  type: a rule over the value, or an `Ask` of a store. The route names
+  them, in the order they run, and the same `422` names each place that
+  breaks one, by the kind the route gave the rule. `Operation::ruled`
+  names those kinds in the document.
 - A type's schema names only a `format` the contract knows for a value
   of its type: a string's that a body is held to, a whole number's
   width, or a number's `float` or `double`. `Contract::with` refuses

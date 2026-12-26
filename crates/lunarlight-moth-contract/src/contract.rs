@@ -14,6 +14,7 @@ use crate::format::Formats;
 use crate::keyword::identifiers;
 use crate::media::{EVENTS, is_json};
 use crate::operation::{Method, Operation, Refusal, Success, folded, shape};
+use crate::rule::kinds;
 use crate::typed::Types;
 
 /// Where a schema names another type of the contract: the `$defs` of the
@@ -130,7 +131,9 @@ impl Contract {
     /// [`Kind::Status`] where its status is not an error's, `4xx` or `5xx`,
     /// [`Kind::Name`] where its code holds no word, and [`Kind::Conflict`]
     /// where its code is written as another's of the contract is, `NOT_FOUND`
-    /// and `not-found`, or named with another status.
+    /// and `not-found`, or named with another status. The kind of a rule it
+    /// is [`ruled`](Operation::ruled) by is a [`Kind::Rule`] where it is not
+    /// a word in `snake_case`, or is a keyword of a schema.
     pub fn with(self, operation: Operation) -> Result<Self, Error> {
         self.adding(operation, Formats::Known)
     }
@@ -162,6 +165,11 @@ impl Contract {
             // Only a body is checked, so an operation that reads none is
             // kept as one that checks none, and is read back as it is.
             checked: operation.checked && operation.body.is_some(),
+            rules: if operation.body.is_some() {
+                operation.rules
+            } else {
+                Vec::new()
+            },
             ..operation
         });
         Ok(())
@@ -287,6 +295,7 @@ impl Contract {
             return Err(Error::new(Kind::Media, media));
         }
         self.refused(operation)?;
+        kinds(operation.rules.iter().map(String::as_str))?;
         let mut seen: Vec<String> = Vec::new();
         let names = template
             .parameters()

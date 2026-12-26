@@ -99,6 +99,11 @@
 //!   is off its type's schema is answered `422` with one problem that
 //!   names every place it is off, before the handler has it. A `format`
 //!   the schema names is held as every other keyword is.
+//! - [`Rules`] hold that body to what no schema says, once it is of its
+//!   type: a rule over the value, or an [`Ask`] of a store. The route names
+//!   them, in the order they run, and the same `422` names each place that
+//!   breaks one, by the kind the route gave the rule. [`Operation::ruled`]
+//!   names those kinds in the document.
 //! - A type's schema names only a `format` the contract knows for a value
 //!   of its type: a string's that a body is held to, a whole number's
 //!   width, or a number's `float` or `double`. [`Contract::with`] refuses
@@ -189,8 +194,10 @@ mod media;
 mod moved;
 mod openapi;
 mod operation;
+mod places;
 #[cfg(feature = "problem")]
 mod problem;
+mod rule;
 #[cfg(test)]
 mod testing;
 mod typed;
@@ -207,9 +214,13 @@ pub use format::Unknown;
 /// The languages a client is written in: `lunarlight-codegen`'s, so that a
 /// caller names one as every generator does.
 pub use lunarlight_codegen::Language;
+/// A JSON Pointer (RFC 6901), `lunarlight-json`'s: the place in a body a
+/// rule names.
+pub use lunarlight_json::Pointer;
 /// How a type changed, as `lunarlight-schema` compares two: what a
 /// [`Change::Type`] holds.
 pub use lunarlight_schema::What;
 pub use operation::{Form, Held, Method, Operation, Query, Refusal, Success};
+pub use rule::{Ask, Asking, Faults, Ruled, Rules};
 pub use typed::{Described, Typed, Types};
 pub use valid::{INVALID, Invalid, MOST_PLACES, MOST_PLACES_BYTES, UNCHECKED, Unchecked, Valid};

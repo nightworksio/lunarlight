@@ -71,6 +71,22 @@ fn a_document_not_read_as_a_contract_says_what_is_read() {
 }
 
 #[test]
+fn a_rule_misnamed_says_how_to_name_it() {
+    let error = Error::new(Kind::Rule, "type");
+    let problem = error.explain(UNDESCRIBED);
+    assert_eq!(
+        problem.what(),
+        "A rule of a route is not named as a client can match on."
+    );
+    assert_eq!(problem.means(), "The route is not added, or not described.");
+    assert_eq!(
+        problem.todo(),
+        "Name the rule by a word in snake_case that is no keyword of a schema."
+    );
+    assert_eq!(problem.detail(), Some(error.to_string().as_str()));
+}
+
+#[test]
 fn names_written_alike_say_how_to_part_them() {
     let error = Error::new(Kind::Collided, "`AB` names both `a-b` and `a_b`");
     let problem = error.explain(UNDESCRIBED);

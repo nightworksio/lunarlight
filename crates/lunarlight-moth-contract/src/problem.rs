@@ -35,6 +35,11 @@ impl Explain for Error {
                 "No client is written.",
                 "Rename one of each two in its type's schema, or ask the client to number them.",
             ],
+            Kind::Rule => [
+                "A rule of a route is not named as a client can match on.",
+                "The route is not added, or not described.",
+                "Name the rule by a word in snake_case that is no keyword of a schema.",
+            ],
             _ => [
                 "An operation could not be taken into the contract.",
                 "The application does not describe its routes as it was written to.",

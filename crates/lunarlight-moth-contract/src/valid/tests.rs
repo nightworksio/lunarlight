@@ -528,12 +528,14 @@ fn what_a_body_is_refused_as_says_no_more_than_a_count() {
     let one = Invalid {
         places: 1,
         cut: false,
+        by: By::Schema,
     };
     assert_eq!((one.places(), one.is_cut()), (1, false));
     assert_eq!(one.to_string(), "the body is off its type at 1 place");
     let many = Invalid {
         places: 0,
         cut: true,
+        by: By::Schema,
     };
     assert_eq!((many.places(), many.is_cut()), (0, true));
     assert_eq!(
@@ -543,6 +545,7 @@ fn what_a_body_is_refused_as_says_no_more_than_a_count() {
     let two = Invalid {
         places: 2,
         cut: false,
+        by: By::Schema,
     };
     assert_eq!(two.to_string(), "the body is off its type at 2 places");
     let untyped = Untyped {
@@ -812,6 +815,14 @@ struct Short {}
 impl Typed for Short {
     const NAME: &str = "Short";
     const SCHEMA: &str = r#"{"type": "object", "properties": {"at": {"type": "string", "format": "date", "maxLength": 10}}}"#;
+}
+
+#[test]
+fn a_body_that_passed_is_taken_once_by_whichever_holds_it() {
+    let passed = Passed::new(7);
+    let copy = passed.clone();
+    assert_eq!(copy.take(), Some(7));
+    assert_eq!(passed.take(), None);
 }
 
 #[test]

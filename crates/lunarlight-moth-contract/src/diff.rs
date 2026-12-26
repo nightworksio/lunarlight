@@ -34,6 +34,10 @@
 //! - a problem an operation names coming, going or answered on another
 //!   status breaks none, as a client takes one it does not name as any
 //!   other error;
+//! - the kind of a rule a body is held to coming or going breaks none, as
+//!   a client takes a reason it does not know as any other. A rule that
+//!   refuses what was taken is not told from one that was held to all along
+//!   and is named for the first time, so each is a change to be read;
 //! - a credential coming to be required breaks it, as does one sent in
 //!   another header or as a bearer token where it was not; one no longer
 //!   required does not. An operation coming to be sent with it breaks it
@@ -139,6 +143,12 @@ pub enum Change {
     /// An operation does not answer a body that is off its type with each
     /// place it is off, where it did: a client that shows them shows none.
     Unchecked,
+    /// An operation names the kind of a rule its body is held to that it
+    /// did not.
+    RuleAdded,
+    /// An operation does not name the kind of a rule its body is held to
+    /// that it did.
+    RuleRemoved,
     /// A type changed, as `lunarlight-schema` compares two types.
     Type(What),
 }
@@ -181,6 +191,8 @@ impl Change {
             Self::Public => "public",
             Self::Checked => "checked",
             Self::Unchecked => "unchecked",
+            Self::RuleAdded => "rule_added",
+            Self::RuleRemoved => "rule_removed",
             Self::Type(what) => what.name(),
         }
     }
@@ -192,8 +204,8 @@ pub struct Difference {
     /// Where it is: `credential`, the contract's; an operation as its
     /// method and template, `GET /notes/{id}`, with ` body`, ` answer`,
     /// ` answer 202` (an answer on a status where the operation has
-    /// several successes, before or after), ` ?name` or ` !CODE` (a
-    /// problem it names) after it for a part of it; or a place within a
+    /// several successes, before or after), ` ?name`, ` !CODE` (a problem
+    /// it names) or ` body !kind` (a rule its body is held to) after it for a part of it; or a place within a
     /// type, as `lunarlight-schema` writes one, `Note.text`.
     pub at: String,
     /// What changed.
@@ -354,7 +366,7 @@ fn same(was: &Operation, now: &Operation) -> bool {
 
 /// Each change of the body `was` reads to the one `now` does, one
 /// operation at `at`: whether it reads one, of which type, one value or a
-/// list, and whether it is checked.
+/// list, whether it is checked, and the rules it is held to.
 fn sent(at: &str, was: &Operation, now: &Operation, push: &mut impl FnMut(String, Change, bool)) {
     let body = format!("{at} body");
     match (&was.body, &now.body) {
@@ -377,6 +389,15 @@ fn sent(at: &str, was: &Operation, now: &Operation, push: &mut impl FnMut(String
             (Change::Unchecked, true)
         };
         push(format!("{at} body"), change, breaks);
+    }
+    let kinds = [
+        (&was.rules, &now.rules, Change::RuleRemoved),
+        (&now.rules, &was.rules, Change::RuleAdded),
+    ];
+    for (named, other, change) in kinds {
+        for kind in named.iter().filter(|kind| !other.contains(kind)) {
+            push(format!("{at} body !{kind}"), change, false);
+        }
     }
 }
 

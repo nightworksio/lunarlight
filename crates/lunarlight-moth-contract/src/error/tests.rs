@@ -29,6 +29,7 @@ fn each_kind_has_its_name_and_its_sentence() {
             "too_large",
             "media",
             "format",
+            "rule",
         ]
     );
     let said: Vec<String> = Kind::ALL.iter().map(ToString::to_string).collect();
@@ -54,6 +55,7 @@ fn each_kind_has_its_name_and_its_sentence() {
             "the document holds more than is read",
             "the content type is not one a file is answered with",
             "the format is not one the contract knows",
+            "the kind of the rule is not a word of its own",
         ]
     );
 }

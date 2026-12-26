@@ -5,6 +5,7 @@ use lunarlight_codegen::words;
 use lunarlight_http::PathTemplate;
 
 use crate::media::{EVERY, FILE};
+use crate::rule::Rules;
 use crate::typed::{Described, Typed, Types};
 
 /// The content types of a file of any: the bytes of anything, and the
@@ -376,6 +377,9 @@ pub struct Operation {
     /// Whether a body that is off its type is answered with each place
     /// it is off.
     pub(crate) checked: bool,
+    /// The kind of each rule its body is held to beside its type, each
+    /// once, in the order they run.
+    pub(crate) rules: Vec<String>,
     pub(crate) types: Types,
     /// Its template as `lunarlight-http` reads it, which a contract reads
     /// as it takes the operation.
@@ -402,6 +406,7 @@ impl Operation {
             refusals: Vec::new(),
             public: false,
             checked: false,
+            rules: Vec::new(),
             types: Types::default(),
             path: None,
         }
@@ -465,6 +470,56 @@ impl Operation {
     #[must_use]
     pub const fn is_checked(&self) -> bool {
         self.checked
+    }
+
+    /// The operation, reading a JSON body of `T` that is
+    /// [`checked`](Self::checked) and then held to `rules`, as a route does
+    /// whose handler stands [`before`](Rules::before) them. The contract
+    /// names the kind of each rule as a reason a place may have, beside the
+    /// keywords of a schema, for a client to match on.
+    ///
+    /// ```
+    /// use lunarlight_moth_contract::{Contract, Operation, Pointer, Rules, Typed};
+    ///
+    /// struct Stay {
+    ///     nights: u32,
+    /// }
+    ///
+    /// impl Typed for Stay {
+    ///     const NAME: &str = "Stay";
+    ///     const SCHEMA: &str = r#"{"type": "object", "properties": {"nights": {"type": "integer"}}, "required": ["nights"]}"#;
+    /// }
+    ///
+    /// let rules = Rules::<(), Stay>::new().holds("no_night", |stay, faults| {
+    ///     if stay.nights == 0 {
+    ///         faults.at(&Pointer::root().child("nights"));
+    ///     }
+    /// });
+    /// let contract = Contract::new().with(Operation::post("book", "/stays").ruled(&rules))?;
+    /// let book = &contract.operations()[0];
+    /// assert_eq!((book.body_type(), book.is_checked()), (Some("Stay"), true));
+    /// assert_eq!(book.rules(), ["no_night"]);
+    /// # Ok::<(), lunarlight_moth_contract::Error>(())
+    /// ```
+    #[must_use]
+    pub fn ruled<C, T: Typed>(self, rules: &Rules<C, T>) -> Self {
+        let mut named: Vec<String> = Vec::new();
+        for kind in rules.kinds() {
+            if !named.iter().any(|held| held == kind) {
+                named.push(kind.to_owned());
+            }
+        }
+        Self {
+            rules: named,
+            ..self.body::<T>().checked()
+        }
+    }
+
+    /// The kind of each rule its body is held to beside its type, in the
+    /// order they run, as [`Operation::ruled`] says.
+    #[must_use]
+    pub fn rules(&self) -> &[String] {
+        &self.rules
     }
 
     /// The operation, answering `status` with a problem of `code` where

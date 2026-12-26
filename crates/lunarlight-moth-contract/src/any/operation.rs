@@ -13,8 +13,9 @@ use super::{Found, Guard, Reader, token};
 use crate::carrier::Carrier;
 use crate::error::{Error, Kind};
 use crate::media::{EVENTS, FILE, JSON, PROBLEM, STREAMED, is_json};
-use crate::openapi::{UNPROCESSABLE, unread};
+use crate::openapi::{UNPROCESSABLE, ruled_by, unread};
 use crate::operation::{Carried, Form, Held, Operation, Query, Success};
+use crate::rule::named;
 use crate::valid::{ERRORS, ERRORS_CUT, POINTER, REASON};
 
 /// What a schema says of a file and no more, beside that it is a string:
@@ -433,6 +434,7 @@ impl<'d> Reader<'d> {
                     let checked = status == UNPROCESSABLE && places(response);
                     if checked {
                         operation.checked = true;
+                        operation.rules = self.rules(response);
                     }
                     match codes(response) {
                         Some(named) => {
@@ -467,6 +469,20 @@ impl<'d> Reader<'d> {
             operation = operation.succeeding(success);
         }
         Ok(operation)
+    }
+
+    /// The kind of each rule `response`, which names each place a body is
+    /// off, says a place may be named for. One that is no kind of a rule is
+    /// listed: a client reads it as any other reason.
+    fn rules(&mut self, response: Node<'d>) -> Vec<String> {
+        let mut kinds = Vec::new();
+        for written in members(response).map(ruled_by).unwrap_or_default() {
+            match written.as_str().filter(|kind| named(kind)) {
+                Some(kind) => kinds.push(kind.to_owned()),
+                None => self.skips.push(Reason::Unheld, written),
+            }
+        }
+        kinds
     }
 
     /// What `response` answers with on `status`, and in which form: JSON

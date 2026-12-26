@@ -2,6 +2,7 @@ use super::*;
 use crate::carrier::Carrier;
 use crate::format::Formats;
 use crate::operation::Held;
+use crate::rule::Rules;
 use crate::testing::{NewNote, Note, Shape, notes};
 use crate::typed::Typed;
 
@@ -452,6 +453,8 @@ fn each_change_is_named() {
         (Change::Public, "public"),
         (Change::Checked, "checked"),
         (Change::Unchecked, "unchecked"),
+        (Change::RuleAdded, "rule_added"),
+        (Change::RuleRemoved, "rule_removed"),
         (Change::Type(What::NowNullable), "now_nullable"),
     ];
     for (change, name) in named {
@@ -586,6 +589,26 @@ fn a_body_no_longer_checked_breaks_a_client_and_one_newly_checked_does_not() {
     assert_eq!(changes(&checked, &checked), []);
     assert!(diff(&plain, &checked).holds().is_ok());
     assert!(diff(&checked, &plain).holds().is_err());
+}
+
+#[test]
+fn the_kind_of_a_rule_coming_or_going_is_a_change_and_breaks_none() {
+    let ruled = |kinds: &[&'static str]| {
+        let rules = Rules::<(), NewNote>::new();
+        let rules = kinds
+            .iter()
+            .fold(rules, |rules, kind| rules.holds(kind, |_, _| {}));
+        contract([Operation::post("write", "/notes").ruled(&rules)])
+    };
+    assert_eq!(
+        changes(&ruled(&["kept", "gone"]), &ruled(&["new", "kept"])),
+        [
+            change("POST /notes body !gone", "rule_removed", false),
+            change("POST /notes body !new", "rule_added", false),
+        ]
+    );
+    let kept = ruled(&["kept"]);
+    assert_eq!(changes(&kept, &kept), []);
 }
 
 #[test]

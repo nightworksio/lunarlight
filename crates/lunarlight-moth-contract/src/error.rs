@@ -73,11 +73,14 @@ pub enum Kind {
     /// whole number's a width a client reads, a number's `float` or
     /// `double`.
     Format,
+    /// The kind of a rule is not a word in `snake_case`, or is a keyword a
+    /// schema's own places are named for.
+    Rule,
 }
 
 impl Kind {
     /// Every kind, in the order they are declared.
-    pub const ALL: [Self; 19] = [
+    pub const ALL: [Self; 20] = [
         Self::Unrouted,
         Self::Repeated,
         Self::Name,
@@ -97,6 +100,7 @@ impl Kind {
         Self::TooLarge,
         Self::Media,
         Self::Format,
+        Self::Rule,
     ];
 
     /// The kind's name, in `snake_case`: what a caller logs and matches on.
@@ -122,6 +126,7 @@ impl Kind {
             Self::TooLarge => "too_large",
             Self::Media => "media",
             Self::Format => "format",
+            Self::Rule => "rule",
         }
     }
 }
@@ -148,6 +153,7 @@ impl fmt::Display for Kind {
             Self::TooLarge => "the document holds more than is read",
             Self::Media => "the content type is not one a file is answered with",
             Self::Format => "the format is not one the contract knows",
+            Self::Rule => "the kind of the rule is not a word of its own",
         })
     }
 }

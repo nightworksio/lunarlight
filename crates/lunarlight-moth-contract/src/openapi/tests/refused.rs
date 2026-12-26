@@ -1,4 +1,5 @@
 use super::*;
+use crate::rule::Rules;
 
 /// A contract of an operation that refuses with problems of three codes on
 /// two statuses.
@@ -197,4 +198,55 @@ fn a_problem_named_on_422_of_a_body_that_is_not_checked_names_no_place() {
         read.operations()[0].refusals(),
         contract.operations()[0].refusals()
     );
+}
+
+/// An operation that writes a note held to two rules, one of them twice.
+fn ruled() -> Operation {
+    let rules = Rules::<(), NewNote>::new()
+        .holds("too_plain", |_, _| {})
+        .holds("said_before", |_, _| {})
+        .holds("too_plain", |_, _| {});
+    Operation::post("writeNote", "/notes").ruled(&rules)
+}
+
+#[test]
+fn the_kinds_of_the_rules_of_a_body_are_reasons_of_its_places_and_read_back() {
+    let contract = Contract::new().with(ruled()).unwrap();
+    let written = contract.openapi("Notes", "1.0.0");
+    assert_eq!(answered(&written), ["204", "422", "default"]);
+    let places = refused_with(&written, "422");
+    assert_eq!(
+        places["properties"]["errors"]["items"]["properties"],
+        serde_json::json!({
+            "pointer": { "type": "string" },
+            "reason": { "anyOf": [{ "enum": ["too_plain", "said_before"] }, { "type": "string" }] },
+        })
+    );
+    let read = Contract::read(&written).unwrap();
+    assert_eq!(read.operations(), contract.operations());
+    assert_eq!(read.operations()[0].rules(), ["too_plain", "said_before"]);
+    let (any, skipped) = Contract::read_any(&written).unwrap();
+    assert_eq!(any, read);
+    assert_eq!(skipped.len(), 0);
+}
+
+#[test]
+fn a_document_whose_rule_is_named_as_a_keyword_is_refused() {
+    let written = Contract::new()
+        .with(ruled())
+        .unwrap()
+        .openapi("Notes", "1.0.0")
+        .replace("said_before", "minLength");
+    assert_eq!(unread(&written), (Kind::Rule, "minLength".to_owned()));
+}
+
+#[test]
+fn an_operation_that_reads_no_body_is_held_to_no_rule() {
+    let operation = Operation {
+        body: None,
+        ..ruled()
+    };
+    let contract = Contract::new().with(operation).unwrap();
+    assert!(!contract.operations()[0].is_checked());
+    assert_eq!(contract.operations()[0].rules(), Vec::<String>::new());
 }

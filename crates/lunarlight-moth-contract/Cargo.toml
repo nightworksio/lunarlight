@@ -33,6 +33,8 @@ lunarlight-json.workspace = true
 lunarlight-moth.workspace = true
 # The format a misspelt one most likely meant.
 lunarlight-named.workspace = true
+# The future a rule that asks a store answers, boxed.
+lunarlight-port.workspace = true
 lunarlight-problem = { workspace = true, optional = true }
 # The types read as one schema, its model, two models compared, and a
 # body held to its type at every place.
@@ -49,8 +51,6 @@ syn.workspace = true
 # The run of a client in Python and in PHP by its own program, which
 # tests/clients.mjs drives.
 lunarlight-testkit.workspace = true
-# One poll of an application's answer, which a test asks for.
-lunarlight-port.workspace = true
 # What the client in Rust that the tests compile is written with, and the
 # types a body is read into.
 serde = { workspace = true, features = ["derive", "std"] }

@@ -124,3 +124,23 @@ fn a_checked_body_this_crate_writes_is_read_as_it_is_read_back() {
         assert_eq!(read, Contract::read(&openapi).unwrap());
     }
 }
+
+#[test]
+fn a_reason_that_names_no_rule_is_listed_and_each_kind_of_one_is_kept() {
+    let place = r#"{"properties": {"pointer": {"type": "string"}, "reason": {"anyOf": [{"enum": ["taken", "minLength", 3]}, {"type": "string"}]}}}"#;
+    let (contract, skipped) = writing(&format!(r#""422": {}"#, problem(&placed(place))));
+    let operation = &contract.operations()[0];
+    assert!(operation.is_checked());
+    assert_eq!(operation.rules(), ["taken"]);
+    let reasons = format!(
+        "{}/content/application~1problem+json/schema/properties/errors/items/properties/reason/anyOf/0/enum",
+        at("422")
+    );
+    assert_eq!(
+        places(&skipped),
+        [
+            (format!("{reasons}/1").as_str(), "unheld"),
+            (format!("{reasons}/2").as_str(), "unheld"),
+        ]
+    );
+}
