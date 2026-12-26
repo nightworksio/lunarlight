@@ -273,6 +273,66 @@ func TestAnEventReadToAGreaterDepthIsWrittenAgain(t *testing.T) {
 	}
 }
 
+func TestALimitLeftZeroIsTheDefaultAndOneBelowTakesNone(t *testing.T) {
+	event := func(more string) string {
+		return `{"specversion":"1.0","id":"1","source":"/s","type":"t"` + more + `}`
+	}
+	nested := func(depth int) string {
+		return event(`,"data":` + strings.Repeat("[", depth) + strings.Repeat("]", depth))
+	}
+	extended := func(count int) string {
+		var more strings.Builder
+		for at := range count {
+			fmt.Fprintf(&more, `,"x%d":1`, at)
+		}
+		return event(more.String())
+	}
+	defaults := cloudevents.DefaultLimits()
+	padded := func(size int) string {
+		return event("") + strings.Repeat(" ", size-len(event("")))
+	}
+	none := cloudevents.Limits{Bytes: -1, Depth: -1, Extensions: -1, Events: -1}
+	for _, one := range []struct {
+		document string
+		limits   cloudevents.Limits
+		kind     string
+	}{
+		{padded(defaults.Bytes), cloudevents.Limits{}, ""},
+		{padded(defaults.Bytes + 1), cloudevents.Limits{}, cloudevents.KindTooLarge},
+		{extended(defaults.Extensions), cloudevents.Limits{}, ""},
+		{extended(defaults.Extensions + 1), cloudevents.Limits{}, cloudevents.KindTooManyExtensions},
+		{nested(100), cloudevents.Limits{Bytes: 1000}, ""},
+		{nested(defaults.Depth + 1), cloudevents.Limits{Bytes: 1000}, cloudevents.KindTooDeep},
+		{extended(1), cloudevents.Limits{Extensions: none.Extensions}, cloudevents.KindTooManyExtensions},
+		{event(""), cloudevents.Limits{Extensions: none.Extensions}, ""},
+		{event(""), cloudevents.Limits{Bytes: none.Bytes}, cloudevents.KindTooLarge},
+		{event(""), cloudevents.Limits{Depth: none.Depth}, cloudevents.KindTooDeep},
+	} {
+		_, err := cloudevents.ReadJSON([]byte(one.document), one.limits)
+		kind := ""
+		if err != nil {
+			kind = refusal(t, err).Kind()
+		}
+		if kind != one.kind {
+			t.Errorf("%d bytes within %v are refused with %q", len(one.document), one.limits, kind)
+		}
+	}
+	batch := func(count int) []byte {
+		return []byte("[" + strings.TrimSuffix(strings.Repeat(event("")+",", count), ",") + "]")
+	}
+	if events, err := cloudevents.ReadBatch(batch(defaults.Events), cloudevents.Limits{}); err != nil || len(events) != defaults.Events {
+		t.Errorf("as many events as the default are read as %d, %v", len(events), err)
+	}
+	_, err := cloudevents.ReadBatch(batch(defaults.Events+1), cloudevents.Limits{})
+	if refusal(t, err).Kind() != cloudevents.KindTooManyEvents {
+		t.Errorf("one event more than the default is refused with %v", err)
+	}
+	_, err = cloudevents.ReadBatch(batch(1), cloudevents.Limits{Events: none.Events})
+	if refusal(t, err).Kind() != cloudevents.KindTooManyEvents {
+		t.Errorf("an event past none is refused with %v", err)
+	}
+}
+
 func TestABatchIsWrittenAndReadInItsOrder(t *testing.T) {
 	batch, err := cloudevents.WriteBatch([]cloudevents.Event{made(t, "1"), made(t, "2")})
 	if err != nil {

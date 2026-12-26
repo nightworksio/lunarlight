@@ -24,8 +24,10 @@ const SpecVersion = "1.0"
 
 // Limits is how much of what somebody else sent is read: the Bytes of a
 // document, or of a message with its attributes, the Depth its JSON nests
-// to, the Extensions of one event and the Events of a batch. A limit of 0
-// takes none, so one is made of [DefaultLimits].
+// to, the Extensions of one event and the Events of a batch.
+//
+// A field left zero is the default, which [DefaultLimits] gives, so the zero
+// Limits is every default. A limit below zero takes none.
 type Limits struct {
 	Bytes      int `json:"bytes"`
 	Depth      int `json:"depth"`
@@ -39,15 +41,25 @@ func DefaultLimits() Limits {
 	return Limits{Bytes: 1 << 20, Depth: 128, Extensions: 64, Events: 1000}
 }
 
-// bounded is l as the engine counts, in 32 bits: a limit past them is more
-// than it could hold, and so the most there is.
+// bounded is l as the engine is handed it, each field left zero its default.
 func (l Limits) bounded() Limits {
+	defaults := DefaultLimits()
 	return Limits{
-		Bytes:      min(l.Bytes, math.MaxInt32),
-		Depth:      min(l.Depth, math.MaxInt32),
-		Extensions: min(l.Extensions, math.MaxInt32),
-		Events:     min(l.Events, math.MaxInt32),
+		Bytes:      bounded(l.Bytes, defaults.Bytes),
+		Depth:      bounded(l.Depth, defaults.Depth),
+		Extensions: bounded(l.Extensions, defaults.Extensions),
+		Events:     bounded(l.Events, defaults.Events),
 	}
+}
+
+// bounded is limit as the engine counts, in 32 bits: one past them is more
+// than it could hold, and so the most there is, and one below zero is none.
+// A limit of zero is the one there is by default.
+func bounded(limit, byDefault int) int {
+	if limit == 0 {
+		return byDefault
+	}
+	return min(max(limit, 0), math.MaxInt32)
 }
 
 // DataKind is what an event's data is.

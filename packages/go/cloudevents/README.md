@@ -38,7 +38,8 @@ knows is kept. The trace an event is a part of is in its extensions
 `traceparent` and `tracestate`, as the headers of those names carry it.
 
 `DefaultLimits` bounds what somebody else sent: 1 MiB, 128 levels, 64
-extensions and 1000 events of a batch. An event, its data and a message
+extensions and 1000 events of a batch. A field of `Limits` left zero is its
+default, and one below zero takes none. An event, its data and a message
 write names and lengths, whatever prints them.
 
 Every answer is the engine's, the answer of the Rust crate and every other

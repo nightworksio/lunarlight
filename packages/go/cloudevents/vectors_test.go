@@ -20,7 +20,8 @@ import (
 // are compared in the order of their names.
 
 // limits is the limits a vector sets, each the package's own where it sets
-// none.
+// none. A limit of 0 is one that takes none, which this package writes as one
+// below zero.
 func limits(given map[string]any) cloudevents.Limits {
 	set := vectors.Object(given["limits"])
 	made := cloudevents.DefaultLimits()
@@ -29,6 +30,9 @@ func limits(given map[string]any) cloudevents.Limits {
 	} {
 		if most, ok := vectors.Int(set[name]); ok {
 			*limit = int(most)
+			if most == 0 {
+				*limit = -1
+			}
 		}
 	}
 	return made
