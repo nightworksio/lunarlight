@@ -237,6 +237,9 @@ impl AccessKeys {
     }
 
     /// The same, nobody holding more than `most` keys at a time.
+    ///
+    /// The limit is a soft one: keys are counted before one is made, so keys
+    /// asked for in the same moment may pass it by as many as those are.
     #[must_use]
     pub const fn most(mut self, most: usize) -> Self {
         self.most = most;

@@ -218,6 +218,9 @@ let with = KeyPorts {
 let made = run(access_keys().make(&with, &maker, &asked)).unwrap();
 ```
 
+A person holds fifty keys, or what `most` says. The limit is a soft one: a few
+asked for in the same moment may pass it.
+
 `secret()` is the key, for its maker to see once; what is kept is its
 SHA-256. `list` answers a person's keys, and `revoke` ends one by its id.
 

@@ -353,7 +353,8 @@ nothing prints one.
   not verify them is a first factor, and is asked for a code.
 - **Access keys.** A person makes a key with a name of 1 to 100 bytes,
   scopes (RFC 6749, section 3.3) and an expiry, a second to 366 days
-  unless the application says, and holds fifty at most unless it says. A
+  unless the application says, and holds fifty at most unless it says, a soft
+  limit that keys asked for in one moment may pass. A
   key given a scope its maker does not have, or made otherwise outside
   these, is `access_key_unmade`, `422`; one that makes another hands on
   its own scopes at most, and until its own time is up at most. A person
