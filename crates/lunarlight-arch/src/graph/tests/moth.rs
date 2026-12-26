@@ -148,7 +148,6 @@ fn moth_s_core_and_features_reach_no_runtime_and_its_hosts_may() {
             "lunarlight-moth-auth",
             "lunarlight-moth-otel",
             "lunarlight-moth-contract",
-            "lunarlight-moth-mail",
             "lunarlight-moth-cli",
         ]
         .map(runtime)

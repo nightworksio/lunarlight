@@ -139,6 +139,7 @@ edges = [
   "pace",
   "queue",
   "signin",
+  "signin-mailer",
   "sql",
   "store",
   "workflow",
@@ -255,6 +256,7 @@ oauth = [
 ]
 oci = ["dep:lunarlight-oci"]
 pace = ["dep:lunarlight-pace"]
+signin-mailer = ["dep:lunarlight-signin-mailer"]
 signin = [
   "dep:lunarlight-signin",
   "lunarlight-signin/oauth",
@@ -321,6 +323,7 @@ problem = [
   "lunarlight-oauth?/problem",
   "lunarlight-oci?/problem",
   "lunarlight-pace?/problem",
+  "lunarlight-signin-mailer?/problem",
   "lunarlight-signin?/problem",
   "lunarlight-mailer?/problem",
   "lunarlight-workflow?/problem",
@@ -468,6 +471,7 @@ lunarlight-pace = { workspace = true, optional = true }
 lunarlight-port = { workspace = true, optional = true }
 lunarlight-problem = { workspace = true, optional = true }
 lunarlight-prose = { workspace = true, optional = true }
+lunarlight-signin-mailer = { workspace = true, optional = true }
 lunarlight-signin = { workspace = true, optional = true }
 lunarlight-mailer = { workspace = true, optional = true }
 lunarlight-workflow = { workspace = true, optional = true }

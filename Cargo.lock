@@ -1784,6 +1784,7 @@ dependencies = [
  "lunarlight-shown",
  "lunarlight-signature",
  "lunarlight-signin",
+ "lunarlight-signin-mailer",
  "lunarlight-slack",
  "lunarlight-socket",
  "lunarlight-sql",
@@ -3018,21 +3019,6 @@ dependencies = [
 ]
 
 [[package]]
-name = "lunarlight-moth-mail"
-version = "0.0.0"
-dependencies = [
- "lunarlight-clock",
- "lunarlight-crypto",
- "lunarlight-crypto-rustcrypto",
- "lunarlight-mailer",
- "lunarlight-rand",
- "lunarlight-secret",
- "lunarlight-signin",
- "lunarlight-testkit",
- "lunarlight-token",
-]
-
-[[package]]
 name = "lunarlight-moth-otel"
 version = "0.0.0"
 dependencies = [
@@ -3538,6 +3524,21 @@ dependencies = [
  "lunarlight-token",
  "lunarlight-webauthn",
  "lunarlight-webhook",
+]
+
+[[package]]
+name = "lunarlight-signin-mailer"
+version = "0.0.0"
+dependencies = [
+ "lunarlight-clock",
+ "lunarlight-crypto",
+ "lunarlight-crypto-rustcrypto",
+ "lunarlight-mailer",
+ "lunarlight-rand",
+ "lunarlight-secret",
+ "lunarlight-signin",
+ "lunarlight-testkit",
+ "lunarlight-token",
 ]
 
 [[package]]

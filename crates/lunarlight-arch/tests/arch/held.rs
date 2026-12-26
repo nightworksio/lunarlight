@@ -137,14 +137,13 @@ fn no_feature_crate_of_moth_names_another() {
     assert_eq!(edges, [] as [(&str, &str); 0]);
 }
 
-/// ADR-0012, decision 8: sign-in, a queue, a migration's run, a workflow and
-/// a mailer are components of the kit, and the feature crate that joins each to an
+/// ADR-0012, decision 8: sign-in, a queue, a migration's run and a workflow
+/// are components of the kit, and the feature crate that joins each to an
 /// application re-exports none of it, so that a type has one name.
 #[test]
 fn a_feature_crate_that_joins_an_engine_re_exports_nothing_of_the_kit() {
     let joined = [
         ("lunarlight-moth-auth", "lunarlight-signin"),
-        ("lunarlight-moth-mail", "lunarlight-mailer"),
         ("lunarlight-moth-queue", "lunarlight-queue"),
         ("lunarlight-moth-sql", "lunarlight-sql"),
         ("lunarlight-moth-workflow", "lunarlight-workflow"),

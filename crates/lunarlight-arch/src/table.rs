@@ -54,12 +54,13 @@ pub enum Layer {
     /// `workflow`, over `pace` and `store`, `mailer`, over `pace`,
     /// `signin`, over `store`, the runtime adapters of `egress`, `store`
     /// and `files`, the two crates of what the backends over one database
-    /// share, and `native`, what the native adapters share; above those the adapters that name
-    /// `native` or a database's crate, `store-js`, the glue of the
-    /// backends behind a JavaScript binding, and `trace-grpc`, the native
-    /// client `trace` sends gRPC through; and above those the three
-    /// backends written with `store-js`, and `queue` and `sql`, which are
-    /// tested over SQLite.
+    /// share, and `native`, what the native adapters share; above those the
+    /// adapters that name `native` or a database's crate, `store-js`, the
+    /// glue of the backends behind a JavaScript binding, `trace-grpc`, the
+    /// native client `trace` sends gRPC through, and `signin-mailer`, over
+    /// `signin` and `mailer`; and above those the three backends written
+    /// with `store-js`, and `queue` and `sql`, which are tested over
+    /// SQLite.
     Edges,
     /// L4: `testkit`, `cassette`, `doctor`.
     Proof,
@@ -73,7 +74,7 @@ pub enum Layer {
     Moth,
     /// Moth's feature crates, each a part an application may leave out:
     /// `moth-sql`, `moth-queue`, `moth-workflow`, `moth-auth`, `moth-otel`,
-    /// `moth-contract`, `moth-mail`. Each names `moth` and the components,
+    /// `moth-contract`. Each names `moth` and the components,
     /// and none names another.
     MothFeatures,
     /// Moth's host crates, the only crates of Moth that name a runtime:

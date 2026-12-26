@@ -600,6 +600,9 @@ pub(super) const ROWS: &[Component] = &[
     // and values, each way of signing in as its engine speaks it, and the
     // refusals, read from and answered as the `http` crate's types.
     at(1, core("lunarlight-signin", Layer::Edges)),
+    // The notices of `signin` sent as mail: its port for them, implemented
+    // over a mailer of `mailer`.
+    at(2, core("lunarlight-signin-mailer", Layer::Edges)),
     // The golden files: a fixture directory is listed and read, an opt-in
     // variable asks for the goldens to be written again, and the tests make
     // their own directories to read. A test's scratch directory is made
@@ -672,10 +675,6 @@ pub(super) const ROWS: &[Component] = &[
     Component {
         outside: Some(&["http"]),
         ..core("lunarlight-moth-contract", Layer::MothFeatures)
-    },
-    Component {
-        outside: Some(&[]),
-        ..core("lunarlight-moth-mail", Layer::MothFeatures)
     },
     // Its hosts, the one kind of crate of Moth that names a runtime: each
     // turns its own request into an `http` crate `Request` and back, over

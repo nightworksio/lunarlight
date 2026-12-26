@@ -316,6 +316,9 @@ pub use lunarlight_mailer as mailer;
 #[cfg(feature = "signin")]
 pub use lunarlight_signin as signin;
 
+#[cfg(feature = "signin-mailer")]
+pub use lunarlight_signin_mailer as signin_mailer;
+
 #[cfg(feature = "store")]
 pub use lunarlight_store as store;
 

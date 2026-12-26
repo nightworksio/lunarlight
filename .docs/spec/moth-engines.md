@@ -13,8 +13,9 @@ Moth, and a feature crate joins it to an application
 | `queue` | L3, rank 3 | messages, consumers, tries, dead letters, the marks of work done and the queue in a table | `moth-queue`: `AppQueues`, an application's consumers |
 | `sql` | L3, rank 3 | typed statements, rows, pages, cursors, factories and the runner of migrations | `moth-sql`: `AppSql`, migrations run as an application starts |
 | `workflow` | L3, rank 1 | steps, their journal, the port of instances and the engine over a store | `moth-workflow`: `AppWorkflows`, an application's workflows and their job |
-| `mailer` | L3, rank 1 | the mailer, its transports, its errors and the wording of a notice | `moth-mail`: the notices of `signin` sent through it |
+| `mailer` | L3, rank 1 | the mailer, its transports, its errors and the wording of a notice | none: an application holds a `Mailer` in its context |
 | `signin` | L3, rank 1 | sessions, bearer tokens, sign-in by a password, a link, a provider or a passkey, the check of a request's origin, policies and every refusal | `moth-auth`: `AppAuth`, which admits a request's session and token, and the arguments of a handler |
+| `signin-mailer` | L3, rank 2 | `Notifier`, which sends the notices of `signin` through a mailer | none: an application hands it to `Passwords` and `MagicLinks` |
 
 Each is an edge: it reads a clock, draws random bytes and reaches a store,
 a database or a server, each through a port it is handed. None is a
@@ -23,13 +24,14 @@ runtime's, and each builds for both wasm32 targets.
 A rank is what a crate's dependencies give it (SPEC 2.2), its tests'
 among them. `queue` and `sql` are tested over SQLite in memory,
 `store-sqlite`, which stands at rank 2. `workflow`, `mailer` and
-`signin` name `pace`, `store` or both, at rank 0.
+`signin` name `pace`, `store` or both, at rank 0, and `signin-mailer`
+names those last two.
 
 ## What goes where
 
 - **A new component** where a program without Moth would take the part by
-  itself. `queue`, `sql`, `workflow`, `mailer` and `signin` are each
-  one.
+  itself. `queue`, `sql`, `workflow`, `mailer`, `signin` and
+  `signin-mailer` are each one.
 - **A component there is** where the type is its subject. `Failure` is
   read from an answer by `pace`'s own `Retry`, so it is `pace`'s, and no
   engine names another for it.
