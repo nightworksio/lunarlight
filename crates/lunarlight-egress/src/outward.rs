@@ -42,8 +42,9 @@ mod classes;
 mod literal;
 
 pub(crate) use classes::ends_at;
-pub use classes::internal;
+pub use classes::{internal, internal_ranges};
 pub use literal::literal;
+pub use lunarlight_ip::Range;
 
 /// Why a host is not one to reach.
 #[derive(Debug, Clone, PartialEq, Eq)]

@@ -293,3 +293,18 @@ fn the_registries_decide_by_the_widest_block_that_refuses() {
         assert!(!internal(ip(reached)), "{reached} was refused");
     }
 }
+
+/// The list holds the registries' ranges and this module's own, in one
+/// order, and is what an address is judged by: neither end of a listed range
+/// is let through.
+#[test]
+fn the_ranges_refused_are_listed_in_order_and_each_refuses() {
+    let listed = internal_ranges();
+    let mut expected = lunarlight_ip::not_public();
+    expected.insert(4, Range::read("168.63.129.16/32").unwrap());
+    assert_eq!(listed, expected);
+    for range in listed {
+        assert!(internal(range.first()), "the first of {range}");
+        assert!(internal(range.last()), "the last of {range}");
+    }
+}
