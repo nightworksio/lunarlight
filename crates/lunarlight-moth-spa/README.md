@@ -59,6 +59,7 @@ the start.
 A platform that serves static files itself does the hashed files better:
 Workers' static assets, a CDN or a proxy in front of a process answer
 them near the visitor, with no program run and none of its memory spent.
+
 Give them the files whose names hold a hash, and keep the page here: its
 policy is made of it, and it is what tells an unknown path from one of
 the app's. A path such a platform answers never reaches the application,
