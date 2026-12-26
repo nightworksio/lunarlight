@@ -70,8 +70,27 @@ func pseudoOf(options map[string]any) (*Pseudo, error) {
 // an error of kind [lunarlight.Request], and a message that would be
 // written longer than one that is read with a [*PseudoRefusedError].
 func (p *Pseudo) Write(text string, syntax Syntax) (string, error) {
+	return pseudoWritten(func(f *native.Frame) (native.Status, error) {
+		return f.Call("lunarlight_messageformat_pseudo", f.Text(text), f.Text(string(syntax)), f.JSON(p.options), f.OutBuffer())
+	})
+}
+
+// Laravel is text, a plain message of Laravel, written as a
+// pseudo-localised one: each segment by itself, and the condition it begins
+// with, the `|` between two and every `:name` as they are. It refuses a
+// message that is, or would be written, longer than one that is read with a
+// [*PseudoRefusedError].
+func (p *Pseudo) Laravel(text string) (string, error) {
+	return pseudoWritten(func(f *native.Frame) (native.Status, error) {
+		return f.Call("lunarlight_messageformat_pseudo_laravel", f.Text(text), f.JSON(p.options), f.OutBuffer())
+	})
+}
+
+// pseudoWritten is the text a call of the engine writes, or its refusal as
+// a [Pseudo] tells it.
+func pseudoWritten(call func(f *native.Frame) (native.Status, error)) (string, error) {
 	written, err := native.Run(component, func(f *native.Frame) (string, error) {
-		if _, err := f.Call("lunarlight_messageformat_pseudo", f.Text(text), f.Text(string(syntax)), f.JSON(p.options), f.OutBuffer()); err != nil {
+		if _, err := call(f); err != nil {
 			return "", err
 		}
 		return f.TakeText()
