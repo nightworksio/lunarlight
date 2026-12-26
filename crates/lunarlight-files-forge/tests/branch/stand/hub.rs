@@ -6,9 +6,15 @@ use base64::Engine as _;
 use base64::engine::general_purpose::STANDARD;
 use lunarlight_forge::Forge;
 use lunarlight_http::{Method, Response};
+use lunarlight_testkit::exchange::response;
 use serde_json::{Value, json};
 
-use super::{BRANCH, Blob, PLAIN, State, blob_of, committed_at, said, text, unescaped, written};
+use super::{
+    BRANCH, Blob, NOT_MOVED, PLAIN, State, blob_of, committed_at, said, text, unescaped, written,
+};
+
+/// The node id GitHub's GraphQL API names the repository by.
+const NODE: &str = "R_1";
 
 /// The sha of the tree the commit `id` holds.
 fn tree_of(id: &str) -> String {
@@ -252,6 +258,59 @@ impl State {
         Some(written(201, &made))
     }
 
+    /// GitHub's GraphQL API, as much of it as moves a branch: the read of the
+    /// repository's node id and of the branch, as late as it is answered,
+    /// and the move of the branch from the commit it is expected at alone.
+    pub(super) fn graphql(&mut self, body: &Value) -> Option<Response> {
+        let (query, variables) = (text(body, "query")?, body.get("variables")?);
+        let branch = format!("refs/heads/{BRANCH}");
+        let Some(input) = variables.get("input") else {
+            let asked = "{ id ref(qualifiedName: $ref) { target { oid } } }";
+            if !query.contains(asked) || text(variables, "ref")? != branch {
+                return None;
+            }
+            let at = self
+                .resolved(BRANCH)
+                .map(|oid| json!({ "target": { "oid": oid } }));
+            let repository = json!({ "id": NODE, "ref": at });
+            return Some(written(
+                200,
+                &json!({ "data": { "repository": repository } }),
+            ));
+        };
+        let [update] = input.get("refUpdates")?.as_array()?.as_slice() else {
+            return None;
+        };
+        if !query.contains("updateRefs(input: $input) { clientMutationId }")
+            || text(input, "repositoryId")? != NODE
+            || text(update, "name")? != branch
+            || update.get("force")? != &Value::Bool(false)
+        {
+            return None;
+        }
+        let (before, sha) = (text(update, "beforeOid")?, text(update, "afterOid")?);
+        if self.head() != Some(&before) || !self.moved_to(&sha)? {
+            return Some(response(200, &[], NOT_MOVED));
+        }
+        let moved = json!({ "updateRefs": { "clientMutationId": null } });
+        Some(written(200, &json!({ "data": moved })))
+    }
+
+    /// Whether the branch is moved on to the commit `sha` the Git data API
+    /// made: only where it is at that commit's parent.
+    fn moved_to(&mut self, sha: &str) -> Option<bool> {
+        let (tree, parent, message) = self.pending.remove(sha)?;
+        let (base, changes) = self.trees.remove(&tree)?;
+        if base != tree_of(&parent) {
+            return None;
+        }
+        let follows = self.head() == Some(&parent);
+        if follows {
+            self.commit_as(sha, changes, &message, PLAIN);
+        }
+        Some(follows)
+    }
+
     /// A rung of GitHub's Git data API: a commit read for its tree, which
     /// Forgejo answers too, a blob, a tree on another, a commit of the tree
     /// on a parent, and the branch moved on to it only where it is still at
@@ -311,15 +370,9 @@ impl State {
                     return None;
                 }
                 let sha = text(body, "sha")?;
-                let (tree, parent, message) = self.pending.remove(&sha)?;
-                let (base, changes) = self.trees.remove(&tree)?;
-                if base != tree_of(&parent) {
-                    return None;
-                }
-                if self.head() != Some(&parent) {
+                if !self.moved_to(&sha)? {
                     return Some(said(422, "Update is not a fast forward"));
                 }
-                self.commit_as(&sha, changes, &message, PLAIN);
                 let moved = json!({ "ref": "refs/heads/state", "object": { "sha": sha } });
                 Some(written(200, &moved))
             }

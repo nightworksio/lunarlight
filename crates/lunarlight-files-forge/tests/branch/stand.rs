@@ -36,6 +36,24 @@ pub const BRANCH: &str = "state";
 /// The mode git gives a plain file.
 pub const PLAIN: &str = "100644";
 
+/// The request that moves GitHub's branch from the commit it is expected at,
+/// as [`Stand::asked`] keeps it: by the field its GraphQL API is asked, as
+/// every request of that API is of one method and path.
+pub const COMPARING_MOVE: &str = "POST /graphql updateRefs";
+
+/// The request that writes several files on `forge` as one commit, by its
+/// method and path: on GitHub the last rung, which moves the branch.
+pub fn several_of(forge: Forge) -> &'static str {
+    match forge {
+        Forge::GitHub => COMPARING_MOVE,
+        Forge::GitLab => "POST /repository/commits",
+        Forge::Forgejo => "POST /contents",
+    }
+}
+
+/// What GitHub answers a move it refuses with.
+const NOT_MOVED: &str = r#"{"data":{"updateRefs":null},"errors":[{"type":"UNPROCESSABLE","path":["updateRefs"],"message":"the branch moved on"}]}"#;
+
 /// What a writer changes: each path to what it holds, or away.
 pub type Changes = Vec<(String, Option<Vec<u8>>)>;
 
@@ -455,6 +473,17 @@ impl Stand {
         self.state().scripted.push_back(scripted);
     }
 
+    /// Answers the next request whose method and path hold `needle`, a
+    /// write, as refused because the branch moved on: as GitHub's GraphQL
+    /// API says it, or by the status every REST API does.
+    pub fn conflicting(&self, needle: &str) {
+        let (status, body) = match needle {
+            COMPARING_MOVE => (200, NOT_MOVED),
+            _ => (409, r#"{"message":"the branch moved on"}"#),
+        };
+        self.answering(needle, status, body);
+    }
+
     /// Answers the next request whose method and path hold `needle` with
     /// nothing, as a connection that broke.
     pub fn unanswered(&self, needle: &str) {
@@ -502,7 +531,16 @@ impl Stand {
         let below = url
             .strip_prefix(self.repository.url())
             .unwrap_or(url.as_str());
-        let line = format!("{} {below}", request.method.as_str());
+        let body: Value = serde_json::from_slice(&request.body).unwrap_or(Value::Null);
+        let graphql =
+            self.forge == Forge::GitHub && url.as_str() == "https://api.github.com/graphql";
+        let line = if graphql {
+            let moves = body.pointer("/variables/input").is_some();
+            let field = if moves { "updateRefs" } else { "repository" };
+            format!("POST /graphql {field}")
+        } else {
+            format!("{} {below}", request.method.as_str())
+        };
         let mut state = self.state();
         state.asked.push(line.clone());
         let scripted = state
@@ -519,13 +557,14 @@ impl Stand {
         }
         let (path, query) = below.split_once('?').unwrap_or((below, ""));
         let query = fields(query);
-        let body: Value = serde_json::from_slice(&request.body).unwrap_or(Value::Null);
         if request.method != Method::Get {
             for changes in std::mem::take(&mut state.racing) {
                 state.commit(changes, "Another writer", PLAIN);
             }
         }
-        let answered = if self.forge == Forge::GitLab {
+        let answered = if graphql {
+            state.graphql(&body)
+        } else if self.forge == Forge::GitLab {
             state.lab(request.method, path, &query, &body)
         } else {
             state.hub(self.forge, request.method, path, &query, &body)
