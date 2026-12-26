@@ -125,7 +125,11 @@ final class JoseAnswers
         }
 
         return [
-            'header' => Jws::jwtHeader(KeyAnswers::algorithm($input->text('algorithm')), $input->maybe('key_id')),
+            'header' => Jws::jwtHeader(
+                KeyAnswers::algorithm($input->text('algorithm')),
+                $input->maybe('key_id'),
+                $input->maybe('typ'),
+            ),
             'claims' => $claims->written()?->expose(),
         ];
     }

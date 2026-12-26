@@ -299,9 +299,11 @@ namespace Lunarlight\Crypto {
 
         /**
          * The header of a JWT signed under `algorithm`: `alg`, `typ` and `kid` where one is given, in
-         * that order with no space; null where JWS gives the algorithm no name.
+         * that order with no space; null where JWS gives the algorithm no name. `typ` is `JWT` unless a
+         * type of its own is given for the kind of JWT it is (RFC 8725, section 3.11), such as
+         * `invite+jwt`.
          */
-        public static function jwtHeader(Algorithm $algorithm, ?string $kid = null): ?string
+        public static function jwtHeader(Algorithm $algorithm, ?string $kid = null, ?string $typ = null): ?string
         {
         }
     }
