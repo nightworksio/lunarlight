@@ -2,13 +2,24 @@
 
 use std::time::Duration;
 
-use lunarlight_http::{Http, HttpError, Method, Request, Response, UnansweredKind};
+use lunarlight_http::{Headers, Http, HttpError, Method, Request, Response, UnansweredKind};
 use lunarlight_secret::SecretText;
 
 use crate::FakeTimer;
 use crate::awaited::awaited;
 use crate::script::{Script, Strayed};
 use crate::when::When;
+
+/// The answer of `status` with `headers` and `body`, as a client hands one
+/// over: the value of each header is held as a received one is.
+#[must_use]
+pub fn received(
+    status: u16,
+    headers: &[(&'static str, &str)],
+    body: impl Into<Vec<u8>>,
+) -> Response {
+    Response::new(status, Headers::received(headers.iter().copied()), body)
+}
 
 /// An [`Http`] that answers the requests a test scripted, each once, and keeps
 /// every request it was sent.

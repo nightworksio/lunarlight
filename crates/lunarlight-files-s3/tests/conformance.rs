@@ -7,13 +7,14 @@ mod conformance {
     use std::collections::BTreeMap;
     use std::fmt::Write as _;
     use std::future::{Future, ready};
-    use std::sync::Mutex;
+    use std::sync::{Arc, Mutex};
 
     use lunarlight_files_s3::{Bucket, Credentials, S3Files, S3Objects};
     use lunarlight_http::percent::{Kept, decode, encode};
+    use lunarlight_http::range;
     use lunarlight_http::{Headers, Http, HttpError, Method, Request, Response, UnansweredKind};
     use lunarlight_secret::Secret;
-    use lunarlight_testkit::conformance::files_conformance;
+    use lunarlight_testkit::conformance::{files_conformance, opened_conformance};
     use lunarlight_testkit::{FakeClock, answered};
 
     /// Where the stand-in's bucket is.
@@ -22,8 +23,9 @@ mod conformance {
     /// S3 in memory: the objects of one bucket, each request answered as S3
     /// answers it, a key that is not there `404` with its error document, a
     /// put that an object already there refuses `412`, an object asked
-    /// after with when it was last put, and its keys listed below a prefix
-    /// and after a key, each name escaped.
+    /// after with its length, its tag and when it was last put, a range of one
+    /// where the tag it is asked by is its own, and its keys listed below a
+    /// prefix and after a key, each name escaped.
     #[derive(Default)]
     struct Stand(Mutex<BTreeMap<String, Vec<u8>>>);
 
@@ -81,6 +83,44 @@ mod conformance {
         Response::new(200, Headers::new(), body)
     }
 
+    /// The entity tag of `object`, which another of other bytes has not.
+    fn tag(object: &[u8]) -> String {
+        let sum = object.iter().fold(7_u64, |sum, byte| {
+            sum.wrapping_mul(31).wrapping_add(u64::from(*byte))
+        });
+        format!("\"{sum:x}\"")
+    }
+
+    /// S3's answer to `request`, a read of `object`: the whole, or the range it
+    /// asks for, where the object is the one it is asked by.
+    fn object(request: &Request, object: &[u8]) -> Response {
+        let tag = tag(object);
+        let asked = request.headers.get("if-match");
+        if asked.is_some_and(|asked| asked.expose().as_str() != tag) {
+            return Response::new(412, Headers::new(), "");
+        }
+        let length = u64::try_from(object.len()).unwrap();
+        let answer = range::answer(request.method, &request.headers, length);
+        let mut told = vec![
+            ("ETag", tag),
+            ("Last-Modified", "Mon, 14 Dec 2026 12:00:00 GMT".to_owned()),
+        ];
+        let range = answer.content_range();
+        told.extend(range.map(|range| ("Content-Range", range.to_string())));
+        let part = range.and_then(|range| range.part());
+        let body = part.map_or(object, |part| {
+            let first = usize::try_from(part.first()).unwrap();
+            &object[first..=usize::try_from(part.last()).unwrap()]
+        });
+        told.push(("Content-Length", body.len().to_string()));
+        let body = if request.method == Method::Head {
+            &[]
+        } else {
+            body
+        };
+        Response::new(answer.status(), Headers::received(told), body)
+    }
+
     impl Stand {
         fn answer(&self, request: &Request) -> Result<Response, HttpError> {
             if let Some(refused) = request.unsendable() {
@@ -109,11 +149,7 @@ mod conformance {
             let mut held = self.0.lock().unwrap();
             let none = "<Error><Code>NoSuchKey</Code><Message>The specified key does not exist.</Message></Error>";
             let answer = match (request.method, held.get(&key)) {
-                (Method::Get, Some(object)) => Response::new(200, Headers::new(), object.clone()),
-                (Method::Head, Some(_)) => {
-                    let told = [("Last-Modified", "Mon, 14 Dec 2026 12:00:00 GMT")];
-                    Response::new(200, Headers::received(told), "")
-                }
+                (Method::Get | Method::Head, Some(held)) => object(request, held),
                 (Method::Put, Some(_)) if request.headers.get("if-none-match").is_some() => {
                     Response::new(412, Headers::new(), "")
                 }
@@ -150,10 +186,11 @@ mod conformance {
         };
         let keys = Credentials::new(Secret::new("AKIDEXAMPLE"), Secret::new("key"));
         let clock = FakeClock::at("2026-12-14T12:00:00Z".parse().unwrap());
-        let objects = S3Objects::new(&bucket, keys, Stand::default(), clock).unwrap();
+        let objects = S3Objects::new(&bucket, keys, Arc::new(Stand::default()), clock).unwrap();
         let files = S3Files::new(objects);
         for _ in 0..2 {
             assert_eq!(answered(files_conformance().run(&files)).unwrap(), Ok(()));
+            assert_eq!(answered(opened_conformance().run(&files)).unwrap(), Ok(()));
         }
     }
 }

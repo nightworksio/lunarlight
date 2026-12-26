@@ -79,6 +79,12 @@ program's, and a sweep told neither is refused.
 A lifecycle rule of the bucket with `AbortIncompleteMultipartUpload` does
 the same with no program, and R2 has one of seven days unless it is changed.
 
+A file opened is a `HEAD`, which says how long it is, and each piece a `GET`
+of at most 1 MiB with a `Range` and an `If-Match` of the tag the `HEAD` said.
+S3 answers `412` once another object is at the key, and the read is refused
+as changed. A service that passes the condition over is held to the tag of
+its answer.
+
 ## Links
 
 `S3Links` signs the right to one object for a time, so that a client

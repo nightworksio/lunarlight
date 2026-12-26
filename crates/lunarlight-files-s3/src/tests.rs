@@ -3,11 +3,12 @@ use std::sync::Arc;
 use std::time::{Duration, UNIX_EPOCH};
 
 use lunarlight_files::{
-    Below, Cursor, EntryKind, Files, FilesErrorKind, Kept, Place, StagedFiles, Walk,
+    Below, Cursor, EntryKind, Files, FilesError, FilesErrorKind, Kept, OpenedFiles, Place,
+    StagedFiles, Walk,
 };
 use lunarlight_http::{Headers, Method, Response};
 use lunarlight_secret::Secret;
-use lunarlight_testkit::{FakeClock, ScriptedHttp, answered};
+use lunarlight_testkit::{FakeClock, ScriptedHttp, answered, received};
 
 use super::*;
 
@@ -552,5 +553,64 @@ fn uploads_a_crash_left_are_let_go_of_by_when_they_were_begun() {
     let files = S3Files::new(objects).sweeping_below(&Below::new("ours").unwrap());
     let swept = answered(files.sweep(before, 9)).unwrap();
     assert_eq!(swept, Ok(1));
+    http.finish().unwrap();
+}
+
+#[test]
+fn a_file_opened_is_asked_for_a_piece_at_a_time_by_its_tag() {
+    const PIECE: usize = 1_048_576;
+    let tag = ("ETag", "\"v1\"");
+    let whole = PIECE + 3;
+    let put = ("Last-Modified", "Mon, 14 Dec 2026 12:00:00 GMT");
+    let length = whole.to_string();
+    let told = received(200, &[("Content-Length", &length), tag, put], "");
+    let first = ("Content-Range", "bytes 0-1048575/1048579");
+    let last = ("Content-Range", "bytes 1048576-1048578/1048579");
+    let http = ScriptedHttp::default()
+        .answering(Method::Head, KEPT, told)
+        .answering(
+            Method::Get,
+            KEPT,
+            received(206, &[tag, first], vec![7; PIECE]),
+        )
+        .answering(
+            Method::Get,
+            KEPT,
+            received(206, &[tag, last], b"end".to_vec()),
+        )
+        .answering(Method::Get, KEPT, answer(412, ""))
+        .answering(Method::Get, KEPT, answer(500, ""));
+    let http = Arc::new(http);
+    let objects = S3Objects::new(&bucket(), keys(), Arc::clone(&http), clock()).unwrap();
+    let files = S3Files::new(objects);
+    let mut file = answered(files.open(&path())).unwrap().unwrap().unwrap();
+    let version = file.version_erased();
+    assert_eq!((version.length, version.tag.as_str()), (1_048_579, tag.1));
+    assert_eq!(version.modified, SystemTime::try_from(clock().now()).ok());
+    let mut read = |first| answered(file.read_boxed(first, u64::MAX)).unwrap();
+    assert_eq!(read(0).unwrap().len(), PIECE);
+    assert_eq!(read(1_048_576), Ok(b"end".to_vec()));
+    let reason = |refused: Result<_, FilesError>| refused.unwrap_err().reason();
+    assert_eq!(reason(read(0)), FilesErrorKind::Changed);
+    assert_eq!(reason(read(0)), FilesErrorKind::Refused);
+    http.finish().unwrap();
+    let header = |at: usize, name| {
+        let sent: &lunarlight_http::Request = &http.sent()[at];
+        sent.headers.get(name).unwrap().expose().to_string()
+    };
+    assert_eq!(header(1, "Range"), "bytes=0-1048575");
+    assert_eq!(header(2, "Range"), "bytes=1048576-1048578");
+    assert_eq!(header(2, "If-Match"), tag.1);
+}
+
+#[test]
+fn an_object_of_no_tag_is_not_opened_and_no_piece_lies_past_what_is_counted() {
+    let length = [("Content-Length", "3")];
+    let http = ScriptedHttp::default().answering(Method::Head, KEPT, received(200, &length, ""));
+    let objects = S3Objects::new(&bucket(), keys(), &http, clock()).unwrap();
+    let untagged = answered(objects.stored("state/kept.json")).unwrap();
+    assert_eq!(untagged.unwrap_err().reason(), FilesErrorKind::Refused);
+    let past = answered(objects.get_piece("a", "\"v1\"", u64::MAX, 2)).unwrap();
+    assert_eq!(past.unwrap_err().detail(), "no object holds those bytes");
     http.finish().unwrap();
 }

@@ -254,7 +254,7 @@ pub use dialer::{ScriptedDialer, ScriptedStream};
 #[cfg(feature = "files")]
 pub use files::FakeFiles;
 #[cfg(feature = "http")]
-pub use http::ScriptedHttp;
+pub use http::{ScriptedHttp, received};
 #[cfg(feature = "llm")]
 pub use infer::ScriptedInfer;
 #[cfg(feature = "pace")]

@@ -1,14 +1,9 @@
-use lunarlight_http::Headers;
+use lunarlight_testkit::received;
 
 use super::*;
 use crate::s3::tests::bucket;
 
 const TAG: &str = "\"v1\"";
-
-/// S3's answer of `status` with `headers` and `body`.
-fn answer(status: u16, headers: &[(&'static str, &str)], body: &str) -> Response {
-    Response::new(status, Headers::received(headers.iter().copied()), body)
-}
 
 /// The bytes from `first` to `last`.
 fn part(first: u64, last: u64) -> Part {
@@ -34,14 +29,14 @@ fn a_piece_is_asked_for_of_one_version() {
 fn an_object_is_told_by_its_length_its_tag_and_its_time() {
     let put = ("Last-Modified", "Mon, 14 Dec 2026 12:00:00 GMT");
     let told = [("Content-Length", "7"), ("ETag", TAG), put];
-    let whole = stored(&answer(200, &told, "")).unwrap().unwrap();
+    let whole = stored(&received(200, &told, "")).unwrap().unwrap();
     assert_eq!((whole.length, whole.tag.as_str()), (7, TAG));
     let at = "2026-12-14T12:00:00Z".parse().unwrap();
     assert_eq!(whole.modified, Some(at));
-    let undated = stored(&answer(200, &told[..2], "")).unwrap().unwrap();
+    let undated = stored(&received(200, &told[..2], "")).unwrap().unwrap();
     assert_eq!(undated.modified, None);
-    assert_eq!(stored(&answer(404, &told, "")), Ok(None));
-    let denied = stored(&answer(403, &told, "")).unwrap_err();
+    assert_eq!(stored(&received(404, &told, "")), Ok(None));
+    let denied = stored(&received(403, &told, "")).unwrap_err();
     assert_eq!(denied.reason(), S3Kind::Refused);
     for untold in [
         &told[1..],
@@ -49,7 +44,7 @@ fn an_object_is_told_by_its_length_its_tag_and_its_time() {
         &[told[0], ("ETag", "W/\"v1\"")],
         &[told[0], ("ETag", "v1")],
     ] {
-        let refused = stored(&answer(200, untold, "")).unwrap_err();
+        let refused = stored(&received(200, untold, "")).unwrap_err();
         assert_eq!(refused.reason(), S3Kind::Unversioned, "{untold:?}");
     }
 }
@@ -57,7 +52,7 @@ fn an_object_is_told_by_its_length_its_tag_and_its_time() {
 #[test]
 fn a_piece_is_every_byte_that_was_asked_for_of_the_version_that_was() {
     let read = |status, headers: &[(&'static str, &str)], body: &str| {
-        piece(answer(status, headers, body), TAG, part(2, 4)).map_err(|error| error.reason())
+        piece(received(status, headers, body), TAG, part(2, 4)).map_err(|error| error.reason())
     };
     let tag = ("ETag", TAG);
     let range = ("Content-Range", "bytes 2-4/9");

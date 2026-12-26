@@ -82,6 +82,12 @@
 //! A lifecycle rule of the bucket with `AbortIncompleteMultipartUpload` does
 //! the same with no program, and R2 has one of seven days unless it is changed.
 //!
+//! A file opened is a `HEAD`, which says how long it is, and each piece a `GET`
+//! of at most 1 MiB with a `Range` and an `If-Match` of the tag the `HEAD` said.
+//! S3 answers `412` once another object is at the key, and the read is refused
+//! as changed. A service that passes the condition over is held to the tag of
+//! its answer.
+//!
 //! # Links
 //!
 //! [`S3Links`] signs the right to one object for a time, so that a client
@@ -124,7 +130,11 @@ use std::time::SystemTime;
 use lunarlight_aws::s3::{self, S3Error, S3Kind};
 use lunarlight_aws::{Endpoint, REGION, Rules, Signer, configured, shown_endpoint};
 use lunarlight_clock::Clock;
-use lunarlight_files::{Keys, ObjectFiles, Objects, ObjectsError, PartedObjects, Unfinished};
+use lunarlight_files::{
+    FilesErrorKind, Keys, ObjectFiles, Objects, ObjectsError, PartedObjects, RangedObjects,
+    Unfinished, Version,
+};
+use lunarlight_http::range::Part;
 use lunarlight_http::{Http, Request, Response};
 
 mod links;
@@ -398,6 +408,46 @@ impl<H: Http, C: Clock> PartedObjects for S3Objects<H, C> {
             })
         });
         uploads.collect()
+    }
+}
+
+/// How many bytes of a file are asked for at once: enough that a request for
+/// each is a small part of the time they take, and few enough that a Worker or
+/// a component hands out many files at once.
+const PIECE: u64 = 1 << 20;
+
+/// S3's `GET` of a range, held to an `If-Match`, which R2's S3 API has as well.
+impl<H: Http, C: Clock> RangedObjects for S3Objects<H, C> {
+    fn piece_bytes(&self) -> u64 {
+        PIECE
+    }
+
+    async fn stored(&self, key: &str) -> Result<Option<Version>, ObjectsError> {
+        let answer = self.sent(self.bucket.head(key)).await?;
+        let stored = s3::stored(&answer).map_err(ObjectsError::refused)?;
+        Ok(stored.map(|stored| Version {
+            length: stored.length,
+            tag: stored.tag,
+            // A time the platform's clock does not hold is no time to answer.
+            modified: stored.modified.and_then(|put| put.try_into().ok()),
+        }))
+    }
+
+    async fn get_piece(
+        &self,
+        key: &str,
+        tag: &str,
+        first: u64,
+        length: u64,
+    ) -> Result<Vec<u8>, ObjectsError> {
+        let last = first.checked_add(length.saturating_sub(1));
+        let piece = last.and_then(|last| Part::new(first, last));
+        let piece = piece.ok_or_else(|| ObjectsError::refused("no object holds those bytes"))?;
+        let answer = self.sent(self.bucket.get_piece(key, tag, piece)).await?;
+        s3::piece(answer, tag, piece).map_err(|error| match error.reason() {
+            S3Kind::Changed => ObjectsError::new(FilesErrorKind::Changed, error),
+            _ => ObjectsError::refused(error),
+        })
     }
 }
 
