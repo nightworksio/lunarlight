@@ -16,6 +16,9 @@ holds connections serves one, so it fails to build anywhere else:
 | Cloudflare Workers | yes, in the isolate and in a Durable Object |
 | Spin, Fastly Compute, AWS Lambda | no |
 
+A native process holds 256 at a time unless you
+[set another number](hosts.md#its-bounds), and answers one more `503`.
+
 On Lambda this does not compile, by design:
 
 <!-- from: crates/lunarlight-moth-lambda/src/lib.rs -->

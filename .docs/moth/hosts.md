@@ -20,19 +20,80 @@ neither does one with a stream or a socket on a host that holds no
 connection: that is an `App<C, Held>`, and such a host takes an `App<C>`.
 
 A host answers in the application's place only where the application
-cannot, with its status alone: `503` where it did not start, `400` where
-the request cannot be handed to it. A body that breaks off is the
-application's own refusal, `broken`.
+cannot, with its status alone: `503` where it did not start or the host
+holds as many streams and sockets as it may, `400` where the request
+cannot be handed to it. A body that breaks off is the application's own
+refusal, `broken`, and on a native process one that is late, `late`.
 
 ## A native process
 
 [`lunarlight-moth-tokio`](../../crates/lunarlight-moth-tokio/README.md)
-serves HTTP/1.1 and HTTP/2 on one port with `hyper`, keeps its data in
-Postgres or a SQLite file, fires jobs on a timer and polls queues from a
-table. [Getting started](getting-started.md) runs one.
+serves HTTP/1.1 with `hyper`, keeps its data in Postgres or a SQLite
+file, fires jobs on a timer and polls queues from a table.
+[Getting started](getting-started.md) runs one.
 
 It stops on `SIGTERM` or ctrl-c: no new connection, and the requests
 under way get the configured grace before they are cut.
+
+### Without a database
+
+`Server` serves an application and opens nothing for it. Scheduled jobs
+run; an application that consumes a queue is refused:
+
+<!-- from: crates/lunarlight-moth-tokio/src/server.rs -->
+
+```rust
+use lunarlight_moth::App;
+use lunarlight_moth_tokio::{Server, listen_from_environment};
+
+#[tokio::main(flavor = "current_thread")]
+async fn main() -> Result<(), Box<dyn std::error::Error>> {
+    let listen = listen_from_environment(|name| std::env::var(name).ok())?;
+    let app = App::new(()).get("/hello", || async { "hello" })?;
+    Server::new().serve(app, listen).await?;
+    Ok(())
+}
+```
+
+Take the crate with `default-features = false` to leave SQLite, Postgres
+and the outgoing clients out of the build.
+
+### Its bounds
+
+The server is bounded before you tune it. `Connections` holds the
+numbers, on `Config::connections` or given to a `Server`:
+
+<!-- from: crates/lunarlight-moth-tokio/src/connections.rs -->
+
+```rust
+use std::time::Duration;
+
+use lunarlight_moth_tokio::{Connections, Server};
+
+let mut connections = Connections::new();
+connections.held = 400;
+connections.body = Duration::from_secs(120);
+let server = Server::new().connections(connections);
+```
+
+| Setting | Default | Change it when |
+|---|---|---|
+| `most` | 512 connections at a time | the process may open more than 1,024 files |
+| `held` | 256 streams and WebSockets | the application is mostly these; raise `most` too |
+| `head` | 30 s to send a head, or idle | your proxy keeps idle connections longer |
+| `body` | 30 s for a whole body | you raise `Limits::body` |
+| `stalled` | 30 s with nothing read | clients pause for longer |
+| `life` | 5 min | a handler runs for longer |
+| `rest` | 100 ms after a failed accept | rarely |
+| `kept` | `true` | each connection should carry one request |
+| `protocols` | HTTP/1.1 alone | your proxy speaks HTTP/2 to the process |
+
+When every place is taken, the next connection waits. One stream or
+WebSocket more than `held` is answered `503`. The host's log says both.
+
+Put a proxy that limits each client in front of a process on the
+internet. The server has no limit for each address, so one client that
+keeps connecting could take every place.
 
 ## Cloudflare Workers
 
