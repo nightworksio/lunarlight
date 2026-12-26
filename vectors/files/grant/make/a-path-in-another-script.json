@@ -1,0 +1,18 @@
+{
+  "component": "files",
+  "case": "grant/make/a-path-in-another-script",
+  "input": {
+    "key_hex": "000102030405060708090a0b0c0d0e0f101112131415161718191a1b1c1d1e1f",
+    "route": "files",
+    "now": "2026-12-26T12:00:00Z",
+    "seconds": 900,
+    "path": "in/ü \"b\"u.png"
+  },
+  "expect": {
+    "ok": {
+      "claims": "{\"aud\":\"files\",\"exp\":1798287300,\"htm\":\"GET\",\"path\":\"in/ü \\\"b\\\"u.png\"}",
+      "grant": "eyJhbGciOiJIUzI1NiIsInR5cCI6ImZpbGVzLWdyYW50K2p3dCJ9.eyJhdWQiOiJmaWxlcyIsImV4cCI6MTc5ODI4NzMwMCwiaHRtIjoiR0VUIiwicGF0aCI6ImluL8O8IFwiYlwidS5wbmcifQ.DlVXWMd296lsSVwJf2XegsErpu6ufPHqPeS5cb9Y-50",
+      "expires": 1798287300
+    }
+  }
+}

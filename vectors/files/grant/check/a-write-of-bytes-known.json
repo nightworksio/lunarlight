@@ -1,0 +1,19 @@
+{
+  "component": "files",
+  "case": "grant/check/a-write-of-bytes-known",
+  "input": {
+    "key_hex": "000102030405060708090a0b0c0d0e0f101112131415161718191a1b1c1d1e1f",
+    "route": "files",
+    "now": "2026-12-26T12:00:00Z",
+    "grant": "eyJhbGciOiJIUzI1NiIsInR5cCI6ImZpbGVzLWdyYW50K2p3dCJ9.eyJhdWQiOiJmaWxlcyIsImV4cCI6MTc5ODI4NzMwMCwiaHRtIjoiUFVUIiwicGF0aCI6ImluL3Bob3RvLnBuZyIsIm1lZGlhIjoidGV4dC9wbGFpbiIsIm1vc3QiOjUsInNoYTI1NiI6IkxQSk51bC13b3c0bTZEc3F4Ym5pbmhzV0hsd2ZwMEplY3dRellwT0xtQ1EifQ.KKHNHl2rHRnS6QZToYDDYkMDmmXbAbDDl7H5KlOuIAQ",
+    "method": "PUT",
+    "path": "in/photo.png"
+  },
+  "expect": {
+    "ok": {
+      "media_type": "text/plain",
+      "most": 5,
+      "sha256_hex": "2cf24dba5fb0a30e26e83b2ac5b9e29e1b161e5c1fa7425e73043362938b9824"
+    }
+  }
+}

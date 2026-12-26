@@ -1,0 +1,15 @@
+{
+  "component": "files",
+  "case": "grant/takes/nothing-where-nothing-may-be",
+  "input": {
+    "upload": {
+      "media_type": "text/plain",
+      "most": 0
+    },
+    "sent_as": "text/plain",
+    "contents_hex": ""
+  },
+  "expect": {
+    "ok": null
+  }
+}
