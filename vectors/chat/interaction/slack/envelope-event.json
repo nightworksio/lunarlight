@@ -1,0 +1,22 @@
+{
+  "component": "chat",
+  "case": "interaction/slack/envelope-event",
+  "input": {
+    "inbox": {
+      "vendor": "slack"
+    },
+    "now": "2027-01-15T08:00:00Z",
+    "envelope": "events_api",
+    "body": "{\"type\":\"event_callback\",\"event\":{\"type\":\"app_mention\",\"user\":\"U0123ABCD\",\"text\":\"hello\"}}"
+  },
+  "expect": {
+    "ok": {
+      "read": [
+        {
+          "kind": "other"
+        }
+      ],
+      "acknowledgement": ""
+    }
+  }
+}

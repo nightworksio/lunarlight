@@ -7,7 +7,13 @@
 //! in RFC 3339, each `null` where the service names none.
 //!
 //! A `reply/` case may name `buttons`, as a `post` names them, which the
-//! answer carries.
+//! answer carries, and `parts` in place of `markdown`, each `{ "text",
+//! "html" }`, a message already written, `html` where it has any.
+//!
+//! A delivery may name `envelope`, the kind of the Socket Mode envelope a
+//! Slack app's own session received it in, and is then read with no
+//! signature, from an envelope that a session read from a frame of its
+//! connection: the body, which is JSON, is its payload.
 //!
 //! A delivery may name `gateway`, `true` where the bot's own Discord
 //! Gateway session received it, and is then read with no signature, as
@@ -69,6 +75,7 @@ use lunarlight_chat::{
 };
 use lunarlight_crypto_rustcrypto::RustCrypto;
 use lunarlight_gateway::discord::{Dispatch, Effect, Identify, Session, Settings};
+use lunarlight_gateway::slack::{self, Envelope, Link};
 use lunarlight_http::Headers;
 use lunarlight_secret::Secret;
 use lunarlight_testkit::{FakeClock, FakeRandom, answered};
@@ -110,6 +117,8 @@ struct Delivered {
     markdown: Option<String>,
     #[serde(default)]
     gateway: bool,
+    envelope: Option<String>,
+    parts: Option<Vec<Line>>,
     #[serde(default)]
     buttons: Vec<Pressed>,
 }
@@ -186,6 +195,29 @@ fn dispatched(body: &str) -> Dispatch {
     }
 }
 
+/// The envelope of `kind` a Socket Mode session hands over whose payload is
+/// `body`, read from a frame of its own connection, as an [`Envelope`] can
+/// only be made.
+fn enveloped(kind: &str, body: &str) -> Envelope {
+    let now = Timestamp::UNIX_EPOCH;
+    let token = Secret::new("xapp-test-token".to_owned());
+    let mut session =
+        slack::Session::new(token, slack::Settings::new(), FakeRandom::of([])).unwrap();
+    drop(session.start());
+    let opened = r#"{"ok":true,"url":"wss://wss.slack.com/link/?ticket=1"}"#;
+    let opened = response(200, Vec::new(), Some(opened.to_owned()));
+    drop(session.answered(now, &Ok(opened)));
+    let frame = format!(r#"{{"envelope_id":"e-1","type":"{kind}","payload":{body}}}"#);
+    match session
+        .received(now, Link::new(1), &frame)
+        .unwrap()
+        .as_slice()
+    {
+        [slack::Effect::Envelope(envelope)] => envelope.clone(),
+        other => panic!("{other:?} is no envelope"),
+    }
+}
+
 /// The delivery `delivered` carries, checked at its time as
 /// `lunarlight-webhook` checks one and read; or what is expected of it
 /// where it is refused.
@@ -197,6 +229,8 @@ fn received(delivered: &Delivered) -> Result<(Inbox, Vec<Interaction>), Json> {
     let verifier = RustCrypto::verifying().taking_rsa_from(openid::FEWEST_RSA_BITS);
     let read = if delivered.gateway {
         inbox.read_dispatch(&dispatched(&delivered.body))
+    } else if let Some(kind) = &delivered.envelope {
+        inbox.read_envelope(&enveloped(kind, &delivered.body))
     } else if let Some(scheme) = inbox.scheme() {
         let keys: Keys = delivered
             .keys
@@ -313,7 +347,6 @@ pub(crate) fn replying(input: Json) -> Json {
         Ok(target) => target,
         Err(error) => return refused(&error),
     };
-    let markdown = delivered.markdown.as_deref().unwrap();
     let buttons = match delivered
         .buttons
         .iter()
@@ -324,7 +357,12 @@ pub(crate) fn replying(input: Json) -> Json {
         Err(error) => return refused(&error),
     };
     let seen = seen(delivered.seen.as_deref());
-    match target.answer_with(reply, markdown, seen, &buttons) {
+    let answer = match (&delivered.markdown, &delivered.parts) {
+        (Some(markdown), None) => target.answer_with(reply, markdown, seen, &buttons),
+        (None, Some(parts)) => target.answer_written_with(reply, &lines(parts), seen, &buttons),
+        _ => panic!("an answer is of markdown or of parts already written"),
+    };
+    match answer {
         Ok(requests) => json!({ "ok": requests.iter().map(written).collect::<Vec<_>>() }),
         Err(error) => refused(&error),
     }
@@ -499,6 +537,19 @@ struct AnswerWritten {
     buttons: Vec<Pressed>,
 }
 
+/// The messages already written that `parts` names.
+fn lines(parts: &[Line]) -> Vec<Written<'_>> {
+    parts
+        .iter()
+        .map(|part| {
+            let line = Written::new(&part.text);
+            part.html
+                .as_deref()
+                .map_or(line, |html| line.with_html(html))
+        })
+        .collect()
+}
+
 /// The reply `kept` names.
 fn kept(kept: &Kept) -> Result<Reply, Error> {
     Reply::kept(&kept.room, &kept.event, kept.thread.as_deref())
@@ -507,16 +558,7 @@ fn kept(kept: &Kept) -> Result<Reply, Error> {
 /// A `call/` case of `answer_written`.
 fn answering_written(input: &Json) -> Json {
     let asked = AnswerWritten::deserialize(input).unwrap();
-    let parts: Vec<Written<'_>> = asked
-        .parts
-        .iter()
-        .map(|part| {
-            let line = Written::new(&part.text);
-            part.html
-                .as_deref()
-                .map_or(line, |html| line.with_html(html))
-        })
-        .collect();
+    let parts = lines(&asked.parts);
     let seen = seen(asked.seen.as_deref());
     let answer = || -> Result<Json, Error> {
         let reply = kept(&asked.reply)?;
