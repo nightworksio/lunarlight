@@ -553,6 +553,25 @@ fn a_teams_webhook_not_addressed_cuts_a_post_and_writes_no_request() {
 }
 
 #[test]
+fn a_slack_webhook_not_addressed_cuts_a_post_and_writes_no_request() {
+    let url = "https://hooks.slack.com/services/T0/B0/abc";
+    let unaddressed = Target::slack_webhook_unaddressed();
+    let hook = Target::slack_webhook(secret(url)).unwrap();
+    assert_eq!(unaddressed.vendor(), Vendor::Slack);
+    assert!(unaddressed.is_webhook());
+    assert!(!unaddressed.is_addressed());
+    let post = crate::Post::new("t", "words").unwrap();
+    let thread = unaddressed.cut(&post).unwrap();
+    assert_eq!(thread, hook.cut(&post).unwrap());
+    let refused = unaddressed.request(&thread, 0, &[]).unwrap_err();
+    assert_eq!(
+        (refused.reason(), refused.vendor()),
+        (Kind::BadUrl, Some(Vendor::Slack))
+    );
+    assert_eq!(unaddressed.addressed(secret(url)).unwrap(), hook);
+}
+
+#[test]
 fn a_discord_forum_is_addressed_to_no_thread() {
     let threaded = "https://discord.com/api/webhooks/1/x?thread_id=2";
     let plain = Target::discord_webhook(secret("https://discord.com/api/webhooks/1/x")).unwrap();
