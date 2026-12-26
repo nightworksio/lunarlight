@@ -1,0 +1,26 @@
+{
+  "component": "registry",
+  "case": "request/namespace-packagist-mirror-listed-by-packagist",
+  "input": {
+    "registry": "packagist",
+    "call": "namespace",
+    "namespace": "acme",
+    "api": "https://mirror.example",
+    "token": "hunter2",
+    "vendors": {
+      "listing": "packagist",
+      "base": "https://packagist.org"
+    }
+  },
+  "expect": {
+    "ok": {
+      "method": "GET",
+      "url": "https://packagist.org/packages/list.json?vendor=acme",
+      "headers": [
+        "Accept: application/json",
+        "User-Agent: lunarlight-registry"
+      ],
+      "body": null
+    }
+  }
+}

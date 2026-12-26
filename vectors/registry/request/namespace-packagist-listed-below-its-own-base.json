@@ -1,0 +1,27 @@
+{
+  "component": "registry",
+  "case": "request/namespace-packagist-listed-below-its-own-base",
+  "input": {
+    "registry": "packagist",
+    "call": "namespace",
+    "namespace": "acme",
+    "api": "https://mirror.example/composer",
+    "token": "hunter2",
+    "vendors": {
+      "listing": "packagist",
+      "base": "https://mirror.example/composer"
+    }
+  },
+  "expect": {
+    "ok": {
+      "method": "GET",
+      "url": "https://mirror.example/composer/packages/list.json?vendor=acme",
+      "headers": [
+        "Accept: application/json",
+        "User-Agent: lunarlight-registry",
+        "Authorization: Basic dG9rZW46aHVudGVyMg=="
+      ],
+      "body": null
+    }
+  }
+}
