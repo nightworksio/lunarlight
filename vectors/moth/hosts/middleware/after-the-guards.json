@@ -53,11 +53,11 @@
   "expect": {
     "ok": [
       {
-        "status": 404,
+        "status": 410,
         "headers": {
-          "content-type": "application/problem+json"
+          "content-type": "text/plain; charset=utf-8"
         },
-        "kind": "not_found"
+        "body": "closed"
       },
       {
         "status": 405,

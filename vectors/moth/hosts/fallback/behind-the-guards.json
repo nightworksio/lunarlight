@@ -1,0 +1,77 @@
+{
+  "component": "moth",
+  "case": "hosts/fallback/behind-the-guards",
+  "input": {
+    "exchanges": [
+      {
+        "method": "GET",
+        "path": "/elsewhere/a",
+        "headers": [
+          [
+            "host",
+            "attacker.example"
+          ]
+        ]
+      },
+      {
+        "method": "POST",
+        "path": "/elsewhere/a",
+        "body": "seventeen bytes!!"
+      },
+      {
+        "method": "GET",
+        "path": "/elsewhere/a",
+        "headers": [
+          [
+            "x-closed",
+            "1"
+          ]
+        ]
+      },
+      {
+        "method": "GET",
+        "path": "/elsewhere/a",
+        "headers": [
+          [
+            "origin",
+            "https://elsewhere.example"
+          ]
+        ]
+      }
+    ]
+  },
+  "expect": {
+    "ok": [
+      {
+        "status": 421,
+        "headers": {
+          "content-type": "application/problem+json"
+        },
+        "kind": "misdirected"
+      },
+      {
+        "status": 413,
+        "headers": {
+          "content-type": "application/problem+json"
+        },
+        "kind": "too_large"
+      },
+      {
+        "status": 410,
+        "headers": {
+          "content-type": "text/plain; charset=utf-8"
+        },
+        "body": "closed"
+      },
+      {
+        "status": 200,
+        "headers": {
+          "access-control-allow-origin": "*",
+          "access-control-expose-headers": "x-request-id",
+          "content-type": "text/plain; charset=utf-8"
+        },
+        "body": "GET a of 0 bytes"
+      }
+    ]
+  }
+}

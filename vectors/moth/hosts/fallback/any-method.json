@@ -1,0 +1,80 @@
+{
+  "component": "moth",
+  "case": "hosts/fallback/any-method",
+  "input": {
+    "exchanges": [
+      {
+        "method": "GET",
+        "path": "/elsewhere/a/b"
+      },
+      {
+        "method": "HEAD",
+        "path": "/elsewhere/a/b"
+      },
+      {
+        "method": "POST",
+        "path": "/elsewhere/a",
+        "body": "a note"
+      },
+      {
+        "method": "PUT",
+        "path": "/elsewhere/a",
+        "body": "another note"
+      },
+      {
+        "method": "DELETE",
+        "path": "/elsewhere/a?all=yes"
+      },
+      {
+        "method": "OPTIONS",
+        "path": "/elsewhere/a"
+      }
+    ]
+  },
+  "expect": {
+    "ok": [
+      {
+        "status": 200,
+        "headers": {
+          "content-type": "text/plain; charset=utf-8"
+        },
+        "body": "GET a/b of 0 bytes"
+      },
+      {
+        "status": 200,
+        "headers": {
+          "content-type": "text/plain; charset=utf-8"
+        },
+        "body": ""
+      },
+      {
+        "status": 200,
+        "headers": {
+          "content-type": "text/plain; charset=utf-8"
+        },
+        "body": "POST a of 6 bytes"
+      },
+      {
+        "status": 200,
+        "headers": {
+          "content-type": "text/plain; charset=utf-8"
+        },
+        "body": "PUT a of 12 bytes"
+      },
+      {
+        "status": 200,
+        "headers": {
+          "content-type": "text/plain; charset=utf-8"
+        },
+        "body": "DELETE a of 0 bytes"
+      },
+      {
+        "status": 200,
+        "headers": {
+          "content-type": "text/plain; charset=utf-8"
+        },
+        "body": "OPTIONS a of 0 bytes"
+      }
+    ]
+  }
+}

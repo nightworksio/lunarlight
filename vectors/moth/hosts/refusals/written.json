@@ -1,0 +1,87 @@
+{
+  "component": "moth",
+  "case": "hosts/refusals/written",
+  "input": {
+    "exchanges": [
+      {
+        "method": "GET",
+        "path": "/noted?note=milk"
+      },
+      {
+        "method": "GET",
+        "path": "/noted"
+      },
+      {
+        "method": "HEAD",
+        "path": "/noted"
+      },
+      {
+        "method": "GET",
+        "path": "/noted",
+        "headers": [
+          [
+            "origin",
+            "https://elsewhere.example"
+          ]
+        ]
+      },
+      {
+        "method": "GET",
+        "path": "/noted?note=milk&note=bread"
+      },
+      {
+        "method": "DELETE",
+        "path": "/noted"
+      }
+    ]
+  },
+  "expect": {
+    "ok": [
+      {
+        "status": 200,
+        "headers": {
+          "content-type": "text/plain; charset=utf-8"
+        },
+        "body": "milk"
+      },
+      {
+        "status": 400,
+        "headers": {
+          "content-type": "text/plain; charset=utf-8"
+        },
+        "body": "a note is missing"
+      },
+      {
+        "status": 400,
+        "headers": {
+          "content-type": "text/plain; charset=utf-8"
+        },
+        "body": ""
+      },
+      {
+        "status": 400,
+        "headers": {
+          "access-control-allow-origin": "*",
+          "access-control-expose-headers": "x-request-id",
+          "content-type": "text/plain; charset=utf-8"
+        },
+        "body": "a note is missing"
+      },
+      {
+        "status": 400,
+        "headers": {
+          "content-type": "application/problem+json"
+        },
+        "kind": "repeated"
+      },
+      {
+        "status": 405,
+        "headers": {
+          "allow": "GET, HEAD",
+          "content-type": "application/problem+json"
+        },
+        "kind": "method_not_allowed"
+      }
+    ]
+  }
+}
