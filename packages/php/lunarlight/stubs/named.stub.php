@@ -14,7 +14,8 @@ namespace Lunarlight\Named {
 
     /**
      * How many edits a misspelt name may be from a known one and still be taken for it: one edit
-     * for every `lettersPerEdit` characters of the misspelt name, and never fewer than `fewest`.
+     * for every `lettersPerEdit` characters of the misspelt name, and never fewer than `fewest`, or,
+     * as {@see Budget::adding()} makes one, that share and `fewest` together.
      *
      * A short name has few letters to go wrong, so a share of its length alone would allow it none,
      * and `fewest` lets a two-letter name still find its one-letter slip. A long name has room for
@@ -47,6 +48,17 @@ namespace Lunarlight\Named {
         {
         }
 
+        /**
+         * A budget of `fewest` edits, and one more for every `letters` characters of the misspelt
+         * name. It grows from the first characters on, where {@see Budget::of()} allows `fewest`
+         * alone until the share of the length passes it. A `letters` of 0 adds nothing.
+         *
+         * @throws ValueError where either is below zero
+         */
+        public static function adding(int $fewest, int $letters): self
+        {
+        }
+
         /** The fewest edits it allows any name. */
         public function fewest(): int
         {
@@ -54,6 +66,14 @@ namespace Lunarlight\Named {
 
         /** How many characters of a name each further edit takes, or 0 where the length allows none. */
         public function lettersPerEdit(): int
+        {
+        }
+
+        /**
+         * Whether the share of the length is added to the fewest, as {@see Budget::adding()} makes
+         * one, or allowed in its place where it is more.
+         */
+        public function adds(): bool
         {
         }
 

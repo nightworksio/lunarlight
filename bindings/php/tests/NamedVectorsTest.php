@@ -64,6 +64,10 @@ final class NamedVectorsTest extends VectorsTestCase
         }
         $budget = $input->object('budget');
 
-        return Budget::of($budget->number('fewest'), $budget->number('letters_per_edit'));
+        [$fewest, $letters] = [$budget->number('fewest'), $budget->number('letters_per_edit')];
+
+        $adds = $budget->has('adds') && $budget->any('adds') === true;
+
+        return $adds ? Budget::adding($fewest, $letters) : Budget::of($fewest, $letters);
     }
 }
