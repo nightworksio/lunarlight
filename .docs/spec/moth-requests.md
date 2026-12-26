@@ -28,7 +28,8 @@ redirects and files a handler answers with; and what a test asks of it.
 A group's guard is a function of what the `http` crate holds of a
 request, its extensions among it, that lets the request past or refuses
 it. It does not wait, as an extractor does not: who sent a request is
-found by an admission, and read from the extensions.
+found by an admission, and read from the extensions, where `Group::wired`
+says that the group reads it.
 
 - What a group holds a request by is given before its routes are added,
   so no route is added ahead of it.
@@ -36,9 +37,9 @@ found by an admission, and read from the extensions.
   guards in the order they were given, then its rate limits, then its
   middleware in the order it was given. The first that does not let a
   request past answers it.
-- A group is passed once a route of it is found, each admission ran and
-  each `Before` of the application let the request past, and before the
-  handler's extractors.
+- A group is passed once a route of it is found, each admission it reads
+  ran and each `Before` of the application let the request past, and before
+  the handler's extractors.
 - A path under the prefix that no route matches is the fallback's, or
   `404`, and one routed for other methods `405`; none is asked of a group.
 
@@ -49,7 +50,9 @@ and whether it fails open or closed.
 - A request is counted after the group's guards, so one a guard refuses
   costs a limit nothing, and before its middleware, so one past a limit
   is not worked on.
-- The admissions ran, so a subject may be the account one of them found.
+- The admissions ran, so a subject may be the account one of them found,
+  named by `Group::wired`. A subject that is not named finds nobody, and
+  the log says that the limit may hold nobody.
 - Each route has buckets of its own. A subject is counted under the
   route's template, written with its length before it, so no path a
   request writes reaches a fresh bucket and no subject of one route
@@ -64,7 +67,7 @@ matches, whatever the method. `App::has_fallback` says whether there is
 one, as `App::routes`, which lists templates, does not.
 
 - It is behind what a route is: the guards, the body limit, a preflight
-  and the rate limits, and then each admission and each `Before`.
+  and the rate limits, and then each admission it reads and each `Before`.
 - A path routed for other methods alone is a route's still, answered
   `405`.
 - The path is as the client wrote it. It may hold a `..`, encoded or
@@ -173,7 +176,7 @@ Where it is asked is fixed:
    and the rate limits hold the request.
 2. A route is found for it, or the fallback is to answer it; one answered
    `404` or `405` is asked of no middleware.
-3. Each admission puts beside it who sent it.
+3. Each admission that is read puts beside it who sent it.
 4. Each `Before` is asked, in the order the application took them. The
    first that answers ends it: no later one is asked.
 5. The check of a connection the host holds, each group of the route,
@@ -181,7 +184,8 @@ Where it is asked is fixed:
 
 It sits after everything the application holds a request by, so it takes
 none of it out, and after the admissions, so it reads who sent the
-request. A request refused in the first two steps costs it nothing.
+request where its `Before::wiring` says so. A request refused in the first
+two steps costs it nothing.
 
 What it answers with is written by the pipeline as a handler's answer
 is: a refusal as a problem, with the request's id, what CORS says of it,

@@ -82,16 +82,20 @@ fn office(request: &Parts) -> Result<(), Refusal> {
 }
 ```
 
-It does not wait, as an extractor does not. It is asked once a route of
-the group is found and each admission ran, so it reads who sent the
-request, and before any extractor of the handler.
+It does not wait, as an extractor does not. It is asked once a route of the
+group is found and what is read of it was looked for, so it reads who sent
+the request, and before any extractor of the handler. Say what it reads with
+`Group::wired(<Session as Extract<()>>::wiring())`: an admission runs only
+for a route that something reads it of.
 
 A group may have rate limits and middleware of its own:
 
 - `Group::rate_limits` takes the `RateLimits` an application takes. A
   request is counted once the group's guards let it past, and each route
   has buckets of its own, named by its template: `/orders/1` and
-  `/orders/2` take from one.
+  `/orders/2` take from one. A limit of whoever is signed in is named by
+  `Group::wired` too: without it the limit holds nobody, and the log says
+  so.
 - `Group::before` takes a `Before`, asked after the application's own,
   the group's guards and its limits. A group inside asks its own after
   the outer one's.
@@ -385,7 +389,7 @@ Where it sits is fixed, so it takes out no guard of the application's:
 1. the guard of `App::listening`, the body limit, a preflight and the
    rate limits hold the request;
 2. a route is found for it, or the fallback, or it is `404` or `405`;
-3. each admission puts beside it who sent it;
+3. each admission that is read puts beside it who sent it;
 4. each `Before` is asked, in the order the application took them;
 5. the guards of the route's group are asked, then its extractors, then
    the handler.
@@ -393,7 +397,8 @@ Where it sits is fixed, so it takes out no guard of the application's:
 What a `Before` answers with passes the pipeline as a handler's answer
 does: a refusal is a problem document, and the answer has the request's
 id, its CORS headers and its line in the log. A `Before` may wait, as an
-admission may.
+admission may, and one that reads who sent the request says so by
+`Before::wiring`.
 
 ## A request sent again
 

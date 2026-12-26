@@ -35,6 +35,9 @@ each extractor says what it needs.
   middleware `B` of the application or of a group the route is in. What
   gives it is never a name that has to be spelt alike twice; the words
   beside it are for whoever reads the refusal.
+- **What else reads a request says it too.** Middleware, a group's guards and
+  a host's connections name what they read, as the section below says, and an
+  application that lacks it does not start.
 - **A need of the route's own.** `Need::parameter(name)` is met by the
   route's whole template, a group's prefix among it. A verified delivery,
   a stream of events and a WebSocket are given by `App::webhook`,
@@ -57,6 +60,30 @@ route builds without it, and what it wrote would wait for ever.
 A parameter is taken by a type that names it, a `Param<P>` whose `P` says
 its name and what its value is read as. `Path` hands over whatever the
 template names, and answers none for a name it does not.
+
+## What is found of a request
+
+An admission waits for a store, a verifier or an issuer, so it runs only
+for a request that something reads it of. The wiring of what the request
+reaches names it, on every host alike:
+
+- what the route's handler takes, and what its `mounted` wiring says;
+- middleware, by `Before::wiring`: that of the application is asked of
+  every request, that of a group of the group's;
+- a group's guards and the subjects of its limits, by `Group::wired`, as
+  they are functions and say no wiring themselves;
+- a connection a host holds past the router, by `App::connecting`, which
+  `moth-workers` hands what `Connections::wiring` says.
+
+`Wiring::where_given(need)` names what is read where the application has it,
+and asks nothing of the start. A check that is stricter for whoever is
+signed in says it, as `SameOrigin` of `moth-auth` does: a session nobody
+looked for would read as none.
+
+What nothing names is not found, so a guard that asks for a session and does
+not say so refuses everyone.
+
+## What is not found
 
 An extractor that takes what its wiring does not say, and an application
 handed a request that was not started, are refused `unwired` (500) at the

@@ -44,7 +44,7 @@ to it.
 So every host admits a request alike: the application's admissions, a
 bearer token or a session of `moth-auth`'s among them, run inside
 `App::answer` once its guards let the request past and a route is found
-for it, and a host admits nothing of its own.
+for it that reads what they find, and a host admits nothing of its own.
 
 Each host's conformance serves doctor's report behind a bearer token of
 `moth-auth`'s, signed in HMAC under a key the test holds. It is refused
@@ -329,12 +329,13 @@ runtime and the kit's Workers adapters.
   messages and its close are handed to the connections with the object,
   which finds the sockets of a tag and the publishers of its streams.
   A socket is opened past the router, so it runs the application's
-  guards and its admissions first, through `App::admit`, and is answered
-  by the refusal where a guard refuses it; the connections' `admits`
-  then says whether the request, with who opened it beside it, may open
-  the socket, `Ok` unless the application says, and a refusal of theirs
-  is answered through the pipeline by `App::refuse`. A stream and an
-  answer pass the guards and the admissions in the router.
+  guards first, and the admissions `Connections::wiring` names, through
+  `App::admit`, and is answered by the refusal where a guard refuses it;
+  the connections' `admits` then says whether the request, with who
+  opened it beside it, may open the socket, `Ok` unless the application
+  says, and a refusal of theirs is answered through the pipeline by
+  `App::refuse`. A stream and an answer pass the guards and the admissions
+  in the router.
   The class answers the transactions
   of `store-durable-object`, so that a Worker reaches the object's
   database.

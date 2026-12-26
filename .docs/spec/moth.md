@@ -255,10 +255,13 @@ on for each part below):
   for the handler's extractors to read, as an extractor does not wait.
   An application takes one admission of each type, run in the order it
   first took each, a later one of a type in the earlier one's place.
-  Each runs once the guards, the body limit, a preflight and the rate
-  limits let a request past and a route is found for it, so a request
-  refused before then, or answered `404` or `405`, costs no store and no
-  verifier anything. An admission refuses nothing itself: the extractor
+- **When an admission runs.** Once the guards, the body limit, a preflight
+  and the rate limits let a request past and a route is found for it, and
+  only where the wiring of what the request reaches
+  [names it](moth-wiring.md#what-is-found-of-a-request). So a request
+  refused before then, one answered `404` or `405`, and one to a route
+  anyone may reach cost no store, no verifier and no issuer anything.
+- **What an admission says.** It refuses nothing itself: the extractor
   of its crate refuses, in the handler's place, a request that does not
   carry what it needs. The core names no feature crate, so every host
   admits alike, as each hands every request to `App::answer`.
@@ -362,11 +365,12 @@ on for each part below):
   preflight. A host that hands a request past the router, to a Durable
   Object, runs the guards first with `App::admit`, which answers the
   headers its answer carries or the refusal in its place; where the
-  guards let the request past, it runs the admissions too and puts the
-  request's id beside it, so whatever holds the connection reads who
-  opened it as a handler does, and `App::refuse` answers a refusal of its
-  own through the pipeline, with the request's id and its CORS. A `HEAD`
-  of a held route holds nothing open.
+  guards let the request past, it runs the admissions too that
+  `App::connecting` names and puts the request's id beside it, so
+  whatever holds the connection reads who opened it as a handler does,
+  and `App::refuse` answers a refusal of its own through the pipeline, with
+  the request's id and its CORS. A `HEAD` of a held route holds nothing
+  open.
 - **Server-sent events.** The handler takes an `EventStream`, which reads
   the one `Last-Event-ID` the client sent back (`unreadable` where it
   sent two or one that is no text), and answers the `Events` of a
