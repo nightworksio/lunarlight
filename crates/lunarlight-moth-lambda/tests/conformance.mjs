@@ -12,7 +12,7 @@ import { execFileSync, spawn } from "node:child_process";
 import { randomUUID } from "node:crypto";
 import { join } from "node:path";
 
-import { conform, heard, hello, panicked, said, started, text } from "../../lunarlight-moth/tests/hosts.mjs";
+import { ANSWERED, conform, heard, hello, panicked, said, started, text } from "../../lunarlight-moth/tests/hosts.mjs";
 
 const dynamodb = process.env.LUNARLIGHT_TEST_DYNAMODB;
 if (!dynamodb) throw new Error("LUNARLIGHT_TEST_DYNAMODB is not set");
@@ -114,6 +114,7 @@ const through = (port) => async (request) => {
   const invoked = await fetch(`http://127.0.0.1:${port}/2015-03-31/functions/function/invocations`, {
     method: "POST",
     body: JSON.stringify(event(request)),
+    signal: AbortSignal.timeout(ANSWERED),
   });
   const answer = JSON.parse(await invoked.text());
   if (typeof answer.statusCode !== "number") throw new Error(`the function answered ${JSON.stringify(answer)}`);
@@ -135,7 +136,7 @@ const asked = async (port, held) => {
 // function answers.
 try {
   const { port, gone } = await started(emulated, (port) => hello(through(port)));
-  said(await Promise.race([asked(port, { streams: false }), gone]));
+  said(await Promise.race([asked(port, { streams: false, files: false }), gone]));
 } finally {
   emulator?.kill();
 }
