@@ -1,0 +1,59 @@
+{
+  "component": "files",
+  "case": "walk/below-a-directory",
+  "input": {
+    "adapter": "objects",
+    "directory": "docs",
+    "deep": true,
+    "entries": [
+      {
+        "path": "docs",
+        "kind": "directory"
+      },
+      {
+        "path": "docs/b.md",
+        "kind": "file"
+      },
+      {
+        "path": "docs/a.md",
+        "kind": "file"
+      },
+      {
+        "path": "docs/deep",
+        "kind": "directory"
+      },
+      {
+        "path": "docs/deep/c.md",
+        "kind": "file"
+      },
+      {
+        "path": "docs.md",
+        "kind": "file"
+      },
+      {
+        "path": "readme.md",
+        "kind": "file"
+      }
+    ]
+  },
+  "expect": {
+    "ok": {
+      "found": [
+        {
+          "path": "docs/a.md",
+          "kind": "file"
+        },
+        {
+          "path": "docs/b.md",
+          "kind": "file"
+        },
+        {
+          "path": "docs/deep/c.md",
+          "kind": "file"
+        }
+      ],
+      "next": null,
+      "pin": null
+    }
+  }
+}

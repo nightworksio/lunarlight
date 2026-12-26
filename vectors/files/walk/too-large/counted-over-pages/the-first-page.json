@@ -1,0 +1,61 @@
+{
+  "component": "files",
+  "case": "walk/too-large/counted-over-pages/the-first-page",
+  "input": {
+    "adapter": "std",
+    "directory": ".",
+    "deep": true,
+    "most": 3,
+    "page": 2,
+    "entries": [
+      {
+        "path": "a0",
+        "kind": "file"
+      },
+      {
+        "path": "a",
+        "kind": "directory"
+      },
+      {
+        "path": "a/c",
+        "kind": "file"
+      },
+      {
+        "path": "a/b",
+        "kind": "other"
+      },
+      {
+        "path": "a.txt",
+        "kind": "file"
+      },
+      {
+        "path": "a/d",
+        "kind": "directory"
+      },
+      {
+        "path": "a/d/e",
+        "kind": "file"
+      },
+      {
+        "path": "empty",
+        "kind": "directory"
+      }
+    ]
+  },
+  "expect": {
+    "ok": {
+      "found": [
+        {
+          "path": "a.txt",
+          "kind": "file"
+        },
+        {
+          "path": "a/b",
+          "kind": "other"
+        }
+      ],
+      "next": "w1.std.d.2.612f62..68421ce151cdce4f",
+      "pin": null
+    }
+  }
+}

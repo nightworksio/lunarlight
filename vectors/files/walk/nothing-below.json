@@ -1,0 +1,17 @@
+{
+  "component": "files",
+  "case": "walk/nothing-below",
+  "input": {
+    "adapter": "std",
+    "directory": ".",
+    "deep": true,
+    "entries": []
+  },
+  "expect": {
+    "ok": {
+      "found": [],
+      "next": null,
+      "pin": null
+    }
+  }
+}

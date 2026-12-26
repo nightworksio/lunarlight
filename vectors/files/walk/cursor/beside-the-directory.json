@@ -1,0 +1,43 @@
+{
+  "component": "files",
+  "case": "walk/cursor/beside-the-directory",
+  "input": {
+    "adapter": "std",
+    "directory": "docs",
+    "deep": true,
+    "after": "w1.std.d.1.646f63732e6d64..b820f57c5e444388",
+    "entries": [
+      {
+        "path": "docs",
+        "kind": "directory"
+      },
+      {
+        "path": "docs/b.md",
+        "kind": "file"
+      },
+      {
+        "path": "docs/a.md",
+        "kind": "file"
+      },
+      {
+        "path": "docs/deep",
+        "kind": "directory"
+      },
+      {
+        "path": "docs/deep/c.md",
+        "kind": "file"
+      },
+      {
+        "path": "docs.md",
+        "kind": "file"
+      },
+      {
+        "path": "readme.md",
+        "kind": "file"
+      }
+    ]
+  },
+  "expect": {
+    "error": "bad_cursor"
+  }
+}

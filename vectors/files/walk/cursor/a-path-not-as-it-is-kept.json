@@ -1,0 +1,47 @@
+{
+  "component": "files",
+  "case": "walk/cursor/a-path-not-as-it-is-kept",
+  "input": {
+    "adapter": "std",
+    "directory": ".",
+    "deep": true,
+    "after": "w1.std.d.1.612f2f62..5127a3554c1f0236",
+    "entries": [
+      {
+        "path": "a0",
+        "kind": "file"
+      },
+      {
+        "path": "a",
+        "kind": "directory"
+      },
+      {
+        "path": "a/c",
+        "kind": "file"
+      },
+      {
+        "path": "a/b",
+        "kind": "other"
+      },
+      {
+        "path": "a.txt",
+        "kind": "file"
+      },
+      {
+        "path": "a/d",
+        "kind": "directory"
+      },
+      {
+        "path": "a/d/e",
+        "kind": "file"
+      },
+      {
+        "path": "empty",
+        "kind": "directory"
+      }
+    ]
+  },
+  "expect": {
+    "error": "bad_cursor"
+  }
+}
