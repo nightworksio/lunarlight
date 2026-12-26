@@ -253,8 +253,8 @@ function anyPackage(forge: Forge, node: Node): Package {
  * The listing of `first`, below `api`, each item of a page read by `one`, that a poll reads back:
  * on GitHub, which says nothing of the order it lists an owner's packages or a package's versions
  * in, whole, and with no validators, as a first page that did not change says nothing of those past
- * it; GitLab, asked so, and Forgejo list each the newest first, so a poll reads them back to one the
- * poll before had read.
+ * it, unless the caller says it is `newestFirst`; GitLab, asked so, and Forgejo list each the newest
+ * first, so a poll reads them back to one the poll before had read.
  */
 function polled(api: Api, first: string, one: ReadOne): Listing<Package> {
     const page = (forge: Forge, body: string): Page<Package> => {

@@ -95,8 +95,10 @@ export class Owner {
     }
 
     /**
-     * The flow that lists the versions of its GitHub package `name` of the type `kind`, the newest
-     * first, each with its container's tags.
+     * The flow that lists the versions of its GitHub package `name` of the type `kind`, each with
+     * its container's tags, in the order GitHub lists them, which its documentation does not name: a
+     * caller that polls them and takes it to be the newest first says so by
+     * {@link Listing.newestFirst}.
      *
      * @throws {ForgeError} `unsupported` on GitLab and Forgejo, whose listing of packages lists each
      *   version already, and `bad_name` where `kind` or `name` is empty, `.` or `..`, or longer

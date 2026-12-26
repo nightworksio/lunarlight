@@ -29,6 +29,7 @@ import type { Page, Weighed } from './account.ts';
 import { endpoint, graphqlRequest } from './graphql.ts';
 import { Moment } from './moment.ts';
 import type { OwnedRepository } from './owned.ts';
+import type { Package } from './package.ts';
 import { Poll } from './poll.ts';
 import { Relisting } from './relisted.ts';
 
@@ -191,6 +192,8 @@ export class Listing<T> implements Flow<Listed<T> | undefined> {
     readonly #first: string;
     readonly #read: PageReader<T> | Graph<T>;
     readonly #polling: Polling<T> | undefined;
+    /** Whether the caller says it is listed the newest made first, where the forge does not say. */
+    #newestFirst = false;
     readonly #absent: number | undefined;
     /**
      * The page last asked for: one the forge led to is held as `nextPageOf` gave it, its origin
@@ -298,10 +301,11 @@ export class Listing<T> implements Flow<Listed<T> | undefined> {
         );
         // Forgejo lists issues, the one listing with a `since`, by when each was made, GitLab its
         // vulnerabilities, the one listing of a GraphQL connection, by when each was detected, and
-        // a listing that says so, as GitHub's packages, in no order a poll can stop at.
+        // a listing that says so, as GitHub's packages, in no order a poll can stop at but where the
+        // caller says it is the newest first.
         const byMade =
             graph ||
-            this.#polling?.byMade === true ||
+            (this.#polling?.byMade === true && !this.#newestFirst) ||
             (since !== undefined && this.forge() === 'forgejo');
         // A listing with a `since` is asked for what changed since the cursor's mark, and read whole.
         const mark = since === undefined ? undefined : cursor.mark;
@@ -366,6 +370,24 @@ export class Listing<T> implements Flow<Listed<T> | undefined> {
             throw new ForgeError('unsupported');
         }
         return this.forge() === 'gitlab' ? this.asking('confidential', 'false') : this;
+    }
+
+    /**
+     * The same listing, which the caller says is the newest published first: a poll of it stops at the
+     * page that reaches what the poll before had read, and asks its first page with the cursor's
+     * validators, so a poll that finds nothing new is one request, which the forge answers that
+     * nothing changed.
+     *
+     * GitLab, asked so, and Forgejo list packages the newest first, and are read back so whatever is
+     * said. GitHub's documentation names no order for a package's versions, though each example it
+     * shows lists the newest first, and none for an owner's packages. So a poll of either reads the
+     * listing whole unless this is said. Where it is said of a listing in another order, a poll
+     * passes over what was published since on a page past the one it stops at.
+     */
+    newestFirst(this: Listing<Package>): Listing<Package> {
+        const said = this.#with(this.#first);
+        said.#newestFirst = true;
+        return said;
     }
 
     /**

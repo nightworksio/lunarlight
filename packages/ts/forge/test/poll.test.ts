@@ -529,3 +529,42 @@ describe("an owner's activity and a repository's alerts read back by a poll", ()
         expect(none).toEqual({ act: 'done', found: undefined });
     });
 });
+
+describe("a GitHub package's versions", () => {
+    const first = 'https://api.github.com/orgs/acme/packages/container/app/versions?per_page=100';
+    const versions = () => Api.github().organization('acme').packageVersions('container', 'app');
+    const before = () =>
+        new Cursor(new Validators('"1"'), Moment.parse('2026-01-02T00:00:00Z')?.epochNanoseconds, [
+            '2',
+        ]);
+    const listed = (...ids: number[]) =>
+        page(
+            ids.map((id) =>
+                JSON.stringify({
+                    id,
+                    name: `v${String(id)}`,
+                    created_at: `2026-01-0${String(id)}T00:00:00Z`,
+                }),
+            ),
+            `${first}&page=2`,
+        );
+
+    test('are read to the last poll where the caller says they are the newest first', () => {
+        const poll = versions().newestFirst().readBack(before(), 4);
+        const asked = poll.start();
+        expect(headerIn(asked, 'If-None-Match')?.expose()).toBe('"1"');
+        const step = poll.answer(listed(3, 2));
+        const found = step.act === 'done' ? step.found : undefined;
+        expect(found?.items().map((one) => one.id())).toEqual([3]);
+        expect(found?.cut()).toBe(false);
+    });
+
+    test('are read whole, with no validators, where no order is said', () => {
+        const list = versions();
+        list.newestFirst();
+        const poll = list.readBack(before(), 4);
+        expect(headerIn(poll.start(), 'If-None-Match')).toBeUndefined();
+        const step = poll.answer(listed(3, 2));
+        expect(step.act === 'send' && step.request.url.expose()).toBe(`${first}&page=2`);
+    });
+});
