@@ -116,8 +116,19 @@ impl Target {
         Self::reached(Vendor::Teams, Way::Webhook { url: None })
     }
 
+    /// A Slack incoming webhook that is not addressed: it cuts a post as
+    /// [`slack_webhook`](Self::slack_webhook) does, and is otherwise as a
+    /// [Teams webhook with no URL](Self::teams_webhook_unaddressed) is,
+    /// given its URL by [`addressed`](Self::addressed).
+    #[must_use]
+    pub fn slack_webhook_unaddressed() -> Self {
+        Self::reached(Vendor::Slack, Way::Webhook { url: None })
+    }
+
     /// The same webhook, at `url` in place of the URL it had, or of none:
-    /// one that was [not addressed](Self::teams_webhook_unaddressed), or
+    /// one that was not addressed
+    /// ([`teams_webhook_unaddressed`](Self::teams_webhook_unaddressed),
+    /// [`slack_webhook_unaddressed`](Self::slack_webhook_unaddressed)), or
     /// one its chat issued anew. Everything else the target was told is
     /// kept, so a thread it cut is one it sends.
     ///
@@ -137,7 +148,7 @@ impl Target {
     }
 
     /// Whether a request can be written to it: any target but a webhook
-    /// that is [not addressed](Self::teams_webhook_unaddressed).
+    /// that is not [`addressed`](Self::addressed).
     #[must_use]
     pub const fn is_addressed(&self) -> bool {
         !matches!(self.way, Way::Webhook { url: None })
