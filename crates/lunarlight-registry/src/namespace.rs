@@ -46,6 +46,8 @@ impl Listed {
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct Packages {
     listed: Vec<Listed>,
+    counted: Option<u64>,
+    whole: bool,
     elsewhere: Option<Elsewhere>,
     validators: Validators,
 }
@@ -57,11 +59,21 @@ impl Packages {
         &self.listed
     }
 
+    /// How many packages the registry says the namespace holds, where its
+    /// first page says: Docker Hub's does. It is the registry's count, which
+    /// may be more than is listed here, and more than the registry lists: a
+    /// request without an account is refused every page of Docker Hub's past
+    /// the first hundred repositories.
+    #[must_use]
+    pub const fn counted(&self) -> Option<u64> {
+        self.counted
+    }
+
     /// Whether every package the listing names was read. A package it does
     /// not name is gone from the namespace only where this is so.
     #[must_use]
     pub const fn whole(&self) -> bool {
-        self.elsewhere.is_none()
+        self.whole
     }
 
     /// The next page outside the API that ended the listing, where one did:
@@ -124,6 +136,7 @@ pub struct Namespace {
     api: Api,
     named: Named,
     unscoped: bool,
+    alone: bool,
     asked_with: Validators,
     stage: Stage,
     exchanged: Option<Credential>,
@@ -132,6 +145,7 @@ pub struct Namespace {
     first: String,
     /// How many pages were read.
     pages: usize,
+    counted: Option<u64>,
     found: Vec<Listed>,
     answered_with: Validators,
 }
@@ -142,11 +156,13 @@ impl Namespace {
             api,
             named,
             unscoped: false,
+            alone: false,
             asked_with: Validators::none(),
             stage: Stage::First,
             exchanged: None,
             first: String::new(),
             pages: 0,
+            counted: None,
             found: Vec::new(),
             answered_with: Validators::none(),
         }
@@ -158,6 +174,18 @@ impl Namespace {
     #[must_use]
     pub const fn unscoped(mut self) -> Self {
         self.unscoped = true;
+        self
+    }
+
+    /// The same flow, reading the first page of the listing alone, which
+    /// holds as many packages as
+    /// [`Limits::most_page`](crate::Limits::most_page) says at most. It
+    /// finds how many the namespace [holds](Packages::counted) where the
+    /// registry lists no further page to who asks, and
+    /// [`Packages::whole`] says whether that page is all of it.
+    #[must_use]
+    pub const fn first_page(mut self) -> Self {
+        self.alone = true;
         self
     }
 
@@ -227,14 +255,20 @@ impl Namespace {
     /// The packages one page names, and the URL of the page after it where
     /// the registry names one.
     fn page(&self, body: &[u8]) -> Result<Listing, Error> {
-        let plain = |names: Vec<String>| names.into_iter().map(|name| (name, None)).collect();
+        let plain = |names: Vec<String>| Listing {
+            named: names.into_iter().map(|name| (name, None)).collect(),
+            ..Listing::default()
+        };
         Ok(match &self.named {
-            Named::Scope(_) => (plain(npm::org_packages(body)?), None),
-            Named::Vendor(_) => (plain(self.api.vendors().0.packages(body)?), None),
+            Named::Scope(_) => plain(npm::org_packages(body)?),
+            Named::Vendor(_) => plain(self.api.vendors().0.packages(body)?),
             Named::User(_) | Named::Team(_) => {
                 let (names, query) = crates_io::crates(body)?;
                 let next = query.map(|query| format!("{}/crates{query}", self.api.base()));
-                (plain(names), next)
+                Listing {
+                    next,
+                    ..plain(names)
+                }
             }
             Named::Hub(_) => hub::repositories(body)?,
         })
@@ -242,10 +276,11 @@ impl Namespace {
 
     /// What follows `response`, a page of the listing.
     fn read(&mut self, response: &Response) -> Result<Step<Answered<Packages>>, Error> {
-        let (listed, next) = self.page(checked(response)?)?;
+        let page = self.page(checked(response)?)?;
         self.pages = self.pages.saturating_add(1);
-        let empty = listed.is_empty();
-        for (name, private) in listed {
+        self.counted = self.counted.or(page.counted);
+        let next = page.next.filter(|_| !page.named.is_empty());
+        for (name, private) in page.named {
             if !self.takes(&name)? {
                 continue;
             }
@@ -257,26 +292,32 @@ impl Namespace {
         if self.found.len() > self.api.read_within().most_listed() {
             return Err(Error::new(Kind::TooMany));
         }
-        let Some(next) = next.filter(|_| !empty) else {
-            return Ok(self.done(None));
+        let Some(next) = next else {
+            return Ok(self.done(true, None));
         };
+        if self.alone {
+            return Ok(self.done(false, None));
+        }
         match self.api.following(next, &self.first, self.pages) {
             Ok(url) => {
                 self.stage = Stage::Next;
                 Ok(Step::Send(self.get(&url)))
             }
-            Err(elsewhere) => Ok(self.done(Some(elsewhere))),
+            Err(elsewhere) => Ok(self.done(false, Some(elsewhere))),
         }
     }
 
-    /// The packages found, each once, the flow done: at the listing's end,
-    /// or at the next page `elsewhere`.
-    fn done(&mut self, elsewhere: Option<Elsewhere>) -> Step<Answered<Packages>> {
+    /// The packages found, each once, the flow done: `whole` at the
+    /// listing's end, and else before its next page, which may be
+    /// `elsewhere`.
+    fn done(&mut self, whole: bool, elsewhere: Option<Elsewhere>) -> Step<Answered<Packages>> {
         let mut seen = BTreeSet::new();
         let mut packages = mem::take(&mut self.found);
         packages.retain(|listed| seen.insert(listed.name.to_ascii_lowercase()));
         Step::Done(Answered::Found(Packages {
             listed: packages,
+            counted: self.counted,
+            whole,
             elsewhere,
             validators: mem::take(&mut self.answered_with),
         }))
@@ -290,6 +331,7 @@ impl Flow for Namespace {
     fn start(&mut self) -> Request {
         self.exchanged = None;
         self.pages = 0;
+        self.counted = None;
         self.found.clear();
         self.answered_with = Validators::none();
         match self.api.exchange() {

@@ -128,16 +128,18 @@ fn a_namespace_lists_its_repositories_with_whether_each_is_private() {
         {"name": "secret", "namespace": "caddy", "is_private": true},
         {"name": "older", "namespace": "caddy"}
     ]}"#;
-    let (named, next) = repositories(body).unwrap();
+    let page = repositories(body).unwrap();
     assert_eq!(
-        named,
+        page.named,
         [
             ("caddy/caddy".to_owned(), Some(false)),
             ("caddy/secret".to_owned(), Some(true)),
             ("caddy/older".to_owned(), None),
         ]
     );
-    assert_eq!(next, None);
+    assert_eq!((page.counted, page.next), (Some(2), None));
+    let uncounted = repositories(br#"{"results": []}"#).unwrap();
+    assert_eq!(uncounted, Listing::default());
     assert_eq!(
         repositories(br#"{"results": [{"name": "a"}]}"#)
             .unwrap_err()

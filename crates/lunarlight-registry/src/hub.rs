@@ -143,10 +143,17 @@ pub(crate) fn exchanged(body: &[u8]) -> Result<String, Error> {
         .ok_or_else(|| Error::new(Kind::NoToken))
 }
 
-/// The packages a page of a namespace's listing names, each with whether
-/// it is private where the listing says, and the URL of the page after it,
-/// where there is one.
-pub(crate) type Listing = (Vec<(String, Option<bool>)>, Option<String>);
+/// A page of a namespace's listing.
+#[derive(Debug, Clone, PartialEq, Eq, Default)]
+pub(crate) struct Listing {
+    /// The packages it names, each with whether it is private where the
+    /// listing says.
+    pub(crate) named: Vec<(String, Option<bool>)>,
+    /// How many the namespace holds on every page, where the listing says.
+    pub(crate) counted: Option<u64>,
+    /// The URL of the page after it, where there is one.
+    pub(crate) next: Option<String>,
+}
 
 /// The path of the first page of `namespace`'s repositories, `page` to a
 /// page.
@@ -159,6 +166,7 @@ pub(crate) fn repositories_path(namespace: &str, page: usize) -> String {
 
 #[derive(Deserialize)]
 struct Repositories {
+    count: Option<u64>,
     results: Vec<Repository>,
     next: Option<String>,
 }
@@ -171,8 +179,9 @@ struct Repository {
 }
 
 /// The repositories a page of a namespace's listing names, each as
-/// `namespace/name` with whether it is private where Docker Hub says, and
-/// the URL of the page after it, where there is one.
+/// `namespace/name` with whether it is private where Docker Hub says, how
+/// many it counts on every page, and the URL of the page after it, where
+/// there is one.
 ///
 /// # Errors
 ///
@@ -189,7 +198,11 @@ pub(crate) fn repositories(body: &[u8]) -> Result<Listing, Error> {
             )
         })
         .collect();
-    Ok((named, page.next))
+    Ok(Listing {
+        named,
+        counted: page.count,
+        next: page.next,
+    })
 }
 
 #[cfg(test)]
