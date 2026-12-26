@@ -35,7 +35,8 @@ pub enum Kind {
     BadName,
     /// A file's path is empty, starts or ends with `/`, holds an empty,
     /// `.` or `..` name or a NUL, or is longer than
-    /// [`MOST_FILE_PATH`](crate::MOST_FILE_PATH).
+    /// [`MOST_FILE_PATH`](crate::MOST_FILE_PATH); or a path
+    /// [`Api::asking`](crate::Api::asking) is handed is none below the API.
     BadPath,
     /// A title, a comment, a commit's message, a pull request's branch, a
     /// change of files or an app's issuer is empty, or a batch names no
@@ -160,7 +161,7 @@ impl fmt::Display for Kind {
             Self::BadName => {
                 "the tag, branch, commit, marker or number names nothing a forge is asked for"
             }
-            Self::BadPath => "the file's path is not names joined by `/`, none of them empty",
+            Self::BadPath => "the path is not names joined by `/`, none of them empty",
             Self::Empty => {
                 "the title, the comment, the message, the branch, the change, the app's issuer or the batch is empty"
             }
