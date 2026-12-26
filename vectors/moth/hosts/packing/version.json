@@ -1,0 +1,99 @@
+{
+  "component": "moth",
+  "case": "hosts/packing/version",
+  "input": {
+    "exchanges": [
+      {
+        "method": "GET",
+        "path": "/long",
+        "headers": [
+          [
+            "accept-encoding",
+            "gzip"
+          ],
+          [
+            "if-none-match",
+            "W/\"v1\""
+          ]
+        ],
+        "reads": [
+          "content-encoding",
+          "etag"
+        ]
+      },
+      {
+        "method": "GET",
+        "path": "/long",
+        "headers": [
+          [
+            "accept-encoding",
+            "gzip"
+          ],
+          [
+            "range",
+            "bytes=2-5"
+          ]
+        ],
+        "reads": [
+          "content-encoding",
+          "etag",
+          "content-range"
+        ]
+      },
+      {
+        "method": "GET",
+        "path": "/long",
+        "headers": [
+          [
+            "accept-encoding",
+            "gzip"
+          ],
+          [
+            "range",
+            "bytes=2-5"
+          ],
+          [
+            "if-range",
+            "W/\"v1\""
+          ]
+        ],
+        "reads": [
+          "content-encoding",
+          "etag"
+        ]
+      }
+    ],
+    "needs": "packing"
+  },
+  "expect": {
+    "ok": [
+      {
+        "status": 304,
+        "headers": {
+          "etag": "W/\"v1\"",
+          "vary": "Accept-Encoding"
+        },
+        "body": ""
+      },
+      {
+        "status": 206,
+        "headers": {
+          "content-range": "bytes 2-5/1280",
+          "content-type": "text/plain; charset=utf-8",
+          "etag": "\"v1\""
+        },
+        "body": "line"
+      },
+      {
+        "status": 200,
+        "headers": {
+          "content-encoding": "gzip",
+          "content-type": "text/plain; charset=utf-8",
+          "etag": "W/\"v1\"",
+          "vary": "Accept-Encoding"
+        },
+        "body": "a line that repeats\na line that repeats\na line that repeats\na line that repeats\na line that repeats\na line that repeats\na line that repeats\na line that repeats\na line that repeats\na line that repeats\na line that repeats\na line that repeats\na line that repeats\na line that repeats\na line that repeats\na line that repeats\na line that repeats\na line that repeats\na line that repeats\na line that repeats\na line that repeats\na line that repeats\na line that repeats\na line that repeats\na line that repeats\na line that repeats\na line that repeats\na line that repeats\na line that repeats\na line that repeats\na line that repeats\na line that repeats\na line that repeats\na line that repeats\na line that repeats\na line that repeats\na line that repeats\na line that repeats\na line that repeats\na line that repeats\na line that repeats\na line that repeats\na line that repeats\na line that repeats\na line that repeats\na line that repeats\na line that repeats\na line that repeats\na line that repeats\na line that repeats\na line that repeats\na line that repeats\na line that repeats\na line that repeats\na line that repeats\na line that repeats\na line that repeats\na line that repeats\na line that repeats\na line that repeats\na line that repeats\na line that repeats\na line that repeats\na line that repeats\n"
+      }
+    ]
+  }
+}

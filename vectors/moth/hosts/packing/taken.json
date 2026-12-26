@@ -1,0 +1,101 @@
+{
+  "component": "moth",
+  "case": "hosts/packing/taken",
+  "input": {
+    "exchanges": [
+      {
+        "method": "GET",
+        "path": "/long",
+        "headers": [
+          [
+            "accept-encoding",
+            "gzip"
+          ]
+        ],
+        "reads": [
+          "content-encoding",
+          "etag"
+        ]
+      },
+      {
+        "method": "HEAD",
+        "path": "/long",
+        "headers": [
+          [
+            "accept-encoding",
+            "br;q=0.5, gzip"
+          ]
+        ],
+        "reads": [
+          "content-encoding",
+          "etag"
+        ]
+      },
+      {
+        "method": "GET",
+        "path": "/long",
+        "headers": [
+          [
+            "accept-encoding",
+            "br"
+          ]
+        ],
+        "reads": [
+          "content-encoding",
+          "etag"
+        ]
+      },
+      {
+        "method": "GET",
+        "path": "/long",
+        "reads": [
+          "content-encoding",
+          "etag"
+        ]
+      }
+    ],
+    "needs": "packing"
+  },
+  "expect": {
+    "ok": [
+      {
+        "status": 200,
+        "headers": {
+          "content-encoding": "gzip",
+          "content-type": "text/plain; charset=utf-8",
+          "etag": "W/\"v1\"",
+          "vary": "Accept-Encoding"
+        },
+        "body": "a line that repeats\na line that repeats\na line that repeats\na line that repeats\na line that repeats\na line that repeats\na line that repeats\na line that repeats\na line that repeats\na line that repeats\na line that repeats\na line that repeats\na line that repeats\na line that repeats\na line that repeats\na line that repeats\na line that repeats\na line that repeats\na line that repeats\na line that repeats\na line that repeats\na line that repeats\na line that repeats\na line that repeats\na line that repeats\na line that repeats\na line that repeats\na line that repeats\na line that repeats\na line that repeats\na line that repeats\na line that repeats\na line that repeats\na line that repeats\na line that repeats\na line that repeats\na line that repeats\na line that repeats\na line that repeats\na line that repeats\na line that repeats\na line that repeats\na line that repeats\na line that repeats\na line that repeats\na line that repeats\na line that repeats\na line that repeats\na line that repeats\na line that repeats\na line that repeats\na line that repeats\na line that repeats\na line that repeats\na line that repeats\na line that repeats\na line that repeats\na line that repeats\na line that repeats\na line that repeats\na line that repeats\na line that repeats\na line that repeats\na line that repeats\n"
+      },
+      {
+        "status": 200,
+        "headers": {
+          "content-encoding": "gzip",
+          "content-type": "text/plain; charset=utf-8",
+          "etag": "W/\"v1\"",
+          "vary": "Accept-Encoding"
+        },
+        "body": ""
+      },
+      {
+        "status": 200,
+        "headers": {
+          "content-type": "text/plain; charset=utf-8",
+          "etag": "\"v1\"",
+          "vary": "Accept-Encoding"
+        },
+        "body": "a line that repeats\na line that repeats\na line that repeats\na line that repeats\na line that repeats\na line that repeats\na line that repeats\na line that repeats\na line that repeats\na line that repeats\na line that repeats\na line that repeats\na line that repeats\na line that repeats\na line that repeats\na line that repeats\na line that repeats\na line that repeats\na line that repeats\na line that repeats\na line that repeats\na line that repeats\na line that repeats\na line that repeats\na line that repeats\na line that repeats\na line that repeats\na line that repeats\na line that repeats\na line that repeats\na line that repeats\na line that repeats\na line that repeats\na line that repeats\na line that repeats\na line that repeats\na line that repeats\na line that repeats\na line that repeats\na line that repeats\na line that repeats\na line that repeats\na line that repeats\na line that repeats\na line that repeats\na line that repeats\na line that repeats\na line that repeats\na line that repeats\na line that repeats\na line that repeats\na line that repeats\na line that repeats\na line that repeats\na line that repeats\na line that repeats\na line that repeats\na line that repeats\na line that repeats\na line that repeats\na line that repeats\na line that repeats\na line that repeats\na line that repeats\n"
+      },
+      {
+        "status": 200,
+        "headers": {
+          "content-type": "text/plain; charset=utf-8",
+          "etag": "\"v1\"",
+          "vary": "Accept-Encoding"
+        },
+        "body": "a line that repeats\na line that repeats\na line that repeats\na line that repeats\na line that repeats\na line that repeats\na line that repeats\na line that repeats\na line that repeats\na line that repeats\na line that repeats\na line that repeats\na line that repeats\na line that repeats\na line that repeats\na line that repeats\na line that repeats\na line that repeats\na line that repeats\na line that repeats\na line that repeats\na line that repeats\na line that repeats\na line that repeats\na line that repeats\na line that repeats\na line that repeats\na line that repeats\na line that repeats\na line that repeats\na line that repeats\na line that repeats\na line that repeats\na line that repeats\na line that repeats\na line that repeats\na line that repeats\na line that repeats\na line that repeats\na line that repeats\na line that repeats\na line that repeats\na line that repeats\na line that repeats\na line that repeats\na line that repeats\na line that repeats\na line that repeats\na line that repeats\na line that repeats\na line that repeats\na line that repeats\na line that repeats\na line that repeats\na line that repeats\na line that repeats\na line that repeats\na line that repeats\na line that repeats\na line that repeats\na line that repeats\na line that repeats\na line that repeats\na line that repeats\n"
+      }
+    ]
+  }
+}
