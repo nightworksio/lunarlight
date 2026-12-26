@@ -171,6 +171,8 @@ describe('a token', () => {
         });
         for (const [payload, signature] of [
             ['{"aud":"x"}', ''],
+            ['{"aud":"x","aud":"x"}', 's'],
+            ['{"act":[{"sub":"a","sub":"b"}]}', 's'],
             ['["x"]', 's'],
             ['1', 's'],
             ['{', 's'],

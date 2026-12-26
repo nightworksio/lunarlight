@@ -17,7 +17,13 @@
 // Each certificate is in base64 with its padding, as section 4.1.6 writes it, and there are at
 // most `MOST_CHAIN`.
 
-import { type Bytes, jsonObject, longerThan, utf8 } from '@nightworksio/lunarlight-bytes';
+import {
+    type Bytes,
+    jsonObject,
+    jsonUnique,
+    longerThan,
+    utf8,
+} from '@nightworksio/lunarlight-bytes';
 import { base64url, fromBase64, fromBase64url } from '@nightworksio/lunarlight-encoding';
 import { Secret } from '@nightworksio/lunarlight-secret';
 
@@ -214,12 +220,15 @@ export class Compact {
      * The claims the token makes of itself, its payload as a JSON object, read without its
      * signature checked: for a party that hands a token on and has to know what it says of itself
      * first, such as which audience it names. Nothing it says is taken on its word here: whoever the
-     * token is for checks its signature. A token with no signature at all is not taken for one. It
-     * throws a {@link JwsError} of `malformed` where the signature is empty or the payload is not
-     * a JSON object.
+     * token is for checks its signature. A token with no signature at all is not taken for one.
+     *
+     * Nor is one with an object that names a member twice, however deep in the payload: one reader
+     * keeps the first of the two and another the last, so such a token says one thing here and
+     * another to whoever reads it next. It throws a {@link JwsError} of `malformed` where the
+     * signature is empty, or the payload is not a JSON object or names a member twice.
      */
     unverifiedClaims(): Readonly<Record<string, unknown>> {
-        const claims = this.#signature.length === 0 ? undefined : jsonObject(this.#payload);
+        const claims = this.#signature.length === 0 ? undefined : jsonUnique(this.#payload);
         return claims ?? malformed();
     }
 
