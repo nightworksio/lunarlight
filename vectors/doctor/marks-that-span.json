@@ -18,6 +18,7 @@
   },
   "expect": {
     "ok": {
+      "annotations": "{\"placed\":[],\"unplaced\":[\"number\u0600123\"]}",
       "code_quality": "[]",
       "github": "::warning title=doctor%3A kaithi1::signs, ayah12, syriacabbreviation%0Apoundpiastre, disputedayah, kaithi2%0Aunassignedisolate, line\u2028separator\n",
       "json": "{\"version\":1,\"name\":\"doctor\",\"status\":\"warn\",\"checks\":[{\"id\":\"number\u0600123\",\"title\":\"kaithi\ud804\udcbd1\",\"status\":\"warn\",\"what\":\"signs\u0601\u0605, ayah\u06dd12, syriac\u070fabbreviation\",\"means\":\"pound\u0890piastre\u0891, disputed\u08e2ayah, kaithi\ud804\udccd2\",\"todo\":\"unassigned\u2065isolate, line\u2028separator\",\"location\":null,\"evidence\":[]}]}",

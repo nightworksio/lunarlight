@@ -19,6 +19,7 @@
   },
   "expect": {
     "ok": {
+      "annotations": "{\"placed\":[],\"unplaced\":[\"a\"]}",
       "code_quality": "[]",
       "github": "::error title=doctor%3A A::broken%0Ameans%0Atodo\n",
       "json": "{\"version\":1,\"name\":\"doctor\",\"status\":\"fail\",\"checks\":[{\"id\":\"a\",\"title\":\"A\",\"status\":\"fail\",\"what\":\"broken\",\"means\":\"means\",\"todo\":\"todo\",\"location\":null,\"evidence\":[]}]}",

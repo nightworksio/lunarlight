@@ -7,6 +7,7 @@
   },
   "expect": {
     "ok": {
+      "annotations": "{\"placed\":[],\"unplaced\":[]}",
       "code_quality": "[]",
       "github": "",
       "json": "{\"version\":1,\"name\":\"acme doctor\",\"status\":\"skip\",\"checks\":[]}",
