@@ -17,8 +17,8 @@ use Throwable;
  * The vectors under `vectors/egress/` that a policy answers by itself, answered by the extension's
  * classes as the crate's own runner answers them: how a proxy's URL is reached and who asks is
  * told (`proxy/`), the pins a list writes (`pins/`), and the ranges refused as internal
- * (`ranges/`). The shapes are written at the head of
- * `crates/lunarlight-egress/tests/vectors.rs`. Whatever is answered, no dump of the policy or of
+ * (`ranges/`). The shapes are written at the head of `crates/lunarlight-egress/tests/vectors.rs`.
+ * Whatever is answered, no dump of the policy or of
  * the answer shows the proxy's password, who asks, or a line of the list.
  */
 final class EgressVectorsTest extends VectorsTestCase
@@ -29,10 +29,19 @@ final class EgressVectorsTest extends VectorsTestCase
      * A dial's, a handshake's and a tunnel's judgment ask a resolver the policy calls, which a
      * socket holds inside the extension and no PHP code hands over: they are answered where a
      * socket opens, by the crate's own runner. So is a request's, whose lookup is also timed on
-     * that resolver's clock, and a request's that carries a secret bound to hosts (`bound/`), which
-     * is sent through the policy to a client and a resolver of the runner's own.
+     * that resolver's clock, and a request's that is held to a deadline (`deadline/`), keeps cookies
+     * (`cookies/`) or carries a secret bound to hosts (`bound/`), each sent through the policy to a
+     * client and a resolver of the runner's own.
      */
-    protected const array PASSED_OVER = ['dial/', 'handshake/', 'tunnel/', 'request/', 'bound/'];
+    protected const array PASSED_OVER = [
+        'dial/',
+        'handshake/',
+        'tunnel/',
+        'request/',
+        'deadline/',
+        'cookies/',
+        'bound/',
+    ];
 
     protected function answer(Input $input): array
     {
