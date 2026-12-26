@@ -621,8 +621,8 @@ jobs:
       - run: .github/scripts/over.sh cargo test --workspace --all-features --locked
 
   # Every core crate builds for wasm32-unknown-unknown and wasm32-wasip2,
-  # without a warning (SPEC 2.1, principle 2). The script asks
-  # `lunarlight-arch` which crates are core.
+  # without a warning (SPEC 2.1, principle 2), and so does the example page of
+  # `lunarlight-dom`. The script asks `lunarlight-arch` which crates are core.
   wasm:
     needs: reach
     if: ${{ contains(fromJSON(needs.reach.outputs.suites), 'wasm') }}
