@@ -1,0 +1,54 @@
+{
+  "component": "oauth",
+  "case": "access/form/told-by-text",
+  "input": {
+    "issuers": [
+      "https://id.example"
+    ],
+    "audiences": [
+      "https://api.example"
+    ],
+    "algorithms": [
+      "RS256"
+    ],
+    "at": "2026-01-01T00:00:00Z",
+    "form": {
+      "client": "azp",
+      "told_by": [
+        {
+          "claim": "use",
+          "text": "access"
+        }
+      ]
+    },
+    "token": "ey<>J0eXAiOiJKV1QiLCJhbGciOiJSUzI1NiIsImtpZCI6Im9uZSJ9.eyJpc3MiOiJodHRwczovL2lkLmV4YW1wbGUiLCJhdWQiOlsiYXBwIiwiaHR0cHM6Ly9hcGkuZXhhbXBsZSJdLCJzdWIiOiJ1MSIsImF6cCI6ImFwcCIsImp0aSI6ImlkLTEiLCJzY29wZSI6Im5vdGVzOnJlYWQiLCJleHAiOjE3NjcyMjkyMDAsImlhdCI6MTc2NzIyNTU0MCwidXNlIjoiYWNjZXNzIn0.NB28fVjZeHTLnJP5d-qH92mxSbgL0auC9kXoN8dWmOlpiBQNFAbeSRuCQCmLHn5mxyiojGnsfFrfYY_FPLCSatd-j9LIT3KNJHdApK_lQV0VjimYYtscYYKn2oHTMvN37JnH8v58mVbQnFDc-xibpckEZIJLJlnz2VCFLJcOHkWVYBwYdzPJWnHckpadFkSTguE9x5P_S4gEODMdzyMtvKkmdOG1EpedWhnYtsRu-aEK20zyA6inJrUuio-BNbNJFGhEbbsdoZCbMomDrmEGph8GvBVURwLKVnOzyufqc5SOgAmx1wUtQZPRtuqnm6LSmw588s1q37bw52b5MQIwdg",
+    "answer": {
+      "status": 200,
+      "headers": [],
+      "body": "{\"keys\":[{\"kty\":\"RSA\",\"n\":\"ofgWCuLjybRlzo0tZWJjNiuSfb4p4fAkd_wWJcyQoTbji9k0l8W26mPddxHmfHQp-Vaw-4qPCJrcS2mJPMEzP1Pt0Bm4d4QlL-yRT-SFd2lZS-pCgNMsD1W_YpRPEwOWvG6b32690r2jZ47soMZo9wGzjb_7OMg0LOL-bSf63kpaSHSXndS5z5rexMdbBYUsLA9e-KXBdQOS-UTo7WTBEMa2R2CapHg665xsmtdVMTBQY4uDZlxvb3qCo5ZwKh9kG4LT6_I5IhlJH7aGhyxXFvUK-DWNmoudF8NAco9_h9iaGNj8q2ethFkMLs91kzk2PAcDTW9gb54h4FRWyuXpoQ\",\"e\":\"AQAB\",\"kid\":\"one\"}]}"
+    }
+  },
+  "expect": {
+    "ok": {
+      "asked": true,
+      "token": {
+        "issuer": "https://id.example",
+        "audiences": [
+          "app",
+          "https://api.example"
+        ],
+        "subject": "u1",
+        "client_id": "app",
+        "id": "id-1",
+        "issued": 1767225540,
+        "expires": 1767229200,
+        "scopes": [
+          "notes:read"
+        ],
+        "roles": [],
+        "groups": [],
+        "entitlements": []
+      }
+    }
+  }
+}

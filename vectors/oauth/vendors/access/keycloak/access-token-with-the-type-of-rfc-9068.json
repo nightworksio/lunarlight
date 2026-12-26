@@ -1,0 +1,52 @@
+{
+  "component": "oauth",
+  "case": "vendors/access/keycloak/access-token-with-the-type-of-rfc-9068",
+  "input": {
+    "issuers": [
+      "https://id.example/realms/company"
+    ],
+    "audiences": [
+      "notes-api"
+    ],
+    "algorithms": [
+      "RS256"
+    ],
+    "at": "2026-01-01T00:00:00Z",
+    "vendor": "keycloak",
+    "token": "ey<>J0eXAiOiJhdCtqd3QiLCJhbGciOiJSUzI1NiIsImtpZCI6Im9uZSJ9.eyJleHAiOjE3NjcyMjU5MDAsImlhdCI6MTc2NzIyNTU0MCwianRpIjoib25ydGFjOjRiMWY0YzJlLTZkMGItNGMxZS05YTU3LTBhNGM4YjFjNGMxMSIsImlzcyI6Imh0dHBzOi8vaWQuZXhhbXBsZS9yZWFsbXMvY29tcGFueSIsImF1ZCI6WyJub3Rlcy1hcGkiLCJhY2NvdW50Il0sInN1YiI6ImYxYjBjMmRlLTNhNDQtNGQ1NS04ZTY2LTc3ODg5OTAwMTFhYSIsInR5cCI6IkJlYXJlciIsImF6cCI6Im5vdGVzLXdlYiIsInNpZCI6ImMyZjFhMGI5LTExMTEtNDIyMi04MzMzLTQ0NDQ1NTU1NjY2NiIsImFjciI6IjEiLCJyZWFsbV9hY2Nlc3MiOnsicm9sZXMiOlsiZWRpdG9yIiwib2ZmbGluZV9hY2Nlc3MiXX0sInJlc291cmNlX2FjY2VzcyI6eyJhY2NvdW50Ijp7InJvbGVzIjpbInZpZXctcHJvZmlsZSJdfX0sInNjb3BlIjoib3BlbmlkIGVtYWlsIHByb2ZpbGUgbm90ZXM6cmVhZCIsImVtYWlsX3ZlcmlmaWVkIjp0cnVlLCJwcmVmZXJyZWRfdXNlcm5hbWUiOiJhZGEifQ.Ho9O6c6xhxvbOHl3DPamUZpxfBAMozwT68iSOrYWmv0L3h-6q5b5k8PexviyFNLXjAsKlRWULWlGJI7-OcYPxGUe3Zo9k7t0ze68CIQr9yoa666WNbUaEiyXuJlLogqkSWEoZqV8ZRSR5DkHeB5puFAfxcO035Z7f8MIxJN5a-JcoW1o4SKpDkAp_YRWkRD5qByEf01x5EeSZJzGwjhlGX8tabVWVBIN42XX5qdZSkLFJHJeMBBvdMB1Wua_qC1tuaRj12IVIEiRg1h9-ERiaj9FjeRFtNR5tzxj0wcnVH0iwK7KgRqsU8dtgSA7xFYiVwHXwT2fnky1YnTmEFVgTg",
+    "answer": {
+      "status": 200,
+      "headers": [],
+      "body": "{\"keys\":[{\"kty\":\"RSA\",\"n\":\"ofgWCuLjybRlzo0tZWJjNiuSfb4p4fAkd_wWJcyQoTbji9k0l8W26mPddxHmfHQp-Vaw-4qPCJrcS2mJPMEzP1Pt0Bm4d4QlL-yRT-SFd2lZS-pCgNMsD1W_YpRPEwOWvG6b32690r2jZ47soMZo9wGzjb_7OMg0LOL-bSf63kpaSHSXndS5z5rexMdbBYUsLA9e-KXBdQOS-UTo7WTBEMa2R2CapHg665xsmtdVMTBQY4uDZlxvb3qCo5ZwKh9kG4LT6_I5IhlJH7aGhyxXFvUK-DWNmoudF8NAco9_h9iaGNj8q2ethFkMLs91kzk2PAcDTW9gb54h4FRWyuXpoQ\",\"e\":\"AQAB\",\"kid\":\"one\"}]}"
+    }
+  },
+  "expect": {
+    "ok": {
+      "asked": true,
+      "token": {
+        "issuer": "https://id.example/realms/company",
+        "audiences": [
+          "notes-api",
+          "account"
+        ],
+        "subject": "f1b0c2de-3a44-4d55-8e66-7788990011aa",
+        "client_id": "notes-web",
+        "id": "onrtac:4b1f4c2e-6d0b-4c1e-9a57-0a4c8b1c4c11",
+        "issued": 1767225540,
+        "expires": 1767225900,
+        "scopes": [
+          "openid",
+          "email",
+          "profile",
+          "notes:read"
+        ],
+        "roles": [
+          "editor",
+          "offline_access"
+        ],
+        "groups": [],
+        "entitlements": []
+      }
+    }
+  }
+}

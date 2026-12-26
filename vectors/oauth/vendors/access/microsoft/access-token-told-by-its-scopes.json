@@ -1,0 +1,50 @@
+{
+  "component": "oauth",
+  "case": "vendors/access/microsoft/access-token-told-by-its-scopes",
+  "input": {
+    "issuers": [
+      "https://login.microsoftonline.com/aaaabbbb-0000-cccc-1111-dddd2222eeee/v2.0"
+    ],
+    "audiences": [
+      "00001111-aaaa-2222-bbbb-3333cccc4444"
+    ],
+    "algorithms": [
+      "RS256"
+    ],
+    "at": "2026-01-01T00:00:00Z",
+    "vendor": "microsoft",
+    "cloud": "public",
+    "tenant": "aaaabbbb-0000-cccc-1111-dddd2222eeee",
+    "token": "ey<>J0eXAiOiJKV1QiLCJhbGciOiJSUzI1NiIsImtpZCI6Im9uZSJ9.eyJhdWQiOiIwMDAwMTExMS1hYWFhLTIyMjItYmJiYi0zMzMzY2NjYzQ0NDQiLCJpc3MiOiJodHRwczovL2xvZ2luLm1pY3Jvc29mdG9ubGluZS5jb20vYWFhYWJiYmItMDAwMC1jY2NjLTExMTEtZGRkZDIyMjJlZWVlL3YyLjAiLCJpYXQiOjE3NjcyMjU1NDAsIm5iZiI6MTc2NzIyNTU0MCwiZXhwIjoxNzY3MjMwMTAwLCJhaW8iOiJBWFFBaS84SUFBQUEiLCJhenAiOiIxMTExMjIyMi1iYmJiLTMzMzMtY2NjYy00NDQ0ZGRkZDU1NTUiLCJuYW1lIjoiQWRhIiwib2lkIjoiMjIyMjMzMzMtY2NjYy00NDQ0LWRkZGQtNTU1NWVlZWU2NjY2IiwicHJlZmVycmVkX3VzZXJuYW1lIjoiYWRhQGNvbXBhbnkuZXhhbXBsZSIsInJoIjoiMC5BQUFBLiIsInJvbGVzIjpbIk5vdGVzLkVkaXRvciJdLCJzY3AiOiJOb3Rlcy5SZWFkIE5vdGVzLldyaXRlIiwic3ViIjoiSEtacGZhSHlXYWRlT291WWxpdGpySS1LZmZUbTIyMlg1cnJWM3hEcWZLUSIsInRpZCI6ImFhYWFiYmJiLTAwMDAtY2NjYy0xMTExLWRkZGQyMjIyZWVlZSIsInV0aSI6ImZxaUJxWExQajBlUWE4MlMtSVlGQUEiLCJ2ZXIiOiIyLjAifQ.TsjryM41_Vg9UP1KNyH54P5U7ahj0FGtpIUkiKCcnKZjp4mmBQNgykS5sH8C8FkvbVKq_NTOX-68f-cE1EtYPuqD7JTpg-PnUw0zQlbz5cVWmtpltb9tOx1nQu06zw1-M94zijGHZGl0FlKZ8lxPk4Ln0PMgCGOkseTMdic_HjZCVvUkFxKPR4gqXar2y6mSMJFH2djAtrxPuZhSFzZXSyzJc-U5E6Yf4RDrD1pAJdvnzvj-FkcARz-idWOCbKwXwnHdWoocwr_pI4kzBDimDV-ZJk0KSX_e1WeLBTkhG8_c0QWbFcn14CZAtNQgVWj969wKCzUZ1RJhIlTtunJ8yQ",
+    "answer": {
+      "status": 200,
+      "headers": [],
+      "body": "{\"keys\":[{\"kty\":\"RSA\",\"n\":\"ofgWCuLjybRlzo0tZWJjNiuSfb4p4fAkd_wWJcyQoTbji9k0l8W26mPddxHmfHQp-Vaw-4qPCJrcS2mJPMEzP1Pt0Bm4d4QlL-yRT-SFd2lZS-pCgNMsD1W_YpRPEwOWvG6b32690r2jZ47soMZo9wGzjb_7OMg0LOL-bSf63kpaSHSXndS5z5rexMdbBYUsLA9e-KXBdQOS-UTo7WTBEMa2R2CapHg665xsmtdVMTBQY4uDZlxvb3qCo5ZwKh9kG4LT6_I5IhlJH7aGhyxXFvUK-DWNmoudF8NAco9_h9iaGNj8q2ethFkMLs91kzk2PAcDTW9gb54h4FRWyuXpoQ\",\"e\":\"AQAB\",\"kid\":\"one\"}]}"
+    }
+  },
+  "expect": {
+    "ok": {
+      "asked": true,
+      "token": {
+        "issuer": "https://login.microsoftonline.com/aaaabbbb-0000-cccc-1111-dddd2222eeee/v2.0",
+        "audiences": [
+          "00001111-aaaa-2222-bbbb-3333cccc4444"
+        ],
+        "subject": "HKZpfaHyWadeOouYlitjrI-KffTm222X5rrV3xDqfKQ",
+        "client_id": "11112222-bbbb-3333-cccc-4444dddd5555",
+        "id": "fqiBqXLPj0eQa82S-IYFAA",
+        "issued": 1767225540,
+        "expires": 1767230100,
+        "scopes": [
+          "Notes.Read",
+          "Notes.Write"
+        ],
+        "roles": [
+          "Notes.Editor"
+        ],
+        "groups": [],
+        "entitlements": []
+      }
+    }
+  }
+}

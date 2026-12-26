@@ -1,0 +1,21 @@
+{
+  "component": "oauth",
+  "case": "vendors/access/okta/refused/another-path",
+  "input": {
+    "issuers": [
+      "https://example.okta.com/a/oauth2/default"
+    ],
+    "audiences": [
+      "api://default"
+    ],
+    "algorithms": [
+      "RS256"
+    ],
+    "at": "2026-01-01T00:00:00Z",
+    "vendor": "okta",
+    "token": "none"
+  },
+  "expect": {
+    "error": "bad_setting"
+  }
+}

@@ -1,0 +1,24 @@
+{
+  "component": "oauth",
+  "case": "vendors/access/keycloak/id-token-without-a-nonce",
+  "input": {
+    "issuers": [
+      "https://id.example/realms/company"
+    ],
+    "audiences": [
+      "notes-api"
+    ],
+    "algorithms": [
+      "RS256"
+    ],
+    "at": "2026-01-01T00:00:00Z",
+    "vendor": "keycloak",
+    "token": "ey<>J0eXAiOiJKV1QiLCJhbGciOiJSUzI1NiIsImtpZCI6Im9uZSJ9.eyJleHAiOjE3NjcyMjU5MDAsImlhdCI6MTc2NzIyNTU0MCwiYXV0aF90aW1lIjoxNzY3MjI1NTQwLCJqdGkiOiI4YTBmNmYwZS0zZjVjLTRhNjEtOGYwYy0xZjBhN2MxZjJiM2QiLCJpc3MiOiJodHRwczovL2lkLmV4YW1wbGUvcmVhbG1zL2NvbXBhbnkiLCJhdWQiOiJub3Rlcy1hcGkiLCJzdWIiOiJmMWIwYzJkZS0zYTQ0LTRkNTUtOGU2Ni03Nzg4OTkwMDExYWEiLCJ0eXAiOiJJRCIsImF6cCI6Im5vdGVzLWFwaSIsInNpZCI6ImMyZjFhMGI5LTExMTEtNDIyMi04MzMzLTQ0NDQ1NTU1NjY2NiIsImFjciI6IjEiLCJlbWFpbF92ZXJpZmllZCI6dHJ1ZSwicHJlZmVycmVkX3VzZXJuYW1lIjoiYWRhIn0.JAKj0B66qQrp4a8pA-eFbkvAQzkTw24PPmxyQFPqy6OVOSbckSs1IqJvdXKyyIzEKQXr0HCL3r-cc2i7xIUqKDqGEL6lp3Ep4iV7Hg3hQtwIm4C2zWA6P2M7aK3s7f7nRTQnstIzovSsgLRoYy_PzPWJ2n88jifH9KLexpO1cwLoamGaNeBdJVM7OS-37p9fXRGxULjTSZ8cYZrzZyTnDsthLJYyK9B7pwZfzJ9MS9zARPbYhR0qMJvxawd6LLpS9R9esFxTq4RMPW4bOVxEpzi7mtL_scuIzvyJSpRVnmNrR0MMANjGTnSdJcmbxB7H1MW_QKmZoYHVNCBVTT9Hpg"
+  },
+  "expect": {
+    "ok": {
+      "asked": false,
+      "failed": "wrong_type"
+    }
+  }
+}

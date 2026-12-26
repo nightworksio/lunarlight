@@ -1,0 +1,46 @@
+{
+  "component": "oauth",
+  "case": "vendors/access/okta/access-token",
+  "input": {
+    "issuers": [
+      "https://example.okta.com/oauth2/default"
+    ],
+    "audiences": [
+      "api://default"
+    ],
+    "algorithms": [
+      "RS256"
+    ],
+    "at": "2026-01-01T00:00:00Z",
+    "vendor": "okta",
+    "token": "ey<>JhbGciOiJSUzI1NiIsImtpZCI6Im9uZSJ9.eyJ2ZXIiOjEsImp0aSI6IkFULmJjTm80V3NCQThRUzgxU09yclR4V2JxTXNPNTBsckZ4bFlLODhEbEFQaU0iLCJpc3MiOiJodHRwczovL2V4YW1wbGUub2t0YS5jb20vb2F1dGgyL2RlZmF1bHQiLCJhdWQiOiJhcGk6Ly9kZWZhdWx0IiwiY2lkIjoiMG9hb2VzeHR4bVBmMDhRSGswaDciLCJ1aWQiOiIwMHVpeGEyNzFzNng3cXQ4STBoNyIsInNjcCI6WyJvcGVuaWQiLCJub3RlczpyZWFkIl0sInN1YiI6ImFkYUBjb21wYW55LmV4YW1wbGUiLCJhdXRoX3RpbWUiOjE3NjcyMjU1NDAsImV4cCI6MTc2NzIyOTIwMCwiaWF0IjoxNzY3MjI1NTQwfQ.VFGf5RmmgU0zTpTHh9pQch-bYB_jKAjLHUQQ8InU3n4bs-3Q-o5cnybyy_Luw4Klt9ij0xcvB1Ri1brodDRXPuhg_mcJO010daYV5bLmdDc37_xYEM-7n57-7Z2wL41aSedg9Uqhb2NSdJzqm21l5rbTTzzRCPbQdFca2xBYtm8UShgHUWEpNUOjgiO_thJnVNiaZSpklmG66MgBmXaTg5JTzanAuWWQjS9XMGsT-if7t5OA-ryFPean5r9xiMFWhhGtZ4VP310QJZPQAQHvgddfR3LXv8iFstpuYifSwjUZkssqeqznvkMekuJY1sU0WZD8HjlPfSHpOg4-zfZ8Xg",
+    "answer": {
+      "status": 200,
+      "headers": [],
+      "body": "{\"keys\":[{\"kty\":\"RSA\",\"n\":\"ofgWCuLjybRlzo0tZWJjNiuSfb4p4fAkd_wWJcyQoTbji9k0l8W26mPddxHmfHQp-Vaw-4qPCJrcS2mJPMEzP1Pt0Bm4d4QlL-yRT-SFd2lZS-pCgNMsD1W_YpRPEwOWvG6b32690r2jZ47soMZo9wGzjb_7OMg0LOL-bSf63kpaSHSXndS5z5rexMdbBYUsLA9e-KXBdQOS-UTo7WTBEMa2R2CapHg665xsmtdVMTBQY4uDZlxvb3qCo5ZwKh9kG4LT6_I5IhlJH7aGhyxXFvUK-DWNmoudF8NAco9_h9iaGNj8q2ethFkMLs91kzk2PAcDTW9gb54h4FRWyuXpoQ\",\"e\":\"AQAB\",\"kid\":\"one\"}]}"
+    }
+  },
+  "expect": {
+    "ok": {
+      "asked": true,
+      "token": {
+        "issuer": "https://example.okta.com/oauth2/default",
+        "audiences": [
+          "api://default"
+        ],
+        "subject": "ada@company.example",
+        "client_id": "0oaoesxtxmPf08QHk0h7",
+        "id": "AT.bcNo4WsBA8QS81SOrrTxWbqMsO50lrFxlYK88DlAPiM",
+        "issued": 1767225540,
+        "expires": 1767229200,
+        "scopes": [
+          "openid",
+          "notes:read"
+        ],
+        "roles": [],
+        "groups": [],
+        "entitlements": []
+      }
+    }
+  }
+}

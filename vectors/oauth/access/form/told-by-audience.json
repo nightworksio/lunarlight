@@ -1,0 +1,52 @@
+{
+  "component": "oauth",
+  "case": "access/form/told-by-audience",
+  "input": {
+    "issuers": [
+      "https://id.example"
+    ],
+    "audiences": [
+      "https://api.example"
+    ],
+    "algorithms": [
+      "RS256"
+    ],
+    "at": "2026-01-01T00:00:00Z",
+    "form": {
+      "client": "azp",
+      "told_by": [
+        {
+          "audience": true
+        }
+      ]
+    },
+    "token": "ey<>J0eXAiOiJKV1QiLCJhbGciOiJSUzI1NiIsImtpZCI6Im9uZSJ9.eyJpc3MiOiJodHRwczovL2lkLmV4YW1wbGUiLCJhdWQiOiJodHRwczovL2FwaS5leGFtcGxlIiwic3ViIjoidTEiLCJhenAiOiJhcHAiLCJqdGkiOiJpZC0xIiwic2NvcGUiOiJub3RlczpyZWFkIiwiZXhwIjoxNzY3MjI5MjAwLCJpYXQiOjE3NjcyMjU1NDB9.R_WBZzjLudcYXj5iDaFDjJqG2bMmbeCEHvpIa0gmOhgQwpdS-WLm5JIF-cL5WjYerSfIJLFwx0bxSwHG-ydZadWSqofCgf7fbb_fs6a9tsejbRFVGiEEvxQCgPe0nJgdJuSlbtXMUnhS7x-_mkC6BNkHhbC0xgtLaboRzxhPn1AZl_SL_suD56EYS-tv9DpgFI4XVkcyoKxSjQj0RZPMBnVqBo120MSFTcvYWos0Vz1nFkotPAWY9j5bbqy7hejNQ6MofiIOvU-92Eu9lWIVYVUS9NKvfuusXf9z8_oXSAtjR2tCQlqjFPdXvSUVLTWNKHthOTF6ia-PWv4wC-CwHg",
+    "answer": {
+      "status": 200,
+      "headers": [],
+      "body": "{\"keys\":[{\"kty\":\"RSA\",\"n\":\"ofgWCuLjybRlzo0tZWJjNiuSfb4p4fAkd_wWJcyQoTbji9k0l8W26mPddxHmfHQp-Vaw-4qPCJrcS2mJPMEzP1Pt0Bm4d4QlL-yRT-SFd2lZS-pCgNMsD1W_YpRPEwOWvG6b32690r2jZ47soMZo9wGzjb_7OMg0LOL-bSf63kpaSHSXndS5z5rexMdbBYUsLA9e-KXBdQOS-UTo7WTBEMa2R2CapHg665xsmtdVMTBQY4uDZlxvb3qCo5ZwKh9kG4LT6_I5IhlJH7aGhyxXFvUK-DWNmoudF8NAco9_h9iaGNj8q2ethFkMLs91kzk2PAcDTW9gb54h4FRWyuXpoQ\",\"e\":\"AQAB\",\"kid\":\"one\"}]}"
+    }
+  },
+  "expect": {
+    "ok": {
+      "asked": true,
+      "token": {
+        "issuer": "https://id.example",
+        "audiences": [
+          "https://api.example"
+        ],
+        "subject": "u1",
+        "client_id": "app",
+        "id": "id-1",
+        "issued": 1767225540,
+        "expires": 1767229200,
+        "scopes": [
+          "notes:read"
+        ],
+        "roles": [],
+        "groups": [],
+        "entitlements": []
+      }
+    }
+  }
+}

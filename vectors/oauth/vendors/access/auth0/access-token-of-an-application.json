@@ -1,0 +1,43 @@
+{
+  "component": "oauth",
+  "case": "vendors/access/auth0/access-token-of-an-application",
+  "input": {
+    "issuers": [
+      "https://example.auth0.com/"
+    ],
+    "audiences": [
+      "https://api.example/notes"
+    ],
+    "algorithms": [
+      "RS256"
+    ],
+    "at": "2026-01-01T00:00:00Z",
+    "vendor": "auth0",
+    "token": "ey<>J0eXAiOiJKV1QiLCJhbGciOiJSUzI1NiIsImtpZCI6Im9uZSJ9.eyJpc3MiOiJodHRwczovL2V4YW1wbGUuYXV0aDAuY29tLyIsInN1YiI6Im15X2NsaWVudF9pZEBjbGllbnRzIiwiYXVkIjoiaHR0cHM6Ly9hcGkuZXhhbXBsZS9ub3RlcyIsImF6cCI6Im15X2NsaWVudF9pZCIsImV4cCI6MTc2NzMxMjAwMCwiaWF0IjoxNzY3MjI1NTQwLCJndHkiOiJjbGllbnQtY3JlZGVudGlhbHMifQ.C4Q7BXe3l09tFVQEG_2jL2jyTOv9mMgrBklgmpK_iAfwjiJ_yZtdrLZvj5ZFpfLvyh91JsetqNoTj6sCZYfYcbZSa_EJPZ2D8QQrh1t7aiRNFzMUSssTec0Cgdv8ukqVV8twiiR-NRo_r5g23TFsTOnyRcKhHNOMwCjX3D4Rmw3lA3k1abEI9ANTDzbiiCL_X6Omg9r5mjTDxK96T7cdKoC6qdd9dFI4tU2iRwpVE93ADPnz5vcuG9srfDPOEksuzXEN6cJto9PHZcAKEmXzyX5y48By-Nu6HFb5558kM9ef6vLGJMJo0vgwGg5-N6yCcmpkUgl-zEWSZUj64j0qUA",
+    "answer": {
+      "status": 200,
+      "headers": [],
+      "body": "{\"keys\":[{\"kty\":\"RSA\",\"n\":\"ofgWCuLjybRlzo0tZWJjNiuSfb4p4fAkd_wWJcyQoTbji9k0l8W26mPddxHmfHQp-Vaw-4qPCJrcS2mJPMEzP1Pt0Bm4d4QlL-yRT-SFd2lZS-pCgNMsD1W_YpRPEwOWvG6b32690r2jZ47soMZo9wGzjb_7OMg0LOL-bSf63kpaSHSXndS5z5rexMdbBYUsLA9e-KXBdQOS-UTo7WTBEMa2R2CapHg665xsmtdVMTBQY4uDZlxvb3qCo5ZwKh9kG4LT6_I5IhlJH7aGhyxXFvUK-DWNmoudF8NAco9_h9iaGNj8q2ethFkMLs91kzk2PAcDTW9gb54h4FRWyuXpoQ\",\"e\":\"AQAB\",\"kid\":\"one\"}]}"
+    }
+  },
+  "expect": {
+    "ok": {
+      "asked": true,
+      "token": {
+        "issuer": "https://example.auth0.com/",
+        "audiences": [
+          "https://api.example/notes"
+        ],
+        "subject": "my_client_id@clients",
+        "client_id": "my_client_id",
+        "id": null,
+        "issued": 1767225540,
+        "expires": 1767312000,
+        "scopes": [],
+        "roles": [],
+        "groups": [],
+        "entitlements": []
+      }
+    }
+  }
+}

@@ -1,0 +1,24 @@
+{
+  "component": "oauth",
+  "case": "vendors/access/auth0/id-token",
+  "input": {
+    "issuers": [
+      "https://example.auth0.com/"
+    ],
+    "audiences": [
+      "my_client_id"
+    ],
+    "algorithms": [
+      "RS256"
+    ],
+    "at": "2026-01-01T00:00:00Z",
+    "vendor": "auth0",
+    "token": "ey<>J0eXAiOiJKV1QiLCJhbGciOiJSUzI1NiIsImtpZCI6Im9uZSJ9.eyJpc3MiOiJodHRwczovL2V4YW1wbGUuYXV0aDAuY29tLyIsInN1YiI6ImF1dGgwfDEyMzQ1NiIsImF1ZCI6Im15X2NsaWVudF9pZCIsImV4cCI6MTc2NzI2MTYwMCwiaWF0IjoxNzY3MjI1NTQwLCJuYW1lIjoiQWRhIiwiZW1haWwiOiJhZGFAY29tcGFueS5leGFtcGxlIiwic2lkIjoicy0xIiwibm9uY2UiOiJuLTBTNl9XekEyTWoifQ.LNUESrHJeu2SAUAE26pAlAVcClkpZKGAZZUcIVmN_QNkXghM0ydN8HQOgdL5x-lb3LV7ZkyCYcrICElMYUDMIoqcpCSxD3QjQrynlQRLT529Sj9orerneOiNfWZhlfyQfNu4aYK8cENw1inNwZQYV-DEZwfYHowq4HbWVYWn0OXV6aNks1CzvsaMEpUX0IBL-TezfIU7goUHYWqmQLdsOXvkYQY1zx1kheK2jBkREuF_Ij-SNL9q96ZY6eHi2oVDeXDkogpbGweHNf0CTSJ4JtnKi_McLm2PRXvuF9x7qb_k9IJsCwXTnpezk1R8BDlHsFAiDrBhk0ll_bQVWEZbYQ"
+  },
+  "expect": {
+    "ok": {
+      "asked": false,
+      "failed": "wrong_type"
+    }
+  }
+}

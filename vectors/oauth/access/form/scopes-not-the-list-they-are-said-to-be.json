@@ -1,0 +1,32 @@
+{
+  "component": "oauth",
+  "case": "access/form/scopes-not-the-list-they-are-said-to-be",
+  "input": {
+    "issuers": [
+      "https://id.example"
+    ],
+    "audiences": [
+      "https://api.example"
+    ],
+    "algorithms": [
+      "RS256"
+    ],
+    "at": "2026-01-01T00:00:00Z",
+    "form": {
+      "scopes_listed": "scp",
+      "client": "azp",
+      "told_by": [
+        {
+          "audience": true
+        }
+      ]
+    },
+    "token": "ey<>J0eXAiOiJKV1QiLCJhbGciOiJSUzI1NiIsImtpZCI6Im9uZSJ9.eyJpc3MiOiJodHRwczovL2lkLmV4YW1wbGUiLCJhdWQiOiJodHRwczovL2FwaS5leGFtcGxlIiwic3ViIjoidTEiLCJhenAiOiJhcHAiLCJqdGkiOiJpZC0xIiwic2NvcGUiOiJub3RlczpyZWFkIiwiZXhwIjoxNzY3MjI5MjAwLCJpYXQiOjE3NjcyMjU1NDAsInNjcCI6ImEifQ.DTWeYKHTXEH4g_K5yUocKKb8EWdAjFX8NG9hUfr2sM3ydTvoh77i3p5dH24ALFD072bf-FDQR9Awkki6QPVxkksYKRJDu6Ir4akqMaWINC11uBgK9r_MQphc5-eUbA1cexltPmLdyyPf8gMtrTxfEW_rCR8M79uOS4OZYhGdOGBoycucu8J2xiUXDG6CpinPvglJLTC2nyiMnaKIusbI846-JNxt5RSys9JQiEos_xgmNbpMYl_zK6N4o0bEmNlR23gAj-uUaTEcutKGFrI81BQ4ioYPfSsUVLaMb-UMNIj9XgwYvdRUUJq2Pwo9itKMaIjPRQWvnr__ssL6nxKbFA"
+  },
+  "expect": {
+    "ok": {
+      "asked": false,
+      "failed": "malformed"
+    }
+  }
+}

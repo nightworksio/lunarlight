@@ -1,0 +1,52 @@
+{
+  "component": "oauth",
+  "case": "access/form/no-typ",
+  "input": {
+    "issuers": [
+      "https://id.example"
+    ],
+    "audiences": [
+      "https://api.example"
+    ],
+    "algorithms": [
+      "RS256"
+    ],
+    "at": "2026-01-01T00:00:00Z",
+    "form": {
+      "client": "azp",
+      "told_by": [
+        {
+          "audience": true
+        }
+      ]
+    },
+    "token": "ey<>JhbGciOiJSUzI1NiIsImtpZCI6Im9uZSJ9.eyJpc3MiOiJodHRwczovL2lkLmV4YW1wbGUiLCJhdWQiOiJodHRwczovL2FwaS5leGFtcGxlIiwic3ViIjoidTEiLCJhenAiOiJhcHAiLCJqdGkiOiJpZC0xIiwic2NvcGUiOiJub3RlczpyZWFkIiwiZXhwIjoxNzY3MjI5MjAwLCJpYXQiOjE3NjcyMjU1NDB9.aQS2kBcT00xincGFTkplJ-2xx_3D4istH9DYwIZiC06TW43guyk7_1GfmOMTSW3BjGNWOT49m88ZJb8FjEGSfHnmE1DZMvsMe6-FusPPDAJcgAp-HJb_JHQXwHYN3ZdzmwNKHfJGVTmSA9lQ-3YsdmAOL3hsNRTJScPa-pj9eWBkL1B1BvG3jdYTrH6OffSQUDNq8v_ZGqxwt7dKvmOy9sgI1Wy0W-PsiQqhi--5FzuJ5huYHis5GFJZIkKwLR7vRkEEqdWZf8T3fs5z-YfyV1Sv7xkvzHaKARAxiR6_ySCVJVj7658EYA06DokTKNmNoKXJx_eg9k62XgxL9ZcnHg",
+    "answer": {
+      "status": 200,
+      "headers": [],
+      "body": "{\"keys\":[{\"kty\":\"RSA\",\"n\":\"ofgWCuLjybRlzo0tZWJjNiuSfb4p4fAkd_wWJcyQoTbji9k0l8W26mPddxHmfHQp-Vaw-4qPCJrcS2mJPMEzP1Pt0Bm4d4QlL-yRT-SFd2lZS-pCgNMsD1W_YpRPEwOWvG6b32690r2jZ47soMZo9wGzjb_7OMg0LOL-bSf63kpaSHSXndS5z5rexMdbBYUsLA9e-KXBdQOS-UTo7WTBEMa2R2CapHg665xsmtdVMTBQY4uDZlxvb3qCo5ZwKh9kG4LT6_I5IhlJH7aGhyxXFvUK-DWNmoudF8NAco9_h9iaGNj8q2ethFkMLs91kzk2PAcDTW9gb54h4FRWyuXpoQ\",\"e\":\"AQAB\",\"kid\":\"one\"}]}"
+    }
+  },
+  "expect": {
+    "ok": {
+      "asked": true,
+      "token": {
+        "issuer": "https://id.example",
+        "audiences": [
+          "https://api.example"
+        ],
+        "subject": "u1",
+        "client_id": "app",
+        "id": "id-1",
+        "issued": 1767225540,
+        "expires": 1767229200,
+        "scopes": [
+          "notes:read"
+        ],
+        "roles": [],
+        "groups": [],
+        "entitlements": []
+      }
+    }
+  }
+}

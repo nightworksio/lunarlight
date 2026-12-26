@@ -1,0 +1,26 @@
+{
+  "component": "oauth",
+  "case": "vendors/access/microsoft/another-tenant",
+  "input": {
+    "issuers": [
+      "https://login.microsoftonline.com/aaaabbbb-0000-cccc-1111-dddd2222eeee/v2.0"
+    ],
+    "audiences": [
+      "00001111-aaaa-2222-bbbb-3333cccc4444"
+    ],
+    "algorithms": [
+      "RS256"
+    ],
+    "at": "2026-01-01T00:00:00Z",
+    "vendor": "microsoft",
+    "cloud": "public",
+    "tenant": "aaaabbbb-0000-cccc-1111-dddd2222eeee",
+    "token": "ey<>J0eXAiOiJKV1QiLCJhbGciOiJSUzI1NiIsImtpZCI6Im9uZSJ9.eyJhdWQiOiIwMDAwMTExMS1hYWFhLTIyMjItYmJiYi0zMzMzY2NjYzQ0NDQiLCJpc3MiOiJodHRwczovL2xvZ2luLm1pY3Jvc29mdG9ubGluZS5jb20vYmJiYmNjY2MtMTExMS1kZGRkLTIyMjItZWVlZTMzMzNmZmZmL3YyLjAiLCJpYXQiOjE3NjcyMjU1NDAsIm5iZiI6MTc2NzIyNTU0MCwiZXhwIjoxNzY3MjMwMTAwLCJhaW8iOiJBWFFBaS84SUFBQUEiLCJhenAiOiIxMTExMjIyMi1iYmJiLTMzMzMtY2NjYy00NDQ0ZGRkZDU1NTUiLCJhenBhY3IiOiIxIiwibmFtZSI6IkFkYSIsIm9pZCI6IjIyMjIzMzMzLWNjY2MtNDQ0NC1kZGRkLTU1NTVlZWVlNjY2NiIsInByZWZlcnJlZF91c2VybmFtZSI6ImFkYUBjb21wYW55LmV4YW1wbGUiLCJyaCI6IjAuQUFBQS4iLCJyb2xlcyI6WyJOb3Rlcy5FZGl0b3IiXSwic2NwIjoiTm90ZXMuUmVhZCBOb3Rlcy5Xcml0ZSIsInN1YiI6IkhLWnBmYUh5V2FkZU9vdVlsaXRqckktS2ZmVG0yMjJYNXJyVjN4RHFmS1EiLCJ0aWQiOiJhYWFhYmJiYi0wMDAwLWNjY2MtMTExMS1kZGRkMjIyMmVlZWUiLCJ1dGkiOiJmcWlCcVhMUGowZVFhODJTLUlZRkFBIiwidmVyIjoiMi4wIn0.RCVYdLClGSFn5-LjxOY3QXUKbl8g6HFrRqrQRf2FvXHC147EvNYBZ47jzPSHUcj__C_BvcOC2H5zIlD9-dygdT-6Sqh9SNI2_OLnSUcOL7nH8VX2nwt7dlET_8nqzz5O9on9TnvwZs1quepOYhC1bXmK1kwSZR3Tz-ztEoVjCiaSi9R8DNJ0vrYIENn2t0T2CL8pUTu7GQOZxciLj3Z21doqbBETRT0s_SZUb-QJL5Vppj-FKx-PRV9n6bvF2-pR-bk57A1HtrTPB0fFQNOIPWtQssj-xgTRydBg030BV_Mi-PQPiRz_NaHoJ7X-wFZd01lcHpB9qKFm9oMAo4Z9nA"
+  },
+  "expect": {
+    "ok": {
+      "asked": false,
+      "failed": "wrong_issuer"
+    }
+  }
+}

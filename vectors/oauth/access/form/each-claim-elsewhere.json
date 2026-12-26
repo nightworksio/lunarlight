@@ -1,0 +1,62 @@
+{
+  "component": "oauth",
+  "case": "access/form/each-claim-elsewhere",
+  "input": {
+    "issuers": [
+      "https://id.example"
+    ],
+    "audiences": [
+      "https://api.example"
+    ],
+    "algorithms": [
+      "RS256"
+    ],
+    "at": "2026-01-01T00:00:00Z",
+    "form": {
+      "client": "cid",
+      "id": "tok",
+      "scopes_listed": "scp",
+      "roles": [
+        "access",
+        "notes",
+        "roles"
+      ],
+      "told_by": [
+        {
+          "audience": true
+        }
+      ]
+    },
+    "token": "ey<>J0eXAiOiJKV1QiLCJhbGciOiJSUzI1NiIsImtpZCI6Im9uZSJ9.eyJpc3MiOiJodHRwczovL2lkLmV4YW1wbGUiLCJhdWQiOiJodHRwczovL2FwaS5leGFtcGxlIiwic3ViIjoidTEiLCJjaWQiOiJhcHAiLCJ0b2siOiJ0LTEiLCJzY3AiOlsiYSBiIiwiYyJdLCJhY2Nlc3MiOnsibm90ZXMiOnsicm9sZXMiOlsiZWRpdG9yIl19fSwiZXhwIjoxNzY3MjI5MjAwLCJpYXQiOjE3NjcyMjU1NDB9.iCnMlkH06nYOFvI8jDogb2xOyVyO_eoCTnS-eOdWdq57TTVoIDm1OiZdLNsJ88RhKNnT1lLVy9sfkubZy7Nzogk_O4PcsIrXEqofTjTg4SN3eDH-qSsrwBlIppN7HB_GwwDisxooW9wBcmKZOXD24_EN1eZ4BwyMF1TJeTcPbkfdDaYUu2-T4NzMDmdYwM3oqSjrqcAladpudu4uz7fcwptMYefUyfvpp5iWIbPFGMMG47pYfjl335T2FWeyKuVpz3xtHjGiH_jh9s5xiRH7GAhcmF2BREedFaVSeTgfGfBEDLQm3QH1CcQdok2UoW40BKrils6fvcH1CrtPwiyPsQ",
+    "answer": {
+      "status": 200,
+      "headers": [],
+      "body": "{\"keys\":[{\"kty\":\"RSA\",\"n\":\"ofgWCuLjybRlzo0tZWJjNiuSfb4p4fAkd_wWJcyQoTbji9k0l8W26mPddxHmfHQp-Vaw-4qPCJrcS2mJPMEzP1Pt0Bm4d4QlL-yRT-SFd2lZS-pCgNMsD1W_YpRPEwOWvG6b32690r2jZ47soMZo9wGzjb_7OMg0LOL-bSf63kpaSHSXndS5z5rexMdbBYUsLA9e-KXBdQOS-UTo7WTBEMa2R2CapHg665xsmtdVMTBQY4uDZlxvb3qCo5ZwKh9kG4LT6_I5IhlJH7aGhyxXFvUK-DWNmoudF8NAco9_h9iaGNj8q2ethFkMLs91kzk2PAcDTW9gb54h4FRWyuXpoQ\",\"e\":\"AQAB\",\"kid\":\"one\"}]}"
+    }
+  },
+  "expect": {
+    "ok": {
+      "asked": true,
+      "token": {
+        "issuer": "https://id.example",
+        "audiences": [
+          "https://api.example"
+        ],
+        "subject": "u1",
+        "client_id": "app",
+        "id": "t-1",
+        "issued": 1767225540,
+        "expires": 1767229200,
+        "scopes": [
+          "a b",
+          "c"
+        ],
+        "roles": [
+          "editor"
+        ],
+        "groups": [],
+        "entitlements": []
+      }
+    }
+  }
+}

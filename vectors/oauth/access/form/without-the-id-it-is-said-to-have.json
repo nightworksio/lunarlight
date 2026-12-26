@@ -1,0 +1,32 @@
+{
+  "component": "oauth",
+  "case": "access/form/without-the-id-it-is-said-to-have",
+  "input": {
+    "issuers": [
+      "https://id.example"
+    ],
+    "audiences": [
+      "https://api.example"
+    ],
+    "algorithms": [
+      "RS256"
+    ],
+    "at": "2026-01-01T00:00:00Z",
+    "form": {
+      "id": "uti",
+      "client": "azp",
+      "told_by": [
+        {
+          "audience": true
+        }
+      ]
+    },
+    "token": "ey<>J0eXAiOiJKV1QiLCJhbGciOiJSUzI1NiIsImtpZCI6Im9uZSJ9.eyJpc3MiOiJodHRwczovL2lkLmV4YW1wbGUiLCJhdWQiOiJodHRwczovL2FwaS5leGFtcGxlIiwic3ViIjoidTEiLCJhenAiOiJhcHAiLCJqdGkiOiJpZC0xIiwic2NvcGUiOiJub3RlczpyZWFkIiwiZXhwIjoxNzY3MjI5MjAwLCJpYXQiOjE3NjcyMjU1NDB9.R_WBZzjLudcYXj5iDaFDjJqG2bMmbeCEHvpIa0gmOhgQwpdS-WLm5JIF-cL5WjYerSfIJLFwx0bxSwHG-ydZadWSqofCgf7fbb_fs6a9tsejbRFVGiEEvxQCgPe0nJgdJuSlbtXMUnhS7x-_mkC6BNkHhbC0xgtLaboRzxhPn1AZl_SL_suD56EYS-tv9DpgFI4XVkcyoKxSjQj0RZPMBnVqBo120MSFTcvYWos0Vz1nFkotPAWY9j5bbqy7hejNQ6MofiIOvU-92Eu9lWIVYVUS9NKvfuusXf9z8_oXSAtjR2tCQlqjFPdXvSUVLTWNKHthOTF6ia-PWv4wC-CwHg"
+  },
+  "expect": {
+    "ok": {
+      "asked": false,
+      "failed": "malformed"
+    }
+  }
+}

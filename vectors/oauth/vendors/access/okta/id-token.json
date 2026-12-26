@@ -1,0 +1,24 @@
+{
+  "component": "oauth",
+  "case": "vendors/access/okta/id-token",
+  "input": {
+    "issuers": [
+      "https://example.okta.com/oauth2/default"
+    ],
+    "audiences": [
+      "0oaoesxtxmPf08QHk0h7"
+    ],
+    "algorithms": [
+      "RS256"
+    ],
+    "at": "2026-01-01T00:00:00Z",
+    "vendor": "okta",
+    "token": "ey<>JhbGciOiJSUzI1NiIsImtpZCI6Im9uZSJ9.eyJzdWIiOiIwMHVpeGEyNzFzNng3cXQ4STBoNyIsInZlciI6MSwiaXNzIjoiaHR0cHM6Ly9leGFtcGxlLm9rdGEuY29tL29hdXRoMi9kZWZhdWx0IiwiYXVkIjoiMG9hb2VzeHR4bVBmMDhRSGswaDciLCJqdGkiOiJJRC5ULW5nak5sMTkzdDZyZzNfZVhpZkphdEtEaExQdmlOOE5HMDJ3SkxXZjJnIiwiYW1yIjpbInB3ZCIsIm1mYSJdLCJpZHAiOiIwMG9peGEyNnljZE5jWDBWVDBoNyIsImF1dGhfdGltZSI6MTc2NzIyNTU0MCwiZXhwIjoxNzY3MjI5MjAwLCJpYXQiOjE3NjcyMjU1NDAsIm5vbmNlIjoibXlOb25jZVZhbHVlIiwiYXRfaGFzaCI6Ijc3UW1VUHRqUGZ6V3RGMkFucEs5UlEifQ.Bpwk7fAjRK7EqyB9K5aFRsBZGk0Fsr3uuY100EntBSPCRni_X9IVv6mIQnz5wnAD_RsB7QuMwrC1fwlb3Ti3hUWOBKoMxIoZ3UKvy4qfhhRK8DpQYIN_LqgWgVTeKrFCD6WuLrrjQn18b0B6MUOgZAY8F4DTlNJ-PKcJDDL41P_73SU_cRat2QyPOKkerZUXHJKz9WNDqz-NQ0A_mljlc0xNQPg3B0NynABkJnFJgqPhnuQk6mPxhqYa8ezh3UVWgPLUz3MCAKmyF8NPh9x3unWtvK2DGwPdQ6mTyDEezdfDuo5QOn69hkdF3CzSv05RWqSo_qGFJQEN0tFZQG0siA"
+  },
+  "expect": {
+    "ok": {
+      "asked": false,
+      "failed": "wrong_type"
+    }
+  }
+}

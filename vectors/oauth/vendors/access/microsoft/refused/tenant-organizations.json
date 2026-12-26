@@ -1,0 +1,23 @@
+{
+  "component": "oauth",
+  "case": "vendors/access/microsoft/refused/tenant-organizations",
+  "input": {
+    "issuers": [
+      "https://login.microsoftonline.com/aaaabbbb-0000-cccc-1111-dddd2222eeee/v2.0"
+    ],
+    "audiences": [
+      "00001111-aaaa-2222-bbbb-3333cccc4444"
+    ],
+    "algorithms": [
+      "RS256"
+    ],
+    "at": "2026-01-01T00:00:00Z",
+    "vendor": "microsoft",
+    "cloud": "public",
+    "tenant": "organizations",
+    "token": "none"
+  },
+  "expect": {
+    "error": "bad_setting"
+  }
+}

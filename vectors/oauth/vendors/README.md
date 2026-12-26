@@ -1,7 +1,7 @@
 # The `oauth` vendors vectors
 
-The addresses `lunarlight_oauth::vendors` names, and the tenant check it
-makes, held in every language. The shapes of `input` and `expect` are
+The addresses `lunarlight_oauth::vendors` names, the tenant check it makes,
+and the forms it reads access tokens in, held in every language. The shapes of `input` and `expect` are
 written at the head of `crates/lunarlight-oauth/tests/vectors.rs`, with the
 rest of `oauth`'s. The cases run where the `vendors` feature is on.
 
@@ -70,6 +70,30 @@ and lists `S256`.
 A base is held to `https` alone, as an instance's sign-in is reached from a
 person's browser. One of GitHub's has no path, since a GitHub Enterprise
 Server has a host of its own.
+
+## Access tokens
+
+`access/` has, for each vendor that does not write its access tokens as RFC
+9068 does by default, a token of the shape its documentation shows, and an ID
+token of the same issuer, which is refused. Each was read on 2026-12-26.
+
+| What | Where the vendor documents it |
+|------|-------------------------------|
+| Keycloak's header type, `JWT` unless a client's setting makes it `at+jwt` | [`DefaultTokenManager`](https://github.com/keycloak/keycloak/blob/main/services/src/main/java/org/keycloak/jose/jws/DefaultTokenManager.java) |
+| Keycloak's claim `typ`, `Bearer`, `ID` or `Refresh`, and the claims of each token, `azp` in both | [`TokenUtil`](https://github.com/keycloak/keycloak/blob/main/core/src/main/java/org/keycloak/util/TokenUtil.java); [`TokenManager`](https://github.com/keycloak/keycloak/blob/main/services/src/main/java/org/keycloak/protocol/oidc/TokenManager.java) |
+| That no mapper of a realm writes `typ`, and that one may write `azp` and `aud` | [`OIDCAttributeMapperHelper`](https://github.com/keycloak/keycloak/blob/main/services/src/main/java/org/keycloak/protocol/oidc/mappers/OIDCAttributeMapperHelper.java) |
+| Keycloak's audience, which a realm maps, and its roles | [Audience support](https://www.keycloak.org/docs/latest/server_admin/#audience-support); [Role mappings in the token](https://www.keycloak.org/docs/latest/server_admin/#_oidc_token_role_mappings) |
+| Keycloak's `sub` by the scope `basic`, and `nonce` in an ID token alone, both since 25 | [Migrating to 25.0.0](https://www.keycloak.org/docs/latest/upgrading/#migrating-to-25-0-0) |
+| Microsoft's `typ`, `azp`, `azpacr`, `uti`, `scp`, `roles` and `aud` | [Access token claims reference](https://learn.microsoft.com/en-us/entra/identity-platform/access-token-claims-reference) |
+| The claims of Microsoft's ID tokens, with neither `azpacr` nor `scp` among them | [ID token claims reference](https://learn.microsoft.com/en-us/entra/identity-platform/id-token-claims-reference) |
+| That no policy of a tenant writes `azpacr` or `scp` | [Claims customization](https://learn.microsoft.com/en-us/entra/identity-platform/reference-claims-customization) |
+| Microsoft's two versions of tokens, an issuer for each tenant, and that others cannot check a token for Microsoft Graph | [Access tokens](https://learn.microsoft.com/en-us/entra/identity-platform/access-tokens) |
+| Microsoft Graph's id as an application | [Grant or revoke API permissions programmatically](https://learn.microsoft.com/en-us/graph/permissions-grant-via-msgraph) |
+| Auth0's two token profiles, its own the default, with `azp` and no `jti` | [Access token profiles](https://auth0.com/docs/secure/tokens/access-tokens/access-token-profiles) |
+| The claims of Auth0's ID tokens, whose `aud` is the client | [ID token structure](https://auth0.com/docs/secure/tokens/id-tokens/id-token-structure) |
+| That no action of a tenant writes `azp` or `aud` | [Create custom claims](https://auth0.com/docs/secure/tokens/json-web-tokens/create-custom-claims) |
+| Okta's access and ID tokens: a header with no `typ`, and `cid` and the list `scp` in an access token alone | [OAuth 2.0 and OpenID Connect overview](https://developer.okta.com/docs/api/openapi/okta-oauth/guides/overview/); [Customize tokens](https://developer.okta.com/docs/guides/customize-tokens-returned-from-okta/main/) |
+| That the tokens of an organization's own server are for Okta alone to check | [Authorization servers](https://developer.okta.com/docs/concepts/auth-servers/) |
 
 The tenants, the provider's resource name, the instances and the domains in
 the cases are made up for them.

@@ -11,6 +11,16 @@
 //!   "asked", "token" } }`: whether the issuer was asked, and the token as
 //!   it is read, or in the place of `token` `failed`, the refusal's kind,
 //!   and beside `unchecked` `why`, the kind of the error that says why.
+//! - `access/form/…`: the same, where the first issuer writes its tokens in
+//!   a `form` of its own: `{ "client" }`, the claim its client is in, and
+//!   where they are not as RFC 9068 has them, `id`, `null` for none,
+//!   `scopes` or `scopes_listed`, `roles`, the names that lead to them, and
+//!   `issuer` and `never_for`, a list. `told_by` is a list of what tells an
+//!   access token: `{ "claim" }`, `{ "claim", "text" }` or `{ "audience":
+//!   true }`. `expect` is `{ "error" }` where the form is refused.
+//! - `vendors/access/…`, run with the `vendors` feature: the same, in the
+//!   form of `vendor`: `keycloak`, `auth0`, `okta`, for the first issuer, or
+//!   `microsoft`, for the tenant `tenant` of the cloud `cloud`.
 //! - A `token` is `{ "issuer", "audiences", "subject", "client_id", "id",
 //!   "issued", "expires", "scopes", "roles", "groups", "entitlements" }`,
 //!   each `null` or an empty list where it says none, and each time in
@@ -36,7 +46,7 @@
 //!   metadata it names, and `fault`, by its code, or `refused`, the kind a
 //!   token was refused for. `expect` is `{ "ok": { "status", "header" } }`.
 //!
-//! The tokens of `access/` were signed by OpenSSL with the keys of RFC
+//! The tokens of `access/` and `vendors/access/` were signed by OpenSSL with the keys of RFC
 //! 7515's appendices A.2 and A.3 and of RFC 8037's appendix A.1.
 
 use std::time::Duration;
@@ -46,7 +56,7 @@ use lunarlight_crypto_rustcrypto::RustCrypto;
 use lunarlight_http::{Headers, Method, Response, UnansweredKind};
 use lunarlight_oauth::{
     AccessToken, AccessTokens, BearerChallenge, BearerFault, Introspector, Metadata,
-    ProtectedResource, ProviderKeys, Refused,
+    ProtectedResource, ProviderKeys, Refused, TokenForm,
 };
 use lunarlight_testkit::{FakeClock, ScriptedHttp, answered};
 use serde_json::{Value, json};
@@ -105,21 +115,85 @@ fn told(http: &ScriptedHttp, checked: &Result<AccessToken, Refused>) -> Value {
     }
 }
 
-/// The keys of `issuer`, at its `/keys`.
+/// Where the keys of `issuer` are.
+fn keys_uri(issuer: &str) -> String {
+    format!("{}/keys", issuer.trim_end_matches('/'))
+}
+
+/// The keys of `issuer`, at its [`keys_uri`].
 fn keys(issuer: &str) -> ProviderKeys {
-    let document = json!({ "issuer": issuer, "jwks_uri": format!("{issuer}/keys") });
+    let document = json!({ "issuer": issuer, "jwks_uri": keys_uri(issuer) });
     let document = Response::new(200, Headers::new(), document.to_string());
     ProviderKeys::new(&Metadata::read(&document, issuer).unwrap()).unwrap()
 }
 
-fn access(input: &Value) -> Value {
+/// The form `given` says.
+fn form(given: &Value) -> TokenForm {
+    let mut form = TokenForm::plain(text(&given["client"]));
+    form = match given.get("id") {
+        None => form,
+        Some(Value::Null) => form.without_id(),
+        Some(claim) => form.id_in(text(claim)),
+    };
+    if let Some(claim) = opt(given, "scopes") {
+        form = form.scopes_in(&claim);
+    }
+    if let Some(claim) = opt(given, "scopes_listed") {
+        form = form.scopes_listed_in(&claim);
+    }
+    if given.get("roles").is_some() {
+        form = form.roles_in(&listed(given, "roles"));
+    }
+    if let Some(issuer) = opt(given, "issuer") {
+        form = form.of_issuer(&issuer);
+    }
+    for audience in listed(given, "never_for") {
+        form = form.never_for(audience);
+    }
+    for tell in given["told_by"].as_array().unwrap() {
+        form = match (opt(tell, "claim"), opt(tell, "text")) {
+            (Some(claim), Some(said)) => form.told_by_text(&claim, &said),
+            (Some(claim), None) => form.told_by_claim(&claim),
+            _ => form.told_by_audience(),
+        };
+    }
+    form
+}
+
+/// The form of the vendor `input` names, for `issuer`.
+#[cfg(feature = "vendors")]
+fn vendor_form(input: &Value, issuer: &str) -> Result<TokenForm, Value> {
+    use lunarlight_oauth::vendors::{auth0, keycloak, microsoft, okta};
+
+    match text(&input["vendor"]) {
+        "keycloak" => Ok(keycloak::token_form()),
+        "auth0" => Ok(auth0::token_form()),
+        "okta" => okta::token_form(issuer).map_err(|error| refused(&error)),
+        "microsoft" => {
+            let cloud = microsoft::Cloud::ALL
+                .into_iter()
+                .find(|cloud| cloud.name() == text(&input["cloud"]))
+                .unwrap();
+            let tenant = microsoft::Tenant::new(text(&input["tenant"])).unwrap();
+            microsoft::token_form(cloud, &tenant).map_err(|error| refused(&error))
+        }
+        other => panic!("no vendor {other}"),
+    }
+}
+
+fn access(input: &Value, form: Option<TokenForm>) -> Result<Value, Value> {
     let issuers = names(&input["issuers"]);
     let audiences = names(&input["audiences"]);
     let algorithms: Vec<Algorithm> = names(&input["algorithms"])
         .into_iter()
         .map(|name| Algorithm::from_jws(name).unwrap())
         .collect();
-    let mut api = AccessTokens::new(keys(issuers[0]), audiences[0], &algorithms);
+    let first = keys(issuers[0]);
+    let mut api = match form {
+        None => AccessTokens::new(first, audiences[0], &algorithms),
+        Some(form) => AccessTokens::of_form(first, form, audiences[0], &algorithms)
+            .map_err(|error| refused(&error))?,
+    };
     for issuer in &issuers[1..] {
         api = api.with_issuer(keys(issuer));
     }
@@ -132,11 +206,11 @@ fn access(input: &Value) -> Value {
     // The issuer that is asked is the one the token names, so its answer is
     // given at the last, which a case with several has its token name.
     let asked = issuers[issuers.len().saturating_sub(1)];
-    let http = service(input, Method::Get, &format!("{asked}/keys"));
+    let http = service(input, Method::Get, &keys_uri(asked));
     let clock = FakeClock::at(time(&input["at"]));
     let verifier = RustCrypto::verifying();
     let checked = answered(api.check(&http, &clock, &verifier, text(&input["token"]))).unwrap();
-    told(&http, &checked)
+    Ok(told(&http, &checked))
 }
 
 fn introspection_request(input: &Value) -> Result<Value, Value> {
@@ -261,7 +335,11 @@ fn challenge(input: &Value) -> Result<Value, Value> {
 pub(crate) fn answer(case: &str, input: &Value) -> Option<Result<Value, Value>> {
     let mut directories = case.split('/');
     Some(match (directories.next()?, directories.next()?) {
-        ("access", _) => Ok(access(input)),
+        ("access", "form") => access(input, Some(form(&input["form"]))),
+        ("access", _) => access(input, None),
+        #[cfg(feature = "vendors")]
+        ("vendors", "access") => vendor_form(input, names(&input["issuers"])[0])
+            .and_then(|form| access(input, Some(form))),
         ("introspection", "request") => introspection_request(input),
         ("introspection", "check") => Ok(introspection_check(input)),
         ("resource", "write") => resource_write(input),

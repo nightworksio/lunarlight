@@ -1,0 +1,31 @@
+{
+  "component": "oauth",
+  "case": "access/form/with-c-hash",
+  "input": {
+    "issuers": [
+      "https://id.example"
+    ],
+    "audiences": [
+      "https://api.example"
+    ],
+    "algorithms": [
+      "RS256"
+    ],
+    "at": "2026-01-01T00:00:00Z",
+    "form": {
+      "client": "azp",
+      "told_by": [
+        {
+          "audience": true
+        }
+      ]
+    },
+    "token": "ey<>J0eXAiOiJKV1QiLCJhbGciOiJSUzI1NiIsImtpZCI6Im9uZSJ9.eyJpc3MiOiJodHRwczovL2lkLmV4YW1wbGUiLCJhdWQiOiJodHRwczovL2FwaS5leGFtcGxlIiwic3ViIjoidTEiLCJhenAiOiJhcHAiLCJqdGkiOiJpZC0xIiwic2NvcGUiOiJub3RlczpyZWFkIiwiZXhwIjoxNzY3MjI5MjAwLCJpYXQiOjE3NjcyMjU1NDAsImNfaGFzaCI6ImEifQ.dD4KWH_l3MZlQYsBj6QlfJtIR7UF0QvA_WDtC_lC1Cp9gYADFXpZGE_5LiV6HDFfq1_zN_3_UClENSTYsBX7LyVMf3Lw20CyMsNwhHZaM1RzHr_IhSAYmooMIHFmYinnAGmLexG23YzvQGBVzs96WB-II4COePoczppv_kJBTh0v2Mdcj-7CfuDNNdSQzpohJ1BAH4tc0DbTHAeXoW1ISNDyTEwPoWaEUuyi8fEmfSGVDe_Brs_S4iCth3aP3wcCEvTRdxp4xwJ495a54u4KYFmqFXSxzDu1V00WMWoyBBKNe-eWQi3CWEE7cOZgosaM2wThiRZw2ODdbLY8uBjzQQ"
+  },
+  "expect": {
+    "ok": {
+      "asked": false,
+      "failed": "wrong_type"
+    }
+  }
+}

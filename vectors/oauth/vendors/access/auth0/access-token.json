@@ -1,0 +1,48 @@
+{
+  "component": "oauth",
+  "case": "vendors/access/auth0/access-token",
+  "input": {
+    "issuers": [
+      "https://example.auth0.com/"
+    ],
+    "audiences": [
+      "https://api.example/notes"
+    ],
+    "algorithms": [
+      "RS256"
+    ],
+    "at": "2026-01-01T00:00:00Z",
+    "vendor": "auth0",
+    "token": "ey<>J0eXAiOiJKV1QiLCJhbGciOiJSUzI1NiIsImtpZCI6Im9uZSJ9.eyJpc3MiOiJodHRwczovL2V4YW1wbGUuYXV0aDAuY29tLyIsInN1YiI6ImF1dGgwfDEyMzQ1NiIsImF1ZCI6WyJodHRwczovL2FwaS5leGFtcGxlL25vdGVzIiwiaHR0cHM6Ly9leGFtcGxlLmF1dGgwLmNvbS91c2VyaW5mbyJdLCJhenAiOiJteV9jbGllbnRfaWQiLCJleHAiOjE3NjczMTIwMDAsImlhdCI6MTc2NzIyNTU0MCwic2NvcGUiOiJvcGVuaWQgcHJvZmlsZSByZWFkOm5vdGVzIn0.R77EWoQTFyQZA9DcSfB2SHlIV6Sm5P4dzn0-j2OTtILSoJkQpMWhXaPbDnBQ8Fy3GTsU0w6KaoXj_y8S2oEL_aNtNPB9EoI5WN6_r_3XtqQ-zCpFiBkV-y0I7fO7Rg7StKtLgXI3vBfkq1SJ13bY-CWX23MetaJjrXxOnEf5hJ8qbd8VoR25XZx6ANpZygh5q0QsMTWkfHlQGbBumTu22UHuQdsBXCh2t4T712BSNmdnndpQtPKZK_CZFYaKDowNNZdlByERNEP0OiKGC5p6neN5iiBm94LXYvX91vhpymJ-bkr_wOwyUlqpujtZLdDJSN30TmjLff3WeAkWDdEn_A",
+    "answer": {
+      "status": 200,
+      "headers": [],
+      "body": "{\"keys\":[{\"kty\":\"RSA\",\"n\":\"ofgWCuLjybRlzo0tZWJjNiuSfb4p4fAkd_wWJcyQoTbji9k0l8W26mPddxHmfHQp-Vaw-4qPCJrcS2mJPMEzP1Pt0Bm4d4QlL-yRT-SFd2lZS-pCgNMsD1W_YpRPEwOWvG6b32690r2jZ47soMZo9wGzjb_7OMg0LOL-bSf63kpaSHSXndS5z5rexMdbBYUsLA9e-KXBdQOS-UTo7WTBEMa2R2CapHg665xsmtdVMTBQY4uDZlxvb3qCo5ZwKh9kG4LT6_I5IhlJH7aGhyxXFvUK-DWNmoudF8NAco9_h9iaGNj8q2ethFkMLs91kzk2PAcDTW9gb54h4FRWyuXpoQ\",\"e\":\"AQAB\",\"kid\":\"one\"}]}"
+    }
+  },
+  "expect": {
+    "ok": {
+      "asked": true,
+      "token": {
+        "issuer": "https://example.auth0.com/",
+        "audiences": [
+          "https://api.example/notes",
+          "https://example.auth0.com/userinfo"
+        ],
+        "subject": "auth0|123456",
+        "client_id": "my_client_id",
+        "id": null,
+        "issued": 1767225540,
+        "expires": 1767312000,
+        "scopes": [
+          "openid",
+          "profile",
+          "read:notes"
+        ],
+        "roles": [],
+        "groups": [],
+        "entitlements": []
+      }
+    }
+  }
+}

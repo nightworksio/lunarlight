@@ -1,0 +1,23 @@
+{
+  "component": "oauth",
+  "case": "vendors/access/microsoft/refused/keys-of-another-tenant",
+  "input": {
+    "issuers": [
+      "https://login.microsoftonline.com/bbbbcccc-1111-dddd-2222-eeee3333ffff/v2.0"
+    ],
+    "audiences": [
+      "00001111-aaaa-2222-bbbb-3333cccc4444"
+    ],
+    "algorithms": [
+      "RS256"
+    ],
+    "at": "2026-01-01T00:00:00Z",
+    "vendor": "microsoft",
+    "cloud": "public",
+    "tenant": "aaaabbbb-0000-cccc-1111-dddd2222eeee",
+    "token": "none"
+  },
+  "expect": {
+    "error": "bad_setting"
+  }
+}

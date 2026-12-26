@@ -140,9 +140,9 @@
 //!   public one. `expect` is `{ "ok": { "base", "authorize", "token",
 //!   "issuer" } }`, the issuer `null` where it is no `OpenID` provider.
 //!
-//! - `access/…`, `introspection/…`, `resource/…` and `challenge/…`, of an
-//!   API that takes access tokens, as the head of `vectors/guarding.rs`
-//!   says them.
+//! - `access/…`, `introspection/…`, `resource/…`, `challenge/…` and
+//!   `vendors/access/…`, of an API that takes access tokens, as the head
+//!   of `vectors/guarding.rs` says them.
 //!
 //! A published token a secret scanner would read as a credential, and
 //! every JWT, has a seam in it, `<>`, which is removed from every string

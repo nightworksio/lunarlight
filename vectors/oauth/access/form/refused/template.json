@@ -1,0 +1,28 @@
+{
+  "component": "oauth",
+  "case": "access/form/refused/template",
+  "input": {
+    "issuers": [
+      "https://id.example/{tenant}"
+    ],
+    "audiences": [
+      "https://api.example"
+    ],
+    "algorithms": [
+      "RS256"
+    ],
+    "at": "2026-01-01T00:00:00Z",
+    "form": {
+      "client": "azp",
+      "told_by": [
+        {
+          "audience": true
+        }
+      ]
+    },
+    "token": "none"
+  },
+  "expect": {
+    "error": "bad_setting"
+  }
+}

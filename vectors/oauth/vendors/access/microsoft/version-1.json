@@ -1,0 +1,26 @@
+{
+  "component": "oauth",
+  "case": "vendors/access/microsoft/version-1",
+  "input": {
+    "issuers": [
+      "https://login.microsoftonline.com/aaaabbbb-0000-cccc-1111-dddd2222eeee/v2.0"
+    ],
+    "audiences": [
+      "00001111-aaaa-2222-bbbb-3333cccc4444"
+    ],
+    "algorithms": [
+      "RS256"
+    ],
+    "at": "2026-01-01T00:00:00Z",
+    "vendor": "microsoft",
+    "cloud": "public",
+    "tenant": "aaaabbbb-0000-cccc-1111-dddd2222eeee",
+    "token": "ey<>J0eXAiOiJKV1QiLCJhbGciOiJSUzI1NiIsImtpZCI6Im9uZSJ9.eyJhdWQiOiJhcGk6Ly9ub3RlcyIsImlzcyI6Imh0dHBzOi8vc3RzLndpbmRvd3MubmV0L2FhYWFiYmJiLTAwMDAtY2NjYy0xMTExLWRkZGQyMjIyZWVlZS8iLCJpYXQiOjE3NjcyMjU1NDAsIm5iZiI6MTc2NzIyNTU0MCwiZXhwIjoxNzY3MjMwMTAwLCJhcHBpZCI6IjExMTEyMjIyLWJiYmItMzMzMy1jY2NjLTQ0NDRkZGRkNTU1NSIsImFwcGlkYWNyIjoiMSIsInNjcCI6Ik5vdGVzLlJlYWQiLCJzdWIiOiJIS1pwZmFIeVdhZGVPb3VZbGl0anJJLUtmZlRtMjIyWDVyclYzeERxZktRIiwidGlkIjoiYWFhYWJiYmItMDAwMC1jY2NjLTExMTEtZGRkZDIyMjJlZWVlIiwidXRpIjoiZnFpQnFYTFBqMGVRYTgyUy1JWUZBQSIsInZlciI6IjEuMCJ9.m2pqQQ6PwXzNV7itZ3s5jgzHQD42_Mljk5L6LA71Zk6P4PeH51tM5FPa0xpNiObco_SuzG8Ywqaosn1y4I5HpiC3QLzyTIZCUqJEtG1mxLahlaJp2r8u2T87S1mKBAUijwN0iEUHilVzGgNkY2T3jAUG_G_OjbBxdgW1qDUYfpefujQ4QWjllZqrd-BoJVgefwC2eGP5UJ0trUrwaAgiMgSD-5X0zGtVulAZlrMI2DCkJb99cVCE70HDj6kT80J3yMnlifAKgdiSTVlIBF1SElwVuVzYzWzqJ7e3KhOnrrW6rY3dX5YnEqnJTd8SXBrKXp-PT-lPh83H5FcLqHO9ig"
+  },
+  "expect": {
+    "ok": {
+      "asked": false,
+      "failed": "wrong_issuer"
+    }
+  }
+}

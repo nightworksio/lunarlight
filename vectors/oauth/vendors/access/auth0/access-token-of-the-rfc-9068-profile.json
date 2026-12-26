@@ -1,0 +1,24 @@
+{
+  "component": "oauth",
+  "case": "vendors/access/auth0/access-token-of-the-rfc-9068-profile",
+  "input": {
+    "issuers": [
+      "https://example.auth0.com/"
+    ],
+    "audiences": [
+      "https://api.example/notes"
+    ],
+    "algorithms": [
+      "RS256"
+    ],
+    "at": "2026-01-01T00:00:00Z",
+    "vendor": "auth0",
+    "token": "ey<>J0eXAiOiJhdCtqd3QiLCJhbGciOiJSUzI1NiIsImtpZCI6Im9uZSJ9.eyJpc3MiOiJodHRwczovL2V4YW1wbGUuYXV0aDAuY29tLyIsInN1YiI6ImF1dGgwfDEyMzQ1NiIsImF1ZCI6Imh0dHBzOi8vYXBpLmV4YW1wbGUvbm90ZXMiLCJjbGllbnRfaWQiOiJteV9jbGllbnRfaWQiLCJqdGkiOiI3M1dha3JmVmJOSkJhQW1oUXRFZUR2Iiwic2NvcGUiOiJyZWFkOm5vdGVzIiwiZXhwIjoxNzY3MjI5MjAwLCJpYXQiOjE3NjcyMjU1NDB9.TluSaoIJ6Q1KK3OEvOe0FAee1GX_Gd6QmOwcx5iqZKqIDJ20-KVEzgGJ-mkONcfuMXq37mrYqVjNlG7PXTNGWywMybViPtdQlPXJLkA334nhDpQ7tGPg8kbQRTvcuXJuIWuxMgYC8eAxIBxXf57Tdy62uw0Z2yJn6vDCirSvJhK8R6Mi1mpXmW34yzdm1dcKO42tCtdq2nHr6_JO0ZGR8WlRlLZV1A6WNXc0HiC-zoIPqGf1yYTdyMxoPa6tP_SYIr31izyK4QqPYQd45uWhMzjC39CdZbpwQJMDPZOGmVyVLrBJRg0U9vW9yDncybkJiW4--yx-1DMO3i0cECz9Pw"
+  },
+  "expect": {
+    "ok": {
+      "asked": false,
+      "failed": "wrong_type"
+    }
+  }
+}
