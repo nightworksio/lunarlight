@@ -1,4 +1,5 @@
 use jiff::civil::date;
+use lunarlight_testkit::Seeded;
 
 use super::*;
 use crate::limit::Limits;
@@ -521,13 +522,12 @@ fn a_file_in_windows_1252_keeps_its_names_as_text() {
 
 #[test]
 fn bytes_that_are_no_statement_never_panic() {
-    let mut seed: u32 = 0x9E37_79B9;
+    let mut seeded = Seeded::new(0x9E37_79B9);
     for _ in 0..400 {
         let mut bytes = b":20:S\n:25:A\n:60F:C260401EUR1,00\n:61:".to_vec();
         for _ in 0..48 {
-            seed = seed.wrapping_mul(1_664_525).wrapping_add(1_013_904_223);
             let alphabet = b":0123456789CDR,/?+\n-{}4EURNTF86 \xE9";
-            bytes.push(alphabet[(seed >> 16) as usize % alphabet.len()]);
+            bytes.push(alphabet[seeded.below(alphabet.len())]);
         }
         let _ = read(&bytes, &options());
     }
