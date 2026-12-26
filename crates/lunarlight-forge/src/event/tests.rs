@@ -5,6 +5,7 @@ use serde_json::{Value, json};
 
 use super::*;
 use crate::Account;
+use crate::Visibility;
 use crate::check::CheckState;
 use crate::state::State;
 
@@ -770,4 +771,39 @@ fn a_run_is_read_as_each_forge_describes_one() {
         );
     }
     assert_eq!(forgejo("action_run_failure", "failure").attempt(), None);
+}
+
+#[test]
+fn an_event_names_its_repository_as_the_delivery_describes_it() {
+    let release = json!({ "tag_name": "v1", "html_url": "https://h/v1" });
+    let hub = json!({
+        "action": "published", "release": release,
+        "repository": { "id": 7, "full_name": "acme/app", "private": false, "topics": ["cli"] },
+    });
+    let Event::Release(event) = read(Forge::GitHub, "release", &hub) else {
+        panic!("a release");
+    };
+    assert_eq!(event.repository(), "acme/app");
+    assert_eq!(event.source().id(), Some(7));
+    assert_eq!(event.source().visibility(), Some(Visibility::Public));
+    assert_eq!(event.source().topics(), Some(&["cli".to_owned()][..]));
+    let lab = json!({
+        "action": "create", "tag": "v1", "url": "https://l/v1",
+        "project": { "id": 9, "name": "My App", "path_with_namespace": "group/app" },
+    });
+    let Event::Release(event) = read(Forge::GitLab, "Release Hook", &lab) else {
+        panic!("a release");
+    };
+    assert_eq!(event.repository(), "group/app");
+    assert_eq!(event.source().title(), "My App");
+    assert_eq!(event.source().visibility(), None);
+    let ended = json!({ "run": {
+        "id": 3, "status": "success",
+        "repository": { "id": 5, "full_name": "acme/app", "internal": true, "private": false },
+    } });
+    let Event::WorkflowRun(run) = read(Forge::Forgejo, "workflow_run_success", &ended) else {
+        panic!("a run");
+    };
+    assert_eq!(run.source().id(), Some(5));
+    assert_eq!(run.source().visibility(), Some(Visibility::Internal));
 }

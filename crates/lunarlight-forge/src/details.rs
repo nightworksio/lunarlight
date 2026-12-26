@@ -267,7 +267,7 @@ impl Details {
 /// for a property of several choices.
 #[derive(Deserialize)]
 #[serde(untagged)]
-enum Property {
+pub(crate) enum Property {
     One(String),
     Many(Vec<String>),
 }
@@ -370,7 +370,7 @@ impl HubDetails {
 
 /// Each custom property `properties` sets, with its values, by name: one
 /// GitHub leaves unset, `null`, is left out.
-fn set(properties: BTreeMap<String, Option<Property>>) -> Vec<(String, Vec<String>)> {
+pub(crate) fn set(properties: BTreeMap<String, Option<Property>>) -> Vec<(String, Vec<String>)> {
     properties
         .into_iter()
         .filter_map(|(name, value)| {

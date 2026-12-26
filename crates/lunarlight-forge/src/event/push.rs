@@ -5,11 +5,12 @@ use std::collections::BTreeSet;
 
 use serde::Deserialize;
 
-use super::{EventLimits, Named, Project, either};
+use super::{EventLimits, either};
 use crate::answer::{Counted, at_any, hook_at};
 use crate::api::Forge;
 use crate::commit::{Commit, Person};
 use crate::error::Error;
+use crate::info::{HubInfo, LabInfo, RepositoryInfo};
 
 /// What a reference to a branch starts with.
 const BRANCHES: &str = "refs/heads/";
@@ -19,7 +20,7 @@ const TAGS: &str = "refs/tags/";
 /// A push, as any of the forges describes it.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct Push {
-    repository: String,
+    source: RepositoryInfo,
     reference: String,
     before: String,
     after: String,
@@ -34,7 +35,15 @@ impl Push {
     /// a GitLab project's path through its groups.
     #[must_use]
     pub fn repository(&self) -> &str {
-        &self.repository
+        self.source.path()
+    }
+
+    /// The repository it was pushed to, as the delivery describes it: its
+    /// id, its page, who may see it and the rest a caller routes or filters
+    /// by, each where the forge says.
+    #[must_use]
+    pub const fn source(&self) -> &RepositoryInfo {
+        &self.source
     }
 
     /// The reference it moved, in full: `refs/heads/main`,
@@ -231,7 +240,7 @@ struct HubPush {
     after: String,
     commits: Option<Vec<WireCommit>>,
     total_commits: Option<Counted>,
-    repository: Named,
+    repository: HubInfo,
 }
 
 /// A push, as GitLab's `Push Hook` and `Tag Push Hook` send it.
@@ -243,12 +252,12 @@ struct LabPush {
     after: String,
     commits: Option<Vec<WireCommit>>,
     total_commits_count: Option<Counted>,
-    project: Project,
+    project: LabInfo,
 }
 
 /// What every forge's push says, before it is read.
 struct Said {
-    repository: String,
+    source: RepositoryInfo,
     reference: String,
     before: String,
     after: String,
@@ -256,10 +265,11 @@ struct Said {
     total: Option<u64>,
 }
 
-impl From<HubPush> for Said {
-    fn from(push: HubPush) -> Self {
+impl Said {
+    /// What a push of `forge`, GitHub or Forgejo, says.
+    fn hub(forge: Forge, push: HubPush) -> Self {
         Self {
-            repository: push.repository.full_name,
+            source: push.repository.read(forge),
             reference: push.reference,
             before: push.before,
             after: push.after,
@@ -267,12 +277,11 @@ impl From<HubPush> for Said {
             total: push.total_commits.map(|total| total.0),
         }
     }
-}
 
-impl From<LabPush> for Said {
-    fn from(push: LabPush) -> Self {
+    /// What a push of GitLab's says.
+    fn lab(push: LabPush) -> Self {
         Self {
-            repository: push.project.path_with_namespace,
+            source: push.project.read(),
             reference: push.reference,
             before: push.before,
             after: push.after,
@@ -291,8 +300,8 @@ pub(super) fn read(forge: Forge, body: &[u8], limits: &EventLimits) -> Result<Pu
     let said = either(
         forge,
         body,
-        |push: HubPush| Ok(Said::from(push)),
-        |push: LabPush| Ok(Said::from(push)),
+        |push: HubPush| Ok(Said::hub(forge, push)),
+        |push: LabPush| Ok(Said::lab(push)),
     )?;
     let listed = said.commits.len();
     // A total too large for this machine's sizes is more than it lists.
@@ -310,7 +319,7 @@ pub(super) fn read(forge: Forge, body: &[u8], limits: &EventLimits) -> Result<Pu
     commits.truncate(limits.commits);
     let paths = changed(&commits);
     Ok(Push {
-        repository: said.repository,
+        source: said.source,
         reference: said.reference,
         before: said.before,
         after: said.after,

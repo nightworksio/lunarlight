@@ -2,10 +2,11 @@
 
 use serde::Deserialize;
 
-use super::{Named, Project, either};
+use super::either;
 use crate::answer::hook_at_any;
 use crate::api::Forge;
 use crate::error::Error;
+use crate::info::{HubInfo, LabInfo, RepositoryInfo};
 use crate::release::{HubRelease, Release};
 
 /// What a release event did, as every forge's actions are read into one.
@@ -60,7 +61,7 @@ impl ReleaseAction {
 /// A release event, as any of the forges describes it.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct ReleaseEvent {
-    repository: String,
+    source: RepositoryInfo,
     action: ReleaseAction,
     said: String,
     release: Release,
@@ -70,7 +71,15 @@ impl ReleaseEvent {
     /// The full path of the repository the release is of.
     #[must_use]
     pub fn repository(&self) -> &str {
-        &self.repository
+        self.source.path()
+    }
+
+    /// The repository the release is of, as the delivery describes it: its
+    /// id, its page, who may see it and the rest a caller routes or filters
+    /// by, each where the forge says.
+    #[must_use]
+    pub const fn source(&self) -> &RepositoryInfo {
+        &self.source
     }
 
     /// What it did to the release.
@@ -99,7 +108,7 @@ impl ReleaseEvent {
 struct HubEvent {
     action: String,
     release: HubRelease,
-    repository: Named,
+    repository: HubInfo,
 }
 
 /// A release event, as GitLab's `Release Hook` sends it: the release is
@@ -113,7 +122,7 @@ struct LabEvent {
     url: String,
     created_at: Option<String>,
     released_at: Option<String>,
-    project: Project,
+    project: LabInfo,
 }
 
 /// The release event `forge` sent as `body`.
@@ -127,7 +136,7 @@ pub(super) fn read(forge: Forge, body: &[u8]) -> Result<ReleaseEvent, Error> {
         body,
         |event: HubEvent| {
             Ok(ReleaseEvent {
-                repository: event.repository.full_name,
+                source: event.repository.read(forge),
                 action: ReleaseAction::named(forge, &event.action),
                 said: event.action,
                 release: event.release.read()?,
@@ -135,7 +144,7 @@ pub(super) fn read(forge: Forge, body: &[u8]) -> Result<ReleaseEvent, Error> {
         },
         |event: LabEvent| {
             Ok(ReleaseEvent {
-                repository: event.project.path_with_namespace,
+                source: event.project.read(),
                 action: ReleaseAction::named(forge, &event.action),
                 release: Release {
                     tag: event.tag,

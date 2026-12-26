@@ -2,10 +2,11 @@
 
 use serde::Deserialize;
 
-use super::{Named, Project, either};
+use super::either;
 use crate::answer::{hook_at, hook_at_any, number};
 use crate::api::Forge;
 use crate::error::{Error, Kind};
+use crate::info::{HubInfo, LabInfo, RepositoryInfo};
 use crate::issue::{HubIssue, Issue};
 use crate::state::State;
 
@@ -72,7 +73,7 @@ impl IssueAction {
 /// An issue event, as any of the forges describes it.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct IssueEvent {
-    repository: String,
+    source: RepositoryInfo,
     action: IssueAction,
     said: String,
     issue: Issue,
@@ -82,7 +83,15 @@ impl IssueEvent {
     /// The full path of the repository the issue is in.
     #[must_use]
     pub fn repository(&self) -> &str {
-        &self.repository
+        self.source.path()
+    }
+
+    /// The repository the issue is in, as the delivery describes it: its
+    /// id, its page, who may see it and the rest a caller routes or filters
+    /// by, each where the forge says.
+    #[must_use]
+    pub const fn source(&self) -> &RepositoryInfo {
+        &self.source
     }
 
     /// What it did to the issue.
@@ -112,7 +121,7 @@ impl IssueEvent {
 struct HubEvent {
     action: String,
     issue: HubIssue,
-    repository: Named,
+    repository: HubInfo,
 }
 
 /// A label, as GitLab's hook names it.
@@ -145,7 +154,7 @@ struct LabEvent {
     object_attributes: LabIssue,
     #[serde(default)]
     labels: Vec<LabLabel>,
-    project: Project,
+    project: LabInfo,
 }
 
 /// The issue event `forge` sent as `body`.
@@ -160,7 +169,7 @@ pub(super) fn read(forge: Forge, body: &[u8]) -> Result<IssueEvent, Error> {
         body,
         |event: HubEvent| {
             Ok(IssueEvent {
-                repository: event.repository.full_name,
+                source: event.repository.read(forge),
                 action: IssueAction::named(forge, &event.action),
                 said: event.action,
                 issue: event
@@ -177,9 +186,8 @@ pub(super) fn read(forge: Forge, body: &[u8]) -> Result<IssueEvent, Error> {
                 _ => return Err(Error::new(Kind::Malformed)),
             };
             let said = attributes.action.unwrap_or_default();
-            let project = event.project.path_with_namespace;
+            let source = event.project.read();
             Ok(IssueEvent {
-                repository: project.clone(),
                 action: IssueAction::named(forge, &said),
                 said,
                 issue: Issue {
@@ -195,8 +203,9 @@ pub(super) fn read(forge: Forge, body: &[u8]) -> Result<IssueEvent, Error> {
                     closed: hook_at_any(attributes.closed_at.as_deref())?,
                     confidential: attributes.confidential,
                     reason: None,
-                    project: Some(project),
+                    project: Some(source.path().to_owned()),
                 },
+                source,
             })
         },
     )
