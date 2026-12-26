@@ -257,6 +257,7 @@
 mod access_key;
 mod account;
 mod bearer;
+mod contacts;
 mod cookie;
 mod csrf;
 #[cfg(feature = "oauth")]
@@ -291,6 +292,7 @@ pub use access_key::{
 };
 pub use account::{Account, Accounts, DynAccounts, MOST_ADDRESS, Unkept};
 pub use bearer::{Bearer, Bearers};
+pub use contacts::{Contacts, DynContacts};
 pub use csrf::{CSRF_FIELD, CSRF_HEADER, Csrf};
 #[cfg(feature = "oauth")]
 pub use device::{DEVICE_COOKIE, DeviceBegun, Polled};

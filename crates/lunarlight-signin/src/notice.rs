@@ -6,6 +6,11 @@
 //! application's: it is handed a [`Notice`], and writes the token into
 //! the link itself.
 //!
+//! What was changed of what an account is proven by, its second factor or
+//! an access key, is told as well, to an address the application knew
+//! before: whoever did not do it learns of it there (NIST SP 800-63B,
+//! section 4.6).
+//!
 //! A link that signs a person in is handed over written: the mail the
 //! application worded for it, the link in its text and escaped in its
 //! HTML part.
@@ -66,6 +71,35 @@ pub enum Notice {
         /// How long the link lasts from when it was made.
         lasts: Duration,
     },
+    /// An authenticator app is the account's second factor from here on, or
+    /// is in place of another.
+    FactorOn {
+        /// The address the application knows the person by.
+        address: String,
+    },
+    /// The account has no second factor any more, nor recovery codes.
+    FactorOff {
+        /// The address the application knows the person by.
+        address: String,
+    },
+    /// New recovery codes were made, and those before them open nothing.
+    RecoveryCodes {
+        /// The address the application knows the person by.
+        address: String,
+    },
+    /// A recovery code signed somebody in, in place of the app.
+    RecoveryUsed {
+        /// The address the application knows the person by.
+        address: String,
+    },
+    /// An access key was made for the account.
+    AccessKey {
+        /// The address the application knows the person by.
+        address: String,
+        /// What the person called it, which is the person's own text: an
+        /// application that writes it into HTML escapes it.
+        name: String,
+    },
 }
 
 impl Notice {
@@ -76,7 +110,12 @@ impl Notice {
             Self::Verify { address, .. }
             | Self::Reset { address, .. }
             | Self::Taken { address }
-            | Self::SignIn { address, .. } => address,
+            | Self::SignIn { address, .. }
+            | Self::FactorOn { address }
+            | Self::FactorOff { address }
+            | Self::RecoveryCodes { address }
+            | Self::RecoveryUsed { address }
+            | Self::AccessKey { address, .. } => address,
         }
     }
 
@@ -87,7 +126,7 @@ impl Notice {
     pub const fn token(&self) -> Option<&Token> {
         match self {
             Self::Verify { token, .. } | Self::Reset { token, .. } => Some(token),
-            Self::Taken { .. } | Self::SignIn { .. } => None,
+            _ => None,
         }
     }
 
@@ -96,12 +135,23 @@ impl Notice {
     pub fn letter(&self) -> Option<&Letter> {
         match self {
             Self::SignIn { letter, .. } => Some(letter.as_ref()),
-            Self::Verify { .. } | Self::Reset { .. } | Self::Taken { .. } => None,
+            _ => None,
         }
     }
 
-    /// Which notice it is, in `snake_case`: `verify`, `reset`, `taken` or
-    /// `sign_in`.
+    /// What the person called the thing it is about, where it is about one:
+    /// an access key.
+    #[must_use]
+    pub fn about(&self) -> Option<&str> {
+        match self {
+            Self::AccessKey { name, .. } => Some(name),
+            _ => None,
+        }
+    }
+
+    /// Which notice it is, in `snake_case`: `verify`, `reset`, `taken`,
+    /// `sign_in`, `factor_on`, `factor_off`, `recovery_codes`,
+    /// `recovery_used` or `access_key`.
     #[must_use]
     pub const fn kind(&self) -> &'static str {
         match self {
@@ -109,6 +159,11 @@ impl Notice {
             Self::Reset { .. } => "reset",
             Self::Taken { .. } => "taken",
             Self::SignIn { .. } => "sign_in",
+            Self::FactorOn { .. } => "factor_on",
+            Self::FactorOff { .. } => "factor_off",
+            Self::RecoveryCodes { .. } => "recovery_codes",
+            Self::RecoveryUsed { .. } => "recovery_used",
+            Self::AccessKey { .. } => "access_key",
         }
     }
 }
@@ -128,7 +183,10 @@ impl fmt::Debug for Notice {
             Self::SignIn { letter, lasts, .. } => {
                 shown.field("letter", letter).field("lasts", lasts);
             }
-            Self::Taken { .. } => {}
+            Self::AccessKey { name, .. } => {
+                shown.field("name", name);
+            }
+            _ => {}
         }
         shown.finish()
     }
@@ -186,4 +244,48 @@ lunarlight_port::port! {
     /// starts. A `dyn DynNotices` is a [`Notices`] again, and so are a
     /// reference to one, a `Box` of one and an `Arc` of one.
     pub trait DynNotices;
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn a_change_to_an_account_is_told_by_its_kind_to_an_address() {
+        let address = || "ada@example.test".to_owned();
+        let name = "a script".to_owned();
+        let notices = [
+            (Notice::FactorOn { address: address() }, "factor_on", None),
+            (Notice::FactorOff { address: address() }, "factor_off", None),
+            (
+                Notice::RecoveryCodes { address: address() },
+                "recovery_codes",
+                None,
+            ),
+            (
+                Notice::RecoveryUsed { address: address() },
+                "recovery_used",
+                None,
+            ),
+            (
+                Notice::AccessKey {
+                    address: address(),
+                    name,
+                },
+                "access_key",
+                Some("a script"),
+            ),
+        ];
+        for (notice, kind, about) in notices {
+            assert_eq!(notice.kind(), kind);
+            assert_eq!(notice.address(), "ada@example.test");
+            assert_eq!(notice.about(), about);
+            assert_eq!((notice.token(), notice.letter()), (None, None));
+            let named = about.map(|name| format!(", name: {name:?}"));
+            let named = named.unwrap_or_default();
+            let shown =
+                format!("Notice {{ kind: {kind:?}, address: \"ada@example.test\"{named} }}");
+            assert_eq!(format!("{notice:?}"), shown);
+        }
+    }
 }

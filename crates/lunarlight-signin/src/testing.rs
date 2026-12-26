@@ -17,6 +17,8 @@ use lunarlight_secret::Secret;
 use lunarlight_store::{Kv, Pair, Stamped, StoreError, Versionstamp};
 use lunarlight_testkit::{FakeClock, FakeKv, FakeRandom, answered as polled, sendable};
 
+use crate::account::Unkept;
+use crate::contacts::Contacts;
 use crate::notice::{Notice, Notices, Unsent};
 use crate::outbox::Outbox;
 use crate::refused::SignInRefusal;
@@ -307,6 +309,16 @@ impl Deref for Recorded {
 impl Notices for Recorded {
     fn send(&self, notice: Notice) -> impl Future<Output = Result<(), Unsent>> + Send {
         self.kept.send(notice)
+    }
+}
+
+/// Whoever they are asked after, reached at the one address the test names,
+/// at none, or not looked up at all.
+pub(crate) struct Reached(pub(crate) Result<Option<&'static str>, Unkept>);
+
+impl Contacts for Reached {
+    fn address(&self, _: &str) -> impl Future<Output = Result<Option<String>, Unkept>> + Send {
+        ready(self.0.map(|address| address.map(str::to_owned)))
     }
 }
 
