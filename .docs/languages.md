@@ -21,7 +21,8 @@ Any language that calls C gets `lunarlight-c`, a mobile plugin's Swift or
 Kotlin among them.
 
 Python's packages are `lunarlight-redact`, `lunarlight-webhook`,
-`lunarlight-statement`, `lunarlight-messageformat` and `lunarlight-locale`.
+`lunarlight-statement`, `lunarlight-messageformat`, `lunarlight-locale`,
+`lunarlight-trace` and `lunarlight-cloudevents`.
 Beside them is `lunarlight-secret`, a secret of Python's own that nothing
 prints.
 
