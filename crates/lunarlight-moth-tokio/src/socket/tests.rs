@@ -13,6 +13,11 @@ use super::*;
 /// The key the tests' client masks its frames with.
 const KEY: [u8; 4] = [7, 1, 8, 2];
 
+/// A WebSocket's handshake for `/socket`, as RFC 6455 §1.3 writes one.
+pub(crate) const HANDSHAKE: &[u8] = b"GET /socket HTTP/1.1\r\nHost: notes.example\r\n\
+    Upgrade: websocket\r\nConnection: Upgrade\r\n\
+    Sec-WebSocket-Key: dGhlIHNhbXBsZSBub25jZQ==\r\nSec-WebSocket-Version: 13\r\n\r\n";
+
 /// What the tests' work heard, each as its `Debug` shows it.
 type Heard = Arc<Mutex<Vec<String>>>;
 

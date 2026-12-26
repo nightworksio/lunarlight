@@ -136,6 +136,7 @@
 
 mod body;
 mod config;
+mod connection;
 mod connections;
 mod error;
 mod files;
