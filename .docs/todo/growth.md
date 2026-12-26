@@ -113,7 +113,7 @@ pull request of its own or a stack of them.
 
 ## Requests that go out
 
-- [ ] **P9.143 `egress`: a client that keeps cookies, a deadline over a
+- [x] **P9.143 `egress`: a client that keeps cookies, a deadline over a
       whole request, the refused ranges as a list, and a rule for a host
       of one label.** (agent: `lunarlight-extractor`, M)
 - [x] **P9.144 `egress-tokio`: a `CONNECT` proxy.** (agent:
