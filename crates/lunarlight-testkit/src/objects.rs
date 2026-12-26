@@ -3,7 +3,9 @@
 use std::collections::BTreeMap;
 use std::time::{Duration, SystemTime, UNIX_EPOCH};
 
-use lunarlight_files::{Keys, Objects, ObjectsError, PartedObjects, Unfinished};
+use lunarlight_files::{
+    FilesErrorKind, Keys, Objects, ObjectsError, PartedObjects, RangedObjects, Unfinished, Version,
+};
 
 use crate::awaited::awaited;
 use crate::held::Held;
@@ -12,8 +14,10 @@ use crate::held::Held;
 /// state in one, with no S3 or R2 under it. Files kept in it through
 /// `lunarlight_files::ObjectFiles` pass
 /// [`files_conformance`](crate::conformance::files_conformance) as files
-/// kept in a real bucket do, and those staged in it
-/// [`staged_conformance`](crate::conformance::staged_conformance).
+/// kept in a real bucket do, those staged in it
+/// [`staged_conformance`](crate::conformance::staged_conformance), and those
+/// opened in it
+/// [`opened_conformance`](crate::conformance::opened_conformance).
 ///
 /// What it keeps of the port's contract:
 ///
@@ -32,15 +36,17 @@ use crate::held::Held;
 ///   names once, as a prefix, what the keys with a `/` after the prefix
 ///   begin with, and names a prefix again that it is asked to go on
 ///   after, for the keys below it, as a store may.
-///
 /// - An object is taken in parts, each of
 ///   [`FakeObjects::parting`]'s bytes but the last, which stand nowhere until
 ///   they are joined, by the tag each was given and in the order of their
 ///   numbers. An upload neither joined nor let go of is named as unfinished.
+/// - A range of an object is answered of the one put under the tag it is asked
+///   by, and refused as [`FilesErrorKind::Changed`] once another was put or it
+///   was deleted. No more than a part is asked for at once.
 ///
-/// It tells time by its puts and by the uploads begun: the first object put was put one second
-/// after 1970, the next two, so a test knows which of two was put later
-/// with no clock.
+/// It tells time by its puts and by the uploads begun: the first object put
+/// was put one second after 1970, the next two, so a test knows which of two
+/// was put later with no clock.
 ///
 /// A store refuses what is asked of it for reasons of its own, an absent
 /// bucket or a role that may not, so a test that needs a refusal asks for
@@ -224,8 +230,9 @@ impl FakeObjects {
         self
     }
 
-    /// The same bucket, whose parts are `bytes` long, and at least one: for
-    /// the test of a file of several that is not megabytes long.
+    /// The same bucket, whose parts are `bytes` long, and at least one, and
+    /// whose objects are read as many at once: for the test of a file of
+    /// several that is not megabytes long.
     #[must_use]
     pub fn parting(self, bytes: usize) -> Self {
         self.0.lock().parting = Some(bytes.max(1));
@@ -438,6 +445,50 @@ impl PartedObjects for FakeObjects {
                     begun: at(*count),
                 });
                 Ok(left.filter(|left| later(left.begun)).take(most).collect())
+            })
+        })
+        .await
+    }
+}
+
+impl Store {
+    /// Which version the object at `key` is, where there is one: the one the
+    /// last put of it made.
+    fn version(&self, key: &str) -> Option<Version> {
+        let (held, put) = (self.held.get(key)?, self.put.get(key)?);
+        Some(Version {
+            length: u64::try_from(held.len()).unwrap_or(u64::MAX),
+            tag: format!("\"put-{put}\""),
+            modified: Some(at(*put)),
+        })
+    }
+}
+
+impl RangedObjects for FakeObjects {
+    fn piece_bytes(&self) -> u64 {
+        u64::try_from(self.part_bytes()).unwrap_or(u64::MAX)
+    }
+
+    async fn stored(&self, key: &str) -> Result<Option<Version>, ObjectsError> {
+        awaited(|| self.answer(key, |store| Ok(store.version(key)))).await
+    }
+
+    async fn get_piece(
+        &self,
+        key: &str,
+        tag: &str,
+        first: u64,
+        length: u64,
+    ) -> Result<Vec<u8>, ObjectsError> {
+        awaited(|| {
+            self.answer(key, |store| {
+                if store.version(key).is_none_or(|held| held.tag != tag) {
+                    return Err(ObjectsError::new(FilesErrorKind::Changed, ""));
+                }
+                let count = |bytes: u64| usize::try_from(bytes).unwrap_or(usize::MAX);
+                let held = store.held.get(key).into_iter().flatten();
+                let piece = held.skip(count(first)).take(count(length));
+                Ok(piece.copied().collect())
             })
         })
         .await

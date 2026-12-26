@@ -60,6 +60,8 @@ mod kv;
 mod lease;
 #[cfg(feature = "limit")]
 mod limit;
+#[cfg(feature = "files")]
+mod opened;
 #[cfg(feature = "socket")]
 mod socket;
 #[cfg(feature = "store")]
@@ -84,6 +86,8 @@ pub use kv::kv_conformance;
 pub use lease::lease_conformance;
 #[cfg(feature = "limit")]
 pub use limit::limit_conformance;
+#[cfg(feature = "files")]
+pub use opened::opened_conformance;
 #[cfg(feature = "socket")]
 pub use socket::{Acts, Said, SocketPeer, StreamPeer, stream_conformance, websocket_conformance};
 #[cfg(feature = "store")]

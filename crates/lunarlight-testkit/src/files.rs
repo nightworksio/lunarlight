@@ -6,8 +6,8 @@ use std::sync::Arc;
 use std::time::{Duration, SystemTime, UNIX_EPOCH};
 
 use lunarlight_files::{
-    Below, Cursor, DynStaged, Entry, EntryKind, Files, FilesError, FilesErrorKind, Kept, Listing,
-    Place, Staged, StagedFiles, Walk, Walked,
+    Below, Cursor, DynOpened, DynStaged, Entry, EntryKind, Files, FilesError, FilesErrorKind, Kept,
+    Listing, Opened, OpenedFiles, Place, Staged, StagedFiles, Version, Walk, Walked,
 };
 
 use crate::awaited::awaited;
@@ -17,8 +17,9 @@ use crate::held::Held;
 /// no disk under it. It passes
 /// [`files_conformance`](crate::conformance::files_conformance) as a
 /// directory of a real file system does, and
-/// [`staged_conformance`](crate::conformance::staged_conformance) as one that
-/// takes a file in pieces does.
+/// [`staged_conformance`](crate::conformance::staged_conformance) and
+/// [`opened_conformance`](crate::conformance::opened_conformance) as one that
+/// takes a file in pieces, and hands it out so, does.
 ///
 /// What it keeps of the port's contract:
 ///
@@ -69,6 +70,10 @@ use crate::held::Held;
 /// A file is staged beside the tree and in no listing of it: what is let go
 /// of before it landed is gone, but for what a test leaves behind as a crash
 /// does, with [`FakeFiles::leave_staged`].
+///
+/// A file is opened as the version it is, and a read of a piece of it is
+/// refused as [`FilesErrorKind::Changed`] once it was written again or taken
+/// away, as a bucket refuses it. Each piece is counted as a read of its path.
 ///
 /// A clone is the same directory.
 ///
@@ -399,8 +404,7 @@ impl Tree {
             .get(path.segments())
             .map(|written| written.changed);
         let changed = file.or_else(|| self.made.get(path.segments()).copied());
-        // A count of changes is seconds no clock runs out of.
-        Ok(changed.and_then(|changed| UNIX_EPOCH.checked_add(Duration::from_secs(changed))))
+        Ok(changed.and_then(at))
     }
 
     fn remove(&mut self, path: &Below) -> Result<bool, FilesError> {
@@ -699,6 +703,84 @@ impl Staged for FakeStaged {
         let open = self.open().map(|_| ());
         self.held = None;
         ready(open)
+    }
+}
+
+/// The time of the change `count`, which is seconds no clock runs out of.
+fn at(count: u64) -> Option<SystemTime> {
+    UNIX_EPOCH.checked_add(Duration::from_secs(count))
+}
+
+impl Tree {
+    /// Which version the file at `path` is, where there is one: the one the
+    /// last change of it made.
+    fn version(&self, path: &Below) -> Option<Version> {
+        let written = self.files.get(path.segments())?;
+        Some(Version {
+            length: u64::try_from(written.contents.len()).unwrap_or(u64::MAX),
+            tag: format!("\"change-{}\"", written.changed),
+            modified: at(written.changed),
+        })
+    }
+
+    /// The `length` bytes from `first` of the file at `path`, where it is
+    /// `version`.
+    fn piece(
+        &self,
+        path: &Below,
+        version: &Version,
+        first: u64,
+        length: u64,
+    ) -> Result<Vec<u8>, FilesError> {
+        if self.version(path).as_ref() != Some(version) {
+            return Err(FilesError::new(FilesErrorKind::Changed, path, ""));
+        }
+        let count = |bytes: u64| usize::try_from(bytes).unwrap_or(usize::MAX);
+        let held = self.files.get(path.segments());
+        let held = held.into_iter().flat_map(|written| &written.contents);
+        Ok(held
+            .skip(count(first))
+            .take(count(length))
+            .copied()
+            .collect())
+    }
+}
+
+/// A file opened in a tree, as the version it was.
+struct FakeOpened {
+    files: FakeFiles,
+    path: Below,
+    version: Version,
+}
+
+impl Opened for FakeOpened {
+    fn version(&self) -> Version {
+        self.version.clone()
+    }
+
+    async fn read(&mut self, first: u64, most: u64) -> Result<Vec<u8>, FilesError> {
+        let (path, version) = (&self.path, &self.version);
+        let length = version.holds(first, most);
+        let piece = |tree: &mut Tree| tree.piece(path, version, first, length);
+        awaited(|| self.files.answer(path.into(), Call::Read, piece)).await
+    }
+}
+
+impl OpenedFiles for FakeFiles {
+    async fn open(&self, path: &Below) -> Result<Option<Box<dyn DynOpened>>, FilesError> {
+        let opened = |tree: &mut Tree| {
+            // What a read refuses is refused here, whatever its length.
+            tree.read(path, u64::MAX)?;
+            Ok(tree.version(path))
+        };
+        let version = awaited(|| self.answer(path.into(), Call::Read, opened)).await?;
+        Ok(version.map(|version| {
+            Box::new(FakeOpened {
+                files: self.clone(),
+                path: path.clone(),
+                version,
+            }) as Box<dyn DynOpened>
+        }))
     }
 }
 

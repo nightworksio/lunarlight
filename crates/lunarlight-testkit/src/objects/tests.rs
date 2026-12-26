@@ -356,3 +356,19 @@ fn an_upload_is_unfinished_until_it_is_let_go_of() {
     finished(objects.let_go("b", &begun[0])).unwrap();
     assert_eq!(objects.uploads(), ["a", "b"]);
 }
+
+#[test]
+fn a_piece_of_an_object_is_of_the_one_it_is_asked_by() {
+    let objects = FakeObjects::new().parting(3);
+    assert_eq!(objects.piece_bytes(), 3);
+    assert_eq!(finished(objects.stored("a")), Ok(None));
+    objects.hold("a", *b"abcdef");
+    let old = finished(objects.stored("a")).unwrap().unwrap();
+    assert_eq!((old.length, old.modified), (6, Some(at(1))));
+    let piece = || finished(objects.get_piece("a", &old.tag, 2, 3));
+    assert_eq!(piece(), Ok(b"cde".to_vec()));
+    objects.hold("a", *b"ABCDEF");
+    assert_eq!(piece().unwrap_err().reason(), FilesErrorKind::Changed);
+    finished(objects.delete("a")).unwrap();
+    assert_eq!(piece().unwrap_err().reason(), FilesErrorKind::Changed);
+}

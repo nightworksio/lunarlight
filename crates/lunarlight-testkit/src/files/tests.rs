@@ -1,5 +1,5 @@
 use super::*;
-use crate::conformance::staged_conformance;
+use crate::conformance::{opened_conformance, staged_conformance};
 use crate::testing::finished;
 
 fn below(path: &str) -> Below {
@@ -707,4 +707,33 @@ fn what_a_crash_left_is_swept_by_its_age_and_a_few_at_a_time() {
     assert_eq!(finished(files.sweep(at(4), 2)), Ok(1));
     assert_eq!(finished(files.sweep(at(4), 2)), Ok(0));
     assert_eq!(finished(files.sweep(at(5), 2)), Ok(1));
+}
+
+#[test]
+fn a_directory_in_memory_hands_files_out_in_pieces() {
+    let files = FakeFiles::new();
+    for _ in 0..2 {
+        finished(opened_conformance().run(&files)).unwrap();
+    }
+}
+
+#[test]
+fn a_file_opened_is_changed_once_it_is_written_moved_or_taken_away() {
+    let (at, elsewhere) = (below("file"), below("moved"));
+    let kept = Kept::OWNER;
+    let changes: [fn(&FakeFiles, &Below, &Below, Kept); 3] = [
+        |files, at, _, kept| finished(files.write(at, b"kept".to_vec(), kept)).unwrap(),
+        |files, at, to, kept| assert!(finished(files.rename(at, to, kept)).unwrap()),
+        |files, at, _, _| assert!(finished(files.remove(at)).unwrap()),
+    ];
+    for change in changes {
+        let files = FakeFiles::new();
+        finished(files.write(&at, b"kept".to_vec(), kept)).unwrap();
+        let mut file = finished(files.open(&at)).unwrap().unwrap();
+        assert_eq!(finished(file.read_boxed(1, 2)), Ok(b"ep".to_vec()));
+        assert_eq!(files.reads(&at), 2);
+        change(&files, &at, &elsewhere, kept);
+        let refused = finished(file.read_boxed(3, 1));
+        assert_eq!(reason(refused), FilesErrorKind::Changed);
+    }
 }
