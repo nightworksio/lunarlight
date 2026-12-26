@@ -1,6 +1,6 @@
 {
   "component": "token",
-  "case": "read/ok/a-claim-written-twice-is-the-last",
+  "case": "read/malformed/name-within-a-claim-written-twice",
   "input": {
     "keys": [
       {
@@ -26,20 +26,11 @@
         }
       }
     ],
-    "token": "eyJhbGciOiJIUzI1NiIsInR5cCI6Imludml0ZStqd3QiLCJraWQiOiIyMDI2LTEyIn0.eyJzdWIiOiJhIiwiZXhwIjoxODAwMDg2NDAwLCJpYXQiOjE4MDAwMDAwMDAsImp0aSI6IkFBRUNBd1FGQmdjSUNRb0xEQTBPRHciLCJzdWIiOiJiIn0.QecjfEwNVsgrCWPhmfgWLE8BnvKw83VUqvhnwS7XUCk",
+    "token": "eyJhbGciOiJIUzI1NiIsInR5cCI6Imludml0ZStqd3QiLCJraWQiOiIyMDI2LTEyIn0.eyJleHAiOjE4MDAwODY0MDAsImlhdCI6MTgwMDAwMDAwMCwianRpIjoiQUFFQ0F3UUZCZ2NJQ1FvTERBME9EdyIsImFjdCI6eyJzdWIiOiJhIiwic3ViIjoiYiJ9fQ.q1G82GcrxUaycqbt7Pa59cKl9cgczIAot_1axxNB04M",
     "purpose": "invite",
     "now": "2027-01-15T08:00:00Z"
   },
   "expect": {
-    "ok": {
-      "key_id": "2026-12",
-      "purpose": "invite",
-      "issued": "2027-01-15T08:00:00Z",
-      "expires": "2027-01-16T08:00:00Z",
-      "subject": "b",
-      "issuer": null,
-      "hash": "sha256:2cb2cb6e88e4908f4960d910329a5a6940e95339a39ad34b812b79d1982fc5c1",
-      "until": "2027-01-16T08:01:00Z"
-    }
+    "error": "malformed"
   }
 }

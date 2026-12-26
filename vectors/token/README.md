@@ -51,9 +51,13 @@ Ed25519 whose second half is not below the group's order holds for nothing
 ## What is read of a token
 
 A reader takes the members in any order and passes over one it does not
-know, in the header and in the claims. Of a name written twice the last
-counts. A claim that is there holds what it is, or the token is
-`malformed`, `null` among the rest:
+know, in the header and in the claims. Of a name the header writes twice
+the last counts. Claims in which an object names a member twice, however
+deep, are `malformed`, since one reader keeps the first of the two and
+another the last.
+
+A claim that is there holds what it is, or the token is `malformed`,
+`null` among the rest:
 
 - `exp`, `iat` and `jti` are there;
 - a time is a number that is whole by its value, so that `1.8e9` is one,
