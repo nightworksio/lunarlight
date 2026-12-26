@@ -107,6 +107,19 @@ fn moth_names_the_components_and_nothing_above_them() {
     );
 }
 
+/// SPEC 2.4: the tools read their types as the contract does, so they stand
+/// a rank above it, and the contract does not return the edge.
+#[test]
+fn moth_s_tools_name_the_contract_whose_types_they_read_and_it_does_not_return_it() {
+    let named = with_each(&[("lunarlight-moth-mcp", "lunarlight-moth-contract")]);
+    assert_eq!(violations(&TABLE, &named), []);
+    let returned = with_each(&[("lunarlight-moth-contract", "lunarlight-moth-mcp")]);
+    assert_eq!(
+        violations(&TABLE, &returned),
+        [sideways("lunarlight-moth-contract", "lunarlight-moth-mcp")]
+    );
+}
+
 /// SPEC 2.4: Moth's core and its feature crates take a port and let the
 /// host hand over the adapter, as a core crate of the kit does.
 #[test]
@@ -148,6 +161,7 @@ fn moth_s_core_and_features_reach_no_runtime_and_its_hosts_may() {
             "lunarlight-moth-auth",
             "lunarlight-moth-otel",
             "lunarlight-moth-contract",
+            "lunarlight-moth-mcp",
             "lunarlight-moth-cli",
         ]
         .map(runtime)

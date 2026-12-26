@@ -110,9 +110,11 @@ fn every_open_finding_is_still_found() {
 }
 
 /// SPEC 2.4: an application takes each feature crate of Moth without the
-/// others, so none names another, for its tests either.
+/// others. One stands a rank above them, so the ranks alone would let it
+/// name any: the tools for assistants name the contract, whose types they
+/// read, and no other feature crate names one, for its tests either.
 #[test]
-fn no_feature_crate_of_moth_names_another() {
+fn of_moth_s_feature_crates_the_tools_alone_name_another_which_is_the_contract() {
     let feature = |name: &str| {
         TABLE
             .rows
@@ -134,7 +136,7 @@ fn no_feature_crate_of_moth_names_another() {
         .collect();
     edges.sort_unstable();
     edges.dedup();
-    assert_eq!(edges, [] as [(&str, &str); 0]);
+    assert_eq!(edges, [("lunarlight-moth-mcp", "lunarlight-moth-contract")]);
 }
 
 /// ADR-0012, decision 8: sign-in, a queue, a migration's run and a workflow

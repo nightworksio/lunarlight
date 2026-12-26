@@ -42,7 +42,7 @@ What Moth is not:
 | Crate | What it holds | May name |
 |-------|---------------|----------|
 | `moth` | the core: the router, the context and its extractors, the pipeline, the entry points | kit components, and the outside crates its row lists |
-| `moth-<feature>` | a part that an application may leave out: `moth-sql`, `moth-queue`, `moth-workflow`, `moth-auth`, `moth-otel`, `moth-contract` | `moth`, kit components, and the outside crates its row lists |
+| `moth-<feature>` | a part that an application may leave out: `moth-sql`, `moth-queue`, `moth-workflow`, `moth-auth`, `moth-otel`, `moth-contract`, `moth-mcp` | `moth`, kit components, `moth-contract` where it is `moth-mcp`, and the outside crates its row lists |
 | `moth-<host>` | a host: `moth-tokio`, `moth-workers`, `moth-spin`, `moth-fastly`, `moth-lambda` | `moth`, the feature crates whose ports it gives, the kit's adapters for its host, and the outside crates its row lists |
 | `moth-cli` | the commands: a tool that drives an application, on the hosts' line | `moth`, the feature crates whose commands it runs, kit components, and the outside crates its row lists |
 | `moth-derive` | optional derives of `Named` and `Typed`, each an `impl` written by hand otherwise; no crate names it | kit components, and `proc-macro2`, `quote` and `syn` |
@@ -630,7 +630,9 @@ The notices of its sign-in go through one by [`signin-mailer`](l3-signin.md),
 a component too, whose `Notifier` an application hands `Passwords` and
 `MagicLinks`.
 
-A feature crate names no other.
+A feature crate names no other but [`moth-mcp`](moth-mcp.md), a rank above
+the rest, which names `moth-contract` and reads its types as that does.
+`moth-contract` does not name it back.
 
 ## Observing
 

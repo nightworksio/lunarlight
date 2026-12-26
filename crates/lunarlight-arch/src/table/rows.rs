@@ -681,6 +681,14 @@ pub(super) const ROWS: &[Component] = &[
         outside: Some(&["http"]),
         ..core("lunarlight-moth-contract", Layer::MothFeatures)
     },
+    // Tools for assistants read a tool's arguments and write what it gives
+    // by the schemas of the contract's `Typed`, so they stand a rank above
+    // the contract.
+    Component {
+        rank: 1,
+        outside: Some(&["http", "serde", "serde_json"]),
+        ..core("lunarlight-moth-mcp", Layer::MothFeatures)
+    },
     // Its hosts, the one kind of crate of Moth that names a runtime: each
     // turns its own request into an `http` crate `Request` and back, over
     // its host's own library. A native process is served by `hyper` over

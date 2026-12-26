@@ -100,6 +100,7 @@ assert_eq!(response.body(), b"Buy milk");
 | [`lunarlight-moth-auth`](../../crates/lunarlight-moth-auth/README.md) | a request's session, bearer token and policies as a handler's arguments, over [`lunarlight-signin`](../../crates/lunarlight-signin/README.md) |
 | [`lunarlight-moth-otel`](../../crates/lunarlight-moth-otel/README.md) | a span per request and job, metrics, Prometheus |
 | [`lunarlight-moth-contract`](../../crates/lunarlight-moth-contract/README.md) | OpenAPI, typed clients, and a check against the released contract |
+| [`lunarlight-moth-mcp`](../../crates/lunarlight-moth-mcp/README.md) | an application's tools for assistants, over the Model Context Protocol |
 | [`lunarlight-moth-cli`](../../crates/lunarlight-moth-cli/README.md) | the same application as a command-line program |
 | [`lunarlight-moth-derive`](../../crates/lunarlight-moth-derive/README.md) | optional derives of `Named` and `Typed`, each an `impl` written by hand otherwise |
 
@@ -120,6 +121,8 @@ assert_eq!(response.body(), b"Buy milk");
   a provider, passkeys and policies.
 - [Mail](mail.md): a mailer over SMTP or a provider's API, a mail of
   your own, and the notices of sign-in.
+- [Tools for assistants](tools.md): functions an assistant calls over the
+  Model Context Protocol, and who may call them.
 - [Queues](queues.md), [workflows](workflows.md) and [SQL](sql.md).
 - [From an ORM to SQL](from-an-orm.md): finding, filtering, relations,
   N+1, transactions, pages and factories, each as a statement.
