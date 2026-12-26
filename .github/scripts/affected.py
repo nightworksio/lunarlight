@@ -60,7 +60,7 @@ CRATES = {
     "auth": {"lunarlight-wasm"},
     "c": {"lunarlight-c"},
     "go": {"lunarlight-c"},
-    "windows": {"lunarlight-files-std"},
+    "windows": {"lunarlight-files-std", "lunarlight-open"},
 }
 # The suites that follow from what else is reached (`suites`).
 FOLLOWING = {"clippy", "rust", "coverage", "vectors", "ts", "wasmtime", "moth-hosts", "miri", "php",

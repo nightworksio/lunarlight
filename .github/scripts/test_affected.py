@@ -161,6 +161,7 @@ class Suites(unittest.TestCase):
         below = "crate lunarlight-glob\ncrate lunarlight-files\ncrate lunarlight-files-std\n"
         self.assertIn("windows", suites(["crates/lunarlight-glob/src/lib.rs"], below))
         self.assertNotIn("windows", suites(["crates/lunarlight-url/src/lib.rs"], "crate lunarlight-url\n"))
+        self.assertIn("windows", suites(["crates/lunarlight-open/src/opener.rs"], "crate lunarlight-open\n"))
         self.assertIn("windows", suites([".cargo/config.toml"], "everything\n"))
 
     def test_a_crate_run_under_wasmtime_reaches_that_suite(self):

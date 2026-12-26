@@ -741,7 +741,8 @@ jobs:
   # itself answers: a link, a junction, a link that points at nothing, a
   # name that is a device's or a stream's. No other job builds the crate
   # for such a platform, so clippy reads it here too, with every warning an
-  # error, whatever the tests said.
+  # error, whatever the tests said. lunarlight-open, which starts another
+  # program there than elsewhere, is held the same.
   #
   # The runner's user is an administrator, who may make the symbolic links
   # the tests put in the way. .gitattributes has git check every text file
@@ -763,10 +764,10 @@ jobs:
       - shell: bash
         run: rustup toolchain install
       - shell: bash
-        run: cargo test --locked -p lunarlight-files-std --all-features
+        run: cargo test --locked -p lunarlight-files-std -p lunarlight-open --all-features
       - if: ${{ !cancelled() }}
         shell: bash
-        run: cargo clippy --locked -p lunarlight-files-std --all-features --all-targets -- -D warnings
+        run: cargo clippy --locked -p lunarlight-files-std -p lunarlight-open --all-features --all-targets -- -D warnings
 
   # The Go module (SPEC 2.3): the engine built for wasm32-unknown-unknown as
   # the c job builds it, whose cache it reads, and written where the module
