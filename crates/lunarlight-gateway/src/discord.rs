@@ -21,8 +21,9 @@ use std::time::Duration;
 
 use jiff::Timestamp;
 use lunarlight_backoff::{Backoff, share};
+use lunarlight_clock::later;
 use lunarlight_http::HostName;
-use lunarlight_json::{Kind, Limits as JsonLimits, Node, Options, Value, parse};
+use lunarlight_json::{Kind, Limits as JsonLimits, Node, Options, Value, parse, parse_frame};
 use lunarlight_rand::{Random, draw};
 use lunarlight_secret::{Secret, SecretText};
 use lunarlight_url::Url;
@@ -34,8 +35,7 @@ pub use driven::{Driven, Event};
 
 use crate::address::{queried, under, wss};
 use crate::error::{Error, Reason};
-use crate::frame::{self, Limits, count, member, optional, quoted, quoted_secret, text};
-use crate::later;
+use crate::frame::{Limits, member, optional, quoted, quoted_secret};
 use crate::lost::Lost;
 
 /// Where a session connects where it was told nowhere else: version 10 of
@@ -563,15 +563,15 @@ impl<R: Random> Session<R> {
         if !self.connected() {
             return Ok(Vec::new());
         }
-        let document = frame::read(frame, self.settings.limits)?;
+        let document = parse_frame::<Reason, _, _>(frame, self.settings.limits)?;
         let root = document.root();
         let op = match member(&root, "op") {
-            Some(node) => count(node.value()),
+            Some(node) => node.as_u64(),
             None => None,
         }
         .ok_or_else(|| Error::new(Reason::Malformed).at(0))?;
-        let sequence = optional(&root, "s", count)?;
-        let name = optional(&root, "t", text)?;
+        let sequence = optional(&root, "s", Node::as_u64)?;
+        let name = optional(&root, "t", Node::as_str)?;
         let data = member(&root, "d");
         if op == DISPATCH && name.is_none() {
             return Err(Error::new(Reason::Malformed).at(0));
@@ -778,7 +778,7 @@ impl<R: Random> Session<R> {
     fn hello(&mut self, now: Timestamp, data: Option<&Node<'_>>) -> Vec<Effect> {
         let every = data
             .and_then(|data| member(data, "heartbeat_interval"))
-            .and_then(|node| count(node.value()))
+            .and_then(|node| node.as_u64())
             .filter(|millis| *millis > 0)
             .map_or(BEAT, Duration::from_millis)
             .max(SHORTEST_BEAT);

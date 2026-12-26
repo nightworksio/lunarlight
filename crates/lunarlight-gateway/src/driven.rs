@@ -5,19 +5,18 @@
 
 use std::collections::VecDeque;
 use std::fmt;
-use std::future::{Future, pending, poll_fn};
+use std::future::{Future, poll_fn};
 use std::pin::pin;
 use std::task::Poll;
 use std::time::Duration;
 
 use jiff::Timestamp;
-use lunarlight_clock::{Clock, Timer};
+use lunarlight_clock::{Clock, Timer, later, wait_until};
 use lunarlight_http::HttpError;
 use lunarlight_secret::SecretText;
 use lunarlight_socket::{Boxed, DynWebSocket, Handshake, Received, WebSocket as _, WebSockets};
 
 use crate::error::{Error, Reason};
-use crate::later;
 use crate::lost::Lost;
 
 /// How long a driver hears nothing on a socket before it pings it, and then
@@ -500,7 +499,7 @@ where
         .iter_mut()
         .map(|link| (link.key, link.socket.receive_boxed()))
         .collect();
-    let mut time = pin!(waited(until, clock, timer));
+    let mut time = pin!(wait_until(until, clock, timer));
     poll_fn(|context| {
         for (key, receive) in &mut receiving {
             if let Poll::Ready(received) = receive.as_mut().poll(context) {
@@ -510,17 +509,6 @@ where
         time.as_mut().poll(context).map(|()| Heard::Time)
     })
     .await
-}
-
-/// Done once `until` comes, and never where there is none.
-async fn waited<C: Clock, T: Timer>(until: Option<Timestamp>, clock: &C, timer: &T) {
-    let Some(until) = until else {
-        return pending().await;
-    };
-    let left = until.duration_since(clock.now());
-    timer
-        .sleep(Duration::try_from(left).unwrap_or(Duration::ZERO))
-        .await;
 }
 
 #[cfg(test)]
