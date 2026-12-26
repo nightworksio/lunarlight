@@ -91,12 +91,12 @@ write. What is missing is refused as the application starts.
 
 ## Work in the background
 
-- [ ] **P10.57 A message in a standard envelope.** (M) A queue carries
+- [x] **P10.57 A message in a standard envelope.** (M) A queue carries
       CloudEvents 1.0, with the W3C Trace Context, so another system reads it
       and a trace follows a request into its job. The reader and the writer
       are a component of the kit, `lunarlight-cloudevents`, in every
-      language. What is left is joining it to the queue.
-- [ ] **P10.58 A message sent with its data.** (M) A message is a statement of
+      language.
+- [x] **P10.58 A message sent with its data.** (M) A message is a statement of
       the same transaction as the data it belongs to, where the queue is a
       table in that database; elsewhere a relay sends it from an outbox, once
       at least and in order.
@@ -104,9 +104,9 @@ write. What is missing is refused as the application starts.
       signed by Standard Webhooks, retried with a growing wait, given up on by
       a rule, kept as a record without their secrets, and sent only to public
       addresses.
-- [ ] **P10.60 Commands for what failed.** (S) `moth-cli` lists the messages
+- [x] **P10.60 Commands for what failed.** (S) `moth-cli` lists the messages
       set aside with why, sends one or all again, and lets one go.
-- [ ] **P10.61 One event, several receivers.** (M) An event goes to each
+- [x] **P10.61 One event, several receivers.** (M) An event goes to each
       receiver the application lists in one place, each retried alone. None is
       discovered.
 
