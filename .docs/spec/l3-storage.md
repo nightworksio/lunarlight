@@ -50,8 +50,10 @@ and the objects they are kept as; the others are in [L3 edges](l3.md).
   count of parameters read each statement through it.
 - A `StoreError` says which side failed and why, in words that print
   anywhere: the store could not be reached (`unavailable`), it refused
-  (`refused`), or the address it was given could not be read
-  (`unaddressed`). An address may hold a login, so that error quotes none
+  (`refused`), the address it was given could not be read
+  (`unaddressed`), or what stands where it keeps a value is not one it
+  wrote (`foreign`), which a caller passes over and goes on from. An
+  address may hold a login, so that error quotes none
   of it, and a caller words it by its kind. What the database's driver
   said is kept beside them for a
   caller that words the error itself: structured, as a `Said` (the
@@ -273,7 +275,10 @@ and the objects they are kept as; the others are in [L3 edges](l3.md).
   escaped, and the value is the file `value` in the last one, so a key and
   a longer one under it never need one path. The file holds 32
   hexadecimal digits of a write stamp drawn for that write, a line feed,
-  and the value. A write reads the file, compares its stamp, and writes it
+  and the value. A part written in more than 255 bytes goes on in a
+  directory below, whose name starts with `-`, no escaped byte in two
+  names, and a key whose path is past `forge`'s `MOST_FILE_PATH` is
+  refused on every forge alike. A write reads the file, compares its stamp, and writes it
   naming the revision it read, which the forge compares: the blob sha on
   GitHub and Forgejo, the last commit that changed it on GitLab. GitLab
   checks that revision apart from the commit it makes, so there each value
@@ -301,12 +306,36 @@ and the objects they are kept as; the others are in [L3 edges](l3.md).
   text, and through the REST API each file the query does not answer whole
   as text, and every file on Forgejo, which has no GraphQL API, on a GitLab
   project named by its number, or where the query is refused. `keys` reads
-  the tree alone, for a caller that wants no value. `import` writes many
-  values, each whose key holds none, in as few commits of at most
-  `forge`'s `MOST_CHANGED` files as it takes (a value is one file, and two
-  on GitLab with its mark), and is run again to finish where it stopped;
-  `creating` adds one value's files to a caller's own change, so a value
-  moved in from another file is made in the commit that removes that one.
+  the tree alone, for a caller that wants no value, and `parts` the parts
+  that come next after a prefix, by the listing of one directory. What
+  stands at a key's path and is no file with a stamp is `foreign`: `get`
+  and a write refuse it, a list, which has nowhere to name it, is refused
+  whole, and `listing` answers every value beside it and names its key.
+  `message_for` makes each write's commit message of its key.
+- GitLab and Forgejo list a tree page by page, so `store-forge` lists one
+  there at the commit the branch is at, and no write between two pages
+  hides a key. Forgejo answers `400` of a tree that is not there and of one
+  it could not read alike, so it is empty only where a directory above it
+  is read and does not list it, and refused where none says so.
+- `store-forge` writes many values in as few commits of at most `forge`'s
+  `MOST_CHANGED` files as it takes, a value being one file, and two on
+  GitLab with its mark. `import` writes each whose key holds none.
+  `moving` takes values an application kept in files of its own form, and
+  makes each in the commit that removes its old files, each of those
+  compared with the revision it was read at, so no commit parts a value
+  from its old files: a move stopped between two commits leaves each value
+  moved or as it was, and run again it finishes. Where the key holds the
+  same value, the old files that still stand are removed; where it holds
+  another, neither is touched and the answer is `Moved::Other`. GitLab
+  compares an old file's revision apart from its commit, so there a write
+  over one that lands between the two is in the history alone.
+  `creating` adds one value's files to a caller's own change.
+- On GitHub such a commit is made through the GraphQL API, in two requests
+  whatever its files, and through the REST API where the token may not use
+  that. One refused is made once more from the store's own last commit, as
+  the branch may still be answered without it, and every path made so is
+  remembered, past 1024 of them too, so none reads as absent right after.
+  A store of another process knows of no such write.
 - `lunarlight-store-js` is what every SQLite behind a JavaScript binding
   has in common: each statement held to being one, what the database said
   worded without a value it said it about, integers carried exactly or not
