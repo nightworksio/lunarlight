@@ -122,7 +122,10 @@ this is what each of them holds:
 - Two of `signature`: the `Signature-Input` reader of RFC 9421, and the Cavage
   draft's `Signature` header.
 - `oauth_read`: a token endpoint's answer, a device's codes, a polling's wait,
-  a revocation and a server's metadata from any status and body.
+  a revocation and a server's metadata from any status and body; and a
+  provider's keys from any `Cache-Control` and body, asked for once at one
+  instant whichever are wanted, kept within the least and the most, and none
+  given but the one that is named and fits.
 - `codeowners_read`: a file as each forge reads it, and the owners of any
   path.
 - `crawl_read`: any text read as a robots.txt within its bounds, every path
