@@ -496,8 +496,8 @@ impl Signer {
             Carried::Query(_) if url.contains('#') => return Err(Error::Url),
             Carried::Query(presign) => Some(presign),
         };
-        let date = now.strftime("%Y%m%dT%H%M%SZ").to_string();
-        let day = date.get(..8).unwrap_or_default();
+        let date = dated(now);
+        let day = day_of(&date);
         let payload = match presign {
             Some(presign) if !presign.signed_payload => UNSIGNED_PAYLOAD.to_owned(),
             _ => Digest::of(&request.body).hex(),
@@ -538,7 +538,7 @@ impl Signer {
             self.rules.path == PathForm::Normalized,
             self.rules.escaping == Escaping::Twice,
         );
-        let scope = format!("{day}/{}/{}/aws4_request", self.region, self.service);
+        let scope = self.scope(day);
         let mut names: Vec<&str> = headers.iter().map(|(name, _)| name.as_str()).collect();
         names.dedup();
         let signed_headers = names.join(";");
@@ -596,6 +596,11 @@ impl Signer {
 }
 
 impl Signer {
+    /// What a key derived on `day` signs for, as a credential names it.
+    fn scope(&self, day: &str) -> String {
+        format!("{day}/{}/{}/aws4_request", self.region, self.service)
+    }
+
     /// The query `raw` with the parameters a presigned URL is signed with
     /// after it, each written as AWS writes it, for the canonical query to
     /// sort with the rest. The session token is among them where the rules
@@ -707,6 +712,16 @@ impl Signature {
     }
 }
 
+/// The time `now` as `X-Amz-Date` writes it.
+fn dated(now: Timestamp) -> String {
+    now.strftime("%Y%m%dT%H%M%SZ").to_string()
+}
+
+/// The day of `date`, as [`dated`] writes one: what a key is derived for.
+fn day_of(date: &str) -> &str {
+    date.get(..8).unwrap_or_default()
+}
+
 /// The HMAC-SHA256 of `message` under `key`.
 fn hmac(key: &[u8], message: &str) -> Zeroizing<Vec<u8>> {
     // A key of any length is one, so there is no error to give.
@@ -726,6 +741,7 @@ fn signing_key(secret: &str, day: &str, region: &str, service: &str) -> Zeroizin
     key
 }
 
+mod policy;
 mod preview;
 
 pub use preview::{Preview, Unkeyed};

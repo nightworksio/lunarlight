@@ -1,7 +1,7 @@
 //! Amazon S3's objects: a key read whole within a bound, asked after,
 //! written whole, written only where it holds nothing, and taken away,
-//! and the keys of a bucket named in order, as requests to sign and
-//! answers to read.
+//! the keys of a bucket named in order, and a form by which a browser
+//! uploads one, as requests to sign and answers to read.
 //!
 //! A platform with no file system of its own keeps its files in a bucket,
 //! as a Lambda function keeps them in S3, and a service that speaks S3's
@@ -33,8 +33,10 @@ use crate::canonical::encoded;
 use crate::endpoint::Endpoint;
 
 mod listing;
+mod upload;
 
 pub use listing::{Listed, MOST_AFTER_BYTES, MOST_KEYS, MOST_LISTING_BYTES, listed};
+pub use upload::{FILE_FIELD, PostForm, Upload};
 
 /// The first label of S3's host, and the name it signs with.
 pub const SERVICE: &str = "s3";
@@ -401,8 +403,12 @@ pub enum S3Kind {
     Bucket,
     /// A key is empty, longer than S3 takes, or has a segment that is `.`
     /// or `..`, or a listing begins with or goes on after more than a key
-    /// holds.
+    /// holds, or a key to upload to holds `${`, which S3 reads as a name to
+    /// fill in.
     Key,
+    /// The media type an upload is held to is none, or is not one a form
+    /// and a header carry as it is.
+    MediaType,
     /// S3 answered with a status that is no success. A write or a removal
     /// answered with a status of 500 or more may still have been done: S3,
     /// or what stands before it, failed, which may be after it was done.
@@ -422,6 +428,7 @@ impl S3Kind {
         match self {
             Self::Bucket => "bad_bucket",
             Self::Key => "bad_key",
+            Self::MediaType => "bad_media_type",
             Self::Refused => "refused",
             Self::TooLarge => "too_large",
             Self::Undated => "undated",
@@ -482,7 +489,10 @@ impl fmt::Display for S3Error {
                 "the bucket's name is not one S3 gives a bucket: 3 to 63 lower-case letters, digits, `.` and `-`",
             ),
             S3Kind::Key => f.write_str(
-                "the key is empty, longer than 1024 bytes, or has a segment that is `.` or `..`, or a listing begins with or goes on after more than a key holds",
+                "the key is empty, longer than 1024 bytes, or has a segment that is `.` or `..`, or a listing begins with or goes on after more than a key holds, or a key to upload to holds `${`",
+            ),
+            S3Kind::MediaType => f.write_str(
+                "the media type an upload is held to is not one in printable ASCII, such as `image/png`",
             ),
             S3Kind::Refused => {
                 f.write_str("S3 answered")?;
