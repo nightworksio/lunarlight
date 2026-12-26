@@ -128,6 +128,17 @@ fn a_body_is_handed_over_as_far_as_the_application_reads_one() {
     assert_eq!(response.unwrap().status(), 413);
 }
 
+/// On Compute itself a panic ends the run once its line is written, so only
+/// where one unwinds is it answered.
+#[cfg(panic = "unwind")]
+#[test]
+fn a_handler_that_panics_is_answered_and_its_line_written() {
+    let panicking = || -> future::Ready<&'static str> { panic!("no row of that id") };
+    let built = App::new(()).get("/panicking", panicking);
+    let answered = answered(built, &Method::GET, "/panicking", &[], NONE);
+    assert_eq!(answered.unwrap().status(), 500);
+}
+
 #[test]
 fn an_application_that_was_not_built_answers_nothing() {
     let built = Err::<App<Context>, _>("the store could not be opened");

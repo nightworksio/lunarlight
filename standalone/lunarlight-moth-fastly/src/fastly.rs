@@ -2,9 +2,7 @@
 //! file compiles only for a Compute service, and is proved by the example
 //! service, which tests/viceroy.mjs serves in Viceroy.
 
-use std::io::Write as _;
-
-use lunarlight_moth::App;
+use lunarlight_moth::{App, note_panics};
 use lunarlight_port::poll_once;
 use lunarlight_rand::SystemRandom;
 
@@ -36,6 +34,8 @@ where
     C: Send + Sync + 'static,
 {
     fastly::init();
+    // The application's own redactor takes this over once it started.
+    note_panics(|line| line.write_to(std::io::stderr()));
     let made = build();
     let mut request = fastly::Request::from_client();
     let body = request.take_body();
@@ -52,8 +52,7 @@ where
         Err(unanswered) => (unanswered.unserved.response(), None, Some(unanswered.line)),
     };
     if let Some(line) = line {
-        // Nothing is left to do where the line cannot be written.
-        let _ = writeln!(std::io::stderr(), "{line}");
+        line.write_to(std::io::stderr());
     }
     fastly::Response::from(response.map(fastly::Body::from)).send_to_client();
     // The answer is sent, and the run ends once this returns, so the work

@@ -112,6 +112,7 @@ where
         Poll::Ready(Err(failed)) => return Err(Unanswered::shipped(Unserved::Unstarted(failed))),
         Poll::Pending => return Err(Unanswered::shipped(Unserved::StartWaiting)),
     };
+    app.note_panics(|line| line.write_to(std::io::stderr()));
     let (head, body) = match received.request(app.most_body()) {
         Ok(request) => request.into_parts(),
         Err(unserved) => return Err(Unanswered::of(&app, unserved)),

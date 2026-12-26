@@ -81,6 +81,15 @@
 //! [`App::log`](lunarlight_moth::App::log): what a Compute program writes
 //! to its standard error is shown by Fastly's log tail.
 //!
+//! # A panic
+//!
+//! A panic traps, as WebAssembly unwinds nothing: the program ends, the
+//! application answers nothing, and Fastly answers the request `500` with a
+//! page of its own. What the panic said is a line on the standard error
+//! first, through the application's redactor, unless it is
+//! `App::keeping_panic_hook`. Every other request has a run of its own, and
+//! is not touched.
+//!
 //! # No connection held
 //!
 //! A program ends once its answer is sent, and has no executor to wait
