@@ -66,8 +66,8 @@ log format is JSON.
 A Moth queue is the SQS queue of its name, after a prefix where
 `Sqs` is given one, with `.fifo` after it where it is a FIFO queue,
 and the function is the target of an event source mapping of each. A
-message is sent as the envelope `queue` writes, under its id, and
-its try is SQS's `ApproximateReceiveCount`. What its consumer answers
+message is sent as the event `queue` writes, under its id, and its
+try is SQS's `ApproximateReceiveCount`. What its consumer answers
 is done in SQS:
 
 - a message whose work was done is let go of, and Lambda deletes it;
@@ -76,8 +76,9 @@ is done in SQS:
   which SQS takes however long the run has taken, and named as a batch
   item failure, so Lambda leaves it in the queue;
 - one set aside is sent to its queue's dead-letter queue, as
-  `queue`'s dead letter writes it, with its reason, and then
-  deleted.
+  `queue`'s dead letter writes it, its own event with the reason
+  among its extensions, and then deleted. A redrive of that queue
+  sends it back as the message it was.
 
 The event source mapping lists `ReportBatchItemFailures` among its
 response types, without which Lambda deletes every message of a batch

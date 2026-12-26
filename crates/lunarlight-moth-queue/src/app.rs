@@ -19,7 +19,7 @@ use lunarlight_rand::Random;
 /// use lunarlight_moth::App;
 /// use lunarlight_moth_queue::AppQueues;
 /// use lunarlight_queue::{
-///     Consumer, Failure, Message, Queue, QueueName, Received, Unfit,
+///     Consumer, Envelope, Failure, Message, Queue, QueueName, Received, Unfit,
 /// };
 /// use lunarlight_rand::Undrawn;
 ///
@@ -42,7 +42,9 @@ use lunarlight_rand::Random;
 ///
 /// let mail = QueueName::new("mail")?;
 /// let send = |_: Received<Refetch>| async { Ok::<(), Failure>(()) };
-/// let app = App::new(()).queue(Consumer::new(Queue::new(mail.clone()), send, Undrawn))?;
+/// let refetch = Envelope::new("https://notes.example/pages", "example.notes.page.refetch")?;
+/// let queue = Queue::new(mail.clone(), refetch);
+/// let app = App::new(()).queue(Consumer::new(queue, send, Undrawn))?;
 /// let queues = app.queues().ok_or("the application consumes its queue")?;
 /// assert_eq!(queues.names().collect::<Vec<_>>(), [&mail]);
 /// # Ok::<(), Box<dyn std::error::Error>>(())

@@ -37,9 +37,9 @@ impl Explain for Unfit {
 impl Explain for Unreadable {
     fn explain(&self, code: Code) -> Problem {
         let said = [
-            "A delivery could not be read as a message.",
+            "A delivery is no event its queue could read a message of.",
             "Its work is not done, and it is set aside, as no try would read it.",
-            "Send each message through the application's queue, which writes it as it is read.",
+            "Send each message as an event of CloudEvents 1.0 whose data is the message as JSON.",
         ];
         Problem::of(code, said, self)
     }

@@ -54,7 +54,7 @@ impl fmt::Debug for Planned {
 }
 
 impl Planned {
-    /// `outgoing`, in its envelope, held back as long as it asks.
+    /// `outgoing`, as the event it is, held back as long as it asks.
     ///
     /// # Errors
     ///

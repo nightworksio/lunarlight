@@ -4,20 +4,24 @@ use std::fmt;
 use std::marker::PhantomData;
 use std::time::Duration;
 
+use lunarlight_cloudevents::Event;
 use lunarlight_secret::withheld::Quoted;
 use lunarlight_store::{FailedKind, StoreError};
+use lunarlight_trace::{SpanContext, TraceState};
 
-use crate::message::{Message, envelope, written};
+use crate::event::Envelope;
+use crate::message::{Message, written};
 use crate::name::{MessageId, QueueName};
 use crate::tries::Tries;
 
-/// A queue of messages of the type `M`: its name, and the [`Tries`] each
-/// of its messages is held to.
+/// A queue of messages of the type `M`: its name, the [`Envelope`] that says
+/// what its messages are as events, and the [`Tries`] each is held to.
 ///
 /// It holds no connection: it is what both ends agree on, so the code that
 /// sends and the consumer that handles name the queue once, in one place.
 pub struct Queue<M> {
     name: QueueName,
+    envelope: Envelope,
     tries: Tries,
     message: PhantomData<fn() -> M>,
 }
@@ -26,6 +30,7 @@ impl<M> fmt::Debug for Queue<M> {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
         f.debug_struct("Queue")
             .field("name", &self.name)
+            .field("envelope", &self.envelope)
             .field("tries", &self.tries)
             .finish()
     }
@@ -35,6 +40,7 @@ impl<M> Clone for Queue<M> {
     fn clone(&self) -> Self {
         Self {
             name: self.name.clone(),
+            envelope: self.envelope.clone(),
             tries: self.tries,
             message: PhantomData,
         }
@@ -42,11 +48,13 @@ impl<M> Clone for Queue<M> {
 }
 
 impl<M: Message> Queue<M> {
-    /// The queue `name`, its messages held to [`Tries::STANDARD`].
+    /// The queue `name`, whose messages are the events `envelope` says, held
+    /// to [`Tries::STANDARD`].
     #[must_use]
-    pub const fn new(name: QueueName) -> Self {
+    pub const fn new(name: QueueName, envelope: Envelope) -> Self {
         Self {
             name,
+            envelope,
             tries: Tries::STANDARD,
             message: PhantomData,
         }
@@ -65,65 +73,104 @@ impl<M: Message> Queue<M> {
         &self.name
     }
 
+    /// What its messages say of themselves as events.
+    #[must_use]
+    pub const fn envelope(&self) -> &Envelope {
+        &self.envelope
+    }
+
     /// The tries each of its messages is held to.
     #[must_use]
     pub const fn held_to(&self) -> Tries {
         self.tries
     }
 
-    /// `message` as it is sent, under `id`, to be delivered at once.
-    #[must_use]
-    pub fn outgoing(&self, id: MessageId, message: &M) -> Outgoing {
-        Outgoing {
+    /// `message` as it is sent, under `id`, to be delivered at once: an
+    /// event of its queue's source and type, whose data is the message.
+    ///
+    /// # Errors
+    ///
+    /// [`SenderErrorKind::Refused`] where the message is one no consumer
+    /// would read: longer than
+    /// [`MOST_MESSAGE_BYTES`](crate::MOST_MESSAGE_BYTES), nested deeper than
+    /// 128 arrays and objects, or with a member named twice.
+    pub fn outgoing(&self, id: MessageId, message: &M) -> Result<Outgoing, SenderError> {
+        let event = self.envelope.event(&id, &written(message));
+        Ok(Outgoing {
+            event: event.map_err(SenderError::refused)?,
             id,
-            json: written(message),
             delay: Duration::ZERO,
-        }
+        })
     }
 
     /// Sends `message` under `id` through `sender`, to be delivered at
     /// once.
     ///
     /// The message is written before the future is made, so the future
-    /// holds its JSON and not the message: a handler that sends a message
+    /// holds its event and not the message: a handler that sends a message
     /// of a type that is not `Sync` still answers a future that is `Send`.
     ///
     /// # Errors
     ///
-    /// As [`Sender::send`] says.
+    /// As [`outgoing`](Self::outgoing) and [`Sender::send`] say.
     pub fn send<'a, S: Sender + ?Sized>(
         &'a self,
         sender: &'a S,
         id: MessageId,
         message: &M,
     ) -> impl Future<Output = Result<(), SenderError>> + Send + use<'a, M, S> {
-        let outgoing = vec![self.outgoing(id, message)];
-        sender.send(&self.name, outgoing)
+        let outgoing = self.outgoing(id, message);
+        async move { sender.send(&self.name, vec![outgoing?]).await }
     }
 }
 
-/// A message on its way to a queue: its id, its message as JSON, and how
-/// long it is held back before it is first delivered.
+/// The most bytes of a `tracestate` a message carries: the length W3C
+/// Trace Context asks every service to pass on.
+const MOST_STATE_BYTES: usize = 512;
+
+/// A message on its way to a queue: its id, the event it is, and how long
+/// it is held back before it is first delivered.
 #[derive(Clone, PartialEq, Eq)]
 pub struct Outgoing {
     id: MessageId,
-    json: String,
+    event: Event,
     delay: Duration,
 }
 
-/// The message is shown by its length alone: it is the application's, and
-/// may hold a person's address or a credential.
+/// The event shows its id, its type and its message's length alone: the
+/// message is the application's, and may hold a person's address or a
+/// credential.
 impl fmt::Debug for Outgoing {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
         f.debug_struct("Outgoing")
             .field("id", &self.id)
-            .field("json", &format_args!("{} bytes", self.json.len()))
+            .field("event", &self.event)
             .field("delay", &self.delay)
             .finish()
     }
 }
 
 impl Outgoing {
+    /// The same message, carrying `context` by W3C Trace Context: the span
+    /// it is sent from, so that what its handler does is a part of the
+    /// trace of the request that asked for it. With none, it is as it was.
+    ///
+    /// A `tracestate` longer than 512 bytes is left out whole, so that what
+    /// a client sent never makes a message too large for its queue.
+    #[must_use]
+    pub fn traced(mut self, context: Option<&SpanContext>) -> Self {
+        if let Some(context) = context {
+            let long = context.state().to_string().len() > MOST_STATE_BYTES;
+            let kept = if long {
+                context.clone().with_state(TraceState::new())
+            } else {
+                context.clone()
+            };
+            self.event = self.event.with_trace(&kept);
+        }
+        self
+    }
+
     /// The same message, held back for `delay` before it is first
     /// delivered.
     ///
@@ -143,10 +190,10 @@ impl Outgoing {
         &self.id
     }
 
-    /// The message, as JSON.
+    /// The event it is sent as, whose data is the message.
     #[must_use]
-    pub fn json(&self) -> &str {
-        &self.json
+    pub const fn event(&self) -> &Event {
+        &self.event
     }
 
     /// How long it is held back before it is first delivered.
@@ -155,13 +202,15 @@ impl Outgoing {
         self.delay
     }
 
-    /// The id and the message as one body, `{"id":…,"message":…}`, for a
-    /// host whose queue carries one body and nothing beside it, which
-    /// [`Delivery::from_envelope`](crate::Delivery::from_envelope) reads
-    /// back.
+    /// The event as one body, in the JSON format of CloudEvents 1.0, which
+    /// is what every host's queue carries.
+    ///
+    /// Beside the message, it is 59 bytes and the id, the source and the
+    /// type; and 72 more, and a `tracestate` of at most 512, where it is
+    /// [`traced`](Self::traced).
     #[must_use]
     pub fn envelope(&self) -> String {
-        envelope(&self.id, &self.json)
+        self.event.to_json()
     }
 }
 

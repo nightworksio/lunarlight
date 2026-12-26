@@ -5,7 +5,7 @@ use lunarlight_aws::Credentials;
 use lunarlight_aws_lambda::Runtime;
 use lunarlight_http::{Headers, Http, Response};
 use lunarlight_json::{New, Node, Step};
-use lunarlight_queue::{Message, QueueName, Unfit};
+use lunarlight_queue::{Envelope, Message, Queue, QueueName, Unfit};
 use lunarlight_secret::Secret;
 use lunarlight_testkit::{FakeClock, ScriptedHttp};
 
@@ -63,6 +63,24 @@ impl Message for Chore {
         let chore = chore.ok_or_else(|| Unfit::new("it names no chore"))?;
         Ok(Self(chore.to_owned()))
     }
+}
+
+/// The queue of the tests' chores.
+pub(crate) fn chores() -> Queue<Chore> {
+    let envelope = Envelope::new("/chores", "example.chore.asked").unwrap();
+    Queue::new(mail(), envelope)
+}
+
+/// The event the chore `chore` is sent as under `id`.
+pub(crate) fn event(id: &str, chore: &str) -> String {
+    format!(
+        r#"{{"specversion":"1.0","id":"{id}","source":"/chores","type":"example.chore.asked","data":{{"chore":"{chore}"}}}}"#
+    )
+}
+
+/// [`event`], as a string of JSON holds it.
+pub(crate) fn quoted_event(id: &str, chore: &str) -> String {
+    event(id, chore).replace('"', r#"\""#)
 }
 
 /// Credentials of AWS's own examples.

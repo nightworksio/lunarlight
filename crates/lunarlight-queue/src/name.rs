@@ -103,6 +103,12 @@ impl MessageId {
         Ok(Self(IdempotencyKey::from_random(bytes).as_str().to_owned()))
     }
 
+    /// The id `digits` write: the 64 hexadecimal digits of a digest, which
+    /// every host takes.
+    pub(crate) fn digested(digits: &str) -> Self {
+        Self(digits.to_owned())
+    }
+
     /// The id, as written.
     #[must_use]
     pub fn as_str(&self) -> &str {

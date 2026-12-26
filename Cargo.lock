@@ -3359,6 +3359,9 @@ version = "0.0.0"
 dependencies = [
  "lunarlight-backoff",
  "lunarlight-clock",
+ "lunarlight-cloudevents",
+ "lunarlight-crypto",
+ "lunarlight-encoding",
  "lunarlight-http",
  "lunarlight-json",
  "lunarlight-named",
@@ -3370,6 +3373,8 @@ dependencies = [
  "lunarlight-store",
  "lunarlight-store-sqlite",
  "lunarlight-testkit",
+ "lunarlight-trace",
+ "serde_json",
  "tokio",
 ]
 

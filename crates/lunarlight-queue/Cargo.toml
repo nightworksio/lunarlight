@@ -13,7 +13,11 @@ publish.workspace = true
 # Every error explains itself as a `lunarlight_problem::Problem`, a
 # handler's `Failure` among them. Off by default, so that taking this crate
 # never brings in the error model.
-problem = ["dep:lunarlight-problem", "lunarlight-pace/problem"]
+problem = [
+    "dep:lunarlight-problem",
+    "lunarlight-cloudevents/problem",
+    "lunarlight-pace/problem",
+]
 
 [dependencies]
 # The doubling wait between two tries of a message, spread at random.
@@ -21,6 +25,13 @@ lunarlight-backoff.workspace = true
 # The time a claim on a message in a table runs out at, and a mark of work
 # done was written at.
 lunarlight-clock.workspace = true
+# The event each message is sent as, in the JSON format of CloudEvents 1.0,
+# which carries the trace it was sent from.
+lunarlight-cloudevents.workspace = true
+# The digest an event of another system is known by, since the ids of two
+# systems may be the same.
+lunarlight-crypto.workspace = true
+lunarlight-encoding.workspace = true
 # The idempotency key a drawn id is written as, a version 4 UUID.
 lunarlight-http.workspace = true
 # A message written as JSON and read back.
@@ -40,6 +51,8 @@ lunarlight-rand.workspace = true
 lunarlight-secret.workspace = true
 # The table a queue is kept in, and the marks of work done.
 lunarlight-store.workspace = true
+# The context of the span a message is sent from.
+lunarlight-trace.workspace = true
 
 [dev-dependencies]
 # What a real database keeps of the table's statements, which no fake of
@@ -47,8 +60,10 @@ lunarlight-store.workspace = true
 # blocking threads.
 lunarlight-store-sqlite.workspace = true
 # The fakes: a database that answers what a test scripted, a key-value
-# store, a clock and random bytes.
-lunarlight-testkit = { workspace = true, features = ["clock", "rand", "store"] }
+# store, a clock and random bytes; and every vector answered.
+lunarlight-testkit = { workspace = true, features = ["clock", "rand", "store", "vectors"] }
+# The vectors.
+serde_json.workspace = true
 tokio = { workspace = true, features = ["macros", "rt"] }
 
 [lints]

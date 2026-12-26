@@ -2,7 +2,7 @@
 //! it is sent to.
 
 use lunarlight_json::{New, Node};
-use lunarlight_queue::{Message, Queue, QueueName, Unfit};
+use lunarlight_queue::{Envelope, Message, Queue, QueueName, Unfit};
 
 /// A message that holds nothing.
 pub(crate) struct Nudge;
@@ -19,5 +19,6 @@ impl Message for Nudge {
 
 /// The queue the tests send nudges to and consume them from.
 pub(crate) fn nudges() -> Queue<Nudge> {
-    Queue::new(QueueName::new("nudges").unwrap())
+    let envelope = Envelope::new("/nudges", "example.nudge.sent").unwrap();
+    Queue::new(QueueName::new("nudges").unwrap(), envelope)
 }

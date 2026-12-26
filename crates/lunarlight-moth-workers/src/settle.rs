@@ -71,7 +71,7 @@ impl Consuming<'_> {
     /// A queue that is no queue's name, or that no consumer reads here, is
     /// handed back: delivered again after its consumer's own delay, until
     /// the version that reads it takes it or the platform sets it aside
-    /// itself. A body that is no envelope is set aside at once, as no try
+    /// itself. A body that is no event is set aside at once, as no try
     /// would read it.
     pub(crate) async fn settle(
         &self,
@@ -84,19 +84,18 @@ impl Consuming<'_> {
         let Ok(queue) = QueueName::new(queue) else {
             return handed_back;
         };
-        let read = body
-            .ok_or_else(|| Aside::new(AsideKind::Unreadable, "its body is no text"))
-            .and_then(|text| {
-                Delivery::from_envelope(text, attempts)
-                    .map_err(|unreadable| Aside::new(AsideKind::Unreadable, unreadable))
-            });
-        // A message no consumer here reads is handed back, read or not:
-        // delivered, it is answered as unconsumed.
-        let delivery = match read {
-            Ok(delivery) => delivery,
-            Err(aside) if self.queues.tries(&queue).is_some() => {
-                return unread(queue, platform, body, attempts, aside);
-            }
+        // A message no consumer here reads is handed back, read or not.
+        let opened = match body {
+            Some(body) => self.queues.open(&queue, body, attempts),
+            None if self.queues.tries(&queue).is_some() => Ok(Err(Aside::new(
+                AsideKind::Unreadable,
+                "its body is no text",
+            ))),
+            None => return handed_back,
+        };
+        let delivery = match opened {
+            Ok(Ok(delivery)) => delivery,
+            Ok(Err(aside)) => return unread(queue, platform, body, attempts, aside),
             Err(_) => return handed_back,
         };
         let kept = delivery.clone();
@@ -104,10 +103,7 @@ impl Consuming<'_> {
             Some(once) => once.deliver(self.queues, &queue, delivery).await,
             None => self.queues.deliver(&queue, delivery).await,
         };
-        match verdict {
-            Ok(verdict) => settled(verdict, queue, &kept),
-            Err(_) => handed_back,
-        }
+        verdict.map_or(handed_back, |verdict| settled(verdict, queue, &kept))
     }
 }
 
@@ -132,19 +128,19 @@ fn settled(verdict: Verdict, queue: QueueName, delivery: &Delivery) -> Settled {
         },
         Verdict::Aside(aside) => aside,
     };
-    let (id, json, attempts) = (
+    let (id, body, attempts) = (
         delivery.id().clone(),
-        delivery.json().to_owned(),
+        Some(delivery.body().to_owned()),
         delivery.attempt(),
     );
-    Settled::Aside(DeadLetter::new(queue, id, json, attempts, aside))
+    Settled::Aside(DeadLetter::new(queue, id, body, attempts, aside))
 }
 
 /// The message `platform` names, whose `body` could not be read, set aside
 /// as `aside` says.
 ///
-/// Its letter is named by the platform's id, as it has none of its own,
-/// and keeps the body as [`DeadLetter::unread`] does. A platform's id that
+/// Its letter is named by the platform's id, as it has none of its own. A
+/// platform's id that
 /// is no message's id is handed back, as it cannot name a letter; Workers
 /// Queues name each message with one that is.
 fn unread(
@@ -157,7 +153,8 @@ fn unread(
     let Ok(id) = MessageId::new(platform) else {
         return Settled::Retry { delay: None };
     };
-    Settled::Aside(DeadLetter::unread(queue, id, body, attempts, aside))
+    let body = body.map(str::to_owned);
+    Settled::Aside(DeadLetter::new(queue, id, body, attempts, aside))
 }
 
 /// The letters of the messages of a batch that were set aside, as their

@@ -2,14 +2,14 @@ use std::sync::Mutex;
 use std::task::Poll;
 
 use jiff::Timestamp;
-use lunarlight_queue::{Consumer, Failure, Queue, Received};
+use lunarlight_queue::{Consumer, Failure, Received};
 use lunarlight_rand::Undrawn;
 use lunarlight_testkit::{FakeClock, FakeTimer};
 
 use super::*;
 use crate::config::Backend;
 use crate::store::Store;
-use crate::testing::{Errand, errands, redacted, said, send};
+use crate::testing::{Errand, errand_queue, errands, redacted, said, send};
 
 /// The pause after a poll that found less than a batch.
 const PAUSE: Duration = Duration::from_secs(1);
@@ -50,7 +50,7 @@ fn consuming() -> (Arc<Queues>, Handled) {
         noted.lock().unwrap().push(received.message().0);
         async { Ok::<(), Failure>(()) }
     };
-    let consumer = Consumer::new(Queue::new(errands()), note, Undrawn);
+    let consumer = Consumer::new(errand_queue(), note, Undrawn);
     (Arc::new(Queues::new().with(consumer).unwrap()), handled)
 }
 
@@ -121,7 +121,7 @@ async fn a_consumer_that_panics_is_noted_and_the_polls_go_on() {
     let timer = FakeTimer::new(&clock);
     let queue = table(&clock, 10).await;
     send(&*queue, &[("a", 1)]).await;
-    let consumer = Consumer::new(Queue::new(errands()), panicking, Undrawn);
+    let consumer = Consumer::new(errand_queue(), panicking, Undrawn);
     let queues = Arc::new(Queues::new().with(consumer).unwrap());
     let (notes, kept) = redacted();
     let stop = reached(&clock, 2);
@@ -153,7 +153,7 @@ async fn a_message_claimed_again_before_its_verdict_is_noted() {
             Ok::<(), Failure>(())
         }
     };
-    let consumer = Consumer::new(Queue::new(errands()), handler, Undrawn);
+    let consumer = Consumer::new(errand_queue(), handler, Undrawn);
     let queues = Arc::new(Queues::new().with(consumer).unwrap());
     let (notes, kept) = redacted();
     let stop = reached(&clock, 11);

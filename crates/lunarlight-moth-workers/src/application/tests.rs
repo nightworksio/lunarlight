@@ -6,7 +6,7 @@ use jiff::tz::TimeZone;
 use lunarlight_http::Listening;
 use lunarlight_json::{New, Node};
 use lunarlight_moth::{After, Feature, Fired, Limits};
-use lunarlight_queue::{Consumer, Failure, Message, Queue, QueueName, Received, Unfit};
+use lunarlight_queue::{Consumer, Envelope, Failure, Message, Queue, QueueName, Received, Unfit};
 use lunarlight_rand::Undrawn;
 use lunarlight_schedule::{Cron, Schedule};
 use lunarlight_testkit::answered;
@@ -112,7 +112,7 @@ fn it_has_the_consumers_of_its_queues_where_it_consumes_any() {
     assert!(kept().queues().is_none());
     let mail = QueueName::new("mail").unwrap();
     let handler = |_: Received<Note>| async { Ok::<(), Failure>(()) };
-    let consumer = Consumer::new(Queue::new(mail.clone()), handler, Undrawn);
+    let consumer = Consumer::new(Queue::new(mail.clone(), notes()), handler, Undrawn);
     let app = App::new(()).queue(consumer).unwrap();
     let app: Box<dyn Application> = Box::new(app);
     let names: Vec<&QueueName> = app.queues().unwrap().names().collect();
@@ -135,6 +135,11 @@ fn it_has_its_workflows_where_it_keeps_any() {
     assert_eq!(names, ["orders"]);
 }
 
+/// What the notes say of themselves as events.
+fn notes() -> Envelope {
+    Envelope::new("/notes", "example.note.sent").unwrap()
+}
+
 /// A part of an application no Worker runs.
 struct Other;
 
@@ -146,7 +151,7 @@ impl Feature for Other {
 
 #[test]
 fn a_worker_runs_the_jobs_the_consumers_and_the_workflows_of_an_application() {
-    let mail = Queue::new(QueueName::new("mail").unwrap());
+    let mail = Queue::new(QueueName::new("mail").unwrap(), notes());
     let handler = |_: Received<Note>| async { Ok::<(), Failure>(()) };
     let every = Schedule::new(Cron::parse("*/5 * * * *").unwrap(), TimeZone::UTC);
     let app = App::new(())

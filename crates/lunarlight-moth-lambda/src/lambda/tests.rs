@@ -13,7 +13,7 @@ use lunarlight_http::Method::{Get, Post};
 use lunarlight_moth::{Fired, Text};
 use lunarlight_moth_auth::{AppAuth, Bearer};
 use lunarlight_moth_queue::AppQueues as _;
-use lunarlight_queue::{Consumer, Failure as Failed, Queue, Queues, Received};
+use lunarlight_queue::{Consumer, Failure as Failed, Queues, Received};
 use lunarlight_rand::{SystemRandom, Undrawn};
 use lunarlight_schedule::{Cron, Schedule};
 use lunarlight_secret::Secret;
@@ -22,7 +22,7 @@ use lunarlight_testkit::{ScriptedHttp, answered};
 use lunarlight_token::{Keys, Mint, Signing};
 
 use super::*;
-use crate::testing::{Chore, RUNTIME, SQS, answer, handed, mail, runtime, sqs, taken};
+use crate::testing::{Chore, RUNTIME, SQS, answer, handed, runtime, sqs, taken};
 
 /// The instants the tests' job was due at, each time it ran.
 type Fires = Arc<Mutex<Vec<SystemTime>>>;
@@ -287,7 +287,7 @@ fn health_is_answered_as_payload_2_0() {
 #[test]
 fn each_invocation_is_stepped_through_the_runtime_api_to_its_answer() {
     let consumer = Consumer::new(
-        Queue::<Chore>::new(mail()),
+        crate::testing::chores(),
         |_: Received<Chore>| async { Ok::<(), Failed>(()) },
         Undrawn,
     );
@@ -298,7 +298,12 @@ fn each_invocation_is_stepped_through_the_runtime_api_to_its_answer() {
         .unwrap()
         .deliveries(Deliveries::new(queues, sqs(Arc::clone(&aws))))
         .function();
-    let sqs_event = r#"{"Records":[{"messageId":"s-1","receiptHandle":"h-1","body":"{\"id\":\"m-1\",\"message\":{\"chore\":\"sweep\"}}","attributes":{"ApproximateReceiveCount":"1"},"eventSource":"aws:sqs","eventSourceARN":"arn:aws:sqs:eu-west-1:123456789012:app-mail"}]}"#;
+    let sqs_event = [
+        r#"{"Records":[{"messageId":"s-1","receiptHandle":"h-1","body":""#,
+        crate::testing::quoted_event("m-1", "sweep").as_str(),
+        r#"","attributes":{"ApproximateReceiveCount":"1"},"eventSource":"aws:sqs","eventSourceARN":"arn:aws:sqs:eu-west-1:123456789012:app-mail"}]}"#,
+    ]
+    .concat();
     let next = format!("{RUNTIME}/invocation/next");
     let api = ScriptedHttp::default()
         .answering(
@@ -307,7 +312,7 @@ fn each_invocation_is_stepped_through_the_runtime_api_to_its_answer() {
             handed("r-1", &request("GET", "/hello", "")),
         )
         .answering(Post, format!("{RUNTIME}/invocation/r-1/response"), taken())
-        .answering(Get, next.clone(), handed("r-2", sqs_event))
+        .answering(Get, next.clone(), handed("r-2", &sqs_event))
         .answering(Post, format!("{RUNTIME}/invocation/r-2/response"), taken())
         .answering(Get, next.clone(), handed("r-3", &fired("tidy")))
         .answering(Post, format!("{RUNTIME}/invocation/r-3/response"), taken())
@@ -455,14 +460,14 @@ fn an_application_starts_its_steps_before_it_serves() {
 fn an_application_that_keeps_its_consumers_from_its_deliveries_is_not_started() {
     let fires = Fires::default();
     let chores = |_: Received<Chore>| async { Ok::<(), Failed>(()) };
-    let consumer = Consumer::new(Queue::new(mail()), chores, Undrawn);
+    let consumer = Consumer::new(crate::testing::chores(), chores, Undrawn);
     let mut app = app(&fires).queue(consumer).unwrap();
     let queues = app.take_queues().unwrap();
     assert_eq!(queues.names().count(), 1);
     let started = answered(Lambda::new(app).unwrap().start()).unwrap();
     assert!(started.is_ok(), "its jobs are the rules'");
     let chores = |_: Received<Chore>| async { Ok::<(), Failed>(()) };
-    let consumer = Consumer::new(Queue::new(mail()), chores, Undrawn);
+    let consumer = Consumer::new(crate::testing::chores(), chores, Undrawn);
     let kept = App::new(()).queue(consumer).unwrap();
     let refused = answered(Lambda::new(kept).unwrap().start()).unwrap();
     assert_eq!(
@@ -489,7 +494,7 @@ fn a_function_shows_its_routes_and_what_it_takes_and_never_its_context() {
 fn a_batch_reaches_sqs_through_the_deliveries_it_is_given() {
     let aws = Arc::new(ScriptedHttp::default().answering(Post, SQS, answer("{}")));
     let consumer = Consumer::new(
-        Queue::<Chore>::new(mail()),
+        crate::testing::chores(),
         |_: Received<Chore>| async { Err::<(), Failed>(Failed::again("later")) },
         Undrawn,
     );
@@ -498,9 +503,14 @@ fn a_batch_reaches_sqs_through_the_deliveries_it_is_given() {
         .unwrap()
         .deliveries(Deliveries::new(queues, sqs(Arc::clone(&aws))))
         .function();
-    let batch = r#"{"Records":[{"messageId":"s-1","receiptHandle":"h-1","body":"{\"id\":\"m-1\",\"message\":{\"chore\":\"sweep\"}}","eventSource":"aws:sqs","eventSourceARN":"arn:aws:sqs:eu-west-1:123456789012:app-mail"}]}"#;
+    let batch = [
+        r#"{"Records":[{"messageId":"s-1","receiptHandle":"h-1","body":""#,
+        crate::testing::quoted_event("m-1", "sweep").as_str(),
+        r#"","eventSource":"aws:sqs","eventSourceARN":"arn:aws:sqs:eu-west-1:123456789012:app-mail"}]}"#,
+    ]
+    .concat();
     assert_eq!(
-        invoked(&function, batch).unwrap(),
+        invoked(&function, &batch).unwrap(),
         r#"{"batchItemFailures":[{"itemIdentifier":"s-1"}]}"#
     );
     aws.finish().unwrap();

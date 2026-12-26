@@ -57,15 +57,21 @@ pub(crate) fn errands() -> lunarlight_queue::QueueName {
     lunarlight_queue::QueueName::new("errands").unwrap()
 }
 
+/// The queue of the tests' errands.
+pub(crate) fn errand_queue() -> lunarlight_queue::Queue<Errand> {
+    let envelope = lunarlight_queue::Envelope::new("/errands", "example.errand.sent").unwrap();
+    lunarlight_queue::Queue::new(errands(), envelope)
+}
+
 /// Sends an errand of each number under its id to `sender`.
 #[cfg(feature = "host")]
 pub(crate) async fn send(sender: &impl lunarlight_queue::Sender, sent: &[(&str, u64)]) {
-    let queue = lunarlight_queue::Queue::new(errands());
+    let queue = errand_queue();
     let outgoing = sent
         .iter()
         .map(|(id, n)| {
             let id = lunarlight_queue::MessageId::new(id).unwrap();
-            queue.outgoing(id, &Errand(*n))
+            queue.outgoing(id, &Errand(*n)).unwrap()
         })
         .collect();
     sender.send(queue.name(), outgoing).await.unwrap();

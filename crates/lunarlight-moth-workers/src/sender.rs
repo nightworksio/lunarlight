@@ -17,7 +17,7 @@ use crate::plan::{Planned, batches};
 /// producer binding the Worker has to it: `lunarlight-queue`'s
 /// [`Sender`] on this host.
 ///
-/// A message is sent in the envelope `Outgoing::envelope` writes, as text,
+/// A message is sent as the event `Outgoing::envelope` writes, as text,
 /// held back the whole seconds its delay asks, rounded up; a sending is
 /// split into the batches Workers Queues take, of a hundred messages and
 /// 256 kB at most. It is used on the thread it was made on, which in a

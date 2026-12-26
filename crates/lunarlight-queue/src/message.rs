@@ -1,18 +1,20 @@
 //! A message of an application's own type, written as JSON and read back,
-//! and the envelope a host's queue carries it in.
+//! and the letter one that was set aside is kept as.
 
 use std::fmt;
 
-use lunarlight_json::{New, Node, Options, Step, parse_unique, quoted};
+use lunarlight_cloudevents::{SPEC_VERSION, Value};
+use lunarlight_json::{New, Node, Options, parse_unique};
 use lunarlight_secret::withheld::Quoted;
 
+use crate::event::opened;
 use crate::name::{MessageId, QueueName};
 use crate::tries::Aside;
 
 /// A type of the application's that a queue carries.
 ///
-/// It is written as JSON and read back from it through `lunarlight-json`,
-/// so a message is the same text on every host, and a message sent by one
+/// It is the data of an event, written as JSON and read back from it
+/// through `lunarlight-json`, so a message is the same text on every host, and a message sent by one
 /// version of an application is read by the next where the two agree on
 /// its fields.
 ///
@@ -52,7 +54,7 @@ pub trait Message: Sized + Send {
     fn read(node: Node<'_>) -> Result<Self, Unfit>;
 }
 
-/// `message` as compact JSON, the text a queue keeps.
+/// `message` as compact JSON, the data of the event a queue carries.
 pub(crate) fn written<M: Message>(message: &M) -> String {
     message.json(compact)
 }
@@ -106,8 +108,8 @@ impl fmt::Display for Unfit {
 
 impl std::error::Error for Unfit {}
 
-/// Why a delivery could not be read: its body is no envelope, its message
-/// no JSON, or its JSON no message of its queue's.
+/// Why a delivery could not be read: its body is no event, its data no
+/// JSON, or its JSON no message of its queue's.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct Unreadable(Quoted);
 
@@ -137,34 +139,28 @@ impl fmt::Display for Unreadable {
 
 impl std::error::Error for Unreadable {}
 
-/// The id and the message in one body, as `{"id":…,"message":…}`, for a
-/// host whose queue carries one body and nothing beside it.
-pub(crate) fn envelope(id: &MessageId, json: &str) -> String {
-    New::Object(vec![
-        ("id", New::String(id.as_str())),
-        ("message", New::Raw(json)),
-    ])
-    .compact()
-}
+/// The type of the event a dead letter is where the body that was set
+/// aside is no event: its data is that body as a JSON string, or `null`
+/// where it was no text. A queue of dead letters takes it through
+/// [`Envelope::also`](crate::Envelope::also).
+pub const UNREAD: &str = "io.nightworks.lunarlight.queue.unread";
 
-/// The id and the message's JSON that `text` holds as [`envelope`] writes
-/// them. A member it does not name is passed over, so a later version may
-/// add one; a member written twice is refused, as which one is meant
-/// cannot be told.
-pub(crate) fn opened(text: &str) -> Result<(MessageId, String), Unreadable> {
-    let document = parse_unique(text, &Options::new()).map_err(Unreadable::new)?;
-    let root = document.root();
-    let member = |name| root.get(Step::Key(name));
-    let id = member("id").and_then(|id| id.as_str());
-    let id = id.ok_or_else(|| Unreadable::new("the envelope has no id"))?;
-    let id = MessageId::new(id).map_err(Unreadable::new)?;
-    let message =
-        member("message").ok_or_else(|| Unreadable::new("the envelope has no message"))?;
-    Ok((id, message.raw().to_owned()))
-}
+/// The extension of a dead letter that names the queue it was set aside
+/// from.
+pub const DEAD_QUEUE: &str = "deadqueue";
 
-/// A message set aside: its queue, its id, its message as JSON, how many
-/// times it was tried, and why it was set aside.
+/// The extension of a dead letter that says how many times it was tried.
+pub const DEAD_ATTEMPTS: &str = "deadattempts";
+
+/// The extension of a dead letter that names the
+/// [`AsideKind`](crate::AsideKind) it was set aside for.
+pub const DEAD_ASIDE: &str = "deadaside";
+
+/// The extension of a dead letter that says why it was set aside.
+pub const DEAD_REASON: &str = "deadreason";
+
+/// A message set aside: its queue, its id, the body its queue carried, how
+/// many times it was tried, and why it was set aside.
 ///
 /// A host whose dead letters are a queue of their own sends each as
 /// [`envelope`](Self::envelope) writes it; a queue kept in a table keeps
@@ -173,19 +169,20 @@ pub(crate) fn opened(text: &str) -> Result<(MessageId, String), Unreadable> {
 pub struct DeadLetter {
     queue: QueueName,
     id: MessageId,
-    json: String,
+    body: Option<String>,
     attempts: u32,
     aside: Aside,
 }
 
-/// The message is shown by its length alone: it is the application's, and
-/// may hold a person's address or a credential.
+/// The body is shown by its length alone: it is the application's, and may
+/// hold a person's address or a credential.
 impl fmt::Debug for DeadLetter {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        let bytes = self.body.as_deref().map_or(0, str::len);
         f.debug_struct("DeadLetter")
             .field("queue", &self.queue)
             .field("id", &self.id)
-            .field("json", &format_args!("{} bytes", self.json.len()))
+            .field("body", &format_args!("{bytes} bytes"))
             .field("attempts", &self.attempts)
             .field("aside", &self.aside)
             .finish()
@@ -193,44 +190,24 @@ impl fmt::Debug for DeadLetter {
 }
 
 impl DeadLetter {
-    /// The message `id` of `queue`, whose JSON is `json`, set aside after
-    /// `attempts` tries as `aside` says.
-    ///
-    /// `json` is one JSON value, the message as it was read, which
-    /// [`envelope`](Self::envelope) writes into the letter as it is; a body
-    /// that could not be read as one is set aside by
-    /// [`unread`](Self::unread).
+    /// The message `id` of `queue`, which carried it as `body`, set aside
+    /// after `attempts` tries as `aside` says. `body` is what the queue
+    /// carried, an event or not, and none where it was no text.
     #[must_use]
     pub const fn new(
         queue: QueueName,
         id: MessageId,
-        json: String,
+        body: Option<String>,
         attempts: u32,
         aside: Aside,
     ) -> Self {
         Self {
             queue,
             id,
-            json,
+            body,
             attempts,
             aside,
         }
-    }
-
-    /// The message `id` of `queue`, whose `body` could not be read as a
-    /// message, set aside after `attempts` tries as `aside` says. Its
-    /// letter keeps the body as a JSON string, or `null` where it is no
-    /// text, so that the letter is JSON whatever the body was.
-    #[must_use]
-    pub fn unread(
-        queue: QueueName,
-        id: MessageId,
-        body: Option<&str>,
-        attempts: u32,
-        aside: Aside,
-    ) -> Self {
-        let json = body.map_or_else(|| "null".to_owned(), quoted);
-        Self::new(queue, id, json, attempts, aside)
     }
 
     /// The queue it was sent to.
@@ -245,10 +222,11 @@ impl DeadLetter {
         &self.id
     }
 
-    /// The message, as JSON.
+    /// What its queue carried, where it was a text: the event it is, or
+    /// whatever else was sent.
     #[must_use]
-    pub fn json(&self) -> &str {
-        &self.json
+    pub fn body(&self) -> Option<&str> {
+        self.body.as_deref()
     }
 
     /// How many times it was tried.
@@ -264,22 +242,55 @@ impl DeadLetter {
     }
 
     /// The letter as one body, for a host whose dead letters are a queue of
-    /// their own:
-    /// `{"queue":…,"id":…,"message":…,"attempts":…,"aside":…,"reason":…}`,
-    /// `aside` the name of its [`AsideKind`](crate::AsideKind).
+    /// their own: the event that was set aside, with [`DEAD_QUEUE`],
+    /// [`DEAD_ATTEMPTS`], [`DEAD_ASIDE`] and [`DEAD_REASON`] among its
+    /// extensions. So whoever reads events reads it, and moved back to its
+    /// queue as it is, it is the message it was.
+    ///
+    /// A body that is no event is the data of one of the type [`UNREAD`],
+    /// whose source is the queue's name, under the letter's id.
     #[must_use]
     pub fn envelope(&self) -> String {
-        let attempts = self.attempts.to_string();
+        let attempts = i32::try_from(self.attempts).unwrap_or(i32::MAX);
+        let reason = attributable(self.aside.reason());
+        let told: [(&str, Value); 4] = [
+            (DEAD_QUEUE, self.queue.as_str().into()),
+            (DEAD_ATTEMPTS, attempts.into()),
+            (DEAD_ASIDE, self.aside.kind().name().into()),
+            (DEAD_REASON, reason.as_str().into()),
+        ];
+        if let Some(Ok(event)) = self.body().map(opened) {
+            // Each is an extension an event may have, so none is refused.
+            let letter = told.into_iter().fold(event, |event, (name, value)| {
+                event.clone().with_extension(name, value).unwrap_or(event)
+            });
+            return letter.to_json();
+        }
+        let attempts = attempts.to_string();
         New::Object(vec![
-            ("queue", New::String(self.queue.as_str())),
+            ("specversion", New::String(SPEC_VERSION)),
             ("id", New::String(self.id.as_str())),
-            ("message", New::Raw(&self.json)),
-            ("attempts", New::Number(&attempts)),
-            ("aside", New::String(self.aside.kind().name())),
-            ("reason", New::String(self.aside.reason())),
+            ("source", New::String(self.queue.as_str())),
+            ("type", New::String(UNREAD)),
+            (DEAD_ASIDE, New::String(self.aside.kind().name())),
+            (DEAD_ATTEMPTS, New::Number(&attempts)),
+            (DEAD_QUEUE, New::String(self.queue.as_str())),
+            (DEAD_REASON, New::String(&reason)),
+            ("data", self.body().map_or(New::Null, New::String)),
         ])
         .compact()
     }
+}
+
+/// `reason` as an attribute of an event holds a text: a line's end, any
+/// other control character and a code point that is no character each a
+/// space.
+fn attributable(reason: &str) -> String {
+    let refused = |character: char| {
+        let last = u32::from(character) & 0xFFFF;
+        character.is_control() || last >= 0xFFFE || ('\u{FDD0}'..='\u{FDEF}').contains(&character)
+    };
+    reason.replace(refused, " ")
 }
 
 #[cfg(test)]

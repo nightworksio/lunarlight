@@ -1,18 +1,20 @@
 use std::sync::Arc;
 
 use lunarlight_http::{Headers, Method, UnansweredKind};
-use lunarlight_queue::{Aside, AsideKind, MessageId, Queue, SenderErrorKind};
+use lunarlight_queue::{Aside, AsideKind, MessageId, SenderErrorKind};
 use lunarlight_testkit::{ScriptedHttp, answered};
 
 use super::*;
-use crate::testing::{Chore, REGION, SQS, answer, asked, clock, credentials, mail, sqs};
+use crate::testing::{
+    Chore, REGION, SQS, answer, asked, chores, clock, credentials, event, mail, quoted_event, sqs,
+};
 
 const URL: &str = "https://sqs.eu-west-1.amazonaws.com/123456789012/app-mail";
 
 /// The message `id`, the chore `chore`, as it is sent to the queue `mail`.
 fn outgoing(id: &str, chore: &str) -> Outgoing {
-    let queue = Queue::<Chore>::new(mail());
-    queue.outgoing(MessageId::new(id).unwrap(), &Chore(chore.to_owned()))
+    let id = MessageId::new(id).unwrap();
+    chores().outgoing(id, &Chore(chore.to_owned())).unwrap()
 }
 
 fn sent_all() -> Response {
@@ -34,6 +36,7 @@ fn a_message_is_sent_to_the_queue_whose_url_sqs_names_once() {
     assert_eq!(answered(sqs.send(&mail(), first)).unwrap(), Ok(()));
     let later = vec![outgoing("m-2", "dust").after(Duration::from_millis(1500))];
     assert_eq!(answered(sqs.send(&mail(), later)).unwrap(), Ok(()));
+    let (sweep, dust) = (quoted_event("m-1", "sweep"), quoted_event("m-2", "dust"));
     assert_eq!(
         asked(&http),
         [
@@ -44,13 +47,13 @@ fn a_message_is_sent_to_the_queue_whose_url_sqs_names_once() {
             (
                 "AmazonSQS.SendMessageBatch".to_owned(),
                 format!(
-                    r#"{{"QueueUrl":"{URL}","Entries":[{{"Id":"0","MessageBody":"{{\"id\":\"m-1\",\"message\":{{\"chore\":\"sweep\"}}}}","DelaySeconds":0}}]}}"#
+                    r#"{{"QueueUrl":"{URL}","Entries":[{{"Id":"0","MessageBody":"{sweep}","DelaySeconds":0}}]}}"#
                 )
             ),
             (
                 "AmazonSQS.SendMessageBatch".to_owned(),
                 format!(
-                    r#"{{"QueueUrl":"{URL}","Entries":[{{"Id":"0","MessageBody":"{{\"id\":\"m-2\",\"message\":{{\"chore\":\"dust\"}}}}","DelaySeconds":2}}]}}"#
+                    r#"{{"QueueUrl":"{URL}","Entries":[{{"Id":"0","MessageBody":"{dust}","DelaySeconds":2}}]}}"#
                 )
             ),
         ]
@@ -86,7 +89,7 @@ fn messages_go_in_batches_of_ten() {
             .get(2)
             .unwrap()
             .1
-            .contains(r#""Id":"0","MessageBody":"{\"id\":\"m-10\""#)
+            .contains(r#""Id":"0","MessageBody":"{\"specversion\":\"1.0\",\"id\":\"m-10\""#)
     );
     http.finish().unwrap();
 }
@@ -115,10 +118,11 @@ fn a_fifo_queue_takes_each_message_under_its_id_and_holds_none_back() {
     assert_eq!(http.sent(), Vec::<lunarlight_http::Request>::new());
     let now = vec![outgoing("m-1", "sweep")];
     assert_eq!(answered(sqs.send(&mail(), now)).unwrap(), Ok(()));
+    let sweep = quoted_event("m-1", "sweep");
     assert_eq!(
         asked(&http).get(1).map(|(_, body)| body.clone()),
         Some(format!(
-            r#"{{"QueueUrl":"{fifo}","Entries":[{{"Id":"0","MessageBody":"{{\"id\":\"m-1\",\"message\":{{\"chore\":\"sweep\"}}}}","MessageDeduplicationId":"m-1","MessageGroupId":"m-1"}}]}}"#
+            r#"{{"QueueUrl":"{fifo}","Entries":[{{"Id":"0","MessageBody":"{sweep}","MessageDeduplicationId":"m-1","MessageGroupId":"m-1"}}]}}"#
         ))
     );
     http.finish().unwrap();
@@ -484,7 +488,7 @@ fn a_dead_letter_goes_to_its_queues_dead_letter_queue_under_its_id() {
     let letter = DeadLetter::new(
         mail(),
         MessageId::new("m-1").unwrap(),
-        r#"{"chore":"sweep"}"#.to_owned(),
+        Some(event("m-1", "sweep")),
         5,
         aside,
     );
@@ -495,7 +499,12 @@ fn a_dead_letter_goes_to_its_queues_dead_letter_queue_under_its_id() {
         let source = Source::read(arn).unwrap();
         assert_eq!(answered(sqs.set_aside(&source, &letter)).unwrap(), Ok(()));
     }
-    let envelope = r#"{\"queue\":\"mail\",\"id\":\"m-1\",\"message\":{\"chore\":\"sweep\"},\"attempts\":5,\"aside\":\"spent\",\"reason\":\"its last try failed\"}"#;
+    let why = [
+        r#"\"deadaside\":\"spent\",\"deadattempts\":5,\"deadqueue\":\"mail\","#,
+        r#"\"deadreason\":\"its last try failed\",\"data\""#,
+    ]
+    .concat();
+    let envelope = quoted_event("m-1", "sweep").replace(r#"\"data\""#, &why);
     let bodies: Vec<String> = asked(&http).into_iter().map(|(_, body)| body).collect();
     assert_eq!(
         bodies,

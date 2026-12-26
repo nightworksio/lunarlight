@@ -6,6 +6,12 @@ fn id(text: &str) -> MessageId {
     MessageId::new(text).unwrap()
 }
 
+/// The queue of notes the tests send to.
+fn mail() -> lunarlight_queue::Queue<Note> {
+    let envelope = lunarlight_queue::Envelope::new("/notes", "example.note.sent").unwrap();
+    lunarlight_queue::Queue::new(QueueName::new("mail").unwrap(), envelope)
+}
+
 fn planned(name: &str, bytes: usize) -> Planned {
     Planned {
         id: id(name),
@@ -42,13 +48,15 @@ fn a_wait_is_its_whole_seconds_rounded_up_and_none_past_twelve_hours() {
 
 #[test]
 fn a_message_is_sent_in_its_envelope_held_back_its_whole_seconds() {
-    let queue = lunarlight_queue::Queue::<Note>::new(QueueName::new("mail").unwrap());
+    let queue = mail();
     let outgoing = queue
         .outgoing(id("n-1"), &Note)
+        .unwrap()
         .after(Duration::from_millis(2_500));
     let planned = Planned::sent(&outgoing).unwrap();
     assert_eq!(planned.id, id("n-1"));
-    assert_eq!(planned.body, r#"{"id":"n-1","message":{}}"#);
+    assert_eq!(planned.body, outgoing.envelope());
+    assert!(planned.body.ends_with(r#""data":{}}"#), "{}", planned.body);
     assert_eq!(planned.delay, 3);
 }
 
@@ -70,9 +78,10 @@ fn a_delay_is_written_where_the_message_asks_for_one() {
 
 #[test]
 fn a_message_held_back_past_twelve_hours_is_refused_by_its_id() {
-    let queue = lunarlight_queue::Queue::<Note>::new(QueueName::new("mail").unwrap());
+    let queue = mail();
     let outgoing = queue
         .outgoing(id("n-1"), &Note)
+        .unwrap()
         .after(Duration::from_secs(43_201));
     let refused = Planned::sent(&outgoing).unwrap_err();
     assert_eq!(refused.reason(), SenderErrorKind::Refused);
@@ -87,7 +96,7 @@ fn a_dead_letter_is_sent_at_once_in_its_own_envelope() {
     let letter = DeadLetter::new(
         QueueName::new("mail").unwrap(),
         id("n-1"),
-        "{}".to_owned(),
+        Some("{}".to_owned()),
         5,
         Aside::new(AsideKind::Spent, "down"),
     );

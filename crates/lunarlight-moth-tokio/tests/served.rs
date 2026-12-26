@@ -31,7 +31,8 @@ mod served {
     use lunarlight_moth_queue::AppQueues as _;
     use lunarlight_moth_tokio::{Backend, Config, DATABASE_URL, Host, HostError, Protocols};
     use lunarlight_queue::{
-        Consumer, Failure, Message, MessageId, Queue, QueueName, Received, Sender as _, Unfit,
+        Consumer, Envelope, Failure, Message, MessageId, Queue, QueueName, Received, Sender as _,
+        Unfit,
     };
     use lunarlight_rand::{SystemRandom, Undrawn};
     use lunarlight_redact::Redactor;
@@ -419,6 +420,12 @@ mod served {
         QueueName::new("errands").unwrap()
     }
 
+    /// The queue of errands.
+    fn errand_queue() -> Queue<Errand> {
+        let envelope = Envelope::new("/errands", "example.errand.sent").unwrap();
+        Queue::new(errands(), envelope)
+    }
+
     /// An application that greets, and consumes the errands, its handler
     /// handing each to `done`.
     fn consuming(done: mpsc::UnboundedSender<u64>) -> App<()> {
@@ -426,7 +433,7 @@ mod served {
             done.send(received.message().0).ok();
             async { Ok::<(), Failure>(()) }
         };
-        let consumer = Consumer::new(Queue::new(errands()), handler, Undrawn);
+        let consumer = Consumer::new(errand_queue(), handler, Undrawn);
         hello().queue(consumer).unwrap()
     }
 
@@ -435,10 +442,13 @@ mod served {
     async fn polled(host: Host, sent: &[(&str, u64)]) -> Vec<u64> {
         let queue = host.queue();
         queue.lay_out().await.unwrap();
-        let errand = Queue::new(errands());
+        let errand = errand_queue();
         let outgoing = sent
             .iter()
-            .map(|(id, n)| errand.outgoing(MessageId::new(id).unwrap(), &Errand(*n)))
+            .map(|(id, n)| {
+                let id = MessageId::new(id).unwrap();
+                errand.outgoing(id, &Errand(*n)).unwrap()
+            })
             .collect();
         queue.send(errand.name(), outgoing).await.unwrap();
         let (done, mut handled) = mpsc::unbounded_channel();

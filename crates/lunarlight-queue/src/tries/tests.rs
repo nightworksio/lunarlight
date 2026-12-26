@@ -149,7 +149,14 @@ fn each_verdict_and_kind_has_its_name() {
     let names: Vec<_> = AsideKind::ALL.iter().map(|kind| kind.name()).collect();
     assert_eq!(
         names,
-        ["lapsed", "refused", "spent", "too_long", "unreadable"]
+        [
+            "lapsed",
+            "refused",
+            "spent",
+            "too_long",
+            "unknown",
+            "unreadable"
+        ]
     );
     for kind in AsideKind::ALL {
         assert_eq!(AsideKind::named(kind.name()), Some(kind));

@@ -1,5 +1,7 @@
 use lunarlight_json::{New, Node};
-use lunarlight_queue::{Delivery, Failure, MessageId, Queue, QueueName, Received, Unfit, Verdict};
+use lunarlight_queue::{
+    Delivery, Envelope, Failure, MessageId, Queue, QueueName, Received, Unfit, Verdict,
+};
 use lunarlight_rand::Undrawn;
 use lunarlight_testkit::answered;
 
@@ -23,10 +25,16 @@ fn mail() -> QueueName {
     QueueName::new("mail").unwrap()
 }
 
+/// The queue `name` of nudges.
+fn queue(name: &str) -> Queue<Nudge> {
+    let envelope = Envelope::new("/nudges", "example.nudge.sent").unwrap();
+    Queue::new(QueueName::new(name).unwrap(), envelope)
+}
+
 /// A consumer of the queue `name` that does every message.
 fn consumer(name: &str) -> Consumer<Nudge, impl Handler<Nudge> + Send + 'static, Undrawn> {
     let done = |_: Received<Nudge>| async { Ok::<(), Failure>(()) };
-    Consumer::new(Queue::new(QueueName::new(name).unwrap()), done, Undrawn)
+    Consumer::new(queue(name), done, Undrawn)
 }
 
 #[test]
@@ -46,7 +54,9 @@ fn each_queue_added_is_consumed_and_a_host_delivers_to_it() {
     let queues = app.queues().unwrap();
     let names: Vec<&str> = queues.names().map(QueueName::as_str).collect();
     assert_eq!(names, ["mail", "pages"]);
-    let delivery = Delivery::new(MessageId::new("n-1").unwrap(), "null", 1);
+    let id = MessageId::new("n-1").unwrap();
+    let sent = queue("mail").outgoing(id.clone(), &Nudge).unwrap();
+    let delivery = Delivery::new(id, sent.envelope(), 1);
     assert_eq!(
         answered(queues.deliver(&mail(), delivery)).unwrap(),
         Ok(Verdict::Done)

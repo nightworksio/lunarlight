@@ -25,17 +25,19 @@ queue:
 <!-- from: crates/lunarlight-queue/src/lib.rs -->
 
 ```rust
-let pages = QueueName::new("pages")?;
+let refetch = Envelope::new("https://notes.example/pages", "example.notes.page.refetch")?;
+let pages = Queue::new(QueueName::new("pages")?, refetch);
 let fetch = |received: Received<Refetch>| async move {
     match received.into_message().url.as_str() {
         "" => Err(Failure::never("it names no page")),
         _ => Ok(()),
     }
 };
-let queues = Queues::new().with(Consumer::new(Queue::new(pages.clone()), fetch, Undrawn))?;
-let delivery = Delivery::new(MessageId::new("p-1")?, r#"{"url":"/notes"}"#, 1);
-assert_eq!(answered(queues.deliver(&pages, delivery))?, Ok(Verdict::Done));
+let queues = Queues::new().with(Consumer::new(pages.clone(), fetch, Undrawn))?;
 ```
+
+A queue carries each message as an event of CloudEvents 1.0, whose source
+and type its `Envelope` names, so another system reads it or writes one.
 
 A handler answers a `Failure` where its work was not done: `again`,
 `after` a wait it names, or `never`. `Tries` says how many tries a message

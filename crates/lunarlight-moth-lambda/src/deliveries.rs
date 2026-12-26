@@ -8,7 +8,7 @@ use lunarlight_http::Http;
 use lunarlight_json::New;
 use lunarlight_port::Boxed;
 use lunarlight_queue::{
-    Aside, AsideKind, DeadLetter, Delivery, MessageId, Once, QueueName, Queues, Unconsumed, Verdict,
+    DeadLetter, Delivery, MessageId, Once, QueueName, Queues, Unconsumed, Verdict,
 };
 use lunarlight_store::Kv;
 
@@ -45,8 +45,8 @@ where
 /// Each consumer of an application by its queue's name, and the SQS its
 /// messages come from: what a batch of SQS's messages is handed to.
 ///
-/// Each message is read as the envelope a Moth queue writes and handed to
-/// the consumer of its queue, and SQS is told what came of it:
+/// Each message is read as the event a Moth queue writes and handed to the
+/// consumer of its queue, and SQS is told what came of it:
 ///
 /// - **Done.** Nothing: Lambda deletes a message its function did not name
 ///   as failed.
@@ -64,9 +64,9 @@ where
 ///
 /// A message from a queue with no consumer here, or from an SQS queue that
 /// is no Moth queue's, is named as failed and left as it is, for the
-/// version of the application that reads that queue. Its body that is no
-/// envelope is set aside at once, under SQS's id of it, its body kept as
-/// a JSON string.
+/// version of the application that reads that queue. One whose body is no
+/// event is set aside at once, under SQS's id of it, its body kept as the
+/// letter's data.
 ///
 /// A FIFO queue keeps its order only where a batch is handled in it: once
 /// a message of one is named as failed, every message after it in the
@@ -142,30 +142,30 @@ impl<H: Http + Send + 'static, K: Clock + Send + 'static> Deliveries<H, K> {
     /// Hands `record` to its queue's consumer, and settles it in SQS as
     /// the verdict says; answers whether Lambda may delete it.
     async fn settled(&self, record: &Record) -> bool {
+        self.tried(record).await.unwrap_or(false)
+    }
+
+    /// As [`settled`](Self::settled) says, and nothing where `record` is
+    /// left in its queue untried.
+    async fn tried(&self, record: &Record) -> Option<bool> {
         // A message of a queue with no consumer here is left in it, for
         // the version of the application that reads the queue: delivered,
         // it is answered as unconsumed, and it is not set aside unread.
-        let Some(queue) = self.sqs.queue_of(&record.source) else {
-            return false;
-        };
-        let delivery = match Delivery::from_envelope(&record.body, record.attempt) {
+        let queue = self.sqs.queue_of(&record.source)?;
+        let opened = self.queues.open(&queue, &record.body, record.attempt);
+        let opened = opened.ok()?;
+        let body = Some(record.body.clone());
+        let delivery = match opened {
             Ok(delivery) => delivery,
-            Err(unreadable) => {
-                let consumed = self.queues.tries(&queue).is_some();
-                let Some(id) = MessageId::new(&record.message_id).ok().filter(|_| consumed) else {
-                    return false;
-                };
-                let aside = Aside::new(AsideKind::Unreadable, unreadable);
-                let body = Some(record.body.as_str());
-                let letter = DeadLetter::unread(queue, id, body, record.attempt, aside);
-                return self.set_aside(record, &letter).await;
+            Err(aside) => {
+                let id = MessageId::new(&record.message_id).ok()?;
+                let letter = DeadLetter::new(queue, id, body, record.attempt, aside);
+                return Some(self.set_aside(record, &letter).await);
             }
         };
-        let (id, json) = (delivery.id().clone(), delivery.json().to_owned());
-        let Ok(verdict) = self.deliver(&queue, delivery).await else {
-            return false;
-        };
-        match verdict {
+        let id = delivery.id().clone();
+        let verdict = self.deliver(&queue, delivery).await.ok()?;
+        let deleted = match verdict {
             Verdict::Done => true,
             Verdict::Again { after } => {
                 // It is named as failed whether or not its wait was kept:
@@ -176,10 +176,11 @@ impl<H: Http + Send + 'static, K: Clock + Send + 'static> Deliveries<H, K> {
                 false
             }
             Verdict::Aside(aside) => {
-                let letter = DeadLetter::new(queue, id, json, record.attempt, aside);
+                let letter = DeadLetter::new(queue, id, body, record.attempt, aside);
                 self.set_aside(record, &letter).await
             }
-        }
+        };
+        Some(deleted)
     }
 
     /// Sends `letter`, the letter of `record`, to its queue's dead-letter

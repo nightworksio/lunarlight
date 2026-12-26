@@ -53,7 +53,7 @@ impl Sender for FakeSender {
 #[cfg(test)]
 mod tests {
     use lunarlight_json::{New, Node, Options};
-    use lunarlight_queue::{Message, MessageId, Queue, Unfit};
+    use lunarlight_queue::{Envelope, Message, MessageId, Queue, Unfit};
 
     use super::*;
     use crate::testing::finished;
@@ -72,7 +72,8 @@ mod tests {
     }
 
     fn queue(name: &str) -> Queue<Reset> {
-        Queue::new(QueueName::new(name).unwrap())
+        let envelope = Envelope::new("/resets", "example.reset.asked").unwrap();
+        Queue::new(QueueName::new(name).unwrap(), envelope)
     }
 
     fn id(text: &str) -> MessageId {

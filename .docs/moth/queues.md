@@ -45,6 +45,29 @@ impl Message for Refetch {
 }
 ```
 
+## What it says of itself
+
+A queue carries each message as an event of
+[CloudEvents 1.0](https://github.com/cloudevents/spec/tree/v1.0.2), on every
+host, so that a consumer in any language reads it. You name where its
+messages are from and what they are, once for each queue:
+
+<!-- from: crates/lunarlight-queue/src/event.rs -->
+
+```rust
+let placed = Envelope::new("https://shop.example/orders", "example.shop.order.placed")?;
+assert_eq!(placed.source(), "https://shop.example/orders");
+assert!(placed.takes("example.shop.order.placed"));
+assert!(!placed.takes("example.shop.order.sent"));
+```
+
+A consumer takes events of that type from any system that writes to its
+queue, and sets one of another type aside as `unknown`. `Envelope::also`
+adds a type it takes.
+
+The event costs 59 bytes beside its id, source and type, and 72 more with a
+trace, out of the 128 kB Workers Queues carry or SQS's mebibyte.
+
 ## A consumer
 
 A `Consumer` is a queue and its handler, an async closure over a
@@ -56,7 +79,9 @@ to it:
 ```rust
 let mail = QueueName::new("mail")?;
 let send = |_: Received<Refetch>| async { Ok::<(), Failure>(()) };
-let app = App::new(()).queue(Consumer::new(Queue::new(mail.clone()), send, Undrawn))?;
+let refetch = Envelope::new("https://notes.example/pages", "example.notes.page.refetch")?;
+let queue = Queue::new(mail.clone(), refetch);
+let app = App::new(()).queue(Consumer::new(queue, send, Undrawn))?;
 let queues = app.queues().ok_or("the application consumes its queue")?;
 assert_eq!(queues.names().collect::<Vec<_>>(), [&mail]);
 ```
@@ -105,7 +130,8 @@ makes a message with an id, and `after` holds it back:
 ```rust
 let id = MessageId::new(&word).map_err(|_| StatusCode::BAD_REQUEST)?;
 let queue = QueueName::new("work").map_err(|_| StatusCode::INTERNAL_SERVER_ERROR)?;
-let queue = Queue::new(queue);
+let words = words().map_err(|_| StatusCode::INTERNAL_SERVER_ERROR)?;
+let queue = Queue::new(queue, words);
 let outgoing = queue.outgoing(id, &Word(word.clone()));
 ```
 
@@ -120,11 +146,17 @@ notes
 Ok(StatusCode::ACCEPTED)
 ```
 
+`outgoing.traced(trace.context())` has the message carry the trace of the
+request that sent it, `trace` being the
+[`Trace`](../../crates/lunarlight-moth-otel/README.md) a handler takes. Its
+consumer reads it with `received.trace()`, and begins its span with that as
+the parent.
+
 ## At least once
 
 A message may arrive twice: a host whose consumer stopped half way
 delivers it again. `Once` keeps a mark in the store for each message that
-was done, so its work is done once.
+was done, so its work is done once. Its id is the same on every try.
 
 Nothing prints a message: a delivery's `Debug` shows its length, and a
 reason a handler gives has every credential withheld before it is kept.

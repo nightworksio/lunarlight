@@ -34,7 +34,7 @@ pub(crate) struct Record {
     pub(crate) message_id: String,
     /// What the message is changed and deleted through, for this receipt.
     pub(crate) receipt: String,
-    /// The message's body: the envelope a Moth queue writes.
+    /// The message's body: the event a Moth queue writes.
     pub(crate) body: String,
     /// The number of this try, the first being 1: SQS's
     /// `ApproximateReceiveCount`.

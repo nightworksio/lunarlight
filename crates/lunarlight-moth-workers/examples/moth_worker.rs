@@ -41,8 +41,8 @@ mod worker {
     };
     use lunarlight_moth_workflow::AppWorkflows;
     use lunarlight_queue::{
-        Consumer, Failure, Message, MessageId, Queue, QueueName, Received, Sender as _, Tries,
-        Unfit,
+        Consumer, Envelope, EventError, Failure, Message, MessageId, Queue, QueueName, Received,
+        Sender as _, Tries, UNREAD, Unfit,
     };
     use lunarlight_rand::{SystemRandom, Undrawn};
     use lunarlight_redact::Redactor;
@@ -117,6 +117,11 @@ mod worker {
             };
             Ok(Self(said))
         }
+    }
+
+    /// What each word says of itself as an event.
+    fn words() -> Result<Envelope, EventError> {
+        Envelope::new("https://words.example", "example.word.said")
     }
 
     /// The texts of the first column of `answer`'s rows, joined by commas.
@@ -405,8 +410,10 @@ mod worker {
     ) -> Result<StatusCode, StatusCode> {
         let id = MessageId::new(&word).map_err(|_| StatusCode::BAD_REQUEST)?;
         let queue = QueueName::new("work").map_err(|_| StatusCode::INTERNAL_SERVER_ERROR)?;
-        let queue = Queue::new(queue);
+        let words = words().map_err(|_| StatusCode::INTERNAL_SERVER_ERROR)?;
+        let queue = Queue::new(queue, words);
         let outgoing = queue.outgoing(id, &Word(word.clone()));
+        let outgoing = outgoing.map_err(|_| StatusCode::INTERNAL_SERVER_ERROR)?;
         // `later` is held back two seconds before it is first delivered.
         let outgoing = if word == "later" {
             outgoing.after(Duration::from_secs(2))
@@ -768,11 +775,15 @@ mod worker {
             .keep_workflows(orders(orders_flow, Arc::clone(&db))?)
             .schedule("tick", every_five, tick)?
             .queue(Consumer::new(
-                Queue::new(queue).tries(tries),
+                Queue::new(queue, words()?).tries(tries),
                 worked,
                 Undrawn,
             ))?
-            .queue(Consumer::new(Queue::new(dead), buried, Undrawn))?;
+            .queue(Consumer::new(
+                Queue::new(dead, words()?.also(UNREAD)),
+                buried,
+                Undrawn,
+            ))?;
         let served = Worker::new(app)
             .dead_letters("DEAD")
             .forward("HELD", room_of)

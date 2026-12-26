@@ -205,9 +205,9 @@ let app = App::new(context).metered(&meter, SystemClock).after(analytics);
 
 A batch Workers Queues hand the Worker is consumed by the application's
 consumers, which it adds with `lunarlight-moth-queue`'s `AppQueues`,
-each message by the consumer of its queue. Each message's body is the
-envelope that `Outgoing::envelope` writes, and what its consumer said is
-done with it:
+each message by the consumer of its queue. Each message's body is an
+event of CloudEvents 1.0, as `Outgoing::envelope` writes it, and what
+its consumer said is done with it:
 
 - **Done**: the message is acknowledged.
 - **Tried again after a wait**: it is retried with that wait as its
@@ -216,7 +216,8 @@ done with it:
 - **Set aside**: its letter, as `DeadLetter::envelope` writes it, with
   the reason it was set aside, is sent to the dead-letter queue the
   Worker names with `Worker::dead_letters`, and the message is then
-  acknowledged. Where the Worker names none, each message set aside is
+  acknowledged. It is the message's own event, with why among its
+  extensions, so moved back to its queue it is tried again. Where the Worker names none, each message set aside is
   retried instead, so that it is not lost; where one letter cannot be
   sent, as one too large for a message, or a batch of letters is not,
   only those letters' messages are.
@@ -225,7 +226,7 @@ Each message is settled, and each letter sent, even where the runtime
 throws at one: what was decided of the others stands. The batch throws
 the first error once all are settled.
 
-A message whose body is no envelope is set aside at once, as no try
+A message whose body is no event is set aside at once, as no try
 would read it. A batch of a queue the application consumes none of is
 retried whole, until the version that consumes it takes it.
 

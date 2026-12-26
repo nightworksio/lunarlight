@@ -2,8 +2,9 @@
 //!
 //! A native process and a Spin component have a database and no queue of
 //! their own, so their queue is a table: `lunarlight_queue`, a row for each
-//! message of every queue, by the queue's name and the message's id. The
-//! names are values bound to each statement, never part of one.
+//! message of every queue, by the queue's name and the message's id, whose
+//! body is the event the message was sent as. The names are values bound to
+//! each statement, never part of one.
 //!
 //! A consumer claims a message for a while, the visibility: the claim
 //! counts a try and moves the time the message is due to the end of that
@@ -266,7 +267,7 @@ impl<S: Sql, C: Clock> SqlQueue<S, C> {
                     let delivery = Delivery::new(id(text)?, body.clone(), attempt(*attempts)?);
                     Ok((*sent_at, delivery))
                 }
-                _ => Err(unlike("an id, a message, a count of tries and an instant")),
+                _ => Err(unlike("an id, a body, a count of tries and an instant")),
             })
             .collect::<Result<Vec<_>, _>>()?;
         claimed.sort_by(|(one, first), (other, second)| {
@@ -415,13 +416,13 @@ impl<S: Sql, C: Clock> SqlQueue<S, C> {
                     Ok(DeadLetter::new(
                         queue.clone(),
                         id(text)?,
-                        body.clone(),
+                        Some(body.clone()),
                         attempt(*attempts)?,
                         Aside::new(kind, reason),
                     ))
                 }
                 _ => Err(unlike(
-                    "an id, a message, a count of tries, a kind of aside and a reason",
+                    "an id, a body, a count of tries, a kind of aside and a reason",
                 )),
             })
             .collect()
@@ -499,7 +500,7 @@ impl<S: Sql, C: Clock> Sender for SqlQueue<S, C> {
                 let params = vec![
                     queue.as_str().into(),
                     message.id().as_str().into(),
-                    message.json().into(),
+                    message.envelope().into(),
                     Value::Integer(now),
                     Value::Integer(Self::later(now, millis(message.delay()))),
                 ];

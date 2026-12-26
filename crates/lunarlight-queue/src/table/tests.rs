@@ -7,7 +7,7 @@ use lunarlight_store::Answer;
 use lunarlight_testkit::{FakeClock, ScriptedSql};
 
 use super::*;
-use crate::testing::{id, mail, now};
+use crate::testing::{id, mail, mail_queue, note, now};
 
 const CLAIM: &str = "UPDATE lunarlight_queue SET attempts = attempts + 1, visible_at = ?3 WHERE queue = ?1 AND state = 'waiting' AND visible_at <= ?2 AND id IN (SELECT id FROM lunarlight_queue WHERE queue = ?1 AND state = 'waiting' AND visible_at <= ?2 ORDER BY visible_at, sent_at, id LIMIT ?4) RETURNING id, body, attempts, sent_at";
 const CLAIM_POSTGRES: &str = "UPDATE lunarlight_queue SET attempts = attempts + 1, visible_at = $3 WHERE queue = $1 AND state = 'waiting' AND visible_at <= $2 AND id IN (SELECT id FROM lunarlight_queue WHERE queue = $1 AND state = 'waiting' AND visible_at <= $2 ORDER BY visible_at, sent_at, id LIMIT $4 FOR UPDATE SKIP LOCKED) RETURNING id, body, attempts, sent_at";
@@ -104,7 +104,7 @@ fn a_row_the_queue_did_not_write_is_refused() {
     };
     assert_eq!(
         claimed(vec![vec!["a".into(), "{}".into(), Value::Integer(1)]]),
-        "a row of lunarlight_queue is not an id, a message, a count of tries and an instant"
+        "a row of lunarlight_queue is not an id, a body, a count of tries and an instant"
     );
     assert_eq!(
         claimed(vec![row("a b", "{}", 1, 0)]),
@@ -180,9 +180,10 @@ fn a_wait_past_what_every_host_carries_is_held_to_it() {
 fn messages_are_sent_in_one_transaction_each_due_after_its_delay() {
     let sql = ScriptedSql::new(Dialect::Sqlite)
         .answering([(SENT, Answer::changed(1)), (SENT, Answer::changed(0))]);
-    let first = crate::Queue::new(mail()).outgoing(id("n-1"), &crate::testing::note("a"));
-    let second = crate::Queue::new(mail())
-        .outgoing(id("n-2"), &crate::testing::note("b"))
+    let first = mail_queue().outgoing(id("n-1"), &note("a")).unwrap();
+    let second = mail_queue()
+        .outgoing(id("n-2"), &note("b"))
+        .unwrap()
         .after(Duration::from_secs(5));
     let messages = vec![first.clone(), second.clone()];
     now(queue(&sql).send(&mail(), messages)).unwrap();
@@ -190,7 +191,7 @@ fn messages_are_sent_in_one_transaction_each_due_after_its_delay() {
         vec![
             "mail".into(),
             outgoing.id().as_str().into(),
-            outgoing.json().into(),
+            outgoing.envelope().into(),
             Value::Integer(1_000_000),
             Value::Integer(due),
         ]
@@ -217,7 +218,7 @@ fn nothing_to_send_asks_nothing() {
 fn a_database_that_failed_is_a_queue_that_failed() {
     let sql = ScriptedSql::new(Dialect::Sqlite)
         .failing([SENT], StoreError::unavailable("no answer in 5s"));
-    let outgoing = crate::Queue::new(mail()).outgoing(id("n-1"), &crate::testing::note("a"));
+    let outgoing = mail_queue().outgoing(id("n-1"), &note("a")).unwrap();
     let failed = now(queue(&sql).send(&mail(), vec![outgoing])).unwrap_err();
     assert_eq!(failed.kind(), "unavailable");
     sql.finish().unwrap();
@@ -240,7 +241,7 @@ fn the_messages_set_aside_are_listed_with_their_reasons() {
         [DeadLetter::new(
             mail(),
             id("n-1"),
-            "{}".to_owned(),
+            Some("{}".to_owned()),
             5,
             aside
         )]
@@ -286,7 +287,7 @@ fn a_row_set_aside_the_queue_did_not_write_is_refused() {
     );
     assert_eq!(
         listed(vec![vec!["a".into(), Value::Null]]),
-        "a row of lunarlight_queue is not an id, a message, a count of tries, a kind of aside and a reason"
+        "a row of lunarlight_queue is not an id, a body, a count of tries, a kind of aside and a reason"
     );
 }
 

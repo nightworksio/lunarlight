@@ -139,6 +139,9 @@ pub enum AsideKind {
     TooLong,
     /// It is not a message its queue takes.
     Unreadable,
+    /// It is an event of a type its queue does not take: another system's,
+    /// or one a later version of the application sends.
+    Unknown,
     /// Its last try stopped without an answer: whatever handled it
     /// stopped half way, and a try after the last is not made.
     Lapsed,
@@ -146,11 +149,12 @@ pub enum AsideKind {
 
 impl AsideKind {
     /// Every kind, in the order of their names.
-    pub const ALL: [Self; 5] = [
+    pub const ALL: [Self; 6] = [
         Self::Lapsed,
         Self::Refused,
         Self::Spent,
         Self::TooLong,
+        Self::Unknown,
         Self::Unreadable,
     ];
 
@@ -162,6 +166,7 @@ impl AsideKind {
             Self::Spent => "spent",
             Self::TooLong => "too_long",
             Self::Unreadable => "unreadable",
+            Self::Unknown => "unknown",
             Self::Lapsed => "lapsed",
         }
     }

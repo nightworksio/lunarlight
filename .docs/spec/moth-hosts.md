@@ -227,8 +227,8 @@ runtime and the kit's Workers adapters.
   a letter that cannot be sent, one too large for a message among them,
   retries its own message alone. Every message is settled, and every
   letter sent, even where the runtime throws at one; the batch throws
-  the first error after. A body that is no envelope is set aside at once,
-  kept as a JSON string, and a batch of a queue no consumer reads is
+  the first error after. A body that is no event is set aside at once,
+  kept as its letter's data, and a batch of a queue no consumer reads is
   retried whole.
 - **Workflows.** The application's workflows run on Cloudflare's
   Workflows, one Workflow of the class `Flow` for them all: each try of
@@ -428,7 +428,7 @@ Lambda's runtime API as values over any client.
   an invocation whole, so `Lambda::new` takes an `App<C>`, and no
   connection is held.
 - **Queues.** A Moth queue is the SQS queue of its name, after a prefix,
-  and a message is sent as `queue`'s envelope; on a FIFO queue its
+  and a message is sent as the event `queue` writes; on a FIFO queue its
   id is its deduplication id and its group. A batch's messages are handed
   to their queues' consumers, each try SQS's `ApproximateReceiveCount`,
   and settled as the verdict says: a message done is left for Lambda to

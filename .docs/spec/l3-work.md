@@ -16,6 +16,34 @@ an application, and a program takes each with no crate of Moth, as
   JSON through `json` and read back, sent under an id through the `Sender`
   port, and handed to its queue's handler with that id and the number of
   its try.
+- **An event.** Every queue, the table among them, carries a message as an
+  event of CloudEvents 1.0 in its JSON format, through `cloudevents`: the
+  message's id, the message as its data, and a `source` and a `type` the
+  application names once for each queue, in its `Envelope`. Nothing makes
+  one up from a type's name. No `time` is written, as a queue has no clock.
+- **What a consumer takes.** An event of its queue's type, or of one its
+  envelope takes as well, whoever wrote it. One of another type is set
+  aside `unknown`, and what is no event, or whose data is no such message,
+  `unreadable`. An event with no data is read as `null`, and data in base64
+  as the JSON its bytes are.
+- **Ids of two systems.** CloudEvents holds an id to one source. An event
+  of its queue's source is known by its own id, where a message may have
+  it, and any other by the SHA-256, in hexadecimal digits, of its source, a
+  line feed and its id, so one system's event is never taken for another's.
+- **A trace.** A message carries the W3C Trace Context of the span it is
+  sent from, as CloudEvents' distributed tracing extension, where its
+  sender gives one, and a handler is handed it. A `tracestate` past 512
+  bytes is left out whole.
+- **Its size.** A message is refused unsent past a mebibyte of JSON, or
+  nested past 128 deep. The event costs 59 bytes beside its id, its source
+  and its type, 72 for a trace, and at most 528 for a `tracestate`. That
+  counts to what a host's queue holds: 128 kB of Workers Queues, a mebibyte
+  of SQS.
+- **A dead letter.** Where dead letters are a queue of their own, a letter
+  is the event itself with `deadqueue`, `deadattempts`, `deadaside` and
+  `deadreason` among its extensions, so that moved back it is the message
+  it was. A body that is no event is the data of one of the type
+  `io.nightworks.lunarlight.queue.unread`, from its queue's name.
 - The handler answers that the work was done, or a `Failure` of `pace`'s:
   that it failed in a way that may pass, naming its wait or not, or that it
   never will. A handler whose work was a request answers as `pace` decides
@@ -50,6 +78,9 @@ an application, and a program takes each with no crate of Moth, as
   order they were sent, but two consumers handle their batches at once, so
   the table is not first in, first out.
 - Nothing prints a message. `testkit`'s `FakeSender` keeps what it is sent.
+- `vectors/queue/` holds the event a message is sent as, what is read of
+  another system's, and the letter one is set aside as, byte for byte: a
+  program of another language may stand at either end.
 
 ## L3 `lunarlight-sql` (Rust only)
 

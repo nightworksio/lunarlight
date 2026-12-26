@@ -21,8 +21,11 @@
 //! - [`Message`], a type of the application's that a queue carries,
 //!   written and read back as JSON through `lunarlight-json`, and
 //!   [`Unfit`], why a value read is no such message.
-//! - [`Queue`], a queue of one type of message and the [`Tries`] it is
-//!   held to, and [`Sender`], the port a host sends with, with
+//! - [`Envelope`], what a queue's messages say of themselves as events of
+//!   CloudEvents 1.0: their source and their type, which the application
+//!   names, and [`EventError`], why one was refused.
+//! - [`Queue`], a queue of one type of message, its envelope and the
+//!   [`Tries`] it is held to, and [`Sender`], the port a host sends with, with
 //!   [`DynSender`] and the [`Outgoing`] it is handed; [`SenderError`] is why
 //!   a sending failed.
 //! - [`Handler`], what does the work of a message, which any async
@@ -45,7 +48,7 @@
 //! ```
 //! use lunarlight_json::{New, Node, Step};
 //! use lunarlight_queue::{
-//!     Consumer, Delivery, Failure, Message, MessageId, Queue, QueueName, Queues, Received, Unfit,
+//!     Consumer, Envelope, Failure, Message, MessageId, Queue, QueueName, Queues, Received, Unfit,
 //!     Verdict,
 //! };
 //! use lunarlight_rand::Undrawn;
@@ -68,18 +71,57 @@
 //!     }
 //! }
 //!
-//! let pages = QueueName::new("pages")?;
+//! let refetch = Envelope::new("https://notes.example/pages", "example.notes.page.refetch")?;
+//! let pages = Queue::new(QueueName::new("pages")?, refetch);
 //! let fetch = |received: Received<Refetch>| async move {
 //!     match received.into_message().url.as_str() {
 //!         "" => Err(Failure::never("it names no page")),
 //!         _ => Ok(()),
 //!     }
 //! };
-//! let queues = Queues::new().with(Consumer::new(Queue::new(pages.clone()), fetch, Undrawn))?;
-//! let delivery = Delivery::new(MessageId::new("p-1")?, r#"{"url":"/notes"}"#, 1);
-//! assert_eq!(answered(queues.deliver(&pages, delivery))?, Ok(Verdict::Done));
+//! let queues = Queues::new().with(Consumer::new(pages.clone(), fetch, Undrawn))?;
+//!
+//! // What a host's queue carries, and what the host does as it hands it over.
+//! let page = Refetch { url: "/notes".to_owned() };
+//! let body = pages.outgoing(MessageId::new("p-1")?, &page)?.envelope();
+//! assert_eq!(
+//!     body,
+//!     concat!(
+//!         r#"{"specversion":"1.0","id":"p-1","source":"https://notes.example/pages","#,
+//!         r#""type":"example.notes.page.refetch","data":{"url":"/notes"}}"#,
+//!     )
+//! );
+//! let opened = queues.open(pages.name(), &body, 1)?;
+//! let delivery = opened.map_err(|aside| aside.to_string())?;
+//! assert_eq!(answered(queues.deliver(pages.name(), delivery))?, Ok(Verdict::Done));
 //! # Ok::<(), Box<dyn std::error::Error>>(())
 //! ```
+//!
+//! # An event another system reads
+//!
+//! A message is sent as an event of CloudEvents 1.0, in its JSON format,
+//! on every host and in the table: its id, the source and the type its
+//! [`Envelope`] names, and the message as its data. So a consumer in any
+//! language reads a queue, and another system may write to one.
+//!
+//! A consumer takes the type its queue sends and those
+//! [`Envelope::also`] names. An event of any other type is set aside as
+//! [`AsideKind::Unknown`], and what is no event, or holds no such message,
+//! as [`AsideKind::Unreadable`]. [`Received::event`] is the event, with
+//! every attribute its sender gave it.
+//!
+//! CloudEvents holds an id to one source, so an event of another source is
+//! known by a digest of its source and its id: a system that counts from 1
+//! never has its event taken for a message of the application's.
+//!
+//! [`Outgoing::traced`] has a message carry the W3C Trace Context of the
+//! span it is sent from, and [`Received::trace`] answers it, the parent of
+//! the span its work is done in.
+//!
+//! The event costs 59 bytes beside its id, its source and its type, 72 more
+//! with a trace, and up to 528 with a `tracestate`. It counts to what a
+//! host's queue holds: Workers Queues carry 128 kB in one message, SQS a
+//! mebibyte. A larger thing is kept in a store and named by its message.
 //!
 //! # A try, a failure and the last try
 //!
@@ -115,12 +157,15 @@
 //! A host gives the queue it has: Workers Queues on Cloudflare Workers, SQS
 //! on AWS Lambda, and a table in the SQL store natively and on Spin.
 //!
-//! A host whose queue carries one body sends the id and the message in it
-//! as [`Outgoing::envelope`] writes them, and reads them back with
-//! [`Delivery::from_envelope`]; it does with each delivery what its
-//! [`Verdict`] says, and keeps a message set aside as a [`DeadLetter`],
-//! written by [`DeadLetter::envelope`] where its dead letters are a queue
-//! of their own.
+//! A host whose queue carries one body sends the event
+//! [`Outgoing::envelope`] writes, and reads it back with [`Queues::open`];
+//! it does with each delivery what its [`Verdict`] says, and keeps a
+//! message set aside as a [`DeadLetter`].
+//!
+//! Where its dead letters are a queue of their own, [`DeadLetter::envelope`]
+//! writes each: the event itself, with why it was set aside among its
+//! extensions, so that moved back to its queue it is the message it was. A
+//! body that is no event is the data of one of the type [`UNREAD`].
 //!
 //! What polls a table, or is woken by a queue's delivery, is the program's
 //! own: nothing here starts a task or keeps a thread, so it runs wherever
@@ -142,6 +187,7 @@
 #![deny(clippy::arithmetic_side_effects)]
 
 mod consumer;
+mod event;
 mod message;
 mod name;
 mod once;
@@ -156,8 +202,13 @@ mod tries;
 mod testing;
 
 pub use consumer::{Consumer, Delivery, Handler, Handling, Received};
+pub use event::{Envelope, MOST_MESSAGE_BYTES};
+pub use lunarlight_cloudevents::{Error as EventError, Event};
 pub use lunarlight_pace::Failure;
-pub use message::{DeadLetter, Message, Unfit, Unreadable};
+pub use message::{
+    DEAD_ASIDE, DEAD_ATTEMPTS, DEAD_QUEUE, DEAD_REASON, DeadLetter, Message, UNREAD, Unfit,
+    Unreadable,
+};
 pub use name::{MOST_ID_BYTES, MOST_NAME_BYTES, MessageId, Misnamed, MisnamedKind, QueueName};
 pub use once::Once;
 pub use queues::{Doubled, Queues, Unconsumed};

@@ -6,17 +6,25 @@ use std::future::Future;
 use std::pin::Pin;
 use std::task::{Context, Poll};
 
+use lunarlight_cloudevents::Event;
 use lunarlight_port::Boxed;
 use lunarlight_rand::{Random, draw};
+use lunarlight_secret::withheld::Quoted;
+use lunarlight_trace::SpanContext;
 
 use crate::Failure;
-use crate::message::{Message, Unreadable, opened, read};
+use crate::event::{held, opened};
+use crate::message::{Message, Unreadable};
 use crate::name::MessageId;
 use crate::sender::Queue;
 use crate::tries::{Aside, AsideKind, Tries, Verdict};
 
-/// A message as a host delivers it: its id, its message as JSON, and the
-/// number of this try, the first being 1.
+/// A message as a host delivers it: its id, the body its queue carried,
+/// and the number of this try, the first being 1.
+///
+/// The body is the event the message was sent as, which its consumer
+/// reads. A host whose queue carries one body and nothing beside it is
+/// told the id by [`Queues::open`](crate::Queues::open).
 ///
 /// The host counts the tries: Workers Queues' `attempts`, SQS's
 /// `ApproximateReceiveCount`, a table's own count. A try that stopped
@@ -25,47 +33,33 @@ use crate::tries::{Aside, AsideKind, Tries, Verdict};
 #[derive(Clone, PartialEq, Eq)]
 pub struct Delivery {
     id: MessageId,
-    json: String,
+    body: String,
     attempt: u32,
 }
 
-/// The message is shown by its length alone: it is the application's, and
+/// The body is shown by its length alone: it is the application's, and
 /// may hold a person's address or a credential.
 impl fmt::Debug for Delivery {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
         f.debug_struct("Delivery")
             .field("id", &self.id)
-            .field("json", &format_args!("{} bytes", self.json.len()))
+            .field("body", &format_args!("{} bytes", self.body.len()))
             .field("attempt", &self.attempt)
             .finish()
     }
 }
 
 impl Delivery {
-    /// The message `id`, whose JSON is `json`, on its try numbered
-    /// `attempt`. A host that counts from 0, or not at all, gives 1 for the
-    /// first: a try numbered 0 is taken as the first.
+    /// The message `id`, which its queue carried as `body`, on its try
+    /// numbered `attempt`. A host that counts from 0, or not at all, gives 1
+    /// for the first: a try numbered 0 is taken as the first.
     #[must_use]
-    pub fn new(id: MessageId, json: impl Into<String>, attempt: u32) -> Self {
+    pub fn new(id: MessageId, body: impl Into<String>, attempt: u32) -> Self {
         Self {
             id,
-            json: json.into(),
+            body: body.into(),
             attempt: attempt.max(1),
         }
-    }
-
-    /// The message a host's queue carried in one body, as
-    /// [`Outgoing::envelope`](crate::Outgoing::envelope) wrote it, on its
-    /// try numbered `attempt`.
-    ///
-    /// # Errors
-    ///
-    /// [`Unreadable`] where `text` is not such a body: no JSON, no id or an
-    /// id that is not one, or no message. Its message is not read here,
-    /// which is its consumer's to do.
-    pub fn from_envelope(text: &str, attempt: u32) -> Result<Self, Unreadable> {
-        let (id, json) = opened(text)?;
-        Ok(Self::new(id, json, attempt))
     }
 
     /// Its id.
@@ -74,10 +68,11 @@ impl Delivery {
         &self.id
     }
 
-    /// The message, as JSON.
+    /// The body its queue carried: an event as JSON, where its sender wrote
+    /// one.
     #[must_use]
-    pub fn json(&self) -> &str {
-        &self.json
+    pub fn body(&self) -> &str {
+        &self.body
     }
 
     /// The number of this try, the first being 1.
@@ -88,10 +83,11 @@ impl Delivery {
 }
 
 /// A message as its handler is handed it: read back as its queue's type,
-/// with its id and the number of its try.
+/// with its id, the number of its try and the event it came as.
 pub struct Received<M> {
     id: MessageId,
     attempt: u32,
+    event: Event,
     message: M,
 }
 
@@ -107,7 +103,12 @@ impl<M> fmt::Debug for Received<M> {
 
 impl<M> Received<M> {
     /// Its id, which work that must be done once is keyed by: a row
-    /// written under it, or an `Idempotency-Key` a request carries.
+    /// written under it, or an `Idempotency-Key` a request carries. It is
+    /// the same on every try.
+    ///
+    /// It is the event's own id where the event is of its queue's source,
+    /// and otherwise one made of the source and the id, since the events of
+    /// two systems may share an id.
     #[must_use]
     pub const fn id(&self) -> &MessageId {
         &self.id
@@ -117,6 +118,22 @@ impl<M> Received<M> {
     #[must_use]
     pub const fn attempt(&self) -> u32 {
         self.attempt
+    }
+
+    /// The event it came as: its source and its type, and whatever
+    /// attributes another system gave it.
+    #[must_use]
+    pub const fn event(&self) -> &Event {
+        &self.event
+    }
+
+    /// The context of the span it was sent from, as the event carries it by
+    /// W3C Trace Context: the parent of the span its work is done in, so
+    /// that a trace follows a request into its job. None where it carries
+    /// none that can be read.
+    #[must_use]
+    pub fn trace(&self) -> Option<SpanContext> {
+        self.event.trace()
     }
 
     /// The message.
@@ -240,24 +257,34 @@ impl<M: Message, H: Handler<M>, R: Random> Consumer<M, H, R> {
     ///
     /// A delivery whose try is past the last is set aside unread, as
     /// [`AsideKind::Lapsed`] says: the try before it was the last, and
-    /// stopped without an answer. One whose message cannot be read is set
-    /// aside at once, as [`AsideKind::Unreadable`] says, and reaches no
+    /// stopped without an answer. One whose body is no event, or whose
+    /// message cannot be read, is set aside at once, as
+    /// [`AsideKind::Unreadable`] says, and so is one of a type its queue
+    /// does not take, as [`AsideKind::Unknown`] says. Neither reaches a
     /// handler.
     pub async fn deliver(&self, delivery: Delivery) -> Verdict {
         let tries = self.queue.held_to();
-        let Delivery { id, json, attempt } = delivery;
+        let Delivery { id, body, attempt } = delivery;
         if let Some(lapsed) = lapsed(&tries, attempt) {
             return lapsed;
         }
-        let message = match read::<M>(&json) {
+        let event = match opened(&body) {
+            Ok(event) => event,
+            Err(unreadable) => return unread(unreadable),
+        };
+        if !self.queue.envelope().takes(event.event_type()) {
+            let named = Quoted::excerpt(event.event_type(), MOST_SHOWN);
+            let said = format!("its queue takes no event of the type {named}");
+            return Verdict::Aside(Aside::new(AsideKind::Unknown, said));
+        }
+        let message = match held::<M>(&event) {
             Ok(message) => message,
-            Err(unreadable) => {
-                return Verdict::Aside(Aside::new(AsideKind::Unreadable, unreadable));
-            }
+            Err(unreadable) => return unread(unreadable),
         };
         let received = Received {
             id,
             attempt,
+            event,
             message,
         };
         match self.handler.handle(received).await {
@@ -265,6 +292,15 @@ impl<M: Message, H: Handler<M>, R: Random> Consumer<M, H, R> {
             Err(failure) => tries.decide(attempt, &failure, draw(&self.random)),
         }
     }
+}
+
+/// The most characters of an event's type a reason shows: another system
+/// wrote it, at any length.
+const MOST_SHOWN: usize = 128;
+
+/// The verdict on a delivery that is `unreadable`, which no try would read.
+fn unread(unreadable: Unreadable) -> Verdict {
+    Verdict::Aside(Aside::new(AsideKind::Unreadable, unreadable))
 }
 
 /// The verdict on a try numbered `attempt` that is past the last of

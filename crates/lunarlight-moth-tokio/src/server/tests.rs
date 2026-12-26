@@ -1,11 +1,11 @@
 use lunarlight_moth::Level;
 use lunarlight_moth_queue::AppQueues as _;
-use lunarlight_queue::{Consumer, Failure, Queue, Received};
+use lunarlight_queue::{Consumer, Failure, Received};
 use lunarlight_rand::Undrawn;
 use lunarlight_secret::Secret;
 
 use super::*;
-use crate::testing::{Errand, errands, said};
+use crate::testing::{Errand, errand_queue, said};
 
 #[test]
 fn a_server_is_held_as_one_nobody_tuned_until_it_is_told() {
@@ -49,7 +49,7 @@ async fn an_application_that_consumes_a_queue_is_refused_before_it_starts() {
         .starting("never", async {
             Err::<(), _>(std::io::Error::other("the application is not started"))
         })
-        .queue(Consumer::new(Queue::new(errands()), handler, Undrawn))
+        .queue(Consumer::new(errand_queue(), handler, Undrawn))
         .unwrap();
     let listener = TcpListener::bind("127.0.0.1:0").await.unwrap();
     let serving = Server::new().serve_on(app, listener, std::future::pending());

@@ -6,8 +6,7 @@ use lunarlight_testkit::{FakeClock, FakeKv};
 
 use super::*;
 use crate::consumer::{Consumer, Received};
-use crate::sender::Queue;
-use crate::testing::{Note, id, mail, now};
+use crate::testing::{Note, event, id, mail, mail_queue, now};
 use crate::tries::{AsideKind, Tries};
 
 fn prefix() -> Vec<String> {
@@ -15,7 +14,7 @@ fn prefix() -> Vec<String> {
 }
 
 fn delivery(text: &str, attempt: u32) -> Delivery {
-    Delivery::new(id(text), r#"{"text":"hi","count":1}"#, attempt)
+    Delivery::new(id(text), event(text, r#"{"text":"hi","count":1}"#), attempt)
 }
 
 /// The queue `mail`, whose handler counts each note it is handed and
@@ -26,7 +25,7 @@ fn counting(handled: &'static AtomicU32, answer: Result<(), Failure>) -> Queues 
         let answer = answer.clone();
         async move { answer }
     };
-    let queue = Queue::new(mail()).tries(Tries {
+    let queue = mail_queue().tries(Tries {
         attempts: 2,
         ..Tries::STANDARD
     });

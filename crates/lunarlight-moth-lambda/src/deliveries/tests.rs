@@ -2,13 +2,13 @@ use std::sync::Arc;
 use std::sync::atomic::{AtomicUsize, Ordering};
 
 use lunarlight_http::{Headers, Method, Response};
-use lunarlight_queue::{Consumer, Failure, Queue, Received};
+use lunarlight_queue::{Consumer, Failure, Received};
 use lunarlight_rand::Undrawn;
 use lunarlight_testkit::{FakeClock, FakeKv, ScriptedHttp, answered};
 
 use super::*;
 use crate::event::Source;
-use crate::testing::{Chore, SQS, answer, asked, clock, mail, sqs};
+use crate::testing::{Chore, SQS, answer, asked, clock, sqs};
 
 const MAIL: &str = "https://sqs.eu-west-1.amazonaws.com/123456789012/app-mail";
 const DEAD: &str = "https://sqs.eu-west-1.amazonaws.com/123456789012/app-mail-dead-letters";
@@ -24,7 +24,7 @@ async fn work(received: Received<Chore>) -> Result<(), Failure> {
 }
 
 fn queues() -> Queues {
-    let consumer = Consumer::new(Queue::<Chore>::new(mail()), work, Undrawn);
+    let consumer = Consumer::new(crate::testing::chores(), work, Undrawn);
     Queues::new().with(consumer).unwrap()
 }
 
@@ -35,7 +35,7 @@ fn record(id: &str, chore: &str, attempt: u32, queue: &str) -> Record {
     Record {
         message_id: format!("sqs-{id}"),
         receipt: format!("handle-{id}"),
-        body: format!(r#"{{"id":"{id}","message":{{"chore":"{chore}"}}}}"#),
+        body: crate::testing::event(id, chore),
         attempt,
         source: Source::read(&arn).unwrap(),
     }
@@ -92,8 +92,9 @@ fn each_message_is_settled_in_sqs_as_its_verdict_says() {
         "{letter}"
     );
     for said in [
-        r#"\"queue\":\"mail\",\"id\":\"m-3\",\"message\":{\"chore\":\"mop\"},\"attempts\":1"#,
-        r#"\"aside\":\"refused\",\"reason\":\"there is no such chore\""#,
+        r#"\"id\":\"m-3\",\"source\":\"/chores\",\"type\":\"example.chore.asked\""#,
+        r#"\"deadaside\":\"refused\",\"deadattempts\":1,\"deadqueue\":\"mail\""#,
+        r#"\"deadreason\":\"there is no such chore\",\"data\":{\"chore\":\"mop\"}"#,
     ] {
         assert!(letter.contains(said), "{letter}");
     }
@@ -117,7 +118,7 @@ fn a_message_past_its_last_try_is_set_aside_unhandled() {
     let sent = asked(&http);
     let letter = &sent.first().unwrap().1;
     assert!(
-        letter.contains(r#"\"attempts\":6,\"aside\":\"lapsed\""#),
+        letter.contains(r#"\"deadaside\":\"lapsed\",\"deadattempts\":6"#),
         "{letter}"
     );
     http.finish().unwrap();
@@ -166,14 +167,14 @@ fn a_message_of_no_queue_here_is_left_as_it_is() {
     assert_eq!(answer, failures(&["sqs-m-1", "sqs-m-2"]));
     // Nor is one it cannot read set aside where no consumer would read it.
     let mut unread = record("m-3", "done", 1, "app-post");
-    unread.body = "no envelope".to_owned();
+    unread.body = "no event".to_owned();
     let answer = answered(deliveries(&http).delivered(vec![unread])).unwrap();
     assert_eq!(answer, failures(&["sqs-m-3"]));
     http.finish().unwrap();
 }
 
 #[test]
-fn a_body_that_is_no_envelope_is_set_aside_under_sqs_id_of_it() {
+fn a_body_that_is_no_event_is_set_aside_under_sqs_id_of_it() {
     let http = Arc::new(
         ScriptedHttp::default()
             .answering(Method::Post, SQS, sent_all())
@@ -189,8 +190,9 @@ fn a_body_that_is_no_envelope_is_set_aside_under_sqs_id_of_it() {
     let asked = asked(&http);
     let letter = &asked.first().unwrap().1;
     for said in [
-        r#"\"id\":\"sqs-m-1\",\"message\":\"not \\\"json\\\"\",\"attempts\":1"#,
-        r#"\"aside\":\"unreadable\""#,
+        r#"\"id\":\"sqs-m-1\",\"source\":\"mail\""#,
+        r#"\"deadaside\":\"unreadable\",\"deadattempts\":1"#,
+        r#"\"data\":\"not \\\"json\\\"\""#,
     ] {
         assert!(letter.contains(said), "{letter}");
     }
@@ -241,7 +243,7 @@ fn a_message_done_before_is_not_done_again_where_marks_are_kept() {
         counted.fetch_add(1, Ordering::SeqCst);
         async { Ok::<(), Failure>(()) }
     };
-    let consumer = Consumer::new(Queue::<Chore>::new(mail()), count, Undrawn);
+    let consumer = Consumer::new(crate::testing::chores(), count, Undrawn);
     let queues = Queues::new().with(consumer).unwrap();
     let http = Arc::new(ScriptedHttp::default());
     let once = Once::new(FakeKv::default(), clock(), vec!["done".to_owned()]);

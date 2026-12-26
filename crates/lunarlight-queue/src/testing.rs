@@ -5,7 +5,7 @@ use std::future::Future;
 
 use lunarlight_json::{New, Node, Step};
 
-use crate::{Message, MessageId, QueueName, Unfit};
+use crate::{Envelope, Message, MessageId, Queue, QueueName, Unfit};
 
 /// A note with a count, which is written as an object of a string and a
 /// number.
@@ -48,6 +48,27 @@ pub(crate) fn note(text: &str) -> Note {
 /// The queue the tests send to.
 pub(crate) fn mail() -> QueueName {
     QueueName::new("mail").unwrap()
+}
+
+/// Where the tests' notes are from, and what they are.
+pub(crate) const SOURCE: &str = "/notes";
+pub(crate) const TYPE: &str = "example.note.sent";
+
+/// What the notes say of themselves as events.
+pub(crate) fn notes() -> Envelope {
+    Envelope::new(SOURCE, TYPE).unwrap()
+}
+
+/// The queue of notes the tests send to.
+pub(crate) fn mail_queue() -> Queue<Note> {
+    Queue::new(mail(), notes())
+}
+
+/// The event `id` of the notes, whose data is `data`.
+pub(crate) fn event(id: &str, data: &str) -> String {
+    format!(
+        r#"{{"specversion":"1.0","id":"{id}","source":"{SOURCE}","type":"{TYPE}","data":{data}}}"#
+    )
 }
 
 /// The id `text`.

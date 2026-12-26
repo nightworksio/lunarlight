@@ -12,8 +12,8 @@ mod table {
     use lunarlight_backoff::Backoff;
     use lunarlight_json::{New, Node, Step};
     use lunarlight_queue::{
-        AsideKind, Consumer, Delivery, Failure, Message, MessageId, Polled, Queue, QueueName,
-        Queues, Received, Sender, SqlQueue, Tries, Unfit, Verdict,
+        AsideKind, Consumer, Delivery, Envelope, Failure, Message, MessageId, Polled, Queue,
+        QueueName, Queues, Received, Sender, SqlQueue, Tries, Unfit, Verdict,
     };
     use lunarlight_rand::Undrawn;
     use lunarlight_store_sqlite::Sqlite;
@@ -58,6 +58,18 @@ mod table {
         QueueName::new("jobs").unwrap()
     }
 
+    /// What each job says of itself as an event.
+    fn job() -> Envelope {
+        Envelope::new("/jobs", "example.job.asked").unwrap()
+    }
+
+    /// The event the job `n` is sent as under `id`.
+    fn sent(id: &str, n: u64) -> String {
+        format!(
+            r#"{{"specversion":"1.0","id":"{id}","source":"/jobs","type":"example.job.asked","data":[{n}]}}"#
+        )
+    }
+
     fn id(text: &str) -> MessageId {
         MessageId::new(text).unwrap()
     }
@@ -84,7 +96,7 @@ mod table {
             let answered = answer(received.message());
             async move { answered }
         };
-        let queue = Queue::new(jobs()).tries(tries);
+        let queue = Queue::new(jobs(), job()).tries(tries);
         Queues::new()
             .with(Consumer::new(queue, handler, Undrawn))
             .unwrap()
@@ -105,10 +117,10 @@ mod table {
 
     /// Sends a job of each number under its id.
     async fn send(sender: &impl Sender, jobs: &[(&str, u64)]) {
-        let queue = Queue::new(self::jobs());
+        let queue = Queue::new(self::jobs(), job());
         let outgoing = jobs
             .iter()
-            .map(|(text, n)| queue.outgoing(id(text), &Job { n: *n }))
+            .map(|(text, n)| queue.outgoing(id(text), &Job { n: *n }).unwrap())
             .collect();
         sender.send(queue.name(), outgoing).await.unwrap();
     }
@@ -237,7 +249,7 @@ mod table {
             panic!("not one letter: {letters:?}");
         };
         assert_eq!(letter.id(), &id("m-1"));
-        assert_eq!(letter.json(), "[1]");
+        assert_eq!(letter.body(), Some(sent("m-1", 1).as_str()));
         assert_eq!(letter.attempts(), 3);
         assert_eq!(letter.aside().kind(), AsideKind::Spent);
         assert_eq!(
@@ -269,7 +281,7 @@ mod table {
         clock.advance(Duration::from_secs(10));
         let [taken] = second.claim(&jobs()).await.unwrap().try_into().unwrap();
         assert_eq!(taken.attempt(), 2);
-        assert_eq!(taken.json(), "[1]");
+        assert_eq!(taken.body(), sent("t-1", 1));
         assert!(
             !first
                 .settle(&jobs(), &stopped, &Verdict::Done)
@@ -316,7 +328,9 @@ mod table {
         let clock = FakeClock::default();
         let queue = table(&sqlite, &clock);
         queue.lay_out().await.unwrap();
-        let later = Queue::new(jobs()).outgoing(id("a"), &Job { n: 1 });
+        let later = Queue::new(jobs(), job())
+            .outgoing(id("a"), &Job { n: 1 })
+            .unwrap();
         let delayed = vec![later.after(Duration::from_secs(5))];
         queue.send(&jobs(), delayed).await.unwrap();
         clock.advance(Duration::from_secs(1));
@@ -357,13 +371,16 @@ mod table {
         queue.lay_out().await.unwrap();
         let log = Log::default();
         let queues = consuming(&log, steady(3), DONE);
-        let empty = Queue::new(jobs()).outgoing(id("e-1"), &Empty);
+        let empty = Queue::new(jobs(), job())
+            .outgoing(id("e-1"), &Empty)
+            .unwrap();
         queue.send(&jobs(), vec![empty]).await.unwrap();
         assert_eq!(queue.poll(&queues).await.unwrap(), polled(0, 0, 1));
         assert_eq!(handled(&log), BTreeMap::new());
         let letters = queue.aside(&jobs()).await.unwrap();
         assert_eq!(letters[0].aside().kind(), AsideKind::Unreadable);
-        assert_eq!(letters[0].json(), "{}");
+        let body = letters[0].body().unwrap();
+        assert!(body.ends_with(r#""data":{}}"#), "{body}");
     }
 
     #[tokio::test]
@@ -402,7 +419,9 @@ mod table {
         let queue = table(&sqlite, &FakeClock::default());
         queue.lay_out().await.unwrap();
         let other = QueueName::new("other").unwrap();
-        let outgoing = Queue::new(other.clone()).outgoing(id("o-1"), &Job { n: 1 });
+        let outgoing = Queue::new(other.clone(), job())
+            .outgoing(id("o-1"), &Job { n: 1 })
+            .unwrap();
         queue.send(&other, vec![outgoing]).await.unwrap();
         let log = Log::default();
         let queues = consuming(&log, steady(3), DONE);

@@ -7,6 +7,7 @@ use lunarlight_port::Boxed;
 use lunarlight_rand::Random;
 
 use crate::consumer::{Consumer, Delivery, Handler};
+use crate::event::{Envelope, opened};
 use crate::message::Message;
 use crate::name::QueueName;
 use crate::tries::{Aside, AsideKind, Tries, Verdict};
@@ -16,6 +17,9 @@ use crate::tries::{Aside, AsideKind, Tries, Verdict};
 pub(crate) trait Consuming: Send + Sync {
     /// The tries its queue holds each message to.
     fn tries(&self) -> Tries;
+
+    /// What its queue's messages say of themselves.
+    fn envelope(&self) -> &Envelope;
 
     /// What comes of `delivery`.
     fn delivered(&self, delivery: Delivery) -> Boxed<'_, Verdict>;
@@ -29,6 +33,10 @@ where
 {
     fn tries(&self) -> Tries {
         self.queue().held_to()
+    }
+
+    fn envelope(&self) -> &Envelope {
+        self.queue().envelope()
     }
 
     fn delivered(&self, delivery: Delivery) -> Boxed<'_, Verdict> {
@@ -110,37 +118,39 @@ impl Queues {
         queue: &QueueName,
         delivery: Delivery,
     ) -> Result<Verdict, Unconsumed> {
-        let consumer = self
-            .consumers
-            .get(queue)
-            .ok_or_else(|| Unconsumed::of(queue))?;
-        Ok(consumer.delivered(delivery).await)
+        Ok(self.consumer(queue)?.delivered(delivery).await)
     }
 
-    /// What comes of the message a host's queue carried in one body, as
-    /// [`Outgoing::envelope`](crate::Outgoing::envelope) wrote it, on its
-    /// try numbered `attempt`: as [`deliver`](Self::deliver) says, where
-    /// it is such a body, and set aside as [`AsideKind::Unreadable`] where
-    /// it is not, since no try would read it.
+    /// The delivery of `body`, which the queue `queue` carried, on its try
+    /// numbered `attempt`: known by the id of the event it is, or, for an
+    /// event of another source than the queue's own, by one made of its
+    /// source and its id. Where it is no event it is set aside as
+    /// [`AsideKind::Unreadable`], since no try would read it, under an id
+    /// the host has for it.
     ///
     /// # Errors
     ///
     /// [`Unconsumed`] where `queue` has no consumer here, as
-    /// [`deliver`](Self::deliver) says.
-    pub async fn deliver_envelope(
+    /// [`deliver`](Self::deliver) says: read or not, the delivery is the
+    /// host's to hand back.
+    pub fn open(
         &self,
         queue: &QueueName,
-        text: &str,
+        body: &str,
         attempt: u32,
-    ) -> Result<Verdict, Unconsumed> {
-        let consumer = self
-            .consumers
+    ) -> Result<Result<Delivery, Aside>, Unconsumed> {
+        let consumer = self.consumer(queue)?;
+        Ok(opened(body)
+            .map(|event| Delivery::new(consumer.envelope().identified(&event), body, attempt))
+            .map_err(|unreadable| Aside::new(AsideKind::Unreadable, unreadable)))
+    }
+
+    /// The consumer of `queue`.
+    fn consumer(&self, queue: &QueueName) -> Result<&(dyn Consuming + 'static), Unconsumed> {
+        self.consumers
             .get(queue)
-            .ok_or_else(|| Unconsumed::of(queue))?;
-        Ok(match Delivery::from_envelope(text, attempt) {
-            Ok(delivery) => consumer.delivered(delivery).await,
-            Err(unreadable) => Verdict::Aside(Aside::new(AsideKind::Unreadable, unreadable)),
-        })
+            .map(|consumer| &**consumer)
+            .ok_or_else(|| Unconsumed::of(queue))
     }
 }
 

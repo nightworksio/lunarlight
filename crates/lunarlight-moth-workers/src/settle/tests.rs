@@ -2,7 +2,7 @@ use std::sync::atomic::{AtomicU32, Ordering};
 use std::time::Duration;
 
 use lunarlight_json::{New, Node, Step};
-use lunarlight_queue::{Consumer, Failure, Message, Queue, Received, Tries, Unfit};
+use lunarlight_queue::{Consumer, Envelope, Failure, Message, Queue, Received, Tries, Unfit};
 use lunarlight_rand::Undrawn;
 use lunarlight_testkit::{FakeClock, FakeKv, answered};
 
@@ -27,6 +27,11 @@ fn mail() -> QueueName {
     QueueName::new("mail").unwrap()
 }
 
+/// What the notes say of themselves as events.
+fn notes() -> Envelope {
+    Envelope::new("/notes", "example.note.sent").unwrap()
+}
+
 /// The queue `mail`, tried three times, whose handler answers as its note
 /// says: `done`, `later` for a wait of 90 seconds, `days` for a wait of two
 /// days, `never`, and `again` for the queue's own wait.
@@ -40,7 +45,7 @@ fn queues() -> Queues {
             _ => Err(Failure::again("down")),
         }
     };
-    let queue = Queue::new(mail()).tries(Tries {
+    let queue = Queue::new(mail(), notes()).tries(Tries {
         attempts: 3,
         longest_named: Duration::from_hours(72),
         ..Tries::STANDARD
@@ -56,7 +61,9 @@ fn consuming(queues: &Queues) -> Consuming<'_> {
 }
 
 fn envelope(id: &str, text: &str) -> String {
-    format!(r#"{{"id":"{id}","message":{{"text":"{text}"}}}}"#)
+    format!(
+        r#"{{"specversion":"1.0","id":"{id}","source":"/notes","type":"example.note.sent","data":{{"text":"{text}"}}}}"#
+    )
 }
 
 fn settle(consuming: &Consuming<'_>, queue: &str, body: Option<&str>, attempts: u32) -> Settled {
@@ -115,7 +122,7 @@ fn work_that_never_will_pass_is_set_aside_with_its_message_and_its_reason() {
     let letter = letter(settle(&consuming(&queues()), "mail", Some(&body), 2));
     assert_eq!(letter.queue(), &mail());
     assert_eq!(letter.id().as_str(), "n-1");
-    assert_eq!(letter.json(), r#"{"text":"never"}"#);
+    assert_eq!(letter.body(), Some(body.as_str()));
     assert_eq!(letter.attempts(), 2);
     assert_eq!(letter.aside().kind(), AsideKind::Refused);
     assert_eq!(letter.aside().reason(), "gone");
@@ -148,17 +155,13 @@ fn a_queue_no_consumer_reads_here_is_handed_back() {
 }
 
 #[test]
-fn a_body_that_is_no_envelope_is_set_aside_unread_under_the_platform_id() {
+fn a_body_that_is_no_event_is_set_aside_unread_under_the_platform_id() {
     let queues = queues();
     let consuming = consuming(&queues);
-    for (body, json) in [
-        (Some("plain words"), r#""plain words""#),
-        (Some(r#"{"message":{}}"#), r#""{\"message\":{}}""#),
-        (None, "null"),
-    ] {
+    for body in [Some("plain words"), Some(r#"{"message":{}}"#), None] {
         let letter = letter(settle(&consuming, "mail", body, 2));
         assert_eq!(letter.id().as_str(), "0a1b2c", "{body:?}");
-        assert_eq!(letter.json(), json, "{body:?}");
+        assert_eq!(letter.body(), body);
         assert_eq!(letter.attempts(), 2, "{body:?}");
         assert_eq!(letter.aside().kind(), AsideKind::Unreadable, "{body:?}");
     }
@@ -181,7 +184,7 @@ fn with_marks_a_message_done_is_acknowledged_and_not_handled_again() {
         HANDLED.fetch_add(1, Ordering::SeqCst);
         Ok(())
     };
-    let queue = Queue::new(mail());
+    let queue = Queue::new(mail(), notes());
     let marks = Once::new(
         FakeKv::default(),
         FakeClock::default(),
@@ -225,7 +228,7 @@ fn aside(id: &str, bytes: usize) -> Settled {
     Settled::Aside(DeadLetter::new(
         mail(),
         MessageId::new(id).unwrap(),
-        format!("\"{}\"", "x".repeat(bytes)),
+        Some("x".repeat(bytes)),
         1,
         Aside::new(AsideKind::Refused, "gone"),
     ))
@@ -237,8 +240,8 @@ fn the_letters_of_a_batch_are_sent_in_batches_that_say_where_each_message_is() {
         Settled::Ack,
         aside("a", 1),
         Settled::Retry { delay: None },
-        aside("b", 127_900),
-        aside("c", 127_900),
+        aside("b", 127_800),
+        aside("c", 127_800),
         aside("d", 1),
     ];
     let letters = letters(&settled);

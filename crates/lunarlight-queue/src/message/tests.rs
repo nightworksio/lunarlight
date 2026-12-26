@@ -1,5 +1,5 @@
 use super::*;
-use crate::testing::{Note, id, mail, note};
+use crate::testing::{Note, event, id, mail};
 use crate::tries::AsideKind;
 
 #[test]
@@ -51,76 +51,79 @@ fn an_unfit_value_keeps_its_reason_without_a_credential() {
     );
 }
 
-#[test]
-fn an_envelope_holds_the_id_and_the_message_and_opens_to_them() {
-    let json = written(&note("hi"));
-    let text = envelope(&id("delivery-7"), &json);
-    assert_eq!(
-        text,
-        r#"{"id":"delivery-7","message":{"text":"hi","count":1}}"#
-    );
-    assert_eq!(opened(&text), Ok((id("delivery-7"), json)));
+fn spent(reason: &str) -> Aside {
+    Aside::new(AsideKind::Spent, reason)
 }
 
 #[test]
-fn an_envelope_with_more_members_opens_to_what_it_names() {
-    let text = r#"{ "sent": 1, "message": [1, 2], "id": "x" }"#;
-    assert_eq!(opened(text), Ok((id("x"), "[1, 2]".to_owned())));
-}
-
-#[test]
-fn what_is_no_envelope_is_refused_with_why() {
-    let why = |text: &str| opened(text).unwrap_err().reason().to_owned();
-    assert_eq!(why(r#"{"message":{}}"#), "the envelope has no id");
-    assert_eq!(why(r#"{"id":7,"message":{}}"#), "the envelope has no id");
-    assert_eq!(why(r#"["x",{}]"#), "the envelope has no id");
-    assert_eq!(why(r#"{"id":"x"}"#), "the envelope has no message");
-    let twice = "an object has a key more than once";
-    assert!(why(r#"{"id":"x","id":"y","message":{}}"#).ends_with(twice));
-    let inner = why(r#"{"id":"x","message":{"a":1,"a":2}}"#);
-    assert!(
-        inner.ends_with(twice),
-        "the message's own members too: {inner}"
-    );
-    assert_eq!(
-        why(r#"{"id":"a b","message":{}}"#),
-        "a message's id may not hold the byte at 1"
-    );
-    assert_ne!(why("not json"), "");
-}
-
-#[test]
-fn a_dead_letter_is_one_body_and_shows_no_message() {
-    let aside = Aside::new(AsideKind::Spent, "its last try, 5 of 5, failed: down");
-    let letter = DeadLetter::new(
-        mail(),
-        id("d-1"),
-        r#"{"text":"secret","count":1}"#.to_owned(),
-        5,
-        aside.clone(),
-    );
+fn a_dead_letter_is_its_event_with_why_it_was_set_aside_and_shows_no_message() {
+    let aside = spent("its last try, 5 of 5, failed: down");
+    let body = event("d-1", r#"{"text":"secret","count":1}"#);
+    let letter = DeadLetter::new(mail(), id("d-1"), Some(body.clone()), 5, aside.clone());
     assert_eq!(letter.queue(), &mail());
     assert_eq!(letter.id(), &id("d-1"));
-    assert_eq!(letter.json(), r#"{"text":"secret","count":1}"#);
+    assert_eq!(letter.body(), Some(body.as_str()));
     assert_eq!(letter.attempts(), 5);
     assert_eq!(letter.aside(), &aside);
+    let written = letter.envelope();
     assert_eq!(
-        letter.envelope(),
-        r#"{"queue":"mail","id":"d-1","message":{"text":"secret","count":1},"attempts":5,"aside":"spent","reason":"its last try, 5 of 5, failed: down"}"#
+        written,
+        concat!(
+            r#"{"specversion":"1.0","id":"d-1","source":"/notes","type":"example.note.sent","#,
+            r#""deadaside":"spent","deadattempts":5,"deadqueue":"mail","#,
+            r#""deadreason":"its last try, 5 of 5, failed: down","#,
+            r#""data":{"text":"secret","count":1}}"#,
+        )
+    );
+    // A letter set aside in its turn says why it was, and once.
+    let again = DeadLetter::new(
+        QueueName::new("dead").unwrap(),
+        id("d-1"),
+        Some(written),
+        u32::MAX,
+        Aside::new(AsideKind::Refused, "gone"),
+    );
+    assert_eq!(
+        again.envelope(),
+        concat!(
+            r#"{"specversion":"1.0","id":"d-1","source":"/notes","type":"example.note.sent","#,
+            r#""deadaside":"refused","deadattempts":2147483647,"deadqueue":"dead","#,
+            r#""deadreason":"gone","data":{"text":"secret","count":1}}"#,
+        )
     );
     let shown = format!("{letter:?}");
     assert!(!shown.contains("secret"), "{shown}");
-    assert!(shown.contains("27 bytes"), "{shown}");
+    assert!(shown.contains(&format!("{} bytes", body.len())), "{shown}");
 }
 
 #[test]
-fn a_body_that_could_not_be_read_is_kept_in_its_letter_as_a_string_or_null() {
-    let aside = || Aside::new(AsideKind::Unreadable, "the envelope has no id");
-    let quoted = DeadLetter::unread(mail(), id("u-1"), Some("not \"json\""), 1, aside());
-    assert_eq!(quoted.json(), r#""not \"json\"""#);
-    assert!(quoted.envelope().contains(r#""message":"not \"json\"""#));
-    let bytes = DeadLetter::unread(mail(), id("u-2"), None, 2, aside());
-    assert_eq!(bytes.json(), "null");
-    assert_eq!(bytes.attempts(), 2);
-    assert!(bytes.envelope().contains(r#""message":null"#));
+fn a_body_that_is_no_event_is_the_data_of_an_event_of_its_own() {
+    let aside = || Aside::new(AsideKind::Unreadable, "the document is not JSON");
+    let body = Some("not \"json\"".to_owned());
+    let quoted = DeadLetter::new(mail(), id("u-1"), body, 1, aside());
+    assert_eq!(
+        quoted.envelope(),
+        concat!(
+            r#"{"specversion":"1.0","id":"u-1","source":"mail","#,
+            r#""type":"io.nightworks.lunarlight.queue.unread","#,
+            r#""deadaside":"unreadable","deadattempts":1,"deadqueue":"mail","#,
+            r#""deadreason":"the document is not JSON","data":"not \"json\""}"#,
+        )
+    );
+    let bytes = DeadLetter::new(mail(), id("u-2"), None, 2, aside());
+    assert_eq!(bytes.body(), None);
+    assert!(format!("{bytes:?}").contains("0 bytes"), "{bytes:?}");
+    let read = opened(&bytes.envelope()).unwrap();
+    assert_eq!(read.event_type(), UNREAD);
+    assert_eq!(read.data().unwrap().as_bytes(), b"null");
+}
+
+#[test]
+fn a_reason_is_written_without_what_no_attribute_holds() {
+    let reason = "a\nb\u{7f}c\u{fdcf}\u{fdd0}d\u{fdef}\u{fdf0}e\u{fffd}\u{fffe}f\u{1ffff}g";
+    let whole = "a b c\u{fdcf} d \u{fdf0}e\u{fffd} f g";
+    assert_eq!(attributable(reason), whole);
+    let letter = DeadLetter::new(mail(), id("r-1"), Some(event("r-1", "1")), 1, spent(reason));
+    let read = opened(&letter.envelope()).unwrap();
+    assert_eq!(read.extension(DEAD_REASON), Some(&Value::from(whole)));
 }

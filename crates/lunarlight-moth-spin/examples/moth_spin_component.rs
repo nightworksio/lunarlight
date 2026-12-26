@@ -24,7 +24,7 @@ mod component {
     use lunarlight_moth_queue::AppQueues;
     use lunarlight_moth_spin::{Config, ConfigError, Host, HostQueue, HostSql};
     use lunarlight_queue::{
-        Consumer, Failure, Message, MessageId, Queue, QueueName, Received, Unfit,
+        Consumer, Envelope, Failure, Message, MessageId, Queue, QueueName, Received, Unfit,
     };
     use lunarlight_rand::{SystemRandom, Undrawn};
     use lunarlight_schedule::{Cron, Schedule};
@@ -93,7 +93,9 @@ mod component {
 
     fn marks() -> Result<Queue<Mark>, Unbuilt> {
         let name = QueueName::new("marks").map_err(|_| Unbuilt("the queue's name"))?;
-        Ok(Queue::new(name))
+        let envelope = Envelope::new("https://marks.example", "example.mark.added")
+            .map_err(|_| Unbuilt("the queue's envelope"))?;
+        Ok(Queue::new(name, envelope))
     }
 
     /// Adds one to the mark `name`.
