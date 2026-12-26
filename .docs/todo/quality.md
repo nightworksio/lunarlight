@@ -438,7 +438,7 @@ Every **(owner)** item below is decided; take it as written here.
 
 ## Q6 Tests
 
-- [ ] **Q6.1 The glue is outside the coverage floor and the mutants.**
+- [x] **Q6.1 The glue is outside the coverage floor and the mutants.**
       (agent: `lunarlight-architect`, S) A line cap per glue file, held by
       a test: `bindings/wasm/src/js.rs` and the files of `bindings/php/src`.
       Their branches are in `bindings/bridge`, which the suite and the
@@ -572,7 +572,7 @@ Every **(owner)** item below is decided; take it as written here.
       `lunarlight-architect`, S) `justfile:19`, `justfile:216`. A change that
       breaks rule 4 passes `just ci` and fails only in CI. Change: `ci` runs
       `vectors-touched` against `origin/main`.
-- [ ] **Q10.4 SonarCloud holds no open issue.** (agent: a fixer per
+- [x] **Q10.4 SonarCloud holds no open issue.** (agent: a fixer per
       language, L; **(owner)** to mark what the code is right to raise)
       `.github/scripts/sonar-open.sh` fails a pull request and `main` on
       any open issue, and where the quality gate is not OK. The
@@ -586,7 +586,7 @@ Every **(owner)** item below is decided; take it as written here.
       `.sonarcloud.properties` leaves out the others.
       Where the code is right to raise an issue, the owner marks it
       Accepted in SonarCloud, which holds the reason and resolves it.
-      These wait for that mark:
+      Where the code keeps one of these, it carries that mark:
       - php:S101: `Pkcs12` and `X509Error` are named as their standards
         spell them, as in Rust and TS.
       - typescript:S1313: IANA's blocks in `ip/src/address.ts` are ip's
@@ -837,7 +837,7 @@ in follow-ups, it adds to that item and does not replace it.
       in `bindings/php`; the extension-and-UTF-8 check six times in the
       PHP packages; which SQLite failures may work later, in
       `store-sqlite` and `store-js`.
-- [ ] **Q13.14 Small things written twice.** (agent:
+- [x] **Q13.14 Small things written twice.** (agent:
       `lunarlight-bindings`, S) TS case folding beside `bytes.lower`:
       `toLowerCase` in cassette (`read.ts`) and codegen (`casing.ts`,
       `reserved.ts`), each folding as `bytes.lower` does or saying why it
@@ -847,7 +847,7 @@ in follow-ups, it adds to that item and does not replace it.
       places each; the wasm-bindgen check twice; PHP's macOS `DYLD` block
       three times; pnpm setup three times and the mutants job in two
       workflows.
-- [ ] **Q13.17 What the twice-check found beside the audit.** (agent:
+- [x] **Q13.17 What the twice-check found beside the audit.** (agent:
       per item, S each) The check over every function (each language's
       `twice.txt` lists today's copies, a reason above each group, and only
       shrinks) found copies the audit did not name. Rust: `read` four times
