@@ -284,7 +284,7 @@ assert_eq!(
 
 The TypeScript twin is split into a package per family of calls. See the
 [crate README](../../crates/lunarlight-forge/README.md),
-[the spec](../spec/l2-services.md) and [`vectors/forge`](../../vectors/forge).
+[the spec](../spec/l2-forge.md) and [`vectors/forge`](../../vectors/forge).
 
 ## `registry`
 
