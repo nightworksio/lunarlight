@@ -65,7 +65,8 @@ pub(crate) fn split(name: &str) -> (Option<&str>, &str) {
 /// 2.3, which has no form feed. Unicode's other spaces are text. HTML's
 /// space (`html::lex::is_space`) looks alike and follows the HTML
 /// standard, which has the form feed, so the two are kept apart.
-pub(crate) const fn is_space(char: char) -> bool {
+#[must_use]
+pub const fn is_space(char: char) -> bool {
     matches!(char, ' ' | '\t' | '\n' | '\r')
 }
 
