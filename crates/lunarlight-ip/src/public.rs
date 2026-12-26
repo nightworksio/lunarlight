@@ -8,11 +8,11 @@
 //! has one answer, IANA's.
 //!
 //! An address is judged by IANA's registries of special-purpose addresses,
-//! which [`special`] reads: one that a block of them holding it says is not
-//! globally reachable is not public, whatever a narrower block says, so all
-//! of `192.0.0.0/24` and `2001::/23` is refused, their anycast addresses
-//! among them, and a block the registry adds is refused once the registry
-//! is taken. Beside them are the blocks IANA's registries of address space
+//! which [`special`](crate::special()) reads: one that a block of them
+//! holding it says is not globally reachable is not public, whatever a
+//! narrower block says, so all of `192.0.0.0/24` and `2001::/23` is
+//! refused, their anycast addresses among them, and a block the registry
+//! adds is refused once the registry is taken. Beside them are the blocks IANA's registries of address space
 //! hold back: IPv4's multicast, whose addresses are groups and not hosts,
 //! and, for IPv6, everything outside `2000::/3`, the one block addresses on
 //! the internet are handed out from, the ranges nobody has defined yet
@@ -37,24 +37,25 @@
 
 use core::net::{IpAddr, Ipv4Addr, Ipv6Addr};
 
-use crate::{Carried, Range, special};
+use crate::special::blocks;
+use crate::{Carried, Range};
 
-/// IPv4's multicast block, which IANA's IPv4 address space registry sets
-/// aside as `Multicast`. Its addresses are groups, not hosts, and the
-/// registry of special-purpose addresses leaves them to a registry of their
-/// own, so it holds no block of them.
-const MULTICAST_V4: &str = "224.0.0.0/4";
-
-/// The block IANA's IPv6 address space registry hands addresses on the
-/// internet out from, `Global Unicast`. Every other block of it is reserved
-/// by the IETF, a network's own (unique-local and link-local) or multicast.
-const GLOBAL_V6: &str = "2000::/3";
-
-/// The block within [`GLOBAL_V6`] around the retired 6bone, `3ffe::/16`,
-/// which IANA's registry of IPv6 global unicast assignments holds back or
-/// sets aside for documentation, and whose `3ffe:831f::/32` old stacks
-/// still use for Teredo.
-const RETIRED_V6: &str = "3ff0::/12";
+/// The blocks IANA's registries of address space hold back, beside those
+/// its registries of special-purpose addresses say are not globally
+/// reachable.
+///
+/// - `224.0.0.0/4` is IPv4's `Multicast`. Its addresses are groups, not
+///   hosts, and the registry of special-purpose addresses leaves them to a
+///   registry of their own, so it holds no block of them.
+/// - `::/3`, `4000::/2` and `8000::/1` are all of IPv6 but `2000::/3`,
+///   `Global Unicast`, the one block addresses on the internet are handed
+///   out from. Every other is reserved by the IETF, a network's own
+///   (unique-local and link-local) or multicast.
+/// - `3ff0::/12` is the block within `2000::/3` around the retired 6bone,
+///   `3ffe::/16`, which IANA's registry of IPv6 global unicast assignments
+///   holds back or sets aside for documentation, and whose
+///   `3ffe:831f::/32` old stacks still use for Teredo.
+const HELD_BACK: [&str; 5] = ["224.0.0.0/4", "::/3", "3ff0::/12", "4000::/2", "8000::/1"];
 
 /// Whether `address` is public: no registry of IANA's says it is not out on
 /// the internet, and, where it carries an IPv4 address, that address is
@@ -72,9 +73,56 @@ pub fn public(address: IpAddr) -> bool {
     }
 }
 
+/// The ranges whose addresses are not public, in the order of their
+/// addresses, IPv4's first: every block of the registries that says it is
+/// not globally reachable and every block held back beside them, but those
+/// a wider one of them holds.
+///
+/// It is the table [`public`] judges by, for a firewall's rules or a list a
+/// caller shows. An address is asked of [`public`] and not of this list: an
+/// IPv6 address that carries an IPv4 one, IPv4-mapped, translated, through
+/// NAT64 or by 6to4, is judged by the IPv4 address it carries and by no
+/// IPv6 range here, though `::/3` holds NAT64's block, and an ISATAP
+/// address by that address beside its prefix.
+#[must_use]
+pub fn not_public() -> Vec<Range> {
+    let every: Vec<Range> = refused().collect();
+    let mut widest: Vec<Range> = every
+        .iter()
+        .copied()
+        .filter(|range| !every.iter().any(|wider| holds(*wider, *range)))
+        .collect();
+    widest.sort_unstable();
+    widest
+}
+
+/// Whether `wider` holds all of `range`, and more.
+fn holds(wider: Range, range: Range) -> bool {
+    wider.prefix() < range.prefix() && wider.contains(range.first())
+}
+
+/// Every range an address that is not public is in, those within another
+/// included.
+///
+/// The block of IPv4-mapped addresses is left out: an address in it is the
+/// IPv4 host it maps wherever a range is matched, so the block would hold
+/// every IPv4 address there is, and each is judged as itself.
+fn refused() -> impl Iterator<Item = Range> {
+    let held_back = HELD_BACK.iter().filter_map(|range| Range::read(range).ok());
+    let unreachable = blocks()
+        .filter(|block| block.globally_reachable == Some(false))
+        .map(|block| block.range)
+        .filter(|range| !mapped(range.first()));
+    held_back.chain(unreachable)
+}
+
+/// Whether `address` is an IPv4-mapped one.
+fn mapped(address: IpAddr) -> bool {
+    address.to_canonical() != address
+}
+
 fn public_v4(address: Ipv4Addr) -> bool {
-    let address = IpAddr::V4(address);
-    reachable(address) && !listed(MULTICAST_V4, address)
+    unlisted(IpAddr::V4(address))
 }
 
 fn public_v6(address: Ipv6Addr) -> bool {
@@ -85,23 +133,16 @@ fn public_v6(address: Ipv6Addr) -> bool {
         // are: the registry refuses Teredo with the rest of `2001::/23`, and
         // `::/96` lies outside `2000::/3`.
         Some(Carried::Teredo { .. } | Carried::Compatible(_) | Carried::Isatap(_)) | None => {
-            let address = IpAddr::V6(address);
-            listed(GLOBAL_V6, address) && !listed(RETIRED_V6, address) && reachable(address)
+            unlisted(IpAddr::V6(address))
         }
         // Mapped, translated, NAT64 and 6to4.
         Some(carried) => public_v4(carried.ipv4()),
     }
 }
 
-/// Whether no block of the registries of special-purpose addresses that
-/// holds `address` says it is not globally reachable.
-fn reachable(address: IpAddr) -> bool {
-    special(address).all(|block| block.globally_reachable != Some(false))
-}
-
-/// Whether `range` holds `address`.
-fn listed(range: &str, address: IpAddr) -> bool {
-    Range::read(range).is_ok_and(|range| range.contains(address))
+/// Whether no range that is not public holds `address`.
+fn unlisted(address: IpAddr) -> bool {
+    !refused().any(|range| range.contains(address))
 }
 
 #[cfg(test)]

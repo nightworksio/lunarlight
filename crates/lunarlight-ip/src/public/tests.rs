@@ -235,9 +235,64 @@ fn both_halves_of_a_carried_ipv4_address_are_read() {
 /// Every block of this module's own is one this crate reads.
 #[test]
 fn every_block_of_its_own_is_read() {
-    for range in [MULTICAST_V4, GLOBAL_V6, RETIRED_V6] {
+    for range in HELD_BACK {
         assert!(Range::read(range).is_ok(), "{range}");
     }
+}
+
+/// The ranges that are not public, each once: a block within a wider one of
+/// them is left out, as `255.255.255.255/32` is, and so is the block of
+/// IPv4-mapped addresses, which would hold every IPv4 address.
+#[test]
+fn the_ranges_that_are_not_public_are_listed_once_in_order() {
+    let listed: Vec<String> = not_public().iter().map(ToString::to_string).collect();
+    assert_eq!(
+        listed,
+        [
+            "0.0.0.0/8",
+            "10.0.0.0/8",
+            "100.64.0.0/10",
+            "127.0.0.0/8",
+            "169.254.0.0/16",
+            "172.16.0.0/12",
+            "192.0.0.0/24",
+            "192.0.2.0/24",
+            "192.88.99.2/32",
+            "192.168.0.0/16",
+            "198.18.0.0/15",
+            "198.51.100.0/24",
+            "203.0.113.0/24",
+            "224.0.0.0/4",
+            "240.0.0.0/4",
+            "::/3",
+            "2001::/23",
+            "2001:db8::/32",
+            "3ff0::/12",
+            "4000::/2",
+            "8000::/1",
+        ]
+    );
+}
+
+/// The list is what an address is judged by: neither end of a listed range
+/// is public.
+#[test]
+fn neither_end_of_a_listed_range_is_public() {
+    for range in not_public() {
+        assert!(!public(range.first()), "the first of {range}");
+        assert!(!public(range.last()), "the last of {range}");
+    }
+}
+
+/// A range is held by a wider one alone, and never by itself or by one
+/// beside it.
+#[test]
+fn a_range_is_held_by_a_wider_one_that_begins_no_later() {
+    let range = |written: &str| Range::read(written).unwrap();
+    assert!(holds(range("10.0.0.0/8"), range("10.0.0.0/9")));
+    assert!(!holds(range("10.0.0.0/8"), range("10.0.0.0/8")));
+    assert!(!holds(range("10.0.0.0/9"), range("10.0.0.0/8")));
+    assert!(!holds(range("10.0.0.0/8"), range("11.0.0.0/16")));
 }
 
 /// A block the registry says is not globally reachable is refused whatever

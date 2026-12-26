@@ -53,11 +53,14 @@ pub struct Special {
 /// blocks are asked for apart. Most addresses on the internet are in no
 /// block.
 pub fn special(address: IpAddr) -> impl Iterator<Item = Special> {
-    REGISTRY
-        .lines()
-        .filter_map(block)
+    blocks()
         .filter(move |block| block.range.first().is_ipv4() == address.is_ipv4())
         .filter(move |block| block.range.contains(address))
+}
+
+/// Every block of the registries, in the order they hold them.
+pub(crate) fn blocks() -> impl Iterator<Item = Special> {
+    REGISTRY.lines().filter_map(block)
 }
 
 /// The block a line of the registries writes, or nothing for the line of a

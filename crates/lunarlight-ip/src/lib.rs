@@ -39,6 +39,11 @@
 //!   `2000::/3` are not, an IPv4-compatible address among them, and any
 //!   other IPv6 address that carries an IPv4 one is judged by the IPv4
 //!   address too, as a connection to it ends there.
+//! - [`not_public`]: the ranges whose addresses are not public, each once
+//!   in the order of their addresses, for a firewall, a page of
+//!   documentation or a list a caller shows. It is the table `public`
+//!   judges by, so the two never differ. An IPv6 address that carries an
+//!   IPv4 one is judged by the IPv4 address, which no range says.
 //!
 //! An address is written as `core::net` writes it, which for IPv6 is the
 //! form RFC 5952 recommends: in lower case, without a zero before a digit,
@@ -69,7 +74,7 @@ mod special;
 
 pub use carried::Carried;
 pub use error::Error;
-pub use public::public;
+pub use public::{not_public, public};
 pub use range::{KEY_PREFIX_V6, Range, key};
 pub use read::{MOST_ADDRESS_BYTES, MOST_RANGE_BYTES, read};
 pub use special::{Special, special};
