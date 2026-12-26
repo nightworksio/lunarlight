@@ -186,3 +186,13 @@ func (r *Report) CodeQuality(unplaced string) (string, error) {
 		return []native.Arg{f.Text(unplaced)}
 	})
 }
+
+// Annotations is the report as the annotations of a check run, JSON of
+// each check that is one, with its path, line, column, level, title and
+// message, and the id of each that is none, with a finding that points at
+// no file put at unplaced where it is not empty.
+func (r *Report) Annotations(unplaced string) (string, error) {
+	return r.rendering("lunarlight_report_annotations", func(f *native.Frame) []native.Arg {
+		return []native.Arg{f.Text(unplaced)}
+	})
+}

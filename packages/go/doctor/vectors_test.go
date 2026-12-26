@@ -12,7 +12,7 @@ import (
 
 // Every vector of vectors/doctor/, answered through this package as the
 // bridge's own runner answers it: the report a vector writes, each secret
-// of its evidence a secret.Secret, rendered the six ways it expects.
+// of its evidence a secret.Secret, rendered the seven ways it expects.
 
 // text is what given holds under name, as a text.
 func text(given map[string]any, name string) string {
@@ -82,7 +82,7 @@ func checks(given any) ([]doctor.Check, error) {
 	return made, nil
 }
 
-// answer is the six renderings of the report given describes, each under
+// answer is the seven renderings of the report given describes, each under
 // the key a vector expects it at.
 func answer(given map[string]any) (any, error) {
 	made, err := checks(given["checks"])
@@ -101,6 +101,7 @@ func answer(given map[string]any) (any, error) {
 	unplaced, root := text(given, "unplaced"), text(given, "root")
 	answers := map[string]any{}
 	for name, rendering := range map[string]func() (string, error){
+		"annotations":  func() (string, error) { return report.Annotations(unplaced) },
 		"code_quality": func() (string, error) { return report.CodeQuality(unplaced) },
 		"github":       report.GitHub,
 		"json":         report.JSON,
