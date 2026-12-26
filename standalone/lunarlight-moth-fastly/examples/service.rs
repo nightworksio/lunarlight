@@ -21,7 +21,7 @@ mod service {
     use lunarlight_crypto::SharedKey;
     use lunarlight_crypto_rustcrypto::RustCrypto;
     use lunarlight_moth::doctor::{Check, Finding};
-    use lunarlight_moth::{App, Body, Health, Limits, Path};
+    use lunarlight_moth::{App, Body, Health, Limits, Param, Parameter};
     use lunarlight_moth_auth::{AppAuth, Bearer, Bearers};
     use lunarlight_moth_fastly::kv::{Fastly, FastlyKv};
     use lunarlight_moth_fastly::{SystemRandom, serve};
@@ -81,14 +81,20 @@ mod service {
         body
     }
 
-    /// The key of the note `path` names.
-    fn key(path: &Path) -> [String; 1] {
-        [path.get("key").unwrap_or_default().to_owned()]
+    /// The key of the note a path names.
+    struct NoteKey;
+
+    impl Parameter for NoteKey {
+        const NAME: &str = "key";
+        type Value = String;
     }
 
     /// The note at the key, `404` where there is none.
-    async fn read(path: Path, service: Arc<Service>) -> Result<Vec<u8>, StatusCode> {
-        match service.notes.get(&key(&path)).await {
+    async fn read(
+        Param(key): Param<NoteKey>,
+        service: Arc<Service>,
+    ) -> Result<Vec<u8>, StatusCode> {
+        match service.notes.get(&[key]).await {
             Ok(Some(stamped)) => Ok(stamped.value),
             Ok(None) => Err(StatusCode::NOT_FOUND),
             Err(_) => Err(StatusCode::SERVICE_UNAVAILABLE),
@@ -97,8 +103,12 @@ mod service {
 
     /// The note at the key made or replaced with the body: `204`, or `409`
     /// where another writer came between the read and the write.
-    async fn write(path: Path, Body(note): Body, service: Arc<Service>) -> StatusCode {
-        let key = key(&path);
+    async fn write(
+        Param(key): Param<NoteKey>,
+        Body(note): Body,
+        service: Arc<Service>,
+    ) -> StatusCode {
+        let key = [key];
         let expected = match service.notes.get(&key).await {
             Ok(found) => found.map(|stamped| stamped.versionstamp),
             Err(_) => return StatusCode::SERVICE_UNAVAILABLE,
