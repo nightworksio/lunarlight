@@ -3413,6 +3413,7 @@ version = "0.0.0"
 dependencies = [
  "lunarlight-lines",
  "lunarlight-testkit",
+ "lunarlight-unicode",
  "serde",
  "serde_json",
 ]

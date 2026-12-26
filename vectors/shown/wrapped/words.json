@@ -1,0 +1,63 @@
+{
+  "component": "shown",
+  "case": "wrapped/words",
+  "input": {
+    "wrapped": {
+      "columns": 10,
+      "texts": [
+        "",
+        "one two three four",
+        "one two th ree",
+        "exactly te n",
+        "a  b    c        d",
+        "  indented words here",
+        "trailing     ",
+        "            ",
+        "nine nine  x",
+        "\u540d\u524d \u540d\u524d\u540d\u524d \u540d"
+      ]
+    }
+  },
+  "expect": {
+    "ok": {
+      "": [
+        ""
+      ],
+      "one two three four": [
+        "one two",
+        "three four"
+      ],
+      "one two th ree": [
+        "one two th",
+        "ree"
+      ],
+      "exactly te n": [
+        "exactly te",
+        "n"
+      ],
+      "a  b    c        d": [
+        "a  b    c",
+        "d"
+      ],
+      "  indented words here": [
+        "  indented",
+        "words here"
+      ],
+      "trailing     ": [
+        "trailing"
+      ],
+      "            ": [
+        ""
+      ],
+      "nine nine  x": [
+        "nine nine",
+        "x"
+      ],
+      "\u540d\u524d \u540d\u524d\u540d\u524d \u540d": [
+        "\u540d\u524d",
+        "\u540d\u524d\u540d\u524d",
+        "\u540d"
+      ]
+    }
+  }
+}

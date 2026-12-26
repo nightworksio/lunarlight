@@ -45,7 +45,8 @@ pub(super) const ROWS: &[Component] = &[
     core("lunarlight-lines", Layer::Base),
     core("lunarlight-glob", Layer::Base),
     // Text from elsewhere, written so that a terminal or a log shows what it
-    // is. Its lines end where `lines` ends them, a rank below it.
+    // is. Its lines end where `lines` ends them and its columns are
+    // `unicode`'s, each a rank below it.
     at(1, core("lunarlight-shown", Layer::Base)),
     // How long to wait before trying again, and the share of a wait a draw
     // moves it by. It names nothing: the caller brings the draw.

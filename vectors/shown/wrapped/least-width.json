@@ -1,0 +1,30 @@
+{
+  "component": "shown",
+  "case": "wrapped/least-width",
+  "input": {
+    "wrapped": {
+      "columns": 0,
+      "texts": [
+        "ab\u540dcd",
+        "\u540d",
+        "a b"
+      ]
+    }
+  },
+  "expect": {
+    "ok": {
+      "ab\u540dcd": [
+        "ab",
+        "\u540d",
+        "cd"
+      ],
+      "\u540d": [
+        "\u540d"
+      ],
+      "a b": [
+        "a",
+        "b"
+      ]
+    }
+  }
+}

@@ -1,0 +1,27 @@
+{
+  "component": "shown",
+  "case": "within/one-column",
+  "input": {
+    "within": {
+      "columns": 1,
+      "texts": [
+        "",
+        "a",
+        "ab",
+        "\u540d",
+        "\u0301",
+        "\u001b"
+      ]
+    }
+  },
+  "expect": {
+    "ok": {
+      "": "",
+      "a": "a",
+      "ab": "\u2026",
+      "\u540d": "\u2026",
+      "\u0301": "\u0301",
+      "\u001b": "\u2026"
+    }
+  }
+}

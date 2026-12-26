@@ -9,7 +9,7 @@
   "properties": {
     "case": {
       "description": "The case's path begins with the directory of its kind.",
-      "pattern": "^(?:value/|lines/)"
+      "pattern": "^(?:value/|lines/|bytes/|columns/|within/|wrapped/)"
     },
     "component": {
       "const": "shown"

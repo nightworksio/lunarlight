@@ -1,0 +1,51 @@
+{
+  "component": "shown",
+  "case": "wrapped/escapes",
+  "input": {
+    "wrapped": {
+      "columns": 8,
+      "texts": [
+        "red\u001b[31m text\u001b[0m",
+        "ab \u001b\u001b",
+        "tab\there",
+        "name\u202egnp.exe",
+        "\udb40\udc41x",
+        "a\u2028b\u0085c"
+      ]
+    }
+  },
+  "expect": {
+    "ok": {
+      "red\u001b[31m text\u001b[0m": [
+        "red",
+        "\\u{1b}[3",
+        "1m text",
+        "\\u{1b}[0",
+        "m"
+      ],
+      "ab \u001b\u001b": [
+        "ab",
+        "\\u{1b}",
+        "\\u{1b}"
+      ],
+      "tab\there": [
+        "tab\\ther",
+        "e"
+      ],
+      "name\u202egnp.exe": [
+        "name",
+        "\\u{202e}",
+        "gnp.exe"
+      ],
+      "\udb40\udc41x": [
+        "\\u{e0041",
+        "}x"
+      ],
+      "a\u2028b\u0085c": [
+        "a",
+        "\\u{2028}",
+        "b\\u{85}c"
+      ]
+    }
+  }
+}

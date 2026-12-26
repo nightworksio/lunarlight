@@ -1763,6 +1763,7 @@ name = "lunarlight-shown"
 version = "0.0.0"
 dependencies = [
  "lunarlight-lines",
+ "lunarlight-unicode",
 ]
 
 [[package]]

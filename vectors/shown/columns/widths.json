@@ -1,0 +1,38 @@
+{
+  "component": "shown",
+  "case": "columns/widths",
+  "input": {
+    "columns": [
+      "",
+      "abc",
+      "cafe\u0301",
+      "\u540d\u524d",
+      "\u2764",
+      "\u2764\ufe0f",
+      "\ud83d\ude00!",
+      "\ud83c\uddf3\ud83c\uddf1",
+      "\u1112\u1161\u11ab",
+      "\u2026",
+      "\u0915\u093e",
+      "\uff71\uff21",
+      "\\u{1b}"
+    ]
+  },
+  "expect": {
+    "ok": {
+      "": 0,
+      "abc": 3,
+      "cafe\u0301": 4,
+      "\u540d\u524d": 4,
+      "\u2764": 1,
+      "\u2764\ufe0f": 2,
+      "\ud83d\ude00!": 3,
+      "\ud83c\uddf3\ud83c\uddf1": 2,
+      "\u1112\u1161\u11ab": 2,
+      "\u2026": 1,
+      "\u0915\u093e": 2,
+      "\uff71\uff21": 3,
+      "\\u{1b}": 6
+    }
+  }
+}
