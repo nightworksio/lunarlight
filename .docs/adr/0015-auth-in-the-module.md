@@ -60,8 +60,8 @@ sure of it.
    an authenticator app shows: a code is worked out from a secret and the
    time, and the caller's record of the last step it took makes it hold
    once, as its record of a one-time code does. The session's id, its limits and the cross-site
-   check are lifted out of `moth-auth` into `session`, a component of the
-   engines' layer with no store and no cookie, which `moth-auth` uses
+   check are `session`'s, a component of the engines' layer with no store
+   and no cookie, which `signin` uses
    and the TypeScript twin answers. Each has its vectors in
    `vectors/<component>/`, and each feature of the module its size budget.
 
@@ -99,7 +99,7 @@ a second time through it inside a count of every call.
 **A Worker that requires the module pays its size.** The `auth` build has
 a budget of its own, measured as every other feature's is.
 
-**`moth-auth` keeps its store and its cookies,** and asks `session` for
+**`signin` keeps its store and its cookies,** and asks `session` for
 an id, its hash, whether a session's time is up, and whether a request
 came from the application's own pages.
 

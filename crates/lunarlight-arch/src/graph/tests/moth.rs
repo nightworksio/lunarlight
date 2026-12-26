@@ -107,20 +107,6 @@ fn moth_names_the_components_and_nothing_above_them() {
     );
 }
 
-/// SPEC 2.4: mail implements the port auth hands its notices to, so it
-/// stands a rank above auth, which does not return the edge. That it names
-/// no other feature crate is held over the real manifests.
-#[test]
-fn moth_s_mail_names_auth_whose_port_it_implements_and_auth_does_not_return_it() {
-    let named = with_each(&[("lunarlight-moth-mail", "lunarlight-moth-auth")]);
-    assert_eq!(violations(&TABLE, &named), []);
-    let returned = with_each(&[("lunarlight-moth-auth", "lunarlight-moth-mail")]);
-    assert_eq!(
-        violations(&TABLE, &returned),
-        [sideways("lunarlight-moth-auth", "lunarlight-moth-mail")]
-    );
-}
-
 /// SPEC 2.4: Moth's core and its feature crates take a port and let the
 /// host hand over the adapter, as a core crate of the kit does.
 #[test]

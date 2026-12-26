@@ -596,6 +596,10 @@ pub(super) const ROWS: &[Component] = &[
     // A mailer over an SMTP server or a provider's API, as `mail` writes
     // each message, whose failure is one `pace` decides a try by.
     at(1, core("lunarlight-mailer", Layer::Edges)),
+    // Who a request is from: sessions and sign-ins kept in a store's keys
+    // and values, each way of signing in as its engine speaks it, and the
+    // refusals, read from and answered as the `http` crate's types.
+    at(1, core("lunarlight-signin", Layer::Edges)),
     // The golden files: a fixture directory is listed and read, an opt-in
     // variable asks for the goldens to be written again, and the tests make
     // their own directories to read. A test's scratch directory is made
@@ -669,10 +673,7 @@ pub(super) const ROWS: &[Component] = &[
         outside: Some(&["http"]),
         ..core("lunarlight-moth-contract", Layer::MothFeatures)
     },
-    // Mail implements the port auth hands its notices to, over `mailer`, so
-    // it stands a rank above auth: the one edge between two feature crates.
     Component {
-        rank: 1,
         outside: Some(&[]),
         ..core("lunarlight-moth-mail", Layer::MothFeatures)
     },

@@ -7,10 +7,8 @@ use http::{HeaderMap, HeaderValue};
 use lunarlight_clock::Clock;
 use lunarlight_moth::Actor;
 use lunarlight_rand::Random;
+use lunarlight_signin::{Session, Sessions, SignInRefusal, Started};
 use lunarlight_store::Kv;
-
-use crate::refused::AuthRefusal;
-use crate::session::{Session, Sessions, Started};
 
 /// A session begun for a test, so that the test's requests are made as
 /// whoever it is of: an [`Actor`] for the core's `TestRequest::acting`,
@@ -31,7 +29,8 @@ use crate::session::{Session, Sessions, Started};
 ///
 /// ```
 /// use lunarlight_moth::{App, TestHost};
-/// use lunarlight_moth_auth::{AppAuth, Session, Sessions, TestSession};
+/// use lunarlight_moth_auth::{AppAuth, Session, TestSession};
+/// use lunarlight_signin::Sessions;
 /// use lunarlight_testkit::{FakeClock, FakeKv, FakeRandom, answered};
 /// use std::sync::Arc;
 ///
@@ -71,7 +70,7 @@ impl TestSession {
         random: &R,
         clock: &C,
         subject: &str,
-    ) -> Result<Self, AuthRefusal>
+    ) -> Result<Self, SignInRefusal>
     where
         K: Kv + ?Sized,
         R: Random + ?Sized,

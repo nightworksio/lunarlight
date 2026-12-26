@@ -20,7 +20,7 @@ mod component {
     use lunarlight_json::{New, Node};
     use lunarlight_moth::doctor::{Check, Finding};
     use lunarlight_moth::{App, Body, Fired, Health, Limits, Param, Parameter};
-    use lunarlight_moth_auth::{AppAuth, Bearer, Bearers};
+    use lunarlight_moth_auth::{AppAuth, Bearer};
     use lunarlight_moth_queue::AppQueues;
     use lunarlight_moth_spin::{Config, ConfigError, Host, HostQueue, HostSql};
     use lunarlight_queue::{
@@ -29,6 +29,7 @@ mod component {
     use lunarlight_rand::{SystemRandom, Undrawn};
     use lunarlight_schedule::{Cron, Schedule};
     use lunarlight_secret::{EnvSecrets, Secret, Secrets as _};
+    use lunarlight_signin::Bearers;
     use lunarlight_store::{Answer, Migration, Sql, Statement, StoreError, Value, migrate};
     use lunarlight_token::Keys;
 

@@ -70,7 +70,7 @@ ADR-0001's lists, runtimes, and decisions about an application's shape.
 8. **An engine is a component, and a feature crate joins it.** What a
    part does without a request or an application is a component of the
    kit, which a program takes with no crate of Moth: a queue's tries, a
-   migration's run, a workflow's steps, a mail's sending. A feature
+   migration's run, a workflow's steps, a mail's sending, a sign-in. A feature
    crate holds what names an application, a request or a handler, and
    nothing else.
 
@@ -79,6 +79,15 @@ ADR-0001's lists, runtimes, and decisions about an application's shape.
    to the component below them that decides it: the failure of a piece
    of work, and whether it is tried again, is `pace`'s. Which crate
    holds what is in [Moth's engines](../spec/moth-engines.md).
+
+   Sign-in is one component, `signin`, whose passwords, providers and
+   passkeys are features a program leaves out. What each way of signing in
+   speaks is a component of its own, usable alone: `crypto`'s `password`,
+   `session`, `token`, `oauth`, `webhook` and `webauthn`.
+
+   `signin` is what keeps them between two requests and ends together what
+   one person holds: a password reset ends their sessions, their bearer
+   tokens and their links, by one number kept for each person.
 
 ## Alternatives
 
@@ -104,6 +113,12 @@ ADR-0001's lists, runtimes, and decisions about an application's shape.
   a backend implements, and each of its backends would build a queue and
   a workflow. `mail` is an engine with twins, which does no I/O of its
   own; what sends through a clock, a dialer and a client is an edge.
+- **A crate for each way of signing in.** A program would take one way by
+  its crate and not by a feature. But all of them begin a session, count
+  tries and keep one-time records alike, and a reset ends what each has
+  begun. The records, the cookies and that number would be public API
+  between the crates, for a caller to misuse, and one refusal would be
+  five. The features leave out as much.
 - **A container that resolves services by type.** A missing service would
   be found while the application runs instead of when it builds.
 - **Attribute macros, and derives an application needs.** Familiar, but

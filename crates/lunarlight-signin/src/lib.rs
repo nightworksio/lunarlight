@@ -1,0 +1,254 @@
+//! Layer 3, edges: who a request is from. Sessions in a cookie, bearer
+//! tokens, sign-in by a password, by a link, at a provider and by a
+//! passkey, the check that a request was sent by the application's own
+//! pages, and who may do what.
+//!
+//! What each speaks is a component's of its own, which a program takes
+//! without this one: a password's hash is `crypto`'s, a session's id and
+//! its time `session`'s, a signed token `token`'s, OAuth `oauth`'s, an ID
+//! token `webhook`'s and a passkey's ceremony `webauthn`'s.
+//!
+//! This crate keeps what they need between two requests, in the program's
+//! store, and ends together what one person holds: a password reset ends
+//! their sessions, their bearer tokens and their links.
+//!
+//! It reads a request as the `http` crate's `HeaderMap` and answers with
+//! its `SetCookie`s, so it stands behind any server that speaks those.
+//!
+//! ```
+//! use http::{HeaderMap, HeaderValue, Response};
+//! use lunarlight_signin::Sessions;
+//! use lunarlight_testkit::{FakeClock, FakeKv, FakeRandom, answered};
+//!
+//! let (kv, clock, random) = (FakeKv::default(), FakeClock::default(), FakeRandom::seeded(7));
+//! let sessions = Sessions::new();
+//!
+//! // Whoever just signed in has a session begun, and the answer sets its cookie.
+//! let nobody = HeaderMap::new();
+//! let started = answered(sessions.start(&kv, &random, &clock, &nobody, "account-7"))??;
+//! let mut response = Response::new(());
+//! started.set(&mut response)?;
+//!
+//! // The browser's next request carries it back.
+//! let cookie = started.cookie();
+//! let pair = format!("{}={}", cookie.name(), cookie.value().expose());
+//! let mut headers = HeaderMap::new();
+//! headers.insert("cookie", HeaderValue::from_str(&pair)?);
+//! let session = answered(sessions.load(&kv, &clock, &headers))??;
+//! assert_eq!(session.ok_or("a session is kept")?.subject(), "account-7");
+//! # Ok::<(), Box<dyn std::error::Error>>(())
+//! ```
+//!
+//! # What is here
+//!
+//! - [`Sessions`]: a session in a cookie, `__Host-session` unless the
+//!   application names another, `Secure`, `HttpOnly` and `SameSite=Lax`.
+//!   The cookie holds an opaque id of 256 random bits, and the session is
+//!   kept in the application's `Kv` under the id's SHA-256. A sign-in
+//!   begins a session under a new id and ends the one the browser carried,
+//!   so an id planted before it, or copied, is not the one the person is
+//!   signed in under, and [`Sessions::rotate`] does the same for a session
+//!   whose rights change. A session is ended once it is left unused for
+//!   its idle time, or is older than its absolute lifetime.
+//!   [`Sessions::end_all`] ends every session of one subject at once, and
+//!   [`Sessions::end_others`] every one but the caller's, by an epoch the
+//!   store keeps for each subject and each session is begun under.
+//! - [`Csrf`]: the check that a request which changes something was sent
+//!   from the application's own pages: the browser's `Sec-Fetch-Site` and
+//!   `Origin` first, and the synchronizer token of the session's forms for
+//!   a request that says neither.
+//! - [`Bearers`]: bearer tokens of `lunarlight-token`, made for a purpose
+//!   under the application's keys, checked without the store.
+//!   [`Sessions::still`] then holds one to its subject's sessions, at the
+//!   cost of a read: one issued no later than they were last all ended is
+//!   refused, so a password reset ends an account's tokens too.
+//! - [`Passwords`]: sign-in by an address and a password. An account is
+//!   asked for, signed in to, and its password changed, each through the
+//!   application's own [`Accounts`]; a password is reset, and an address
+//!   verified, by a link whose token is kept as its SHA-256, lasts for a
+//!   time and is taken once; and what a person is sent goes through the
+//!   application's [`Notices`]. A guess is held to a limit for each
+//!   address, and no answer says whether an address has an account. A
+//!   reset ends every session of the account, and a change every one but
+//!   the session it was made in.
+//! - [`MagicLinks`]: sign-in by a link sent to an address, with no
+//!   password. Who may sign in is the application's to say, through its
+//!   [`Addresses`]. Asking answers the same whether the address signs
+//!   anybody in or not, and is held to a limit for each address and each
+//!   client. The link is addressed at the application's own callback and
+//!   carries a token of `lunarlight-token`'s made for this purpose alone,
+//!   which lasts [`MAGIC_LASTS`] unless the application says and is spent
+//!   as it is followed. Its mail is the application's words, a
+//!   [`LinkMail`], the link escaped in its HTML part, and goes through
+//!   the application's [`Notices`]. Following it begins a session as every
+//!   sign-in does, in whichever browser it is followed in. A link that
+//!   can no longer be used is refused the same whatever the reason,
+//!   which its [`Unusable`] names for the log alone.
+//! - [`Provider`]: sign-in by OAuth and `OpenID` Connect, its state, its
+//!   PKCE verifier and its nonce kept in the store and answered once, its
+//!   ID token checked by `lunarlight-webhook`'s rules, with the provider's
+//!   keys handed over or kept by `lunarlight-oauth`; a device's sign-in
+//!   (RFC 8628); and a token revoked once the person signs out.
+//! - [`Passkeys`]: registration and sign-in by passkey through
+//!   `lunarlight-webauthn`, each ceremony kept in the store and answered
+//!   once.
+//! - [`Policy`]: who may do what to which thing, a rule of the
+//!   application's in one place, which a test asks with no request. An
+//!   [`Allowed`] is made for who asks and asks it of the thing that was
+//!   found: one denied is `403`, and one hidden is `404`, refused as a
+//!   thing that is not there is.
+//! - [`SignInRefusal`]: every refusal, its own kind with its own status,
+//!   its sentence, the component's reason for the log, its challenge where
+//!   a bearer token was asked for, its `Retry-After` where waiting helps,
+//!   and what to tell the person.
+//!
+//! # Taken in parts
+//!
+//! Three parts bring a component or a crate that the rest needs none of,
+//! and each is a feature, on by default: `password` the hashing of
+//! `crypto`'s `password`, `oauth` the sign-in at a provider, and `passkey`
+//! the passkeys. A program that signs in one way turns the defaults off
+//! and names that one; sessions, bearer tokens, links, the check of a
+//! request's origin and policies are there whatever it names.
+//!
+//! # Sign-in by a link
+//!
+//! Asking for a link answers the same whether the address signs anybody
+//! in or not, and the same work is done for both. The address and the
+//! client are counted against their limits, the application's
+//! [`Addresses`] is asked whose the address is, a token is signed and the
+//! mail is written. For an address nobody signs in by, the token and the
+//! mail are then let go, and nothing is sent.
+//!
+//! What is not made equal is the application's own: how long its
+//! [`Addresses`] takes to find somebody or nobody, and how long its
+//! [`Notices`] takes to send. A sender that hands the mail to a queue and
+//! answers at once keeps the two alike.
+//!
+//! Nothing binds a link to the browser that asked for it: a mail is read
+//! on another device as often as not, and the link opens there. It proves
+//! that whoever follows it reads the mail of its address, within its
+//! minutes, once.
+//!
+//! So the request that opens a link is one another site can send, and no
+//! cookie and no check of [`Csrf`] holds it off: it is a `GET` that
+//! carries neither. Nobody else's account is opened by it, since nobody
+//! else holds the token.
+//!
+//! What it allows is a sign-in the person did not ask for. Somebody asks
+//! for a link to their own address and has another person's browser
+//! follow it, and that person then works in an account that is not
+//! theirs.
+//!
+//! An application holds that off by what its callback does:
+//!
+//! - Its `GET` signs nobody in. It reads the link with
+//!   [`MagicLinks::check`], which spends nothing, and shows a page that
+//!   names the account and asks. The page's form posts the token back,
+//!   and that request, held to the application's own pages by
+//!   [`Csrf::check`], calls [`MagicLinks::open`]. A mail scanner or a
+//!   browser that fetches the link ahead of its reader then spends no
+//!   link either.
+//! - A browser that carries a session of another subject is asked before
+//!   that session is ended, as every sign-in ends the one the browser
+//!   carried.
+//! - The page is answered with `Referrer-Policy: no-referrer`, and the
+//!   answer to the post sends the browser on to an address with no token
+//!   in it.
+//!
+//! # What is kept, and where
+//!
+//! A sign-in by a provider, a device's sign-in and a passkey ceremony each
+//! keep what the browser is not given, in the store and never in a cookie,
+//! under a random token a cookie of its own names: `__Host-sign-in`,
+//! `__Host-device` and `__Host-passkey`.
+//!
+//! A link that resets a password or verifies an address keeps what it
+//! opens under the token the link carries, and no cookie names it: the
+//! link is followed in whichever browser its mail is read in.
+//!
+//! A link that signs a person in keeps nothing while it waits: its token
+//! says what it is for and until when. Once it is followed, the SHA-256
+//! of its token is kept with the second its time is up, so that it opens
+//! nothing twice.
+//!
+//! So what comes back is taken from the browser that began it alone, and
+//! once: a replayed answer finds nothing. Every record is kept below
+//! [`PREFIX`] unless the application names another prefix, under the
+//! SHA-256 of the token that names it.
+//!
+//! The store's `Kv` keeps a record until it is removed. A session or a
+//! flow whose time is up is removed when it is next presented; one never
+//! presented again stays until the application clears its prefix.
+//!
+//! The epoch of a subject's sessions is kept under the SHA-256 of the
+//! subject, once its sessions were first ended, and is never removed: a
+//! store that lost it would admit the sessions it ended.
+//!
+//! Every secret is a `lunarlight_secret::Secret`, and no type here prints
+//! one: a cookie's value, a state, a verifier, a nonce, a code and a token
+//! are each shown redacted.
+//!
+//! With the `problem` feature, which is off by default, each refusal
+//! explains itself as a `lunarlight_problem::Problem` under the
+//! application's code.
+
+#![forbid(unsafe_code)]
+// An overflow panics in a debug build and wraps in a release one, so any
+// sum is checked or saturating.
+#![deny(clippy::arithmetic_side_effects)]
+
+mod account;
+mod bearer;
+mod cookie;
+mod csrf;
+#[cfg(feature = "oauth")]
+mod device;
+#[cfg(any(feature = "oauth", feature = "passkey"))]
+mod flow;
+mod kept;
+mod limited;
+#[cfg(any(feature = "oauth", feature = "passkey", feature = "password"))]
+mod link;
+mod magic;
+mod notice;
+#[cfg(feature = "passkey")]
+mod passkey;
+#[cfg(feature = "password")]
+mod password;
+mod policy;
+#[cfg(feature = "problem")]
+mod problem;
+#[cfg(feature = "oauth")]
+mod provider;
+mod refused;
+mod session;
+
+pub use account::{Account, Accounts, DynAccounts, MOST_ADDRESS, Unkept};
+pub use bearer::{Bearer, Bearers};
+pub use csrf::{CSRF_FIELD, CSRF_HEADER, Csrf};
+#[cfg(feature = "oauth")]
+pub use device::{DEVICE_COOKIE, DeviceBegun, Polled};
+#[cfg(any(feature = "oauth", feature = "passkey"))]
+pub use flow::FLOW_LASTS;
+pub use magic::{
+    Addresses, DynAddresses, FEWEST_MAGIC_LASTS, Followed, LINK_MARK, Letter, LinkMail, LinkPorts,
+    MAGIC_LASTS, MAGIC_PARAMETER, MAGIC_PURPOSE, MOST_MAGIC_LASTS, MagicLinks, Unusable,
+};
+pub use notice::{DynNotices, Notice, Notices, Unsent};
+#[cfg(feature = "passkey")]
+pub use passkey::{Asked, PASSKEY_COOKIE, PasskeyRegistered, PasskeySignedIn, Passkeys};
+#[cfg(feature = "password")]
+pub use password::{PasswordPorts, Passwords, RESET_LASTS, VERIFY_LASTS};
+pub use policy::{Allowed, Policy, Ruling};
+#[cfg(feature = "oauth")]
+pub use provider::{Callback, Provider, Redirect, SIGN_IN_COOKIE, SignedIn};
+pub use refused::SignInRefusal;
+pub use session::{ABSOLUTE, IDLE, SESSION_COOKIE, Session, Sessions, Started};
+
+/// The first part of the key of every record this crate keeps in the
+/// store, unless the application names another.
+pub const PREFIX: &str = "auth";
+
+#[cfg(test)]
+mod testing;

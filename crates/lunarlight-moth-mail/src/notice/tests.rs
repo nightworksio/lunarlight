@@ -5,9 +5,11 @@ use std::time::Duration;
 use lunarlight_crypto::SharedKey;
 use lunarlight_crypto_rustcrypto::RustCrypto;
 use lunarlight_mailer::{Mailbox, Template};
-use lunarlight_moth_auth::{Addresses, LinkMail, LinkPorts, MagicLinks, Recorded, Unkept};
 use lunarlight_secret::Secret;
-use lunarlight_testkit::{FakeClock, FakeKv, FakeRandom, FakeTransport, answered, sendable};
+use lunarlight_signin::{Addresses, LinkMail, LinkPorts, MagicLinks, Unkept};
+use lunarlight_testkit::{
+    FakeClock, FakeKv, FakeNotices, FakeRandom, FakeTransport, answered, sendable,
+};
 use lunarlight_token::{Keys, Signing, Token};
 
 use super::*;
@@ -108,7 +110,7 @@ fn links(html: bool) -> MagicLinks {
 
 /// What asking `links` for a link by [`ADA`] answers, the link sent
 /// through `sender`.
-fn asked<M: Sender>(links: &MagicLinks, sender: &M) -> bool {
+fn asked<M: Notices>(links: &MagicLinks, sender: &M) -> bool {
     let (who, kv, crypto) = (
         Anybody,
         FakeKv::default(),
@@ -126,11 +128,11 @@ fn asked<M: Sender>(links: &MagicLinks, sender: &M) -> bool {
     run(links.ask(&ports, sender, ADA, None)).is_ok()
 }
 
-/// The notice of a sign-in link, as `lunarlight-moth-auth` hands it over.
+/// The notice of a sign-in link, as `lunarlight-signin` hands it over.
 fn sign_in(html: bool) -> Notice {
-    let recorded = Recorded::new();
-    assert!(asked(&links(html), &recorded));
-    recorded.last().unwrap()
+    let notices = FakeNotices::default();
+    assert!(asked(&links(html), &notices));
+    notices.last().unwrap()
 }
 
 /// What a notifier told of the notices it could not send.
@@ -237,7 +239,7 @@ fn a_notice_is_written_and_handed_to_the_transport() {
 fn the_port_sends_a_notice_and_answers_nothing_else() {
     let heard = Arc::new(Heard::default());
     let notifier = hearing(&heard);
-    assert_eq!(run(Sender::send(&notifier, verify())), Ok(()));
+    assert_eq!(run(Notices::send(&notifier, verify())), Ok(()));
     let written = written(&notifier);
     assert!(written[0].contains("\r\nSubject: V\r\n"), "{}", written[0]);
     assert_eq!(heard.all(), [] as [(&str, MailError); 0]);
@@ -267,12 +269,12 @@ fn a_notice_that_was_not_sent_is_unsent_and_why_is_told_by_its_kind() {
     let telling = hearing(&heard);
     let away = MailError::undelivered(true);
     telling.mailer().transport().fail_next(away.clone());
-    assert_eq!(run(Sender::send(&telling, reset())), Err(Unsent));
+    assert_eq!(run(Notices::send(&telling, reset())), Err(Unsent));
     assert_eq!(heard.all(), [("reset", away.clone())]);
     // The answer is the same with nothing to tell.
     let silent = notifier();
     silent.mailer().transport().fail_next(away);
-    assert_eq!(run(Sender::send(&silent, taken())), Err(Unsent));
+    assert_eq!(run(Notices::send(&silent, taken())), Err(Unsent));
 }
 
 #[test]
@@ -282,7 +284,7 @@ fn an_address_no_mail_is_sent_to_is_unsent_and_named_by_nothing() {
     let notice = Notice::Taken {
         address: "ada@example.test\r\nBcc: eve@example.test".to_owned(),
     };
-    assert_eq!(run(Sender::send(&notifier, notice)), Err(Unsent));
+    assert_eq!(run(Notices::send(&notifier, notice)), Err(Unsent));
     let told = heard.all();
     assert_eq!(told.len(), 1);
     assert_eq!((told[0].0, told[0].1.kind()), ("taken", "bad_mail"));

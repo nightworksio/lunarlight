@@ -23,7 +23,7 @@ mod served {
     use lunarlight_json::{New, Node, Step};
     use lunarlight_moth::doctor::{Check, Finding};
     use lunarlight_moth::{App, Body, Fails, Feature, Health, Limits, Line, Peer, RateLimits};
-    use lunarlight_moth_auth::{AppAuth, Bearer, Bearers};
+    use lunarlight_moth_auth::{AppAuth, Bearer};
     use lunarlight_moth_otel::{Metered as _, Metering, Scraped as _, Temporality};
     use lunarlight_moth_queue::AppQueues as _;
     use lunarlight_moth_tokio::{Backend, Config, DATABASE_URL, Host, HostError, Protocols};
@@ -33,6 +33,7 @@ mod served {
     use lunarlight_rand::{SystemRandom, Undrawn};
     use lunarlight_redact::Redactor;
     use lunarlight_secret::{Secret, SecretText};
+    use lunarlight_signin::Bearers;
     use lunarlight_store::{Dialect, Kv, Limit, Limiter, Rate, Sql as _, Statement};
     use lunarlight_token::{Keys, Mint, Signing};
     use tokio::io::{AsyncReadExt as _, AsyncWriteExt as _};

@@ -1,9 +1,16 @@
 # Auth
 
+[`lunarlight-signin`](../../crates/lunarlight-signin/README.md) says who a
+request is from: sessions in a cookie, a CSRF check, bearer tokens,
+sign-in by a password or by a link sent to an address, OAuth and OpenID
+Connect sign-in, and passkeys. It works without Moth.
+
 [`lunarlight-moth-auth`](../../crates/lunarlight-moth-auth/README.md)
-wires the kit's sign-in components into an application: sessions in a
-cookie, a CSRF check, bearer tokens, sign-in by a password or by a link
-sent to an address, OAuth and OpenID Connect sign-in, and passkeys.
+joins it to an application: `AppAuth`, the arguments a handler takes and
+`AuthRefusal`.
+
+The parts below are `lunarlight-signin`'s. Name both crates, and leave out
+its `password`, `oauth` or `passkey` feature by turning its defaults off.
 
 | Part | What it is | Built on |
 |---|---|---|
@@ -12,7 +19,7 @@ sent to an address, OAuth and OpenID Connect sign-in, and passkeys.
 | `Bearers` | bearer tokens made for a purpose under your keys, each held to its subject's sessions | `token`, `store` |
 | `Passwords` | sign-in by an address and a password, a reset and a verification by a link | `crypto`'s password hashes, `token`, `store`'s limits |
 | `MagicLinks` | sign-in by a link sent to an address, with no password | `token`, `store`'s limits |
-| `Policy`, `Allowed` | who may do what to which thing, asked in a handler | `moth`'s extractors |
+| `Policy`, `Allowed` | who may do what to which thing, asked in a handler | |
 | `Provider` | sign-in by OAuth and OpenID Connect, and a device's sign-in (RFC 8628) | `oauth`, `webhook`'s ID tokens |
 | `Passkeys` | registration and sign-in by passkey | `webauthn` |
 
@@ -31,6 +38,10 @@ extractors:
 | `Allowed<P>` | the policy `P`, asked for who the request is from |
 | `Callback` | the browser back from a provider |
 | `Followed` | the browser that followed a sign-in link |
+
+Each holds the type of its name in `lunarlight-signin` and reads as it, so
+a handler passes `&session` where the engine asks for one. A
+`SignInRefusal` becomes an `AuthRefusal` by `?`.
 
 <!-- from: crates/lunarlight-moth-auth/src/app.rs -->
 
@@ -98,9 +109,9 @@ async fn sign_in(
         .sessions
         .start(kv, &random, &SystemClock, &headers, &subject)
         .await
-        .map_err(Refusal::from)?;
+        .map_err(AuthRefusal)?;
     let mut response = Response::new(subject.into_bytes());
-    started.set(&mut response).map_err(Refusal::from)?;
+    started.set(&mut response).map_err(AuthRefusal)?;
     Ok(response)
 }
 
@@ -130,19 +141,19 @@ It reaches your accounts and your mail through two ports you implement.
 | | `add(address, hash)` | a new account, or none where the address is taken, in one step |
 | | `keep(subject, hash)` | a password's hash in place of the one it had |
 | | `verify(subject)` | the address kept as verified |
-| `Sender` | `send(notice)` | a `Notice` sent to its address: `Verify`, `Reset` or `Taken` |
+| `Notices` | `send(notice)` | a `Notice` sent to its address: `Verify`, `Reset` or `Taken` |
 
 Each port has a twin that is a trait object, `DynAccounts` and
-`DynSender`, for an application that chooses one as it starts. An
+`DynNotices`, for an application that chooses one as it starts. An
 `Unkept` and an `Unsent` each explain themselves as a problem.
 
-[`lunarlight-moth-mail`](mail.md) is a `Sender` that mails each notice
+[`lunarlight-moth-mail`](mail.md) is a `Notices` that mails each notice
 in your words, for an application that writes none of its own.
 
 Over a table of your own, `find` is a `SELECT` and `add` an `INSERT`
 that a unique key refuses. Over a list in memory, as a test keeps them:
 
-<!-- from: crates/lunarlight-moth-auth/src/password/tests.rs -->
+<!-- from: crates/lunarlight-signin/src/password/tests.rs -->
 
 ```rust
 fn find(&self, address: &str) -> impl Future<Output = Result<Option<Account>, Unkept>> + Send {
@@ -153,7 +164,7 @@ fn find(&self, address: &str) -> impl Future<Output = Result<Option<Account>, Un
 }
 ```
 
-<!-- from: crates/lunarlight-moth-auth/src/password/tests.rs -->
+<!-- from: crates/lunarlight-signin/src/password/tests.rs -->
 
 ```rust
 fn add(
@@ -174,7 +185,7 @@ fn add(
 
 A handler hands the ports over as `PasswordPorts`:
 
-<!-- from: crates/lunarlight-moth-auth/src/password/tests.rs -->
+<!-- from: crates/lunarlight-signin/src/password/tests.rs -->
 
 ```rust
 /// The ports of a password's work over `book` and what `held` holds.
@@ -196,7 +207,7 @@ fn ports<'p>(
 `register` makes the account, unverified, and sends the link that
 verifies its address. The address is kept trimmed and in lower case.
 
-<!-- from: crates/lunarlight-moth-auth/src/password/tests.rs -->
+<!-- from: crates/lunarlight-signin/src/password/tests.rs -->
 
 ```rust
 assert_eq!(
@@ -213,7 +224,7 @@ assert_eq!(
 The application writes the notice's token into a link, and the route
 that link names hands it to `verify`:
 
-<!-- from: crates/lunarlight-moth-auth/src/password/tests.rs -->
+<!-- from: crates/lunarlight-signin/src/password/tests.rs -->
 
 ```rust
 assert_eq!((address.as_str(), *lasts), (ADA, VERIFY_LASTS));
@@ -228,7 +239,7 @@ An address that has an account answers the same, and its holder is sent
 `Notice::Taken`. So nobody learns from the answer who has an account,
 and nobody is signed in by asking for one.
 
-<!-- from: crates/lunarlight-moth-auth/src/password/tests.rs -->
+<!-- from: crates/lunarlight-signin/src/password/tests.rs -->
 
 ```rust
 // Nothing was made, and the account's password is the one it had.
@@ -236,7 +247,7 @@ assert_eq!(book.len(), 1);
 assert!(signed_in(&passwords(), &book, &held, ADA, GOOD).is_ok());
 assert_eq!(
     signed_in(&passwords(), &book, &held, ADA, "another password").unwrap_err(),
-    AuthRefusal::Credentials
+    SignInRefusal::Credentials
 );
 assert_eq!(
     sender.sent(),
@@ -251,7 +262,7 @@ assert_eq!(
 `sign_in` answers the `Started` session, whose cookie the answer sets.
 The session the browser carried is ended.
 
-<!-- from: crates/lunarlight-moth-auth/src/password/tests.rs -->
+<!-- from: crates/lunarlight-signin/src/password/tests.rs -->
 
 ```rust
 let sessions = Sessions::new();
@@ -267,11 +278,11 @@ Each address is let five guesses at once and one more a minute, counted
 before the password is checked. Past them the answer is `429` with a
 `Retry-After`:
 
-<!-- from: crates/lunarlight-moth-auth/src/password/tests/signing.rs -->
+<!-- from: crates/lunarlight-signin/src/password/tests/signing.rs -->
 
 ```rust
 // The sixth is refused, right as it is, and begins no session.
-let throttled = AuthRefusal::Throttled {
+let throttled = SignInRefusal::Throttled {
     wait: Some(Duration::from_mins(1)),
 };
 let answered = signed_in(&passwords(), &book, &held, ADA, GOOD);
@@ -289,18 +300,18 @@ hashed again as its holder signs in.
 `verified_only` refuses an account whose address is not verified, and
 says so only to who holds the password:
 
-<!-- from: crates/lunarlight-moth-auth/src/password/tests/signing.rs -->
+<!-- from: crates/lunarlight-signin/src/password/tests/signing.rs -->
 
 ```rust
 let strict = passwords().verified_only();
 assert_eq!(
     signed_in(&strict, &book, &held, ADA, GOOD).unwrap_err(),
-    AuthRefusal::Unverified
+    SignInRefusal::Unverified
 );
 // Who does not hold the password is not told the address is unverified.
 assert_eq!(
     signed_in(&strict, &book, &held, ADA, "a wrong one").unwrap_err(),
-    AuthRefusal::Credentials
+    SignInRefusal::Credentials
 );
 assert_eq!(keys(&held, &["auth", "session"]), Vec::<Vec<String>>::new());
 run(strict.verify(&ports(&book, &held), &token)).unwrap();
@@ -312,7 +323,7 @@ assert!(signed_in(&strict, &book, &held, ADA, GOOD).is_ok());
 `change` asks for the current password, and begins the session again
 under a new id. Every other session of the account is ended:
 
-<!-- from: crates/lunarlight-moth-auth/src/password/tests/signing.rs -->
+<!-- from: crates/lunarlight-signin/src/password/tests/signing.rs -->
 
 ```rust
 let rotated = changed(
@@ -325,17 +336,17 @@ let rotated = changed(
 let rotated = rotated.unwrap();
 assert_eq!(rotated.session().subject(), "u0");
 // A copy of the cookie taken before is of no use.
-assert_eq!(loaded(&held, &before), Err(AuthRefusal::NoSession));
+assert_eq!(loaded(&held, &before), Err(SignInRefusal::NoSession));
 ```
 
-<!-- from: crates/lunarlight-moth-auth/src/password/tests/signing.rs -->
+<!-- from: crates/lunarlight-signin/src/password/tests/signing.rs -->
 
 ```rust
 let kept = changed(&passwords(), &book, &held, &here, (GOOD, "a new password")).unwrap();
 for ended in [&here, &there] {
     assert_eq!(
         loaded(&held, &carrying(ended.cookie())),
-        Err(AuthRefusal::NoSession)
+        Err(SignInRefusal::NoSession)
     );
 }
 let found = loaded(&held, &carrying(kept.cookie())).unwrap();
@@ -350,7 +361,7 @@ ending leaves the password the new one.
 `forgot` answers the same whether the address has an account or not.
 Where it has, the address is sent `Notice::Reset`:
 
-<!-- from: crates/lunarlight-moth-auth/src/password/tests/links.rs -->
+<!-- from: crates/lunarlight-signin/src/password/tests/links.rs -->
 
 ```rust
 assert_eq!(
@@ -361,7 +372,7 @@ assert_eq!(
 
 `reset` sets the new password and signs nobody in:
 
-<!-- from: crates/lunarlight-moth-auth/src/password/tests/links.rs -->
+<!-- from: crates/lunarlight-signin/src/password/tests/links.rs -->
 
 ```rust
 assert_eq!((address.as_str(), *lasts), (ADA, RESET_LASTS));
@@ -371,13 +382,13 @@ assert_eq!(
 );
 ```
 
-<!-- from: crates/lunarlight-moth-auth/src/password/tests/links.rs -->
+<!-- from: crates/lunarlight-signin/src/password/tests/links.rs -->
 
 ```rust
 // The link opened it once.
 assert_eq!(
     reset(&book, &held, token.expose(), "yet another one"),
-    Err(AuthRefusal::NoToken)
+    Err(SignInRefusal::NoToken)
 );
 ```
 
@@ -392,7 +403,7 @@ assert_eq!(
 
 A reset ends every session of the account, in whichever browser:
 
-<!-- from: crates/lunarlight-moth-auth/src/password/tests/links.rs -->
+<!-- from: crates/lunarlight-signin/src/password/tests/links.rs -->
 
 ```rust
 let token = forgotten(&passwords(), &book, &held, ADA).unwrap();
@@ -400,7 +411,7 @@ assert_eq!(reset(&book, &held, &token, "a new password"), Ok(()));
 for ended in [&laptop, &phone] {
     assert_eq!(
         loaded(&held, &carrying(ended.cookie())),
-        Err(AuthRefusal::NoSession)
+        Err(SignInRefusal::NoSession)
     );
 }
 ```
@@ -411,7 +422,7 @@ session begun under the old password between the two is ended too.
 A bearer token of the account, issued in the second of the reset or
 before it, is refused `bearer_ended` from then on.
 
-A `Sender` that hands the notice to a queue and answers at once keeps
+A `Notices` that hands the notice to a queue and answers at once keeps
 the time of an answer from saying what the answer does not.
 
 | Refused as | Status | Where |
@@ -433,19 +444,20 @@ callback's address and the words of the mail.
 | You give | What it is |
 |---|---|
 | `Addresses` | a port: the subject that signs in by an address, or none |
-| `Sender` | the port a password's notices go through; it is handed `Notice::SignIn` |
+| `Notices` | the port a password's notices go through; it is handed `Notice::SignIn` |
 | `LinkMail` | a subject, a text and an HTML part, with `{link}` where the link goes |
 
 | Call | What it does |
 |---|---|
-| `ask(ports, sender, address, peer)` | counts the address and the client, and mails the link where the address signs somebody in |
+| `ask(ports, notices, address, client)` | counts the address and the client, and mails the link where the address signs somebody in |
 | `check(ports, sessions, followed)` | the link's subject, with nothing spent |
 | `open(ports, sessions, followed)` | spends the link and begins the session |
 
 A link lasts fifteen minutes. `lasts` sets it, within a minute to an
 hour. An address is let three links at once and one more every ten
 minutes, and a client ten at once and one more a minute; `mails` and
-`clients` set them.
+`clients` set them. The client is a text that names it, as a `Peer`'s
+`subject` does, or none.
 
 The link is written into your text as it is, and into your HTML part
 escaped, so it goes between the quotes of an `href`.
@@ -458,7 +470,7 @@ token and writes the mail. Nothing is sent to an address nobody signs in
 by.
 
 Two things are yours to keep alike. Your `Addresses` takes as long to
-find nobody as to find somebody. Your `Sender` hands the mail to a queue
+find nobody as to find somebody. Your `Notices` hands the mail to a queue
 and answers at once.
 
 ### The callback
@@ -486,7 +498,7 @@ browser carried.
 
 ### A link refused
 
-Every link that can no longer be used is `AuthRefusal::Link`, `400`,
+Every link that can no longer be used is `SignInRefusal::Link`, `400`,
 with one sentence. Its `Unusable` names why for your log: the token's
 own kind, `ended` or `nobody`.
 
@@ -521,8 +533,7 @@ ability, who asks, and the thing it is asked of.
 <!-- from: crates/lunarlight-moth-auth/src/policy/tests.rs -->
 
 ```rust
-/// A note is read by its owner and, where it is public, by anyone
-/// signed in; from anyone else it is hidden.
+/// A note is read by its owner alone; from anyone else it is hidden.
 struct ReadNote;
 
 impl Policy for ReadNote {
@@ -532,7 +543,7 @@ impl Policy for ReadNote {
     const ABILITY: &str = "note.read";
 
     fn rules(session: &Session, note: &Note) -> Ruling {
-        Ruling::visible_if(note.public || note.owner == session.subject())
+        Ruling::visible_if(note.owner == session.subject())
     }
 }
 ```
@@ -565,7 +576,7 @@ answer does not say what exists.
 `Policy::first` rules of the subject alone, before anything is looked
 up: an administrator may, a suspended account may not.
 
-<!-- from: crates/lunarlight-moth-auth/src/policy/tests.rs -->
+<!-- from: crates/lunarlight-signin/src/policy/tests.rs -->
 
 ```rust
 fn first(session: &Session) -> Option<Ruling> {
@@ -581,7 +592,7 @@ fn first(session: &Session) -> Option<Ruling> {
 A policy is a plain function, so a test asks it with no application, no
 request and no store:
 
-<!-- from: crates/lunarlight-moth-auth/src/policy/tests.rs -->
+<!-- from: crates/lunarlight-signin/src/policy/tests.rs -->
 
 ```rust
 // The rule itself, of a subject of the application's own.
@@ -642,4 +653,5 @@ with `Allowed::of`.
 
 The components underneath are on [tokens, passkeys and push](../components/crypto.md)
 and [services](../components/services.md#oauth). The specification is
-[moth-auth.md](../spec/moth-auth.md).
+[l3-signin.md](../spec/l3-signin.md), and
+[moth-auth.md](../spec/moth-auth.md) for what joins it to an application.

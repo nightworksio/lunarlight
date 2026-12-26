@@ -1,0 +1,295 @@
+//! The accounts of an application, who signs in by an address, and what a
+//! person is sent, in memory.
+
+use std::collections::BTreeMap;
+
+use lunarlight_secret::Secret;
+use lunarlight_signin::{Account, Accounts, Addresses, Notice, Notices, Unkept, Unsent};
+
+use crate::awaited::awaited;
+use crate::held::Held;
+
+/// An [`Accounts`] in memory: each account it is asked to add is
+/// `account-1`, `account-2` and on, one to an address. It can be told to
+/// fail.
+#[derive(Debug, Default)]
+pub struct FakeAccounts {
+    held: Held<Book>,
+}
+
+/// The accounts, in the order they were made.
+#[derive(Default)]
+struct Book {
+    accounts: Vec<Account>,
+    fails: bool,
+}
+
+impl Book {
+    /// It, unless it was told to fail this once.
+    fn answering(&mut self) -> Result<&mut Vec<Account>, Unkept> {
+        if std::mem::take(&mut self.fails) {
+            return Err(Unkept);
+        }
+        Ok(&mut self.accounts)
+    }
+
+    /// The account of `subject` replaced by what `changed` makes of it. An
+    /// account that is not there is none to change.
+    fn change(
+        &mut self,
+        subject: &str,
+        changed: impl FnOnce(Account) -> Account,
+    ) -> Result<(), Unkept> {
+        let accounts = self.answering()?;
+        let found = accounts
+            .iter_mut()
+            .find(|account| account.subject() == subject);
+        if let Some(account) = found {
+            *account = changed(account.clone());
+        }
+        Ok(())
+    }
+}
+
+impl FakeAccounts {
+    /// `account` kept with the others, as one made before the test began.
+    pub fn hold(&self, account: Account) {
+        self.held.lock().accounts.push(account);
+    }
+
+    /// Fails the next call, with nothing read or written.
+    pub fn fail_next(&self) {
+        self.held.lock().fails = true;
+    }
+
+    /// Every account, in the order they were made.
+    #[must_use]
+    pub fn all(&self) -> Vec<Account> {
+        self.held.lock().accounts.clone()
+    }
+
+    fn first(&self, is: impl Fn(&Account) -> bool) -> Result<Option<Account>, Unkept> {
+        let mut held = self.held.lock();
+        let accounts = held.answering()?;
+        Ok(accounts.iter().find(|account| is(account)).cloned())
+    }
+
+    fn add_now(&self, address: &str, hash: &Secret<String>) -> Result<Option<String>, Unkept> {
+        let mut held = self.held.lock();
+        let accounts = held.answering()?;
+        if accounts.iter().any(|one| one.address() == address) {
+            return Ok(None);
+        }
+        let subject = format!("account-{}", accounts.len().saturating_add(1));
+        accounts.push(Account::new(subject.as_str(), address).password(hash.clone()));
+        Ok(Some(subject))
+    }
+}
+
+impl Accounts for FakeAccounts {
+    async fn find(&self, address: &str) -> Result<Option<Account>, Unkept> {
+        awaited(|| self.first(|account| account.address() == address)).await
+    }
+
+    async fn of(&self, subject: &str) -> Result<Option<Account>, Unkept> {
+        awaited(|| self.first(|account| account.subject() == subject)).await
+    }
+
+    async fn add(&self, address: &str, hash: &Secret<String>) -> Result<Option<String>, Unkept> {
+        awaited(|| self.add_now(address, hash)).await
+    }
+
+    async fn keep(&self, subject: &str, hash: &Secret<String>) -> Result<(), Unkept> {
+        let kept = |account: Account| account.password(hash.clone());
+        awaited(|| self.held.lock().change(subject, kept)).await
+    }
+
+    async fn verify(&self, subject: &str) -> Result<(), Unkept> {
+        let verified = |account: Account| account.verified(true);
+        awaited(|| self.held.lock().change(subject, verified)).await
+    }
+}
+
+/// An [`Addresses`] of the addresses a test names, each signing in as the
+/// subject beside it, and nobody by any other. It can be told to fail.
+#[derive(Debug, Default)]
+pub struct FakeAddresses {
+    held: Held<Known>,
+}
+
+#[derive(Default)]
+struct Known {
+    subjects: BTreeMap<String, String>,
+    fails: bool,
+}
+
+impl FakeAddresses {
+    /// `subject` signing in by `address` from now on.
+    pub fn admit(&self, address: &str, subject: &str) {
+        let mut held = self.held.lock();
+        held.subjects.insert(address.to_owned(), subject.to_owned());
+    }
+
+    /// Fails the next call.
+    pub fn fail_next(&self) {
+        self.held.lock().fails = true;
+    }
+
+    fn subject_now(&self, address: &str) -> Result<Option<String>, Unkept> {
+        let mut held = self.held.lock();
+        if std::mem::take(&mut held.fails) {
+            return Err(Unkept);
+        }
+        Ok(held.subjects.get(address).cloned())
+    }
+}
+
+impl Addresses for FakeAddresses {
+    async fn subject(&self, address: &str) -> Result<Option<String>, Unkept> {
+        awaited(|| self.subject_now(address)).await
+    }
+}
+
+/// A [`Notices`] that sends nothing and keeps every notice it is handed,
+/// in their order: a test reads the token a link would carry from what it
+/// kept. It can be told to fail, and keeps the notice all the same, as a
+/// mail service that is down was handed one.
+#[derive(Debug, Default)]
+pub struct FakeNotices {
+    held: Held<Handed>,
+}
+
+#[derive(Default)]
+struct Handed {
+    notices: Vec<Notice>,
+    fails: bool,
+}
+
+impl FakeNotices {
+    /// Fails the next notice, which is kept.
+    pub fn fail_next(&self) {
+        self.held.lock().fails = true;
+    }
+
+    /// Every notice it was handed, the first first.
+    #[must_use]
+    pub fn sent(&self) -> Vec<Notice> {
+        self.held.lock().notices.clone()
+    }
+
+    /// The notice it was handed last, taken from what it holds; none
+    /// where it holds none.
+    #[must_use]
+    pub fn last(&self) -> Option<Notice> {
+        self.held.lock().notices.pop()
+    }
+
+    fn send_now(&self, notice: Notice) -> Result<(), Unsent> {
+        let mut held = self.held.lock();
+        held.notices.push(notice);
+        if std::mem::take(&mut held.fails) {
+            Err(Unsent)
+        } else {
+            Ok(())
+        }
+    }
+}
+
+impl Notices for FakeNotices {
+    async fn send(&self, notice: Notice) -> Result<(), Unsent> {
+        awaited(|| self.send_now(notice)).await
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::testing::finished;
+
+    /// The hash a test keeps in a password's place.
+    fn hash(text: &str) -> Secret<String> {
+        Secret::new(text.to_owned())
+    }
+
+    /// The notice that `address` signs in already.
+    fn taken(address: &str) -> Notice {
+        Notice::Taken {
+            address: address.to_owned(),
+        }
+    }
+
+    #[test]
+    fn an_account_is_added_once_by_its_address_and_read_by_both_its_names() {
+        let accounts = FakeAccounts::default();
+        accounts.hold(Account::new("ada", "ada@example.test"));
+        let added = finished(accounts.add("bo@example.test", &hash("one")));
+        assert_eq!(added, Ok(Some("account-2".to_owned())));
+        let again = finished(accounts.add("bo@example.test", &hash("two")));
+        assert_eq!(again, Ok(None));
+        let expected = Account::new("account-2", "bo@example.test").password(hash("one"));
+        let found = finished(accounts.find("bo@example.test"));
+        assert_eq!(found, Ok(Some(expected.clone())));
+        assert_eq!(finished(accounts.of("account-2")), Ok(Some(expected)));
+        assert_eq!(finished(accounts.of("bo@example.test")), Ok(None));
+        assert_eq!(accounts.all().len(), 2);
+    }
+
+    #[test]
+    fn a_password_and_a_verification_change_the_account_they_name_alone() {
+        let accounts = FakeAccounts::default();
+        let (ada, bo) = (
+            Account::new("ada", "ada@example.test"),
+            Account::new("bo", "bo@example.test"),
+        );
+        accounts.hold(ada.clone());
+        accounts.hold(bo.clone());
+        assert_eq!(finished(accounts.keep("bo", &hash("new"))), Ok(()));
+        assert_eq!(finished(accounts.verify("bo")), Ok(()));
+        assert_eq!(finished(accounts.verify("nobody")), Ok(()));
+        let changed = bo.password(hash("new")).verified(true);
+        assert_eq!(accounts.all(), [ada, changed]);
+    }
+
+    #[test]
+    fn the_accounts_fail_once_and_change_nothing() {
+        let accounts = FakeAccounts::default();
+        accounts.fail_next();
+        assert_eq!(finished(accounts.add("a", &hash("h"))), Err(Unkept));
+        assert_eq!(accounts.all(), Vec::<Account>::new());
+        accounts.hold(Account::new("ada", "a"));
+        accounts.fail_next();
+        assert_eq!(finished(accounts.verify("ada")), Err(Unkept));
+        accounts.fail_next();
+        assert_eq!(finished(accounts.find("a")), Err(Unkept));
+        let found = finished(accounts.find("a"));
+        assert_eq!(found, Ok(Some(Account::new("ada", "a"))));
+    }
+
+    #[test]
+    fn whoever_was_admitted_signs_in_by_their_address_and_nobody_else() {
+        let addresses = FakeAddresses::default();
+        addresses.admit("ada@example.test", "ada");
+        addresses.fail_next();
+        assert_eq!(finished(addresses.subject("ada@example.test")), Err(Unkept));
+        assert_eq!(
+            finished(addresses.subject("ada@example.test")),
+            Ok(Some("ada".to_owned()))
+        );
+        assert_eq!(finished(addresses.subject("bo@example.test")), Ok(None));
+    }
+
+    #[test]
+    fn a_notice_is_kept_in_its_order_whether_it_was_sent_or_not() {
+        let notices = FakeNotices::default();
+        assert_eq!(finished(notices.send(taken("a"))), Ok(()));
+        notices.fail_next();
+        assert_eq!(finished(notices.send(taken("b"))), Err(Unsent));
+        assert_eq!(finished(notices.send(taken("c"))), Ok(()));
+        assert_eq!(notices.sent(), [taken("a"), taken("b"), taken("c")]);
+        assert_eq!(notices.last(), Some(taken("c")));
+        assert_eq!(notices.sent().len(), 2);
+        // One that is not awaited was handed nothing.
+        drop(notices.send(taken("d")));
+        assert_eq!(notices.sent().len(), 2);
+    }
+}

@@ -16,8 +16,9 @@
 //!   be told to fail or to lose its writes to another process.
 //!   [`FakeSender`] keeps each message a queue is sent, [`FakeInstances`]
 //!   each instance of a workflow it is asked to start, and [`FakeJournal`]
-//!   the record of each step. [`FakeTransport`] keeps each mail it is
-//!   handed. [`FakeFunction`] and
+//!   the record of each step. [`FakeAccounts`] and [`FakeAddresses`] hold
+//!   who signs in, [`FakeNotices`] keeps each notice a person is sent, and
+//!   [`FakeTransport`] each mail it is handed. [`FakeFunction`] and
 //!   [`FakeServe`] answer an invocation and a request as the test says,
 //!   and keep what they were handed. [`FakeCrypto`] signs, verifies, seals
 //!   and agrees keys with no cryptography in it, for the test of what
@@ -128,6 +129,7 @@
     feature = "mailer",
     feature = "pace",
     feature = "queue",
+    feature = "signin",
     feature = "socket",
     feature = "store",
     feature = "webhook",
@@ -160,6 +162,7 @@ pub mod golden;
     feature = "pace",
     feature = "queue",
     feature = "rand",
+    feature = "signin",
     feature = "socket",
     feature = "store",
     feature = "workflow"
@@ -205,6 +208,8 @@ mod secrets;
 #[cfg(feature = "webhook")]
 mod seen;
 mod sendable;
+#[cfg(feature = "signin")]
+mod signin;
 #[cfg(feature = "silent")]
 mod silent;
 #[cfg(feature = "store-spin")]
@@ -273,6 +278,8 @@ pub use secrets::{FakeSecrets, escaping_secret, exposed, kept_secrets, long_secr
 #[cfg(feature = "webhook")]
 pub use seen::FakeSeen;
 pub use sendable::sendable;
+#[cfg(feature = "signin")]
+pub use signin::{FakeAccounts, FakeAddresses, FakeNotices};
 #[cfg(feature = "silent")]
 pub use silent::SilentHost;
 #[cfg(feature = "store-spin")]

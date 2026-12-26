@@ -42,7 +42,7 @@ not bring the others with it.
    | L0 base | `lines`, `glob`, `port`, `backoff`, `named`, `ip`, `cbor`, `bytes`, `calendar`, `unicode`, `encoding`, `lock`; then `clock`, `rand`, `shown`, `units`, `idna`; then `secret` |
    | L1 values | `problem`, `directive`; then `http`, `locale`, `xml`, `json`, `yaml`, `toml`, `version`, `schedule`, `csv`, `ident`, `gitconfig`, `tar`, `gzip`, `url`, `merge`, `crypto`; then `socket`, `sse`, `schema`, `trace`, and `crypto`'s adapter `crypto-rustcrypto`; then `codegen`, `cloudevents`, and the adapters `crypto-native` and `crypto-webcrypto` |
    | L2 engines | `slack`, `redact`, `webhook`, `statement`, `messageformat`, `facts`, `markdown`, `aws`, `feed`, `signature`, `oauth`, `codeowners`, `hls`, `ci`, `oci`, `mail`, `forge`, `config`, `llm`, `token`, `webpush`, `ical`, `webauthn`, `session`, `registry`, `crawl`, `jsonld`, `translate`, `mcp`, `browser`, `prose`; then `gateway`, `activitypub`, and the adapters `aws-lambda`, `llm-workers` and `llm-spin`; then `chat` |
-   | L3 edges | `egress`, `pace`, `store`, `files`; then `cache`, over `store`, `native`, what the native adapters share, `store-postgres-dialect` and `store-sqlite-dialect`, what the backends over one database share, and the adapters that use none of the three; then the adapters that use one of them, `store-js`, the glue of the JavaScript backends, among them, and `trace-grpc`; then the backends that use `store-js` |
+   | L3 edges | `egress`, `pace`, `store`, `files`; then `cache`, over `store`, `native`, what the native adapters share, `store-postgres-dialect` and `store-sqlite-dialect`, what the backends over one database share, `workflow`, `mailer` and `signin`, and the adapters that use none of the three; then the adapters that use one of them, `store-js`, the glue of the JavaScript backends, among them, and `trace-grpc`; then the backends that use `store-js`, and `queue` and `sql` |
    | L4 proof | `testkit`, `cassette`, `doctor` |
 
    A rank is no choice. A component that names none of its own layer is
@@ -104,7 +104,7 @@ not bring the others with it.
    | L0 | `base16ct`, `base64`, `getrandom`, `jiff`, `js-sys`, `serde`, `unicode-segmentation`, `zeroize` |
    | L1 | `argon2`, `base64`, `blowfish`, `http`, `jiff`, `pbkdf2`, `quick-xml`, `saphyr-parser`, `serde`, `serde_json`, `sha1`, `sha2`, `zeroize` |
    | L2 | `aho-corasick`, `ed25519-compact`, `fixed_decimal`, `hmac`, `icu_calendar`, `icu_datetime`, `icu_decimal`, `icu_list`, `icu_locale_core`, `icu_normalizer`, `jiff`, `markdown`, `oxc_allocator`, `oxc_ast`, `oxc_ast_visit`, `oxc_parser`, `oxc_span`, `oxc_str`, `php-ast`, `php-lexer`, `php-rs-parser`, `proc-macro2`, `regex`, `serde`, `serde_json`, `sha1`, `sha2`, `syn`, `unicode-segmentation`, `url`, `zeroize` |
-   | L3 | `jiff`, `serde_json`, `unicode-segmentation`, `url` |
+   | L3 | `http`, `jiff`, `serde`, `serde_json` |
    | L4 | `aho-corasick`, `jiff`, `serde`, `serde_json` |
 
    A row may keep a list of its own, which holds its crate whatever its

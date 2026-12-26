@@ -13,7 +13,8 @@ Moth, and a feature crate joins it to an application
 | `queue` | L3, rank 3 | messages, consumers, tries, dead letters, the marks of work done and the queue in a table | `moth-queue`: `AppQueues`, an application's consumers |
 | `sql` | L3, rank 3 | typed statements, rows, pages, cursors, factories and the runner of migrations | `moth-sql`: `AppSql`, migrations run as an application starts |
 | `workflow` | L3, rank 1 | steps, their journal, the port of instances and the engine over a store | `moth-workflow`: `AppWorkflows`, an application's workflows and their job |
-| `mailer` | L3, rank 1 | the mailer, its transports, its errors and the wording of a notice | `moth-mail`: the notices of `moth-auth` sent through it |
+| `mailer` | L3, rank 1 | the mailer, its transports, its errors and the wording of a notice | `moth-mail`: the notices of `signin` sent through it |
+| `signin` | L3, rank 1 | sessions, bearer tokens, sign-in by a password, a link, a provider or a passkey, the check of a request's origin, policies and every refusal | `moth-auth`: `AppAuth`, which admits a request's session and token, and the arguments of a handler |
 
 Each is an edge: it reads a clock, draws random bytes and reaches a store,
 a database or a server, each through a port it is handed. None is a
@@ -21,13 +22,14 @@ runtime's, and each builds for both wasm32 targets.
 
 A rank is what a crate's dependencies give it (SPEC 2.2), its tests'
 among them. `queue` and `sql` are tested over SQLite in memory,
-`store-sqlite`, which stands at rank 2. `workflow` and `mailer` name
-`pace` alone, or `pace` and `store`, at rank 0.
+`store-sqlite`, which stands at rank 2. `workflow`, `mailer` and
+`signin` name `pace`, `store` or both, at rank 0.
 
 ## What goes where
 
 - **A new component** where a program without Moth would take the part by
-  itself. `queue`, `sql`, `workflow` and `mailer` are each one.
+  itself. `queue`, `sql`, `workflow`, `mailer` and `signin` are each
+  one.
 - **A component there is** where the type is its subject. `Failure` is
   read from an answer by `pace`'s own `Retry`, so it is `pace`'s, and no
   engine names another for it.
@@ -52,15 +54,22 @@ of its stored form, the same whoever runs it:
 - `sql`'s record of migrations is `lunarlight_sql_migrations`, its own
   layout under the history `lunarlight-sql`, and a cursor is signed for
   `lunarlight-sql.cursor.v1`;
-- `workflow`'s keys are below `lunarlight-workflow`.
+- `workflow`'s keys are below `lunarlight-workflow`;
+- `signin`'s keys are below `auth` unless the program names another
+  prefix, and its cookies are `__Host-session`, `__Host-sign-in`,
+  `__Host-device` and `__Host-passkey`.
 
 A store that holds an engine's rows under other names is brought to these
 before the program starts, by the SQL its README gives.
 
 ## Sign-in
 
-`moth-auth` holds its engine and its extractors in one crate, over the
-components `session`, `token`, `oauth`, `webauthn`, `webhook` and
-`crypto`'s `password`. Its `Session`, its `Bearer` and its refusals are
-what a handler takes and answers, by traits of Moth's core that only the
-crate of the trait or of the type may implement.
+`signin` is one component, and three parts of it are features. What each
+way of signing in speaks is a component already: `crypto`'s `password`,
+`session`, `token`, `oauth`, `webhook` and `webauthn`. What is left is what
+they keep between two requests, in one store, and what ends it together.
+
+It reads and answers the `http` crate's types, so any server that speaks
+those stands before it. `moth-auth` holds a type of its own for each
+argument of a handler, over the engine's, and `AuthRefusal`, into which
+the engine's `SignInRefusal` converts, so that `?` hands it on.

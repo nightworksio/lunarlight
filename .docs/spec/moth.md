@@ -617,23 +617,22 @@ instance is known there by its workflow's name and its id joined by
 
 ## Auth
 
-How `moth-auth` signs a client or a person in, what it keeps of them
-and what it refuses are in [Moth's auth](moth-auth.md).
+How a client or a person is signed in is [`signin`](l3-signin.md)'s, a
+component of the kit, and how `moth-auth` joins it to an application is in
+[Moth's auth](moth-auth.md).
 
 ## Mail
 
 An application sends its mail through [`mailer`](l3-work.md), a component
 of the kit, over the dialer or the HTTP client its host gives.
 
-`moth-mail`'s `Notifier` is `moth-auth`'s `Sender` over one: a link that
+`moth-mail`'s `Notifier` is `signin`'s `Notices` over one: a link that
 verifies or resets is written into the application's wording, a sign-in
-link's mail is sent as `moth-auth` wrote it, and the port answers `Unsent`
+link's mail is sent as `signin` wrote it, and the port answers `Unsent`
 for any failure. A wording that leaves a notice out is refused as the
 application starts.
 
-A feature crate names no other but `moth-mail`, a rank above the rest,
-which names `moth-auth`, whose port for a notice it implements.
-`moth-auth` names no mail.
+A feature crate names no other.
 
 ## Observing
 

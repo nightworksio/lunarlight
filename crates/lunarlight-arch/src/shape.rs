@@ -345,9 +345,14 @@ const CLOSED: &[(&str, &str)] = &[("secret", "SecretError")];
 /// The framework's `Refusal` holds the wait of its own rate limit, which
 /// it writes into the `Retry-After` of the answer it is: its
 /// `retry_after()` is the whole seconds that header names, and the wait it
-/// is counted from is no service's word. So does the `AuthRefusal` of its
-/// sign-in, for the limits of an address and of an account.
-const SERVED: &[(&str, &str)] = &[("moth", "Refusal"), ("moth-auth", "AuthRefusal")];
+/// is counted from is no service's word. So does the `SignInRefusal` of
+/// `signin`, for the limits of an address and of an account, and the
+/// framework's `AuthRefusal`, which answers it.
+const SERVED: &[(&str, &str)] = &[
+    ("moth", "Refusal"),
+    ("moth-auth", "AuthRefusal"),
+    ("signin", "SignInRefusal"),
+];
 
 /// What is wrong with the errors and the kinds among one crate's shipped
 /// items. An enum named in `closed` may leave out `#[non_exhaustive]`.

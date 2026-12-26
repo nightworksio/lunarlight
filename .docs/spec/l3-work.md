@@ -2,8 +2,11 @@
 
 Part of [SPEC.md](../../SPEC.md), whose section 2.2 places every layer
 and says what a component of each may use. These are the edges an
-application's own work runs over; the others are in [L3 edges](l3.md) and
-[L3 edges that keep data](l3-storage.md). [Moth](moth.md) joins each to
+application's own work runs over; the others are in [L3 edges](l3.md),
+[L3 edges that keep data](l3-storage.md) and [L3's edge of
+sign-in](l3-signin.md).
+
+[Moth](moth.md) joins each to
 an application, and a program takes each with no crate of Moth, as
 [Moth's engines](moth-engines.md) says.
 

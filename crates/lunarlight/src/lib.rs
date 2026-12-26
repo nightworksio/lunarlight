@@ -313,6 +313,9 @@ pub use lunarlight_workflow as workflow;
 #[cfg(feature = "mailer")]
 pub use lunarlight_mailer as mailer;
 
+#[cfg(feature = "signin")]
+pub use lunarlight_signin as signin;
+
 #[cfg(feature = "store")]
 pub use lunarlight_store as store;
 

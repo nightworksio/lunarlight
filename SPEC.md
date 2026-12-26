@@ -258,16 +258,15 @@ L3 edges     .0 egress · pace · store · files
                 egress-fastly · store-postgres-dialect · store-sqlite-dialect
                 store-dynamodb · store-forge · store-fastly-kv · files-std
                 files-s3 · files-r2 · files-forge · workflow
-                mailer
+                mailer · signin
              .2 egress-reqwest · egress-tokio · trace-grpc · store-js
                 store-postgres · store-spin · store-sqlite
              .3 store-d1 · store-deno-kv · store-durable-object · queue
                 sql
 L4 proof     testkit · cassette · doctor
 moth core    moth
-moth features .0 moth-sql · moth-queue · moth-workflow · moth-auth
-                 moth-otel · moth-contract
-              .1 moth-mail
+moth features moth-sql · moth-queue · moth-workflow · moth-auth
+              moth-otel · moth-contract · moth-mail
 moth hosts   moth-tokio · moth-workers · moth-spin · moth-fastly · moth-lambda
              moth-cli
 moth derive  moth-derive
@@ -332,6 +331,8 @@ What stands above another in its own layer, and why:
   tries a step again as `queue` does a message.
 - **L3, over `pace`.** `mailer` sends what `mail` writes, and answers a mail
   that was not sent as a failure `pace` decides a try by.
+- **L3, over `store`.** `signin` keeps a session, a sign-in under way and a
+  limit's count in the store's keys and values.
 - **L3, over an adapter, for its tests.** A rank counts a crate's tests:
   those of `queue` and `sql` are run over `store-sqlite`.
 - **Adapters.** An adapter uses the component it adapts, so it stands a
@@ -423,11 +424,11 @@ Each layer's components are described in a file of their own:
   `webpush`, `ical`, `webauthn`, `session`, `registry`, `crawl`, `jsonld`,
   `translate`, `mcp`, `browser`, `prose`, `activitypub` and `chat`.
 - [L3 edges](.docs/spec/l3.md), [those that keep
-  data](.docs/spec/l3-storage.md), and [those that carry an application's
-  work](.docs/spec/l3-work.md): `egress`, `native`, `trace-grpc`, `pace`, `store`, `cache`,
+  data](.docs/spec/l3-storage.md), [those that carry an application's
+  work](.docs/spec/l3-work.md), and [sign-in](.docs/spec/l3-signin.md): `egress`, `native`, `trace-grpc`, `pace`, `store`, `cache`,
   `store-js`, `store-postgres-dialect`, `store-sqlite-dialect`, `files`,
   `files-std`, `files-s3`, `files-r2`, `files-forge`, `queue`,
-  `sql`, `workflow`, `mailer`.
+  `sql`, `workflow`, `mailer`, `signin`.
 - [L4 proof](.docs/spec/l4.md): `testkit`, `cassette`, `doctor`.
 
 ### 2.3 Bindings

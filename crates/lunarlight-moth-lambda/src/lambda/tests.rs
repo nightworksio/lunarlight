@@ -11,12 +11,13 @@ use lunarlight_crypto_rustcrypto::RustCrypto;
 use lunarlight_http::Headers;
 use lunarlight_http::Method::{Get, Post};
 use lunarlight_moth::{Fired, Text};
-use lunarlight_moth_auth::{AppAuth, Bearer, Bearers};
+use lunarlight_moth_auth::{AppAuth, Bearer};
 use lunarlight_moth_queue::AppQueues as _;
 use lunarlight_queue::{Consumer, Failure as Failed, Queue, Queues, Received};
 use lunarlight_rand::{SystemRandom, Undrawn};
 use lunarlight_schedule::{Cron, Schedule};
 use lunarlight_secret::Secret;
+use lunarlight_signin::Bearers;
 use lunarlight_testkit::{ScriptedHttp, answered};
 use lunarlight_token::{Keys, Mint, Signing};
 

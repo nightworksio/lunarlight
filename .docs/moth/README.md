@@ -97,7 +97,7 @@ assert_eq!(response.body(), b"Buy milk");
 | [`lunarlight-moth-sql`](../../crates/lunarlight-moth-sql/README.md) | migrations run as an application starts, over [`lunarlight-sql`](../../crates/lunarlight-sql/README.md) |
 | [`lunarlight-moth-queue`](../../crates/lunarlight-moth-queue/README.md) | the consumers of an application's queues, over [`lunarlight-queue`](../../crates/lunarlight-queue/README.md) |
 | [`lunarlight-moth-workflow`](../../crates/lunarlight-moth-workflow/README.md) | an application's workflows, kept for its host, over [`lunarlight-workflow`](../../crates/lunarlight-workflow/README.md) |
-| [`lunarlight-moth-auth`](../../crates/lunarlight-moth-auth/README.md) | sessions, CSRF, bearer tokens, sign-in by password, OAuth and OpenID sign-in, passkeys, policies |
+| [`lunarlight-moth-auth`](../../crates/lunarlight-moth-auth/README.md) | a request's session, bearer token and policies as a handler's arguments, over [`lunarlight-signin`](../../crates/lunarlight-signin/README.md) |
 | [`lunarlight-moth-otel`](../../crates/lunarlight-moth-otel/README.md) | a span per request and job, metrics, Prometheus |
 | [`lunarlight-moth-contract`](../../crates/lunarlight-moth-contract/README.md) | OpenAPI, typed clients, and a check against the released contract |
 | [`lunarlight-moth-mail`](../../crates/lunarlight-moth-mail/README.md) | sign-in's notices sent as mail, over [`lunarlight-mailer`](../../crates/lunarlight-mailer/README.md) |

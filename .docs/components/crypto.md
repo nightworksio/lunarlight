@@ -163,7 +163,7 @@ Passkeys on the server: a registration's attestation and a sign-in's
 assertion checked, as Web Authentication Level 3 has a relying party
 check them, with Apple's App Attest and Android's key attestation
 beside. The challenge and the stored credential are yours to keep;
-`lunarlight-moth-auth`'s `Passkeys` keeps them in the store.
+`lunarlight-signin`'s `Passkeys` keeps them in the store.
 
 See the [crate README](../../crates/lunarlight-webauthn/README.md),
 [the spec](../spec/l2.md), the
@@ -178,7 +178,7 @@ stands against its idle and absolute limits, and the check that a
 request which changes something came from the application's own pages,
 by its `Sec-Fetch-Site` and `Origin` and else its form's token.
 
-`lunarlight-moth-auth`'s `Sessions` and `Csrf` keep and guard sessions
+`lunarlight-signin`'s `Sessions` and `Csrf` keep and guard sessions
 through it.
 
 See the [crate README](../../crates/lunarlight-session/README.md),
