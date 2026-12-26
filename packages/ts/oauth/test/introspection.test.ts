@@ -145,6 +145,23 @@ describe('an opaque token', () => {
         expect(await world.asked(long.slice(1))).toBe('nobody');
     });
 
+    test('that does not start as the issuers do is asked of nobody', async () => {
+        const world = new World(
+            [
+                { active: true, sub: 'one' },
+                { active: true, sub: 'two' },
+            ],
+            {
+                prefixes: ['nwt_', 'old-'],
+            },
+        );
+        for (const token of ['opaque', 'nwt', 'NWT_a', 'a-nwt_b']) {
+            expect(await world.asked(token)).toEqual(['malformed']);
+        }
+        expect(world.sent).toEqual([]);
+        expect([await world.asked('nwt_a'), await world.asked('old-b')]).toEqual(['one', 'two']);
+    });
+
     test('whose issuer does not answer is unchecked', async () => {
         const world = new World([
             undefined,
@@ -215,7 +232,7 @@ describe('an answer', () => {
         expect(await world.asked()).toEqual(['inactive']);
     });
 
-    test('is kept for its own token, and a refusal for none', async () => {
+    test('is kept for its own token, and a refusal for its own', async () => {
         const world = new World([
             { active: true, sub: 'one' },
             { active: true, sub: 'two' },
@@ -223,10 +240,59 @@ describe('an answer', () => {
             { active: true, sub: 'three' },
         ]);
         const asked: unknown[] = [];
-        for (const token of ['a', 'b', 'a', 'c', 'c']) {
+        for (const token of ['a', 'b', 'a', 'c', 'c', 'd']) {
             asked.push(await world.asked(token));
         }
-        expect(asked).toEqual(['one', 'two', 'one', ['inactive'], 'three']);
+        expect(asked).toEqual(['one', 'two', 'one', ['inactive'], ['inactive'], 'three']);
+    });
+
+    test('that refuses a token is kept for ten seconds, and no longer than another', async () => {
+        for (const [asking, lasts] of [
+            [{}, 10_000],
+            [{ keep: 5 }, 5000],
+        ] as const) {
+            const world = new World([{ active: false }, { active: true, sub: 'one' }], asking);
+            expect(await world.asked()).toEqual(['inactive']);
+            world.after(lasts - 1);
+            expect(await world.asked()).toEqual(['inactive']);
+            world.after(1);
+            expect(await world.asked()).toBe('one');
+        }
+        const never = new World([{ active: false }, { active: true, sub: 'one' }], { keep: 0 });
+        expect([await never.asked(), await never.asked()]).toEqual([['inactive'], 'one']);
+    });
+
+    test('that refuses a token is kept only where it stays refused', async () => {
+        const good = { active: true, sub: 'one' };
+        const early = new World([{ active: true, nbf: 1061 }, good]);
+        expect([await early.asked(), await early.asked()]).toEqual([['not_yet_valid'], 'one']);
+        const unread = new World([{}, good]);
+        expect([await unread.asked(), await unread.asked()]).toEqual([
+            ['unchecked', 'malformed'],
+            'one',
+        ]);
+        const meant = new World([{ active: true }, good], { audiences: ['a'] });
+        expect([await meant.asked(), await meant.asked()]).toEqual([
+            ['wrong_audience'],
+            ['wrong_audience'],
+        ]);
+    });
+
+    test('that refuses a token pushes out refusals alone', async () => {
+        const refusals = Array.from({ length: Introspector.MOST_REFUSED + 2 }, () => ({
+            active: false,
+        }));
+        const world = new World([{ active: true, sub: 'one' }, ...refusals]);
+        await world.asked('good');
+        for (let token = 0; token <= Introspector.MOST_REFUSED; token += 1) {
+            await world.asked(`t${token}`);
+        }
+        expect(world.api.toJSON()).toMatchObject({ kept: 1, refused: Introspector.MOST_REFUSED });
+        expect(await world.asked('good')).toBe('one');
+        await world.asked('t1');
+        expect(world.sent).toHaveLength(Introspector.MOST_REFUSED + 2);
+        await world.asked('t0');
+        expect(world.sent).toHaveLength(Introspector.MOST_REFUSED + 3);
     });
 
     test('that is the oldest is let go of where as many are kept as may be', async () => {
@@ -283,14 +349,18 @@ describe('an introspector', () => {
             clientId: 'notes-api',
             issuer: 'i',
             audiences: ['notes'],
+            prefixes: [],
             kept: 1,
+            refused: 0,
         });
         expect(new Introspector(ENDPOINT, Client.unnamed()).toJSON()).toEqual({
             endpoint: ENDPOINT,
             clientId: null,
             issuer: null,
             audiences: [],
+            prefixes: [],
             kept: 0,
+            refused: 0,
         });
         const shown = inspect(world.api);
         expect(shown).toContain('Introspector {');

@@ -29,9 +29,16 @@ export interface Asking {
     readonly leeway?: number;
     /**
      * How many seconds an answer is kept, {@link Introspector.KEEP}, and never more than
-     * {@link Introspector.LONGEST}. With none, the issuer is asked each time.
+     * {@link Introspector.LONGEST}. One that refuses a token is kept no longer either. With none, the
+     * issuer is asked each time.
      */
     readonly keep?: number;
+    /**
+     * What a token starts with, one of them, where any is given: for an issuer that writes each of
+     * its tokens alike, as `nwt_` and what it drew. Any other is `malformed`, and nobody is asked
+     * after it.
+     */
+    readonly prefixes?: readonly string[];
     /**
      * Whether the endpoint may be plain `http` to any host, for a network the caller trusts that
      * serves no TLS, since the token and the client's proof can be read on the way.
@@ -39,11 +46,31 @@ export interface Asking {
     readonly allowingHttp?: boolean;
 }
 
-/** An answer that let a token through, and from when until when it is taken, in milliseconds since 1970. */
-interface Kept {
-    readonly says: AccessToken;
+/** What a token was answered with, and from when until when it is taken, in milliseconds since 1970. */
+interface Kept<T> {
+    readonly says: T;
     readonly at: number;
     readonly until: number;
+}
+
+/** What was answered, by the SHA-256 of the token, the oldest first. */
+type Answers<T> = Map<string, Kept<T>>;
+
+/** What `answers` keep for the token of `hash`, where it is still taken at `now`. */
+function held<T>(answers: Answers<T>, hash: string, now: number): T | undefined {
+    const kept = answers.get(hash);
+    return kept !== undefined && kept.at <= now && now < kept.until ? kept.says : undefined;
+}
+
+/** Keeps `kept` in `answers` for the token of `hash`, and at most `most` in all. */
+function hold<T>(answers: Answers<T>, hash: string, kept: Kept<T>, most: number): void {
+    // Written anew, it is the youngest.
+    answers.delete(hash);
+    const [oldest] = answers.keys();
+    if (oldest !== undefined && answers.size >= most) {
+        answers.delete(oldest);
+    }
+    answers.set(hash, kept);
 }
 
 /**
@@ -60,8 +87,14 @@ interface Kept {
  * An answer that lets a token through is kept for a short time, so that a client that calls often has
  * its issuer asked once, and never past the token's own expiry. For so long a token that is revoked
  * is still taken. It is kept in memory under the SHA-256 of the token, which is held nowhere, and at
- * most {@link Introspector.MOST_KEPT} are, the oldest let go of first. A refusal is not kept: whoever
- * makes tokens up would push out the answers that serve.
+ * most {@link Introspector.MOST_KEPT} are, the oldest let go of first.
+ *
+ * An answer that refuses a token is kept too, for {@link Introspector.REFUSED} seconds at most, so
+ * that a token the issuer knows nothing of, sent over and over, has it asked once in that time.
+ * Refusals are kept apart, at most {@link Introspector.MOST_REFUSED} of them, so that whoever makes
+ * tokens up pushes out no answer that serves. Whoever sends another token each time has the issuer
+ * asked after each: `prefixes` refuses one that is not written as the issuer writes its own, and a
+ * rate limit is what holds the rest.
  *
  * It is one value for each issuer: nothing here is global, and what sends and the clock are handed
  * over with each call.
@@ -82,6 +115,15 @@ export class Introspector {
     /** The most answers that are kept. */
     static readonly MOST_KEPT: number = 1024;
 
+    /**
+     * The most seconds an answer that refuses a token is kept, for which a token given in the
+     * meantime is still refused.
+     */
+    static readonly REFUSED: number = 10;
+
+    /** The most answers that refuse a token that are kept, beside the others. */
+    static readonly MOST_REFUSED: number = 1024;
+
     readonly #endpoint: string;
     readonly #client: Client;
     readonly #sending: Sending;
@@ -89,8 +131,11 @@ export class Introspector {
     readonly #audiences: readonly string[];
     readonly #leeway: number;
     readonly #keep: number;
-    /** What was answered, by the SHA-256 of the token, the oldest first. */
-    readonly #kept = new Map<string, Kept>();
+    readonly #prefixes: readonly string[];
+    /** The answers that let a token through. */
+    readonly #kept: Answers<AccessToken> = new Map();
+    /** Those that refused one. */
+    readonly #refused: Answers<Refused> = new Map();
 
     /**
      * The tokens the introspection endpoint `endpoint` answers for, asked as `client`: the
@@ -107,6 +152,7 @@ export class Introspector {
             audiences = [],
             leeway = Introspector.LEEWAY,
             keep = Introspector.KEEP,
+            prefixes = [],
             allowingHttp = false,
         }: Asking = {},
     ) {
@@ -118,6 +164,7 @@ export class Introspector {
         this.#sending = allowingHttp ? Sending.DEFAULT.allowingHttp() : Sending.DEFAULT;
         this.#issuer = issuer;
         this.#audiences = [...audiences];
+        this.#prefixes = [...prefixes];
         this.#leeway = leeway;
         this.#keep = Math.min(keep, Introspector.LONGEST);
     }
@@ -127,29 +174,32 @@ export class Introspector {
      * `clock` reads: from a kept answer, or asked after with `send`. `presented` is what the
      * request's `Authorization` carries after `Bearer`.
      *
-     * It is rejected with a {@link Refused}: `malformed` where it is no bearer token, or longer than
-     * 16 KiB, and nobody is asked after it; `inactive`; `bound` and `wrong_type` where the answer's
-     * `token_type` is `DPoP` or any other than `Bearer`; `wrong_issuer`, `wrong_audience`, `expired`
-     * and `not_yet_valid`. It is `unchecked` where the issuer did not answer, refused the API's own
-     * credentials or answered with another status than success, or answered what RFC 7662 does not
-     * write.
+     * It is rejected with a {@link Refused}: `malformed` where it is no bearer token, longer than
+     * 16 KiB, or starts as none of the issuer's does, and nobody is asked after it; `inactive`;
+     * `bound` and `wrong_type` where the answer's `token_type` is `DPoP` or any other than `Bearer`;
+     * `wrong_issuer`, `wrong_audience`, `expired` and `not_yet_valid`. It is `unchecked` where the
+     * issuer did not answer, refused the API's own credentials or answered with another status than
+     * success, or answered what RFC 7662 does not write.
      */
     async check(send: Send, clock: Clock, presented: string): Promise<AccessToken> {
-        if (presented.length > MOST_COMPACT_BYTES || !sendable(presented)) {
+        const formed =
+            this.#prefixes.length === 0 || this.#prefixes.some((it) => presented.startsWith(it));
+        if (presented.length > MOST_COMPACT_BYTES || !sendable(presented) || !formed) {
             throw new Refused('malformed');
         }
         const hash = Digest.of(presented).hex();
         const asked = clock.now().getTime();
-        const kept = this.#kept.get(hash);
-        if (kept !== undefined && kept.at <= asked && asked < kept.until) {
-            return kept.says;
+        const kept = held(this.#kept, hash, asked);
+        if (kept !== undefined) {
+            return kept;
+        }
+        const refused = held(this.#refused, hash, asked);
+        if (refused !== undefined) {
+            throw refused;
         }
         try {
             const response = await answered(send, this.#asking(presented));
-            const now = clock.now().getTime();
-            const says = this.#read(response, now);
-            this.#hold(hash, says, now);
-            return says;
+            return this.#said(hash, response, clock.now().getTime());
         } catch (error) {
             // What asks and reads throws a `Failure`, and what holds the token to its rules a
             // `Refused`.
@@ -171,6 +221,18 @@ export class Introspector {
                 .add('token_type_hint', 'access_token')
                 .followedBy(this.#client.form()),
         );
+    }
+
+    /** What `response`, answered at `now`, says of the token of `hash`, kept for the next that asks. */
+    #said(hash: string, response: HttpResponse, now: number): AccessToken {
+        try {
+            const says = this.#read(response, now);
+            this.#hold(hash, says, now);
+            return says;
+        } catch (error) {
+            this.#holdRefusal(hash, error, now);
+            throw error;
+        }
     }
 
     /** What `response` says of a token, where the API accepts it at `now`. */
@@ -206,17 +268,23 @@ export class Introspector {
      * longer than until the token expires, the leeway not counted.
      */
     #hold(hash: string, says: AccessToken, now: number): void {
-        // Written anew, it is the youngest.
-        this.#kept.delete(hash);
-        const [oldest] = this.#kept.keys();
-        if (oldest !== undefined && this.#kept.size >= Introspector.MOST_KEPT) {
-            this.#kept.delete(oldest);
-        }
         const until = Math.min(
             now + this.#keep * 1000,
             says.expires?.getTime() ?? Number.POSITIVE_INFINITY,
         );
-        this.#kept.set(hash, { says, at: now, until });
+        hold(this.#kept, hash, { says, at: now, until }, Introspector.MOST_KEPT);
+    }
+
+    /**
+     * Keeps `error`, met at `now`, for the token of `hash`, for a moment and no longer than an answer
+     * is, where it is a refusal that stays one: a token that is not valid yet soon is, and any other
+     * error says nothing of the token.
+     */
+    #holdRefusal(hash: string, error: unknown, now: number): void {
+        if (error instanceof Refused && error.kind !== 'not_yet_valid') {
+            const until = now + Math.min(this.#keep, Introspector.REFUSED) * 1000;
+            hold(this.#refused, hash, { says: error, at: now, until }, Introspector.MOST_REFUSED);
+        }
     }
 
     /** Where it asks and what it asks for, and nothing that was answered. */
@@ -226,7 +294,9 @@ export class Introspector {
             clientId: this.#client.id ?? null,
             issuer: this.#issuer ?? null,
             audiences: this.#audiences,
+            prefixes: this.#prefixes,
             kept: this.#kept.size,
+            refused: this.#refused.size,
         };
     }
 }

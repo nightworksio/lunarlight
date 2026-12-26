@@ -34,6 +34,8 @@ describe('the bounds, the waits and the claims', () => {
             INTROSPECTED_LEEWAY: Introspector.LEEWAY,
             INTROSPECTED_LONGEST: Introspector.LONGEST,
             INTROSPECTED_MOST_KEPT: Introspector.MOST_KEPT,
+            INTROSPECTED_MOST_REFUSED: Introspector.MOST_REFUSED,
+            INTROSPECTED_REFUSED: Introspector.REFUSED,
             KEYS_BETWEEN: ProviderKeys.BETWEEN,
             KEYS_LAST: ProviderKeys.LAST,
             KEYS_LEAST: ProviderKeys.LEAST,
