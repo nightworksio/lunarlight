@@ -171,7 +171,8 @@ parameter but never a value the request wrote:
 - `not_found` (404) and `method_not_allowed` (405);
 - `parameter`, `query`, `missing`, `repeated`, `unreadable`, `text` and
   `json` (400), `too_large` (413), `media` (415), `unfit` (422);
-- `late` (408) and `broken` (400), a body its host could not read whole;
+- `late` (408) and `broken` (400), a body that did not arrive in time or
+  broke off;
 - `unverified`, a webhook that failed its check;
 - `unnamed`, `unwritten`, `unhooked` and `unheld` (500), a handler that
   asks for what its route does not give.

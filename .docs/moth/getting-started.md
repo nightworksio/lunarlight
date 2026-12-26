@@ -77,7 +77,7 @@ curl http://127.0.0.1:8080/health
 ```
 
 TLS is the job of the proxy in front of the process. The host speaks
-HTTP/1.1 and HTTP/2 on one port.
+HTTP/1.1, and [HTTP/2 where you name it](hosts.md#a-native-process).
 
 ## Test it without a server
 
