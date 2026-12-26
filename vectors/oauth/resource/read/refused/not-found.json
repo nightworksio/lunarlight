@@ -1,0 +1,12 @@
+{
+  "component": "oauth",
+  "case": "resource/read/refused/not-found",
+  "input": {
+    "resource": "https://api.example/notes",
+    "status": 404,
+    "body": ""
+  },
+  "expect": {
+    "error": "refused"
+  }
+}

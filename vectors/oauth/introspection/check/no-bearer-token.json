@@ -1,0 +1,36 @@
+{
+  "component": "oauth",
+  "case": "introspection/check/no-bearer-token",
+  "input": {
+    "steps": [
+      {
+        "at": "2026-01-01T00:00:00Z",
+        "token": ""
+      },
+      {
+        "at": "2026-01-01T00:00:00Z",
+        "token": "a b"
+      },
+      {
+        "at": "2026-01-01T00:00:00Z",
+        "token": "é"
+      }
+    ]
+  },
+  "expect": {
+    "ok": [
+      {
+        "asked": false,
+        "failed": "malformed"
+      },
+      {
+        "asked": false,
+        "failed": "malformed"
+      },
+      {
+        "asked": false,
+        "failed": "malformed"
+      }
+    ]
+  }
+}

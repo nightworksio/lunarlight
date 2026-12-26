@@ -1,0 +1,25 @@
+{
+  "component": "oauth",
+  "case": "introspection/check/rfc-7662-2-2-inactive",
+  "input": {
+    "steps": [
+      {
+        "at": "2026-01-01T00:00:00Z",
+        "token": "opaque",
+        "answer": {
+          "status": 200,
+          "headers": [],
+          "body": "{\"active\":false}"
+        }
+      }
+    ]
+  },
+  "expect": {
+    "ok": [
+      {
+        "asked": true,
+        "failed": "inactive"
+      }
+    ]
+  }
+}

@@ -1,0 +1,17 @@
+{
+  "component": "oauth",
+  "case": "introspection/request/refused/no-url",
+  "input": {
+    "endpoint": "introspect",
+    "client": {
+      "proof": "basic",
+      "id": "notes-api",
+      "secret": "s3cr3t"
+    },
+    "token": "t"
+  },
+  "expect": {
+    "error": "bad_url",
+    "fault": "scheme"
+  }
+}

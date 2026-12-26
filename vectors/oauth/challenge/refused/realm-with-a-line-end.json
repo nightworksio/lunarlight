@@ -1,0 +1,10 @@
+{
+  "component": "oauth",
+  "case": "challenge/refused/realm-with-a-line-end",
+  "input": {
+    "realm": "a\r\nX: b"
+  },
+  "expect": {
+    "error": "bad_setting"
+  }
+}

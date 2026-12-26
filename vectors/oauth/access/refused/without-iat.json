@@ -1,0 +1,23 @@
+{
+  "component": "oauth",
+  "case": "access/refused/without-iat",
+  "input": {
+    "issuers": [
+      "https://id.example"
+    ],
+    "audiences": [
+      "https://api.example"
+    ],
+    "algorithms": [
+      "EdDSA"
+    ],
+    "at": "2026-01-01T00:00:00Z",
+    "token": "ey<>J0eXAiOiJhdCtqd3QiLCJhbGciOiJFZERTQSIsImtpZCI6Im9uZSJ9.eyJpc3MiOiJodHRwczovL2lkLmV4YW1wbGUiLCJleHAiOjE3NjcyMjkyMDAsImF1ZCI6Imh0dHBzOi8vYXBpLmV4YW1wbGUiLCJzdWIiOiJ1MSIsImNsaWVudF9pZCI6ImFwcCIsImp0aSI6ImlkLTEiLCJzY29wZSI6Im5vdGVzOnJlYWQgbm90ZXM6d3JpdGUifQ.94tmSgj92jOWPvSsOpoE1rKBwqqzM3Lm6UjotU5SFrRwmxEruY6jEH4ca5jTRFHdzc_td2b5e3r0y0NUXds5Bg"
+  },
+  "expect": {
+    "ok": {
+      "asked": false,
+      "failed": "malformed"
+    }
+  }
+}

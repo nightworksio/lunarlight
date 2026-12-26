@@ -1,0 +1,12 @@
+{
+  "component": "oauth",
+  "case": "resource/read/refused/scope-that-is-no-text",
+  "input": {
+    "resource": "https://api.example/notes",
+    "status": 200,
+    "body": "{\"resource\":\"https://api.example/notes\",\"scopes_supported\":[1]}"
+  },
+  "expect": {
+    "error": "malformed"
+  }
+}

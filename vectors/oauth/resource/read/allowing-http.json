@@ -1,0 +1,21 @@
+{
+  "component": "oauth",
+  "case": "resource/read/allowing-http",
+  "input": {
+    "allowing_http": true,
+    "resource": "http://api.internal",
+    "status": 200,
+    "body": "{\"resource\":\"http://api.internal\",\"authorization_servers\":[\"http://id.internal\"]}"
+  },
+  "expect": {
+    "ok": {
+      "resource": "http://api.internal",
+      "authorization_servers": [
+        "http://id.internal"
+      ],
+      "scopes": [],
+      "bearer_methods": null,
+      "name": null
+    }
+  }
+}

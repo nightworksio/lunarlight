@@ -1,0 +1,15 @@
+{
+  "component": "oauth",
+  "case": "resource/write/refused/server-with-a-query",
+  "input": {
+    "resource": "https://api.example",
+    "authorization_servers": [
+      "https://id.example?a"
+    ]
+  },
+  "expect": {
+    "error": "bad_url",
+    "endpoint": "authorization_servers",
+    "fault": "query"
+  }
+}

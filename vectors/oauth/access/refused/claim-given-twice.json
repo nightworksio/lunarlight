@@ -1,0 +1,23 @@
+{
+  "component": "oauth",
+  "case": "access/refused/claim-given-twice",
+  "input": {
+    "issuers": [
+      "https://id.example"
+    ],
+    "audiences": [
+      "https://api.example"
+    ],
+    "algorithms": [
+      "EdDSA"
+    ],
+    "at": "2026-01-01T00:00:00Z",
+    "token": "ey<>J0eXAiOiJhdCtqd3QiLCJhbGciOiJFZERTQSIsImtpZCI6Im9uZSJ9.eyJpc3MiOiAiaHR0cHM6Ly9pZC5leGFtcGxlIiwgImV4cCI6IDE3NjcyMjkyMDAsICJhdWQiOiAiaHR0cHM6Ly9hcGkuZXhhbXBsZSIsICJzdWIiOiAidTEiLCAiY2xpZW50X2lkIjogImFwcCIsICJpYXQiOiAxNzY3MjI1NTQwLCAianRpIjogImlkLTEiLCAic2NvcGUiOiAibm90ZXM6cmVhZCBub3Rlczp3cml0ZSIsImF1ZCI6Imh0dHBzOi8vYXBpLmV4YW1wbGUifQ.VcE5UbYAo7p5PzwW2GV_S_3rw3AEdMYtFQdYKmBE0OSnOAE7ud1Nhkyj8Y2fNKp4X-qaTPztLTkfpeErEkY3Aw"
+  },
+  "expect": {
+    "ok": {
+      "asked": false,
+      "failed": "malformed"
+    }
+  }
+}

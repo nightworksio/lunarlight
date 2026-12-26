@@ -1,0 +1,25 @@
+{
+  "component": "oauth",
+  "case": "introspection/check/bound-by-a-certificate",
+  "input": {
+    "steps": [
+      {
+        "at": "2026-01-01T00:00:00Z",
+        "token": "opaque",
+        "answer": {
+          "status": 200,
+          "headers": [],
+          "body": "{\"active\":true,\"cnf\":{\"x5t#S256\":\"bwcK0esc3ACC3DB2Y5_lESsXE8o9ltc05O89jdN-dg2\"}}"
+        }
+      }
+    ]
+  },
+  "expect": {
+    "ok": [
+      {
+        "asked": true,
+        "failed": "bound"
+      }
+    ]
+  }
+}

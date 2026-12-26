@@ -1,0 +1,12 @@
+{
+  "component": "oauth",
+  "case": "resource/read/refused/member-given-twice",
+  "input": {
+    "resource": "https://api.example/notes",
+    "status": 200,
+    "body": "{\"resource\":\"https://api.example/notes\",\"resource\":\"https://api.example/notes\"}"
+  },
+  "expect": {
+    "error": "malformed"
+  }
+}

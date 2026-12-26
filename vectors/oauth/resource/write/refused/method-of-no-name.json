@@ -1,0 +1,13 @@
+{
+  "component": "oauth",
+  "case": "resource/write/refused/method-of-no-name",
+  "input": {
+    "resource": "https://api.example",
+    "bearer_methods": [
+      "cookie"
+    ]
+  },
+  "expect": {
+    "error": "bad_setting"
+  }
+}

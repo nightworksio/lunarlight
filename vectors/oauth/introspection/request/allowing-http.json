@@ -1,0 +1,35 @@
+{
+  "component": "oauth",
+  "case": "introspection/request/allowing-http",
+  "input": {
+    "endpoint": "http://id.internal/introspect",
+    "client": {
+      "proof": "basic",
+      "id": "notes-api",
+      "secret": "s3cr3t"
+    },
+    "token": "t",
+    "allowing_http": true
+  },
+  "expect": {
+    "ok": {
+      "method": "POST",
+      "url": "http://id.internal/introspect",
+      "headers": [
+        [
+          "Content-Type",
+          "application/x-www-form-urlencoded"
+        ],
+        [
+          "Accept",
+          "application/json"
+        ],
+        [
+          "Authorization",
+          "Basic bm90ZXMtYXBpOnMzY3IzdA=="
+        ]
+      ],
+      "body": "token=t&token_type_hint=access_token"
+    }
+  }
+}

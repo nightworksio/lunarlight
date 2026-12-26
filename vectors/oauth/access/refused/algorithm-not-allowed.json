@@ -1,0 +1,23 @@
+{
+  "component": "oauth",
+  "case": "access/refused/algorithm-not-allowed",
+  "input": {
+    "issuers": [
+      "https://id.example"
+    ],
+    "audiences": [
+      "https://api.example"
+    ],
+    "algorithms": [
+      "EdDSA"
+    ],
+    "at": "2026-01-01T00:00:00Z",
+    "token": "ey<>J0eXAiOiJhdCtqd3QiLCJhbGciOiJSUzI1NiIsImtpZCI6Im9uZSJ9.eyJpc3MiOiJodHRwczovL2lkLmV4YW1wbGUiLCJleHAiOjE3NjcyMjkyMDAsImF1ZCI6Imh0dHBzOi8vYXBpLmV4YW1wbGUiLCJzdWIiOiJ1MSIsImNsaWVudF9pZCI6ImFwcCIsImlhdCI6MTc2NzIyNTU0MCwianRpIjoiaWQtMSIsInNjb3BlIjoibm90ZXM6cmVhZCBub3Rlczp3cml0ZSJ9.FvCPZvFcy2zENS-uplpK8CtteT2mauYOwf6MJB4S9q7hYdmYjwrUiHuYDK5-uf4zICKuvE_hJGvznrZnz_Q4yqPYdBJTknynsYQmqjjXlqNANZ0LbO6SPSG5bo-hqJA754rH2lQ2RIuOIGsdamnr7aSSvZI-GnzS4U-IDc58gQT8PEPYa3hUqNCXr9xtAPZnoXOIV0P0HsEjCsAWYRElVxRT03uDq1_LjBO_m-iMOss2L3UTVhEe7Tj4ngc57QtfChZ_XFQ31Z6dkbEAQj2AFpaqBCPKsKuNoGr003wyxzYK0wlLp_UKvOAtnIDenTtqZIHaWbadhQzJbEYzcDshEA"
+  },
+  "expect": {
+    "ok": {
+      "asked": false,
+      "failed": "wrong_algorithm"
+    }
+  }
+}

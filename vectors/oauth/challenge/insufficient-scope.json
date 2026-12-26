@@ -1,0 +1,17 @@
+{
+  "component": "oauth",
+  "case": "challenge/insufficient-scope",
+  "input": {
+    "fault": "insufficient_scope",
+    "scopes": [
+      "notes:read",
+      "notes:write"
+    ]
+  },
+  "expect": {
+    "ok": {
+      "status": 403,
+      "header": "Bearer error=\"insufficient_scope\", scope=\"notes:read notes:write\""
+    }
+  }
+}

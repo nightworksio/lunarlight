@@ -1,0 +1,23 @@
+{
+  "component": "oauth",
+  "case": "access/refused/no-audience",
+  "input": {
+    "issuers": [
+      "https://id.example"
+    ],
+    "audiences": [
+      "https://api.example"
+    ],
+    "algorithms": [
+      "EdDSA"
+    ],
+    "at": "2026-01-01T00:00:00Z",
+    "token": "ey<>J0eXAiOiJhdCtqd3QiLCJhbGciOiJFZERTQSIsImtpZCI6Im9uZSJ9.eyJpc3MiOiJodHRwczovL2lkLmV4YW1wbGUiLCJleHAiOjE3NjcyMjkyMDAsInN1YiI6InUxIiwiY2xpZW50X2lkIjoiYXBwIiwiaWF0IjoxNzY3MjI1NTQwLCJqdGkiOiJpZC0xIiwic2NvcGUiOiJub3RlczpyZWFkIG5vdGVzOndyaXRlIn0.Zj-Wvm1M4p9eBOuV-fjPy7UNIbGd0Z717qztrCA58xhBP31lyAlKEygtXKdOnC38K67ie2NIHBR_iGrv9wc1CA"
+  },
+  "expect": {
+    "ok": {
+      "asked": false,
+      "failed": "wrong_audience"
+    }
+  }
+}

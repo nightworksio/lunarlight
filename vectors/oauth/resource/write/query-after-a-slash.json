@@ -1,0 +1,13 @@
+{
+  "component": "oauth",
+  "case": "resource/write/query-after-a-slash",
+  "input": {
+    "resource": "https://api.example:8443/?tenant=a"
+  },
+  "expect": {
+    "ok": {
+      "url": "https://api.example:8443/.well-known/oauth-protected-resource?tenant=a",
+      "document": "{\"resource\":\"https://api.example:8443/?tenant=a\"}"
+    }
+  }
+}

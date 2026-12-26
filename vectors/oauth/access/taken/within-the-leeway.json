@@ -1,0 +1,45 @@
+{
+  "component": "oauth",
+  "case": "access/taken/within-the-leeway",
+  "input": {
+    "issuers": [
+      "https://id.example"
+    ],
+    "audiences": [
+      "https://api.example"
+    ],
+    "algorithms": [
+      "EdDSA"
+    ],
+    "at": "2026-01-01T00:00:00Z",
+    "token": "ey<>J0eXAiOiJhdCtqd3QiLCJhbGciOiJFZERTQSIsImtpZCI6Im9uZSJ9.eyJpc3MiOiJodHRwczovL2lkLmV4YW1wbGUiLCJleHAiOjE3NjcyMjU1NDEsImF1ZCI6Imh0dHBzOi8vYXBpLmV4YW1wbGUiLCJzdWIiOiJ1MSIsImNsaWVudF9pZCI6ImFwcCIsImlhdCI6MTc2NzIyNTU0MCwianRpIjoiaWQtMSIsInNjb3BlIjoibm90ZXM6cmVhZCBub3Rlczp3cml0ZSJ9.8azBPynVOlSHH3SSD50kBC3eWbebp_QpwMiiiwoXdBuhomSCQvWI1u3eStrm6J8XR4Jhs5L-2kvKDC6lIZMwAg",
+    "answer": {
+      "status": 200,
+      "headers": [],
+      "body": "{\"keys\":[{\"kty\":\"OKP\",\"crv\":\"Ed25519\",\"x\":\"11qYAYKxCrfVS_7TyWQHOg7hcvPapiMlrwIaaPcHURo\",\"kid\":\"one\"}]}"
+    }
+  },
+  "expect": {
+    "ok": {
+      "asked": true,
+      "token": {
+        "issuer": "https://id.example",
+        "audiences": [
+          "https://api.example"
+        ],
+        "subject": "u1",
+        "client_id": "app",
+        "id": "id-1",
+        "issued": 1767225540,
+        "expires": 1767225541,
+        "scopes": [
+          "notes:read",
+          "notes:write"
+        ],
+        "roles": [],
+        "groups": [],
+        "entitlements": []
+      }
+    }
+  }
+}

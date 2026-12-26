@@ -1,0 +1,22 @@
+{
+  "component": "oauth",
+  "case": "introspection/check/unchecked/unanswered",
+  "input": {
+    "steps": [
+      {
+        "at": "2026-01-01T00:00:00Z",
+        "token": "opaque",
+        "answer": null
+      }
+    ]
+  },
+  "expect": {
+    "ok": [
+      {
+        "asked": true,
+        "failed": "unchecked",
+        "why": "unanswered"
+      }
+    ]
+  }
+}

@@ -1,0 +1,26 @@
+{
+  "component": "oauth",
+  "case": "introspection/check/active-alone-where-an-issuer-is-named",
+  "input": {
+    "issuer": "https://id.example",
+    "steps": [
+      {
+        "at": "2026-01-01T00:00:00Z",
+        "token": "opaque",
+        "answer": {
+          "status": 200,
+          "headers": [],
+          "body": "{\"active\":true}"
+        }
+      }
+    ]
+  },
+  "expect": {
+    "ok": [
+      {
+        "asked": true,
+        "failed": "wrong_issuer"
+      }
+    ]
+  }
+}

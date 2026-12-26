@@ -1,0 +1,30 @@
+{
+  "component": "oauth",
+  "case": "introspection/request/post",
+  "input": {
+    "endpoint": "https://id.example/introspect",
+    "client": {
+      "proof": "post",
+      "id": "notes-api",
+      "secret": "s3cr3t"
+    },
+    "token": "a+b/c="
+  },
+  "expect": {
+    "ok": {
+      "method": "POST",
+      "url": "https://id.example/introspect",
+      "headers": [
+        [
+          "Content-Type",
+          "application/x-www-form-urlencoded"
+        ],
+        [
+          "Accept",
+          "application/json"
+        ]
+      ],
+      "body": "token=a%2Bb%2Fc%3D&token_type_hint=access_token&client_id=notes-api&client_secret=s3cr3t"
+    }
+  }
+}

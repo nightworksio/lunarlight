@@ -1,0 +1,11 @@
+{
+  "component": "oauth",
+  "case": "resource/write/refused/fragment",
+  "input": {
+    "resource": "https://api.example/#a"
+  },
+  "expect": {
+    "error": "bad_url",
+    "fault": "fragment"
+  }
+}

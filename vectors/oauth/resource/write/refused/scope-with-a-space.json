@@ -1,0 +1,13 @@
+{
+  "component": "oauth",
+  "case": "resource/write/refused/scope-with-a-space",
+  "input": {
+    "resource": "https://api.example",
+    "scopes": [
+      "a b"
+    ]
+  },
+  "expect": {
+    "error": "bad_setting"
+  }
+}

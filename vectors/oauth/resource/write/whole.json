@@ -1,0 +1,27 @@
+{
+  "component": "oauth",
+  "case": "resource/write/whole",
+  "input": {
+    "resource": "https://api.example",
+    "authorization_servers": [
+      "https://id.example",
+      "https://login.example/a"
+    ],
+    "scopes": [
+      "notes:read",
+      "notes:write"
+    ],
+    "bearer_methods": [
+      "header",
+      "body",
+      "query"
+    ],
+    "name": "Notes \"é\""
+  },
+  "expect": {
+    "ok": {
+      "url": "https://api.example/.well-known/oauth-protected-resource",
+      "document": "{\"resource\":\"https://api.example\",\"authorization_servers\":[\"https://id.example\",\"https://login.example/a\"],\"scopes_supported\":[\"notes:read\",\"notes:write\"],\"bearer_methods_supported\":[\"header\",\"body\",\"query\"],\"resource_name\":\"Notes \\\"é\\\"\"}"
+    }
+  }
+}

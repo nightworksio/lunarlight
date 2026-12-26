@@ -1,0 +1,13 @@
+{
+  "component": "oauth",
+  "case": "challenge/rfc-9728-5-1",
+  "input": {
+    "resource": "https://resource.example.com"
+  },
+  "expect": {
+    "ok": {
+      "status": 401,
+      "header": "Bearer resource_metadata=\"https://resource.example.com/.well-known/oauth-protected-resource\""
+    }
+  }
+}

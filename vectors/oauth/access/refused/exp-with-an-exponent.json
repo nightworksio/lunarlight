@@ -1,0 +1,23 @@
+{
+  "component": "oauth",
+  "case": "access/refused/exp-with-an-exponent",
+  "input": {
+    "issuers": [
+      "https://id.example"
+    ],
+    "audiences": [
+      "https://api.example"
+    ],
+    "algorithms": [
+      "EdDSA"
+    ],
+    "at": "2026-01-01T00:00:00Z",
+    "token": "ey<>J0eXAiOiJhdCtqd3QiLCJhbGciOiJFZERTQSIsImtpZCI6Im9uZSJ9.eyJpc3MiOiAiaHR0cHM6Ly9pZC5leGFtcGxlIiwgImV4cCI6IDJlOSwgImF1ZCI6ICJodHRwczovL2FwaS5leGFtcGxlIiwgInN1YiI6ICJ1MSIsICJjbGllbnRfaWQiOiAiYXBwIiwgImlhdCI6IDE3NjcyMjU1NDAsICJqdGkiOiAiaWQtMSIsICJzY29wZSI6ICJub3RlczpyZWFkIG5vdGVzOndyaXRlIn0.PyJqpUZPZlON8bAteMrd9f4g3klmpp8cfCEiCVkf6htzS1P63XNGBPfMYYxaq6_xERi39TxjeOEfTwxCoaOECQ"
+  },
+  "expect": {
+    "ok": {
+      "asked": false,
+      "failed": "malformed"
+    }
+  }
+}

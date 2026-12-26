@@ -1,0 +1,24 @@
+{
+  "component": "oauth",
+  "case": "resource/read/whole",
+  "input": {
+    "resource": "https://api.example/notes",
+    "status": 200,
+    "body": "{\"resource\":\"https://api.example/notes\",\"authorization_servers\":[\"https://id.example\"],\"scopes_supported\":[\"a\"],\"bearer_methods_supported\":[\"header\"],\"resource_name\":\"Notes\",\"resource_documentation\":\"https://api.example/docs#a\"}"
+  },
+  "expect": {
+    "ok": {
+      "resource": "https://api.example/notes",
+      "authorization_servers": [
+        "https://id.example"
+      ],
+      "scopes": [
+        "a"
+      ],
+      "bearer_methods": [
+        "header"
+      ],
+      "name": "Notes"
+    }
+  }
+}

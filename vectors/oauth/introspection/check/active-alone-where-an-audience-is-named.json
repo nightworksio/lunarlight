@@ -1,0 +1,28 @@
+{
+  "component": "oauth",
+  "case": "introspection/check/active-alone-where-an-audience-is-named",
+  "input": {
+    "audiences": [
+      "https://api.example"
+    ],
+    "steps": [
+      {
+        "at": "2026-01-01T00:00:00Z",
+        "token": "opaque",
+        "answer": {
+          "status": 200,
+          "headers": [],
+          "body": "{\"active\":true}"
+        }
+      }
+    ]
+  },
+  "expect": {
+    "ok": [
+      {
+        "asked": true,
+        "failed": "wrong_audience"
+      }
+    ]
+  }
+}

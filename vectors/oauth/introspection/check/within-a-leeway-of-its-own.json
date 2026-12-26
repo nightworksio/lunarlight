@@ -1,0 +1,38 @@
+{
+  "component": "oauth",
+  "case": "introspection/check/within-a-leeway-of-its-own",
+  "input": {
+    "leeway": 61,
+    "steps": [
+      {
+        "at": "2026-01-01T00:00:00Z",
+        "token": "opaque",
+        "answer": {
+          "status": 200,
+          "headers": [],
+          "body": "{\"active\":true,\"exp\":1767225540}"
+        }
+      }
+    ]
+  },
+  "expect": {
+    "ok": [
+      {
+        "asked": true,
+        "token": {
+          "issuer": null,
+          "audiences": [],
+          "subject": null,
+          "client_id": null,
+          "id": null,
+          "issued": null,
+          "expires": 1767225540,
+          "scopes": [],
+          "roles": [],
+          "groups": [],
+          "entitlements": []
+        }
+      }
+    ]
+  }
+}

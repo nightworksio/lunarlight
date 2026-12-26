@@ -1,0 +1,12 @@
+{
+  "component": "oauth",
+  "case": "resource/read/refused/another-resource",
+  "input": {
+    "resource": "https://api.example/notes",
+    "status": 200,
+    "body": "{\"resource\":\"https://api.example/other\"}"
+  },
+  "expect": {
+    "error": "wrong_resource"
+  }
+}

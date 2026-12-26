@@ -1,0 +1,26 @@
+{
+  "component": "oauth",
+  "case": "introspection/check/unchecked/subject-of-another-type",
+  "input": {
+    "steps": [
+      {
+        "at": "2026-01-01T00:00:00Z",
+        "token": "opaque",
+        "answer": {
+          "status": 200,
+          "headers": [],
+          "body": "{\"active\":true,\"sub\":1}"
+        }
+      }
+    ]
+  },
+  "expect": {
+    "ok": [
+      {
+        "asked": true,
+        "failed": "unchecked",
+        "why": "malformed"
+      }
+    ]
+  }
+}

@@ -1,0 +1,44 @@
+{
+  "component": "oauth",
+  "case": "introspection/check/one-of-several-audiences",
+  "input": {
+    "audiences": [
+      "c",
+      "b"
+    ],
+    "steps": [
+      {
+        "at": "2026-01-01T00:00:00Z",
+        "token": "opaque",
+        "answer": {
+          "status": 200,
+          "headers": [],
+          "body": "{\"active\":true,\"token_type\":\"bearer\",\"aud\":[\"a\",\"b\"]}"
+        }
+      }
+    ]
+  },
+  "expect": {
+    "ok": [
+      {
+        "asked": true,
+        "token": {
+          "issuer": null,
+          "audiences": [
+            "a",
+            "b"
+          ],
+          "subject": null,
+          "client_id": null,
+          "id": null,
+          "issued": null,
+          "expires": null,
+          "scopes": [],
+          "roles": [],
+          "groups": [],
+          "entitlements": []
+        }
+      }
+    ]
+  }
+}

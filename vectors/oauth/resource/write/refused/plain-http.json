@@ -1,0 +1,11 @@
+{
+  "component": "oauth",
+  "case": "resource/write/refused/plain-http",
+  "input": {
+    "resource": "http://api.example"
+  },
+  "expect": {
+    "error": "bad_url",
+    "fault": "plain"
+  }
+}

@@ -1,0 +1,17 @@
+{
+  "component": "oauth",
+  "case": "resource/write/allowing-http",
+  "input": {
+    "resource": "http://api.internal",
+    "authorization_servers": [
+      "http://id.internal"
+    ],
+    "allowing_http": true
+  },
+  "expect": {
+    "ok": {
+      "url": "http://api.internal/.well-known/oauth-protected-resource",
+      "document": "{\"resource\":\"http://api.internal\",\"authorization_servers\":[\"http://id.internal\"]}"
+    }
+  }
+}

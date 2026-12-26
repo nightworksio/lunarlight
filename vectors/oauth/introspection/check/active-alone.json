@@ -1,0 +1,37 @@
+{
+  "component": "oauth",
+  "case": "introspection/check/active-alone",
+  "input": {
+    "steps": [
+      {
+        "at": "2026-01-01T00:00:00Z",
+        "token": "opaque",
+        "answer": {
+          "status": 200,
+          "headers": [],
+          "body": "{\"active\":true}"
+        }
+      }
+    ]
+  },
+  "expect": {
+    "ok": [
+      {
+        "asked": true,
+        "token": {
+          "issuer": null,
+          "audiences": [],
+          "subject": null,
+          "client_id": null,
+          "id": null,
+          "issued": null,
+          "expires": null,
+          "scopes": [],
+          "roles": [],
+          "groups": [],
+          "entitlements": []
+        }
+      }
+    ]
+  }
+}

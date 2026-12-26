@@ -1,0 +1,13 @@
+{
+  "component": "oauth",
+  "case": "resource/write/slash-after-the-host",
+  "input": {
+    "resource": "https://api.example/"
+  },
+  "expect": {
+    "ok": {
+      "url": "https://api.example/.well-known/oauth-protected-resource",
+      "document": "{\"resource\":\"https://api.example/\"}"
+    }
+  }
+}

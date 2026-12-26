@@ -1,0 +1,13 @@
+{
+  "component": "oauth",
+  "case": "resource/write/query-after-the-host",
+  "input": {
+    "resource": "https://api.example?next=/a"
+  },
+  "expect": {
+    "ok": {
+      "url": "https://api.example/.well-known/oauth-protected-resource?next=/a",
+      "document": "{\"resource\":\"https://api.example?next=/a\"}"
+    }
+  }
+}

@@ -140,6 +140,10 @@
 //!   public one. `expect` is `{ "ok": { "base", "authorize", "token",
 //!   "issuer" } }`, the issuer `null` where it is no `OpenID` provider.
 //!
+//! - `access/…`, `introspection/…`, `resource/…` and `challenge/…`, of an
+//!   API that takes access tokens, as the head of `vectors/guarding.rs`
+//!   says them.
+//!
 //! A published token a secret scanner would read as a credential, and
 //! every JWT, has a seam in it, `<>`, which is removed from every string
 //! before the case is run.
@@ -155,6 +159,10 @@
 //! RFC 7515's appendices A.1 and A.2 and of RFC 8037's appendix A.1; each
 //! signature a vector expects was made by OpenSSL or Python's `hmac`, so no
 //! vector expects what the library under test made itself.
+
+#[cfg(test)]
+#[path = "vectors/guarding.rs"]
+mod guarding;
 
 #[cfg(test)]
 mod runner {
@@ -174,7 +182,7 @@ mod runner {
     use lunarlight_testkit::{FakeClock, FakeRandom, ScriptedHttp, answered};
     use serde_json::{Value, json};
 
-    fn text(value: &Value) -> &str {
+    pub(super) fn text(value: &Value) -> &str {
         value.as_str().unwrap()
     }
 
@@ -182,7 +190,7 @@ mod runner {
         Secret::new(text(value).to_owned())
     }
 
-    fn opt(value: &Value, key: &str) -> Option<String> {
+    pub(super) fn opt(value: &Value, key: &str) -> Option<String> {
         value.get(key).and_then(Value::as_str).map(str::to_owned)
     }
 
@@ -197,15 +205,15 @@ mod runner {
             .unwrap_or_default()
     }
 
-    fn names(value: &Value) -> Vec<&str> {
+    pub(super) fn names(value: &Value) -> Vec<&str> {
         value.as_array().unwrap().iter().map(text).collect()
     }
 
-    fn time(value: &Value) -> Timestamp {
+    pub(super) fn time(value: &Value) -> Timestamp {
         text(value).parse().unwrap()
     }
 
-    fn client(value: &Value) -> Client {
+    pub(super) fn client(value: &Value) -> Client {
         match text(&value["proof"]) {
             "public" => Client::public(text(&value["id"])),
             "unnamed" => Client::unnamed(),
@@ -258,7 +266,7 @@ mod runner {
         }
     }
 
-    fn allowing_http(input: &Value) -> bool {
+    pub(super) fn allowing_http(input: &Value) -> bool {
         input
             .get("allowing_http")
             .is_some_and(|allowing| allowing.as_bool().unwrap())
@@ -289,7 +297,7 @@ mod runner {
     }
 
     /// What `request` is, as a vector writes it.
-    fn sent(request: Request, input: &Value) -> Value {
+    pub(super) fn sent(request: Request, input: &Value) -> Value {
         let refused = request.misdirected();
         let headers: Vec<Value> = request
             .headers
@@ -476,7 +484,7 @@ mod runner {
 
     /// A refusal as a vector expects it: its kind, and the most bytes read
     /// of an answer too long, where it names them.
-    fn refused(error: &Error) -> Value {
+    pub(super) fn refused(error: &Error) -> Value {
         let mut refused = json!({ "error": error.kind() });
         if let Some(most) = error.most() {
             refused["most_bytes"] = json!(most);
@@ -540,7 +548,7 @@ mod runner {
         }
     }
 
-    fn response(input: &Value) -> Response {
+    pub(super) fn response(input: &Value) -> Response {
         let headers = Headers::received(pairs(&input["headers"]));
         let status = u16::try_from(input["status"].as_u64().unwrap()).unwrap();
         match input["body"].as_str() {
@@ -906,6 +914,9 @@ mod runner {
     }
 
     fn answer(case: &str, input: &Value) -> Result<Value, Value> {
+        if let Some(answered) = crate::guarding::answer(case, input) {
+            return answered;
+        }
         let kind = case.split('/').next().unwrap();
         let named = |kind: &str| json!({ "error": kind });
         match kind {

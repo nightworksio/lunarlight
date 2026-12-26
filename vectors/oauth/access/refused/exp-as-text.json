@@ -1,0 +1,23 @@
+{
+  "component": "oauth",
+  "case": "access/refused/exp-as-text",
+  "input": {
+    "issuers": [
+      "https://id.example"
+    ],
+    "audiences": [
+      "https://api.example"
+    ],
+    "algorithms": [
+      "EdDSA"
+    ],
+    "at": "2026-01-01T00:00:00Z",
+    "token": "ey<>J0eXAiOiJhdCtqd3QiLCJhbGciOiJFZERTQSIsImtpZCI6Im9uZSJ9.eyJpc3MiOiJodHRwczovL2lkLmV4YW1wbGUiLCJleHAiOiIxNzY3MjI1NjYwIiwiYXVkIjoiaHR0cHM6Ly9hcGkuZXhhbXBsZSIsInN1YiI6InUxIiwiY2xpZW50X2lkIjoiYXBwIiwiaWF0IjoxNzY3MjI1NTQwLCJqdGkiOiJpZC0xIiwic2NvcGUiOiJub3RlczpyZWFkIG5vdGVzOndyaXRlIn0._MnWZGQufVyh65nqYikV9w--TqVtKanYnUKD1S8RHzkNidbK4I858YeJ8TuQvfmClXsAJwYVylKu1Kpa_1AhAA"
+  },
+  "expect": {
+    "ok": {
+      "asked": false,
+      "failed": "malformed"
+    }
+  }
+}

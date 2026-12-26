@@ -1,0 +1,12 @@
+{
+  "component": "oauth",
+  "case": "resource/read/refused/servers-as-text",
+  "input": {
+    "resource": "https://api.example/notes",
+    "status": 200,
+    "body": "{\"resource\":\"https://api.example/notes\",\"authorization_servers\":\"https://id.example\"}"
+  },
+  "expect": {
+    "error": "malformed"
+  }
+}

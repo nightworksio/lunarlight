@@ -1,0 +1,23 @@
+{
+  "component": "oauth",
+  "case": "access/refused/without-client-id",
+  "input": {
+    "issuers": [
+      "https://id.example"
+    ],
+    "audiences": [
+      "https://api.example"
+    ],
+    "algorithms": [
+      "EdDSA"
+    ],
+    "at": "2026-01-01T00:00:00Z",
+    "token": "ey<>J0eXAiOiJhdCtqd3QiLCJhbGciOiJFZERTQSIsImtpZCI6Im9uZSJ9.eyJpc3MiOiJodHRwczovL2lkLmV4YW1wbGUiLCJleHAiOjE3NjcyMjkyMDAsImF1ZCI6Imh0dHBzOi8vYXBpLmV4YW1wbGUiLCJzdWIiOiJ1MSIsImlhdCI6MTc2NzIyNTU0MCwianRpIjoiaWQtMSIsInNjb3BlIjoibm90ZXM6cmVhZCBub3Rlczp3cml0ZSJ9.Rhx29F6REVXgUE931kDP7Pou-WHyteRcJVhxi7vT4hohi7Sl1uaJVh1qG6UeG5pmfNCVXXZGKZLSXQmkrwRLAA"
+  },
+  "expect": {
+    "ok": {
+      "asked": false,
+      "failed": "malformed"
+    }
+  }
+}

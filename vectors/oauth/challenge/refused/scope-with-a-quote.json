@@ -1,0 +1,12 @@
+{
+  "component": "oauth",
+  "case": "challenge/refused/scope-with-a-quote",
+  "input": {
+    "scopes": [
+      "a\""
+    ]
+  },
+  "expect": {
+    "error": "bad_setting"
+  }
+}

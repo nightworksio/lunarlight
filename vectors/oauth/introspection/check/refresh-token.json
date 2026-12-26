@@ -1,0 +1,25 @@
+{
+  "component": "oauth",
+  "case": "introspection/check/refresh-token",
+  "input": {
+    "steps": [
+      {
+        "at": "2026-01-01T00:00:00Z",
+        "token": "opaque",
+        "answer": {
+          "status": 200,
+          "headers": [],
+          "body": "{\"active\":true,\"token_type\":\"refresh_token\"}"
+        }
+      }
+    ]
+  },
+  "expect": {
+    "ok": [
+      {
+        "asked": true,
+        "failed": "wrong_type"
+      }
+    ]
+  }
+}

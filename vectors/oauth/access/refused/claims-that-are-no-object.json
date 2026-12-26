@@ -1,0 +1,23 @@
+{
+  "component": "oauth",
+  "case": "access/refused/claims-that-are-no-object",
+  "input": {
+    "issuers": [
+      "https://id.example"
+    ],
+    "audiences": [
+      "https://api.example"
+    ],
+    "algorithms": [
+      "EdDSA"
+    ],
+    "at": "2026-01-01T00:00:00Z",
+    "token": "ey<>J0eXAiOiJhdCtqd3QiLCJhbGciOiJFZERTQSIsImtpZCI6Im9uZSJ9.W10.bLGdC9cYG47w_pnhjiuDz35lvKChuKdIuWyVg0PoedZ9v1QexPBWrSeId2jammvs3LJRHspfbRSMWhr2ZHJLDw"
+  },
+  "expect": {
+    "ok": {
+      "asked": false,
+      "failed": "malformed"
+    }
+  }
+}

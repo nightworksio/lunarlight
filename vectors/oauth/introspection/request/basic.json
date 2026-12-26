@@ -1,0 +1,34 @@
+{
+  "component": "oauth",
+  "case": "introspection/request/basic",
+  "input": {
+    "endpoint": "https://id.example/introspect",
+    "client": {
+      "proof": "basic",
+      "id": "notes-api",
+      "secret": "s3cr3t"
+    },
+    "token": "mF_9.B5f-4.1JqM"
+  },
+  "expect": {
+    "ok": {
+      "method": "POST",
+      "url": "https://id.example/introspect",
+      "headers": [
+        [
+          "Content-Type",
+          "application/x-www-form-urlencoded"
+        ],
+        [
+          "Accept",
+          "application/json"
+        ],
+        [
+          "Authorization",
+          "Basic bm90ZXMtYXBpOnMzY3IzdA=="
+        ]
+      ],
+      "body": "token=mF_9.B5f-4.1JqM&token_type_hint=access_token"
+    }
+  }
+}

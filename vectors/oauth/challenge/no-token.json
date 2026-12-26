@@ -1,0 +1,11 @@
+{
+  "component": "oauth",
+  "case": "challenge/no-token",
+  "input": {},
+  "expect": {
+    "ok": {
+      "status": 401,
+      "header": "Bearer"
+    }
+  }
+}

@@ -1,0 +1,14 @@
+{
+  "component": "oauth",
+  "case": "challenge/rfc-6750-3-expired",
+  "input": {
+    "realm": "example",
+    "refused": "expired"
+  },
+  "expect": {
+    "ok": {
+      "status": 401,
+      "header": "Bearer realm=\"example\", error=\"invalid_token\""
+    }
+  }
+}

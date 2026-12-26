@@ -1,0 +1,18 @@
+{
+  "component": "oauth",
+  "case": "resource/read/no-bearer-method",
+  "input": {
+    "resource": "https://api.example/notes",
+    "status": 200,
+    "body": "{\"resource\":\"https://api.example/notes\",\"bearer_methods_supported\":[]}"
+  },
+  "expect": {
+    "ok": {
+      "resource": "https://api.example/notes",
+      "authorization_servers": [],
+      "scopes": [],
+      "bearer_methods": [],
+      "name": null
+    }
+  }
+}

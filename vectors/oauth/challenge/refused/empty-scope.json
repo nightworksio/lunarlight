@@ -1,0 +1,12 @@
+{
+  "component": "oauth",
+  "case": "challenge/refused/empty-scope",
+  "input": {
+    "scopes": [
+      ""
+    ]
+  },
+  "expect": {
+    "error": "bad_setting"
+  }
+}

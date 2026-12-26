@@ -1,0 +1,14 @@
+{
+  "component": "oauth",
+  "case": "resource/read/refused/server-over-plain-http",
+  "input": {
+    "resource": "https://api.example/notes",
+    "status": 200,
+    "body": "{\"resource\":\"https://api.example/notes\",\"authorization_servers\":[\"http://id.example\"]}"
+  },
+  "expect": {
+    "error": "bad_url",
+    "endpoint": "authorization_servers",
+    "fault": "plain"
+  }
+}

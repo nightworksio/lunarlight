@@ -1,0 +1,23 @@
+{
+  "component": "oauth",
+  "case": "access/refused/issuer-not-named",
+  "input": {
+    "issuers": [
+      "https://id.example"
+    ],
+    "audiences": [
+      "https://api.example"
+    ],
+    "algorithms": [
+      "EdDSA"
+    ],
+    "at": "2026-01-01T00:00:00Z",
+    "token": "ey<>J0eXAiOiJhdCtqd3QiLCJhbGciOiJFZERTQSIsImtpZCI6Im9uZSJ9.eyJpc3MiOiJodHRwczovL2lkLmV4YW1wbGUvIiwiZXhwIjoxNzY3MjI5MjAwLCJhdWQiOiJodHRwczovL2FwaS5leGFtcGxlIiwic3ViIjoidTEiLCJjbGllbnRfaWQiOiJhcHAiLCJpYXQiOjE3NjcyMjU1NDAsImp0aSI6ImlkLTEiLCJzY29wZSI6Im5vdGVzOnJlYWQgbm90ZXM6d3JpdGUifQ.e7AdhZiTnN5JWiHsEcu_ZPu8WK8NqF6MCL9T5ftyArNWqbBlQgIXByAioDYVBMyDsvNmnHXBxbNOdZ0Uz3O0Bg"
+  },
+  "expect": {
+    "ok": {
+      "asked": false,
+      "failed": "wrong_issuer"
+    }
+  }
+}

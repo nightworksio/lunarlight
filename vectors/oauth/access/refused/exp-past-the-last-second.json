@@ -1,0 +1,23 @@
+{
+  "component": "oauth",
+  "case": "access/refused/exp-past-the-last-second",
+  "input": {
+    "issuers": [
+      "https://id.example"
+    ],
+    "audiences": [
+      "https://api.example"
+    ],
+    "algorithms": [
+      "EdDSA"
+    ],
+    "at": "2026-01-01T00:00:00Z",
+    "token": "ey<>J0eXAiOiJhdCtqd3QiLCJhbGciOiJFZERTQSIsImtpZCI6Im9uZSJ9.eyJpc3MiOiJodHRwczovL2lkLmV4YW1wbGUiLCJleHAiOjI1MzQwMjIwNzIwMSwiYXVkIjoiaHR0cHM6Ly9hcGkuZXhhbXBsZSIsInN1YiI6InUxIiwiY2xpZW50X2lkIjoiYXBwIiwiaWF0IjoxNzY3MjI1NTQwLCJqdGkiOiJpZC0xIiwic2NvcGUiOiJub3RlczpyZWFkIG5vdGVzOndyaXRlIn0.aXgBIHS1tce36rURFB1pH4spm9qGVRSI63gCgrJvRo_2HRrZ3Cs22iKQpYmOIpPdtcHBTYIACs_rHzQuoHrJBQ"
+  },
+  "expect": {
+    "ok": {
+      "asked": false,
+      "failed": "malformed"
+    }
+  }
+}

@@ -1,0 +1,26 @@
+{
+  "component": "oauth",
+  "case": "introspection/check/unchecked/client-refused",
+  "input": {
+    "steps": [
+      {
+        "at": "2026-01-01T00:00:00Z",
+        "token": "opaque",
+        "answer": {
+          "status": 401,
+          "headers": [],
+          "body": "{\"error\":\"invalid_client\"}"
+        }
+      }
+    ]
+  },
+  "expect": {
+    "ok": [
+      {
+        "asked": true,
+        "failed": "unchecked",
+        "why": "refused"
+      }
+    ]
+  }
+}

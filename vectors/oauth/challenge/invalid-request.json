@@ -1,0 +1,13 @@
+{
+  "component": "oauth",
+  "case": "challenge/invalid-request",
+  "input": {
+    "fault": "invalid_request"
+  },
+  "expect": {
+    "ok": {
+      "status": 400,
+      "header": "Bearer error=\"invalid_request\""
+    }
+  }
+}

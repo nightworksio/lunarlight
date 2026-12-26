@@ -1,0 +1,70 @@
+{
+  "component": "oauth",
+  "case": "introspection/check/kept-no-longer-than-it-lasts",
+  "input": {
+    "steps": [
+      {
+        "at": "2026-01-01T00:00:00Z",
+        "token": "opaque",
+        "answer": {
+          "status": 200,
+          "headers": [],
+          "body": "{\"active\":true,\"exp\":1767225610}"
+        }
+      },
+      {
+        "at": "2026-01-01T00:00:09Z",
+        "token": "opaque"
+      },
+      {
+        "at": "2026-01-01T00:00:10Z",
+        "token": "opaque",
+        "answer": {
+          "status": 200,
+          "headers": [],
+          "body": "{\"active\":false}"
+        }
+      }
+    ]
+  },
+  "expect": {
+    "ok": [
+      {
+        "asked": true,
+        "token": {
+          "issuer": null,
+          "audiences": [],
+          "subject": null,
+          "client_id": null,
+          "id": null,
+          "issued": null,
+          "expires": 1767225610,
+          "scopes": [],
+          "roles": [],
+          "groups": [],
+          "entitlements": []
+        }
+      },
+      {
+        "asked": false,
+        "token": {
+          "issuer": null,
+          "audiences": [],
+          "subject": null,
+          "client_id": null,
+          "id": null,
+          "issued": null,
+          "expires": 1767225610,
+          "scopes": [],
+          "roles": [],
+          "groups": [],
+          "entitlements": []
+        }
+      },
+      {
+        "asked": true,
+        "failed": "inactive"
+      }
+    ]
+  }
+}

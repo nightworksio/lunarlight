@@ -1,0 +1,102 @@
+{
+  "component": "oauth",
+  "case": "introspection/check/kept-for-its-own-token",
+  "input": {
+    "steps": [
+      {
+        "at": "2026-01-01T00:00:00Z",
+        "token": "a",
+        "answer": {
+          "status": 200,
+          "headers": [],
+          "body": "{\"active\":true,\"sub\":\"u1\"}"
+        }
+      },
+      {
+        "at": "2026-01-01T00:00:00Z",
+        "token": "b",
+        "answer": {
+          "status": 200,
+          "headers": [],
+          "body": "{\"active\":true,\"sub\":\"u2\"}"
+        }
+      },
+      {
+        "at": "2026-01-01T00:00:01Z",
+        "token": "a"
+      },
+      {
+        "at": "2026-01-01T00:00:01Z",
+        "token": "b"
+      }
+    ]
+  },
+  "expect": {
+    "ok": [
+      {
+        "asked": true,
+        "token": {
+          "issuer": null,
+          "audiences": [],
+          "subject": "u1",
+          "client_id": null,
+          "id": null,
+          "issued": null,
+          "expires": null,
+          "scopes": [],
+          "roles": [],
+          "groups": [],
+          "entitlements": []
+        }
+      },
+      {
+        "asked": true,
+        "token": {
+          "issuer": null,
+          "audiences": [],
+          "subject": "u2",
+          "client_id": null,
+          "id": null,
+          "issued": null,
+          "expires": null,
+          "scopes": [],
+          "roles": [],
+          "groups": [],
+          "entitlements": []
+        }
+      },
+      {
+        "asked": false,
+        "token": {
+          "issuer": null,
+          "audiences": [],
+          "subject": "u1",
+          "client_id": null,
+          "id": null,
+          "issued": null,
+          "expires": null,
+          "scopes": [],
+          "roles": [],
+          "groups": [],
+          "entitlements": []
+        }
+      },
+      {
+        "asked": false,
+        "token": {
+          "issuer": null,
+          "audiences": [],
+          "subject": "u2",
+          "client_id": null,
+          "id": null,
+          "issued": null,
+          "expires": null,
+          "scopes": [],
+          "roles": [],
+          "groups": [],
+          "entitlements": []
+        }
+      }
+    ]
+  }
+}

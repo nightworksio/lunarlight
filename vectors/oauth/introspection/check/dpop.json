@@ -1,0 +1,25 @@
+{
+  "component": "oauth",
+  "case": "introspection/check/dpop",
+  "input": {
+    "steps": [
+      {
+        "at": "2026-01-01T00:00:00Z",
+        "token": "opaque",
+        "answer": {
+          "status": 200,
+          "headers": [],
+          "body": "{\"active\":true,\"token_type\":\"DPoP\"}"
+        }
+      }
+    ]
+  },
+  "expect": {
+    "ok": [
+      {
+        "asked": true,
+        "failed": "bound"
+      }
+    ]
+  }
+}
