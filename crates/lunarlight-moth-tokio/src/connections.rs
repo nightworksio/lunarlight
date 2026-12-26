@@ -8,6 +8,10 @@ use std::time::Duration;
 /// How long a listener that could not accept rests, unless it is told.
 const REST: Duration = Duration::from_millis(100);
 
+/// Whether a connection carries one request after another, unless it is
+/// told.
+const KEPT: bool = true;
+
 /// What a connection may speak, unless it is told.
 const PROTOCOLS: Protocols = Protocols::One;
 
@@ -25,6 +29,11 @@ pub struct Connections {
     /// closes, and trying again at once would only spin. A connection its
     /// own client gave up on is no reason to rest.
     pub rest: Duration,
+    /// Whether a connection of HTTP/1.1 is kept for another request once
+    /// one is answered: it is, unless this is set to `false`, and each
+    /// answer then says `Connection: close`. A WebSocket is held open and
+    /// a connection of HTTP/2 kept all the same.
+    pub kept: bool,
     /// What a connection may speak: HTTP/1.1 alone, [`Protocols::One`],
     /// unless it is set.
     pub protocols: Protocols,
@@ -36,6 +45,7 @@ impl Connections {
     pub const fn new() -> Self {
         Self {
             rest: REST,
+            kept: KEPT,
             protocols: PROTOCOLS,
         }
     }
@@ -86,6 +96,7 @@ mod tests {
     fn a_server_nobody_tuned_is_bounded() {
         let connections = Connections::new();
         assert_eq!(connections.rest, Duration::from_millis(100));
+        assert!(connections.kept);
         assert_eq!(connections.protocols, Protocols::One);
         assert_eq!(Connections::default(), connections);
     }

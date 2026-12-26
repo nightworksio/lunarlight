@@ -457,6 +457,16 @@ async fn work_after_the_answers_still_under_way_as_the_process_ends_is_cut() {
     );
 }
 
+/// The head of the server's answer, read from `client` to its end and no
+/// further.
+async fn head(client: &mut DuplexStream) -> String {
+    let mut head = String::new();
+    while !head.ends_with("\r\n\r\n") {
+        head.push(char::from(client.read_u8().await.unwrap()));
+    }
+    head
+}
+
 /// An application whose `/socket` is held until its client closes it.
 fn socketed() -> App<(), Held> {
     App::new(())
