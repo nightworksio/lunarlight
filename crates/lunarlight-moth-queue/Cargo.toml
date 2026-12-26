@@ -15,7 +15,7 @@ default = ["problem"]
 # application's code. On by default, as Moth's core is, since an
 # application answers each error as a problem; the crate of problems stays
 # an optional dependency, for an application that answers otherwise.
-problem = ["dep:lunarlight-problem", "lunarlight-moth/problem"]
+problem = ["dep:lunarlight-problem", "lunarlight-moth/problem", "lunarlight-pace/problem"]
 
 [dependencies]
 # The doubling wait between two tries of a message, spread at random.
@@ -30,6 +30,9 @@ lunarlight-json.workspace = true
 # The application a consumer is added to, which keeps the queues for its
 # host.
 lunarlight-moth.workspace = true
+# Why a piece of work was not done, and the rule that says whether it is
+# tried again.
+lunarlight-pace.workspace = true
 # The boxed future a consumer of any type of message answers.
 lunarlight-port.workspace = true
 # The kind of an aside found by the word a dead letter keeps.

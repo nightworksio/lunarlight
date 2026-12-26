@@ -27,7 +27,7 @@
 //!   that runs an instance, with [`Doubled`].
 //! - [`Steps`], through which a body does its work: a step that is
 //!   [`run`](Steps::run), tried as [`Tries`] says, each try handed its
-//!   [`Attempt`] and failing as [`Failure`], Moth's core's, says, and a
+//!   [`Attempt`] and failing as [`Failure`], `pace`'s, says, and a
 //!   [`sleep`](Steps::sleep). Where a run cannot go on it [`Stop`]s, as
 //!   [`StopKind`] says.
 //! - [`Journal`], the port a host records the steps of a run in, with
@@ -54,8 +54,8 @@
 //!
 //! A step whose work fails in a way that may pass is tried again after
 //! `lunarlight-backoff`'s doubling wait, spread at random, or after the
-//! wait its failure names, by the rule Moth's core's
-//! [`Failure::decide`](lunarlight_moth::Failure::decide) holds for a
+//! wait its failure names, by the rule `pace`'s
+//! [`Failure::decide`](lunarlight_pace::Failure::decide) holds for a
 //! queue's message as well.
 //!
 //! Each try is a step of its own, and so is each wait, so a restart between
@@ -135,7 +135,7 @@ pub use app::{AppWorkflows, JOB, KeptWorkflows};
 pub use engine::{Came, Engine, LIFETIME, MOST_LAPSES, Ran};
 pub use instances::{DynInstances, InstanceError, InstanceErrorKind, Instances, Started, Status};
 pub use journal::{DynJournal, Journal, Work};
-pub use lunarlight_moth::Failure;
+pub use lunarlight_pace::Failure;
 pub use lunarlight_store::{Record, Unfit};
 pub use name::{
     InstanceId, MOST_ID_BYTES, MOST_NAME_BYTES, MOST_STEP_BYTES, Misnamed, MisnamedKind,

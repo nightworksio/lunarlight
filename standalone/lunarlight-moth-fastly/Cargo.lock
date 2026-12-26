@@ -798,7 +798,6 @@ dependencies = [
  "lunarlight-encoding",
  "lunarlight-http",
  "lunarlight-json",
- "lunarlight-pace",
  "lunarlight-port",
  "lunarlight-problem",
  "lunarlight-rand",
@@ -876,22 +875,6 @@ dependencies = [
  "lunarlight-secret",
  "sha2 0.11.3",
  "zeroize",
-]
-
-[[package]]
-name = "lunarlight-pace"
-version = "0.0.0"
-dependencies = [
- "jiff",
- "lunarlight-backoff",
- "lunarlight-clock",
- "lunarlight-http",
- "lunarlight-json",
- "lunarlight-lines",
- "lunarlight-lock",
- "lunarlight-port",
- "lunarlight-rand",
- "lunarlight-secret",
 ]
 
 [[package]]

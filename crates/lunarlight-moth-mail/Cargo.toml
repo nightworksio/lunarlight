@@ -20,7 +20,7 @@ auth = ["dep:lunarlight-moth-auth"]
 # application's code. On by default, as Moth's core is, since an
 # application answers each error as a problem; the crate of problems stays
 # an optional dependency, for an application that answers otherwise.
-problem = ["dep:lunarlight-problem", "lunarlight-moth/problem"]
+problem = ["dep:lunarlight-problem", "lunarlight-pace/problem"]
 
 [dependencies]
 # The instant a message is dated.
@@ -35,7 +35,7 @@ lunarlight-http.workspace = true
 lunarlight-mail = { workspace = true, features = ["vendors"] }
 # Whether work that failed is tried again, as a queue's handler and a
 # workflow's step answer it.
-lunarlight-moth.workspace = true
+lunarlight-pace.workspace = true
 # The notices of a password's work and of a sign-in link, and the port
 # they are sent through, with the `auth` feature.
 lunarlight-moth-auth = { workspace = true, optional = true }

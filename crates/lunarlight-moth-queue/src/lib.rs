@@ -27,7 +27,7 @@
 //!   a sending failed.
 //! - [`Handler`], what does the work of a message, which any async
 //!   closure over a [`Received`] message is, and [`Handling`], the work
-//!   it is doing; [`Failure`], Moth's core's, why it did not;
+//!   it is doing; [`Failure`], `pace`'s, why it did not;
 //!   and [`Consumer`], a queue and its handler, which takes a host's
 //!   [`Delivery`] and answers a [`Verdict`]: done, tried again after a
 //!   wait, or set aside, with an [`Aside`] that says why.
@@ -125,7 +125,7 @@ mod testing;
 
 pub use app::{AppQueues, Consumers};
 pub use consumer::{Consumer, Delivery, Handler, Handling, Received};
-pub use lunarlight_moth::Failure;
+pub use lunarlight_pace::Failure;
 pub use message::{DeadLetter, Message, Unfit, Unreadable};
 pub use name::{MOST_ID_BYTES, MOST_NAME_BYTES, MessageId, Misnamed, MisnamedKind, QueueName};
 pub use once::Once;
