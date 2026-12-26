@@ -10,7 +10,7 @@
 // line of one that is too wide is written under `IGNORE`, which tells
 // Prettier to leave it.
 
-import { cut } from '@nightworksio/lunarlight-bytes';
+import { cut, lower } from '@nightworksio/lunarlight-bytes';
 
 import { width } from './layout.ts';
 
@@ -136,8 +136,8 @@ export function statement(lead: string, type: Type, levels: number, stated: Stat
  * `2.5`, `1E+05` is `1e5`, `3e00` is `3`, and `1.0` and `100` are as they are.
  */
 export function number(written: string): string {
-    const lower = written.toLowerCase();
-    const [mantissa, exponent] = cut(lower, 'e') ?? [lower, ''];
+    const small = lower(written);
+    const [mantissa, exponent] = cut(small, 'e') ?? [small, ''];
     const [whole, fraction] = cut(mantissa, '.') ?? [mantissa, undefined];
     const said = fraction === undefined ? whole : `${whole}.${trimmed(fraction)}`;
     // A whole number of any length, read with its sign and without the zeros before it. No
