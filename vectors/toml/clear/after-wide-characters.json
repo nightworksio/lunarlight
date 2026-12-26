@@ -1,0 +1,13 @@
+{
+  "component": "toml",
+  "case": "clear/after-wide-characters",
+  "input": {
+    "text": "[t] # é€😀\na = \"é€😀\"\n# é€😀\nb = 1\n",
+    "path": [
+      "t"
+    ]
+  },
+  "expect": {
+    "ok": "[t] # é€😀\n# é€😀\n"
+  }
+}
