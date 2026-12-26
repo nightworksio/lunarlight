@@ -1,0 +1,16 @@
+{
+  "component": "browser",
+  "case": "cdp/command/for-the-browser",
+  "input": {
+    "id": 1,
+    "method": "Target.createTarget",
+    "params": {
+      "url": "about:blank"
+    }
+  },
+  "expect": {
+    "ok": {
+      "frame": "{\"id\":1,\"method\":\"Target.createTarget\",\"params\":{\"url\":\"about:blank\"}}"
+    }
+  }
+}

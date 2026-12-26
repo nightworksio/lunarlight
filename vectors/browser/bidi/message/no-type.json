@@ -1,0 +1,11 @@
+{
+  "component": "browser",
+  "case": "bidi/message/no-type",
+  "input": {
+    "frame": "{\"id\":1,\"result\":{}}"
+  },
+  "expect": {
+    "at": 0,
+    "error": "malformed"
+  }
+}

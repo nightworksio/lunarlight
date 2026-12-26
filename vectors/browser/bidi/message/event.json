@@ -1,0 +1,19 @@
+{
+  "component": "browser",
+  "case": "bidi/message/event",
+  "input": {
+    "frame": "{\"type\":\"event\",\"method\":\"browsingContext.contextDestroyed\",\"params\":{\"context\":\"C1\",\"children\":null}}"
+  },
+  "expect": {
+    "ok": {
+      "event": {
+        "method": "browsingContext.contextDestroyed",
+        "params": {
+          "children": null,
+          "context": "C1"
+        },
+        "session": null
+      }
+    }
+  }
+}
