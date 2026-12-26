@@ -110,6 +110,10 @@ reads it: none where its `Content-Length` announces more than the
 application's body limit, and otherwise one byte past it at most. So the
 application refuses it `413` as it refuses every body too long.
 
+A body its handler takes as a `BodyStream` is asked of the runtime as the
+handler asks, and an answer of an `AnswerStream` is written into a stream
+the runtime sends, which ends in an error where the answer broke off.
+
 A header's value is read a byte for each of its characters, as Fetch
 holds one, and written back so.
 

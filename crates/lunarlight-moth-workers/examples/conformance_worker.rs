@@ -19,7 +19,7 @@ mod worker {
         let limits = vec!["limits".to_owned()];
         let limiter = Limiter::new(Arc::clone(&kv), SystemClock, limits);
         let once = Once::new(kv, SystemClock, SystemRandom, vec!["receipts".to_owned()]);
-        let app = conformance::application(limiter, once)?
+        let app = conformance::streaming(conformance::application(limiter, once)?)?
             .log(Console)
             .starting("the store's table", async move { laid.lay_out().await });
         Ok(Worker::new(app))

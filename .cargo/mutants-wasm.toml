@@ -120,6 +120,7 @@ files = [
 package = "lunarlight-moth-workers"
 tests = "workerd"
 files = [
+    "crates/lunarlight-moth-workers/src/asked.rs",
     "crates/lunarlight-moth-workers/src/connections.rs",
     "crates/lunarlight-moth-workers/src/console.rs",
     "crates/lunarlight-moth-workers/src/dataset.rs",

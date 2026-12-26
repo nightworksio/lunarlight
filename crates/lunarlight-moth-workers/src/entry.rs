@@ -4,15 +4,19 @@
 //! file compiles only for a Worker, and is proved by the example Worker,
 //! which tests/workerd.mjs serves in workerd.
 
+use std::future::poll_fn;
 use std::rc::Rc;
 
-use http::header::{CONNECTION, SEC_WEBSOCKET_ACCEPT, UPGRADE};
+use http::header::{CONNECTION, CONTENT_LENGTH, SEC_WEBSOCKET_ACCEPT, UPGRADE};
 use http::request::Parts;
-use js_sys::{Array, ArrayBuffer, JSON, Object as Dictionary, Promise, Reflect, Uint8Array};
+use js_sys::{
+    Array, ArrayBuffer, BigInt, JSON, Object as Dictionary, Promise, Reflect, Uint8Array,
+};
 use lunarlight_http::{isomorphic, isomorphic_bytes};
 use lunarlight_moth::{
-    Accepted, Connection, Events, Hold, Refusal, Response as Answer, Taken, Then,
+    Accepted, BodySource, Connection, Events, Hold, Pieces, Response as Answer, Taken, Then,
 };
+use lunarlight_port::{Raced, first};
 use lunarlight_rand::SystemRandom;
 use lunarlight_secret::SecretText;
 use lunarlight_secret::withheld::Quoted;
@@ -23,15 +27,16 @@ use wasm_bindgen::prelude::*;
 use wasm_bindgen_futures::{JsFuture, future_to_promise, spawn_local};
 use worker::web_sys::{
     Headers, ReadableStream, ReadableStreamDefaultReader, Request, Response, ResponseInit,
-    TransformStream, WebSocket,
+    TransformStream, WebSocket, WritableStreamDefaultWriter,
 };
 use worker::worker_sys::ext::ResponseInitExt;
 use worker::worker_sys::{
-    Context, DurableObjectNamespace, DurableObjectState, Message, MessageBatch, Queue,
-    ScheduledEvent, WebSocketPair,
+    Context, DurableObjectNamespace, DurableObjectState, FixedLengthStream, Message, MessageBatch,
+    Queue, ScheduledEvent, WebSocketPair,
 };
 
-use crate::application::Application;
+use crate::application::{Admits, Application};
+use crate::asked::Asked;
 use crate::connections::{Object, Opened, Said};
 use crate::console::said;
 use crate::env::Env;
@@ -384,15 +389,12 @@ fn head_of(request: &Request) -> Result<Parts, Unread> {
     head(&request.method(), &request.url(), headers)
 }
 
-/// What lets a request open a connection the host holds, once the
-/// application's admissions put who sent it beside it.
-type Admits<'a> = &'a (dyn Fn(&Parts) -> Result<(), Refusal> + Sync);
-
 /// `app`'s answer to the request of `head`, its body read from `request`
 /// as far as the application reads one, and let in by `admits` where it
 /// opens a connection the host holds; a stream of events it answers with
 /// is handed to `keep` before it is written. A body that broke off is
-/// `app`'s to refuse, and a line of the host's says so.
+/// `app`'s to refuse, and a line of the host's says so; one its handler takes
+/// piece by piece is asked of the runtime as the handler asks.
 async fn answered(
     app: &dyn Application,
     head: Parts,
@@ -400,6 +402,13 @@ async fn answered(
     admits: Option<Admits<'_>>,
     keep: impl FnOnce(&Events),
 ) -> Answered {
+    let place = SecretText::plain(head.uri.path());
+    if app.reads_pieces(&head) {
+        let body: Box<dyn BodySource> = Box::new(Asked::of(request.body()));
+        let asked = http::Request::from_parts(head, body);
+        let answer = app.answer_pieces(asked, Box::new(WorkersTimer), admits);
+        return carried(app, answer.await, place, keep);
+    }
     let mut taken = app.taken(&head.headers);
     if taken.wanted().is_some()
         && let Some(body) = request.body()
@@ -412,21 +421,31 @@ async fn answered(
             .await;
         return respond(&Outgoing::from(refused));
     }
-    let place = SecretText::plain(head.uri.path());
     let asked = http::Request::from_parts(head, taken.into_body());
-    let mut response = match admits {
+    let response = match admits {
         Some(admits) => app.answer_admitting(asked, admits).await,
         None => app.answer(asked).await,
     };
+    carried(app, response, place, keep)
+}
+
+/// The runtime's answer of `response`, `app`'s to the request at `place`, what
+/// it holds open carried on beside it, a stream of events handed to `keep`
+/// first.
+fn carried(
+    app: &dyn Application,
+    mut response: Answer,
+    place: SecretText,
+    keep: impl FnOnce(&Events),
+) -> Answered {
     match Connection::taken(&mut response) {
         Some(Connection::Events(events)) => {
             keep(&events);
             evented(events, response)
         }
         Some(Connection::Socket(accepted)) => upgraded(app, accepted, &response, place),
-        // An application that writes a body piece by piece starts on a host that
-        // says it streams.
-        Some(Connection::Body(_)) | None => respond(&Outgoing::from(response)),
+        Some(Connection::Body(pieces)) => written(pieces, response),
+        None => respond(&Outgoing::from(response)),
     }
 }
 
@@ -438,14 +457,11 @@ async fn answered(
 /// response's body: a write waits until the client took what was written
 /// before, so a client that reads slowly holds its publishers back.
 fn evented(events: Events, response: Answer) -> Answered {
-    let pipe = TransformStream::new()?;
-    let writer = pipe.writable().get_writer()?;
-    let init = init(&Outgoing::from(response))?;
+    let (writer, answer) = piped(response)?;
     let mut writing = events.writing(WorkersTimer);
     spawn_local(async move {
         while let Some(piece) = writing.piece().await {
-            let written = writer.write_with_chunk(&Uint8Array::from(piece.as_slice()));
-            if JsFuture::from(written).await.is_err() {
+            if sent_on(&writer, &piece).await.is_err() {
                 // The client went: the stream is dropped, which tells its
                 // publishers so.
                 return;
@@ -453,7 +469,73 @@ fn evented(events: Events, response: Answer) -> Answered {
         }
         let _closed = JsFuture::from(writer.close()).await;
     });
-    Response::new_with_opt_readable_stream_and_init(Some(&pipe.readable()), &init)
+    Ok(answer)
+}
+
+/// The answer `response` begins, whose body is `pieces`, written as its
+/// handler writes them, each once the client took what came before.
+///
+/// One that broke off ends the stream in an error, so that the runtime breaks
+/// its connection off and no client takes a part for the whole. So does one
+/// whose client takes nothing until the answer's time is over.
+fn written(pieces: Pieces, response: Answer) -> Answered {
+    let (writer, answer) = piped(response)?;
+    let mut writing = pieces.writing(WorkersTimer);
+    spawn_local(async move {
+        while let Some(piece) = writing.piece().await {
+            let sent = match piece {
+                Ok(piece) => {
+                    let late = poll_fn(|context| writing.poll_late(context));
+                    match first(sent_on(&writer, &piece), late).await {
+                        Raced::One(sent) => Ok(sent),
+                        Raced::Other(late) => Err(late),
+                    }
+                }
+                Err(fault) => Err(fault),
+            };
+            match sent {
+                Ok(Ok(_)) => {}
+                // The client went: what writes the answer is dropped.
+                Ok(Err(_)) => return,
+                Err(fault) => {
+                    let why = JsValue::from(fault.to_string());
+                    let _aborted = JsFuture::from(writer.abort_with_reason(&why)).await;
+                    return;
+                }
+            }
+        }
+        let _closed = JsFuture::from(writer.close()).await;
+    });
+    Ok(answer)
+}
+
+/// The answer `response` begins, its body the readable end of a pipe, and
+/// what writes to the other.
+///
+/// The runtime writes the `Content-Length` of a body in pieces itself, and of a
+/// pipe of that length alone: one of any other is sent in chunks, whatever the
+/// answer's headers say.
+fn piped(response: Answer) -> Result<(WritableStreamDefaultWriter, Response), JsValue> {
+    let length = response.headers().get(CONTENT_LENGTH);
+    let length = length.and_then(|length| length.to_str().ok()?.parse::<u64>().ok());
+    let pipe = match length {
+        Some(length) => FixedLengthStream::new_big_int(BigInt::from(length))?.into(),
+        None => TransformStream::new()?,
+    };
+    let writer = pipe.writable().get_writer()?;
+    let init = init(&Outgoing::from(response))?;
+    let body = pipe.readable();
+    let answer = Response::new_with_opt_readable_stream_and_init(Some(&body), &init)?;
+    Ok((writer, answer))
+}
+
+/// Writes `piece` to `writer`, once the client took what was written before.
+///
+/// # Errors
+///
+/// What the runtime threw, where the client went.
+async fn sent_on(writer: &WritableStreamDefaultWriter, piece: &[u8]) -> Result<JsValue, JsValue> {
+    JsFuture::from(writer.write_with_chunk(&Uint8Array::from(piece))).await
 }
 
 /// The `101` `response` upgrades the request with, handing the client its

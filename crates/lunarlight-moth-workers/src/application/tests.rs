@@ -236,3 +236,34 @@ fn what_a_worker_answers_is_left_for_the_edge_to_pack() {
     assert!(!response.headers().contains_key("content-encoding"));
     assert_eq!(response.body().len(), 2800);
 }
+
+/// A body handed over a piece at a time.
+struct Handed(Vec<&'static str>);
+
+impl BodySource for Handed {
+    fn poll_piece(
+        &mut self,
+        _: &mut std::task::Context<'_>,
+    ) -> std::task::Poll<Option<Result<Vec<u8>, Unread>>> {
+        std::task::Poll::Ready(self.0.pop().map(|piece| Ok(piece.into())))
+    }
+}
+
+#[test]
+fn a_body_its_handler_asks_for_is_handed_over_as_it_asks() {
+    async fn measured(mut body: lunarlight_moth::BodyStream) -> String {
+        while let Ok(Some(_)) = body.piece().await {}
+        format!("{} bytes", body.read())
+    }
+    let app = App::new(()).post("/measured", measured).unwrap();
+    let app = answered(app.start(runs())).unwrap().unwrap();
+    let app: Box<dyn Application> = Box::new(app);
+    let head = |path: &str| Request::post(path).body(()).unwrap().into_parts().0;
+    assert!(app.reads_pieces(&head("/measured")));
+    assert!(!app.reads_pieces(&head("/other")));
+    let body: Box<dyn BodySource> = Box::new(Handed(vec!["cd", "ab", "e"]));
+    let request = Request::from_parts(head("/measured"), body);
+    let timer = Box::new(lunarlight_testkit::FakeTimer::default());
+    let response = answered(app.answer_pieces(request, timer, None)).unwrap();
+    assert_eq!(response.body(), b"5 bytes");
+}
