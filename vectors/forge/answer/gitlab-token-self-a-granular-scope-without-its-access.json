@@ -1,0 +1,16 @@
+{
+  "component": "forge",
+  "case": "answer/gitlab-token-self-a-granular-scope-without-its-access",
+  "input": {
+    "forge": "gitlab",
+    "call": {
+      "token_self": {}
+    },
+    "status": 200,
+    "headers": [],
+    "body": "{\"name\": \"ci\", \"scopes\": [\"granular\"], \"granular_scopes\": [{\"permissions\": [\"read_job\"]}], \"expires_at\": null}"
+  },
+  "expect": {
+    "error": "malformed"
+  }
+}

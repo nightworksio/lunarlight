@@ -13,10 +13,13 @@
   "expect": {
     "ok": {
       "name": "ci",
+      "user_id": null,
+      "active": true,
       "scopes": [
         "api",
         "read_repository"
       ],
+      "granular_scopes": [],
       "expires": "2027-01-31"
     }
   }

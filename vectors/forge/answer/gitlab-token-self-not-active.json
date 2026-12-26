@@ -1,0 +1,25 @@
+{
+  "component": "forge",
+  "case": "answer/gitlab-token-self-not-active",
+  "input": {
+    "forge": "gitlab",
+    "call": {
+      "token_self": {}
+    },
+    "status": 200,
+    "headers": [],
+    "body": "{\"name\": \"ci\", \"user_id\": 7, \"active\": false, \"scopes\": [\"api\"], \"expires_at\": \"2026-01-31\"}"
+  },
+  "expect": {
+    "ok": {
+      "name": "ci",
+      "user_id": 7,
+      "active": false,
+      "scopes": [
+        "api"
+      ],
+      "granular_scopes": [],
+      "expires": "2026-01-31"
+    }
+  }
+}
