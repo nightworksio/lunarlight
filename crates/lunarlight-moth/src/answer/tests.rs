@@ -129,3 +129,12 @@ mod problems {
         assert_eq!(beside.status(), StatusCode::CONFLICT);
     }
 }
+
+#[test]
+fn an_answer_is_given_a_header_and_a_refusal_is_not() {
+    let csv = HeaderValue::from_static("text/csv");
+    let answer = "a,b".answer().header(CONTENT_TYPE, csv.clone());
+    assert_eq!(media_of(&written_as(answer)), Some("text/csv"));
+    let refused = Refusal::NotFound.answer().header(CONTENT_TYPE, csv);
+    assert_ne!(media_of(&written_as(refused)), Some("text/csv"));
+}

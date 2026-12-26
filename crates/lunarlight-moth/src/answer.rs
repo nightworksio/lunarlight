@@ -4,7 +4,7 @@ use std::convert::Infallible;
 use std::fmt;
 
 use http::header::{ALLOW, CONTENT_TYPE, VARY};
-use http::{HeaderMap, HeaderValue, Method, StatusCode};
+use http::{HeaderMap, HeaderName, HeaderValue, Method, StatusCode};
 use lunarlight_http::{coding, is_token, media};
 #[cfg(feature = "problem")]
 use lunarlight_problem::Problem;
@@ -23,6 +23,20 @@ const TEXT: &str = "text/plain; charset=utf-8";
 ///
 /// It is made by [`Answer::answer`], from whatever a handler returns.
 pub struct Answered(pub(crate) Outcome);
+
+impl Answered {
+    /// The same answer, with the header `name` of `value` in place of any of
+    /// its name: for an answer made of another, such as a file served under a
+    /// policy of its own. A refusal or a problem is the application's to write,
+    /// and is left as it is.
+    #[must_use]
+    pub fn header(mut self, name: HeaderName, value: HeaderValue) -> Self {
+        if let Outcome::Response(response) = &mut self.0 {
+            response.headers_mut().insert(name, value);
+        }
+        self
+    }
+}
 
 /// What an [`Answered`] holds.
 pub(crate) enum Outcome {

@@ -58,8 +58,10 @@
 //!   each of the three left out where it is empty. `needs` is left out but
 //!   for `unwinding`, a case asked only of a host whose process outlives a
 //!   panic, `packing`, one asked only of a host whose platform does not pack
-//!   answers itself, and `streaming`, one asked only of a host that reads a
-//!   body and sends an answer piece by piece. `expect` is `{ "ok": [answer] }`, an answer for
+//!   answers itself, `streaming`, one asked only of a host that reads a body
+//!   and sends an answer piece by piece, and `files`, one asked only of a
+//!   host whose application serves a directory below `/files`, which
+//!   `lunarlight-moth-files` adds and whose own runner answers. `expect` is `{ "ok": [answer] }`, an answer for
 //!   each request: `{ "status", "headers" }`, with each of its headers
 //!   named `access-control-…`, `vary`, `allow` or `content-type`, and of
 //!   those the request `reads`, by its name, the values of one name joined
@@ -436,9 +438,12 @@ mod runner {
 
     #[test]
     fn every_vector_is_answered_as_it_expects() {
-        lunarlight_testkit::vectors::answer_vectors(
+        // The directory of `hosts/files/` is a feature crate's, which answers
+        // its cases itself.
+        lunarlight_testkit::vectors::answer_vectors_with(
             concat!(env!("CARGO_MANIFEST_DIR"), "/../../vectors/moth"),
             "moth",
+            |case, text| (!case.starts_with("hosts/files/")).then_some(text),
             |vector: Vector| {
                 let answer = answer(&vector.case, vector.input);
                 (vector.expect, answer)
