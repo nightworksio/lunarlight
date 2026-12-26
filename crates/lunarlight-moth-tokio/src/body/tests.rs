@@ -214,7 +214,14 @@ fn a_body_that_cannot_be_read_is_answered_400_and_reaches_no_handler() {
     let (body, _) = Frames::framed(frames);
     let response = now(respond(&app, posted(body, &[]), &carrying()));
     assert_eq!(response.status(), StatusCode::BAD_REQUEST);
-    assert!(response.body().is_end_stream());
+    assert_eq!(
+        response.headers()["content-type"],
+        "application/problem+json"
+    );
+    assert!(response.headers().contains_key("x-request-id"));
+    let (_, document) = opened(response);
+    let document = String::from_utf8(document).unwrap();
+    assert!(document.contains(r#""kind":"broken""#), "{document}");
     assert_eq!(reached.load(Ordering::SeqCst), 0);
 }
 

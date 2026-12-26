@@ -11,7 +11,7 @@ use std::task::{Context, Poll};
 
 use http::{Request, Response};
 use hyper::body::{Body, Bytes, Frame, SizeHint};
-use lunarlight_moth::{App, Connection, Hold, Taken, Unserved, Writing};
+use lunarlight_moth::{App, Connection, Hold, Taken, Unread, Writing};
 use lunarlight_port::Boxed;
 use lunarlight_secret::SecretText;
 use tokio::sync::watch;
@@ -64,9 +64,9 @@ impl Carrying {
 /// so, and sends none. Where the application takes its limit out, the body
 /// is read whole.
 ///
-/// A body that cannot be read, cut short or written wrongly, is answered
-/// as [`Unserved::Unread`], and the application never sees the request: a
-/// handler handed half a body would act on what was never sent.
+/// A body that cannot be read, cut short or written wrongly, is the
+/// application's to refuse, as [`Unread::Broken`], and reaches no handler:
+/// one handed half a body would act on what was never sent.
 ///
 /// An answer that holds a stream of events is sent as the stream is
 /// written, paced by tokio's timer, and ends as the process stops. One
@@ -88,9 +88,11 @@ where
     let place = SecretText::plain(request.uri().path());
     let (parts, body) = request.into_parts();
     let taken = app.taken(&parts.headers);
-    let mut response = match read(body, taken).await {
-        Ok(bytes) => app.answer(Request::from_parts(parts, bytes)).await,
-        Err(_) => Unserved::Unread.response(),
+    let mut response = if let Ok(bytes) = read(body, taken).await {
+        app.answer(Request::from_parts(parts, bytes)).await
+    } else {
+        let head = Request::from_parts(parts, ());
+        app.answer_unread(head, Unread::Broken).await
     };
     let streamed = match Connection::taken(&mut response) {
         Some(Connection::Events(events)) => Some(Sent::Streamed {
