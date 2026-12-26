@@ -1,0 +1,17 @@
+{
+  "component": "named",
+  "case": "budget/added-to-the-fewest-under-the-share",
+  "input": {
+    "name": "abc",
+    "budget": {
+      "fewest": 2,
+      "letters_per_edit": 4,
+      "adds": true
+    }
+  },
+  "expect": {
+    "ok": {
+      "edits": 2
+    }
+  }
+}
