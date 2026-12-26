@@ -9,7 +9,7 @@ use http::header::{HeaderName, HeaderValue};
 use http::{Method, Uri};
 use lunarlight_aws::lambda::RequestPayload;
 use lunarlight_aws_lambda::{Context, Failure, Function, Invocation, Serve, Served};
-use lunarlight_clock::Clock;
+use lunarlight_clock::{Clock, SystemClock};
 use lunarlight_http::{Http, Response};
 use lunarlight_moth::{App, JobError, Peer, Runs, StartError, Unserved};
 use lunarlight_rand::SystemRandom;
@@ -193,7 +193,7 @@ impl<C: Send + Sync + 'static> Lambda<C> {
             prefix,
         } = self;
         Ok(Self {
-            app: app.start(Runs::nothing().jobs()).await?,
+            app: app.clock(SystemClock).start(Runs::nothing().jobs()).await?,
             deliveries,
             prefix,
         })

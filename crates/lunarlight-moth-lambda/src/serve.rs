@@ -9,7 +9,7 @@ use lunarlight_clock::{SystemClock, Timeout};
 use lunarlight_egress::{Egress, Outward, Policy};
 use lunarlight_egress_reqwest::{BuildError, ReqwestHttp, SystemResolver, client};
 use lunarlight_http::Http;
-use lunarlight_moth::Then;
+use lunarlight_moth::{Log as _, LogForm, LogLines, Then};
 use lunarlight_rand::SystemRandom;
 use lunarlight_secret::withheld::Quoted;
 
@@ -156,8 +156,10 @@ where
     C: Send + Sync + 'static,
 {
     let (function, app) = lambda.shared();
-    // Lambda keeps the standard error in the function's log.
-    app.note_panics(|line| line.write_to(io::stderr()));
+    // Lambda keeps the standard error in the function's log, and reads the
+    // level and the time of a line of JSON, as `Host::log` writes one.
+    let log = LogLines::stderr(LogForm::Json);
+    app.note_panics(move |line| log.write(line));
     loop {
         if let Err(stopped) = step(runtime, api, &function).await {
             return stopped;

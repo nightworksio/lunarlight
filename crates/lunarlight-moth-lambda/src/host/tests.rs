@@ -177,6 +177,7 @@ fn the_ports_share_one_client_one_clock_and_one_source() {
     assert!(Arc::ptr_eq(&host.http(), &host.http()));
     assert!(Arc::ptr_eq(&host.clock(), &host.clock()));
     assert!(Arc::ptr_eq(&host.random(), &host.random()));
+    assert_eq!(format!("{:?}", host.log()), "LogLines { form: Json, .. }");
     let mail = lunarlight_queue::QueueName::new("mail").unwrap();
     assert_eq!(host.sqs().unwrap().name(&mail), "mail");
     http.finish().unwrap();

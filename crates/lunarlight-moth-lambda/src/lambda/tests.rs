@@ -439,7 +439,10 @@ fn every_job_is_one_a_rule_can_start_after_the_prefix() {
 fn an_application_starts_its_steps_before_it_serves() {
     let started = App::new(()).starting("ready", async { Ok::<(), io::Error>(()) });
     let started = Lambda::new(started).unwrap();
-    assert!(answered(started.start()).unwrap().is_ok());
+    let started = answered(started.start()).unwrap().unwrap();
+    // Its log is timed, as Lambda reads the time of each line.
+    let line = started.app.host_line(lunarlight_moth::Level::Info, "ready");
+    assert!(line.time().is_some());
     let failing = App::new(()).starting("migrate", async {
         Err::<(), io::Error>(io::Error::other("the database is gone"))
     });

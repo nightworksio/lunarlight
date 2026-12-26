@@ -43,14 +43,21 @@
 //! }
 //!
 //! fn main() -> ExitCode {
-//!     let ended = serve(|name| std::env::var(name).ok(), Policy::STANDARD, |_host| async {
-//!         let app = App::new(()).get("/hello", hello)?;
+//!     let ended = serve(|name| std::env::var(name).ok(), Policy::STANDARD, |host| async move {
+//!         let app = App::new(()).log(host.log()).get("/hello", hello)?;
 //!         Ok::<_, Box<dyn std::error::Error>>(Lambda::new(app)?.rules("notes-")?)
 //!     });
 //!     eprintln!("{ended}");
 //!     ExitCode::FAILURE
 //! }
 //! ```
+//!
+//! # Its log
+//!
+//! The application's lines are written where it names a sink with
+//! `App::log`. `Host::log` is one that writes JSON lines to the standard
+//! error, whose `level` and `timestamp` Lambda reads where the function's
+//! log format is JSON.
 //!
 //! # Queues on SQS
 //!

@@ -2,6 +2,7 @@
 //! credentials, as Lambda sets them, and the ports made of them.
 
 use std::fmt;
+use std::io::Stderr;
 use std::sync::Arc;
 
 use lunarlight_aws::s3;
@@ -13,6 +14,7 @@ use lunarlight_clock::Clock;
 use lunarlight_files::ObjectsError;
 use lunarlight_files_s3::{Bucket, S3Files, S3Objects};
 use lunarlight_http::Http;
+use lunarlight_moth::{LogForm, LogLines};
 use lunarlight_rand::Random;
 use lunarlight_secret::Secret;
 use lunarlight_store::StoreError;
@@ -157,6 +159,20 @@ impl<H, K, R> Host<H, K, R> {
     #[must_use]
     pub fn clock(&self) -> Arc<K> {
         Arc::clone(&self.clock)
+    }
+
+    /// A sink for the application's lines that writes each to the program's
+    /// standard error, which Lambda sends to its `CloudWatch` log, as an object
+    /// of JSON on a line of its own.
+    ///
+    /// Its `level` and its `timestamp` are the two Lambda reads of a line
+    /// where the function's log format is JSON, to filter by the function's
+    /// log level: a line without either is taken as `INFO`. A line is
+    /// written as it is logged, and not kept, as Lambda may freeze the
+    /// program once it has answered.
+    #[must_use]
+    pub fn log(&self) -> LogLines<Stderr> {
+        LogLines::stderr(LogForm::Json)
     }
 
     /// The source of random bytes.
