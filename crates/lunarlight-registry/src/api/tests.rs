@@ -68,6 +68,31 @@ fn a_base_is_where_a_credential_may_be_sent() {
 }
 
 #[test]
+fn a_vendor_s_listing_is_at_a_base_as_strict_as_the_api_s_own() {
+    let at = |api: &Api, base: &str| {
+        api.clone()
+            .vendors_listed_at(base, VendorListing::Packagist)
+            .map(|api| api.vendors().1.to_owned())
+            .map_err(|error| error.reason())
+    };
+    let strict = Api::at(Registry::Packagist, "https://mirror.example").unwrap();
+    let public = Api::public(Registry::Packagist);
+    let trusting = Api::at_allowing_http(Registry::Packagist, "http://localhost:8080").unwrap();
+    for api in [&strict, &public, &trusting] {
+        assert_eq!(
+            at(api, "https://lists.example/a/"),
+            Ok("https://lists.example/a".to_owned())
+        );
+        assert_eq!(at(api, "https://ci:t@lists.example"), Err(Kind::BadUrl));
+        assert_eq!(at(api, "https://lists.example/?a=1"), Err(Kind::BadUrl));
+    }
+    let plain = "http://lists.example";
+    assert_eq!(at(&strict, plain), Err(Kind::BadUrl));
+    assert_eq!(at(&public, plain), Err(Kind::BadUrl));
+    assert_eq!(at(&trusting, plain), Ok(plain.to_owned()));
+}
+
+#[test]
 fn each_registry_takes_a_credential_its_own_way_or_none() {
     for registry in [Registry::Npm, Registry::Packagist] {
         assert!(Api::public(registry).token(token()).is_ok());

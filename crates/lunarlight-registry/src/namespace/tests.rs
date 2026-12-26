@@ -5,6 +5,7 @@ use serde_json::json;
 
 use super::*;
 use crate::limits::Limits;
+use crate::registry::PACKAGIST_LISTING_API;
 
 fn api(registry: Registry) -> Api {
     Api::public(registry).identified("bot")
@@ -126,6 +127,66 @@ fn a_composer_repository_lists_a_vendor_s_available_packages_with_its_token() {
             .unwrap_err()
             .reason(),
         Kind::Unsupported
+    );
+}
+
+#[test]
+fn a_vendor_is_listed_where_and_as_the_caller_says() {
+    let mirror = |base: &str| Api::at(Registry::Packagist, base).unwrap();
+    let first = |api: Api| {
+        let request = api
+            .token(Secret::new("t"))
+            .unwrap()
+            .namespace("acme")
+            .unwrap()
+            .start();
+        let signed = header(&request, "Authorization").is_some();
+        (request.url.expose().to_string(), signed)
+    };
+    // A mirror's caller has packagist.org list the vendor, with no token.
+    let listed = mirror("https://mirror.example")
+        .vendors_listed_at(PACKAGIST_LISTING_API, VendorListing::Packagist)
+        .unwrap();
+    assert_eq!(
+        first(listed.clone()),
+        (
+            "https://packagist.org/packages/list.json?vendor=acme".to_owned(),
+            false
+        )
+    );
+    let mut flow = listed.namespace("acme").unwrap();
+    flow.start();
+    let foreign = json!({"packageNames": ["evil/b"]}).to_string();
+    let refused = flow.answer(response(200, &[], foreign)).unwrap_err();
+    assert_eq!(refused.reason(), Kind::Outside);
+    // The public API's vendors, listed by a repository of the caller's.
+    let repository = api(Registry::Packagist)
+        .vendors_listed_at("https://satis.example/", VendorListing::Repository)
+        .unwrap();
+    assert_eq!(
+        first(repository.clone()),
+        ("https://satis.example/packages.json".to_owned(), false)
+    );
+    let mut flow = repository.namespace("acme").unwrap();
+    flow.start();
+    let body = json!({"available-packages": ["acme/a", "other/b"]}).to_string();
+    let found = done(flow.answer(response(200, &[], body)).unwrap()).unwrap();
+    assert_eq!(names(found), plain(&["acme/a"]));
+    // Below the API's own base, the token goes with it.
+    let own = mirror("https://mirror.example")
+        .vendors_listed_at("https://mirror.example", VendorListing::Packagist)
+        .unwrap();
+    assert_eq!(
+        first(own),
+        (
+            "https://mirror.example/packages/list.json?vendor=acme".to_owned(),
+            true
+        )
+    );
+    // Said to be at a base, even Packagist's, nothing leaves it.
+    assert_eq!(
+        first(mirror("https://repo.packagist.org")),
+        ("https://repo.packagist.org/packages.json".to_owned(), true)
     );
 }
 

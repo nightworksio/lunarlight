@@ -15,7 +15,23 @@ fn a_package_s_tagged_versions_and_its_branches_are_asked_for_apart() {
         page("monolog/monolog", "3.12.1"),
         "https://packagist.org/packages/monolog/monolog#3.12.1"
     );
-    assert_eq!(vendor_path("acme"), "/packages/list.json?vendor=acme");
+}
+
+#[test]
+fn a_vendor_s_listing_is_found_by_its_name_and_asked_for_at_its_path() {
+    for (name, listing, path) in [
+        (
+            "packagist",
+            VendorListing::Packagist,
+            "/packages/list.json?vendor=a.b",
+        ),
+        ("repository", VendorListing::Repository, "/packages.json"),
+    ] {
+        assert_eq!(VendorListing::named(name), Some(listing));
+        assert_eq!(listing.name(), name);
+        assert_eq!(listing.path("a.b"), path);
+    }
+    assert_eq!(VendorListing::named("composer"), None);
 }
 
 #[test]
@@ -71,19 +87,27 @@ fn an_entry_that_comes_to_no_version_is_refused() {
 #[test]
 fn a_vendor_is_listed_by_packagist_or_by_a_composer_repository_s_root() {
     assert_eq!(
-        vendor_packages(br#"{"packageNames": ["psr/log", "psr/cache"]}"#).unwrap(),
+        VendorListing::Packagist
+            .packages(br#"{"packageNames": ["psr/log", "psr/cache"]}"#)
+            .unwrap(),
         ["psr/log", "psr/cache"]
     );
     assert_eq!(
-        vendor_packages(b"{}").unwrap_err().reason(),
+        VendorListing::Packagist
+            .packages(b"{}")
+            .unwrap_err()
+            .reason(),
         Kind::Malformed
     );
     assert_eq!(
-        available_packages(br#"{"available-packages": ["Acme/A", "other/b"]}"#).unwrap(),
+        VendorListing::Repository
+            .packages(br#"{"available-packages": ["Acme/A", "other/b"]}"#)
+            .unwrap(),
         ["Acme/A", "other/b"]
     );
     assert_eq!(
-        available_packages(br#"{"packages": {}}"#)
+        VendorListing::Repository
+            .packages(br#"{"packages": {}}"#)
             .unwrap_err()
             .reason(),
         Kind::Unsupported

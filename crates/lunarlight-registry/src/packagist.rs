@@ -24,8 +24,59 @@ pub(crate) const MINIFIED: &str = "composer/2.0";
 /// say it has none.
 pub(crate) const UNSET: &str = "__unset";
 
-/// The path of a Composer repository's root, which may name its packages.
-pub(crate) const ROOT: &str = "/packages.json";
+/// How a Packagist vendor's packages are listed, at the base
+/// [`Api::vendors_listed_at`](crate::Api::vendors_listed_at) names beside
+/// it.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
+#[non_exhaustive]
+pub enum VendorListing {
+    /// As packagist.org lists one, at `/packages/list.json?vendor=<vendor>`:
+    /// the vendor's packages alone, so a package of another is refused.
+    Packagist,
+    /// As a Composer repository's root, `/packages.json`, names them in
+    /// `available-packages`: every package of the repository, of which the
+    /// vendor's are taken. Private Packagist and Satis serve one; one that
+    /// names its packages by pattern alone lists none.
+    Repository,
+}
+
+// `VendorListing::named`, the listing whose name is the one asked for.
+lunarlight_named::named!(VendorListing);
+
+impl VendorListing {
+    /// Every listing.
+    pub const ALL: [Self; 2] = [Self::Packagist, Self::Repository];
+
+    /// Its name, in lower case: `packagist` or `repository`.
+    #[must_use]
+    pub const fn name(self) -> &'static str {
+        match self {
+            Self::Packagist => "packagist",
+            Self::Repository => "repository",
+        }
+    }
+
+    /// The path `vendor`'s packages are listed at.
+    pub(crate) fn path(self, vendor: &str) -> String {
+        match self {
+            Self::Packagist => format!("/packages/list.json?vendor={}", encode_segment(vendor)),
+            Self::Repository => "/packages.json".to_owned(),
+        }
+    }
+
+    /// The packages its answer names.
+    ///
+    /// # Errors
+    ///
+    /// [`Kind::Malformed`] where the body is no such listing, and
+    /// [`Kind::Unsupported`] as [`available_packages`] says.
+    pub(crate) fn packages(self, body: &[u8]) -> Result<Vec<String>, Error> {
+        match self {
+            Self::Packagist => vendor_packages(body),
+            Self::Repository => available_packages(body),
+        }
+    }
+}
 
 /// The path of `name`'s metadata: its tagged versions, or with `dev` its
 /// development branches, which Composer 2 serves apart at `~dev`.
@@ -131,17 +182,12 @@ pub(crate) fn found(name: &str, body: &[u8]) -> Result<Vec<Release>, Error> {
     Ok(found)
 }
 
-/// The path that lists `vendor`'s packages on packagist.org.
-pub(crate) fn vendor_path(vendor: &str) -> String {
-    format!("/packages/list.json?vendor={}", encode_segment(vendor))
-}
-
 /// The packages packagist.org lists for a vendor.
 ///
 /// # Errors
 ///
 /// [`Kind::Malformed`] where the body is no such listing.
-pub(crate) fn vendor_packages(body: &[u8]) -> Result<Vec<String>, Error> {
+fn vendor_packages(body: &[u8]) -> Result<Vec<String>, Error> {
     #[derive(Deserialize)]
     struct Vendor {
         #[serde(rename = "packageNames")]
@@ -157,7 +203,7 @@ pub(crate) fn vendor_packages(body: &[u8]) -> Result<Vec<String>, Error> {
 /// [`Kind::Malformed`] where the body is no root, and
 /// [`Kind::Unsupported`] where it names none, as one that names its
 /// packages by pattern does: each is then asked for by its name.
-pub(crate) fn available_packages(body: &[u8]) -> Result<Vec<String>, Error> {
+fn available_packages(body: &[u8]) -> Result<Vec<String>, Error> {
     #[derive(Deserialize)]
     struct Root {
         #[serde(rename = "available-packages")]

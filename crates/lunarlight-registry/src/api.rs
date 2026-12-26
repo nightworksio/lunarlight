@@ -11,7 +11,8 @@ use crate::error::{Error, Kind};
 use crate::hub;
 use crate::limits::{Limits, MOST_TOKEN_BYTES};
 use crate::name::{self, Namespace};
-use crate::registry::Registry;
+use crate::packagist::VendorListing;
+use crate::registry::{PACKAGIST_LISTING_API, Registry};
 
 /// Who asks, where the caller names no one. crates.io refuses it: its
 /// crawler policy asks each request to name the program that sends it and
@@ -46,6 +47,9 @@ enum Access {
 pub struct Api {
     registry: Registry,
     base: String,
+    plain: Plain,
+    vendors: VendorListing,
+    vendors_at: String,
     access: Option<Access>,
     agent: Option<String>,
     numbered: bool,
@@ -53,12 +57,16 @@ pub struct Api {
 }
 
 impl Api {
-    /// The API of `registry`'s public instance.
+    /// The API of `registry`'s public instance, a Packagist vendor's
+    /// packages listed by packagist.org, at [`PACKAGIST_LISTING_API`].
     #[must_use]
     pub fn public(registry: Registry) -> Self {
         Self {
             registry,
             base: registry.public_api().to_owned(),
+            plain: Plain::Refused,
+            vendors: VendorListing::Packagist,
+            vendors_at: PACKAGIST_LISTING_API.to_owned(),
             access: None,
             agent: None,
             numbered: false,
@@ -71,7 +79,10 @@ impl Api {
     /// Private Packagist for Packagist, or `https://<host>/simple` for a
     /// Python index.
     ///
-    /// The base is kept as written, but for a `/` at its end.
+    /// The base is kept as written, but for a `/` at its end. Everything is
+    /// asked for below it, a Packagist vendor's packages among it, which are
+    /// listed as [`VendorListing::Repository`] says until
+    /// [`vendors_listed_at`](Self::vendors_listed_at) names another place.
     ///
     /// # Errors
     ///
@@ -96,10 +107,34 @@ impl Api {
     }
 
     fn reached(registry: Registry, base: &str, plain: Plain) -> Result<Self, Error> {
-        let base = Base::new(base, plain).map_err(|_| Error::new(Kind::BadUrl))?;
+        let base = root(base, plain)?;
         Ok(Self {
-            base: base.as_str().trim_end_matches('/').to_owned(),
+            plain,
+            vendors: VendorListing::Repository,
+            vendors_at: base.clone(),
+            base,
             ..Self::public(registry)
+        })
+    }
+
+    /// The same API, a Packagist vendor's packages listed as `listing` says
+    /// at `base`: a mirror of Packagist's metadata lists no vendor itself,
+    /// and its caller may have packagist.org list one, at
+    /// [`PACKAGIST_LISTING_API`], or a host of its own.
+    ///
+    /// The credential goes with the request only where `base` is the API's
+    /// own or below it. It changes nothing on another registry.
+    ///
+    /// # Errors
+    ///
+    /// [`Kind::BadUrl`] as [`at`](Self::at) says of its base. Plain `http`
+    /// is taken where the API was made by
+    /// [`at_allowing_http`](Self::at_allowing_http).
+    pub fn vendors_listed_at(self, base: &str, listing: VendorListing) -> Result<Self, Error> {
+        Ok(Self {
+            vendors: listing,
+            vendors_at: root(base, self.plain)?,
+            ..self
         })
     }
 
@@ -207,8 +242,9 @@ impl Api {
         self.registry
     }
 
-    /// Where it answers, with no `/` at the end: every request but a
-    /// Packagist vendor's listing goes below it.
+    /// Where it answers, with no `/` at the end: every request goes below it
+    /// but a Packagist vendor's listing where that is
+    /// [elsewhere](Self::vendors_listed_at), as on packagist.org.
     #[must_use]
     pub fn base(&self) -> &str {
         &self.base
@@ -259,6 +295,11 @@ impl Api {
         self.ready()?;
         let namespace = Namespace::read(self.registry, namespace)?;
         Ok(crate::Namespace::new(self.clone(), namespace))
+    }
+
+    /// How a Packagist vendor's packages are listed, and below which base.
+    pub(crate) fn vendors(&self) -> (VendorListing, &str) {
+        (self.vendors, &self.vendors_at)
     }
 
     /// Whether a request may be written: crates.io refuses one that does
@@ -364,6 +405,17 @@ impl Api {
         };
         Credential::new(Secret::named_if(named, token)).map_err(|_| Error::new(Kind::NoToken))
     }
+}
+
+/// `base` as the root requests are asked for below, with no `/` at its end.
+///
+/// # Errors
+///
+/// [`Kind::BadUrl`] where it is no base, as `http`'s [`Base`] reads one with
+/// `plain`.
+fn root(base: &str, plain: Plain) -> Result<String, Error> {
+    let base = Base::new(base, plain).map_err(|_| Error::new(Kind::BadUrl))?;
+    Ok(base.as_str().trim_end_matches('/').to_owned())
 }
 
 /// `token` as a bearer token's `Authorization`.
