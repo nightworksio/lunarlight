@@ -3,21 +3,25 @@
 //!
 //! The first byte picks the registry and the call: a package's versions,
 //! read back to a moment or not, its development versions, or a
-//! namespace's packages. The second picks the status from a few a registry
+//! namespace's packages; and what the caller chooses, whether pages are
+//! asked for by number, tags by name, and a vendor of a repository's root or
+//! of packagist.org. The second picks the status from a few a registry
 //! answers with, and the third the `Content-Type`, which a Python index's
 //! page is read by. What follows is the body, handed to every request the
 //! flow asks for, so that a listing that pages is followed to its bound.
 //!
 //! A request goes below the API it was asked of, or to packagist.org's
 //! listing; what a flow finds is within the most versions and packages it
-//! reads; and an error has a kind.
+//! reads, and is never whole where a next page elsewhere ended it; and an
+//! error has a kind, and a name only where a listing gave it.
 
 #![no_main]
 
 use libfuzzer_sys::fuzz_target;
 use lunarlight_http::{Headers, Request, Response};
 use lunarlight_registry::{
-    Answered, Api, Error, Flow, Limits, PACKAGIST_LISTING_API, Registry, Step,
+    Answered, Api, Error, Flow, Kind, Limits, PACKAGIST_LISTING_API, Registry, Step, TagOrder,
+    VendorListing,
 };
 
 /// The statuses the second byte picks from.
@@ -62,6 +66,7 @@ fn said(error: &Error) {
                 .bytes()
                 .all(|byte| byte.is_ascii_lowercase() || byte == b'_')
     );
+    assert!(error.named().is_none() || error.reason() == Kind::Outside);
     let shown = error.to_string();
     if let Some(status) = error.status() {
         assert!(shown.contains(&format!("({status})")), "{shown}");
@@ -113,6 +118,23 @@ fuzz_target!(|data: &[u8]| {
             .page(2),
     );
     let base = api.base().to_owned();
+    let chosen = first / 20;
+    let api = if chosen & 1 == 0 {
+        api
+    } else {
+        api.pages_by_number()
+    };
+    let api = if chosen & 2 == 0 {
+        api
+    } else {
+        api.vendors_listed_at(&base, VendorListing::Repository)
+            .expect("the API's own base")
+    };
+    let order = if chosen & 4 == 0 {
+        TagOrder::LastUpdated
+    } else {
+        TagOrder::Name
+    };
     let mut headers = Headers::new();
     let media = MEDIA[usize::from(*third) % MEDIA.len()];
     if !media.is_empty() {
@@ -124,17 +146,24 @@ fuzz_target!(|data: &[u8]| {
     let package = api.package(name).expect("each registry's own name");
     match (first / 5) % 4 {
         0 => {
-            if let Some(Answered::Found(found)) = answered(package.versions(), &response, &base) {
+            if let Some(Answered::Found(found)) =
+                answered(package.versions().tags_by(order), &response, &base)
+            {
                 assert!(found.releases().len() <= MOST);
                 let _ = (found.newest(), found.highest(true), found.highest(false));
             }
         }
         1 => {
             let since = "2026-01-01T00:00:00Z".parse().expect("a moment");
-            if let Some(Answered::Found(found)) =
-                answered(package.versions().since(since), &response, &base)
-            {
+            if let Some(Answered::Found(found)) = answered(
+                package.versions().tags_by(order).since(since),
+                &response,
+                &base,
+            ) {
                 assert!(found.releases().len() <= MOST);
+                assert!(found.elsewhere().is_none() || !found.whole());
+                let by_name = registry == Registry::DockerHub && order == TagOrder::Name;
+                assert!(!(by_name && found.reached()));
             }
         }
         2 => {
@@ -146,6 +175,7 @@ fuzz_target!(|data: &[u8]| {
             if let Ok(flow) = api.namespace(namespace) {
                 if let Some(Answered::Found(found)) = answered(flow.unscoped(), &response, &base) {
                     assert!(found.packages().len() <= MOST);
+                    assert!(found.elsewhere().is_none() || !found.whole());
                 }
             }
         }
