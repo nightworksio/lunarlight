@@ -663,6 +663,9 @@ describe('a value taken out of a TOML file', () => {
         expect(removed('a = 1 # one\n# two\nb = 2\n', ['a'])).toBe('# two\nb = 2\n');
         expect(removed('a = [\n  1,\n]\nb = 2\n', ['a'])).toBe('b = 2\n');
         expect(removed('a = 1\r\nb = 2', ['b'])).toBe('a = 1');
+        // A place in the string is not its place in the file's bytes.
+        expect(removed('a = "é€😀"\nb = 1 # é\nc = 2', ['b'])).toBe('a = "é€😀"\nc = 2');
+        expect(removed('a = "é€😀"\nb = 1', ['b'])).toBe('a = "é€😀"');
         expect(removed('a = 1\nb = 2', ['b'])).toBe('a = 1');
         expect(removed('b = 2', ['b'])).toBe('');
         expect(removed('[t]\nx = 1\n  y = 2\n', ['t', 'y'])).toBe('[t]\nx = 1\n');
