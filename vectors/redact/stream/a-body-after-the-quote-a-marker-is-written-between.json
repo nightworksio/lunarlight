@@ -1,0 +1,20 @@
+{
+  "component": "redact",
+  "case": "stream/a-body-after-the-quote-a-marker-is-written-between",
+  "input": {
+    "rules": {},
+    "pieces": [
+      "\"password\":[\"a\"]QUJDQUJDQUJDQUJDQUJDQUJDQUJDQUJDQUJDQUJ\n",
+      "-----END PRIV<>ATE KEY-----\nok"
+    ]
+  },
+  "expect": {
+    "ok": {
+      "text": "\"password\":\"[REDACTED][REDACTED]\nok",
+      "report": {
+        "key:password": 1,
+        "shape:private_key": 1
+      }
+    }
+  }
+}

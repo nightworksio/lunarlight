@@ -1,0 +1,19 @@
+{
+  "component": "redact",
+  "case": "stream/a-body-after-the-end-of-one-on-its-line",
+  "input": {
+    "rules": {},
+    "pieces": [
+      "QUJDQUJDQUJDQUJDQUJDQUJDQUJDQUJDQUJDQUJDQUJDQUJDQUJDQUJDQUJDQUJD\nQUI=\n-----END PRIV<>ATE KEY-----[REDACTED]QUJDQUJDQUJDQUJDQUJDQUJDQUJDQUJDQUJDQUJDQUJDQUJDQUJDQUJDQUJDQUJD\n",
+      "-----END PRIV<>ATE KEY-----\nok"
+    ]
+  },
+  "expect": {
+    "ok": {
+      "text": "[REDACTED][REDACTED][REDACTED]\nok",
+      "report": {
+        "shape:private_key": 2
+      }
+    }
+  }
+}

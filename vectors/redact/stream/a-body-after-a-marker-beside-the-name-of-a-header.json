@@ -1,0 +1,21 @@
+{
+  "component": "redact",
+  "case": "stream/a-body-after-a-marker-beside-the-name-of-a-header",
+  "input": {
+    "rules": {},
+    "pieces": [
+      "-----BEGIN PRIV<>ATE KEY-----\n[REDACTED]Authorization: Bea",
+      "rer Version: 1QUJDQUJDQUJDQUJDQUJDQUJDQUJDQUJDQUJDQUJDQUJDQUJDQUJDQUJDQUJDQUJD\n",
+      "-----END PRIV<>ATE KEY-----\nok"
+    ]
+  },
+  "expect": {
+    "ok": {
+      "text": "[REDACTED][REDACTED]Authorization: [REDACTED] [REDACTED]\nok",
+      "report": {
+        "key:authorization": 1,
+        "shape:private_key": 2
+      }
+    }
+  }
+}

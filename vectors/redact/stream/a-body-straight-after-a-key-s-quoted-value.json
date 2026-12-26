@@ -1,0 +1,20 @@
+{
+  "component": "redact",
+  "case": "stream/a-body-straight-after-a-key-s-quoted-value",
+  "input": {
+    "rules": {},
+    "pieces": [
+      "ok\npassword=\"hunter2\"QUJDQUJDQUJDQUJDQUJDQUJDQUJDQUJDQUJDQUJDQUJDQUJDQUJDQUJDQUJDQUJD\n",
+      "-----END PRIV<>ATE KEY-----\nok"
+    ]
+  },
+  "expect": {
+    "ok": {
+      "text": "ok\npassword=\"[REDACTED][REDACTED]\nok",
+      "report": {
+        "key:password": 1,
+        "shape:private_key": 1
+      }
+    }
+  }
+}

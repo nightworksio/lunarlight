@@ -1,0 +1,19 @@
+{
+  "component": "redact",
+  "case": "stream/a-body-right-after-a-marker",
+  "input": {
+    "rules": {},
+    "pieces": [
+      "ok\n[REDACTED]QUJDQUJDQUJDQUJDQUJDQUJDQUJDQUJDQUJDQUJDQUJDQUJDQUJDQUJDQUJDQUJD\nQUI=\n",
+      "-----END PRIV<>ATE KEY-----\nok"
+    ]
+  },
+  "expect": {
+    "ok": {
+      "text": "ok\n[REDACTED][REDACTED]\nok",
+      "report": {
+        "shape:private_key": 1
+      }
+    }
+  }
+}

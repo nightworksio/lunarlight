@@ -1,0 +1,32 @@
+{
+  "component": "redact",
+  "case": "stream/a-name-not-settled-by-a-key-whose-next-line-is-to-come",
+  "input": {
+    "rules": {
+      "named_known": true,
+      "known": [
+        {
+          "name": "A",
+          "value": "a\nb"
+        },
+        {
+          "name": "B",
+          "value": "b"
+        }
+      ]
+    },
+    "pieces": [
+      "-----BEGIN PRIV<>ATE KEY-----a\n",
+      "b and more words of the log\n",
+      "ok"
+    ]
+  },
+  "expect": {
+    "ok": {
+      "text": "[REDACTED] and more words of the log\nok",
+      "report": {
+        "shape:private_key": 1
+      }
+    }
+  }
+}

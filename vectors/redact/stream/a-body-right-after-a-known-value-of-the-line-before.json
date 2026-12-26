@@ -1,0 +1,30 @@
+{
+  "component": "redact",
+  "case": "stream/a-body-right-after-a-known-value-of-the-line-before",
+  "input": {
+    "rules": {
+      "known": [
+        {
+          "value": "x-"
+        },
+        {
+          "value": "\n~"
+        }
+      ]
+    },
+    "pieces": [
+      "ok\n~QUJDQUJDQUJDQUJDQUJDQUJDQUJDQUJDQUJDQUJDQUJDQUJDQUJDQUJDQUJDQUJD\nQUI=\n",
+      "",
+      "-----END PRIV<>ATE KEY-----\nok"
+    ]
+  },
+  "expect": {
+    "ok": {
+      "text": "ok[REDACTED][REDACTED]\nok",
+      "report": {
+        "known": 1,
+        "shape:private_key": 1
+      }
+    }
+  }
+}
