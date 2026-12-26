@@ -309,6 +309,11 @@ The other engines that speak to a service are in
   commit the caller read the branch at. GitHub may answer a read of a
   branch with the head it had before a write it has just taken, and a
   commit of several files started from that answer is refused.
+- GitHub's commit of several files is moved to by the GraphQL API's
+  `updateRefs` from the head it was made on, as `replace_tree` is, and one
+  refused is `conflict`. The repository's node id is read first: where
+  GraphQL refuses that, the Git data API moves the branch, which undoes a
+  branch set back meanwhile; where it may answer later, nothing is moved.
 - So where the caller names the head, GitHub's commit of several files
   reads that commit for its tree (`GET /git/commits/{sha}`), compares
   each file at it, and moves the branch on only where it is still at it.
