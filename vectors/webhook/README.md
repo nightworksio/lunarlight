@@ -21,10 +21,16 @@ vector's `jwks`. The Ed25519 key `ed-two` signed its tokens through OpenSSL,
 and its private half was not kept. A token `signed-by-nobody` is another
 vector's with its signature written over.
 
-The tokens of the `bot_framework` vectors, and of `id-token/aud-named-twice`
-and `google-pubsub/aud-named-twice`, are signed with the RSA key of RFC
-7515, appendix A.2, whose private half that RFC publishes, so a test may
-sign another with it.
+The tokens of the `bot_framework` vectors, and every token whose key is
+named `rfc7515`, are signed with the RSA key of RFC 7515, appendix A.2, and
+those whose key is named `rfc7515-ec` with the P-256 key of its appendix A.3.
+That RFC publishes both private halves, so a test may sign another with them.
+
+A token under `HS256` is one a forger could make, with what the key set
+publishes as its secret: the public key it names, or a shared key. The access
+token and the code whose hashes a token of the `rfc7515` keys carries are
+those of OpenID Connect Core 1.0, appendix A, which prints both hashes for
+RS256.
 
 A token's claims, a key set and a body a field is carried in are each
 read as one JSON document none of whose objects names a key twice: of two

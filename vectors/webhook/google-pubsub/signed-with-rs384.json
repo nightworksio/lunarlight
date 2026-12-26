@@ -1,0 +1,31 @@
+{
+  "component": "webhook",
+  "case": "google-pubsub/signed-with-rs384",
+  "input": {
+    "now": "2027-01-15T08:00:00Z",
+    "openid": {
+      "jwks": {
+        "keys": [
+          {
+            "kty": "RSA",
+            "kid": "rfc7515",
+            "n": "ofgWCuLjybRlzo0tZWJjNiuSfb4p4fAkd_wWJcyQoTbji9k0l8W26mPddxHmfHQp-Vaw-4qPCJrcS2mJPMEzP1Pt0Bm4d4QlL-yRT-SFd2lZS-pCgNMsD1W_YpRPEwOWvG6b32690r2jZ47soMZo9wGzjb_7OMg0LOL-bSf63kpaSHSXndS5z5rexMdbBYUsLA9e-KXBdQOS-UTo7WTBEMa2R2CapHg665xsmtdVMTBQY4uDZlxvb3qCo5ZwKh9kG4LT6_I5IhlJH7aGhyxXFvUK-DWNmoudF8NAco9_h9iaGNj8q2ethFkMLs91kzk2PAcDTW9gb54h4FRWyuXpoQ",
+            "e": "AQAB"
+          }
+        ]
+      },
+      "audience": "https://hooks.example.com/push",
+      "email": "push@example.iam.gserviceaccount.com"
+    },
+    "headers": [
+      [
+        "Authorization",
+        "Bearer ey<>JhbGciOiJSUzM4NCIsImtpZCI6InJmYzc1MTUiLCJ0eXAiOiJKV1QifQ.ey<>Jpc3MiOiJodHRwczovL2FjY291bnRzLmdvb2dsZS5jb20iLCJhdWQiOiJodHRwczovL2hvb2tzLmV4YW1wbGUuY29tL3B1c2giLCJlbWFpbCI6InB1c2hAZXhhbXBsZS5pYW0uZ3NlcnZpY2VhY2NvdW50LmNvbSIsImVtYWlsX3ZlcmlmaWVkIjp0cnVlLCJpYXQiOjE3OTk5OTk5NDAsImV4cCI6MTgwMDAwMzU0MCwic3ViIjoiMSJ9.X7AaJJLDeJp4UKBICsjSvMkbpvqTDQwZ1pP8yUBLd0E-Ow1rpfnWZD7NUgfRLHkXHtlPGcVRjjXz06vwDDLmnmNgUYwLdbgUqSMILqzQ8Iig9x7JptaaLA1oMqJPORwyg-gY8R4guiLxczQBSfSKIanAMZ0kMeaF6oWUui2RFy5NPPthyR6t-pzyITpThwYHwVcOgT17nSm7QDAkrrllJOCz4k6TzRBxZFWNSgCUQuTTNpjUzwelDR7wluAG32RdRm6be8imZ55Kayj1BBeNCXy18d8NgVVBZIupvzfc-LVzzllNU0KL5fAvBXNMTIQaViO_H80g7K1fANuBb9nD8A"
+      ]
+    ],
+    "body": "{\"message\":{}}"
+  },
+  "expect": {
+    "error": "algorithm"
+  }
+}
