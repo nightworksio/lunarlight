@@ -1,7 +1,9 @@
 use std::time::Duration;
 
 use http::Method;
-use http::header::{IF_MATCH, IF_MODIFIED_SINCE, IF_NONE_MATCH, IF_RANGE, RANGE};
+use http::header::{
+    ETAG, IF_MATCH, IF_MODIFIED_SINCE, IF_NONE_MATCH, IF_RANGE, LAST_MODIFIED, RANGE,
+};
 
 use super::asked::tests::asking;
 use super::*;
@@ -294,6 +296,26 @@ fn a_client_that_holds_the_version_is_answered_a_304_that_names_it() {
     );
     let headed = response(tagged().asked(asking(Method::HEAD, &held)));
     assert_eq!(headed.status(), StatusCode::NOT_MODIFIED);
+}
+
+#[test]
+fn a_file_says_how_long_it_is_kept_and_its_304_says_it_again() {
+    let kept = || {
+        let file = File::new("0123456789").etag("\"v1\"").unwrap();
+        file.kept(CacheControl::read("private, max-age=60").unwrap())
+    };
+    let answered = |headers: &[(HeaderName, &str)]| {
+        let response = response(kept().asked(asking(Method::GET, headers)));
+        let said = response.headers().get(CACHE_CONTROL);
+        let said = said.map(|value| value.to_str().unwrap().to_owned());
+        (response.status().as_u16(), said)
+    };
+    let said = Some("private, max-age=60".to_owned());
+    assert_eq!(answered(&[]), (200, said.clone()));
+    let held = [(IF_NONE_MATCH, "\"v1\"")];
+    assert_eq!(answered(&held), (304, said.clone()));
+    assert_eq!(answered(&[(RANGE, "bytes=0-1")]), (206, said));
+    assert_eq!(answered(&[(IF_MATCH, "\"v2\"")]), (412, None));
 }
 
 #[test]

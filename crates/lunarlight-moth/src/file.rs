@@ -2,25 +2,24 @@
 //! them under, the version they are, and the part of them a request asked
 //! for.
 
-mod asked;
-mod tag;
+pub(crate) mod asked;
 
 use std::fmt;
-use std::time::{Duration, SystemTime};
+use std::time::SystemTime;
 
 use http::header::{
-    ACCEPT_RANGES, CONTENT_DISPOSITION, CONTENT_LENGTH, CONTENT_RANGE, CONTENT_TYPE, ETAG,
-    LAST_MODIFIED, X_CONTENT_TYPE_OPTIONS,
+    ACCEPT_RANGES, CACHE_CONTROL, CONTENT_DISPOSITION, CONTENT_LENGTH, CONTENT_RANGE, CONTENT_TYPE,
+    X_CONTENT_TYPE_OPTIONS,
 };
 use http::{HeaderMap, HeaderName, HeaderValue, StatusCode};
+use lunarlight_http::conditional::not_modified_keeps;
 use lunarlight_http::multipart::safe_name;
 use lunarlight_http::percent::encode;
 use lunarlight_http::range;
-use lunarlight_http::{Kept, MediaType, media, write_http_date};
+use lunarlight_http::{CacheControl, EntityTag, Kept, MediaType, Revision, media};
 
 pub use self::asked::FileAsked;
 use self::asked::Verdict;
-use self::tag::Tag;
 use crate::answer::{Answer, Answered, Response, empty};
 use crate::feature::FeatureRefusal;
 use crate::refusal::Refusal;
@@ -50,8 +49,9 @@ use crate::refusal::Refusal;
 /// [`File::etag`] gives the file an entity tag, and [`File::modified`] the
 /// time it was last changed, which it answers as `ETag` and
 /// `Last-Modified`. A handler that takes [`FileAsked`] and hands it to
-/// [`File::asked`] answers what its request asks of them, in the order
-/// RFC 9110, section 13.2.2 gives:
+/// [`File::asked`] answers what its request asks of them, as
+/// `lunarlight-http` weighs a request's conditions, in the order RFC 9110,
+/// section 13.2.2 gives:
 ///
 /// - an `If-Match` no strong tag of which is the file's, or without one an
 ///   `If-Unmodified-Since` the file changed after, is a `412`;
@@ -59,6 +59,9 @@ use crate::refusal::Refusal;
 ///   `If-Modified-Since` the file did not change after, is a `304`, with
 ///   the file's `ETag`, or its `Last-Modified` where it has no tag, and no
 ///   body.
+///
+/// [`File::kept`] says how long the file is kept, and by whom: a client
+/// asks whether it holds the version only of a file it kept.
 ///
 /// # A part of it
 ///
@@ -108,8 +111,8 @@ pub struct File {
     content: Vec<u8>,
     media: String,
     disposition: Option<String>,
-    tag: Option<Tag>,
-    modified: Option<u64>,
+    revision: Revision,
+    kept: Option<CacheControl>,
     asked: FileAsked,
 }
 
@@ -121,8 +124,8 @@ impl File {
             content: content.into(),
             media: media::OCTET_STREAM.to_owned(),
             disposition: None,
-            tag: None,
-            modified: None,
+            revision: Revision::new(),
+            kept: None,
             asked: FileAsked::default(),
         }
     }
@@ -172,7 +175,8 @@ impl File {
     /// [`FileError::Tag`] where `tag` is not written so, in printable
     /// ASCII.
     pub fn etag(mut self, tag: &str) -> Result<Self, FileError> {
-        self.tag = Some(Tag::read(tag).ok_or(FileError::Tag)?);
+        let tag = EntityTag::read(tag).ok_or(FileError::Tag)?;
+        self.revision = self.revision.tagged(tag);
         Ok(self)
     }
 
@@ -183,10 +187,18 @@ impl File {
     /// [`FileError::Modified`] where `at` is before 1970 or past the end of
     /// the year 9999, which an HTTP date does not write.
     pub fn modified(mut self, at: SystemTime) -> Result<Self, FileError> {
-        let since = at.duration_since(SystemTime::UNIX_EPOCH).ok();
-        let written = since.filter(|_| write_http_date(at).is_some());
-        self.modified = Some(written.ok_or(FileError::Modified)?.as_secs());
+        self.revision = self.revision.modified(at).ok_or(FileError::Modified)?;
         Ok(self)
+    }
+
+    /// The same file, kept as `kept` says: how long, and by whom, which a
+    /// `304` says again. Without it the application says so, as
+    /// [`App::admitting`](crate::App::admitting) has it: a file for someone
+    /// who signed in is kept by no cache.
+    #[must_use]
+    pub fn kept(mut self, kept: CacheControl) -> Self {
+        self.kept = Some(kept);
+        self
     }
 
     /// The same file, answering what `asked` holds of its request: one
@@ -232,14 +244,15 @@ impl fmt::Debug for File {
 impl Answer for File {
     fn answer(self) -> Answered {
         let length = u64::try_from(self.content.len()).unwrap_or(u64::MAX);
-        let asked = match self.asked.weigh(self.tag.as_ref(), self.modified, length) {
+        let asked = match self.asked.weigh(&self.revision, length) {
             Verdict::Failed => return empty(StatusCode::PRECONDITION_FAILED).answer(),
             Verdict::NotModified => {
                 // What a `200` would say of the version, which is what a
-                // cache updates what it holds by (section 15.4.5): the tag,
-                // or the time where there is no tag.
+                // cache updates what it holds by.
                 let mut response = empty(StatusCode::NOT_MODIFIED);
-                self.version(response.headers_mut(), self.tag.is_none());
+                self.version(response.headers_mut(), |name| {
+                    not_modified_keeps(name, self.revision.tag().is_some())
+                });
                 return response.answer();
             }
             Verdict::Sent(asked) => asked,
@@ -260,7 +273,7 @@ impl Answer for File {
             if let Some(disposition) = &self.disposition {
                 said(&mut headers, CONTENT_DISPOSITION, disposition);
             }
-            self.version(&mut headers, true);
+            self.version(&mut headers, |_| true);
         }
         let (status, body) = match part {
             Some(part) => (StatusCode::PARTIAL_CONTENT, cut(&self.content, part)),
@@ -277,23 +290,18 @@ impl Answer for File {
 }
 
 impl File {
-    /// `headers` saying the version the file is: its `ETag`, and its
-    /// `Last-Modified` where `dated`.
-    fn version(&self, headers: &mut HeaderMap, dated: bool) {
-        if let Some(tag) = &self.tag {
-            said(headers, ETAG, &tag.written());
+    /// `headers` saying the version the file is, by each of its headers
+    /// that `keeps` lets it say, and how long it is kept.
+    fn version(&self, headers: &mut HeaderMap, keeps: impl Fn(&str) -> bool) {
+        for (name, value) in self.revision.write() {
+            if keeps(name) {
+                said(headers, HeaderName::from_static(name), &value);
+            }
         }
-        let modified = self.modified.filter(|_| dated).and_then(dated_at);
-        if let Some(modified) = modified {
-            said(headers, LAST_MODIFIED, &modified);
+        if let Some(kept) = &self.kept {
+            said(headers, CACHE_CONTROL, &kept.to_string());
         }
     }
-}
-
-/// The HTTP date of `second`, counted from the start of 1970.
-fn dated_at(second: u64) -> Option<String> {
-    let at = SystemTime::UNIX_EPOCH.checked_add(Duration::from_secs(second))?;
-    write_http_date(at)
 }
 
 /// `headers` with `name` saying `value`, which is printable ASCII: a media
