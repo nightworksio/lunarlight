@@ -1,0 +1,32 @@
+{
+  "component": "merge",
+  "case": "keyed/an-empty-key-is-a-key",
+  "input": {
+    "base": {
+      "": "1"
+    },
+    "ours": {
+      "": "ours"
+    },
+    "theirs": {
+      "": "theirs",
+      "a": "2"
+    }
+  },
+  "expect": {
+    "ok": {
+      "merged": {
+        "a": "2"
+      },
+      "conflicts": [
+        {
+          "key": "",
+          "kind": "both_edited",
+          "base": "1",
+          "ours": "ours",
+          "theirs": "theirs"
+        }
+      ]
+    }
+  }
+}

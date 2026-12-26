@@ -46,6 +46,7 @@
     "crawl": "Engines",
     "crypto": "Values",
     "csv": "Values",
+    "directive": "Values",
     "doctor": "Proof",
     "egress": "Edges",
     "encoding": "Base",
@@ -70,6 +71,7 @@
     "locale": "Values",
     "mail": "Engines",
     "markdown": "Engines",
+    "merge": "Values",
     "messageformat": "Engines",
     "named": "Base",
     "oauth": "Engines",
@@ -151,6 +153,9 @@
       "problem"
     ],
     "locale": [
+      "problem"
+    ],
+    "merge": [
       "problem"
     ],
     "rand": [

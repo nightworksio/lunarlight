@@ -1,0 +1,16 @@
+{
+  "component": "merge",
+  "case": "text/all-empty",
+  "input": {
+    "base": "",
+    "ours": "",
+    "theirs": ""
+  },
+  "expect": {
+    "ok": {
+      "clean": true,
+      "hunks": [],
+      "written": ""
+    }
+  }
+}

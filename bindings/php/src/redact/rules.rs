@@ -128,7 +128,7 @@ fn shape(shape: &Zval) -> Result<serde_json::Value, PhpException> {
 /// The name of a known value, its key, or a `TypeError` where that is not
 /// UTF-8.
 fn name_of(key: &ArrayKey<'_>) -> Result<String, PhpException> {
-    String::from_utf8(super::value::key_bytes(key))
+    String::from_utf8(crate::keys::key_bytes(key))
         .map_err(|_| not_text("the name of a known value"))
 }
 

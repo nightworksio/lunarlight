@@ -204,6 +204,26 @@
           ],
           "kind": "new",
           "name": "E"
+        },
+        {
+          "at": [
+            0,
+            4,
+            1,
+            1
+          ],
+          "kind": "element",
+          "name": "h1"
+        },
+        {
+          "at": [
+            420,
+            423,
+            15,
+            1
+          ],
+          "kind": "element",
+          "name": "p"
         }
       ],
       "exits": [
@@ -229,15 +249,15 @@
       "strings": [
         {
           "at": [
-            0,
-            29,
+            4,
+            23,
             1,
-            1
+            5
           ],
           "position": "output",
           "text": {
             "pieces": [
-              "<h1>Welcome &amp; hello</h1>\n"
+              "Welcome &amp; hello"
             ],
             "quote": "bare"
           }
@@ -609,15 +629,15 @@
         },
         {
           "at": [
-            420,
-            431,
+            423,
+            426,
             15,
-            1
+            4
           ],
           "position": "output",
           "text": {
             "pieces": [
-              "<p>Bye</p>\n"
+              "Bye"
             ],
             "quote": "bare"
           }

@@ -1,0 +1,23 @@
+{
+  "component": "merge",
+  "case": "text/limits/edits-at-the-limit",
+  "input": {
+    "base": "1\n2\n3\n",
+    "ours": "1\nX\n3\n",
+    "theirs": "1\n2\n3\n4\n5\n",
+    "limits": {
+      "edits": 2
+    }
+  },
+  "expect": {
+    "ok": {
+      "clean": true,
+      "hunks": [
+        {
+          "clean": "1\nX\n3\n4\n5\n"
+        }
+      ],
+      "written": "1\nX\n3\n4\n5\n"
+    }
+  }
+}

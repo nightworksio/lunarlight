@@ -1713,6 +1713,7 @@ dependencies = [
  "lunarlight-crypto-rustcrypto",
  "lunarlight-crypto-webcrypto",
  "lunarlight-csv",
+ "lunarlight-directive",
  "lunarlight-doctor",
  "lunarlight-egress",
  "lunarlight-egress-fetch",
@@ -1748,6 +1749,7 @@ dependencies = [
  "lunarlight-locale",
  "lunarlight-mail",
  "lunarlight-markdown",
+ "lunarlight-merge",
  "lunarlight-messageformat",
  "lunarlight-named",
  "lunarlight-oauth",
@@ -2191,6 +2193,15 @@ dependencies = [
 ]
 
 [[package]]
+name = "lunarlight-directive"
+version = "0.0.0"
+dependencies = [
+ "lunarlight-testkit",
+ "serde",
+ "serde_json",
+]
+
+[[package]]
 name = "lunarlight-doctor"
 version = "0.0.0"
 dependencies = [
@@ -2333,6 +2344,7 @@ name = "lunarlight-facts"
 version = "0.0.0"
 dependencies = [
  "lunarlight-clock",
+ "lunarlight-directive",
  "lunarlight-lines",
  "lunarlight-problem",
  "lunarlight-testkit",
@@ -2702,6 +2714,17 @@ dependencies = [
  "serde_json",
  "toml",
  "unicode-segmentation",
+]
+
+[[package]]
+name = "lunarlight-merge"
+version = "0.0.0"
+dependencies = [
+ "lunarlight-lines",
+ "lunarlight-problem",
+ "lunarlight-testkit",
+ "serde",
+ "serde_json",
 ]
 
 [[package]]

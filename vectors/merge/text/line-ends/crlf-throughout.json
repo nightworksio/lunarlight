@@ -1,0 +1,20 @@
+{
+  "component": "merge",
+  "case": "text/line-ends/crlf-throughout",
+  "input": {
+    "base": "a\r\nb\r\nc\r\n",
+    "ours": "a\r\nB\r\nc\r\n",
+    "theirs": "a\r\nb\r\nc\r\nd\r\n"
+  },
+  "expect": {
+    "ok": {
+      "clean": true,
+      "hunks": [
+        {
+          "clean": "a\r\nB\r\nc\r\nd\r\n"
+        }
+      ],
+      "written": "a\r\nB\r\nc\r\nd\r\n"
+    }
+  }
+}

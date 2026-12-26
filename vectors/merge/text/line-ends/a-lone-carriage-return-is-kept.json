@@ -1,0 +1,20 @@
+{
+  "component": "merge",
+  "case": "text/line-ends/a-lone-carriage-return-is-kept",
+  "input": {
+    "base": "a\rb\nc\n",
+    "ours": "a\rb\nc\n",
+    "theirs": "a\rb\nC\r"
+  },
+  "expect": {
+    "ok": {
+      "clean": true,
+      "hunks": [
+        {
+          "clean": "a\rb\nC\r"
+        }
+      ],
+      "written": "a\rb\nC\r"
+    }
+  }
+}

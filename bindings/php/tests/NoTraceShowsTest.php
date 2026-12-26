@@ -19,6 +19,7 @@ use Lunarlight\Ip\Range as IpRange;
 use Lunarlight\Json;
 use Lunarlight\JsonLd\Duration as JsonLdDuration;
 use Lunarlight\JsonLd\Script;
+use Lunarlight\Merge;
 use Lunarlight\MessageFormat\Message;
 use Lunarlight\MessageFormat\PluralForms;
 use Lunarlight\Named\Nearest;
@@ -188,6 +189,31 @@ final class NoTraceShowsTest extends TestCase
             'a cell that is no string' => [
                 // @phpstan-ignore argument.type (handed wrong on purpose, to be refused)
                 static fn(): mixed => new Csv\Writer()->row([self::SECRET, 1]),
+            ],
+            'a text of too many lines' => [
+                static fn(): mixed => Merge\TextMerge::of(
+                    self::SECRET . "\n" . self::SECRET,
+                    self::SECRET,
+                    self::SECRET,
+                    new Merge\Limits()->lines(1),
+                ),
+            ],
+            'a value of a map that is none' => [
+                static fn(): mixed => Merge\Keyed::merge(
+                    [self::SECRET => self::SECRET],
+                    [self::SECRET => new stdClass()],
+                    [self::SECRET => [self::SECRET]],
+                ),
+            ],
+            'a digest that is no string' => [
+                static fn(): mixed => Merge\Keyed::digested(
+                    [self::SECRET => self::SECRET],
+                    [self::SECRET => self::SECRET],
+                    [self::SECRET => self::SECRET],
+                    // @phpstan-ignore argument.type (handed wrong on purpose, to be refused)
+                    [self::SECRET => 1],
+                    [self::SECRET => self::SECRET],
+                ),
             ],
             'a text that is not YAML' => [static fn(): mixed => Yaml\Yaml::read('[' . self::SECRET)],
             'a key written twice' => [

@@ -9,7 +9,7 @@ use std::borrow::Cow;
 use std::ops::Range;
 
 use crate::location::next;
-use crate::{Lines, Location};
+use crate::{CommentKind, Facts, Lines, Location};
 
 /// What opens a comment, and what closes one.
 const COMMENT: (&str, &str) = ("{{--", "--}}");
@@ -20,10 +20,13 @@ const BLOCKS: [(&str, &str); 2] = [("verbatim", "@endverbatim"), ("php", "@endph
 
 /// A template, and its text without comments.
 pub(super) struct Template<'source> {
+    source: &'source str,
     text: Cow<'source, str>,
     lines: Lines<'source>,
     /// The comments that were taken out, in order.
     cuts: Vec<Cut>,
+    /// Where each of them is in the template.
+    comments: Vec<Range<usize>>,
 }
 
 /// A comment that was taken out.
@@ -40,6 +43,7 @@ impl<'source> Template<'source> {
     pub(super) fn of(source: &'source str) -> Self {
         let mut text = String::new();
         let mut cuts = Vec::new();
+        let mut comments = Vec::new();
         let mut taken = 0_usize;
         let mut kept = 0;
         // Where the last of what closes each is. A search from before it
@@ -62,6 +66,7 @@ impl<'source> Template<'source> {
                 if let Some(close) = next(source, inner, COMMENT.1) {
                     text.push_str(source.get(kept..mark).unwrap_or_default());
                     kept = close.saturating_add(COMMENT.1.len());
+                    comments.push(mark..kept);
                     taken = taken.saturating_add(kept.saturating_sub(mark));
                     let cut = text.len();
                     cuts.push(Cut { at: cut, taken });
@@ -81,15 +86,31 @@ impl<'source> Template<'source> {
             Cow::Owned(text)
         };
         Self {
+            source,
             text,
             lines: Lines::new(source),
             cuts,
+            comments,
+        }
+    }
+
+    /// Keeps each comment that was taken out in `facts`.
+    pub(super) fn comments(&self, facts: &mut Facts) {
+        for comment in &self.comments {
+            let whole = self.source.get(comment.clone()).unwrap_or_default();
+            let at = self.lines.locate(comment.clone());
+            facts.comment(CommentKind::Markup, whole, COMMENT, at);
         }
     }
 
     /// The text without comments, which every place below is in.
     pub(super) fn text(&self) -> &str {
         &self.text
+    }
+
+    /// The template as it is written, its comments in it.
+    pub(super) fn original(&self) -> &'source str {
+        self.source
     }
 
     /// Where `part` of the text is in the template. A comment at either end

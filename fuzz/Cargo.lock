@@ -848,6 +848,10 @@ dependencies = [
 ]
 
 [[package]]
+name = "lunarlight-directive"
+version = "0.0.0"
+
+[[package]]
 name = "lunarlight-egress"
 version = "0.0.0"
 dependencies = [
@@ -921,6 +925,7 @@ dependencies = [
  "lunarlight-crypto",
  "lunarlight-crypto-rustcrypto",
  "lunarlight-csv",
+ "lunarlight-directive",
  "lunarlight-egress",
  "lunarlight-feed",
  "lunarlight-forge",
@@ -940,6 +945,7 @@ dependencies = [
  "lunarlight-locale",
  "lunarlight-mail",
  "lunarlight-markdown",
+ "lunarlight-merge",
  "lunarlight-messageformat",
  "lunarlight-oauth",
  "lunarlight-oci",
@@ -1127,6 +1133,13 @@ dependencies = [
  "markdown",
  "toml",
  "unicode-segmentation",
+]
+
+[[package]]
+name = "lunarlight-merge"
+version = "0.0.0"
+dependencies = [
+ "lunarlight-lines",
 ]
 
 [[package]]

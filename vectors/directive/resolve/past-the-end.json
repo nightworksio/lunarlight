@@ -1,0 +1,56 @@
+{
+  "component": "directive",
+  "case": "resolve/past-the-end",
+  "input": {
+    "tool": "lint",
+    "lines": 3,
+    "comments": [
+      {
+        "text": "lint-ignore",
+        "first": 2,
+        "last": 2,
+        "trailing": false
+      },
+      {
+        "text": "lint-ignore",
+        "first": 3,
+        "last": 3,
+        "trailing": false
+      },
+      {
+        "text": "lint-ignore-next-line",
+        "first": 3,
+        "last": 3,
+        "trailing": false
+      }
+    ]
+  },
+  "expect": {
+    "ok": [
+      {
+        "comment": 0,
+        "form": "ignore",
+        "covers": {
+          "lines": [
+            3,
+            3
+          ]
+        }
+      },
+      {
+        "comment": 1,
+        "form": "ignore",
+        "covers": {
+          "nothing": "past-the-end"
+        }
+      },
+      {
+        "comment": 2,
+        "form": "ignore-next-line",
+        "covers": {
+          "nothing": "past-the-end"
+        }
+      }
+    ]
+  }
+}

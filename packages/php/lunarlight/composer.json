@@ -1,8 +1,8 @@
 {
   "name": "nightworksio/lunarlight",
-  "description": "The classes of ext-lunarlight, declared for an analysis and an editor: secret, clock, cbor, named, shown, backoff, glob, ip, units, http, ident, redact, webhook, statement, locale, messageformat, csv, json, problem, sse, yaml, schedule, codegen, crypto, crawl, jsonld and trace",
+  "description": "The classes of ext-lunarlight, declared for an analysis and an editor: secret, clock, cbor, named, shown, backoff, glob, ip, units, http, ident, redact, webhook, statement, locale, messageformat, csv, json, problem, sse, yaml, schedule, codegen, crypto, crawl, jsonld, trace and merge",
   "type": "library",
-  "keywords": ["stubs", "extension", "secret", "clock", "cbor", "named", "shown", "backoff", "glob", "ip", "units", "http", "ident", "redact", "webhook", "statement", "locale", "messageformat", "csv", "json", "problem", "sse", "yaml", "schedule", "codegen", "crypto", "crawl", "jsonld", "trace"],
+  "keywords": ["stubs", "extension", "secret", "clock", "cbor", "named", "shown", "backoff", "glob", "ip", "units", "http", "ident", "redact", "webhook", "statement", "locale", "messageformat", "csv", "json", "problem", "sse", "yaml", "schedule", "codegen", "crypto", "crawl", "jsonld", "trace", "merge"],
   "license": "LicenseRef-Hippocratic-3.0",
   "require": {
     "php": "^8.4",

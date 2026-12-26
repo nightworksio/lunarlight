@@ -1,0 +1,22 @@
+{
+  "component": "merge",
+  "case": "text/conflict/ours-deletes-everything-theirs-changes-a-line",
+  "input": {
+    "base": "one\ntwo\nthree\nfour\nfive\n",
+    "ours": "",
+    "theirs": "one\ntwo\nTHREE\nfour\nfive\n"
+  },
+  "expect": {
+    "ok": {
+      "clean": false,
+      "hunks": [
+        {
+          "base": "one\ntwo\nthree\nfour\nfive\n",
+          "ours": "",
+          "theirs": "one\ntwo\nTHREE\nfour\nfive\n"
+        }
+      ],
+      "written": "<<<<<<< ours\n=======\none\ntwo\nTHREE\nfour\nfive\n>>>>>>> theirs\n"
+    }
+  }
+}

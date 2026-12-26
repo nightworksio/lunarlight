@@ -167,6 +167,16 @@
         },
         {
           "at": [
+            159,
+            162,
+            8,
+            1
+          ],
+          "kind": "element",
+          "name": "b"
+        },
+        {
+          "at": [
             165,
             168,
             8,
@@ -174,6 +184,48 @@
           ],
           "kind": "function",
           "name": "f"
+        }
+      ],
+      "comments": [
+        {
+          "at": [
+            21,
+            42,
+            2,
+            13
+          ],
+          "kind": "line",
+          "text": " the control's name"
+        },
+        {
+          "at": [
+            62,
+            70,
+            3,
+            20
+          ],
+          "kind": "line",
+          "text": " it's ("
+        },
+        {
+          "at": [
+            93,
+            109,
+            4,
+            23
+          ],
+          "kind": "block",
+          "text": " it's \"one) "
+        },
+        {
+          "at": [
+            126,
+            137,
+            6,
+            14
+          ],
+          "kind": "block",
+          "text": " as $c "
         }
       ],
       "strings": [
@@ -240,29 +292,14 @@
         {
           "at": [
             144,
-            162,
+            159,
             6,
             32
           ],
           "position": "output",
           "text": {
             "pieces": [
-              "\n@media (#e's)\n<b>"
-            ],
-            "quote": "bare"
-          }
-        },
-        {
-          "at": [
-            171,
-            176,
-            8,
-            13
-          ],
-          "position": "output",
-          "text": {
-            "pieces": [
-              "</b>\n"
+              "\n@media (#e's)\n"
             ],
             "quote": "bare"
           }

@@ -1,0 +1,54 @@
+{
+  "component": "directive",
+  "case": "read/rules-and-reason",
+  "input": {
+    "tool": "lint",
+    "texts": [
+      "lint-disable a,b  c ,, d",
+      "lint-ignore a -- it is  generated ",
+      "lint-ignore -- why",
+      "lint-ignore a--b c --d e-- --",
+      "lint-ignore a --"
+    ]
+  },
+  "expect": {
+    "ok": [
+      {
+        "form": "disable",
+        "rules": [
+          "a",
+          "b",
+          "c",
+          "d"
+        ]
+      },
+      {
+        "form": "ignore",
+        "rules": [
+          "a"
+        ],
+        "reason": "it is  generated"
+      },
+      {
+        "form": "ignore",
+        "rules": [],
+        "reason": "why"
+      },
+      {
+        "form": "ignore",
+        "rules": [
+          "a--b",
+          "c",
+          "--d",
+          "e--"
+        ]
+      },
+      {
+        "form": "ignore",
+        "rules": [
+          "a"
+        ]
+      }
+    ]
+  }
+}

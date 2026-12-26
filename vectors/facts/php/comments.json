@@ -1,0 +1,64 @@
+{
+  "component": "facts",
+  "case": "php/comments",
+  "input": {
+    "language": "php",
+    "source": "<?php\n/** a */\n// b\r\n# c\n/* d */ /**/\n"
+  },
+  "expect": {
+    "ok": {
+      "comments": [
+        {
+          "at": [
+            6,
+            14,
+            2,
+            1
+          ],
+          "kind": "doc",
+          "text": " a "
+        },
+        {
+          "at": [
+            15,
+            19,
+            3,
+            1
+          ],
+          "kind": "line",
+          "text": " b"
+        },
+        {
+          "at": [
+            21,
+            24,
+            4,
+            1
+          ],
+          "kind": "line",
+          "text": " c"
+        },
+        {
+          "at": [
+            25,
+            32,
+            5,
+            1
+          ],
+          "kind": "block",
+          "text": " d "
+        },
+        {
+          "at": [
+            33,
+            37,
+            5,
+            9
+          ],
+          "kind": "block",
+          "text": ""
+        }
+      ]
+    }
+  }
+}

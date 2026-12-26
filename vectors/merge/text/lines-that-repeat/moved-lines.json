@@ -1,0 +1,25 @@
+{
+  "component": "merge",
+  "case": "text/lines-that-repeat/moved-lines",
+  "input": {
+    "base": "a\nb\nc\n",
+    "ours": "c\na\nb\n",
+    "theirs": "a\nb\nc\nd\n"
+  },
+  "expect": {
+    "ok": {
+      "clean": false,
+      "hunks": [
+        {
+          "clean": "c\na\nb\n"
+        },
+        {
+          "base": "c\n",
+          "ours": "",
+          "theirs": "c\nd\n"
+        }
+      ],
+      "written": "c\na\nb\n<<<<<<< ours\n=======\nc\nd\n>>>>>>> theirs\n"
+    }
+  }
+}

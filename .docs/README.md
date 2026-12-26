@@ -63,6 +63,10 @@ the areas.
   edited in place.
 - [`locale`](components/text.md#locale): language tags and the best
   match.
+- [`merge`](components/text.md#merge): two maps or two texts merged over
+  what both started from.
+- [`directive`](components/code.md#directive): a tool's directives in
+  comments and the lines each covers.
 - [`schedule`](components/time.md#schedule): cron and quiet hours in a
   time zone.
 - [`ident`](components/money.md#ident): IBAN, VAT, phone and more.

@@ -123,7 +123,7 @@ pub struct Text {
 impl Text {
     /// The literal `written` is as it stands, between `quote`: one whose
     /// source holds no escape and no expression, so its bytes are its text.
-    #[cfg(any(feature = "blade", feature = "rust", feature = "script"))]
+    #[cfg(any(feature = "php", feature = "rust", feature = "script"))]
     pub(crate) fn of(written: &str, quote: Quote) -> Self {
         Self {
             quote,

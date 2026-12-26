@@ -1,0 +1,31 @@
+{
+  "component": "merge",
+  "case": "keyed/each-side-changes-another-key",
+  "input": {
+    "base": {
+      "a": "1",
+      "b": "2",
+      "c": "3"
+    },
+    "ours": {
+      "a": "one",
+      "b": "2",
+      "c": "3",
+      "d": "4"
+    },
+    "theirs": {
+      "a": "1",
+      "c": "three"
+    }
+  },
+  "expect": {
+    "ok": {
+      "merged": {
+        "a": "one",
+        "c": "three",
+        "d": "4"
+      },
+      "conflicts": []
+    }
+  }
+}

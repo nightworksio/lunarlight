@@ -1,0 +1,25 @@
+{
+  "component": "merge",
+  "case": "text/conflict/a-line-put-in-where-a-change-ends",
+  "input": {
+    "base": "a\nb\nc\n",
+    "ours": "A\nb\nc\n",
+    "theirs": "a\nnew\nb\nc\n"
+  },
+  "expect": {
+    "ok": {
+      "clean": false,
+      "hunks": [
+        {
+          "base": "a\n",
+          "ours": "A\n",
+          "theirs": "a\nnew\n"
+        },
+        {
+          "clean": "b\nc\n"
+        }
+      ],
+      "written": "<<<<<<< ours\nA\n=======\na\nnew\n>>>>>>> theirs\nb\nc\n"
+    }
+  }
+}

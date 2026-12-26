@@ -124,6 +124,9 @@ pub use lunarlight_crypto as crypto;
 #[cfg(feature = "csv")]
 pub use lunarlight_csv as csv;
 
+#[cfg(feature = "directive")]
+pub use lunarlight_directive as directive;
+
 #[cfg(feature = "gitconfig")]
 pub use lunarlight_gitconfig as gitconfig;
 
@@ -141,6 +144,9 @@ pub use lunarlight_json as json;
 
 #[cfg(feature = "locale")]
 pub use lunarlight_locale as locale;
+
+#[cfg(feature = "merge")]
+pub use lunarlight_merge as merge;
 
 #[cfg(feature = "problem")]
 pub use lunarlight_problem as problem;

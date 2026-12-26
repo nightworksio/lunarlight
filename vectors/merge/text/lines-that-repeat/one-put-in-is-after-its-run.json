@@ -1,0 +1,20 @@
+{
+  "component": "merge",
+  "case": "text/lines-that-repeat/one-put-in-is-after-its-run",
+  "input": {
+    "base": "a\na\n",
+    "ours": "a\na\na\n",
+    "theirs": "X\na\na\n"
+  },
+  "expect": {
+    "ok": {
+      "clean": true,
+      "hunks": [
+        {
+          "clean": "X\na\na\na\n"
+        }
+      ],
+      "written": "X\na\na\na\n"
+    }
+  }
+}

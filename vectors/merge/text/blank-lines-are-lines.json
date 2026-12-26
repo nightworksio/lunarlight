@@ -1,0 +1,20 @@
+{
+  "component": "merge",
+  "case": "text/blank-lines-are-lines",
+  "input": {
+    "base": "a\n\n\nb\n",
+    "ours": "a\n\nb\n",
+    "theirs": "a\n\n\nb\nc\n"
+  },
+  "expect": {
+    "ok": {
+      "clean": true,
+      "hunks": [
+        {
+          "clean": "a\n\nb\nc\n"
+        }
+      ],
+      "written": "a\n\nb\nc\n"
+    }
+  }
+}

@@ -45,6 +45,8 @@ const COMPONENTS: &[&str] = &[
     "NAMED",
     #[cfg(feature = "locale")]
     "LOCALE",
+    #[cfg(feature = "merge")]
+    "MERGE",
     #[cfg(feature = "messageformat")]
     "MESSAGEFORMAT",
     #[cfg(feature = "problem")]
