@@ -12,7 +12,7 @@ use crate::admission::Admission;
 use crate::answer::Answer;
 use crate::extract::Extract;
 use crate::incoming::Incoming;
-use crate::testing::{answered, beside, kind, listening};
+use crate::testing::{answered, beside, kind, listening, reading};
 use crate::wiring::{Need, Wiring};
 use crate::{Group, Limits, Refusal, Response};
 
@@ -110,6 +110,10 @@ impl Before for Known {
         } else {
             Err(StatusCode::UNAUTHORIZED.answer())
         })
+    }
+
+    fn wiring(&self) -> Wiring {
+        reading::<Admits>()
     }
 }
 

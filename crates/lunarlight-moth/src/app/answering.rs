@@ -205,12 +205,13 @@ impl<C: Send + Sync + 'static, K: Hold> App<C, K> {
     }
 
     /// The handler's answer to the request of `parts` and `body`, which logs
-    /// through `logger`, once each admission put beside it what it found, each
-    /// [`App::before`] let it past and `admits`, where there is one, let
-    /// it in, and its route's template, or none where the handler is
-    /// [`App::fallback`]'s; the answer of a `before` in the handler's
-    /// place; or the refusal of a path nothing answers, of `admits`, or of
-    /// a request any of them panicked at, whose route is known all the same.
+    /// through `logger`, once each admission that is read of it put beside it
+    /// what it found, each [`App::before`] let it past and `admits`, where
+    /// there is one, let it in, and its route's template, or none where the
+    /// handler is [`App::fallback`]'s; the answer of a `before` in the
+    /// handler's place; or the refusal of a path nothing answers, of `admits`,
+    /// or of a request any of them panicked at, whose route is known all the
+    /// same.
     async fn begin(
         &self,
         mut parts: Parts,
@@ -234,7 +235,7 @@ impl<C: Send + Sync + 'static, K: Hold> App<C, K> {
                 Vec::new()
             }
         };
-        let (handler, template) = match self.router.find(&parts.method, parts.uri.path(), &mut 0) {
+        let (answers, template) = match self.router.find(&parts.method, parts.uri.path(), &mut 0) {
             Found::Route(route) => (&route.handler, Some(Arc::clone(&route.template))),
             Found::Unrouted => (self.fallback.as_ref().ok_or(Refusal::NotFound)?, None),
             Found::Unallowed(allowed) => return Err(Refusal::MethodNotAllowed { allowed }),
@@ -247,7 +248,9 @@ impl<C: Send + Sync + 'static, K: Hold> App<C, K> {
             .map(|(name, value)| (name.to_owned(), value.to_owned()))
             .collect();
         let work = async {
-            self.admissions.admit(&mut parts).await;
+            let connecting = admits.map_or(&[][..], |_| &self.connecting);
+            let asks = [answers.asks.as_slice(), connecting];
+            self.admissions.admit(&asks, &mut parts).await;
             if let Err(answered) = self.middleware.before(&mut parts).await {
                 return Ok(answered);
             }
@@ -256,7 +259,7 @@ impl<C: Send + Sync + 'static, K: Hold> App<C, K> {
             }
             let logger = logger.clone();
             let incoming = Incoming::new(parts, body, template.clone(), values, logger, limits);
-            Ok::<Answered, Refusal>(handler(incoming, &self.context).await)
+            Ok::<Answered, Refusal>((answers.handler)(incoming, &self.context).await)
         };
         let answered = match caught(work).await {
             Ok(answered) => answered?,

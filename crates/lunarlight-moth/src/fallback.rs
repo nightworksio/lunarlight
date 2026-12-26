@@ -2,7 +2,7 @@
 //! an application's own for an address that leads nowhere, or what stands
 //! before another service and hands on what it does not answer itself.
 
-use crate::app::{App, Erased};
+use crate::app::{Answers, App, Erased};
 use crate::handler::Handler;
 use crate::held::Hold;
 use crate::router::RouteError;
@@ -12,11 +12,11 @@ impl<C: Send + Sync + 'static, K: Hold> App<C, K> {
     /// The application, with each request to a path no route's template
     /// matches answered by `handler`, whatever its method.
     ///
-    /// The handler is one as any route's is, and takes the request whole as
-    /// an `http::Request<Vec<u8>>`. It is behind everything a route is: the
-    /// guards of [`App::listening`], the body limit, a browser's preflight
-    /// and the rate limits hold the request first, and then each admission
-    /// and each [`App::before`] sees it. A path routed for other methods
+    /// The handler is one as any route's is, and takes the request whole as an
+    /// `http::Request<Vec<u8>>`. It is behind everything a route is: the guards
+    /// of [`App::listening`], the body limit, a browser's preflight and the
+    /// rate limits hold the request first, and then each admission the handler
+    /// reads and each [`App::before`] sees it. A path routed for other methods
     /// alone is a route's still, answered `405` with its `Allow`.
     ///
     /// The path is as the client wrote it, encoded, and nothing of it was
@@ -66,9 +66,11 @@ impl<C: Send + Sync + 'static, K: Hold> App<C, K> {
         }
         let wiring = H::wiring();
         self.pipeline.pieces.fallback = wiring.reads_pieces();
+        let asks = wiring.asks();
         let Wiring { needs, kept, .. } = wiring.settled();
         let erased: Erased<C> = Box::new(move |incoming, context| handler.call(incoming, context));
-        self.fallback = Some(keeping(kept, erased));
+        let handler = keeping(kept, erased);
+        self.fallback = Some(Answers { handler, asks });
         self.unwired
             .extend(Unwired::of("the fallback", None, needs));
         Ok(self)

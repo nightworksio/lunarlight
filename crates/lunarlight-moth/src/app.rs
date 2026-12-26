@@ -1,6 +1,5 @@
 //! An application: its context, its routes, and how it answers a request.
 
-#[cfg(feature = "webhook")]
 use std::any::TypeId;
 use std::error::Error;
 use std::fmt;
@@ -64,8 +63,17 @@ mod streaming;
 
 use self::answering::Arrived;
 
-/// A handler with its arguments' types forgotten, as the table holds it.
+/// A handler with its arguments' types forgotten.
 pub(crate) type Erased<C> = Box<dyn Fn(Incoming, &Arc<C>) -> Answering + Send + Sync>;
+
+/// What answers the requests of a route, as the table holds it, or those no
+/// route matches.
+pub(crate) struct Answers<C> {
+    pub(crate) handler: Erased<C>,
+    /// The types whose values beside a request it reads, the admissions that
+    /// are run for it among them.
+    pub(crate) asks: Vec<TypeId>,
+}
 
 /// An application: its context `C`, the ports and the config its handlers
 /// use, and its routes.
@@ -89,9 +97,9 @@ pub(crate) type Erased<C> = Box<dyn Fn(Incoming, &Arc<C>) -> Answering + Send + 
 /// does not build for it.
 pub struct App<C, K: Hold = Unheld> {
     context: Arc<C>,
-    pub(crate) router: Router<Erased<C>>,
+    pub(crate) router: Router<Answers<C>>,
     /// What answers each path no route matches, where it has one.
-    pub(crate) fallback: Option<Erased<C>>,
+    pub(crate) fallback: Option<Answers<C>>,
     pub(crate) pipeline: Pipeline,
     /// What holds each request before any route sees it.
     guards: Guards,
@@ -104,6 +112,9 @@ pub struct App<C, K: Hold = Unheld> {
     /// What its routes take that neither they nor their groups give, which
     /// its start asks of the admissions and the middleware it took.
     pub(crate) unwired: Vec<Unwired>,
+    /// The types whose values beside a request are read of a connection its
+    /// host opens.
+    connecting: Vec<TypeId>,
     /// The steps it runs as it starts. A future that can be sent need not
     /// be shared, so they are behind a lock, which the application's
     /// builders and its start reach through `&mut` alone, for the
@@ -140,6 +151,7 @@ impl<C: Send + Sync + 'static> App<C> {
             middleware: Middleware::default(),
             scope: Scope::default(),
             unwired: Vec::new(),
+            connecting: Vec::new(),
             steps: Mutex::new(Vec::new()),
             features: Features::default(),
             #[cfg(feature = "schedule")]
@@ -165,6 +177,7 @@ impl<C: Send + Sync + 'static, K: Hold> App<C, K> {
             middleware: self.middleware,
             scope: self.scope,
             unwired: self.unwired,
+            connecting: self.connecting,
             steps: self.steps,
             features: self.features,
             #[cfg(feature = "schedule")]
@@ -803,22 +816,21 @@ impl<C: Send + Sync + 'static, K: Hold> App<C, K> {
 
     /// The answer to `request`, which a host received.
     ///
-    /// It passes through the pipeline: its id is read or drawn, and each
-    /// watch is told it began. The guards the application declared hold it
-    /// first: one sent elsewhere is refused, a body longer than the limit
-    /// is refused `413`, a browser's preflight is answered, and the rate
-    /// limits are asked. The route its method and its path find answers
-    /// it, once each admission the application took has put beside it
-    /// what it found, as [`App::admitting`] says, and each [`App::before`]
-    /// and each guard of its group let it past; a path no route matches
-    /// is answered by the handler of [`App::fallback`], behind the same,
-    /// or `404` where there is none, and one routed for other methods alone
-    /// `405`, with an `Allow` that names them. The body
-    /// is whatever the host read of it, whole. A refusal and a problem are
-    /// answered as problem documents, the answer carries the request's id,
-    /// its security headers and what its CORS says of it, the request and
-    /// its answer are logged, and each watch is told how it was answered. The answer to a
-    /// `HEAD` has no body.
+    /// It passes through the pipeline: its id is read or drawn, and each watch
+    /// is told it began. The guards the application declared hold it first: one
+    /// sent elsewhere is refused, a body longer than the limit is refused
+    /// `413`, a browser's preflight is answered, and the rate limits are asked.
+    /// The route its method and its path find answers it, once each admission
+    /// its handler reads has put beside it what it found, as [`App::admitting`]
+    /// says, and each [`App::before`] and each guard of its group let it past;
+    /// a path no route matches is answered by the handler of [`App::fallback`],
+    /// behind the same, or `404` where there is none, and one routed for other
+    /// methods alone `405`, with an `Allow` that names them. The body is
+    /// whatever the host read of it, whole. A refusal and a problem are
+    /// answered as problem documents, the answer carries the request's id, its
+    /// security headers and what its CORS says of it, the request and its
+    /// answer are logged, and each watch is told how it was answered. The
+    /// answer to a `HEAD` has no body.
     pub fn answer<B: Into<Vec<u8>>>(
         &self,
         request: Request<B>,
@@ -826,12 +838,12 @@ impl<C: Send + Sync + 'static, K: Hold> App<C, K> {
         self.answering(request.map(|body| Ok(Arrived::Whole(body.into()))), None)
     }
 
-    /// The answer to `request`, which opens a connection its host holds
-    /// for whatever the application says, such as a room of a Durable
-    /// Object's: answered as [`App::answer`] answers it, but where its
-    /// route is found and each admission put beside it what it found,
-    /// `admits` says whether it may open the connection, and a refusal of
-    /// it is answered in the handler's place.
+    /// The answer to `request`, which opens a connection its host holds for
+    /// whatever the application says, such as a room of a Durable Object's:
+    /// answered as [`App::answer`] answers it, but where its route is found and
+    /// each admission that is read has put beside it what it found, what
+    /// [`App::connecting`] names among them, `admits` says whether it may open
+    /// the connection, and a refusal of it is answered in the handler's place.
     ///
     /// So the check a host asks of a connection it holds is asked of a
     /// stream its route answers as of a socket it opens past the router,
@@ -879,6 +891,7 @@ impl<C: Send + Sync + 'static, K: Hold> App<C, K> {
     /// a request.
     #[must_use]
     pub fn connecting(mut self, wiring: Wiring) -> Self {
+        self.connecting.extend(wiring.asks());
         let Wiring { needs, .. } = wiring.settled();
         let route = "a connection its host holds";
         self.unwired.extend(Unwired::of(route, None, needs));
@@ -893,8 +906,9 @@ impl<C: Send + Sync + 'static, K: Hold> App<C, K> {
     /// would see it: one sent elsewhere or from a page of another site is
     /// refused, a browser's preflight is answered, and the rate limits are
     /// asked, so that a connection opened past the router is guarded as
-    /// any request is. Where it passes, each admission the application
-    /// took puts beside it what it found, as [`App::admitting`] says, each
+    /// any request is. Where it passes, each admission that
+    /// [`App::connecting`] names, or middleware of the application's reads,
+    /// puts beside it what it found, as [`App::admitting`] says, each
     /// [`App::before`] is asked of it, and may answer it, and its id is
     /// put beside it too, for [`App::refuse`]: so whatever holds
     /// the connection reads who opened it from its extensions, as a
@@ -939,7 +953,9 @@ impl<C: Send + Sync + 'static, K: Hold> App<C, K> {
                 stopped
             } else {
                 let passing = async {
-                    self.admissions.admit(request).await;
+                    self.admissions
+                        .admit(&[self.connecting.as_slice()], request)
+                        .await;
                     self.middleware.before(request).await.err()
                 };
                 let refused = |panic: Panic| answering::panicked(&panic, &logger).answer();

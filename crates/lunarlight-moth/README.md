@@ -161,15 +161,17 @@ assert_eq!(response.body(), b"Buy milk");
   begins, which follows it with a `Watching` told how it `Ended`:
   how a feature crate traces or counts them, which the core knows
   nothing of.
-- `App::admitting`: an `Admission`, which puts beside each request
-  its route answers who sent it, before the handler runs, for the
-  extractors of a feature crate, such as `lunarlight-moth-auth`'s, to
-  read: whatever waits for a store or a verifier, which an extractor
-  does not. The answer to whoever it says it let in, with
+- `App::admitting`: an `Admission`, which puts beside a request who
+  sent it, before the handler runs, for the extractors of a feature
+  crate, such as `lunarlight-moth-auth`'s, to read: whatever waits for a
+  store or a verifier, which an extractor does not. It is run only for a
+  request that something reads it of, so one to a route anyone may reach
+  costs neither. The answer to whoever it says it let in, with
   `mark_admitted`, is kept by no cache unless the handler says so.
 - `App::before`: a `Before`, middleware of the application's own,
   asked of each request its route answers once every guard and each
-  admission let it past, which may answer in the handler's place.
+  admission let it past, which may answer in the handler's place. One
+  that reads who sent it says so by `Before::wiring`.
   `before_fn` makes one of a function.
 - `App::group`: routes that share a `Group`'s prefix, guards, rate
   limits and middleware, each a route of the one flat table under its
@@ -333,6 +335,12 @@ Where nothing meets one, the application does not start:
 `StartError::Unwired` names each such route and what it takes, all of
 them at once, and no start step is run.
 
+What an admission finds is found only where a wiring names it: the
+handler's, middleware's, a group's by `Group::wired`, or that of the
+connections a host holds, by `App::connecting`. A check that is
+stricter for whoever is signed in names what it reads with
+`Wiring::where_given`.
+
 An extractor of an application's own says its wiring as the kit's do.
 What it makes once for every request, as a schema read, it keeps with
 its route through `Wiring::keeping`, and in no state of the process.
@@ -372,11 +380,12 @@ beside it. Behind a proxy that address is the proxy's, and
 is taken in its place: none unless the application names it, as a
 client may write the same header.
 
-A host that hands a request to a connection it holds by means of its
-own, past the router, holds it to the same guards and admissions
-first, with `App::admit`, and answers a refusal of its own with
-`App::refuse`; a connection its route answers, such as a stream it
-holds, is asked the same check with `App::answer_admitting`.
+A host that hands a request to a connection it holds by means of its own,
+past the router, holds it to the same guards and to the admissions
+`App::connecting` names first, with `App::admit`, and answers a
+refusal of its own with `App::refuse`; a connection its route answers,
+such as a stream it holds, is asked the same check with
+`App::answer_admitting`.
 
 ## Connections
 

@@ -17,14 +17,14 @@ lunarlight_port::port! {
     /// may answer in the handler's place, or something it puts beside the
     /// request for the handler's extractors to read.
     ///
-    /// It is asked after everything the application itself holds a request
-    /// by, and so can take none of it out: the guard of where the request
-    /// was sent, the body limit, a browser's preflight and the rate limits
-    /// have let the request past, a route is found for it, and each
-    /// admission has put beside it who sent it. What it answers with is
-    /// answered as a handler's answer is: a refusal as a problem document,
-    /// with the request's id, what the application's CORS says of it and
-    /// its line in the log, and each watch told of it.
+    /// It is asked after everything the application itself holds a request by,
+    /// and so can take none of it out: the guard of where the request was sent,
+    /// the body limit, a browser's preflight and the rate limits have let the
+    /// request past, a route is found for it, and each admission that is read
+    /// has put beside it who sent it. What it answers with is answered as a
+    /// handler's answer is: a refusal as a problem document, with the request's
+    /// id, what the application's CORS says of it and its line in the log, and
+    /// each watch told of it.
     ///
     /// It may wait, as an admission may, so the application runs on every
     /// host alike.
@@ -161,9 +161,10 @@ impl<C: Send + Sync + 'static, K: Hold> App<C, K> {
     /// A request is asked of it once the guards of [`App::listening`], the
     /// body limit, a browser's preflight and the rate limits have let it
     /// past, a route is found for it or [`App::fallback`] is to answer it,
-    /// and each admission of [`App::admitting`] has put beside it what it
-    /// found; so it reads who sent the request, and a request answered `404`
-    /// or `405` is not asked of it. It is asked before the guards of a
+    /// and each admission of [`App::admitting`] that is read has put beside
+    /// it what it found; so it reads who sent the request, where its
+    /// [`Before::wiring`] says that it does, and a request answered `404` or
+    /// `405` is not asked of it. It is asked before the guards of a
     /// [`Group`](crate::Group) and before the handler's extractors. A
     /// request a host hands past the router with [`App::admit`] is asked of
     /// it too.
@@ -208,7 +209,9 @@ impl<C: Send + Sync + 'static, K: Hold> App<C, K> {
     /// ```
     #[must_use]
     pub fn before<B: Before + Send + 'static>(mut self, before: B) -> Self {
-        let Wiring { needs, .. } = before.wiring().settled();
+        let wiring = before.wiring();
+        self.admissions.always(wiring.asks());
+        let Wiring { needs, .. } = wiring.settled();
         let route = "the application's middleware";
         self.unwired.extend(Unwired::of(route, None, needs));
         self.middleware

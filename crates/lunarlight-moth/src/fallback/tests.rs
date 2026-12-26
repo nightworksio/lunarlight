@@ -1,3 +1,4 @@
+use std::convert::Infallible;
 use std::sync::Arc;
 use std::sync::atomic::{AtomicUsize, Ordering};
 
@@ -6,10 +7,11 @@ use http::request::Parts;
 use http::{Method, Request, StatusCode};
 
 use super::*;
-use crate::extract::Path;
+use crate::extract::{Extract, Path};
+use crate::incoming::Incoming;
 use crate::log::{Line, kept};
 use crate::refusal::Refusal;
-use crate::testing::{answered, kind, listening};
+use crate::testing::{answered, kind, listening, reading};
 use crate::{Admission, Answer, Cors, Group, Limits, before_fn};
 
 /// A request of `method` to `uri` with `body`.
@@ -93,6 +95,21 @@ impl Admission for Counting {
     }
 }
 
+/// What reads that a request was counted.
+struct Counted;
+
+impl Extract<()> for Counted {
+    type Refused = Infallible;
+
+    fn wiring() -> Wiring {
+        reading::<Counting>()
+    }
+
+    fn extract(_: &Incoming, _: &Arc<()>) -> Result<Self, Infallible> {
+        Ok(Self)
+    }
+}
+
 #[test]
 fn a_request_passes_each_guard_each_admission_and_the_middleware_first() {
     let admitted = Arc::new(AtomicUsize::new(0));
@@ -112,7 +129,7 @@ fn a_request_passes_each_guard_each_admission_and_the_middleware_first() {
             }
         }))
         .log(move |line: &Line| sink.write(line))
-        .fallback(move || {
+        .fallback(move |_: Counted| {
             counted.fetch_add(1, Ordering::SeqCst);
             async { "found" }
         })

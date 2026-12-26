@@ -399,6 +399,13 @@ impl Wiring {
         self.given(TypeId::of::<T>())
     }
 
+    /// The type of each thing whose value beside a request it takes, or
+    /// reads where it is given.
+    pub(crate) fn asks(&self) -> Vec<TypeId> {
+        let named = self.needs.iter().chain(&self.reads);
+        named.filter_map(Need::giver).collect()
+    }
+
     /// The same, but for what the type `kind` puts beside each request of
     /// the route.
     pub(crate) fn given(mut self, kind: TypeId) -> Self {

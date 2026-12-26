@@ -5,7 +5,7 @@ use lunarlight_gzip::{Limits, read};
 
 use super::*;
 use crate::testing::answered;
-use crate::{Admission, App, Refusal, Runs, Stage, mark_admitted};
+use crate::{Admission, App, Need, Refusal, Runs, Stage, Wiring, mark_admitted};
 
 /// How long the tests' answer is: at the least that is packed.
 const LONG: usize = 1024;
@@ -21,12 +21,16 @@ fn long(length: usize, media: &str, headers: &[(&'static str, &str)]) -> Respons
     response
 }
 
-/// An application whose `/` answers with `answer`.
+/// An application whose `/` answers with `answer`, and reads whether [`Staff`]
+/// asked where it is admitted.
 fn answering<A: Answer + Send + 'static>(
     answer: impl Fn() -> A + Send + Sync + 'static,
 ) -> App<()> {
     let handler = move || std::future::ready(answer());
-    App::new(()).get("/", handler).unwrap()
+    let staff = Wiring::where_given(Need::admission::<Staff>("staff", "`Staff`"));
+    App::new(())
+        .mounted(Method::GET, "/", staff, handler)
+        .unwrap()
 }
 
 /// What `app` answers a request of `method` for `/` with `headers`.

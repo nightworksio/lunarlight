@@ -2,12 +2,13 @@ use std::sync::Arc;
 use std::sync::atomic::{AtomicUsize, Ordering};
 use std::task::Poll;
 
-use http::{Request, StatusCode};
+use http::{Method, Request, StatusCode};
 use lunarlight_port::poll_once;
 
 use super::*;
 use crate::answer::Response;
 use crate::extract::Extract;
+use crate::group::Group;
 use crate::ids::RequestId;
 use crate::incoming::Incoming;
 use crate::wiring::{Need, Wiring};
@@ -115,6 +116,70 @@ fn a_request_no_route_answers_is_not_admitted() {
 }
 
 #[test]
+fn a_request_is_admitted_only_where_something_it_reaches_reads_what_is_found() {
+    let admitted = Arc::new(AtomicUsize::new(0));
+    let sent = || <Sender as Extract<()>>::wiring();
+    let read = Need::admission::<Named>("a sender", "`Named`");
+    let app = App::new(())
+        .admitting(Named {
+            name: "ada",
+            admitted: Arc::clone(&admitted),
+        })
+        .get("/public", || async {})
+        .unwrap()
+        .get("/after", |_: Seen| async {})
+        .unwrap()
+        .get("/me", sender)
+        .unwrap()
+        .mounted(
+            Method::GET,
+            "/perhaps",
+            Wiring::where_given(read),
+            || async {},
+        )
+        .unwrap()
+        .group(Group::new("/in").wired(sent()), |inside| {
+            inside.group("/deep", |deep| deep.get("", || async {}))
+        })
+        .unwrap()
+        .fallback(|| async {})
+        .unwrap()
+        .connecting(sent());
+    let counted = || admitted.swap(0, Ordering::SeqCst);
+    for (path, times) in [
+        ("/public", 0),
+        ("/after", 0),
+        ("/elsewhere", 0),
+        ("/me", 1),
+        ("/perhaps", 1),
+        ("/in/deep", 1),
+    ] {
+        answered(&app, path);
+        assert_eq!(counted(), times, "{path}");
+    }
+    // The check of a connection its host holds reads what the host said.
+    let request = Request::get("/public").body(Vec::<u8>::new()).unwrap();
+    let Poll::Ready(opened) = poll_once(app.answer_admitting(request, &ada_alone)) else {
+        panic!("the tests' handlers answer at once");
+    };
+    assert_eq!(opened.status(), StatusCode::NO_CONTENT);
+    assert_eq!(counted(), 1);
+}
+
+#[test]
+fn a_connection_whose_host_names_nothing_it_reads_is_admitted_by_none() {
+    let count = Arc::new(AtomicUsize::new(0));
+    let app = App::new(()).admitting(Named {
+        name: "ada",
+        admitted: Arc::clone(&count),
+    });
+    let (carried, head) = admitted(&app, "https://notes.example");
+    assert!(carried.is_ok());
+    assert!(head.extensions.get::<Sender>().is_none());
+    assert_eq!(count.load(Ordering::SeqCst), 0);
+}
+
+#[test]
 fn an_admission_replaces_one_of_its_type_and_each_runs_in_turn() {
     let first = Arc::new(AtomicUsize::new(0));
     let second = Arc::new(AtomicUsize::new(0));
@@ -178,10 +243,12 @@ fn guarded(admitted: &Arc<AtomicUsize>) -> App<()> {
     let listening = lunarlight_http::Listening::here(443)
         .encrypted()
         .named(lunarlight_http::HostName::new("notes.example").unwrap());
-    App::new(()).listening(listening).admitting(Named {
+    let named = Named {
         name: "ada",
         admitted: Arc::clone(admitted),
-    })
+    };
+    let app = App::new(()).listening(listening).admitting(named);
+    app.connecting(<Sender as Extract<()>>::wiring())
 }
 
 #[test]

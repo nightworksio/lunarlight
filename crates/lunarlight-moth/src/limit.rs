@@ -202,6 +202,11 @@ impl RateLimits {
         Asked { subjects, peerless }
     }
 
+    /// Whether a limit holds the request of `asked` to no subject.
+    pub(crate) fn misses(&self, asked: &Asked) -> bool {
+        asked.subjects.len() < self.limits.len()
+    }
+
     /// The subjects the request of `request` is to its limits, each
     /// counted for the route of `template` alone.
     ///

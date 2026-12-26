@@ -9,7 +9,7 @@ use crate::admission::Admission;
 use crate::before::before_fn;
 use crate::extract::{Extract, Path};
 use crate::json::Json;
-use crate::testing::answered;
+use crate::testing::{answered, reading};
 
 /// The answer of `app` to a request of `method` to `path`, with no body.
 fn asked<K: Hold>(app: &App<(), K>, method: Method, path: &str) -> Response {
@@ -86,7 +86,9 @@ fn nobody(_: &Parts) -> Result<(), Refusal> {
 #[test]
 fn a_group_s_routes_answer_under_its_prefix_and_behind_its_guard() {
     let asked = Arc::new(AtomicUsize::new(0));
-    let admin = Group::new("/admin").guard(ada_alone(&asked));
+    let admin = Group::new("/admin")
+        .wired(reading::<Named>())
+        .guard(ada_alone(&asked));
     let app = App::new(())
         .admitting(Named("ada"))
         .group(admin, |admin| admin.get("", home)?.get("/users", users))
@@ -137,14 +139,19 @@ fn a_request_a_guard_refuses_reaches_no_handler_and_no_extractor() {
     let asked_of = Arc::new(AtomicUsize::new(0));
     let app = App::new(())
         .admitting(Named("grace"))
-        .group(Group::new("/admin").guard(ada_alone(&asked_of)), |admin| {
-            // A `Json` of a request with no `Content-Type` is refused
-            // `415`: the guard's `403` says the extractor was not asked.
-            admin.post("/notes", move |Json(_): Json<String>| {
-                counted.fetch_add(1, Ordering::SeqCst);
-                async {}
-            })
-        })
+        .group(
+            Group::new("/admin")
+                .wired(reading::<Named>())
+                .guard(ada_alone(&asked_of)),
+            |admin| {
+                // A `Json` of a request with no `Content-Type` is refused
+                // `415`: the guard's `403` says the extractor was not asked.
+                admin.post("/notes", move |Json(_): Json<String>| {
+                    counted.fetch_add(1, Ordering::SeqCst);
+                    async {}
+                })
+            },
+        )
         .unwrap();
     let refused = asked(&app, Method::POST, "/admin/notes");
     assert_eq!(refused.status(), StatusCode::FORBIDDEN);
@@ -157,9 +164,12 @@ fn a_request_a_guard_refuses_reaches_no_handler_and_no_extractor() {
 fn a_path_under_a_prefix_that_no_route_answers_is_asked_of_no_guard() {
     let asked_of = Arc::new(AtomicUsize::new(0));
     let app = App::new(())
-        .group(Group::new("/admin").guard(ada_alone(&asked_of)), |admin| {
-            admin.get("/users", users)
-        })
+        .group(
+            Group::new("/admin")
+                .wired(reading::<Named>())
+                .guard(ada_alone(&asked_of)),
+            |admin| admin.get("/users", users),
+        )
         .unwrap();
     assert_eq!(got(&app, "/admin/elsewhere").0, StatusCode::NOT_FOUND);
     assert_eq!(
@@ -186,7 +196,10 @@ fn the_guards_of_a_group_are_asked_in_the_order_they_were_given() {
     let let_past = App::new(())
         .admitting(Named("ada"))
         .group(
-            Group::new("/b").guard(ada_alone(&asked_of)).guard(nobody),
+            Group::new("/b")
+                .wired(reading::<Named>())
+                .guard(ada_alone(&asked_of))
+                .guard(nobody),
             |group| group.get("", home),
         )
         .unwrap();
@@ -201,7 +214,9 @@ fn the_guards_of_a_group_are_asked_in_the_order_they_were_given() {
 fn a_group_inside_a_group_adds_its_prefix_and_its_guards_after_the_outer_one_s() {
     let asked_of = Arc::new(AtomicUsize::new(0));
     let inner = Group::new("/members").guard(nobody);
-    let outer = Group::new("/teams/{team}").guard(ada_alone(&asked_of));
+    let outer = Group::new("/teams/{team}")
+        .wired(reading::<Named>())
+        .guard(ada_alone(&asked_of));
     let build = |sender| {
         App::new(())
             .admitting(Named(sender))
@@ -644,6 +659,7 @@ mod limited {
     fn a_group_s_limit_counts_what_its_guards_let_past_before_its_middleware() {
         let trail = Trail::default();
         let limited = Group::new("/limited")
+            .wired(reading::<Named>())
             .before(marks("middleware", &trail))
             .rate_limits(once(|_| Some(String::new())))
             .guard(ada_alone(&Arc::new(AtomicUsize::new(0))));
@@ -667,6 +683,37 @@ mod limited {
             ["middleware"],
             "a request past the limit is asked of no middleware"
         );
+    }
+
+    #[test]
+    fn a_group_s_limit_of_whoever_sent_a_request_warns_where_nothing_looked_for_them() {
+        let sender = |request: &Parts| {
+            let found = request.extensions.get::<Sender>();
+            found.map(|sender| sender.0.to_owned())
+        };
+        let warned = |app: App<()>, group: Group| {
+            let lines = Arc::new(Mutex::new(Vec::new()));
+            let kept = Arc::clone(&lines);
+            let app = app
+                .log(move |line: &crate::Line| kept.lock().unwrap().push(line.to_string()))
+                .group(group, |app| app.get("", home))
+                .unwrap();
+            let statuses = [(); 2].map(|()| got(&app, "/in").0);
+            let lines = lines.lock().unwrap();
+            let warned = lines.iter().filter(|line| line.contains("`Group::wired`"));
+            (statuses, warned.count())
+        };
+        let unnamed = || Group::new("/in").rate_limits(once(sender));
+        let named = || App::new(()).admitting(Named("ada"));
+        let (ok, past) = (StatusCode::OK, StatusCode::TOO_MANY_REQUESTS);
+        assert_eq!(warned(named(), unnamed()), ([ok, ok], 2));
+        let wired = unnamed().wired(reading::<Named>());
+        assert_eq!(warned(named(), wired), ([ok, past], 0));
+        // An application that admits nobody has nobody to look for, and a
+        // limit that finds its subject is held to.
+        assert_eq!(warned(App::new(()), unnamed()), ([ok, ok], 0));
+        let everyone = Group::new("/in").rate_limits(once(|_| Some(String::new())));
+        assert_eq!(warned(named(), everyone), ([ok, past], 0));
     }
 
     #[test]

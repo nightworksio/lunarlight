@@ -14,8 +14,10 @@ use http::Method;
 use http::request::Parts;
 use lunarlight_http::{PathTemplate, Retirement, SecurityHeaders, TemplateError};
 
+#[cfg(feature = "limit")]
+use crate::admission::Unadmitted;
 use crate::answer::{Answer, Answered};
-use crate::app::{App, Erased};
+use crate::app::{Answers, App, Erased};
 use crate::before::{Before, DynBefore};
 use crate::carried::Carried;
 use crate::handler::Answering;
@@ -79,6 +81,10 @@ impl Layer {
     /// request past one is not worked on; then the middleware, which may
     /// wait and may put more beside the request.
     ///
+    /// A subject that reads who sent a request, and is not named by
+    /// [`Group::wired`], finds nobody and so holds nobody, as a function
+    /// cannot say that it was asked in vain. The log says that it may.
+    ///
     /// # Errors
     ///
     /// The answer of the first of them that does not let it past.
@@ -95,6 +101,11 @@ impl Layer {
                 // A group holds routes alone, and each has a template.
                 let template = incoming.template().map_or("", PathTemplate::as_str);
                 let asked = limits.asked_at(incoming.parts(), template);
+                if limits.misses(&asked) && incoming.extensions().get::<Unadmitted>().is_some() {
+                    incoming.logger().warning(
+                        "no admission ran for the request, so a rate limit of its group that holds whoever sent it holds nobody: name what it reads with `Group::wired`",
+                    );
+                }
                 let carried = Carried::of(incoming.parts()).cloned();
                 let counted = limits
                     .admit(&asked, incoming.logger(), carried.as_ref())
@@ -199,7 +210,8 @@ impl Group {
     /// kind of store and failing as each says, with two differences. A
     /// request is counted once the admissions ran and the group's guards
     /// let it past, so a subject may be the account an admission found,
-    /// where [`Group::wired`] says that it is read. And
+    /// where [`Group::wired`] says that it is read: a limit of whoever is
+    /// signed in holds nobody where it does not, and the log says so. And
     /// each route of the group has buckets of its own: a subject is counted
     /// under the route's template, never the path a request wrote, so
     /// `/orders/1` and `/orders/2` take from one bucket and a path cannot
@@ -507,15 +519,14 @@ impl<C: Send + Sync + 'static, K: Hold> App<C, K> {
     /// it past. Every other builder says of the whole application what it
     /// says anywhere.
     ///
-    /// A group holds a request once the application's own guards let it
-    /// past, a route of the group is found for it, each admission put
-    /// beside it what it found and each [`App::before`] let it past, and
-    /// before any extractor of the route's handler reads it: by its
-    /// guards, then its rate limits, then its middleware, and last by
-    /// whether it was sent before, as `Group::idempotent` has it. A path under
-    /// the prefix that no route matches is no route's of the group: the
-    /// application's fallback answers it, or `404`, whatever the group
-    /// would say of it.
+    /// A group holds a request once the application's own guards let it past, a
+    /// route of the group is found for it, each admission that is read put
+    /// beside it what it found and each [`App::before`] let it past, and before
+    /// any extractor of the route's handler reads it: by its guards, then its
+    /// rate limits, then its middleware, and last by whether it was sent
+    /// before, as `Group::idempotent` has it. A path under the prefix that no
+    /// route matches is no route's of the group: the application's fallback
+    /// answers it, or `404`, whatever the group would say of it.
     ///
     /// # Errors
     ///
@@ -562,10 +573,12 @@ impl<C: Send + Sync + 'static, K: Hold> App<C, K> {
         let (wiring, handler) = self.scope.repeated(&method, wiring, handler);
         let pieces = wiring.reads_pieces();
         let wiring = self.scope.wired(wiring);
+        let asks = wiring.asks();
         let Wiring { needs, kept, .. } = self.scope.given(wiring).settled();
         let route = format!("{method} {written}");
         let handler = self.scope.guarded(keeping(kept, handler));
-        let template = self.router.add(method.clone(), &written, handler)?;
+        let answers = Answers { handler, asks };
+        let template = self.router.add(method.clone(), &written, answers)?;
         self.unwired
             .extend(Unwired::of(&route, Some(&template), needs));
         if pieces {

@@ -3,7 +3,7 @@ use lunarlight_http::{Csp, Listening, SecurityPart};
 use lunarlight_testkit::FakeRandom;
 
 use super::*;
-use crate::testing::{answered, get, listening};
+use crate::testing::{answered, get, listening, reading};
 use crate::{Admission, App, Group, Refusal, Response, Stage, mark_admitted};
 
 /// The value of the header `name` of `answer`.
@@ -200,7 +200,7 @@ fn says_kept(
 ) -> (Option<String>, Option<String>) {
     let app = App::new(())
         .admitting(Pass)
-        .get("/", move || async move {
+        .mounted(Method::GET, "/", reading::<Pass>(), move || async move {
             let mut answer = Response::new(Vec::new());
             for (name, value) in headers {
                 let value = HeaderValue::from_static(value);
@@ -231,7 +231,9 @@ fn an_answer_to_whoever_was_admitted_is_theirs_alone_unless_its_handler_says_oth
     // A refusal is an answer to them as well.
     let app = App::new(())
         .admitting(Pass)
-        .get("/", || async { Refusal::NotFound })
+        .mounted(Method::GET, "/", reading::<Pass>(), || async {
+            Refusal::NotFound
+        })
         .unwrap();
     let mut request = get("/");
     let pass = HeaderValue::from_static("1");

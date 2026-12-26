@@ -9,7 +9,7 @@ use crate::admission::Admission;
 use crate::answer::{Answered, Response};
 use crate::ids::RequestId;
 use crate::log::kept;
-use crate::testing::{Following, answered, kind};
+use crate::testing::{Following, answered, kind, reading};
 use crate::watch::{Watch, Watching};
 use crate::{Group, before_fn};
 
@@ -104,7 +104,10 @@ fn a_panic_before_the_handler_breaks_a_request_and_a_connection_past_the_router_
         App::new(()).admitting(Broken),
         App::new(()).before(before_fn(breaking)),
     ] {
-        let (app, lines) = logged(app.get("/", fine).unwrap());
+        // What reads what `Broken` finds, by a route and by a connection.
+        let app = app.connecting(reading::<Broken>());
+        let routed = app.mounted(Method::GET, "/", reading::<Broken>(), fine);
+        let (app, lines) = logged(routed.unwrap());
         broke(&answered(&app, get("/")), &lines);
         lines.lock().unwrap().clear();
         let (mut head, _) = get("/").into_parts();

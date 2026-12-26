@@ -1,7 +1,7 @@
 //! What the tests of every module share: a request, an answer taken at
 //! once, the response an answer is or is not, a request as an extractor
-//! reads one, what something put beside one, the kind of a problem
-//! document, what follows a request for a watch, and where the tests'
+//! reads one, what something put beside one and what reads it, the kind of
+//! a problem document, what follows a request for a watch, and where the tests'
 //! application listens.
 
 use std::sync::{Arc, Mutex};
@@ -16,7 +16,7 @@ use crate::incoming::Incoming;
 use crate::log::{Logger, Logs};
 use crate::pipeline::Limits;
 use crate::watch::{Ended, Watching};
-use crate::{App, Hold, Response, Runs, StartError};
+use crate::{Admission, App, Hold, Need, Response, Runs, StartError, Wiring};
 
 /// What follows one request or job for a test's watch, and writes down how it
 /// ended.
@@ -52,6 +52,14 @@ pub(crate) fn unwired<C: Send + Sync + 'static, K: Hold>(app: App<C, K>) -> Vec<
         Err(StartError::Unwired { unwired }) => unwired.iter().map(ToString::to_string).collect(),
         Err(StartError::Unrun { .. } | StartError::Failed { .. }) | Ok(_) => Vec::new(),
     }
+}
+
+/// The wiring of whatever reads what the tests' admission `A` finds.
+pub(crate) fn reading<A: Admission + 'static>() -> Wiring {
+    Wiring::of(Need::admission::<A>(
+        "what is found",
+        "the tests' admission",
+    ))
 }
 
 /// The response `answer` is written as, where it is one: none where it
