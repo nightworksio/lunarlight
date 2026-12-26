@@ -43,10 +43,10 @@ pub enum Layer {
     /// `facts`, `markdown`, `aws`, `feed`, `signature`, `oauth`,
     /// `codeowners`, `hls`, `ci`, `oci`, `mail`, `forge`, `config`, `llm`,
     /// `token`, `webpush`, `ical`, `webauthn`, `session`, `registry`,
-    /// `crawl`, `jsonld`, `translate`, `mcp`, `browser`, `prose`, `spa`
-    /// and `client`, which name no engine; a rank above them `gateway`, `activitypub`,
-    /// `aws-lambda`, the adapter of `aws`, and `llm-workers` and `llm-spin`,
-    /// the adapters of `llm`; and above those `chat`. These are the engines,
+    /// `crawl`, `jsonld`, `translate`, `mcp`, `browser`, `prose`,
+    /// `spa`, `client` and `shortcuts`, which name no engine; a rank above them `gateway`,
+    /// `activitypub`, `aws-lambda`, the adapter of `aws`, and `llm-workers`
+    /// and `llm-spin`, the adapters of `llm`; and above those `chat`. These are the engines,
     /// and they answer the shared vectors.
     Engines,
     /// L3: `egress`, `pace`, `store`, `files` and `open`, which opens a page
@@ -564,6 +564,7 @@ pub const SPEC: Spec<Layer> = Spec {
                 ".docs/spec/l2-text.md",
                 ".docs/spec/l2-signin.md",
                 ".docs/spec/l2-app.md",
+                ".docs/spec/l2-page.md",
             ],
         },
         Part {

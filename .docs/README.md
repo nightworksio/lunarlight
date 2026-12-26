@@ -219,6 +219,7 @@ links each layer's page:
 | [l2-chat.md](spec/l2-chat.md) | L2, the engines that speak to chats |
 | [l2-signin.md](spec/l2-signin.md) | L2, the engines of sign-in |
 | [l2-app.md](spec/l2-app.md) | L2, the engines of an app in the browser |
+| [l2-page.md](spec/l2-page.md) | L2, the engines of a page |
 | [l3.md](spec/l3.md) | L3, the edges |
 | [l3-storage.md](spec/l3-storage.md) | L3, the edges that keep data |
 | [l3-work.md](spec/l3-work.md) | L3, the edges that carry an application's work |

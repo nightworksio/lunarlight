@@ -271,6 +271,9 @@ pub use lunarlight_registry as registry;
 #[cfg(feature = "session")]
 pub use lunarlight_session as session;
 
+#[cfg(feature = "shortcuts")]
+pub use lunarlight_shortcuts as shortcuts;
+
 #[cfg(feature = "signature")]
 pub use lunarlight_signature as signature;
 

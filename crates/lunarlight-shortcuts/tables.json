@@ -1,0 +1,596 @@
+{
+  "APPLE": [
+    "Mac",
+    "iOS",
+    "iPad",
+    "iPhone",
+    "iPod",
+    "macOS"
+  ],
+  "BESIDE": [
+    [
+      "IntlBackslash",
+      "\\"
+    ],
+    [
+      "IntlRo",
+      "\\"
+    ],
+    [
+      "IntlYen",
+      "¥"
+    ],
+    [
+      "NumpadAdd",
+      "+"
+    ],
+    [
+      "NumpadComma",
+      ","
+    ],
+    [
+      "NumpadDecimal",
+      "."
+    ],
+    [
+      "NumpadDivide",
+      "/"
+    ],
+    [
+      "NumpadEqual",
+      "="
+    ],
+    [
+      "NumpadMultiply",
+      "*"
+    ],
+    [
+      "NumpadSubtract",
+      "-"
+    ]
+  ],
+  "CLOSING": [
+    "n",
+    "q",
+    "t",
+    "w"
+  ],
+  "COMPOSING": "Process",
+  "COMPOSING_CODE": 229,
+  "FINDING": [
+    "'",
+    "/"
+  ],
+  "FUNCTIONS": [
+    "F1",
+    "F2",
+    "F3",
+    "F4",
+    "F5",
+    "F6",
+    "F7",
+    "F8",
+    "F9",
+    "F10",
+    "F11",
+    "F12"
+  ],
+  "HELD": [
+    "Alt",
+    "AltGraph",
+    "CapsLock",
+    "Control",
+    "Fn",
+    "FnLock",
+    "Meta",
+    "NumLock",
+    "ScrollLock",
+    "Shift"
+  ],
+  "KEEPERS": [
+    "system",
+    "assistive",
+    "browser"
+  ],
+  "KINDS": [
+    [
+      "empty",
+      "it has no keys"
+    ],
+    [
+      "long",
+      "its sequence is longer than is waited for"
+    ],
+    [
+      "modifier",
+      "it names a modifier there is not, or one twice"
+    ],
+    [
+      "key",
+      "it names a key no shortcut is matched by"
+    ],
+    [
+      "shifted",
+      "it asks for Shift beside a symbol, which says that itself"
+    ],
+    [
+      "many",
+      "the list is longer than is taken"
+    ],
+    [
+      "scope",
+      "its scope is not listed once"
+    ],
+    [
+      "twice",
+      "what it does is listed already"
+    ],
+    [
+      "clash",
+      "its keys clash with another's in its scope"
+    ],
+    [
+      "system",
+      "the system or the browser keeps its keys for itself"
+    ],
+    [
+      "assistive",
+      "a screen reader keeps its keys"
+    ],
+    [
+      "browser",
+      "a browser uses its keys, and it does not say it takes them over"
+    ],
+    [
+      "character",
+      "it is made of characters alone, and does not say how a person is spared it"
+    ]
+  ],
+  "MODIFIERS": [
+    "Primary",
+    "Control",
+    "Alt",
+    "Shift",
+    "Meta"
+  ],
+  "MOST_SHORTCUTS": 1000,
+  "MOST_STROKES": 4,
+  "MOVING": [
+    "ArrowDown",
+    "ArrowLeft",
+    "ArrowRight",
+    "ArrowUp",
+    "Backspace",
+    "End",
+    "Enter",
+    "Home",
+    "PageDown",
+    "PageUp",
+    "Space"
+  ],
+  "NO_TEXT": [
+    "button",
+    "checkbox",
+    "color",
+    "file",
+    "hidden",
+    "image",
+    "radio",
+    "range",
+    "reset",
+    "submit"
+  ],
+  "ORDER": [
+    "Control",
+    "Alt",
+    "Shift",
+    "Meta"
+  ],
+  "PLACES": [
+    [
+      "Backquote",
+      "`"
+    ],
+    [
+      "Backslash",
+      "\\"
+    ],
+    [
+      "BracketLeft",
+      "["
+    ],
+    [
+      "BracketRight",
+      "]"
+    ],
+    [
+      "Comma",
+      ","
+    ],
+    [
+      "Equal",
+      "="
+    ],
+    [
+      "Minus",
+      "-"
+    ],
+    [
+      "NumpadEnter",
+      "Enter"
+    ],
+    [
+      "Period",
+      "."
+    ],
+    [
+      "Quote",
+      "'"
+    ],
+    [
+      "Semicolon",
+      ";"
+    ],
+    [
+      "Slash",
+      "/"
+    ]
+  ],
+  "PLATFORMS": [
+    "apple",
+    "other"
+  ],
+  "TYPINGS": [
+    "modified",
+    "always",
+    "never"
+  ],
+  "UNUSABLE": [
+    "Alt",
+    "AltGraph",
+    "AltLeft",
+    "AltRight",
+    "CapsLock",
+    "Compose",
+    "Control",
+    "ControlLeft",
+    "ControlRight",
+    "Dead",
+    "Fn",
+    "FnLock",
+    "Hyper",
+    "Meta",
+    "MetaLeft",
+    "MetaRight",
+    "NumLock",
+    "OSLeft",
+    "OSRight",
+    "Process",
+    "ScrollLock",
+    "Shift",
+    "ShiftLeft",
+    "ShiftRight",
+    "Super",
+    "Symbol",
+    "SymbolLock",
+    "Unidentified"
+  ],
+  "WAYS": [
+    "setting",
+    "focus"
+  ],
+  "WORDS": [
+    [
+      "Control",
+      "⌃",
+      "Ctrl",
+      "Control"
+    ],
+    [
+      "Option",
+      "⌥",
+      "Alt",
+      "Option"
+    ],
+    [
+      "Alt",
+      "⌥",
+      "Alt",
+      "Alt"
+    ],
+    [
+      "Shift",
+      "⇧",
+      "Shift",
+      "Shift"
+    ],
+    [
+      "Command",
+      "⌘",
+      "⌘",
+      "Command"
+    ],
+    [
+      "Meta",
+      "⌘",
+      "Meta",
+      "Meta"
+    ],
+    [
+      "then",
+      "then",
+      "then",
+      "then"
+    ],
+    [
+      "ArrowDown",
+      "↓",
+      "↓",
+      "Down Arrow"
+    ],
+    [
+      "ArrowLeft",
+      "←",
+      "←",
+      "Left Arrow"
+    ],
+    [
+      "ArrowRight",
+      "→",
+      "→",
+      "Right Arrow"
+    ],
+    [
+      "ArrowUp",
+      "↑",
+      "↑",
+      "Up Arrow"
+    ],
+    [
+      "Backspace",
+      "⌫",
+      "Backspace",
+      "Backspace"
+    ],
+    [
+      "Delete",
+      "⌦",
+      "Del",
+      "Delete"
+    ],
+    [
+      "End",
+      "↘",
+      "End",
+      "End"
+    ],
+    [
+      "Enter",
+      "↩",
+      "Enter",
+      "Enter"
+    ],
+    [
+      "Escape",
+      "⎋",
+      "Esc",
+      "Escape"
+    ],
+    [
+      "Home",
+      "↖",
+      "Home",
+      "Home"
+    ],
+    [
+      "PageDown",
+      "⇟",
+      "PgDn",
+      "Page Down"
+    ],
+    [
+      "PageUp",
+      "⇞",
+      "PgUp",
+      "Page Up"
+    ],
+    [
+      "Space",
+      "Space",
+      "Space",
+      "Space"
+    ],
+    [
+      "!",
+      "!",
+      "!",
+      "Exclamation Mark"
+    ],
+    [
+      "\"",
+      "\"",
+      "\"",
+      "Quotation Mark"
+    ],
+    [
+      "#",
+      "#",
+      "#",
+      "Number Sign"
+    ],
+    [
+      "$",
+      "$",
+      "$",
+      "Dollar Sign"
+    ],
+    [
+      "%",
+      "%",
+      "%",
+      "Percent Sign"
+    ],
+    [
+      "&",
+      "&",
+      "&",
+      "Ampersand"
+    ],
+    [
+      "'",
+      "'",
+      "'",
+      "Apostrophe"
+    ],
+    [
+      "(",
+      "(",
+      "(",
+      "Left Parenthesis"
+    ],
+    [
+      ")",
+      ")",
+      ")",
+      "Right Parenthesis"
+    ],
+    [
+      "*",
+      "*",
+      "*",
+      "Asterisk"
+    ],
+    [
+      "+",
+      "+",
+      "+",
+      "Plus"
+    ],
+    [
+      ",",
+      ",",
+      ",",
+      "Comma"
+    ],
+    [
+      "-",
+      "-",
+      "-",
+      "Minus"
+    ],
+    [
+      ".",
+      ".",
+      ".",
+      "Period"
+    ],
+    [
+      "/",
+      "/",
+      "/",
+      "Slash"
+    ],
+    [
+      ":",
+      ":",
+      ":",
+      "Colon"
+    ],
+    [
+      ";",
+      ";",
+      ";",
+      "Semicolon"
+    ],
+    [
+      "<",
+      "<",
+      "<",
+      "Less Than"
+    ],
+    [
+      "=",
+      "=",
+      "=",
+      "Equals"
+    ],
+    [
+      ">",
+      ">",
+      ">",
+      "Greater Than"
+    ],
+    [
+      "?",
+      "?",
+      "?",
+      "Question Mark"
+    ],
+    [
+      "@",
+      "@",
+      "@",
+      "At Sign"
+    ],
+    [
+      "[",
+      "[",
+      "[",
+      "Left Bracket"
+    ],
+    [
+      "\\",
+      "\\",
+      "\\",
+      "Backslash"
+    ],
+    [
+      "]",
+      "]",
+      "]",
+      "Right Bracket"
+    ],
+    [
+      "^",
+      "^",
+      "^",
+      "Caret"
+    ],
+    [
+      "_",
+      "_",
+      "_",
+      "Underscore"
+    ],
+    [
+      "`",
+      "`",
+      "`",
+      "Backquote"
+    ],
+    [
+      "{",
+      "{",
+      "{",
+      "Left Brace"
+    ],
+    [
+      "|",
+      "|",
+      "|",
+      "Vertical Bar"
+    ],
+    [
+      "}",
+      "}",
+      "}",
+      "Right Brace"
+    ],
+    [
+      "~",
+      "~",
+      "~",
+      "Tilde"
+    ]
+  ]
+}

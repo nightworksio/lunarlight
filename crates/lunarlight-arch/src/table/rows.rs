@@ -378,6 +378,9 @@ pub(super) const ROWS: &[Component] = &[
     // What an application's page asks its own API: its questions over
     // `http`'s port and its problems read back.
     core("lunarlight-client", Layer::Engines),
+    // An application's keyboard shortcuts: a modifier found by its name
+    // through `named`, in the base layer, and nothing else.
+    core("lunarlight-shortcuts", Layer::Engines),
     // ActivityPub's documents, inbox checks and deliveries, over
     // `signature`'s `cavage`, a rank below it.
     at(1, core("lunarlight-activitypub", Layer::Engines)),
