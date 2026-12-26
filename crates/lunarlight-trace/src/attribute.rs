@@ -88,9 +88,6 @@ pub enum List {
     Double(Vec<f64>),
 }
 
-/// How many bytes a value of a list that is no text counts as.
-const EACH: usize = 8;
-
 impl List {
     /// Each value of the list, in order.
     #[must_use]
@@ -103,29 +100,40 @@ impl List {
         }
     }
 
-    /// The first values of the list that take `most` bytes together, each
-    /// whole: a text its bytes and one more, so that empty ones count too,
-    /// and any other value eight.
-    fn cut(self, most: usize) -> Self {
+    /// How many values the list holds.
+    const fn len(&self) -> usize {
+        match self {
+            Self::Text(texts) => texts.len(),
+            Self::Bool(flags) => flags.len(),
+            Self::Int(wholes) => wholes.len(),
+            Self::Double(doubles) => doubles.len(),
+        }
+    }
+
+    /// How many of its first values take `most` bytes together, as
+    /// [`Value::cut`] counts them.
+    fn fitting(&self, most: usize) -> usize {
+        let Self::Text(texts) = self else {
+            return self.len().min(most / 8);
+        };
         let mut room = most;
-        let mut fits = |bytes: usize| {
-            let left = room.checked_sub(bytes);
+        let fits = texts.iter().take_while(|text| {
+            let left = room.checked_sub(text.len().saturating_add(1));
             room = left.unwrap_or_default();
             left.is_some()
-        };
-        match self {
-            Self::Text(texts) => Self::Text(
-                texts
-                    .into_iter()
-                    .take_while(|text| fits(text.len().saturating_add(1)))
-                    .collect(),
-            ),
-            Self::Bool(flags) => Self::Bool(flags.into_iter().take_while(|_| fits(EACH)).collect()),
-            Self::Int(wholes) => Self::Int(wholes.into_iter().take_while(|_| fits(EACH)).collect()),
-            Self::Double(doubles) => {
-                Self::Double(doubles.into_iter().take_while(|_| fits(EACH)).collect())
-            }
+        });
+        fits.count()
+    }
+
+    /// Its first `count` values.
+    fn first(mut self, count: usize) -> Self {
+        match &mut self {
+            Self::Text(texts) => texts.truncate(count),
+            Self::Bool(flags) => flags.truncate(count),
+            Self::Int(wholes) => wholes.truncate(count),
+            Self::Double(doubles) => doubles.truncate(count),
         }
+        self
     }
 }
 
@@ -133,13 +141,13 @@ impl List {
 /// not seen yet.
 impl fmt::Debug for List {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
-        let (kind, held) = match self {
-            Self::Text(texts) => ("Text", texts.len()),
-            Self::Bool(flags) => ("Bool", flags.len()),
-            Self::Int(wholes) => ("Int", wholes.len()),
-            Self::Double(doubles) => ("Double", doubles.len()),
+        let kind = match self {
+            Self::Text(_) => "Text",
+            Self::Bool(_) => "Bool",
+            Self::Int(_) => "Int",
+            Self::Double(_) => "Double",
         };
-        write!(f, "{kind}[{held}]")
+        write!(f, "{kind}[{}]", self.len())
     }
 }
 
@@ -160,15 +168,16 @@ impl Value {
                 lunarlight_json::number(*value).unwrap_or_else(|| unfinite(*value).to_owned())
             }
             Self::List(list) => {
-                let values: Vec<String> = list.values().iter().map(Self::listed).collect();
+                let values: Vec<String> = list.values().iter().map(Self::json).collect();
                 format!("[{}]", values.join(","))
             }
         }
     }
 
-    /// The value as it stands in a JSON array: a text, and the name of a
-    /// double that is no number, quoted.
-    fn listed(&self) -> String {
+    /// The value as JSON writes it: as [`Value::text`] has it, a text, and
+    /// the name of a double that is no number, quoted.
+    #[must_use]
+    pub fn json(&self) -> String {
         match self {
             Self::Text(text) => lunarlight_json::quoted(text),
             Self::Double(value) if !value.is_finite() => lunarlight_json::quoted(unfinite(*value)),
@@ -176,17 +185,44 @@ impl Value {
         }
     }
 
+    /// Whether the value is kept whole where a value is kept to `most`
+    /// bytes, as [`Value::cut`] keeps it.
+    #[must_use]
+    pub fn fits(&self, most: usize) -> bool {
+        match self {
+            Self::Text(text) => text.len() <= most,
+            Self::List(list) => list.fitting(most) == list.len(),
+            _ => true,
+        }
+    }
+
+    /// The value, kept to `most` bytes: a text's first, at a character's
+    /// edge, and the first values of a list that take as many together,
+    /// each whole, a text its bytes and one more, so that empty ones count
+    /// too, and any other value eight. Any other value is as it was.
+    #[must_use]
+    pub fn cut(self, most: usize) -> Self {
+        match self {
+            Self::Text(text) => Self::Text(cut(text, most)),
+            Self::List(list) => {
+                let fitting = list.fitting(most);
+                Self::List(list.first(fitting))
+            }
+            other => other,
+        }
+    }
+
     /// The value as the redactor reads it: a double that is no number of
     /// JSON's as its name, which no rule takes for a credential, and which
     /// goes whole under a credential's key as any value does.
-    fn json(&self) -> Json {
+    fn handed(&self) -> Json {
         match self {
             Self::Text(text) => Json::String(text.clone()),
             Self::Bool(value) => Json::Bool(*value),
             Self::Int(value) => Json::Number(Number::from(*value)),
             Self::Double(value) => Number::from_f64(*value)
                 .map_or_else(|| Json::String(unfinite(*value).to_owned()), Json::Number),
-            Self::List(list) => list.values().iter().map(Self::json).collect(),
+            Self::List(list) => list.values().iter().map(Self::handed).collect(),
         }
     }
 }
@@ -225,6 +261,18 @@ impl From<bool> for Value {
 impl From<i64> for Value {
     fn from(value: i64) -> Self {
         Self::Int(value)
+    }
+}
+
+impl From<i32> for Value {
+    fn from(value: i32) -> Self {
+        Self::Int(i64::from(value))
+    }
+}
+
+impl From<u32> for Value {
+    fn from(value: u32) -> Self {
+        Self::Int(i64::from(value))
     }
 }
 
@@ -313,7 +361,7 @@ impl Attribute {
         most: usize,
     ) -> Self {
         let (key, value) = (key.into(), value.into());
-        let given = value.json();
+        let given = value.handed();
         let mut held = Json::Object(Map::from_iter([(key.clone(), given.clone())]));
         // A value of one member is far less than the most a redactor reads;
         // one it could not read whole would be its marker alone, which is
@@ -330,12 +378,10 @@ impl Attribute {
                     .map_or_else(|| left.to_string(), str::to_owned),
             )
         };
-        let value = match value {
-            Value::Text(text) => Value::Text(cut(text, most)),
-            Value::List(list) => Value::List(list.cut(most)),
-            other => other,
-        };
-        Self { key, value }
+        Self {
+            key,
+            value: value.cut(most),
+        }
     }
 
     /// Its key.

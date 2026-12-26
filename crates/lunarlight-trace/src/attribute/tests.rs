@@ -200,3 +200,38 @@ fn a_list_is_text_as_a_json_array_and_shows_its_kind_and_its_length() {
     .collect();
     assert_eq!(shown, ["Text[1]", "Bool[2]", "Int[0]", "Double[1]"]);
 }
+
+#[test]
+fn a_value_says_whether_it_is_kept_whole_and_is_cut_alike() {
+    let texts = || Value::from(vec!["a".to_owned(), "b".to_owned()]);
+    for (value, whole) in [
+        (Value::from("aé"), 3),
+        (texts(), 4),
+        (Value::from(vec![1_i64, 2]), 16),
+    ] {
+        assert!(value.fits(whole), "{value:?}");
+        assert!(!value.fits(whole.saturating_sub(1)), "{value:?}");
+        assert_eq!(value.clone().cut(whole), value);
+    }
+    assert_eq!(Value::from("aé").cut(2), Value::from("a"));
+    assert_eq!(texts().cut(3), Value::from(vec!["a".to_owned()]));
+    for value in [Value::from(7_i64), Value::from(true), Value::from(0.5)] {
+        assert!(value.fits(0), "{value:?}");
+        assert_eq!(value.clone().cut(0), value);
+    }
+}
+
+#[test]
+fn a_value_is_written_as_json_with_its_text_quoted() {
+    assert_eq!(Value::from("a\"b\n").json(), r#""a\"b\n""#);
+    assert_eq!(Value::from(f64::NAN).json(), r#""NaN""#);
+    assert_eq!(Value::from(2.0).json(), "2");
+    assert_eq!(Value::from(true).json(), "true");
+    assert_eq!(Value::from(vec!["a".to_owned()]).json(), r#"["a"]"#);
+}
+
+#[test]
+fn a_whole_number_of_32_bits_or_fewer_is_held_as_it_is() {
+    assert_eq!(Value::from(-7_i32), Value::Int(-7));
+    assert_eq!(Value::from(u32::MAX), Value::Int(4_294_967_295));
+}
