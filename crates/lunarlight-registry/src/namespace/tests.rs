@@ -51,6 +51,7 @@ fn an_npm_scope_lists_its_organization_s_scoped_packages_with_its_token() {
     let packages = found.clone().found().unwrap();
     assert_eq!(packages.etag(), Some("\"f\""));
     assert_eq!(packages.last_modified(), None);
+    assert_eq!((packages.counted(), packages.whole()), (None, true));
     assert_eq!(names(found), plain(&["@acme/a", "@ACME/b"]));
     let mut unscoped = api.namespace("@acme").unwrap().unscoped();
     unscoped.start();
@@ -373,6 +374,42 @@ fn a_mirror_s_repositories_are_asked_for_by_the_number_of_their_page() {
     let found = done(flow.answer(response(200, &[], last)).unwrap()).unwrap();
     assert!(found.clone().found().unwrap().whole());
     assert_eq!(names(found).len(), 2);
+}
+
+#[test]
+fn the_first_page_alone_says_how_many_the_namespace_holds() {
+    let api = Api::public(Registry::DockerHub).limits(Limits::new().page(1));
+    let mut flow = api.namespace("acme").unwrap().first_page();
+    let page = |count: u64, next: Option<&str>| {
+        json!({
+            "count": count,
+            "results": [{"name": "a", "namespace": "acme", "is_private": false}],
+            "next": next,
+        })
+        .to_string()
+    };
+    let second = "https://hub.docker.com/v2/namespaces/acme/repositories?page=2&page_size=1";
+    flow.start();
+    let answer = response(200, &[], page(181, Some(second)));
+    let found = done(flow.answer(answer).unwrap()).unwrap();
+    let packages = found.clone().found().unwrap();
+    assert_eq!(packages.counted(), Some(181));
+    assert!(!packages.whole());
+    assert_eq!(packages.elsewhere(), None);
+    assert_eq!(names(found), [("acme/a".to_owned(), Some(false))]);
+    // A namespace of one page is whole on it, and is counted again.
+    flow.start();
+    let answer = response(200, &[], page(1, None));
+    let packages = done(flow.answer(answer).unwrap()).unwrap().found().unwrap();
+    assert_eq!((packages.counted(), packages.whole()), (Some(1), true));
+    // Read on, it keeps what its first page counted.
+    let mut on = api.namespace("acme").unwrap();
+    on.start();
+    let answer = response(200, &[], page(2, Some(second)));
+    assert!(sent(on.answer(answer).unwrap()).is_some());
+    let answer = response(200, &[], page(3, None));
+    let packages = done(on.answer(answer).unwrap()).unwrap().found().unwrap();
+    assert_eq!((packages.counted(), packages.whole()), (Some(2), true));
 }
 
 #[test]

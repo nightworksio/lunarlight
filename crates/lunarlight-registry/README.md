@@ -40,7 +40,8 @@ What is here:
   registry has no such package, as `Answered` says.
 - `Namespace`, the flow that lists the packages of an npm scope, a
   Packagist vendor, a crates.io owner or a Docker Hub namespace into
-  `Packages`.
+  `Packages`, or its first page alone, which on Docker Hub says how
+  many the namespace holds.
 
 Each registry is asked as it documents:
 

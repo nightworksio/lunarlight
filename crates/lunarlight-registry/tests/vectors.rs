@@ -38,11 +38,12 @@
 //!   "pre_release" }` in the order read, the newest, highest and highest
 //!   stable by their version or `null`, and `null` otherwise; and the URL
 //!   of every request asked for.
-//! - `namespace/…`: `input` adds `namespace`, and may have `unscoped` and
+//! - `namespace/…`: `input` adds `namespace`, and may have `unscoped`,
+//!   `first_page`, `true` where the first page alone is read, and
 //!   `conditional`, and `answers` as in `versions/…`. `expect` is `{ "ok": {
-//!   "answered", "found", "asked" } }`, `found` `{ "packages", "etag",
-//!   "last_modified", "whole" }` with each package `{ "name", "private" }`,
-//!   or `null`.
+//!   "answered", "found", "asked" } }`, `found` `{ "packages", "counted",
+//!   "etag", "last_modified", "whole" }` with each package `{ "name",
+//!   "private" }`, or `null`.
 //!
 //! What a flow found also has `elsewhere`, where a next page outside the API
 //! ended it: the origin of that page, or `null` where it has none.
@@ -139,6 +140,7 @@ mod runner {
         conditional: Option<Validators>,
         #[serde(default)]
         unscoped: bool,
+        first_page: Option<bool>,
         #[serde(default)]
         answers: Vec<Answer>,
     }
@@ -287,6 +289,7 @@ mod runner {
             .collect();
         let found = json!({
             "packages": listed,
+            "counted": read.counted(),
             "etag": read.etag(),
             "last_modified": read.last_modified(),
             "whole": read.whole(),
@@ -332,7 +335,10 @@ mod runner {
     fn namespace_flow(input: &Input) -> Result<lunarlight_registry::Namespace, Error> {
         let namespace = api(input)?.namespace(input.namespace.as_deref().unwrap_or_default())?;
         let (etag, last_modified) = validated(input);
-        let flow = namespace.conditional(etag, last_modified);
+        let mut flow = namespace.conditional(etag, last_modified);
+        if input.first_page == Some(true) {
+            flow = flow.first_page();
+        }
         Ok(if input.unscoped {
             flow.unscoped()
         } else {
