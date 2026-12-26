@@ -1008,6 +1008,7 @@ name = "lunarlight-store-fastly-kv"
 version = "0.0.0"
 dependencies = [
  "fastly",
+ "lunarlight-encoding",
  "lunarlight-rand",
  "lunarlight-store",
 ]
