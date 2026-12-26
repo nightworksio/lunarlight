@@ -181,6 +181,9 @@ const made = await repository.openIssue(new NewIssue('It broke').body('Here is h
   `Package`s, GitHub's one type at a time with each package's versions
   apart; and its `Activity`, as each forge lists them; what a forge lists
   not of an owner is refused as `unsupported`.
+- An answer that is not the JSON it should be is refused with the member that
+  did not read, `ForgeError.detail`, by the name this package reads it by and
+  never with what the answer holds, which may be a secret.
 - `Api.asking` makes the request of an endpoint no flow here is for, with the
   forge's headers and the token, at a path held below the API, so that no path
   a caller is handed leads the token elsewhere.

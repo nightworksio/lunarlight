@@ -152,23 +152,24 @@ const BUDGETS: Readonly<Record<string, number>> = {
     // path, and for a change committed from the head a caller names. Raised for the host of the
     // container registry beside an API. Raised for an enterprise an app is installed on, and
     // for the repository a package is linked to as the forge describes it. Raised for packages said
-    // to be the newest first,
-    // and for a request of a path held below the API.
-    forge: 33_550,
+    // to be the newest first, for a request of a path held below the API, and for the member an
+    // answer did not read for.
+    forge: 33_800,
     // The building blocks of the families' packages, each an entry a family imports alone for what
     // it needs. Built alone, each holds what it re-exports of the core, which the families share
     // with `forge` in a bundle, and the error the core refuses with, near 2,100 of it, is in each.
+    // Raised, with each family's, for the member an answer did not read for.
     // The security alerts below any URL of GitHub's or any group of GitLab's: how GitHub lists them
     // and what GitLab's GraphQL API is asked of a group, with the readers of an alert and of a page
     // of a GraphQL connection.
-    'forge/family/alerts': 6_900,
+    'forge/family/alerts': 7_050,
     // What an answer is held to, and what a refusal keeps of what the forge said.
-    'forge/family/answer': 3_700,
+    'forge/family/answer': 3_800,
     // The requests below a repository or an owner, a body written as the Rust crate writes it, and
     // a number or a name put into a path or a query, with where the CI variables are, which brings
     // the reader of a variable. Raised near 10 for the Base64 a file's content is read by, which
     // is `encoding`'s, and for a kept item's marker.
-    'forge/family/ask': 4_300,
+    'forge/family/ask': 4_450,
     // A file's path taken as the core takes it, what asks for a file's bytes alone, and a commit of
     // files written as the core writes one: a change checked, its one request where a forge takes
     // it whole, a blob made, and what a forge answers it made, and a branch to be made held to the
@@ -177,50 +178,50 @@ const BUDGETS: Readonly<Record<string, number>> = {
     // from each answer, and the refusal a branch that moved on is told by, which a branch with no
     // history climbs from nothing. Raised for the move of a branch from one commit alone, with the
     // GraphQL request and the readers of its answer, near 1,900 of it, which `forge` holds too.
-    'forge/family/files': 7_350,
+    'forge/family/files': 7_500,
     // A GraphQL request and its readers, a connection's pages, a node written as its JSON and a
     // tag's message. Raised for a mutation's request of what a file holds, its body sealed.
-    'forge/family/graphql': 4_900,
+    'forge/family/graphql': 5_050,
     // How a listing asks for a page, and an item weighed as a poll weighs it.
-    'forge/family/listing': 2_800,
+    'forge/family/listing': 2_900,
     // The readers of an answer's JSON, an app's permissions, a day, who may see a repository, and
     // each member of a pull request as GitHub and Forgejo write one, read with its accounts. Raised
     // for a repository described beside a delivery or a package.
-    'forge/family/read': 4_500,
+    'forge/family/read': 4_650,
     // Each family of the forge's calls, a package of its own: its calls, each a free function of the
     // core's repository, owner or API, and what each finds; the flows, the readers and the core's
     // items are `forge`'s.
     // Raised for whose account a token is: the account read as each forge writes it, the list of
     // its addresses, and the caps a login, a name and an address taken are held to. Raised for
     // whose a GitLab token is, whether it is active and its granular scopes.
-    'forge-admin': 6_850,
+    'forge-admin': 6_950,
     // Raised for a commit's checks asked again by the validators of each page of their listings,
     // and for a run, its failed jobs or one job started again. Raised for what a check came to
     // written on a commit: a status as each forge names its state, GitHub's check run made and
     // changed, each text held to what GitHub documents, and its annotations sent fifty to a
     // request with those sent counted where one is refused.
-    'forge-ci': 6_400,
+    'forge-ci': 6_500,
     // Raised for a branch made with no history, its first commit through GitHub's Git data API or
     // in an empty repository through GitLab's and Forgejo's, and one ensured, made only where a
     // read finds none; and for a set of files written, each read and asked of, and those that
     // change committed a hundred a commit, with its error of the commits made before a refusal.
     // Raised for a tree whose absence is confirmed by the directories above it.
-    'forge-contents': 6_700,
+    'forge-contents': 6_800,
     // A webhook delivery named by its headers and its push, release, pull request, run or issue read
     // from its body; the items it holds and their readers are `forge`'s. Raised for the repository
     // each names as the delivery describes it, and for a reference made, a package published, a
     // repository changed and an installation's repositories.
-    'forge-events': 4_900,
+    'forge-events': 5_050,
     // A caller's own GraphQL queries, mutations and connections, and the batch of several
     // repositories' releases and tags in one query; the GraphQL request and its readers are
     // `forge`'s. Raised for many files read in one query, each blob's size read as Rust's `u64`
     // reads one, and for a change written on a GitHub branch in one query and one mutation.
     // Raised for a batch's member that GitHub refuses alone, and for files and a whole tree
     // written from a head the caller knows.
-    'forge-graphql': 6_900,
+    'forge-graphql': 7_050,
     // Raised for the pull requests from one head, each read in detail to pass over a fork's, and
     // the pull request of a branch kept up to date.
-    'forge-pulls': 7_900,
+    'forge-pulls': 8_000,
     // Discord's and Slack's sessions, the WebSocket addresses and Retry-After.
     gateway: 7_200,
     // The reader of a glob into its steps, the matcher that walks a path once, the sweep that

@@ -4,7 +4,7 @@
 import { byBytes } from '@nightworksio/lunarlight-bytes';
 import type { Node } from '@nightworksio/lunarlight-json';
 
-import { type Members, malformed, textIn } from './read.ts';
+import { type Members, malformed, textIn, within } from './read.ts';
 
 /**
  * Each permission the member `permissions` of `found` names, by name, each level a text; none where
@@ -27,7 +27,7 @@ export function permissions(found: Members): (readonly [string, string])[] {
 export function permissionsIn(found: Members): Node | undefined {
     const node = found.get('permissions');
     if (node !== undefined && node.kind !== 'object') {
-        throw malformed();
+        throw malformed(node);
     }
     return node;
 }
@@ -40,7 +40,7 @@ export function permissionsIn(found: Members): Node | undefined {
 export function permissionsOf(node: Node): (readonly [string, string])[] {
     // A name written twice holds its later level, as serde_json's map keeps it.
     const read = new Map<string, string>();
-    for (const member of node.children) {
+    for (const member of within(node)) {
         read.set(member.name(), textIn(member));
     }
     // By their UTF-8, as a Rust map orders its keys.

@@ -14,6 +14,14 @@ import { Moment } from './moment.ts';
 const DEPTH = 127;
 
 /**
+ * The name each node read was asked for by, which a refusal says it is of: a member's own, and that
+ * of the member that holds it for an item of a list or a value of a map, whose own name is part of
+ * the answer. A name is kept only where this package asked for it, so none is ever what an answer
+ * holds, which may be a secret.
+ */
+const NAMED = new WeakMap<Node, string>();
+
+/**
  * The members of an object, by their keys, each of them refused as it is read where it is written
  * twice: the Rust crate refuses a member its type names written twice, and passes over twice any
  * other.
@@ -37,15 +45,38 @@ export class Members {
     /** The member `name`, where it is written, and refused where it is written twice. */
     get(name: string): Node | undefined {
         if (this.#twice.has(name)) {
-            throw malformed();
+            throw malformed(name);
         }
-        return this.#once.get(name);
+        const member = this.#once.get(name);
+        if (member !== undefined) {
+            NAMED.set(member, name);
+        }
+        return member;
     }
 }
 
-/** That the answer is not the JSON it should be. */
-export function malformed(): ForgeError {
-    return new ForgeError('malformed');
+/**
+ * That the answer is not the JSON it should be, at `at` where one part of it is at fault: the name
+ * of the member asked for, or the node that is not what it is read as, which is told by the name it
+ * was asked for by.
+ */
+export function malformed(at?: Node | string): ForgeError {
+    const detail = typeof at === 'object' ? NAMED.get(at) : at;
+    return new ForgeError('malformed', { detail });
+}
+
+/**
+ * What the list or the map `node` is holds, each told by the name `node` was asked for by, where one
+ * of them is not what it is read as.
+ */
+export function within(node: Node): readonly Node[] {
+    const name = NAMED.get(node);
+    if (name !== undefined) {
+        for (const held of node.children) {
+            NAMED.set(held, name);
+        }
+    }
+    return node.children;
 }
 
 /** The text `body` is, where it is UTF-8. */
@@ -69,7 +100,7 @@ export function root(body: string): Node {
 /** The members of the object `node` is, by their keys. */
 export function members(node: Node): Members {
     if (node.kind !== 'object') {
-        throw malformed();
+        throw malformed(node);
     }
     return new Members(node.children);
 }
@@ -86,9 +117,9 @@ export function lastIn(node: Node, name: string): Node | undefined {
 /** The items of the list `node` is. */
 export function items(node: Node): readonly Node[] {
     if (node.kind !== 'array') {
-        throw malformed();
+        throw malformed(node);
     }
-    return node.children;
+    return within(node);
 }
 
 /** The member `name`, where it is written and is not `null`. */
@@ -101,7 +132,7 @@ export function maybe(found: Members, name: string): Node | undefined {
 export function needed(found: Members, name: string): Node {
     const member = maybe(found, name);
     if (member === undefined) {
-        throw malformed();
+        throw malformed(name);
     }
     return member;
 }
@@ -109,7 +140,7 @@ export function needed(found: Members, name: string): Node {
 /** What the string `node` is says. */
 export function textIn(node: Node): string {
     if (node.kind !== 'string' || typeof node.said !== 'string') {
-        throw malformed();
+        throw malformed(node);
     }
     return node.said;
 }
@@ -141,7 +172,7 @@ export function wholeIn(node: Node): number {
         !/^(?:0|[1-9]\d*)$/.test(written) ||
         Number(written) > Number.MAX_SAFE_INTEGER
     ) {
-        throw malformed();
+        throw malformed(node);
     }
     return Number(written);
 }
@@ -183,7 +214,7 @@ export function given(written: string | undefined): string | undefined {
 function flagIn(node: Node): boolean {
     // A bool alone says a boolean.
     if (typeof node.said !== 'boolean') {
-        throw malformed();
+        throw malformed(node);
     }
     return node.said;
 }

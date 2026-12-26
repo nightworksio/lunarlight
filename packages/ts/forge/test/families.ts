@@ -79,9 +79,21 @@ function headed(vector: Vector): Vector {
     return { ...vector, input: { ...vector.input, headed: places } };
 }
 
+/**
+ * `vector`, and where it names the member an answer did not read for, that it does, as `detailed`: a
+ * refusal is held to it there alone, as every language tells it of no other case.
+ */
+function detailed(vector: Vector): Vector {
+    return 'detail' in ((vector.expect ?? {}) as Fields)
+        ? { ...vector, input: { ...vector.input, detailed: true } }
+        : vector;
+}
+
 /** Every vector, its input holding what it does: a GitHub App's, below `app/`, by its first two. */
 export function allCases(): Vector[] {
-    return kinded(vectorsOf('forge'), (path) => (path.startsWith('app/') ? 2 : 1)).map(headed);
+    return kinded(vectorsOf('forge'), (path) => (path.startsWith('app/') ? 2 : 1))
+        .map(headed)
+        .map(detailed);
 }
 
 /** The vectors the core answers. */

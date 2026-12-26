@@ -33,6 +33,7 @@ import {
     Entry,
     File,
     type Flow,
+    ForgeError,
     type HttpResponse,
     Installation,
     InstallationToken,
@@ -71,6 +72,9 @@ import { REST_CALLS, restFlow, restWritten } from './rest.ts';
  * said, where it said why.
  */
 export const places: Places = (error) => {
+    if (error instanceof Detailed) {
+        return { ...places(error.refused), detail: error.refused.detail ?? NO_MEMBER };
+    }
     const { path, said } = error as { readonly path?: string; readonly said?: string };
     return {
         ...headerPlaces(error),
@@ -79,6 +83,21 @@ export const places: Places = (error) => {
         ...(said === undefined ? {} : { said }),
     };
 };
+
+/** What a case writes where no one member of an answer is what did not read. */
+const NO_MEMBER = 'none';
+
+/** A refusal of a case that names the member an answer did not read for, which it is held to. */
+class Detailed extends Error {
+    readonly kind: string;
+    readonly refused: ForgeError;
+
+    constructor(refused: ForgeError) {
+        super(refused.message);
+        this.kind = refused.kind;
+        this.refused = refused;
+    }
+}
 
 /** What this package answers for `input`, by what it does. */
 export const answer: Answer = answerWith();
@@ -89,7 +108,13 @@ export const answer: Answer = answerWith();
  */
 export function answerWith(...families: readonly Calls[]): Answer {
     const known: Known = [...families, core];
-    return (input) => answerOf(input, known);
+    return ({ detailed, ...input }) => {
+        try {
+            return answerOf(input, known);
+        } catch (error) {
+            throw detailed === true && error instanceof ForgeError ? new Detailed(error) : error;
+        }
+    };
 }
 
 /** What is answered for `input`, by what it does, with the calls `known` beside this file's. */
