@@ -1,13 +1,15 @@
 # The parts a token is written in, for the token target:
 # cargo +nightly fuzz run --fuzz-dir fuzz token_read -- -dict=fuzz/token.dict
-"llt1."
-"llt2."
-"k1."
-"e1."
-"invite."
-"1800000000."
-"1800086400."
-"AAECAwQFBgcICQoLDA0ODw."
-"cHJvamVjdC03."
-".."
-"lunarlight-token\x0a"
+# A header of each algorithm a key has and one of none, and the claims of an
+# invite, in base64url; then the names and the values they are made of.
+"eyJhbGciOiJIUzI1NiIsInR5cCI6Imludml0ZStqd3QiLCJraWQiOiJrMSJ9"
+"eyJhbGciOiJFZERTQSIsInR5cCI6Imludml0ZStqd3QiLCJraWQiOiJlMSJ9"
+"eyJhbGciOiJub25lIiwidHlwIjoiaW52aXRlK2p3dCIsImtpZCI6ImsxIn0"
+"eyJleHAiOjE4MDAwODY0MDAsImlhdCI6MTgwMDAwMDAwMCwianRpIjoiQUFFQ0F3UUZCZ2NJQ1FvTERBME9EdyJ9"
+"."
+"invite"
+"invite+jwt"
+"e30"
+"eyJ"
+"AAECAwQFBgcICQoLDA0ODw"
+"project-7"
