@@ -38,6 +38,7 @@ export {
 export { isList, JSON_DEPTH, jsonMembers, jsonObject, jsonTree } from './json.ts';
 export { Limits } from './limits.ts';
 export {
+    byteRanges,
     bytesBefore,
     columnOf,
     indentAt,

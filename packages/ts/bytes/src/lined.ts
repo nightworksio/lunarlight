@@ -3,7 +3,7 @@
 // out.
 
 import { firstLineEnd } from './refused.ts';
-import { utf8 } from './text.ts';
+import { byteLength, utf8 } from './text.ts';
 
 /** Where in a file a fault is: its byte of UTF-8, its line and its column, and the bound passed. */
 export interface Placed {
@@ -54,6 +54,27 @@ export function columnOf(text: Uint8Array, at: number, everyCr: boolean): number
 /** How many bytes of UTF-8 the first `at` UTF-16 units of `text` are. */
 export function bytesBefore(text: string, at: number): number {
     return utf8(text.slice(0, at)).length;
+}
+
+/**
+ * Where `ranges` of `text`'s UTF-16 units, in the order they start, are in its UTF-8: what an editor
+ * that finds its places in a string hands to one that takes bytes. One range may overlap another.
+ * What is before a range is counted on from the start of the one before it, so many ranges cost no
+ * more than a pass or two over the text.
+ */
+export function byteRanges(
+    text: string,
+    ranges: readonly (readonly [number, number])[],
+): [number, number][] {
+    const found: [number, number][] = [];
+    let from = 0;
+    let before = 0;
+    for (const [start, end] of ranges) {
+        before += byteLength(text.slice(from, start));
+        found.push([before, before + byteLength(text.slice(start, end))]);
+        from = start;
+    }
+    return found;
 }
 
 /** The line end of the text's first line, `\r\n` or `\n`, or `\n` for a text of one line. */

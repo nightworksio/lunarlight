@@ -3,6 +3,7 @@
 import { expect, test } from 'vitest';
 
 import {
+    byteRanges,
     bytesBefore,
     columnOf,
     indentAt,
@@ -61,6 +62,34 @@ test('the bytes before a place in a string are those of its UTF-8', () => {
     expect([bytesBefore('aé€b', 3), bytesBefore('aé€b', 4), bytesBefore('aé€b', 9)]).toEqual([
         6, 7, 7,
     ]);
+});
+
+test('ranges of a string are the ranges of its UTF-8', () => {
+    // `é` is two bytes, `€` three and `😀` four, which is two units.
+    expect(
+        byteRanges('aé€b😀c', [
+            [0, 2],
+            [2, 3],
+            [4, 7],
+        ]),
+    ).toEqual([
+        [0, 3],
+        [3, 6],
+        [7, 12],
+    ]);
+    // One may start where another does, overlap it or hold nothing.
+    expect(
+        byteRanges('é€éé', [
+            [1, 4],
+            [1, 2],
+            [3, 3],
+        ]),
+    ).toEqual([
+        [2, 9],
+        [2, 5],
+        [7, 7],
+    ]);
+    expect(byteRanges('é', [])).toEqual([]);
 });
 
 test('the first line end is the one a text keeps', () => {
