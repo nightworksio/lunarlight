@@ -46,6 +46,9 @@ standard error, which Spin keeps in its log; each line passes through
 the application's redactor first, or one of the rules that ship where
 there is no application.
 
+Its lines, and the application's through `Host::log`, are JSON lines, an
+object each, for whatever gathers Spin's log to read their fields.
+
 A request's body is read as `lunarlight_moth::App::taken` reads one:
 no further than one byte past the application's body limit, and not at
 all where its `Content-Length` announces more, so that the application

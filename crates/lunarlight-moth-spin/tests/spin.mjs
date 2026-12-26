@@ -15,7 +15,7 @@
 // `sqlite:default`, which both instances open in the one directory.
 import { execFileSync, spawn } from "node:child_process";
 import { createHmac, randomBytes } from "node:crypto";
-import { copyFileSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
+import { copyFileSync, mkdtempSync, readdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 
 import { started } from "../../lunarlight-moth/tests/hosts.mjs";
@@ -138,6 +138,15 @@ try {
   const over = await ask("/echo", { method: "POST", body: "x".repeat(2048) });
   checkEqual("the status of a body past the limit", over.status, 413);
   checkEqual("the status of a path of no route", (await ask("/nowhere")).status, 404);
+
+  // Each line of the application's is an object of JSON on a line of its own of
+  // what Spin keeps of the component's standard error, timed by the host.
+  const logs = join(home, ".spin", "logs");
+  const errors = readdirSync(logs).filter((name) => name.includes("stderr"));
+  const logged = errors.flatMap((name) => readFileSync(join(logs, name), "utf8").split("\n"));
+  const greeted = logged.find((line) => line.includes("GET /hello answered 200")) ?? "{}";
+  checkEqual("the level of a line of the log", JSON.parse(greeted).level, "INFO");
+  checkEqual("whether a line of the log is timed", typeof JSON.parse(greeted).timestamp, "string");
 
   // How the host shows itself: its configuration, and nothing of the
   // database's address.

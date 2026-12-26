@@ -13,7 +13,7 @@ use lunarlight_egress_spin::SpinHttp;
 use lunarlight_files::ObjectsError;
 use lunarlight_files_s3::{Bucket, Credentials, S3Files, S3Objects};
 use lunarlight_http::Http;
-use lunarlight_moth::{App, Line, Log};
+use lunarlight_moth::{App, Log, LogForm, LogLines};
 use lunarlight_queue::{NoVisibility, SqlQueue};
 use lunarlight_rand::SystemRandom;
 use lunarlight_store::{DynSql, StoreError};
@@ -159,19 +159,25 @@ impl Host {
     }
 
     /// A sink for the application's lines that writes each to the
-    /// component's standard error, which Spin keeps in its log. Each has
-    /// passed through the application's redactor by then.
+    /// component's standard error, which Spin keeps in its log, as an object
+    /// of JSON on a line of its own, for whatever gathers that log to read
+    /// its fields. Each has passed through the application's redactor by
+    /// then.
+    ///
+    /// An application read by a person takes
+    /// `LogLines::stderr(LogForm::Text)` in its place.
     #[must_use]
     pub fn log(&self) -> impl Log + 'static {
-        |line: &Line| crate::notes::write(std::io::stderr(), std::slice::from_ref(line))
+        LogLines::stderr(LogForm::Json)
     }
 
     /// `app`, with what the host adds before it starts: its randomness for
-    /// request ids, and the making of the queues' table where it consumes
-    /// a queue or was handed one to send to.
+    /// request ids, its clock for the log, and the making of the queues'
+    /// table where it consumes a queue or was handed one to send to.
     pub(crate) fn readied<C: Send + Sync + 'static>(&self, app: App<C>) -> App<C> {
         let queued = self.queued.load(Ordering::Relaxed);
         let visibility = self.config.polling.visibility;
-        laid_out(app.random(SystemRandom), queued, self.sql(), visibility)
+        let app = app.random(SystemRandom).clock(SystemClock);
+        laid_out(app, queued, self.sql(), visibility)
     }
 }

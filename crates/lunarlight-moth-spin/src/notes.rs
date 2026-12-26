@@ -7,7 +7,7 @@
 
 use std::io::Write;
 
-use lunarlight_moth::{Level, Line, host_line};
+use lunarlight_moth::{Level, Line, Log, LogForm, LogLines, host_line};
 use lunarlight_redact::Redactor;
 
 /// The host's line of `text` at `level`, through a redactor of the rules
@@ -18,12 +18,13 @@ pub(crate) fn shipped(level: Level, text: &str) -> Line {
     host_line(Redactor::builder().build().ok().as_ref(), level, text)
 }
 
-/// Writes each of `lines` as a line of `out`: the component's standard
-/// error, which Spin keeps in its log. A line that cannot be written is
-/// lost, as there is nowhere else to say so.
-pub(crate) fn write(mut out: impl Write, lines: &[Line]) {
+/// Writes each of `lines` to `out`, the component's standard error, which
+/// Spin keeps in its log, in the form `Host::log` writes the application's
+/// in.
+pub(crate) fn write(out: impl Write + Send, lines: &[Line]) {
+    let log = LogLines::new(LogForm::Json, out);
     for line in lines {
-        line.write_to(&mut out);
+        log.write(line);
     }
 }
 
@@ -71,7 +72,12 @@ mod tests {
         );
         assert_eq!(
             String::from_utf8(written).unwrap(),
-            "info the job sync ran\nerror the job mail failed\n"
+            concat!(
+                r#"{"level":"INFO","message":"the job sync ran","attributes":{}}"#,
+                "\n",
+                r#"{"level":"ERROR","message":"the job mail failed","attributes":{}}"#,
+                "\n",
+            )
         );
     }
 }
