@@ -197,7 +197,8 @@ What is here:
   `Signer`, RS256 and back-dated
   `APP_JWT_BACKDATED` for clocks that drift, lasting at most
   `MOST_APP_JWT`; with it as the API's token, `Finding` looks the
-  app's `Installation` up where it is `Installed`, and
+  app's `Installation` up where it is `Installed`, on an account or
+  an `Enterprise`, and
   `Api::installation_token` asks for an `InstallationToken`,
   `Narrowing` it to some repositories and permissions, which
   `InstallationToken::within` holds GitHub's answer to; and

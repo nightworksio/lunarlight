@@ -247,6 +247,7 @@ fn an_installation_is_read_as_github_writes_it() {
     .unwrap()
     .unwrap();
     assert_eq!(found.account().map(Account::login), Some("octocat"));
+    assert_eq!(found.enterprise(), None);
     assert_eq!(
         (found.target(), found.selection()),
         (Some("Organization"), Some("selected"))
@@ -271,6 +272,7 @@ fn an_installation_is_read_as_github_writes_it() {
         (bare.app(), bare.account(), bare.target(), bare.selection()),
         (None, None, None, None)
     );
+    assert_eq!(bare.enterprise(), None);
     assert_eq!(bare.permissions(), []);
     assert_eq!(bare.suspended(), Some(at("2026-01-02T03:04:05Z")));
     let named = r#"{"id":1,"permissions":{"é":"read","z":"write","a":"read","a":"write"}}"#;
@@ -289,6 +291,7 @@ fn an_installation_is_read_as_github_writes_it() {
     assert_eq!(levels, [("a", "write"), ("z", "write"), ("é", "read")]);
     for (status, body, kind) in [
         (200, r#"{"id":"x"}"#, Kind::Malformed),
+        (200, r#"{"id":1,"account":{"id":42}}"#, Kind::Malformed),
         (
             200,
             r#"{"id":1,"permissions":{"contents":1}}"#,
@@ -317,6 +320,23 @@ fn an_installation_is_read_as_github_writes_it() {
             "{status} {body}"
         );
     }
+}
+
+#[test]
+fn an_installation_on_an_enterprise_names_it_and_no_account() {
+    let enterprise = answered(
+        asserted().installation(Installed::Id(1)).unwrap(),
+        200,
+        r#"{"id":4,"app_id":2,"target_type":"Enterprise","account":{"id":42,"slug":"octo-business"}}"#,
+    )
+    .unwrap()
+    .unwrap();
+    assert_eq!((enterprise.id(), enterprise.app()), (4, Some(2)));
+    assert_eq!(enterprise.account(), None);
+    assert_eq!(
+        enterprise.enterprise().map(Enterprise::slug),
+        Some("octo-business")
+    );
 }
 
 #[test]

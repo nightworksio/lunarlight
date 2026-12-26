@@ -196,7 +196,8 @@
 //!   [`Signer`](lunarlight_crypto::Signer), RS256 and back-dated
 //!   [`APP_JWT_BACKDATED`] for clocks that drift, lasting at most
 //!   [`MOST_APP_JWT`]; with it as the API's token, [`Finding`] looks the
-//!   app's [`Installation`] up where it is [`Installed`], and
+//!   app's [`Installation`] up where it is [`Installed`], on an account or
+//!   an [`Enterprise`], and
 //!   [`Api::installation_token`] asks for an [`InstallationToken`],
 //!   [`Narrowing`] it to some repositories and permissions, which
 //!   [`InstallationToken::within`] holds GitHub's answer to; and
@@ -332,7 +333,7 @@ mod testing;
 mod tree;
 mod variable;
 
-pub use account::Account;
+pub use account::{Account, Enterprise};
 pub use actions_secret::{ActionsSecret, Putting, SecretKey};
 pub use activity::Activity;
 pub use admin::{ActionsPermissions, AllowedActions, SelectedActions, WorkflowPermissions};
