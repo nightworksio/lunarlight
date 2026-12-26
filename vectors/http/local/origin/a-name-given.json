@@ -1,0 +1,23 @@
+{
+  "component": "http",
+  "case": "local/origin/a-name-given",
+  "input": {
+    "listening": {
+      "port": 443,
+      "encrypted": false,
+      "beyond": false,
+      "names": [
+        "box.home.example"
+      ]
+    },
+    "headers": [
+      [
+        "Origin",
+        "https://box.home.example"
+      ]
+    ]
+  },
+  "expect": {
+    "ok": true
+  }
+}

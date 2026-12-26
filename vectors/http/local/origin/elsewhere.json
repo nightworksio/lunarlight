@@ -1,0 +1,25 @@
+{
+  "component": "http",
+  "case": "local/origin/elsewhere",
+  "input": {
+    "listening": {
+      "port": 8080,
+      "encrypted": false,
+      "beyond": false,
+      "names": []
+    },
+    "headers": [
+      [
+        "Host",
+        "localhost:8080"
+      ],
+      [
+        "Origin",
+        "https://app.example"
+      ]
+    ]
+  },
+  "expect": {
+    "error": "origin"
+  }
+}

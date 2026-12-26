@@ -1,0 +1,16 @@
+{
+  "component": "http",
+  "case": "local/origin/no-headers",
+  "input": {
+    "listening": {
+      "port": 8080,
+      "encrypted": false,
+      "beyond": false,
+      "names": []
+    },
+    "headers": []
+  },
+  "expect": {
+    "ok": true
+  }
+}
