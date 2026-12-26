@@ -2423,8 +2423,11 @@ dependencies = [
 name = "lunarlight-files"
 version = "0.0.0"
 dependencies = [
+ "lunarlight-clock",
+ "lunarlight-crypto",
  "lunarlight-encoding",
  "lunarlight-glob",
+ "lunarlight-http",
  "lunarlight-port",
  "lunarlight-problem",
  "lunarlight-secret",
