@@ -2973,6 +2973,7 @@ name = "lunarlight-moth-contract"
 version = "0.0.0"
 dependencies = [
  "http",
+ "lunarlight-client",
  "lunarlight-codegen",
  "lunarlight-http",
  "lunarlight-json",
@@ -2981,6 +2982,7 @@ dependencies = [
  "lunarlight-port",
  "lunarlight-problem",
  "lunarlight-schema",
+ "lunarlight-secret",
  "lunarlight-store",
  "lunarlight-testkit",
  "oxc_allocator",

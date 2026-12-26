@@ -643,6 +643,28 @@ assert_eq!(paths, ["__init__.py", "client.py", "types/__init__.py"]);
 assert!(files[1].text.contains("def forget_note(self, id: str) -> None:"));
 ```
 
+An app in a browser sends its written client through the client of its page,
+[`client`](../components/apps.md#client), which keeps the session's token and
+the time limits:
+
+<!-- from: crates/lunarlight-moth-contract/tests/in_a_page.rs -->
+
+```rust
+let url = self.0.url(&request.target)?;
+let mut asked = lunarlight_http::Request::new(method, url).accepting(request.accept);
+if let Some(body) = request.body {
+    let json = SecretText::plain(media::JSON);
+    asked = asked.replacing("content-type", json).body(body);
+}
+if let Some(key) = &request.idempotency_key {
+    asked = asked.replacing("idempotency-key", SecretText::plain(key.as_str()));
+}
+let answer = self.0.send(asked).await?;
+let Some(body) = &answer.body else {
+    return Err(ClientError::too_long(&answer));
+};
+```
+
 Each client refuses an answer that is not of its type. The TypeScript one
 reads a number as JavaScript does, so an integer is one no larger than
 `Number.MAX_SAFE_INTEGER`.

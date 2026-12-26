@@ -52,7 +52,11 @@ syn.workspace = true
 # tests/clients.mjs drives.
 # The store, the clock and the random bytes of a route whose requests are
 # asked with a key.
-lunarlight-testkit = { workspace = true, features = ["clock", "rand"] }
+lunarlight-testkit = { workspace = true, features = ["clock", "http", "rand"] }
+# The client of an application's own page, which a written client is sent
+# through, and the token it sends along.
+lunarlight-client.workspace = true
+lunarlight-secret.workspace = true
 # A route whose requests are asked with an `Idempotency-Key`, what it keeps
 # them through, and the kinds it refuses them by.
 lunarlight-moth = { workspace = true, features = ["idempotency"] }
