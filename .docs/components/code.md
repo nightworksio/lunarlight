@@ -151,7 +151,7 @@ assert_eq!(rebuilt.against_built(&built, &form), Standing::Later);
 
 It also reads the bump a dependency bot's title proposes. See the
 [crate README](../../crates/lunarlight-version/README.md),
-[the spec](../spec/l1-formats.md) and [`vectors/version`](../../vectors/version).
+[the spec](../spec/l1-names.md) and [`vectors/version`](../../vectors/version).
 
 ## `check`
 

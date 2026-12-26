@@ -178,6 +178,7 @@ links each layer's page:
 | [l0.md](spec/l0.md) | L0, the base |
 | [l1.md](spec/l1.md) | L1, the values |
 | [l1-formats.md](spec/l1-formats.md) | L1, the formats |
+| [l1-names.md](spec/l1-names.md) | L1, versions, identifiers and URLs |
 | [l1-archives.md](spec/l1-archives.md) | L1, the archives |
 | [l1-crypto.md](spec/l1-crypto.md) | L1, crypto |
 | [l2.md](spec/l2.md) | L2, the engines |
