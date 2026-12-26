@@ -1,0 +1,10 @@
+{
+  "component": "crypto",
+  "case": "jwk-set/a-member-with-a-name-twice",
+  "input": {
+    "text": "{\"keys\":[{\"kty\":\"oct\",\"k\":\"AAAA\",\"kid\":\"one\",\"kid\":\"two\"}]}"
+  },
+  "expect": {
+    "error": "json"
+  }
+}

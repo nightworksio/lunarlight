@@ -1,0 +1,10 @@
+{
+  "component": "crypto",
+  "case": "jwk-set/keys-twice",
+  "input": {
+    "text": "{\"keys\":[],\"keys\":[]}"
+  },
+  "expect": {
+    "error": "json"
+  }
+}
