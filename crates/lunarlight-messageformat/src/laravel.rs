@@ -23,6 +23,7 @@ use crate::PluralForms;
 mod choice;
 mod coverage;
 
+pub(crate) use choice::space;
 pub use choice::{Choice, Condition, Segment};
 pub use coverage::{ChoiceFinding, Coverage, Extent};
 

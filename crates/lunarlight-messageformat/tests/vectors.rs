@@ -244,16 +244,17 @@ mod runner {
 
     /// Each message of each group as its options write it, or why it is
     /// not written: the kind, and for a message that cannot be read the
-    /// place of its first error.
-    fn pseudo(groups: &Value, syntax: Syntax) -> Value {
+    /// place of its first error. No `syntax` is a plain message of Laravel.
+    fn pseudo(groups: &Value, syntax: Option<Syntax>) -> Value {
         let groups = groups.as_array().unwrap().iter();
         groups
             .map(|group| {
                 let options = pseudo_options(&group["options"]);
                 texts(&group["messages"], |text| {
-                    let written = options
-                        .clone()
-                        .and_then(|pseudo| pseudo.write(text, syntax));
+                    let written = options.clone().and_then(|pseudo| match syntax {
+                        Some(syntax) => pseudo.write(text, syntax),
+                        None => pseudo.laravel(text),
+                    });
                     match written {
                         Ok(written) => json!(written),
                         Err(refused) => match refused.errors().first() {
@@ -634,7 +635,8 @@ mod runner {
         match asked.as_str() {
             "parse" => texts(given, |text| parse(text, syntax)),
             "arguments" => texts(given, |text| arguments(&read(text))),
-            "pseudo" => pseudo(given, syntax),
+            "pseudo" => pseudo(given, Some(syntax)),
+            "pseudo_laravel" => pseudo(given, None),
             "check" => each(given, |locale, messages| {
                 let locale = locale.parse().unwrap();
                 texts(messages, |text| findings(&read(text).check(&locale)))

@@ -427,7 +427,7 @@ fn a_bracket_is_within_its_bound_and_holds_no_syntax() {
             assert_eq!(refused, PseudoError::BracketCharacter, "{character:?}");
         }
     }
-    assert_eq!(Pseudo::BRACKET_REFUSED, "{}#'\\|.<>");
+    assert_eq!(Pseudo::BRACKET_REFUSED, "{}#'\\|.<>:");
     for character in [' ', '\u{a0}', '[', '~', '!', '⟦', '"'] {
         let bracket = character.to_string();
         let pseudo = Pseudo::new(false, 0, &bracket, &bracket).unwrap();
@@ -504,7 +504,7 @@ fn an_error_says_what_is_wrong() {
         (
             PseudoError::BracketCharacter,
             "bracket_character",
-            "a bracket holds no control character and none of {}#'\\|.<>",
+            "a bracket holds no control character and none of {}#'\\|.<>:",
         ),
         (
             PseudoError::PseudoTooLong,
@@ -651,4 +651,225 @@ fn a_bracket_writes_no_tag() {
     let source = Message::parse("a <", Syntax::Two).unwrap();
     let read = Message::parse(&written, Syntax::Two).unwrap();
     assert_eq!(read.compare(&source), []);
+}
+
+/// Holds each plain message of Laravel to what it is written as.
+#[track_caller]
+fn plain_all(pseudo: &Pseudo, cases: &[(&str, &str)]) {
+    for (text, expected) in cases {
+        assert_eq!(pseudo.laravel(text).as_deref(), Ok(*expected), "{text}");
+    }
+}
+
+#[test]
+fn a_plain_message_keeps_each_name_in_whatever_case() {
+    let accented = Pseudo::preset(PseudoPreset::Accented);
+    plain_all(
+        &accented,
+        &[
+            (
+                "Dear :Name, :NAME and :user_name2 :_x",
+                "Ðéáŕ :Name, :NAME áñð :user_name2 :_x",
+            ),
+            // A colon after a letter, a digit, `_` or a colon, and one no
+            // letter or `_` follows, begins no placeholder.
+            ("at 10:30 or a: b :1x ::y", "áţ 10:30 öŕ á: ƀ :1ẋ ::ý"),
+            ("Note:done x:y", "Ñöţé:ðöñé ẋ:ý"),
+            (":имяabc d :nмx é:a", ":имяabc ð :nмx é:á"),
+            ("a:é b:", "á:é ƀ:"),
+            (":a", ":a"),
+            // A name goes on through letters and digits of every script.
+            (":a\u{1F600}b c", ":a\u{1F600}ƀ ç"),
+            (":a-b :a.b :a b", ":a-ƀ :a.ƀ :a ƀ"),
+            (":a١ b 1:a _:a", ":a١ ƀ 1:á _:á"),
+        ],
+    );
+    let expanded = Pseudo::preset(PseudoPreset::Expanded);
+    plain_all(
+        &expanded,
+        &[
+            ("Hello :name!", "[Ĥéļļö :name!~~~]"),
+            ("Hi :name", "[Ĥí~ :name]"),
+            ("[Ĥí~ :name]", "[[Ĥí~ :name]~~]"),
+            (
+                "Click <a href=\":url\">here</a>",
+                "[Çļíçķ <a href=\":url\">ĥéŕé~~~~</a>]",
+            ),
+        ],
+    );
+}
+
+#[test]
+fn a_name_is_not_lengthened_for_and_the_filler_is_outside_it() {
+    plain_all(
+        &lengthened(100),
+        &[
+            (":count items", ":count items~~~~~"),
+            (":a", ":a"),
+            ("x :a", "x~ :a"),
+            ("x:a", "x:a~~~"),
+            ("価格:五元 a", "価格:五元 a~~~~~~"),
+            (":a b :c", ":a b~ :c"),
+        ],
+    );
+}
+
+#[test]
+fn a_choice_keeps_its_segments_and_their_conditions() {
+    let expanded = Pseudo::preset(PseudoPreset::Expanded);
+    plain_all(
+        &expanded,
+        &[(
+            "{0} None|{1} One :n|[2,*] Many :n",
+            "{0} [Ñöñé~~]|{1} [Öñé~~ :n]|[2,*] [Ṁáñý~~ :n]",
+        )],
+    );
+    let accented = Pseudo::preset(PseudoPreset::Accented);
+    plain_all(
+        &accented,
+        &[
+            // A `{` that begins no condition is text.
+            (" [1,3] few|{ 2 } two|{x} y", " [1,3] ƒéŵ|{ 2 } ţŵö|{ẋ} ý"),
+            ("a|b", "á|ƀ"),
+            ("|", "|"),
+        ],
+    );
+}
+
+#[test]
+fn the_brackets_of_a_segment_are_within_the_space_around_it() {
+    let bracketed = Pseudo::preset(PseudoPreset::Bracketed);
+    plain_all(
+        &bracketed,
+        &[
+            ("a", "[a]"),
+            (" a\t\n", " [a]\t\n"),
+            ("apple | apples ", "[apple] | [apples] "),
+            ("a|", "[a]|"),
+            (
+                "{0} None|[1,3]|{4}\u{b}x\u{c}",
+                "{0} [None]|[1,3][]|{4}\u{b}[x]\u{c}",
+            ),
+            // White space that is none of PHP's is said.
+            ("\u{a0}a\u{3000}", "[\u{a0}a\u{3000}]"),
+        ],
+    );
+}
+
+#[test]
+fn a_segment_without_a_condition_is_given_none_by_its_brackets() {
+    let bracketed = Pseudo::preset(PseudoPreset::Bracketed);
+    plain_all(
+        &bracketed,
+        &[
+            ("5", "5"),
+            ("...", "..."),
+            // A segment that says nothing would be a condition of nothing.
+            ("", ""),
+            ("  ", "  "),
+            (" 1,2 |x", " 1,2 |[x]"),
+            ("5 a", "[5 a]"),
+            ("[5", "[[5]"),
+            // A segment that has a condition begins with it whatever
+            // follows.
+            ("{0} 5|{1}x", "{0} [5]|{1}[x]"),
+        ],
+    );
+    let closed = Pseudo::new(false, 0, "", "]").unwrap();
+    plain_all(&closed, &[("[5", "[5"), ("[a", "[a]"), ("5", "5]")]);
+    let round = Pseudo::new(false, 0, "(", ")").unwrap();
+    plain_all(&round, &[("5", "(5)")]);
+    let expanded = Pseudo::preset(PseudoPreset::Expanded);
+    plain_all(&expanded, &[("5", "[5~]")]);
+}
+
+#[test]
+fn a_bracket_is_left_out_where_it_would_make_another_placeholder() {
+    let lettered = Pseudo::new(false, 0, "a", "b").unwrap();
+    plain_all(
+        &lettered,
+        &[
+            (":n", ":n"),
+            (":n x", ":n xb"),
+            ("x :n", "ax :n"),
+            ("x", "axb"),
+            ("x :n y", "ax :n yb"),
+            // A colon alone is no placeholder, and would begin one.
+            ("x :", "ax :"),
+            (": x", "a: xb"),
+            ("{0}:n|:m x", "{0}:n|:m xb"),
+        ],
+    );
+    // What a bracket ends and begins with tells, and nothing else of it.
+    let written = |open: &str, close: &str| {
+        let pseudo = Pseudo::new(false, 0, open, close).unwrap();
+        pseudo.laravel(":n").unwrap()
+    };
+    assert_eq!(written("a[", "]b"), "a[:n]b");
+    assert_eq!(written("[", "]"), "[:n]");
+    assert_eq!(written("«", "»"), "«:n»");
+    for joined in ["1", "_", "é", "١"] {
+        assert_eq!(written(joined, joined), ":n", "{joined}");
+        assert_eq!(written(joined, "]"), ":n]", "{joined}");
+        assert_eq!(written("[", joined), "[:n", "{joined}");
+    }
+    let expanded = Pseudo::new(true, 40, "a", "b").unwrap();
+    plain_all(&expanded, &[(":n x :m", ":n ẋ~ :m")]);
+}
+
+#[test]
+fn a_plain_message_written_has_the_segments_and_names_of_its_source() {
+    use crate::laravel::Choice;
+    use crate::placeholder;
+
+    let conditions = |text: &str| -> Vec<_> {
+        let read = Choice::parse(text);
+        let segments = read.segments().iter();
+        segments.map(|segment| segment.condition).collect()
+    };
+    let names = |text: &str| -> Vec<_> {
+        let found = placeholder::laravel(text).unwrap().into_iter();
+        found.map(|placeholder| placeholder.kind).collect()
+    };
+    let messages = [
+        "",
+        "Hello :name",
+        "{0} None|{1} One :n|[2,*] Many :n",
+        "apple | apples",
+        ":count item|:count items",
+        "<b>:Name</b> has :COUNT",
+        "5|...",
+        "a|b|c|[1,3]|{2} x",
+        "x:a Note:done :n",
+        ":n|x :",
+    ];
+    for message in messages {
+        let lettered = Pseudo::new(true, 100, "a", "b").unwrap();
+        let presets = PseudoPreset::ALL.map(Pseudo::preset);
+        for pseudo in presets.iter().chain([&lettered]) {
+            let once = pseudo.laravel(message).unwrap();
+            let twice = pseudo.laravel(&once).unwrap();
+            for written in [&once, &twice] {
+                assert_eq!(conditions(written), conditions(message), "{written}");
+                assert_eq!(names(written), names(message), "{written}");
+            }
+        }
+        assert_eq!(plain().laravel(message).as_deref(), Ok(message));
+    }
+}
+
+#[test]
+fn a_plain_message_is_written_within_the_longest_that_is_read() {
+    let most = Message::MOST_BYTES;
+    let accented = Pseudo::preset(PseudoPreset::Accented);
+    let longest = "a".repeat(most / 2);
+    assert_eq!(accented.laravel(&longest).unwrap().len(), most);
+    let over = "a".repeat(most / 2 + 1);
+    assert_eq!(accented.laravel(&over), Err(PseudoError::PseudoTooLong));
+    let whole = "a".repeat(most);
+    assert_eq!(plain().laravel(&whole).as_deref(), Ok(&*whole));
+    let past = "a".repeat(most + 1);
+    assert_eq!(plain().laravel(&past), Err(PseudoError::PseudoTooLong));
+    let bracketed = Pseudo::preset(PseudoPreset::Bracketed);
+    assert_eq!(bracketed.laravel(&whole), Err(PseudoError::PseudoTooLong));
 }
