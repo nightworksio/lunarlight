@@ -74,6 +74,10 @@ What is here:
 - `Policy::IDLE_PASSED`, `Policy::TOTAL_PASSED` and
   `Policy::DEADLINE_PASSED`, why a request was given up on, the same
   whichever adapter sent it.
+- `Egress::keeping`, a client that keeps cookies, a `Keeping`, in
+  `lunarlight_http`'s `Jar`: every request, each redirect followed among
+  them, carries the cookies of its own URL and no other, and the cookies of
+  every answer are kept as RFC 6265bis lets them be.
 - `Origins`, the other origins one request may be redirected to, sent
   through `Egress::following` as a `Following`.
 - A request that carries a secret bound to hosts, as `lunarlight_secret`

@@ -4,7 +4,7 @@
 use std::time::Duration;
 
 use lunarlight_egress::{Egress, Origins, Outward, Policy, Timed, Timeout, Unkept};
-use lunarlight_http::{Http, HttpError, Method, Request, Response, UnansweredKind};
+use lunarlight_http::{Headers, Http, HttpError, Method, Request, Response, UnansweredKind};
 use lunarlight_testkit::{FakeClock, FakeResolver, FakeTimer, ScriptedHttp};
 
 use crate::shared::{OUT_V4, at, get, ip, moved, ok};
@@ -134,4 +134,37 @@ fn a_hosted_client_keeps_a_deadline_where_it_has_a_timer() {
     assert_eq!(http.finish(), Ok(()));
     assert_eq!(answer.unwrap_err().reason(), SAID);
     assert_eq!(Egress::hosted(&http, hosted).err(), Some(Unkept::Deadline));
+}
+
+/// How much a client's own future holds while it waits, as one that speaks
+/// TLS holds some kilobytes.
+const HELD: usize = 8192;
+
+/// A client whose future holds [`HELD`] bytes, which it answers with.
+struct Bulky;
+
+impl Http for Bulky {
+    async fn send(&self, _: Request) -> Result<Response, HttpError> {
+        let held = [7_u8; HELD];
+        std::future::ready(()).await;
+        Ok(Response::new(200, Headers::new(), held.to_vec()))
+    }
+}
+
+/// Whoever sends a request holds its future, so the client's is not in it.
+#[test]
+fn a_request_under_way_is_small_however_much_its_client_holds() {
+    let timer = FakeTimer::new(&FakeClock::default());
+    let untimed = Policy {
+        deadline: None,
+        ..policy()
+    };
+    for policy in [policy(), untimed] {
+        let egress = Egress::new(Bulky, at(&[OUT_V4]).timing(&timer), policy);
+        let sending = egress.send(get(FIRST));
+        let size = size_of_val(&sending);
+        assert!(size < HELD, "{size} bytes");
+        let answer = timer.ran(sending).unwrap().unwrap();
+        assert_eq!(answer.body.map(|body| body.len()), Some(HELD));
+    }
 }

@@ -16,6 +16,8 @@
 //! `connect` as well, which a lookup that took most of it would otherwise
 //! begin afresh.
 
+use std::pin::pin;
+
 use lunarlight_clock::{Timeout, Timer};
 use lunarlight_http::{HttpError, Method, Request, UnansweredKind};
 use lunarlight_port::{Raced, first};
@@ -77,15 +79,15 @@ impl<C, R: Resolver> Egress<C, R> {
 impl<D: Dialer, R: Resolver + Timer> Dialer for Egress<D, R> {
     async fn dial(&self, dial: Dial) -> Result<Box<dyn DynStream>, HttpError> {
         let place = dial.place();
-        let dialed = async {
+        let dialing = pin!(async {
             let dial = self
                 .dialing(dial)
                 .await
                 .map_err(|why| HttpError::new(why.unanswered(), &place, why))?;
             let stream = self.client.dial(dial.clone()).await?;
             Ok(Box::new(Guarded::stream(stream, &dial)) as Box<dyn DynStream>)
-        };
-        let dialed = self.in_time(dialed).await;
+        });
+        let dialed = self.in_time(dialing).await;
         dialed.unwrap_or_else(|| Err(unopened(&place)))
     }
 }
@@ -100,6 +102,10 @@ impl<C, R: Timer> Egress<C, R> {
     /// What `work` came to within `time`, on the resolver's timer, or nothing
     /// where the time passed first. The work is asked first, so work that is
     /// done as the time passes is taken, and is dropped where it is not done.
+    ///
+    /// Work that may be large is handed over pinned, and goes with its
+    /// caller: each call it is passed through holds what it is handed, so a
+    /// future handed over itself is held once more for each.
     pub(super) async fn within<T>(
         &self,
         time: Timeout,
@@ -170,15 +176,15 @@ const fn unplaced(why: NotASocket) -> Inward {
 impl<W: WebSockets, R: Resolver + Timer> WebSockets for Egress<W, R> {
     async fn open(&self, handshake: Handshake) -> Result<Box<dyn DynWebSocket>, HttpError> {
         let url = handshake.url.clone();
-        let opened = async {
+        let opening = pin!(async {
             let handshake = self
                 .opening(handshake)
                 .await
                 .map_err(|why| HttpError::new(why.unanswered(), &url, why))?;
             let socket = self.client.open(handshake.clone()).await?;
             Ok(Box::new(Guarded::socket(socket, &handshake)) as Box<dyn DynWebSocket>)
-        };
-        let opened = self.in_time(opened).await;
+        });
+        let opened = self.in_time(opening).await;
         opened.unwrap_or_else(|| Err(unopened(&url)))
     }
 }
