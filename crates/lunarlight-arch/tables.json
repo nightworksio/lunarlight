@@ -68,6 +68,7 @@
     "lines": "Base",
     "llm": "Engines",
     "locale": "Values",
+    "lock": "Base",
     "mail": "Engines",
     "markdown": "Engines",
     "messageformat": "Engines",
