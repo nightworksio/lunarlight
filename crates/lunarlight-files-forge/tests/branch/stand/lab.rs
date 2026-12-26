@@ -43,14 +43,18 @@ impl State {
         }
     }
 
-    /// One directory, page by page: no entry where no directory is there,
-    /// as GitLab answers a path that is a file or nothing.
+    /// One directory, or all below it where the query says `recursive`,
+    /// page by page: no entry where no directory is there, as GitLab
+    /// answers a path that is a file or nothing.
     fn lab_tree(&self, query: &BTreeMap<String, String>) -> Option<Response> {
-        if query.contains_key("recursive") {
-            return None;
-        }
         let directory = query.get("path").map_or("", String::as_str);
-        let Some(listed) = self.listed(query.get("ref")?, directory) else {
+        let reference = query.get("ref")?;
+        let listed = if query.contains_key("recursive") {
+            self.below(reference, directory)
+        } else {
+            self.listed(reference, directory)
+        };
+        let Some(listed) = listed else {
             return Some(said(404, "404 Tree Not Found"));
         };
         let entries = listed

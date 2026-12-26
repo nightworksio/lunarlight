@@ -20,6 +20,7 @@ mod remembered;
 mod staged;
 mod stand;
 mod suite;
+mod walked;
 
 /// Each forge a branch's files are kept on.
 const FORGES: [Forge; 3] = [Forge::GitHub, Forge::GitLab, Forge::Forgejo];
