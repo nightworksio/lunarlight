@@ -53,7 +53,8 @@ struct Own<C> {
 ///   that the one program runs a deploy's other commands and is the
 ///   process that serves.
 /// - `routes`: each route of the application, its method and its path
-///   template, in the order they were added.
+///   template, in the order they were added, and last its fallback, where
+///   it has one.
 /// - `jobs`, where the application has scheduled jobs: each, with the next
 ///   instant it is due at by the program's clock.
 /// - `job NAME [--at INSTANT]`: the application started, and the job run
@@ -398,12 +399,18 @@ where
     })
 }
 
-/// Each of `app`'s routes, its method and its path template.
+/// What `routes` says of the application's fallback, after its routes: every
+/// method, of every path none of them matches.
+const FALLBACK: &str = "* (every path no route matches)";
+
+/// Each of `app`'s routes, its method and its path template, and its
+/// fallback last, where it has one.
 fn routes<C: Send + Sync + 'static, K: Hold>(app: &App<C, K>) -> Outcome {
-    Outcome::done(
-        app.routes()
-            .map(|(method, template)| format!("{method} {template}")),
-    )
+    let routes = app
+        .routes()
+        .map(|(method, template)| format!("{method} {template}"));
+    let fallback = app.has_fallback().then(|| FALLBACK.to_owned());
+    Outcome::done(routes.chain(fallback))
 }
 
 /// Each of `app`'s jobs, with the next instant it is due at after `clock`'s

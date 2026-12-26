@@ -92,7 +92,8 @@ command of the application's takes one (`RESERVED`):
 - `serve`: the application handed to the host's serving, which starts
   it and serves it until the process is told to stop. A program that
   serves serves where it is named no command.
-- `routes`: each route, its method and its path template.
+- `routes`: each route, its method and its path template, and last the
+  application's fallback, where it has one.
 - `jobs` and `job NAME [--at INSTANT]`: each scheduled job with the next
   instant it is due at; and the application started and one job run
   once, for the instant given in RFC 3339 or for the clock's now.
