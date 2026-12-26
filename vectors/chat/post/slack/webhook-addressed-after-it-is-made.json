@@ -1,0 +1,53 @@
+{
+  "component": "chat",
+  "case": "post/slack/webhook-addressed-after-it-is-made",
+  "input": {
+    "target": {
+      "vendor": "slack",
+      "unaddressed": true,
+      "webhook": "https://hooks.slack.com/services/T0/B0/x"
+    },
+    "post": {
+      "title": "Release 2.0",
+      "markdown": "It is out."
+    }
+  },
+  "expect": {
+    "ok": {
+      "title": "Release 2.0",
+      "requests": [
+        {
+          "method": "POST",
+          "url": "https://hooks.slack.com/services/T0/B0/x",
+          "headers": [
+            "Content-Type: application/json; charset=utf-8"
+          ],
+          "body": {
+            "text": "Release 2.0\n\nIt is out.",
+            "blocks": [
+              {
+                "type": "header",
+                "text": {
+                  "type": "plain_text",
+                  "text": "Release 2.0",
+                  "emoji": true
+                }
+              },
+              {
+                "type": "section",
+                "text": {
+                  "type": "mrkdwn",
+                  "text": "It is out.",
+                  "verbatim": true
+                }
+              }
+            ],
+            "unfurl_links": false,
+            "unfurl_media": false
+          },
+          "repeatable": false
+        }
+      ]
+    }
+  }
+}

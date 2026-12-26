@@ -1,0 +1,17 @@
+{
+  "component": "chat",
+  "case": "post/slack/webhook-not-addressed",
+  "input": {
+    "target": {
+      "vendor": "slack",
+      "unaddressed": true
+    },
+    "post": {
+      "title": "Release 2.0",
+      "markdown": "It is out."
+    }
+  },
+  "expect": {
+    "error": "bad_url"
+  }
+}
