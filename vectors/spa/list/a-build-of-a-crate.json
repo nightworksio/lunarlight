@@ -1,0 +1,131 @@
+{
+  "component": "spa",
+  "case": "list/a-build-of-a-crate",
+  "input": {
+    "list": {
+      "version": 1,
+      "page": {
+        "plain": {
+          "file": "index.html",
+          "length": 215,
+          "sha256": "b423a866ad6508840d88154d486de0e2acd6ee790b2af4df464f6facf358700d"
+        }
+      },
+      "files": [
+        {
+          "path": "/a-8f8cbb7dcf46e0bc.png",
+          "media": "image/png",
+          "kept": "year",
+          "content": {
+            "plain": {
+              "file": "a-8f8cbb7dcf46e0bc.png",
+              "length": 3,
+              "sha256": "8f8cbb7dcf46e0bc7d53265749a6c17d116093a6ba95e442764060c76fd4a86c"
+            }
+          }
+        },
+        {
+          "path": "/inline0-2e29cd9a98755c46.js",
+          "media": "text/javascript; charset=utf-8",
+          "kept": "year",
+          "content": {
+            "plain": {
+              "file": "inline0-2e29cd9a98755c46.js",
+              "length": 10,
+              "sha256": "2e29cd9a98755c46896f7a2d56524db2d6d96b248e36db46de14c30bf47c8d05"
+            }
+          }
+        },
+        {
+          "path": "/notes-33dfca4fa88ab6c0.js",
+          "media": "text/javascript; charset=utf-8",
+          "kept": "year",
+          "content": {
+            "plain": {
+              "file": "notes-33dfca4fa88ab6c0.js",
+              "length": 154,
+              "sha256": "33dfca4fa88ab6c0d228529524dd6b5057e90da755f16bbc3a3670ac2803ea78"
+            }
+          }
+        },
+        {
+          "path": "/notes_bg-93a44bbb96c75121.wasm",
+          "media": "application/wasm",
+          "kept": "year",
+          "content": {
+            "plain": {
+              "file": "notes_bg-93a44bbb96c75121.wasm",
+              "length": 8,
+              "sha256": "93a44bbb96c751218e4c00d479e4c14358122a389acca16205b1e4d0dc5f9476"
+            }
+          }
+        },
+        {
+          "path": "/robots.txt",
+          "media": "text/plain; charset=utf-8",
+          "kept": "asked",
+          "content": {
+            "plain": {
+              "file": "robots.txt",
+              "length": 13,
+              "sha256": "d9066d29c1dfed62e1bbde2c102079a5ccc0c1e9f669644fd89fd652cdc156bb"
+            }
+          }
+        },
+        {
+          "path": "/style-cd3b90c7897c38ab.css",
+          "media": "text/css; charset=utf-8",
+          "kept": "year",
+          "content": {
+            "plain": {
+              "file": "style-cd3b90c7897c38ab.css",
+              "length": 48,
+              "sha256": "cd3b90c7897c38ab194fcf8d5fb2095875864c92fee127946198fb196536f012"
+            }
+          }
+        }
+      ]
+    },
+    "files": {
+      "index.html": "<link rel=\"stylesheet\" href=\"/style-cd3b90c7897c38ab.css\"><link rel=\"preload\" as=\"fetch\" href=\"/notes_bg-93a44bbb96c75121.wasm\"><script type=\"module\">import start from \"/notes-33dfca4fa88ab6c0.js\"; start();</script>",
+      "a-8f8cbb7dcf46e0bc.png": "png",
+      "inline0-2e29cd9a98755c46.js": "export {};",
+      "notes-33dfca4fa88ab6c0.js": "import * as a from './inline0-2e29cd9a98755c46.js';\nimports['./snippets/x-1/inline0.js'] = a;\nnew URL('notes_bg-93a44bbb96c75121.wasm', import.meta.url);\n",
+      "notes_bg-93a44bbb96c75121.wasm": "\u0000asm\u0001\u0000\u0000\u0000",
+      "robots.txt": "User-agent: *",
+      "style-cd3b90c7897c38ab.css": "p { background: url(\"/a-8f8cbb7dcf46e0bc.png\") }"
+    }
+  },
+  "expect": {
+    "ok": [
+      {
+        "path": "/a-8f8cbb7dcf46e0bc.png",
+        "plain": "\"j4y7fc9G4Lx9UyZXSabBfRFgk6a6leRCdkBgx2_UqGw\""
+      },
+      {
+        "path": "/inline0-2e29cd9a98755c46.js",
+        "plain": "\"LinNmph1XEaJb3otVlJNstbZaySONttG3hTDC_R8jQU\""
+      },
+      {
+        "path": "/notes-33dfca4fa88ab6c0.js",
+        "plain": "\"M9_KT6iKtsDSKFKVJN1rUFfpDadV8Wu8OjZwrCgD6ng\""
+      },
+      {
+        "path": "/notes_bg-93a44bbb96c75121.wasm",
+        "plain": "\"k6RLu5bHUSGOTADUeeTBQ1gSKjiazKFiBbHk0NxflHY\""
+      },
+      {
+        "path": "/robots.txt",
+        "plain": "\"2QZtKcHf7WLhu94sECB5pczAwen2aWRP2J_WUs3BVrs\""
+      },
+      {
+        "path": "/style-cd3b90c7897c38ab.css",
+        "plain": "\"zTuQx4l8OKsZT8-NX7IJWHWGTJL-4SeUYZj7GWU28BI\""
+      },
+      {
+        "path": "/",
+        "plain": "\"tCOoZq1lCIQNiBVNSG3g4qzW7nkLKvTfRk9vrPNYcA0\""
+      }
+    ]
+  }
+}
