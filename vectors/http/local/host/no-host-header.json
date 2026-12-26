@@ -1,0 +1,21 @@
+{
+  "component": "http",
+  "case": "local/host/no-host-header",
+  "input": {
+    "listening": {
+      "port": 8080,
+      "encrypted": false,
+      "beyond": false,
+      "names": []
+    },
+    "headers": [
+      [
+        "Origin",
+        "http://localhost:8080"
+      ]
+    ]
+  },
+  "expect": {
+    "error": "host"
+  }
+}
