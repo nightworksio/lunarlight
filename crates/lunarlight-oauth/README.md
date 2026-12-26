@@ -76,8 +76,9 @@ explains itself as a `lunarlight_problem::Problem`.
 With the `vendors` feature, which is off by default, `vendors` names the
 addresses of the services most callers ask: the Microsoft identity
 platform in each of Microsoft's clouds, for a tenant checked before it
-is written into a path, and Google. They are kept apart from the
-engine, which takes them like any other address.
+is written into a path, Google, and GitHub, GitLab and Forgejo, on their
+public hosts and on an instance of one's own. They are kept apart from
+the engine, which takes them like any other address.
 
 The answers are shared with any other implementation in `vectors/oauth/`.
 

@@ -124,6 +124,10 @@
 //!   URL of the issuer's discovery document. `vendors/google/audience/…`:
 //!   `input` is `{ "provider" }`, and `expect` `{ "ok": "<the audience>" }`.
 //!   A tenant that is none is refused as `bad_setting`.
+//!   `vendors/forge/endpoints/…`: `input` is `{ "forge" }`, `github`,
+//!   `gitlab` or `forgejo`, and `base` for an instance that is not its
+//!   public one. `expect` is `{ "ok": { "base", "authorize", "token",
+//!   "issuer" } }`, the issuer `null` where it is no `OpenID` provider.
 //!
 //! A published token a secret scanner would read as a credential, and
 //! every JWT, has a seam in it, `<>`, which is removed from every string
@@ -807,6 +811,25 @@ mod runner {
         }
     }
 
+    /// Where the forge `input` names is asked for a sign-in.
+    #[cfg(feature = "vendors")]
+    fn forge_endpoints(input: &Value) -> Result<Value, Value> {
+        use lunarlight_gitconfig::Forge;
+        use lunarlight_oauth::vendors::forge::Instance;
+
+        let forge = Forge::named(text(&input["forge"])).unwrap();
+        let instance = match opt(input, "base") {
+            Some(base) => Instance::at(forge, &base).map_err(|error| refused(&error))?,
+            None => Instance::public(forge),
+        };
+        Ok(json!({
+            "base": instance.base(),
+            "authorize": instance.authorize_url(),
+            "token": instance.token_url(),
+            "issuer": instance.issuer(),
+        }))
+    }
+
     fn answer(case: &str, input: &Value) -> Result<Value, Value> {
         let kind = case.split('/').next().unwrap();
         let named = |kind: &str| json!({ "error": kind });
@@ -816,6 +839,8 @@ mod runner {
             "discovery" if case.starts_with("discovery/url/") => discovery_url(input),
             "request" => request(input),
             "preview" => preview(input),
+            #[cfg(feature = "vendors")]
+            "vendors" if case.starts_with("vendors/forge/endpoints/") => forge_endpoints(input),
             "authorization" => authorization(input),
             "device" | "revocation"
                 if !case.starts_with("device/read/")
