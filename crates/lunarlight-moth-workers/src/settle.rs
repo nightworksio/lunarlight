@@ -1,14 +1,14 @@
 //! What a Worker does with each message of a batch Workers Queues hand it.
 
 use lunarlight_clock::Clock;
-use lunarlight_moth_queue::{
+use lunarlight_port::Boxed;
+use lunarlight_queue::{
     Aside, AsideKind, DeadLetter, Delivery, MessageId, Once, QueueName, Queues, Unconsumed, Verdict,
 };
-use lunarlight_port::Boxed;
 use lunarlight_store::Kv;
 
-use lunarlight_moth_queue::SenderError;
 use lunarlight_moth_workflow::{Stop, StopKind};
+use lunarlight_queue::SenderError;
 
 use crate::plan::{MOST_DELAY_SECONDS, Planned, grouped, seconds, too_large};
 

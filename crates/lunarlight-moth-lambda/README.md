@@ -24,7 +24,7 @@ What is here:
 - `Host`, what Lambda gives an application: the function's region and
   its role's credentials as Lambda sets them, and the ports made of
   them, a store in a `DynamoDB` table through `store-dynamodb`,
-  `Sqs`, the `Sender` of `moth-queue` over SQS, and the files port
+  `Sqs`, the `Sender` of `queue` over SQS, and the files port
   in an S3 bucket through `files-s3`.
 - `Deliveries`, each consumer of an application by its queue, and the
   SQS its messages come from: each message of a batch handed to its
@@ -59,7 +59,7 @@ fn main() -> ExitCode {
 A Moth queue is the SQS queue of its name, after a prefix where
 `Sqs` is given one, with `.fifo` after it where it is a FIFO queue,
 and the function is the target of an event source mapping of each. A
-message is sent as the envelope `moth-queue` writes, under its id, and
+message is sent as the envelope `queue` writes, under its id, and
 its try is SQS's `ApproximateReceiveCount`. What its consumer answers
 is done in SQS:
 
@@ -69,7 +69,7 @@ is done in SQS:
   which SQS takes however long the run has taken, and named as a batch
   item failure, so Lambda leaves it in the queue;
 - one set aside is sent to its queue's dead-letter queue, as
-  `moth-queue`'s dead letter writes it, with its reason, and then
+  `queue`'s dead letter writes it, with its reason, and then
   deleted.
 
 The event source mapping lists `ReportBatchItemFailures` among its
@@ -84,7 +84,7 @@ its id as its deduplication id, and as its group, since Moth's queues
 keep no order and one message that waits holds no other back. SQS keeps
 one of two messages sent under one id for five minutes, so a function
 that must not do one twice after that hands its deliveries through
-`moth-queue`'s `Once`, over the store.
+`queue`'s `Once`, over the store.
 
 ## Scheduled jobs
 

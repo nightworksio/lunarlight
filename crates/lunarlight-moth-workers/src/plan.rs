@@ -4,7 +4,7 @@
 use std::fmt;
 use std::time::Duration;
 
-use lunarlight_moth_queue::{DeadLetter, MessageId, Outgoing, SenderError};
+use lunarlight_queue::{DeadLetter, MessageId, Outgoing, SenderError};
 
 /// The longest Workers Queues hold a message back, sent or tried again:
 /// twelve hours, in seconds.

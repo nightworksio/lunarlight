@@ -1,7 +1,7 @@
 use std::sync::Arc;
 
 use lunarlight_http::{Headers, Method, UnansweredKind};
-use lunarlight_moth_queue::{Aside, AsideKind, MessageId, Queue, SenderErrorKind};
+use lunarlight_queue::{Aside, AsideKind, MessageId, Queue, SenderErrorKind};
 use lunarlight_testkit::{ScriptedHttp, answered};
 
 use super::*;

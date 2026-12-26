@@ -1772,6 +1772,7 @@ dependencies = [
  "lunarlight-port",
  "lunarlight-problem",
  "lunarlight-prose",
+ "lunarlight-queue",
  "lunarlight-rand",
  "lunarlight-redact",
  "lunarlight-registry",
@@ -2986,6 +2987,7 @@ dependencies = [
  "lunarlight-moth-auth",
  "lunarlight-moth-queue",
  "lunarlight-port",
+ "lunarlight-queue",
  "lunarlight-rand",
  "lunarlight-schedule",
  "lunarlight-secret",
@@ -3037,21 +3039,11 @@ dependencies = [
 name = "lunarlight-moth-queue"
 version = "0.0.0"
 dependencies = [
- "lunarlight-backoff",
- "lunarlight-clock",
- "lunarlight-http",
  "lunarlight-json",
  "lunarlight-moth",
- "lunarlight-named",
- "lunarlight-pace",
- "lunarlight-port",
- "lunarlight-problem",
+ "lunarlight-queue",
  "lunarlight-rand",
- "lunarlight-secret",
- "lunarlight-store",
- "lunarlight-store-sqlite",
  "lunarlight-testkit",
- "tokio",
 ]
 
 [[package]]
@@ -3073,6 +3065,7 @@ dependencies = [
  "lunarlight-moth-auth",
  "lunarlight-moth-queue",
  "lunarlight-port",
+ "lunarlight-queue",
  "lunarlight-rand",
  "lunarlight-redact",
  "lunarlight-schedule",
@@ -3131,6 +3124,7 @@ dependencies = [
  "lunarlight-moth-queue",
  "lunarlight-moth-sql",
  "lunarlight-port",
+ "lunarlight-queue",
  "lunarlight-rand",
  "lunarlight-redact",
  "lunarlight-schedule",
@@ -3169,6 +3163,7 @@ dependencies = [
  "lunarlight-moth-queue",
  "lunarlight-moth-workflow",
  "lunarlight-port",
+ "lunarlight-queue",
  "lunarlight-rand",
  "lunarlight-redact",
  "lunarlight-schedule",
@@ -3333,6 +3328,26 @@ dependencies = [
  "lunarlight-url",
  "serde",
  "serde_json",
+]
+
+[[package]]
+name = "lunarlight-queue"
+version = "0.0.0"
+dependencies = [
+ "lunarlight-backoff",
+ "lunarlight-clock",
+ "lunarlight-http",
+ "lunarlight-json",
+ "lunarlight-named",
+ "lunarlight-pace",
+ "lunarlight-port",
+ "lunarlight-problem",
+ "lunarlight-rand",
+ "lunarlight-secret",
+ "lunarlight-store",
+ "lunarlight-store-sqlite",
+ "lunarlight-testkit",
+ "tokio",
 ]
 
 [[package]]
@@ -3733,9 +3748,11 @@ dependencies = [
  "lunarlight-encoding",
  "lunarlight-files",
  "lunarlight-http",
+ "lunarlight-json",
  "lunarlight-llm",
  "lunarlight-pace",
  "lunarlight-port",
+ "lunarlight-queue",
  "lunarlight-rand",
  "lunarlight-schedule",
  "lunarlight-secret",

@@ -1,5 +1,6 @@
 use lunarlight_moth::Level;
-use lunarlight_moth_queue::{AppQueues as _, Consumer, Failure, Queue, Received};
+use lunarlight_moth_queue::AppQueues as _;
+use lunarlight_queue::{Consumer, Failure, Queue, Received};
 use lunarlight_rand::Undrawn;
 use lunarlight_secret::Secret;
 

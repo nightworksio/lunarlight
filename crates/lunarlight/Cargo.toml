@@ -136,6 +136,7 @@ edges = [
   "egress",
   "files",
   "pace",
+  "queue",
   "store",
 ]
 proof = [
@@ -250,6 +251,7 @@ oauth = [
 ]
 oci = ["dep:lunarlight-oci"]
 pace = ["dep:lunarlight-pace"]
+queue = ["dep:lunarlight-queue"]
 port = ["dep:lunarlight-port"]
 # With `problem` on, every other component that is on converts its errors
 # into a `Problem`.
@@ -306,6 +308,7 @@ problem = [
   "lunarlight-oauth?/problem",
   "lunarlight-oci?/problem",
   "lunarlight-pace?/problem",
+  "lunarlight-queue?/problem",
   "lunarlight-redact?/problem",
   "lunarlight-registry?/problem",
   "lunarlight-schedule?/problem",
@@ -448,6 +451,7 @@ lunarlight-pace = { workspace = true, optional = true }
 lunarlight-port = { workspace = true, optional = true }
 lunarlight-problem = { workspace = true, optional = true }
 lunarlight-prose = { workspace = true, optional = true }
+lunarlight-queue = { workspace = true, optional = true }
 lunarlight-rand = { workspace = true, optional = true }
 lunarlight-redact = { workspace = true, optional = true }
 lunarlight-registry = { workspace = true, optional = true }

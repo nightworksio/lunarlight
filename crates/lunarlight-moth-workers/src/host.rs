@@ -10,7 +10,7 @@ use std::time::Duration;
 use http::request::Parts;
 use lunarlight_clock::Clock;
 use lunarlight_moth::{App, Hold, StartError, Unheld};
-use lunarlight_moth_queue::Once;
+use lunarlight_queue::Once;
 use lunarlight_rand::SystemRandom;
 use lunarlight_store::Kv;
 

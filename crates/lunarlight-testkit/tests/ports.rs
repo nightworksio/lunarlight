@@ -49,6 +49,10 @@ mod ports {
 
     /// The ports `source` declares, services (`: Sync`) and connections
     /// (`: Send`) alike, without the twin each has as a trait object.
+    ///
+    /// A trait over a type of its caller's, `Handler<M>`, is no port: any
+    /// closure of the caller's is one, and there is nothing outside the
+    /// program to stand in for.
     fn ports(source: &str) -> Vec<&str> {
         source
             .lines()
@@ -59,7 +63,7 @@ mod ports {
                     .or_else(|| declared.split_once(": Send"))
             })
             .map(|(name, _)| name)
-            .filter(|name| !name.starts_with("Dyn"))
+            .filter(|name| !name.starts_with("Dyn") && !name.contains('<'))
             .collect()
     }
 
@@ -106,6 +110,7 @@ mod ports {
         let source = "pub trait Clock: Sync {\npub trait DynClock: Sync {\npub trait Explain {\n\
                       trait Own: Sync {\npub trait Timer: Sync + Debug {\n\
                       port! {\n    pub trait Secrets: Sync {\n    pub trait DynSecrets;\n\
+                      pub trait Handler<M>: Sync {\n\
                       pub trait Stream: Send {\npub trait DynStream: Send {";
         assert_eq!(ports(source), ["Clock", "Timer", "Secrets", "Stream"]);
         assert!(faked("Clock", "\nimpl Clock for FakeClock {"));

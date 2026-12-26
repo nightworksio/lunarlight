@@ -18,8 +18,11 @@ http.workspace = true
 lunarlight-clock.workspace = true
 # The application, its pipeline and its scheduled jobs.
 lunarlight-moth = { workspace = true, features = ["schedule"] }
-# The queues an application consumes, polled at each tick from a table.
+# The consumers an application keeps for its queues.
 lunarlight-moth-queue.workspace = true
+# The queues polled at each tick from a table, and the consumers each
+# message is handed to.
+lunarlight-queue.workspace = true
 # What the host writes of itself, through the same rules as the
 # application's lines.
 lunarlight-redact.workspace = true

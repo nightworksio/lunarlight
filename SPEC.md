@@ -260,7 +260,7 @@ L3 edges     .0 egress · pace · store · files
                 files-s3 · files-r2 · files-forge
              .2 egress-reqwest · egress-tokio · trace-grpc · store-js
                 store-postgres · store-spin · store-sqlite
-             .3 store-d1 · store-deno-kv · store-durable-object
+             .3 store-d1 · store-deno-kv · store-durable-object · queue
 L4 proof     testkit · cassette · doctor
 moth core    moth
 moth features .0 moth-sql · moth-queue · moth-workflow · moth-auth
@@ -323,6 +323,10 @@ What stands above another in its own layer, and why:
   `store-spin`, `store-d1`, `store-durable-object` and `store-js` the
   second. `store-d1`, `store-deno-kv` and `store-durable-object` use
   `store-js`, the glue they share.
+- **L3, over `pace` and `store`.** `queue` has a message tried again by the
+  rule `pace` decides failed work by, and keeps its marks and its table
+  through `store`. A rank counts a crate's tests, and its are run over
+  `store-sqlite`.
 - **Adapters.** An adapter uses the component it adapts, so it stands a
   rank above it. `egress-fastly` and `store-fastly-kv` are each in a
   workspace of its own. `crypto-native` uses `crypto-rustcrypto` for what
@@ -411,10 +415,11 @@ Each layer's components are described in a file of their own:
   `gateway`, `forge`, `config`, `llm`, `llm-workers`, `llm-spin`, `token`,
   `webpush`, `ical`, `webauthn`, `session`, `registry`, `crawl`, `jsonld`,
   `translate`, `mcp`, `browser`, `prose`, `activitypub` and `chat`.
-- [L3 edges](.docs/spec/l3.md), and [those that keep
-  data](.docs/spec/l3-storage.md): `egress`, `native`, `trace-grpc`, `pace`, `store`, `cache`,
+- [L3 edges](.docs/spec/l3.md), [those that keep
+  data](.docs/spec/l3-storage.md), and [those that carry an application's
+  work](.docs/spec/l3-work.md): `egress`, `native`, `trace-grpc`, `pace`, `store`, `cache`,
   `store-js`, `store-postgres-dialect`, `store-sqlite-dialect`, `files`,
-  `files-std`, `files-s3`, `files-r2`, `files-forge`.
+  `files-std`, `files-s3`, `files-r2`, `files-forge`, `queue`.
 - [L4 proof](.docs/spec/l4.md): `testkit`, `cassette`, `doctor`.
 
 ### 2.3 Bindings

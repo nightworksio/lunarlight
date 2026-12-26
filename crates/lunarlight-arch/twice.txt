@@ -32,7 +32,7 @@ crates/lunarlight-http/src/link.rs:LinkError::kind
 # for a reason the other is not, so neither crate takes the other's word
 # for it.
 crates/lunarlight-http/src/idempotency.rs:IdempotencyKeyKind::name
-crates/lunarlight-moth-queue/src/name.rs:MisnamedKind::name
+crates/lunarlight-queue/src/name.rs:MisnamedKind::name
 
 # Kept apart: config and toml each take a key path as anything that reads
 # as text, and read it as the steps their own walk takes. It is one line

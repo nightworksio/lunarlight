@@ -579,6 +579,11 @@ pub(super) const ROWS: &[Component] = &[
         1,
         adapter("lunarlight-files-forge", Layer::Edges, "lunarlight-files"),
     ),
+    // Messages of an application's own type, tried again by the rule `pace`
+    // decides failed work by, and marked as done in `store`'s keys and
+    // values or kept in a table of its SQL. Its table is tested over SQLite,
+    // through `store-sqlite`, which it stands a rank above.
+    at(3, core("lunarlight-queue", Layer::Edges)),
     // The golden files: a fixture directory is listed and read, an opt-in
     // variable asks for the goldens to be written again, and the tests make
     // their own directories to read. A test's scratch directory is made

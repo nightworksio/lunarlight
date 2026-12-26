@@ -217,7 +217,7 @@ where
         Ok(S3Files::new(objects))
     }
 
-    /// SQS in the function's region: the [`Sender`](lunarlight_moth_queue::Sender)
+    /// SQS in the function's region: the [`Sender`](lunarlight_queue::Sender)
     /// an application sends its messages with, and what its
     /// [`Deliveries`](crate::Deliveries) settles them through.
     ///

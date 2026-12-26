@@ -2,7 +2,7 @@ use std::sync::Mutex;
 use std::task::Poll;
 
 use jiff::Timestamp;
-use lunarlight_moth_queue::{Consumer, Failure, Queue, Received};
+use lunarlight_queue::{Consumer, Failure, Queue, Received};
 use lunarlight_rand::Undrawn;
 use lunarlight_testkit::{FakeClock, FakeTimer};
 

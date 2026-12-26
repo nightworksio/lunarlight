@@ -36,7 +36,7 @@ pub(crate) fn said(kept: &Kept) -> Vec<String> {
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub(crate) struct Errand(pub(crate) u64);
 
-impl lunarlight_moth_queue::Message for Errand {
+impl lunarlight_queue::Message for Errand {
     fn json<R>(&self, write: impl FnOnce(&lunarlight_json::New<'_>) -> R) -> R {
         let n = self.0.to_string();
         write(&lunarlight_json::New::Array(vec![
@@ -44,27 +44,27 @@ impl lunarlight_moth_queue::Message for Errand {
         ]))
     }
 
-    fn read(node: lunarlight_json::Node<'_>) -> Result<Self, lunarlight_moth_queue::Unfit> {
+    fn read(node: lunarlight_json::Node<'_>) -> Result<Self, lunarlight_queue::Unfit> {
         let n = node.get(lunarlight_json::Step::Index(0));
         n.and_then(|n| n.raw().parse().ok())
             .map(Self)
-            .ok_or_else(|| lunarlight_moth_queue::Unfit::new("it is no errand"))
+            .ok_or_else(|| lunarlight_queue::Unfit::new("it is no errand"))
     }
 }
 
 /// The queue the tests send errands to.
-pub(crate) fn errands() -> lunarlight_moth_queue::QueueName {
-    lunarlight_moth_queue::QueueName::new("errands").unwrap()
+pub(crate) fn errands() -> lunarlight_queue::QueueName {
+    lunarlight_queue::QueueName::new("errands").unwrap()
 }
 
 /// Sends an errand of each number under its id to `sender`.
 #[cfg(feature = "host")]
-pub(crate) async fn send(sender: &impl lunarlight_moth_queue::Sender, sent: &[(&str, u64)]) {
-    let queue = lunarlight_moth_queue::Queue::new(errands());
+pub(crate) async fn send(sender: &impl lunarlight_queue::Sender, sent: &[(&str, u64)]) {
+    let queue = lunarlight_queue::Queue::new(errands());
     let outgoing = sent
         .iter()
         .map(|(id, n)| {
-            let id = lunarlight_moth_queue::MessageId::new(id).unwrap();
+            let id = lunarlight_queue::MessageId::new(id).unwrap();
             queue.outgoing(id, &Errand(*n))
         })
         .collect();

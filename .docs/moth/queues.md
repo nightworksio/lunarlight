@@ -1,9 +1,13 @@
 # Queues
 
+A queue has work done later: a webhook answered at once and acted on
+after, a mail sent, a page fetched again. It carries one type of message,
+and its handler says whether the work was done.
+
+[`lunarlight-queue`](../../crates/lunarlight-queue/README.md) is the queue,
+and works without Moth.
 [`lunarlight-moth-queue`](../../crates/lunarlight-moth-queue/README.md)
-sends work to be done later: a webhook answered at once and acted on
-after, a mail sent, a page fetched again. A queue carries one type of
-message, and its handler says whether the work was done.
+adds its consumers to an application.
 
 | Host | The queue it gives |
 |---|---|
@@ -17,11 +21,11 @@ message, and its handler says whether the work was done.
 A message is a type of yours, written and read back as JSON through
 `lunarlight-json`. `Unfit` says why a value read is no such message:
 
-<!-- from: crates/lunarlight-moth-queue/src/message.rs -->
+<!-- from: crates/lunarlight-queue/src/message.rs -->
 
 ```rust
 use lunarlight_json::{New, Node, Step};
-use lunarlight_moth_queue::{Message, Unfit};
+use lunarlight_queue::{Message, Unfit};
 
 /// A page to fetch again.
 struct Refetch {
@@ -125,4 +129,5 @@ was done, so its work is done once.
 Nothing prints a message: a delivery's `Debug` shows its length, and a
 reason a handler gives has every credential withheld before it is kept.
 
-The specification is [moth.md](../spec/moth.md#queues).
+The specification is [l3-work.md](../spec/l3-work.md), and what each host
+gives is in [moth.md](../spec/moth.md#queues).

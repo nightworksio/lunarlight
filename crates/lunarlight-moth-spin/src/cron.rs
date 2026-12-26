@@ -24,7 +24,8 @@ use std::time::{Duration, SystemTime};
 
 use lunarlight_clock::Clock;
 use lunarlight_moth::{App, JobError};
-use lunarlight_moth_queue::{AppQueues, Polled, SqlQueue};
+use lunarlight_moth_queue::AppQueues;
+use lunarlight_queue::{Polled, SqlQueue};
 use lunarlight_store::{
     Answer, MigrateError, Migration, Sql, Statement, StoreError, Value, migrate,
 };

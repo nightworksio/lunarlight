@@ -18,7 +18,7 @@ use crate::tries::Aside;
 ///
 /// ```
 /// use lunarlight_json::{New, Node, Step};
-/// use lunarlight_moth_queue::{Message, Unfit};
+/// use lunarlight_queue::{Message, Unfit};
 ///
 /// /// A page to fetch again.
 /// struct Refetch {

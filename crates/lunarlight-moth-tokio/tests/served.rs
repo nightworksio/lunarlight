@@ -25,11 +25,11 @@ mod served {
     use lunarlight_moth::{App, Body, Fails, Feature, Health, Limits, Line, Peer, RateLimits};
     use lunarlight_moth_auth::{AppAuth, Bearer, Bearers};
     use lunarlight_moth_otel::{Metered as _, Metering, Scraped as _, Temporality};
-    use lunarlight_moth_queue::{
-        AppQueues as _, Consumer, Failure, Message, MessageId, Queue, QueueName, Received,
-        Sender as _, Unfit,
-    };
+    use lunarlight_moth_queue::AppQueues as _;
     use lunarlight_moth_tokio::{Backend, Config, DATABASE_URL, Host, HostError, Protocols};
+    use lunarlight_queue::{
+        Consumer, Failure, Message, MessageId, Queue, QueueName, Received, Sender as _, Unfit,
+    };
     use lunarlight_rand::{SystemRandom, Undrawn};
     use lunarlight_redact::Redactor;
     use lunarlight_secret::{Secret, SecretText};

@@ -2,11 +2,8 @@
 //! the application for its host to hand each delivery to.
 
 use lunarlight_moth::{App, Feature, Hold};
+use lunarlight_queue::{Consumer, Doubled, Handler, Message, Queues};
 use lunarlight_rand::Random;
-
-use crate::consumer::{Consumer, Handler};
-use crate::message::Message;
-use crate::queues::{Doubled, Queues};
 
 /// What an application gains with this crate: a consumer for each of its
 /// queues, and the [`Queues`] its host hands each delivery to.
@@ -20,8 +17,9 @@ use crate::queues::{Doubled, Queues};
 /// ```
 /// use lunarlight_json::{New, Node, Step};
 /// use lunarlight_moth::App;
-/// use lunarlight_moth_queue::{
-///     AppQueues, Consumer, Failure, Message, Queue, QueueName, Received, Unfit,
+/// use lunarlight_moth_queue::AppQueues;
+/// use lunarlight_queue::{
+///     Consumer, Failure, Message, Queue, QueueName, Received, Unfit,
 /// };
 /// use lunarlight_rand::Undrawn;
 ///

@@ -131,6 +131,8 @@ the areas.
 - [`activitypub`](components/web.md#activitypub): an inbox and its
   deliveries.
 - [`chat`](components/services.md#chat): one post to any chat.
+- [`queue`](components/work.md#queue): messages tried again and set
+  aside.
 - [`native`](components/egress.md#native),
   [`trace-grpc`](components/observing.md#trace): what native hosts share.
 
@@ -195,6 +197,7 @@ links each layer's page:
 | [l2-signin.md](spec/l2-signin.md) | L2, the engines of sign-in |
 | [l3.md](spec/l3.md) | L3, the edges |
 | [l3-storage.md](spec/l3-storage.md) | L3, the edges that keep data |
+| [l3-work.md](spec/l3-work.md) | L3, the edges that carry an application's work |
 | [l4.md](spec/l4.md) | L4, proof |
 | [fuzz.md](spec/fuzz.md) | The fuzz targets, and what each holds |
 | [moth.md](spec/moth.md) | Moth, the framework above the kit |

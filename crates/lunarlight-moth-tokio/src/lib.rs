@@ -144,8 +144,9 @@
 //! `hyper-util` for the bridge from tokio's connections to `hyper`'s, and
 //! for the choice of HTTP/1.1 or HTTP/2 by a connection's first bytes.
 //!
-//! It names `moth`, `moth-queue`, whose queues it polls, and the kit's
-//! native adapters, `files-std` among them.
+//! It names `moth`, `moth-queue`, whose consumers it says it runs, `queue`,
+//! whose table it polls, and the kit's native adapters, `files-std` among
+//! them.
 
 #![forbid(unsafe_code)]
 // An overflow panics in a debug build and wraps in a release one, so any

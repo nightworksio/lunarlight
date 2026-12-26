@@ -1,16 +1,26 @@
+use lunarlight_json::{New, Node};
+use lunarlight_queue::{Delivery, Failure, MessageId, Queue, QueueName, Received, Unfit, Verdict};
 use lunarlight_rand::Undrawn;
+use lunarlight_testkit::answered;
 
 use super::*;
-use crate::Failure;
-use crate::consumer::{Delivery, Received};
-use crate::name::QueueName;
-use crate::sender::Queue;
-use crate::testing::{Note, id, mail, now};
-use crate::tries::Verdict;
 
-/// A consumer of the queue `name` that does every note.
-fn consumer(name: &str) -> Consumer<Note, impl Handler<Note> + Send + 'static, Undrawn> {
-    let done = |_: Received<Note>| async { Ok::<(), Failure>(()) };
+/// A message that says nothing, written as `null`.
+struct Nudge;
+
+impl Message for Nudge {
+    fn json<R>(&self, write: impl FnOnce(&New<'_>) -> R) -> R {
+        write(&New::Null)
+    }
+
+    fn read(_: Node<'_>) -> Result<Self, Unfit> {
+        Ok(Self)
+    }
+}
+
+/// A consumer of the queue `name` that does every message.
+fn consumer(name: &str) -> Consumer<Nudge, impl Handler<Nudge> + Send + 'static, Undrawn> {
+    let done = |_: Received<Nudge>| async { Ok::<(), Failure>(()) };
     Consumer::new(Queue::new(QueueName::new(name).unwrap()), done, Undrawn)
 }
 
@@ -31,8 +41,12 @@ fn each_queue_added_is_consumed_and_a_host_delivers_to_it() {
     let queues = app.queues().unwrap();
     let names: Vec<&str> = queues.names().map(QueueName::as_str).collect();
     assert_eq!(names, ["mail", "pages"]);
-    let delivery = Delivery::new(id("n-1"), r#"{"text":"hi","count":1}"#, 1);
-    assert_eq!(now(queues.deliver(&mail(), delivery)), Ok(Verdict::Done));
+    let delivery = Delivery::new(MessageId::new("n-1").unwrap(), "null", 1);
+    let mail = QueueName::new("mail").unwrap();
+    assert_eq!(
+        answered(queues.deliver(&mail, delivery)).unwrap(),
+        Ok(Verdict::Done)
+    );
 }
 
 #[test]
@@ -49,5 +63,5 @@ fn a_queue_added_twice_is_refused() {
     let app = App::new(()).queue(consumer("mail")).unwrap();
     let doubled = app.queue(consumer("mail")).unwrap_err();
     assert_eq!(doubled.kind(), "doubled");
-    assert_eq!(doubled.queue(), &mail());
+    assert_eq!(doubled.queue().as_str(), "mail");
 }

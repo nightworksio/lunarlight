@@ -13,7 +13,8 @@ use lunarlight_egress_reqwest::ReqwestHttp;
 use lunarlight_egress_tokio::{Native, SystemResolver};
 use lunarlight_files_std::Directory;
 use lunarlight_moth::{App, Hold, Line, Runs};
-use lunarlight_moth_queue::{AppQueues as _, Consumers, SqlQueue};
+use lunarlight_moth_queue::{AppQueues as _, Consumers};
+use lunarlight_queue::SqlQueue;
 use lunarlight_rand::SystemRandom;
 use lunarlight_redact::Redactor;
 use lunarlight_store::SqlKv;
@@ -148,7 +149,7 @@ impl Host {
     }
 
     /// Its queues, a table of its database: what an application sends a
-    /// message with, as a `lunarlight_moth_queue::Sender`, and what lists,
+    /// message with, as a `lunarlight_queue::Sender`, and what lists,
     /// takes up again and lets go of the messages set aside. The consumers
     /// the application added with `lunarlight_moth_queue::AppQueues` are
     /// handed each message as it serves. The application's start lays

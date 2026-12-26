@@ -53,11 +53,14 @@ lunarlight-http.workspace = true
 # The application served, its scheduled jobs, which this host fires, and
 # the streams of events and WebSockets it holds open.
 lunarlight-moth = { workspace = true, features = ["schedule", "socket", "sse"] }
-# The application's consumers, handed the messages polled from a table of
-# the database, or refused where there is none.
+# The consumers an application keeps, which this host reads and says it
+# runs.
 lunarlight-moth-queue.workspace = true
 # Two futures raced: a stop against a wait, an accept or the grace.
 lunarlight-port.workspace = true
+# The queues of the application, a table of the database that is polled for
+# their messages.
+lunarlight-queue.workspace = true
 # The machine's source of random bytes, which each request's id is drawn
 # from.
 lunarlight-rand = { workspace = true, features = ["system"] }
