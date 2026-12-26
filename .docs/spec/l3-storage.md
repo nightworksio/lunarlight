@@ -569,6 +569,33 @@ and the objects they are kept as; the others are in [L3 edges](l3.md).
 - GitLab compares a revision apart from its commit. So the branch holds
   one guard file in `GUARD`, which every commit removes and makes anew: of
   two commits from one head, GitLab takes one.
+- Three ports sign the right to one file for a time, so that a client
+  reads or writes it without the program passing the bytes on. Each is one
+  promise, and an adapter has only the ones its store keeps: asking a store
+  for one it does not keep does not compile.
+- `SignedReads` signs a link that reads a file. `SignedUploads` signs an
+  upload held to a size, a media type and a checksum. `UnboundedUploads`
+  signs a link that writes a file of any size, held to its media type.
+- A link names a file by its `Below`, holds for a `Lifetime` of a second to
+  seven days, and is a secret: a `SignedLink` shows no URL and a
+  `SignedForm` no field, and each is handed on through `expose`. None can
+  be taken back.
+- `files-s3`'s `S3Links` implements all three. An upload held to a size is
+  S3's POST form, as a presigned `PUT` signs none. `R2Links` implements the
+  first and the last: R2 presigns `GET` and `PUT` and takes no form, and
+  does not say that it checks a SHA-256 on a `PUT`.
+- `files-r2` implements none, as a Worker's binding presigns nothing;
+  a Worker signs with `R2Links` and an API token. `files-forge` has none.
+- Every key a link is signed for is below the prefix the links are made
+  with (`within`), as a `Below` climbs out of nothing and each byte that
+  is not unreserved is escaped.
+- `Grants`, behind the `grants` feature, serves a directory of the host by
+  a signed route. A grant is a JWT under HS256 for one method on one path
+  of one route until it expires, held to RFC 8725: one algorithm, a key of
+  32 bytes or more, an audience, and a `typ` of its own.
+- `Grants::check` compares the signature in constant time before it reads
+  a claim. `GrantedLinks` implements `SignedReads` and `SignedUploads` over
+  it, and the route holds a body to its upload with `Upload::takes`.
 - Vectors under `vectors/files/`. `testkit`'s `FakeFiles` and
   `files_conformance` hold the port's contract, and `files-std`,
   `ObjectFiles` over a store in memory, `files-s3` over a stand-in for
