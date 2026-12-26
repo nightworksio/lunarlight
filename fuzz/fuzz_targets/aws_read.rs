@@ -1,17 +1,20 @@
-//! `lunarlight_aws::secrets::SecretValue::read` and its `values`, and
+//! `lunarlight_aws::secrets::SecretValue::read` and its `values`,
+//! `lunarlight_aws::s3::listed`, and
 //! `lunarlight_aws::lambda::RequestPayload::read` and `lambda::response`,
 //! read and write any bytes without stopping the process, and show no
 //! secret they read.
 //!
 //! The first byte picks what the rest is read as, and the status it is
-//! answered with: an answer of Secrets Manager, an event of Lambda, or the
-//! body of a response a function answers with.
+//! answered with: an answer of Secrets Manager, the listing of a bucket's
+//! keys, an event of Lambda, or the body of a response a function answers
+//! with.
 //!
 //! A secret's value is shown by neither its `Debug` nor the `Debug` of the
 //! values it holds, and only a refusal quotes what was said. A request read
 //! from an event is written again as an event that reads as the same
 //! request, and writing that one gives the same text. A response's body
-//! reads back from what is written, in base64 or as text.
+//! reads back from what is written, in base64 or as text. A listing goes on
+//! after the last name it gives, and a refusal of one holds none.
 
 #![no_main]
 
@@ -19,6 +22,7 @@ use base64::Engine as _;
 use base64::engine::general_purpose::STANDARD;
 use libfuzzer_sys::fuzz_target;
 use lunarlight_aws::lambda::{self, RequestPayload};
+use lunarlight_aws::s3;
 use lunarlight_aws::secrets::SecretValue;
 use lunarlight_http::{Headers, Response};
 use lunarlight_secret::SecretText;
@@ -35,9 +39,10 @@ fuzz_target!(|data: &[u8]| {
         return;
     };
     let status = STATUSES[usize::from(first >> 2) % STATUSES.len()];
-    match first % 3 {
+    match first % 4 {
         0 => secrets(status, rest),
         1 => event(rest),
+        2 => listing(status, rest),
         _ => answered(status, rest),
     }
 });
@@ -75,6 +80,24 @@ fn secrets(status: u16, body: &[u8]) {
             assert_eq!(error.status().is_some(), error.kind() == "refused");
             assert!(error.said().is_none() || error.kind() == "refused");
             let _ = error.to_string();
+        }
+    }
+}
+
+fn listing(status: u16, body: &[u8]) {
+    match s3::listed(&Response::new(status, Headers::new(), body)) {
+        Ok(listed) => {
+            assert!((200..300).contains(&status));
+            let last = listed.keys().last().max(listed.prefixes().last());
+            assert!(
+                listed
+                    .more()
+                    .is_none_or(|more| last.is_some_and(|last| last == more))
+            );
+        }
+        Err(error) => {
+            assert!(!error.kind().is_empty());
+            let _ = (error.to_string(), format!("{error:?}"));
         }
     }
 }

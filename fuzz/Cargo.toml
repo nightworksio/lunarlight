@@ -748,8 +748,9 @@ test = false
 doc = false
 bench = false
 
-# `aws::secrets` and `aws::lambda`: any answer of Secrets Manager read with
-# its named values, a secret never shown; any event read as a request of
+# `aws::secrets`, `aws::s3` and `aws::lambda`: any answer of Secrets Manager
+# read with its named values, a secret never shown; any listing of a
+# bucket's keys, going on after its last name; any event read as a request of
 # Lambda's payload 2.0, written again and read as itself; and any body
 # written as a response and read back.
 [[bin]]
