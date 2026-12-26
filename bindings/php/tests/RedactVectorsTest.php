@@ -15,6 +15,7 @@ use Lunarlight\Redact\Reference;
 use Lunarlight\Redact\Report;
 use Lunarlight\Redact\Rules;
 use Lunarlight\Redact\Shape;
+use Lunarlight\Redact\Sighting;
 use Lunarlight\Redact\Spelling;
 use Lunarlight\Redact\Stream;
 use Lunarlight\Redact\TooMany;
@@ -149,6 +150,7 @@ final class RedactVectorsTest extends VectorsTestCase
     {
         $text = $input->maybe('text');
         $taken = $input->maybe('taken');
+        $scan = $input->maybe('scan');
         $value = $input->any('value');
         $pieces = $input->texts('pieces');
         $longest = $input->has('longest_line') ? $input->number('longest_line') : Redactor::LONGEST_LINE;
@@ -161,6 +163,14 @@ final class RedactVectorsTest extends VectorsTestCase
                     'text' => $redactor->text($taken),
                     'taken' => self::exposed($redactor->taken($taken)),
                 ],
+                $scan !== null => array_map(
+                    static fn(Sighting $found): array => [
+                        'rule' => $found->rule,
+                        'offset' => $found->offset,
+                        'line' => $found->line,
+                    ],
+                    $redactor->scan($scan),
+                ),
                 $input->has('value') => self::value($redactor, $value),
                 $input->has('nested') => self::nested($redactor, $input->object('nested')),
                 $input->has('repeated') => self::repeated($redactor, $input->object('repeated')),
@@ -345,6 +355,7 @@ final class RedactVectorsTest extends VectorsTestCase
      *     named_known: bool,
      *     references: ?Keys,
      *     handed: list<string>,
+     *     marker_key: ?string,
      * }
      */
     private static function rules(Input $rules): array
@@ -387,6 +398,7 @@ final class RedactVectorsTest extends VectorsTestCase
             'named_known' => $rules->any('named_known') === true,
             'references' => $rules->has('references') ? self::keys($rules->object('references')) : null,
             'handed' => $rules->texts('handed'),
+            'marker_key' => $rules->maybe('marker_key'),
         ];
     }
 

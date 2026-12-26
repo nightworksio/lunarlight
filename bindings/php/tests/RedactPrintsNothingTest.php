@@ -15,6 +15,7 @@ use Lunarlight\Redact\Reference;
 use Lunarlight\Redact\Report;
 use Lunarlight\Redact\Rules;
 use Lunarlight\Redact\Shape;
+use Lunarlight\Redact\Sighting;
 use Lunarlight\Redact\Spelling;
 use Lunarlight\Redact\TooMany;
 use Lunarlight\Secret\Secret;
@@ -70,7 +71,11 @@ final class RedactPrintsNothingTest extends TestCase
             Keys::class => [static fn(): object => Keys::credentials()->holding(self::SECRET), self::SHOWN],
             Shape::class => [static fn(): object => new Shape('token', self::SECRET), self::SHOWN],
             Rules::class => [
-                static fn(): object => new Rules(known: ['token' => self::SECRET], handed: [self::SECRET . '-shown']),
+                static fn(): object => new Rules(
+                    known: ['token' => self::SECRET],
+                    handed: [self::SECRET . '-shown'],
+                    marker_key: self::SECRET . self::SECRET,
+                ),
                 self::SHOWN,
             ],
             Report::class => [static function (): object {
@@ -89,6 +94,12 @@ final class RedactPrintsNothingTest extends TestCase
 
                 return $stream;
             }, self::SHOWN],
+            Sighting::class => [
+                static fn(): object => self::present(
+                    new Redactor(new Rules(known: [self::SECRET]))->scan('a ' . self::SECRET)[0] ?? null,
+                ),
+                self::SHOWN,
+            ],
             Gate::class => [static fn(): object => new Gate([self::SECRET]), self::SHOWN],
             Alike::class => [static fn(): object => new Alike(true, [32], true), self::SHOWN],
             Difference::class => [

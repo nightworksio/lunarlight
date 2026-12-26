@@ -32,7 +32,7 @@ namespace Lunarlight\Redact {
     /** Why a redactor could not be made from the rules it was given. */
     final class InvalidRule extends InvalidArgumentException
     {
-        /** `marker`, `pattern` or `known`. */
+        /** `marker`, `pattern`, `known` or `marker_key`. */
         public readonly string $kind;
 
         private function __construct()
@@ -48,6 +48,10 @@ namespace Lunarlight\Redact {
         }
 
         public static function known(): self
+        {
+        }
+
+        public static function markerKey(): self
         {
         }
     }
@@ -172,6 +176,13 @@ namespace Lunarlight\Redact {
          *                                           name, and a list of values is named by its key
          * @param ?list<string> $handed values shown to a person on purpose, each left where it
          *                              stands alone
+         * @param ?string $marker_key the key each marker is drawn from its value with, as
+         *                            `[REDACTED:~1f0c9ae2]`, so two places that held one secret can
+         *                            be told to be the same: `random_bytes(32)` for one process, or
+         *                            a key the processes share. Without it a marker says nothing
+         *                            more, and no guess can be tried. Whoever holds it can try
+         *                            them, and so can whoever has texts of their own redacted with
+         *                            it and reads what comes out
          *
          * @throws TypeError where a shape, a known value or a value handed is none, or a value or
          *                   a name is not UTF-8
@@ -186,6 +197,8 @@ namespace Lunarlight\Redact {
             ?Keys $references = null,
             #[SensitiveParameter]
             ?array $handed = null,
+            #[SensitiveParameter]
+            ?string $marker_key = null,
         ) {
         }
 
@@ -218,6 +231,17 @@ namespace Lunarlight\Redact {
         {
         }
 
+        /**
+         * Every secret the rules find in `text`, in the order they stand: what {@see self::taken()}
+         * takes, told without a part of it. Bytes that are no text are read as U+FFFD, and a place
+         * after them counts its three bytes.
+         *
+         * @return list<Sighting>
+         */
+        public function scan(#[SensitiveParameter] string $text): array
+        {
+        }
+
         public function value(#[SensitiveParameter] mixed $value, ?Report $report = null): mixed
         {
         }
@@ -246,6 +270,26 @@ namespace Lunarlight\Redact {
 
         /** @return array{report: Report} */
         public function __debugInfo(): array
+        {
+        }
+    }
+
+    /**
+     * A secret found in a text: the rule that found it and where it starts, and nothing of the
+     * secret, neither a part of it nor how long it is. Only a {@see Redactor} makes one.
+     */
+    final class Sighting
+    {
+        /** The rule, as a {@see Report} names it: `known:SMTP_PASSWORD`, or `shape:jwt`. */
+        public readonly string $rule;
+
+        /** The byte of the text it starts at. */
+        public readonly int $offset;
+
+        /** The line that is on, from 1, as an editor counts lines. */
+        public readonly int $line;
+
+        private function __construct()
         {
         }
     }

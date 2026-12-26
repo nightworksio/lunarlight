@@ -185,7 +185,9 @@ impl<'a> Walk<'a> {
         let field = Value::Object(Map::from_iter([(name.clone(), asked)]));
         // One field of one value is fewer than the engine reads.
         let (answered, fired) = self.asked(&field)?;
-        let marked = answered.as_str() == Some(self.marker);
+        let marked = answered
+            .as_str()
+            .is_some_and(|text| self.engine.is_marker(text));
         let Some(scalar) = scalar else {
             if marked {
                 self.report.add_beyond(&fired, &alone);
@@ -194,23 +196,23 @@ impl<'a> Walk<'a> {
             self.another()?;
             return self.redacted(value, depth);
         };
-        if !(marked && self.removed(&name, &scalar)?) {
+        if !(marked && self.removed(&name, &scalar, &answered)?) {
             self.another()?;
         }
         self.report.add_beyond(&fired, &alone);
         php_of(&answered)
     }
 
-    /// Whether the marker that stands under `name` stands there because a
-    /// key removed `value`, which is then not read and does not count, and
-    /// not because the rules over text left nothing else of it.
-    fn removed(&self, name: &str, value: &Value) -> Result<bool, PhpException> {
+    /// Whether the marker that stands under `name`, `answered`, stands there
+    /// because a key removed `value`, which is then not read and does not
+    /// count, and not because the rules over text left nothing else of it.
+    fn removed(&self, name: &str, value: &Value, answered: &Value) -> Result<bool, PhpException> {
         let Value::String(written) = value else {
             // No rule over text writes the marker for a number, a boolean
             // or nothing.
             return Ok(true);
         };
-        if text(self.engine, written)?.0 != self.marker {
+        if *answered != text(self.engine, written)?.0 {
             return Ok(true);
         }
         // The text is the marker with or without a key, so the key is asked

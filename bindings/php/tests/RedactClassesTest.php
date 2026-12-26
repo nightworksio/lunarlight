@@ -14,6 +14,7 @@ use Lunarlight\Redact\Redactor;
 use Lunarlight\Redact\Report;
 use Lunarlight\Redact\Rules;
 use Lunarlight\Redact\Shape;
+use Lunarlight\Redact\Sighting;
 use Lunarlight\Secret\Secret;
 use Lunarlight\Tests\Support\Tables;
 use PHPUnit\Framework\TestCase;
@@ -80,6 +81,45 @@ final class RedactClassesTest extends TestCase
             "secret = \"[REDACTED]\"\nAuthorization: [REDACTED]\ntoken=[REDACTED] x[REDACTED]",
             new Redactor(new Rules(known: ['t0ken5ecret5']))->text($text),
         );
+    }
+
+    public function testAMarkerIsDrawnFromItsValueWhereTheRulesHaveAKey(): void
+    {
+        $redactor = new Redactor(new Rules(marker_key: 'a key for tests, and for no log!!'));
+        self::assertSame('password=[REDACTED:~d1c32dd6]', $redactor->text('password=hunter2'));
+        $report = new Report();
+        $value = [
+            'password' => 'hunter2',
+            'note' => 'hunter2',
+            'secret' => 1234,
+            'token' => ['hunter2'],
+            // Bytes that are no text are no text to draw from.
+            'client_secret' => "\xFF",
+        ];
+        $drawn = [
+            'password' => '[REDACTED:~d1c32dd6]',
+            'note' => 'hunter2',
+            'secret' => '[REDACTED]',
+            'token' => '[REDACTED]',
+            'client_secret' => '[REDACTED]',
+        ];
+        self::assertSame($drawn, $redactor->value($value, $report));
+        self::assertCount(4, $report);
+        $again = new Report();
+        self::assertSame($drawn, $redactor->value($drawn, $again));
+        self::assertCount(0, $again);
+    }
+
+    public function testAScanSaysWhichRuleFoundASecretAndWhere(): void
+    {
+        $redactor = new Redactor(new Rules(known: ['DB' => 'hunter2']));
+        $places = array_map(
+            static fn(Sighting $found): array => [$found->rule, $found->offset, $found->line],
+            $redactor->scan("\xFF hunter2\nand password=swordfish [REDACTED]"),
+        );
+        // The byte that is no text is read as the three of U+FFFD.
+        self::assertSame([['known:DB', 4, 1], ['key:password', 25, 2]], $places);
+        self::assertSame([], $redactor->scan('an ordinary line'));
     }
 
     public function testAReportCountsEachRuleAndAllOfThem(): void

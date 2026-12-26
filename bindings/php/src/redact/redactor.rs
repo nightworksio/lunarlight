@@ -10,7 +10,7 @@ use ext_php_rs::types::{ZendClassObject, ZendHashTable, Zval};
 use lunarlight_bridge::redact as bridge;
 use serde::Deserialize;
 
-use super::{Fired, Report, Rules, invalid, value};
+use super::{Fired, Report, Rules, Sighting, invalid, value};
 use crate::secret::Secret;
 use crate::{bridged, failure};
 
@@ -119,6 +119,21 @@ impl Redactor {
             .iter()
             .map(|value| Secret::made(value.as_bytes(), None))
             .collect())
+    }
+
+    /// Every secret the rules find in `text`, in the order they stand: what
+    /// `taken` takes, told without a part of it.
+    ///
+    /// The engine reads text, so bytes that are no part of a character are
+    /// read as U+FFFD, and a place after them counts its three bytes.
+    ///
+    /// # Errors
+    ///
+    /// None in practice: the bridge answers JSON of the shape it writes.
+    #[php(sensitive(text))]
+    pub fn scan(&self, text: BinarySlice<u8>) -> Result<Vec<Sighting>, PhpException> {
+        let text: &[u8] = text.into();
+        bridged::typed(self.engine.scan(&String::from_utf8_lossy(text)))
     }
 
     /// `value` without whatever is under one of the keys, at any depth, and

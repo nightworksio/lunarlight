@@ -99,8 +99,8 @@ pub struct InvalidRule {
 
 #[php_impl]
 impl InvalidRule {
-    /// The name of the error in every language: `marker`, `pattern` or
-    /// `known`.
+    /// The name of the error in every language: `marker`, `pattern`,
+    /// `known` or `marker_key`.
     #[php(getter)]
     pub fn get_kind(&self) -> String {
         self.kind.clone()
@@ -136,12 +136,21 @@ impl InvalidRule {
     pub fn known() -> Result<ZBox<ZendClassObject<InvalidRule>>, PhpException> {
         Self::made("known", &json!({}))
     }
+
+    /// That the key markers are drawn with is too short.
+    ///
+    /// # Errors
+    ///
+    /// None in practice: the engine knows the refusal.
+    pub fn marker_key() -> Result<ZBox<ZendClassObject<InvalidRule>>, PhpException> {
+        Self::made("marker_key", &json!({}))
+    }
 }
 
 impl InvalidRule {
     /// The kinds of the error, which the engine names its refusals of rules
     /// by.
-    const KINDS: [&str; 3] = ["marker", "pattern", "known"];
+    const KINDS: [&str; 4] = ["marker", "pattern", "known", "marker_key"];
 
     /// The refusal of `kind` about `about`, in the engine's words.
     fn made(kind: &str, about: &Value) -> Result<ZBox<ZendClassObject<Self>>, PhpException> {

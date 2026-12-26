@@ -3,6 +3,7 @@
 
 use std::borrow::Cow;
 
+use ext_php_rs::binary_slice::BinarySlice;
 use ext_php_rs::boxed::ZBox;
 use ext_php_rs::flags::ClassFlags;
 use ext_php_rs::prelude::*;
@@ -31,7 +32,8 @@ impl Rules {
     /// empty one is left out; with `named_known`, each is written as
     /// `[REDACTED:NAME]` where its name can be shown. A name under a key of
     /// `references` is left, and each of `handed`, shown to a person on
-    /// purpose, is left where it stands alone.
+    /// purpose, is left where it stands alone. With a `marker_key`, of any
+    /// bytes, each marker is drawn from its value with it.
     ///
     /// # Errors
     ///
@@ -41,7 +43,7 @@ impl Rules {
     /// them, as an `InvalidRule`.
     #[php(
         defaults(marker = MARKER, named_known = false),
-        sensitive(known, handed)
+        sensitive(known, handed, marker_key)
     )]
     pub fn __construct(
         marker: &str,
@@ -51,6 +53,7 @@ impl Rules {
         named_known: bool,
         references: Option<&Keys>,
         handed: Option<&ZendHashTable>,
+        marker_key: Option<BinarySlice<u8>>,
     ) -> Result<Self, PhpException> {
         let mut writing = Writing::new(marker, named_known);
         if let Some(keys) = keys {
@@ -81,6 +84,9 @@ impl Rules {
             writing
                 .handed(&text(given)?)
                 .map_err(|_| not_text("a value handed"))?;
+        }
+        if let Some(key) = marker_key {
+            writing.marker_key(key.into());
         }
         Ok(Self(writing.written()))
     }
