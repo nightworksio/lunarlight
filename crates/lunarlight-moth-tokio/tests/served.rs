@@ -434,7 +434,7 @@ mod served {
         let (done, _) = mpsc::unbounded_channel();
         let listener = TcpListener::bind("127.0.0.1:0").await.unwrap();
         let refused = host
-            .serve_on(consuming(done), listener, std::future::pending())
+            .serve_on(consuming(done), listener, std::future::ready(()))
             .await
             .unwrap_err();
         assert_eq!(refused.kind(), "start");
@@ -452,7 +452,7 @@ mod served {
         host.store().transaction(vec![taken]).await.unwrap();
         let listener = TcpListener::bind("127.0.0.1:0").await.unwrap();
         let refused = host
-            .serve_on(hello(), listener, std::future::pending())
+            .serve_on(hello(), listener, std::future::ready(()))
             .await
             .unwrap_err();
         let HostError::Start(failed) = refused else {

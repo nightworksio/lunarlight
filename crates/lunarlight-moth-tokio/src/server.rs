@@ -7,7 +7,7 @@ use std::sync::Arc;
 use std::time::Duration;
 
 use lunarlight_moth::{App, Hold, Line};
-use lunarlight_moth_queue::Queues;
+use lunarlight_moth_queue::AppQueues as _;
 use lunarlight_rand::SystemRandom;
 use lunarlight_redact::Redactor;
 use tokio::net::TcpListener;
@@ -151,7 +151,7 @@ impl Server {
         listener: TcpListener,
         stop: impl Future<Output = ()>,
     ) -> Result<(), HostError> {
-        if app.extension::<Queues>().is_some() {
+        if app.queues().is_some() {
             return Err(HostError::Unqueued);
         }
         let Self { terms, notes } = self;
