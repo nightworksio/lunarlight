@@ -221,6 +221,10 @@ func (r *Redactor) stream(longest *uint32) (*Stream, error) {
 
 // Stream is a chunked scrubber of bytes. One goroutine pushes to it at a
 // time.
+//
+// It answers as [Redactor.Text] does, but for one answer. What still has
+// something in it after eight readings goes with its whole line, and beside a
+// known value that spans lines a stream takes out the side it is on alone.
 type Stream struct {
 	handle *native.Handle
 }
