@@ -97,7 +97,10 @@ configuration:
 
 The application's lines are written where it names a sink with
 `App::log`; `Console` writes them to the
-Worker's console, which the platform's logs and `wrangler tail` read.
+Worker's console, which the platform's logs and `wrangler tail` read. Each
+is an object, with its level, its message, its trace and its fields,
+since Workers Logs reads an object's fields into columns and a text's
+none.
 
 ## Requests
 

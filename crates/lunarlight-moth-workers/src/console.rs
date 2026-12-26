@@ -3,9 +3,8 @@
 
 use std::fmt;
 
-use lunarlight_moth::{Level, Line, Log, host_line};
+use lunarlight_moth::{Level, Line, Log, LogForm, host_line};
 use lunarlight_redact::Redactor;
-use wasm_bindgen::JsValue;
 use worker::web_sys::console;
 
 use crate::application::Application;
@@ -14,19 +13,23 @@ use crate::application::Application;
 /// [`App::log`](lunarlight_moth::App::log) whose lines the platform's logs
 /// and `wrangler tail` read, each at the console's level of its own.
 ///
-/// A line reaches it through the application's redactor, so it writes
-/// what it is given.
+/// Each is an object, as [`LogForm::Json`] has its members, and no text:
+/// Workers Logs reads the fields of an object into columns that can be
+/// searched, and of a text none. A line reaches it through the
+/// application's redactor, so it writes what it is given.
 #[derive(Debug, Clone, Copy, Default)]
 pub struct Console;
 
 impl Log for Console {
     fn write(&self, line: &Line) {
-        let text = JsValue::from_str(&line.to_string());
+        // A line writes JSON, which is read back as the object it is; were it
+        // not read, the console is told why in its place.
+        let (Ok(said) | Err(said)) = js_sys::JSON::parse(&line.written(LogForm::Json));
         match line.level() {
-            Level::Debug => console::debug_1(&text),
-            Level::Info => console::info_1(&text),
-            Level::Warning => console::warn_1(&text),
-            _ => console::error_1(&text),
+            Level::Debug => console::debug_1(&said),
+            Level::Info => console::info_1(&said),
+            Level::Warning => console::warn_1(&said),
+            _ => console::error_1(&said),
         }
     }
 }

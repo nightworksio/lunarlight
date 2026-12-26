@@ -8,7 +8,7 @@ use std::rc::Rc;
 use std::time::Duration;
 
 use http::request::Parts;
-use lunarlight_clock::Clock;
+use lunarlight_clock::{Clock, SystemClock};
 use lunarlight_moth::{App, Hold, Log as _, StartError, Unheld, note_panics};
 use lunarlight_queue::Once;
 use lunarlight_rand::SystemRandom;
@@ -48,13 +48,13 @@ impl<C, K: Hold> fmt::Debug for Worker<C, K> {
 
 impl<C: Send + Sync + 'static, K: Hold> Worker<C, K> {
     /// `app`, served with each request's id drawn from the runtime's random
-    /// bytes, its jobs fired by a cron trigger of every minute, its
-    /// messages set aside retried for want of a dead-letter queue, and no
-    /// Durable Object.
+    /// bytes, its log timed by the runtime's clock, its jobs fired by a cron
+    /// trigger of every minute, its messages set aside retried for want of a
+    /// dead-letter queue, and no Durable Object.
     #[must_use]
     pub fn new(app: App<C, K>) -> Self {
         Self {
-            app: app.random(SystemRandom),
+            app: app.random(SystemRandom).clock(SystemClock),
             every: MINUTE,
             once: None,
             dead_letters: None,
