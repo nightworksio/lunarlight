@@ -14,6 +14,8 @@
 //!   [`scalar`](Database::scalar) for one value,
 //!   [`change`](Database::change), and [`together`](Database::together)
 //!   for statements in one transaction, each a [`Bound`].
+//!   A statement another component wrote, such as a queue's, is one of
+//!   them as it is.
 //! - [`Param`] and [`Params`], the Rust types a statement's values are
 //!   bound as, and [`Field`] and [`Row`], those its rows are read as, with
 //!   [`SqlError`], why a statement was not run or its rows not read.

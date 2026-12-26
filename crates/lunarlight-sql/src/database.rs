@@ -178,6 +178,27 @@ pub struct Bound {
     sql: String,
     params: Vec<Value>,
     answers: Answers,
+    /// Whether the text names its parameters as the database does already.
+    written: bool,
+}
+
+/// A statement another component wrote for the database it is run on, such
+/// as the one that sends a message with the data it belongs to. It is
+/// handed over as it is, its parameters named as that database names them.
+impl From<Statement> for Bound {
+    fn from(statement: Statement) -> Self {
+        let Statement {
+            sql,
+            params,
+            answers,
+        } = statement;
+        Self {
+            sql,
+            params,
+            answers,
+            written: true,
+        }
+    }
 }
 
 impl Bound {
@@ -188,6 +209,7 @@ impl Bound {
             sql: sql.into(),
             params: params.values(),
             answers: Answers::Rows,
+            written: false,
         }
     }
 
@@ -199,6 +221,7 @@ impl Bound {
             sql: sql.into(),
             params: params.values(),
             answers: Answers::Changes,
+            written: false,
         }
     }
 
@@ -208,8 +231,16 @@ impl Bound {
     ///
     /// [`SqlError::Unbound`] where the text names a parameter no value is
     /// given for, and [`SqlError::Unused`] where a value is given that it
-    /// names no parameter for.
+    /// names no parameter for. A statement that came written is read for
+    /// neither.
     pub fn statement(&self, dialect: Dialect) -> Result<Statement, SqlError> {
+        if self.written {
+            return Ok(Statement {
+                sql: self.sql.clone(),
+                params: self.params.clone(),
+                answers: self.answers,
+            });
+        }
         let (sql, named) = scan::numbered(&self.sql, dialect);
         let given = self.params.len();
         if let Some(&number) = named.iter().find(|&&number| number == 0 || number > given) {

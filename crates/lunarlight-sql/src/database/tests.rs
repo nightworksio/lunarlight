@@ -28,6 +28,21 @@ fn a_statement_is_written_as_each_dialect_names_its_parameters() {
 }
 
 #[test]
+fn a_statement_that_came_written_is_handed_over_as_it_is() {
+    for statement in [
+        Statement::change("DELETE FROM notes WHERE id = ?1", vec![7.into()]),
+        Statement::query("SELECT $2", Vec::new()),
+    ] {
+        for dialect in [Dialect::Sqlite, Dialect::Postgres] {
+            assert_eq!(
+                Bound::from(statement.clone()).statement(dialect),
+                Ok(statement.clone())
+            );
+        }
+    }
+}
+
+#[test]
 fn a_parameter_without_a_value_is_refused() {
     for (sql, number) in [
         ("SELECT $1, $2", 2),
