@@ -125,7 +125,8 @@
 //!   digest that is kept cannot change, so the framing is named by the
 //!   caller: netstrings, or a length as eight bytes in either byte order;
 //!   [`Parts::untagged`] keeps digests taken before a tag was named.
-//!   [`Digest::of`] is the SHA-256 of bytes as they are.
+//!   [`Digest::of`] is the SHA-256 of bytes as they are, and [`Digesting`]
+//!   of bytes that come a piece at a time.
 //!   Beside it, [`bucket`], a subject's stable bucket in an experiment, and
 //!   [`rollout`], whether a percentage rollout reaches a subject, each read
 //!   from such a digest with no modulo bias.
@@ -220,7 +221,7 @@ pub use hash::Hash;
 pub use jwk::{Jwk, JwkSet, Limits};
 pub use key::Key;
 pub use mac::{hmac, hmac_holds};
-pub use parts::{DIGEST_LENGTH, Digest, Framing, Parts};
+pub use parts::{DIGEST_LENGTH, Digest, Digesting, Framing, Parts};
 pub use pkcs8::{ED25519_PKCS8_PREFIX, Ed25519Pkcs8, P256_UNPAIRED_PKCS8_PREFIX};
 pub use port::{
     BoxSealer, Cipher, DynBoxSealer, DynKeyAgreement, DynPushSealer, DynSealer, DynSigner,

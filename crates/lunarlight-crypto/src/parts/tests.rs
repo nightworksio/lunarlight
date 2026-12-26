@@ -140,3 +140,14 @@ fn a_digest_of_bytes_is_their_sha_256() {
         "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
     );
 }
+
+#[test]
+fn bytes_that_come_in_pieces_have_the_digest_of_them_all() {
+    let mut digesting = Digesting::new();
+    assert_eq!(digesting.clone().digest(), Digest::of(""));
+    for piece in ["hunter2", "", " and more"] {
+        digesting.take(piece);
+    }
+    assert_eq!(format!("{digesting:?}"), "Digesting { .. }");
+    assert_eq!(digesting.digest(), Digest::of("hunter2 and more"));
+}

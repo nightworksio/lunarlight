@@ -127,7 +127,8 @@ What is here:
   digest that is kept cannot change, so the framing is named by the
   caller: netstrings, or a length as eight bytes in either byte order;
   `Parts::untagged` keeps digests taken before a tag was named.
-  `Digest::of` is the SHA-256 of bytes as they are.
+  `Digest::of` is the SHA-256 of bytes as they are, and `Digesting`
+  of bytes that come a piece at a time.
   Beside it, `bucket`, a subject's stable bucket in an experiment, and
   `rollout`, whether a percentage rollout reaches a subject, each read
   from such a digest with no modulo bias.

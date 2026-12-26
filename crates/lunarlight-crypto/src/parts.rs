@@ -211,6 +211,46 @@ impl Digest {
     }
 }
 
+/// The SHA-256 of bytes that come a piece at a time, as they are: what
+/// [`Digest::of`] answers of them all, for what is never held whole.
+///
+/// ```
+/// use lunarlight_crypto::{Digest, Digesting};
+///
+/// let mut digesting = Digesting::new();
+/// digesting.take("one ");
+/// digesting.take("two");
+/// assert_eq!(digesting.digest(), Digest::of("one two"));
+/// ```
+#[derive(Clone, Default)]
+pub struct Digesting(Sha256);
+
+impl Digesting {
+    /// The digest of no byte yet.
+    #[must_use]
+    pub fn new() -> Self {
+        Self::default()
+    }
+
+    /// Takes the bytes that come next.
+    pub fn take(&mut self, piece: impl AsRef<[u8]>) {
+        self.0.update(piece);
+    }
+
+    /// The digest of the bytes it took.
+    #[must_use]
+    pub fn digest(self) -> Digest {
+        Digest(self.0.finalize().into())
+    }
+}
+
+/// Nothing of what it took.
+impl fmt::Debug for Digesting {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        f.debug_struct("Digesting").finish_non_exhaustive()
+    }
+}
+
 impl fmt::Display for Digest {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
         f.pad(&self.hex())
