@@ -1,0 +1,412 @@
+//! Files written on a GitHub branch from what the caller knows of its head:
+//! some of them, or its whole tree.
+//!
+//! A caller that has read a branch at a commit knows every file there, so
+//! comparing each again by its revision asks what is known. It names the
+//! commit instead, and the branch moves from that commit alone: what stood
+//! at the head is what the caller knew, and a write made in between is
+//! refused rather than lost.
+//!
+//! Both writes end in a mutation of GitHub's GraphQL API, which compares the
+//! head itself: `createCommitOnBranch` by its `expectedHeadOid`
+//! (<https://docs.github.com/en/graphql/reference/mutations>), and
+//! `updateRefs` as [`moving`] says.
+
+use std::collections::BTreeSet;
+use std::fmt;
+
+use lunarlight_http::{Flow, Method, Request, Response, Step};
+use serde_json::{Value, json};
+
+use super::graphed::{landed, writes};
+use super::{Committed, HubSha, PLAIN, checked_path, encoded, moving};
+use crate::answer::{checked, json};
+use crate::api::{Forge, github_alone};
+use crate::branch::full_sha;
+use crate::error::{Error, Kind};
+use crate::issue::blank;
+use crate::query::answered;
+use crate::repository::{Repository, segment};
+
+/// A file as it is to be: its path, and what it holds, or nothing where it
+/// is to be gone.
+#[derive(Clone, PartialEq, Eq)]
+struct Held {
+    path: String,
+    content: Option<Vec<u8>>,
+}
+
+impl fmt::Debug for Held {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        f.debug_struct("Held")
+            .field("path", &self.path)
+            .field("content", &self.content.as_ref().map(Vec::len))
+            .finish()
+    }
+}
+
+/// Files as a commit is to leave them, whatever each held before, with the
+/// commit's message: what [`Repository::commit_at`] and
+/// [`Repository::replace_tree`] write from a head the caller knows.
+///
+/// Its `Debug` shows each file's content by its length alone.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct Files {
+    message: String,
+    /// Each file as the commit is to leave it.
+    left: Vec<Held>,
+}
+
+impl Files {
+    /// No files yet, to be committed with `message`.
+    #[must_use]
+    pub fn new(message: &str) -> Self {
+        Self {
+            message: message.to_owned(),
+            left: Vec::new(),
+        }
+    }
+
+    /// The same files, and one at `path` that holds `content`.
+    #[must_use]
+    pub fn hold(mut self, path: &str, content: impl Into<Vec<u8>>) -> Self {
+        self.left.push(Held {
+            path: path.to_owned(),
+            content: Some(content.into()),
+        });
+        self
+    }
+
+    /// The same files, and none at `path`.
+    #[must_use]
+    pub fn remove(mut self, path: &str) -> Self {
+        self.left.push(Held {
+            path: path.to_owned(),
+            content: None,
+        });
+        self
+    }
+
+    /// The commit's message.
+    #[must_use]
+    pub fn message(&self) -> &str {
+        &self.message
+    }
+
+    /// How many files it names.
+    #[must_use]
+    pub const fn len(&self) -> usize {
+        self.left.len()
+    }
+
+    /// Whether it names no file.
+    #[must_use]
+    pub const fn is_empty(&self) -> bool {
+        self.left.is_empty()
+    }
+
+    /// Each file that holds something, its path and what it holds.
+    fn held(&self) -> impl Iterator<Item = (&str, &[u8])> {
+        self.left
+            .iter()
+            .filter_map(|file| Some((file.path.as_str(), file.content.as_deref()?)))
+    }
+}
+
+/// `content` as a text a tree is written with, where it is one: UTF-8 with
+/// no NUL, which not every reader of JSON keeps.
+fn inline(content: &[u8]) -> Option<&str> {
+    std::str::from_utf8(content)
+        .ok()
+        .filter(|text| !text.contains('\0'))
+}
+
+/// The flow that writes [`Files`] on a GitHub branch as one commit made on
+/// the head the caller names, in one request.
+///
+/// It is not said to be repeatable: sent twice, it is refused the second
+/// time, as the branch is at the commit the first made.
+#[derive(Debug)]
+pub struct CommittingAt {
+    request: Request,
+}
+
+impl Flow for CommittingAt {
+    type Output = Committed;
+    type Error = Error;
+
+    fn start(&mut self) -> Request {
+        self.request.clone()
+    }
+
+    /// # Errors
+    ///
+    /// [`Kind::Conflict`] where the branch is not at the head named, and
+    /// [`Kind::Missing`] where the repository or the branch is not there;
+    /// [`Kind::Declined`] where GitHub refuses the commit for another
+    /// reason, such as a rule of the branch or a file to remove that is not
+    /// there, saying what GitHub said; [`Kind::Malformed`] where it answers
+    /// no commit and says nothing; and as a query of the GraphQL API is
+    /// refused.
+    ///
+    /// GitHub made no commit where the reason is one of the first three. Any
+    /// other answer, such as a gateway's `502`, may come after it made the
+    /// commit and moved the branch, as may none at all: the caller reads the
+    /// branch to know.
+    fn answer(&mut self, response: Response) -> Result<Step<Self::Output>, Error> {
+        landed(response.status, &answered(Forge::GitHub, &response)?).map(Step::Done)
+    }
+}
+
+/// Where a tree replaced stands.
+#[derive(Debug)]
+enum Stage {
+    /// The repository's node id is read.
+    Read,
+    /// The blob of the file of this index is made.
+    Blob(usize),
+    /// The tree is made.
+    Tree,
+    /// The commit is made.
+    Commit,
+    /// The branch is moved on to this commit.
+    Move(String),
+    /// The move to this commit was not said to be made, for this reason, and
+    /// the branch is read for what became of it.
+    Unsaid(String, Error),
+}
+
+/// The flow that replaces the whole tree of a GitHub branch in one commit
+/// made on the head the caller names: the repository read for its node id, a
+/// blob made of each file that is no text, the tree of every file, those that
+/// are text written in it, the commit on the head, and the branch moved on to
+/// it from that head alone.
+///
+/// GitHub does not say by what error it refuses a move from a head the
+/// branch is not at, and an answer that is no refusal may come after the
+/// branch moved. So any answer that does not say the branch moved is followed
+/// by a read of the branch: at the commit it is moved, elsewhere another
+/// moved it, and at the head the answer's own error stands.
+///
+/// Its requests that write are not said to be repeatable.
+#[derive(Debug)]
+pub struct Replacing {
+    repository: Repository,
+    branch: String,
+    head: String,
+    files: Files,
+    /// The repository's node id, once it is read.
+    id: String,
+    /// The blob of each file that is no text, once it is made.
+    blobs: Vec<Option<String>>,
+    stage: Stage,
+}
+
+impl Replacing {
+    /// The blob of the first file from `at` on that is no text, or the tree
+    /// where none is left.
+    fn making(&mut self, at: usize) -> Request {
+        let next = self
+            .files
+            .held()
+            .enumerate()
+            .skip(at)
+            .find(|(_, (_, content))| inline(content).is_none());
+        if let Some((at, (_, content))) = next {
+            let body = json!({ "content": encoded(content), "encoding": "base64" });
+            self.stage = Stage::Blob(at);
+            return self.repository.sealed(Method::Post, "/git/blobs", &body);
+        }
+        let entries: Vec<Value> = self
+            .files
+            .held()
+            .zip(&self.blobs)
+            .map(|((path, content), blob)| match inline(content) {
+                Some(text) => {
+                    json!({ "path": path, "mode": PLAIN, "type": "blob", "content": text })
+                }
+                None => json!({ "path": path, "mode": PLAIN, "type": "blob", "sha": blob }),
+            })
+            .collect();
+        self.stage = Stage::Tree;
+        self.repository
+            .sealed(Method::Post, "/git/trees", &json!({ "tree": entries }))
+    }
+}
+
+impl Flow for Replacing {
+    type Output = Committed;
+    type Error = Error;
+
+    fn start(&mut self) -> Request {
+        self.stage = Stage::Read;
+        self.blobs = vec![None; self.files.held().count()];
+        moving::reading(&self.repository, &self.branch)
+    }
+
+    /// # Errors
+    ///
+    /// [`Kind::Conflict`] where the branch is not at the head named, and
+    /// [`Kind::Missing`] where the repository or the branch is not there;
+    /// [`Kind::Declined`] where GitHub refuses to move the branch for
+    /// another reason, such as a rule of it, saying what GitHub said; and as
+    /// the forge refuses a request, or answers what is not what it made.
+    ///
+    /// The branch is moved by the last request that writes, so no error
+    /// before it moved the branch, and none that is [`Kind::Declined`] did.
+    /// Two things stay unknown after it. Another error stands where the
+    /// branch was read at the head, or was not read either: GitHub may
+    /// answer that read as the branch was before a move it has just made, so
+    /// the caller reads the branch again to know. And a [`Kind::Conflict`]
+    /// may be of a branch that was moved to the commit and then on from it,
+    /// where the commit is in the branch's history. Where nothing answers
+    /// the request that moves the branch, the flow is not asked to go on,
+    /// and the caller reads the branch as well.
+    fn answer(&mut self, response: Response) -> Result<Step<Self::Output>, Error> {
+        let made = || -> Result<String, Error> {
+            let made: HubSha = json(checked(Forge::GitHub, &response)?)?;
+            Ok(made.sha)
+        };
+        let next = match std::mem::replace(&mut self.stage, Stage::Read) {
+            Stage::Read => {
+                self.id = moving::identified(&response)?;
+                self.making(0)
+            }
+            Stage::Blob(at) => {
+                let blob = made()?;
+                if let Some(slot) = self.blobs.get_mut(at) {
+                    *slot = Some(blob);
+                }
+                self.making(at.saturating_add(1))
+            }
+            Stage::Tree => {
+                let body = json!({
+                    "message": self.files.message, "tree": made()?, "parents": [self.head],
+                });
+                self.stage = Stage::Commit;
+                self.repository.send(Method::Post, "/git/commits", &body)
+            }
+            Stage::Commit => {
+                let commit = made()?;
+                let (id, head) = (&self.id, &self.head);
+                let request = moving::onto(&self.repository, id, &self.branch, head, &commit);
+                self.stage = Stage::Move(commit);
+                request
+            }
+            Stage::Move(commit) => {
+                let Some(unsaid) = moving::unsaid(&response) else {
+                    return Ok(Step::Done(Committed { commit }));
+                };
+                self.stage = Stage::Unsaid(commit, unsaid);
+                moving::reading(&self.repository, &self.branch)
+            }
+            Stage::Unsaid(commit, unsaid) => {
+                return moving::settled(&self.head, commit, unsaid, &response).map(Step::Done);
+            }
+        };
+        Ok(Step::Send(next))
+    }
+}
+
+impl Repository {
+    /// The flow that writes `files` on the GitHub branch `branch` as one
+    /// commit made on `head`, the commit the caller read the branch at, in
+    /// one request whatever the files: each file it holds is made or
+    /// replaced, each it removes is gone, and every other stays as it is.
+    ///
+    /// No file is compared, as the caller knows what each held at `head`:
+    /// the branch is moved from `head` alone, so a write made since is a
+    /// [`Kind::Conflict`] and not written over. A caller that does not know
+    /// the head writes a [`Change`](super::Change), which names what it
+    /// expects of each file.
+    ///
+    /// # Errors
+    ///
+    /// [`Kind::BadName`] where `branch` names nothing, or `head` is not a
+    /// commit's full sha in lower case; [`Kind::BadPath`] where a path is
+    /// not a file's; [`Kind::Empty`] where the message is blank or no file is
+    /// named; [`Kind::TooMany`] where one is named twice; and
+    /// [`Kind::Unsupported`] on GitLab and Forgejo, neither of whose APIs
+    /// compares a branch's head before it writes.
+    pub fn commit_at(
+        &self,
+        branch: &str,
+        files: &Files,
+        head: &str,
+    ) -> Result<CommittingAt, Error> {
+        checked_files(self, branch, files, head)?;
+        let named = files
+            .left
+            .iter()
+            .map(|file| (file.path.as_str(), file.content.as_deref()));
+        Ok(CommittingAt {
+            request: writes(self, branch, &files.message, head, named),
+        })
+    }
+
+    /// The flow that replaces the whole tree of the GitHub branch `branch`
+    /// with `files` in one commit made on `head`, the commit the caller read
+    /// the branch at: every file the branch held that `files` does not hold
+    /// is gone, and each it holds is a plain file.
+    ///
+    /// The files that are text go in one request together, and each other is
+    /// a request of its own. As [`commit_at`](Self::commit_at), it compares
+    /// no file and moves the branch from `head` alone, so a write made since
+    /// is a [`Kind::Conflict`] and not written over. The commit is made where
+    /// the tree is the one the head holds too.
+    ///
+    /// # Errors
+    ///
+    /// As [`commit_at`](Self::commit_at) refuses, and [`Kind::Empty`] where
+    /// `files` holds none, as GitHub makes no empty tree.
+    pub fn replace_tree(
+        &self,
+        branch: &str,
+        files: &Files,
+        head: &str,
+    ) -> Result<Replacing, Error> {
+        checked_files(self, branch, files, head)?;
+        if files.held().next().is_none() {
+            return Err(Error::new(Kind::Empty));
+        }
+        Ok(Replacing {
+            repository: self.clone(),
+            branch: branch.to_owned(),
+            head: head.to_owned(),
+            files: files.clone(),
+            id: String::new(),
+            blobs: Vec::new(),
+            stage: Stage::Read,
+        })
+    }
+}
+
+/// That `files` can be written on `branch` of `repository` from `head`.
+///
+/// # Errors
+///
+/// As [`Repository::commit_at`] says.
+fn checked_files(
+    repository: &Repository,
+    branch: &str,
+    files: &Files,
+    head: &str,
+) -> Result<(), Error> {
+    segment(branch)?;
+    if !full_sha(head) {
+        return Err(Error::new(Kind::BadName));
+    }
+    if files.is_empty() || blank(&files.message) {
+        return Err(Error::new(Kind::Empty));
+    }
+    let mut paths = BTreeSet::new();
+    for file in &files.left {
+        if !paths.insert(checked_path(&file.path)?) {
+            return Err(Error::new(Kind::TooMany));
+        }
+    }
+    github_alone(repository.forge())
+}
+
+#[cfg(test)]
+mod tests;

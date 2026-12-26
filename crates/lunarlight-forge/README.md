@@ -65,7 +65,11 @@ What is here:
   and replaced or removed only at the revision it names, which is the
   compare-and-set, from the head a caller read where it names one, and
   on GitHub `CommittingGraphed` in two requests of its GraphQL API
-  whatever the files; a `Branch` read, or made from a commit, or by
+  whatever the files; `Files` as a caller that knows the head leaves
+  them, no revision named and no bound on how many, some of them written
+  by `CommittingAt` in one request or the whole tree replaced by
+  `Replacing`, the branch moved from that head alone; a `Branch`
+  read, or made from a commit, or by
   `Orphaning` with no history, its first commit a change of files each
   made where none is, which `Ensuring` makes only where it is not
   there, removed, or on GitHub moved to a commit, forced or only

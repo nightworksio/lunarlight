@@ -11,8 +11,8 @@
 use jiff::Timestamp;
 use lunarlight_encoding::decode_base64;
 use lunarlight_forge::{
-    Change, Comment, Commit, Cursor, Error, FileAt, Flow, Issue, Judged, Keeping, List, Listed,
-    NewIssue, NewPull, NewRelease, On, Pollable, Polled, PullEdit, PullRequest, Release,
+    Change, Comment, Commit, Cursor, Error, FileAt, Files, Flow, Issue, Judged, Keeping, List,
+    Listed, NewIssue, NewPull, NewRelease, On, Pollable, Polled, PullEdit, PullRequest, Release,
     Repository, Revision, Step, Wanted, Which, WriteError,
 };
 use lunarlight_http::{Request, Response};
@@ -178,6 +178,41 @@ impl Changing {
     }
 }
 
+/// Files as a commit is to leave them, written on the head the caller read
+/// the branch at.
+#[derive(Deserialize)]
+#[serde(deny_unknown_fields)]
+pub(crate) struct Known {
+    branch: String,
+    head: String,
+    message: String,
+    files: Vec<Left>,
+}
+
+#[derive(Deserialize)]
+#[serde(deny_unknown_fields)]
+struct Left {
+    path: String,
+    content: Option<String>,
+    base64: Option<String>,
+}
+
+impl Known {
+    /// The files the case names.
+    fn files(&self) -> Files {
+        self.files
+            .iter()
+            .fold(Files::new(&self.message), |files, file| {
+                match (&file.content, &file.base64) {
+                    (Some(text), None) => files.hold(&file.path, text.as_str()),
+                    (None, Some(text)) => files.hold(&file.path, decode_base64(text).unwrap()),
+                    (None, None) => files.remove(&file.path),
+                    (Some(_), Some(_)) => panic!("a file holds a text or bytes"),
+                }
+            })
+    }
+}
+
 /// A change written on the head the caller read the branch at.
 #[derive(Deserialize)]
 #[serde(deny_unknown_fields)]
@@ -295,6 +330,8 @@ pub(crate) enum Call {
     CommitFiles(Changing),
     CommitFilesFrom(Pinned),
     CommitFilesGraphed(Changing),
+    CommitAt(Known),
+    ReplaceTree(Known),
     CreateOrphanBranch(Changing),
     EnsureOrphanBranch(Changing),
     WriteFiles(Setting),
@@ -654,6 +691,14 @@ fn files_flow(repository: &Repository, call: Call) -> Result<Made, Error> {
                 &pinned.change.change(),
                 &pinned.head,
             )?,
+            committed,
+        ),
+        Call::CommitAt(known) => made(
+            repository.commit_at(&known.branch, &known.files(), &known.head)?,
+            committed,
+        ),
+        Call::ReplaceTree(known) => made(
+            repository.replace_tree(&known.branch, &known.files(), &known.head)?,
             committed,
         ),
         Call::CommitFilesGraphed(changing) => made(

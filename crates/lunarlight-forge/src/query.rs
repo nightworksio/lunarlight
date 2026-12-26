@@ -407,7 +407,7 @@ pub(crate) fn answered(forge: Forge, response: &Response) -> Result<Answered, Er
 }
 
 /// What `errors` say, each message joined to the next by `; `.
-fn said(errors: &[Unresolved]) -> String {
+pub(crate) fn said(errors: &[Unresolved]) -> String {
     let said: Vec<&str> = errors
         .iter()
         .filter_map(|error| error.message.as_ref().map(Quoted::as_str))
