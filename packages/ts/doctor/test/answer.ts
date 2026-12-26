@@ -81,7 +81,7 @@ function within(value: unknown): number {
 }
 
 /**
- * What a vector asks: the six renderings of the report it describes, each under the key it
+ * What a vector asks: the seven renderings of the report it describes, each under the key it
  * expects.
  */
 export function answer(input: Fields): unknown {
@@ -104,6 +104,7 @@ export function answer(input: Fields): unknown {
         report.setExtension(text(extension));
     }
     return {
+        annotations: report.annotations(file),
         text: report.text(),
         json: report.json(),
         github: report.github(),

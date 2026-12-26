@@ -58,6 +58,13 @@ process.exitCode = report.exitCode(FAILURES);
   at no file is placed at the file `unplacedAt` names, since GitHub's code
   scanning and GitLab take none without one. A log kept for an editor names
   the directory its files are in with `rootedAt`.
+- `annotated()` is the report as the annotations of a check run: each
+  check that did not simply hold, on its line or on line 1 of its file, in
+  the shape `updateCheckRun` of `@nightworksio/lunarlight-forge-ci` takes.
+  A finding that points at no file is listed apart as `unplaced`, or put
+  at the file `unplacedAt` names, so none is left out unsaid.
+  `annotations()` writes the same as JSON, for a program that sends them
+  by a client of its own.
 - `setExtension()` keeps an application's own JSON object beside the checks,
   a section of its own such as a federation's state: `json()` writes it as
   `extension` and `sarif()` as the run's `properties.extension`, as the
