@@ -224,7 +224,7 @@ validator, and is written from the row.
 | `ical` | the head of `crates/lunarlight-ical/tests/vectors.rs` | the directory: `fold/`, `escape/`, `unescape/`, `read/`, `events/`, `write/`, `rule/`, `expand/`, `vtimezone/`, `freebusy/`, `alarm/` or `busy/` |
 | `ident` | the head of `crates/lunarlight-ident/tests/vectors.rs`, and where each case's number comes from in [`ident/README.md`](ident/README.md) | the directory: `gtin/`, `iban/`, `vat/`, `kvk/`, `postcode/`, `phone/`, `dialling/`, `eleven/`, `mod97/` or `date/` |
 | `idna` | the head of `crates/lunarlight-idna/tests/vectors.rs` | the directory: `host/` |
-| `ip` | the head of `crates/lunarlight-ip/tests/vectors.rs` | the directories: `address/`, `carried/`, `range/read/`, `range/around/`, `range/contains/`, `key/`, `special/` or `public/` |
+| `ip` | the head of `crates/lunarlight-ip/tests/vectors.rs` | the directories: `address/`, `carried/`, `range/read/`, `range/around/`, `range/contains/`, `key/`, `special/`, `public/` or `not-public/` |
 | `json` | the head of `crates/lunarlight-json/tests/vectors.rs` | the directory: `parse/`, `edit/`, `session/`, `canonical/`, `number/`, `quoted/`, `compact/`, `indented/`, `pointer/read/`, `pointer/resolve/`, `where/`, `duration/`, `rpc/call/`, `rpc/reply/`, `rpc/requests/` or `rpc/answers/` |
 | `jsonld` | the head of `crates/lunarlight-jsonld/tests/vectors.rs` | the directories: `read/`, `is/`, `duration/read/`, `duration/write/` or `script/` |
 | `lines` | the head of `crates/lunarlight-lines/tests/vectors.rs` | the directory: `map/`, `position/`, `offset/`, `line/`, `end/`, `measure/`, `shorten/`, `decode/`, `refusal/` or `without/` |
