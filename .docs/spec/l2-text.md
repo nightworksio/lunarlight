@@ -221,6 +221,9 @@ services](l2-services.md) and [L2 engines that read the web](l2-web.md).
   caller's own in place of the profile's lengths, such as the size of the
   request the message is sent in, into the fewest parts that pass it; a
   text it cannot cut small enough is `TooNarrow` with no limit named.
+  Places and links are walked once, so a cut takes time in proportion to
+  the text. `chat::longest` is the search the parts are packed by, for a
+  caller that packs something else into its messages.
   A profile may cut as a last resort (`LastResort::Cut`), so a piece no
   part holds is written plainer, and a single character wider than a part
   is a part of its own. The `_or_literal` forms never fail, writing
