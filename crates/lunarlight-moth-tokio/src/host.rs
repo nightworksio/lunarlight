@@ -275,6 +275,9 @@ impl Host {
             ..
         } = self;
         let mut app = app.random(SystemRandom).clock(SystemClock);
+        if let Some(proxies) = config.proxies {
+            app = app.trusting(proxies);
+        }
         if app.queues().is_some() || queued.into_inner() {
             let table = Arc::clone(&queue);
             app = app.starting("the queues' table", async move { table.lay_out().await });

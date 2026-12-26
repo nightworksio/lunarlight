@@ -1,8 +1,11 @@
 use std::collections::BTreeMap;
 use std::path::Path;
 
+use lunarlight_http::proxy::Forwarding;
+
 use super::*;
 use crate::listen::{LISTEN, PORT};
+use crate::proxies::{FORWARDED_HEADER, TRUSTED_PROXIES};
 
 /// The configuration of an environment of `variables`.
 fn read(variables: &[(&str, &str)]) -> Result<Config, ConfigError> {
@@ -26,6 +29,7 @@ fn a_process_listens_on_this_machine_alone_unless_it_is_told() {
     assert_eq!(config.grace, Duration::from_secs(20));
     assert_eq!(config.polling, Polling::new());
     assert_eq!(config.connections, Connections::new());
+    assert_eq!(config.proxies, None);
     assert_eq!(Polling::default(), Polling::new());
     assert_eq!(Polling::new().pause, Duration::from_secs(1));
     assert_eq!(Polling::new().visibility, Duration::from_secs(300));
@@ -47,6 +51,20 @@ fn an_environment_names_the_database_and_where_to_listen() {
         (PORT, "3000"),
     ];
     assert_eq!(read(&both).unwrap().listen.to_string(), "[::1]:4000");
+}
+
+#[test]
+fn an_environment_names_the_proxies_in_front_of_the_process() {
+    let set = [
+        (DATABASE_URL, "sqlite::memory:"),
+        (TRUSTED_PROXIES, "10.0.0.0/8"),
+        (FORWARDED_HEADER, "X-Forwarded-For"),
+    ];
+    let range = "10.0.0.0/8".parse().unwrap();
+    let proxies = TrustedProxies::new(Forwarding::XForwardedFor, [range]).unwrap();
+    assert_eq!(read(&set).unwrap().proxies, Some(proxies));
+    let refused = read(&set[..2]).unwrap_err();
+    assert_eq!(refused, ConfigError::Missing(FORWARDED_HEADER));
 }
 
 #[test]

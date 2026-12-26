@@ -69,6 +69,10 @@
 //!   nothing of its answer for thirty is let go of. A connection is kept for
 //!   five minutes, and for as long as it holds a stream or a WebSocket. How
 //!   many places one client takes is the proxy's in front to limit.
+//! - **It puts the client beside each request**, a `lunarlight_moth::Peer`:
+//!   the address that connected, or, where [`Config`] or `App::trusting`
+//!   names the proxies in front of the process, the client they name in the
+//!   one header they write. A header from any other address is never read.
 //! - **It holds a connection open** for a route of `App::events` or
 //!   `App::socket`, so it serves an `App<C, Held>` as it serves any other.
 //!   A stream of events is written as its publishers hand it events, on
@@ -122,7 +126,8 @@
 //!   polled; [`ConfigError`] and [`Unaddressed`], why a configuration
 //!   cannot be read.
 //! - [`Connections`], how the connections of its clients are held, and
-//!   [`Protocols`], what they may speak.
+//!   [`Protocols`], what they may speak; [`proxies_from_environment`], the
+//!   proxies in front of the process.
 //! - [`Host`], the process opened, with what it hands an application:
 //!   [`Store`], its database behind the store's `Sql` port, a key-value
 //!   store over it, [`HttpEgress`] and [`SocketEgress`], its
@@ -180,6 +185,7 @@ mod open;
 mod places;
 #[cfg(feature = "host")]
 mod polling;
+mod proxies;
 mod queued;
 mod serve;
 mod server;
@@ -201,6 +207,7 @@ pub use files::TokioFiles;
 #[cfg(feature = "host")]
 pub use host::{Host, HttpEgress, SocketEgress, TableQueue};
 pub use listen::{LISTEN, PORT, listen_from_environment};
+pub use proxies::{FORWARDED_HEADER, TRUSTED_PROXIES, proxies_from_environment};
 pub use queued::Queued;
 pub use server::Server;
 #[cfg(feature = "host")]

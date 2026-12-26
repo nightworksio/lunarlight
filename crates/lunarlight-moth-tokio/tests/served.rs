@@ -19,10 +19,13 @@ mod served {
     use lunarlight_clock::SystemClock;
     use lunarlight_crypto::SharedKey;
     use lunarlight_crypto_rustcrypto::RustCrypto;
+    use lunarlight_http::proxy::Forwarding;
     use lunarlight_http::{HostName, Listening};
     use lunarlight_json::{New, Node, Step};
     use lunarlight_moth::doctor::{Check, Finding};
-    use lunarlight_moth::{App, Body, Fails, Feature, Health, Limits, Line, Peer, RateLimits};
+    use lunarlight_moth::{
+        App, Body, Fails, Feature, Health, Limits, Line, Peer, RateLimits, TrustedProxies,
+    };
     use lunarlight_moth_auth::{AppAuth, Bearer};
     use lunarlight_moth_otel::{Metered as _, Metering, Scraped as _, Temporality};
     use lunarlight_moth_queue::AppQueues as _;
@@ -192,6 +195,31 @@ mod served {
             notes.push(note);
         }
         notes
+    }
+
+    #[tokio::test]
+    async fn two_clients_of_one_proxy_s_connection_are_each_themselves() {
+        let mut config = Config::new(Backend::Memory);
+        let here = "127.0.0.1".parse().unwrap();
+        config.proxies = TrustedProxies::new(Forwarding::XForwardedFor, [here]).ok();
+        let (host, _said) = configured(config).await;
+        let client =
+            |peer: Option<Peer>| async move { peer.map_or_else(String::new, Peer::subject) };
+        let app = App::new(()).get("/client", client).unwrap();
+        let asked = |client: &str, connection: &str| {
+            format!(
+                "GET /client HTTP/1.1\r\nHost: notes.example\r\nX-Forwarded-For: {client}\r\n\
+                 Connection: {connection}\r\n\r\n"
+            )
+        };
+        let both = asked("192.0.2.7", "keep-alive") + &asked("6.6.6.6, 192.0.2.8", "close");
+        let (answers, served) = served(host, app, |address| async move {
+            raw(address, both.as_bytes()).await
+        })
+        .await;
+        served.unwrap();
+        assert!(answers.contains("\r\n\r\n192.0.2.7HTTP/1.1"), "{answers}");
+        assert!(answers.ends_with("\r\n\r\n192.0.2.8"), "{answers}");
     }
 
     #[tokio::test]

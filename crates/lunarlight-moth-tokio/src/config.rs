@@ -1,12 +1,14 @@
 //! What a native process is told: where it listens, which database it
-//! keeps its state in, where it may reach out to, and how long it gives
-//! its work to finish when it is told to stop.
+//! keeps its state in, where it may reach out to, which proxies stand in
+//! front of it, and how long it gives its work to finish when it is told to
+//! stop.
 
 use std::net::SocketAddr;
 use std::path::PathBuf;
 use std::time::Duration;
 
 use lunarlight_egress::Policy;
+use lunarlight_moth::TrustedProxies;
 use lunarlight_secret::Secret;
 use lunarlight_store::address::Address;
 pub use lunarlight_store::address::DATABASE_URL;
@@ -15,6 +17,7 @@ use lunarlight_store_postgres::Options;
 use crate::connections::{Connections, GRACE};
 use crate::error::{ConfigError, Unaddressed};
 use crate::listen::{LOCAL, listen_from_environment};
+use crate::proxies::proxies_from_environment;
 
 /// How long a SQLite file is waited for while another process writes to
 /// it, unless the configuration says otherwise.
@@ -48,6 +51,11 @@ pub struct Config {
     pub polling: Polling,
     /// How the connections of its clients are held.
     pub connections: Connections,
+    /// The proxies in front of the process, whose word on a request's client
+    /// the application takes, in place of any it named itself with
+    /// `App::trusting`. None unless it is set, and the application is then
+    /// left as it is.
+    pub proxies: Option<TrustedProxies>,
 }
 
 impl Config {
@@ -63,6 +71,7 @@ impl Config {
             grace: GRACE,
             polling: Polling::new(),
             connections: Connections::new(),
+            proxies: None,
         }
     }
 
@@ -74,17 +83,21 @@ impl Config {
     ///   [`Backend::from_address`] reads it, kept as a secret of that name.
     /// - `LISTEN` or else `PORT`: where it listens, as
     ///   [`listen_from_environment`] reads them.
+    /// - `TRUSTED_PROXIES` and `FORWARDED_HEADER`: the proxies in front of
+    ///   it, as [`proxies_from_environment`] reads them.
     ///
     /// # Errors
     ///
     /// [`ConfigError::Missing`] where `DATABASE_URL` is not set,
     /// [`ConfigError::Unreadable`] where `LISTEN` is no socket's address or
-    /// `PORT` no port, and [`ConfigError::Unaddressed`] as
-    /// [`Backend::from_address`] says.
+    /// `PORT` no port, [`ConfigError::Unaddressed`] as
+    /// [`Backend::from_address`] says, and as [`proxies_from_environment`]
+    /// says.
     pub fn from_environment(read: impl Fn(&str) -> Option<String>) -> Result<Self, ConfigError> {
         let address = read(DATABASE_URL).ok_or(ConfigError::Missing(DATABASE_URL))?;
         let mut config = Self::new(Backend::from_address(Secret::named(DATABASE_URL, address))?);
-        config.listen = listen_from_environment(read)?;
+        config.listen = listen_from_environment(&read)?;
+        config.proxies = proxies_from_environment(read)?;
         Ok(config)
     }
 }
