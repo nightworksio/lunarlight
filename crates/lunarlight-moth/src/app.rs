@@ -31,6 +31,7 @@ use crate::group::Scope;
 use crate::guard::Guards;
 use crate::handler::{Answering, Handler};
 use crate::held::{Hold, Unheld};
+use crate::hosted::Features;
 use crate::ids::{RequestId, RequestIds};
 use crate::incoming::Incoming;
 #[cfg(feature = "schedule")]
@@ -101,6 +102,8 @@ pub struct App<C, K: Hold = Unheld> {
     /// What the parts of the application that the core does not know keep
     /// in it, one value of each type.
     extensions: Extensions,
+    /// What the feature crates added to it.
+    pub(crate) features: Features,
     /// Its jobs, in the order they were added.
     #[cfg(feature = "schedule")]
     jobs: Vec<Job<C>>,
@@ -132,6 +135,7 @@ impl<C: Send + Sync + 'static> App<C> {
             unwired: Vec::new(),
             steps: Mutex::new(Vec::new()),
             extensions: Extensions::default(),
+            features: Features::default(),
             #[cfg(feature = "schedule")]
             jobs: Vec::new(),
             afters: Afters::default(),
@@ -157,6 +161,7 @@ impl<C: Send + Sync + 'static, K: Hold> App<C, K> {
             unwired: self.unwired,
             steps: self.steps,
             extensions: self.extensions,
+            features: self.features,
             #[cfg(feature = "schedule")]
             jobs: self.jobs,
             afters: self.afters,
