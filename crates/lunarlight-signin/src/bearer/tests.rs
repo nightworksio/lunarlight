@@ -1,6 +1,6 @@
 use lunarlight_crypto_rustcrypto::RustCrypto;
 use lunarlight_testkit::FakeRandom;
-use lunarlight_token::{Mint, Signing};
+use lunarlight_token::{Kind, Mint, Signing};
 
 use super::*;
 use crate::testing::{Ports, headers, key, run};
@@ -42,10 +42,10 @@ fn a_token_made_for_the_purpose_is_taken() {
 fn a_request_with_no_bearer_token_is_asked_for_one() {
     let ports = Ports::seeded(1);
     let none = run(bearers().check(&crypto(), &ports.clock, &HeaderMap::new()));
-    assert_eq!(none, Err(SignInRefusal::NoBearer));
+    assert_eq!(none, Err(SignInRefusal::NoBearer { needs: &[] }));
     assert_eq!(
         checked(&ports, "Basic YWxhZGRpbjpvcGVuc2VzYW1l"),
-        Err(SignInRefusal::NoBearer)
+        Err(SignInRefusal::NoBearer { needs: &[] })
     );
 }
 
@@ -73,12 +73,10 @@ fn a_token_that_is_refused_is_refused_by_its_kind() {
 }
 
 #[test]
-fn an_authorization_that_cannot_be_read_or_is_there_twice_is_malformed() {
+fn an_authorization_that_cannot_be_read_or_is_there_twice_is_unread() {
     let ports = Ports::seeded(1);
     let token = minted(&ports, "api-1", "api", "account-7");
-    let malformed = Err(SignInRefusal::Bearer {
-        reason: Kind::Malformed,
-    });
+    let unread = Err(SignInRefusal::Unread);
     let bearer = format!("Bearer {token}");
     let twice = headers(&[
         ("authorization", bearer.as_str()),
@@ -86,15 +84,15 @@ fn an_authorization_that_cannot_be_read_or_is_there_twice_is_malformed() {
     ]);
     assert_eq!(
         run(bearers().check(&crypto(), &ports.clock, &twice)),
-        malformed
+        unread
     );
     assert_eq!(
         checked(&ports, "Bearer"),
-        malformed,
+        unread,
         "the scheme with no token"
     );
-    assert_eq!(checked(&ports, "Bearer realm=\"api\""), malformed);
-    assert_eq!(checked(&ports, "Bearer a b"), malformed);
+    assert_eq!(checked(&ports, "Bearer realm=\"api\""), unread);
+    assert_eq!(checked(&ports, "Bearer a b"), unread);
 }
 
 #[test]

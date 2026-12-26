@@ -188,7 +188,12 @@ fn a_route_names_the_scopes_it_needs() {
     // No key, and one that is not taken, are each asked for one that is.
     let none = get(&app, "/write", HeaderMap::new());
     assert_eq!(none.status(), StatusCode::UNAUTHORIZED);
-    assert_eq!(none.headers()[WWW_AUTHENTICATE], "Bearer");
+    let scoped = "Bearer scope=\"notes:write\"";
+    assert_eq!(none.headers()[WWW_AUTHENTICATE], scoped);
+    let unread = get(&app, "/write", bearing("Bearer"));
+    assert_eq!(unread.status(), StatusCode::BAD_REQUEST);
+    let invalid = "Bearer error=\"invalid_request\"";
+    assert_eq!(unread.headers()[WWW_AUTHENTICATE], invalid);
     let bad = get(&app, "/write", bearing("Bearer acme_no"));
     assert_eq!(bad.status(), StatusCode::UNAUTHORIZED);
     // A key that lacks the scope is told which.

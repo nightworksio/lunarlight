@@ -147,11 +147,11 @@ fn a_request_with_no_key_is_asked_for_one() {
     let held = Ports::seeded(1);
     let access = access_keys();
     let none = run(access.check(&*held.kv, &held.clock, &HeaderMap::new()));
-    assert_eq!(none, Err(SignInRefusal::NoBearer));
+    assert_eq!(none, Err(SignInRefusal::NoBearer { needs: &[] }));
     let basic = carried(&access, &held, "Basic YWxhZGRpbjpvcGVuc2VzYW1l");
-    assert_eq!(basic, Err(SignInRefusal::NoBearer));
+    assert_eq!(basic, Err(SignInRefusal::NoBearer { needs: &[] }));
     let empty = carried(&access, &held, "Bearer");
-    assert_eq!(empty, Err(fault(KeyFault::Mistyped)));
+    assert_eq!(empty, Err(SignInRefusal::Unread));
 }
 
 #[test]

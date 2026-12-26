@@ -25,7 +25,9 @@ nothing prints one.
 - **Bearer tokens.** A client carries a `token` made for one purpose
   under the application's keys in its `Authorization` (RFC 6750). None,
   or credentials of another scheme, is `no_bearer`, answered `401` with
-  a `Bearer` challenge; a token malformed, forged, made for another
+  a `Bearer` challenge; an `Authorization` that cannot be read, is there
+  twice or has no token is `unread_authorization`, `400` with a challenge of
+  `invalid_request` (section 3.1); a token malformed, forged, made for another
   purpose or out of its time is `bearer`, with a challenge that names it
   invalid.
 - **Sessions.** A session's cookie is `__Host-session` unless the
@@ -336,11 +338,15 @@ nothing prints one.
   mistyped is refused with nothing asked of the store. It is shown once and
   kept as its SHA-256, whose digits are its id in its holder's list.
 - **A key carried.** It is the bearer credential of a request (RFC 6750,
-  section 2.1). None is `no_bearer`, and one mistyped, unknown, out of its
-  time or of before its holder's sessions were ended is `access_key`,
-  `401` with a challenge that names it invalid, why for the log alone. An
-  application whose keys outlive a reset asks for that by name. Its last
-  use is written at most once an hour.
+  section 2.1). None is `no_bearer`, one that cannot be read
+  `unread_authorization`, and one mistyped, unknown, out of its
+  time or ended is `access_key`, `401` with a challenge that names it
+  invalid, why for the log alone. Its last use is written at most once an
+  hour.
+- **A key ended.** It keeps the epoch of the session it was made in, or of
+  the key that made it, and is ended with the sessions of that epoch, however
+  late the request that made it was finished. An application whose keys
+  outlive a reset asks for that by name.
 - **A key revoked.** Its record goes first and its place in the list
   after, so a key said to be revoked opens nothing. Somebody else's key is
   `not_found` as one that is not there is, for the same read of the store.

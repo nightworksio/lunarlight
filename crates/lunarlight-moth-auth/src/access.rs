@@ -165,14 +165,14 @@ pub enum AccessRefused {
 }
 
 impl AccessRefused {
-    /// Its kind, in `snake_case`: `no_access_token`, `unread_access_token`,
+    /// Its kind, in `snake_case`: `no_access_token`, `unread_authorization`,
     /// `insufficient_scope`, `unchecked_access_token` or
     /// `refused_access_token`.
     #[must_use]
     pub const fn kind(&self) -> &'static str {
         match self {
             Self::Absent => "no_access_token",
-            Self::Unread => "unread_access_token",
+            Self::Unread => "unread_authorization",
             Self::Refused(Refused::Scope) => "insufficient_scope",
             Self::Refused(Refused::Unchecked(_)) => "unchecked_access_token",
             Self::Refused(_) => "refused_access_token",
@@ -446,7 +446,7 @@ impl AccessAdmission {
         headers: &HeaderMap,
     ) -> Result<Arc<lunarlight_oauth::AccessToken>, AccessRefused> {
         let presented = Bearers::presented(headers).map_err(|refused| match refused {
-            SignInRefusal::NoBearer => AccessRefused::Absent,
+            SignInRefusal::NoBearer { .. } => AccessRefused::Absent,
             _ => AccessRefused::Unread,
         })?;
         let (http, clock) = (&*self.http, &*self.clock);

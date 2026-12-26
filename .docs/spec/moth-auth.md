@@ -47,7 +47,10 @@ of a handler.
   credential carries them: a type of the application's that is `Scopes`,
   by which it takes an `AccessToken<S>` or an `AccessKey<S>`. No key, or
   one not taken, is `401`, and one that lacks a scope `403`
-  `insufficient_scope` (RFC 6750, section 3.1).
+  `insufficient_scope` (RFC 6750, section 3.1). With no credential the
+  challenge names the route's scopes; a `Bearer` has none to name.
+- **Credentials that cannot be read.** Whichever of the three a route
+  takes, they are `unread_authorization`, `400` with `invalid_request`.
 - **A second factor.** A half sign-in is no session, so a route that takes
   a `Session` refuses it with `no_session`. Its step is a handler's, which
   awaits `SecondFactor` with the ports of the context.

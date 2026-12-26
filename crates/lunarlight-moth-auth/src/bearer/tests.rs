@@ -34,6 +34,11 @@ fn a_handler_takes_the_bearer_a_request_was_admitted_with() {
     assert_eq!(challenged(HeaderMap::new()), "Bearer");
     assert_eq!(challenged(bearing("Bearer abc")), invalid);
     assert_eq!(challenged(bearing(&ports.authorized("api-2"))), invalid);
+    // One that cannot be read is no token to judge.
+    let unread = get(&app, "/me", bearing("Bearer"));
+    assert_eq!(unread.status(), StatusCode::BAD_REQUEST);
+    let request = "Bearer error=\"invalid_request\"";
+    assert_eq!(unread.headers()[WWW_AUTHENTICATE], request);
     ports.later(LEEWAY.as_secs().saturating_add(3600));
     assert_eq!(challenged(bearing(&bearer)), invalid);
 }
@@ -67,6 +72,6 @@ fn a_bearer_is_read_from_the_extensions_of_a_request_admitted_past_the_router() 
     assert_eq!(Bearer::from((*bearer).clone()), bearer);
     assert_eq!(
         admitted(HeaderMap::new()),
-        Err(AuthRefusal(SignInRefusal::NoBearer))
+        Err(AuthRefusal(SignInRefusal::NoBearer { needs: &[] }))
     );
 }

@@ -21,9 +21,13 @@ use lunarlight_clock::Clock;
 use lunarlight_crypto::Verifier;
 use lunarlight_http::{Authorization, Headers};
 use lunarlight_secret::Secret;
-use lunarlight_token::{Claims, Expect, Keys, Kind, LEEWAY, MOST_SUBJECT_BYTES};
+use lunarlight_token::{Claims, Expect, Keys, LEEWAY, MOST_SUBJECT_BYTES};
 
 use crate::refused::SignInRefusal;
+
+/// The refusal of a request with no bearer credential, whose route is not
+/// known here.
+const NO_BEARER: SignInRefusal = SignInRefusal::NoBearer { needs: &[] };
 
 /// What setting the refusal of an issuer no token names, names.
 const ISSUER: &str = "bearer token's issuer";
@@ -114,26 +118,23 @@ impl Bearers {
     /// # Errors
     ///
     /// [`SignInRefusal::NoBearer`] where they carry no `Authorization`, or
-    /// credentials of another scheme, and [`SignInRefusal::Bearer`] where
+    /// credentials of another scheme, and [`SignInRefusal::Unread`] where
     /// the `Authorization` cannot be read, is there twice, or is of the
     /// `Bearer` scheme with no token.
     pub fn presented(headers: &HeaderMap) -> Result<Secret<String>, SignInRefusal> {
-        let unread = || SignInRefusal::Bearer {
-            reason: Kind::Malformed,
-        };
         let Some(authorization) = Authorization::read(&Headers::from(headers)) else {
             return Err(if headers.contains_key(AUTHORIZATION) {
-                unread()
+                SignInRefusal::Unread
             } else {
-                SignInRefusal::NoBearer
+                NO_BEARER
             });
         };
         // Credentials of another scheme are no bearer token, which is asked
         // for; the `Bearer` scheme with no token in it is one unread.
         match authorization.bearer() {
             Some(token) => Ok(token.clone()),
-            None if authorization.is("Bearer") => Err(unread()),
-            None => Err(SignInRefusal::NoBearer),
+            None if authorization.is("Bearer") => Err(SignInRefusal::Unread),
+            None => Err(NO_BEARER),
         }
     }
 
@@ -143,7 +144,7 @@ impl Bearers {
     /// # Errors
     ///
     /// As [`presented`](Self::presented) says; [`SignInRefusal::Bearer`]
-    /// too where `lunarlight-token` refuses the token; and
+    /// where `lunarlight-token` refuses the token; and
     /// [`SignInRefusal::Setting`] where the purpose is none a token carries
     /// or the verifier could not check with a key.
     pub async fn check<V, C>(

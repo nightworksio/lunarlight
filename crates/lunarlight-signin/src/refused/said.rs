@@ -39,6 +39,17 @@ pub(crate) const NO_BEARER: Said = Said {
     ],
 };
 
+pub(crate) const UNREAD: Said = Said {
+    kind: "unread_authorization",
+    status: StatusCode::BAD_REQUEST,
+    sentence: "the request's credentials cannot be read",
+    explained: [
+        "The request's credentials cannot be read.",
+        UNDONE,
+        "Send one Authorization, of the word Bearer and one credential.",
+    ],
+};
+
 pub(crate) const BEARER: Said = Said {
     kind: "bearer",
     status: StatusCode::UNAUTHORIZED,

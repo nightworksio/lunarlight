@@ -26,8 +26,17 @@ use said::Said;
 #[non_exhaustive]
 pub enum SignInRefusal {
     /// The request carries no bearer token, or credentials of another
-    /// scheme: `401`, with a `Bearer` challenge.
-    NoBearer,
+    /// scheme: `401`, with a `Bearer` challenge that names the scopes its
+    /// route needs, where it needs any.
+    NoBearer {
+        /// The scopes the route needs of the credential it asks for: none
+        /// where what refused it does not know the route.
+        needs: &'static [&'static str],
+    },
+    /// The request's `Authorization` cannot be read, is there twice, or is
+    /// of the `Bearer` scheme with no token. `400`, with a `Bearer` challenge
+    /// naming the request invalid (RFC 6750, section 3.1).
+    Unread,
     /// The request's bearer token is not one the application takes:
     /// malformed, forged, for another purpose, or out of its time. `401`,
     /// with a `Bearer` challenge naming the token invalid.
@@ -232,7 +241,9 @@ impl SignInRefusal {
     }
 
     /// The challenge its answer's `WWW-Authenticate` carries: `Bearer` for
-    /// a request with no bearer token, one that names the token invalid for
+    /// a request with no bearer token, with the scopes its route needs, one
+    /// that names the request invalid where its credentials cannot be read,
+    /// one that names the token invalid for
     /// a request whose token or access key is refused, and one that names
     /// the scopes a route asks for where a credential lacks one (RFC 6750,
     /// section 3). None for any other: a session's cookie is no scheme of
@@ -240,14 +251,25 @@ impl SignInRefusal {
     #[must_use]
     pub fn challenge(&self) -> Option<Cow<'static, str>> {
         match self {
-            Self::NoBearer => Some(Cow::Borrowed("Bearer")),
+            #[cfg(feature = "access-key")]
+            Self::NoBearer {
+                needs: needs @ [_, ..],
+            } => challenged(BearerChallenge::new(), needs),
+            Self::NoBearer { .. } => Some(Cow::Borrowed("Bearer")),
+            Self::Unread => Some(Cow::Borrowed("Bearer error=\"invalid_request\"")),
             Self::Bearer { .. } | Self::BearerEnded => {
                 Some(Cow::Borrowed("Bearer error=\"invalid_token\""))
             }
             #[cfg(feature = "access-key")]
-            Self::AccessKey { .. } => challenged(BearerFault::InvalidToken, &[]),
+            Self::AccessKey { .. } => {
+                let invalid = BearerChallenge::new().fault(BearerFault::InvalidToken);
+                challenged(invalid, &[])
+            }
             #[cfg(feature = "access-key")]
-            Self::Scope { needs } => challenged(BearerFault::InsufficientScope, needs),
+            Self::Scope { needs } => {
+                let lacking = BearerChallenge::new().fault(BearerFault::InsufficientScope);
+                challenged(lacking, needs)
+            }
             _ => None,
         }
     }
@@ -275,7 +297,8 @@ impl SignInRefusal {
     /// The row of the table that says what it says.
     const fn said(&self) -> &'static Said {
         match self {
-            Self::NoBearer => &said::NO_BEARER,
+            Self::NoBearer { .. } => &said::NO_BEARER,
+            Self::Unread => &said::UNREAD,
             Self::Bearer { .. } => &said::BEARER,
             Self::BearerEnded => &said::BEARER_ENDED,
             #[cfg(feature = "access-key")]
@@ -383,11 +406,10 @@ impl fmt::Debug for SignInRefusal {
 
 impl std::error::Error for SignInRefusal {}
 
-/// The challenge that names `fault` and `scopes`, as `oauth` writes one;
-/// none where a scope is one no challenge can name.
+/// `challenge`, naming `scopes` as well, as `oauth` writes one; none where a
+/// scope is one no challenge can name.
 #[cfg(feature = "access-key")]
-fn challenged(fault: BearerFault, scopes: &[&str]) -> Option<Cow<'static, str>> {
-    let challenge = BearerChallenge::new().fault(fault);
+fn challenged(challenge: BearerChallenge, scopes: &[&str]) -> Option<Cow<'static, str>> {
     let challenge = scopes.iter().fold(challenge, |all, scope| all.scope(scope));
     challenge.header().ok().map(Cow::Owned)
 }

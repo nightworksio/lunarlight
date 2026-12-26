@@ -6,7 +6,8 @@ use super::*;
 /// One refusal of every kind.
 pub(crate) fn every() -> Vec<SignInRefusal> {
     vec![
-        SignInRefusal::NoBearer,
+        SignInRefusal::NoBearer { needs: &[] },
+        SignInRefusal::Unread,
         SignInRefusal::Bearer {
             reason: lunarlight_token::Kind::Expired,
         },
@@ -85,6 +86,11 @@ pub(crate) fn every() -> Vec<SignInRefusal> {
 /// [`every`].
 const EXPECTED: &[(&str, u16, &str)] = &[
     ("no_bearer", 401, "the request carries no bearer token"),
+    (
+        "unread_authorization",
+        400,
+        "the request's credentials cannot be read",
+    ),
     (
         "bearer",
         401,
@@ -293,6 +299,10 @@ fn a_refusal_of_a_bearer_credential_alone_challenges() {
         challenged,
         [
             ("no_bearer", "Bearer".to_owned()),
+            (
+                "unread_authorization",
+                "Bearer error=\"invalid_request\"".to_owned()
+            ),
             ("bearer", invalid.to_owned()),
             ("bearer_ended", invalid.to_owned()),
             ("access_key", invalid.to_owned()),
@@ -302,6 +312,13 @@ fn a_refusal_of_a_bearer_credential_alone_challenges() {
             ),
         ]
     );
+    // Whoever sends nothing learns which scopes to ask for.
+    let needs = &["notes:read", "notes:write"];
+    let none = SignInRefusal::NoBearer { needs }.challenge();
+    let scoped = "Bearer scope=\"notes:read notes:write\"";
+    assert_eq!(none.as_deref(), Some(scoped));
+    let bare = SignInRefusal::NoBearer { needs: &[] }.challenge();
+    assert_eq!(bare.as_deref(), Some("Bearer"));
     // A scope no challenge can name is asked for by no route that is wired.
     let odd = SignInRefusal::Scope { needs: &["a b"] };
     assert_eq!(odd.challenge(), None);

@@ -300,7 +300,7 @@ fn each_refusal_says_its_kind_and_its_status_and_keeps_its_cause_for_the_log() {
     let scope = AccessRefused::Refused(Refused::Scope);
     for (refused, kind, status, cause) in [
         (AccessRefused::Absent, "no_access_token", 401, None),
-        (AccessRefused::Unread, "unread_access_token", 400, None),
+        (AccessRefused::Unread, "unread_authorization", 400, None),
         (scope, "insufficient_scope", 403, Some("insufficient_scope")),
         (expired, "refused_access_token", 401, Some("expired")),
         (unchecked, "unchecked_access_token", 503, Some("unanswered")),

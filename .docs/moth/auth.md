@@ -830,8 +830,9 @@ async fn write(key: AccessKey<Writes>) -> String {
 }
 ```
 
-No key, or a bad one, is `401`. A key without the scope is `403`
-`insufficient_scope`, and the challenge names the scope (RFC 6750). An
+No key, or a bad one, is `401`, and an `Authorization` that cannot be read
+is `400`. A key without the scope is `403` `insufficient_scope`. The
+challenge names the scope where there is no key or it lacks one (RFC 6750). An
 application that names what is no scope does not start.
 
 ## Policies

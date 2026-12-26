@@ -78,7 +78,12 @@ impl<S: Scopes> AccessKey<S> {
         let Some(Keyed(found)) = extensions.get::<Keyed>() else {
             return Err(AuthRefusal(SignInRefusal::Setting { what: UNADMITTED }));
         };
-        let key = found.clone()?;
+        let key = found.clone().map_err(|refused| match refused {
+            // The admission does not know the route, whose scopes tell
+            // whoever sent no key what to ask one with.
+            SignInRefusal::NoBearer { .. } => SignInRefusal::NoBearer { needs: S::SCOPES },
+            refused => refused,
+        })?;
         key.granted(S::SCOPES)?;
         Ok(Self {
             key,

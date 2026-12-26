@@ -351,6 +351,7 @@ impl AccessKeys {
     /// # Errors
     ///
     /// [`SignInRefusal::NoBearer`] where they carry no bearer credential;
+    /// [`SignInRefusal::Unread`] where their `Authorization` cannot be read;
     /// [`SignInRefusal::AccessKey`] where it is none that is taken, whose
     /// [`KeyFault`] says why to the log alone; [`SignInRefusal::Store`]
     /// where the store did not answer; and [`SignInRefusal::Setting`] where
@@ -365,10 +366,7 @@ impl AccessKeys {
         K: Kv + ?Sized,
         C: Clock + ?Sized,
     {
-        let presented = Bearers::presented(headers).map_err(|refused| match refused {
-            SignInRefusal::NoBearer => refused,
-            _ => faulty(KeyFault::Mistyped),
-        })?;
+        let presented = Bearers::presented(headers)?;
         if !self.is_written(presented.expose()) {
             return Err(faulty(KeyFault::Mistyped));
         }

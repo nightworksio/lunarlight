@@ -11,7 +11,7 @@ use crate::testing::{body, get};
 
 /// A refusal of each shape: of a bearer token, of a wait, with a reason
 /// for the log, and with none.
-fn each() -> [SignInRefusal; 12] {
+fn each() -> [SignInRefusal; 13] {
     [
         SignInRefusal::Scope {
             needs: &["notes:write"],
@@ -20,7 +20,10 @@ fn each() -> [SignInRefusal; 12] {
             reason: lunarlight_signin::KeyFault::Unknown,
         },
         SignInRefusal::SecondFactor,
-        SignInRefusal::NoBearer,
+        SignInRefusal::NoBearer {
+            needs: &["notes:write"],
+        },
+        SignInRefusal::Unread,
         SignInRefusal::Bearer {
             reason: Kind::Expired,
         },
