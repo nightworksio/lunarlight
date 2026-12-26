@@ -588,6 +588,11 @@ it was given and hands each batch its queue delivers to its consumer.
 What a queue is, how often a message is tried and why one is set aside,
 is [`queue`](l3-work.md)'s, a component of the kit.
 
+An event that several parts of an application act on has its receivers
+listed in one `Receivers`, which `app.receivers` takes whole, so that each
+one listed is consumed. Each is a queue of its own on every host: a name in
+the table, a queue of Workers Queues with a binding, or a queue of SQS.
+
 | Host | The queue | A message tried again | A message set aside |
 |------|-----------|-----------------------|---------------------|
 | A native process, Spin | a table of the SQL store, polled from a timer or a cron trigger | due again after its wait | kept in the table with its reason, until taken up again |

@@ -16,6 +16,7 @@ What is here:
   of its queues, `app.queue(consumer)`, each queue's name taken once,
   and through which its host reads them, `app.queues()`, to hand each
   delivery to.
+  `app.receivers(receivers)` adds one for each receiver of an event.
 - `Consumers`, the part of an application they are, which a host that
   delivers messages names among what it runs.
 - `SetAside`, where the application keeps the messages set aside, given

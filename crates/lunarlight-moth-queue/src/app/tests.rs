@@ -3,7 +3,8 @@ use std::time::Duration;
 
 use lunarlight_json::{New, Node};
 use lunarlight_queue::{
-    Delivery, Envelope, Failure, MessageId, Queue, QueueName, Received, SqlQueue, Unfit, Verdict,
+    Delivery, Envelope, Failure, MessageId, Queue, QueueName, Received, SqlQueue, Tries, Unfit,
+    Verdict,
 };
 use lunarlight_rand::Undrawn;
 use lunarlight_store::Dialect;
@@ -74,6 +75,32 @@ fn a_host_that_owns_the_consumers_takes_them_out() {
     assert_eq!(queues.names().collect::<Vec<_>>(), [&mail()]);
     assert!(app.queues().is_none());
     assert!(app.take_queues().is_none());
+}
+
+#[test]
+fn each_receiver_of_an_event_is_consumed_beside_the_queues() {
+    let done = |_: Received<Nudge>| async { Ok::<(), Failure>(()) };
+    let receiving = |name: &str| {
+        let envelope = Envelope::new("/nudges", "example.nudge.sent").unwrap();
+        let name = QueueName::new(name).unwrap();
+        Receivers::<Nudge>::new(envelope)
+            .with(name, Tries::STANDARD, done, Undrawn)
+            .unwrap()
+    };
+    let app = App::new(())
+        .queue(consumer("mail"))
+        .unwrap()
+        .receivers(receiving("counting"))
+        .unwrap();
+    let names: Vec<&str> = app
+        .queues()
+        .unwrap()
+        .names()
+        .map(QueueName::as_str)
+        .collect();
+    assert_eq!(names, ["counting", "mail"]);
+    let doubled = app.receivers(receiving("mail")).unwrap_err();
+    assert_eq!(doubled.queue(), &mail());
 }
 
 #[test]

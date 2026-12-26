@@ -2,7 +2,7 @@
 //! the application for its host to hand each delivery to.
 
 use lunarlight_moth::{App, Feature, Hold};
-use lunarlight_queue::{Consumer, Doubled, Handler, Letters, Message, Queues};
+use lunarlight_queue::{Consumer, Doubled, Handler, Letters, Message, Queues, Receivers};
 use lunarlight_rand::Random;
 
 /// What an application gains with this crate: a consumer for each of its
@@ -61,6 +61,17 @@ pub trait AppQueues: Sized {
         M: Message + 'static,
         H: Handler<M> + Send + 'static,
         R: Random + Send + 'static;
+
+    /// The application, with a consumer for each of `receivers`: every one
+    /// of an event's, which its handlers send through
+    /// [`Receivers::topic`]. So a receiver that is listed is one that is
+    /// consumed.
+    ///
+    /// # Errors
+    ///
+    /// [`Doubled`] where the application has a consumer of a receiver's
+    /// queue already.
+    fn receivers<M: Message + 'static>(self, receivers: Receivers<M>) -> Result<Self, Doubled>;
 
     /// Each consumer of the application, by its queue's name: what its host
     /// hands a delivery to. None where it consumes no queue.
@@ -135,6 +146,11 @@ impl<C: Send + Sync + 'static, K: Hold> AppQueues for App<C, K> {
     {
         let queues = self.take_queues().unwrap_or_default();
         Ok(self.keep(Consumers(queues.with(consumer)?)))
+    }
+
+    fn receivers<M: Message + 'static>(mut self, receivers: Receivers<M>) -> Result<Self, Doubled> {
+        let queues = self.take_queues().unwrap_or_default();
+        Ok(self.keep(Consumers(queues.and(receivers.into_queues())?)))
     }
 
     fn queues(&self) -> Option<&Queues> {
