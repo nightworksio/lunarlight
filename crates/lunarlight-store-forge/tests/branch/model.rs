@@ -18,15 +18,14 @@
 use std::collections::{BTreeMap, BTreeSet, VecDeque};
 use std::future::Future;
 use std::hash::{DefaultHasher, Hash as _, Hasher as _};
-use std::pin::Pin;
 use std::sync::{Mutex, MutexGuard, PoisonError};
-use std::task::{Context, Poll};
 
 use lunarlight_encoding::{decode_base64, encode_base64};
 use lunarlight_forge::{Forge, Repository};
 use lunarlight_http::form::{Form, Limits};
 use lunarlight_http::{Headers, Http, HttpError, Method, Request, Response, UnansweredKind};
 use lunarlight_secret::SecretText;
+use lunarlight_testkit::a_turn;
 use serde_json::{Value, json};
 
 /// The branch the store is kept in.
@@ -354,29 +353,11 @@ impl Model {
 
 impl Http for Model {
     fn send(&self, request: Request) -> impl Future<Output = Result<Response, HttpError>> + Send {
-        Turn {
-            answer: Some(self.answer(&request)),
-            waited: false,
+        let answer = self.answer(&request);
+        async move {
+            a_turn().await;
+            answer
         }
-    }
-}
-
-/// An answer handed over once its future has been told to wait.
-struct Turn {
-    answer: Option<Result<Response, HttpError>>,
-    waited: bool,
-}
-
-impl Future for Turn {
-    type Output = Result<Response, HttpError>;
-
-    fn poll(mut self: Pin<&mut Self>, context: &mut Context<'_>) -> Poll<Self::Output> {
-        if !self.waited {
-            self.waited = true;
-            context.waker().wake_by_ref();
-            return Poll::Pending;
-        }
-        Poll::Ready(self.answer.take().expect("an answer is handed over once"))
     }
 }
 
