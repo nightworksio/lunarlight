@@ -259,6 +259,13 @@ The other engines that speak to a service are in
   listed and read. One directory is listed with each blob's size. A file
   is read at any reference with its ETag, or as its bytes alone, asked
   again only where they changed.
+- `confirmed_tree` and `confirmed_directory` list a tree, and find nothing
+  only where nothing is there. Forgejo answers `400` of a tree that is not
+  there and of one it could not read alike. So they list the directory
+  above, and the one above that where it is not read either, up to the
+  root: a tree one of them names is refused, and one that none names is
+  nothing. Where the root is not read, the commit says whether it is there.
+  `vectors/forge/pages/`.
 - `last_commit` reads the last commit of a reference that changed a
   path, a file or what lies below a directory, as one page of one commit
   of the forge's listing, or nothing where none did. Its committer's time
