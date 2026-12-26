@@ -72,7 +72,7 @@ and sized.
 - Text: `locale`, `messageformat`, `lines`, `glob`, `named`.
 - Time: `clock`, `backoff`, `pace`, `calendar`, `schedule`, `ical`.
 - Data and the web: `statement`, `ident`, `crawl`, `jsonld`, `hls`,
-  `activitypub`.
+  `activitypub`, `browser`.
 - Services and tools: `mail`, `gateway`, `mcp`, `forge`, `ci`,
   `version`, `problem`, `trace`, `doctor`, `cassette`.
 

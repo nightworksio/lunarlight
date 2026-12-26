@@ -171,7 +171,7 @@ The others are in [L2 engines](l2.md),
   not what it says; its `DurationError` and `Stop` implement
   `Problem\Explain` where the build carries `problem`.
 
-## L2 `lunarlight-browser` (Rust only)
+## L2 `lunarlight-browser` (Rust + TS)
 
 - A browser driven over its WebSocket, with no I/O and no runtime, in
   the two protocols browsers speak there: the Chrome DevTools Protocol
@@ -240,5 +240,10 @@ The others are in [L2 engines](l2.md),
   feature an `Error` and a `Reason` explain themselves as a `Problem`.
   Vectors under `vectors/browser/`, written by hand from the published
   protocols and not recorded from a browser.
+- The TS package holds both protocols' frames and the run with its own
+  code and answers the same vectors. Times are `Date`s, waits
+  milliseconds, and a command's id a number, so a run sends up to
+  2^53 − 1 of them. It leaves carrying a run over a socket to the
+  caller: `Driven` is the crate's alone.
 - Safari is not driven: it speaks neither protocol over a WebSocket of
   its own, only `safaridriver`'s HTTP.

@@ -11,7 +11,7 @@ nothing fetched that the caller did not send.
 | [`jsonld`](#jsonld) | the JSON-LD blocks of a page, as a browser finds them | yes | yes | yes |
 | [`hls`](#hls) | HLS playlists read, with every address resolved | yes | | yes |
 | [`activitypub`](#activitypub) | an inbox's checks, and deliveries and fetches as requests | yes | | yes |
-| [`browser`](#browser) | a browser driven over its WebSocket, and screenshots of marked elements | yes | | |
+| [`browser`](#browser) | a browser driven over its WebSocket, and screenshots of marked elements | yes | | yes |
 
 ## `feed`
 
