@@ -14,6 +14,7 @@
     "ok": {
       "id": 9,
       "name": "app",
+      "title": "app",
       "path": "acme/app",
       "url": "https://gitlab.com/acme/app",
       "visibility": "public",

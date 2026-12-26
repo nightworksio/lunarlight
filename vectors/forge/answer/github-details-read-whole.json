@@ -14,6 +14,7 @@
     "ok": {
       "id": 1,
       "name": "app",
+      "title": "app",
       "path": "acme/app",
       "url": "https://github.com/acme/app",
       "visibility": "internal",
