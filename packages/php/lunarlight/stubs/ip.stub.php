@@ -279,6 +279,18 @@ namespace Lunarlight\Ip {
         {
         }
 
+        /**
+         * The ranges whose addresses are not public, in the order of their addresses, IPv4's first,
+         * with none a wider one holds: the table {@see Address::public} judges by, for a firewall's
+         * rules or a list an application shows. An address is asked of {@see Address::public}, as an
+         * IPv6 one that carries an IPv4 one is judged by the IPv4 one, which no range says.
+         *
+         * @return list<Range>
+         */
+        public static function notPublic(): array
+        {
+        }
+
         /** The first address of the range. */
         public function first(): Address
         {

@@ -34,6 +34,7 @@ final class IpVectorsTest extends VectorsTestCase
                 'key' => (string) Range::key(Address::read($input->text('address'))),
                 'special' => array_map(self::block(...), Address::read($input->text('address'))->special()),
                 'public' => Address::read($input->text('address'))->public(),
+                'not-public' => array_map(strval(...), Range::notPublic()),
                 default => throw new RuntimeException("no kind of case {$kind}"),
             }];
         } catch (IpError $refused) {
