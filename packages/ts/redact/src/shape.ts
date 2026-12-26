@@ -218,13 +218,6 @@ export const shapes: readonly Shape[] = [
         name: 'cloudflare',
         pattern: 'cf(?:k|ut|at)_[A-Za-z0-9_-]{40,}|cfoat_[A-Za-z0-9._-]{20,}',
     },
-    // A signed token of `lunarlight-token`'s form. Its first part, `llt1`, is there for scanners
-    // to find, and every part after it is held to the form, so a dotted name that starts with it
-    // is left alone.
-    {
-        name: 'lunarlight_token',
-        pattern: String.raw`llt1\.[A-Za-z0-9_-]{1,64}\.[A-Za-z0-9_-]{1,64}\.(?:0|[1-9][0-9]{0,10})\.[1-9][0-9]{0,10}\.[A-Za-z0-9_-]{22}\.[A-Za-z0-9_-]{0,171}\.[A-Za-z0-9_-]{43,86}`,
-    },
     // An IBAN, electronically or in groups of four, as ISO 13616 writes one, and what is glued to its
     // end, so that its checksum can tell whether it goes on past its length. What is before it is
     // asked for as before a JWT: a code inside a longer one is none.
