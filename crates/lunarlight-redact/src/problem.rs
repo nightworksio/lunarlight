@@ -9,7 +9,7 @@ use crate::{Leak, RuleError, TooMany};
 const MEANS: &str = "No redactor was made, so nothing is redacted until the rules are changed.";
 
 /// The error's own sentence is the detail. It carries a marker, a rule's
-/// name or a pattern's fault, and never a known value.
+/// name or a pattern's fault, and never a known value or a byte of a key.
 impl Explain for RuleError {
     fn explain(&self, code: Code) -> Problem {
         let (what, todo) = match self {
@@ -24,6 +24,10 @@ impl Explain for RuleError {
             Self::Known => (
                 "The known values are too many or too long to be looked for at once.".to_owned(),
                 "Hand over fewer values, and credentials alone.",
+            ),
+            Self::MarkerKey => (
+                "The key markers are drawn with is too short.".to_owned(),
+                "Give a key of 32 random bytes or more.",
             ),
         };
         Problem::new(code, what, MEANS, todo).with_detail(&self.to_string())
@@ -90,6 +94,12 @@ mod tests {
                 "The known values are too many or too long to be looked for at once.",
                 "Hand over fewer values, and credentials alone.",
                 "the known values are too many or too long to be looked for at once",
+            ),
+            (
+                RuleError::MarkerKey,
+                "The key markers are drawn with is too short.",
+                "Give a key of 32 random bytes or more.",
+                "the key markers are drawn with is shorter than 32 bytes",
             ),
         ] {
             let problem = error.explain(NO_RULES);

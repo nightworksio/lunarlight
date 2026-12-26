@@ -614,7 +614,8 @@ fn is_authorization(name: &[u8]) -> bool {
     name.to_ascii_lowercase().ends_with(b"authorization")
 }
 
-fn is_one_of(words: &[&str], text: &[u8]) -> bool {
+/// Whether `text` is one of `words`, in either case.
+pub(crate) fn is_one_of(words: &[&str], text: &[u8]) -> bool {
     words
         .iter()
         .any(|word| text.eq_ignore_ascii_case(word.as_bytes()))

@@ -802,6 +802,7 @@ fn a_line_left_after_the_last_reading_is_written_as_the_marker() {
         Keys::none(),
         Vec::new(),
         None,
+        None,
     )
     .unwrap();
     let mut report = Report::default();

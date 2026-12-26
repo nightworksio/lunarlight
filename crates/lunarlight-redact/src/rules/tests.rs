@@ -3,7 +3,16 @@ use crate::Redactor;
 use crate::testing::{joined, known, pairs, taken};
 
 fn rules(values: &[&str], shapes: Vec<Shape>) -> Rules {
-    Rules::new("[X]", &known(values), false, Keys::none(), shapes, None).unwrap()
+    Rules::new(
+        "[X]",
+        &known(values),
+        false,
+        Keys::none(),
+        shapes,
+        None,
+        None,
+    )
+    .unwrap()
 }
 
 fn redacted(rules: &Rules, text: &str) -> (String, Report) {
@@ -23,7 +32,7 @@ fn shape(name: &str, pattern: &str) -> Shape {
 fn a_marker_must_be_told_from_what_is_around_it() {
     for marker in ["", " ", "***", "a\nb", "a\rb", "xyx", "abcab"] {
         assert_eq!(
-            Rules::new(marker, &[], false, Keys::none(), Vec::new(), None).unwrap_err(),
+            Rules::new(marker, &[], false, Keys::none(), Vec::new(), None, None).unwrap_err(),
             RuleError::Marker {
                 marker: marker.to_owned()
             }
@@ -31,7 +40,7 @@ fn a_marker_must_be_told_from_what_is_around_it() {
     }
     for marker in ["[REDACTED]", "(set, not shown)", "*", "aab"] {
         assert_eq!(
-            Rules::new(marker, &[], false, Keys::none(), Vec::new(), None)
+            Rules::new(marker, &[], false, Keys::none(), Vec::new(), None, None)
                 .unwrap()
                 .marker(),
             marker
@@ -79,6 +88,7 @@ fn a_known_value_is_reported_by_its_name() {
         false,
         Keys::none(),
         Vec::new(),
+        None,
         None,
     )
     .unwrap();
@@ -271,13 +281,14 @@ fn the_text_with_a_marker_for_each_range_taken_is_the_redacted_text() {
         Keys::credentials(),
         Shape::standard().unwrap(),
         None,
+        None,
     )
     .unwrap();
     for part in pairs() {
         let text = format!("{part} hunter2 [X]\n{part}");
         let mut written = String::new();
         let mut at = 0;
-        for range in rules.taken(text.as_bytes()) {
+        for (range, _) in rules.taken(text.as_bytes()) {
             written.push_str(&text[at..range.start]);
             written.push_str("[X]");
             at = range.end;

@@ -28,7 +28,9 @@ aho-corasick.workspace = true
 # The time a learned value is held until.
 jiff.workspace = true
 lunarlight-clock.workspace = true
-# The spellings of a known value in base64, and the gate's reading of a
+# The HMAC a marker is drawn from its value with, computed in place.
+lunarlight-crypto.workspace = true
+# The digits of a drawn marker, the spellings of a known value in base64, and the gate's reading of a
 # text in it and in hexadecimal.
 lunarlight-encoding.workspace = true
 # A value's spelling in a URL and in a form, and a percent-encoded secret
@@ -37,7 +39,11 @@ lunarlight-http.workspace = true
 # Where two values differ is written as a JSON Pointer, as the json crate
 # writes one.
 lunarlight-json.workspace = true
+# The line a secret that was found is on, as an editor counts lines.
+lunarlight-lines.workspace = true
 lunarlight-problem = { workspace = true, optional = true }
+# Where a key to draw markers with is drawn from, which the caller hands.
+lunarlight-rand.workspace = true
 lunarlight-secret.workspace = true
 # What a trace's attributes pass through, behind the `trace` feature.
 lunarlight-trace = { workspace = true, optional = true }
@@ -50,7 +56,7 @@ serde_json = { workspace = true, features = ["float_roundtrip"] }
 [dev-dependencies]
 # Every vector answered, and every wrong answer named at once, and the tables
 # the twins read, written.
-lunarlight-testkit = { workspace = true, features = ["clock", "described", "secret", "tables", "vectors"] }
+lunarlight-testkit = { workspace = true, features = ["clock", "described", "rand", "secret", "tables", "vectors"] }
 regex-automata.workspace = true
 
 [lints]

@@ -2,6 +2,7 @@
 
 use std::fmt;
 
+use crate::drawn::MarkerKey;
 use crate::redactor::MOST_VALUES;
 
 /// Why a redactor could not be made from the rules it was given.
@@ -9,7 +10,7 @@ use crate::redactor::MOST_VALUES;
 /// Rules are read once, when the redactor is made, so no rule fails while
 /// redacting: the one refusal there is [`TooMany`], for a value too large to
 /// read. It carries a marker, a rule's name or a pattern's fault, and never a
-/// known value.
+/// known value or a byte of a key.
 #[derive(Debug, Clone, PartialEq, Eq)]
 #[non_exhaustive]
 pub enum RuleError {
@@ -27,6 +28,9 @@ pub enum RuleError {
     },
     /// The known values are too many, or too long, to be looked for at once.
     Known,
+    /// The key markers are drawn with is shorter than
+    /// [`MarkerKey::SHORTEST`](crate::MarkerKey::SHORTEST) bytes.
+    MarkerKey,
 }
 
 impl RuleError {
@@ -38,6 +42,7 @@ impl RuleError {
             Self::Marker { .. } => "marker",
             Self::Pattern { .. } => "pattern",
             Self::Known => "known",
+            Self::MarkerKey => "marker_key",
         }
     }
 }
@@ -58,6 +63,11 @@ impl fmt::Display for RuleError {
             Self::Known => {
                 f.write_str("the known values are too many or too long to be looked for at once")
             }
+            Self::MarkerKey => write!(
+                f,
+                "the key markers are drawn with is shorter than {} bytes",
+                MarkerKey::SHORTEST
+            ),
         }
     }
 }

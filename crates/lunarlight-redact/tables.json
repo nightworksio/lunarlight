@@ -132,6 +132,8 @@
     "mariadb-dump",
     "mariadb-admin"
   ],
+  "DRAWN": "[REDACTED:~",
+  "DRAWN_BYTES": 4,
   "ESCAPED": "\\.+*?()|[]{}^$",
   "FULL": 40,
   "GLUED": "%+-./:@_~",
@@ -435,6 +437,7 @@
     ]
   ],
   "SHORTEST_KEY": 16,
+  "SHORTEST_MARKER_KEY": 32,
   "SHORTEST_PASSWORD": 8,
   "SHOWN_NAME_SIGNS": "-._",
   "SLASH": "(?:/|\\\\/|%2[Ff])",

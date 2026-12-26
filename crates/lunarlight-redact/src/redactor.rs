@@ -4,16 +4,19 @@ use std::borrow::Cow;
 use std::collections::BTreeSet;
 use std::sync::Arc;
 
+use lunarlight_lines::{Lines, Place};
 #[cfg(doc)]
 use lunarlight_secret::REDACTED_PREFIX;
 use lunarlight_secret::{REDACTED, Secret};
 use serde_json::{Map, Value};
 
+use crate::drawn::MarkerKey;
 use crate::error::{RuleError, TooMany};
 use crate::keys::{Keys, is_count, means_otherwise};
 use crate::report::Report;
 use crate::rules::{OVERLONG, Rules};
 use crate::shape::Shape;
+use crate::sighting::Sighting;
 use crate::stream::Stream;
 
 /// What a [`Redactor`] is made of.
@@ -33,6 +36,7 @@ pub struct Builder {
     shapes: Option<Vec<Shape>>,
     known: Vec<Secret<String>>,
     references: Option<Keys>,
+    marker_key: Option<MarkerKey>,
 }
 
 impl Default for Builder {
@@ -72,6 +76,43 @@ impl Builder {
     #[must_use]
     pub fn named_known(mut self, named: bool) -> Self {
         self.named_known = named;
+        self
+    }
+
+    /// Draws each marker from the value it stands for, with `key`: the same
+    /// value is written as the same `[REDACTED:~1f0c9ae2]` wherever it
+    /// stands, so a reader sees that two places held one secret, and never
+    /// which.
+    ///
+    /// **What it tells.** Two equal markers stand for one value, but for
+    /// about one pair of values in four thousand million that share a
+    /// marker by accident. So a reader learns how often a value came by, and
+    /// where. Two markers that differ may still hold one secret: a value is
+    /// drawn from as it is written, but for a scheme before it (`Bearer`),
+    /// so one in Base64, or glued to more, has a marker of its own.
+    ///
+    /// **What it hides.** Without the key, a marker says nothing of its
+    /// value, and no guess at a PIN or a password can be tried against it, as
+    /// one can against a plain hash. With the key every guess can, so it is
+    /// kept as a secret, and away from the logs. And whoever can have a text
+    /// of their own redacted with the same key, and reads the outcome, tries
+    /// a guess by writing it: where a stranger's text and its log are both
+    /// theirs to see, draw no markers.
+    ///
+    /// A drawn marker is spelled so whatever the marker is, and opens with
+    /// [`REDACTED_PREFIX`]. One already in a text is left as it is, by
+    /// whichever key it was drawn. A known value shown by its name, with
+    /// [`named_known`](Self::named_known), is written by its name.
+    ///
+    /// It is drawn from the longest text a rule took from where the marker
+    /// starts, though the marker may stand for more where rules overlap: a
+    /// [`Stream`] has not seen the rest. What says nothing of sameness is
+    /// written as the marker: a private key that goes on past its line, as
+    /// all of them begin alike, a line too long to be read, and in a
+    /// document whatever is not a text.
+    #[must_use]
+    pub fn marker_key(mut self, key: MarkerKey) -> Self {
+        self.marker_key = Some(key);
         self
     }
 
@@ -151,6 +192,7 @@ impl Builder {
                 self.keys.clone(),
                 shapes,
                 self.references.clone(),
+                self.marker_key.clone(),
             )?),
         })
     }
@@ -176,6 +218,7 @@ impl Redactor {
             shapes: None,
             known: Vec::new(),
             references: None,
+            marker_key: None,
         }
     }
 
@@ -247,11 +290,42 @@ impl Redactor {
         let bytes = text.as_bytes();
         let taken = self.rules.taken(bytes).into_iter();
         taken
-            .map(|range| {
+            .map(|(range, _)| {
                 let value = bytes.get(range).unwrap_or_default();
                 Secret::new(String::from_utf8_lossy(value).into_owned())
             })
             .collect()
+    }
+
+    /// Every secret the rules find in `text`: the rule that found each, and
+    /// where it starts, in the order they stand. It is what
+    /// [`Redactor::taken`] takes, told without a part of it, so a check that
+    /// refuses a recording, a log or a file says what leaked and may be read
+    /// by anyone.
+    ///
+    /// A secret stands where one marker would, and is of the rule that
+    /// marker counts for in a [`Report`]. The lines are those an editor
+    /// shows. A marker that was in `text` already is no secret. A document
+    /// is scanned as its text, where the places mean something.
+    #[must_use]
+    pub fn scan(&self, text: &str) -> Vec<Sighting> {
+        let lines = Lines::new(text);
+        let taken = self.rules.taken(text.as_bytes()).into_iter();
+        taken
+            .map(|(range, order)| {
+                let place = Place::at(range.start, lines.line_of(range.start));
+                Sighting::new(self.rules.name(order).to_owned(), place)
+            })
+            .collect()
+    }
+
+    /// Whether `text` is a marker and nothing else: the one this redactor
+    /// writes, or, where it draws its markers, a drawn one of any key. A host
+    /// that walks a value of its own tells by it that a field was removed. A
+    /// marker that names a secret is none of these.
+    #[must_use]
+    pub fn is_marker(&self, text: &str) -> bool {
+        self.rules.is_marker(text)
     }
 
     /// Removes from `value` whatever is under one of its keys, as deep as a
@@ -362,7 +436,7 @@ impl Redactor {
             Value::Object(fields) => {
                 let within = depth.saturating_add(1);
                 for (name, value) in fields {
-                    if let (_, Some(value)) = self.field(&name, value, report) {
+                    if let (_, Ok(value)) = self.field(&name, value, report) {
                         unread.push(Unread::Gone(value, within));
                     }
                 }
@@ -389,13 +463,14 @@ impl Redactor {
             if fields.contains_key(&shown) {
                 let before = fields.insert(shown.clone(), Value::from(self.rules.marker()));
                 let before = before.filter(|_| kept.remove(&shown));
-                let gone = before.into_iter().chain(value);
+                let gone = before.into_iter().chain(value.ok());
                 unread.extend(gone.map(|value| Unread::Gone(value, within)));
-            } else if let Some(value) = value {
-                kept.insert(shown.clone());
-                fields.insert(shown, value);
             } else {
-                fields.insert(shown, Value::from(self.rules.marker()));
+                let value = value.map_or_else(Value::from, |value| {
+                    kept.insert(shown.clone());
+                    value
+                });
+                fields.insert(shown, value);
             }
         }
         unread.extend(
@@ -407,9 +482,14 @@ impl Redactor {
     }
 
     /// The name a field is shown by, and its value where no key's rule
-    /// removed it: nothing where one did, with the marker counted unless the
-    /// value was the marker already.
-    fn field(&self, name: &str, value: Value, report: &mut Report) -> (String, Option<Value>) {
+    /// removed it, or the marker that stands for it where one did, counted
+    /// unless the value was a marker already.
+    fn field(
+        &self,
+        name: &str,
+        value: Value,
+        report: &mut Report,
+    ) -> (String, Result<Value, String>) {
         let shown = self.text_reported(name, report).into_owned();
         let rule = self
             .rules
@@ -437,13 +517,21 @@ impl Redactor {
             })
             .map(|(rule, _)| rule);
         let Some(rule) = rule else {
-            return (shown, Some(value));
+            return (shown, Ok(value));
         };
-        if value != self.rules.marker() {
-            report.add(&rule);
-        }
-        taken_apart(value);
-        (shown, None)
+        let marker = match value {
+            Value::String(text) if self.rules.is_marker(&text) => text,
+            value => {
+                report.add(&rule);
+                let marker = match &value {
+                    Value::String(text) => self.rules.marker_of(text),
+                    _ => self.rules.marker().to_owned(),
+                };
+                taken_apart(value);
+                marker
+            }
+        };
+        (shown, Err(marker))
     }
 }
 
