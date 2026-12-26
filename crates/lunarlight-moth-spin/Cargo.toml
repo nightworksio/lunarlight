@@ -28,6 +28,8 @@ lunarlight-queue.workspace = true
 lunarlight-redact.workspace = true
 # The address of the database, read from the component's environment.
 lunarlight-secret.workspace = true
+# The reader a component's settings are asked of, beside its application's.
+lunarlight-settings.workspace = true
 # The table of the scheduled jobs, laid out and claimed through the SQL
 # port.
 lunarlight-store.workspace = true

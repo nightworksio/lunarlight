@@ -20,10 +20,11 @@ both of its entries:
 
 ```rust
 use lunarlight_moth::{App, RouteError};
-use lunarlight_moth_spin::{Config, ConfigError, Host};
+use lunarlight_moth_spin::{Config, Host};
 use lunarlight_secret::EnvSecrets;
+use lunarlight_settings::Error;
 
-async fn config() -> Result<Config, ConfigError> {
+async fn config() -> Result<Config, Error> {
     Config::from_secrets(&EnvSecrets::from_env()).await
 }
 
@@ -107,6 +108,10 @@ handed, a component's environment through `lunarlight-secret`'s
 server, and `sqlite:` and a label one of Spin's SQLite databases, whose
 own is `sqlite:default`. An address that is not set is refused, by its
 name.
+
+`Config::read` asks for it through the `Reader` of `lunarlight-settings`
+that reads the application's own settings, so that one error tells of
+both.
 
 An application that keeps its state in one database wherever it runs
 names it with `Config::new`. Either way the function sets what else it

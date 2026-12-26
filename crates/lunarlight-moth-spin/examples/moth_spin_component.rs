@@ -25,7 +25,7 @@ mod component {
     use lunarlight_moth::{App, Body, Fired, Health, Limits, Param, Parameter};
     use lunarlight_moth_auth::{AppAuth, Bearer};
     use lunarlight_moth_queue::AppQueues;
-    use lunarlight_moth_spin::{Config, ConfigError, Host, HostQueue, HostSql};
+    use lunarlight_moth_spin::{Config, Host, HostQueue, HostSql};
     use lunarlight_moth_webhook::{AppWebhooks, Sending};
     use lunarlight_queue::{
         Consumer, Envelope, Failure, Message, MessageId, Queue, QueueName, Received, Unfit,
@@ -33,6 +33,7 @@ mod component {
     use lunarlight_rand::{SystemRandom, Undrawn};
     use lunarlight_schedule::{Cron, Schedule};
     use lunarlight_secret::{EnvSecrets, Secret, Secrets as _};
+    use lunarlight_settings::Error;
     use lunarlight_signin::Bearers;
     use lunarlight_store::{Answer, Migration, Sql, Statement, StoreError, Value, migrate};
     use lunarlight_token::Keys;
@@ -263,7 +264,7 @@ mod component {
 
     /// The component's configuration, read from its environment, which its
     /// manifest gives under `environment`.
-    async fn config() -> Result<Config, ConfigError> {
+    async fn config() -> Result<Config, Error> {
         Config::from_secrets(&EnvSecrets::from_env()).await
     }
 

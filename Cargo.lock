@@ -3101,6 +3101,7 @@ dependencies = [
  "lunarlight-redact",
  "lunarlight-schedule",
  "lunarlight-secret",
+ "lunarlight-settings",
  "lunarlight-signin",
  "lunarlight-store",
  "lunarlight-store-spin",

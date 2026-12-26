@@ -1,10 +1,11 @@
 use lunarlight_secret::EnvSecrets;
+use lunarlight_settings::FaultKind;
 use lunarlight_testkit::answered;
 
 use super::*;
 
 /// The configuration of a component whose environment is `vars`.
-fn configured(vars: &[(&str, &str)]) -> Result<Config, ConfigError> {
+fn configured(vars: &[(&str, &str)]) -> Result<Config, Error> {
     let vars = vars
         .iter()
         .map(|(name, value)| ((*name).to_owned(), (*value).to_owned()));
@@ -22,11 +23,10 @@ fn a_component_told_no_database_is_refused_by_the_name_of_what_it_was_not_told()
     let none: &[(&str, &str)] = &[];
     for vars in [none, &[("DATABASE_URL", "")]] {
         let refused = configured(vars).unwrap_err();
-        assert_eq!(refused.kind(), "unread");
-        let missing = SecretError::Missing {
-            name: "DATABASE_URL".to_owned(),
-        };
-        assert_eq!(refused, ConfigError::Unread(missing));
+        assert_eq!(
+            refused.to_string(),
+            "1 setting cannot be used: DATABASE_URL is missing"
+        );
     }
 }
 
@@ -70,37 +70,18 @@ fn the_database_is_the_one_its_address_names() {
 fn an_address_of_no_database_this_host_opens_is_refused_by_its_name_alone() {
     let url = "mysql://app:hunter2@db.example/app";
     let refused = configured(&[("DATABASE_URL", url)]).unwrap_err();
-    assert_eq!(
-        refused,
-        ConfigError::Unaddressed {
-            address: "[REDACTED:DATABASE_URL]".to_owned(),
-            why: Unaddressed::Unknown,
-        }
-    );
-    assert_eq!(refused.kind(), "unaddressed");
+    let expects = Backend::EXPECTS;
     assert_eq!(
         refused.to_string(),
-        "[REDACTED:DATABASE_URL] names no database this host opens: it begins postgres://, postgresql:// or sqlite:"
+        format!("1 setting cannot be used: DATABASE_URL is not {expects}")
     );
-    assert!(std::error::Error::source(&refused).is_none());
-    let refused = Backend::from_address(address("sqlite:")).unwrap_err();
-    assert_eq!(
-        refused.to_string(),
-        "[REDACTED:DATABASE_URL] names no SQLite database: sqlite: is followed by its path or its label"
-    );
-    assert!(!format!("{refused:?}").contains("sqlite:\""));
     for (text, why) in [
+        (url, Unaddressed::Unknown),
+        ("sqlite:", Unaddressed::NoPath),
         ("sqlite::memory:", Unaddressed::Memory),
         ("sqlite:notes?mode=ro", Unaddressed::Options),
     ] {
-        let refused = Backend::from_address(address(text)).unwrap_err();
-        assert_eq!(
-            refused,
-            ConfigError::Unaddressed {
-                address: "[REDACTED:DATABASE_URL]".to_owned(),
-                why,
-            }
-        );
+        assert_eq!(Backend::from_address(address(text)), Err(why));
     }
     assert_eq!(
         Backend::from_address(address("sqlite://notes")),
@@ -109,17 +90,29 @@ fn an_address_of_no_database_this_host_opens_is_refused_by_its_name_alone() {
 }
 
 #[test]
-fn an_address_that_cannot_be_read_fails_the_configuration_with_the_secret_s_error() {
+fn an_address_that_cannot_be_read_is_a_fault_of_its_kind() {
     let both = [("DATABASE_URL", "sqlite:a"), ("DATABASE_URL_FILE", "/a")];
     let refused = configured(&both).unwrap_err();
-    let clashing = SecretError::Clashing {
-        name: "DATABASE_URL".to_owned(),
+    let [fault] = refused.faults() else {
+        panic!("{refused}");
     };
-    assert_eq!(refused, ConfigError::Unread(clashing.clone()));
-    assert_eq!(refused.kind(), "unread");
-    assert_eq!(refused.to_string(), clashing.to_string());
-    let source = std::error::Error::source(&refused).unwrap();
-    assert_eq!(source.to_string(), clashing.to_string());
+    assert_eq!(
+        (fault.name(), fault.kind()),
+        ("DATABASE_URL", FaultKind::Clashing)
+    );
+}
+
+#[test]
+fn a_component_s_settings_are_told_with_its_application_s() {
+    let secrets = EnvSecrets::from_vars([]);
+    let mut from = Reader::new(&secrets);
+    let config = answered(Config::read(&mut from)).unwrap();
+    let key = answered(from.needed::<Secret<String>>("TOKEN_KEY")).unwrap();
+    let refused = from.finish(|| Ok((config?, key?))).unwrap_err();
+    assert_eq!(
+        refused.to_string(),
+        "2 settings cannot be used: DATABASE_URL is missing; TOKEN_KEY is missing"
+    );
 }
 
 #[test]

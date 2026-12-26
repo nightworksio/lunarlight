@@ -18,10 +18,11 @@
 //!
 //! ```ignore
 //! use lunarlight_moth::{App, RouteError};
-//! use lunarlight_moth_spin::{Config, ConfigError, Host};
+//! use lunarlight_moth_spin::{Config, Host};
 //! use lunarlight_secret::EnvSecrets;
+//! use lunarlight_settings::Error;
 //!
-//! async fn config() -> Result<Config, ConfigError> {
+//! async fn config() -> Result<Config, Error> {
 //!     Config::from_secrets(&EnvSecrets::from_env()).await
 //! }
 //!
@@ -106,6 +107,10 @@
 //! own is `sqlite:default`. An address that is not set is refused, by its
 //! name.
 //!
+//! [`Config::read`] asks for it through the `Reader` of `lunarlight-settings`
+//! that reads the application's own settings, so that one error tells of
+//! both.
+//!
 //! An application that keeps its state in one database wherever it runs
 //! names it with [`Config::new`]. Either way the function sets what else it
 //! knows: how long SQLite is waited for, the certificate authority of its
@@ -152,7 +157,7 @@
 
 mod config;
 
-pub use config::{Backend, Config, ConfigError, DATABASE_URL, Polling, Unaddressed};
+pub use config::{Backend, Config, DATABASE_URL, Polling, Unaddressed};
 
 // What the component's entries are made of, which compiles for a component
 // and for the tests, which run them off it.

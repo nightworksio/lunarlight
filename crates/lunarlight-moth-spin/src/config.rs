@@ -1,10 +1,10 @@
 //! What a Spin component is told: which database it keeps its state in,
 //! and how the queues kept there are polled.
 
-use std::fmt;
 use std::time::Duration;
 
-use lunarlight_secret::{Secret, SecretError, Secrets};
+use lunarlight_secret::{Secret, Secrets};
+use lunarlight_settings::{Error, Fault, Reader, Setting};
 use lunarlight_store::address::Address;
 pub use lunarlight_store::address::{DATABASE_URL, Unaddressed};
 
@@ -14,8 +14,8 @@ const BUSY: Duration = Duration::from_secs(5);
 
 /// How a Spin component is run.
 ///
-/// Made with [`Config::new`] or [`Config::from_secrets`], and each field
-/// set after.
+/// Made with [`Config::new`], [`Config::from_secrets`] or, beside an
+/// application's own settings, [`Config::read`], and each field set after.
 #[derive(Debug, Clone)]
 #[non_exhaustive]
 pub struct Config {
@@ -37,10 +37,11 @@ impl Config {
         }
     }
 
-    /// A component configured by the secrets it is handed, a Spin
-    /// component's environment among them, as `lunarlight_secret`'s
-    /// `EnvSecrets::from_env` reads it: [`DATABASE_URL`] is the database's
-    /// address, as [`Backend::from_address`] reads it.
+    /// A component configured by its settings, each asked of `from`, the
+    /// reader that asks for the application's own beside them, so that every
+    /// one of either that is missing or wrong is told in one error:
+    /// [`DATABASE_URL`] is the database's address, as
+    /// [`Backend::from_address`] reads it.
     ///
     /// No database is taken for granted. Spin's own SQLite is
     /// `sqlite:default`, or `Config::new(Backend::sqlite("default"))` in an
@@ -48,13 +49,23 @@ impl Config {
     ///
     /// # Errors
     ///
-    /// [`ConfigError::Unread`] where the address is not set or could not be
-    /// read, as the secret's error says, and [`ConfigError::Unaddressed`] as
-    /// [`Backend::from_address`] says.
-    pub async fn from_secrets(secrets: &impl Secrets) -> Result<Self, ConfigError> {
-        let address = secrets.get(DATABASE_URL).await;
-        let address = address.map_err(ConfigError::Unread)?;
-        Ok(Self::new(Backend::from_address(address)?))
+    /// The [`Fault`] where the address is not set, could not be read or
+    /// names no database this host opens. The reader keeps it.
+    pub async fn read<S: Secrets + ?Sized>(from: &mut Reader<'_, S>) -> Result<Self, Fault> {
+        from.needed(DATABASE_URL).await.map(Self::new)
+    }
+
+    /// The same, where the application has no settings of its own: each read
+    /// from `secrets`, a Spin component's environment among them, as
+    /// `lunarlight_secret`'s `EnvSecrets::from_env` reads it.
+    ///
+    /// # Errors
+    ///
+    /// [`Error`], with every setting that is missing or wrong.
+    pub async fn from_secrets(secrets: &impl Secrets) -> Result<Self, Error> {
+        let mut from = Reader::new(secrets);
+        let backend = from.needed(DATABASE_URL).await;
+        from.finish(|| backend.map(Self::new))
     }
 }
 
@@ -105,22 +116,17 @@ impl Backend {
     ///
     /// # Errors
     ///
-    /// [`ConfigError::Unaddressed`] where `address` names neither, names
-    /// no label after `sqlite:`, names one with options after a `?`, or
-    /// names a database in memory, which Spin keeps none of. The error
-    /// names the secret, and never quotes it.
-    pub fn from_address(address: Secret<String>) -> Result<Self, ConfigError> {
-        let unaddressed = |why| ConfigError::Unaddressed {
-            address: address.redacted(),
-            why,
-        };
+    /// [`Unaddressed`] where `address` names neither, names no label after
+    /// `sqlite:`, names one with options after a `?`, or names a database in
+    /// memory, which Spin keeps none of. The error never quotes the address.
+    pub fn from_address(address: Secret<String>) -> Result<Self, Unaddressed> {
         let label = match Address::read(&address) {
             Ok(Address::Postgres) => None,
             Ok(Address::Sqlite(label)) => Some(label.to_owned()),
-            Ok(Address::Memory) => return Err(unaddressed(Unaddressed::Memory)),
+            Ok(Address::Memory) => return Err(Unaddressed::Memory),
             // An address of a kind this host has no driver for is unknown
             // to it.
-            other => return Err(unaddressed(other.err().unwrap_or(Unaddressed::Unknown))),
+            other => return Err(other.err().unwrap_or(Unaddressed::Unknown)),
         };
         match label {
             Some(label) => Ok(Self::sqlite(label)),
@@ -129,6 +135,15 @@ impl Backend {
                 roots: None,
             }),
         }
+    }
+}
+
+/// A database is a setting, read from its address.
+impl Setting for Backend {
+    const EXPECTS: &str = "a database's address, such as postgres://app@db/app or sqlite:default, with no options after a SQLite one";
+
+    fn read(text: Secret<String>) -> Option<Self> {
+        Self::from_address(text).ok()
     }
 }
 
@@ -166,50 +181,6 @@ impl Polling {
 impl Default for Polling {
     fn default() -> Self {
         Self::new()
-    }
-}
-
-/// Why a configuration could not be read.
-#[derive(Debug, Clone, PartialEq, Eq)]
-#[non_exhaustive]
-pub enum ConfigError {
-    /// A secret the configuration reads could not be read.
-    Unread(SecretError),
-    /// A database's address names no database this host opens.
-    Unaddressed {
-        /// The address as a secret is shown, by its name alone.
-        address: String,
-        /// Why.
-        why: Unaddressed,
-    },
-}
-
-impl ConfigError {
-    /// The error's kind, in `snake_case`: `unread` or `unaddressed`.
-    #[must_use]
-    pub const fn kind(&self) -> &'static str {
-        match self {
-            Self::Unread(_) => "unread",
-            Self::Unaddressed { .. } => "unaddressed",
-        }
-    }
-}
-
-impl fmt::Display for ConfigError {
-    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
-        match self {
-            Self::Unread(unread) => fmt::Display::fmt(unread, f),
-            Self::Unaddressed { address, why } => write!(f, "{address} {why}"),
-        }
-    }
-}
-
-impl std::error::Error for ConfigError {
-    fn source(&self) -> Option<&(dyn std::error::Error + 'static)> {
-        match self {
-            Self::Unread(unread) => Some(unread),
-            Self::Unaddressed { .. } => None,
-        }
     }
 }
 

@@ -65,11 +65,12 @@ mod tests {
     use lunarlight_queue::{Consumer, Failure, Received};
     use lunarlight_rand::Undrawn;
     use lunarlight_secret::EnvSecrets;
+    use lunarlight_settings::Error;
     use lunarlight_store::{Answer, Statement};
     use lunarlight_store_sqlite::Sqlite;
 
     use super::*;
-    use crate::config::{Backend, ConfigError};
+    use crate::config::Backend;
     use crate::testing::{Nudge, nudges};
 
     /// Whether `sqlite` holds a table of the queues.
@@ -102,20 +103,20 @@ mod tests {
 
     #[test]
     fn a_component_is_configured_as_its_application_says_or_told_why_not() {
-        async fn unnamed() -> Result<Config, ConfigError> {
+        async fn unnamed() -> Result<Config, Error> {
             Config::from_secrets(&EnvSecrets::from_vars([])).await
         }
         let named = || {
             let mut config = Config::new(Backend::sqlite("notes"));
             config.polling.rounds = 1;
-            std::future::ready(Ok::<_, ConfigError>(config))
+            std::future::ready(Ok::<_, Error>(config))
         };
         let config = configured(named).unwrap();
         assert_eq!(config.backend, Backend::sqlite("notes"));
         assert_eq!(config.polling.rounds, 1);
         let refused = configured(unnamed).unwrap_err();
         assert!(refused.contains("DATABASE_URL"), "{refused}");
-        let waits = std::future::pending::<Result<Config, ConfigError>>;
+        let waits = std::future::pending::<Result<Config, Error>>;
         assert!(configured(waits).unwrap_err().contains("waited"));
     }
 
