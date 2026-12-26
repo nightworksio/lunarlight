@@ -1,0 +1,12 @@
+{
+  "component": "oauth",
+  "case": "keys/refused/no-uri",
+  "input": {
+    "jwks_uri": null,
+    "steps": []
+  },
+  "expect": {
+    "error": "malformed",
+    "endpoint": "jwks_uri"
+  }
+}

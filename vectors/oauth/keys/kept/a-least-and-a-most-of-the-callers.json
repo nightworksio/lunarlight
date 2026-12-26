@@ -1,0 +1,76 @@
+{
+  "component": "oauth",
+  "case": "keys/kept/a-least-and-a-most-of-the-callers",
+  "input": {
+    "least": 60,
+    "most": 120,
+    "steps": [
+      {
+        "at": "2026-01-01T00:00:00Z",
+        "alg": "EdDSA",
+        "kid": "one",
+        "answer": {
+          "status": 200,
+          "headers": [
+            [
+              "Cache-Control",
+              "max-age=10"
+            ]
+          ],
+          "body": "{\"keys\":[{\"kty\":\"OKP\",\"crv\":\"Ed25519\",\"kid\":\"one\",\"x\":\"11qYAYKxCrfVS_7TyWQHOg7hcvPapiMlrwIaaPcHURo\"}]}"
+        }
+      },
+      {
+        "at": "2026-01-01T00:00:59Z",
+        "alg": "EdDSA",
+        "kid": "one"
+      },
+      {
+        "at": "2026-01-01T00:01:00Z",
+        "alg": "EdDSA",
+        "kid": "one",
+        "answer": {
+          "status": 200,
+          "headers": [
+            [
+              "Cache-Control",
+              "max-age=10"
+            ]
+          ],
+          "body": "{\"keys\":[{\"kty\":\"OKP\",\"crv\":\"Ed25519\",\"kid\":\"one\",\"x\":\"11qYAYKxCrfVS_7TyWQHOg7hcvPapiMlrwIaaPcHURo\"}]}"
+        }
+      }
+    ]
+  },
+  "expect": {
+    "ok": [
+      {
+        "asked": true,
+        "key": {
+          "crv": "Ed25519",
+          "kid": "one",
+          "kty": "OKP",
+          "x": "11qYAYKxCrfVS_7TyWQHOg7hcvPapiMlrwIaaPcHURo"
+        }
+      },
+      {
+        "asked": false,
+        "key": {
+          "crv": "Ed25519",
+          "kid": "one",
+          "kty": "OKP",
+          "x": "11qYAYKxCrfVS_7TyWQHOg7hcvPapiMlrwIaaPcHURo"
+        }
+      },
+      {
+        "asked": true,
+        "key": {
+          "crv": "Ed25519",
+          "kid": "one",
+          "kty": "OKP",
+          "x": "11qYAYKxCrfVS_7TyWQHOg7hcvPapiMlrwIaaPcHURo"
+        }
+      }
+    ]
+  }
+}

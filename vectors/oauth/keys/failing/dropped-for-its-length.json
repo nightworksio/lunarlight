@@ -1,0 +1,26 @@
+{
+  "component": "oauth",
+  "case": "keys/failing/dropped-for-its-length",
+  "input": {
+    "steps": [
+      {
+        "at": "2026-01-01T00:00:00Z",
+        "alg": "EdDSA",
+        "kid": "one",
+        "answer": {
+          "status": 200,
+          "headers": [],
+          "body": null
+        }
+      }
+    ]
+  },
+  "expect": {
+    "ok": [
+      {
+        "asked": true,
+        "failed": "too_large"
+      }
+    ]
+  }
+}

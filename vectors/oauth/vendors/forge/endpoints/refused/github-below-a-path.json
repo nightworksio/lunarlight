@@ -1,0 +1,11 @@
+{
+  "component": "oauth",
+  "case": "vendors/forge/endpoints/refused/github-below-a-path",
+  "input": {
+    "forge": "github",
+    "base": "https://example.com/github"
+  },
+  "expect": {
+    "error": "bad_setting"
+  }
+}

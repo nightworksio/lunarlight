@@ -1,0 +1,26 @@
+{
+  "component": "oauth",
+  "case": "keys/failing/no-set",
+  "input": {
+    "steps": [
+      {
+        "at": "2026-01-01T00:00:00Z",
+        "alg": "EdDSA",
+        "kid": "one",
+        "answer": {
+          "status": 200,
+          "headers": [],
+          "body": "[]"
+        }
+      }
+    ]
+  },
+  "expect": {
+    "ok": [
+      {
+        "asked": true,
+        "failed": "malformed"
+      }
+    ]
+  }
+}

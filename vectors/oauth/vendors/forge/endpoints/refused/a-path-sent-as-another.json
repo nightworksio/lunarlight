@@ -1,0 +1,11 @@
+{
+  "component": "oauth",
+  "case": "vendors/forge/endpoints/refused/a-path-sent-as-another",
+  "input": {
+    "forge": "gitlab",
+    "base": "https://example.com/a/../b"
+  },
+  "expect": {
+    "error": "bad_setting"
+  }
+}

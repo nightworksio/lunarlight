@@ -1,0 +1,12 @@
+{
+  "component": "oauth",
+  "case": "vendors/forge/endpoints/refused/a-query",
+  "input": {
+    "forge": "gitlab",
+    "base": "https://git.example/?a=b"
+  },
+  "expect": {
+    "error": "bad_url",
+    "fault": "query"
+  }
+}

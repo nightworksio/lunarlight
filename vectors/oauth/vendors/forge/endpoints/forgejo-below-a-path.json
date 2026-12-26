@@ -1,0 +1,16 @@
+{
+  "component": "oauth",
+  "case": "vendors/forge/endpoints/forgejo-below-a-path",
+  "input": {
+    "forge": "forgejo",
+    "base": "https://example.com/git"
+  },
+  "expect": {
+    "ok": {
+      "base": "https://example.com/git",
+      "authorize": "https://example.com/git/login/oauth/authorize",
+      "token": "https://example.com/git/login/oauth/access_token",
+      "issuer": "https://example.com/git"
+    }
+  }
+}

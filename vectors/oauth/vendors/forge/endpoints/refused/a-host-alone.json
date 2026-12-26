@@ -1,0 +1,12 @@
+{
+  "component": "oauth",
+  "case": "vendors/forge/endpoints/refused/a-host-alone",
+  "input": {
+    "forge": "gitlab",
+    "base": "git.example"
+  },
+  "expect": {
+    "error": "bad_url",
+    "fault": "scheme"
+  }
+}

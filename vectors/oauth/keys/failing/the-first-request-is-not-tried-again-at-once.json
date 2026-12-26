@@ -1,0 +1,64 @@
+{
+  "component": "oauth",
+  "case": "keys/failing/the-first-request-is-not-tried-again-at-once",
+  "input": {
+    "steps": [
+      {
+        "at": "2026-01-01T00:00:00Z",
+        "alg": "EdDSA",
+        "kid": "one",
+        "answer": null
+      },
+      {
+        "at": "2026-01-01T00:00:01Z",
+        "alg": "EdDSA",
+        "kid": "one"
+      },
+      {
+        "at": "2026-01-01T00:00:29Z",
+        "alg": "EdDSA",
+        "kid": "two"
+      },
+      {
+        "at": "2026-01-01T00:00:30Z",
+        "alg": "EdDSA",
+        "kid": "one",
+        "answer": {
+          "status": 200,
+          "headers": [
+            [
+              "Cache-Control",
+              "max-age=600"
+            ]
+          ],
+          "body": "{\"keys\":[{\"kty\":\"OKP\",\"crv\":\"Ed25519\",\"kid\":\"one\",\"x\":\"11qYAYKxCrfVS_7TyWQHOg7hcvPapiMlrwIaaPcHURo\"}]}"
+        }
+      }
+    ]
+  },
+  "expect": {
+    "ok": [
+      {
+        "asked": true,
+        "failed": "unanswered"
+      },
+      {
+        "asked": false,
+        "failed": "unanswered"
+      },
+      {
+        "asked": false,
+        "failed": "unanswered"
+      },
+      {
+        "asked": true,
+        "key": {
+          "crv": "Ed25519",
+          "kid": "one",
+          "kty": "OKP",
+          "x": "11qYAYKxCrfVS_7TyWQHOg7hcvPapiMlrwIaaPcHURo"
+        }
+      }
+    ]
+  }
+}

@@ -1,0 +1,12 @@
+{
+  "component": "oauth",
+  "case": "vendors/forge/endpoints/refused/http-on-this-machine",
+  "input": {
+    "forge": "forgejo",
+    "base": "http://localhost:3000"
+  },
+  "expect": {
+    "error": "bad_url",
+    "fault": "plain"
+  }
+}

@@ -53,5 +53,23 @@ each a way a tenant could name another path of the host, or no tenant.
 | The issuer, its discovery document, and the two issuers an ID token names | [OpenID Connect](https://developers.google.com/identity/openid-connect/openid-connect) |
 | The security token service and a workload identity provider's audience | [Security Token Service API: `token`](https://cloud.google.com/iam/docs/reference/sts/rest/v1/TopLevel/token) |
 
-The tenants, the provider's resource name and the domains in the cases are
-made up for them.
+## Forges
+
+| What | Where the forge documents it |
+|------|------------------------------|
+| GitHub's authorization and token endpoints, PKCE by `S256` alone, the client's secret as a parameter, JSON where `Accept` asks for it, and a token of eight hours where the app's expire | [Authorizing OAuth apps](https://docs.github.com/en/apps/oauth-apps/building-oauth-apps/authorizing-oauth-apps); [Generating a user access token for a GitHub App](https://docs.github.com/en/apps/creating-github-apps/authenticating-with-a-github-app/generating-a-user-access-token-for-a-github-app) |
+| GitHub's OAuth issuing no ID token, though it publishes a discovery document | [GitHub authentication discovery endpoints](https://docs.github.com/en/apps/github-authentication-discovery-endpoints) |
+| GitLab's endpoints, PKCE by `S256`, the client's secret as a parameter or in Basic, and a token of two hours with a refresh token | [OAuth 2.0 identity provider API](https://docs.gitlab.com/api/oauth2/) |
+| GitLab's discovery document, and an installation below a path | [GitLab as an OpenID Connect identity provider](https://docs.gitlab.com/integration/openid_connect_provider/); [Install GitLab under a relative URL](https://docs.gitlab.com/install/relative_url/) |
+| Forgejo's endpoints, PKCE, its discovery document, and a token of an hour | [OAuth2 provider](https://forgejo.org/docs/latest/user/oauth2-provider/); [Configuration cheat sheet](https://forgejo.org/docs/latest/admin/config-cheat-sheet/), `ROOT_URL` and the section `oauth2` |
+
+The issuers were also read from the live discovery documents of GitLab.com
+and Codeberg on 2026-12-26: each names its own root, with no `/` at the end,
+and lists `S256`.
+
+A base is held to `https` alone, as an instance's sign-in is reached from a
+person's browser. One of GitHub's has no path, since a GitHub Enterprise
+Server has a host of its own.
+
+The tenants, the provider's resource name, the instances and the domains in
+the cases are made up for them.

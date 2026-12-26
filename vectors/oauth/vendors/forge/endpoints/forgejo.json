@@ -1,0 +1,15 @@
+{
+  "component": "oauth",
+  "case": "vendors/forge/endpoints/forgejo",
+  "input": {
+    "forge": "forgejo"
+  },
+  "expect": {
+    "ok": {
+      "base": "https://codeberg.org",
+      "authorize": "https://codeberg.org/login/oauth/authorize",
+      "token": "https://codeberg.org/login/oauth/access_token",
+      "issuer": "https://codeberg.org"
+    }
+  }
+}
