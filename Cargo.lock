@@ -3127,6 +3127,7 @@ dependencies = [
  "lunarlight-http",
  "lunarlight-json",
  "lunarlight-lines",
+ "lunarlight-lock",
  "lunarlight-port",
  "lunarlight-problem",
  "lunarlight-rand",

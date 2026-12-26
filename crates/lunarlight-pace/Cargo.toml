@@ -27,6 +27,8 @@ lunarlight-http.workspace = true
 lunarlight-json.workspace = true
 # How a text is counted, for an allowance in characters.
 lunarlight-lines.workspace = true
+# The line a gate's waits stand in.
+lunarlight-lock.workspace = true
 # The twin and the forwards of `Kept`, written by its macro.
 lunarlight-port.workspace = true
 lunarlight-problem = { workspace = true, optional = true }
