@@ -104,6 +104,16 @@ let access = ApiAccess::introspected(api, issuer, http, FakeClock::default())?;
 let app = App::new(()).access_tokens(access)?.get("/notes", notes)?;
 ```
 
+Which one a route takes is said by who makes the token:
+
+- A `Bearer` is your application's own, or of a service that shares its key,
+  made for a purpose. Where that service makes tokens for others too, name
+  yourself with `Bearers::audience` and it with `issuer`: a token for another
+  application is refused, and one with an `aud` is refused until you do.
+- An `AccessToken` is of an authorization server, which publishes its keys
+  and grants scopes. Its audience is your API's address.
+- An `AccessKey` is one a person made for a script of theirs.
+
 A request without a good token is answered `401`, and one that lacks a scope
 `403`. Each names the scopes and the URL of your API's metadata, which the
 application answers itself, so a client learns where to ask for a token.
@@ -473,8 +483,8 @@ before it, is refused `bearer_ended` from then on.
 
 ### What a person is sent
 
-`Passwords` and `MagicLinks` put each notice in an `Outbox`, and never
-send one while a request waits. A mail takes a whole dialogue with a
+`Passwords`, `MagicLinks`, `Passkeys`, `SecondFactor` and `AccessKeys` put
+each notice in an `Outbox`, and never send one while a request waits. A mail takes a whole dialogue with a
 server, and an answer that waited for it would say by its time that the
 address has an account.
 
@@ -573,7 +583,8 @@ Write the callback so that its `GET` signs nobody in:
 1. On `GET`, take a `Followed` and call `check`. Show a page that names
    the account and asks, with `Referrer-Policy: same-origin`.
 2. The page's form posts the token back. Take `SameOrigin`, read the
-   field, and call `open` with `Followed::carrying`.
+   field, and call `open` with `Followed::carrying`, or `prove` where an
+   account may have a second factor.
 3. Set the session's cookie, and send the browser on to an address with
    no token in it.
 
@@ -620,14 +631,25 @@ secrets are sealed under.
 and begin no session. Hand the subject to `begin`: an account with no
 second factor is signed in, and one that has it is in a half sign-in.
 
+No other way in passes it by. `Sessions::start`, `sign_in` and `open` refuse
+an account that has a second factor, so a route that forgets to ask signs
+nobody in. `waive` signs one in with no code: write it where another server
+asked for two factors, and say why.
+
 <!-- from: crates/lunarlight-moth-auth/src/app/tests/second_factor.rs -->
 
 ```rust
 /// The password held: a session, or a half sign-in where the account has a
 /// second factor.
-async fn password(desk: Arc<Desk>, headers: HeaderMap) -> Result<Response, AuthRefusal> {
-    let (factor, sessions) = (&desk.factor, &desk.sessions);
-    let step = factor.begin(&desk.ports(), sessions, &headers, ADA).await?;
+async fn password(
+    desk: Arc<Desk>,
+    outbox: Outbox,
+    headers: HeaderMap,
+) -> Result<Response, AuthRefusal> {
+    let step = desk
+        .factor
+        .begin(&desk.ports(&outbox), &headers, ADA)
+        .await?;
     let mut response = Response::new(Vec::new());
     step.set(&mut response)?;
     Ok(response)
@@ -645,13 +667,14 @@ under an id of its own:
 /// The code of the person's app.
 async fn code(
     desk: Arc<Desk>,
+    outbox: Outbox,
     headers: HeaderMap,
     Text(typed): Text,
 ) -> Result<Response, AuthRefusal> {
-    let (factor, sessions) = (&desk.factor, &desk.sessions);
     let typed = Secret::new(typed);
-    let held = factor
-        .answer(&desk.ports(), sessions, &headers, &typed)
+    let held = desk
+        .factor
+        .answer(&desk.ports(&outbox), &headers, &typed)
         .await?;
     let mut response = Response::new(Vec::new());
     held.set(&mut response)?;
@@ -673,10 +696,10 @@ draws it for you holds the secret.
 
 ```rust
 /// The secret an app reads, shown once.
-async fn enrol(desk: Arc<Desk>, session: Session) -> Result<String, AuthRefusal> {
+async fn enrol(desk: Arc<Desk>, outbox: Outbox, session: Session) -> Result<String, AuthRefusal> {
     let enrolling = desk
         .factor
-        .enrol(&desk.ports(), &session, "ada@example.test")
+        .enrol(&desk.ports(&outbox), &session, "ada@example.test")
         .await?;
     Ok(enrolling.secret().expose().clone())
 }
@@ -692,13 +715,14 @@ again under a new id:
 /// The first code of the app, and the recovery codes, shown once.
 async fn confirm(
     desk: Arc<Desk>,
+    outbox: Outbox,
     session: Session,
     Text(typed): Text,
 ) -> Result<Response, AuthRefusal> {
-    let (factor, sessions) = (&desk.factor, &desk.sessions);
     let typed = Secret::new(typed);
-    let enrolled = factor
-        .confirm(&desk.ports(), sessions, &session, &typed)
+    let enrolled = desk
+        .factor
+        .confirm(&desk.ports(&outbox), &session, &typed)
         .await?;
     let codes = enrolled.codes().codes().iter();
     let page: Vec<&str> = codes.map(|code| code.expose().as_str()).collect();
@@ -713,8 +737,8 @@ a sign-in within ten minutes, or are refused `not_fresh`. Then:
 
 - Offer to end the person's other sessions, with `Sessions::end_others`,
   which ends their bearer tokens and access keys too.
-- Tell the person of the change at an address you know them by, and of a
-  recovery code that was used.
+- The person is told of the change, and of a recovery code that was used,
+  at the address your `Contacts` name.
 
 Each of these routes changes something, so take `SameOrigin` before the
 rest, as any form's route does.
@@ -726,9 +750,13 @@ new one and name the old with `sealed_before`.
 
 A passkey whose authenticator checked the person, by a fingerprint or a
 PIN, is two factors in one. It answers your origin alone, so it is not
-phished, as a code typed into the wrong page is. Begin its session at once
-where `user_verified` holds, and go on to `begin` where it does not. Offer
-a passkey first, and a code to whoever has none.
+phished, as a code typed into the wrong page is. `begin_with_passkey` begins
+its session at once, and asks for a code after one that did not check them.
+Offer a passkey first, and a code to whoever has none.
+
+Adding a passkey is a change to the account: ask for a sign-in of just now,
+with `session.signed_in_within(&clock, FRESH)`, or whoever took a session
+keeps the account by a passkey of theirs.
 
 ## Access keys people make
 
@@ -742,8 +770,15 @@ made with another:
 ```rust
 let maker = Maker::new("account-7", [scope]);
 let asked = NewKey::new("a script", Duration::from_hours(1)).scope(scope);
-let keys = access_keys();
-let made = keys.make(&*ports.kv, &ports.random, &ports.clock, &maker, &asked);
+let outbox = Outbox::new(FakeNotices::default(), |_| {});
+let with = KeyPorts {
+    contacts: &FakeContacts::default(),
+    outbox: &outbox,
+    kv: &*ports.kv,
+    random: &ports.random,
+    clock: &ports.clock,
+};
+let made = run(access_keys().make(&with, &maker, &asked)).unwrap();
 ```
 
 `secret()` is the key, for its maker to see once; what is kept is its
@@ -765,6 +800,9 @@ App::new(())
     })
     .unwrap()
 ```
+
+The person is told of each key by its name. A key that makes another gives it
+no scope and no day it does not have itself.
 
 A key ends with its holder's sessions, so a password reset ends one that
 somebody else made. `outliving_resets` leaves it be; show the person their

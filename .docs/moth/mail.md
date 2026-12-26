@@ -195,7 +195,7 @@ elsewhere, you escape.
 
 A `Notifier` is the `Notices` that [`signin`](auth.md) hands each
 notice to, over a mailer. You say once what each says, with `{link}`
-where its link goes:
+where its link goes, and `{name}` where an access key's name does:
 
 <!-- from: crates/lunarlight-mailer/src/wording.rs -->
 
@@ -206,28 +206,38 @@ let verify = Template::new("Verify your address", "Open {link} to verify it.")
     .html("<p><a href=\"{link}\">Verify your address</a></p>");
 let reset = Template::new("Set a new password", "Open {link} to set one.");
 let taken = Template::new("Somebody asked", "An account was asked for by your address.");
+let changed = Template::new("Your password was changed", "Was it you?");
+let key = Template::new("A new access key", "The key \"{name}\" was made. Was it you?");
 
 let wording = Wording::new()
     .verify("https://notes.example/verify", verify)?
     .reset("https://notes.example/reset", reset)?
-    .taken(taken)?;
-assert_ne!(wording, Wording::new());
+    .taken(taken)?
+    .password_changed(changed)?
+    .access_key(key)?
+    .without_passkeys()
+    .without_second_factor();
+assert!(wording.whole().is_ok());
 ```
 
-`Notifier::new(mailer, wording)?` is what you make the `Outbox` of
-`Passwords` and `MagicLinks` over. A notice with no wording is refused there, as the
-application starts, as `unworded` with the notice it leaves out.
+`Notifier::new(mailer, wording)?` is what you make your `Outbox` over. A
+notice with no wording is refused there, as the application starts, as
+`unworded` with the notice it leaves out. An application that has none of a
+kind says so: `without_passwords`, `without_passkeys`,
+`without_second_factor` and `without_access_keys`.
 
 | Notice | Its mail |
 |---|---|
 | `Verify`, `Reset` | your wording, its link your callback with the token as `token` |
-| `Taken` | your wording, which carries no link |
+| `Taken`, `PasswordChanged`, `Passkey` | your wording, which carries no link |
+| `FactorOn`, `FactorOff`, `RecoveryCodes`, `RecoveryUsed` | your wording, which carries no link |
+| `AccessKey` | your wording, the key's name where `{name}` stands, escaped in the HTML part |
 | `SignIn` | the mail `MagicLinks` wrote from its `LinkMail`, as it is |
 
 A link is written into your text as it is and into your HTML part
 escaped, so it goes between the quotes of an `href`. A wording with a
-part that has no place for the link is refused, and so is a `Taken`
-wording that has one.
+part that has no place for the link is refused, and so is any other wording
+that has one.
 
 A callback is an address of `https`, or of `http` at this machine. The
 token is added as its `token` parameter, after a query it already has.
