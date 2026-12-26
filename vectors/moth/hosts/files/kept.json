@@ -1,0 +1,50 @@
+{
+  "component": "moth",
+  "case": "hosts/files/kept",
+  "input": {
+    "exchanges": [
+      {
+        "method": "PUT",
+        "path": "/files/in/a%20page.html?grant=eyJhbGciOiJIUzI1NiIsInR5cCI6ImZpbGVzLWdyYW50K2p3dCJ9.eyJhdWQiOiJmaWxlcyIsImV4cCI6MzAwLCJodG0iOiJQVVQiLCJwYXRoIjoiaW4vYSBwYWdlLmh0bWwiLCJtZWRpYSI6InRleHQvcGxhaW4iLCJtb3N0Ijo2NCwic2hhMjU2IjoiWEJRTk5keTBhbUl1TE8zMTcxekRZNHpmX1J3UmpKTXgtTWhHYWZDM1I0TSJ9.s3GwIgoM6IYHQ58UVBiKG9WRVVfQGgbFGOlV4YBYZoY",
+        "headers": [
+          [
+            "content-type",
+            "text/plain"
+          ]
+        ],
+        "body": "<script>alert(1)</script>"
+      },
+      {
+        "method": "GET",
+        "path": "/files/in/a%20page.html?grant=eyJhbGciOiJIUzI1NiIsInR5cCI6ImZpbGVzLWdyYW50K2p3dCJ9.eyJhdWQiOiJmaWxlcyIsImV4cCI6MzAwLCJodG0iOiJHRVQiLCJwYXRoIjoiaW4vYSBwYWdlLmh0bWwifQ.GCxj-ncT4pzx_c7H6_9xvxLV_gWKWlhs_s0rupQYCu0",
+        "reads": [
+          "content-disposition",
+          "x-content-type-options",
+          "content-security-policy",
+          "cache-control"
+        ]
+      }
+    ],
+    "needs": "files"
+  },
+  "expect": {
+    "ok": [
+      {
+        "status": 204,
+        "headers": {},
+        "body": ""
+      },
+      {
+        "status": 200,
+        "headers": {
+          "content-type": "application/octet-stream",
+          "cache-control": "private, no-store",
+          "content-disposition": "attachment; filename=\"a page.html\"; filename*=UTF-8''a%20page.html",
+          "content-security-policy": "default-src 'none'; sandbox",
+          "x-content-type-options": "nosniff"
+        },
+        "body": "<script>alert(1)</script>"
+      }
+    ]
+  }
+}

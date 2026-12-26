@@ -1,0 +1,119 @@
+{
+  "component": "moth",
+  "case": "hosts/files/ungranted",
+  "input": {
+    "exchanges": [
+      {
+        "method": "GET",
+        "path": "/files/own.txt"
+      },
+      {
+        "method": "GET",
+        "path": "/files/own.txt?grant=eyJhbGciOiJIUzI1NiIsInR5cCI6ImZpbGVzLWdyYW50K2p3dCJ9.eyJhdWQiOiJmaWxlcyIsImV4cCI6MzAwLCJodG0iOiJHRVQiLCJwYXRoIjoib3RoZXIudHh0In0.wKWRE2KqDqh8MoTzZhJwkeM9EWV20UWYsdOAfB76P9U"
+      },
+      {
+        "method": "GET",
+        "path": "/files/own.txt?grant=eyJhbGciOiJIUzI1NiIsInR5cCI6ImZpbGVzLWdyYW50K2p3dCJ9.eyJhdWQiOiJmaWxlcyIsImV4cCI6MCwiaHRtIjoiR0VUIiwicGF0aCI6Im93bi50eHQifQ.7DGUZHocrPwtsiSYycOo2tZggiGojHy3fZ96Ehhrd9c"
+      },
+      {
+        "method": "GET",
+        "path": "/files/own.txt?grant=eyJhbGciOiJIUzI1NiIsInR5cCI6ImZpbGVzLWdyYW50K2p3dCJ9.eyJhdWQiOiJmaWxlcyIsImV4cCI6MzAwLCJodG0iOiJHRVQiLCJwYXRoIjoib3duLnR4dCJ9.aCA9N9SeWYMUfEXhjamA70LAYj8I0r9mC7SqCaT9VPs"
+      },
+      {
+        "method": "GET",
+        "path": "/files/own.txt?grant=eyJhbGciOiJIUzI1NiIsInR5cCI6ImZpbGVzLWdyYW50K2p3dCJ9.eyJhdWQiOiJvdGhlciIsImV4cCI6MzAwLCJodG0iOiJHRVQiLCJwYXRoIjoib3duLnR4dCJ9.-GDM5vyTg0iOA3jap5k2F9Vhsh7jpYmx1pXKc_8aks4"
+      },
+      {
+        "method": "GET",
+        "path": "/files/own.txt?grant=eyJhbGciOiJIUzI1NiIsInR5cCI6ImZpbGVzLWdyYW50K2p3dCJ9.eyJhdWQiOiJmaWxlcyIsImV4cCI6MzAwLCJodG0iOiJQVVQiLCJwYXRoIjoib3duLnR4dCIsIm1lZGlhIjoidGV4dC9wbGFpbiIsIm1vc3QiOjY0fQ.qVcBUVgURioyJsBTKSMcp-1nuNf4nZSMBlBcAfp-ZxE"
+      },
+      {
+        "method": "PUT",
+        "path": "/files/own.txt?grant=eyJhbGciOiJIUzI1NiIsInR5cCI6ImZpbGVzLWdyYW50K2p3dCJ9.eyJhdWQiOiJmaWxlcyIsImV4cCI6MzAwLCJodG0iOiJHRVQiLCJwYXRoIjoib3duLnR4dCJ9.hUniG1LRadrHLmcnd2IbyC21gxKBEC6KPFVGRnMG4sA",
+        "headers": [
+          [
+            "content-type",
+            "text/plain"
+          ]
+        ],
+        "body": "mine"
+      },
+      {
+        "method": "GET",
+        "path": "/files/%2e%2e%2fown.txt?grant=eyJhbGciOiJIUzI1NiIsInR5cCI6ImZpbGVzLWdyYW50K2p3dCJ9.eyJhdWQiOiJmaWxlcyIsImV4cCI6MzAwLCJodG0iOiJHRVQiLCJwYXRoIjoib3duLnR4dCJ9.hUniG1LRadrHLmcnd2IbyC21gxKBEC6KPFVGRnMG4sA"
+      },
+      {
+        "method": "GET",
+        "path": "/files/own.txt?grant=eyJhbGciOiJIUzI1NiIsInR5cCI6ImZpbGVzLWdyYW50K2p3dCJ9.eyJhdWQiOiJmaWxlcyIsImV4cCI6MzAwLCJodG0iOiJHRVQiLCJwYXRoIjoib3duLnR4dCJ9.hUniG1LRadrHLmcnd2IbyC21gxKBEC6KPFVGRnMG4sA"
+      }
+    ],
+    "needs": "files"
+  },
+  "expect": {
+    "ok": [
+      {
+        "status": 403,
+        "headers": {
+          "content-type": "application/problem+json"
+        },
+        "kind": "file_ungranted"
+      },
+      {
+        "status": 403,
+        "headers": {
+          "content-type": "application/problem+json"
+        },
+        "kind": "file_ungranted"
+      },
+      {
+        "status": 403,
+        "headers": {
+          "content-type": "application/problem+json"
+        },
+        "kind": "file_ungranted"
+      },
+      {
+        "status": 403,
+        "headers": {
+          "content-type": "application/problem+json"
+        },
+        "kind": "file_ungranted"
+      },
+      {
+        "status": 403,
+        "headers": {
+          "content-type": "application/problem+json"
+        },
+        "kind": "file_ungranted"
+      },
+      {
+        "status": 403,
+        "headers": {
+          "content-type": "application/problem+json"
+        },
+        "kind": "file_ungranted"
+      },
+      {
+        "status": 403,
+        "headers": {
+          "content-type": "application/problem+json"
+        },
+        "kind": "file_ungranted"
+      },
+      {
+        "status": 404,
+        "headers": {
+          "content-type": "application/problem+json"
+        },
+        "kind": "not_found"
+      },
+      {
+        "status": 404,
+        "headers": {
+          "content-type": "application/problem+json"
+        },
+        "kind": "not_found"
+      }
+    ]
+  }
+}

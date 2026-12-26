@@ -1,0 +1,100 @@
+{
+  "component": "moth",
+  "case": "hosts/files/held",
+  "input": {
+    "exchanges": [
+      {
+        "method": "PUT",
+        "path": "/files/held.txt?grant=eyJhbGciOiJIUzI1NiIsInR5cCI6ImZpbGVzLWdyYW50K2p3dCJ9.eyJhdWQiOiJmaWxlcyIsImV4cCI6MzAwLCJodG0iOiJQVVQiLCJwYXRoIjoiaGVsZC50eHQiLCJtZWRpYSI6InRleHQvcGxhaW4iLCJtb3N0IjozfQ.IVk6-KOUdWUays79N8MZP8m6MQDMaf2xt_-oT7UGm4E",
+        "headers": [
+          [
+            "content-type",
+            "text/plain"
+          ]
+        ],
+        "body": "four"
+      },
+      {
+        "method": "PUT",
+        "path": "/files/held.txt?grant=eyJhbGciOiJIUzI1NiIsInR5cCI6ImZpbGVzLWdyYW50K2p3dCJ9.eyJhdWQiOiJmaWxlcyIsImV4cCI6MzAwLCJodG0iOiJQVVQiLCJwYXRoIjoiaGVsZC50eHQiLCJtZWRpYSI6InRleHQvcGxhaW4iLCJtb3N0IjozfQ.IVk6-KOUdWUays79N8MZP8m6MQDMaf2xt_-oT7UGm4E",
+        "headers": [
+          [
+            "content-type",
+            "text/plain"
+          ],
+          [
+            "transfer-encoding",
+            "chunked"
+          ]
+        ],
+        "body": "four"
+      },
+      {
+        "method": "PUT",
+        "path": "/files/held.txt?grant=eyJhbGciOiJIUzI1NiIsInR5cCI6ImZpbGVzLWdyYW50K2p3dCJ9.eyJhdWQiOiJmaWxlcyIsImV4cCI6MzAwLCJodG0iOiJQVVQiLCJwYXRoIjoiaGVsZC50eHQiLCJtZWRpYSI6InRleHQvcGxhaW4iLCJtb3N0Ijo2NH0.79-Irbw1RWAgMLQNddq0-TNqgXIDwyP5tipAQvR2cF0",
+        "headers": [
+          [
+            "content-type",
+            "text/html"
+          ]
+        ],
+        "body": "four"
+      },
+      {
+        "method": "PUT",
+        "path": "/files/held.txt?grant=eyJhbGciOiJIUzI1NiIsInR5cCI6ImZpbGVzLWdyYW50K2p3dCJ9.eyJhdWQiOiJmaWxlcyIsImV4cCI6MzAwLCJodG0iOiJQVVQiLCJwYXRoIjoiaGVsZC50eHQiLCJtZWRpYSI6InRleHQvcGxhaW4iLCJtb3N0Ijo2NCwic2hhMjU2IjoiSWlzTDFSX085LVpjTG1MYkx0WlVWd0U3cTFhLWI2X3JHZTRSMUZNVlBJQSJ9.FqwcSgBR1sQaBTt21-w1AXvTFOw4S2oYH6MrvxeOT-c",
+        "headers": [
+          [
+            "content-type",
+            "text/plain"
+          ]
+        ],
+        "body": "four"
+      },
+      {
+        "method": "GET",
+        "path": "/files/held.txt?grant=eyJhbGciOiJIUzI1NiIsInR5cCI6ImZpbGVzLWdyYW50K2p3dCJ9.eyJhdWQiOiJmaWxlcyIsImV4cCI6MzAwLCJodG0iOiJHRVQiLCJwYXRoIjoiaGVsZC50eHQifQ.XlTtpnvIRRCGCFldsHvAd6Olr_4m1b_e0p6DGIMdW-0"
+      }
+    ],
+    "needs": "files"
+  },
+  "expect": {
+    "ok": [
+      {
+        "status": 413,
+        "headers": {
+          "content-type": "application/problem+json"
+        },
+        "kind": "too_large"
+      },
+      {
+        "status": 413,
+        "headers": {
+          "content-type": "application/problem+json"
+        },
+        "kind": "too_large"
+      },
+      {
+        "status": 415,
+        "headers": {
+          "content-type": "application/problem+json"
+        },
+        "kind": "file_media_type"
+      },
+      {
+        "status": 400,
+        "headers": {
+          "content-type": "application/problem+json"
+        },
+        "kind": "file_checksum"
+      },
+      {
+        "status": 404,
+        "headers": {
+          "content-type": "application/problem+json"
+        },
+        "kind": "not_found"
+      }
+    ]
+  }
+}

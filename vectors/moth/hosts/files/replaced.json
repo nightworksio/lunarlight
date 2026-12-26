@@ -1,0 +1,56 @@
+{
+  "component": "moth",
+  "case": "hosts/files/replaced",
+  "input": {
+    "exchanges": [
+      {
+        "method": "PUT",
+        "path": "/files/again.txt?grant=eyJhbGciOiJIUzI1NiIsInR5cCI6ImZpbGVzLWdyYW50K2p3dCJ9.eyJhdWQiOiJmaWxlcyIsImV4cCI6MzAwLCJodG0iOiJQVVQiLCJwYXRoIjoiYWdhaW4udHh0IiwibWVkaWEiOiJ0ZXh0L3BsYWluIiwibW9zdCI6NjR9.6YA8izuuLogqY50y4Kwf2UN5gNI28ysNKc9PhM6OD0w",
+        "headers": [
+          [
+            "content-type",
+            "text/plain"
+          ]
+        ],
+        "body": "the first"
+      },
+      {
+        "method": "PUT",
+        "path": "/files/again.txt?grant=eyJhbGciOiJIUzI1NiIsInR5cCI6ImZpbGVzLWdyYW50K2p3dCJ9.eyJhdWQiOiJmaWxlcyIsImV4cCI6MzAwLCJodG0iOiJQVVQiLCJwYXRoIjoiYWdhaW4udHh0IiwibWVkaWEiOiJ0ZXh0L3BsYWluIiwibW9zdCI6NjR9.6YA8izuuLogqY50y4Kwf2UN5gNI28ysNKc9PhM6OD0w",
+        "headers": [
+          [
+            "content-type",
+            "text/plain"
+          ]
+        ],
+        "body": "new"
+      },
+      {
+        "method": "GET",
+        "path": "/files/again.txt?grant=eyJhbGciOiJIUzI1NiIsInR5cCI6ImZpbGVzLWdyYW50K2p3dCJ9.eyJhdWQiOiJmaWxlcyIsImV4cCI6MzAwLCJodG0iOiJHRVQiLCJwYXRoIjoiYWdhaW4udHh0In0.5fI_rLCeTdFyJRUymqh6eJLwWEEuBy4ljjq7kfNwqmY"
+      }
+    ],
+    "needs": "files"
+  },
+  "expect": {
+    "ok": [
+      {
+        "status": 204,
+        "headers": {},
+        "body": ""
+      },
+      {
+        "status": 204,
+        "headers": {},
+        "body": ""
+      },
+      {
+        "status": 200,
+        "headers": {
+          "content-type": "application/octet-stream"
+        },
+        "body": "new"
+      }
+    ]
+  }
+}
