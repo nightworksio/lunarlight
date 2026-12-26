@@ -1,0 +1,17 @@
+{
+  "component": "version",
+  "case": "build/not-versions",
+  "input": {
+    "form": "ls{build}",
+    "versions": ["latest-ls1", "latest-ls2", "latest-ls1"]
+  },
+  "expect": {
+    "ok": {
+      "standings": [
+        ["same", "untellable", "same"],
+        ["untellable", "same", "untellable"],
+        ["same", "untellable", "same"]
+      ]
+    }
+  }
+}
