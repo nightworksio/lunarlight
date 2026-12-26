@@ -1,0 +1,23 @@
+{
+  "component": "config",
+  "case": "where/path/get/xml-past-the-bytes",
+  "input": {
+    "format": "xml",
+    "text": "<a>1</a>",
+    "path": [
+      "a"
+    ],
+    "limits": {
+      "bytes": 7
+    }
+  },
+  "expect": {
+    "ok": {
+      "at": 7,
+      "column": 8,
+      "error": "too_large",
+      "line": 1,
+      "path": null
+    }
+  }
+}

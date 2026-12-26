@@ -1,0 +1,23 @@
+{
+  "component": "config",
+  "case": "where/path/set/xml-a-root-of-another-name",
+  "input": {
+    "format": "xml",
+    "text": "<!-- é -->\n<a/>",
+    "path": [
+      "b"
+    ],
+    "value": "v"
+  },
+  "expect": {
+    "ok": {
+      "at": 12,
+      "column": 1,
+      "error": "no_path",
+      "line": 2,
+      "path": [
+        "b"
+      ]
+    }
+  }
+}

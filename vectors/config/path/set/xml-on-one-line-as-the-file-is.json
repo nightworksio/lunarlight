@@ -1,0 +1,17 @@
+{
+  "component": "config",
+  "case": "path/set/xml-on-one-line-as-the-file-is",
+  "input": {
+    "format": "xml",
+    "text": "<a><b/></a>",
+    "path": [
+      "a",
+      "c",
+      "d"
+    ],
+    "value": "v"
+  },
+  "expect": {
+    "ok": "<a><b/><c><d>v</d></c></a>"
+  }
+}

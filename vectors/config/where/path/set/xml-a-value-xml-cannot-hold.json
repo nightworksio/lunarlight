@@ -1,0 +1,23 @@
+{
+  "component": "config",
+  "case": "where/path/set/xml-a-value-xml-cannot-hold",
+  "input": {
+    "format": "xml",
+    "text": "<a/>",
+    "path": [
+      "a"
+    ],
+    "value": "x\u0001"
+  },
+  "expect": {
+    "ok": {
+      "at": null,
+      "column": null,
+      "error": "unwritable",
+      "line": null,
+      "path": [
+        "a"
+      ]
+    }
+  }
+}

@@ -1,0 +1,16 @@
+{
+  "component": "config",
+  "case": "path/set/xml-an-attribute-before-space",
+  "input": {
+    "format": "xml",
+    "text": "<a >x</a>",
+    "path": [
+      "a",
+      "@b"
+    ],
+    "value": "1"
+  },
+  "expect": {
+    "ok": "<a b=\"1\" >x</a>"
+  }
+}

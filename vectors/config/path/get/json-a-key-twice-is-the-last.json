@@ -1,0 +1,14 @@
+{
+  "component": "config",
+  "case": "path/get/json-a-key-twice-is-the-last",
+  "input": {
+    "format": "json",
+    "text": "{\"a\": 1, \"a\": 2}",
+    "path": [
+      "a"
+    ]
+  },
+  "expect": {
+    "ok": "2"
+  }
+}

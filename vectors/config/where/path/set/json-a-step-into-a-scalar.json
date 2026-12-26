@@ -1,0 +1,25 @@
+{
+  "component": "config",
+  "case": "where/path/set/json-a-step-into-a-scalar",
+  "input": {
+    "format": "json",
+    "text": "{\"a\": 1}",
+    "path": [
+      "a",
+      "b"
+    ],
+    "value": "v"
+  },
+  "expect": {
+    "ok": {
+      "at": 6,
+      "column": 7,
+      "error": "mismatch",
+      "line": 1,
+      "path": [
+        "a",
+        "b"
+      ]
+    }
+  }
+}

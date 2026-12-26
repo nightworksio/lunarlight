@@ -294,8 +294,8 @@ pub(super) const ROWS: &[Component] = &[
     core("lunarlight-forge", Layer::Engines),
     // Files other programs own, edited a value at a time: `.env` and INI
     // files, regions and a marker of whose a file is, and a value at a
-    // dotted path in YAML through `yaml`'s edits and in TOML through
-    // `toml`'s.
+    // dotted path in YAML through `yaml`'s edits, in TOML through `toml`'s,
+    // in JSON through `json`'s and in XML at the places `xml` reads.
     core("lunarlight-config", Layer::Engines),
     // Requests to language models that answer within a JSON schema, and
     // their answers read, over `http`'s request and response, `json`'s

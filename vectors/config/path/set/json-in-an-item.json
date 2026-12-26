@@ -1,0 +1,17 @@
+{
+  "component": "config",
+  "case": "path/set/json-in-an-item",
+  "input": {
+    "format": "json",
+    "text": "{\"a\": [{\"b\": 1}]}",
+    "path": [
+      "a",
+      "0",
+      "b"
+    ],
+    "value": "2"
+  },
+  "expect": {
+    "ok": "{\"a\": [{\"b\": 2}]}"
+  }
+}

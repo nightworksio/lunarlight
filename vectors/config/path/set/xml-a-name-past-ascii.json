@@ -1,0 +1,16 @@
+{
+  "component": "config",
+  "case": "path/set/xml-a-name-past-ascii",
+  "input": {
+    "format": "xml",
+    "text": "<a><b/></a>",
+    "path": [
+      "a",
+      "é𐀀"
+    ],
+    "value": "v"
+  },
+  "expect": {
+    "ok": "<a><b/><é𐀀>v</é𐀀></a>"
+  }
+}

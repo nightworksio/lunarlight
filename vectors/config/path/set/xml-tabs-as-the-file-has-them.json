@@ -1,0 +1,18 @@
+{
+  "component": "config",
+  "case": "path/set/xml-tabs-as-the-file-has-them",
+  "input": {
+    "format": "xml",
+    "text": "<a>\n\t<b/>\n</a>",
+    "path": [
+      "a",
+      "b",
+      "c",
+      "d"
+    ],
+    "value": "v"
+  },
+  "expect": {
+    "ok": "<a>\n\t<b>\n\t\t<c>\n\t\t\t<d>v</d>\n\t\t</c>\n\t</b>\n</a>"
+  }
+}

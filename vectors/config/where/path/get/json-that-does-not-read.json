@@ -1,0 +1,20 @@
+{
+  "component": "config",
+  "case": "where/path/get/json-that-does-not-read",
+  "input": {
+    "format": "json",
+    "text": "{\n\"é\" 1}",
+    "path": [
+      "é"
+    ]
+  },
+  "expect": {
+    "ok": {
+      "at": 7,
+      "column": 5,
+      "error": "unexpected",
+      "line": 2,
+      "path": null
+    }
+  }
+}

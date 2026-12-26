@@ -1,0 +1,16 @@
+{
+  "component": "config",
+  "case": "path/set/xml-into-a-root-alone",
+  "input": {
+    "format": "xml",
+    "text": "<a/>",
+    "path": [
+      "a",
+      "b"
+    ],
+    "value": "v"
+  },
+  "expect": {
+    "ok": "<a>\n  <b>v</b>\n</a>"
+  }
+}

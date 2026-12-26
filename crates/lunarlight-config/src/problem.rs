@@ -13,9 +13,10 @@ impl Explain for Error {
     fn explain(&self, code: Code) -> Problem {
         let (what, means, todo) = match self.reason() {
             // The YAML reader words its own refusals, an edit's among them,
-            // and so does the TOML reader.
+            // and so do the TOML reader and the JSON reader.
             Kind::Yaml(kind) => return kind.explain(code).with_detail(&self.to_string()),
             Kind::Toml(kind) => return kind.explain(code).with_detail(&self.to_string()),
+            Kind::Json(kind) => return kind.explain(code).with_detail(&self.to_string()),
             Kind::TooLarge { .. } | Kind::TooManyLines { .. } => (
                 "The file is larger than this application takes.",
                 LARGER,
@@ -46,6 +47,11 @@ impl Explain for Error {
                 UNCHANGED,
                 "Check each step of the path against what the file holds there.",
             ),
+            Kind::NotScalar => (
+                "The path names a part of the file that holds more than one value.",
+                UNCHANGED,
+                "Name one of the values it holds, or take the part out by hand.",
+            ),
             Kind::KeyExists => (
                 "The file has that setting already.",
                 UNCHANGED,
@@ -67,6 +73,7 @@ impl Explain for Error {
                 "Write the list's items as a list of text, or each under a key of its own.",
             ),
             Kind::Php(reason) => php(reason),
+            Kind::Xml(reason) => xml(reason),
             Kind::Unclosed => (
                 "A setting in the file opens a quote that nothing closes.",
                 UNCHANGED,
@@ -101,6 +108,38 @@ const fn php(reason: crate::php::Reason) -> (&'static str, &'static str, &'stati
             "The file is not PHP as this application reads it.",
             UNREAD,
             "Correct the file at that place, as PHP writes it.",
+        ),
+    }
+}
+
+/// What a refusal of an XML file means, or of a value to write into one.
+const fn xml(reason: crate::xml::Reason) -> (&'static str, &'static str, &'static str) {
+    use crate::xml::Reason as Xml;
+    match reason {
+        Xml::Doctype => (
+            "The file has a document type, which this application never reads.",
+            UNREAD,
+            "Take the document type out, and write out what its entities stand for.",
+        ),
+        Xml::Entity => (
+            "The file names a character by a name XML does not define.",
+            UNREAD,
+            "Write the character itself, or as a number such as &#160;.",
+        ),
+        Xml::TooDeep => (
+            "The file's elements are nested deeper than this application reads.",
+            UNREAD,
+            "Move the deepest settings nearer to the top of the file.",
+        ),
+        Xml::NoRoot | Xml::Malformed => (
+            "The file is not XML.",
+            UNREAD,
+            "Correct the file at that place, as XML is written.",
+        ),
+        Xml::Unwritable => (
+            "The value holds a control character, which XML has no way to write.",
+            UNCHANGED,
+            "Take the character out of the value.",
         ),
     }
 }
@@ -210,6 +249,60 @@ mod tests {
                 ),
                 ("The file has that setting already.", UNCHANGED),
             ]
+        );
+    }
+
+    #[test]
+    fn a_json_and_an_xml_file_refused_say_why_and_what_to_do() {
+        let reads =
+            |format, text: &str| path::get(format, text, &["a"], &Limits::new()).unwrap_err();
+        let writes = |format, text: &str, value: &str| {
+            path::set(format, text, &["a"], value, &Limits::new()).unwrap_err()
+        };
+        let deep = "<a>".repeat(crate::xml::MOST_DEPTH + 1);
+        let errors = [
+            reads(Format::Json, "{"),
+            writes(Format::Json, "{\"a\": []}", "1"),
+            reads(Format::Xml, "<!DOCTYPE a><a/>"),
+            reads(Format::Xml, "<a>&b;</a>"),
+            reads(Format::Xml, &deep),
+            reads(Format::Xml, ""),
+            reads(Format::Xml, "<a>"),
+            writes(Format::Xml, "<a/>", "\u{1}"),
+        ];
+        let said = errors.map(|error| {
+            let problem = error.explain(NOT_SET);
+            assert_eq!(problem.detail(), Some(error.to_string().as_str()));
+            (problem.what().to_owned(), problem.means().to_owned())
+        });
+        let expected = [
+            ("The JSON cannot be read.", UNREAD),
+            (
+                "The path names a part of the file that holds more than one value.",
+                UNCHANGED,
+            ),
+            (
+                "The file has a document type, which this application never reads.",
+                UNREAD,
+            ),
+            (
+                "The file names a character by a name XML does not define.",
+                UNREAD,
+            ),
+            (
+                "The file's elements are nested deeper than this application reads.",
+                UNREAD,
+            ),
+            ("The file is not XML.", UNREAD),
+            ("The file is not XML.", UNREAD),
+            (
+                "The value holds a control character, which XML has no way to write.",
+                UNCHANGED,
+            ),
+        ];
+        assert_eq!(
+            said,
+            expected.map(|(what, means)| (what.to_owned(), means.to_owned()))
         );
     }
 

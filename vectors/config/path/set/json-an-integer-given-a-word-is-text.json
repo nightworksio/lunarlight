@@ -1,0 +1,15 @@
+{
+  "component": "config",
+  "case": "path/set/json-an-integer-given-a-word-is-text",
+  "input": {
+    "format": "json",
+    "text": "{ \"a\" : 80 }\n",
+    "path": [
+      "a"
+    ],
+    "value": "eighty"
+  },
+  "expect": {
+    "ok": "{ \"a\" : \"eighty\" }\n"
+  }
+}

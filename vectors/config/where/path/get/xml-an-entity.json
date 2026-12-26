@@ -1,0 +1,20 @@
+{
+  "component": "config",
+  "case": "where/path/get/xml-an-entity",
+  "input": {
+    "format": "xml",
+    "text": "<a>\né&e;</a>",
+    "path": [
+      "a"
+    ]
+  },
+  "expect": {
+    "ok": {
+      "at": 6,
+      "column": 2,
+      "error": "entity",
+      "line": 2,
+      "path": null
+    }
+  }
+}

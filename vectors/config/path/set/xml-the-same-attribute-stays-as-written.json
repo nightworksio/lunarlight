@@ -1,0 +1,16 @@
+{
+  "component": "config",
+  "case": "path/set/xml-the-same-attribute-stays-as-written",
+  "input": {
+    "format": "xml",
+    "text": "<a b='&#49;'/>",
+    "path": [
+      "a",
+      "@b"
+    ],
+    "value": "1"
+  },
+  "expect": {
+    "ok": "<a b='&#49;'/>"
+  }
+}

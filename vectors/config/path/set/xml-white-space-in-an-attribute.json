@@ -1,0 +1,16 @@
+{
+  "component": "config",
+  "case": "path/set/xml-white-space-in-an-attribute",
+  "input": {
+    "format": "xml",
+    "text": "<a/>",
+    "path": [
+      "a",
+      "@b"
+    ],
+    "value": "\t\n\r"
+  },
+  "expect": {
+    "ok": "<a b=\"&#9;&#10;&#13;\"/>"
+  }
+}

@@ -1,0 +1,16 @@
+{
+  "component": "config",
+  "case": "path/set/xml-an-element",
+  "input": {
+    "format": "xml",
+    "text": "<?xml version=\"1.0\"?>\n<config>\n  <!-- Where it listens. -->\n  <port>80</port> <!-- inside -->\n  <server name='a'>\n    <url>http://a</url>\n  </server>\n  <server name='b'/>\n</config>\n",
+    "path": [
+      "config",
+      "port"
+    ],
+    "value": "8<1&"
+  },
+  "expect": {
+    "ok": "<?xml version=\"1.0\"?>\n<config>\n  <!-- Where it listens. -->\n  <port>8&lt;1&amp;</port> <!-- inside -->\n  <server name='a'>\n    <url>http://a</url>\n  </server>\n  <server name='b'/>\n</config>\n"
+  }
+}

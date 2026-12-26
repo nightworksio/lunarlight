@@ -2090,10 +2090,12 @@ name = "lunarlight-config"
 version = "0.0.0"
 dependencies = [
  "lunarlight-crypto",
+ "lunarlight-json",
  "lunarlight-lines",
  "lunarlight-problem",
  "lunarlight-testkit",
  "lunarlight-toml",
+ "lunarlight-xml",
  "lunarlight-yaml",
  "php-ast",
  "php-rs-parser",

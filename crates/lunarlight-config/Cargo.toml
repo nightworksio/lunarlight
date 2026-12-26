@@ -1,6 +1,6 @@
 [package]
 name = "lunarlight-config"
-description = "Files other programs own, edited a value at a time with every other byte as it was: .env files as Compose reads them, INI with Qt's keys, TOML, a value at a dotted path in any of them or in YAML, regions marked as ours, and a marker that says a whole file is"
+description = "Files other programs own, edited a value at a time with every other byte as it was: .env files as Compose reads them, INI with Qt's keys, TOML, a value at a dotted path in any of them or in YAML, JSON or XML, regions marked as ours, and a marker that says a whole file is"
 version.workspace = true
 edition.workspace = true
 rust-version.workspace = true
@@ -12,17 +12,28 @@ publish.workspace = true
 [features]
 # `Error` converts into a `lunarlight_problem::Problem`. Off by default, so
 # that taking this crate never brings in the error model.
-problem = ["dep:lunarlight-problem", "lunarlight-toml/problem", "lunarlight-yaml/problem"]
+problem = [
+  "dep:lunarlight-problem",
+  "lunarlight-json/problem",
+  "lunarlight-toml/problem",
+  "lunarlight-yaml/problem",
+]
 
 [dependencies]
 # The digest a file marked as ours carries of the rest of it.
 lunarlight-crypto.workspace = true
+# A value at a path of a JSON file, read and set with the file's layout
+# kept.
+lunarlight-json.workspace = true
 # Where each line of a file is, and the line an error is on.
 lunarlight-lines.workspace = true
 lunarlight-problem = { workspace = true, optional = true }
 # A TOML file, read and edited with its comments and layout kept, and a
 # TOML reader's refusal read into the place of its setting.
 lunarlight-toml.workspace = true
+# The bytes of each element and attribute of an XML file, for a value at a
+# path of one, and a value escaped for its place.
+lunarlight-xml.workspace = true
 # A value at a path of a YAML file, read and set with the file's comments
 # and layout kept.
 lunarlight-yaml.workspace = true

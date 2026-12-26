@@ -1,0 +1,25 @@
+{
+  "component": "config",
+  "case": "where/path/set/xml-a-step-that-closes-its-tag",
+  "input": {
+    "format": "xml",
+    "text": "<a/>",
+    "path": [
+      "a",
+      "b><c/><b"
+    ],
+    "value": "v"
+  },
+  "expect": {
+    "ok": {
+      "at": null,
+      "column": null,
+      "error": "key",
+      "line": null,
+      "path": [
+        "a",
+        "b><c/><b"
+      ]
+    }
+  }
+}

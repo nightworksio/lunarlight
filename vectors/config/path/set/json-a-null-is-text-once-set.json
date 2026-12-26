@@ -1,0 +1,15 @@
+{
+  "component": "config",
+  "case": "path/set/json-a-null-is-text-once-set",
+  "input": {
+    "format": "json",
+    "text": "{ \"a\" : null }\n",
+    "path": [
+      "a"
+    ],
+    "value": "80"
+  },
+  "expect": {
+    "ok": "{ \"a\" : \"80\" }\n"
+  }
+}

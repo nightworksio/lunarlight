@@ -1,0 +1,15 @@
+{
+  "component": "config",
+  "case": "path/set/json-an-integer-given-a-leading-zero-is-text",
+  "input": {
+    "format": "json",
+    "text": "{ \"a\" : 80 }\n",
+    "path": [
+      "a"
+    ],
+    "value": "080"
+  },
+  "expect": {
+    "ok": "{ \"a\" : \"080\" }\n"
+  }
+}

@@ -1,0 +1,23 @@
+{
+  "component": "config",
+  "case": "where/path/set/json-an-object-written-over",
+  "input": {
+    "format": "json",
+    "text": "{\n  \"a\": {}\n}",
+    "path": [
+      "a"
+    ],
+    "value": "v"
+  },
+  "expect": {
+    "ok": {
+      "at": 9,
+      "column": 8,
+      "error": "not_scalar",
+      "line": 2,
+      "path": [
+        "a"
+      ]
+    }
+  }
+}
