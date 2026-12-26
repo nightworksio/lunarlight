@@ -7,10 +7,10 @@ use std::ptr;
 use lunarlight_bridge::doctor as bridge;
 use lunarlight_bridge::secret::Secret as Held;
 use lunarlight_c::doctor::{
-    LunarlightReport, lunarlight_report_code_quality, lunarlight_report_exit_code,
-    lunarlight_report_free, lunarlight_report_github, lunarlight_report_json,
-    lunarlight_report_markdown, lunarlight_report_new, lunarlight_report_sarif,
-    lunarlight_report_status, lunarlight_report_text,
+    LunarlightReport, lunarlight_report_annotations, lunarlight_report_code_quality,
+    lunarlight_report_exit_code, lunarlight_report_free, lunarlight_report_github,
+    lunarlight_report_json, lunarlight_report_markdown, lunarlight_report_new,
+    lunarlight_report_sarif, lunarlight_report_status, lunarlight_report_text,
 };
 use lunarlight_c::secret::{LunarlightSecret, LunarlightSecrets};
 use serde_json::json;
@@ -81,6 +81,8 @@ fn a_report_renders_as_the_bridge_s_and_shows_no_secret() {
             report.code_quality(unplaced),
             bridged.code_quality(unplaced),
         ),
+        (report.annotations(None), bridged.annotations(None)),
+        (report.annotations(unplaced), bridged.annotations(unplaced)),
     ];
     for (through, bridged) in rendered {
         assert_eq!(through, bridged);
@@ -138,6 +140,11 @@ fn a_report_or_an_answer_that_is_not_there_is_refused() {
             unsafe { lunarlight_report_code_quality(None, ptr::null(), 0, out, failure) }
         })
         .map(drop),
+        called(|out, failure| {
+            // SAFETY: no text is lent.
+            unsafe { lunarlight_report_annotations(None, ptr::null(), 0, out, failure) }
+        })
+        .map(drop),
     ];
     for refused in refused {
         assert_eq!(said(&declined(refused)), ("request", "the report is null"));
@@ -186,6 +193,10 @@ fn a_text_that_is_not_utf8_is_refused() {
         called(|out, failure| {
             // SAFETY: the bytes are lent for the call.
             unsafe { lunarlight_report_code_quality(held, NOT_UTF8.as_ptr(), 2, out, failure) }
+        }),
+        called(|out, failure| {
+            // SAFETY: the bytes are lent for the call.
+            unsafe { lunarlight_report_annotations(held, NOT_UTF8.as_ptr(), 2, out, failure) }
         }),
     ];
     for refused in rendered {
