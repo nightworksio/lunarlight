@@ -31,7 +31,8 @@ impl State {
         if let (Some(tree), Method::Get) = (path.strip_prefix("/git/trees/"), method) {
             return Some(self.hub_tree(forge, &unescaped(tree), query));
         }
-        if path.starts_with("/git/") && forge == Forge::GitHub {
+        let read = method == Method::Get && path.starts_with("/git/commits/");
+        if read || (path.starts_with("/git/") && forge == Forge::GitHub) {
             return self.ladder(method, path, body);
         }
         if path == "/commits" && method == Method::Get {
@@ -251,9 +252,10 @@ impl State {
         Some(written(201, &made))
     }
 
-    /// A rung of GitHub's Git data API: a commit read for its tree, a
-    /// blob, a tree on another, a commit of the tree on a parent, and the
-    /// branch moved on to it only where it is still at that parent.
+    /// A rung of GitHub's Git data API: a commit read for its tree, which
+    /// Forgejo answers too, a blob, a tree on another, a commit of the tree
+    /// on a parent, and the branch moved on to it only where it is still at
+    /// that parent.
     fn ladder(&mut self, method: Method, path: &str, body: &Value) -> Option<Response> {
         let made = |sha: &str| written(201, &json!({ "sha": sha }));
         match (method, path) {

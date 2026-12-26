@@ -67,7 +67,7 @@ impl<H: Http> BranchFiles<H> {
         let below = Some(full.as_str()).filter(|full| !full.is_empty());
         let flow = self
             .repository
-            .tree(at, below)
+            .confirmed_tree(at, below)
             .map_err(|error| failed(directory, &error))?;
         let listed = run(flow, &self.http)
             .await
