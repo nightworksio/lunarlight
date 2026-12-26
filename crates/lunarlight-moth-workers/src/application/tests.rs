@@ -50,6 +50,17 @@ fn it_reads_the_limit_and_answers_as_the_application_does() {
 }
 
 #[test]
+fn a_body_the_host_could_not_read_is_refused_by_the_application() {
+    let app = kept();
+    let head = || Request::post("/hello").body(()).unwrap();
+    let broken = answered(app.answer_unread(head(), Unread::Broken)).unwrap();
+    assert_eq!(broken.status(), 400);
+    assert_eq!(broken.headers()["content-type"], "application/problem+json");
+    let late = answered(app.answer_unread(head(), Unread::Late)).unwrap();
+    assert_eq!(late.status(), 408);
+}
+
+#[test]
 fn a_request_handed_past_the_router_is_held_to_the_application_s_guards() {
     let app: Box<dyn Application> = Box::new(App::new(()).listening(Listening::here(80)));
     let head = |origin: &str| {

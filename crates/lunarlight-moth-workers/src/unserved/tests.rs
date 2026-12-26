@@ -5,7 +5,6 @@ fn each_is_answered_with_its_status_and_no_body() {
     for (unserved, status) in [
         (Unserved::Unstarted, 503),
         (Unserved::Head(Unread::Target), 400),
-        (Unserved::Body, 400),
         (Unserved::Unbound("ROOMS".to_owned()), 500),
         (Unserved::Unforwarded, 500),
         (Unserved::Unupgraded, 426),
@@ -30,10 +29,6 @@ fn only_a_websocket_without_its_upgrade_names_a_header() {
         Unserved::Unstarted.outgoing().headers,
         Vec::<(String, String)>::new()
     );
-    assert_eq!(
-        Unserved::Body.outgoing().headers,
-        Vec::<(String, String)>::new()
-    );
 }
 
 #[test]
@@ -43,10 +38,6 @@ fn each_says_why_and_names_no_value_of_the_request() {
         (
             Unserved::Head(Unread::Method),
             "the request's method is no token",
-        ),
-        (
-            Unserved::Body,
-            "the request's body broke off before it was read",
         ),
         (
             Unserved::Unbound("ROOMS".to_owned()),
@@ -74,10 +65,6 @@ fn what_every_host_answers_alike_is_answered_as_the_core_says() {
     assert_eq!(
         Unserved::Unstarted.common(),
         Some(lunarlight_moth::Unserved::Unstarted)
-    );
-    assert_eq!(
-        Unserved::Body.common(),
-        Some(lunarlight_moth::Unserved::Unread)
     );
     assert_eq!(
         Unserved::Head(Unread::Header).common(),
