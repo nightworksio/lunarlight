@@ -37,6 +37,16 @@ impl Guards {
     /// listens, from its own pages or from a page its CORS lets past, as
     /// [`Cors`] says.
     ///
+    /// An `Origin: null` is refused, whatever `Sec-Fetch-Site` says beside
+    /// it. The application's own form sends one only from a page whose
+    /// `Referrer-Policy` is `no-referrer`, which no answer has unless the
+    /// application chooses it. Asking `Sec-Fetch-Site` would let that form
+    /// past over TLS and on this machine, and refuse it over plain HTTP to
+    /// anywhere else, where no browser sends the header: one rule, of what
+    /// the `Origin` names, holds everywhere alike. A session's own check in
+    /// `lunarlight-session` asks it, as that one has a form's token to fall
+    /// back on where the browser says nothing.
+    ///
     /// # Errors
     ///
     /// [`Refusal::Misdirected`] where its `Host` names elsewhere, or

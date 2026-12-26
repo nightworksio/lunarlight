@@ -37,7 +37,7 @@ fn every_answer_carries_the_strict_headers_a_refusal_among_them() {
         assert_eq!(answer.status(), status);
         assert_eq!(said(&answer, "content-security-policy"), Some(STRICT));
         assert_eq!(said(&answer, "x-content-type-options"), Some("nosniff"));
-        assert_eq!(said(&answer, "referrer-policy"), Some("no-referrer"));
+        assert_eq!(said(&answer, "referrer-policy"), Some("same-origin"));
         assert_eq!(said(&answer, "x-frame-options"), Some("DENY"));
         assert_eq!(said(&answer, "strict-transport-security"), None);
         assert_eq!(said(&answer, "cache-control"), None);

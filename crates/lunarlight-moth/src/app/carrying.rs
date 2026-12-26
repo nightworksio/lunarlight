@@ -38,7 +38,7 @@ impl<C: Send + Sync + 'static, K: Hold> App<C, K> {
     /// use lunarlight_moth::App;
     ///
     /// let headers = SecurityHeaders::strict()
-    ///     .referrer(Referrer::SameOrigin)
+    ///     .referrer(Referrer::StrictOrigin)
     ///     .without(SecurityPart::Csp);
     /// let app = App::new(())
     ///     .security_headers(headers)
@@ -48,7 +48,7 @@ impl<C: Send + Sync + 'static, K: Hold> App<C, K> {
     ///     return Err("the handler answers at once".into());
     /// };
     /// assert_eq!(answer.headers()["content-security-policy"], "frame-ancestors 'none'");
-    /// assert_eq!(answer.headers()["referrer-policy"], "same-origin");
+    /// assert_eq!(answer.headers()["referrer-policy"], "strict-origin");
     /// assert!(!answer.headers().contains_key("strict-transport-security"));
     /// # Ok::<(), Box<dyn std::error::Error>>(())
     /// ```

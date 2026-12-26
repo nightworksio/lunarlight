@@ -4,6 +4,7 @@ use std::sync::atomic::{AtomicUsize, Ordering};
 
 use http::header::{AUTHORIZATION, CONTENT_TYPE, RETRY_AFTER};
 use http::{Method, Request, StatusCode};
+use lunarlight_http::{Referrer, SecurityHeaders};
 
 use crate::testing::{answered, kind, listening};
 use crate::{App, Cors, Peer};
@@ -73,6 +74,47 @@ fn a_request_sent_to_another_name_is_misdirected_before_its_body_or_its_route() 
     let answer = answered(&app, request(Method::GET, &[("host", "Notes.Example")]));
     assert_eq!(answer.status(), StatusCode::OK);
     assert_eq!(ran.load(Ordering::SeqCst), 1);
+}
+
+/// The `Origin` a browser writes on the `POST` of a form to `to`, from a
+/// page of `from` answered with the `Referrer-Policy` `policy`, both over
+/// TLS: Fetch's "append a request `Origin` header", for a request that is
+/// neither a `GET`, a `HEAD` nor one of CORS.
+fn origin_of_a_form<'o>(policy: &str, from: &'o str, to: &str) -> &'o str {
+    match policy {
+        "no-referrer" => "null",
+        "same-origin" if from != to => "null",
+        _ => from,
+    }
+}
+
+/// How `app`, which listens at `https://notes.example`, answers the form of
+/// its own page `/notes`, posted as a browser posts it under the policy the
+/// page was answered with.
+fn own_form(app: &App<()>) -> StatusCode {
+    let (host, own) = (("host", "notes.example"), "https://notes.example");
+    let page = answered(app, request(Method::GET, &[host]));
+    let policy = page.headers()["referrer-policy"].to_str().unwrap();
+    let origin = origin_of_a_form(policy, own, own);
+    let form = request(Method::POST, &[host, ("origin", origin)]);
+    answered(app, form).status()
+}
+
+#[test]
+fn the_form_of_an_application_s_own_page_is_let_past_under_the_policy_it_answers_with() {
+    let app = || {
+        App::new(())
+            .listening(listening())
+            .get("/notes", || async { "a form" })
+            .unwrap()
+            .post("/notes", || async { "kept" })
+            .unwrap()
+    };
+    assert_eq!(own_form(&app()), StatusCode::OK);
+    // An application that chooses to say nothing to itself refuses its own.
+    let silent = SecurityHeaders::strict().referrer(Referrer::NoReferrer);
+    let refused = own_form(&app().security_headers(silent));
+    assert_eq!(refused, StatusCode::FORBIDDEN);
 }
 
 #[test]
