@@ -1,0 +1,31 @@
+{
+  "component": "redact",
+  "case": "known/named-not-where-overlapping-values-alone-have-two-names",
+  "input": {
+    "rules": {
+      "named_known": true,
+      "known": [
+        {
+          "name": "A",
+          "value": "abcd"
+        },
+        {
+          "name": "B",
+          "value": "cdef"
+        }
+      ],
+      "keys": {},
+      "shapes": []
+    },
+    "text": "x abcdef y abcd z cdef                                        "
+  },
+  "expect": {
+    "ok": {
+      "text": "x [REDACTED] y [REDACTED:A] z [REDACTED:B]                                        ",
+      "report": {
+        "known:A": 2,
+        "known:B": 1
+      }
+    }
+  }
+}

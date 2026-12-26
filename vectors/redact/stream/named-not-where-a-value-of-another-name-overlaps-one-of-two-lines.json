@@ -1,0 +1,31 @@
+{
+  "component": "redact",
+  "case": "stream/named-not-where-a-value-of-another-name-overlaps-one-of-two-lines",
+  "input": {
+    "rules": {
+      "named_known": true,
+      "known": [
+        {
+          "name": "A",
+          "value": "a\nbcd"
+        },
+        {
+          "name": "B",
+          "value": "cdef"
+        }
+      ]
+    },
+    "pieces": [
+      "ok a\nbcdef\na line of the",
+      " log\na line of the log\n"
+    ]
+  },
+  "expect": {
+    "ok": {
+      "text": "ok [REDACTED]\na line of the log\na line of the log\n",
+      "report": {
+        "known:A": 1
+      }
+    }
+  }
+}

@@ -1,0 +1,27 @@
+{
+  "component": "redact",
+  "case": "stream/a-line-too-long-to-read-is-never-named",
+  "input": {
+    "rules": {
+      "named_known": true,
+      "known": [
+        {
+          "name": "N",
+          "value": "abcd"
+        }
+      ]
+    },
+    "pieces": [
+      "ok\nx abcd 12345\nok"
+    ],
+    "longest_line": 8
+  },
+  "expect": {
+    "ok": {
+      "text": "ok\n[REDACTED]\nok",
+      "report": {
+        "overlong": 1
+      }
+    }
+  }
+}
