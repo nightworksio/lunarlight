@@ -59,7 +59,8 @@ pub enum Kind {
     /// The content is not as long as its descriptor says.
     WrongSize,
     /// A repository lists more tags, or the catalog more repositories,
-    /// than are read.
+    /// than are read, or a listing more pages with no entry than are
+    /// followed.
     TooMany,
     /// A listing names a tag or a repository twice, which a registry that
     /// does not page by `last` does.
