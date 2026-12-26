@@ -237,6 +237,9 @@ impl Explain for X509Error {
             Self::NegativeSerial | Self::NullParameters => {
                 "Read the certificate leniently, as RFC 5280 asks of a reader, or have its issuer write it as RFC 5280 has an authority write one."
             }
+            Self::UnreadableName | Self::UnreadableConstraints => {
+                "Have the certificate issued again by an authority that writes its names and its name constraints as RFC 5280 has them."
+            }
         };
         Problem::new(
             code,
@@ -259,6 +262,9 @@ impl Explain for ChainError {
             }
             Self::NoRoot => {
                 "Give the roots of whoever certifies these keys; a chain to no root given is never trusted."
+            }
+            Self::UncomparedName | Self::OutsideConstraints => {
+                "Have the key certified for names its authorities may vouch for, or by an authority whose name constraints permit them."
             }
             _ => {
                 "Have the key certified again by an authority whose chain is issued as RFC 5280 has it."
@@ -299,6 +305,22 @@ impl Explain for MadeError {
             Self::Algorithm => (
                 "The certificate cannot be signed under that algorithm with this key.",
                 "Choose RSA with PKCS#1 v1.5, ECDSA on the key's curve or Ed25519, as the key is, or none, and the key's own is taken.",
+            ),
+            Self::NotAnAuthority => (
+                "The certificate that was to issue it is no authority's.",
+                "Give the certificate of an authority, whose basic constraints say it is one and whose key usage lets it sign certificates.",
+            ),
+            Self::UnreadableConstraints => (
+                "What names the authority may vouch for cannot be read.",
+                "Have the authority's certificate issued again with name constraints as RFC 5280 writes them.",
+            ),
+            Self::Unpaired => (
+                "The authority's key is not its certificate's.",
+                "Give the private key the authority's certificate was issued for.",
+            ),
+            Self::OutsideConstraints => (
+                "The authority may not vouch for a name of the certificate.",
+                "Make the certificate out to names the authority's name constraints permit, or issue it by another authority.",
             ),
             Self::Unread(_) => (
                 "The certificate would be one no reader takes.",
@@ -465,6 +487,8 @@ mod tests {
             (X509Error::UnreadableKey, "an ML-DSA key"),
             (X509Error::NegativeSerial, "leniently"),
             (X509Error::NullParameters, "leniently"),
+            (X509Error::UnreadableName, "its names"),
+            (X509Error::UnreadableConstraints, "its names"),
         ];
         for (error, todo) in certificates {
             let problem = error.explain(NO_KEY);
@@ -479,6 +503,9 @@ mod tests {
             (ChainError::NoRoot, "the roots of whoever"),
             (ChainError::Unsigned, "RFC 5280"),
             (ChainError::Unlinked, "RFC 5280"),
+            (ChainError::UnreadableConstraints, "RFC 5280"),
+            (ChainError::UncomparedName, "may vouch for"),
+            (ChainError::OutsideConstraints, "may vouch for"),
         ];
         for (error, todo) in chains {
             let problem = error.explain(NO_KEY);
@@ -496,6 +523,10 @@ mod tests {
             (MadeError::CommonName, "one to 64 characters"),
             (MadeError::Dates, "the years 0 and 9999"),
             (MadeError::Algorithm, "the key's own"),
+            (MadeError::NotAnAuthority, "basic constraints"),
+            (MadeError::UnreadableConstraints, "RFC 5280"),
+            (MadeError::Unpaired, "the private key"),
+            (MadeError::OutsideConstraints, "permit"),
             (MadeError::Unread(X509Error::TooLarge), "fewer names"),
         ];
         for (error, todo) in cases {
