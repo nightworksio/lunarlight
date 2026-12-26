@@ -3,7 +3,7 @@
 //! They hold which texts are addresses and ranges and how each is written,
 //! the IPv4 address an IPv6 one carries, the range a client is counted by,
 //! every block of IANA's special-purpose registries that holds an address,
-//! and whether an address is public.
+//! whether an address is public, and the ranges whose addresses are not.
 //!
 //! # The shapes
 //!
@@ -54,12 +54,15 @@
 //!   that carries an IPv4 one carries a public one (but by Teredo, which
 //!   the registry refuses with `2001::/23`, or IPv4-compatible, which lies
 //!   outside `2000::/3`).
+//! - `not-public/…`: `input` is `{}`. `expect` is `{ "ok": [<range>] }`,
+//!   the ranges whose addresses are not public, IPv4's first and each in
+//!   the order of its addresses, with none that a wider one holds.
 
 #[cfg(test)]
 mod runner {
     use std::net::IpAddr;
 
-    use lunarlight_ip::{Carried, Range, key, public, read, special};
+    use lunarlight_ip::{Carried, Range, key, not_public, public, read, special};
     use lunarlight_testkit::vectors::Vector;
     use serde::Deserialize;
     use serde_json::{Value as Json, json};
@@ -75,6 +78,10 @@ mod runner {
     struct Address {
         address: String,
     }
+
+    #[derive(Deserialize)]
+    #[serde(deny_unknown_fields)]
+    struct Nothing {}
 
     #[derive(Deserialize)]
     #[serde(deny_unknown_fields)]
@@ -188,6 +195,12 @@ mod runner {
         json!({ "ok": public(address(&written)) })
     }
 
+    fn listed(given: Json) -> Json {
+        let Nothing {} = input(given);
+        let ranges: Vec<String> = not_public().iter().map(ToString::to_string).collect();
+        json!({ "ok": ranges })
+    }
+
     fn answer_case(case: &str, given: Json) -> Json {
         let mut parts = case.split('/');
         match (parts.next(), parts.next()) {
@@ -199,6 +212,7 @@ mod runner {
             (Some("key"), _) => keyed(given),
             (Some("special"), _) => blocks(given),
             (Some("public"), _) => answered_public(given),
+            (Some("not-public"), _) => listed(given),
             _ => panic!("{case}: no such kind of case"),
         }
     }
