@@ -159,7 +159,7 @@ impl Server {
     ) -> Result<(), HostError> {
         let Self { terms, notes } = self;
         let app = app.random(SystemRandom).clock(SystemClock);
-        let runs = Runs::nothing().jobs().afterwards();
+        let runs = Runs::nothing().jobs().afterwards().streams();
         let app = app.start(runs).await;
         let app = Arc::new(app.map_err(HostError::Start)?);
         notes.panics(&app);

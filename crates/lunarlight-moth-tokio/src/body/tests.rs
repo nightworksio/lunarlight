@@ -4,7 +4,7 @@ use std::sync::Arc;
 use std::sync::atomic::{AtomicUsize, Ordering};
 
 use http::{HeaderMap, HeaderValue, StatusCode};
-use lunarlight_moth::{Limits, Stage};
+use lunarlight_moth::{Limits, Stage, StreamBounds, conformance};
 use lunarlight_port::poll_once;
 
 use tokio::sync::watch;
@@ -294,4 +294,84 @@ fn a_body_shows_its_length_or_its_stream_and_never_its_bytes() {
     let response = now(respond(&app, request, &carrying()));
     let shown = format!("{:?}", response.into_body());
     assert!(shown.starts_with("Streamed(Writing { events: "), "{shown}");
+}
+
+/// The routes every host is held to that read a body piece by piece, at most
+/// five bytes in a second: `/measured` answers how long it was, and `/copied`
+/// sends it back so.
+fn streaming() -> App<()> {
+    let bounds = StreamBounds::new(5, SECOND);
+    let limits = Limits::new().body(1).reading(bounds).writing(bounds);
+    conformance::streaming(App::new(()).limits(limits)).unwrap()
+}
+
+/// A `POST` of `body` to `path`.
+fn streamed<B>(path: &str, body: B) -> Request<B> {
+    Request::post(path).body(body).unwrap()
+}
+
+#[tokio::test(start_paused = true)]
+async fn a_body_its_handler_takes_piece_by_piece_is_read_as_it_asks() {
+    let app = streaming();
+    let mut trailers = HeaderMap::new();
+    trailers.insert("x-checksum", HeaderValue::from_static("abc"));
+    let frames = VecDeque::from([
+        Ok(Frame::data(Bytes::from_static(b"ab"))),
+        Ok(Frame::data(Bytes::from_static(b"cde"))),
+        Ok(Frame::trailers(trailers)),
+    ]);
+    let (body, asked) = Frames::framed(frames);
+    let answer = now(respond(&app, streamed("/measured", body), &carrying()));
+    assert_eq!(opened(answer), (StatusCode::OK, b"5 bytes".to_vec()));
+    assert_eq!(asked.load(Ordering::SeqCst), 4);
+    let (body, _) = Frames::framed(VecDeque::from([Err(Cut)]));
+    let broken = now(respond(&app, streamed("/measured", body), &carrying()));
+    assert_eq!(broken.status(), StatusCode::BAD_REQUEST);
+}
+
+#[tokio::test(start_paused = true)]
+async fn a_body_that_does_not_come_is_given_up_on_in_its_bounds_time() {
+    let app = streaming();
+    let began = tokio::time::Instant::now();
+    let answer = respond(&app, streamed("/measured", Stuck), &carrying()).await;
+    assert_eq!(began.elapsed(), SECOND);
+    assert_eq!(answer.status(), StatusCode::REQUEST_TIMEOUT);
+}
+
+#[tokio::test(start_paused = true)]
+async fn an_answer_written_piece_by_piece_is_a_frame_each_and_keeps_its_connection() {
+    let app = streaming();
+    let carrying = carrying();
+    let (body, _) = Frames::of(&["ab", "cde"]);
+    let answer = respond(&app, streamed("/copied", body), &carrying).await;
+    let body = answer.into_body();
+    assert!(!body.is_end_stream());
+    assert_eq!(body.size_hint().exact(), None);
+    let shown = format!("{body:?}");
+    assert!(shown.starts_with("Written(PiecesWriting { "), "{shown}");
+    // The connection's life waits for the answer.
+    let outlived = carrying.holding.outlived(SECOND);
+    let mut outlived = pin!(outlived);
+    let waits = tokio::time::timeout(SECOND.saturating_mul(2), outlived.as_mut()).await;
+    assert!(waits.is_err());
+}
+
+#[tokio::test(start_paused = true)]
+async fn an_answer_written_piece_by_piece_is_read_whole() {
+    let app = streaming();
+    let (body, _) = Frames::of(&["ab", "cde"]);
+    let answer = respond(&app, streamed("/copied", body), &carrying()).await;
+    assert_eq!(read_whole(answer.into_body()).await, (b"abcde".to_vec(), 2));
+}
+
+#[tokio::test(start_paused = true)]
+async fn an_answer_that_broke_off_is_an_error_of_its_body() {
+    let app = streaming();
+    let (body, _) = Frames::of(&["abcde", "f"]);
+    let answer = respond(&app, streamed("/copied", body), &carrying()).await;
+    let mut body = pin!(answer.into_body());
+    let first = poll_fn(|context| body.as_mut().poll_frame(context)).await;
+    assert_eq!(first.unwrap().unwrap().into_data().unwrap(), "abcde");
+    let broke = poll_fn(|context| body.as_mut().poll_frame(context)).await;
+    assert_eq!(broke.unwrap().unwrap_err(), BodyFault::Broken);
 }

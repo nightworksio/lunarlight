@@ -24,7 +24,7 @@ async fn main() -> Result<(), Box<dyn Error>> {
     let limiter = Limiter::new(kv.clone(), host.clock(), vec!["limits".to_owned()]);
     let receipts = vec!["receipts".to_owned()];
     let once = Once::new(kv, host.clock(), SystemRandom, receipts);
-    let app = conformance::application(limiter, once)?
+    let app = conformance::streaming(conformance::application(limiter, once)?)?
         .starting("the store's table", async move { laid.lay_out().await });
     let listener = TcpListener::bind("127.0.0.1:0").await?;
     host.serve_on(app, listener, pending()).await?;

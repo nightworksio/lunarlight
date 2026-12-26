@@ -1,9 +1,10 @@
 //! A request's body read within the application's limit, and a response's
 //! body handed to `hyper`: whole, or a stream of events as it is written.
+//! A body its handler reads, or writes, piece by piece is handed on as `hyper`
+//! has it and as it is written.
 //! A request upgraded to a WebSocket leaves the socket's work with the
 //! connection, which runs it once `hyper` hands the connection back.
 
-use std::convert::Infallible;
 use std::future::poll_fn;
 use std::pin::{Pin, pin};
 use std::sync::{Arc, Mutex, PoisonError};
@@ -13,7 +14,10 @@ use std::time::Duration;
 use http::header::CONNECTION;
 use http::{HeaderValue, Request, Response, Version};
 use hyper::body::{Body, Bytes, Frame, SizeHint};
-use lunarlight_moth::{App, Connection, Hold, Taken, Unread, Unserved, Writing};
+use hyper::upgrade::OnUpgrade;
+use lunarlight_moth::{
+    App, BodyFault, BodySource, Connection, Hold, PiecesWriting, Taken, Unread, Unserved, Writing,
+};
 use lunarlight_port::{Boxed, Raced, first};
 use lunarlight_secret::SecretText;
 use tokio::sync::watch;
@@ -88,13 +92,18 @@ impl Carrying {
 /// one handed half a body would act on what was never sent. So is one that
 /// has not arrived in the time `carrying` gives it, as [`Unread::Late`].
 ///
+/// A body its handler reads piece by piece is not read here: the handler
+/// asks `hyper` for each piece, within the time and the size its application
+/// gives such a body, and a connection that is old is let go of after it.
+///
 /// An answer that holds a stream of events is sent as the stream is
 /// written, paced by tokio's timer, and ends as the process stops. One
 /// that upgrades the request to a WebSocket leaves its work in
 /// `carrying`, to be run over the connection `hyper` hands back. Either
-/// takes a place among those the process holds open, and where none is
+/// of the two takes a place among those the process holds open, and where none is
 /// free the host answers [`Unserved::Crowded`]: the application answered
 /// by then, so its own line in the log says so, and the host's the rest.
+/// One written piece by piece ends within its own time, and so takes none.
 pub(crate) async fn respond<C, K, B>(
     app: &App<C, K>,
     mut request: Request<B>,
@@ -103,13 +112,22 @@ pub(crate) async fn respond<C, K, B>(
 where
     C: Send + Sync + 'static,
     K: Hold,
-    B: Body<Data = Bytes>,
+    B: Body<Data = Bytes> + Send + 'static,
 {
     // Taken before the request is handed on, as what upgrades it is kept
     // beside it; a request that is not upgraded lets it go unused.
     let upgrade = hyper::upgrade::on(&mut request);
     let place = SecretText::plain(request.uri().path());
     let (parts, body) = request.into_parts();
+    if app.reads_pieces(&parts) {
+        let body = Asked {
+            body: Box::pin(body),
+            _kept: carrying.holding.open(),
+        };
+        let request = Request::from_parts(parts, body);
+        let answer = app.answer_pieces(request, TokioTimer, None).await;
+        return carried(answer, carrying, upgrade, place);
+    }
     let taken = app.taken(&parts.headers);
     // The time is asked for once the body is waited for, so a request whose
     // body is there, or has none, sets no timer.
@@ -118,7 +136,7 @@ where
         Raced::One(arrived) => arrived.map_err(|_| Unread::Broken),
         Raced::Other(()) => Err(Unread::Late),
     };
-    let mut response = match arrived {
+    let response = match arrived {
         Ok(bytes) => app.answer(Request::from_parts(parts, bytes)).await,
         Err(unread) => {
             // What is left of a late body is never read, so nothing can be
@@ -134,14 +152,27 @@ where
             refused
         }
     };
+    carried(response, carrying, upgrade, place)
+}
+
+/// `response`, to the request at `place`, as `hyper` sends it, what it holds
+/// open carried on by `carrying`: a WebSocket over what `upgrade` hands back.
+fn carried(
+    mut response: Response<Vec<u8>>,
+    carrying: &Carrying,
+    upgrade: OnUpgrade,
+    place: SecretText,
+) -> Response<Sent> {
     let Some(connection) = Connection::taken(&mut response) else {
         return response.map(Sent::whole);
     };
-    let Some(held) = carrying.held.held(&carrying.notes) else {
-        return Unserved::Crowded.response().map(Sent::whole);
-    };
+    let held = || carrying.held.held(&carrying.notes);
+    let crowded = || Unserved::Crowded.response().map(Sent::whole);
     match connection {
         Connection::Events(events) => {
+            let Some(held) = held() else {
+                return crowded();
+            };
             let streamed = Sent::Streamed {
                 writing: events.writing(TokioTimer),
                 stop: Box::pin(stopped(carrying.told.clone())),
@@ -150,6 +181,9 @@ where
             response.map(|_| streamed)
         }
         Connection::Socket(accepted) => {
+            let Some(held) = held() else {
+                return crowded();
+            };
             let told = carrying.told.clone();
             let notes = carrying.notes.clone();
             let work = async move {
@@ -162,8 +196,30 @@ where
                 .unwrap_or_else(PoisonError::into_inner) = Some(Box::pin(work));
             response.map(Sent::whole)
         }
-        // An application that writes one starts on a host that says it streams.
-        Connection::Body(_) => response.map(Sent::whole),
+        Connection::Body(pieces) => {
+            let written = Sent::Written {
+                writing: pieces.writing(TokioTimer),
+                _kept: carrying.holding.open(),
+            };
+            response.map(|_| written)
+        }
+    }
+}
+
+/// A request's body, which `hyper` is asked for as its handler asks.
+struct Asked<B> {
+    body: Pin<Box<B>>,
+    /// What keeps the connection past its life until the body is let go of.
+    _kept: Open,
+}
+
+impl<B: Body<Data = Bytes> + Send + 'static> BodySource for Asked<B> {
+    fn poll_piece(&mut self, context: &mut Context<'_>) -> Poll<Option<Result<Vec<u8>, Unread>>> {
+        // What is no data is the trailers, which hold no byte of the body.
+        self.body.as_mut().poll_frame(context).map(|frame| {
+            let data = frame?.map(|frame| frame.into_data().unwrap_or_default());
+            Some(data.map(Vec::from).map_err(|_| Unread::Broken))
+        })
     }
 }
 
@@ -198,6 +254,12 @@ pub(crate) enum Sent {
         /// and the stream's place among those held.
         _kept: (Open, Place),
     },
+    /// A body its handler writes piece by piece, a frame each.
+    Written {
+        writing: PiecesWriting,
+        /// What keeps the connection past its life until the answer ends.
+        _kept: Open,
+    },
 }
 
 impl std::fmt::Debug for Sent {
@@ -208,6 +270,7 @@ impl std::fmt::Debug for Sent {
                 .field(&bytes.as_ref().map_or(0, Bytes::len))
                 .finish(),
             Self::Streamed { writing, .. } => f.debug_tuple("Streamed").field(writing).finish(),
+            Self::Written { writing, .. } => f.debug_tuple("Written").field(writing).finish(),
         }
     }
 }
@@ -221,12 +284,14 @@ impl Sent {
 
 impl Body for Sent {
     type Data = Bytes;
-    type Error = Infallible;
+    /// Why an answer written piece by piece broke off, on which `hyper` breaks
+    /// off its connection, or its stream in HTTP/2.
+    type Error = BodyFault;
 
     fn poll_frame(
         self: Pin<&mut Self>,
         context: &mut Context<'_>,
-    ) -> Poll<Option<Result<Frame<Bytes>, Infallible>>> {
+    ) -> Poll<Option<Result<Frame<Bytes>, BodyFault>>> {
         let sent = self.get_mut();
         match sent {
             Self::Whole(bytes) => Poll::Ready(bytes.take().map(|bytes| Ok(Frame::data(bytes)))),
@@ -243,6 +308,9 @@ impl Body for Sent {
                     .poll_piece(context)
                     .map(|piece| piece.map(|bytes| Ok(Frame::data(Bytes::from(bytes)))))
             }
+            Self::Written { writing, .. } => writing
+                .poll_piece(context)
+                .map(|piece| piece.map(|piece| piece.map(|bytes| Frame::data(Bytes::from(bytes))))),
         }
     }
 
@@ -256,7 +324,7 @@ impl Body for Sent {
                 let length = bytes.as_ref().map_or(0, Bytes::len);
                 SizeHint::with_exact(u64::try_from(length).unwrap_or(u64::MAX))
             }
-            Self::Streamed { .. } => SizeHint::default(),
+            Self::Streamed { .. } | Self::Written { .. } => SizeHint::default(),
         }
     }
 }

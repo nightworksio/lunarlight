@@ -4,8 +4,9 @@
 #[cfg(test)]
 mod server {
     use std::io;
+    use std::time::Duration;
 
-    use lunarlight_moth::{App, Line};
+    use lunarlight_moth::{App, Limits, Line, StreamBounds, conformance};
     use lunarlight_moth_tokio::Server;
     use tokio::io::{AsyncReadExt as _, AsyncWriteExt as _};
     use tokio::net::{TcpListener, TcpStream};
@@ -74,5 +75,49 @@ mod server {
         let listener = TcpListener::bind("127.0.0.1:0").await.unwrap();
         let serving = Server::new().serve_on(app, listener, std::future::pending());
         assert_eq!(serving.await.unwrap_err().kind(), "start");
+    }
+
+    /// What a server of `app` sends back for `asked`, until it lets the
+    /// connection go.
+    async fn exchanged(app: App<()>, asked: &str) -> String {
+        let listener = TcpListener::bind("127.0.0.1:0").await.unwrap();
+        let address = listener.local_addr().unwrap();
+        let (stop, stopped) = oneshot::channel::<()>();
+        let server = Server::new().notes(|_: &Line| {});
+        let serving = server.serve_on(app, listener, async {
+            stopped.await.ok();
+        });
+        let asking = async {
+            let mut client = TcpStream::connect(address).await.unwrap();
+            client.write_all(asked.as_bytes()).await.unwrap();
+            let mut answered = Vec::new();
+            // A connection broken off may be reset, once what was sent is read.
+            client.read_to_end(&mut answered).await.ok();
+            stop.send(()).ok();
+            String::from_utf8(answered).unwrap()
+        };
+        let (ended, answered) = tokio::join!(serving, asking);
+        ended.unwrap();
+        answered
+    }
+
+    #[tokio::test]
+    async fn a_body_goes_by_in_pieces_and_an_answer_that_broke_off_has_no_end() {
+        let app = || {
+            let bounds = StreamBounds::new(4, Duration::from_secs(5));
+            let app = App::new(()).limits(Limits::new().writing(bounds));
+            conformance::streaming(app).unwrap()
+        };
+        let asked = |chunks: &str| {
+            format!(
+                "POST /copied HTTP/1.1\r\nhost: localhost\r\nconnection: close\r\n\
+                 transfer-encoding: chunked\r\n\r\n{chunks}0\r\n\r\n"
+            )
+        };
+        let whole = exchanged(app(), &asked("2\r\nab\r\n2\r\ncd\r\n")).await;
+        assert!(whole.starts_with("HTTP/1.1 200 OK\r\n"), "{whole}");
+        assert!(whole.ends_with("0\r\n\r\n"), "{whole}");
+        let broken = exchanged(app(), &asked("3\r\nabc\r\n2\r\nde\r\n")).await;
+        assert!(!broken.ends_with("0\r\n\r\n"), "{broken}");
     }
 }

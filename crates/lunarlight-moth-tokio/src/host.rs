@@ -283,7 +283,11 @@ impl Host {
             let table = Arc::clone(&queue);
             app = app.starting("the queues' table", async move { table.lay_out().await });
         }
-        let runs = Runs::nothing().jobs().afterwards().feature::<Consumers>();
+        let runs = Runs::nothing()
+            .jobs()
+            .afterwards()
+            .streams()
+            .feature::<Consumers>();
         let mut app = app.start(runs).await.map_err(HostError::Start)?;
         notes.panics(&app);
         // The consumers are read once, as the host sets up: the
