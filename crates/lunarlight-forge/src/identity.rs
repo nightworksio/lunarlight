@@ -64,6 +64,11 @@ pub const FORGEJO_IDENTITY_SCOPES: [&str; 1] = ["read:user"];
 
 /// The scopes a token of `forge`'s needs for [`Api::identity`], as the
 /// forge names them: what a sign-in asks the forge for.
+///
+/// Where it is asked, the endpoint a browser is sent to and the one a code
+/// is exchanged at, on the forge's public host or on an instance of one's
+/// own, is what `vendors::forge::Instance` of `lunarlight-oauth` names for
+/// the same [`Forge`].
 #[must_use]
 pub const fn identity_scopes(forge: Forge) -> &'static [&'static str] {
     match forge {
