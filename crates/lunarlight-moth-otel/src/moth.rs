@@ -10,7 +10,7 @@ use std::time::{SystemTime, UNIX_EPOCH};
 use http::Method;
 use http::request::Parts;
 use lunarlight_http::Http;
-use lunarlight_moth::{App, Ended, Extract, Hold, Incoming, RequestId, Watch, Watching};
+use lunarlight_moth::{App, Ended, Extract, Hold, Incoming, RequestId, Watch, Watching, Wiring};
 use lunarlight_trace::{Kind, Span, SpanContext, Status, Tracer};
 
 use crate::sending::Sending;
@@ -183,9 +183,14 @@ impl fmt::Debug for Trace {
 }
 
 /// A handler takes the trace of its request, which is empty where the
-/// request is traced by none.
+/// request is traced by none. So it needs no tracer: a trace is sampled,
+/// and most requests of a traced application have none either.
 impl<C> Extract<C> for Trace {
     type Refused = Infallible;
+
+    fn wiring() -> Wiring {
+        Wiring::nothing()
+    }
 
     fn extract(incoming: &Incoming, _: &Arc<C>) -> Result<Self, Infallible> {
         Ok(incoming
