@@ -1,0 +1,31 @@
+{
+  "name": "@nightworksio/lunarlight-merge",
+  "description": "A three-way merge of two maps by their keys, and of two texts by their lines, each with its conflicts named, as the Rust crate merges them",
+  "version": "0.0.0",
+  "private": true,
+  "license": "LicenseRef-Hippocratic-3.0",
+  "author": "NightWorksIO",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/nightworksio/lunarlight.git",
+    "directory": "packages/ts/merge"
+  },
+  "type": "module",
+  "sideEffects": false,
+  "exports": {
+    ".": {
+      "types": "./dist/index.d.ts",
+      "default": "./dist/index.js"
+    }
+  },
+  "files": [
+    "dist"
+  ],
+  "scripts": {
+    "build": "tsc -p .",
+    "vectors": "vitest run --root .. merge/test/vectors.test.ts"
+  },
+  "dependencies": {
+    "@nightworksio/lunarlight-bytes": "workspace:^"
+  }
+}

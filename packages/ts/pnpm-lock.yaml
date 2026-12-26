@@ -753,6 +753,12 @@ importers:
         specifier: workspace:^
         version: link:../sse
 
+  merge:
+    dependencies:
+      '@nightworksio/lunarlight-bytes':
+        specifier: workspace:^
+        version: link:../bytes
+
   messageformat:
     dependencies:
       '@nightworksio/lunarlight-bytes':
