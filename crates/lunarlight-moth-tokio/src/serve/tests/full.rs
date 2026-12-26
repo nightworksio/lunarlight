@@ -79,10 +79,11 @@ async fn a_place_is_given_back_once_its_connection_is_answered() {
 #[tokio::test(start_paused = true)]
 async fn a_place_is_given_back_where_a_handler_panics() {
     let (tell, _) = watch::channel(false);
-    let asking = b"GET /panic HTTP/1.1\r\nHost: notes.example\r\n\r\n";
+    let asking = b"GET /panic HTTP/1.1\r\nHost: notes.example\r\nConnection: close\r\n\r\n";
     one_after_the_other(late(&tell), asking, |client| async {
         tell.send_replace(true);
-        assert_eq!(answer(client).await, "");
+        let answered = answer(client).await;
+        assert!(answered.starts_with("HTTP/1.1 500 "), "{answered}");
     })
     .await;
 }

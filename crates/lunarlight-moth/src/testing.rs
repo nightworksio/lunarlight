@@ -1,9 +1,9 @@
 //! What the tests of every module share: an answer taken at once, the
 //! response an answer is or is not, a request as an extractor reads one,
-//! what something put beside one, the kind of a problem document, and
-//! where the tests' application listens.
+//! what something put beside one, the kind of a problem document, what
+//! follows a request for a watch, and where the tests' application listens.
 
-use std::sync::Arc;
+use std::sync::{Arc, Mutex};
 
 use http::header::CONTENT_TYPE;
 use http::{Request, StatusCode};
@@ -14,7 +14,18 @@ use crate::answer::{Answer, Outcome};
 use crate::incoming::Incoming;
 use crate::log::{Logger, Logs};
 use crate::pipeline::Limits;
+use crate::watch::{Ended, Watching};
 use crate::{App, Hold, Response, Runs, StartError};
+
+/// What follows one request or job for a test's watch, and writes down how it
+/// ended.
+pub(crate) struct Following(pub(crate) Arc<Mutex<Vec<String>>>);
+
+impl Watching for Following {
+    fn ended(self: Box<Self>, ended: &Ended<'_>) {
+        self.0.lock().unwrap().push(format!("{ended:?}"));
+    }
+}
 
 /// The answer of `app` to `request`, which everything it asks answers at
 /// once: its handlers, its checks and its store.

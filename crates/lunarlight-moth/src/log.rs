@@ -1,6 +1,7 @@
 //! Every line a request logs, through `redact` before it is written.
 
 use std::fmt;
+use std::io::Write;
 use std::sync::Arc;
 
 use lunarlight_redact::Redactor;
@@ -70,6 +71,13 @@ impl Line {
     #[must_use]
     pub fn text(&self) -> &str {
         &self.text
+    }
+
+    /// Writes it to `out` as a line of its own: a process's standard error,
+    /// say, which whatever runs it collects. One that cannot be written is
+    /// lost, as there is nowhere else to say so.
+    pub fn write_to(&self, mut out: impl Write) {
+        writeln!(out, "{self}").ok();
     }
 }
 
@@ -312,6 +320,12 @@ mod tests {
             [Level::Info, Level::Debug, Level::Warning, Level::Error]
         );
         assert_eq!(lines.get(1).unwrap().to_string(), "debug r-1 one");
+        let mut out = Vec::new();
+        lines
+            .iter()
+            .skip(1)
+            .for_each(|line| line.write_to(&mut out));
+        assert_eq!(out, b"debug r-1 one\nwarning r-1 two\nerror r-1 three\n");
     }
 
     #[test]

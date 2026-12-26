@@ -15,7 +15,7 @@ default = ["audit", "health", "limit", "problem", "schedule", "socket", "sse", "
 # `lunarlight-store`'s key-value store every instance shares, at the
 # instant the host's clock reads. On by default, as every part of an
 # application is; an application that keeps no log leaves out the store.
-audit = ["dep:lunarlight-clock", "dep:lunarlight-secret", "dep:lunarlight-shown", "dep:lunarlight-store"]
+audit = ["dep:lunarlight-clock", "dep:lunarlight-shown", "dep:lunarlight-store"]
 # Liveness, readiness and doctor's report: routes an application mounts,
 # whose checks are `lunarlight-doctor`'s. On by default, as every part of
 # an application is; an application that mounts none leaves out the
@@ -86,8 +86,9 @@ lunarlight-problem = { workspace = true, optional = true }
 lunarlight-rand.workspace = true
 # What every line a request logs passes through before it is written.
 lunarlight-redact.workspace = true
-# An audit entry's actor and target, held so that nothing prints them.
-lunarlight-secret = { workspace = true, optional = true }
+# What a panic said, kept with every credential withheld, and an audit
+# entry's actor and target, held so that nothing prints them.
+lunarlight-secret.workspace = true
 # The characters an audit entry refuses besides the control characters:
 # the ones that show as nothing, such as a bidi override, and the line and
 # paragraph separators, so that a field reads as one line, in its order.

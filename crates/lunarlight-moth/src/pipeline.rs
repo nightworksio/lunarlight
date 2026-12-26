@@ -17,6 +17,7 @@ use crate::document;
 use crate::held;
 use crate::ids::{Ids, RequestId};
 use crate::log::{Level, Logs};
+use crate::panics::caught_at_once;
 use crate::proxies::TrustedProxies;
 use crate::refusal::Refusal;
 use crate::taken;
@@ -191,6 +192,9 @@ pub(crate) struct Pipeline {
     pub(crate) explainer: Option<Explainer>,
     /// What writes a refusal's answer, asked before it is explained.
     pub(crate) writer: Option<Writer>,
+    /// Whether its host sets the process's panic hook to one that writes
+    /// through the redactor.
+    pub(crate) hooked: bool,
     /// The proxies whose word on who sent a request is taken.
     pub(crate) proxies: Option<TrustedProxies>,
     /// The security headers of each answer, where its group has none.
@@ -211,6 +215,7 @@ impl Pipeline {
             logs: Arc::new(Logs::new()),
             explainer: None,
             writer: None,
+            hooked: true,
             proxies: None,
             security: Arc::new(SecurityHeaders::strict()),
             watches: Vec::new(),
@@ -344,15 +349,21 @@ impl Pipeline {
     /// The response `refusal` is written as, before its own headers are
     /// put in it, and what is logged beside its line: as the application
     /// writes it, else as the problem the application names a code for,
-    /// else as a problem of no code.
+    /// else as a problem of no code. One of the application's that panics
+    /// writes nothing, and the next is asked.
     fn refused(&self, refusal: &Refusal) -> (Response, Told) {
-        let own = self.writer.as_ref().and_then(|write| write(refusal));
+        let mut told = Told::new();
+        let writer = self.writer.as_ref();
+        let own = asked(|| writer.and_then(|write| write(refusal)), &mut told);
         if let Some(response) = own {
-            return (response, Told::new());
+            return (response, told);
         }
-        let explained = self.explainer.as_ref();
-        if let Some(explained) = explained.and_then(|explain| explain(refusal)) {
-            return self.written(explained.0);
+        let own = self.explainer.as_ref();
+        let explained = asked(|| own.and_then(|explain| explain(refusal)), &mut told);
+        if let Some(explained) = explained {
+            let (response, beside) = self.written(explained.0);
+            told.extend(beside);
+            return (response, told);
         }
         let status = refusal.status();
         let response = if self.is_on(Stage::Problems) {
@@ -360,8 +371,17 @@ impl Pipeline {
         } else {
             empty(status)
         };
-        (response, Told::new())
+        (response, told)
     }
+}
+
+/// What `ask` answers of a refusal, a function of the application's, or
+/// nothing where it panicked, which is `told`.
+fn asked<T>(ask: impl FnOnce() -> Option<T>, told: &mut Told) -> Option<T> {
+    caught_at_once(ask).unwrap_or_else(|panic| {
+        told.push((Level::Error, panic.line()));
+        None
+    })
 }
 
 /// `response` with the headers `refusal` carries: the `Allow` of a `405`,

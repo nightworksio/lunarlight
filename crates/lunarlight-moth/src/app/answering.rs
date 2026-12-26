@@ -13,7 +13,12 @@ use crate::answer::{Answer, Answered, Response, empty};
 use crate::held::Hold;
 use crate::ids::RequestId;
 use crate::incoming::Incoming;
-use crate::log::Logger;
+#[cfg(feature = "limit")]
+use crate::limit::Asked;
+use crate::log::{Level, Logger};
+#[cfg(feature = "limit")]
+use crate::panics::caught_at_once;
+use crate::panics::{Panic, Panicked, caught};
 use crate::pipeline::Said;
 use crate::refusal::Refusal;
 use crate::router::Found;
@@ -28,7 +33,28 @@ impl<C: Send + Sync + 'static, K: Hold> App<C, K> {
     /// The answer to `request`, its body or why it was not read, as
     /// [`App::answer`] and [`App::answer_unread`] say, asking `admits`,
     /// where there is one, once the admissions ran.
+    ///
+    /// The application's code is caught where it panics as it is called,
+    /// further in, so that its request is refused as any other is. What is
+    /// caught here is a panic of what follows a request or writes its line,
+    /// a watch or a sink: its answer is a bare `500`, as whatever would say
+    /// more is what broke.
     pub(super) fn answering<'a>(
+        &'a self,
+        request: Request<Result<Vec<u8>, Unread>>,
+        admits: Option<Admits<'a>>,
+    ) -> impl Future<Output = Response> + Send + 'a {
+        // The work starts within what catches it, its first steps too.
+        let work = async move { self.guarded(request, admits).await };
+        async move {
+            let answer = caught(work).await;
+            answer.unwrap_or_else(|_| empty(StatusCode::INTERNAL_SERVER_ERROR))
+        }
+    }
+
+    /// The answer to `request`, as [`App::answering`] says, once its guards
+    /// held it.
+    fn guarded<'a>(
         &'a self,
         request: Request<Result<Vec<u8>, Unread>>,
         admits: Option<Admits<'a>>,
@@ -47,17 +73,13 @@ impl<C: Send + Sync + 'static, K: Hold> App<C, K> {
         let length = body.as_ref().map(Vec::len).map_err(|unread| *unread);
         let stopped = self.stopped(&parts, length, preflight);
         #[cfg(feature = "limit")]
-        let asked = self.guards.asked(&parts);
+        let asked = caught_at_once(|| self.guards.asked(&parts));
         async move {
             let (answered, route) = if let Some(answered) = stopped {
                 (answered, None)
             } else {
                 #[cfg(feature = "limit")]
-                let limited = self
-                    .guards
-                    .limit(&asked, &pipeline.logs, id.as_ref())
-                    .await
-                    .err();
+                let limited = self.limited(asked, id.as_ref()).await;
                 #[cfg(not(feature = "limit"))]
                 let limited: Option<Refusal> = None;
                 if let Some(refusal) = limited {
@@ -92,6 +114,33 @@ impl<C: Send + Sync + 'static, K: Hold> App<C, K> {
             watch::ended(watching, &ended);
             response
         }
+    }
+
+    /// The refusal of the request that `asked` says is each subject to the
+    /// rate limits, or that a panic of a limit's was found instead: of a
+    /// limit past which it is, and of a panic, as a limit that broke holds
+    /// nobody.
+    #[cfg(feature = "limit")]
+    pub(super) async fn limited(
+        &self,
+        asked: Result<Asked, Panic>,
+        id: Option<&RequestId>,
+    ) -> Option<Refusal> {
+        let held = match asked {
+            Ok(asked) => caught(self.guards.limit(&asked, &self.pipeline.logs, id)).await,
+            Err(panic) => Err(panic),
+        };
+        match held {
+            Ok(held) => held.err(),
+            Err(panic) => Some(self.panicked(&panic, id)),
+        }
+    }
+
+    /// The refusal of the request `id` that `panic` broke, once what it
+    /// said is written to the log.
+    pub(super) fn panicked(&self, panic: &Panic, id: Option<&RequestId>) -> Refusal {
+        self.pipeline.logs.write(Level::Error, id, &panic.line());
+        Refusal::from(Panicked)
     }
 
     /// The answer to the request of `request` with a body of `length`
@@ -137,7 +186,8 @@ impl<C: Send + Sync + 'static, K: Hold> App<C, K> {
     /// [`App::before`] let it past and `admits`, where there is one, let
     /// it in, and its route's template, or none where the handler is
     /// [`App::fallback`]'s; the answer of a `before` in the handler's
-    /// place; or the refusal of a path nothing answers, or of `admits`.
+    /// place; or the refusal of a path nothing answers, of `admits`, or of
+    /// a request any of them panicked at, whose route is known all the same.
     async fn begin(
         &self,
         mut parts: Parts,
@@ -157,16 +207,23 @@ impl<C: Send + Sync + 'static, K: Hold> App<C, K> {
             .into_iter()
             .map(|(name, value)| (name.to_owned(), value.to_owned()))
             .collect();
-        self.admissions.admit(&mut parts).await;
-        if let Err(answered) = self.middleware.before(&mut parts).await {
-            return Ok((answered, template));
-        }
-        if let Some(admits) = admits {
-            admits(&parts)?;
-        }
-        let logger = Logger::new(Arc::clone(&self.pipeline.logs), id);
-        let limits = self.pipeline.limits;
-        let incoming = Incoming::new(parts, body, template.clone(), values, logger, limits);
-        Ok((handler(incoming, &self.context).await, template))
+        let work = async {
+            self.admissions.admit(&mut parts).await;
+            if let Err(answered) = self.middleware.before(&mut parts).await {
+                return Ok(answered);
+            }
+            if let Some(admits) = admits {
+                admits(&parts)?;
+            }
+            let logger = Logger::new(Arc::clone(&self.pipeline.logs), id.clone());
+            let limits = self.pipeline.limits;
+            let incoming = Incoming::new(parts, body, template.clone(), values, logger, limits);
+            Ok::<Answered, Refusal>(handler(incoming, &self.context).await)
+        };
+        let answered = match caught(work).await {
+            Ok(answered) => answered?,
+            Err(panic) => self.panicked(&panic, id.as_ref()).answer(),
+        };
+        Ok((answered, template))
     }
 }

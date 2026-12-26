@@ -9,6 +9,7 @@ use crate::extract::Extract;
 use crate::incoming::Incoming;
 use crate::pipeline::Limits;
 use crate::refusal::Refusal;
+use crate::testing::Following;
 use crate::wiring::Wiring;
 
 /// What the tests' watches were told, in order.
@@ -49,15 +50,6 @@ impl Watch for Watcher {
             .unwrap()
             .push(format!("job {name} {seconds}"));
         self.following()
-    }
-}
-
-/// What follows one request or job for a [`Watcher`].
-struct Following(Told);
-
-impl Watching for Following {
-    fn ended(self: Box<Self>, ended: &Ended<'_>) {
-        self.0.lock().unwrap().push(format!("{ended:?}"));
     }
 }
 

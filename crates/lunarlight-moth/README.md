@@ -240,8 +240,28 @@ application takes it out with `App::without`:
   otherwise: a policy of what a page loads, that its type is believed,
   that it is framed by no page and tells no other its address, and,
   where the application or a proxy it trusts says it is served over
-  TLS, that it is asked for over TLS alone. A page whose handler takes a `Nonce` writes it on
-  its own scripts, and no cache keeps the page.
+  TLS, that it is asked for over TLS alone. A page whose handler takes
+  a `Nonce` writes it on its own scripts, and no cache keeps the page.
+
+## A panic
+
+A handler that panics, or an admission, a middleware or a limit before
+it, breaks its own request alone. The request is answered `500`, as a
+refusal of the kind `panicked` with the request's id, its headers and
+nothing of what the panic said; and what it said is a line of the log
+under that id, every credential withheld.
+
+That is so where the process unwinds, as a native build and Lambda's
+do. A WebAssembly build ends its instance on a panic, and so does a
+native one built with `panic = "abort"`: nothing of the application is
+left to answer, and the platform answers in its place. Each host says
+what its platform does.
+
+The standard library writes a panic to the standard error before anything
+catches it, as it is. So each host sets a hook that writes it through the
+application's redactor in its place, with `App::note_panics`, or with
+`note_panics` before there is an application; one that sets its own is
+`App::keeping_panic_hook`.
 
 ## Wiring
 

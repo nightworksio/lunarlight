@@ -39,6 +39,9 @@ use crate::jobs::{self, Fired, Job, JobError};
 #[cfg(feature = "limit")]
 use crate::limit::RateLimits;
 use crate::log::{Level, Line, Log};
+#[cfg(feature = "limit")]
+use crate::panics::caught_at_once;
+use crate::panics::{Panic, caught};
 use crate::pipeline::{Limits, Pipeline, Said, Stage};
 use crate::refusal::Refusal;
 use crate::router::{RouteError, Router};
@@ -83,7 +86,7 @@ pub struct App<C, K: Hold = Unheld> {
     pub(crate) router: Router<Erased<C>>,
     /// What answers each path no route matches, where it has one.
     pub(crate) fallback: Option<Erased<C>>,
-    pipeline: Pipeline,
+    pub(crate) pipeline: Pipeline,
     /// What holds each request before any route sees it.
     guards: Guards,
     /// What finds who sent each request before its handler runs.
@@ -856,23 +859,24 @@ impl<C: Send + Sync + 'static, K: Hold> App<C, K> {
             .and_then(|crossing| crossing.preflight.take());
         let stopped = self.stopped(request, Ok(0), preflight);
         #[cfg(feature = "limit")]
-        let asked = self.guards.asked(request);
+        let asked = caught_at_once(|| self.guards.asked(request));
         async move {
             #[cfg(feature = "limit")]
             let stopped = match stopped {
                 Some(answered) => Some(answered),
-                None => self
-                    .guards
-                    .limit(&asked, &pipeline.logs, id.as_ref())
-                    .await
-                    .err()
-                    .map(Answer::answer),
+                None => self.limited(asked, id.as_ref()).await.map(Answer::answer),
             };
             let stopped = if stopped.is_some() {
                 stopped
             } else {
-                self.admissions.admit(request).await;
-                self.middleware.before(request).await.err()
+                let passing = async {
+                    self.admissions.admit(request).await;
+                    self.middleware.before(request).await.err()
+                };
+                let refused = |panic: Panic| self.panicked(&panic, id.as_ref()).answer();
+                caught(passing)
+                    .await
+                    .unwrap_or_else(|panic| Some(refused(panic)))
             };
             if let Some(answered) = stopped {
                 let said = Said {

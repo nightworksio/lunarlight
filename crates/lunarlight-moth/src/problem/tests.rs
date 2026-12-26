@@ -15,6 +15,7 @@ fn what_a_handler_answers_with_explains_itself_as_the_refusal_it_is() {
         assert_eq!(error.explain(REFUSED), refusal.explain(REFUSED));
     };
     told(&NonceUndrawn, NonceUndrawn.into());
+    told(&Panicked, Panicked.into());
 }
 
 #[cfg(feature = "audit")]

@@ -17,6 +17,7 @@ use crate::file::FileError;
 #[cfg(feature = "schedule")]
 use crate::jobs::JobError;
 use crate::nonce::NonceUndrawn;
+use crate::panics::Panicked;
 use crate::redirect::RedirectError;
 use crate::refusal::Refusal;
 use crate::router::RouteError;
@@ -269,6 +270,14 @@ impl Explain for RedirectError {
 /// A nonce that was not drawn explains itself as the refusal a handler
 /// answers with it as.
 impl Explain for NonceUndrawn {
+    fn explain(&self, code: Code) -> Problem {
+        Refusal::from(*self).explain(code)
+    }
+}
+
+/// A handler that panicked explains itself as the refusal its request is
+/// answered with, which says nothing of the panic.
+impl Explain for Panicked {
     fn explain(&self, code: Code) -> Problem {
         Refusal::from(*self).explain(code)
     }
