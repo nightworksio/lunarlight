@@ -197,8 +197,9 @@ impl Conditions {
 
     /// Whether a part of `held` may be answered, as the request's
     /// `If-Range` has it: where it names none, and where it names `held` by
-    /// a strong tag or by the very second it was last changed at. Where it
-    /// may not, the whole is answered.
+    /// a strong tag, or by the very second it was last changed at where it
+    /// has no tag, as two versions may be of one second. Where it may not,
+    /// the whole is answered.
     ///
     /// # Errors
     ///
