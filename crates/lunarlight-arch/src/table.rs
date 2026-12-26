@@ -535,6 +535,7 @@ pub const SPEC: Spec<Layer> = Spec {
             files: &[
                 ".docs/spec/l1.md",
                 ".docs/spec/l1-formats.md",
+                ".docs/spec/l1-names.md",
                 ".docs/spec/l1-archives.md",
                 ".docs/spec/l1-crypto.md",
             ],

@@ -118,7 +118,7 @@ assert_eq!(base.join("//other/x").unwrap().expose_href(), "https://other/x");
 A host is a domain, an IPv4 or IPv6 address, opaque, or empty, and
 `0x7f.1` is `127.0.0.1`, as a browser reads it. See the
 [crate README](../../crates/lunarlight-url/README.md),
-[the spec](../spec/l1-formats.md), the
+[the spec](../spec/l1-names.md), the
 [TypeScript package](../../packages/ts/url/README.md) and
 [`vectors/url`](../../vectors/url).
 

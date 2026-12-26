@@ -388,7 +388,8 @@ Each layer's components are described in a file of their own:
   `glob`, `shown`, `backoff`, `named`, `ip`, `cbor`, `units`, `bytes`,
   `calendar`, `idna`, `encoding`, `unicode`, `lock`.
 - [L1 values](.docs/spec/l1.md), [those that read and write a written
-  form](.docs/spec/l1-formats.md), [those that read an
+  form](.docs/spec/l1-formats.md), [versions, identifiers and
+  URLs](.docs/spec/l1-names.md), [those that read an
   archive](.docs/spec/l1-archives.md), and [keys, signatures and sealed
   values](.docs/spec/l1-crypto.md): `http`, `socket`, `problem`, `locale`,
   `xml`, `json`, `yaml`, `toml`, `sse`, `version`, `codegen`, `schedule`,

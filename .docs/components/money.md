@@ -100,4 +100,4 @@ self::assertSame(
 
 A refusal says its `Kind` and never the text it was given. See the
 [crate README](../../crates/lunarlight-ident/README.md),
-[the spec](../spec/l1-formats.md) and [`vectors/ident`](../../vectors/ident).
+[the spec](../spec/l1-names.md) and [`vectors/ident`](../../vectors/ident).
