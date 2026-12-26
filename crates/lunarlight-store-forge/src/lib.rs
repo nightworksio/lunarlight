@@ -55,15 +55,25 @@
 //! too; [`BranchKv::listing`] answers every value beside it, and names the
 //! keys it passed over.
 //!
-//! A caller that moves values it kept in files of its own into the store
-//! writes many a commit: [`BranchKv::import`] writes each value whose key
-//! holds none, as few commits of at most `lunarlight-forge`'s
-//! [`MOST_CHANGED`](lunarlight_forge::MOST_CHANGED) files as it takes, and
-//! is run again to finish where it stopped.
+//! A caller that kept values in files of its own form moves them in with
+//! [`BranchKv::moving`]: each value is made in the commit that removes its
+//! old files, at most `lunarlight-forge`'s
+//! [`MOST_CHANGED`](lunarlight_forge::MOST_CHANGED) files a commit, so a move
+//! that stops between two commits leaves each value in one place alone, and
+//! is run again to finish.
 //!
-//! [`BranchKv::creating`] adds the files of one value to a change the
-//! caller commits, beside the removal of its old file, so each commit
-//! leaves each value in one place alone.
+//! A key that holds another value already keeps it, and so do the old files,
+//! as [`Moved::Other`] tells the caller, and an old file written since it
+//! was read refuses the commit.
+//!
+//! [`BranchKv::import`] writes values that were in no file so, each whose key
+//! holds none, and [`BranchKv::creating`] adds the files of one value to a
+//! change the caller commits.
+//!
+//! What the store imported or moved it reads right after, though GitHub still
+//! answers the branch without it. Another store, as in another process, knows
+//! of no such write, so one that finds nothing where there may be old files
+//! looks for them first.
 //!
 //! A store given the first commit of its branch,
 //! [`BranchKv::making_branch`], makes the branch where a write finds it not
@@ -93,4 +103,4 @@ mod remembered;
 mod store;
 mod stored;
 
-pub use store::{BranchKv, Listing};
+pub use store::{BranchKv, Listing, Moved, Moving};

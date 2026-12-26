@@ -16,6 +16,7 @@ mod listing;
 mod moving;
 
 pub use listing::Listing;
+pub use moving::{Moved, Moving};
 
 /// How many times a write is tried where the forge refuses it as a conflict
 /// while the file still holds what the caller expects. GitHub refuses a
