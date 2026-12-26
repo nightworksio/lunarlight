@@ -115,3 +115,57 @@ fn a_type_described_uses_what_another_holds() {
         [["Note"], ["Note"]]
     );
 }
+
+#[test]
+fn a_document_stands_by_itself_with_each_type_it_names() {
+    let owner = Described::new("Owner", r#"{"type":"object"}"#);
+    assert_eq!(owner.document().unwrap(), r#"{"type":"object"}"#);
+
+    let note = r##"{"type":"object","properties":{"owner":{"$ref":"#/$defs/Owner"}}}"##;
+    let noted = Described::new("Note", note).using(&owner);
+    assert_eq!(
+        noted.document().unwrap(),
+        r##"{"type":"object","properties":{"owner":{"$ref":"#/$defs/Owner"}},"$defs":{"Owner":{"type":"object"}}}"##
+    );
+
+    // A type that names itself is held beside itself.
+    let tree = r##"{"type":"object","properties":{"under":{"$ref":"#/$defs/Tree"}}}"##;
+    assert_eq!(
+        Described::new("Tree", tree).document().unwrap(),
+        format!(
+            r##"{{"type":"object","properties":{{"under":{{"$ref":"#/$defs/Tree"}}}},"$defs":{{"Tree":{tree}}}}}"##
+        )
+    );
+}
+
+#[test]
+fn a_document_is_refused_for_what_keeps_it_from_being_one() {
+    let refused = |described: &Described| {
+        let error = described.document().unwrap_err();
+        (error.kind(), error.at().to_owned())
+    };
+    let named = |schema: &str| Described::new("Note", schema);
+    let note = named(r#"{"type":"object"}"#);
+    let other = Described::new("Note", r#"{"type":"object","properties":{}}"#);
+    assert_eq!(refused(&note.using(&other)), ("conflict", "Note".into()));
+    assert_eq!(
+        refused(&named(
+            r#"{"type":"object","properties":{"at":{"type":"string","format":"emali"}}}"#
+        )),
+        ("format", "Note".into())
+    );
+    for schema in [r#"{"type":"string"}"#, r#"{"type":["object"]}"#, "{}"] {
+        assert_eq!(refused(&named(schema)), ("shape", "Note".into()));
+    }
+    for schema in [
+        "{",
+        r#"{"type":"object","minimun":1}"#,
+        r##"{"type":"object","properties":{"owner":{"$ref":"#/$defs/Owner"}}}"##,
+    ] {
+        assert_eq!(
+            refused(&named(schema)),
+            ("schema", "Note".into()),
+            "{schema}"
+        );
+    }
+}

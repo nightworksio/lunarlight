@@ -2,8 +2,11 @@
 //! JSON Schema that says what its values are.
 
 use lunarlight_json::{New, Options, parse};
+use lunarlight_schema::Schema;
 
 use crate::contract::DEFS;
+use crate::error::{Error, Kind};
+use crate::format::unknown;
 use crate::moved::{moved, tree};
 
 /// A type a route reads from a request's body or answers with, as the
@@ -214,6 +217,53 @@ impl Described {
     #[must_use]
     pub fn name(&self) -> &str {
         &self.name
+    }
+
+    /// Its schema as one document that stands by itself, each type it names
+    /// held in `$defs`: what a protocol that lists a JSON Schema of an object
+    /// is handed, as a list of an assistant's tools is.
+    ///
+    /// # Errors
+    ///
+    /// An [`Error`] of the kind [`Kind::Conflict`] where two of its types
+    /// have one name, [`Kind::Format`] where one names a format the contract
+    /// does not know, [`Kind::Shape`] where its own schema is not of the
+    /// type `object`, and [`Kind::Schema`] where the document is no schema.
+    pub fn document(&self) -> Result<String, Error> {
+        let held = &self.types.held;
+        if let Some(name) = self.types.doubled.first() {
+            return Err(Error::new(Kind::Conflict, name));
+        }
+        let misnamed = held.iter().find_map(|(name, schema)| unknown(name, schema));
+        if let Some(misnamed) = misnamed {
+            return Err(Error::unknown(misnamed));
+        }
+        let own = held.iter().find(|(name, _)| *name == self.name);
+        let own = own.and_then(|(_, schema)| parse(schema, &Options::new()).ok());
+        let own = own.ok_or_else(|| Error::new(Kind::Schema, &self.name))?;
+        let root = own.root();
+        let kind = root.get("type".into()).and_then(|kind| kind.as_str());
+        if kind != Some("object") {
+            return Err(Error::new(Kind::Shape, &self.name));
+        }
+        let mut members: Vec<(&str, New<'_>)> = root
+            .children()
+            .map(|member| (member.name(), New::Raw(member.raw())))
+            .collect();
+        // Its own schema is among them only where one of them names it.
+        let itself = format!("\"{DEFS}{}\"", self.name);
+        let named = held.iter().any(|(_, schema)| schema.contains(&itself));
+        let defined: Vec<(&str, New<'_>)> = held
+            .iter()
+            .filter(|(name, _)| named || *name != self.name)
+            .map(|(name, schema)| (name.as_str(), New::Raw(schema)))
+            .collect();
+        if !defined.is_empty() {
+            members.push(("$defs", New::Object(defined)));
+        }
+        let document = New::Object(members).compact();
+        Schema::read(&document).map_err(|error| Error::schema(&self.name, error))?;
+        Ok(document)
     }
 }
 
