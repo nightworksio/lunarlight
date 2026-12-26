@@ -15,7 +15,7 @@ pub(in crate::file) fn asking(method: Method, headers: &[(HeaderName, &str)]) ->
     }
     let (parts, ()) = request.body(()).unwrap().into_parts();
     let template = Arc::new(PathTemplate::new("/file").unwrap());
-    let logger = Logger::new(Arc::new(Logs::new()), None);
+    let logger = Logger::new(Arc::new(Logs::new()), None, None);
     let incoming = Incoming::new(
         parts,
         Vec::new(),

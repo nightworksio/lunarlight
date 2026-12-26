@@ -2,6 +2,7 @@ use std::sync::{Arc, Mutex};
 
 use http::{Method, Request};
 use lunarlight_testkit::answered;
+use lunarlight_trace::{SpanId, TraceId};
 
 use super::*;
 use crate::app::App;
@@ -86,6 +87,87 @@ impl<C> Extract<C> for Marked {
 
 async fn marked(Marked(mark): Marked) -> &'static str {
     mark
+}
+
+/// A watch that traces each request and each job in the span of the id
+/// `span`, or follows them and traces none.
+struct Tracing(Option<[u8; 8]>);
+
+impl Watch for Tracing {
+    fn request(&self, _: &mut Parts, _: Option<&RequestId>) -> Option<Box<dyn Watching>> {
+        Some(Box::new(Traced(self.0)))
+    }
+
+    fn job(&self, _: &str, _: SystemTime) -> Option<Box<dyn Watching>> {
+        Some(Box::new(Traced(self.0)))
+    }
+}
+
+/// What follows one request or job for a [`Tracing`].
+struct Traced(Option<[u8; 8]>);
+
+impl Watching for Traced {
+    fn context(&self) -> Option<SpanContext> {
+        self.0.map(context)
+    }
+
+    fn ended(self: Box<Self>, _: &Ended<'_>) {}
+}
+
+/// The span of the id `span`, of the one trace.
+fn context(span: [u8; 8]) -> SpanContext {
+    let trace = TraceId::from_bytes([1; 16]).unwrap();
+    SpanContext::new(trace, SpanId::from_bytes(span).unwrap(), true)
+}
+
+#[cfg(feature = "schedule")]
+#[test]
+fn each_line_of_a_request_and_of_a_job_is_in_the_span_of_the_first_watch_that_traces_it() {
+    use crate::jobs::Fired;
+    use crate::log::{Line, Logger, kept};
+
+    async fn hello(logger: Logger) -> &'static str {
+        logger.info("hello");
+        "hello"
+    }
+
+    let (lines, sink) = kept();
+    let schedule = lunarlight_testkit::schedule::utc("* * * * *").unwrap();
+    let app = App::new(())
+        .log(move |line: &Line| sink.write(line))
+        .watch(Watcher {
+            told: Told::default(),
+            follows: true,
+        })
+        .watch(Tracing(None))
+        .watch(Tracing(Some([2; 8])))
+        .watch(Tracing(Some([3; 8])))
+        .get("/hello", hello)
+        .unwrap()
+        .schedule("sweep", schedule, |_: Arc<()>, fired: Fired| async move {
+            fired.logger().info("swept");
+            Ok::<(), std::io::Error>(())
+        })
+        .unwrap();
+    let request = Request::get("/hello").body(Vec::<u8>::new()).unwrap();
+    answered(app.answer(request)).unwrap();
+    answered(app.fire("sweep", SystemTime::UNIX_EPOCH))
+        .unwrap()
+        .unwrap();
+    let lines = lines.lock().unwrap();
+    let texts: Vec<&str> = lines.iter().map(Line::text).collect();
+    assert_eq!(
+        texts,
+        [
+            "hello",
+            "GET /hello answered 200",
+            "swept",
+            "the job `sweep` ran"
+        ]
+    );
+    for line in lines.iter() {
+        assert_eq!(line.trace(), Some(&context([2; 8])), "{line}");
+    }
 }
 
 #[test]

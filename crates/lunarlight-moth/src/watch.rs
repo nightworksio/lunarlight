@@ -8,6 +8,7 @@ use std::time::SystemTime;
 use http::StatusCode;
 use http::request::Parts;
 use lunarlight_http::PathTemplate;
+use lunarlight_trace::SpanContext;
 
 use crate::ids::RequestId;
 
@@ -48,6 +49,13 @@ pub trait Watch: Send + Sync {
 /// One that is dropped untold followed a request whose answer was dropped
 /// before it was written, as a host drops one whose client went away.
 pub trait Watching: Send {
+    /// The span it follows the request or the job with, which each line
+    /// that is logged of it says it belongs to: that of a watch that
+    /// traces, and none of any other.
+    fn context(&self) -> Option<SpanContext> {
+        None
+    }
+
     /// What it followed ended as `ended` says.
     fn ended(self: Box<Self>, ended: &Ended<'_>);
 }
@@ -90,6 +98,12 @@ impl fmt::Debug for Ended<'_> {
             Self::Failed { .. } => f.debug_struct("Failed").finish_non_exhaustive(),
         }
     }
+}
+
+/// The span the lines of what `watching` follows belong to: that of the
+/// first that traces it.
+pub(crate) fn trace(watching: &[Box<dyn Watching>]) -> Option<SpanContext> {
+    watching.iter().find_map(|each| each.context())
 }
 
 /// Tells each of `watching` that what it followed ended as `ended` says.

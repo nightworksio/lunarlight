@@ -4,10 +4,11 @@ use std::time::{Duration, UNIX_EPOCH};
 
 use lunarlight_port::poll_once;
 use lunarlight_testkit::schedule::utc;
+use lunarlight_trace::Value;
 
 use super::*;
 use crate::app::App;
-use crate::log::{Level, Line, kept};
+use crate::log::{Level, Line, Logs, kept};
 
 /// A job's error, which quotes what it connected to.
 #[derive(Debug)]
@@ -144,6 +145,9 @@ fn a_job_fired_is_handed_its_instant_and_its_run_is_logged() {
         ]
     );
     assert!(lines.iter().all(|line| line.id().is_none()));
+    let ran = lines.get(1).unwrap();
+    assert_eq!(ran.attributes(), [("moth.job.name", Value::from("report"))]);
+    assert_eq!(ran.to_string(), "info the job `report` ran");
 }
 
 #[test]
@@ -170,6 +174,14 @@ fn a_job_that_fails_keeps_its_fault_out_of_its_line_and_its_words() {
         (line.level(), line.text()),
         (Level::Error, "the job `stuck` failed")
     );
+    assert_eq!(
+        line.attributes(),
+        [
+            ("moth.job.name", Value::from("stuck")),
+            ("exception.message", Value::from("the job `stuck` failed")),
+        ]
+    );
+    assert_eq!(line.to_string(), "error the job `stuck` failed");
 }
 
 #[test]
@@ -186,7 +198,11 @@ fn a_job_the_application_does_not_have_is_not_run() {
 
 #[test]
 fn what_fired_a_job_shows_its_name_its_instant_and_its_logger() {
-    let fired = Fired::new("sweep", at(0), &Arc::new(Logs::new()));
+    let fired = Fired::new(
+        "sweep",
+        at(0),
+        Logger::new(Arc::new(Logs::new()), None, None),
+    );
     let shown = format!("{fired:?}");
     assert!(
         shown.starts_with(r#"Fired { name: "sweep", due: "#),

@@ -1,12 +1,22 @@
-//! Every line a request logs, through `redact` before it is written.
+//! Every line a request logs, through `redact` before it is written: its
+//! text, its typed fields, and the trace it belongs to.
 
 use std::fmt;
 use std::io::Write;
 use std::sync::Arc;
 
+use lunarlight_clock::{Clock, Timestamp};
 use lunarlight_redact::Redactor;
+use lunarlight_trace::{Severity, SpanContext, Value};
 
 use crate::ids::RequestId;
+
+mod field;
+mod form;
+
+use field::Kept;
+pub use field::{LogField, MOST_LOG_FIELDS, MOST_LOG_TEXT, exception, field};
+pub use form::{LogForm, LogLines};
 
 /// What is written in place of a line where no redactor could be built:
 /// a line that did not pass through one is not written at all.
@@ -37,6 +47,18 @@ impl Level {
             Self::Error => "error",
         }
     }
+
+    /// The severity OpenTelemetry has for it, which a collector and a line
+    /// of JSON are told.
+    #[must_use]
+    pub const fn severity(self) -> Severity {
+        match self {
+            Self::Debug => Severity::Debug,
+            Self::Info => Severity::Info,
+            Self::Warning => Severity::Warn,
+            Self::Error => Severity::Error,
+        }
+    }
 }
 
 impl fmt::Display for Level {
@@ -45,13 +67,17 @@ impl fmt::Display for Level {
     }
 }
 
-/// One line a request logged, its text and its id each passed through the
-/// application's redactor.
-#[derive(Debug, Clone, PartialEq, Eq)]
+/// One line a request logged: its text, its id and each of its fields passed
+/// through the application's redactor, and the trace it belongs to, as
+/// OpenTelemetry's model of a log record has them.
+#[derive(Debug, Clone, PartialEq)]
 pub struct Line {
     level: Level,
+    time: Option<Timestamp>,
     id: Option<String>,
+    trace: Option<SpanContext>,
     text: String,
+    fields: Vec<LogField>,
 }
 
 impl Line {
@@ -61,10 +87,23 @@ impl Line {
         self.level
     }
 
+    /// When it was written, where the application has a clock.
+    #[must_use]
+    pub const fn time(&self) -> Option<Timestamp> {
+        self.time
+    }
+
     /// The id of the request that logged it, where the request has one.
     #[must_use]
     pub fn id(&self) -> Option<&str> {
         self.id.as_deref()
+    }
+
+    /// The span it was written in, where a watch of the application's traces
+    /// the request or the job.
+    #[must_use]
+    pub const fn trace(&self) -> Option<&SpanContext> {
+        self.trace.as_ref()
     }
 
     /// What it says.
@@ -79,15 +118,35 @@ impl Line {
     pub fn write_to(&self, mut out: impl Write) {
         writeln!(out, "{self}").ok();
     }
-}
 
-/// Its level, its request's id where it has one, and its text.
-impl fmt::Display for Line {
-    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
-        match &self.id {
-            Some(id) => write!(f, "{} {id} {}", self.level, self.text),
-            None => write!(f, "{} {}", self.level, self.text),
-        }
+    /// What it says beside its text, each name once, and last what was left
+    /// out of it: `moth.log.refused`, the names no field may have,
+    /// `moth.log.dropped`, how many fields were past [`MOST_LOG_FIELDS`],
+    /// and `moth.log.cut`, what was longer than [`MOST_LOG_TEXT`].
+    #[must_use]
+    pub fn fields(&self) -> &[LogField] {
+        &self.fields
+    }
+
+    /// The value of its field `name`, where it has one.
+    #[must_use]
+    pub fn field(&self, name: &str) -> Option<&Value> {
+        let mut fields = self.fields.iter();
+        fields
+            .find(|field| field.name() == name)
+            .map(LogField::value)
+    }
+
+    /// Each name and value a sink for a machine writes: its request's id as
+    /// `moth.request.id`, where it has one, and its fields.
+    #[must_use]
+    pub fn attributes(&self) -> Vec<(&'static str, Value)> {
+        let id = self.id.as_deref();
+        let fields = self.fields.iter();
+        id.map(|id| ("moth.request.id", Value::from(id)))
+            .into_iter()
+            .chain(fields.map(|field| (field.name(), field.value().clone())))
+            .collect()
     }
 }
 
@@ -95,8 +154,13 @@ impl fmt::Display for Line {
 /// collector.
 ///
 /// A line reaches it after the redactor has read it, so a sink writes what
-/// it is given. Writing does not wait: a sink that sends lines elsewhere
-/// keeps them until it does.
+/// it is given.
+///
+/// A sink never waits: it is called while a request is answered, and a sink
+/// that waited for a slow reader or a collector that is down would hold up
+/// every request that logs. One that sends lines elsewhere keeps them in a
+/// queue of a bounded length, loses the lines that come while the queue is
+/// full, and says how many it lost.
 pub trait Log: Send + Sync {
     /// Writes `line`.
     fn write(&self, line: &Line);
@@ -112,31 +176,33 @@ impl<F: Fn(&Line) + Send + Sync> Log for F {
 /// Where a request's lines go, and what they pass through first.
 #[derive(Clone)]
 pub(crate) struct Logs {
-    /// Where they are written, where the application or its host named a
-    /// sink.
-    sink: Option<Arc<dyn Log>>,
+    /// Where they are written: each sink the application named, in order.
+    sinks: Vec<Arc<dyn Log>>,
     /// What each passes through, where one could be built.
     redactor: Option<Redactor>,
+    /// What each is timed by, where the application or its host gave a
+    /// clock.
+    clock: Option<Arc<dyn Clock + Send>>,
     /// Whether lines are written at all.
     on: bool,
 }
 
 impl Logs {
-    /// Lines written nowhere, through a redactor of every rule that ships.
+    /// Lines written nowhere, through a redactor of every rule that ships,
+    /// at no time.
     pub(crate) fn new() -> Self {
         Self {
-            sink: None,
+            sinks: Vec::new(),
             redactor: Redactor::builder().build().ok(),
+            clock: None,
             on: true,
         }
     }
 
-    /// The same, written to `sink`.
-    pub(crate) fn to(self, sink: Arc<dyn Log>) -> Self {
-        Self {
-            sink: Some(sink),
-            ..self
-        }
+    /// The same, written to `sink` too.
+    pub(crate) fn to(mut self, sink: Arc<dyn Log>) -> Self {
+        self.sinks.push(sink);
+        self
     }
 
     /// The same, each passed through `redactor`.
@@ -147,43 +213,97 @@ impl Logs {
         }
     }
 
+    /// The same, each timed by `clock`.
+    pub(crate) fn timed(self, clock: Arc<dyn Clock + Send>) -> Self {
+        Self {
+            clock: Some(clock),
+            ..self
+        }
+    }
+
     /// The same, writing nothing.
     pub(crate) fn off(self) -> Self {
         Self { on: false, ..self }
     }
 
-    /// Writes `text` at `level` for the request `id`, each passed through
-    /// the redactor first; where there is none, a line that says so in its
-    /// place.
-    pub(crate) fn write(&self, level: Level, id: Option<&RequestId>, text: &str) {
-        let Some(sink) = self.sink.as_ref().filter(|_| self.on) else {
+    /// The time, where there is a clock to read it from.
+    pub(crate) fn now(&self) -> Option<Timestamp> {
+        self.clock.as_ref().map(Clock::now)
+    }
+
+    /// Writes what `said` says to each sink, passed through the redactor
+    /// first; where there is none, a line that says so in its place.
+    fn write(&self, said: &Said<'_>) {
+        if !self.on || self.sinks.is_empty() {
             return;
-        };
-        sink.write(&redacted(self.redactor.as_ref(), level, id, text));
+        }
+        let line = redacted(self.redactor.as_ref(), self.now(), said);
+        for sink in &self.sinks {
+            sink.write(&line);
+        }
     }
 
     /// A host's line of `text` at `level`, through the same redactor, for
     /// the host to write where it writes its own.
     pub(crate) fn host_line(&self, level: Level, text: &str) -> Line {
-        redacted(self.redactor.as_ref(), level, None, text)
+        redacted(self.redactor.as_ref(), self.now(), &Said::host(level, text))
     }
 }
 
-/// The line `text` is written as at `level` for the request `id`, each
-/// passed through `redactor`; where there is none, a line at
-/// [`Level::Error`] that says a line was withheld, in its place.
-fn redacted(redactor: Option<&Redactor>, level: Level, id: Option<&RequestId>, text: &str) -> Line {
-    match redactor {
-        Some(redactor) => Line {
+/// What a line says, before it passes through a redactor.
+struct Said<'s> {
+    level: Level,
+    id: Option<&'s RequestId>,
+    trace: Option<&'s SpanContext>,
+    text: &'s str,
+    /// Moth's own fields.
+    own: &'s [LogField],
+    /// The application's.
+    fields: &'s [LogField],
+}
+
+impl<'s> Said<'s> {
+    /// What a host says, `text` at `level`, of no request.
+    const fn host(level: Level, text: &'s str) -> Self {
+        Self {
             level,
-            id: id.map(|id| redactor.text(id.as_str()).into_owned()),
-            text: redactor.text(text).into_owned(),
-        },
-        None => Line {
-            level: Level::Error,
             id: None,
+            trace: None,
+            text,
+            own: &[],
+            fields: &[],
+        }
+    }
+}
+
+/// The line `said` is written as at `time`, each part of it passed through
+/// `redactor`; where there is none, a line at [`Level::Error`] that says a
+/// line was withheld, in its place.
+fn redacted(redactor: Option<&Redactor>, time: Option<Timestamp>, said: &Said<'_>) -> Line {
+    let Some(redactor) = redactor else {
+        return Line {
+            level: Level::Error,
+            time,
+            id: None,
+            trace: None,
             text: WITHHELD.to_owned(),
-        },
+            fields: Vec::new(),
+        };
+    };
+    let mut kept = Kept::default();
+    for field in said.own {
+        kept.keep_own(redactor, field);
+    }
+    for field in said.fields {
+        kept.keep(redactor, field);
+    }
+    Line {
+        level: said.level,
+        time,
+        id: said.id.map(|id| redactor.text(id.as_str()).into_owned()),
+        trace: said.trace.cloned(),
+        text: kept.text(redactor, said.text),
+        fields: kept.fields(),
     }
 }
 
@@ -212,22 +332,51 @@ fn redacted(redactor: Option<&Redactor>, level: Level, id: Option<&RequestId>, t
 /// ```
 #[must_use]
 pub fn host_line(redactor: Option<&Redactor>, level: Level, text: &str) -> Line {
-    redacted(redactor, level, None, text)
+    redacted(redactor, None, &Said::host(level, text))
 }
 
 /// What a handler logs through: each line it writes is the request's,
-/// carries its id, and passes through the application's redactor before
-/// the application's sink sees it.
+/// carries its id and the span it was written in, and passes through the
+/// application's redactor before the application's sinks see it.
+///
+/// A line is its text, and what a machine reads of it is its fields, which
+/// [`Logger::with`] adds:
+///
+/// ```
+/// use lunarlight_moth::{Logger, field};
+///
+/// async fn order(logger: Logger) -> &'static str {
+///     logger.info("an order was placed");
+///     // Each line this one writes says which order.
+///     let logger = logger.with([field("order.id", "o-17"), field("order.lines", 3)]);
+///     logger.info("its payment was asked for");
+///     logger.warning("its payment is late");
+///     "placed"
+/// }
+/// # drop(order);
+/// ```
 #[derive(Clone)]
 pub struct Logger {
     logs: Arc<Logs>,
     id: Option<RequestId>,
+    trace: Option<SpanContext>,
+    fields: Vec<LogField>,
 }
 
 impl Logger {
-    /// The logger of the request `id`, writing to `logs`.
-    pub(crate) const fn new(logs: Arc<Logs>, id: Option<RequestId>) -> Self {
-        Self { logs, id }
+    /// The logger of the request `id`, or of a job, written in the span
+    /// `trace` where it is traced, writing to `logs`.
+    pub(crate) const fn new(
+        logs: Arc<Logs>,
+        id: Option<RequestId>,
+        trace: Option<SpanContext>,
+    ) -> Self {
+        Self {
+            logs,
+            id,
+            trace,
+            fields: Vec::new(),
+        }
     }
 
     /// The id of the request it logs for, where it has one.
@@ -236,16 +385,35 @@ impl Logger {
         self.id.as_ref()
     }
 
-    /// Where it writes, for what writes a line under the request's id of
-    /// its own accord, as a rate limit that could not count it does.
-    #[cfg(feature = "limit")]
-    pub(crate) fn logs(&self) -> &Logs {
-        &self.logs
+    /// The same logger, each line of which says `fields` too, one of a name
+    /// it has already in that one's place.
+    ///
+    /// Each value passes through the application's redactor, and so does
+    /// its name: the value of a field named for a credential, such as
+    /// `user.password`, is withheld whole.
+    #[must_use]
+    pub fn with(&self, fields: impl IntoIterator<Item = LogField>) -> Self {
+        let mut with = self.clone();
+        with.fields.extend(fields);
+        with
     }
 
     /// Writes `text` at `level`.
     pub fn write(&self, level: Level, text: &str) {
-        self.logs.write(level, self.id.as_ref(), text);
+        self.write_own(level, text, &[]);
+    }
+
+    /// Writes `text` at `level`, saying `own` beside the logger's fields:
+    /// fields of Moth's own.
+    pub(crate) fn write_own(&self, level: Level, text: &str, own: &[LogField]) {
+        self.logs.write(&Said {
+            level,
+            id: self.id.as_ref(),
+            trace: self.trace.as_ref(),
+            text,
+            own,
+            fields: &self.fields,
+        });
     }
 
     /// Writes `text` at [`Level::Debug`].
@@ -289,113 +457,4 @@ pub(crate) fn kept() -> (Arc<std::sync::Mutex<Vec<Line>>>, Arc<dyn Log>) {
 }
 
 #[cfg(test)]
-mod tests {
-    use lunarlight_secret::Secret;
-
-    use super::*;
-
-    /// The id `id`.
-    fn id(id: &str) -> RequestId {
-        RequestId(id.to_owned())
-    }
-
-    #[test]
-    fn a_line_passes_through_the_redactor_with_its_request_s_id() {
-        let (lines, sink) = kept();
-        let logs = Arc::new(Logs::new().to(sink));
-        let logger = Logger::new(Arc::clone(&logs), Some(id("r-1")));
-        logger.info("signed in with password: Abc123Def456");
-        logger.debug("one");
-        logger.warning("two");
-        logger.error("three");
-        let lines = lines.lock().unwrap();
-        let first = lines.first().unwrap();
-        assert_eq!(first.level(), Level::Info);
-        assert_eq!(first.id(), Some("r-1"));
-        assert!(first.text().starts_with("signed in with password"));
-        assert!(!first.text().contains("Abc123Def456"));
-        let levels: Vec<Level> = lines.iter().map(Line::level).collect();
-        assert_eq!(
-            levels,
-            [Level::Info, Level::Debug, Level::Warning, Level::Error]
-        );
-        assert_eq!(lines.get(1).unwrap().to_string(), "debug r-1 one");
-        let mut out = Vec::new();
-        lines
-            .iter()
-            .skip(1)
-            .for_each(|line| line.write_to(&mut out));
-        assert_eq!(out, b"debug r-1 one\nwarning r-1 two\nerror r-1 three\n");
-    }
-
-    #[test]
-    fn an_application_s_own_redactor_takes_the_secrets_it_knows() {
-        let (lines, sink) = kept();
-        let redactor = Redactor::builder()
-            .known(vec![Secret::new("hunter2".to_owned())])
-            .build()
-            .unwrap();
-        let logs = Logs::new().to(sink).through(redactor);
-        logs.write(Level::Info, None, "the word is hunter2");
-        let lines = lines.lock().unwrap();
-        let line = lines.first().unwrap();
-        assert_eq!(line.text(), "the word is [REDACTED]");
-        assert_eq!(line.id(), None);
-        assert_eq!(line.to_string(), "info the word is [REDACTED]");
-    }
-
-    #[test]
-    fn nothing_is_written_with_no_sink_or_with_logs_off() {
-        let (lines, sink) = kept();
-        Logs::new().write(Level::Error, None, "nowhere");
-        Logs::new().to(sink).off().write(Level::Error, None, "off");
-        assert!(lines.lock().unwrap().is_empty());
-    }
-
-    #[test]
-    fn a_line_with_no_redactor_to_pass_through_is_withheld() {
-        let (lines, sink) = kept();
-        let logs = Logs {
-            sink: Some(sink),
-            redactor: None,
-            on: true,
-        };
-        logs.write(Level::Info, Some(&id("r-2")), "a secret");
-        let lines = lines.lock().unwrap();
-        let line = lines.first().unwrap();
-        assert_eq!(line.text(), WITHHELD);
-        assert_eq!(line.level(), Level::Error);
-        assert_eq!(line.id(), None);
-    }
-
-    #[test]
-    fn a_host_s_line_passes_through_the_redactor_with_no_request_s_id() {
-        let redactor = Redactor::builder()
-            .known(vec![Secret::new("hunter2".to_owned())])
-            .build()
-            .unwrap();
-        let line = host_line(Some(&redactor), Level::Warning, "the poll failed: hunter2");
-        assert_eq!(line.level(), Level::Warning);
-        assert_eq!(line.id(), None);
-        assert_eq!(line.to_string(), "warning the poll failed: [REDACTED]");
-        let withheld = host_line(None, Level::Info, "the poll failed: hunter2");
-        assert_eq!(withheld.level(), Level::Error);
-        assert_eq!(withheld.text(), WITHHELD);
-        let logs = Logs::new().through(redactor);
-        assert_eq!(logs.host_line(Level::Info, "hunter2").text(), "[REDACTED]");
-    }
-
-    #[test]
-    fn each_level_is_named_in_lower_case_and_a_logger_shows_its_id_alone() {
-        let names: Vec<&str> = [Level::Debug, Level::Info, Level::Warning, Level::Error]
-            .into_iter()
-            .map(Level::name)
-            .collect();
-        assert_eq!(names, ["debug", "info", "warning", "error"]);
-        let logger = Logger::new(Arc::new(Logs::new()), Some(id("r-3")));
-        assert_eq!(
-            format!("{logger:?}"),
-            r#"Logger { id: Some(RequestId("r-3")), .. }"#
-        );
-    }
-}
+mod tests;

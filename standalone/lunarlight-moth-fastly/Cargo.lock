@@ -737,6 +737,7 @@ dependencies = [
  "lunarlight-socket",
  "lunarlight-sse",
  "lunarlight-store",
+ "lunarlight-trace",
  "lunarlight-webhook",
  "serde",
  "serde_json",
@@ -838,6 +839,7 @@ dependencies = [
  "lunarlight-named",
  "lunarlight-rand",
  "lunarlight-secret",
+ "lunarlight-trace",
  "regex",
  "serde",
  "serde_json",
@@ -954,6 +956,20 @@ dependencies = [
  "lunarlight-clock",
  "lunarlight-crypto",
  "lunarlight-encoding",
+ "lunarlight-rand",
+ "lunarlight-secret",
+ "serde_json",
+]
+
+[[package]]
+name = "lunarlight-trace"
+version = "0.0.0"
+dependencies = [
+ "lunarlight-bytes",
+ "lunarlight-clock",
+ "lunarlight-encoding",
+ "lunarlight-http",
+ "lunarlight-json",
  "lunarlight-rand",
  "lunarlight-secret",
  "serde_json",

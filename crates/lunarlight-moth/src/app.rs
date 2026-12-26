@@ -12,6 +12,7 @@ use std::time::SystemTime;
 
 use http::request::Parts;
 use http::{Method, Request, StatusCode};
+use lunarlight_clock::Clock;
 use lunarlight_http::{Listening, PathTemplate};
 use lunarlight_port::Boxed;
 #[cfg(feature = "problem")]
@@ -38,6 +39,8 @@ use crate::incoming::Incoming;
 use crate::jobs::{self, Fired, Job, JobError};
 #[cfg(feature = "limit")]
 use crate::limit::RateLimits;
+#[cfg(feature = "schedule")]
+use crate::log::field;
 use crate::log::{Level, Line, Log};
 #[cfg(feature = "limit")]
 use crate::panics::caught_at_once;
@@ -273,7 +276,9 @@ impl<C: Send + Sync + 'static, K: Hold> App<C, K> {
         self
     }
 
-    /// The application, writing its lines to `sink`.
+    /// The application, writing its lines to `sink`, and to each sink it
+    /// was given before: its host's console and a collector, say. Each is
+    /// handed the same line, in the order they were given.
     #[must_use]
     pub fn log(mut self, sink: impl Log + 'static) -> Self {
         let sink: Arc<dyn Log> = Arc::new(sink);
@@ -287,6 +292,14 @@ impl<C: Send + Sync + 'static, K: Hold> App<C, K> {
     #[must_use]
     pub fn redactor(mut self, redactor: Redactor) -> Self {
         self.pipeline.logs = Arc::new((*self.pipeline.logs).clone().through(redactor));
+        self
+    }
+
+    /// The application, timing what it logs by `clock`, its host's: when
+    /// each line was written, and how long each request took to answer.
+    #[must_use]
+    pub fn clock(mut self, clock: impl Clock + Send + 'static) -> Self {
+        self.pipeline.logs = Arc::new((*self.pipeline.logs).clone().timed(Arc::new(clock)));
         self
     }
 
@@ -709,31 +722,30 @@ impl<C: Send + Sync + 'static, K: Hold> App<C, K> {
         name: &str,
         due: SystemTime,
     ) -> impl Future<Output = Result<(), JobError>> + Send + use<C, K> {
-        let logs = Arc::clone(&self.pipeline.logs);
-        let running = self
-            .jobs
-            .iter()
-            .find(|job| job.name == name)
-            .map(|job| job.run(Arc::clone(&self.context), Fired::new(name, due, &logs)));
-        let watching = if running.is_some() {
-            self.pipeline.watching_job(name, due)
-        } else {
-            Vec::new()
-        };
+        let job = self.jobs.iter().find(|job| job.name == name);
+        let running = job.map(|job| {
+            let watching = self.pipeline.watching_job(name, due);
+            let logger = self.pipeline.logger(None, watch::trace(&watching));
+            let fired = Fired::new(name, due, logger.clone());
+            (job.run(Arc::clone(&self.context), fired), watching, logger)
+        });
         let name = name.to_owned();
         async move {
-            let Some(running) = running else {
+            let Some((running, watching, logger)) = running else {
                 return Err(JobError::Unknown { name });
             };
+            let named = field("moth.job.name", name.as_str()).said();
             match running.await {
                 Ok(()) => {
-                    logs.write(Level::Info, None, &format!("the job `{name}` ran"));
+                    logger.write_own(Level::Info, &format!("the job `{name}` ran"), &[named]);
                     watch::ended(watching, &Ended::Ran);
                     Ok(())
                 }
                 Err(fault) => {
                     let failed = JobError::Failed { name, fault };
-                    logs.write(Level::Error, None, &failed.to_string());
+                    // Its own words, which name the job and not the fault.
+                    let words = field("exception.message", failed.to_string()).said();
+                    logger.write_own(Level::Error, &failed.to_string(), &[named, words]);
                     watch::ended(watching, &Ended::Failed { fault: &failed });
                     Err(failed)
                 }
@@ -849,8 +861,10 @@ impl<C: Send + Sync + 'static, K: Hold> App<C, K> {
         request: &'a mut Parts,
     ) -> impl Future<Output = Result<http::HeaderMap, Response>> + Send + 'a {
         let pipeline = &self.pipeline;
+        let began = pipeline.logs.now();
         let id = pipeline.id(&request.headers);
         let carried = self.carrying(request);
+        let logger = pipeline.logger(id.as_ref(), None);
         let method = request.method.clone();
         let path = request.uri.path().to_owned();
         let mut crossing = self.guards.crossing(request);
@@ -865,7 +879,7 @@ impl<C: Send + Sync + 'static, K: Hold> App<C, K> {
             let stopped = match stopped {
                 Some(answered) => Some(answered),
                 None => self
-                    .limited(asked, id.as_ref(), &carried)
+                    .limited(asked, &logger, &carried)
                     .await
                     .map(Answer::answer),
             };
@@ -876,7 +890,7 @@ impl<C: Send + Sync + 'static, K: Hold> App<C, K> {
                     self.admissions.admit(request).await;
                     self.middleware.before(request).await.err()
                 };
-                let refused = |panic: Panic| self.panicked(&panic, id.as_ref()).answer();
+                let refused = |panic: Panic| answering::panicked(&panic, &logger).answer();
                 caught(passing)
                     .await
                     .unwrap_or_else(|panic| Some(refused(panic)))
@@ -884,8 +898,10 @@ impl<C: Send + Sync + 'static, K: Hold> App<C, K> {
             if let Some(answered) = stopped {
                 let said = Said {
                     method: &method,
-                    routed: &path,
-                    id: id.as_ref(),
+                    path: &path,
+                    route: None,
+                    logger: &logger,
+                    began,
                 };
                 let mut response = pipeline.finish(answered, &said);
                 if let Some(crossing) = crossing {
@@ -917,10 +933,13 @@ impl<C: Send + Sync + 'static, K: Hold> App<C, K> {
     /// and what its CORS says of it, and with its line in the log.
     #[must_use]
     pub fn refuse(&self, request: &Parts, refusal: Refusal) -> Response {
+        let id = request.extensions.get::<RequestId>();
         let said = Said {
             method: &request.method,
-            routed: request.uri.path(),
-            id: request.extensions.get::<RequestId>(),
+            path: request.uri.path(),
+            route: None,
+            logger: &self.pipeline.logger(id, None),
+            began: None,
         };
         let mut response = self.pipeline.finish(refusal.answer(), &said);
         if let Some(crossing) = self.guards.crossing(request) {

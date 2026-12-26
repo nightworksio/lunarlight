@@ -347,6 +347,32 @@ fn each_request_is_logged_with_its_id_through_the_redactor() {
 }
 
 #[test]
+fn an_application_with_a_clock_times_its_lines_and_its_requests() {
+    let (lines, sink) = kept();
+    let clock = lunarlight_testkit::FakeClock::at("2026-12-14T09:00:00Z".parse().unwrap());
+    let app = app()
+        .clock(clock)
+        .log(move |line: &Line| sink.write(line))
+        .get("/logged", logged)
+        .unwrap();
+    let _response = answered(&app, request(Method::GET, "/logged", b""));
+    let lines = lines.lock().unwrap();
+    for line in lines.iter() {
+        assert_eq!(line.time(), "2026-12-14T09:00:00Z".parse().ok(), "{line}");
+    }
+    let took: Vec<Option<String>> = lines
+        .iter()
+        .map(|line| {
+            let took = line.field("moth.request.duration");
+            took.map(lunarlight_trace::Value::text)
+        })
+        .collect();
+    assert_eq!(took, [None, Some("0".to_owned())]);
+    let said = app.host_line(crate::Level::Info, "listening");
+    assert_eq!(said.time(), "2026-12-14T09:00:00Z".parse().ok());
+}
+
+#[test]
 fn an_application_names_its_id_header_its_redactor_and_takes_ids_out() {
     let (lines, sink) = kept();
     let redactor = lunarlight_redact::Redactor::builder()

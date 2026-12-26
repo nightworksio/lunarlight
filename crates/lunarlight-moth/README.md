@@ -234,7 +234,8 @@ application takes it out with `App::without`:
   in a header and written in each line it logs.
 - `Stage::Logs`: each request and its answer is a `Line`, and so is
   each refusal and problem, and each line a handler writes through its
-  `Logger`; every one passes through a `lunarlight_redact::Redactor`
+  `Logger`, with typed fields beside its text and the span it was
+  written in, as Logs says; every one passes through a `lunarlight_redact::Redactor`
   before the application's `Log` sees it, and where no redactor could
   be built, a line that says so is written in its place. A host's own
   lines pass through the same, with `App::host_line`, or through a
@@ -271,6 +272,32 @@ catches it, as it is. So each host sets a hook that writes it through the
 application's redactor in its place, with `App::note_panics`, or with
 `note_panics` before there is an application; one that sets its own is
 `App::keeping_panic_hook`.
+
+## Logs
+
+A line is a text for a person and `field`s for a machine, by
+OpenTelemetry's model of a log record. `logger.info("sent")` writes one
+of no field; `Logger::with` adds them, for one line or for all that
+follow it.
+
+- **What a field is.** A text, a whole number, a double, a bool, or a
+  list of one of these, under a name written as OpenTelemetry's semantic
+  conventions write one. Each passes through the redactor by its name
+  and its value; one whose name is no field's, one past
+  `MOST_LOG_FIELDS` and what is longer than `MOST_LOG_TEXT` is left
+  out or cut, and the line says so.
+- **What Moth says itself.** A request's line says its
+  `http.request.method`, its `http.route`, its
+  `http.response.status_code`, the `error.type` of a fault, and how long
+  it took, `moth.request.duration` in seconds, where the application has
+  an `App::clock`; a job's its `moth.job.name`, and one that failed its
+  `exception.message`, which `exception` makes of any error.
+- **Where it goes.** To each sink the application hands `App::log`:
+  `LogLines` writes one in a `LogForm`, as text or as JSON lines, to
+  any output, each host's crate has a sink for what its platform reads
+  best, and `lunarlight-moth-otel` sends lines over OTLP. A sink never
+  holds a request up: one that is slow or down loses lines, and says how
+  many.
 
 ## Wiring
 

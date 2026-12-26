@@ -36,7 +36,11 @@ fn incoming(method: Method, uri: &str, template: &str, body: &[u8]) -> Incoming 
         .into_iter()
         .map(|(name, value)| (name.to_owned(), value.to_owned()))
         .collect();
-    let logger = Logger::new(Arc::new(Logs::new()), Some(RequestId("r-1".to_owned())));
+    let logger = Logger::new(
+        Arc::new(Logs::new()),
+        Some(RequestId("r-1".to_owned())),
+        None,
+    );
     let limits = Limits::new();
     Incoming::new(
         parts,
@@ -87,7 +91,7 @@ fn the_method_target_version_and_headers_are_the_request_s() {
         Vec::new(),
         None,
         Vec::new(),
-        Logger::new(Arc::new(Logs::new()), None),
+        Logger::new(Arc::new(Logs::new()), None, None),
         Limits::new(),
     );
     let Ok(version) = taken::<Version>(&second);

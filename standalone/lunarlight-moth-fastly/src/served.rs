@@ -23,13 +23,13 @@ pub(crate) struct Unanswered {
     /// started, and through one of every rule that ships where it was not:
     /// the line names no value of the request, and passes through one all
     /// the same, as the application's own lines do.
-    pub(crate) line: Line,
+    pub(crate) line: Box<Line>,
 }
 
 impl Unanswered {
     /// `unserved`, its line through `app`'s redactor.
     fn of<C: Send + Sync + 'static>(app: &App<C>, unserved: Unserved) -> Self {
-        let line = app.host_line(Level::Error, &said(&unserved));
+        let line = Box::new(app.host_line(Level::Error, &said(&unserved)));
         Self { unserved, line }
     }
 
@@ -39,6 +39,7 @@ impl Unanswered {
     fn shipped(unserved: Unserved) -> Self {
         let redactor = Redactor::builder().build().ok();
         let line = host_line(redactor.as_ref(), Level::Error, &said(&unserved));
+        let line = Box::new(line);
         Self { unserved, line }
     }
 }

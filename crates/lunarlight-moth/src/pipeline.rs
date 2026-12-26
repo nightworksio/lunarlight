@@ -8,9 +8,11 @@ use std::time::SystemTime;
 use http::header::{CONTENT_TYPE, RETRY_AFTER};
 use http::request::Parts;
 use http::{HeaderMap, HeaderValue, Method, StatusCode};
+use lunarlight_clock::Timestamp;
 use lunarlight_http::multipart::Limits as MultipartLimits;
 use lunarlight_http::{SecurityHeaders, media};
 use lunarlight_json::Limits as JsonLimits;
+use lunarlight_trace::SpanContext;
 
 use crate::answer::{Answered, Outcome, Response, allow, empty};
 use crate::document;
@@ -18,7 +20,8 @@ use crate::group::Going;
 use crate::held;
 use crate::ids::{Ids, RequestId};
 use crate::keyed::Keyed;
-use crate::log::{Level, Logs};
+use crate::log::{Level, LogField, Logger, Logs, field};
+use crate::method::method_name;
 use crate::panics::caught_at_once;
 use crate::proxies::TrustedProxies;
 use crate::refusal::Refusal;
@@ -166,18 +169,21 @@ pub(crate) type Explainer = Arc<dyn Fn(&Refusal) -> Option<Answered> + Send + Sy
 pub(crate) type Writer = Box<dyn Fn(&Refusal) -> Option<Response> + Send + Sync>;
 
 /// The lines that say more of an answer than the request's own, each with
-/// its level.
-type Told = Vec<(Level, String)>;
+/// its level and the fields it has beside its text.
+type Told = Vec<(Level, String, Vec<LogField>)>;
 
 /// What a request's answer is logged as.
 pub(crate) struct Said<'s> {
     /// The request's method.
     pub(crate) method: &'s Method,
-    /// The template of the route that answered it, or its path where none
-    /// did.
-    pub(crate) routed: &'s str,
-    /// The request's id, where it has one.
-    pub(crate) id: Option<&'s RequestId>,
+    /// Its path, which its line names where no route answered it.
+    pub(crate) path: &'s str,
+    /// The template of the route that answered it, where one did.
+    pub(crate) route: Option<&'s str>,
+    /// What its lines are written through, which carries its id.
+    pub(crate) logger: &'s Logger,
+    /// When it began, where the application has a clock.
+    pub(crate) began: Option<Timestamp>,
 }
 
 /// The stages and what they are set with.
@@ -246,6 +252,12 @@ impl Pipeline {
         }
     }
 
+    /// What each line of the request `id`, in the span `trace` where it is
+    /// traced, is written through.
+    pub(crate) fn logger(&self, id: Option<&RequestId>, trace: Option<SpanContext>) -> Logger {
+        Logger::new(Arc::clone(&self.logs), id.cloned(), trace)
+    }
+
     /// The id of the request with `headers`, where ids are on.
     pub(crate) fn id(&self, headers: &HeaderMap) -> Option<RequestId> {
         self.is_on(Stage::RequestIds).then(|| self.ids.of(headers))
@@ -288,16 +300,17 @@ impl Pipeline {
     /// line in the log, and no body where the request was a `HEAD`.
     pub(crate) fn finish(&self, answered: Answered, said: &Said<'_>) -> Response {
         let (mut response, told) = self.written(answered.0);
-        self.identify(response.headers_mut(), said.id);
+        self.identify(response.headers_mut(), said.logger.id());
         let line = format!(
             "{} {} answered {}",
             said.method,
-            said.routed,
+            said.route.unwrap_or(said.path),
             response.status().as_u16()
         );
-        self.logs.write(Level::Info, said.id, &line);
-        for (level, text) in told {
-            self.logs.write(level, said.id, &text);
+        let fields = self.fields(response.status(), said);
+        said.logger.write_own(Level::Info, &line, &fields);
+        for (level, text, fields) in told {
+            said.logger.write_own(level, &text, &fields);
         }
         if *said.method == Method::HEAD {
             response.body_mut().clear();
@@ -306,6 +319,38 @@ impl Pipeline {
             held::let_go(&mut response);
         }
         response
+    }
+
+    /// What the line of a request answered with `status` says beside its
+    /// text, named as OpenTelemetry's conventions for HTTP name it: its
+    /// method, its route's template, its status, and the status again as the
+    /// error's type where it is a fault of the application's. How long it
+    /// took, in seconds, is no convention's attribute, so its name is
+    /// Moth's. Its path is none of them, as a path may hold a credential no
+    /// rule knows.
+    fn fields(&self, status: StatusCode, said: &Said<'_>) -> Vec<LogField> {
+        let name = method_name(said.method);
+        let mut fields = vec![field("http.request.method", name).said()];
+        if name != said.method.as_str() {
+            fields.push(field("http.request.method_original", said.method.as_str()).said());
+        }
+        if let Some(route) = said.route {
+            fields.push(field("http.route", route).said());
+        }
+        fields.push(field("http.response.status_code", status.as_u16()).said());
+        if status.is_server_error() {
+            fields.push(field("error.type", status.as_str()).said());
+        }
+        // A clock set back while it was answered says nothing of how long
+        // that took.
+        let took = said.began.zip(self.logs.now()).map(|(began, now)| {
+            let took = now.duration_since(began);
+            took.as_secs_f64()
+        });
+        if let Some(took) = took.filter(|took| *took >= 0.0) {
+            fields.push(field("moth.request.duration", took));
+        }
+        fields
     }
 
     /// `headers` with the header that names a request's id, of `id` where
@@ -328,7 +373,8 @@ impl Pipeline {
                 let (mut response, beside) = self.refused(&refusal);
                 headed(&mut response, &refusal);
                 let line = format!("refused as {}: {}", refusal.kind(), refusal.detailed());
-                let mut told = vec![(level(refusal.status()), line)];
+                let kind = field("error.type", refusal.kind()).said();
+                let mut told = vec![(level(refusal.status()), line, vec![kind])];
                 told.extend(beside);
                 (response, told)
             }
@@ -350,7 +396,8 @@ impl Pipeline {
                     Some(detail) => format!("{problem} ({detail})"),
                     None => problem.to_string(),
                 };
-                (response, vec![(level(status), told)])
+                let code = field("error.type", problem.code().as_str()).said();
+                (response, vec![(level(status), told, vec![code])])
             }
         }
     }
@@ -388,7 +435,7 @@ impl Pipeline {
 /// nothing where it panicked, which is `told`.
 fn asked<T>(ask: impl FnOnce() -> Option<T>, told: &mut Told) -> Option<T> {
     caught_at_once(ask).unwrap_or_else(|panic| {
-        told.push((Level::Error, panic.line()));
+        told.push((Level::Error, panic.line(), Vec::new()));
         None
     })
 }

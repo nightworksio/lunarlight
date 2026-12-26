@@ -12,11 +12,9 @@ use lunarlight_http::{Headers, Listening, NotHereKind};
 use crate::carried::Carried;
 use crate::cors::{Cors, Crossing};
 #[cfg(feature = "limit")]
-use crate::ids::RequestId;
-#[cfg(feature = "limit")]
 use crate::limit::{Asked, RateLimits};
 #[cfg(feature = "limit")]
-use crate::log::Logs;
+use crate::log::Logger;
 use crate::refusal::Refusal;
 
 /// The guards of an application, each off until it declares it.
@@ -101,12 +99,11 @@ impl Guards {
     pub(crate) async fn limit(
         &self,
         asked: &Asked,
-        logs: &Logs,
-        id: Option<&RequestId>,
+        logger: &Logger,
         carried: &Carried,
     ) -> Result<(), Refusal> {
         match &self.limits {
-            Some(limits) => limits.admit(asked, logs, id, Some(carried)).await,
+            Some(limits) => limits.admit(asked, logger, Some(carried)).await,
             None => Ok(()),
         }
     }

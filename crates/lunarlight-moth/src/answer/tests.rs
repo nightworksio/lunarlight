@@ -6,12 +6,15 @@ use crate::pipeline::{Pipeline, Said};
 /// The response `answer` is written as, by a pipeline with every stage on,
 /// to a request with no id.
 fn written_as(answer: impl Answer) -> Response {
+    let pipeline = Pipeline::new();
     let said = Said {
         method: &Method::GET,
-        routed: "/",
-        id: None,
+        path: "/",
+        route: None,
+        logger: &pipeline.logger(None, None),
+        began: None,
     };
-    Pipeline::new().finish(answer.answer(), &said)
+    pipeline.finish(answer.answer(), &said)
 }
 
 /// The media type `response` says its body is, if it says one.

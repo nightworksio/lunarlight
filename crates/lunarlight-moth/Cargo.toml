@@ -15,7 +15,7 @@ default = ["audit", "caching", "health", "idempotency", "limit", "problem", "sch
 # `lunarlight-store`'s key-value store every instance shares, at the
 # instant the host's clock reads. On by default, as every part of an
 # application is; an application that keeps no log leaves out the store.
-audit = ["dep:lunarlight-clock", "dep:lunarlight-shown", "dep:lunarlight-store"]
+audit = ["dep:lunarlight-store"]
 # An answer that says how long it is kept and which version it is, and a
 # request answered only where its client holds another (RFC 9111, RFC 9110).
 # On by default, as every part of an application is; an application that
@@ -31,7 +31,7 @@ health = ["dep:lunarlight-doctor"]
 # and carried out once, each key kept through `lunarlight-store`'s `Once`.
 # On by default, as every part of an application is; an application that
 # asks for no key leaves out the store and its digests.
-idempotency = ["dep:lunarlight-clock", "dep:lunarlight-store", "lunarlight-store/once"]
+idempotency = ["dep:lunarlight-store", "lunarlight-store/once"]
 # A refusal, a route that cannot be added, a start that failed and a job
 # that failed convert into a `lunarlight_problem::Problem`, and a handler
 # answers with one. On by default, as an application answers each error as
@@ -46,16 +46,16 @@ schedule = ["dep:lunarlight-schedule"]
 # its vendor's scheme before its handler runs. On by default, as every part
 # of an application is; an application that takes no webhook leaves out
 # the verifier and its schemes.
-webhook = ["dep:lunarlight-clock", "dep:lunarlight-crypto", "dep:lunarlight-webhook"]
+webhook = ["dep:lunarlight-crypto", "dep:lunarlight-webhook"]
 # Rate limits on the requests an application is sent, kept through
 # `lunarlight-store`'s `Limiter` in a store every instance shares. On by
 # default, as every part of an application is; an application that limits
 # nothing leaves out the store and its buckets.
-limit = ["dep:lunarlight-clock", "dep:lunarlight-store"]
+limit = ["dep:lunarlight-store"]
 # Server-sent events: a route answered with a stream of
 # `lunarlight-sse`'s events, which a host that holds a connection writes,
 # paced by its timer. On by default, as every part of an application is.
-sse = ["dep:lunarlight-clock", "dep:lunarlight-sse"]
+sse = ["dep:lunarlight-sse"]
 # WebSockets: a route whose request is upgraded to a socket of
 # `lunarlight-socket`'s port, which a host that holds a connection runs.
 # On by default, as every part of an application is.
@@ -64,11 +64,11 @@ socket = ["dep:lunarlight-crypto", "dep:lunarlight-socket"]
 [dependencies]
 # The method, the target, the headers and the response a host hands over.
 http.workspace = true
-# The clock a webhook's signed time is judged by, a delivery remembered
-# until, a rate limit's buckets judged by, an idempotency key ended by and
-# an audit entry written at;
-# and the timer a stream of events is kept open by.
-lunarlight-clock = { workspace = true, optional = true }
+# The clock each line of the log is timed by, a webhook's signed time is
+# judged by, a delivery remembered until, a rate limit's buckets judged by,
+# an idempotency key ended by and an audit entry written at; and the timer a
+# stream of events is kept open by.
+lunarlight-clock.workspace = true
 # The port a webhook's signature is checked through, the digest and base64
 # a WebSocket's handshake is answered with, and the digest an answer's
 # entity tag is made of.
@@ -96,15 +96,17 @@ lunarlight-problem = { workspace = true, optional = true }
 # The host's source of random bytes a request's id is drawn from, and an
 # audit entry's key ends in.
 lunarlight-rand.workspace = true
-# What every line a request logs passes through before it is written.
-lunarlight-redact.workspace = true
-# What a panic said, kept with every credential withheld, and an audit
-# entry's actor and target, held so that nothing prints them.
+# What every line a request logs, and each field of one, passes through
+# before it is written: a redactor is `trace`'s scrubber.
+lunarlight-redact = { workspace = true, features = ["trace"] }
+# The reason a piece of work failed, what a panic said, and an audit entry's
+# actor and target, kept with every credential withheld.
 lunarlight-secret.workspace = true
 # The characters an audit entry refuses besides the control characters:
 # the ones that show as nothing, such as a bidi override, and the line and
-# paragraph separators, so that a field reads as one line, in its order.
-lunarlight-shown = { workspace = true, optional = true }
+# paragraph separators, so that a field reads as one line, in its order; and
+# which a line of the log written for a person shows as their escapes.
+lunarlight-shown.workspace = true
 # The port a WebSocket's work is handed its socket through.
 lunarlight-socket = { workspace = true, optional = true }
 # The events of a stream written so that none starts a field of its own,
@@ -113,6 +115,9 @@ lunarlight-sse = { workspace = true, optional = true }
 # The token buckets of the rate limits, the idempotency keys and the audit
 # log, kept in a store every instance of the application shares.
 lunarlight-store = { workspace = true, optional = true, features = ["limit"] }
+# The kinds of value a field of a line has, the severity a collector is
+# told, and the span a line belongs to.
+lunarlight-trace.workspace = true
 # When a job fires, on a wall clock of a zone.
 lunarlight-schedule = { workspace = true, optional = true }
 # A webhook's delivery verified by its vendor's scheme, and a replay

@@ -49,7 +49,7 @@ where
     };
     let (response, after, line) = match respond(made, SystemRandom, received) {
         Ok(answered) => (answered.response, answered.after, answered.line),
-        Err(unanswered) => (unanswered.unserved.response(), None, Some(unanswered.line)),
+        Err(unanswered) => (unanswered.unserved.response(), None, Some(*unanswered.line)),
     };
     if let Some(line) = line {
         line.write_to(std::io::stderr());

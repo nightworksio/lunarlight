@@ -13,11 +13,10 @@ use crate::answer::{Answer, Answered, Response, empty};
 #[cfg(feature = "limit")]
 use crate::carried::Carried;
 use crate::held::Hold;
-use crate::ids::RequestId;
 use crate::incoming::Incoming;
 #[cfg(feature = "limit")]
 use crate::limit::Asked;
-use crate::log::{Level, Logger};
+use crate::log::Logger;
 #[cfg(feature = "limit")]
 use crate::panics::caught_at_once;
 use crate::panics::{Panic, Panicked, caught};
@@ -30,6 +29,13 @@ use crate::watch::{self, Ended};
 /// What lets a request into a connection its host holds, once the
 /// admissions put who sent it beside it, as [`App::answer_admitting`] asks.
 type Admits<'a> = &'a (dyn Fn(&Parts) -> Result<(), Refusal> + Sync);
+
+/// The refusal of the request that `panic` broke, once what it said is
+/// written through `logger`, the request's.
+pub(super) fn panicked(panic: &Panic, logger: &Logger) -> Refusal {
+    logger.error(&panic.line());
+    Refusal::from(Panicked)
+}
 
 impl<C: Send + Sync + 'static, K: Hold> App<C, K> {
     /// The answer to `request`, its body or why it was not read, as
@@ -63,9 +69,11 @@ impl<C: Send + Sync + 'static, K: Hold> App<C, K> {
     ) -> impl Future<Output = Response> + Send + 'a {
         let (mut parts, body) = request.into_parts();
         let pipeline = &self.pipeline;
+        let began = pipeline.logs.now();
         let id = pipeline.id(&parts.headers);
         let carried = self.carrying(&mut parts);
         let watching = pipeline.watching(&mut parts, id.as_ref());
+        let logger = pipeline.logger(id.as_ref(), watch::trace(&watching));
         let method = parts.method.clone();
         let path = parts.uri.path().to_owned();
         let mut crossing = self.guards.crossing(&parts);
@@ -81,7 +89,7 @@ impl<C: Send + Sync + 'static, K: Hold> App<C, K> {
                 (answered, None)
             } else {
                 #[cfg(feature = "limit")]
-                let limited = self.limited(asked, id.as_ref(), &carried).await;
+                let limited = self.limited(asked, &logger, &carried).await;
                 #[cfg(not(feature = "limit"))]
                 let limited: Option<Refusal> = None;
                 if let Some(refusal) = limited {
@@ -89,20 +97,18 @@ impl<C: Send + Sync + 'static, K: Hold> App<C, K> {
                 } else {
                     // A body that was not read stopped the request above.
                     let body = body.unwrap_or_default();
-                    match self.begin(parts, body, id.clone(), admits).await {
-                        Ok(begun) => begun,
+                    match self.begin(parts, body, logger.clone(), admits).await {
+                        Ok(answer) => answer,
                         Err(refusal) => (refusal.answer(), None),
                     }
                 }
             };
-            let routed = match &route {
-                Some(template) => template.as_str().to_owned(),
-                None => path,
-            };
             let said = Said {
                 method: &method,
-                routed: &routed,
-                id: id.as_ref(),
+                path: &path,
+                route: route.as_deref().map(PathTemplate::as_str),
+                logger: &logger,
+                began,
             };
             let mut response = pipeline.finish(answered, &said);
             if let Some(crossing) = crossing {
@@ -126,27 +132,17 @@ impl<C: Send + Sync + 'static, K: Hold> App<C, K> {
     pub(super) async fn limited(
         &self,
         asked: Result<Asked, Panic>,
-        id: Option<&RequestId>,
+        logger: &Logger,
         carried: &Carried,
     ) -> Option<Refusal> {
         let held = match asked {
-            Ok(asked) => {
-                let logs = &self.pipeline.logs;
-                caught(self.guards.limit(&asked, logs, id, carried)).await
-            }
+            Ok(asked) => caught(self.guards.limit(&asked, logger, carried)).await,
             Err(panic) => Err(panic),
         };
         match held {
             Ok(held) => held.err(),
-            Err(panic) => Some(self.panicked(&panic, id)),
+            Err(panic) => Some(panicked(&panic, logger)),
         }
-    }
-
-    /// The refusal of the request `id` that `panic` broke, once what it
-    /// said is written to the log.
-    pub(super) fn panicked(&self, panic: &Panic, id: Option<&RequestId>) -> Refusal {
-        self.pipeline.logs.write(Level::Error, id, &panic.line());
-        Refusal::from(Panicked)
     }
 
     /// The answer to the request of `request` with a body of `length`
@@ -187,8 +183,8 @@ impl<C: Send + Sync + 'static, K: Hold> App<C, K> {
         }
     }
 
-    /// The handler's answer to the request of `parts` and `body` with the
-    /// id `id`, once each admission put beside it what it found, each
+    /// The handler's answer to the request of `parts` and `body`, which logs
+    /// through `logger`, once each admission put beside it what it found, each
     /// [`App::before`] let it past and `admits`, where there is one, let
     /// it in, and its route's template, or none where the handler is
     /// [`App::fallback`]'s; the answer of a `before` in the handler's
@@ -198,7 +194,7 @@ impl<C: Send + Sync + 'static, K: Hold> App<C, K> {
         &self,
         mut parts: Parts,
         body: Vec<u8>,
-        id: Option<RequestId>,
+        logger: Logger,
         admits: Option<Admits<'_>>,
     ) -> Result<(Answered, Option<Arc<PathTemplate>>), Refusal> {
         let (handler, template) = match self.router.find(&parts.method, parts.uri.path(), &mut 0) {
@@ -221,14 +217,14 @@ impl<C: Send + Sync + 'static, K: Hold> App<C, K> {
             if let Some(admits) = admits {
                 admits(&parts)?;
             }
-            let logger = Logger::new(Arc::clone(&self.pipeline.logs), id.clone());
+            let logger = logger.clone();
             let limits = self.pipeline.limits;
             let incoming = Incoming::new(parts, body, template.clone(), values, logger, limits);
             Ok::<Answered, Refusal>(handler(incoming, &self.context).await)
         };
         let answered = match caught(work).await {
             Ok(answered) => answered?,
-            Err(panic) => self.panicked(&panic, id.as_ref()).answer(),
+            Err(panic) => panicked(&panic, &logger).answer(),
         };
         Ok((answered, template))
     }

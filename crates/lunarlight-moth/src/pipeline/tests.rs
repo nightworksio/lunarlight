@@ -1,6 +1,9 @@
 use http::HeaderName;
 use http::header::{ALLOW, WWW_AUTHENTICATE};
 
+use lunarlight_testkit::FakeClock;
+use lunarlight_trace::Value;
+
 use super::*;
 use crate::answer::Answer;
 use crate::log::{Line, kept};
@@ -17,8 +20,10 @@ fn finished(
     let id = id.map(|id| RequestId(id.to_owned()));
     let said = Said {
         method,
-        routed: "/notes/{id}",
-        id: id.as_ref(),
+        path: "/notes/7",
+        route: Some("/notes/{id}"),
+        logger: &pipeline.logger(id.as_ref(), None),
+        began: None,
     };
     pipeline.finish(answer.answer(), &said)
 }
@@ -118,6 +123,84 @@ fn the_answer_carries_the_request_s_id_and_is_logged_with_it() {
     assert_eq!(lines.len(), 1);
     let line = lines.first().unwrap();
     assert_eq!(line.to_string(), "info r-7 POST /notes/{id} answered 200");
+}
+
+/// The attributes of each line `pipeline`, writing to `lines`, writes of
+/// `answer` to a `method` of `/notes/7` that `route` answered and that began
+/// at `began`.
+fn attributes(
+    clock: Option<&FakeClock>,
+    answer: impl Answer,
+    method: &[u8],
+    route: Option<&str>,
+    began: Option<&str>,
+) -> Vec<Vec<(&'static str, Value)>> {
+    let (lines, sink) = kept();
+    let mut logs = Logs::new().to(sink);
+    if let Some(clock) = clock {
+        logs = logs.timed(Arc::new(clock.clone()));
+    }
+    let mut pipeline = Pipeline::new();
+    pipeline.logs = Arc::new(logs);
+    let said = Said {
+        method: &Method::from_bytes(method).unwrap(),
+        path: "/notes/7",
+        route,
+        logger: &pipeline.logger(None, None),
+        began: began.map(|began| began.parse().unwrap()),
+    };
+    let _response = pipeline.finish(answer.answer(), &said);
+    let lines = lines.lock().unwrap();
+    lines.iter().map(Line::attributes).collect()
+}
+
+#[test]
+fn a_request_s_line_says_its_method_its_route_and_its_status_as_http_s_conventions_do() {
+    let told = attributes(None, "made", b"POST", Some("/notes/{id}"), None);
+    assert_eq!(
+        told,
+        [[
+            ("http.request.method", Value::from("POST")),
+            ("http.route", Value::from("/notes/{id}")),
+            ("http.response.status_code", Value::from(200)),
+        ]]
+    );
+    // A method of a client's own is told as one, and a path is not told.
+    let told = attributes(None, Refusal::Unwritten, b"BREW", None, None);
+    assert_eq!(
+        told,
+        [
+            vec![
+                ("http.request.method", Value::from("_OTHER")),
+                ("http.request.method_original", Value::from("BREW")),
+                ("http.response.status_code", Value::from(500)),
+                ("error.type", Value::from("500")),
+            ],
+            vec![("error.type", Value::from("unwritten"))],
+        ]
+    );
+}
+
+#[test]
+fn a_request_s_line_says_how_long_it_took_where_the_application_has_a_clock() {
+    let clock = FakeClock::at("2026-12-14T09:00:01.5Z".parse().unwrap());
+    let took = |clock: Option<&FakeClock>, began: Option<&str>| {
+        let told = attributes(clock, "made", b"GET", None, began);
+        let line = told.first().unwrap();
+        let took = line
+            .iter()
+            .find(|(name, _)| *name == "moth.request.duration");
+        took.map(|(_, value)| value.clone())
+    };
+    let clock = Some(&clock);
+    let began = Some("2026-12-14T09:00:00Z");
+    assert_eq!(took(clock, began), Some(Value::from(1.5)));
+    let at_once = Some("2026-12-14T09:00:01.5Z");
+    assert_eq!(took(clock, at_once), Some(Value::from(0.0)));
+    // A clock set back meanwhile says nothing of it.
+    assert_eq!(took(clock, Some("2026-12-14T09:00:02Z")), None);
+    assert_eq!(took(clock, None), None);
+    assert_eq!(took(None, began), None);
 }
 
 #[test]
@@ -406,6 +489,7 @@ mod problems {
         assert_eq!(told.level(), Level::Error);
         assert_eq!(told.text(), "ACME-2: The shop is closed. (closed at 18:00)");
         assert_eq!(told.id(), Some("r-9"));
+        assert_eq!(told.field("error.type"), Some(&Value::from("ACME-2")));
     }
 
     #[test]

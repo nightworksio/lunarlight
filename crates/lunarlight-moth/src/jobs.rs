@@ -11,7 +11,7 @@ use std::time::SystemTime;
 use lunarlight_port::Boxed;
 use lunarlight_schedule::Schedule;
 
-use crate::log::{Logger, Logs};
+use crate::log::Logger;
 use crate::start::Fault;
 
 /// A job's work with its types forgotten, as the application holds it.
@@ -89,12 +89,12 @@ pub struct Fired {
 }
 
 impl Fired {
-    /// The job `name`, due at `due`, logging to `logs`.
-    pub(crate) fn new(name: &str, due: SystemTime, logs: &Arc<Logs>) -> Self {
+    /// The job `name`, due at `due`, logging through `logger`.
+    pub(crate) fn new(name: &str, due: SystemTime, logger: Logger) -> Self {
         Self {
             name: name.to_owned(),
             due,
-            logger: Logger::new(Arc::clone(logs), None),
+            logger,
         }
     }
 

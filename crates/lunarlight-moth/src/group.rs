@@ -91,10 +91,10 @@ impl Layer {
                 // A group holds routes alone, and each has a template.
                 let template = incoming.template().map_or("", PathTemplate::as_str);
                 let asked = limits.asked_at(incoming.parts(), template);
-                let logger = incoming.logger().clone();
                 let carried = Carried::of(incoming.parts()).cloned();
-                let (logs, id) = (logger.logs(), logger.id());
-                let counted = limits.admit(&asked, logs, id, carried.as_ref()).await;
+                let counted = limits
+                    .admit(&asked, incoming.logger(), carried.as_ref())
+                    .await;
                 counted.map_err(Answer::answer)?;
             }
         }

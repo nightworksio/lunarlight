@@ -78,7 +78,7 @@ pub(crate) fn incoming(types: &[&str], body: &[u8], limits: Limits) -> Incoming 
     }
     let (parts, ()) = request.body(()).unwrap().into_parts();
     let template = Some(Arc::new(PathTemplate::new("/notes").unwrap()));
-    let logger = Logger::new(Arc::new(Logs::new()), None);
+    let logger = Logger::new(Arc::new(Logs::new()), None, None);
     Incoming::new(parts, body.to_vec(), template, Vec::new(), logger, limits)
 }
 

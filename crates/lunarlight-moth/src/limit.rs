@@ -11,8 +11,7 @@ use lunarlight_port::Boxed;
 use lunarlight_store::{Kv, Limit, Limiter, Mode, RecordError, Verdict};
 
 use crate::carried::Carried;
-use crate::ids::RequestId;
-use crate::log::{Level, Logs};
+use crate::log::Logger;
 use crate::peer::Peer;
 use crate::refusal::Refusal;
 
@@ -218,8 +217,8 @@ impl RateLimits {
     }
 
     /// Holds the request that `asked` says is each subject to its limits,
-    /// writing to `logs` under `id` where it could not be counted, and
-    /// holding what is left of them in `carried` where it was.
+    /// writing through `logger`, the request's, where it could not be
+    /// counted, and holding what is left of them in `carried` where it was.
     ///
     /// The limits are asked as one chain. Where it cannot be counted, those
     /// that fail closed are asked again alone, as the chain says no more
@@ -245,15 +244,12 @@ impl RateLimits {
     pub(crate) async fn admit(
         &self,
         asked: &Asked,
-        logs: &Logs,
-        id: Option<&RequestId>,
+        logger: &Logger,
         carried: Option<&Carried>,
     ) -> Result<(), Refusal> {
         let carried = carried.filter(|_| self.told);
         if asked.peerless {
-            logs.write(
-                Level::Warning,
-                id,
+            logger.warning(
                 "the request has no client beside it, so a rate limit that holds a client by its address holds nobody",
             );
         }
@@ -279,11 +275,9 @@ impl RateLimits {
         } else {
             "the store of the rate limits failed"
         };
-        logs.write(
-            Level::Warning,
-            id,
-            &format!("{what}, and each limit that holds the request did as it fails: {fault}"),
-        );
+        logger.warning(&format!(
+            "{what}, and each limit that holds the request did as it fails: {fault}"
+        ));
         let closed: Vec<(&Guarded, &str)> = holding
             .iter()
             .copied()
