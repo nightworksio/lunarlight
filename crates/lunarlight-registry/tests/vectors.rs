@@ -50,7 +50,9 @@
 //! A moment is written as RFC 3339 in UTC, or `null`. An error is `{
 //! "error" }`, its kind, as `Kind::name` writes it, and for an answer
 //! longer than is read `most_bytes` too, the most bytes of it that were
-//! read: the limit its request read within.
+//! read: the limit its request read within. A listing refused for a name it
+//! gave has `named`, that name with anything that reads as a credential
+//! withheld.
 
 #[cfg(test)]
 mod runner {
@@ -387,9 +389,10 @@ mod runner {
         };
         match found {
             Ok(found) => json!({ "ok": found }),
-            Err(error) => match error.most() {
-                Some(most) => json!({ "error": error.kind(), "most_bytes": most }),
-                None => json!({ "error": error.kind() }),
+            Err(error) => match (error.most(), error.named()) {
+                (Some(most), _) => json!({ "error": error.kind(), "most_bytes": most }),
+                (None, Some(named)) => json!({ "error": error.kind(), "named": named.as_str() }),
+                (None, None) => json!({ "error": error.kind() }),
             },
         }
     }

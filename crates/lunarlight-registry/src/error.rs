@@ -6,12 +6,15 @@ use std::time::Duration;
 use lunarlight_http::{Credential, HttpError, TooLong, UnansweredKind};
 use lunarlight_secret::withheld::Quoted;
 
+use crate::name::MOST_NAME;
+
 /// What went wrong.
 ///
 /// None of them holds what was refused. A package's name, a namespace and a
 /// registry's answer may hold anything whoever wrote them put there, so an
-/// error says what kind of thing was wrong, with the status, the wait or the
-/// registry's own words where those help.
+/// error says what kind of thing was wrong, with the status, the wait, the
+/// registry's own words or the name its listing gave where those help, each
+/// word of the registry's with anything that reads as a credential withheld.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
 #[non_exhaustive]
 pub enum Kind {
@@ -128,6 +131,7 @@ pub struct Error {
     kind: Kind,
     status: Option<u16>,
     said: Option<Box<Quoted>>,
+    named: Option<Box<Quoted>>,
     wait: Option<Duration>,
     long: Option<TooLong>,
     unanswered: Option<Box<HttpError>>,
@@ -140,6 +144,7 @@ impl Error {
             kind,
             status: None,
             said: None,
+            named: None,
             wait: None,
             long: None,
             unanswered: None,
@@ -159,6 +164,15 @@ impl Error {
     /// The same error, saying how long the registry asked to be left alone.
     pub(crate) fn waiting(self, wait: Option<Duration>) -> Self {
         Self { wait, ..self }
+    }
+
+    /// [`Kind::Outside`]: a namespace's listing names `name`. As many
+    /// characters of it are kept as the longest name has bytes.
+    pub(crate) fn outside(name: &str) -> Self {
+        Self {
+            named: Quoted::of(name, MOST_NAME).map(Box::new),
+            ..Self::new(Kind::Outside)
+        }
     }
 
     /// The client's `error`: nothing answered.
@@ -187,6 +201,15 @@ impl Error {
     #[must_use]
     pub const fn status(&self) -> Option<u16> {
         self.status
+    }
+
+    /// The name a namespace's listing was refused for, as the listing gave
+    /// it, with anything that reads as a credential withheld, where that is
+    /// the reason and it gave one. It is the registry's own word, whatever
+    /// characters it holds: escape it where it is shown.
+    #[must_use]
+    pub fn named(&self) -> Option<&Quoted> {
+        self.named.as_deref()
     }
 
     /// How long the registry asked to be left alone, by its `Retry-After`
@@ -238,8 +261,8 @@ impl From<TooLong> for Error {
     }
 }
 
-/// The reason, then the most bytes that were read, the status, the wait and
-/// what the registry said, where there are any.
+/// The reason, then the most bytes that were read, the status, the wait, the
+/// name a listing gave and what the registry said, where there are any.
 impl fmt::Display for Error {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
         write!(f, "{}", self.kind)?;
@@ -254,6 +277,9 @@ impl fmt::Display for Error {
         }
         if let Some(wait) = self.wait {
             write!(f, "; it resets in {}s", wait.as_secs())?;
+        }
+        if let Some(named) = &self.named {
+            write!(f, ": {named}")?;
         }
         match &self.said {
             Some(said) => write!(f, ": {said}"),

@@ -380,20 +380,12 @@ fn a_listing_outside_its_namespace_or_past_its_bound_is_refused() {
     let mut flow = api(Registry::DockerHub).namespace("acme").unwrap();
     flow.start();
     let foreign = repositories(&[("evil/b", false)], None);
-    assert_eq!(
-        flow.answer(response(200, &[], foreign))
-            .unwrap_err()
-            .reason(),
-        Kind::Outside
-    );
+    let refused = flow.answer(response(200, &[], foreign)).unwrap_err();
+    assert_eq!(refused, Error::outside("evil/b"));
     flow.start();
     let unnamed = json!({"results": [{"name": "../x", "namespace": "acme"}], "next": null});
-    assert_eq!(
-        flow.answer(response(200, &[], unnamed.to_string()))
-            .unwrap_err()
-            .reason(),
-        Kind::Outside
-    );
+    let refused = flow.answer(response(200, &[], unnamed.to_string()));
+    assert_eq!(refused.unwrap_err(), Error::outside("acme/../x"));
     let bounded = api(Registry::DockerHub).limits(Limits::new().listed(1));
     let mut flow = bounded.namespace("acme").unwrap();
     flow.start();

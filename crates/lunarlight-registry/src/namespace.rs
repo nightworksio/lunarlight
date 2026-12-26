@@ -118,7 +118,7 @@ enum Stage {
 ///
 /// A listing that names a package of another vendor or namespace, or a
 /// name that is no package's, is refused: it is not a listing of what was
-/// asked.
+/// asked. [`Error::named`] says which it named.
 #[derive(Debug, Clone)]
 pub struct Namespace {
     api: Api,
@@ -220,7 +220,7 @@ impl Namespace {
             Named::Scope(_) => Ok(held || (self.unscoped && !name.starts_with('@'))),
             Named::Vendor(_) if self.api.vendors().0 == VendorListing::Repository => Ok(held),
             _ if held => Ok(true),
-            _ => Err(Error::new(Kind::Outside)),
+            _ => Err(Error::outside(name)),
         }
     }
 
@@ -250,7 +250,7 @@ impl Namespace {
                 continue;
             }
             if name::package(self.api.registry(), &name).as_deref() != Ok(name.as_str()) {
-                return Err(Error::new(Kind::Outside));
+                return Err(Error::outside(&name));
             }
             self.found.push(Listed { name, private });
         }
