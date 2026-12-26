@@ -1,0 +1,18 @@
+{
+  "component": "queue",
+  "case": "envelope/read/of-another-source",
+  "input": {
+    "queue": {
+      "source": "https://shop.example/orders",
+      "type": "example.shop.order.placed"
+    },
+    "body": "{\"specversion\":\"1.0\",\"id\":\"o-1\",\"source\":\"https://stock.example\",\"type\":\"example.shop.order.placed\",\"data\":{\"total\":1250}}"
+  },
+  "expect": {
+    "ok": {
+      "id": "0c92cbf66ef1d27730539855d5e38e7273c0b3ecc29552f452ed4cbcfb9cd70f",
+      "type": "example.shop.order.placed",
+      "message": "{\"total\":1250}"
+    }
+  }
+}

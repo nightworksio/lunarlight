@@ -1,0 +1,18 @@
+{
+  "component": "queue",
+  "case": "envelope/sent/the-types-it-takes-are-not-sent",
+  "input": {
+    "queue": {
+      "source": "https://shop.example/orders",
+      "type": "example.shop.order.placed",
+      "also": [
+        "other"
+      ]
+    },
+    "id": "o-1",
+    "message": "1"
+  },
+  "expect": {
+    "ok": "{\"specversion\":\"1.0\",\"id\":\"o-1\",\"source\":\"https://shop.example/orders\",\"type\":\"example.shop.order.placed\",\"data\":1}"
+  }
+}

@@ -1,0 +1,14 @@
+{
+  "component": "queue",
+  "case": "envelope/read/no-event",
+  "input": {
+    "queue": {
+      "source": "https://shop.example/orders",
+      "type": "example.shop.order.placed"
+    },
+    "body": "{\"id\":\"o-1\",\"message\":{\"total\":1250}}"
+  },
+  "expect": {
+    "error": "unreadable"
+  }
+}

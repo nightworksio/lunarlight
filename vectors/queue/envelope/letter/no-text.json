@@ -1,0 +1,15 @@
+{
+  "component": "queue",
+  "case": "envelope/letter/no-text",
+  "input": {
+    "from": "orders",
+    "id": "o-1",
+    "body": null,
+    "attempts": 2,
+    "aside": "unreadable",
+    "reason": "its body is no text"
+  },
+  "expect": {
+    "ok": "{\"specversion\":\"1.0\",\"id\":\"o-1\",\"source\":\"orders\",\"type\":\"io.nightworks.lunarlight.queue.unread\",\"deadaside\":\"unreadable\",\"deadattempts\":2,\"deadqueue\":\"orders\",\"deadreason\":\"its body is no text\",\"data\":null}"
+  }
+}

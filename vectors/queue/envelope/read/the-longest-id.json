@@ -1,0 +1,18 @@
+{
+  "component": "queue",
+  "case": "envelope/read/the-longest-id",
+  "input": {
+    "queue": {
+      "source": "https://shop.example/orders",
+      "type": "example.shop.order.placed"
+    },
+    "body": "{\"specversion\":\"1.0\",\"id\":\"iiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiii\",\"source\":\"https://shop.example/orders\",\"type\":\"example.shop.order.placed\",\"data\":{\"total\":1250}}"
+  },
+  "expect": {
+    "ok": {
+      "id": "iiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiiii",
+      "type": "example.shop.order.placed",
+      "message": "{\"total\":1250}"
+    }
+  }
+}

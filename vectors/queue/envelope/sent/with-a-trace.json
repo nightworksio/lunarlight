@@ -1,0 +1,18 @@
+{
+  "component": "queue",
+  "case": "envelope/sent/with-a-trace",
+  "input": {
+    "queue": {
+      "source": "https://shop.example/orders",
+      "type": "example.shop.order.placed"
+    },
+    "id": "o-1",
+    "message": "1",
+    "trace": {
+      "traceparent": "00-0af7651916cd43dd8448eb211c80319c-b7ad6b7169203331-01"
+    }
+  },
+  "expect": {
+    "ok": "{\"specversion\":\"1.0\",\"id\":\"o-1\",\"source\":\"https://shop.example/orders\",\"type\":\"example.shop.order.placed\",\"traceparent\":\"00-0af7651916cd43dd8448eb211c80319c-b7ad6b7169203331-01\",\"data\":1}"
+  }
+}

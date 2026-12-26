@@ -1,0 +1,15 @@
+{
+  "component": "queue",
+  "case": "envelope/letter/a-message",
+  "input": {
+    "from": "orders",
+    "id": "o-1",
+    "body": "{\"specversion\":\"1.0\",\"id\":\"o-1\",\"source\":\"https://shop.example/orders\",\"type\":\"example.shop.order.placed\",\"data\":{\"total\":1250}}",
+    "attempts": 5,
+    "aside": "spent",
+    "reason": "its last try, 5 of 5, failed: down"
+  },
+  "expect": {
+    "ok": "{\"specversion\":\"1.0\",\"id\":\"o-1\",\"source\":\"https://shop.example/orders\",\"type\":\"example.shop.order.placed\",\"deadaside\":\"spent\",\"deadattempts\":5,\"deadqueue\":\"orders\",\"deadreason\":\"its last try, 5 of 5, failed: down\",\"data\":{\"total\":1250}}"
+  }
+}

@@ -1,0 +1,15 @@
+{
+  "component": "queue",
+  "case": "envelope/letter/a-reason-of-two-lines",
+  "input": {
+    "from": "orders",
+    "id": "o-1",
+    "body": "{\"specversion\":\"1.0\",\"id\":\"o-1\",\"source\":\"https://shop.example/orders\",\"type\":\"example.shop.order.placed\",\"data\":{\"total\":1250}}",
+    "attempts": 1,
+    "aside": "refused",
+    "reason": "gone\nfor good"
+  },
+  "expect": {
+    "ok": "{\"specversion\":\"1.0\",\"id\":\"o-1\",\"source\":\"https://shop.example/orders\",\"type\":\"example.shop.order.placed\",\"deadaside\":\"refused\",\"deadattempts\":1,\"deadqueue\":\"orders\",\"deadreason\":\"gone for good\",\"data\":{\"total\":1250}}"
+  }
+}

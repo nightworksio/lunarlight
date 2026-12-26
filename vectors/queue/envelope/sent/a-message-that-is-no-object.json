@@ -1,0 +1,15 @@
+{
+  "component": "queue",
+  "case": "envelope/sent/a-message-that-is-no-object",
+  "input": {
+    "queue": {
+      "source": "https://shop.example/orders",
+      "type": "example.shop.order.placed"
+    },
+    "id": "o-1",
+    "message": "null"
+  },
+  "expect": {
+    "ok": "{\"specversion\":\"1.0\",\"id\":\"o-1\",\"source\":\"https://shop.example/orders\",\"type\":\"example.shop.order.placed\",\"data\":null}"
+  }
+}

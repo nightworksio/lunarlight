@@ -1,0 +1,15 @@
+{
+  "component": "queue",
+  "case": "envelope/sent/a-number-no-double-holds",
+  "input": {
+    "queue": {
+      "source": "https://shop.example/orders",
+      "type": "example.shop.order.placed"
+    },
+    "id": "o-1",
+    "message": "{\"b\":12345678901234567890.10,\"a\":1}"
+  },
+  "expect": {
+    "ok": "{\"specversion\":\"1.0\",\"id\":\"o-1\",\"source\":\"https://shop.example/orders\",\"type\":\"example.shop.order.placed\",\"data\":{\"b\":12345678901234567890.10,\"a\":1}}"
+  }
+}

@@ -1,0 +1,21 @@
+{
+  "component": "queue",
+  "case": "envelope/read/a-type-it-also-takes",
+  "input": {
+    "queue": {
+      "source": "https://shop.example/orders",
+      "type": "example.shop.order.placed",
+      "also": [
+        "example.stock.taken"
+      ]
+    },
+    "body": "{\"specversion\":\"1.0\",\"id\":\"o-1\",\"source\":\"https://shop.example/orders\",\"type\":\"example.stock.taken\",\"data\":{\"total\":1250}}"
+  },
+  "expect": {
+    "ok": {
+      "id": "o-1",
+      "type": "example.stock.taken",
+      "message": "{\"total\":1250}"
+    }
+  }
+}

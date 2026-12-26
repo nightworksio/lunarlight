@@ -1,0 +1,15 @@
+{
+  "component": "queue",
+  "case": "envelope/letter/no-event",
+  "input": {
+    "from": "orders",
+    "id": "o-1",
+    "body": "order \"placed\"",
+    "attempts": 1,
+    "aside": "unreadable",
+    "reason": "the document is not JSON"
+  },
+  "expect": {
+    "ok": "{\"specversion\":\"1.0\",\"id\":\"o-1\",\"source\":\"orders\",\"type\":\"io.nightworks.lunarlight.queue.unread\",\"deadaside\":\"unreadable\",\"deadattempts\":1,\"deadqueue\":\"orders\",\"deadreason\":\"the document is not JSON\",\"data\":\"order \\\"placed\\\"\"}"
+  }
+}

@@ -1,0 +1,15 @@
+{
+  "component": "queue",
+  "case": "envelope/sent/no-json",
+  "input": {
+    "queue": {
+      "source": "https://shop.example/orders",
+      "type": "example.shop.order.placed"
+    },
+    "id": "o-1",
+    "message": "{"
+  },
+  "expect": {
+    "error": "refused"
+  }
+}

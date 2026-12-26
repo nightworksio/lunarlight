@@ -1,0 +1,14 @@
+{
+  "component": "queue",
+  "case": "envelope/read/bytes-that-are-no-json",
+  "input": {
+    "queue": {
+      "source": "https://shop.example/orders",
+      "type": "example.shop.order.placed"
+    },
+    "body": "{\"specversion\":\"1.0\",\"id\":\"o-1\",\"source\":\"https://shop.example/orders\",\"type\":\"example.shop.order.placed\",\"data_base64\":\"AP8B\"}"
+  },
+  "expect": {
+    "error": "unreadable"
+  }
+}

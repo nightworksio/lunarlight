@@ -1,0 +1,14 @@
+{
+  "component": "queue",
+  "case": "envelope/read/no-json",
+  "input": {
+    "queue": {
+      "source": "https://shop.example/orders",
+      "type": "example.shop.order.placed"
+    },
+    "body": "order placed"
+  },
+  "expect": {
+    "error": "unreadable"
+  }
+}

@@ -1,0 +1,18 @@
+{
+  "component": "queue",
+  "case": "envelope/read/every-attribute-of-another-system",
+  "input": {
+    "queue": {
+      "source": "https://shop.example/orders",
+      "type": "example.shop.order.placed"
+    },
+    "body": "{ \"time\": \"2026-12-26T09:30:00Z\", \"type\": \"example.shop.order.placed\", \"subject\": \"o-1\", \"datacontenttype\": \"application/json; charset=utf-8\", \"dataschema\": \"https://shop.example/s\", \"tenant\": \"acme\", \"source\": \"https://shop.example/orders\", \"id\": \"o-1\", \"specversion\": \"1.0\", \"data\": { \"total\": 1250 } }"
+  },
+  "expect": {
+    "ok": {
+      "id": "o-1",
+      "type": "example.shop.order.placed",
+      "message": "{ \"total\": 1250 }"
+    }
+  }
+}
