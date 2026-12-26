@@ -54,7 +54,8 @@ this is what each of them holds:
 - `chat_inbox`: any bytes read as a delivery of Slack, Discord, Matrix and
   Teams, each vouched for by a delivery the target signed and verified, a
   token presented, or a token the Bot Framework's rules took, and refused as
-  `unvouched` where another service's delivery vouches for it.
+  `unvouched` where another service's delivery vouches for it, and as the
+  payload of a Socket Mode envelope, which Slack's inbox alone reads.
 - `backoff_breaker`: a breaker read from any JSON a store holds and taken
   through any run of admissions and settlings, written back as JSON that reads
   as itself, and no trial let through while another's hold has not run out.
