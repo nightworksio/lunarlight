@@ -7,6 +7,7 @@
 use lunarlight_problem::{Code, Explain, Problem};
 
 use crate::error::{MailError, MailErrorKind};
+use crate::settings::SettingsError;
 
 /// What it means that the application is not set up as it is to be: it
 /// sends no mail until it is mended.
@@ -50,9 +51,23 @@ impl Explain for MailError {
     }
 }
 
+/// An environment that describes no mailer: each variable to put right is
+/// in the detail, by its name.
+impl Explain for SettingsError {
+    fn explain(&self, code: Code) -> Problem {
+        let said = [
+            "The program's environment describes no mailer.",
+            UNSET,
+            "Set each variable the detail names to what it has to be.",
+        ];
+        Problem::of(code, said, self)
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
+    use crate::Ways;
 
     lunarlight_problem::codes! {
         index: "https://acme.example/errors",
@@ -76,6 +91,22 @@ mod tests {
             let detail = error.to_string();
             assert_eq!(problem.detail(), Some(detail.as_str()), "{}", error.kind());
         }
+    }
+
+    #[test]
+    fn an_environment_that_describes_no_mailer_names_each_variable() {
+        use lunarlight_testkit::{FakeClock, FakeRandom, ScriptedHttp};
+
+        let ways = Ways::api(ScriptedHttp::default());
+        let refused = ways.mailer(|_| None, FakeClock::default(), FakeRandom::seeded(1));
+        let problem = refused.err().unwrap().explain(FAILED);
+        assert_eq!(
+            problem.detail(),
+            Some("2 settings cannot be used: MAIL_THROUGH is missing; MAIL_FROM is missing")
+        );
+        assert_eq!(problem.means(), UNSET);
+        assert_ne!(problem.what(), "");
+        assert_ne!(problem.todo(), "");
     }
 
     #[test]

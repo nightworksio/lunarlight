@@ -58,6 +58,11 @@ assert_eq!(http.finish(), Ok(()));
   Graph and Gmail over the host's HTTP client, the next asked where
   one refuses the mail for a reason another may not share, or does
   not answer.
+- `Ways`: a mailer set up by its program's environment. The program
+  names what it can send through, a server, a provider's API or either,
+  and `MAIL_THROUGH` which of them it does. Every variable that is
+  missing or wrong is told at once in a `SettingsError`, each a
+  `Fault` of its name and never of its value.
 - `Template`: what a mail says, written once, with `LINK_MARK`
   where a link goes, which is written escaped into its HTML part.
 - `MailError`: why a mailer was not made or a mail not sent, its

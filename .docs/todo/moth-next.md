@@ -173,4 +173,13 @@ write. What is missing is refused as the application starts.
       `moth-tokio` and of `moth-spin` read through it, so that a host tells
       its own settings and the application's in one error.
 
+- [x] **P10.73 A mailer from the environment.** (S) `mailer`'s `Ways` names
+      what a program can send through, SMTP, a provider's API or either, and
+      the environment which of them, each credential a secret and every fault
+      told at once.
+- [ ] **P10.74 A mailer's settings read as any other's.** (S) Once `settings`
+      is there, `Ways::mailer` takes its `Reader` in place of a function, and
+      answers its `Error`: `mailer`'s own `Fault` and `SettingsError`, worded
+      as it words them, go.
+
 `Idempotency-Key`, which belongs among these, is P9.142.

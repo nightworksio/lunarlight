@@ -51,6 +51,15 @@ impl<H> Apis<H> {
         })
     }
 
+    /// A mail sent through `api` alone, which signs its own requests.
+    pub(crate) fn one(api: Api, http: H) -> Self {
+        Self {
+            providers: vec![api],
+            once: false,
+            http,
+        }
+    }
+
     /// The same, asking no further provider once a request went
     /// unanswered after its connection was made: the mail then arrives at
     /// most once, where otherwise it may arrive twice, and it may not

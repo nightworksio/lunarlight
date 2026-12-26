@@ -12,6 +12,7 @@ sends the notices of its sign-in through one, and works without Moth too.
 | `Mail` | a mail you composed: recipients, a subject, a text and an HTML part | `mail`'s addresses |
 | `Smtp` | a server mail is submitted to, over the host's dialer | `mail`'s dialogue, `socket` |
 | `Apis` | Postmark, Resend, Mailgun, Microsoft Graph and Gmail, in turn | `mail`'s `vendors`, `http` |
+| `Ways` | a mailer set up by the environment | `Smtp`, `Apis` |
 | `Template` | what a mail says, with `{link}` where a link goes | `xml`'s HTML escape |
 | `Wording` | what each notice of a password's work says | `Template` |
 | `Notifier` | `signin`'s `Notices`: each sent as mail, in `lunarlight-signin-mailer` | `signin` |
@@ -23,6 +24,54 @@ sends the notices of its sign-in through one, and works without Moth too.
 
 Either port is handed over through `lunarlight-egress`, which holds every
 connection and request to your policy.
+
+## From the environment
+
+`Ways` names what your program can send through, over what its host gives.
+The environment names which of them it does, whom the mail is from and the
+credential. On a native process:
+
+<!-- not run: it takes a host that opened its database -->
+
+```rust,ignore
+let mailer = Ways::smtp(host.sockets(), host.clock(), host.timer())
+    .or_api(host.http())
+    .mailer(|name| std::env::var(name).ok(), host.clock(), host.random())?;
+```
+
+A host that opens no connection starts from `Ways::api(http)`.
+
+| Variable | What it is |
+|---|---|
+| `MAIL_THROUGH` | `smtp`, `postmark`, `resend` or `mailgun` |
+| `MAIL_FROM` | whom the mail is from: `Notes <hello@notes.example>` |
+| `MAIL_REPLY_TO`, `MAIL_DOMAIN` | where replies go, and the domain of the messages' ids, where they are other than `MAIL_FROM`'s |
+| `SMTP_HOST` | the server |
+| `SMTP_SECURITY`, `SMTP_PORT` | `tls`, `starttls` or `none`, and 465, 587 or 25 by it, unless set |
+| `SMTP_USERNAME`, `SMTP_PASSWORD` | both or neither, and never with `none` |
+| `POSTMARK_TOKEN`, `RESEND_API_KEY` | the provider's key |
+| `MAILGUN_API_KEY`, `MAILGUN_DOMAIN`, `MAILGUN_BASE` | Mailgun's key, the domain it sends as, and its region's address outside the United States |
+
+Every variable that is missing or wrong is told at once, by its name and
+what it has to be, and never by its value:
+
+<!-- from: crates/lunarlight-mailer/src/settings.rs -->
+
+```rust
+let refused = Ways::api(ScriptedHttp::default())
+    .or_smtp(ScriptedDialer::default(), clock.clone(), timer)
+    .mailer(set, clock, FakeRandom::seeded(7));
+assert_eq!(
+    refused.err().map(|error| error.to_string()).as_deref(),
+    Some(
+        "2 settings cannot be used: \
+         SMTP_HOST is missing; \
+         SMTP_PORT is not a port, from 1 to 65535"
+    )
+);
+```
+
+What needs more than these is built in code, as below.
 
 ## Through a provider
 

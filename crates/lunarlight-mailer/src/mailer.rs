@@ -38,6 +38,20 @@ pub struct Mailer<T, C, R> {
     random: R,
 }
 
+/// Whether a message's id may be written at `domain`.
+///
+/// # Errors
+///
+/// [`MailErrorKind::BadDomain`] where it may not.
+pub(crate) fn identifies(domain: &str) -> Result<(), MailError> {
+    // An id of the length every one drawn here has, so that what passes now
+    // passes for each message.
+    let longest = "0".repeat(ID_BYTES.saturating_mul(2));
+    MessageId::new(&longest, domain)
+        .map(|_| ())
+        .map_err(|refused| MailError::said(MailErrorKind::BadDomain, refused))
+}
+
 impl<T, C, R> fmt::Debug for Mailer<T, C, R> {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
         f.debug_struct("Mailer")
@@ -66,12 +80,14 @@ impl<T, C, R> Mailer<T, C, R> {
         clock: C,
         random: R,
     ) -> Result<Self, MailError> {
-        // An id of the length every one drawn here has, so that what
-        // passes now passes for each message.
-        let longest = "0".repeat(ID_BYTES.saturating_mul(2));
-        MessageId::new(&longest, domain)
-            .map_err(|refused| MailError::said(MailErrorKind::BadDomain, refused))?;
-        Ok(Self {
+        identifies(domain)?;
+        Ok(Self::at(from, domain, transport, clock, random))
+    }
+
+    /// The mailer of [`new`](Self::new), whose `domain` was
+    /// [held](identifies) to what one is already.
+    pub(crate) fn at(from: Mailbox, domain: &str, transport: T, clock: C, random: R) -> Self {
+        Self {
             from,
             reply_to: None,
             domain: domain.to_owned(),
@@ -79,7 +95,7 @@ impl<T, C, R> Mailer<T, C, R> {
             transport,
             clock,
             random,
-        })
+        }
     }
 
     /// The same mailer, the replies to its mail going to `mailbox` unless
