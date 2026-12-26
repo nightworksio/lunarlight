@@ -90,3 +90,53 @@ it is answered.
 Rust only (ADR-0007): in TypeScript an app is served by the platform or by
 what bundles it, and no application there asks for this. Vectors under
 `vectors/spa/`: an app served and refused, and a list read.
+
+## L2 `lunarlight-client` (Rust only)
+
+- What an application's page asks its own API, over `http`'s `Http` port: a
+  `Client` holds one address (`Base`), and an `Ask` is one question, its
+  method, its path below the address, its query, its JSON body and what its
+  answer is read as. A path that a client would resolve to another, or that
+  leaves the address, is never asked.
+- **What is read.** `reads::<T>()` reads any success as JSON of `T`, an empty
+  body as `null`. `or::<D>(409)` reads one status more, as an answer: the
+  types say so, and it comes back as `Either::Other`. Each further status is
+  one more `or`. This is `declines` of
+  [an operation](moth-contract.md), so a client written from a contract and a
+  question written by hand agree.
+- **A problem is a failure on any status**, told by its media type,
+  `application/problem+json`, and read back as a `Problem` within 64 KiB: its
+  type, title, detail, code, kind, what to do, and each place of the body it
+  names. Its `Debug` shows the code and the kind alone.
+- **Why there is no answer** is a `Kind`: `ended`, the session ended or there
+  is none; `refused`; `offline`, never sent; `unanswered`, sent and lost or
+  late; `unreadable`, not of its type; `unsendable`. `may_be_done` says
+  whether a change may have been made all the same: after `unanswered` and
+  `unreadable`, and after a refusal of a `3xx` or a `5xx`, which is a proxy's
+  or a failure's and not a word on the change.
+- **A session that ended** is a problem of the kind `no_session`,
+  `session_idle` or `session_expired`, as `signin` names them, or of a code
+  or a kind the caller adds with `ended_by`. A `401` of another kind, a wrong
+  password's, is a refusal.
+- **Moth's rule against cross-site requests** is kept: a browser says where a
+  request was sent from, and `csrf` adds the session's token in
+  `x-csrf-token` to each request that is no `GET` or `HEAD`, below the
+  client's address and nowhere else: an address an answer named is held to the
+  same, and a redirect takes no token along, as it is followed for a `GET` or
+  a `HEAD` alone. `Client` is an `Http` itself, so a client written from a
+  contract sends through it with the same token.
+
+### Questions given up
+
+`Newest` holds the questions of one kind, of which the last asked alone is
+answered: an earlier one comes back as nothing, though its answer came first.
+`Visit` holds every question of a page and gives them all up as it is dropped.
+Each drops the question's future as its turn ends, and `egress-fetch` aborts
+the request of one that is dropped. How long a question may take is the
+client's under it.
+
+When to ask, as a person types, is not this crate's: it sends what it is told
+to.
+
+Rust only (ADR-0007): an app in TypeScript has the client a contract writes
+for it, and the browser's own `AbortSignal`.

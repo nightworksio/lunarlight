@@ -1,11 +1,12 @@
 # Apps in the browser
 
 An app that runs in a browser is one page and the files it loads. Here is
-what serves it.
+what serves it, and what its page asks the API through.
 
 | Component | What it is for | Rust | PHP | TypeScript |
 |---|---|---|---|---|
 | [`spa`](#spa) | a built single-page app, served from memory | yes | | |
+| [`client`](#client) | what its page asks the API, typed | yes | | |
 
 [Moth](../moth/README.md) joins it to an application, and it works without.
 
@@ -44,3 +45,59 @@ where you mean it.
 A build can write a `List` of its files, and `Spa::of` makes the app of it.
 See the [crate README](../../crates/lunarlight-spa/README.md),
 [the spec](../spec/l2-app.md) and [`vectors/spa`](../../vectors/spa).
+
+## `client`
+
+Your page asks in your own types, and learns why where there is no answer:
+
+<!-- from: crates/lunarlight-client/src/lib.rs -->
+
+```rust
+let base = Base::new("https://notes.example", Plain::Refused)?;
+let token = Credential::new(Secret::new("the page's token".to_owned()))?;
+let client = Client::new(&http, base).csrf(token);
+
+// A save that another came before is answered with what is there: an
+// answer, as the question says so, and not a failure.
+let mine = Note { text: "mine".to_owned(), version: 2 };
+let save = Ask::put("/api/notes/7").json(&mine)?.reads::<Note>().or::<Note>(409);
+let answer = answered(client.ask(save))??;
+assert_eq!(answer, Either::Other(Note { text: "theirs".to_owned(), version: 3 }));
+```
+
+In a browser, `http` is
+[`egress-fetch`](../../crates/lunarlight-egress-fetch/README.md)'s `page`: it
+sends to the server the page came from, with its cookies, and gives a request
+up by the two time limits you hand it. `page_origin` is the address.
+
+An error has a `reason()` your page can act on:
+
+| `Kind` | What happened | What the page does |
+|---|---|---|
+| `Ended` | the session ended | has the person sign in, and keeps what they wrote |
+| `Refused` | the service said no | shows its `problem()`, each place beside its field |
+| `Offline` | it was never sent | asks again once there is a network |
+| `Unanswered` | it was sent, and nothing came back | reads what is there before it saves again |
+| `Unreadable` | the answer is of another type | says so: page and server are not of one build |
+| `Unsendable` | the question is written wrong | is mended |
+
+`may_be_done()` says whether a change may have been made all the same: a
+`504` is `Refused`, and the note may be saved.
+
+Give up what nobody waits for any more:
+
+<!-- from: crates/lunarlight-client/src/turns.rs -->
+
+```rust
+let searches = Newest::new();
+let first = searches.ask(async { "the answer to `no`" });
+let last = searches.ask(async { "the answer to `note`" });
+assert_eq!(answered(first)?, None);
+assert_eq!(answered(last)?, Some("the answer to `note`"));
+```
+
+`Visit` does the same for every question of a page, as the page is left. Both
+abort the request under way.
+
+See the [crate README](../../crates/lunarlight-client/README.md) and
+[the spec](../spec/l2-app.md).

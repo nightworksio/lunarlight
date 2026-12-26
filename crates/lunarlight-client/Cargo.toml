@@ -1,0 +1,34 @@
+[package]
+name = "lunarlight-client"
+description = "A typed client of an application's own API: its problems read back, a session that ended told apart, questions given up"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+repository.workspace = true
+authors.workspace = true
+publish.workspace = true
+
+[features]
+# `ClientError` converts into a `lunarlight_problem::Problem`. Off by
+# default, so that taking this crate never brings in the error model.
+problem = ["dep:lunarlight-problem"]
+
+[dependencies]
+# The request, the answer and the port one is sent through.
+lunarlight-http.workspace = true
+lunarlight-problem = { workspace = true, optional = true }
+# The address asked and each header, which may carry a credential.
+lunarlight-secret.workspace = true
+# The application's own types, written and read as JSON.
+serde.workspace = true
+serde_json.workspace = true
+
+[dev-dependencies]
+serde = { workspace = true, features = ["derive", "std"] }
+# A client that answers as a test scripts it, a waker that counts, and every
+# vector answered.
+lunarlight-testkit = { workspace = true, features = ["http", "vectors"] }
+
+[lints]
+workspace = true

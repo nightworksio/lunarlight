@@ -375,6 +375,9 @@ pub(super) const ROWS: &[Component] = &[
     // HTML reader, its policy, its ranges and its conditions `http`'s, and
     // its tags `crypto`'s SHA-256.
     core("lunarlight-spa", Layer::Engines),
+    // What an application's page asks its own API: its questions over
+    // `http`'s port and its problems read back.
+    core("lunarlight-client", Layer::Engines),
     // ActivityPub's documents, inbox checks and deliveries, over
     // `signature`'s `cavage`, a rank below it.
     at(1, core("lunarlight-activitypub", Layer::Engines)),

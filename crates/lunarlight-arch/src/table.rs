@@ -43,8 +43,8 @@ pub enum Layer {
     /// `facts`, `markdown`, `aws`, `feed`, `signature`, `oauth`,
     /// `codeowners`, `hls`, `ci`, `oci`, `mail`, `forge`, `config`, `llm`,
     /// `token`, `webpush`, `ical`, `webauthn`, `session`, `registry`,
-    /// `crawl`, `jsonld`, `translate`, `mcp`, `browser`, `prose` and `spa`,
-    /// which name no engine; a rank above them `gateway`, `activitypub`,
+    /// `crawl`, `jsonld`, `translate`, `mcp`, `browser`, `prose`, `spa`
+    /// and `client`, which name no engine; a rank above them `gateway`, `activitypub`,
     /// `aws-lambda`, the adapter of `aws`, and `llm-workers` and `llm-spin`,
     /// the adapters of `llm`; and above those `chat`. These are the engines,
     /// and they answer the shared vectors.

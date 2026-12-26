@@ -1714,6 +1714,7 @@ dependencies = [
  "lunarlight-cbor",
  "lunarlight-chat",
  "lunarlight-ci",
+ "lunarlight-client",
  "lunarlight-clock",
  "lunarlight-cloudevents",
  "lunarlight-codegen",
@@ -2075,6 +2076,18 @@ dependencies = [
  "lunarlight-shown",
  "lunarlight-testkit",
  "lunarlight-yaml",
+ "serde_json",
+]
+
+[[package]]
+name = "lunarlight-client"
+version = "0.0.0"
+dependencies = [
+ "lunarlight-http",
+ "lunarlight-problem",
+ "lunarlight-secret",
+ "lunarlight-testkit",
+ "serde",
  "serde_json",
 ]
 

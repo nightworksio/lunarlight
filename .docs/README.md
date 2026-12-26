@@ -110,6 +110,7 @@ the areas.
   WebSocket, and screenshots of a page's marked elements.
 - [`spa`](components/apps.md#spa): a built single-page app, served from
   memory.
+- [`client`](components/apps.md#client): what its page asks the API, typed.
 - [`oauth`](components/services.md#oauth), [`aws`](components/services.md#aws),
   [`llm`](components/services.md#llm), [`mail`](components/services.md#mail),
   [`gateway`](components/services.md#gateway),

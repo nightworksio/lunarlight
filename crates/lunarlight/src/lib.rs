@@ -208,6 +208,9 @@ pub use lunarlight_chat as chat;
 #[cfg(feature = "ci")]
 pub use lunarlight_ci as ci;
 
+#[cfg(feature = "client")]
+pub use lunarlight_client as client;
+
 #[cfg(feature = "codeowners")]
 pub use lunarlight_codeowners as codeowners;
 

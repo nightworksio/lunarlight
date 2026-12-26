@@ -102,6 +102,7 @@ engines = [
   "browser",
   "chat",
   "ci",
+  "client",
   "codeowners",
   "config",
   "crawl",
@@ -178,6 +179,7 @@ cassette = ["dep:lunarlight-cassette"]
 cbor = ["dep:lunarlight-cbor"]
 chat = ["dep:lunarlight-chat"]
 ci = ["dep:lunarlight-ci"]
+client = ["dep:lunarlight-client"]
 clock = ["dep:lunarlight-clock"]
 cloudevents = ["dep:lunarlight-cloudevents"]
 codegen = ["dep:lunarlight-codegen"]
@@ -294,6 +296,7 @@ problem = [
   "lunarlight-cassette?/problem",
   "lunarlight-chat?/problem",
   "lunarlight-ci?/problem",
+  "lunarlight-client?/problem",
   "lunarlight-cloudevents?/problem",
   "lunarlight-codegen?/problem",
   "lunarlight-codeowners?/problem",
@@ -427,6 +430,7 @@ lunarlight-cassette = { workspace = true, optional = true }
 lunarlight-cbor = { workspace = true, optional = true }
 lunarlight-chat = { workspace = true, optional = true }
 lunarlight-ci = { workspace = true, optional = true }
+lunarlight-client = { workspace = true, optional = true }
 lunarlight-clock = { workspace = true, optional = true }
 lunarlight-cloudevents = { workspace = true, optional = true }
 lunarlight-codegen = { workspace = true, optional = true }
