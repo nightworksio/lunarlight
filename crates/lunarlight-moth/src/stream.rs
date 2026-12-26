@@ -157,9 +157,10 @@ impl Answer for BodyFault {
 /// host: a wait of it is done where the clock says so as it is asked, and
 /// wakes nobody.
 ///
-/// Whatever waits beside it is what asks: a body read on Spin or on Fastly
-/// Compute is given up on at the first piece past its time, and one no piece
-/// of which comes is the platform's to end.
+/// Whatever waits beside it is what asks: a body read on Fastly Compute is
+/// given up on at the first piece past its time, and one no piece of which
+/// comes is the platform's to end. On Spin the host's wait ends at that time
+/// too.
 #[derive(Debug, Clone, Copy, Default)]
 pub struct PolledTimer<C>(pub C);
 

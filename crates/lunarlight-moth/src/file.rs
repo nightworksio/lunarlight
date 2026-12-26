@@ -73,8 +73,9 @@ use crate::stream::counted;
 /// `Content-Range`, or a `416` where the range is past the end. The whole
 /// is answered to a request that asks for no range, for several, or for
 /// one that cannot be read, and to one whose `If-Range` does not name the
-/// file: by a strong tag that is the file's, or by the very second it was
-/// last changed at. A weak tag names no bytes, so it never does.
+/// file: by a strong tag that is the file's, or where it says no tag by the
+/// very second it was last changed at. A weak tag names no bytes, so it never
+/// does.
 ///
 /// # A file too large to be held
 ///

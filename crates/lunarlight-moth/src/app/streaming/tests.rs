@@ -60,6 +60,14 @@ fn posted(
 }
 
 #[test]
+fn what_a_body_is_held_to_is_told_either_way() {
+    let read = StreamBounds::new(4, Duration::from_secs(1));
+    let written = StreamBounds::new(5, Duration::from_secs(2));
+    let app = App::new(()).limits(Limits::new().reading(read).writing(written));
+    assert_eq!((app.most_read(), app.most_written()), (read, written));
+}
+
+#[test]
 fn what_reads_its_body_piece_by_piece_is_told_from_the_rest() {
     let reads = |app: &App<()>, method: &str, path: &str| {
         let request = Request::builder().method(method).uri(path).body(());

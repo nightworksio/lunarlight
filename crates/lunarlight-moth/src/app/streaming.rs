@@ -13,9 +13,26 @@ use super::answering::{Admits, Arrived};
 use crate::answer::Response;
 use crate::held::Hold;
 use crate::router::Found;
+use crate::stream::StreamBounds;
 use crate::stream::read::{Arriving, BodySource};
 
 impl<C: Send + Sync + 'static, K: Hold> App<C, K> {
+    /// What a body its handlers read piece by piece is held to, by its
+    /// [`Limits::reading`](crate::Limits::reading): for a host whose own wait
+    /// for a client ends by the time it says.
+    #[must_use]
+    pub const fn most_read(&self) -> StreamBounds {
+        self.pipeline.limits.most_read()
+    }
+
+    /// What an answer its handlers write piece by piece is held to, by its
+    /// [`Limits::writing`](crate::Limits::writing), as
+    /// [`App::most_read`] says it of a body.
+    #[must_use]
+    pub const fn most_written(&self) -> StreamBounds {
+        self.pipeline.limits.most_written()
+    }
+
     /// Whether what answers the request of `head` takes its body piece by
     /// piece, as a [`BodyStream`](crate::BodyStream): what a host that streams
     /// asks before it reads a body, and hands the request to
@@ -59,7 +76,7 @@ impl<C: Send + Sync + 'static, K: Hold> App<C, K> {
         S: BodySource,
         T: Timer + Send + 'static,
     {
-        let bounds = self.pipeline.limits.most_read();
+        let bounds = self.most_read();
         let arriving = |source| Ok(Arrived::Pieces(Arriving::new(source, bounds, timer)));
         self.answering(request.map(arriving), admits)
     }
