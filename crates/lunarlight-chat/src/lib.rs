@@ -170,6 +170,7 @@
 
 mod act;
 mod answer;
+mod app;
 mod bot;
 mod button;
 mod commands;
