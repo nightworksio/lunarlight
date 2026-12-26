@@ -1,0 +1,25 @@
+{
+  "component": "cloudevents",
+  "case": "http/write/structured/an-event",
+  "input": {
+    "mode": "structured",
+    "events": [
+      {
+        "id": "1",
+        "source": "/s",
+        "type": "t"
+      }
+    ]
+  },
+  "expect": {
+    "ok": {
+      "headers": [
+        [
+          "content-type",
+          "application/cloudevents+json"
+        ]
+      ],
+      "body": "{\"specversion\":\"1.0\",\"id\":\"1\",\"source\":\"/s\",\"type\":\"t\"}"
+    }
+  }
+}

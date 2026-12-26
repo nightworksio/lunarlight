@@ -1,0 +1,17 @@
+{
+  "component": "cloudevents",
+  "case": "json/read/characters/a-whole-pair",
+  "input": {
+    "document": "{\"specversion\":\"1.0\",\"id\":\"1\",\"source\":\"/s\",\"type\":\"t\",\"x\":\"\\ud800\\udead\"}"
+  },
+  "expect": {
+    "ok": {
+      "id": "1",
+      "source": "/s",
+      "type": "t",
+      "extensions": {
+        "x": "𐊭"
+      }
+    }
+  }
+}

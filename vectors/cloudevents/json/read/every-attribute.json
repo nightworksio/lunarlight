@@ -1,0 +1,21 @@
+{
+  "component": "cloudevents",
+  "case": "json/read/every-attribute",
+  "input": {
+    "document": "{\"specversion\":\"1.0\",\"id\":\"1\",\"source\":\"/s\",\"type\":\"t\",\"datacontenttype\":\"application/json\",\"dataschema\":\"https://example.com/schema?v=1\",\"subject\":\"mynewfile.jpg\",\"time\":\"2018-04-05T17:31:00.123456789+02:00\",\"data\":{}}"
+  },
+  "expect": {
+    "ok": {
+      "id": "1",
+      "source": "/s",
+      "type": "t",
+      "datacontenttype": "application/json",
+      "dataschema": "https://example.com/schema?v=1",
+      "subject": "mynewfile.jpg",
+      "time": "2018-04-05T17:31:00.123456789+02:00",
+      "data": {
+        "json": "{}"
+      }
+    }
+  }
+}

@@ -1,0 +1,69 @@
+{
+  "component": "cloudevents",
+  "case": "http/write/binary/every-attribute",
+  "input": {
+    "mode": "binary",
+    "events": [
+      {
+        "id": "1",
+        "source": "/s",
+        "type": "t",
+        "datacontenttype": "text/plain",
+        "dataschema": "https://example.com/s",
+        "subject": "x",
+        "time": "2018-04-05T17:31:00Z",
+        "extensions": {
+          "b": true,
+          "a": -1
+        }
+      }
+    ]
+  },
+  "expect": {
+    "ok": {
+      "headers": [
+        [
+          "ce-specversion",
+          "1.0"
+        ],
+        [
+          "ce-id",
+          "1"
+        ],
+        [
+          "ce-source",
+          "/s"
+        ],
+        [
+          "ce-type",
+          "t"
+        ],
+        [
+          "ce-dataschema",
+          "https://example.com/s"
+        ],
+        [
+          "ce-subject",
+          "x"
+        ],
+        [
+          "ce-time",
+          "2018-04-05T17:31:00Z"
+        ],
+        [
+          "ce-a",
+          "-1"
+        ],
+        [
+          "ce-b",
+          "true"
+        ],
+        [
+          "content-type",
+          "text/plain"
+        ]
+      ],
+      "body": ""
+    }
+  }
+}

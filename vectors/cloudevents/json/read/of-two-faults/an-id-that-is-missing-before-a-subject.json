@@ -1,0 +1,11 @@
+{
+  "component": "cloudevents",
+  "case": "json/read/of-two-faults/an-id-that-is-missing-before-a-subject",
+  "input": {
+    "document": "{\"specversion\":\"1.0\",\"source\":\"/s\",\"type\":\"t\",\"subject\":\"a\\nb\"}"
+  },
+  "expect": {
+    "error": "missing",
+    "attribute": "id"
+  }
+}

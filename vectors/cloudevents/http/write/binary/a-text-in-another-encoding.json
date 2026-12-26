@@ -1,0 +1,22 @@
+{
+  "component": "cloudevents",
+  "case": "http/write/binary/a-text-in-another-encoding",
+  "input": {
+    "mode": "binary",
+    "events": [
+      {
+        "id": "1",
+        "source": "/s",
+        "type": "t",
+        "datacontenttype": "text/plain; charset=iso-8859-1",
+        "data": {
+          "text": "é"
+        }
+      }
+    ]
+  },
+  "expect": {
+    "error": "charset",
+    "attribute": "datacontenttype"
+  }
+}

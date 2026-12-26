@@ -1,0 +1,11 @@
+{
+  "component": "cloudevents",
+  "case": "json/read/data/both",
+  "input": {
+    "document": "{\"specversion\":\"1.0\",\"id\":\"1\",\"source\":\"/s\",\"type\":\"t\",\"data\":1,\"data_base64\":\"AA==\"}"
+  },
+  "expect": {
+    "error": "both_data",
+    "attribute": "data"
+  }
+}

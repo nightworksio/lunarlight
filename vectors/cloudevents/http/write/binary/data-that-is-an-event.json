@@ -1,0 +1,22 @@
+{
+  "component": "cloudevents",
+  "case": "http/write/binary/data-that-is-an-event",
+  "input": {
+    "mode": "binary",
+    "events": [
+      {
+        "id": "1",
+        "source": "/s",
+        "type": "t",
+        "datacontenttype": "application/cloudevents+json",
+        "data": {
+          "json": "{\"specversion\":\"1.0\",\"id\":\"2\",\"source\":\"/x\",\"type\":\"u\"}"
+        }
+      }
+    ]
+  },
+  "expect": {
+    "error": "mode",
+    "attribute": "datacontenttype"
+  }
+}

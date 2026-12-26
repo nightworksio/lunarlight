@@ -1,0 +1,11 @@
+{
+  "component": "cloudevents",
+  "case": "json/read/time/without-an-offset",
+  "input": {
+    "document": "{\"specversion\":\"1.0\",\"id\":\"1\",\"source\":\"/s\",\"type\":\"t\",\"time\":\"2018-04-05T17:31:00\"}"
+  },
+  "expect": {
+    "error": "time",
+    "attribute": "time"
+  }
+}

@@ -1,0 +1,35 @@
+{
+  "component": "cloudevents",
+  "case": "http/read/binary/more-extensions-than-the-limit",
+  "input": {
+    "headers": [
+      [
+        "ce-specversion",
+        "1.0"
+      ],
+      [
+        "ce-id",
+        "1"
+      ],
+      [
+        "ce-source",
+        "/s"
+      ],
+      [
+        "ce-type",
+        "t"
+      ],
+      [
+        "ce-x",
+        "1"
+      ]
+    ],
+    "body": "",
+    "limits": {
+      "extensions": 0
+    }
+  },
+  "expect": {
+    "error": "too_many_extensions"
+  }
+}

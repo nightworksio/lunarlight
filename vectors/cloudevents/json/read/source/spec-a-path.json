@@ -1,0 +1,14 @@
+{
+  "component": "cloudevents",
+  "case": "json/read/source/spec-a-path",
+  "input": {
+    "document": "{\"specversion\":\"1.0\",\"id\":\"1\",\"source\":\"/cloudevents/spec/pull/123\",\"type\":\"t\"}"
+  },
+  "expect": {
+    "ok": {
+      "id": "1",
+      "source": "/cloudevents/spec/pull/123",
+      "type": "t"
+    }
+  }
+}

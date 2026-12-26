@@ -1,0 +1,17 @@
+{
+  "component": "cloudevents",
+  "case": "json/write/an-extension-badly-named",
+  "input": {
+    "event": {
+      "id": "1",
+      "source": "/s",
+      "type": "t",
+      "extensions": {
+        "a_b": "x"
+      }
+    }
+  },
+  "expect": {
+    "error": "name"
+  }
+}

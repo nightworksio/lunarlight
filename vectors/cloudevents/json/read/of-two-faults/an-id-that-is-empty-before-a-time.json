@@ -1,0 +1,11 @@
+{
+  "component": "cloudevents",
+  "case": "json/read/of-two-faults/an-id-that-is-empty-before-a-time",
+  "input": {
+    "document": "{\"specversion\":\"1.0\",\"id\":\"\",\"source\":\"/s\",\"type\":\"t\",\"time\":5}"
+  },
+  "expect": {
+    "error": "empty",
+    "attribute": "id"
+  }
+}

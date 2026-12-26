@@ -1,0 +1,16 @@
+{
+  "component": "cloudevents",
+  "case": "json/write/a-schema-that-is-none",
+  "input": {
+    "event": {
+      "id": "1",
+      "source": "/s",
+      "type": "t",
+      "dataschema": "s"
+    }
+  },
+  "expect": {
+    "error": "uri",
+    "attribute": "dataschema"
+  }
+}

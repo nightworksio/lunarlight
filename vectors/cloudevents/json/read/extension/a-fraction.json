@@ -1,0 +1,11 @@
+{
+  "component": "cloudevents",
+  "case": "json/read/extension/a-fraction",
+  "input": {
+    "document": "{\"specversion\":\"1.0\",\"id\":\"1\",\"source\":\"/s\",\"type\":\"t\",\"n\":5.0}"
+  },
+  "expect": {
+    "error": "type",
+    "attribute": "n"
+  }
+}

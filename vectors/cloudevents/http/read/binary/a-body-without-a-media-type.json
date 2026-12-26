@@ -1,0 +1,40 @@
+{
+  "component": "cloudevents",
+  "case": "http/read/binary/a-body-without-a-media-type",
+  "input": {
+    "headers": [
+      [
+        "ce-specversion",
+        "1.0"
+      ],
+      [
+        "ce-id",
+        "1"
+      ],
+      [
+        "ce-source",
+        "/s"
+      ],
+      [
+        "ce-type",
+        "t"
+      ]
+    ],
+    "body": "{}"
+  },
+  "expect": {
+    "ok": {
+      "mode": "binary",
+      "events": [
+        {
+          "id": "1",
+          "source": "/s",
+          "type": "t",
+          "data": {
+            "base64": "e30="
+          }
+        }
+      ]
+    }
+  }
+}

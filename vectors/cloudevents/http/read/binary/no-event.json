@@ -1,0 +1,17 @@
+{
+  "component": "cloudevents",
+  "case": "http/read/binary/no-event",
+  "input": {
+    "headers": [
+      [
+        "content-type",
+        "text/plain"
+      ]
+    ],
+    "body": "x"
+  },
+  "expect": {
+    "error": "missing",
+    "attribute": "specversion"
+  }
+}

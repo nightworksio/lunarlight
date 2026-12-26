@@ -1,0 +1,26 @@
+{
+  "component": "cloudevents",
+  "case": "json/write/every-part",
+  "input": {
+    "event": {
+      "id": "1",
+      "source": "/s",
+      "type": "t",
+      "datacontenttype": "application/json",
+      "dataschema": "https://example.com/s",
+      "subject": "a \"b\" é\\",
+      "time": "2018-04-05T17:31:00Z",
+      "extensions": {
+        "zeta": "z",
+        "alpha": true,
+        "n1": -7
+      },
+      "data": {
+        "json": " { \"b\" : 1.0, \"a\" : 2 } "
+      }
+    }
+  },
+  "expect": {
+    "ok": "{\"specversion\":\"1.0\",\"id\":\"1\",\"source\":\"/s\",\"type\":\"t\",\"datacontenttype\":\"application/json\",\"dataschema\":\"https://example.com/s\",\"subject\":\"a \\\"b\\\" é\\\\\",\"time\":\"2018-04-05T17:31:00Z\",\"alpha\":true,\"n1\":-7,\"zeta\":\"z\",\"data\":{ \"b\" : 1.0, \"a\" : 2 }}"
+  }
+}

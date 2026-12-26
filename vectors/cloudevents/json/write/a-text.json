@@ -1,0 +1,18 @@
+{
+  "component": "cloudevents",
+  "case": "json/write/a-text",
+  "input": {
+    "event": {
+      "id": "1",
+      "source": "/s",
+      "type": "t",
+      "datacontenttype": "text/plain",
+      "data": {
+        "text": "a\n\u0001"
+      }
+    }
+  },
+  "expect": {
+    "ok": "{\"specversion\":\"1.0\",\"id\":\"1\",\"source\":\"/s\",\"type\":\"t\",\"datacontenttype\":\"text/plain\",\"data\":\"a\\n\\u0001\"}"
+  }
+}

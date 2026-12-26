@@ -1,0 +1,14 @@
+{
+  "component": "cloudevents",
+  "case": "json/write/least",
+  "input": {
+    "event": {
+      "id": "1",
+      "source": "/s",
+      "type": "t"
+    }
+  },
+  "expect": {
+    "ok": "{\"specversion\":\"1.0\",\"id\":\"1\",\"source\":\"/s\",\"type\":\"t\"}"
+  }
+}

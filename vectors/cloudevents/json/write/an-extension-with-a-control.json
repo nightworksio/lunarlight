@@ -1,0 +1,18 @@
+{
+  "component": "cloudevents",
+  "case": "json/write/an-extension-with-a-control",
+  "input": {
+    "event": {
+      "id": "1",
+      "source": "/s",
+      "type": "t",
+      "extensions": {
+        "a": "\n"
+      }
+    }
+  },
+  "expect": {
+    "error": "characters",
+    "attribute": "a"
+  }
+}

@@ -1,0 +1,16 @@
+{
+  "component": "cloudevents",
+  "case": "json/write/no-subject",
+  "input": {
+    "event": {
+      "id": "1",
+      "source": "/s",
+      "type": "t",
+      "subject": ""
+    }
+  },
+  "expect": {
+    "error": "empty",
+    "attribute": "subject"
+  }
+}

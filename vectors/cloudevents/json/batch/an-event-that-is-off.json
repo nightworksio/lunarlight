@@ -1,0 +1,12 @@
+{
+  "component": "cloudevents",
+  "case": "json/batch/an-event-that-is-off",
+  "input": {
+    "document": "[{\"specversion\":\"1.0\",\"id\":\"1\",\"source\":\"/s\",\"type\":\"t\"},{\"specversion\":\"1.0\",\"id\":\"1\",\"source\":\"/s\",\"type\":\"t\",\"time\":\"noon\"}]"
+  },
+  "expect": {
+    "error": "time",
+    "attribute": "time",
+    "event": 1
+  }
+}

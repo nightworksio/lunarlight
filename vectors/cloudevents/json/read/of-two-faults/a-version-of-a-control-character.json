@@ -1,0 +1,11 @@
+{
+  "component": "cloudevents",
+  "case": "json/read/of-two-faults/a-version-of-a-control-character",
+  "input": {
+    "document": "{\"specversion\":\"\\u0001\",\"id\":\"1\",\"source\":\"/s\",\"type\":\"t\"}"
+  },
+  "expect": {
+    "error": "spec_version",
+    "attribute": "specversion"
+  }
+}

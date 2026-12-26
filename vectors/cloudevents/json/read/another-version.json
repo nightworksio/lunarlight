@@ -1,0 +1,11 @@
+{
+  "component": "cloudevents",
+  "case": "json/read/another-version",
+  "input": {
+    "document": "{\"specversion\":\"0.3\",\"id\":\"1\",\"source\":\"/s\",\"type\":\"t\"}"
+  },
+  "expect": {
+    "error": "spec_version",
+    "attribute": "specversion"
+  }
+}

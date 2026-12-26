@@ -1,0 +1,33 @@
+{
+  "component": "cloudevents",
+  "case": "http/read/binary/a-media-type-among-the-attributes",
+  "input": {
+    "headers": [
+      [
+        "ce-specversion",
+        "1.0"
+      ],
+      [
+        "ce-id",
+        "1"
+      ],
+      [
+        "ce-source",
+        "/s"
+      ],
+      [
+        "ce-type",
+        "t"
+      ],
+      [
+        "ce-datacontenttype",
+        "text/plain"
+      ]
+    ],
+    "body": ""
+  },
+  "expect": {
+    "error": "name",
+    "attribute": "datacontenttype"
+  }
+}

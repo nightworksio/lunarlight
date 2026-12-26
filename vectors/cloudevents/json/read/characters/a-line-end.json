@@ -1,0 +1,11 @@
+{
+  "component": "cloudevents",
+  "case": "json/read/characters/a-line-end",
+  "input": {
+    "document": "{\"specversion\":\"1.0\",\"id\":\"1\",\"source\":\"/s\",\"type\":\"t\",\"subject\":\"a\\nb\"}"
+  },
+  "expect": {
+    "error": "characters",
+    "attribute": "subject"
+  }
+}

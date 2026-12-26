@@ -1,0 +1,11 @@
+{
+  "component": "cloudevents",
+  "case": "json/read/source/empty",
+  "input": {
+    "document": "{\"specversion\":\"1.0\",\"id\":\"1\",\"source\":\"\",\"type\":\"t\"}"
+  },
+  "expect": {
+    "error": "empty",
+    "attribute": "source"
+  }
+}

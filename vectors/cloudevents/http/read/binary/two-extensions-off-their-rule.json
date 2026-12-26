@@ -1,0 +1,37 @@
+{
+  "component": "cloudevents",
+  "case": "http/read/binary/two-extensions-off-their-rule",
+  "input": {
+    "headers": [
+      [
+        "ce-specversion",
+        "1.0"
+      ],
+      [
+        "ce-id",
+        "1"
+      ],
+      [
+        "ce-source",
+        "/s"
+      ],
+      [
+        "ce-type",
+        "t"
+      ],
+      [
+        "ce-z",
+        "%0A"
+      ],
+      [
+        "ce-a",
+        "%0A"
+      ]
+    ],
+    "body": ""
+  },
+  "expect": {
+    "error": "characters",
+    "attribute": "a"
+  }
+}

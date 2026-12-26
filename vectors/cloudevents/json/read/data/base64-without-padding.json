@@ -1,0 +1,11 @@
+{
+  "component": "cloudevents",
+  "case": "json/read/data/base64-without-padding",
+  "input": {
+    "document": "{\"specversion\":\"1.0\",\"id\":\"1\",\"source\":\"/s\",\"type\":\"t\",\"data_base64\":\"AA\"}"
+  },
+  "expect": {
+    "error": "base64",
+    "attribute": "data_base64"
+  }
+}

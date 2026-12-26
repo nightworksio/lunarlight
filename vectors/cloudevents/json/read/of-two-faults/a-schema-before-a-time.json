@@ -1,0 +1,11 @@
+{
+  "component": "cloudevents",
+  "case": "json/read/of-two-faults/a-schema-before-a-time",
+  "input": {
+    "document": "{\"specversion\":\"1.0\",\"id\":\"1\",\"source\":\"/s\",\"type\":\"t\",\"time\":5,\"dataschema\":\"/s\"}"
+  },
+  "expect": {
+    "error": "uri",
+    "attribute": "dataschema"
+  }
+}

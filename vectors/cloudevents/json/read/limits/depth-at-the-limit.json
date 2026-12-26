@@ -1,0 +1,20 @@
+{
+  "component": "cloudevents",
+  "case": "json/read/limits/depth-at-the-limit",
+  "input": {
+    "document": "{\"specversion\":\"1.0\",\"id\":\"1\",\"source\":\"/s\",\"type\":\"t\",\"data\":[]}",
+    "limits": {
+      "depth": 2
+    }
+  },
+  "expect": {
+    "ok": {
+      "id": "1",
+      "source": "/s",
+      "type": "t",
+      "data": {
+        "json": "[]"
+      }
+    }
+  }
+}

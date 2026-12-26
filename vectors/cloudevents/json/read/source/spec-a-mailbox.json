@@ -1,0 +1,14 @@
+{
+  "component": "cloudevents",
+  "case": "json/read/source/spec-a-mailbox",
+  "input": {
+    "document": "{\"specversion\":\"1.0\",\"id\":\"1\",\"source\":\"mailto:cncf-wg-serverless@lists.cncf.io\",\"type\":\"t\"}"
+  },
+  "expect": {
+    "ok": {
+      "id": "1",
+      "source": "mailto:cncf-wg-serverless@lists.cncf.io",
+      "type": "t"
+    }
+  }
+}

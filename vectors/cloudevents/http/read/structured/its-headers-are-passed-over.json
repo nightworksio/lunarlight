@@ -1,0 +1,29 @@
+{
+  "component": "cloudevents",
+  "case": "http/read/structured/its-headers-are-passed-over",
+  "input": {
+    "headers": [
+      [
+        "Content-Type",
+        "application/cloudevents+json"
+      ],
+      [
+        "ce-id",
+        "2"
+      ]
+    ],
+    "body": "{\"specversion\":\"1.0\",\"id\":\"1\",\"source\":\"/s\",\"type\":\"t\"}"
+  },
+  "expect": {
+    "ok": {
+      "mode": "structured",
+      "events": [
+        {
+          "id": "1",
+          "source": "/s",
+          "type": "t"
+        }
+      ]
+    }
+  }
+}

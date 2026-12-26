@@ -1,0 +1,18 @@
+{
+  "component": "cloudevents",
+  "case": "json/write/an-extension-named-data",
+  "input": {
+    "event": {
+      "id": "1",
+      "source": "/s",
+      "type": "t",
+      "extensions": {
+        "data": "x"
+      }
+    }
+  },
+  "expect": {
+    "error": "name",
+    "attribute": "data"
+  }
+}

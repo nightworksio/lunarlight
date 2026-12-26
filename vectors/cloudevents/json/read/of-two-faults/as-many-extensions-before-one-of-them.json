@@ -1,0 +1,13 @@
+{
+  "component": "cloudevents",
+  "case": "json/read/of-two-faults/as-many-extensions-before-one-of-them",
+  "input": {
+    "document": "{\"specversion\":\"1.0\",\"id\":\"1\",\"source\":\"/s\",\"type\":\"t\",\"a\":\"\\n\",\"b\":1}",
+    "limits": {
+      "extensions": 1
+    }
+  },
+  "expect": {
+    "error": "too_many_extensions"
+  }
+}

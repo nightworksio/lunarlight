@@ -1,0 +1,18 @@
+{
+  "component": "cloudevents",
+  "case": "json/read/data/a-text-with-line-ends",
+  "input": {
+    "document": "{\"specversion\":\"1.0\",\"id\":\"1\",\"source\":\"/s\",\"type\":\"t\",\"datacontenttype\":\"text/plain\",\"data\":\"a\\r\\nb\"}"
+  },
+  "expect": {
+    "ok": {
+      "id": "1",
+      "source": "/s",
+      "type": "t",
+      "datacontenttype": "text/plain",
+      "data": {
+        "text": "a\r\nb"
+      }
+    }
+  }
+}

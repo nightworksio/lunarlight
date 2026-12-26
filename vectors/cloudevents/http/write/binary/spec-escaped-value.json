@@ -1,0 +1,42 @@
+{
+  "component": "cloudevents",
+  "case": "http/write/binary/spec-escaped-value",
+  "input": {
+    "mode": "binary",
+    "events": [
+      {
+        "id": "1",
+        "source": "/s",
+        "type": "t",
+        "subject": "Euro € 😀"
+      }
+    ]
+  },
+  "expect": {
+    "ok": {
+      "headers": [
+        [
+          "ce-specversion",
+          "1.0"
+        ],
+        [
+          "ce-id",
+          "1"
+        ],
+        [
+          "ce-source",
+          "/s"
+        ],
+        [
+          "ce-type",
+          "t"
+        ],
+        [
+          "ce-subject",
+          "Euro%20%E2%82%AC%20%F0%9F%98%80"
+        ]
+      ],
+      "body": ""
+    }
+  }
+}

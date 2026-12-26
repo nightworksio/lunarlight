@@ -1,0 +1,16 @@
+{
+  "component": "cloudevents",
+  "case": "http/read/structured/another-format",
+  "input": {
+    "headers": [
+      [
+        "Content-Type",
+        "application/cloudevents+avro"
+      ]
+    ],
+    "body": ""
+  },
+  "expect": {
+    "error": "mode"
+  }
+}

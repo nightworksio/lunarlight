@@ -1,0 +1,11 @@
+{
+  "component": "cloudevents",
+  "case": "json/read/data/base64-that-is-a-number",
+  "input": {
+    "document": "{\"specversion\":\"1.0\",\"id\":\"1\",\"source\":\"/s\",\"type\":\"t\",\"data_base64\":1234}"
+  },
+  "expect": {
+    "error": "base64",
+    "attribute": "data_base64"
+  }
+}

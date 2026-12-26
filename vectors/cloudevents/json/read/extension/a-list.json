@@ -1,0 +1,11 @@
+{
+  "component": "cloudevents",
+  "case": "json/read/extension/a-list",
+  "input": {
+    "document": "{\"specversion\":\"1.0\",\"id\":\"1\",\"source\":\"/s\",\"type\":\"t\",\"n\":[]}"
+  },
+  "expect": {
+    "error": "type",
+    "attribute": "n"
+  }
+}

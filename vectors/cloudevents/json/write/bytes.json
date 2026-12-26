@@ -1,0 +1,17 @@
+{
+  "component": "cloudevents",
+  "case": "json/write/bytes",
+  "input": {
+    "event": {
+      "id": "1",
+      "source": "/s",
+      "type": "t",
+      "data": {
+        "base64": "gAEAAQAAAAD/"
+      }
+    }
+  },
+  "expect": {
+    "ok": "{\"specversion\":\"1.0\",\"id\":\"1\",\"source\":\"/s\",\"type\":\"t\",\"data_base64\":\"gAEAAQAAAAD/\"}"
+  }
+}

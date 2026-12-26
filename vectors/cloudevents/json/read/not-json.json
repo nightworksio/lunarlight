@@ -1,0 +1,10 @@
+{
+  "component": "cloudevents",
+  "case": "json/read/not-json",
+  "input": {
+    "document": "{\"id\":}"
+  },
+  "expect": {
+    "error": "json"
+  }
+}

@@ -1,0 +1,14 @@
+{
+  "component": "cloudevents",
+  "case": "json/read/extension/null-is-not-set",
+  "input": {
+    "document": "{\"specversion\":\"1.0\",\"id\":\"1\",\"source\":\"/s\",\"type\":\"t\",\"gone\":null}"
+  },
+  "expect": {
+    "ok": {
+      "id": "1",
+      "source": "/s",
+      "type": "t"
+    }
+  }
+}

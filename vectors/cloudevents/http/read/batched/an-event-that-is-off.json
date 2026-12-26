@@ -1,0 +1,18 @@
+{
+  "component": "cloudevents",
+  "case": "http/read/batched/an-event-that-is-off",
+  "input": {
+    "headers": [
+      [
+        "Content-Type",
+        "application/cloudevents-batch+json"
+      ]
+    ],
+    "body": "[{}]"
+  },
+  "expect": {
+    "error": "missing",
+    "attribute": "specversion",
+    "event": 0
+  }
+}

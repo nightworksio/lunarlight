@@ -1,0 +1,33 @@
+{
+  "component": "cloudevents",
+  "case": "http/read/binary/a-quoted-value-that-does-not-end",
+  "input": {
+    "headers": [
+      [
+        "ce-specversion",
+        "1.0"
+      ],
+      [
+        "ce-id",
+        "1"
+      ],
+      [
+        "ce-source",
+        "/s"
+      ],
+      [
+        "ce-type",
+        "t"
+      ],
+      [
+        "ce-x",
+        "\"a"
+      ]
+    ],
+    "body": ""
+  },
+  "expect": {
+    "error": "escape",
+    "attribute": "x"
+  }
+}

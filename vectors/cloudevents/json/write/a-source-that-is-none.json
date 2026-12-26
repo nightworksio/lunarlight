@@ -1,0 +1,15 @@
+{
+  "component": "cloudevents",
+  "case": "json/write/a-source-that-is-none",
+  "input": {
+    "event": {
+      "id": "1",
+      "source": "a b",
+      "type": "t"
+    }
+  },
+  "expect": {
+    "error": "uri",
+    "attribute": "source"
+  }
+}

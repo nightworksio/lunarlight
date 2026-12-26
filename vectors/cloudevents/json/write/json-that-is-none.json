@@ -1,0 +1,18 @@
+{
+  "component": "cloudevents",
+  "case": "json/write/json-that-is-none",
+  "input": {
+    "event": {
+      "id": "1",
+      "source": "/s",
+      "type": "t",
+      "data": {
+        "json": "I'm just a string"
+      }
+    }
+  },
+  "expect": {
+    "error": "data",
+    "attribute": "data"
+  }
+}

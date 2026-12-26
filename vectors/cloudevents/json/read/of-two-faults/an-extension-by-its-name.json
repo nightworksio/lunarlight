@@ -1,0 +1,11 @@
+{
+  "component": "cloudevents",
+  "case": "json/read/of-two-faults/an-extension-by-its-name",
+  "input": {
+    "document": "{\"specversion\":\"1.0\",\"id\":\"1\",\"source\":\"/s\",\"type\":\"t\",\"z\":\"\\n\",\"a\":\"\\n\"}"
+  },
+  "expect": {
+    "error": "characters",
+    "attribute": "a"
+  }
+}

@@ -1,0 +1,52 @@
+{
+  "component": "cloudevents",
+  "case": "http/read/binary/spec-distributed-tracing",
+  "input": {
+    "headers": [
+      [
+        "ce-id",
+        "1"
+      ],
+      [
+        "ce-specversion",
+        "1.0"
+      ],
+      [
+        "ce-type",
+        "example"
+      ],
+      [
+        "ce-source",
+        "http://localhost"
+      ],
+      [
+        "ce-traceparent",
+        " 00-0af7651916cd43dd8448eb211c80319c-b9c7c989f97918e1-01"
+      ],
+      [
+        "traceparent",
+        " 00-4bf92f3577b34da6a3ce929d0e0e4736-00f067aa0ba902b7-01"
+      ],
+      [
+        "tracestate",
+        "rojo=1"
+      ]
+    ],
+    "body": ""
+  },
+  "expect": {
+    "ok": {
+      "mode": "binary",
+      "events": [
+        {
+          "id": "1",
+          "source": "http://localhost",
+          "type": "example",
+          "extensions": {
+            "traceparent": "00-0af7651916cd43dd8448eb211c80319c-b9c7c989f97918e1-01"
+          }
+        }
+      ]
+    }
+  }
+}

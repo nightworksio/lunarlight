@@ -1,0 +1,62 @@
+{
+  "component": "cloudevents",
+  "case": "http/write/binary/spec-binary-data",
+  "input": {
+    "mode": "binary",
+    "events": [
+      {
+        "id": "A234-1234-1234",
+        "source": "/mycontext",
+        "type": "com.example.someevent",
+        "datacontenttype": "application/vnd.apache.thrift.binary",
+        "time": "2018-04-05T17:31:00Z",
+        "extensions": {
+          "comexampleextension1": "value",
+          "comexampleothervalue": 5
+        },
+        "data": {
+          "base64": "gAEAAQAAAAD/"
+        }
+      }
+    ]
+  },
+  "expect": {
+    "ok": {
+      "headers": [
+        [
+          "ce-specversion",
+          "1.0"
+        ],
+        [
+          "ce-id",
+          "A234-1234-1234"
+        ],
+        [
+          "ce-source",
+          "/mycontext"
+        ],
+        [
+          "ce-type",
+          "com.example.someevent"
+        ],
+        [
+          "ce-time",
+          "2018-04-05T17:31:00Z"
+        ],
+        [
+          "ce-comexampleextension1",
+          "value"
+        ],
+        [
+          "ce-comexampleothervalue",
+          "5"
+        ],
+        [
+          "content-type",
+          "application/vnd.apache.thrift.binary"
+        ]
+      ],
+      "body_base64": "gAEAAQAAAAD/"
+    }
+  }
+}

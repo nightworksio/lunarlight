@@ -1,0 +1,17 @@
+{
+  "component": "cloudevents",
+  "case": "json/read/data/its-escapes-as-written",
+  "input": {
+    "document": "{\"specversion\":\"1.0\",\"id\":\"1\",\"source\":\"/s\",\"type\":\"t\",\"data\":\"\\u0041\\/\"}"
+  },
+  "expect": {
+    "ok": {
+      "id": "1",
+      "source": "/s",
+      "type": "t",
+      "data": {
+        "json": "\"\\u0041\\/\""
+      }
+    }
+  }
+}

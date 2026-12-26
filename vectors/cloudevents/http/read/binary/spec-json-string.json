@@ -1,0 +1,62 @@
+{
+  "component": "cloudevents",
+  "case": "http/read/binary/spec-json-string",
+  "input": {
+    "headers": [
+      [
+        "ce-specversion",
+        "1.0"
+      ],
+      [
+        "ce-type",
+        "com.example.someevent"
+      ],
+      [
+        "ce-source",
+        "/mycontext"
+      ],
+      [
+        "ce-id",
+        "D234-1234-1234"
+      ],
+      [
+        "ce-time",
+        "2018-04-05T17:31:00Z"
+      ],
+      [
+        "ce-comexampleextension1",
+        "value"
+      ],
+      [
+        "ce-comexampleothervalue",
+        "5"
+      ],
+      [
+        "content-type",
+        "application/json"
+      ]
+    ],
+    "body": "\"I'm just a string\""
+  },
+  "expect": {
+    "ok": {
+      "mode": "binary",
+      "events": [
+        {
+          "id": "D234-1234-1234",
+          "source": "/mycontext",
+          "type": "com.example.someevent",
+          "datacontenttype": "application/json",
+          "time": "2018-04-05T17:31:00Z",
+          "extensions": {
+            "comexampleextension1": "value",
+            "comexampleothervalue": "5"
+          },
+          "data": {
+            "json": "\"I'm just a string\""
+          }
+        }
+      ]
+    }
+  }
+}

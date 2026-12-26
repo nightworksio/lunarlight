@@ -1,0 +1,13 @@
+{
+  "component": "cloudevents",
+  "case": "json/read/limits/depth-past-the-limit",
+  "input": {
+    "document": "{\"specversion\":\"1.0\",\"id\":\"1\",\"source\":\"/s\",\"type\":\"t\",\"data\":[]}",
+    "limits": {
+      "depth": 1
+    }
+  },
+  "expect": {
+    "error": "too_deep"
+  }
+}

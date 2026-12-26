@@ -1,0 +1,11 @@
+{
+  "component": "cloudevents",
+  "case": "json/read/extension/past-32-bits",
+  "input": {
+    "document": "{\"specversion\":\"1.0\",\"id\":\"1\",\"source\":\"/s\",\"type\":\"t\",\"most\":2147483648}"
+  },
+  "expect": {
+    "error": "type",
+    "attribute": "most"
+  }
+}

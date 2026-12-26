@@ -1,0 +1,44 @@
+{
+  "component": "cloudevents",
+  "case": "http/read/binary/an-escape-in-lower-case",
+  "input": {
+    "headers": [
+      [
+        "ce-specversion",
+        "1.0"
+      ],
+      [
+        "ce-id",
+        "1"
+      ],
+      [
+        "ce-source",
+        "/s"
+      ],
+      [
+        "ce-type",
+        "t"
+      ],
+      [
+        "ce-x",
+        "%e2%82%ac"
+      ]
+    ],
+    "body": ""
+  },
+  "expect": {
+    "ok": {
+      "mode": "binary",
+      "events": [
+        {
+          "id": "1",
+          "source": "/s",
+          "type": "t",
+          "extensions": {
+            "x": "€"
+          }
+        }
+      ]
+    }
+  }
+}

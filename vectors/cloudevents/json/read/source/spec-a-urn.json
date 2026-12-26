@@ -1,0 +1,14 @@
+{
+  "component": "cloudevents",
+  "case": "json/read/source/spec-a-urn",
+  "input": {
+    "document": "{\"specversion\":\"1.0\",\"id\":\"1\",\"source\":\"urn:uuid:6e8bc430-9c3a-11d9-9669-0800200c9a66\",\"type\":\"t\"}"
+  },
+  "expect": {
+    "ok": {
+      "id": "1",
+      "source": "urn:uuid:6e8bc430-9c3a-11d9-9669-0800200c9a66",
+      "type": "t"
+    }
+  }
+}
