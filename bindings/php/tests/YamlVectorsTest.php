@@ -26,10 +26,10 @@ use stdClass;
  * Every vector under `vectors/yaml/`, answered by the extension's classes as the crate's own runner
  * answers it. A case's kind is told by its directories: `read/` and `stream/` read a text, and
  * `suite/` every document of one, `where/` says where a text is refused, `node/` where the value at
- * a path is written and how, and `edit/set/` and `edit/put/` write a value at a path; the shapes are
- * written at the head of `crates/lunarlight-yaml/tests/vectors.rs`. Each float a vector expects is
- * written as this runner writes the double it reads as, so that two spellings of one double are one
- * answer.
+ * a path is written and how, `edit/set/` and `edit/put/` write a value at a path, and `edit/push/`,
+ * `edit/insert_at/` and `edit/remove_at/` edit an item of a sequence; the shapes are written at the
+ * head of `crates/lunarlight-yaml/tests/vectors.rs`. Each float a vector expects is written as this
+ * runner writes the double it reads as, so that two spellings of one double are one answer.
  */
 final class YamlVectorsTest extends VectorsTestCase
 {
@@ -81,6 +81,25 @@ final class YamlVectorsTest extends VectorsTestCase
                     $text,
                     $input->texts('path'),
                     self::scalar($input),
+                    $options,
+                ),
+                str_starts_with($case, 'edit/push/') => Edit::push(
+                    $text,
+                    $input->texts('path'),
+                    self::scalar($input),
+                    $options,
+                ),
+                str_starts_with($case, 'edit/insert_at/') => Edit::insertAt(
+                    $text,
+                    $input->texts('path'),
+                    $input->number('index'),
+                    self::scalar($input),
+                    $options,
+                ),
+                str_starts_with($case, 'edit/remove_at/') => Edit::removeAt(
+                    $text,
+                    $input->texts('path'),
+                    $input->number('index'),
                     $options,
                 ),
                 default => throw new RuntimeException("no kind of case {$case}"),

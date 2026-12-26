@@ -8,6 +8,7 @@
 //! on the line an editor shows it on. A refusal holds the reason, the byte
 //! and its line and the bound passed, and nothing of the text.
 
+mod edit;
 mod error;
 mod node;
 mod options;
@@ -16,15 +17,13 @@ use ext_php_rs::binary_slice::BinarySlice;
 use ext_php_rs::builders::ModuleBuilder;
 use ext_php_rs::flags::ClassFlags;
 use ext_php_rs::prelude::*;
-use ext_php_rs::types::{ZendHashTable, Zval};
-use lunarlight_yaml::edit::Scalar;
 use lunarlight_yaml::{Error, Kind};
 
+pub(crate) use edit::Edit;
 pub(crate) use error::{Reason, YamlError};
 pub(crate) use node::{Document, Key, Mapping, Node, Sequence};
 pub(crate) use options::{Limits, MergeKeys, Options, Quoting};
 
-use crate::failure;
 use crate::thrown::made_by_factories;
 
 /// How a text value is written, by the word every language spells it
@@ -116,134 +115,6 @@ impl Yaml {
         let documents = read.map_err(YamlError::thrown)?;
         Ok(documents.into_iter().map(Document::of).collect())
     }
-}
-
-/// A scalar of a text set at a path, with every other byte of the text as
-/// it was, comments and blank lines among them, as the crate sets one. A
-/// path is a list of steps, each a key of a mapping or, where the value is
-/// a sequence, an index in decimal digits from 0. Its methods are static,
-/// and nothing makes one.
-#[php_class]
-#[php(name = "Lunarlight\\Yaml\\Edit")]
-#[php(flags = ClassFlags::Final.union(ClassFlags::NotSerializable).union(ClassFlags::NoDynamicProperties))]
-#[php(no_constructor, modifier = made_by_factories)]
-#[derive(Default)]
-pub struct Edit;
-
-#[php_impl]
-impl Edit {
-    /// `text` with the scalar `path` names written as `value`, `null`, a
-    /// bool, an int or a string, in the style the old one was written in
-    /// where that style holds it, a block after `|` or `>` among them. A
-    /// string is quoted where the readers `Options::$quoting` names would
-    /// read it as anything else.
-    ///
-    /// # Errors
-    ///
-    /// A `YamlError` for whatever `Yaml::read()` refuses the text for;
-    /// `Reason::NoPath` where a key or an index on the path is not there,
-    /// `Reason::Mismatch` where it steps into a scalar or names an item by
-    /// what is no index, `Reason::NotScalar` where it names a sequence or a
-    /// mapping, and `Reason::Shared` where it reaches its value through an
-    /// alias or an anchor; and the bounds over the text that would be
-    /// written. A `TypeError` where a step is no string, or `value` is
-    /// none of those; a `ValueError` where a step or `value` is not UTF-8.
-    #[php(sensitive(text, path, value))]
-    pub fn set(
-        text: BinarySlice<u8>,
-        path: &ZendHashTable,
-        value: &Zval,
-        options: Option<&Options>,
-    ) -> Result<String, PhpException> {
-        edited(
-            text.into(),
-            path,
-            value,
-            options,
-            lunarlight_yaml::edit::set,
-        )
-    }
-
-    /// `text` with the scalar `path` names written as `value`, as `set()`
-    /// writes it, and with the keys on the way that a block mapping does
-    /// not have added, each in a line of its own after the mapping's last
-    /// member. A text that holds no document is an empty mapping.
-    ///
-    /// # Errors
-    ///
-    /// As `set()`, but for a key that is not there; `Reason::Flow` where
-    /// the key would be added to a flow mapping, and `Reason::NoPath` where
-    /// an index is not there.
-    #[php(sensitive(text, path, value))]
-    pub fn put(
-        text: BinarySlice<u8>,
-        path: &ZendHashTable,
-        value: &Zval,
-        options: Option<&Options>,
-    ) -> Result<String, PhpException> {
-        edited(
-            text.into(),
-            path,
-            value,
-            options,
-            lunarlight_yaml::edit::put,
-        )
-    }
-}
-
-/// How the crate edits a text: `edit::set` or `edit::put`.
-type Editing = fn(&str, &[&str], Scalar<'_>, &lunarlight_yaml::Options) -> Result<String, Error>;
-
-/// `text` edited by `edit` at `path` to `value`, as PHP hands each over.
-///
-/// # Errors
-///
-/// As `Edit::set()` says.
-fn edited(
-    text: &[u8],
-    path: &ZendHashTable,
-    value: &Zval,
-    options: Option<&Options>,
-    edit: Editing,
-) -> Result<String, PhpException> {
-    let text = utf8(text)?;
-    let steps = path
-        .values()
-        .map(|step| {
-            let step = step
-                .zend_str()
-                .ok_or_else(|| failure::type_error("a step is a string"))?;
-            step.as_str()
-                .map_err(|_| failure::value_error("a step is UTF-8"))
-        })
-        .collect::<Result<Vec<&str>, PhpException>>()?;
-    let scalar = scalar(value)?;
-    edit(text, &steps, scalar, &Options::read(options)).map_err(YamlError::thrown)
-}
-
-/// `value` as the scalar an edit writes.
-///
-/// # Errors
-///
-/// A `TypeError` where it is no null, bool, int or string, and a
-/// `ValueError` where it is a string that is not UTF-8.
-fn scalar(value: &Zval) -> Result<Scalar<'_>, PhpException> {
-    if value.is_null() {
-        return Ok(Scalar::Null);
-    }
-    if let Some(flag) = value.bool() {
-        return Ok(Scalar::Bool(flag));
-    }
-    if let Some(integer) = value.long() {
-        return Ok(Scalar::Integer(integer));
-    }
-    let text = value
-        .zend_str()
-        .ok_or_else(|| failure::type_error("a value is null, a bool, an int or a string"))?;
-    let text = text
-        .as_str()
-        .map_err(|_| failure::value_error("a value is UTF-8"))?;
-    Ok(Scalar::Text(text))
 }
 
 /// `bytes` as the text they are.

@@ -282,6 +282,22 @@ final class YamlClassesTest extends TestCase
         self::assertSame("# kept\na: 1 # here\nc:\n  d: e\n", Edit::put($text, ['c', 'd'], 'e', new Options()));
     }
 
+    public function testAnItemIsAddedAndTakenOutWithTheCommentsAroundItKept(): void
+    {
+        $text = "a:\n  # one\n  - 1 # own\n  # two\n  - 2\n";
+
+        self::assertSame("{$text}  - x\n", Edit::push($text, ['a'], 'x'));
+        self::assertSame(
+            "a:\n  # one\n  - 1 # own\n  - null\n  # two\n  - 2\n",
+            Edit::insertAt($text, ['a'], 1, null, new Options()),
+        );
+        self::assertSame("a:\n  # one\n  # two\n  - 2\n", Edit::removeAt($text, ['a'], 0));
+        self::assertSame(
+            Reason::Layout,
+            self::refused(static fn(): mixed => Edit::removeAt("- |\n  x\n- y\n    # c\n", [], 1))->reason,
+        );
+    }
+
     /** @return iterable<string, array{string, string}> */
     public static function textsByTheirLineEnds(): iterable
     {
@@ -323,6 +339,22 @@ final class YamlClassesTest extends TestCase
                 static fn(): string => Edit::put('a: 1', ['a'], "\xFF"),
                 ValueError::class,
                 'a value is UTF-8',
+            ],
+            'an index below zero to add at' => [
+                static fn(): string => Edit::insertAt('[]', [], -1, 1),
+                ValueError::class,
+                'an index is a count from 0, not -1',
+            ],
+            'an index below zero to take out' => [
+                static fn(): string => Edit::removeAt('[1]', [], -1),
+                ValueError::class,
+                'an index is a count from 0, not -1',
+            ],
+            'a step to take out by that is no string' => [
+                // @phpstan-ignore argument.type (handed wrong on purpose, to be refused)
+                static fn(): string => Edit::removeAt('a: [1]', [1], 0),
+                TypeError::class,
+                'a step is a string',
             ],
         ];
     }
