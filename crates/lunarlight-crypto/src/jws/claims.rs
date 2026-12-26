@@ -89,7 +89,15 @@ impl fmt::Debug for Claims {
 /// JWS gives the algorithm no name.
 #[must_use]
 pub fn jwt_header(algorithm: Algorithm, key_id: Option<&str>) -> Option<String> {
-    let mut members = vec![("alg", quoted(algorithm.jws()?)), ("typ", quoted("JWT"))];
+    typed_jwt_header(algorithm, "JWT", key_id)
+}
+
+/// The same, with `typ` as `typ`: a type of its own for each kind of JWT
+/// (RFC 8725, section 3.11), such as `invite+jwt`, by which a reader tells
+/// a token of one kind from every other its keys sign.
+#[must_use]
+pub fn typed_jwt_header(algorithm: Algorithm, typ: &str, key_id: Option<&str>) -> Option<String> {
+    let mut members = vec![("alg", quoted(algorithm.jws()?)), ("typ", quoted(typ))];
     members.extend(key_id.map(|key_id| ("kid", quoted(key_id))));
     Some(object(members))
 }

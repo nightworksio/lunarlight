@@ -25,8 +25,12 @@ pub(super) fn jwt(input: &Value) -> Value {
                 }
             });
     let key_id = input.get("key_id").map(text);
+    let algorithm = algorithm(&input["algorithm"]);
     json!({
-        "header": jws::jwt_header(algorithm(&input["algorithm"]), key_id),
+        "header": match input.get("typ").map(text) {
+            Some(typ) => jws::typed_jwt_header(algorithm, typ, key_id),
+            None => jws::jwt_header(algorithm, key_id),
+        },
         "claims": claims.written(),
     })
 }
