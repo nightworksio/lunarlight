@@ -18,7 +18,7 @@ lunarlight-trace = { workspace = true }
 
 [dependency-groups]
 test = ["pytest==9.2.0"]
-lint = ["mypy==2.4.1", "ruff==0.17.7"]
+lint = ["mypy==2.5.0", "ruff==0.17.8"]
 
 [tool.uv]
 default-groups = ["test", "lint"]
