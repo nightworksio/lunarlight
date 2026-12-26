@@ -1,0 +1,27 @@
+{
+  "component": "forge",
+  "case": "pages/forgejo-tree-of-a-commit-not-there",
+  "input": {
+    "forge": "forgejo",
+    "call": {
+      "tree": {
+        "reference": "5f6e10d5747add508975668d10418756e0f28f28"
+      }
+    },
+    "answers": [
+      {
+        "status": 400,
+        "body": "{\"message\": \"sha not found [5f6e10d5747add508975668d10418756e0f28f28]\"}"
+      }
+    ]
+  },
+  "expect": {
+    "ok": {
+      "found": null,
+      "whole": null,
+      "asked": [
+        "https://codeberg.org/api/v1/repos/acme/app/git/trees/5f6e10d5747add508975668d10418756e0f28f28?recursive=true&per_page=50"
+      ]
+    }
+  }
+}
