@@ -108,7 +108,7 @@ assert_eq!(format!("{:?}", values["TOKEN"]), "[REDACTED:TOKEN]");
 Moth's Lambda host is built on it. See the
 [crate README](../../crates/lunarlight-aws/README.md), the
 [Lambda README](../../crates/lunarlight-aws-lambda/README.md) and
-[the spec](../spec/l2-services.md).
+[the spec](../spec/l2-cloud.md).
 
 ## `llm`
 
@@ -301,7 +301,7 @@ assert_eq!(
 ```
 
 See the [crate README](../../crates/lunarlight-registry/README.md) and
-[the spec](../spec/l2-services.md).
+[the spec](../spec/l2-cloud.md).
 
 ## `oci`
 
@@ -318,7 +318,7 @@ let image = session.image(&reference.target(), Platform::parse("linux/arm64")?)?
 ```
 
 See the [crate README](../../crates/lunarlight-oci/README.md) and
-[the spec](../spec/l2-services.md).
+[the spec](../spec/l2-cloud.md).
 
 ## `translate`
 

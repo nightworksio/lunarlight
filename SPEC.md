@@ -382,7 +382,8 @@ Each layer's components are described in a file of their own:
   `ident`, `gitconfig`, `schema`, `url`, `trace`, `tar`, `gzip`, `crypto`, `crypto-rustcrypto`,
   `crypto-native` and `crypto-webcrypto`.
 - [L2 engines](.docs/spec/l2.md), [those that speak to
-  services](.docs/spec/l2-services.md) and [to a forge](.docs/spec/l2-forge.md), [those that read the
+  services](.docs/spec/l2-services.md), [to clouds and registries](.docs/spec/l2-cloud.md)
+  and [to a forge](.docs/spec/l2-forge.md), [those that read the
   web](.docs/spec/l2-web.md), [those that read what people
   write](.docs/spec/l2-text.md), and [those of
   sign-in](.docs/spec/l2-signin.md): `redact`, `webhook`, `statement`,

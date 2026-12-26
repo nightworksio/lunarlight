@@ -508,6 +508,7 @@ pub const SPEC: Spec<Layer> = Spec {
                 ".docs/spec/l2-services.md",
                 ".docs/spec/l2-forge.md",
                 ".docs/spec/l2-web.md",
+                ".docs/spec/l2-cloud.md",
                 ".docs/spec/l2-text.md",
                 ".docs/spec/l2-signin.md",
             ],
