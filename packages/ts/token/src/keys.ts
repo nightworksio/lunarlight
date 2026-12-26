@@ -8,7 +8,7 @@ import { inspectedAs } from '@nightworksio/lunarlight-secret';
 
 import { ED25519_BYTES, HMAC_BYTES, LEEWAY, MOST_LIFE, MOST_TOKEN_BYTES } from './bounds.ts';
 import { type Kind, TokenError } from './error.ts';
-import { type Said, at, carried, isFor, name, said, typ } from './format.ts';
+import { type Said, at, carried, isFor, purposed, said, typ } from './format.ts';
 import { Hash } from './hash.ts';
 import { keyId, strong } from './signing.ts';
 import { handed, read as readThrough } from './wasm.ts';
@@ -248,7 +248,7 @@ function algorithmOf(key: SharedKey | PublicKey): Algorithm {
 
 /** Refuses what no token says of itself, and no reader can expect of one. */
 function expectable({ purpose, issuer, audience }: Expect): void {
-    if (!name(purpose)) {
+    if (!purposed(purpose)) {
         throw new TokenError('bad_purpose');
     }
     if (issuer !== undefined && !carried(issuer)) {

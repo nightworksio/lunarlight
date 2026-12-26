@@ -4,9 +4,15 @@
 // it. What is here is what its header and its claims say, held to RFC 8725: the type that names its
 // purpose, the times and the bounds of each.
 
-import { isList, longerThan, wellFormed } from '@nightworksio/lunarlight-bytes';
+import { isList, longerThan, lower, wellFormed } from '@nightworksio/lunarlight-bytes';
 
-import { MOST_LIFE, MOST_SECOND, MOST_SUBJECT_BYTES, TYPE_SUFFIX } from './bounds.ts';
+import {
+    MOST_LIFE,
+    MOST_SECOND,
+    MOST_SUBJECT_BYTES,
+    STANDARD_TYPES,
+    TYPE_SUFFIX,
+} from './bounds.ts';
 import { TokenError } from './error.ts';
 
 /** A key id or a purpose. */
@@ -77,6 +83,11 @@ export function typ(purpose: string): string {
 /** Whether `text` is 1 to `MOST_NAME_BYTES` of the ASCII letters, digits, `-` and `_`. */
 export function name(text: string): boolean {
     return NAME.test(text);
+}
+
+/** Whether `text` is a purpose a token is for: a name, and none of `STANDARD_TYPES` in any case. */
+export function purposed(text: string): boolean {
+    return name(text) && !STANDARD_TYPES.includes(lower(text));
 }
 
 /**

@@ -15,7 +15,7 @@ import { secondInDate, utf8 } from '@nightworksio/lunarlight-bytes';
 
 import { FEWEST_KEY_BYTES, JTI_BYTES, MOST_LIFE, MOST_SECOND } from './bounds.ts';
 import { TokenError } from './error.ts';
-import { at, carried, name, typ } from './format.ts';
+import { at, carried, name, purposed, typ } from './format.ts';
 import type { Hash } from './hash.ts';
 import { Token, drawn } from './token.ts';
 import { handed, minted } from './wasm.ts';
@@ -142,7 +142,7 @@ export class Signing {
         }
         const { purpose, subject, issuer, audience } = mint;
         const lasts = Math.floor(mint.lasts);
-        if (!name(purpose)) {
+        if (!purposed(purpose)) {
             throw new TokenError('bad_purpose');
         }
         if (!(lasts >= 1 && lasts <= MOST_LIFE)) {

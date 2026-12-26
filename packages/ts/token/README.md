@@ -35,6 +35,9 @@ claims.once(await store.addIfAbsent(claims.spend.hash.toString(), claims.spend.u
   checks, given the key: its `typ` is the purpose and `+jwt`, so a token of
   one purpose never passes for another's, and it has one text and one
   hash. `vectors/token/README.md` in the repository writes the form whole.
+- A purpose of `STANDARD_TYPES`, such as `at` or `logout`, is refused, as
+  its token would be a real one of that standard's to whoever takes the
+  same key.
 - `Signing` is the one key new tokens are signed with: HMAC-SHA-256 under
   a shared key of 32 bytes or more, or Ed25519. `Keys` is every key a
   token is read under, by its id, so a key is rotated by signing with a new

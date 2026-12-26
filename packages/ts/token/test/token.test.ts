@@ -238,7 +238,7 @@ test('each kind explains what happened, what it means and what to do, as the cra
     const carried = [
         'What a token was asked to carry is outside what a token carries.',
         unmade,
-        'Name the purpose by 1 to 64 letters, digits, `-` and `_`, let it last from a second to 400 days, and keep a subject, an issuer and an audience from 1 to 128 bytes.',
+        'Name the purpose by 1 to 64 letters, digits, `-` and `_`, and not as a standard type of JWT such as `at`, let it last from a second to 400 days, and keep a subject, an issuer and an audience from 1 to 128 bytes.',
     ];
     const elsewhere = [
         'The token was made by, or for, somebody else.',

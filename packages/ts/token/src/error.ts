@@ -66,7 +66,7 @@ const SAYS: Readonly<Record<Kind, string>> = {
     bad_key_id: `a key id is not 1 to ${MOST_NAME_BYTES} ASCII letters, digits, \`-\` and \`_\`, or names two keys`,
     weak_key: `a shared key is shorter than the ${FEWEST_KEY_BYTES} bytes a token is signed with`,
     wrong_key: 'the key is not an Ed25519 key',
-    bad_purpose: `the purpose is not 1 to ${MOST_NAME_BYTES} ASCII letters, digits, \`-\` and \`_\``,
+    bad_purpose: `the purpose is not 1 to ${MOST_NAME_BYTES} ASCII letters, digits, \`-\` and \`_\`, or is a standard type of JWT`,
     bad_lasts: `a token lasts from a second to ${MOST_LIFE} seconds`,
     bad_subject: `the subject is empty, or longer than ${MOST_SUBJECT_BYTES} bytes`,
     bad_issuer: `the issuer is empty, or longer than ${MOST_SUBJECT_BYTES} bytes`,
@@ -149,7 +149,7 @@ function explained(kind: Kind): readonly [string, string, string] {
             return [
                 'What a token was asked to carry is outside what a token carries.',
                 UNMADE,
-                'Name the purpose by 1 to 64 letters, digits, `-` and `_`, let it last from a second to 400 days, and keep a subject, an issuer and an audience from 1 to 128 bytes.',
+                'Name the purpose by 1 to 64 letters, digits, `-` and `_`, and not as a standard type of JWT such as `at`, let it last from a second to 400 days, and keep a subject, an issuer and an audience from 1 to 128 bytes.',
             ];
         case 'bad_time':
             return [

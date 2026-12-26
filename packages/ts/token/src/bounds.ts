@@ -8,6 +8,38 @@
 export const TYPE_SUFFIX = '+jwt';
 
 /**
+ * The purposes no token is for: before {@link TYPE_SUFFIX} each names the type a standard gives a
+ * JWT of its own, as IANA registers them among the media types that end in `+jwt`.
+ *
+ * A token for one of them would be a real one of that type to whoever takes the key it is signed
+ * with: an access token of RFC 9068, for `at`, or a logout token, for `logout`. A type is read in
+ * either case (RFC 7515, section 4.1.9), and so is a purpose held to these. A registered type with
+ * a `.` in it is not here, as no purpose holds one.
+ */
+export const STANDARD_TYPES: readonly string[] = [
+    'at',
+    'client-authentication',
+    'dpop',
+    'eat',
+    'entity-statement',
+    'explicit-registration-response',
+    'jwk-set',
+    'kb',
+    'logout',
+    'oauth-authz-req',
+    'provided-claims',
+    'resolve-response',
+    'secevent',
+    'statuslist',
+    'token-introspection',
+    'trust-mark',
+    'trust-mark-delegation',
+    'trust-mark-status-response',
+    'vc',
+    'vp',
+];
+
+/**
  * The most bytes a token is read from, asked before anything of it is decoded. The longest a token
  * written here can be is 3507, with every text it carries as long as it may be and escaped to six
  * times that.

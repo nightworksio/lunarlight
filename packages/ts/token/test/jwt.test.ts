@@ -231,7 +231,10 @@ describe('a token that is read', () => {
             expect(await kind('', { issuer: text, audience: text })).toBe('bad_issuer');
             expect(await kind('', { audience: text })).toBe('bad_audience');
         }
-        expect(await kind('', { purpose: 'in vite', issuer: '' })).toBe('bad_purpose');
+        for (const purpose of ['in vite', 'at', 'LogOut']) {
+            expect(await kind('', { purpose, issuer: '' }), purpose).toBe('bad_purpose');
+        }
+        expect(await kind('', { purpose: 'attendance' })).toBe('malformed');
         const longest = 'a'.repeat(128);
         expect(await kind('', { issuer: longest, audience: longest })).toBe('malformed');
     });
