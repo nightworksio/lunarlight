@@ -33,6 +33,7 @@
     "activitypub": "Edges",
     "aws": "Engines",
     "backoff": "Base",
+    "browser": "Engines",
     "bytes": "Base",
     "calendar": "Base",
     "cassette": "Proof",

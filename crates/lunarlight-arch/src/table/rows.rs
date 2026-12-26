@@ -388,6 +388,12 @@ pub(super) const ROWS: &[Component] = &[
     // over `http`'s request and response, each language named by `locale`'s
     // tags and each answer read by `json`'s bounded reader.
     core("lunarlight-translate", Layer::Engines),
+    // A browser driven over the DevTools Protocol or WebDriver BiDi as
+    // state machines, and screenshots of a page's marked elements: each
+    // frame read by `json`'s reader, each capture by `encoding`'s base64,
+    // each address as `url` reads one, and a run carried over `socket`'s
+    // WebSocket by `clock`'s time.
+    core("lunarlight-browser", Layer::Engines),
     core("lunarlight-egress", Layer::Edges),
     // Its TLS and its resolver are `native`'s, which every native adapter
     // shares.

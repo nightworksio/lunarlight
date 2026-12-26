@@ -176,3 +176,11 @@ stack of them.
       characters is cut by. Every test Unicode publishes of the rules is
       run, `vectors/unicode/graphemes/` holds the answers for any
       language, and a fuzz target holds the ends of any text.
+- [ ] **P9.176 `browser`: screenshots of a page's marked elements.**
+      (agent: `lunarlight-extractor`, L) A browser driven over the
+      DevTools Protocol or WebDriver BiDi with no I/O; a run that shoots
+      each page whole and each element marked with an attribute, cut out
+      by the browser, nothing a page answers trusted; and `shots`, the
+      tool that starts a local Chrome, Chromium, Edge or Firefox and
+      writes each PNG and a manifest. Safari is out: it has no WebSocket
+      to drive it over.

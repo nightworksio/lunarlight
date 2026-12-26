@@ -1,0 +1,323 @@
+//! The shared vectors of `vectors/browser/`, run through this crate.
+//!
+//! They hold how a command of each protocol is written, how a frame of
+//! each is read, and whole runs of the shots, scripted: what a run is
+//! handed, step by step, and what it answers to each step. The runs are
+//! written by hand from the published protocols, and are not recorded
+//! from a browser.
+//!
+//! # The shapes
+//!
+//! A case's kind is the directories its path begins with.
+//!
+//! - `cdp/command/` and `bidi/command/`: `input` is `{ "id", "method",
+//!   "params" }`, the params a JSON object whose keys are in the order of
+//!   their bytes, and for `cdp/command/` it may have `session`. `expect`
+//!   is `{ "ok": { "frame" } }`, the frame as the text that is sent.
+//! - `cdp/message/` and `bidi/message/`: `input` is `{ "frame" }`, a text
+//!   frame as text, and may have `limits`, `{ "bytes", "depth" }`, 64 MiB
+//!   and 64 where absent. `expect` is `{ "ok": <message> }` or `{ "error":
+//!   <kind>, "at": <byte> }`. A message is an object with one key:
+//!   `reply`, `{ "id", "session", "result" }`; `failure`, `{ "id",
+//!   "session", "code" }`; or `event`, `{ "method", "session", "params" }`.
+//!   A session, a failure's id and its code, and an event's params are
+//!   `null` where the frame has none, and a result and params are the
+//!   JSON the frame holds.
+//! - `shots/cdp/` and `shots/bidi/`: a run over the protocol its
+//!   directory names. `input` is `{ "plan", "steps" }`.
+//!
+//! A `plan` is `{ "urls" }`, a list of addresses, and may have `marker`,
+//! `viewport` (`[width, height]`), `scale` (hundredths), `wait` (`loaded`
+//! or `parsed`), `settle_ms`, `within_ms`, `most_elements` and `limits`,
+//! each the crate's default where absent.
+//!
+//! Every time is in whole milliseconds since 1970, on a clock that only
+//! the steps move. `steps` is a list of objects, each with `at_ms` and one
+//! key more: `start`, `tick` or `closed` (each `true`), or `frame`, a
+//! text frame received, as text, or as a JSON object that is handed over
+//! written compactly.
+//!
+//! `expect` is `{ "ok": [<answer>, …] }`, an answer for each step, or
+//! `{ "error": <kind> }` where the plan is refused, with `at`, the number
+//! of the page, for `bad_url`. An answer is `{ "out": [<effect>, …] }`. An
+//! effect is an object with one key:
+//!
+//! - `send`, the frame to send, as a JSON value;
+//! - `wait`, the time to wait until;
+//! - `page`, `{ "index", "url", "width", "height", "truncated", "png",
+//!   "elements" }`, the PNG in base64, and each element `{ "name", "rect",
+//!   "png" }` or `{ "name", "rect", "skipped" }`, a rectangle `{ "x", "y",
+//!   "width", "height" }` and `skipped` one of `zero_size` and `off_page`;
+//! - `failed`, `{ "index", "url", "reason" }`;
+//! - `done`, `true`.
+//!
+//! Error kinds and reasons: `unreadable`, `too_large`, `too_deep`,
+//! `repeated`, `malformed`, `no_pages`, `too_many_pages`, `bad_url`,
+//! `bad_marker`, `bad_viewport`, `bad_scale`, `timed_out`, `navigation`,
+//! `crashed`, `refused`, `bad_measure`, `bad_name`, `duplicate_name`,
+//! `too_many`, `bad_rect`, `bad_image` and `closed`.
+
+#[cfg(test)]
+mod runner {
+    use std::time::Duration;
+
+    use jiff::Timestamp;
+    use lunarlight_browser::{
+        Effect, Element, Error, Limits, Message, Page, Plan, Protocol, Shots, Wait, bidi, cdp, read,
+    };
+    use lunarlight_encoding::encode_base64;
+    use lunarlight_json::New;
+    use lunarlight_testkit::vectors::{Bounds, Vector};
+    use serde::Deserialize;
+    use serde_json::{Value as Json, json};
+
+    #[derive(Deserialize)]
+    #[serde(deny_unknown_fields)]
+    struct Written {
+        id: u64,
+        session: Option<String>,
+        method: String,
+        params: Json,
+    }
+
+    #[derive(Deserialize)]
+    #[serde(deny_unknown_fields)]
+    struct Received {
+        frame: String,
+        limits: Option<Bounds>,
+    }
+
+    #[derive(Deserialize)]
+    #[serde(deny_unknown_fields)]
+    struct Run {
+        plan: Planned,
+        steps: Vec<Step>,
+    }
+
+    #[derive(Deserialize)]
+    #[serde(deny_unknown_fields)]
+    struct Planned {
+        urls: Vec<String>,
+        marker: Option<String>,
+        viewport: Option<[u32; 2]>,
+        scale: Option<u32>,
+        wait: Option<String>,
+        settle_ms: Option<u64>,
+        within_ms: Option<u64>,
+        most_elements: Option<usize>,
+        limits: Option<Bounds>,
+    }
+
+    #[derive(Deserialize)]
+    #[serde(deny_unknown_fields)]
+    struct Step {
+        at_ms: i64,
+        start: Option<bool>,
+        tick: Option<bool>,
+        closed: Option<bool>,
+        frame: Option<Json>,
+    }
+
+    fn limits(given: Option<Bounds>) -> Limits {
+        Bounds::set(given, Limits::bytes, Limits::depth)
+    }
+
+    fn refused(error: &Error) -> Json {
+        let mut shown = json!({ "error": error.kind() });
+        if let Some(at) = error.offset() {
+            shown["at"] = json!(at);
+        }
+        shown
+    }
+
+    fn protocol(name: &str) -> Protocol {
+        Protocol::ALL
+            .into_iter()
+            .find(|protocol| protocol.name() == name)
+            .unwrap()
+    }
+
+    fn written(protocol: Protocol, input: Json) -> Json {
+        let written: Written = serde_json::from_value(input).unwrap();
+        let params = written.params.to_string();
+        let frame = if protocol == Protocol::Cdp {
+            cdp::command(
+                written.id,
+                written.session.as_deref(),
+                &written.method,
+                New::Raw(&params),
+            )
+        } else {
+            assert_eq!(written.session, None, "BiDi names no session");
+            bidi::command(written.id, &written.method, New::Raw(&params))
+        };
+        json!({ "ok": { "frame": frame.as_str() } })
+    }
+
+    fn raw(text: &str) -> Json {
+        serde_json::from_str(text).unwrap()
+    }
+
+    fn message(protocol: Protocol, input: Json) -> Json {
+        let received: Received = serde_json::from_value(input).unwrap();
+        let document = match read(&received.frame, limits(received.limits)) {
+            Ok(document) => document,
+            Err(error) => return refused(&error),
+        };
+        let message = match protocol {
+            Protocol::Cdp => cdp::message(&document),
+            _ => bidi::message(&document),
+        };
+        let shown = match message {
+            Err(error) => return refused(&error),
+            Ok(Message::Reply {
+                id,
+                session,
+                result,
+            }) => json!({ "reply": { "id": id, "session": session, "result": raw(result.raw()) } }),
+            Ok(Message::Failure { id, session, code }) => {
+                json!({ "failure": { "id": id, "session": session, "code": code } })
+            }
+            Ok(Message::Event {
+                method,
+                session,
+                params,
+            }) => json!({ "event": {
+                "method": method,
+                "session": session,
+                "params": params.map(|params| raw(params.raw())),
+            }}),
+            Ok(other) => json!({ "unknown": format!("{other:?}") }),
+        };
+        json!({ "ok": shown })
+    }
+
+    fn planned(planned: &Planned) -> Result<Plan, Error> {
+        let mut plan = Plan::new(&planned.urls)?;
+        if let Some(marker) = &planned.marker {
+            plan = plan.marker(marker)?;
+        }
+        if let Some([width, height]) = planned.viewport {
+            plan = plan.viewport(width, height)?;
+        }
+        if let Some(scale) = planned.scale {
+            plan = plan.scale(scale)?;
+        }
+        if let Some(name) = &planned.wait {
+            let wait = Wait::ALL.into_iter().find(|wait| wait.name() == name);
+            plan = plan.wait(wait.unwrap());
+        }
+        if let Some(settle) = planned.settle_ms {
+            plan = plan.settle(Duration::from_millis(settle));
+        }
+        if let Some(within) = planned.within_ms {
+            plan = plan.within(Duration::from_millis(within));
+        }
+        if let Some(most) = planned.most_elements {
+            plan = plan.most_elements(most);
+        }
+        Ok(plan.limits(limits(planned.limits)))
+    }
+
+    fn element(element: &Element) -> Json {
+        let rect = element.rect();
+        let mut shown = json!({
+            "name": element.name(),
+            "rect": { "x": rect.x, "y": rect.y, "width": rect.width, "height": rect.height },
+        });
+        match element.shot() {
+            Ok(png) => shown["png"] = json!(encode_base64(png)),
+            Err(skipped) => shown["skipped"] = json!(skipped.name()),
+        }
+        shown
+    }
+
+    fn page(page: &Page) -> Json {
+        json!({
+            "index": page.index(),
+            "url": page.url().as_str(),
+            "width": page.width(),
+            "height": page.height(),
+            "truncated": page.truncated(),
+            "png": encode_base64(page.png()),
+            "elements": page.elements().iter().map(element).collect::<Vec<Json>>(),
+        })
+    }
+
+    fn effect(effect: &Effect) -> Json {
+        match effect {
+            Effect::Send(frame) => json!({ "send": raw(frame.as_str()) }),
+            Effect::Wait(until) => json!({ "wait": until.as_millisecond() }),
+            Effect::Page(shot) => json!({ "page": page(shot) }),
+            Effect::Failed(failed) => json!({ "failed": {
+                "index": failed.index(),
+                "url": failed.url().as_str(),
+                "reason": failed.reason().name(),
+            }}),
+            Effect::Done => json!({ "done": true }),
+            other => json!({ "unknown": format!("{other:?}") }),
+        }
+    }
+
+    fn run(protocol: Protocol, input: Json) -> Json {
+        let run: Run = serde_json::from_value(input).unwrap();
+        let plan = match planned(&run.plan) {
+            Ok(plan) => plan,
+            Err(error) => return refused(&error),
+        };
+        let mut shots = Shots::new(plan, protocol);
+        let answers: Vec<Json> = run
+            .steps
+            .iter()
+            .map(|step| {
+                let now = Timestamp::from_millisecond(step.at_ms).unwrap();
+                let effects = if step.start == Some(true) {
+                    shots.start(now)
+                } else if step.tick == Some(true) {
+                    shots.tick(now)
+                } else if step.closed == Some(true) {
+                    shots.closed()
+                } else {
+                    let frame = match step.frame.as_ref().unwrap() {
+                        Json::String(text) => text.clone(),
+                        other => other.to_string(),
+                    };
+                    shots.received(now, &frame)
+                };
+                let last = effects.last();
+                let ends = shots.deadline().map(Effect::Wait);
+                assert_eq!(
+                    last.filter(|last| matches!(last, Effect::Wait(_))),
+                    ends.as_ref(),
+                    "a call ends with the wait the deadline names"
+                );
+                json!({ "out": effects.iter().map(effect).collect::<Vec<Json>>() })
+            })
+            .collect();
+        json!({ "ok": answers })
+    }
+
+    fn answer_case(case: &str, input: Json) -> Json {
+        let mut kinds = case.split('/');
+        match (kinds.next(), kinds.next()) {
+            (Some(name @ ("cdp" | "bidi")), Some("command")) => written(protocol(name), input),
+            (Some(name @ ("cdp" | "bidi")), Some("message")) => message(protocol(name), input),
+            (Some("shots"), Some(name)) => run(protocol(name), input),
+            _ => json!({ "unknown": case }),
+        }
+    }
+
+    #[test]
+    fn every_vector_is_answered_as_it_expects() {
+        let answered = lunarlight_testkit::vectors::answer_vectors(
+            concat!(env!("CARGO_MANIFEST_DIR"), "/../../vectors/browser"),
+            "browser",
+            |vector: Vector<Json>| {
+                let answer = answer_case(&vector.case, vector.input);
+                (vector.expect, answer)
+            },
+        )
+        .unwrap();
+        assert!(answered >= 219, "{answered} vectors");
+    }
+}

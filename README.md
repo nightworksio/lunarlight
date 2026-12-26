@@ -51,7 +51,7 @@ WebAssembly, C, Python and Go, held to one answer by shared test vectors.
 | Formats | `json` · `yaml` · `xml` · `csv` · `config` · `schema` · `codegen` · `cbor` · `units` · `encoding` | [formats](.docs/components/formats.md) |
 | Text | `locale` · `messageformat` · `markdown` · `lines` · `glob` · `named` · `unicode` | [text](.docs/components/text.md) |
 | Money | `statement` · `ident` | [money](.docs/components/money.md) |
-| The web | `feed` · `crawl` · `jsonld` · `hls` · `activitypub` | [web](.docs/components/web.md) |
+| The web | `feed` · `crawl` · `jsonld` · `hls` · `activitypub` · `browser` | [web](.docs/components/web.md) |
 | Services | `oauth` · `aws` · `llm` · `mail` · `chat` · `gateway` · `forge` · `registry` · `oci` · `translate` | [services](.docs/components/services.md) |
 | State | `store` · `files`, with a backend per database | [storage](.docs/components/storage.md) |
 | Code | `facts` · `codeowners` · `ci` · `version` · `check` | [code](.docs/components/code.md) |
