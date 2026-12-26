@@ -28,6 +28,7 @@ const ASKED = [
     'parse',
     'arguments',
     'pseudo',
+    'pseudo_laravel',
     'check',
     'compare',
     'format',
@@ -59,6 +60,8 @@ export function answer(input: Fields): unknown {
             );
         case 'pseudo':
             return list(given).map((group) => pseudo(fields(group), written));
+        case 'pseudo_laravel':
+            return list(given).map((group) => pseudo(fields(group), 'laravel'));
         case 'check':
             return each(given, (locale, all) =>
                 texts(all, (one) => findings(read(one).check(locale))),
@@ -400,7 +403,7 @@ function texts(given: unknown, answered: (text: string) => unknown): unknown {
 }
 
 /** Each message of a group as its options write it, or why nothing is written: the kind, and for a message that cannot be read its first error. */
-function pseudo(group: Fields, syntax: Syntax): unknown {
+function pseudo(group: Fields, syntax: Syntax | 'laravel'): unknown {
     const options = fields(group['options']);
     const made = (): Pseudo =>
         options['preset'] === undefined
@@ -413,7 +416,7 @@ function pseudo(group: Fields, syntax: Syntax): unknown {
             : Pseudo.preset(text(options['preset']) as PseudoPreset);
     return texts(group['messages'], (one) => {
         try {
-            return made().write(one, syntax);
+            return syntax === 'laravel' ? made().laravel(one) : made().write(one, syntax);
         } catch (error) {
             if (error instanceof PseudoRefused) {
                 return [error.kind];

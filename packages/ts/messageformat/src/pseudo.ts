@@ -7,6 +7,9 @@
 // and markup as its source writes it, byte for byte: only the text of a pattern is written anew,
 // from what the reader read it as, with the escapes its syntax asks for. A tag in a text, such as
 // `<b>`, is markup too, and is written as it was read.
+//
+// A plain message of Laravel is written the same way, segment by segment: the condition a segment
+// begins with, the `|` between two and each `:name` are the source's own.
 import { holdsControl, lossy, points, utf8, wholeWithin } from '@nightworksio/lunarlight-bytes';
 import { type Code, type Explain, Problem } from '@nightworksio/lunarlight-problem';
 
@@ -29,10 +32,10 @@ const MOST_BRACKET_BYTES = 16;
 /** What a text is lengthened with. */
 const FILLER = '~';
 /**
- * The characters a bracket may not hold, because MF1 or MF2 gives them a meaning in text or at its
- * start, or because they write a tag.
+ * The characters a bracket may not hold, because MF1, MF2 or Laravel gives them a meaning in text
+ * or at its start, or because they write a tag.
  */
-const BRACKET_REFUSED = String.raw`{}#'\|.<>`;
+const BRACKET_REFUSED = String.raw`{}#'\|.<>:`;
 /** What `a` to `z` are written as, in that order. */
 const LOWER = 'áƀçðéƒĝĥíĵķļɱñöþǫŕšţüṽŵẋýž';
 /** What `A` to `Z` are written as, in that order. */
@@ -40,6 +43,49 @@ const UPPER = 'ÅƁÇÐÉƑĜĤÎĴĶĻṀÑÖÞǪŔŠŢÛṼŴẊÝŽ';
 
 /** The white space that text is not lengthened for, so that the filler is written before what a text ends in of it. */
 const BLANK = ' \t\n\r';
+
+/** What PHP's `\s` is without Unicode: a space, and a tab to a carriage return. */
+const SPACE = ' \t\n\v\f\r';
+
+/** What Laravel's pattern lets a condition hold. */
+const HELD = '0123456789-?*,.';
+
+/** Whether `text` has one of the characters of `among` at `at`. */
+function one(text: string, at: number, among: string): boolean {
+    const character = text[at];
+    return character !== undefined && among.includes(character);
+}
+
+/** Where `text` goes on after the characters of `among` it has from `at`. */
+function past(text: string, at: number, among: string): number {
+    let end = at;
+    while (one(text, end, among)) {
+        end++;
+    }
+    return end;
+}
+
+/**
+ * How much of `segment`, a segment of a plain message of Laravel, is the condition it begins with,
+ * and 0 where it begins with none: Laravel's pattern, a `{` or `[`, what a condition may hold, and
+ * a `}` or `]`, with space before each. It is read once from its start, as the Rust crate reads
+ * it, so that no text is read in more time than its length asks.
+ */
+function conditioned(segment: string): number {
+    const open = past(segment, 0, SPACE);
+    if (!one(segment, open, '{[')) {
+        return 0;
+    }
+    const close = past(segment, past(segment, past(segment, open + 1, SPACE), HELD), SPACE);
+    return one(segment, close, '}]') ? close + 1 : 0;
+}
+
+/**
+ * A placeholder of Laravel, as the Rust crate reads one: a colon that follows no letter, digit, `_`
+ * or colon, a letter or `_` after it, and the letters, digits and `_` after that. So the colons of
+ * `10:30`, `Class::method` and `Note:done` begin none.
+ */
+const NAME = /(?<![\p{Alphabetic}\p{N}_:]):[\p{Alphabetic}_][\p{Alphabetic}\p{N}_]*/gu;
 
 /** What each kind says. */
 const WORDS: Readonly<Record<PseudoRefusedKind, string>> = {
@@ -109,8 +155,8 @@ export class Pseudo {
     /** What a text is lengthened with. */
     static readonly FILLER: string = FILLER;
     /**
-     * The characters a bracket may not hold, because MF1 or MF2 gives them a meaning in text or at
-     * its start, or because they write a tag.
+     * The characters a bracket may not hold, because MF1, MF2 or Laravel gives them a meaning in
+     * text or at its start, or because they write a tag.
      */
     static readonly BRACKET_REFUSED: string = BRACKET_REFUSED;
     /** What `a` to `z` are written as, in that order. */
@@ -199,11 +245,84 @@ export class Pseudo {
         const tree = treeOf(Message.parse(text, syntax));
         const writer = new Writer(this, tree.mf2, utf8(text));
         writer.message(tree.pattern);
-        if (utf8(writer.written).length > MOST_BYTES) {
-            throw new PseudoRefused('pseudo_too_long');
-        }
-        return writer.written;
+        return bounded(writer.written);
     }
+
+    /**
+     * `text`, a plain message of Laravel, written as a pseudo-localised one: what `__` and
+     * `trans_choice` take.
+     *
+     * - Each segment is written by itself, as each text of {@link Pseudo.write} is: accented,
+     *   lengthened and with its tags as they are. The `|` between two segments and the condition
+     *   one begins with, as `{0}` and `[2,*]`, are the source's own.
+     * - A placeholder, a `:name` as the Rust crate reads one, is written as it is and is not
+     *   lengthened for, in whatever case the name is written. A colon that begins none, as that of
+     *   `10:30` and `Note:done`, is text.
+     * - The brackets go around what each segment says, within the white space it begins and ends
+     *   with, which Laravel trims. A segment without a condition that would begin with one in its
+     *   brackets, as `5` in `[` and `]`, is written without them.
+     * - A bracket is left out where it would make another placeholder of the one next to it: the
+     *   opening one that ends with a letter, a digit or `_` before a segment that begins with a
+     *   placeholder, and the closing one that begins so after a segment that ends with a
+     *   placeholder or a colon.
+     *
+     * What is written has the segments, the conditions and the placeholders of its source, no more
+     * and no fewer, and written again it has the same accents, and is lengthened and bracketed
+     * once more.
+     *
+     * @throws {@link PseudoRefused} for a message longer than {@link Message.MOST_BYTES}, or one
+     * that would be written longer
+     */
+    laravel(text: string): string {
+        const segments = bounded(whole(text)).split('|');
+        const written = segments.map((segment) => {
+            const condition = conditioned(segment);
+            return (
+                segment.slice(0, condition) +
+                this.#segment(segment.slice(condition), condition === 0)
+            );
+        });
+        return bounded(written.join('|'));
+    }
+
+    /**
+     * What a segment of Laravel says, as it is written. `bare` is whether it begins with no
+     * condition, so that what it is written as may not begin with one either.
+     */
+    #segment(text: string, bare: boolean): string {
+        const start = past(text, 0, SPACE);
+        const rest = text.slice(start);
+        // From the end by hand: a pattern that ends there is tried from every space before it.
+        let end = rest.length;
+        while (one(rest, end - 1, SPACE)) {
+            end--;
+        }
+        const said = rest.slice(0, end);
+        const lead = text.slice(0, start);
+        const tail = rest.slice(said.length);
+        const tags = tagged([{ type: 'text', text: said, start: 0, end: 0 }]).get(0) ?? [];
+        const names = Array.from(said.matchAll(NAME), (name): Tag => [
+            name.index,
+            name.index + name[0].length,
+        ]);
+        // A letter, a digit or `_` before a colon makes text of a placeholder, and one after a name
+        // or a colon makes another of it.
+        const first = names[0]?.[0] === 0;
+        const last = names.at(-1)?.[1] === said.length || said.endsWith(':');
+        const open = first && /[\p{Alphabetic}\p{N}_]$/u.test(this.open) ? '' : this.open;
+        const close = last && /^[\p{Alphabetic}\p{N}_]/u.test(this.close) ? '' : this.close;
+        const body = lengthened(this, said, [...tags, ...names]).join('');
+        const bracketed = lead + open + body + close + tail;
+        return bare && conditioned(bracketed) > 0 ? lead + body + tail : bracketed;
+    }
+}
+
+/** What was written, where it is no longer than a message that is read. */
+function bounded(written: string): string {
+    if (utf8(written).length > MOST_BYTES) {
+        throw new PseudoRefused('pseudo_too_long');
+    }
+    return written;
 }
 
 /** Whether a bracket may not hold it. */
@@ -222,6 +341,34 @@ const ACCENTS: ReadonlyMap<string, string> = new Map(
 /** The letter as it is accented, and every other character as it is. */
 function accented(character: string): string {
     return ACCENTS.get(character) ?? character;
+}
+
+/**
+ * A text accented and lengthened, but for what of it is `kept`: the tags and names in it. The
+ * filler is after the last character it is written for, so before the white space, the tag and the
+ * name a text ends in.
+ */
+function lengthened(options: Pseudo, text: string, kept: readonly Tag[]): string[] {
+    const { accents, share } = options;
+    const plain: string[] = [];
+    // Where the text is read, how many of its characters are lengthened for, and where in what is
+    // written the last of them ends.
+    let at = 0;
+    let counted = 0;
+    let last = 0;
+    for (const next of text) {
+        const within = kept.some(([start, end]) => start <= at && at < end);
+        const said = !within && !BLANK.includes(next);
+        plain.push(accents && !within ? accented(next) : next);
+        if (said) {
+            counted++;
+            last = plain.length;
+        }
+        at += next.length;
+    }
+    const filler = Array.from(FILLER.repeat(Math.ceil((counted * share) / 100)));
+    plain.splice(last, 0, ...filler);
+    return plain;
 }
 
 /**
@@ -335,29 +482,10 @@ class Writer {
 
     /**
      * A text as it is written: accented and lengthened but for its `tags`, and with the escapes of
-     * the syntax. The filler is after the last character it is written for, so before the white
-     * space and the tag a text ends in.
+     * the syntax.
      */
     text(text: string, hash: boolean, tags: readonly Tag[]): string {
-        const { accents, share } = this.#options;
-        const plain: string[] = [];
-        // Where the text is read, how many of its characters are lengthened for, and where in
-        // what is written the last of them ends.
-        let at = 0;
-        let counted = 0;
-        let last = 0;
-        for (const next of text) {
-            const within = tags.some(([start, end]) => start <= at && at < end);
-            const said = !within && !BLANK.includes(next);
-            plain.push(accents && !within ? accented(next) : next);
-            if (said) {
-                counted++;
-                last = plain.length;
-            }
-            at += next.length;
-        }
-        const filler = Array.from(FILLER.repeat(Math.ceil((counted * share) / 100)));
-        plain.splice(last, 0, ...filler);
+        const plain = lengthened(this.#options, text, tags);
         return this.#mf2 ? escaped(plain) : quoted(plain, hash);
     }
 }
