@@ -163,6 +163,33 @@ write. What is missing is refused as the application starts.
       handed to the handler as a value, and pages, mails and problems are
       written in it by `messageformat`.
 
+## An app in the browser
+
+- [ ] **P10.80 A built single-page app is served.** (M) Its files are handed
+      over as bytes. One whose name holds its content's hash is kept for a
+      year, and the page is asked for again each time. Brotli and gzip are
+      made beforehand and chosen by `Accept-Encoding`. A path the app does
+      not name, and a file that is not there, is a `404` and never the page.
+      The page's policy is made of the page: its own files, its own inline
+      scripts by their hashes, its own WebAssembly, and nothing else.
+      `spa` is the engine, which knows no Moth, and `moth-spa` joins it: a
+      route for each file and path, so one that hides another is refused as
+      the application is built.
+- [ ] **P10.81 A browser asks its application.** (M) `client` sends and reads
+      an application's own types over the `Http` port, and `egress-fetch`
+      gives that port over a page's `fetch`. A `Problem` (RFC 9457) is read
+      back, a session that ended is told from a refusal, a failure and being
+      offline, and a caller names the statuses it reads beside success. A
+      question is given up as its page is left, as a newer one is asked, and
+      by a time limit. `moth-contract` describes such a status, and its
+      written clients read it alike.
+- [ ] **P10.82 From a crate to the files that are served.** (M) `bundle`, a
+      native tool, makes a crate for the browser into files: `wasm-bindgen`
+      and `wasm-opt` at pinned versions held to their hashes, each file named
+      by its hash, the page written with those names, the encodings, and the
+      list `spa` reads. The same input is the same bytes, a module past the
+      caller's budget fails, and a failure names its step.
+
 ## Running it
 
 - [x] **P10.69 Logs a machine reads.** (M) A line has typed fields, the trace
