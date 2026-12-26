@@ -214,6 +214,13 @@ The others are in [L2 engines](l2.md),
   DevTools Protocol's box model does neither of. It answers the page's
   size and, for each marked element, its name and its box in whole CSS
   pixels of the document.
+- `cdp` tries a page as a person does too. `press` is the two commands of a
+  key named with its modifiers, `Shift+Tab` or `j`, by which a browser moves
+  the focus and presses a button, as it does for no event a script makes.
+  `compose` and `insert` are an input method's, a text held and a text
+  settled. `exposed` reads `Accessibility.getFullAXTree`: the role, name,
+  description, value and states of each element, as a screen reader is
+  handed them, without those it is not. `BiDi` has no such tree.
 - Nothing a page answers is trusted. A plan takes `http` and `https`
   addresses with a host and no login, 2048 bytes and 256 pages at most;
   a marker is `[a-z][a-z0-9-]*`, 64 bytes at most; a viewport's side is
@@ -254,6 +261,11 @@ The others are in [L2 engines](l2.md),
   temporary directory and removes, and reads where the browser listens
   from the profile (`DevToolsActivePort`) or the browser's output; or it
   takes a running browser's `--endpoint`. It never downloads a browser.
+- The library of `lunarlight-shots` has a `Tab` beside the run: gone to an
+  address in, told of keys and of a composition, and asked for an
+  expression, an event or the tree. Each wait is for one of those and has the
+  time the tab was given, after which it names what did not come; none is a
+  length of time. A test of a page drives it.
 - The command's one connection is to `ws://` at a loopback host, through
   `egress-tokio`, held to a policy that lists that host alone and reaches
   it directly. It writes `page-<n>.png`, `page-<n>-<p>-<name>.png` and

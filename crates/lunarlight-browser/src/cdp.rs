@@ -11,6 +11,14 @@
 //! protocol (<https://chromedevtools.github.io/devtools-protocol/>), but
 //! for `captureBeyondViewport`, which the protocol marks as experimental
 //! and every full-page capture is taken with.
+//!
+//! Beside them are the commands that try a page as a person does: [`press`]
+//! a key, [`compose`] a text by an input method, and read the [`tree`] of
+//! what a screen reader is handed. The protocol marks the last two as
+//! experimental.
+
+mod keys;
+mod seen;
 
 use lunarlight_json::{Document, New, Node, Value};
 
@@ -18,6 +26,9 @@ use crate::error::{Error, Reason};
 use crate::frame::{Frame, Message, hundredths, object, optional, string};
 use crate::plan::Wait;
 use crate::wire::{Ask, Heard, SCRIPT, WORLD};
+
+pub use keys::{HELD, KEYS, Keystroke, compose, insert, press};
+pub use seen::{Exposed, exposed, tree};
 
 /// The lifecycle events of how many navigations a run remembers while it
 /// waits for the reply that names its own: a page with frames reaches a

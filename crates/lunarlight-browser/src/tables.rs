@@ -6,7 +6,7 @@ use lunarlight_testkit::tables::Tables;
 use serde_json::json;
 
 use crate::bidi::DESTROYED;
-use crate::cdp::MOST_REACHED;
+use crate::cdp::{HELD, KEYS, MOST_REACHED};
 use crate::page::SIGNATURE;
 use crate::{
     CLOSE, LEAST_SCALE, Limits, MARKER, MOST_COORDINATE, MOST_ELEMENTS, MOST_MARKER, MOST_NAME,
@@ -21,6 +21,8 @@ fn the_tables_are_the_constants() {
         .check(&json!({
             "CLOSE": CLOSE,
             "DESTROYED": DESTROYED,
+            "HELD": HELD,
+            "KEYS": KEYS,
             "LEAST_SCALE": LEAST_SCALE,
             "LIMITS": { "bytes": limits.most_bytes(), "depth": limits.most_depth() },
             "MARKER": MARKER,

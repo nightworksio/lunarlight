@@ -15,7 +15,10 @@
 //!
 //! - `cdp`: the Chrome `DevTools` Protocol's frames, which Chrome, Chromium
 //!   and Edge speak. A command is written with its id and the session it
-//!   is for, and a reply, an error or an event is read.
+//!   is for, and a reply, an error or an event is read. A page is tried by
+//!   it as by a person: a key pressed, a text composed by an input method,
+//!   and the role, name and states of each element as a screen reader is
+//!   handed them.
 //! - `bidi`: `WebDriver` `BiDi`'s frames, which Firefox speaks, and a driver
 //!   of any browser. A command is written with its id, and a success, an
 //!   error or an event is read.
