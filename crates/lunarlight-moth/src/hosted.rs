@@ -12,6 +12,10 @@ use crate::start::StartError;
 #[cfg(feature = "schedule")]
 const JOBS: &str = "its scheduled jobs";
 
+/// What the work an application does once it has answered is called where its
+/// host does none.
+const AFTERWARDS: &str = "the work it does once it has answered";
+
 /// What a feature crate adds to an application: the consumers of its
 /// queues, its workflows, the contract of its routes.
 ///
@@ -122,7 +126,9 @@ impl Runs {
     /// The same, doing the work the application does once it has answered:
     /// a host that asks for it through
     /// [`App::afterwards`](crate::App::afterwards) wherever it answered or
-    /// ran a job.
+    /// ran a job. One that cannot work once an answer is sent leaves this
+    /// out, and an application that keeps a mail or a span for then is
+    /// refused as it starts.
     pub fn afterwards(mut self) -> Self {
         self.kinds.push(TypeId::of::<Afterwards>());
         self
@@ -217,9 +223,15 @@ impl<C: Send + Sync + 'static, K: Hold> App<C, K> {
         #[cfg(not(feature = "schedule"))]
         let jobs: Option<&'static str> = None;
         let jobs = jobs.filter(|_| !runs.has(TypeId::of::<Jobs>()));
+        let left = self.has_afters() && !runs.has(TypeId::of::<Afterwards>());
+        let after = left.then_some(AFTERWARDS);
         let parts = self.features.0.iter();
         let parts = parts.filter(|kept| !runs.has(kept.kind));
-        let work: Vec<&'static str> = parts.filter_map(|kept| kept.work).chain(jobs).collect();
+        let work: Vec<&'static str> = parts
+            .filter_map(|kept| kept.work)
+            .chain(jobs)
+            .chain(after)
+            .collect();
         if work.is_empty() {
             Ok(())
         } else {

@@ -30,8 +30,9 @@ lunarlight_port::port! {
     /// its answer; between two of Lambda's invocations; and each second,
     /// and once more as it stops, in a native process.
     ///
-    /// A host says that it does with
-    /// [`Runs::afterwards`](crate::Runs::afterwards).
+    /// A host says that it does with [`Runs::afterwards`](crate::Runs::afterwards),
+    /// and an application that has such work does not start on one that does
+    /// not.
     pub trait After: Sync {
         /// The work to do now, or `None` where there is none: `then` says
         /// what the host does once it is done, so whether what is held may
@@ -56,6 +57,11 @@ impl Afters {
     /// The same, doing `after` beside those before it.
     pub(crate) fn push(&mut self, after: Box<dyn DynAfter + Send>) {
         self.0.push(after);
+    }
+
+    /// Whether it was handed none.
+    pub(crate) fn is_empty(&self) -> bool {
+        self.0.is_empty()
     }
 
     /// What each has to do now, or `None` where none has any. Each is done

@@ -326,6 +326,12 @@ impl<C: Send + Sync + 'static, K: Hold> App<C, K> {
         self
     }
 
+    /// Whether it does any work once it has answered, which its host is to
+    /// ask for.
+    pub(crate) fn has_afters(&self) -> bool {
+        !self.afters.is_empty()
+    }
+
     /// The work it does now that it has answered, each [`After`]'s beside
     /// the others, or `None` where none has any: what its host runs where it
     /// can do work that answers no one, `then` saying whether the host goes

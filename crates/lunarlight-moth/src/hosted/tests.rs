@@ -81,6 +81,26 @@ fn no_step_of_an_application_its_host_leaves_undone_is_run() {
     assert!(left(app, Runs::nothing()).is_some());
 }
 
+/// Work an application does once it has answered, here none.
+struct Quiet;
+
+impl crate::After for Quiet {
+    fn after(&self, _: crate::Then) -> Option<lunarlight_port::Boxed<'static, ()>> {
+        None
+    }
+}
+
+#[test]
+fn a_host_that_does_nothing_once_it_has_answered_refuses_an_application_that_does() {
+    let app = || App::new(()).after(Quiet);
+    let refused =
+        "the application keeps what its host does not run: the work it does once it has answered";
+    assert_eq!(left(app(), Runs::nothing()).as_deref(), Some(refused));
+    assert_eq!(left(app(), Runs::nothing().afterwards()), None);
+    assert_eq!(left(app(), Runs::everything()), None);
+    assert_eq!(left(App::new(()), Runs::nothing()), None);
+}
+
 #[cfg(feature = "schedule")]
 #[test]
 fn a_host_that_fires_no_job_refuses_an_application_that_has_one() {
