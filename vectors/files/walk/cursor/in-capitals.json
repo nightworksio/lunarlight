@@ -1,0 +1,47 @@
+{
+  "component": "files",
+  "case": "walk/cursor/in-capitals",
+  "input": {
+    "adapter": "std",
+    "directory": ".",
+    "deep": true,
+    "after": "W1.STD.D.2.612F62..68421CE151CDCE4F",
+    "entries": [
+      {
+        "path": "a0",
+        "kind": "file"
+      },
+      {
+        "path": "a",
+        "kind": "directory"
+      },
+      {
+        "path": "a/c",
+        "kind": "file"
+      },
+      {
+        "path": "a/b",
+        "kind": "other"
+      },
+      {
+        "path": "a.txt",
+        "kind": "file"
+      },
+      {
+        "path": "a/d",
+        "kind": "directory"
+      },
+      {
+        "path": "a/d/e",
+        "kind": "file"
+      },
+      {
+        "path": "empty",
+        "kind": "directory"
+      }
+    ]
+  },
+  "expect": {
+    "error": "bad_cursor"
+  }
+}

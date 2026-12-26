@@ -1,0 +1,37 @@
+{
+  "component": "files",
+  "case": "walk/cursor/a-directory-all-of-which-was-named",
+  "input": {
+    "adapter": "std",
+    "directory": ".",
+    "deep": true,
+    "depth": 1,
+    "after": "w1.std.d.3.62..fe4d3bcb228a679b",
+    "entries": [
+      {
+        "path": "a",
+        "kind": "directory"
+      },
+      {
+        "path": "a/x",
+        "kind": "file"
+      },
+      {
+        "path": "c",
+        "kind": "file"
+      }
+    ]
+  },
+  "expect": {
+    "ok": {
+      "found": [
+        {
+          "path": "c",
+          "kind": "file"
+        }
+      ],
+      "next": null,
+      "pin": null
+    }
+  }
+}

@@ -1,0 +1,47 @@
+{
+  "component": "files",
+  "case": "walk/too-deep/a-directory-as-deep-as-it-goes",
+  "input": {
+    "adapter": "std",
+    "directory": ".",
+    "deep": true,
+    "depth": 2,
+    "entries": [
+      {
+        "path": "a0",
+        "kind": "file"
+      },
+      {
+        "path": "a",
+        "kind": "directory"
+      },
+      {
+        "path": "a/c",
+        "kind": "file"
+      },
+      {
+        "path": "a/b",
+        "kind": "other"
+      },
+      {
+        "path": "a.txt",
+        "kind": "file"
+      },
+      {
+        "path": "a/d",
+        "kind": "directory"
+      },
+      {
+        "path": "a/d/e",
+        "kind": "file"
+      },
+      {
+        "path": "empty",
+        "kind": "directory"
+      }
+    ]
+  },
+  "expect": {
+    "error": "too_deep"
+  }
+}

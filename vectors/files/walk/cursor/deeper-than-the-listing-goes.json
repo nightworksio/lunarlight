@@ -1,0 +1,20 @@
+{
+  "component": "files",
+  "case": "walk/cursor/deeper-than-the-listing-goes",
+  "input": {
+    "adapter": "std",
+    "directory": ".",
+    "deep": true,
+    "depth": 1,
+    "after": "w1.std.d.1.612f62..d3773393dc39486e",
+    "entries": [
+      {
+        "path": "z",
+        "kind": "file"
+      }
+    ]
+  },
+  "expect": {
+    "error": "bad_cursor"
+  }
+}

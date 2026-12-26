@@ -1,0 +1,29 @@
+{
+  "component": "files",
+  "case": "walk/cursor/as-deep-as-the-listing-goes",
+  "input": {
+    "adapter": "std",
+    "directory": ".",
+    "deep": true,
+    "depth": 2,
+    "after": "w1.std.d.1.612f62..d3773393dc39486e",
+    "entries": [
+      {
+        "path": "z",
+        "kind": "file"
+      }
+    ]
+  },
+  "expect": {
+    "ok": {
+      "found": [
+        {
+          "path": "z",
+          "kind": "file"
+        }
+      ],
+      "next": null,
+      "pin": null
+    }
+  }
+}

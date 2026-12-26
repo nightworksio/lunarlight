@@ -1,0 +1,19 @@
+{
+  "component": "files",
+  "case": "walk/too-large/none-taken",
+  "input": {
+    "adapter": "std",
+    "directory": ".",
+    "deep": true,
+    "most": 0,
+    "entries": [
+      {
+        "path": "a",
+        "kind": "file"
+      }
+    ]
+  },
+  "expect": {
+    "error": "too_large"
+  }
+}

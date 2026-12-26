@@ -1,0 +1,32 @@
+{
+  "component": "files",
+  "case": "walk/page/of-none-is-one",
+  "input": {
+    "adapter": "std",
+    "directory": ".",
+    "deep": true,
+    "page": 0,
+    "entries": [
+      {
+        "path": "a",
+        "kind": "file"
+      },
+      {
+        "path": "b",
+        "kind": "file"
+      }
+    ]
+  },
+  "expect": {
+    "ok": {
+      "found": [
+        {
+          "path": "a",
+          "kind": "file"
+        }
+      ],
+      "next": "w1.std.d.1.61..201d30e3ce12829e",
+      "pin": null
+    }
+  }
+}

@@ -1,0 +1,23 @@
+{
+  "component": "files",
+  "case": "walk/too-deep/a-depth-of-nothing-is-one",
+  "input": {
+    "adapter": "std",
+    "directory": ".",
+    "deep": true,
+    "depth": 0,
+    "entries": [
+      {
+        "path": "a",
+        "kind": "file"
+      },
+      {
+        "path": "b",
+        "kind": "directory"
+      }
+    ]
+  },
+  "expect": {
+    "error": "too_deep"
+  }
+}

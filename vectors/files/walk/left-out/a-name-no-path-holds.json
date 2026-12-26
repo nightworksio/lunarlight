@@ -1,0 +1,51 @@
+{
+  "component": "files",
+  "case": "walk/left-out/a-name-no-path-holds",
+  "input": {
+    "adapter": "std",
+    "directory": ".",
+    "deep": true,
+    "entries": [
+      {
+        "path": "a\\b",
+        "kind": "file"
+      },
+      {
+        "path": "a//b",
+        "kind": "file"
+      },
+      {
+        "path": "kept",
+        "kind": "file"
+      },
+      {
+        "path": "no\\way",
+        "kind": "directory"
+      },
+      {
+        "path": "no\\way/in",
+        "kind": "file"
+      },
+      {
+        "path": "a/./b",
+        "kind": "file"
+      },
+      {
+        "path": "..",
+        "kind": "file"
+      }
+    ]
+  },
+  "expect": {
+    "ok": {
+      "found": [
+        {
+          "path": "kept",
+          "kind": "file"
+        }
+      ],
+      "next": null,
+      "pin": null
+    }
+  }
+}
