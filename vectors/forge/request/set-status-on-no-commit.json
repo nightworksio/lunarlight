@@ -1,0 +1,16 @@
+{
+  "component": "forge",
+  "case": "request/set-status-on-no-commit",
+  "input": {
+    "forge": "gitlab",
+    "call": {
+      "set_status": {
+        "sha": "",
+        "state": "pending"
+      }
+    }
+  },
+  "expect": {
+    "error": "bad_name"
+  }
+}

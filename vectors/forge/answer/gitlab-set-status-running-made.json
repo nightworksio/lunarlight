@@ -1,0 +1,31 @@
+{
+  "component": "forge",
+  "case": "answer/gitlab-set-status-running-made",
+  "input": {
+    "forge": "gitlab",
+    "call": {
+      "set_status": {
+        "sha": "6dcb09b5b57875f334f61aebed695e2e4193db5e",
+        "state": "running"
+      }
+    },
+    "status": 201,
+    "headers": [],
+    "body": "{\"author\": null, \"name\": \"ci/lint\", \"sha\": \"6dcb09b5b57875f334f61aebed695e2e4193db5e\", \"status\": \"running\", \"coverage\": null, \"description\": null, \"id\": 93, \"target_url\": null, \"ref\": \"main\", \"started_at\": \"2026-12-01T10:00:01Z\", \"created_at\": \"2026-12-01T10:00:00Z\", \"allow_failure\": false, \"finished_at\": null}"
+  },
+  "expect": {
+    "ok": {
+      "id": 93,
+      "context": "ci/lint",
+      "state": "pending",
+      "said": "running",
+      "description": null,
+      "url": null,
+      "sha": "6dcb09b5b57875f334f61aebed695e2e4193db5e",
+      "creator": null,
+      "allowed_to_fail": false,
+      "created": "2026-12-01T10:00:00Z",
+      "updated": "2026-12-01T10:00:01Z"
+    }
+  }
+}

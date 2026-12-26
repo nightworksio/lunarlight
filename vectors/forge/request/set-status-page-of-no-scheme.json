@@ -1,0 +1,17 @@
+{
+  "component": "forge",
+  "case": "request/set-status-page-of-no-scheme",
+  "input": {
+    "forge": "github",
+    "call": {
+      "set_status": {
+        "sha": "6dcb09b5b57875f334f61aebed695e2e4193db5e",
+        "state": "pending",
+        "target_url": "ci.example/runs/7"
+      }
+    }
+  },
+  "expect": {
+    "error": "bad_url"
+  }
+}

@@ -1,0 +1,22 @@
+{
+  "component": "forge",
+  "case": "answer/gitlab-set-status-made-without-its-id",
+  "input": {
+    "forge": "gitlab",
+    "call": {
+      "set_status": {
+        "sha": "6dcb09b5b57875f334f61aebed695e2e4193db5e",
+        "state": "failed",
+        "context": "ci/lint",
+        "description": "2 findings",
+        "target_url": "https://ci.example/runs/7"
+      }
+    },
+    "status": 201,
+    "headers": [],
+    "body": "{\"author\": {\"id\": 28, \"username\": \"janedoe\", \"name\": \"Jane Doe\", \"state\": \"active\"}, \"name\": \"ci/lint\", \"sha\": \"6dcb09b5b57875f334f61aebed695e2e4193db5e\", \"status\": \"failed\", \"coverage\": null, \"description\": \"2 findings\", \"target_url\": \"https://ci.example/runs/7\", \"ref\": \"main\", \"started_at\": null, \"created_at\": \"2026-12-01T10:00:00Z\", \"allow_failure\": false, \"finished_at\": \"2026-12-01T10:00:05Z\"}"
+  },
+  "expect": {
+    "error": "malformed"
+  }
+}

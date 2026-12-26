@@ -1,0 +1,16 @@
+{
+  "component": "forge",
+  "case": "request/gitlab-update-check-run-is-github-s-alone",
+  "input": {
+    "forge": "gitlab",
+    "call": {
+      "update_check_run": {
+        "id": 4,
+        "status": "queued"
+      }
+    }
+  },
+  "expect": {
+    "error": "unsupported"
+  }
+}
