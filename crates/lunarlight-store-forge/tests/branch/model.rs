@@ -567,6 +567,7 @@ impl State {
             return answer(404, &json!({"message": "Not Found"}));
         };
         let from = if below.is_empty() { 0 } else { below.len() + 1 };
+        let entries = level(entries, below, query);
         let written: Vec<Value> = entries
             .iter()
             .map(|(path, sha, directory)| {
@@ -604,7 +605,7 @@ impl State {
             let Some(entries) = self.tree(reference, &below) else {
                 return Some(answer(404, &json!({"message": "404 Tree Not Found"})));
             };
-            let written: Vec<Value> = entries
+            let written: Vec<Value> = level(entries, &below, query)
                 .iter()
                 .map(|(path, sha, directory)| {
                     let (mode, kind) = self.kind(path, *directory);
@@ -833,6 +834,27 @@ impl Written {
             revision: text(file, revision),
         })
     }
+}
+
+/// Those of `entries`, each below `below`, that `query` asks for: every one
+/// where it asks for the levels below too, and else those of the directory
+/// itself.
+fn level(
+    entries: Vec<(String, String, bool)>,
+    below: &str,
+    query: &BTreeMap<String, String>,
+) -> Vec<(String, String, bool)> {
+    let deep = query.contains_key("recursive");
+    let inside = |path: &str| {
+        path.strip_prefix(below)
+            .unwrap_or(path)
+            .trim_start_matches('/')
+            .contains('/')
+    };
+    entries
+        .into_iter()
+        .filter(|(path, _, _)| deep || !inside(path))
+        .collect()
 }
 
 /// The page `query` asks for of `entries`, and whether there are more.

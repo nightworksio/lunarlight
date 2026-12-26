@@ -1,16 +1,16 @@
 //! The listing of a store: the files of a branch that hold its values, and
 //! what each holds.
 
-use std::collections::BTreeMap;
+use std::collections::{BTreeMap, BTreeSet};
 use std::fmt;
 
-use lunarlight_forge::{EntryKind, FileAt, MOST_TEXTS, Revision, run};
+use lunarlight_forge::{Entry, EntryKind, Error, FileAt, List, MOST_TEXTS, Revision, run};
 use lunarlight_http::Http;
 use lunarlight_rand::Random;
 use lunarlight_store::{FailedKind, Pair, Stamped, StoreError};
 
 use super::{BranchKv, failed};
-use crate::key::{directory, key_of};
+use crate::key::{VALUE, directory, goes_on, key_of, part, within};
 use crate::stored::read;
 
 /// What the store holds below a prefix, and what stands there that it did
@@ -143,6 +143,95 @@ impl<H: Http, R: Random> BranchKv<H, R> {
         }
     }
 
+    /// The entries `listing` finds, and none where nothing is there.
+    ///
+    /// # Errors
+    ///
+    /// Where they are more than are read, or the forge does not answer.
+    async fn entries(&self, listing: Result<List<Entry>, Error>) -> Result<Vec<Entry>, StoreError> {
+        let flow = listing.map_err(failed)?;
+        match run(flow, &self.http).await.map_err(failed)? {
+            Some(listed) if !listed.whole() => Err(StoreError::refused(
+                "the tree below the prefix is longer than is read: raise the API's limits",
+            )),
+            Some(listed) => Ok(listed.into_items()),
+            None => Ok(Vec::new()),
+        }
+    }
+
+    /// Each part that comes next after `prefix` in a key below it, in
+    /// their own order: one level of the store, where
+    /// [`keys`](lunarlight_store::Kv::keys) reads every level below.
+    ///
+    /// Where each key below the prefix has one part more than it, as a
+    /// list of records has, they are those parts, read at a request and an
+    /// entry for each record: `keys` is answered two or three entries for
+    /// each, so the API's [`Limits`](lunarlight_forge::Limits), and what
+    /// GitHub lists of a tree, hold as many records again and more.
+    ///
+    /// A part is a directory, and what is in it is not read: a key of the
+    /// prefix and the part may hold no value where a longer one does, or
+    /// where another made the directory. [`get`](lunarlight_store::Kv::get)
+    /// says. Where the store removed a value on GitHub and the branch may
+    /// still answer as it was before, the part's own tree is read, and so
+    /// is the directory of a part whose name is as long as a name is.
+    ///
+    /// # Errors
+    ///
+    /// Where a directory holds more than is read, and where the forge
+    /// refuses or does not answer.
+    pub async fn parts(&self, prefix: &[String]) -> Result<Vec<String>, StoreError> {
+        let below = directory(&self.root, prefix);
+        let mut found = BTreeSet::new();
+        // Each directory to read, and the part it is of, none in the
+        // prefix's own.
+        let mut unread = vec![(below.clone(), String::new())];
+        while let Some((directory, written)) = unread.pop() {
+            let listing = self.repository.directory(&self.branch, rooted(&directory));
+            for entry in self.entries(listing).await? {
+                let name = entry.path().rsplit('/').next().unwrap_or_default();
+                // In a long part's directory, its value or a part after it
+                // is a key of the part itself; the prefix's own is of none.
+                if name == VALUE || name.starts_with('_') {
+                    found.extend(part(&written));
+                }
+                if entry.kind() != EntryKind::Directory {
+                    continue;
+                }
+                let Some(whole) = within(&written, name) else {
+                    continue;
+                };
+                if goes_on(name) {
+                    unread.push((entry.path().to_owned(), whole));
+                } else {
+                    found.extend(part(&whole));
+                }
+            }
+        }
+        let mut removed = BTreeSet::new();
+        for (path, wrote) in self.remembered.below(&below) {
+            // None where the path is the prefix's own, or that of a longer
+            // part which begins with the prefix's last.
+            let next = key_of(&self.root, &path)
+                .and_then(|key| key.strip_prefix(prefix)?.first().cloned());
+            if wrote.gone {
+                removed.extend(next);
+            } else if wrote.before(None) {
+                found.extend(next);
+            }
+        }
+        // A part the branch lists none of is gone, whatever was removed.
+        let doubtful: Vec<String> = removed.intersection(&found).cloned().collect();
+        for next in doubtful {
+            let key: Vec<String> = prefix.iter().chain([&next]).cloned().collect();
+            let standing = self.standing_from(&key, key.len()).await?;
+            if standing.files.is_empty() && standing.others.is_empty() {
+                found.remove(&next);
+            }
+        }
+        Ok(found.into_iter().collect())
+    }
+
     /// What stands at the path of each key below `prefix`, longer than it,
     /// as the tree of the prefix's directory lists them, and where each
     /// file is read: on GitHub, a file the store wrote that the tree lists
@@ -154,30 +243,24 @@ impl<H: Http, R: Random> BranchKv<H, R> {
     ///
     /// Where the tree is longer than is read, or the forge does not answer.
     pub(super) async fn standing(&self, prefix: &[String]) -> Result<Standing, StoreError> {
+        self.standing_from(prefix, prefix.len().saturating_add(1))
+            .await
+    }
+
+    /// What stands at the path of each key of `least` parts and more that
+    /// starts with `prefix`, as [`standing`](Self::standing) says.
+    ///
+    /// # Errors
+    ///
+    /// As [`standing`](Self::standing).
+    async fn standing_from(&self, prefix: &[String], least: usize) -> Result<Standing, StoreError> {
         let below = directory(&self.root, prefix);
-        let tree = self
-            .repository
-            .tree(
-                &self.branch,
-                Some(below.as_str()).filter(|below| !below.is_empty()),
-            )
-            .map_err(failed)?;
-        let entries = match run(tree, &self.http).await.map_err(failed)? {
-            Some(listed) if !listed.whole() => {
-                return Err(StoreError::refused(
-                    "the tree below the prefix is longer than is read: raise the API's limits",
-                ));
-            }
-            Some(listed) => listed.into_items(),
-            None => Vec::new(),
-        };
+        let tree = self.repository.tree(&self.branch, rooted(&below));
+        let entries = self.entries(tree).await?;
         // A long part's directory is in that of the part it begins with, so
         // what is below the prefix's directory need not be of its keys.
         let ours = |path: &str| {
-            key_of(&self.root, path).filter(|key| {
-                key.strip_prefix(prefix)
-                    .is_some_and(|rest| !rest.is_empty())
-            })
+            key_of(&self.root, path).filter(|key| key.len() >= least && key.starts_with(prefix))
         };
         let mut files: BTreeMap<String, (Vec<String>, Option<Revision>)> = BTreeMap::new();
         let mut others = Vec::new();
@@ -221,6 +304,12 @@ impl<H: Http, R: Random> BranchKv<H, R> {
             .collect();
         Ok(Standing { files, others })
     }
+}
+
+/// The directory of the branch a listing asks for, and none where it is
+/// the branch's root.
+fn rooted(directory: &str) -> Option<&str> {
+    Some(directory).filter(|directory| !directory.is_empty())
 }
 
 /// What a file at a key's path holds.

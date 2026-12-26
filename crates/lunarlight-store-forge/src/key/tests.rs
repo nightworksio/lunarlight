@@ -55,6 +55,19 @@ fn a_part_longer_than_a_name_goes_on_in_a_directory_below() {
 }
 
 #[test]
+fn a_directory_s_name_begins_a_part_or_goes_on_with_one() {
+    assert_eq!(within("", "_a"), Some("_a".to_owned()));
+    assert_eq!(within("_a", "-b"), Some("_a/-b".to_owned()));
+    for (written, name) in [("", "-b"), ("", "value"), ("_a", "_b"), ("_a", "stamp-0")] {
+        assert_eq!(within(written, name), None, "{written} {name}");
+    }
+    // An escaped byte is three bytes, so a name of 253 may be one it did
+    // not fit.
+    assert!(!goes_on(&"a".repeat(252)));
+    assert!(goes_on(&"a".repeat(253)));
+}
+
+#[test]
 fn a_key_of_no_part_or_of_too_long_a_path_is_refused() {
     let refused = path("", &[]).unwrap_err();
     assert_eq!(refused.reason(), "a key has at least one part");
