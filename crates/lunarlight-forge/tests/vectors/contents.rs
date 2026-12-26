@@ -13,7 +13,7 @@
 //! back, issues and alerts, among the `found` of `poll/…`.
 //!
 //! - `details` `{}`. A repository read whole is written `{ "id", "name",
-//!   "path", "url", "visibility", "topics", "properties", "archived",
+//!   "title", "path", "url", "visibility", "topics", "properties", "archived",
 //!   "fork", "template", "default_branch", "owner_kind", "merge",
 //!   "merge_trains", "pipeline_must_succeed" }`, `properties` an object of
 //!   each property's values by its name, `merge` `{ "merge", "squash",
@@ -308,7 +308,8 @@ fn details(details: &Details) -> Json {
         .collect();
     let merge = details.merge();
     json!({
-        "id": details.id(), "name": details.name(), "path": details.path(),
+        "id": details.id(), "name": details.name(), "title": details.title(),
+        "path": details.path(),
         "url": details.url(), "visibility": details.visibility().name(),
         "topics": details.topics(), "properties": properties,
         "archived": details.archived(), "fork": details.fork(),

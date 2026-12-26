@@ -132,6 +132,7 @@ const ENFORCED: [&str; 2] = ["enforce_for_all_users", "enforce_with_owner_overri
 pub struct Details {
     id: u64,
     name: String,
+    title: String,
     path: String,
     url: String,
     visibility: Visibility,
@@ -157,10 +158,19 @@ impl Details {
     }
 
     /// Its own name, the last of its path: on GitLab the project's path,
-    /// and not its name, which may hold spaces.
+    /// and not its name, which may hold spaces and which
+    /// [`title`](Self::title) is.
     #[must_use]
     pub fn name(&self) -> &str {
         &self.name
+    }
+
+    /// The name it shows: a GitLab project's display name, which may hold
+    /// spaces and changes without its path, and on GitHub and Forgejo,
+    /// which have none, its own [`name`](Self::name).
+    #[must_use]
+    pub fn title(&self) -> &str {
+        &self.title
     }
 
     /// Its full path, which names it to
@@ -339,6 +349,7 @@ impl HubDetails {
         };
         Details {
             id: self.id,
+            title: self.name.clone(),
             name: self.name,
             path: self.full_name,
             url: self.html_url,
@@ -383,6 +394,7 @@ struct LabNamespace {
 struct LabDetails {
     #[serde(deserialize_with = "number")]
     id: u64,
+    name: Option<String>,
     path: String,
     path_with_namespace: String,
     web_url: String,
@@ -420,6 +432,7 @@ impl LabDetails {
             .is_some_and(|said| ENFORCED.contains(&said));
         Details {
             id: self.id,
+            title: self.name.unwrap_or_else(|| self.path.clone()),
             name: self.path,
             path: self.path_with_namespace,
             url: self.web_url,
