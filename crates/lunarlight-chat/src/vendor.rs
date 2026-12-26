@@ -11,6 +11,11 @@ pub const MOST_SLACK_TITLE_CHARS: usize = 150;
 /// the text and the link are written
 /// (<https://docs.slack.dev/reference/block-kit/blocks/section-block/>).
 pub const MOST_SLACK_SECTION_CHARS: usize = 3_000;
+/// The most characters of the text of a Slack message that has no blocks:
+/// Slack may split a longer one into several messages of about this many
+/// (<https://docs.slack.dev/reference/methods/chat.postMessage/>,
+/// "Truncating content").
+pub const MOST_SLACK_TEXT_CHARS: usize = 4_000;
 /// The most blocks of one Slack message
 /// (<https://docs.slack.dev/reference/block-kit/blocks/>). A message
 /// written here holds three at most: the title, a part and the link.
