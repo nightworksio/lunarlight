@@ -53,6 +53,7 @@ __all__ = [
     "Report",
     "RuleError",
     "Shape",
+    "Sighting",
     "Stream",
     "TooMany",
     "is_reference",
@@ -89,13 +90,13 @@ credential in a longer one is redacted where it falls within one window."""
 class RuleError(ValueError):
     """Rules that cannot be made: a ``marker`` the redactor cannot have, a
     shape's ``pattern`` that cannot be read, with its ``name`` and the
-    ``reason``, or ``known`` values too many or too long to look for at
-    once."""
+    ``reason``, ``known`` values too many or too long to look for at once,
+    or a ``marker_key`` too short to draw markers with."""
 
     def __init__(self, kind: str, message: str, *, marker: str = "", name: str = "", reason: str = "") -> None:
         super().__init__(message)
         self.kind = kind
-        """``marker``, ``pattern`` or ``known``."""
+        """``marker``, ``pattern``, ``known`` or ``marker_key``."""
         self.marker = marker
         self.name = name
         self.reason = reason
@@ -127,6 +128,7 @@ _KINDS: Final[Mapping[str, Callable[[Failed], ValueError]]] = {
     "marker": _rule,
     "pattern": _rule,
     "known": _rule,
+    "marker_key": _rule,
     "too_many": lambda said: TooMany(said.message),
     "leak": lambda said: Leak(said.message),
 }
@@ -271,6 +273,20 @@ class Report(Counter[str]):
         return report
 
 
+class Sighting(NamedTuple):
+    """A secret found in a text: the rule that found it and where it starts,
+    and nothing of the secret, neither a part of it nor how long it is. It may
+    be printed and logged."""
+
+    rule: str
+    """The rule, as a :class:`Report` names it: ``known:SMTP_PASSWORD`` by the
+    name the secret was given, or ``shape:jwt``."""
+    offset: int
+    """The byte of the text's UTF-8 it starts at."""
+    line: int
+    """The line that is on, from 1, as an editor counts lines."""
+
+
 class _Lent(NamedTuple):
     """The secrets a call hands the engine beside its JSON, which names each
     by its place: the value at that place in ``values``, exposed to the
@@ -283,7 +299,7 @@ class _Lent(NamedTuple):
     def place(self, secret: Secret) -> int:
         """The place of ``secret``, which is added."""
         if not isinstance(secret, Secret):
-            raise TypeError("a known or handed value is a Secret")
+            raise TypeError("a known or handed value is a Secret, and so is a marker key")
         self.values.append(secret.expose())
         self.names.append(secret.name)
         return len(self.values) - 1
@@ -297,9 +313,11 @@ def _rules(
     named_known: bool,
     references: Keys | None = None,
     handed: Iterable[Secret] = (),
+    marker_key: Secret | None = None,
 ) -> tuple[str, list[str], list[str | None]]:
     """The rules, written as the engine reads them, what is left out being
-    what ships, and the values they know and hand, handed beside them."""
+    what ships, and the values they know, hand and draw markers with, handed
+    beside them."""
     lent = _Lent([], [])
     rules: dict[str, Any] = {"marker": marker, "named_known": named_known}
     if keys is not None:
@@ -310,6 +328,8 @@ def _rules(
     if references is not None:
         rules["references"] = references._written()
     rules["handed"] = [lent.place(secret) for secret in handed]
+    if marker_key is not None:
+        rules["marker_key"] = lent.place(marker_key)
     return json.dumps(rules), lent.values, lent.names
 
 
@@ -365,6 +385,18 @@ class Redactor:
     side: glued to more, it is part of another value and goes as that goes.
     What a rule takes that reaches past it goes whole. A blank value is left
     out, and so is one of several lines.
+
+    With ``marker_key``, each marker is drawn from the value it stands for,
+    as ``[REDACTED:~1f0c9ae2]``, so a reader of a log sees that two places
+    held one secret. It is an HMAC under that key, cut to 32 bits. Without
+    the key it says nothing more, and no guess at a PIN or a password can be
+    tried against it, as one can against a plain hash. Whoever holds the key
+    can try them, and so can whoever has texts of their own redacted with it
+    and reads what comes out. The key is 32 bytes of UTF-8 or more, and
+    random: ``Secret(secrets.token_urlsafe(32))`` is one drawn for the
+    process. What says nothing of sameness is written as the marker: a
+    private key that goes on past its line, a line too long to be read, and
+    in a value whatever under a key is no text.
     """
 
     __slots__ = ("_native",)
@@ -381,9 +413,12 @@ class Redactor:
         named_known: bool = False,
         references: Keys | None = None,
         handed: Iterable[Secret] = (),
+        marker_key: Secret | None = None,
     ) -> None:
         try:
-            self._native = native.Redactor(*_rules(marker, keys, shapes, known, named_known, references, handed))
+            self._native = native.Redactor(
+                *_rules(marker, keys, shapes, known, named_known, references, handed, marker_key)
+            )
         except Failure as failure:
             raise _raised(failure) from None
 
@@ -412,6 +447,13 @@ class Redactor:
         """What :meth:`text` takes out of ``text``: what each marker it writes
         stands for, in their order, each held as a secret."""
         return [Secret(value) for value in json.loads(self._native.taken(text))]
+
+    def scan(self, text: str) -> list[Sighting]:
+        """Every secret the rules find in ``text``, in the order they stand:
+        what :meth:`taken` takes, told without a part of it, so a check that
+        refuses a recording or a log says what leaked and may be read by
+        anyone. A marker already in ``text`` is no secret."""
+        return [Sighting(**found) for found in json.loads(self._native.scan(text))]
 
     def value(self, value: Any, report: Report | None = None) -> Any:
         """The JSON value ``value``, as :func:`json.dumps` writes it, without
@@ -626,9 +668,10 @@ class Learned:
         shapes: Iterable[Shape] | None = None,
         known: Iterable[Secret] = (),
         named_known: bool = False,
+        marker_key: Secret | None = None,
     ) -> None:
         try:
-            rules, values, names = _rules(marker, keys, shapes, known, named_known)
+            rules, values, names = _rules(marker, keys, shapes, known, named_known, marker_key=marker_key)
             self._native = native.Learned(rules, shortest, values, names)
         except Failure as failure:
             raise _raised(failure) from None
