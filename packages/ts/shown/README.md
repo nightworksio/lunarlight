@@ -6,10 +6,19 @@ the shared vectors in `vectors/shown` hold both to that. It runs in Node, in a
 browser and in a Cloudflare Worker.
 
 ```ts
-import { shown, shownLines } from '@nightworksio/lunarlight-shown';
+import {
+    shown,
+    shownBytes,
+    shownLines,
+    shownWithin,
+    wrapped,
+} from '@nightworksio/lunarlight-shown';
 
 shown('invoice‮fdp.exe\n'); // 'invoice\\u{202e}fdp.exe\\n'
 shownLines('first\r\nsecond​'); // 'first\nsecond\\u{200b}'
+shownBytes(Uint8Array.of(0x61, 0xff)); // 'a\\xff'
+shownWithin('feature/login', 9); // 'feature/…'
+wrapped('one two three', 8); // ['one two', 'three']
 ```
 
 A tool prints names and output it did not write: a directory of a repository
@@ -25,6 +34,13 @@ name backwards, so that it reads as another than it is.
   writes it.
 - `shownLines` keeps the text's own line breaks, writing each as `\n`, and
   escapes everything else in each line as `shown` does.
+- `shownBytes` writes bytes that should be text and need not be, as a file's
+  name is, with each byte that is no text as `\xff` is.
+- `shownWithin` cuts a value, text or bytes, to a number of columns with `…`,
+  and `wrapped` breaks text of several lines into lines of a width, at a space
+  where it can. Both escape first and count what the terminal is sent, and
+  break no grapheme cluster or escape but one wider than a line. `columns` is
+  how many columns a text takes, for a table lined up.
 - `isFormat` says whether a character is one of the format characters of
   Unicode, and `isInvisible` whether it is one of them or one of the two
   separators that end a line without being a line feed. A component that
