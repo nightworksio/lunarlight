@@ -1,0 +1,23 @@
+{
+  "component": "egress",
+  "case": "dial/one-label-localhost",
+  "input": {
+    "host": "localhost",
+    "port": 5432,
+    "tls": false,
+    "held": null,
+    "policy": {
+      "outward": "only",
+      "hosts": null,
+      "special_use": "refused"
+    },
+    "names": {
+      "localhost": [
+        "192.88.99.10"
+      ]
+    }
+  },
+  "expect": {
+    "error": "special_use"
+  }
+}

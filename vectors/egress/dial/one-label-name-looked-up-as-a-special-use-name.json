@@ -1,0 +1,23 @@
+{
+  "component": "egress",
+  "case": "dial/one-label-name-looked-up-as-a-special-use-name",
+  "input": {
+    "host": "lan",
+    "port": 5432,
+    "tls": false,
+    "held": null,
+    "policy": {
+      "outward": "only",
+      "hosts": null,
+      "special_use": "looked_up"
+    },
+    "names": {
+      "lan": [
+        "192.88.99.10"
+      ]
+    }
+  },
+  "expect": {
+    "error": "one_label"
+  }
+}

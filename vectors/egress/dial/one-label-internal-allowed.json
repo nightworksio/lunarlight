@@ -1,0 +1,22 @@
+{
+  "component": "egress",
+  "case": "dial/one-label-internal-allowed",
+  "input": {
+    "host": "db",
+    "port": 5432,
+    "tls": false,
+    "held": null,
+    "policy": {
+      "outward": "internal_allowed",
+      "hosts": null,
+      "special_use": "refused"
+    },
+    "names": {}
+  },
+  "expect": {
+    "ok": {
+      "host": "db",
+      "addresses": null
+    }
+  }
+}

@@ -1,0 +1,23 @@
+{
+  "component": "egress",
+  "case": "handshake/one-label-name",
+  "input": {
+    "url": "wss://db/live",
+    "signed": false,
+    "cleartext": false,
+    "held": null,
+    "policy": {
+      "outward": "only",
+      "hosts": null,
+      "special_use": "refused"
+    },
+    "names": {
+      "db": [
+        "192.88.99.10"
+      ]
+    }
+  },
+  "expect": {
+    "error": "one_label"
+  }
+}

@@ -11,17 +11,19 @@
 //!
 //! # The shapes
 //!
-//! A policy is `{ "outward", "hosts", "special_use", "own" }`: `outward` is
-//! `only`, `names_unchecked` or `internal_allowed`; `hosts` is the only
-//! hosts a connection may lead to, or `null` for any; `special_use` is
-//! `refused` or `looked_up`; and `own`, which may be left out for none, is
-//! the host's own addresses, which nothing may lead to. `names` is what the resolver answers, each name with the
-//! addresses it stands for, or with a text where it cannot be looked up; a
+//! A policy is `{ "outward", "hosts", "special_use", "one_label", "own" }`:
+//! `outward` is `only`, `names_unchecked` or `internal_allowed`; `hosts` is
+//! the only hosts a connection may lead to, or `null` for any; `special_use`
+//! is `refused` or `looked_up`; `one_label`, which may be left out for none,
+//! is the hosts of one label it may lead to wherever they are; and `own`,
+//! which may be left out for none, is the host's own addresses, which
+//! nothing may lead to. `names` is what the resolver answers, each name with
+//! the addresses it stands for, or with a text where it cannot be looked up; a
 //! name it does not hold stands for nothing. `held` is the addresses a
 //! connection is held to before the policy sees it, or `null`. A refusal is
 //! `{ "error": <kind> }`: a dial's own `host` or `port`, or what the policy
 //! refuses it for, `nameless`, `addressed`, `unresolved`, `nowhere`,
-//! `internal`, `special_use`, `unlisted`, `cleartext` or `own`.
+//! `internal`, `special_use`, `one_label`, `unlisted`, `cleartext` or `own`.
 //!
 //! - `dial/…`: `input` is `{ "host", "port", "tls", "held", "policy",
 //!   "names" }`. `expect` is `{ "ok": { "host", "addresses" } }`: the host
@@ -105,7 +107,9 @@ mod runner {
     use std::time::Duration;
 
     use lunarlight_egress::outward::internal_ranges;
-    use lunarlight_egress::{Egress, Hosts, Outward, Pin, Policy, Proxy, SpecialUse, Tunnels};
+    use lunarlight_egress::{
+        Egress, Hosts, OneLabel, Outward, Pin, Policy, Proxy, SpecialUse, Tunnels,
+    };
     use lunarlight_http::{Credential, Headers, Http, HttpError, Method, Request, Response};
     use lunarlight_secret::{Bound, Secret, SecretText};
     use lunarlight_socket::{Dial, Handshake};
@@ -120,6 +124,8 @@ mod runner {
         outward: String,
         hosts: Option<Vec<String>>,
         special_use: String,
+        #[serde(default)]
+        one_label: Vec<String>,
         #[serde(default)]
         own: Vec<IpAddr>,
     }
@@ -256,6 +262,7 @@ mod runner {
         Policy {
             outward,
             special_use,
+            one_label: OneLabel::new(judged.one_label).unwrap(),
             hosts: judged.hosts.map(|hosts| Hosts::new(hosts).unwrap()),
             own: judged.own,
             ..Policy::STANDARD

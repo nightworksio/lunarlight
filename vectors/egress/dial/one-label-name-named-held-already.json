@@ -1,0 +1,29 @@
+{
+  "component": "egress",
+  "case": "dial/one-label-name-named-held-already",
+  "input": {
+    "host": "db",
+    "port": 5432,
+    "tls": false,
+    "held": [
+      "10.0.0.5"
+    ],
+    "policy": {
+      "outward": "only",
+      "hosts": null,
+      "special_use": "refused",
+      "one_label": [
+        "db"
+      ]
+    },
+    "names": {}
+  },
+  "expect": {
+    "ok": {
+      "host": "db",
+      "addresses": [
+        "10.0.0.5"
+      ]
+    }
+  }
+}
