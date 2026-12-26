@@ -1,0 +1,12 @@
+{
+  "component": "config",
+  "case": "ini/remove/after-wide-characters",
+  "input": {
+    "text": "b=é€😀\na=1\nc=2\na=3",
+    "section": null,
+    "key": "a"
+  },
+  "expect": {
+    "ok": "b=é€😀\nc=2"
+  }
+}
