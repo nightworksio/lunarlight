@@ -10,7 +10,9 @@
  * itself. Here that is answered once, with the WebSocket and the timer left to the caller, so the
  * same run is carried in Node, in a Worker and in a test that hands it frames.
  *
- * - {@link cdp}: the Chrome DevTools Protocol's frames, which Chrome, Chromium and Edge speak.
+ * - {@link cdp}: the Chrome DevTools Protocol's frames, which Chrome, Chromium and Edge speak. A page
+ *   is tried by it as by a person: a key pressed, a text composed by an input method, and the role,
+ *   name and states of each element as a screen reader is handed them.
  * - {@link bidi}: WebDriver BiDi's frames, which Firefox speaks, and a driver of any browser.
  * - {@link Shots}: the run. For each page of a {@link Plan} it opens a tab of its own, sets the
  *   viewport and the device scale, goes to the page and waits for it as the plan says, measures the

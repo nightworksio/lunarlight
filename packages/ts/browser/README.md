@@ -34,6 +34,9 @@ shot: `<section data-shot="hero">`.
   Edge speak, and `bidi` WebDriver BiDi's, which Firefox speaks, and a
   driver of any browser. `command` writes one and `message` reads one that
   `read` took within its `Limits`.
+- `cdp` tries a page as a person does too: `press` a `keystroke` such as
+  `Shift+Tab`, `compose` and `insert` a text by an input method, and read by
+  `exposed` what the browser hands to a screen reader for `tree`.
 - `Shots` is the run, written once over both. For each page of a `Plan` it
   opens a tab of its own, sets the viewport and the device scale, goes to
   the page and waits for it as the plan says, measures the marked elements

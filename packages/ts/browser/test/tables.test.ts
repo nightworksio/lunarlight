@@ -11,6 +11,8 @@ test('the constants are the Rust crate’s', () => {
     // The close code is the driven run's, which is Rust's alone.
     expect(tables('browser')).toMatchObject({
         DESTROYED: bidi.DESTROYED,
+        HELD: [...cdp.HELD],
+        KEYS: [...cdp.KEYS],
         LEAST_SCALE: browser.LEAST_SCALE,
         LIMITS: { bytes: limits.mostBytes(), depth: limits.mostDepth() },
         MARKER: browser.MARKER,
@@ -34,6 +36,6 @@ test('the constants are the Rust crate’s', () => {
         WITHIN: browser.WITHIN,
         WORLD: browser.WORLD,
     });
-    expect(Object.keys(tables('browser'))).toHaveLength(24);
+    expect(Object.keys(tables('browser'))).toHaveLength(26);
     expect({ bytes: browser.BYTES, depth: browser.DEPTH }).toEqual(tables('browser')['LIMITS']);
 });

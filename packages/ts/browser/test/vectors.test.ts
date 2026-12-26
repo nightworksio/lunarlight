@@ -6,7 +6,7 @@ import { cases } from './cases.ts';
 
 test('every vector is answered', async () => {
     const all = cases();
-    expect(all.length).toBeGreaterThanOrEqual(219);
+    expect(all.length).toBeGreaterThanOrEqual(232);
     expect(await failures(all, answer, places)).toEqual([]);
 });
 
@@ -18,6 +18,9 @@ test('an input this runner does not know is refused', () => {
     expect(() =>
         answer({ kind: 'bidi/command', id: 1, session: 'S', method: 'm', params: {} }),
     ).toThrow('BiDi names no session');
+    expect(() => answer({ kind: 'cdp/tree', frame: '{"method":"m"}' })).toThrow(
+        'the frame is no reply',
+    );
     const plan = { urls: ['https://a.example/'] };
     expect(() => answer({ kind: 'shots/cdp', plan, steps: [{ at_ms: 0 }] })).toThrow(
         'a step this runner does not know',

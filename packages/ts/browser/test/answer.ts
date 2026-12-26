@@ -38,6 +38,12 @@ export function answer(input: Fields): unknown {
         case 'cdp/message':
         case 'bidi/message':
             return message(kind === 'cdp/message', input);
+        case 'cdp/press':
+            return pressed(input);
+        case 'cdp/compose':
+            return composed(input);
+        case 'cdp/tree':
+            return exposed(input);
         case 'shots/cdp':
             return run('cdp', input);
         case 'shots/bidi':
@@ -72,6 +78,32 @@ function written(devtools: boolean, input: Fields): unknown {
         throw new TypeError('BiDi names no session');
     }
     return { frame: bidi.command(number(id), text(method), body) };
+}
+
+function pressed(input: Fields): unknown {
+    const { id, session, key } = fields(input, ['kind', 'id', 'session', 'key']);
+    const stroke = cdp.keystroke(text(key));
+    return stroke === undefined
+        ? null
+        : { frames: cdp.press(number(id), optional(session), stroke) };
+}
+
+function composed(input: Fields): unknown {
+    const { id, session, text: composing } = fields(input, ['kind', 'id', 'session', 'text']);
+    const given = [number(id), optional(session), text(composing)] as const;
+    return { compose: cdp.compose(...given), insert: cdp.insert(...given) };
+}
+
+function exposed(input: Fields): unknown {
+    const { frame } = fields(input, ['kind', 'frame']);
+    const heard = cdp.message(read(text(frame)));
+    if (heard.is !== 'reply') {
+        throw new TypeError('the frame is no reply');
+    }
+    return cdp.exposed(heard.result).map((element) => ({
+        ...element,
+        states: Object.fromEntries(element.states),
+    }));
 }
 
 /** The JSON `node` is written as in the frame `frame`. */
