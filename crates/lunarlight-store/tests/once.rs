@@ -130,6 +130,14 @@ mod once {
             assert!(done(once.settle(claim, said)).unwrap());
             assert_eq!(asked(&once), told);
         }
+        // Unless it is told otherwise it keeps 60,000 bytes.
+        for (length, told) in [(60_000, true), (60_001, false)] {
+            let kv = FakeKv::default();
+            let once = once(&kv, &clock);
+            let claim = claimed(asked(&once));
+            done(once.settle(claim, Done::Answered(vec![b'a'; length]))).unwrap();
+            assert_eq!(matches!(asked(&once), Begun::Answered(_)), told);
+        }
         // Where nothing was done the key is free, for another request too.
         let kv = FakeKv::default();
         let once = once(&kv, &clock);
@@ -176,6 +184,8 @@ mod once {
         let claim = claimed(asked(&once));
         let shown = format!("{once:?} {claim:?}");
         assert!(!shown.contains("once\"") && !shown.contains("account-7"));
+        assert!(shown.starts_with("Once { keeping: "), "{shown}");
+        assert!(shown.ends_with("most: 60000, .. } Claim { .. }"), "{shown}");
         done(once.settle(claim.clone(), Done::Answered(b"hunter2".to_vec()))).unwrap();
         let all = kept(&kv);
         let [pair] = all.as_slice() else {
@@ -358,6 +368,51 @@ mod once {
             let refused = done(once.begin("account-7", "a", PAY)).unwrap_err();
             assert_eq!(refused, StoreError::unavailable(says));
         }
+    }
+
+    /// A store whose keys are each gone between the page that lists them and
+    /// the read of their value.
+    struct Emptied(FakeKv);
+
+    impl Kv for Emptied {
+        async fn get(&self, key: &[String]) -> Result<Option<Stamped>, StoreError> {
+            let held = self.0.get(key).await?;
+            if let Some(stamped) = held {
+                self.0.delete_if(key, stamped.versionstamp).await?;
+            }
+            Ok(None)
+        }
+
+        async fn set_if(
+            &self,
+            key: &[String],
+            value: Vec<u8>,
+            expected: Option<Versionstamp>,
+        ) -> Result<Option<Versionstamp>, StoreError> {
+            self.0.set_if(key, value, expected).await
+        }
+
+        async fn delete_if(
+            &self,
+            key: &[String],
+            expected: Versionstamp,
+        ) -> Result<bool, StoreError> {
+            self.0.delete_if(key, expected).await
+        }
+
+        async fn list(&self, prefix: &[String]) -> Result<Vec<Pair>, StoreError> {
+            self.0.list(prefix).await
+        }
+    }
+
+    #[test]
+    fn a_key_another_took_away_is_none_a_sweep_removed() {
+        let clock = FakeClock::at(start());
+        let once = once(Emptied(FakeKv::default()), &clock);
+        claimed(asked(&once));
+        clock.advance(DAY);
+        let swept = done(once.sweep(None, PageSize::new(9).unwrap())).unwrap();
+        assert_eq!(swept.removed, 0);
     }
 
     #[test]
