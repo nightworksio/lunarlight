@@ -395,6 +395,12 @@ fn a_client_that_asks_is_told_how_far_its_call_has_come_and_then_its_answer() {
 }
 
 #[test]
+fn a_client_that_asks_where_there_is_no_stream_is_answered_with_json() {
+    let shown = result("There is no such city.", true);
+    assert_eq!(said(&host(), call("shows", "{}", TOLD)), shown);
+}
+
+#[test]
 fn an_answer_no_event_takes_is_a_failure() {
     let long = || async { "a".repeat(lunarlight_moth::MOST_EVENT) };
     let mcp = bare().tool(About::reads("long", ""), long).unwrap();
