@@ -109,6 +109,11 @@ pub(super) const ROWS: &[Component] = &[
     // percent-encoding, which every component that writes or reads a key,
     // a digest, a body or a part of a URL does through. It names nothing.
     core("lunarlight-encoding", Layer::Base),
+    // A lock whose wait is a future over the standard library's wakers,
+    // fair and safe to cancel, and one lock for each key, which a host
+    // with one thread and no runtime holds its work apart by. It names
+    // nothing.
+    core("lunarlight-lock", Layer::Base),
     Component {
         // `http` converts its error into a `Problem` behind its `problem`
         // feature, a sideways edge SPEC 2.2 lists.

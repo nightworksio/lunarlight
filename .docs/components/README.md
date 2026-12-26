@@ -16,7 +16,7 @@ in it.
 | [Webhooks and signed messages](webhooks.md) | `webhook` · `signature` |
 | [HTTP, URLs and addresses](http.md) | `http` · `url` · `ip` · `idna` · `sse` · `socket` |
 | [Outbound requests](egress.md) | `egress` and its adapters · `pace` · `native` |
-| [Time, chance and waiting](time.md) | `clock` · `rand` · `port` · `backoff` · `calendar` · `schedule` · `ical` |
+| [Time, chance and waiting](time.md) | `clock` · `rand` · `port` · `backoff` · `lock` · `calendar` · `schedule` · `ical` |
 | [Formats](formats.md) | `json` · `yaml` · `xml` · `csv` · `config` · `gitconfig` · `tar` · `gzip` · `schema` · `codegen` · `cbor` · `units` · `bytes` · `encoding` |
 | [Languages, messages and text](text.md) | `locale` · `messageformat` · `markdown` · `lines` · `glob` · `named` · `unicode` |
 | [Bank statements and identifiers](money.md) | `statement` · `ident` |

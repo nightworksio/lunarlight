@@ -89,6 +89,7 @@ lunarlight-llm = { path = "crates/lunarlight-llm" }
 lunarlight-llm-spin = { path = "crates/lunarlight-llm-spin" }
 lunarlight-llm-workers = { path = "crates/lunarlight-llm-workers" }
 lunarlight-locale = { path = "crates/lunarlight-locale" }
+lunarlight-lock = { path = "crates/lunarlight-lock" }
 lunarlight-mail = { path = "crates/lunarlight-mail" }
 lunarlight-markdown = { path = "crates/lunarlight-markdown" }
 lunarlight-messageformat = { path = "crates/lunarlight-messageformat" }

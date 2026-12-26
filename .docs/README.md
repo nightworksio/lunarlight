@@ -31,6 +31,8 @@ the areas.
   port macro, all handed in.
 - [`backoff`](components/time.md#backoff): waits that double, a breaker,
   a token bucket.
+- [`lock`](components/time.md#lock): an async lock with no runtime, and
+  one for each key.
 - [`calendar`](components/time.md#calendar): the Gregorian calendar as
   numbers.
 - [`ip`](components/http.md#ip), [`idna`](components/http.md#idna):

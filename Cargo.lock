@@ -1746,6 +1746,7 @@ dependencies = [
  "lunarlight-llm-spin",
  "lunarlight-llm-workers",
  "lunarlight-locale",
+ "lunarlight-lock",
  "lunarlight-mail",
  "lunarlight-markdown",
  "lunarlight-messageformat",
@@ -2666,6 +2667,13 @@ dependencies = [
  "lunarlight-problem",
  "lunarlight-testkit",
  "serde_json",
+]
+
+[[package]]
+name = "lunarlight-lock"
+version = "0.0.0"
+dependencies = [
+ "lunarlight-testkit",
 ]
 
 [[package]]
