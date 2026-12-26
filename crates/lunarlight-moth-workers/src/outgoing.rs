@@ -3,6 +3,7 @@
 use std::fmt;
 
 use http::StatusCode;
+use http::header::CONTENT_ENCODING;
 use lunarlight_http::isomorphic;
 use lunarlight_moth::Response;
 
@@ -25,6 +26,15 @@ impl fmt::Debug for Outgoing {
             .field("headers", &names)
             .field("body", &self.body.as_ref().map(Vec::len))
             .finish()
+    }
+}
+
+impl Outgoing {
+    /// Whether its body is packed already, as its `Content-Encoding` says: the
+    /// runtime packs a body it is told nothing of, and would pack it twice.
+    pub(crate) fn is_packed(&self) -> bool {
+        let coding = CONTENT_ENCODING.as_str();
+        self.headers.iter().any(|(name, _)| name == coding)
     }
 }
 

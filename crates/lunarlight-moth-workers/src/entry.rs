@@ -528,9 +528,12 @@ fn init(outgoing: &Outgoing) -> Result<ResponseInit, JsValue> {
     for (name, value) in &outgoing.headers {
         headers.append(name, value)?;
     }
-    let init = ResponseInit::new();
+    let mut init = ResponseInit::new();
     init.set_status(outgoing.status);
     init.set_headers(&headers);
+    if outgoing.is_packed() {
+        init.encode_body("manual")?;
+    }
     Ok(init)
 }
 

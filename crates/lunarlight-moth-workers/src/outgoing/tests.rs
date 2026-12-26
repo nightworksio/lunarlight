@@ -73,3 +73,12 @@ fn its_debug_names_its_headers_and_measures_its_body() {
     );
     assert!(!shown.contains("a=1"));
 }
+
+#[test]
+fn a_body_its_handler_packed_is_told_from_one_the_runtime_may_pack() {
+    let mut response = Response::new(b"packed".to_vec());
+    assert!(!Outgoing::from(response.clone()).is_packed());
+    let gzip = http::HeaderValue::from_static("gzip");
+    response.headers_mut().insert("content-encoding", gzip);
+    assert!(Outgoing::from(response).is_packed());
+}
