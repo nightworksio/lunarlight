@@ -1,0 +1,36 @@
+{
+  "component": "spa",
+  "case": "serve/a-policy-of-the-page-s-own-scripts",
+  "input": {
+    "page": "<style>p { margin: 0 }</style><script type=\"module\">\r\nimport start from \"/app-3f9c2a1b.js\";\r\nstart();\r\n</script>",
+    "files": [
+      {
+        "path": "/app-3f9c2a1b.js",
+        "media": "text/javascript",
+        "kept": "year",
+        "text": "0123456789"
+      },
+      {
+        "path": "/app-3f9c2a1b_bg.wasm",
+        "media": "application/wasm",
+        "kept": "year",
+        "text": "asm"
+      }
+    ],
+    "paths": [
+      "/"
+    ],
+    "ask": []
+  },
+  "expect": {
+    "ok": {
+      "answers": [],
+      "security": {
+        "content-security-policy": "default-src 'self'; script-src 'self' 'wasm-unsafe-eval' 'sha256-KLRd1Up0k6BSU6O+U/FXL49Mdo/ZUmy+1qOq81Jv97g='; style-src 'self' 'sha256-7IWhgxoOGTB5NQzjGk9OPt0FwhVeBvZGoWgF9xLLh8c='; object-src 'none'; base-uri 'none'; form-action 'self'; frame-ancestors 'none'",
+        "referrer-policy": "same-origin",
+        "x-content-type-options": "nosniff",
+        "x-frame-options": "DENY"
+      }
+    }
+  }
+}

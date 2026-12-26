@@ -1,0 +1,15 @@
+{
+  "component": "spa",
+  "case": "serve/refused/a-base",
+  "input": {
+    "page": "<base href=\"/app/\">",
+    "files": [],
+    "paths": [
+      "/"
+    ],
+    "ask": []
+  },
+  "expect": {
+    "error": "base"
+  }
+}

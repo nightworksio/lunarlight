@@ -1,0 +1,21 @@
+{
+  "component": "spa",
+  "case": "serve/refused/a-style-of-another-origin-by-the-page-s-scheme",
+  "input": {
+    "page": "<link rel=\"stylesheet\" href=\"//cdn.example/a.css\">",
+    "files": [],
+    "paths": [
+      "/"
+    ],
+    "outside": [
+      [
+        "script-src",
+        "cdn.example"
+      ]
+    ],
+    "ask": []
+  },
+  "expect": {
+    "error": "outside"
+  }
+}

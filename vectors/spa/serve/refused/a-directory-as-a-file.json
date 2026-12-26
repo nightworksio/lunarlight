@@ -1,0 +1,22 @@
+{
+  "component": "spa",
+  "case": "serve/refused/a-directory-as-a-file",
+  "input": {
+    "page": "<p>",
+    "files": [
+      {
+        "path": "/assets/",
+        "media": "text/javascript",
+        "kept": "year",
+        "text": "0123456789"
+      }
+    ],
+    "paths": [
+      "/"
+    ],
+    "ask": []
+  },
+  "expect": {
+    "error": "path"
+  }
+}

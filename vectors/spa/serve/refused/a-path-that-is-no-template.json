@@ -1,0 +1,15 @@
+{
+  "component": "spa",
+  "case": "serve/refused/a-path-that-is-no-template",
+  "input": {
+    "page": "<p>",
+    "files": [],
+    "paths": [
+      "notes"
+    ],
+    "ask": []
+  },
+  "expect": {
+    "error": "template"
+  }
+}

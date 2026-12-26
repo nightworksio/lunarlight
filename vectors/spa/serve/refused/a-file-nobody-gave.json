@@ -1,0 +1,15 @@
+{
+  "component": "spa",
+  "case": "serve/refused/a-file-nobody-gave",
+  "input": {
+    "page": "<!doctype html><script type=\"module\" src=\"/app-3f9c2a1b.js\"></script>",
+    "files": [],
+    "paths": [
+      "/"
+    ],
+    "ask": []
+  },
+  "expect": {
+    "error": "missing"
+  }
+}

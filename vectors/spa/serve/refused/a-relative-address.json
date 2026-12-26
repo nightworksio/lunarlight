@@ -1,0 +1,15 @@
+{
+  "component": "spa",
+  "case": "serve/refused/a-relative-address",
+  "input": {
+    "page": "<script src=\"app.js\"></script>",
+    "files": [],
+    "paths": [
+      "/"
+    ],
+    "ask": []
+  },
+  "expect": {
+    "error": "relative"
+  }
+}

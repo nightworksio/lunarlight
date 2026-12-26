@@ -1,0 +1,71 @@
+{
+  "component": "spa",
+  "case": "serve/a-method-that-does-not-read",
+  "input": {
+    "page": "<!doctype html><script type=\"module\" src=\"/app-3f9c2a1b.js\"></script>",
+    "files": [
+      {
+        "path": "/app-3f9c2a1b.js",
+        "media": "text/javascript",
+        "kept": "year",
+        "text": "0123456789"
+      }
+    ],
+    "paths": [
+      "/"
+    ],
+    "ask": [
+      {
+        "method": "POST",
+        "path": "/app-3f9c2a1b.js"
+      },
+      {
+        "method": "DELETE",
+        "path": "/"
+      },
+      {
+        "method": "HEAD",
+        "path": "/"
+      }
+    ]
+  },
+  "expect": {
+    "ok": {
+      "answers": [
+        {
+          "status": 405,
+          "headers": {
+            "allow": "GET, HEAD",
+            "content-length": "0"
+          },
+          "body": ""
+        },
+        {
+          "status": 405,
+          "headers": {
+            "allow": "GET, HEAD",
+            "content-length": "0"
+          },
+          "body": ""
+        },
+        {
+          "status": 200,
+          "headers": {
+            "cache-control": "no-cache",
+            "etag": "\"1pFVSTzipZiXcXVVb5Ix1KndiYxeWKrIiOq1hBuFA_w\"",
+            "accept-ranges": "bytes",
+            "content-type": "text/html; charset=utf-8",
+            "content-length": "69"
+          },
+          "body": ""
+        }
+      ],
+      "security": {
+        "content-security-policy": "default-src 'self'; script-src 'self'; style-src 'self'; object-src 'none'; base-uri 'none'; form-action 'self'; frame-ancestors 'none'",
+        "referrer-policy": "same-origin",
+        "x-content-type-options": "nosniff",
+        "x-frame-options": "DENY"
+      }
+    }
+  }
+}

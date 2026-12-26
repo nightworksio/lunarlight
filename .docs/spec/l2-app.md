@@ -88,4 +88,5 @@ each request hashes nothing. Without a list, a form is hashed the first time
 it is answered.
 
 Rust only (ADR-0007): in TypeScript an app is served by the platform or by
-what bundles it, and no application there asks for this.
+what bundles it, and no application there asks for this. Vectors under
+`vectors/spa/`: an app served and refused, and a list read.

@@ -1,0 +1,22 @@
+{
+  "component": "spa",
+  "case": "serve/refused/a-name-without-a-hash",
+  "input": {
+    "page": "<p>",
+    "files": [
+      {
+        "path": "/app.js",
+        "media": "text/javascript",
+        "kept": "year",
+        "text": "0123456789"
+      }
+    ],
+    "paths": [
+      "/"
+    ],
+    "ask": []
+  },
+  "expect": {
+    "error": "unhashed"
+  }
+}

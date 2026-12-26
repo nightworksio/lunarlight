@@ -42,5 +42,5 @@ another site's script the policy would stop. Name such a site with `outside`
 where you mean it.
 
 A build can write a `List` of its files, and `Spa::of` makes the app of it.
-See the [crate README](../../crates/lunarlight-spa/README.md) and
-[the spec](../spec/l2-app.md).
+See the [crate README](../../crates/lunarlight-spa/README.md),
+[the spec](../spec/l2-app.md) and [`vectors/spa`](../../vectors/spa).

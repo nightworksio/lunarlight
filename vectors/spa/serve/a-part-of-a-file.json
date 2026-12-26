@@ -1,0 +1,162 @@
+{
+  "component": "spa",
+  "case": "serve/a-part-of-a-file",
+  "input": {
+    "page": "<!doctype html><script type=\"module\" src=\"/app-3f9c2a1b.js\"></script>",
+    "files": [
+      {
+        "path": "/app-3f9c2a1b.js",
+        "media": "text/javascript",
+        "kept": "year",
+        "text": "0123456789"
+      }
+    ],
+    "paths": [
+      "/"
+    ],
+    "ask": [
+      {
+        "method": "GET",
+        "path": "/app-3f9c2a1b.js",
+        "headers": [
+          [
+            "range",
+            "bytes=2-4"
+          ]
+        ]
+      },
+      {
+        "method": "GET",
+        "path": "/app-3f9c2a1b.js",
+        "headers": [
+          [
+            "range",
+            "bytes=-3"
+          ]
+        ]
+      },
+      {
+        "method": "GET",
+        "path": "/app-3f9c2a1b.js",
+        "headers": [
+          [
+            "range",
+            "bytes=10-"
+          ]
+        ]
+      },
+      {
+        "method": "GET",
+        "path": "/app-3f9c2a1b.js",
+        "headers": [
+          [
+            "range",
+            "bytes=2-4"
+          ],
+          [
+            "if-range",
+            "\"other\""
+          ]
+        ]
+      },
+      {
+        "method": "HEAD",
+        "path": "/app-3f9c2a1b.js",
+        "headers": [
+          [
+            "range",
+            "bytes=2-4"
+          ]
+        ]
+      },
+      {
+        "method": "GET",
+        "path": "/app-3f9c2a1b.js",
+        "headers": [
+          [
+            "range",
+            "bytes=0-1, 4-5"
+          ]
+        ]
+      }
+    ]
+  },
+  "expect": {
+    "ok": {
+      "answers": [
+        {
+          "status": 206,
+          "headers": {
+            "cache-control": "public, max-age=31536000, immutable",
+            "etag": "\"hNiYd_DUBB77a_kaFvAkjy_Vc-avBcGflr7bn4gveII\"",
+            "accept-ranges": "bytes",
+            "content-range": "bytes 2-4/10",
+            "content-type": "text/javascript",
+            "content-length": "3"
+          },
+          "body": "234"
+        },
+        {
+          "status": 206,
+          "headers": {
+            "cache-control": "public, max-age=31536000, immutable",
+            "etag": "\"hNiYd_DUBB77a_kaFvAkjy_Vc-avBcGflr7bn4gveII\"",
+            "accept-ranges": "bytes",
+            "content-range": "bytes 7-9/10",
+            "content-type": "text/javascript",
+            "content-length": "3"
+          },
+          "body": "789"
+        },
+        {
+          "status": 416,
+          "headers": {
+            "accept-ranges": "bytes",
+            "content-range": "bytes */10",
+            "content-length": "0"
+          },
+          "body": ""
+        },
+        {
+          "status": 200,
+          "headers": {
+            "cache-control": "public, max-age=31536000, immutable",
+            "etag": "\"hNiYd_DUBB77a_kaFvAkjy_Vc-avBcGflr7bn4gveII\"",
+            "accept-ranges": "bytes",
+            "content-type": "text/javascript",
+            "content-length": "10"
+          },
+          "body": "0123456789"
+        },
+        {
+          "status": 200,
+          "headers": {
+            "cache-control": "public, max-age=31536000, immutable",
+            "etag": "\"hNiYd_DUBB77a_kaFvAkjy_Vc-avBcGflr7bn4gveII\"",
+            "accept-ranges": "bytes",
+            "content-type": "text/javascript",
+            "content-length": "10"
+          },
+          "body": ""
+        },
+        {
+          "status": 200,
+          "headers": {
+            "cache-control": "public, max-age=31536000, immutable",
+            "etag": "\"hNiYd_DUBB77a_kaFvAkjy_Vc-avBcGflr7bn4gveII\"",
+            "accept-ranges": "bytes",
+            "content-type": "text/javascript",
+            "content-length": "10"
+          },
+          "body": "0123456789"
+        }
+      ],
+      "security": {
+        "content-security-policy": "default-src 'self'; script-src 'self'; style-src 'self'; object-src 'none'; base-uri 'none'; form-action 'self'; frame-ancestors 'none'",
+        "referrer-policy": "same-origin",
+        "x-content-type-options": "nosniff",
+        "x-frame-options": "DENY"
+      }
+    }
+  }
+}

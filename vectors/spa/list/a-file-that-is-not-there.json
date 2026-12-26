@@ -1,0 +1,44 @@
+{
+  "component": "spa",
+  "case": "list/a-file-that-is-not-there",
+  "input": {
+    "list": {
+      "version": 1,
+      "page": {
+        "plain": {
+          "file": "index.html",
+          "length": 69,
+          "sha256": "d69155493ce2a598977175556f9231d4a9dd898c5e58aac888eab5841b8503fc"
+        }
+      },
+      "files": [
+        {
+          "path": "/app-3f9c2a1b.js",
+          "media": "text/javascript",
+          "kept": "year",
+          "content": {
+            "plain": {
+              "file": "app.js",
+              "length": 10,
+              "sha256": "84d89877f0d4041efb6bf91a16f0248f2fd573e6af05c19f96bedb9f882f7882"
+            },
+            "packed": {
+              "br": {
+                "file": "app.js.br",
+                "length": 6,
+                "sha256": "ad55a1e091237e55585f95e3ee7107710778aa6841c2c081e6beb1b26e5d66eb"
+              }
+            }
+          }
+        }
+      ]
+    },
+    "files": {
+      "index.html": "<!doctype html><script type=\"module\" src=\"/app-3f9c2a1b.js\"></script>",
+      "app.js": "0123456789"
+    }
+  },
+  "expect": {
+    "error": "missing"
+  }
+}

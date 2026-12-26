@@ -1,0 +1,21 @@
+{
+  "component": "spa",
+  "case": "serve/refused/a-script-over-plain-http",
+  "input": {
+    "page": "<script src=\"http://cdn.example/a.js\"></script>",
+    "files": [],
+    "paths": [
+      "/"
+    ],
+    "outside": [
+      [
+        "script-src",
+        "cdn.example"
+      ]
+    ],
+    "ask": []
+  },
+  "expect": {
+    "error": "outside"
+  }
+}

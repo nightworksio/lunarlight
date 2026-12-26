@@ -1,0 +1,13 @@
+{
+  "component": "spa",
+  "case": "list/a-version-that-is-not-read",
+  "input": {
+    "list": {
+      "version": 2
+    },
+    "files": {}
+  },
+  "expect": {
+    "error": "list"
+  }
+}

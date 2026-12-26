@@ -1,0 +1,15 @@
+{
+  "component": "spa",
+  "case": "serve/refused/a-script-of-another-origin",
+  "input": {
+    "page": "<script src=\"https://cdn.example/a.js\"></script>",
+    "files": [],
+    "paths": [
+      "/"
+    ],
+    "ask": []
+  },
+  "expect": {
+    "error": "outside"
+  }
+}

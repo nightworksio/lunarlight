@@ -1,0 +1,99 @@
+{
+  "component": "spa",
+  "case": "serve/a-file-and-the-page",
+  "input": {
+    "page": "<!doctype html><script type=\"module\" src=\"/app-3f9c2a1b.js\"></script>",
+    "files": [
+      {
+        "path": "/app-3f9c2a1b.js",
+        "media": "text/javascript",
+        "kept": "year",
+        "text": "0123456789"
+      },
+      {
+        "path": "/robots.txt",
+        "media": "text/plain",
+        "kept": "asked",
+        "text": "hi"
+      }
+    ],
+    "paths": [
+      "/",
+      "/notes/{id}"
+    ],
+    "ask": [
+      {
+        "method": "GET",
+        "path": "/app-3f9c2a1b.js"
+      },
+      {
+        "method": "GET",
+        "path": "/robots.txt"
+      },
+      {
+        "method": "GET",
+        "path": "/"
+      },
+      {
+        "method": "GET",
+        "path": "/notes/7"
+      }
+    ]
+  },
+  "expect": {
+    "ok": {
+      "answers": [
+        {
+          "status": 200,
+          "headers": {
+            "cache-control": "public, max-age=31536000, immutable",
+            "etag": "\"hNiYd_DUBB77a_kaFvAkjy_Vc-avBcGflr7bn4gveII\"",
+            "accept-ranges": "bytes",
+            "content-type": "text/javascript",
+            "content-length": "10"
+          },
+          "body": "0123456789"
+        },
+        {
+          "status": 200,
+          "headers": {
+            "cache-control": "no-cache",
+            "etag": "\"j0NDRmSPa5bfid2pAcUXaxCm2Dlh3TwayItZstwyeqQ\"",
+            "accept-ranges": "bytes",
+            "content-type": "text/plain",
+            "content-length": "2"
+          },
+          "body": "hi"
+        },
+        {
+          "status": 200,
+          "headers": {
+            "cache-control": "no-cache",
+            "etag": "\"1pFVSTzipZiXcXVVb5Ix1KndiYxeWKrIiOq1hBuFA_w\"",
+            "accept-ranges": "bytes",
+            "content-type": "text/html; charset=utf-8",
+            "content-length": "69"
+          },
+          "body": "<!doctype html><script type=\"module\" src=\"/app-3f9c2a1b.js\"></script>"
+        },
+        {
+          "status": 200,
+          "headers": {
+            "cache-control": "no-cache",
+            "etag": "\"1pFVSTzipZiXcXVVb5Ix1KndiYxeWKrIiOq1hBuFA_w\"",
+            "accept-ranges": "bytes",
+            "content-type": "text/html; charset=utf-8",
+            "content-length": "69"
+          },
+          "body": "<!doctype html><script type=\"module\" src=\"/app-3f9c2a1b.js\"></script>"
+        }
+      ],
+      "security": {
+        "content-security-policy": "default-src 'self'; script-src 'self'; style-src 'self'; object-src 'none'; base-uri 'none'; form-action 'self'; frame-ancestors 'none'",
+        "referrer-policy": "same-origin",
+        "x-content-type-options": "nosniff",
+        "x-frame-options": "DENY"
+      }
+    }
+  }
+}

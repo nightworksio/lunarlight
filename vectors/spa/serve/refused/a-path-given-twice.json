@@ -1,0 +1,28 @@
+{
+  "component": "spa",
+  "case": "serve/refused/a-path-given-twice",
+  "input": {
+    "page": "<p>",
+    "files": [
+      {
+        "path": "/app-3f9c2a1b.js",
+        "media": "text/javascript",
+        "kept": "year",
+        "text": "0123456789"
+      },
+      {
+        "path": "/app-3f9c2a1b.js",
+        "media": "text/javascript",
+        "kept": "year",
+        "text": "0123456789"
+      }
+    ],
+    "paths": [
+      "/"
+    ],
+    "ask": []
+  },
+  "expect": {
+    "error": "repeated"
+  }
+}

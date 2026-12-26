@@ -1,0 +1,13 @@
+{
+  "component": "spa",
+  "case": "serve/refused/no-path-of-its-own",
+  "input": {
+    "page": "<p>",
+    "files": [],
+    "paths": [],
+    "ask": []
+  },
+  "expect": {
+    "error": "pathless"
+  }
+}

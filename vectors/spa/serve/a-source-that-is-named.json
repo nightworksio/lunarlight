@@ -1,0 +1,37 @@
+{
+  "component": "spa",
+  "case": "serve/a-source-that-is-named",
+  "input": {
+    "page": "<link rel=\"icon\" href=\"data:,\"><link rel=\"stylesheet\" href=\"//cdn.example/a.css\"><script src=\"https://cdn.example/a.js\"></script>",
+    "files": [],
+    "paths": [
+      "/"
+    ],
+    "outside": [
+      [
+        "img-src",
+        "data:"
+      ],
+      [
+        "script-src",
+        "cdn.example"
+      ],
+      [
+        "style-src",
+        "CDN.example"
+      ]
+    ],
+    "ask": []
+  },
+  "expect": {
+    "ok": {
+      "answers": [],
+      "security": {
+        "content-security-policy": "default-src 'self'; script-src 'self' cdn.example; style-src 'self' cdn.example; object-src 'none'; base-uri 'none'; form-action 'self'; img-src 'self' data:; frame-ancestors 'none'",
+        "referrer-policy": "same-origin",
+        "x-content-type-options": "nosniff",
+        "x-frame-options": "DENY"
+      }
+    }
+  }
+}
