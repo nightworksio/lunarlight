@@ -1,0 +1,19 @@
+{
+  "component": "parts",
+  "case": "focus/the-first-that-is-there",
+  "input": {
+    "wanted": [
+      "opener",
+      "toolbar"
+    ],
+    "last": "main",
+    "there": [
+      "main",
+      "toolbar",
+      "opener"
+    ]
+  },
+  "expect": {
+    "ok": "opener"
+  }
+}

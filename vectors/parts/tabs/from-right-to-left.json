@@ -1,0 +1,42 @@
+{
+  "component": "parts",
+  "case": "tabs/from-right-to-left",
+  "input": {
+    "id": "t",
+    "tabs": [
+      "a",
+      "b",
+      "c"
+    ],
+    "activation": "automatic",
+    "axis": "horizontal",
+    "direction": "rtl",
+    "steps": [
+      {
+        "press": "ArrowLeft"
+      },
+      {
+        "press": "ArrowRight"
+      },
+      {
+        "press": "ArrowRight"
+      }
+    ]
+  },
+  "expect": {
+    "ok": [
+      {
+        "focus": "t-b",
+        "shown": "b"
+      },
+      {
+        "focus": "t-a",
+        "shown": "a"
+      },
+      {
+        "focus": "t-c",
+        "shown": "c"
+      }
+    ]
+  }
+}

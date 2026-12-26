@@ -1,0 +1,88 @@
+{
+  "component": "parts",
+  "case": "tabs/shown-when-pressed",
+  "input": {
+    "id": "t",
+    "tabs": [
+      "a",
+      "b",
+      "c"
+    ],
+    "activation": "manual",
+    "axis": "horizontal",
+    "direction": "ltr",
+    "steps": [
+      {
+        "press": "ArrowRight"
+      },
+      {
+        "tab": "a"
+      },
+      {
+        "tab": "b"
+      },
+      "left",
+      {
+        "tab": "a"
+      },
+      {
+        "press": "ArrowRight"
+      },
+      {
+        "press": "Enter"
+      },
+      {
+        "press": "ArrowRight"
+      },
+      {
+        "press": " "
+      }
+    ]
+  },
+  "expect": {
+    "ok": [
+      {
+        "focus": "t-b",
+        "shown": "a"
+      },
+      {
+        "id": "t-a",
+        "role": "tab",
+        "aria-selected": "true",
+        "aria-controls": "t-a_panel",
+        "tabindex": "-1"
+      },
+      {
+        "id": "t-b",
+        "role": "tab",
+        "aria-selected": "false",
+        "aria-controls": "t-b_panel",
+        "tabindex": "0"
+      },
+      null,
+      {
+        "id": "t-a",
+        "role": "tab",
+        "aria-selected": "true",
+        "aria-controls": "t-a_panel",
+        "tabindex": "0"
+      },
+      {
+        "focus": "t-b",
+        "shown": "a"
+      },
+      {
+        "focus": "t-b",
+        "shown": "b"
+      },
+      {
+        "focus": "t-c",
+        "shown": "b"
+      },
+      {
+        "focus": "t-c",
+        "shown": "c"
+      }
+    ]
+  }
+}

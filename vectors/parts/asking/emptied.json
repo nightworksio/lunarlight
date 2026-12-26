@@ -1,0 +1,115 @@
+{
+  "component": "parts",
+  "case": "asking/emptied",
+  "input": {
+    "pause_ms": 10,
+    "steps": [
+      {
+        "typed": {
+          "text": "b",
+          "at_ms": 20
+        }
+      },
+      {
+        "tick": 30
+      },
+      "clear",
+      {
+        "answered": {
+          "number": 1,
+          "answer": "late"
+        }
+      },
+      {
+        "again": 35
+      },
+      "clear",
+      {
+        "typed": {
+          "text": "b",
+          "at_ms": 40
+        }
+      },
+      {
+        "tick": 50
+      }
+    ]
+  },
+  "expect": {
+    "ok": [
+      {
+        "drops": null,
+        "asks": null,
+        "says": null,
+        "state": "waiting",
+        "good": null,
+        "due_ms": 30
+      },
+      {
+        "drops": null,
+        "asks": {
+          "number": 1,
+          "text": "b"
+        },
+        "says": "checking",
+        "state": "checking",
+        "good": null,
+        "due_ms": null
+      },
+      {
+        "drops": 1,
+        "asks": null,
+        "says": null,
+        "state": "idle",
+        "good": null,
+        "due_ms": null
+      },
+      {
+        "drops": null,
+        "asks": null,
+        "says": null,
+        "state": "idle",
+        "good": null,
+        "due_ms": null
+      },
+      {
+        "drops": null,
+        "asks": {
+          "number": 2,
+          "text": ""
+        },
+        "says": "checking",
+        "state": "checking",
+        "good": null,
+        "due_ms": null
+      },
+      {
+        "drops": 2,
+        "asks": null,
+        "says": null,
+        "state": "idle",
+        "good": null,
+        "due_ms": null
+      },
+      {
+        "drops": null,
+        "asks": null,
+        "says": null,
+        "state": "waiting",
+        "good": null,
+        "due_ms": 50
+      },
+      {
+        "drops": null,
+        "asks": {
+          "number": 3,
+          "text": "b"
+        },
+        "says": "checking",
+        "state": "checking",
+        "good": null,
+        "due_ms": null
+      }
+    ]
+  }
+}

@@ -1,0 +1,77 @@
+{
+  "component": "parts",
+  "case": "list/filtered-above-the-view",
+  "input": {
+    "id": "l",
+    "role": "listbox",
+    "guess": 10,
+    "rows": [
+      "a",
+      "b",
+      "c",
+      "d",
+      "e",
+      "f"
+    ],
+    "steps": [
+      {
+        "change": {
+          "rows": [
+            "c",
+            "d",
+            "e",
+            "f"
+          ],
+          "top": 23
+        }
+      },
+      {
+        "change": {
+          "rows": [
+            "a",
+            "b",
+            "c",
+            "d",
+            "e",
+            "f"
+          ],
+          "top": 3
+        }
+      },
+      {
+        "change": {
+          "rows": [
+            "a",
+            "a"
+          ],
+          "top": 0
+        }
+      },
+      {
+        "place": "f"
+      }
+    ]
+  },
+  "expect": {
+    "ok": [
+      {
+        "top": 3,
+        "moved": null,
+        "emptied": false
+      },
+      {
+        "top": 23,
+        "moved": null,
+        "emptied": false
+      },
+      {
+        "error": "twice",
+        "at": 1
+      },
+      {
+        "at": 5,
+        "top": 50
+      }
+    ]
+  }
+}

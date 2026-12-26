@@ -1,0 +1,33 @@
+{
+  "component": "parts",
+  "case": "dialog/urgent-and-its-opener-gone",
+  "input": {
+    "id": "d",
+    "wanted": [
+      "opener"
+    ],
+    "last": "main",
+    "name": {
+      "text": "Delete?"
+    },
+    "help": "why",
+    "urgent": true,
+    "first": "cancel",
+    "there": [
+      "main"
+    ]
+  },
+  "expect": {
+    "ok": {
+      "attributes": {
+        "id": "d",
+        "role": "alertdialog",
+        "aria-labelledby": null,
+        "aria-label": "Delete?",
+        "aria-describedby": "why"
+      },
+      "opened": "cancel",
+      "closed": "main"
+    }
+  }
+}

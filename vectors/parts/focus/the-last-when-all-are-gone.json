@@ -1,0 +1,17 @@
+{
+  "component": "parts",
+  "case": "focus/the-last-when-all-are-gone",
+  "input": {
+    "wanted": [
+      "opener",
+      "toolbar"
+    ],
+    "last": "main",
+    "there": [
+      "main"
+    ]
+  },
+  "expect": {
+    "ok": "main"
+  }
+}

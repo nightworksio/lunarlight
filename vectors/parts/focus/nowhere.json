@@ -1,0 +1,15 @@
+{
+  "component": "parts",
+  "case": "focus/nowhere",
+  "input": {
+    "wanted": [
+      "opener",
+      "toolbar"
+    ],
+    "last": "main",
+    "there": []
+  },
+  "expect": {
+    "ok": null
+  }
+}

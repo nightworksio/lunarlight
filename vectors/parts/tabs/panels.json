@@ -1,0 +1,66 @@
+{
+  "component": "parts",
+  "case": "tabs/panels",
+  "input": {
+    "id": "t",
+    "tabs": [
+      "a",
+      "b"
+    ],
+    "activation": "automatic",
+    "axis": "horizontal",
+    "direction": "ltr",
+    "steps": [
+      {
+        "panel": {
+          "tab": "a",
+          "reached": false
+        }
+      },
+      {
+        "panel": {
+          "tab": "a",
+          "reached": true
+        }
+      },
+      {
+        "panel": {
+          "tab": "b",
+          "reached": true
+        }
+      },
+      {
+        "panel": {
+          "tab": "x",
+          "reached": true
+        }
+      }
+    ]
+  },
+  "expect": {
+    "ok": [
+      {
+        "id": "t-a_panel",
+        "role": "tabpanel",
+        "aria-labelledby": "t-a",
+        "tabindex": "0",
+        "hidden": null
+      },
+      {
+        "id": "t-a_panel",
+        "role": "tabpanel",
+        "aria-labelledby": "t-a",
+        "tabindex": null,
+        "hidden": null
+      },
+      {
+        "id": "t-b_panel",
+        "role": "tabpanel",
+        "aria-labelledby": "t-b",
+        "tabindex": null,
+        "hidden": ""
+      },
+      null
+    ]
+  }
+}

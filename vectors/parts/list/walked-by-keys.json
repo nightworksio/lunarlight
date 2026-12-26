@@ -1,0 +1,198 @@
+{
+  "component": "parts",
+  "case": "list/walked-by-keys",
+  "input": {
+    "id": "l",
+    "role": "listbox",
+    "guess": 10,
+    "rows": [
+      "a",
+      "b",
+      "c",
+      "d",
+      "e",
+      "f",
+      "g",
+      "h",
+      "i",
+      "j"
+    ],
+    "steps": [
+      {
+        "press": {
+          "key": "ArrowDown",
+          "page": 25
+        }
+      },
+      {
+        "press": {
+          "key": "ArrowDown",
+          "page": 25
+        }
+      },
+      {
+        "press": {
+          "key": "ArrowUp",
+          "page": 25
+        }
+      },
+      {
+        "press": {
+          "key": "ArrowUp",
+          "page": 25
+        }
+      },
+      {
+        "press": {
+          "key": "PageDown",
+          "page": 25
+        }
+      },
+      {
+        "press": {
+          "key": "PageDown",
+          "page": 25
+        }
+      },
+      {
+        "press": {
+          "key": "PageUp",
+          "page": 25
+        }
+      },
+      {
+        "press": {
+          "key": "End",
+          "page": 25
+        }
+      },
+      {
+        "press": {
+          "key": "ArrowDown",
+          "page": 25
+        }
+      },
+      {
+        "press": {
+          "key": "PageDown",
+          "page": 25
+        }
+      },
+      {
+        "press": {
+          "key": "Home",
+          "page": 25
+        }
+      },
+      {
+        "press": {
+          "key": "PageDown",
+          "page": 1
+        }
+      },
+      {
+        "press": {
+          "key": "PageUp",
+          "page": 1
+        }
+      },
+      {
+        "press": {
+          "key": "ArrowLeft",
+          "page": 25
+        }
+      },
+      {
+        "press": {
+          "key": "ArrowRight",
+          "page": 25
+        }
+      },
+      {
+        "press": {
+          "key": "Enter",
+          "page": 25
+        }
+      },
+      {
+        "press": {
+          "key": " ",
+          "page": 25
+        }
+      }
+    ]
+  },
+  "expect": {
+    "ok": [
+      {
+        "key": "a",
+        "id": "l-a",
+        "focus": true
+      },
+      {
+        "key": "b",
+        "id": "l-b",
+        "focus": true
+      },
+      {
+        "key": "a",
+        "id": "l-a",
+        "focus": true
+      },
+      {
+        "key": "a",
+        "id": "l-a",
+        "focus": true
+      },
+      {
+        "key": "c",
+        "id": "l-c",
+        "focus": true
+      },
+      {
+        "key": "e",
+        "id": "l-e",
+        "focus": true
+      },
+      {
+        "key": "b",
+        "id": "l-b",
+        "focus": true
+      },
+      {
+        "key": "j",
+        "id": "l-j",
+        "focus": true
+      },
+      {
+        "key": "j",
+        "id": "l-j",
+        "focus": true
+      },
+      {
+        "key": "j",
+        "id": "l-j",
+        "focus": true
+      },
+      {
+        "key": "a",
+        "id": "l-a",
+        "focus": true
+      },
+      {
+        "key": "b",
+        "id": "l-b",
+        "focus": true
+      },
+      {
+        "key": "a",
+        "id": "l-a",
+        "focus": true
+      },
+      null,
+      null,
+      null,
+      null
+    ]
+  }
+}

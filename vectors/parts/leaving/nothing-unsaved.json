@@ -1,0 +1,48 @@
+{
+  "component": "parts",
+  "case": "leaving/nothing-unsaved",
+  "input": {
+    "steps": [
+      {
+        "leave": "link"
+      },
+      {
+        "leave": "back"
+      },
+      {
+        "leave": "close"
+      },
+      {
+        "changed": "title"
+      },
+      {
+        "changed": "body"
+      },
+      {
+        "saved": "title"
+      },
+      {
+        "leave": "close"
+      },
+      {
+        "saved": "body"
+      },
+      {
+        "leave": "link"
+      }
+    ]
+  },
+  "expect": {
+    "ok": [
+      "go",
+      "go",
+      "go",
+      true,
+      true,
+      true,
+      "browser",
+      false,
+      "go"
+    ]
+  }
+}

@@ -1,0 +1,27 @@
+{
+  "component": "parts",
+  "case": "id/each-key-has-its-own",
+  "input": {
+    "of": "l",
+    "keys": [
+      "row-1",
+      "a b",
+      "a_20_b",
+      "é",
+      "😀",
+      "",
+      "A"
+    ]
+  },
+  "expect": {
+    "ok": {
+      "row-1": "l-row-1",
+      "a b": "l-a_20_b",
+      "a_20_b": "l-a_5f_20_5f_b",
+      "é": "l-_e9_",
+      "😀": "l-_1f600_",
+      "": "l-",
+      "A": "l-A"
+    }
+  }
+}

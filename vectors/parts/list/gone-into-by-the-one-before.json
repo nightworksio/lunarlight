@@ -1,0 +1,75 @@
+{
+  "component": "parts",
+  "case": "list/gone-into-by-the-one-before",
+  "input": {
+    "id": "l",
+    "role": "listbox",
+    "guess": 10,
+    "rows": [
+      "a",
+      "b",
+      "c"
+    ],
+    "steps": [
+      {
+        "step": {
+          "step": "previous",
+          "page": 25
+        }
+      },
+      {
+        "step": {
+          "step": "page_on",
+          "page": 25
+        }
+      },
+      {
+        "step": {
+          "step": "page_back",
+          "page": 25
+        }
+      },
+      {
+        "step": {
+          "step": "next",
+          "page": 25
+        }
+      },
+      {
+        "step": {
+          "step": "first",
+          "page": 25
+        }
+      }
+    ]
+  },
+  "expect": {
+    "ok": [
+      {
+        "key": "a",
+        "id": "l-a",
+        "focus": true
+      },
+      {
+        "key": "c",
+        "id": "l-c",
+        "focus": true
+      },
+      {
+        "key": "a",
+        "id": "l-a",
+        "focus": true
+      },
+      {
+        "key": "b",
+        "id": "l-b",
+        "focus": true
+      },
+      {
+        "key": "a",
+        "id": "l-a",
+        "focus": true
+      }
+    ]
+  }
+}

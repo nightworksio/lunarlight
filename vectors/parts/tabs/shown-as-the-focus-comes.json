@@ -1,0 +1,105 @@
+{
+  "component": "parts",
+  "case": "tabs/shown-as-the-focus-comes",
+  "input": {
+    "id": "t",
+    "tabs": [
+      "a",
+      "b",
+      "c"
+    ],
+    "activation": "automatic",
+    "axis": "horizontal",
+    "direction": "ltr",
+    "steps": [
+      {
+        "press": "ArrowLeft"
+      },
+      {
+        "press": "ArrowRight"
+      },
+      {
+        "press": "ArrowRight"
+      },
+      {
+        "press": "End"
+      },
+      {
+        "press": "Home"
+      },
+      {
+        "press": "ArrowDown"
+      },
+      {
+        "press": "PageDown"
+      },
+      {
+        "go": "b"
+      },
+      {
+        "go": "x"
+      },
+      {
+        "tab": "b"
+      },
+      {
+        "tab": "a"
+      },
+      {
+        "tab": "x"
+      },
+      "attributes"
+    ]
+  },
+  "expect": {
+    "ok": [
+      {
+        "focus": "t-c",
+        "shown": "c"
+      },
+      {
+        "focus": "t-a",
+        "shown": "a"
+      },
+      {
+        "focus": "t-b",
+        "shown": "b"
+      },
+      {
+        "focus": "t-c",
+        "shown": "c"
+      },
+      {
+        "focus": "t-a",
+        "shown": "a"
+      },
+      null,
+      null,
+      {
+        "focus": "t-b",
+        "shown": "b"
+      },
+      null,
+      {
+        "id": "t-b",
+        "role": "tab",
+        "aria-selected": "true",
+        "aria-controls": "t-b_panel",
+        "tabindex": "0"
+      },
+      {
+        "id": "t-a",
+        "role": "tab",
+        "aria-selected": "false",
+        "aria-controls": "t-a_panel",
+        "tabindex": "-1"
+      },
+      null,
+      {
+        "id": "t",
+        "role": "tablist",
+        "aria-orientation": "horizontal"
+      }
+    ]
+  }
+}

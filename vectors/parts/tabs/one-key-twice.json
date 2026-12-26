@@ -1,0 +1,20 @@
+{
+  "component": "parts",
+  "case": "tabs/one-key-twice",
+  "input": {
+    "id": "t",
+    "tabs": [
+      "a",
+      "b",
+      "b"
+    ],
+    "activation": "automatic",
+    "axis": "horizontal",
+    "direction": "ltr",
+    "steps": []
+  },
+  "expect": {
+    "error": "twice",
+    "at": 2
+  }
+}

@@ -1,0 +1,45 @@
+{
+  "component": "parts",
+  "case": "tabs/in-a-column",
+  "input": {
+    "id": "t",
+    "tabs": [
+      "a",
+      "b",
+      "c"
+    ],
+    "activation": "automatic",
+    "axis": "vertical",
+    "direction": "rtl",
+    "steps": [
+      {
+        "press": "ArrowDown"
+      },
+      {
+        "press": "ArrowUp"
+      },
+      {
+        "press": "ArrowLeft"
+      },
+      "attributes"
+    ]
+  },
+  "expect": {
+    "ok": [
+      {
+        "focus": "t-b",
+        "shown": "b"
+      },
+      {
+        "focus": "t-a",
+        "shown": "a"
+      },
+      null,
+      {
+        "id": "t",
+        "role": "tablist",
+        "aria-orientation": "vertical"
+      }
+    ]
+  }
+}

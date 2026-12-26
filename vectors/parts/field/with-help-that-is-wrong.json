@@ -1,0 +1,29 @@
+{
+  "component": "parts",
+  "case": "field/with-help-that-is-wrong",
+  "input": {
+    "id": "name",
+    "helped": true,
+    "wrong": true,
+    "required": true
+  },
+  "expect": {
+    "ok": {
+      "control": {
+        "id": "name",
+        "aria-describedby": "name-error name-help",
+        "aria-invalid": "true",
+        "required": ""
+      },
+      "label": {
+        "for": "name"
+      },
+      "help": {
+        "id": "name-help"
+      },
+      "error": {
+        "id": "name-error"
+      }
+    }
+  }
+}

@@ -1,0 +1,33 @@
+{
+  "component": "parts",
+  "case": "writing/known-and-unknown",
+  "input": {
+    "texts": [
+      {
+        "language": "ar",
+        "direction": "rtl"
+      },
+      {
+        "language": "en-GB",
+        "direction": "ltr"
+      },
+      null
+    ]
+  },
+  "expect": {
+    "ok": [
+      {
+        "lang": "ar",
+        "dir": "rtl"
+      },
+      {
+        "lang": "en-GB",
+        "dir": "ltr"
+      },
+      {
+        "lang": "",
+        "dir": "auto"
+      }
+    ]
+  }
+}

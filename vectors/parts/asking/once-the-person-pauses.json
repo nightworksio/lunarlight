@@ -1,0 +1,125 @@
+{
+  "component": "parts",
+  "case": "asking/once-the-person-pauses",
+  "input": {
+    "pause_ms": 300,
+    "steps": [
+      {
+        "typed": {
+          "text": "a",
+          "at_ms": 1000
+        }
+      },
+      {
+        "typed": {
+          "text": "ab",
+          "at_ms": 1200
+        }
+      },
+      {
+        "typed": {
+          "text": "ab",
+          "at_ms": 1400
+        }
+      },
+      {
+        "tick": 1499
+      },
+      {
+        "tick": 1500
+      },
+      {
+        "tick": 1600
+      },
+      {
+        "answered": {
+          "number": 1,
+          "answer": "good"
+        }
+      },
+      {
+        "answered": {
+          "number": 1,
+          "answer": "late"
+        }
+      }
+    ]
+  },
+  "expect": {
+    "ok": [
+      {
+        "drops": null,
+        "asks": null,
+        "says": null,
+        "state": "waiting",
+        "good": null,
+        "due_ms": 1300
+      },
+      {
+        "drops": null,
+        "asks": null,
+        "says": null,
+        "state": "waiting",
+        "good": null,
+        "due_ms": 1500
+      },
+      {
+        "drops": null,
+        "asks": null,
+        "says": null,
+        "state": "waiting",
+        "good": null,
+        "due_ms": 1500
+      },
+      {
+        "drops": null,
+        "asks": null,
+        "says": null,
+        "state": "waiting",
+        "good": null,
+        "due_ms": 1500
+      },
+      {
+        "drops": null,
+        "asks": {
+          "number": 1,
+          "text": "ab"
+        },
+        "says": "checking",
+        "state": "checking",
+        "good": null,
+        "due_ms": null
+      },
+      {
+        "drops": null,
+        "asks": null,
+        "says": null,
+        "state": "checking",
+        "good": null,
+        "due_ms": null
+      },
+      {
+        "drops": null,
+        "asks": null,
+        "says": "checked",
+        "state": "checked",
+        "good": {
+          "text": "ab",
+          "answer": "good"
+        },
+        "due_ms": null
+      },
+      {
+        "drops": null,
+        "asks": null,
+        "says": null,
+        "state": "checked",
+        "good": {
+          "text": "ab",
+          "answer": "good"
+        },
+        "due_ms": null
+      }
+    ]
+  }
+}

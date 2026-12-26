@@ -1,0 +1,22 @@
+{
+  "component": "parts",
+  "case": "notice/urgent",
+  "input": {
+    "urgency": "assertive",
+    "texts": [
+      "Not saved"
+    ]
+  },
+  "expect": {
+    "ok": {
+      "region": {
+        "role": "alert",
+        "aria-live": "assertive",
+        "aria-atomic": "true"
+      },
+      "written": [
+        "Not saved"
+      ]
+    }
+  }
+}

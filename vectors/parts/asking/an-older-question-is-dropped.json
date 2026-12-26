@@ -1,0 +1,222 @@
+{
+  "component": "parts",
+  "case": "asking/an-older-question-is-dropped",
+  "input": {
+    "pause_ms": 300,
+    "steps": [
+      {
+        "typed": {
+          "text": "a",
+          "at_ms": 0
+        }
+      },
+      {
+        "tick": 300
+      },
+      {
+        "answered": {
+          "number": 1,
+          "answer": "first"
+        }
+      },
+      {
+        "typed": {
+          "text": "ab",
+          "at_ms": 1000
+        }
+      },
+      {
+        "tick": 1300
+      },
+      {
+        "typed": {
+          "text": "abc",
+          "at_ms": 1400
+        }
+      },
+      {
+        "answered": {
+          "number": 2,
+          "answer": "second"
+        }
+      },
+      {
+        "tick": 1700
+      },
+      {
+        "failed": 2
+      },
+      {
+        "failed": 3
+      },
+      {
+        "again": 2000
+      },
+      {
+        "again": 2100
+      },
+      {
+        "answered": {
+          "number": 5,
+          "answer": "third"
+        }
+      }
+    ]
+  },
+  "expect": {
+    "ok": [
+      {
+        "drops": null,
+        "asks": null,
+        "says": null,
+        "state": "waiting",
+        "good": null,
+        "due_ms": 300
+      },
+      {
+        "drops": null,
+        "asks": {
+          "number": 1,
+          "text": "a"
+        },
+        "says": "checking",
+        "state": "checking",
+        "good": null,
+        "due_ms": null
+      },
+      {
+        "drops": null,
+        "asks": null,
+        "says": "checked",
+        "state": "checked",
+        "good": {
+          "text": "a",
+          "answer": "first"
+        },
+        "due_ms": null
+      },
+      {
+        "drops": null,
+        "asks": null,
+        "says": null,
+        "state": "waiting",
+        "good": {
+          "text": "a",
+          "answer": "first"
+        },
+        "due_ms": 1300
+      },
+      {
+        "drops": null,
+        "asks": {
+          "number": 2,
+          "text": "ab"
+        },
+        "says": "checking",
+        "state": "checking",
+        "good": {
+          "text": "a",
+          "answer": "first"
+        },
+        "due_ms": null
+      },
+      {
+        "drops": 2,
+        "asks": null,
+        "says": null,
+        "state": "waiting",
+        "good": {
+          "text": "a",
+          "answer": "first"
+        },
+        "due_ms": 1700
+      },
+      {
+        "drops": null,
+        "asks": null,
+        "says": null,
+        "state": "waiting",
+        "good": {
+          "text": "a",
+          "answer": "first"
+        },
+        "due_ms": 1700
+      },
+      {
+        "drops": null,
+        "asks": {
+          "number": 3,
+          "text": "abc"
+        },
+        "says": null,
+        "state": "checking",
+        "good": {
+          "text": "a",
+          "answer": "first"
+        },
+        "due_ms": null
+      },
+      {
+        "drops": null,
+        "asks": null,
+        "says": null,
+        "state": "checking",
+        "good": {
+          "text": "a",
+          "answer": "first"
+        },
+        "due_ms": null
+      },
+      {
+        "drops": null,
+        "asks": null,
+        "says": "failed",
+        "state": "failed",
+        "good": {
+          "text": "a",
+          "answer": "first"
+        },
+        "due_ms": null
+      },
+      {
+        "drops": null,
+        "asks": {
+          "number": 4,
+          "text": "abc"
+        },
+        "says": "checking",
+        "state": "checking",
+        "good": {
+          "text": "a",
+          "answer": "first"
+        },
+        "due_ms": null
+      },
+      {
+        "drops": 4,
+        "asks": {
+          "number": 5,
+          "text": "abc"
+        },
+        "says": null,
+        "state": "checking",
+        "good": {
+          "text": "a",
+          "answer": "first"
+        },
+        "due_ms": null
+      },
+      {
+        "drops": null,
+        "asks": null,
+        "says": "checked",
+        "state": "checked",
+        "good": {
+          "text": "abc",
+          "answer": "third"
+        },
+        "due_ms": null
+      }
+    ]
+  }
+}

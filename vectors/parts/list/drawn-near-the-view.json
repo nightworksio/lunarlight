@@ -1,0 +1,133 @@
+{
+  "component": "parts",
+  "case": "list/drawn-near-the-view",
+  "input": {
+    "id": "l",
+    "role": "listbox",
+    "guess": 10,
+    "rows": [
+      "a",
+      "b",
+      "c",
+      "d",
+      "e",
+      "f",
+      "g",
+      "h",
+      "i",
+      "j"
+    ],
+    "steps": [
+      {
+        "draw": {
+          "top": 0,
+          "height": 25,
+          "beyond": 0
+        }
+      },
+      {
+        "draw": {
+          "top": 40,
+          "height": 25,
+          "beyond": 0
+        }
+      },
+      {
+        "draw": {
+          "top": 40,
+          "height": 25,
+          "beyond": 15
+        }
+      },
+      {
+        "draw": {
+          "top": 5,
+          "height": 25,
+          "beyond": 15
+        }
+      },
+      {
+        "draw": {
+          "top": 900,
+          "height": 25,
+          "beyond": 0
+        }
+      },
+      {
+        "go": "h"
+      },
+      {
+        "draw": {
+          "top": 40,
+          "height": 25,
+          "beyond": 0
+        }
+      },
+      {
+        "draw": {
+          "top": 50,
+          "height": 25,
+          "beyond": 0
+        }
+      }
+    ]
+  },
+  "expect": {
+    "ok": [
+      {
+        "first": 0,
+        "end": 3,
+        "before": 0,
+        "after": 70,
+        "kept": null
+      },
+      {
+        "first": 4,
+        "end": 7,
+        "before": 40,
+        "after": 30,
+        "kept": 0
+      },
+      {
+        "first": 2,
+        "end": 9,
+        "before": 20,
+        "after": 10,
+        "kept": 0
+      },
+      {
+        "first": 0,
+        "end": 5,
+        "before": 0,
+        "after": 50,
+        "kept": null
+      },
+      {
+        "first": 9,
+        "end": 10,
+        "before": 90,
+        "after": 0,
+        "kept": 0
+      },
+      {
+        "key": "h",
+        "id": "l-h",
+        "focus": true
+      },
+      {
+        "first": 4,
+        "end": 7,
+        "before": 40,
+        "after": 30,
+        "kept": 7
+      },
+      {
+        "first": 5,
+        "end": 8,
+        "before": 50,
+        "after": 20,
+        "kept": null
+      }
+    ]
+  }
+}

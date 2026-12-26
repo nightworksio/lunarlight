@@ -1,0 +1,91 @@
+{
+  "component": "parts",
+  "case": "list/brought-into-view",
+  "input": {
+    "id": "l",
+    "role": "listbox",
+    "guess": 10,
+    "rows": [
+      "a",
+      "b",
+      "c",
+      "d",
+      "e",
+      "f",
+      "g",
+      "h",
+      "i",
+      "j"
+    ],
+    "steps": [
+      {
+        "reveal": {
+          "top": 50,
+          "height": 25
+        }
+      },
+      {
+        "go": "c"
+      },
+      {
+        "reveal": {
+          "top": 0,
+          "height": 25
+        }
+      },
+      {
+        "reveal": {
+          "top": 5,
+          "height": 25
+        }
+      },
+      {
+        "reveal": {
+          "top": 0,
+          "height": 30
+        }
+      },
+      {
+        "reveal": {
+          "top": 21,
+          "height": 25
+        }
+      },
+      {
+        "reveal": {
+          "top": 20,
+          "height": 25
+        }
+      },
+      {
+        "reveal": {
+          "top": 0,
+          "height": 5
+        }
+      },
+      {
+        "reveal": {
+          "top": 20,
+          "height": 5
+        }
+      }
+    ]
+  },
+  "expect": {
+    "ok": [
+      null,
+      {
+        "key": "c",
+        "id": "l-c",
+        "focus": true
+      },
+      5,
+      null,
+      null,
+      20,
+      null,
+      20,
+      null
+    ]
+  }
+}

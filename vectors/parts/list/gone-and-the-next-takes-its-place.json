@@ -1,0 +1,52 @@
+{
+  "component": "parts",
+  "case": "list/gone-and-the-next-takes-its-place",
+  "input": {
+    "id": "l",
+    "role": "listbox",
+    "guess": 10,
+    "rows": [
+      "a",
+      "b",
+      "c",
+      "d",
+      "e",
+      "f"
+    ],
+    "steps": [
+      {
+        "go": "c"
+      },
+      {
+        "change": {
+          "rows": [
+            "a",
+            "b",
+            "d",
+            "e",
+            "f"
+          ],
+          "top": 23
+        }
+      }
+    ]
+  },
+  "expect": {
+    "ok": [
+      {
+        "key": "c",
+        "id": "l-c",
+        "focus": true
+      },
+      {
+        "top": 20,
+        "moved": {
+          "key": "d",
+          "id": "l-d",
+          "focus": true
+        },
+        "emptied": false
+      }
+    ]
+  }
+}

@@ -1,0 +1,73 @@
+{
+  "component": "parts",
+  "case": "list/changed-and-the-active-row-stays",
+  "input": {
+    "id": "l",
+    "role": "listbox",
+    "guess": 10,
+    "rows": [
+      "a",
+      "b",
+      "c",
+      "d",
+      "e",
+      "f"
+    ],
+    "steps": [
+      {
+        "measure": {
+          "key": "b",
+          "height": 30
+        }
+      },
+      {
+        "go": "d"
+      },
+      {
+        "change": {
+          "rows": [
+            "x",
+            "b",
+            "d",
+            "c",
+            "a"
+          ],
+          "top": 44
+        }
+      },
+      {
+        "row": "d"
+      },
+      {
+        "place": "c"
+      }
+    ]
+  },
+  "expect": {
+    "ok": [
+      true,
+      {
+        "key": "d",
+        "id": "l-d",
+        "focus": true
+      },
+      {
+        "top": 54,
+        "moved": null,
+        "emptied": false
+      },
+      {
+        "id": "l-d",
+        "role": "option",
+        "aria-posinset": "3",
+        "aria-setsize": "5",
+        "tabindex": "0",
+        "aria-selected": "false"
+      },
+      {
+        "at": 3,
+        "top": 50
+      }
+    ]
+  }
+}

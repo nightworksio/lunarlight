@@ -1,0 +1,31 @@
+{
+  "component": "parts",
+  "case": "dialog/named-by-its-title",
+  "input": {
+    "id": "d",
+    "wanted": [
+      "opener"
+    ],
+    "last": "main",
+    "name": {
+      "by": "title"
+    },
+    "there": [
+      "opener",
+      "main"
+    ]
+  },
+  "expect": {
+    "ok": {
+      "attributes": {
+        "id": "d",
+        "role": null,
+        "aria-labelledby": "title",
+        "aria-label": null,
+        "aria-describedby": null
+      },
+      "opened": null,
+      "closed": "opener"
+    }
+  }
+}

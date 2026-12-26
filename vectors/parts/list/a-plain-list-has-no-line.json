@@ -1,0 +1,24 @@
+{
+  "component": "parts",
+  "case": "list/a-plain-list-has-no-line",
+  "input": {
+    "id": "l",
+    "role": "list",
+    "guess": 10,
+    "rows": [
+      "a"
+    ],
+    "steps": [
+      "attributes"
+    ]
+  },
+  "expect": {
+    "ok": [
+      {
+        "id": "l",
+        "role": "list",
+        "aria-orientation": null
+      }
+    ]
+  }
+}

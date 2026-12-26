@@ -1,0 +1,18 @@
+{
+  "component": "parts",
+  "case": "focus/the-next-when-it-is-gone",
+  "input": {
+    "wanted": [
+      "opener",
+      "toolbar"
+    ],
+    "last": "main",
+    "there": [
+      "main",
+      "toolbar"
+    ]
+  },
+  "expect": {
+    "ok": "toolbar"
+  }
+}

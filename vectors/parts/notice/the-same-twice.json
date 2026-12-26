@@ -1,0 +1,28 @@
+{
+  "component": "parts",
+  "case": "notice/the-same-twice",
+  "input": {
+    "urgency": "polite",
+    "texts": [
+      "Saved",
+      "Saved",
+      "Saved",
+      "Sent"
+    ]
+  },
+  "expect": {
+    "ok": {
+      "region": {
+        "role": "status",
+        "aria-live": "polite",
+        "aria-atomic": "true"
+      },
+      "written": [
+        "Saved",
+        "Saved ",
+        "Saved",
+        "Sent"
+      ]
+    }
+  }
+}

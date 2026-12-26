@@ -1,0 +1,73 @@
+{
+  "component": "parts",
+  "case": "list/side-by-side-from-right-to-left",
+  "input": {
+    "id": "l",
+    "role": "listbox",
+    "guess": 10,
+    "rows": [
+      "a",
+      "b",
+      "c"
+    ],
+    "across": "rtl",
+    "steps": [
+      {
+        "go": "b"
+      },
+      {
+        "press": {
+          "key": "ArrowLeft",
+          "page": 25
+        }
+      },
+      {
+        "press": {
+          "key": "ArrowRight",
+          "page": 25
+        }
+      },
+      {
+        "press": {
+          "key": "Home",
+          "page": 25
+        }
+      },
+      {
+        "press": {
+          "key": "End",
+          "page": 25
+        }
+      }
+    ]
+  },
+  "expect": {
+    "ok": [
+      {
+        "key": "b",
+        "id": "l-b",
+        "focus": true
+      },
+      {
+        "key": "c",
+        "id": "l-c",
+        "focus": true
+      },
+      {
+        "key": "b",
+        "id": "l-b",
+        "focus": true
+      },
+      {
+        "key": "a",
+        "id": "l-a",
+        "focus": true
+      },
+      {
+        "key": "c",
+        "id": "l-c",
+        "focus": true
+      }
+    ]
+  }
+}

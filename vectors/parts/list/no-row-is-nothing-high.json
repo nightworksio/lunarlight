@@ -1,0 +1,48 @@
+{
+  "component": "parts",
+  "case": "list/no-row-is-nothing-high",
+  "input": {
+    "id": "l",
+    "role": "menu",
+    "guess": 0,
+    "rows": 2000,
+    "steps": [
+      "height",
+      {
+        "measure": {
+          "key": "5",
+          "height": 0
+        }
+      },
+      {
+        "draw": {
+          "top": 0,
+          "height": 1000,
+          "beyond": 0
+        }
+      },
+      {
+        "measure": {
+          "key": "0",
+          "height": 4000000000
+        }
+      },
+      "height"
+    ]
+  },
+  "expect": {
+    "ok": [
+      2000,
+      false,
+      {
+        "first": 0,
+        "end": 500,
+        "before": 0,
+        "after": 1500,
+        "kept": null
+      },
+      true,
+      16779215
+    ]
+  }
+}

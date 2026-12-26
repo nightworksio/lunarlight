@@ -1,0 +1,109 @@
+{
+  "component": "parts",
+  "case": "list/five-thousand-rows-of-many-heights",
+  "input": {
+    "id": "l",
+    "role": "list",
+    "guess": 20,
+    "rows": 5000,
+    "steps": [
+      "height",
+      {
+        "measure": {
+          "key": "0",
+          "height": 120
+        }
+      },
+      {
+        "measure": {
+          "key": "4999",
+          "height": 1
+        }
+      },
+      "height",
+      {
+        "draw": {
+          "top": 50100,
+          "height": 600,
+          "beyond": 100
+        }
+      },
+      {
+        "go": "2500"
+      },
+      {
+        "draw": {
+          "top": 50100,
+          "height": 600,
+          "beyond": 100
+        }
+      },
+      {
+        "press": {
+          "key": "ArrowDown",
+          "page": 600
+        }
+      },
+      {
+        "press": {
+          "key": "PageDown",
+          "page": 600
+        }
+      },
+      {
+        "place": "4999"
+      },
+      {
+        "row": "4999"
+      }
+    ]
+  },
+  "expect": {
+    "ok": [
+      100000,
+      true,
+      true,
+      100081,
+      {
+        "first": 2495,
+        "end": 2536,
+        "before": 50000,
+        "after": 49261,
+        "kept": 0
+      },
+      {
+        "key": "2500",
+        "id": "l-2500",
+        "focus": true
+      },
+      {
+        "first": 2495,
+        "end": 2536,
+        "before": 50000,
+        "after": 49261,
+        "kept": null
+      },
+      {
+        "key": "2501",
+        "id": "l-2501",
+        "focus": true
+      },
+      {
+        "key": "2531",
+        "id": "l-2531",
+        "focus": true
+      },
+      {
+        "at": 4999,
+        "top": 100080
+      },
+      {
+        "id": "l-4999",
+        "role": "listitem",
+        "aria-posinset": "5000",
+        "aria-setsize": "5000",
+        "tabindex": "-1"
+      }
+    ]
+  }
+}

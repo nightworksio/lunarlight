@@ -1,0 +1,54 @@
+{
+  "component": "parts",
+  "case": "list/empty",
+  "input": {
+    "id": "l",
+    "role": "listbox",
+    "guess": 10,
+    "rows": [],
+    "steps": [
+      {
+        "press": {
+          "key": "ArrowDown",
+          "page": 25
+        }
+      },
+      {
+        "draw": {
+          "top": 0,
+          "height": 25,
+          "beyond": 0
+        }
+      },
+      "height",
+      {
+        "go": "a"
+      },
+      {
+        "row": "a"
+      },
+      {
+        "reveal": {
+          "top": 0,
+          "height": 25
+        }
+      }
+    ]
+  },
+  "expect": {
+    "ok": [
+      null,
+      {
+        "first": 0,
+        "end": 0,
+        "before": 0,
+        "after": 0,
+        "kept": null
+      },
+      0,
+      null,
+      null,
+      null
+    ]
+  }
+}

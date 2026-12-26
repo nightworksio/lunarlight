@@ -1,0 +1,86 @@
+{
+  "component": "parts",
+  "case": "list/drawn-far-beyond-the-view",
+  "input": {
+    "id": "l",
+    "role": "list",
+    "guess": 1,
+    "rows": 2000,
+    "steps": [
+      {
+        "draw": {
+          "top": 1000,
+          "height": 10,
+          "beyond": 100
+        }
+      },
+      {
+        "draw": {
+          "top": 1000,
+          "height": 10,
+          "beyond": 600
+        }
+      },
+      {
+        "draw": {
+          "top": 1985,
+          "height": 10,
+          "beyond": 600
+        }
+      },
+      {
+        "draw": {
+          "top": 1000,
+          "height": 800,
+          "beyond": 600
+        }
+      },
+      {
+        "draw": {
+          "top": 20,
+          "height": 10,
+          "beyond": 600
+        }
+      }
+    ]
+  },
+  "expect": {
+    "ok": [
+      {
+        "first": 900,
+        "end": 1111,
+        "before": 900,
+        "after": 889,
+        "kept": 0
+      },
+      {
+        "first": 756,
+        "end": 1256,
+        "before": 756,
+        "after": 744,
+        "kept": 0
+      },
+      {
+        "first": 1500,
+        "end": 2000,
+        "before": 1500,
+        "after": 0,
+        "kept": 0
+      },
+      {
+        "first": 1000,
+        "end": 1500,
+        "before": 1000,
+        "after": 500,
+        "kept": 0
+      },
+      {
+        "first": 0,
+        "end": 500,
+        "before": 0,
+        "after": 1500,
+        "kept": null
+      }
+    ]
+  }
+}

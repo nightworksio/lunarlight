@@ -1,0 +1,19 @@
+{
+  "component": "parts",
+  "case": "list/one-key-twice",
+  "input": {
+    "id": "l",
+    "role": "listbox",
+    "guess": 10,
+    "rows": [
+      "a",
+      "b",
+      "a"
+    ],
+    "steps": []
+  },
+  "expect": {
+    "error": "twice",
+    "at": 2
+  }
+}

@@ -1,0 +1,15 @@
+{
+  "component": "parts",
+  "case": "tabs/none",
+  "input": {
+    "id": "t",
+    "tabs": [],
+    "activation": "automatic",
+    "axis": "horizontal",
+    "direction": "ltr",
+    "steps": []
+  },
+  "expect": {
+    "error": "empty"
+  }
+}

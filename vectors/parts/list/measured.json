@@ -1,0 +1,84 @@
+{
+  "component": "parts",
+  "case": "list/measured",
+  "input": {
+    "id": "l",
+    "role": "listbox",
+    "guess": 10,
+    "rows": [
+      "a",
+      "b",
+      "c",
+      "d"
+    ],
+    "steps": [
+      {
+        "measure": {
+          "key": "b",
+          "height": 30
+        }
+      },
+      {
+        "measure": {
+          "key": "b",
+          "height": 30
+        }
+      },
+      {
+        "measure": {
+          "key": "x",
+          "height": 30
+        }
+      },
+      {
+        "place": "c"
+      },
+      {
+        "place": "x"
+      },
+      {
+        "draw": {
+          "top": 0,
+          "height": 25,
+          "beyond": 0
+        }
+      },
+      {
+        "draw": {
+          "top": 10,
+          "height": 25,
+          "beyond": 0
+        }
+      }
+    ]
+  },
+  "expect": {
+    "ok": [
+      true,
+      false,
+      false,
+      {
+        "at": 2,
+        "top": 40
+      },
+      {
+        "at": null,
+        "top": null
+      },
+      {
+        "first": 0,
+        "end": 2,
+        "before": 0,
+        "after": 20,
+        "kept": null
+      },
+      {
+        "first": 1,
+        "end": 2,
+        "before": 10,
+        "after": 20,
+        "kept": 0
+      }
+    ]
+  }
+}

@@ -1,0 +1,50 @@
+{
+  "component": "parts",
+  "case": "list/gone-with-every-row",
+  "input": {
+    "id": "l",
+    "role": "listbox",
+    "guess": 10,
+    "rows": [
+      "a",
+      "b",
+      "c",
+      "d",
+      "e",
+      "f"
+    ],
+    "steps": [
+      {
+        "go": "c"
+      },
+      {
+        "change": {
+          "rows": [
+            "x",
+            "y",
+            "z"
+          ],
+          "top": 23
+        }
+      }
+    ]
+  },
+  "expect": {
+    "ok": [
+      {
+        "key": "c",
+        "id": "l-c",
+        "focus": true
+      },
+      {
+        "top": 0,
+        "moved": {
+          "key": "x",
+          "id": "l-x",
+          "focus": true
+        },
+        "emptied": false
+      }
+    ]
+  }
+}

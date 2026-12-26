@@ -1,0 +1,72 @@
+{
+  "component": "parts",
+  "case": "leaving/asked-once",
+  "input": {
+    "steps": [
+      {
+        "changed": "body"
+      },
+      {
+        "leave": "link"
+      },
+      {
+        "leave": "link"
+      },
+      {
+        "leave": "back"
+      },
+      {
+        "leave": "close"
+      },
+      {
+        "answered": false
+      },
+      {
+        "leave": "back"
+      },
+      {
+        "answered": true
+      },
+      {
+        "leave": "back"
+      },
+      {
+        "answered": true
+      }
+    ]
+  },
+  "expect": {
+    "ok": [
+      true,
+      {
+        "stay": {
+          "back": false,
+          "ask": true
+        }
+      },
+      {
+        "stay": {
+          "back": false,
+          "ask": false
+        }
+      },
+      {
+        "stay": {
+          "back": true,
+          "ask": false
+        }
+      },
+      "browser",
+      null,
+      {
+        "stay": {
+          "back": true,
+          "ask": true
+        }
+      },
+      "back",
+      "go",
+      null
+    ]
+  }
+}

@@ -1,0 +1,99 @@
+{
+  "component": "parts",
+  "case": "list/pointed-into-from-a-field",
+  "input": {
+    "id": "l",
+    "role": "listbox",
+    "guess": 10,
+    "rows": [
+      "a",
+      "b",
+      "c"
+    ],
+    "focus": "pointed",
+    "steps": [
+      "holder",
+      {
+        "draw": {
+          "top": 20,
+          "height": 25,
+          "beyond": 0
+        }
+      },
+      {
+        "press": {
+          "key": "ArrowDown",
+          "page": 25
+        }
+      },
+      "holder",
+      {
+        "draw": {
+          "top": 20,
+          "height": 25,
+          "beyond": 0
+        }
+      },
+      {
+        "row": "a"
+      },
+      {
+        "change": {
+          "rows": [
+            "b",
+            "c"
+          ],
+          "top": 0
+        }
+      }
+    ]
+  },
+  "expect": {
+    "ok": [
+      {
+        "aria-controls": "l",
+        "aria-activedescendant": null
+      },
+      {
+        "first": 2,
+        "end": 3,
+        "before": 20,
+        "after": 0,
+        "kept": null
+      },
+      {
+        "key": "a",
+        "id": "l-a",
+        "focus": false
+      },
+      {
+        "aria-controls": "l",
+        "aria-activedescendant": "l-a"
+      },
+      {
+        "first": 2,
+        "end": 3,
+        "before": 20,
+        "after": 0,
+        "kept": 0
+      },
+      {
+        "id": "l-a",
+        "role": "option",
+        "aria-posinset": "1",
+        "aria-setsize": "3",
+        "tabindex": null,
+        "aria-selected": "false"
+      },
+      {
+        "top": 0,
+        "moved": {
+          "key": "b",
+          "id": "l-b",
+          "focus": false
+        },
+        "emptied": false
+      }
+    ]
+  }
+}
