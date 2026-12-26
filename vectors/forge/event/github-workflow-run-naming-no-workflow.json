@@ -37,6 +37,20 @@
       "kind": "workflow_run",
       "event": {
         "repository": "octo-org/octo-repo",
+        "source": {
+          "id": 1296269,
+          "name": "octo-repo",
+          "title": "octo-repo",
+          "path": "octo-org/octo-repo",
+          "url": null,
+          "visibility": null,
+          "topics": null,
+          "properties": null,
+          "archived": null,
+          "fork": null,
+          "template": null,
+          "language": null
+        },
         "id": 30433642,
         "number": 562,
         "attempt": 2,

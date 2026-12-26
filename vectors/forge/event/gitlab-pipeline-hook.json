@@ -37,6 +37,20 @@
       "kind": "workflow_run",
       "event": {
         "repository": "gitlab-org/gitlab-test",
+        "source": {
+          "id": 1,
+          "name": "gitlab-test",
+          "title": "Gitlab Test",
+          "path": "gitlab-org/gitlab-test",
+          "url": "https://gitlab.example.com/gitlab-org/gitlab-test",
+          "visibility": null,
+          "topics": null,
+          "properties": null,
+          "archived": null,
+          "fork": null,
+          "template": null,
+          "language": null
+        },
         "id": 31,
         "number": 3,
         "attempt": null,

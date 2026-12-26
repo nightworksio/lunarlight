@@ -37,6 +37,20 @@
       "kind": "release",
       "event": {
         "repository": "gitlab-org/cli",
+        "source": {
+          "id": 34675721,
+          "name": "cli",
+          "title": "cli",
+          "path": "gitlab-org/cli",
+          "url": "https://gitlab.com/gitlab-org/cli",
+          "visibility": null,
+          "topics": null,
+          "properties": null,
+          "archived": null,
+          "fork": null,
+          "template": null,
+          "language": null
+        },
         "action": "published",
         "said": "create",
         "release": {

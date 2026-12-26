@@ -21,6 +21,20 @@
       "kind": "issue",
       "event": {
         "repository": "acme/app",
+        "source": {
+          "id": null,
+          "name": "app",
+          "title": "app",
+          "path": "acme/app",
+          "url": null,
+          "visibility": null,
+          "topics": null,
+          "properties": null,
+          "archived": null,
+          "fork": null,
+          "template": null,
+          "language": null
+        },
         "action": "closed",
         "said": "close",
         "issue": {
