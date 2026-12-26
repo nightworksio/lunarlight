@@ -1,4 +1,4 @@
-import { joined } from '@nightworksio/lunarlight-bytes';
+import { joined, same } from '@nightworksio/lunarlight-bytes';
 
 import type { Stream as Public } from './engine.ts';
 import { type Report, inOrder } from './report.ts';
@@ -42,11 +42,6 @@ export class Stream implements Public {
      * within it.
      */
     #open: LeftOpen | undefined;
-    /**
-     * What the first reading wrote of the line before the marker that is open, where lines are read:
-     * the next reading reads the line whole.
-     */
-    #begun: Uint8Array = new Uint8Array();
     /** Whether what is held starts within a line that is too long. */
     #overlong = false;
     /** Whether the front of that line is forgotten, so that what is held may start within a word of it. */
@@ -165,11 +160,8 @@ export class Stream implements Public {
                 return;
             }
             if (this.#open !== undefined) {
-                const line = [this.#begun];
-                this.#rules.close(this.#open, line, this.report);
+                this.#rules.close(this.#open, out, this.report);
                 this.#open = undefined;
-                this.#begun = new Uint8Array();
-                out.push(this.#readAgain(joined(line)));
             } else if (this.#covered === 0) {
                 this.#rules.mark(OVERLONG, out, this.report);
             }
@@ -210,7 +202,7 @@ export class Stream implements Public {
         const until = this.#rules.byLine ? most : Rules.cut(found, most);
         this.#overlong = false;
         this.#cut = false;
-        const written = [this.#begun];
+        const written: Uint8Array[] = [];
         const { covered, open } = this.#rules.write(
             this.#held,
             [this.#covered, until],
@@ -221,11 +213,25 @@ export class Stream implements Public {
         );
         this.#covered = covered;
         this.#open = open;
-        const once = joined(written);
+        const wall = open?.shown ?? new Uint8Array();
+        const once = joined([...written, wall]);
         this.#forget(until);
-        const whole = open !== undefined && this.#rules.byLine ? lastLine(once) : once.length;
-        this.#begun = once.subarray(whole);
-        out.push(this.#readAgain(once.subarray(0, whole)));
+        out.push(this.#readBefore(once, wall));
+    }
+
+    /**
+     * What `written` comes to once it is read again, without the marker `wall` that it ends with,
+     * which is open, or nothing where none is.
+     *
+     * Whichever way that marker is shown in the end, it is a wall: what is before it reads the same
+     * whatever comes after it, so nothing has to wait for it, but it reads otherwise than what a
+     * line ends with. So it is read with a marker behind it, and that marker is left off again. A
+     * line that went whole took the marker with it, and leaves none.
+     */
+    #readBefore(written: Uint8Array, wall: Uint8Array): Uint8Array {
+        const read = this.#readAgain(written);
+        const end = read.length - wall.length;
+        return same(read.subarray(end), wall) ? read.subarray(0, end) : read;
     }
 
     /**
@@ -238,10 +244,9 @@ export class Stream implements Public {
      *
      * Nothing written is held for it. Where lines are read, what is let go of ends where a line of the
      * text does, and what a reading writes of it ends with a break or a marker, as a break that a
-     * reading removes leaves a marker or joins one. A marker that is still open is written with its
-     * line. So the next reading reads its lines whole, and a marker is a wall that nothing after it
-     * changes how what is before it reads. Where known values alone are looked for, nothing is read by
-     * its line.
+     * reading removes leaves a marker or joins one. So the next reading reads its lines whole, and a
+     * marker is a wall that nothing after it changes how what is before it reads. Where known values
+     * alone are looked for, nothing is read by its line.
      */
     #readAgain(written: Uint8Array): Uint8Array {
         // What the first reading wrote is new to the second.

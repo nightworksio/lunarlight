@@ -30,9 +30,10 @@ export interface Mark {
 
 /**
  * A mark that goes on past the text that was let go of, and is named: a value of another name that
- * starts further on and overlaps it would make it the plain marker, so it is not written yet.
+ * starts further on and overlaps it would make it the plain marker, so it is not written yet. It is
+ * `shown` by the marker that names it until then.
  */
-export type LeftOpen = Mark & { readonly drawn: Uint8Array };
+export type LeftOpen = Mark & { readonly drawn: Uint8Array; readonly shown: Uint8Array };
 
 /**
  * The longest text a rule took from where a mark starts: where it ends, and whether it is a `part` of

@@ -439,7 +439,7 @@ test('what is before a named marker that waits is let go of, and the marker once
     expect(Object.fromEntries(stream.report)).toEqual({ 'known:A': 1 });
 });
 
-test('a named marker that waits across lines is read again with its line', () => {
+test('what is before a named marker that waits across lines is read again before it', () => {
     const redactor = new Redactor({
         ...naming(['A', 'a\nbcd'], ['B', 'cdef']),
         shapes: [
@@ -452,9 +452,47 @@ test('a named marker that waits across lines is read again with its line', () =>
         ['a\nbcd', '[REDACTED:A]'],
         ['a\nbcdef', '[REDACTED]'],
         ['ok\nxza\nbcdef yz', 'ok\nx[REDACTED][REDACTED] y[REDACTED]'],
-        ['zzzzzzzzza\nbcdy', '[REDACTED]'],
+        ['xz a\nbcdy', 'xz [REDACTED:A][REDACTED]'],
     ] as const) {
         expect(cutAnywhere(redactor, text + after), text).toBe(expected + after);
+    }
+});
+
+test('a named marker on every line break holds no more than one, and is shown when it is settled', () => {
+    const redactor = new Redactor(naming(['A', 'a\nb']));
+    const stream = redactor.stream();
+    const out = [stream.push(utf8('b a\n'.repeat(8)))];
+    for (let line = 0; line < 200; line++) {
+        const shown = stream.push(utf8('b a\n'));
+        expect(together([shown])).toBe('[REDACTED:A] ');
+        out.push(shown);
+    }
+    out.push(stream.finish());
+    expect([together(out), Object.fromEntries(stream.report)]).toEqual(
+        whole(redactor, 'b a\n'.repeat(208)),
+    );
+});
+
+test('what the last reading takes beside a value of several lines is its own side', () => {
+    const edges = {
+        shapes: [
+            { name: 'end', pattern: 'z$' },
+            { name: 'start', pattern: '^y' },
+        ],
+    };
+    const after = '\nx'.repeat(20);
+    const text = `ok\nzzzzzzzzza\nbcdy${after}`;
+    const one = `ok\n[REDACTED]${after}`;
+    for (const [redactor, apart] of [
+        [
+            new Redactor({ ...naming(['A', 'a\nbcd']), ...edges }),
+            '[REDACTED][REDACTED:A][REDACTED]',
+        ],
+        [new Redactor({ known: known('a\nbcd'), ...edges }), '[REDACTED][REDACTED]'],
+    ] as const) {
+        expect(redactor.text(text)).toBe(one);
+        expect(streamed(redactor.stream(), [utf8(text)])[0]).toBe(one);
+        expect(streamed(redactor.stream(), chunks(utf8(text), 1))[0]).toBe(`ok\n${apart}${after}`);
     }
 });
 
@@ -506,9 +544,9 @@ test('a line too long to read is never named, whichever piece it came in', () =>
 test('a marker that waits is let go of as soon as its line is too long to read', () => {
     const stream = new Redactor(naming(['A', 'one\ntwo'])).stream({ longestLine: 60 });
     const push = (text: string) => together([stream.push(utf8(text))]);
-    // What it is of is known where a line ends, so it waits with the line it began in.
-    expect(push(`ok one\ntwo${'x'.repeat(30)}`)).toBe('');
-    expect(push('x'.repeat(40))).toBe('ok [REDACTED]');
+    // What it is of is known where a line ends, so it waits, and nothing before it does.
+    expect(push(`ok one\ntwo${'x'.repeat(30)}`)).toBe('ok ');
+    expect(push('x'.repeat(40))).toBe('[REDACTED]');
     expect(push('\nok') + together([stream.finish()])).toBe('\nok');
     expect(Object.fromEntries(stream.report)).toEqual({ 'known:A': 1 });
 });

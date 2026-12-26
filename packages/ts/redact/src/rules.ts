@@ -541,7 +541,7 @@ export class Rules {
         found.marks.pop();
         this.#writeMarks(text, last.start, found, out, report);
         const drawn = this.#written(text, { ...last, shown: 'plain' });
-        return { covered, open: { ...last, drawn } };
+        return { covered, open: { ...last, shown: last.shown, drawn } };
     }
 
     /**

@@ -174,6 +174,13 @@ export interface Engine {
  * long as no line is longer than the longest it reads whole. A line that is longer comes out as one
  * marker, however it was cut, and so do the lines of a private key that begins in it.
  *
+ * One thing is answered otherwise, and it takes a known value that spans lines. What still has
+ * something in it after it was read eight times goes with the whole of its line, and the marker of
+ * such a value makes one line of the two it lies between. A stream may have shown what is before the
+ * marker by the time it reads what is after it, so it takes out the side that still has something in
+ * it, and leaves the other: how much goes beside such a marker hangs on where the input was cut, and
+ * never whether what the rules match does.
+ *
  * **What it holds back.**
  *
  * - With known values alone, and neither keys nor shapes: as many bytes as the longest of them and the
@@ -187,7 +194,7 @@ export interface Engine {
  *   back over: 128. One that is not ends them.
  * - A marker that names a known value, while another value may still start within what it stands for:
  *   one of another name makes it the plain marker. Nothing it stands for is held, however long values
- *   go on overlapping, and with keys or shapes what is written of the line before it is.
+ *   go on overlapping, nor is anything before it, however many of them make one line.
  * - What the redaction writes is read again, as often as a whole text is, since removing one thing can
  *   uncover another. Each of those readings keeps what its last line left to the next, so a private
  *   key that only a later reading finds goes on into the lines after it, as in a whole text, and no
