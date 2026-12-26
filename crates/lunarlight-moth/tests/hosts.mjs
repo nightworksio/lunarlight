@@ -8,14 +8,16 @@
 // A request is `{ method, path, headers, body }`, its headers as `[name, value]`, with
 // a `Host` of `localhost` where the case names none. What is sent answers `{ status,
 // headers, body }`, its headers as `[name, value]` in the order they came, and its body
-// as text. An answer is read as tests/vectors.rs reads it: its status, each header
-// named `access-control-…`, `vary`, `allow` or `content-type`, and each its request
-// `reads`, the values of one name joined by `, `, the kind of its problem document or
-// else its body, and whether a `Retry-After` says how many whole seconds to wait. The
-// nonce a page's policy names is written `drawn`, there and in its body.
+// as text, read out of gzip where it was packed. An answer is read as tests/vectors.rs
+// reads it: its status, each header named `access-control-…`, `vary`, `allow` or
+// `content-type`, and each its request `reads`, the values of one name joined by `, `,
+// the kind of its problem document or else its body, and whether a `Retry-After` says
+// how many whole seconds to wait. The nonce a page's policy names is written `drawn`,
+// there and in its body.
 import { readdirSync, readFileSync } from "node:fs";
 import { request as asked } from "node:http";
 import { join } from "node:path";
+import { gunzipSync } from "node:zlib";
 
 // Where the cases are.
 const CASES = join(import.meta.dirname, "..", "..", "..", "vectors", "moth", "hosts");
@@ -79,14 +81,18 @@ const canonical = (value) =>
 // Asks the host each case through `send`, and answers each way an answer was not
 // the one its case expects, by the case and the request: none where it conforms.
 //
-// A host whose instance ends with a panic does not `unwind`, and is not asked the cases
-// that need it to: its platform answers in its place, and what it says of it is in the
-// host's own documentation.
-export const conform = async (send, { unwinds = true } = {}) => {
+// A case says what it `needs` of a host, and a host that lacks it is not asked:
+// - `unwinding`: one whose instance ends with a panic does not `unwind`, and its platform
+//   answers in its place;
+// - `packing`: one whose platform packs its answers has the application pack none.
+// What such a host does is in its own documentation.
+export const conform = async (send, { unwinds = true, packs = true } = {}) => {
+  const has = { unwinding: unwinds, packing: packs };
   const failures = [];
   for (const { case: name, input, expect } of cases()) {
-    if (input.needs !== undefined && input.needs !== "unwinding") failures.push(`${name}: needs ${input.needs}`);
-    if (input.needs === "unwinding" && !unwinds) continue;
+    const { needs } = input;
+    if (needs !== undefined && !Object.hasOwn(has, needs)) failures.push(`${name}: needs ${needs}`);
+    if (needs !== undefined && !has[needs]) continue;
     for (const [place, exchange] of input.exchanges.entries()) {
       const wanted = expect.ok[place];
       let got;
@@ -102,6 +108,9 @@ export const conform = async (send, { unwinds = true } = {}) => {
   }
   return failures;
 };
+
+// The text of a body sent under `coding`, read out of gzip where that is what it says.
+export const text = (coding, bytes) => (coding === "gzip" && bytes.length > 0 ? gunzipSync(bytes) : bytes).toString("utf8");
 
 // A way to send a request over HTTP/1.1 to `port` of `address`, with exactly the
 // headers it names, its Host among them, and a Content-Length where it has a body.
@@ -123,7 +132,7 @@ export const overHttp =
           for (let at = 0; at < incoming.rawHeaders.length; at += 2) {
             pairs.push([incoming.rawHeaders[at], incoming.rawHeaders[at + 1]]);
           }
-          answered({ status: incoming.statusCode, headers: pairs, body: Buffer.concat(chunks).toString("utf8") });
+          answered({ status: incoming.statusCode, headers: pairs, body: text(incoming.headers["content-encoding"], Buffer.concat(chunks)) });
         });
       });
       outgoing.on("error", failed);

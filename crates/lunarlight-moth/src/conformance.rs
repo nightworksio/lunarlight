@@ -30,6 +30,9 @@
 //!   2100, and is followed by `/hello`.
 //! - `GET /kept`, `kept`, which any cache may keep a minute, of the version
 //!   `"v1"`: `304` to whoever holds it, and `412` to who asks for another.
+//! - `GET /long`, a line sixty-four times over, long enough to be packed for
+//!   a client that reads gzip, of the version `"v1"`; `GET /own`, the same,
+//!   which its handler says is never to be.
 //! - `GET /greeting`, `welcome`, which sets a cookie, and so is kept by no
 //!   cache that several clients share, though it says otherwise.
 //! - `POST /receipts`, `201` and `receipt for` with the body it was sent,
@@ -74,7 +77,8 @@ use lunarlight_store::{Kv, Limit, Limiter, Once, Rate};
 
 use crate::{
     Answer, Answered, App, Before, Body, Cors, Fails, File, FileAsked, Group, Idempotent, Limits,
-    Path, Peer, Query, RateLimits, Refusal, Response, RouteError, TrustedProxies, before_fn,
+    Packed, Path, Peer, Query, RateLimits, Refusal, Response, RouteError, TrustedProxies,
+    before_fn,
 };
 
 /// The most bytes of a body it reads.
@@ -141,6 +145,8 @@ where
         .get("/client", client)?
         .get("/page", page)?
         .get("/kept", kept)?
+        .get("/long", long)?
+        .get("/own", own)?
         .get("/greeting", greeting)?
         .get("/panicking", || async { panicking(black_box(false)) })?
         .get("/limited", counted)?
@@ -247,6 +253,20 @@ async fn kept(asked: FileAsked) -> Result<File, Refusal> {
     let file = file.and_then(|file| file.etag("\"v1\""))?;
     let minute = CacheControl::read(MINUTE).unwrap_or_else(CacheControl::unkept);
     Ok(file.kept(minute).asked(asked))
+}
+
+/// A file long enough to be packed. What it says is read as it is written,
+/// so it is always said.
+async fn long(asked: FileAsked) -> Result<File, Refusal> {
+    let file = File::new("a line that repeats\n".repeat(64));
+    let file = file.media("text/plain; charset=utf-8");
+    let file = file.and_then(|file| file.etag("\"v1\""))?;
+    Ok(file.asked(asked))
+}
+
+/// The same file, never packed.
+async fn own(asked: FileAsked) -> Result<Packed<File>, Refusal> {
+    long(asked).await.map(Packed::never)
 }
 
 /// An answer that sets a cookie and says any cache may keep it.

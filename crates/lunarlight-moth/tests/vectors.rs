@@ -47,27 +47,28 @@
 //! `Connection` does not name the upgrade, or whose key is not one of
 //! sixteen bytes in base64, is answered `400`.
 //!
-//! - `hosts/…`: the shared suite every host is held to, which the test
-//!   host answers here over a store and a clock in memory, and
-//!   `tests/hosts.mjs` asks each real host over HTTP. `input` is `{
-//!   "exchanges", "needs" }`, the requests sent in turn to one application,
-//!   that of `lunarlight_moth::conformance`, each `{ "method", "path",
-//!   "headers", "body", "reads" }`: its headers as `[name, value]`, in
-//!   order, with a `Host` of `localhost` where they name none, its body as
-//!   text, and the names of the headers read of its answer beside the ones
-//!   always read, each of the three left out where it is empty. `needs` is
-//!   left out but for `unwinding`, a case asked only of a host whose
-//!   process outlives a panic. `expect` is `{ "ok": [answer] }`, an
-//!   answer for each request: `{ "status", "headers" }`, with each of its
-//!   headers named `access-control-…`, `vary`, `allow` or `content-type`,
-//!   and of those the request `reads`, by its name, the values of one name
-//!   joined by `, `, and the nonce its `content-security-policy` names
-//!   written `drawn` there and in its body; the `kind` of the
-//!   problem document it holds or else its `body` as text; and `"waits":
-//!   true` where it says how many whole seconds to wait in a
-//!   `Retry-After`, which is left out where it says none. The client of
-//!   each request is loopback's, and every request of one case comes from
-//!   it.
+//! - `hosts/…`: the shared suite every host is held to, which the test host
+//!   answers here over a store and a clock in memory, and `tests/hosts.mjs`
+//!   asks each real host over HTTP. `input` is `{ "exchanges", "needs" }`,
+//!   the requests sent in turn to one application, that of
+//!   `lunarlight_moth::conformance`, each `{ "method", "path", "headers",
+//!   "body", "reads" }`: its headers as `[name, value]`, in order, with a
+//!   `Host` of `localhost` where they name none, its body as text, and the
+//!   names of the headers read of its answer beside the ones always read,
+//!   each of the three left out where it is empty. `needs` is left out but
+//!   for `unwinding`, a case asked only of a host whose process outlives a
+//!   panic, and `packing`, one asked only of a host whose platform does not
+//!   pack answers itself. `expect` is `{ "ok": [answer] }`, an answer for
+//!   each request: `{ "status", "headers" }`, with each of its headers
+//!   named `access-control-…`, `vary`, `allow` or `content-type`, and of
+//!   those the request `reads`, by its name, the values of one name joined
+//!   by `, `, and the nonce its `content-security-policy` names written
+//!   `drawn` there and in its body; the `kind` of the problem document it
+//!   holds or else its `body` as text, read out of gzip where it was
+//!   packed; and `"waits": true` where it says how many whole seconds to
+//!   wait in a `Retry-After`, which is left out where it says none. The
+//!   client of each request is loopback's, and every request of one case
+//!   comes from it.
 //!
 //! - `audit/…`: `input` is `{ "actor", "action", "target", "at", "drawn"
 //!   }`: what `Audit::record` is handed, the instant the clock reads, in
@@ -89,7 +90,13 @@
 //! `audit` feature, which keeps the log, on as the crate's tests build
 //! them.
 
-#![cfg(all(feature = "socket", feature = "limit", feature = "audit"))]
+#![cfg(all(
+    feature = "audit",
+    feature = "compression",
+    feature = "idempotency",
+    feature = "limit",
+    feature = "socket"
+))]
 
 #[cfg(test)]
 mod runner {
@@ -298,7 +305,7 @@ mod runner {
             let document: Json = serde_json::from_slice(response.body()).unwrap();
             answer["kind"] = document["kind"].clone();
         } else {
-            answer["body"] = json!(String::from_utf8(response.body().clone()).unwrap());
+            answer["body"] = json!(String::from_utf8(unpacked(response)).unwrap());
         }
         let waits = response
             .headers()
@@ -312,6 +319,16 @@ mod runner {
             return serde_json::from_str(&answer.to_string().replace(&nonce, "drawn")).unwrap();
         }
         answer
+    }
+
+    /// The bytes `response` holds, read out of gzip where they were packed. A
+    /// `HEAD` is told how they are packed, and sent none.
+    fn unpacked(response: &Response<Vec<u8>>) -> Vec<u8> {
+        let body = response.body();
+        if response.headers().contains_key("content-encoding") && !body.is_empty() {
+            return lunarlight_gzip::read(body, lunarlight_gzip::Limits::new()).unwrap();
+        }
+        body.clone()
     }
 
     /// The nonce `policy` names, sixteen bytes in base64, where it names
@@ -329,9 +346,13 @@ mod runner {
             FakeClock::default(),
             vec!["limits".to_owned()],
         );
-        // The test host unwinds, so it is asked every case.
+        // The test host unwinds and packs, so it is asked every case.
         let needs = exchanges.needs.as_deref();
-        assert!(needs.is_none_or(|needs| needs == "unwinding"), "{needs:?}");
+        let known = ["unwinding", "packing"];
+        assert!(
+            needs.is_none_or(|needs| known.contains(&needs)),
+            "{needs:?}"
+        );
         let once = Once::new(
             FakeKv::default(),
             FakeClock::default(),

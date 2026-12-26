@@ -193,10 +193,10 @@
 //! - [`TestHost`]: a host in the test's own process, which runs an
 //!   application as every host runs it, over the ports its context was
 //!   built with, such as `lunarlight-testkit`'s fakes and a
-//!   `lunarlight-cassette` replay; and, with the `limit` feature,
-//!   [`conformance`], the one application every host is held to by the
-//!   shared suite of `vectors/moth/hosts/`, in that host and in each real
-//!   one.
+//!   `lunarlight-cassette` replay; and, with the `limit`, `idempotency` and
+//!   `compression` features, [`conformance`], the one application every
+//!   host is held to by the shared suite of `vectors/moth/hosts/`, in that
+//!   host and in each real one.
 //! - [`TestRequest`]: a request a test writes part by part, its query, its
 //!   headers, a body of JSON, of a form's fields or of a form's parts, and
 //!   the [`Actor`] it is made as; and [`TestAnswer`], whose checks each say
@@ -543,7 +543,7 @@ mod before;
 #[cfg(feature = "caching")]
 mod cached;
 mod carried;
-#[cfg(all(feature = "idempotency", feature = "limit"))]
+#[cfg(all(feature = "compression", feature = "idempotency", feature = "limit"))]
 pub mod conformance;
 mod cors;
 mod document;
