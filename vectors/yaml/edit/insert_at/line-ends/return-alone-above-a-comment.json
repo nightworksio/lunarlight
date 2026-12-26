@@ -1,0 +1,15 @@
+{
+  "component": "yaml",
+  "case": "edit/insert_at/line-ends/return-alone-above-a-comment",
+  "input": {
+    "text": "a:\r  # c\r  - x\r",
+    "path": [
+      "a"
+    ],
+    "index": 0,
+    "value": "n"
+  },
+  "expect": {
+    "ok": "a:\r  - n\r  # c\r  - x\r"
+  }
+}

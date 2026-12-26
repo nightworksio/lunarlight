@@ -1,0 +1,13 @@
+{
+  "component": "yaml",
+  "case": "edit/insert_at/explicit/after-a-colon-on-its-line",
+  "input": {
+    "text": "- ? a\n  :\n- b\n",
+    "path": [],
+    "index": 1,
+    "value": "n"
+  },
+  "expect": {
+    "ok": "- ? a\n  :\n- n\n- b\n"
+  }
+}

@@ -1,0 +1,12 @@
+{
+  "component": "yaml",
+  "case": "edit/remove_at/only/of-a-text-with-no-line-end",
+  "input": {
+    "text": "- x",
+    "path": [],
+    "index": 0
+  },
+  "expect": {
+    "ok": "[]"
+  }
+}

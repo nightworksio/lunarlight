@@ -1,0 +1,14 @@
+{
+  "component": "yaml",
+  "case": "edit/remove_at/refused/above-a-comment-and-a-bracket-less-deep",
+  "input": {
+    "text": "a: [\n  x\n  # d\n]\n",
+    "path": [
+      "a"
+    ],
+    "index": 0
+  },
+  "expect": {
+    "error": "layout"
+  }
+}

@@ -9,6 +9,6 @@
     "index": 0
   },
   "expect": {
-    "ok": "a: [\n]\n"
+    "ok": "a: []\n"
   }
 }

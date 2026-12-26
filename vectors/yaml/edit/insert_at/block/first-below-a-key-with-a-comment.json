@@ -1,0 +1,15 @@
+{
+  "component": "yaml",
+  "case": "edit/insert_at/block/first-below-a-key-with-a-comment",
+  "input": {
+    "text": "a: # why\n  - x\n",
+    "path": [
+      "a"
+    ],
+    "index": 0,
+    "value": "n"
+  },
+  "expect": {
+    "ok": "a: # why\n  - n\n  - x\n"
+  }
+}

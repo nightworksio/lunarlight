@@ -1,0 +1,14 @@
+{
+  "component": "yaml",
+  "case": "edit/remove_at/flow/beside-an-empty-text",
+  "input": {
+    "text": "a: ['', y]\n",
+    "path": [
+      "a"
+    ],
+    "index": 1
+  },
+  "expect": {
+    "ok": "a: ['']\n"
+  }
+}

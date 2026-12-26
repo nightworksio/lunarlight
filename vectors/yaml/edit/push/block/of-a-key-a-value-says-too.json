@@ -1,0 +1,14 @@
+{
+  "component": "yaml",
+  "case": "edit/push/block/of-a-key-a-value-says-too",
+  "input": {
+    "text": "a: b\nb: [1]\n",
+    "path": [
+      "b"
+    ],
+    "value": 2
+  },
+  "expect": {
+    "ok": "a: b\nb: [1, 2]\n"
+  }
+}

@@ -1,0 +1,13 @@
+{
+  "component": "yaml",
+  "case": "edit/insert_at/block/first-below-the-mark-of-the-document",
+  "input": {
+    "text": "# c\n---\n- a\n",
+    "path": [],
+    "index": 0,
+    "value": "n"
+  },
+  "expect": {
+    "ok": "# c\n---\n- n\n- a\n"
+  }
+}

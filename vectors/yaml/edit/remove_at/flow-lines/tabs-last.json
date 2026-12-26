@@ -1,0 +1,14 @@
+{
+  "component": "yaml",
+  "case": "edit/remove_at/flow-lines/tabs-last",
+  "input": {
+    "text": "a: [\n  x,\t# c\n  \ty\t\n]\n",
+    "path": [
+      "a"
+    ],
+    "index": 1
+  },
+  "expect": {
+    "ok": "a: [\n  x\t# c\n]\n"
+  }
+}

@@ -38,8 +38,8 @@ use lunarlight_lines::{Ends, split};
 use saphyr_parser::{Event, Parser, ScalarStyle};
 
 use super::{
-    Scalar, after_dash, after_line, block, column, index, line_end, opening, opens_flow, same,
-    scalar_end, spell, unindented,
+    Scalar, after_dash, after_line, column, index, line_end, opening, opens_flow, same, scalar_end,
+    spell, unindented,
 };
 use crate::offsets::Offsets;
 use crate::read::{blanks, own};
@@ -241,9 +241,7 @@ fn events(text: &str) -> Vec<Read<'_>> {
                     })
                 }
                 Event::Scalar(_, style, ..) => {
-                    let own = scalar_end(text, start, end, *style);
-                    let block = block::Mark::of(*style).is_some();
-                    Some((own, if block { unindented(text, end) } else { own }))
+                    Some((scalar_end(text, start, end, *style), unindented(text, end)))
                 }
                 Event::Alias(_) => Some((end, end)),
                 Event::SequenceStart(..) | Event::MappingStart(..) => {
@@ -592,14 +590,18 @@ impl<'t, 'e> List<'t, 'e> {
         // item or the bracket after it, where no comment stands between.
         let opened = comma.unwrap_or(brackets.start).saturating_add(1);
         let closed = next.map_or(brackets.end, |next| next.start);
-        let (free, clear) = (blank(text, opened..from), blank(text, past..closed));
+        // An item on lines of its own takes them whole, a comment at the end
+        // of the last with them.
+        let margin = indentation(text, from).filter(|_| ends_line(text, past));
+        let gone = margin.map_or(past, |_| after_line(text, past));
+        let (free, clear) = (blank(text, opened..from), blank(text, gone..closed));
         let range = if items.len() == 1 && free && clear {
             opened..closed
-        } else if let Some(margin) = indentation(text, from).filter(|_| ends_line(text, past)) {
-            from.saturating_sub(margin.len())..after_line(text, past)
+        } else if let Some(margin) = margin {
+            from.saturating_sub(margin.len())..gone
         } else if next.is_some() && clear {
             from..closed
-        } else if comma.is_some() && free {
+        } else if free {
             opened..past
         } else {
             from..past
