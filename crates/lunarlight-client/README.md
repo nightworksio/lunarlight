@@ -5,10 +5,11 @@ Layer 2, engines: what an application's own page asks its API, typed.
 An app in a browser asks one server, its own, in its own types. What goes
 wrong between them is always the same: a form that shows "failed" where
 the session ended, a save that is lost while the train is in a tunnel, a
-list that shows the answer to the question before the last. This crate
-holds those once, over the `Http` port of `lunarlight-http`, so it names
-no browser and no framework, and a test hands it a client that answers
-as it is told.
+list that shows the answer to the question before the last.
+
+This crate holds those once, over the `Http` port of `lunarlight-http`, so
+it names no browser and no framework, and a test hands it a client that
+answers as it is told.
 
 ```rust
 use lunarlight_client::{Ask, Client, Either, Kind};
