@@ -2,7 +2,7 @@
 //!
 //! A report writer exists in each language a project is written in, and a
 //! tool that reads reports reads all of them. So each vector is one report
-//! and the exact output of all six renderers for it, and every
+//! and the exact output of all seven renderers for it, and every
 //! implementation is held to the same bytes (`vectors/README.md`). How a
 //! value is shown, which the text report writes by, is held by the vectors
 //! of `vectors/shown/`.
@@ -31,7 +31,8 @@
 //! it passed over. `extension`, `within`,
 //! `unplaced` and `root` may be left out. `within` is the most
 //! bytes the Markdown may take, 1048576 where it is left out; `unplaced` is
-//! the file the SARIF log and the Code Quality report put a finding that
+//! the file the SARIF log, the Code Quality report and the annotations of
+//! a check run put a finding that
 //! points at no file at, none where it is `null` or left out; and `root` is
 //! the directory the SARIF log names as the root of its files, none where
 //! it is `null` or left out.
@@ -47,9 +48,10 @@
 //! implementation takes them as this one does.
 //!
 //! `expect` is `{ "ok": { "text": "…", "json": "…", "github": "…",
-//! "markdown": "…", "sarif": "…", "code_quality": "…" } }`: the six
-//! renderings, each as the one string it is. The JSON report, the SARIF log
-//! and the Code Quality report are each one line, compared as text, so the
+//! "markdown": "…", "sarif": "…", "code_quality": "…",
+//! "annotations": "…" } }`: the seven renderings, each as the one string
+//! it is. The JSON report, the SARIF log, the Code Quality report and the
+//! annotations of a check run are each one line, compared as text, so the
 //! order of their keys and the spelling of their escapes are held too: `"`
 //! and `\` behind a backslash, `U+0000` to `U+001F` as `\b`, `\t`, `\n`,
 //! `\f`, `\r` or `\u00xx` in lower case, and every other character as
@@ -227,13 +229,15 @@ fn secrets(input: &Input) -> Vec<&str> {
         .collect()
 }
 
-/// The six renderings of the report `input` describes, each under the
+/// The seven renderings of the report `input` describes, each under the
 /// key a vector expects it at.
-fn answers(input: &Input) -> Option<[(&'static str, String); 6]> {
+fn answers(input: &Input) -> Option<[(&'static str, String); 7]> {
     let report = report(input)?;
     let (mut sarif, mut code_quality) = (report.sarif(), report.code_quality());
+    let mut annotated = report.annotated();
     if let Some(file) = &input.unplaced {
         (sarif, code_quality) = (sarif.unplaced_at(file), code_quality.unplaced_at(file));
+        annotated = annotated.unplaced_at(file);
     }
     if let Some(directory) = &input.root {
         sarif = sarif.rooted_at(directory);
@@ -248,6 +252,7 @@ fn answers(input: &Input) -> Option<[(&'static str, String); 6]> {
         ),
         ("sarif", sarif.to_string()),
         ("code_quality", code_quality.to_string()),
+        ("annotations", annotated.to_string()),
     ])
 }
 
@@ -269,7 +274,7 @@ fn reports() -> Vec<(String, Input, Value)> {
 fn every_vector_is_answered_as_it_expects() {
     lunarlight_testkit::vectors::answer_vectors(VECTORS, "doctor", |vector: Vector<Input>| {
         let expect = vector.expect["ok"].as_object().unwrap();
-        assert_eq!(expect.len(), 6, "every rendering is expected");
+        assert_eq!(expect.len(), 7, "every rendering is expected");
         let mut expected = Vec::new();
         let mut answered = Vec::new();
         for (key, answer) in answers(&vector.input).unwrap() {
