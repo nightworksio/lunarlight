@@ -1,0 +1,30 @@
+{
+  "component": "mcp",
+  "case": "http/judge/a-get-resumes",
+  "input": {
+    "method": "GET",
+    "headers": [
+      [
+        "Accept",
+        "text/event-stream"
+      ],
+      [
+        "Mcp-Session-Id",
+        "abc"
+      ],
+      [
+        "Last-Event-ID",
+        "3-7"
+      ]
+    ]
+  },
+  "expect": {
+    "ok": {
+      "entry": "listen",
+      "session": "abc",
+      "stated": null,
+      "revision": "2025-03-26",
+      "resume": "3-7"
+    }
+  }
+}

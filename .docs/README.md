@@ -96,6 +96,7 @@ the areas.
 - [`oauth`](components/services.md#oauth), [`aws`](components/services.md#aws),
   [`llm`](components/services.md#llm), [`mail`](components/services.md#mail),
   [`gateway`](components/services.md#gateway),
+  [`mcp`](components/services.md#mcp),
   [`forge`](components/services.md#forge),
   [`registry`](components/services.md#registry),
   [`oci`](components/services.md#oci),

@@ -1,0 +1,10 @@
+{
+  "component": "mcp",
+  "case": "stdio/write/a-carriage-return-within",
+  "input": {
+    "message": "a\rb"
+  },
+  "expect": {
+    "error": "embedded_newline"
+  }
+}

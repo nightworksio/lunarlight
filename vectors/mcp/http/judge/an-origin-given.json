@@ -1,0 +1,30 @@
+{
+  "component": "mcp",
+  "case": "http/judge/an-origin-given",
+  "input": {
+    "origins": [
+      "https://app.example",
+      "http://localhost:3000"
+    ],
+    "method": "POST",
+    "headers": [
+      [
+        "Accept",
+        "application/json, text/event-stream"
+      ],
+      [
+        "Origin",
+        "http://localhost:3000"
+      ]
+    ]
+  },
+  "expect": {
+    "ok": {
+      "entry": "post",
+      "session": null,
+      "stated": null,
+      "revision": "2025-03-26",
+      "resume": null
+    }
+  }
+}

@@ -21,7 +21,7 @@ in it.
 | [Languages, messages and text](text.md) | `locale` · `messageformat` · `markdown` · `lines` · `glob` · `named` · `unicode` |
 | [Bank statements and identifiers](money.md) | `statement` · `ident` |
 | [Reading the web](web.md) | `feed` · `crawl` · `jsonld` · `hls` · `activitypub` |
-| [Talking to services](services.md) | `oauth` · `aws` · `aws-lambda` · `llm` · `mail` · `chat` · `slack` · `gateway` · `forge` · `registry` · `oci` · `translate` |
+| [Talking to services](services.md) | `oauth` · `aws` · `aws-lambda` · `llm` · `mail` · `chat` · `slack` · `gateway` · `mcp` · `forge` · `registry` · `oci` · `translate` |
 | [Keeping state](storage.md) | `store` and its backends · `files` and its backends |
 | [Code and repositories](code.md) | `facts` · `codeowners` · `ci` · `version` · `check` |
 | [Errors, health and traces](observing.md) | `problem` · `doctor` · `trace` · `trace-grpc` |

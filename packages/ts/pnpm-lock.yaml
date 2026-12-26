@@ -708,6 +708,30 @@ importers:
         specifier: workspace:^
         version: link:../units
 
+  mcp:
+    dependencies:
+      '@nightworksio/lunarlight-bytes':
+        specifier: workspace:^
+        version: link:../bytes
+      '@nightworksio/lunarlight-encoding':
+        specifier: workspace:^
+        version: link:../encoding
+      '@nightworksio/lunarlight-http':
+        specifier: workspace:^
+        version: link:../http
+      '@nightworksio/lunarlight-json':
+        specifier: workspace:^
+        version: link:../json
+      '@nightworksio/lunarlight-schema':
+        specifier: workspace:^
+        version: link:../schema
+      '@nightworksio/lunarlight-secret':
+        specifier: workspace:^
+        version: link:../secret
+      '@nightworksio/lunarlight-sse':
+        specifier: workspace:^
+        version: link:../sse
+
   messageformat:
     dependencies:
       '@nightworksio/lunarlight-bytes':

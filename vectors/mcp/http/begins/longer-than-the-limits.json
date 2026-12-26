@@ -1,0 +1,11 @@
+{
+  "component": "mcp",
+  "case": "http/begins/longer-than-the-limits",
+  "input": {
+    "body": "{\"jsonrpc\":\"2.0\",\"id\":0,\"method\":\"initialize\",\"params\":{}}",
+    "bytes": 8
+  },
+  "expect": {
+    "ok": false
+  }
+}

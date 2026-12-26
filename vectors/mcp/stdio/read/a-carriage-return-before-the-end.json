@@ -1,0 +1,26 @@
+{
+  "component": "mcp",
+  "case": "stdio/read/a-carriage-return-before-the-end",
+  "input": {
+    "bytes": 8,
+    "chunks": [
+      "670d0a0d0a680d6a0d0a",
+      "6b0d",
+      "0a"
+    ],
+    "finish": false
+  },
+  "expect": {
+    "ok": [
+      {
+        "line": "g"
+      },
+      {
+        "line": "h\rj"
+      },
+      {
+        "line": "k"
+      }
+    ]
+  }
+}

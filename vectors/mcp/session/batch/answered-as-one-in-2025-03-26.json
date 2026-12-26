@@ -1,0 +1,207 @@
+{
+  "component": "mcp",
+  "case": "session/batch/answered-as-one-in-2025-03-26",
+  "input": {
+    "server": {
+      "name": "acme",
+      "version": "1.0.0",
+      "title": "Acme",
+      "limits": {
+        "page": 2,
+        "pending": 2,
+        "batch": 3,
+        "uri": 16
+      },
+      "tools": [
+        {
+          "name": "add",
+          "input": "{\"type\":\"object\",\"properties\":{\"a\":{\"type\":\"integer\"}},\"required\":[\"a\"]}",
+          "output": "{\"type\":\"object\",\"required\":[\"sum\"]}",
+          "title": "Add",
+          "description": "Adds."
+        },
+        {
+          "name": "echo",
+          "input": "{\"type\":\"object\"}"
+        },
+        {
+          "name": "third",
+          "input": "{\"type\":\"object\"}"
+        }
+      ],
+      "resources": [
+        {
+          "uri": "file:///a",
+          "name": "a",
+          "title": "A",
+          "description": "First.",
+          "mime": "text/plain"
+        }
+      ],
+      "templates": [
+        {
+          "uri": "file:///{p}",
+          "name": "files"
+        }
+      ],
+      "prompts": [
+        {
+          "name": "review",
+          "title": "Review",
+          "description": "Reviews.",
+          "arguments": [
+            {
+              "name": "code",
+              "description": "Code.",
+              "required": true
+            },
+            {
+              "name": "style"
+            }
+          ]
+        }
+      ]
+    },
+    "resumed": {
+      "revision": "2025-03-26",
+      "phase": "ready"
+    },
+    "steps": [
+      {
+        "receive": "[{\"jsonrpc\":\"2.0\",\"id\":1,\"method\":\"ping\",\"params\":{}},{\"jsonrpc\":\"2.0\",\"id\":2,\"method\":\"ping\",\"params\":{}}]"
+      },
+      {
+        "receive": "[{\"jsonrpc\":\"2.0\",\"id\":1,\"method\":\"ping\",\"params\":{}},{\"jsonrpc\":\"2.0\",\"id\":2,\"method\":\"ping\",\"params\":{}},{\"jsonrpc\":\"2.0\",\"id\":3,\"method\":\"ping\",\"params\":{}}]"
+      },
+      {
+        "receive": "[{\"jsonrpc\":\"2.0\",\"id\":1,\"method\":\"ping\",\"params\":{}},{\"jsonrpc\":\"2.0\",\"id\":2,\"method\":\"ping\",\"params\":{}},{\"jsonrpc\":\"2.0\",\"id\":3,\"method\":\"ping\",\"params\":{}},{\"jsonrpc\":\"2.0\",\"id\":4,\"method\":\"ping\",\"params\":{}}]"
+      },
+      {
+        "receive": "[{\"jsonrpc\":\"2.0\",\"method\":\"notifications/initialized\"},{\"jsonrpc\":\"2.0\",\"method\":\"notifications/initialized\"}]"
+      },
+      {
+        "receive": "[1,{\"jsonrpc\":\"2.0\",\"id\":0,\"method\":\"initialize\",\"params\":{\"protocolVersion\":\"2025-03-26\",\"capabilities\":{},\"clientInfo\":{\"name\":\"c\",\"version\":\"1\"}}},{\"jsonrpc\":\"2.0\",\"id\":5,\"method\":\"ping\",\"params\":{}}]"
+      },
+      {
+        "receive": "[{\"jsonrpc\":\"2.0\",\"id\":1,\"method\":\"tools/call\",\"params\":{\"name\":\"echo\"}},{\"jsonrpc\":\"2.0\",\"id\":2,\"method\":\"ping\",\"params\":{}},{\"jsonrpc\":\"2.0\",\"id\":3,\"method\":\"tools/call\",\"params\":{\"name\":\"echo\"}}]"
+      },
+      {
+        "answer": {
+          "ticket": 7,
+          "outcome": {
+            "tool": {
+              "content": [
+                {
+                  "text": "a"
+                }
+              ]
+            }
+          }
+        }
+      },
+      {
+        "receive": "{\"jsonrpc\":\"2.0\",\"id\":9,\"method\":\"ping\",\"params\":{}}"
+      },
+      {
+        "answer": {
+          "ticket": 6,
+          "outcome": {
+            "tool": {
+              "content": [
+                {
+                  "text": "a"
+                }
+              ]
+            }
+          }
+        }
+      }
+    ]
+  },
+  "expect": {
+    "ok": [
+      {
+        "steps": [
+          {
+            "reply": "[{\"jsonrpc\":\"2.0\",\"result\":{},\"id\":1},{\"jsonrpc\":\"2.0\",\"result\":{},\"id\":2}]"
+          }
+        ],
+        "phase": "ready",
+        "pending": 0
+      },
+      {
+        "steps": [
+          {
+            "reply": "[{\"jsonrpc\":\"2.0\",\"result\":{},\"id\":1},{\"jsonrpc\":\"2.0\",\"result\":{},\"id\":2},{\"jsonrpc\":\"2.0\",\"result\":{},\"id\":3}]"
+          }
+        ],
+        "phase": "ready",
+        "pending": 0
+      },
+      {
+        "steps": [
+          {
+            "reply": "{\"jsonrpc\":\"2.0\",\"error\":{\"code\":-32600,\"message\":\"Invalid Request\"},\"id\":null}"
+          }
+        ],
+        "phase": "ready",
+        "pending": 0
+      },
+      {
+        "steps": [],
+        "phase": "ready",
+        "pending": 0
+      },
+      {
+        "steps": [
+          {
+            "reply": "[{\"jsonrpc\":\"2.0\",\"error\":{\"code\":-32600,\"message\":\"Invalid Request\"},\"id\":null},{\"jsonrpc\":\"2.0\",\"error\":{\"code\":-32600,\"message\":\"Invalid Request\"},\"id\":0},{\"jsonrpc\":\"2.0\",\"result\":{},\"id\":5}]"
+          }
+        ],
+        "phase": "ready",
+        "pending": 0
+      },
+      {
+        "steps": [
+          {
+            "ask": {
+              "ticket": 6,
+              "progress": false,
+              "tool": {
+                "name": "echo",
+                "arguments": "{}"
+              }
+            }
+          },
+          {
+            "ask": {
+              "ticket": 7,
+              "progress": false,
+              "tool": {
+                "name": "echo",
+                "arguments": "{}"
+              }
+            }
+          }
+        ],
+        "phase": "ready",
+        "pending": 2
+      },
+      {
+        "reply": null
+      },
+      {
+        "steps": [
+          {
+            "reply": "{\"jsonrpc\":\"2.0\",\"result\":{},\"id\":9}"
+          }
+        ],
+        "phase": "ready",
+        "pending": 1
+      },
+      {
+        "reply": "[{\"jsonrpc\":\"2.0\",\"result\":{},\"id\":2},{\"jsonrpc\":\"2.0\",\"result\":{\"content\":[{\"type\":\"text\",\"text\":\"a\"}]},\"id\":3},{\"jsonrpc\":\"2.0\",\"result\":{\"content\":[{\"type\":\"text\",\"text\":\"a\"}]},\"id\":1}]"
+      }
+    ]
+  }
+}

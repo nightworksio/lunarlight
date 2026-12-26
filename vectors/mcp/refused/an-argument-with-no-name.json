@@ -1,0 +1,23 @@
+{
+  "component": "mcp",
+  "case": "refused/an-argument-with-no-name",
+  "input": {
+    "server": {
+      "name": "acme",
+      "version": "1",
+      "prompts": [
+        {
+          "name": "a",
+          "arguments": [
+            {
+              "name": ""
+            }
+          ]
+        }
+      ]
+    }
+  },
+  "expect": {
+    "error": "bad_name"
+  }
+}

@@ -1,0 +1,10 @@
+{
+  "component": "mcp",
+  "case": "http/begins/a-notification",
+  "input": {
+    "body": "{\"jsonrpc\":\"2.0\",\"method\":\"initialize\"}"
+  },
+  "expect": {
+    "ok": false
+  }
+}

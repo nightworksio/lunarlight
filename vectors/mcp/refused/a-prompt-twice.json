@@ -1,0 +1,21 @@
+{
+  "component": "mcp",
+  "case": "refused/a-prompt-twice",
+  "input": {
+    "server": {
+      "name": "acme",
+      "version": "1",
+      "prompts": [
+        {
+          "name": "a"
+        },
+        {
+          "name": "a"
+        }
+      ]
+    }
+  },
+  "expect": {
+    "error": "duplicate"
+  }
+}

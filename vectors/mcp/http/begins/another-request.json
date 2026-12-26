@@ -1,0 +1,10 @@
+{
+  "component": "mcp",
+  "case": "http/begins/another-request",
+  "input": {
+    "body": "{\"jsonrpc\":\"2.0\",\"id\":0,\"method\":\"ping\"}"
+  },
+  "expect": {
+    "ok": false
+  }
+}

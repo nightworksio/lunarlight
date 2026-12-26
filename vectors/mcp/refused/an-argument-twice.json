@@ -1,0 +1,29 @@
+{
+  "component": "mcp",
+  "case": "refused/an-argument-twice",
+  "input": {
+    "server": {
+      "name": "acme",
+      "version": "1",
+      "prompts": [
+        {
+          "name": "a",
+          "arguments": [
+            {
+              "name": "x"
+            },
+            {
+              "name": "y"
+            },
+            {
+              "name": "x"
+            }
+          ]
+        }
+      ]
+    }
+  },
+  "expect": {
+    "error": "duplicate"
+  }
+}

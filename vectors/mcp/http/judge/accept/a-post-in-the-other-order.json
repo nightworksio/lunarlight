@@ -1,0 +1,22 @@
+{
+  "component": "mcp",
+  "case": "http/judge/accept/a-post-in-the-other-order",
+  "input": {
+    "method": "POST",
+    "headers": [
+      [
+        "Accept",
+        "text/event-stream,application/json"
+      ]
+    ]
+  },
+  "expect": {
+    "ok": {
+      "entry": "post",
+      "session": null,
+      "stated": null,
+      "revision": "2025-03-26",
+      "resume": null
+    }
+  }
+}

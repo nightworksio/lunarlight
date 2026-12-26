@@ -1,0 +1,19 @@
+{
+  "component": "mcp",
+  "case": "http/stream/the-stream-of-number-zero",
+  "input": {
+    "number": 0,
+    "steps": [
+      {
+        "event": "a"
+      }
+    ]
+  },
+  "expect": {
+    "ok": [
+      {
+        "ok": "id: 0-1\ndata: a\n\n"
+      }
+    ]
+  }
+}

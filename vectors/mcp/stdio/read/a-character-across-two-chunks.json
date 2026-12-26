@@ -1,0 +1,19 @@
+{
+  "component": "mcp",
+  "case": "stdio/read/a-character-across-two-chunks",
+  "input": {
+    "bytes": 8,
+    "chunks": [
+      "c3",
+      "a90a"
+    ],
+    "finish": false
+  },
+  "expect": {
+    "ok": [
+      {
+        "line": "é"
+      }
+    ]
+  }
+}

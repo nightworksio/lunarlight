@@ -1,0 +1,33 @@
+{
+  "component": "mcp",
+  "case": "stdio/read/a-line-as-long-as-the-bound",
+  "input": {
+    "bytes": 4,
+    "chunks": [
+      "616263640a",
+      "6162",
+      "6364",
+      "0a6162636465",
+      "666768",
+      "696a0a6b6c0a"
+    ],
+    "finish": false
+  },
+  "expect": {
+    "ok": [
+      {
+        "line": "abcd"
+      },
+      {
+        "line": "abcd"
+      },
+      {
+        "error": "too_large",
+        "reply": "{\"jsonrpc\":\"2.0\",\"error\":{\"code\":-32600,\"message\":\"Invalid Request\"},\"id\":null}"
+      },
+      {
+        "line": "kl"
+      }
+    ]
+  }
+}
