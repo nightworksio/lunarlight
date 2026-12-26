@@ -91,6 +91,12 @@ final class MessageFormatVectorsTest extends VectorsTestCase
                 $input->objects('pseudo'),
             )];
         }
+        if ($input->has('pseudo_laravel')) {
+            return ['ok' => array_map(
+                static fn(Input $group): object => self::pseudo($group, 'laravel'),
+                $input->objects('pseudo_laravel'),
+            )];
+        }
         if ($input->has('check')) {
             return ['ok' => self::each(
                 $input->any('check'),
@@ -236,7 +242,7 @@ final class MessageFormatVectorsTest extends VectorsTestCase
 
         return self::texts($texts, static function (string $text) use ($pseudo, $syntax): mixed {
             try {
-                return $pseudo->write($text, $syntax);
+                return $syntax === 'laravel' ? $pseudo->laravel($text) : $pseudo->write($text, $syntax);
             } catch (PseudoRefused $refused) {
                 return [$refused->kind];
             } catch (Unreadable $unread) {

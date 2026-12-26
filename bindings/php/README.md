@@ -135,6 +135,9 @@ Only the extension makes a message's refusals:
   too long, are a `PseudoRefused`, an `InvalidArgumentException` of its
   `kind`.
 
+`Pseudo::write()` takes a message of MF1 or MF2, and `Pseudo::laravel()` a
+plain message of Laravel, whose segments it writes one by one.
+
 `PluralRules::samples()` answers each category's `Samples`, each number or
 range of them a `Sample` as CLDR writes it.
 

@@ -366,6 +366,16 @@ namespace Lunarlight\MessageFormat {
         public function write(#[SensitiveParameter] string $text, string $syntax = 'mf2'): string
         {
         }
+
+        /**
+         * A plain message of Laravel: each segment by itself, and its condition, the `|` and
+         * every `:name` as they are.
+         *
+         * @throws PseudoRefused
+         */
+        public function laravel(#[SensitiveParameter] string $text): string
+        {
+        }
     }
 
     /**

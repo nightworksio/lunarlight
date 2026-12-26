@@ -147,6 +147,9 @@ final class NoTraceShowsTest extends TestCase
             'a message that cannot be written as a pseudo-localised one' => [
                 static fn(): mixed => Pseudo::preset('expanded')->write('{' . self::SECRET, 'mf1'),
             ],
+            'a message of Laravel that is too long to write' => [
+                static fn(): mixed => Pseudo::preset('expanded')->laravel(str_repeat(self::SECRET, 9000)),
+            ],
             'a count that has no form' => [
                 static fn(): mixed => PluralForms::parse('nplurals=2; plural=n/0;')->evaluate('1'),
             ],
