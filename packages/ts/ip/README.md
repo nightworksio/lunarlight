@@ -49,5 +49,9 @@ Address.read('::ffff:10.0.0.1').public(); // false: it carries a private IPv4 ad
   that one is not. Teredo is never public, as all of `2001::/23` is not,
   nor is an IPv4-compatible address, as all of `::/96` lies outside
   `2000::/3`.
+- `Range.notPublic` lists the ranges `Address.public` judges by, IPv4's
+  first, with none a wider one holds, for a firewall's rules or a list you
+  show. An IPv6 address that carries an IPv4 one is judged by the IPv4 one,
+  which no range says, so an address is asked of `Address.public`.
 - An `IpError` holds its kind and nothing of the text, so it may be
   printed wherever the text may not.

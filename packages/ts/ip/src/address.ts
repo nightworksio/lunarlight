@@ -2,7 +2,7 @@
 // one, with the IPv4 address it carries, the special-purpose blocks that hold it, and whether it is
 // public.
 
-import { cut, longerThan } from '@nightworksio/lunarlight-bytes';
+import { byUnits, cut, longerThan } from '@nightworksio/lunarlight-bytes';
 
 import { IpError } from './error.ts';
 import { parseAddress, parseIpv6 } from './parser.ts';
@@ -191,9 +191,6 @@ export class Address {
      * it), are judged as themselves, and ISATAP by both its prefix and the IPv4 address it carries.
      */
     public(): boolean {
-        if (this.#bytes.length === 4) {
-            return reachable(this) && !listed(MULTICAST_V4, this);
-        }
         const carried = this.carried();
         if (
             carried === undefined ||
@@ -203,9 +200,7 @@ export class Address {
         ) {
             return (
                 (carried?.form !== 'isatap' || carried.ipv4.public()) &&
-                listed(GLOBAL_V6, this) &&
-                !listed(RETIRED_V6, this) &&
-                reachable(this)
+                !REFUSED.some((range) => range.contains(this))
             );
         }
         return carried.ipv4.public();
@@ -253,30 +248,14 @@ export class Address {
 }
 
 /**
- * IPv4's multicast block, which IANA's IPv4 address space registry sets aside as `Multicast`: its
- * addresses are groups, not hosts, and the special-purpose registry holds no block of them.
- */
-const MULTICAST_V4 = '224.0.0.0/4';
-
-/** The block IANA's IPv6 address space registry hands addresses on the internet out from. */
-const GLOBAL_V6 = '2000::/3';
-
-/**
- * The block within {@link GLOBAL_V6} around the retired 6bone, `3ffe::/16`, which IANA's registry of
- * IPv6 global unicast assignments holds back or sets aside for documentation, and whose
+ * The blocks IANA's registries of address space hold back, beside those its registries of
+ * special-purpose addresses say are not globally reachable: IPv4's multicast, whose addresses are
+ * groups and not hosts; all of IPv6 but `2000::/3`, the one block addresses on the internet are
+ * handed out from; and, within that one, the block around the retired 6bone, `3ffe::/16`, which the
+ * registry of IPv6 global unicast assignments holds back or sets aside for documentation, and whose
  * `3ffe:831f::/32` old stacks still use for Teredo.
  */
-const RETIRED_V6 = '3ff0::/12';
-
-/** Whether no block of the special-purpose registries that holds `address` says it is not globally reachable. */
-function reachable(address: Address): boolean {
-    return address.special().every((block) => block.globallyReachable !== false);
-}
-
-/** Whether `range` holds `address`. */
-function listed(range: string, address: Address): boolean {
-    return Range.read(range).contains(address);
-}
+const HELD_BACK = '224.0.0.0/4 ::/3 3ff0::/12 4000::/2 8000::/1'.split(' ');
 
 /** The bits of an IPv6 address before the IPv4 address it maps. */
 const MAPPED_BITS = 96;
@@ -381,6 +360,26 @@ export class Range {
         return Range.around(host, host.version() === 4 ? 32 : KEY_PREFIX_V6);
     }
 
+    /**
+     * The ranges whose addresses are not public, in the order of their addresses, IPv4's first: every
+     * block of the registries that says it is not globally reachable and every block held back
+     * beside them, but those a wider one of them holds.
+     *
+     * It is the table {@link Address.public} judges by, for a firewall's rules or a list a caller
+     * shows. An address is asked of `public` and not of this list: an IPv6 address that carries an
+     * IPv4 one, IPv4-mapped, translated, through NAT64 or by 6to4, is judged by the IPv4 address it
+     * carries and by no IPv6 range here, though `::/3` holds NAT64's block, and an ISATAP address by
+     * that address beside its prefix.
+     */
+    static notPublic(): Range[] {
+        const holds = (wider: Range, range: Range): boolean =>
+            wider.#prefix < range.#prefix && wider.contains(range.#first);
+        return REFUSED.filter((range) => !REFUSED.some((wider) => holds(wider, range)))
+            .map((range) => ({ range, order: placed(range.#first) }))
+            .sort((one, other) => byUnits(one.order, other.order))
+            .map(({ range }) => range);
+    }
+
     /** The first address of the range. */
     first(): Address {
         return this.#first;
@@ -446,6 +445,12 @@ function bits(address: Address): number {
     return address.version() === 4 ? 32 : 128;
 }
 
+/** `address` as a text that sorts as addresses do, IPv4's first: its family and its bytes in hex. */
+function placed(address: Address): string {
+    const hex = Array.from(address.bytes(), (byte) => byte.toString(16).padStart(2, '0'));
+    return `${String(address.version())}${hex.join('')}`;
+}
+
 /** A block read from the registries. */
 interface Block {
     readonly range: Range;
@@ -482,3 +487,17 @@ const BLOCKS: readonly Block[] = SPECIAL.split('\n').flatMap((line) => {
         },
     ];
 });
+
+/**
+ * Every range an address that is not public is in, those within another included. The block of
+ * IPv4-mapped addresses is left out: an address in it is the IPv4 host it maps wherever a range is
+ * matched, so the block would hold every IPv4 address there is, and each is judged as itself.
+ */
+const REFUSED: readonly Range[] = [
+    ...HELD_BACK.map((range) => Range.read(range)),
+    ...BLOCKS.filter(
+        ({ range, special }) =>
+            special.globallyReachable === false &&
+            range.first().unmapped().version() === range.first().version(),
+    ).map(({ range }) => range),
+];

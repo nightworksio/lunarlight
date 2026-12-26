@@ -149,6 +149,38 @@ test('an address is public where no registry says otherwise and what it carries 
     ).toEqual([false, true, false]);
 });
 
+test('the ranges that are not public are listed once, in order, and are what an address is judged by', () => {
+    const ranges = Range.notPublic();
+    expect(ranges.map((range) => range.toString())).toEqual([
+        '0.0.0.0/8',
+        '10.0.0.0/8',
+        '100.64.0.0/10',
+        '127.0.0.0/8',
+        '169.254.0.0/16',
+        '172.16.0.0/12',
+        '192.0.0.0/24',
+        '192.0.2.0/24',
+        '192.88.99.2/32',
+        '192.168.0.0/16',
+        '198.18.0.0/15',
+        '198.51.100.0/24',
+        '203.0.113.0/24',
+        '224.0.0.0/4',
+        '240.0.0.0/4',
+        '::/3',
+        '2001::/23',
+        '2001:db8::/32',
+        '3ff0::/12',
+        '4000::/2',
+        '8000::/1',
+    ]);
+    const ends = ranges.flatMap((range) => [range.first(), range.last()]);
+    expect(ends.filter((address) => address.public())).toEqual([]);
+    // A list handed out is the caller's own.
+    ranges.length = 0;
+    expect(Range.notPublic()).toHaveLength(21);
+});
+
 test('a text longer than any address is refused by its length in UTF-8', () => {
     expect(() => Address.read('é'.repeat(23))).toThrow(new IpError('too_long'));
     expect(() => Address.read('é'.repeat(22))).toThrow(new IpError('address'));
