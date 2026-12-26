@@ -1,0 +1,33 @@
+{
+  "component": "redact",
+  "case": "drawn/from-a-value-learned",
+  "input": {
+    "rules": {
+      "marker_key": "a key for tests, and for no log!!"
+    },
+    "learned": {
+      "shortest": 4
+    },
+    "steps": [
+      {
+        "keep": {
+          "value": "swordfish"
+        }
+      },
+      {
+        "text": "it is swordfish"
+      }
+    ]
+  },
+  "expect": {
+    "ok": [
+      null,
+      {
+        "text": "it is [REDACTED:~1d03eece]",
+        "report": {
+          "known": 1
+        }
+      }
+    ]
+  }
+}

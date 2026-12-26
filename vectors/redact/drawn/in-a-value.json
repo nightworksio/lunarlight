@@ -1,0 +1,35 @@
+{
+  "component": "redact",
+  "case": "drawn/in-a-value",
+  "input": {
+    "rules": {
+      "marker_key": "a key for tests, and for no log!!"
+    },
+    "value": {
+      "authorization": "Bearer hunter2",
+      "client_secret": [
+        "hunter2"
+      ],
+      "note": "password=hunter2",
+      "password": "hunter2",
+      "secret": 1234
+    }
+  },
+  "expect": {
+    "ok": {
+      "value": {
+        "authorization": "[REDACTED:~d1c32dd6]",
+        "client_secret": "[REDACTED]",
+        "note": "password=[REDACTED:~d1c32dd6]",
+        "password": "[REDACTED:~d1c32dd6]",
+        "secret": "[REDACTED]"
+      },
+      "report": {
+        "key:authorization": 1,
+        "key:client_secret": 1,
+        "key:password": 2,
+        "key:secret": 1
+      }
+    }
+  }
+}

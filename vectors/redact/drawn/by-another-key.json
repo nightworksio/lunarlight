@@ -1,0 +1,18 @@
+{
+  "component": "redact",
+  "case": "drawn/by-another-key",
+  "input": {
+    "rules": {
+      "marker_key": "another key, for tests and no log"
+    },
+    "text": "password=hunter2"
+  },
+  "expect": {
+    "ok": {
+      "text": "password=[REDACTED:~f1db3e92]",
+      "report": {
+        "key:password": 1
+      }
+    }
+  }
+}

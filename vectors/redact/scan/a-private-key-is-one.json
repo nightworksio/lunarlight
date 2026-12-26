@@ -1,0 +1,21 @@
+{
+  "component": "redact",
+  "case": "scan/a-private-key-is-one",
+  "input": {
+    "scan": "a log\n-----BEGIN RSA PRIV<>ATE KEY-----\nbm90IGEgcmVh<>bCBrZXkgYnV0<>IG1hZGUgdXA=\n-----END RSA PRIV<>ATE KEY-----\npassword=hunter2"
+  },
+  "expect": {
+    "ok": [
+      {
+        "rule": "shape:private_key",
+        "offset": 6,
+        "line": 2
+      },
+      {
+        "rule": "key:password",
+        "offset": 114,
+        "line": 5
+      }
+    ]
+  }
+}

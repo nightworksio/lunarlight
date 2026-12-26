@@ -1,0 +1,18 @@
+{
+  "component": "redact",
+  "case": "drawn/from-a-private-key-on-one-line",
+  "input": {
+    "rules": {
+      "marker_key": "a key for tests, and for no log!!"
+    },
+    "text": "pem=-----BEGIN RSA PRIV<>ATE KEY-----\\nbm90IGEgcmVh<>bCBrZXkgYnV0<>IG1hZGUgdXA=\\n-----END RSA PRIV<>ATE KEY-----\\n next"
+  },
+  "expect": {
+    "ok": {
+      "text": "pem=[REDACTED:~fc8e6429]\\n next",
+      "report": {
+        "shape:private_key": 1
+      }
+    }
+  }
+}

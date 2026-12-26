@@ -26,6 +26,7 @@ its keys. What is left out is what the component ships.
 | `shapes` | A list of `name`, `pattern` and, for some, `proof` and `checksum`, which is `iban` or `bsn`; or of `name` and `after`, a prefix, for the segment of a URL's path that follows it. An empty list is no shapes. |
 | `known` | A list of `value` and, for some, `name`. |
 | `named_known` | `true` to write each known value whose name is shown as `[REDACTED:NAME]`, whatever the marker. |
+| `marker_key` | The key markers are drawn with, a text whose UTF-8 is its bytes: see below. Left out, no marker is drawn. |
 | `references` | An object of keys, as `keys` is, under which a name is left: see below. An empty object reads markers that name a secret and no key. Left out, no reference is read. |
 | `handed` | A list of values handed, each left where it stands alone: see below. A runner makes the redactor of the other rules, then hands it these. |
 
@@ -35,6 +36,7 @@ Beside `rules` there is one of these, which says what is redacted:
 |-----|---------------|-------------|
 | `text` | A text. | `text`, redacted, and the `report`. |
 | `taken` | A text. | `text`, redacted, and `taken`: the text each marker that was written stands for, in the order of the markers, as the text was given. A marker that was in the text already is none of them. |
+| `scan` | A text. | A list, each secret that was found in the order they stand: `rule`, as a `report` names it, `offset`, the byte of the text's UTF-8 it starts at, and `line`, from 1. |
 | `value` | Any JSON value. | `value`, redacted, and the `report`. |
 | `nested` | A value too deep to write out, described: see below. | `nested`, the redacted value described the same way, and the `report`. |
 | `repeated` | A value too large to write out, described: see below. | `repeated`, the redacted value described the same way, and the `report`. |
@@ -51,6 +53,31 @@ value among them has the one name that is shown; what a key or a shape takes
 with them does not change that. A line left after the last reading is the
 marker. A named marker already in the text is a wall, as the marker is, and
 where a marker of one's own shares text with one, the two are one wall.
+
+With a `marker_key`, each marker is drawn from the value it stands for:
+`[REDACTED:~`, eight lower-case hexadecimal digits and `]`, whatever
+`marker` is. The digits are the first four bytes of the value's HMAC-SHA256
+under a key that is itself the HMAC-SHA256 of `lunarlight-redact marker`
+under `marker_key`. `tables.json` holds `DRAWN` and `DRAWN_BYTES`.
+
+The value is the longest text a rule took from where the marker starts, in
+its UTF-8, without a scheme of `ONE_WORD` before it, in any case, and the
+spaces and tabs after that. A marker that stands for more, where a rule took
+text that overlaps, is drawn from that alone, as a stream has seen no more.
+
+Written as `marker` all the same are a private key that goes on past its
+line, a line too long to be read or left after the last reading, and in a
+`value` what is under a key and is no text. A known value that is shown by
+its name is written by its name.
+
+A drawn marker already in the text is a wall, whichever key drew it, and in
+a `value` a text that is one is left. Anything but those signs is none. A
+`marker_key` of fewer than 32 bytes, held as `SHORTEST_MARKER_KEY`, is
+refused as `marker_key`.
+
+The lines of a `scan` end at `\n`, `\r\n` and a lone `\r`. A secret is
+where one marker would be, of the rule that marker counts for, and nothing
+of it is told, neither a part of it nor how long it is.
 
 A reference is left where `references` is given. It is a name under one
 of its keys, in each way a key is read in text (`secret = "NAME"`,
@@ -169,8 +196,8 @@ is empty, holds a space, a control or a character past ASCII, or is too long
 to read as a pattern, is refused as `pattern`. The shapes that ship find the
 `/` of a URL's path the same three ways.
 
-The errors are the kinds a redactor is refused with, `marker` and `pattern`,
-and the kind a value is refused with, `too_many`.
+The errors are the kinds a redactor is refused with, `marker`, `pattern` and
+`marker_key`, and the kind a value is refused with, `too_many`.
 A `pattern` is refused unless it keeps to what the Rust, PCRE and JavaScript
 engines read alike; the vectors in `pattern/` hold each implementation to the
 same subset, which `Shape` documents in each language.

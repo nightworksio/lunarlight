@@ -1,0 +1,16 @@
+{
+  "component": "redact",
+  "case": "drawn/without-a-key-one-is-a-value",
+  "input": {
+    "rules": {},
+    "text": "password=[REDACTED:~d1c32dd6]"
+  },
+  "expect": {
+    "ok": {
+      "text": "password=[REDACTED]",
+      "report": {
+        "key:password": 1
+      }
+    }
+  }
+}

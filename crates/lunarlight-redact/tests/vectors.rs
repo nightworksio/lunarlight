@@ -12,8 +12,8 @@ mod runner {
     use jiff::{SignedDuration, Timestamp};
     use lunarlight_redact::reference::is_reference;
     use lunarlight_redact::{
-        Alike, Builder, Checksum, Gate, Keys, Learned, Redactor, Report, RuleError, Shape, Stream,
-        TooMany, spellings, spellings_in_either_case,
+        Alike, Builder, Checksum, Gate, Keys, Learned, MarkerKey, Redactor, Report, RuleError,
+        Shape, Stream, TooMany, spellings, spellings_in_either_case,
     };
     use lunarlight_secret::{Secret, SecretText};
     use lunarlight_testkit::vectors::{Vector, described, without_seams};
@@ -94,6 +94,10 @@ mod runner {
             let each = || given.as_array().unwrap().iter();
             builder = match rule.as_str() {
                 "marker" => builder.marker(given.as_str().unwrap()),
+                "marker_key" => {
+                    let key = given.as_str().unwrap().as_bytes();
+                    builder.marker_key(MarkerKey::new(Secret::new(key))?)
+                }
                 "named_known" => builder.named_known(given.as_bool().unwrap()),
                 "keys" => builder.keys(keys(given)),
                 "shapes" => builder.shapes(each().map(shape).collect::<Result<_, _>>()?),
@@ -272,6 +276,18 @@ mod runner {
         json!({ "text": redactor.text(text), "taken": taken })
     }
 
+    /// Each secret found in the text, by its rule and its place.
+    fn scanned(redactor: &Redactor, text: &str) -> Value {
+        redactor
+            .scan(text)
+            .iter()
+            .map(|found| {
+                let place = found.place();
+                json!({ "rule": found.rule(), "offset": place.offset(), "line": place.line() })
+            })
+            .collect()
+    }
+
     fn value(redactor: &Redactor, given: &Value) -> Result<Value, TooMany> {
         let mut value = given.clone();
         let mut report = Report::default();
@@ -337,6 +353,8 @@ mod runner {
             text(&redactor, given)
         } else if let Some(given) = input["taken"].as_str() {
             taken(&redactor, given)
+        } else if let Some(given) = input["scan"].as_str() {
+            scanned(&redactor, given)
         } else if input.get("pieces").is_some() {
             let stream = match input["longest_line"].as_u64() {
                 Some(longest) => redactor

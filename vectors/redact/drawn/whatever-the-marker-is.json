@@ -1,0 +1,19 @@
+{
+  "component": "redact",
+  "case": "drawn/whatever-the-marker-is",
+  "input": {
+    "rules": {
+      "marker_key": "a key for tests, and for no log!!",
+      "marker": "(gone)"
+    },
+    "text": "(gone) password=hunter2"
+  },
+  "expect": {
+    "ok": {
+      "text": "(gone) password=[REDACTED:~d1c32dd6]",
+      "report": {
+        "key:password": 1
+      }
+    }
+  }
+}

@@ -25,6 +25,11 @@
         },
         {
           "required": [
+            "scan"
+          ]
+        },
+        {
+          "required": [
             "value"
           ]
         },

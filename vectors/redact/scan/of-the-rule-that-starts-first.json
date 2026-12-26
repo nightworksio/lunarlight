@@ -1,0 +1,29 @@
+{
+  "component": "redact",
+  "case": "scan/of-the-rule-that-starts-first",
+  "input": {
+    "rules": {
+      "known": [
+        {
+          "name": "DB",
+          "value": "hunter2"
+        }
+      ]
+    },
+    "scan": "password=hunter2 password=xhunter2"
+  },
+  "expect": {
+    "ok": [
+      {
+        "rule": "known:DB",
+        "offset": 9,
+        "line": 1
+      },
+      {
+        "rule": "key:password",
+        "offset": 26,
+        "line": 1
+      }
+    ]
+  }
+}

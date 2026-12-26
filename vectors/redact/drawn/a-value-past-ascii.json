@@ -1,0 +1,23 @@
+{
+  "component": "redact",
+  "case": "drawn/a-value-past-ascii",
+  "input": {
+    "rules": {
+      "marker_key": "a key for tests, and for no log!!",
+      "known": [
+        {
+          "value": "wächtwoord"
+        }
+      ]
+    },
+    "text": "it is wächtwoord"
+  },
+  "expect": {
+    "ok": {
+      "text": "it is [REDACTED:~99b6187d]",
+      "report": {
+        "known": 1
+      }
+    }
+  }
+}

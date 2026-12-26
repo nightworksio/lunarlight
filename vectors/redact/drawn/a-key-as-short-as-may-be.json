@@ -1,0 +1,18 @@
+{
+  "component": "redact",
+  "case": "drawn/a-key-as-short-as-may-be",
+  "input": {
+    "rules": {
+      "marker_key": "kkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkk"
+    },
+    "text": "password=hunter2"
+  },
+  "expect": {
+    "ok": {
+      "text": "password=[REDACTED:~c21bb2c9]",
+      "report": {
+        "key:password": 1
+      }
+    }
+  }
+}

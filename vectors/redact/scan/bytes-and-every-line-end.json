@@ -1,0 +1,38 @@
+{
+  "component": "redact",
+  "case": "scan/bytes-and-every-line-end",
+  "input": {
+    "rules": {
+      "known": [
+        {
+          "value": "hunter2"
+        }
+      ]
+    },
+    "scan": "é hunter2\r\nhunter2\rhunter2\n\nhunter2"
+  },
+  "expect": {
+    "ok": [
+      {
+        "rule": "known",
+        "offset": 3,
+        "line": 1
+      },
+      {
+        "rule": "known",
+        "offset": 12,
+        "line": 2
+      },
+      {
+        "rule": "known",
+        "offset": 20,
+        "line": 3
+      },
+      {
+        "rule": "known",
+        "offset": 29,
+        "line": 5
+      }
+    ]
+  }
+}

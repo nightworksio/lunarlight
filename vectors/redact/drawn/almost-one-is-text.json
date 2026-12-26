@@ -1,0 +1,18 @@
+{
+  "component": "redact",
+  "case": "drawn/almost-one-is-text",
+  "input": {
+    "rules": {
+      "marker_key": "a key for tests, and for no log!!"
+    },
+    "text": "password=[REDACTED:~0189ABEF]"
+  },
+  "expect": {
+    "ok": {
+      "text": "password=[REDACTED:~c11e7a75]",
+      "report": {
+        "key:password": 1
+      }
+    }
+  }
+}
