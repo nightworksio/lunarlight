@@ -179,9 +179,9 @@ this is what each of them holds:
   one asserted with its counter gone up, and Android's key attestation's
   configuration and chain, a key taken made for an app taken at a level taken.
 - `aws_read`: any answer of Secrets Manager read with its named values, a
-  secret's value never shown, any event read as a request of Lambda's payload
-  2.0, written again and read as itself, and any body written as a response
-  and read back.
+  secret's value never shown, any listing of a bucket's keys, going on after
+  its last name, any event read as a request of Lambda's payload 2.0, written
+  again and read as itself, and any body written as a response and read back.
 - `registry_read`: any answer of each registry to a package's versions, read
   back or not, its branches and a namespace's listing, each request below the
   API and what is found within its bounds.
