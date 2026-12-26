@@ -64,6 +64,10 @@ final class RedactRefusalsTest extends TestCase
     {
         foreach ([
             'marker' => [static fn(): Redactor => new Redactor(new Rules("\n")), InvalidRule::marker("\n")],
+            'marker_key' => [
+                static fn(): Redactor => new Redactor(new Rules()->withMarkerKey(str_repeat("\xFF", 31))),
+                InvalidRule::markerKey(),
+            ],
             'pattern' => [static fn(): Shape => new Shape('broken', '(', null, null), null],
         ] as $kind => [$refused, $made]) {
             try {
@@ -85,6 +89,11 @@ final class RedactRefusalsTest extends TestCase
             InvalidRule::marker("\n")->getMessage(),
         );
         self::assertSame('the pattern of the shape x cannot be read: y', InvalidRule::pattern('x', 'y')->getMessage());
+        self::assertSame('marker_key', InvalidRule::markerKey()->kind);
+        self::assertSame(
+            'the key markers are drawn with is shorter than 32 bytes',
+            InvalidRule::markerKey()->getMessage(),
+        );
         self::assertSame('known', InvalidRule::known()->kind);
         self::assertSame(
             'the known values are too many or too long to be looked for at once',
@@ -120,7 +129,8 @@ final class RedactRefusalsTest extends TestCase
 
     public function testAnObjectOnlyTheExtensionMakesIsNotMadeAgainByItsConstructor(): void
     {
-        foreach ([InvalidRule::known(), (new Gate([]))->check('x')] as $made) {
+        $seen = (new Redactor())->scan('password=hunter2');
+        foreach ([InvalidRule::known(), (new Gate([]))->check('x'), ...$seen] as $made) {
             try {
                 (new ReflectionMethod($made, '__construct'))->invoke($made);
                 self::fail($made::class . ' was made again');

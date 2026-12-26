@@ -1,7 +1,7 @@
 //! `Lunarlight\Redact\…`: the component, over the bridge's `redact`.
 //!
-//! `Keys`, `Shape`, `Rules`, `Report`, `Redactor`, `Stream`, `Gate`, `Alike`,
-//! `Difference`, `Learned` and `Spelling` take and give what the crate's
+//! `Keys`, `Shape`, `Rules`, `Report`, `Redactor`, `Stream`, `Sighting`,
+//! `Gate`, `Alike`, `Difference`, `Learned` and `Spelling` take and give what the crate's
 //! types of the same names do, and `Reference` what its `reference` module
 //! does.
 //! A rule that cannot be made is an `InvalidRule`, of the same kind in every
@@ -23,6 +23,7 @@ mod redactor;
 mod reference;
 mod refused;
 mod rules;
+mod sighting;
 mod spelling;
 mod value;
 
@@ -52,6 +53,7 @@ pub(crate) use redactor::{Redactor, Stream};
 pub(crate) use reference::Reference;
 pub(crate) use refused::{InvalidRule, Leak, TooMany};
 pub(crate) use rules::Rules;
+pub(crate) use sighting::Sighting;
 pub(crate) use spelling::Spelling;
 
 /// The classes of the component.
@@ -68,6 +70,7 @@ pub(crate) fn register(module: ModuleBuilder) -> ModuleBuilder {
         .class::<Report>()
         .class::<Redactor>()
         .class::<Stream>()
+        .class::<Sighting>()
         .class::<Gate>()
         .class::<Alike>()
         .class::<Difference>()

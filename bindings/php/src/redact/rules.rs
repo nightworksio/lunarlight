@@ -3,6 +3,7 @@
 
 use std::borrow::Cow;
 
+use ext_php_rs::binary_slice::BinarySlice;
 use ext_php_rs::boxed::ZBox;
 use ext_php_rs::flags::ClassFlags;
 use ext_php_rs::prelude::*;
@@ -83,6 +84,14 @@ impl Rules {
                 .map_err(|_| not_text("a value handed"))?;
         }
         Ok(Self(writing.written()))
+    }
+
+    /// The same rules, each marker drawn from its value with `key`, of any
+    /// bytes, in place of a key they had. One too short is refused where a
+    /// redactor is made of them, as an `InvalidRule`.
+    #[php(sensitive(key))]
+    pub fn with_marker_key(&self, key: BinarySlice<u8>) -> Self {
+        Self(self.0.with_marker_key(key.into()))
     }
 
     /// What a dump shows of them: the marker, and how many known values

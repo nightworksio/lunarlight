@@ -32,7 +32,7 @@ namespace Lunarlight\Redact {
     /** Why a redactor could not be made from the rules it was given. */
     final class InvalidRule extends InvalidArgumentException
     {
-        /** `marker`, `pattern` or `known`. */
+        /** `marker`, `pattern`, `known` or `marker_key`. */
         public readonly string $kind;
 
         private function __construct()
@@ -48,6 +48,10 @@ namespace Lunarlight\Redact {
         }
 
         public static function known(): self
+        {
+        }
+
+        public static function markerKey(): self
         {
         }
     }
@@ -189,6 +193,18 @@ namespace Lunarlight\Redact {
         ) {
         }
 
+        /**
+         * The same rules, each marker drawn from its value with `key`, as `[REDACTED:~1f0c9ae2]`, so
+         * two places that held one secret can be told to be the same: `random_bytes(32)` for one
+         * process, or a key the processes share. Without one a marker says nothing more, and no
+         * guess can be tried. Whoever holds it can try them, and so can whoever has texts of their
+         * own redacted with it and reads what comes out. A `Redactor` refuses a key shorter than 32
+         * bytes, as an {@see InvalidRule}.
+         */
+        public function withMarkerKey(#[SensitiveParameter] string $key): self
+        {
+        }
+
         /** @return array{marker: string, known: int, handed: int} */
         public function __debugInfo(): array
         {
@@ -215,6 +231,17 @@ namespace Lunarlight\Redact {
 
         /** @return list<Secret> */
         public function taken(#[SensitiveParameter] string $text): array
+        {
+        }
+
+        /**
+         * Every secret the rules find in `text`, in the order they stand: what {@see self::taken()}
+         * takes, told without a part of it. Bytes that are no text are read as U+FFFD, and a place
+         * after them counts its three bytes.
+         *
+         * @return list<Sighting>
+         */
+        public function scan(#[SensitiveParameter] string $text): array
         {
         }
 
@@ -246,6 +273,26 @@ namespace Lunarlight\Redact {
 
         /** @return array{report: Report} */
         public function __debugInfo(): array
+        {
+        }
+    }
+
+    /**
+     * A secret found in a text: the rule that found it and where it starts, and nothing of the
+     * secret, neither a part of it nor how long it is. Only a {@see Redactor} makes one.
+     */
+    final class Sighting
+    {
+        /** The rule, as a {@see Report} names it: `known:SMTP_PASSWORD`, or `shape:jwt`. */
+        public readonly string $rule;
+
+        /** The byte of the text it starts at. */
+        public readonly int $offset;
+
+        /** The line that is on, from 1, as an editor counts lines. */
+        public readonly int $line;
+
+        private function __construct()
         {
         }
     }
