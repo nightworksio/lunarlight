@@ -139,6 +139,35 @@ fn of_moth_s_feature_crates_mail_alone_names_another_which_is_auth() {
     assert_eq!(edges, [("lunarlight-moth-mail", "lunarlight-moth-auth")]);
 }
 
+/// ADR-0012, decision 8: a queue, a migration's run, a workflow and a mailer
+/// are components of the kit, and the feature crate that joins each to an
+/// application re-exports none of it, so that a type has one name.
+#[test]
+fn a_feature_crate_that_joins_an_engine_re_exports_nothing_of_the_kit() {
+    let joined = [
+        ("lunarlight-moth-mail", "lunarlight-mailer"),
+        ("lunarlight-moth-queue", "lunarlight-queue"),
+        ("lunarlight-moth-sql", "lunarlight-sql"),
+        ("lunarlight-moth-workflow", "lunarlight-workflow"),
+    ];
+    let workspace = workspace();
+    let mut broken = Vec::new();
+    for (feature, engine) in joined {
+        let package = workspace.packages.iter().find(|one| one.name == feature);
+        let package = package.expect("the feature crate is in the workspace");
+        if !package.dependencies.iter().any(|to| to.name == engine) {
+            broken.push(format!("{feature} does not name {engine}, its engine"));
+        }
+        let lib = root().join("crates").join(feature).join("src/lib.rs");
+        let lib = std::fs::read_to_string(lib).expect("a crate has a lib.rs");
+        let handed = lib
+            .lines()
+            .filter(|line| line.starts_with("pub use lunarlight_"));
+        broken.extend(handed.map(|line| format!("{feature} re-exports a component: {line}")));
+    }
+    held("a feature crate hands on what its engine names", &broken);
+}
+
 /// Every Cargo workspace under the root is one the rules read: a crate in a
 /// workspace the table does not list would be under none of them.
 #[test]
