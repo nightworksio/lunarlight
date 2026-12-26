@@ -58,7 +58,8 @@ an application, and a program takes each with no crate of Moth, as
   unless it says otherwise.
 - A message is set aside after its last try, and at once where it never
   will pass, cannot be read as its queue's message, or names a wait longer
-  than its queue waits. It keeps the reason.
+  than its queue waits. It keeps the reason, 2048 characters of it at most,
+  as a sender's error keeps a queue's words.
 - A message is delivered at least once. Its id names the work and not the
   sending: a message sent twice under one id is handled once, by the table
   where the queue is one, and through a mark `Once` keeps in a store's `Kv`
