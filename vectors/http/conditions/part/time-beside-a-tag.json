@@ -1,0 +1,20 @@
+{
+  "component": "http",
+  "case": "conditions/part/time-beside-a-tag",
+  "input": {
+    "method": "GET",
+    "headers": [
+      [
+        "If-Range",
+        "Sun, 06 Nov 1994 08:49:37 GMT"
+      ]
+    ],
+    "revision": {
+      "tag": "\"v1\"",
+      "modified": 784111777
+    }
+  },
+  "expect": {
+    "ok": false
+  }
+}
