@@ -3,8 +3,9 @@
 //!
 //! `lunarlight-signin` hands each thing a person is sent to its
 //! `Notices`: a link that verifies an address or resets a password as a
-//! token, word that an address is taken as nothing but the address, and
-//! a link that signs a person in as a mail written already. This is that
+//! token, word that an address is taken or that an account was changed as
+//! nothing but the address, a new access key with its name, and a link that
+//! signs a person in as a mail written already. This is that
 //! port over a [`Mailer`]: the application says once what each notice
 //! says, and none is left to say as a notice arrives.
 
@@ -60,8 +61,9 @@ impl<T, C, R> Notifier<T, C, R> {
     /// # Errors
     ///
     /// A [`MailError`] of the kind `unworded` where `wording` leaves a
-    /// notice out, with the [notice](MailError::notice) it leaves out:
-    /// `verify`, `reset` or `taken`. A notice with no wording is refused
+    /// notice out, with the [notice](MailError::notice) it leaves out, such
+    /// as `verify` or `factor_off`, and does not say that the application
+    /// has none of its kind. A notice with no wording is refused
     /// here, as the application starts, and never as it is sent.
     pub fn new(mailer: Mailer<T, C, R>, wording: Wording) -> Result<Self, MailError> {
         Ok(Self {
@@ -74,7 +76,9 @@ impl<T, C, R> Notifier<T, C, R> {
     /// What sends the links that sign a person in through `mailer`, and no
     /// other notice: for an application that signs in by links alone,
     /// whose mail is worded where its links are set up. A notice of
-    /// another kind is refused as `unworded`.
+    /// another kind is refused as `unworded`, so one that has a second
+    /// factor or access keys words those with [`new`](Self::new), and says
+    /// that it is [`without_passwords`](Wording::without_passwords).
     #[must_use]
     pub fn lettering(mailer: Mailer<T, C, R>) -> Self {
         Self {
@@ -115,9 +119,10 @@ impl<T, C, R> Notifier<T, C, R> {
         let Some(worded) = &self.worded else {
             return Err(MailError::unworded(kind));
         };
-        match notice.token() {
-            Some(token) => worded.linked(kind, to, token.expose()),
-            None => worded.plain(kind, to),
+        match (notice.token(), notice.about()) {
+            (Some(token), _) => worded.linked(kind, to, token.expose()),
+            (None, Some(name)) => worded.named(kind, to, name),
+            (None, None) => worded.plain(kind, to),
         }
     }
 }

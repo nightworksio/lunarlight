@@ -63,9 +63,12 @@ fn wording() -> Wording {
         .verify("https://notes.example/v", Template::new("V", "{link}"))
         .and_then(|some| some.reset("https://notes.example/r", Template::new("R", "{link}")))
         .and_then(|some| some.taken(Template::new("T", "It is yours.")))
+        .and_then(|some| some.factor_on(Template::new("On", "It is on.")))
+        .and_then(|some| some.factor_off(Template::new("Off", "It is off.")))
+        .and_then(|some| some.recovery_codes(Template::new("Codes", "They are new.")))
+        .and_then(|some| some.recovery_used(Template::new("Used", "One was used.")))
+        .and_then(|some| some.access_key(Template::new("Key", "{name} was made.")))
         .unwrap()
-        .without_second_factor()
-        .without_access_keys()
 }
 
 /// What sends every notice, into a transport that keeps each.
@@ -175,6 +178,43 @@ fn each_notice_is_worded_as_its_kind_is_with_its_token_in_its_link() {
         notifier.mail(&taken()),
         Ok(Mail::new(ADA, "T", "It is yours.").unwrap())
     );
+}
+
+#[test]
+fn a_change_to_an_account_is_worded_as_its_kind_is_and_a_key_by_its_name() {
+    let notifier = notifier();
+    let address = || ADA.to_owned();
+    let name = "a script".to_owned();
+    let mails = [
+        (Notice::FactorOn { address: address() }, "On", "It is on."),
+        (
+            Notice::FactorOff { address: address() },
+            "Off",
+            "It is off.",
+        ),
+        (
+            Notice::RecoveryCodes { address: address() },
+            "Codes",
+            "They are new.",
+        ),
+        (
+            Notice::RecoveryUsed { address: address() },
+            "Used",
+            "One was used.",
+        ),
+        (
+            Notice::AccessKey {
+                address: address(),
+                name,
+            },
+            "Key",
+            "a script was made.",
+        ),
+    ];
+    for (notice, subject, text) in mails {
+        let mail = Mail::new(ADA, subject, text).unwrap();
+        assert_eq!(notifier.mail(&notice), Ok(mail));
+    }
 }
 
 #[test]

@@ -4,12 +4,12 @@
 //! `lunarlight-signin` hands what a person is sent to a port, and
 //! `lunarlight-mailer` sends mail over an SMTP server or a provider's API.
 //! Each works without the other, and [`Notifier`] is the one over the
-//! other: the `Notices` a program makes the `Outbox` of its `Passwords` and
-//! `MagicLinks` over.
+//! other: the `Notices` a program makes its `Outbox` over.
 //!
-//! It writes each notice of a password's work from the application's
-//! `Wording`, and sends a sign-in link's mail as it was worded. A program
-//! that signs people in by links alone words nothing, and takes
+//! It writes each notice of a password's work, of a second factor and of an
+//! access key from the application's `Wording`, and sends a sign-in link's
+//! mail as it was worded. A program that signs people in by links alone and
+//! has neither of the others words nothing, and takes
 //! [`Notifier::lettering`].
 //!
 //! What was not sent is answered as `Unsent`, which holds nothing. Why is
