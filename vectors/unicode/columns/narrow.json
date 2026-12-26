@@ -1,0 +1,10 @@
+{
+  "component": "unicode",
+  "case": "columns/narrow",
+  "input": {
+    "text": "na\u0308ive caf\u00e9 \u2026 \uff71"
+  },
+  "expect": {
+    "ok": 14
+  }
+}

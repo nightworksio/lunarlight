@@ -1,6 +1,7 @@
 //! The shared vectors of `vectors/unicode/`, run through this crate.
 //!
-//! They hold `grapheme::ends`: where each extended grapheme cluster of a
+//! They hold `columns`, how wide a text is in a terminal, and
+//! `grapheme::ends`: where each extended grapheme cluster of a
 //! text ends, as UAX #29 says at the version of Unicode the crate's tables
 //! are of. Another implementation of the rules answers them, so a text is
 //! as many characters long, and cut at the same places, in each.
@@ -15,6 +16,9 @@
 //!   length in bytes, and an empty text has none. There are as many
 //!   clusters as ends.
 //!
+//! - `columns/…`: `input` is `{ "text" }`, and `expect` is
+//!   `{ "ok": <columns> }`: how many columns of a terminal it takes.
+//!
 //! # Where the cases come from
 //!
 //! Each text was written by hand to ask a rule of UAX #29 (GB3 to GB13,
@@ -26,18 +30,23 @@
 #[cfg(test)]
 mod runner {
     use lunarlight_testkit::vectors::Vector;
-    use lunarlight_unicode::grapheme;
+    use lunarlight_unicode::{columns, grapheme};
     use serde_json::{Value as Json, json};
 
-    fn graphemes(input: &Json, case: &str) -> Json {
-        let held: Vec<&str> = input
+    /// The text of `input`, which holds nothing else.
+    fn held<'j>(input: &'j Json, case: &str) -> &'j str {
+        let names: Vec<&str> = input
             .as_object()
             .into_iter()
             .flat_map(serde_json::Map::keys)
             .map(String::as_str)
             .collect();
-        assert_eq!(held, ["text"], "{case}");
-        let text = input["text"].as_str().unwrap();
+        assert_eq!(names, ["text"], "{case}");
+        input["text"].as_str().unwrap()
+    }
+
+    fn graphemes(input: &Json, case: &str) -> Json {
+        let text = held(input, case);
         let ends: Vec<usize> = grapheme::ends(text).collect();
         // What is counted and cut by is the same ends.
         assert_eq!(grapheme::count(text), ends.len(), "{case}");
@@ -59,6 +68,9 @@ mod runner {
     }
 
     fn answer(case: &str, input: &Json) -> Json {
+        if case.starts_with("columns/") {
+            return json!({ "ok": columns(held(input, case)) });
+        }
         assert!(
             case.starts_with("graphemes/"),
             "{case}: no such kind of case"
@@ -77,6 +89,6 @@ mod runner {
             },
         )
         .unwrap();
-        assert!(answered >= 55, "{answered}");
+        assert!(answered >= 59, "{answered}");
     }
 }

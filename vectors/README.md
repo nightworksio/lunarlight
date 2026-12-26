@@ -261,7 +261,7 @@ validator, and is written from the row.
 | `toml` | the head of `crates/lunarlight-toml/tests/vectors.rs` | the directory: `read/`, `get/`, `keys/`, `len/`, `span/`, `set/`, `put/`, `insert/`, `insert_at/`, `remove/`, `rename/`, `push/`, `clear/`, `splice/`, `comment/`, `sectioned/`, `quoted/`, `bare/`, `spelt/`, `spelling/`, `refused/` or `setting/`, or any of them below `where/`, which asks for the refusal in full |
 | `trace` | the head of `crates/lunarlight-trace/tests/vectors.rs` | the directories: `traceparent/`, `tracestate/`, `context/`, `traces/json/`, `traces/protobuf/`, `metrics/json/`, `metrics/protobuf/`, `metrics/prometheus/`, `logs/json/`, `logs/protobuf/` or `answers/json/` |
 | `translate` | the head of `crates/lunarlight-translate/tests/vectors.rs` | the directory: `request/`, `answer/`, `batches/`, `language/` or `glossary/` |
-| `unicode` | the head of `crates/lunarlight-unicode/tests/vectors.rs` | the directory: `graphemes/` |
+| `unicode` | the head of `crates/lunarlight-unicode/tests/vectors.rs` | the directory: `graphemes/` or `columns/` |
 | `units` | the head of `crates/lunarlight-units/tests/vectors.rs` | the directories: `write/`, `read/`, `duration/read/`, `duration/write/`, `duration/decimal/`, `rate/read/` or `rate/exceeds/` |
 | `url` | the head of `crates/lunarlight-url/tests/vectors.rs` | the directories: `wpt/parse/`, `wpt/host/` or `shown/` |
 | `version` | the head of `crates/lunarlight-version/tests/vectors.rs` | the directory: `read/`, `compare/`, `build/`, `mixed/`, `bump/`, `message/` or `pattern/` |

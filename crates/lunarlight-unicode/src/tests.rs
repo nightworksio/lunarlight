@@ -19,6 +19,7 @@ fn every_file_names_the_one_version() {
             "grapheme-break-test",
             include_str!("../data/grapheme-break-test.txt"),
         ),
+        ("width", include_str!("../data/width.txt")),
         ("idna", include_str!("../data/idna.txt")),
         ("uts46", include_str!("../data/uts46.txt")),
     ] {

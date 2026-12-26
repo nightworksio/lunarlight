@@ -1,0 +1,10 @@
+{
+  "component": "unicode",
+  "case": "columns/wide",
+  "input": {
+    "text": "\u540d\u524d \uff21\ud55c \u1112\u1161\u11ab"
+  },
+  "expect": {
+    "ok": 12
+  }
+}

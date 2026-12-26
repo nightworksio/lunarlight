@@ -1,0 +1,10 @@
+{
+  "component": "unicode",
+  "case": "columns/joined",
+  "input": {
+    "text": "\ud83d\udc69\u200d\ud83d\udcbb"
+  },
+  "expect": {
+    "ok": 4
+  }
+}

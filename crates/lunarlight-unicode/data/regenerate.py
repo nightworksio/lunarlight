@@ -22,6 +22,9 @@ Grapheme_Cluster_Break of each character, with its Indic_Conjunct_Break and whet
 Extended_Pictographic, every character on one line at most. `grapheme-break-test.txt` holds
 every test Unicode publishes of those rules, which the crate's tests run.
 
+`width.txt` holds how many columns of a terminal a character takes, where that is not one: none
+for a mark over another, and two for an ideograph, as UAX #11's East_Asian_Width says.
+
 `idna.txt` and `uts46.txt` hold what IDNA asks of each character of a label. A host name in
 another script is valid where each of its labels is a U-label (RFC 5890, section 2.3.2.1): every
 character PVALID, or CONTEXTJ or CONTEXTO with its rule met (RFC 5892), the label in Normalization
@@ -39,6 +42,7 @@ which this reads:
 - `DerivedCoreProperties.txt`: Alphabetic, Lowercase, Default_Ignorable_Code_Point and
   Indic_Conjunct_Break;
 - `PropList.txt`: White_Space, Noncharacter_Code_Point and Join_Control;
+- `EastAsianWidth.txt`: East_Asian_Width;
 - `extracted/DerivedBidiClass.txt`: the bidirectional class;
 - `extracted/DerivedCombiningClass.txt`: the canonical combining class;
 - `extracted/DerivedJoiningType.txt`: the joining type;
@@ -102,6 +106,7 @@ FILES = {
     "DerivedNormalizationProps.txt": "71fd6a206a2c0cdd41feb6b7f656aa31091db45e9cedc926985d718397f9e488",
     "PropList.txt": "130dcddcaadaf071008bdfce1e7743e04fdfbc910886f017d9f9ac931d8c64dd",
     "Scripts.txt": "9f5e50d3abaee7d6ce09480f325c706f485ae3240912527e651954d2d6b035bf",
+    "EastAsianWidth.txt": "ea7ce50f3444a050333448dffef1cadd9325af55cbb764b4a2280faf52170a33",
     SPECIAL_CASING: "efc25faf19de21b92c1194c111c932e03d2a5eaf18194e33f1156e96de4c9588",
     UNICODE_DATA: "2e1efc1dcb59c575eedf5ccae60f95229f706ee6d031835247d843c11d96470c",
     BREAKS: "d6b51d1d2ae5c33b451b7ed994b48f1f4dc62b2272a5831e7fd418514a6bae89",
@@ -131,6 +136,12 @@ LETTER_DIGITS = {"Ll", "Lu", "Lo", "Nd", "Lm", "Mn", "Mc"}
 # The general categories of a combining mark, and of a number of any kind.
 MARKS = {"Mn", "Mc", "Me"}
 NUMBERS = {"Nd", "Nl", "No"}
+# The general categories of a character a terminal gives no column: a mark over or around the
+# character before it, and a format character. A soft hyphen is shown as a hyphen.
+NO_COLUMN = {"Mn", "Me", "Cf"}
+SOFT_HYPHEN = 0x00AD
+# The values of East_Asian_Width whose characters take two columns: Wide and Fullwidth.
+TWO_COLUMNS = {"W", "F"}
 # What a word is made of: the first letter of the general category of a letter, a mark and a
 # number, and the categories of a connector, as `_`, and of a format character, as a soft hyphen.
 WORD_KINDS = "LMN"
@@ -283,6 +294,7 @@ class Characters:
         # What says where a grapheme cluster ends. A line of Indic_Conjunct_Break names the
         # property and then its value.
         self.breaks = values(ucd, BREAKS, "Other")
+        self.widths = values(ucd, "EastAsianWidth.txt", "N")
         self.conjuncts = {
             point: fields[2] for fields in read(ucd, CORE) if fields[1] == "InCB" for point in points_of(fields[0])
         }
@@ -512,6 +524,16 @@ def word(unicode, point):
     return (category[0] in WORD_KINDS or category in WORD_CATEGORIES) and point != ZERO_WIDTH_SPACE
 
 
+def width_lines(categories, breaks, widths):
+    """The lines of width.txt: the characters that take no column and those that take two. A vowel
+    or a trailing consonant of Hangul is drawn into the block its leading one takes, and a mark
+    takes none whatever its East_Asian_Width."""
+    none = {point for point, category in categories.items() if category in NO_COLUMN} - {SOFT_HYPHEN}
+    none |= {point for point, kind in breaks.items() if kind in ("V", "T") and within(point, OLD_HANGUL_JAMO)}
+    wide = {point for point, width in widths.items() if width in TWO_COLUMNS} - none
+    return [f"width unicode {UNICODE}", f"none {ranges(none)}", f"wide {ranges(wide)}"]
+
+
 def small_lines(small):
     """The lines of small-letters.txt: each run of capitals, `first-last` or one alone, and
     after a `=` the small letter of the first, the others' following it in order."""
@@ -679,6 +701,20 @@ COPIES = [
                 NUMERIC,
                 "NUMERIC",
                 "/** The numbers of any kind: the version they are of, then their runs of code points. */\n",
+            ),
+        ],
+    ),
+    Copy(
+        "packages/ts/shown/src/data.ts",
+        "// How many columns of a terminal a character takes, as the Rust crate `lunarlight-shown` reads it\n"
+        "// through `lunarlight-unicode`: the file `width.txt` of `crates/lunarlight-unicode/data`, whose\n"
+        "// README says what its lines hold. Its `regenerate.py` writes the file and this copy of it, and a\n"
+        "// test holds the copy to its file.\n",
+        [
+            (
+                "width.txt",
+                "WIDTH",
+                "/** The characters of no column and of two: their version, then the runs of each in hex. */\n",
             ),
         ],
     ),
@@ -864,6 +900,7 @@ def tables(ucd, table, data):
         "word.txt": set_lines("word", "part", (point for point in points if word(unicode, point))),
         "small-letters.txt": small_lines(unicode.small),
         "graphemes.txt": grapheme_lines(unicode),
+        "width.txt": width_lines(unicode.categories, unicode.breaks, unicode.widths),
         "grapheme-break-test.txt": break_test_lines(ucd),
         "idna.txt": idna_lines(unicode, points, pvalid, held),
         "uts46.txt": uts46_lines(status),

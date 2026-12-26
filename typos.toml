@@ -36,6 +36,8 @@ extend-exclude = [
     "packages/ts/codegen/src/data.ts",
     # The TS package's copy of the classes a word is read by, in hex too.
     "packages/ts/secret/src/data.ts",
+    # The TS package's copy of how many columns a character takes, in hex too.
+    "packages/ts/shown/src/data.ts",
     # The published examples of the RFCs the crypto crate is held to, in Base64.
     "crates/lunarlight-crypto/fixtures/",
 ]

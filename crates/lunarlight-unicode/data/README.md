@@ -23,6 +23,9 @@ further apart by its Indic_Conjunct_Break and by whether it is
 Extended_Pictographic. `grapheme-break-test.txt` holds every test Unicode
 publishes of those rules, which the crate's tests run.
 
+`width.txt` holds how many columns of a terminal a character takes, where
+that is not one.
+
 `idna.txt` holds what IDNA2008 and UTS #46 ask of each character a label
 may hold: whether RFC 5892 derives it as PVALID, and the properties of
 Unicode's that the rules of RFC 5891, 5892 and 5893 read, for every
@@ -33,7 +36,7 @@ Never edit them. [`regenerate.py`](regenerate.py) writes them all from
 files of Unicode 17.0.0 alone, so any Python runs it:
 
 - the directory `UCD.zip` of <https://www.unicode.org/Public/17.0.0/ucd/>
-  unpacks to, of which it reads the fourteen files below;
+  unpacks to, of which it reads the fifteen files below;
 - UTS #46's `IdnaMappingTable.txt`, which is no part of that archive:
   <https://www.unicode.org/Public/17.0.0/idna/IdnaMappingTable.txt>.
 
@@ -42,6 +45,7 @@ files of Unicode 17.0.0 alone, so any Python runs it:
 | `extracted/DerivedGeneralCategory.txt` | The general category. |
 | `DerivedCoreProperties.txt` | Alphabetic, Lowercase, Default_Ignorable_Code_Point and Indic_Conjunct_Break. |
 | `PropList.txt` | White_Space, Noncharacter_Code_Point and Join_Control. |
+| `EastAsianWidth.txt` | East_Asian_Width. |
 | `extracted/DerivedBidiClass.txt` | The bidirectional class. |
 | `extracted/DerivedCombiningClass.txt` | The canonical combining class. |
 | `extracted/DerivedJoiningType.txt` | The joining type. |
@@ -120,6 +124,12 @@ A line of `grapheme-break-test.txt` after its first, which names the
 version, is one test: the code points of a text in hexadecimal, and a `/`
 where a cluster ends between two. One ends before the first and after
 the last of every text, which no line writes.
+
+| Line of `width.txt` | What it holds |
+|------|---------------|
+| `width` | The version of Unicode the lines were read at. |
+| `none` | The characters that take no column: a mark over another (general category `Mn` or `Me`), a format character (`Cf`) but for the soft hyphen, and a vowel or a trailing consonant of Hangul, drawn in the block of its leading one. |
+| `wide` | The characters that take two: East_Asian_Width `W` or `F`, but for those of `none`. |
 
 | Line of `idna.txt` | What it holds |
 |------|---------------|
