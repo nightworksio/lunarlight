@@ -23,6 +23,11 @@ impl Explain for StoreError {
                 "Nothing was asked of the store, so nothing was written.",
                 "Check the address the program is given for its store.",
             ),
+            FailedKind::Foreign => (
+                "What is kept where the store looked is not the store's.",
+                "It was not read as a value, and was left as it is.",
+                "Look at what another wrote there, then move it away or give the store a place of its own.",
+            ),
         };
         Problem::new(code, what, means, todo).with_detail(self.reason())
     }
@@ -147,6 +152,20 @@ mod tests {
             "Check the address the program is given for its store."
         );
         assert_eq!(problem.detail(), Some("DATABASE_URL is not an address"));
+        let problem = StoreError::foreign("the file holds no stamp").explain(STORE);
+        assert_eq!(
+            problem.what(),
+            "What is kept where the store looked is not the store's."
+        );
+        assert_eq!(
+            problem.means(),
+            "It was not read as a value, and was left as it is."
+        );
+        assert_eq!(
+            problem.todo(),
+            "Look at what another wrote there, then move it away or give the store a place of its own."
+        );
+        assert_eq!(problem.detail(), Some("the file holds no stamp"));
     }
 
     #[test]
