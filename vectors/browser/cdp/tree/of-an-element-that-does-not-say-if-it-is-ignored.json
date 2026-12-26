@@ -1,0 +1,11 @@
+{
+  "component": "browser",
+  "case": "cdp/tree/of-an-element-that-does-not-say-if-it-is-ignored",
+  "input": {
+    "frame": "{\"id\":1,\"result\":{\"nodes\":[{\"ignored\":0}]}}"
+  },
+  "expect": {
+    "error": "malformed",
+    "at": 27
+  }
+}

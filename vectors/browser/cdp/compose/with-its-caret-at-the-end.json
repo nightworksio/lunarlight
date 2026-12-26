@@ -1,0 +1,15 @@
+{
+  "component": "browser",
+  "case": "cdp/compose/with-its-caret-at-the-end",
+  "input": {
+    "id": 3,
+    "session": "S1",
+    "text": "に😀"
+  },
+  "expect": {
+    "ok": {
+      "compose": "{\"id\":3,\"method\":\"Input.imeSetComposition\",\"params\":{\"text\":\"に😀\",\"selectionStart\":3,\"selectionEnd\":3},\"sessionId\":\"S1\"}",
+      "insert": "{\"id\":3,\"method\":\"Input.insertText\",\"params\":{\"text\":\"に😀\"},\"sessionId\":\"S1\"}"
+    }
+  }
+}

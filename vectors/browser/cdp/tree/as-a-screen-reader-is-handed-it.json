@@ -1,0 +1,37 @@
+{
+  "component": "browser",
+  "case": "cdp/tree/as-a-screen-reader-is-handed-it",
+  "input": {
+    "frame": "{\"id\":5,\"result\":{\"nodes\":[{\"nodeId\":\"1\",\"ignored\":true,\"role\":{\"type\":\"x\",\"value\":\"none\"}},{\"nodeId\":\"2\",\"ignored\":false,\"role\":{\"type\":\"x\",\"value\":\"listbox\"},\"name\":{\"type\":\"x\",\"value\":\"Messages\"},\"properties\":[{\"name\":\"orientation\",\"value\":{\"type\":\"x\",\"value\":\"vertical\"}},{\"name\":\"multiselectable\",\"value\":{\"type\":\"x\",\"value\":false}},{\"name\":\"labelledby\",\"value\":{\"type\":\"nodeList\",\"relatedNodes\":[{\"backendDOMNodeId\":3}]}}]},{\"nodeId\":\"3\",\"ignored\":false,\"role\":{\"type\":\"x\",\"value\":\"slider\"},\"name\":{\"type\":\"x\",\"value\":\"Size\"},\"description\":{\"type\":\"x\",\"value\":\"In points\"},\"value\":{\"type\":\"x\",\"value\":12.5},\"properties\":[{\"name\":\"valuemax\",\"value\":{\"type\":\"x\",\"value\":72}},{\"name\":\"valuemax\",\"value\":{\"type\":\"x\",\"value\":9}}]},{\"nodeId\":\"4\",\"ignored\":false}]},\"sessionId\":\"S1\"}"
+  },
+  "expect": {
+    "ok": [
+      {
+        "role": "listbox",
+        "name": "Messages",
+        "description": "",
+        "value": "",
+        "states": {
+          "orientation": "vertical",
+          "multiselectable": "false"
+        }
+      },
+      {
+        "role": "slider",
+        "name": "Size",
+        "description": "In points",
+        "value": "12.5",
+        "states": {
+          "valuemax": "72"
+        }
+      },
+      {
+        "role": "",
+        "name": "",
+        "description": "",
+        "value": "",
+        "states": {}
+      }
+    ]
+  }
+}

@@ -1,0 +1,11 @@
+{
+  "component": "browser",
+  "case": "cdp/press/no-key-after-the-modifier",
+  "input": {
+    "id": 1,
+    "key": "Control+"
+  },
+  "expect": {
+    "ok": null
+  }
+}

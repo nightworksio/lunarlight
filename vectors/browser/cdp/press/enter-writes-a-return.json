@@ -1,0 +1,16 @@
+{
+  "component": "browser",
+  "case": "cdp/press/enter-writes-a-return",
+  "input": {
+    "id": 4,
+    "key": "Enter"
+  },
+  "expect": {
+    "ok": {
+      "frames": [
+        "{\"id\":4,\"method\":\"Input.dispatchKeyEvent\",\"params\":{\"type\":\"keyDown\",\"modifiers\":0,\"key\":\"Enter\",\"code\":\"Enter\",\"windowsVirtualKeyCode\":13,\"text\":\"\\r\"}}",
+        "{\"id\":5,\"method\":\"Input.dispatchKeyEvent\",\"params\":{\"type\":\"keyUp\",\"modifiers\":0,\"key\":\"Enter\",\"code\":\"Enter\",\"windowsVirtualKeyCode\":13}}"
+      ]
+    }
+  }
+}

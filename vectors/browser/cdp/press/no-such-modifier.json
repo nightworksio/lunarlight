@@ -1,0 +1,11 @@
+{
+  "component": "browser",
+  "case": "cdp/press/no-such-modifier",
+  "input": {
+    "id": 1,
+    "key": "Hyper+a"
+  },
+  "expect": {
+    "ok": null
+  }
+}

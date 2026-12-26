@@ -23,6 +23,17 @@
 //!   A session, a failure's id and its code, and an event's params are
 //!   `null` where the frame has none, and a result and params are the
 //!   JSON the frame holds.
+//! - `cdp/press/`: `input` is `{ "id", "key" }`, a key as it is named with
+//!   its modifiers, and may have `session`. `expect` is `{ "ok": { "frames"
+//!   } }`, the two texts that press it and let go, or `{ "ok": null }`
+//!   where it is the name of no key.
+//! - `cdp/compose/`: `input` is `{ "id", "text" }`, and may have `session`.
+//!   `expect` is `{ "ok": { "compose", "insert" } }`, the text that composes
+//!   it and the one that writes it.
+//! - `cdp/tree/`: `input` is `{ "frame" }`, the reply that holds the tree.
+//!   `expect` is `{ "ok": [ … ] }`, each element `{ "role", "name",
+//!   "description", "value", "states" }`, the states an object, or
+//!   `{ "error": <kind>, "at": <byte> }`.
 //! - `shots/cdp/` and `shots/bidi/`: a run over the protocol its
 //!   directory names. `input` is `{ "plan", "steps" }`.
 //!
@@ -63,7 +74,8 @@ mod runner {
 
     use jiff::Timestamp;
     use lunarlight_browser::{
-        Effect, Element, Error, Limits, Message, Page, Plan, Protocol, Shots, Wait, bidi, cdp, read,
+        Effect, Element, Error, Frame, Limits, Message, Page, Plan, Protocol, Shots, Wait, bidi,
+        cdp, read,
     };
     use lunarlight_encoding::encode_base64;
     use lunarlight_json::New;
@@ -85,6 +97,22 @@ mod runner {
     struct Received {
         frame: String,
         limits: Option<Bounds>,
+    }
+
+    #[derive(Deserialize)]
+    #[serde(deny_unknown_fields)]
+    struct Pressed {
+        id: u64,
+        session: Option<String>,
+        key: String,
+    }
+
+    #[derive(Deserialize)]
+    #[serde(deny_unknown_fields)]
+    struct Composed {
+        id: u64,
+        session: Option<String>,
+        text: String,
     }
 
     #[derive(Deserialize)]
@@ -190,6 +218,51 @@ mod runner {
             Ok(other) => json!({ "unknown": format!("{other:?}") }),
         };
         json!({ "ok": shown })
+    }
+
+    fn pressed(input: Json) -> Json {
+        let Pressed { id, session, key } = serde_json::from_value(input).unwrap();
+        let frames = cdp::Keystroke::read(&key).map(|stroke| {
+            let frames = cdp::press(id, session.as_deref(), &stroke);
+            json!({ "frames": frames.map(Frame::into_string) })
+        });
+        json!({ "ok": frames })
+    }
+
+    fn composed(input: Json) -> Json {
+        let Composed { id, session, text } = serde_json::from_value(input).unwrap();
+        let session = session.as_deref();
+        json!({ "ok": {
+            "compose": cdp::compose(id, session, &text).as_str(),
+            "insert": cdp::insert(id, session, &text).as_str(),
+        }})
+    }
+
+    fn exposed(input: Json) -> Json {
+        let received: Received = serde_json::from_value(input).unwrap();
+        let document = read(&received.frame, limits(received.limits)).unwrap();
+        let Ok(Message::Reply { result, .. }) = cdp::message(&document) else {
+            panic!("the frame is no reply");
+        };
+        let all = match cdp::exposed(&result) {
+            Ok(all) => all,
+            Err(error) => return refused(&error),
+        };
+        let shown = all.into_iter().map(|one| {
+            let states: serde_json::Map<String, Json> = one
+                .states
+                .into_iter()
+                .map(|(name, value)| (name, value.into()))
+                .collect();
+            json!({
+                "role": one.role,
+                "name": one.name,
+                "description": one.description,
+                "value": one.value,
+                "states": states,
+            })
+        });
+        json!({ "ok": shown.collect::<Vec<Json>>() })
     }
 
     fn planned(planned: &Planned) -> Result<Plan, Error> {
@@ -302,6 +375,9 @@ mod runner {
         match (kinds.next(), kinds.next()) {
             (Some(name @ ("cdp" | "bidi")), Some("command")) => written(protocol(name), input),
             (Some(name @ ("cdp" | "bidi")), Some("message")) => message(protocol(name), input),
+            (Some("cdp"), Some("press")) => pressed(input),
+            (Some("cdp"), Some("compose")) => composed(input),
+            (Some("cdp"), Some("tree")) => exposed(input),
             (Some("shots"), Some(name)) => run(protocol(name), input),
             _ => json!({ "unknown": case }),
         }
@@ -318,6 +394,6 @@ mod runner {
             },
         )
         .unwrap();
-        assert!(answered >= 219, "{answered} vectors");
+        assert!(answered >= 232, "{answered} vectors");
     }
 }

@@ -1,0 +1,11 @@
+{
+  "component": "browser",
+  "case": "cdp/press/two-characters",
+  "input": {
+    "id": 1,
+    "key": "ab"
+  },
+  "expect": {
+    "ok": null
+  }
+}

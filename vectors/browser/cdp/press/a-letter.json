@@ -1,0 +1,17 @@
+{
+  "component": "browser",
+  "case": "cdp/press/a-letter",
+  "input": {
+    "id": 4,
+    "key": "j",
+    "session": "S1"
+  },
+  "expect": {
+    "ok": {
+      "frames": [
+        "{\"id\":4,\"method\":\"Input.dispatchKeyEvent\",\"params\":{\"type\":\"keyDown\",\"modifiers\":0,\"key\":\"j\",\"code\":\"KeyJ\",\"windowsVirtualKeyCode\":74,\"text\":\"j\"},\"sessionId\":\"S1\"}",
+        "{\"id\":5,\"method\":\"Input.dispatchKeyEvent\",\"params\":{\"type\":\"keyUp\",\"modifiers\":0,\"key\":\"j\",\"code\":\"KeyJ\",\"windowsVirtualKeyCode\":74},\"sessionId\":\"S1\"}"
+      ]
+    }
+  }
+}

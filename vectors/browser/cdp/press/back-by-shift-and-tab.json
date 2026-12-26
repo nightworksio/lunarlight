@@ -1,0 +1,17 @@
+{
+  "component": "browser",
+  "case": "cdp/press/back-by-shift-and-tab",
+  "input": {
+    "id": 4,
+    "key": "Shift+Tab",
+    "session": "S1"
+  },
+  "expect": {
+    "ok": {
+      "frames": [
+        "{\"id\":4,\"method\":\"Input.dispatchKeyEvent\",\"params\":{\"type\":\"rawKeyDown\",\"modifiers\":8,\"key\":\"Tab\",\"code\":\"Tab\",\"windowsVirtualKeyCode\":9},\"sessionId\":\"S1\"}",
+        "{\"id\":5,\"method\":\"Input.dispatchKeyEvent\",\"params\":{\"type\":\"keyUp\",\"modifiers\":8,\"key\":\"Tab\",\"code\":\"Tab\",\"windowsVirtualKeyCode\":9},\"sessionId\":\"S1\"}"
+      ]
+    }
+  }
+}

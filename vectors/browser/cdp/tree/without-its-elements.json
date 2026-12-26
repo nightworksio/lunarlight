@@ -1,0 +1,11 @@
+{
+  "component": "browser",
+  "case": "cdp/tree/without-its-elements",
+  "input": {
+    "frame": "{\"id\":1,\"result\":{}}"
+  },
+  "expect": {
+    "error": "malformed",
+    "at": 17
+  }
+}

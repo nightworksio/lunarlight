@@ -1,0 +1,17 @@
+{
+  "component": "browser",
+  "case": "cdp/press/a-command-writes-nothing",
+  "input": {
+    "id": 4,
+    "key": "Meta+Shift+s",
+    "session": "S1"
+  },
+  "expect": {
+    "ok": {
+      "frames": [
+        "{\"id\":4,\"method\":\"Input.dispatchKeyEvent\",\"params\":{\"type\":\"rawKeyDown\",\"modifiers\":12,\"key\":\"S\",\"code\":\"KeyS\",\"windowsVirtualKeyCode\":83},\"sessionId\":\"S1\"}",
+        "{\"id\":5,\"method\":\"Input.dispatchKeyEvent\",\"params\":{\"type\":\"keyUp\",\"modifiers\":12,\"key\":\"S\",\"code\":\"KeyS\",\"windowsVirtualKeyCode\":83},\"sessionId\":\"S1\"}"
+      ]
+    }
+  }
+}

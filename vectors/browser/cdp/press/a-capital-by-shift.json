@@ -1,0 +1,17 @@
+{
+  "component": "browser",
+  "case": "cdp/press/a-capital-by-shift",
+  "input": {
+    "id": 4,
+    "key": "Shift+j",
+    "session": "S1"
+  },
+  "expect": {
+    "ok": {
+      "frames": [
+        "{\"id\":4,\"method\":\"Input.dispatchKeyEvent\",\"params\":{\"type\":\"keyDown\",\"modifiers\":8,\"key\":\"J\",\"code\":\"KeyJ\",\"windowsVirtualKeyCode\":74,\"text\":\"J\"},\"sessionId\":\"S1\"}",
+        "{\"id\":5,\"method\":\"Input.dispatchKeyEvent\",\"params\":{\"type\":\"keyUp\",\"modifiers\":8,\"key\":\"J\",\"code\":\"KeyJ\",\"windowsVirtualKeyCode\":74},\"sessionId\":\"S1\"}"
+      ]
+    }
+  }
+}

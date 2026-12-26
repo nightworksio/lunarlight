@@ -1,0 +1,17 @@
+{
+  "component": "browser",
+  "case": "cdp/press/a-character-no-key-is-known-for",
+  "input": {
+    "id": 4,
+    "key": "é",
+    "session": "S1"
+  },
+  "expect": {
+    "ok": {
+      "frames": [
+        "{\"id\":4,\"method\":\"Input.dispatchKeyEvent\",\"params\":{\"type\":\"keyDown\",\"modifiers\":0,\"key\":\"é\",\"code\":\"\",\"windowsVirtualKeyCode\":0,\"text\":\"é\"},\"sessionId\":\"S1\"}",
+        "{\"id\":5,\"method\":\"Input.dispatchKeyEvent\",\"params\":{\"type\":\"keyUp\",\"modifiers\":0,\"key\":\"é\",\"code\":\"\",\"windowsVirtualKeyCode\":0},\"sessionId\":\"S1\"}"
+      ]
+    }
+  }
+}

@@ -9,7 +9,7 @@
   "properties": {
     "case": {
       "description": "The case's path begins with the directory of its kind.",
-      "pattern": "^(?:cdp/command/|cdp/message/|bidi/command/|bidi/message/|shots/cdp/|shots/bidi/)"
+      "pattern": "^(?:cdp/command/|cdp/message/|cdp/press/|cdp/compose/|cdp/tree/|bidi/command/|bidi/message/|shots/cdp/|shots/bidi/)"
     },
     "component": {
       "const": "browser"
