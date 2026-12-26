@@ -1,5 +1,5 @@
-//! `lunarlight_messageformat::Pseudo::write` never stops the process in
-//! either syntax, and what it writes is a message of the one it read.
+//! `lunarlight_messageformat::Pseudo` never stops the process in a syntax
+//! it writes, and what it writes is a message of the one it read.
 //!
 //! The first byte of the input says which syntax the rest is read as and
 //! which options it is written with: a preset, or a share and brackets of
@@ -11,10 +11,18 @@
 //! that cannot be read. With options that change nothing, what is written
 //! is written again as itself. The tags of a text are among what is
 //! compared, so none is lost, made or changed.
+//!
+//! The same text is a plain message of Laravel whatever it holds. Written
+//! with the same options, and with brackets that begin and end with a
+//! letter, it has the segments, the conditions and the placeholders of its
+//! source, in their order. With options that change nothing it is its
+//! source.
 
 #![no_main]
 
 use libfuzzer_sys::fuzz_target;
+use lunarlight_messageformat::laravel::{Choice, Condition};
+use lunarlight_messageformat::placeholder::{self, PlaceholderKind};
 use lunarlight_messageformat::{Message, Pseudo, PseudoError, PseudoPreset, Syntax};
 
 fuzz_target!(|data: &[u8]| {
@@ -37,6 +45,9 @@ fuzz_target!(|data: &[u8]| {
         _ => Pseudo::new(true, u16::from(first >> 3) * 6, "⟦", " ⟧").expect("within the bounds"),
     };
     let same = Pseudo::new(false, 0, "", "").expect("within the bounds");
+    plain(text, &options, &same);
+    let lettered = Pseudo::new(true, options.share(), "a⟦", "⟧b").expect("within the bounds");
+    plain(text, &lettered, &same);
 
     let source = match Message::parse(text, syntax) {
         Ok(source) => source,
@@ -75,6 +86,51 @@ fuzz_target!(|data: &[u8]| {
         Err(refused) => assert_eq!(refused, PseudoError::PseudoTooLong),
     }
 });
+
+/// `text` as a plain message of Laravel, written with `options` once and
+/// again, and with `same`, which change nothing.
+fn plain(text: &str, options: &Pseudo, same: &Pseudo) {
+    if text.len() > Message::MOST_BYTES {
+        for options in [options, same] {
+            assert_eq!(options.laravel(text), Err(PseudoError::PseudoTooLong));
+        }
+        return;
+    }
+    assert_eq!(same.laravel(text).as_deref(), Ok(text));
+    let written = match options.laravel(text) {
+        Ok(written) => written,
+        Err(refused) => {
+            assert_eq!(refused, PseudoError::PseudoTooLong);
+            return;
+        }
+    };
+    assert!(written.len() <= Message::MOST_BYTES);
+    segmented(text, &written);
+    match options.laravel(&written) {
+        Ok(twice) => segmented(text, &twice),
+        Err(refused) => assert_eq!(refused, PseudoError::PseudoTooLong),
+    }
+}
+
+/// `written` has the segments and conditions of `source`, and its
+/// placeholders.
+fn segmented(source: &str, written: &str) {
+    let conditions = |text: &str| -> Vec<Condition> {
+        let read = Choice::parse(text);
+        let segments = read.segments().iter();
+        segments.map(|segment| segment.condition).collect()
+    };
+    assert_eq!(conditions(written), conditions(source));
+    let names = |text: &str| -> Option<Vec<(PlaceholderKind, String)>> {
+        let found = placeholder::laravel(text).ok()?.into_iter();
+        Some(found.map(|one| (one.kind, one.format)).collect())
+    };
+    // Past the most placeholders that are read there is nothing to hold.
+    let (Some(needed), Some(held)) = (names(source), names(written)) else {
+        return;
+    };
+    assert_eq!(held, needed, "no placeholder is lost, made or changed");
+}
 
 /// `written` is a message that takes what `source` takes.
 fn told(source: &Message, written: &str, syntax: Syntax) {
