@@ -1,7 +1,7 @@
 # TODO: what the kit and the framework grow
 
-Work packages P9.130 to P9.156, P9.163 to P9.169, P9.173 to P9.186, P9.191,
-P9.192 and P9.194: what a self-hosted application, its clients and its plugins need
+Work packages P9.130 to P9.156, P9.163 to P9.169, P9.173 to P9.186, P9.191
+to P9.194: what a self-hosted application, its clients and its plugins need
 of the kit. [TODO.md](../../TODO.md) holds the order, the rules and every
 other package. Each box lands whole, with its vectors, its twins and its docs,
 as a pull request of its own or a stack of them.
@@ -296,6 +296,12 @@ as a pull request of its own or a stack of them.
       Hub namespace how many repositories it holds. An index's page is
       read where it is answered as plain JSON. The Rust crate, its vectors
       and the fuzz target carry it.
+- [ ] **P9.193 `markdown`, `chat`: a long text is cut in time in proportion
+      to its length.** (agent: `lunarlight-extractor`, S) A line of many
+      links, a list of many empty items and a post of many mentions are
+      each walked once, and how many mentions a message holds is searched
+      for. A base's host past ASCII says how to write it, in every
+      language `http` has.
 - [ ] **P9.194 `chat`: what an application posts to Slack and reads
       back.** (agent: `lunarlight-extractor`, M) A post whose answer is
       long is one that landed. A bot's app told and kept, and the scopes
