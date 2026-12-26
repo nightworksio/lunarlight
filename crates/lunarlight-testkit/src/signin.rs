@@ -4,7 +4,7 @@
 use std::collections::BTreeMap;
 
 use lunarlight_secret::Secret;
-use lunarlight_signin::{Account, Accounts, Addresses, Notice, Notices, Unkept, Unsent};
+use lunarlight_signin::{Account, Accounts, Addresses, Contacts, Notice, Notices, Unkept, Unsent};
 
 use crate::awaited::awaited;
 use crate::held::Held;
@@ -117,36 +117,65 @@ pub struct FakeAddresses {
     held: Held<Known>,
 }
 
+/// What a test named by a text, each under it.
 #[derive(Default)]
 struct Known {
-    subjects: BTreeMap<String, String>,
+    named: BTreeMap<String, String>,
     fails: bool,
+}
+
+impl Known {
+    /// What is named by `text`, unless it was told to fail this once.
+    fn found(&mut self, text: &str) -> Result<Option<String>, Unkept> {
+        if std::mem::take(&mut self.fails) {
+            return Err(Unkept);
+        }
+        Ok(self.named.get(text).cloned())
+    }
 }
 
 impl FakeAddresses {
     /// `subject` signing in by `address` from now on.
     pub fn admit(&self, address: &str, subject: &str) {
         let mut held = self.held.lock();
-        held.subjects.insert(address.to_owned(), subject.to_owned());
+        held.named.insert(address.to_owned(), subject.to_owned());
     }
 
     /// Fails the next call.
     pub fn fail_next(&self) {
         self.held.lock().fails = true;
     }
-
-    fn subject_now(&self, address: &str) -> Result<Option<String>, Unkept> {
-        let mut held = self.held.lock();
-        if std::mem::take(&mut held.fails) {
-            return Err(Unkept);
-        }
-        Ok(held.subjects.get(address).cloned())
-    }
 }
 
 impl Addresses for FakeAddresses {
     async fn subject(&self, address: &str) -> Result<Option<String>, Unkept> {
-        awaited(|| self.subject_now(address)).await
+        awaited(|| self.held.lock().found(address)).await
+    }
+}
+
+/// A [`Contacts`] of the addresses a test names, by whom each reaches, and
+/// of nobody else's. It can be told to fail.
+#[derive(Debug, Default)]
+pub struct FakeContacts {
+    held: Held<Known>,
+}
+
+impl FakeContacts {
+    /// `subject` reached at `address` from now on.
+    pub fn reach(&self, subject: &str, address: &str) {
+        let mut held = self.held.lock();
+        held.named.insert(subject.to_owned(), address.to_owned());
+    }
+
+    /// Fails the next call.
+    pub fn fail_next(&self) {
+        self.held.lock().fails = true;
+    }
+}
+
+impl Contacts for FakeContacts {
+    async fn address(&self, subject: &str) -> Result<Option<String>, Unkept> {
+        awaited(|| self.held.lock().found(subject)).await
     }
 }
 
@@ -276,6 +305,17 @@ mod tests {
             Ok(Some("ada".to_owned()))
         );
         assert_eq!(finished(addresses.subject("bo@example.test")), Ok(None));
+    }
+
+    #[test]
+    fn a_person_is_reached_at_the_address_a_test_named_and_nobody_else_is() {
+        let contacts = FakeContacts::default();
+        contacts.reach("ada", "ada@example.test");
+        contacts.fail_next();
+        assert_eq!(finished(contacts.address("ada")), Err(Unkept));
+        let found = Ok(Some("ada@example.test".to_owned()));
+        assert_eq!(finished(contacts.address("ada")), found);
+        assert_eq!(finished(contacts.address("bo")), Ok(None));
     }
 
     #[test]

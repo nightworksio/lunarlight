@@ -19,7 +19,8 @@ What is here:
   `FakeSender` keeps each message a queue is sent, `FakeInstances`
   each instance of a workflow it is asked to start, and `FakeJournal`
   the record of each step. `FakeAccounts` and `FakeAddresses` hold
-  who signs in, `FakeNotices` keeps each notice a person is sent, and
+  who signs in, `FakeContacts` where a person is reached,
+  `FakeNotices` keeps each notice a person is sent, and
   `FakeTransport` each mail it is handed.
   `FakeSubscribers` holds who is sent webhooks, and keeps what
   an application is told of them. `FakeFunction` and
