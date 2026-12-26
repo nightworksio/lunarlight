@@ -333,6 +333,7 @@ function detailsWritten(found: Details): unknown {
     return {
         id: found.id(),
         name: found.name(),
+        title: found.title(),
         path: found.path(),
         url: found.url(),
         visibility: found.visibility(),
