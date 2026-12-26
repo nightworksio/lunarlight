@@ -2,6 +2,7 @@ use std::time::Duration;
 
 use lunarlight_clock::{Clock as _, Timer as _};
 use lunarlight_egress::{Outward, Policy};
+use lunarlight_moth::Level;
 use lunarlight_rand::Random as _;
 use lunarlight_secret::Secret;
 use lunarlight_store::{Dialect, Kv as _, Sql as _};

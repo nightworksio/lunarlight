@@ -33,11 +33,14 @@ pub enum HostError {
     /// The application did not start: a start step of its own failed, or
     /// the one that lays the queues' table out.
     Start(StartError),
+    /// The application consumes a queue, and a [`Server`](crate::Server)
+    /// has no database whose queues it could poll.
+    Unqueued,
 }
 
 impl HostError {
     /// The error's kind, in `snake_case`: `store`, `egress`, `visibility`,
-    /// `signal`, `bind` or `start`.
+    /// `signal`, `bind`, `start` or `unqueued`.
     #[must_use]
     pub const fn kind(&self) -> &'static str {
         match self {
@@ -47,6 +50,7 @@ impl HostError {
             Self::Signal(_) => "signal",
             Self::Bind(_) => "bind",
             Self::Start(_) => "start",
+            Self::Unqueued => "unqueued",
         }
     }
 }
@@ -60,6 +64,7 @@ impl fmt::Display for HostError {
             Self::Signal(_) => "the signals a process stops on could not be listened for",
             Self::Bind(_) => "the address could not be listened on",
             Self::Start(_) => "the application did not start",
+            Self::Unqueued => "the application consumes a queue, and this server polls none",
         })
     }
 }
@@ -82,6 +87,7 @@ impl Error for HostError {
             Self::Visibility(error) => error,
             Self::Signal(error) | Self::Bind(error) => error,
             Self::Start(error) => error,
+            Self::Unqueued => return None,
         };
         Some(source)
     }
@@ -143,6 +149,17 @@ mod tests {
             .start();
         // The step fails at once.
         lunarlight_testkit::answered(start).unwrap().unwrap_err()
+    }
+
+    #[test]
+    fn an_application_whose_queues_nothing_polls_is_refused_for_no_other_error() {
+        let refused = HostError::Unqueued;
+        assert_eq!(refused.kind(), "unqueued");
+        assert_eq!(
+            refused.to_string(),
+            "the application consumes a queue, and this server polls none"
+        );
+        assert!(refused.source().is_none());
     }
 
     #[test]

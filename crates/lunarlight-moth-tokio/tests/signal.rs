@@ -7,7 +7,7 @@
 #[cfg(test)]
 mod signal {
     use lunarlight_moth::{App, Line};
-    use lunarlight_moth_tokio::{Backend, Config, Host};
+    use lunarlight_moth_tokio::{Backend, Config, Host, Server};
     use tokio::net::TcpListener;
     use tokio::sync::mpsc;
 
@@ -23,23 +23,36 @@ mod signal {
         (host, said)
     }
 
+    /// Tells this process to stop once `said` says that it listens.
+    async fn terminated(said: &mut mpsc::UnboundedReceiver<String>) {
+        // The signals are listened for before the address is, so once the
+        // process listens a signal stops it rather than ends it.
+        let listening = said.recv().await.unwrap();
+        assert!(
+            listening.starts_with("listening on 127.0.0.1:"),
+            "{listening}"
+        );
+        signal_hook::low_level::raise(signal_hook::consts::SIGTERM).unwrap();
+    }
+
     #[tokio::test]
     async fn sigterm_stops_a_process_that_serves() {
         let (host, mut said) = opened("127.0.0.1:0").await;
         let app = App::new(()).get("/hello", || async { "hello" }).unwrap();
-        let serving = host.serve(app);
-        let signalling = async {
-            // The signals are listened for before the address is, so once the
-            // process listens a signal stops it rather than ends it.
-            let listening = said.recv().await.unwrap();
-            assert!(
-                listening.starts_with("listening on 127.0.0.1:"),
-                "{listening}"
-            );
-            signal_hook::low_level::raise(signal_hook::consts::SIGTERM).unwrap();
-        };
-        let (served, ()) = tokio::join!(serving, signalling);
+        let (served, ()) = tokio::join!(host.serve(app), terminated(&mut said));
         served.unwrap();
+        assert_eq!(said.recv().await.unwrap(), "stopped");
+    }
+
+    #[tokio::test]
+    async fn sigterm_stops_a_process_that_opened_nothing() {
+        let (sender, mut said) = mpsc::unbounded_channel();
+        let server = Server::new().notes(move |line: &Line| {
+            sender.send(line.text().to_owned()).ok();
+        });
+        let serving = server.serve(App::new(()), "127.0.0.1:0".parse().unwrap());
+        let (ended, ()) = tokio::join!(serving, terminated(&mut said));
+        ended.unwrap();
         assert_eq!(said.recv().await.unwrap(), "stopped");
     }
 
@@ -50,5 +63,7 @@ mod signal {
         let (host, _) = opened(&address).await;
         let refused = host.serve(App::new(())).await.unwrap_err();
         assert_eq!(refused.kind(), "bind");
+        let serving = Server::new().serve(App::new(()), address.parse().unwrap());
+        assert_eq!(serving.await.unwrap_err().kind(), "bind");
     }
 }
