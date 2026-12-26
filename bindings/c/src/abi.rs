@@ -232,6 +232,7 @@ fn missing(what: &str) -> Failure {
 /// Where `len` is not 0 and `ptr` is not null, `ptr` points to `len` bytes
 /// that are not written while the call reads them.
 #[cfg(any(
+    feature = "cloudevents",
     feature = "locale",
     feature = "messageformat",
     feature = "problem",
@@ -264,6 +265,7 @@ pub(crate) unsafe fn bytes<'a>(ptr: *const u8, len: usize) -> Result<&'a [u8], F
 ///
 /// As [`bytes`].
 #[cfg(any(
+    feature = "cloudevents",
     feature = "locale",
     feature = "messageformat",
     feature = "problem",

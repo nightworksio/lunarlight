@@ -20,6 +20,8 @@
 //! - `cassette`: reading a cassette of recorded HTTP exchanges, scrubbing
 //!   it, replaying it, and recording one through the host's own client,
 //!   asked through the question loop;
+//! - `cloudevents`: an event as CloudEvents 1.0 writes one, read from JSON, a
+//!   batch and HTTP, and written as each;
 //! - `doctor`: a doctor's report, from what its checks found, and its seven
 //!   renderings;
 //! - `egress`: the address check, where a connection may be made by a
@@ -171,6 +173,8 @@
 pub mod abi;
 #[cfg(feature = "cassette")]
 pub mod cassette;
+#[cfg(feature = "cloudevents")]
+pub mod cloudevents;
 #[cfg(feature = "doctor")]
 pub mod doctor;
 #[cfg(feature = "egress")]
@@ -216,6 +220,8 @@ pub fn versions() -> String {
     lunarlight_bridge::versions_of(&[
         #[cfg(feature = "cassette")]
         "cassette",
+        #[cfg(feature = "cloudevents")]
+        "cloudevents",
         #[cfg(feature = "doctor")]
         "doctor",
         #[cfg(feature = "egress")]

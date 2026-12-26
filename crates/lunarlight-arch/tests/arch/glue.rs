@@ -36,6 +36,7 @@ const CAPS: &[(&str, usize)] = &[
     ("bindings/c/src/abi.rs", 700),
     ("bindings/c/src/abi/tests.rs", 350),
     ("bindings/c/src/cassette.rs", 350),
+    ("bindings/c/src/cloudevents.rs", 150),
     ("bindings/c/src/doctor.rs", 250),
     ("bindings/c/src/egress.rs", 200),
     ("bindings/c/src/lib.rs", 300),

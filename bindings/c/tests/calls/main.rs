@@ -14,6 +14,9 @@ mod abi;
 #[cfg(feature = "cassette")]
 mod cassette;
 #[cfg(test)]
+#[cfg(feature = "cloudevents")]
+mod cloudevents;
+#[cfg(test)]
 #[cfg(feature = "doctor")]
 mod doctor;
 #[cfg(test)]
@@ -105,6 +108,7 @@ const NOT_UTF8: &[u8] = b"\xff\xfe";
 
 /// What a call lent a text that is not UTF-8 is refused with.
 #[cfg(any(
+    feature = "cloudevents",
     feature = "doctor",
     feature = "egress",
     feature = "problem",
