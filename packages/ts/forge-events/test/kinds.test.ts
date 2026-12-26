@@ -142,9 +142,11 @@ test('each event names its repository as the delivery describes it', () => {
         ['workflow_run', { workflow_run: { id: 3, status: 'queued' } }],
         ['issues', { action: 'opened', issue }],
     ];
+    const read = (forge: 'github' | 'gitlab' | 'forgejo', name: string, body: object) =>
+        delivered(forge, name).read(JSON.stringify(body)) as Push;
     for (const [name, body] of cases) {
-        const event = delivered('github', name).read(JSON.stringify({ ...body, repository: hub }));
-        expect([event?.repository(), event?.source().id, event?.source().visibility]).toEqual([
+        const event = read('github', name, { ...body, repository: hub });
+        expect([event.repository(), event.source().id, event.source().visibility]).toEqual([
             'acme/app',
             7,
             'public',
@@ -159,14 +161,14 @@ test('each event names its repository as the delivery describes it', () => {
         ['Issue Hook', { object_attributes: { ...attributes, state: 'opened' } }],
     ];
     for (const [name, body] of theirs) {
-        const event = delivered('gitlab', name).read(JSON.stringify({ ...body, project: lab }));
-        expect([event?.repository(), event?.source().title, event?.source().id]).toEqual([
+        const event = read('gitlab', name, { ...body, project: lab });
+        expect([event.repository(), event.source().title, event.source().id]).toEqual([
             'group/app',
             'My App',
             9,
         ]);
     }
     const run = { id: 3, status: 'success', repository: { ...hub, internal: true } };
-    const ran = delivered('forgejo', 'workflow_run_success').read(JSON.stringify({ run }));
-    expect(ran?.source().visibility).toBe('internal');
+    const ran = read('forgejo', 'workflow_run_success', { run });
+    expect(ran.source().visibility).toBe('internal');
 });

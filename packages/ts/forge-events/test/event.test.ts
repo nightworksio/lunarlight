@@ -66,6 +66,16 @@ describe('a webhook delivery', () => {
             ['X-Gitlab-Event', 'Issue Hook', 'issue'],
             ['X-Gitlab-Event', 'Confidential Issue Hook', 'issue'],
             ['X-Gitlab-Event', 'issues', 'other'],
+            ['X-GitHub-Event', 'create', 'create'],
+            ['X-Forgejo-Event', 'create', 'create'],
+            ['X-Gitlab-Event', 'create', 'other'],
+            ['X-GitHub-Event', 'package', 'package'],
+            ['X-GitHub-Event', 'registry_package', 'package'],
+            ['X-Forgejo-Event', 'package', 'package'],
+            ['X-Forgejo-Event', 'registry_package', 'other'],
+            ['X-GitHub-Event', 'repository', 'repository'],
+            ['X-GitHub-Event', 'installation_repositories', 'installation_repositories'],
+            ['X-Forgejo-Event', 'installation_repositories', 'other'],
         ];
         for (const [header, name, kind] of cases) {
             expect(Delivery.fromHeaders([[header, name]]).kind()).toBe(kind);
@@ -76,6 +86,10 @@ describe('a webhook delivery', () => {
             'pull_request',
             'workflow_run',
             'issue',
+            'create',
+            'package',
+            'repository',
+            'installation_repositories',
             'other',
         ]);
         expect(RELEASE_ACTIONS).toEqual(['published', 'edited', 'deleted', 'other']);
