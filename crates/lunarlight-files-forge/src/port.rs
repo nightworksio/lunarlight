@@ -2,7 +2,9 @@
 
 use std::time::SystemTime;
 
-use lunarlight_files::{Below, Entry, Files, FilesError, FilesErrorKind, Kept, Place};
+use lunarlight_files::{
+    Below, Cursor, Entry, Files, FilesError, FilesErrorKind, Kept, Place, Walk, Walked,
+};
 use lunarlight_forge::{Change, Commit, Person, Revision, run};
 use lunarlight_http::Http;
 
@@ -338,6 +340,19 @@ impl<H: Http> BranchFiles<H> {
 ///   marker, and a removal or a move that takes a file out of a directory
 ///   makes the marker in the same commit, so the directory outlives its
 ///   files. A listing leaves the markers out.
+/// - A walk is of one commit: its first page reads the branch's head and
+///   writes the commit's id in its cursor, and every page after is read
+///   at that commit. Where the forge holds the commit no more, the page
+///   is refused as [`Expired`](FilesErrorKind::Expired), and the walk is
+///   started again. A cursor is taken by a walk of the same repository,
+///   branch, root and directory alone.
+/// - A walk that goes deep asks for the whole tree below the directory,
+///   and goes a directory at a time where the forge answers part of it.
+///   The handle keeps the last whole tree it listed, of at most
+///   [`MOST_KEPT_ENTRIES`](crate::MOST_KEPT_ENTRIES) entries, so the pages
+///   after the first ask the forge nothing.
+/// - A link or a submodule is named as what is neither a file nor a
+///   directory; a marker and the branch's guard are not named.
 /// - A write, a removal, a file made only where none is, a move of a
 ///   plain file and a directory made are each one commit, which the forge
 ///   takes only where the branch holds what the call read: a reader sees
@@ -432,21 +447,8 @@ impl<H: Http> Files for BranchFiles<H> {
         };
         let full = Some(self.full(directory.segments())).filter(|full| !full.is_empty());
         let listed = self.entries(&at, full.as_deref(), directory).await?;
-        let entries = match (listed, directory) {
-            (Some(entries), _) => entries,
-            // The root is the caller's: on a branch that is there it
-            // stands, though no file is below it yet.
-            (None, Place::Root) => Vec::new(),
-            (None, Place::Below(path)) => {
-                return match self.seen(&at, path).await?.standing {
-                    Standing::Nothing => Ok(None),
-                    _ => Err(FilesError::at(
-                        FilesErrorKind::Escaped,
-                        directory,
-                        "what stands at its name is no directory",
-                    )),
-                };
-            }
+        let Some(entries) = listed else {
+            return Ok(self.stands(&at, directory).await?.then(Vec::new));
         };
         let mut names: Vec<Entry> = entries
             .iter()
@@ -457,6 +459,15 @@ impl<H: Http> Files for BranchFiles<H> {
         }
         names.sort();
         Ok(Some(names))
+    }
+
+    async fn walk(
+        &self,
+        directory: Place<'_>,
+        walk: Walk,
+        after: &Cursor,
+    ) -> Result<Option<Walked>, FilesError> {
+        self.walked(directory, walk, after).await
     }
 
     async fn modified(&self, path: &Below) -> Result<Option<SystemTime>, FilesError> {

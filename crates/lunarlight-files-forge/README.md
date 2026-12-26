@@ -42,6 +42,30 @@ A listing leaves the markers out, and no path may name one. Nothing is
 followed: git holds a symbolic link as a file of its own kind, and a
 call that meets one, or a submodule, is refused.
 
+## A walk
+
+A walk of the files below a directory is of one commit. Its first page
+reads the branch's head and writes the commit's id in the cursor, and
+every page after is read at that commit, whatever the branch is at by
+then. Where the forge holds the commit no more, as after a push by
+force, the page is refused as `FilesErrorKind::Expired`, and the walk is
+started again.
+
+A walk that goes deep asks the forge for the whole tree below the
+directory. Where the forge answers part of it, as GitHub does past its
+own limit, the walk goes a directory at a time instead.
+
+A handle keeps the last whole tree it listed, by its commit and its
+directory, where it holds at most `MOST_KEPT_ENTRIES` entries. So the
+pages of a walk after the first ask the forge nothing. It is kept as the
+handle's own writes are, behind a lock held across no wait, and a second
+handle of the same branch keeps its own.
+
+A cursor is bound to the repository, the branch, the root and the
+directory it was made for, and is refused anywhere else. Whoever writes
+a cursor names a commit: a walk by it names the files of any commit of
+the repository whose id they know, and reads none.
+
 ## Several files as one commit
 
 The port writes one file a call. A `Stage` gathers several files to

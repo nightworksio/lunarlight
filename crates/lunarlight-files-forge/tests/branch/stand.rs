@@ -8,8 +8,9 @@
 //! a path is told its last commit. It answers each forge's own shapes and
 //! statuses: a file with its blob's sha, and on GitLab the last commit that
 //! changed it; a directory one level deep, which GitLab answers with no
-//! entry where none is there; and a write refused where it names a file
-//! that changed, is there where it was to be made, or is gone.
+//! entry where none is there; a tree however deep, which GitHub cuts
+//! short past a limit and says so; and a write refused where it names a
+//! file that changed, is there where it was to be made, or is gone.
 //!
 //! GitLab's commit compares each `last_commit_id` first and makes the
 //! commit after, and a writer told to land between the two lands there,
@@ -84,6 +85,9 @@ struct State {
     asked: Vec<String>,
     strays: Vec<String>,
     messages: Vec<String>,
+    /// How many entries GitHub answers of a tree listed however deep,
+    /// before it cuts it short.
+    cut: Option<usize>,
 }
 
 /// One repository on one forge, in this process.
@@ -288,6 +292,24 @@ impl State {
         Some(entries)
     }
 
+    /// What lies below `directory` at `reference`, however deep: each
+    /// directory and each file, as [`listed`](Self::listed) names one, in
+    /// the order of their paths.
+    fn below(&self, reference: &str, directory: &str) -> Option<Vec<(String, Value)>> {
+        let mut all = Vec::new();
+        let mut open = vec![directory.to_owned()];
+        while let Some(at) = open.pop() {
+            for (path, entry) in self.listed(reference, &at)? {
+                if entry["type"] == "tree" {
+                    open.push(path.clone());
+                }
+                all.push((path, entry));
+            }
+        }
+        all.sort_by(|one, other| one.0.cmp(&other.0));
+        Some(all)
+    }
+
     /// Whether git has no file at `path`: a directory stands there, or a
     /// file stands on the way.
     fn blocked(&self, path: &str) -> bool {
@@ -411,6 +433,19 @@ impl Stand {
     /// its head, as GitHub may answer one after a write it took.
     pub fn lagging(&self, commits: usize) {
         self.state().lag = commits;
+    }
+
+    /// Forgets the commit `id`, as a forge does one no branch reaches any
+    /// more once it has cleaned up after a push by force.
+    pub fn pruned(&self, id: &str) {
+        self.state().commits.remove(id);
+    }
+
+    /// Has GitHub answer a tree listed however deep with its first
+    /// `entries` alone, and say that it cut the tree short, where the tree
+    /// holds more.
+    pub fn cutting(&self, entries: usize) {
+        self.state().cut = Some(entries);
     }
 
     /// Answers the next request whose method and path hold `needle` with

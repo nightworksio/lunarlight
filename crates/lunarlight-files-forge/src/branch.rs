@@ -11,6 +11,7 @@ use lunarlight_http::Http;
 
 use crate::remembered::Remembered;
 use crate::stage::Stage;
+use crate::trees::Trees;
 
 /// How many times a call is tried where the forge refuses its commit as a
 /// conflict: the branch moved on between the call's read and its write, so
@@ -83,6 +84,7 @@ pub struct BranchFiles<H> {
     guard: String,
     pub(crate) http: H,
     remembered: Remembered,
+    pub(crate) trees: Trees<Listed>,
 }
 
 impl<H> BranchFiles<H> {
@@ -109,6 +111,7 @@ impl<H> BranchFiles<H> {
             guard: GUARD.to_owned(),
             http,
             remembered: Remembered::default(),
+            trees: Trees::default(),
         })
     }
 
@@ -178,6 +181,15 @@ impl<H> BranchFiles<H> {
         self.remembered.forget();
     }
 
+    /// What tells the root of these files from every other a handle
+    /// reaches: the repository by the URL of its API, the branch, and the
+    /// directory of it the files are rooted at. None of it is a secret,
+    /// and the cursor of a walk is bound to it.
+    pub(crate) fn told(&self) -> String {
+        let root = self.root.join("/");
+        format!("{}\n{}\n{root}", self.repository.url(), self.branch)
+    }
+
     /// The path of the repository that `segments`, below the root, name.
     pub(crate) fn full(&self, segments: &[String]) -> String {
         let all: Vec<&str> = self
@@ -223,12 +235,22 @@ impl<H> BranchFiles<H> {
         if guard || name == self.marker {
             return None;
         }
-        let kind = match entry.kind() {
-            Git::File | Git::Executable => EntryKind::File,
-            Git::Directory => EntryKind::Directory,
-            _ => EntryKind::Other,
-        };
-        Some(Entry::new(name, kind))
+        Some(Entry::new(name, kind(entry.kind())))
+    }
+
+    /// The entry of a tree as a walk names it, by its path below the
+    /// root, or nothing where a segment of that path is a marker's name
+    /// or, at the root of the branch, its first is the guard's directory:
+    /// what no call may name.
+    pub(crate) fn placed(&self, entry: &Listed) -> Option<Entry> {
+        // A tree listed below the root names nothing beside it, so what
+        // follows the root's segments is the path below it.
+        let below: Vec<&str> = entry.path().split('/').skip(self.root.len()).collect();
+        let guarded = self.root.is_empty() && below.first() == Some(&self.guard.as_str());
+        if guarded || below.contains(&self.marker.as_str()) {
+            return None;
+        }
+        Some(Entry::new(below.join("/"), kind(entry.kind())))
     }
 
     /// What `entry` stands as, found in the listing `beside` of the
@@ -247,6 +269,16 @@ impl<H> BranchFiles<H> {
             plain,
             marked: directory.is_empty() || beside.iter().any(|other| other.path() == marker),
         }
+    }
+}
+
+/// What the port names an entry of git's `kind` as: a link or a submodule
+/// is neither a file nor a directory.
+const fn kind(kind: Git) -> EntryKind {
+    match kind {
+        Git::File | Git::Executable => EntryKind::File,
+        Git::Directory => EntryKind::Directory,
+        _ => EntryKind::Other,
     }
 }
 
