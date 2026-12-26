@@ -531,6 +531,9 @@ namespace Lunarlight\Http {
         /** A byte is a control, a space or past ASCII. */
         case Character = 'character';
 
+        /** Its host is past ASCII, to be written in its ASCII form (`xn--`). */
+        case HostNotAscii = 'host_not_ascii';
+
         /** The scheme is neither `https` nor `http`. */
         case Scheme = 'scheme';
 

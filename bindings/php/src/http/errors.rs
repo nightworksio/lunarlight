@@ -233,6 +233,8 @@ kinds!(
     BaseFault = "Lunarlight\\Http\\BaseFault", default Character, [
         /// A byte is a control, a space or past ASCII.
         Character = "Character": "character",
+        /// Its host is past ASCII, to be written in its ASCII form (`xn--`).
+        HostNotAscii = "HostNotAscii": "host_not_ascii",
         /// The scheme is neither `https` nor `http`.
         Scheme = "Scheme": "scheme",
         /// It is plain `http` where that is not allowed.
