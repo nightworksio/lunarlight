@@ -1,7 +1,7 @@
 # TODO: what the kit and the framework grow
 
 Work packages P9.130 to P9.156, P9.163 to P9.170, P9.173 to P9.186 and P9.189
-to P9.194: what a self-hosted application, its clients and its plugins need of
+to P9.195: what a self-hosted application, its clients and its plugins need of
 the kit. [TODO.md](../../TODO.md) holds the order, the rules and every other
 package. Each box lands whole, with its vectors, its twins and its docs, as a
 pull request of its own or a stack of them.
@@ -326,3 +326,12 @@ pull request of its own or a stack of them.
       A line and an answer already written. Each action of a press, a
       Socket Mode envelope read, and a webhook cut for before it has its
       URL. The Rust crate, its vectors and the fuzz target carry it.
+- [ ] **P9.195 `oauth`, `moth-auth`: where a forge is asked for a sign-in,
+      and a provider's keys kept.** (agent: `lunarlight-extractor`, M)
+      `vendors::forge` names the endpoints of GitHub, GitLab and Forgejo and
+      the issuer of the two that are OpenID providers, on their public hosts
+      and on an instance of one's own. `ProviderKeys` fetches the keys the
+      `jwks_uri` of a checked issuer's metadata names and keeps them, one
+      request at a time and a least time between two whoever asks.
+      `Provider::finish_kept` signs in with them. The Rust crates, the
+      vectors, the TypeScript twin and the fuzz target carry it.
