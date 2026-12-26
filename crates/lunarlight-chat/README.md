@@ -92,12 +92,16 @@ them:
   limits cap how many mentions the first message pings
   (`Limits::first_mentions`) and each message of mentions alone
   after it (`Limits::rest_mentions`).
+- A Slack button may carry any text (`Button::plain_value`) and have a
+  member asked in a dialog, a `Confirm`, before its press is sent in
+  (`Button::confirm`). A vendor that does neither refuses it.
 - A target is made before it has its credential, for what cuts a post
   and holds none: a Teams bot not signed in
   (`Target::teams_bot_unsigned`), which is `signed`
-  later or whose caller adds the token to each request, and a Teams
-  webhook with no URL (`Target::teams_webhook_unaddressed`), which
-  is `addressed` by what sends.
+  later or whose caller adds the token to each request, and a Teams or a
+  Slack webhook with no URL (`Target::teams_webhook_unaddressed`,
+  `Target::slack_webhook_unaddressed`), which is
+  `addressed` by what sends.
 - `Limits::lenient` posts a text however it reads: a piece no
   message holds is cut, and Markdown that is not read is posted as
   itself, and `Thread::literal` says why.
@@ -110,8 +114,8 @@ them:
   names its workspace (`Target::in_team`).
 - `Target::note` says one line about a message posted, in its thread
   or quoting it, as `Noting` says, and `Target::note_written` a
-  line already `Written` as a Discord bot or a Matrix room shows
-  one, as it is written.
+  line already `Written` as Slack, a Discord bot or a Matrix room
+  shows one, as it is written.
 - A Discord webhook writes a post's marker on its link where it is
   asked to (`Target::marking_links`), for a bot that reads the
   channel to find.
@@ -123,7 +127,8 @@ them:
   in its thread (`Target::replies`), a channel's pins
   (`Target::pinned_messages`) and a Discord forum's pinned posts
   (`Target::pinned_posts`); a Slack token's scopes
-  (`Account::scopes`) and its channel (`Target::conversation`), the
+  (`Account::scopes`), the app its bot belongs to (`Target::app`)
+  and its channel (`Target::conversation`), the
   server a Discord bot's channel is in (`Target::guild`), and the
   `Permissions` the bot holds in the channel
   (`Target::permissions`).
@@ -137,6 +142,10 @@ them:
   (`Target::answer_with`). A Matrix room that no homeserver pushes
   from is read through the bot's own sync (`Target::sync`,
   `Inbox::read_sync`).
+- A Slack press gives each of its actions, and what an app's own Socket
+  Mode session received is read from its envelope alone
+  (`Inbox::read_envelope`). An answer to either may be parts already
+  `Written` (`Target::answer_written`).
 - A Matrix bot syncs every room it is joined to
   (`Target::sync_joined`, `Inbox::read_joined`), its user known by
   id or by localpart (`Inbox::matrix_local`, `Inbox::owned_by`).
