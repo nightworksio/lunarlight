@@ -523,9 +523,17 @@ fn json_is_read_from_bytes_as_serde_json_reads_bytes() {
         assert_eq!(read_json(bytes), from_bytes, "{bytes:?}");
     }
     assert_eq!(read_json(br#"{"a":1}"#), Some(serde_json::json!({"a": 1})));
+    assert_eq!(read_json(br#"{"a":1,"a":1}"#), None);
     assert_eq!(
         reason(Jwk::read(b"{\"kty\":\"oct\",\"k\":\"\xff\"}")),
         Reason::Json
     );
     assert_eq!(reason(JwkSet::read(b"{\"keys\":[\"\xff\"]}")), Reason::Json);
+    // Of two values under one name another reader may keep the first.
+    let twice = r#"{"kty":"oct","k":"AAAA","k":"AAAB"}"#;
+    assert_eq!(reason(Jwk::read(twice.as_bytes())), Reason::Json);
+    let set = format!(r#"{{"keys":[{twice}]}}"#);
+    assert_eq!(reason(JwkSet::read(set.as_bytes())), Reason::Json);
+    let set = br#"{"keys":[],"keys":[]}"#;
+    assert_eq!(reason(JwkSet::read(set)), Reason::Json);
 }

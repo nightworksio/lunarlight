@@ -92,7 +92,8 @@ impl Jwk {
     ///
     /// # Errors
     ///
-    /// Where `json` is longer than [`MOST_TEXT_BYTES`], is not a JSON object,
+    /// Where `json` is longer than [`MOST_TEXT_BYTES`], is not a JSON object
+    /// or names a member twice (RFC 7517, section 4, leaves that to a reader),
     /// or is not a key of type `RSA`, `EC` on P-256 or P-384, `OKP` on
     /// Ed25519, or `oct`, with the members that type requires.
     pub fn read(json: &[u8]) -> Result<Self, KeyError> {
@@ -341,8 +342,8 @@ impl JwkSet {
     ///
     /// # Errors
     ///
-    /// Where `json` passes a limit, or is not a JSON object with a list of
-    /// `keys`.
+    /// Where `json` passes a limit, is not a JSON object with a list of
+    /// `keys`, or names a member twice, in the set or in one of its keys.
     pub fn read_within(json: &[u8], limits: Limits) -> Result<Self, KeyError> {
         if json.len() > limits.most_bytes() {
             return Err(Reason::TooLarge.into());
@@ -594,8 +595,48 @@ fn moved(mut bytes: Zeroizing<Vec<u8>>) -> Vec<u8> {
 /// it reads from them; read from text, a key, a set and a token share the
 /// reader of JSON a binding carries for the text it is handed, and a build
 /// carries no second one for bytes.
+///
+/// Nothing where an object in it names a member twice, however deep: one
+/// reader keeps the first of the two and another the last, so a key, a
+/// header or a claim would be another to each. Each member is written with
+/// one colon outside a string, so where more are written than are kept, one
+/// was written twice.
 pub(crate) fn read_json(bytes: &[u8]) -> Option<Value> {
-    serde_json::from_str(std::str::from_utf8(bytes).ok()?).ok()
+    let value = serde_json::from_str(std::str::from_utf8(bytes).ok()?).ok()?;
+    (members_kept(&value) == members_written(bytes)).then_some(value)
+}
+
+/// How many members the objects of `json` are written with, which is how
+/// many colons are outside of its strings.
+fn members_written(json: &[u8]) -> usize {
+    let mut within = false;
+    let mut escaped = false;
+    json.iter()
+        .filter(|byte| {
+            if within {
+                // An escaped character is passed over, so an escaped quote
+                // ends nothing.
+                within = escaped || **byte != b'"';
+                escaped = !escaped && **byte == b'\\';
+                return false;
+            }
+            within = **byte == b'"';
+            **byte == b':'
+        })
+        .count()
+}
+
+/// How many members the objects in `value` hold, its own among them. It
+/// goes as deep as `serde_json` reads, which bounds it.
+fn members_kept(value: &Value) -> usize {
+    match value {
+        Value::Object(members) => members
+            .values()
+            .map(members_kept)
+            .fold(members.len(), usize::saturating_add),
+        Value::Array(values) => values.iter().map(members_kept).sum(),
+        _ => 0,
+    }
 }
 
 #[cfg(test)]

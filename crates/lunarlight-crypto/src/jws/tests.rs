@@ -84,6 +84,21 @@ fn claims_that_name_a_member_twice_are_refused_however_deep() {
     }
 }
 
+/// A header that names a member twice is read by nobody, however deep it
+/// does: which `alg` or `kid` counts would be the reader's choice.
+#[test]
+fn a_header_that_names_a_member_twice_is_refused() {
+    for refused in [
+        r#"{"alg":"none","alg":"HS256"}"#,
+        r#"{"alg":"HS256","\u0061lg":"HS256"}"#,
+        r#"{"alg":"HS256","jwk":{"kty":"oct","kty":"oct"}}"#,
+    ] {
+        let token = token(refused, "{}", b"s");
+        let read = Compact::read(&token).map(drop);
+        assert_eq!(read, Err(JwsError::Malformed), "{refused}");
+    }
+}
+
 #[test]
 fn the_signing_input_and_the_token_are_written_in_base64url() {
     let input = signing_input(b"{\"alg\":\"HS256\"}", &[0xfb, 0xff]);

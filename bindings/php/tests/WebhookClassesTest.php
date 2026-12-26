@@ -419,16 +419,26 @@ final class WebhookClassesTest extends TestCase
         self::assertTrue($web->passesOver('bf-teams'));
         self::assertFalse($web->passesOver('a key no set publishes'));
         try {
-            BotFramework::endorsement(Jwks::read('{}'), 'msteams');
-            self::fail('a set that is not one was sorted');
+            Jwks::read('{}');
+            self::fail('a set that is not one was read');
         } catch (Refused $refused) {
             self::assertSame(Reason::UnusableKey, $refused->reason);
         }
-        // A set that names its keys twice is read as JSON reads it, and refused as the framework's.
-        $twice = Jwks::read('{"keys": [], "keys": []}');
+        // The keys endorsed are held to the bound of a set as they are written again, each `1e5` as `100000.0`: this
+        // one is within the 256 KiB as it is read and past them as it is sorted.
+        $numbers = implode(',', array_fill(0, 40_000, '1e5'));
+        $grown = Jwks::read('{"keys": [{"endorsements": ["msteams"], "numbers": [' . $numbers . ']}]}');
+        self::assertSame([], BotFramework::endorsement($grown, 'webchat')->endorsed);
         try {
-            BotFramework::endorsement($twice, 'msteams');
-            self::fail('a set that names its keys twice was sorted');
+            BotFramework::endorsement($grown, 'msteams');
+            self::fail('a set past the bound was sorted');
+        } catch (Refused $refused) {
+            self::assertSame(Reason::UnusableKey, $refused->reason);
+        }
+        // A set that names its keys twice says two things to two readers, and is refused as it is read.
+        try {
+            Jwks::read('{"keys": [], "keys": []}');
+            self::fail('a set that names its keys twice was read');
         } catch (Refused $refused) {
             self::assertSame(Reason::UnusableKey, $refused->reason);
         }

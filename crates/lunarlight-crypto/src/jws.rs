@@ -10,7 +10,10 @@
 //!
 //! - The token is read within a bound, in exactly three parts, each in the
 //!   one spelling of base64url JWS writes, and the header is a JSON object
-//!   whose `kid`, where it has one, is text, as section 4.1.4 has it.
+//!   whose `kid`, where it has one, is text, as section 4.1.4 has it. An
+//!   object that names a member twice, however deep in the header, is
+//!   refused: section 4 leaves a reader to refuse it or to keep the last,
+//!   and one that kept the first would check another algorithm or key.
 //!   A signature longer than the longest any algorithm here makes is no
 //!   signature, whatever key is named; it is told once the key is, so that
 //!   a key that cannot be used is said first.
@@ -215,7 +218,7 @@ impl<'a> Compact<'a> {
     ///
     /// [`JwsError::Malformed`] where it is longer, is not three parts each
     /// in base64url without padding, or has a header that is not a JSON
-    /// object or whose `kid` is there and not text.
+    /// object, names a member twice, or has a `kid` that is not text.
     pub fn read_within(token: &'a str, most: usize) -> Result<Self, JwsError> {
         if token.len() > most {
             return Err(JwsError::Malformed);
@@ -301,11 +304,7 @@ impl<'a> Compact<'a> {
         if self.signature.is_empty() {
             return Err(JwsError::Malformed);
         }
-        // Each member is written with one colon outside a string, so where
-        // more are written than are kept, one was written twice.
-        let claims = read_json(&self.payload)
-            .filter(|claims| members_kept(claims) == members_written(&self.payload));
-        match claims {
+        match read_json(&self.payload) {
             Some(Value::Object(claims)) => Ok(claims),
             _ => Err(JwsError::Malformed),
         }
@@ -488,39 +487,6 @@ impl fmt::Debug for Compact<'_> {
             .field("kid", &self.key_id())
             .field("payload", &format_args!("{REDACTED}"))
             .finish_non_exhaustive()
-    }
-}
-
-/// How many members the objects of `json` are written with, which is how
-/// many colons are outside of its strings.
-fn members_written(json: &[u8]) -> usize {
-    let mut within = false;
-    let mut escaped = false;
-    json.iter()
-        .filter(|byte| {
-            if within {
-                // An escaped character is passed over, so an escaped quote
-                // ends nothing.
-                within = escaped || **byte != b'"';
-                escaped = !escaped && **byte == b'\\';
-                return false;
-            }
-            within = **byte == b'"';
-            **byte == b':'
-        })
-        .count()
-}
-
-/// How many members the objects in `value` hold, its own among them. It
-/// goes as deep as `serde_json` reads, which bounds it.
-fn members_kept(value: &Value) -> usize {
-    match value {
-        Value::Object(members) => members
-            .values()
-            .map(members_kept)
-            .fold(members.len(), usize::saturating_add),
-        Value::Array(values) => values.iter().map(members_kept).sum(),
-        _ => 0,
     }
 }
 
