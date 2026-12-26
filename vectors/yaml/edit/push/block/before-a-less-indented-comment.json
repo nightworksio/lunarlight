@@ -1,0 +1,14 @@
+{
+  "component": "yaml",
+  "case": "edit/push/block/before-a-less-indented-comment",
+  "input": {
+    "text": "a:\n  - x\n# c\nb: 1\n",
+    "path": [
+      "a"
+    ],
+    "value": "y"
+  },
+  "expect": {
+    "ok": "a:\n  - x\n  - y\n# c\nb: 1\n"
+  }
+}

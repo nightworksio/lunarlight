@@ -1,0 +1,14 @@
+{
+  "component": "yaml",
+  "case": "edit/push/flow/empty",
+  "input": {
+    "text": "a: []\n",
+    "path": [
+      "a"
+    ],
+    "value": "n"
+  },
+  "expect": {
+    "ok": "a: [n]\n"
+  }
+}

@@ -1,0 +1,12 @@
+{
+  "component": "yaml",
+  "case": "edit/push/value/null",
+  "input": {
+    "text": "- a\n",
+    "path": [],
+    "value": null
+  },
+  "expect": {
+    "ok": "- a\n- null\n"
+  }
+}

@@ -1,0 +1,14 @@
+{
+  "component": "yaml",
+  "case": "edit/push/block/a-text-with-no-line-end",
+  "input": {
+    "text": "a:\n  - x",
+    "path": [
+      "a"
+    ],
+    "value": "y"
+  },
+  "expect": {
+    "ok": "a:\n  - x\n  - y\n"
+  }
+}

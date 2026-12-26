@@ -1,0 +1,14 @@
+{
+  "component": "yaml",
+  "case": "edit/remove_at/nested/first-over-a-blank-line",
+  "input": {
+    "text": "- - a # own\n\n  - b\n",
+    "path": [
+      "0"
+    ],
+    "index": 0
+  },
+  "expect": {
+    "ok": "- - b\n"
+  }
+}

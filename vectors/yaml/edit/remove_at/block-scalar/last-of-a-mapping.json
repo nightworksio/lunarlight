@@ -1,0 +1,14 @@
+{
+  "component": "yaml",
+  "case": "edit/remove_at/block-scalar/last-of-a-mapping",
+  "input": {
+    "text": "a:\n  - x\n  # c\n  - |\n    y\n\nb: 1\n",
+    "path": [
+      "a"
+    ],
+    "index": 1
+  },
+  "expect": {
+    "ok": "a:\n  - x\n  # c\n\nb: 1\n"
+  }
+}

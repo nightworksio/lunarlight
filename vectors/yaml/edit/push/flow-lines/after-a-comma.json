@@ -1,0 +1,14 @@
+{
+  "component": "yaml",
+  "case": "edit/push/flow-lines/after-a-comma",
+  "input": {
+    "text": "a: [\n  x,\n  y, # last\n  # end\n]\n",
+    "path": [
+      "a"
+    ],
+    "value": "n"
+  },
+  "expect": {
+    "ok": "a: [\n  x,\n  y, # last\n  n,\n  # end\n]\n"
+  }
+}

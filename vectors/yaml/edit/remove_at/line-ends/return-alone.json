@@ -1,0 +1,14 @@
+{
+  "component": "yaml",
+  "case": "edit/remove_at/line-ends/return-alone",
+  "input": {
+    "text": "a:\r  - x\r    # c\r  - y\r",
+    "path": [
+      "a"
+    ],
+    "index": 0
+  },
+  "expect": {
+    "ok": "a:\r    # c\r  - y\r"
+  }
+}

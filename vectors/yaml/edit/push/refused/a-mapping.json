@@ -1,0 +1,14 @@
+{
+  "component": "yaml",
+  "case": "edit/push/refused/a-mapping",
+  "input": {
+    "text": "a: {b: 1}\n",
+    "path": [
+      "a"
+    ],
+    "value": 1
+  },
+  "expect": {
+    "error": "mismatch"
+  }
+}

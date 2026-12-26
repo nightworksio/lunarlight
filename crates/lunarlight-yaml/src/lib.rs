@@ -24,6 +24,9 @@
 //!   text as it was, comments and blank lines among them, and
 //!   [`edit::put`] adds the keys on the way that a block mapping does not
 //!   have.
+//! - [`edit::push`], [`edit::insert_at`] and [`edit::remove_at`] add an item
+//!   to a sequence and take one out, in a block or in brackets, with the
+//!   comments and the layout around it kept.
 //! - An [`Error`] says what is wrong, where, and on which line, and never
 //!   quotes the document. With the `problem` feature, which is off by
 //!   default, it explains itself as a `lunarlight_problem::Problem`.
@@ -132,7 +135,16 @@
 //!
 //! A key that [`edit::put`] adds goes in a line of its own after the last
 //! member of its block mapping, at the column of its keys, with the text's
-//! own line end. What it refuses:
+//! own line end.
+//!
+//! An item that [`edit::push`] or [`edit::insert_at`] adds is a line of its
+//! own at the column of the others' `-`, or stands in the brackets as the
+//! others do, and one that [`edit::remove_at`] takes out takes its own lines
+//! and nothing else: every comment around it stays, and `[]` is left of a
+//! sequence whose last item goes. The text is read again before it is handed
+//! back, and an edit that would change any other value is refused.
+//!
+//! What an edit refuses:
 //!
 //! | The path | Is refused as |
 //! |----------|---------------|
@@ -141,6 +153,9 @@
 //! | names a sequence or a mapping | [`Kind::NotScalar`] |
 //! | reaches its value through an alias or an anchor | [`Kind::Shared`] |
 //! | would add a key to a flow mapping | [`Kind::Flow`] |
+//! | would add an item to what is no sequence | [`Kind::Mismatch`] |
+//! | takes out an item with an anchor in it | [`Kind::Shared`] |
+//! | cannot be edited with every other value as it is, as where a comment left behind would be read as a block's text | [`Kind::Layout`] |
 //!
 //! ```
 //! use lunarlight_yaml::Options;

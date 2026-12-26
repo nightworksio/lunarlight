@@ -1,0 +1,13 @@
+{
+  "component": "yaml",
+  "case": "edit/push/value/quoted-for-yaml-1-1",
+  "input": {
+    "text": "- a\n",
+    "path": [],
+    "quoting": "yaml_1_1",
+    "value": "no"
+  },
+  "expect": {
+    "ok": "- a\n- 'no'\n"
+  }
+}

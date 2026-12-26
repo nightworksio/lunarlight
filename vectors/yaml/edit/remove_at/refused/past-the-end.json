@@ -1,0 +1,14 @@
+{
+  "component": "yaml",
+  "case": "edit/remove_at/refused/past-the-end",
+  "input": {
+    "text": "a: [1]\n",
+    "path": [
+      "a"
+    ],
+    "index": 1
+  },
+  "expect": {
+    "error": "no_path"
+  }
+}

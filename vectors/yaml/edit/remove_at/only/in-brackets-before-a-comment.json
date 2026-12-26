@@ -1,0 +1,14 @@
+{
+  "component": "yaml",
+  "case": "edit/remove_at/only/in-brackets-before-a-comment",
+  "input": {
+    "text": "a: [ x\n  # c\n  ]\n",
+    "path": [
+      "a"
+    ],
+    "index": 0
+  },
+  "expect": {
+    "ok": "a: [ \n  # c\n  ]\n"
+  }
+}

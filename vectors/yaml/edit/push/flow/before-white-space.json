@@ -1,0 +1,14 @@
+{
+  "component": "yaml",
+  "case": "edit/push/flow/before-white-space",
+  "input": {
+    "text": "a: [ x ]\n",
+    "path": [
+      "a"
+    ],
+    "value": "n"
+  },
+  "expect": {
+    "ok": "a: [ x, n ]\n"
+  }
+}

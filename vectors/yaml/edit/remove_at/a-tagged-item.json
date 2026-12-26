@@ -1,0 +1,13 @@
+{
+  "component": "yaml",
+  "case": "edit/remove_at/a-tagged-item",
+  "input": {
+    "text": "- !secret a\n- b\n",
+    "path": [],
+    "tags": true,
+    "index": 0
+  },
+  "expect": {
+    "ok": "- b\n"
+  }
+}

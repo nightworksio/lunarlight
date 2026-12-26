@@ -1,0 +1,14 @@
+{
+  "component": "yaml",
+  "case": "edit/remove_at/refused/of-an-empty-one",
+  "input": {
+    "text": "a: []\n",
+    "path": [
+      "a"
+    ],
+    "index": 0
+  },
+  "expect": {
+    "error": "no_path"
+  }
+}

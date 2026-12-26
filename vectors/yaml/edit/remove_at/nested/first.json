@@ -1,0 +1,14 @@
+{
+  "component": "yaml",
+  "case": "edit/remove_at/nested/first",
+  "input": {
+    "text": "- - a\n  - b\n- c\n",
+    "path": [
+      "0"
+    ],
+    "index": 0
+  },
+  "expect": {
+    "ok": "- - b\n- c\n"
+  }
+}

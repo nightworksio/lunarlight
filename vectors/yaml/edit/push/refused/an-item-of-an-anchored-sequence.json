@@ -1,0 +1,15 @@
+{
+  "component": "yaml",
+  "case": "edit/push/refused/an-item-of-an-anchored-sequence",
+  "input": {
+    "text": "a: &s [[1]]\n",
+    "path": [
+      "a",
+      "0"
+    ],
+    "value": 2
+  },
+  "expect": {
+    "error": "shared"
+  }
+}

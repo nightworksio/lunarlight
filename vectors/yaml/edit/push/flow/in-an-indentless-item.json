@@ -1,0 +1,15 @@
+{
+  "component": "yaml",
+  "case": "edit/push/flow/in-an-indentless-item",
+  "input": {
+    "text": "a:\n- [x]\n",
+    "path": [
+      "a",
+      "0"
+    ],
+    "value": "n"
+  },
+  "expect": {
+    "ok": "a:\n- [x, n]\n"
+  }
+}

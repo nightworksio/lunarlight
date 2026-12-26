@@ -1,0 +1,14 @@
+{
+  "component": "yaml",
+  "case": "edit/remove_at/flow-lines/last-below-a-comment",
+  "input": {
+    "text": "a: [x, # c\n  y]\n",
+    "path": [
+      "a"
+    ],
+    "index": 1
+  },
+  "expect": {
+    "ok": "a: [x # c\n  ]\n"
+  }
+}

@@ -26,6 +26,9 @@ A vector's case says what is asked of the text.
 | `node/…` | Where the value at `path` is written, and how. | `{ "ok": { "at", "text_at", "style", "tag" } }`, or the kind of the error. |
 | `edit/set/…` | The text with the scalar at `path` written as `value`. | `{ "ok": <text> }`, or the kind of the error. |
 | `edit/put/…` | The same, with the keys on the way that a block mapping does not have added. | `{ "ok": <text> }`, or the kind of the error. |
+| `edit/push/…` | The text with `value` added after the last item of the sequence at `path`. | `{ "ok": <text> }`, or the kind of the error. |
+| `edit/insert_at/…` | The text with `value` added to the sequence at `path` as its item at `index`. | `{ "ok": <text> }`, or the kind of the error. |
+| `edit/remove_at/…` | The text without the item at `index` of the sequence at `path`. | `{ "ok": <text> }`, or the kind of the error. |
 
 A `node/…` case's `input` also has `path`, as an edit's does. `at` is where
 the value starts, in bytes from 0: at its anchor where it has one, at its
@@ -41,9 +44,11 @@ it is written, or `null`.
 
 An edit's `input` also has `path`, a list of steps, each a key or, where the
 value is a sequence, an index in decimal digits; and `value`, which is
-`null`, a boolean, an integer as below, or a string. The text it expects is
-compared byte for byte: every byte the edit does not change is in it as it
-was.
+`null`, a boolean, an integer as below, or a string. One of a sequence's
+items has `index`, from 0, and no `value` where it takes one out.
+
+The text an edit expects is compared byte for byte: every byte the edit does
+not change is in it as it was.
 
 A line ends at `\n`, `\r\n` or `\r`. Only what this reader refuses of YAML is
 asked under `where/`. Where a text that is not YAML is refused is the answer
@@ -74,7 +79,8 @@ are never taken for a mapping.
 
 `syntax`, `empty`, `documents`, `tag`, `merge_key`, `key`, `duplicate_key`,
 `alias`, `overflow`, `too_large`, `too_many`, `too_long` and `too_deep`; and,
-for an edit, `no_path`, `mismatch`, `not_scalar`, `shared` and `flow`.
+for an edit, `no_path`, `mismatch`, `not_scalar`, `shared`,
+`flow` and `layout`.
 `crates/lunarlight-yaml` says what each refuses, and which is named where a
 text has more than one fault.
 

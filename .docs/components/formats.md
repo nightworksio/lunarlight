@@ -82,6 +82,9 @@ let added = put(&changed, &["service", "port"], Scalar::Integer(80), &options)?;
 assert!(added.ends_with("  url: http://b:80 # inside\n  port: 80\n"));
 ```
 
+`push`, `insert_at` and `remove_at` add an item to a sequence and take one
+out in the same way, with every comment around it kept.
+
 <!-- from: packages/ts/yaml/test/edit.test.ts -->
 
 ```ts

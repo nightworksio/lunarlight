@@ -1,0 +1,12 @@
+{
+  "component": "yaml",
+  "case": "edit/push/value/an-integer-in-brackets",
+  "input": {
+    "text": "[a]\n",
+    "path": [],
+    "value": 7
+  },
+  "expect": {
+    "ok": "[a, 7]\n"
+  }
+}

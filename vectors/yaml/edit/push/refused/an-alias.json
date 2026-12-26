@@ -1,0 +1,14 @@
+{
+  "component": "yaml",
+  "case": "edit/push/refused/an-alias",
+  "input": {
+    "text": "a: &s\n  - x\nb: *s\nc: [&k x, y]\nd:\n  - {e: &f 1}\n",
+    "path": [
+      "b"
+    ],
+    "value": "n"
+  },
+  "expect": {
+    "error": "shared"
+  }
+}

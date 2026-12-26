@@ -1,0 +1,14 @@
+{
+  "component": "yaml",
+  "case": "edit/push/indentless/last",
+  "input": {
+    "text": "a:\n- x\n  # more of x\n- y\nb: 1\n",
+    "path": [
+      "a"
+    ],
+    "value": "n"
+  },
+  "expect": {
+    "ok": "a:\n- x\n  # more of x\n- y\n- n\nb: 1\n"
+  }
+}

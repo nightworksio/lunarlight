@@ -1,0 +1,15 @@
+{
+  "component": "yaml",
+  "case": "edit/set/flow-on-lines-with-a-bracket-less-deep-stays-plain",
+  "input": {
+    "text": "a: [ # c\n  x\n]\n",
+    "path": [
+      "a",
+      "0"
+    ],
+    "value": "b"
+  },
+  "expect": {
+    "ok": "a: [ # c\n  b\n]\n"
+  }
+}

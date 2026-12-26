@@ -328,6 +328,24 @@ fn a_value_in_a_flow_collection_is_quoted_where_flow_reads_it_otherwise() {
         set_in("a: [x, y]\n", "a.1", Scalar::Text("z")).unwrap(),
         "a: [x, z]\n"
     );
+    // White space, or a comment and a line end, after the bracket.
+    for text in [
+        "a: [ x, y ]\n",
+        "a: [ # c\n  x]\n",
+        "a: [\tx]\n",
+        "[\n x]\n",
+    ] {
+        let path = if text.starts_with('a') { "a.0" } else { "0" };
+        assert_eq!(
+            set_in(text, path, Scalar::Text("b, c")).unwrap(),
+            text.replace('x', "'b, c'")
+        );
+    }
+    // A block sequence whose item is in brackets is no flow collection.
+    assert_eq!(
+        set_in("a:\n- [x]\n- y\n", "a.1", Scalar::Text("b, c")).unwrap(),
+        "a:\n- [x]\n- b, c\n"
+    );
 }
 
 #[test]
@@ -515,6 +533,9 @@ fn a_new_key_is_quoted_where_it_would_read_as_something_else() {
 fn a_key_is_never_added_to_a_flow_mapping_or_an_item_to_a_sequence() {
     assert_eq!(put_in("a: {b: 1}\n", "a.c", Scalar::Null), Err("flow"));
     assert_eq!(put_in("a: [b: 1]\n", "a.0.c", Scalar::Null), Err("flow"));
+    for text in ["a: { b: 1 }\n", "a: {\n  b: 1\n}\n", "a: { # c\n  b: 1 }\n"] {
+        assert_eq!(put_in(text, "a.c", Scalar::Null), Err("flow"), "{text}");
+    }
     assert_eq!(put_in("a: [1]\n", "a.1", Scalar::Null), Err("no_path"));
     assert_eq!(put_in("a: [1]\n", "a.x", Scalar::Null), Err("mismatch"));
     assert_eq!(put_in("a:\n", "a.b", Scalar::Null), Err("mismatch"));

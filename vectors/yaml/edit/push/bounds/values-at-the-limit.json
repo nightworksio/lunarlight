@@ -1,0 +1,17 @@
+{
+  "component": "yaml",
+  "case": "edit/push/bounds/values-at-the-limit",
+  "input": {
+    "text": "- a\n",
+    "path": [],
+    "limits": {
+      "bytes": 100,
+      "depth": 8,
+      "values": 3
+    },
+    "value": "b"
+  },
+  "expect": {
+    "ok": "- a\n- b\n"
+  }
+}

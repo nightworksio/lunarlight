@@ -1,0 +1,12 @@
+{
+  "component": "yaml",
+  "case": "edit/push/value/a-quote-in-brackets",
+  "input": {
+    "text": "[a]\n",
+    "path": [],
+    "value": "'q'"
+  },
+  "expect": {
+    "ok": "[a, '''q''']\n"
+  }
+}

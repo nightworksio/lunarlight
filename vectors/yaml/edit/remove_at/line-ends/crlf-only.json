@@ -1,0 +1,14 @@
+{
+  "component": "yaml",
+  "case": "edit/remove_at/line-ends/crlf-only",
+  "input": {
+    "text": "a:\r\n  - x\r\n",
+    "path": [
+      "a"
+    ],
+    "index": 0
+  },
+  "expect": {
+    "ok": "a: []\r\n"
+  }
+}

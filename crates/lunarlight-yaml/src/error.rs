@@ -70,17 +70,24 @@ pub enum Kind {
     /// where it is asked for, and an item never is.
     NoPath,
     /// A path to edit steps into a scalar, or names an item of a sequence
-    /// by what is no index.
+    /// by what is no index, or names what is no sequence where an item is
+    /// added or taken out.
     Mismatch,
     /// A path to edit names a sequence or a mapping, where only a scalar is
     /// written over.
     NotScalar,
     /// A path to edit reaches its value through an alias or an anchor: a
-    /// change there would change every value that names it too.
+    /// change there would change every value that names it too. An item with
+    /// an anchor in it is not taken out either.
     Shared,
     /// A key would be added to a flow mapping, such as `{a: 1}`. Keys are
     /// added to a block mapping alone, each in a line of its own.
     Flow,
+    /// An item cannot be added to a sequence, or taken out of it, where it
+    /// stands with every other value as it is: a comment beside it would be
+    /// read as a line of the block above it, or is not its own and would go
+    /// with it.
+    Layout,
 }
 
 impl Kind {
@@ -107,6 +114,7 @@ impl Kind {
             Self::NotScalar => "not_scalar",
             Self::Shared => "shared",
             Self::Flow => "flow",
+            Self::Layout => "layout",
         }
     }
 }
@@ -148,6 +156,9 @@ impl fmt::Display for Kind {
             Self::NotScalar => f.write_str("the path names a sequence or a mapping"),
             Self::Shared => f.write_str("the path reaches its value through an alias or an anchor"),
             Self::Flow => f.write_str("a key would be added to a flow mapping"),
+            Self::Layout => {
+                f.write_str("the item cannot be added or taken out with the rest as it is")
+            }
         }
     }
 }

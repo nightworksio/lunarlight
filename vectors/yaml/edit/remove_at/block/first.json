@@ -1,0 +1,14 @@
+{
+  "component": "yaml",
+  "case": "edit/remove_at/block/first",
+  "input": {
+    "text": "hosts:\n  # First.\n  - a # one\n  # Second.\n  - b\n\n  # Third.\n  - c\nport: 80\n",
+    "path": [
+      "hosts"
+    ],
+    "index": 0
+  },
+  "expect": {
+    "ok": "hosts:\n  # First.\n  # Second.\n  - b\n\n  # Third.\n  - c\nport: 80\n"
+  }
+}

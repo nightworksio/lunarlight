@@ -79,6 +79,11 @@ impl Explain for Kind {
                 UNCHANGED,
                 "Write the mapping as a block, a key on each line, or add the setting by hand.",
             ),
+            Kind::Layout => (
+                "The list cannot be changed with its comments as they are.",
+                UNCHANGED,
+                "Move the comment beside the item to a line of its own, or change the list by hand.",
+            ),
         };
         Problem::new(code, what, means, todo).with_detail(&self.to_string())
     }

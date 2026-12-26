@@ -1,0 +1,14 @@
+{
+  "component": "yaml",
+  "case": "edit/remove_at/flow-lines/last-with-its-comma",
+  "input": {
+    "text": "a: [\n  x,\n  y, # last\n  # end\n]\n",
+    "path": [
+      "a"
+    ],
+    "index": 1
+  },
+  "expect": {
+    "ok": "a: [\n  x,\n  # end\n]\n"
+  }
+}

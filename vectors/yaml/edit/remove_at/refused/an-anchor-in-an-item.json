@@ -1,0 +1,14 @@
+{
+  "component": "yaml",
+  "case": "edit/remove_at/refused/an-anchor-in-an-item",
+  "input": {
+    "text": "a: &s\n  - x\nb: *s\nc: [&k x, y]\nd:\n  - {e: &f 1}\n",
+    "path": [
+      "d"
+    ],
+    "index": 0
+  },
+  "expect": {
+    "error": "shared"
+  }
+}

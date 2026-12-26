@@ -1,0 +1,14 @@
+{
+  "component": "yaml",
+  "case": "edit/push/refused/a-scalar",
+  "input": {
+    "text": "a: 1\n",
+    "path": [
+      "a"
+    ],
+    "value": 1
+  },
+  "expect": {
+    "error": "mismatch"
+  }
+}

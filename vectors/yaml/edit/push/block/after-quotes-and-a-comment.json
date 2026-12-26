@@ -1,0 +1,12 @@
+{
+  "component": "yaml",
+  "case": "edit/push/block/after-quotes-and-a-comment",
+  "input": {
+    "text": "- 'a' # c\n- \"b\" # d\n",
+    "path": [],
+    "value": "n"
+  },
+  "expect": {
+    "ok": "- 'a' # c\n- \"b\" # d\n- n\n"
+  }
+}

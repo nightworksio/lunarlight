@@ -1,0 +1,14 @@
+{
+  "component": "yaml",
+  "case": "edit/push/block/after-the-last",
+  "input": {
+    "text": "hosts:\n  # First.\n  - a # one\n  # Second.\n  - b\n\n  # Third.\n  - c\nport: 80\n",
+    "path": [
+      "hosts"
+    ],
+    "value": "new"
+  },
+  "expect": {
+    "ok": "hosts:\n  # First.\n  - a # one\n  # Second.\n  - b\n\n  # Third.\n  - c\n  - new\nport: 80\n"
+  }
+}

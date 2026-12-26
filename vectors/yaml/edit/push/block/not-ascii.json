@@ -1,0 +1,14 @@
+{
+  "component": "yaml",
+  "case": "edit/push/block/not-ascii",
+  "input": {
+    "text": "\u540d:\n  - \u00e9 # \u00e9\n\u524d: 1\n",
+    "path": [
+      "\u540d"
+    ],
+    "value": "\u540d"
+  },
+  "expect": {
+    "ok": "\u540d:\n  - \u00e9 # \u00e9\n  - \u540d\n\u524d: 1\n"
+  }
+}

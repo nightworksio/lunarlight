@@ -1,0 +1,15 @@
+{
+  "component": "yaml",
+  "case": "edit/insert_at/line-ends/crlf-between",
+  "input": {
+    "text": "a:\r\n  - x\r\n  - y\r\nb: 1\r\n",
+    "path": [
+      "a"
+    ],
+    "index": 1,
+    "value": "n"
+  },
+  "expect": {
+    "ok": "a:\r\n  - x\r\n  - n\r\n  - y\r\nb: 1\r\n"
+  }
+}

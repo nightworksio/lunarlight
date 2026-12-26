@@ -1,0 +1,14 @@
+{
+  "component": "yaml",
+  "case": "edit/remove_at/only/on-a-line-in-brackets",
+  "input": {
+    "text": "a: [\n  x # c\n]\n",
+    "path": [
+      "a"
+    ],
+    "index": 0
+  },
+  "expect": {
+    "ok": "a: [\n]\n"
+  }
+}

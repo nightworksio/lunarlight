@@ -1,0 +1,12 @@
+{
+  "component": "yaml",
+  "case": "edit/push/value/a-comment",
+  "input": {
+    "text": "- a\n",
+    "path": [],
+    "value": "x # y"
+  },
+  "expect": {
+    "ok": "- a\n- 'x # y'\n"
+  }
+}

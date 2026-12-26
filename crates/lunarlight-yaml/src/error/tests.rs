@@ -63,6 +63,11 @@ fn each_kind_has_a_name_and_a_message() {
             "too_long",
             "the values say more than 1 byte once the aliases are expanded",
         ),
+        (
+            Kind::Layout,
+            "layout",
+            "the item cannot be added or taken out with the rest as it is",
+        ),
     ];
     for (kind, name, message) in kinds {
         assert_eq!(kind.name(), name);

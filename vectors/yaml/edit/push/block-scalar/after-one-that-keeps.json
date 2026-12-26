@@ -1,0 +1,12 @@
+{
+  "component": "yaml",
+  "case": "edit/push/block-scalar/after-one-that-keeps",
+  "input": {
+    "text": "- |+\n  x\n\n",
+    "path": [],
+    "value": "y"
+  },
+  "expect": {
+    "ok": "- |+\n  x\n\n- y\n"
+  }
+}
