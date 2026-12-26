@@ -40,10 +40,14 @@ pub(crate) fn writer_of(name: &str) -> Option<&str> {
     (written && (writer == NOBODY || is_writer(writer))).then_some(writer)
 }
 
-/// Nothing, where the name of `path` is not one a file being written has: a
-/// file put at such a name would be taken for one, and swept.
+/// Nothing, where the name of `path` is not one a file being written may have:
+/// a file put at such a name would be taken for one, and swept.
+///
+/// It is read in either case, as `.WRITING` is `.writing` on a disk that tells
+/// no case apart: a file put there would take the place of one being written,
+/// and land as it.
 pub(crate) fn unhidden(path: &Below) -> Result<(), FilesError> {
-    if writer_of(path.name()).is_some() {
+    if writer_of(&path.name().to_ascii_lowercase()).is_some() {
         return Err(failed(
             FilesErrorKind::Refused,
             path,
@@ -204,6 +208,9 @@ mod tests {
         let files = Directory::new(made.path());
         let (kept, hidden) = (below("a"), below(".a.notes.1.2.writing"));
         files.write_blocking(&kept, b"", Kept::PRIVATE).unwrap();
+        let shouted = below(".A.Notes.1.2.WRITING");
+        let refused = files.write_blocking(&shouted, b"", Kept::PRIVATE);
+        assert_eq!(refused.unwrap_err().reason(), FilesErrorKind::Refused);
         let refused = [
             files.write_blocking(&hidden, b"", Kept::PRIVATE).err(),
             files.create_blocking(&hidden, b"", Kept::PRIVATE).err(),
