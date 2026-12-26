@@ -128,8 +128,11 @@
 //!
 //! # What is not here
 //!
-//! A response streamed as it is written, and a connection held: Lambda
-//! answers an invocation whole. So [`Lambda::new`] takes an `App<C>`,
+//! A body read, or an answer written, piece by piece: Lambda hands an
+//! invocation over whole and answers it whole, so an application with a
+//! route that takes a `BodyStream` or an `AnswerStream` does not start.
+//!
+//! Nor is a connection held. So [`Lambda::new`] takes an `App<C>`,
 //! which holds none, and an application with a route of `App::events` or
 //! `App::socket`, an `App<C, Held>`, fails to build for it, as it is
 //! compiled, and not at its first request:
