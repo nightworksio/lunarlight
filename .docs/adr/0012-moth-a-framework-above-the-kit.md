@@ -67,6 +67,19 @@ ADR-0001's lists, runtimes, and decisions about an application's shape.
 
 7. **Rust only.** Moth has no extension classes and no TypeScript twin.
 
+8. **An engine is a component, and a feature crate joins it.** What a
+   part does without a request or an application is a component of the
+   kit, which a program takes with no crate of Moth: a queue's tries, a
+   migration's run, a workflow's steps, a mail's sending. A feature
+   crate holds what names an application, a request or a handler, and
+   nothing else.
+
+   It re-exports none of its engine, so each type has one name and an
+   application names both crates. A type that several engines share goes
+   to the component below them that decides it: the failure of a piece
+   of work, and whether it is tried again, is `pace`'s. Which crate
+   holds what is in [Moth's engines](../spec/moth-engines.md).
+
 ## Alternatives
 
 - **The kit becomes the framework.** It would force a shape on every
@@ -84,6 +97,13 @@ ADR-0001's lists, runtimes, and decisions about an application's shape.
 - **Handlers that need not be `Send`.** Simpler on wasm, but each of the
   kit's ports would need a second form, and a native host would run one
   executor per core.
+- **The engines in the feature crates.** One crate less for each, but a
+  program with a queue and no Moth would build a router to have one, and
+  a change to the framework would be a change to every engine.
+- **The engines as features of `store` and `mail`.** `store` is the ports
+  a backend implements, and each of its backends would build a queue and
+  a workflow. `mail` is an engine with twins, which does no I/O of its
+  own; what sends through a clock, a dialer and a client is an edge.
 - **A container that resolves services by type.** A missing service would
   be found while the application runs instead of when it builds.
 - **Attribute macros, and derives an application needs.** Familiar, but
@@ -95,6 +115,8 @@ ADR-0001's lists, runtimes, and decisions about an application's shape.
 - Moth stands on components of the kit made for it: the `http` crate
   conversion (P9.94), the JSON Schema contract (P9.74), the code emitters
   (P9.93), the inbound rate limit (P9.96) and the store's lease (P9.97).
+- An application names an engine's crate beside the feature crate that
+  joins it, as `lunarlight-queue` beside `lunarlight-moth-queue`.
 - SPEC 2.2's diagram has Moth's four lines, and `lunarlight-arch`'s table
   its rows, its outside-crate lists and its hosts' targets.
 - CI runs the conformance suite against five hosts.
