@@ -100,7 +100,7 @@ write. What is missing is refused as the application starts.
       the same transaction as the data it belongs to, where the queue is a
       table in that database; elsewhere a relay sends it from an outbox, once
       at least and in order.
-- [ ] **P10.59 Webhooks that go out.** (M) A subscriber's deliveries are
+- [x] **P10.59 Webhooks that go out.** (M) A subscriber's deliveries are
       signed by Standard Webhooks, retried with a growing wait, given up on by
       a rule, kept as a record without their secrets, and sent only to public
       addresses.
