@@ -10,7 +10,7 @@ use serde::Deserialize;
 use crate::answer::{json, moment_if_any};
 use crate::error::{Error, Kind};
 use crate::name::OFFICIAL;
-use crate::release::Release;
+use crate::release::{Page, Release};
 
 /// `name`'s namespace and repository.
 fn split(name: &str) -> (&str, &str) {
@@ -61,12 +61,17 @@ struct Tag {
 /// else last updated, where Docker Hub says; and the URL of the page after
 /// it, where there is one.
 ///
+/// The listing is ordered by when each tag was last updated, so that time
+/// alone says how far back the page reaches. A tag pushed long ago and
+/// updated since is listed among the first, before tags pushed after it.
+///
 /// # Errors
 ///
 /// [`Kind::Malformed`] where the body is no such page.
-pub(crate) fn found(body: &[u8]) -> Result<(Vec<Release>, Option<String>), Error> {
+pub(crate) fn found(body: &[u8]) -> Result<Page, Error> {
     let page: Tags = json(body)?;
-    let releases = page
+    let oldest = page.results.iter().filter_map(|tag| tag.updated).min();
+    let found = page
         .results
         .into_iter()
         .map(|tag| {
@@ -74,7 +79,11 @@ pub(crate) fn found(body: &[u8]) -> Result<(Vec<Release>, Option<String>), Error
             Release::new(tag.name, Scheme::Tag, pushed)
         })
         .collect();
-    Ok((releases, page.next))
+    Ok(Page {
+        found,
+        oldest,
+        next: page.next,
+    })
 }
 
 /// What Docker Hub answers an exchange with.

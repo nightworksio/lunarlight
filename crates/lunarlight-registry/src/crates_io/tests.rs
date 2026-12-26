@@ -23,15 +23,27 @@ fn a_page_leaves_out_the_yanked_and_names_the_next_by_its_query() {
         ],
         "meta": {"total": 3, "next_page": "?per_page=2&sort=date&seek=abc"}
     }"#;
-    let (found, next) = found(body).unwrap();
-    let versions: Vec<&str> = found.iter().map(Release::version).collect();
+    let page = found(body).unwrap();
+    let versions: Vec<&str> = page.found.iter().map(Release::version).collect();
     assert_eq!(versions, ["0.2.38", "1.0.0-rc.1"]);
-    assert!(found[1].is_pre_release());
-    assert_eq!(next.as_deref(), Some("?per_page=2&sort=date&seek=abc"));
+    assert!(page.found[1].is_pre_release());
+    assert_eq!(page.next.as_deref(), Some("?per_page=2&sort=date&seek=abc"));
     let last = br#"{"versions": [], "meta": {"next_page": null}}"#;
-    assert_eq!(crate::crates_io::found(last).unwrap().1, None);
+    assert_eq!(crate::crates_io::found(last).unwrap().next, None);
     let unpaged = br#"{"versions": []}"#;
-    assert_eq!(crate::crates_io::found(unpaged).unwrap().1, None);
+    assert_eq!(crate::crates_io::found(unpaged).unwrap().next, None);
+}
+
+#[test]
+fn a_page_reaches_back_to_its_earliest_version_yanked_or_not() {
+    let body = br#"{"versions": [
+        {"num": "0.2.38", "created_at": "2026-10-06T00:00:00Z", "yanked": false},
+        {"num": "0.2.37", "created_at": "2026-09-01T00:00:00Z", "yanked": true}
+    ]}"#;
+    let oldest = found(body).unwrap().oldest;
+    assert_eq!(oldest, "2026-09-01T00:00:00Z".parse().ok());
+    let empty = found(br#"{"versions": []}"#).unwrap();
+    assert_eq!(empty.oldest, None);
 }
 
 #[test]

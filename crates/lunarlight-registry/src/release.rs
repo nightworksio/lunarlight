@@ -176,9 +176,14 @@ impl Releases {
         self.whole
     }
 
-    /// Whether a version published at or before the moment the versions
-    /// were read back to was read, so that every version published since
-    /// it was. Never where none was given.
+    /// Whether the versions were read back to the moment they were asked
+    /// for since, so that every version published since it was read. Never
+    /// where none was given.
+    ///
+    /// It is told by the time the registry orders its listing by, as only
+    /// that says what the pages after hold: a yanked version of crates.io
+    /// counts, and of a Docker Hub tag, listed by when it was last updated,
+    /// an earlier push does not.
     #[must_use]
     pub const fn reached(&self) -> bool {
         self.reached
@@ -218,6 +223,32 @@ fn plainer(version: &Version, best: &Version) -> bool {
             tag.suffix().is_none() && built.suffix().is_some() && version.step(best) == Step::Build
         }
         _ => false,
+    }
+}
+
+/// A page of a package's versions, as its registry's reader read it.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub(crate) struct Page {
+    /// The versions found on it.
+    pub(crate) found: Vec<Release>,
+    /// The earliest moment on it of those the listing is ordered by, where
+    /// it is ordered by any: everything on the pages after it is as early or
+    /// earlier. It is no version's publication where the two differ.
+    pub(crate) oldest: Option<Timestamp>,
+    /// Where the page after it is, as the registry names it, where there is
+    /// one.
+    pub(crate) next: Option<String>,
+}
+
+impl Page {
+    /// The page of a registry that answers every version at once, `found`.
+    pub(crate) fn whole(found: Vec<Release>) -> Self {
+        let oldest = found.iter().filter_map(Release::published).min();
+        Self {
+            found,
+            oldest,
+            next: None,
+        }
     }
 }
 
