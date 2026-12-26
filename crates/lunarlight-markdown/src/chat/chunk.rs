@@ -692,9 +692,25 @@ fn pack(profile: &Profile, pieces: &[Piece], test: Fits<'_>) -> Vec<Message> {
 }
 
 /// The most of `available` units for which `fits` holds, where it holds
-/// for every count up to one it fails at: found by doubling, then halving,
-/// so each try measures at most about twice what fits.
-pub(crate) fn longest(available: usize, fits: &dyn Fn(usize) -> bool) -> usize {
+/// for every count up to one it fails at, as a bound does; none where it
+/// holds for not even one.
+///
+/// It is how a text's parts are packed, for a caller that packs something
+/// else beside them, such as the people a message names. The count is
+/// found by doubling, then halving, so `fits` is asked of at most about
+/// twice what fits, and about twice for each binary digit of the answer: a
+/// caller whose test writes what it measures writes little that it does
+/// not send.
+///
+/// ```
+/// use lunarlight_markdown::chat::longest;
+///
+/// let names = ["ann", "bob", "cleo", "dan"];
+/// let within = |count: usize| names.iter().take(count).map(|name| name.len()).sum::<usize>() <= 10;
+/// assert_eq!(longest(names.len(), &within), 3);
+/// ```
+#[must_use]
+pub fn longest(available: usize, fits: &dyn Fn(usize) -> bool) -> usize {
     let mut good = 0;
     let mut bad = None;
     for doubling in 0..usize::BITS {
