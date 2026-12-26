@@ -1,6 +1,6 @@
 // An issue opened, edited, closed, reopened or deleted, as a webhook delivers it.
 
-import { type Forge, Issue, type State } from '@nightworksio/lunarlight-forge';
+import { type Forge, Issue, type RepositoryInfo, type State } from '@nightworksio/lunarlight-forge';
 import {
     flag,
     listed,
@@ -57,13 +57,13 @@ function actionOf(forge: Forge, said: string): IssueAction {
 
 /** An issue event, as any of the forges describes it. */
 export class IssueEvent {
-    readonly #repository: string;
+    readonly #source: RepositoryInfo;
     readonly #action: IssueAction;
     readonly #said: string;
     readonly #issue: Issue;
 
-    private constructor(repository: string, said: string, action: IssueAction, issue: Issue) {
-        this.#repository = repository;
+    private constructor(source: RepositoryInfo, said: string, action: IssueAction, issue: Issue) {
+        this.#source = source;
         this.#said = said;
         this.#action = action;
         this.#issue = issue;
@@ -82,11 +82,11 @@ export class IssueEvent {
         const found = members(node);
         const said = text(found, 'action');
         const issue = Issue.weigh(forge, needed(found, 'issue'))[1];
-        const repository = hubRepository(found);
+        const source = hubRepository(forge, found);
         if (issue === undefined) {
             throw malformed();
         }
-        return new IssueEvent(repository, said, actionOf(forge, said), issue);
+        return new IssueEvent(source, said, actionOf(forge, said), issue);
     }
 
     /** The issue event GitLab's `Issue Hook` or `Confidential Issue Hook` sent as `node`. */
@@ -105,7 +105,7 @@ export class IssueEvent {
             confidential: flag(attributes, 'confidential'),
             action: maybeText(attributes, 'action'),
             labels: listed(found, 'labels').map((label) => text(members(label), 'title')),
-            repository: labProject(found),
+            source: labProject(found),
         };
         let state: State;
         if (read.state === 'opened') {
@@ -129,14 +129,22 @@ export class IssueEvent {
             closed: hookAtAny(read.closed),
             confidential: read.confidential,
             reason: undefined,
-            project: read.repository,
+            project: read.source.path,
         });
-        return new IssueEvent(read.repository, said, actionOf('gitlab', said), issue);
+        return new IssueEvent(read.source, said, actionOf('gitlab', said), issue);
     }
 
     /** The full path of the repository the issue is in. */
     repository(): string {
-        return this.#repository;
+        return this.#source.path;
+    }
+
+    /**
+     * The repository the issue is in, as the delivery describes it: its id, its page, who may see it and
+     * the rest a caller routes or filters by, each where the forge says.
+     */
+    source(): RepositoryInfo {
+        return this.#source;
     }
 
     /** What it did to the issue. */

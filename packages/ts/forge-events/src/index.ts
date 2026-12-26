@@ -11,8 +11,8 @@
  * action read into one of {@link RELEASE_ACTIONS}, {@link PULL_ACTIONS} or {@link ISSUE_ACTIONS}
  * with the forge's own word kept beside it; all within {@link EventLimits}, at most
  * {@link MOST_EVENT_BYTES} and {@link MOST_PUSHED} commits unless it says otherwise. Each item it
- * holds is the core's `Commit`, `Release`, `PullRequest` or `Issue`, and a refusal its
- * `ForgeError`. Whether the delivery came from the forge is the `webhook` package's to verify, by
+ * holds is the core's `Commit`, `Release`, `PullRequest` or `Issue`, its `source` the core's
+ * `RepositoryInfo`, what the forge says of its repository, and a refusal its `ForgeError`. Whether the delivery came from the forge is the `webhook` package's to verify, by
  * the scheme of the forge the headers name, before its body is read.
  */
 

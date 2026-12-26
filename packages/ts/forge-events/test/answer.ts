@@ -5,6 +5,7 @@ import { forgeNamed } from '@nightworksio/lunarlight-forge';
 
 import { type Answer, type Fields, number, optional, text } from '../../tools/vectors.ts';
 import { answerWith, headersOf, written } from '../../forge/test/answer.ts';
+import { info } from '../../forge/test/item.ts';
 import {
     Delivery,
     EventLimits,
@@ -57,6 +58,7 @@ function writtenEvent(found: Push | ReleaseEvent | PullEvent | WorkflowRun | Iss
     if (found instanceof Push) {
         return {
             repository: found.repository(),
+            source: info(found.source()),
             ref: found.reference(),
             branch: found.branch() ?? null,
             tag: found.tag() ?? null,
@@ -78,6 +80,7 @@ function writtenEvent(found: Push | ReleaseEvent | PullEvent | WorkflowRun | Iss
     if (found instanceof ReleaseEvent) {
         return {
             repository: found.repository(),
+            source: info(found.source()),
             action: found.action(),
             said: found.said(),
             release: written(found.release()),
@@ -86,6 +89,7 @@ function writtenEvent(found: Push | ReleaseEvent | PullEvent | WorkflowRun | Iss
     if (found instanceof PullEvent) {
         return {
             repository: found.repository(),
+            source: info(found.source()),
             action: found.action(),
             said: found.said(),
             before: found.before() ?? null,
@@ -95,6 +99,7 @@ function writtenEvent(found: Push | ReleaseEvent | PullEvent | WorkflowRun | Iss
     if (found instanceof IssueEvent) {
         return {
             repository: found.repository(),
+            source: info(found.source()),
             action: found.action(),
             said: found.said(),
             issue: written(found.issue()),
@@ -102,6 +107,7 @@ function writtenEvent(found: Push | ReleaseEvent | PullEvent | WorkflowRun | Iss
     }
     return {
         repository: found.repository(),
+        source: info(found.source()),
         id: found.id(),
         number: found.number() ?? null,
         attempt: found.attempt() ?? null,
