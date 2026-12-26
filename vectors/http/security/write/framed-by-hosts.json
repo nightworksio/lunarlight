@@ -26,7 +26,7 @@
       ],
       [
         "referrer-policy",
-        "no-referrer"
+        "same-origin"
       ]
     ]
   }

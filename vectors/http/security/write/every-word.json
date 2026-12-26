@@ -35,7 +35,7 @@
       ],
       [
         "referrer-policy",
-        "no-referrer"
+        "same-origin"
       ],
       [
         "x-frame-options",
