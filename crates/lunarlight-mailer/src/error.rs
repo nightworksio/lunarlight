@@ -149,9 +149,10 @@ impl MailError {
         }
     }
 
-    /// The notice of the kind `notice` has no wording.
-    #[cfg(feature = "auth")]
-    pub(crate) const fn unworded(notice: &'static str) -> Self {
+    /// The notice `notice`, by the word its sender calls it, has no
+    /// wording to be written from.
+    #[must_use]
+    pub const fn unworded(notice: &'static str) -> Self {
         Self {
             kind: MailErrorKind::Unworded,
             notice: Some(notice),
@@ -185,8 +186,8 @@ impl MailError {
     }
 
     /// The kind of the notice that has no wording, where the error is
-    /// about one: `verify`, `reset` or `taken`, as `lunarlight-moth-auth`
-    /// names its notices.
+    /// about one: `verify`, `reset` or `taken`, or the word a sender of
+    /// others calls it.
     #[must_use]
     pub const fn notice(&self) -> Option<&'static str> {
         self.notice

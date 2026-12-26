@@ -100,7 +100,7 @@ assert_eq!(response.body(), b"Buy milk");
 | [`lunarlight-moth-auth`](../../crates/lunarlight-moth-auth/README.md) | sessions, CSRF, bearer tokens, sign-in by password, OAuth and OpenID sign-in, passkeys, policies |
 | [`lunarlight-moth-otel`](../../crates/lunarlight-moth-otel/README.md) | a span per request and job, metrics, Prometheus |
 | [`lunarlight-moth-contract`](../../crates/lunarlight-moth-contract/README.md) | OpenAPI, typed clients, and a check against the released contract |
-| [`lunarlight-moth-mail`](../../crates/lunarlight-moth-mail/README.md) | a mailer over SMTP or a provider's API, and sign-in's notices sent as mail |
+| [`lunarlight-moth-mail`](../../crates/lunarlight-moth-mail/README.md) | sign-in's notices sent as mail, over [`lunarlight-mailer`](../../crates/lunarlight-mailer/README.md) |
 | [`lunarlight-moth-cli`](../../crates/lunarlight-moth-cli/README.md) | the same application as a command-line program |
 | [`lunarlight-moth-derive`](../../crates/lunarlight-moth-derive/README.md) | optional derives of `Named` and `Typed`, each an `impl` written by hand otherwise |
 

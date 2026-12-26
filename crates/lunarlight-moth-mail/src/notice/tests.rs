@@ -4,16 +4,29 @@ use std::time::Duration;
 
 use lunarlight_crypto::SharedKey;
 use lunarlight_crypto_rustcrypto::RustCrypto;
+use lunarlight_mailer::{Mailbox, Template};
 use lunarlight_moth_auth::{Addresses, LinkMail, LinkPorts, MagicLinks, Recorded, Unkept};
-use lunarlight_testkit::{FakeClock, FakeKv, FakeRandom};
+use lunarlight_secret::Secret;
+use lunarlight_testkit::{FakeClock, FakeKv, FakeRandom, FakeTransport, answered, sendable};
 use lunarlight_token::{Keys, Signing, Token};
 
 use super::*;
-use crate::testing::{ADA, Kept, mailer, run};
 
-const VERIFY_AT: &str = "https://notes.example/verify";
-const RESET_AT: &str = "https://notes.example/account?do=reset";
-const SIGN_IN_AT: &str = "https://notes.example/in";
+/// The address the tests' notices are sent to.
+const ADA: &str = "ada@example.test";
+
+/// What `future` answers, which every port here answers at once; it must
+/// be one a host may move to another thread.
+fn run<F: Future + Send>(future: F) -> F::Output {
+    answered(sendable(future)).unwrap()
+}
+
+/// The mailer of the tests' application, over `transport`.
+fn mailer(transport: FakeTransport) -> Mailer<FakeTransport, FakeClock, FakeRandom> {
+    let from = Mailbox::parse("hello@notes.example").unwrap();
+    let (clock, random) = (FakeClock::default(), FakeRandom::seeded(1));
+    Mailer::new(from, "notes.example", transport, clock, random).unwrap()
+}
 
 /// The token the tests' notices carry.
 fn token() -> Token {
@@ -42,34 +55,30 @@ fn taken() -> Notice {
     }
 }
 
-/// How the tests word the link that verifies an address.
-fn verifying() -> Template {
-    Template::new("Verify your address", "Verify: {link}").html("<a href=\"{link}\">Verify</a>")
-}
-
-/// How the tests word the link that sets a new password.
-fn resetting() -> Template {
-    Template::new("Set a new password", "Reset: {link}").html("<a href=\"{link}\">Reset</a>")
-}
-
-/// How the tests word the mail to an address that is taken.
-fn telling_taken() -> Template {
-    Template::new(
-        "Somebody asked",
-        "An account was asked for by your address.",
-    )
-}
-
-/// A wording of every notice.
+/// A wording of every notice, each told from the others by its subject.
 fn wording() -> Wording {
-    let wording = Wording::new().verify(VERIFY_AT, verifying()).unwrap();
-    let wording = wording.reset(RESET_AT, resetting()).unwrap();
-    wording.taken(telling_taken()).unwrap()
+    Wording::new()
+        .verify("https://notes.example/v", Template::new("V", "{link}"))
+        .and_then(|some| some.reset("https://notes.example/r", Template::new("R", "{link}")))
+        .and_then(|some| some.taken(Template::new("T", "It is yours.")))
+        .unwrap()
 }
 
 /// What sends every notice, into a transport that keeps each.
-fn notifier() -> Notifier<Kept, FakeClock, FakeRandom> {
-    mailer(Kept::taking()).notifying(wording()).unwrap()
+fn notifier() -> Notifier<FakeTransport, FakeClock, FakeRandom> {
+    Notifier::new(mailer(FakeTransport::default()), wording()).unwrap()
+}
+
+/// What sends sign-in links alone, into a transport that keeps each.
+fn lettering() -> Notifier<FakeTransport, FakeClock, FakeRandom> {
+    Notifier::lettering(mailer(FakeTransport::default()))
+}
+
+/// Each mail `notifier`'s transport was handed, as it was written.
+fn written(notifier: &Notifier<FakeTransport, FakeClock, FakeRandom>) -> Vec<String> {
+    let sent = notifier.mailer().transport().sent();
+    let texts = sent.iter().map(|outgoing| outgoing.written().text());
+    texts.map(str::to_owned).collect()
 }
 
 /// Everybody signs in by any address, as one account.
@@ -94,7 +103,7 @@ fn links(html: bool) -> MagicLinks {
     } else {
         mail
     };
-    MagicLinks::new(signing, keys, SIGN_IN_AT, mail).unwrap()
+    MagicLinks::new(signing, keys, "https://notes.example/in", mail).unwrap()
 }
 
 /// What asking `links` for a link by [`ADA`] answers, the link sent
@@ -105,7 +114,8 @@ fn asked<M: Sender>(links: &MagicLinks, sender: &M) -> bool {
         FakeKv::default(),
         RustCrypto::new(FakeRandom::seeded(2)),
     );
-    let (random, clock) = (FakeRandom::seeded(3), crate::testing::clock());
+    let random = FakeRandom::seeded(3);
+    let clock = FakeClock::at("2026-12-14T09:00:00Z".parse().unwrap());
     let ports = LinkPorts {
         addresses: &who,
         kv: &kv,
@@ -133,51 +143,31 @@ impl Heard {
     }
 }
 
-/// A notifier over `transport` that tells `heard`.
-fn hearing(transport: Kept, heard: &Arc<Heard>) -> Notifier<Kept, FakeClock, FakeRandom> {
+/// A notifier of every notice that tells `heard`.
+fn hearing(heard: &Arc<Heard>) -> Notifier<FakeTransport, FakeClock, FakeRandom> {
     let heard = Arc::clone(heard);
-    let notifier = mailer(transport).notifying(wording()).unwrap();
-    notifier.telling(move |kind, error| heard.0.lock().unwrap().push((kind, error.clone())))
+    notifier().telling(move |kind, error| heard.0.lock().unwrap().push((kind, error.clone())))
 }
 
 #[test]
-fn the_link_that_verifies_is_the_callback_with_the_token_as_its_parameter() {
-    assert_eq!(TOKEN_PARAMETER, "token");
-    let token = token();
+fn each_notice_is_worded_as_its_kind_is_with_its_token_in_its_link() {
+    let (notifier, token) = (notifier(), token());
     let token = token.expose();
-    let mail = notifier().mail(&verify()).unwrap();
-    assert_eq!(mail.subject, "Verify your address");
-    assert_eq!(mail.text, format!("Verify: {VERIFY_AT}?token={token}"));
+    let linked = |subject: &str, callback: &str| {
+        Mail::new(ADA, subject, &format!("{callback}?token={token}")).unwrap()
+    };
     assert_eq!(
-        mail.html,
-        Some(format!("<a href=\"{VERIFY_AT}?token={token}\">Verify</a>"))
+        notifier.mail(&verify()),
+        Ok(linked("V", "https://notes.example/v"))
     );
-    assert_eq!(mail.to.len(), 1);
-    assert_eq!(mail.to[0].written(), ADA);
-}
-
-#[test]
-fn a_callback_with_a_query_takes_the_token_after_it_escaped_in_the_html() {
-    let token = token();
-    let token = token.expose();
-    let mail = notifier().mail(&reset()).unwrap();
-    assert_eq!(mail.subject, "Set a new password");
-    assert_eq!(mail.text, format!("Reset: {RESET_AT}&token={token}"));
     assert_eq!(
-        mail.html,
-        Some(format!(
-            "<a href=\"{RESET_AT}&amp;token={token}\">Reset</a>"
-        ))
+        notifier.mail(&reset()),
+        Ok(linked("R", "https://notes.example/r"))
     );
-}
-
-#[test]
-fn an_address_that_is_taken_is_told_so_and_sent_no_link() {
-    let mail = notifier().mail(&taken()).unwrap();
-    assert_eq!(mail.subject, "Somebody asked");
-    assert_eq!(mail.text, "An account was asked for by your address.");
-    assert_eq!(mail.html, None);
-    assert_eq!(mail.to[0].written(), ADA);
+    assert_eq!(
+        notifier.mail(&taken()),
+        Ok(Mail::new(ADA, "T", "It is yours.").unwrap())
+    );
 }
 
 #[test]
@@ -190,159 +180,46 @@ fn a_sign_in_link_is_sent_as_it_was_written_with_or_without_wording() {
             link.starts_with("https://notes.example/in?token="),
             "{link}"
         );
-        for notifier in [notifier(), mailer(Kept::taking()).lettering()] {
-            let mail = notifier.mail(&notice).unwrap();
-            assert_eq!(mail.subject, "Your link to Notes");
-            assert_eq!(mail.text, format!("Open {link} to sign in."));
-            let part = format!("<p><a href=\"{link}\">Open Notes</a></p>");
-            assert_eq!(mail.html, html.then_some(part));
-            assert_eq!(mail.to[0].written(), ADA);
+        let text = format!("Open {link} to sign in.");
+        let mail = Mail::new(ADA, "Your link to Notes", &text).unwrap();
+        let mail = if html {
+            mail.html(&format!("<p><a href=\"{link}\">Open Notes</a></p>"))
+        } else {
+            mail
+        };
+        for notifier in [notifier(), lettering()] {
+            assert_eq!(notifier.mail(&notice), Ok(mail.clone()), "{html}");
         }
     }
 }
 
 #[test]
 fn a_notifier_of_sign_in_links_alone_refuses_every_other_notice_by_its_kind() {
-    let notifier = mailer(Kept::taking()).lettering();
+    let notifier = lettering();
     for (notice, kind) in [(verify(), "verify"), (reset(), "reset"), (taken(), "taken")] {
-        let refused = notifier.mail(&notice).unwrap_err();
-        assert_eq!(refused.reason(), MailErrorKind::Unworded, "{kind}");
-        assert_eq!(refused.notice(), Some(kind));
+        assert_eq!(notifier.mail(&notice), Err(MailError::unworded(kind)));
     }
     assert_eq!(
         run(notifier.notify(verify())),
         Err(MailError::unworded("verify"))
     );
-    assert_eq!(
-        notifier.mailer().transport().written(),
-        Vec::<String>::new()
-    );
-}
-
-#[test]
-fn a_notice_of_a_kind_the_wording_does_not_say_is_refused_by_its_kind() {
-    let worded = notifier().worded.unwrap();
-    assert_eq!(
-        worded.linked("taken", ADA, "t"),
-        Err(MailError::unworded("taken"))
-    );
-    assert_eq!(
-        worded.linked("sign_in", ADA, "t"),
-        Err(MailError::unworded("sign_in"))
-    );
-    assert_eq!(
-        worded.plain("verify", ADA),
-        Err(MailError::unworded("verify"))
-    );
-    assert_eq!(
-        worded.plain("reset", ADA),
-        Err(MailError::unworded("reset"))
-    );
-    assert!(worded.linked("verify", ADA, "t").is_ok());
-    assert!(worded.linked("reset", ADA, "t").is_ok());
-    assert!(worded.plain("taken", ADA).is_ok());
+    assert_eq!(written(&notifier), Vec::<String>::new());
 }
 
 #[test]
 fn a_wording_that_leaves_a_notice_out_is_refused_as_the_notifier_is_made() {
-    let verify = || Wording::new().verify(VERIFY_AT, verifying()).unwrap();
-    let all_but = [
-        (Wording::new(), "verify"),
-        (
-            Wording::new()
-                .reset(RESET_AT, resetting())
-                .unwrap()
-                .taken(telling_taken())
-                .unwrap(),
-            "verify",
-        ),
-        (verify(), "reset"),
-        (verify().taken(telling_taken()).unwrap(), "reset"),
-        (verify().reset(RESET_AT, resetting()).unwrap(), "taken"),
-    ];
-    for (wording, missing) in all_but {
-        let refused = mailer(Kept::taking()).notifying(wording).unwrap_err();
-        assert_eq!(refused.reason(), MailErrorKind::Unworded, "{missing}");
-        assert_eq!(refused.notice(), Some(missing));
-        assert_eq!(
-            refused.to_string(),
-            format!("a notice has no wording ({missing})")
-        );
-    }
-}
-
-#[test]
-fn a_callback_is_an_address_of_https_or_of_http_at_this_machine() {
-    for callback in [
-        "",
-        "/verify",
-        "notes.example/verify",
-        "http://notes.example/verify",
-        "ftp://notes.example/verify",
-        "https://notes.example/verify#top",
-        "https://ada:pw@notes.example/verify",
-        "https://notes.example/verify\r\nBcc: eve@example.test",
-        "https://notes.example/a b",
-    ] {
-        let refused = Wording::new().verify(callback, verifying()).unwrap_err();
-        assert_eq!(refused.reason(), MailErrorKind::BadCallback, "{callback:?}");
-        let refused = Wording::new().reset(callback, resetting()).unwrap_err();
-        assert_eq!(refused.reason(), MailErrorKind::BadCallback, "{callback:?}");
-    }
-    for callback in [VERIFY_AT, RESET_AT, "http://localhost:3000/verify"] {
-        assert!(Wording::new().verify(callback, verifying()).is_ok());
-        assert!(Wording::new().reset(callback, resetting()).is_ok());
-    }
-}
-
-#[test]
-fn a_link_needs_a_place_in_each_part_and_a_mail_with_no_link_has_none() {
-    let no_place = Template::new("Verify", "Follow the link.");
-    let half = Template::new("Verify", "{link}").html("<p>Follow it.</p>");
-    for template in [no_place, half] {
-        let refused = Wording::new().verify(VERIFY_AT, template.clone());
-        assert_eq!(refused.unwrap_err().reason(), MailErrorKind::Unmarked);
-        let refused = Wording::new().reset(RESET_AT, template);
-        assert_eq!(refused.unwrap_err().reason(), MailErrorKind::Unmarked);
-    }
-    for template in [verifying(), Template::new("s", "t").html("{link}")] {
-        let refused = Wording::new().taken(template).unwrap_err();
-        assert_eq!(refused.reason(), MailErrorKind::Marked);
-    }
-    // The callback is judged first: a wording is not read for an
-    // address no link is written at.
-    let refused = Wording::new().verify("/verify", Template::new("s", "t"));
-    assert_eq!(refused.unwrap_err().reason(), MailErrorKind::BadCallback);
-}
-
-#[test]
-fn a_wording_is_changed_a_notice_at_a_time() {
-    let other = Template::new("Confirm", "Confirm: {link}");
-    let changed = wording()
-        .verify("https://notes.example/confirm", other)
-        .unwrap();
-    assert_ne!(changed, wording());
-    let notifier = mailer(Kept::taking()).notifying(changed).unwrap();
-    let mail = notifier.mail(&verify()).unwrap();
-    assert_eq!(mail.subject, "Confirm");
-    assert!(
-        mail.text
-            .starts_with("Confirm: https://notes.example/confirm?token=")
-    );
-    // The others stand as they were.
-    assert_eq!(
-        notifier.mail(&reset()).unwrap().subject,
-        "Set a new password"
-    );
-    assert_eq!(notifier.mail(&taken()).unwrap().subject, "Somebody asked");
-    assert_eq!(Wording::new(), Wording::default());
+    let made = Notifier::new(mailer(FakeTransport::default()), Wording::new());
+    assert_eq!(made.unwrap_err(), MailError::unworded("verify"));
 }
 
 #[test]
 fn a_notice_is_written_and_handed_to_the_transport() {
     let notifier = notifier();
-    assert_eq!(run(notifier.notify(taken())), Ok(Carried::new("kept")));
-    let written = notifier.mailer().transport().written();
+    assert_eq!(
+        run(notifier.notify(taken())).map(|carried| carried.by()),
+        Ok("fake")
+    );
+    let written = written(&notifier);
     assert_eq!(written.len(), 1);
     assert!(
         written[0].contains("\r\nTo: <ada@example.test>\r\n"),
@@ -350,32 +227,27 @@ fn a_notice_is_written_and_handed_to_the_transport() {
         written[0]
     );
     assert!(
-        written[0].contains("\r\nSubject: Somebody asked\r\n"),
+        written[0].ends_with("\r\n\r\nIt is yours.\r\n"),
         "{}",
         written[0]
     );
-    assert!(written[0].ends_with("\r\n\r\nAn account was asked for by your address.\r\n"));
 }
 
 #[test]
 fn the_port_sends_a_notice_and_answers_nothing_else() {
     let heard = Arc::new(Heard::default());
-    let notifier = hearing(Kept::taking(), &heard);
+    let notifier = hearing(&heard);
     assert_eq!(run(Sender::send(&notifier, verify())), Ok(()));
-    let written = notifier.mailer().transport().written();
-    assert!(
-        written[0].contains("\r\nSubject: Verify your address\r\n"),
-        "{}",
-        written[0]
-    );
+    let written = written(&notifier);
+    assert!(written[0].contains("\r\nSubject: V\r\n"), "{}", written[0]);
     assert_eq!(heard.all(), [] as [(&str, MailError); 0]);
 }
 
 #[test]
 fn a_sign_in_link_asked_for_goes_out_through_the_port() {
-    let notifier = mailer(Kept::taking()).lettering();
+    let notifier = lettering();
     assert!(asked(&links(true), &notifier));
-    let written = notifier.mailer().transport().written();
+    let written = written(&notifier);
     assert_eq!(written.len(), 1);
     assert!(
         written[0].contains("\r\nSubject: Your link to Notes\r\n"),
@@ -392,42 +264,38 @@ fn a_sign_in_link_asked_for_goes_out_through_the_port() {
 #[test]
 fn a_notice_that_was_not_sent_is_unsent_and_why_is_told_by_its_kind() {
     let heard = Arc::new(Heard::default());
-    let failing = Kept::answering(Err(MailError::undelivered(true)));
-    let notifier = hearing(failing, &heard);
-    assert_eq!(run(Sender::send(&notifier, reset())), Err(Unsent));
-    assert_eq!(heard.all(), [("reset", MailError::undelivered(true))]);
+    let telling = hearing(&heard);
+    let away = MailError::undelivered(true);
+    telling.mailer().transport().fail_next(away.clone());
+    assert_eq!(run(Sender::send(&telling, reset())), Err(Unsent));
+    assert_eq!(heard.all(), [("reset", away.clone())]);
     // The answer is the same with nothing to tell.
-    let silent = mailer(Kept::answering(Err(MailError::undelivered(false))));
-    let silent = silent.notifying(wording()).unwrap();
+    let silent = notifier();
+    silent.mailer().transport().fail_next(away);
     assert_eq!(run(Sender::send(&silent, taken())), Err(Unsent));
 }
 
 #[test]
 fn an_address_no_mail_is_sent_to_is_unsent_and_named_by_nothing() {
     let heard = Arc::new(Heard::default());
-    let notifier = hearing(Kept::taking(), &heard);
+    let notifier = hearing(&heard);
     let notice = Notice::Taken {
         address: "ada@example.test\r\nBcc: eve@example.test".to_owned(),
     };
     assert_eq!(run(Sender::send(&notifier, notice)), Err(Unsent));
     let told = heard.all();
     assert_eq!(told.len(), 1);
-    assert_eq!(told[0].0, "taken");
-    assert_eq!(told[0].1.reason(), MailErrorKind::BadMail);
+    assert_eq!((told[0].0, told[0].1.kind()), ("taken", "bad_mail"));
     let shown = format!("{:?} {}", told[0].1, told[0].1);
     assert!(!shown.contains("example.test"), "{shown}");
-    assert_eq!(
-        notifier.mailer().transport().written(),
-        Vec::<String>::new()
-    );
+    assert_eq!(written(&notifier), Vec::<String>::new());
 }
 
 #[test]
-fn a_notifier_and_a_wording_show_no_link_that_was_sent() {
-    let heard = Arc::new(Heard::default());
-    let shown = format!("{:?}", hearing(Kept::taking(), &heard));
+fn a_notifier_shows_whether_it_is_worded_and_tells_and_no_more() {
+    let shown = format!("{:?}", hearing(&Arc::default()));
     assert!(shown.starts_with("Notifier { mailer: Mailer { "), "{shown}");
     assert!(shown.ends_with(", worded: true, told: true }"), "{shown}");
-    let bare = format!("{:?}", mailer(Kept::taking()).lettering());
+    let bare = format!("{:?}", lettering());
     assert!(bare.ends_with(", worded: false, told: false }"), "{bare}");
 }

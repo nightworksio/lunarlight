@@ -50,9 +50,9 @@ pub enum Layer {
     /// and they answer the shared vectors.
     Engines,
     /// L3: `egress`, `pace`, `store` and `files`; a rank above them
-    /// `cache`, which keeps its values through `store`, `workflow`, over
-    /// `pace` and `store`, the runtime adapters of
-    /// `egress`, `store` and `files`, the two crates
+    /// `cache`, which keeps its values through `store`,
+    /// `workflow`, over `pace` and `store`, `mailer`, over `pace`, the
+    /// runtime adapters of `egress`, `store` and `files`, the two crates
     /// of what the backends over one database share, and `native`, what
     /// the native adapters share; above those the adapters that name
     /// `native` or a database's crate, `store-js`, the glue of the

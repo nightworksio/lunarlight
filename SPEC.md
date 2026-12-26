@@ -259,6 +259,7 @@ L3 edges     .0 egress · pace · store · files
                 egress-fastly · store-postgres-dialect · store-sqlite-dialect
                 store-dynamodb · store-forge · store-fastly-kv · files-std
                 files-s3 · files-r2 · files-forge · workflow
+                mailer
              .2 egress-reqwest · egress-tokio · trace-grpc · store-js
                 store-postgres · store-spin · store-sqlite
              .3 store-d1 · store-deno-kv · store-durable-object · queue
@@ -330,6 +331,8 @@ What stands above another in its own layer, and why:
   through `store`, `sql` runs its statements and its migrations over it,
   and `workflow` keeps its instances in it, each under its lease, and
   tries a step again as `queue` does a message.
+- **L3, over `pace`.** `mailer` sends what `mail` writes, and answers a mail
+  that was not sent as a failure `pace` decides a try by.
 - **L3, over an adapter, for its tests.** A rank counts a crate's tests:
   those of `queue` and `sql` are run over `store-sqlite`.
 - **Adapters.** An adapter uses the component it adapts, so it stands a
@@ -425,7 +428,7 @@ Each layer's components are described in a file of their own:
   work](.docs/spec/l3-work.md): `egress`, `native`, `trace-grpc`, `pace`, `store`, `cache`,
   `store-js`, `store-postgres-dialect`, `store-sqlite-dialect`, `files`,
   `files-std`, `files-s3`, `files-r2`, `files-forge`, `queue`,
-  `sql`, `workflow`.
+  `sql`, `workflow`, `mailer`.
 - [L4 proof](.docs/spec/l4.md): `testkit`, `cassette`, `doctor`.
 
 ### 2.3 Bindings

@@ -9,6 +9,7 @@ bytes, and starts no task of its own.
 |---|---|---|---|---|
 | [`queue`](#queue) | messages of a type of yours, tried again and set aside | yes | | |
 | [`workflow`](#workflow) | work in steps, each recorded before the next | yes | | |
+| [`mailer`](#mailer) | mail over an SMTP server or a provider's API | yes | | |
 
 [Moth](../moth/README.md) joins each to an application, and each works
 without it.
@@ -90,4 +91,35 @@ A step's work is done at least once: key what must not happen twice by
 `Instances` and a `Journal` of its own. See Moth's
 [workflows page](../moth/workflows.md), the
 [crate README](../../crates/lunarlight-workflow/README.md) and
+[the spec](../spec/l3-work.md).
+
+## `mailer`
+
+One `Mailer` is built as a program starts: whom its mail is from, the
+domain its ids are written at, and a `Transport`, an SMTP server through
+`Smtp` or providers' APIs through `Apis`:
+
+<!-- from: crates/lunarlight-mailer/src/lib.rs -->
+
+```rust
+let api = Api::postmark(Secret::named("POSTMARK_TOKEN", "server-token".to_owned()))?;
+let mailer = Mailer::new(
+    Mailbox::parse("Notes <hello@notes.example>")?,
+    "notes.example",
+    Apis::new(vec![api], &http)?,
+    FakeClock::default(),
+    FakeRandom::seeded(7),
+)?;
+
+let mail = Mail::new("ada@example.test", "Your export is ready", "It waits for you.")?;
+let carried = answered(mailer.send(mail))??;
+```
+
+`MailError::failure` answers a mail that was not sent as a queue's handler
+and a workflow's step answer a try. An error names a stage, a code and a
+provider, and never an address or a link.
+
+Moth's [mail page](../moth/mail.md) shows each transport and the wording
+of a notice. See the
+[crate README](../../crates/lunarlight-mailer/README.md) and
 [the spec](../spec/l3-work.md).

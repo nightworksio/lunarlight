@@ -16,7 +16,8 @@
 //!   be told to fail or to lose its writes to another process.
 //!   [`FakeSender`] keeps each message a queue is sent, [`FakeInstances`]
 //!   each instance of a workflow it is asked to start, and [`FakeJournal`]
-//!   the record of each step. [`FakeFunction`] and
+//!   the record of each step. [`FakeTransport`] keeps each mail it is
+//!   handed. [`FakeFunction`] and
 //!   [`FakeServe`] answer an invocation and a request as the test says,
 //!   and keep what they were handed. [`FakeCrypto`] signs, verifies, seals
 //!   and agrees keys with no cryptography in it, for the test of what
@@ -125,6 +126,7 @@
     feature = "egress",
     feature = "files",
     feature = "http",
+    feature = "mailer",
     feature = "pace",
     feature = "queue",
     feature = "socket",
@@ -155,6 +157,7 @@ pub mod golden;
     feature = "files",
     feature = "http",
     feature = "llm",
+    feature = "mailer",
     feature = "pace",
     feature = "queue",
     feature = "rand",
@@ -178,6 +181,8 @@ mod lambda;
 #[cfg(feature = "files")]
 mod links;
 pub mod live;
+#[cfg(feature = "mailer")]
+mod mailer;
 mod mix;
 pub mod mutate;
 #[cfg(feature = "files")]
@@ -249,6 +254,8 @@ pub use kv::FakeKv;
 pub use lambda::{FakeFunction, FakeServe};
 #[cfg(feature = "files")]
 pub use links::FakeLinks;
+#[cfg(feature = "mailer")]
+pub use mailer::FakeTransport;
 pub use mix::Seeded;
 #[cfg(feature = "files")]
 pub use objects::FakeObjects;

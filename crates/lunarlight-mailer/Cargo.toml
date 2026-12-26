@@ -1,0 +1,54 @@
+[package]
+name = "lunarlight-mailer"
+description = "A mailer over an SMTP server or a provider's HTTP API: the mail a program composes, the wording of its notices, and whether one that was not sent may pass later"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+repository.workspace = true
+authors.workspace = true
+publish.workspace = true
+
+[features]
+# Every error explains itself as a `lunarlight_problem::Problem`. Off by
+# default, so that taking this crate never brings in the error model.
+problem = ["dep:lunarlight-problem", "lunarlight-pace/problem"]
+
+[dependencies]
+# The instant a message is dated.
+lunarlight-clock.workspace = true
+# The hexadecimal the drawn part of a message's id is written in.
+lunarlight-encoding.workspace = true
+# The port a provider's request is sent through, and the rule an address
+# a link is written at is held to.
+lunarlight-http.workspace = true
+# The message, its addresses and its bounds, the SMTP dialogue and its
+# delivery, and each provider's request and answer.
+lunarlight-mail = { workspace = true, features = ["vendors"] }
+# Whether work that failed is tried again, as a queue's handler and a
+# workflow's step answer it.
+lunarlight-pace.workspace = true
+# What declares the port a message leaves through, with its twin that is a
+# trait object.
+lunarlight-port.workspace = true
+# Each error explained, with the `problem` feature.
+lunarlight-problem = { workspace = true, optional = true }
+# The bytes the drawn part of a message's id is made of.
+lunarlight-rand.workspace = true
+# A link held so that nothing prints it.
+lunarlight-secret.workspace = true
+# The port an SMTP server is dialed through, and the rule its host is
+# held to.
+lunarlight-socket.workspace = true
+# A link written into HTML with each character that ends a value or
+# begins a tag escaped.
+lunarlight-xml.workspace = true
+
+[dev-dependencies]
+# The fakes: a clock and a timer a test moves, random bytes drawn in
+# order, a provider and an SMTP server that answer as scripted, and the
+# check that a future may move to another thread.
+lunarlight-testkit = { workspace = true, features = ["clock", "http", "rand", "socket"] }
+
+[lints]
+workspace = true

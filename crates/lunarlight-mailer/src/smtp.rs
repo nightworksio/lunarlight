@@ -21,7 +21,7 @@ pub const SMTP: &str = "smtp";
 /// credential as the secret's redaction.
 ///
 /// ```
-/// use lunarlight_moth_mail::{Auth, Mailbox, Mailer, Opening, Smtp};
+/// use lunarlight_mailer::{Auth, Mailbox, Mailer, Opening, Smtp};
 /// use lunarlight_secret::Secret;
 /// use lunarlight_testkit::{FakeClock, FakeRandom, FakeTimer, ScriptedDialer};
 ///

@@ -26,6 +26,7 @@ default = [
     "lease",
     "limit",
     "llm",
+    "mailer",
     "pace",
     "queue",
     "rand",
@@ -76,6 +77,9 @@ limit = ["clock", "store", "lunarlight-store/limit"]
 # A host that runs models beside its caller, its binding's replies read as
 # a real host's are.
 llm = ["dep:lunarlight-llm"]
+# What a mail leaves through; its tests hand a mailer the time and the bytes
+# of an id.
+mailer = ["clock", "dep:lunarlight-mailer", "rand"]
 # A breaker kept in a store; its tests hand the breaker the time.
 pace = ["dep:jiff", "dep:lunarlight-pace"]
 # A sender that keeps what it is sent.
@@ -118,6 +122,7 @@ lunarlight-encoding.workspace = true
 lunarlight-files = { workspace = true, optional = true }
 lunarlight-http = { workspace = true, optional = true }
 lunarlight-llm = { workspace = true, optional = true }
+lunarlight-mailer = { workspace = true, optional = true }
 lunarlight-pace = { workspace = true, optional = true }
 # How a test polls a future once, which every fake answers within.
 lunarlight-port.workspace = true
