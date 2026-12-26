@@ -229,9 +229,14 @@ impl Wiring {
         }
     }
 
-    /// This and `other`: what an extractor made of two others needs.
+    /// This and `other`: what an extractor made of two others needs, a need
+    /// of both once.
     pub fn and(mut self, other: Self) -> Self {
-        self.needs.extend(other.needs);
+        for need in other.needs {
+            if !self.needs.contains(&need) {
+                self.needs.push(need);
+            }
+        }
         self.kept.extend(other.kept);
         self
     }

@@ -115,6 +115,16 @@ impl Incoming {
         &mut self.parts.extensions
     }
 
+    /// The request, with `value` put beside it, in place of any of its type:
+    /// for a [`Handler`](crate::Handler) that does something before another
+    /// and hands it what it read, which an extractor of the other's reads
+    /// from [`extensions`](Self::extensions).
+    #[must_use]
+    pub fn beside<T: Clone + Send + Sync + 'static>(mut self, value: T) -> Self {
+        self.parts.extensions.insert(value);
+        self
+    }
+
     /// Its whole body.
     #[must_use]
     pub fn body(&self) -> &[u8] {
@@ -168,3 +178,6 @@ impl fmt::Debug for Incoming {
             .finish_non_exhaustive()
     }
 }
+
+#[cfg(test)]
+mod tests;

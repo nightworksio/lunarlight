@@ -136,6 +136,17 @@ fn a_wiring_is_the_needs_of_each_it_is_made_of_and_how_much_it_keeps() {
 }
 
 #[test]
+fn a_need_of_two_extractors_is_said_once() {
+    let id = || Wiring::of(Need::parameter("id")).keeping(1_u8);
+    let wiring = id().and(id()).and(Wiring::of(Need::parameter("page")));
+    assert_eq!(
+        wiring.needs,
+        [Need::parameter("id"), Need::parameter("page")]
+    );
+    assert_eq!(wiring.kept.len(), 2);
+}
+
+#[test]
 fn a_route_that_takes_what_an_admission_finds_needs_that_admission() {
     let route = "GET /me takes a sender, which `Admits` gives";
     let bare = App::new(()).get("/me", sender).unwrap();
