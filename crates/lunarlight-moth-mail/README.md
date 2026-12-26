@@ -118,9 +118,9 @@ its HTTP client. Either way the port is handed over through
 `lunarlight-egress`, which holds it to the application's policy.
 
 A feature crate is a part an application may leave out, builds for
-both wasm32 targets, and reaches no runtime. This one names Moth's
-core, for the failure a job answers, and the components. Its row in
-the architecture table lists no outside crate.
+both wasm32 targets, and reaches no runtime. This one names the
+components, `pace` for the failure a job answers among them. Its row
+in the architecture table lists no outside crate.
 
 With its `auth` feature it names `lunarlight-moth-auth` too, whose
 port it implements. It is the one feature crate that names another:

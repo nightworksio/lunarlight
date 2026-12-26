@@ -29,7 +29,7 @@ What is here:
   that runs an instance, with `Doubled`.
 - `Steps`, through which a body does its work: a step that is
   `run`, tried as `Tries` says, each try handed its
-  `Attempt` and failing as `Failure`, Moth's core's, says, and a
+  `Attempt` and failing as `Failure`, `pace`'s, says, and a
   `sleep`. Where a run cannot go on it `Stop`s, as
   `StopKind` says.
 - `Journal`, the port a host records the steps of a run in, with
@@ -56,7 +56,7 @@ same order on every run.
 
 A step whose work fails in a way that may pass is tried again after
 `lunarlight-backoff`'s doubling wait, spread at random, or after the
-wait its failure names, by the rule Moth's core's
+wait its failure names, by the rule `pace`'s
 `Failure::decide` holds for a
 queue's message as well.
 

@@ -1,11 +1,11 @@
 //! How often a step is tried, how long it waits between two tries, and
-//! what a try came to as its record keeps it. Why a try failed is Moth's
-//! core's `Failure`, which a queue's handler answers as well.
+//! what a try came to as its record keeps it. Why a try failed is
+//! `pace`'s `Failure`, which a queue's handler answers as well.
 
 use std::time::Duration;
 
 use lunarlight_backoff::Backoff;
-use lunarlight_moth::Failure;
+use lunarlight_pace::Failure;
 
 /// How many times a step is tried in all, how long it waits before each
 /// try after the first, and the longest wait a failure may name.
@@ -62,7 +62,7 @@ impl Tries {
     /// What comes of a step whose try numbered `attempt`, the first being
     /// 1, failed as `failure` says: tried again after a wait, the
     /// backoff's moved by `draw` where it is jittered, or given up, as
-    /// Moth's core decides it for a queue's message as well.
+    /// `pace` decides it for a queue's message as well.
     ///
     /// A failure that will never pass is given up whatever its try; one
     /// that may where this try was the last, or where it names a wait

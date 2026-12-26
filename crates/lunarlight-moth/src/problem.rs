@@ -12,7 +12,6 @@ use crate::audit::AuditError;
 use crate::cors::CorsError;
 #[cfg(feature = "sse")]
 use crate::events::Unsent;
-use crate::failure::Failure;
 use crate::feature::FeatureRefusal;
 use crate::file::FileError;
 #[cfg(feature = "schedule")]
@@ -455,24 +454,6 @@ impl Explain for Unsent {
     }
 }
 
-/// A piece of work that failed, by whether trying again may do it; its
-/// reason is the detail.
-impl Explain for Failure {
-    fn explain(&self, code: Code) -> Problem {
-        let means = if self.passes() {
-            "It is tried again after its wait, and given up after its last try."
-        } else {
-            "It is given up at once, as trying again would only fail again."
-        };
-        let said = [
-            "A piece of work was not done.",
-            means,
-            "Read why in the detail, and mend what the work needs.",
-        ];
-        Problem::of(code, said, self)
-    }
-}
-
 #[cfg(test)]
 mod tests {
     use http::Method;
@@ -525,19 +506,6 @@ mod tests {
             unreadable.detail(),
             Some("the audit log holds no entry it can read at `x`")
         );
-    }
-
-    #[test]
-    fn work_that_failed_says_whether_it_is_tried_again_with_its_reason_as_the_detail() {
-        let again = Failure::again("the service is down").explain(REFUSED);
-        assert_eq!(again.what(), "A piece of work was not done.");
-        let means = again.means();
-        assert!(means.starts_with("It is tried again"), "{means}");
-        assert_eq!(again.detail(), Some("the service is down"));
-        let never = Failure::never("the account is gone").explain(REFUSED);
-        let means = never.means();
-        assert!(means.starts_with("It is given up at once"), "{means}");
-        assert_eq!(never.detail(), Some("the account is gone"));
     }
 
     #[test]

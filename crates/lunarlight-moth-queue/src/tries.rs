@@ -5,7 +5,7 @@ use std::fmt;
 use std::time::Duration;
 
 use lunarlight_backoff::Backoff;
-use lunarlight_moth::{Failure, GivenUpKind};
+use lunarlight_pace::{Failure, GivenUpKind};
 use lunarlight_secret::withheld::Quoted;
 
 /// How many times a message is tried in all, how long it waits before
@@ -84,7 +84,7 @@ impl Tries {
                 let kind = match given_up.kind() {
                     GivenUpKind::Refused => AsideKind::Refused,
                     GivenUpKind::TooLong => AsideKind::TooLong,
-                    // A try given up for a reason the core has no kind of
+                    // A try given up for a reason `pace` has no kind of
                     // here is set aside as a try spent.
                     _ => AsideKind::Spent,
                 };

@@ -4,7 +4,7 @@ use std::fmt;
 use std::time::Duration;
 
 use lunarlight_mail::vendors;
-use lunarlight_moth::Failure;
+use lunarlight_pace::Failure;
 
 /// What went wrong.
 ///

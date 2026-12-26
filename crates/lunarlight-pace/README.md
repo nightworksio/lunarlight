@@ -47,10 +47,16 @@ What is here:
   waiting their turn in the order they came, and with room for one, a
   lock held across an `await` for work that has no runtime to lend it
   one. `Entering` waits for room, and `Inside` holds it.
+- `Failure`, why a piece of work was not done and whether trying again
+  may do it: what a queue's handler and a workflow's step answer, made
+  of a reason or, by `Failure::answered`, of the answer to a request
+  as a `Retry` would decide it. `Failure::decide` says how long the
+  work waits before it is tried again, or the `GivenUp` that says why
+  it is not, so that whatever tries work again does so by one rule.
 
 With the `problem` feature, which is off by default, a `Spent`, an
-`Overdrawn`, a `Tripped` and a `KeptError` explain themselves as
-a `lunarlight_problem::Problem`.
+`Overdrawn`, a `Tripped`, a `KeptError` and a `Failure` explain
+themselves as a `lunarlight_problem::Problem`.
 
 ## With the egress policy
 

@@ -1,13 +1,16 @@
 //! Why a piece of work was not done, and whether trying again may do it:
-//! what a queue's handler and a workflow's step each answer, so that the
-//! feature crates that try work again read one failure alike.
+//! what a queue's handler and a workflow's step each answer, so that
+//! whatever tries work again reads one failure alike.
 
 use std::fmt;
 use std::time::Duration;
 
+use lunarlight_backoff::Backoff;
 use lunarlight_http::{HttpError, Response};
-use lunarlight_pace::{Backoff, Decision, Hint, Retry, Wait};
 use lunarlight_secret::withheld::Quoted;
+
+use crate::hint::Hint;
+use crate::retry::{Decision, Retry, Wait};
 
 /// Whether a failure may pass, and after how long.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
@@ -65,10 +68,10 @@ impl Failure {
         }
     }
 
-    /// A failure as `lunarlight-pace` would decide it, for work that was a
-    /// request that `answer` came of: whether the request would be sent
-    /// again, by `retry`'s rules and with a wait its body names read
-    /// through `hints`.
+    /// A failure as [`Retrying`](crate::Retrying) would decide it, for work
+    /// that was a request that `answer` came of: whether the request would
+    /// be sent again, by `retry`'s rules and with a wait its body names
+    /// read through `hints`.
     ///
     /// A failure of the server's own, a rate limit and a connection that
     /// broke off may pass: one that names its wait is tried again after
@@ -299,7 +302,7 @@ mod tests {
     }
 
     #[test]
-    fn a_request_that_failed_is_decided_as_pace_decides_it() {
+    fn work_that_was_a_request_is_decided_as_its_retry_decides_the_request() {
         let retry = Retry::STANDARD;
         let failure = |answer| Failure::answered("the request failed", &answer, &retry, &[]);
         let down = failure(Ok(answer(503, &[])));

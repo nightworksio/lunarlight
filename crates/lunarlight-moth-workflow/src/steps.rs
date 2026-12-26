@@ -6,7 +6,7 @@ use std::future::Future;
 use std::sync::{Arc, Mutex, PoisonError};
 use std::time::Duration;
 
-use lunarlight_moth::Failure;
+use lunarlight_pace::Failure;
 use lunarlight_port::Boxed;
 use lunarlight_rand::{Random, draw};
 use lunarlight_store::Record;

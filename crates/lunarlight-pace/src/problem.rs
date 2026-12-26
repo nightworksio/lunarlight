@@ -1,10 +1,12 @@
-//! A spent budget, an overdrawn allowance and a tripped breaker, explained.
+//! A spent budget, an overdrawn allowance, a tripped breaker and work that
+//! was not done, explained.
 
 use lunarlight_problem::{Code, Explain, Problem};
 
 use crate::allowance::Overdrawn;
 use crate::breaking::Tripped;
 use crate::budget::Spent;
+use crate::failure::Failure;
 use crate::kept::KeptError;
 
 /// The same sentence as the error, with what to do about it. A spent budget
@@ -84,6 +86,24 @@ impl Explain for KeptError {
             "Check the store the breaker is kept in.",
         )
         .with_detail(&self.to_string())
+    }
+}
+
+/// A piece of work that failed, by whether trying again may do it; its
+/// reason is the detail.
+impl Explain for Failure {
+    fn explain(&self, code: Code) -> Problem {
+        let means = if self.passes() {
+            "It is tried again after its wait, and given up after its last try."
+        } else {
+            "It is given up at once, as trying again would only fail again."
+        };
+        let said = [
+            "A piece of work was not done.",
+            means,
+            "Read why in the detail, and mend what the work needs.",
+        ];
+        Problem::of(code, said, self)
     }
 }
 
@@ -186,5 +206,18 @@ mod tests {
             );
             assert_eq!(problem.todo(), todo);
         }
+    }
+
+    #[test]
+    fn work_that_failed_says_whether_it_is_tried_again_with_its_reason_as_the_detail() {
+        let again = Failure::again("the service is down").explain(SPENT);
+        assert_eq!(again.what(), "A piece of work was not done.");
+        let means = again.means();
+        assert!(means.starts_with("It is tried again"), "{means}");
+        assert_eq!(again.detail(), Some("the service is down"));
+        let never = Failure::never("the account is gone").explain(SPENT);
+        let means = never.means();
+        assert!(means.starts_with("It is given up at once"), "{means}");
+        assert_eq!(never.detail(), Some("the account is gone"));
     }
 }

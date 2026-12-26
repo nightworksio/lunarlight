@@ -15,7 +15,7 @@ default = ["problem"]
 # application's code. On by default, as Moth's core is, since an
 # application answers each error as a problem; the crate of problems stays
 # an optional dependency, for an application that answers otherwise.
-problem = ["dep:lunarlight-problem", "lunarlight-moth/problem", "lunarlight-store/problem"]
+problem = ["dep:lunarlight-problem", "lunarlight-moth/problem", "lunarlight-pace/problem", "lunarlight-store/problem"]
 
 [dependencies]
 # The doubling wait between two tries of a step, spread at random.
@@ -29,7 +29,8 @@ lunarlight-moth = { workspace = true, features = ["schedule"] }
 # answers.
 lunarlight-port.workspace = true
 # The gate that has the steps of a run renew its lease one at a time,
-# with no runtime.
+# with no runtime; and why a try failed, with the rule that says whether
+# it is made again.
 lunarlight-pace.workspace = true
 # Each error explained, with the `problem` feature.
 lunarlight-problem = { workspace = true, optional = true }
