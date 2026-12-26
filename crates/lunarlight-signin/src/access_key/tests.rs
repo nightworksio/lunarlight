@@ -2,7 +2,8 @@ use lunarlight_store::{FailedKind, StoreError};
 use lunarlight_testkit::FakeRandom;
 
 use super::*;
-use crate::testing::{Counting, Crowded, NOW, Ports, headers, keys, run};
+use crate::account::Unkept;
+use crate::testing::{Counting, Crowded, NOW, Ports, Reached, Recorded, headers, keys, run};
 
 /// The account most tests make keys for.
 const ADA: &str = "account-7";
@@ -31,7 +32,33 @@ fn made(
     maker: &Maker,
     asked: &NewKey,
 ) -> Result<MadeKey, SignInRefusal> {
-    run(keys.make(&*held.kv, &held.random, &held.clock, maker, asked))
+    telling(
+        keys,
+        held,
+        &Reached(Ok(None)),
+        &Recorded::new(),
+        (maker, asked),
+    )
+}
+
+/// What asking for a key as `asked` says is answered, its maker reached by
+/// `contacts` and told through `told`.
+fn telling(
+    keys: &AccessKeys,
+    held: &Ports,
+    contacts: &Reached,
+    told: &Recorded,
+    (maker, asked): (&Maker, &NewKey),
+) -> Result<MadeKey, SignInRefusal> {
+    let ports = KeyPorts {
+        contacts,
+        outbox: told,
+        kv: &*held.kv,
+        random: &held.random,
+        clock: &held.clock,
+    };
+    assert_eq!(format!("{ports:?}"), "KeyPorts { .. }");
+    run(keys.make(&ports, maker, asked))
 }
 
 /// What a request that carries `authorization` is answered.
@@ -468,4 +495,27 @@ fn each_reason_has_a_name_of_its_own() {
         reasons.map(Unmade::name),
         ["name", "lasts", "scope", "beyond", "too_many"]
     );
+}
+
+#[test]
+fn a_person_is_told_of_a_key_made_for_them_by_the_name_it_has() {
+    let held = Ports::seeded(1);
+    let (access, told) = (access_keys(), Recorded::new());
+    let asked = (&ada(), &reading());
+    let ada_at = Reached(Ok(Some("ada@example.test")));
+    telling(&access, &held, &ada_at, &told, asked).unwrap();
+    let notice = Notice::AccessKey {
+        address: "ada@example.test".to_owned(),
+        name: "the nightly build".to_owned(),
+    };
+    assert_eq!(told.sent(), [notice]);
+    // Where the person cannot be looked up no key is made, and one that is
+    // refused is no news.
+    let before = keys(&held, &[]);
+    let unanswered = telling(&access, &held, &Reached(Err(Unkept)), &told, asked);
+    assert_eq!(unanswered.unwrap_err(), SignInRefusal::Accounts);
+    let beyond = reading().scope("notes:delete");
+    assert!(telling(&access, &held, &ada_at, &told, (&ada(), &beyond)).is_err());
+    assert_eq!(keys(&held, &[]), before);
+    assert_eq!(told.sent().len(), 1);
 }

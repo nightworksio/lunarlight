@@ -32,10 +32,13 @@ use lunarlight_secret::Secret;
 use lunarlight_store::{Kv, Limit, Rate};
 use lunarlight_token::{TOTP_SECRET_BYTES, Totp};
 
+use crate::contacts::{Contacts, reached, tell};
 use crate::cookie;
 use crate::flow::{Flow, Held};
 use crate::kept::{self, CONTENDED, Place, Record, TRIES};
 use crate::limited::{self, by_subject};
+use crate::notice::Notice;
+use crate::outbox::Outbox;
 #[cfg(feature = "passkey")]
 use crate::passkey::PasskeySignedIn;
 use crate::refused::{SignInRefusal, stored};
@@ -97,11 +100,16 @@ const SUBJECT: &str = "subject";
 const EPOCH: &str = "epoch";
 
 /// The ports a second factor's work is done through, as a handler holds
-/// them in its context: what seals the secret, the store, the source of
-/// secrets and codes, and the clock.
+/// them in its context: where a person is told of a change and what sends
+/// it, the store, what seals the secret, the source of secrets and codes,
+/// and the clock.
 ///
 /// Its `Debug` shows none of them.
-pub struct FactorPorts<'p, S: ?Sized, K: ?Sized, R: ?Sized, C: ?Sized> {
+pub struct FactorPorts<'p, A: ?Sized, K: ?Sized, S: ?Sized, R: ?Sized, C: ?Sized> {
+    /// Where the person of an account is reached.
+    pub contacts: &'p A,
+    /// Where what they are told waits until the request was answered.
+    pub outbox: &'p Outbox,
     /// What a secret is sealed and opened through.
     pub sealer: &'p S,
     /// The store a factor, a half sign-in and a limit's count are kept in.
@@ -112,7 +120,9 @@ pub struct FactorPorts<'p, S: ?Sized, K: ?Sized, R: ?Sized, C: ?Sized> {
     pub clock: &'p C,
 }
 
-impl<S: ?Sized, K: ?Sized, R: ?Sized, C: ?Sized> fmt::Debug for FactorPorts<'_, S, K, R, C> {
+impl<A: ?Sized, K: ?Sized, S: ?Sized, R: ?Sized, C: ?Sized> fmt::Debug
+    for FactorPorts<'_, A, K, S, R, C>
+{
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
         f.debug_struct("FactorPorts").finish_non_exhaustive()
     }
@@ -257,15 +267,16 @@ impl SecondFactor {
     /// # Errors
     ///
     /// As [`Sessions::start`] says, but of a second factor.
-    pub async fn begin<S, K, R, C>(
+    pub async fn begin<A, K, S, R, C>(
         &self,
-        ports: &FactorPorts<'_, S, K, R, C>,
+        ports: &FactorPorts<'_, A, K, S, R, C>,
         headers: &HeaderMap,
         subject: &str,
     ) -> Result<SignInStep, SignInRefusal>
     where
-        S: ?Sized,
+        A: ?Sized,
         K: Kv + ?Sized,
+        S: ?Sized,
         R: Random + ?Sized,
         C: Clock + ?Sized,
     {
@@ -296,16 +307,17 @@ impl SecondFactor {
     ///
     /// As [`Sessions::start`] says, but of a second factor.
     #[cfg(feature = "passkey")]
-    pub async fn begin_with_passkey<S, K, R, C>(
+    pub async fn begin_with_passkey<A, K, S, R, C>(
         &self,
-        ports: &FactorPorts<'_, S, K, R, C>,
+        ports: &FactorPorts<'_, A, K, S, R, C>,
         headers: &HeaderMap,
         subject: &str,
         signed_in: &PasskeySignedIn,
     ) -> Result<SignInStep, SignInRefusal>
     where
-        S: ?Sized,
+        A: ?Sized,
         K: Kv + ?Sized,
+        S: ?Sized,
         R: Random + ?Sized,
         C: Clock + ?Sized,
     {
@@ -327,15 +339,16 @@ impl SecondFactor {
     /// # Errors
     ///
     /// As [`Sessions::start`] says, but of a second factor.
-    pub async fn waive<S, K, R, C>(
+    pub async fn waive<A, K, S, R, C>(
         &self,
-        ports: &FactorPorts<'_, S, K, R, C>,
+        ports: &FactorPorts<'_, A, K, S, R, C>,
         headers: &HeaderMap,
         subject: &str,
     ) -> Result<Started, SignInRefusal>
     where
-        S: ?Sized,
+        A: ?Sized,
         K: Kv + ?Sized,
+        S: ?Sized,
         R: Random + ?Sized,
         C: Clock + ?Sized,
     {
@@ -385,15 +398,16 @@ impl SecondFactor {
     /// recovery code alone signs in; [`SignInRefusal::Unrandom`] where no id
     /// could be drawn; and [`SignInRefusal::Setting`] where the secret opens
     /// under no key.
-    pub async fn answer<S, K, R, C>(
+    pub async fn answer<A, K, S, R, C>(
         &self,
-        ports: &FactorPorts<'_, S, K, R, C>,
+        ports: &FactorPorts<'_, A, K, S, R, C>,
         headers: &HeaderMap,
         code: &Secret<String>,
     ) -> Result<FactorHeld, SignInRefusal>
     where
-        S: Sealer + ?Sized,
+        A: Contacts + ?Sized,
         K: Kv + ?Sized,
+        S: Sealer + ?Sized,
         R: Random + ?Sized,
         C: Clock + ?Sized,
     {
@@ -404,22 +418,28 @@ impl SecondFactor {
     /// the recovery codes the person kept, which is spent: as
     /// [`answer`](Self::answer) confirms one by a code.
     ///
+    /// [`Notice::RecoveryUsed`] is put in the outbox for the person, who may
+    /// not be the one who used it.
+    ///
     /// The app stays the account's second factor. Whoever lost it turns it
     /// off, or enrols another, in the session this begins.
     ///
     /// # Errors
     ///
     /// As [`answer`](Self::answer) says, but that no number of wrong ones
-    /// turns recovery codes off: each has 112 bits.
-    pub async fn recover<S, K, R, C>(
+    /// turns recovery codes off: each has 112 bits; and
+    /// [`SignInRefusal::Accounts`] where the contacts did not answer, the
+    /// code then not spent.
+    pub async fn recover<A, K, S, R, C>(
         &self,
-        ports: &FactorPorts<'_, S, K, R, C>,
+        ports: &FactorPorts<'_, A, K, S, R, C>,
         headers: &HeaderMap,
         code: &Secret<String>,
     ) -> Result<FactorHeld, SignInRefusal>
     where
-        S: Sealer + ?Sized,
+        A: Contacts + ?Sized,
         K: Kv + ?Sized,
+        S: Sealer + ?Sized,
         R: Random + ?Sized,
         C: Clock + ?Sized,
     {
@@ -441,15 +461,16 @@ impl SecondFactor {
     /// [`SignInRefusal::Setting`] where `account` is not 1 to 128 bytes with
     /// no `:`; [`SignInRefusal::Unrandom`] where nothing could be drawn or
     /// sealed; and [`SignInRefusal::Store`] where the store did not answer.
-    pub async fn enrol<S, K, R, C>(
+    pub async fn enrol<A, K, S, R, C>(
         &self,
-        ports: &FactorPorts<'_, S, K, R, C>,
+        ports: &FactorPorts<'_, A, K, S, R, C>,
         session: &Session,
         account: &str,
     ) -> Result<Enrolling, SignInRefusal>
     where
-        S: Sealer + ?Sized,
+        A: ?Sized,
         K: Kv + ?Sized,
+        S: Sealer + ?Sized,
         R: Random + ?Sized,
         C: Clock + ?Sized,
     {
@@ -480,6 +501,8 @@ impl SecondFactor {
     /// this once, and the session is begun again under a new id, as
     /// [`Sessions::rotate`] begins it.
     ///
+    /// [`Notice::FactorOn`] is put in the outbox for the person.
+    ///
     /// A wrong code leaves the enrolment as it was. It is not counted:
     /// whoever tries was just shown the secret, and guesses at nothing.
     ///
@@ -492,17 +515,18 @@ impl SecondFactor {
     /// longer ago than [`ENROL_LASTS`]; [`SignInRefusal::SecondFactor`]
     /// where the code does not hold; [`SignInRefusal::Unrandom`] where
     /// nothing could be drawn; [`SignInRefusal::Setting`] where the secret
-    /// opens under no key; and [`SignInRefusal::Store`] where the store did
-    /// not answer.
-    pub async fn confirm<S, K, R, C>(
+    /// opens under no key; and [`SignInRefusal::Accounts`] and
+    /// [`SignInRefusal::Store`] where either did not answer.
+    pub async fn confirm<A, K, S, R, C>(
         &self,
-        ports: &FactorPorts<'_, S, K, R, C>,
+        ports: &FactorPorts<'_, A, K, S, R, C>,
         session: &Session,
         code: &Secret<String>,
     ) -> Result<Enrolled, SignInRefusal>
     where
-        S: Sealer + ?Sized,
+        A: Contacts + ?Sized,
         K: Kv + ?Sized,
+        S: Sealer + ?Sized,
         R: Random + ?Sized,
         C: Clock + ?Sized,
     {
@@ -517,6 +541,7 @@ impl SecondFactor {
         let (totp, _) = self.opened(ports.sealer, subject, &pending.sealed).await?;
         let step = held_at(&totp, ports.clock, code, None)?.ok_or(SignInRefusal::SecondFactor)?;
         let (codes, recovery) = Recovery::drawn(ports.random)?;
+        let told = reached(ports.contacts, subject).await?;
         // Taken before the factor is kept, so of two requests that carry
         // the first code one is shown recovery codes, and they are the ones
         // that hold.
@@ -532,6 +557,7 @@ impl SecondFactor {
         };
         let place = self.sessions.factor_key(subject);
         kept::put_over(ports.kv, &place, &factor.written()).await?;
+        tell(ports.outbox, told, |address| Notice::FactorOn { address });
         let started = self
             .sessions
             .rotate(ports.kv, ports.random, ports.clock, session)
@@ -541,34 +567,43 @@ impl SecondFactor {
 
     /// The second factor of the account `session` is of turned off, its
     /// recovery codes with it, and the session begun again under a new id.
-    /// An account that has none is left as it is.
+    /// An account that has none is left as it is, and its person is told
+    /// nothing; any other is sent [`Notice::FactorOff`].
     ///
     /// # Errors
     ///
     /// [`SignInRefusal::NotFresh`] where the person signed in too long ago;
     /// [`SignInRefusal::Store`] where the store did not answer, the factor
-    /// then turned off or not; and [`SignInRefusal::Unrandom`] where no id
-    /// could be drawn.
-    pub async fn turn_off<S, K, R, C>(
+    /// then turned off or not; [`SignInRefusal::Accounts`] where the
+    /// contacts did not answer, and it was not; and
+    /// [`SignInRefusal::Unrandom`] where no id could be drawn.
+    pub async fn turn_off<A, K, S, R, C>(
         &self,
-        ports: &FactorPorts<'_, S, K, R, C>,
+        ports: &FactorPorts<'_, A, K, S, R, C>,
         session: &Session,
     ) -> Result<Started, SignInRefusal>
     where
-        S: ?Sized,
+        A: Contacts + ?Sized,
         K: Kv + ?Sized,
+        S: ?Sized,
         R: Random + ?Sized,
         C: Clock + ?Sized,
     {
         self.just_signed_in(ports.clock, session)?;
-        kept::gone(ports.kv, &self.sessions.factor_key(session.subject())).await?;
+        let subject = session.subject();
+        if self.sessions.factor(ports.kv, subject).await?.is_some() {
+            let told = reached(ports.contacts, subject).await?;
+            kept::gone(ports.kv, &self.sessions.factor_key(subject)).await?;
+            tell(ports.outbox, told, |address| Notice::FactorOff { address });
+        }
         self.sessions
             .rotate(ports.kv, ports.random, ports.clock, session)
             .await
     }
 
     /// New recovery codes for the account `session` is of, to be shown this
-    /// once: those it had open nothing any more.
+    /// once: those it had open nothing any more, and the person is sent
+    /// [`Notice::RecoveryCodes`].
     ///
     /// # Errors
     ///
@@ -576,21 +611,25 @@ impl SecondFactor {
     /// [`SignInRefusal::NoFactor`] where the account has no second factor;
     /// [`SignInRefusal::Unrandom`] where nothing could be drawn;
     /// [`SignInRefusal::Setting`] where what is kept cannot be read; and
-    /// [`SignInRefusal::Store`] where the store did not answer.
-    pub async fn renew<S, K, R, C>(
+    /// [`SignInRefusal::Accounts`] and [`SignInRefusal::Store`] where either
+    /// did not answer.
+    pub async fn renew<A, K, S, R, C>(
         &self,
-        ports: &FactorPorts<'_, S, K, R, C>,
+        ports: &FactorPorts<'_, A, K, S, R, C>,
         session: &Session,
     ) -> Result<RecoveryCodes, SignInRefusal>
     where
-        S: ?Sized,
+        A: Contacts + ?Sized,
         K: Kv + ?Sized,
+        S: ?Sized,
         R: Random + ?Sized,
         C: Clock + ?Sized,
     {
         self.just_signed_in(ports.clock, session)?;
-        let key = self.sessions.factor_key(session.subject());
+        let subject = session.subject();
+        let key = self.sessions.factor_key(subject);
         let (codes, recovery) = Recovery::drawn(ports.random)?;
+        let told = reached(ports.contacts, subject).await?;
         for _ in 0..TRIES {
             let stamped = kept::read(ports.kv, &key).await?;
             let stamped = stamped.ok_or(SignInRefusal::NoFactor)?;
@@ -600,6 +639,9 @@ impl SecondFactor {
             };
             let stamp = Some(stamped.versionstamp);
             if kept::written(ports.kv, &key, &factor.written(), stamp).await? {
+                tell(ports.outbox, told, |address| Notice::RecoveryCodes {
+                    address,
+                });
                 return Ok(codes);
             }
         }
@@ -628,15 +670,16 @@ impl SecondFactor {
     }
 
     /// The half sign-in the request's `headers` name confirmed by `given`.
-    async fn finish<S, K, R, C>(
+    async fn finish<A, K, S, R, C>(
         &self,
-        ports: &FactorPorts<'_, S, K, R, C>,
+        ports: &FactorPorts<'_, A, K, S, R, C>,
         headers: &HeaderMap,
         given: &Given<'_>,
     ) -> Result<FactorHeld, SignInRefusal>
     where
-        S: Sealer + ?Sized,
+        A: Contacts + ?Sized,
         K: Kv + ?Sized,
+        S: Sealer + ?Sized,
         R: Random + ?Sized,
         C: Clock + ?Sized,
     {
@@ -648,7 +691,14 @@ impl SecondFactor {
         };
         let counted = by_subject(&subject);
         limited::held(kv, clock, &self.limits, &[(limit, counted.as_str())]).await?;
+        let told = match given {
+            Given::Code(_) => None,
+            Given::Recovery(_) => reached(ports.contacts, &subject).await?,
+        };
         let recovery_left = self.spend(ports, &subject, given).await?;
+        tell(ports.outbox, told, |address| Notice::RecoveryUsed {
+            address,
+        });
         Flow::end(kv, &half).await?;
         // Under the half sign-in's own number: a password reset while the
         // code was judged ends this session as it ends the half sign-in.
@@ -669,15 +719,16 @@ impl SecondFactor {
     /// by alone, and judged again where another request wrote first: so of
     /// two requests that carry one code, one is let in, and no wrong one
     /// goes uncounted.
-    async fn spend<S, K, R, C>(
+    async fn spend<A, K, S, R, C>(
         &self,
-        ports: &FactorPorts<'_, S, K, R, C>,
+        ports: &FactorPorts<'_, A, K, S, R, C>,
         subject: &str,
         given: &Given<'_>,
     ) -> Result<usize, SignInRefusal>
     where
-        S: Sealer + ?Sized,
+        A: ?Sized,
         K: Kv + ?Sized,
+        S: Sealer + ?Sized,
         R: ?Sized,
         C: Clock + ?Sized,
     {
@@ -711,16 +762,17 @@ impl SecondFactor {
 
     /// Whether `code` holds for `factor`, whose step it then is, its secret
     /// sealed under the key secrets are sealed under.
-    async fn takes<S, K, R, C>(
+    async fn takes<A, K, S, R, C>(
         &self,
-        ports: &FactorPorts<'_, S, K, R, C>,
+        ports: &FactorPorts<'_, A, K, S, R, C>,
         subject: &str,
         factor: &mut Factor,
         code: &Secret<String>,
     ) -> Result<bool, SignInRefusal>
     where
-        S: Sealer + ?Sized,
+        A: ?Sized,
         K: ?Sized,
+        S: Sealer + ?Sized,
         R: ?Sized,
         C: Clock + ?Sized,
     {

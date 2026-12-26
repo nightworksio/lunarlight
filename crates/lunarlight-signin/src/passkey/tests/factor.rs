@@ -5,6 +5,7 @@ use lunarlight_secret::Secret;
 use lunarlight_token::{Hash, Totp};
 
 use super::*;
+use crate::testing::{Reached, Recorded};
 use crate::{FactorPorts, SecondFactor, Sessions, SignInStep};
 
 /// The first key of RFC 8032 (section 7.1), as an authenticator's: its
@@ -90,9 +91,12 @@ fn a_passkey_that_verified_the_person_asks_for_no_code_and_another_does() {
     let key = SharedKey::new(Secret::new(vec![7; 32])).unwrap();
     let factor = SecondFactor::new("Notes", key, Sessions::new()).unwrap();
     let sealer = RustCrypto::new(FakeRandom::seeded(2));
+    let told = Recorded::new();
     let with = FactorPorts {
-        sealer: &sealer,
+        contacts: &Reached(Ok(None)),
+        outbox: &told,
         kv: &*ports.kv,
+        sealer: &sealer,
         random: &ports.random,
         clock: &ports.clock,
     };

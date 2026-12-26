@@ -116,13 +116,7 @@ fn of_two_first_codes_at_once_one_is_shown_the_recovery_codes() {
     let started = desk.session(ADA);
     let totp = shown(&desk, started.session());
     let crowded = Crowded::of(&desk.held.kv, "second-factor-enrolment", 1);
-    let ports = desk.ports();
-    let ports = FactorPorts {
-        sealer: ports.sealer,
-        kv: &crowded,
-        random: ports.random,
-        clock: ports.clock,
-    };
+    let ports = desk.over(&crowded);
     let code = desk.code(&totp, 0);
     let lost = desk.factor.confirm(&ports, started.session(), &code);
     assert_eq!(run(lost).unwrap_err(), SignInRefusal::NoFactor);
@@ -193,36 +187,18 @@ fn what_other_requests_keep_writing_is_refused_and_never_said_to_be_done() {
         let started = desk.session(ADA);
         let session = started.session();
         shown(&desk, session);
-        let told = (!holds).then_some(DOWN);
-        let over = |kind| Crowded::of(&desk.held.kv, kind, busy);
-        let (random, clock) = (&desk.held.random, &desk.held.clock);
-        let sealer = &desk.sealer;
-        let kv = &over("second-factor-enrolment");
-        let ports = FactorPorts {
-            sealer,
-            kv,
-            random,
-            clock,
-        };
-        let enrolled = run(desk.factor.enrol(&ports, session, "ada"));
-        assert_eq!(enrolled.err(), told, "{busy}");
-        let kv = &over("second-factor");
-        let ports = FactorPorts {
-            sealer,
-            kv,
-            random,
-            clock,
-        };
-        assert_eq!(run(desk.factor.renew(&ports, session)).err(), told);
-        let kv = &over("second-factor");
-        let ports = FactorPorts {
-            sealer,
-            kv,
-            random,
-            clock,
-        };
-        let off = run(desk.factor.turn_off(&ports, session));
-        assert_eq!(off.err(), told, "{busy}");
+        let refused = (!holds).then_some(DOWN);
+        let crowding = |kind, reads| Crowded::of(&desk.held.kv, kind, reads);
+        let kv = crowding("second-factor-enrolment", busy);
+        let enrolled = run(desk.factor.enrol(&desk.over(&kv), session, "ada"));
+        assert_eq!(enrolled.err(), refused, "{busy}");
+        let kv = crowding("second-factor", busy);
+        let renewed = run(desk.factor.renew(&desk.over(&kv), session));
+        assert_eq!(renewed.err(), refused, "{busy}");
+        // Whether there is one to turn off is read first.
+        let kv = crowding("second-factor", busy + 1);
+        let off = run(desk.factor.turn_off(&desk.over(&kv), session));
+        assert_eq!(off.err(), refused, "{busy}");
         assert_eq!(desk.kept().is_none(), holds, "{busy}");
     }
 }

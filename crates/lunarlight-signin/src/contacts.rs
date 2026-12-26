@@ -1,7 +1,10 @@
 //! Where a person is reached, as the application says, to be told of a
 //! change to their account.
 
-use crate::account::Unkept;
+use crate::account::{Unkept, unkept};
+use crate::notice::Notice;
+use crate::outbox::Outbox;
+use crate::refused::SignInRefusal;
 
 lunarlight_port::port! {
     /// Where a person is reached: the port a second factor and an access key
@@ -36,6 +39,25 @@ lunarlight_port::port! {
     /// it starts. A `dyn DynContacts` is a [`Contacts`] again, and so are a
     /// reference to one, a `Box` of one and an `Arc` of one.
     pub trait DynContacts;
+}
+
+/// Where `subject` is reached, as `contacts` say.
+///
+/// # Errors
+///
+/// [`SignInRefusal::Accounts`] where they did not answer.
+pub(crate) async fn reached<A: Contacts + ?Sized>(
+    contacts: &A,
+    subject: &str,
+) -> Result<Option<String>, SignInRefusal> {
+    contacts.address(subject).await.map_err(unkept)
+}
+
+/// `notice` put in `outbox` for the address `told`, where there is one.
+pub(crate) fn tell(outbox: &Outbox, told: Option<String>, notice: impl FnOnce(String) -> Notice) {
+    if let Some(address) = told {
+        outbox.put(notice(address));
+    }
 }
 
 #[cfg(test)]

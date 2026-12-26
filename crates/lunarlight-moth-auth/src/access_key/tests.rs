@@ -4,7 +4,8 @@ use std::time::Duration;
 use http::header::{CACHE_CONTROL, WWW_AUTHENTICATE};
 use http::{HeaderMap, StatusCode};
 use lunarlight_moth::{App, Runs};
-use lunarlight_signin::{Maker, NewKey, Policy, Ruling, Sessions};
+use lunarlight_signin::{KeyPorts, Maker, NewKey, Outbox, Policy, Ruling, Sessions};
+use lunarlight_testkit::{FakeContacts, FakeNotices};
 
 use super::*;
 use crate::testing::{Ports, bearers, bearing, body, crypto, get, getting, run};
@@ -19,9 +20,16 @@ fn access_keys() -> AccessKeys {
 fn keyed(ports: &Ports, scope: &str) -> String {
     let maker = Maker::new("account-7", [scope]);
     let asked = NewKey::new("a script", Duration::from_hours(1)).scope(scope);
-    let keys = access_keys();
-    let made = keys.make(&*ports.kv, &ports.random, &ports.clock, &maker, &asked);
-    format!("Bearer {}", run(made).unwrap().secret().expose())
+    let outbox = Outbox::new(FakeNotices::default(), |_| {});
+    let with = KeyPorts {
+        contacts: &FakeContacts::default(),
+        outbox: &outbox,
+        kv: &*ports.kv,
+        random: &ports.random,
+        clock: &ports.clock,
+    };
+    let made = run(access_keys().make(&with, &maker, &asked)).unwrap();
+    format!("Bearer {}", made.secret().expose())
 }
 
 /// An application whose one route says whose key a request carries.

@@ -185,21 +185,15 @@ fn it_is_named_timed_and_kept_as_the_application_says() {
 fn nothing_is_made_where_nothing_can_be_drawn_or_sealed() {
     let desk = Desk::fresh();
     let started = desk.session(ADA);
-    let (kv, clock) = (&*desk.held.kv, &desk.held.clock);
-    let dry = FakeRandom::of(Vec::new());
     let ports = FactorPorts {
-        sealer: &desk.sealer,
-        kv,
-        random: &dry,
-        clock,
+        random: &FakeRandom::of(Vec::new()),
+        ..desk.ports()
     };
     let undrawn = run(desk.factor.enrol(&ports, started.session(), "ada"));
     assert_eq!(undrawn.unwrap_err(), SignInRefusal::Unrandom);
     let ports = FactorPorts {
         sealer: &RustCrypto::new(FakeRandom::of(Vec::new())),
-        kv,
-        random: &desk.held.random,
-        clock,
+        ..desk.ports()
     };
     let unsealed = run(desk.factor.enrol(&ports, started.session(), "ada"));
     assert_eq!(unsealed.unwrap_err(), SignInRefusal::Unrandom);

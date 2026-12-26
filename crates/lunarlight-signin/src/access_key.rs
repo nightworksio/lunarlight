@@ -17,6 +17,7 @@
 //! whose the key is and which scopes they hold, and a key asked for with
 //! another is not made.
 
+use std::fmt;
 use std::time::Duration;
 
 use http::HeaderMap;
@@ -28,8 +29,11 @@ use lunarlight_store::Kv;
 use lunarlight_token::{HASH_PREFIX, Hash};
 
 use crate::bearer::Bearers;
+use crate::contacts::{Contacts, reached, tell};
 use crate::drawn::drawn_hex;
 use crate::kept::{self, Place, Record};
+use crate::notice::Notice;
+use crate::outbox::Outbox;
 use crate::refused::{SignInRefusal, stored};
 use crate::scope::{granted, is_scope};
 use crate::session::Sessions;
@@ -99,6 +103,30 @@ impl KeyFault {
             Self::Expired => "expired",
             Self::Ended => "ended",
         }
+    }
+}
+
+/// The ports an access key is made through, as a handler holds them in its
+/// context: where a person is told of it and what sends that, the store, the
+/// source of random bytes, and the clock.
+///
+/// Its `Debug` shows none of them.
+pub struct KeyPorts<'p, A: ?Sized, K: ?Sized, R: ?Sized, C: ?Sized> {
+    /// Where the person of an account is reached.
+    pub contacts: &'p A,
+    /// Where what they are told waits until the request was answered.
+    pub outbox: &'p Outbox,
+    /// The store a key is kept in.
+    pub kv: &'p K,
+    /// Where a key is drawn from.
+    pub random: &'p R,
+    /// The time a key is made at.
+    pub clock: &'p C,
+}
+
+impl<A: ?Sized, K: ?Sized, R: ?Sized, C: ?Sized> fmt::Debug for KeyPorts<'_, A, K, R, C> {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        f.debug_struct("KeyPorts").finish_non_exhaustive()
     }
 }
 
@@ -235,9 +263,12 @@ impl AccessKeys {
         format!(r"\b{}_[0-9a-f]{{{digits}}}\b", self.mark)
     }
 
-    /// A key made for `maker` as `asked` says, drawn from `random` and kept
-    /// in `kv` as its SHA-256: the one answer that holds the key itself,
-    /// for its maker to see once.
+    /// A key made for `maker` as `asked` says, drawn from the random bytes of
+    /// `ports` and kept in their store as its SHA-256: the one answer that
+    /// holds the key itself, for its maker to see once.
+    ///
+    /// [`Notice::AccessKey`] is put in the outbox for the address the person
+    /// is reached at, so whoever did not make it learns of it.
     ///
     /// # Errors
     ///
@@ -245,20 +276,21 @@ impl AccessKeys {
     /// a scope its maker does not have among the reasons;
     /// [`SignInRefusal::Setting`] where the maker's subject is empty;
     /// [`SignInRefusal::Unrandom`] where nothing could be drawn; and
-    /// [`SignInRefusal::Store`] where the store did not answer.
-    pub async fn make<K, R, C>(
+    /// [`SignInRefusal::Accounts`] and [`SignInRefusal::Store`] where either
+    /// did not answer.
+    pub async fn make<A, K, R, C>(
         &self,
-        kv: &K,
-        random: &R,
-        clock: &C,
+        ports: &KeyPorts<'_, A, K, R, C>,
         maker: &Maker,
         asked: &NewKey,
     ) -> Result<MadeKey, SignInRefusal>
     where
+        A: Contacts + ?Sized,
         K: Kv + ?Sized,
         R: Random + ?Sized,
         C: Clock + ?Sized,
     {
+        let kv = ports.kv;
         if maker.subject.is_empty() {
             return Err(SignInRefusal::Setting { what: SUBJECT });
         }
@@ -266,9 +298,9 @@ impl AccessKeys {
         if self.list(kv, &maker.subject).await?.len() >= self.most {
             return Err(unmade(Unmade::TooMany));
         }
-        let secret = self.written(drawn_hex(random, KEY_BYTES)?.expose());
+        let secret = self.written(drawn_hex(ports.random, KEY_BYTES)?.expose());
         let hash = Hash::of(secret.expose());
-        let created = whole_second(clock.now());
+        let created = whole_second(ports.clock.now());
         let entry = AccessKey {
             id: hash.hex(),
             subject: maker.subject.clone(),
@@ -278,11 +310,17 @@ impl AccessKeys {
             expires: created.saturating_add(whole_seconds(asked.lasts)),
             used: None,
         };
+        let told = reached(ports.contacts, &entry.subject).await?;
         // The key is kept before it is listed: one that could not be listed
         // is one nobody was shown.
         kept::put(kv, &self.keys.of_hash(&hash), entry.written()).await?;
         let listed = self.owned.of_each(&entry.subject, &hash);
         kept::put(kv, &listed, String::new()).await?;
+        let name = entry.name.clone();
+        tell(ports.outbox, told, |address| Notice::AccessKey {
+            address,
+            name,
+        });
         Ok(MadeKey { secret, entry })
     }
 

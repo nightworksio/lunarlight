@@ -5,13 +5,20 @@ use lunarlight_testkit::{FakeClock, FakeKv, FakeRandom};
 use lunarlight_token::Code;
 
 use super::*;
-use crate::testing::{Crowded, NOW, Ports, carrying, headers, keys, loaded, run, written};
+use crate::account::Unkept;
+use crate::testing::{
+    Crowded, NOW, Ports, Reached, Recorded, carrying, headers, keys, loaded, run, written,
+};
 
 mod enrolling;
 mod kept;
+mod told;
 
 /// The account most tests sign in to.
 const ADA: &str = "account-7";
+
+/// The address the application knows whoever signs in by.
+const MAIL: &str = "ada@example.test";
 
 /// The step the tests start at.
 const STEP: u64 = 60_000_000;
@@ -31,12 +38,17 @@ fn typed(text: &str) -> Secret<String> {
     Secret::new(text.to_owned())
 }
 
+/// The ports the tests hand a second factor, over the store `K`.
+type Handed<'d, K> = FactorPorts<'d, Reached, K, RustCrypto<FakeRandom>, FakeRandom, FakeClock>;
+
 /// An application's second factor, and what it is handed.
 struct Desk {
     held: Ports,
     sealer: RustCrypto<FakeRandom>,
     factor: SecondFactor,
     sessions: Sessions,
+    contacts: Reached,
+    told: Recorded,
 }
 
 impl Desk {
@@ -47,6 +59,8 @@ impl Desk {
             sealer: RustCrypto::new(FakeRandom::seeded(2)),
             factor: SecondFactor::new("Notes", key(7), Sessions::new()).unwrap(),
             sessions: Sessions::new(),
+            contacts: Reached(Ok(Some(MAIL))),
+            told: Recorded::new(),
         }
     }
 
@@ -59,10 +73,17 @@ impl Desk {
         (desk, totp, codes)
     }
 
-    fn ports(&self) -> FactorPorts<'_, RustCrypto<FakeRandom>, FakeKv, FakeRandom, FakeClock> {
+    fn ports(&self) -> Handed<'_, FakeKv> {
+        self.over(&*self.held.kv)
+    }
+
+    /// The same, over the store `kv`.
+    fn over<'d, K>(&'d self, kv: &'d K) -> Handed<'d, K> {
         FactorPorts {
+            contacts: &self.contacts,
+            outbox: &self.told,
+            kv,
             sealer: &self.sealer,
-            kv: &*self.held.kv,
             random: &self.held.random,
             clock: &self.held.clock,
         }
@@ -304,6 +325,35 @@ fn a_half_sign_in_is_ended_with_its_subject_s_sessions() {
     assert!(desk.answer(&after, &desk.code(&totp, 0)).is_ok());
 }
 
+/// Contacts whose person's sessions are all ended as they are asked for: a
+/// password reset while a code is judged.
+struct Resetting<'d>(&'d Desk);
+
+impl Contacts for Resetting<'_> {
+    async fn address(&self, subject: &str) -> Result<Option<String>, Unkept> {
+        let Desk { held, sessions, .. } = self.0;
+        let ended = sessions.end_all(&*held.kv, &held.clock, subject).await;
+        ended.map(|()| None).map_err(|_| Unkept)
+    }
+}
+
+#[test]
+fn a_session_whose_password_was_reset_while_its_code_was_judged_is_ended() {
+    let (desk, _, codes) = Desk::enrolled();
+    let ports = FactorPorts {
+        contacts: &Resetting(&desk),
+        outbox: &desk.told,
+        kv: &*desk.held.kv,
+        sealer: &desk.sealer,
+        random: &desk.held.random,
+        clock: &desk.held.clock,
+    };
+    let (browser, code) = (desk.half(), typed(&codes[0]));
+    let held = run(desk.factor.recover(&ports, &browser, &code)).unwrap();
+    let found = loaded(&desk.held, &carrying(held.started().cookie()));
+    assert_eq!(found, Err(SignInRefusal::NoSession));
+}
+
 #[test]
 fn tries_are_counted_by_account_and_recovery_codes_apart() {
     let (desk, totp, codes) = Desk::enrolled();
@@ -409,13 +459,7 @@ fn a_factor_another_request_wrote_is_judged_again_a_few_times() {
         let (desk, totp, _) = Desk::enrolled();
         let browser = desk.half();
         let crowded = Crowded::of(&desk.held.kv, "second-factor", busy);
-        let ports = desk.ports();
-        let ports = FactorPorts {
-            sealer: ports.sealer,
-            kv: &crowded,
-            random: ports.random,
-            clock: ports.clock,
-        };
+        let ports = desk.over(&crowded);
         let code = desk.code(&totp, 0);
         let answered = run(desk.factor.answer(&ports, &browser, &code));
         assert_eq!(answered.err(), (!holds).then_some(DOWN), "{busy}");

@@ -27,8 +27,9 @@ pub const MOST_NOTICES_WAITING: NonZeroUsize = match NonZeroUsize::new(256) {
 /// to a mail server that may take: few servers let one client open more.
 const AT_ONCE: usize = 8;
 
-/// What `Passwords` and [`MagicLinks`](crate::MagicLinks) hand a notice to:
-/// a list in memory over what sends it, which answers at once.
+/// What `Passwords`, [`MagicLinks`](crate::MagicLinks),
+/// [`SecondFactor`](crate::SecondFactor) and `AccessKeys` hand a notice to: a
+/// list in memory over what sends it, which answers at once.
 ///
 /// They take no other sender, so an answer cannot wait for a mail, whatever
 /// the program sends with. The notices are sent by the work [`begin`] and

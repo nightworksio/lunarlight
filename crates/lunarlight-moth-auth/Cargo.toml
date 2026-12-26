@@ -70,8 +70,9 @@ lunarlight-oauth.workspace = true
 lunarlight-secret.workspace = true
 # The store in memory whose next answer can fail, the clock a test moves,
 # random bytes drawn in order, the scripted answers of an authorization
-# server, and the check that a future may move to another thread.
-lunarlight-testkit = { workspace = true, features = ["clock", "http", "rand", "store"] }
+# server, where a person is reached and what they are sent, and the check
+# that a future may move to another thread.
+lunarlight-testkit = { workspace = true, features = ["clock", "http", "rand", "signin", "store"] }
 # The tokens made in the tests.
 lunarlight-token.workspace = true
 

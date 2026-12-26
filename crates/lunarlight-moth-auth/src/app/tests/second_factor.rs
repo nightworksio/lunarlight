@@ -7,28 +7,36 @@ use lunarlight_crypto::SharedKey;
 use lunarlight_crypto_rustcrypto::RustCrypto;
 use lunarlight_moth::{Response, Text};
 use lunarlight_secret::Secret;
-use lunarlight_signin::{FactorPorts, SecondFactor};
-use lunarlight_testkit::{FakeClock, FakeKv, FakeRandom};
+use lunarlight_signin::{FactorPorts, Notice, SecondFactor};
+use lunarlight_testkit::{FakeClock, FakeContacts, FakeKv, FakeNotices, FakeRandom};
 use lunarlight_token::Totp;
 
 use super::*;
-use crate::AuthRefusal;
+use crate::{AuthRefusal, Outbox};
 
 /// The account that signs in.
 const ADA: &str = "account-7";
+
+/// What a second factor's work is handed here.
+type Handed<'d> =
+    FactorPorts<'d, FakeContacts, FakeKv, RustCrypto<FakeRandom>, FakeRandom, FakeClock>;
 
 /// What the application's context holds of its sign-in.
 struct Desk {
     ports: Ports,
     sealer: RustCrypto<FakeRandom>,
     factor: SecondFactor,
+    contacts: FakeContacts,
 }
 
 impl Desk {
-    fn ports(&self) -> FactorPorts<'_, RustCrypto<FakeRandom>, FakeKv, FakeRandom, FakeClock> {
+    /// The ports, with the outbox a handler was given.
+    fn ports<'d>(&'d self, outbox: &'d Outbox) -> Handed<'d> {
         FactorPorts {
-            sealer: &self.sealer,
+            contacts: &self.contacts,
+            outbox,
             kv: &*self.ports.kv,
+            sealer: &self.sealer,
             random: &self.ports.random,
             clock: &self.ports.clock,
         }
@@ -37,8 +45,15 @@ impl Desk {
 
 /// The password held: a session, or a half sign-in where the account has a
 /// second factor.
-async fn password(desk: Arc<Desk>, headers: HeaderMap) -> Result<Response, AuthRefusal> {
-    let step = desk.factor.begin(&desk.ports(), &headers, ADA).await?;
+async fn password(
+    desk: Arc<Desk>,
+    outbox: Outbox,
+    headers: HeaderMap,
+) -> Result<Response, AuthRefusal> {
+    let step = desk
+        .factor
+        .begin(&desk.ports(&outbox), &headers, ADA)
+        .await?;
     let mut response = Response::new(Vec::new());
     step.set(&mut response)?;
     Ok(response)
@@ -47,21 +62,25 @@ async fn password(desk: Arc<Desk>, headers: HeaderMap) -> Result<Response, AuthR
 /// The code of the person's app.
 async fn code(
     desk: Arc<Desk>,
+    outbox: Outbox,
     headers: HeaderMap,
     Text(typed): Text,
 ) -> Result<Response, AuthRefusal> {
     let typed = Secret::new(typed);
-    let held = desk.factor.answer(&desk.ports(), &headers, &typed).await?;
+    let held = desk
+        .factor
+        .answer(&desk.ports(&outbox), &headers, &typed)
+        .await?;
     let mut response = Response::new(Vec::new());
     held.set(&mut response)?;
     Ok(response)
 }
 
 /// The secret an app reads, shown once.
-async fn enrol(desk: Arc<Desk>, session: Session) -> Result<String, AuthRefusal> {
+async fn enrol(desk: Arc<Desk>, outbox: Outbox, session: Session) -> Result<String, AuthRefusal> {
     let enrolling = desk
         .factor
-        .enrol(&desk.ports(), &session, "ada@example.test")
+        .enrol(&desk.ports(&outbox), &session, "ada@example.test")
         .await?;
     Ok(enrolling.secret().expose().clone())
 }
@@ -69,11 +88,15 @@ async fn enrol(desk: Arc<Desk>, session: Session) -> Result<String, AuthRefusal>
 /// The first code of the app, and the recovery codes, shown once.
 async fn confirm(
     desk: Arc<Desk>,
+    outbox: Outbox,
     session: Session,
     Text(typed): Text,
 ) -> Result<Response, AuthRefusal> {
     let typed = Secret::new(typed);
-    let enrolled = desk.factor.confirm(&desk.ports(), &session, &typed).await?;
+    let enrolled = desk
+        .factor
+        .confirm(&desk.ports(&outbox), &session, &typed)
+        .await?;
     let codes = enrolled.codes().codes().iter();
     let page: Vec<&str> = codes.map(|code| code.expose().as_str()).collect();
     let mut response = Response::new(page.join("\n").into_bytes());
@@ -108,8 +131,13 @@ fn a_sign_in_with_a_second_factor_opens_nothing_until_its_code_holds() {
         ports,
         sealer: RustCrypto::new(FakeRandom::seeded(3)),
         factor: SecondFactor::new("Notes", key, Sessions::new()).unwrap(),
+        contacts: FakeContacts::default(),
     };
+    desk.contacts.reach(ADA, "ada@example.test");
+    let told = Arc::new(FakeNotices::default());
+    let outbox = lunarlight_signin::Outbox::new(Arc::clone(&told), |_| {});
     let app = App::new(desk)
+        .outbox(outbox.clone())
         .sessions(Sessions::new(), kv, clock.clone())
         .post("/password", password)
         .unwrap()
@@ -151,4 +179,8 @@ fn a_sign_in_with_a_second_factor_opens_nothing_until_its_code_holds() {
     assert!(!wrong.headers().contains_key(SET_COOKIE));
     let held = posted(&app, "/code", &half, &now(&totp));
     assert_eq!(text(&posted(&app, "/me", &cookie(&held), "")), ADA);
+    // The person was told that the app was enrolled.
+    run(outbox.finish().unwrap());
+    let kinds: Vec<&str> = told.sent().iter().map(Notice::kind).collect();
+    assert_eq!(kinds, ["factor_on"]);
 }

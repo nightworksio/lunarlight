@@ -85,9 +85,9 @@
 //!   can no longer be used is refused the same whatever the reason,
 //!   which its [`Unusable`] names for the log alone.
 //! - [`Outbox`]: what a person is sent, held until whoever asked was
-//!   answered, and then sent through the application's [`Notices`]. A
-//!   password's work and a link's take no other sender, so no answer waits
-//!   for a mail and says by its time whether an address has an account.
+//!   answered, and then sent through the application's [`Notices`]. Nothing
+//!   here takes another sender, so no answer waits for a mail and says by its
+//!   time whether an address has an account.
 //! - [`SecondFactor`]: a sign-in confirmed by a code of an authenticator
 //!   app, or by a recovery code. A first factor that held begins a half
 //!   sign-in where the account has a second, which is no session and opens
@@ -200,10 +200,13 @@
 //! [`SecondFactor::waive`] is the one way past it, for a sign-in that was of
 //! two factors elsewhere, and is named so that it is found.
 //!
-//! A person who has just changed what their account is proven by is told so
-//! by the application, at an address it knows them by (NIST SP 800-63B,
-//! section 4.6): an app enrolled, one turned off, a recovery code used.
-//! Whoever did not do it learns of it there.
+//! A person is told of each change to what their account is proven by, at an
+//! address the application knew before it (NIST SP 800-63B, section 4.6): an
+//! app enrolled or turned off, new recovery codes, one that was used, and an
+//! access key made. Whoever did not make the change learns of it there.
+//!
+//! [`Contacts`] says where each is reached, and is asked before anything is
+//! changed; the [`Notice`] goes out through the [`Outbox`].
 //!
 //! # What is kept, and where
 //!
@@ -288,7 +291,7 @@ mod session;
 #[cfg(feature = "access-key")]
 pub use access_key::{
     AccessKey, AccessKeys, FEWEST_MARK, KEY_CHECK_DIGITS, KEY_DIGITS, KEY_TOUCH, KeyFault,
-    MOST_KEY_LASTS, MOST_KEY_NAME, MOST_KEYS, MOST_MARK, MadeKey, Maker, NewKey, Unmade,
+    KeyPorts, MOST_KEY_LASTS, MOST_KEY_NAME, MOST_KEYS, MOST_MARK, MadeKey, Maker, NewKey, Unmade,
 };
 pub use account::{Account, Accounts, DynAccounts, MOST_ADDRESS, Unkept};
 pub use bearer::{Bearer, Bearers};
