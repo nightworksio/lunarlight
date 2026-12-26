@@ -10,8 +10,8 @@ use lunarlight_secret::withheld::Quoted;
 ///
 /// None of them holds what was refused. A package's name, a namespace and a
 /// registry's answer may hold anything whoever wrote them put there, so an
-/// error says what kind of thing was wrong, with the status, the origin, the
-/// wait or the registry's own words where those help.
+/// error says what kind of thing was wrong, with the status, the wait or the
+/// registry's own words where those help.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
 #[non_exhaustive]
 pub enum Kind {
@@ -47,9 +47,6 @@ pub enum Kind {
     /// A Python index answers in a version of its API, or as a media type,
     /// that is not read here.
     UnknownFormat,
-    /// A listing's next page is outside the API it was asked of, where the
-    /// credential would follow it.
-    Elsewhere,
     /// A namespace's listing names a package outside the namespace, or a
     /// name that is no package's.
     Outside,
@@ -85,7 +82,6 @@ impl Kind {
             Self::TooLong => "too_long",
             Self::TooMany => "too_many",
             Self::UnknownFormat => "unknown_format",
-            Self::Elsewhere => "elsewhere",
             Self::Outside => "outside",
             Self::NoToken => "no_token",
             Self::Unauthorized => "unauthorized",
@@ -110,7 +106,6 @@ impl fmt::Display for Kind {
             Self::TooLong => "the registry's answer is longer than is read",
             Self::TooMany => "the registry lists more than is read",
             Self::UnknownFormat => "the index answers in a format that is not read",
-            Self::Elsewhere => "the listing's next page is outside the API it was asked of",
             Self::Outside => "the listing names a package outside the namespace",
             Self::NoToken => "Docker Hub answered no token for the account's",
             Self::Unauthorized => {
@@ -133,7 +128,6 @@ pub struct Error {
     kind: Kind,
     status: Option<u16>,
     said: Option<Box<Quoted>>,
-    origin: Option<String>,
     wait: Option<Duration>,
     long: Option<TooLong>,
     unanswered: Option<Box<HttpError>>,
@@ -146,7 +140,6 @@ impl Error {
             kind,
             status: None,
             said: None,
-            origin: None,
             wait: None,
             long: None,
             unanswered: None,
@@ -166,14 +159,6 @@ impl Error {
     /// The same error, saying how long the registry asked to be left alone.
     pub(crate) fn waiting(self, wait: Option<Duration>) -> Self {
         Self { wait, ..self }
-    }
-
-    /// An error of `kind`, at `origin`: a scheme, a host and any port.
-    pub(crate) fn at(kind: Kind, origin: Option<String>) -> Self {
-        Self {
-            origin,
-            ..Self::new(kind)
-        }
     }
 
     /// The client's `error`: nothing answered.
@@ -202,12 +187,6 @@ impl Error {
     #[must_use]
     pub const fn status(&self) -> Option<u16> {
         self.status
-    }
-
-    /// The origin a listing's next page led to, where that is the reason.
-    #[must_use]
-    pub fn origin(&self) -> Option<&str> {
-        self.origin.as_deref()
     }
 
     /// How long the registry asked to be left alone, by its `Retry-After`
@@ -259,8 +238,8 @@ impl From<TooLong> for Error {
     }
 }
 
-/// The reason, then the most bytes that were read, the status, the origin,
-/// the wait and what the registry said, where there are any.
+/// The reason, then the most bytes that were read, the status, the wait and
+/// what the registry said, where there are any.
 impl fmt::Display for Error {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
         write!(f, "{}", self.kind)?;
@@ -272,9 +251,6 @@ impl fmt::Display for Error {
         }
         if let Some(status) = self.status {
             write!(f, " ({status})")?;
-        }
-        if let Some(origin) = &self.origin {
-            write!(f, " at {origin}")?;
         }
         if let Some(wait) = self.wait {
             write!(f, "; it resets in {}s", wait.as_secs())?;

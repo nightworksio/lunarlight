@@ -43,11 +43,6 @@ impl Explain for Error {
                 REFUSED,
                 "Wait until it resets, then ask again.",
             ),
-            Kind::Elsewhere => (
-                "The registry led to a page outside the API it was asked of.",
-                REFUSED,
-                "Name the API at the address the registry writes its own links with.",
-            ),
             Kind::TooLong | Kind::TooMany => (
                 "The registry answered more than is read.",
                 REFUSED,
@@ -88,7 +83,6 @@ mod tests {
             (Kind::NoAgent, "crates.io refuses"),
             (Kind::NoToken, "The registry refuses the credential"),
             (Kind::RateLimited, "The registry's rate limit"),
-            (Kind::Elsewhere, "The registry led to a page outside"),
             (Kind::TooMany, "The registry answered more"),
             (
                 Kind::Unanswered(UnansweredKind::TimedOut),

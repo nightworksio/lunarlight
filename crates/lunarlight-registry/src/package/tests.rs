@@ -1,8 +1,10 @@
 use lunarlight_secret::Secret;
+use lunarlight_secret::withheld::Quoted;
 use lunarlight_testkit::exchange::{done, header, response, sent};
 use serde_json::json;
 
 use super::*;
+use crate::elsewhere::Elsewhere;
 use crate::limits::Limits;
 
 fn api(registry: Registry) -> Api {
@@ -280,7 +282,7 @@ fn a_reading_back_stops_at_its_pages_or_at_the_end() {
 }
 
 #[test]
-fn a_next_page_outside_the_api_is_refused() {
+fn a_next_page_outside_the_api_ends_the_reading_and_keeps_what_was_read() {
     let since: Timestamp = "2020-01-01T00:00:00Z".parse().unwrap();
     let mut flow = package(Registry::DockerHub, "acme/app")
         .versions()
@@ -290,9 +292,20 @@ fn a_next_page_outside_the_api_is_refused() {
         &[("1.0", "2026-02-01T00:00:00Z")],
         Some("https://evil.example/v2/x"),
     );
-    let refused = flow.answer(response(200, &[], page)).unwrap_err();
-    assert_eq!(refused.reason(), Kind::Elsewhere);
-    assert_eq!(refused.origin(), Some("https://evil.example"));
+    let found = done(flow.answer(response(200, &[], page)).unwrap()).unwrap();
+    let releases = found.clone().found().unwrap();
+    assert!(!releases.whole());
+    assert!(!releases.reached());
+    let origin = releases.elsewhere().and_then(Elsewhere::origin);
+    assert_eq!(origin.map(Quoted::as_str), Some("https://evil.example"));
+    assert_eq!(versions_of(found), ["1.0"]);
+    // Read again, it says nothing of the reading before.
+    flow.start();
+    let last = tags(&[("1.0", "2026-02-01T00:00:00Z")], None);
+    let found = done(flow.answer(response(200, &[], last)).unwrap()).unwrap();
+    let releases = found.found().unwrap();
+    assert_eq!(releases.elsewhere(), None);
+    assert!(releases.whole());
 }
 
 #[test]

@@ -42,6 +42,7 @@ fn the_most_recently_published_come_first_and_the_untimed_last() {
     );
     assert!(!read.whole());
     assert!(!read.reached());
+    assert_eq!(read.elsewhere(), None);
     assert_eq!((read.etag(), read.last_modified()), (None, None));
     assert_eq!(releases(Scheme::SemVer, &[]).newest(), None);
     let untimed = releases(Scheme::Pep440, &[("1.9.0", None), ("1.17.0", None)]);
@@ -137,11 +138,16 @@ fn a_reading_says_of_itself_what_it_was_told() {
         Read {
             whole: true,
             reached: true,
+            elsewhere: Some(Elsewhere::of("https://other.example/x")),
             validators: Validators::given(Some("\"e\""), Some("then")),
         },
     );
     assert!(read.whole());
     assert!(read.reached());
+    assert_eq!(
+        read.elsewhere(),
+        Some(&Elsewhere::of("https://other.example/x"))
+    );
     assert_eq!(read.etag(), Some("\"e\""));
     assert_eq!(read.last_modified(), Some("then"));
 }

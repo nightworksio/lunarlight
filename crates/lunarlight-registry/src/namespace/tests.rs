@@ -1,4 +1,5 @@
 use lunarlight_secret::Secret;
+use lunarlight_secret::withheld::Quoted;
 use lunarlight_testkit::exchange::{done, header, response, sent};
 use serde_json::json;
 
@@ -260,13 +261,34 @@ fn a_next_page_a_client_sends_outside_the_api_gets_no_token() {
             Some("Bearer short")
         );
         let page = repositories(&[("acme/api", false)], Some(hostile));
-        let refused = flow.answer(response(200, &[], page)).unwrap_err();
-        assert_eq!(refused.reason(), Kind::Elsewhere, "{hostile:?}");
+        let found = done(flow.answer(response(200, &[], page)).unwrap()).unwrap();
+        let packages = found.found().unwrap();
+        assert!(!packages.whole(), "{hostile:?}");
+        assert_eq!(packages.packages().len(), 1, "{hostile:?}");
     }
 }
 
 #[test]
-fn a_listing_outside_its_namespace_or_its_api_or_past_its_bound_is_refused() {
+fn a_next_page_outside_the_api_ends_the_listing_and_keeps_what_was_listed() {
+    let mut flow = api(Registry::DockerHub).namespace("acme").unwrap();
+    flow.start();
+    let page = repositories(&[("acme/a", false)], Some("https://evil.example/v2/x"));
+    let found = done(flow.answer(response(200, &[], page)).unwrap()).unwrap();
+    let packages = found.clone().found().unwrap();
+    let origin = packages.elsewhere().and_then(Elsewhere::origin);
+    assert_eq!(origin.map(Quoted::as_str), Some("https://evil.example"));
+    assert!(!packages.whole());
+    assert_eq!(names(found), [("acme/a".to_owned(), Some(false))]);
+    flow.start();
+    let last = repositories(&[("acme/a", false)], None);
+    let found = done(flow.answer(response(200, &[], last)).unwrap()).unwrap();
+    let packages = found.found().unwrap();
+    assert!(packages.whole());
+    assert_eq!(packages.elsewhere(), None);
+}
+
+#[test]
+fn a_listing_outside_its_namespace_or_past_its_bound_is_refused() {
     let mut flow = api(Registry::DockerHub).namespace("acme").unwrap();
     flow.start();
     let foreign = repositories(&[("evil/b", false)], None);
@@ -275,13 +297,6 @@ fn a_listing_outside_its_namespace_or_its_api_or_past_its_bound_is_refused() {
             .unwrap_err()
             .reason(),
         Kind::Outside
-    );
-    flow.start();
-    let elsewhere = repositories(&[("acme/a", false)], Some("https://evil.example/v2/x"));
-    let refused = flow.answer(response(200, &[], elsewhere)).unwrap_err();
-    assert_eq!(
-        (refused.reason(), refused.origin()),
-        (Kind::Elsewhere, Some("https://evil.example"))
     );
     flow.start();
     let unnamed = json!({"results": [{"name": "../x", "namespace": "acme"}], "next": null});

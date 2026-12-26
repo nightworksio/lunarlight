@@ -80,9 +80,11 @@
 //! pages.
 //!
 //! A next page is followed only below the API it was asked of, where the
-//! credential may go; a page anywhere else is refused as
-//! [`Kind::Elsewhere`]. Every JSON answer is read through `json`'s strict
-//! reader, so a struct is read from an object alone.
+//! credential may go. A page anywhere else is asked for by no request: it
+//! ends the listing, and what was read is found with [`Elsewhere`] saying
+//! where the rest is, and `whole` that it is not all of it. Every JSON
+//! answer is read through `json`'s strict reader, so a struct is read from
+//! an object alone.
 //!
 //! A credential is held as a secret, so no `Debug` or error shows one, and
 //! a refusal keeps what the registry said with anything that reads as a
@@ -102,6 +104,7 @@
 mod answer;
 mod api;
 mod crates_io;
+mod elsewhere;
 mod error;
 mod hub;
 mod limits;
@@ -120,6 +123,7 @@ mod testing;
 
 pub use answer::MOST_SAID;
 pub use api::{AGENT, Api};
+pub use elsewhere::Elsewhere;
 pub use error::{Error, Kind};
 pub use hub::TagOrder;
 pub use limits::{

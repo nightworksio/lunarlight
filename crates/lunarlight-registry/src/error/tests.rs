@@ -17,7 +17,6 @@ fn every_kind_has_its_name_and_a_sentence_of_its_own() {
         (Kind::TooLong, "too_long"),
         (Kind::TooMany, "too_many"),
         (Kind::UnknownFormat, "unknown_format"),
-        (Kind::Elsewhere, "elsewhere"),
         (Kind::Outside, "outside"),
         (Kind::NoToken, "no_token"),
         (Kind::Unauthorized, "unauthorized"),
@@ -49,20 +48,14 @@ fn what_the_registry_answered_follows_the_reason() {
         error.to_string(),
         "the registry's rate limit was reached (429); it resets in 30s: slow down"
     );
-    let error = Error::at(Kind::Elsewhere, Some("https://other.example".to_owned()));
-    assert_eq!(error.origin(), Some("https://other.example"));
-    assert_eq!(
-        error.to_string(),
-        "the listing's next page is outside the API it was asked of at https://other.example"
-    );
     let bare = Error::new(Kind::Malformed);
     assert_eq!(
         bare.to_string(),
         "the registry's answer is not what it should be"
     );
     assert_eq!(
-        (bare.status(), bare.origin(), bare.wait(), bare.said()),
-        (None, None, None, None)
+        (bare.status(), bare.wait(), bare.said()),
+        (None, None, None)
     );
 }
 

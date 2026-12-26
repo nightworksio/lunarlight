@@ -28,17 +28,21 @@
 //!   `conditional`; and `answers`, each `{ "status", "headers", "body" }`,
 //!   `headers` as `[name, value]` pairs and `body` a text, or `null` where
 //!   it is longer than the request reads, handed to the flow's requests in
-//!   turn. `expect` is `{ "ok": { "answered", "found", "asked" } }`: `found`, `unchanged` or
-//!   `missing`; where found, `{ "releases", "whole", "reached", "etag",
-//!   "last_modified", "newest", "highest", "highest_stable" }`, each release
-//!   `{ "version", "published", "pre_release" }` in the order read, the
-//!   newest, highest and highest stable by their version or `null`, and
-//!   `null` otherwise; and the URL of every request asked for.
+//!   turn. `expect` is `{ "ok": { "answered", "found", "asked" } }`:
+//!   `found`, `unchanged` or `missing`; where found, `{ "releases",
+//!   "whole", "reached", "etag", "last_modified", "newest", "highest",
+//!   "highest_stable" }`, each release `{ "version", "published",
+//!   "pre_release" }` in the order read, the newest, highest and highest
+//!   stable by their version or `null`, and `null` otherwise; and the URL
+//!   of every request asked for.
 //! - `namespace/…`: `input` adds `namespace`, and may have `unscoped` and
 //!   `conditional`, and `answers` as in `versions/…`. `expect` is `{ "ok": {
 //!   "answered", "found", "asked" } }`, `found` `{ "packages", "etag",
-//!   "last_modified" }` with each package `{ "name", "private" }`, or
-//!   `null`.
+//!   "last_modified", "whole" }` with each package `{ "name", "private" }`,
+//!   or `null`.
+//!
+//! What a flow found also has `elsewhere`, where a next page outside the API
+//! ended it: the origin of that page, or `null` where it has none.
 //!
 //! A moment is written as RFC 3339 in UTC, or `null`. An error is `{
 //! "error" }`, its kind, as `Kind::name` writes it, and for an answer
@@ -50,10 +54,11 @@ mod runner {
     use jiff::Timestamp;
     use lunarlight_http::{Headers, Request, Response};
     use lunarlight_registry::{
-        Answered, Api, Error, Flow, Limits, Packages, Registry, Release, Releases, Step, TagOrder,
-        normalized_project,
+        Answered, Api, Elsewhere, Error, Flow, Limits, Packages, Registry, Release, Releases, Step,
+        TagOrder, normalized_project,
     };
     use lunarlight_secret::Secret;
+    use lunarlight_secret::withheld::Quoted;
     use lunarlight_testkit::vectors::Vector;
     use serde::Deserialize;
     use serde_json::{Value as Json, json};
@@ -229,8 +234,17 @@ mod runner {
         release.map(Release::version)
     }
 
+    /// `found`, with where the page that ended it is, where one outside the
+    /// API did.
+    fn ended(mut found: Json, elsewhere: Option<&Elsewhere>) -> Json {
+        if let Some(elsewhere) = elsewhere {
+            found["elsewhere"] = json!(elsewhere.origin().map(Quoted::as_str));
+        }
+        found
+    }
+
     fn releases(read: &Releases) -> Json {
-        json!({
+        let found = json!({
             "releases": read.releases().iter().map(release).collect::<Vec<_>>(),
             "whole": read.whole(),
             "reached": read.reached(),
@@ -239,7 +253,8 @@ mod runner {
             "newest": version(read.newest()),
             "highest": version(read.highest(true)),
             "highest_stable": version(read.highest(false)),
-        })
+        });
+        ended(found, read.elsewhere())
     }
 
     fn packages(read: &Packages) -> Json {
@@ -248,11 +263,13 @@ mod runner {
             .iter()
             .map(|listed| json!({ "name": listed.name(), "private": listed.private() }))
             .collect();
-        json!({
+        let found = json!({
             "packages": listed,
             "etag": read.etag(),
             "last_modified": read.last_modified(),
-        })
+            "whole": read.whole(),
+        });
+        ended(found, read.elsewhere())
     }
 
     fn normalized(input: Json) -> Json {
