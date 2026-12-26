@@ -180,7 +180,8 @@ What is here:
 - A caller's own GraphQL: `Querying` a query it writes, read as
   `Answered` with its `RateLimit`, a connection paged by its
   cursor, and a `Batch` of several repositories' newest releases and
-  tags in one query, each `Watched`.
+  tags in one query, each `Watched`; one GitHub refuses the token is
+  `Found` with what it said, and the others are read.
 - Webhook deliveries: `Delivery` tells which forge sent one and which
   `EventKind` it is from its headers, `X-Forgejo-Event`,
   `X-Gitea-Event`, `X-Gitlab-Event` and `X-GitHub-Event` read in that
