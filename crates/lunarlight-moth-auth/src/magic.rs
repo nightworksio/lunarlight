@@ -61,7 +61,7 @@ use std::time::Duration;
 use http::{HeaderMap, Uri};
 use lunarlight_clock::{Clock, whole_second};
 use lunarlight_crypto::{Signer, Verifier};
-use lunarlight_moth::{Extract, Incoming, Peer};
+use lunarlight_moth::{Extract, Incoming, Peer, Wiring};
 use lunarlight_rand::Random;
 use lunarlight_secret::Secret;
 use lunarlight_store::{Kv, Limit, Rate};
@@ -589,6 +589,10 @@ impl fmt::Debug for Followed {
 
 impl<C> Extract<C> for Followed {
     type Refused = Infallible;
+
+    fn wiring() -> Wiring {
+        Wiring::nothing()
+    }
 
     fn extract(incoming: &Incoming, _: &Arc<C>) -> Result<Self, Infallible> {
         Ok(Self::new(incoming.uri(), incoming.headers()))

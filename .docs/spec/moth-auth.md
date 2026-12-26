@@ -245,10 +245,13 @@ it, names for the log.
   no token or no cookie carries `no_bearer` or `no_session` beside it.
   A handler takes a `Bearer`, a `Session`, a `MaybeSession` or
   `SameOrigin` as an argument, and a request whose session or token was
-  refused is answered with the refusal in its place. A `Bearer` or a
-  `Session` of an application that admits none finds nothing beside its
-  request, and is answered `setting` (500), with a line in the log that
-  names the admission the application does not make: it is the
-  application's fault, and no request could ever pass it. A connection
-  a host holds past the router reads them from its request's extensions
-  with `Bearer::admitted` and `Session::admitted`.
+  refused is answered with the refusal in its place.
+- **Not wired.** An application one of whose routes takes a `Bearer`, a
+  `Session`, a `MaybeSession` or an `Allowed` policy of one of them, and
+  that does not admit it, does not start, as no request could ever pass
+  the route: the start is refused `unwired`, naming the route and the call
+  of `AppAuth` it lacks. `SameOrigin` needs neither.
+- **Past the router.** A connection a host holds past the router reads
+  them from its request's extensions with `Bearer::admitted` and
+  `Session::admitted`, which refuse `setting` (500) where the application
+  admits none: no route names what such a connection takes.

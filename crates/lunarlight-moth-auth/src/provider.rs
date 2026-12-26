@@ -22,7 +22,7 @@ use lunarlight_clock::Clock;
 use lunarlight_crypto::{JwkSet, Verifier};
 use lunarlight_http::{Http, SetCookie};
 use lunarlight_json::New;
-use lunarlight_moth::{Answer, Answered, Extract, Incoming, Response};
+use lunarlight_moth::{Answer, Answered, Extract, Incoming, Response, Wiring};
 use lunarlight_oauth as oauth;
 use lunarlight_rand::Random;
 use lunarlight_secret::Secret;
@@ -632,6 +632,10 @@ impl fmt::Debug for Callback {
 
 impl<C> Extract<C> for Callback {
     type Refused = Infallible;
+
+    fn wiring() -> Wiring {
+        Wiring::nothing()
+    }
 
     fn extract(incoming: &Incoming, _: &Arc<C>) -> Result<Self, Infallible> {
         Ok(Self::new(incoming.uri(), incoming.headers()))

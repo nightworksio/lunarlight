@@ -98,9 +98,10 @@
 //! [`Followed`] for the browser that followed a sign-in link.
 //!
 //! A request that carries what was refused is answered with the refusal in
-//! the handler's place, and a [`Bearer`] or a [`Session`] of an application
-//! that admits none is answered `500`, its log line naming what it does not
-//! admit.
+//! the handler's place. An application one of whose routes takes a
+//! [`Bearer`] or a [`Session`], a [`MaybeSession`] and the subject of a
+//! policy among them, and that admits none does not start: its start names
+//! the route and which call of [`AppAuth`] it lacks.
 //!
 //! A connection a host holds past the router reads them from its request's
 //! extensions by [`Bearer::admitted`] and [`Session::admitted`].

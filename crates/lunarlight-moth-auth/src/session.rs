@@ -35,12 +35,13 @@ use http::{Extensions, HeaderMap};
 use lunarlight_clock::{Clock, whole_second};
 use lunarlight_http::SetCookie;
 use lunarlight_json::New;
-use lunarlight_moth::{Extract, Incoming, Response};
+use lunarlight_moth::{Extract, Incoming, Need, Response, Wiring};
 use lunarlight_rand::Random;
 use lunarlight_secret::Secret;
 use lunarlight_session::{FormToken, Limits, SessionId, SessionKey, Standing};
 use lunarlight_store::{FailedKind, Kv, Versionstamp};
 
+use crate::app::SessionAdmission;
 use crate::bearer::Bearer;
 use crate::cookie::{self, Jar, Presented};
 use crate::kept::{self, Place, Record};
@@ -691,6 +692,11 @@ pub(crate) struct Admitted(pub(crate) Result<Session, AuthRefusal>);
 impl<C> Extract<C> for Session {
     type Refused = AuthRefusal;
 
+    fn wiring() -> Wiring {
+        let by = "`AppAuth::sessions`";
+        Wiring::of(Need::admission::<SessionAdmission>("a session", by))
+    }
+
     fn extract(incoming: &Incoming, _: &Arc<C>) -> Result<Self, AuthRefusal> {
         Self::admitted(incoming.extensions())
     }
@@ -699,11 +705,19 @@ impl<C> Extract<C> for Session {
 /// The session a request carries, where it carries one the store holds:
 /// for a page anyone may see, which shows more to whoever is signed in. A
 /// cookie that names no session is no session here.
+///
+/// An application that admits no session has none to show more to, so one
+/// of its routes that takes this is refused as one that takes a
+/// [`Session`] is.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct MaybeSession(pub Option<Session>);
 
 impl<C> Extract<C> for MaybeSession {
     type Refused = Infallible;
+
+    fn wiring() -> Wiring {
+        <Session as Extract<C>>::wiring()
+    }
 
     fn extract(incoming: &Incoming, _: &Arc<C>) -> Result<Self, Infallible> {
         Ok(Self(match incoming.extensions().get::<Admitted>() {

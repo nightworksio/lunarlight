@@ -17,7 +17,7 @@ use std::marker::PhantomData;
 use std::sync::Arc;
 
 use http::Extensions;
-use lunarlight_moth::{Extract, Incoming};
+use lunarlight_moth::{Extract, Incoming, Wiring};
 
 use crate::bearer::Bearer;
 use crate::refused::AuthRefusal;
@@ -105,6 +105,9 @@ pub trait Policy {
 /// Who a request is from, as its admission left it beside the request: what
 /// an [`Allowed`] argument reads its policy's subject by.
 pub trait Asker: Sized {
+    /// What has to admit them, as the extractor of the same says it.
+    fn wiring() -> Wiring;
+
     /// Who the request whose `extensions` these are is from.
     ///
     /// # Errors
@@ -115,12 +118,20 @@ pub trait Asker: Sized {
 }
 
 impl Asker for Session {
+    fn wiring() -> Wiring {
+        <Self as Extract<()>>::wiring()
+    }
+
     fn asking(extensions: &Extensions) -> Result<Self, AuthRefusal> {
         Self::admitted(extensions)
     }
 }
 
 impl Asker for Bearer {
+    fn wiring() -> Wiring {
+        <Self as Extract<()>>::wiring()
+    }
+
     fn asking(extensions: &Extensions) -> Result<Self, AuthRefusal> {
         Self::admitted(extensions)
     }
@@ -129,6 +140,10 @@ impl Asker for Bearer {
 /// Anyone asks, signed in or not: for a policy that lets a guest read
 /// what is public.
 impl Asker for MaybeSession {
+    fn wiring() -> Wiring {
+        <Self as Extract<()>>::wiring()
+    }
+
     fn asking(extensions: &Extensions) -> Result<Self, AuthRefusal> {
         Ok(Self(Session::admitted(extensions).ok()))
     }
@@ -235,6 +250,10 @@ where
     P::Subject: Asker,
 {
     type Refused = AuthRefusal;
+
+    fn wiring() -> Wiring {
+        <P::Subject as Asker>::wiring()
+    }
 
     fn extract(incoming: &Incoming, _: &Arc<C>) -> Result<Self, AuthRefusal> {
         Self::of(<P::Subject as Asker>::asking(incoming.extensions())?)
