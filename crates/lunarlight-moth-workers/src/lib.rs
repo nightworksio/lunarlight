@@ -321,11 +321,11 @@
 //! one sent elsewhere, or one opened from a page of another site, is
 //! answered with its refusal, and the rate limits are asked.
 //!
-//! Its admissions then put who opened it beside it, as a bearer token or a
-//! session says, and `Connections::admits` says whether it may open the
-//! socket: one it refuses is answered through the application's pipeline,
-//! by `App::refuse`. The `101` carries the headers the guards answer with,
-//! its id and what its CORS says.
+//! The admissions `Connections::wiring` names then put who opened it beside
+//! it, as a bearer token or a session says, and `Connections::admits` says
+//! whether it may open the socket: one it refuses is answered through the
+//! application's pipeline, by `App::refuse`. The `101` carries the headers
+//! the guards answer with, its id and what its CORS says.
 //!
 //! A stream, routed, passes the guards and the admissions as any request
 //! does, and is asked `Connections::admits` before its handler runs,

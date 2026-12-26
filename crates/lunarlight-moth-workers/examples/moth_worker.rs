@@ -29,8 +29,8 @@ mod worker {
     use lunarlight_json::{New, Node, Step};
     use lunarlight_moth::doctor::{Check, Finding};
     use lunarlight_moth::{
-        App, EventStream, Events, Fired, Health, Held, Limits, Logger, Param, Parameter, Refusal,
-        Response, RouteError, Text, Upgrade, Upgraded,
+        App, EventStream, Events, Extract, Fired, Health, Held, Limits, Logger, Param, Parameter,
+        Refusal, Response, RouteError, Text, Upgrade, Upgraded, Wiring,
     };
     use lunarlight_moth_auth::{AppAuth, AuthRefusal, Bearer, Session};
     use lunarlight_moth_queue::AppQueues;
@@ -651,6 +651,11 @@ mod worker {
                 },
                 _ => Opened::Answer,
             }
+        }
+
+        /// The bearer token a private room is opened to.
+        fn wiring(&self) -> Wiring {
+            <Bearer as Extract<()>>::wiring()
         }
 
         /// The room `private` opens its socket and its stream to a bearer

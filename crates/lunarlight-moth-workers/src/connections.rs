@@ -10,7 +10,7 @@ use std::pin::Pin;
 
 use http::request::Parts;
 use js_sys::Uint8Array;
-use lunarlight_moth::{Publisher, Refusal};
+use lunarlight_moth::{Publisher, Refusal, Wiring};
 use lunarlight_secret::withheld::Quoted;
 use lunarlight_store_durable_object::DurableObject;
 use lunarlight_store_js::message;
@@ -34,14 +34,26 @@ pub trait Connections: 'static {
     /// any request.
     fn opening(&self, head: &Parts) -> Opened;
 
+    /// What [`Connections::admits`] reads of a request that something else
+    /// puts beside it, as the extractor of the same says it: a session is
+    /// `<Session as Extract<()>>::wiring()`. Nothing, unless the application
+    /// says.
+    ///
+    /// An application that lacks it does not start, and only what is said
+    /// here is found of a request that opens a socket.
+    fn wiring(&self) -> Wiring {
+        Wiring::nothing()
+    }
+
     /// Whether the request whose head it is handed may open the
     /// connection that [`Connections::opening`] says it opens, a socket or
     /// a stream alike, once the application's guards and admissions let it
-    /// past: who opened it is beside it in its extensions, as a bearer token or a
-    /// session an admission found, and a connection open to anyone
-    /// answers `Ok`, as it is unless the application says. It is asked of
-    /// every connection the object holds, so a room a socket may not open
-    /// is not read over its stream either.
+    /// past. Who opened it is beside it in its extensions, as the bearer
+    /// token or the session [`Connections::wiring`] names was found to say.
+    ///
+    /// A connection open to anyone answers `Ok`, as it is unless the
+    /// application says. It is asked of every connection the object holds,
+    /// so a room a socket may not open is not read over its stream either.
     ///
     /// # Errors
     ///

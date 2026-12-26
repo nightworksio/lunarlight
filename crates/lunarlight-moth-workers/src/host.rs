@@ -114,6 +114,7 @@ impl<C: Send + Sync + 'static, K: Hold> Worker<C, K> {
     /// `connections` say.
     #[must_use]
     pub fn connections(mut self, connections: impl Connections) -> Self {
+        self.app = self.app.connecting(connections.wiring());
         self.connections = Some(Box::new(connections));
         self
     }
