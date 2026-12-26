@@ -1,0 +1,23 @@
+{
+  "component": "gzip",
+  "case": "write/a-flush-after-a-whole-block",
+  "input": {
+    "pieces": [
+      {
+        "hex": "00",
+        "times": 32768
+      },
+      {
+        "flush": true
+      },
+      {
+        "hex": "00"
+      }
+    ]
+  },
+  "expect": {
+    "ok": {
+      "gzip_hex": "1f8b08000000000000ffecc0810000000080a0fda917a90000000000000000000000000000000000000000000000000000000000000080060000ffff630000acf6b6ed01800000"
+    }
+  }
+}

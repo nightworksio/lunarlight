@@ -1,0 +1,26 @@
+{
+  "component": "gzip",
+  "case": "write/a-block-counted-from-a-flush",
+  "input": {
+    "pieces": [
+      {
+        "hex": "78"
+      },
+      {
+        "flush": true
+      },
+      {
+        "hex": "79",
+        "times": 32768
+      },
+      {
+        "hex": "7a"
+      }
+    ]
+  },
+  "expect": {
+    "ok": {
+      "gzip_hex": "1f8b08000000000000ffaa00000000ffffecc081000000008020eeed17a900000000000000000000000000000000000000000000000000000000000000805e1500f27214a102800000"
+    }
+  }
+}

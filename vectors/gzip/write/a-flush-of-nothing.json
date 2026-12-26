@@ -1,0 +1,16 @@
+{
+  "component": "gzip",
+  "case": "write/a-flush-of-nothing",
+  "input": {
+    "pieces": [
+      {
+        "flush": true
+      }
+    ]
+  },
+  "expect": {
+    "ok": {
+      "gzip_hex": "1f8b08000000000000ff03000000000000000000"
+    }
+  }
+}

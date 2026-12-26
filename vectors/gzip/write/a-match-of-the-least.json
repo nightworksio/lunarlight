@@ -1,0 +1,16 @@
+{
+  "component": "gzip",
+  "case": "write/a-match-of-the-least",
+  "input": {
+    "pieces": [
+      {
+        "hex": "6162635861626359"
+      }
+    ]
+  },
+  "expect": {
+    "ok": {
+      "gzip_hex": "1f8b08000000000000ff4b4c4a8e00e248006285e77708000000"
+    }
+  }
+}

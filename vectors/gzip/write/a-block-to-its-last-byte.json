@@ -1,0 +1,17 @@
+{
+  "component": "gzip",
+  "case": "write/a-block-to-its-last-byte",
+  "input": {
+    "pieces": [
+      {
+        "hex": "00",
+        "times": 32768
+      }
+    ]
+  },
+  "expect": {
+    "ok": {
+      "gzip_hex": "1f8b08000000000000ffecc0810000000080a0fda917a900000000000000000000000000000000000000000000000000000000000000801e00a6fc1f0100800000"
+    }
+  }
+}

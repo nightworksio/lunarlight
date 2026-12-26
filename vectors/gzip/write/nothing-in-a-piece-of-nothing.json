@@ -1,0 +1,16 @@
+{
+  "component": "gzip",
+  "case": "write/nothing-in-a-piece-of-nothing",
+  "input": {
+    "pieces": [
+      {
+        "hex": ""
+      }
+    ]
+  },
+  "expect": {
+    "ok": {
+      "gzip_hex": "1f8b08000000000000ff03000000000000000000"
+    }
+  }
+}

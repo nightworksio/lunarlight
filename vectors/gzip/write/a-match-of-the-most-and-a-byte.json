@@ -1,0 +1,17 @@
+{
+  "component": "gzip",
+  "case": "write/a-match-of-the-most-and-a-byte",
+  "input": {
+    "pieces": [
+      {
+        "hex": "61",
+        "times": 260
+      }
+    ]
+  },
+  "expect": {
+    "ok": {
+      "gzip_hex": "1f8b08000000000000ff4b1c05890078888b6a04010000"
+    }
+  }
+}

@@ -1,0 +1,17 @@
+{
+  "component": "gzip",
+  "case": "write/a-byte-past-a-block",
+  "input": {
+    "pieces": [
+      {
+        "hex": "00",
+        "times": 32769
+      }
+    ]
+  },
+  "expect": {
+    "ok": {
+      "gzip_hex": "1f8b08000000000000ffecc0810000000080a0fda917a900000000000000000000000000000000000000000000000000000000000000801e0300acf6b6ed01800000"
+    }
+  }
+}

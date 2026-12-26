@@ -1,0 +1,23 @@
+{
+  "component": "gzip",
+  "case": "write/a-match-as-far-back-as-there-is",
+  "input": {
+    "pieces": [
+      {
+        "hex": "205d7a5169187aa4c51eefc1795c528f896b25437d6612cd4ce3629c41b93956277c9028e223d892055b90dbd753c88be937"
+      },
+      {
+        "hex": "00",
+        "times": 32718
+      },
+      {
+        "hex": "205d7a5169187aa4c51eefc1795c528f896b25437d6612cd4ce3629c41b93956277c9028e223d892055b90dbd753c88be937"
+      }
+    ]
+  },
+  "expect": {
+    "ok": {
+      "gzip_hex": "1f8b08000000000000ffecc0210ac2000000408b1f30994410d11f8851ac16152c6a3108e20b1cfa003138cc463f6134082bcb1bac6d69695fd83fc65d7f1f2c4fdde0f3ef55bfcb6ef5bc9f87f3dbb1132f8ac37bf69d6e46d7709c0fd2577b1b66c93a7a94931600000000000000000000000000000000000000000000000000000000000000344e3dd2efff07008de765d532800000"
+    }
+  }
+}
