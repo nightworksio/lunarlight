@@ -154,7 +154,7 @@ impl<H: Http, R: Random> BranchKv<H, R> {
     ///
     /// Where the tree is longer than is read, or the forge does not answer.
     pub(super) async fn standing(&self, prefix: &[String]) -> Result<Standing, StoreError> {
-        let below = directory(&self.root, prefix)?;
+        let below = directory(&self.root, prefix);
         let tree = self
             .repository
             .tree(
@@ -171,11 +171,18 @@ impl<H: Http, R: Random> BranchKv<H, R> {
             Some(listed) => listed.into_items(),
             None => Vec::new(),
         };
+        // A long part's directory is in that of the part it begins with, so
+        // what is below the prefix's directory need not be of its keys.
+        let ours = |path: &str| {
+            key_of(&self.root, path).filter(|key| {
+                key.strip_prefix(prefix)
+                    .is_some_and(|rest| !rest.is_empty())
+            })
+        };
         let mut files: BTreeMap<String, (Vec<String>, Option<Revision>)> = BTreeMap::new();
         let mut others = Vec::new();
         for entry in entries {
-            let Some(key) = key_of(&self.root, entry.path()).filter(|key| key.len() > prefix.len())
-            else {
+            let Some(key) = ours(entry.path()) else {
                 continue;
             };
             // A checkout that makes the file executable changes none of
@@ -189,6 +196,9 @@ impl<H: Http, R: Random> BranchKv<H, R> {
         }
         let mut at = BTreeMap::new();
         for (path, wrote) in self.remembered.below(&below) {
+            let Some(key) = ours(&path) else {
+                continue;
+            };
             let seen = files.get(&path).and_then(|(_, revision)| revision.as_ref());
             if !wrote.before(seen) {
                 self.remembered.forget(&path);
@@ -198,10 +208,8 @@ impl<H: Http, R: Random> BranchKv<H, R> {
                 files.remove(&path);
                 continue;
             }
-            if let Some(key) = key_of(&self.root, &path).filter(|key| key.len() > prefix.len()) {
-                files.entry(path.clone()).or_insert((key, None));
-                at.insert(path, wrote.commit);
-            }
+            files.entry(path.clone()).or_insert((key, None));
+            at.insert(path, wrote.commit);
         }
         let files = files
             .into_iter()

@@ -1,13 +1,15 @@
 //! Keys as the paths of a branch hold them.
 //!
-//! Each part of a key is a directory, and its value is the file [`VALUE`] in
+//! Each part of a key is a directory, or one in another where its name is
+//! longer than a file system takes, and its value is the file [`VALUE`] in
 //! the directory of its last part. A key and a longer one under it are then a
 //! file and a directory beside it, never one path that would have to be both,
 //! and what is under a prefix is the tree of the prefix's directory.
 
-use std::fmt::Write as _;
-
+use lunarlight_forge::MOST_FILE_PATH;
 use lunarlight_store::StoreError;
+
+use crate::stored::STAMP;
 
 /// The name of the file a key's value is kept in, in the key's directory. No
 /// directory of a part has it, as each of theirs starts with `_`.
@@ -17,6 +19,11 @@ pub(crate) const VALUE: &str = "value";
 /// on GitLab, before the stamp: no directory of a part has it, as each of
 /// theirs starts with `_`, and it is not [`VALUE`].
 const MARK: &str = "stamp-";
+
+/// What the name of a directory starts with that goes on with the part of
+/// the directory it is in: no directory of a part has it, as each of theirs
+/// starts with `_`, and it is neither [`VALUE`] nor a mark.
+const MORE: char = '-';
 
 /// The most bytes of one name in a path: as long a name as the file systems a
 /// branch is checked out to take.
@@ -32,38 +39,41 @@ const fn kept(byte: u8) -> bool {
     byte.is_ascii_lowercase() || byte.is_ascii_digit() || byte == b'-' || byte == b'_'
 }
 
-/// The name of the directory of `part`: `_`, then the part, every byte but
-/// those [`kept`] says written as `%` and two upper-case hexadecimal digits.
+/// The directory of `part`: `_`, then the part, every byte but those
+/// [`kept`] says written as `%` and two upper-case hexadecimal digits.
 ///
-/// The `_` makes no name empty, `.`, `..` or [`VALUE`].
-///
-/// # Errors
-///
-/// Where the name is longer than [`MOST_NAME`].
-fn named(part: &str) -> Result<String, StoreError> {
-    let mut name = String::from("_");
+/// The `_` makes no name empty, `.`, `..` or [`VALUE`]. A part written in
+/// more than [`MOST_NAME`] bytes goes on in a directory below, whose name
+/// starts with [`MORE`], and in one below that, each name as long as it may
+/// be with no escaped byte in two: so a part has one path, and one that
+/// fits a name is that name alone.
+fn named(part: &str) -> String {
+    let mut written = String::from("_");
+    let mut name = written.len();
     for byte in part.bytes() {
-        if kept(byte) {
-            name.push(char::from(byte));
+        let piece = if kept(byte) {
+            char::from(byte).to_string()
         } else {
-            // Writing to a `String` does not fail.
-            let _ = write!(name, "%{byte:02X}");
+            format!("%{byte:02X}")
+        };
+        if name.saturating_add(piece.len()) > MOST_NAME {
+            written.push('/');
+            written.push(MORE);
+            name = MORE.len_utf8();
         }
+        name = name.saturating_add(piece.len());
+        written.push_str(&piece);
     }
-    if name.len() > MOST_NAME {
-        return Err(StoreError::refused(format_args!(
-            "a part of the key is written in more than the {MOST_NAME} bytes a file's name takes"
-        )));
-    }
-    Ok(name)
+    written
 }
 
-/// The part whose directory is `name`, where [`named`] writes it so: a name
-/// written any other way is no directory of this store's, so each key is at
-/// one path alone.
-fn part(name: &str) -> Option<String> {
-    let mut bytes = Vec::with_capacity(name.len());
-    let mut rest = name.strip_prefix('_')?.bytes();
+/// The part whose directory is `written`, where [`named`] writes it so: a
+/// directory written any other way is none of this store's, so each key is
+/// at one path alone.
+fn part(written: &str) -> Option<String> {
+    let mut bytes = Vec::with_capacity(written.len());
+    let joined = written.strip_prefix('_')?.replace("/-", "");
+    let mut rest = joined.bytes();
     while let Some(byte) = rest.next() {
         if byte != b'%' {
             bytes.push(byte);
@@ -74,37 +84,40 @@ fn part(name: &str) -> Option<String> {
         bytes.push(u8::try_from(high.checked_mul(16)?.checked_add(low)?).ok()?);
     }
     let part = String::from_utf8(bytes).ok()?;
-    (named(&part).ok()?.as_str() == name).then_some(part)
+    (named(&part) == written).then_some(part)
 }
 
 /// The directory of the parts of `key` below `root`, the root itself where
 /// it has none: empty where the store is at the root of its branch.
-///
-/// # Errors
-///
-/// Where a part's name is longer than a file's name may be.
-pub(crate) fn directory(root: &str, key: &[String]) -> Result<String, StoreError> {
+pub(crate) fn directory(root: &str, key: &[String]) -> String {
     let mut directory = root.to_owned();
     for part in key {
         if !directory.is_empty() {
             directory.push('/');
         }
-        directory.push_str(&named(part)?);
+        directory.push_str(&named(part));
     }
-    Ok(directory)
+    directory
 }
 
 /// The path of the file the value of `key` is kept in, below `root`.
 ///
 /// # Errors
 ///
-/// Where `key` has no part, or a part's name is longer than a file's name
-/// may be.
+/// Where `key` has no part, or its path, or that of a mark beside it, which
+/// is longer, is more than the [`MOST_FILE_PATH`] bytes a forge is asked
+/// for: on every forge, so a key one of them holds is one they all do.
 pub(crate) fn path(root: &str, key: &[String]) -> Result<String, StoreError> {
     if key.is_empty() {
         return Err(StoreError::refused("a key has at least one part"));
     }
-    Ok(format!("{}/{VALUE}", directory(root, key)?))
+    let path = format!("{}/{VALUE}", directory(root, key));
+    if mark(&path, &"0".repeat(STAMP)).len() > MOST_FILE_PATH {
+        return Err(StoreError::refused(format_args!(
+            "the key is written in more than the {MOST_FILE_PATH} bytes a file's path takes"
+        )));
+    }
+    Ok(path)
 }
 
 /// The path of the mark of `stamp` beside the file at `path`, a value's,
@@ -143,10 +156,24 @@ pub(crate) fn key_of(root: &str, path: &str) -> Option<Vec<String>> {
         root => path.strip_prefix(root)?.strip_prefix('/')?,
     };
     let mut names: Vec<&str> = below.split('/').collect();
-    if names.pop()? != VALUE || names.is_empty() {
+    if names.pop()? != VALUE {
         return None;
     }
-    names.into_iter().map(part).collect()
+    // Each part's directories, as `named` writes them.
+    let mut parts: Vec<String> = Vec::new();
+    for name in names {
+        if name.starts_with(MORE) {
+            let part = parts.last_mut()?;
+            part.push('/');
+            part.push_str(name);
+        } else {
+            parts.push(name.to_owned());
+        }
+    }
+    if parts.is_empty() {
+        return None;
+    }
+    parts.iter().map(|written| part(written)).collect()
 }
 
 #[cfg(test)]

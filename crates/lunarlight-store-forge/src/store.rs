@@ -46,8 +46,11 @@ struct Held {
 /// parts, below the store's directory: `["jobs", "Nightly"]` is kept in
 /// `_jobs/_%4Eightly/value`. Each part is written with `_` before it, and
 /// with every byte but a lower-case letter, a digit, `-` and `_` escaped, so
-/// a key is one path on any file system the branch is checked out to, and a
-/// part is written in no more than the 255 bytes a file's name takes. Each
+/// a key is one path on any file system the branch is checked out to. A part
+/// written in more than the 255 bytes a file's name takes goes on in a
+/// directory below its first, whose name starts with `-`, and a key whose
+/// path is longer than `lunarlight-forge`'s
+/// [`MOST_FILE_PATH`](lunarlight_forge::MOST_FILE_PATH) is refused. Each
 /// file holds the 32 hexadecimal digits of its write stamp, a line feed, and
 /// the value as it was given.
 ///
@@ -427,7 +430,7 @@ impl<H: Http, R: Random> BranchKv<H, R> {
     ///
     /// # Errors
     ///
-    /// Where `key` has no part, or a part longer than a file's name may be,
+    /// Where `key` has no part, or its path is longer than a file's may be,
     /// and where the host has no randomness to give, which may pass.
     pub fn creating(
         &self,
@@ -453,7 +456,7 @@ impl<H: Http, R: Random> BranchKv<H, R> {
     /// # Errors
     ///
     /// Before anything is written, where a key is given twice, has no part
-    /// or a part longer than a file's name may be, or the store holds more
+    /// or a path longer than a file's may be, or the store holds more
     /// than a tree is read of, as [`keys`](Kv::keys) is refused. Where
     /// the forge refuses a commit, as where another wrote a key the import
     /// makes while it ran, it is unavailable, and the commits before it
