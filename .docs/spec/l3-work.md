@@ -74,6 +74,12 @@ an application, and a program takes each with no crate of Moth, as
   consumers never take one message. A message whose consumer stopped is due
   again once that while is over, its try counted, and a consumer writes
   what came of a message only where its claim still holds.
+- **A claim's number.** Each claim of a row counts its `claims` up by one,
+  and what came of the message is written only where the number is still the
+  claim's. It never starts over: a message taken up again counts its tries
+  from none and its claims on, and one let go of and sent again begins at
+  the instant it is sent. The column is the second migration of each table,
+  the outbox's too, and a row stored before it begins at 0.
 - Messages are claimed in the order they are due and handed over in the
   order they were sent, but two consumers handle their batches at once, so
   the table is not first in, first out.
