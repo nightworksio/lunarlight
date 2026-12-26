@@ -4,7 +4,7 @@
 use lunarlight_http::Credential;
 use lunarlight_problem::{Code, Explain, Problem};
 
-use crate::{Error, Kind, WriteError};
+use crate::{AnnotateError, Error, Kind, WriteError};
 
 /// What it means that the caller's own input was refused: nothing was
 /// asked of the forge.
@@ -116,10 +116,19 @@ impl<E> Explain for WriteError<E> {
     }
 }
 
+impl Explain for AnnotateError {
+    /// A change of a check run explains itself as the [`Error`] it holds,
+    /// with how many annotations were sent before it as its detail says.
+    fn explain(&self, code: Code) -> Problem {
+        self.error().explain(code).with_detail(&self.to_string())
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
-    use lunarlight_http::UnansweredKind;
+    use lunarlight_http::{HttpError, UnansweredKind};
+    use lunarlight_secret::SecretText;
 
     lunarlight_problem::codes! {
         index: "https://acme.example/errors",
@@ -142,6 +151,25 @@ mod tests {
         assert_eq!(problem.code(), FORGE);
         assert_eq!(problem.what(), "What a file should hold could not be told.");
         assert_eq!(problem.detail(), Some("the file at `a/b`"));
+    }
+
+    #[test]
+    fn a_check_run_not_changed_explains_its_refusal_and_counts_what_was_sent() {
+        let http = HttpError::new(
+            UnansweredKind::Broken,
+            &SecretText::plain("https://api.github.com"),
+            "hung up",
+        );
+        let failed = AnnotateError::from(http);
+        let problem = failed.explain(FORGE);
+        assert_eq!(problem.code(), FORGE);
+        assert!(problem.what().starts_with("The forge did not answer"));
+        assert_eq!(problem.detail(), Some(failed.to_string().as_str()));
+        assert!(
+            failed
+                .to_string()
+                .ends_with("after 0 annotations were sent")
+        );
     }
 
     #[test]
