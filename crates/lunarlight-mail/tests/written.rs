@@ -13,6 +13,7 @@ mod written {
         Address, Attachment, MOST_FILENAME, MOST_NAME, Mailbox, Message, MessageId, Recipients,
         one_line,
     };
+    use lunarlight_testkit::Seeded;
 
     /// The text a message is written from.
     #[derive(Debug, Clone, Copy)]
@@ -244,11 +245,11 @@ mod written {
         });
     }
 
-    /// Text weighted toward what breaks a message, put together from `seed`:
+    /// Text weighted toward what breaks a message, drawn from `seeded`:
     /// line breaks, folding whitespace, quotes, brackets, the encoded-word and
     /// quoted-printable delimiters, the boundary's characters, long runs and
     /// characters beyond ASCII.
-    fn text(seed: &mut u64) -> String {
+    fn text(seeded: &mut Seeded) -> String {
         const PIECES: &[&str] = &[
             "\r\n",
             "\r",
@@ -270,17 +271,11 @@ mod written {
             "\u{85}",
             "日本語",
         ];
-        let mut next = || {
-            *seed = seed
-                .wrapping_mul(6_364_136_223_846_793_005)
-                .wrapping_add(1_442_695_040_888_963_407);
-            usize::try_from(*seed >> 33).unwrap()
-        };
-        let count = next() % 40;
+        let count = seeded.below(40);
         let mut text = String::new();
         for _ in 0..count {
-            let piece = PIECES[next() % PIECES.len()];
-            let times = if next() % 8 == 0 { 30 } else { 1 };
+            let piece = PIECES[seeded.below(PIECES.len())];
+            let times = if seeded.below(8) == 0 { 30 } else { 1 };
             text.push_str(&piece.repeat(times));
         }
         text
@@ -288,14 +283,14 @@ mod written {
 
     #[test]
     fn any_text_reads_back_as_written_and_adds_no_field_recipient_or_part() {
-        let mut seed = 0x5eed_u64;
+        let mut seeded = Seeded::new(0x5eed);
         for round in 0..2_000 {
-            let subject = text(&mut seed);
-            let body = text(&mut seed);
-            let html = text(&mut seed);
-            let sender = text(&mut seed);
-            let recipient = text(&mut seed);
-            let address = format!("{}@example.org", text(&mut seed).replace(['@', ' '], ""));
+            let subject = text(&mut seeded);
+            let body = text(&mut seeded);
+            let html = text(&mut seeded);
+            let sender = text(&mut seeded);
+            let recipient = text(&mut seeded);
+            let address = format!("{}@example.org", text(&mut seeded).replace(['@', ' '], ""));
             judge(&Given {
                 subject: &subject,
                 text: &body,
@@ -426,12 +421,12 @@ mod written {
 
     #[test]
     fn any_name_of_a_file_reads_back_as_itself() {
-        let mut seed = 0xf11e_u64;
+        let mut seeded = Seeded::new(0xf11e);
         for round in 0..2_000 {
-            let name = text(&mut seed);
-            let body = text(&mut seed);
-            let content = text(&mut seed);
-            let html = text(&mut seed);
+            let name = text(&mut seeded);
+            let body = text(&mut seeded);
+            let content = text(&mut seeded);
+            let html = text(&mut seeded);
             judge_attached(
                 &name,
                 &body,
@@ -445,6 +440,7 @@ mod written {
         use super::read::read;
         use jiff::Timestamp;
         use lunarlight_mail::{Attachment, Kind, Mailbox, Message, MessageId, Recipients};
+        use lunarlight_testkit::Seeded;
 
         /// Every content id is refused or written as one id that reads back as
         /// itself, and none adds a field or a part.
@@ -507,19 +503,12 @@ mod written {
             ] {
                 judge(id);
             }
-            let mut seed = 0x1d_u64;
-            let mut next = || {
-                seed = seed
-                    .wrapping_mul(6_364_136_223_846_793_005)
-                    .wrapping_add(1_442_695_040_888_963_407);
-                usize::try_from(seed >> 58).unwrap()
-            };
+            let mut seeded = Seeded::new(0x1d);
             for _ in 0..2_000 {
-                let mut id = String::new();
-                for _ in 0..next() % 24 {
-                    let pick = next();
-                    id.push(ALPHABET[pick % ALPHABET.len()]);
-                }
+                let length = seeded.below(24);
+                let id: String = (0..length)
+                    .map(|_| ALPHABET[seeded.below(ALPHABET.len())])
+                    .collect();
                 judge(&id);
             }
         }
