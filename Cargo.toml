@@ -94,6 +94,7 @@ lunarlight-lock = { path = "crates/lunarlight-lock" }
 lunarlight-mail = { path = "crates/lunarlight-mail" }
 lunarlight-markdown = { path = "crates/lunarlight-markdown" }
 lunarlight-mcp = { path = "crates/lunarlight-mcp" }
+lunarlight-merge = { path = "crates/lunarlight-merge" }
 lunarlight-messageformat = { path = "crates/lunarlight-messageformat" }
 # Moth's core. Without its default features: a feature crate needs the
 # application alone, and an application turns on the parts it takes.

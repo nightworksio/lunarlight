@@ -73,6 +73,7 @@
     "mail": "Engines",
     "markdown": "Engines",
     "mcp": "Engines",
+    "merge": "Values",
     "messageformat": "Engines",
     "named": "Base",
     "oauth": "Engines",
@@ -154,6 +155,9 @@
       "problem"
     ],
     "locale": [
+      "problem"
+    ],
+    "merge": [
       "problem"
     ],
     "rand": [
