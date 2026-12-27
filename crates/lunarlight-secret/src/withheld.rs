@@ -47,7 +47,10 @@ mod said;
 
 pub use address::login;
 pub use jwt::JWT;
-pub use names::{ACCOUNT_WORDS, CREDENTIAL_WORDS, WHOLE_WORDS, is_secret, plain_name};
+pub use names::{
+    ACCOUNT_WORDS, CREDENTIAL_ENDINGS, CREDENTIAL_LAST_WORDS, CREDENTIAL_WORDS, WHOLE_WORDS,
+    is_secret, plain_name,
+};
 pub use quoted::Quoted;
 pub use said::QuotedSaid;
 
