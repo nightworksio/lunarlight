@@ -20,13 +20,14 @@ mod weather;
 #[cfg(test)]
 mod process {
     use std::io::{self, BufRead as _, BufReader, Read as _, Write as _};
-    use std::process::{Child, ChildStdin, ChildStdout, Command, Stdio};
+    use std::process::{Child, ChildStdin, ChildStdout, Command};
     use std::sync::{Arc, mpsc};
     use std::thread;
     use std::time::Duration;
 
     use lunarlight_mcp::{Ask, Content, Info, Limits, Outcome, Server, Tool, ToolResult};
     use lunarlight_mcp_tokio::{Caller, Ended, Serve};
+    use lunarlight_testkit::Program;
     use rustix::process::{Pid, Signal, kill_process};
     use tokio::sync::Notify;
 
@@ -127,13 +128,10 @@ mod process {
     impl Running {
         /// `program`, greeted.
         fn started(program: &str) -> Self {
-            let mut child = Command::new(std::env::current_exe().unwrap())
-                .args(["--exact", "process::program", "--nocapture"])
-                .env(PROGRAM, program)
-                .stdin(Stdio::piped())
-                .stdout(Stdio::piped())
-                .stderr(Stdio::piped())
-                .spawn()
+            let mut child = Program::new(std::env::current_exe().unwrap())
+                .arguments(["--exact", "process::program", "--nocapture"])
+                .variable(PROGRAM, program)
+                .started()
                 .unwrap();
             let input = child.stdin.take();
             let output = BufReader::new(child.stdout.take().unwrap());

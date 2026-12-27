@@ -22,8 +22,8 @@ tokio = { workspace = true, features = ["io-util", "macros", "rt", "sync", "time
 rustix = { workspace = true, features = ["stdio"] }
 
 [dev-dependencies]
-# The runner of the shared vectors.
-lunarlight-testkit = { workspace = true, features = ["described", "vectors"] }
+# The runner of the shared vectors, and a program that a test starts.
+lunarlight-testkit = { workspace = true, features = ["described", "program", "vectors"] }
 serde_json.workspace = true
 
 # A child process told to stop.
