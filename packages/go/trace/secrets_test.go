@@ -54,6 +54,16 @@ func heldBack(t *testing.T, what string, shown []string) {
 	}
 }
 
+// exposed is the value of the header called name, and nothing where there is none.
+func exposed(headers []trace.ExportHeader, name string) string {
+	for _, header := range headers {
+		if header.Name == name {
+			return header.Value.Expose()
+		}
+	}
+	return ""
+}
+
 func TestAnEndpointAndAnExportShowTheirHostAlone(t *testing.T) {
 	endpoint, err := trace.JSONEndpoint(
 		secret.New(address),
@@ -97,13 +107,7 @@ func TestAnEndpointAndAnExportShowTheirHostAlone(t *testing.T) {
 	if export.URL().Expose() != address {
 		t.Error("the export's address is not the endpoint's")
 	}
-	var authorization string
-	for _, header := range export.Headers() {
-		if header.Name == "authorization" {
-			authorization = header.Value.Expose()
-		}
-	}
-	if authorization != "Bearer "+token {
+	if exposed(export.Headers(), "authorization") != "Bearer "+token {
 		t.Error("the export's authorization is not the endpoint's")
 	}
 	for name, held := range map[string]any{"the endpoint": endpoint, "the export": export} {

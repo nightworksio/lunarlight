@@ -511,66 +511,83 @@ func answers(given map[string]any) (any, error) {
 	if err != nil {
 		return nil, err
 	}
-	at := &clock{}
 	switch signal, _ := given["signal"].(string); signal {
 	case "traces":
-		random := bytes.NewReader(bytes.Repeat([]byte{1}, drawnEach*int(records)))
-		tracer, err := trace.NewTracer("answered", sending, redactor(), trace.Options{Clock: at.now, Random: random})
-		if err != nil {
-			return nil, err
-		}
-		for range records {
-			made, err := tracer.Begin("sent", trace.Kind("internal"), nil)
-			if err != nil {
-				return nil, err
-			}
-			if made == nil {
-				return nil, errors.New("a span was not begun")
-			}
-			if err := made.End(); err != nil {
-				return nil, err
-			}
-		}
-		sent, err := tracer.Take()
-		if err != nil {
-			return nil, err
-		}
-		return tracer.Settle(sent, answer, nil)
+		return answeredTraces(records, sending, answer)
 	case "metrics":
-		meter, err := trace.NewMeter("answered", redactor(), trace.Temporality("cumulative"), trace.Options{Clock: at.now})
-		if err != nil {
-			return nil, err
-		}
-		counter, err := meter.Counter("sent", "", "")
-		if err != nil {
-			return nil, err
-		}
-		for record := range records {
-			if err := counter.Add(1, trace.Int("record", record)); err != nil {
-				return nil, err
-			}
-		}
-		sent, err := meter.Take(sending)
-		if err != nil {
-			return nil, err
-		}
-		return meter.Settle(sent, answer, nil)
+		return answeredMetrics(records, sending, answer)
 	default:
-		logger, err := trace.NewLogger("answered", sending, redactor(), trace.Options{Clock: at.now})
-		if err != nil {
-			return nil, err
-		}
-		for range records {
-			if err := logger.Emit(trace.Severity("info"), "sent", nil); err != nil {
-				return nil, err
-			}
-		}
-		sent, err := logger.Take()
-		if err != nil {
-			return nil, err
-		}
-		return logger.Settle(sent, answer, nil)
+		return answeredLogs(records, sending, answer)
 	}
+}
+
+// answeredTraces is what answer says of an export of as many spans as records.
+func answeredTraces(records int64, sending *trace.Endpoint, answer trace.Sent) (any, error) {
+	at := &clock{}
+	random := bytes.NewReader(bytes.Repeat([]byte{1}, drawnEach*int(records)))
+	tracer, err := trace.NewTracer("answered", sending, redactor(), trace.Options{Clock: at.now, Random: random})
+	if err != nil {
+		return nil, err
+	}
+	for range records {
+		made, err := tracer.Begin("sent", trace.Kind("internal"), nil)
+		if err != nil {
+			return nil, err
+		}
+		if made == nil {
+			return nil, errors.New("a span was not begun")
+		}
+		if err := made.End(); err != nil {
+			return nil, err
+		}
+	}
+	sent, err := tracer.Take()
+	if err != nil {
+		return nil, err
+	}
+	return tracer.Settle(sent, answer, nil)
+}
+
+// answeredMetrics is what answer says of an export of as many series as records.
+func answeredMetrics(records int64, sending *trace.Endpoint, answer trace.Sent) (any, error) {
+	at := &clock{}
+	meter, err := trace.NewMeter("answered", redactor(), trace.Temporality("cumulative"), trace.Options{Clock: at.now})
+	if err != nil {
+		return nil, err
+	}
+	counter, err := meter.Counter("sent", "", "")
+	if err != nil {
+		return nil, err
+	}
+	for record := range records {
+		if err := counter.Add(1, trace.Int("record", record)); err != nil {
+			return nil, err
+		}
+	}
+	sent, err := meter.Take(sending)
+	if err != nil {
+		return nil, err
+	}
+	return meter.Settle(sent, answer, nil)
+}
+
+// answeredLogs is what answer says of an export of as many logs as records.
+func answeredLogs(records int64, sending *trace.Endpoint, answer trace.Sent) (any, error) {
+	at := &clock{}
+	logger, err := trace.NewLogger("answered", sending, redactor(), trace.Options{Clock: at.now})
+	if err != nil {
+		return nil, err
+	}
+	for range records {
+		if err := logger.Emit(trace.Severity("info"), "sent", nil); err != nil {
+			return nil, err
+		}
+	}
+	sent, err := logger.Take()
+	if err != nil {
+		return nil, err
+	}
+	return logger.Settle(sent, answer, nil)
 }
 
 // redactor is a redactor of the rules that ship.
@@ -594,6 +611,30 @@ func refused(err error) (string, bool) {
 		return state.Kind(), true
 	}
 	return "", false
+}
+
+// received is the answer to a context/ case: what its headers hand on.
+func received(given map[string]any) (any, error) {
+	listed, _ := given["headers"].([]any)
+	var headers []trace.Header
+	for _, one := range listed {
+		pair, _ := vectors.Texts(one)
+		if len(pair) != 2 {
+			return nil, fmt.Errorf("%v is no header", one)
+		}
+		headers = append(headers, trace.Header{Name: pair[0], Value: pair[1]})
+	}
+	read, err := trace.Received(headers)
+	if err != nil {
+		return nil, err
+	}
+	if read == nil {
+		return map[string]any{"ok": nil}, nil
+	}
+	return map[string]any{"ok": map[string]any{
+		"trace_id": read.TraceID, "parent_id": read.SpanID, "sampled": read.Sampled,
+		"tracestate": read.State.Members(),
+	}}, nil
 }
 
 // answer is what this package answers for the vector of name, in the shape
@@ -624,26 +665,7 @@ func answer(name string, given map[string]any) (any, error) {
 		}
 		return map[string]any{"ok": map[string]any{"members": state.Members(), "written": state.String()}}, nil
 	case "context":
-		listed, _ := given["headers"].([]any)
-		var headers []trace.Header
-		for _, one := range listed {
-			pair, _ := vectors.Texts(one)
-			if len(pair) != 2 {
-				return nil, fmt.Errorf("%v is no header", one)
-			}
-			headers = append(headers, trace.Header{Name: pair[0], Value: pair[1]})
-		}
-		received, err := trace.Received(headers)
-		if err != nil {
-			return nil, err
-		}
-		if received == nil {
-			return map[string]any{"ok": nil}, nil
-		}
-		return map[string]any{"ok": map[string]any{
-			"trace_id": received.TraceID, "parent_id": received.SpanID, "sampled": received.Sampled,
-			"tracestate": received.State.Members(),
-		}}, nil
+		return received(given)
 	case "traces":
 		read, err := traces(name, given)
 		return map[string]any{"ok": read}, err
