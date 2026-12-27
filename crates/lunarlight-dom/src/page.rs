@@ -1,6 +1,6 @@
 //! What the parts of a page are told by the page, and do to it.
 
-use lunarlight_parts::{Attribute, Dialog, Direction, Key, Notices, Plan, View};
+use lunarlight_parts::{Attribute, Dialog, Direction, Key, Notices, Plan, Pressed, View};
 use wasm_bindgen::{JsCast as _, JsValue};
 use web_sys::{
     Document, Element, Event, History, HtmlDialogElement, HtmlElement, KeyboardEvent, Window,
@@ -29,22 +29,24 @@ pub fn dress(element: &Element, attributes: &[Attribute]) -> Result<(), JsValue>
     Ok(())
 }
 
-/// The key `event` tells of, where a part of a page may answer it: none that
-/// is pressed with a modifier, which is a shortcut's or the browser's, and
-/// none an input method has. A `keydown` with no `key`, which a browser sends
-/// to a field it fills in, is none. Where the part does answer it, the event is
-/// kept from the browser, which would scroll the page.
+/// The key `event` tells of, where a part of a page may answer it, and
+/// whether Shift was held, by which rows are chosen. None that is pressed with
+/// another modifier, which is a shortcut's or the browser's, and none an input
+/// method has. A `keydown` with no `key`, which a browser sends to a field it
+/// fills in, is none. Where the part does answer it, the event is kept from the
+/// browser, which would scroll the page.
 #[must_use]
-pub fn pressed(event: &KeyboardEvent) -> Option<Key> {
+pub fn pressed(event: &KeyboardEvent) -> Option<Pressed> {
     if !has_key(event) {
         return None;
     }
-    let modified = event.ctrl_key() || event.alt_key() || event.shift_key() || event.meta_key();
+    let modified = event.ctrl_key() || event.alt_key() || event.meta_key();
     let composing = event.is_composing() || event.key_code() == COMPOSING_CODE;
     if modified || composing {
         return None;
     }
-    Key::named(&event.key())
+    let shift = event.shift_key();
+    Key::named(&event.key()).map(|key| Pressed { key, shift })
 }
 
 /// The direction `element` is shown in, which its style or any element

@@ -36,8 +36,8 @@ For the parts:
 
 - `dress` gives an element its attributes, and takes from it those it is
   to lose.
-- `pressed` reads the key a part may answer, and `direction` the way the
-  part is shown.
+- `pressed` reads the key a part may answer, with Shift or alone, and
+  `direction` the way the part is shown.
 - `view`, `height` and `scroll` are for a list that draws only the rows
   near its view. `mark_value` and `mark_of` are where a person was in
   one, as an object the browser keeps until they come back.

@@ -63,13 +63,20 @@
             <thead>
                 <tr>
                     <th scope="col">What it does</th>
-                    <th scope="col">Keys</th>
+                    <th scope="col" colspan="2">Keys</th>
                 </tr>
             </thead>
             <tbody id="shortcuts"></tbody>
         </table>
 
         <h2 id="messages">Five thousand messages</h2>
+        <p>
+            <label for="order">Order</label>
+            <select id="order">
+                <option>Oldest first</option>
+                <option>Newest first</option>
+            </select>
+        </p>
         <p>
             <label for="filter">Only messages with</label>
             <input id="filter" autocomplete="off" />
@@ -84,6 +91,16 @@
                 <button id="sure-cancel" value="">Cancel</button>
             </form>
         </dialog>
+
+        <h2 id="pages-title">Pages</h2>
+        <ul id="pages" aria-labelledby="pages-title"></ul>
+
+        <h2>Content that comes late</h2>
+        <p>
+            <button id="late" type="button">Show what there is</button>
+            <span id="late-state"></span>
+        </p>
+        <h3 id="late-title" tabindex="-1" hidden>What was asked for</h3>
 
         <h2>Tabs</h2>
         <div id="tabs" aria-label="Chapters">

@@ -13,15 +13,16 @@ pub(crate) mod shown {
 
     use js_sys::{JSON, Math, Reflect};
     use lunarlight_dom::{
-        Listener, NotCopied, Timer, ask_before_closing, closed, copy, direction, dress, height,
-        listen, mark_of, mark_value, moment, open, platform, pressed, say, scroll, settle, view,
+        Listener, NotCopied, Timer, Waited, ask_before_closing, closed, copy, direction, dress,
+        height, listen, mark_of, mark_value, moment, open, platform, pressed, say, scroll, settle,
+        view,
     };
     use lunarlight_parts::{
-        Activation, Asking, Axis, Changed, Dialog, Field, Key, Leave, Leaving, List, Mark, Move,
-        Name, Notices, Plan, Role, State, Step, Tabs, Urgency, Walked, Way, id,
+        Activation, Asking, Axis, Changed, Dialog, Edge, Field, Key, Leave, Leaving, List, Mark,
+        Move, Name, Notices, Plan, Role, State, Step, Tabs, Urgency, Walked, Way, id,
     };
     use lunarlight_shortcuts::{
-        Error, Keys, Platform, Scope, Shortcut, Shortcuts, Way as Spared, english,
+        Answer, Error, Keys, Platform, Scope, Shortcut, Shortcuts, Way as Spared, english,
     };
     use wasm_bindgen::prelude::*;
     use web_sys::{
@@ -32,6 +33,8 @@ pub(crate) mod shown {
     const ROWS: usize = 5_000;
     /// How long a person pauses before their name is checked.
     const PAUSE_MS: u64 = 500;
+    /// How long the content that comes late takes, which is made up here.
+    const LATE_MS: u64 = 2_000;
     /// How long the check, which is made up here, takes.
     const CHECK_MS: u64 = 1_500;
 
@@ -311,8 +314,10 @@ pub(crate) mod shown {
     /// before one is deleted.
     fn rows(page: &Rc<Page>) -> Result<Rc<RefCell<Rows>>, JsValue> {
         let all: Vec<String> = (1..=ROWS).map(|at| at.to_string()).collect();
-        let mut list = List::new("rows", Role::Listbox, all.clone(), 32)
-            .map_err(|error| JsValue::from(error.to_string()))?;
+        let list = List::new("rows", Role::Listbox, all.clone(), 32);
+        let mut list = list
+            .map_err(|error| JsValue::from(error.to_string()))?
+            .several();
         // A page that is come back to is made anew, and its list with it.
         let entry = entry(page)?;
         let top = left(page, &entry)?.map(|mark| {
@@ -371,22 +376,14 @@ pub(crate) mod shown {
 
         let walked = Rc::clone(&rows);
         page.on("rows", "keydown", move |page, event| {
-            let Some(key) = pressed(event.unchecked_ref::<KeyboardEvent>()) else {
-                return Ok(());
-            };
-            let seen = view(&page.element("scroller")?, 0).height;
-            let mut rows = walked.borrow_mut();
-            if key == Key::Enter || key == Key::Space {
-                let active = rows.list.active().map(str::to_owned);
-                rows.list.choose(active.as_deref());
-                event.prevent_default();
-                return rows.draw(page);
-            }
-            let walked = rows.list.press(key, seen);
-            if walked.is_some() {
-                event.prevent_default();
-            }
-            rows.go(page, walked.and_then(Walked::moved))
+            walk(page, &mut walked.borrow_mut(), event.unchecked_ref())
+        })?;
+
+        let ordered = Rc::clone(&rows);
+        page.on("order", "change", move |page, _| {
+            let mut rows = ordered.borrow_mut();
+            rows.all.reverse();
+            rows.show(page).map(|_| ())
         })?;
 
         let clicked = Rc::clone(&rows);
@@ -398,6 +395,120 @@ pub(crate) mod shown {
             rows.go(page, moved)
         })?;
         Ok(rows)
+    }
+
+    /// Answers a key on the list: Enter chooses the row it is on and no other,
+    /// the space bar that one too, and Shift those that are walked over. A step
+    /// past the first row leads to the filter above it.
+    fn walk(page: &Page, rows: &mut Rows, event: &KeyboardEvent) -> Done {
+        let Some(pressed) = pressed(event) else {
+            return Ok(());
+        };
+        let active = rows.list.active().map(str::to_owned);
+        match (pressed.alone(), active) {
+            (Some(Key::Enter), active) => rows.list.choose(active.as_deref()),
+            (Some(Key::Space), Some(active)) => rows.list.toggle(&active),
+            _ => {
+                let seen = view(&page.element("scroller")?, 0).height;
+                let Some(walked) = rows.list.press(pressed, seen) else {
+                    return Ok(());
+                };
+                event.prevent_default();
+                return match walked {
+                    Walked::Past(Edge::Start) if !pressed.shift => page.focus("filter"),
+                    Walked::Past(_) => Ok(()),
+                    Walked::To(moved) => rows.go(page, Some(moved)),
+                };
+            }
+        }
+        event.prevent_default();
+        rows.draw(page)
+    }
+
+    /// A list of links, which stay links: a row has the role, and the link in
+    /// it the focus. A step past an end leads to what is beside the list.
+    fn pages(page: &Rc<Page>) -> Done {
+        let keys = ["first", "second", "third"].map(str::to_owned);
+        let list = List::new("pages", Role::Links, keys.to_vec(), 24)
+            .map_err(|error| JsValue::from(error.to_string()))?;
+        let root = page.element("pages")?;
+        for key in &keys {
+            let link = page.document.create_element("a")?;
+            link.set_id(&id("pages", key));
+            link.set_attribute("href", &format!("#{key}"))?;
+            link.set_text_content(Some(&format!("The {key} page")));
+            let row = page.document.create_element("li")?;
+            row.append_child(&link)?;
+            root.append_child(&row)?;
+        }
+        let show = move |page: &Page, list: &List| -> Done {
+            dress(&page.element("pages")?, &list.attributes())?;
+            for key in list.keys() {
+                let link = page.element(&id("pages", key))?;
+                dress(&link, &list.link(key).unwrap_or_default())?;
+                if let Some(row) = link.parent_element() {
+                    dress(&row, &list.row(key).unwrap_or_default())?;
+                }
+            }
+            Ok(())
+        };
+        show(page, &list)?;
+        let list = Rc::new(RefCell::new(list));
+
+        // A link the focus came to by Tab is the active one.
+        let focused = Rc::clone(&list);
+        page.on("pages", "focusin", move |page, event| {
+            let Ok(mut list) = focused.try_borrow_mut() else {
+                return Ok(());
+            };
+            let id = target(event);
+            list.go(id.strip_prefix("pages-").unwrap_or_default());
+            show(page, &list)
+        })?;
+        page.on("pages", "keydown", move |page, event| {
+            let mut list = list.borrow_mut();
+            let walked = pressed(event.unchecked_ref()).and_then(|key| list.press(key, 0));
+            let Some(walked) = walked else {
+                return Ok(());
+            };
+            event.prevent_default();
+            match walked {
+                Walked::To(moved) => {
+                    show(page, &list)?;
+                    page.focus(&moved.id)
+                }
+                Walked::Past(Edge::Start) => page.focus("delete"),
+                Walked::Past(Edge::End) => page.focus("late"),
+            }
+        })
+    }
+
+    /// Content that comes some time after it was asked for. The focus goes to
+    /// it only where the person did not go on in the meantime.
+    fn late(page: &Rc<Page>) -> Done {
+        let waiting = Rc::new(RefCell::new(None::<Timer>));
+        let shared = Rc::clone(page);
+        page.on("late", "click", move |page, _| {
+            page.write("late-state", "It is on its way")?;
+            page.element("late-title")?.set_attribute("hidden", "")?;
+            let on = Rc::clone(&shared);
+            let waited = Waited::from_here(&page.document);
+            let timer = Timer::new(&page.window, LATE_MS, move || {
+                let _ = come(&on, &waited);
+            })?;
+            *waiting.borrow_mut() = Some(timer);
+            Ok(())
+        })
+    }
+
+    /// Shows the content that was waited for since `waited`.
+    fn come(page: &Page, waited: &Waited) -> Done {
+        page.write("late-state", "It is there")?;
+        page.element("late-title")?.remove_attribute("hidden")?;
+        if waited.is_still_here(&page.document) {
+            page.focus("late-title")?;
+        }
+        Ok(())
     }
 
     /// The dialog that asks before a row is deleted.
@@ -648,7 +759,10 @@ pub(crate) mod shown {
             1_000,
             vec![Scope::over("page"), Scope::alone("dialog")],
             vec![
-                read(Does::Next, "Next message", "j")?.character(Spared::Setting),
+                read(Does::Next, "Next message", "j")?
+                    .or(Keys::read("Alt+ArrowDown")?)
+                    .character(Spared::Setting)
+                    .takes_over(),
                 read(Does::Delete, "Delete the message", "Delete")?,
                 read(Does::Save, "Save the text", "Primary+s")?.takes_over(),
                 read(Does::Text, "Go to the text", "g t")?.character(Spared::Setting),
@@ -680,9 +794,19 @@ pub(crate) mod shown {
             table.append_child(&row)?;
         }
         let (asked, page) = (Rc::clone(page), Rc::clone(page));
+        let there = Rc::clone(&rows);
         keep(listen(
             &asked.window.clone(),
-            move |press, now_ms| asked.shortcuts.borrow_mut().press(press, now_ms),
+            move |press, now_ms| {
+                let mut shortcuts = asked.shortcuts.borrow_mut();
+                let answer = shortcuts.press(press, now_ms);
+                // With no message to go to, the key is the browser's.
+                if answer == Answer::Act(Does::Next) && there.borrow().list.keys().is_empty() {
+                    shortcuts.decline();
+                    return Answer::Passed;
+                }
+                answer
+            },
             move |does| {
                 let _ = act(&page, &rows, does);
             },
@@ -743,6 +867,8 @@ pub(crate) mod shown {
         dress(&page.element("notices")?, &Urgency::Polite.region())?;
         let rows = rows(&page)?;
         dialog(&page, &rows)?;
+        pages(&page)?;
+        late(&page)?;
         tabs(&page)?;
         name(&page)?;
         invite(&page)?;

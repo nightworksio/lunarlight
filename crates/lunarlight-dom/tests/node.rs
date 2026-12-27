@@ -22,7 +22,8 @@ use lunarlight_dom::{
     view,
 };
 use lunarlight_parts::{
-    Attribute, Dialog, Direction, Key, List, Mark, Name, Notices, Plan, Role, Uncopied, View,
+    Attribute, Dialog, Direction, Key, List, Mark, Name, Notices, Plan, Pressed, Role, Uncopied,
+    View,
 };
 use lunarlight_shortcuts::{Answer, Input, Modifier, Platform, Press};
 use wasm_bindgen::{JsCast as _, JsValue};
@@ -244,12 +245,15 @@ fn an_element_is_given_attributes_and_loses_others() {
 }
 
 #[wasm_bindgen_test]
-fn a_part_answers_a_key_that_is_pressed_alone() {
+fn a_part_answers_a_key_that_is_pressed_alone_or_with_shift() {
     let down = |name: &str, value: JsValue| {
         pressed(&keydown(&[("key", "ArrowDown".into()), (name, value)]))
     };
-    assert_eq!(down("repeat", true.into()), Some(Key::Down));
-    for name in ["ctrlKey", "altKey", "shiftKey", "metaKey", "isComposing"] {
+    let key = Key::Down;
+    let pressed_with = |shift| Some(Pressed { key, shift });
+    assert_eq!(down("repeat", true.into()), pressed_with(false));
+    assert_eq!(down("shiftKey", true.into()), pressed_with(true));
+    for name in ["ctrlKey", "altKey", "metaKey", "isComposing"] {
         assert_eq!(down(name, true.into()), None, "{name}");
     }
     assert_eq!(down("keyCode", 229.into()), None);
