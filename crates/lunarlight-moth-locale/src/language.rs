@@ -37,8 +37,10 @@ impl Language {
     /// it the application's catalogs have it whole in, or English.
     ///
     /// It is read by whoever sent the request, so it is a [`Sentence`], which
-    /// has no private argument. It is a text: a page escapes it as it does
-    /// any other. The answer's `Content-Language` is [`Told::header`]'s.
+    /// has no private argument. What it is handed is shown as it is: the page
+    /// is the application's own, and nothing is withheld from it. It is a
+    /// text, which a page escapes as it does any other. The answer's
+    /// `Content-Language` is [`Told::header`]'s.
     #[must_use]
     pub fn say(&self, sentence: &Sentence<'_>) -> Told {
         let Told { text, language } = self.together([sentence]);
