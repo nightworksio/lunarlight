@@ -1,11 +1,11 @@
 // Detecting and reading a file: by the wasm module where it is given one, which answers the same and
 // sooner, and otherwise by this package's own reader.
 
-import { debugQuoted } from '@nightworksio/lunarlight-bytes';
 import { handoff, through } from '@nightworksio/lunarlight-handoff';
 import { nearest } from '@nightworksio/lunarlight-named';
 
 import { StatementError } from './error.ts';
+import * as messages from './messages.ts';
 import { check } from './own/check.ts';
 import { DEFAULTS, EARLIEST_YEAR, type Held, LATEST_YEAR } from './own/limit.ts';
 import { detect as detected, readAs } from './own/format.ts';
@@ -134,7 +134,7 @@ function own(
 ): Read {
     // What a caller written in JavaScript hands over may be anything.
     if (!whole(year) || year < EARLIEST_YEAR || year > LATEST_YEAR) {
-        throw new TypeError('the year is outside what a reader reads');
+        throw new TypeError(messages.unmadeYearOutOfReach().english);
     }
     const limits = held(given);
     let format: Format;
@@ -148,10 +148,11 @@ function own(
         const found = FORMATS.find((each) => each === named);
         if (found === undefined) {
             const meant = nearest(named, FORMATS);
-            const refused = `there is no format ${debugQuoted(named)}`;
-            throw new TypeError(
-                meant === undefined ? refused : `${refused}; did you mean ${debugQuoted(meant)}?`,
-            );
+            const refused =
+                meant === undefined
+                    ? messages.unmadeNoSuchFormat(named)
+                    : messages.unmadeNoSuchFormatMeant(named, meant);
+            throw new TypeError(refused.english);
         }
         format = found;
     }
@@ -172,10 +173,10 @@ function held(given: Limits | undefined): Held {
         }
         // The limit is the most a 64-bit signed number holds, as it is in PHP and in Rust.
         if (!whole(value) || value < 0 || value >= 2 ** 63) {
-            throw new TypeError('a limit is a whole number of zero or more');
+            throw new TypeError(messages.unmadeNotALimit().english);
         }
         if (!Object.hasOwn(DEFAULTS, name)) {
-            throw new TypeError(`there is no limit ${debugQuoted(name)}`);
+            throw new TypeError(messages.unmadeNoSuchLimit(name).english);
         }
         told[name as keyof Held] = value;
     }

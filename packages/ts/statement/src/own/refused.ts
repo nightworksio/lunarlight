@@ -1,100 +1,62 @@
 // The refusals of the package's own reader, worded as the Rust crate words them. Each says where
 // the reader stopped, by a line counted from one or by a limit, and nothing the file holds.
 
-import { numbered } from '@nightworksio/lunarlight-bytes';
-
 import { StatementError } from '../error.ts';
+import * as messages from '../messages.ts';
 
 export const tooLarge = (limit: number): StatementError =>
-    new StatementError('too_large', `the file is larger than ${numbered(limit, 'byte', 'bytes')}`);
+    new StatementError('too_large', messages.kindTooLarge(limit));
 export const lineTooLong = (line: number, limit: number): StatementError =>
-    new StatementError(
-        'line_too_long',
-        `line ${line} is longer than ${numbered(limit, 'byte', 'bytes')}`,
-    );
+    new StatementError('line_too_long', messages.kindLineTooLong(line, limit));
 export const tooManyLines = (limit: number): StatementError =>
-    new StatementError(
-        'too_many_lines',
-        `the file has more than ${numbered(limit, 'line', 'lines')}`,
-    );
+    new StatementError('too_many_lines', messages.kindTooManyLines(limit));
 export const fieldTooLong = (line: number, limit: number): StatementError =>
-    new StatementError(
-        'field_too_long',
-        `the field ending on line ${line} is longer than ${numbered(limit, 'byte', 'bytes')}`,
-    );
+    new StatementError('field_too_long', messages.kindFieldTooLong(line, limit));
 export const tooManyCells = (line: number, limit: number): StatementError =>
-    new StatementError(
-        'too_many_cells',
-        `the row on line ${line} has more than ${numbered(limit, 'cell', 'cells')}`,
-    );
+    new StatementError('too_many_cells', messages.kindTooManyCells(line, limit));
 export const tooManyFileCells = (limit: number): StatementError =>
-    new StatementError(
-        'too_many_file_cells',
-        `the file has more than ${numbered(limit, 'cell', 'cells')}`,
-    );
+    new StatementError('too_many_file_cells', messages.kindTooManyFileCells(limit));
 export const tooManyEntries = (limit: number): StatementError =>
-    new StatementError(
-        'too_many_entries',
-        `the file holds more than ${numbered(limit, 'entry', 'entries')}`,
-    );
+    new StatementError('too_many_entries', messages.kindTooManyEntries(limit));
 export const tooDeep = (limit: number): StatementError =>
-    new StatementError(
-        'too_deep',
-        `the XML nests deeper than ${numbered(limit, 'element', 'elements')}`,
-    );
-export const notText = (): StatementError =>
-    new StatementError('not_text', 'the file is not text in the encoding its format uses');
+    new StatementError('too_deep', messages.kindTooDeep(limit));
+export const notText = (): StatementError => new StatementError('not_text', messages.kindNotText());
 export const dtd = (line: number): StatementError =>
-    new StatementError('dtd', `line ${line} declares a document type`);
+    new StatementError('dtd', messages.kindDtd(line));
 export const entity = (line: number): StatementError =>
-    new StatementError('entity', `line ${line} refers to an entity XML does not define`);
+    new StatementError('entity', messages.kindEntity(line));
 export const notThisFormat = (): StatementError =>
-    new StatementError('not_this_format', 'the file is not the format it was read as');
+    new StatementError('not_this_format', messages.kindNotThisFormat());
 export const malformed = (line: number): StatementError =>
-    new StatementError('malformed', `line ${line} is not shaped as the format requires`);
+    new StatementError('malformed', messages.kindMalformed(line));
 export const badTotal = (line: number): StatementError =>
-    new StatementError(
-        'bad_total',
-        `the totals on line ${line} are not those of the records before it`,
-    );
+    new StatementError('bad_total', messages.kindBadTotal(line));
 export const badAmount = (line: number): StatementError =>
-    new StatementError('bad_amount', `the amount on line ${line} is not a number`);
+    new StatementError('bad_amount', messages.kindBadAmount(line));
 export const amountOutOfRange = (line: number): StatementError =>
-    new StatementError('amount_out_of_range', `the amount on line ${line} is too large`);
+    new StatementError('amount_out_of_range', messages.kindAmountOutOfRange(line));
 export const badDate = (line: number): StatementError =>
-    new StatementError('bad_date', `the date on line ${line} is not a day`);
+    new StatementError('bad_date', messages.kindBadDate(line));
 export const badCurrency = (line: number): StatementError =>
-    new StatementError('bad_currency', `the currency on line ${line} is not three letters`);
+    new StatementError('bad_currency', messages.kindBadCurrency(line));
 export const badDirection = (line: number): StatementError =>
-    new StatementError(
-        'bad_direction',
-        `line ${line} does not say whether the money came in or went out`,
-    );
+    new StatementError('bad_direction', messages.kindBadDirection(line));
 export const noAccount = (line: number): StatementError =>
-    new StatementError('no_account', `the entry on line ${line} comes before any account is named`);
+    new StatementError('no_account', messages.kindNoAccount(line));
 export const noCurrency = (line: number): StatementError =>
-    new StatementError(
-        'no_currency',
-        `the entry on line ${line} comes before any currency is stated`,
-    );
+    new StatementError('no_currency', messages.kindNoCurrency(line));
 export const noDate = (line: number): StatementError =>
-    new StatementError('no_date', `the entry on line ${line} states no day`);
+    new StatementError('no_date', messages.kindNoDate(line));
 export const missingColumn = (name: string): StatementError =>
-    new StatementError('missing_column', `the header has no \`${name}\` column`);
+    new StatementError('missing_column', messages.kindMissingColumn(name));
 export const duplicateColumn = (): StatementError =>
-    new StatementError('duplicate_column', 'the header names a column twice');
+    new StatementError('duplicate_column', messages.kindDuplicateColumn());
 export const raggedRow = (line: number): StatementError =>
-    new StatementError('ragged_row', `the row on line ${line} is not as wide as the header`);
+    new StatementError('ragged_row', messages.kindRaggedRow(line));
 export const unknownEvent = (line: number): StatementError =>
-    new StatementError(
-        'unknown_event',
-        `the row on line ${line} is of an event the profile does not know`,
-    );
+    new StatementError('unknown_event', messages.kindUnknownEvent(line));
 export const unsupportedLanguage = (): StatementError =>
-    new StatementError(
-        'unsupported_language',
-        'the header matches no language the reader has a profile for',
-    );
+    new StatementError('unsupported_language', messages.kindUnsupportedLanguage());
 
 /**
  * What is wrong with one value, before the reader that holds the line number turns it into a

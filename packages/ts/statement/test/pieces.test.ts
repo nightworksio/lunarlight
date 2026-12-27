@@ -276,6 +276,7 @@ test('each refusal is worded as the Rust crate words it', () => {
     ];
     for (const [error, kind, message] of said) {
         expect([error.kind, error.message]).toEqual([kind, message]);
+        expect(error.said?.id).toBe(`statement.kind.${kind}`);
     }
 });
 

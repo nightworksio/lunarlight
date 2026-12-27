@@ -132,6 +132,8 @@ test('a refusal is a StatementError of its kind, and a request that cannot be re
         kind: 'too_large',
         name: 'StatementError',
         message: 'the file is larger than 8 bytes',
+        // The module hands over no id.
+        said: undefined,
     });
     const typed = await thrown(failed('request', 'there is no format "pdf"'));
     expect(typed).toBeInstanceOf(TypeError);

@@ -33,6 +33,7 @@
     "@nightworksio/lunarlight-calendar": "workspace:^",
     "@nightworksio/lunarlight-csv": "workspace:^",
     "@nightworksio/lunarlight-handoff": "workspace:^",
-    "@nightworksio/lunarlight-named": "workspace:^"
+    "@nightworksio/lunarlight-named": "workspace:^",
+    "@nightworksio/lunarlight-said": "workspace:^"
   }
 }
