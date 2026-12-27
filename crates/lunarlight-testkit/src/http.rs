@@ -1,5 +1,6 @@
 //! A client that answers what a test scripted.
 
+use std::fmt;
 use std::time::Duration;
 
 use lunarlight_http::{Headers, Http, HttpError, Method, Request, Response, UnansweredKind};
@@ -54,12 +55,22 @@ pub fn received(
 #[derive(Debug, Default)]
 pub struct ScriptedHttp(Script<Exchange, Request>);
 
-#[derive(Debug)]
 struct Exchange {
     method: Method,
     url: SecretText,
     answer: Result<Response, UnansweredKind>,
     when: When,
+}
+
+impl fmt::Debug for Exchange {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        f.debug_struct("Exchange")
+            .field("method", &self.method)
+            .field("url", &self.url.without_credentials())
+            .field("answer", &self.answer)
+            .field("when", &self.when)
+            .finish()
+    }
 }
 
 /// The request in a line, with its URL as an error shows it: without its
@@ -285,6 +296,21 @@ mod tests {
         );
         assert_eq!(format!("{strayed:?}"), strayed.to_string());
         assert!(!format!("{http:?}").contains(token));
+    }
+
+    #[test]
+    fn an_exchange_is_shown_without_what_its_url_asks() {
+        let exchange = Exchange {
+            method: Method::Get,
+            url: SecretText::plain(format!("{NOTES}?token=given")),
+            answer: Err(UnansweredKind::TimedOut),
+            when: When::Now,
+        };
+        assert_eq!(
+            format!("{exchange:?}"),
+            "Exchange { method: Get, url: \"https://api.example/notes?[REDACTED]\", \
+             answer: Err(TimedOut), when: Now }"
+        );
     }
 
     #[test]
