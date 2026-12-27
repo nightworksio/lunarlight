@@ -21,7 +21,7 @@ from typing import Any
 import pytest
 
 from lunarlight.redact import Gate, Learned, Redactor, spellings, spellings_in_either_case
-from lunarlight.secret import Bound, HoldsSecret, Secret, SecretText, without_secrets
+from lunarlight.secret import Bound, HoldsSecret, Lent, Secret, SecretText, without_secrets
 from lunarlight.trace import Endpoint, Export, Logger, Meter, Sent, Tracer
 from lunarlight.webhook import (
     IdTokenRules,
@@ -72,6 +72,14 @@ def traced() -> Export:
     return export
 
 
+def lent() -> None:
+    held = Lent()
+    held.place(HELD)
+    held.pieces(TEXT)
+    held.text([{"plain": "Bearer "}, {"secret": 0}])
+    assert (held.names()[0], held.bounds()[0], len(held.expose())) == ("API_TOKEN", None, 2)
+
+
 def flushed() -> None:
     meter = Meter("notes", Redactor(), "delta", clock=lambda: 1000.0)
     meter.counter("asked").add(1)
@@ -93,6 +101,8 @@ CALLS: dict[str, Callable[[], object]] = {
     "secret.HoldsSecret.__init__": lambda: HoldsSecret(HELD),
     "secret.HoldsSecret.name": lambda: HoldsSecret(HELD).name(),
     "secret.HoldsSecret.redacted": lambda: HoldsSecret(HELD).redacted(),
+    "secret.Lent.pieces": lent,
+    "secret.Lent.place": lent,
     "secret.Secret.__init__": lambda: Secret(VALUE),
     "secret.Secret.bound_to": lambda: HELD.bound_to(Bound(["api.example"])).bound_to(Bound([])),
     "secret.Secret.carried": lambda: HELD.only_to(["api.example"]).carried(),

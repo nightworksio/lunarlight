@@ -91,6 +91,15 @@ secret of another value made from one, such as a URL spelled again. Either
 goes where the text may, under the name of the one bound secret in it, or of
 its one secret where none is bound.
 
+## Lent to an engine
+
+`Lent` is how the kit's packages hand secrets to `lunarlight-native`: beside
+a request, whose JSON names each by its place. `place(secret)` adds one,
+`pieces(text)` those of a `SecretText`, and `text(written)` reads an answer
+back with the secrets that were lent. `names()`, `bounds()` and `expose()` are
+what crosses beside it: the name of each, the hosts it is bound to and its
+value. No secret is written into JSON.
+
 ## Withholding
 
 Another service's words often carry the credential it was handed: a driver

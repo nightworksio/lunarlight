@@ -22,6 +22,7 @@ from lunarlight.secret import (
     Bound,
     BoundError,
     HoldsSecret,
+    Lent,
     Login,
     Secret,
     SecretText,
@@ -31,6 +32,7 @@ from lunarlight.secret import (
     redaction,
     without_secrets,
 )
+from lunarlight_native import Fault
 from lunarlight_testing import Offsetless
 
 VALUE = "hunter2-sk-live-0123456789"
@@ -311,3 +313,46 @@ def test_a_stand_in_holds_a_value_that_is_no_credential_and_shows_its_name() -> 
     assert STAND_IN.isascii()
     assert STAND_IN.isprintable()
     assert " " not in STAND_IN
+
+
+def test_what_is_lent_is_named_by_its_place_and_its_value_leaves_only_through_expose() -> None:
+    lent = Lent()
+    assert lent.place(Secret.named("API_KEY", VALUE)) == 0
+    assert lent.pieces(SecretText(["Bearer ", Secret("other"), "!"])) == [
+        {"plain": "Bearer "},
+        {"secret": 1},
+        {"plain": "!"},
+    ]
+    assert lent.names() == ["API_KEY", None]
+    assert lent.expose() == [VALUE, "other"]
+    assert lent.bounds() == [None, None]
+    assert set(shown(lent)[:3]) == {"Lent(2)"}
+    for showing in shown(lent):
+        assert VALUE not in showing
+    with pytest.raises(TypeError):
+        pickle.dumps(lent)
+    with pytest.raises(TypeError):
+        lent.place(VALUE)  # type: ignore[arg-type]
+    with pytest.raises(TypeError):
+        extend(Lent)
+
+
+def test_a_text_an_engine_answers_holds_the_secrets_that_were_lent() -> None:
+    lent = Lent()
+    key = Secret.named("API_KEY", VALUE).only_to(["api.example"])
+    lent.place(Secret("first"))
+    lent.place(key)
+    text = lent.text([{"plain": "wss://api.example/?token="}, {"secret": 1}])
+    assert text.segments == ("wss://api.example/?token=", key)
+    lent.place(key.bound_to(Bound([])))
+    lent.place(Secret("last").bound_to(Bound(["b.example", "a.example"]).over_plain()))
+    assert lent.bounds() == [
+        None,
+        (["api.example"], False),
+        ([], False),
+        (["a.example", "b.example"], True),
+    ]
+    assert lent.text("wss://api.example/").segments == ("wss://api.example/",)
+    for place in (-1, 4):
+        with pytest.raises(Fault):
+            lent.text([{"secret": place}])

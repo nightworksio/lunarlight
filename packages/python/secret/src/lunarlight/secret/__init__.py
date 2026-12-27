@@ -31,6 +31,9 @@ host by its place and its :class:`HostFault`, never by what it says.
 :class:`Carried` is what a request keeps of a bound secret written into
 bytes: its name and its hosts.
 
+:class:`Lent` is how a package hands secrets to an engine: beside a
+request, which names each by its place, so none is written into its JSON.
+
 A secret's value stays in Python: what the package holds of it is small,
 and crossing into a binding would cost more than the work. The hosts a
 secret is bound to are no secret, and the engine reads them, since an
@@ -44,6 +47,7 @@ from typing import Final
 import lunarlight_native
 
 from ._bound import Bound, BoundError, Carried, HostFault, Misdirected, MisdirectedKind
+from ._lent import Lent
 from ._names import ACCOUNT_WORDS, CREDENTIAL_WORDS, SECRET_HEADERS, WHOLE_WORDS, is_secret, plain_name
 from ._secret import (
     NAMED,
@@ -89,6 +93,7 @@ __all__ = [
     "Carried",
     "HoldsSecret",
     "HostFault",
+    "Lent",
     "Login",
     "Misdirected",
     "MisdirectedKind",
