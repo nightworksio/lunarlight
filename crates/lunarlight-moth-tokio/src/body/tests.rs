@@ -5,8 +5,7 @@ use std::sync::atomic::{AtomicUsize, Ordering};
 
 use http::{HeaderMap, HeaderValue, StatusCode};
 use lunarlight_moth::{Limits, Stage, StreamBounds, conformance};
-use lunarlight_port::poll_once;
-
+use lunarlight_testkit::answered;
 use tokio::sync::watch;
 
 use super::*;
@@ -81,10 +80,7 @@ fn carrying() -> Carrying {
 
 /// What `future`, which waits for nothing, answers.
 fn now<F: std::future::Future>(future: F) -> F::Output {
-    let Poll::Ready(answer) = poll_once(future) else {
-        panic!("it waits for nothing");
-    };
-    answer
+    answered(future).unwrap()
 }
 
 #[test]
