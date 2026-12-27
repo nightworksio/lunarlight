@@ -430,7 +430,7 @@ pub use query::{
     RateLimit, Unresolved, graphql_first,
 };
 pub use queue::{Asking, QueueEntry, QueueState, Queueing};
-pub use raw::{Raw, RawRead, ReadRaw};
+pub use raw::{Raw, RawRead, ReadRaw, RereadRaw};
 pub use release::{NewRelease, Release};
 pub use relisted::{Relisted, Relisting};
 pub use report::{

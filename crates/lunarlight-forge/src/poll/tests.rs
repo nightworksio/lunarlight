@@ -270,6 +270,26 @@ fn the_first_page_is_asked_only_for_a_change_and_an_answer_of_none_finds_nothing
 }
 
 #[test]
+fn a_304_to_a_first_page_asked_with_no_validators_is_refused() {
+    let forgejo = Api::codeberg().repository("a/b").unwrap();
+    for mut poll in [
+        // A first poll holds none.
+        github(Limits::default())
+            .issues(Which::All)
+            .read_back(Cursor::default(), 4),
+        // Forgejo's issues are asked with none, whatever the cursor holds.
+        forgejo
+            .issues(Which::All)
+            .read_back(read_to("2026-01-02T00:00:00Z", &["2"]), 4),
+    ] {
+        assert!(poll.start().headers.get("If-None-Match").is_none());
+        let refused = poll.answer(response(304, &[], "")).unwrap_err();
+        assert_eq!(refused.reason(), Kind::Answered);
+        assert_eq!(refused.status(), Some(304));
+    }
+}
+
+#[test]
 fn a_repository_that_is_not_there_finds_nothing_and_a_later_page_not_there_is_refused() {
     let list = github(Limits::default()).issues(Which::All);
     let (found, _) = polled(

@@ -1,7 +1,7 @@
 //! A listing asked again a page at a time with the validators each page
 //! was answered with, which reads every page again only where one changed.
 
-use lunarlight_http::{Flow, Request, Response, Step, Validators, status};
+use lunarlight_http::{Flow, Request, Response, Step, Validators};
 
 use crate::error::{Error, Kind};
 use crate::list::{End, List, Listed};
@@ -100,14 +100,17 @@ impl<T> Relisting<T> {
     fn ask(&mut self, number: usize) -> Request {
         self.asking = number;
         let request = self.list.numbered(number);
-        let known = number
-            .checked_sub(1)
-            .and_then(|at| self.known.get(at))
-            .filter(|_| self.changed.is_none());
-        match known {
+        match self.asked_with(number) {
             Some(validators) => validators.asked(request),
             None => request,
         }
+    }
+
+    /// The validators the page numbered `number` is asked with, where no page
+    /// has changed yet and the validators name it.
+    fn asked_with(&self, number: usize) -> Option<&Validators> {
+        let known = number.checked_sub(1).and_then(|at| self.known.get(at));
+        known.filter(|_| self.changed.is_none())
     }
 
     /// The page after the changed one and those read past it, or what was
@@ -172,7 +175,8 @@ impl<T> Flow for Relisting<T> {
     fn answer(&mut self, response: Response) -> Result<Step<Self::Output>, Error> {
         let number = self.asking;
         let known = self.known.len();
-        if self.changed.is_none() && number <= known && response.status == status::NOT_MODIFIED {
+        let asked_with = self.asked_with(number);
+        if asked_with.is_some_and(|validators| validators.unchanged(&response)) {
             self.read.push(None);
             let pages = self.list.limits().most_pages();
             if number >= known && number >= pages {

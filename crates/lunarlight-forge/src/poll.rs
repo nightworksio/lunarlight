@@ -79,7 +79,7 @@
 
 use std::convert::identity;
 
-use lunarlight_http::{Cursor, Flow, Polled, ReadBack, Request, Response, Stamped, Step, status};
+use lunarlight_http::{Cursor, Flow, Polled, ReadBack, Request, Response, Stamped, Step};
 
 use crate::activity::Activity;
 use crate::alert::Alert;
@@ -237,6 +237,11 @@ impl<T: Pollable> List<T> {
             None => (list, false),
         };
         let whole = since || by_made;
+        let reading = match (by_made, since) {
+            (true, _) => Reading::Whole,
+            (false, true) => Reading::Since,
+            (false, false) => Reading::Back,
+        };
         let page = list.page_size();
         let remembered = if whole && T::untimed() {
             most_pages.saturating_mul(page)
@@ -246,11 +251,10 @@ impl<T: Pollable> List<T> {
         Poll {
             list,
             remembered,
-            read: reading(&cursor, most_pages, whole),
+            read: reading.after(&cursor, most_pages),
             before: cursor,
             most: most_pages,
-            whole,
-            conditional: !by_made,
+            reading,
             found: Vec::new(),
         }
     }
@@ -286,13 +290,31 @@ impl<T> Judged<T> {
     }
 }
 
-/// The read of a listing after the poll that left `before`, reading at
-/// most `most` pages, and every page where it is read `whole`.
-fn reading(before: &Cursor, most: usize, whole: bool) -> ReadBack {
-    if whole {
-        ReadBack::whole(before.clone(), most)
-    } else {
-        ReadBack::new(before.clone(), most)
+/// How far a poll reads its listing.
+#[derive(Debug, Clone, Copy)]
+enum Reading {
+    /// To what the poll before had read, by when each item last changed.
+    Back,
+    /// Whole, as it is held to what changed since the cursor's mark: by when
+    /// each item last changed, so where its first page did not change,
+    /// nothing past it did.
+    Since,
+    /// Whole, as it is by when each item was made, as Forgejo lists issues:
+    /// its first page says nothing of those past it, and is asked with no
+    /// validators.
+    Whole,
+}
+
+impl Reading {
+    /// The read of the listing after the poll that left `before`, reading at
+    /// most `most` pages.
+    fn after(self, before: &Cursor, most: usize) -> ReadBack {
+        let before = before.clone();
+        match self {
+            Self::Back => ReadBack::new(before, most),
+            Self::Since => ReadBack::whole(before, most).conditional(),
+            Self::Whole => ReadBack::whole(before, most),
+        }
     }
 }
 
@@ -302,7 +324,8 @@ fn reading(before: &Cursor, most: usize, whole: bool) -> ReadBack {
 /// to the token.
 ///
 /// Its first page asks only for what changed since the cursor's
-/// validators, and a `304` to it finds nothing, the cursor kept; a
+/// validators, and a `304` to it finds nothing, the cursor kept, but
+/// where the cursor holds none, a `304` is refused, as nobody asked for it; a
 /// Forgejo listing of issues and GitLab's vulnerabilities are asked with
 /// none, as the module doc says.
 /// Each page after is the one the listing names next, as [`List`] finds
@@ -326,12 +349,7 @@ pub struct Poll<T> {
     list: List<T>,
     before: Cursor,
     most: usize,
-    /// Whether the listing is read whole: where it is held to what changed
-    /// since the cursor's mark, or listed by when each was made.
-    whole: bool,
-    /// Whether the first page is asked with the cursor's validators: not
-    /// where the listing is by when each was made, as Forgejo lists issues.
-    conditional: bool,
+    reading: Reading,
     read: ReadBack,
     found: Vec<Judged<T>>,
     /// How many ids the next cursor remembers.
@@ -385,17 +403,10 @@ impl<T: Pollable> Poll<T> {
 
     /// The request for the first page, the read begun again.
     fn begin(&mut self) -> Request {
-        self.read = reading(&self.before, self.most, self.whole);
+        self.read = self.reading.after(&self.before, self.most);
         self.found.clear();
-        // A read whole asks with no validators of its own, and a listing
-        // of issues by when each last changed is asked with them all the
-        // same: where its first page did not change, nothing past it did.
         let first = self.list.start();
-        if self.conditional {
-            self.before.asked(first)
-        } else {
-            first
-        }
+        self.read.asked(first)
     }
 
     /// What `response` comes to: each item it lists kept where it is
@@ -413,7 +424,7 @@ impl<T: Pollable> Poll<T> {
         every: bool,
         hand: fn(Judged<T>) -> U,
     ) -> Result<Step<Option<Polled<U>>>, Error> {
-        if self.list.on_first() && response.status == status::NOT_MODIFIED {
+        if self.read.unchanged(response) {
             self.read.page(response, &[]);
             return Ok(self.done(hand));
         }

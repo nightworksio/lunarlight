@@ -55,7 +55,7 @@ use std::collections::BTreeMap;
 
 use lunarlight_forge::{
     AlertTool, Confirming, Details, Entry, Error, File, Flow, Image, ImageTag, Issue, IssueCounts,
-    Milestone, Owner, OwnerKind, RawRead, Repository, SquashOption, Step, Validators, Which,
+    Milestone, Owner, OwnerKind, Raw, RawRead, Repository, SquashOption, Step, Validators, Which,
 };
 use lunarlight_testkit::exchange::response;
 use serde::Deserialize;
@@ -217,10 +217,9 @@ pub(crate) fn flow(
             repository
                 .raw(&path, asked.reference.as_deref())
                 .map(|flow| match &asked.etag {
-                    Some(etag) => flow.conditional(etag),
-                    None => flow,
+                    Some(etag) => got(flow.conditional(etag), reread),
+                    None => got(flow, raw),
                 })
-                .map(|flow| got(flow, raw))
         }
         "file_at" => {
             let asked: Placed = read(value);
@@ -364,13 +363,17 @@ fn sized(found: &Entry) -> Json {
     written
 }
 
-fn raw(read: &RawRead) -> Json {
+fn raw(read: &Raw) -> Json {
+    json!({
+        "base64": lunarlight_encoding::encode_base64(read.content()),
+        "etag": read.etag(),
+    })
+}
+
+fn reread(read: &RawRead) -> Json {
     match read {
         RawRead::Unchanged => json!("unchanged"),
-        RawRead::Read(raw) => json!({
-            "base64": lunarlight_encoding::encode_base64(raw.content()),
-            "etag": raw.etag(),
-        }),
+        RawRead::Read(read) => raw(read),
     }
 }
 

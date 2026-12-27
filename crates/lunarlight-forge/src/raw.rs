@@ -66,7 +66,8 @@ pub enum RawRead {
 
 /// The flow that reads a file's bytes as they are: them, or nothing where
 /// there is no such file, reference or repository, or none the token is
-/// shown.
+/// shown. That they are unchanged is an answer of
+/// [`conditional`](Self::conditional)'s flow alone.
 #[derive(Debug)]
 pub struct ReadRaw {
     forge: Forge,
@@ -77,16 +78,29 @@ impl ReadRaw {
     /// The same read, of the bytes alone where they are not those the
     /// forge answered `etag` with: an `If-None-Match`, which every forge
     /// answers `304` where they are, and which is left out where no header
-    /// can carry it.
+    /// can carry it. A `304` to a request that carries none is refused, as
+    /// the forge then said that nothing changed since nothing.
     #[must_use]
-    pub fn conditional(mut self, etag: &str) -> Self {
-        self.request = Validators::given(Some(etag), None).asked(self.request);
-        self
+    pub fn conditional(self, etag: &str) -> RereadRaw {
+        RereadRaw {
+            read: self,
+            held: Validators::given(Some(etag), None),
+        }
+    }
+
+    /// The file `response` holds, or nothing where there is none.
+    fn found(&self, response: &Response) -> Result<Option<Raw>, Error> {
+        if response.status == status::NOT_FOUND {
+            return Ok(None);
+        }
+        let content = checked(self.forge, response)?.to_vec();
+        let etag = Validators::of(response).etag().map(ToOwned::to_owned);
+        Ok(Some(Raw { content, etag }))
     }
 }
 
 impl Flow for ReadRaw {
-    type Output = Option<RawRead>;
+    type Output = Option<Raw>;
     type Error = Error;
 
     fn start(&mut self) -> Request {
@@ -98,14 +112,39 @@ impl Flow for ReadRaw {
     /// Where the forge refuses, or answers more than the request reads:
     /// [`Kind::TooLong`](crate::Kind::TooLong).
     fn answer(&mut self, response: Response) -> Result<Step<Self::Output>, Error> {
-        match response.status {
-            status::NOT_FOUND => return Ok(Step::Done(None)),
-            status::NOT_MODIFIED => return Ok(Step::Done(Some(RawRead::Unchanged))),
-            _ => {}
-        }
-        let content = checked(self.forge, &response)?.to_vec();
-        let etag = Validators::of(&response).etag().map(ToOwned::to_owned);
-        Ok(Step::Done(Some(RawRead::Read(Raw { content, etag }))))
+        self.found(&response).map(Step::Done)
+    }
+}
+
+/// The flow that reads a file's bytes again, as [`ReadRaw::conditional`]
+/// makes it: them, or that they are as they were, or nothing where there is
+/// no such file, reference or repository, or none the token is shown.
+#[derive(Debug)]
+pub struct RereadRaw {
+    read: ReadRaw,
+    /// The `ETag` they were answered with, where a header can carry it.
+    held: Validators,
+}
+
+impl Flow for RereadRaw {
+    type Output = Option<RawRead>;
+    type Error = Error;
+
+    fn start(&mut self) -> Request {
+        self.held.asked(self.read.start())
+    }
+
+    /// # Errors
+    ///
+    /// As [`ReadRaw`]'s, and where the forge answers `304` to a request that
+    /// carried no `ETag`: [`Kind::Answered`](crate::Kind::Answered).
+    fn answer(&mut self, response: Response) -> Result<Step<Self::Output>, Error> {
+        let read = if self.held.unchanged(&response) {
+            Some(RawRead::Unchanged)
+        } else {
+            self.read.found(&response)?.map(RawRead::Read)
+        };
+        Ok(Step::Done(read))
     }
 }
 
@@ -226,7 +265,7 @@ mod tests {
         let came = read
             .answer(response(200, &[("ETag", "\"7\"")], "token = x"))
             .unwrap();
-        assert!(matches!(&came, Step::Done(Some(RawRead::Read(read))) if *read == raw));
+        assert!(matches!(&came, Step::Done(Some(read)) if *read == raw));
         assert_eq!(
             (raw.content(), raw.etag()),
             (&b"token = x"[..], Some("\"7\""))
@@ -257,10 +296,30 @@ mod tests {
             etag: None,
         };
         assert_eq!(bare.etag(), None);
-        assert_eq!(untagged, Some(RawRead::Read(bare)));
+        assert_eq!(untagged, Some(bare.clone()));
+        let changed = answered(
+            gitlab.raw("a", None).unwrap().conditional("\"7\""),
+            200,
+            "x",
+        );
+        assert_eq!(changed.unwrap(), Some(RawRead::Read(bare)));
         let refused = answered(gitlab.raw("a", None).unwrap(), 403, "").unwrap_err();
         assert_eq!(refused.reason(), Kind::Forbidden);
-        let unasked = gitlab.raw("a", None).unwrap().conditional("\"é\"");
-        assert_eq!(first(unasked).headers.get("if-none-match"), None);
+    }
+
+    #[test]
+    fn a_304_to_a_read_that_carried_no_etag_is_refused() {
+        let gitlab = Api::gitlab().repository("g/p").unwrap();
+        let raw = || gitlab.raw("a", None).unwrap();
+        // No header can carry this one, so the request has none.
+        let uncarried = || raw().conditional("\"é\"");
+        assert_eq!(first(uncarried()).headers.get("if-none-match"), None);
+        for refused in [
+            answered(raw(), 304, "").unwrap_err(),
+            answered(uncarried(), 304, "").unwrap_err(),
+        ] {
+            assert_eq!(refused.reason(), Kind::Answered);
+            assert_eq!(refused.status(), Some(304));
+        }
     }
 }

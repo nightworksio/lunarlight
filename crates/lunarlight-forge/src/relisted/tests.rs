@@ -181,6 +181,18 @@ fn given_no_validators_it_is_listed_whole() {
 }
 
 #[test]
+fn a_page_that_did_not_change_since_nothing_is_refused() {
+    let releases = github(Limits::default().page(2)).releases();
+    // The first page was answered with no validators, and the second with one.
+    let known = vec![Validators::none(), etag("\"2\"")];
+    let (found, asked) = read(releases.relisted(known).unwrap(), vec![unchanged()]);
+    let refused = found.unwrap_err();
+    assert_eq!(refused.reason(), Kind::Answered);
+    assert_eq!(refused.status(), Some(304));
+    assert_eq!(asked, [(FIRST.to_owned(), None)]);
+}
+
+#[test]
 fn forgejo_reads_on_past_any_page_that_lists_something() {
     let releases = Api::codeberg().repository("a/b").unwrap().releases();
     let (found, asked) = read(
