@@ -366,7 +366,9 @@ try {
     }
     const producer = await worker.getQueueProducer("WORK", "app");
     await producer.send(new Uint8Array([1, 2, 3]), { contentType: "bytes" });
-    const all = "again:2,dead:never,dead:unread,done:1,later:1";
+    // `polled` was sent to the queue the Worker keeps itself in D1, as it
+    // started, which the first firing polled.
+    const all = "again:2,dead:never,dead:unread,done:1,later:1,polled:1";
     let queued = "";
     for (let tries = 0; tries < 60 && queued !== all; tries += 1) {
       await sleep(250);
@@ -389,12 +391,18 @@ try {
     const relayed = due + 300_000;
     answer = await ask(`/cdn-cgi/handler/scheduled?cron=${encodeURIComponent("* * * * *")}&time=${relayed}`);
     check("the firing that relays runs", (await answer.text()) === "ok");
-    const withPlaced = "again:2,dead:never,dead:unread,done:1,later:1,paid:1,placed:1";
+    const withPlaced = "again:2,dead:never,dead:unread,done:1,later:1,paid:1,placed:1,polled:1";
     for (let tries = 0; tries < 60 && queued !== withPlaced; tries += 1) {
       await sleep(250);
       queued = await (await ask("/queued")).text();
     }
     check(`each word kept is sent once, not ${JSON.stringify(queued)}`, queued === withPlaced);
+    // The firing that polled the message says so, and the one that found none
+    // says nothing.
+    const polls = () => logged.map(({ message }) => message.match(/the queues were polled: .*? lost/)?.[0]).filter(Boolean);
+    await eventually(() => polls().length > 0);
+    const onePoll = "the queues were polled: 1 done, 0 to be tried again, 0 set aside, 0 lost";
+    check(`a poll says what it came to where it handled a message, not ${JSON.stringify(polls())}`, polls().join() === onePoll);
     // Webhooks: an event written in D1 for two subscribers, sent by a firing.
     // It is signed under both keys of the one that takes it, and never sent
     // to the one whose address leads inside.

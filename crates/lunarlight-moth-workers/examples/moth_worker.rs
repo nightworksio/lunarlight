@@ -45,7 +45,7 @@ mod worker {
     use lunarlight_moth_workflow::AppWorkflows;
     use lunarlight_queue::{
         Consumer, Envelope, EventError, Failure, Message, MessageId, Outbox, Queue, QueueName,
-        Received, Receivers, Sender as _, Topic, Tries, UNREAD, Unfit,
+        Received, Receivers, Sender as _, SqlQueue, Topic, Tries, UNREAD, Unfit,
     };
     use lunarlight_rand::{SystemRandom, Undrawn};
     use lunarlight_redact::Redactor;
@@ -854,6 +854,23 @@ mod worker {
         db.transaction(statements).await
     }
 
+    /// The queues the Worker keeps itself in `db`, which its cron trigger
+    /// polls.
+    type Table = SqlQueue<Arc<D1>, SystemClock>;
+
+    /// `app`, whose start lays `table` out and sends it the word `polled`,
+    /// once.
+    fn polled(app: App<Notes>, table: &Arc<Table>) -> Result<App<Notes>, Box<dyn Error>> {
+        let (laid, table) = (Arc::clone(table), Arc::clone(table));
+        let (work, id) = (work()?, MessageId::new("polled")?);
+        let word = work.outgoing(id, &Word("polled".to_owned()))?;
+        Ok(app
+            .starting("queues", async move { laid.lay_out().await })
+            .starting("polled", async move {
+                table.send(work.name(), vec![word]).await
+            }))
+    }
+
     /// The counter of requests to `/counted`, of a meter of delta points,
     /// and what writes them to the Analytics Engine dataset `METRICS`.
     fn metered(env: &Env) -> Result<(Counter, Analytics), Box<dyn Error>> {
@@ -873,7 +890,8 @@ mod worker {
         let orders_flow = Flow::new(WorkflowName::new("orders")?);
         let (bearers, sessions, kv) = signing(env, &db)?;
         let (counted, analytics) = metered(env)?;
-        let shown = Arc::new(OnceLock::new());
+        let table = SqlQueue::new(Arc::clone(&db), SystemClock, Duration::from_mins(5))?;
+        let (table, shown) = (Arc::new(table), Arc::new(OnceLock::new()));
         let context = Notes {
             db: Arc::clone(&db),
             files: env.r2("FILES")?,
@@ -923,7 +941,8 @@ mod worker {
             }
         };
         let every_five = Schedule::new(Cron::parse("*/5 * * * *")?, TimeZone::UTC);
-        let app = signed_in(App::new(context), bearers, sessions, &kv)?;
+        let app = polled(App::new(context), &table)?;
+        let app = signed_in(app, bearers, sessions, &kv)?;
         let app = outboxed(hooked(checked(app, &db)?, &db)?, outbox, receivers)?
             .log(Console)
             .listening(Listening::here(env.var("PORT")?.parse()?))
@@ -954,6 +973,7 @@ mod worker {
             .queue(Consumer::new(queue, worked, Undrawn))?
             .queue(Consumer::new(dead, buried, Undrawn))?;
         let served = Worker::new(app)
+            .polling(table, 5)
             .dead_letters("DEAD")
             .forward("HELD", room_of)
             .connections(Rooms);

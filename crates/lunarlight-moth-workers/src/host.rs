@@ -5,12 +5,14 @@ use std::fmt;
 use std::future::Future;
 use std::pin::Pin;
 use std::rc::Rc;
+use std::sync::Arc;
 use std::time::Duration;
 
 use http::request::Parts;
 use lunarlight_clock::{Clock, SystemClock};
 use lunarlight_moth::{App, Hold, Log as _, StartError, Unheld, note_panics};
-use lunarlight_queue::Once;
+use lunarlight_moth_queue::AppQueues as _;
+use lunarlight_queue::{Backlog, Once};
 use lunarlight_rand::SystemRandom;
 use lunarlight_store::Kv;
 
@@ -20,6 +22,7 @@ use crate::console::{Console, said};
 use crate::env::Env;
 use crate::gate::Gate;
 use crate::jobs::MINUTE;
+use crate::polling::Polling;
 use crate::settle::Marked;
 
 /// An application as a Worker serves it: the application, and what the
@@ -33,6 +36,7 @@ pub struct Worker<C, K: Hold = Unheld> {
     every: Duration,
     once: Option<Box<dyn Marked>>,
     dead_letters: Option<String>,
+    polled: Option<Polling>,
     forward: Option<Forward>,
     connections: Option<Box<dyn Connections>>,
 }
@@ -58,6 +62,7 @@ impl<C: Send + Sync + 'static, K: Hold> Worker<C, K> {
             every: MINUTE,
             once: None,
             dead_letters: None,
+            polled: None,
             forward: None,
             connections: None,
         }
@@ -88,6 +93,26 @@ impl<C: Send + Sync + 'static, K: Hold> Worker<C, K> {
     #[must_use]
     pub fn dead_letters(mut self, binding: impl Into<String>) -> Self {
         self.dead_letters = Some(binding.into());
+        self
+    }
+
+    /// The same, `queue` polled at each firing of the cron trigger once the
+    /// jobs ran, again while a queue gave a whole batch, `rounds` times at
+    /// most: for a Worker with no Workers Queues, whose application keeps its
+    /// queues itself, in a table of D1 as `lunarlight_queue`'s `SqlQueue` or
+    /// in a key-value store as its `KvQueue`. The application's context holds
+    /// a clone it sends with.
+    ///
+    /// A message so waits for the next firing, a minute at most where the
+    /// trigger fires each minute.
+    ///
+    /// One kept in the isolate's memory is refused as the application starts:
+    /// each event may reach another isolate, and the messages one holds are
+    /// lost with it.
+    #[must_use]
+    pub fn polling<B: Backlog + Send + 'static>(mut self, queue: Arc<B>, rounds: u32) -> Self {
+        self.app = self.app.over_lasting(&*queue);
+        self.polled = Some(Polling { queue, rounds });
         self
     }
 
@@ -128,6 +153,7 @@ impl<C: Send + Sync + 'static, K: Hold> Worker<C, K> {
             every: self.every,
             once: self.once,
             dead_letters: self.dead_letters,
+            polled: self.polled,
             forward: self.forward,
             connections: self.connections,
         })
@@ -152,6 +178,7 @@ pub(crate) struct Host {
     pub(crate) every: Duration,
     pub(crate) once: Option<Box<dyn Marked>>,
     pub(crate) dead_letters: Option<String>,
+    pub(crate) polled: Option<Polling>,
     pub(crate) forward: Option<Forward>,
     pub(crate) connections: Option<Box<dyn Connections>>,
 }

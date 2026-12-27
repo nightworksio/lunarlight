@@ -14,9 +14,11 @@ use js_sys::{
 };
 use lunarlight_http::{isomorphic, isomorphic_bytes};
 use lunarlight_moth::{
-    Accepted, BodySource, Connection, Events, Hold, Pieces, Response as Answer, Taken, Then,
+    Accepted, BodySource, Connection, Events, Hold, Level, Log as _, Pieces, Response as Answer,
+    Taken, Then,
 };
 use lunarlight_port::{Raced, first};
+use lunarlight_queue::Polled;
 use lunarlight_rand::SystemRandom;
 use lunarlight_secret::SecretText;
 use lunarlight_secret::withheld::Quoted;
@@ -38,7 +40,7 @@ use worker::worker_sys::{
 use crate::application::{Admits, Application};
 use crate::asked::Asked;
 use crate::connections::{Object, Opened, Said};
-use crate::console::said;
+use crate::console::{Console, said};
 use crate::env::Env;
 use crate::host::{Build, Host, Worker, erased, started};
 use crate::incoming::{Unread, head, upgrades};
@@ -89,13 +91,15 @@ where
 }
 
 /// The Worker's `scheduled`: the jobs of the application that `build`
-/// makes that fell due since the trigger last fired, and then the work the
+/// makes that fell due since the trigger last fired, a poll of the queue the
+/// Worker keeps itself, where it has one, and then the work the
 /// application does once they have run, handed to `ctx`.
 ///
 /// # Errors
 ///
 /// An error naming the jobs that failed, so that the platform counts the
-/// firing as failed, or saying that the application did not start.
+/// firing as failed, or saying that the queue could not be polled, or that
+/// the application did not start.
 pub async fn scheduled<C, K, E, F>(
     build: F,
     event: &ScheduledEvent,
@@ -113,8 +117,31 @@ where
         .ok_or_else(|| thrown(&Unserved::Unstarted))?;
     let at = event.scheduled_time()?;
     let fired = fire(host.app.as_ref(), at, host.every).await;
+    let polled = polled(&host).await;
     afterwards(host.app.as_ref(), ctx);
-    fired.map(drop).map_err(|unfired| thrown(&unfired))
+    fired.map_err(|unfired| thrown(&unfired))?;
+    polled
+}
+
+/// Polls the queue the Worker of `host` keeps itself, where it has one and
+/// its application consumes any, and writes what came of it where a message
+/// was handled.
+async fn polled(host: &Host) -> Result<(), JsValue> {
+    let (Some(polling), Some(queues)) = (&host.polled, host.app.queues()) else {
+        return Ok(());
+    };
+    let (polled, broke) = polling.poll(queues).await;
+    if polled != Polled::default() {
+        Console.write(&host.app.host_line(Level::Info, &polled.to_string()));
+    }
+    let Some(broke) = broke else {
+        return Ok(());
+    };
+    said(
+        Some(host.app.as_ref()),
+        format_args!("the queues could not be polled: {broke}"),
+    );
+    Err(thrown(&"the queues could not be polled"))
 }
 
 /// The Worker's `queue`: each message of `batch` handed to the consumer of

@@ -239,6 +239,11 @@ application's queue does, so that its last try is the application's to
 decide. A message may be delivered twice; `Worker::once` has each
 done once by the marks of `lunarlight-queue`'s `Once`.
 
+A Worker with no Workers Queues keeps its queue itself, in a table of D1 as
+`lunarlight-queue`'s `SqlQueue` or in a key-value store as its `KvQueue`,
+and names it with `Worker::polling`: each firing of the cron trigger polls
+it once the jobs ran, so a message waits for the next firing.
+
 ## Workflows
 
 An application keeps its workflows with `lunarlight-moth-workflow`'s
