@@ -200,6 +200,9 @@ and the objects they are kept as; the others are in [L3 edges](l3.md).
   in its parts, which the Worker makes again as the object made it. A call
   that is not answered, or answered with what is no answer, is a store
   that could not be reached.
+  A rollout has the two run two versions, so each reads what crosses from
+  the other's: what may be added to it, and that nothing is taken away, is
+  in the crate's docs.
   Fastly KV is in a workspace of its own, `standalone/`, because its
   library brings second versions of crates, and its protection against lost
   updates is Fastly's promise, not proven here. A deleted key is kept
