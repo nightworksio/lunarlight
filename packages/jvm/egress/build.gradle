@@ -1,0 +1,7 @@
+description = 'Where a connection may be made, judged by the addresses it leads to.'
+
+dependencies {
+    api project(':engine')
+    api project(':secret')
+    implementation project(':engine-full')
+}
