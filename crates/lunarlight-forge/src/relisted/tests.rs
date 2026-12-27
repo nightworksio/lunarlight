@@ -311,4 +311,5 @@ fn a_listing_read_again_says_how_many_it_holds_as_its_first_page_says() {
         panic!("a short page ends the listing");
     };
     assert_eq!((listed.items().len(), listed.total()), (1, Some(7)));
+    assert!(!listed.whole());
 }

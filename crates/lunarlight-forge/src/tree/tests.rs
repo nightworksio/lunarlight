@@ -111,7 +111,7 @@ fn forgejo_and_gitlab_page_a_tree() {
     let forgejo = Api::codeberg().repository("a/b").unwrap();
     let mut tree = forgejo.tree("main", Some("d")).unwrap();
     tree.start();
-    let page = r#"{"sha":"t","truncated":true,"page":1,"total_count":2,"tree":[{"path":"x","mode":"100644","type":"blob","sha":"1"}]}"#;
+    let page = r#"{"sha":"t","truncated":true,"page":1,"total_count":1,"tree":[{"path":"x","mode":"100644","type":"blob","sha":"1"}]}"#;
     let Step::Send(next) = tree.answer(response(200, &[], page)).unwrap() else {
         panic!("the next page is not asked for");
     };
@@ -119,7 +119,7 @@ fn forgejo_and_gitlab_page_a_tree() {
         next.url.expose().as_str(),
         "https://codeberg.org/api/v1/repos/a/b/git/trees/main:d?recursive=true&per_page=50&page=2"
     );
-    let last = r#"{"sha":"t","truncated":false,"page":2,"total_count":2,"tree":null}"#;
+    let last = r#"{"sha":"t","truncated":false,"page":2,"total_count":1,"tree":null}"#;
     let Step::Done(listed) = tree.answer(response(200, &[], last)).unwrap() else {
         panic!("the listing goes on");
     };

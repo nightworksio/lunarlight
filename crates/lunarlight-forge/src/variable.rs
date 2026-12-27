@@ -10,7 +10,7 @@ use lunarlight_http::{Flow, Method, Request, Response, Step, status};
 use serde::Deserialize;
 use serde_json::{Value, json};
 
-use crate::answer::{Counted, at_any, json, said, written};
+use crate::answer::{at_any, json, said, written};
 use crate::api::{Forge, sized};
 use crate::error::{Error, Kind};
 use crate::list::List;
@@ -224,10 +224,9 @@ impl HubVariable {
     }
 }
 
-/// A page of GitHub's variables, with how many it lists in all.
+/// A page of GitHub's variables.
 #[derive(Deserialize)]
 struct HubVariables {
-    total_count: Option<Counted>,
     variables: Vec<HubVariable>,
 }
 
@@ -267,37 +266,25 @@ impl From<JoVariable> for Variable {
     }
 }
 
-/// The variables one page of `forge`'s lists, how many, and how many it
-/// lists in all where the page says: GitHub's `total_count`. GitLab says
-/// it in its `X-Total`, which the listing reads.
-fn page(forge: Forge, body: &[u8]) -> Result<(Vec<Variable>, usize, Option<u64>), Error> {
-    let (read, total): (Vec<Variable>, _) = match forge {
-        Forge::GitHub => {
-            let page = json::<HubVariables>(body)?;
-            let read = page
-                .variables
-                .into_iter()
-                .map(HubVariable::read)
-                .collect::<Result<_, _>>()?;
-            (read, page.total_count.map(|Counted(total)| total))
-        }
-        Forge::GitLab => (
-            json::<Vec<LabVariable>>(body)?
-                .into_iter()
-                .map(Variable::from)
-                .collect(),
-            None,
-        ),
-        Forge::Forgejo => (
-            json::<Vec<JoVariable>>(body)?
-                .into_iter()
-                .map(Variable::from)
-                .collect(),
-            None,
-        ),
+/// The variables one page of `forge`'s lists, and how many.
+fn page(forge: Forge, body: &[u8]) -> Result<(Vec<Variable>, usize), Error> {
+    let read: Vec<Variable> = match forge {
+        Forge::GitHub => json::<HubVariables>(body)?
+            .variables
+            .into_iter()
+            .map(HubVariable::read)
+            .collect::<Result<_, _>>()?,
+        Forge::GitLab => json::<Vec<LabVariable>>(body)?
+            .into_iter()
+            .map(Variable::from)
+            .collect(),
+        Forge::Forgejo => json::<Vec<JoVariable>>(body)?
+            .into_iter()
+            .map(Variable::from)
+            .collect(),
     };
     let listed = read.len();
-    Ok((read, listed, total))
+    Ok((read, listed))
 }
 
 /// The variable `forge` answered with.
@@ -344,7 +331,7 @@ impl Repository {
             Forge::GitLab | Forge::Forgejo => self.api().read_within().page_on(forge),
         };
         let tail = format!("{}?{}={size}", self.variables_at(), sized(forge));
-        List::counted(self, &tail, page)
+        List::new(self, &tail, page)
     }
 
     /// The flow that reads the variable `name`: it, or nothing where there

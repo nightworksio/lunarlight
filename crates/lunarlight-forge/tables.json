@@ -115,6 +115,7 @@
     "user:email"
   ],
   "GITHUB_MEDIA": "application/vnd.github+json",
+  "GITHUB_MOST_FILES": 3000,
   "GITHUB_PUSHED": 2048,
   "GITHUB_VARIABLES_PAGE": 30,
   "GITHUB_VERSION": "2022-11-28",

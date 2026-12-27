@@ -122,7 +122,9 @@ impl<T> Relisting<T> {
             Some(End::Paged) => last.is_some_and(|page| self.list.full(page.listed)),
             _ => false,
         };
-        let cut = matches!(last.map(|page| &page.end), Some(End::Cut));
+        let listed = self.read.iter().flatten().map(|page| page.listed).sum();
+        let cut =
+            matches!(last.map(|page| &page.end), Some(End::Cut)) || self.list.holds_more(listed);
         let items: usize = self
             .read
             .iter()

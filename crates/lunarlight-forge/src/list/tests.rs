@@ -411,8 +411,8 @@ fn issues_filtered_out_still_count_toward_a_full_page() {
 }
 
 /// A page of a listing GitHub counts, as its search answers one: the
-/// numbers it lists, and its `total_count`.
-fn counted_page(_: Forge, body: &[u8]) -> Result<(Vec<u64>, usize, Option<u64>), Error> {
+/// numbers it lists.
+fn counted_page(_: Forge, body: &[u8]) -> Result<(Vec<u64>, usize), Error> {
     let page: serde_json::Value =
         serde_json::from_slice(body).map_err(|_| Error::new(Kind::Malformed))?;
     let items: Vec<u64> = page["items"]
@@ -420,60 +420,101 @@ fn counted_page(_: Forge, body: &[u8]) -> Result<(Vec<u64>, usize, Option<u64>),
         .map(|items| items.iter().filter_map(serde_json::Value::as_u64).collect())
         .unwrap_or_default();
     let listed = items.len();
-    Ok((items, listed, page["total_count"].as_u64()))
+    Ok((items, listed))
+}
+
+/// What the listing of `tail` finds over `bodies`, or none where it asks
+/// for more.
+fn counted_over(tail: &str, bodies: &[&str]) -> Option<Listed<u64>> {
+    let mut list = List::new(&github(Limits::default()), tail, counted_page);
+    let mut answers = bodies.iter().map(|body| response(200, &[], *body));
+    let came = driven(&mut list, &mut answers).came?;
+    came.unwrap()
+}
+
+#[test]
+fn a_full_page_is_told_by_the_size_the_listing_asked_for() {
+    let two = r#"{"items": [2, 1]}"#;
+    // Fewer than the limits ask of a page, and as many as this one asks.
+    assert_eq!(counted_over("/x?q=a&per_page=2&s=b", &[two]), None);
+    let short = counted_over("/x?q=a&per_page=3&s=b", &[two]).unwrap();
+    assert!(short.whole());
+    // One that names no size may be cut at any.
+    for bare in ["/x?q=a", "/x"] {
+        assert_eq!(counted_over(bare, &[two]), None);
+    }
+    let asks = |tail: &str| List::new(&github(Limits::default()), tail, counted_page).page_size();
+    assert_eq!((asks("/x?per_page=30"), asks("/x?limit=30")), (30, 100));
 }
 
 #[test]
 fn a_listing_says_how_many_it_holds_where_its_first_page_says() {
-    let repository = github(Limits::default().page(2));
-    let mut list = List::counted(&repository, "/search?q=x", counted_page);
-    let first = list.start();
-    assert_eq!(url(&first), "https://api.github.com/repos/a/b/search?q=x");
-    let page = |body: &str| response(200, &[], body);
-    let Ok(Step::Send(_)) = list.answer(page(r#"{"total_count": 3, "items": [3, 2]}"#)) else {
-        panic!("a full page is followed");
+    let pages = |first: &str| {
+        let found = counted_over(
+            "/x?per_page=2",
+            &[first, r#"{"total_count": 9, "items": [1]}"#],
+        );
+        let found = found.unwrap();
+        assert_eq!(found.items(), [3, 2, 1]);
+        (found.total(), found.whole())
     };
-    let Ok(Step::Done(Some(found))) = list.answer(page(r#"{"total_count": 9, "items": [1]}"#))
-    else {
-        panic!("a short page ends the listing");
-    };
-    assert_eq!((found.items(), found.total()), (&[3, 2, 1][..], Some(3)));
-    let api = Api::github().limits(Limits::default());
-    let mut owned = List::of_counted(
-        &api,
-        "https://api.github.com/x?a=1".to_owned(),
-        counted_page,
-    );
-    owned.start();
-    let Ok(Step::Done(Some(found))) = owned.answer(page(r#"{"items": []}"#)) else {
-        panic!("an empty page ends the listing");
-    };
-    assert_eq!(found.total(), None);
+    let first = |total: &str| pages(&format!(r#" {{"total_count": {total}, "items": [3, 2]}}"#));
+    assert_eq!(first("3"), (Some(3), true));
+    // It ends at a page with no `Link`, and the forge counts one more.
+    assert_eq!(first("4"), (Some(4), false));
+    // Fewer than were listed, where one was made between two pages.
+    assert_eq!(first("2"), (Some(2), true));
+    for unread in ["null", "\"3\"", "-1", "9007199254740992"] {
+        assert_eq!(first(unread), (None, true), "{unread}");
+    }
+    assert_eq!(pages(r#"{"items": [3, 2]}"#), (None, true));
 }
 
 #[test]
-fn gitlab_says_how_many_a_listing_holds_by_its_x_total() {
-    let releases = |total: &str| {
-        let mut list = Api::gitlab().repository("a/b").unwrap().releases();
+fn a_listing_read_again_counts_its_items_from_the_first() {
+    let mut list = List::new(&github(Limits::default()), "/x?per_page=2", counted_page);
+    for _ in 0..2 {
+        let answer = response(200, &[], r#"{"total_count": 2, "items": [1]}"#);
+        let Some(Ok(Some(found))) = driven(&mut list, &mut [answer].into_iter()).came else {
+            panic!("a short page ends the listing");
+        };
+        assert!(!found.whole());
+    }
+}
+
+#[test]
+fn a_listing_paged_by_number_is_counted_by_its_forge_s_header() {
+    let releases = |api: Api, header: &str, total: &str| {
+        let mut list = api.repository("a/b").unwrap().releases();
         list.start();
-        let answer = response(200, &[("X-Total", total)], "[]");
+        let answer = response(200, &[(header, total)], "[]");
         match list.answer(answer) {
-            Ok(Step::Done(Some(found))) => found.total(),
+            Ok(Step::Done(Some(found))) => (found.total(), found.whole()),
             _ => panic!("an empty page ends the listing"),
         }
     };
-    assert_eq!(releases("42"), Some(42));
-    assert_eq!(releases("9007199254740991"), Some(crate::MOST_NUMBER));
+    let gitlab = |total| releases(Api::gitlab(), "X-Total", total);
+    assert_eq!(gitlab("42"), (Some(42), false));
+    assert_eq!(gitlab("0"), (Some(0), true));
+    assert_eq!(
+        gitlab("9007199254740991"),
+        (Some(crate::MOST_NUMBER), false)
+    );
     for unread in ["", "+1", "1e3", " 4", "9007199254740992"] {
-        assert_eq!(releases(unread), None, "{unread:?}");
+        assert_eq!(gitlab(unread), (None, true), "{unread:?}");
     }
-    // GitHub writes no `X-Total`, and one it wrote would say nothing.
-    let mut list = github(Limits::default()).releases();
-    list.start();
-    let Ok(Step::Done(Some(found))) = list.answer(response(200, &[("X-Total", "4")], "[]")) else {
-        panic!("an empty page ends the listing");
-    };
-    assert_eq!(found.total(), None);
+    let forgejo = releases(Api::codeberg(), "X-Total-Count", "4");
+    assert_eq!(forgejo, (Some(4), false));
+    // Each forge's own alone: GitHub writes none, and one it wrote would
+    // say nothing.
+    for (api, header) in [
+        (Api::github(), "X-Total"),
+        (Api::github(), "X-Total-Count"),
+        (Api::gitlab(), "X-Total-Count"),
+        (Api::codeberg(), "X-Total"),
+    ] {
+        assert_eq!(releases(api, header, "4"), (None, true), "{header}");
+    }
 }
 
 #[test]

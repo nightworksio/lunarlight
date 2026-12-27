@@ -150,6 +150,38 @@ fn a_pull_request_s_files_are_read_into_one_status() {
 }
 
 #[test]
+fn as_many_files_as_github_lists_are_never_all_it_changes() {
+    let within = crate::Limits::default().pages(40).items(4_000);
+    let whole = |api: Api, last: usize| {
+        let mut flow = api
+            .limits(within)
+            .repository("a/b")
+            .unwrap()
+            .changed_files(3)
+            .unwrap();
+        let ran = lunarlight_testkit::exchange::driven(
+            &mut flow,
+            &mut (0..30).map(|page| {
+                let held = if page == 29 { last } else { 100 };
+                let file = r#"{"filename":"a","status":"added"}"#;
+                let body = format!("[{}]", vec![file; held].join(","));
+                let link = if page == 29 {
+                    "<x>; rel=\"prev\""
+                } else {
+                    "<https://api.github.com/x?page=2>; rel=\"next\""
+                };
+                lunarlight_testkit::exchange::response(200, &[("Link", link)], body)
+            }),
+        );
+        let found = ran.came.unwrap().unwrap().unwrap();
+        (found.items().len(), found.whole())
+    };
+    assert_eq!(GITHUB_MOST_FILES, 3_000);
+    assert_eq!(whole(Api::github(), 100), (3_000, false));
+    assert_eq!(whole(Api::github(), 99), (2_999, true));
+}
+
+#[test]
 fn a_merge_request_s_diffs_are_read_by_their_flags() {
     let lab = r#"[{"old_path":"a","new_path":"a","new_file":true},
         {"old_path":"x","new_path":"y","renamed_file":true},

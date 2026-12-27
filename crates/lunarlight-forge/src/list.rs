@@ -10,10 +10,11 @@ use lunarlight_http::{
 };
 use lunarlight_secret::SecretText;
 use lunarlight_secret::withheld::without_credentials;
+use serde::Deserialize;
 use serde_json::Value;
 
-use crate::answer::checked;
-use crate::api::{Api, Forge, Limits};
+use crate::answer::{Counted, checked, json};
+use crate::api::{Api, Forge, Limits, sized};
 use crate::error::{Error, Kind};
 use crate::graphql;
 use crate::repository::{MOST_NUMBER, Repository};
@@ -38,12 +39,6 @@ pub(crate) type ReadStamped<T> = fn(Forge, &[u8]) -> Result<Vec<Weighed<T>>, Err
 /// [`ReadStamped`] does, of what lies below a path, which it is handed: a
 /// package's versions, which name neither the package nor its kind.
 pub(crate) type ReadStampedBelow<T> = fn(Forge, &str, &[u8]) -> Result<Vec<Weighed<T>>, Error>;
-
-/// What reads one page of a listing whose answer counts what it lists:
-/// the items it lists that are asked for, how many it lists in all, and
-/// how many the whole listing holds, where the page says, as GitHub's
-/// `total_count` does.
-pub(crate) type ReadCounted<T> = fn(Forge, &[u8]) -> Result<(Vec<T>, usize, Option<u64>), Error>;
 
 /// One item a page lists, as a poll weighs it, and the item where it is
 /// asked for.
@@ -101,8 +96,6 @@ pub(crate) enum End {
 enum Reader<T> {
     /// By a reader of items alone.
     Items(ReadPage<T>),
-    /// By a reader of items and of how many the whole listing holds.
-    Counted(ReadCounted<T>),
     /// By a reader of what lies below the path it holds.
     Below(ReadBelow<T>, String),
     /// By a reader that weighs every item as a poll does.
@@ -188,7 +181,10 @@ impl<T> Listed<T> {
     }
 
     /// Whether they are every item the forge lists: not where the listing
-    /// stopped at the most items or pages it reads, with more to read.
+    /// stopped at the most items or pages it reads, with more to read, nor
+    /// where the forge counts more than its pages listed, as where a proxy
+    /// drops the `Link` to the next, or lists no more than some number of a
+    /// kind and the pages reach it.
     #[must_use]
     pub const fn whole(&self) -> bool {
         self.whole
@@ -196,8 +192,8 @@ impl<T> Listed<T> {
 
     /// How many items the forge said the listing holds, as its first page
     /// said: GitHub's `total_count` of a listing that counts them, such as
-    /// a search, GitLab's `X-Total` of any listing it pages by number, and
-    /// a GraphQL connection's `totalCount` where its query asks for it.
+    /// a search, GitLab's `X-Total` of any listing it pages by number,
+    /// Forgejo's `X-Total-Count` or `total_count`, and a GraphQL connection's `totalCount` where its query asks for it.
     /// None where the forge did not say, as GitLab does not of a listing
     /// past ten thousand items. It may differ from the items read: they
     /// may stop at the most items or pages read, and a forge counts what
@@ -242,6 +238,10 @@ pub struct List<T> {
     found: Vec<T>,
     /// How many the listing holds, as its first page said.
     total: Option<u64>,
+    /// How many items the pages read list, those left out among them.
+    listed: usize,
+    /// The most items the forge lists, however many there are.
+    ends_at: Option<usize>,
     /// The status, beside `404`, the forge answers a first page with where
     /// what it lists is not there.
     absent: Option<u16>,
@@ -260,6 +260,8 @@ impl<T: fmt::Debug> fmt::Debug for List<T> {
             .field("pages", &self.pages)
             .field("found", &self.found)
             .field("total", &self.total)
+            .field("listed", &self.listed)
+            .field("ends_at", &self.ends_at)
             .field("absent", &self.absent)
             .field("newest_first", &self.newest_first)
             .finish()
@@ -288,18 +290,6 @@ impl<T> List<T> {
         below: &str,
     ) -> Self {
         Self::reading(repository, tail, Reader::Below(read, below.to_owned()))
-    }
-
-    /// The listing of `tail` below `repository`, each page read by `read`,
-    /// which counts how many the whole listing holds.
-    pub(crate) fn counted(repository: &Repository, tail: &str, read: ReadCounted<T>) -> Self {
-        Self::reading(repository, tail, Reader::Counted(read))
-    }
-
-    /// The listing whose first page is at `first`, below `api`, each page
-    /// read by `read`, which counts how many the whole listing holds.
-    pub(crate) fn of_counted(api: &Api, first: String, read: ReadCounted<T>) -> Self {
-        Self::at(api, first, Reader::Counted(read))
     }
 
     /// The listing whose first page is at `first`, below `api`, each page
@@ -379,6 +369,8 @@ impl<T> List<T> {
             pages: 0,
             found: Vec::new(),
             total: None,
+            listed: 0,
+            ends_at: None,
             absent: None,
             newest_first: false,
         }
@@ -388,6 +380,13 @@ impl<T> List<T> {
     /// that is not there, as a `404` is.
     pub(crate) const fn absent_as(mut self, status: Option<u16>) -> Self {
         self.absent = status;
+        self
+    }
+
+    /// The same listing, of which the forge lists at most `most` items,
+    /// however many there are.
+    pub(crate) const fn ending_at(mut self, most: usize) -> Self {
+        self.ends_at = Some(most);
         self
     }
 
@@ -443,9 +442,24 @@ impl<T> List<T> {
         *self.api.read_within()
     }
 
-    /// How many items a page asks for.
+    /// How many items the first page asks for, read from its URL, so that a
+    /// full page is told by the number that was asked for whatever listing
+    /// asks for one of its own; none where the URL names none.
+    fn asked(&self) -> Option<usize> {
+        let (_, query) = self.first.split_once('?')?;
+        let named = sized(self.forge());
+        query
+            .split('&')
+            .filter_map(|pair| pair.split_once('='))
+            .find(|(name, _)| *name == named)
+            .and_then(|(_, size)| size.parse().ok())
+    }
+
+    /// How many items a page lists at most: as many as it asks for, which a
+    /// GraphQL connection asks in its variables.
     pub(crate) fn page_size(&self) -> usize {
-        self.api.read_within().page_on(self.forge())
+        self.asked()
+            .unwrap_or_else(|| self.api.read_within().page_on(self.forge()))
     }
 
     /// The request for the page at `url`, or, of a GraphQL connection, for
@@ -544,11 +558,6 @@ impl<T> List<T> {
                 let (items, listed) = read(forge, checked(forge, response)?)?;
                 Some((paged(items, listed), Vec::new()))
             }
-            Reader::Counted(read) => {
-                let (items, listed, counted) = read(forge, checked(forge, response)?)?;
-                total = counted;
-                Some((paged(items, listed), Vec::new()))
-            }
             Reader::Below(read, below) => {
                 Some((read(forge, below, checked(forge, response)?)?, Vec::new()))
             }
@@ -562,8 +571,13 @@ impl<T> List<T> {
             }
         };
         if self.on_first() {
-            let paged_by_number = forge == Forge::GitLab && !self.of_graph();
-            self.total = total.or_else(|| paged_by_number.then(|| x_total(response)).flatten());
+            self.listed = 0;
+            let paged_by_number = !self.of_graph();
+            self.total =
+                total.or_else(|| paged_by_number.then(|| counted(forge, response)).flatten());
+        }
+        if let Some((page, _)) = &read {
+            self.listed = self.listed.saturating_add(page.listed);
         }
         Ok(read)
     }
@@ -573,11 +587,21 @@ impl<T> List<T> {
         self.total
     }
 
+    /// Whether the forge says or is known to hold more than the `listed`
+    /// items its pages listed, at the page that leads to no next.
+    pub(crate) fn holds_more(&self, listed: usize) -> bool {
+        let counted = self
+            .total
+            .is_some_and(|total| u64::try_from(listed).is_ok_and(|listed| listed < total));
+        counted || self.ends_at.is_some_and(|most| listed >= most)
+    }
+
     /// Where the listing goes after the page `response` answered, which its
     /// reader read to `end` and `listed` items in all: on to the page after
     /// it; to its end; or nowhere it can follow, where the forge listed
-    /// only part of it and lists no more, or where its next page is
-    /// outside the API and the limits [stop there](crate::Limits::stop_outside).
+    /// only part of it and lists no more, as [`holds_more`](Self::holds_more)
+    /// says too, or where its next page is outside the API and the limits
+    /// [stop there](crate::Limits::stop_outside).
     ///
     /// # Errors
     ///
@@ -589,7 +613,7 @@ impl<T> List<T> {
         end: End,
         listed: usize,
     ) -> Result<After<Next>, Error> {
-        Ok(match end {
+        let after = match end {
             End::Cut => After::Unfollowed,
             End::Last => After::End,
             End::After(cursor) => After::Page(Next::After(cursor)),
@@ -598,6 +622,10 @@ impl<T> List<T> {
                 After::End => After::End,
                 After::Unfollowed => After::Unfollowed,
             },
+        };
+        Ok(match after {
+            After::End if self.holds_more(self.listed) => After::Unfollowed,
+            after => after,
         })
     }
 
@@ -644,14 +672,16 @@ impl<T> List<T> {
 
     /// Whether a page that lists `listed` items in all may have a page
     /// after it, where no `Link` says: on GitHub and GitLab a full page,
+    /// which is any that lists anything where none was asked for a size,
     /// and on Forgejo any page that lists anything, as Forgejo lists no
     /// more than its operator allows, which may be fewer than were asked
     /// for.
     pub(crate) fn full(&self, listed: usize) -> bool {
-        match self.forge() {
-            Forge::Forgejo => listed > 0,
-            Forge::GitHub | Forge::GitLab => listed >= self.page_size(),
-        }
+        let full = match self.forge() {
+            Forge::Forgejo => None,
+            Forge::GitHub | Forge::GitLab => self.asked(),
+        };
+        listed >= full.unwrap_or(1)
     }
 
     /// Whether the listing is of a GraphQL connection, which is asked by
@@ -732,12 +762,45 @@ impl<T> Flow for List<T> {
     }
 }
 
-/// How many items a GitLab listing paged by number holds, as its
-/// `X-Total` says: a whole number of none or more, no larger than
-/// [`MOST_NUMBER`], written in decimal digits alone. GitLab leaves it out,
-/// or empty, of a listing past ten thousand items, which it does not count.
-fn x_total(response: &Response) -> Option<u64> {
-    let written = response.headers.get("x-total")?.expose();
+/// How many items a listing paged by number holds, where `response`, its
+/// first page, says: by GitLab's `X-Total`, Forgejo's `X-Total-Count`, or the
+/// `total_count` of a page that is an object, as GitHub's is and some of
+/// Forgejo's.
+fn counted(forge: Forge, response: &Response) -> Option<u64> {
+    let named = match forge {
+        Forge::GitHub => None,
+        Forge::GitLab => Some("x-total"),
+        Forge::Forgejo => Some("x-total-count"),
+    };
+    named
+        .and_then(|name| total_in(response, name))
+        .or_else(|| total_count(response))
+}
+
+/// The count of a page whose body says it beside what it lists.
+#[derive(Deserialize)]
+struct Totalled {
+    total_count: Option<Counted>,
+}
+
+/// The `total_count` of the object `response`'s body is, where it is one
+/// that says it. A body that does not read is refused by the page's own
+/// reader.
+fn total_count(response: &Response) -> Option<u64> {
+    let body = response.body.as_deref()?;
+    if !body.trim_ascii_start().starts_with(b"{") {
+        return None;
+    }
+    let read: Totalled = json(body).ok()?;
+    read.total_count.map(|Counted(total)| total)
+}
+
+/// How many items the header `name` of `response` says a listing holds: a
+/// whole number of none or more, no larger than [`MOST_NUMBER`], written in
+/// decimal digits alone. GitLab leaves its own out, or empty, of a listing
+/// past ten thousand items, which it does not count.
+fn total_in(response: &Response, name: &str) -> Option<u64> {
+    let written = response.headers.get(name)?.expose();
     let digits = written.as_str();
     if digits.is_empty() || !digits.bytes().all(|byte| byte.is_ascii_digit()) {
         return None;

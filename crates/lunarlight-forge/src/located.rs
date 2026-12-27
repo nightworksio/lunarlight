@@ -54,7 +54,6 @@ type Open = Located<PullRequest>;
 /// What GitHub's search answers.
 #[derive(Deserialize)]
 struct Searched {
-    total_count: Option<Counted>,
     #[serde(default)]
     items: Vec<Found>,
 }
@@ -133,12 +132,11 @@ impl Found {
     }
 }
 
-/// The open pull requests one page of GitHub's search lists, how many
-/// items it lists in all, and how many the search found.
-fn searched(forge: Forge, body: &[u8]) -> Result<(Vec<Open>, usize, Option<u64>), Error> {
+/// The open pull requests one page of GitHub's search lists, and how many
+/// items it lists in all.
+fn searched(forge: Forge, body: &[u8]) -> Result<(Vec<Open>, usize), Error> {
     let searched: Searched = json(body)?;
-    let (items, listed) = read_found(forge, searched.items)?;
-    Ok((items, listed, searched.total_count.map(|total| total.0)))
+    read_found(forge, searched.items)
 }
 
 /// The pull requests among `found`, and how many items it holds.
@@ -213,7 +211,7 @@ impl Owner {
                     "{}/search/issues?q={query}&sort=updated&order=desc&per_page={size}",
                     api.base()
                 );
-                List::of_counted(api, first, searched)
+                List::of(api, first, searched)
             }
             Forge::GitLab => {
                 let first = self.group_url(&format!(

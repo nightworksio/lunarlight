@@ -27,8 +27,8 @@ const GITHUB_VARIABLES: &str = r#"{"total_count": 1, "variables": [
 
 #[test]
 fn a_variable_is_read_as_each_forge_describes_it() {
-    let (read, listed, total) = page(Forge::GitHub, GITHUB_VARIABLES.as_bytes()).unwrap();
-    assert_eq!((listed, total), (1, Some(1)));
+    let (read, listed) = page(Forge::GitHub, GITHUB_VARIABLES.as_bytes()).unwrap();
+    assert_eq!(listed, 1);
     let region = &read[0];
     assert_eq!((region.name(), region.value()), ("REGION", Some("eu")));
     assert_eq!(
@@ -40,13 +40,13 @@ fn a_variable_is_read_as_each_forge_describes_it() {
         Some("2026-02-01T00:00:00Z")
     );
     let gitlab = r#"[{"key": "REGION", "value": "eu", "masked": false}, {"key": "TOKEN", "value": null, "hidden": true}]"#;
-    let (read, listed, total) = page(Forge::GitLab, gitlab.as_bytes()).unwrap();
-    assert_eq!((listed, total), (2, None));
+    let (read, listed) = page(Forge::GitLab, gitlab.as_bytes()).unwrap();
+    assert_eq!(listed, 2);
     assert_eq!((read[0].name(), read[0].value()), ("REGION", Some("eu")));
     assert_eq!((read[1].name(), read[1].value()), ("TOKEN", None));
     assert_eq!((read[0].created(), read[0].updated()), (None, None));
     let forgejo = r#"[{"owner_id": 0, "repo_id": 1, "name": "REGION", "data": "eu"}]"#;
-    let (read, _, _) = page(Forge::Forgejo, forgejo.as_bytes()).unwrap();
+    let (read, _) = page(Forge::Forgejo, forgejo.as_bytes()).unwrap();
     assert_eq!((read[0].name(), read[0].value()), ("REGION", Some("eu")));
     assert_eq!((read[0].created(), read[0].updated()), (None, None));
     let one_of = |forge, body: &str| one(forge, body.as_bytes()).unwrap().unwrap();
@@ -88,7 +88,7 @@ fn a_variable_that_is_not_as_described_is_refused() {
 
 #[test]
 fn a_variable_shows_its_value_by_its_length_alone() {
-    let (read, _, _) = page(Forge::GitHub, GITHUB_VARIABLES.as_bytes()).unwrap();
+    let (read, _) = page(Forge::GitHub, GITHUB_VARIABLES.as_bytes()).unwrap();
     let shown = format!("{:?}", read[0]);
     assert!(!shown.contains("\"eu\""), "{shown}");
     assert!(shown.contains("value: Some(2)"), "{shown}");

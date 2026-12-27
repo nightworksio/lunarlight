@@ -381,7 +381,7 @@ pub use check::{
 };
 pub use comment::Comment;
 pub use commit::{Commit, Person};
-pub use compare::{ChangedFile, CompareStatus, Compared, FileStatus};
+pub use compare::{ChangedFile, CompareStatus, Compared, FileStatus, GITHUB_MOST_FILES};
 pub use counts::IssueCounts;
 pub use dated::{Dated, Dating};
 pub use deployment::{Deployment, DeploymentState, DeploymentStatus};

@@ -45,8 +45,12 @@ fn github_s_search_says_each_repository_by_its_url_and_counts_what_it_found() {
           {{"number": 6, "title": "an issue", "state": "open", "html_url": "u",
             "created_at": "2026-01-01T00:00:00Z", "repository_url": "x"}}]}}"#
     );
-    let (items, listed, total) = searched(Forge::GitHub, body.as_bytes()).unwrap();
-    assert_eq!((items.len(), listed, total), (4, 5, Some(1200)));
+    let (items, listed) = searched(Forge::GitHub, body.as_bytes()).unwrap();
+    assert_eq!((items.len(), listed), (4, 5));
+    let owner = Api::github().organization("acme").unwrap();
+    let (_, found) = asked(owner.open_pulls().unwrap(), &[(200, &body)]);
+    let found = found.unwrap().unwrap();
+    assert_eq!((found.total(), found.whole()), (Some(1200), false));
     let located = &items[0];
     assert_eq!(located.repository(), Some("acme/app"));
     assert_eq!(located.repository_id(), None);
@@ -59,7 +63,7 @@ fn github_s_search_says_each_repository_by_its_url_and_counts_what_it_found() {
     }
     assert_eq!(items[1].clone().into_item().number(), 5);
     let unsaid = searched(Forge::GitHub, br#"{"items": []}"#).unwrap();
-    assert_eq!((unsaid.0.len(), unsaid.1, unsaid.2), (0, 0, None));
+    assert_eq!((unsaid.0.len(), unsaid.1), (0, 0));
     assert_eq!(
         searched(Forge::GitHub, b"[]").err().map(|e| e.reason()),
         Some(Kind::Malformed)
