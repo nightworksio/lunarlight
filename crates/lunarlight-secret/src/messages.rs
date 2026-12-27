@@ -5,7 +5,7 @@
 
 use lunarlight_said::{Message, Says, Whole};
 
-/// The name is that of a secret, such as SMTP_LOGIN; the platform is where the program runs.
+/// The name is that of a secret, such as `SMTP_LOGIN`; the platform is where the program runs.
 ///
 /// `secret.unread.missing`
 pub(crate) fn unread_missing(name: &str) -> Message<'_> {

@@ -4,7 +4,7 @@
 # Why a secret was not read.
 
 [unread.missing]
-note = "The name is that of a secret, such as SMTP_LOGIN; the platform is where the program runs."
+note = "The name is that of a secret, such as `SMTP_LOGIN`; the platform is where the program runs."
 message = "no secret is named {$name}; set it where this platform keeps secrets"
 arguments.name = { kind = "text", shown = "public" }
 
