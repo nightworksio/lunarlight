@@ -1,6 +1,6 @@
-import { utf8 } from '@nightworksio/lunarlight-bytes';
+import { type Bytes, utf8 } from '@nightworksio/lunarlight-bytes';
 import { hex } from '@nightworksio/lunarlight-encoding';
-import { expect, test } from 'vitest';
+import { expect, test, vi } from 'vitest';
 
 import { DIGEST_HASHES, type DigestHash, digestBy, digestHashNamed } from '../src/index.ts';
 
@@ -17,6 +17,30 @@ test('each hash digests abc as FIPS 180 gives it', async () => {
     };
     for (const hash of DIGEST_HASHES) {
         expect(hex(await digestBy(hash, utf8('abc'))), hash).toBe(abc[hash]);
+    }
+});
+
+test('the platform is asked for each hash but SHA-256', async () => {
+    const asked = vi.spyOn(crypto.subtle, 'digest');
+    try {
+        for (const hash of DIGEST_HASHES) {
+            await digestBy(hash, utf8('abc'));
+        }
+        expect(asked.mock.calls.map(([hash]) => hash)).toEqual(['SHA-1', 'SHA-384', 'SHA-512']);
+    } finally {
+        asked.mockRestore();
+    }
+});
+
+test('what is no array of bytes is refused by each hash, and never digested as none', async () => {
+    const { buffer } = Uint8Array.of(97, 98, 99, 100);
+    const others: readonly unknown[] = [buffer, new DataView(buffer), new Uint16Array(buffer)];
+    for (const hash of DIGEST_HASHES) {
+        for (const other of others) {
+            await expect(digestBy(hash, other as Bytes), hash).rejects.toThrow(
+                new TypeError('what is digested is no array of bytes'),
+            );
+        }
     }
 });
 
