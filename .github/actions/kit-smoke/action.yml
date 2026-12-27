@@ -3,9 +3,11 @@
 # the repository's workflows and scripts, by actionlint and zizmor, all three
 # pinned by version and SHA-256 in .github/tools.json so what runs is what
 # was read, and by the runner's own shellcheck over every script git tracks.
-# typos reads the project's directory from inside it. It fails
-# after both have run where either failed. It is used from the kit's
-# checkout, at .lunarlight-kit, which every job of kit-*.yml makes first.
+# zizmor asks GitHub too where the change since `base` touches what it
+# reads, and where there is no base (kit-zizmor.sh, in the kit that KIT
+# names). typos reads the project's directory from inside it. It fails after
+# both have run where either failed. It is used from the kit's checkout, at
+# .lunarlight-kit, which every job of kit-*.yml makes first.
 name: kit-smoke
 description: The spelling, the workflows and the scripts, checked for a smoke tier of the kit
 inputs:
@@ -18,6 +20,9 @@ inputs:
   workflows:
     description: Whether the workflows and the scripts are checked
     default: "true"
+  base:
+    description: The commit the change is held against, or empty on a run that brings none
+    default: ""
   working-directory:
     description: The project's directory
     default: "."
@@ -51,10 +56,11 @@ runs:
       uses: ./.lunarlight-kit/.github/actions/kit-run # zizmor: ignore[self-repository] the $/ form is one actionlint refuses
       env:
         GH_TOKEN: ${{ github.token }}
+        BASE: ${{ inputs.base }}
       with:
         commands: |
           actionlint
-          zizmor .
+          "${KIT}/.github/scripts/kit-zizmor.sh" "$BASE"
           git ls-files -z '*.sh' | xargs -0 --no-run-if-empty shellcheck
         working-directory: ${{ inputs.working-directory }}
         title: workflows

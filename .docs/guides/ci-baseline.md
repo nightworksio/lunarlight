@@ -23,6 +23,8 @@ Each tier is a job, named `<caller> / <tier>` in a run:
   workflows (actionlint and zizmor) and scripts (shellcheck), and the
   project's own fast commands, `cargo fmt --all --check`, `tsc --noEmit` or
   `composer validate --strict` by default.
+  zizmor asks GitHub as well only at times; see
+  [What zizmor asks GitHub](#what-zizmor-asks-github).
 - **test** runs the suite.
 - **coverage** fails under a floor of lines, 100 by default.
 - **mutants** fails while a mutant of the change survives (cargo-mutants,
@@ -124,6 +126,24 @@ not answer, is made up to three times.
 
 A project that hands its own `supply-chain` commands is given `BASE` too,
 and `advisories.sh` without `--since` fails for every advisory on every run.
+
+## What zizmor asks GitHub
+
+Some of zizmor's audits ask GitHub: the advisories of the actions the
+workflows use, and what a pinned commit or its tag is. The answer changes
+with no change to the project, so the smoke tier asks only where a change
+could have brought what it finds (`kit-zizmor.sh`).
+
+| Run | zizmor |
+| --- | --- |
+| a pull request or a push that touches a workflow, an action, Dependabot's configuration, zizmor's own or `.github/tools.json` | asks GitHub |
+| any other pull request or push | reads offline, by every audit that asks nobody |
+| a schedule, one started by hand, or `everything` | asks GitHub |
+
+A push is held against the last push where the tier passed, so an action
+with an advisory that landed fails each push until it is gone. A project
+needs a scheduled run that calls the smoke tier, as it does for the
+advisories of its lockfiles.
 
 ## Mutants
 
