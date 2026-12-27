@@ -5,12 +5,14 @@ from __future__ import annotations
 
 import pickle
 import re
+from typing import Any
 
 import pytest
 
 from lunarlight.redact import Redactor
 from lunarlight.secret import Secret
 from lunarlight.trace import Endpoint, Logger, Meter, Sent, Tracer
+from lunarlight_testing import raising
 
 TOKEN = "hunter2-token"
 URL = f"https://user:pass@collector.example:4318/v1/traces?token={TOKEN}"
@@ -58,3 +60,26 @@ def test_a_collector_s_header_is_a_secret() -> None:
     endpoint = Endpoint.json(URL)
     with pytest.raises(TypeError):
         endpoint.header("authorization", f"Bearer {TOKEN}")  # type: ignore[arg-type]
+
+
+def test_no_traceback_of_a_refused_endpoint_shows_its_address_or_a_header() -> None:
+    header = Secret(f"Bearer {TOKEN}")
+    refused = [("authorization", header)]
+    protocol: Any = "carrier pigeon"
+    shown = raising(lambda: Endpoint(protocol, Secret(URL), None, refused))
+    assert "lunarlight/trace/__init__.py" in shown
+    assert "Endpoint(carrier pigeon, refused)" in shown
+    assert TOKEN not in shown
+
+
+def test_a_span_is_named_by_a_text_that_holds_half_of_a_character() -> None:
+    # A path that is no UTF-8 holds one, and Python's own error of it would
+    # carry the name before any redactor read it.
+    tracer = Tracer("notes", Endpoint.json(URL), Redactor(), clock=lambda: 1000.0)
+    span = tracer.begin("work")
+    assert span is not None
+    span.name("GET /\udcff")
+    span.end()
+    export = tracer.take()
+    assert export is not None
+    assert "GET /\ufffd" in export.body.decode()

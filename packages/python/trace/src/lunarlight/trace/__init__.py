@@ -38,7 +38,7 @@ from typing import Any, ClassVar, Final, Literal, NamedTuple, TypeVar, final
 import lunarlight_native
 from lunarlight.redact import Redactor
 from lunarlight.secret import Secret
-from lunarlight_native import Failed, Failure, Fault
+from lunarlight_native import Failed, Failure, Fault, whole
 from lunarlight_native import _native as native
 
 __all__ = [
@@ -494,8 +494,13 @@ class Endpoint:
         }
         if signal is not None:
             given["signal"] = signal
-        values = [self._url.expose(), *(value.expose() for _, value in self._headers)]
-        self._native = _called(lambda: native.TraceEndpoint(json.dumps(given), values))
+        self._native = _called(lambda: native.TraceEndpoint(json.dumps(given), self._exposed()))
+
+    def _exposed(self) -> list[str]:
+        """The address and the value of each header, for the engine and
+        nothing else: no frame that an error passes through holds them, as a
+        traceback may show its locals."""
+        return [self._url.expose(), *(value.expose() for _, value in self._headers)]
 
     @staticmethod
     def json(url: Secret | str) -> Endpoint:
@@ -532,7 +537,10 @@ class Endpoint:
         return self._native.host()
 
     def __repr__(self) -> str:
-        return f"Endpoint({self._encoding}, {self.host})"
+        # One that is refused is a local of the frame the refusal comes from,
+        # and is shown with it, before the engine has read its host.
+        host = self.host if hasattr(self, "_native") else "refused"
+        return f"Endpoint({self._encoding}, {host})"
 
     def __reduce__(self) -> Any:
         raise TypeError("an Endpoint holds secrets, and is not pickled")
@@ -558,7 +566,7 @@ class Export:
 
     def __init__(self, held: native.Export) -> None:
         request = json.loads(held.request())
-        secrets = [Secret(value) for value in held.expose_secrets()]
+        secrets = list(map(Secret, held.expose_secrets()))
 
         def text(written: Any) -> Secret | str:
             if isinstance(written, str):
@@ -754,7 +762,7 @@ class Span:
 
     def name(self, name: str) -> None:
         """Names it ``name``, in place of the name it was begun with."""
-        self._native.name(name)
+        self._native.name(whole(name))
 
     def set(self, key: str, value: Value) -> None:
         """Says ``value`` of it under ``key``, through the redactor."""
