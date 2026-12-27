@@ -4,7 +4,7 @@ use std::fmt;
 use std::future::Future;
 
 use js_sys::{Array, Function, Promise, Reflect};
-use lunarlight_store::{Answer, Dialect, Sql, Statement, StoreError};
+use lunarlight_store::{Answer, Current, Dialect, Sql, Statement, StoreError};
 use lunarlight_store_js::{checked, failed, message};
 use send_wrapper::SendWrapper;
 use wasm_bindgen::prelude::*;
@@ -97,6 +97,9 @@ impl fmt::Debug for Reached {
         f.debug_struct("Reached").finish_non_exhaustive()
     }
 }
+
+/// The object runs each transaction itself, in the storage that is its own.
+impl Current for Reached {}
 
 impl Sql for Reached {
     fn dialect(&self) -> Dialect {

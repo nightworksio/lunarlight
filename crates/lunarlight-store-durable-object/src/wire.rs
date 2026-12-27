@@ -34,6 +34,7 @@ pub(crate) fn failed_named(name: &str) -> FailedKind {
         FailedKind::Refused,
         FailedKind::Unaddressed,
         FailedKind::Foreign,
+        FailedKind::Standby,
     ];
     let failed = known.into_iter().find(|failed| failed.name() == name);
     failed.unwrap_or(FailedKind::Unavailable)
@@ -85,6 +86,7 @@ mod tests {
             FailedKind::Refused,
             FailedKind::Unaddressed,
             FailedKind::Foreign,
+            FailedKind::Standby,
         ] {
             assert_eq!(failed_named(failed.name()), failed);
         }

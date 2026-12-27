@@ -5,7 +5,7 @@ use std::future::{Future, poll_fn};
 use std::task::Poll;
 
 use js_sys::Array;
-use lunarlight_store::{Answer, Answers, Dialect, Sql, Statement, StoreError};
+use lunarlight_store::{Answer, Answers, Current, Dialect, Sql, Statement, StoreError};
 use lunarlight_store_js::{bound, checked, failed, message, read};
 use send_wrapper::SendWrapper;
 use wasm_bindgen::prelude::*;
@@ -106,6 +106,10 @@ impl fmt::Debug for DurableObject {
         f.debug_struct("DurableObject").finish_non_exhaustive()
     }
 }
+
+/// An object's storage is private to it, and Cloudflare calls it strongly
+/// consistent.
+impl Current for DurableObject {}
 
 impl Sql for DurableObject {
     fn dialect(&self) -> Dialect {
