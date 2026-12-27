@@ -16,6 +16,10 @@
 mod object;
 
 #[cfg(all(target_family = "wasm", target_os = "unknown"))]
+#[path = "flows/orders.rs"]
+mod orders;
+
+#[cfg(all(target_family = "wasm", target_os = "unknown"))]
 mod worker {
     use std::error::Error;
     use std::sync::{Arc, OnceLock};
@@ -64,13 +68,11 @@ mod worker {
     use lunarlight_token::Keys;
     use lunarlight_trace::{Counter, Metering, Temporality};
     use lunarlight_webhook_sender::{Notice, Subscriber, SubscriberId, Subscribers, Webhooks};
-    use lunarlight_workflow::{
-        self as workflow, Attempt, Flow, InstanceId, Started, Status, Steps, Stop, Workflow,
-        WorkflowName, Workflows,
-    };
+    use lunarlight_workflow::{Flow, InstanceId, Started, Status, WorkflowName};
     use send_wrapper::SendWrapper;
 
     use crate::object::{answering, routed};
+    use crate::orders::orders;
 
     /// What the handlers use: the D1 database, the queues it sends to, the
     /// outbox it sends from and who receives a word paid for, the database of the Durable Object `kept`, the workflow of orders with
@@ -205,51 +207,6 @@ mod worker {
         db.transaction(vec![Statement::change(insert, vec![Value::Text(said)])])
             .await
             .map(drop)
-    }
-
-    /// The bytes of the value of the charge of a `huge` order: past the
-    /// MiB the platform records of a step's value.
-    const HUGE: usize = 3 << 20;
-
-    /// The workflow of an order of `word`: its charge, which is busy at its
-    /// first try and done at its second, refused for good where the word
-    /// is `never`, or answers more than the platform records of a step
-    /// where it is `huge`; three seconds' cool-off; and its word written
-    /// down with the try its charge took and the key of its shipping's try.
-    fn orders(flow: Flow<String>, db: Arc<D1>) -> Result<Workflows, workflow::Doubled> {
-        let body = move |steps: Steps, word: String| {
-            let db = Arc::clone(&db);
-            async move {
-                let (refused, huge) = (word == "never", word == "huge");
-                let charge = move |attempt: Attempt| async move {
-                    match attempt.number() {
-                        _ if refused => Err(workflow::Failure::never("the card was refused")),
-                        _ if huge => Ok("x".repeat(HUGE)),
-                        1 => Err(workflow::Failure::after("busy", Duration::from_secs(1))),
-                        took => Ok(took.to_string()),
-                    }
-                };
-                let took: String = steps
-                    .run("charge", workflow::Tries::STANDARD, charge)
-                    .await?;
-                steps.sleep("cool off", Duration::from_secs(3)).await?;
-                let ship = move |attempt: Attempt| {
-                    let db = Arc::clone(&db);
-                    let said = format!("{word}:{took}:{}", attempt.key());
-                    async move {
-                        let insert = "INSERT INTO flowed (said) VALUES (?1)";
-                        let statement = Statement::change(insert, vec![Value::Text(said)]);
-                        db.transaction(vec![statement])
-                            .await
-                            .map(|_| String::new())
-                            .map_err(workflow::Failure::again)
-                    }
-                };
-                let _shipped: String = steps.run("ship", workflow::Tries::STANDARD, ship).await?;
-                Ok::<(), Stop>(())
-            }
-        };
-        Workflows::new().with(Workflow::new(flow, body))
     }
 
     /// The order a request's path names, `/flows/{id}`.
