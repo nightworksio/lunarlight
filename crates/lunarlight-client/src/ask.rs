@@ -4,6 +4,7 @@ use std::fmt;
 
 use lunarlight_http::{Headers, IdempotencyKey, Method, Request, encode_segment, media};
 use lunarlight_secret::SecretText;
+use lunarlight_secret::withheld::path_without_credentials;
 use serde::Serialize;
 use serde::de::DeserializeOwned;
 
@@ -179,13 +180,14 @@ impl<R> Ask<R> {
     }
 }
 
-/// What it asks, and how long its body is and not what it says: a person's
-/// password is in the body they sign in with.
+/// What it asks, without the credentials of its path, and how long its body
+/// is and not what it says: a person's password is in the body they sign in
+/// with.
 impl<R: fmt::Debug> fmt::Debug for Ask<R> {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
         f.debug_struct("Ask")
             .field("method", &self.method)
-            .field("target", &self.target)
+            .field("target", &path_without_credentials(&self.target))
             .field("headers", &self.headers)
             .field("body", &format_args!("{} bytes", self.body.len()))
             .field("reading", &self.reading)
