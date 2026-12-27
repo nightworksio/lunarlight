@@ -1,9 +1,10 @@
 //! An application that keeps its workflows, and one whose scheduled job
 //! runs them over a store.
 
-use std::sync::Arc;
+use std::sync::{Arc, Mutex};
 use std::time::{Duration, SystemTime};
 
+use lunarlight_moth::{Level, Line};
 use lunarlight_testkit::schedule::utc;
 use lunarlight_testkit::{FakeClock, FakeKv, FakeRandom, answered};
 use lunarlight_workflow::{
@@ -72,6 +73,39 @@ fn the_job_runs_each_instance_that_is_due_over_the_engine() {
         answered(engine.status(&name, &id)).unwrap(),
         Ok(Some(Status::Done))
     );
+}
+
+#[test]
+fn an_instance_this_version_cannot_read_is_a_warning_of_the_job_s() {
+    let engine = Engine::new(
+        FakeKv::default(),
+        FakeClock::default(),
+        FakeRandom::seeded(1),
+        "a",
+        LIFETIME,
+    )
+    .unwrap();
+    let id = InstanceId::new("o-1").unwrap();
+    let name = WorkflowName::new("orders").unwrap();
+    answered(engine.create(&name, &id, b"\xff".to_vec()))
+        .unwrap()
+        .unwrap();
+    let lines = Arc::new(Mutex::new(Vec::new()));
+    let kept = Arc::clone(&lines);
+    let app = App::new(())
+        .log(move |line: &Line| {
+            kept.lock()
+                .unwrap()
+                .push((line.level(), line.text().to_owned()));
+        })
+        .run_workflows(orders(), engine, utc("* * * * *").unwrap())
+        .unwrap();
+    answered(app.fire(JOB, SystemTime::UNIX_EPOCH))
+        .unwrap()
+        .unwrap();
+    let said = "the instance `o-1` of `orders` waits for a version that reads its input, after pass 1 of 10";
+    let lines = lines.lock().unwrap();
+    assert_eq!(*lines.first().unwrap(), (Level::Warning, said.to_owned()));
 }
 
 #[test]

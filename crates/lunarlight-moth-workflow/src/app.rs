@@ -75,6 +75,10 @@ pub trait AppWorkflows: Sized {
     /// may be. A firing whose pass could not reach the store fails, and the next
     /// goes on from the last step recorded.
     ///
+    /// An instance this version of the application cannot read is a line of the
+    /// job's log, a warning, at each pass that could not: it waits for a version
+    /// that can, as [`Workflows::unread`] says.
+    ///
     /// # Errors
     ///
     /// [`JobError::Repeated`] where the application has a job named
@@ -135,9 +139,12 @@ impl<A: Send + Sync + 'static, Holding: Hold> AppWorkflows for App<A, Holding> {
             workflows,
             scheduled: true,
         };
-        self.keep(kept).schedule(JOB, when, move |_, _| {
+        self.keep(kept).schedule(JOB, when, move |_, fired| {
             let (engine, workflows) = (engine.clone(), run.clone());
-            async move { engine.run_due(&workflows).await.map(drop) }
+            async move {
+                let say = |said: &str| fired.logger().warning(said);
+                engine.run_due_saying(&workflows, &say).await.map(drop)
+            }
         })
     }
 
