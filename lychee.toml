@@ -2,11 +2,10 @@
 
 # Hidden files are read, so the decision records under `.docs` are checked.
 hidden = true
-# The licence is another body's legal text, and its links are theirs to keep.
 # The statement vectors whose XML is broken on purpose hold no links, and
 # lychee's XML reader stops the whole run on them, so the files after them
 # would go unchecked.
-exclude_path = [".git", "target", "LICENSE.md", 'vectors/statement/camt/xml-[^/]*\.xml$']
+exclude_path = [".git", "target", 'vectors/statement/camt/xml-[^/]*\.xml$']
 
 exclude_loopback = true
 # A host is given half a minute to answer, and is asked three times more,
@@ -38,7 +37,7 @@ accept = ["200", "206", "429", "500..=599"]
 # job, which reads this file with `--accept-timeouts` and these alone as its
 # `--include`: there a timeout passes, and a 404 or a 410 still fails.
 # .github/scripts/test_links.py holds the two lists to each other.
-#   firstdonoharm.dev     the licence's text, in NOTICE.md: its host often
+#   firstdonoharm.dev     the Hippocratic License, in ETHICS.md: its host often
 #                         leaves a GitHub runner without an answer
 exclude = [
     '^https://opensource\.org/',

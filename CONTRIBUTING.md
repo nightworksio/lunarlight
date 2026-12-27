@@ -3,9 +3,17 @@
 This page says what a contribution needs, how to check one before you push
 it, and where the design is written down. A vulnerability is reported
 privately, as [SECURITY.md](SECURITY.md) says, and everyone here keeps the
-[code of conduct](CODE_OF_CONDUCT.md). Lunarlight is source-available under
-the Hippocratic License 3.0, and a contribution is made under the same
-licence; [NOTICE.md](NOTICE.md) explains what that means.
+[code of conduct](CODE_OF_CONDUCT.md).
+
+## Licence
+
+Lunarlight is open source under the [MIT licence](LICENSE-MIT) or the
+[Apache License 2.0](LICENSE-APACHE), as its user chooses.
+
+Unless you explicitly state otherwise, any contribution intentionally
+submitted for inclusion in the work by you, as defined in the Apache-2.0
+license, shall be dual licensed as above, without any additional terms or
+conditions.
 
 ## Setup
 
@@ -40,7 +48,7 @@ failure. Run it before you push. Each step is a recipe of its own:
 | `just advisories` | the advisories and yanked crates of every lockfile, by cargo deny and cargo audit, pnpm, npm and Composer |
 | `just typos` | spelling |
 | `just links` | every link in the Markdown |
-| `just markdown` | markdownlint over the Markdown, `LICENSE.md` aside |
+| `just markdown` | markdownlint over the Markdown |
 | `just lines` | no tracked file longer than 1000 lines |
 | `just secrets` | gitleaks over every commit |
 | `just signed-off` | a `Signed-off-by` line on every commit since the check began |

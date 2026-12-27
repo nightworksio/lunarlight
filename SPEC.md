@@ -82,9 +82,9 @@ HTTP fixtures, and `doctor` reports.
 ### 1.5 Licence and publishing
 
 - Public from the first commit at `github.com/nightworksio/lunarlight`.
-- **Hippocratic License 3.0** (`LICENSE.md`). It is
-  source-available, not OSI open source, and the README says so, with a
-  `NOTICE.md` that explains the choice.
+- **`MIT OR Apache-2.0`**, as whoever takes it chooses (`LICENSE-MIT`,
+  `LICENSE-APACHE`, ADR-0004). `NOTICE.md` holds the attributions of what
+  others wrote.
 - Crates: `publish = false` until 0.1.0. At 0.1.0, publish to crates.io,
   Packagist (`nightworksio/lunarlight`), npm (TS + wasm), PyPI (the
   Python extension and packages, by trusted publishing) and the Go module

@@ -22,7 +22,7 @@ shaped that way.
 | [0001](0001-independent-components-in-layers.md) | Independent components in layers, each naming only what is placed below it | Accepted |
 | [0002](0002-ports-return-send-futures.md) | Ports return `Send` futures, with no `async-trait` and a `Dyn` wrapper per port | Accepted |
 | [0003](0003-one-answer-in-three-languages.md) | One answer in three languages, held by shared vectors, with Rust the engine wherever a binding loads | Accepted |
-| [0004](0004-the-hippocratic-license.md) | Lunarlight is source-available under the Hippocratic License 3.0 | Accepted |
+| [0004](0004-mit-or-apache-2.0.md) | Lunarlight is open source under MIT or Apache-2.0, as its user chooses | Accepted |
 | [0005](0005-parsers-for-source-code-facts.md) | `php-rs-parser` reads PHP, `syn` reads Rust and oxc reads TypeScript | Accepted |
 | [0006](0006-workspaces-of-their-own.md) | A crate that asks more of a machine than the others gets a Cargo workspace of its own | Accepted |
 | [0007](0007-rust-only-components-and-twins.md) | A component reaches PHP and TypeScript only where an application in that language needs its answer | Accepted |

@@ -210,12 +210,11 @@ links:
     lychee --no-progress --config lychee.toml .
     lychee --no-progress --config lychee.toml --accept-timeouts --exclude '.' --include '^https://firstdonoharm\.dev/' .
 
-# The rules are in .markdownlint.jsonc. The licence is another body's legal
-# text and is not read, and neither is what git ignores.
+# The rules are in .markdownlint.jsonc. What git ignores is not read.
 
 # The Markdown, dot-directories included.
 markdown:
-    markdownlint-cli2 '**/*.md' '!target/**' '!**/node_modules/**' '!**/vendor/**' '!LICENSE.md' '!.claude/**' '!.planning/**' '!vectors/*/**' '!**/fixtures/**' '!examples/ci/**'
+    markdownlint-cli2 '**/*.md' '!target/**' '!**/node_modules/**' '!**/vendor/**' '!.claude/**' '!.planning/**' '!vectors/*/**' '!**/fixtures/**' '!examples/ci/**'
 
 # Lockfiles, images and vectors are not counted.
 

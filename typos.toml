@@ -3,14 +3,13 @@
 
 [files]
 # Hidden files are read, so `.docs` and `.github` are checked. `.git` holds
-# compressed objects rather than text, the licence is another body's legal
-# text, and a vector holds whatever bytes its case needs.
+# compressed objects rather than text, and a vector holds whatever bytes its
+# case needs.
 ignore-hidden = false
 extend-exclude = [
     ".git/",
     "target/",
     "Cargo.lock",
-    "LICENSE.md",
     # The data every tool leaves out alike (test_data.py).
     "vectors/*/",
     "**/fixtures/",

@@ -93,7 +93,7 @@ It needs the rulesets, a GitHub App with `TRAIN_APP_ID` and
 ## P0 — Skeleton (agent: `lunarlight-architect`)
 
 - [x] **P0.1 Workspace.** The workspace manifest, the tool configurations and the `justfile`.
-- [x] **P0.2 Licence.** `LICENSE.md`, `NOTICE.md`, `SECURITY.md`, `CONTRIBUTING.md` and `CODE_OF_CONDUCT.md`.
+- [x] **P0.2 Licence.** `LICENSE-APACHE`, `LICENSE-MIT`, `NOTICE.md`, `SECURITY.md`, `CONTRIBUTING.md` and `CODE_OF_CONDUCT.md`.
 - [x] **P0.3 Empty component crates** for every crate in SPEC §3.
 - [x] **P0.4 `lunarlight-arch`**, the tests of the rules in SPEC §2.1.
 - [x] **P0.5 CI**, with the CodeQL and Scorecard workflows.
@@ -355,8 +355,8 @@ Not now, each with what would change that:
 - **napi-rs for Node.** The TS packages already run the wasm build in Node.
   It is worth doing only if a benchmark of `redact` on a Node server shows
   the module is the bottleneck. Then it is a `useNative()` beside `useWasm()`.
-- **Dart/Flutter.** Size L, low demand, and pub.dev scores a licence that is
-  not OSI-approved lower. Worth doing when an application asks.
+- **Dart/Flutter.** Size L and low demand. Worth doing when an application
+  asks.
 - **UniFFI as the shared layer.** Its licence (MPL-2.0) is one `deny.toml`
   refuses, its async foreign traits need `async-trait`, and the records it
   generates print their fields.
@@ -439,10 +439,9 @@ files are disjoint.
       at its current version, across every workspace, with `cargo deny`
       clean and the sentence in SPEC that holds `jiff` at 0.2 replaced by
       the rule: the shared dependencies follow the versions the users
-      hold. Every manifest names the licence as
-      `LicenseRef-Hippocratic-3.0`, as the Composer package does, so a user's
-      `cargo deny` takes a Lunarlight crate without a clarification of its
-      own for each. The owner's choice: `oxc` moves to its latest release
+      hold. Every manifest names the licence as SPDX writes it,
+      `MIT OR Apache-2.0`, so a user's `cargo deny` takes a Lunarlight
+      crate without a clarification of its own for each. The owner's choice: `oxc` moves to its latest release
       in the same package, with the MSRV raised to the one it needs.
 - [x] **P8.2 Vectors an outside implementation can run.** (agent:
       `lunarlight-architect`, M) `vectors/README.md` states the format and a
@@ -752,8 +751,9 @@ The owner's answers of 2026-12-18 (Q-release):
       C ABI, the PHP extension, the Python packages, the Go module, the TS
       packages and the wasm build), and fuzzers run 1h each without a
       finding.
-- [ ] Cut `v0.1.0` with the train as a GitHub release. The release copies
-      `LICENSE.md` into each crate, Composer and npm package before it is
-      packaged, and a release check fails a package that lacks it.
+- [ ] Cut `v0.1.0` with the train as a GitHub release. The release puts
+      both licences and `NOTICE.md` into each crate, Composer and npm
+      package before it is packaged, and fails a package that lacks one
+      (`.github/scripts/licences.py put` and `check`).
 - [ ] Later: flip `publish = true` and publish crates, Packagist/PIE, npm,
       PyPI and the Go module by trusted publishing.

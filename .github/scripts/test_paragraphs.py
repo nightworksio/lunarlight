@@ -88,7 +88,7 @@ class Reading(unittest.TestCase):
 class TheRepository(unittest.TestCase):
     def test_the_left_out_paths(self):
         for path in ["vectors/redact/case.json", "vectors/redact/a.md/b.json", "a/fixtures/b.md",
-                     "examples/ci/a.md", ".docs/todo/a.md", "LICENSE.md", "CODE_OF_CONDUCT.md"]:
+                     "examples/ci/a.md", ".docs/todo/a.md", "CODE_OF_CONDUCT.md"]:
             self.assertTrue(paragraphs.LEFT_OUT.search(path), path)
         for path in ["README.md", "vectors/README.md", "vectors/redact/README.md",
                      "vectors/mail/conversation/CRATE-ONLY.md", ".docs/spec/l0.md"]:

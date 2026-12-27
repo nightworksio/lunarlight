@@ -51,7 +51,8 @@ component's directory that is not `.json` is one of four things:
   the suite AWS publishes, or the script that wrote a published suite into
   vectors (`messageformat/conformance/convert.py`). A directory with a
   licence of its own is under that licence; every other file here is under
-  the repository's [licence](../LICENSE.md);
+  the repository's own, [MIT](../LICENSE-MIT) or
+  [Apache-2.0](../LICENSE-APACHE);
 - a `CRATE-ONLY.md`, which says why the vectors below its directory are
   the crate's alone, as `messageformat/placeholder/` is: what no binding or
   twin carries. Every binding and twin passes over them through the reader

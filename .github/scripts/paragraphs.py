@@ -14,8 +14,7 @@ matter of an agent's file are passed over; a quote is read as the prose
 inside it. The set every tool leaves out (test_data.py) is left out but
 for the Markdown of the vectors, which is prose about hostile data and not
 the data. So are the to-do lists in .docs/todo, which are lists of work,
-not prose, and the licence and the code of conduct, which are other
-bodies' texts.
+not prose, and the code of conduct, which is another body's text.
 
 It prints each paragraph over the cap as an error and exits 1, or exits 0."""
 import math
@@ -32,8 +31,8 @@ WIDTH = 80
 
 # The paths left out: the set every tool leaves out but the prose of the
 # vectors, each component's Markdown beside its cases, the to-do lists, and
-# the licence and the code of conduct, which are other bodies' texts.
-LEFT_OUT = re.compile(r"^(?:vectors/[^/]+/(?!.*\.md$)|examples/ci/|\.docs/todo/|LICENSE\.md$|CODE_OF_CONDUCT\.md$|(?:.*/)?fixtures/)")
+# the code of conduct, which is another body's text.
+LEFT_OUT = re.compile(r"^(?:vectors/[^/]+/(?!.*\.md$)|examples/ci/|\.docs/todo/|CODE_OF_CONDUCT\.md$|(?:.*/)?fixtures/)")
 
 # A fence opens on three or more of one character, and a backtick fence's
 # info string holds no backtick, or the line is inline code. It closes on

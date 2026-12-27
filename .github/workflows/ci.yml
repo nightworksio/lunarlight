@@ -872,8 +872,7 @@ jobs:
           failIfEmpty: true
 
   # markdownlint-cli2 matches dot-directories, so `**` reaches `.docs`. The
-  # rules are in .markdownlint.jsonc. The licence is another body's legal
-  # text, and is not read.
+  # rules are in .markdownlint.jsonc.
   markdown:
     runs-on: ubuntu-latest
     timeout-minutes: 10
@@ -886,7 +885,6 @@ jobs:
           globs: |
             **/*.md
             !target/**
-            !LICENSE.md
             !vectors/*/**
             !**/fixtures/**
             !examples/ci/**
