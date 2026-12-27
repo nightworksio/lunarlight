@@ -65,6 +65,8 @@ CRATES = {
     # and what serves the build it leaves.
     "deno-kv": {"lunarlight-bundle", "lunarlight-moth-spa"} | hosted("deno"),
     "contract-clients": {"lunarlight-moth-contract", "lunarlight-testkit"},
+    # The client the suite is run over is an example of the adapter's.
+    "tuf": {"lunarlight-egress-reqwest", "lunarlight-tuf"},
     "codegen-layout": {"lunarlight-codegen"},
     # Beside those it is listed for, a crate whose mutants Node tests has a
     # Worker of its own.
@@ -106,7 +108,8 @@ RULES = "lunarlight-arch"
 # A workflow no suite but its own is run by. ci.yml and the kit's are every
 # suite's.
 WORKFLOWS = {
-    "adapters": {"contract-clients", "deno-kv", "dynamodb", "jvm", "postgres", "spin", "wasmtime", "workerd"},
+    "adapters": {"contract-clients", "deno-kv", "dynamodb", "jvm", "postgres", "spin", "tuf", "wasmtime",
+                 "workerd"},
     "php": {"php", "php-platforms"},
     "python": {"python", "wheels"},
 }

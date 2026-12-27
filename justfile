@@ -14,7 +14,8 @@ default:
 # The rest each need a tool or a backend that `ci` does not ask a machine to
 # have, and each has a recipe of its own: the adapters' suites against their
 # backends (`postgres`, `dynamodb`, `workerd`, `wasmtime`, `spin`,
-# `deno-kv`), the TypeScript packages (`ts`), the workspaces under
+# `deno-kv`), the conformance suite of TUF clients, which needs a Python
+# and faketime (`tuf`), the TypeScript packages (`ts`), the workspaces under
 # standalone/ and ext-lunarlight's (`standalone`, `php-ext`), the C ABI,
 # which needs cbindgen and Miri (`c`), the Python extension and packages,
 # which need uv and a Python (`python`), the Go module, which needs Go and
@@ -391,6 +392,14 @@ node *ARGS:
 # testkit's limit on a script that node runs.
 contract-clients:
     cargo nextest run --locked -p lunarlight-moth-contract -p lunarlight-testkit --run-ignored only
+
+# It needs a Python of 3.11 or later, whose pip installs what the suite asks
+# for, so run it in a virtual environment; faketime; and the network, as it
+# downloads the suite.
+
+# lunarlight-tuf held to the conformance suite of TUF clients.
+tuf:
+    .github/scripts/tuf-suite.sh
 
 # It needs the pinned toolchain's rustfmt and the TypeScript packages'
 # Prettier, each at the version codegen_layout.py names. `just

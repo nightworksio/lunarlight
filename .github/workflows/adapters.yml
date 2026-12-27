@@ -1,10 +1,10 @@
 # The jobs of ci.yml that test an adapter against its real backend or
 # runtime, Postgres, DynamoDB, workerd, wasmtime, Spin and Deno, and a
 # contract's clients in their languages, that answers the vectors on the
-# JVM and on Android, and that builds a crate for the browser with the real
-# tools. ci.yml calls it, so they are jobs of its run and of its report,
-# with the suites the change reaches (affected.py), one of which each job
-# names in its `if`.
+# JVM and on Android, that builds a crate for the browser with the real
+# tools, and that holds the TUF client to its project's suite. ci.yml calls
+# it, so they are jobs of its run and of its report, with the suites the
+# change reaches (affected.py), one of which each job names in its `if`.
 name: adapters
 
 on:
@@ -284,3 +284,27 @@ jobs:
       # virtualisation, which the runner keeps to root.
       - run: sudo chmod 0666 /dev/kvm
       - run: .github/scripts/jvm.sh android
+
+  # lunarlight-tuf held to the conformance suite of TUF clients, which is
+  # Python's: tuf-suite.sh fetches it at one commit, by its hash, and runs
+  # it over a client on the command line. The suite sets the client's clock
+  # with faketime.
+  tuf:
+    if: ${{ contains(fromJSON(inputs.suites), 'tuf') }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: ${{ github.sha }}
+          persist-credentials: false
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
+        with:
+          python-version: "3.14"
+      - uses: ./.github/actions/rust-cache # zizmor: ignore[self-repository] the $/ form is one actionlint refuses
+        with:
+          kind: test
+      - run: |
+          sudo apt-get update || echo "::warning::apt-get update failed for an archive; faketime is installed from the lists that were read"
+          sudo apt-get install --yes --no-install-recommends faketime
+      - run: .github/scripts/tuf-suite.sh

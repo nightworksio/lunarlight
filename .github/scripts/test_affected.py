@@ -78,6 +78,11 @@ class Workflows(unittest.TestCase):
                 self.assertEqual(set(re.findall(PACKAGE, adapters[suite])), affected.CRATES[suite])
         named = set(re.findall(PACKAGE, adapters["deno-kv"]))
         self.assertEqual(named | affected.hosted("deno"), affected.CRATES["deno-kv"])
+        # The suite of TUF clients is run over an example of the adapter's, which
+        # is the one that names the client.
+        self.assertIn("      - run: .github/scripts/tuf-suite.sh\n", adapters["tuf"])
+        built = set(re.findall(PACKAGE, (HERE / "tuf-suite.sh").read_text()))
+        self.assertEqual(built | {"lunarlight-tuf"}, affected.CRATES["tuf"])
         # The layout job builds no crate: it makes the fixture of the one its suite names.
         self.assertEqual(affected.CRATES["codegen-layout"], {"lunarlight-codegen"})
         self.assertIn("      - run: python3 .github/scripts/codegen_layout.py --check\n", jobs("ci")["codegen-layout"])
