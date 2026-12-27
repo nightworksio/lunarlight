@@ -54,7 +54,9 @@ try {
   const { port, gone } = await started(serve, (port) => hello(overHttp(port)));
   // The stand-in is held to what S3 refuses before the host is held to it.
   const failures = await checked();
-  said([...failures, ...(await Promise.race([asked(port, { unwinds: false }), gone]))]);
+  // A write waits for its client in Viceroy, as in Fastly's own host, and the service
+  // is told nothing meanwhile: the platform ends it, by the longest a request may run.
+  said([...failures, ...(await Promise.race([asked(port, { unwinds: false, leave: false }), gone]))]);
 } finally {
   host?.kill();
   bucket.end();
