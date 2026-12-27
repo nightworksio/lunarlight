@@ -70,11 +70,12 @@ use std::sync::atomic::{AtomicU64, Ordering};
 use jiff::{SignedDuration, Timestamp};
 use lunarlight_clock::Clock;
 use lunarlight_redact::{
-    Builder, Checksum, Keys, Leak, MOST_DEPTH, MarkerKey, Report, RuleError, Shape, TooMany,
+    Builder, Checksum, Leak, MOST_DEPTH, MarkerKey, Report, RuleError, Shape, TooMany,
 };
 use serde::Deserialize;
 use serde_json::{Value, json};
 
+use self::keys::{GivenKeys, keys};
 use crate::failure::{Failure, read, written};
 use crate::secret::{Secret, Written, handed, instant, text, whole};
 
@@ -107,48 +108,6 @@ pub(crate) struct Rules {
 /// them alone.
 const HANDS: &str =
     "values handed are a redactor's alone: hand them to the redactor that shows them";
-
-/// The keys whose values are removed: the sets and the words, or pieces in
-/// an order of their own.
-#[derive(Deserialize)]
-#[serde(untagged)]
-enum GivenKeys {
-    Words(Words),
-    Pieces(Vec<KeyPiece>),
-}
-
-/// One piece of keys put together in order.
-#[derive(Deserialize)]
-#[serde(deny_unknown_fields, rename_all = "snake_case")]
-enum KeyPiece {
-    Set(Set),
-    Named(Vec<String>),
-    Holding(Vec<String>),
-    Ending(Vec<String>),
-}
-
-/// The sets of keys, and the words of keys of one's own.
-#[derive(Deserialize)]
-#[serde(deny_unknown_fields)]
-struct Words {
-    #[serde(default)]
-    sets: Vec<Set>,
-    #[serde(default)]
-    named: Vec<String>,
-    #[serde(default)]
-    holding: Vec<String>,
-    #[serde(default)]
-    ending: Vec<String>,
-}
-
-/// A set of keys that ships.
-#[derive(Deserialize, Clone, Copy)]
-#[serde(rename_all = "snake_case")]
-enum Set {
-    Credentials,
-    PrivateContent,
-    Settings,
-}
 
 /// A shape of one's own, the segment of a path after a prefix, or one that
 /// ships by its place.
@@ -244,38 +203,6 @@ pub(crate) fn built(rules: Rules, secrets: &[&Secret]) -> Result<Builder, Failur
     }
     let known = rules.known.into_iter().map(|place| whole(secrets, place));
     Ok(builder.known(known.collect::<Result<_, _>>()?))
-}
-
-fn keys(given: &GivenKeys) -> Keys {
-    match given {
-        GivenKeys::Words(given) => given
-            .sets
-            .iter()
-            .fold(Keys::none(), |keys, set| keys.and(set.keys()))
-            .named(&words(&given.named))
-            .holding(&words(&given.holding))
-            .ending(&words(&given.ending)),
-        GivenKeys::Pieces(pieces) => pieces.iter().fold(Keys::none(), |keys, piece| match piece {
-            KeyPiece::Set(set) => keys.and(set.keys()),
-            KeyPiece::Named(names) => keys.named(&words(names)),
-            KeyPiece::Holding(held) => keys.holding(&words(held)),
-            KeyPiece::Ending(endings) => keys.ending(&words(endings)),
-        }),
-    }
-}
-
-impl Set {
-    fn keys(self) -> Keys {
-        match self {
-            Self::Credentials => Keys::credentials(),
-            Self::PrivateContent => Keys::private_content(),
-            Self::Settings => Keys::settings(),
-        }
-    }
-}
-
-fn words(words: &[String]) -> Vec<&str> {
-    words.iter().map(String::as_str).collect()
 }
 
 /// The shape `given` describes. A checksum it names that there is none of
@@ -989,10 +916,12 @@ pub fn refused(kind: &str, about: &str) -> Result<Failure, Failure> {
     })
 }
 
+mod keys;
 mod reference;
 mod spelling;
 pub mod written;
 
+pub use keys::holds;
 pub use reference::{REFERENCE_MOST_BYTES, REFERENCE_MOST_WORD_BYTES, is_reference};
 pub use spelling::{spelled, spellings};
 

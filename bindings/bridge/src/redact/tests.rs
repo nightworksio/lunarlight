@@ -475,6 +475,21 @@ fn a_value_is_spelled_by_the_name_of_its_spelling() {
 }
 
 #[test]
+fn a_name_is_held_by_keys_in_either_form_they_are_written_in() {
+    let words = r#"{ "sets": ["credentials"], "ending": ["_pin"] }"#;
+    let pieces = r#"[{ "set": "credentials" }, { "ending": ["_pin"] }]"#;
+    for keys in [words, pieces] {
+        assert_eq!(holds(keys, "DB_PASSWORD"), Ok(true));
+        assert_eq!(holds(keys, "door_pin"), Ok(true));
+        assert_eq!(holds(keys, "max_tokens"), Ok(false));
+    }
+    assert_eq!(holds("[]", "password"), Ok(false));
+    for keys in ["", r#"{ "sets": ["none"] }"#, r#"[{ "words": ["a"] }]"#] {
+        assert_eq!(holds(keys, "password").unwrap_err().kind, Failure::REQUEST);
+    }
+}
+
+#[test]
 fn a_reference_is_a_name_of_capitals_and_digits_within_its_bounds() {
     assert!(is_reference(b"SERVER_TOKEN"));
     assert!(!is_reference(b"server_token"));
