@@ -187,6 +187,8 @@ fn tag(tag: &Tag) -> Value {
     json!({
         "name": tag.name(),
         "commit": tag.commit(),
+        "target": tag.target().id(),
+        "unconfirmed": tag.unconfirmed(),
         "message": tag.message(),
         "created": moment(tag.created()),
         "committed": moment(tag.committed()),

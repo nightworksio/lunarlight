@@ -86,7 +86,8 @@ fn tags_are_listed_and_one_is_followed_to_its_commit() {
     let listed = json!([{ "name": "v1", "commit": { "sha": SHA } }]);
     let answer = github(&["tags"], "/tags?per_page=100", &listed);
     let shown = json!({
-        "name": "v1", "commit": SHA, "message": null, "created": null, "committed": null,
+        "name": "v1", "commit": SHA, "target": SHA, "unconfirmed": false, "message": null,
+        "created": null, "committed": null,
     });
     assert_eq!(answer["items"], json!([shown]));
 
