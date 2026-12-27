@@ -119,7 +119,8 @@ impl Tracer {
     }
 
     /// Whether what is held is due to be sent at the time `clock` tells: a
-    /// whole batch, or a span that has waited as long as the limits let it.
+    /// whole batch, half of the bytes that may be held, or a span that has
+    /// waited as long as the limits let it.
     ///
     /// # Errors
     ///

@@ -116,6 +116,7 @@ namespace Lunarlight\Native\Trace {
         public readonly int $value;
         public readonly int $waitMs;
         public readonly int $series;
+        public readonly int $bytes;
 
         /** @throws ValueError */
         public function __construct(
@@ -125,6 +126,7 @@ namespace Lunarlight\Native\Trace {
             int $value = 4096,
             int $wait_ms = 5000,
             int $series = 2000,
+            int $bytes = 8388608,
         ) {
         }
     }

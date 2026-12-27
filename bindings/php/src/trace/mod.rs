@@ -274,8 +274,9 @@ fn headers(given: &ZendHashTable) -> Result<String, PhpException> {
 
 /// How much is kept: how many records are held, how many go in one export,
 /// how many attributes each keeps, how long a text is kept, in bytes, how
-/// long a record waits before it is due to be sent, and how many sets of
-/// attributes a metric keeps.
+/// long a record waits before it is due to be sent, how many sets of
+/// attributes a metric keeps, and how many bytes the records held take
+/// together.
 #[php_class]
 #[php(name = "Lunarlight\\Native\\Trace\\Limits")]
 #[php(flags = ClassFlags::Final.union(ClassFlags::NotSerializable))]
@@ -286,6 +287,7 @@ pub struct Limits {
     value: i64,
     wait_ms: i64,
     series: i64,
+    bytes: i64,
 }
 
 #[php_impl]
@@ -302,7 +304,8 @@ impl Limits {
         attributes = 128,
         value = 4096,
         wait_ms = 5000,
-        series = 2000
+        series = 2000,
+        bytes = 8_388_608
     ))]
     pub fn __construct(
         records: i64,
@@ -311,8 +314,9 @@ impl Limits {
         value: i64,
         wait_ms: i64,
         series: i64,
+        bytes: i64,
     ) -> Result<Self, PhpException> {
-        if [records, batch, attributes, value, wait_ms, series]
+        if [records, batch, attributes, value, wait_ms, series, bytes]
             .iter()
             .any(|limit| *limit < 0)
             || records == 0
@@ -329,6 +333,7 @@ impl Limits {
             value,
             wait_ms,
             series,
+            bytes,
         })
     }
 
@@ -368,6 +373,12 @@ impl Limits {
     pub fn get_series(&self) -> i64 {
         self.series
     }
+
+    /// How many bytes the records held take together.
+    #[php(getter)]
+    pub fn get_bytes(&self) -> i64 {
+        self.bytes
+    }
 }
 
 impl Limits {
@@ -379,6 +390,7 @@ impl Limits {
             "value": self.value,
             "wait_ms": self.wait_ms,
             "series": self.series,
+            "bytes": self.bytes,
         })
     }
 }

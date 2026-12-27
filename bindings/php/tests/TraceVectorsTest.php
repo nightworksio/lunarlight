@@ -126,6 +126,7 @@ final class TraceVectorsTest extends VectorsTestCase
             $this->endpoint(),
             new Redactor(),
             self::attributes($input, 'resource'),
+            limits: $input->has('bytes') ? new Limits(bytes: $input->number('bytes')) : null,
         );
         $begun = [];
         foreach ($input->objects('spans') as $span) {

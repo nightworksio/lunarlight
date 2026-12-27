@@ -52,6 +52,7 @@ final class TraceClassesTest extends TestCase
         $read = [
             'attributes' => $limits->attributes,
             'batch' => $limits->batch,
+            'bytes' => $limits->bytes,
             'records' => $limits->records,
             'series' => $limits->series,
             'value' => $limits->value,
@@ -257,13 +258,17 @@ final class TraceClassesTest extends TestCase
 
     public function testALimitOfNoneIsTakenAndOneBelowNoneOrNoRecordsHeldIsRefused(): void
     {
-        $none = new Limits(attributes: 0, value: 0, wait_ms: 0, series: 0);
-        self::assertSame([0, 0, 0, 0], [$none->attributes, $none->value, $none->waitMs, $none->series]);
+        $none = new Limits(attributes: 0, value: 0, wait_ms: 0, series: 0, bytes: 0);
+        self::assertSame(
+            [0, 0, 0, 0, 0],
+            [$none->attributes, $none->value, $none->waitMs, $none->series, $none->bytes],
+        );
         $refusals = [
             static fn(): Limits => new Limits(records: 0),
             static fn(): Limits => new Limits(batch: 0),
             static fn(): Limits => new Limits(attributes: -1),
             static fn(): Limits => new Limits(series: -1),
+            static fn(): Limits => new Limits(bytes: -1),
         ];
         foreach ($refusals as $refused) {
             try {
