@@ -1,4 +1,5 @@
-//! Cron expressions and quiet windows, on the wall clock of a zone.
+//! Cron expressions and quiet windows, on the wall clock of a zone, and
+//! intervals.
 
 use lunarlight_bridge::{Failure as Failed, schedule};
 use serde_json::json;
@@ -61,5 +62,11 @@ impl Guest for Component {
     fn cron(text: String) -> Result<Expression, Failure> {
         quiet();
         Ok(answered(&schedule::cron(&text)?)?)
+    }
+
+    fn interval(minutes: u32, after: String, count: u32) -> Result<Vec<String>, Failure> {
+        quiet();
+        let asked = json!({ "minutes": minutes, "after": after, "count": count });
+        Ok(answered(&schedule::interval(&asked.to_string())?)?)
     }
 }

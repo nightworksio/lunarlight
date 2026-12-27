@@ -1,5 +1,5 @@
-/// When a cron expression fires and whether a quiet window holds, read on
-/// the wall clock of a zone.
+/// When a cron expression or an interval fires and whether a quiet window
+/// holds, the first and the last read on the wall clock of a zone.
 ///
 /// An instant is RFC 3339, answered in UTC, and a time on a wall clock is
 /// `YYYY-MM-DDTHH:MM:SS`.
@@ -9,7 +9,7 @@ interface schedule {
   variant refusal {
     request,
     too-long, fields, shortcut, name, special, value, out-of-bounds,
-    backwards, step, never, window, time, no-width, days, always,
+    backwards, step, never, window, time, no-width, days, always, interval,
     /// A kind this version of the package has no case for.
     other(string),
   }
@@ -67,4 +67,9 @@ interface schedule {
 
   /// The expression `text`, read.
   cron: func(text: string) -> result<expression, failure>;
+
+  /// The first `count` instants, at most 1000, that are a whole number of
+  /// `minutes` after the start of 1970 in UTC and after another. The minutes
+  /// are 1 to 525600, and checked where no instant is asked for.
+  interval: func(minutes: u32, after: string, count: u32) -> result<list<string>, failure>;
 }

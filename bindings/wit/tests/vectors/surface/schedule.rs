@@ -1,5 +1,6 @@
 //! `schedule`, over the component.
 
+use serde::Deserialize;
 use serde_json::{Value, json};
 
 use super::{Failure, failed, written};
@@ -25,6 +26,14 @@ fn windowed(asked: &str) -> (String, Vec<String>) {
 }
 
 pub struct Zone(wit::Zone);
+
+/// What an interval is asked, as the runner writes it.
+#[derive(Deserialize)]
+struct Every {
+    minutes: u32,
+    after: String,
+    count: u32,
+}
 
 impl Zone {
     pub fn named(name: &str) -> Result<Self, Failure> {
@@ -59,4 +68,10 @@ impl Zone {
 
 pub fn cron(expression: &str) -> Result<String, Failure> {
     Ok(written(&wit::cron(expression)?))
+}
+
+pub fn interval(asked: &str) -> Result<String, Failure> {
+    let asked: Every = serde_json::from_str(asked).unwrap();
+    let fires = wit::interval(asked.minutes, &asked.after, asked.count)?;
+    Ok(written(&fires))
 }
