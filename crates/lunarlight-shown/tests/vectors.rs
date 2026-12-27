@@ -25,7 +25,7 @@
 //! sees is seen.
 
 use lunarlight_shown::{Shown, ShownBytes, ShownLines, columns, shown_within, wrapped};
-use lunarlight_testkit::vectors::{Vector, quoted};
+use lunarlight_testkit::vectors::{Vector, quoted, unhex};
 use serde::Deserialize;
 use serde_json::{Value as Json, json};
 
@@ -93,10 +93,7 @@ impl Texts {
 /// The bytes `text` says in hexadecimal.
 #[cfg(test)]
 fn bytes(text: &str) -> Vec<u8> {
-    text.as_bytes()
-        .chunks(2)
-        .map(|pair| u8::from_str_radix(std::str::from_utf8(pair).unwrap(), 16).unwrap())
-        .collect()
+    unhex(text).unwrap()
 }
 
 /// Each text of `texts`, and how it is shown.
