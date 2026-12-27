@@ -84,7 +84,7 @@ describe('a change written in one GraphQL commit', () => {
             p1: 'b',
             p2: 'c',
         });
-        expect(write.repeatable).toBeUndefined();
+        expect(write.repeatable).toBe(false);
         // Sealed: neither a text nor bytes, so a printed request shows its length alone.
         expect(write.body).not.toBeTypeOf('string');
         expect(write.body).not.toBeInstanceOf(Uint8Array);
@@ -113,7 +113,7 @@ describe('a change written in one GraphQL commit', () => {
             return Promise.resolve({ status: 200, headers: [], body });
         });
         expect(made.commit()).toBe('c2');
-        expect(asked.map((request) => request.repeatable)).toEqual([true, undefined]);
+        expect(asked.map((request) => request.repeatable)).toEqual([true, false]);
     });
 
     test('writes a message as a headline and a body', () => {

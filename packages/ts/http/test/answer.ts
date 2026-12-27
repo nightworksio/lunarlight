@@ -485,13 +485,11 @@ function call(input: Fields, path: string): unknown {
         // Each header is given as the Rust runner gives it, and a refused one is thrown.
         const given = headers.reduce<HttpRequest>(
             (request, [name, value]) => withHeader(request, name, SecretText.of(value)),
-            {
+            httpRequest({
                 method: 'POST',
                 url: SecretText.of('https://api.example/'),
-                headers: [],
-                body: undefined,
                 mostBytes: 1,
-            },
+            }),
         );
         const request = withJson(given, text(input['body']));
         return {
@@ -538,7 +536,7 @@ function unsendableCall(input: Fields): unknown {
         ),
         [text(input['name']), SecretText.of(text(input['text'])).andSecret(secret)],
     ];
-    let request: HttpRequest = { method: 'GET', url, headers: [], body: undefined, mostBytes: 1 };
+    let request = httpRequest({ method: 'GET', url, mostBytes: 1 });
     try {
         for (const [name, value] of given) {
             request = withHeader(request, name, value);

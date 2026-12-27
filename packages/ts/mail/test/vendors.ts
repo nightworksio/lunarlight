@@ -162,7 +162,7 @@ function written(request: HttpRequest): unknown {
             headerIn(request, 'content-type')?.expose() === 'application/json'
                 ? (JSON.parse(body) as unknown)
                 : body,
-        repeatable: request.repeatable === true,
+        repeatable: request.repeatable,
     };
 }
 

@@ -229,8 +229,8 @@ export class Asking implements Flow<Secret> {
     /**
      * GitHub Actions' request for the run's ID token, of the request URL and the request token a
      * caller holds itself, such as in a store of its own rather than in the job's variables: what
-     * {@link idToken} asks with on GitHub Actions. Each keeps its name, which printing the request
-     * shows in its place.
+     * {@link idToken} asks with on GitHub Actions. Each keeps its name, which the text of the
+     * request's URL and of its header show in its place.
      *
      * @throws IdTokenError `address` where the URL is not https, or plain http to this machine: the
      *   request token would go in clear to any host; or where it has a login or another fault, which

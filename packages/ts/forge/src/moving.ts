@@ -50,7 +50,7 @@ export function readStanding(repository: Repository, branch: string): HttpReques
         name: path.slice(path.indexOf('/') + 1),
         ref: HEADS + branch,
     };
-    return { ...graphqlRequest(repository.api(), READ, variables), repeatable: true };
+    return graphqlRequest(repository.api(), READ, variables).with({ repeatable: true });
 }
 
 /**

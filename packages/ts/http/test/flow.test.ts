@@ -7,7 +7,7 @@ import { expect, test } from 'vitest';
 import {
     type Flow,
     HeaderError,
-    type HttpRequest,
+    HttpRequest,
     type HttpResponse,
     MOST_RESPONSE,
     type Step,
@@ -21,13 +21,7 @@ import {
 } from '../src/index.ts';
 
 function get(url: string): HttpRequest {
-    return {
-        method: 'GET',
-        url: SecretText.of(url),
-        headers: [],
-        body: undefined,
-        mostBytes: MOST_RESPONSE,
-    };
+    return new HttpRequest({ method: 'GET', url: SecretText.of(url) });
 }
 
 test('a flow follows each page it is pointed to until it is done', async () => {
@@ -67,7 +61,7 @@ test('a flow follows each page it is pointed to until it is done', async () => {
 });
 
 test('a request is a value whose headers show nothing they carry', () => {
-    const request: HttpRequest = {
+    const request = new HttpRequest({
         method: 'POST',
         url: SecretText.of('https://api.example/a'),
         headers: [
@@ -76,13 +70,13 @@ test('a request is a value whose headers show nothing they carry', () => {
         ],
         body: '{}',
         mostBytes: 10,
-    };
+    });
     expect(headerIn(request, 'AUTHORIZATION')?.expose()).toBe('Bearer t');
     expect(headerIn(request, 'AUTHORIZATION')?.redacted()).toBe('Bearer [REDACTED]');
     expect(headerIn(request, 'accept')).toBeUndefined();
     expect(repeats(request)).toBe(false);
     expect(repeats(get('https://api.example'))).toBe(true);
-    expect(repeats({ ...get('https://api.example'), method: 'HEAD' })).toBe(true);
+    expect(repeats(get('https://api.example').with({ method: 'HEAD' }))).toBe(true);
     expect(MOST_RESPONSE).toBe(32 << 20);
 });
 
@@ -121,15 +115,16 @@ test('a request is made with its headers given in order, each held to the header
 });
 
 test('a header is set alone, in place of any of its name in any case', () => {
-    const request: HttpRequest = {
-        ...get('https://a.example/'),
+    const request = httpRequest({
+        method: 'GET',
+        url: SecretText.of('https://a.example/'),
         headers: [
             ['Accept', SecretText.of('x')],
             ['X-Kept', SecretText.of('k')],
             ['accept', SecretText.of('y')],
         ],
         repeatable: true,
-    };
+    });
     const replaced = replacing(request, 'ACCEPT', SecretText.of('z'));
     expect(replaced.headers.map(([name, value]) => [name, value.expose()])).toEqual([
         ['X-Kept', 'k'],
@@ -144,40 +139,104 @@ test('a header is set alone, in place of any of its name in any case', () => {
 });
 
 test('a body that carries a credential is a secret the client exposes', () => {
-    const sealed: HttpRequest = {
-        ...get('https://api.example'),
-        body: Secret.of('secret=hunter2'),
-    };
+    const sealed = get('https://api.example').with({ body: Secret.of('secret=hunter2') });
     expect([exposedBody(sealed), JSON.stringify(sealed)]).toEqual([
         'secret=hunter2',
         expect.not.stringContaining('hunter2'),
     ]);
     expect([
-        exposedBody({ ...sealed, body: '{}' }),
+        exposedBody(sealed.with({ body: '{}' })),
         exposedBody(get('https://api.example')),
     ]).toEqual(['{}', undefined]);
 });
 
 test('a body of bytes is sent as the bytes it is', () => {
     const bytes = Uint8Array.from([0, 0xff, 0x80]);
-    expect(exposedBody({ ...get('https://push.example'), body: bytes })).toBe(bytes);
+    expect(exposedBody(get('https://push.example').with({ body: bytes }))).toBe(bytes);
 });
 
 test('a request whose URL carries a token shows none of it', () => {
     const url = SecretText.of('https://api.telegram.example/bot')
         .andSecret(Secret.of('123:hunter2'))
         .and('/send');
-    const request: HttpRequest = {
-        ...get('https://api.example'),
+    const request = httpRequest({
+        method: 'GET',
         url,
         headers: [['Authorization', SecretText.of('Bearer ').andSecret(Secret.of('t0k'))]],
-    };
+    });
     expect(request.url.expose()).toBe('https://api.telegram.example/bot123:hunter2/send');
     const shown = `${JSON.stringify(request)}${inspect(request, { depth: 9 })}${String(request.url)}`;
     expect(shown).not.toContain('hunter2');
     expect(shown).not.toContain('t0k');
     expect(shown).toContain('https://api.telegram.example/bot[REDACTED]/send');
     expect(JSON.stringify(replacing(request, 'X', SecretText.of('x')))).not.toContain('hunter2');
+});
+
+test('a request is shown without its query, its headers by name and its body by its length', () => {
+    const bound = Secret.named('KEY', 'hunter2').onlyTo(['api.example']);
+    const request = httpRequest({
+        method: 'POST',
+        url: SecretText.of('https://api.example/v1?token=given'),
+        headers: [
+            ['X-Note', SecretText.of(Secret.named('NOTE', 'kept'))],
+            ['X-Kind', SecretText.of('plain')],
+            ['Authorization', SecretText.of('Bearer given')],
+        ],
+        body: 'caf\u{e9}',
+        mostBytes: 9,
+        carries: SecretText.of(bound).carried(),
+    });
+    expect(String(request)).toBe('POST https://api.example/v1?[REDACTED]');
+    expect(JSON.parse(JSON.stringify(request))).toEqual({
+        method: 'POST',
+        url: 'https://api.example/v1?[REDACTED]',
+        headers: [
+            ['X-Note', '[REDACTED:NOTE]'],
+            ['X-Kind', 'plain'],
+            ['Authorization', 'Bearer [REDACTED]'],
+        ],
+        body: '5 bytes',
+        mostBytes: 9,
+        repeatable: false,
+        carries: [{ name: 'KEY', hosts: ['api.example'] }],
+    });
+    expect(inspect(request, { depth: 9 })).toMatch(/^HttpRequest \{/u);
+    expect(inspect(request, { depth: 9 })).not.toMatch(/given|kept|caf|hunter2/u);
+    const length = (body: HttpRequest['body']): unknown =>
+        (request.with({ body }).toJSON() as Record<string, unknown>)['body'];
+    expect([undefined, new Uint8Array([1]), Secret.of('ab')].map(length)).toEqual([
+        '0 bytes',
+        '1 byte',
+        '2 bytes',
+    ]);
+    const unnamed = request.with({
+        carries: SecretText.of(Secret.of('x').onlyTo(['a.example'])).carried(),
+    });
+    expect(JSON.stringify(unnamed)).toContain('{"name":null,"hosts":["a.example"]}');
+});
+
+test('a request is changed in what its change names, and a copy of its fields is none', () => {
+    const request = httpRequest({
+        method: 'POST',
+        url: SecretText.of('https://api.example/v1'),
+        headers: [['X-Note', SecretText.of('kept')]],
+        body: 'a',
+        mostBytes: 9,
+    });
+    const changed = request.with({ body: undefined, repeatable: true });
+    expect(changed).toBeInstanceOf(HttpRequest);
+    expect([changed.body, changed.repeatable, changed.mostBytes, changed.headers]).toEqual([
+        undefined,
+        true,
+        9,
+        request.headers,
+    ]);
+    expect([request.body, request.repeatable]).toEqual(['a', false]);
+    const { method, url, headers, body, mostBytes, repeatable, carries } = request;
+    const copied = { method, url, headers, body, mostBytes, repeatable, carries };
+    // @ts-expect-error A copy has no printer of its own and is no request, so no client takes it.
+    const taken: HttpRequest = copied;
+    expect(taken).toBe(copied);
 });
 
 test('a conversation hands each sending its signal, and sends nothing once it is aborted', async () => {

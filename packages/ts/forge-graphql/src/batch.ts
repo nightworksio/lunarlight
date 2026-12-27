@@ -250,7 +250,7 @@ export class Batch implements Flow<Found[]> {
         const asked = this.#members;
         const [query, variables] =
             'named' in asked ? this.#hubQuery(asked.named) : this.#labQuery(asked.projects);
-        return { ...graphqlRequest(this.#api, query, variables), repeatable: true };
+        return graphqlRequest(this.#api, query, variables).with({ repeatable: true });
     }
 
     /**

@@ -33,7 +33,7 @@ describe("a caller's GraphQL query", () => {
             true,
             '{"query":"query($n: Int) { a }","variables":{"n":1}}',
         ]);
-        expect(graphqlMutation(api, 'mutation { a }', {}).start().repeatable).toBeUndefined();
+        expect(graphqlMutation(api, 'mutation { a }', {}).start().repeatable).toBe(false);
     });
 
     test('keeps its data beside the errors it came with', () => {

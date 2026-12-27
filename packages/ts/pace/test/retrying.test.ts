@@ -96,7 +96,9 @@ test('a request that does not repeat is sent once, and one said to be repeatable
     expect(timer.waits()).toEqual([]);
     http.finish();
     const query = answering(503, 200);
-    const repeatable = { ...request('POST', 'https://api.example/graphql'), repeatable: true };
+    const repeatable = request('POST', 'https://api.example/graphql').with({
+        repeatable: true,
+    });
     expect(await sent(new Retrying(query.send, clock, timer), repeatable)).toBe(200);
     expect(timer.waits()).toEqual([SECOND]);
     query.finish();

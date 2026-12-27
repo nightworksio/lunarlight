@@ -358,20 +358,22 @@ test('an address refused says what is wrong with it, and shows none of it', () =
     }
 });
 
+/** The URL `asked` is sent to as its text shows it, each secret in it by its name. */
+function urlOf(asked: ReturnType<typeof idToken>): string {
+    return asked instanceof Asking ? String(asked.request.url) : 'no request';
+}
+
 test('each secret of a request is shown by the name it was read from', () => {
-    const shown = inspect(
-        idToken(
-            {
-                GITHUB_ACTIONS: 'true',
-                ACTIONS_ID_TOKEN_REQUEST_URL: 'https://token.example/idtoken?api-version=2.0',
-                ACTIONS_ID_TOKEN_REQUEST_TOKEN: REQUEST_TOKEN,
-            },
-            { audience: 'sts.example' },
-        ),
-        { depth: 9 },
+    const github = idToken(
+        {
+            GITHUB_ACTIONS: 'true',
+            ACTIONS_ID_TOKEN_REQUEST_URL: 'https://token.example/idtoken?api-version=2.0',
+            ACTIONS_ID_TOKEN_REQUEST_TOKEN: REQUEST_TOKEN,
+        },
+        { audience: 'sts.example' },
     );
-    expect(shown).toContain('[REDACTED:ACTIONS_ID_TOKEN_REQUEST_URL]');
-    expect(shown).toContain('&audience=sts.example');
+    expect(urlOf(github)).toBe('[REDACTED:ACTIONS_ID_TOKEN_REQUEST_URL]&audience=sts.example');
+    const shown = inspect(github, { depth: 9 });
     expect(shown).toContain('[REDACTED:ACTIONS_ID_TOKEN_REQUEST_TOKEN]');
     expect(shown).not.toContain(REQUEST_TOKEN);
     const azure = idToken({
@@ -381,7 +383,7 @@ test('each secret of a request is shown by the name it was read from', () => {
         AZURESUBSCRIPTION_SERVICE_CONNECTION_ID: 'conn',
     });
     const said = inspect(azure, { depth: 9 });
-    expect(said).toContain('[REDACTED:SYSTEM_OIDCREQUESTURI]');
+    expect(urlOf(azure)).toContain('[REDACTED:SYSTEM_OIDCREQUESTURI]?');
     expect(said).toContain('[REDACTED:SYSTEM_ACCESSTOKEN]');
     expect(said).not.toContain('an-invented-access-token');
 });
@@ -401,7 +403,7 @@ test('github is asked with a URL and a token the caller holds', () => {
     expect(asking.ci).toBe('github_actions');
     expect(asking.request.url.expose()).toBe('https://token.example/idtoken?audience=a%20b');
     const shown = inspect(asking, { depth: 9 });
-    expect(shown).toContain('[REDACTED:STORED_URL]');
+    expect(String(asking.request.url)).toBe('[REDACTED:STORED_URL]?audience=a%20b');
     expect(shown).toContain('[REDACTED:STORED_TOKEN]');
     expect(shown).not.toContain(REQUEST_TOKEN);
     expect(Asking.github(url, token).request.url.expose()).toBe('https://token.example/idtoken');

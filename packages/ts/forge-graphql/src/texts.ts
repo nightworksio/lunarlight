@@ -137,7 +137,7 @@ export function texts(repository: Repository, files: readonly FileAt[]): Reading
         asked = [GITLAB, { path, ref: first.reference(), paths }];
     }
     const request = graphqlRequest(repository.api(), ...asked);
-    return new ReadingTexts(forge, [...files], { ...request, repeatable: true });
+    return new ReadingTexts(forge, [...files], request.with({ repeatable: true }));
 }
 
 /**

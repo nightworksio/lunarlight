@@ -176,8 +176,6 @@ function unquoted(quoted: string): string | undefined {
  * repeatable: a service that honours the key carries out a request it receives twice once.
  */
 export function idempotent(request: HttpRequest, key: IdempotencyKey): HttpRequest {
-    return {
-        ...replacing(request, IDEMPOTENCY_HEADER, SecretText.of(key.asStr())),
-        repeatable: true,
-    };
+    const keyed = replacing(request, IDEMPOTENCY_HEADER, SecretText.of(key.asStr()));
+    return keyed.with({ repeatable: true });
 }

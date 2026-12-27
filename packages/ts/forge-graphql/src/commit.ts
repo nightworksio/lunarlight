@@ -92,7 +92,9 @@ export class CommittingGraphed implements Flow<Committed> {
         const query =
             `query(${declared}) { repository(owner: $owner, name: $name) { ` +
             `ref(qualifiedName: $ref) { target { ... on Commit { oid${fields} } } } } }`;
-        return { ...graphqlRequest(this.#repository.api(), query, variables), repeatable: true };
+        return graphqlRequest(this.#repository.api(), query, variables).with({
+            repeatable: true,
+        });
     }
 
     /**

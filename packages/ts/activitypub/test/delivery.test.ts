@@ -1,5 +1,10 @@
 import { StoppedClock } from '@nightworksio/lunarlight-clock';
-import { type HttpRequest, exposedBody, headerIn } from '@nightworksio/lunarlight-http';
+import {
+    type HttpRequest,
+    exposedBody,
+    headerIn,
+    httpRequest,
+} from '@nightworksio/lunarlight-http';
 import { Secret, SecretText } from '@nightworksio/lunarlight-secret';
 import { expect, test, vi } from 'vitest';
 
@@ -72,9 +77,9 @@ function bytesOf(body: string | Uint8Array | undefined): Uint8Array {
 
 const owned = Owned.kept(KEY, ACTOR, PublicKey.fromPem(PEM), rules());
 
-/** A request of `method` to `url` with no headers, sending `body`, reading one byte of the answer. */
+/** A request of `method` to `url` with no headers, sending `body`. */
 function asked(method: string, url: string, body?: string): HttpRequest {
-    return { method, url: SecretText.of(url), headers: [], body, mostBytes: 1 };
+    return httpRequest({ method, url: SecretText.of(url), body });
 }
 
 test('a delivery signed by the outbox is taken by the inbox as its sender’s', async () => {

@@ -330,7 +330,7 @@ describe("an owner's repositories", () => {
         const [url, body] = shown(organization.repositories().start());
         expect(url).toBe('https://api.github.com/graphql');
         // Its listing says nothing of asking a page again, as the Rust crate's does not.
-        expect(organization.repositories().start().repeatable).toBeUndefined();
+        expect(organization.repositories().start().repeatable).toBe(false);
         expect(body['variables']).toEqual({
             login: 'acme',
             first: 100,

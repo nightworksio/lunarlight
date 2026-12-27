@@ -197,10 +197,9 @@ async function send(rest: Fields): Promise<unknown> {
         }
         retrying = retrying.jittered(percent, drawn(list(jitter['draws']).map(number)));
     }
-    const sending = {
-        ...request(optional(read['method']) ?? 'GET'),
+    const sending = request(optional(read['method']) ?? 'GET').with({
         repeatable: read['repeatable'] === true,
-    };
+    });
     let came: unknown;
     try {
         const response: HttpResponse = await retrying.send(sending);

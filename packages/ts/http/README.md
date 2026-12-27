@@ -279,10 +279,16 @@ timestamp('2026-01-01T00:00:00.5+01:00'); // 1767222000500000000n
   each request through the caller's function, and a caller may call `start`
   and `answer` itself. A `Send` is handed a `Sending` beside each request,
   as `fetch` is its second argument, whose `signal` gives the request up;
-  `run` hands on the one it is given, and sends nothing once it is aborted. An `HttpRequest` is its method, its URL and its
-  headers as `SecretText`, so a token in either is never printed, its body, a `Secret` where it carries a credential, which
-  the client reads through `exposedBody`, and the most bytes of the answer
-  read, `MOST_RESPONSE` where nothing says otherwise. `headerIn` reads a header,
+  `run` hands on the one it is given, and sends nothing once it is aborted. An `HttpRequest`
+  is its method, its URL and its headers as `SecretText`, its body, a
+  `Secret` where it carries a credential, which the client reads through
+  `exposedBody`, and the most bytes of the answer read, `MOST_RESPONSE`
+  where nothing says otherwise. It prints its URL without its credentials,
+  query and all, its headers with their credentials withheld, given as plain
+  text or not, and its body by its length.
+  `httpRequest` makes one, and `request.with({ body })` is the same one with
+  what is named changed: a plain object or a spread copy is none. `headerIn`
+  reads a header,
   `withHeader` adds one, `replacing` sets one alone, in place of any of its
   name, and `repeats` says whether it may be sent again where it failed in a
   way that may pass, as a `GET` or a `HEAD` may. A header given to either is

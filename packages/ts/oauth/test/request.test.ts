@@ -109,7 +109,7 @@ describe('a client', () => {
             Grant.clientCredentials().request(endpoint, Client.post('app', held));
         const here = to('https://login.example/token', bound);
         expect(
-            here.carries?.map((carried) => [carried.name, carried.bound.hosts().map(String)]),
+            here.carries.map((carried) => [carried.name, carried.bound.hosts().map(String)]),
         ).toEqual([['CLIENT_SECRET', ['login.example']]]);
         expect(misdirected(here)).toBeUndefined();
         const refused = misdirected(to('https://other.example/token', bound));

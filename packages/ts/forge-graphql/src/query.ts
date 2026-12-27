@@ -102,10 +102,8 @@ export function graphqlFirst(wanted: number): number {
  * `Api.graphqlAt` names, or beside the REST API, with the API's token.
  */
 export function graphql(api: Api, query: string, variables: Variables): Querying {
-    return new Querying(api.forge(), {
-        ...graphqlRequest(api, query, variables),
-        repeatable: true,
-    });
+    const asked = graphqlRequest(api, query, variables).with({ repeatable: true });
+    return new Querying(api.forge(), asked);
 }
 
 /**

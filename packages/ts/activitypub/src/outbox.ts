@@ -45,10 +45,10 @@ export function delivery(inbox: string, activity: Body, ids: Ids, agent: string)
     if (ids.origin(inbox) === undefined) {
         throw refused('bad_id');
     }
-    return {
-        ...identified('POST', inbox, ['Content-Type', ACTIVITY_JSON], agent, MOST_ANSWER_BYTES),
+    const media = ['Content-Type', ACTIVITY_JSON] as const;
+    return identified('POST', inbox, media, agent, MOST_ANSWER_BYTES).with({
         body: typeof activity === 'string' ? activity : lossy(activity),
-    };
+    });
 }
 
 /**

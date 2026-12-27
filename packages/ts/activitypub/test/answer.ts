@@ -3,7 +3,7 @@
 // what is not given is `null`.
 
 import { StoppedClock } from '@nightworksio/lunarlight-clock';
-import type { HttpRequest } from '@nightworksio/lunarlight-http';
+import { type HttpRequest, httpRequest } from '@nightworksio/lunarlight-http';
 import { NewValue } from '@nightworksio/lunarlight-json';
 import { Secret, SecretText } from '@nightworksio/lunarlight-secret';
 import { floatSeconds } from '@nightworksio/lunarlight-units';
@@ -333,13 +333,11 @@ async function delivered(sort: string, input: Fields): Promise<unknown> {
     const rules = rulesOf(given['rules']);
     const made: HttpRequest =
         sort === 'sign'
-            ? {
+            ? httpRequest({
                   method: 'POST',
                   url: SecretText.of(text(given['url'])),
-                  headers: [],
                   body: text(given['body']),
-                  mostBytes: 1,
-              }
+              })
             : sort === 'deliver'
               ? outbox.delivery(
                     text(given['inbox']),

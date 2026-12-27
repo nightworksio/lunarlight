@@ -1,18 +1,16 @@
 import { SecretText } from '@nightworksio/lunarlight-secret';
 import { expect, test } from 'vitest';
 
-import { CallError, jsonBodyOf, tooLongClause, withJson } from '../src/index.ts';
+import { CallError, httpRequest, jsonBodyOf, tooLongClause, withJson } from '../src/index.ts';
 
 test('a JSON request keeps what else it was', () => {
     const request = withJson(
-        {
+        httpRequest({
             method: 'POST',
             url: SecretText.of('https://api.example/'),
-            headers: [],
-            body: undefined,
             mostBytes: 10,
             repeatable: true,
-        },
+        }),
         '{}',
     );
     expect([request.body, request.mostBytes, request.repeatable]).toEqual(['{}', 10, true]);

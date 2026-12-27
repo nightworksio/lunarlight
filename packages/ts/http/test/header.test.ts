@@ -6,9 +6,8 @@ import {
     HeaderError,
     header,
     headerValues,
-    type HttpRequest,
+    HttpRequest,
     malformed,
-    MOST_RESPONSE,
     replacing,
     run,
     unsendable,
@@ -21,13 +20,11 @@ import {
 // Held to the answers the Rust crate's unit tests hold it to; the shared vectors hold the rest.
 
 function get(headers: HttpRequest['headers'] = []): HttpRequest {
-    return {
+    return new HttpRequest({
         method: 'GET',
         url: SecretText.of('https://api.example/'),
         headers,
-        body: undefined,
-        mostBytes: MOST_RESPONSE,
-    };
+    });
 }
 
 function refused(make: () => unknown): HeaderError {

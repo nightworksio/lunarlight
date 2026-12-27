@@ -62,7 +62,7 @@ describe('files written at a head', () => {
         const flow = commitAt(repository, 'main', files, H1);
         const request = flow.start();
         expect(request.url.expose()).toBe('https://api.github.com/graphql');
-        expect(request.repeatable).toBeUndefined();
+        expect(request.repeatable).toBe(false);
         expect(request.body).not.toBeTypeOf('string');
         expect(sent(request)['variables']).toEqual({
             input: {
@@ -146,7 +146,7 @@ describe('a tree replaced', () => {
             true,
             true,
         ]);
-        expect(asked.map((request) => request.repeatable === true)).toEqual([
+        expect(asked.map((request) => request.repeatable)).toEqual([
             true,
             false,
             false,

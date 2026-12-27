@@ -77,7 +77,7 @@ export class CallError extends Error {
  */
 export function withJson(request: HttpRequest, body: string): HttpRequest {
     const typed = replacing(request, 'Content-Type', SecretText.of(JSON_TYPE));
-    return { ...replacing(typed, 'Accept', SecretText.of(JSON_TYPE)), body };
+    return replacing(typed, 'Accept', SecretText.of(JSON_TYPE)).with({ body });
 }
 
 /**

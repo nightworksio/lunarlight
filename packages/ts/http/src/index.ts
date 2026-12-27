@@ -74,8 +74,9 @@ export { httpDate, mailDate, writeHttpDate } from './date.ts';
 export { isToken } from './field.ts';
 export {
     type Flow,
-    type HttpRequest,
+    HttpRequest,
     MOST_RESPONSE,
+    type RequestChanges,
     type RequestParts,
     type Send,
     type Sending,

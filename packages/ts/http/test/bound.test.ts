@@ -14,7 +14,7 @@ import {
     type Flow,
     HeaderError,
     HttpError,
-    type HttpRequest,
+    HttpRequest,
     LED,
     exposedBody,
     httpRequest,
@@ -101,11 +101,11 @@ test('the secrets are asked in order: the URL’s, each header’s, the body’s
         second: Secret,
         sealed: Secret,
         beside: Secret,
-    ): HttpRequest => ({
-        ...get(url(inUrl), [header(first), header(second)]),
-        body: sealed,
-        carries: body(beside).carried(),
-    });
+    ): HttpRequest =>
+        get(url(inUrl), [header(first), header(second)]).with({
+            body: sealed,
+            carries: body(beside).carried(),
+        });
     expect([
         named(
             all(elsewhere('URL'), elsewhere('A'), elsewhere('B'), elsewhere('C'), elsewhere('D')),
@@ -121,10 +121,10 @@ test('the secrets are asked in order: the URL’s, each header’s, the body’s
 test('a body that is text or bytes is held to no host, and one that is a bound secret is', () => {
     const request = get('https://evil.example/v1');
     const secret = key('API_KEY', 'api.example');
-    expect(misdirected({ ...request, body: `key=${VALUE}` })).toBeUndefined();
-    expect(misdirected({ ...request, body: new Uint8Array([1, 2]) })).toBeUndefined();
-    expect(misdirected({ ...request, body: Secret.of(VALUE) })).toBeUndefined();
-    expect(said(misdirected({ ...request, body: secret.derived(`key=${VALUE}`) }))).toEqual([
+    expect(misdirected(request.with({ body: `key=${VALUE}` }))).toBeUndefined();
+    expect(misdirected(request.with({ body: new Uint8Array([1, 2]) }))).toBeUndefined();
+    expect(misdirected(request.with({ body: Secret.of(VALUE) }))).toBeUndefined();
+    expect(said(misdirected(request.with({ body: secret.derived(`key=${VALUE}`) })))).toEqual([
         'unlisted',
         'API_KEY',
         'evil.example',
@@ -143,7 +143,7 @@ test('a body sealed from a text is the text, held as a secret, and keeps each bo
     expect(exposedBody(request)).toBe(
         `grant_type=client_credentials&client_secret=${VALUE}&assertion=free&key=${VALUE}`,
     );
-    expect(request.carries?.map((carried) => carried.name)).toEqual(['CLIENT_SECRET', 'API_KEY']);
+    expect(request.carries.map((carried) => carried.name)).toEqual(['CLIENT_SECRET', 'API_KEY']);
     expect([request.method, request.url.expose()]).toEqual(['GET', 'https://login.example/token']);
     expect(misdirected(request)).toBeUndefined();
     expect(unsendable(request)).toBeUndefined();
@@ -216,13 +216,14 @@ test('a misdirected request is unsendable: refused, with the refusal kept and no
 });
 
 test('a header that cannot be written is refused before a secret that is misdirected', () => {
-    const request: HttpRequest = {
-        ...get('https://evil.example/v1'),
+    const request = new HttpRequest({
+        method: 'GET',
+        url: SecretText.of('https://evil.example/v1'),
         headers: [
             ['X-Api-Key', SecretText.of(key('API_KEY', 'api.example'))],
             ['X B', SecretText.of('b')],
         ],
-    };
+    });
     expect(unsendable(request)).toBeInstanceOf(HeaderError);
     expect(said(misdirected(request))).toEqual(['unlisted', 'API_KEY', 'evil.example']);
 });

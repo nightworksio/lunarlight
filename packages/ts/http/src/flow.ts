@@ -7,11 +7,17 @@
 // through the caller's function, and a caller that sends in its own way calls `start` and then
 // `answer` with each response until it is done.
 
-import { lower } from '@nightworksio/lunarlight-bytes';
-import { type Carried, Secret, type SecretText } from '@nightworksio/lunarlight-secret';
+import { byteLength, lower, numbered } from '@nightworksio/lunarlight-bytes';
+import {
+    type Carried,
+    Secret,
+    type SecretText,
+    inspectedAs,
+} from '@nightworksio/lunarlight-secret';
 
 import { unsendable, unwritableText } from './header.ts';
 import type { HttpResponse } from './response.ts';
+import { shownHeader } from './withheld.ts';
 
 /**
  * The most bytes of a response's body a request reads where nothing says otherwise: 32 MiB, more
@@ -19,22 +25,49 @@ import type { HttpResponse } from './response.ts';
  */
 export const MOST_RESPONSE: number = 32 << 20;
 
+/** What a request is made of. */
+export interface RequestParts {
+    /** What it does to the resource, in upper case: `GET`, `POST`. */
+    readonly method: string;
+    /** The absolute URL, with each secret in it held as one. */
+    readonly url: SecretText;
+    /** Each header, in the order it is sent; none where left out. */
+    readonly headers?: Iterable<readonly [string, SecretText]>;
+    /** The body, where the request sends one. */
+    readonly body?: string | Uint8Array<ArrayBuffer> | Secret | undefined;
+    /** The most bytes of the answer's body that are read; {@link MOST_RESPONSE} where left out. */
+    readonly mostBytes?: number;
+    /** Whether it may be sent again though its method is not `GET` or `HEAD`; not where left out. */
+    readonly repeatable?: boolean;
+    /** The bound secrets it is held to beside those it holds; none where left out. */
+    readonly carries?: readonly Carried[];
+}
+
+/**
+ * What {@link HttpRequest.with} changes of a request: any part but its headers, which are given
+ * through {@link withHeader} and {@link replacing}, so that each is held to the header rule.
+ */
+export type RequestChanges = Partial<Omit<RequestParts, 'headers'>>;
+
 /**
  * One request, as a value: nothing here sends it, so the caller hands it to its own client and the
- * answer back to the flow that asked for it. Its URL and its headers are `SecretText`, so a token
- * either carries is not shown where the request is printed. Its body is a text, or bytes where it is
- * no text, as the Rust crate's body is bytes; one that carries a credential, as a form with a
- * client's secret does, is a `Secret`, as the Rust crate's sealed body is shown by its length alone:
- * the client reads it through {@link exposedBody}. The client reads at most `mostBytes` of the
- * answer, and hands over an `HttpResponse` without its body where the answer is longer.
+ * answer back to the flow that asked for it. Its body is a text, or bytes where it is no text, as
+ * the Rust crate's body is bytes; one that carries a credential, as a form with a client's secret
+ * does, is a `Secret`: the client reads it through {@link exposedBody}. The client reads at most
+ * `mostBytes` of the answer, and hands over an `HttpResponse` without its body where the answer is
+ * longer.
+ *
+ * Its string, its JSON and what Node's inspector prints show its URL without its credentials, as
+ * `SecretText.withoutCredentials` does, so a `?token=` given as plain text is not shown either, its
+ * headers with their credentials withheld and its body by its length. A copy by its fields alone prints otherwise and is no
+ * `HttpRequest`: {@link HttpRequest.with} is how one is changed.
  */
-export interface HttpRequest {
+export class HttpRequest {
     /** What it does to the resource, in upper case: `GET`, `POST`. */
     readonly method: string;
     /**
-     * The absolute URL, with each secret in it held as one, as the Rust crate holds it: a token in
-     * its path or its query is not shown where the request is printed. The client reads it through
-     * `expose`.
+     * The absolute URL, with each secret in it held as one, as the Rust crate holds it. The client
+     * reads it through `expose`.
      */
     readonly url: SecretText;
     /** Each name and value, in the order they are sent. */
@@ -50,7 +83,7 @@ export interface HttpRequest {
      * Whether sending it again changes nothing that sending it once did not, though its method is
      * not `GET` or `HEAD`: only the caller can say so.
      */
-    readonly repeatable?: boolean;
+    readonly repeatable: boolean;
     /**
      * The bound secrets the request is held to beside those its URL, its headers and a body that is
      * a secret hold, each by its name and its hosts alone: those written into a body sealed from a
@@ -58,8 +91,71 @@ export interface HttpRequest {
      * one was redirected from, which whatever follows the redirect puts here, so a secret holds
      * every request its own led to.
      */
-    readonly carries?: readonly Carried[];
+    readonly carries: readonly Carried[];
+
+    /**
+     * The request of `parts`, with `changes` in place of what they name. Its headers are taken as
+     * they are given, one that cannot be written among them, which {@link unsendable} then names:
+     * {@link httpRequest} refuses it as the request is made.
+     */
+    constructor(parts: RequestParts, changes: RequestChanges = {}) {
+        const {
+            method,
+            url,
+            headers = [],
+            body,
+            mostBytes = MOST_RESPONSE,
+            repeatable = false,
+            carries = [],
+        } = { ...parts, ...changes };
+        this.method = method;
+        this.url = url;
+        this.headers = [...headers];
+        this.body = body;
+        this.mostBytes = mostBytes;
+        this.repeatable = repeatable;
+        this.carries = carries;
+    }
+
+    /** The same request with `changes` in place of what they name. */
+    with(changes: RequestChanges): HttpRequest {
+        return new HttpRequest(this, changes);
+    }
+
+    /** Its method and its URL, without the URL's credentials. */
+    toString(): string {
+        return `${this.method} ${this.url.withoutCredentials()}`;
+    }
+
+    /**
+     * What it is, its URL without its credentials, its headers with each credential in
+     * them withheld, its body by its length, and each bound secret written into its body by its name and
+     * its hosts.
+     */
+    toJSON(): object {
+        return {
+            method: this.method,
+            url: this.url.withoutCredentials(),
+            headers: this.headers.map(([name, value]) => [name, shownHeader(name, value)]),
+            body: this.#length(),
+            mostBytes: this.mostBytes,
+            repeatable: this.repeatable,
+            carries: this.carries.map(({ name, bound }) => ({
+                name: name ?? null,
+                hosts: bound.hosts().map(String),
+            })),
+        };
+    }
+
+    /** The length of its body in bytes, in words. */
+    #length(): string {
+        const sent = exposedBody(this) ?? '';
+        const length = typeof sent === 'string' ? byteLength(sent) : sent.length;
+        return numbered(length, 'byte', 'bytes');
+    }
 }
+
+inspectedAs(HttpRequest, 'HttpRequest', (request) => request.toJSON());
 
 /**
  * The value of the header `name` of `request`, in any case of ASCII, where it is sent: the first
@@ -77,7 +173,7 @@ export function headerIn(request: HttpRequest, name: string): SecretText | undef
  */
 export function withHeader(request: HttpRequest, name: string, value: SecretText): HttpRequest {
     refuse(name, value);
-    return { ...request, headers: [...request.headers, [name, value]] };
+    return headed(request, [...request.headers, [name, value]]);
 }
 
 /**
@@ -97,34 +193,14 @@ export function withHeaders(
     return given;
 }
 
-/** What {@link httpRequest} makes a request of. */
-export interface RequestParts {
-    /** What it does to the resource, in upper case: `GET`, `POST`. */
-    readonly method: string;
-    /** The absolute URL, with each secret in it held as one. */
-    readonly url: SecretText;
-    /** Each header, in the order it is sent; none where left out. */
-    readonly headers?: Iterable<readonly [string, SecretText]>;
-    /** The body, where the request sends one. */
-    readonly body?: HttpRequest['body'];
-    /** The most bytes of the answer's body that are read; {@link MOST_RESPONSE} where left out. */
-    readonly mostBytes?: number;
-}
-
 /**
  * The request `parts` make, its headers given as {@link withHeaders} gives them, as the Rust crate's
  * `Request::new` and `header` make one: a `HeaderError` for the first that cannot be written as one
  * header. A package makes every request this way and writes none as a value of its own, so that no
  * header a caller's text is in goes unread.
  */
-export function httpRequest({
-    method,
-    url,
-    headers = [],
-    body,
-    mostBytes = MOST_RESPONSE,
-}: RequestParts): HttpRequest {
-    return withHeaders({ method, url, headers: [], body, mostBytes }, headers);
+export function httpRequest(parts: RequestParts): HttpRequest {
+    return withHeaders(headed(parts, []), parts.headers ?? []);
 }
 
 /**
@@ -136,7 +212,7 @@ export function replacing(request: HttpRequest, name: string, value: SecretText)
     refuse(name, value);
     const wanted = lower(name);
     const kept = request.headers.filter(([held]) => lower(held) !== wanted);
-    return { ...request, headers: [...kept, [name, value]] };
+    return headed(request, [...kept, [name, value]]);
 }
 
 /**
@@ -154,7 +230,7 @@ export function exposedBody(request: HttpRequest): string | Uint8Array<ArrayBuff
  * sent twice it makes two.
  */
 export function repeats(request: HttpRequest): boolean {
-    return request.method === 'GET' || request.method === 'HEAD' || request.repeatable === true;
+    return request.method === 'GET' || request.method === 'HEAD' || request.repeatable;
 }
 
 /** What a flow asks for after an answer: a request to send, whose answer goes to the flow, or what it found. */
@@ -218,6 +294,14 @@ export async function run<T>(flow: Flow<T>, send: Send, sending?: Sending): Prom
         }
         request = step.request;
     }
+}
+
+/** The request of `parts` with `headers` in place of theirs. */
+function headed(
+    parts: RequestParts,
+    headers: readonly (readonly [string, SecretText])[],
+): HttpRequest {
+    return new HttpRequest({ ...parts, headers });
 }
 
 /** Nothing where the header `name: value` can be written as one header; its fault thrown where not. */

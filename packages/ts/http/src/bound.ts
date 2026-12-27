@@ -25,7 +25,7 @@ import type { HttpRequest } from './flow.ts';
  * text as the secret it is, and the value is exposed here and nowhere before.
  */
 export function sealedFrom(request: HttpRequest, body: SecretText): HttpRequest {
-    return { ...request, body: Secret.of(body.expose()), carries: body.carried() };
+    return request.with({ body: Secret.of(body.expose()), carries: body.carried() });
 }
 
 /**
@@ -64,7 +64,7 @@ export function misdirectedTo(request: HttpRequest, url: SecretText): Misdirecte
  * its headers in order, then of a body that is a secret, then those it keeps beside its body.
  */
 function carriedBy(request: HttpRequest): Carried[] {
-    const { url, headers, body, carries = [] } = request;
+    const { url, headers, body, carries } = request;
     const sealed = body instanceof Secret ? body.carried() : undefined;
     return [
         ...url.carried(),

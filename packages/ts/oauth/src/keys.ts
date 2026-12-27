@@ -196,15 +196,13 @@ export class ProviderKeys {
         this.#last = last;
         this.#between = between;
         this.#limits = limits;
-        this.#request = {
-            ...httpRequest({
-                method: 'GET',
-                url: SecretText.of(uri),
-                headers: [['Accept', SecretText.of(ACCEPTED)]],
-                mostBytes: limits.mostBytes(),
-            }),
+        this.#request = httpRequest({
+            method: 'GET',
+            url: SecretText.of(uri),
+            headers: [['Accept', SecretText.of(ACCEPTED)]],
+            mostBytes: limits.mostBytes(),
             carries: place(uri),
-        };
+        });
     }
 
     /**

@@ -1,4 +1,10 @@
-import { HeaderError, HttpError, httpRequest } from '@nightworksio/lunarlight-http';
+import {
+    HeaderError,
+    HttpError,
+    HttpRequest,
+    httpRequest,
+    withHeader,
+} from '@nightworksio/lunarlight-http';
 import { StoppedClock } from '@nightworksio/lunarlight-clock';
 import { Secret, SecretText } from '@nightworksio/lunarlight-secret';
 import { expect, test } from 'vitest';
@@ -52,7 +58,11 @@ test('a request whose header cannot be written takes no turn and spends nothing'
     const http = answering(1);
     const [clock, timer] = time();
     const pace = new Pace(http.send, clock, timer, new Rate(SECOND));
-    const held = { ...request(), headers: [['X-Note', SecretText.of('a\r\nb')]] as const };
+    const held = new HttpRequest({
+        method: 'GET',
+        url: SecretText.of(NOTES),
+        headers: [['X-Note', SecretText.of('a\r\nb')]],
+    });
     await expect(pace.send(held)).rejects.toBeInstanceOf(HeaderError);
     expect(pace.sent()).toBe(0);
     await pace.send(request());
@@ -65,7 +75,7 @@ test('a request that would take a bound secret elsewhere takes no turn and spend
     const [clock, timer] = time();
     const pace = new Pace(http.send, clock, timer, new Rate(SECOND));
     const key = Secret.named('API_KEY', 'not-a-real-key').onlyTo(['elsewhere.example']);
-    const held = { ...request(), headers: [['X-Api-Key', SecretText.of(key)]] as const };
+    const held = withHeader(request(), 'X-Api-Key', SecretText.of(key));
     const refused = await rejected(pace.send(held));
     expect(refused).toMatchObject({ kind: 'refused' });
     expect(refused instanceof HttpError && refused.misdirected?.secretName).toBe('API_KEY');

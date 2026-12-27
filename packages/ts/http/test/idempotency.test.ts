@@ -4,6 +4,7 @@ import { expect, test } from 'vitest';
 import {
     IdempotencyKey,
     IdempotencyKeyError,
+    httpRequest,
     idempotent,
     repeats,
     uuidBytes,
@@ -21,16 +22,15 @@ test('a key is shown as written, and refused where it goes wrong', () => {
 });
 
 test('a request carries its key once and may be sent again', () => {
-    const request = {
+    const request = httpRequest({
         method: 'POST',
         url: SecretText.of('https://api.example/charges'),
         headers: [
             ['idempotency-key', SecretText.of('old')],
             ['Accept', SecretText.of('application/json')],
-        ] as const,
-        body: undefined,
+        ],
         mostBytes: 1,
-    };
+    });
     expect(repeats(request)).toBe(false);
     const keyed = idempotent(request, IdempotencyKey.new('try-1'));
     expect(repeats(keyed)).toBe(true);

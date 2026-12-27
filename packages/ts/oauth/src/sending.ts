@@ -133,7 +133,7 @@ export class Sending {
         });
         // The credentials in the body hold the request to the hosts they are bound to, as the one
         // in its `Authorization` does itself.
-        return { ...request, carries: written.carried() };
+        return request.with({ carries: written.carried() });
     }
 
     /** It, refused for `failure`, where it was not refused before. */

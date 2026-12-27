@@ -687,7 +687,7 @@ export class Listing<T> implements Flow<Listed<T> | undefined> {
             ...read.variables,
             after: after ?? null,
         });
-        return read.repeatable === true ? { ...request, repeatable: true } : request;
+        return read.repeatable === true ? request.with({ repeatable: true }) : request;
     }
 
     /** The same listing, its first page at `first`, and none of its pages read. */
