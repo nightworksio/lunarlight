@@ -22,6 +22,17 @@ lunarlight_port::port! {
         ///
         /// When the lookup itself failed.
         fn addresses(&self, host: &str) -> impl Future<Output = Result<Vec<IpAddr>, Unresolved>> + Send => addresses_boxed;
+
+        /// Whether it looks names up at all, as every resolver does but the
+        /// two of a host that connects by itself,
+        /// [`NoResolver`](crate::NoResolver) and [`Timed`](crate::Timed).
+        ///
+        /// It is the resolver's own to say, so that whoever is handed a client
+        /// knows of its type, and not of what somebody wrote in its policy,
+        /// whether names could have been checked.
+        fn looks_up(&self) -> bool => looks_up_erased {
+            true
+        }
     }
 
     /// [`Resolver`] as a trait object: every `Resolver` is one, its future

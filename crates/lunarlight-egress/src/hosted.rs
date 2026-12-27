@@ -28,6 +28,10 @@ impl Resolver for NoResolver {
     fn addresses(&self, _: &str) -> impl Future<Output = Result<Vec<IpAddr>, Unresolved>> + Send {
         ready(Ok(Vec::new()))
     }
+
+    fn looks_up(&self) -> bool {
+        false
+    }
 }
 
 /// A wait that never ends: where no name is looked up, a connection takes no
@@ -70,6 +74,10 @@ impl<T: Sync> Resolver for Timed<T> {
         host: &str,
     ) -> impl Future<Output = Result<Vec<IpAddr>, Unresolved>> + Send {
         NoResolver.addresses(host)
+    }
+
+    fn looks_up(&self) -> bool {
+        false
     }
 }
 
@@ -249,6 +257,16 @@ mod tests {
         assert_eq!(timed.now(), NoResolver.now());
         let found = lunarlight_port::poll_once(timed.addresses("api.example"));
         assert_eq!(found, std::task::Poll::Ready(Ok(Vec::new())));
+        assert!(!timed.looks_up());
+        // Chosen as it runs, it says the same.
+        let chosen: Box<dyn crate::DynResolver> = Box::new(NoResolver);
+        assert!(!chosen.looks_up());
+    }
+
+    #[test]
+    fn a_client_of_a_host_that_looks_nothing_up_can_check_no_name() {
+        let policy = Policy::STANDARD.outward(Outward::NamesUnchecked);
+        assert!(!Egress::hosted((), policy).unwrap().can_check_names());
     }
 
     /// A deadline is kept by a host that has a timer, and refused by one that

@@ -3,7 +3,7 @@
 use std::net::IpAddr;
 use std::sync::Arc;
 
-use lunarlight_egress::{DynResolver, Resolver, Unresolved};
+use lunarlight_egress::{DynResolver, Egress, Outward, Policy, Resolver, Unresolved};
 use lunarlight_testkit::{FakeResolver, answered};
 
 use crate::shared::{OUT_V4, at, ip};
@@ -26,6 +26,14 @@ fn an_erased_a_borrowed_an_owned_and_a_shared_resolver_answer_as_the_one_they_ho
     assert_eq!(answered(looked_up(sendable)).unwrap(), found);
     assert_eq!(answered(looked_up(shared)).unwrap(), found);
     assert_eq!(resolver.asked(), ["api.out-there"; 4]);
+}
+
+/// As its resolver says that says nothing of it, whatever the policy leaves
+/// unchecked.
+#[test]
+fn a_client_can_check_names_where_its_resolver_looks_them_up() {
+    let policy = Policy::STANDARD.outward(Outward::NamesUnchecked);
+    assert!(Egress::new((), FakeResolver::default(), policy).can_check_names());
 }
 
 #[test]

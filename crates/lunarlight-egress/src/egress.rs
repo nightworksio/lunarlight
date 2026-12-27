@@ -53,6 +53,17 @@ impl<H, R> Egress<H, R> {
     }
 }
 
+impl<H, R: Resolver> Egress<H, R> {
+    /// Whether this client can look a name up before it sends, as its
+    /// resolver says: for a component that takes a policy under which
+    /// [names go unchecked](Outward::NamesUnchecked) only from a host that
+    /// can do no better.
+    #[must_use]
+    pub fn can_check_names(&self) -> bool {
+        self.resolver.looks_up()
+    }
+}
+
 impl<H, R> Egress<H, R> {
     /// This client, with each request sent through it let follow redirects
     /// to its own origin and to `origins`, as many as they say, and to
