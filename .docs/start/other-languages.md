@@ -125,7 +125,7 @@ such as a name looked up. See
 
 ## Java, Kotlin and Android
 
-A package per component, for Java 11 and later and for Android from API 28
+A package per component, for Java 11 and later and for Android from API 29
 on. The engines are JVM bytecode in a jar, so there is nothing native to
 load or to build for each processor.
 

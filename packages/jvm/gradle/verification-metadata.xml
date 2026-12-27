@@ -23,12 +23,12 @@
             <sha256 value="72fb0cc3d00e438db4dfc24e1f8b80b42c5b0789ace7ff45fb2d7f0c59084a37" origin="Maven Central"/>
          </artifact>
       </component>
-      <component group="net.sf.androidscents.signature" name="android-api-level-28" version="9_r6">
-         <artifact name="android-api-level-28-9_r6.pom">
-            <sha256 value="5bc64b8d8f5f67908dda526673ee9715f2a21e2e2cde7ff0c44f3c6a937177ef" origin="Maven Central"/>
+      <component group="net.sf.androidscents.signature" name="android-api-level-29" version="10_r5">
+         <artifact name="android-api-level-29-10_r5.pom">
+            <sha256 value="6bc9484d1c693fc70a5d6db8409c1f3e4b7d188ddd06eab5f12561dfb79450ac" origin="Maven Central"/>
          </artifact>
-         <artifact name="android-api-level-28-9_r6.signature">
-            <sha256 value="cd924ccaa5eb33d55630f098aff70b249f79b712646a26f538f3c5aad8749202" origin="Maven Central"/>
+         <artifact name="android-api-level-29-10_r5.signature">
+            <sha256 value="d6c3c02343d2bfa9070ad3c2aa21ddc28aeb6163d5bd8ef7247ee5e46237c983" origin="Maven Central"/>
          </artifact>
       </component>
       <component group="org.apiguardian" name="apiguardian-api" version="1.1.2">

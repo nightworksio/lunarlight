@@ -832,7 +832,7 @@ it.
 #### JVM: `packages/jvm`
 
 - A package per component, `io.nightworks.lunarlight:lunarlight-<component>`,
-  for Java 11 and later, Kotlin and Android from API 28 on: those Go has,
+  for Java 11 and later, Kotlin and Android from API 29 on: those Go has,
   with `hls`, `http`'s byte ranges and `schedule`. An engine is `lunarlight-c`
   built for `wasm32-unknown-unknown` and compiled to JVM bytecode when the
   jar is built, by Endive, whose runtime is the one dependency that runs.
@@ -849,7 +849,7 @@ it.
   public method refuses a null its signature does not allow.
 - A zone is made of the platform's own rules.
 - The vectors are answered on Java 11 and 25, and on x86_64 emulators of
-  API 28, 33 and 35 (`adapters / jvm`). `gradle/verification-metadata.xml`
+  API 29, 33 and 35 (`adapters / jvm`). `gradle/verification-metadata.xml`
   holds the SHA-256 of every file the build takes.
 
 #### TypeScript / Workers: `bindings/wasm` + `packages/ts`

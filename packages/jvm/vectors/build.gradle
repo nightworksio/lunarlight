@@ -16,7 +16,7 @@ dependencies {
     sniffer libs.animal.sniffer
     signatures(libs.android.signatures) {
         artifact {
-            name = 'android-api-level-28'
+            name = 'android-api-level-29'
             type = 'signature'
         }
     }
@@ -50,10 +50,10 @@ tasks.register('device', Sync) {
     into layout.buildDirectory.dir('device')
 }
 
-// Holds every class an application takes to what Android has at API 28, since
+// Holds every class an application takes to what Android has at API 29, since
 // a device run finds only what a vector happens to call.
 def sniff = tasks.register('sniff') {
-    description = 'Refuses a class or a method Android has not at API 28'
+    description = 'Refuses a class or a method Android has not at API 29'
     group = 'verification'
     dependsOn 'device'
     def device = layout.buildDirectory.dir('device')
@@ -81,7 +81,7 @@ def sniff = tasks.register('sniff') {
         ]
         held('lunarlight-*.jar', desugared)
         // Endive is written for Java 11. Of these classes d8 writes what is
-        // later than API 28 another way, or an engine never asks for it: its
+        // later than API 29 another way, or an engine never asks for it: its
         // memory of a VarHandle, and its writer of modules.
         held('runtime-*.jar wasm-*.jar jspecify-*.jar', desugared + [
             'java.io.ByteArrayOutputStream',

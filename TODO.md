@@ -337,15 +337,6 @@ language at once.
       for a proven namespace and a signing key. A Panama FFM carrier for
       Java 22 and later is a second box, taken only if a benchmark asks for
       it. Size: L.
-- [ ] **P6.7a Android 8** (agent: `lunarlight-languages`). The packages on
-      API 26 and 27. Endive 1.3.1 does not start there: the static
-      initialiser of its `OpcodeImpl` looks up `java.lang.invoke.VarHandle`
-      and catches `NoSuchMethodError` alone, where a runtime without the
-      class throws `NoClassDefFoundError`. The mend is a line there: catch
-      `LinkageError`, which is above both, so it falls back to the fence of
-      `sun.misc.Unsafe` it has already. The memory it runs
-      on unless another is asked for needs no such class. Then `api` in
-      `.github/scripts/android.sh` and the README follow. Size: S.
 - [ ] **P6.8 Elixir** (agent: `lunarlight-languages`). `bindings/elixir`
       (Rustler) and `packages/elixir/<component>`, with NIFs published with
       rustler_precompiled and `statement` on a dirty CPU scheduler. Size: M.

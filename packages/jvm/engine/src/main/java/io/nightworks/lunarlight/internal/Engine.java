@@ -5,6 +5,7 @@ import java.util.HashMap;
 import java.util.Map;
 import java.util.concurrent.locks.ReentrantLock;
 import java.util.function.Function;
+import java.util.function.IntSupplier;
 import java.util.function.Supplier;
 import org.jspecify.annotations.Nullable;
 import run.endive.runtime.ExportFunction;
@@ -31,6 +32,7 @@ public final class Engine {
 
     private final ReentrantLock lock = new ReentrantLock();
     private final Supplier<Instance> starts;
+    private final IntSupplier level;
 
     /** What it made and has not freed. */
     final Handles handles = new Handles(this);
@@ -42,7 +44,13 @@ public final class Engine {
 
     /** The engine that {@code starts} starts an instance of. */
     public Engine(Supplier<Instance> starts) {
+        this(starts, () -> Platform.level(Platform.ANDROID));
+    }
+
+    /** The same, on the level of Android {@code level} says. */
+    Engine(Supplier<Instance> starts, IntSupplier level) {
         this.starts = starts;
+        this.level = level;
     }
 
     /**
@@ -113,6 +121,7 @@ public final class Engine {
         if (running != null) {
             return running;
         }
+        Platform.held(level.getAsInt());
         Instance made;
         try {
             made = starts.get();

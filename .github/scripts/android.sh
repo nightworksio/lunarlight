@@ -23,12 +23,13 @@ cd "$(dirname "$0")/../.."
 google=https://dl.google.com/android/repository
 emulator="emulator-linux_x64-16970787.zip"
 emulator_sha256=a4405349d8a9c52136ab7861e5331dc40e85574bd91cb8889a298a2ff4c52e26
-# The oldest is Android 9, the first the runtime of the packages starts on: it
-# asks for `java.lang.invoke.VarHandle` as it is loaded, which none before it
-# has. Then one in the middle, and the newest.
-levels=(28 33 35)
+# The oldest is Android 10. The JIT of Android 9 compiles a function of the
+# engine wrong once it has run for a while: `cassette`'s vectors are answered
+# right with it off, and wrong with it on. Then one in the middle, and the
+# newest.
+levels=(29 33 35)
 declare -A systems=(
-  [28]="x86_64-28_r11.zip 57fcdae393eac7dbe4bf854093e18d225ca7bfb9746321de70f01c5faa0c37ed"
+  [29]="x86_64-29_r13.zip eaf28fa8c267b97a874ffbb8156a1038cc66c1a95167f9b6954a62da2c3091ee"
   [33]="x86_64-33_r17.zip 0455f853dcaf23e89b44f810e4b6391e8ef356326ec0e6c25b7f3f9de9ff5659"
   [35]="x86_64-35_r09.zip c67b9ba0ff5bc0eb6d046871bfa228af14d4d47b02f0cdae94f048e511b7566e"
 )
@@ -64,16 +65,17 @@ trap ended EXIT
 
 # <url> <SHA-256> <directory it is unpacked into>
 fetched() {
-  local archive="${work}/archive.zip"
-  curl --fail --silent --show-error --location --retry 3 --output "$archive" "$1"
-  echo "$2  $archive" | sha256sum --check --quiet
-  mkdir -p "$3"
-  unzip -q "$archive" -d "$3"
+  local url="$1" hash="$2" unpacked="$3" archive="${work}/archive.zip"
+  curl --fail --silent --show-error --location --retry 3 --output "$archive" "$url"
+  echo "$hash  $archive" | sha256sum --check --quiet
+  mkdir -p "$unpacked"
+  unzip -q "$archive" -d "$unpacked"
   rm "$archive"
 }
 
 newest() {
-  find "$1" -mindepth 1 -maxdepth 1 -name "$2" | sort -V | tail -n 1
+  local directory="$1" pattern="$2"
+  find "$directory" -mindepth 1 -maxdepth 1 -name "$pattern" | sort -V | tail -n 1
 }
 
 oldest="${levels[0]}"

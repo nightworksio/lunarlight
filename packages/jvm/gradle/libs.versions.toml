@@ -3,7 +3,7 @@
 # is not listed there fails the build, so nothing moves that a commit does
 # not move.
 [versions]
-android-signatures = "9_r6"
+android-signatures = "10_r5"
 animal-sniffer = "1.29.2"
 asm = "9.11.1"
 coroutines = "1.11.0"
@@ -13,7 +13,7 @@ junit = "5.14.4"
 junit-platform = "1.14.4"
 
 [libraries]
-android-signatures = { module = "net.sf.androidscents.signature:android-api-level-28", version.ref = "android-signatures" }
+android-signatures = { module = "net.sf.androidscents.signature:android-api-level-29", version.ref = "android-signatures" }
 animal-sniffer = { module = "org.codehaus.mojo:animal-sniffer-ant-tasks", version.ref = "animal-sniffer" }
 asm = { module = "org.ow2.asm:asm", version.ref = "asm" }
 coroutines = { module = "org.jetbrains.kotlinx:kotlinx-coroutines-core-jvm", version.ref = "coroutines" }

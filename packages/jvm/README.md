@@ -110,11 +110,16 @@ what is held through the application's client.
 
 ## Android
 
-The packages are for API 28 and later: Endive's runtime does not start on
-an older one, which has no `java.lang.invoke.VarHandle`. The build refuses
-a class or a method API 28 has not, in the packages and in what they take.
-CI compiles them with `d8`, as an application's build does, and answers the
-vectors on emulators of API 28, 33 and 35, in rounds, as Android compiles
+The packages are for API 29 and later. On API 28 the runtime's own JIT
+compiles a function of the engine wrong once it has run for a while, and
+the engine then answers wrong: a compiler that does that to one function may
+do it to another, so there is no way around it to rely on. A jar cannot say so
+to a build, so on an older one every call that needs the engine is refused
+as a `fault`.
+
+The build refuses a class or a method API 29 has not, in the packages and in
+what they take. CI compiles them with `d8`, as an application's build does, and answers the
+vectors on emulators of API 29, 33 and 35, in rounds, as Android compiles
 what has run for a while.
 
 Those emulators are x86_64. A phone's arm64, a device of another maker, and
