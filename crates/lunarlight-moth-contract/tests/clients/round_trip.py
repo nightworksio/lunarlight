@@ -75,6 +75,15 @@ assert fake.sent[1][:2] == ("POST", "/notes?draft=yes"), fake.sent[1]
 assert fake.sent[1][2]["content-type"] == "application/json", fake.sent[1]
 assert json.loads(fake.sent[1][3]) == {"text": "new"}, fake.sent[1]
 assert written.text == "new" and written.owner is types._UNSET, written
+try:
+    client.write_note(draft="yes", body=types.NewNote(text="s3cret\ud800"))
+except ValueError as error:
+    assert type(error) is ValueError and error.__context__ is None, repr(error)
+    assert str(error) == "the request's body has a lone surrogate at character 15", error
+    shown = traceback.TracebackException.from_exception(error, capture_locals=True).stack
+    assert shown[-1].name == "_encoded" and "s3cret" not in repr(shown[-1].locals), shown[-1].locals
+else:
+    raise AssertionError("a body that is no text was sent")
 
 assert client.forget_note("x") is None
 assert fake.sent[2][:2] == ("DELETE", "/notes/x"), fake.sent[2]
@@ -207,7 +216,11 @@ off = ClientError(500, b"s3cret", "off")
 assert off.body == b"s3cret" and "s3cret" not in repr(off) + repr(vars(off)), "an error prints its body"
 for holder in (Client(filing, "s3cret"), Download(None, None, b"s3cret"), Opened(200, {"x-token": "s3cret"}, b"s3cret")):
     assert not hasattr(holder, "__dict__") and not dataclasses.is_dataclass(holder), f"{type(holder)} shows what it holds"
-for holder in (off, Client(filing, "s3cret"), Download(None, None, b"s3cret"), Opened(200, {}, b"s3cret")):
+for one in (pickle.loads(pickle.dumps(off)), copy.copy(off)):
+    assert (type(one), one.status, one.body) == (ClientError, 500, b""), one
+    assert str(one) == "off", one
+assert b"s3cret" not in pickle.dumps(off) and off.__getstate__() is None, "a pickle holds the body"
+for holder in (Client(filing, "s3cret"), Download(None, None, b"s3cret"), Opened(200, {}, b"s3cret")):
     for written in (pickle.dumps, copy.copy, lambda one: one.__reduce__(), lambda one: one.__getstate__()):
         try:
             written(holder)
