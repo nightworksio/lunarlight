@@ -28,6 +28,7 @@ final class SecretVectorsTest extends VectorsTestCase
         return match (true) {
             $input->has('hosts') => self::boundRead($input),
             $input->has('pieces') => ['ok' => self::whole($input)],
+            $input->has('address') => ['ok' => self::textOf($input->objects('address'))->withoutCredentials()],
             $input->has('bound') => ['ok' => self::boundSent($input)],
             $input->has('redaction') => ['ok' => Secret::redaction($input->maybe('redaction'))],
             $input->has('expires') => ['ok' => ['expired' => self::expired($input)]],
@@ -90,6 +91,21 @@ final class SecretVectorsTest extends VectorsTestCase
         ];
     }
 
+    /**
+     * The text of `pieces`, each plain or a secret.
+     *
+     * @param list<Input> $pieces
+     */
+    private static function textOf(array $pieces): SecretText
+    {
+        return new SecretText(array_map(
+            static fn(Input $piece): string|Secret => $piece->has('plain')
+                ? $piece->text('plain')
+                : self::boundInTurn(new Secret($piece->text('value'), $piece->maybe('name')), $piece),
+            $pieces,
+        ));
+    }
+
     /** `secret` bound in turn to each of the input's `bound`. */
     private static function boundInTurn(Secret $secret, Input $input): Secret
     {
@@ -109,12 +125,7 @@ final class SecretVectorsTest extends VectorsTestCase
      */
     private static function whole(Input $input): array
     {
-        $text = new SecretText(array_map(
-            static fn(Input $piece): string|Secret => $piece->has('plain')
-                ? $piece->text('plain')
-                : self::boundInTurn(new Secret($piece->text('value'), $piece->maybe('name')), $piece),
-            $input->objects('pieces'),
-        ));
+        $text = self::textOf($input->objects('pieces'));
         $derived = $input->maybe('derived');
         $secret = $derived === null ? $text->whole() : $text->derived($derived);
         $bound = $secret->bound();

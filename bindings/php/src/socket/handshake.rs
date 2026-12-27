@@ -13,7 +13,7 @@ use ext_php_rs::types::{ZendHashTable, Zval};
 use super::NotASocket;
 use crate::http::headed::Headed;
 use crate::http::refusal::Refusal;
-use crate::http::{Headers, changed, headed, held, secret_text, text_of, url_of, withheld_url};
+use crate::http::{Headers, changed, headed, held, secret_text, text_of, url_of};
 use crate::number::{limit, whole};
 use crate::secret::{Misdirected, SecretText};
 use crate::thrown::made_by_factories;
@@ -256,7 +256,7 @@ impl Handshake {
     pub fn __debug_info(&self) -> Result<ZBox<ZendHashTable>, PhpException> {
         let handshake = self.held()?;
         let mut shown = ZendHashTable::new();
-        shown.insert("url", withheld_url(&handshake.url))?;
+        shown.insert("url", handshake.url.without_credentials())?;
         let names = handshake.headers.iter().map(|(name, _)| name.clone());
         shown.insert("headers", names.collect::<Vec<_>>())?;
         shown.insert("protocols", handshake.protocols.clone())?;

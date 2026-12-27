@@ -426,6 +426,15 @@ namespace Lunarlight\Secret {
         {
         }
 
+        /**
+         * The text of a URL as a log or an error shows it: each secret as the bare marker, and the
+         * query, a login, a fragment of parameters and a key in the path withheld, though a caller
+         * called them plain.
+         */
+        public function withoutCredentials(): string
+        {
+        }
+
         /** @return list<Secret> */
         public function secrets(): array
         {

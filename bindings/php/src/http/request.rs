@@ -354,9 +354,12 @@ impl Request {
             .transpose()
     }
 
-    /// The request as HTTP writes it, each secret redacted, its body shown
-    /// by its length, or in full where `with_body` says so and it is not
-    /// sealed: for a dry run, which shows what would be sent.
+    /// The request as HTTP writes it, each secret redacted, its URL without
+    /// its credentials and its body shown by its length.
+    ///
+    /// Where `with_body` says so it shows the URL's query, and the body in
+    /// full unless it is sealed: for a dry run, which shows what would be
+    /// sent, and not for a log.
     ///
     /// # Errors
     ///
@@ -382,7 +385,7 @@ impl Request {
         let request = held(self.0.as_ref())?;
         let mut shown = ZendHashTable::new();
         shown.insert("method", request.method.as_str())?;
-        shown.insert("url", super::withheld_url(&request.url))?;
+        shown.insert("url", request.url.without_credentials())?;
         let names = request.headers.iter().map(|(name, _)| name.clone());
         shown.insert("headers", names.collect::<Vec<_>>())?;
         shown.insert("body", number::whole(request.body.len()))?;

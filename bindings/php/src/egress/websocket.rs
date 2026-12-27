@@ -21,7 +21,7 @@ use lunarlight_egress_tokio::Blocking;
 use super::Policy;
 use crate::entries::runtime_exception;
 use crate::http::refusal::{Refusal, kinds, refusal};
-use crate::http::{HttpError, held, withheld_url};
+use crate::http::{HttpError, held};
 use crate::number::{count, whole};
 #[cfg(feature = "problem")]
 use crate::problem::{Explain, PhpInterfaceExplain};
@@ -180,7 +180,7 @@ impl WebSocket {
     pub fn __debug_info(&self) -> Result<ZBox<ZendHashTable>, PhpException> {
         let socket = held(self.0.as_ref())?;
         let mut shown = ZendHashTable::new();
-        shown.insert("url", withheld_url(socket.url()))?;
+        shown.insert("url", socket.url().without_credentials())?;
         shown.insert("idle", whole(socket.idle().as_millis()))?;
         Ok(shown)
     }

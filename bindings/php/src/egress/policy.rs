@@ -17,7 +17,7 @@ use lunarlight_egress::{Hosts, Identity, OneLabel, Pin, Proxy, Roots, Timeout};
 use super::{NotAHost, NotAPinList, NotAProxy, Outward};
 use crate::failure;
 use crate::http::refusal::Kind;
-use crate::http::{changed, held, secret_text, text_of, url_of, withheld_url};
+use crate::http::{changed, held, secret_text, text_of, url_of};
 use crate::ip::{Address, Range};
 use crate::number::whole;
 use crate::secret::{Secret, SecretText};
@@ -304,7 +304,7 @@ impl Policy {
         shown.insert("connect", millis(policy.connect))?;
         shown.insert("idle", millis(policy.idle))?;
         let proxy = match &policy.proxy {
-            Proxy::At(url) => withheld_url(url),
+            Proxy::At(url) => url.without_credentials(),
             Proxy::Environment => "environment".to_owned(),
             Proxy::Direct => "direct".to_owned(),
         };

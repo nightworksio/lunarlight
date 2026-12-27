@@ -438,13 +438,6 @@ pub(crate) fn url_of(value: &Zval) -> Result<lunarlight_secret::SecretText, PhpE
     SecretText::of(value).map(|text| text.0)
 }
 
-/// `url` as a dump shows it: each secret redacted, by no name, and what
-/// else reads as a credential withheld, as an `HttpError` shows its URL.
-pub(crate) fn withheld_url(url: &lunarlight_secret::SecretText) -> String {
-    let shown = url.redacted_with(|_| lunarlight_secret::REDACTED);
-    lunarlight_secret::withheld::without_credentials(&shown)
-}
-
 /// The bytes of `body`, a text or a `Secret`, and whether it was a
 /// `Secret`, which a request shows by its length alone.
 ///

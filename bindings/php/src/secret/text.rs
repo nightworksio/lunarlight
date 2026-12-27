@@ -112,6 +112,13 @@ impl SecretText {
         asked.answered(redacted)
     }
 
+    /// The text of a URL as a log or an error shows it: each secret as the
+    /// bare marker, and the query, a login, a fragment of parameters and a
+    /// key in the path withheld, though a caller called them plain.
+    pub fn without_credentials(&self) -> String {
+        self.0.without_credentials()
+    }
+
     /// Its secrets, in their order.
     ///
     /// # Errors
