@@ -55,34 +55,34 @@ arguments.attempts = { kind = "whole", shown = "public" }
 [index.removed]
 note = "The code is one of an error, such as ACME-1, that is no longer declared."
 message = "{$code} was published and is gone; declare it again, and say when it was retired"
-arguments.code = { kind = "text", shown = "public" }
+arguments.code = { kind = "text", shown = "public", holds = "name" }
 
 [index.revived]
 note = "The code is one of an error that had been withdrawn."
 message = "{$code} was retired and is raised again; give the problem a code of its own"
-arguments.code = { kind = "text", shown = "public" }
+arguments.code = { kind = "text", shown = "public", holds = "name" }
 
 [index.reused]
 note = "The title and the docs are the texts published about the code."
 message = "{$code} has another title and other docs than were published; give a new problem a code of its own, or reword one at a time"
-arguments.code = { kind = "text", shown = "public" }
+arguments.code = { kind = "text", shown = "public", holds = "name" }
 
 [index.twice]
 note = "Two problems were given one code."
 message = "{$code} is declared more than once; give each problem a code of its own"
-arguments.code = { kind = "text", shown = "public" }
+arguments.code = { kind = "text", shown = "public", holds = "name" }
 
 [index.unexplained]
 note = "What was declared about the code breaks one of the rules named."
 message = "{$code :lunarlight:quoted} explains nothing; a code is letters, digits, - and _, its status is from 400 to 599, its exit code from 1 to 125, and its title and docs are not blank"
-arguments.code = { kind = "text", shown = "public" }
+arguments.code = { kind = "text", shown = "public", holds = "name" }
 
 # A place a text does not have, and bytes that are not text.
 
 [lines.place.what]
 note = "The fault says why, as a part of a sentence in English, such as 'byte 9 is past the end of a text of 4 bytes'."
 message = "The text has no such place: {$fault}."
-arguments.fault = { kind = "text", shown = "public" }
+arguments.fault = { kind = "text", shown = "public", holds = "name" }
 
 [lines.place.means]
 note = "The place is in a text that was to be shown or edited."
@@ -95,7 +95,7 @@ message = "Ask for a place within the text as it is: it may have changed since t
 [lines.bytes.what]
 note = "The fault says why, as a part of a sentence in English, such as 'line 2: byte 2 is not UTF-8'."
 message = "The bytes are not text that is read: {$fault}."
-arguments.fault = { kind = "text", shown = "public" }
+arguments.fault = { kind = "text", shown = "public", holds = "name" }
 
 [lines.bytes.means]
 note = "It is the bytes that were not read."
@@ -115,12 +115,12 @@ message = "Save the file as UTF-8, and send it again."
 [secret.missing.what]
 note = "The name is that of a secret, such as `SMTP_LOGIN`."
 message = "No secret is named {$name}."
-arguments.name = { kind = "text", shown = "public" }
+arguments.name = { kind = "text", shown = "public", holds = "name" }
 
 [secret.missing.todo]
 note = "The platform is where the program runs."
 message = "Set {$name} where this platform keeps its secrets."
-arguments.name = { kind = "text", shown = "public" }
+arguments.name = { kind = "text", shown = "public", holds = "name" }
 
 [secret.needed]
 note = "What was asked for needs the secret."
@@ -129,7 +129,7 @@ message = "What needs it cannot be done without it."
 [secret.clashing.what]
 note = "The secret was found in more than one of the places it may be kept."
 message = "The secret {$name} is given more than one way."
-arguments.name = { kind = "text", shown = "public" }
+arguments.name = { kind = "text", shown = "public", holds = "name" }
 
 [secret.clashing.means]
 note = "The secret has several values, which may differ."
@@ -138,12 +138,12 @@ message = "Which value is meant is unclear, so none of them is used."
 [secret.clashing.todo]
 note = "The four are the places a secret may be kept: two environment variables, a file and a store."
 message = "Keep one of {$name}, {$name}_FILE, the file in the secrets directory and the one in the secret store, and remove the others."
-arguments.name = { kind = "text", shown = "public" }
+arguments.name = { kind = "text", shown = "public", holds = "name" }
 
 [secret.unreadable.what]
 note = "A secret may be kept in a file."
 message = "The file that holds the secret {$name} could not be read."
-arguments.name = { kind = "text", shown = "public" }
+arguments.name = { kind = "text", shown = "public", holds = "name" }
 
 [secret.unreadable.todo]
 note = "The file holds the secret, and the detail is the technical detail beside this text; the process is the program that reads the file."
@@ -152,7 +152,7 @@ message = "Check that the file the detail names exists and that this process may
 [secret.unavailable.what]
 note = "The secret store of the platform gave an error."
 message = "The secret {$name} could not be read where this platform keeps its secrets."
-arguments.name = { kind = "text", shown = "public" }
+arguments.name = { kind = "text", shown = "public", holds = "name" }
 
 [secret.unavailable.means]
 note = "No second store was tried."
@@ -161,7 +161,7 @@ message = "What needs it cannot be done without it, and no other place was looke
 [secret.unavailable.todo]
 note = "The process is the program that reads the secret."
 message = "Check that the secret store answers, and that this process may read {$name} from it."
-arguments.name = { kind = "text", shown = "public" }
+arguments.name = { kind = "text", shown = "public", holds = "name" }
 
 [secret.unbound.what]
 note = "A secret can be bound to hosts, the only ones it may be sent to. One of the hosts is written wrong."
@@ -178,7 +178,7 @@ message = "Write each host as a name or an address alone, such as api.example, w
 [secret.misdirected.plain]
 note = "A request with the secret was to go out unencrypted, and was held back."
 message = "The secret {$name} would have been sent over plain HTTP."
-arguments.name = { kind = "text", shown = "public" }
+arguments.name = { kind = "text", shown = "public", holds = "name" }
 
 [secret.misdirected.plain_unnamed]
 note = "As the one with a name, for a secret that has none."
@@ -187,7 +187,7 @@ message = "A secret would have been sent over plain HTTP."
 [secret.misdirected.elsewhere]
 note = "A secret can be bound to hosts, the only ones it may be sent to."
 message = "The secret {$name} would have been sent to a host it is not bound to."
-arguments.name = { kind = "text", shown = "public" }
+arguments.name = { kind = "text", shown = "public", holds = "name" }
 
 [secret.misdirected.elsewhere_unnamed]
 note = "As the one with a name, for a secret that has none."
