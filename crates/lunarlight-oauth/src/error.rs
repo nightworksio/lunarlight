@@ -1,12 +1,14 @@
 //! Why a request cannot be written, or an answer gives nothing to use.
 
-use std::fmt;
 use std::time::Duration;
 
 use lunarlight_crypto::CryptoError;
 use lunarlight_http::base::Fault;
 use lunarlight_http::{ServiceAnswer, TooLong};
 use lunarlight_rand::RandomError;
+use lunarlight_said::Message;
+
+use crate::messages;
 
 /// Why a request cannot be written, or an answer gives nothing to use.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
@@ -81,23 +83,23 @@ impl Reason {
     }
 
     /// What the reason means, as the end of a sentence.
-    const fn says(self) -> &'static str {
+    const fn message(self) -> Message<'static> {
         match self {
-            Self::Setting => "a value given for it cannot be sent as it is",
-            Self::Url => "a URL is not one a credential may be sent to",
-            Self::Refused => "the service refused",
-            Self::Busy => "the service asked to be asked again later",
-            Self::TooLarge => "the answer is longer than is read",
-            Self::Malformed => "the answer is not written as its specification writes it",
-            Self::Tokenless => "the answer holds no token or code that can be sent",
-            Self::Issuer => "the answer names another issuer than the one asked",
-            Self::Resource => "the metadata names another API than the one it was asked for",
-            Self::State => "the browser came back with another state than it was sent with",
-            Self::Unsigned => "the assertion could not be signed",
-            Self::Unrandom => "no random bytes could be drawn",
-            Self::Unanswered => "nothing answered the request",
-            Self::UnknownKey => "the provider publishes no key the token names",
-            Self::UnfitKey => "the provider publishes no key that fits how the token is signed",
+            Self::Setting => messages::reason_bad_setting(),
+            Self::Url => messages::reason_bad_url(),
+            Self::Refused => messages::reason_refused(),
+            Self::Busy => messages::reason_busy(),
+            Self::TooLarge => messages::reason_too_large(),
+            Self::Malformed => messages::reason_malformed(),
+            Self::Tokenless => messages::reason_tokenless(),
+            Self::Issuer => messages::reason_wrong_issuer(),
+            Self::Resource => messages::reason_wrong_resource(),
+            Self::State => messages::reason_wrong_state(),
+            Self::Unsigned => messages::reason_unsigned(),
+            Self::Unrandom => messages::reason_unrandom(),
+            Self::Unanswered => messages::reason_unanswered(),
+            Self::UnknownKey => messages::reason_unknown_key(),
+            Self::UnfitKey => messages::reason_unfit_key(),
         }
     }
 }
@@ -245,33 +247,43 @@ impl From<TooLong> for Error {
     }
 }
 
-impl fmt::Display for Error {
-    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
-        write!(f, "{}{}", self.reason.says(), self.answered.clause())?;
-        match (self.answered.code(), self.number) {
-            (Some(code), Some(number)) => write!(f, ": {code} ({number})")?,
-            (Some(code), None) => write!(f, ": {code}")?,
-            (None, Some(number)) => write!(f, ": {number}")?,
-            (None, None) => {}
+impl Error {
+    /// Its reason, with each part the error names after it: a part is a
+    /// message that begins with the one before, so whichever are there are
+    /// said together in another language.
+    fn message(&self) -> Message<'static> {
+        let mut said = self.reason.message();
+        if let Some(most) = self.answered.most() {
+            said = messages::part_limit(&said, most).into_owned();
         }
+        said = match (self.answered.code(), self.number) {
+            (Some(code), Some(number)) => {
+                messages::part_code_and_number(&said, code, number).into_owned()
+            }
+            (Some(code), None) => messages::part_code(&said, code).into_owned(),
+            (None, Some(number)) => messages::part_number(&said, number).into_owned(),
+            (None, None) => said,
+        };
         if let Some(status) = self.answered.status() {
-            write!(f, ", status {status}")?;
+            said = messages::part_status(&said, status).into_owned();
         }
         if let Some(wait) = self.answered.retry_after() {
-            write!(f, ", for {}s", wait.as_secs())?;
+            said = messages::part_wait(&said, wait.as_secs()).into_owned();
         }
         if let Some(crypto) = &self.crypto {
-            write!(f, ": {crypto}")?;
+            said = messages::part_signer(&said, &crypto.to_string()).into_owned();
         }
         if let Some(endpoint) = &self.endpoint {
-            write!(f, ", {endpoint}")?;
+            said = messages::part_endpoint(&said, endpoint).into_owned();
         }
         if let Some(fault) = self.fault {
-            write!(f, ": {fault}")?;
+            said = messages::part_fault(&said, &fault).into_owned();
         }
-        Ok(())
+        said
     }
 }
+
+lunarlight_said::says!(Error);
 
 lunarlight_http::answers!(Error.answered:
     status,

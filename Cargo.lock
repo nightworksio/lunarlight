@@ -3696,6 +3696,7 @@ dependencies = [
  "lunarlight-lock",
  "lunarlight-problem",
  "lunarlight-rand",
+ "lunarlight-said",
  "lunarlight-secret",
  "lunarlight-testkit",
  "serde_json",

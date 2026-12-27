@@ -1,11 +1,11 @@
 //! Why an access token is not taken.
 
-use std::fmt;
-
 use lunarlight_crypto::jws::JwsError;
+use lunarlight_said::Message;
 
 use crate::bearer::BearerFault;
 use crate::error::{Error, Reason};
+use crate::messages;
 
 /// Why an access token is not taken.
 ///
@@ -132,28 +132,28 @@ impl From<JwsError> for Refused {
     }
 }
 
-impl fmt::Display for Refused {
-    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
-        f.write_str(match self {
-            Self::Malformed => "the access token is not written as its specification writes it",
-            Self::Type => "the token does not say it is an access token",
-            Self::Algorithm => "the access token is signed with an algorithm that is not accepted",
-            Self::Issuer => "the access token is of no issuer that is accepted",
-            Self::Bound => "the access token is bound to a key, whose proof is not checked",
-            Self::Audience => "the access token is not meant for this API",
-            Self::Expired => "the access token has expired",
-            Self::NotYet => "the access token is not valid yet",
-            Self::UnknownKey => "the access token names a key its issuer does not publish",
-            Self::UnfitKey => "the key the access token names does not fit how it is signed",
-            Self::Signature => "the access token's signature is not its key's",
-            Self::Inactive => "the access token's issuer says it is not active",
-            Self::Scope => "the access token lacks a scope that is asked for",
-            Self::Unchecked(error) => {
-                return write!(f, "the access token could not be checked: {error}");
-            }
-        })
+impl Refused {
+    fn message(&self) -> Message<'_> {
+        match self {
+            Self::Malformed => messages::refused_malformed(),
+            Self::Type => messages::refused_wrong_type(),
+            Self::Algorithm => messages::refused_wrong_algorithm(),
+            Self::Issuer => messages::refused_wrong_issuer(),
+            Self::Bound => messages::refused_bound(),
+            Self::Audience => messages::refused_wrong_audience(),
+            Self::Expired => messages::refused_expired(),
+            Self::NotYet => messages::refused_not_yet_valid(),
+            Self::UnknownKey => messages::refused_unknown_key(),
+            Self::UnfitKey => messages::refused_unfit_key(),
+            Self::Signature => messages::refused_wrong_signature(),
+            Self::Inactive => messages::refused_inactive(),
+            Self::Scope => messages::refused_insufficient_scope(),
+            Self::Unchecked(error) => messages::refused_unchecked(&**error),
+        }
     }
 }
+
+lunarlight_said::says!(Refused);
 
 impl std::error::Error for Refused {
     fn source(&self) -> Option<&(dyn std::error::Error + 'static)> {

@@ -42,6 +42,8 @@ lunarlight-lock.workspace = true
 lunarlight-problem = { workspace = true, optional = true }
 # Where a PKCE verifier and a state are drawn from.
 lunarlight-rand.workspace = true
+# What an error says: a message's id with its arguments.
+lunarlight-said.workspace = true
 # Every token, secret and assertion is held as one.
 lunarlight-secret.workspace = true
 # A PKCE challenge is the SHA-256 of its verifier.

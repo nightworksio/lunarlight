@@ -2,7 +2,7 @@
 
 use lunarlight_problem::{Code, Explain, Problem};
 
-use crate::{Error, Reason, Refused};
+use crate::{Error, Reason, Refused, messages};
 
 /// A setting is the caller's to correct; an answer is the service's, and
 /// says whether asking again may help.
@@ -10,82 +10,82 @@ impl Explain for Error {
     fn explain(&self, code: Code) -> Problem {
         let (what, means, todo) = match self.reason() {
             Reason::Setting => (
-                "A value for the OAuth request cannot be sent as it is.",
-                "Nothing was sent, so no token was asked for.",
-                "Correct the client id, secret, scope or other value: none may be empty or named twice.",
+                messages::explained_bad_setting_what(),
+                messages::explained_bad_setting_means(),
+                messages::explained_bad_setting_todo(),
             ),
             Reason::Url => (
-                "The OAuth URL is not one a credential may be sent to.",
-                "Nothing was sent, so no credential left the application.",
-                "Use an https URL without a login or a fragment; http is taken for this machine alone unless it is allowed.",
+                messages::explained_bad_url_what(),
+                messages::explained_bad_url_means(),
+                messages::explained_bad_url_todo(),
             ),
             Reason::Refused => (
-                "The OAuth service refused the request.",
-                "No token was given.",
-                "Check the client's credentials, the grant and the scope against the service's error code.",
+                messages::explained_refused_what(),
+                messages::explained_ungranted(),
+                messages::explained_refused_todo(),
             ),
             Reason::Busy => (
-                "The OAuth service asked to be asked again later.",
-                "No token was given this time.",
-                "Ask again after the time it named.",
+                messages::explained_busy_what(),
+                messages::explained_busy_means(),
+                messages::explained_busy_todo(),
             ),
             Reason::TooLarge => (
-                "The OAuth service answered with more than is read.",
-                "The answer was not read, so no token was taken from it.",
-                "Check that the URL is the service's token or metadata endpoint.",
+                messages::explained_too_large_what(),
+                messages::explained_too_large_means(),
+                messages::explained_endpoint(),
             ),
             Reason::Malformed => (
-                "The OAuth answer is not written as its specification writes it.",
-                "Nothing was taken from it.",
-                "Check that the URL is the service's token or metadata endpoint.",
+                messages::explained_malformed_what(),
+                messages::explained_malformed_means(),
+                messages::explained_endpoint(),
             ),
             Reason::Tokenless => (
-                "The OAuth service answered without a token that can be sent.",
-                "No token was given.",
-                "Check that the grant asks for an access token.",
+                messages::explained_tokenless_what(),
+                messages::explained_ungranted(),
+                messages::explained_tokenless_todo(),
             ),
             Reason::Issuer => (
-                "The OAuth answer names another issuer than the one asked.",
-                "Nothing was taken from it, as it may come from another service.",
-                "Set the issuer exactly as the service names itself.",
+                messages::explained_wrong_issuer_what(),
+                messages::explained_wrong_issuer_means(),
+                messages::explained_wrong_issuer_todo(),
             ),
             Reason::Resource => (
-                "The metadata names another API than the one it was asked for.",
-                "Nothing was taken from it, as it may describe another service.",
-                "Name the API exactly as its metadata names it, a trailing slash included.",
+                messages::explained_wrong_resource_what(),
+                messages::explained_wrong_resource_means(),
+                messages::explained_wrong_resource_todo(),
             ),
             Reason::State => (
-                "The browser came back with another state than it was sent with.",
-                "The answer was refused, as it may not be one this application asked for.",
-                "Sign in again from the start.",
+                messages::explained_wrong_state_what(),
+                messages::explained_wrong_state_means(),
+                messages::explained_wrong_state_todo(),
             ),
             Reason::Unsigned => (
-                "The OAuth assertion could not be signed.",
-                "Nothing was sent.",
-                "Check that the key is one the algorithm signs with.",
+                messages::explained_unsigned_what(),
+                messages::explained_unsent(),
+                messages::explained_unsigned_todo(),
             ),
             Reason::Unrandom => (
-                "No random bytes could be drawn for the OAuth request.",
-                "Nothing was sent.",
-                "Check the host's source of random bytes.",
+                messages::explained_unrandom_what(),
+                messages::explained_unsent(),
+                messages::explained_unrandom_todo(),
             ),
             Reason::Unanswered => (
-                "Nothing answered the request for the provider's keys or after a token.",
-                "No token of the provider's can be checked until it answers.",
-                "Check that the jwks_uri and the introspection_endpoint of its metadata can be reached from here.",
+                messages::explained_unanswered_what(),
+                messages::explained_unanswered_means(),
+                messages::explained_unanswered_todo(),
             ),
             Reason::UnknownKey => (
-                "The token names a key its provider does not publish.",
-                "The token was not checked, and nothing it says was taken.",
-                "Sign in again; if it goes on, check that the token is the provider's.",
+                messages::explained_unknown_key_what(),
+                messages::explained_unchecked(),
+                messages::explained_unknown_key_todo(),
             ),
             Reason::UnfitKey => (
-                "The provider publishes no key that fits how the token is signed.",
-                "The token was not checked, and nothing it says was taken.",
-                "Check which algorithm the provider signs with and that its keys are for it.",
+                messages::explained_unfit_key_what(),
+                messages::explained_unchecked(),
+                messages::explained_unfit_key_todo(),
             ),
         };
-        Problem::new(code, what, means, todo)
+        Problem::saying(code, &what, &means, &todo)
     }
 }
 
@@ -98,25 +98,25 @@ impl Explain for Error {
 /// token could not be checked, without the words of its issuer.
 impl Explain for Refused {
     fn explain(&self, code: Code) -> Problem {
-        let undone = "The request was not carried out.";
-        let said = match self {
-            Self::Unchecked(_) => [
-                "The access token could not be checked.",
-                "The request was not carried out, and the token may be good.",
-                "Send the request again later.",
-            ],
-            Self::Scope => [
-                "The access token lacks a scope this request needs.",
+        let undone = messages::explained_access_undone();
+        let (what, means, todo) = match self {
+            Self::Unchecked(_) => (
+                messages::explained_access_unchecked_what(),
+                messages::explained_access_unchecked_means(),
+                messages::explained_access_unchecked_todo(),
+            ),
+            Self::Scope => (
+                messages::explained_access_scope_what(),
                 undone,
-                "Ask the issuer for a token with the scope the challenge names.",
-            ],
-            _ => [
-                "The access token is not accepted.",
+                messages::explained_access_scope_todo(),
+            ),
+            _ => (
+                messages::explained_access_refused_what(),
                 undone,
-                "Ask one of the authorization servers the API's metadata names for another one, for this API, and send it as it is given.",
-            ],
+                messages::explained_access_refused_todo(),
+            ),
         };
-        Problem::of(code, said, self)
+        Problem::saying(code, &what, &means, &todo).detailed(self)
     }
 }
 
@@ -153,6 +153,14 @@ mod tests {
             assert!(!problem.what().is_empty(), "{reason:?}");
             assert!(!problem.means().is_empty(), "{reason:?}");
             assert!(!problem.todo().is_empty(), "{reason:?}");
+            assert_eq!(problem.detail(), None, "{reason:?}");
+            // What happened is of the reason alone; what it means and what to
+            // do may be another's too.
+            let said = problem.said().unwrap();
+            assert_eq!(
+                said.what().id(),
+                format!("oauth.explained.{}.what", reason.name())
+            );
         }
         assert_eq!(
             Error::from(Reason::State).explain(OAUTH).todo(),

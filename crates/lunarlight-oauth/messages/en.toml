@@ -1,0 +1,394 @@
+# Why a program could not have a token from a service, or did not take one that
+# was presented to it. A token is a text that shows its holder may use an API.
+
+# Why a token could not be had from a service, in one sentence, for the log.
+
+[reason.bad_setting]
+note = "A value is one the program was given, such as a client id."
+message = "a value given for it cannot be sent as it is"
+
+[reason.bad_url]
+note = "A credential is a password, a token or a key."
+message = "a URL is not one a credential may be sent to"
+
+[reason.refused]
+note = "The service is the one that gives out the tokens."
+message = "the service refused"
+
+[reason.busy]
+note = "The service is the one that gives out the tokens."
+message = "the service asked to be asked again later"
+
+[reason.too_large]
+note = "The answer is that of the service that was asked."
+message = "the answer is longer than is read"
+
+[reason.malformed]
+note = "The specification is the standard the answer is held to."
+message = "the answer is not written as its specification writes it"
+
+[reason.tokenless]
+note = "A code is one a person types on another device to sign in there."
+message = "the answer holds no token or code that can be sent"
+
+[reason.wrong_issuer]
+note = "The issuer is the service that gives out the tokens."
+message = "the answer names another issuer than the one asked"
+
+[reason.wrong_resource]
+note = "The metadata is a document in which an API describes itself."
+message = "the metadata names another API than the one it was asked for"
+
+[reason.wrong_state]
+note = "The state is a text the browser is sent with, and has to come back with."
+message = "the browser came back with another state than it was sent with"
+
+[reason.unsigned]
+note = "An assertion is a signed text by which a program shows who it is."
+message = "the assertion could not be signed"
+
+[reason.unrandom]
+note = "A request holds random bytes, so that nobody can guess it."
+message = "no random bytes could be drawn"
+
+[reason.unanswered]
+note = "The request was for the keys of a provider, or about a token."
+message = "nothing answered the request"
+
+[reason.unknown_key]
+note = "The provider is the service people sign in at. A token names the key it was signed with."
+message = "the provider publishes no key the token names"
+
+[reason.unfit_key]
+note = "The provider is the service people sign in at."
+message = "the provider publishes no key that fits how the token is signed"
+
+# What is said after it, each part a sentence that begins with the one before.
+
+[part.limit]
+note = "It follows one of the messages under `reason`, or that with another part after it. The answer was longer than this many bytes."
+message = """
+.input {$most :integer useGrouping=never}
+.match $most
+one {{{$what}, which is {$most} byte}}
+* {{{$what}, which is {$most} bytes}}
+"""
+arguments.what = { kind = "message", shown = "public" }
+arguments.most = { kind = "whole", shown = "public" }
+
+[part.code]
+note = "It follows one of the messages under `reason`, or that with another part after it. The code is the word the service named its refusal by."
+message = "{$what}: {$code}"
+arguments.what = { kind = "message", shown = "public" }
+arguments.code = { kind = "text", shown = "private", holds = "name" }
+
+[part.code_and_number]
+note = "It follows one of the messages under `reason`, or that with another part after it. The code and the number are those the service named its refusal by."
+message = "{$what}: {$code} ({$number :integer useGrouping=never})"
+arguments.what = { kind = "message", shown = "public" }
+arguments.code = { kind = "text", shown = "private", holds = "name" }
+arguments.number = { kind = "whole", shown = "public" }
+
+[part.number]
+note = "It follows one of the messages under `reason`, or that with another part after it. The number is the one the service named its refusal by."
+message = "{$what}: {$number :integer useGrouping=never}"
+arguments.what = { kind = "message", shown = "public" }
+arguments.number = { kind = "whole", shown = "public" }
+
+[part.status]
+note = "It follows one of the messages under `reason`, or that with another part after it. The status is the number of an HTTP answer, such as 400."
+message = "{$what}, status {$status :integer useGrouping=never}"
+arguments.what = { kind = "message", shown = "public" }
+arguments.status = { kind = "whole", shown = "public" }
+
+[part.wait]
+note = "It follows one of the messages under `reason`, or that with another part after it. The s stands for seconds."
+message = "{$what}, for {$seconds :integer useGrouping=never}s"
+arguments.what = { kind = "message", shown = "public" }
+arguments.seconds = { kind = "whole", shown = "public" }
+
+[part.signer]
+note = "It follows one of the messages under `reason`, or that with another part after it. The reason is what the means to sign said, in English."
+message = "{$what}: {$reason}"
+arguments.what = { kind = "message", shown = "public" }
+arguments.reason = { kind = "text", shown = "private", holds = "words" }
+
+[part.endpoint]
+note = "It follows one of the messages under `reason`, or that with another part after it. The endpoint is the name of a URL in the metadata of a service, such as `jwks_uri`."
+message = "{$what}, {$endpoint}"
+arguments.what = { kind = "message", shown = "public" }
+arguments.endpoint = { kind = "text", shown = "public", holds = "name" }
+
+[part.fault]
+note = "It follows one of the messages under `reason`, or that with another part after it. The fault is a message of its own that says what is wrong with the URL."
+message = "{$what}: {$fault}"
+arguments.what = { kind = "message", shown = "public" }
+arguments.fault = { kind = "message", shown = "public" }
+
+# The same for a program that names what is wrong with the URL by the fault's kind.
+
+[named.fault]
+note = "It follows one of the messages under `reason`, or that with another part after it. The fault is the name of what is wrong with the URL, such as plain."
+message = "{$what}: {$fault}"
+arguments.what = { kind = "message", shown = "public" }
+arguments.fault = { kind = "text", shown = "public", holds = "name" }
+
+# Why an access token somebody presented is not taken, in one sentence, for the log.
+
+[refused.malformed]
+note = "The access token is a text a program sends to show that it may use an API."
+message = "the access token is not written as its specification writes it"
+
+[refused.wrong_type]
+note = "Another kind of token was sent, such as one that says who a person is."
+message = "the token does not say it is an access token"
+
+[refused.wrong_algorithm]
+note = "An algorithm is a way to sign."
+message = "the access token is signed with an algorithm that is not accepted"
+
+[refused.wrong_issuer]
+note = "The issuer is the service that gave the token out."
+message = "the access token is of no issuer that is accepted"
+
+[refused.bound]
+note = "Whoever sends such a token has to prove that a key is theirs."
+message = "the access token is bound to a key, whose proof is not checked"
+
+[refused.wrong_audience]
+note = "The access token is a text a program sends to show that it may use an API."
+message = "the access token is not meant for this API"
+
+[refused.expired]
+note = "The access token is a text a program sends to show that it may use an API."
+message = "the access token has expired"
+
+[refused.not_yet_valid]
+note = "A token can name the time from which it is good."
+message = "the access token is not valid yet"
+
+[refused.unknown_key]
+note = "A token names the key it was signed with."
+message = "the access token names a key its issuer does not publish"
+
+[refused.unfit_key]
+note = "A token names the key it was signed with."
+message = "the key the access token names does not fit how it is signed"
+
+[refused.wrong_signature]
+note = "A key checks the signature a token carries."
+message = "the access token's signature is not its key's"
+
+[refused.inactive]
+note = "The issuer was asked about the token."
+message = "the access token's issuer says it is not active"
+
+[refused.insufficient_scope]
+note = "A scope is a part of an API a token is good for."
+message = "the access token lacks a scope that is asked for"
+
+[refused.unchecked]
+note = "The reason is one of the messages under `reason`, with the parts after it."
+message = "the access token could not be checked: {$reason}"
+arguments.reason = { kind = "message", shown = "public" }
+
+# Why a token could not be had, in three sentences: what happened, what it means
+# and what to do. Some of them are said of more than one reason.
+
+[explained.unsent]
+note = "No request was sent to the service."
+message = "Nothing was sent."
+
+[explained.ungranted]
+note = "The token was asked for at a service."
+message = "No token was given."
+
+[explained.unchecked]
+note = "The token is one a person or a program presented."
+message = "The token was not checked, and nothing it says was taken."
+
+[explained.endpoint]
+note = "The URL is the one the program was given. An endpoint is a URL of a service, and its metadata a document in which it describes itself."
+message = "Check that the URL is the service's token or metadata endpoint."
+
+[explained.bad_setting.what]
+note = "OAuth is the name of the way a program is let in elsewhere."
+message = "A value for the OAuth request cannot be sent as it is."
+
+[explained.bad_setting.means]
+note = "It is said before any request is sent."
+message = "Nothing was sent, so no token was asked for."
+
+[explained.bad_setting.todo]
+note = "A client is the program, and its id and secret are what it is known by; a scope is a part of an API a token is good for."
+message = "Correct the client id, secret, scope or other value: none may be empty or named twice."
+
+[explained.bad_url.what]
+note = "OAuth is the name of the way a program is let in elsewhere. A credential is a password, a token or a key."
+message = "The OAuth URL is not one a credential may be sent to."
+
+[explained.bad_url.means]
+note = "A credential is a password, a token or a key."
+message = "Nothing was sent, so no credential left the application."
+
+[explained.bad_url.todo]
+note = "A login is a name and a password before the host of a URL, and a fragment what follows its #."
+message = "Use an https URL without a login or a fragment; http is taken for this machine alone unless it is allowed."
+
+[explained.refused.what]
+note = "OAuth is the name of the way a program is let in elsewhere."
+message = "The OAuth service refused the request."
+
+[explained.refused.todo]
+note = "A grant is the way a token is asked for, and a scope a part of an API it is good for."
+message = "Check the client's credentials, the grant and the scope against the service's error code."
+
+[explained.busy.what]
+note = "OAuth is the name of the way a program is let in elsewhere."
+message = "The OAuth service asked to be asked again later."
+
+[explained.busy.means]
+note = "A later request may be given one."
+message = "No token was given this time."
+
+[explained.busy.todo]
+note = "The service named a time to wait."
+message = "Ask again after the time it named."
+
+[explained.too_large.what]
+note = "OAuth is the name of the way a program is let in elsewhere."
+message = "The OAuth service answered with more than is read."
+
+[explained.too_large.means]
+note = "The answer is that of the service."
+message = "The answer was not read, so no token was taken from it."
+
+[explained.malformed.what]
+note = "The specification is the standard the answer is held to."
+message = "The OAuth answer is not written as its specification writes it."
+
+[explained.malformed.means]
+note = "The answer is that of the service."
+message = "Nothing was taken from it."
+
+[explained.tokenless.what]
+note = "OAuth is the name of the way a program is let in elsewhere."
+message = "The OAuth service answered without a token that can be sent."
+
+[explained.tokenless.todo]
+note = "A grant is the way a token is asked for."
+message = "Check that the grant asks for an access token."
+
+[explained.wrong_issuer.what]
+note = "The issuer is the service that gives out the tokens."
+message = "The OAuth answer names another issuer than the one asked."
+
+[explained.wrong_issuer.means]
+note = "The answer is one a browser or a service brought."
+message = "Nothing was taken from it, as it may come from another service."
+
+[explained.wrong_issuer.todo]
+note = "The issuer is the name of a service, a setting of the application."
+message = "Set the issuer exactly as the service names itself."
+
+[explained.wrong_resource.what]
+note = "The metadata is a document in which an API describes itself."
+message = "The metadata names another API than the one it was asked for."
+
+[explained.wrong_resource.means]
+note = "The metadata is a document in which an API describes itself."
+message = "Nothing was taken from it, as it may describe another service."
+
+[explained.wrong_resource.todo]
+note = "An API is named by its URL; the slash is the last character of it."
+message = "Name the API exactly as its metadata names it, a trailing slash included."
+
+[explained.wrong_state.what]
+note = "The state is a text the browser is sent with, and has to come back with."
+message = "The browser came back with another state than it was sent with."
+
+[explained.wrong_state.means]
+note = "Somebody else may have sent the browser here."
+message = "The answer was refused, as it may not be one this application asked for."
+
+[explained.wrong_state.todo]
+note = "It is said to the person who is signing in."
+message = "Sign in again from the start."
+
+[explained.unsigned.what]
+note = "An assertion is a signed text by which a program shows who it is."
+message = "The OAuth assertion could not be signed."
+
+[explained.unsigned.todo]
+note = "An algorithm is a way to sign."
+message = "Check that the key is one the algorithm signs with."
+
+[explained.unrandom.what]
+note = "A request holds random bytes, so that nobody can guess it."
+message = "No random bytes could be drawn for the OAuth request."
+
+[explained.unrandom.todo]
+note = "The host is the machine or the platform the application runs on."
+message = "Check the host's source of random bytes."
+
+[explained.unanswered.what]
+note = "The provider is the service people sign in at."
+message = "Nothing answered the request for the provider's keys or after a token."
+
+[explained.unanswered.means]
+note = "The provider is the service people sign in at."
+message = "No token of the provider's can be checked until it answers."
+
+[explained.unanswered.todo]
+note = "The two names are those of URLs in the metadata of the provider and stay as they are."
+message = "Check that the jwks_uri and the introspection_endpoint of its metadata can be reached from here."
+
+[explained.unknown_key.what]
+note = "The provider is the service people sign in at. A token names the key it was signed with."
+message = "The token names a key its provider does not publish."
+
+[explained.unknown_key.todo]
+note = "It is said to the person who is signing in, and to whoever runs the application."
+message = "Sign in again; if it goes on, check that the token is the provider's."
+
+[explained.unfit_key.what]
+note = "The provider is the service people sign in at."
+message = "The provider publishes no key that fits how the token is signed."
+
+[explained.unfit_key.todo]
+note = "The provider is the service people sign in at. An algorithm is a way to sign."
+message = "Check which algorithm the provider signs with and that its keys are for it."
+
+# Why a request to an API is refused for its access token, for whoever sent it.
+
+[explained.access.undone]
+note = "It follows what was wrong with the access token."
+message = "The request was not carried out."
+
+[explained.access.unchecked.what]
+note = "Whoever issued the token could not be asked about it."
+message = "The access token could not be checked."
+
+[explained.access.unchecked.means]
+note = "The fault is not that of whoever sent the request."
+message = "The request was not carried out, and the token may be good."
+
+[explained.access.unchecked.todo]
+note = "The same request is likely to work."
+message = "Send the request again later."
+
+[explained.access.scope.what]
+note = "A scope is a part of an API a token is good for."
+message = "The access token lacks a scope this request needs."
+
+[explained.access.scope.todo]
+note = "The issuer is the service that gives out the tokens; the challenge is a part of the answer that names the scope."
+message = "Ask the issuer for a token with the scope the challenge names."
+
+[explained.access.refused.what]
+note = "It is all whoever sent the token is told, whatever was wrong with it."
+message = "The access token is not accepted."
+
+[explained.access.refused.todo]
+note = "An authorization server is a service that gives out tokens, and the metadata a document in which the API describes itself."
+message = "Ask one of the authorization servers the API's metadata names for another one, for this API, and send it as it is given."

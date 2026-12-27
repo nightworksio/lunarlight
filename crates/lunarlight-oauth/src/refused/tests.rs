@@ -1,5 +1,7 @@
 use std::error::Error as _;
 
+use lunarlight_said::Says as _;
+
 use super::*;
 
 /// Every refusal, its name and what it says.
@@ -128,4 +130,15 @@ fn each_refusal_of_a_jws_is_one_of_an_access_token() {
     ] {
         assert_eq!(Refused::from(error), refused, "{error:?}");
     }
+}
+
+#[test]
+fn each_refusal_says_its_id_and_the_reason_within_it() {
+    for (refused, name, _) in every() {
+        assert_eq!(refused.said().id(), format!("oauth.refused.{name}"));
+    }
+    assert_eq!(
+        Refused::from(Error::from(Reason::Unanswered)).said().json(),
+        r#"{"id":"oauth.refused.unchecked","arguments":{"reason":{"id":"oauth.reason.unanswered","arguments":{}}}}"#
+    );
 }

@@ -151,6 +151,10 @@ one that speaks to GitHub, GitLab and Forgejo in
   `bound`, and never taken as a bearer token. A `Refused` has a kind of its own
   for each check, and `unchecked` where the issuer could not be asked, which is
   no fault of the token's.
+- What an `Error` or a `Refused` says is a message of the crate's catalog, and
+  `said()` its id with its arguments. Each part after a reason, such as a status
+  or a wait, is a message that begins with the one before; a service's error code
+  and a signer's words are private.
 - `ProtectedResource` is an API's metadata (RFC 9728): written as compact JSON
   by the API, whose URL it names, and read by a client for exactly the
   identifier it asked, each authorization server held to the rule above.

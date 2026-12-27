@@ -1,6 +1,7 @@
 use std::error::Error as _;
 
 use lunarlight_crypto::Algorithm;
+use lunarlight_said::Says as _;
 
 use super::*;
 
@@ -154,4 +155,93 @@ fn every_reason_reads_as_the_end_of_a_sentence() {
         .reason(),
         Reason::Unrandom
     );
+}
+
+/// What `error` says, as the JSON that leaves the program.
+fn said(error: &Error) -> String {
+    error.said().json()
+}
+
+#[test]
+fn each_part_begins_with_the_one_before_and_a_services_words_are_private() {
+    let reason = |name| format!(r#""what":{{"id":"oauth.reason.{name}","arguments":{{}}}}"#);
+    let part =
+        |name, given: &str| format!(r#"{{"id":"oauth.part.{name}","arguments":{{{given}}}}}"#);
+    for error in [Reason::Setting, Reason::Busy, Reason::UnfitKey].map(Error::from) {
+        assert_eq!(
+            said(&error),
+            format!(
+                r#"{{"id":"oauth.reason.{}","arguments":{{}}}}"#,
+                error.kind()
+            )
+        );
+    }
+    let refused = reason("refused");
+    assert_eq!(
+        said(&Error::refused(None, Some("invalid_grant"), None)),
+        part("code", &format!(r#"{refused},"code":null"#))
+    );
+    assert_eq!(
+        said(&Error::refused(None, None, Some(7))),
+        part("number", &format!(r#"{refused},"number":7"#))
+    );
+    let coded = part(
+        "code_and_number",
+        &format!(r#"{refused},"code":null,"number":7"#),
+    );
+    assert_eq!(
+        said(&Error::refused(Some(400), Some("invalid_grant"), Some(7))),
+        part("status", &format!(r#""what":{coded},"status":400"#))
+    );
+    let status = part("status", &format!(r#"{},"status":429"#, reason("busy")));
+    assert_eq!(
+        said(&Error::busy(429, Some(Duration::from_secs(7)))),
+        part("wait", &format!(r#""what":{status},"seconds":7"#))
+    );
+    let crypto = CryptoError::Unsupported {
+        algorithm: Algorithm::Ed25519,
+    };
+    assert_eq!(
+        said(&Error::unsigned(crypto)),
+        part(
+            "signer",
+            &format!(r#"{},"reason":null"#, reason("unsigned"))
+        )
+    );
+    let endpoint = part(
+        "endpoint",
+        &format!(r#"{},"endpoint":"jwks_uri""#, reason("bad_url")),
+    );
+    let fault = Error::url(Fault::Plain).at_endpoint("jwks_uri");
+    assert_eq!(
+        said(&fault),
+        part(
+            "fault",
+            &format!(r#""what":{endpoint},"fault":{{"id":"http.base.plain","arguments":{{}}}}"#)
+        )
+    );
+    assert_eq!(
+        fault.to_string(),
+        "a URL is not one a credential may be sent to, jwks_uri: the URL is plain http to a host it may not be sent to"
+    );
+}
+
+#[test]
+fn an_answer_too_long_names_the_limit_that_held() {
+    for (most, english) in [
+        (1, "the answer is longer than is read, which is 1 byte"),
+        (
+            4096,
+            "the answer is longer than is read, which is 4096 bytes",
+        ),
+    ] {
+        let error = Error::from(TooLong::new(most));
+        assert_eq!(error.to_string(), english);
+        assert_eq!(
+            said(&error),
+            format!(
+                r#"{{"id":"oauth.part.limit","arguments":{{"what":{{"id":"oauth.reason.too_large","arguments":{{}}}},"most":{most}}}}}"#
+            )
+        );
+    }
 }

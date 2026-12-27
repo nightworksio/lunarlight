@@ -130,6 +130,9 @@ mod granted;
 mod held;
 mod introspection;
 mod keys;
+// Written by the generator, and laid out as it lays a file out.
+#[rustfmt::skip]
+mod messages;
 mod pkce;
 mod preview;
 #[cfg(feature = "problem")]
@@ -166,3 +169,12 @@ pub use resource::ProtectedResource;
 pub use revocation::Revocation;
 pub use token::{MOST_ANSWER_BYTES, Token};
 pub use token_form::TokenForm;
+
+/// The files of this crate's catalog, each its name and its text, for
+/// `lunarlight_catalog::Catalog::read`. By it an application puts
+/// a refused token, or why none was had, into its reader's language.
+pub const MESSAGES: [(&str, &str); 3] = [
+    ("catalog.toml", include_str!("../messages/catalog.toml")),
+    ("en.toml", include_str!("../messages/en.toml")),
+    ("nl.toml", include_str!("../messages/nl.toml")),
+];

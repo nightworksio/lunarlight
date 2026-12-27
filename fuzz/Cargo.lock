@@ -1467,6 +1467,7 @@ dependencies = [
  "lunarlight-json",
  "lunarlight-lock",
  "lunarlight-rand",
+ "lunarlight-said",
  "lunarlight-secret",
  "sha2",
  "zeroize",
