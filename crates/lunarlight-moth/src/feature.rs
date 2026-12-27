@@ -95,7 +95,7 @@ enum Explained {
 
 /// The members a problem document writes itself, of a code or of none,
 /// which no member of a feature crate's is named as.
-const RESERVED: [&str; 13] = [
+const RESERVED: [&str; 17] = [
     "type",
     "title",
     "status",
@@ -109,6 +109,10 @@ const RESERVED: [&str; 13] = [
     "retry_after",
     "cause",
     "message",
+    "state",
+    "remedies",
+    "steps",
+    "detail_withheld",
 ];
 
 /// Whether `name` names a member of a problem document as every language
