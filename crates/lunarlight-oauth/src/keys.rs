@@ -89,6 +89,11 @@ const ACCEPTED: &str = "application/jwk-set+json, application/json";
 /// http.finish().expect("one request was sent");
 /// # Ok::<(), lunarlight_oauth::Error>(())
 /// ```
+///
+/// `Debug` prints the URL the keys are fetched from whole, since the
+/// provider publishes it in its [`Metadata`], and each key's public half,
+/// which it publishes for whoever checks its tokens. A private or a shared
+/// key, which no provider should publish, is shown by its kind alone.
 #[derive(Debug)]
 pub struct ProviderKeys {
     issuer: String,

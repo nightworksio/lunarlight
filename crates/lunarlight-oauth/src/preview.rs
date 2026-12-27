@@ -21,6 +21,10 @@ use lunarlight_http::{Method, Request};
 /// sends it: a request with a credential left empty is refused where it is
 /// written. It holds no credential, so it is shown as it is.
 ///
+/// The endpoint is shown as the caller wrote it, its query with it, since
+/// what a dry run is for is to say where the request goes. One with a login
+/// in it is refused; a key the caller put in its query would be shown.
+///
 /// ```
 /// use lunarlight_oauth::{Client, Grant};
 /// use lunarlight_secret::Secret;

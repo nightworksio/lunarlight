@@ -145,6 +145,11 @@ impl WellKnown {
 /// leaves the rest unread rather than be refused for them. A refusal names
 /// the endpoint, [`Error::endpoint`], and what is wrong with its URL,
 /// [`Error::fault`].
+///
+/// `Debug` prints it whole, each URL with its path and its query. The
+/// service publishes them to anybody who asks, before anybody signs in, and
+/// an endpoint with a login in its URL is refused, so none of it is a
+/// credential.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct Metadata {
     issuer: String,
