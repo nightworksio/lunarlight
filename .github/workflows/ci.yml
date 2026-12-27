@@ -367,7 +367,7 @@ jobs:
   # (ts-mutants.sh); every package's are whole.yml's, a seventh a night, in
   # the same shards. Every package is some 82,600 mutants, which a runner
   # tests at 7 to 51 minutes for each 1,000, as slow as the tests that
-  # reach them, so they are cut into 54 shards of neighbouring files
+  # reach them, so they are cut into 56 shards of neighbouring files
   # (ts-shards.py) by what each package was measured to take, about 50
   # minutes each by that measure and 60 at most: some 75 at the slowest,
   # with the first run of the tests related to a shard's files, inside the
@@ -403,7 +403,7 @@ jobs:
         pnpm --dir packages/ts run sizes
         pnpm --dir packages/ts run workerd
       mutants: .github/scripts/ts-mutants.sh "$BASE"
-      mutants-shards: 54
+      mutants-shards: 56
       mutants-plan: .github/scripts/ts-mutants.sh --plan "$BASE"
 
   # The tests that need `Temporal`, on Node 26: Node 24, which the packages
