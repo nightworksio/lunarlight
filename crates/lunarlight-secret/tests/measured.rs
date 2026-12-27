@@ -1,5 +1,5 @@
 //! How often the rules of a path are wrong, over paths and tokens made up by
-//! kind: `fixtures/paths.json` holds thirty of each, and how many of them are
+//! kind: `fixtures/paths.json` holds thirty of each or more, and how many of them are
 //! answered otherwise than a reader would want. A rule that is changed changes
 //! a count here, on the side it helps and on the side it costs.
 //!

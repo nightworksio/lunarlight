@@ -813,6 +813,9 @@
     " ",
     "-"
   ],
+  "KEY_KINDED": [
+    "sk-ant-"
+  ],
   "KEY_LENGTH": 20,
   "KEY_NAMES": [
     "access_key",
@@ -990,7 +993,7 @@
     },
     "sk-ant-": {
       "joints": "_-",
-      "least": 25
+      "least": 20
     },
     "sk-proj-": {
       "joints": "_-",

@@ -5,17 +5,20 @@
 //! reads what the text stands for, and what it withholds is found again in the text as
 //! it is written.
 
-/// The ASCII character the escape `text` opens with stands for, or nothing where it
-/// opens with none. A byte past ASCII is a part of a character, and stays an escape.
-fn escape(text: &str) -> Option<char> {
+/// The byte the escape `text` opens with stands for, or nothing where it opens with none.
+fn byte(text: &str) -> Option<u8> {
     let digits = text.strip_prefix('%')?.get(..2)?;
     digits
         .bytes()
         .all(|digit| digit.is_ascii_hexdigit())
         .then(|| u8::from_str_radix(digits, 16).ok())
         .flatten()
-        .filter(u8::is_ascii)
-        .map(char::from)
+}
+
+/// The ASCII character the escape `text` opens with stands for, or nothing where it
+/// opens with none. A byte past ASCII is a part of a character, and stays an escape.
+fn escape(text: &str) -> Option<char> {
+    byte(text).filter(u8::is_ascii).map(char::from)
 }
 
 /// The length of an escape.
@@ -35,6 +38,25 @@ pub(super) fn read(text: &str) -> String {
     }
     read.push_str(rest);
     read
+}
+
+/// `text`, which was read, with a space for each byte past ASCII that is written as an
+/// escape: it is a part of a letter, as in `Universit%C3%A9`, and its digits are none of
+/// the text's.
+pub(super) fn parted(text: &str) -> String {
+    let mut parted = String::with_capacity(text.len());
+    let mut rest = text;
+    while let Some(at) = rest.find('%') {
+        let (plain, from) = rest.split_at(at);
+        parted.push_str(plain);
+        let foreign = byte(from).is_some_and(|byte| !byte.is_ascii());
+        parted.push(if foreign { ' ' } else { '%' });
+        rest = from
+            .get(if foreign { ESCAPE } else { 1 }..)
+            .unwrap_or_default();
+    }
+    parted.push_str(rest);
+    parted
 }
 
 /// Where in `text` the byte stands that is `read_at` past the one at `from`, in what

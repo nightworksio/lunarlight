@@ -15,7 +15,9 @@ use serde_json::json;
 
 use crate::secret::{NAMED, REDACTED, REDACTED_PREFIX, STAND_IN};
 use crate::testing::JWT_PIECES;
-use crate::withheld::key::{COMMIT, JOINTS, KEY_LENGTH, KEY_PREFIXES, MOST_NUMBER, SHORT};
+use crate::withheld::key::{
+    COMMIT, JOINTS, KEY_KINDED, KEY_LENGTH, KEY_PREFIXES, MOST_NUMBER, SHORT,
+};
 use crate::withheld::names::{COMMIT_WORDS, KEY_NAMES, SECRET_HEADERS, SEGMENT_WORDS};
 use crate::withheld::{ACCOUNT_WORDS, CREDENTIAL_WORDS, JWT, WHOLE_WORDS};
 
@@ -54,6 +56,7 @@ fn the_tables_are_the_constants() {
                 "MOST_NUMBER": MOST_NUMBER,
                 "SHORT": SHORT,
             },
+            "KEY_KINDED": KEY_KINDED,
             "KEY_PREFIXES": KEY_PREFIXES
                 .iter()
                 .map(|&(prefix, joints, least)| (prefix, json!({ "joints": joints, "least": least })))

@@ -4,6 +4,7 @@
 //! and a version are made of words and numbers, parted by what parts words. So a text is
 //! read piece by piece, and what is a word or a number says nothing of a key.
 
+use super::escaped::parted;
 use super::names::segment_words;
 
 /// The shortest run that reads as a key where it stands as a path segment of its own.
@@ -86,9 +87,9 @@ pub const KEY_PREFIXES: &[(&str, &str, usize)] = &[
     ("sk-", "", 32),
     // OpenAI, as `sk-proj-` below.
     ("sk-admin-", "_-", 20),
-    // Anthropic: the redactor's, which has its source: a kind, a version and 20. gitleaks'
-    // `anthropic-api-key` has 95 after `api03-`.
-    ("sk-ant-", "_-", 25),
+    // Anthropic: the redactor's, which has its source, 20 after a kind and a version, as
+    // `KEY_KINDED` says. gitleaks' `anthropic-api-key` has 95 after `api03-`.
+    ("sk-ant-", "_-", 20),
     // OpenAI: gitleaks' `openai-api-key` has 124, the redactor 20.
     ("sk-proj-", "_-", 20),
     // OpenAI, as above.
@@ -113,8 +114,18 @@ pub const KEY_PREFIXES: &[(&str, &str, usize)] = &[
     ("ya29.", "._-", 10),
 ];
 
+/// Those of [`KEY_PREFIXES`] after which a key says its kind and version, two to eight
+/// small letters, two digits and a `-`, before what is counted: `api03-`, `admin01-` and
+/// `oat01-` are three. Without them, `sk-ant-` opens a slug.
+pub const KEY_KINDED: &[&str] = &["sk-ant-"];
+
 /// What parts the pieces of a name or of a key.
 pub(crate) const JOINTS: &str = "_:.=+-";
+
+/// The fewest and the most letters of a key's kind, and the digits of its version.
+const LEAST_KIND: usize = 2;
+const MOST_KIND: usize = 8;
+const VERSION: usize = 2;
 
 /// The kinds of characters a text holds.
 #[derive(Clone, Copy, Default)]
@@ -152,15 +163,17 @@ fn joins(character: char) -> bool {
 /// Whether `text` reads as a key rather than as a name: it opens a word with what a
 /// vendor's keys open with, or a run of ASCII letters and digits in it, with `-`, `_`,
 /// `:`, `.`, `=` and `+` between them, is drawn at random, or all its runs together are.
-/// Another character, a `!` or an `é`, ends a run, and hides none.
+/// Another character, a `!` or an `é`, percent-encoded or not, ends a run, and hides
+/// none.
 ///
 /// `after_a_commit_word` is whether forty hexadecimal digits in it are a commit's hash.
 pub(super) fn reads_as_key(text: &str, after_a_commit_word: bool) -> bool {
+    let text = parted(text);
     let runs: Vec<&str> = text
         .split(|character: char| !character.is_ascii_alphanumeric() && !joins(character))
         .filter(|run| !run.is_empty())
         .collect();
-    opens_as_a_key(text)
+    opens_as_a_key(&text)
         || runs.iter().any(|run| is_drawn(run, after_a_commit_word))
         || is_drawn(&runs.join("_"), after_a_commit_word)
 }
@@ -172,6 +185,11 @@ fn opens_as_a_key(text: &str) -> bool {
         text.match_indices(prefix).any(|(at, _)| {
             let (before, from) = text.split_at(at);
             let after = from.strip_prefix(prefix).unwrap_or_default();
+            let after = if KEY_KINDED.contains(&prefix) {
+                after_a_kind(after).unwrap_or_default()
+            } else {
+                after
+            };
             let body = after.chars().take(least).take_while(|&character| {
                 character.is_ascii_alphanumeric() || joints.contains(character)
             });
@@ -179,6 +197,24 @@ fn opens_as_a_key(text: &str) -> bool {
                 && body.count() == least
         })
     })
+}
+
+/// What follows the kind and the version of a key that `text` opens with, or nothing
+/// where it opens with none.
+fn after_a_kind(text: &str) -> Option<&str> {
+    let letters = text
+        .bytes()
+        .take(MOST_KIND)
+        .take_while(u8::is_ascii_lowercase)
+        .count();
+    let version = text.get(letters..).filter(|_| letters >= LEAST_KIND)?;
+    let digits = version.get(..VERSION)?;
+    digits
+        .bytes()
+        .all(|digit| digit.is_ascii_digit())
+        .then(|| version.strip_prefix(digits))
+        .flatten()?
+        .strip_prefix('-')
 }
 
 /// Whether `run` is long, and holds

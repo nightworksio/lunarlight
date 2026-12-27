@@ -265,17 +265,25 @@ fn words(joints: &str, length: usize) -> String {
 
 /// Every row of `KEY_PREFIXES` has its vector, so a new one cannot come without:
 /// words alone that are long enough, the same with what may join them, and one
-/// character too few. The first letter of each is percent-encoded, which the rule
+/// character too few. Where a key says its kind first, so does each, and words
+/// without one open no key. The first letter of each is percent-encoded, which the rule
 /// reads and a secret scanner does not.
 #[test]
 fn every_vendor_s_opening_is_drawn_from_the_table() {
     let mut tables: Value = serde_json::from_str(include_str!("../tables.json")).unwrap();
     let rows: BTreeMap<String, Body> =
         serde_json::from_value(tables["KEY_PREFIXES"].take()).unwrap();
+    let kinded: Vec<String> = serde_json::from_value(tables["KEY_KINDED"].take()).unwrap();
     let mut texts = Vec::new();
     for (prefix, Body { joints, least }) in &rows {
         let (first, rest) = prefix.split_at(1);
-        let written = |body: String| format!("/%{:02X}{rest}{body}", first.as_bytes()[0]);
+        let kind = if kinded.contains(prefix) {
+            "api03-"
+        } else {
+            ""
+        };
+        let opens = format!("/%{:02X}{rest}", first.as_bytes()[0]);
+        let written = |body: String| format!("{opens}{kind}{body}");
         let keys = [words("", *least), words(joints, *least)];
         let short = written(words("", least - 1));
         assert_eq!(path_without_credentials(&short), short, "{prefix}");
@@ -286,6 +294,11 @@ fn every_vendor_s_opening_is_drawn_from_the_table() {
             }
         }
         texts.push(short);
+        if !kind.is_empty() {
+            let slug = format!("{opens}{}", words(joints, least + kind.len()));
+            assert_eq!(path_without_credentials(&slug), slug, "{prefix}");
+            texts.push(slug);
+        }
     }
     let expected: Vec<Value> = texts.iter().map(|text| shown(text)).collect();
     let path = concat!(

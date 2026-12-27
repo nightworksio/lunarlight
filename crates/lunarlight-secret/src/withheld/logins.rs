@@ -74,6 +74,10 @@ impl LastAt {
 
 /// The logins in a text, each asked for by where an address's `://` ends, for places
 /// that only grow.
+///
+/// Where a segment ends is asked ahead of them. After an escaped `@` that closes no login,
+/// since it stands in what a segment is given, an address that opens in front of it is read
+/// on from there, so it may lose more than its login, and never less.
 pub(super) struct Logins<'t> {
     text: &'t str,
     paths: Ahead<'t>,
