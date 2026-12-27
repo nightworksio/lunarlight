@@ -31,6 +31,7 @@ use std::net::IpAddr;
 use lunarlight_encoding::{decode_base64, encode_base64_onto, encoded_base64_length};
 use lunarlight_http::{Headers, Method, Response, Target, TargetError};
 use lunarlight_json::{Kind, Node, Options, Value, parse_unique, quote_into, quoted};
+use lunarlight_secret::withheld::path_without_credentials;
 use lunarlight_secret::{Secret, SecretText};
 use zeroize::Zeroizing;
 
@@ -301,6 +302,16 @@ impl RequestPayload {
     }
 }
 
+/// The path of an event as a log shows it: without a key in it, and withheld
+/// whole where it opens with no `/`, as it is no path then and may be anything.
+fn shown_path(path: &str) -> String {
+    if path.starts_with('/') {
+        path_without_credentials(path)
+    } else {
+        lunarlight_secret::REDACTED.to_owned()
+    }
+}
+
 impl fmt::Debug for RequestPayload {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
         f.debug_struct("RequestPayload")
@@ -324,16 +335,6 @@ impl fmt::Debug for RequestPayload {
             .field("request_id", &self.request_id)
             .finish()
     }
-}
-
-/// `path`, with a segment that names a credential, or reads as one, withheld
-/// as it is in a URL that is shown: the path is read as one of a URL.
-fn shown_path(path: &str) -> String {
-    const ORIGIN: &str = "https://function.invalid";
-    let shown = lunarlight_secret::withheld::without_credentials(&format!("{ORIGIN}{path}"));
-    shown
-        .strip_prefix(ORIGIN)
-        .map_or_else(|| lunarlight_secret::REDACTED.to_owned(), str::to_owned)
 }
 
 /// `response` written as the payload a function answers a function URL or
