@@ -1,8 +1,8 @@
 use std::sync::atomic::{AtomicBool, AtomicU32, Ordering};
 
 use lunarlight_rand::Undrawn;
-use lunarlight_store::{Kv, Pair, Stamped, Versionstamp};
-use lunarlight_testkit::{FakeClock, FakeKv};
+use lunarlight_store::{Current, Kv, Pair, Stamped, Versionstamp};
+use lunarlight_testkit::{FakeClock, FakeKv, FalselyCurrent, LaggingKv};
 
 use super::*;
 use crate::consumer::{Consumer, Received};
@@ -50,6 +50,20 @@ fn a_message_is_handled_once_however_often_it_is_delivered() {
     assert_eq!(HANDLED.load(Ordering::SeqCst), 2);
 }
 
+/// Why a store is asked for that is `Current`.
+#[test]
+fn over_a_store_that_lags_a_message_that_was_done_is_handled_again() {
+    static HANDLED: AtomicU32 = AtomicU32::new(0);
+    let queues = counting(&HANDLED, Ok(()));
+    let kv = FalselyCurrent(LaggingKv::new(1));
+    let once = Once::new(kv, FakeClock::default(), prefix());
+    for (attempt, handled) in [(1, 1), (2, 2), (3, 2)] {
+        let verdict = now(once.deliver(&queues, &mail(), delivery("n-1", attempt)));
+        assert_eq!(verdict, Ok(Verdict::Done));
+        assert_eq!(HANDLED.load(Ordering::SeqCst), handled, "try {attempt}");
+    }
+}
+
 #[test]
 fn a_message_that_failed_is_not_marked_and_is_handled_again() {
     static HANDLED: AtomicU32 = AtomicU32::new(0);
@@ -93,6 +107,8 @@ fn a_store_that_cannot_say_is_a_failure_that_may_pass() {
 
 /// A store that reads and refuses every write.
 struct Unwritable(FakeKv);
+
+impl Current for Unwritable {}
 
 impl Kv for Unwritable {
     async fn get(&self, key: &[String]) -> Result<Option<Stamped>, StoreError> {
@@ -307,6 +323,8 @@ struct MovedMeanwhile {
     armed: AtomicBool,
 }
 
+impl Current for MovedMeanwhile {}
+
 impl Kv for MovedMeanwhile {
     async fn get(&self, key: &[String]) -> Result<Option<Stamped>, StoreError> {
         self.kv.get(key).await
@@ -362,6 +380,8 @@ struct ForgetRaced {
     armed: AtomicBool,
 }
 
+impl Current for ForgetRaced {}
+
 impl Kv for ForgetRaced {
     async fn get(&self, key: &[String]) -> Result<Option<Stamped>, StoreError> {
         self.kv.get(key).await
@@ -414,6 +434,8 @@ struct MarkedMeanwhile {
     clock: FakeClock,
     armed: AtomicBool,
 }
+
+impl Current for MarkedMeanwhile {}
 
 impl Kv for MarkedMeanwhile {
     async fn get(&self, key: &[String]) -> Result<Option<Stamped>, StoreError> {
@@ -471,6 +493,8 @@ struct ForgottenMeanwhile {
     clock: FakeClock,
     armed: AtomicBool,
 }
+
+impl Current for ForgottenMeanwhile {}
 
 impl Kv for ForgottenMeanwhile {
     async fn get(&self, key: &[String]) -> Result<Option<Stamped>, StoreError> {

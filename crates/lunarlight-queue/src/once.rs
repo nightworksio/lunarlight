@@ -5,7 +5,7 @@ use std::fmt;
 use std::time::Duration;
 
 use lunarlight_clock::Clock;
-use lunarlight_store::{Kv, StoreError};
+use lunarlight_store::{Current, Kv, StoreError};
 
 use crate::Failure;
 use crate::consumer::Delivery;
@@ -47,6 +47,10 @@ fn day_of(millisecond: i64) -> i64 {
 /// must not be done twice even then is keyed by the message's id where it
 /// is kept.
 ///
+/// Whether a message was done is read from its mark, so the store is one that
+/// is [`Current`]: over one that answers what was there before the last write,
+/// a message just done would be handled again.
+///
 /// Each mark holds the instant it was written, by its [`Clock`], and
 /// [`forget`](Self::forget) lets go of those older than a host's queue
 /// would deliver a message again after. So that it never reads every mark
@@ -85,7 +89,7 @@ fn first_day(value: &[u8]) -> Option<i64> {
     std::str::from_utf8(value).ok()?.parse().ok()
 }
 
-impl<K: Kv, C: Clock> Once<K, C> {
+impl<K: Kv + Current, C: Clock> Once<K, C> {
     /// The marks kept under `prefix` of `kv`, each holding the instant
     /// `clock` answers when it is written.
     #[must_use]
