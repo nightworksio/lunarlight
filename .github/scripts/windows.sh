@@ -21,6 +21,9 @@
 #
 # lunarlight-open starts another program there to open a page. No test of
 # its opens a browser.
+#
+# lunarlight-stop-tokio waits there for ctrl-c alone, and lunarlight-mcp-tokio
+# reads and writes a program's streams as they are, without taking them.
 set -euo pipefail
 
 cd "$(dirname "$0")/../.."
@@ -29,7 +32,9 @@ crates=(
   lunarlight-claim-std
   lunarlight-daemon-std
   lunarlight-files-std
+  lunarlight-mcp-tokio
   lunarlight-open
+  lunarlight-stop-tokio
 )
 named=()
 for crate in "${crates[@]}"; do

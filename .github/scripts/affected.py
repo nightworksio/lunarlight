@@ -72,7 +72,14 @@ CRATES = {
     "auth": {"lunarlight-wasm"},
     "c": {"lunarlight-c"},
     "go": {"lunarlight-c"},
-    "windows": {"lunarlight-claim-std", "lunarlight-daemon-std", "lunarlight-files-std", "lunarlight-open"},
+    "windows": {
+        "lunarlight-claim-std",
+        "lunarlight-daemon-std",
+        "lunarlight-files-std",
+        "lunarlight-mcp-tokio",
+        "lunarlight-open",
+        "lunarlight-stop-tokio",
+    },
     # Beside the core crates (`suites`): the page page.sh builds and what it
     # is tried by, and the crates whose tests run in Node.
     "wasm": {"lunarlight-dom", "lunarlight-shots"} | hosted("node"),

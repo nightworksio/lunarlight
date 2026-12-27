@@ -852,7 +852,8 @@ binding, package, vector and tool lives.
   `windows` job, where a change reaches the crate or one it builds from: its
   walk of a directory off Unix is held there to what Windows itself answers.
   `lunarlight-open`'s, `lunarlight-claim-std`'s and `lunarlight-daemon-std`'s
-  run there beside them.
+  run there beside them, and `lunarlight-stop-tokio`'s and
+  `lunarlight-mcp-tokio`'s.
 - The gate is the kit's reusable workflows, which any project calls pinned by
   commit; `kit.yml` holds each to `examples/ci` and to twins that each break one
   tier at the step that checks it. The release train, `kit-train.yml`, is one of
