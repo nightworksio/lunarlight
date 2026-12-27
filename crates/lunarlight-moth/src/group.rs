@@ -15,7 +15,7 @@ use http::request::Parts;
 use lunarlight_http::{PathTemplate, Retirement, SecurityHeaders, TemplateError};
 
 #[cfg(feature = "limit")]
-use crate::admission::Unadmitted;
+use crate::admission::Unasked;
 use crate::answer::{Answer, Answered};
 use crate::app::{Answers, App, Erased};
 use crate::before::{Before, DynBefore};
@@ -101,7 +101,7 @@ impl Layer {
                 // A group holds routes alone, and each has a template.
                 let template = incoming.template().map_or("", PathTemplate::as_str);
                 let asked = limits.asked_at(incoming.parts(), template);
-                if limits.misses(&asked) && incoming.extensions().get::<Unadmitted>().is_some() {
+                if limits.misses(&asked) && Unasked::every(incoming.extensions()) {
                     incoming.logger().warning(
                         "no admission ran for the request, so a rate limit of its group that holds whoever sent it holds nobody: name what it reads with `Group::wired`",
                     );

@@ -11,6 +11,7 @@
 
 use std::any::TypeId;
 
+use http::Extensions;
 use http::request::Parts;
 
 use crate::app::App;
@@ -102,10 +103,34 @@ pub fn mark_admitted(request: &Parts) {
     }
 }
 
-/// Beside a request that no admission ran for, though its application took
-/// some: nothing it reaches says that it reads what one finds.
-#[derive(Clone, Copy)]
-pub(crate) struct Unadmitted;
+/// Beside a request that not every admission of its application ran for: the
+/// types of those that did not, as nothing it reaches says that it reads what
+/// they find.
+#[derive(Clone)]
+pub(crate) struct Unasked {
+    kinds: Vec<TypeId>,
+    /// Whether that is each there is.
+    #[cfg(feature = "limit")]
+    every: bool,
+}
+
+impl Unasked {
+    /// Whether the admission of `kind` did not run for the request of
+    /// `extensions`, though its application took it.
+    pub(crate) fn of(extensions: &Extensions, kind: TypeId) -> bool {
+        let unasked = extensions.get::<Self>();
+        unasked.is_some_and(|unasked| unasked.kinds.contains(&kind))
+    }
+
+    /// Whether none ran for the request of `extensions`, though its
+    /// application took some.
+    #[cfg(feature = "limit")]
+    pub(crate) fn every(extensions: &Extensions) -> bool {
+        extensions
+            .get::<Self>()
+            .is_some_and(|unasked| unasked.every)
+    }
+}
 
 /// The admissions an application took, one of each type, in the order it
 /// first took each.
@@ -140,19 +165,24 @@ impl Admissions {
     }
 
     /// `request`, with what each admission found of it put beside it, each
-    /// in turn, where one of `asks` or every request names it; or
-    /// [`Unadmitted`] where that is none of them.
+    /// in turn, where one of `asks` or every request names it; and which
+    /// of them did not run, as [`Unasked`], where any did not.
     pub(crate) async fn admit(&self, asks: &[&[TypeId]], request: &mut Parts) {
-        let mut ran = self.taken.is_empty();
+        let mut kinds = Vec::new();
         for (kind, admission) in &self.taken {
             let asked = asks.iter().any(|asks| asks.contains(kind));
             if asked || self.always.contains(kind) {
                 admission.admit_boxed(request).await;
-                ran = true;
+            } else {
+                kinds.push(*kind);
             }
         }
-        if !ran {
-            request.extensions.insert(Unadmitted);
+        if !kinds.is_empty() {
+            request.extensions.insert(Unasked {
+                #[cfg(feature = "limit")]
+                every: kinds.len() == self.taken.len(),
+                kinds,
+            });
         }
     }
 }

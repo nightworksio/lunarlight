@@ -9,7 +9,7 @@ use std::sync::Arc;
 use http::Extensions;
 use lunarlight_http::PathTemplate;
 
-use crate::admission::Admission;
+use crate::admission::{Admission, Unasked};
 use crate::app::{App, Erased};
 use crate::before::Before;
 use crate::cors::add;
@@ -133,6 +133,91 @@ impl Need {
             what,
             by,
         })
+    }
+
+    /// Whether the application has the admission that gives this, and did not
+    /// run it for the request whose `extensions` these are, as nothing the
+    /// request reaches names it: false where it ran, whatever it found, and
+    /// where the application has none.
+    ///
+    /// An extractor that reads what [`Wiring::where_given`] says, and does
+    /// without it, asks this before it takes nothing found for nobody there.
+    /// Another that hands it the request and forgets its wiring would else
+    /// have it let in whoever it should hold.
+    ///
+    /// ```
+    /// use std::sync::Arc;
+    /// use std::task::Poll;
+    ///
+    /// use http::StatusCode;
+    /// use http::request::Parts;
+    /// use lunarlight_moth::{Admission, App, Extract, Incoming, Need, Wiring};
+    ///
+    /// /// Finds who is barred, which this one says of everybody.
+    /// struct Bars;
+    ///
+    /// #[derive(Clone)]
+    /// struct Barred;
+    ///
+    /// impl Admission for Bars {
+    ///     fn admit(&self, request: &mut Parts) -> impl Future<Output = ()> + Send {
+    ///         request.extensions.insert(Barred);
+    ///         std::future::ready(())
+    ///     }
+    /// }
+    ///
+    /// /// That whoever sent the request is not barred.
+    /// struct Welcome;
+    ///
+    /// impl Welcome {
+    ///     fn need() -> Need {
+    ///         Need::admission::<Bars>("who is barred", "`Bars`")
+    ///     }
+    /// }
+    ///
+    /// impl<C> Extract<C> for Welcome {
+    ///     type Refused = StatusCode;
+    ///
+    ///     fn wiring() -> Wiring {
+    ///         Wiring::where_given(Self::need())
+    ///     }
+    ///
+    ///     fn extract(incoming: &Incoming, _: &Arc<C>) -> Result<Self, StatusCode> {
+    ///         let extensions = incoming.extensions();
+    ///         if Self::need().is_unasked(extensions) || extensions.get::<Barred>().is_some() {
+    ///             return Err(StatusCode::FORBIDDEN);
+    ///         }
+    ///         Ok(Self)
+    ///     }
+    /// }
+    ///
+    /// /// Hands the request to `Welcome`, and does not say so.
+    /// struct Hasty;
+    ///
+    /// impl<C> Extract<C> for Hasty {
+    ///     type Refused = StatusCode;
+    ///
+    ///     fn wiring() -> Wiring {
+    ///         Wiring::nothing()
+    ///     }
+    ///
+    ///     fn extract(incoming: &Incoming, context: &Arc<C>) -> Result<Self, StatusCode> {
+    ///         Welcome::extract(incoming, context).map(|_| Self)
+    ///     }
+    /// }
+    ///
+    /// let app = App::new(()).admitting(Bars).get("/", |_: Hasty| async { "in" })?;
+    /// let request = http::Request::get("/").body(Vec::new())?;
+    /// let Poll::Ready(answer) = lunarlight_port::poll_once(app.answer(request)) else {
+    ///     return Err("the handler answers at once".into());
+    /// };
+    /// assert_eq!(answer.status(), StatusCode::FORBIDDEN);
+    /// # Ok::<(), Box<dyn std::error::Error>>(())
+    /// ```
+    #[must_use]
+    pub fn is_unasked(&self, extensions: &Extensions) -> bool {
+        self.giver()
+            .is_some_and(|kind| Unasked::of(extensions, kind))
     }
 
     /// The type whose value beside a request meets it, where one does.
@@ -288,7 +373,8 @@ impl Wiring {
     /// application starts either way.
     ///
     /// A check that is stricter for whoever is signed in says so, or a
-    /// request whose session nobody looked for reads as one that has none.
+    /// request whose session nobody looked for reads as one that has none:
+    /// [`Need::is_unasked`] tells the two apart.
     pub fn where_given(need: Need) -> Self {
         Self {
             reads: vec![need],

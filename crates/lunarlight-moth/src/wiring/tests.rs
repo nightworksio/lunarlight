@@ -282,6 +282,54 @@ fn what_is_read_where_it_is_given_is_asked_of_no_start() {
     assert_eq!(unwired(app), Vec::<String>::new());
 }
 
+/// Whether nobody looked for what the admissions [`Admits`] and [`Idle`]
+/// find, and for a parameter, which none gives.
+struct Overlooked([bool; 3]);
+
+impl<C> Extract<C> for Overlooked {
+    type Refused = StatusCode;
+
+    fn wiring() -> Wiring {
+        Wiring::nothing()
+    }
+
+    fn extract(incoming: &Incoming, _: &Arc<C>) -> Result<Self, StatusCode> {
+        let needs = [
+            Need::admission::<Admits>("a sender", "`Admits`"),
+            Need::admission::<Idle>("nothing", "`Idle`"),
+            Need::parameter("id"),
+        ];
+        let extensions = incoming.extensions();
+        Ok(Self(needs.map(|need| need.is_unasked(extensions))))
+    }
+}
+
+#[test]
+fn what_nobody_looked_for_is_told_from_what_was_not_found() {
+    async fn told(Overlooked(told): Overlooked) -> String {
+        format!("{told:?}")
+    }
+    let routed = |app: App<()>| {
+        let named = Wiring::where_given(Need::admission::<Idle>("nothing", "`Idle`"));
+        app.get("/open", told)
+            .unwrap()
+            .mounted(Method::GET, "/named", named, told)
+            .unwrap()
+    };
+    let said = |app: &App<()>, path: &str| {
+        let request = Request::get(path).body(Vec::new()).unwrap();
+        String::from_utf8(answered(app, request).into_body()).unwrap()
+    };
+    let both = routed(App::new(()).admitting(Admits).admitting(Idle));
+    assert_eq!(said(&both, "/open"), "[true, true, false]");
+    // It ran, and found nothing.
+    assert_eq!(said(&both, "/named"), "[true, false, false]");
+    // There is none to have run.
+    let one = routed(App::new(()).admitting(Idle));
+    assert_eq!(said(&one, "/open"), "[false, true, false]");
+    assert_eq!(said(&one, "/named"), "[false, false, false]");
+}
+
 /// The wiring of what reads who sent a request.
 fn sent() -> Wiring {
     <Sender as Extract<()>>::wiring()
