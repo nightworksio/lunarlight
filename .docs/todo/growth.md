@@ -215,13 +215,13 @@ pull request of its own or a stack of them.
 - [x] **P9.155 `named`: a budget that adds.** (agent:
       `lunarlight-extractor`, S) `Budget::adding` adds its share of the
       length to its fewest, in every language `named` has.
-- [ ] **P9.156 `version`, and Python over it.** (agent:
+- [x] **P9.156 `version`, and a command for scripts.** (agent:
       `lunarlight-extractor`, M) Two builds of one release are put in
       order by the `BuildForm` the caller names (`Tag::against_built`,
       `Version::against_built`), and what is not of the form is said to
-      have no order. Left: `oci`, `registry`, `version` and `forge` for a
-      script in Python, once the owner says whether they get a Python
-      package, which SPEC 2.3 gives none of them.
+      have no order. What a script asks of `oci`, `registry`, `version`
+      and `forge` is one command, `ask`, which answers JSON to a script in
+      any language, so none of them has a Python package.
 - [x] **P9.163 `files-forge`.** (agent: `lunarlight-extractor`, L) The
       files port over one branch of a repository on GitHub, GitLab or
       Forgejo: each call one commit the forge takes only where the branch
