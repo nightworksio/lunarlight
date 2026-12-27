@@ -64,6 +64,14 @@ pub(crate) use id_token::{IdToken, IdTokenRules, Screened};
 pub(crate) use refused::Refused;
 pub(crate) use scheme::Scheme;
 use scheme::{Bounds, Made, bounded_of};
+
+/// A key as the bridge reads one: the `place` of what it holds, by the name
+/// `held`, and its `id`, which is left out where it has none.
+fn keyed(held: &str, place: usize, id: Option<&str>) -> Value {
+    let mut key = Map::from_iter([(held.to_owned(), json!(place))]);
+    key.extend(id.map(|id| ("id".to_owned(), json!(id))));
+    key.into()
+}
 pub(crate) use seen::Seen;
 #[cfg(feature = "webhook-sign")]
 pub(crate) use unsigned::Unsigned;
@@ -209,10 +217,10 @@ impl Key {
         }
     }
 
-    /// The key as the bridge reads one, `{ "secret", "id" }`, its secret
-    /// the place it is lent at in `lent`.
+    /// The key as the bridge reads one, its secret the place it is lent at
+    /// in `lent`.
     fn given<'a>(&'a self, lent: &mut Lent<'a>) -> Value {
-        json!({ "secret": lent.lend(&self.secret), "id": self.id })
+        keyed("secret", lent.lend(&self.secret), self.id.as_deref())
     }
 
     fn copy(&self) -> Self {

@@ -14,7 +14,7 @@ use lunarlight_bridge::webhook as bridge;
 use serde_json::{Map, Value, json};
 
 use super::scheme::{Made, scheme_of};
-use super::{Key, Sent, Unsigned, UnsignedReason, dumped};
+use super::{Key, Sent, Unsigned, UnsignedReason, dumped, keyed};
 use crate::bridged::Lent;
 use crate::{bridged, failure, time};
 
@@ -68,7 +68,7 @@ impl Held {
     fn given<'a>(&'a self, lent: &mut Lent<'a>) -> Value {
         match self {
             Self::Shared(key) => key.given(lent),
-            Self::Private { pem, id } => json!({ "pem": lent.lend(pem), "id": id }),
+            Self::Private { pem, id } => keyed("pem", lent.lend(pem), id.as_deref()),
         }
     }
 }
