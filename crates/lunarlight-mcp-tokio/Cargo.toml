@@ -1,0 +1,34 @@
+[package]
+name = "lunarlight-mcp-tokio"
+description = "A Model Context Protocol server on a program's standard input and output, over tokio: the application writes its tools and nothing else"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+repository.workspace = true
+authors.workspace = true
+publish.workspace = true
+
+[dependencies]
+# The server that is served, its session, and the lines it is written in.
+lunarlight-mcp.workspace = true
+# The signals a program served on its standard streams stops by.
+lunarlight-stop-tokio.workspace = true
+tokio = { workspace = true, features = ["io-util", "macros", "rt", "sync", "time"] }
+
+# The program's standard streams taken for the protocol alone, by calls the
+# standard library has no safe form of.
+[target.'cfg(unix)'.dependencies]
+rustix = { workspace = true, features = ["stdio"] }
+
+[dev-dependencies]
+# The runner of the shared vectors.
+lunarlight-testkit = { workspace = true, features = ["described", "vectors"] }
+serde_json.workspace = true
+
+# A child process told to stop.
+[target.'cfg(unix)'.dev-dependencies]
+rustix = { workspace = true, features = ["process"] }
+
+[lints]
+workspace = true

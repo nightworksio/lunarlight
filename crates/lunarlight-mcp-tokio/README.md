@@ -1,0 +1,109 @@
+# lunarlight-mcp-tokio
+
+Layer 3, edges, host: a server of the Model Context Protocol on a
+program's standard input and output, over tokio.
+
+A client of the protocol, most often a language model's host, starts a
+program and speaks with it a line at a time. `lunarlight-mcp` reads each
+message and writes each answer. This crate does the rest: it reads and
+writes the lines, runs what is asked for, several at once, and stops as a
+program should. The application writes one function.
+
+```rust
+use lunarlight_mcp::{Ask, Content, Info, Limits, Outcome, Server, Tool, ToolResult};
+use lunarlight_mcp_tokio::{Caller, Serve};
+
+/// Answers each question: here there is one tool.
+async fn answer(ask: Ask, caller: Caller) -> Outcome {
+    let Ask::Tool { arguments, .. } = ask else {
+        return Outcome::Failed;
+    };
+    caller.progress(1.0, Some(2.0), Some("Asking the station."));
+    let said = if arguments.contains("Utrecht") { "Rain." } else { "Sun." };
+    Outcome::Tool(ToolResult::new(vec![Content::text(said)]))
+}
+
+#[tokio::main(flavor = "current_thread")]
+async fn main() -> Result<(), Box<dyn std::error::Error>> {
+    let schema = r#"{"type":"object","required":["city"]}"#;
+    let server = Server::new(Info::new("weather", "1.0.0"), Limits::new())
+        .tool(Tool::new("forecast", schema).description("The weather in a city."))?;
+    Serve::new(server).stdio(answer).await?;
+    Ok(())
+}
+```
+
+What is here:
+
+- `Serve` serves a `Server` to one client: `stdio` on
+  the program's standard input and output until a signal says to stop, and
+  `over` on any reader and writer until a future of the
+  caller's is done, as a test does over a pair in memory.
+- `Caller` is the client, from inside the work of a request: how far it
+  has come, and that a list of the server's changed.
+- `Ended` says why it stopped, `ServeError` why it could not go on, and
+  a `Note` what went wrong with one request, for the program's log.
+
+## What runs at once
+
+Each question is a task of its own, as many at once as the server's
+`Limits` let a session hold unanswered; one more is refused as the
+protocol says. Lines are read while they run, so a cancellation arrives:
+it drops the work it names where that next waits, and nothing is written
+of it. Work that never waits, such as a long sum, cannot be dropped, and
+belongs on a thread of its own.
+
+A thread of `std::thread` keeps no program from ending. A runtime waits for
+those of `spawn_blocking` as it ends, however long they take and whatever
+the grace.
+
+Work that panics is answered with a failure, and the rest goes on. A
+program built with `panic = "abort"` has no such thing: there a panic ends
+the whole program, as it does anywhere in it.
+
+## A client that does not read
+
+Answers are written whole, one at a time, in the order they are done. Where
+64 KiB of them wait for the client to read, no more lines are read and no
+more answers are taken until it does, and progress is passed over. So a
+client that stops reading costs that much, one answer more, a few dozen
+notes of progress, and what the requests under way hold.
+
+Standard error is another matter. A note, a panic's message and what is
+printed are written there as they come, so a client that has a pipe for it
+and never reads it holds up the program once that is full, its end as well.
+
+## The end
+
+It ends where the input ends, a last line without a line end among what
+was read; where it is told to stop, a line that was not begun left as it
+is; and where the client closed the output. After the first two, what is
+under way has a grace to finish and be written, and is
+then dropped.
+
+## Standard output
+
+Nothing but the protocol may reach the program's standard output, and one
+`println!` left in a library breaks it. On Unix `stdio`
+holds that: it takes the two streams for itself, and while it serves, what
+the program or a program it starts prints goes to standard error, and
+reading standard input finds its end. This is the whole process's, so
+`over` never does it.
+
+On Windows it is not held, as the standard library has no safe call for it:
+there a program has to print nothing by itself. `clippy`'s `print_stdout`
+finds a `println!` of one's own, and none in a library.
+
+## Its place
+
+It is a host crate: it runs tasks and takes the process's streams, so no
+core crate names it, and nothing of it is of use on a wasm32 target.
+The streamable HTTP transport of the protocol is not here: that is a route
+of a web server.
+
+## Lunarlight
+
+One of [Lunarlight](../../README.md)'s independent components: take it alone,
+and it brings only the components below it. It is open source under the
+[MIT licence](../../LICENSE-MIT) or the [Apache License 2.0](../../LICENSE-APACHE),
+as you choose.

@@ -55,7 +55,8 @@ pub enum Layer {
     /// L3: `egress`, `pace`, `store`, `files`, and two that name none of
     /// them, `open`, which opens a page in the person's browser, and
     /// `stop-tokio`, the signals a process stops by; a rank above them
-    /// `cache`, which keeps its values through `store`,
+    /// `mcp-tokio`, a server of `mcp`'s on a program's own streams, over
+    /// `stop-tokio`, `cache`, which keeps its values through `store`,
     /// `workflow`, over `pace` and `store`, `mailer`, over `pace`,
     /// `signin`, over `store`, `claim` and `daemon`, over `files`, the
     /// runtime adapters of `egress`, `store`

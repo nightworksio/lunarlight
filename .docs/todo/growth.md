@@ -372,3 +372,11 @@ pull request of its own or a stack of them.
       takes its caller's name, or `https` alone. The Rust crate, its
       vectors and the fuzz target carry it, and the TypeScript twin what is
       the ID token's.
+- [ ] **P9.212 `mcp-tokio`: a program that is a server of the Model Context
+      Protocol.** (agent: `lunarlight-extractor`, M) A `Server` served on a
+      program's standard input and output, or on any reader and writer:
+      several questions at once, a cancellation that drops the work it names,
+      progress and changed lists from inside it, and answers written whole
+      within a bound. Its end is the input's, a signal's or a closed
+      output's, with a grace. What else the program prints goes to standard
+      error. `stop-tokio` holds the signals, which `moth-tokio` stops by too.

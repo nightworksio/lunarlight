@@ -21,7 +21,7 @@ lunarlight/
     lunarlight-files-r2/ -files-forge/ -claim/ -claim-std/ -daemon/ -daemon-std/ -shown/
     lunarlight-backoff/ -mail/ -gateway/ -forge/ -activitypub/ -codegen/
     lunarlight-schedule/ -config/ -named/ -ip/ -csv/ -units/ -cbor/
-    lunarlight-bytes/ -ident/ -calendar/ -gitconfig/ -crawl/ -jsonld/ -mcp/ -browser/
+    lunarlight-bytes/ -ident/ -calendar/ -gitconfig/ -crawl/ -jsonld/ -mcp/ -mcp-tokio/ -browser/
     lunarlight-slack/ -socket/ -schema/ -llm/ -llm-workers/ -llm-spin/ -token/ -webpush/ -ical/ -idna/ -encoding/
     lunarlight-unicode/ -lock/ -cloudevents/ -cache/ -re2/ -exposition/
     lunarlight-webauthn/ -session/ -registry/ -native/ -open/ -stop-tokio/ -egress-tokio/

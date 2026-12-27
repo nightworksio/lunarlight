@@ -103,6 +103,7 @@ fn its_own_clippy_toml_is_for_adapters_tooling_two_ports_golden_files_check_and_
             "lunarlight-egress-spin",
             "lunarlight-egress-workers",
             "lunarlight-egress-fastly",
+            "lunarlight-mcp-tokio",
             "lunarlight-open",
             "lunarlight-store-d1",
             "lunarlight-store-deno-kv",
@@ -210,6 +211,7 @@ fn the_tooling_and_only_the_tooling_is_outside_the_layers() {
             "lunarlight-trace-grpc",
             "lunarlight-native",
             "lunarlight-stop-tokio",
+            "lunarlight-mcp-tokio",
             "lunarlight-open",
             "lunarlight-moth-tokio",
             "lunarlight-moth-workers",
@@ -229,7 +231,7 @@ fn the_tooling_and_only_the_tooling_is_outside_the_layers() {
             "lunarlight-shots",
             "lunarlight-bundle",
         ],
-        "every other crate that is not core adapts a component, is the native client `trace` sends gRPC through, is what the native adapters share, waits for the signals a process stops by, opens a page in the person's browser, is one of Moth's hosts, or is Moth's derives"
+        "every other crate that is not core adapts a component, is the native client `trace` sends gRPC through, is what the native adapters share, waits for the signals a process stops by, serves `mcp` on a program's streams, opens a page in the person's browser, is one of Moth's hosts, or is Moth's derives"
     );
     let by_hand: Vec<&str> = COMPONENTS
         .iter()
@@ -515,6 +517,7 @@ fn every_rank_above_the_engines_is_the_one_spec_2_2_writes() {
             ("egress-fastly", 1),
             ("trace-grpc", 2),
             ("native", 1),
+            ("mcp-tokio", 1),
             ("cache", 1),
             ("store-js", 2),
             ("store-postgres-dialect", 1),

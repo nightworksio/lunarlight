@@ -104,6 +104,7 @@ lunarlight-mail = { path = "crates/lunarlight-mail" }
 lunarlight-mailer = { path = "crates/lunarlight-mailer" }
 lunarlight-markdown = { path = "crates/lunarlight-markdown" }
 lunarlight-mcp = { path = "crates/lunarlight-mcp" }
+lunarlight-mcp-tokio = { path = "crates/lunarlight-mcp-tokio" }
 lunarlight-merge = { path = "crates/lunarlight-merge" }
 lunarlight-messageformat = { path = "crates/lunarlight-messageformat" }
 # Moth's core. Without its default features: a feature crate needs the
@@ -228,7 +229,8 @@ wasip2 = { version = "2.0", default-features = false, features = ["std"] }
 wit-bindgen = { version = "0.64", default-features = false, features = ["macros"] }
 # Opening, making, renaming and removing below a directory through its own
 # handle, refusing a link, for `lunarlight-files-std` on Unix: the calls the
-# standard library has no safe form of. On 1, whose Windows bindings are the
+# standard library has no safe form of. `lunarlight-mcp-tokio` takes a
+# program's standard streams for itself by it, for the same reason. On 1, whose Windows bindings are the
 # `windows-sys` the graph already holds.
 rustix = { version = "1", default-features = false, features = ["std"] }
 # The host's own source of random bytes, taken only by the `system` feature
@@ -293,7 +295,8 @@ ring = { version = "0.17", default-features = false, features = ["alloc"] }
 hyper = { version = "1", default-features = false }
 hyper-util = { version = "0.1", default-features = false }
 # The runtime reqwest is on, for its resolver and its timer, the threads
-# SQLite may block, and the process `lunarlight-moth-tokio` serves from.
+# SQLite may block, the process `lunarlight-moth-tokio` serves from, and the
+# program `lunarlight-mcp-tokio` does.
 tokio = { version = "1", default-features = false }
 # SQLite, for `lunarlight-store-sqlite`, built in: a static binary needs none
 # installed, and every machine has the same one. Without the statement cache,

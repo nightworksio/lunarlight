@@ -16,6 +16,7 @@ natively, in a Worker and in a test, and a test needs no network.
 | [`slack`](#chat) | Slack's address and error codes | yes | | |
 | [`gateway`](#gateway) | Discord's Gateway and Slack's Socket Mode as state machines | yes | | yes |
 | [`mcp`](#mcp) | a Model Context Protocol server as a state machine | yes | | yes |
+| [`mcp-tokio`](#mcp-tokio) | that server on a program's standard input and output | yes | | |
 | [`forge`](#forge) | GitHub, GitLab and Forgejo REST calls and webhook events | yes | | yes |
 | [`registry`](#registry) | versions of a package on npm, crates.io, Packagist, a Python index and Docker Hub | yes | | |
 | [`oci`](#oci) | pulling and pushing images in a container registry | yes | | |
@@ -387,7 +388,8 @@ let reply = session.answer(&server, asked.ticket(), &given)?;
 
 `stdio` frames one message a line, and `http` judges a request of the
 streamable HTTP transport, draws a session's id and keeps what a stream
-needs to be resumed. The reading, the writing and the route are yours.
+needs to be resumed. The route is yours, and [`mcp-tokio`](#mcp-tokio) reads
+and writes a program's own streams.
 
 In TypeScript a step is told by its `kind`, and an outcome is an object
 that names what it is of.
@@ -413,6 +415,33 @@ const reply = session.answer(server, asked?.ticket ?? 0, given);
 See the [crate README](../../crates/lunarlight-mcp/README.md), the
 [package README](../../packages/ts/mcp/README.md) and
 [the spec](../spec/l2.md).
+
+## `mcp-tokio`
+
+A server of [`mcp`](#mcp) on a program's standard input and output, over
+tokio. You write one function, from what is asked to its outcome, and it runs
+several at once, drops the work of a request that is cancelled, and stops with
+its input or on `SIGTERM`. Here `server` offers a tool named `forecast`.
+
+<!-- from: crates/lunarlight-mcp-tokio/src/serve.rs -->
+
+```rust
+let answer = |_: Ask, _: Caller| async {
+    Outcome::Tool(ToolResult::new(vec![Content::text("Rain.")]))
+};
+
+// The client's end of a pair in memory, and the server's.
+let (mut client, served) = tokio::io::duplex(1024);
+let (input, output) = tokio::io::split(served);
+let serving = Serve::new(server).over(input, output, std::future::pending(), answer);
+```
+
+A program calls `.stdio(answer)` in place of `.over(…)`, as the crate's
+example `weather` does. While it serves, whatever else the program prints goes
+to standard error, but for Windows, where a program has to print nothing.
+
+See the [crate README](../../crates/lunarlight-mcp-tokio/README.md) and
+[the spec](../spec/l3.md).
 
 ## `forge`
 

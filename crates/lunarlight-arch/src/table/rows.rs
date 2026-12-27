@@ -504,6 +504,15 @@ pub(super) const ROWS: &[Component] = &[
     // the operating system's, so it is a host's and no core crate's, and it
     // adapts no component. Whatever serves on tokio waits for them by it.
     Row::new("lunarlight-stop-tokio", Layer::Edges, Role::Host),
+    // A program that is a server of the Model Context Protocol: `mcp`'s
+    // session, in a layer below, served on the program's own streams until
+    // `stop-tokio`, a rank below, says to stop. It takes the streams for
+    // itself, so it is a host's and no core crate's.
+    Component {
+        rank: 1,
+        bans: Bans::Own,
+        ..Row::new("lunarlight-mcp-tokio", Layer::Edges, Role::Host)
+    },
     // A page of this machine's own opened in the person's browser by the
     // platform's opener. It starts a process, so it is a host's and no core
     // crate's, and adapts no component: it reads the page's address by
