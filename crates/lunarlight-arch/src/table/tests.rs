@@ -209,6 +209,7 @@ fn the_tooling_and_only_the_tooling_is_outside_the_layers() {
         [
             "lunarlight-trace-grpc",
             "lunarlight-native",
+            "lunarlight-stop-tokio",
             "lunarlight-open",
             "lunarlight-moth-tokio",
             "lunarlight-moth-workers",
@@ -228,7 +229,7 @@ fn the_tooling_and_only_the_tooling_is_outside_the_layers() {
             "lunarlight-shots",
             "lunarlight-bundle",
         ],
-        "every other crate that is not core adapts a component, is the native client `trace` sends gRPC through, is what the native adapters share, opens a page in the person's browser, is one of Moth's hosts, or is Moth's derives"
+        "every other crate that is not core adapts a component, is the native client `trace` sends gRPC through, is what the native adapters share, waits for the signals a process stops by, opens a page in the person's browser, is one of Moth's hosts, or is Moth's derives"
     );
     let by_hand: Vec<&str> = COMPONENTS
         .iter()

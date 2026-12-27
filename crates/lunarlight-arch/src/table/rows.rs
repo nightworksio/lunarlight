@@ -500,6 +500,10 @@ pub(super) const ROWS: &[Component] = &[
     // and behind its `policy` feature it reads `egress`'s policy and its
     // resolver is `egress`'s `Resolver`, a rank below it.
     at(1, Row::new("lunarlight-native", Layer::Edges, Role::Host)),
+    // The signals a process is told to stop by, waited for on tokio. They are
+    // the operating system's, so it is a host's and no core crate's, and it
+    // adapts no component. Whatever serves on tokio waits for them by it.
+    Row::new("lunarlight-stop-tokio", Layer::Edges, Role::Host),
     // A page of this machine's own opened in the person's browser by the
     // platform's opener. It starts a process, so it is a host's and no core
     // crate's, and adapts no component: it reads the page's address by

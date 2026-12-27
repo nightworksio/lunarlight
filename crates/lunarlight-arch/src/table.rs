@@ -52,8 +52,9 @@ pub enum Layer {
     /// adapter of `dom`. These are the engines, and they answer the shared
     /// vectors.
     Engines,
-    /// L3: `egress`, `pace`, `store`, `files` and `open`, which opens a page
-    /// in the person's browser and names none of them; a rank above them
+    /// L3: `egress`, `pace`, `store`, `files`, and two that name none of
+    /// them, `open`, which opens a page in the person's browser, and
+    /// `stop-tokio`, the signals a process stops by; a rank above them
     /// `cache`, which keeps its values through `store`,
     /// `workflow`, over `pace` and `store`, `mailer`, over `pace`,
     /// `signin`, over `store`, `claim` and `daemon`, over `files`, the

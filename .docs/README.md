@@ -168,6 +168,8 @@ the areas.
   launchd or Windows' Task Scheduler.
 - [`open`](components/web.md#open): a page of this machine, opened in the
   person's browser.
+- [`stop-tokio`](components/work.md#stop-tokio): done once the process is
+  told to stop.
 
 **Proof**, layer 4:
 

@@ -1,0 +1,22 @@
+[package]
+name = "lunarlight-stop-tokio"
+description = "Done once the process is told to stop, by SIGTERM or ctrl-c, on tokio"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+repository.workspace = true
+authors.workspace = true
+publish.workspace = true
+
+[dependencies]
+# Two signals raced.
+lunarlight-port.workspace = true
+tokio = { workspace = true, features = ["signal"] }
+
+[dev-dependencies]
+signal-hook.workspace = true
+tokio = { workspace = true, features = ["macros", "rt", "time"] }
+
+[lints]
+workspace = true

@@ -11,6 +11,7 @@ use std::time::Duration;
 
 use lunarlight_moth::{App, Hold, Level, Then};
 use lunarlight_port::{Raced, first};
+use lunarlight_stop_tokio::signalled;
 use tokio::io::{AsyncRead, AsyncWrite};
 use tokio::net::{TcpListener, TcpStream};
 use tokio::sync::watch;
@@ -294,39 +295,6 @@ async fn answered<C: Send + Sync + 'static, K: Hold>(
             "the work after the answers stopped with a panic",
         );
     }
-}
-
-/// Done once the process is told to stop: by `SIGTERM`, as a container's
-/// orchestrator tells it, or `SIGINT`, as ctrl-c does.
-///
-/// The signals are listened for from the moment this is called, so a
-/// signal sent before the answer is awaited is not lost, and the process
-/// is not ended by it.
-///
-/// # Errors
-///
-/// Where the operating system will not let the process listen for them.
-#[cfg(unix)]
-fn signalled() -> io::Result<impl Future<Output = ()> + Send> {
-    use tokio::signal::unix::{SignalKind, signal};
-    let mut terminate = signal(SignalKind::terminate())?;
-    let mut interrupt = signal(SignalKind::interrupt())?;
-    Ok(async move {
-        first(terminate.recv(), interrupt.recv()).await;
-    })
-}
-
-/// Done once the process is told to stop by ctrl-c, the one signal every
-/// platform has.
-///
-/// # Errors
-///
-/// None here: ctrl-c is listened for once this is awaited.
-#[cfg(not(unix))]
-fn signalled() -> io::Result<impl Future<Output = ()> + Send> {
-    Ok(async {
-        tokio::signal::ctrl_c().await.ok();
-    })
 }
 
 #[cfg(test)]

@@ -3458,6 +3458,7 @@ dependencies = [
  "lunarlight-socket",
  "lunarlight-sql",
  "lunarlight-sse",
+ "lunarlight-stop-tokio",
  "lunarlight-store",
  "lunarlight-store-postgres",
  "lunarlight-store-sqlite",
@@ -4071,6 +4072,15 @@ dependencies = [
  "lunarlight-xml",
  "serde",
  "serde_json",
+]
+
+[[package]]
+name = "lunarlight-stop-tokio"
+version = "0.0.0"
+dependencies = [
+ "lunarlight-port",
+ "signal-hook",
+ "tokio",
 ]
 
 [[package]]
