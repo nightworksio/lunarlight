@@ -9,7 +9,7 @@ use std::time::Duration;
 use lunarlight_backoff::Backoff;
 use lunarlight_clock::Clock;
 use lunarlight_pace::Gate;
-use lunarlight_store::{Held, Kv, Leases};
+use lunarlight_store::{Current, Held, Kv, Leases};
 
 use super::unasked::step_of;
 use super::{Unread, instant};
@@ -50,7 +50,7 @@ pub(super) struct Ledger<K, C> {
     pub(super) asked: Mutex<HashSet<String>>,
 }
 
-impl<K: Kv + Send + 'static, C: Clock + Send + 'static> Ledger<K, C> {
+impl<K: Kv + Current + Send + 'static, C: Clock + Send + 'static> Ledger<K, C> {
     /// Each step the run asked for so far.
     pub(super) fn asked(&self) -> HashSet<String> {
         self.asked
@@ -134,7 +134,7 @@ impl<K: Kv + Send + 'static, C: Clock + Send + 'static> Ledger<K, C> {
     }
 }
 
-impl<K: Kv + Send + 'static, C: Clock + Send + 'static> Journal for Ledger<K, C> {
+impl<K: Kv + Current + Send + 'static, C: Clock + Send + 'static> Journal for Ledger<K, C> {
     fn start(&self) -> &str {
         &self.start
     }

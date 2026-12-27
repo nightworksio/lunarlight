@@ -10,7 +10,7 @@ use std::collections::BTreeMap;
 
 use lunarlight_clock::Clock;
 use lunarlight_rand::Random;
-use lunarlight_store::{Kv, StoreError};
+use lunarlight_store::{Current, Kv, StoreError};
 
 use super::ledger::millis_text;
 use super::{Engine, Kept, ROOT};
@@ -71,7 +71,7 @@ fn told(due: &BTreeMap<String, usize>, workflows: &Workflows) -> String {
 
 impl<K, C, R> Engine<K, C, R>
 where
-    K: Kv + Send + 'static,
+    K: Kv + Current + Send + 'static,
     C: Clock + Send + 'static,
     R: Random + Send + 'static,
 {

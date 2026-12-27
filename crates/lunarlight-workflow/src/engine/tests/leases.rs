@@ -139,6 +139,8 @@ fn a_runner_whose_lease_was_taken_over_while_a_step_worked_records_nothing_and_a
 /// over the network does, so that steps that run at once interleave.
 pub(super) struct Yielding(pub(super) Arc<FakeKv>);
 
+impl Current for Yielding {}
+
 impl Kv for Yielding {
     async fn get(&self, key: &[String]) -> Result<Option<Stamped>, StoreError> {
         self.0.get(key).await

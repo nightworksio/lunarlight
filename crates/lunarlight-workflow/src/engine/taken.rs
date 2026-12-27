@@ -7,7 +7,7 @@ use std::sync::{Arc, Mutex};
 use lunarlight_clock::Clock;
 use lunarlight_pace::Gate;
 use lunarlight_rand::Random;
-use lunarlight_store::{Held, Kv, Versionstamp};
+use lunarlight_store::{Current, Held, Kv, Versionstamp};
 
 use super::ledger::Ledger;
 use super::{Came, Engine, Kept, steps};
@@ -26,7 +26,7 @@ pub(super) struct Due<'a> {
 
 impl<K, C, R> Engine<K, C, R>
 where
-    K: Kv + Send + 'static,
+    K: Kv + Current + Send + 'static,
     C: Clock + Send + 'static,
     R: Random + Send + 'static,
 {

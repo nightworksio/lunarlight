@@ -40,7 +40,7 @@ use std::time::{Duration, SystemTime, UNIX_EPOCH};
 use lunarlight_clock::Clock;
 use lunarlight_rand::{Random, RandomError};
 use lunarlight_secret::withheld::Quoted;
-use lunarlight_store::{Kv, Leases, NoLifetime, StoreError, Taken, Versionstamp};
+use lunarlight_store::{Current, Kv, Leases, NoLifetime, StoreError, Taken, Versionstamp};
 
 use crate::instances::{InstanceError, Instances, Started, Status};
 use crate::name::{InstanceId, WorkflowName};
@@ -344,7 +344,7 @@ impl<K, C, R> fmt::Debug for Engine<K, C, R> {
 
 impl<K, C, R> Engine<K, C, R>
 where
-    K: Kv + Send + 'static,
+    K: Kv + Current + Send + 'static,
     C: Clock + Send + 'static,
     R: Random + Send + 'static,
 {
@@ -841,7 +841,7 @@ where
 
 impl<K, C, R> Instances for Engine<K, C, R>
 where
-    K: Kv + Send + 'static,
+    K: Kv + Current + Send + 'static,
     C: Clock + Send + 'static,
     R: Random + Send + 'static,
 {

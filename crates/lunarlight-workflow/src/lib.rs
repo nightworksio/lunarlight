@@ -187,6 +187,11 @@
 //! copies of an application that run the job together share the work
 //! between them.
 //!
+//! A run reads what the steps before it recorded, so the store is one that is
+//! [`Current`](lunarlight_store::Current): over one that answers what was there before the last write, a
+//! step that was done would be done again. A Fastly KV store is none, and does
+//! not compile here.
+//!
 //! The engine keeps every key below `lunarlight-workflow`, and reads no
 //! other. Instances kept below another first part are brought there before
 //! a program runs, or it takes none of them up. Where the store is a table

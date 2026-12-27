@@ -12,8 +12,10 @@ use std::time::Duration;
 
 use lunarlight_backoff::Backoff;
 use lunarlight_rand::Undrawn;
-use lunarlight_store::{Stamped, StoreError};
-use lunarlight_testkit::{FakeClock, FakeKv, FakeRandom, answered, sendable};
+use lunarlight_store::{Current, Stamped, StoreError};
+use lunarlight_testkit::{
+    FakeClock, FakeKv, FakeRandom, FalselyCurrent, LaggingKv, answered, sendable,
+};
 
 use super::*;
 use crate::Failure;
@@ -144,6 +146,32 @@ fn started(engine: &Engine<Arc<FakeKv>, FakeClock, FakeRandom>, of: &str) -> Sta
 
 fn status(engine: &Engine<Arc<FakeKv>, FakeClock, FakeRandom>, of: &str) -> Option<Status> {
     answered(engine.status(&name(), &id(of))).unwrap().unwrap()
+}
+
+/// Why a store is asked for that is `Current`: a charge that was recorded is
+/// read as one that was not.
+#[test]
+fn over_a_store_that_lags_a_step_that_was_recorded_is_done_again() {
+    for (late, charges) in [(0, 1), (1, 2)] {
+        let (log, clock) = (Log::default(), FakeClock::default());
+        let kv = FalselyCurrent(LaggingKv::new(late));
+        let random = FakeRandom::seeded(1);
+        let engine = Engine::new(kv, clock.clone(), random, "a", LEASE).unwrap();
+        answered(engine.create(&name(), &id("o-1"), Vec::new()))
+            .unwrap()
+            .unwrap();
+        let workflows = workflows(&log, Duration::from_mins(5), None);
+        for _ in 0..8 {
+            answered(engine.run(&workflows, &name(), &id("o-1")))
+                .unwrap()
+                .unwrap();
+            clock.advance(Duration::from_mins(10));
+        }
+        let done = log.lock().unwrap().clone();
+        let charged = done.iter().filter(|did| *did == "charge 1").count();
+        assert_eq!(charged, charges, "{late}: {done:?}");
+        assert!(done.contains(&"ship 1".to_owned()), "{late}: {done:?}");
+    }
 }
 
 #[test]
@@ -527,6 +555,8 @@ impl Meddling {
         Engine::new(self, clock.clone(), FakeRandom::seeded(1), "a", LEASE).unwrap()
     }
 }
+
+impl Current for Meddling {}
 
 impl Kv for Meddling {
     async fn get(&self, key: &[String]) -> Result<Option<Stamped>, StoreError> {
