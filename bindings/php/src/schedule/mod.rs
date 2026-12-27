@@ -20,6 +20,7 @@
 mod cron;
 mod error;
 mod fires;
+mod interval;
 mod quiet;
 mod weekly;
 
@@ -31,6 +32,7 @@ use jiff::tz::TimeZone;
 pub(crate) use cron::{Cron, Wall};
 pub(crate) use error::{Field, Reason, ScheduleError};
 pub(crate) use fires::{Fires, Schedule};
+pub(crate) use interval::Interval;
 pub(crate) use quiet::{Quiet, Stretch};
 pub(crate) use weekly::{Days, Part, Weekly};
 
@@ -93,6 +95,7 @@ pub(crate) fn register(module: ModuleBuilder) -> ModuleBuilder {
         .class::<Wall>()
         .class::<Cron>()
         .class::<Schedule>()
+        .class::<Interval>()
         .class::<Fires>()
         .class::<Stretch>()
         .class::<Quiet>()

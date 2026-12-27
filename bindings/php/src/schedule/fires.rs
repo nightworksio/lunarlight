@@ -1,5 +1,5 @@
-//! `Lunarlight\Schedule\Schedule` and `Fires`: a `Cron` read in a zone,
-//! and the instants it fires at, one after another.
+//! `Lunarlight\Schedule\Schedule` and `Fires`: a `Cron` read in a zone, and the
+//! instants it or an `Interval` fires at, one after another.
 
 use ext_php_rs::flags::ClassFlags;
 use ext_php_rs::prelude::*;
@@ -86,13 +86,8 @@ impl Schedule {
     ///
     /// As `nextAfter()`.
     pub fn fires(&self, after: &Zval) -> Result<Fires, PhpException> {
-        let first = self.schedule.next_after(time::given(after)?);
-        Ok(Fires {
-            first,
-            at: first,
-            count: 0,
-            schedule: self.schedule.clone(),
-        })
+        let firing = Firing::Schedule(self.schedule.clone());
+        Ok(Fires::of(firing, time::given(after)?))
     }
 
     /// The instant `wall` stands for in `zone`, a time the clocks skip read
@@ -124,24 +119,52 @@ impl Schedule {
     }
 }
 
-/// The instants a `Schedule` fires at after one, in order, each found as
-/// `foreach` reaches it, and found again from the first where it starts
-/// over. It ends only at the end of the year 9999. Only `Schedule::fires()`
+/// What names the instants a walk goes over.
+pub(super) enum Firing {
+    Schedule(lunarlight_schedule::Schedule),
+    Interval(lunarlight_schedule::Interval),
+}
+
+impl Firing {
+    fn next_after(&self, after: Timestamp) -> Option<Timestamp> {
+        match self {
+            Self::Schedule(schedule) => schedule.next_after(after),
+            Self::Interval(interval) => interval.next_after(after),
+        }
+    }
+}
+
+/// The instants a `Schedule` or an `Interval` fires at after one, in order,
+/// each found as `foreach` reaches it, and found again from the first where it
+/// starts over. It ends only at the end of the year 9999. Only their `fires()`
 /// makes one.
 #[php_class]
 #[php(name = "Lunarlight\\Schedule\\Fires")]
 #[php(implements(ce = ce::iterator, stub = "\\Iterator"))]
 #[php(flags = ClassFlags::Final.union(ClassFlags::NotSerializable).union(ClassFlags::NoDynamicProperties))]
 pub struct Fires {
-    schedule: lunarlight_schedule::Schedule,
+    firing: Firing,
     first: Option<Timestamp>,
     at: Option<Timestamp>,
     count: i64,
 }
 
+impl Fires {
+    /// The walk over what `firing` names after `after`.
+    pub(super) fn of(firing: Firing, after: Timestamp) -> Self {
+        let first = firing.next_after(after);
+        Self {
+            firing,
+            first,
+            at: first,
+            count: 0,
+        }
+    }
+}
+
 #[php_impl]
 impl Fires {
-    /// Refuses to make one: only `Schedule::fires()` does (see `unmade`).
+    /// Refuses to make one: only what fires does (see `unmade`).
     ///
     /// # Errors
     ///
@@ -167,7 +190,7 @@ impl Fires {
 
     /// On to the next instant.
     pub fn next(&mut self) {
-        self.at = self.at.and_then(|at| self.schedule.next_after(at));
+        self.at = self.at.and_then(|at| self.firing.next_after(at));
         self.count = self.count.saturating_add(1);
     }
 

@@ -245,6 +245,7 @@ const CAPS: &[(&str, usize)] = &[
     ("bindings/php/src/schedule/cron.rs", 200),
     ("bindings/php/src/schedule/error.rs", 300),
     ("bindings/php/src/schedule/fires.rs", 250),
+    ("bindings/php/src/schedule/interval.rs", 150),
     ("bindings/php/src/schedule/mod.rs", 150),
     ("bindings/php/src/schedule/quiet.rs", 250),
     ("bindings/php/src/schedule/weekly.rs", 350),

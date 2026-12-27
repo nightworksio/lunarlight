@@ -10,6 +10,7 @@ use DateTimeZone;
 use Lunarlight\Schedule\Cron;
 use Lunarlight\Schedule\Field;
 use Lunarlight\Schedule\Gap;
+use Lunarlight\Schedule\Interval;
 use Lunarlight\Schedule\Quiet;
 use Lunarlight\Schedule\Schedule;
 use Lunarlight\Schedule\ScheduleError;
@@ -22,7 +23,8 @@ use RuntimeException;
 /**
  * Every vector under `vectors/schedule/`, answered by the extension's classes as the crate's own
  * runner answers it. A case's kind is the directory its path begins with: `cron/` reads an
- * expression into its fields, `fires/` the instants a schedule fires at, `quiet/` and `weekly/`
+ * expression into its fields, `fires/` the instants a schedule fires at, `interval/` those that
+ * come every so many minutes, `quiet/` and `weekly/`
  * the stretch of a window each instant is in or comes before, and `instant/` the instant a wall
  * clock stands for in a zone; the shapes are written at the head of
  * `crates/lunarlight-schedule/tests/vectors.rs`. A refusal about a field names it beside its kind.
@@ -38,6 +40,7 @@ final class ScheduleVectorsTest extends VectorsTestCase
             return ['ok' => match (true) {
                 str_starts_with($case, 'cron/') => self::read($input),
                 str_starts_with($case, 'fires/') => self::fired($input),
+                str_starts_with($case, 'interval/') => self::every($input),
                 str_starts_with($case, 'quiet/') => self::quiet($input),
                 str_starts_with($case, 'weekly/') => self::weekly($input),
                 str_starts_with($case, 'instant/') => self::placed($input),
@@ -75,10 +78,35 @@ final class ScheduleVectorsTest extends VectorsTestCase
      */
     private static function fired(Input $input): array
     {
-        $schedule = new Schedule(Cron::parse($input->text('cron')), $input->text('zone'));
+        $after = new DateTimeImmutable($input->text('after'));
         $count = $input->number('count');
+
+        return self::first(new Schedule(Cron::parse($input->text('cron')), $input->text('zone')), $after, $count);
+    }
+
+    /**
+     * The instants of an interval. After which, and how many, is read first, as an interval that is
+     * refused has none.
+     *
+     * @return list<string>
+     */
+    private static function every(Input $input): array
+    {
+        $after = new DateTimeImmutable($input->text('after'));
+        $count = $input->number('count');
+
+        return self::first(new Interval($input->number('minutes')), $after, $count);
+    }
+
+    /**
+     * The first `$count` instants `$firing` names after `$after`.
+     *
+     * @return list<string>
+     */
+    private static function first(Interval|Schedule $firing, DateTimeImmutable $after, int $count): array
+    {
         $times = [];
-        foreach ($schedule->fires(new DateTimeImmutable($input->text('after'))) as $at) {
+        foreach ($firing->fires($after) as $at) {
             if (\count($times) === $count) {
                 break;
             }

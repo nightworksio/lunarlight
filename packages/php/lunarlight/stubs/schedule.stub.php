@@ -89,6 +89,9 @@ namespace Lunarlight\Schedule {
 
         /** A weekly window holds every minute of the week. */
         case Always = 'always';
+
+        /** An interval is of no minute, or of more than those of 365 days. */
+        case Interval = 'interval';
     }
 
     /** What a wall-clock time the clocks skip stands for. */
@@ -305,8 +308,61 @@ namespace Lunarlight\Schedule {
     }
 
     /**
-     * The instants a {@see Schedule} fires at after one, in order, each found as `foreach` reaches it,
-     * and found again from the first where it starts over. Only {@see Schedule::fires()} makes one.
+     * An instant every so many minutes: each that is a whole number of them after 1 January 1970 at
+     * midnight in UTC, so that every process names the same ones. It is for what a cron expression
+     * cannot say, whose steps start over each hour, and it reads no wall clock.
+     */
+    final class Interval
+    {
+        /** The most minutes between two instants: those of 365 days. */
+        public const int MOST_MINUTES = 525600;
+
+        /** How many minutes are between two instants. */
+        public readonly int $minutes;
+
+        /**
+         * An instant every `minutes` minutes.
+         *
+         * @throws ScheduleError {@see Reason::Interval} where that is less than one, or more than
+         *                       {@see Interval::MOST_MINUTES}
+         */
+        public function __construct(int $minutes)
+        {
+        }
+
+        /**
+         * The first instant after `after`, or none past the last the engine holds, in the year 9999.
+         *
+         * @throws TypeError where `after` is outside the years the engine reads
+         */
+        public function nextAfter(DateTimeInterface $after): ?DateTimeImmutable
+        {
+        }
+
+        /**
+         * The first instant after `clock`'s now, or PHP's own where none is given.
+         *
+         * @throws TypeError where `clock` answers no date, or a date outside the years the engine reads
+         */
+        public function next(Clock|ClockInterface|null $clock = null): ?DateTimeImmutable
+        {
+        }
+
+        /**
+         * Every instant after `after`, in order, each as it is reached. It ends only in the year 9999,
+         * so a caller bounds it.
+         *
+         * @throws TypeError as {@see Interval::nextAfter()} throws
+         */
+        public function fires(DateTimeInterface $after): Fires
+        {
+        }
+    }
+
+    /**
+     * The instants a {@see Schedule} or an {@see Interval} fires at after one, in order, each found as
+     * `foreach` reaches it, and found again from the first where it starts over. Only their `fires()`
+     * makes one.
      *
      * @implements Iterator<int, DateTimeImmutable>
      */

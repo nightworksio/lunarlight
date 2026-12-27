@@ -674,6 +674,7 @@ final class NothingPrintsTest extends TestCase
                 static fn(): object => new Schedule\Schedule(Schedule\Cron::parse('@daily'), 'UTC'),
                 self::SHOWN,
             ],
+            Schedule\Interval::class => [static fn(): object => new Schedule\Interval(15), self::SHOWN],
             Schedule\Fires::class => [
                 static fn(): object => new Schedule\Schedule(Schedule\Cron::parse('@daily'), 'UTC')
                     ->fires(new DateTimeImmutable('2026-01-01T00:00:00Z')),

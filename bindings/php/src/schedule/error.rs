@@ -86,11 +86,13 @@ pub enum Reason {
     Days,
     /// A weekly window holds every minute of the week.
     Always,
+    /// An interval is of no minute, or of more than those of 365 days.
+    Interval,
 }
 
 impl Reason {
     /// Every case, in the order they are declared.
-    const ALL: [Self; 15] = [
+    const ALL: [Self; 16] = [
         Self::TooLong,
         Self::Fields,
         Self::Shortcut,
@@ -106,6 +108,7 @@ impl Reason {
         Self::NoWidth,
         Self::Days,
         Self::Always,
+        Self::Interval,
     ];
 
     /// The name of the case, the crate's kind.
@@ -126,6 +129,7 @@ impl Reason {
             Self::NoWidth => "no_width",
             Self::Days => "days",
             Self::Always => "always",
+            Self::Interval => "interval",
         }
     }
 
@@ -154,6 +158,7 @@ enumeration::enumeration!(Reason, "Lunarlight\\Schedule\\Reason", [
     NoWidth = "NoWidth": "no_width",
     Days = "Days": "days",
     Always = "Always": "always",
+    Interval = "Interval": "interval",
 ]);
 
 /// Why a text is not a schedule or a quiet window: the reason and the

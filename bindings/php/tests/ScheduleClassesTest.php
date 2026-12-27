@@ -16,6 +16,7 @@ use Lunarlight\Schedule\Days;
 use Lunarlight\Schedule\Field;
 use Lunarlight\Schedule\Fires;
 use Lunarlight\Schedule\Gap;
+use Lunarlight\Schedule\Interval;
 use Lunarlight\Schedule\Part;
 use Lunarlight\Schedule\Quiet;
 use Lunarlight\Schedule\Reason;
@@ -53,8 +54,8 @@ final class ScheduleClassesTest extends TestCase
         }
 
         self::assertSame(
-            ['MOST_BYTES' => $tables['MOST_BYTES'], 'SHORTCUTS' => $tables['SHORTCUTS']],
-            ['MOST_BYTES' => Cron::MOST_BYTES, 'SHORTCUTS' => $shortcuts],
+            [$tables['MOST_BYTES'], $tables['MOST_MINUTES'], $tables['SHORTCUTS']],
+            [Cron::MOST_BYTES, Interval::MOST_MINUTES, $shortcuts],
         );
     }
 
@@ -168,6 +169,29 @@ final class ScheduleClassesTest extends TestCase
         self::assertSame([0, true], [$fires->key(), $fires->valid()]);
     }
 
+    public function testAnIntervalIsToldTheTimeByAClockAndWalkedOverAgain(): void
+    {
+        $every = new Interval(90);
+        $fires = $every->fires(new DateTimeImmutable('2026-01-01T00:10:00Z'));
+
+        self::assertSame(90, $every->minutes);
+        self::assertSame(
+            '2026-01-01T01:30:00+00:00',
+            $every->next(Stopped::at('2026-01-01T01:29:59Z'))?->format(DATE_ATOM),
+        );
+        self::assertInstanceOf(DateTimeImmutable::class, $every->next());
+        self::assertSame(
+            '2026-01-01T03:00:00+00:00',
+            $every->nextAfter(new DateTimeImmutable('2026-01-01T01:30:00Z'))?->format(DATE_ATOM),
+        );
+        self::assertSame('01:30', $fires->current()?->format('H:i'));
+        $fires->next();
+        self::assertSame([1, '03:00'], [$fires->key(), $fires->current()?->format('H:i')]);
+        $fires->rewind();
+        self::assertSame([0, '01:30'], [$fires->key(), $fires->current()?->format('H:i')]);
+        self::assertNull($every->nextAfter(new DateTimeImmutable('9999-12-30T22:00:00Z')));
+    }
+
     public function testAWindowSaysWhenItsStretchEnds(): void
     {
         $quiet = Quiet::parse('22:00-07:00', 'Europe/Amsterdam');
@@ -255,6 +279,18 @@ final class ScheduleClassesTest extends TestCase
                 Field::Hour,
             ],
             'an expression of four fields' => [static fn(): Cron => Cron::parse('* * * *'), Reason::Fields, null],
+            'an interval of no minute' => [static fn(): Interval => new Interval(0), Reason::Interval, null],
+            'an interval below none' => [static fn(): Interval => new Interval(-1), Reason::Interval, null],
+            'an interval past a year' => [
+                static fn(): Interval => new Interval(Interval::MOST_MINUTES + 1),
+                Reason::Interval,
+                null,
+            ],
+            'an interval past what the engine counts' => [
+                static fn(): Interval => new Interval(PHP_INT_MAX),
+                Reason::Interval,
+                null,
+            ],
             'days no month has' => [static fn(): Cron => Cron::parse('0 0 30 2 *'), Reason::Never, null],
             'a window that is none' => [static fn(): Quiet => Quiet::parse('22:00', 'UTC'), Reason::Window, null],
             'days that are none' => [static fn(): Days => Days::parse('Mon-Funday'), Reason::Days, null],
