@@ -892,7 +892,15 @@
       "joints": "_-",
       "least": 40
     },
+    "doo_v1_": {
+      "joints": "",
+      "least": 64
+    },
     "dop_v1_": {
+      "joints": "",
+      "least": 64
+    },
+    "dor_v1_": {
       "joints": "",
       "least": 64
     },

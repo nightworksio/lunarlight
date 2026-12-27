@@ -47,8 +47,11 @@ pub const KEY_PREFIXES: &[(&str, &str, usize)] = &[
     ("cfk_", "_-", 40),
     ("cfoat_", "._-", 20),
     ("cfut_", "_-", 40),
-    // DigitalOcean: gitleaks' `digitalocean-pat`.
+    // DigitalOcean: gitleaks' `digitalocean-access-token`, `digitalocean-pat` and
+    // `digitalocean-refresh-token`.
+    ("doo_v1_", "", 64),
     ("dop_v1_", "", 64),
+    ("dor_v1_", "", 64),
     // GitHub: gitleaks' `github-pat` and its kin have 36, and `github-fine-grained-pat` 82
     // with a `_`; the redactor takes 20 of each.
     ("gho_", "", 20),
