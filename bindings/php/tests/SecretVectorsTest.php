@@ -34,6 +34,7 @@ final class SecretVectorsTest extends VectorsTestCase
                 'address' => new SecretText([$text])->withoutCredentials(),
                 'path' => Withholder::standard()->pathWithoutCredentials($text),
             ], $input->texts('texts'))],
+            $input->has('repeated') => ['ok' => self::repeated($input)],
             $input->has('bound') => ['ok' => self::boundSent($input)],
             $input->has('redaction') => ['ok' => Secret::redaction($input->maybe('redaction'))],
             $input->has('expires') => ['ok' => ['expired' => self::expired($input)]],
@@ -44,6 +45,29 @@ final class SecretVectorsTest extends VectorsTestCase
             ],
             default => ['ok' => self::takenOut($input)],
         };
+    }
+
+    /**
+     * How much is shown of a long text of each piece of the input's `repeated`, alone and behind a
+     * word of `bytes` times `front`: as the path of a URL, as a path and as lines of prose.
+     *
+     * @return list<array<string, array<string, int>>>
+     */
+    private static function repeated(Input $input): array
+    {
+        $bytes = $input->number('bytes');
+        $behind = str_repeat($input->text('front'), $bytes);
+        $shown = static fn(string $text): array => [
+            'address' => strlen(new SecretText(['https://a/' . $text])->withoutCredentials()),
+            'path' => strlen(Withholder::standard()->pathWithoutCredentials($text)),
+            'withheld' => strlen(Withholder::standard()->withheldText($text)),
+        ];
+
+        return array_map(static function (string $piece) use ($bytes, $behind, $shown): array {
+            $alone = str_repeat($piece, intdiv($bytes, strlen($piece)));
+
+            return ['alone' => $shown($alone), 'behind' => $shown($behind . $alone)];
+        }, $input->texts('repeated'));
     }
 
     /**
