@@ -2,7 +2,7 @@
 
 use std::fmt;
 
-use lunarlight_secret::withheld::{self, Quoted};
+use lunarlight_secret::withheld::Quoted;
 use lunarlight_secret::{Misdirected, REDACTED, SecretText, without_secrets};
 
 /// How far a request got before it went unanswered.
@@ -125,7 +125,7 @@ impl HttpError {
     pub fn new(unanswered: UnansweredKind, url: &SecretText, reason: impl fmt::Display) -> Self {
         Self {
             unanswered,
-            url: withheld::without_credentials(&shown(url)).into_boxed_str(),
+            url: url.without_credentials().into_boxed_str(),
             reason: Quoted::new(without_secrets(&reason.to_string(), url.secrets(), |_| {
                 REDACTED
             })),
@@ -207,13 +207,6 @@ impl HttpError {
     pub const fn attempts(&self) -> u32 {
         self.attempts
     }
-}
-
-/// `url` with each of its secrets redacted, and none by its name: a name such
-/// as `API_TOKEN` standing in a path would read as announcing the segment
-/// after it, and that would be withheld too.
-fn shown(url: &SecretText) -> String {
-    url.redacted_with(|_| REDACTED)
 }
 
 impl fmt::Display for HttpError {
