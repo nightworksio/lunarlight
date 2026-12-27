@@ -1,0 +1,15 @@
+{
+  "component": "daemon",
+  "case": "printed/running",
+  "input": {
+    "text": "gui/501/nl.acme.agent = {\n\tactive count = 1\n\tpath = /Users/ann/Library/LaunchAgents/nl.acme.agent.plist\n\ttype = LaunchAgent\n\tstate = running\n\n\tprogram = /opt/acme/agent\n\targuments = {\n\t\t/opt/acme/agent\n\t}\n\n\tpid = 710\n\tlast exit code = (never exited)\n\n\tendpoints = {\n\t\tstate = active\n\t}\n\tjob state = running\n}\n"
+  },
+  "expect": {
+    "ok": {
+      "running": true,
+      "starts": true,
+      "last_exit": null,
+      "place": "/Users/ann/Library/LaunchAgents/nl.acme.agent.plist"
+    }
+  }
+}

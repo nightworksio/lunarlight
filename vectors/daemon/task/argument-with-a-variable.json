@@ -1,0 +1,18 @@
+{
+  "component": "daemon",
+  "case": "task/argument-with-a-variable",
+  "input": {
+    "scope": "user",
+    "name": "nl.acme.agent",
+    "owner": "acme",
+    "program": "C:\\Program Files\\Acme\\agent.exe",
+    "arguments": [
+      "%PATH%"
+    ],
+    "person": "ACME\\ann"
+  },
+  "expect": {
+    "error": "unwritable",
+    "what": "argument"
+  }
+}

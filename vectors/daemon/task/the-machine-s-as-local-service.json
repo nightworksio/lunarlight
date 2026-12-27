@@ -1,0 +1,14 @@
+{
+  "component": "daemon",
+  "case": "task/the-machine-s-as-local-service",
+  "input": {
+    "scope": "machine",
+    "name": "nl.acme.agent",
+    "owner": "acme",
+    "program": "C:\\Program Files\\Acme\\agent.exe",
+    "account": "S-1-5-19"
+  },
+  "expect": {
+    "ok": "<?xml version=\"1.0\" encoding=\"UTF-16\"?>\n<Task version=\"1.2\" xmlns=\"http://schemas.microsoft.com/windows/2004/02/mit/task\">\n  <RegistrationInfo>\n    <Source>Written by acme; sha256 ce815dc128f9d1810321caaa4d7f2f3cde3da8223c3abfbb0344837c5ed1f9a9</Source>\n    <Description>nl.acme.agent</Description>\n  </RegistrationInfo>\n  <Triggers>\n    <BootTrigger>\n      <Enabled>true</Enabled>\n    </BootTrigger>\n  </Triggers>\n  <Principals>\n    <Principal id=\"Author\">\n      <UserId>S-1-5-19</UserId>\n      <RunLevel>LeastPrivilege</RunLevel>\n    </Principal>\n  </Principals>\n  <Settings>\n    <MultipleInstancesPolicy>IgnoreNew</MultipleInstancesPolicy>\n    <DisallowStartIfOnBatteries>false</DisallowStartIfOnBatteries>\n    <StopIfGoingOnBatteries>false</StopIfGoingOnBatteries>\n    <ExecutionTimeLimit>PT0S</ExecutionTimeLimit>\n    <RestartOnFailure>\n      <Interval>PT1M</Interval>\n      <Count>255</Count>\n    </RestartOnFailure>\n  </Settings>\n  <Actions Context=\"Author\">\n    <Exec>\n      <Command>C:\\Program Files\\Acme\\agent.exe</Command>\n    </Exec>\n  </Actions>\n</Task>\n"
+  }
+}

@@ -1,0 +1,15 @@
+{
+  "component": "daemon",
+  "case": "launchd/output-relative",
+  "input": {
+    "scope": "user",
+    "name": "nl.acme.agent",
+    "owner": "acme",
+    "program": "/opt/acme/agent",
+    "output": "bin/acme"
+  },
+  "expect": {
+    "error": "relative",
+    "what": "output"
+  }
+}

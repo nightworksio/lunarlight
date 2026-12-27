@@ -1,0 +1,15 @@
+{
+  "component": "daemon",
+  "case": "task/program-with-a-line-end",
+  "input": {
+    "scope": "user",
+    "name": "nl.acme.agent",
+    "owner": "acme",
+    "program": "C:\\a\nb",
+    "person": "ACME\\ann"
+  },
+  "expect": {
+    "error": "unwritable",
+    "what": "program"
+  }
+}

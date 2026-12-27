@@ -1,0 +1,14 @@
+{
+  "component": "daemon",
+  "case": "systemd/the-machine-s",
+  "input": {
+    "scope": "machine",
+    "name": "nl.acme.agent",
+    "owner": "acme",
+    "program": "/opt/acme/agent",
+    "account": "_acme"
+  },
+  "expect": {
+    "ok": "# Written by acme; sha256 4d618df376d43b1891290ea8e2104078069b558d9fc2abb174b19184b51d876e\n[Unit]\nDescription=nl.acme.agent\n\n[Service]\nType=exec\nExecStart=\"/opt/acme/agent\"\nUser=_acme\nRestart=on-failure\nRestartSec=5\n\n[Install]\nWantedBy=multi-user.target\n"
+  }
+}

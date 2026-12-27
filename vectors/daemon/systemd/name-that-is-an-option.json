@@ -1,0 +1,13 @@
+{
+  "component": "daemon",
+  "case": "systemd/name-that-is-an-option",
+  "input": {
+    "scope": "user",
+    "name": "-a",
+    "owner": "acme",
+    "program": "/opt/acme/agent"
+  },
+  "expect": {
+    "error": "name"
+  }
+}

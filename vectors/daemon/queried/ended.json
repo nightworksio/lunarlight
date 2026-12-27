@@ -1,0 +1,15 @@
+{
+  "component": "daemon",
+  "case": "queried/ended",
+  "input": {
+    "text": "\"PC\",\"\\nl.acme.agent\",\"N/A\",\"Ready\",\"Interactive only\",\"27/12/2026 10:00:00\",\"1\",\"ACME\\ann\",\"agent.exe\",\"N/A\"\r\n\"PC\",\"\\nl.acme.agent\",\"N/A\",\"Ready\",\"Interactive only\",\"27/12/2026 10:00:00\",\"1\",\"ACME\\ann\",\"agent.exe\",\"N/A\"\r\n"
+  },
+  "expect": {
+    "ok": {
+      "running": false,
+      "starts": null,
+      "last_exit": 1,
+      "place": null
+    }
+  }
+}

@@ -1,0 +1,14 @@
+{
+  "component": "daemon",
+  "case": "systemd/never-again",
+  "input": {
+    "scope": "user",
+    "name": "nl.acme.agent",
+    "owner": "acme",
+    "program": "/opt/acme/agent",
+    "restart": "never"
+  },
+  "expect": {
+    "ok": "# Written by acme; sha256 4e3f964e07fd66789fb019c291e8ca776a76f753d36cb2ac53352890a8485da4\n[Unit]\nDescription=nl.acme.agent\n\n[Service]\nType=exec\nExecStart=\"/opt/acme/agent\"\nRestart=no\nRestartSec=5\n\n[Install]\nWantedBy=default.target\n"
+  }
+}

@@ -1,0 +1,14 @@
+{
+  "component": "daemon",
+  "case": "systemd/program-relative",
+  "input": {
+    "scope": "user",
+    "name": "nl.acme.agent",
+    "owner": "acme",
+    "program": "bin/acme"
+  },
+  "expect": {
+    "error": "relative",
+    "what": "program"
+  }
+}

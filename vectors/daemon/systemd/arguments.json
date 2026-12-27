@@ -1,0 +1,39 @@
+{
+  "component": "daemon",
+  "case": "systemd/arguments",
+  "input": {
+    "scope": "user",
+    "name": "nl.acme.agent",
+    "owner": "acme",
+    "program": "/opt/acme/agent",
+    "arguments": [
+      "",
+      "two words",
+      "it's",
+      "a \"quote\"",
+      "back\\slash",
+      "ends\\",
+      "\\\"",
+      "100%",
+      "%h",
+      "$HOME",
+      "${HOME}",
+      "$$",
+      ";",
+      "~",
+      "*",
+      "a\tb",
+      "line\nend",
+      "é 夜",
+      "<&>]]>",
+      "--flag=x y",
+      "",
+      "'",
+      "\u001b[31m",
+      "\r"
+    ]
+  },
+  "expect": {
+    "ok": "# Written by acme; sha256 986031cdb1523ac27a269e226a75d6cf539275f127810ac4068346b46a18f5c3\n[Unit]\nDescription=nl.acme.agent\n\n[Service]\nType=exec\nExecStart=\"/opt/acme/agent\" \"\" \"two words\" \"it's\" \"a \\\"quote\\\"\" \"back\\\\slash\" \"ends\\\\\" \"\\\\\\\"\" \"100%%\" \"%%h\" \"$$HOME\" \"$${HOME}\" \"$$$$\" \";\" \"~\" \"*\" \"a\\x09b\" \"line\\x0aend\" \"é 夜\" \"<&>]]>\" \"--flag=x y\" \"\\x7f\" \"'\" \"\\x1b[31m\" \"\\x0d\"\nRestart=on-failure\nRestartSec=5\n\n[Install]\nWantedBy=default.target\n"
+  }
+}

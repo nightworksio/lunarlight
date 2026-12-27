@@ -1,0 +1,15 @@
+{
+  "component": "daemon",
+  "case": "task/program-of-unix",
+  "input": {
+    "scope": "user",
+    "name": "nl.acme.agent",
+    "owner": "acme",
+    "program": "/opt/acme",
+    "person": "ACME\\ann"
+  },
+  "expect": {
+    "error": "relative",
+    "what": "program"
+  }
+}

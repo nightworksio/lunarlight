@@ -1,0 +1,11 @@
+{
+  "component": "daemon",
+  "case": "owned/no-source",
+  "input": {
+    "owner": "acme",
+    "text": "<Task></Task>"
+  },
+  "expect": {
+    "ok": null
+  }
+}

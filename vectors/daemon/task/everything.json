@@ -1,0 +1,22 @@
+{
+  "component": "daemon",
+  "case": "task/everything",
+  "input": {
+    "scope": "user",
+    "name": "nl.acme.agent",
+    "owner": "acme",
+    "program": "C:\\Program Files\\Acme\\agent.exe",
+    "description": "Acme's agent, 100% <local> & \"quoted\"",
+    "arguments": [
+      "serve",
+      "--port",
+      "8080"
+    ],
+    "directory": "C:\\Acme & Zoon",
+    "restart": "never",
+    "person": "PC-VAN-ANN\\ann <é>"
+  },
+  "expect": {
+    "ok": "<?xml version=\"1.0\" encoding=\"UTF-16\"?>\n<Task version=\"1.2\" xmlns=\"http://schemas.microsoft.com/windows/2004/02/mit/task\">\n  <RegistrationInfo>\n    <Source>Written by acme; sha256 49474781a9d557be2359db1aadfd4c30ef757150cae7c7aabd1a3fec080ee17d</Source>\n    <Description>Acme's agent, 100% &lt;local> &amp; \"quoted\"</Description>\n  </RegistrationInfo>\n  <Triggers>\n    <LogonTrigger>\n      <Enabled>true</Enabled>\n      <UserId>PC-VAN-ANN\\ann &lt;é></UserId>\n    </LogonTrigger>\n  </Triggers>\n  <Principals>\n    <Principal id=\"Author\">\n      <UserId>PC-VAN-ANN\\ann &lt;é></UserId>\n      <LogonType>InteractiveToken</LogonType>\n      <RunLevel>LeastPrivilege</RunLevel>\n    </Principal>\n  </Principals>\n  <Settings>\n    <MultipleInstancesPolicy>IgnoreNew</MultipleInstancesPolicy>\n    <DisallowStartIfOnBatteries>false</DisallowStartIfOnBatteries>\n    <StopIfGoingOnBatteries>false</StopIfGoingOnBatteries>\n    <ExecutionTimeLimit>PT0S</ExecutionTimeLimit>\n  </Settings>\n  <Actions Context=\"Author\">\n    <Exec>\n      <Command>C:\\Program Files\\Acme\\agent.exe</Command>\n      <Arguments>serve --port 8080</Arguments>\n      <WorkingDirectory>C:\\Acme &amp; Zoon</WorkingDirectory>\n    </Exec>\n  </Actions>\n</Task>\n"
+  }
+}

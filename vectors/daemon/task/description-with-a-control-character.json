@@ -1,0 +1,16 @@
+{
+  "component": "daemon",
+  "case": "task/description-with-a-control-character",
+  "input": {
+    "scope": "user",
+    "name": "nl.acme.agent",
+    "owner": "acme",
+    "program": "C:\\Program Files\\Acme\\agent.exe",
+    "description": "\u0001",
+    "person": "ACME\\ann"
+  },
+  "expect": {
+    "error": "unwritable",
+    "what": "description"
+  }
+}

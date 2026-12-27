@@ -1,0 +1,17 @@
+{
+  "component": "daemon",
+  "case": "launchd/argument-with-an-escape",
+  "input": {
+    "scope": "user",
+    "name": "nl.acme.agent",
+    "owner": "acme",
+    "program": "/opt/acme/agent",
+    "arguments": [
+      "\u001b[31m"
+    ]
+  },
+  "expect": {
+    "error": "unwritable",
+    "what": "argument"
+  }
+}

@@ -1,0 +1,17 @@
+{
+  "component": "daemon",
+  "case": "systemd/argument-with-a-nul",
+  "input": {
+    "scope": "user",
+    "name": "nl.acme.agent",
+    "owner": "acme",
+    "program": "/opt/acme/agent",
+    "arguments": [
+      "a\u0000b"
+    ]
+  },
+  "expect": {
+    "error": "unwritable",
+    "what": "argument"
+  }
+}

@@ -1,0 +1,13 @@
+{
+  "component": "daemon",
+  "case": "systemd/program-with-its-own-signs",
+  "input": {
+    "scope": "user",
+    "name": "nl.acme.agent",
+    "owner": "acme",
+    "program": "/opt/a \"b\" $c %d/\\e & <f>"
+  },
+  "expect": {
+    "ok": "# Written by acme; sha256 284f7fedb5937dd14f705e1926b32294e31de1e8389165dda08a8baeeddbadbe\n[Unit]\nDescription=nl.acme.agent\n\n[Service]\nType=exec\nExecStart=\"/opt/a \\\"b\\\" $c %%d/\\\\e & <f>\"\nRestart=on-failure\nRestartSec=5\n\n[Install]\nWantedBy=default.target\n"
+  }
+}

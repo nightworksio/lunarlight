@@ -1,0 +1,13 @@
+{
+  "component": "daemon",
+  "case": "systemd/the-least",
+  "input": {
+    "scope": "user",
+    "name": "nl.acme.agent",
+    "owner": "acme",
+    "program": "/opt/acme/agent"
+  },
+  "expect": {
+    "ok": "# Written by acme; sha256 3581d3b6c89743e627f3e62a5bb4fa0bbb3db900727e1d246c0f9ec4d55acf16\n[Unit]\nDescription=nl.acme.agent\n\n[Service]\nType=exec\nExecStart=\"/opt/acme/agent\"\nRestart=on-failure\nRestartSec=5\n\n[Install]\nWantedBy=default.target\n"
+  }
+}

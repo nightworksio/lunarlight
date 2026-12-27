@@ -1,0 +1,16 @@
+{
+  "component": "daemon",
+  "case": "task/started-again-however-it-ended",
+  "input": {
+    "scope": "user",
+    "name": "nl.acme.agent",
+    "owner": "acme",
+    "program": "C:\\Program Files\\Acme\\agent.exe",
+    "restart": "always",
+    "person": "ACME\\ann"
+  },
+  "expect": {
+    "error": "unsaid",
+    "what": "restart"
+  }
+}

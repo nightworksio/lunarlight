@@ -1,0 +1,16 @@
+{
+  "component": "daemon",
+  "case": "task/directory-relative",
+  "input": {
+    "scope": "user",
+    "name": "nl.acme.agent",
+    "owner": "acme",
+    "program": "C:\\Program Files\\Acme\\agent.exe",
+    "directory": "Acme",
+    "person": "ACME\\ann"
+  },
+  "expect": {
+    "error": "relative",
+    "what": "directory"
+  }
+}

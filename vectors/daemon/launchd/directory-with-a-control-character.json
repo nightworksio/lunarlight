@@ -1,0 +1,15 @@
+{
+  "component": "daemon",
+  "case": "launchd/directory-with-a-control-character",
+  "input": {
+    "scope": "user",
+    "name": "nl.acme.agent",
+    "owner": "acme",
+    "program": "/opt/acme/agent",
+    "directory": "/srv/\u0001"
+  },
+  "expect": {
+    "error": "unwritable",
+    "what": "directory"
+  }
+}

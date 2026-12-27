@@ -1,0 +1,16 @@
+{
+  "component": "daemon",
+  "case": "task/output",
+  "input": {
+    "scope": "user",
+    "name": "nl.acme.agent",
+    "owner": "acme",
+    "program": "C:\\Program Files\\Acme\\agent.exe",
+    "output": "C:\\a.log",
+    "person": "ACME\\ann"
+  },
+  "expect": {
+    "error": "unsaid",
+    "what": "output"
+  }
+}

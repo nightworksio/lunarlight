@@ -1,0 +1,15 @@
+{
+  "component": "daemon",
+  "case": "launchd/output-with-a-control-character",
+  "input": {
+    "scope": "user",
+    "name": "nl.acme.agent",
+    "owner": "acme",
+    "program": "/opt/acme/agent",
+    "output": "/srv/\u0001"
+  },
+  "expect": {
+    "error": "unwritable",
+    "what": "output"
+  }
+}

@@ -1,0 +1,15 @@
+{
+  "component": "daemon",
+  "case": "shown/unknown-unit",
+  "input": {
+    "text": "ActiveState=inactive\nExecMainStatus=0\nFragmentPath=\nUnitFileState=\n"
+  },
+  "expect": {
+    "ok": {
+      "running": false,
+      "starts": null,
+      "last_exit": null,
+      "place": null
+    }
+  }
+}

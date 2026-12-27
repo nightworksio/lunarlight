@@ -1,0 +1,14 @@
+{
+  "component": "daemon",
+  "case": "launchd/the-machine-s",
+  "input": {
+    "scope": "machine",
+    "name": "nl.acme.agent",
+    "owner": "acme",
+    "program": "/opt/acme/agent",
+    "account": "_acme"
+  },
+  "expect": {
+    "ok": "<!-- Written by acme; sha256 28219293a5a84e7573f32f673b746e5357bf675815fc0f4adfe9ad933bdbbf8b\n-->\n<!DOCTYPE plist PUBLIC \"-//Apple//DTD PLIST 1.0//EN\" \"http://www.apple.com/DTDs/PropertyList-1.0.dtd\">\n<plist version=\"1.0\">\n<dict>\n\t<key>Label</key>\n\t<string>nl.acme.agent</string>\n\t<key>ProgramArguments</key>\n\t<array>\n\t\t<string>/opt/acme/agent</string>\n\t</array>\n\t<key>UserName</key>\n\t<string>_acme</string>\n\t<key>RunAtLoad</key>\n\t<true/>\n\t<key>KeepAlive</key>\n\t<dict>\n\t\t<key>SuccessfulExit</key>\n\t\t<false/>\n\t</dict>\n</dict>\n</plist>\n"
+  }
+}

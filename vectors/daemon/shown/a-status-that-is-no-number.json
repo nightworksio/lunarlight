@@ -1,0 +1,15 @@
+{
+  "component": "daemon",
+  "case": "shown/a-status-that-is-no-number",
+  "input": {
+    "text": "ExecMainExitTimestampMonotonic=5\nExecMainStatus=x\n"
+  },
+  "expect": {
+    "ok": {
+      "running": null,
+      "starts": null,
+      "last_exit": null,
+      "place": null
+    }
+  }
+}

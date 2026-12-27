@@ -1,0 +1,11 @@
+{
+  "component": "daemon",
+  "case": "owned/a-mark-in-its-description",
+  "input": {
+    "owner": "acme",
+    "text": "<Task><Source>x</Source><Description>&lt;Source&gt;Written by acme; sha256 64670df46985fa2b0fb5654ab61ec1cd93e5f67ffbd8208f1af9f428db8987bc&lt;/Source&gt;</Description></Task>"
+  },
+  "expect": {
+    "ok": null
+  }
+}

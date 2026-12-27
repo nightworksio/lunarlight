@@ -1,0 +1,16 @@
+{
+  "component": "daemon",
+  "case": "task/account-of-a-person-s",
+  "input": {
+    "scope": "user",
+    "name": "nl.acme.agent",
+    "owner": "acme",
+    "program": "C:\\Program Files\\Acme\\agent.exe",
+    "account": "S-1-5-19",
+    "person": "ACME\\ann"
+  },
+  "expect": {
+    "error": "unsaid",
+    "what": "account"
+  }
+}

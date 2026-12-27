@@ -1,0 +1,11 @@
+{
+  "component": "daemon",
+  "case": "owned/written-anew",
+  "input": {
+    "owner": "acme",
+    "text": "<?xml version=\"1.0\" encoding=\"UTF-16\"?>\r\n<Task version=\"1.2\" xmlns=\"http://schemas.microsoft.com/windows/2004/02/mit/task\">\r\n  <RegistrationInfo>\r\n    <Source>Written by acme; sha256 64670df46985fa2b0fb5654ab61ec1cd93e5f67ffbd8208f1af9f428db8987bc</Source>\r\n    <URI>\\nl.acme.agent</URI>\r\n  </RegistrationInfo>\r\n</Task>\r\n"
+  },
+  "expect": {
+    "ok": "64670df46985fa2b0fb5654ab61ec1cd93e5f67ffbd8208f1af9f428db8987bc"
+  }
+}

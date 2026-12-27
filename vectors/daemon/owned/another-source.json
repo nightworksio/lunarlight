@@ -1,0 +1,11 @@
+{
+  "component": "daemon",
+  "case": "owned/another-source",
+  "input": {
+    "owner": "acme",
+    "text": "<Task><Source>Microsoft Corporation</Source></Task>"
+  },
+  "expect": {
+    "ok": null
+  }
+}

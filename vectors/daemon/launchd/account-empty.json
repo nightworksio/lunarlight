@@ -1,0 +1,15 @@
+{
+  "component": "daemon",
+  "case": "launchd/account-empty",
+  "input": {
+    "scope": "machine",
+    "name": "nl.acme.agent",
+    "owner": "acme",
+    "program": "/opt/acme/agent",
+    "account": ""
+  },
+  "expect": {
+    "error": "unwritable",
+    "what": "account"
+  }
+}

@@ -1,0 +1,13 @@
+{
+  "component": "daemon",
+  "case": "systemd/name-too-long",
+  "input": {
+    "scope": "user",
+    "name": "xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx",
+    "owner": "acme",
+    "program": "/opt/acme/agent"
+  },
+  "expect": {
+    "error": "name"
+  }
+}

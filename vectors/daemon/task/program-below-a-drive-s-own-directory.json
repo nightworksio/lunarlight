@@ -1,0 +1,15 @@
+{
+  "component": "daemon",
+  "case": "task/program-below-a-drive-s-own-directory",
+  "input": {
+    "scope": "user",
+    "name": "nl.acme.agent",
+    "owner": "acme",
+    "program": "C:agent.exe",
+    "person": "ACME\\ann"
+  },
+  "expect": {
+    "error": "relative",
+    "what": "program"
+  }
+}

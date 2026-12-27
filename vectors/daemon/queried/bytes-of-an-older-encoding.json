@@ -1,0 +1,15 @@
+{
+  "component": "daemon",
+  "case": "queried/bytes-of-an-older-encoding",
+  "input": {
+    "hex": "225043222c225c6e6c2e61636d652e6167656e74222c224e2f41222c225072ea74222c22496e746572616374697665206f6e6c79222c2232372f31322f323032362031303a30303a3030222c2230222c2241434d455c616e6e222c226167656e742e657865222c224e2f41220d0a"
+  },
+  "expect": {
+    "ok": {
+      "running": false,
+      "starts": null,
+      "last_exit": 0,
+      "place": null
+    }
+  }
+}

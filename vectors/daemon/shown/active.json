@@ -1,0 +1,15 @@
+{
+  "component": "daemon",
+  "case": "shown/active",
+  "input": {
+    "text": "ActiveState=active\nExecMainExitTimestampMonotonic=0\nExecMainStatus=0\nFragmentPath=/etc/systemd/system/acme.service\nUnitFileState=enabled\n"
+  },
+  "expect": {
+    "ok": {
+      "running": true,
+      "starts": true,
+      "last_exit": null,
+      "place": "/etc/systemd/system/acme.service"
+    }
+  }
+}

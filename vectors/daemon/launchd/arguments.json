@@ -1,0 +1,38 @@
+{
+  "component": "daemon",
+  "case": "launchd/arguments",
+  "input": {
+    "scope": "user",
+    "name": "nl.acme.agent",
+    "owner": "acme",
+    "program": "/opt/acme/agent",
+    "arguments": [
+      "",
+      "two words",
+      "it's",
+      "a \"quote\"",
+      "back\\slash",
+      "ends\\",
+      "\\\"",
+      "100%",
+      "%h",
+      "$HOME",
+      "${HOME}",
+      "$$",
+      ";",
+      "~",
+      "*",
+      "a\tb",
+      "line\nend",
+      "é 夜",
+      "<&>]]>",
+      "--flag=x y",
+      "",
+      "'",
+      "\r"
+    ]
+  },
+  "expect": {
+    "ok": "<!-- Written by acme; sha256 25fa3479ce914c30b45a57cd9fa690c54b27530e1a064ce80497c80b2e1844fe\n-->\n<!DOCTYPE plist PUBLIC \"-//Apple//DTD PLIST 1.0//EN\" \"http://www.apple.com/DTDs/PropertyList-1.0.dtd\">\n<plist version=\"1.0\">\n<dict>\n\t<key>Label</key>\n\t<string>nl.acme.agent</string>\n\t<key>ProgramArguments</key>\n\t<array>\n\t\t<string>/opt/acme/agent</string>\n\t\t<string></string>\n\t\t<string>two words</string>\n\t\t<string>it's</string>\n\t\t<string>a \"quote\"</string>\n\t\t<string>back\\slash</string>\n\t\t<string>ends\\</string>\n\t\t<string>\\\"</string>\n\t\t<string>100%</string>\n\t\t<string>%h</string>\n\t\t<string>$HOME</string>\n\t\t<string>${HOME}</string>\n\t\t<string>$$</string>\n\t\t<string>;</string>\n\t\t<string>~</string>\n\t\t<string>*</string>\n\t\t<string>a\tb</string>\n\t\t<string>line\nend</string>\n\t\t<string>é 夜</string>\n\t\t<string>&lt;&amp;>]]&gt;</string>\n\t\t<string>--flag=x y</string>\n\t\t<string></string>\n\t\t<string>'</string>\n\t\t<string>&#13;</string>\n\t</array>\n\t<key>RunAtLoad</key>\n\t<true/>\n\t<key>KeepAlive</key>\n\t<dict>\n\t\t<key>SuccessfulExit</key>\n\t\t<false/>\n\t</dict>\n</dict>\n</plist>\n"
+  }
+}

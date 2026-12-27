@@ -1,0 +1,20 @@
+{
+  "component": "daemon",
+  "case": "launchd/variable-with-an-equals-sign",
+  "input": {
+    "scope": "user",
+    "name": "nl.acme.agent",
+    "owner": "acme",
+    "program": "/opt/acme/agent",
+    "variables": [
+      [
+        "A=B",
+        "c"
+      ]
+    ]
+  },
+  "expect": {
+    "error": "unwritable",
+    "what": "variable"
+  }
+}

@@ -1,0 +1,15 @@
+{
+  "component": "daemon",
+  "case": "queried/running-in-dutch",
+  "input": {
+    "text": "\"PC\",\"\\nl.acme.agent\",\"N/A\",\"Wordt uitgevoerd\",\"Interactive only\",\"27/12/2026 10:00:00\",\"267009\",\"ACME\\ann\",\"agent.exe\",\"N/A\"\r\n"
+  },
+  "expect": {
+    "ok": {
+      "running": true,
+      "starts": null,
+      "last_exit": null,
+      "place": null
+    }
+  }
+}

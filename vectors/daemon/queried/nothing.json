@@ -1,0 +1,15 @@
+{
+  "component": "daemon",
+  "case": "queried/nothing",
+  "input": {
+    "text": ""
+  },
+  "expect": {
+    "ok": {
+      "running": null,
+      "starts": null,
+      "last_exit": null,
+      "place": null
+    }
+  }
+}

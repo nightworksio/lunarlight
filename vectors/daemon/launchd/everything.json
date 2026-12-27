@@ -1,0 +1,36 @@
+{
+  "component": "daemon",
+  "case": "launchd/everything",
+  "input": {
+    "scope": "user",
+    "name": "nl.acme.agent",
+    "owner": "acme",
+    "program": "/opt/acme/agent",
+    "description": "Acme's agent, 100% <local> & \"quoted\"",
+    "arguments": [
+      "serve",
+      "--port",
+      "8080"
+    ],
+    "variables": [
+      [
+        "RUST_LOG",
+        "info"
+      ],
+      [
+        "TITLE",
+        "50% \"off\" $5 \\o/"
+      ],
+      [
+        "EMPTY",
+        ""
+      ]
+    ],
+    "directory": "/srv/acme data/50%",
+    "output": "/var/log/acme agent.log",
+    "restart": "always"
+  },
+  "expect": {
+    "ok": "<!-- Written by acme; sha256 1dad88107470d97adbe7e0515bdd6a848e0a26a28a94c8b54672bd203aa1d549\n-->\n<!DOCTYPE plist PUBLIC \"-//Apple//DTD PLIST 1.0//EN\" \"http://www.apple.com/DTDs/PropertyList-1.0.dtd\">\n<plist version=\"1.0\">\n<dict>\n\t<key>Label</key>\n\t<string>nl.acme.agent</string>\n\t<key>ProgramArguments</key>\n\t<array>\n\t\t<string>/opt/acme/agent</string>\n\t\t<string>serve</string>\n\t\t<string>--port</string>\n\t\t<string>8080</string>\n\t</array>\n\t<key>WorkingDirectory</key>\n\t<string>/srv/acme data/50%</string>\n\t<key>EnvironmentVariables</key>\n\t<dict>\n\t\t<key>RUST_LOG</key>\n\t\t<string>info</string>\n\t\t<key>TITLE</key>\n\t\t<string>50% \"off\" $5 \\o/</string>\n\t\t<key>EMPTY</key>\n\t\t<string></string>\n\t</dict>\n\t<key>StandardOutPath</key>\n\t<string>/var/log/acme agent.log</string>\n\t<key>StandardErrorPath</key>\n\t<string>/var/log/acme agent.log</string>\n\t<key>RunAtLoad</key>\n\t<true/>\n\t<key>KeepAlive</key>\n\t<true/>\n</dict>\n</plist>\n"
+  }
+}

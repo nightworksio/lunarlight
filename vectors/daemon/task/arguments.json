@@ -1,0 +1,39 @@
+{
+  "component": "daemon",
+  "case": "task/arguments",
+  "input": {
+    "scope": "user",
+    "name": "nl.acme.agent",
+    "owner": "acme",
+    "program": "C:\\Program Files\\Acme\\agent.exe",
+    "arguments": [
+      "",
+      "two words",
+      "it's",
+      "a \"quote\"",
+      "back\\slash",
+      "ends\\",
+      "\\\"",
+      "100%",
+      "%h",
+      "$HOME",
+      "${HOME}",
+      "$$",
+      ";",
+      "~",
+      "*",
+      "a\tb",
+      "line\nend",
+      "é 夜",
+      "<&>]]>",
+      "--flag=x y",
+      "'",
+      "\r",
+      "ab"
+    ],
+    "person": "ACME\\ann"
+  },
+  "expect": {
+    "ok": "<?xml version=\"1.0\" encoding=\"UTF-16\"?>\n<Task version=\"1.2\" xmlns=\"http://schemas.microsoft.com/windows/2004/02/mit/task\">\n  <RegistrationInfo>\n    <Source>Written by acme; sha256 cd7a798723ca3fe1999a16dfb1adfcc436e0c17c45a21b936902338a2f0f1d54</Source>\n    <Description>nl.acme.agent</Description>\n  </RegistrationInfo>\n  <Triggers>\n    <LogonTrigger>\n      <Enabled>true</Enabled>\n      <UserId>ACME\\ann</UserId>\n    </LogonTrigger>\n  </Triggers>\n  <Principals>\n    <Principal id=\"Author\">\n      <UserId>ACME\\ann</UserId>\n      <LogonType>InteractiveToken</LogonType>\n      <RunLevel>LeastPrivilege</RunLevel>\n    </Principal>\n  </Principals>\n  <Settings>\n    <MultipleInstancesPolicy>IgnoreNew</MultipleInstancesPolicy>\n    <DisallowStartIfOnBatteries>false</DisallowStartIfOnBatteries>\n    <StopIfGoingOnBatteries>false</StopIfGoingOnBatteries>\n    <ExecutionTimeLimit>PT0S</ExecutionTimeLimit>\n    <RestartOnFailure>\n      <Interval>PT1M</Interval>\n      <Count>255</Count>\n    </RestartOnFailure>\n  </Settings>\n  <Actions Context=\"Author\">\n    <Exec>\n      <Command>C:\\Program Files\\Acme\\agent.exe</Command>\n      <Arguments>\"\" \"two words\" it's \"a \\\"quote\\\"\" back\\slash ends\\ \"\\\\\\\"\" 100% %h $HOME ${HOME} $$ ; ~ * \"a\tb\" \"line\nend\" \"é 夜\" &lt;&amp;>]]&gt; \"--flag=x y\" ' &#13; ab</Arguments>\n    </Exec>\n  </Actions>\n</Task>\n"
+  }
+}

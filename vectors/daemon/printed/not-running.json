@@ -1,0 +1,15 @@
+{
+  "component": "daemon",
+  "case": "printed/not-running",
+  "input": {
+    "text": "gui/501/nl.acme.agent = {\n\tendpoints = {\n\t\tstate = running\n\t\tpath = elsewhere\n\t}\n\tpath = /Users/ann/Library/LaunchAgents/nl.acme.agent.plist\n\tstate = not running\n\tlast exit code = 78: EX_CONFIG\n}\n"
+  },
+  "expect": {
+    "ok": {
+      "running": false,
+      "starts": true,
+      "last_exit": 78,
+      "place": "/Users/ann/Library/LaunchAgents/nl.acme.agent.plist"
+    }
+  }
+}

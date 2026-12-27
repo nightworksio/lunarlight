@@ -1,0 +1,21 @@
+{
+  "component": "daemon",
+  "case": "task/variable",
+  "input": {
+    "scope": "user",
+    "name": "nl.acme.agent",
+    "owner": "acme",
+    "program": "C:\\Program Files\\Acme\\agent.exe",
+    "variables": [
+      [
+        "A",
+        "b"
+      ]
+    ],
+    "person": "ACME\\ann"
+  },
+  "expect": {
+    "error": "unsaid",
+    "what": "variable"
+  }
+}

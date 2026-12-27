@@ -1,0 +1,36 @@
+{
+  "component": "daemon",
+  "case": "systemd/everything",
+  "input": {
+    "scope": "user",
+    "name": "nl.acme.agent",
+    "owner": "acme",
+    "program": "/opt/acme/agent",
+    "description": "Acme's agent, 100% <local> & \"quoted\"",
+    "arguments": [
+      "serve",
+      "--port",
+      "8080"
+    ],
+    "variables": [
+      [
+        "RUST_LOG",
+        "info"
+      ],
+      [
+        "TITLE",
+        "50% \"off\" $5 \\o/"
+      ],
+      [
+        "EMPTY",
+        ""
+      ]
+    ],
+    "directory": "/srv/acme data/50%",
+    "output": "/var/log/acme agent.log",
+    "restart": "always"
+  },
+  "expect": {
+    "ok": "# Written by acme; sha256 903f62868c3266e0f1843fc81ff6dafd01a9dcfc15771c301fda38336cff6bf3\n[Unit]\nDescription=Acme's agent, 100%% <local> & \"quoted\"\n\n[Service]\nType=exec\nExecStart=\"/opt/acme/agent\" \"serve\" \"--port\" \"8080\"\nWorkingDirectory=/srv/acme data/50%%\nEnvironment=\"RUST_LOG=info\"\nEnvironment=\"TITLE=50%% \\\"off\\\" $5 \\\\o/\"\nEnvironment=\"EMPTY=\"\nStandardOutput=append:/var/log/acme agent.log\nStandardError=append:/var/log/acme agent.log\nRestart=always\nRestartSec=5\n\n[Install]\nWantedBy=default.target\n"
+  }
+}
