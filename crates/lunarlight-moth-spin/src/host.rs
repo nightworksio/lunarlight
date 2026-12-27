@@ -15,15 +15,17 @@ use lunarlight_http::Http;
 use lunarlight_moth::{App, Log, LogForm, LogLines};
 use lunarlight_queue::{KvQueue, NoVisibility, SqlQueue};
 use lunarlight_rand::SystemRandom;
-use lunarlight_store::{DynSql, StoreError};
+use lunarlight_store::{CurrentSql, StoreError};
 use lunarlight_store_spin::{Spin, SpinKv, SpinPostgres, SpinPostgresSql, SpinSql, SpinSqlite};
 
 use crate::config::{Backend, Config};
 use crate::start::{Handed, laid_out};
 
 /// The database a component keeps its state in, whichever its
-/// configuration names: Spin's SQLite or a Postgres server.
-pub type HostSql = Arc<dyn DynSql + Send>;
+/// configuration names: Spin's SQLite or a Postgres server. Neither answers
+/// what was there before the last write, so a key-value store over it signs
+/// people in and runs workflows.
+pub type HostSql = CurrentSql;
 
 /// The queue a component sends its messages to: a table of its database.
 pub type HostQueue = SqlQueue<HostSql, SystemClock>;
@@ -53,9 +55,9 @@ impl Host {
     /// The host of a component that `config` describes, which the
     /// application made: nothing of the environment is read here.
     pub(crate) fn open(config: Config) -> Self {
-        let sql: HostSql = match &config.backend {
+        let sql = match &config.backend {
             Backend::Sqlite { label, busy } => {
-                Arc::new(SpinSql::new(SpinSqlite::new(label), *busy))
+                CurrentSql::new(SpinSql::new(SpinSqlite::new(label), *busy))
             }
             Backend::Postgres { address, roots } => {
                 let server = SpinPostgres::new(address);
@@ -63,7 +65,7 @@ impl Host {
                     Some(roots) => server.trusting(roots.clone()),
                     None => server,
                 };
-                Arc::new(SpinPostgresSql::new(server))
+                CurrentSql::new(SpinPostgresSql::new(server))
             }
         };
         Self {
@@ -83,7 +85,7 @@ impl Host {
     /// own tables beside its queues' and its jobs'.
     #[must_use]
     pub fn sql(&self) -> HostSql {
-        Arc::clone(&self.sql)
+        self.sql.clone()
     }
 
     /// A client of outbound HTTP that sends what `policy` allows, through
