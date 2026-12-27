@@ -32,7 +32,7 @@ from functools import partial
 from typing import Any, Final, NamedTuple, final
 
 import lunarlight_native
-from lunarlight.secret import REDACTED, Secret, SecretText, instant
+from lunarlight.secret import REDACTED, Lent, Secret, SecretText, instant
 from lunarlight_native import Failed, Failure, Fault, whole
 from lunarlight_native import _native as native
 
@@ -294,31 +294,6 @@ class Sighting(NamedTuple):
     """The line that is on, from 1, as an editor counts lines."""
 
 
-class _Lent(NamedTuple):
-    """The secrets a call hands the engine beside its JSON, which names each
-    by its place: the value at that place in what :meth:`expose` answers, for
-    the engine alone, and its name at the same place in :meth:`names`. No
-    secret is written into JSON, and no value is held where a traceback that
-    shows a frame's locals would show it."""
-
-    secrets: list[Secret]
-
-    def place(self, secret: Secret) -> int:
-        """The place of ``secret``, which is added."""
-        if not isinstance(secret, Secret):
-            raise TypeError("a known or handed value is a Secret, and so is a marker key")
-        self.secrets.append(secret)
-        return len(self.secrets) - 1
-
-    def expose(self) -> list[str]:
-        """The value of each, for the engine and nothing else."""
-        return [secret.expose() for secret in self.secrets]
-
-    def names(self) -> list[str | None]:
-        """The name of each."""
-        return [secret.name for secret in self.secrets]
-
-
 def _rules(
     marker: str,
     keys: Keys | None,
@@ -328,11 +303,11 @@ def _rules(
     references: Keys | None = None,
     handed: Iterable[Secret] = (),
     marker_key: Secret | None = None,
-) -> tuple[str, _Lent]:
+) -> tuple[str, Lent]:
     """The rules, written as the engine reads them, what is left out being
     what ships, and the secrets they know, hand and draw markers with, lent
     beside them."""
-    lent = _Lent([])
+    lent = Lent()
     rules: dict[str, Any] = {"marker": marker, "named_known": named_known}
     if keys is not None:
         rules["keys"] = keys._written()
@@ -566,7 +541,7 @@ class Gate:
     _native: native.Gate
 
     def __init__(self, secrets: Iterable[Secret]) -> None:
-        lent = _Lent([])
+        lent = Lent()
         for secret in secrets:
             lent.place(secret)
         try:
@@ -744,13 +719,9 @@ class Learned:
         one that carries when it expires as :meth:`keep_until` holds it,
         however often it is sent, and any other for the seconds retained
         after it was last sent."""
-        lent = _Lent([])
-        pieces = [
-            {"secret": lent.place(segment)} if isinstance(segment, Secret) else {"plain": segment}
-            for segment in text.segments
-        ]
-        expires = [_expires(segment) for segment in text.segments if isinstance(segment, Secret)]
-        written = json.dumps(pieces)
+        lent = Lent()
+        written = json.dumps(lent.pieces(text))
+        expires = [_expires(secret) for secret in text.secrets()]
         self._call(lambda: self._native.sent(written, lent.expose(), lent.names(), expires))
 
     def many(self) -> int:
