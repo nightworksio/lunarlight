@@ -103,8 +103,8 @@ pub struct Roots<'a> {
     pub pem: &'a str,
 }
 
-/// A client's certificate and its key, shown to a service that asks who
-/// connects.
+/// A certificate and its key: a client's, shown to a service that asks who
+/// connects, or a server's, shown to whoever connects.
 ///
 /// The key stays a [`Secret`] until it is read, once, into the form rustls
 /// holds a key in.
@@ -149,7 +149,7 @@ fn made(accepting: &Accepting<'_>, provider: CryptoProvider) -> Result<ClientCon
     match accepting.identity {
         None => Ok(config.with_no_client_auth()),
         Some(identity) => {
-            let (chain, key) = shown(identity)?;
+            let (chain, key) = shown(identity, |reason| TlsError::Identity { reason })?;
             config
                 .with_client_auth_cert(chain, key)
                 .map_err(|error| TlsError::Identity {
@@ -163,10 +163,10 @@ fn made(accepting: &Accepting<'_>, provider: CryptoProvider) -> Result<ClientCon
 ///
 /// What is wrong with the key is said in words of this crate's own: a
 /// reader's account of a key it could not read may quote a piece of it.
-fn shown(
+pub(crate) fn shown(
     identity: Identity<'_>,
+    unread: fn(String) -> TlsError,
 ) -> Result<(Vec<CertificateDer<'static>>, PrivateKeyDer<'static>), TlsError> {
-    let unread = |reason: String| TlsError::Identity { reason };
     let chain: Vec<CertificateDer<'static>> =
         CertificateDer::pem_slice_iter(identity.chain.as_bytes())
             .collect::<Result<_, _>>()
@@ -181,22 +181,31 @@ fn shown(
 
 /// The Mozilla roots, and `roots` beside them.
 fn trusted(roots: Option<Roots<'_>>) -> Result<RootCertStore, TlsError> {
-    let mut trusted: RootCertStore = webpki_roots::TLS_SERVER_ROOTS.iter().cloned().collect();
-    if let Some(roots) = roots {
-        let unread = |reason: String| TlsError::Roots {
-            origin: roots.origin.to_owned(),
-            reason,
-        };
-        let held = trusted.len();
-        for certificate in CertificateDer::pem_slice_iter(roots.pem.as_bytes()) {
-            let certificate = certificate.map_err(|error| unread(error.to_string()))?;
-            trusted
-                .add(certificate)
-                .map_err(|error| unread(error.to_string()))?;
-        }
-        if trusted.len() == held {
-            return Err(unread("there is no certificate in them".to_owned()));
-        }
+    let public: RootCertStore = webpki_roots::TLS_SERVER_ROOTS.iter().cloned().collect();
+    match roots {
+        Some(roots) => beside(public, roots),
+        None => Ok(public),
+    }
+}
+
+/// `trusted`, and `roots` beside them.
+pub(crate) fn beside(
+    mut trusted: RootCertStore,
+    roots: Roots<'_>,
+) -> Result<RootCertStore, TlsError> {
+    let unread = |reason: String| TlsError::Roots {
+        origin: roots.origin.to_owned(),
+        reason,
+    };
+    let held = trusted.len();
+    for certificate in CertificateDer::pem_slice_iter(roots.pem.as_bytes()) {
+        let certificate = certificate.map_err(|error| unread(error.to_string()))?;
+        trusted
+            .add(certificate)
+            .map_err(|error| unread(error.to_string()))?;
+    }
+    if trusted.len() == held {
+        return Err(unread("there is no certificate in them".to_owned()));
     }
     Ok(trusted)
 }
@@ -253,7 +262,7 @@ impl ServerCertVerifier for Pinned {
     }
 }
 
-/// Why a client's TLS could not be made.
+/// Why TLS could not be made.
 #[derive(Debug, Clone, PartialEq, Eq)]
 #[non_exhaustive]
 pub enum TlsError {
@@ -267,6 +276,11 @@ pub enum TlsError {
     },
     /// The certificate shown, or its key, cannot be read.
     Identity {
+        /// Why, without the key.
+        reason: String,
+    },
+    /// The certificate a server shows, or its key, cannot be read.
+    Certificate {
         /// Why, without the key.
         reason: String,
     },
@@ -285,6 +299,7 @@ impl TlsError {
         match self {
             Self::Roots { .. } => "roots",
             Self::Identity { .. } => "identity",
+            Self::Certificate { .. } => "certificate",
             Self::Unmade { .. } => "unmade",
         }
     }
@@ -301,6 +316,9 @@ impl fmt::Display for TlsError {
             }
             Self::Identity { reason } => {
                 write!(f, "the client's certificate could not be read: {reason}")
+            }
+            Self::Certificate { reason } => {
+                write!(f, "the server's certificate could not be read: {reason}")
             }
             Self::Unmade { reason } => write!(f, "TLS could not be set up: {reason}"),
         }

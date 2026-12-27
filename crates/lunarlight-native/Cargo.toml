@@ -1,6 +1,6 @@
 [package]
 name = "lunarlight-native"
-description = "What the native adapters share: the TLS a client speaks, its proxies and the system resolver"
+description = "What the native adapters share: the TLS a client and a server speak, a client's proxies and the system resolver"
 version.workspace = true
 edition.workspace = true
 rust-version.workspace = true

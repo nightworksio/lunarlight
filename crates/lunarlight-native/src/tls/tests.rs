@@ -228,6 +228,13 @@ fn each_error_reads_as_a_sentence_and_names_its_kind() {
             "the client's certificate could not be read: it is empty",
         ),
         (
+            TlsError::Certificate {
+                reason: reason.clone(),
+            },
+            "certificate",
+            "the server's certificate could not be read: it is empty",
+        ),
+        (
             TlsError::Unmade { reason },
             "unmade",
             "TLS could not be set up: it is empty",
