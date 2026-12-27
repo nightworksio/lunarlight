@@ -130,6 +130,38 @@ impl<'a> Said<'a> {
         }
     }
 
+    /// The same, with each text, and each of a list, as `held` answers it,
+    /// whoever may see it, and those of a nested message: for whoever keeps
+    /// what was said and has to withhold from it what was in a text.
+    #[must_use]
+    pub fn with_texts(self, held: &mut dyn FnMut(&str) -> String) -> Self {
+        self.each(&mut |argument| argument.with_texts(held))
+    }
+
+    /// The same with every value [withheld](Argument::Withheld), a nested
+    /// message's too, but a [`Name`](crate::Name), which is one of the
+    /// program's own words and no value.
+    #[must_use]
+    pub fn without_values(self) -> Self {
+        self.each(&mut |argument| match argument {
+            Argument::Name(name) => Argument::Name(name),
+            Argument::Said(said) => Argument::Said(said.without_values()),
+            _ => Argument::Withheld,
+        })
+    }
+
+    /// The same with each argument as `made` answers it.
+    fn each(self, made: &mut dyn FnMut(Argument<'a>) -> Argument<'a>) -> Self {
+        let arguments = self.arguments.into_iter().map(|given| Given {
+            argument: made(given.argument),
+            ..given
+        });
+        Self {
+            id: self.id,
+            arguments: arguments.collect(),
+        }
+    }
+
     /// Whether whoever reads the message may see all of it: no argument is
     /// private or withheld, a nested message's neither.
     #[must_use]

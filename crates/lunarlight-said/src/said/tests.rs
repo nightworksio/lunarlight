@@ -1,5 +1,5 @@
 use super::*;
-use crate::{Name, Whole};
+use crate::{List, Name, Whole};
 
 /// A message with a public and a private argument, and one within it with
 /// one of each.
@@ -47,6 +47,43 @@ fn what_is_shown_holds_no_private_argument_however_deep() {
         .private("name", Argument::Withheld)
         .public("because", inner);
     assert_eq!(shown, expected);
+}
+
+/// A message with an argument of a text, of a list and of each other kind.
+fn every() -> Said<'static> {
+    sent().public("texts", List::of(&["a", "b"])).into_owned()
+}
+
+#[test]
+fn each_text_is_held_wherever_it_is_and_whoever_may_see_it() {
+    let mut seen = Vec::new();
+    let held = every().with_texts(&mut |text| {
+        seen.push(text.to_owned());
+        text.to_uppercase()
+    });
+    assert_eq!(seen, ["Robert", "/home/robert", "a", "b"]);
+    let inner = Said::new("acme.inner")
+        .public("kind", Name::of("plain"))
+        .private("path", "/HOME/ROBERT");
+    let expected = Said::new("acme.outer")
+        .public("most", Whole::from(3_u8))
+        .private("name", "ROBERT")
+        .public("because", inner)
+        .public("texts", List::of(&["A", "B"]));
+    assert_eq!(held, expected);
+}
+
+#[test]
+fn a_message_without_its_values_keeps_its_names() {
+    let inner = Said::new("acme.inner")
+        .public("kind", Name::of("plain"))
+        .private("path", Argument::Withheld);
+    let expected = Said::new("acme.outer")
+        .public("most", Argument::Withheld)
+        .private("name", Argument::Withheld)
+        .public("because", inner)
+        .public("texts", Argument::Withheld);
+    assert_eq!(every().without_values(), expected);
 }
 
 /// Withheld is what a private argument leaves as, however it is marked.

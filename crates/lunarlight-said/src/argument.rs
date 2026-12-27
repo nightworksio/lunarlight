@@ -36,6 +36,19 @@ pub enum Argument<'a> {
 }
 
 impl Argument<'_> {
+    /// The argument with each text in it as `held` answers it.
+    pub(crate) fn with_texts(self, held: &mut dyn FnMut(&str) -> String) -> Self {
+        match self {
+            Self::Text(text) => Self::Text(Cow::Owned(held(&text))),
+            Self::List(list) => {
+                let texts = list.texts().map(|text| Cow::Owned(held(text)));
+                Self::List(List(texts.collect()))
+            }
+            Self::Said(said) => Self::Said(said.with_texts(held)),
+            other => other,
+        }
+    }
+
     /// The argument, holding every text itself.
     #[must_use]
     pub fn into_owned(self) -> Argument<'static> {
