@@ -1,0 +1,8 @@
+description = 'Recorded HTTP exchanges, scrubbed and played back.'
+
+dependencies {
+    api project(':engine')
+    api project(':secret')
+    api project(':redact')
+    implementation project(':engine-full')
+}
