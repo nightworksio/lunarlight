@@ -59,6 +59,9 @@ not be kept unwraps to what your store said. A key is a `Key` or a
 `PrivateKey` made from a `secret.Secret`, and is shown as that secret's
 redaction wherever Go shows a value.
 
+A `Delivery` and a `Signing` are shown with their URL's credentials withheld
+and their body by its length, and a `Header` by its name.
+
 Every answer is the engine's, the answer of the Rust crate and every other
 language's package to the cases of `vectors/webhook/`, which `go test` runs,
 signing every delivery again to the same answer.

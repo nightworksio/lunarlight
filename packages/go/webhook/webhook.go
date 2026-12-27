@@ -1,10 +1,15 @@
 package webhook
 
 import (
+	"encoding/json"
 	"errors"
+	"fmt"
+	"io"
+	"log/slog"
 	"maps"
 	"net/http"
 	"slices"
+	"strconv"
 	"strings"
 	"time"
 
@@ -229,6 +234,22 @@ type Header struct {
 	Name  string
 	Value string
 }
+
+// String names the header by its name and the length of its value, which
+// may be a signature or a token. Its JSON is the two as they are, for
+// whoever keeps a delivery to verify it later.
+func (h Header) String() string {
+	return "Header(" + h.Name + ", " + strconv.Itoa(len(h.Value)) + " bytes)"
+}
+
+// GoString is as String.
+func (h Header) GoString() string { return h.String() }
+
+// Format writes String, whatever the verb.
+func (h Header) Format(state fmt.State, _ rune) { _, _ = io.WriteString(state, h.String()) }
+
+// LogValue is String.
+func (h Header) LogValue() slog.Value { return slog.StringValue(h.String()) }
 
 // HeadersOf is the headers of an http.Header, each value of a name in its
 // order and the names in the order of their text: an http.Header keeps no
@@ -569,6 +590,42 @@ type Delivery struct {
 	MostSignatures *int
 }
 
+// String names the delivery by its vendor, the names of its headers, and
+// the method and the URL it was sent to, the URL without its credentials:
+// a webhook's often has a secret in it. Its body is shown by its length.
+func (d Delivery) String() string {
+	names := make([]string, 0, len(d.Headers))
+	for _, header := range d.Headers {
+		names = append(names, header.Name)
+	}
+	return "Delivery(" + shown(d.Vendor, d.Method, d.URL, d.Body) + ", [" + strings.Join(names, " ") + "])"
+}
+
+// GoString is as String.
+func (d Delivery) GoString() string { return d.String() }
+
+// Format writes String, whatever the verb.
+func (d Delivery) Format(state fmt.State, _ rune) { _, _ = io.WriteString(state, d.String()) }
+
+// MarshalJSON writes String.
+func (d Delivery) MarshalJSON() ([]byte, error) { return json.Marshal(d.String()) }
+
+// LogValue is String.
+func (d Delivery) LogValue() slog.Value { return slog.StringValue(d.String()) }
+
+// shown is what a delivery's String says of the vendor, the method, the URL
+// and the body of one.
+func shown(vendor, method, url string, body []byte) string {
+	said := []string{strconv.Itoa(len(body)) + " bytes"}
+	if sent := strings.TrimSpace(method + " " + secret.WithoutCredentials(url)); sent != "" {
+		said = slices.Insert(said, 0, sent)
+	}
+	if vendor != "" {
+		said = slices.Insert(said, 0, vendor)
+	}
+	return strings.Join(said, ", ")
+}
+
 // Verify is the delivery, verified. It refuses one that is not its
 // vendor's with a [*RefusedError].
 func Verify(delivery Delivery) (*Verified, error) {
@@ -622,6 +679,24 @@ type Signing struct {
 	Method string
 	URL    string
 }
+
+// String names what is signed as [Delivery.String] names a delivery, and
+// nothing of the key.
+func (s Signing) String() string {
+	return "Signing(" + shown(s.Vendor, s.Method, s.URL, s.Body) + ")"
+}
+
+// GoString is as String.
+func (s Signing) GoString() string { return s.String() }
+
+// Format writes String, whatever the verb.
+func (s Signing) Format(state fmt.State, _ rune) { _, _ = io.WriteString(state, s.String()) }
+
+// MarshalJSON writes String.
+func (s Signing) MarshalJSON() ([]byte, error) { return json.Marshal(s.String()) }
+
+// LogValue is String.
+func (s Signing) LogValue() slog.Value { return slog.StringValue(s.String()) }
 
 // Sign is the headers that sign the delivery. It refuses, with an
 // [*UnsignedError], where the scheme does not sign with the key, or signs
