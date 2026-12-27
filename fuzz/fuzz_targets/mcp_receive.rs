@@ -4,8 +4,8 @@
 //! question has a ticket of its own that is answered once, a cancelled
 //! one is answered no more, and a session never goes back a phase.
 //!
-//! The first byte chooses the revision the session speaks and whether its
-//! limits are small; the rest is the messages, one a line.
+//! The first byte chooses the revision the session speaks, or that it is on
+//! a transport of lines, and whether its limits are small; the rest is the messages, one a line.
 
 #![no_main]
 
@@ -71,7 +71,11 @@ fuzz_target!(|data: &[u8]| {
     let revision = Revision::ALL[usize::from(first % 3)];
     let phase = [Phase::New, Phase::Greeted, Phase::Ready][usize::from((first >> 2) % 3)];
     let server = server(limits);
-    let mut session = Session::resumed(revision, phase);
+    let mut session = if first & 0x40 == 0 {
+        Session::resumed(revision, phase)
+    } else {
+        Session::on_lines()
+    };
     let mut seen = Vec::new();
     for line in rest.split(|byte| *byte == b'\n') {
         let Ok(message) = std::str::from_utf8(line) else {
