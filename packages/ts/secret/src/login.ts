@@ -4,7 +4,7 @@
 import { classOf, cut, isWhite, upper } from '@nightworksio/lunarlight-bytes';
 
 import { ALPHABETIC, LOWERCASE, NUMERIC } from './data.ts';
-import { CREDENTIAL_WORDS } from './names.ts';
+import { CREDENTIAL_ENDINGS, CREDENTIAL_WORDS, plainName } from './names.ts';
 
 /**
  * Headers whose whole value is a credential, whatever it is written in. A scheme comes first and
@@ -80,10 +80,33 @@ export function readsAsSetting(name: string, value: string): boolean {
     return namesAField(name) || words(value).length === 1;
 }
 
-/** Whether a path segment names a credential, so the segment after it is that credential. */
+/**
+ * Words that name a credential where a path segment holds one whole, beside the credential words and
+ * what the name of a credential ends with.
+ */
+export const SEGMENT_WORDS: readonly string[] = ['PASSCODE', 'PASSKEY'];
+
+/**
+ * Whether a path segment names a credential, so the segment after it is that credential: one of its
+ * words does, whole. `/keys/` and `/accessTokens/` do, while `/keyboard/` and `/monkey/` only hold
+ * the letters. A word is written in one case or with a capital first, and stands between digits,
+ * separators and changes of case; a letter outside ASCII is part of one, and has no case here.
+ */
 export function namesAKey(segment: string): boolean {
-    const raised = upper(segment);
-    return CREDENTIAL_WORDS.some((marker) => raised.includes(marker));
+    const words = segment.match(/[A-Z]+(?![a-z\u0080-\uffff])|[A-Z]?[a-z\u0080-\uffff]+/g) ?? [];
+    return words.some((word) => {
+        const raised = upper(word);
+        return isCredential(raised) || isCredential(raised.replace(/S$/, ''));
+    });
+}
+
+/** Whether `word`, in capitals, is a credential's name or ends with one. */
+function isCredential(word: string): boolean {
+    return (
+        CREDENTIAL_WORDS.includes(word) ||
+        SEGMENT_WORDS.includes(word) ||
+        CREDENTIAL_ENDINGS.some((ending) => word.endsWith(upper(plainName(ending))))
+    );
 }
 
 /** Where in `text` the first code unit `ends` takes is, or its length where there is none. */
