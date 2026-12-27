@@ -1,6 +1,7 @@
 import { type Code, type Severity, uri } from './code.ts';
 import { type Member, withMember } from './member.ts';
 import { s } from './tried.ts';
+import type { Message, Said } from '@nightworksio/lunarlight-said';
 import { withheldText } from '@nightworksio/lunarlight-secret';
 
 /** The media type of a problem document (RFC 9457). */
@@ -23,10 +24,25 @@ export interface Document {
     readonly severity: Severity;
     /** Whole seconds until asking again may succeed, where that is known. */
     readonly retry_after?: number;
+    /**
+     * What `detail`, `means` and `todo` say in no language, each by that name, where they are
+     * messages.
+     */
+    readonly message?: Readonly<Record<'detail' | 'means' | 'todo', ReturnType<Said['toJSON']>>>;
     /** The problem that led to this one, as a document of its own, where there is one. */
     readonly cause?: Document;
     /** Each extension member, by its name: the value its JSON reads as. */
     readonly [member: string]: unknown;
+}
+
+/** What a problem's three sentences say, each the id of a message with its arguments. */
+export interface Sentences {
+    /** What happened. */
+    readonly what: Said;
+    /** What it means for the reader. */
+    readonly means: Said;
+    /** What to do about it. */
+    readonly todo: Said;
 }
 
 /** What a problem carries beside its explanation. */
@@ -77,6 +93,8 @@ export class Problem extends Error {
     declare readonly cause: Problem | undefined;
     /** Its extension members, in the order they were given. */
     #members: readonly Member[] = [];
+    /** What its sentences say in no language, where they are messages. */
+    #said: Sentences | undefined;
 
     /** @throws TypeError where the wait is not a number of milliseconds of none or more. */
     constructor(
@@ -97,6 +115,26 @@ export class Problem extends Error {
             throw new TypeError(`a wait of ${String(retryAfterMs)} ms is no wait`);
         }
         this.retryAfter = retryAfterMs === undefined ? undefined : Math.ceil(retryAfterMs / 1000);
+    }
+
+    /**
+     * The problem `code` whose three sentences are messages: what happened, what it means and what
+     * to do, each in English as the constructor takes it, with its id and its arguments kept beside
+     * it. The document holds those in its member `message`, for whoever shows it in another
+     * language.
+     *
+     * The document writes the English whole, so an argument that is private belongs in the detail,
+     * which no document holds, and not in one of the three.
+     */
+    static saying(code: Code, what: Message, means: Message, todo: Message): Problem {
+        const made = new Problem(code, what.english, means.english, todo.english);
+        made.#said = { what: what.said, means: means.said, todo: todo.said };
+        return made;
+    }
+
+    /** What its three sentences say in no language, where {@link Problem.saying} made it. */
+    get said(): Sentences | undefined {
+        return this.#said;
     }
 
     /** What it carries beside its explanation, to make another like it. */
@@ -122,6 +160,7 @@ export class Problem extends Error {
             this.#beside(),
         );
         made.#members = this.#members;
+        made.#said = this.#said;
         return made;
     }
 
@@ -182,6 +221,7 @@ export class Problem extends Error {
     #again(beside: Beside): Problem {
         const made = new Problem(this.code, this.what, this.means, this.todo, undefined, beside);
         made.#members = this.#members;
+        made.#said = this.#said;
         return Object.assign(made, { detail: this.detail });
     }
 
@@ -205,9 +245,10 @@ export class Problem extends Error {
         return this.message;
     }
 
-    /** The members every document has, and its wait where it has one. */
+    /** The members every document has, its wait where it has one, and what its sentences say. */
     #own(): Document {
         const { declaration } = this.code;
+        const said = this.#said;
         return {
             type: uri(declaration),
             title: declaration.title,
@@ -218,6 +259,15 @@ export class Problem extends Error {
             todo: this.todo,
             severity: this.severity,
             ...(this.retryAfter === undefined ? {} : { retry_after: this.retryAfter }),
+            ...(said === undefined
+                ? {}
+                : {
+                      message: {
+                          detail: said.what.toJSON(),
+                          means: said.means.toJSON(),
+                          todo: said.todo.toJSON(),
+                      },
+                  }),
         };
     }
 

@@ -393,8 +393,9 @@ const BUDGETS: Readonly<Record<string, number>> = {
     // With `Retry`, whose waits are `backoff`'s; the withholder it re-exports is `secret`'s. Raised
     // for a document's extension members: the names a document writes itself, a name, a count, a
     // length and a depth each held to its bound, and the sentence of each of the seven refusals,
-    // which is most of it; the trim and UTF-8 are `bytes`'.
-    problem: 2_800,
+    // which is most of it; the trim and UTF-8 are `bytes`'. Raised for a
+    // problem made of messages, and what they say written into its document.
+    problem: 3_100,
     // What a text is: the readers of an address, a media type, a path, a number, the patterns of
     // printf and of a date in three families of letters, a regular expression's constructs, class
     // names and an identifier's style, each over code units or characters, and the count of letters

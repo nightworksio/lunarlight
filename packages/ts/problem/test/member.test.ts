@@ -112,6 +112,7 @@ test('a name the document writes itself is reserved', () => {
         'severity',
         'retry_after',
         'cause',
+        'message',
     ];
     for (const name of reserved) {
         expect(refused(aProblem(), name, '1'), name).toBe('reserved');

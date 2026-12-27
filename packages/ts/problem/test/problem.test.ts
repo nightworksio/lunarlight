@@ -2,6 +2,8 @@ import { inspect } from 'node:util';
 
 import { expect, test } from 'vitest';
 
+import { Message, privately, publicly, text } from '@nightworksio/lunarlight-said';
+
 import { type Explain, PROBLEM, Problem, codes, folded, respond } from '../src/index.ts';
 
 const { ACME_E0001, LATE } = codes('https://acme.example/errors', {
@@ -168,4 +170,49 @@ test('a typed error becomes a problem under the code it is given', () => {
     const problem = shipped.explain(ACME_E0001);
     expect(problem.code).toBe(ACME_E0001);
     expect(problem.what).toBe('what');
+});
+
+/** A problem whose sentences are messages, the first with an argument its reader may not see. */
+const ofMessages = () =>
+    Problem.saying(
+        ACME_E0001,
+        new Message('acme.shipped.what', 'Order 7 shipped.', [
+            publicly('order', text('7')),
+            privately('customer', text('Robert')),
+        ]),
+        new Message('acme.shipped.means', 'It cannot be changed.'),
+        new Message('acme.shipped.todo', 'Return it.'),
+    );
+
+test('a problem of messages says their English and keeps what they say', () => {
+    const problem = ofMessages();
+    expect([problem.what, problem.means, problem.todo]).toEqual([
+        'Order 7 shipped.',
+        'It cannot be changed.',
+        'Return it.',
+    ]);
+    expect([problem.said?.what.id, problem.said?.means.id, problem.said?.todo.id]).toEqual([
+        'acme.shipped.what',
+        'acme.shipped.means',
+        'acme.shipped.todo',
+    ]);
+    expect(aProblem().said).toBeUndefined();
+    expect(inspect(problem)).not.toContain('Robert');
+});
+
+test('what a problem says is in its document between its wait and its cause', () => {
+    const problem = ofMessages()
+        .withDetail('carrier answered 200')
+        .withMember('cut', 'false')
+        .withRetryAfter(2_000)
+        .causedBy(aProblem());
+    const said =
+        '"retry_after":2,"message":{' +
+        '"detail":{"id":"acme.shipped.what","arguments":{"order":"7","customer":null}},' +
+        '"means":{"id":"acme.shipped.means","arguments":{}},' +
+        '"todo":{"id":"acme.shipped.todo","arguments":{}}},"cause":{';
+    expect(problem.document()).toContain(said);
+    expect(problem.document().endsWith('},"cut":false}')).toBe(true);
+    expect(problem.toJSON().message?.means).toEqual({ id: 'acme.shipped.means', arguments: {} });
+    expect(aProblem().toJSON().message).toBeUndefined();
 });

@@ -31,6 +31,7 @@ const RESERVED: ReadonlySet<string> = new Set([
     'severity',
     'retry_after',
     'cause',
+    'message',
 ]);
 
 /** The whitespace JSON lets stand around a value. */

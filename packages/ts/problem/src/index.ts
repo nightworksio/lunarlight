@@ -30,6 +30,7 @@ export {
     PROBLEM,
     Problem,
     Repeated,
+    type Sentences,
     folded,
     respond,
 } from './problem.ts';

@@ -70,6 +70,14 @@ White space is what Unicode and Rust call white space, which is not what
 `String.prototype.trim` takes away: a line is split and trimmed as the Rust
 crate splits and trims it.
 
+## In another language
+
+`Problem.saying(code, what, means, todo)` takes three messages of
+`@nightworksio/lunarlight-said` in place of three texts. The document holds
+their English, and in its member `message` what each says in no language: an
+id with its public arguments, by the names `detail`, `means` and `todo`.
+Whoever shows the problem in another language finds the sentence by them.
+
 ## Extension members
 
 `withMember(name, value)` adds an extension member of RFC 9457 to the
