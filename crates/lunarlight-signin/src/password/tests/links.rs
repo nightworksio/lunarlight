@@ -33,7 +33,12 @@ fn reset(book: &Book, held: &Ports, token: &str, new: &str) -> Result<(), SignIn
 
 /// What setting the password a reset's `token` opens answers, over the
 /// store `kv` in place of the one `held` holds.
-fn reset_over<K: Kv>(book: &Book, held: &Ports, kv: &K, token: &str) -> Result<(), SignInRefusal> {
+fn reset_over<K: Kv + Current>(
+    book: &Book,
+    held: &Ports,
+    kv: &K,
+    token: &str,
+) -> Result<(), SignInRefusal> {
     let ports = PasswordPorts {
         accounts: book,
         kv,

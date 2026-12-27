@@ -32,6 +32,8 @@ impl Amid<'_> {
     }
 }
 
+impl Current for Amid<'_> {}
+
 impl Kv for Amid<'_> {
     async fn get(&self, key: &[String]) -> Result<Option<Stamped>, StoreError> {
         self.reached().await;
@@ -71,7 +73,7 @@ enum Renews {
 const RENEWS: [Renews; 2] = [Renews::Rotate, Renews::EndOthers];
 
 impl Renews {
-    async fn run<K: Kv>(
+    async fn run<K: Kv + Current>(
         self,
         kv: &K,
         held: &Ports,
@@ -99,7 +101,7 @@ enum Leaves {
 const LEAVES: [Leaves; 3] = [Leaves::End, Leaves::SignOut, Leaves::SignIn];
 
 impl Leaves {
-    async fn run<K: Kv>(
+    async fn run<K: Kv + Current>(
         self,
         kv: &K,
         held: &Ports,
@@ -394,6 +396,8 @@ fn a_sign_out_the_store_did_not_answer_is_asked_again() {
 /// whose connection closed before its answer came.
 struct Unheard<'k>(&'k FakeKv);
 
+impl Current for Unheard<'_> {}
+
 impl Kv for Unheard<'_> {
     async fn get(&self, key: &[String]) -> Result<Option<Stamped>, StoreError> {
         self.0.get(key).await
@@ -442,6 +446,8 @@ struct Behind<'k> {
     key: Vec<String>,
     was: Option<Stamped>,
 }
+
+impl Current for Behind<'_> {}
 
 impl Kv for Behind<'_> {
     async fn get(&self, key: &[String]) -> Result<Option<Stamped>, StoreError> {

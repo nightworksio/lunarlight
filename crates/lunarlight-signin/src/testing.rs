@@ -14,7 +14,7 @@ use jiff::Timestamp;
 use lunarlight_crypto::SharedKey;
 use lunarlight_http::SetCookie;
 use lunarlight_secret::Secret;
-use lunarlight_store::{Kv, Pair, Stamped, StoreError, Versionstamp};
+use lunarlight_store::{Current, Kv, Pair, Stamped, StoreError, Versionstamp};
 use lunarlight_testkit::{FakeClock, FakeKv, FakeRandom, answered as polled, sendable};
 
 use crate::account::Unkept;
@@ -87,6 +87,8 @@ impl<'k> Failing<'k> {
     }
 }
 
+impl Current for Failing<'_> {}
+
 impl Kv for Failing<'_> {
     fn get(
         &self,
@@ -137,6 +139,8 @@ impl<'k> Crowded<'k> {
         }
     }
 }
+
+impl Current for Crowded<'_> {}
 
 impl Kv for Crowded<'_> {
     async fn get(&self, key: &[String]) -> Result<Option<Stamped>, StoreError> {
@@ -237,6 +241,8 @@ impl<'p> Between<'p> {
     }
 }
 
+impl Current for Between<'_> {}
+
 impl Kv for Between<'_> {
     fn get(
         &self,
@@ -295,6 +301,8 @@ impl<'k> Counting<'k> {
         self.calls.lock().unwrap().push((call, kind));
     }
 }
+
+impl Current for Counting<'_> {}
 
 impl Kv for Counting<'_> {
     fn get(

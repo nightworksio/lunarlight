@@ -20,7 +20,7 @@ use std::time::Duration;
 use lunarlight_clock::whole_seconds;
 use lunarlight_json::New;
 use lunarlight_rand::Random;
-use lunarlight_store::Kv;
+use lunarlight_store::{Current, Kv};
 
 use super::{Kept, Session, Sessions, Started};
 use crate::kept::{self, CONTENDED, Record, TRIES};
@@ -99,7 +99,7 @@ impl Sessions {
         now: i64,
     ) -> Result<Started, SignInRefusal>
     where
-        K: Kv + ?Sized,
+        K: Kv + Current + ?Sized,
         R: Random + ?Sized,
     {
         let times = (session.created, now);
@@ -136,7 +136,7 @@ impl Sessions {
         at: Option<i64>,
     ) -> Result<(), SignInRefusal>
     where
-        K: Kv + ?Sized,
+        K: Kv + Current + ?Sized,
     {
         for _ in 0..=RENEWALS {
             let Some(mark) = removed_or_marked(kv, &key).await? else {

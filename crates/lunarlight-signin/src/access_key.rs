@@ -25,7 +25,7 @@ use lunarlight_clock::{Clock, whole_second, whole_seconds};
 use lunarlight_json::New;
 use lunarlight_rand::Random;
 use lunarlight_secret::{Secret, same};
-use lunarlight_store::Kv;
+use lunarlight_store::{Current, Kv};
 use lunarlight_token::{HASH_PREFIX, Hash};
 
 use crate::bearer::Bearers;
@@ -301,7 +301,7 @@ impl AccessKeys {
     ) -> Result<MadeKey, SignInRefusal>
     where
         A: Contacts + ?Sized,
-        K: Kv + ?Sized,
+        K: Kv + Current + ?Sized,
         R: Random + ?Sized,
         C: Clock + ?Sized,
     {
@@ -374,7 +374,7 @@ impl AccessKeys {
         headers: &HeaderMap,
     ) -> Result<AccessKey, SignInRefusal>
     where
-        K: Kv + ?Sized,
+        K: Kv + Current + ?Sized,
         C: Clock + ?Sized,
     {
         let presented = Bearers::presented(headers)?;
@@ -424,7 +424,7 @@ impl AccessKeys {
         subject: &str,
     ) -> Result<Vec<ListedKey>, SignInRefusal>
     where
-        K: Kv + ?Sized,
+        K: Kv + Current + ?Sized,
         C: Clock + ?Sized,
     {
         let now = whole_second(clock.now());
@@ -465,7 +465,7 @@ impl AccessKeys {
     /// not answer, the key then revoked or not.
     pub async fn revoke<K>(&self, kv: &K, subject: &str, id: &str) -> Result<(), SignInRefusal>
     where
-        K: Kv + ?Sized,
+        K: Kv + Current + ?Sized,
     {
         const MISSING: SignInRefusal = SignInRefusal::NotFound { hidden: None };
         let hash = identified(id).ok_or(MISSING)?;
@@ -476,7 +476,7 @@ impl AccessKeys {
     /// `key` of `subject` removed, and its place in their list after it.
     async fn forget<K>(&self, kv: &K, subject: &str, key: &AccessKey) -> Result<(), SignInRefusal>
     where
-        K: Kv + ?Sized,
+        K: Kv + Current + ?Sized,
     {
         let mut listed = self.owned.of_token(subject);
         listed.push(key.id.clone());
@@ -488,7 +488,7 @@ impl AccessKeys {
     /// their sessions.
     async fn under<K>(&self, kv: &K, subject: &str) -> Result<Option<i64>, SignInRefusal>
     where
-        K: Kv + ?Sized,
+        K: Kv + Current + ?Sized,
     {
         match &self.held {
             Some(sessions) => sessions.under(kv, subject).await.map(Some),
@@ -504,7 +504,7 @@ impl AccessKeys {
         hash: &Hash,
     ) -> Result<Option<AccessKey>, SignInRefusal>
     where
-        K: Kv + ?Sized,
+        K: Kv + Current + ?Sized,
     {
         let stamped = kept::read(kv, &self.keys.of_hash(hash)).await?;
         let key = stamped.and_then(|stamped| AccessKey::read(hash, &stamped.value));

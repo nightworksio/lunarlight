@@ -2,7 +2,7 @@ use std::future::Future;
 use std::sync::atomic::{AtomicBool, Ordering};
 
 use lunarlight_http::{Method, UnansweredKind};
-use lunarlight_store::{Kv, Pair, Stamped, StoreError, Versionstamp};
+use lunarlight_store::{Current, Kv, Pair, Stamped, StoreError, Versionstamp};
 use lunarlight_testkit::{FakeKv, FakeRandom, ScriptedHttp};
 
 use super::*;
@@ -208,6 +208,8 @@ struct Overtaken<'k> {
     kv: &'k FakeKv,
     overtaken: AtomicBool,
 }
+
+impl Current for Overtaken<'_> {}
 
 impl Kv for Overtaken<'_> {
     fn get(

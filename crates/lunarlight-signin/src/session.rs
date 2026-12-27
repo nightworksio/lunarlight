@@ -43,7 +43,7 @@ use lunarlight_json::New;
 use lunarlight_rand::Random;
 use lunarlight_secret::Secret;
 use lunarlight_session::{FormToken, Limits, SessionId, SessionKey, Standing};
-use lunarlight_store::{FailedKind, Kv, Stamped, Versionstamp};
+use lunarlight_store::{Current, FailedKind, Kv, Stamped, Versionstamp};
 
 use crate::bearer::Bearer;
 use crate::cookie::{self, Jar, Presented};
@@ -194,7 +194,7 @@ impl Sessions {
     /// store did not answer.
     pub async fn proving<K>(&self, kv: &K, subject: &str) -> Result<Proving, SignInRefusal>
     where
-        K: Kv + ?Sized,
+        K: Kv + Current + ?Sized,
     {
         if subject.is_empty() {
             return Err(SignInRefusal::Setting { what: SUBJECT });
@@ -230,7 +230,7 @@ impl Sessions {
         proven: &Proven,
     ) -> Result<Started, SignInRefusal>
     where
-        K: Kv + ?Sized,
+        K: Kv + Current + ?Sized,
         R: Random + ?Sized,
         C: Clock + ?Sized,
     {
@@ -251,7 +251,7 @@ impl Sessions {
         subject: &str,
     ) -> Result<Option<Stamped>, SignInRefusal>
     where
-        K: Kv + ?Sized,
+        K: Kv + Current + ?Sized,
     {
         kept::read(kv, &self.factor_key(subject)).await
     }
@@ -277,7 +277,7 @@ impl Sessions {
         proven: &Proven,
     ) -> Result<Started, SignInRefusal>
     where
-        K: Kv + ?Sized,
+        K: Kv + Current + ?Sized,
         R: Random + ?Sized,
         C: Clock + ?Sized,
     {
@@ -306,7 +306,7 @@ impl Sessions {
     /// As [`ended`](Self::ended) says.
     pub(crate) async fn under<K>(&self, kv: &K, subject: &str) -> Result<i64, SignInRefusal>
     where
-        K: Kv + ?Sized,
+        K: Kv + Current + ?Sized,
     {
         Ok(self.epoch(kv, subject).await?.0.number)
     }
@@ -336,7 +336,7 @@ impl Sessions {
         headers: &HeaderMap,
     ) -> Result<Option<Session>, SignInRefusal>
     where
-        K: Kv + ?Sized,
+        K: Kv + Current + ?Sized,
         C: Clock + ?Sized,
     {
         let id = match self.jar.presented(headers) {
@@ -409,7 +409,7 @@ impl Sessions {
     /// another id among them; and as [`ended`](Self::ended) says.
     pub async fn stands<K>(&self, kv: &K, session: &Session) -> Result<(), SignInRefusal>
     where
-        K: Kv + ?Sized,
+        K: Kv + Current + ?Sized,
     {
         if self.keeps(kv, session).await?
             && self.under(kv, &session.subject).await? == session.epoch
@@ -423,7 +423,7 @@ impl Sessions {
     /// Whether the store keeps `session` as one, under the id it was found by.
     async fn keeps<K>(&self, kv: &K, session: &Session) -> Result<bool, SignInRefusal>
     where
-        K: Kv + ?Sized,
+        K: Kv + Current + ?Sized,
     {
         let kept = kept::read(kv, &session.key).await?;
         Ok(kept.is_some_and(|stamped| Kept::read(&stamped.value).is_some()))
@@ -457,7 +457,7 @@ impl Sessions {
         session: &Session,
     ) -> Result<Started, SignInRefusal>
     where
-        K: Kv + ?Sized,
+        K: Kv + Current + ?Sized,
         R: Random + ?Sized,
         C: Clock + ?Sized,
     {
@@ -483,7 +483,7 @@ impl Sessions {
     /// each of the times it was read.
     pub async fn end_all<K, C>(&self, kv: &K, clock: &C, subject: &str) -> Result<(), SignInRefusal>
     where
-        K: Kv + ?Sized,
+        K: Kv + Current + ?Sized,
         C: Clock + ?Sized,
     {
         self.moved(kv, clock, subject, None).await?;
@@ -520,7 +520,7 @@ impl Sessions {
         session: &Session,
     ) -> Result<Started, SignInRefusal>
     where
-        K: Kv + ?Sized,
+        K: Kv + Current + ?Sized,
         R: Random + ?Sized,
         C: Clock + ?Sized,
     {
@@ -554,7 +554,7 @@ impl Sessions {
     /// is one.
     pub async fn ended<K>(&self, kv: &K, subject: &str) -> Result<Option<i64>, SignInRefusal>
     where
-        K: Kv + ?Sized,
+        K: Kv + Current + ?Sized,
     {
         Ok(self.epoch(kv, subject).await?.0.ended)
     }
@@ -573,7 +573,7 @@ impl Sessions {
     /// [`ended`](Self::ended) says.
     pub async fn still<K>(&self, kv: &K, bearer: &Bearer) -> Result<(), SignInRefusal>
     where
-        K: Kv + ?Sized,
+        K: Kv + Current + ?Sized,
     {
         let Some(subject) = bearer.subject() else {
             return Ok(());
@@ -594,7 +594,7 @@ impl Sessions {
     /// [`SignInRefusal::Store`] where the store did not answer, or other
     /// requests wrote the session each time it was read: it stands then, and
     /// nobody is told that they are signed out.
-    pub async fn end<K: Kv + ?Sized>(
+    pub async fn end<K: Kv + Current + ?Sized>(
         &self,
         kv: &K,
         session: &Session,
@@ -628,7 +628,7 @@ impl Sessions {
         headers: &HeaderMap,
     ) -> Result<SetCookie, SignInRefusal>
     where
-        K: Kv + ?Sized,
+        K: Kv + Current + ?Sized,
         C: Clock + ?Sized,
     {
         match self.jar.presented(headers) {
@@ -674,7 +674,7 @@ impl Sessions {
         subject: &str,
     ) -> Result<(Epoch, Option<Versionstamp>), SignInRefusal>
     where
-        K: Kv + ?Sized,
+        K: Kv + Current + ?Sized,
     {
         let key = self.epochs.of_token(subject);
         let Some(stamped) = kept::read(kv, &key).await? else {
@@ -701,7 +701,7 @@ impl Sessions {
         held: Option<i64>,
     ) -> Result<i64, SignInRefusal>
     where
-        K: Kv + ?Sized,
+        K: Kv + Current + ?Sized,
         C: Clock + ?Sized,
     {
         if subject.is_empty() {
@@ -749,7 +749,7 @@ impl Sessions {
         (created, now): (i64, i64),
     ) -> Result<Started, SignInRefusal>
     where
-        K: Kv + ?Sized,
+        K: Kv + Current + ?Sized,
         R: Random + ?Sized,
     {
         let id = SessionId::draw(random).map_err(|_| SignInRefusal::Unrandom)?;

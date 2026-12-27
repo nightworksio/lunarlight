@@ -23,7 +23,7 @@ use lunarlight_json::New;
 use lunarlight_oauth as oauth;
 use lunarlight_rand::Random;
 use lunarlight_secret::Secret;
-use lunarlight_store::Kv;
+use lunarlight_store::{Current, Kv};
 use lunarlight_token::Token;
 use lunarlight_webhook::Refused;
 use lunarlight_webhook::openid::{IdToken, Rules};
@@ -218,7 +218,7 @@ impl Provider {
         clock: &C,
     ) -> Result<Redirect, SignInRefusal>
     where
-        K: Kv + ?Sized,
+        K: Kv + Current + ?Sized,
         R: Random + ?Sized,
         C: Clock + ?Sized,
     {
@@ -281,7 +281,7 @@ impl Provider {
         keys: &JwkSet,
     ) -> Result<SignedIn, SignInRefusal>
     where
-        K: Kv + ?Sized,
+        K: Kv + Current + ?Sized,
         H: Http + ?Sized,
         V: Verifier,
         C: Clock,
@@ -326,7 +326,7 @@ impl Provider {
         keys: &oauth::ProviderKeys,
     ) -> Result<SignedIn, SignInRefusal>
     where
-        K: Kv + ?Sized,
+        K: Kv + Current + ?Sized,
         H: Http + ?Sized,
         V: Verifier,
         C: Clock,
@@ -354,7 +354,7 @@ impl Provider {
         callback: &Callback,
     ) -> Result<(oauth::Token, Issued), SignInRefusal>
     where
-        K: Kv + ?Sized,
+        K: Kv + Current + ?Sized,
         H: Http + ?Sized,
         C: Clock,
     {

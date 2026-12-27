@@ -1,7 +1,7 @@
 use std::future::Future;
 
-use lunarlight_store::{Kv, Pair, Stamped, StoreError, Versionstamp};
-use lunarlight_testkit::{FakeKv, FakeRandom};
+use lunarlight_store::{Current, Kv, Pair, Stamped, StoreError, Versionstamp};
+use lunarlight_testkit::{FakeKv, FakeRandom, FalselyCurrent, LaggingKv};
 
 use super::*;
 use crate::testing::{Between, NOW, Ports, carrying, headers, proven, run, written};
@@ -240,6 +240,29 @@ fn a_use_another_request_wrote_first_is_not_written_again() {
     assert_eq!(found.seen(), NOW, "the other request's write stands");
 }
 
+/// Why a store is asked for that is `Current`: over one that only says so,
+/// whoever signed out is let in.
+#[test]
+fn over_a_store_that_lags_whoever_signed_out_is_let_in() {
+    let (ports, sessions) = (Ports::seeded(1), Sessions::new());
+    let kv = FalselyCurrent(LaggingKv::new(1));
+    let (random, clock) = (&ports.random, &ports.clock);
+    let ada = proven(&ports, &sessions, "account-7");
+    let begun = run(sessions.start(&kv, random, clock, &HeaderMap::new(), &ada)).unwrap();
+    let browser = carrying(begun.cookie());
+    let opens = || match run(sessions.load(&kv, clock, &browser)) {
+        Ok(found) => found.is_some(),
+        Err(refused) => {
+            assert_eq!(refused, SignInRefusal::NoSession);
+            false
+        }
+    };
+    // The first read is of before the sign-in.
+    assert_eq!((opens(), opens()), (false, true));
+    run(sessions.sign_out(&kv, clock, &browser)).unwrap();
+    assert_eq!((opens(), opens()), (true, false));
+}
+
 #[test]
 fn an_ended_session_is_gone_and_its_cookie_cleared() {
     let ports = Ports::seeded(1);
@@ -389,6 +412,8 @@ fn a_session_shows_whose_it_is_and_never_its_id_or_token() {
 /// A store beside which another request writes every session as used
 /// between its read and its write.
 struct Racing<'k>(&'k FakeKv);
+
+impl Current for Racing<'_> {}
 
 impl Kv for Racing<'_> {
     async fn get(&self, key: &[String]) -> Result<Option<Stamped>, StoreError> {

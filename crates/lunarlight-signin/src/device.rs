@@ -23,7 +23,7 @@ use lunarlight_json::New;
 use lunarlight_oauth as oauth;
 use lunarlight_rand::Random;
 use lunarlight_secret::Secret;
-use lunarlight_store::Kv;
+use lunarlight_store::{Current, Kv};
 
 use crate::flow::Flow;
 use crate::kept::Record;
@@ -66,7 +66,7 @@ impl Provider {
         clock: &C,
     ) -> Result<DeviceBegun, SignInRefusal>
     where
-        K: Kv + ?Sized,
+        K: Kv + Current + ?Sized,
         H: Http + ?Sized,
         R: Random + ?Sized,
         C: Clock + ?Sized,
@@ -138,7 +138,7 @@ impl Provider {
         keys: &JwkSet,
     ) -> Result<Polled, SignInRefusal>
     where
-        K: Kv + ?Sized,
+        K: Kv + Current + ?Sized,
         H: Http + ?Sized,
         V: Verifier,
         C: Clock,
@@ -167,7 +167,7 @@ impl Provider {
         keys: &oauth::ProviderKeys,
     ) -> Result<Polled, SignInRefusal>
     where
-        K: Kv + ?Sized,
+        K: Kv + Current + ?Sized,
         H: Http + ?Sized,
         V: Verifier,
         C: Clock,
@@ -211,7 +211,7 @@ impl Provider {
         headers: &HeaderMap,
     ) -> Result<ControlFlow<oauth::Token, Duration>, SignInRefusal>
     where
-        K: Kv + ?Sized,
+        K: Kv + Current + ?Sized,
         H: Http + ?Sized,
         C: Clock,
     {

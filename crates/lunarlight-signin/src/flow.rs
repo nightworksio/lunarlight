@@ -17,7 +17,7 @@ use lunarlight_http::SetCookie;
 use lunarlight_json::New;
 use lunarlight_rand::Random;
 use lunarlight_secret::Secret;
-use lunarlight_store::Kv;
+use lunarlight_store::{Current, Kv};
 
 use crate::cookie::{Jar, Presented};
 use crate::link::Link;
@@ -99,7 +99,7 @@ impl Flow {
         lasts: Option<Duration>,
     ) -> Result<SetCookie, SignInRefusal>
     where
-        K: Kv + ?Sized,
+        K: Kv + Current + ?Sized,
         R: Random + ?Sized,
         C: Clock + ?Sized,
     {
@@ -127,7 +127,7 @@ impl Flow {
         headers: &HeaderMap,
     ) -> Result<Secret<String>, SignInRefusal>
     where
-        K: Kv + ?Sized,
+        K: Kv + Current + ?Sized,
         C: Clock + ?Sized,
     {
         let key = self.named(headers)?;

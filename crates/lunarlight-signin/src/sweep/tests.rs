@@ -1,7 +1,7 @@
 use std::collections::BTreeSet;
 
 use http::HeaderMap;
-use lunarlight_store::{FailedKind, Pair, StoreError, Versionstamp};
+use lunarlight_store::{Current, FailedKind, Pair, StoreError, Versionstamp};
 
 use super::*;
 use crate::testing::{
@@ -129,6 +129,8 @@ async fn guessed(held: &Ports) -> Result<(), SignInRefusal> {
 /// The store of `Ports`, in which Ada's password is guessed at just before a
 /// record is removed.
 struct Guessing<'p>(&'p Ports);
+
+impl Current for Guessing<'_> {}
 
 impl Kv for Guessing<'_> {
     fn get(

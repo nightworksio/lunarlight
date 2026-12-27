@@ -14,7 +14,7 @@ use lunarlight_clock::{Clock, whole_second, whole_seconds};
 use lunarlight_json::New;
 use lunarlight_rand::Random;
 use lunarlight_secret::Secret;
-use lunarlight_store::Kv;
+use lunarlight_store::{Current, Kv};
 use lunarlight_token::Token;
 
 use crate::kept::{self, Place, Record};
@@ -97,7 +97,7 @@ impl Link {
         members: Vec<(&str, New<'_>)>,
     ) -> Result<Token, SignInRefusal>
     where
-        K: Kv + ?Sized,
+        K: Kv + Current + ?Sized,
         R: Random + ?Sized,
         C: Clock + ?Sized,
     {
@@ -121,7 +121,7 @@ impl Link {
         lasts: Duration,
     ) -> Result<Token, SignInRefusal>
     where
-        K: Kv + ?Sized,
+        K: Kv + Current + ?Sized,
         R: Random + ?Sized,
         C: Clock + ?Sized,
     {
@@ -146,7 +146,7 @@ impl Link {
         presented: &str,
     ) -> Result<Secret<String>, SignInRefusal>
     where
-        K: Kv + ?Sized,
+        K: Kv + Current + ?Sized,
         C: Clock + ?Sized,
     {
         self.take_at(kv, clock, &self.key(presented)).await
@@ -169,7 +169,7 @@ impl Link {
         key: &[String],
     ) -> Result<Secret<String>, SignInRefusal>
     where
-        K: Kv + ?Sized,
+        K: Kv + Current + ?Sized,
         C: Clock + ?Sized,
     {
         let taken = kept::take(kv, key).await?.ok_or_else(|| self.missing())?;
@@ -191,7 +191,7 @@ impl Link {
     /// [`SignInRefusal::Unrandom`] where something is kept by the token
     /// already.
     #[cfg(feature = "password")]
-    pub(crate) async fn put_back<K: Kv + ?Sized>(
+    pub(crate) async fn put_back<K: Kv + Current + ?Sized>(
         &self,
         kv: &K,
         presented: &str,

@@ -27,7 +27,7 @@ use lunarlight_crypto::password::{
 use lunarlight_json::New;
 use lunarlight_rand::Random;
 use lunarlight_secret::Secret;
-use lunarlight_store::{Kv, Limit, Rate};
+use lunarlight_store::{Current, Kv, Limit, Rate};
 use lunarlight_token::Hash;
 
 use crate::account::{Account, Accounts, NewHash, named, unkept};
@@ -258,7 +258,7 @@ impl Passwords {
     ) -> Result<(), SignInRefusal>
     where
         A: Accounts + ?Sized,
-        K: Kv + ?Sized,
+        K: Kv + Current + ?Sized,
         R: Random + ?Sized,
         C: Clock + ?Sized,
     {
@@ -307,7 +307,7 @@ impl Passwords {
     ) -> Result<Started, SignInRefusal>
     where
         A: Accounts + ?Sized,
-        K: Kv + ?Sized,
+        K: Kv + Current + ?Sized,
         R: Random + ?Sized,
         C: Clock + ?Sized,
     {
@@ -352,7 +352,7 @@ impl Passwords {
     ) -> Result<Proven, SignInRefusal>
     where
         A: Accounts + ?Sized,
-        K: Kv + ?Sized,
+        K: Kv + Current + ?Sized,
         R: Random + ?Sized,
         C: Clock + ?Sized,
     {
@@ -422,7 +422,7 @@ impl Passwords {
     ) -> Result<Started, SignInRefusal>
     where
         A: Accounts + ?Sized,
-        K: Kv + ?Sized,
+        K: Kv + Current + ?Sized,
         R: Random + ?Sized,
         C: Clock + ?Sized,
     {
@@ -474,7 +474,7 @@ impl Passwords {
     ) -> Result<(), SignInRefusal>
     where
         A: Accounts + ?Sized,
-        K: Kv + ?Sized,
+        K: Kv + Current + ?Sized,
         R: Random + ?Sized,
         C: Clock + ?Sized,
     {
@@ -549,7 +549,7 @@ impl Passwords {
     ) -> Result<(), SignInRefusal>
     where
         A: Accounts + ?Sized,
-        K: Kv + ?Sized,
+        K: Kv + Current + ?Sized,
         R: Random + ?Sized,
         C: Clock + ?Sized,
     {
@@ -588,7 +588,7 @@ impl Passwords {
     ) -> Result<Account, SignInRefusal>
     where
         A: Accounts + ?Sized,
-        K: Kv + ?Sized,
+        K: Kv + Current + ?Sized,
         R: Random + ?Sized,
         C: Clock + ?Sized,
     {
@@ -637,7 +637,7 @@ impl Passwords {
     ) -> Result<(), SignInRefusal>
     where
         A: Accounts + ?Sized,
-        K: Kv + ?Sized,
+        K: Kv + Current + ?Sized,
         R: Random + ?Sized,
         C: Clock + ?Sized,
     {
@@ -696,7 +696,7 @@ impl Passwords {
     ) -> Result<String, SignInRefusal>
     where
         A: Accounts + ?Sized,
-        K: Kv + ?Sized,
+        K: Kv + Current + ?Sized,
         R: Random + ?Sized,
         C: Clock + ?Sized,
     {
@@ -726,7 +726,7 @@ impl Passwords {
     ) -> Result<String, SignInRefusal>
     where
         A: Accounts + ?Sized,
-        K: Kv + ?Sized,
+        K: Kv + Current + ?Sized,
         R: Random + ?Sized,
         C: Clock + ?Sized,
     {
@@ -757,7 +757,7 @@ impl Passwords {
     ) -> Result<Notice, SignInRefusal>
     where
         A: ?Sized,
-        K: Kv + ?Sized,
+        K: Kv + Current + ?Sized,
         R: Random + ?Sized,
         C: Clock + ?Sized,
     {
@@ -785,7 +785,7 @@ impl Passwords {
     ) -> Result<(), SignInRefusal>
     where
         A: ?Sized,
-        K: Kv + ?Sized,
+        K: Kv + Current + ?Sized,
         R: ?Sized,
         C: Clock + ?Sized,
     {

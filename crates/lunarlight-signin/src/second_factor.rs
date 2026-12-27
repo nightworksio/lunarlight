@@ -28,7 +28,7 @@ use lunarlight_crypto::{Sealer, Sealing, SharedKey};
 use lunarlight_json::New;
 use lunarlight_rand::Random;
 use lunarlight_secret::Secret;
-use lunarlight_store::{Kv, Limit, Rate};
+use lunarlight_store::{Current, Kv, Limit, Rate};
 use lunarlight_token::{TOTP_SECRET_BYTES, Totp};
 
 use crate::contacts::{Contacts, reached, tell};
@@ -276,7 +276,7 @@ impl SecondFactor {
     ) -> Result<SignInStep, SignInRefusal>
     where
         A: ?Sized,
-        K: Kv + ?Sized,
+        K: Kv + Current + ?Sized,
         S: ?Sized,
         R: Random + ?Sized,
         C: Clock + ?Sized,
@@ -313,7 +313,7 @@ impl SecondFactor {
     ) -> Result<SignInStep, SignInRefusal>
     where
         A: ?Sized,
-        K: Kv + ?Sized,
+        K: Kv + Current + ?Sized,
         S: ?Sized,
         R: Random + ?Sized,
         C: Clock + ?Sized,
@@ -345,7 +345,7 @@ impl SecondFactor {
     ) -> Result<Started, SignInRefusal>
     where
         A: ?Sized,
-        K: Kv + ?Sized,
+        K: Kv + Current + ?Sized,
         S: ?Sized,
         R: Random + ?Sized,
         C: Clock + ?Sized,
@@ -371,7 +371,7 @@ impl SecondFactor {
         headers: &HeaderMap,
     ) -> Result<String, SignInRefusal>
     where
-        K: Kv + ?Sized,
+        K: Kv + Current + ?Sized,
         C: Clock + ?Sized,
     {
         let (_, proven) = self.half_of(kv, clock, headers).await?;
@@ -410,7 +410,7 @@ impl SecondFactor {
     ) -> Result<FactorHeld, SignInRefusal>
     where
         A: Contacts + ?Sized,
-        K: Kv + ?Sized,
+        K: Kv + Current + ?Sized,
         S: Sealer + ?Sized,
         R: Random + ?Sized,
         C: Clock + ?Sized,
@@ -442,7 +442,7 @@ impl SecondFactor {
     ) -> Result<FactorHeld, SignInRefusal>
     where
         A: Contacts + ?Sized,
-        K: Kv + ?Sized,
+        K: Kv + Current + ?Sized,
         S: Sealer + ?Sized,
         R: Random + ?Sized,
         C: Clock + ?Sized,
@@ -473,7 +473,7 @@ impl SecondFactor {
     ) -> Result<Enrolling, SignInRefusal>
     where
         A: ?Sized,
-        K: Kv + ?Sized,
+        K: Kv + Current + ?Sized,
         S: Sealer + ?Sized,
         R: Random + ?Sized,
         C: Clock + ?Sized,
@@ -530,7 +530,7 @@ impl SecondFactor {
     ) -> Result<Enrolled, SignInRefusal>
     where
         A: Contacts + ?Sized,
-        K: Kv + ?Sized,
+        K: Kv + Current + ?Sized,
         S: Sealer + ?Sized,
         R: Random + ?Sized,
         C: Clock + ?Sized,
@@ -591,7 +591,7 @@ impl SecondFactor {
     ) -> Result<Started, SignInRefusal>
     where
         A: Contacts + ?Sized,
-        K: Kv + ?Sized,
+        K: Kv + Current + ?Sized,
         S: ?Sized,
         R: Random + ?Sized,
         C: Clock + ?Sized,
@@ -630,7 +630,7 @@ impl SecondFactor {
     ) -> Result<RecoveryCodes, SignInRefusal>
     where
         A: Contacts + ?Sized,
-        K: Kv + ?Sized,
+        K: Kv + Current + ?Sized,
         S: ?Sized,
         R: Random + ?Sized,
         C: Clock + ?Sized,
@@ -666,7 +666,7 @@ impl SecondFactor {
     /// [`SignInRefusal::Setting`] where what is kept cannot be read.
     pub async fn of<K>(&self, kv: &K, subject: &str) -> Result<Option<FactorKept>, SignInRefusal>
     where
-        K: Kv + ?Sized,
+        K: Kv + Current + ?Sized,
     {
         let Some(stamped) = self.sessions.factor(kv, subject).await? else {
             return Ok(None);
@@ -687,7 +687,7 @@ impl SecondFactor {
     ) -> Result<FactorHeld, SignInRefusal>
     where
         A: Contacts + ?Sized,
-        K: Kv + ?Sized,
+        K: Kv + Current + ?Sized,
         S: Sealer + ?Sized,
         R: Random + ?Sized,
         C: Clock + ?Sized,
@@ -735,7 +735,7 @@ impl SecondFactor {
     ) -> Result<usize, SignInRefusal>
     where
         A: Contacts + ?Sized,
-        K: Kv + ?Sized,
+        K: Kv + Current + ?Sized,
         S: Sealer + ?Sized,
         R: ?Sized,
         C: Clock + ?Sized,
@@ -814,7 +814,7 @@ impl SecondFactor {
         headers: &HeaderMap,
     ) -> Result<(Held, Proven), SignInRefusal>
     where
-        K: Kv + ?Sized,
+        K: Kv + Current + ?Sized,
         C: Clock + ?Sized,
     {
         let half = self.half.hold(kv, clock, headers).await?;

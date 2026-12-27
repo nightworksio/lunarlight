@@ -2,7 +2,7 @@ use std::future::{Future, ready};
 use std::sync::atomic::AtomicUsize;
 use std::sync::atomic::Ordering::SeqCst;
 
-use lunarlight_store::{Pair, StoreError};
+use lunarlight_store::{Current, Pair, StoreError};
 use lunarlight_testkit::FakeKv;
 
 use super::*;
@@ -202,6 +202,8 @@ fn down<T>() -> Result<T, StoreError> {
     Err(StoreError::unavailable("down"))
 }
 
+impl Current for Failing<'_> {}
+
 impl Kv for Failing<'_> {
     fn get(
         &self,
@@ -255,6 +257,8 @@ impl<'k> Busy<'k> {
         }
     }
 }
+
+impl Current for Busy<'_> {}
 
 impl Kv for Busy<'_> {
     fn get(

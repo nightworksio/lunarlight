@@ -386,6 +386,8 @@ struct Contended<'k> {
     left: AtomicUsize,
 }
 
+impl Current for Contended<'_> {}
+
 impl Kv for Contended<'_> {
     async fn get(&self, key: &[String]) -> Result<Option<Stamped>, StoreError> {
         let read = self.kv.get(key).await?;

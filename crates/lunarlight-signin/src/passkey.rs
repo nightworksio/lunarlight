@@ -16,7 +16,7 @@ use lunarlight_crypto::Verifier;
 use lunarlight_http::SetCookie;
 use lunarlight_json::New;
 use lunarlight_rand::Random;
-use lunarlight_store::Kv;
+use lunarlight_store::{Current, Kv};
 use lunarlight_webauthn::{
     Authenticated, AuthenticationResponse, Ceremony, CredentialRecord, Kind, Registered,
     RegistrationResponse, RelyingParty, User,
@@ -156,7 +156,7 @@ impl Passkeys {
         user: &User<'_>,
     ) -> Result<Asked, SignInRefusal>
     where
-        K: Kv + ?Sized,
+        K: Kv + Current + ?Sized,
         R: Random + ?Sized,
         C: Clock + ?Sized,
     {
@@ -200,7 +200,7 @@ impl Passkeys {
         excluded: &[CredentialRecord],
     ) -> Result<Asked, SignInRefusal>
     where
-        K: Kv + ?Sized,
+        K: Kv + Current + ?Sized,
         R: Random + ?Sized,
         C: Clock + ?Sized,
     {
@@ -245,7 +245,7 @@ impl Passkeys {
     ) -> Result<PasskeyRegistered, SignInRefusal>
     where
         A: Contacts + ?Sized,
-        K: Kv + ?Sized,
+        K: Kv + Current + ?Sized,
         V: Verifier + ?Sized,
         C: Clock + ?Sized,
     {
@@ -288,7 +288,7 @@ impl Passkeys {
     ) -> Result<PasskeyRegistered, SignInRefusal>
     where
         A: Contacts + ?Sized,
-        K: Kv + ?Sized,
+        K: Kv + Current + ?Sized,
         V: Verifier + ?Sized,
         C: Clock + ?Sized,
     {
@@ -320,7 +320,7 @@ impl Passkeys {
         allowed: &[CredentialRecord],
     ) -> Result<Asked, SignInRefusal>
     where
-        K: Kv + ?Sized,
+        K: Kv + Current + ?Sized,
         R: Random + ?Sized,
         C: Clock + ?Sized,
     {
@@ -368,7 +368,7 @@ impl Passkeys {
         (proving, record): (Proving, &CredentialRecord),
     ) -> Result<PasskeySignedIn, SignInRefusal>
     where
-        K: Kv + ?Sized,
+        K: Kv + Current + ?Sized,
         V: Verifier + ?Sized,
         C: Clock + ?Sized,
     {
@@ -396,7 +396,7 @@ impl Passkeys {
         (excluded, adding): (&[CredentialRecord], Option<&str>),
     ) -> Result<Asked, SignInRefusal>
     where
-        K: Kv + ?Sized,
+        K: Kv + Current + ?Sized,
         R: Random + ?Sized,
         C: Clock + ?Sized,
     {
@@ -421,7 +421,7 @@ impl Passkeys {
     ) -> Result<PasskeyRegistered, SignInRefusal>
     where
         A: Contacts + ?Sized,
-        K: Kv + ?Sized,
+        K: Kv + Current + ?Sized,
         V: Verifier + ?Sized,
         C: Clock + ?Sized,
     {
@@ -459,7 +459,7 @@ impl Passkeys {
         adding: Option<&str>,
     ) -> Result<Asked, SignInRefusal>
     where
-        K: Kv + ?Sized,
+        K: Kv + Current + ?Sized,
         R: Random + ?Sized,
         C: Clock + ?Sized,
     {
@@ -479,7 +479,7 @@ impl Passkeys {
         headers: &HeaderMap,
     ) -> Result<(Ceremony, Option<String>), SignInRefusal>
     where
-        K: Kv + ?Sized,
+        K: Kv + Current + ?Sized,
         C: Clock + ?Sized,
     {
         let taken = self.flow.take(kv, clock, headers).await?;

@@ -13,7 +13,7 @@
 use std::time::Duration;
 
 use lunarlight_clock::{Clock, whole_second, whole_seconds};
-use lunarlight_store::{Cursor, Kv, Limit, Limiter, PageSize, Rate, RecordError, Stamped};
+use lunarlight_store::{Current, Cursor, Kv, Limit, Limiter, PageSize, Rate, RecordError, Stamped};
 
 use crate::kept::{self, Place};
 use crate::kind;
@@ -76,7 +76,7 @@ impl Sessions {
         size: PageSize,
     ) -> Result<Swept, SignInRefusal>
     where
-        K: Kv + ?Sized,
+        K: Kv + Current + ?Sized,
         C: Clock + ?Sized,
     {
         let page = kv.page(&[self.below().to_owned()], after, size).await;
@@ -96,7 +96,7 @@ impl Sessions {
     /// Whether the record at `key` was past its time, and is removed.
     async fn swept<K, C>(&self, kv: &K, clock: &C, key: &[String]) -> Result<bool, SignInRefusal>
     where
-        K: Kv + ?Sized,
+        K: Kv + Current + ?Sized,
         C: Clock + ?Sized,
     {
         let [_, kind, named, rest @ ..] = key else {
@@ -155,7 +155,7 @@ impl Sessions {
 
 /// Whether the record at `key` was one that `past` says is past its time,
 /// and is removed as it was read.
-async fn removed_where<K: Kv + ?Sized>(
+async fn removed_where<K: Kv + Current + ?Sized>(
     kv: &K,
     key: &[String],
     past: impl Fn(&[u8]) -> bool + Send,

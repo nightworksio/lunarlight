@@ -4,7 +4,7 @@ use std::sync::atomic::{AtomicBool, AtomicUsize};
 use std::sync::{Arc, Mutex};
 
 use lunarlight_rand::Random;
-use lunarlight_store::{FailedKind, Pair, Stamped, StoreError, Versionstamp};
+use lunarlight_store::{Current, FailedKind, Pair, Stamped, StoreError, Versionstamp};
 use lunarlight_testkit::{FakeClock, FakeKv, FakeRandom, answered as polled};
 
 use super::*;
@@ -311,6 +311,8 @@ fn drained(random: &FakeRandom) -> bool {
 /// A store that reads what the store it wraps holds, and loses every
 /// write to another request.
 struct Losing<'k>(&'k FakeKv);
+
+impl Current for Losing<'_> {}
 
 impl Kv for Losing<'_> {
     fn get(

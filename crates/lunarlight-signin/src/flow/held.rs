@@ -7,7 +7,7 @@ use lunarlight_clock::Clock;
 #[cfg(feature = "oauth")]
 use lunarlight_json::New;
 use lunarlight_secret::Secret;
-use lunarlight_store::{Kv, Versionstamp};
+use lunarlight_store::{Current, Kv, Versionstamp};
 
 use super::Flow;
 use crate::kept;
@@ -47,7 +47,7 @@ impl Flow {
         headers: &HeaderMap,
     ) -> Result<Held, SignInRefusal>
     where
-        K: Kv + ?Sized,
+        K: Kv + Current + ?Sized,
         C: Clock + ?Sized,
     {
         let key = self.named(headers)?;
@@ -74,7 +74,7 @@ impl Flow {
     /// [`SignInRefusal::NoFlow`] where what was read holds no end, and
     /// [`SignInRefusal::Store`] where the store did not answer.
     #[cfg(feature = "oauth")]
-    pub(crate) async fn rewrite<K: Kv + ?Sized>(
+    pub(crate) async fn rewrite<K: Kv + Current + ?Sized>(
         kv: &K,
         held: Held,
         members: Vec<(&str, New<'_>)>,
@@ -99,7 +99,10 @@ impl Flow {
     /// [`SignInRefusal::NoFlow`] where another request wrote it or took it
     /// since it was read, and [`SignInRefusal::Store`] where the store did
     /// not answer.
-    pub(crate) async fn end<K: Kv + ?Sized>(kv: &K, held: &Held) -> Result<(), SignInRefusal> {
+    pub(crate) async fn end<K: Kv + Current + ?Sized>(
+        kv: &K,
+        held: &Held,
+    ) -> Result<(), SignInRefusal> {
         let removed = kv
             .delete_if(&held.key, held.stamp.clone())
             .await

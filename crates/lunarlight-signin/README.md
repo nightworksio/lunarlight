@@ -271,6 +271,28 @@ A refusal is a message of this crate's catalog, `MESSAGES`, by its
 `sentence` and what it
 `explained`.
 
+## The store it asks for
+
+Whoever signed out, whose key was revoked or who turned a second factor on
+is known by what the store answers. One that answers what was there before
+the last write would let them in still, for as long as it lags.
+
+So each call here asks for a store that is
+`Current` beside `Kv`,
+as an adapter is where its store promises it. An application that hands over
+one that lags, a Fastly KV store or a branch on GitHub, does not compile:
+
+```compile_fail,E0277
+use http::HeaderMap;
+use lunarlight_signin::Sessions;
+use lunarlight_testkit::{FakeClock, LaggingKv};
+
+async fn admitted(headers: &HeaderMap) {
+    let (kv, clock) = (LaggingKv::new(1), FakeClock::default());
+    drop(Sessions::new().load(&kv, &clock, headers).await);
+}
+```
+
 ## What is kept, and where
 
 A sign-in by a provider, a device's sign-in and a passkey ceremony each

@@ -64,7 +64,7 @@ use lunarlight_json::New;
 use lunarlight_locale::Tag;
 use lunarlight_rand::Random;
 use lunarlight_secret::Secret;
-use lunarlight_store::{Kv, Limit, Rate, Stamped};
+use lunarlight_store::{Current, Kv, Limit, Rate, Stamped};
 use lunarlight_token::{Claims, Expect, Keys, Kind, Mint, Signing};
 
 use crate::account::{named, unkept};
@@ -364,7 +364,7 @@ impl MagicLinks {
     ) -> Result<(), SignInRefusal>
     where
         A: Addresses + ?Sized,
-        K: Kv + ?Sized,
+        K: Kv + Current + ?Sized,
         S: Signer + ?Sized,
         R: Random + ?Sized,
         C: Clock + ?Sized,
@@ -419,7 +419,7 @@ impl MagicLinks {
     ) -> Result<String, SignInRefusal>
     where
         A: Addresses + ?Sized,
-        K: Kv + ?Sized,
+        K: Kv + Current + ?Sized,
         S: Verifier + ?Sized,
         R: ?Sized,
         C: Clock + ?Sized,
@@ -473,7 +473,7 @@ impl MagicLinks {
     ) -> Result<Started, SignInRefusal>
     where
         A: Addresses + ?Sized,
-        K: Kv + ?Sized,
+        K: Kv + Current + ?Sized,
         S: Verifier + ?Sized,
         R: Random + ?Sized,
         C: Clock + ?Sized,
@@ -516,7 +516,7 @@ impl MagicLinks {
     ) -> Result<Proven, SignInRefusal>
     where
         A: Addresses + ?Sized,
-        K: Kv + ?Sized,
+        K: Kv + Current + ?Sized,
         S: Verifier + ?Sized,
         R: ?Sized,
         C: Clock + ?Sized,
@@ -536,7 +536,7 @@ impl MagicLinks {
     ) -> Result<(Vec<String>, String, Proven), SignInRefusal>
     where
         A: Addresses + ?Sized,
-        K: Kv + ?Sized,
+        K: Kv + Current + ?Sized,
         S: Verifier + ?Sized,
         R: ?Sized,
         C: Clock + ?Sized,
@@ -568,7 +568,7 @@ impl MagicLinks {
     ) -> Result<Standing, SignInRefusal>
     where
         A: Addresses + ?Sized,
-        K: Kv + ?Sized,
+        K: Kv + Current + ?Sized,
         S: Verifier + ?Sized,
         R: ?Sized,
         C: Clock + ?Sized,
