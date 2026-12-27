@@ -1,0 +1,10 @@
+{
+  "component": "crypto",
+  "case": "x509/list/cut-short",
+  "input": {
+    "der": "MIIBAzCBqgIBATAKBggqhkjOPQQDAjBQMQswCQYDVQQGEwJOTDEbMBkGA1UECgwSTHVuYXJsaWdodCBWZWN0b3JzMSQwIgYDVQQDDBtWZWN0b3JzIEF1dGhvcml0eSBmb3IgTGlzdHMXDTI2MDEwMTAwMDAwMFoXDTI3MDEwMTAwMDAwMFowKTATAgISNRcNMjYwMTAxMDAwMDAwWjASAgEJFw0yNjAxMDEwMDAwMDBaMAoGCCqGSM49BAMCA0gAMEUCIDsHYW5rR1DhuJSRZrz3r9rDDjcVo8dmNuadMj0+9TaxAiEA7DZ98UFKgVhXW6zweYyWQ6+eKEsicUclTQ2W/LrxHw=="
+  },
+  "expect": {
+    "error": "unreadable_list"
+  }
+}

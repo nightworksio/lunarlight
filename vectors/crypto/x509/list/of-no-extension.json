@@ -1,0 +1,10 @@
+{
+  "component": "crypto",
+  "case": "x509/list/of-no-extension",
+  "input": {
+    "der": "MIHbMIGDAgEBMAoGCCqGSM49BAMCMFAxCzAJBgNVBAYTAk5MMRswGQYDVQQKDBJMdW5hcmxpZ2h0IFZlY3RvcnMxJDAiBgNVBAMMG1ZlY3RvcnMgQXV0aG9yaXR5IGZvciBMaXN0cxcNMjYwMTAxMDAwMDAwWhcNMjcwMTAxMDAwMDAwWqACMAAwCgYIKoZIzj0EAwIDRwAwRAIgBly/XgJHRhXJQNL8ogC+ehlkHCUAvE8p4ECxf8GwXzcCIGLs+QbA28Gzu2roB3V92QRB1G9L7/+/j45ZmjDwzU3C"
+  },
+  "expect": {
+    "error": "unreadable_list"
+  }
+}

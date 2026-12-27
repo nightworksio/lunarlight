@@ -1,0 +1,12 @@
+{
+  "component": "crypto",
+  "case": "x509/points/one",
+  "input": {
+    "der": "MIIBvjCCAWSgAwIBAgICEjQwCgYIKoZIzj0EAwIwUDELMAkGA1UEBhMCTkwxGzAZBgNVBAoMEkx1bmFybGlnaHQgVmVjdG9yczEkMCIGA1UEAwwbVmVjdG9ycyBBdXRob3JpdHkgZm9yIExpc3RzMB4XDTI1MDEwMTAwMDAwMFoXDTM1MDEwMTAwMDAwMFowQTELMAkGA1UEBhMCTkwxGzAZBgNVBAoMEkx1bmFybGlnaHQgVmVjdG9yczEVMBMGA1UEAwwMbGVhZi5leGFtcGxlMFkwEwYHKoZIzj0CAQYIKoZIzj0DAQcDQgAEWwO42Monq6D466WaKh2E8riNhVtOg3RKq3DmrSeXn/vMTZ6Q0HUdouuy5VFBs9deY70kY4vGBa6pDjMtfS7WBqM9MDswDAYDVR0TAQH/BAIwADArBgNVHR8EJDAiMCCgHqAchhpodHRwOi8vY3JsLmV4YW1wbGUvb25lLmNybDAKBggqhkjOPQQDAgNIADBFAiBS9p8ZWS2Tz5PAtA0PJHTPs/H0ZcXJg6llJr9bxadsRAIhAL1qnSQpVEjlbUe30vviI2iZedUne3N7Q0xnvYm1YHFm"
+  },
+  "expect": {
+    "ok": [
+      "http://crl.example/one.crl"
+    ]
+  }
+}

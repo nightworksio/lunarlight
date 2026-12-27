@@ -1,0 +1,12 @@
+{
+  "component": "crypto",
+  "case": "x509/points/relative-to-the-issuer",
+  "input": {
+    "der": "MIIBzjCCAXSgAwIBAgICEjQwCgYIKoZIzj0EAwIwUDELMAkGA1UEBhMCTkwxGzAZBgNVBAoMEkx1bmFybGlnaHQgVmVjdG9yczEkMCIGA1UEAwwbVmVjdG9ycyBBdXRob3JpdHkgZm9yIExpc3RzMB4XDTI1MDEwMTAwMDAwMFoXDTM1MDEwMTAwMDAwMFowQTELMAkGA1UEBhMCTkwxGzAZBgNVBAoMEkx1bmFybGlnaHQgVmVjdG9yczEVMBMGA1UEAwwMbGVhZi5leGFtcGxlMFkwEwYHKoZIzj0CAQYIKoZIzj0DAQcDQgAEWwO42Monq6D466WaKh2E8riNhVtOg3RKq3DmrSeXn/vMTZ6Q0HUdouuy5VFBs9deY70kY4vGBa6pDjMtfS7WBqNNMEswDAYDVR0TAQH/BAIwADA7BgNVHR8ENDAyMA6gDKEKMAgGA1UEAwwBeDAgoB6gHIYaaHR0cDovL2NybC5leGFtcGxlL29uZS5jcmwwCgYIKoZIzj0EAwIDSAAwRQIhANetWxUcRL65OKad2WNpZUfLvaGIBpqf44Bp6ZxhbHmIAiAMmlS/a1OGiEDnWMIe9ky2Fk7nXBC/kWeCquuMDvOSAQ=="
+  },
+  "expect": {
+    "ok": [
+      "http://crl.example/one.crl"
+    ]
+  }
+}

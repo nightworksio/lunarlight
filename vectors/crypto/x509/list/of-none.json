@@ -1,0 +1,29 @@
+{
+  "component": "crypto",
+  "case": "x509/list/of-none",
+  "input": {
+    "der": "MIHXMH8CAQEwCgYIKoZIzj0EAwIwUDELMAkGA1UEBhMCTkwxGzAZBgNVBAoMEkx1bmFybGlnaHQgVmVjdG9yczEkMCIGA1UEAwwbVmVjdG9ycyBBdXRob3JpdHkgZm9yIExpc3RzFw0yNjAxMDEwMDAwMDBaFw0yNzAxMDEwMDAwMDBaMAoGCCqGSM49BAMCA0gAMEUCIQDgexb2Ile8eYWFaKsVcftTwvF/JvigNakldcnWwzCIUwIgZnmhEhSJZnw0nEQGp65m+8GZuTV9mxWN4LmL5qcbybk="
+  },
+  "expect": {
+    "ok": {
+      "issuer": [
+        [
+          "2.5.4.6",
+          "NL"
+        ],
+        [
+          "2.5.4.10",
+          "Lunarlight Vectors"
+        ],
+        [
+          "2.5.4.3",
+          "Vectors Authority for Lists"
+        ]
+      ],
+      "this_update": 1767225600,
+      "next_update": 1798761600,
+      "understood": true,
+      "revoked": 0
+    }
+  }
+}

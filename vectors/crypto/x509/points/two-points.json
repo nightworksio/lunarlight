@@ -1,0 +1,13 @@
+{
+  "component": "crypto",
+  "case": "x509/points/two-points",
+  "input": {
+    "der": "MIIB5TCCAYugAwIBAgICEjQwCgYIKoZIzj0EAwIwUDELMAkGA1UEBhMCTkwxGzAZBgNVBAoMEkx1bmFybGlnaHQgVmVjdG9yczEkMCIGA1UEAwwbVmVjdG9ycyBBdXRob3JpdHkgZm9yIExpc3RzMB4XDTI1MDEwMTAwMDAwMFoXDTM1MDEwMTAwMDAwMFowQTELMAkGA1UEBhMCTkwxGzAZBgNVBAoMEkx1bmFybGlnaHQgVmVjdG9yczEVMBMGA1UEAwwMbGVhZi5leGFtcGxlMFkwEwYHKoZIzj0CAQYIKoZIzj0DAQcDQgAEWwO42Monq6D466WaKh2E8riNhVtOg3RKq3DmrSeXn/vMTZ6Q0HUdouuy5VFBs9deY70kY4vGBa6pDjMtfS7WBqNkMGIwDAYDVR0TAQH/BAIwADBSBgNVHR8ESzBJMCWgI6Ahhh9sZGFwOi8vZGlyZWN0b3J5LmV4YW1wbGUvY249dHdvMCCgHqAchhpodHRwOi8vY3JsLmV4YW1wbGUvb25lLmNybDAKBggqhkjOPQQDAgNIADBFAiAcjL9kwrbBxhqUB4F437FBRXJrQfj8XiJVWcLAecdP3QIhAJPl7/XBQHR+em0OwMNq1lrPeoS4IjdRmy17yxd8z8Jx"
+  },
+  "expect": {
+    "ok": [
+      "ldap://directory.example/cn=two",
+      "http://crl.example/one.crl"
+    ]
+  }
+}

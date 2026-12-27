@@ -1,0 +1,10 @@
+{
+  "component": "crypto",
+  "case": "x509/list/without-the-next",
+  "input": {
+    "der": "MIHIMHACAQEwCgYIKoZIzj0EAwIwUDELMAkGA1UEBhMCTkwxGzAZBgNVBAoMEkx1bmFybGlnaHQgVmVjdG9yczEkMCIGA1UEAwwbVmVjdG9ycyBBdXRob3JpdHkgZm9yIExpc3RzFw0yNjAxMDEwMDAwMDBaMAoGCCqGSM49BAMCA0gAMEUCIBIuM/boT/Bb0EGOLLJrrO22M36FaQ82HZPyX9U6TgieAiEAi+KXdjGwcAizJXDe6uCeZ1YbaT6VXMui2LlTuOPdolQ="
+  },
+  "expect": {
+    "error": "unreadable_list"
+  }
+}

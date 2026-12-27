@@ -1,0 +1,12 @@
+{
+  "component": "crypto",
+  "case": "x509/points/a-uri-with-a-space",
+  "input": {
+    "der": "MIIB1zCCAXygAwIBAgICEjQwCgYIKoZIzj0EAwIwUDELMAkGA1UEBhMCTkwxGzAZBgNVBAoMEkx1bmFybGlnaHQgVmVjdG9yczEkMCIGA1UEAwwbVmVjdG9ycyBBdXRob3JpdHkgZm9yIExpc3RzMB4XDTI1MDEwMTAwMDAwMFoXDTM1MDEwMTAwMDAwMFowQTELMAkGA1UEBhMCTkwxGzAZBgNVBAoMEkx1bmFybGlnaHQgVmVjdG9yczEVMBMGA1UEAwwMbGVhZi5leGFtcGxlMFkwEwYHKoZIzj0CAQYIKoZIzj0DAQcDQgAEWwO42Monq6D466WaKh2E8riNhVtOg3RKq3DmrSeXn/vMTZ6Q0HUdouuy5VFBs9deY70kY4vGBa6pDjMtfS7WBqNVMFMwDAYDVR0TAQH/BAIwADBDBgNVHR8EPDA6MDigNqA0hhZodHRwOi8vY3JsLmV4YW1wbGUvYSBihhpodHRwOi8vY3JsLmV4YW1wbGUvb25lLmNybDAKBggqhkjOPQQDAgNJADBGAiEA9u4WmUuK66fIxAZQriHWOSRFRO0Ckslf955akYlq9JUCIQDBFvlaipgcDvo7HaTu9NfuttRkRYxw4Z7cwm9QbM/0SQ=="
+  },
+  "expect": {
+    "ok": [
+      "http://crl.example/one.crl"
+    ]
+  }
+}

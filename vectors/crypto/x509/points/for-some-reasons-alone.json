@@ -1,0 +1,12 @@
+{
+  "component": "crypto",
+  "case": "x509/points/for-some-reasons-alone",
+  "input": {
+    "der": "MIIB6DCCAY+gAwIBAgICEjQwCgYIKoZIzj0EAwIwUDELMAkGA1UEBhMCTkwxGzAZBgNVBAoMEkx1bmFybGlnaHQgVmVjdG9yczEkMCIGA1UEAwwbVmVjdG9ycyBBdXRob3JpdHkgZm9yIExpc3RzMB4XDTI1MDEwMTAwMDAwMFoXDTM1MDEwMTAwMDAwMFowQTELMAkGA1UEBhMCTkwxGzAZBgNVBAoMEkx1bmFybGlnaHQgVmVjdG9yczEVMBMGA1UEAwwMbGVhZi5leGFtcGxlMFkwEwYHKoZIzj0CAQYIKoZIzj0DAQcDQgAEWwO42Monq6D466WaKh2E8riNhVtOg3RKq3DmrSeXn/vMTZ6Q0HUdouuy5VFBs9deY70kY4vGBa6pDjMtfS7WBqNoMGYwDAYDVR0TAQH/BAIwADBWBgNVHR8ETzBNMCSgHqAchhpodHRwOi8vY3JsLmV4YW1wbGUvb25lLmNybIECAQIwJaAjoCGGH2xkYXA6Ly9kaXJlY3RvcnkuZXhhbXBsZS9jbj10d28wCgYIKoZIzj0EAwIDRwAwRAIgNJ4dEMLpxrDp+J21I4U1Xvc9i+4D5SyTuvkvJH6pyPkCICRSJre4PcVr841s9LW4FOhHYc8Ho+1DikVo6MnGfaAc"
+  },
+  "expect": {
+    "ok": [
+      "ldap://directory.example/cn=two"
+    ]
+  }
+}

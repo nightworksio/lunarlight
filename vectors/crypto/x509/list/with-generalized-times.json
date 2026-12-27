@@ -1,0 +1,29 @@
+{
+  "component": "crypto",
+  "case": "x509/list/with-generalized-times",
+  "input": {
+    "der": "MIHbMIGDAgEBMAoGCCqGSM49BAMCMFAxCzAJBgNVBAYTAk5MMRswGQYDVQQKDBJMdW5hcmxpZ2h0IFZlY3RvcnMxJDAiBgNVBAMMG1ZlY3RvcnMgQXV0aG9yaXR5IGZvciBMaXN0cxgPMjAyNjAxMDEwMDAwMDBaGA8yMDI3MDEwMTAwMDAwMFowCgYIKoZIzj0EAwIDRwAwRAIgMRutIfRg/vmkIsDBfxhFhkTgK273gb3yhCnRk3CyCP0CIF0+Y3ODBwLDLgq6ZUYvPddiWSo/4I2rV6QT1mxQ70wH"
+  },
+  "expect": {
+    "ok": {
+      "issuer": [
+        [
+          "2.5.4.6",
+          "NL"
+        ],
+        [
+          "2.5.4.10",
+          "Lunarlight Vectors"
+        ],
+        [
+          "2.5.4.3",
+          "Vectors Authority for Lists"
+        ]
+      ],
+      "this_update": 1767225600,
+      "next_update": 1798761600,
+      "understood": true,
+      "revoked": 0
+    }
+  }
+}

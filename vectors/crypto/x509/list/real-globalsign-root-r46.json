@@ -1,0 +1,29 @@
+{
+  "component": "crypto",
+  "case": "x509/list/real-globalsign-root-r46",
+  "input": {
+    "der": "MIID7jCCAdYCAQEwDQYJKoZIhvcNAQEMBQAwRjELMAkGA1UEBhMCQkUxGTAXBgNVBAoTEEdsb2JhbFNpZ24gbnYtc2ExHDAaBgNVBAMTE0dsb2JhbFNpZ24gUm9vdCBSNDYXDTI2MTAwNzAwMDAwMFoXDTI3MDExNTAwMDAwMFowggEpMDECEhHXHCLaLeTv2UNJokDfaKVOzRcNMjAwNzA4MTYwMDAwWjAMMAoGA1UdFQQDCgEFMC8CEHv7dGrTof1MLf/R+bwjBAUXDTIzMTAyMDAwMDAwMFowDDAKBgNVHRUEAwoBBTAvAhB7+3SFZcxDKWeNk9A1ogPCFw0yMzEwMjAwMDAwMDBaMAwwCgYDVR0VBAMKAQUwLwIQe/t0kC1D4yfk2h1ZMQtnWRcNMjMxMDIwMDAwMDAwWjAMMAoGA1UdFQQDCgEFMC8CEHv7dJeL6fBBb02WCGcerAgXDTIzMTAyMDAwMDAwMFowDDAKBgNVHRUEAwoBBTAwAhEAhENYUqRlLtJM5ZRbXPYYsRcNMjYwODA0MDYwMDAwWjAMMAoGA1UdFQQDCgEEoC8wLTAKBgNVHRQEAwIBIzAfBgNVHSMEGDAWgBQDXKtzgYeozLCm1ZTiNpZJ/wWZLDANBgkqhkiG9w0BAQwFAAOCAgEAhokw/57axUBgYKKt1BRpx4LCDlrYFNM3JQpV352enyuCQZ58Mvz9kiUm9Yrpuf2WX853962G7mQbBMbdWsr1bbvMyGgHFJOjXL/1OkMkYmaYeZ6rqmockfyJj7ayWkl+uAYP9+35rsiXu+ZhVAX/0pmkImF4ORiazV3/UZchCUHJXKdbWf/zZYMIoQ8He+LMC0FIgGPl1FFj3NzgKR2PvqKci2relyZ3e4AvPVGkWuEoY6/A7WlSWSVq2RB7FDBQVSepbiFvnDUdaj5bCXshGwHoQf4PQw5VASOo1tigWtkHYraNNa1b0K29EOCMdMsQfcANOfbAU2VMrICQvyCMKfn5H5mmHJpqiJ3Eze1pBI0rwdc7mf2V+UCY0zAYJ4Ep4JckPjBLPI5Kb2NNLGNq58/9R26kT0DF8JBTPbHQme3OKcM3AC119hP7RSmeiLgaoAjyGGEz1lxKU7gZ5x4ddE4Us99+DRGwEaObnZpO0rykAKAf2hDa7RgaeELSJSMxCDf+4prt+ZF1SMMhUATlM2UPVPk/TbLWNO0O9BhCDmm8p7ybAa4+ypXH6hMagkpDkt3JQinPg+T0ySGyATS/o6RzPm9JbJJqPCE6uP/vem8Wnzbt7VzKeqr3dq6vq8kCE9h451vW5AEGwU3iEzd01S6RxncjO05c5d3I6G2yWuM="
+  },
+  "expect": {
+    "ok": {
+      "issuer": [
+        [
+          "2.5.4.6",
+          "BE"
+        ],
+        [
+          "2.5.4.10",
+          "GlobalSign nv-sa"
+        ],
+        [
+          "2.5.4.3",
+          "GlobalSign Root R46"
+        ]
+      ],
+      "this_update": 1791331200,
+      "next_update": 1799971200,
+      "understood": true,
+      "revoked": 6
+    }
+  }
+}

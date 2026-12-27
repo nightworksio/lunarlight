@@ -1,0 +1,10 @@
+{
+  "component": "crypto",
+  "case": "x509/list/of-a-serial-number-of-zero",
+  "input": {
+    "der": "MIHvMIGVAgEBMAoGCCqGSM49BAMCMFAxCzAJBgNVBAYTAk5MMRswGQYDVQQKDBJMdW5hcmxpZ2h0IFZlY3RvcnMxJDAiBgNVBAMMG1ZlY3RvcnMgQXV0aG9yaXR5IGZvciBMaXN0cxcNMjYwMTAxMDAwMDAwWhcNMjcwMTAxMDAwMDAwWjAUMBICAQAXDTI2MDEwMTAwMDAwMFowCgYIKoZIzj0EAwIDSQAwRgIhAMa8SSSAnyf+/04TyjiaV2h90ZES7fZxc5uXBHovS8FxAiEA3hwb4as0bmAVitj5yjLbX1zStu15Kp3jPGceThBhong="
+  },
+  "expect": {
+    "error": "unreadable_list"
+  }
+}

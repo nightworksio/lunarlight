@@ -1,0 +1,10 @@
+{
+  "component": "crypto",
+  "case": "x509/list/of-version-3",
+  "input": {
+    "der": "MIHXMH8CAQIwCgYIKoZIzj0EAwIwUDELMAkGA1UEBhMCTkwxGzAZBgNVBAoMEkx1bmFybGlnaHQgVmVjdG9yczEkMCIGA1UEAwwbVmVjdG9ycyBBdXRob3JpdHkgZm9yIExpc3RzFw0yNjAxMDEwMDAwMDBaFw0yNzAxMDEwMDAwMDBaMAoGCCqGSM49BAMCA0gAMEUCIQDfOTj48CooTsy7JHiVhdgOwNfHGlHFpDKf7G9nCHv6nwIgLAu4H8bMIvtvF77uAcPfgizxQlWFDUOE1ZV5DvSXHtE="
+  },
+  "expect": {
+    "error": "unreadable_list"
+  }
+}

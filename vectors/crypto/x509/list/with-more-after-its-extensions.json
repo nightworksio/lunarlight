@@ -1,0 +1,10 @@
+{
+  "component": "crypto",
+  "case": "x509/list/with-more-after-its-extensions",
+  "input": {
+    "der": "MIHbMIGBAgEBMAoGCCqGSM49BAMCMFAxCzAJBgNVBAYTAk5MMRswGQYDVQQKDBJMdW5hcmxpZ2h0IFZlY3RvcnMxJDAiBgNVBAMMG1ZlY3RvcnMgQXV0aG9yaXR5IGZvciBMaXN0cxcNMjYwMTAxMDAwMDAwWhcNMjcwMTAxMDAwMDAwWgUAMAoGCCqGSM49BAMCA0kAMEYCIQDh9WYri+aptV2W097eBBQudxRrWrJ4gxb3siZ81OnhqwIhAPN0VpE1XXWlQsujIRjN9VXPIO+87Ls4pbMNP2usRZ1E"
+  },
+  "expect": {
+    "error": "unreadable_list"
+  }
+}

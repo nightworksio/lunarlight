@@ -1,0 +1,29 @@
+{
+  "component": "crypto",
+  "case": "x509/list/of-two-certificates",
+  "input": {
+    "der": "MIIBAzCBqgIBATAKBggqhkjOPQQDAjBQMQswCQYDVQQGEwJOTDEbMBkGA1UECgwSTHVuYXJsaWdodCBWZWN0b3JzMSQwIgYDVQQDDBtWZWN0b3JzIEF1dGhvcml0eSBmb3IgTGlzdHMXDTI2MDEwMTAwMDAwMFoXDTI3MDEwMTAwMDAwMFowKTATAgISNRcNMjYwMTAxMDAwMDAwWjASAgEJFw0yNjAxMDEwMDAwMDBaMAoGCCqGSM49BAMCA0gAMEUCIDsHYW5rR1DhuJSRZrz3r9rDDjcVo8dmNuadMj0+9TaxAiEA7DZ98UFKgVhXW6zweYyWQ6+eKEsicUclTQ2W/LrxH3A="
+  },
+  "expect": {
+    "ok": {
+      "issuer": [
+        [
+          "2.5.4.6",
+          "NL"
+        ],
+        [
+          "2.5.4.10",
+          "Lunarlight Vectors"
+        ],
+        [
+          "2.5.4.3",
+          "Vectors Authority for Lists"
+        ]
+      ],
+      "this_update": 1767225600,
+      "next_update": 1798761600,
+      "understood": true,
+      "revoked": 2
+    }
+  }
+}

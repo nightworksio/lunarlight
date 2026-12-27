@@ -1,0 +1,10 @@
+{
+  "component": "crypto",
+  "case": "x509/list/of-two-algorithms",
+  "input": {
+    "der": "MIHXMH8CAQEwCgYIKoZIzj0EAwIwUDELMAkGA1UEBhMCTkwxGzAZBgNVBAoMEkx1bmFybGlnaHQgVmVjdG9yczEkMCIGA1UEAwwbVmVjdG9ycyBBdXRob3JpdHkgZm9yIExpc3RzFw0yNjAxMDEwMDAwMDBaFw0yNzAxMDEwMDAwMDBaMAoGCCqGSM49BAMDA0gAMEUCIQDgexb2Ile8eYWFaKsVcftTwvF/JvigNakldcnWwzCIUwIgZnmhEhSJZnw0nEQGp65m+8GZuTV9mxWN4LmL5qcbybk="
+  },
+  "expect": {
+    "error": "unreadable_list"
+  }
+}
