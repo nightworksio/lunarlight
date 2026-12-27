@@ -58,6 +58,11 @@ messageformat-numbers = ["messageformat", "lunarlight-bridge/messageformat-numbe
 problem = ["lunarlight-bridge/problem"]
 # A value the redactor is told of is lent as a secret handle.
 redact = ["secret", "lunarlight-bridge/redact"]
+# The redactor's patterns searched by a machine drawn up as a text is read,
+# some three times faster, for a module that is not counted in kilobytes. No
+# component, and in no layer nor the default: a build for anything but
+# WebAssembly has it by itself.
+fast-patterns = ["redact", "lunarlight-bridge/fast-patterns"]
 schedule = ["lunarlight-bridge/schedule"]
 secret = ["lunarlight-bridge/secret"]
 statement = ["lunarlight-bridge/statement"]

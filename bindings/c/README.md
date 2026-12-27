@@ -66,7 +66,8 @@ Each component is behind a feature of its name, as in the bridge:
 A library carries every component, or those `LUNARLIGHT_C_FEATURES` names
 to `.github/scripts/c.sh`. Go's module leaves out `hls`, `http`,
 `schedule` and `zones`, as it has no package of them: whoever adds one
-names its feature in `carried` in `.github/scripts/go.sh`.
+names its feature in `carried` in `.github/scripts/go.sh`. With
+`fast-patterns`, a module for WebAssembly redacts some three times faster.
 
 ## Calls
 
