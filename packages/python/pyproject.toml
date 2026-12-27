@@ -27,7 +27,7 @@ default-groups = ["test", "lint"]
 [tool.pytest.ini_options]
 addopts = ["--import-mode=importlib", "--strict-markers", "--strict-config"]
 pythonpath = ["testing"]
-testpaths = ["secret/tests", "redact/tests", "statement/tests", "locale/tests", "messageformat/tests", "webhook/tests", "trace/tests", "cloudevents/tests"]
+testpaths = ["secret/tests", "redact/tests", "statement/tests", "locale/tests", "messageformat/tests", "webhook/tests", "trace/tests", "cloudevents/tests", "testing"]
 xfail_strict = true
 
 [tool.mypy]

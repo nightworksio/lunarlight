@@ -1,0 +1,192 @@
+"""No frame of a package holds the plain text of a secret it was handed as
+one, at any line of any public call: an error reporter that shows the locals
+of each frame an error went through would show it.
+
+``CALLS`` is every public call of every package that takes a secret, or
+answers one, and a call that is in no row of it fails the test, so one that
+is added is held to this too. What a caller hands over as plain text, a token
+or a line of a log, is a local of the caller's own, and is not looked for.
+"""
+
+from __future__ import annotations
+
+import importlib
+import inspect
+import re
+from collections.abc import Callable, Iterator
+from datetime import UTC, datetime
+from types import FunctionType, ModuleType
+from typing import Any
+
+import pytest
+
+from lunarlight.redact import Gate, Learned, Redactor, spellings, spellings_in_either_case
+from lunarlight.secret import Bound, HoldsSecret, Secret, SecretText, without_secrets
+from lunarlight.trace import Endpoint, Export, Logger, Meter, Sent, Tracer
+from lunarlight.webhook import (
+    IdTokenRules,
+    Key,
+    PrivateKey,
+    Refused,
+    check_id_token,
+    screen_id_token,
+    sign,
+    verify,
+)
+from lunarlight_testing import held_in_frames
+
+PACKAGES = ("cloudevents", "locale", "messageformat", "redact", "secret", "statement", "trace", "webhook")
+
+VALUE = "hunter2-made-for-this-test-of-every-frame"
+HELD = Secret.named("API_TOKEN", VALUE)
+TEXT = SecretText(["Bearer ", HELD])
+AT = datetime(2026, 12, 27, 13, tzinfo=UTC)
+COLLECTOR = "https://collector.example/v1/traces"
+RULES = IdTokenRules(issuers=["https://issuer.example"], audiences=["app"], access_token=HELD, code=HELD)
+ENDPOINT = Endpoint.json(Secret(f"{COLLECTOR}?token={VALUE}")).header("authorization", HELD)
+
+
+def refused(call: Callable[[], object]) -> None:
+    with pytest.raises(Refused):
+        call()
+
+
+def delivered() -> None:
+    headers = sign(body=b"{}", key=Key(HELD), at=AT, vendor="github")
+    verify(body=b"{}", headers=headers, keys=[Key(HELD)], clock=lambda: AT, vendor="github")
+
+
+def learned() -> Learned:
+    held = Learned(8, known=[HELD]).timed(lambda: AT)
+    held.keep(HELD)
+    return held
+
+
+def traced() -> Export:
+    tracer = Tracer("notes", ENDPOINT, Redactor(known=[HELD]), clock=lambda: 1000.0)
+    span = tracer.begin("work")
+    assert span is not None
+    span.end()
+    export = tracer.take()
+    assert export is not None
+    return export
+
+
+def flushed() -> None:
+    meter = Meter("notes", Redactor(), "delta", clock=lambda: 1000.0)
+    meter.counter("asked").add(1)
+    meter.take(ENDPOINT)
+    meter.flush(ENDPOINT, lambda export: Sent(200, body=b"{}"))
+
+
+CALLS: dict[str, Callable[[], object]] = {
+    "redact.Redactor.__init__": lambda: Redactor(known=[HELD], handed=[HELD], marker_key=HELD),
+    "redact.Gate.__init__": lambda: Gate([HELD]),
+    "redact.Learned.__init__": lambda: Learned(8, known=[HELD], marker_key=HELD),
+    "redact.Learned.keep": lambda: learned().keep(HELD.with_expires(AT)),
+    "redact.Learned.keep_until": lambda: learned().keep_until(HELD, AT),
+    "redact.Learned.sent": lambda: learned().sent(TEXT),
+    "redact.Learned.redactor": lambda: learned().redactor(),
+    "redact.Learned.gate": lambda: learned().gate(),
+    "redact.spellings": lambda: spellings(HELD),
+    "redact.spellings_in_either_case": lambda: spellings_in_either_case(HELD),
+    "secret.HoldsSecret.__init__": lambda: HoldsSecret(HELD),
+    "secret.HoldsSecret.name": lambda: HoldsSecret(HELD).name(),
+    "secret.HoldsSecret.redacted": lambda: HoldsSecret(HELD).redacted(),
+    "secret.Secret.__init__": lambda: Secret(VALUE),
+    "secret.Secret.bound_to": lambda: HELD.bound_to(Bound(["api.example"])).bound_to(Bound([])),
+    "secret.Secret.carried": lambda: HELD.only_to(["api.example"]).carried(),
+    "secret.Secret.derived": lambda: HELD.derived(VALUE),
+    "secret.Secret.expired_at": lambda: HELD.with_expires(AT).expired_at(AT),
+    "secret.Secret.expose": lambda: HELD.expose(),
+    "secret.Secret.matches": lambda: HELD.matches("another"),
+    "secret.Secret.misdirected": lambda: HELD.only_to(["api.example"]).misdirected("evil.example", True),
+    "secret.Secret.named": lambda: Secret.named("API_TOKEN", VALUE),
+    "secret.Secret.of": lambda: Secret.of(VALUE),
+    "secret.Secret.only_to": lambda: HELD.only_to(["api.example"]),
+    "secret.Secret.redacted": lambda: HELD.redacted(),
+    "secret.Secret.same_as": lambda: HELD.same_as(HELD),
+    "secret.Secret.stand_in": lambda: Secret.stand_in("API_TOKEN"),
+    "secret.Secret.with_expires": lambda: HELD.with_expires(AT),
+    "secret.SecretText.__init__": lambda: SecretText([HELD]),
+    "secret.SecretText.and_": lambda: TEXT.and_("!"),
+    "secret.SecretText.and_secret": lambda: TEXT.and_secret(HELD),
+    "secret.SecretText.bound": lambda: TEXT.and_secret(HELD.only_to(["api.example"])).bound(),
+    "secret.SecretText.carried": lambda: TEXT.and_secret(HELD.only_to(["api.example"])).carried(),
+    "secret.SecretText.empty": lambda: SecretText.empty(),
+    "secret.SecretText.expose": lambda: TEXT.expose(),
+    "secret.SecretText.holds_secret": lambda: TEXT.holds_secret(),
+    "secret.SecretText.of": lambda: SecretText.of(HELD),
+    "secret.SecretText.redacted": lambda: TEXT.redacted(),
+    "secret.SecretText.redacted_with": lambda: TEXT.redacted_with(Secret.redacted),
+    "secret.SecretText.secrets": lambda: TEXT.secrets(),
+    "secret.without_secrets": lambda: without_secrets("a line", [HELD, Secret(VALUE)], Secret.redacted),
+    "trace.Endpoint.__init__": lambda: Endpoint("json", Secret(f"{COLLECTOR}/{VALUE}"), None, [("a", HELD)]),
+    "trace.Endpoint.grpc": lambda: Endpoint.grpc(Secret(f"https://collector.example/{VALUE}"), "traces"),
+    "trace.Endpoint.header": lambda: ENDPOINT.header("x-key", HELD),
+    "trace.Endpoint.json": lambda: Endpoint.json(Secret(f"{COLLECTOR}/{VALUE}")),
+    "trace.Endpoint.protobuf": lambda: Endpoint.protobuf(Secret(f"{COLLECTOR}/{VALUE}")),
+    "trace.Logger.__init__": lambda: Logger("notes", ENDPOINT, Redactor()),
+    "trace.Meter.flush": flushed,
+    "trace.Meter.take": flushed,
+    "trace.Tracer.__init__": traced,
+    "trace.Tracer.take": traced,
+    "webhook.IdTokenRules.__init__": lambda: IdTokenRules(issuers=[], audiences=[], access_token=HELD, code=HELD),
+    "webhook.Key.__init__": lambda: Key(HELD, "2026"),
+    "webhook.PrivateKey.__init__": lambda: PrivateKey(HELD, "2026"),
+    "webhook.check_id_token": lambda: refused(
+        lambda: check_id_token(HELD, jwks={"keys": []}, rules=RULES, clock=lambda: AT)
+    ),
+    "webhook.screen_id_token": lambda: refused(lambda: screen_id_token(HELD, rules=RULES, clock=lambda: AT)),
+    "webhook.sign": delivered,
+    "webhook.verify": delivered,
+}
+
+SECRETS = {"HoldsSecret", "Secret", "SecretText"}
+"""The classes that are a secret, whose every public call is in the table."""
+
+TAKES = re.compile(r"\b(?:Endpoint|HoldsSecret|IdTokenRules|Key|PrivateKey|Secret|SecretText)\b")
+"""What a parameter is said to be that is a secret, or is made of one."""
+
+
+def methods(held: type) -> Iterator[tuple[str, FunctionType]]:
+    """Each public method ``held`` has of its own, and how it is made."""
+    for name, found in vars(held).items():
+        made = found.__func__ if isinstance(found, classmethod | staticmethod) else found
+        if isinstance(made, FunctionType) and (name == "__init__" or not name.startswith("_")):
+            yield name, made
+
+
+def public(package: ModuleType) -> Iterator[tuple[str, FunctionType, bool]]:
+    """Each public function and method of ``package``, by its name in the
+    table, and whether it is one of a secret's own."""
+    for name in package.__all__:
+        found = getattr(package, name)
+        if isinstance(found, FunctionType):
+            yield name, found, False
+        elif inspect.isclass(found):
+            for method, made in methods(found):
+                yield f"{name}.{method}", made, name in SECRETS
+
+
+def takes_a_secret(call: FunctionType) -> bool:
+    given: Any = inspect.signature(call).parameters.values()
+    return any(TAKES.search(str(one.annotation)) for one in given)
+
+
+@pytest.mark.parametrize("name", PACKAGES)
+def test_every_public_call_that_takes_a_secret_is_in_the_table(name: str) -> None:
+    calls = public(importlib.import_module(f"lunarlight.{name}"))
+    wanted = {f"{name}.{one}" for one, call, own in calls if own or takes_a_secret(call)}
+    assert wanted <= set(CALLS)
+
+
+@pytest.mark.parametrize("name", CALLS)
+def test_no_frame_of_a_package_holds_what_a_secret_does(name: str) -> None:
+    assert held_in_frames(CALLS[name], VALUE) == set()
+
+
+def test_a_frame_that_holds_a_value_is_seen() -> None:
+    seen = held_in_frames(lambda: Secret.of(VALUE), VALUE, frozenset())
+    assert "lunarlight.secret._secret.Secret.of: value" in seen
+    assert "lunarlight.secret._secret.Secret.__init__: value" in seen

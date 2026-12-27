@@ -16,12 +16,13 @@ import base64
 import binascii
 import faulthandler
 import json
+import sys
 import traceback
 from collections.abc import Callable, Iterable
 from concurrent.futures import ThreadPoolExecutor
 from datetime import datetime, timedelta, tzinfo
 from pathlib import Path
-from types import TracebackType
+from types import FrameType, TracebackType
 from typing import Any
 
 ROOT = Path(__file__).resolve().parents[3]
@@ -241,6 +242,51 @@ def raising(call: Callable[[], object]) -> str:
     called = error.__traceback__.tb_next if error.__traceback__ is not None else None
     shown = traceback.TracebackException(type(error), error, called, capture_locals=True)
     return "".join(shown.format())
+
+
+_MAKERS = frozenset(
+    {
+        "lunarlight_native.whole",
+        "lunarlight.secret._secret._held",
+        "lunarlight.secret._secret._held.<locals>.<lambda>",
+        "lunarlight.secret._secret.Secret.__init__",
+        "lunarlight.secret._secret.Secret.of",
+        "lunarlight.secret._secret.Secret.named",
+        "lunarlight.secret._secret.Secret.derived",
+    }
+)
+"""Where a secret is made of plain text and handed out as it: none of them
+fails on a value that a secret has held."""
+
+
+def held_in_frames(call: Callable[[], object], value: str, makers: frozenset[str] = _MAKERS) -> set[str]:
+    """Each local of a frame of the packages that showed ``value`` at some
+    line of ``call``, but for the frames ``makers`` names. An error can be
+    raised at any line, by the engine, by a clock or by a full memory, and a
+    reporter shows the locals of each frame it went through."""
+    found: set[str] = set()
+
+    def watch(frame: FrameType, event: str, argument: object) -> Any:
+        made = f"{frame.f_globals.get('__name__', '')}.{frame.f_code.co_qualname}"
+        if not made.startswith(("lunarlight.", "lunarlight_native.")) or made in makers:
+            return None
+        for name, held in frame.f_locals.copy().items():
+            try:
+                shown = repr(held)
+            except AttributeError:
+                # What is not whole yet, as a secret in its own making.
+                continue
+            if value in shown:
+                found.add(f"{made}: {name}")
+        return watch
+
+    before = sys.gettrace()
+    sys.settrace(watch)
+    try:
+        call()
+    finally:
+        sys.settrace(before)
+    return found
 
 
 class Offsetless(tzinfo):
