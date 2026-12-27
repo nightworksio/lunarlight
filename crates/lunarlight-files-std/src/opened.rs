@@ -111,8 +111,7 @@ impl OpenedFile {
         // It is looked at after the bytes were read, so whatever was written
         // before they were is seen.
         let looked = self.file.metadata().map_err(refused)?;
-        let whole = u64::try_from(piece.len()) == Ok(length);
-        if !whole || version(&self.path, &looked)? != self.version {
+        if version(&self.path, &looked)? != self.version {
             return Err(failed(FilesErrorKind::Changed, &self.path, ""));
         }
         Ok(piece)
