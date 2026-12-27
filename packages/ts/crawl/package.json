@@ -30,6 +30,8 @@
   },
   "dependencies": {
     "@nightworksio/lunarlight-bytes": "workspace:^",
-    "@nightworksio/lunarlight-encoding": "workspace:^"
+    "@nightworksio/lunarlight-encoding": "workspace:^",
+    "@nightworksio/lunarlight-lines": "workspace:^",
+    "@nightworksio/lunarlight-said": "workspace:^"
   }
 }

@@ -123,6 +123,21 @@ test('a prefix or a namespace does not change what an element is', () => {
     expect(sitemap.entries).toEqual([new Entry('https://e.example/')]);
 });
 
+test('a refusal says what it says as the catalog’s message', () => {
+    const refusal = refused(utf8('\n<rss/>'));
+    expect(refusal.message).toBe('line 2: the document is no sitemap or sitemap index');
+    expect(JSON.parse(JSON.stringify(refusal.said))).toEqual({
+        id: 'lines.on_line',
+        arguments: { line: 2, fault: { id: 'crawl.kind.not_a_sitemap', arguments: {} } },
+    });
+    const unwritable = unwritten(Sitemap.urls([new Entry('/'), new Entry('/\u0001')]));
+    expect(unwritable.message).toBe('entry 1 holds a character XML cannot hold');
+    expect(JSON.parse(JSON.stringify(unwritable.said))).toEqual({
+        id: 'crawl.write.unwritable',
+        arguments: { entry: 1 },
+    });
+});
+
 test('what is no sitemap is refused by what it is', () => {
     const kind = (text: string): string => refused(utf8(text)).kind;
     expect(kind('<rss><channel/></rss>')).toBe('not_a_sitemap');

@@ -439,6 +439,12 @@ importers:
       '@nightworksio/lunarlight-encoding':
         specifier: workspace:^
         version: link:../encoding
+      '@nightworksio/lunarlight-lines':
+        specifier: workspace:^
+        version: link:../lines
+      '@nightworksio/lunarlight-said':
+        specifier: workspace:^
+        version: link:../said
 
   crypto:
     dependencies:
