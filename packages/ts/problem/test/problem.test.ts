@@ -241,3 +241,17 @@ test('a refusal of a member says its message in no language too', () => {
     const { said } = new MemberError('reserved');
     expect(JSON.stringify(said)).toBe('{"id":"problem.member.reserved","arguments":{}}');
 });
+
+test('a detail that is a message keeps what it says and is in no document', () => {
+    const detail = new Message('acme.carrier', 'the carrier said no', [
+        privately('said', text('no')),
+    ]);
+    const problem = aProblem().withDetail(detail).withRetryAfter(1_000);
+    expect([problem.detail, problem.detailSaid?.id]).toEqual([
+        'the carrier said no',
+        'acme.carrier',
+    ]);
+    expect(problem.document()).toBe(aProblem().withRetryAfter(1_000).document());
+    expect(problem.withDetail('other').detailSaid).toBeUndefined();
+    expect(aProblem().detailSaid).toBeUndefined();
+});

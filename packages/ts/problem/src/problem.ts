@@ -95,6 +95,8 @@ export class Problem extends Error {
     #members: readonly Member[] = [];
     /** What its sentences say in no language, where they are messages. */
     #said: Sentences | undefined;
+    /** What its technical detail says in no language, where it is a message. */
+    #detailSaid: Said | undefined;
 
     /** @throws TypeError where the wait is not a number of milliseconds of none or more. */
     constructor(
@@ -137,6 +139,14 @@ export class Problem extends Error {
         return this.#said;
     }
 
+    /**
+     * What its technical detail says in no language, where {@link Problem.withDetail} was given a
+     * message. As the detail itself, it is in no document.
+     */
+    get detailSaid(): Said | undefined {
+        return this.#detailSaid;
+    }
+
     /** What it carries beside its explanation, to make another like it. */
     #beside(): Beside {
         const { retryAfter, cause } = this;
@@ -149,18 +159,22 @@ export class Problem extends Error {
      * Detail is where a service's own words are quoted, and a service that echoes its
      * configuration back in an error is ordinary. So the withholding happens here rather than at
      * each place that quotes one.
+     *
+     * A message is its English, and what it says in no language is kept beside it, for a log or a
+     * terminal in another language.
      */
-    withDetail(detail: string): Problem {
+    withDetail(detail: string | Message): Problem {
         const made = new Problem(
             this.code,
             this.what,
             this.means,
             this.todo,
-            detail,
+            String(detail),
             this.#beside(),
         );
         made.#members = this.#members;
         made.#said = this.#said;
+        made.#detailSaid = typeof detail === 'string' ? undefined : detail.said;
         return made;
     }
 
@@ -222,6 +236,7 @@ export class Problem extends Error {
         const made = new Problem(this.code, this.what, this.means, this.todo, undefined, beside);
         made.#members = this.#members;
         made.#said = this.#said;
+        made.#detailSaid = this.#detailSaid;
         return Object.assign(made, { detail: this.detail });
     }
 
