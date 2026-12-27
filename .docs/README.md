@@ -193,6 +193,10 @@ application on any host.
   for a project that calls the kit.
 - [guides/come-back-to-a-list.md](guides/come-back-to-a-list.md): a long
   list that is where it was left after back, a reload or a link.
+- [guides/ask-as-a-person-types.md](guides/ask-as-a-person-types.md): a
+  search, or a name that is checked, while somebody types.
+- [guides/keep-unsaved-text.md](guides/keep-unsaved-text.md): a text that
+  outlives the session it was written in.
 - [guides/try-a-page.md](guides/try-a-page.md): the parts of a page and
   the shortcuts, tried by hand with a keyboard and a screen reader.
 - [webhook-vendors.md](webhook-vendors.md): how each vendor proves that a
