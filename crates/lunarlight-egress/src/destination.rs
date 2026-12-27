@@ -1,7 +1,7 @@
 //! Where a request's URL leads, read once for everyone.
 
 use lunarlight_http::base::has_login;
-use lunarlight_secret::{Secret, SecretText};
+use lunarlight_secret::SecretText;
 use lunarlight_url::{Host, Url};
 
 use crate::origins;
@@ -62,11 +62,9 @@ impl Destination {
     /// host and port there is nothing to disagree about, and it is kept with
     /// its secrets where they were. Any other spelling is replaced by the one
     /// that was read. Where a secret went in that is not known, so if the
-    /// text held one, all of it is held as one, bound to the hosts every
-    /// bound secret of the text may go to: a secret spelled again is held
-    /// to its hosts as it was. It keeps the name of the one bound secret
-    /// the text held, so a refusal still says which secret it is; where
-    /// the text held several, no one name is the right one.
+    /// text held one, all of it is held as one, under the name and held to
+    /// the hosts [`SecretText::derived`] gives what is made from a text: a
+    /// secret spelled again goes where it did.
     pub(crate) fn spelled(&self, given: SecretText) -> SecretText {
         let plain = given
             .expose()
@@ -77,16 +75,7 @@ impl Destination {
         if plain {
             given
         } else if given.holds_secret() {
-            let mut bound = given.carried();
-            let name = match (bound.next(), bound.next()) {
-                (Some(only), None) => only.name().map(str::to_owned),
-                _ => None,
-            };
-            let whole: Secret<String> = Secret::named_if(name.as_deref(), self.url.expose_href());
-            SecretText::secret(match given.bound() {
-                Some(bound) => whole.bound_to(bound),
-                None => whole,
-            })
+            SecretText::secret(given.derived(self.url.expose_href()))
         } else {
             SecretText::plain(self.url.expose_href())
         }

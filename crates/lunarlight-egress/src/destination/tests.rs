@@ -1,3 +1,5 @@
+use lunarlight_secret::Secret;
+
 use super::*;
 
 /// Assembled rather than written out, so no value that reads as a credential
@@ -28,7 +30,7 @@ fn a_url_whose_host_is_plainly_written_is_kept_with_its_secrets_where_they_were(
 fn a_url_spelled_another_way_is_replaced_and_still_shows_no_secret() {
     let given = SecretText::plain("https://api.example:443/").and_secret(token());
     let spelled = spelled(&given);
-    assert_eq!(spelled.redacted(), "[REDACTED]");
+    assert_eq!(spelled.redacted(), "[REDACTED:HOOK]");
     assert_eq!(
         spelled.expose().as_str(),
         ["https://api.example/hunter", "2"].concat()
@@ -63,7 +65,7 @@ fn a_url_spelled_again_is_held_to_the_hosts_its_secrets_were_bound_to() {
     // One with no bound secret in it is bound to nothing.
     let free = SecretText::plain("https://api.example:443/").and_secret(token());
     assert_eq!(spelled(&free).bound(), None);
-    assert_eq!(names(&spelled(&free)), [None]);
+    assert_eq!(names(&spelled(&free)), [Some("HOOK".to_owned())]);
 }
 
 /// A prefix of the authority is not the authority.
