@@ -102,11 +102,13 @@ def traces(case: str, asked: dict[str, Any]) -> Any:
         root = bytes.fromhex(span["trace_id"]) if span.get("parent") is None else b""
         drawn.append(root + bytes.fromhex(span["span_id"]))
     clock = Clock()
+    most = asked.get("bytes")
     tracer = Tracer(
         asked["service"],
         endpoint(case),
         Redactor(),
         resource=attributes(asked.get("resource")),
+        limits=None if most is None else Limits(bytes=most),
         clock=clock,
         random=lambda _: drawn.pop(0),
     )
@@ -241,4 +243,4 @@ def test_every_vector_is_answered() -> None:
         asked, expect = vector(text, "trace", name)
         return expect, answer(name, asked)
 
-    assert answer_every(((name, (name, text)) for name, text in read("trace")), answered) == 134
+    assert answer_every(((name, (name, text)) for name, text in read("trace")), answered) == 137

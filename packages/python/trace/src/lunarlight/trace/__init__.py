@@ -405,10 +405,9 @@ def _now() -> float:
 @final
 @dataclass(frozen=True)
 class Limits:
-    """How much is kept, each left out the default: how many records are
-    held, how many go in one export, how many attributes each keeps, how
-    long a text is kept, in bytes, how long a record waits before it is due
-    to be sent, and how many sets of attributes a metric keeps."""
+    """How much is kept, each left out the default: the records held and in
+    one export, a record's attributes, a text's bytes, a record's longest
+    wait, a metric's sets of attributes, and the bytes of all that is held."""
 
     records: int = 2048
     batch: int = 512
@@ -416,6 +415,7 @@ class Limits:
     value: int = 4096
     wait_ms: int = 5000
     series: int = 2000
+    bytes: int = 8 * 1024 * 1024
 
     def _written(self) -> dict[str, int]:
         return asdict(self)
@@ -714,8 +714,8 @@ class Tracer(_Settles):
         return self._native.pending()
 
     def due(self) -> bool:
-        """Whether what is held is due to be sent: a whole batch, or a span
-        that has waited as long as the limits let it."""
+        """Whether what is held is due to be sent: a whole batch, half the
+        bytes that may be held, or a span that waited as long as it may."""
         return self._native.due(self._clock())
 
     def take(self) -> Export | None:
