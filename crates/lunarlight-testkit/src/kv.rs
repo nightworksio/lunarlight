@@ -1,107 +1,58 @@
 //! A key-value store in memory.
 
-use std::collections::BTreeMap;
-use std::ops::Bound;
+use std::fmt;
 
-use lunarlight_store::{Cursor, Kv, Page, PageSize, Pair, Stamped, StoreError, Versionstamp};
+use lunarlight_store::{
+    Cursor, Kv, MemoryKv, Page, PageSize, Pair, Stamped, StoreError, Versionstamp,
+};
 
 use crate::awaited::awaited;
 use crate::held::Held;
 
-/// A [`Kv`] in memory, for the tests of what keeps its state in one. It passes
+/// A [`Kv`] in memory, for the tests of what keeps its state in one: the store's
+/// own [`MemoryKv`], which can be told to fail. It passes
 /// [`kv_conformance`](crate::conformance::kv_conformance) as a real one does.
-#[derive(Debug, Default)]
-pub struct FakeKv(Held<Store>);
-
-/// What it holds, and how many writes it has taken: a versionstamp is the number
-/// of the write, so none is given out twice.
 #[derive(Default)]
-struct Store {
-    fails: Option<StoreError>,
-    writes: u64,
-    pairs: BTreeMap<Vec<String>, Stamped>,
+pub struct FakeKv {
+    fails: Held<Option<StoreError>>,
+    /// Whether it says that its host promises no single winner.
+    unproven: bool,
+    kv: MemoryKv,
 }
 
-impl Store {
-    fn versionstamp(&self, key: &[String]) -> Option<&Versionstamp> {
-        self.pairs.get(key).map(|stamped| &stamped.versionstamp)
-    }
-
-    fn set_if(
-        &mut self,
-        key: &[String],
-        value: Vec<u8>,
-        expected: Option<&Versionstamp>,
-    ) -> Option<Versionstamp> {
-        if self.versionstamp(key) != expected {
-            return None;
-        }
-        self.writes = self.writes.saturating_add(1);
-        let versionstamp = Versionstamp(self.writes.to_string());
-        let stamped = Stamped {
-            value,
-            versionstamp: versionstamp.clone(),
-        };
-        self.pairs.insert(key.to_vec(), stamped);
-        Some(versionstamp)
-    }
-
-    fn delete_if(&mut self, key: &[String], expected: &Versionstamp) -> bool {
-        self.versionstamp(key) == Some(expected) && self.pairs.remove(key).is_some()
-    }
-
-    fn list(&self, prefix: &[String]) -> Vec<Pair> {
-        self.pairs
-            .iter()
-            .filter(|(key, _)| key.starts_with(prefix) && key.len() > prefix.len())
-            .map(|(key, stamped)| Pair {
-                key: key.clone(),
-                value: stamped.value.clone(),
-            })
-            .collect()
-    }
-
-    /// The keys under `prefix` lie together in the order of the map, each
-    /// after the prefix itself, so a page is read from the cursor's key on,
-    /// or from the prefix, until a key is under another.
-    fn page(
-        &self,
-        prefix: &[String],
-        after: Option<&Cursor>,
-        size: PageSize,
-    ) -> Result<Page, StoreError> {
-        let from = match after {
-            Some(cursor) => cursor.under(prefix)?,
-            None => prefix,
-        };
-        let left = self
-            .pairs
-            .range::<[String], _>((Bound::Excluded(from), Bound::Unbounded))
-            .map(|(key, _)| key)
-            .take_while(|key| key.starts_with(prefix));
-        Page::taken(prefix, left.cloned(), size)
+/// Neither a key nor a value is shown.
+impl fmt::Debug for FakeKv {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        f.write_str("FakeKv(..)")
     }
 }
 
 impl FakeKv {
-    /// Fails the next call with `error`, with nothing read or written.
-    pub fn fail_next(&self, error: StoreError) {
-        self.0.lock().fails = Some(error);
+    /// One that says, as a store whose host promises nothing does, that it is
+    /// not known whether one of several writers wins.
+    #[must_use]
+    pub fn unproven() -> Self {
+        Self {
+            unproven: true,
+            ..Self::default()
+        }
     }
 
-    /// The store, unless this call is to fail.
-    fn answer<T>(&self, answer: impl FnOnce(&mut Store) -> T) -> Result<T, StoreError> {
-        let mut store = self.0.lock();
-        match store.fails.take() {
-            Some(error) => Err(error),
-            None => Ok(answer(&mut store)),
-        }
+    /// Fails the next call with `error`, with nothing read or written.
+    pub fn fail_next(&self, error: StoreError) {
+        *self.fails.lock() = Some(error);
+    }
+
+    /// The store, once a call is waited for, unless the call is to fail.
+    async fn answering(&self) -> Result<&MemoryKv, StoreError> {
+        let failed = awaited(|| self.fails.lock().take()).await;
+        failed.map_or(Ok(&self.kv), Err)
     }
 }
 
 impl Kv for FakeKv {
     async fn get(&self, key: &[String]) -> Result<Option<Stamped>, StoreError> {
-        awaited(|| self.answer(|store| store.pairs.get(key).cloned())).await
+        self.answering().await?.get(key).await
     }
 
     async fn set_if(
@@ -110,28 +61,28 @@ impl Kv for FakeKv {
         value: Vec<u8>,
         expected: Option<Versionstamp>,
     ) -> Result<Option<Versionstamp>, StoreError> {
-        awaited(|| self.answer(|store| store.set_if(key, value, expected.as_ref()))).await
+        self.answering().await?.set_if(key, value, expected).await
     }
 
     async fn delete_if(&self, key: &[String], expected: Versionstamp) -> Result<bool, StoreError> {
-        awaited(|| self.answer(|store| store.delete_if(key, &expected))).await
+        self.answering().await?.delete_if(key, expected).await
     }
 
     async fn list(&self, prefix: &[String]) -> Result<Vec<Pair>, StoreError> {
-        awaited(|| self.answer(|store| store.list(prefix))).await
+        self.answering().await?.list(prefix).await
     }
 
-    /// A page is read from the map where the cursor stands, and no key
-    /// before it or past the page is.
     async fn page(
         &self,
         prefix: &[String],
         after: Option<Cursor>,
         size: PageSize,
     ) -> Result<Page, StoreError> {
-        awaited(|| self.answer(|store| store.page(prefix, after.as_ref(), size)))
-            .await
-            .flatten()
+        self.answering().await?.page(prefix, after, size).await
+    }
+
+    fn one_wins(&self) -> bool {
+        !self.unproven
     }
 }
 
@@ -231,6 +182,12 @@ mod tests {
             finished(kv.page(&notes, None, one)).unwrap().keys,
             [note("a")]
         );
+    }
+
+    #[test]
+    fn it_says_that_one_writer_wins_unless_it_is_an_unproven_one() {
+        assert!(FakeKv::default().one_wins());
+        assert!(!FakeKv::unproven().one_wins());
     }
 
     #[test]
