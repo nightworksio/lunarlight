@@ -350,3 +350,22 @@ reader it matches does (P9.52).
       percent-encoding as a function of its own name; `crypto` and `http`
       export from it, and every other caller takes it, bcrypt's own
       alphabet and the tests' base64 among it. In the tree.
+- [ ] **Q23.23 What a header and a path still show, or hide.** (M) What
+      the last review of `secret::withheld` and `http::withheld` left, in
+      this order, each with a vector and in every language:
+  - [ ] Header names whose credential is shown: `X-OTPCode` and
+        `X-JWTAssertion`, since a name is not cut between a run of capitals
+        and a word; `X-Session1`; `X-PHPSESSID`, `X-Sid`, `X-MFA`, `X-TOTP`
+        and `Cookie2`; `X-Token-Reset-Code` and `X-RateLimit-Access-Tokens`;
+        and `X-Republic-Key`, since `OPEN_KEYS` is taken out of a name by its
+        letters and not by its words.
+  - [ ] A credential in front of a name in a sub-protocol is shown:
+        `hunter2-token`, `given:token`.
+  - [ ] Names a log is read for are withheld: `X-Input-Tokens`,
+        `X-Max-Tokens`, `X-Key-Id`, `X-Token-Type`, `X-Sort-Key`,
+        `X-Auth-Status`. A session's id stays withheld.
+  - [ ] A login or a query is shown in a value that is not a URL whole:
+        `Forwarded`, `Report-To` and `Content-Security-Policy`.
+  - [ ] `X-CSRF` and `X-Signature` are shown.
+  - [ ] A commit's hash is withheld after `/check-runs/`, and after an `@`
+        as in `/actions/checkout@<hash>`.
