@@ -77,7 +77,8 @@ pub trait AppWorkflows: Sized {
     ///
     /// An instance this version of the application cannot read is a line of the
     /// job's log, a warning, at each pass that could not: it waits for a version
-    /// that can, as [`Workflows::unread`] says.
+    /// that can, as [`Workflows::unread`] says. So is one that came to its end
+    /// beside records of steps this version did not ask for.
     ///
     /// # Errors
     ///
