@@ -209,12 +209,16 @@ fuzz_target!(|case: Case| {
     } else {
         CREATE.as_bytes()
     };
-    let attested = answered(check.attest(&Yes, &case.signature, &case.data, hash, now));
+    let named = case.signature.as_slice();
+    let attested = answered(check.attest(&Yes, Some(named), &case.data, hash, now));
     if let Ok(attested) = attested.expect(WAITED) {
         assert_eq!(attested.key().key_id()[..], case.signature[..]);
         assert_eq!(attested.key().counter(), 0);
         let again = AppKey::from_json(attested.key().to_json().as_bytes());
         assert_eq!(again.as_ref(), Ok(attested.key()));
+        // The id the attestation says itself is the one the app named.
+        let unnamed = answered(check.attest(&Yes, None, &case.data, hash, now));
+        assert_eq!(unnamed.expect(WAITED).as_ref(), Ok(&attested));
     }
     let key = AppKey::from_json(APP_KEY.as_bytes()).expect("the key of the vectors");
     if let Ok(asserted) = answered(check.assert(&Yes, &key, &case.data, hash)).expect(WAITED) {

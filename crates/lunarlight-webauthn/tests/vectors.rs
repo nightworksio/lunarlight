@@ -30,7 +30,8 @@
 //! - `app-attest/configuration/`: `{ "configuration" }`, App Attest's. `ok`
 //!   is `true`.
 //! - `app-attest/attestation/`: `{ "configuration", "key_id",
-//!   "attestation", "client_data_hash", "now" }`, the bytes in base64url.
+//!   "attestation", "client_data_hash", "now" }`, the bytes in base64url,
+//!   and the key id `null` where the app named none.
 //!   `ok` is `{ "key", "receipt", "validation_category", "bundle_version" }`:
 //!   the key as the text it is written as, the receipt in base64url, and
 //!   the category and the version, or `null` where the data names none.
@@ -225,9 +226,10 @@ mod runner {
     fn attestation(input: &Json) -> Result<Json, Error> {
         let check = app_attest(input)?;
         let verifier = RustCrypto::verifying();
+        let key_id = (!input["key_id"].is_null()).then(|| bytes(input, "key_id"));
         let attested = answered(check.attest(
             &verifier,
-            &bytes(input, "key_id"),
+            key_id.as_deref(),
             &bytes(input, "attestation"),
             &bytes(input, "client_data_hash"),
             now(input),

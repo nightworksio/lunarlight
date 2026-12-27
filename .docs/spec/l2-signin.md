@@ -194,9 +194,10 @@ The others are in [L2 engines](l2.md),
   the order of Apple's "Validating apps that connect to your server": the
   chain to the roots at the moment given, the nonce of the authenticator
   data and the client data's hash in the credential certificate, the key a
-  P-256 point whose SHA-256 is the key id the app named, the RP ID hash
-  that of an App ID taken, a counter of 0, the AAGUID an environment
-  taken, and the credential id the key id. It answers the `AppKey` the
+  P-256 point whose SHA-256 is the key id, the RP ID hash that of an App ID
+  taken, a counter of 0, the AAGUID an environment taken, and the credential
+  id the key id. The id the app named is held to it too where the caller
+  hands one over; with none, the certified key says it. It answers the `AppKey` the
   caller keeps, written as JSON in the order of its names, the receipt,
   and the two extensions App Attest writes without the flag that says
   they follow, `apple_validation_category_01` and

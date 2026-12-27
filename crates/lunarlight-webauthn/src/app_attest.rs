@@ -14,7 +14,7 @@
 //!    nonce, the SHA-256 of the authenticator data and of the client data's
 //!    hash;
 //! 5. the SHA-256 of the certificate's key, a P-256 point uncompressed, is
-//!    the key id the app named;
+//!    the key id, and the one the app named where it named one;
 //! 6. the authenticator data's RP ID hash is the SHA-256 of an App ID the
 //!    check takes;
 //! 7. its counter is 0;
@@ -259,9 +259,17 @@ impl AppAttest {
     }
 
     /// Checks `attestation`, the attestation object an app's
-    /// `attestKey(_:clientDataHash:)` made of the key whose id is `key_id`
-    /// over `client_data_hash`, at `now`, its chain's signatures through
-    /// `verifier`, and answers the key.
+    /// `attestKey(_:clientDataHash:)` made over `client_data_hash`, at
+    /// `now`, its chain's signatures through `verifier`, and answers the
+    /// key.
+    ///
+    /// `key_id` is the id the app named its key by, where it sent one
+    /// beside the attestation. Apple's steps 5 and 9 hold the key Apple
+    /// certified and the credential id to it. With none, the two are held
+    /// to each other: the id is the SHA-256 of the certified key's point,
+    /// which the certificate itself says, so an app that sent the
+    /// attestation alone is told nothing it did not vouch for, and the
+    /// caller keeps the id the answer names.
     ///
     /// It is read before it is checked: the attestation object
     /// ([`Kind::AttestationObject`]) of the format `apple-appattest`
@@ -285,7 +293,7 @@ impl AppAttest {
     pub async fn attest<V: Verifier + ?Sized>(
         &self,
         verifier: &V,
-        key_id: &[u8],
+        key_id: Option<&[u8]>,
         attestation: &[u8],
         client_data_hash: &[u8],
         now: Timestamp,
@@ -324,7 +332,7 @@ impl AppAttest {
             return Err(Kind::KeyId.into());
         };
         let id = Digest::of(point);
-        if id.as_bytes()[..] != *key_id {
+        if key_id.is_some_and(|named| *named != id.as_bytes()[..]) {
             return Err(Kind::KeyId.into());
         }
         let app_id = self
@@ -341,7 +349,7 @@ impl AppAttest {
             .copied()
             .find(|environment| environment.aaguid() == attested.aaguid())
             .ok_or(Kind::Environment)?;
-        if attested.id() != key_id {
+        if attested.id() != id.as_bytes() {
             return Err(Kind::KeyId.into());
         }
         Ok(AppAttested {

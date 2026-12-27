@@ -39,7 +39,7 @@ fn sample(check: &AppAttest, key_id: &[u8], hash: &[u8], now: i64) -> Result<App
     let input = input(SAMPLE);
     run(check.attest(
         &verifier(),
-        key_id,
+        Some(key_id),
         &bytes(&input, "attestation"),
         hash,
         at(now),
@@ -83,6 +83,22 @@ fn apple_s_sample_is_taken_and_answers_its_key() {
 }
 
 #[test]
+fn a_key_nobody_named_is_the_one_its_certificate_is_for() {
+    let check = AppAttest::builder(APP).build().unwrap();
+    let object = bytes(&input(SAMPLE), "attestation");
+    let attest = |key_id: Option<&[u8]>, hash: &[u8]| {
+        run(check.attest(&verifier(), key_id, &object, hash, at(1_776_800_000)))
+    };
+    let hash = b"example_server_challenge";
+    let unnamed = attest(None, hash).unwrap();
+    assert_eq!(unnamed.key().key_id()[..], sample_key_id()[..]);
+    assert_eq!(attest(Some(&sample_key_id()), hash), Ok(unnamed));
+    // Every other check is made all the same.
+    let another = attest(None, b"another").unwrap_err();
+    assert_eq!(another.reason(), Kind::Nonce);
+}
+
+#[test]
 fn apple_s_sample_is_refused_by_the_first_check_it_fails() {
     let check = AppAttest::builder(APP).build().unwrap();
     let id = sample_key_id();
@@ -117,7 +133,7 @@ fn apple_s_sample_is_refused_by_the_first_check_it_fails() {
 fn an_attestation_is_an_app_attest_object_with_a_chain_and_a_receipt() {
     let check = AppAttest::builder(APP).build().unwrap();
     let attest = |object: Vec<u8>| {
-        run(check.attest(&verifier(), &[0; 32], &object, b"", at(1_776_800_000)))
+        run(check.attest(&verifier(), Some(&[0; 32]), &object, b"", at(1_776_800_000)))
             .unwrap_err()
             .reason()
     };
