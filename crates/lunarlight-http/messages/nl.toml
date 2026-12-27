@@ -146,3 +146,48 @@ source = "48adf9e8b8750f30"
 message = "{$fault}, bij byte {$at :integer useGrouping=never}"
 state = "draft"
 source = "3f5ee63487c81bfc"
+
+[credential.refused]
+message = "de credential is leeg, of bevat een teken dat de header niet kan meenemen zoals het er staat"
+state = "draft"
+source = "cc0ef40281fcf4a0"
+
+[explained.credential.what]
+message = "Een credential kon niet ongewijzigd in een header worden meegenomen."
+state = "draft"
+source = "ce1e6022e588b7f2"
+
+[explained.credential.means]
+message = "Geen enkel verzoek neemt hem mee, dus hij wordt nergens naartoe gestuurd."
+state = "draft"
+source = "6b69f56a831f94f2"
+
+[explained.credential.todo]
+message = "Geef hem zoals hij is uitgegeven, van afdrukbare ASCII en spaties, zonder spatie of regeleinde aan een van beide kanten, zoals het detail zegt."
+state = "draft"
+source = "e4660e2826a2445a"
+
+[unanswered.unsendable]
+message = "{$url} kan niet worden verstuurd zoals het is geschreven: {$reason}"
+state = "draft"
+source = "a8d2a87f3f8795bc"
+
+[unanswered.refused]
+message = "{$url} mag niet worden bereikt: {$reason}"
+state = "draft"
+source = "1b43a2756f384fb6"
+
+[unanswered.unconnected]
+message = "{$url} kon niet worden bereikt: {$reason}"
+state = "draft"
+source = "5872d896f5654d2c"
+
+[unanswered.broken]
+message = "{$url} brak af voordat er een antwoord kwam: {$reason}"
+state = "draft"
+source = "f782ae192a9fa814"
+
+[unanswered.timed_out]
+message = "{$url} antwoordde niet op tijd: {$reason}"
+state = "draft"
+source = "075cfef52ebc79cb"

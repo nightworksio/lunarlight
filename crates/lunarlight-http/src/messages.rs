@@ -168,3 +168,63 @@ pub(crate) fn host_at_byte(fault: &dyn Says, at: impl Into<Whole>) -> Message<'_
         .public("fault", fault.said())
         .public("at", at)
 }
+
+/// A credential is a text the program proves itself by, such as a key. It is sent in a header, a line at the head of a request.
+pub(crate) const fn credential_refused() -> Message<'static> {
+    Message::plain("http.credential.refused", "the credential is empty, or holds a character its header cannot carry as it is written")
+}
+
+/// A credential is a text the program proves itself by, such as a key. It is sent in a header, a line at the head of a request.
+pub(crate) const fn explained_credential_what() -> Sentence<'static> {
+    Sentence::plain("http.explained.credential.what", "A credential could not be carried in a header as it is.")
+}
+
+/// A credential is a text the program proves itself by, such as a key. It is sent in a header, a line at the head of a request.
+pub(crate) const fn explained_credential_means() -> Sentence<'static> {
+    Sentence::plain("http.explained.credential.means", "No request carries it, so it is sent nowhere.")
+}
+
+/// A credential is a text the program proves itself by, such as a key. It is sent in a header, a line at the head of a request.
+pub(crate) const fn explained_credential_todo() -> Sentence<'static> {
+    Sentence::plain("http.explained.credential.todo", "Give it as it was issued, of printable ASCII and spaces with no space or line end at either end, as the detail says.")
+}
+
+/// The service is what a request was sent to. The reason is the program's own words, in English.
+pub(crate) fn unanswered_unsendable<'m>(url: &'m str, reason: &'m str) -> Message<'m> {
+    let english = format!("{url} cannot be sent as it is written: {reason}");
+    Message::new("http.unanswered.unsendable", english)
+        .private("url", url)
+        .private("reason", reason)
+}
+
+/// The service is what a request was sent to. The reason is the program's own words, in English.
+pub(crate) fn unanswered_refused<'m>(url: &'m str, reason: &'m str) -> Message<'m> {
+    let english = format!("{url} may not be reached: {reason}");
+    Message::new("http.unanswered.refused", english)
+        .private("url", url)
+        .private("reason", reason)
+}
+
+/// The service is what a request was sent to. The reason is the program's own words, in English.
+pub(crate) fn unanswered_unconnected<'m>(url: &'m str, reason: &'m str) -> Message<'m> {
+    let english = format!("{url} could not be reached: {reason}");
+    Message::new("http.unanswered.unconnected", english)
+        .private("url", url)
+        .private("reason", reason)
+}
+
+/// The service is what a request was sent to. The reason is the program's own words, in English.
+pub(crate) fn unanswered_broken<'m>(url: &'m str, reason: &'m str) -> Message<'m> {
+    let english = format!("{url} broke off before it answered: {reason}");
+    Message::new("http.unanswered.broken", english)
+        .private("url", url)
+        .private("reason", reason)
+}
+
+/// The service is what a request was sent to. The reason is the program's own words, in English.
+pub(crate) fn unanswered_timed_out<'m>(url: &'m str, reason: &'m str) -> Message<'m> {
+    let english = format!("{url} did not answer in time: {reason}");
+    Message::new("http.unanswered.timed_out", english)
+        .private("url", url)
+        .private("reason", reason)
+}

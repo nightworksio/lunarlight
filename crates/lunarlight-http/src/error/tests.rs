@@ -31,6 +31,16 @@ fn each_way_to_go_unanswered_reads_as_a_sentence() {
         said(UnansweredKind::TimedOut),
         format!("{url} did not answer in time: said so")
     );
+    for how in UnansweredKind::ALL {
+        let error = HttpError::new(how, &plain(), "said so");
+        assert_eq!(
+            lunarlight_said::Says::said(&error).json(),
+            format!(
+                r#"{{"id":"http.unanswered.{}","arguments":{{"url":null,"reason":null}}}}"#,
+                how.name()
+            )
+        );
+    }
 }
 
 #[test]

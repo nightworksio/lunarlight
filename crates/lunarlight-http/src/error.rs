@@ -2,8 +2,11 @@
 
 use std::fmt;
 
+use lunarlight_said::Message;
 use lunarlight_secret::withheld::Quoted;
 use lunarlight_secret::{Misdirected, REDACTED, SecretText, without_secrets};
+
+use crate::messages;
 
 /// How far a request got before it went unanswered.
 ///
@@ -209,18 +212,20 @@ impl HttpError {
     }
 }
 
-impl fmt::Display for HttpError {
-    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
-        let happened = match self.unanswered {
-            UnansweredKind::Unsendable => "cannot be sent as it is written",
-            UnansweredKind::Refused => "may not be reached",
-            UnansweredKind::Unconnected => "could not be reached",
-            UnansweredKind::Broken => "broke off before it answered",
-            UnansweredKind::TimedOut => "did not answer in time",
-        };
-        write!(f, "{} {happened}: {}", self.url, self.reason)
+impl HttpError {
+    fn message(&self) -> Message<'_> {
+        let (url, reason) = (&*self.url, self.reason.as_str());
+        match self.unanswered {
+            UnansweredKind::Unsendable => messages::unanswered_unsendable(url, reason),
+            UnansweredKind::Refused => messages::unanswered_refused(url, reason),
+            UnansweredKind::Unconnected => messages::unanswered_unconnected(url, reason),
+            UnansweredKind::Broken => messages::unanswered_broken(url, reason),
+            UnansweredKind::TimedOut => messages::unanswered_timed_out(url, reason),
+        }
     }
 }
+
+lunarlight_said::says!(HttpError);
 
 impl std::error::Error for HttpError {}
 

@@ -17,9 +17,10 @@
 
 use std::fmt;
 
+use lunarlight_said::{Message, Sentence};
 use lunarlight_secret::{Secret, SecretText};
 
-use crate::field;
+use crate::{field, messages};
 
 /// A credential that a header carries as it is written.
 ///
@@ -53,6 +54,24 @@ impl Credential {
         "Give it as it was issued, of printable ASCII and spaces with no space or line end at \
          either end, as the detail says.",
     );
+
+    /// [`REFUSED`](Self::REFUSED) as a message, for a component whose own
+    /// error is one.
+    #[must_use]
+    pub const fn refused() -> Message<'static> {
+        messages::credential_refused()
+    }
+
+    /// [`EXPLAINED`](Self::EXPLAINED) as messages: what happened, what it
+    /// means and what to do.
+    #[must_use]
+    pub const fn explained() -> (Sentence<'static>, Sentence<'static>, Sentence<'static>) {
+        (
+            messages::explained_credential_what(),
+            messages::explained_credential_means(),
+            messages::explained_credential_todo(),
+        )
+    }
 
     /// `credential`, checked. Its name, where it has one, stays with it, so
     /// a header made from it is redacted by that name.

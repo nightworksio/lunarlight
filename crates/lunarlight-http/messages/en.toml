@@ -131,3 +131,53 @@ note = "It is said of a text that is no name of a host. The fault is a message o
 message = "{$fault}, at byte {$at :integer useGrouping=never}"
 arguments.fault = { kind = "message", shown = "public" }
 arguments.at = { kind = "whole", shown = "public" }
+
+# Why no request carries a credential.
+
+[credential.refused]
+note = "A credential is a text the program proves itself by, such as a key. It is sent in a header, a line at the head of a request."
+message = "the credential is empty, or holds a character its header cannot carry as it is written"
+
+[explained.credential.what]
+note = "A credential is a text the program proves itself by, such as a key. It is sent in a header, a line at the head of a request."
+message = "A credential could not be carried in a header as it is."
+
+[explained.credential.means]
+note = "A credential is a text the program proves itself by, such as a key. It is sent in a header, a line at the head of a request."
+message = "No request carries it, so it is sent nowhere."
+
+[explained.credential.todo]
+note = "A credential is a text the program proves itself by, such as a key. It is sent in a header, a line at the head of a request."
+message = "Give it as it was issued, of printable ASCII and spaces with no space or line end at either end, as the detail says."
+
+# That nothing answered a request.
+
+[unanswered.unsendable]
+note = "The service is what a request was sent to. The reason is the program's own words, in English."
+message = "{$url} cannot be sent as it is written: {$reason}"
+arguments.url = { kind = "text", shown = "private", holds = "name" }
+arguments.reason = { kind = "text", shown = "private", holds = "words" }
+
+[unanswered.refused]
+note = "The service is what a request was sent to. The reason is the program's own words, in English."
+message = "{$url} may not be reached: {$reason}"
+arguments.url = { kind = "text", shown = "private", holds = "name" }
+arguments.reason = { kind = "text", shown = "private", holds = "words" }
+
+[unanswered.unconnected]
+note = "The service is what a request was sent to. The reason is the program's own words, in English."
+message = "{$url} could not be reached: {$reason}"
+arguments.url = { kind = "text", shown = "private", holds = "name" }
+arguments.reason = { kind = "text", shown = "private", holds = "words" }
+
+[unanswered.broken]
+note = "The service is what a request was sent to. The reason is the program's own words, in English."
+message = "{$url} broke off before it answered: {$reason}"
+arguments.url = { kind = "text", shown = "private", holds = "name" }
+arguments.reason = { kind = "text", shown = "private", holds = "words" }
+
+[unanswered.timed_out]
+note = "The service is what a request was sent to. The reason is the program's own words, in English."
+message = "{$url} did not answer in time: {$reason}"
+arguments.url = { kind = "text", shown = "private", holds = "name" }
+arguments.reason = { kind = "text", shown = "private", holds = "words" }

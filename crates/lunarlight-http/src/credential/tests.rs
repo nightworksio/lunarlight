@@ -91,3 +91,18 @@ fn a_component_s_refusal_is_said_in_one_sentence_naming_nothing_of_it() {
     assert_eq!(means, "No request carries it, so it is sent nowhere.");
     assert!(todo.starts_with("Give it as it was issued"), "{todo}");
 }
+
+/// A component says the refusal as a text or as a message, and either way
+/// it is one sentence.
+#[test]
+fn a_component_s_refusal_is_the_same_as_a_message() {
+    assert_eq!(Credential::refused().english(), Credential::REFUSED);
+    let refused = Credential::refused();
+    assert_eq!(
+        lunarlight_said::Says::said(&refused).json(),
+        r#"{"id":"http.credential.refused","arguments":{}}"#
+    );
+    let (what, means, todo) = Credential::explained();
+    let said = (what.english(), means.english(), todo.english());
+    assert_eq!(said, Credential::EXPLAINED);
+}
