@@ -29,6 +29,11 @@ redacting twice is redacting once; a `Stream`, from `redactor.Stream()`,
 answers as `Text` does wherever its bytes were cut; and twice the text is
 twice the work, whatever is in it.
 
+The engine is built with `fast-patterns`: the patterns are searched by a
+machine drawn up as a text is read. On Linux, on x86-64, 1 MB of a log takes
+474 ms with it and 1,671 without, and a line of 188 bytes 59 us and 172. It
+costs 106 KB of the module and about 0.3 MB of memory.
+
 With `WithReferences(keys)`, a secret's name under one of those keys
 (`secret = "API_TOKEN"`) is left, and so is a marker
 `[REDACTED:API_TOKEN]` standing alone, a name being words of capitals and

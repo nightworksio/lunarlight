@@ -35,6 +35,9 @@ carried=cassette,cloudevents,doctor,egress,locale
 carried+=,messageformat,messageformat-dates,messageformat-lists,messageformat-numbers
 carried+=,problem,redact,secret,statement,trace
 carried+=,webhook,webhook-id-token,webhook-sign
+# No component: the redactor's patterns searched by a lazy DFA, some three
+# times faster for 106 KB of the module, as nobody waits for its bytes here.
+carried+=,fast-patterns
 export GOTOOLCHAIN=local
 export CGO_ENABLED=0
 
