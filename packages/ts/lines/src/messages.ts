@@ -5,11 +5,7 @@
 
 import * as said from '@nightworksio/lunarlight-said';
 
-/**
- * The line a reader found a fault on, and then the fault, a message of the reader's own that may hold what only whoever runs the program may read.
- *
- * `lines.on_line`
- */
+/** The line a reader found a fault on, and then the fault, a message of the reader's own that may hold what only whoever runs the program may read. */
 export function onLine(line: number | bigint, fault: said.Message): said.Message {
     return new said.Message('lines.on_line', `line ${line}: ${fault.english}`, [
         said.publicly('line', said.whole(line)),

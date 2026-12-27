@@ -5,11 +5,7 @@
 
 import * as said from '@nightworksio/lunarlight-said';
 
-/**
- * The URL is read by the platform the program runs on, such as a browser, which says no more. A URL is the address of a page or a service.
- *
- * `url.platform.invalid`
- */
+/** The URL is read by the platform the program runs on, such as a browser, which says no more. A URL is the address of a page or a service. */
 export function platformInvalid(): said.Message {
     return new said.Message('url.platform.invalid', 'the text is no URL');
 }

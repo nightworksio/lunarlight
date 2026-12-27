@@ -5,38 +5,22 @@
 
 import * as said from '@nightworksio/lunarlight-said';
 
-/**
- * A duration is a length of time, written such as `PT1H30M`. ISO 8601 is the standard that says how.
- *
- * `jsonld.duration.syntax`
- */
+/** A duration is a length of time, written such as `PT1H30M`. ISO 8601 is the standard that says how. */
 export function durationSyntax(): said.Message {
     return new said.Message('jsonld.duration.syntax', 'the text is not written as ISO 8601 writes a duration');
 }
 
-/**
- * A duration is a length of time, written such as `PT1H30M`.
- *
- * `jsonld.duration.calendar`
- */
+/** A duration is a length of time, written such as `PT1H30M`. */
 export function durationCalendar(): said.Message {
     return new said.Message('jsonld.duration.calendar', 'the duration counts years or months, which have no one length');
 }
 
-/**
- * A duration is a length of time, written such as `PT1H30M`.
- *
- * `jsonld.duration.too_long`
- */
+/** A duration is a length of time, written such as `PT1H30M`. */
 export function durationTooLong(): said.Message {
     return new said.Message('jsonld.duration.too_long', 'the duration is longer than is read');
 }
 
-/**
- * A page of a site is read for the data it holds for machines.
- *
- * `jsonld.stop.too_large`
- */
+/** A page of a site is read for the data it holds for machines. */
 export function stopTooLarge(limit: number | bigint): said.Message {
     const given = [
         said.publicly('limit', said.whole(limit)),
@@ -47,31 +31,19 @@ export function stopTooLarge(limit: number | bigint): said.Message {
     return new said.Message('jsonld.stop.too_large', `the page is larger than ${limit} bytes`, given);
 }
 
-/**
- * A page of a site is read for the data it holds for machines. An element of a page may hold other elements.
- *
- * `jsonld.stop.too_deep`
- */
+/** A page of a site is read for the data it holds for machines. An element of a page may hold other elements. */
 export function stopTooDeep(limit: number | bigint): said.Message {
     return new said.Message('jsonld.stop.too_deep', `the page nests its elements deeper than ${limit}`, [
         said.publicly('limit', said.whole(limit)),
     ]);
 }
 
-/**
- * A page of a site is read for the data it holds for machines. A tag is what opens or closes an element.
- *
- * `jsonld.stop.syntax`
- */
+/** A page of a site is read for the data it holds for machines. A tag is what opens or closes an element. */
 export function stopSyntax(): said.Message {
     return new said.Message('jsonld.stop.syntax', 'the page ends inside a tag');
 }
 
-/**
- * What is one of the messages under `stop`. The byte is where in the page it is, counted from 0.
- *
- * `jsonld.at.byte`
- */
+/** What is one of the messages under `stop`. The byte is where in the page it is, counted from 0. */
 export function atByte(what: said.Message, byte: number | bigint): said.Message {
     return new said.Message('jsonld.at.byte', `${what.english}, at byte ${byte}`, [
         said.publicly('what', said.nested(what.said)),

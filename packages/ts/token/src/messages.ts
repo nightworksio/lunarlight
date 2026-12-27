@@ -5,205 +5,121 @@
 
 import * as said from '@nightworksio/lunarlight-said';
 
-/**
- * The token is a text of three parts, and this one is not.
- *
- * `token.refused.malformed`
- */
+/** The token is a text of three parts, and this one is not. */
 export function refusedMalformed(): said.Message {
     return new said.Message('token.refused.malformed', 'the token is not written as a token is');
 }
 
-/**
- * A token names the key it was signed with, and the program holds no key of that name.
- *
- * `token.refused.unknown_key`
- */
+/** A token names the key it was signed with, and the program holds no key of that name. */
 export function refusedUnknownKey(): said.Message {
     return new said.Message('token.refused.unknown_key', 'the token names a key that is not held');
 }
 
-/**
- * An algorithm is how a key signs. The token names another than its key has.
- *
- * `token.refused.wrong_algorithm`
- */
+/** An algorithm is how a key signs. The token names another than its key has. */
 export function refusedWrongAlgorithm(): said.Message {
     return new said.Message('token.refused.wrong_algorithm', 'the token asks to be checked otherwise than its key is');
 }
 
-/**
- * A key checks the signature a token carries.
- *
- * `token.refused.bad_signature`
- */
+/** A key checks the signature a token carries. */
 export function refusedBadSignature(): said.Message {
     return new said.Message('token.refused.bad_signature', "the token's signature does not hold");
 }
 
-/**
- * A purpose is what a token is for, such as an invite.
- *
- * `token.refused.wrong_purpose`
- */
+/** A purpose is what a token is for, such as an invite. */
 export function refusedWrongPurpose(): said.Message {
     return new said.Message('token.refused.wrong_purpose', 'the token was made for another purpose');
 }
 
-/**
- * The issuer is the application that made the token.
- *
- * `token.refused.wrong_issuer`
- */
+/** The issuer is the application that made the token. */
 export function refusedWrongIssuer(): said.Message {
     return new said.Message('token.refused.wrong_issuer', 'the token was made by another issuer');
 }
 
-/**
- * The audience is the application the token is meant for.
- *
- * `token.refused.wrong_audience`
- */
+/** The audience is the application the token is meant for. */
 export function refusedWrongAudience(): said.Message {
     return new said.Message('token.refused.wrong_audience', 'the token is for another audience');
 }
 
-/**
- * A token can name the time from which it is good.
- *
- * `token.refused.not_yet_valid`
- */
+/** A token can name the time from which it is good. */
 export function refusedNotYetValid(): said.Message {
     return new said.Message('token.refused.not_yet_valid', 'the token is not valid yet');
 }
 
-/**
- * A token names the time until which it is good.
- *
- * `token.refused.expired`
- */
+/** A token names the time until which it is good. */
 export function refusedExpired(): said.Message {
     return new said.Message('token.refused.expired', 'the token has expired');
 }
 
-/**
- * A token is good for one use.
- *
- * `token.refused.already_used`
- */
+/** A token is good for one use. */
 export function refusedAlreadyUsed(): said.Message {
     return new said.Message('token.refused.already_used', 'the token was used before');
 }
 
-/**
- * A key id is the name of a key. What is in backquotes is written so and stays as it is.
- *
- * `token.unmade.bad_key_id`
- */
+/** A key id is the name of a key. What is in backquotes is written so and stays as it is. */
 export function unmadeBadKeyId(most: number | bigint): said.Message {
     return new said.Message('token.unmade.bad_key_id', `a key id is not 1 to ${most} ASCII letters, digits, \`-\` and \`_\`, or names two keys`, [
         said.publicly('most', said.whole(most)),
     ]);
 }
 
-/**
- * A shared key is a secret two programs both know.
- *
- * `token.unmade.weak_key`
- */
+/** A shared key is a secret two programs both know. */
 export function unmadeWeakKey(fewest: number | bigint): said.Message {
     return new said.Message('token.unmade.weak_key', `a shared key is shorter than the ${fewest} bytes a token is signed with`, [
         said.publicly('fewest', said.whole(fewest)),
     ]);
 }
 
-/**
- * Ed25519 is the name of a way to sign.
- *
- * `token.unmade.wrong_key`
- */
+/** Ed25519 is the name of a way to sign. */
 export function unmadeWrongKey(): said.Message {
     return new said.Message('token.unmade.wrong_key', 'the key is not an Ed25519 key');
 }
 
-/**
- * A purpose is the name of what a token is for; JWT is the name of the form it is written in. What is in backquotes is written so and stays as it is.
- *
- * `token.unmade.bad_purpose`
- */
+/** A purpose is the name of what a token is for; JWT is the name of the form it is written in. What is in backquotes is written so and stays as it is. */
 export function unmadeBadPurpose(most: number | bigint): said.Message {
     return new said.Message('token.unmade.bad_purpose', `the purpose is not 1 to ${most} ASCII letters, digits, \`-\` and \`_\`, or is a standard type of JWT`, [
         said.publicly('most', said.whole(most)),
     ]);
 }
 
-/**
- * How long a token was asked to be good for is outside these bounds.
- *
- * `token.unmade.bad_lasts`
- */
+/** How long a token was asked to be good for is outside these bounds. */
 export function unmadeBadLasts(most: number | bigint): said.Message {
     return new said.Message('token.unmade.bad_lasts', `a token lasts from a second to ${most} seconds`, [
         said.publicly('most', said.whole(most)),
     ]);
 }
 
-/**
- * The subject is whom or what a token is about.
- *
- * `token.unmade.bad_subject`
- */
+/** The subject is whom or what a token is about. */
 export function unmadeBadSubject(most: number | bigint): said.Message {
     return new said.Message('token.unmade.bad_subject', `the subject is empty, or longer than ${most} bytes`, [
         said.publicly('most', said.whole(most)),
     ]);
 }
 
-/**
- * The issuer is the application that makes the token.
- *
- * `token.unmade.bad_issuer`
- */
+/** The issuer is the application that makes the token. */
 export function unmadeBadIssuer(most: number | bigint): said.Message {
     return new said.Message('token.unmade.bad_issuer', `the issuer is empty, or longer than ${most} bytes`, [
         said.publicly('most', said.whole(most)),
     ]);
 }
 
-/**
- * The audience is the application the token is meant for.
- *
- * `token.unmade.bad_audience`
- */
+/** The audience is the application the token is meant for. */
 export function unmadeBadAudience(most: number | bigint): said.Message {
     return new said.Message('token.unmade.bad_audience', `the audience is empty, or longer than ${most} bytes`, [
         said.publicly('most', said.whole(most)),
     ]);
 }
 
-/**
- * The clock is that of the machine the application runs on.
- *
- * `token.unmade.bad_time`
- */
+/** The clock is that of the machine the application runs on. */
 export function unmadeBadTime(): said.Message {
     return new said.Message('token.unmade.bad_time', 'the clock reads a time no token is written at');
 }
 
-/**
- * A store keeps the hash of a token in its place. What is in backquotes is written so and stays as it is.
- *
- * `token.unmade.bad_hash`
- */
+/** A store keeps the hash of a token in its place. What is in backquotes is written so and stays as it is. */
 export function unmadeBadHash(): said.Message {
     return new said.Message('token.unmade.bad_hash', 'a kept hash is not `sha256:` and 64 lowercase hex digits');
 }
 
-/**
- * A code is the digits a person types; TOTP is the name of the codes an authenticator app shows.
- *
- * `token.unmade.bad_digits`
- */
+/** A code is the digits a person types; TOTP is the name of the codes an authenticator app shows. */
 export function unmadeBadDigits(fewest: number | bigint, most: number | bigint, totpFewest: number | bigint, totpMost: number | bigint): said.Message {
     return new said.Message('token.unmade.bad_digits', `a code has ${fewest} to ${most} digits, and a TOTP code ${totpFewest} to ${totpMost}`, [
         said.publicly('fewest', said.whole(fewest)),
@@ -213,29 +129,17 @@ export function unmadeBadDigits(fewest: number | bigint, most: number | bigint, 
     ]);
 }
 
-/**
- * The code is the digits a person types.
- *
- * `token.unmade.bad_code`
- */
+/** The code is the digits a person types. */
 export function unmadeBadCode(): said.Message {
     return new said.Message('token.unmade.bad_code', 'the code is not as many ASCII digits as the codes have');
 }
 
-/**
- * A store keeps a hash of a code in its place. What is in backquotes is written so and stays as it is.
- *
- * `token.unmade.bad_kept`
- */
+/** A store keeps a hash of a code in its place. What is in backquotes is written so and stays as it is. */
 export function unmadeBadKept(): said.Message {
     return new said.Message('token.unmade.bad_kept', 'a kept code is not `hmac-sha256:` and 64 lowercase hex digits');
 }
 
-/**
- * The secret is what an authenticator app makes its codes from; base32 is the way it is written.
- *
- * `token.unmade.bad_secret`
- */
+/** The secret is what an authenticator app makes its codes from; base32 is the way it is written. */
 export function unmadeBadSecret(fewest: number | bigint, most: number | bigint): said.Message {
     return new said.Message('token.unmade.bad_secret', `a TOTP secret is not base32 of ${fewest} to ${most} bytes`, [
         said.publicly('fewest', said.whole(fewest)),
@@ -243,62 +147,38 @@ export function unmadeBadSecret(fewest: number | bigint, most: number | bigint):
     ]);
 }
 
-/**
- * A step is the number of the half minute a code is shown in.
- *
- * `token.unmade.bad_step`
- */
+/** A step is the number of the half minute a code is shown in. */
 export function unmadeBadStep(most: number | bigint): said.Message {
     return new said.Message('token.unmade.bad_step', `a TOTP step is not a whole number from 0 to ${most}`, [
         said.publicly('most', said.whole(most)),
     ]);
 }
 
-/**
- * An authenticator app lists a code under the name of an application, its issuer, and of an account. What is in backquotes is written so and stays as it is.
- *
- * `token.unmade.bad_label`
- */
+/** An authenticator app lists a code under the name of an application, its issuer, and of an account. What is in backquotes is written so and stays as it is. */
 export function unmadeBadLabel(most: number | bigint): said.Message {
     return new said.Message('token.unmade.bad_label', `an authenticator app's issuer or account is empty, longer than ${most} bytes, or holds a \`:\``, [
         said.publicly('most', said.whole(most)),
     ]);
 }
 
-/**
- * It is said where a token is made as well as where one is read.
- *
- * `token.unmade.crypto`
- */
+/** It is said where a token is made as well as where one is read. */
 export function unmadeCrypto(): said.Message {
     return new said.Message('token.unmade.crypto', 'the key could not sign or check the token');
 }
 
-/**
- * A token is made of random bytes, so that nobody can guess it.
- *
- * `token.unmade.unrandom`
- */
+/** A token is made of random bytes, so that nobody can guess it. */
 export function unmadeUnrandom(): said.Message {
     return new said.Message('token.unmade.unrandom', 'no random bytes could be drawn');
 }
 
-/**
- * The reason is what the means to sign and check threw, in English.
- *
- * `token.thrown.crypto`
- */
+/** The reason is what the means to sign and check threw, in English. */
 export function thrownCrypto(reason: string): said.Message {
     return new said.Message('token.thrown.crypto', `the key could not sign or check the token: ${reason}`, [
         said.privately('reason', said.text(reason)),
     ]);
 }
 
-/**
- * The reason is a message of its own, which says why nothing was signed or checked, after the name of the error it is of.
- *
- * `token.thrown.crypto_named`
- */
+/** The reason is a message of its own, which says why nothing was signed or checked, after the name of the error it is of. */
 export function thrownCryptoNamed(error: string, reason: said.Message): said.Message {
     return new said.Message('token.thrown.crypto_named', `the key could not sign or check the token: ${error}: ${reason.english}`, [
         said.publicly('error', said.text(error)),
@@ -306,229 +186,129 @@ export function thrownCryptoNamed(error: string, reason: said.Message): said.Mes
     ]);
 }
 
-/**
- * The reason is what the source of the random bytes threw, in English.
- *
- * `token.thrown.unrandom`
- */
+/** The reason is what the source of the random bytes threw, in English. */
 export function thrownUnrandom(reason: string): said.Message {
     return new said.Message('token.thrown.unrandom', `no random bytes could be drawn: ${reason}`, [
         said.privately('reason', said.text(reason)),
     ]);
 }
 
-/**
- * It is all whoever presented the token is told, whatever was wrong with it.
- *
- * `token.explained.refused.what`
- */
+/** It is all whoever presented the token is told, whatever was wrong with it. */
 export function explainedRefusedWhat(): said.Sentence {
     return new said.Sentence('token.explained.refused.what', 'The token is not accepted.');
 }
 
-/**
- * It is the token that is presented, by whoever followed a link or typed it.
- *
- * `token.explained.refused.means`
- */
+/** It is the token that is presented, by whoever followed a link or typed it. */
 export function explainedRefusedMeans(): said.Sentence {
     return new said.Sentence('token.explained.refused.means', 'Whoever presented it is not let in, and nothing it opens was done.');
 }
 
-/**
- * It is said to the person who followed a link or typed the token.
- *
- * `token.explained.refused.todo`
- */
+/** It is said to the person who followed a link or typed the token. */
 export function explainedRefusedTodo(): said.Sentence {
     return new said.Sentence('token.explained.refused.todo', 'Ask for a new link or token, and use it once, as it was sent and before it expires.');
 }
 
-/**
- * It follows what was wrong with what the application itself gave.
- *
- * `token.explained.unmade`
- */
+/** It follows what was wrong with what the application itself gave. */
 export function explainedUnmade(): said.Sentence {
     return new said.Sentence('token.explained.unmade', 'No token was made or read.');
 }
 
-/**
- * A key signs a token, or checks the signature of one.
- *
- * `token.explained.key.what`
- */
+/** A key signs a token, or checks the signature of one. */
 export function explainedKeyWhat(): said.Sentence {
     return new said.Sentence('token.explained.key.what', 'A key is not one tokens are signed or read with.');
 }
 
-/**
- * A shared key is a secret two programs both know; Ed25519 is the name of a way to sign. What is in backquotes is written so and stays as it is.
- *
- * `token.explained.key.todo`
- */
+/** A shared key is a secret two programs both know; Ed25519 is the name of a way to sign. What is in backquotes is written so and stays as it is. */
 export function explainedKeyTodo(): said.Sentence {
     return new said.Sentence('token.explained.key.todo', 'Name each key by 1 to 64 letters, digits, `-` and `_`, once, and give a shared key of 32 random bytes or more, or an Ed25519 key.');
 }
 
-/**
- * A token carries its purpose, how long it is good, and whom it is about, by and for.
- *
- * `token.explained.carried.what`
- */
+/** A token carries its purpose, how long it is good, and whom it is about, by and for. */
 export function explainedCarriedWhat(): said.Sentence {
     return new said.Sentence('token.explained.carried.what', 'What a token was asked to carry is outside what a token carries.');
 }
 
-/**
- * The subject is whom the token is about, the issuer who makes it and the audience whom it is for; JWT is the name of the form it is written in. What is in backquotes is written so and stays as it is.
- *
- * `token.explained.carried.todo`
- */
+/** The subject is whom the token is about, the issuer who makes it and the audience whom it is for; JWT is the name of the form it is written in. What is in backquotes is written so and stays as it is. */
 export function explainedCarriedTodo(): said.Sentence {
     return new said.Sentence('token.explained.carried.todo', 'Name the purpose by 1 to 64 letters, digits, `-` and `_`, and not as a standard type of JWT such as `at`, let it last from a second to 400 days, and keep a subject, an issuer and an audience from 1 to 128 bytes.');
 }
 
-/**
- * The clock is that of the machine the application runs on.
- *
- * `token.explained.time.what`
- */
+/** The clock is that of the machine the application runs on. */
 export function explainedTimeWhat(): said.Sentence {
     return new said.Sentence('token.explained.time.what', 'The clock reads a time no token is written at.');
 }
 
-/**
- * The host is the machine or the platform the application runs on.
- *
- * `token.explained.time.todo`
- */
+/** The host is the machine or the platform the application runs on. */
 export function explainedTimeTodo(): said.Sentence {
     return new said.Sentence('token.explained.time.todo', "Check the host's clock.");
 }
 
-/**
- * A store keeps the hash of a token in its place.
- *
- * `token.explained.hash.what`
- */
+/** A store keeps the hash of a token in its place. */
 export function explainedHashWhat(): said.Sentence {
     return new said.Sentence('token.explained.hash.what', 'A kept hash of a token is not written as one.');
 }
 
-/**
- * SHA-256 is the name of a hash. What is in backquotes is written so and stays as it is.
- *
- * `token.explained.hash.todo`
- */
+/** SHA-256 is the name of a hash. What is in backquotes is written so and stays as it is. */
 export function explainedHashTodo(): said.Sentence {
     return new said.Sentence('token.explained.hash.todo', "Keep it as `sha256:` and the 64 lowercase hex digits of the token's SHA-256.");
 }
 
-/**
- * A one-time code is the digits a person types.
- *
- * `token.explained.code.what`
- */
+/** A one-time code is the digits a person types. */
 export function explainedCodeWhat(): said.Sentence {
     return new said.Sentence('token.explained.code.what', 'A one-time code is not written as one.');
 }
 
-/**
- * TOTP is the name of the codes an authenticator app shows; a code is kept as a hash of it. What is in backquotes is written so and stays as it is.
- *
- * `token.explained.code.todo`
- */
+/** TOTP is the name of the codes an authenticator app shows; a code is kept as a hash of it. What is in backquotes is written so and stays as it is. */
 export function explainedCodeTodo(): said.Sentence {
     return new said.Sentence('token.explained.code.todo', 'Give codes 6 to 10 digits, and TOTP codes 6 to 8, and keep a code as `hmac-sha256:` and the 64 lowercase hex digits its keeping wrote.');
 }
 
-/**
- * TOTP is the name of the codes an authenticator app shows; it makes them from the secret.
- *
- * `token.explained.secret.what`
- */
+/** TOTP is the name of the codes an authenticator app shows; it makes them from the secret. */
 export function explainedSecretWhat(): said.Sentence {
     return new said.Sentence('token.explained.secret.what', 'A TOTP secret is not written as one.');
 }
 
-/**
- * The base32 is the way the secret is written.
- *
- * `token.explained.secret.todo`
- */
+/** The base32 is the way the secret is written. */
 export function explainedSecretTodo(): said.Sentence {
     return new said.Sentence('token.explained.secret.todo', 'Give the secret as the base32 an authenticator app shows, of 16 to 64 bytes; draw a new one as 20 random bytes.');
 }
 
-/**
- * TOTP is the name of the codes an authenticator app shows; a step is the number of the half minute a code is shown in.
- *
- * `token.explained.step.what`
- */
+/** TOTP is the name of the codes an authenticator app shows; a step is the number of the half minute a code is shown in. */
 export function explainedStepWhat(): said.Sentence {
     return new said.Sentence('token.explained.step.what', 'A TOTP step is not one a code is worked out at.');
 }
 
-/**
- * The check is that of a code before this one; it answers the step the code was of.
- *
- * `token.explained.step.todo`
- */
+/** The check is that of a code before this one; it answers the step the code was of. */
 export function explainedStepTodo(): said.Sentence {
     return new said.Sentence('token.explained.step.todo', 'Give a step as a whole number from 0 to 2^53 - 1: the step a check answered, kept as it was answered.');
 }
 
-/**
- * An authenticator app shows the codes a person signs in with.
- *
- * `token.explained.label.what`
- */
+/** An authenticator app shows the codes a person signs in with. */
 export function explainedLabelWhat(): said.Sentence {
     return new said.Sentence('token.explained.label.what', 'An authenticator app cannot list a code under the name it was given.');
 }
 
-/**
- * What is in backquotes is written so and stays as it is.
- *
- * `token.explained.label.todo`
- */
+/** What is in backquotes is written so and stays as it is. */
 export function explainedLabelTodo(): said.Sentence {
     return new said.Sentence('token.explained.label.todo', 'Name the application and the account by 1 to 128 bytes each, with no `:` in either.');
 }
 
-/**
- * A key signs a token, or checks the signature of one.
- *
- * `token.explained.crypto.what`
- */
+/** A key signs a token, or checks the signature of one. */
 export function explainedCryptoWhat(): said.Sentence {
     return new said.Sentence('token.explained.crypto.what', 'The key could not sign or check a token here.');
 }
 
-/**
- * A signer and a verifier are the parts of the program that sign and check; the two names are of ways to do so.
- *
- * `token.explained.crypto.todo`
- */
+/** A signer and a verifier are the parts of the program that sign and check; the two names are of ways to do so. */
 export function explainedCryptoTodo(): said.Sentence {
     return new said.Sentence('token.explained.crypto.todo', 'Give a signer and a verifier that take HMAC-SHA-256 and Ed25519, and a key they take.');
 }
 
-/**
- * A token is made of random bytes, so that nobody can guess it.
- *
- * `token.explained.unrandom.what`
- */
+/** A token is made of random bytes, so that nobody can guess it. */
 export function explainedUnrandomWhat(): said.Sentence {
     return new said.Sentence('token.explained.unrandom.what', 'No random bytes could be drawn.');
 }
 
-/**
- * The host is the machine or the platform the application runs on.
- *
- * `token.explained.unrandom.todo`
- */
+/** The host is the machine or the platform the application runs on. */
 export function explainedUnrandomTodo(): said.Sentence {
     return new said.Sentence('token.explained.unrandom.todo', 'Check that the host has a source of random bytes; no token is made from a weaker one.');
 }

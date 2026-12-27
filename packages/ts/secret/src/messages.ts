@@ -5,29 +5,17 @@
 
 import * as said from '@nightworksio/lunarlight-said';
 
-/**
- * The host was written as an IP address, and wrong.
- *
- * `secret.host.address`
- */
+/** The host was written as an IP address, and wrong. */
 export function hostAddress(): said.Message {
     return new said.Message('secret.host.address', 'the host is not written as an address is');
 }
 
-/**
- * An A-label is a part of a domain name that begins with `xn--` and stands for one in another script.
- *
- * `secret.host.unreached`
- */
+/** An A-label is a part of a domain name that begins with `xn--` and stands for one in another script. */
 export function hostUnreached(): said.Message {
     return new said.Message('secret.host.unreached', 'the host has an A-label no client reaches');
 }
 
-/**
- * A list of hosts was given for a secret. The number is the place of the wrong one in the list, and the byte where in it the fault is.
- *
- * `secret.bound.not_a_host`
- */
+/** A list of hosts was given for a secret. The number is the place of the wrong one in the list, and the byte where in it the fault is. */
 export function boundNotAHost(place: number | bigint, fault: said.Message, at: number | bigint): said.Message {
     return new said.Message('secret.bound.not_a_host', `host number ${place} a secret is bound to is not a name or an address on its own: ${fault.english}, at byte ${at}`, [
         said.publicly('place', said.whole(place)),
@@ -36,42 +24,26 @@ export function boundNotAHost(place: number | bigint, fault: said.Message, at: n
     ]);
 }
 
-/**
- * A secret can be bound to hosts, the only ones it may be sent to.
- *
- * `secret.misdirected.hostless`
- */
+/** A secret can be bound to hosts, the only ones it may be sent to. */
 export function misdirectedHostless(): said.Message {
     return new said.Message('secret.misdirected.hostless', 'a secret bound to hosts goes to no URL without a host that is a name or an address every reader finds');
 }
 
-/**
- * The host is where the request was to go.
- *
- * `secret.misdirected.unlisted`
- */
+/** The host is where the request was to go. */
 export function misdirectedUnlisted(host: string): said.Message {
     return new said.Message('secret.misdirected.unlisted', `a secret bound to hosts goes to no other, and ${host} is not one of them`, [
         said.publicly('host', said.text(host)),
     ]);
 }
 
-/**
- * The host is where the request was to go, unencrypted.
- *
- * `secret.misdirected.plain`
- */
+/** The host is where the request was to go, unencrypted. */
 export function misdirectedPlain(host: string): said.Message {
     return new said.Message('secret.misdirected.plain', `a secret bound to hosts goes over https alone, and the request to ${host} is plain http`, [
         said.publicly('host', said.text(host)),
     ]);
 }
 
-/**
- * The refusal is one of the messages above, for a secret that has a name.
- *
- * `secret.misdirected.named`
- */
+/** The refusal is one of the messages above, for a secret that has a name. */
 export function misdirectedNamed(refusal: said.Message, name: string): said.Message {
     return new said.Message('secret.misdirected.named', `${refusal.english}, in the secret ${name}`, [
         said.publicly('refusal', said.nested(refusal.said)),

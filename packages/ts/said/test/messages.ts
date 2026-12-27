@@ -5,11 +5,7 @@
 
 import * as said from '@nightworksio/lunarlight-said';
 
-/**
- * Said on the door.
- *
- * `acme.plain.closed`
- */
+/** Said on the door. */
 export function plainClosed(): said.Message {
     return new said.Message('acme.plain.closed', 'it\'s {closed}: "until" `eight` ${soon} \\');
 }
@@ -17,18 +13,12 @@ export function plainClosed(): said.Message {
 /**
  * Two lines of note.
  * The second.
- *
- * `acme.plain.literal`
  */
 export function plainLiteral(): said.Message {
     return new said.Message('acme.plain.literal', 'a literal stands');
 }
 
-/**
- * An argument of each kind that is a text or some of them.
- *
- * `acme.value.words`
- */
+/** An argument of each kind that is a text or some of them. */
 export function valueWords(text: string, quoted: string, list: readonly string[], name: string, because: said.Message): said.Message {
     return new said.Message('acme.value.words', `${text}, ${said.quoted(quoted)}, ${said.listed(list)}, ${name} and ${because.english}`, [
         said.publicly('text', said.text(text)),
@@ -39,11 +29,7 @@ export function valueWords(text: string, quoted: string, list: readonly string[]
     ]);
 }
 
-/**
- * An argument of each kind that is a number or a time.
- *
- * `acme.value.numbers`
- */
+/** An argument of each kind that is a number or a time. */
 export function valueNumbers(whole: number | bigint, digits: number | bigint, decimal: said.Decimal, instant: said.Instant, lasting: number, bytes: number): said.Message {
     return new said.Message('acme.value.numbers', `${said.grouped(whole)}, ${digits}, ${decimal.value}, ${instant.value}, ${said.seconds(lasting)} and ${said.sized(bytes)}`, [
         said.publicly('whole', said.whole(whole)),
@@ -55,11 +41,7 @@ export function valueNumbers(whole: number | bigint, digits: number | bigint, de
     ]);
 }
 
-/**
- * Words that hold what a template and a format string open with, and an argument Rust keeps the name of.
- *
- * `acme.value.braces`
- */
+/** Words that hold what a template and a format string open with, and an argument Rust keeps the name of. */
 export function valueBraces(type: string, english: string): said.Message {
     return new said.Message('acme.value.braces', `{${type}} \`\${${english}}\` \\ "it's"`, [
         said.publicly('type', said.text(type)),
@@ -67,55 +49,35 @@ export function valueBraces(type: string, english: string): said.Message {
     ]);
 }
 
-/**
- * A text alone.
- *
- * `acme.value.alone`
- */
+/** A text alone. */
 export function valueAlone(said_: string): said.Message {
     return new said.Message('acme.value.alone', said_, [
         said.publicly('said', said.text(said_)),
     ]);
 }
 
-/**
- * A number alone.
- *
- * `acme.value.digits`
- */
+/** A number alone. */
 export function valueDigits(count: number | bigint): said.Message {
     return new said.Message('acme.value.digits', String(count), [
         said.publicly('count', said.whole(count)),
     ]);
 }
 
-/**
- * A message alone.
- *
- * `acme.value.because`
- */
+/** A message alone. */
 export function valueBecause(because: said.Message): said.Message {
     return new said.Message('acme.value.because', because.english, [
         said.publicly('because', said.nested(because.said)),
     ]);
 }
 
-/**
- * Words written apart that open a value of a template where they meet, and a number declared to have no comma.
- *
- * `acme.value.joined`
- */
+/** Words written apart that open a value of a template where they meet, and a number declared to have no comma. */
 export function valueJoined(count: number | bigint): said.Message {
     return new said.Message('acme.value.joined', `costs \${${count}}`, [
         said.publicly('count', said.whole(count)),
     ]);
 }
 
-/**
- * By a number: itself, its plural, and anything else.
- *
- * `acme.choice.files`
- */
+/** By a number: itself, its plural, and anything else. */
 export function choiceFiles(count: number | bigint): said.Message {
     const given = [
         said.publicly('count', said.whole(count)),
@@ -132,11 +94,7 @@ export function choiceFiles(count: number | bigint): said.Message {
     return new said.Message('acme.choice.files', 'never', given);
 }
 
-/**
- * By a name and then a number.
- *
- * `acme.choice.sent`
- */
+/** By a name and then a number. */
 export function choiceSent(vendor: string, count: number | bigint): said.Message {
     const given = [
         said.publicly('vendor', said.name(vendor)),
@@ -154,11 +112,7 @@ export function choiceSent(vendor: string, count: number | bigint): said.Message
     return new said.Message('acme.choice.sent', `${vendor} sent ${said.grouped(count)}`, given);
 }
 
-/**
- * By a text.
- *
- * `acme.choice.text`
- */
+/** By a text. */
 export function choiceText(given_: string): said.Message {
     const given = [
         said.privately('given', said.text(given_)),
@@ -169,38 +123,22 @@ export function choiceText(given_: string): said.Message {
     return new said.Message('acme.choice.text', given_, given);
 }
 
-/**
- * Behind one feature.
- *
- * `acme.behind.first`
- */
+/** Behind one feature. */
 export function behindFirst(): said.Message {
     return new said.Message('acme.behind.first', 'behind one');
 }
 
-/**
- * Behind two.
- *
- * `acme.behind.both.second`
- */
+/** Behind two. */
 export function behindBothSecond(): said.Message {
     return new said.Message('acme.behind.both.second', 'behind both');
 }
 
-/**
- * A sentence a stranger reads.
- *
- * `acme.told.closed`
- */
+/** A sentence a stranger reads. */
 export function toldClosed(): said.Sentence {
     return new said.Sentence('acme.told.closed', 'The shop is closed.');
 }
 
-/**
- * Another sentence within one.
- *
- * `acme.told.because`
- */
+/** Another sentence within one. */
 export function toldBecause(name: string, because: said.Sentence): said.Sentence {
     return new said.Sentence('acme.told.because', `${name} was not sent: ${because.english}`, [
         said.publicly('name', said.text(name)),
@@ -208,11 +146,7 @@ export function toldBecause(name: string, because: said.Sentence): said.Sentence
     ]);
 }
 
-/**
- * Another sentence alone.
- *
- * `acme.told.again`
- */
+/** Another sentence alone. */
 export function toldAgain(because: said.Sentence): said.Sentence {
     return new said.Sentence('acme.told.again', because.english, [
         said.publicly('because', said.nested(because.said)),

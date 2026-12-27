@@ -203,7 +203,9 @@ impl Told<'_> {
     }
 }
 
-/// What the doc comment of the function of a message says.
+/// What the doc comment of the function of a message says: its note. The id
+/// is left to the code below it, as a comment that holds the word `todo`,
+/// which an id may end in, is read as a task left open.
 ///
 /// A note is Markdown, and what reads a doc comment runs a block of code in
 /// one as a test of the crate. So its lines keep one space alone where they
@@ -214,8 +216,7 @@ fn doc(one: &Told<'_>) -> String {
         .map(|line| line.split_whitespace().collect::<Vec<_>>().join(" "))
         .collect();
     let note = lines.join("\n");
-    let note = note.replace("```", "\\`\\`\\`").replace("~~~", "\\~\\~\\~");
-    format!("{note}\n\n`{}`", one.id)
+    note.replace("```", "\\`\\`\\`").replace("~~~", "\\~\\~\\~")
 }
 
 #[cfg(test)]

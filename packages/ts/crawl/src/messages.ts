@@ -5,87 +5,51 @@
 
 import * as said from '@nightworksio/lunarlight-said';
 
-/**
- * A sitemap is a file in which a site lists the addresses of its pages, each an entry.
- *
- * `crawl.kind.too_large`
- */
+/** A sitemap is a file in which a site lists the addresses of its pages, each an entry. */
 export function kindTooLarge(): said.Message {
     return new said.Message('crawl.kind.too_large', 'the sitemap is larger than is read');
 }
 
-/**
- * A sitemap is a file in which a site lists the addresses of its pages, each an entry. UTF-8 is the name of an encoding.
- *
- * `crawl.kind.encoding`
- */
+/** A sitemap is a file in which a site lists the addresses of its pages, each an entry. UTF-8 is the name of an encoding. */
 export function kindEncoding(): said.Message {
     return new said.Message('crawl.kind.encoding', 'the sitemap is not UTF-8');
 }
 
-/**
- * A sitemap is a file in which a site lists the addresses of its pages, each an entry. It is written in XML.
- *
- * `crawl.kind.xml`
- */
+/** A sitemap is a file in which a site lists the addresses of its pages, each an entry. It is written in XML. */
 export function kindXml(): said.Message {
     return new said.Message('crawl.kind.xml', 'the sitemap is not XML that is read');
 }
 
-/**
- * A sitemap is a file in which a site lists the addresses of its pages, each an entry. An element of XML may hold other elements.
- *
- * `crawl.kind.too_deep`
- */
+/** A sitemap is a file in which a site lists the addresses of its pages, each an entry. An element of XML may hold other elements. */
 export function kindTooDeep(): said.Message {
     return new said.Message('crawl.kind.too_deep', 'the sitemap nests deeper than is read');
 }
 
-/**
- * A sitemap is a file in which a site lists the addresses of its pages, each an entry. A sitemap index lists other sitemaps.
- *
- * `crawl.kind.not_a_sitemap`
- */
+/** A sitemap is a file in which a site lists the addresses of its pages, each an entry. A sitemap index lists other sitemaps. */
 export function kindNotASitemap(): said.Message {
     return new said.Message('crawl.kind.not_a_sitemap', 'the document is no sitemap or sitemap index');
 }
 
-/**
- * A sitemap is a file in which a site lists the addresses of its pages, each an entry.
- *
- * `crawl.kind.too_many`
- */
+/** A sitemap is a file in which a site lists the addresses of its pages, each an entry. */
 export function kindTooMany(): said.Message {
     return new said.Message('crawl.kind.too_many', 'the sitemap holds more entries than are read');
 }
 
-/**
- * A sitemap is a file in which a site lists the addresses of its pages, each an entry. The entry is a number, counted from 0.
- *
- * `crawl.write.unwritable`
- */
+/** A sitemap is a file in which a site lists the addresses of its pages, each an entry. The entry is a number, counted from 0. */
 export function writeUnwritable(entry: number | bigint): said.Message {
     return new said.Message('crawl.write.unwritable', `entry ${entry} holds a character XML cannot hold`, [
         said.publicly('entry', said.whole(entry)),
     ]);
 }
 
-/**
- * A sitemap is a file in which a site lists the addresses of its pages, each an entry.
- *
- * `crawl.write.too_many`
- */
+/** A sitemap is a file in which a site lists the addresses of its pages, each an entry. */
 export function writeTooMany(limit: number | bigint): said.Message {
     return new said.Message('crawl.write.too_many', `a sitemap holds at most ${limit} entries`, [
         said.publicly('limit', said.whole(limit)),
     ]);
 }
 
-/**
- * A sitemap is a file in which a site lists the addresses of its pages, each an entry.
- *
- * `crawl.write.too_large`
- */
+/** A sitemap is a file in which a site lists the addresses of its pages, each an entry. */
 export function writeTooLarge(limit: number | bigint): said.Message {
     return new said.Message('crawl.write.too_large', `a sitemap is at most ${limit} bytes`, [
         said.publicly('limit', said.whole(limit)),

@@ -6,8 +6,6 @@
 use lunarlight_said::Message;
 
 /// Said on the door.
-///
-/// `acme.plain.closed`
 pub(crate) const fn plain_closed() -> Message<'static> {
     Message::plain("acme.plain.closed", "it's {closed}: \"until\" `eight` ${soon} \\")
 }

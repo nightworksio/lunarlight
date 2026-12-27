@@ -245,12 +245,30 @@ fn a_message_named_as_the_import_is_written_beside_it() {
     assert!(code[1].text().contains("function said_(): "));
 }
 
+/// A reader of comments takes the word an id ends in for a task left open.
+#[test]
+fn the_comment_of_a_function_names_no_id() {
+    let english = "[a.todo]\nnote = \"One.\"\nmessage = \"m\"\n";
+    let code = catalog(BOTH, english).code().unwrap();
+    assert!(
+        code[0]
+            .text()
+            .contains("/// One.\npub(crate) const fn a_todo()")
+    );
+    assert!(
+        code[1]
+            .text()
+            .contains("/** One. */\nexport function aTodo()")
+    );
+}
+
 /// `rustdoc` runs a block of code as a test, whoever wrote it.
 #[test]
 fn a_note_is_no_block_of_code() {
     let english = "[a]\nnote = \"One.\\n\\n    run();\\r\\t- ```\\n~~~\"\nmessage = \"m\"\n";
     let code = catalog(RUST, english).code().unwrap();
-    let doc = "/// One.\n///\n/// run();\n/// - \\`\\`\\`\n/// \\~\\~\\~\n///\n/// `acme.a`\n";
+    let doc =
+        "/// One.\n///\n/// run();\n/// - \\`\\`\\`\n/// \\~\\~\\~\npub(crate) const fn a() ->";
     assert!(code[0].text().contains(doc), "{}", code[0].text());
 }
 

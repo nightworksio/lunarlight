@@ -6,8 +6,6 @@
 use lunarlight_said::{Message, Says, Sentence, Whole};
 
 /// The text is one a program reads or shows, and a place in it is a byte, a line or a column.
-///
-/// `lines.place.past_end`
 pub(crate) fn place_past_end(offset: impl Into<Whole>, length: impl Into<Whole>) -> Sentence<'static> {
     let offset: Whole = offset.into();
     let length: Whole = length.into();
@@ -22,8 +20,6 @@ pub(crate) fn place_past_end(offset: impl Into<Whole>, length: impl Into<Whole>)
 }
 
 /// The text is one a program reads or shows, and a place in it is a byte, a line or a column.
-///
-/// `lines.place.inside_character`
 pub(crate) fn place_inside_character(start: impl Into<Whole>) -> Sentence<'static> {
     let start: Whole = start.into();
     let english = format!("the place is inside the character at byte {start}");
@@ -32,8 +28,6 @@ pub(crate) fn place_inside_character(start: impl Into<Whole>) -> Sentence<'stati
 }
 
 /// The text is one a program reads or shows, and a place in it is a byte, a line or a column.
-///
-/// `lines.place.no_line`
 pub(crate) fn place_no_line(line: impl Into<Whole>, lines: impl Into<Whole>) -> Sentence<'static> {
     let line: Whole = line.into();
     let lines: Whole = lines.into();
@@ -44,8 +38,6 @@ pub(crate) fn place_no_line(line: impl Into<Whole>, lines: impl Into<Whole>) -> 
 }
 
 /// The text is one a program reads or shows, and a place in it is a byte, a line or a column.
-///
-/// `lines.place.no_column`
 pub(crate) fn place_no_column(line: impl Into<Whole>, column: impl Into<Whole>) -> Sentence<'static> {
     let line: Whole = line.into();
     let column: Whole = column.into();
@@ -56,8 +48,6 @@ pub(crate) fn place_no_column(line: impl Into<Whole>, column: impl Into<Whole>) 
 }
 
 /// The bytes are of a file or a message that is read as text.
-///
-/// `lines.decode.too_large`
 pub(crate) fn decode_too_large(most: impl Into<Whole>) -> Sentence<'static> {
     let most: Whole = most.into();
     let english = if most.get() == 1 {
@@ -70,8 +60,6 @@ pub(crate) fn decode_too_large(most: impl Into<Whole>) -> Sentence<'static> {
 }
 
 /// The bytes are of a file or a message that is read as text. UTF-8 is the name of an encoding and stays as it is.
-///
-/// `lines.decode.not_utf8`
 pub(crate) fn decode_not_utf8(at: impl Into<Whole>) -> Sentence<'static> {
     let at: Whole = at.into();
     let english = format!("byte {at} is not UTF-8");
@@ -80,8 +68,6 @@ pub(crate) fn decode_not_utf8(at: impl Into<Whole>) -> Sentence<'static> {
 }
 
 /// The bytes are of a file or a message that is read as text. UTF-16 is an encoding that writes some characters as a pair of halves, a surrogate pair.
-///
-/// `lines.decode.lone_surrogate`
 pub(crate) fn decode_lone_surrogate(at: impl Into<Whole>) -> Sentence<'static> {
     let at: Whole = at.into();
     let english = format!("the UTF-16 code unit at byte {at} is half of a surrogate pair without its other half");
@@ -90,8 +76,6 @@ pub(crate) fn decode_lone_surrogate(at: impl Into<Whole>) -> Sentence<'static> {
 }
 
 /// The bytes are of a file or a message that is read as text. UTF-16 is an encoding of two bytes a unit.
-///
-/// `lines.decode.odd_length`
 pub(crate) fn decode_odd_length(at: impl Into<Whole>) -> Sentence<'static> {
     let at: Whole = at.into();
     let english = format!("byte {at} is the last, and half of a UTF-16 code unit");
@@ -100,8 +84,6 @@ pub(crate) fn decode_odd_length(at: impl Into<Whole>) -> Sentence<'static> {
 }
 
 /// The line the fault is on, and then the fault, a message of its own.
-///
-/// `lines.placed`
 pub(crate) fn placed<'m>(line: impl Into<Whole>, fault: &'m Sentence<'m>) -> Sentence<'m> {
     let line: Whole = line.into();
     let english = format!("line {line}: {fault}");
@@ -111,8 +93,6 @@ pub(crate) fn placed<'m>(line: impl Into<Whole>, fault: &'m Sentence<'m>) -> Sen
 }
 
 /// The line a reader found a fault on, and then the fault, a message of the reader's own that may hold what only whoever runs the program may read.
-///
-/// `lines.on_line`
 pub(crate) fn on_line(line: impl Into<Whole>, fault: &dyn Says) -> Message<'_> {
     let line: Whole = line.into();
     let english = format!("line {line}: {fault}");
