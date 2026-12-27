@@ -16,8 +16,9 @@
 //!   another's: an instance forgotten and started again under its id has
 //!   steps of its own, and a runner that lets go of one start's steps
 //!   lets go of none of the next one's.
-//! - `done` and the id: that the instance came to its end, and its start,
-//!   so that it is not started again under its id. It is never listed.
+//! - `done` and the id: that the instance came to its end, its start, and the
+//!   first steps recorded that its last run did not ask for, so that it is not
+//!   started again under its id. It is never listed.
 //!
 //! An instance's record is at `instances` or `failed`, never both but for
 //! the moment a failure moves it, and a mark at `failed` or `done` is
@@ -28,6 +29,7 @@
 //! be, the lease of each instance, as `lunarlight-store`'s `Leases` keeps
 //! one, by the workflow's name and the id.
 
+use std::collections::HashSet;
 use std::fmt;
 use std::num::NonZeroUsize;
 use std::sync::{Arc, Mutex};
@@ -45,8 +47,10 @@ use crate::stop::{Stop, StopKind};
 use crate::workflow::Workflows;
 
 mod ledger;
+mod unasked;
 
 use self::ledger::Ledger;
+use self::unasked::{mark, marked, told, unasked};
 
 /// How long a runner's lease on an instance holds, unless the engine is
 /// made with another: five minutes, well beyond most steps, since the
@@ -395,7 +399,9 @@ where
     /// Runs each instance of `workflows` that is due, as
     /// [`run_due`](Self::run_due) does, and hands `say` a sentence for each
     /// that an operator is to know of: one that waits for a version that reads
-    /// it, at each pass that could not. A sentence names the instance, its
+    /// it, at each pass that could not; and one that came to its end with
+    /// records of steps its run did not ask for, which
+    /// [`unasked`](Self::unasked) answers after. A sentence names the instance, its
     /// workflow and its steps, and never a value.
     ///
     /// # Errors
@@ -535,6 +541,7 @@ where
                 held: Mutex::new(Some(held)),
                 turn: Gate::new(NonZeroUsize::MIN),
                 noted: Mutex::new(None),
+                asked: Mutex::default(),
             });
             let journal = Arc::clone(&ledger);
             let random = Arc::clone(&self.random);
@@ -550,7 +557,8 @@ where
             };
             let came = match ran {
                 Ok(()) => {
-                    self.finished(workflow, id, &kept.start, found.versionstamp)
+                    let asked = ledger.asked();
+                    self.finished(workflow, id, &kept.start, found.versionstamp, &asked, say)
                         .await
                 }
                 Err(stopped) => {
@@ -578,23 +586,34 @@ where
     /// started again under its id, deletes its record, read at
     /// `versionstamp`, and then its steps, which nothing reads once the
     /// record is gone.
+    ///
+    /// The steps recorded that are none of `asked`, those its run asked for, are
+    /// named in the mark, and to `say`.
     async fn finished(
         &self,
         workflow: &WorkflowName,
         id: &InstanceId,
         start: &str,
         versionstamp: Versionstamp,
+        asked: &HashSet<String>,
+        say: &(dyn Fn(&str) + Sync),
     ) -> Result<Came, Stop> {
-        let (name, id) = (workflow.as_str(), id.as_str());
+        let (name, instance) = (workflow.as_str(), id);
+        let id = instance.as_str();
+        let recorded = self.kv.keys(&steps(name, id, start)).await;
+        let unasked = unasked(&recorded.map_err(Stop::unreached)?, asked);
         let done = key(name, "done", id);
         let marked = self
             .kv
-            .set_if(&done, start.as_bytes().to_vec(), None)
+            .set_if(&done, mark(start, &unasked), None)
             .await
             .map_err(Stop::unreached)?;
         let at = key(name, "instances", id);
         if !self.moved(&at, versionstamp, start, &done, marked).await? {
             return Ok(Came::Elsewhere);
+        }
+        if !unasked.is_empty() {
+            say(&told(workflow, instance, &unasked));
         }
         self.removed(&steps(name, id, start))
             .await
@@ -726,6 +745,26 @@ where
         Ok(())
     }
 
+    /// The steps recorded for the instance `id` of `workflow` that its last run
+    /// did not ask for, each by its name and its turn, the first sixteen: those
+    /// another version of the application did, and this one has not or names
+    /// otherwise. None where there were none, or the instance has not come to
+    /// its end.
+    ///
+    /// # Errors
+    ///
+    /// [`InstanceError`] where the store did not answer.
+    pub async fn unasked(
+        &self,
+        workflow: &WorkflowName,
+        id: &InstanceId,
+    ) -> Result<Vec<String>, InstanceError> {
+        let done = key(workflow.as_str(), "done", id.as_str());
+        let found = self.kv.get(&done).await.map_err(InstanceError::unreached)?;
+        let named = found.and_then(|found| marked(&found.value));
+        Ok(named.map(|(_, steps)| steps).unwrap_or_default())
+    }
+
     /// Deletes each value under `prefix`, at the versionstamp it is read
     /// at.
     async fn removed(&self, prefix: &[String]) -> Result<(), StoreError> {
@@ -768,7 +807,7 @@ where
         let done = key(name, "done", id);
         let marked = self.kv.get(&done).await.map_err(unreached)?;
         let marked = marked.and_then(|marked| {
-            let start = String::from_utf8(marked.value).ok()?;
+            let (start, _) = self::marked(&marked.value)?;
             Some((marked.versionstamp, start))
         });
         if found.is_none() && marked.is_none() {

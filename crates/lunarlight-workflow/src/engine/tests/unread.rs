@@ -1,6 +1,7 @@
 //! An instance another version of the application wrote: one this version
 //! cannot read waits for one that can, and fails only once it waited its
-//! passes; and no work of its steps is done again meanwhile.
+//! passes; no work of its steps is done again meanwhile; and one that ends
+//! beside records of steps its version has not names them.
 
 use lunarlight_store::{Record, Unfit};
 
@@ -113,6 +114,48 @@ fn a_receipt_no_version_reads_fails_its_instance_in_the_end_and_is_kept() {
         kept.iter().any(|key| key.ends_with("|charge-1/1")),
         "{kept:?}"
     );
+}
+
+#[test]
+fn an_instance_that_ends_beside_records_nobody_asked_for_names_their_steps() {
+    let (shared, log) = (Shared::new(), Log::default());
+    let engine = shared.engine("a");
+    started(&engine, "o-1");
+    let newer = workflows(&log, Duration::from_mins(30), None);
+    assert_eq!(passed(&engine, &newer).0.asleep, 1);
+    let unasked = || {
+        answered(engine.unasked(&name(), &id("o-1")))
+            .unwrap()
+            .unwrap()
+    };
+    assert_eq!(unasked(), Vec::<String>::new());
+    // The version that ends it charges nobody, and sleeps under no name.
+    shared.clock.advance(Duration::from_mins(30));
+    let (ran, told) = passed(&engine, &at_once(|| Ok(())));
+    assert_eq!(ran.done, 1);
+    let said = "the instance `o-1` of `orders` came to its end, and this version asked for none of the steps recorded as `charge-1`, `nap-1`";
+    assert_eq!(told, [said]);
+    assert_eq!(unasked(), ["charge-1", "nap-1"]);
+    assert_eq!(shared.keys(), ["lunarlight-workflow|orders|done|o-1"]);
+    // What it is forgotten by is its start alone.
+    let forgot = answered(engine.forget(&name(), &id("o-1"))).unwrap();
+    assert_eq!(forgot, Ok(true));
+    assert_eq!(unasked(), Vec::<String>::new());
+}
+
+#[test]
+fn an_instance_whose_every_record_was_asked_for_says_nothing_at_its_end() {
+    let (shared, log) = (Shared::new(), Log::default());
+    let engine = shared.engine("a");
+    started(&engine, "o-1");
+    let busy: fn() -> Failure = || Failure::after("busy", Duration::from_secs(90));
+    let workflows = workflows(&log, Duration::from_mins(1), Some(busy));
+    assert_eq!(passed(&engine, &workflows).0.asleep, 1);
+    shared.clock.advance(Duration::from_secs(90));
+    assert_eq!(passed(&engine, &workflows).0.asleep, 1);
+    shared.clock.advance(Duration::from_mins(1));
+    let (ran, told) = passed(&engine, &workflows);
+    assert_eq!((ran.done, told), (1, Vec::new()));
 }
 
 #[test]

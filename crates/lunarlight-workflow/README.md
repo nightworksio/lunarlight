@@ -130,7 +130,12 @@ has it runs.
 No run is told that a body changed. A record of a step the body does not
 ask for is passed over, so an older copy may end an instance without the
 steps a newer one adds. A step asked for by another name, or at another
-turn, has no record, and does its work again, under another key. So:
+turn, has no record, and does its work again, under another key.
+
+The engine says so where an instance came to its end beside such records:
+`Engine::run_due_saying` names their steps, and `Engine::unasked`
+answers them after. It fails nothing. A platform's own workflows do not
+tell a run what they recorded, so nothing says it there. So:
 
 - An input and a step's value are read as every version whose instances are
   still open wrote them. What is new in one is read by every copy first, in

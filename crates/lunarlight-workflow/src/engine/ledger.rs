@@ -1,6 +1,7 @@
 //! The journal of a run over the store: each step's record, written while
 //! the run's lease holds.
 
+use std::collections::HashSet;
 use std::future::{Future, ready};
 use std::sync::{Arc, Mutex, PoisonError};
 use std::time::Duration;
@@ -10,6 +11,7 @@ use lunarlight_pace::Gate;
 use lunarlight_store::{Held, Kv, Leases};
 
 use super::instant;
+use super::unasked::step_of;
 use crate::journal::{Journal, Work};
 use crate::stop::Stop;
 
@@ -39,11 +41,25 @@ pub(super) struct Ledger<K, C> {
     pub(super) turn: Gate,
     /// What the run told last of a wait for another version.
     pub(super) noted: Mutex<Option<String>>,
+    /// Each step the run asked for, by its name and its turn.
+    pub(super) asked: Mutex<HashSet<String>>,
 }
 
 impl<K: Kv + Send + 'static, C: Clock + Send + 'static> Ledger<K, C> {
-    /// The key of the step `step`.
+    /// Each step the run asked for so far.
+    pub(super) fn asked(&self) -> HashSet<String> {
+        self.asked
+            .lock()
+            .unwrap_or_else(PoisonError::into_inner)
+            .clone()
+    }
+
+    /// The key of the step `step`, which the run asks for.
     fn key(&self, step: &str) -> Vec<String> {
+        self.asked
+            .lock()
+            .unwrap_or_else(PoisonError::into_inner)
+            .insert(step_of(step).to_owned());
         let mut key = self.steps.clone();
         key.push(step.to_owned());
         key
