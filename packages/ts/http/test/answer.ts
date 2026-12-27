@@ -111,6 +111,7 @@ import {
     shownHeader,
     shownHeaders,
     withholdsHeader,
+    staysHere,
     writeHttpDate,
 } from '../src/index.ts';
 
@@ -323,6 +324,9 @@ export function answer(input: Fields): unknown {
     }
     if (path.startsWith('proxy/')) {
         return proxy(input, path);
+    }
+    if (path.startsWith('local/url/')) {
+        return staysHere(text(fields(input, ['case', 'url'])['url']));
     }
     if (path.startsWith('local/')) {
         return admits(input, path);

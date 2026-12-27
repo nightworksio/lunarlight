@@ -1,6 +1,6 @@
 import { expect, test } from 'vitest';
 
-import { HostName, Listening, NotHere } from '../src/index.ts';
+import { HostName, Listening, NotHere, staysHere } from '../src/index.ts';
 
 /** What `listening` refuses a request with `headers` for, or nothing where it lets it through. */
 function refused(listening: Listening, headers: readonly (readonly [string, string])[]) {
@@ -144,4 +144,30 @@ test('an Origin names its scheme before `://`, and a host in brackets is an addr
     ).toBe('origin');
     expect(host(Listening.here(80), '[::1]')).toBeUndefined();
     expect(host(Listening.here(80), '[127.0.0.1]')).toBe('host');
+});
+
+test('a URL stays here by the host it names', () => {
+    for (const url of [
+        'http://localhost',
+        'http://localhost:4100/api?x',
+        'HTTPS://LOCALHOST.:443/',
+        'http://app.localhost/',
+        'http://127.8.9.1/',
+        'http://[::1]:4100/',
+    ]) {
+        expect(staysHere(url), url).toBe(true);
+    }
+    for (const url of [
+        'https://notes.example/',
+        'http://notlocalhost/',
+        'http://192.168.1.20/',
+        'http://[::2]/',
+        'http://[127.0.0.1]/',
+        'http://a_b.localhost/',
+        'ftp://localhost/',
+        'localhost:4100',
+        '',
+    ]) {
+        expect(staysHere(url), url).toBe(false);
+    }
 });

@@ -30,7 +30,9 @@ HTTP read as the Rust crate `lunarlight-http` reads it:
 - byte ranges read, written and answered;
 - the client a request came from as the proxies a server trusts name it,
   and the headers a proxy drops;
-- a request held to where a local API listens;
+- a request held to where a local API listens, and whether a URL is this
+  machine's own: a page whose browser says it is offline asks one all the
+  same, `navigator.onLine || staysHere(url)`;
 - a conversation with a service held as values, which sends nothing itself;
 - a session with a service, carried on each request of one and opened again
   where it is refused;

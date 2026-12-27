@@ -12,7 +12,7 @@
 import { cut, lower } from '@nightworksio/lunarlight-bytes';
 import { Address } from '@nightworksio/lunarlight-ip';
 
-import { hostAndPort } from './base.ts';
+import { agreed, hostAndPort } from './base.ts';
 import { HostName } from './host.ts';
 import { type Headers, headerValues } from './retry.ts';
 
@@ -187,28 +187,48 @@ export class Listening {
         if ((port ?? fallback) !== this.#port) {
             return false;
         }
-        // A host that opens with `[` is read to its `]`, which ends it.
-        const bracketed = host.startsWith('[');
-        const address = addressOf(bracketed ? host.slice(1, -1) : host);
-        if (bracketed && address?.version() !== 6) {
-            return false;
+        const named = namedBy(host);
+        if (named instanceof HostName) {
+            return isLocalhost(named) || this.#names.some((name) => name.same(named));
         }
-        if (address !== undefined) {
-            return this.#beyond || isLoopback(address);
-        }
-        const name = nameOf(host);
-        return name !== undefined && this.#answersTo(name);
+        return named !== undefined && (this.#beyond || isLoopback(named));
     }
+}
 
-    /** Whether `name` is loopback's or one this was given. */
-    #answersTo(name: HostName): boolean {
-        const folded = name.folded();
-        return (
-            folded === 'localhost' ||
-            folded.endsWith('.localhost') ||
-            this.#names.some((named) => named.same(name))
-        );
+/**
+ * Whether a request to `url` is to this machine itself, as the Rust crate's `stays_here` tells it: an
+ * `http` or `https` URL whose host is `localhost` or a name under it, or a loopback address, whatever
+ * its port. No network carries such a request, so it is sent where there is none.
+ *
+ * It is told by the host as it is written, so a name that a resolver leads to loopback is not. A URL
+ * whose host two readers could read as two is not either, as `originOf` gives it no origin.
+ */
+export function staysHere(url: string): boolean {
+    const found = agreed(url);
+    const named = found === undefined ? undefined : namedBy(found[1]);
+    if (named instanceof HostName) {
+        return isLocalhost(named);
     }
+    return named !== undefined && isLoopback(named);
+}
+
+/**
+ * The address `host` is, one of IPv6 in brackets and one of IPv4 in none, or the name it is, where it
+ * is either.
+ */
+function namedBy(host: string): Address | HostName | undefined {
+    // A host that opens with `[` is read to its `]`, which ends it.
+    if (host.startsWith('[')) {
+        const address = addressOf(host.slice(1, -1));
+        return address?.version() === 6 ? address : undefined;
+    }
+    return addressOf(host) ?? nameOf(host);
+}
+
+/** Whether `name` is `localhost` or a name under it. */
+function isLocalhost(name: HostName): boolean {
+    const folded = name.folded();
+    return folded === 'localhost' || folded.endsWith('.localhost');
 }
 
 /** `text` as an address, where it is one as it is written, and nothing where it is not. */

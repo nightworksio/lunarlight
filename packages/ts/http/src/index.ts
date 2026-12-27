@@ -138,7 +138,7 @@ export {
     percentForm,
 } from './percent.ts';
 export { type After, Cursor, Polled, ReadBack, Stamped, Validators } from './poll.ts';
-export { Listening, NotHere, type NotHereKind } from './local.ts';
+export { Listening, NotHere, type NotHereKind, staysHere } from './local.ts';
 export {
     BOUNDARY_BYTES,
     Boundary,
