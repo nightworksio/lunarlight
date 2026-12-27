@@ -1,7 +1,7 @@
 # TODO: what the kit and the framework grow
 
 Work packages P9.130 to P9.156, P9.163 to P9.170, P9.173 to P9.186, P9.189 to
-P9.199, P9.210 to P9.217 and P9.219 to P9.221: what a self-hosted application, its clients
+P9.199, P9.210 to P9.217 and P9.219 to P9.222: what a self-hosted application, its clients
 and its plugins need of the kit. [TODO.md](../../TODO.md) holds the order, the
 rules and every other package. Each box lands whole, with its vectors, its
 twins and its docs, as a pull request of its own or a stack of them.
@@ -473,3 +473,11 @@ twins and its docs, as a pull request of its own or a stack of them.
       it. Only what `conditional` makes of a flow of `forge`'s bytes, or of
       `registry`, finds that nothing changed; elsewhere such a `304` is
       refused. Vectors in `http`, `forge`, `feed` and `registry`.
+- [ ] **P9.222 `forge`: what a tag points at, and a listed tag completed.**
+      (agent: `lunarlight-extractor`, M) A tag of a blob or a tree is found
+      with it as its `TagTarget`, so a poll that reads each new tag passes
+      over it, and an id whose kind the forge does not say is no commit.
+      `Repository::complete_tag` asks for what a listed tag lacks and no more:
+      one request on Forgejo, none on GitLab, whose annotated tag names a
+      commit that `confirm_tag` settles for whoever builds from it. Rust and TypeScript, with vectors
+      in `forge`.
