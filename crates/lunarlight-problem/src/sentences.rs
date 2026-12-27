@@ -1,9 +1,11 @@
 //! What a problem says, in no language.
 
-use lunarlight_said::{Said, Says, Sentence};
+use lunarlight_said::{Said, Sentence};
 use serde::ser::SerializeMap;
 use serde::{Serialize, Serializer};
 use serde_json::value::RawValue;
+
+use crate::withheld::QuotedSaid;
 
 /// What a [`Problem`](crate::Problem)'s three sentences say, each the id of
 /// a message with its arguments.
@@ -14,36 +16,41 @@ use serde_json::value::RawValue;
 /// [`Sentence`], so whoever reads it may see every argument.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct Sentences {
-    what: Said<'static>,
-    means: Said<'static>,
-    todo: Said<'static>,
+    pub(crate) what: QuotedSaid,
+    pub(crate) means: QuotedSaid,
+    pub(crate) todo: QuotedSaid,
 }
 
 impl Sentences {
-    pub(crate) fn of(what: &Sentence<'_>, means: &Sentence<'_>, todo: &Sentence<'_>) -> Self {
-        Self {
-            what: what.said().into_owned(),
-            means: means.said().into_owned(),
-            todo: todo.said().into_owned(),
-        }
+    /// The English of each of the three, and what they say in no language,
+    /// any credential in an argument withheld from both.
+    pub(crate) fn of(sentences: [&Sentence<'_>; 3]) -> ([String; 3], Self) {
+        let [(what, said_what), (means, said_means), (todo, said_todo)] =
+            sentences.map(QuotedSaid::of);
+        let said = Self {
+            what: said_what,
+            means: said_means,
+            todo: said_todo,
+        };
+        ([what, means, todo], said)
     }
 
     /// What happened.
     #[must_use]
     pub const fn what(&self) -> &Said<'static> {
-        &self.what
+        self.what.said()
     }
 
     /// What it means for the reader.
     #[must_use]
     pub const fn means(&self) -> &Said<'static> {
-        &self.means
+        self.means.said()
     }
 
     /// What to do about it.
     #[must_use]
     pub const fn todo(&self) -> &Said<'static> {
-        &self.todo
+        self.todo.said()
     }
 }
 
@@ -84,9 +91,9 @@ impl Serialize for Titled<'_> {
             written.serialize_entry("title", &json::<S::Error>(&Said::new(id))?)?;
         }
         for (name, said) in [
-            ("detail", &sentences.what),
-            ("means", &sentences.means),
-            ("todo", &sentences.todo),
+            ("detail", sentences.what()),
+            ("means", sentences.means()),
+            ("todo", sentences.todo()),
         ] {
             written.serialize_entry(name, &json::<S::Error>(said)?)?;
         }

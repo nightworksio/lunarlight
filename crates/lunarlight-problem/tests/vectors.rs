@@ -30,10 +30,14 @@
 //!   as `{ "error" }`, the kind of the member's refusal: `name`,
 //!   `reserved`, `repeated`, `too_many`, `too_long`, `too_deep` or `json`.
 //! - `told/…`: `input` is `{ "problem", "words" }`, a problem whose three
-//!   texts are sentences, each `{ "id", "english" }` with its `arguments`, a
-//!   text by its name, where it has them. An `action` and a step's `name` may
+//!   texts are sentences, each `{ "id", "english" }` with its `arguments` by
+//!   their names, where it has them: a text, a list of texts, or a message
+//!   within it, `{ "id", "arguments" }`. An `action` and a step's `name` may
 //!   be one too, and `declared` may have the `title_id` of the code's title.
-//!   `words` is what the language of a reader has, a text by its id. `expect`
+//!   `words` is what the language of a reader has, a text by its id. In one,
+//!   `{name}` stands for the argument of that name as the sentence's JSON has
+//!   it: a list its texts with `, ` between them, a message its own words,
+//!   and `null` the word `withheld`. `expect`
 //!   is `{ "ok": { "text", "told", "whole" } }`: the document in English, the
 //!   same in the words, or `null` where a part of it is not among them, and
 //!   whether every part a person reads is a message. A language whose twin
@@ -69,7 +73,7 @@ mod runner {
         Came, Code, Declaration, FAILURE, MemberError, Problem, Remedy, Retry, Severity, State,
         Step, exits_with, explained, folded, means_something,
     };
-    use lunarlight_said::Sentence;
+    use lunarlight_said::{Argument, List, Message, Said, Sentence};
     use lunarlight_testkit::vectors::Vector;
     use serde::Deserialize;
     use serde_json::{Value as Json, json};
@@ -195,8 +199,53 @@ mod runner {
             id: String,
             english: String,
             #[serde(default)]
-            arguments: BTreeMap<String, String>,
+            arguments: BTreeMap<String, Value>,
         },
+    }
+
+    /// An argument as a vector writes one.
+    #[derive(Deserialize)]
+    #[serde(untagged)]
+    enum Value {
+        Text(String),
+        List(Vec<String>),
+        Message {
+            id: String,
+            arguments: BTreeMap<String, Value>,
+        },
+    }
+
+    impl Value {
+        fn argument(self) -> Argument<'static> {
+            match self {
+                Self::Text(text) => text.into(),
+                Self::List(texts) => Argument::from(List::of(&texts)).into_owned(),
+                Self::Message { id, arguments } => arguments
+                    .into_iter()
+                    .fold(Said::new(kept(id)), |said, (name, value)| {
+                        said.public(kept(name), value.argument())
+                    })
+                    .into(),
+            }
+        }
+    }
+
+    /// `words` for what `said`, as JSON, says, each argument in its place.
+    fn filled(words: &BTreeMap<String, String>, said: &Json) -> Option<String> {
+        let text = words.get(said["id"].as_str().unwrap())?.clone();
+        let arguments = said["arguments"].as_object().unwrap();
+        arguments.iter().try_fold(text, |text, (name, value)| {
+            let value = match value {
+                Json::Null => "withheld".to_owned(),
+                Json::String(text) => text.clone(),
+                Json::Array(texts) => {
+                    let texts: Vec<&str> = texts.iter().map(|one| one.as_str().unwrap()).collect();
+                    texts.join(", ")
+                }
+                message => filled(words, message)?,
+            };
+            Some(text.replace(&format!("{{{name}}}"), &value))
+        })
     }
 
     impl Wording {
@@ -208,10 +257,14 @@ mod runner {
                     id,
                     english,
                     arguments,
-                } => arguments.into_iter().fold(
-                    Sentence::new(kept(id), english),
-                    |sentence, (name, value)| sentence.public(kept(name), value),
-                ),
+                } => {
+                    let message = arguments
+                        .into_iter()
+                        .fold(Message::new(kept(id), english), |message, (name, value)| {
+                            message.public(kept(name), value.argument())
+                        });
+                    Sentence::of(message).expect("no argument of a vector is private")
+                }
             }
         }
     }
@@ -271,7 +324,8 @@ mod runner {
             }
         });
         let made = made.with_steps(steps);
-        let told = made.translated(&|said| words.get(said.id()).cloned());
+        let told =
+            made.translated(&|said| filled(&words, &serde_json::from_str(&said.json()).unwrap()));
         json!({
             "text": made.document(),
             "told": told.map(|told| told.document()),

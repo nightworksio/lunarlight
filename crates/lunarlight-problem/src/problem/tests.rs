@@ -1,7 +1,7 @@
 use std::error::Error as _;
 use std::time::Duration;
 
-use lunarlight_said::{Message, Said, Sentence};
+use lunarlight_said::{List, Message, Said, Sentence};
 use serde_json::json;
 
 use super::*;
@@ -379,6 +379,48 @@ fn a_detail_that_is_a_message_keeps_what_it_says_and_is_in_no_document() {
     assert_eq!((other.detail(), other.detail_said()), (Some("other"), None));
     assert!(other.said().is_some());
     assert_eq!(a_problem().detail_said(), None);
+}
+
+/// A credential another system repeats is in the arguments of a message too,
+/// from which each other language is written.
+#[test]
+fn a_credential_in_a_message_is_in_no_language() {
+    let value = ["abcdef", "1234", "567890"].concat();
+    let address = format!("https://ana:{value}@indexer.example/api");
+    let tried = ["https://one.example/a".to_owned(), address.clone()];
+    let within =
+        Sentence::new("acme.refused", format!("{address} refused")).public("address", &*address);
+    let sentences = [
+        Sentence::new("acme.text", format!("{address} refused")).public("address", &*address),
+        Sentence::new("acme.list", format!("tried {}", List::of(&tried)))
+            .public("tried", List::of(&tried)),
+        Sentence::new("acme.nested", format!("not sent: {address} refused"))
+            .public("because", &within),
+        Sentence::new("acme.two", format!("worker refused: api_key={value}"))
+            .public("name", "api_key")
+            .public("value", &*value),
+    ];
+    let dutch = |said: &Said<'_>| Some(format!("in het Nederlands: {}", said.json()));
+    for sentence in &sentences {
+        let problem = Problem::saying(ACME_E0001, sentence, sentence, sentence)
+            .or_try(Remedy::saying(sentence))
+            .with_steps([Step::saying(sentence, Came::Failed)])
+            .detailed(sentence)
+            .caused_by(Problem::saying(ACME_E0001, sentence, sentence, sentence));
+        let told = problem.translated(&dutch).unwrap();
+        assert!(told.what().starts_with("in het Nederlands: "));
+        for problem in [&problem, &told] {
+            let detail = problem.detail_said().unwrap();
+            for shown in [
+                problem.document(),
+                format!("{problem:?}"),
+                format!("{detail:?} {}", detail.json()),
+                problem.detail().unwrap().to_owned(),
+            ] {
+                assert!(!shown.contains(&value), "{shown}");
+            }
+        }
+    }
 }
 
 #[test]

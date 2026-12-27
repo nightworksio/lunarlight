@@ -2,13 +2,13 @@
 
 use std::fmt;
 
-use lunarlight_said::{Said, Says, Sentence};
+use lunarlight_said::{Said, Sentence};
 use serde::ser::SerializeMap;
 use serde::{Serialize, Serializer};
 
 use crate::remedy::quoted;
 use crate::sentences::OneSaid;
-use crate::withheld::Quoted;
+use crate::withheld::{Quoted, QuotedSaid};
 
 /// What a step came to.
 ///
@@ -62,7 +62,7 @@ pub struct Step {
     came: Came,
     because: Option<Quoted>,
     lasting: bool,
-    said: Option<Said<'static>>,
+    said: Option<QuotedSaid>,
 }
 
 impl Step {
@@ -82,12 +82,14 @@ impl Step {
     }
 
     /// The step whose name is a sentence, with its id and its arguments kept
-    /// beside its English, for whoever shows it in another language.
+    /// beside its English, for whoever shows it in another language. Any
+    /// credential in it is withheld from both.
     #[must_use]
     pub fn saying(name: &Sentence<'_>, came: Came) -> Self {
+        let (name, said) = QuotedSaid::of(name);
         Self {
-            said: Some(name.said().into_owned()),
-            ..Self::new(name.to_string(), came)
+            said: Some(said),
+            ..Self::new(name, came)
         }
     }
 
@@ -134,16 +136,16 @@ impl Step {
 
     /// What its name says in no language, where it is a message.
     #[must_use]
-    pub const fn said(&self) -> Option<&Said<'static>> {
-        self.said.as_ref()
+    pub fn said(&self) -> Option<&Said<'static>> {
+        self.said.as_ref().map(QuotedSaid::said)
     }
 
     /// The step with its name in other words, as it is where its name is an
     /// id, or nothing where `say` has no words for it.
     pub(crate) fn translated(&self, say: &dyn Fn(&Said<'_>) -> Option<String>) -> Option<Self> {
         let mut translated = self.clone();
-        if let Some(said) = self.said() {
-            translated.name = Quoted::new(say(said)?);
+        if let Some(said) = &self.said {
+            translated.name = Quoted::new(said.told(say)?);
         }
         Some(translated)
     }

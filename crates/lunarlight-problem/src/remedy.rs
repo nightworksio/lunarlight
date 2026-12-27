@@ -1,11 +1,11 @@
 //! What a reader can do about a problem.
 
-use lunarlight_said::{Said, Says, Sentence};
+use lunarlight_said::{Said, Sentence};
 use serde::ser::SerializeMap;
 use serde::{Serialize, Serializer};
 
 use crate::sentences::OneSaid;
-use crate::withheld::Quoted;
+use crate::withheld::{Quoted, QuotedSaid};
 
 /// One thing the reader of a problem can do about it.
 ///
@@ -16,7 +16,7 @@ use crate::withheld::Quoted;
 pub struct Remedy {
     pub(crate) action: Box<str>,
     pub(crate) place: Option<Quoted>,
-    pub(crate) said: Option<Said<'static>>,
+    pub(crate) said: Option<QuotedSaid>,
 }
 
 impl Remedy {
@@ -35,9 +35,10 @@ impl Remedy {
     /// kept beside its English, for whoever shows it in another language.
     #[must_use]
     pub fn saying(action: &Sentence<'_>) -> Self {
+        let (action, said) = QuotedSaid::of(action);
         Self {
-            said: Some(action.said().into_owned()),
-            ..Self::new(action.to_string())
+            said: Some(said),
+            ..Self::new(action)
         }
     }
 
@@ -65,14 +66,14 @@ impl Remedy {
 
     /// What its action says in no language, where it is a message.
     #[must_use]
-    pub const fn said(&self) -> Option<&Said<'static>> {
-        self.said.as_ref()
+    pub fn said(&self) -> Option<&Said<'static>> {
+        self.said.as_ref().map(QuotedSaid::said)
     }
 
     /// The remedy with its action in other words, or nothing where it is no
     /// message or `say` has none for it.
     pub(crate) fn translated(&self, say: &dyn Fn(&Said<'_>) -> Option<String>) -> Option<Self> {
-        let action = say(self.said()?)?.into_boxed_str();
+        let action = self.said.as_ref()?.told(say)?.into_boxed_str();
         Some(Self {
             action,
             ..self.clone()

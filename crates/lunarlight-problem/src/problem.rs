@@ -13,7 +13,7 @@ use crate::remedy::{Remedy, quoted};
 use crate::sentences::{Sentences, Titled};
 use crate::state::State;
 use crate::step::Step;
-use crate::withheld::Quoted;
+use crate::withheld::{Quoted, QuotedSaid};
 
 /// Something that went wrong, in the form its reader can act on.
 ///
@@ -76,7 +76,7 @@ struct Beside {
     said: Option<Sentences>,
     /// What its technical detail says in no language, where it is a
     /// message.
-    detail: Option<Said<'static>>,
+    detail: Option<QuotedSaid>,
     /// Where it stands.
     state: State,
     /// Where what to do is done.
@@ -118,7 +118,8 @@ impl Problem {
     /// happened, what it means and what to do, each in English as
     /// [`new`](Self::new) takes it, with its id and its arguments kept
     /// beside it. The document holds those in its member `message`, for
-    /// whoever shows it in another language.
+    /// whoever shows it in another language. What reads as a credential in
+    /// an argument is withheld from both.
     ///
     /// The document writes the English whole, so each is a [`Sentence`],
     /// which has no private argument. A path, or a text a stranger sent,
@@ -162,13 +163,14 @@ impl Problem {
         means: &Sentence<'_>,
         todo: &Sentence<'_>,
     ) -> Self {
+        let ([what, means, todo], said) = Sentences::of([what, means, todo]);
         let beside = Beside {
-            said: Some(Sentences::of(what, means, todo)),
+            said: Some(said),
             ..Beside::default()
         };
         Self {
             beside: Some(Box::new(beside)),
-            ..Self::new(code, what.to_string(), means.to_string(), todo.to_string())
+            ..Self::new(code, what, means, todo)
         }
     }
 
@@ -197,10 +199,9 @@ impl Problem {
     /// beside it, for a log or a terminal in another language.
     #[must_use]
     pub fn detailed(self, detail: &impl Says) -> Self {
-        let mut detailed = self.with_detail(&detail.to_string());
-        let beside = detailed.beside.get_or_insert_default();
-        beside.detail = Some(detail.said().into_owned());
-        detailed
+        let (english, said) = QuotedSaid::of(detail);
+        self.with_detail(&english)
+            .with(|beside| beside.detail = Some(said))
     }
 
     /// The problem, its document saying in `detail_withheld` that there is a
@@ -384,8 +385,9 @@ impl Problem {
     /// ```
     #[must_use]
     pub fn translated(&self, say: &dyn Fn(&Said<'_>) -> Option<String>) -> Option<Self> {
-        let said = self.said()?;
-        let [what, means, todo] = [said.what(), said.means(), said.todo()].map(say);
+        let said = self.beside.as_ref()?.said.as_ref()?;
+        let [what, means, todo] =
+            [&said.what, &said.means, &said.todo].map(|sentence| sentence.told(say));
         let mut translated = self.clone();
         translated.what = what?.into_boxed_str();
         translated.means = means?.into_boxed_str();
@@ -432,7 +434,7 @@ impl Problem {
     /// in no document.
     #[must_use]
     pub fn detail_said(&self) -> Option<&Said<'static>> {
-        self.beside.as_ref()?.detail.as_ref()
+        Some(self.beside.as_ref()?.detail.as_ref()?.said())
     }
 
     /// Its remedies, where they say more than its `todo` does.
@@ -481,7 +483,7 @@ impl Problem {
         let first = Remedy {
             action: self.todo.clone(),
             place: beside.and_then(|beside| beside.place.clone()),
-            said: self.said().map(|said| said.todo().clone()),
+            said: self.said().map(|said| said.todo.clone()),
         };
         let others = beside.map(|beside| beside.others.as_slice());
         let others = others.unwrap_or_default().iter().cloned();
