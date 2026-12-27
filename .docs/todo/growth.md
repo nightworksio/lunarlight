@@ -126,7 +126,9 @@ pull request of its own or a stack of them.
       whole request, the refused ranges as a list, and a rule for a host
       of one label.** (agent: `lunarlight-extractor`, M)
 - [x] **P9.144 `egress-tokio`: a `CONNECT` proxy.** (agent:
-      `lunarlight-extractor`, L)
+      `lunarlight-extractor`, L) `egress` reads and judges a request for a
+      tunnel, and `TunnelProxy` accepts the connections, dials what was
+      judged and copies both ways.
 
 ## Problems, keys and proofs
 
