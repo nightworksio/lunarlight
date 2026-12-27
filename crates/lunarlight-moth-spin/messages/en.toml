@@ -1,0 +1,5 @@
+# What a setting of the component has to be.
+
+[expects.database]
+note = "It ends a message that says a setting \"is not\" this. An option is what follows the question mark of an address."
+message = "a database's address, such as postgres://app@db/app or sqlite:default, with no options after a SQLite one"

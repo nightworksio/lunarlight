@@ -1,0 +1,45 @@
+# What a setting of a mailer has to be.
+
+[expects.mailbox]
+note = "It ends a message that says a setting \"is not\" this."
+message = "one address, with or without a name, such as Notes <hello@notes.example>"
+
+[expects.host]
+note = "It ends a message that says a setting \"is not\" this."
+message = "a host name, such as notes.example"
+
+[expects.port]
+note = "It ends a message that says a setting \"is not\" this."
+message = "a port, from 1 to 65535"
+
+[expects.through.smtp]
+note = "It ends a message that says a setting \"is not\" this. The words before the comma are what is written."
+message = "smtp, the one way this program sends mail"
+
+[expects.through.services]
+note = "It ends a message that says a setting \"is not\" this. The words before the comma are what is written."
+message = "postmark, resend or mailgun, the ways this program sends mail"
+
+[expects.through.any]
+note = "It ends a message that says a setting \"is not\" this. The words before the comma are what is written."
+message = "smtp, postmark, resend or mailgun, the ways this program sends mail"
+
+[expects.security]
+note = "It ends a message that says a setting \"is not\" this. The three words are what is written."
+message = "tls, starttls or none"
+
+[expects.secured]
+note = "It ends a message that says a setting \"is not\" this. The two words are what is written."
+message = "tls or starttls, and a password is sent over no other"
+
+[expects.nul_free]
+note = "It ends a message that says a setting \"is not\" this. NUL is a character that no text holds."
+message = "text without a NUL"
+
+[expects.key]
+note = "It ends a message that says a setting \"is not\" this. The provider is a service that sends mail."
+message = "a key as the provider writes one, with no space or line end"
+
+[expects.base]
+note = "It ends a message that says a setting \"is not\" this."
+message = "an https address, such as https://api.eu.mailgun.net"

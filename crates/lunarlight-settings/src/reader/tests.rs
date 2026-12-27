@@ -202,7 +202,10 @@ fn a_rule_over_several_settings_is_a_fault_of_the_application() {
     let cert = now(from.optional::<String>("TLS_CERT")).unwrap();
     let key = now(from.optional::<Secret<String>>("TLS_KEY")).unwrap();
     let pair = match (cert, key) {
-        (Some(_), None) => Err(from.refuse("TLS_KEY", "set beside TLS_CERT")),
+        (Some(_), None) => Err(from.refuse(
+            "TLS_KEY",
+            Message::plain("acme.tls_key", "set beside TLS_CERT"),
+        )),
         _ => Ok(()),
     };
     let error = from.finish(|| pair).unwrap_err();

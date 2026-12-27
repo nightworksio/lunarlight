@@ -3,9 +3,12 @@
 
 use std::time::Duration;
 
+use lunarlight_said::Message;
 use lunarlight_secret::{Secret, Secrets};
 use lunarlight_settings::{Error, Fault, Reader, Setting};
 use lunarlight_store::address::Address;
+
+use crate::messages;
 pub use lunarlight_store::address::{DATABASE_URL, Unaddressed};
 
 /// How long a transaction waits for another component to let go of a
@@ -138,7 +141,9 @@ impl Backend {
 
 /// A database is a setting, read from its address.
 impl Setting for Backend {
-    const EXPECTS: &str = "a database's address, such as postgres://app@db/app or sqlite:default, with no options after a SQLite one";
+    fn expects() -> Message<'static> {
+        messages::expects_database()
+    }
 
     fn read(text: Secret<String>) -> Option<Self> {
         Self::from_address(text).ok()

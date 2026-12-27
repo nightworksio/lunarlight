@@ -9,9 +9,12 @@ use std::time::Duration;
 
 use lunarlight_egress::Policy;
 use lunarlight_moth::TrustedProxies;
+use lunarlight_said::Message;
 use lunarlight_secret::{Secret, Secrets};
 use lunarlight_settings::{Error, Fault, Reader, Setting};
 use lunarlight_store::address::Address;
+
+use crate::messages;
 pub use lunarlight_store::address::{DATABASE_URL, Unaddressed};
 use lunarlight_store_postgres::Options;
 
@@ -212,7 +215,9 @@ impl Backend {
 
 /// A database is a setting, read from its address.
 impl Setting for Backend {
-    const EXPECTS: &str = "a database's address, such as postgres://app@db/app, sqlite:data/app.db or sqlite::memory:, with no options after a SQLite one";
+    fn expects() -> Message<'static> {
+        messages::database_expects()
+    }
 
     fn read(text: Secret<String>) -> Option<Self> {
         Self::from_address(text).ok()

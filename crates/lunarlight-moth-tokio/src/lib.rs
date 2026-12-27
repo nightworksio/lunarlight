@@ -217,6 +217,9 @@ mod files;
 mod host;
 mod jobs;
 mod listen;
+// Written by the generator, and laid out as it lays a file out.
+#[rustfmt::skip]
+mod messages;
 mod notes;
 mod open;
 mod places;
@@ -259,3 +262,12 @@ pub use store::Store;
 pub use timer::TokioTimer;
 #[cfg(feature = "tls")]
 pub use tls::{ClientCertificate, Tls};
+
+/// The files of this crate's catalog, each its name and its text, for
+/// `lunarlight_catalog::Catalog::read`. By it an application puts
+/// what a setting of the server has to be into its reader's language.
+pub const MESSAGES: [(&str, &str); 3] = [
+    ("catalog.toml", include_str!("../messages/catalog.toml")),
+    ("en.toml", include_str!("../messages/en.toml")),
+    ("nl.toml", include_str!("../messages/nl.toml")),
+];

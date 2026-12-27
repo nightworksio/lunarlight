@@ -26,6 +26,8 @@ lunarlight-queue.workspace = true
 # What the host writes of itself, through the same rules as the
 # application's lines.
 lunarlight-redact.workspace = true
+# What an error says: a message's id with its arguments.
+lunarlight-said.workspace = true
 # The address of the database, read from the component's environment.
 lunarlight-secret.workspace = true
 # The reader a component's settings are asked of, beside its application's.

@@ -70,7 +70,7 @@ fn the_database_is_the_one_its_address_names() {
 fn an_address_of_no_database_this_host_opens_is_refused_by_its_name_alone() {
     let url = "mysql://app:hunter2@db.example/app";
     let refused = configured(&[("DATABASE_URL", url)]).unwrap_err();
-    let expects = Backend::EXPECTS;
+    let expects = Backend::expects();
     assert_eq!(
         refused.to_string(),
         format!("1 setting cannot be used: DATABASE_URL is not {expects}")

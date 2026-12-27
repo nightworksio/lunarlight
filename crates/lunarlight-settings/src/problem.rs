@@ -2,19 +2,19 @@
 
 use lunarlight_problem::{Code, Explain, Problem};
 
-use crate::Error;
+use crate::{Error, messages};
 
 /// Every setting is in the detail, by its name and what is wrong with it,
 /// as each is put right on its own.
 impl Explain for Error {
     fn explain(&self, code: Code) -> Problem {
-        Problem::new(
+        Problem::saying(
             code,
-            "The application's settings cannot be used.",
-            "It did not start, so nothing was done with the settings that are good.",
-            "Set each setting that is named as it says, and start the application again.",
+            &messages::explained_what(),
+            &messages::explained_means(),
+            &messages::explained_todo(),
         )
-        .with_detail(&self.to_string())
+        .detailed(self)
     }
 }
 
@@ -30,7 +30,10 @@ mod tests {
 
     #[test]
     fn every_setting_is_named_in_the_detail() {
-        let error = Error::new(vec![Fault::missing("A"), Fault::wrong("B", "a path")]);
+        let error = Error::new(vec![
+            Fault::missing("A"),
+            Fault::wrong("B", messages::expects_path()),
+        ]);
         let problem = error.explain(SETTINGS);
         assert_eq!(problem.code(), SETTINGS);
         assert_eq!(problem.what(), "The application's settings cannot be used.");

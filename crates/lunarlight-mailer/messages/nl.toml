@@ -1,0 +1,58 @@
+# Dutch, written by a machine. No reader of the language has approved any of
+# it, so each message is a draft: whoever approves one makes its state
+# "reviewed".
+
+[expects.mailbox]
+message = "één adres, met of zonder naam, zoals Notes <hello@notes.example>"
+state = "draft"
+source = "98f3f58c4764d137"
+
+[expects.host]
+message = "een hostnaam, zoals notes.example"
+state = "draft"
+source = "93beea8b5ba65fbd"
+
+[expects.port]
+message = "een poort, van 1 tot en met 65535"
+state = "draft"
+source = "56ba859b8a9e45b0"
+
+[expects.through.smtp]
+message = "smtp, de enige manier waarop dit programma mail verstuurt"
+state = "draft"
+source = "812d97fcffe37d08"
+
+[expects.through.services]
+message = "postmark, resend of mailgun, de manieren waarop dit programma mail verstuurt"
+state = "draft"
+source = "70534a789a84f257"
+
+[expects.through.any]
+message = "smtp, postmark, resend of mailgun, de manieren waarop dit programma mail verstuurt"
+state = "draft"
+source = "12f5b7b2fd6211b0"
+
+[expects.security]
+message = "tls, starttls of none"
+state = "draft"
+source = "8e97b11370ca540c"
+
+[expects.secured]
+message = "tls of starttls, en over niets anders wordt een wachtwoord verstuurd"
+state = "draft"
+source = "bcfe246a5dc3593f"
+
+[expects.nul_free]
+message = "tekst zonder NUL"
+state = "draft"
+source = "4d803b337aa8eb4f"
+
+[expects.key]
+message = "een sleutel zoals de provider er een schrijft, zonder spatie of regeleinde"
+state = "draft"
+source = "0438c139d3a8b50a"
+
+[expects.base]
+message = "een https-adres, zoals https://api.eu.mailgun.net"
+state = "draft"
+source = "c666d24009b742eb"

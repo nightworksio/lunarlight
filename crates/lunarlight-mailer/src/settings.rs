@@ -8,12 +8,14 @@ use lunarlight_http::Http;
 use lunarlight_mail::vendors::Api;
 use lunarlight_mail::{Auth, Mailbox, Opening};
 use lunarlight_rand::Random;
+use lunarlight_said::Message;
 use lunarlight_secret::{Secret, Secrets};
 use lunarlight_settings::{Fault, Reader};
 use lunarlight_socket::Dialer;
 
 use crate::apis::Apis;
 use crate::mailer::{Mailer, identifies};
+use crate::messages;
 use crate::smtp::Smtp;
 use crate::transport::DynTransport;
 
@@ -31,30 +33,6 @@ const RESEND_API_KEY: &str = "RESEND_API_KEY";
 const MAILGUN_API_KEY: &str = "MAILGUN_API_KEY";
 const MAILGUN_DOMAIN: &str = "MAILGUN_DOMAIN";
 const MAILGUN_BASE: &str = "MAILGUN_BASE";
-
-/// What a [`MAIL_FROM`] has to be.
-const MAILBOX: &str = "one address, with or without a name, such as Notes <hello@notes.example>";
-
-/// What a domain and a server's host have to be.
-const HOST: &str = "a host name, such as notes.example";
-
-/// What a [`SMTP_PORT`] has to be.
-const PORT: &str = "a port, from 1 to 65535";
-
-/// What a [`SMTP_SECURITY`] has to be.
-const SECURITY: &str = "tls, starttls or none";
-
-/// What a [`SMTP_SECURITY`] has to be where there is a password.
-const SECURED: &str = "tls or starttls, and a password is sent over no other";
-
-/// What a user name and a password have to be.
-const TEXT: &str = "text without a NUL";
-
-/// What a provider's key has to be.
-const KEY: &str = "a key as the provider writes one, with no space or line end";
-
-/// What a [`MAILGUN_BASE`] has to be.
-const BASE: &str = "an https address, such as https://api.eu.mailgun.net";
 
 /// The host a server is checked with where the mail's own domain is not
 /// known, which is a fault of its own.
@@ -239,8 +217,12 @@ impl Ways {
         let through = self.through();
         let way = settings.needed(MAIL_THROUGH, through, |text| self.way(text));
         let way = way.await;
-        let sender = settings.needed(MAIL_FROM, MAILBOX, mailbox).await;
-        let reply_to = settings.optional(MAIL_REPLY_TO, MAILBOX, mailbox).await;
+        let sender = settings
+            .needed(MAIL_FROM, messages::expects_mailbox(), mailbox)
+            .await;
+        let reply_to = settings
+            .optional(MAIL_REPLY_TO, messages::expects_mailbox(), mailbox)
+            .await;
         let domain = settings.domain(&sender).await;
         let hello = domain.as_deref().unwrap_or(UNKNOWN);
         let transport = match way {
@@ -269,13 +251,11 @@ impl Ways {
     }
 
     /// What a `MAIL_THROUGH` has to be in this program.
-    const fn through(&self) -> &'static str {
+    const fn through(&self) -> Message<'static> {
         match (&self.smtp, &self.api) {
-            (Some(_), None) => "smtp, the one way this program sends mail",
-            (None, _) => "postmark, resend or mailgun, the ways this program sends mail",
-            (Some(_), Some(_)) => {
-                "smtp, postmark, resend or mailgun, the ways this program sends mail"
-            }
+            (Some(_), None) => messages::expects_through_smtp(),
+            (None, _) => messages::expects_through_services(),
+            (Some(_), Some(_)) => messages::expects_through_any(),
         }
     }
 }
@@ -321,7 +301,7 @@ impl<S: Secrets + ?Sized> Settings<'_, '_, S> {
     async fn needed<T>(
         &mut self,
         name: &str,
-        expects: &'static str,
+        expects: Message<'static>,
         take: impl FnOnce(&Secret<String>) -> Option<T>,
     ) -> Result<T, Fault> {
         let text = self.from.needed::<Secret<String>>(name).await?;
@@ -332,7 +312,7 @@ impl<S: Secrets + ?Sized> Settings<'_, '_, S> {
     async fn optional<T>(
         &mut self,
         name: &str,
-        expects: &'static str,
+        expects: Message<'static>,
         take: impl FnOnce(&Secret<String>) -> Option<T>,
     ) -> Result<Option<T>, Fault> {
         let Some(text) = self.from.optional::<Secret<String>>(name).await? else {
@@ -346,7 +326,7 @@ impl<S: Secrets + ?Sized> Settings<'_, '_, S> {
     /// whom the mail is from, the `sender`, which every address has as a
     /// host name.
     async fn domain(&mut self, sender: &Result<Mailbox, Fault>) -> Result<String, Fault> {
-        let named = self.optional(MAIL_DOMAIN, HOST, |text| {
+        let named = self.optional(MAIL_DOMAIN, messages::expects_host(), |text| {
             let domain = text.expose().clone();
             identifies(&domain).ok().map(|()| domain)
         });
@@ -359,18 +339,20 @@ impl<S: Secrets + ?Sized> Settings<'_, '_, S> {
 
     /// The SMTP server, greeted as `hello`.
     async fn server(&mut self, hello: &str) -> Result<Smtp, Fault> {
-        let security = self.optional(SMTP_SECURITY, SECURITY, |text| opening(text.expose()));
+        let security = self.optional(SMTP_SECURITY, messages::expects_security(), |text| {
+            opening(text.expose())
+        });
         let security = security.await;
         // One that is wrong is a fault already, and the rest is held to what
         // most servers have.
         let opening = security.clone().ok().flatten().unwrap_or(Opening::Tls);
-        let port = self.optional(SMTP_PORT, PORT, |text| {
+        let port = self.optional(SMTP_PORT, messages::expects_port(), |text| {
             let port = text.expose().parse::<u16>().ok();
             port.filter(|port| *port != 0)
         });
         let port = port.await;
         let given = port.clone().ok().flatten().unwrap_or(opening.port());
-        let server = self.needed(SMTP_HOST, HOST, |host| {
+        let server = self.needed(SMTP_HOST, messages::expects_host(), |host| {
             let server = Smtp::new(host.expose(), opening, hello);
             server.and_then(|server| server.port(given)).ok()
         });
@@ -388,14 +370,14 @@ impl<S: Secrets + ?Sized> Settings<'_, '_, S> {
     /// Whom to sign in to the server as, over a connection opened as
     /// `opening` says, where a user name or a password is set.
     async fn auth(&mut self, opening: Opening) -> Result<Option<Auth>, Fault> {
-        let username = self.optional(SMTP_USERNAME, TEXT, |text| {
+        let username = self.optional(SMTP_USERNAME, messages::expects_nul_free(), |text| {
             let username = text.expose().clone();
             (!username.contains('\0')).then_some(username)
         });
         let username = username.await;
         // Each is held to its own rule, whether or not the other holds.
         let named = username.clone().ok().flatten().unwrap_or_default();
-        let auth = self.optional(SMTP_PASSWORD, TEXT, |password| {
+        let auth = self.optional(SMTP_PASSWORD, messages::expects_nul_free(), |password| {
             Auth::plain(&named, password.clone()).ok()
         });
         let auth = auth.await;
@@ -403,7 +385,7 @@ impl<S: Secrets + ?Sized> Settings<'_, '_, S> {
             return Ok(None);
         }
         let secured = match opening {
-            Opening::Plain => Err(self.from.refuse(SMTP_SECURITY, SECURED)),
+            Opening::Plain => Err(self.from.refuse(SMTP_SECURITY, messages::expects_secured())),
             _ => Ok(()),
         };
         let username = self.beside(SMTP_USERNAME, username);
@@ -421,7 +403,7 @@ impl<S: Secrets + ?Sized> Settings<'_, '_, S> {
 
     /// Postmark's API.
     async fn postmark(&mut self) -> Result<Api, Fault> {
-        let api = self.needed(POSTMARK_TOKEN, KEY, |token| {
+        let api = self.needed(POSTMARK_TOKEN, messages::expects_key(), |token| {
             Api::postmark(token.clone()).ok()
         });
         api.await
@@ -430,26 +412,28 @@ impl<S: Secrets + ?Sized> Settings<'_, '_, S> {
     /// Resend's API, which refuses a request that does not say who sends it:
     /// `hello`.
     async fn resend(&mut self, hello: &str) -> Result<Api, Fault> {
-        let api = self.needed(RESEND_API_KEY, KEY, |key| Api::resend(key.clone()).ok());
+        let api = self.needed(RESEND_API_KEY, messages::expects_key(), |key| {
+            Api::resend(key.clone()).ok()
+        });
         Ok(api.await?.identified(hello))
     }
 
     /// Mailgun's API, in the region that is named.
     async fn mailgun(&mut self) -> Result<Api, Fault> {
-        let key = self.needed(MAILGUN_API_KEY, KEY, |key| {
+        let key = self.needed(MAILGUN_API_KEY, messages::expects_key(), |key| {
             Api::mailgun(UNKNOWN, key).ok().map(|_| key.clone())
         });
         let key = key.await;
         // Each is held to its own rule, whether or not the others hold.
         let held = key.clone().unwrap_or_else(|_| Secret::new(String::new()));
-        let base = self.optional(MAILGUN_BASE, BASE, |text| {
+        let base = self.optional(MAILGUN_BASE, messages::expects_base(), |text| {
             let base = text.expose().clone();
             let region = Api::mailgun(UNKNOWN, &held).ok()?.at(&base);
             region.ok().map(|_| base)
         });
         let base = base.await;
         let region = base.clone().ok().flatten();
-        let api = self.needed(MAILGUN_DOMAIN, HOST, |domain| {
+        let api = self.needed(MAILGUN_DOMAIN, messages::expects_host(), |domain| {
             let api = Api::mailgun(domain.expose(), &held).ok()?;
             match &region {
                 Some(base) => api.at(base).ok(),

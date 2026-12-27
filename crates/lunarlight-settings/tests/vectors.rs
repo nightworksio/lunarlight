@@ -94,7 +94,7 @@ mod runner {
     fn told(fault: &Fault) -> Value {
         let mut told = json!({ "name": fault.name(), "kind": fault.kind().name() });
         if let Some(expects) = fault.expects() {
-            told["expects"] = json!(expects);
+            told["expects"] = json!(expects.to_string());
         }
         if let Some(near) = fault.near() {
             told["near"] = json!(near);

@@ -1,8 +1,9 @@
 //! Which settings cannot be used, and why.
 
-use std::fmt;
-
+use lunarlight_said::Message;
 use lunarlight_secret::SecretError;
+
+use crate::messages;
 
 /// What is wrong with a setting.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
@@ -45,7 +46,7 @@ impl FaultKind {
 pub struct Fault {
     name: String,
     kind: FaultKind,
-    expects: Option<&'static str>,
+    expects: Option<Box<Message<'static>>>,
     near: Option<String>,
     unread: Option<Box<SecretError>>,
 }
@@ -63,10 +64,10 @@ impl Fault {
     }
 
     /// The setting `name` is not `expects`.
-    pub(crate) fn wrong(name: &str, expects: &'static str) -> Self {
+    pub(crate) fn wrong(name: &str, expects: Message<'static>) -> Self {
         Self {
             kind: FaultKind::Wrong,
-            expects: Some(expects),
+            expects: Some(Box::new(expects)),
             ..Self::missing(name)
         }
     }
@@ -106,8 +107,8 @@ impl Fault {
 
     /// What it has to be, as the end of "it is not", where it is wrong.
     #[must_use]
-    pub const fn expects(&self) -> Option<&'static str> {
-        self.expects
+    pub fn expects(&self) -> Option<&Message<'static>> {
+        self.expects.as_deref()
     }
 
     /// The name that is set, that nothing asked for, and that was most
@@ -125,19 +126,19 @@ impl Fault {
     }
 }
 
-impl fmt::Display for Fault {
-    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+impl Fault {
+    fn message(&self) -> Message<'_> {
         let name = &self.name;
-        match (&self.unread, self.expects, &self.near) {
-            (Some(error), _, _) => write!(f, "{error}"),
-            (None, Some(expects), _) => write!(f, "{name} is not {expects}"),
-            (None, None, Some(near)) => {
-                write!(f, "{name} is missing, though {near} is set")
-            }
-            (None, None, None) => write!(f, "{name} is missing"),
+        match (&self.unread, &self.expects, &self.near) {
+            (Some(error), _, _) => messages::fault_unread(&**error),
+            (None, Some(expects), _) => messages::fault_wrong(name, &**expects),
+            (None, None, Some(near)) => messages::fault_missing_near(name, near),
+            (None, None, None) => messages::fault_missing(name),
         }
     }
 }
+
+lunarlight_said::says!(Fault);
 
 /// The settings that cannot be used: every one, so that whoever sets them
 /// puts them right at once.
@@ -166,19 +167,22 @@ impl Error {
     }
 }
 
-/// How many there are, and each in the words of its own.
-impl fmt::Display for Error {
-    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
-        let many = self.faults.len();
-        let settings = if many == 1 { "setting" } else { "settings" };
-        write!(f, "{many} {settings} cannot be used: ")?;
+impl Error {
+    /// How many there are, and each in the words of its own.
+    fn message(&self) -> Message<'static> {
+        let mut said = messages::unusable(self.faults.len());
         for (at, fault) in self.faults.iter().enumerate() {
-            let between = if at == 0 { "" } else { "; " };
-            write!(f, "{between}{fault}")?;
+            said = if at == 0 {
+                messages::first(&said, fault).into_owned()
+            } else {
+                messages::next(&said, fault).into_owned()
+            };
         }
-        Ok(())
+        said
     }
 }
+
+lunarlight_said::says!(Error);
 
 impl std::error::Error for Error {}
 
@@ -227,6 +231,11 @@ mod tests {
             assert_eq!(fault.unread_for(), Some(&error));
             assert_eq!(fault.expects(), None);
             assert_eq!(fault.to_string(), error.to_string());
+            let own = lunarlight_said::Says::said(&error).json();
+            assert_eq!(
+                lunarlight_said::Says::said(&fault).json(),
+                format!(r#"{{"id":"settings.fault.unread","arguments":{{"reason":{own}}}}}"#)
+            );
         }
     }
 
@@ -238,10 +247,21 @@ mod tests {
         let near = missing.near_to(Some("PROT".to_owned()));
         assert_eq!(near.near(), Some("PROT"));
         assert_eq!(near.to_string(), "PORT is missing, though PROT is set");
-        let wrong = Fault::wrong("PORT", "a port");
-        assert_eq!(wrong.expects(), Some("a port"));
+        let wrong = Fault::wrong("PORT", Message::plain("acme.port", "a port"));
+        let expects = wrong.expects().map(ToString::to_string);
+        assert_eq!(expects.as_deref(), Some("a port"));
         assert_eq!(wrong.near(), None);
         assert_eq!(wrong.to_string(), "PORT is not a port");
+        assert_eq!(
+            lunarlight_said::Says::said(&wrong).json(),
+            r#"{"id":"settings.fault.wrong","arguments":{"name":"PORT","expects":{"id":"acme.port","arguments":{}}}}"#
+        );
+        for (fault, id) in [
+            (&Fault::missing("PORT"), "settings.fault.missing"),
+            (&near, "settings.fault.missing_near"),
+        ] {
+            assert_eq!(lunarlight_said::Says::said(fault).id(), id);
+        }
     }
 
     #[test]
@@ -249,10 +269,17 @@ mod tests {
         let one = Error::new(vec![Fault::missing("A")]);
         assert_eq!(one.to_string(), "1 setting cannot be used: A is missing");
         assert_eq!(one.kind(), "settings");
-        let two = Error::new(vec![Fault::missing("A"), Fault::wrong("B", "a path")]);
+        let two = Error::new(vec![
+            Fault::missing("A"),
+            Fault::wrong("B", crate::messages::expects_path()),
+        ]);
         assert_eq!(
             two.to_string(),
             "2 settings cannot be used: A is missing; B is not a path"
+        );
+        assert_eq!(
+            lunarlight_said::Says::said(&two).json(),
+            r#"{"id":"settings.next","arguments":{"said":{"id":"settings.first","arguments":{"said":{"id":"settings.unusable","arguments":{"count":2}},"fault":{"id":"settings.fault.missing","arguments":{"name":"A"}}}},"fault":{"id":"settings.fault.wrong","arguments":{"name":"B","expects":{"id":"settings.expects.path","arguments":{}}}}}}"#
         );
         let names: Vec<&str> = two.faults().iter().map(Fault::name).collect();
         assert_eq!(names, ["A", "B"]);

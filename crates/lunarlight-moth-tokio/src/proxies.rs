@@ -2,8 +2,11 @@
 
 use lunarlight_http::proxy::{Forwarding, Range};
 use lunarlight_moth::TrustedProxies;
+use lunarlight_said::Message;
 use lunarlight_secret::{Secret, Secrets};
 use lunarlight_settings::{Fault, Reader, Setting};
+
+use crate::messages;
 
 /// The setting [`trusted_proxies`] reads the proxies from, each an address
 /// or a network, parted by commas, such as `10.0.0.0/8, 192.0.2.1`.
@@ -20,7 +23,9 @@ struct Listed {
 }
 
 impl Setting for Listed {
-    const EXPECTS: &str = "a list of addresses and networks, such as 10.0.0.0/8, 192.0.2.1, and none that is every address";
+    fn expects() -> Message<'static> {
+        messages::expects_networks()
+    }
 
     fn read(text: Secret<String>) -> Option<Self> {
         let ranges = text.expose().split(',').map(|range| range.trim().parse());
@@ -37,7 +42,9 @@ impl Setting for Listed {
 struct Header(Forwarding);
 
 impl Setting for Header {
-    const EXPECTS: &str = "Forwarded or X-Forwarded-For";
+    fn expects() -> Message<'static> {
+        messages::expects_header()
+    }
 
     fn read(text: Secret<String>) -> Option<Self> {
         let mut known = [Forwarding::Forwarded, Forwarding::XForwardedFor].into_iter();
@@ -121,7 +128,7 @@ mod tests {
     fn one_without_the_other_or_what_cannot_be_read_names_its_setting() {
         let trusted = (TRUSTED_PROXIES, "10.0.0.0/8");
         let header = (FORWARDED_HEADER, "forwarded");
-        let list = format!("TRUSTED_PROXIES is not {}", Listed::EXPECTS);
+        let list = format!("TRUSTED_PROXIES is not {}", Listed::expects());
         for (variables, refused) in [
             (vec![trusted], "FORWARDED_HEADER is missing"),
             (vec![header], "TRUSTED_PROXIES is missing"),

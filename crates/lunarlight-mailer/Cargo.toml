@@ -35,6 +35,8 @@ lunarlight-port.workspace = true
 lunarlight-problem = { workspace = true, optional = true }
 # The bytes the drawn part of a message's id is made of.
 lunarlight-rand.workspace = true
+# What an error says: a message's id with its arguments.
+lunarlight-said.workspace = true
 # A link held so that nothing prints it.
 lunarlight-secret.workspace = true
 # The reader a program asks its settings of, a mailer's among them.

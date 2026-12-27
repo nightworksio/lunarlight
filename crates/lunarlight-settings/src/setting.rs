@@ -3,7 +3,10 @@
 use std::net::{IpAddr, Ipv4Addr, Ipv6Addr, SocketAddr};
 use std::path::PathBuf;
 
+use lunarlight_said::Message;
 use lunarlight_secret::Secret;
+
+use crate::messages;
 
 /// A type a setting is read as, from the text it is given as.
 ///
@@ -11,6 +14,7 @@ use lunarlight_secret::Secret;
 /// in words, since the refusal of a value never shows it:
 ///
 /// ```
+/// use lunarlight_said::Message;
 /// use lunarlight_secret::Secret;
 /// use lunarlight_settings::Setting;
 ///
@@ -21,7 +25,9 @@ use lunarlight_secret::Secret;
 /// }
 ///
 /// impl Setting for Level {
-///     const EXPECTS: &str = "info or debug";
+///     fn expects() -> Message<'static> {
+///         Message::plain("acme.level.expects", "info or debug")
+///     }
 ///
 ///     fn read(text: Secret<String>) -> Option<Self> {
 ///         match text.expose().as_str() {
@@ -36,8 +42,9 @@ use lunarlight_secret::Secret;
 /// ```
 pub trait Setting: Sized {
     /// What a value has to be, as the end of "it is not": `a whole number
-    /// from 0 to 255`. It is shown to whoever sets it.
-    const EXPECTS: &str;
+    /// from 0 to 255`. It is shown to whoever sets it, in their language
+    /// where the catalog its id is of has it.
+    fn expects() -> Message<'static>;
 
     /// The setting `text` says, or none where it says none.
     ///
@@ -49,7 +56,9 @@ pub trait Setting: Sized {
 
 /// The credential itself, which is shown by its name alone.
 impl Setting for Secret<String> {
-    const EXPECTS: &str = "a secret";
+    fn expects() -> Message<'static> {
+        messages::expects_secret()
+    }
 
     fn read(text: Secret<String>) -> Option<Self> {
         Some(text)
@@ -58,7 +67,9 @@ impl Setting for Secret<String> {
 
 /// A text that may be shown: one that may not is a `Secret`.
 impl Setting for String {
-    const EXPECTS: &str = "a text";
+    fn expects() -> Message<'static> {
+        messages::expects_text()
+    }
 
     fn read(text: Secret<String>) -> Option<Self> {
         Some(text.expose().clone())
@@ -67,7 +78,9 @@ impl Setting for String {
 
 /// A path as it is written: whether anything is there is not asked.
 impl Setting for PathBuf {
-    const EXPECTS: &str = "a path";
+    fn expects() -> Message<'static> {
+        messages::expects_path()
+    }
 
     fn read(text: Secret<String>) -> Option<Self> {
         Some(Self::from(text.expose().as_str()))
@@ -77,10 +90,12 @@ impl Setting for PathBuf {
 /// Reads each type as its `FromStr` does. The error of that is let go of,
 /// as it may quote the value.
 macro_rules! parsed {
-    ($($type:ty: $expects:literal,)*) => {
+    ($($type:ty: $expects:expr,)*) => {
         $(
             impl Setting for $type {
-                const EXPECTS: &str = $expects;
+                fn expects() -> Message<'static> {
+                    $expects
+                }
 
                 fn read(text: Secret<String>) -> Option<Self> {
                     text.expose().parse().ok()
@@ -91,18 +106,18 @@ macro_rules! parsed {
 }
 
 parsed! {
-    bool: "true or false",
-    u8: "a whole number from 0 to 255",
-    u16: "a whole number from 0 to 65535",
-    u32: "a whole number from 0 to 4294967295",
-    u64: "a whole number from 0 to 18446744073709551615",
-    usize: "a whole number that is not negative",
-    i32: "a whole number from -2147483648 to 2147483647",
-    i64: "a whole number from -9223372036854775808 to 9223372036854775807",
-    IpAddr: "an IP address",
-    Ipv4Addr: "an IPv4 address",
-    Ipv6Addr: "an IPv6 address",
-    SocketAddr: "an address and a port, such as 127.0.0.1:8080",
+    bool: messages::expects_truth(),
+    u8: messages::expects_within(u8::MIN, u8::MAX),
+    u16: messages::expects_within(u16::MIN, u16::MAX),
+    u32: messages::expects_within(u32::MIN, u32::MAX),
+    u64: messages::expects_within(u64::MIN, u64::MAX),
+    usize: messages::expects_positive(),
+    i32: messages::expects_within(i32::MIN, i32::MAX),
+    i64: messages::expects_within(i64::MIN, i64::MAX),
+    IpAddr: messages::expects_ip(),
+    Ipv4Addr: messages::expects_ipv4(),
+    Ipv6Addr: messages::expects_ipv6(),
+    SocketAddr: messages::expects_address(),
 }
 
 #[cfg(test)]
@@ -125,10 +140,11 @@ mod tests {
         assert_eq!(secret.name(), Some("NAME"));
         assert_eq!(
             [
-                String::EXPECTS,
-                PathBuf::EXPECTS,
-                <Secret<String> as Setting>::EXPECTS
-            ],
+                String::expects(),
+                PathBuf::expects(),
+                <Secret<String> as Setting>::expects()
+            ]
+            .map(|expects| expects.to_string()),
             ["a text", "a path", "a secret"]
         );
     }
@@ -143,7 +159,7 @@ mod tests {
                     assert_eq!(read::<$type>(&most.to_string()), Some(most));
                     assert_eq!(read::<$type>(&format!("{most}0")), None);
                     assert_eq!(
-                        <$type>::EXPECTS,
+                        <$type>::expects().to_string(),
                         format!("a whole number from {least} to {most}")
                     );
                 )*
@@ -152,7 +168,10 @@ mod tests {
         bounds!(u8, u16, u32, u64, i32, i64);
         assert_eq!(read::<usize>("12"), Some(12));
         assert_eq!(read::<usize>("-1"), None);
-        assert_eq!(usize::EXPECTS, "a whole number that is not negative");
+        assert_eq!(
+            usize::expects().to_string(),
+            "a whole number that is not negative"
+        );
         for text in ["", " 1", "1 ", "1.0", "one"] {
             assert_eq!(read::<u8>(text), None, "{text:?}");
         }
@@ -165,7 +184,7 @@ mod tests {
         for text in ["1", "yes", "True", ""] {
             assert_eq!(read::<bool>(text), None, "{text:?}");
         }
-        assert_eq!(bool::EXPECTS, "true or false");
+        assert_eq!(bool::expects().to_string(), "true or false");
     }
 
     #[test]
@@ -183,9 +202,13 @@ mod tests {
             Some(SocketAddr::from((six, 80)))
         );
         assert_eq!(read::<SocketAddr>("localhost:80"), None);
-        assert_eq!(IpAddr::EXPECTS, "an IP address");
-        assert_eq!(Ipv4Addr::EXPECTS, "an IPv4 address");
-        assert_eq!(Ipv6Addr::EXPECTS, "an IPv6 address");
-        assert!(SocketAddr::EXPECTS.starts_with("an address and a port"));
+        assert_eq!(IpAddr::expects().to_string(), "an IP address");
+        assert_eq!(Ipv4Addr::expects().to_string(), "an IPv4 address");
+        assert_eq!(Ipv6Addr::expects().to_string(), "an IPv6 address");
+        assert!(
+            SocketAddr::expects()
+                .to_string()
+                .starts_with("an address and a port")
+        );
     }
 }

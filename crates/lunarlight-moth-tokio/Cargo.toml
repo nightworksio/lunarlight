@@ -77,6 +77,8 @@ lunarlight-queue.workspace = true
 lunarlight-rand = { workspace = true, features = ["system"] }
 # What every note of the host's passes through before it is written.
 lunarlight-redact.workspace = true
+# What an error says: a message's id with its arguments.
+lunarlight-said.workspace = true
 # The instants a scheduled job is fired at.
 lunarlight-schedule.workspace = true
 # A database's address, which may hold a password.

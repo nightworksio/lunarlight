@@ -18,6 +18,8 @@ problem = ["dep:lunarlight-problem"]
 # The name that was given and most likely meant for one that is missing.
 lunarlight-named.workspace = true
 lunarlight-problem = { workspace = true, optional = true }
+# What an error says: a message's id with its arguments.
+lunarlight-said.workspace = true
 # The port a setting is read through, and what a setting that is a
 # credential is held in.
 lunarlight-secret.workspace = true

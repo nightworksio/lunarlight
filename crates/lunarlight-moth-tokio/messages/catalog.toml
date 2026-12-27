@@ -1,0 +1,9 @@
+# What the messages beside this file are of. The format is lunarlight-catalog's.
+prefix = "moth_tokio"
+
+[features]
+database = ["host"]
+
+[[written]]
+language = "rust"
+file = "src/messages.rs"

@@ -194,6 +194,9 @@ mod run;
 mod sent;
 #[cfg(any(test, all(target_os = "wasi", target_env = "p2")))]
 mod start;
+// Written by the generator, and laid out as it lays a file out.
+#[rustfmt::skip]
+mod messages;
 #[cfg(test)]
 mod testing;
 #[cfg(any(test, all(target_os = "wasi", target_env = "p2")))]
@@ -273,3 +276,12 @@ macro_rules! export {
         };
     };
 }
+
+/// The files of this crate's catalog, each its name and its text, for
+/// `lunarlight_catalog::Catalog::read`. By it an application puts
+/// what a setting of the component has to be into its reader's language.
+pub const MESSAGES: [(&str, &str); 3] = [
+    ("catalog.toml", include_str!("../messages/catalog.toml")),
+    ("en.toml", include_str!("../messages/en.toml")),
+    ("nl.toml", include_str!("../messages/nl.toml")),
+];

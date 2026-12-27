@@ -2,6 +2,7 @@
 //! at the end.
 
 use lunarlight_named::{Budget, nearest};
+use lunarlight_said::Message;
 use lunarlight_secret::{Secret, SecretError, Secrets};
 
 use crate::error::{Error, Fault, FaultKind};
@@ -124,9 +125,9 @@ impl<'s, S: Secrets + ?Sized> Reader<'s, S> {
 
     /// The fault of the setting `name`, which was read and which the
     /// application does not take all the same, as it is not `expects`: the
-    /// end of "it is not", as [`Setting::EXPECTS`] is. It is for a rule over
+    /// end of "it is not", as [`Setting::expects`] is. It is for a rule over
     /// more than one, such as a certificate that comes with its key.
-    pub fn refuse(&mut self, name: &str, expects: &'static str) -> Fault {
+    pub fn refuse(&mut self, name: &str, expects: Message<'static>) -> Fault {
         self.kept(Fault::wrong(name, expects))
     }
 
@@ -197,7 +198,7 @@ impl<'s, S: Secrets + ?Sized> Reader<'s, S> {
         };
         match T::read(text) {
             Some(setting) => Ok(Some(setting)),
-            None => Err(self.kept(Fault::wrong(name, T::EXPECTS))),
+            None => Err(self.kept(Fault::wrong(name, T::expects()))),
         }
     }
 

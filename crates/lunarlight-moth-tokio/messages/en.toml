@@ -1,0 +1,13 @@
+# What a setting of the server has to be.
+
+[expects.networks]
+note = "It ends a message that says a setting \"is not\" this. A network is a range of addresses, and the list names whose word the server takes."
+message = "a list of addresses and networks, such as 10.0.0.0/8, 192.0.2.1, and none that is every address"
+
+[expects.header]
+note = "It ends a message that says a setting \"is not\" this. The two names are headers of a request, and are not translated."
+message = "Forwarded or X-Forwarded-For"
+
+[database.expects]
+note = "It ends a message that says a setting \"is not\" this. An option is what follows the question mark of an address."
+message = "a database's address, such as postgres://app@db/app, sqlite:data/app.db or sqlite::memory:, with no options after a SQLite one"

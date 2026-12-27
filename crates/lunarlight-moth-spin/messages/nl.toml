@@ -1,0 +1,8 @@
+# Dutch, written by a machine. No reader of the language has approved any of
+# it, so each message is a draft: whoever approves one makes its state
+# "reviewed".
+
+[expects.database]
+message = "het adres van een database, zoals postgres://app@db/app of sqlite:default, zonder opties achter een SQLite-adres"
+state = "draft"
+source = "d5ede91705fb665c"

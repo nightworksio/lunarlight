@@ -1029,6 +1029,7 @@ name = "lunarlight-settings"
 version = "0.0.0"
 dependencies = [
  "lunarlight-named",
+ "lunarlight-said",
  "lunarlight-secret",
 ]
 

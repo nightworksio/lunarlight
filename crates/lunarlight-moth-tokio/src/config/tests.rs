@@ -79,7 +79,7 @@ fn every_setting_that_cannot_be_used_is_told_at_once_and_none_by_its_value() {
          FORWARDED_HEADER is missing"
     );
     let refused = read(&[(DATABASE_URL, "mysql://root:hunter2@db/app")]).unwrap_err();
-    let expects = Backend::EXPECTS;
+    let expects = Backend::expects();
     assert_eq!(
         refused,
         format!("1 setting cannot be used: DATABASE_URL is not {expects}")

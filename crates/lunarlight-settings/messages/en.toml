@@ -1,0 +1,107 @@
+# Which settings of an application cannot be used, and why.
+
+# What is wrong with one setting.
+
+[fault.missing]
+note = "A setting is a value an application reads when it starts, by a name."
+message = "{$name} is missing"
+arguments.name = { kind = "text", shown = "public", holds = "name" }
+
+[fault.missing_near]
+note = "A setting is a value an application reads when it starts, by a name. The second name is the one that was most likely meant."
+message = "{$name} is missing, though {$near} is set"
+arguments.name = { kind = "text", shown = "public", holds = "name" }
+arguments.near = { kind = "text", shown = "public", holds = "name" }
+
+[fault.wrong]
+note = "A setting is a value an application reads when it starts, by a name. What it expects is one of the messages under `expects`, or one of the application's own."
+message = "{$name} is not {$expects}"
+arguments.name = { kind = "text", shown = "public", holds = "name" }
+arguments.expects = { kind = "message", shown = "public" }
+
+[fault.unread]
+note = "A setting is a value an application reads when it starts, by a name. The reason is a message of its own, which names the setting."
+message = "{$reason}"
+arguments.reason = { kind = "message", shown = "public" }
+
+# What a setting has to be, as the end of "it is not".
+
+[expects.secret]
+note = "It ends a message that says a setting \"is not\" this."
+message = "a secret"
+
+[expects.text]
+note = "It ends a message that says a setting \"is not\" this."
+message = "a text"
+
+[expects.path]
+note = "It ends a message that says a setting \"is not\" this."
+message = "a path"
+
+[expects.truth]
+note = "It ends a message that says a setting \"is not\" this. The two words are what is written."
+message = "true or false"
+
+[expects.within]
+note = "It ends a message that says a setting \"is not\" this."
+message = "a whole number from {$least :integer useGrouping=never} to {$most :integer useGrouping=never}"
+arguments.least = { kind = "whole", shown = "public" }
+arguments.most = { kind = "whole", shown = "public" }
+
+[expects.positive]
+note = "It ends a message that says a setting \"is not\" this."
+message = "a whole number that is not negative"
+
+[expects.ip]
+note = "It ends a message that says a setting \"is not\" this."
+message = "an IP address"
+
+[expects.ipv4]
+note = "It ends a message that says a setting \"is not\" this."
+message = "an IPv4 address"
+
+[expects.ipv6]
+note = "It ends a message that says a setting \"is not\" this."
+message = "an IPv6 address"
+
+[expects.address]
+note = "It ends a message that says a setting \"is not\" this."
+message = "an address and a port, such as 127.0.0.1:8080"
+
+# Every setting that cannot be used: how many, and then each.
+
+[unusable]
+note = "A setting is a value an application reads when it starts, by a name."
+message = """
+.input {$count :integer useGrouping=never}
+.match $count
+1 {{{$count :integer useGrouping=never} setting cannot be used}}
+* {{{$count :integer useGrouping=never} settings cannot be used}}
+"""
+arguments.count = { kind = "whole", shown = "public" }
+
+[first]
+note = "The first part says how many settings cannot be used, and the fault what is wrong with the first."
+message = "{$said}: {$fault}"
+arguments.said = { kind = "message", shown = "public" }
+arguments.fault = { kind = "message", shown = "public" }
+
+[next]
+note = "The first part says what is wrong with the settings before this one, and the fault what is wrong with it."
+message = "{$said}; {$fault}"
+arguments.said = { kind = "message", shown = "public" }
+arguments.fault = { kind = "message", shown = "public" }
+
+# In three sentences: what happened, what it means and what to do.
+
+[explained.what]
+note = "A setting is a value an application reads when it starts, by a name."
+message = "The application's settings cannot be used."
+
+[explained.means]
+note = "A setting is a value an application reads when it starts, by a name."
+message = "It did not start, so nothing was done with the settings that are good."
+
+[explained.todo]
+note = "A setting is a value an application reads when it starts, by a name."
+message = "Set each setting that is named as it says, and start the application again."
