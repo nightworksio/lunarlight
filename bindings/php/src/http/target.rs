@@ -112,7 +112,8 @@ impl Target {
         )
     }
 
-    /// What a dump shows of it: its path, and its query withheld.
+    /// What a dump shows of it: its path without a key in a segment of it, and
+    /// its query withheld.
     ///
     /// # Errors
     ///
@@ -120,7 +121,8 @@ impl Target {
     pub fn __debug_info(&self) -> Result<ZBox<ZendHashTable>, PhpException> {
         let target = held(self.0.as_ref())?;
         let mut shown = ZendHashTable::new();
-        shown.insert("path", target.path())?;
+        let path = lunarlight_secret::withheld::path_without_credentials(target.path());
+        shown.insert("path", path)?;
         shown.insert("query", target.query().map(|_| lunarlight_secret::REDACTED))?;
         Ok(shown)
     }
