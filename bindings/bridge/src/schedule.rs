@@ -1,5 +1,5 @@
-//! When a cron expression fires and whether a quiet window holds, read on
-//! the wall clock of a zone.
+//! When a cron expression or an interval fires and whether a quiet window
+//! holds, the first and the last read on the wall clock of a zone.
 //!
 //! A [`Zone`] is a host's time zone, made once and kept: from the bytes of
 //! its file in the time zone database, which a host that has one hands over,
@@ -20,7 +20,7 @@
 use jiff::Timestamp;
 use jiff::civil::DateTime;
 use jiff::tz::TimeZone;
-use lunarlight_schedule::{Cron, Error, Field, Gap, Quiet, Schedule, Stretch, Weekly};
+use lunarlight_schedule::{Cron, Error, Field, Gap, Interval, Quiet, Schedule, Stretch, Weekly};
 use serde::Deserialize;
 use serde_json::{Map, Value, json};
 
@@ -43,6 +43,15 @@ pub struct Zone(TimeZone);
 #[serde(deny_unknown_fields)]
 struct Firing {
     cron: String,
+    after: String,
+    count: usize,
+}
+
+/// When an interval is asked to fire, as a host writes it.
+#[derive(Deserialize)]
+#[serde(deny_unknown_fields)]
+struct Every {
+    minutes: i64,
     after: String,
     count: usize,
 }
@@ -105,21 +114,10 @@ impl Zone {
     /// `after` is no instant or it asks for more than [`MOST_FIRES`].
     pub fn fires(&self, firing: &str) -> Result<String, Failure> {
         let given: Firing = read_object(firing)?;
-        if given.count > MOST_FIRES {
-            return Err(Failure::new(
-                Failure::REQUEST,
-                format_args!("at most {MOST_FIRES} instants are answered at once"),
-            ));
-        }
         let cron = Cron::parse(&given.cron).map_err(refused)?;
         let after = instant(&given.after)?;
         let schedule = Schedule::new(cron, self.0.clone());
-        let fires: Vec<String> = schedule
-            .fires(after)
-            .take(given.count)
-            .map(|at| at.to_string())
-            .collect();
-        Ok(written(&fires))
+        first(schedule.fires(after), given.count)
     }
 
     /// The stretch of a window of every day that each instant is in or comes
@@ -197,6 +195,34 @@ pub fn cron(text: &str) -> Result<String, Failure> {
     }
     read.insert("either_day".to_owned(), json!(cron.either_day()));
     Ok(written(&read))
+}
+
+/// The first instants an interval fires at after another, which no zone has a
+/// say in: `asked` writes `{ "minutes", "after", "count" }`, and the answer is
+/// a JSON list as [`Zone::fires`]' is. An interval is checked where it is
+/// asked for no instant.
+///
+/// # Errors
+///
+/// A [`Failure`] of kind `interval` for one of no minute or of more than a
+/// year of them, and of kind `request` as [`Zone::fires`] has it.
+pub fn interval(asked: &str) -> Result<String, Failure> {
+    let given: Every = read_object(asked)?;
+    // What a `u32` does not hold is no interval either.
+    let every = Interval::minutes(u32::try_from(given.minutes).unwrap_or(0)).map_err(refused)?;
+    first(every.fires(instant(&given.after)?), given.count)
+}
+
+/// The first `count` of `fires`, as a JSON list.
+fn first(fires: impl Iterator<Item = Timestamp>, count: usize) -> Result<String, Failure> {
+    if count > MOST_FIRES {
+        return Err(Failure::new(
+            Failure::REQUEST,
+            format_args!("at most {MOST_FIRES} instants are answered at once"),
+        ));
+    }
+    let fires: Vec<String> = fires.take(count).map(|at| at.to_string()).collect();
+    Ok(written(&fires))
 }
 
 /// The stretch `stretch` answers for each instant of `at`.
@@ -334,6 +360,27 @@ mod tests {
                 "at most 1000 instants are answered at once".to_owned()
             )
         );
+    }
+
+    #[test]
+    fn an_interval_is_checked_where_it_is_asked_for_no_instant() {
+        let every = |minutes: i64, count: usize| {
+            let asked =
+                json!({ "minutes": minutes, "after": "2026-01-01T00:00:00Z", "count": count });
+            interval(&asked.to_string())
+        };
+        assert_eq!(
+            every(90, 2).as_deref(),
+            Ok(r#"["2026-01-01T01:30:00Z","2026-01-01T03:00:00Z"]"#)
+        );
+        assert_eq!(every(525_600, 0).as_deref(), Ok("[]"));
+        for minutes in [i64::MIN, -1, 0, 525_601, 1 << 32, (1 << 32) + 1] {
+            assert_eq!(told(every(minutes, 0)).0, "interval", "{minutes}");
+        }
+        assert_eq!(told(every(1, MOST_FIRES + 1)).0, "request");
+        let unread = r#"{ "minutes": 1, "after": "hush", "count": 1 }"#;
+        assert_eq!(told(interval(unread)).0, "request");
+        assert_eq!(told(interval("{}")).0, "request");
     }
 
     #[test]

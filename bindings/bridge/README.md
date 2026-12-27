@@ -59,10 +59,10 @@ binding carries the components it chooses:
 - `fast-patterns`: `redact`, whose patterns a module for WebAssembly
   searches some three times faster for about 130 KB more, as every other
   build does by itself. The default leaves it out;
-- `schedule`: when a cron expression fires, and whether a quiet window
-  of every day or of chosen days holds, in a zone read from its file;
-  with `zones`, a zone by its name, from a time zone database a build
-  may leave out;
+- `schedule`: when a cron expression or an interval fires, and whether a
+  quiet window of every day or of chosen days holds, in a zone read from
+  its file; with `zones`, a zone by its name, from a time zone database
+  a build may leave out;
 - `secret`: a secret's value held as a handle, the one way a secret
   crosses into the bridge: an operation's JSON names each it is handed
   by its place, so no credential crosses as text, whether it is a key,
