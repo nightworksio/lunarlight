@@ -60,6 +60,10 @@
 //!   bytes of a body it was sent, and refuses every other path no route
 //!   matches, `404`.
 //!
+//! It asks who sent a request before it looks for a route: one that carries
+//! `x-stranger` is told `401` and `who are you?`, whatever it asks for, but
+//! at `/greeting`, which anyone may see.
+//!
 //! Its middleware answers a request that carries `x-closed` with `410`
 //! and `closed`, in its handler's place, the fallback's among them.
 //!
@@ -70,6 +74,7 @@
 //! read the answer's `x-request-id`.
 
 use std::hint::black_box;
+use std::sync::Arc;
 use std::time::Duration;
 
 use http::header::{CACHE_CONTROL, CONTENT_TYPE, SET_COOKIE};
@@ -82,9 +87,10 @@ use lunarlight_rand::Random;
 use lunarlight_store::{Kv, Limit, Limiter, Once, Rate};
 
 use crate::{
-    Answer, AnswerStream, Answered, App, Before, Body, BodyFault, BodyStream, Cors, Fails, File,
-    FileAsked, Group, Idempotent, Limits, Packed, Path, Peer, Pieces, Query, RateLimits, Refusal,
-    Response, RouteError, StreamBounds, TrustedProxies, before_fn,
+    Admission, Answer, AnswerStream, Answered, App, Before, Body, BodyFault, BodyStream, Cors,
+    Extract, Fails, File, FileAsked, Group, Idempotent, Incoming, Limits, Need, Packed, Path, Peer,
+    Pieces, Query, RateLimits, Refusal, Response, RouteError, StreamBounds, TrustedProxies, Wiring,
+    before_fn,
 };
 
 /// The most bytes of a body it reads.
@@ -159,6 +165,8 @@ where
                 .reading(StreamBounds::new(MOST_STREAMED, Duration::from_secs(60)))
                 .writing(StreamBounds::new(LARGE, WRITTEN_WITHIN)),
         )
+        .admitting(Acquaintances)
+        .admitting_first::<Acquaintance>(&["/greeting"])?
         .before(Closed)
         .refusals(written)
         .get("/hello", hello)?
@@ -260,6 +268,38 @@ fn on_leave(request: &mut Parts) -> Result<(), Answered> {
         Err((StatusCode::CONFLICT, "on leave").answer())
     } else {
         Ok(())
+    }
+}
+
+/// The application's admission: whoever sends no `x-stranger` is known.
+struct Acquaintances;
+
+impl Admission for Acquaintances {
+    fn admit(&self, request: &mut Parts) -> impl Future<Output = ()> + Send {
+        if !request.headers.contains_key("x-stranger") {
+            request.extensions.insert(Acquaintance);
+        }
+        std::future::ready(())
+    }
+}
+
+/// That whoever sent a request is known.
+#[derive(Clone)]
+struct Acquaintance;
+
+impl<C> Extract<C> for Acquaintance {
+    type Refused = (StatusCode, &'static str);
+
+    fn wiring() -> Wiring {
+        Wiring::of(Need::admission::<Acquaintances>(
+            "whoever sent it",
+            "`Acquaintances`",
+        ))
+    }
+
+    fn extract(incoming: &Incoming, _: &Arc<C>) -> Result<Self, Self::Refused> {
+        let found = incoming.extensions().get::<Self>().cloned();
+        found.ok_or((StatusCode::UNAUTHORIZED, "who are you?"))
     }
 }
 
