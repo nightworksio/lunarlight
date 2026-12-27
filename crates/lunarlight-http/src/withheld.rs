@@ -230,8 +230,14 @@ fn shown_after(name: &str, value: &SecretText, offered: &mut Offered) -> String 
 
 /// Whether the first word of `value`, where its scheme stands, reads as a key.
 fn keyed_scheme(value: &str) -> bool {
-    let scheme = value.split(' ').next().unwrap_or_default();
-    path_without_credentials(&format!("/{scheme}")) != format!("/{scheme}")
+    reads_as_key(value.split(' ').next().unwrap_or_default())
+}
+
+/// Whether `text`, a word with no `/` in it, would be withheld as the segment
+/// of a path.
+fn reads_as_key(text: &str) -> bool {
+    let path = format!("/{text}");
+    path_without_credentials(&path) != path
 }
 
 /// The sub-protocols of a WebSocket handshake as they are shown. Some services
@@ -270,13 +276,11 @@ impl Offered {
             let (name, _) = protocol.split_at(held);
             return format!("{name}{REDACTED}");
         }
-        self.after_a_name = names_a_key(protocol);
-        let path = format!("/{protocol}");
-        if self.after_a_name || path_without_credentials(&path) == path {
-            protocol.to_owned()
-        } else {
-            REDACTED.to_owned()
+        if reads_as_key(protocol) {
+            return REDACTED.to_owned();
         }
+        self.after_a_name = names_a_key(protocol);
+        protocol.to_owned()
     }
 
     /// `value` of a `Sec-WebSocket-Protocol`, a list of the next ones, with each
@@ -285,7 +289,7 @@ impl Offered {
         value
             .split(',')
             .map(|element| {
-                let protocol = element.trim_matches(is_blank);
+                let protocol = element.trim_matches(BLANK);
                 element.replacen(protocol, &self.shown(protocol), 1)
             })
             .collect::<Vec<_>>()
@@ -314,9 +318,7 @@ fn links(value: &str) -> Option<String> {
     let mut rest = value;
     loop {
         // An empty element of a list is passed over.
-        rest = kept(&mut shown, rest, |character| {
-            is_blank(character) || character == ','
-        });
+        rest = kept(&mut shown, rest, &[' ', '\t', ',']);
         if rest.is_empty() {
             return Some(shown);
         }
@@ -326,27 +328,25 @@ fn links(value: &str) -> Option<String> {
         shown.push('>');
         rest = after;
         loop {
-            rest = kept(&mut shown, rest, is_blank);
+            rest = kept(&mut shown, rest, &BLANK);
             if rest.is_empty() || rest.starts_with(',') {
                 break;
             }
             rest = rest.strip_prefix(';')?;
             shown.push(';');
-            rest = kept(&mut shown, rest, is_blank);
+            rest = kept(&mut shown, rest, &BLANK);
             rest = parameter(&mut shown, rest)?;
         }
     }
 }
 
-/// Whether `character` is the white space of a header's grammar.
-fn is_blank(character: char) -> bool {
-    matches!(character, ' ' | '\t')
-}
+/// The white space of a header's grammar.
+const BLANK: [char; 2] = [' ', '\t'];
 
-/// What follows the characters `text` opens with that `holds` takes, which are
+/// What follows the characters of `these` that `text` opens with, which are
 /// added to `shown`.
-fn kept<'t>(shown: &mut String, text: &'t str, holds: impl Fn(char) -> bool) -> &'t str {
-    let after = text.trim_start_matches(holds);
+fn kept<'t>(shown: &mut String, text: &'t str, these: &[char]) -> &'t str {
+    let after = text.trim_start_matches(these);
     shown.push_str(text.strip_suffix(after).unwrap_or_default());
     after
 }
@@ -359,7 +359,7 @@ fn parameter<'t>(shown: &mut String, text: &'t str) -> Option<&'t str> {
     let after = text.trim_start_matches(tchar);
     let name = text.strip_suffix(after)?;
     shown.push_str(name);
-    let after = kept(shown, after, is_blank);
+    let after = kept(shown, after, &BLANK);
     let Some(value) = after.strip_prefix('=') else {
         return (!name.is_empty() || after.is_empty() || after.starts_with([';', ',']))
             .then_some(after);
@@ -368,7 +368,7 @@ fn parameter<'t>(shown: &mut String, text: &'t str) -> Option<&'t str> {
         return None;
     }
     shown.push('=');
-    let value = kept(shown, value, is_blank);
+    let value = kept(shown, value, &BLANK);
     if let Some(quoted) = value.strip_prefix('"') {
         let end = closing(quoted)?;
         let (held, after) = quoted.split_at(end);
@@ -378,7 +378,7 @@ fn parameter<'t>(shown: &mut String, text: &'t str) -> Option<&'t str> {
         return after.strip_prefix('"');
     }
     let end = value
-        .find(|character| is_blank(character) || matches!(character, ';' | ',' | '"'))
+        .find([' ', '\t', ';', ',', '"'])
         .unwrap_or(value.len());
     let (held, after) = value.split_at(end);
     shown.push_str(&parameter_value(name, held));

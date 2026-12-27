@@ -116,9 +116,35 @@ pub(crate) fn answer(case: &str, input: &Input) -> Json {
     } })
 }
 
+/// The answer to a vector of a header as it is shown, or nothing where `case`
+/// is of a credential by itself: `credential/header/` has the header's
+/// `value`, `credential/lines/` the `lines` it is given in, which are one list,
+/// and `credential/drawn/` the `texts` `tests/drawn.rs` puts together from a
+/// fixed seed, each a value on its own.
+pub(crate) fn header(case: &str, input: &Input) -> Option<Json> {
+    match case.split('/').nth(1)? {
+        "header" => Some(shown(input)),
+        "lines" => Some(lines(input)),
+        "drawn" => Some(drawn(input)),
+        _ => None,
+    }
+}
+
+/// The answer to a vector of `credential/drawn/`: each of the `texts` as the
+/// header `name` is shown with it.
+fn drawn(input: &Input) -> Json {
+    let name = input.name.as_deref().expect("the vector names a header");
+    let texts = input.texts.as_deref().expect("the vector has texts");
+    let shown: Vec<String> = texts
+        .iter()
+        .map(|text| lunarlight_http::withheld::shown(name, &SecretText::plain(text)))
+        .collect();
+    json!({ "ok": shown })
+}
+
 /// The answer to a vector of `credential/lines/`: each of the `lines` of the
 /// header `name`, as it is shown beside the others.
-pub(crate) fn lines(input: &Input) -> Json {
+fn lines(input: &Input) -> Json {
     let name = input.name.as_deref().expect("the vector names a header");
     let lines = input.lines.as_deref().expect("the vector has lines");
     let headers: Vec<(String, SecretText)> = lines
@@ -132,7 +158,7 @@ pub(crate) fn lines(input: &Input) -> Json {
 /// The answer to a vector of `credential/header/`: the header `name` as it
 /// is shown with the plain `value` and, after it, the secret `credential`,
 /// `named` so, where the case has one.
-pub(crate) fn shown(input: &Input) -> Json {
+fn shown(input: &Input) -> Json {
     let name = input.name.as_deref().expect("the vector names a header");
     let plain = input.value.as_deref().expect("the vector names a value");
     let mut value = SecretText::plain(plain);

@@ -12,6 +12,7 @@ pub(crate) struct Input {
     pub(crate) template: Option<String>,
     pub(crate) name: Option<String>,
     pub(crate) lines: Option<Vec<String>>,
+    pub(crate) texts: Option<Vec<String>>,
     pub(crate) other: Option<String>,
     pub(crate) paths: Option<Vec<String>>,
     pub(crate) values: Option<BTreeMap<String, String>>,
