@@ -1,13 +1,10 @@
 //! A file that was not read or not changed, explained.
 
-use lunarlight_problem::file::{self, Held, SPLIT, UNCHANGED, UNREAD};
+use lunarlight_problem::file::{Held, said};
 use lunarlight_problem::{Code, Explain, Problem};
+use lunarlight_said::Sentence;
 
-use crate::{Error, Kind, Reason};
-
-/// What it means that a file passes a limit: as it is read, and as a
-/// change would write it.
-const LARGER: &str = file::larger(Held::ReadAndWritten);
+use crate::{Error, Kind, Reason, messages};
 
 /// A file refused for this reason, explained without the place: what a
 /// component that reads TOML through this crate hands its refusal to, and
@@ -15,8 +12,8 @@ const LARGER: &str = file::larger(Held::ReadAndWritten);
 /// detail.
 impl Explain for Kind {
     fn explain(&self, code: Code) -> Problem {
-        let [what, means, todo] = said(*self);
-        Problem::new(code, what, means, todo)
+        let [what, means, todo] = sentences(*self);
+        Problem::saying(code, &what, &means, &todo)
     }
 }
 
@@ -24,73 +21,101 @@ impl Explain for Kind {
 /// the place, as the detail.
 impl Explain for Error {
     fn explain(&self, code: Code) -> Problem {
-        Problem::of(code, said(self.reason()), self)
+        let [what, means, todo] = sentences(self.reason());
+        Problem::saying(code, &what, &means, &todo).detailed(self)
     }
 }
 
-/// What happened, what it means and what to do, for a file refused as
-/// `kind`.
-const fn said(kind: Kind) -> [&'static str; 3] {
+/// What a refusal of `kind` says: what happened, what it means and what to
+/// do.
+fn sentences(kind: Kind) -> [Sentence<'static>; 3] {
     match kind {
         Kind::TooLarge { .. } | Kind::TooManyLines { .. } => [
-            "The file is larger than this application takes.",
-            LARGER,
-            SPLIT,
+            messages::explained_what_larger(),
+            said::larger(Held::ReadAndWritten),
+            said::split(),
         ],
         Kind::NoPath => [
-            "The path names no setting the file has.",
-            UNCHANGED,
-            "Check the path against the file, or add the setting where it is missing.",
+            messages::explained_what_no_path(),
+            said::unchanged(),
+            messages::explained_todo_no_path(),
         ],
         Kind::Mismatch => [
-            "The path goes through a setting of another kind than it names.",
-            UNCHANGED,
-            "Check each step of the path against what the file holds there.",
+            messages::explained_what_mismatch(),
+            said::unchanged(),
+            messages::explained_todo_mismatch(),
         ],
         Kind::KeyExists => [
-            "The file has that setting already.",
-            UNCHANGED,
-            "Set the setting that is there, or add one of another name.",
+            messages::explained_what_key_exists(),
+            said::unchanged(),
+            messages::explained_todo_key_exists(),
         ],
         Kind::Refused(reason) => refused(reason),
     }
 }
 
-/// What a TOML reader's refusal means: the program read none of its
-/// settings, and the file's author fixes the one at the error's place, as
-/// the reason's own [`fix`](Reason::fix) says.
-const fn refused(reason: Reason) -> [&'static str; 3] {
-    let what = match reason {
-        Reason::DuplicateKey => "A key is written twice in one table.",
-        Reason::UnknownField => "The file names a setting this application does not read.",
-        Reason::MissingField => "A setting this application needs is missing.",
-        Reason::DuplicateField => "A setting is given twice.",
-        Reason::InvalidType => "A setting's value is not of the type this application reads.",
-        Reason::InvalidValue => "A setting's value is not one this application takes.",
-        Reason::InvalidLength => "A setting holds more or fewer items than this application takes.",
-        Reason::UnknownVariant => {
-            "A setting's value is not one of the names this application takes."
-        }
-        Reason::Refused => "The file is not TOML as this application reads it.",
-        Reason::RefusedSetting => {
-            "This application refuses a setting in the file by a check of its own."
-        }
+/// What a refusal of a reader, or of the program's own check, says. What to do
+/// is the [`fix`](Reason::fix) of the reason.
+fn refused(reason: Reason) -> [Sentence<'static>; 3] {
+    let (what, todo) = match reason {
+        Reason::Refused => (
+            messages::explained_what_refused(),
+            messages::explained_todo_refused(),
+        ),
+        Reason::RefusedSetting => (
+            messages::explained_what_refused_setting(),
+            messages::explained_todo_refused_setting(),
+        ),
+        Reason::DuplicateKey => (
+            messages::explained_what_duplicate_key(),
+            messages::explained_todo_duplicate_key(),
+        ),
+        Reason::UnknownField => (
+            messages::explained_what_unknown_field(),
+            messages::explained_todo_unknown_field(),
+        ),
+        Reason::MissingField => (
+            messages::explained_what_missing_field(),
+            messages::explained_todo_missing_field(),
+        ),
+        Reason::DuplicateField => (
+            messages::explained_what_duplicate_field(),
+            messages::explained_todo_duplicate_field(),
+        ),
+        Reason::InvalidType => (
+            messages::explained_what_invalid_type(),
+            messages::explained_todo_invalid_type(),
+        ),
+        Reason::InvalidValue => (
+            messages::explained_what_invalid_value(),
+            messages::explained_todo_invalid_value(),
+        ),
+        Reason::InvalidLength => (
+            messages::explained_what_invalid_length(),
+            messages::explained_todo_invalid_length(),
+        ),
+        Reason::UnknownVariant => (
+            messages::explained_what_unknown_variant(),
+            messages::explained_todo_unknown_variant(),
+        ),
     };
     // The file was read, and the program's own check refuses what one
     // setting says: none of them is taken while it does.
     let means = match reason {
-        Reason::RefusedSetting => {
-            "The application takes none of the file's settings while one is refused."
-        }
-        _ => UNREAD,
+        Reason::RefusedSetting => messages::explained_means_refused_setting(),
+        _ => said::unread(),
     };
-    [what, means, reason.fix()]
+    [what, means, todo]
 }
 
 #[cfg(test)]
 mod tests {
+    use lunarlight_problem::file::{self, UNCHANGED, UNREAD};
+
     use super::*;
     use crate::{Limits, Toml, Value};
+
+    const LARGER: &str = file::larger(Held::ReadAndWritten);
 
     lunarlight_problem::codes! {
         index: "https://acme.example/errors",

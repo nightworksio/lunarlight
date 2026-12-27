@@ -308,6 +308,8 @@ in [L1 names](l1-names.md), the readers of archives in
   Behind the `problem` feature it explains itself as a `Problem`.
 - The TypeScript package is pure, and reads, edits, writes and refuses as the
   crate does. Vectors under `vectors/toml/`.
+- What each refusal says is a message of the crate's catalog, and
+  `said()` its id with its arguments, the path of a setting private.
 
 ## L1 `lunarlight-sse` (Rust + TS, ext)
 

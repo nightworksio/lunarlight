@@ -152,6 +152,9 @@ mod limits;
 mod lined;
 #[cfg(feature = "problem")]
 mod problem;
+// Written by the generator, and laid out as it lays a file out.
+#[rustfmt::skip]
+mod messages;
 mod reason;
 mod spelt;
 #[cfg(test)]
@@ -799,6 +802,15 @@ impl<'t> Scan<'t> {
         self.byte().is_some_and(starts_value)
     }
 }
+
+/// The files of this crate's catalog, each its name and its text, for
+/// `lunarlight_catalog::Catalog::read`. By it an application puts
+/// a refused file into its reader's language.
+pub const MESSAGES: [(&str, &str); 3] = [
+    ("catalog.toml", include_str!("../messages/catalog.toml")),
+    ("en.toml", include_str!("../messages/en.toml")),
+    ("nl.toml", include_str!("../messages/nl.toml")),
+];
 
 #[cfg(test)]
 mod tests;

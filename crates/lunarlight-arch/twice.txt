@@ -49,10 +49,6 @@ crates/lunarlight-toml/src/file.rs:steps
 # for it: so neither error is the other's.
 crates/lunarlight-config/src/error.rs:Error::about
 crates/lunarlight-toml/src/error.rs:Error::about
-crates/lunarlight-config/src/error.rs:<WithPath as Display>::fmt
-crates/lunarlight-toml/src/error.rs:<WithPath as Display>::fmt
-crates/lunarlight-config/src/error.rs:<Error as Display>::fmt
-crates/lunarlight-toml/src/error.rs:<Error as Display>::fmt
 crates/lunarlight-config/src/error.rs:<Error as Debug>::fmt
 crates/lunarlight-toml/src/error.rs:<Error as Debug>::fmt
 

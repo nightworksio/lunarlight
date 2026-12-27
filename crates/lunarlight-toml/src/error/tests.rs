@@ -139,6 +139,16 @@ fn a_message_with_its_path_names_the_setting_with_its_dots_escaped() {
         asked.with_path().to_string(),
         "setting a\\.b.c\\\\d.e: the path names no value"
     );
+    // The path is a name of the file's author, which no JSON holds.
+    assert_eq!(
+        lunarlight_said::Says::said(&placed.with_path()).json(),
+        r#"{"id":"toml.placed_setting","arguments":{"line":1,"column":3,"setting":null,"fault":{"id":"toml.kind.no_path","arguments":{}}}}"#
+    );
+    assert_eq!(
+        lunarlight_said::Says::said(&asked.with_path()).id(),
+        "toml.setting"
+    );
+    assert_eq!(lunarlight_said::Says::said(&placed).id(), "toml.placed");
     // About no one setting, it says what its message says.
     let unplaced = Error::new(Kind::TooManyLines { limit: 1 }, "a\nb\n", 2);
     assert_eq!(unplaced.with_path().to_string(), unplaced.to_string());

@@ -273,6 +273,9 @@ fn every_reason_has_its_name_and_says_what_it_means() {
         assert_eq!(reason.to_string(), says);
         assert_eq!(Kind::Refused(reason).name(), name);
         assert_eq!(Kind::Refused(reason).to_string(), says);
+        let id = format!("toml.reason.{name}");
+        assert_eq!(lunarlight_said::Says::said(&reason).id(), id);
+        assert_eq!(lunarlight_said::Says::said(&Kind::Refused(reason)).id(), id);
     }
 }
 

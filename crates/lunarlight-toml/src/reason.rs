@@ -1,6 +1,8 @@
 //! What a TOML reader refused a file for, as its message says it.
 
-use std::fmt;
+use lunarlight_said::Message;
+
+use crate::messages;
 
 /// What a TOML reader refused a file for, as its message says it: a
 /// mistake TOML itself names, or one of the refusals serde words the same
@@ -117,19 +119,21 @@ impl Reason {
     }
 }
 
-impl fmt::Display for Reason {
-    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
-        f.write_str(match self {
-            Self::Refused => "the TOML reader refuses the file",
-            Self::RefusedSetting => "the program refuses the setting",
-            Self::DuplicateKey => "a key is written twice",
-            Self::UnknownField => "a setting is not one that is read",
-            Self::MissingField => "a setting that is needed is missing",
-            Self::DuplicateField => "a setting is given twice",
-            Self::InvalidType => "a value is not of the type its setting takes",
-            Self::InvalidValue => "a value is not one its setting takes",
-            Self::InvalidLength => "a value holds more or fewer items than its setting takes",
-            Self::UnknownVariant => "a value is not one of the names its setting takes",
-        })
+impl Reason {
+    pub(crate) const fn message(self) -> Message<'static> {
+        match self {
+            Self::Refused => messages::reason_toml(),
+            Self::RefusedSetting => messages::reason_refused_setting(),
+            Self::DuplicateKey => messages::reason_duplicate_key(),
+            Self::UnknownField => messages::reason_unknown_field(),
+            Self::MissingField => messages::reason_missing_field(),
+            Self::DuplicateField => messages::reason_duplicate_field(),
+            Self::InvalidType => messages::reason_invalid_type(),
+            Self::InvalidValue => messages::reason_invalid_value(),
+            Self::InvalidLength => messages::reason_invalid_length(),
+            Self::UnknownVariant => messages::reason_unknown_variant(),
+        }
     }
 }
+
+lunarlight_said::says!(Reason);

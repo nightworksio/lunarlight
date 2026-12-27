@@ -5,8 +5,9 @@ use std::fmt;
 use std::ops::Range;
 
 use lunarlight_lines::{Ends, Lines, Place, Unit};
+use lunarlight_said::Message;
 
-use crate::{Reason, path, place};
+use crate::{Reason, messages, path, place};
 
 /// What is wrong.
 ///
@@ -77,20 +78,20 @@ impl Kind {
     }
 }
 
-impl fmt::Display for Kind {
-    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+impl Kind {
+    fn message(self) -> Message<'static> {
         match self {
-            Self::TooLarge { limit: 1 } => f.write_str("the file is longer than 1 byte"),
-            Self::TooLarge { limit } => write!(f, "the file is longer than {limit} bytes"),
-            Self::TooManyLines { limit: 1 } => f.write_str("the file has more than 1 line"),
-            Self::TooManyLines { limit } => write!(f, "the file has more than {limit} lines"),
-            Self::NoPath => f.write_str("the path names no value"),
-            Self::Mismatch => f.write_str("the path steps into a value of another kind"),
-            Self::KeyExists => f.write_str("the table has that key already"),
-            Self::Refused(reason) => reason.fmt(f),
+            Self::TooLarge { limit } => messages::kind_too_large(limit),
+            Self::TooManyLines { limit } => messages::kind_too_many_lines(limit),
+            Self::NoPath => messages::kind_no_path(),
+            Self::Mismatch => messages::kind_mismatch(),
+            Self::KeyExists => messages::kind_key_exists(),
+            Self::Refused(reason) => reason.message(),
         }
     }
 }
+
+lunarlight_said::says!(Kind);
 
 /// Why a file was not read or not changed, and where: where the file is
 /// the reason, its byte, line and column; and where it is about one
@@ -218,37 +219,48 @@ impl Error {
     /// );
     /// ```
     #[must_use]
-    pub fn with_path(&self) -> impl fmt::Display + '_ {
-        WithPath(self)
+    pub fn with_path(&self) -> Message<'static> {
+        let Some(steps) = &self.path else {
+            return self.message();
+        };
+        let (path, fault) = (dotted(steps), self.kind.message());
+        match (self.line(), self.column) {
+            (Some(line), Some(column)) => {
+                messages::placed_setting(line, column, &path, &fault).into_owned()
+            }
+            _ => messages::setting(&path, &fault).into_owned(),
+        }
+    }
+
+    /// `line 3, column 5: the file has more than 2 lines`, or the kind alone
+    /// where no place in the file is the reason. The key path is not written:
+    /// it names a setting of the file, and [`with_path`](Self::with_path)
+    /// writes it.
+    fn message(&self) -> Message<'static> {
+        let fault = self.kind.message();
+        match (self.line(), self.column) {
+            (Some(line), Some(column)) => messages::placed(line, column, &fault).into_owned(),
+            _ => fault,
+        }
     }
 }
 
-/// An error's message with the key path of its setting.
-struct WithPath<'e>(&'e Error);
-
-impl fmt::Display for WithPath<'_> {
-    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
-        let error = self.0;
-        let Some(path) = &error.path else {
-            return error.fmt(f);
-        };
-        if let (Some(place), Some(column)) = (&error.place, error.column) {
-            write!(f, "{place}, column {column}, ")?;
+/// The key path `steps` as a dotted path is read back: a `.` or a `\` within
+/// a step has a `\` before it.
+fn dotted(steps: &[String]) -> String {
+    let mut path = String::new();
+    for (index, step) in steps.iter().enumerate() {
+        if index > 0 {
+            path.push('.');
         }
-        f.write_str("setting ")?;
-        for (index, step) in path.iter().enumerate() {
-            if index > 0 {
-                f.write_str(".")?;
+        for character in step.chars() {
+            if matches!(character, '.' | '\\') {
+                path.push('\\');
             }
-            for character in step.chars() {
-                if matches!(character, '.' | '\\') {
-                    f.write_str("\\")?;
-                }
-                write!(f, "{character}")?;
-            }
+            path.push(character);
         }
-        write!(f, ": {}", error.kind)
     }
+    path
 }
 
 /// The column of byte `at` of `text`, counted from one in characters on
@@ -263,17 +275,7 @@ fn column(text: &str, at: usize) -> usize {
         .map_or(1, |position| position.column)
 }
 
-/// `line 3, column 5: the file has more than 2 lines`, or the kind alone
-/// where no place in the file is the reason. The key path is not written:
-/// it names a setting of the file, and [`Error::with_path`] writes it.
-impl fmt::Display for Error {
-    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
-        match (&self.place, self.column) {
-            (Some(place), Some(column)) => write!(f, "{place}, column {column}: {}", self.kind),
-            _ => self.kind.fmt(f),
-        }
-    }
-}
+lunarlight_said::says!(Error);
 
 /// The kind, the byte, the line, the column and how many steps the key
 /// path has, each a field of its own, as a log reads them: the steps

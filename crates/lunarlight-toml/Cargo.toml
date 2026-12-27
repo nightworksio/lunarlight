@@ -21,6 +21,8 @@ lunarlight-calendar.workspace = true
 # Where each line of a file is, and the line and the column an error is on.
 lunarlight-lines.workspace = true
 lunarlight-problem = { workspace = true, optional = true }
+# What an error says: a message's id with its arguments.
+lunarlight-said.workspace = true
 
 [dev-dependencies]
 # Every vector answered, and every wrong answer named at once.

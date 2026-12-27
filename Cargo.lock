@@ -4454,6 +4454,7 @@ dependencies = [
  "lunarlight-calendar",
  "lunarlight-lines",
  "lunarlight-problem",
+ "lunarlight-said",
  "lunarlight-testkit",
  "serde",
  "serde_json",
