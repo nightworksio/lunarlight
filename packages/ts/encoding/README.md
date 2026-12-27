@@ -14,12 +14,14 @@ answering as the Rust crate `lunarlight-encoding` does:
   `undefined` for a text its encoder does not write: a value has one text.
   `fromBase64Into` and `fromBase64urlInto` read into a buffer the caller
   holds.
+- `base64Bcrypt` and `fromBase64Bcrypt`: bcrypt's own base64, without
+  padding, as a bcrypt hash writes its salt and its hash.
 - `fromLenientBase64`: the one reader that takes more than an encoder
   writes, for a text nobody here wrote. It reads the standard alphabet with
   its padding whole, in part or missing, and with bits set past the last
   byte, and refuses everything else.
-- `BASE64_ALPHABET` and `BASE64URL_ALPHABET`: the two alphabets, each
-  character at the place of its value.
+- `BASE64_ALPHABET`, `BASE64URL_ALPHABET` and `BCRYPT_ALPHABET`: the
+  three alphabets, each character at the place of its value.
 - `hex` and `hexUpper`: bytes as hexadecimal digits, two to a byte.
   `fromHex` reads them back in either case and `fromLowerHex` in lower case
   alone; each answers `undefined` for an odd digit, a space, a `0x` or any

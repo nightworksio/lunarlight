@@ -3,11 +3,14 @@ import { expect, test } from 'vitest';
 import {
     BASE64_ALPHABET,
     BASE64URL_ALPHABET,
+    BCRYPT_ALPHABET,
     base64,
+    base64Bcrypt,
     base64Unpadded,
     base64url,
     base64urlPadded,
     fromBase64,
+    fromBase64Bcrypt,
     fromBase64Into,
     fromBase64Unpadded,
     fromBase64url,
@@ -37,7 +40,12 @@ test('each alphabet holds every character of base64 at the place of its value', 
         expect(base64url(Uint8Array.of(value << 2)).charAt(0)).toBe(character);
         expect(fromBase64url(`${character}A`)).toEqual(Uint8Array.of(value << 2));
     }
+    for (const [value, character] of Array.from(BCRYPT_ALPHABET).entries()) {
+        expect(base64Bcrypt(Uint8Array.of(value << 2)).charAt(0)).toBe(character);
+        expect(fromBase64Bcrypt(`${character}.`)).toEqual(Uint8Array.of(value << 2));
+    }
     expect(new Set(BASE64_ALPHABET).size).toBe(64);
+    expect(new Set(BCRYPT_ALPHABET).size).toBe(64);
     expect(BASE64URL_ALPHABET).toBe(BASE64_ALPHABET.replace('+', '-').replace('/', '_'));
 });
 
@@ -113,6 +121,16 @@ test('base64url with padding is read with it, in its one spelling', () => {
     expect(fromBase64urlPadded('-_8=')).toEqual(Uint8Array.of(0xfb, 0xff));
     for (const wrong of ['Zg', 'Zg=', 'Zh==', '-_8', '+/8=', 'Zm9v=', 'Zg== ', '-_9=', '====']) {
         expect(fromBase64urlPadded(wrong), wrong).toBeUndefined();
+    }
+});
+
+test('bcrypt’s base64 is written and read in its own alphabet, in its one spelling', () => {
+    expect(base64Bcrypt(ascii('foobar'))).toBe('Xk7tWkDw');
+    expect(base64Bcrypt(ascii('fo'))).toBe('Xk6');
+    expect(fromBase64Bcrypt('Xk6')).toEqual(ascii('fo'));
+    expect(fromBase64Bcrypt('896')).toEqual(Uint8Array.of(0xfb, 0xff));
+    for (const wrong of ['Xe==', 'Xf', 'X', '+/8', '-_8', 'Xk 7', 'Xk7t\n']) {
+        expect(fromBase64Bcrypt(wrong), wrong).toBeUndefined();
     }
 });
 

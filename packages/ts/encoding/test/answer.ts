@@ -7,10 +7,12 @@ import {
     FORM_KEPT,
     UNRESERVED,
     base64,
+    base64Bcrypt,
     base64Unpadded,
     base64url,
     base64urlPadded,
     fromBase64,
+    fromBase64Bcrypt,
     fromBase64Into,
     fromBase64Unpadded,
     fromBase64url,
@@ -25,6 +27,9 @@ import {
     percentEncode,
     percentForm,
 } from '../src/index.ts';
+
+/** The choices of a spelling of base64 a vector may make. */
+const SPELLINGS = ['url', 'unpadded', 'bcrypt'] as const;
 
 /** A choice of a vector, which is `false` where it is left out. */
 function chosen(value: unknown): boolean {
@@ -44,16 +49,24 @@ export function answer(input: Fields): unknown {
     const { kind, ...rest } = input;
     switch (text(kind)) {
         case 'base64/encode': {
-            const { hex: written, url, unpadded } = fields(rest, ['hex', 'url', 'unpadded']);
+            const { hex: written, ...spelling } = fields(rest, ['hex', ...SPELLINGS]);
+            const { url, unpadded, bcrypt } = spelling;
             const held = hexBytes(written);
+            if (chosen(bcrypt)) {
+                return base64Bcrypt(held);
+            }
             if (chosen(url)) {
                 return chosen(unpadded) ? base64url(held) : base64urlPadded(held);
             }
             return chosen(unpadded) ? base64Unpadded(held) : base64(held);
         }
         case 'base64/decode': {
-            const { text: written, url, unpadded } = fields(rest, ['text', 'url', 'unpadded']);
+            const { text: written, ...spelling } = fields(rest, ['text', ...SPELLINGS]);
+            const { url, unpadded, bcrypt } = spelling;
             const asked = text(written);
+            if (chosen(bcrypt)) {
+                return nothingOr(fromBase64Bcrypt(asked), hex);
+            }
             const bare = chosen(unpadded);
             if (chosen(url)) {
                 return nothingOr(bare ? fromBase64url(asked) : fromBase64urlPadded(asked), hex);

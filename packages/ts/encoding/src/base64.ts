@@ -1,6 +1,6 @@
 // Base64 (RFC 4648) in four spellings, each written by one function and read back by its twin
 // alone, as the Rust crate `lunarlight-encoding` writes and reads them, and the one reader that
-// takes more than an encoder writes.
+// takes more than an encoder writes. And bcrypt's, in its own alphabet, as strictly.
 
 /** Standard Base64's 64 characters, each at the place of its value (RFC 4648, section 4). */
 export const BASE64_ALPHABET = 'ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789+/';
@@ -8,6 +8,9 @@ export const BASE64_ALPHABET = 'ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuv
 /** Base64url's 64 characters, each at the place of its value (RFC 4648, section 5). */
 export const BASE64URL_ALPHABET =
     'ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789-_';
+
+/** The 64 characters of bcrypt's own base64, each at the place of its value. */
+export const BCRYPT_ALPHABET = './ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789';
 
 /** The value of each character of `alphabet`. */
 function valuesOf(alphabet: string): ReadonlyMap<string, number> {
@@ -18,6 +21,7 @@ function valuesOf(alphabet: string): ReadonlyMap<string, number> {
 
 const STANDARD = valuesOf(BASE64_ALPHABET);
 const URL_SAFE = valuesOf(BASE64URL_ALPHABET);
+const BCRYPT = valuesOf(BCRYPT_ALPHABET);
 
 /** Characters of the standard alphabet, then two `=` at most: all the lenient reader takes. */
 const LENIENT = /^[A-Za-z0-9+/]*={0,2}$/u;
@@ -165,6 +169,19 @@ export function base64urlPadded(bytes: Uint8Array): string {
  */
 export function fromBase64urlPadded(text: string): Uint8Array<ArrayBuffer> | undefined {
     return strict(text, URL_SAFE, base64urlPadded);
+}
+
+/** `bytes` in bcrypt's own base64, without padding, as a bcrypt hash writes its salt and hash. */
+export function base64Bcrypt(bytes: Uint8Array): string {
+    return written(bytes, BCRYPT_ALPHABET, '');
+}
+
+/**
+ * The bytes `text` writes in bcrypt's own base64, or nothing where it is not written as
+ * {@link base64Bcrypt} writes it.
+ */
+export function fromBase64Bcrypt(text: string): Uint8Array<ArrayBuffer> | undefined {
+    return strict(text, BCRYPT, base64Bcrypt);
 }
 
 /**
