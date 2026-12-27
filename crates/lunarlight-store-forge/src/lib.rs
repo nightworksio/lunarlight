@@ -31,6 +31,12 @@
 //! head, so a store that read its own write back would take it for
 //! another's.
 //!
+//! A write is checked in one place, the branch at the forge, wherever it is sent
+//! from: of two that expect the same, one is let through. Another process's
+//! write may be read late all the same, so the store is not
+//! [`Current`](lunarlight_store::Current), and nothing that signs people in is
+//! kept in it.
+//!
 //! On GitHub the store keeps, for each path it wrote, the commit its last
 //! write of it made and the revisions the path had before.
 //!
