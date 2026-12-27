@@ -8,8 +8,8 @@ use serde_json::json;
 use crate::heights::LEVELS;
 use crate::notice::AGAIN;
 use crate::{
-    Activation, Axis, ByHand, Direction, Focus, Key, Kind, MOST_DRAWN, MOST_HEIGHT, MOST_ROWS,
-    Role, State, Step, Uncopied, Urgency, Way,
+    Activation, Axis, ByHand, Direction, Edge, Focus, Key, Kind, MOST_DRAWN, MOST_HEIGHT,
+    MOST_ROWS, Role, State, Step, Uncopied, Urgency, Way,
 };
 
 #[test]
@@ -29,9 +29,10 @@ fn the_tables_are_the_constants() {
     );
     let steps = every!(Step: Previous, Next, First, Last, PageBack, PageOn);
     let states = every!(State: Idle, Waiting, Checking, Checked, Failed);
-    let roles = every!(Role: Listbox, Menu, List);
+    let roles = every!(Role: Listbox, Menu, List, Links);
     let ways = every!(Way: Link, Back, Close);
     let axes = every!(Axis: Vertical, Horizontal);
+    let edges = every!(Edge: Start, End);
     let focuses = every!(Focus: Roving, Pointed);
     let directions = every!(Direction: Ltr, Rtl);
     let urgencies = every!(Urgency: Polite, Assertive);
@@ -46,6 +47,7 @@ fn the_tables_are_the_constants() {
     assert_eq!(roles, Role::ALL);
     assert_eq!(ways, Way::ALL);
     assert_eq!(axes, Axis::ALL);
+    assert_eq!(edges, Edge::ALL);
     assert_eq!(focuses, Focus::ALL);
     assert_eq!(directions, Direction::ALL);
     assert_eq!(urgencies, Urgency::ALL);
@@ -57,6 +59,7 @@ fn the_tables_are_the_constants() {
             "AXES": axes.map(Axis::name),
             "BY_HAND": by_hand.map(ByHand::name),
             "DIRECTIONS": directions.map(Direction::name),
+            "EDGES": edges.map(Edge::name),
             "FOCUSES": focuses.map(Focus::name),
             "KEYS": keys.map(Key::name),
             "KINDS": kinds.map(|kind| (kind.name(), kind.to_string())),
@@ -64,7 +67,7 @@ fn the_tables_are_the_constants() {
             "MOST_DRAWN": MOST_DRAWN,
             "MOST_HEIGHT": MOST_HEIGHT,
             "MOST_ROWS": MOST_ROWS,
-            "ROLES": roles.map(|role| (role.name(), role.row())),
+            "ROLES": roles.map(|role| (role.name(), role.list(), role.row())),
             "STATES": states.map(State::name),
             "STEPS": steps.map(Step::name),
             "UNCOPIED": uncopied.map(Uncopied::name),

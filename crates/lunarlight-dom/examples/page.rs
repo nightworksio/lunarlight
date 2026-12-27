@@ -18,7 +18,7 @@ pub(crate) mod shown {
     };
     use lunarlight_parts::{
         Activation, Asking, Axis, Changed, Dialog, Field, Key, Leave, Leaving, List, Mark, Move,
-        Name, Notices, Plan, Role, State, Step, Tabs, Urgency, Way, id,
+        Name, Notices, Plan, Role, State, Step, Tabs, Urgency, Walked, Way, id,
     };
     use lunarlight_shortcuts::{
         Error, Keys, Platform, Scope, Shortcut, Shortcuts, Way as Spared, english,
@@ -382,11 +382,11 @@ pub(crate) mod shown {
                 event.prevent_default();
                 return rows.draw(page);
             }
-            let moved = rows.list.press(key, seen);
-            if moved.is_some() {
+            let walked = rows.list.press(key, seen);
+            if walked.is_some() {
                 event.prevent_default();
             }
-            rows.go(page, moved)
+            rows.go(page, walked.and_then(Walked::moved))
         })?;
 
         let clicked = Rc::clone(&rows);
@@ -698,8 +698,8 @@ pub(crate) mod shown {
         match does {
             Does::Next => {
                 let mut rows = rows.borrow_mut();
-                let moved = rows.list.step(Step::Next, 0);
-                rows.go(page, moved)
+                let walked = rows.list.step(Step::Next, 0);
+                rows.go(page, walked.moved())
             }
             Does::Delete => click("delete"),
             Does::Save => click("save"),

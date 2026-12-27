@@ -17,6 +17,10 @@
     "ltr",
     "rtl"
   ],
+  "EDGES": [
+    "start",
+    "end"
+  ],
   "FOCUSES": [
     "roving",
     "pointed"
@@ -54,13 +58,21 @@
   "ROLES": [
     [
       "listbox",
+      "listbox",
       "option"
     ],
     [
       "menu",
+      "menu",
       "menuitem"
     ],
     [
+      "list",
+      "list",
+      "listitem"
+    ],
+    [
+      "links",
       "list",
       "listitem"
     ]

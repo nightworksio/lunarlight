@@ -62,6 +62,32 @@ impl Key {
 
 lunarlight_named::named!(Key);
 
+/// A key as it was pressed: alone, or with Shift, by which a person chooses
+/// the rows they walk over. No part answers one with another modifier, which
+/// is a shortcut's or the browser's.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
+pub struct Pressed {
+    /// The key.
+    pub key: Key,
+    /// Whether Shift was held.
+    pub shift: bool,
+}
+
+impl Pressed {
+    /// The key, where it was pressed alone.
+    #[must_use]
+    pub const fn alone(self) -> Option<Key> {
+        if self.shift { None } else { Some(self.key) }
+    }
+}
+
+impl From<Key> for Pressed {
+    /// `key` pressed alone.
+    fn from(key: Key) -> Self {
+        Self { key, shift: false }
+    }
+}
+
 /// The line a part's elements are on, which says the arrows that walk it.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
 pub enum Axis {
@@ -87,6 +113,31 @@ impl Axis {
 }
 
 lunarlight_named::named!(Axis);
+
+/// An end of a list.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
+pub enum Edge {
+    /// Before its first row.
+    Start,
+    /// After its last.
+    End,
+}
+
+impl Edge {
+    /// Both ends.
+    pub const ALL: [Self; 2] = [Self::Start, Self::End];
+
+    /// The end's name, in lower case.
+    #[must_use]
+    pub const fn name(self) -> &'static str {
+        match self {
+            Self::Start => "start",
+            Self::End => "end",
+        }
+    }
+}
+
+lunarlight_named::named!(Edge);
 
 /// A step through a part.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
@@ -126,6 +177,15 @@ impl Step {
             Self::Last => "last",
             Self::PageBack => "page_back",
             Self::PageOn => "page_on",
+        }
+    }
+
+    /// The end this step goes towards.
+    #[must_use]
+    pub const fn towards(self) -> Edge {
+        match self {
+            Self::Previous | Self::First | Self::PageBack => Edge::Start,
+            Self::Next | Self::Last | Self::PageOn => Edge::End,
         }
     }
 

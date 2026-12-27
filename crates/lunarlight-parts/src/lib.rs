@@ -10,7 +10,9 @@
 //!
 //! - [`List`]: rows walked by keys with one tab stop, a few or a hundred
 //!   thousand, of which only those near the view are drawn. A [`Mark`] of it
-//!   is where a person was, for a list made anew when they come back.
+//!   is where a person was, for a list made anew when they come back. A step
+//!   past an end is said, rows that hold links keep them links, and Shift
+//!   chooses the rows it walks over.
 //! - [`Plan`]: where the focus goes after an action, and where when that
 //!   place is gone.
 //! - [`Dialog`], [`Tabs`], [`Notices`] and [`Field`].
@@ -21,7 +23,7 @@
 //!   selected instead.
 //!
 //! ```
-//! use lunarlight_parts::{Key, List, Role, View};
+//! use lunarlight_parts::{Key, List, Role, View, Walked};
 //!
 //! # fn main() -> Result<(), lunarlight_parts::Error> {
 //! let rows = (0..5_000).map(|row| format!("row-{row}")).collect();
@@ -34,7 +36,8 @@
 //!
 //! // A key answers where the focus goes.
 //! list.go("row-2000");
-//! let moved = list.press(Key::Down, view.height);
+//! let walked = list.press(Key::Down, view.height);
+//! let moved = walked.and_then(Walked::moved);
 //! assert_eq!(moved.map(|to| to.id), Some("messages-row-2001".to_owned()));
 //!
 //! // The row that has the focus is taken away, and its neighbour gets it.
@@ -116,10 +119,10 @@ pub use error::{Error, Kind};
 pub use field::Field;
 pub use leaving::{Leave, Leaving, Way};
 pub use list::{
-    Changed, Drawn, Focus, List, MOST_DRAWN, MOST_HEIGHT, MOST_ROWS, Mark, Move, Role, View,
+    Changed, Drawn, Focus, List, MOST_DRAWN, MOST_HEIGHT, MOST_ROWS, Mark, Move, Role, View, Walked,
 };
 pub use notice::{Notices, Urgency};
 pub use plan::Plan;
-pub use step::{Axis, Key, Step};
+pub use step::{Axis, Edge, Key, Pressed, Step};
 pub use tabs::{Activation, Tabs, Turn};
 pub use writing::Writing;

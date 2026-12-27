@@ -15,10 +15,16 @@
 //! - `list/…`: `input` holds `id`, `role`, `guess` and `rows`, a list of
 //!   keys or how many there are, whose keys are then `0`, `1` and so on; it
 //!   may hold `focus` and `across`, the direction its rows are side by side
-//!   in; and `steps`. `expect` is `{ "ok": [ … ] }`, an answer for each:
-//!   - `press`, `{ "key", "page" }`, `step`, `{ "step", "page" }`, and `go`,
-//!     a key: `{ "key", "id", "focus" }`, or `null`;
-//!   - `choose`, a key or `null`: `null`;
+//!   in, and `several`, whether several rows may be chosen; and `steps`.
+//!   `expect` is `{ "ok": [ … ] }`, an answer for each:
+//!   - `press`, `{ "key", "page" }`, which may hold `shift`, `step` and
+//!     `step_choosing`, `{ "step", "page" }`, and `step_from`, the same with
+//!     `from`, a key, and `order`, keys: `{ "to": <a move> }`, `{ "past":
+//!     "<end>" }`, or `null` for a key the list does not answer;
+//!   - `go`, a key: a move, `{ "key", "id", "focus" }`, or `null`;
+//!   - `choose`, a key or `null`, and `toggle`, a key: `null`;
+//!   - `chosen`: the keys that are chosen; and `is_chosen`, a key: whether it
+//!     is;
 //!   - `measure`, `{ "key", "height" }`: whether it changed anything;
 //!   - `draw`, a view, `{ "top", "height", "beyond" }`: `{ "first", "end",
 //!     "before", "after", "kept" }`;
@@ -28,7 +34,7 @@
 //!   - `mark`, a view: `{ "active", "at", "first", "into", "rows" }`, where
 //!     `active` is a key or `null` and each row `{ "key", "height" }`; and `resume`, `{ "mark", "height" }`, a mark written so:
 //!     as `change`;
-//!   - `row`, a key, `attributes` and `holder`: attributes, or `null`;
+//!   - `row` and `link`, a key, `attributes` and `holder`: attributes, or `null`;
 //!   - `place`, a key: `{ "at", "top" }`; and `height`: the whole height.
 //! - `focus/…`: `input` holds `wanted`, `last` and `there`, the ids that are
 //!   in the page. `expect` is `{ "ok": "<id>" }`, or `null` for it.
@@ -36,7 +42,7 @@
 //!   may hold `help`, `urgent` and `first`, and holds what `focus/` does.
 //!   `expect` is `{ "ok": { "attributes", "opened", "closed" } }`.
 //! - `tabs/…`: `input` holds `id`, `tabs`, `activation`, `axis`, `direction`
-//!   and `steps`: `press`, a key, and `go`, a tab, answered `{ "focus",
+//!   and `steps`: `press`, a key, or `{ "key", "shift" }`, and `go`, a tab, answered `{ "focus",
 //!   "shown" }` or `null`; `left`, answered `null`; `tab`, a tab, `panel`,
 //!   `{ "tab", "reached" }`, and `attributes`, answered with attributes or
 //!   `null`.
@@ -69,8 +75,8 @@
 
 use lunarlight_parts::{
     Activation, Asking, Attribute, Axis, ByHand, Changed, Copying, Dialog, Direction, Does, Error,
-    Field, Focus, Key, Leave, Leaving, List, Mark, Move, Name, Notices, Plan, Role, State, Step,
-    Tabs, Turn, Urgency, View, Way, Writing, id,
+    Field, Focus, Key, Leave, Leaving, List, Mark, Move, Name, Notices, Plan, Pressed, Role, State,
+    Step, Tabs, Turn, Urgency, View, Walked, Way, Writing, id,
 };
 use lunarlight_testkit::vectors::Vector;
 use serde::Deserialize;
@@ -220,17 +226,48 @@ impl Marked {
 #[derive(Deserialize)]
 #[serde(rename_all = "snake_case", deny_unknown_fields)]
 enum ListStep {
-    Press { key: String, page: u32 },
-    Step { step: String, page: u32 },
+    Press {
+        key: String,
+        page: u32,
+        #[serde(default)]
+        shift: bool,
+    },
+    Step {
+        step: String,
+        page: u32,
+    },
+    StepChoosing {
+        step: String,
+        page: u32,
+    },
+    StepFrom {
+        from: String,
+        order: Vec<String>,
+        step: String,
+        page: u32,
+    },
     Go(String),
     Choose(Option<String>),
-    Measure { key: String, height: u32 },
+    Toggle(String),
+    Chosen,
+    IsChosen(String),
+    Measure {
+        key: String,
+        height: u32,
+    },
     Draw(Seen),
     Reveal(Seen),
-    Change { rows: Rows, top: u64 },
+    Change {
+        rows: Rows,
+        top: u64,
+    },
     Mark(Seen),
-    Resume { mark: Marked, height: u32 },
+    Resume {
+        mark: Marked,
+        height: u32,
+    },
     Row(String),
+    Link(String),
     Attributes,
     Holder,
     Place(String),
@@ -246,6 +283,8 @@ struct Listed {
     rows: Rows,
     focus: Option<String>,
     across: Option<String>,
+    #[serde(default)]
+    several: bool,
     steps: Vec<ListStep>,
 }
 
@@ -255,6 +294,14 @@ fn moved(to: Option<Move>) -> Value {
         Value::Null,
         |to| json!({ "key": to.key, "id": to.id, "focus": to.focus }),
     )
+}
+
+/// What a step came to, as a vector writes it.
+fn walked(walked: Walked) -> Value {
+    match walked {
+        Walked::To(to) => json!({ "to": moved(Some(to)) }),
+        Walked::Past(edge) => json!({ "past": edge.name() }),
+    }
 }
 
 /// What came of rows that changed, as a vector writes it.
@@ -280,13 +327,32 @@ fn marked(mark: Mark) -> Value {
 
 fn list_step(list: &mut List, step: ListStep) -> Value {
     match step {
-        ListStep::Press { key, page } => moved(list.press(named(Key::named, &key), page)),
-        ListStep::Step { step, page } => moved(list.step(named(Step::named, &step), page)),
+        ListStep::Press { key, page, shift } => {
+            let key = named(Key::named, &key);
+            let answer = list.press(Pressed { key, shift }, page);
+            answer.map_or(Value::Null, walked)
+        }
+        ListStep::Step { step, page } => walked(list.step(named(Step::named, &step), page)),
+        ListStep::StepChoosing { step, page } => {
+            walked(list.step_choosing(named(Step::named, &step), page))
+        }
+        ListStep::StepFrom {
+            from,
+            order,
+            step,
+            page,
+        } => walked(list.step_from(&from, &order, named(Step::named, &step), page)),
         ListStep::Go(key) => moved(list.go(&key)),
         ListStep::Choose(key) => {
             list.choose(key.as_deref());
             Value::Null
         }
+        ListStep::Toggle(key) => {
+            list.toggle(&key);
+            Value::Null
+        }
+        ListStep::Chosen => json!(list.chosen()),
+        ListStep::IsChosen(key) => list.is_chosen(&key).into(),
         ListStep::Measure { key, height } => list.measure(&key, height).into(),
         ListStep::Draw(seen) => {
             let drawn = list.draw(&seen.view());
@@ -303,6 +369,7 @@ fn list_step(list: &mut List, step: ListStep) -> Value {
         ListStep::Mark(seen) => marked(list.mark(&seen.view())),
         ListStep::Resume { mark, height } => came(list.resume(&mark.mark(), height)),
         ListStep::Row(key) => list.row(&key).map_or(Value::Null, written),
+        ListStep::Link(key) => list.link(&key).map_or(Value::Null, written),
         ListStep::Attributes => written(list.attributes()),
         ListStep::Holder => written(list.holder()),
         ListStep::Place(key) => json!({ "at": list.place(&key), "top": list.top(&key) }),
@@ -318,6 +385,9 @@ fn list(input: Listed) -> Result<Value, Error> {
     }
     if let Some(direction) = &input.across {
         list = list.horizontal(named(Direction::named, direction));
+    }
+    if input.several {
+        list = list.several();
     }
     let steps = input.steps.into_iter();
     Ok(steps.map(|step| list_step(&mut list, step)).collect())
@@ -383,10 +453,31 @@ fn dialog(input: Opened) -> Value {
     })
 }
 
+/// A key pressed on a tab: by its name where it was pressed alone.
+#[derive(Deserialize)]
+#[serde(untagged)]
+enum TabKey {
+    Alone(String),
+    Held { key: String, shift: bool },
+}
+
+impl TabKey {
+    fn pressed(&self) -> Pressed {
+        let (key, shift) = match self {
+            Self::Alone(key) => (key, false),
+            Self::Held { key, shift } => (key, *shift),
+        };
+        Pressed {
+            key: named(Key::named, key),
+            shift,
+        }
+    }
+}
+
 #[derive(Deserialize)]
 #[serde(rename_all = "snake_case", deny_unknown_fields)]
 enum TabStep {
-    Press(String),
+    Press(TabKey),
     Go(String),
     Left,
     Tab(String),
@@ -413,7 +504,7 @@ fn tab_step(tabs: &mut Tabs, step: TabStep) -> Value {
         )
     };
     match step {
-        TabStep::Press(key) => turned(tabs.press(named(Key::named, &key))),
+        TabStep::Press(key) => turned(tabs.press(key.pressed())),
         TabStep::Go(tab) => turned(tabs.go(&tab)),
         TabStep::Left => {
             tabs.left();

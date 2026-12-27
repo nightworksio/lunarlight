@@ -68,6 +68,7 @@ impl List {
         for (key, height) in &mark.rows {
             self.measure(key, *height);
         }
+        self.settle();
         self.active = None;
         let active = mark.active.as_ref();
         let Some(last) = self.keys.len().checked_sub(1) else {

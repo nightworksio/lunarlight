@@ -3,6 +3,8 @@
 use super::*;
 use crate::heights::Heights;
 
+mod walked;
+
 /// The rows `a`, `b`, `c` and so on, as many as `text` has letters.
 fn rows(text: &str) -> Vec<String> {
     text.chars().map(String::from).collect()
@@ -18,6 +20,19 @@ fn list(text: &str) -> List {
 fn value<'a>(attributes: &'a [Attribute], name: &str) -> Option<&'a str> {
     let found = attributes.iter().find(|one| one.name == name)?;
     Some(found.value.as_deref().unwrap_or("-"))
+}
+
+/// What a step came to: the key of the row, or the end it led past.
+fn came(walked: Walked) -> String {
+    match walked {
+        Walked::To(moved) => moved.key,
+        Walked::Past(edge) => format!("past the {edge:?}"),
+    }
+}
+
+/// `key` pressed with Shift.
+const fn shifted(key: Key) -> Pressed {
+    Pressed { key, shift: true }
 }
 
 const VIEW: View = View {
@@ -167,32 +182,30 @@ fn rows_differ_in_height() {
 #[test]
 fn a_list_is_walked_by_its_keys() {
     let mut list = list("abcdefghij");
-    let mut at = |key| list.press(key, 25).map(|to| to.key).unwrap_or_default();
+    let mut at = |key| list.press(key, 25).map(came).unwrap_or_default();
     assert_eq!(at(Key::Down), "a");
     assert_eq!(at(Key::Down), "b");
-    assert_eq!(at(Key::Up), "a");
     assert_eq!(at(Key::Up), "a");
     assert_eq!(at(Key::PageDown), "c");
     assert_eq!(at(Key::PageDown), "e");
     assert_eq!(at(Key::PageUp), "b");
     assert_eq!(at(Key::PageUp), "a");
-    assert_eq!(at(Key::PageUp), "a");
     assert_eq!(at(Key::End), "j");
-    assert_eq!(at(Key::Down), "j");
+    assert_eq!(at(Key::Up), "i");
     assert_eq!(at(Key::PageDown), "j");
     assert_eq!(at(Key::Home), "a");
     for key in [Key::Left, Key::Right, Key::Enter, Key::Space] {
         assert_eq!(at(key), "", "{key:?}");
     }
     // A page shorter than a row goes on by one all the same.
-    assert_eq!(list.press(Key::PageDown, 1).unwrap().key, "b");
-    assert_eq!(list.press(Key::PageUp, 1).unwrap().key, "a");
+    assert_eq!(list.press(Key::PageDown, 1).map(came).unwrap(), "b");
+    assert_eq!(list.press(Key::PageUp, 1).map(came).unwrap(), "a");
     assert_eq!(list.active(), Some("a"));
 }
 
 #[test]
 fn a_list_that_none_is_active_in_is_gone_into_at_an_end() {
-    let first = |step| list("abc").step(step, 10).unwrap().key;
+    let first = |step| came(list("abc").step(step, 10));
     assert_eq!(first(Step::Last), "c");
     for step in [
         Step::Previous,
@@ -203,9 +216,6 @@ fn a_list_that_none_is_active_in_is_gone_into_at_an_end() {
     ] {
         assert_eq!(first(step), "a", "{step:?}");
     }
-    let mut empty = list("");
-    assert_eq!(empty.step(Step::First, 10), None);
-    assert_eq!(empty.go("a"), None);
 }
 
 #[test]
@@ -230,7 +240,7 @@ fn arrows_follow_the_direction_that_is_shown() {
     assert_eq!(step(Key::Right, across, Direction::Rtl), Some("previous"));
     let mut row = list("abc").horizontal(Direction::Rtl);
     row.go("a");
-    assert_eq!(row.press(Key::Left, 10).unwrap().key, "b");
+    assert_eq!(row.press(Key::Left, 10).map(came).unwrap(), "b");
     let attributes = row.attributes();
     assert_eq!(value(&attributes, "aria-orientation"), Some("horizontal"));
 }
@@ -465,6 +475,9 @@ fn a_row_says_its_place_among_all() {
     assert_eq!(value(&own, "id"), Some("l"));
     assert_eq!(value(&own, "role"), Some("listbox"));
     assert_eq!(value(&own, "aria-orientation"), Some("vertical"));
+    assert_eq!(value(&own, "aria-multiselectable"), Some("-"));
+    let own = list.several().attributes();
+    assert_eq!(value(&own, "aria-multiselectable"), Some("true"));
     let plain = List::new("p", Role::List, rows("a"), 1).unwrap();
     assert_eq!(value(&plain.attributes(), "aria-orientation"), Some("-"));
     assert_eq!(value(&plain.row("a").unwrap(), "aria-selected"), None);
@@ -477,7 +490,8 @@ fn a_list_that_is_pointed_into_leaves_the_focus_where_it_is() {
     assert_eq!(value(&list.holder(), "aria-activedescendant"), Some("-"));
     let far = View { top: 20, ..VIEW };
     assert_eq!(list.draw(&far).kept, None);
-    let moved = list.press(Key::Down, 10).unwrap();
+    let walked = list.press(Key::Down, 10);
+    let moved = walked.and_then(Walked::moved).unwrap();
     assert_eq!((moved.id.as_str(), moved.focus), ("l-a", false));
     assert_eq!(value(&list.holder(), "aria-activedescendant"), Some("l-a"));
     assert_eq!(value(&list.row("a").unwrap(), "tabindex"), Some("-"));
@@ -558,6 +572,9 @@ fn tabs_go_round_and_show_one_panel() {
     assert_eq!(value(&attributes, "aria-orientation"), Some("vertical"));
     let mut arabic = column.along(Axis::Horizontal, Direction::Rtl);
     assert_eq!(arabic.press(Key::Right).unwrap().shown, "b");
+    // With Shift an arrow is none of theirs.
+    assert_eq!(arabic.press(shifted(Key::Right)), None);
+    assert_eq!(arabic.shown(), "b");
 }
 
 #[test]

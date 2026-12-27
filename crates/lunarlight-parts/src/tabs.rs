@@ -1,7 +1,7 @@
 //! Tabs, of which one shows its panel.
 
 use crate::attribute::{has, id, may, says};
-use crate::{Attribute, Axis, Direction, Error, Key, Kind, Step};
+use crate::{Attribute, Axis, Direction, Error, Key, Kind, Pressed, Step};
 
 /// When the panel of a tab is shown.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
@@ -116,10 +116,12 @@ impl Tabs {
         Some(self.turn())
     }
 
-    /// Answers `key`, where it is one tabs know. The arrows go from the last
-    /// tab to the first and back, Home and End to either end, and Enter and
-    /// Space show the panel of the tab they are pressed on.
-    pub fn press(&mut self, key: Key) -> Option<Turn> {
+    /// Answers what was `pressed`, where it is a key tabs know. The arrows go
+    /// from the last tab to the first and back, Home and End to either end,
+    /// and Enter and Space show the panel of the tab they are pressed on.
+    /// None is theirs with Shift.
+    pub fn press(&mut self, pressed: impl Into<Pressed>) -> Option<Turn> {
+        let key = pressed.into().alone()?;
         if matches!(key, Key::Enter | Key::Space) {
             self.shown = self.active;
             return Some(self.turn());

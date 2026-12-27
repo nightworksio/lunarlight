@@ -1,11 +1,12 @@
 //! A list walked by keys, of a few rows or of many thousands.
 
-use std::collections::HashMap;
+use std::collections::{HashMap, HashSet};
 
 use crate::attribute::{has, id, may, says};
 use crate::heights::{Heights, LEVELS};
-use crate::{Attribute, Axis, Direction, Error, Key, Kind, Step};
+use crate::{Attribute, Axis, Direction, Edge, Error, Kind, Pressed, Step};
 
+mod choice;
 mod mark;
 
 pub use mark::Mark;
@@ -31,19 +32,35 @@ pub enum Role {
     Menu,
     /// It is read and gone through: `list`, of `listitem`s.
     List,
+    /// Each holds a link or a button, which is what is walked: `list`, of
+    /// `listitem`s. The row has the role and what is in it keeps its own, so
+    /// that a screen reader says that it is a link. [`List::link`] answers
+    /// the attributes of that element.
+    Links,
 }
 
 impl Role {
     /// Every role.
-    pub const ALL: [Self; 3] = [Self::Listbox, Self::Menu, Self::List];
+    pub const ALL: [Self; 4] = [Self::Listbox, Self::Menu, Self::List, Self::Links];
 
-    /// The role of the list, as ARIA names it.
+    /// The role's name, in lower case.
     #[must_use]
     pub const fn name(self) -> &'static str {
         match self {
             Self::Listbox => "listbox",
             Self::Menu => "menu",
             Self::List => "list",
+            Self::Links => "links",
+        }
+    }
+
+    /// The role of the list, as ARIA names it.
+    #[must_use]
+    pub const fn list(self) -> &'static str {
+        match self {
+            Self::Listbox => "listbox",
+            Self::Menu => "menu",
+            Self::List | Self::Links => "list",
         }
     }
 
@@ -53,7 +70,7 @@ impl Role {
         match self {
             Self::Listbox => "option",
             Self::Menu => "menuitem",
-            Self::List => "listitem",
+            Self::List | Self::Links => "listitem",
         }
     }
 }
@@ -134,6 +151,33 @@ pub struct Move {
     pub focus: bool,
 }
 
+/// What a step through a list came to.
+#[derive(Debug, Clone, PartialEq, Eq, Hash)]
+pub enum Walked {
+    /// The row it goes to.
+    To(Move),
+    /// It leads past this end of the list, where nothing is active that was
+    /// not. A page may move the focus on from here, as from the first row to
+    /// the field above it. A list with no rows is past its end at once.
+    Past(Edge),
+}
+
+impl Walked {
+    /// What `step` came to, where it went to `moved` or nowhere.
+    fn of(step: Step, moved: Option<Move>) -> Self {
+        moved.map_or(Self::Past(step.towards()), Self::To)
+    }
+
+    /// The row that is gone to, for a page that stays at an end.
+    #[must_use]
+    pub fn moved(self) -> Option<Move> {
+        match self {
+            Self::To(moved) => Some(moved),
+            Self::Past(_) => None,
+        }
+    }
+}
+
 /// What came of rows that changed.
 #[derive(Debug, Clone, PartialEq, Eq, Hash)]
 pub struct Changed {
@@ -169,7 +213,12 @@ pub struct List {
     places: HashMap<String, usize>,
     heights: Heights,
     active: Option<usize>,
-    chosen: Option<String>,
+    several: bool,
+    /// The rows that are chosen, beside those the person is walking over.
+    chosen: HashSet<String>,
+    /// The row that choosing began at, while Shift walks on from it: the
+    /// rows from it to the active one are chosen too.
+    began: Option<usize>,
 }
 
 /// The height `height` as it is held: one at least, so that a row that is
@@ -214,7 +263,9 @@ impl List {
             heights: Heights::new(vec![guess; keys.len()]),
             keys,
             active: None,
-            chosen: None,
+            several: false,
+            chosen: HashSet::new(),
+            began: None,
         })
     }
 
@@ -264,12 +315,6 @@ impl List {
             Focus::Roving => self.active.or(Some(0)).filter(|at| *at < self.keys.len()),
             Focus::Pointed => None,
         }
-    }
-
-    /// Chooses the row `key`, or none. It may be a row that is not in the
-    /// list for now, as a filter may have taken it out.
-    pub fn choose(&mut self, key: Option<&str>) {
-        self.chosen = key.map(str::to_owned);
     }
 
     /// Says how high the row `key` is, as it was measured. Answers whether
@@ -330,8 +375,17 @@ impl List {
         }
     }
 
-    /// Makes the row at `at` the active one.
+    /// Makes the row at `at` the active one. The rows that were chosen on
+    /// the way to another stay so, and choosing begins anew.
     fn activate(&mut self, at: usize) -> Option<Move> {
+        if self.active != Some(at) {
+            self.settle();
+        }
+        self.arrive(at)
+    }
+
+    /// Makes the row at `at` the active one, whatever is being chosen.
+    fn arrive(&mut self, at: usize) -> Option<Move> {
         let key = self.key(at)?.to_owned();
         self.active = Some(at);
         Some(Move {
@@ -347,37 +401,79 @@ impl List {
         self.place(key).and_then(|at| self.activate(at))
     }
 
-    /// Takes `step` from the active row, where `page` is how much of the
-    /// list is seen. It stays at an end it has come to, and goes at least
-    /// one row by a page. From a list in which none is active it goes to the
-    /// last row by [`Step::Last`], and to the first by any other. Nothing
-    /// where there are no rows.
-    ///
-    /// It is what a key does, and what an application asks for after an
-    /// action: one that saves a row and goes on takes [`Step::Next`].
-    pub fn step(&mut self, step: Step, page: u32) -> Option<Move> {
+    /// The place `step` leads to from the active row, or nothing where it
+    /// leads past an end.
+    fn leads(&self, step: Step, page: u32) -> Option<usize> {
         let last = self.keys.len().checked_sub(1)?;
         let page = u64::from(page);
-        let to = match (step, self.active) {
-            (Step::Last, _) => last,
-            (Step::First, _) | (_, None) => 0,
-            (Step::Previous, Some(at)) => at.saturating_sub(1),
-            (Step::Next, Some(at)) => at.saturating_add(1),
+        match (step, self.active) {
+            (Step::Last, _) => Some(last),
+            (Step::First, _) | (_, None) => Some(0),
+            (Step::Previous, Some(at)) => at.checked_sub(1),
+            (Step::Next, Some(at)) => at.checked_add(1).filter(|to| *to <= last),
             (Step::PageBack, Some(at)) => {
                 let top = self.heights.before(at).saturating_sub(page);
-                self.heights.at(top).min(at.saturating_sub(1))
+                at.checked_sub(1).map(|to| self.heights.at(top).min(to))
             }
             (Step::PageOn, Some(at)) => {
                 let top = self.heights.before(at).saturating_add(page);
-                self.heights.at(top).max(at.saturating_add(1))
+                let to = at.checked_add(1).filter(|to| *to <= last);
+                to.map(|to| self.heights.at(top).max(to))
             }
-        };
-        self.activate(to.min(last))
+        }
     }
 
-    /// Answers `key`, where it is one that walks this list.
-    pub fn press(&mut self, key: Key, page: u32) -> Option<Move> {
-        Step::of(key, self.axis, self.direction).and_then(|step| self.step(step, page))
+    /// Takes `step` from the active row, where `page` is how much of the
+    /// list is seen. It goes at least one row by a page, and says so where
+    /// it leads past an end. From a list in which none is active it goes to
+    /// the last row by [`Step::Last`], and to the first by any other.
+    ///
+    /// It is what a key does, and what an application asks for after an
+    /// action: one that saves a row and goes on takes [`Step::Next`].
+    pub fn step(&mut self, step: Step, page: u32) -> Walked {
+        let to = self.leads(step, page);
+        Walked::of(step, to.and_then(|at| self.activate(at)))
+    }
+
+    /// Takes `step` from the row `key`, which need not be in the list: one
+    /// that was open, and that a filter took out as it was changed. `order`
+    /// is the keys of all the rows in their order, those a filter took out
+    /// among them.
+    ///
+    /// From one that is not in the list the step goes to the nearest row on
+    /// its way that is, by a page too, and passes none over. Only then is
+    /// `order` gone through. From one that `order` has not either it is
+    /// taken from the active row.
+    pub fn step_from(&mut self, key: &str, order: &[String], step: Step, page: u32) -> Walked {
+        let to_an_end = matches!(step, Step::First | Step::Last);
+        if self.go(key).is_some() || to_an_end {
+            return self.step(step, page);
+        }
+        let Some(from) = order.iter().position(|one| one == key) else {
+            return self.step(step, page);
+        };
+        let nearest = match step.towards() {
+            Edge::Start => {
+                let mut before = order.iter().take(from).rev();
+                before.find_map(|one| self.place(one))
+            }
+            Edge::End => order.iter().skip(from).find_map(|one| self.place(one)),
+        };
+        Walked::of(step, nearest.and_then(|at| self.activate(at)))
+    }
+
+    /// Answers what was `pressed`, where it is a key that walks this list.
+    /// With Shift it chooses the rows it walks over, as
+    /// [`step_choosing`](Self::step_choosing) does, and is none of the
+    /// list's where [several](Self::several) may not be chosen.
+    pub fn press(&mut self, pressed: impl Into<Pressed>, page: u32) -> Option<Walked> {
+        let Pressed { key, shift } = pressed.into();
+        let step = Step::of(key, self.axis, self.direction)?;
+        match (shift, self.several) {
+            (false, _) => Some(self.step(step, page)),
+            (true, true) => Some(self.step_choosing(step, page)),
+            (true, false) => None,
+        }
     }
 
     /// How far the list is to be scrolled for the active row to be seen
@@ -419,6 +515,7 @@ impl List {
             heights.before(at).saturating_add(into)
         });
 
+        self.settle();
         let heir = self.active.map(|at| heir(&self.keys, at, &places));
         self.keys = keys;
         self.places = places;
@@ -440,12 +537,18 @@ impl List {
     #[must_use]
     pub fn attributes(&self) -> Vec<Attribute> {
         // A plain list has no line in ARIA.
-        let axis = (self.role != Role::List).then(|| self.axis.name().to_owned());
-        vec![
+        let plain = matches!(self.role, Role::List | Role::Links);
+        let axis = (!plain).then(|| self.axis.name().to_owned());
+        let mut list = vec![
             has("id", &self.id),
-            has("role", self.role.name()),
+            has("role", self.role.list()),
             may("aria-orientation", axis),
-        ]
+        ];
+        if self.role == Role::Listbox {
+            let several = self.several.then(|| "true".to_owned());
+            list.push(may("aria-multiselectable", several));
+        }
+        list
     }
 
     /// The attributes of the element that keeps the browser's focus while
@@ -462,26 +565,46 @@ impl List {
 
     /// The attributes of the element of the row `key`. Its place and how
     /// many there are are among them, since a screen reader counts the rows
-    /// that are drawn and no others.
+    /// that are drawn and no others. In a list of [`Role::Links`] what is
+    /// gone to is the link within, and has its attributes from
+    /// [`link`](Self::link).
     #[must_use]
     pub fn row(&self, key: &str) -> Option<Vec<Attribute>> {
         let at = self.place(key)?;
+        let mut row = vec![
+            has("role", self.role.row()),
+            has("aria-posinset", &at.saturating_add(1).to_string()),
+            has("aria-setsize", &self.keys.len().to_string()),
+        ];
+        if self.role != Role::Links {
+            row.extend(self.reached(at, key));
+        }
+        if self.role == Role::Listbox {
+            row.push(says("aria-selected", self.is_chosen(key)));
+        }
+        Some(row)
+    }
+
+    /// The attributes of the link or the button within the row `key`, in a
+    /// list of [`Role::Links`]. It has no role among them, so that it stays
+    /// what it is.
+    #[must_use]
+    pub fn link(&self, key: &str) -> Option<Vec<Attribute>> {
+        let at = self.place(key).filter(|_| self.role == Role::Links)?;
+        Some(self.reached(at, key).into())
+    }
+
+    /// The attributes by which the element of the row `key`, at `at`, is
+    /// gone to.
+    fn reached(&self, at: usize, key: &str) -> [Attribute; 2] {
         let tab = match self.focus {
             Focus::Roving => Some(if self.stop() == Some(at) { "0" } else { "-1" }),
             Focus::Pointed => None,
         };
-        let chosen = self.chosen.as_deref() == Some(key);
-        let mut row = vec![
+        [
             has("id", &id(&self.id, key)),
-            has("role", self.role.row()),
-            has("aria-posinset", &at.saturating_add(1).to_string()),
-            has("aria-setsize", &self.keys.len().to_string()),
             may("tabindex", tab.map(str::to_owned)),
-        ];
-        if self.role == Role::Listbox {
-            row.push(says("aria-selected", chosen));
-        }
-        Some(row)
+        ]
     }
 }
 
