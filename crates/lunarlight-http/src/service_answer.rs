@@ -21,11 +21,13 @@
 use std::fmt;
 use std::time::Duration;
 
+use lunarlight_said::{Message, Says};
 use lunarlight_secret::withheld::Quoted;
 
 use crate::call::CallError;
 use crate::capped::TooLong;
 use crate::error::HttpError;
+use crate::messages;
 
 /// What a service answered, or why nothing did; nothing of either where an
 /// error is the request's own.
@@ -216,6 +218,23 @@ impl ServiceAnswer {
         match self.status {
             Some(status) => write!(f, " ({status})"),
             None => Ok(()),
+        }
+    }
+
+    /// `reason`, with around it what [`fmt_after`](Self::fmt_after) writes
+    /// after it, as a message: for a client whose own error is one.
+    #[must_use]
+    pub fn around(&self, reason: &dyn Says) -> Message<'static> {
+        if let Some(error) = self.unanswered_by() {
+            return messages::answer_unanswered(reason, error).into_owned();
+        }
+        let said = match self.most() {
+            Some(most) => messages::answer_limit(reason, most).into_owned(),
+            None => Message::of(reason).into_owned(),
+        };
+        match self.status {
+            Some(status) => messages::answer_status(&said, status).into_owned(),
+            None => said,
         }
     }
 }

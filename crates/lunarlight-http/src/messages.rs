@@ -228,3 +228,33 @@ pub(crate) fn unanswered_timed_out<'m>(url: &'m str, reason: &'m str) -> Message
         .private("url", url)
         .private("reason", reason)
 }
+
+/// A service is what a request was sent to. The fault is a message of its own. Unanswered is one of the messages under `unanswered`.
+pub(crate) fn answer_unanswered<'m>(fault: &'m dyn Says, unanswered: &'m dyn Says) -> Message<'m> {
+    let english = format!("{fault}: {unanswered}");
+    Message::new("http.answer.unanswered", english)
+        .public("fault", fault.said())
+        .public("unanswered", unanswered.said())
+}
+
+/// The fault is a message of its own, and says that an answer is longer than is read.
+pub(crate) fn answer_limit(fault: &dyn Says, most: impl Into<Whole>) -> Message<'_> {
+    let most: Whole = most.into();
+    let english = if most.get() == 1 {
+        format!("{fault}, which is {most} byte")
+    } else {
+        format!("{fault}, which is {most} bytes")
+    };
+    Message::new("http.answer.limit", english)
+        .public("fault", fault.said())
+        .public("most", most)
+}
+
+/// A service is what a request was sent to. The fault is a message of its own. The status is the number a service answers with.
+pub(crate) fn answer_status(fault: &dyn Says, status: impl Into<Whole>) -> Message<'_> {
+    let status: Whole = status.into();
+    let english = format!("{fault} ({status})");
+    Message::new("http.answer.status", english)
+        .public("fault", fault.said())
+        .public("status", status)
+}

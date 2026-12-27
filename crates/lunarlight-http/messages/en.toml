@@ -181,3 +181,28 @@ note = "The service is what a request was sent to. The reason is the program's o
 message = "{$url} did not answer in time: {$reason}"
 arguments.url = { kind = "text", shown = "private", holds = "name" }
 arguments.reason = { kind = "text", shown = "private", holds = "words" }
+
+# What a service answered, around a client's own refusal.
+
+[answer.unanswered]
+note = "A service is what a request was sent to. The fault is a message of its own. Unanswered is one of the messages under `unanswered`."
+message = "{$fault}: {$unanswered}"
+arguments.fault = { kind = "message", shown = "public" }
+arguments.unanswered = { kind = "message", shown = "public" }
+
+[answer.limit]
+note = "The fault is a message of its own, and says that an answer is longer than is read."
+message = """
+.input {$most :integer useGrouping=never}
+.match $most
+1 {{{$fault}, which is {$most :integer useGrouping=never} byte}}
+* {{{$fault}, which is {$most :integer useGrouping=never} bytes}}
+"""
+arguments.fault = { kind = "message", shown = "public" }
+arguments.most = { kind = "whole", shown = "public" }
+
+[answer.status]
+note = "A service is what a request was sent to. The fault is a message of its own. The status is the number a service answers with."
+message = "{$fault} ({$status :integer useGrouping=never})"
+arguments.fault = { kind = "message", shown = "public" }
+arguments.status = { kind = "whole", shown = "public" }

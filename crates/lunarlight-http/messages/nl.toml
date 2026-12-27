@@ -191,3 +191,23 @@ source = "f782ae192a9fa814"
 message = "{$url} antwoordde niet op tijd: {$reason}"
 state = "draft"
 source = "075cfef52ebc79cb"
+
+[answer.unanswered]
+message = "{$fault}: {$unanswered}"
+state = "draft"
+source = "f927f526ed550a68"
+
+[answer.limit]
+message = """
+.input {$most :integer useGrouping=never}
+.match $most
+1 {{{$fault}, en dat is {$most :integer useGrouping=never} byte}}
+* {{{$fault}, en dat is {$most :integer useGrouping=never} bytes}}
+"""
+state = "draft"
+source = "3546ae42425fe8b7"
+
+[answer.status]
+message = "{$fault} ({$status :integer useGrouping=never})"
+state = "draft"
+source = "bcf58cfe9e5159ef"

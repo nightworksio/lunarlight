@@ -223,7 +223,26 @@ fn a_message_opens_with_the_reason_then_the_limit_and_the_status() {
     ];
     for (answered, expected) in cases {
         assert_eq!(Opening(&answered).to_string(), expected);
+        let refused = Message::plain("acme.refused", "refused");
+        assert_eq!(answered.around(&refused).english(), expected);
     }
+}
+
+#[test]
+fn an_answer_around_a_reason_keeps_the_reasons_id_within_its_own() {
+    let refused = Message::plain("acme.refused", "refused");
+    let json = |answered: ServiceAnswer| Says::said(&answered.around(&refused)).json();
+    let own = r#"{"id":"acme.refused","arguments":{}}"#;
+    assert_eq!(json(ServiceAnswer::NONE), own);
+    let limit = format!(r#"{{"id":"http.answer.limit","arguments":{{"fault":{own},"most":1}}}}"#);
+    let cut = ServiceAnswer::of(200).cut(TooLong::new(1));
+    assert_eq!(
+        json(cut),
+        format!(r#"{{"id":"http.answer.status","arguments":{{"fault":{limit},"status":200}}}}"#)
+    );
+    let unanswered = json(ServiceAnswer::unanswered(unreached()));
+    assert!(unanswered.starts_with(r#"{"id":"http.answer.unanswered","arguments":{"fault":"#));
+    assert!(unanswered.contains(r#""unanswered":{"id":"http.unanswered.unconnected""#));
 }
 
 /// An error of a client, as one holds its answer.
