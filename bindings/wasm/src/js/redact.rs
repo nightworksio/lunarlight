@@ -338,6 +338,17 @@ pub fn spellings(value: &str, either_case: bool) -> String {
     redact::spellings(value, either_case)
 }
 
+/// Whether one of `keys`, the keys of rules as JSON, is `name`: whether that
+/// name alone says that what is under it is to be removed.
+///
+/// # Errors
+///
+/// An `Error` of kind `request` for keys that are not of the form of keys.
+#[wasm_bindgen(js_name = holdsKey)]
+pub fn holds_key(keys: &str, name: &str) -> Result<bool, JsValue> {
+    redact::holds(keys, name).map_err(thrown)
+}
+
 /// Whether `name`, the bytes of a text's UTF-8, is plainly the name of a
 /// secret and no secret, one a redactor leaves as a reference.
 #[wasm_bindgen(js_name = isReference)]
