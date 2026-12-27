@@ -11,6 +11,7 @@
 
 use std::str;
 
+use lunarlight_secret::withheld::{CREDENTIAL_ENDINGS, CREDENTIAL_LAST_WORDS};
 use lunarlight_testkit::tables::Tables;
 use serde_json::json;
 
@@ -22,10 +23,7 @@ use crate::fields::{
     ABOUT, BELOW, LITERALS, LONGEST_NAME, NESTED, NEXT, NUMBER, ONE_WORD, PLACE, SHORTEST_KEY,
     SHORTEST_PASSWORD, SOURCE, SOURCE_ENDS, WORDS,
 };
-use crate::keys::{
-    ACCOUNTS, CREDENTIAL_ENDINGS, CREDENTIAL_LAST_WORDS, CREDENTIALS, PRIVATE_CONTENT, RESULTS,
-    UNITS,
-};
+use crate::keys::{ACCOUNTS, CREDENTIALS, PRIVATE_CONTENT, RESULTS, UNITS};
 use crate::reference;
 use crate::rules::READINGS;
 use crate::rules::marked::{LONGEST_SHOWN_NAME, SHOWN_NAME_SIGNS};

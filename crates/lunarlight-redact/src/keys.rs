@@ -1,6 +1,9 @@
 //! Keys whose value is removed whatever it looks like.
 
-use lunarlight_secret::withheld::{ACCOUNT_WORDS, CREDENTIAL_WORDS, WHOLE_WORDS, plain_name};
+use lunarlight_secret::withheld::{
+    ACCOUNT_WORDS, CREDENTIAL_ENDINGS, CREDENTIAL_LAST_WORDS, CREDENTIAL_WORDS, WHOLE_WORDS,
+    plain_name,
+};
 
 /// Keys whose value is a credential.
 pub(crate) const CREDENTIALS: &[&str] = &[
@@ -42,29 +45,9 @@ pub(crate) const CREDENTIALS: &[&str] = &[
     "pass",
     "x_amz_signature",
     "x_goog_signature",
+    "x_gotify_key",
+    "openticket_identifier",
 ];
-
-/// What the name of a credential ends with, whatever it is for: `DB_PASSWORD`,
-/// `githubToken`, `PGPASSWORD`. An ending and not a word within, so that
-/// `max_tokens`, `csrf_token_name` and `API_KEY_FILE` are none.
-pub(crate) const CREDENTIAL_ENDINGS: &[&str] = &[
-    "_password",
-    "_passwd",
-    "_pwd",
-    "_wachtwoord",
-    "_passphrase",
-    "_secret",
-    "_token",
-    "_api_key",
-    "_access_key",
-    "_private_key",
-    "_secret_key",
-    "_signing_key",
-];
-
-/// The same, where the ending must be a word of its own: `DB_PASS` and `dbPass`,
-/// and neither `bypass` nor `compass`.
-pub(crate) const CREDENTIAL_LAST_WORDS: &[&str] = &["_pass"];
 
 /// What says how something went, and is no password.
 pub(crate) const RESULTS: &[&str] = &[

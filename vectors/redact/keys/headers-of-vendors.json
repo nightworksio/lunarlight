@@ -1,0 +1,30 @@
+{
+  "component": "redact",
+  "case": "keys/headers-of-vendors",
+  "input": {
+    "value": {
+      "X-Gotify-Key": "given",
+      "openticket_identifier": "given",
+      "x-gitlab-token": "given",
+      "X-Auth-Key": "given",
+      "Idempotency-Key": "given"
+    }
+  },
+  "expect": {
+    "ok": {
+      "value": {
+        "X-Gotify-Key": "[REDACTED]",
+        "openticket_identifier": "[REDACTED]",
+        "x-gitlab-token": "[REDACTED]",
+        "X-Auth-Key": "[REDACTED]",
+        "Idempotency-Key": "given"
+      },
+      "report": {
+        "key:x_gotify_key": 1,
+        "key:openticket_identifier": 1,
+        "key:_token": 1,
+        "key:_auth_key": 1
+      }
+    }
+  }
+}
