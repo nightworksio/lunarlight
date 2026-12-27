@@ -123,6 +123,12 @@
 //! that reads the application's own settings, so that one error tells of
 //! both.
 //!
+//! A component's variables, which `spin.toml` names and a vault may keep, are
+//! `Variables`, secrets as the environment's are: `Reader::new(&Variables)`
+//! reads the component's settings and the application's from them. The setting
+//! `DATABASE_URL` is the variable `database_url`, as Spin names one in lower
+//! case, and a setting whose name no variable has is told with the rest.
+//!
 //! An application that keeps its state in one database wherever it runs
 //! names it with [`Config::new`]. Either way the function sets what else it
 //! knows: how long SQLite is waited for, the certificate authority of its
@@ -190,11 +196,15 @@ mod sent;
 mod start;
 #[cfg(test)]
 mod testing;
+#[cfg(any(test, all(target_os = "wasi", target_env = "p2")))]
+mod variables;
 
 #[cfg(all(target_os = "wasi", target_env = "p2"))]
 mod component;
 #[cfg(all(target_os = "wasi", target_env = "p2"))]
 mod host;
+#[cfg(all(target_os = "wasi", target_env = "p2"))]
+mod spin_variables;
 #[cfg(all(target_os = "wasi", target_env = "p2"))]
 mod until;
 
@@ -202,6 +212,8 @@ mod until;
 pub use component::{scheduled, serve};
 #[cfg(all(target_os = "wasi", target_env = "p2"))]
 pub use host::{Host, HostKvQueue, HostQueue, HostSql};
+#[cfg(all(target_os = "wasi", target_env = "p2"))]
+pub use spin_variables::Variables;
 
 /// What [`export!`] names, which is no part of the crate's API.
 #[cfg(all(target_os = "wasi", target_env = "p2"))]

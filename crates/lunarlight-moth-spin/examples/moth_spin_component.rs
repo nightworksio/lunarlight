@@ -29,7 +29,7 @@ mod component {
     };
     use lunarlight_moth_auth::{AppAuth, Bearer};
     use lunarlight_moth_queue::AppQueues;
-    use lunarlight_moth_spin::{Config, Host, HostKvQueue, HostQueue, HostSql};
+    use lunarlight_moth_spin::{Config, Host, HostKvQueue, HostQueue, HostSql, Variables};
     use lunarlight_moth_webhook::{AppWebhooks, Sending};
     use lunarlight_queue::{
         Consumer, Envelope, Failure, Message, MessageId, Queue, QueueName, Received, Sender, Unfit,
@@ -295,11 +295,10 @@ mod component {
     }
 
     /// The key an operator's bearer tokens are signed with, `TOKEN_KEY` of
-    /// the component's environment. The environment is read as the secret is
-    /// asked for, so it answers when it is first polled.
+    /// the component's variables. Spin answers as the variable is asked for,
+    /// so it answers when it is first polled.
     fn token_key() -> Result<Secret<String>, Unbuilt> {
-        let secrets = EnvSecrets::from_env();
-        match lunarlight_port::poll_once(secrets.get("TOKEN_KEY")) {
+        match lunarlight_port::poll_once(Variables.get("TOKEN_KEY")) {
             Poll::Ready(Ok(key)) => Ok(key),
             Poll::Ready(Err(_)) | Poll::Pending => Err(Unbuilt("the token's key")),
         }
@@ -328,7 +327,7 @@ mod component {
             shown: format!("{host:?}"),
         };
         // Doctor's report opens to a bearer token of an operator's, made
-        // under the key the environment holds. Without one nothing could
+        // under the key the variables hold. Without one nothing could
         // open the route, so there is no component without one.
         let key = SharedKey::from_text(&token_key()?).map_err(|_| Unbuilt("the token's key"))?;
         let keys = Keys::new().hmac("ops-1", key);

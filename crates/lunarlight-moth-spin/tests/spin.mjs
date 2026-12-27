@@ -25,7 +25,7 @@ import { ANSWERED, bounded, started } from "../../lunarlight-moth/tests/hosts.mj
 
 const MODE = process.argv[3] ?? "";
 
-// The key the component's bearer tokens are signed with, its secret TOKEN_KEY.
+// The key the component's bearer tokens are signed with, its variable token_key, a secret.
 const tokenKey = "the operator's key of the tests, 32 bytes or more";
 
 // A bearer token of lunarlight-token's, made as the application's keys read one:
@@ -71,7 +71,10 @@ const component = (name) => `[component.${name}]
 source = "app.wasm"
 sqlite_databases = ["default"]
 key_value_stores = ["default"]
-${server}`;
+${server}
+[component.${name}.variables]
+token_key = "{{ token_key }}"
+`;
 
 // Spin keeps the database `default` in `.spin` beside the manifest, so an
 // application in a directory of its own starts with an empty one, which both
@@ -85,6 +88,9 @@ writeFileSync(
 [application]
 name = "lunarlight-moth-spin-app"
 version = "0.0.0"
+
+[variables]
+token_key = { required = true, secret = true }
 
 [[trigger.http]]
 route = "/..."
@@ -110,8 +116,10 @@ try {
   const instance = () =>
     started(
       (port) => {
-        const up = ["up", "--listen", `127.0.0.1:${port}`, "--env", `TOKEN_KEY=${tokenKey}`];
-        const host = spawn("spin", up, { cwd: home, stdio: ["ignore", "ignore", "inherit"] });
+        const up = ["up", "--listen", `127.0.0.1:${port}`];
+        // Where Spin reads a variable no other provider keeps.
+        const env = { ...process.env, SPIN_VARIABLE_TOKEN_KEY: tokenKey };
+        const host = spawn("spin", up, { cwd: home, env, stdio: ["ignore", "ignore", "inherit"] });
         hosts.push(host);
         return host;
       },
