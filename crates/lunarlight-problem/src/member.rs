@@ -24,7 +24,7 @@ pub const MOST_MEMBER_DEPTH: usize = 32;
 
 /// The members a document writes itself, which no extension member is
 /// named as: those RFC 9457 defines, and those every problem here has.
-const RESERVED: [&str; 12] = [
+const RESERVED: [&str; 16] = [
     "type",
     "title",
     "status",
@@ -37,6 +37,10 @@ const RESERVED: [&str; 12] = [
     "retry_after",
     "cause",
     "message",
+    "state",
+    "remedies",
+    "steps",
+    "detail_withheld",
 ];
 
 /// What JSON lets stand around a value.

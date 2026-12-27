@@ -5,7 +5,7 @@ use super::*;
 mod acme {
     crate::codes! {
         index: "https://acme.example/errors",
-        ACME_E10 = { status: 503, severity: Warning, exit: 3, title: "Ten", docs: "Docs ten." },
+        ACME_E10 = { status: 503, severity: Warning, exit: 3, title: "Ten", means: "It is ten.", docs: "Docs ten." },
         ACME_E9 = { status: 409, title: "Nine", docs: "Docs nine.\n", retired: "2.0" },
         FIRST = "ABLE-1" { status: 400, title: "One", docs: "Docs \"one\"." }
     }
@@ -16,7 +16,7 @@ const FILE: &str = r#"{
   "codes": [
     {"code":"ABLE-1","type":"https://acme.example/errors#able-1","status":400,"title":"One","docs":"Docs \"one\"."},
     {"code":"ACME_E9","type":"https://acme.example/errors#acme_e9","status":409,"title":"Nine","docs":"Docs nine.\n","retired":"2.0"},
-    {"code":"ACME_E10","type":"https://acme.example/errors#acme_e10","status":503,"severity":"warning","exit":3,"title":"Ten","docs":"Docs ten."}
+    {"code":"ACME_E10","type":"https://acme.example/errors#acme_e10","status":503,"severity":"warning","exit":3,"title":"Ten","docs":"Docs ten.","means":"It is ten."}
   ]
 }
 "#;
@@ -43,6 +43,8 @@ Retired in 2.0: nothing raises it any more.
 ## `ACME_E10`
 
 **Ten** (HTTP 503, warning, exit 3)
+
+It is ten.
 
 Docs ten.
 "#;
@@ -107,7 +109,7 @@ fn a_file_that_is_not_an_index_of_this_version_is_not_read() {
         refused(&FILE.replace("docs", "doc")),
         (
             Category::Data,
-            "unknown field `doc`, expected one of `code`, `type`, `status`, `severity`, `exit`, `title`, `docs`, `retired` at line 4 column 97".to_owned()
+            "unknown field `doc`, expected one of `code`, `type`, `status`, `severity`, `exit`, `title`, `docs`, `means`, `retired` at line 4 column 97".to_owned()
         )
     );
 }
@@ -258,4 +260,16 @@ fn the_filter_fails_where_the_page_cannot_be_written() {
     let mut errors = Vec::new();
     assert_eq!(filter(&mut FILE.as_bytes(), &mut full, &mut errors), 1);
     assert_eq!(errors, b"");
+}
+
+#[test]
+fn a_code_that_is_said_to_mean_nothing_is_refused() {
+    let blank = changed(|entry| entry.means = Some(" ".to_owned()));
+    let refused = blank.after(&Index::default()).unwrap_err();
+    assert_eq!(
+        refused.refusals(),
+        [Refusal::Unexplained("ACME_E10".to_owned())]
+    );
+    let silent = changed(|entry| entry.means = None);
+    assert!(silent.after(&index()).is_ok());
 }

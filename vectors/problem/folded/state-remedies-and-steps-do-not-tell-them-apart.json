@@ -1,0 +1,55 @@
+{
+  "component": "problem",
+  "case": "folded/state-remedies-and-steps-do-not-tell-them-apart",
+  "input": {
+    "problems": [
+      {
+        "declared": {
+          "code": "ACME_E0001",
+          "status": 502,
+          "title": "Not sent",
+          "docs": "Try again.",
+          "index": "https://acme.example/errors"
+        },
+        "what": "w",
+        "means": "m",
+        "todo": "t"
+      },
+      {
+        "declared": {
+          "code": "ACME_E0001",
+          "status": 502,
+          "title": "Not sent",
+          "docs": "Try again.",
+          "index": "https://acme.example/errors"
+        },
+        "what": "w",
+        "means": "m",
+        "todo": "t",
+        "state": "unknown",
+        "todo_at": "x",
+        "remedies": [
+          {
+            "action": "a"
+          }
+        ],
+        "steps": [
+          {
+            "name": "s",
+            "came": "done"
+          }
+        ]
+      }
+    ]
+  },
+  "expect": {
+    "ok": [
+      {
+        "code": "ACME_E0001",
+        "what": "w",
+        "times": 2,
+        "said": "this happened 2 times"
+      }
+    ]
+  }
+}

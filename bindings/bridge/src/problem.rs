@@ -199,6 +199,7 @@ fn code(declared: Declared) -> Result<Code, Failure> {
         exit,
         title: kept_for_good(declared.title),
         docs: kept_for_good(declared.docs),
+        means: None,
         index: kept_for_good(index),
         retired: None,
     }));
@@ -532,6 +533,7 @@ mod tests {
             exit: FAILURE,
             title: "t",
             docs: "d",
+            means: None,
             index: "https://acme.example/errors",
             retired: None,
         }));

@@ -26,7 +26,7 @@ use std::io::{self, Read, Write};
 
 use serde::{Deserialize, Serialize};
 
-use crate::code::{Declaration, FAILURE, Severity, exits_with, explained};
+use crate::code::{Declaration, FAILURE, Severity, exits_with, explained, means_something};
 
 mod refused;
 
@@ -78,6 +78,10 @@ pub struct Entry {
     pub title: String,
     /// What it means and what to do about it, in Markdown.
     pub docs: String,
+    /// What a problem with it means for its reader, whatever happened in
+    /// particular. Nothing where its docs alone say it.
+    #[serde(skip_serializing_if = "Option::is_none", default)]
+    pub means: Option<String>,
     /// When it stopped being raised. Nothing while it is raised.
     #[serde(skip_serializing_if = "Option::is_none", default)]
     pub retired: Option<String>,
@@ -124,6 +128,7 @@ impl From<&Declaration> for Entry {
             exit: (declared.exit != FAILURE).then_some(declared.exit),
             title: declared.title.to_owned(),
             docs: declared.docs.to_owned(),
+            means: declared.means.map(str::to_owned),
             retired: declared.retired.map(str::to_owned),
         }
     }
@@ -165,6 +170,7 @@ impl Index {
         for (at, entry) in self.codes.iter().enumerate() {
             if !explained(&entry.code, entry.status, &entry.title, &entry.docs)
                 || !exits_with(entry.exit.unwrap_or(FAILURE))
+                || !means_something(entry.means.as_deref())
             {
                 refusals.push(Refusal::Unexplained(entry.code.clone()));
             }
@@ -223,6 +229,8 @@ impl Entry {
             ..
         } = self;
         let docs = docs.trim();
+        let means = self.means.as_ref();
+        let means = means.map_or_else(String::new, |means| format!("{}\n\n", means.trim()));
         // Only where a code says something of either, so a page of codes
         // that say nothing of them has nothing of them on it.
         let severity = severity.map_or_else(String::new, |severity| format!(", {severity}"));
@@ -230,7 +238,9 @@ impl Entry {
         let retired = self.retired.as_ref().map_or_else(String::new, |when| {
             format!("\nRetired in {when}: nothing raises it any more.\n")
         });
-        format!("\n## `{code}`\n\n**{title}** (HTTP {status}{severity}{exit})\n\n{docs}\n{retired}")
+        format!(
+            "\n## `{code}`\n\n**{title}** (HTTP {status}{severity}{exit})\n\n{means}{docs}\n{retired}"
+        )
     }
 }
 

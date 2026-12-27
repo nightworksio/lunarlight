@@ -27,6 +27,13 @@ What is here:
   catalog: its document holds each one's id and arguments beside
   the English, in the member `message`, so whoever reads it can say it
   in another language. `Sentences` are what was said.
+- What a problem says beyond its explanation, where there is more:
+  where it stands, a `State`; each other `Remedy` to try, and where
+  it is done; and each `Step` of the work it ended part-way, with what
+  it `Came` to. A document of a problem that says none holds none.
+- `Wire`, the form a problem is written in for whoever called. An
+  application chooses it: `Rfc9457`, the problem document, or one of
+  its own.
 - `codes!`, which declares a project's codes, each a `Code` with
   everything that is published about it.
 - `folded`, which says the same problem once, with how many times it

@@ -37,6 +37,7 @@ impl Default for Code {
             exit: FAILURE,
             title: "",
             docs: "",
+            means: None,
             index: "",
             retired: None,
         };
@@ -255,6 +256,7 @@ fn kept(declared: &Declared<'_>) -> &'static Declaration {
         exit: declared.exit,
         title: leaked(declared.title),
         docs: leaked(declared.docs),
+        means: None,
         index: leaked(declared.index),
         retired: declared.retired.map(leaked),
     }));

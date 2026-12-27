@@ -1,0 +1,14 @@
+{
+  "component": "problem",
+  "case": "declared/blank-means",
+  "input": {
+    "code": "A",
+    "status": 400,
+    "title": "title",
+    "docs": "docs",
+    "means": " \t"
+  },
+  "expect": {
+    "ok": false
+  }
+}

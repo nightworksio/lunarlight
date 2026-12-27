@@ -3,14 +3,23 @@
 //! # The shape of a vector
 //!
 //! A problem is written as `{ "declared", "what", "means", "todo" }`, with
-//! `detail`, `retry_after_ms`, `cause` and `members` where it has them. `declared` is
+//! `detail`, `retry_after_ms`, `cause`, `members`, `state`, `todo_at`,
+//! `remedies`, `steps` and `marking_detail` where it has them. `declared` is
 //! its code as a registry declares it: `{ "code", "status", "title",
 //! "docs", "index" }`, with `severity` (`"advisory"`, `"warning"`,
 //! `"error"` or `"critical"`) and `exit` where they are not the code's
-//! defaults, `"error"` and `1`. `retry_after_ms` is the wait before asking
+//! defaults, `"error"` and `1`, and with `means` where it says what a
+//! problem with the code means. `retry_after_ms` is the wait before asking
 //! again, in milliseconds. `cause` is a problem. `members` is a list of
 //! its extension members in the order they are given, each `[name,
 //! value]`, the value the JSON text it is given as.
+//!
+//! `state` is where it stands, by its word, and `todo_at` where its `todo`
+//! is done. `remedies` is what else there is to do, each `{ "action" }`
+//! with a `place` where it has one. `steps` is what each step of the work
+//! it ended came to, each `{ "name", "came" }` with `because` and `lasting`
+//! where it says them. `marking_detail` is whether its document is to say
+//! that it has a detail.
 //!
 //! - `document/…`: `input` is `{ "problem" }`. `expect` is
 //!   `{ "ok": { "document", "text", "exit" } }`: the problem document it
@@ -47,8 +56,8 @@ mod runner {
 
     use lunarlight_backoff::Backoff;
     use lunarlight_problem::{
-        Code, Declaration, FAILURE, MemberError, Problem, Retry, Severity, exits_with, explained,
-        folded,
+        Came, Code, Declaration, FAILURE, MemberError, Problem, Remedy, Retry, Severity, State,
+        Step, exits_with, explained, folded, means_something,
     };
     use lunarlight_testkit::vectors::Vector;
     use serde::Deserialize;
@@ -65,6 +74,7 @@ mod runner {
         index: Option<String>,
         severity: Option<String>,
         exit: Option<u8>,
+        means: Option<String>,
     }
 
     /// The severity a vector names by its word, as the crate writes it, and
@@ -95,6 +105,68 @@ mod runner {
         retry_after_ms: Option<u64>,
         cause: Option<Box<Written>>,
         members: Option<Vec<(String, String)>>,
+        state: Option<String>,
+        todo_at: Option<String>,
+        remedies: Option<Vec<Tried>>,
+        steps: Option<Vec<Stepped>>,
+        marking_detail: Option<bool>,
+    }
+
+    /// Something else to do, as a vector writes it.
+    #[derive(Deserialize)]
+    #[serde(deny_unknown_fields)]
+    struct Tried {
+        action: String,
+        place: Option<String>,
+    }
+
+    /// A step as a vector writes one.
+    #[derive(Deserialize)]
+    #[serde(deny_unknown_fields)]
+    struct Stepped {
+        name: String,
+        came: String,
+        because: Option<String>,
+        lasting: Option<bool>,
+    }
+
+    impl Tried {
+        fn remedy(self) -> Remedy {
+            let remedy = Remedy::new(self.action);
+            match self.place {
+                Some(place) => remedy.at(&place),
+                None => remedy,
+            }
+        }
+    }
+
+    impl Stepped {
+        /// The step, what it came to named by the word the crate writes.
+        fn step(self) -> Step {
+            let every = [Came::Done, Came::Skipped, Came::Failed, Came::NotReached];
+            let came = every.into_iter().find(|came| came.as_str() == self.came);
+            let mut step = Step::new(self.name, came.expect("a word of the crate's"));
+            if let Some(word) = self.because {
+                step = step.because(word);
+            }
+            if self.lasting == Some(true) {
+                step = step.lasting();
+            }
+            step
+        }
+    }
+
+    /// The state a vector names by its word, as the crate writes it.
+    fn state(word: &str) -> State {
+        let every = [
+            State::Actionable,
+            State::Guided,
+            State::Remediable,
+            State::Unknown,
+            State::Suppressed,
+        ];
+        let named = every.into_iter().find(|state| state.as_str() == word);
+        named.expect("a word of the crate's")
     }
 
     /// A string that lives as long as the test, as a declared code's do.
@@ -112,6 +184,7 @@ mod runner {
                 exit: self.exit.unwrap_or(FAILURE),
                 title: kept(self.title),
                 docs: kept(self.docs),
+                means: self.means.map(kept),
                 index: kept(self.index.expect("a problem's code names its index")),
                 retired: None,
             };
@@ -131,6 +204,21 @@ mod runner {
             }
             if let Some(cause) = self.cause {
                 problem = problem.caused_by(cause.problem()?);
+            }
+            if let Some(word) = self.state {
+                problem = problem.in_state(state(&word));
+            }
+            if let Some(place) = self.todo_at {
+                problem = problem.todo_at(&place);
+            }
+            for tried in self.remedies.unwrap_or_default() {
+                problem = problem.or_try(tried.remedy());
+            }
+            if let Some(steps) = self.steps {
+                problem = problem.with_steps(steps.into_iter().map(Stepped::step));
+            }
+            if self.marking_detail == Some(true) {
+                problem = problem.marking_detail();
             }
             for (name, value) in self.members.unwrap_or_default() {
                 problem = problem.with_member(&name, &value)?;
@@ -228,7 +316,8 @@ mod runner {
                 &declared.title,
                 &declared.docs,
             );
-            Json::from(explains && exits_with(declared.exit.unwrap_or(FAILURE)))
+            let means = means_something(declared.means.as_deref());
+            Json::from(explains && means && exits_with(declared.exit.unwrap_or(FAILURE)))
         } else {
             panic!("{case} is no kind of case this runner knows");
         };

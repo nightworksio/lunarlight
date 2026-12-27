@@ -28,6 +28,36 @@ impl Code {
         self.0.code
     }
 
+    /// What it means for its reader, whichever problem it is the code of: the
+    /// sentence it is declared with, and its docs where it has none.
+    ///
+    /// It is what a problem says it means where there is nothing more
+    /// particular to say, given by name as any other:
+    ///
+    /// ```
+    /// use lunarlight_problem::Problem;
+    ///
+    /// lunarlight_problem::codes! {
+    ///     index: "https://acme.example/errors",
+    ///     ACME_E0001 = {
+    ///         status: 409,
+    ///         title: "Shipped",
+    ///         means: "The order cannot be changed.",
+    ///         docs: "Return it instead.",
+    ///     }
+    /// }
+    ///
+    /// let problem = Problem::new(ACME_E0001, "Order 7 shipped.", ACME_E0001.means(), "Return it.");
+    /// assert_eq!(problem.means(), "The order cannot be changed.");
+    /// ```
+    #[must_use]
+    pub const fn means(self) -> &'static str {
+        match self.0.means {
+            Some(means) => means,
+            None => self.0.docs,
+        }
+    }
+
     /// Everything published about it.
     #[must_use]
     pub const fn declaration(self) -> &'static Declaration {
@@ -118,6 +148,9 @@ pub struct Declaration {
     /// What it means and what to do about it, for a reader who meets the code
     /// with no context. Markdown.
     pub docs: &'static str,
+    /// What a problem with it means for its reader, in a sentence, whatever
+    /// happened in particular. Nothing where its docs alone say it.
+    pub means: Option<&'static str>,
     /// The URL of the page the code is explained on.
     pub index: &'static str,
     /// When it stopped being raised, as a version or a date. Nothing while it
@@ -145,6 +178,18 @@ pub const fn explained(code: &str, status: u16, title: &str, docs: &str) -> bool
         && matches!(status, 400..=599)
         && !title.trim_ascii().is_empty()
         && !docs.trim_ascii().is_empty()
+}
+
+/// Whether what a code is declared to mean says something: where it is given,
+/// it is not blank.
+///
+/// For [`codes!`](crate::codes), which refuses to compile one that is.
+#[must_use]
+pub const fn means_something(means: Option<&str>) -> bool {
+    match means {
+        Some(means) => !means.trim_ascii().is_empty(),
+        None => true,
+    }
 }
 
 /// Whether a process may exit with `exit` to say it ended on a problem: from
@@ -214,6 +259,10 @@ const fn named_with(byte: u8) -> bool {
 /// project's to choose, so that a script that reads nothing but `$?` can tell
 /// the problems it cares about apart, and it is from 1 to 125.
 ///
+/// What it means for its reader is said once for every problem with it by
+/// `means: "…",` after its title, which [`Code::means`](crate::Code::means)
+/// answers.
+///
 /// A code whose spelling is not a constant's is written after the `=`:
 /// `ALREADY_SHIPPED = "ORDER-1" { … }`. A project with codes in several
 /// modules declares each module's own, and hands the index every `CODES`.
@@ -272,6 +321,7 @@ macro_rules! codes {
                 $(severity: $severity:ident,)?
                 $(exit: $exit:literal,)?
                 title: $title:literal,
+                $(means: $means:literal,)?
                 docs: $docs:literal
                 $(, retired: $retired:literal)?
                 $(,)?
@@ -294,6 +344,10 @@ macro_rules! codes {
                     " exits as a success or as a shell would: a code exits with 1 to 125",
                 ),
             );
+            const _: () = assert!(
+                $crate::means_something($crate::codes!(@said $($means)?)),
+                concat!(stringify!($name), " is declared to mean something, and a blank says nothing"),
+            );
             $crate::codes! {
                 @constant [$($retired)?] $name, $title, $crate::Declaration {
                     code: $crate::codes!(@spelled $name $($code)?),
@@ -302,6 +356,7 @@ macro_rules! codes {
                     exit: $crate::codes!(@exit $($exit)?),
                     title: $title,
                     docs: $docs,
+                    means: $crate::codes!(@said $($means)?),
                     index: $index,
                     retired: None,
                 }
@@ -316,8 +371,9 @@ macro_rules! codes {
             exit: $crate::codes!(@exit $($exit)?),
             title: $title,
             docs: $docs,
+            means: $crate::codes!(@said $($means)?),
             index: $index,
-            retired: $crate::codes!(@retired $($retired)?),
+            retired: $crate::codes!(@said $($retired)?),
         }),+];
 
         // The index is often made in a test alone, and a code is declared
@@ -337,8 +393,8 @@ macro_rules! codes {
     (@severity $severity:ident) => { $crate::Severity::$severity };
     (@exit) => { $crate::FAILURE };
     (@exit $exit:literal) => { $exit };
-    (@retired) => { None };
-    (@retired $retired:literal) => { Some($retired) };
+    (@said) => { None };
+    (@said $said:literal) => { Some($said) };
 }
 
 #[cfg(test)]

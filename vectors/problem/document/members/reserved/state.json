@@ -1,0 +1,27 @@
+{
+  "component": "problem",
+  "case": "document/members/reserved/state",
+  "input": {
+    "problem": {
+      "declared": {
+        "code": "ACME_E0001",
+        "status": 502,
+        "title": "Not sent",
+        "docs": "Try again.",
+        "index": "https://acme.example/errors"
+      },
+      "what": "w",
+      "means": "m",
+      "todo": "t",
+      "members": [
+        [
+          "state",
+          "1"
+        ]
+      ]
+    }
+  },
+  "expect": {
+    "error": "reserved"
+  }
+}

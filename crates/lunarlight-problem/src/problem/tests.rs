@@ -5,6 +5,7 @@ use lunarlight_said::{Message, Said, Sentence};
 use serde_json::json;
 
 use super::*;
+use crate::step::Came;
 
 crate::codes! {
     index: "https://acme.example/errors",
@@ -401,4 +402,118 @@ fn a_cause_is_in_other_words_where_it_has_them() {
     let one = one.translated(&say).unwrap();
     assert_eq!(one.what(), "<acme.shipped.what>");
     assert_eq!(one.cause().map(Problem::what), Some(a_problem().what()));
+}
+
+#[test]
+fn a_problem_says_each_thing_to_do_the_most_likely_first() {
+    let problem = a_problem();
+    let first = Remedy::new(problem.todo());
+    assert_eq!(problem.remedies(), std::slice::from_ref(&first));
+    let other = Remedy::new("Call the carrier.").at("/carrier");
+    let last = Remedy::new("Wait.");
+    let problem = problem.or_try(other.clone()).or_try(last.clone());
+    assert_eq!(problem.remedies(), [first.clone(), other.clone(), last]);
+    assert_eq!(
+        (other.action(), other.place()),
+        ("Call the carrier.", Some("/carrier"))
+    );
+    assert_eq!((first.place(), first.said()), (None, None));
+    let placed = a_problem_of_messages().todo_at("/orders/7").remedies();
+    assert_eq!(placed[0].place(), Some("/orders/7"));
+    assert_eq!(placed[0].said().map(Said::id), Some("acme.shipped.todo"));
+}
+
+#[test]
+fn a_problem_is_the_reader_s_to_act_on_until_it_is_said_to_stand_elsewhere() {
+    assert_eq!(a_problem().state(), State::Actionable);
+    assert_eq!(
+        a_problem().or_try(Remedy::new("a")).state(),
+        State::Actionable
+    );
+    let suppressed = a_problem().in_state(State::Suppressed);
+    assert_eq!(suppressed.state(), State::Suppressed);
+    assert_eq!(State::Suppressed.to_string(), "suppressed");
+}
+
+#[test]
+fn a_problem_holds_what_each_step_of_the_work_came_to() {
+    assert_eq!(a_problem().steps(), []);
+    let charge = Step::new("charge", Came::Done).lasting();
+    let label = Step::new("label", Came::Failed).because("unreachable");
+    let problem = a_problem().with_steps([label.clone()]);
+    let problem = problem.with_steps([charge.clone(), label.clone()]);
+    assert_eq!(problem.steps(), [charge.clone(), label.clone()]);
+    assert_eq!((charge.name(), charge.came()), ("charge", Came::Done));
+    assert_eq!((charge.reason(), charge.lasts()), (None, true));
+    assert_eq!(
+        (label.reason(), label.lasts()),
+        (Some("unreachable"), false)
+    );
+    assert_eq!(Came::NotReached.to_string(), "not_reached");
+}
+
+#[test]
+fn a_detail_is_marked_where_there_is_one_and_it_was_asked() {
+    let detailed = a_problem().with_detail("token=hunter2");
+    assert!(!detailed.marks_detail());
+    assert!(!a_problem().marking_detail().marks_detail());
+    let marked = detailed.marking_detail();
+    assert!(marked.marks_detail());
+    let document = marked.document();
+    assert!(
+        document.ends_with(r#","detail_withheld":true}"#),
+        "{document}"
+    );
+    assert!(!document.contains("token"), "{document}");
+}
+
+/// A problem whose other remedy and one of whose steps are messages too.
+fn a_problem_of_more_messages() -> Problem {
+    let call = Sentence::plain("acme.call", "Call the carrier.");
+    let label = Sentence::plain("acme.label", "The label");
+    a_problem_of_messages()
+        .todo_at("/orders/7")
+        .or_try(Remedy::saying(&call).at("/carrier"))
+        .with_steps([
+            Step::new("charge", Came::Done),
+            Step::saying(&label, Came::Failed).because("late").lasting(),
+        ])
+}
+
+#[test]
+fn a_remedy_and_a_step_that_are_messages_say_so_in_the_document() {
+    let document = a_problem_of_more_messages().document();
+    let said = concat!(
+        r#""remedies":[{"action":"Return it.","place":"/orders/7","#,
+        r#""message":{"action":{"id":"acme.shipped.todo","arguments":{}}}},"#,
+        r#"{"action":"Call the carrier.","place":"/carrier","#,
+        r#""message":{"action":{"id":"acme.call","arguments":{}}}}],"#,
+        r#""steps":[{"name":"charge","came":"done"},"#,
+        r#"{"name":"The label","came":"failed","because":"late","lasting":true,"#,
+        r#""message":{"name":{"id":"acme.label","arguments":{}}}}],"message":{"#,
+    );
+    assert!(document.contains(said), "{document}");
+}
+
+#[test]
+fn each_remedy_and_each_step_is_in_the_words_of_the_whole() {
+    let problem = a_problem_of_more_messages();
+    let other = problem
+        .translated(&|said| Some(format!("<{}>", said.id())))
+        .unwrap();
+    let remedies = other.remedies();
+    let actions: Vec<&str> = remedies.iter().map(Remedy::action).collect();
+    assert_eq!(actions, ["<acme.shipped.todo>", "<acme.call>"]);
+    let places: Vec<_> = remedies.iter().map(Remedy::place).collect();
+    assert_eq!(places, [Some("/orders/7"), Some("/carrier")]);
+    let steps: Vec<&str> = other.steps().iter().map(Step::name).collect();
+    assert_eq!(steps, ["charge", "<acme.label>"]);
+    assert_eq!(other.steps()[1].reason(), Some("late"));
+    assert_eq!(other.steps()[1].said(), problem.steps()[1].said());
+    for missing in ["acme.call", "acme.label"] {
+        let most = |said: &Said<'_>| (said.id() != missing).then(String::new);
+        assert_eq!(problem.translated(&most), None, "{missing}");
+    }
+    let plain = a_problem_of_messages().or_try(Remedy::new("Wait."));
+    assert_eq!(plain.translated(&|_| Some(String::new())), None);
 }

@@ -9,7 +9,10 @@ use serde::{Serialize, Serializer};
 
 use crate::code::{Code, Severity};
 use crate::member::{MemberError, Members};
+use crate::remedy::Remedy;
 use crate::sentences::Sentences;
+use crate::state::State;
+use crate::step::Step;
 use crate::withheld::Quoted;
 
 /// Something that went wrong, in the form its reader can act on.
@@ -32,7 +35,11 @@ use crate::withheld::Quoted;
 /// | `detail` | what happened |
 /// | `code`, `means`, `todo` | the rest of the explanation |
 /// | `severity` | the code's severity |
+/// | `state` | where it [stands](State), where the reader cannot simply act on it |
 /// | `retry_after` | whole seconds until asking again may succeed, where it is known |
+/// | `remedies` | each [thing to do](Remedy), the most likely first and `todo` that one, where there are more or one names its place |
+/// | `steps` | each [step](Step) of the work it ended part-way, with what it came to |
+/// | `detail_withheld` | `true` where it has a detail and [says so](Self::marking_detail) |
 /// | `message` | what `detail`, `means` and `todo` say in no language, each an id and its public arguments, where they are messages |
 /// | `cause` | the problem that led to this one, as a document of its own, where there is one |
 /// | each extension member | the JSON it was given with, after the others, in the order they were given |
@@ -70,6 +77,16 @@ struct Beside {
     /// What its technical detail says in no language, where it is a
     /// message.
     detail: Option<Said<'static>>,
+    /// Where it stands.
+    state: State,
+    /// Where what to do is done.
+    place: Option<Quoted>,
+    /// What else there is to do.
+    others: Vec<Remedy>,
+    /// What each step came to.
+    steps: Vec<Step>,
+    /// Whether its document says that it has a detail.
+    marking: bool,
 }
 
 impl Problem {
@@ -144,9 +161,8 @@ impl Problem {
         todo: &Sentence<'_>,
     ) -> Self {
         let beside = Beside {
-            members: Members::default(),
             said: Some(Sentences::of(what, means, todo)),
-            detail: None,
+            ..Beside::default()
         };
         Self {
             beside: Some(Box::new(beside)),
@@ -181,6 +197,68 @@ impl Problem {
         let beside = detailed.beside.get_or_insert_default();
         beside.detail = Some(detail.said().into_owned());
         detailed
+    }
+
+    /// The problem, its document saying in `detail_withheld` that there is a
+    /// detail which is not in it: for a caller who may ask whoever runs the
+    /// service for the rest. A problem with no detail says nothing of one.
+    ///
+    /// Nothing says it unasked, as that there is more to know is itself
+    /// something a stranger learns.
+    #[must_use]
+    pub fn marking_detail(self) -> Self {
+        self.with(|beside| beside.marking = true)
+    }
+
+    /// The problem, standing where `state` says.
+    #[must_use]
+    pub fn in_state(self, state: State) -> Self {
+        self.with(|beside| beside.state = state)
+    }
+
+    /// The problem, naming where what to do is done, as [`Remedy::at`] names
+    /// it of another remedy.
+    #[must_use]
+    pub fn todo_at(self, place: &str) -> Self {
+        self.with(|beside| beside.place = Some(Quoted::new(place)))
+    }
+
+    /// The problem, with `remedy` to try where those before it did not help.
+    #[must_use]
+    pub fn or_try(self, remedy: Remedy) -> Self {
+        self.with(|beside| beside.others.push(remedy))
+    }
+
+    /// The problem, with what each step of the work it ended came to, in the
+    /// order of the work and in place of any it was given before.
+    ///
+    /// ```
+    /// use lunarlight_problem::{Came, Problem, Step};
+    ///
+    /// lunarlight_problem::codes! {
+    ///     index: "https://acme.example/errors",
+    ///     ACME_E0001 = { status: 502, title: "Not sent", docs: "Try again." }
+    /// }
+    ///
+    /// let problem = Problem::new(ACME_E0001, "The order was not sent.", "m", "t").with_steps([
+    ///     Step::new("charge", Came::Done).lasting(),
+    ///     Step::new("label", Came::Failed).because("unreachable"),
+    ///     Step::new("mail", Came::NotReached),
+    /// ]);
+    /// assert!(problem.document().ends_with(
+    ///     r#""steps":[{"name":"charge","came":"done","lasting":true},{"name":"label","came":"failed","because":"unreachable"},{"name":"mail","came":"not_reached"}]}"#
+    /// ));
+    /// ```
+    #[must_use]
+    pub fn with_steps(self, steps: impl IntoIterator<Item = Step>) -> Self {
+        self.with(|beside| beside.steps = steps.into_iter().collect())
+    }
+
+    /// The problem, with what it holds beside its explanation as `change`
+    /// leaves it.
+    fn with(mut self, change: impl FnOnce(&mut Beside)) -> Self {
+        change(self.beside.get_or_insert_default());
+        self
     }
 
     /// The problem `code` an error is: what happened, what it means and
@@ -269,7 +347,10 @@ impl Problem {
     /// The problem with its three sentences in other words, as `say` puts
     /// each into the language of whoever reads the document, or nothing
     /// where it was not made of messages or `say` has none for one of them:
-    /// a problem is told in one language.
+    /// a problem is told in one language, its other
+    /// [remedies](Self::remedies) and the names of its [steps](Self::steps)
+    /// too. A remedy that is no message leaves the whole as it was; a step
+    /// that is none is called by an id, which stands.
     ///
     /// All else is as it was, what the sentences say in no language and the
     /// detail with it, so the log of a problem is written from the one this
@@ -300,6 +381,12 @@ impl Problem {
         translated.what = what?.into_boxed_str();
         translated.means = means?.into_boxed_str();
         translated.todo = todo?.into_boxed_str();
+        if let Some(beside) = &mut translated.beside {
+            let others = beside.others.iter().map(|remedy| remedy.translated(say));
+            beside.others = others.collect::<Option<_>>()?;
+            let steps = beside.steps.iter().map(|step| step.translated(say));
+            beside.steps = steps.collect::<Option<_>>()?;
+        }
         if let Some(cause) = &mut translated.cause
             && let Some(other) = cause.translated(say)
         {
@@ -314,6 +401,12 @@ impl Problem {
     #[must_use]
     pub fn detail_said(&self) -> Option<&Said<'static>> {
         self.beside.as_ref()?.detail.as_ref()
+    }
+
+    /// Its remedies, where they say more than its `todo` does.
+    fn told_remedies(&self) -> Option<Vec<Remedy>> {
+        let beside = self.beside.as_ref()?;
+        (beside.place.is_some() || !beside.others.is_empty()).then(|| self.remedies())
     }
 
     /// The kind of problem it is.
@@ -341,10 +434,49 @@ impl Problem {
         &self.means
     }
 
-    /// What to do about it.
+    /// What to do about it: the first of its [remedies](Self::remedies).
     #[must_use]
     pub fn todo(&self) -> &str {
         &self.todo
+    }
+
+    /// Each thing to do about it, the most likely first: what
+    /// [`todo`](Self::todo) says, and each given with
+    /// [`or_try`](Self::or_try).
+    #[must_use]
+    pub fn remedies(&self) -> Vec<Remedy> {
+        let beside = self.beside.as_deref();
+        let first = Remedy {
+            action: self.todo.clone(),
+            place: beside.and_then(|beside| beside.place.clone()),
+            said: self.said().map(|said| said.todo().clone()),
+        };
+        let others = beside.map(|beside| beside.others.as_slice());
+        let others = others.unwrap_or_default().iter().cloned();
+        std::iter::once(first).chain(others).collect()
+    }
+
+    /// Where it stands: what the reader can do about it, unless it was said
+    /// to stand elsewhere.
+    #[must_use]
+    pub fn state(&self) -> State {
+        let beside = self.beside.as_deref();
+        beside.map_or_else(State::default, |beside| beside.state)
+    }
+
+    /// What each step of the work it ended came to, in the order of the
+    /// work, or none where it ended no work of steps.
+    #[must_use]
+    pub fn steps(&self) -> &[Step] {
+        let beside = self.beside.as_deref();
+        beside.map_or(&[], |beside| beside.steps.as_slice())
+    }
+
+    /// Whether its document says that it has a detail which is not in it:
+    /// where it [marks](Self::marking_detail) one and has one.
+    #[must_use]
+    pub fn marks_detail(&self) -> bool {
+        self.detail.is_some() && self.beside.as_ref().is_some_and(|beside| beside.marking)
     }
 
     /// The underlying technical detail, available but never leading.
@@ -450,8 +582,20 @@ impl Serialize for Problem {
         document.serialize_entry("severity", declared.severity.as_str())?;
         // Only where there is something to say: a member that is there with
         // nothing in it reads as a wait of no time, or a cause that is empty.
+        if self.state() != State::default() {
+            document.serialize_entry("state", self.state().as_str())?;
+        }
         if let Some(wait) = self.retry_after {
             document.serialize_entry("retry_after", &wait.as_secs())?;
+        }
+        if let Some(remedies) = self.told_remedies() {
+            document.serialize_entry("remedies", &remedies)?;
+        }
+        if !self.steps().is_empty() {
+            document.serialize_entry("steps", self.steps())?;
+        }
+        if self.marks_detail() {
+            document.serialize_entry("detail_withheld", &true)?;
         }
         if let Some(said) = self.said() {
             document.serialize_entry("message", said)?;

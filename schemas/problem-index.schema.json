@@ -47,6 +47,13 @@
           "maximum": 125,
           "minimum": 1
         },
+        "means": {
+          "description": "What a problem with it means for its reader, whatever happened in\nparticular. Nothing where its docs alone say it.",
+          "type": [
+            "string",
+            "null"
+          ]
+        },
         "retired": {
           "description": "When it stopped being raised. Nothing while it is raised.",
           "type": [

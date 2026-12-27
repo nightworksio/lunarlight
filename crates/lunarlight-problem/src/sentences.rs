@@ -1,7 +1,7 @@
 //! What a problem says, in no language.
 
 use lunarlight_said::{Said, Says, Sentence};
-use serde::ser::{Error as _, SerializeMap};
+use serde::ser::SerializeMap;
 use serde::{Serialize, Serializer};
 use serde_json::value::RawValue;
 
@@ -47,6 +47,25 @@ impl Sentences {
     }
 }
 
+/// What one text says in no language, under the name `.0` its document gives
+/// the text itself.
+pub(crate) struct OneSaid<'s>(pub(crate) &'static str, pub(crate) &'s Said<'static>);
+
+impl Serialize for OneSaid<'_> {
+    fn serialize<S: Serializer>(&self, serializer: S) -> Result<S::Ok, S::Error> {
+        let Self(name, said) = self;
+        let mut written = serializer.serialize_map(Some(1))?;
+        written.serialize_entry(name, &json::<S::Error>(said)?)?;
+        written.end()
+    }
+}
+
+/// `said` as the JSON it writes.
+fn json<E: serde::ser::Error>(said: &Said<'_>) -> Result<Box<RawValue>, E> {
+    // What a message writes is JSON, so none is refused here.
+    RawValue::from_string(said.json()).map_err(E::custom)
+}
+
 impl Serialize for Sentences {
     fn serialize<S: Serializer>(&self, serializer: S) -> Result<S::Ok, S::Error> {
         let mut written = serializer.serialize_map(Some(3))?;
@@ -55,9 +74,7 @@ impl Serialize for Sentences {
             ("means", &self.means),
             ("todo", &self.todo),
         ] {
-            // What a message writes is JSON, so none is refused here.
-            let json = RawValue::from_string(said.json()).map_err(S::Error::custom)?;
-            written.serialize_entry(name, &json)?;
+            written.serialize_entry(name, &json::<S::Error>(said)?)?;
         }
         written.end()
     }

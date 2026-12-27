@@ -20,7 +20,7 @@ mod acme {
             retired: "2.0",
         },
         EMPTY_CART = "CART-1" { status: 400, severity: Advisory, title: "The cart is empty", docs: "Add something." },
-        LATE = { status: 504, exit: 125, title: "Late", docs: "Wait." }
+        LATE = { status: 504, exit: 125, title: "Late", means: "It is on its way.", docs: "Wait." }
     }
 }
 
@@ -38,6 +38,7 @@ fn a_code_shows_as_it_is_spelled_and_carries_what_is_published_about_it() {
             exit: FAILURE,
             title: "The order has already shipped",
             docs: "Return it instead.",
+            means: None,
             index: "https://acme.example/errors",
             retired: None,
         }
@@ -119,4 +120,20 @@ fn severity_is_named_the_same_everywhere_and_ordered_by_how_much_it_matters() {
     assert_eq!(named, ["advisory", "warning", "error", "critical"]);
     assert!(all.is_sorted());
     assert_eq!(Severity::default(), Severity::Error);
+}
+
+#[test]
+fn a_code_means_what_it_is_declared_to_and_its_docs_where_it_says_nothing() {
+    assert_eq!(acme::LATE.means(), "It is on its way.");
+    assert_eq!(acme::ACME_E0001.means(), "Return it instead.");
+    let listed = acme::CODES.iter().filter_map(|one| one.means);
+    assert_eq!(listed.collect::<Vec<_>>(), ["It is on its way."]);
+    for (means, something) in [
+        (None, true),
+        (Some("a"), true),
+        (Some(""), false),
+        (Some(" \n"), false),
+    ] {
+        assert_eq!(means_something(means), something, "{means:?}");
+    }
 }

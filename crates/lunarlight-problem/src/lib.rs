@@ -25,6 +25,13 @@
 //!   catalog: its document holds each one's id and arguments beside
 //!   the English, in the member `message`, so whoever reads it can say it
 //!   in another language. [`Sentences`] are what was said.
+//! - What a problem says beyond its explanation, where there is more:
+//!   where it stands, a [`State`]; each other [`Remedy`] to try, and where
+//!   it is done; and each [`Step`] of the work it ended part-way, with what
+//!   it [`Came`] to. A document of a problem that says none holds none.
+//! - [`Wire`], the form a problem is written in for whoever called. An
+//!   application chooses it: [`Rfc9457`], the problem document, or one of
+//!   its own.
 //! - [`codes!`], which declares a project's codes, each a [`Code`] with
 //!   everything that is published about it.
 //! - [`folded`], which says the same problem once, with how many times it
@@ -87,8 +94,11 @@ pub mod plural;
 mod problem;
 #[cfg(feature = "rand")]
 mod rand;
+mod remedy;
 mod secret;
 mod sentences;
+mod state;
+mod step;
 #[cfg(feature = "units")]
 mod units;
 // The one constant the twins read is the index's version.
@@ -96,16 +106,21 @@ mod units;
 #[cfg(feature = "index")]
 mod tables;
 mod tried;
+mod wire;
 
-pub use code::{Code, Declaration, FAILURE, Severity, exits_with, explained};
+pub use code::{Code, Declaration, FAILURE, Severity, exits_with, explained, means_something};
 pub use folded::{Repeated, folded};
 pub use lunarlight_secret::withheld;
 pub use member::{
     MOST_MEMBER_BYTES, MOST_MEMBER_DEPTH, MOST_MEMBER_NAME, MOST_MEMBERS, MemberError,
 };
 pub use problem::{Explain, Problem};
+pub use remedy::Remedy;
 pub use sentences::Sentences;
+pub use state::State;
+pub use step::{Came, Step};
 pub use tried::{Retry, still_failing};
+pub use wire::{Rfc9457, Wire};
 
 /// The files of this crate's catalog, each its name and its text, for
 /// `lunarlight_catalog::Catalog::read`. By it an application puts
