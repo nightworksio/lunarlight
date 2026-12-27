@@ -64,6 +64,15 @@
 //!   seed by `tests/drawn.rs`. `expect` is `{ "ok": [ … ] }`, for each in its
 //!   order `{ "address", "path" }`: what is shown of it as the plain text of
 //!   a URL, as `address/` has it, and as a path.
+//! - `repeated/…`: `input` is `{ "repeated", "front", "bytes" }`: pieces, of
+//!   each of which two texts are made, as many of it as `bytes` holds whole,
+//!   `alone` and `behind` a word of `bytes` times `front`. A text of one piece
+//!   is what a reader that begins again at each piece reads the square of.
+//!   `expect` is `{ "ok": [ … ] }`, for each piece in its order `{ "alone",
+//!   "behind" }`, each `{ "address", "path", "withheld" }`: how many bytes are
+//!   shown of the text as the path of a URL, `https://a/` in front of it, as a
+//!   path and as lines of prose. Each language reads these pieces for a test
+//!   of the time they take as well (`tests/repeated.rs`).
 //! - `redaction/…`: `input` is `{ "redaction" }`, a secret's name, or
 //!   `null` for none. `expect` is `{ "ok": <text> }`, what `redaction`
 //!   writes for it: `[REDACTED:NAME]` with the name as it is, or
@@ -126,6 +135,36 @@ mod runner {
             })
         };
         json!({ "ok": input.texts.iter().map(shown).collect::<Vec<_>>() })
+    }
+
+    #[derive(Deserialize)]
+    #[serde(deny_unknown_fields)]
+    struct Repeated {
+        #[serde(rename = "repeated")]
+        pieces: Vec<String>,
+        front: String,
+        bytes: usize,
+    }
+
+    fn repeated(input: Json) -> Json {
+        let Repeated {
+            pieces,
+            front,
+            bytes,
+        } = serde_json::from_value(input).unwrap();
+        let shown = |text: &str| {
+            json!({
+                "address": SecretText::plain(format!("https://a/{text}")).without_credentials().len(),
+                "path": path_without_credentials(text).len(),
+                "withheld": withheld_text(text).len(),
+            })
+        };
+        let both = |piece: &String| {
+            let alone = piece.repeat(bytes / piece.len());
+            let behind = format!("{}{alone}", front.repeat(bytes));
+            json!({ "alone": shown(&alone), "behind": shown(&behind) })
+        };
+        json!({ "ok": pieces.iter().map(both).collect::<Vec<_>>() })
     }
 
     #[derive(Deserialize)]
@@ -421,6 +460,7 @@ mod runner {
             Some("address") => address(input),
             Some("path") => path(input),
             Some("drawn") => drawn(input),
+            Some("repeated") => repeated(input),
             Some("redaction") => redacted(input),
             Some("expired") => expired(input),
             _ => panic!("{case}: no such kind of case"),
