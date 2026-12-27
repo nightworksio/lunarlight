@@ -10,7 +10,7 @@ from typing import Any
 
 import pytest
 
-from lunarlight.redact import Gate, Learned, Redactor
+from lunarlight.redact import MARKER, Alike, Gate, Leak, Learned, Redactor, is_reference, spelled
 from lunarlight.secret import Secret, SecretText
 from lunarlight_testing import raising
 
@@ -51,3 +51,23 @@ def test_no_traceback_shows_a_secret(call: Callable[[], object]) -> None:
     shown = raising(call)
     assert "lunarlight/redact/__init__.py" in shown
     assert VALUE not in shown
+
+
+def test_half_of_a_character_beside_a_secret_is_read_as_the_twins_read_it() -> None:
+    # A text that is no UTF-8 reads in Python with halves of characters in
+    # it, and Python's own error of it would carry the whole text.
+    text = f"\udcff {VALUE}"
+    redactor = Redactor(known=[KNOWN])
+    assert redactor.text(text) == f"\ufffd {MARKER}"
+    assert redactor.texts([text]) == [f"\ufffd {MARKER}"]
+    assert [secret.expose() for secret in redactor.taken(text)] == [VALUE]
+    assert [found.offset for found in redactor.scan(text)] == [4]
+    gate = Gate([KNOWN])
+    assert gate.finds(text)
+    assert not gate.finds("\udcff")
+    with pytest.raises(Leak):
+        gate.check(text)
+    assert gate.redacted(redactor, text).text == f"\ufffd {MARKER}"
+    assert Alike().difference_json('"\udcff"', '"\ufffd"') is None
+    assert spelled("\udcff", "url") == "%EF%BF%BD"
+    assert not is_reference("API_TOKEN\udcff")

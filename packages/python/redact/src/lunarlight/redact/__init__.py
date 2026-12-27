@@ -32,7 +32,7 @@ from typing import Any, Final, NamedTuple, final
 
 import lunarlight_native
 from lunarlight.secret import REDACTED, Secret, SecretText, instant
-from lunarlight_native import Failed, Failure, Fault
+from lunarlight_native import Failed, Failure, Fault, whole
 from lunarlight_native import _native as native
 
 __all__ = [
@@ -429,14 +429,14 @@ class Redactor:
     def text(self, text: str, report: Report | None = None) -> str:
         """``text`` without what the rules match, with what each rule took
         counted into ``report``."""
-        answer = json.loads(self._native.text(text))
+        answer = json.loads(self._native.text(whole(text)))
         _counted(report, answer["report"])
         return str(answer["text"])
 
     def texts(self, texts: Iterable[str], report: Report | None = None) -> list[str]:
         """Each of ``texts`` as :meth:`text` answers it, with one crossing
         into the engine for all of them."""
-        answers = json.loads(self._native.texts(json.dumps(list(texts))))
+        answers = json.loads(self._native.texts(json.dumps([whole(text) for text in texts])))
         for answer in answers:
             _counted(report, answer["report"])
         return [str(answer["text"]) for answer in answers]
@@ -444,14 +444,14 @@ class Redactor:
     def taken(self, text: str) -> list[Secret]:
         """What :meth:`text` takes out of ``text``: what each marker it writes
         stands for, in their order, each held as a secret."""
-        return [Secret(value) for value in json.loads(self._native.taken(text))]
+        return [Secret(value) for value in json.loads(self._native.taken(whole(text)))]
 
     def scan(self, text: str) -> list[Sighting]:
         """Every secret the rules find in ``text``, in the order they stand:
         what :meth:`taken` takes, told without a part of it, so a check that
         refuses a recording or a log says what leaked and may be read by
         anyone. A marker already in ``text`` is no secret."""
-        return [Sighting(**found) for found in json.loads(self._native.scan(text))]
+        return [Sighting(**found) for found in json.loads(self._native.scan(whole(text)))]
 
     def value(self, value: Any, report: Report | None = None) -> Any:
         """The JSON value ``value``, as :func:`json.dumps` writes it, without
@@ -564,7 +564,7 @@ class Gate:
 
     def finds(self, text: str | bytes) -> bool:
         """Whether ``text`` holds a secret, however it is written in it."""
-        return self._native.finds(text.encode() if isinstance(text, str) else text)
+        return self._native.finds(whole(text).encode() if isinstance(text, str) else text)
 
     def check(self, text: str) -> Checked:
         """``text``, where it holds no secret.
@@ -572,7 +572,7 @@ class Gate:
         :raises Leak: where it holds one.
         """
         try:
-            return Checked(_PASSED, self._native.check(text))
+            return Checked(_PASSED, self._native.check(whole(text)))
         except Failure as failure:
             raise _raised(failure) from None
 
@@ -583,7 +583,7 @@ class Gate:
         :raises Leak: where it holds one all the same.
         """
         try:
-            return Checked(_PASSED, self._native.redacted(redactor._native, text))
+            return Checked(_PASSED, self._native.redacted(redactor._native, whole(text)))
         except Failure as failure:
             raise _raised(failure) from None
 
@@ -610,7 +610,7 @@ class Alike:
     def difference_json(self, held: str, taken: str) -> list[str] | None:
         """:meth:`difference` of two values written as JSON."""
         try:
-            pointers: list[str] | None = json.loads(self._native.difference(held, taken))
+            pointers: list[str] | None = json.loads(self._native.difference(whole(held), whole(taken)))
         except Failure as failure:
             raise _raised(failure) from None
         return pointers
@@ -779,7 +779,7 @@ def spelled(value: str, spelling: str) -> str:
         likely meant.
     """
     try:
-        return native.redact_spelled(spelling, value)
+        return native.redact_spelled(spelling, whole(value))
     except Failure as failure:
         raise _raised(failure) from None
 
@@ -802,4 +802,4 @@ def is_reference(name: str | bytes) -> bool:
     such as ``SERVER_TOKEN``. A program that keeps secrets by name holds its
     names to this, so that none is a value a redactor would take. A text is
     read as its UTF-8."""
-    return native.redact_is_reference(name.encode() if isinstance(name, str) else name)
+    return native.redact_is_reference(whole(name).encode() if isinstance(name, str) else name)
