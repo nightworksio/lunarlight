@@ -146,6 +146,13 @@ wasm *FEATURES:
 page *ARGS:
     .github/scripts/page.sh {{ARGS}}
 
+# Not part of `ci`: it installs icu4x-datagen, which downloads CLDR's data,
+# and builds a module for each list of languages.
+
+# What each of LANGUAGES adds to a wasm module that formats in it.
+locale-sizes *LANGUAGES:
+    python3 .github/scripts/locale_sizes.py {{LANGUAGES}}
+
 # Not part of `ci`: Fastly Compute's target, wasm32-wasip1, is not one the
 # toolchain file installs, and moth-hosts.sh adds it with rustup.
 

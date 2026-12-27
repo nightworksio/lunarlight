@@ -72,7 +72,7 @@ lunarlight/
                           parts of TODO.md (todo/), component guides
   .github/                workflows (check-release, check-wrappers, ci,
                           codeql, fuzz, kit, kit-php, kit-rust, kit-ts,
-                          php, pins, python, red, release, scorecard,
+                          locale-sizes, php, pins, python, red, release, scorecard,
                           security, sonar, trend, whole), the
                           scripts they share with the justfile, and the
                           tools' pins (tools.json)

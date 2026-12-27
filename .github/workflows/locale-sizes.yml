@@ -1,0 +1,32 @@
+# What each language a wasm module formats in adds to it, measured when it is
+# asked for: locale_sizes.py builds a module of messageformat for a few
+# languages and for every one, and writes their sizes to the run's summary.
+# Nothing is held to a size here, so no push or pull request runs it.
+name: locale-sizes
+
+on:
+  workflow_dispatch:
+    inputs:
+      languages:
+        description: The languages, separated by spaces, the first of them in every module
+        default: en nl de fr ar ja
+
+permissions: {}
+
+jobs:
+  locale-sizes:
+    runs-on: ubuntu-latest
+    timeout-minutes: 90
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - run: .github/scripts/wasm-bindgen.sh --install
+      - run: .github/scripts/install-tool.sh wasm-opt
+      - env:
+          LANGUAGES: ${{ inputs.languages }}
+        run: |
+          read -ra languages <<<"$LANGUAGES"
+          python3 .github/scripts/locale_sizes.py "${languages[@]}"
