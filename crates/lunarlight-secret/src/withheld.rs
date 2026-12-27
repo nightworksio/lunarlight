@@ -58,6 +58,8 @@ pub use names::{
 pub use quoted::Quoted;
 pub use said::QuotedSaid;
 
+use std::borrow::Cow;
+
 use crate::secret::REDACTED;
 use jwt::jwt_in;
 use logins::Logins;
@@ -163,7 +165,8 @@ impl<'a> Withholder<'a> {
     pub fn withheld_by(&self, line: &str, vouched_for: &dyn Fn(&str) -> bool) -> String {
         // A JWT is known by its shape wherever it stands, before the line is read for a
         // name: no list vouches for one.
-        let line = &self.without_tokens(line);
+        let line = self.without_tokens(line);
+        let line = line.as_ref();
         let Some((at, separator)) = line
             .char_indices()
             .find(|(_, character)| *character == ':' || *character == '=')
@@ -211,9 +214,14 @@ impl<'a> Withholder<'a> {
     /// one. A query nobody reads is a smaller loss than a key everybody can.
     #[must_use]
     pub fn without_query(&self, value: &str) -> String {
+        self.queryless(value).into_owned()
+    }
+
+    /// [`Self::without_query`], which most values pass as they are.
+    fn queryless<'v>(&self, value: &'v str) -> Cow<'v, str> {
         match value.split_once('?') {
-            None => value.to_owned(),
-            Some((address, _)) => format!("{address}?{}", self.marker),
+            None => Cow::Borrowed(value),
+            Some((address, _)) => Cow::Owned(format!("{address}?{}", self.marker)),
         }
     }
 
@@ -238,8 +246,9 @@ impl<'a> Withholder<'a> {
     /// was percent-encoded into the path. So does a JWT.
     #[must_use]
     pub fn without_credentials(&self, value: &str) -> String {
-        let shown = within_path(&self.addressed(value), |path| self.without_given(path));
-        self.without_fragment(&self.without_query(&shown))
+        let addressed = self.addressed(value);
+        let given = within_path(&addressed, |path| self.without_given(path));
+        self.without_fragment(&self.queryless(&given)).into_owned()
     }
 
     /// The text of a URL, whole or not, with every place it can carry a credential in
@@ -277,8 +286,10 @@ impl<'a> Withholder<'a> {
             Some(rest) => (self.marker, rest),
             None => ("", path),
         };
-        let shown = self.without_given(&self.without_keys(&self.without_logins(path)));
-        let shown = self.without_parameters(&self.without_query(&shown));
+        let keyless = self.without_keys(&self.without_logins(path));
+        let given = self.without_given(&keyless);
+        let queryless = self.queryless(&given);
+        let shown = self.without_parameters(&queryless);
         format!("{login}{shown}")
     }
 
@@ -289,27 +300,30 @@ impl<'a> Withholder<'a> {
     /// and a log line keeps it from nobody. Only in an address, and only where the
     /// fragment holds a parameter or a key: `#top` and `#/settings` are a place on a page, and
     /// a `#` in prose is a number or a language.
-    fn without_fragment(&self, value: &str) -> String {
+    fn without_fragment<'v>(&self, value: &'v str) -> Cow<'v, str> {
         match value.split_once('#') {
-            Some((address, _)) if address.contains("://") => self.without_parameters(value),
-            _ => value.to_owned(),
+            Some((address, _)) if logins::address(address).is_some() => {
+                self.without_parameters(value)
+            }
+            _ => Cow::Borrowed(value),
         }
     }
 
     /// The same value with what follows its `#` withheld where it holds a parameter or is
     /// a key.
-    fn without_parameters(&self, value: &str) -> String {
+    fn without_parameters<'v>(&self, value: &'v str) -> Cow<'v, str> {
         match value.split_once('#') {
             Some((address, fragment)) if holds_a_credential(fragment) => {
-                format!("{address}#{}", self.marker)
+                Cow::Owned(format!("{address}#{}", self.marker))
             }
-            _ => value.to_owned(),
+            _ => Cow::Borrowed(value),
         }
     }
 
     /// The same value with the login and the path keys of its addresses withheld.
     fn addressed(&self, value: &str) -> String {
-        within_path(&self.without_logins(value), |path| self.without_keys(path))
+        let loginless = self.without_logins(value);
+        within_path(&loginless, |path| Cow::Owned(self.without_keys(path))).into_owned()
     }
 
     /// The same value with the login in front of every host in it withheld, or the
@@ -318,13 +332,13 @@ impl<'a> Withholder<'a> {
     /// An address inside another's path may be percent-encoded, and so may the `@` that
     /// closes a login, so each is found in what the value stands for, and what is not
     /// withheld is kept as it is written.
-    fn without_logins(&self, value: &str) -> String {
-        let mut shown = String::with_capacity(value.len());
+    fn without_logins<'v>(&self, value: &'v str) -> Cow<'v, str> {
+        let mut shown = String::new();
         let read = escaped::read(value);
         let (mut written, mut standing) = (Logins::new(value), Logins::new(&read));
         let (mut kept, mut raw, mut stood) = (0_usize, 0_usize, 0_usize);
         let next = |from: usize| {
-            let found = read.get(from..)?.find("://")?;
+            let found = logins::address(read.get(from..)?)?;
             Some(from.saturating_add(found))
         };
         while let Some(found) = next(stood) {
@@ -350,8 +364,12 @@ impl<'a> Withholder<'a> {
                 raw = at;
             }
         }
+        // Of a value without a login nothing was taken yet.
+        if shown.is_empty() {
+            return Cow::Borrowed(value);
+        }
         shown.push_str(value.get(kept..).unwrap_or_default());
-        shown
+        Cow::Owned(shown)
     }
 
     /// `path`, with its query and its fragment, with every segment that is a key
@@ -362,77 +380,65 @@ impl<'a> Withholder<'a> {
     fn without_keys(&self, path: &str) -> String {
         let (path, tail) = address::path_and_tail(path);
         let path = self.without_tokens(path);
+        let mut shown = String::with_capacity(path.len().saturating_add(tail.len()));
         let mut announced = Announced::default();
-        let segments: Vec<String> = path
-            .split('/')
-            .map(|segment| {
-                let (name, given) = address::name_and_given(segment);
+        for (at, segment) in path.split('/').enumerate() {
+            if at > 0 {
+                shown.push('/');
+            }
+            let (name, given) = address::name_and_given(segment);
+            if is_passed_over(&escaped::read(name)) {
                 // An empty segment is none, nor is one a client takes out, and stands
                 // between a name and its credential.
-                if is_passed_over(&escaped::read(name)) {
-                    return segment.to_owned();
-                }
+                shown.push_str(name);
+            } else if announced.credential && !names::is_a_key_name(name) {
                 // What follows a credential's name is the credential, whole, whatever it
                 // says, but for another name.
-                if announced.credential && !names::is_a_key_name(name) {
-                    announced = Announced::default();
-                    return format!("{}{given}", self.withheld_piece(name));
-                }
-                let shown = self.without_pieces(name, &mut announced);
-                format!("{shown}{given}")
-            })
-            .collect();
-        format!("{}{tail}", segments.join("/"))
+                announced = Announced::default();
+                shown.push_str(self.withheld_piece(name));
+            } else {
+                self.push_pieces(&mut shown, name, &mut announced);
+            }
+            shown.push_str(given);
+        }
+        shown.push_str(tail);
+        shown
     }
 
-    /// `name`, a segment's, with every part of it that is a key withheld. A `/` that is
-    /// percent-encoded parts it as one does a path, and `announced` is what the part in
-    /// front says of the next.
-    fn without_pieces(&self, name: &str, announced: &mut Announced) -> String {
-        let mut shown = String::with_capacity(name.len());
+    /// Adds `name`, a segment's, to what is `shown`, with every part of it that is a key
+    /// withheld. A `/` that is percent-encoded parts it as one does a path, and
+    /// `announced` is what the part in front says of the next.
+    fn push_pieces(&self, shown: &mut String, name: &str, announced: &mut Announced) {
         let mut rest = name;
         loop {
             let slash = rest
-                .match_indices("%2")
+                .match_indices('%')
                 .map(|(at, _)| at)
                 .find(|&at| rest.get(at..).is_some_and(opens_with_a_slash));
             let (piece, back) = rest.split_at(slash.unwrap_or(rest.len()));
             let standing = escaped::read(piece);
-            let keyed = !is_passed_over(&standing) && self.is_keyed(&standing, announced);
-            if keyed {
-                shown.push_str(&self.withheld_piece(piece));
+            let keyed = !is_passed_over(&standing) && is_keyed(&standing, announced);
+            shown.push_str(if keyed {
+                self.withheld_piece(piece)
             } else {
-                shown.push_str(piece);
-            }
+                piece
+            });
             let Some((slash, after)) = back.split_at_checked("%2F".len()) else {
-                return shown;
+                return;
             };
             shown.push_str(slash);
             rest = after;
         }
     }
 
-    /// `piece` of a path, a credential, withheld, or as it is where it is empty or an
-    /// earlier pass withheld it.
-    fn withheld_piece(&self, piece: &str) -> String {
+    /// What is shown of `piece` of a path, a credential: the marker, or `piece` as it is
+    /// where it is empty or an earlier pass withheld it.
+    fn withheld_piece<'p>(&'p self, piece: &'p str) -> &'p str {
         if self.already_withheld(&escaped::read(piece)) {
-            piece.to_owned()
+            piece
         } else {
-            self.marker.to_owned()
+            self.marker
         }
-    }
-
-    /// Whether `standing`, a part of a path, is a credential, by itself or by what is
-    /// `announced` in front of it, which is then what it says of the next.
-    fn is_keyed(&self, standing: &str, announced: &mut Announced) -> bool {
-        let keyed = announced.credential && !names::is_a_key_name(standing)
-            || key::reads_as_key(standing, announced.commit)
-            || self.without_tokens(standing) != standing;
-        *announced = Announced {
-            credential: !keyed && names::names_a_key(standing),
-            commit: !keyed && names::names_a_commit(standing),
-        };
-        keyed
     }
 
     /// `path`, with its query and its fragment, with the parameters of each of its
@@ -441,16 +447,26 @@ impl<'a> Withholder<'a> {
     /// For a value that is a URL, and no part of [`Self::withheld`]: in prose, what
     /// follows a `;` is as often the next pair of a connection string, which the setting
     /// rule reads by its name.
-    fn without_given(&self, path: &str) -> String {
-        let (path, tail) = address::path_and_tail(path);
-        let segments: Vec<String> = path
-            .split('/')
-            .map(|segment| match address::name_and_given(segment) {
-                (name, "") => name.to_owned(),
-                (name, given) => format!("{name}{}{}", address::opener(given), self.marker),
-            })
-            .collect();
-        format!("{}{tail}", segments.join("/"))
+    fn without_given<'v>(&self, path: &'v str) -> Cow<'v, str> {
+        let (segments, tail) = address::path_and_tail(path);
+        // Parameters open with one of the two, and most paths hold neither.
+        if !segments.contains([';', '%']) {
+            return Cow::Borrowed(path);
+        }
+        let mut shown = String::with_capacity(path.len());
+        for (at, segment) in segments.split('/').enumerate() {
+            if at > 0 {
+                shown.push('/');
+            }
+            let (name, given) = address::name_and_given(segment);
+            shown.push_str(name);
+            if !given.is_empty() {
+                shown.push_str(address::opener(given));
+                shown.push_str(self.marker);
+            }
+        }
+        shown.push_str(tail);
+        Cow::Owned(shown)
     }
 
     /// Whether what stands after a separator is the marker itself, left by an earlier
@@ -530,7 +546,7 @@ impl<'a> Withholder<'a> {
             let queried = self.queried(&paired).unwrap_or(paired);
             let shown = self.without_fragment(&queried);
             if shown != token {
-                safe.push(shown);
+                safe.push(shown.into_owned());
                 continue;
             }
             // `api_key: abc123`: the value is the next token along, and only where what
@@ -628,7 +644,7 @@ impl Withholder<'_> {
     /// A JWT turns up bare in a sentence, with no name in front of it to say what it
     /// is, and its shape says it alone. No word of a sentence has that shape, so this
     /// rule fires in prose where the others wait for a name.
-    fn without_tokens(&self, text: &str) -> String {
+    fn without_tokens<'v>(&self, text: &'v str) -> Cow<'v, str> {
         let mut shown = String::new();
         let mut at = 0;
         while let Some(token) = jwt_in(text, at) {
@@ -636,8 +652,11 @@ impl Withholder<'_> {
             shown.push_str(self.marker);
             at = token.end;
         }
+        if at == 0 {
+            return Cow::Borrowed(text);
+        }
         shown.push_str(text.get(at..).unwrap_or_default());
-        shown
+        Cow::Owned(shown)
     }
 }
 
@@ -656,6 +675,19 @@ struct Announced {
     commit: bool,
 }
 
+/// Whether `standing`, a part of a path, is a credential, by itself or by what is
+/// `announced` in front of it, which is then what it says of the next.
+fn is_keyed(standing: &str, announced: &mut Announced) -> bool {
+    let keyed = announced.credential && !names::is_a_key_name(standing)
+        || key::reads_as_key(standing, announced.commit)
+        || jwt_in(standing, 0).is_some();
+    *announced = Announced {
+        credential: !keyed && names::names_a_key(standing),
+        commit: !keyed && names::names_a_commit(standing),
+    };
+    keyed
+}
+
 /// Whether `segment` is none: an empty one, or one that a client takes out of a path.
 fn is_passed_over(segment: &str) -> bool {
     matches!(segment, "" | "." | "..")
@@ -667,14 +699,18 @@ fn opens_with_a_slash(text: &str) -> bool {
 }
 
 /// `value` with its path as `shown` answers it, where it is an address with a path.
-fn within_path(value: &str, shown: impl Fn(&str) -> String) -> String {
-    match address::parts(value) {
-        Some(address::Parts {
-            scheme,
-            authority,
-            path,
-        }) => format!("{scheme}://{authority}/{}", shown(path)),
-        None => value.to_owned(),
+fn within_path<'v>(value: &'v str, shown: impl Fn(&'v str) -> Cow<'v, str>) -> Cow<'v, str> {
+    let Some(address::Parts {
+        scheme,
+        authority,
+        path,
+    }) = address::parts(value)
+    else {
+        return Cow::Borrowed(value);
+    };
+    match shown(path) {
+        Cow::Borrowed(_) => Cow::Borrowed(value),
+        Cow::Owned(path) => Cow::Owned(format!("{scheme}://{authority}/{path}")),
     }
 }
 

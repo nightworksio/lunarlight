@@ -120,7 +120,7 @@ pub const KEY_PREFIXES: &[(&str, &str, usize)] = &[
 pub const KEY_KINDED: &[&str] = &["sk-ant-"];
 
 /// What parts the pieces of a name or of a key.
-pub(crate) const JOINTS: &str = "_:.=+-";
+pub(crate) const JOINTS: [char; 6] = ['_', ':', '.', '=', '+', '-'];
 
 /// The fewest and the most letters of a key's kind, and the digits of its version.
 const LEAST_KIND: usize = 2;
@@ -136,13 +136,18 @@ struct Kinds {
 }
 
 impl Kinds {
-    /// The kinds `text`, of ASCII letters and digits, holds.
+    /// The kinds `text` holds.
     fn of(text: &str) -> Self {
-        Self {
-            digit: text.bytes().any(|byte| byte.is_ascii_digit()),
-            capital: text.bytes().any(|byte| byte.is_ascii_uppercase()),
-            small: text.bytes().any(|byte| byte.is_ascii_lowercase()),
-        }
+        text.bytes().fold(Self::default(), |kinds, byte| Self {
+            digit: kinds.digit || byte.is_ascii_digit(),
+            capital: kinds.capital || byte.is_ascii_uppercase(),
+            small: kinds.small || byte.is_ascii_lowercase(),
+        })
+    }
+
+    /// Whether there are two of them or three.
+    fn are_mixed(self) -> bool {
+        self.digit && (self.capital || self.small) || self.capital && self.small
     }
 
     /// The kinds of either.
@@ -157,7 +162,7 @@ impl Kinds {
 
 /// Whether `character` parts the pieces of a name or of a key.
 fn joins(character: char) -> bool {
-    JOINTS.contains(character)
+    JOINTS.contains(&character)
 }
 
 /// Whether `text` reads as a key rather than as a name: it opens a word with what a
@@ -168,35 +173,73 @@ fn joins(character: char) -> bool {
 ///
 /// `after_a_commit_word` is whether forty hexadecimal digits in it are a commit's hash.
 pub(super) fn reads_as_key(text: &str, after_a_commit_word: bool) -> bool {
+    // Most segments are a word or two, and are let go by their length.
+    if text.len() < SHORTEST {
+        return false;
+    }
     let text = parted(text);
-    let runs: Vec<&str> = text
-        .split(|character: char| !character.is_ascii_alphanumeric() && !joins(character))
-        .filter(|run| !run.is_empty())
-        .collect();
-    opens_as_a_key(&text)
-        || runs.iter().any(|run| is_drawn(run, after_a_commit_word))
-        || is_drawn(&runs.join("_"), after_a_commit_word)
+    opens_as_a_key(&text) || holds_a_drawn_run(&text, after_a_commit_word)
+}
+
+/// The fewest bytes of a text that reads as a key: those of the shortest of
+/// [`KEY_PREFIXES`] with what follows it, which a run drawn at random is longer than.
+const SHORTEST: usize = 15;
+
+/// Whether a run of `text` is drawn at random, or all its runs together are.
+fn holds_a_drawn_run(text: &str, after_a_commit_word: bool) -> bool {
+    // Of one kind of characters, each piece is a word or a number.
+    if !Kinds::of(text).are_mixed() {
+        return false;
+    }
+    let runs = || {
+        text.split(|character: char| !character.is_ascii_alphanumeric() && !joins(character))
+            .filter(|run| !run.is_empty())
+    };
+    if runs().any(|run| is_drawn(run.len(), run.split(joins), after_a_commit_word)) {
+        return true;
+    }
+    // Two and more are one run together, with a joint between each two.
+    let together = runs().fold(0_usize, |length, run| {
+        length.saturating_add(run.len()).saturating_add(1)
+    });
+    let pieces = runs().flat_map(|run| run.split(joins));
+    runs().nth(1).is_some() && is_drawn(together.saturating_sub(1), pieces, after_a_commit_word)
 }
 
 /// Whether a word of `text` opens with one of [`KEY_PREFIXES`], and goes on for as long as
 /// its keys do.
 fn opens_as_a_key(text: &str) -> bool {
-    KEY_PREFIXES.iter().any(|&(prefix, joints, least)| {
-        text.match_indices(prefix).any(|(at, _)| {
-            let (before, from) = text.split_at(at);
-            let after = from.strip_prefix(prefix).unwrap_or_default();
-            let after = if KEY_KINDED.contains(&prefix) {
-                after_a_kind(after).unwrap_or_default()
-            } else {
-                after
-            };
-            let body = after.chars().take(least).take_while(|&character| {
-                character.is_ascii_alphanumeric() || joints.contains(character)
-            });
-            !before.ends_with(|character: char| character.is_ascii_alphanumeric())
-                && body.count() == least
-        })
+    let mut within = false;
+    text.bytes().enumerate().any(|(at, byte)| {
+        let starts = !std::mem::replace(&mut within, byte.is_ascii_alphanumeric());
+        // A text may open a word at every other byte, so the first letter is asked before a
+        // prefix is compared.
+        starts
+            && KEY_PREFIXES
+                .iter()
+                .filter(|(prefix, ..)| prefix.as_bytes().first() == Some(&byte))
+                .any(|&(prefix, joints, least)| {
+                    text.get(at..)
+                        .is_some_and(|from| opens_with(from, prefix, joints, least))
+                })
     })
+}
+
+/// Whether `text` opens with `prefix` and `least` letters, digits or `joints` after it.
+fn opens_with(text: &str, prefix: &str, joints: &str, least: usize) -> bool {
+    text.strip_prefix(prefix)
+        .and_then(|after| {
+            if KEY_KINDED.contains(&prefix) {
+                after_a_kind(after)
+            } else {
+                Some(after)
+            }
+        })
+        .and_then(|after| after.as_bytes().get(..least))
+        .is_some_and(|body| {
+            body.iter()
+                .all(|byte| byte.is_ascii_alphanumeric() || joints.as_bytes().contains(byte))
+        })
 }
 
 /// What follows the kind and the version of a key that `text` opens with, or nothing
@@ -217,25 +260,29 @@ fn after_a_kind(text: &str) -> Option<&str> {
         .strip_prefix('-')
 }
 
-/// Whether `run` is long, and holds
+/// Whether a run of `length` bytes is long, and holds, of its `pieces`,
 ///
 /// - a piece that is long on its own, and mixes letters with digits or capitals with
 ///   small letters, or
 /// - a capital, a small letter and a digit, in what is no word.
 ///
 /// A digest after the name of its hash, `sha256:…`, is a name.
-fn is_drawn(run: &str, after_a_commit_word: bool) -> bool {
-    if run.len() < KEY_LENGTH {
+fn is_drawn<'r>(
+    length: usize,
+    pieces: impl Iterator<Item = &'r str>,
+    after_a_commit_word: bool,
+) -> bool {
+    if length < KEY_LENGTH {
         return false;
     }
     let mut kinds = Kinds::default();
     let (mut worded, mut keyed) = (false, false);
     let mut before = "";
-    for piece in run.split(joins) {
+    for piece in pieces {
         let commit = after_a_commit_word && piece.len() == COMMIT;
-        let hashed = commit || names_a_hash(before);
+        let hashed = (commit || names_a_hash(before)) && is_hexadecimal(piece);
         before = piece;
-        if hashed && is_hexadecimal(piece) {
+        if hashed {
             continue;
         }
         let long = piece.len() > SHORT;
@@ -254,11 +301,14 @@ fn is_drawn(run: &str, after_a_commit_word: bool) -> bool {
 
 /// Whether `piece` is the name of a hash, after which its digest stands.
 fn names_a_hash(piece: &str) -> bool {
-    let name = piece.to_ascii_lowercase();
-    name == "md5"
-        || name
-            .strip_prefix("sha")
-            .is_some_and(|bits| !bits.is_empty() && bits.bytes().all(|bit| bit.is_ascii_digit()))
+    piece.eq_ignore_ascii_case("md5")
+        || piece
+            .split_at_checked("sha".len())
+            .is_some_and(|(sha, bits)| {
+                sha.eq_ignore_ascii_case("sha")
+                    && !bits.is_empty()
+                    && bits.bytes().all(|bit| bit.is_ascii_digit())
+            })
 }
 
 /// Whether `piece` is written as a digest is, in small hexadecimal digits.
@@ -281,7 +331,28 @@ fn is_words(piece: &str) -> bool {
     if kinds.digit {
         return false;
     }
-    let words = segment_words(letters).len();
+    let words = segment_words(letters).count();
     let joined = kinds.capital && kinds.small && letters.len() >= SHORT.saturating_mul(words);
     joined && digits <= MOST_NUMBER || digits == 0 && words == 1
+}
+
+#[cfg(test)]
+mod tests {
+    use super::{KEY_LENGTH, KEY_PREFIXES, Kinds, SHORTEST};
+
+    #[test]
+    fn a_text_of_one_kind_of_characters_is_not_mixed() {
+        for text in ["", "docs-guide", "DOCS", "2026-12", "é"] {
+            assert!(!Kinds::of(text).are_mixed(), "{text}");
+        }
+        for text in ["Docs", "docs2", "DOCS2", "Docs2"] {
+            assert!(Kinds::of(text).are_mixed(), "{text}");
+        }
+    }
+
+    #[test]
+    fn no_key_is_shorter_than_the_shortest() {
+        let opened = KEY_PREFIXES.iter().map(|row| row.0.len() + row.2);
+        assert_eq!(opened.chain([KEY_LENGTH]).min(), Some(SHORTEST));
+    }
 }

@@ -56,6 +56,10 @@ const OPENING: &str = "eyJ";
 /// The fewest characters of a header, `{"alg":""}` in base64url.
 const SHORTEST_HEADER: usize = 14;
 
+/// The fewest bytes of a token: a header, and a signed one's payload and signature at
+/// their shortest.
+const SHORTEST_TOKEN: usize = SHORTEST_HEADER.saturating_add(".eyJ.".len());
+
 /// Where the first JWT in `text` at or after `from` is, as [`JWT`]'s first
 /// group finds it.
 pub(crate) fn jwt_in(text: &str, from: usize) -> Option<Range<usize>> {
@@ -63,7 +67,8 @@ pub(crate) fn jwt_in(text: &str, from: usize) -> Option<Range<usize>> {
     // A start that runs on from a word is passed over before its run is read,
     // so that a long run of `eyJ` is read once, and not again from each of
     // its starts.
-    text.get(from..)?
+    text.get(from..)
+        .filter(|rest| rest.len() >= SHORTEST_TOKEN)?
         .match_indices(OPENING)
         .filter_map(|(at, _)| from.checked_add(at))
         .filter(|&start| begins(bytes, start))

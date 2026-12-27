@@ -2,7 +2,13 @@
 
 use super::escaped::{read, written_at};
 use super::key::reads_as_key;
-use super::logins::Logins;
+use super::logins::{self, Logins};
+
+/// `text` parted by the first `://` in it.
+fn split_address(text: &str) -> Option<(&str, &str)> {
+    let (scheme, rest) = text.split_at(logins::address(text)?);
+    Some((scheme, rest.strip_prefix("://")?))
+}
 
 /// Where a URL carries a login in front of its host: what stands before `://`, the
 /// login, and the rest of the value from its `@` on.
@@ -20,7 +26,7 @@ use super::logins::Logins;
 /// find it where this does rather than by a rule of its own.
 #[must_use]
 pub fn login(value: &str) -> Option<(&str, &str, &str)> {
-    let (scheme, rest) = value.split_once("://")?;
+    let (scheme, rest) = split_address(value)?;
     let at = Logins::new(rest).ends(0)?;
     Some((scheme, rest.get(..at)?, rest.get(at..)?))
 }
@@ -38,7 +44,7 @@ pub(super) struct Parts<'a> {
 
 /// The pieces of `value`, where it is an address with a path.
 pub(super) fn parts(value: &str) -> Option<Parts<'_>> {
-    let (scheme, rest) = value.split_once("://")?;
+    let (scheme, rest) = split_address(value)?;
     let (authority, path) = rest.split_once('/')?;
     // A `/` in a query or a fragment opens no path.
     (!authority.contains(['?', '#'])).then_some(Parts {
@@ -55,8 +61,7 @@ pub(super) fn path_and_tail(path: &str) -> (&str, &str) {
 
 /// Whether `url` opens with a scheme and its `://`, as a whole URL does.
 pub(super) fn has_scheme(url: &str) -> bool {
-    url.split_once("://")
-        .is_some_and(|(scheme, _)| is_scheme(scheme))
+    split_address(url).is_some_and(|(scheme, _)| is_scheme(scheme))
 }
 
 /// Whether `text` is written as a scheme is.
@@ -146,10 +151,11 @@ const ENCODED_FRAGMENT: &str = "%23";
 /// after it, or where a key stands after such a `#`. Without them the name is the whole
 /// segment.
 pub(super) fn name_and_given(segment: &str) -> (&str, &str) {
-    segment
-        .char_indices()
+    let opens = segment.bytes().enumerate().find(|&(at, byte)| {
+        matches!(byte, b';' | b'%') && !opener(segment.get(at..).unwrap_or_default()).is_empty()
+    });
+    opens
         .map(|(at, _)| segment.split_at(at))
-        .find(|(_, given)| !opener(given).is_empty())
         .filter(|(_, given)| {
             let opens = opener(given);
             let held = given.get(opens.len()..).unwrap_or_default();

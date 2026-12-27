@@ -52,7 +52,7 @@ fn the_tables_are_the_constants() {
             "KEY_NAMES": KEY_NAMES,
             "KEY_PIECES": {
                 "COMMIT": COMMIT,
-                "JOINTS": JOINTS,
+                "JOINTS": String::from_iter(JOINTS),
                 "MOST_NUMBER": MOST_NUMBER,
                 "SHORT": SHORT,
             },

@@ -7,6 +7,13 @@
 
 use lunarlight_unicode::is_white_space;
 
+/// Where the first `://` of `text` is.
+pub(super) fn address(text: &str) -> Option<usize> {
+    text.match_indices(':')
+        .map(|(at, _)| at)
+        .find(|&at| text.get(at..).is_some_and(|from| from.starts_with("://")))
+}
+
 /// Where in a text the next of what is looked for is, asked for places that only grow.
 struct Ahead<'t> {
     text: &'t str,
@@ -102,7 +109,7 @@ impl<'t> Logins<'t> {
                 rest.find(|character: char| !character.is_ascii_digit())
             }),
             closes: Ahead::new(text, |rest| rest.find('@')),
-            addresses: Ahead::new(text, |rest| rest.find("://")),
+            addresses: Ahead::new(text, address),
             whites: Ahead::new(text, |rest| rest.find(is_white_space)),
             host_ends: Ahead::new(text, |rest| {
                 rest.find(|character| {

@@ -168,6 +168,13 @@ pub fn plain_name(name: &str) -> String {
         .collect()
 }
 
+/// The bytes of [`plain_name`], for a comparison that needs no text of them.
+fn plain_bytes(name: &str) -> impl DoubleEndedIterator<Item = u8> {
+    name.bytes()
+        .filter(|byte| !matches!(byte, b'_' | b'-' | b' '))
+        .map(|byte| byte.to_ascii_lowercase())
+}
+
 /// Whether a name is a header whose whole value is a credential.
 pub(super) fn hides_the_line(name: &str) -> bool {
     SECRET_HEADERS.contains(&name.to_ascii_uppercase().as_str())
@@ -238,9 +245,7 @@ pub(super) fn trimmed(text: &str) -> &str {
 /// somebody came to read.
 #[must_use]
 pub fn names_a_key(segment: &str) -> bool {
-    segment_words(segment)
-        .iter()
-        .any(|word| is_credential(&word.to_ascii_uppercase()))
+    segment_words(segment).any(is_credential)
 }
 
 /// Whether `text` is, whole, the name of a credential, `access_token` or `API-Keys`,
@@ -253,12 +258,11 @@ pub fn is_a_key_name(text: &str) -> bool {
         .strip_prefix('{')
         .and_then(|name| name.strip_suffix('}'))
         .unwrap_or(text);
-    let name = plain_name(name);
-    let one = name.strip_suffix('s').unwrap_or(&name);
-    KEY_NAMES
-        .iter()
-        .map(|known| plain_name(known))
-        .any(|known| known == name || known == one)
+    KEY_NAMES.iter().any(|known| {
+        let mut left = plain_bytes(name);
+        plain_bytes(known).all(|byte| left.next() == Some(byte))
+            && matches!((left.next(), left.next()), (None | Some(b's'), None))
+    })
 }
 
 /// Whether forty hexadecimal digits after `segment` are a commit's hash.
@@ -268,29 +272,34 @@ pub(super) fn names_a_commit(segment: &str) -> bool {
         .any(|word| word.eq_ignore_ascii_case(segment))
 }
 
-/// Whether `word`, in capitals, or the one it is the plural of, is a credential's name
+/// Whether `word`, in any case, or the one it is the plural of, is a credential's name
 /// or ends with one.
 fn is_credential(word: &str) -> bool {
-    [word, word.strip_suffix('S').unwrap_or(word)]
-        .iter()
-        .any(|one| {
-            CREDENTIAL_WORDS.contains(one)
-                || SEGMENT_WORDS.contains(one)
-                || CREDENTIAL_ENDINGS
-                    .iter()
-                    .any(|ending| one.ends_with(&plain_name(ending).to_ascii_uppercase()))
-        })
+    let names_one = |one: &str| {
+        CREDENTIAL_WORDS
+            .iter()
+            .chain(SEGMENT_WORDS)
+            .any(|known| known.eq_ignore_ascii_case(one))
+            || CREDENTIAL_ENDINGS.iter().any(|ending| {
+                let mut from_its_end = one.bytes().rev();
+                plain_bytes(ending).rev().all(|byte| {
+                    from_its_end
+                        .next()
+                        .is_some_and(|own| own.eq_ignore_ascii_case(&byte))
+                })
+            })
+    };
+    names_one(word) || word.strip_suffix(['S', 's']).is_some_and(names_one)
 }
 
 /// The words of a path segment, each written in one case or with a capital first: what
 /// stands between digits, separators and changes of case, so `APIKeys2` is `API` and
 /// `Keys`. A letter outside ASCII is part of a word, and has no case here.
-pub(super) fn segment_words(segment: &str) -> Vec<&str> {
-    let mut words = Vec::new();
+pub(super) fn segment_words(segment: &str) -> impl Iterator<Item = &str> {
     let mut rest = segment;
-    while let Some(at) =
-        rest.find(|character: char| character.is_ascii_uppercase() || is_small(character))
-    {
+    std::iter::from_fn(move || {
+        let at =
+            rest.find(|character: char| character.is_ascii_uppercase() || is_small(character))?;
         let (_, from) = rest.split_at(at);
         let raised = run(from, |character| character.is_ascii_uppercase());
         let small = run(from.get(raised..).unwrap_or_default(), is_small);
@@ -301,10 +310,9 @@ pub(super) fn segment_words(segment: &str) -> Vec<&str> {
             raised.saturating_add(small)
         };
         let (word, after) = from.split_at(ends);
-        words.push(word);
         rest = after;
-    }
-    words
+        Some(word)
+    })
 }
 
 /// Whether a character of a segment's word is no capital.
