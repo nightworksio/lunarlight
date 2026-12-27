@@ -19,7 +19,9 @@ pub struct Reply {
     pub columns: Vec<i32>,
     /// The one row it returns, where it returns any.
     pub row: Vec<Option<Vec<u8>>>,
-    /// The word for what it did, with the count.
+    /// The word for what it did, with the count. As the reply to `STANDBY`,
+    /// what the server says of being one as it takes a login, `off` where there
+    /// is no such reply, and nothing where the word is empty.
     pub tag: &'static str,
     /// When it fails, and with which code and constraint.
     pub fails: Option<(When, &'static str, Option<&'static str>)>,
@@ -184,18 +186,32 @@ fn described(reply: &Reply) -> Vec<u8> {
     for _ in 0..reply.parameters {
         parameters.extend(25_i32.to_be_bytes());
     }
+    [message(b't', &parameters), rows_of(reply)].concat()
+}
+
+/// The columns of the rows `reply` returns, or that it returns none.
+fn rows_of(reply: &Reply) -> Vec<u8> {
     let mut columns = short(reply.columns.len()).to_vec();
     for kind in &reply.columns {
         columns.extend(b"c\0\0\0\0\0\0\0");
         columns.extend(kind.to_be_bytes());
         columns.extend([0xff, 0xff, 0, 0, 0, 0, 0, 1]);
     }
-    let rows = if reply.columns.is_empty() {
+    if reply.columns.is_empty() {
         message(b'n', &[])
     } else {
         message(b'T', &columns)
-    };
-    [message(b't', &parameters), rows].concat()
+    }
+}
+
+/// What the server says of being a standby as it takes a login, as the reply to
+/// `STANDBY` has it.
+fn standing(replies: &[(&'static str, Reply)]) -> Vec<u8> {
+    let said = replies.iter().find(|(text, _)| *text == "STANDBY");
+    match said.map_or("off", |(_, reply)| reply.tag) {
+        "" => Vec::new(),
+        said => message(b'S', format!("in_hot_standby\0{said}\0").as_bytes()),
+    }
 }
 
 fn ran(reply: &Reply) -> Vec<u8> {
@@ -249,9 +265,7 @@ async fn refused(
     stream.write_all(&message(b'R', &ways)).await?;
     stream.flush().await?;
     stream.read_u8().await?;
-    let length = usize::try_from(stream.read_i32().await?).unwrap();
-    let mut proof = vec![0; length - 4];
-    stream.read_exact(&mut proof).await?;
+    let proof = told(stream).await?;
     sent.lock()
         .unwrap()
         .push(String::from_utf8_lossy(&proof).replace('\0', " "));
@@ -266,6 +280,14 @@ async fn unanswered(stream: &mut (impl AsyncRead + Unpin)) -> std::io::Result<()
     stream.read_to_end(&mut rest).await.map(drop)
 }
 
+/// What a message holds, which its length stands before.
+async fn told(stream: &mut (impl AsyncRead + Unpin)) -> std::io::Result<Vec<u8>> {
+    let length = usize::try_from(stream.read_i32().await?).unwrap();
+    let mut body = vec![0; length - 4];
+    stream.read_exact(&mut body).await?;
+    Ok(body)
+}
+
 /// Reads the startup message and answers the login, and whether it was
 /// taken: refused with `refused_with` where that is a code, or as the reply to
 /// `LOGIN` says.
@@ -275,9 +297,7 @@ async fn logged_in(
     sent: &Sent,
     refused_with: Option<&'static str>,
 ) -> std::io::Result<bool> {
-    let length = usize::try_from(stream.read_i32().await?).unwrap();
-    let mut startup = vec![0; length - 4];
-    stream.read_exact(&mut startup).await?;
+    let startup = told(stream).await?;
     sent.lock()
         .unwrap()
         .push(String::from_utf8_lossy(&startup[4..]).replace('\0', " "));
@@ -332,7 +352,7 @@ async fn served(
     }
     let ready = message(b'Z', b"I");
     stream
-        .write_all(&[message(b'R', &[0; 4]), ready.clone()].concat())
+        .write_all(&[message(b'R', &[0; 4]), standing(replies), ready.clone()].concat())
         .await?;
     // The reply to the statement read, whether it failed, and whether a
     // statement was sent since the last Sync.
@@ -355,9 +375,7 @@ async fn served(
                 return Ok(());
             }
         };
-        let length = usize::try_from(stream.read_i32().await?).unwrap();
-        let mut body = vec![0; length - 4];
-        stream.read_exact(&mut body).await?;
+        let body = told(&mut stream).await?;
         if over {
             stream.write_all(&fatal("57P01")).await?;
             return stream.flush().await;
@@ -376,6 +394,9 @@ async fn served(
                 match (kind, reply.fails) {
                     (b'Q', Some((_, code, constraint))) => {
                         [error(code, constraint), ready.clone()].concat()
+                    }
+                    (b'Q', None) if !reply.columns.is_empty() => {
+                        [rows_of(&reply), ran(&reply), ready.clone()].concat()
                     }
                     (b'Q', None) => {
                         over = ending && sql == "COMMIT";

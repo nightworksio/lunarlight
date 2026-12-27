@@ -88,6 +88,63 @@ async fn a_transaction_is_sent_whole_with_its_values_beside_the_text() {
     );
 }
 
+/// The question a server that does not say whether it is a standby is asked.
+const ASKED: &str = "SELECT CAST(pg_is_in_recovery() AS integer)";
+
+/// What the server says of itself as it takes a login: nothing where `said` is
+/// empty, as one before Postgres 14.
+fn saying(said: &'static str) -> (&'static str, Reply) {
+    let reply = Reply {
+        tag: said,
+        ..Reply::default()
+    };
+    ("STANDBY", reply)
+}
+
+#[tokio::test]
+async fn a_server_that_says_it_is_a_standby_is_refused_and_asked_nothing() {
+    let (port, sent) = serve(Door::Plain, vec![saying("on")]).await;
+    let at = format!("127.0.0.1:{port}/notes?sslmode=disable");
+    let refused = connected(&at, None).await.unwrap_err();
+    assert_eq!(refused.failed(), FailedKind::Standby);
+    assert!(!sent.lock().unwrap().iter().any(|sent| sent == ASKED));
+}
+
+#[tokio::test]
+async fn a_server_that_does_not_say_what_it_is_is_asked_once_for_a_connection() {
+    let answering = |answer: Option<&str>| Reply {
+        columns: vec![23],
+        row: answer
+            .map(|answer| Some(answer.as_bytes().to_vec()))
+            .into_iter()
+            .collect(),
+        tag: "SELECT 1",
+        ..Reply::default()
+    };
+    let (sql, sent) = driven(vec![saying(""), (ASKED, answering(Some("0")))]).await;
+    for _ in 0..2 {
+        sql.transaction(vec![]).await.unwrap();
+    }
+    let asked = |sent: &Sent| {
+        let sent = sent.lock().unwrap();
+        sent.iter().filter(|sent| *sent == ASKED).count()
+    };
+    assert_eq!(asked(&sent), 1);
+    let failing = fails(When::Run, "42883", None);
+    for (answer, failed) in [
+        (answering(Some("1")), FailedKind::Standby),
+        // One that answers no row says nothing of itself.
+        (answering(None), FailedKind::Standby),
+        (failing, FailedKind::Refused),
+    ] {
+        let (port, sent) = serve(Door::Plain, vec![saying(""), (ASKED, answer)]).await;
+        let at = format!("127.0.0.1:{port}/notes?sslmode=disable");
+        let refused = connected(&at, None).await.unwrap_err();
+        assert_eq!(refused.failed(), failed);
+        assert_eq!(asked(&sent), 1);
+    }
+}
+
 /// Postgres reads a statement timeout of zero as none, so one shorter than
 /// the millisecond it is told in is rounded up rather than down.
 #[tokio::test]

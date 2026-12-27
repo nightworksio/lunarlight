@@ -14,14 +14,18 @@ use std::sync::{Arc, Mutex, PoisonError};
 use std::time::Duration;
 
 use lunarlight_store::StoreError;
-use lunarlight_store_postgres_dialect::Quoting;
+use lunarlight_store_postgres_dialect::{IN_RECOVERY, Quoting, standby};
 use tokio::task::AbortHandle;
 use tokio_postgres::error::{DbError, Severity};
-use tokio_postgres::{Client, Config, Error};
+use tokio_postgres::{Client, Config, Error, SimpleQueryMessage};
 
 use crate::Options;
 use crate::error::{named, said, unconnected};
 use crate::tls::Tls;
+
+/// What a server from Postgres 14 on says of itself as a connection is made:
+/// `on` where it is a standby, and `off` where it takes writes.
+const IN_HOT_STANDBY: &str = "in_hot_standby";
 
 /// How long any answer of the database is waited for, and what set it.
 #[derive(Debug, Clone, Copy)]
@@ -197,14 +201,23 @@ impl Closing {
 impl Connection {
     /// A connection to the server `config` names, made within `limit` with the
     /// login included, whose server's errors are told as `quoting` words them.
+    /// A standby is refused.
     pub(crate) async fn made(
         config: &Config,
         tls: &Tls,
         limit: Duration,
         quoting: Quoting,
     ) -> Result<Self, StoreError> {
-        let connecting = within(limit, config.connect(tls.clone())).await?;
+        within(limit, Self::opened(config, tls, quoting)).await?
+    }
+
+    /// The connection [`made`](Self::made) answers, however long it takes.
+    async fn opened(config: &Config, tls: &Tls, quoting: Quoting) -> Result<Self, StoreError> {
+        let connecting = config.connect(tls.clone()).await;
         let (client, connection) = connecting.map_err(|error| unconnected(error, quoting))?;
+        let told = connection
+            .parameter(IN_HOT_STANDBY)
+            .map(|said| said == "off");
         let ended = Arc::new(Mutex::new(None));
         let said = Arc::clone(&ended);
         // It ends with the connection, and keeps why. The connection is dropped
@@ -222,7 +235,17 @@ impl Connection {
             reading: reading.abort_handle(),
             quoting,
         };
-        Ok(Self { client, closing })
+        let writes = match told {
+            Some(writes) => writes,
+            None => takes_writes(&client)
+                .await
+                .map_err(|error| unconnected(error, quoting))?,
+        };
+        if writes {
+            Ok(Self { client, closing })
+        } else {
+            Err(standby())
+        }
     }
 
     /// A connection made again, within `limit`, in place of one that
@@ -280,6 +303,14 @@ impl Connection {
         self.closing.reading.abort();
         Some(self.closing.given_up(checked))
     }
+}
+
+/// Whether the server `client` is connected to says that it is no standby.
+async fn takes_writes(client: &Client) -> Result<bool, Error> {
+    let answered = client.simple_query(IN_RECOVERY).await?;
+    Ok(answered.iter().any(|said| {
+        matches!(said, SimpleQueryMessage::Row(row) if matches!(row.try_get(0), Ok(Some("0"))))
+    }))
 }
 
 /// What `future` comes to, or that the server did not answer within `limit`.
