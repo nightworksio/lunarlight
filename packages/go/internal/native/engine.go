@@ -89,10 +89,14 @@ type instance struct {
 }
 
 // engine is the process's engine: the module compiled once, the instance
-// calls go to, and the components it carries. Every field is read and
-// written under mu.
+// calls go to, the components it carries, and the directory its machine code
+// is kept in, empty where nobody named one, with the directory to judge
+// before that is read, empty where the caller vouched for it. Every field is
+// read and written under mu.
 var engine struct {
 	mu       sync.Mutex
+	cache    string
+	judged   string
 	runtime  wazero.Runtime
 	compiled wazero.CompiledModule
 	unusable error

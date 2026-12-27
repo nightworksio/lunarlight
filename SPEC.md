@@ -755,6 +755,12 @@ it.
   collector or by its `Close`; a failure crosses as the kind every
   language shares, and a panic, which traps, is a `fault`, after which the
   engine is started afresh.
+- The package `engine` starts it ahead, and keeps its machine code in a
+  directory the application names, never one the module picks. What stands
+  there is run, so a directory another user can write is refused, or whose
+  rights the system does not tell, unless the application vouches for it by a
+  call of its own; and a file that is not what its digest says is compiled
+  again.
 - `secret` is Go's own: `Secret`, `Text` and `Held`, whose `String`,
   `GoString`, `Format`, `MarshalJSON`, `MarshalText` and `LogValue`
   answer the redaction marker, which refuse `encoding/gob` and

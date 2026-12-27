@@ -42,7 +42,14 @@ redactor, is freed when the garbage collector finds it unreachable, or at
 once by its `Close`.
 
 Compiling it takes 0.7 s on four cores and 1.7 on one, whichever packages a
-program uses.
+program uses. `engine.Start()` does it ahead, for a server that would rather
+wait while it starts than at its first request.
+
+`engine.CacheIn(directory)` keeps what was compiled for the next run, which
+reads it in a tenth of a second. What stands in that directory is run, so
+one that another user can write is refused, and so is any on Windows, where
+that cannot be read: `engine.CacheInUnchecked(directory)` takes it on your
+word. [`engine`](engine/engine.go) says what is checked.
 
 One engine for all is the least in all. On those four cores a component by
 itself would take 46 ms (`secret`, `problem`) to 285 (`cassette`), and all
