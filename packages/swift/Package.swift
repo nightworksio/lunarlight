@@ -25,7 +25,10 @@ func component(_ name: String, in directory: String, over needs: [String] = []) 
 }
 
 let components: [Target] = [
+    component("Cassette", in: "cassette", over: ["Redact", "Secret"]),
     component("CloudEvents", in: "cloudevents"),
+    component("Doctor", in: "doctor", over: ["Secret"]),
+    component("Egress", in: "egress", over: ["Secret"]),
     component("Locale", in: "locale"),
     component("MessageFormat", in: "messageformat"),
     component("Problem", in: "problem"),
