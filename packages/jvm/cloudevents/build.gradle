@@ -1,0 +1,6 @@
+description = 'Events as CloudEvents 1.0 writes them, in JSON and over HTTP.'
+
+dependencies {
+    api project(':engine')
+    implementation project(':engine-full')
+}
