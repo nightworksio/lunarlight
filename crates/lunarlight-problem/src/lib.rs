@@ -106,3 +106,12 @@ pub use member::{
 pub use problem::{Explain, Problem};
 pub use sentences::Sentences;
 pub use tried::{Retry, still_failing};
+
+/// The files of this crate's catalog, each its name and its text, for
+/// `lunarlight_catalog::Catalog::read`. By it an application puts
+/// what a problem of a component says into its reader's language.
+pub const MESSAGES: [(&str, &str); 3] = [
+    ("catalog.toml", include_str!("../messages/catalog.toml")),
+    ("en.toml", include_str!("../messages/en.toml")),
+    ("nl.toml", include_str!("../messages/nl.toml")),
+];
