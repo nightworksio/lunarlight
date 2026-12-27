@@ -1,0 +1,9 @@
+# What SwiftPM and Xcode build.
+/.build/
+/.swiftpm/
+/Package.resolved
+# The engine, built from bindings/c by .github/scripts/swift.sh, and never a
+# file of this repository: its header beside the module map, which Linux
+# reads, and the XCFramework, which Apple's systems do.
+/CLunarlight/lunarlight.h
+/CLunarlight.xcframework/

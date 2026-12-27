@@ -1,0 +1,4 @@
+module CLunarlight {
+    header "lunarlight.h"
+    export *
+}
