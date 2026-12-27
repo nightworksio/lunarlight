@@ -16,7 +16,6 @@
 
 #![no_main]
 
-use std::task::Poll;
 use std::time::Duration;
 
 use jiff::Timestamp;
@@ -24,9 +23,8 @@ use libfuzzer_sys::arbitrary::{self, Arbitrary};
 use libfuzzer_sys::fuzz_target;
 use lunarlight_crypto::vapid::{Subject, VapidKey};
 use lunarlight_http::{Headers, Response};
-use lunarlight_port::poll_once;
 use lunarlight_secret::{Secret, SecretText};
-use lunarlight_testkit::{FakeClock, FakeCrypto};
+use lunarlight_testkit::{FakeClock, FakeCrypto, answered};
 use lunarlight_webpush::{
     Answer, Endpoint, MOST_ENDPOINT_BYTES, MOST_SUBSCRIPTION_BYTES, MOST_TOPIC_CHARS, MOST_TTL,
     Message, Sender, Subscription, Topic, Urgency,
@@ -138,10 +136,8 @@ fuzz_target!(|case: Case| {
             Err(error) => assert_eq!(error.kind(), "topic"),
         }
     }
-    let written = match poll_once(sender.request(&to, &message)) {
-        Poll::Ready(written) => written,
-        Poll::Pending => panic!("the fakes waited, and they never do"),
-    };
+    let written =
+        answered(sender.request(&to, &message)).expect("the fakes waited, and they never do");
     let Ok(request) = written else {
         return;
     };

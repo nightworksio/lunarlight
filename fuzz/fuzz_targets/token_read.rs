@@ -17,7 +17,6 @@
 #![no_main]
 
 use std::future::Future;
-use std::task::Poll;
 use std::time::Duration;
 
 use jiff::Timestamp;
@@ -25,9 +24,8 @@ use libfuzzer_sys::arbitrary::{self, Arbitrary};
 use libfuzzer_sys::fuzz_target;
 use lunarlight_crypto::{PrivateKey, PublicKey, SharedKey};
 use lunarlight_crypto_rustcrypto::RustCrypto;
-use lunarlight_port::poll_once;
 use lunarlight_secret::Secret;
-use lunarlight_testkit::{FakeClock, FakeRandom};
+use lunarlight_testkit::{FakeClock, FakeRandom, answered};
 use lunarlight_token::{Expect, Hash, Keys, Mint, Signing};
 
 // RFC 8037's Ed25519 key of appendix A, which is no credential, is read from
@@ -69,10 +67,7 @@ struct Minted {
 /// What `future` answers when it is polled once. One that waits is a
 /// finding: nothing here waits for anything.
 fn at_once<T>(future: impl Future<Output = T>) -> T {
-    match poll_once(future) {
-        Poll::Ready(answer) => answer,
-        Poll::Pending => panic!("the crypto waited, and the pure one never does"),
-    }
+    answered(future).expect("the crypto waited, and the pure one never does")
 }
 
 fuzz_target!(|case: Case| {
