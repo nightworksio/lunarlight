@@ -122,6 +122,8 @@ fn github_answers_each_member_at_its_alias_and_one_not_there_is_none() {
                 {{"name": "v1", "target": {{"__typename": "Commit", "oid": "{SHA}"}}}},
                 {{"name": "tree", "target": {{"__typename": "Tree", "oid": "{SHA}"}}}},
                 {{"name": "deep", "target": {{"__typename": "Tag", "oid": "{TAG_SHA}", "target": {{"__typename": "Tag", "oid": "{SHA}"}}}}}},
+                {{"name": "odd", "target": {{"__typename": "Note", "oid": "{SHA}"}}}},
+                {{"name": "hollow", "target": {{"__typename": "Tag", "oid": "{TAG_SHA}", "target": null}}}},
                 {{"name": "bare", "target": null}}]}}}},
           "m1": null}},
           "errors": [{{"type": "NOT_FOUND", "path": ["m1"], "message": "Could not resolve to a Repository."}}]}}"#
@@ -138,11 +140,29 @@ fn github_answers_each_member_at_its_alias_and_one_not_there_is_none() {
     assert_eq!((release.tag(), release.prerelease()), ("v2", Some(true)));
     assert_eq!(release.upcoming(), None);
     let tags: Vec<&str> = watched.tags().iter().map(Tag::name).collect();
-    assert_eq!(tags, ["v2", "v1"]);
+    assert_eq!(tags, ["v2", "v1", "tree", "deep"]);
+    let targets: Vec<(Option<&str>, &str)> = watched
+        .tags()
+        .iter()
+        .map(|tag| match tag.target() {
+            TagTarget::Object { kind, id } => (Some(kind.name()), id.as_str()),
+            other => (None, other.id()),
+        })
+        .collect();
+    assert_eq!(
+        targets,
+        [
+            (None, SHA),
+            (None, SHA),
+            (Some("tree"), SHA),
+            (Some("tag"), SHA)
+        ]
+    );
+    assert_eq!(watched.tags()[3].object(), Some(TAG_SHA));
     let annotated = &watched.tags()[0];
     assert_eq!(
         (annotated.commit(), annotated.object(), annotated.message()),
-        (SHA, Some(TAG_SHA), Some("Two"))
+        (Some(SHA), Some(TAG_SHA), Some("Two"))
     );
     assert!(annotated.created().is_some() && annotated.committed().is_some());
     let light = &watched.tags()[1];

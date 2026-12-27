@@ -88,7 +88,8 @@ What is here:
   and the account that wrote it, and edited in place, or made where
   there is none.
 - The rest of a repository: `Tag`s, listed, or read one at a time by
-  `Tagging`, which follows an annotated tag to its commit;
+  `Tagging`, which follows an annotated tag to its `TagTarget`, a
+  commit or another object, and completes one a listing named;
   `Milestone`s; GitHub's and GitLab's `Deployment`s, and a GitHub
   deployment's `DeploymentStatus`es, each read into one
   `DeploymentState`.

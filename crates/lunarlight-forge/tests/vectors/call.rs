@@ -348,6 +348,8 @@ pub(crate) enum Call {
     RevokeInstallationToken {},
     Tags {},
     Tag(String),
+    CompleteTag {},
+    ConfirmTag {},
     Milestones(Listing),
     Milestone(u64),
     Deployments(Deployed),

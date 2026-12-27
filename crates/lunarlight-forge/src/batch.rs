@@ -28,7 +28,7 @@ use crate::graphql::{GITLAB_PROJECT, data, global_number, request};
 use crate::query::{GRAPHQL_MOST_FIRST, GRAPHQL_MOST_NODES, Unresolved, aliased, once};
 use crate::release::Release;
 use crate::repository::MOST_NUMBER;
-use crate::tag::{Tag, worded};
+use crate::tag::{Tag, TagTarget, worded};
 
 /// A repository a batch asks of: by its path, as GitHub's batch names
 /// one, or by its project id, as GitLab's does.
@@ -44,7 +44,7 @@ pub enum Member<'a> {
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum Fields {
     /// A release's tag, its URL and whether it is a draft or upcoming; a
-    /// tag's name, its commit and its object: enough to tell one from
+    /// tag's name, what it points at and its object: enough to tell one from
     /// those a poll read before.
     Light,
     /// All a release and a tag say: a release's name, notes and times
@@ -104,8 +104,6 @@ const LAB_RELEASE_LIGHT: &str = "tagName upcomingRelease links { selfUrl }";
 const LAB_RELEASE_FULL: &str =
     "tagName name description createdAt releasedAt upcomingRelease links { selfUrl }";
 
-/// What GitHub names a commit and an annotated tag's object by.
-const COMMIT: &str = "Commit";
 /// What GitHub names an annotated tag's object by.
 const TAG: &str = "Tag";
 
@@ -204,9 +202,9 @@ impl Batch {
 
     /// The batch asking each member for its newest `count` tags, by when
     /// the commit each points at was committed, none where it is none. A
-    /// tag that points at no commit, or at a tag object that points at no
-    /// commit, as a tag of a tag does, is not among them: read it one at
-    /// a time.
+    /// tag of a tag is not followed past the second: it is found with that
+    /// one as its [`target`](Tag::target), which
+    /// [`complete_tag`](crate::Repository::complete_tag) follows on.
     ///
     /// # Errors
     ///
@@ -524,28 +522,32 @@ struct Tagger {
 }
 
 impl HubRef {
-    /// The tag, or none where it points at no commit through at most one
-    /// annotated tag's object.
+    /// The tag, or none where GitHub names nothing it points at.
     fn read(&self) -> Result<Option<Tag>, Error> {
         let Some(target) = &self.target else {
             return Ok(None);
         };
-        let (commit, object) = match target.typename.as_str() {
-            COMMIT => (target, None),
-            TAG => match target.target.as_deref() {
-                Some(commit) if commit.typename == COMMIT => (commit, Some(target)),
-                _ => return Ok(None),
-            },
-            _ => return Ok(None),
+        let (pointed, object) = if target.typename == TAG {
+            let Some(pointed) = target.target.as_deref() else {
+                return Ok(None);
+            };
+            (pointed, Some(target))
+        } else {
+            (target, None)
+        };
+        let kind = pointed.typename.to_ascii_lowercase();
+        let Some(target) = TagTarget::of(&kind, pointed.oid.clone()) else {
+            return Ok(None);
         };
         let tagged = object.and_then(|object| object.tagger.as_ref());
         Ok(Some(Tag {
             name: self.name.clone(),
-            commit: commit.oid.clone(),
+            target,
             message: worded(object.and_then(|object| object.message.clone())),
             created: at_any(tagged.and_then(|tagger| tagger.date.as_deref()))?,
-            committed: at_any(commit.committed_date.as_deref())?,
+            committed: at_any(pointed.committed_date.as_deref())?,
             object: object.map(|object| object.oid.clone()),
+            unconfirmed: false,
         }))
     }
 }

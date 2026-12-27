@@ -131,7 +131,10 @@
 //! - `checks`: a commit's sha; `required_checks`: a branch's name;
 //!   `keep_comment` `{ "issue" }` or `{ "pull" }` with its number, and `{
 //!   "by", "marker", "body" }`, `by` the login of its author.
-//! - `tags` `{}`; `tag`: a name; `milestones` `{ "which" }`; `milestone`:
+//! - `tags` `{}`; `tag`: a name; `complete_tag` `{}`: the first tag of the
+//!   listing, completed, or as it is where nothing is missing, the
+//!   listing's requests the first asked; `confirm_tag` `{}`: the same,
+//!   confirmed; `milestones` `{ "which" }`; `milestone`:
 //!   a number; `deployments` `{ "environment" }`; `deployment_statuses`: a
 //!   deployment's id.
 //! - `variables` `{}`; `variable` and `delete_variable`: a name;
@@ -182,7 +185,9 @@
 //!   "allowed_to_fail" }`; what a branch requires: `{ "checks", "pipeline"
 //!   }`; and a comment kept: `{ "kept", "comment" }`, `kept` `made`,
 //!   `edited` or `unchanged`.
-//! - a tag: `{ "name", "commit", "message", "created" }`; a milestone: `{
+//! - a tag: `{ "name", "target", "message", "created", "committed",
+//!   "object", "unconfirmed" }`, `target` `{ "kind", "id" }`, `kind` `commit`, `blob`,
+//!   `tree`, `tag`, or `null` where the forge does not say; a milestone: `{
 //!   "number", "id", "group", "title", "description", "state", "due",
 //!   "open_issues", "closed_issues", "url", "created", "updated", "closed"
 //!   }`, `due` a date as `YYYY-MM-DD`;

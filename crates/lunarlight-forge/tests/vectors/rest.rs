@@ -3,10 +3,11 @@
 //! and activity, with how each item they find is written.
 
 use lunarlight_forge::{
-    Activity, Alert, AlertTool, Deployment, DeploymentState, DeploymentStatus, Error, Milestone,
-    OwnedRepository, Owner, Package, QueueEntry, Repository, Severity, Tag, Variable,
-    VariableOptions, Visibility, Which,
+    Activity, Alert, AlertTool, Deployment, DeploymentState, DeploymentStatus, Error, Flow, List,
+    Milestone, OwnedRepository, Owner, Package, QueueEntry, Repository, Severity, Step, Tag,
+    TagTarget, Tagging, Variable, VariableOptions, Visibility, Which,
 };
+use lunarlight_http::{Request, Response};
 use serde::Deserialize;
 use serde_json::{Value as Json, json};
 
@@ -130,6 +131,24 @@ pub(crate) fn rest_flow(repository: &Repository, call: Call) -> Result<Made, Err
     Ok(match call {
         Call::Tags {} => polled(repository.tags(), tag),
         Call::Tag(name) => got(repository.tag(&name)?, tag),
+        Call::CompleteTag {} => got(
+            Completed {
+                repository: repository.clone(),
+                listing: repository.tags(),
+                read: Repository::complete_tag,
+                reading: None,
+            },
+            tag,
+        ),
+        Call::ConfirmTag {} => got(
+            Completed {
+                repository: repository.clone(),
+                listing: repository.tags(),
+                read: Repository::confirm_tag,
+                reading: None,
+            },
+            tag,
+        ),
         Call::Milestones(listing) => listed(
             repository.milestones(crate::call::which(&listing)),
             milestone,
@@ -210,11 +229,57 @@ pub(crate) fn rest_flow(repository: &Repository, call: Call) -> Result<Made, Err
     })
 }
 
+/// The first tag of a listing, completed or confirmed by `read`.
+struct Completed {
+    repository: Repository,
+    listing: List<Tag>,
+    read: fn(&Repository, &Tag) -> Result<Option<Tagging>, Error>,
+    reading: Option<Tagging>,
+}
+
+impl Flow for Completed {
+    type Output = Option<Tag>;
+    type Error = Error;
+
+    fn start(&mut self) -> Request {
+        self.reading = None;
+        self.listing.start()
+    }
+
+    fn answer(&mut self, response: Response) -> Result<Step<Self::Output>, Error> {
+        if let Some(reading) = &mut self.reading {
+            return reading.answer(response);
+        }
+        let listed = match self.listing.answer(response)? {
+            Step::Send(request) => return Ok(Step::Send(request)),
+            Step::Done(listed) => listed.unwrap(),
+        };
+        let first = listed.into_items().remove(0);
+        Ok(match (self.read)(&self.repository, &first)? {
+            Some(mut reading) => {
+                let request = reading.start();
+                self.reading = Some(reading);
+                Step::Send(request)
+            }
+            None => Step::Done(Some(first)),
+        })
+    }
+}
+
+fn target(target: &TagTarget) -> Json {
+    let kind = match target {
+        TagTarget::Commit(_) => Some("commit"),
+        TagTarget::Object { kind, .. } => Some(kind.name()),
+        TagTarget::Unsaid(_) => None,
+    };
+    json!({ "kind": kind, "id": target.id() })
+}
+
 pub(crate) fn tag(tag: &Tag) -> Json {
     json!({
-        "name": tag.name(), "commit": tag.commit(), "message": tag.message(),
+        "name": tag.name(), "target": target(tag.target()), "message": tag.message(),
         "created": time(tag.created()), "committed": time(tag.committed()),
-        "object": tag.object(),
+        "object": tag.object(), "unconfirmed": tag.unconfirmed(),
     })
 }
 
