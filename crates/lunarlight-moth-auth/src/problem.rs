@@ -21,7 +21,7 @@ impl Explain for AuthRefusal {
 impl Explain for AccessRefused {
     fn explain(&self, code: Code) -> Problem {
         let [what, means, todo] = self.sentences();
-        Problem::saying(code, &what, &means, &todo).with_detail(&self.to_string())
+        Problem::saying(code, &what, &means, &todo).detailed(self)
     }
 }
 
