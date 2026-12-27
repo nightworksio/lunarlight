@@ -1,0 +1,7 @@
+description = 'What the checks of a doctor found, rendered seven ways.'
+
+dependencies {
+    api project(':engine')
+    implementation project(':engine-full')
+    api project(':secret')
+}
