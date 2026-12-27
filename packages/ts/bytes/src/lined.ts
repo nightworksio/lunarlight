@@ -103,6 +103,14 @@ export interface Worded {
 }
 
 /**
+ * The key path `steps` as a dotted path is read back: its steps parted by `.`, a `.` or a `\` within
+ * one behind a `\`.
+ */
+export function dotted(steps: readonly string[]): string {
+    return steps.map((step) => step.replace(/[.\\]/gu, String.raw`\$&`)).join('.');
+}
+
+/**
  * The message of `refusal` with the key path of the setting it is about, for a caller that shows
  * it to the file's author: `line 3, column 5, setting server.port: …` for a refusal at a line,
  * whose message starts with its place as `placed` says it, and `setting server.port: …` for one
@@ -114,8 +122,7 @@ export function withSetting(refusal: Worded): string {
     if (path === undefined) {
         return message;
     }
-    const dotted = path.map((step) => step.replace(/[.\\]/gu, String.raw`\$&`)).join('.');
-    const setting = `setting ${dotted}`;
+    const setting = `setting ${dotted(path)}`;
     if (refusal.line === undefined) {
         return `${setting}: ${message}`;
     }

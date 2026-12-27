@@ -42,6 +42,7 @@ export {
     byteRanges,
     bytesBefore,
     columnOf,
+    dotted,
     indentAt,
     lineEnd,
     type Placed,

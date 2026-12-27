@@ -12,6 +12,7 @@ import {
     placed,
     utf8,
     withSetting,
+    dotted,
 } from '../src/index.ts';
 
 test('a byte is placed on the line the `\\n`s before it make, in its column from 1', () => {
@@ -152,4 +153,5 @@ test('a message names its setting after its place, or before what it says', () =
 test('a step is written as a dotted path reads it back', () => {
     const refusal = { message: 'm', line: undefined, path: ['a.b.c', String.raw`d\e`, 'f'] };
     expect(withSetting(refusal)).toBe(String.raw`setting a\.b\.c.d\\e.f: m`);
+    expect(dotted(refusal.path)).toBe(String.raw`a\.b\.c.d\\e.f`);
 });
