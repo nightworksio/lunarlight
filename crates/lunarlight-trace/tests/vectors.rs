@@ -57,6 +57,14 @@
 //!   those its `partialSuccess` says it did not, a count read as
 //!   `serde_json` reads it, an integer or one in a string within 64 bits,
 //!   and none where it says nothing that is read so.
+//! - `endpoint/…`: `input` is `{ "encoding", "signal", "url", "url_bound",
+//!   "key_bound" }`: a collector at `url`, sent `signal` over `grpc` and
+//!   `null` otherwise, each request to it carrying a key as its
+//!   `authorization` header. `url_bound` and `key_bound` are what each is
+//!   bound to, `{ "name", "hosts", "plain" }`, the last whether it may go
+//!   over plain `http`, or `null` for nothing. `expect` is `{ "ok": {
+//!   "host" } }`, the host it names, or `{ "error": "misdirected" }` where
+//!   either is bound to other hosts.
 //!
 //! Every text and every attribute passes through a redactor of the rules
 //! that ship, of which the cases ask one alone: an attribute whose key is
@@ -82,11 +90,12 @@
 mod runner {
     use jiff::Timestamp;
     use lunarlight_http::{Headers, Response};
+    use lunarlight_secret::{Bound, Secret, SecretText};
     use lunarlight_testkit::vectors::Vector;
     use lunarlight_testkit::{FakeClock, FakeRandom, FakeScrub};
     use lunarlight_trace::{
-        Endpoint, Export, JSON, Kind, Limits, Logging, Metering, Severity, SpanContext, Status,
-        Temporality, TraceState, Tracing, Value, read_traceparent,
+        Endpoint, Export, JSON, Kind, Limits, Logging, Metering, Severity, Signal, SpanContext,
+        Status, Temporality, TraceState, Tracing, Value, read_traceparent,
     };
     use serde::Deserialize;
     use serde_json::{Value as Json, json};
@@ -524,6 +533,55 @@ mod runner {
         json!({ "ok": taken.unwrap() })
     }
 
+    /// What a collector's address or its key is bound to.
+    #[derive(Deserialize)]
+    #[serde(deny_unknown_fields)]
+    struct Binding {
+        name: String,
+        hosts: Vec<String>,
+        plain: bool,
+    }
+
+    #[derive(Deserialize)]
+    #[serde(deny_unknown_fields)]
+    struct Collector {
+        encoding: String,
+        signal: Option<String>,
+        url: String,
+        url_bound: Option<Binding>,
+        key_bound: Option<Binding>,
+    }
+
+    /// `value`, a secret bound as `bound` says.
+    fn held(value: &str, bound: Option<Binding>) -> Secret<String> {
+        let Some(Binding { name, hosts, plain }) = bound else {
+            return Secret::new(value);
+        };
+        let hosts = Bound::new(hosts).unwrap();
+        let bound = if plain { hosts.over_plain() } else { hosts };
+        Secret::named(name, value).bound_to(bound)
+    }
+
+    /// The host of a collector, or that a secret of it is bound elsewhere.
+    fn collector(input: Json) -> Json {
+        let input: Collector = serde_json::from_value(input).unwrap();
+        let url = SecretText::secret(held(&input.url, input.url_bound));
+        let endpoint = match (input.encoding.as_str(), input.signal) {
+            ("json", None) => Endpoint::json(url),
+            ("protobuf", None) => Endpoint::protobuf(url),
+            ("grpc", Some(signal)) => {
+                let signal = Signal::ALL.into_iter().find(|one| one.name() == signal);
+                Endpoint::grpc(url, signal.unwrap())
+            }
+            (other, _) => panic!("no encoding {other} of that signal"),
+        };
+        let endpoint = endpoint.header("authorization", held("Bearer tok-4f9a", input.key_bound));
+        match endpoint.misdirected() {
+            Some(_) => json!({ "error": "misdirected" }),
+            None => json!({ "ok": { "host": endpoint.host() } }),
+        }
+    }
+
     /// What this crate answers `input` of `case` with.
     pub(crate) fn answer(case: &str, input: Json) -> Json {
         match case.split('/').next() {
@@ -534,6 +592,7 @@ mod runner {
             Some("metrics") => metrics(case, input),
             Some("logs") => logs(case, input),
             Some("answers") => answers(input),
+            Some("endpoint") => collector(input),
             _ => panic!("{case}: no such kind of case"),
         }
     }

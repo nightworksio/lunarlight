@@ -4,7 +4,7 @@
 use std::fmt;
 
 use lunarlight_http::{HttpError, Method, Request, Response, UnansweredKind};
-use lunarlight_secret::{Secret, SecretText};
+use lunarlight_secret::{Misdirected, Secret, SecretText};
 use serde_json::Value as Json;
 
 use crate::grpc::{self, GRPC, OK, STATUS};
@@ -111,6 +111,10 @@ impl Encoding {
 /// its host, and its headers the key it lets a service in by, so the whole
 /// address is held as a secret, however it was handed over, and so is
 /// each header's value. It shows its encoding and its host alone.
+///
+/// A secret of its address or of a header that is bound to hosts stays bound
+/// to them, so a client sends no export elsewhere, and
+/// [`misdirected`](Self::misdirected) says so before there is one.
 #[derive(Clone)]
 pub struct Endpoint {
     url: SecretText,
@@ -151,9 +155,21 @@ impl Endpoint {
     fn of(url: &SecretText, path: &str, encoding: Encoding) -> Self {
         let mut whole = url.expose().to_string();
         whole.push_str(path);
+        let host = host_of(&whole).to_owned();
+        // Under the name of the one bound secret the address held, so that a
+        // refusal says which it is; of several, no one name is the right one.
+        let mut bound = url.carried();
+        let name = match (bound.next(), bound.next()) {
+            (Some(only), None) => only.name().map(str::to_owned),
+            _ => None,
+        };
+        let whole: Secret<String> = Secret::named_if(name.as_deref(), whole);
         Self {
-            host: host_of(&whole).to_owned(),
-            url: SecretText::secret(Secret::new(whole)),
+            host,
+            url: SecretText::secret(match url.bound() {
+                Some(bound) => whole.bound_to(bound),
+                None => whole,
+            }),
             encoding,
             headers: Vec::new(),
         }
@@ -180,6 +196,19 @@ impl Endpoint {
         self.headers
             .push((name.to_owned(), SecretText::secret(value)));
         self
+    }
+
+    /// The bound secret an export would take where it may not go, of the
+    /// address or of a header, and the host, or nothing where each may go to
+    /// the collector.
+    ///
+    /// A client asks it of every request it sends. This asks it of the
+    /// endpoint, for whoever hands an export to a client that does not. The
+    /// address, held whole as a secret, has the name of the one bound secret in
+    /// it, and none where it holds several.
+    #[must_use]
+    pub fn misdirected(&self) -> Option<Misdirected> {
+        self.request(Vec::new()).misdirected()
     }
 
     /// The export of `records` records of `signal`, `body` the request

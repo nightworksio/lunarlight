@@ -150,6 +150,35 @@ fn an_endpoint_and_its_export_show_the_host_alone_and_no_part_of_a_token() {
 }
 
 #[test]
+fn an_endpoint_keeps_the_hosts_its_secrets_are_bound_to() {
+    let bound = |value: &str, host: &str| -> Secret<String> {
+        let secret: Secret<String> = Secret::named("COLLECTOR_KEY", value);
+        secret.only_to([host]).unwrap()
+    };
+    let at = |host: &str| SecretText::secret(bound("https://collector.example:4317", host));
+    for made in [
+        Endpoint::json(at("other.example")),
+        Endpoint::protobuf(at("other.example")),
+        Endpoint::grpc(at("other.example"), Signal::Logs),
+        Endpoint::json("https://collector.example/v1/logs")
+            .header("authorization", bound("Bearer hunter2", "other.example")),
+    ] {
+        let refused = made.misdirected().unwrap();
+        assert_eq!(refused.kind(), "unlisted", "{made:?}");
+        assert_eq!(refused.host(), Some("collector.example"), "{made:?}");
+        assert_eq!(refused.secret(), Some("COLLECTOR_KEY"), "{made:?}");
+        let export = made.export(Signal::Logs, 1, b"{}".to_vec());
+        assert_eq!(export.request().misdirected(), Some(refused));
+    }
+    let several = at("other.example").and_secret(bound("/v1/logs", "other.example"));
+    let refused = Endpoint::json(several).misdirected().unwrap();
+    assert_eq!(refused.secret(), None, "no one name is the right one");
+    let key = bound("Bearer hunter2", "collector.example");
+    let made = Endpoint::grpc(at("collector.example"), Signal::Logs).header("authorization", key);
+    assert_eq!(made.misdirected(), None);
+}
+
+#[test]
 fn a_host_is_read_from_any_address() {
     for (url, host) in [
         ("https://collector.example/v1/traces", "collector.example"),
