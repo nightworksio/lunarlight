@@ -70,9 +70,9 @@
 
 use lunarlight_forge::{
     Annotating, Annotation, AnnotationLevel, ChangedFile, Check, CheckOutput, CheckRun,
-    CheckRunEdit, CheckSuite, CheckValidators, Commit, CommitStatus, CompareStatus, Compared,
-    Conclusion, Error, Flow, Job, JobQuery, MergeMethod, NewCheckRun, NewStatus, Progress,
-    Rechecked, Repository, Required, Run, RunQuery, StatusState, Step, Validators,
+    CheckRunEdit, CheckSuite, CheckValidators, Commit, CommitStatus, Conclusion, Error, Flow, Job,
+    JobQuery, MergeMethod, NewCheckRun, NewStatus, Progress, Rechecked, Repository, Required, Run,
+    RunQuery, StatusState, Step, Validators,
 };
 use lunarlight_http::{Request, Response};
 use serde::Deserialize;
@@ -226,7 +226,7 @@ pub(crate) fn flow(
             let asked: Comparing = read(value);
             repository
                 .compare(&asked.base, &asked.head)
-                .map(|flow| got(flow, compared))
+                .map(|flow| got(flow, |compared| json!(compared)))
         }
         "changed_files" => repository
             .changed_files(read(value))
@@ -505,13 +505,6 @@ fn identified(found: &Check) -> Json {
 
 fn verified(commit: &Commit) -> Json {
     json!({ "sha": commit.sha(), "verified": commit.verified() })
-}
-
-fn compared(compared: &Compared) -> Json {
-    json!({
-        "ahead": compared.ahead(), "behind": compared.behind(),
-        "status": compared.status().map(CompareStatus::name),
-    })
 }
 
 fn changed(file: &ChangedFile) -> Json {

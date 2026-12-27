@@ -1,7 +1,8 @@
 //! Two references compared, by how far each is ahead of the other, and
 //! the files a pull request changes.
 
-use serde::Deserialize;
+use serde::ser::SerializeStruct as _;
+use serde::{Deserialize, Serialize, Serializer};
 
 use crate::answer::{json, number};
 use crate::api::Forge;
@@ -79,6 +80,18 @@ impl Compared {
             Some(behind) => Some(CompareStatus::of(self.ahead, behind)),
             None => None,
         }
+    }
+}
+
+/// The two counts, `behind` null where the forge does not say it, and the
+/// `status` they come to, by its name.
+impl Serialize for Compared {
+    fn serialize<S: Serializer>(&self, serializer: S) -> Result<S::Ok, S::Error> {
+        let mut said = serializer.serialize_struct("Compared", 3)?;
+        said.serialize_field("ahead", &self.ahead)?;
+        said.serialize_field("behind", &self.behind)?;
+        said.serialize_field("status", &self.status().map(CompareStatus::name))?;
+        said.end()
     }
 }
 
