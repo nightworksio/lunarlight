@@ -11,7 +11,9 @@ the part of the page that asked for it is taken away, which Leptos tells
 an owner's cleanups.
 
 - `use_shortcuts` answers the presses on a target by the list in a
-  signal, for as long as the owner that called it lives.
+  signal, for as long as the owner that called it lives. A page that has
+  nothing to do for one at that moment answers `Acted::Declined`, and the
+  browser has the key.
 - `use_scope` opens a scope for as long: a dialog calls it, and its
   shortcuts hold while it is shown.
 - `use_asking` waits for a person who types to pause, and says which

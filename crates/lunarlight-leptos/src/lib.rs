@@ -9,7 +9,9 @@
 //! an owner's cleanups.
 //!
 //! - `use_shortcuts` answers the presses on a target by the list in a
-//!   signal, for as long as the owner that called it lives.
+//!   signal, for as long as the owner that called it lives. A page that has
+//!   nothing to do for one at that moment answers `Acted::Declined`, and the
+//!   browser has the key.
 //! - `use_scope` opens a scope for as long: a dialog calls it, and its
 //!   shortcuts hold while it is shown.
 //! - `use_asking` waits for a person who types to pause, and says which
@@ -50,7 +52,7 @@ mod typed;
 mod unsaved;
 
 #[cfg(all(target_family = "wasm", target_os = "unknown"))]
-pub use keys::{use_scope, use_shortcuts};
+pub use keys::{Acted, use_scope, use_shortcuts};
 #[cfg(all(target_family = "wasm", target_os = "unknown"))]
 pub use typed::use_asking;
 #[cfg(all(target_family = "wasm", target_os = "unknown"))]

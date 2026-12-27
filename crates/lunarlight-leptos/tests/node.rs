@@ -7,10 +7,10 @@
 #![cfg(test)]
 #![cfg(all(target_family = "wasm", target_os = "unknown"))]
 
-use std::cell::RefCell;
+use std::cell::{Cell, RefCell};
 use std::rc::Rc;
 
-use lunarlight_leptos::{use_asking, use_scope, use_shortcuts, use_unsaved};
+use lunarlight_leptos::{Acted, use_asking, use_scope, use_shortcuts, use_unsaved};
 use lunarlight_parts::{Asking, Leave, Way};
 use lunarlight_shortcuts::{Keys, Platform, Scope, Shortcut, Shortcuts};
 use reactive_graph::owner::{LocalStorage, Owner};
@@ -37,12 +37,18 @@ fn list() -> List {
 /// Presses `key` on `target`, and answers whether it was kept from the
 /// browser.
 fn press(target: &EventTarget, key: &str) -> bool {
+    down(target, key, false)
+}
+
+/// Tells `target` that `key` is down, `again` where it was already, and
+/// answers whether it was kept from the browser.
+fn down(target: &EventTarget, key: &str, again: bool) -> bool {
     let source = format!(
         "Object.defineProperties(new Event('keydown', {{ cancelable: true }}), {{
             key: {{ value: '{key}' }}, code: {{ value: '{key}' }}, keyCode: {{ value: 0 }},
             ctrlKey: {{ value: false }}, altKey: {{ value: false }},
             shiftKey: {{ value: false }}, metaKey: {{ value: false }},
-            repeat: {{ value: false }}, isComposing: {{ value: false }},
+            repeat: {{ value: {again} }}, isComposing: {{ value: false }},
             getModifierState: {{ value: () => false }},
         }})"
     );
@@ -75,6 +81,70 @@ fn presses_are_answered_for_as_long_as_the_owner_lives() {
     part.cleanup();
     assert!(!press(&page, "F13"));
     assert_eq!(done.borrow().len(), 1);
+}
+
+#[wasm_bindgen_test]
+fn a_shortcut_that_is_declined_is_the_browser_s() {
+    let page = target();
+    let declines = Rc::new(Cell::new(true));
+    let asked = Rc::new(Cell::new(0));
+    let (declining, asking) = (Rc::clone(&declines), Rc::clone(&asked));
+    let owner = Owner::new();
+    let list = owner.with(|| {
+        let list = list();
+        use_shortcuts(&page, list, move |_| {
+            asking.set(asking.get() + 1);
+            // The list is let go of while it is acted on.
+            list.update(|list| {
+                list.turn(&"dialog", true);
+            });
+            if declining.get() {
+                Acted::Declined
+            } else {
+                Acted::Done
+            }
+        })
+        .unwrap();
+        list
+    });
+    assert!(!down(&page, "F13", false));
+    assert!(!down(&page, "F13", true));
+    assert_eq!(asked.get(), 1);
+    declines.set(false);
+    assert!(down(&page, "F13", false));
+    assert!(down(&page, "F13", true));
+    assert_eq!(asked.get(), 2);
+    assert!(!press(&page, "F15"));
+    list.dispose();
+    assert!(!press(&page, "F13"));
+    owner.cleanup();
+}
+
+#[wasm_bindgen_test]
+fn a_sequence_is_kept_from_the_browser_as_it_begins() {
+    let page = target();
+    let owner = Owner::new();
+    let done = Rc::new(Cell::new(0));
+    let doing = Rc::clone(&done);
+    owner.with(|| {
+        let list = Shortcuts::new(
+            Platform::Other,
+            u64::MAX,
+            vec![Scope::over("page")],
+            vec![Shortcut::new(
+                "both",
+                "",
+                "page",
+                Keys::read("F13 F14").unwrap(),
+            )],
+        );
+        let list = RwSignal::new_local(list.unwrap());
+        use_shortcuts(&page, list, move |_| doing.set(doing.get() + 1)).unwrap();
+    });
+    assert!(press(&page, "F13"));
+    assert_eq!(done.get(), 0);
+    assert!(press(&page, "F14"));
+    assert_eq!(done.get(), 1);
 }
 
 #[wasm_bindgen_test]

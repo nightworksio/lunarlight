@@ -9,6 +9,11 @@ repository.workspace = true
 authors.workspace = true
 publish.workspace = true
 
+# A shortcut held by its signals, which page.sh has a browser press.
+[[example]]
+name = "joined_page"
+crate-type = ["cdylib"]
+
 # A page exists only beside a browser: anywhere else the crate is empty.
 [target.'cfg(all(target_family = "wasm", target_os = "unknown"))'.dependencies]
 lunarlight-dom.workspace = true
