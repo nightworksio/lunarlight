@@ -62,7 +62,8 @@ crate::suite! {
     /// over it, secures nothing; bytes received
     /// before TLS began are never read as if they came over it; a read
     /// given up on loses nothing; a dial held to no address reaches
-    /// nothing; and no secret is written before the stream is secured,
+    /// nothing; one that writes a secret bound to other hosts is refused as
+    /// misdirected; and no secret is written before the stream is secured,
     /// unless its dial allows cleartext.
     pub fn stream_conformance<P: StreamPeer>:
         bytes_go_both_ways_and_a_closed_connection_reads_nothing,
@@ -72,6 +73,7 @@ crate::suite! {
         bytes_received_before_tls_are_never_read_as_if_over_it,
         a_read_given_up_on_loses_nothing,
         a_dial_held_to_no_address_reaches_nothing,
+        a_dial_that_writes_a_secret_bound_elsewhere_reaches_nothing,
         no_secret_is_written_before_the_stream_is_secured,
 }
 
@@ -284,6 +286,20 @@ async fn a_dial_held_to_no_address_reaches_nothing<P: StreamPeer>(peer: &P) -> R
     ensure(
         refused.is_err(),
         "a dial held to no address reached something",
+    )
+}
+
+async fn a_dial_that_writes_a_secret_bound_elsewhere_reaches_nothing<P: StreamPeer>(
+    peer: &P,
+) -> Result<(), Failure> {
+    let (dial, served) = peer.serve(vec![Said::Closes], false);
+    let secret: Secret<String> = Secret::new("hunter2");
+    let elsewhere = secret.only_to(["elsewhere.invalid"])?;
+    let refused = peer.dialer().dial(dial.writing(&elsewhere)).await;
+    drop(served);
+    ensure(
+        refused.is_err_and(|error| error.misdirected().is_some()),
+        "a dial that writes a secret bound to another host was not refused for it",
     )
 }
 

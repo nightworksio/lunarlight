@@ -442,7 +442,11 @@ impl ScriptedDialer {
         let place = dial.place();
         let shown = shown(&dial);
         let unheld = dial.addresses.as_ref().is_some_and(Vec::is_empty);
+        let misdirected = dial.misdirects();
         self.dialed.lock().push(dial);
+        if let Some(refused) = misdirected {
+            return Err(HttpError::misdirecting(&place, refused));
+        }
         if unheld {
             let why = "there is no address it may connect to";
             return Err(failed(UnansweredKind::Refused, &place, why));

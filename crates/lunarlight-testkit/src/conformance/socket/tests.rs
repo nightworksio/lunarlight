@@ -311,6 +311,7 @@ fn a_guarded_stream_that_reaches_anything_passes_the_plain_cases_alone() {
             "bytes received before tls are never read as if over it",
             "a read given up on loses nothing",
             "a dial held to no address reaches nothing",
+            "a dial that writes a secret bound elsewhere reaches nothing",
         ],
         "{failures}"
     );
