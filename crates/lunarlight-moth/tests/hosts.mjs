@@ -149,6 +149,32 @@ export const listening = async (send, gone = new Promise(() => {})) => {
   return Promise.race([asking, gone]);
 };
 
+// What `child` has written so far, to its output and to its error: each is passed on to
+// this script's error as it comes.
+export const heard = (child) => {
+  let said = "";
+  for (const stream of [child.stdout, child.stderr]) {
+    stream.on("data", (chunk) => {
+      said += chunk;
+      process.stderr.write(chunk);
+    });
+  }
+  return () => said;
+};
+
+// Asks the host for the route that panics through `send`, and answers each way what the
+// panic said is no line of its `log`, without the password it quotes: none where it is.
+export const panicked = async (send, log) => {
+  await send(written({ method: "GET", path: "/panicking" })).catch(() => undefined);
+  for (let tried = 0; tried < 50 && !log().includes("a panic at "); tried++) {
+    await new Promise((waited) => setTimeout(waited, 100));
+  }
+  const failures = [];
+  if (!log().includes("a panic at ")) failures.push(`a panic is no line of the log: ${log()}`);
+  if (log().includes("hunter2")) failures.push("the log holds the password a panic quotes");
+  return failures;
+};
+
 // How a host is started on a port of its own, and again where it lost the port: the
 // scripts of other hosts start theirs the same way, so it is the test kit's.
 export { freePort, Lost, onFreePort, started } from "../../lunarlight-testkit/node/ports.mjs";
