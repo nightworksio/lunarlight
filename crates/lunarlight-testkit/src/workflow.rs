@@ -5,7 +5,8 @@ use std::collections::btree_map::Entry;
 use std::time::{Duration, SystemTime};
 
 use lunarlight_workflow::{
-    InstanceError, InstanceId, Instances, Journal, Started, Status, Stop, Work, WorkflowName,
+    Backoff, InstanceError, InstanceId, Instances, Journal, Started, Status, Stop, Work,
+    WorkflowName,
 };
 
 use crate::awaited::awaited;
@@ -115,7 +116,8 @@ impl Instances for FakeInstances {
 
 /// A [`Journal`] in memory: a step's work is done once and its record read
 /// back after, and each sleep is over as it is asked for, unless the test
-/// says that sleeps last. It can be told to fail.
+/// says that sleeps last. A wait for another version lasts always, as no
+/// other comes. It can be told to fail.
 #[derive(Debug, Default)]
 pub struct FakeJournal {
     held: Held<Written>,
@@ -191,6 +193,21 @@ impl FakeJournal {
     }
 }
 
+impl FakeJournal {
+    /// The first pass over what is kept at `step`, noted and slept after.
+    fn unread_now(&self, step: &str, said: &str, waits: &Backoff) -> Stop {
+        let pass = format!("{step}/unread/1");
+        let mut held = self.held.lock();
+        if let Some(stopped) = held.stops.take() {
+            return stopped;
+        }
+        held.slept
+            .push((format!("{pass}/wait"), waits.wait(0, None)));
+        held.noted.push((pass, format!("{said}, after pass 1")));
+        Stop::asleep(held.until.unwrap_or(SystemTime::UNIX_EPOCH))
+    }
+}
+
 impl Journal for FakeJournal {
     fn start(&self) -> &'static str {
         "start"
@@ -212,6 +229,10 @@ impl Journal for FakeJournal {
 
     async fn note(&self, step: &str, said: &str) -> Result<(), Stop> {
         awaited(|| self.note_now(step, said)).await
+    }
+
+    async fn unread(&self, step: &str, said: &str, waits: Backoff) -> Stop {
+        awaited(|| self.unread_now(step, said, &waits)).await
     }
 }
 
@@ -313,12 +334,32 @@ mod tests {
     #[test]
     fn what_is_told_of_an_instance_is_kept_unless_the_test_stops_it() {
         let journal = FakeJournal::default();
-        let note = |said: &str| finished(Journal::note(&journal, "input/unread/1", said));
-        assert_eq!(note("it waits"), Ok(()));
+        let note = |said: &str| finished(Journal::note(&journal, "stopped", said));
+        assert_eq!(note("it ended"), Ok(()));
         journal.stop_next(Stop::lost());
-        assert_eq!(note("it waits on"), Err(Stop::lost()));
-        let told = ("input/unread/1".to_owned(), "it waits".to_owned());
+        assert_eq!(note("it ended again"), Err(Stop::lost()));
+        let told = ("stopped".to_owned(), "it ended".to_owned());
         assert_eq!(journal.noted(), [told]);
+    }
+
+    #[test]
+    fn a_wait_for_another_version_lasts_whether_or_not_sleeps_do() {
+        let journal = FakeJournal::default();
+        let waits = Workflows::UNREAD;
+        let unread = || finished(Journal::unread(&journal, "input", "it waits", waits));
+        journal.stop_next(Stop::lost());
+        assert_eq!(unread(), Stop::lost());
+        assert_eq!(unread(), Stop::asleep(SystemTime::UNIX_EPOCH));
+        let morning = SystemTime::UNIX_EPOCH + Duration::from_hours(6);
+        journal.sleep_until(Some(morning));
+        assert_eq!(unread(), Stop::asleep(morning));
+        let noted = (
+            "input/unread/1".to_owned(),
+            "it waits, after pass 1".to_owned(),
+        );
+        assert_eq!(journal.noted(), [noted.clone(), noted]);
+        let slept = ("input/unread/1/wait".to_owned(), Duration::from_mins(1));
+        assert_eq!(journal.slept(), [slept.clone(), slept]);
     }
 
     #[test]
