@@ -1,6 +1,7 @@
 #!/usr/bin/env bash
 # Builds the example page of lunarlight-dom for wasm32-unknown-unknown into
-# target/page, serves it on this machine alone, and has it tried by the
+# target/page, with what its tests call of the page's client and of Leptos
+# beside it, serves it on this machine alone, and has it tried by the
 # keyboard in the Chrome that is installed
 # (crates/lunarlight-shots/tests/page.rs). A person tries the same page with a
 # screen reader (.docs/guides/try-a-page.md).
@@ -19,14 +20,17 @@ cd "$(dirname "$0")/../.."
 
 .github/scripts/wasm-bindgen.sh "$@"
 
-# No test runs the example and the host's build leaves it empty, so it is
-# built here, and refused on a warning.
-echo "page: the example page of lunarlight-dom"
+# No test runs the examples and the host's build leaves them empty, so they
+# are built here, and refused on a warning.
+echo "page: the example page of lunarlight-dom, and what is called beside it"
 RUSTFLAGS="-D warnings" cargo build --locked --target wasm32-unknown-unknown \
-  -p lunarlight-dom --example page
+  -p lunarlight-dom -p lunarlight-egress-fetch -p lunarlight-leptos \
+  --example page --example asked_page --example joined_page
 mkdir -p target/page
-wasm-bindgen --target web --out-dir target/page/built --out-name page \
-  target/wasm32-unknown-unknown/debug/examples/page.wasm
+for built in page asked_page joined_page; do
+  wasm-bindgen --target web --out-dir target/page/built --out-name "$built" \
+    "target/wasm32-unknown-unknown/debug/examples/${built}.wasm"
+done
 cp crates/lunarlight-dom/examples/page.html target/page/index.html
 
 # The tests are built before the page is served, so that nothing is left to

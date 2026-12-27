@@ -83,9 +83,10 @@ CRATES = {
         "lunarlight-open",
         "lunarlight-stop-tokio",
     },
-    # Beside the core crates (`suites`): the page page.sh builds and what it
-    # is tried by, and the crates whose tests run in Node.
-    "wasm": {"lunarlight-dom", "lunarlight-shots"} | hosted("node"),
+    # Beside the core crates (`suites`): the page page.sh builds, what is
+    # called on it and what it is tried by, and the crates whose tests run in
+    # Node.
+    "wasm": {"lunarlight-dom", "lunarlight-egress-fetch", "lunarlight-shots"} | hosted("node"),
 }
 # The suites that follow from what else is reached (`suites`).
 FOLLOWING = {"clippy", "rust", "coverage", "vectors", "ts", "wasmtime", "moth-hosts", "miri", "php",
