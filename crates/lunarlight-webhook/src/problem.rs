@@ -3,7 +3,7 @@
 //! signed, explained to whoever sends it.
 
 use lunarlight_problem::{Code, Explain, Problem};
-use lunarlight_said::Message;
+use lunarlight_said::Sentence;
 
 use crate::messages;
 use crate::refused::{Refused, Timing};
@@ -23,7 +23,7 @@ impl Explain for Refused {
 }
 
 /// What whoever runs the endpoint corrects where a delivery is refused.
-const fn correction(refused: &Refused) -> Message<'static> {
+const fn correction(refused: &Refused) -> Sentence<'static> {
     match refused {
         Refused::NoKey | Refused::UnusableKey => messages::explained_refused_todo_key(),
         Refused::UnknownKey => messages::explained_refused_todo_unknown_key(),

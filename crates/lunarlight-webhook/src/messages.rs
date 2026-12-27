@@ -4,6 +4,8 @@
 //! fails where the two differ.
 
 use lunarlight_said::{Message, Says};
+#[cfg(feature = "problem")]
+use lunarlight_said::Sentence;
 
 /// What is a header or a field of the delivery, by the name the vendor gives it.
 ///
@@ -324,222 +326,222 @@ pub(crate) fn detail_refused<'m>(refused: &'m dyn Says, correct: &'m dyn Says) -
 ///
 /// `webhook.explained.refused.what`
 #[cfg(feature = "problem")]
-pub(crate) const fn explained_refused_what() -> Message<'static> {
-    Message::plain("webhook.explained.refused.what", "A webhook delivery was refused.")
+pub(crate) const fn explained_refused_what() -> Sentence<'static> {
+    Sentence::plain("webhook.explained.refused.what", "A webhook delivery was refused.")
 }
 
 /// What the delivery asked for was not done.
 ///
 /// `webhook.explained.refused.means`
 #[cfg(feature = "problem")]
-pub(crate) const fn explained_refused_means() -> Message<'static> {
-    Message::plain("webhook.explained.refused.means", "It was not acted on.")
+pub(crate) const fn explained_refused_means() -> Sentence<'static> {
+    Sentence::plain("webhook.explained.refused.means", "It was not acted on.")
 }
 
 /// Whoever sent the delivery reads this, and may have forged it, so it says nothing of what was wrong.
 ///
 /// `webhook.explained.refused.todo.sender`
 #[cfg(feature = "problem")]
-pub(crate) const fn explained_refused_todo_sender() -> Message<'static> {
-    Message::plain("webhook.explained.refused.todo.sender", "If the vendor sent it, have whoever runs the endpoint read its log.")
+pub(crate) const fn explained_refused_todo_sender() -> Sentence<'static> {
+    Sentence::plain("webhook.explained.refused.todo.sender", "If the vendor sent it, have whoever runs the endpoint read its log.")
 }
 
 /// The settings are the vendor's own pages, where it shows the key.
 ///
 /// `webhook.explained.refused.todo.key`
 #[cfg(feature = "problem")]
-pub(crate) const fn explained_refused_todo_key() -> Message<'static> {
-    Message::plain("webhook.explained.refused.todo.key", "Copy the key from the vendor's settings again, as it is written there.")
+pub(crate) const fn explained_refused_todo_key() -> Sentence<'static> {
+    Sentence::plain("webhook.explained.refused.todo.key", "Copy the key from the vendor's settings again, as it is written there.")
 }
 
 /// The Bot Framework is a product of Microsoft and stays as it is; a channel is a chat service it speaks to.
 ///
 /// `webhook.explained.refused.todo.unknown_key`
 #[cfg(feature = "problem")]
-pub(crate) const fn explained_refused_todo_unknown_key() -> Message<'static> {
-    Message::plain("webhook.explained.refused.todo.unknown_key", "Fetch the issuer's keys again, not more than once in a while, and keep those endorsed for the channel where its keys name channels, as the Bot Framework's do; or copy the key from the vendor's settings again, as it is written there.")
+pub(crate) const fn explained_refused_todo_unknown_key() -> Sentence<'static> {
+    Sentence::plain("webhook.explained.refused.todo.unknown_key", "Fetch the issuer's keys again, not more than once in a while, and keep those endorsed for the channel where its keys name channels, as the Bot Framework's do; or copy the key from the vendor's settings again, as it is written there.")
 }
 
 /// The address is the URL the vendor sends its deliveries to.
 ///
 /// `webhook.explained.refused.todo.unaddressed`
 #[cfg(feature = "problem")]
-pub(crate) const fn explained_refused_todo_unaddressed() -> Message<'static> {
-    Message::plain("webhook.explained.refused.todo.unaddressed", "Verify it with the address the vendor was given.")
+pub(crate) const fn explained_refused_todo_unaddressed() -> Sentence<'static> {
+    Sentence::plain("webhook.explained.refused.todo.unaddressed", "Verify it with the address the vendor was given.")
 }
 
 /// The machine is the one the program runs on.
 ///
 /// `webhook.explained.refused.todo.clock`
 #[cfg(feature = "problem")]
-pub(crate) const fn explained_refused_todo_clock() -> Message<'static> {
-    Message::plain("webhook.explained.refused.todo.clock", "Check that the clock of this machine is right.")
+pub(crate) const fn explained_refused_todo_clock() -> Sentence<'static> {
+    Sentence::plain("webhook.explained.refused.todo.clock", "Check that the clock of this machine is right.")
 }
 
 /// The issuer is whoever made the token.
 ///
 /// `webhook.explained.refused.todo.timing`
 #[cfg(feature = "problem")]
-pub(crate) const fn explained_refused_todo_timing() -> Message<'static> {
-    Message::plain("webhook.explained.refused.todo.timing", "If the issuer did issue it, have it write each time as whole seconds from 1970, an expiry after the time it issues, and no longer a lifetime than is accepted.")
+pub(crate) const fn explained_refused_todo_timing() -> Sentence<'static> {
+    Sentence::plain("webhook.explained.refused.todo.timing", "If the issuer did issue it, have it write each time as whole seconds from 1970, an expiry after the time it issues, and no longer a lifetime than is accepted.")
 }
 
 /// An extension is a member of the token's header that has to be understood.
 ///
 /// `webhook.explained.refused.todo.critical`
 #[cfg(feature = "problem")]
-pub(crate) const fn explained_refused_todo_critical() -> Message<'static> {
-    Message::plain("webhook.explained.refused.todo.critical", "If the issuer did issue it, have it sign without critical extensions: none is understood here.")
+pub(crate) const fn explained_refused_todo_critical() -> Sentence<'static> {
+    Sentence::plain("webhook.explained.refused.todo.critical", "If the issuer did issue it, have it sign without critical extensions: none is understood here.")
 }
 
 /// RSA is the name of a kind of key and stays as it is.
 ///
 /// `webhook.explained.refused.todo.unfit_key`
 #[cfg(feature = "problem")]
-pub(crate) const fn explained_refused_todo_unfit_key() -> Message<'static> {
-    Message::plain("webhook.explained.refused.todo.unfit_key", "Check that the issuer's keys say what each is for, and that its RSA keys are as long as the rules take.")
+pub(crate) const fn explained_refused_todo_unfit_key() -> Sentence<'static> {
+    Sentence::plain("webhook.explained.refused.todo.unfit_key", "Check that the issuer's keys say what each is for, and that its RSA keys are as long as the rules take.")
 }
 
 /// The store is a database or another place the program keeps them.
 ///
 /// `webhook.explained.refused.todo.store`
 #[cfg(feature = "problem")]
-pub(crate) const fn explained_refused_todo_store() -> Message<'static> {
-    Message::plain("webhook.explained.refused.todo.store", "Check the store the accepted deliveries are kept in.")
+pub(crate) const fn explained_refused_todo_store() -> Sentence<'static> {
+    Sentence::plain("webhook.explained.refused.todo.store", "Check the store the accepted deliveries are kept in.")
 }
 
 /// The user is whoever the token is about.
 ///
 /// `webhook.explained.refused.todo.sign_in`
 #[cfg(feature = "problem")]
-pub(crate) const fn explained_refused_todo_sign_in() -> Message<'static> {
-    Message::plain("webhook.explained.refused.todo.sign_in", "Have the user sign in again.")
+pub(crate) const fn explained_refused_todo_sign_in() -> Sentence<'static> {
+    Sentence::plain("webhook.explained.refused.todo.sign_in", "Have the user sign in again.")
 }
 
 /// A claim is a thing the token says, and a pattern what the program accepts of it.
 ///
 /// `webhook.explained.refused.todo.claim`
 #[cfg(feature = "problem")]
-pub(crate) const fn explained_refused_todo_claim() -> Message<'static> {
-    Message::plain("webhook.explained.refused.todo.claim", "If the issuer did issue it, check the patterns its claims are held to.")
+pub(crate) const fn explained_refused_todo_claim() -> Sentence<'static> {
+    Sentence::plain("webhook.explained.refused.todo.claim", "If the issuer did issue it, check the patterns its claims are held to.")
 }
 
 /// The delivery came a second time, which vendors do on purpose.
 ///
 /// `webhook.explained.refused.todo.again`
 #[cfg(feature = "problem")]
-pub(crate) const fn explained_refused_todo_again() -> Message<'static> {
-    Message::plain("webhook.explained.refused.todo.again", "Nothing, unless the vendor says it sent this delivery once.")
+pub(crate) const fn explained_refused_todo_again() -> Sentence<'static> {
+    Sentence::plain("webhook.explained.refused.todo.again", "Nothing, unless the vendor says it sent this delivery once.")
 }
 
 /// The body is what the delivery holds; parsing it first can change it.
 ///
 /// `webhook.explained.refused.todo.vendor`
 #[cfg(feature = "problem")]
-pub(crate) const fn explained_refused_todo_vendor() -> Message<'static> {
-    Message::plain("webhook.explained.refused.todo.vendor", "If the vendor did send it, check that its key is the active one and that the body is verified before anything parses it.")
+pub(crate) const fn explained_refused_todo_vendor() -> Sentence<'static> {
+    Sentence::plain("webhook.explained.refused.todo.vendor", "If the vendor did send it, check that its key is the active one and that the body is verified before anything parses it.")
 }
 
 /// The store is a database or another place the program keeps them.
 ///
 /// `webhook.explained.seen.what`
 #[cfg(feature = "problem")]
-pub(crate) const fn explained_seen_what() -> Message<'static> {
-    Message::plain("webhook.explained.seen.what", "The store of accepted deliveries did not answer.")
+pub(crate) const fn explained_seen_what() -> Sentence<'static> {
+    Sentence::plain("webhook.explained.seen.what", "The store of accepted deliveries did not answer.")
 }
 
 /// What the delivery asked for was not done.
 ///
 /// `webhook.explained.seen.means`
 #[cfg(feature = "problem")]
-pub(crate) const fn explained_seen_means() -> Message<'static> {
-    Message::plain("webhook.explained.seen.means", "Whether the delivery was seen before is not known, so it was not acted on.")
+pub(crate) const fn explained_seen_means() -> Sentence<'static> {
+    Sentence::plain("webhook.explained.seen.means", "Whether the delivery was seen before is not known, so it was not acted on.")
 }
 
 /// The store is a database or another place the program keeps them.
 ///
 /// `webhook.explained.seen.todo`
 #[cfg(feature = "problem")]
-pub(crate) const fn explained_seen_todo() -> Message<'static> {
-    Message::plain("webhook.explained.seen.todo", "Check the store the accepted deliveries are kept in.")
+pub(crate) const fn explained_seen_todo() -> Sentence<'static> {
+    Sentence::plain("webhook.explained.seen.todo", "Check the store the accepted deliveries are kept in.")
 }
 
 /// The delivery is one the program was to send.
 ///
 /// `webhook.explained.unsigned.what`
 #[cfg(all(feature = "problem", feature = "sign"))]
-pub(crate) const fn explained_unsigned_what() -> Message<'static> {
-    Message::plain("webhook.explained.unsigned.what", "A webhook delivery could not be signed.")
+pub(crate) const fn explained_unsigned_what() -> Sentence<'static> {
+    Sentence::plain("webhook.explained.unsigned.what", "A webhook delivery could not be signed.")
 }
 
 /// Whoever receives a delivery refuses one that is not signed.
 ///
 /// `webhook.explained.unsigned.means`
 #[cfg(all(feature = "problem", feature = "sign"))]
-pub(crate) const fn explained_unsigned_means() -> Message<'static> {
-    Message::plain("webhook.explained.unsigned.means", "Nothing was sent, as a delivery without its signature would be refused.")
+pub(crate) const fn explained_unsigned_means() -> Sentence<'static> {
+    Sentence::plain("webhook.explained.unsigned.means", "Nothing was sent, as a delivery without its signature would be refused.")
 }
 
 /// The scheme is how the vendor signs, which this one does not.
 ///
 /// `webhook.explained.unsigned.todo.presented`
 #[cfg(all(feature = "problem", feature = "sign"))]
-pub(crate) const fn explained_unsigned_todo_presented() -> Message<'static> {
-    Message::plain("webhook.explained.unsigned.todo.presented", "Send the vendor's token as it is: the scheme makes no signature.")
+pub(crate) const fn explained_unsigned_todo_presented() -> Sentence<'static> {
+    Sentence::plain("webhook.explained.unsigned.todo.presented", "Send the vendor's token as it is: the scheme makes no signature.")
 }
 
 /// The scheme is how the vendor signs.
 ///
 /// `webhook.explained.unsigned.todo.key`
 #[cfg(all(feature = "problem", feature = "sign"))]
-pub(crate) const fn explained_unsigned_todo_key() -> Message<'static> {
-    Message::plain("webhook.explained.unsigned.todo.key", "Give the key the scheme signs with, as its vendor writes it.")
+pub(crate) const fn explained_unsigned_todo_key() -> Sentence<'static> {
+    Sentence::plain("webhook.explained.unsigned.todo.key", "Give the key the scheme signs with, as its vendor writes it.")
 }
 
 /// The address is a URL.
 ///
 /// `webhook.explained.unsigned.todo.unaddressed`
 #[cfg(all(feature = "problem", feature = "sign"))]
-pub(crate) const fn explained_unsigned_todo_unaddressed() -> Message<'static> {
-    Message::plain("webhook.explained.unsigned.todo.unaddressed", "Give the address the delivery is sent to.")
+pub(crate) const fn explained_unsigned_todo_unaddressed() -> Sentence<'static> {
+    Sentence::plain("webhook.explained.unsigned.todo.unaddressed", "Give the address the delivery is sent to.")
 }
 
 /// The full stop is the character.
 ///
 /// `webhook.explained.unsigned.todo.no_id`
 #[cfg(all(feature = "problem", feature = "sign"))]
-pub(crate) const fn explained_unsigned_todo_no_id() -> Message<'static> {
-    Message::plain("webhook.explained.unsigned.todo.no_id", "Give the delivery an id that is not empty and holds no full stop.")
+pub(crate) const fn explained_unsigned_todo_no_id() -> Sentence<'static> {
+    Sentence::plain("webhook.explained.unsigned.todo.no_id", "Give the delivery an id that is not empty and holds no full stop.")
 }
 
 /// A key may have an id it is known by.
 ///
 /// `webhook.explained.unsigned.todo.no_key_id`
 #[cfg(all(feature = "problem", feature = "sign"))]
-pub(crate) const fn explained_unsigned_todo_no_key_id() -> Message<'static> {
-    Message::plain("webhook.explained.unsigned.todo.no_key_id", "Give the key the id it is known by.")
+pub(crate) const fn explained_unsigned_todo_no_key_id() -> Sentence<'static> {
+    Sentence::plain("webhook.explained.unsigned.todo.no_key_id", "Give the key the id it is known by.")
 }
 
 /// The machine is the one the program runs on.
 ///
 /// `webhook.explained.unsigned.todo.time`
 #[cfg(all(feature = "problem", feature = "sign"))]
-pub(crate) const fn explained_unsigned_todo_time() -> Message<'static> {
-    Message::plain("webhook.explained.unsigned.todo.time", "Check that the clock of this machine is right.")
+pub(crate) const fn explained_unsigned_todo_time() -> Sentence<'static> {
+    Sentence::plain("webhook.explained.unsigned.todo.time", "Check that the clock of this machine is right.")
 }
 
 /// The scheme is how the vendor signs.
 ///
 /// `webhook.explained.unsigned.todo.scheme`
 #[cfg(all(feature = "problem", feature = "sign"))]
-pub(crate) const fn explained_unsigned_todo_scheme() -> Message<'static> {
-    Message::plain("webhook.explained.unsigned.todo.scheme", "Sign under a scheme whose signature a delivery can carry.")
+pub(crate) const fn explained_unsigned_todo_scheme() -> Sentence<'static> {
+    Sentence::plain("webhook.explained.unsigned.todo.scheme", "Sign under a scheme whose signature a delivery can carry.")
 }
 
 /// ASCII is the name of a set of characters and stays as it is.
 ///
 /// `webhook.explained.unsigned.todo.unwritable`
 #[cfg(all(feature = "problem", feature = "sign"))]
-pub(crate) const fn explained_unsigned_todo_unwritable() -> Message<'static> {
-    Message::plain("webhook.explained.unsigned.todo.unwritable", "Give an id, a key's id and a scheme in ASCII, with no line break or other control character, and no space or tab at either end.")
+pub(crate) const fn explained_unsigned_todo_unwritable() -> Sentence<'static> {
+    Sentence::plain("webhook.explained.unsigned.todo.unwritable", "Give an id, a key's id and a scheme in ASCII, with no line break or other control character, and no space or tab at either end.")
 }
