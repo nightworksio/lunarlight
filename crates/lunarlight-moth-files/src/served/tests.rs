@@ -1,12 +1,13 @@
 use std::collections::VecDeque;
-use std::future::Future;
+use std::future::{Future, ready};
 use std::pin::Pin;
 use std::sync::Mutex;
+use std::sync::atomic::{AtomicUsize, Ordering};
 use std::task::{Context, Poll, Waker};
 
 use http::{Method, Request};
 use lunarlight_crypto::SharedKey;
-use lunarlight_files::{Files, FilesErrorKind, Lifetime, ObjectFiles, Upload};
+use lunarlight_files::{Files, FilesErrorKind, Lifetime, ObjectFiles, Opened, Upload, Version};
 use lunarlight_moth::{
     BodySource, Connection, Limits, Line, Response, Runs, StreamBounds, TestHost, Unread,
 };
@@ -591,4 +592,128 @@ fn a_request_that_is_let_do_nothing_takes_no_place_and_a_download_needs_none() {
     let missing = Request::get(format!("/files/b.txt?grant={read}")).header("host", "localhost");
     let missing = answered(busy.app.answer(missing.body(Vec::new()).unwrap())).unwrap();
     assert_eq!(refused(&missing), kind(404, "not_found"));
+}
+
+/// Files whose one file ends before it was said to, and which count how often
+/// it is read.
+struct Shortened {
+    files: FakeFiles,
+    reads: Arc<AtomicUsize>,
+}
+
+/// The file of [`Shortened`]: four bytes by its version, and two of them.
+struct Short(Arc<AtomicUsize>);
+
+impl Opened for Short {
+    fn version(&self) -> Version {
+        Version {
+            length: 4,
+            tag: "\"v1\"".to_owned(),
+            modified: None,
+        }
+    }
+
+    /// Two bytes, then nothing, and then a refusal, so that whoever asks on
+    /// for ever is stopped.
+    fn read(&mut self, _: u64, _: u64) -> impl Future<Output = Result<Vec<u8>, FilesError>> + Send {
+        let at = Below::new("a.txt").unwrap();
+        ready(match self.0.fetch_add(1, Ordering::Relaxed) {
+            0 => Ok(b"ab".to_vec()),
+            1 => Ok(Vec::new()),
+            _ => Err(FilesError::new(FilesErrorKind::Refused, &at, "read on")),
+        })
+    }
+}
+
+impl OpenedFiles for Shortened {
+    fn open(
+        &self,
+        _: &Below,
+    ) -> impl Future<Output = Result<Option<Box<dyn DynOpened>>, FilesError>> + Send {
+        let file: Box<dyn DynOpened> = Box::new(Short(Arc::clone(&self.reads)));
+        ready(Ok(Some(file)))
+    }
+}
+
+impl StagedFiles for Shortened {
+    fn stage(
+        &self,
+        path: &Below,
+        kept: Kept,
+    ) -> impl Future<Output = Result<Box<dyn DynStaged>, FilesError>> + Send {
+        self.files.stage(path, kept)
+    }
+
+    fn sweep(
+        &self,
+        before: std::time::SystemTime,
+        most: usize,
+    ) -> impl Future<Output = Result<usize, FilesError>> + Send {
+        self.files.sweep(before, most)
+    }
+}
+
+#[test]
+fn a_file_that_ends_before_it_was_said_to_is_read_no_further() {
+    let clock = FakeClock::default();
+    let reads = Arc::new(AtomicUsize::new(0));
+    let files = Shortened {
+        files: FakeFiles::new(),
+        reads: Arc::clone(&reads),
+    };
+    let app = App::new(()).serve_files("/files", Served::new(files, grants(&clock)));
+    let host = answered(TestHost::start(app.unwrap())).unwrap().unwrap();
+    let grant = grant(&clock, &Granted::Read, "a.txt");
+    let asking = host.request(Method::GET, &format!("/files/a.txt?grant={grant}"));
+    let answer = asking.answer().unwrap();
+    assert_eq!(answer.broke_off(), Some(BodyFault::Broken));
+    assert_eq!(answer.into_response().body(), b"ab");
+    assert_eq!(reads.load(Ordering::Relaxed), 2);
+}
+
+#[test]
+fn an_upload_to_a_bucket_that_is_refused_leaves_none_of_its_parts() {
+    let clock = FakeClock::default();
+    let objects = Arc::new(FakeObjects::new().parting(2));
+    let files = ObjectFiles::new(Arc::clone(&objects));
+    let app = App::new(()).serve_files("/files", Served::new(files, grants(&clock)));
+    let app = answered(app.unwrap().start(Runs::nothing().streams()));
+    let app = app.unwrap().unwrap();
+    let upload = Granted::Write(text(9).sha256([0; 32]));
+    let grant = grant(&clock, &upload, "a.txt");
+    let body = Steps::default();
+    body.then(Step::Sends(b"abcde"));
+    let request = Request::put(format!("/files/a.txt?grant={grant}"))
+        .header("host", "localhost")
+        .header("content-type", "text/plain")
+        .body(body.clone())
+        .unwrap();
+    let mut sent: Waited<'_> = Box::pin(app.answer_pieces(request, FakeTimer::default(), None));
+    assert!(polled(&mut sent).is_none());
+    assert_eq!(objects.uploads(), ["a.txt"]);
+    body.then(Step::Ends);
+    let answer = polled(&mut sent).unwrap();
+    assert_eq!(refused(&answer), kind(400, "file_checksum"));
+    assert_eq!(objects.uploads(), Vec::<String>::new());
+    assert_eq!(objects.keys(), Vec::<String>::new());
+}
+
+/// The route of a write is a `PUT`, and holds its grant to be of one itself.
+#[test]
+fn a_grant_to_read_lets_nothing_be_written_whatever_the_route() {
+    let (files, clock) = (FakeFiles::new(), FakeClock::default());
+    let served = Arc::new(Served::new(files.clone(), grants(&clock)));
+    let write = move |asked: Asked, body: BodyStream, logger: Logger| {
+        let served = Arc::clone(&served);
+        async move { served.write(&asked, body, &logger).await }
+    };
+    let app = App::new(()).get(&template("/files", 1), write).unwrap();
+    let host = answered(TestHost::start(app)).unwrap().unwrap();
+    let grant = grant(&clock, &Granted::Read, "a.txt");
+    let request = Request::get(format!("/files/a.txt?grant={grant}"))
+        .header("host", "localhost")
+        .header("content-type", "text/plain");
+    let answer = answered(host.answer(request.body(b"new".to_vec()).unwrap())).unwrap();
+    assert_eq!(refused(&answer), kind(403, "file_ungranted"));
+    assert_eq!(files.paths(), Vec::<String>::new());
 }
