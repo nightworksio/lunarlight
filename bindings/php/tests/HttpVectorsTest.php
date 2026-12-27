@@ -184,13 +184,24 @@ final class HttpVectorsTest extends VectorsTestCase
      * A credential, under a scheme where the case names one, and how a dump shows it; or a header's
      * value as a dump shows it, where the case names the header.
      *
-     * @return array<string, mixed>|string
+     * @return array<string, mixed>|list<string>|string
      */
     private static function credential(Input $input): array|string
     {
+        if ($input->has('texts')) {
+            $name = $input->text('name');
+
+            return array_map(static fn(string $text): string => implode('', array_column(
+                new Headers([[$name, new SecretText([$text])]])->__debugInfo()['headers'],
+                1,
+            )), $input->texts('texts'));
+        }
         if ($input->has('lines')) {
             $name = $input->text('name');
-            $lines = array_map(static fn(string $line): array => [$name, $line], $input->texts('lines'));
+            $lines = array_map(
+                static fn(string $line): array => [$name, new SecretText([$line])],
+                $input->texts('lines'),
+            );
 
             return array_column(new Headers($lines)->__debugInfo()['headers'], 1);
         }
