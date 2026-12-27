@@ -12,27 +12,27 @@ message = "the language tag is not UTF-8"
 [tag.malformed]
 note = "The subtag is a part of a language tag, such as `BE` of `nl-BE`, that stands where no such part may."
 message = "{$subtag :lunarlight:quoted} cannot be where it is in a language tag"
-arguments.subtag = { kind = "text", shown = "private" }
+arguments.subtag = { kind = "text", shown = "private", holds = "name" }
 
 [tag.repeated]
 note = "The subtag is a part of a language tag that is there two times."
 message = "{$subtag :lunarlight:quoted} is in the language tag twice"
-arguments.subtag = { kind = "text", shown = "private" }
+arguments.subtag = { kind = "text", shown = "private", holds = "name" }
 
 [tag.unregistered]
 note = "The registry is the list of every part a language tag may have, kept by IANA."
 message = "{$subtag :lunarlight:quoted} is not in the registry of language subtags"
-arguments.subtag = { kind = "text", shown = "private" }
+arguments.subtag = { kind = "text", shown = "private", holds = "name" }
 
 [tag.unspellable]
 note = "A language was read or written as another system spells it, such as `de_DE@euro`, and the part has no place in one of the two."
 message = "{$part :lunarlight:quoted} cannot be said both in a language tag and in that spelling"
-arguments.part = { kind = "text", shown = "private" }
+arguments.part = { kind = "text", shown = "private", holds = "name" }
 
 [tag.no_likely_subtags]
 note = "A script is how a language is written, such as Latin, and a region where it is spoken."
 message = "no script or region is known to be likely for {$language :lunarlight:quoted}"
-arguments.language = { kind = "text", shown = "private" }
+arguments.language = { kind = "text", shown = "private", holds = "name" }
 
 # The three sentences of the problem a refused tag is explained as.
 
