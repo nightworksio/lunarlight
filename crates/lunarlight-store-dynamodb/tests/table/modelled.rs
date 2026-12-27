@@ -40,7 +40,7 @@ fn store<'m>(
         endpoint: endpoint.map(str::to_owned),
     };
     let clock = FakeClock::default();
-    DynamoDb::new(table, credentials(secret), model, clock, SystemRandom).unwrap()
+    DynamoDb::one_region_or_mrsc(table, credentials(secret), model, clock, SystemRandom).unwrap()
 }
 
 #[tokio::test]
@@ -65,7 +65,9 @@ fn nonced<'m>(model: &'m Model, nonce: &str) -> DynamoDb<&'m Model, FakeClock, U
         endpoint: None,
     };
     let (credentials, clock) = (credentials("the secret"), FakeClock::default());
-    DynamoDb::with_nonce(table, credentials, model, clock, nonce).unwrap()
+    DynamoDb::one_region_or_mrsc(table, credentials, model, clock, Undrawn)
+        .and_then(|kv| kv.with_nonce(nonce))
+        .unwrap()
 }
 
 #[tokio::test]
@@ -99,6 +101,25 @@ async fn stores_given_other_nonces_and_one_that_draws_write_one_table_alike() {
     let drawn = drawn.unwrap().unwrap();
     assert!(!drawn.0.contains('-'), "{drawn:?}");
     assert_eq!(second.delete_if(&a, drawn).await, Ok(true));
+}
+
+/// Why every host names one region. Two regions of one table whose regions lag,
+/// each before the other's write reached it: both writers are told that they came
+/// first, so nothing that is decided by such a write is kept there.
+#[tokio::test]
+async fn a_table_whose_regions_lag_lets_a_writer_through_in_each() {
+    for region in ["eu-west-1", "us-east-1"] {
+        let model = model(&format!("https://dynamodb.{region}.amazonaws.com/"), region);
+        let table = Table {
+            name: "notes".to_owned(),
+            region: region.to_owned(),
+            endpoint: None,
+        };
+        let (credentials, clock) = (credentials("the secret"), FakeClock::default());
+        let kv = DynamoDb::one_region_or_mrsc(table, credentials, &model, clock, SystemRandom);
+        let taken = kv.unwrap().set_if(&key(&["lease"]), vec![1], None).await;
+        assert!(taken.unwrap().is_some(), "{region}");
+    }
 }
 
 #[tokio::test]

@@ -116,7 +116,7 @@ fn the_store_is_a_dynamodb_table_in_the_functions_region() {
         answer("{}"),
     ));
     let host = hosted(&vars(&[]), &http).unwrap();
-    let store = host.store("notes").unwrap();
+    let store = host.one_region_or_mrsc("notes").unwrap();
     let found = answered(store.get(&["a".to_owned()])).unwrap().unwrap();
     assert!(found.is_none());
     let sent = host.http().sent();
@@ -162,9 +162,9 @@ fn each_service_is_reached_where_a_variable_names_it() {
     assert!(host.files("notes").is_ok());
     let shown = format!("{:?}", host.sqs().unwrap());
     assert!(shown.contains("http://localhost:4566"), "{shown}");
-    assert!(host.store("notes").is_ok());
+    assert!(host.one_region_or_mrsc("notes").is_ok());
     let elsewhere = hosted(&vars(&[("AWS_REGION", "not a region")]), &http).unwrap();
-    assert!(elsewhere.store("notes").is_err());
+    assert!(elsewhere.one_region_or_mrsc("notes").is_err());
     assert!(elsewhere.sqs().is_err());
     assert!(elsewhere.files("notes").is_err());
     http.finish().unwrap();

@@ -40,7 +40,7 @@ fn scripted(answers: &[(u16, Value)]) -> ScriptedHttp {
 fn store(answers: &[(u16, Value)]) -> DynamoDb<ScriptedHttp, FakeClock, FakeRandom> {
     let http = scripted(answers);
     let random = FakeRandom::of(vec![0xab; 64]);
-    DynamoDb::new(
+    DynamoDb::one_region_or_mrsc(
         table(None),
         credentials(),
         http,
@@ -260,7 +260,8 @@ async fn an_error_is_told_by_its_side() {
     for (unanswered, failed) in unanswered {
         let http = ScriptedHttp::default().failing(Method::Post, URL, unanswered);
         let (clock, random) = (FakeClock::default(), FakeRandom::of([]));
-        let kv = DynamoDb::new(table(None), credentials(), http, clock, random).unwrap();
+        let kv =
+            DynamoDb::one_region_or_mrsc(table(None), credentials(), http, clock, random).unwrap();
         assert_eq!(kv.get(&a).await.unwrap_err().failed(), failed);
         // There is nothing left to draw a versionstamp from.
         let undrawn = kv.set_if(&a, vec![], None).await.unwrap_err();
@@ -273,7 +274,7 @@ async fn an_error_is_told_by_its_side() {
 fn opened(table: Table) -> Result<String, StoreError> {
     let http = ScriptedHttp::default();
     let (clock, random) = (FakeClock::default(), FakeRandom::of([]));
-    let kv = DynamoDb::new(table, credentials(), http, clock, random)?;
+    let kv = DynamoDb::one_region_or_mrsc(table, credentials(), http, clock, random)?;
     assert_eq!(kv.http.finish(), Ok(()), "opening sends nothing");
     Ok(kv.url)
 }
@@ -399,7 +400,8 @@ fn nonced(
     answers: &[(u16, Value)],
 ) -> Result<DynamoDb<ScriptedHttp, FakeClock, Undrawn>, StoreError> {
     let (http, clock) = (scripted(answers), FakeClock::default());
-    DynamoDb::with_nonce(table(None), credentials(), http, clock, nonce)
+    DynamoDb::one_region_or_mrsc(table(None), credentials(), http, clock, Undrawn)?
+        .with_nonce(nonce)
 }
 
 #[tokio::test]
@@ -463,22 +465,6 @@ async fn a_store_given_a_nonce_is_refused_an_empty_one_and_a_count_past_its_last
     );
     assert_eq!(kv.http.sent().len(), 0);
     assert_eq!(kv.http.finish(), Ok(()));
-    // Its region and endpoint are held as any store's are.
-    let elsewhere = Table {
-        region: "x@evil.example/".to_owned(),
-        ..table(None)
-    };
-    let refused = DynamoDb::with_nonce(
-        elsewhere,
-        credentials(),
-        ScriptedHttp::default(),
-        FakeClock::default(),
-        "run",
-    );
-    assert_eq!(
-        refused.err().map(|error| error.failed()),
-        Some(FailedKind::Refused)
-    );
 }
 
 #[test]

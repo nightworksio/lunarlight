@@ -92,7 +92,8 @@ async fn a_table_passes_the_suite() {
         session_token: None,
     };
     let http = Plain(host.as_str().into());
-    let kv = DynamoDb::new(table, credentials, http, SystemClock, SystemRandom).unwrap();
+    let kv =
+        DynamoDb::one_region_or_mrsc(table, credentials, http, SystemClock, SystemRandom).unwrap();
     kv_conformance().run(&kv).await.unwrap();
     lease_conformance().run(&kv).await.unwrap();
     limit_conformance().run(&kv).await.unwrap();

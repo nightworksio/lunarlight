@@ -191,23 +191,33 @@ where
     /// The store in the `DynamoDB` table `table`, in the function's region,
     /// each write's versionstamp drawn from the source of random bytes.
     ///
+    /// The table is one that this region alone reaches, or a global table with
+    /// multi-Region strong consistency (MRSC). A function that runs in several
+    /// regions names one in each, so its table is of the second kind: over a
+    /// global table whose regions lag, each region lets a writer through, and a
+    /// lease has a holder in each.
+    ///
     /// # Errors
     ///
     /// [`StoreError`] where the region is not the name of one, or the
     /// endpoint named for `DynamoDB` is no base URL of a host.
-    pub fn store(&self, table: &str) -> Result<Store<H, K, R>, StoreError> {
-        let table = Table {
-            name: table.to_owned(),
-            region: self.region.clone(),
-            endpoint: self.dynamodb.clone(),
-        };
-        DynamoDb::new(
-            table,
+    pub fn one_region_or_mrsc(&self, table: &str) -> Result<Store<H, K, R>, StoreError> {
+        DynamoDb::one_region_or_mrsc(
+            self.table(table),
             self.credentials.clone(),
             self.http(),
             self.clock(),
             self.random(),
         )
+    }
+
+    /// The `DynamoDB` table `name`, in the function's region.
+    fn table(&self, name: &str) -> Table {
+        Table {
+            name: name.to_owned(),
+            region: self.region.clone(),
+            endpoint: self.dynamodb.clone(),
+        }
     }
 
     /// The files kept in the S3 bucket `bucket`, in the function's region,

@@ -33,9 +33,18 @@ fn main() -> ExitCode {
     };
     let policy = Policy::STANDARD.outward(Outward::InternalAllowed);
     let ended = serve(vars, policy, |host| async move {
-        let limiter = Limiter::new(host.store(TABLE)?, host.clock(), vec!["limits".to_owned()]);
+        let limiter = Limiter::new(
+            host.one_region_or_mrsc(TABLE)?,
+            host.clock(),
+            vec!["limits".to_owned()],
+        );
         let receipts = vec!["receipts".to_owned()];
-        let once = Once::new(host.store(TABLE)?, host.clock(), SystemRandom, receipts);
+        let once = Once::new(
+            host.one_region_or_mrsc(TABLE)?,
+            host.clock(),
+            SystemRandom,
+            receipts,
+        );
         let app = conformance::application(limiter, once)?;
         Ok::<_, Box<dyn Error>>(Lambda::new(app)?)
     });

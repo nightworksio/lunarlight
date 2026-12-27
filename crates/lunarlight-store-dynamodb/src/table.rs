@@ -11,7 +11,7 @@ use lunarlight_encoding::{decode_base64, encode_base64, encode_hex};
 use lunarlight_http::{Http, Method, Request};
 use lunarlight_rand::{Random, Undrawn};
 use lunarlight_secret::SecretText;
-use lunarlight_store::{Kv, Pair, Stamped, StoreError, Versionstamp};
+use lunarlight_store::{Current, Kv, Pair, Stamped, StoreError, Versionstamp};
 use serde_json::{Map, Value, json};
 
 use crate::answer::answered;
@@ -91,11 +91,25 @@ impl Table {
 /// fast, so spread what is written often over several first parts. An empty prefix
 /// reads the whole table.
 ///
-/// A key and its value are up to 400 KB together. A global table that takes writes
-/// in several regions checks a write in its own region alone, so write to one.
+/// A key and its value are up to 400 KB together.
+///
+/// Every read asks for what was last written, and every write is checked
+/// against what is there. DynamoDB answers both for the region it is asked in, so
+/// the table is one of two, and nothing here can see whether it is:
+///
+/// - One that every host reaches in one region, the same for all of them.
+/// - A global table with multi-Region strong consistency (MRSC), which may be
+///   reached in each of its regions.
+///
+/// A global table has multi-Region eventual consistency (MREC) unless it was made
+/// otherwise. Reached in two regions, it lets a writer through in each: where
+/// neither write has reached the other region yet, both are told that they came
+/// first. So a lease has a holder in each region, and a limit, work done once
+/// and a token spent once are let through in each. A read may also answer what
+/// was there before a write in another region, so whoever signed out is let in.
 ///
 /// Each write's versionstamp is drawn from the store's generator, or, for a
-/// store made [`with_nonce`](DynamoDb::with_nonce), made from the nonce it was
+/// store [`with_nonce`](DynamoDb::with_nonce), made from the nonce it was
 /// given, so that it needs none.
 pub struct DynamoDb<H, C, R> {
     table: String,
@@ -141,27 +155,21 @@ impl<H: Http, C: Clock, R: Random> DynamoDb<H, C, R> {
     /// The store in `table`, reached through `http`. `clock` tells the time a
     /// request is signed at, and `random` makes the versionstamps.
     ///
+    /// The table is one that every host reaches in the one region `table` names,
+    /// or a global table with multi-Region strong consistency (MRSC). Over any
+    /// other, a write that is made once is made once in each region, as
+    /// [`DynamoDb`] says.
+    ///
     /// # Errors
     ///
     /// When the region is not the name of one, or the endpoint is not a base
     /// URL of a host.
-    pub fn new(
+    pub fn one_region_or_mrsc(
         table: Table,
         credentials: Credentials,
         http: H,
         clock: C,
         random: R,
-    ) -> Result<Self, StoreError> {
-        Self::made(table, credentials, (http, clock, random), Stamps::Drawn)
-    }
-
-    /// The store in `table`, reached through `http`, signed at `clock`'s time,
-    /// with `random` and `stamps` making its versionstamps.
-    fn made(
-        table: Table,
-        credentials: Credentials,
-        (http, clock, random): (H, C, R),
-        stamps: Stamps,
     ) -> Result<Self, StoreError> {
         let given = table.endpoint.as_deref();
         let endpoint = Endpoint::resolved(SERVICE, &table.region, given);
@@ -174,7 +182,7 @@ impl<H: Http, C: Clock, R: Random> DynamoDb<H, C, R> {
             http,
             clock,
             random,
-            stamps,
+            stamps: Stamps::Drawn,
         })
     }
 
@@ -223,10 +231,9 @@ impl<H: Http, C: Clock, R: Random> DynamoDb<H, C, R> {
     }
 }
 
-impl<H: Http, C: Clock> DynamoDb<H, C, Undrawn> {
-    /// The store in `table`, reached through `http`, whose versionstamps are
-    /// made from `nonce`, so that it draws nothing and needs no generator.
-    /// `clock` tells the time a request is signed at.
+impl<H, C> DynamoDb<H, C, Undrawn> {
+    /// The same store, its versionstamps made from `nonce`, so that it draws
+    /// nothing and needs no generator: it is made with [`Undrawn`] for one.
     ///
     /// Each versionstamp is the nonce, a `-`, and in decimal how many had
     /// been made from the nonce in this process before it. The stores of one
@@ -242,21 +249,15 @@ impl<H: Http, C: Clock> DynamoDb<H, C, Undrawn> {
     ///
     /// # Errors
     ///
-    /// As [`new`](DynamoDb::new), and when `nonce` is empty.
-    pub fn with_nonce(
-        table: Table,
-        credentials: Credentials,
-        http: H,
-        clock: C,
-        nonce: impl Into<String>,
-    ) -> Result<Self, StoreError> {
+    /// When `nonce` is empty.
+    pub fn with_nonce(self, nonce: impl Into<String>) -> Result<Self, StoreError> {
         let nonce = nonce.into();
         if nonce.is_empty() {
             return Err(StoreError::refused("the nonce is empty"));
         }
         let made = count_of(&nonce);
         let stamps = Stamps::Counted { nonce, made };
-        Self::made(table, credentials, (http, clock, Undrawn), stamps)
+        Ok(Self { stamps, ..self })
     }
 }
 
@@ -268,6 +269,11 @@ impl<H, C, R> fmt::Debug for DynamoDb<H, C, R> {
             .finish_non_exhaustive()
     }
 }
+
+/// DynamoDB answers a read with `ConsistentRead`, which every one here asks for,
+/// from all that was written before it, in one region and with multi-Region
+/// strong consistency in any.
+impl<H, C, R> Current for DynamoDb<H, C, R> {}
 
 impl<H: Http, C: Clock, R: Random> Kv for DynamoDb<H, C, R> {
     async fn get(&self, key: &[String]) -> Result<Option<Stamped>, StoreError> {
