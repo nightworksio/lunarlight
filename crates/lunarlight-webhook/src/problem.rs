@@ -7,11 +7,12 @@ use lunarlight_problem::{Code, Explain, Problem};
 use crate::refused::{Refused, Timing};
 use crate::seen::SeenError;
 
-/// It is for the log and the operator, and not for the answer to the
-/// delivery: what it says to correct would help whoever forged one.
+/// Every refusal is one sentence to whoever sent the delivery. What was wrong
+/// with it, and what to correct, would help whoever forged one, so both are the
+/// detail, which is for the log and the operator and in no answer.
 impl Explain for Refused {
     fn explain(&self, code: Code) -> Problem {
-        let todo = match self {
+        let correct = match self {
             Self::NoKey | Self::UnusableKey => {
                 "Copy the key from the vendor's settings again, as it is written there."
             }
@@ -55,9 +56,9 @@ impl Explain for Refused {
             code,
             "A webhook delivery was refused.",
             "It was not acted on.",
-            todo,
+            "If the vendor sent it, have whoever runs the endpoint read its log.",
         )
-        .with_detail(&self.to_string())
+        .with_detail(&format!("{self}: {correct}"))
     }
 }
 
@@ -117,7 +118,7 @@ mod tests {
     }
 
     #[test]
-    fn a_refusal_says_what_to_correct() {
+    fn a_refusal_is_one_sentence_and_what_to_correct_its_detail() {
         let what = || "x-signature".to_owned();
         let all = [
             (Refused::NoKey, "Copy the key"),
@@ -157,8 +158,15 @@ mod tests {
         ];
         for (refused, said) in all {
             let problem = refused.explain(REFUSED);
-            assert!(problem.todo().contains(said), "{problem:?}");
-            assert_eq!(problem.detail(), Some(refused.to_string().as_str()));
+            let detail = problem.detail().unwrap();
+            assert!(detail.starts_with(&format!("{refused}: ")), "{detail}");
+            assert!(detail.contains(said), "{detail}");
+            assert_eq!(problem.what(), "A webhook delivery was refused.");
+            assert_eq!(problem.means(), "It was not acted on.");
+            assert_eq!(
+                problem.todo(),
+                "If the vendor sent it, have whoever runs the endpoint read its log."
+            );
         }
     }
 
