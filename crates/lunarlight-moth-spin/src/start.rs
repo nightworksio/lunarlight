@@ -3,12 +3,13 @@
 //! runs of an application beside its requests.
 
 use std::fmt::Display;
+use std::sync::Arc;
 use std::time::Duration;
 
 use lunarlight_clock::SystemClock;
 use lunarlight_moth::{App, Runs};
 use lunarlight_moth_queue::{AppQueues as _, Consumers};
-use lunarlight_queue::SqlQueue;
+use lunarlight_queue::{DynBacklog, SqlQueue};
 use lunarlight_store::Sql;
 
 use crate::config::Config;
@@ -42,17 +43,36 @@ pub(crate) fn runs() -> Runs {
         .feature::<Consumers>()
 }
 
-/// `app`, whose start makes the queues' table in `sql` where it consumes a
-/// queue or was handed one to send to, `queued`, and does not where it
-/// does neither, so that a component of no queue makes no table. A queue
+/// Where the queues are that the host handed the application: what a tick
+/// polls. An application that consumes a queue and was handed none is handed
+/// its messages from the table.
+#[derive(Default)]
+pub(crate) struct Handed {
+    /// Whether it was handed the queue in the table of the database.
+    pub(crate) table: bool,
+    /// Those it was handed in key-value stores.
+    pub(crate) others: Vec<Arc<dyn DynBacklog + Send>>,
+}
+
+impl Handed {
+    /// Whether the table is one of them, for an application that `consumes`
+    /// a queue or none.
+    pub(crate) const fn is_table(&self, consumes: bool) -> bool {
+        self.table || (consumes && self.others.is_empty())
+    }
+}
+
+/// `app`, whose start makes the queues' table in `sql` where the table is one
+/// of the places its queues are in, `handed`, and does not where it is not,
+/// so that a component of no queue makes no table. A queue
 /// whose claim on a message lasts no while, `visibility`, is one the host
 /// could not hand it, so its table is not made.
-pub(crate) fn laid_out<C, S>(app: App<C>, queued: bool, sql: S, visibility: Duration) -> App<C>
+pub(crate) fn laid_out<C, S>(app: App<C>, handed: &Handed, sql: S, visibility: Duration) -> App<C>
 where
     C: Send + Sync + 'static,
     S: Sql + Send + 'static,
 {
-    if app.queues().is_none() && !queued {
+    if !handed.is_table(app.queues().is_some()) {
         return app;
     }
     let Ok(queue) = SqlQueue::new(sql, SystemClock, visibility) else {
@@ -63,11 +83,9 @@ where
 
 #[cfg(test)]
 mod tests {
-    use std::sync::Arc;
-
     use lunarlight_moth::{After, Feature, Then};
     use lunarlight_port::Boxed;
-    use lunarlight_queue::{Consumer, Failure, Received};
+    use lunarlight_queue::{Consumer, Failure, KvQueue, Received};
     use lunarlight_rand::Undrawn;
     use lunarlight_secret::EnvSecrets;
     use lunarlight_settings::Error;
@@ -92,6 +110,15 @@ mod tests {
     /// not, and was handed one to send to, `sends`, made the queues'
     /// table, where a claim lasts `visibility`.
     async fn made(consumes: bool, sends: bool, visibility: Duration) -> bool {
+        let handed = Handed {
+            table: sends,
+            others: Vec::new(),
+        };
+        placed(consumes, &handed, visibility).await
+    }
+
+    /// The same, where the application was handed the queues of `handed`.
+    async fn placed(consumes: bool, handed: &Handed, visibility: Duration) -> bool {
         let sqlite = Arc::new(Sqlite::in_memory().unwrap());
         let app = App::new(());
         let app = if consumes {
@@ -101,7 +128,7 @@ mod tests {
         } else {
             app
         };
-        let app = laid_out(app, sends, Arc::clone(&sqlite), visibility);
+        let app = laid_out(app, handed, Arc::clone(&sqlite), visibility);
         assert!(app.start(runs()).await.is_ok());
         laid(&sqlite).await
     }
@@ -169,5 +196,16 @@ mod tests {
         assert!(made(false, true, minutes).await);
         assert!(made(true, true, minutes).await);
         assert!(!made(false, true, Duration::ZERO).await);
+    }
+
+    #[tokio::test]
+    async fn a_component_whose_queue_is_elsewhere_makes_no_table_unless_it_has_both() {
+        let minutes = Duration::from_secs(300);
+        let elsewhere = KvQueue::in_memory(SystemClock, minutes).unwrap();
+        let mut handed = Handed::default();
+        handed.others.push(Arc::new(elsewhere));
+        assert!(!placed(true, &handed, minutes).await);
+        handed.table = true;
+        assert!(placed(true, &handed, minutes).await);
     }
 }

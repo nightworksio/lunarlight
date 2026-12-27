@@ -1,6 +1,7 @@
 //! A small application as a Spin component, which `tests/spin.mjs` serves
 //! in Spin over its SQLite or over a Postgres server: a greeting, an echo
 //! held to a body limit, a queue a request sends to and a tick consumes,
+//! in a table of its database and in a key-value store of Spin's alike,
 //! and a job each tick runs once a minute. Each of the last two adds to a
 //! mark in a table, which a request reads back. Webhooks a request writes
 //! and a job sends, whose records a request reads. Its health: liveness,
@@ -28,10 +29,10 @@ mod component {
     };
     use lunarlight_moth_auth::{AppAuth, Bearer};
     use lunarlight_moth_queue::AppQueues;
-    use lunarlight_moth_spin::{Config, Host, HostQueue, HostSql};
+    use lunarlight_moth_spin::{Config, Host, HostKvQueue, HostQueue, HostSql};
     use lunarlight_moth_webhook::{AppWebhooks, Sending};
     use lunarlight_queue::{
-        Consumer, Envelope, Failure, Message, MessageId, Queue, QueueName, Received, Unfit,
+        Consumer, Envelope, Failure, Message, MessageId, Queue, QueueName, Received, Sender, Unfit,
     };
     use lunarlight_rand::{SystemRandom, Undrawn};
     use lunarlight_schedule::{Cron, Schedule};
@@ -51,6 +52,7 @@ mod component {
     struct Context {
         sql: HostSql,
         queue: HostQueue,
+        kv_queue: Arc<HostKvQueue>,
         shown: String,
     }
 
@@ -154,13 +156,23 @@ mod component {
     /// Sends a mark of the name in the path to the queue, under that name
     /// as its id.
     async fn send(context: Arc<Context>, Param(name): Param<MarkName>) -> StatusCode {
+        sent(&context.queue, name).await
+    }
+
+    /// The same, to the queue kept in the key-value store.
+    async fn send_kv(context: Arc<Context>, Param(name): Param<MarkName>) -> StatusCode {
+        sent(&context.kv_queue, name).await
+    }
+
+    /// Sends a mark of `name` to `queue`.
+    async fn sent(queue: &impl Sender, name: String) -> StatusCode {
         let Ok(id) = MessageId::new(&name) else {
             return StatusCode::BAD_REQUEST;
         };
         let Ok(marks) = marks() else {
             return StatusCode::INTERNAL_SERVER_ERROR;
         };
-        match marks.send(&context.queue, id, &Mark(name)).await {
+        match marks.send(queue, id, &Mark(name)).await {
             Ok(()) => StatusCode::ACCEPTED,
             Err(_) => StatusCode::INTERNAL_SERVER_ERROR,
         }
@@ -296,6 +308,9 @@ mod component {
     fn app(host: &Host) -> Result<App<Context>, Unbuilt> {
         let sql = host.sql();
         let queue = host.queue().map_err(|_| Unbuilt("the queue"))?;
+        let kv_queue = host
+            .kv_queue("default")
+            .map_err(|_| Unbuilt("the queue in the key-value store"))?;
         let marking = sql.clone();
         let consumer = move |received: Received<Mark>| {
             let (sql, name) = (marking.clone(), received.message().0.clone());
@@ -309,6 +324,7 @@ mod component {
         let context = Context {
             sql,
             queue,
+            kv_queue,
             shown: format!("{host:?}"),
         };
         // Doctor's report opens to a bearer token of an operator's, made
@@ -346,6 +362,7 @@ mod component {
             .and_then(|app| app.post("/echo", echo))
             .and_then(|app| app.get("/shown", shown))
             .and_then(|app| app.post("/queue/{name}", send))
+            .and_then(|app| app.post("/kv-queue/{name}", send_kv))
             .and_then(|app| app.get("/marks/{name}", read))
             .and_then(|app| app.post("/hooks/{name}", tell))
             .and_then(|app| app.get("/hooks/{name}", told))

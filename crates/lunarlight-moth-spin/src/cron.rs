@@ -25,12 +25,13 @@ use std::time::{Duration, SystemTime};
 use lunarlight_clock::Clock;
 use lunarlight_moth::{App, JobError};
 use lunarlight_moth_queue::AppQueues;
-use lunarlight_queue::{Polled, SqlQueue};
+use lunarlight_queue::{Polled, Queues, SqlQueue};
 use lunarlight_store::{
     Answer, MigrateError, Migration, Sql, Statement, StoreError, Value, migrate,
 };
 
 use crate::config::Polling;
+use crate::start::Handed;
 
 /// The name of the list the table's layout is migrated by.
 const HISTORY: &str = "lunarlight-cron";
@@ -119,21 +120,8 @@ impl Ticked {
     /// job's run is the application's to log, which it does as it fires it.
     pub(crate) fn lines(&self) -> Vec<(bool, String)> {
         let mut lines = Vec::new();
-        let Polled {
-            done,
-            again,
-            aside,
-            lost,
-            more,
-        } = self.polled;
-        if done > 0 || again > 0 || aside > 0 || lost > 0 {
-            let left = if more { ", and more are due" } else { "" };
-            lines.push((
-                false,
-                format!(
-                    "the queues were polled: {done} done, {again} to be tried again, {aside} set aside, {lost} lost{left}"
-                ),
-            ));
+        if self.polled != Polled::default() {
+            lines.push((false, self.polled.to_string()));
         }
         let broke = self
             .broke
@@ -145,11 +133,18 @@ impl Ticked {
 }
 
 /// Runs a tick of `app` at `clock`'s now over `sql`: every job that is
-/// due, then a poll of its queues as `polling` says.
+/// due, then a poll of its queues as `polling` says, in each place they are
+/// kept, `handed`.
 ///
 /// What breaks is kept and the tick goes on: a job that fails keeps no
 /// other from running, and the queues are polled whatever the jobs did.
-pub(crate) async fn tick<S, C, X>(sql: &S, clock: &C, app: &App<X>, polling: Polling) -> Ticked
+pub(crate) async fn tick<S, C, X>(
+    sql: &S,
+    clock: &C,
+    app: &App<X>,
+    polling: Polling,
+    handed: &Handed,
+) -> Ticked
 where
     S: Sql,
     C: Clock,
@@ -159,7 +154,16 @@ where
     if app.jobs().next().is_some() {
         run_due(sql, clock, app, &mut ticked).await;
     }
-    poll(sql, clock, app, polling, &mut ticked).await;
+    if let Some(queues) = app.queues() {
+        if handed.is_table(true) {
+            poll(sql, clock, queues, polling, &mut ticked).await;
+        }
+        for queue in &handed.others {
+            if let Err(fault) = ticked.polled.rounds(queue, queues, polling.rounds).await {
+                ticked.broke.push(Broke::Queues(fault));
+            }
+        }
+    }
     ticked
 }
 
@@ -264,41 +268,19 @@ async fn claim(sql: &impl Sql, name: &str, ran_to: i64, at: i64) -> Result<bool,
     Ok(Answer::first(answers).changed > 0)
 }
 
-/// Polls the queues of `app` through the table of `sql`, as `polling`
-/// says: again while a queue had a whole batch due, as many rounds as it
-/// allows.
-async fn poll<S, C, X>(sql: &S, clock: &C, app: &App<X>, polling: Polling, ticked: &mut Ticked)
+/// Polls `queues` through the table of `sql`, as `polling` says.
+async fn poll<S, C>(sql: &S, clock: &C, queues: &Queues, polling: Polling, ticked: &mut Ticked)
 where
     S: Sql,
     C: Clock,
-    X: Send + Sync + 'static,
 {
-    let Some(queues) = app.queues() else {
-        return;
-    };
     let Ok(queue) = SqlQueue::new(sql, clock, polling.visibility) else {
         ticked.broke.push(Broke::Visibility);
         return;
     };
     let queue = queue.batch(polling.batch);
-    for _ in 0..polling.rounds.max(1) {
-        match queue.poll(queues).await {
-            Ok(polled) => {
-                let counted = &mut ticked.polled;
-                counted.done = counted.done.saturating_add(polled.done);
-                counted.again = counted.again.saturating_add(polled.again);
-                counted.aside = counted.aside.saturating_add(polled.aside);
-                counted.lost = counted.lost.saturating_add(polled.lost);
-                counted.more = polled.more;
-                if !polled.more {
-                    return;
-                }
-            }
-            Err(fault) => {
-                ticked.broke.push(Broke::Queues(fault));
-                return;
-            }
-        }
+    if let Err(fault) = ticked.polled.rounds(&queue, queues, polling.rounds).await {
+        ticked.broke.push(Broke::Queues(fault));
     }
 }
 

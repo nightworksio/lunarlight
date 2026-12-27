@@ -12,10 +12,20 @@ use lunarlight_schedule::Schedule;
 use lunarlight_store::{Dialect, FailedKind};
 use lunarlight_store_sqlite::Sqlite;
 use lunarlight_testkit::schedule::utc;
-use lunarlight_testkit::{FakeClock, ScriptedSql};
+use lunarlight_testkit::{FakeBacklog, FakeClock, ScriptedSql};
 
 use super::*;
 use crate::testing::{Nudge, nudges};
+
+/// A tick of an application that was handed no queue.
+async fn tick<S, C, X>(sql: &S, clock: &C, app: &App<X>, polling: Polling) -> Ticked
+where
+    S: Sql,
+    C: Clock,
+    X: Send + Sync + 'static,
+{
+    super::tick(sql, clock, app, polling, &Handed::default()).await
+}
 
 /// Each run of a job: its name and the instant it was due at.
 #[derive(Debug, Default)]
@@ -371,6 +381,33 @@ async fn a_tick_polls_the_queues_a_batch_at_a_time_as_many_rounds_as_it_may() {
     let ticked = tick(&sqlite, &clock, &app, polling).await;
     assert_eq!(ticked.polled, Polled::default());
     assert_eq!(ticked.lines(), Vec::<(bool, String)>::new());
+}
+
+#[tokio::test]
+async fn a_tick_polls_each_queue_the_application_was_handed_and_no_table_beside() {
+    let (sqlite, clock, app) = (Sqlite::in_memory().unwrap(), FakeClock::at(at(0)), nudged());
+    let minute = Duration::from_secs(60);
+    let queue = Arc::new(FakeBacklog::new(&clock, minute).unwrap());
+    let send = async |id: &str| {
+        let id = MessageId::new(id).unwrap();
+        nudges().send(&*queue, id, &Nudge).await.unwrap();
+    };
+    send("a").await;
+    let mut handed = Handed::default();
+    handed.others.push(queue.clone());
+    // The table is not made, so a poll of it would break.
+    let ticked = super::tick(&sqlite, &clock, &app, Polling::new(), &handed).await;
+    assert_eq!((ticked.polled.done, ticked.said()), (1, Ok(())));
+
+    queue.fail_next(StoreError::unavailable("no answer"));
+    let ticked = super::tick(&sqlite, &clock, &app, Polling::new(), &handed).await;
+    assert!(matches!(ticked.broke.as_slice(), [Broke::Queues(_)]));
+
+    nudge(&sqlite, &clock, 1).await;
+    send("b").await;
+    handed.table = true;
+    let ticked = super::tick(&sqlite, &clock, &app, Polling::new(), &handed).await;
+    assert_eq!((ticked.polled.done, ticked.said()), (2, Ok(())));
 }
 
 #[tokio::test]

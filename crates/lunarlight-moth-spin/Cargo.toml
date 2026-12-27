@@ -86,9 +86,9 @@ lunarlight-webhook-sender.workspace = true
 lunarlight-rand.workspace = true
 # The schedules of the tests' jobs.
 lunarlight-schedule.workspace = true
-# The fakes: a clock a test sets, a database that answers what a test
-# scripted, and the script that runs the component in Spin.
-lunarlight-testkit = { workspace = true, features = ["clock", "schedule"] }
+# The fakes: a clock a test sets, a queue that fails as it is told, a
+# database that answers what a test scripted, and the script that runs the component in Spin.
+lunarlight-testkit = { workspace = true, features = ["clock", "queue", "schedule"] }
 
 # What a real database keeps of the table's statements, which no fake of
 # one can stand in for; it runs each transaction on one of tokio's blocking

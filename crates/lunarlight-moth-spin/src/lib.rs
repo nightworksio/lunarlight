@@ -94,6 +94,8 @@
 //!   `lunarlight-store-spin` reaches each;
 //! - `queue`, the queue the application sends to, a table of that
 //!   database, as `lunarlight-queue`'s `SqlQueue` keeps one;
+//! - `kv_queue`, a queue in a key-value store of Spin's in its place, for a
+//!   component with no database, as `lunarlight-queue`'s `KvQueue` keeps one;
 //! - `egress`, outbound HTTP through `lunarlight-egress-spin`,
 //!   which Spin sends only to the hosts the manifest names under
 //!   `allowed_outbound_hosts`;
@@ -151,7 +153,8 @@
 //! A queue is the table `lunarlight_queue`, which each tick polls a batch
 //! at a time, again while a whole batch was due, as many rounds as
 //! [`Polling`] allows, and which the application's start makes where it
-//! consumes a queue or was handed one.
+//! consumes a queue or was handed one. A component handed a `kv_queue` has
+//! that polled in its place, and both where it was handed both.
 //!
 //! The tick answers the trigger with what broke, each by its name alone.
 //!
@@ -198,7 +201,7 @@ mod until;
 #[cfg(all(target_os = "wasi", target_env = "p2"))]
 pub use component::{scheduled, serve};
 #[cfg(all(target_os = "wasi", target_env = "p2"))]
-pub use host::{Host, HostQueue, HostSql};
+pub use host::{Host, HostKvQueue, HostQueue, HostSql};
 
 /// What [`export!`] names, which is no part of the crate's API.
 #[cfg(all(target_os = "wasi", target_env = "p2"))]

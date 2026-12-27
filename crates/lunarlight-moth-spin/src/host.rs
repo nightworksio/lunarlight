@@ -4,8 +4,7 @@
 //! This file compiles only for a component.
 
 use std::fmt;
-use std::sync::Arc;
-use std::sync::atomic::{AtomicBool, Ordering};
+use std::sync::{Arc, Mutex, PoisonError};
 
 use lunarlight_clock::SystemClock;
 use lunarlight_egress::{Egress, NoResolver, Policy, Unkept};
@@ -14,13 +13,13 @@ use lunarlight_files::ObjectsError;
 use lunarlight_files_s3::{Bucket, Credentials, S3Files, S3Objects};
 use lunarlight_http::Http;
 use lunarlight_moth::{App, Log, LogForm, LogLines};
-use lunarlight_queue::{NoVisibility, SqlQueue};
+use lunarlight_queue::{KvQueue, NoVisibility, SqlQueue};
 use lunarlight_rand::SystemRandom;
 use lunarlight_store::{DynSql, StoreError};
 use lunarlight_store_spin::{Spin, SpinKv, SpinPostgres, SpinPostgresSql, SpinSql, SpinSqlite};
 
 use crate::config::{Backend, Config};
-use crate::start::laid_out;
+use crate::start::{Handed, laid_out};
 
 /// The database a component keeps its state in, whichever its
 /// configuration names: Spin's SQLite or a Postgres server.
@@ -29,14 +28,16 @@ pub type HostSql = Arc<dyn DynSql + Send>;
 /// The queue a component sends its messages to: a table of its database.
 pub type HostQueue = SqlQueue<HostSql, SystemClock>;
 
+/// A queue a component keeps in a key-value store of Spin's.
+pub type HostKvQueue = KvQueue<SpinKv<Spin, SystemRandom>, SystemClock>;
+
 /// What a component's host hands its application, once for each request
 /// and each tick: Spin makes a new instance of the component for each.
 pub struct Host {
     config: Config,
     sql: HostSql,
-    /// Whether the application was handed a queue, whose table its start
-    /// then makes.
-    queued: AtomicBool,
+    /// The queues the application was handed, which a tick polls.
+    handed: Mutex<Handed>,
 }
 
 /// Its configuration, which shows no address.
@@ -68,7 +69,7 @@ impl Host {
         Self {
             config,
             sql,
-            queued: AtomicBool::new(false),
+            handed: Mutex::new(Handed::default()),
         }
     }
 
@@ -142,8 +143,36 @@ impl Host {
     /// [`NoVisibility`] says.
     pub fn queue(&self) -> Result<HostQueue, NoVisibility> {
         let queue = SqlQueue::new(self.sql(), SystemClock, self.config.polling.visibility)?;
-        self.queued.store(true, Ordering::Relaxed);
+        self.handing(|handed| handed.table = true);
         Ok(queue.batch(self.config.polling.batch))
+    }
+
+    /// The queue the component keeps in the key-value store of Spin's labelled
+    /// `label`, for one with no database of its own: a tick of Spin's cron
+    /// trigger hands its messages to their consumers, and leaves the table
+    /// alone unless [`queue`](Self::queue) was asked for as well. It is asked
+    /// for once for each store, as each it hands out is polled.
+    ///
+    /// Each poll reads every message that waits there, so it is for a queue of
+    /// hundreds, as `lunarlight_queue`'s `KvQueue` says.
+    ///
+    /// # Errors
+    ///
+    /// Where Spin has no such store or does not give it to the component, and
+    /// where the configuration's polling claims a message for no while.
+    pub fn kv_queue(&self, label: &str) -> Result<Arc<HostKvQueue>, StoreError> {
+        let polling = self.config.polling;
+        let queue = KvQueue::new(self.kv(label)?, SystemClock, polling.visibility);
+        let queue = Arc::new(queue.map_err(StoreError::refused)?.batch(polling.batch));
+        let other = Arc::clone(&queue);
+        self.handing(|handed| handed.others.push(other));
+        Ok(queue)
+    }
+
+    /// What `with` makes of the queues the application was handed. Nothing
+    /// panics while it holds the lock.
+    pub(crate) fn handing<T>(&self, with: impl FnOnce(&mut Handed) -> T) -> T {
+        with(&mut self.handed.lock().unwrap_or_else(PoisonError::into_inner))
     }
 
     /// The clock of the machine the component runs on.
@@ -175,9 +204,8 @@ impl Host {
     /// request ids, its clock for the log, and the making of the queues'
     /// table where it consumes a queue or was handed one to send to.
     pub(crate) fn readied<C: Send + Sync + 'static>(&self, app: App<C>) -> App<C> {
-        let queued = self.queued.load(Ordering::Relaxed);
         let visibility = self.config.polling.visibility;
         let app = app.random(SystemRandom).clock(SystemClock);
-        laid_out(app, queued, self.sql(), visibility)
+        self.handing(|handed| laid_out(app, handed, self.sql(), visibility))
     }
 }

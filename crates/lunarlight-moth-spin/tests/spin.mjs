@@ -70,6 +70,7 @@ const wasm = JSON.parse(built.match(/"[^"]*moth_spin_component\.wasm"/)[0]);
 const component = (name) => `[component.${name}]
 source = "app.wasm"
 sqlite_databases = ["default"]
+key_value_stores = ["default"]
 ${server}`;
 
 // Spin keeps the database `default` in `.spin` beside the manifest, so an
@@ -247,13 +248,18 @@ try {
   // A message sent is consumed at a tick. Its name is the run's own, so that a
   // server that holds the marks of an earlier run still says what this one did.
   const name = `sent-${Date.now()}`;
-  checkEqual("the status of a message sent", (await ask(`/queue/${name}`, { method: "POST" })).status, 202);
-  let consumed = "0";
-  for (let tried = 0; tried < 60 && consumed === "0"; tried++) {
-    await race(waited(500));
-    consumed = await mark(name);
+  const queues = { queue: name, "kv-queue": `kv-${name}` };
+  for (const [queue, sent] of Object.entries(queues)) {
+    checkEqual(`the status of a message sent to ${queue}`, (await ask(`/${queue}/${sent}`, { method: "POST" })).status, 202);
   }
-  checkEqual("the mark of the message, after it was consumed", consumed, "1");
+  for (const [queue, sent] of Object.entries(queues)) {
+    let consumed = "0";
+    for (let tried = 0; tried < 60 && consumed === "0"; tried++) {
+      await race(waited(500));
+      consumed = await mark(sent);
+    }
+    checkEqual(`the mark of the message of ${queue}, after it was consumed`, consumed, "1");
+  }
 
   // A webhook is written for two subscribers of this run's own, and waits for its
   // job, which fires while the marks of the job below are waited for.

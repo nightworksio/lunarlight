@@ -436,7 +436,8 @@ where
     };
     let sql = host.sql();
     let polling = host.config().polling;
-    let said = match run(tick(&sql, &SystemClock, &app, polling)) {
+    let handed = host.handing(std::mem::take);
+    let said = match run(tick(&sql, &SystemClock, &app, polling, &handed)) {
         Ok(ticked) => {
             notes.extend(ticked.lines().into_iter().map(|(failed, line)| {
                 let level = if failed { Level::Error } else { Level::Info };
