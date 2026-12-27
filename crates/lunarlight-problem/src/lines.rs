@@ -6,6 +6,7 @@
 //! principle 5).
 
 use lunarlight_lines::{DecodeError, DecodeKind, Error, Reason, Refusal};
+use lunarlight_said::Says;
 
 use crate::code::Code;
 use crate::messages;
@@ -41,17 +42,16 @@ impl Explain for DecodeError {
 /// A reader's refusal, explained as the reader explains its kind, with its
 /// own sentence as the detail: what a kind means is the reader's to say,
 /// and the line it names is the same in every reader.
-impl<K: Reason + Explain> Explain for Refusal<K> {
+impl<K: Reason + Says + Explain> Explain for Refusal<K> {
     fn explain(&self, code: Code) -> Problem {
-        self.reason().explain(code).with_detail(&self.to_string())
+        self.reason().explain(code).detailed(self)
     }
 }
 
 #[cfg(test)]
 mod tests {
-    use std::fmt;
-
     use lunarlight_lines::{Decoding, Ends};
+    use lunarlight_said::{Message, says};
 
     use super::*;
 
@@ -67,11 +67,7 @@ mod tests {
         }
     }
 
-    impl fmt::Display for Trailing {
-        fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
-            f.write_str("something follows the value")
-        }
-    }
+    says!(Trailing => Message::plain("acme.trailing", "something follows the value"));
 
     impl Explain for Trailing {
         fn explain(&self, code: Code) -> Problem {
@@ -81,7 +77,7 @@ mod tests {
                 "Nothing was read.",
                 "Repair it.",
             )
-            .with_detail(&self.to_string())
+            .detailed(self)
         }
     }
 
@@ -163,6 +159,13 @@ mod tests {
         assert_eq!(
             problem.detail(),
             Some("line 2: something follows the value")
+        );
+        assert_eq!(
+            problem.detail_said().map(lunarlight_said::Said::json),
+            Some(
+                r#"{"id":"lines.on_line","arguments":{"line":2,"fault":{"id":"acme.trailing","arguments":{}}}}"#
+                    .to_owned()
+            )
         );
     }
 }
