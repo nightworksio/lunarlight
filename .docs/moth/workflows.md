@@ -95,5 +95,28 @@ match status.ok_or(StatusCode::NOT_FOUND)? {
 Nothing prints an input or a step's value: the `Debug` of a workflow and
 its steps shows their names alone.
 
+## Deploying a new version
+
+An instance outlives the version that started it, and while a version is
+rolled out, a copy of the one before may run what the new one started. A run
+that cannot read an input or a step's value fails the instance for good.
+
+An instance of a workflow the running version has not fails for good on
+Cloudflare. Elsewhere it waits, unsaid, until a version that has it runs.
+
+No run is told that a body changed. A recorded step the body does not ask for
+is passed over, and a renamed one does its work again, under another key.
+
+- **First the reader, then the writer.** Deploy the code that reads a new
+  input or value, and only then the code that writes it. Read the old one
+  for as long as an instance that holds it is open.
+- **First the workflow, then what starts it**, in two deployments.
+- **Keep a step's name, order and meaning** while an instance that recorded
+  it is open. A body that changes more is a workflow of another name,
+  beside the old one until its instances have ended.
+
+Cloudflare does not document which version of a Worker runs an instance
+while one is rolled out, so the rules are the same there.
+
 The specification is [l3-work.md](../spec/l3-work.md), and how each host
 runs one is in [moth.md](../spec/moth.md#workflows).

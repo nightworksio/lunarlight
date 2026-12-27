@@ -64,8 +64,26 @@ assert!(!placed.takes("example.shop.order.sent"));
 ```
 
 A consumer takes events of that type from any system that writes to its
-queue, and sets one of another type aside as `unknown`. `Envelope::also`
-adds a type it takes.
+queue. One of another type is tried again as `Tries` says, and set aside as
+`unknown` after its last try. `Envelope::also` adds a type it takes.
+
+### Changing a message
+
+While a version is rolled out, a consumer of the one before is handed what
+the new one sends. So deploy first the reader, then the sender:
+
+1. Deploy a consumer that reads the old message and the new one.
+2. Once every copy runs it, deploy what sends the new one.
+3. Read the old one until no message of it waits, set aside ones included.
+
+Give a message an older consumer cannot read a type of its own, which the
+first deployment takes with `Envelope::also`. An older consumer then leaves it
+for a later one, for as long as its tries last: seven and a half minutes at
+most as `Tries::STANDARD` has it. The later one has the tries that are left. A
+message of a type it takes and cannot read is set aside at once.
+
+A message set aside so is kept whole, with its type in the reason. Try it again
+once a consumer takes the type.
 
 The event costs 59 bytes beside its id, source and type, and 72 more with a
 trace, out of the 128 kB Workers Queues carry or SQS's mebibyte.

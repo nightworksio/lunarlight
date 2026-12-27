@@ -417,8 +417,15 @@ runtime and the kit's Workers adapters.
   it is answered, each a message of `queue`'s, and what the object does.
   `Env::calls` and `Worker::calls` are its two ends, held to the one type.
   A call is made once, and `Uncalled` says where it stopped: not reached, so
-  that it may have been done, failed as the application said, refused, or
-  answered with what is no reply.
+  that it may have been done, failed as the application said, or for a
+  failure of a later version the caller does not know, refused, or answered
+  with what is no reply.
+- **Two versions of a Worker.** While one is rolled out, a Worker and an
+  object of two versions call each other. An answer only gains members and
+  kinds of failure, and a test keeps the answers of the first version. A
+  reason crosses cut short, so that a failure is never too long to be read,
+  and taken for a reply that was. An application reads a new call or reply in one deployment and
+  writes it in the next.
 - **An object's alarm.** An object has one, set or moved by
   `Object::wake_at` or `wake_after`, a millisecond from now at the least,
   read by `wakes_at` and cleared by `wake_never`. It outlives the object's

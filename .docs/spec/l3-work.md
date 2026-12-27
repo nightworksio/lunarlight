@@ -22,10 +22,12 @@ an application, and a program takes each with no crate of Moth, as
   application names once for each queue, in its `Envelope`. Nothing makes
   one up from a type's name. No `time` is written, as a queue has no clock.
 - **What a consumer takes.** An event of its queue's type, or of one its
-  envelope takes as well, whoever wrote it. One of another type is set
-  aside `unknown`, and what is no event, or whose data is no such message,
-  `unreadable`. An event with no data is read as `null`, and data in base64
-  as the JSON its bytes are.
+  envelope takes as well, whoever wrote it. One of another type is tried
+  again as a failure that may pass is, since the next consumer may be of a
+  later version, and set aside `unknown` after its last try. What is no event,
+  or whose data is no such message, is set aside `unreadable` at once. An
+  event with no data is read as `null`, and data in base64 as the JSON its
+  bytes are.
 - **Ids of two systems.** CloudEvents holds an id to one source. An event
   of its queue's source is known by its own id, where a message may have
   it, and any other by the SHA-256, in hexadecimal digits, of its source, a
@@ -286,6 +288,13 @@ started first.
   the engine keeps in the instance's record, and on Workers the instant
   the platform made the instance at, so an instance forgotten and
   started again under its id never reuses a key.
+- **Two versions.** An instance outlives the version that started it, and
+  while one is rolled out a copy of the version before may run it. A run that
+  cannot read the input or a step's value fails the instance for good. One of
+  a workflow the application has not fails so on Workers, and waits under
+  `Engine`. A record of a step the body does not ask for is passed over, and a
+  step renamed is done again. So an application reads what is new in one
+  deployment and writes it in the next.
 
 A host with workflows of its own gives its own `Instances` and `Journal`.
 Any other runs `Engine`, over the store's `Kv`.
