@@ -25,6 +25,8 @@ lunarlight-csv.workspace = true
 # The line a fault is on, for an error that says where.
 lunarlight-lines.workspace = true
 lunarlight-problem = { workspace = true, optional = true }
+# What an error says: a message's id with its arguments.
+lunarlight-said.workspace = true
 # CAMT is XML, read as a stream of events and never as a tree of the whole
 # document, with no document type and no entity a document declares.
 lunarlight-xml.workspace = true

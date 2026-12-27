@@ -64,6 +64,8 @@ fn a_format_is_read_from_its_name_and_a_name_there_is_not_is_refused_quoted() {
         assert_eq!(refused.name(), name);
         assert_eq!(refused.meant(), meant);
         assert_eq!(refused.to_string(), said);
+        let json = lunarlight_said::Says::said(&refused).json();
+        assert!(json.contains(r#""name":null"#), "{json}");
     }
 }
 

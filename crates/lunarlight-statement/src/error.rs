@@ -6,14 +6,17 @@
 //! from the file. That is what lets an application put the message on a
 //! screen or in a log without reading it first.
 
-use std::fmt;
 use std::io;
+
+use lunarlight_said::Message;
+
+use crate::messages;
 
 /// Why a file could not be read as a statement.
 ///
 /// Every variant has a [`kind`](Error::kind), a `snake_case` name that is
 /// the same in every language the engine is written in. The shared vectors
-/// expect a failure by that name, and the wording of [`Display`](fmt::Display)
+/// expect a failure by that name, and the wording of [`Display`](std::fmt::Display)
 /// stays free to improve.
 ///
 /// A `line` is counted from one, in the file as it was handed over.
@@ -206,102 +209,42 @@ impl Error {
     }
 }
 
-impl fmt::Display for Error {
-    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+impl Error {
+    fn message(&self) -> Message<'_> {
         match self {
-            Self::TooLarge { limit: 1 } => f.write_str("the file is larger than 1 byte"),
-            Self::TooLarge { limit } => write!(f, "the file is larger than {limit} bytes"),
-            Self::LineTooLong { line, limit: 1 } => write!(f, "line {line} is longer than 1 byte"),
-            Self::LineTooLong { line, limit } => {
-                write!(f, "line {line} is longer than {limit} bytes")
-            }
-            Self::TooManyLines { limit: 1 } => f.write_str("the file has more than 1 line"),
-            Self::TooManyLines { limit } => write!(f, "the file has more than {limit} lines"),
-            Self::FieldTooLong { line, limit: 1 } => {
-                write!(f, "the field ending on line {line} is longer than 1 byte")
-            }
-            Self::FieldTooLong { line, limit } => {
-                write!(
-                    f,
-                    "the field ending on line {line} is longer than {limit} bytes"
-                )
-            }
-            Self::TooManyCells { line, limit: 1 } => {
-                write!(f, "the row on line {line} has more than 1 cell")
-            }
-            Self::TooManyCells { line, limit } => {
-                write!(f, "the row on line {line} has more than {limit} cells")
-            }
-            Self::TooManyFileCells { limit: 1 } => f.write_str("the file has more than 1 cell"),
-            Self::TooManyFileCells { limit } => {
-                write!(f, "the file has more than {limit} cells")
-            }
-            Self::TooManyEntries { limit: 1 } => f.write_str("the file holds more than 1 entry"),
-            Self::TooManyEntries { limit } => {
-                write!(f, "the file holds more than {limit} entries")
-            }
-            Self::TooDeep { limit: 1 } => f.write_str("the XML nests deeper than 1 element"),
-            Self::TooDeep { limit } => write!(f, "the XML nests deeper than {limit} elements"),
-            Self::Unreadable(kind) => write!(f, "the file could not be read ({kind})"),
-            Self::NotText => f.write_str("the file is not text in the encoding its format uses"),
-            Self::Dtd { line } => write!(f, "line {line} declares a document type"),
-            Self::Entity { line } => {
-                write!(f, "line {line} refers to an entity XML does not define")
-            }
-            Self::NotThisFormat => f.write_str("the file is not the format it was read as"),
-            Self::Malformed { line } => {
-                write!(f, "line {line} is not shaped as the format requires")
-            }
-            Self::BadTotal { line } => {
-                write!(
-                    f,
-                    "the totals on line {line} are not those of the records before it"
-                )
-            }
-            Self::BadAmount { line } => write!(f, "the amount on line {line} is not a number"),
-            Self::AmountOutOfRange { line } => {
-                write!(f, "the amount on line {line} is too large")
-            }
-            Self::BadDate { line } => write!(f, "the date on line {line} is not a day"),
-            Self::BadCurrency { line } => {
-                write!(f, "the currency on line {line} is not three letters")
-            }
-            Self::BadDirection { line } => {
-                write!(
-                    f,
-                    "line {line} does not say whether the money came in or went out"
-                )
-            }
-            Self::NoAccount { line } => {
-                write!(
-                    f,
-                    "the entry on line {line} comes before any account is named"
-                )
-            }
-            Self::NoCurrency { line } => {
-                write!(
-                    f,
-                    "the entry on line {line} comes before any currency is stated"
-                )
-            }
-            Self::NoDate { line } => write!(f, "the entry on line {line} states no day"),
-            Self::MissingColumn { name } => write!(f, "the header has no `{name}` column"),
-            Self::DuplicateColumn => f.write_str("the header names a column twice"),
-            Self::RaggedRow { line } => {
-                write!(f, "the row on line {line} is not as wide as the header")
-            }
-            Self::UnknownEvent { line } => {
-                write!(
-                    f,
-                    "the row on line {line} is of an event the profile does not know"
-                )
-            }
-            Self::UnsupportedLanguage => {
-                f.write_str("the header matches no language the reader has a profile for")
-            }
+            Self::TooLarge { limit } => messages::kind_too_large(*limit),
+            Self::LineTooLong { line, limit } => messages::kind_line_too_long(*line, *limit),
+            Self::TooManyLines { limit } => messages::kind_too_many_lines(*limit),
+            Self::FieldTooLong { line, limit } => messages::kind_field_too_long(*line, *limit),
+            Self::TooManyCells { line, limit } => messages::kind_too_many_cells(*line, *limit),
+            Self::TooManyFileCells { limit } => messages::kind_too_many_file_cells(*limit),
+            Self::TooManyEntries { limit } => messages::kind_too_many_entries(*limit),
+            Self::TooDeep { limit } => messages::kind_too_deep(*limit),
+            Self::Unreadable(kind) => messages::kind_unreadable(&kind.to_string()).into_owned(),
+            Self::NotText => messages::kind_not_text(),
+            Self::Dtd { line } => messages::kind_dtd(*line),
+            Self::Entity { line } => messages::kind_entity(*line),
+            Self::NotThisFormat => messages::kind_not_this_format(),
+            Self::Malformed { line } => messages::kind_malformed(*line),
+            Self::BadTotal { line } => messages::kind_bad_total(*line),
+            Self::BadAmount { line } => messages::kind_bad_amount(*line),
+            Self::AmountOutOfRange { line } => messages::kind_amount_out_of_range(*line),
+            Self::BadDate { line } => messages::kind_bad_date(*line),
+            Self::BadCurrency { line } => messages::kind_bad_currency(*line),
+            Self::BadDirection { line } => messages::kind_bad_direction(*line),
+            Self::NoAccount { line } => messages::kind_no_account(*line),
+            Self::NoCurrency { line } => messages::kind_no_currency(*line),
+            Self::NoDate { line } => messages::kind_no_date(*line),
+            Self::MissingColumn { name } => messages::kind_missing_column(name),
+            Self::DuplicateColumn => messages::kind_duplicate_column(),
+            Self::RaggedRow { line } => messages::kind_ragged_row(*line),
+            Self::UnknownEvent { line } => messages::kind_unknown_event(*line),
+            Self::UnsupportedLanguage => messages::kind_unsupported_language(),
         }
     }
 }
+
+lunarlight_said::says!(Error);
 
 impl std::error::Error for Error {}
 
@@ -550,6 +493,8 @@ mod tests {
         for (error, kind, sentence) in every() {
             assert_eq!(error.kind(), kind);
             assert_eq!(error.to_string(), sentence);
+            let id = format!("statement.kind.{kind}");
+            assert_eq!(lunarlight_said::Says::said(&error).id(), id);
             kinds.push(kind);
         }
         kinds.sort_unstable();

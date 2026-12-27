@@ -7,18 +7,7 @@ use crate::check::Unbalanced;
 use crate::error::Error;
 use crate::format::NoSuchFormat;
 use crate::limit::{NoSuchLimit, NotALimit, YearOutOfReach};
-
-/// What to do about a file that is larger than a limit.
-const SHORTER: &str =
-    "Export a shorter period, or raise the limit if a file of this size is expected.";
-
-/// What to do about a file that is not what it was read as.
-const WHICH: &str = "Check which export of the bank this file is, and read it as that.";
-
-/// What to do about a file that is the format and is not written as the
-/// format requires.
-const AGAIN: &str =
-    "Export the file from the bank again, and report the line if it is refused again.";
+use crate::messages;
 
 /// The explanation carries the line or the limit and never a cell of the
 /// file, as the error itself does, so it may be shown and logged as it is.
@@ -32,30 +21,24 @@ impl Explain for Error {
             | Self::TooManyCells { .. }
             | Self::TooManyFileCells { .. }
             | Self::TooManyEntries { .. }
-            | Self::TooDeep { .. } => SHORTER,
-            Self::Unreadable(_) => "Try again, and check where the file is kept if it fails again.",
-            Self::NotText => {
-                "Hand the file over as the bank wrote it, without opening and saving it."
-            }
-            Self::Dtd { .. } | Self::Entity { .. } => {
-                "Export the file from the bank again. A statement declares no document type and no entity of its own."
-            }
+            | Self::TooDeep { .. } => messages::explained_unread_shorter(),
+            Self::Unreadable(_) => messages::explained_unread_retry(),
+            Self::NotText => messages::explained_unread_as_written(),
+            Self::Dtd { .. } | Self::Entity { .. } => messages::explained_unread_undeclared(),
             Self::NotThisFormat
             | Self::UnsupportedLanguage
             | Self::MissingColumn { .. }
-            | Self::DuplicateColumn => WHICH,
-            Self::BadTotal { .. } => {
-                "Download the file from the bank again. A part of it was lost or changed on the way."
-            }
-            _ => AGAIN,
+            | Self::DuplicateColumn => messages::explained_unread_which(),
+            Self::BadTotal { .. } => messages::explained_unread_changed(),
+            _ => messages::explained_unread_again(),
         };
-        Problem::new(
+        Problem::saying(
             code,
-            "The statement file could not be read.",
-            "Nothing of it was read, so nothing of it was booked.",
-            todo,
+            &messages::explained_unread_what(),
+            &messages::explained_unread_means(),
+            &todo,
         )
-        .with_detail(&self.to_string())
+        .detailed(self)
     }
 }
 
@@ -63,57 +46,53 @@ impl Explain for Error {
 /// the contradiction means for its entries.
 impl Explain for Unbalanced {
     fn explain(&self, code: Code) -> Problem {
-        Problem::new(
+        Problem::saying(
             code,
-            "A statement does not add up.",
-            "Its opening balance and its entries do not give its closing balance, so an entry is missing or is there twice.",
-            "Download the statement again, and compare it with the bank's own before it is booked.",
+            &messages::explained_unbalanced_what(),
+            &messages::explained_unbalanced_means(),
+            &messages::explained_unbalanced_todo(),
         )
-        .with_detail(&self.to_string())
+        .detailed(self)
     }
 }
-
-/// What it means that what a reader is made with was refused: it is not
-/// made, so no file is read with it.
-const UNMADE: &str = "No reader is made with it, so no file is read.";
 
 /// A format is named by whoever asks for a file to be read, as a binding
 /// hands its name over.
 impl Explain for NoSuchFormat {
     fn explain(&self, code: Code) -> Problem {
-        Problem::new(
+        Problem::saying(
             code,
-            "There is no reader of the statement format named.",
-            UNMADE,
-            "Name one of the formats this application reads.",
+            &messages::explained_unmade_format_what(),
+            &messages::explained_unmade_means(),
+            &messages::explained_unmade_format_todo(),
         )
-        .with_detail(&self.to_string())
+        .detailed(self)
     }
 }
 
 /// A limit is named as its field is, and the names are few.
 impl Explain for NoSuchLimit {
     fn explain(&self, code: Code) -> Problem {
-        Problem::new(
+        Problem::saying(
             code,
-            "There is no limit of a statement reader by the name given.",
-            UNMADE,
-            "Name one of the limits: bytes, line, lines, field, entries or depth.",
+            &messages::explained_unmade_limit_what(),
+            &messages::explained_unmade_means(),
+            &messages::explained_unmade_limit_todo(),
         )
-        .with_detail(&self.to_string())
+        .detailed(self)
     }
 }
 
 /// A limit is a count, so nothing but a whole number holds one.
 impl Explain for NotALimit {
     fn explain(&self, code: Code) -> Problem {
-        Problem::new(
+        Problem::saying(
             code,
-            "A limit of a statement reader is not a whole number.",
-            UNMADE,
-            "Give it as a whole number of zero or more.",
+            &messages::explained_unmade_number_what(),
+            &messages::explained_unmade_means(),
+            &messages::explained_unmade_number_todo(),
         )
-        .with_detail(&self.to_string())
+        .detailed(self)
     }
 }
 
@@ -121,13 +100,13 @@ impl Explain for NotALimit {
 /// a date's year has.
 impl Explain for YearOutOfReach {
     fn explain(&self, code: Code) -> Problem {
-        Problem::new(
+        Problem::saying(
             code,
-            "The year a statement is read in is out of reach.",
-            UNMADE,
-            "Give a year from -32768 to 32767.",
+            &messages::explained_unmade_year_what(),
+            &messages::explained_unmade_means(),
+            &messages::explained_unmade_year_todo(),
         )
-        .with_detail(&self.to_string())
+        .detailed(self)
     }
 }
 
@@ -137,6 +116,13 @@ mod tests {
 
     use super::*;
     use crate::money::{Currency, Money};
+
+    const SHORTER: &str =
+        "Export a shorter period, or raise the limit if a file of this size is expected.";
+    const WHICH: &str = "Check which export of the bank this file is, and read it as that.";
+    const AGAIN: &str =
+        "Export the file from the bank again, and report the line if it is refused again.";
+    const UNMADE: &str = "No reader is made with it, so no file is read.";
 
     lunarlight_problem::codes! {
         index: "https://acme.example/errors",

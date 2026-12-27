@@ -7,10 +7,10 @@
 //! difference and leaves both balances and every entry as the file wrote
 //! them.
 
-use std::fmt;
-
+use lunarlight_said::Message;
 use serde::Serialize;
 
+use crate::messages;
 use crate::model::Statement;
 use crate::money::Money;
 
@@ -21,16 +21,14 @@ pub struct Unbalanced {
     pub(crate) difference: Money,
 }
 
-impl fmt::Display for Unbalanced {
-    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
-        write!(
-            f,
-            "the statement closes {} minor units of {} away from its opening balance and entries",
-            self.difference.minor(),
-            self.difference.currency()
-        )
+impl Unbalanced {
+    fn message(&self) -> Message<'static> {
+        let currency = self.difference.currency().to_string();
+        messages::unbalanced(self.difference.minor(), &currency).into_owned()
     }
 }
+
+lunarlight_said::says!(Unbalanced);
 
 impl std::error::Error for Unbalanced {}
 
@@ -163,6 +161,11 @@ mod tests {
         assert_eq!(
             short.to_string(),
             "the statement closes -100 minor units of EUR away from its opening balance and entries"
+        );
+        // How far it is off is the account's, which no JSON holds.
+        assert_eq!(
+            lunarlight_said::Says::said(&short).json(),
+            r#"{"id":"statement.unbalanced","arguments":{"difference":null,"currency":"EUR"}}"#
         );
         let error: Box<dyn std::error::Error> = Box::new(short);
         assert!(error.to_string().starts_with("the statement closes"));

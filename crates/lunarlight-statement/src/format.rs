@@ -8,12 +8,14 @@
 use std::fmt;
 use std::str::FromStr;
 
+use lunarlight_said::Message;
 use serde::{Serialize, Serializer};
 
 use crate::csv::{Delimiter, Row, rows};
 use crate::csv::{Named, Positional};
 use crate::error::Error;
 use crate::limit::Options;
+use crate::messages;
 use crate::model::Statement;
 use crate::text::decode;
 use crate::{camt, coda, mt940, paypal};
@@ -161,15 +163,16 @@ impl NoSuchFormat {
     }
 }
 
-impl fmt::Display for NoSuchFormat {
-    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
-        write!(f, "there is no format {:?}", self.name)?;
+impl NoSuchFormat {
+    fn message(&self) -> Message<'_> {
         match self.meant {
-            Some(meant) => write!(f, "; did you mean {meant:?}?"),
-            None => Ok(()),
+            Some(meant) => messages::unmade_no_such_format_meant(&self.name, meant),
+            None => messages::unmade_no_such_format(&self.name),
         }
     }
 }
+
+lunarlight_said::says!(NoSuchFormat);
 
 impl std::error::Error for NoSuchFormat {}
 

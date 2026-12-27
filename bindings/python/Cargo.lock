@@ -1059,6 +1059,7 @@ dependencies = [
  "lunarlight-csv",
  "lunarlight-lines",
  "lunarlight-named",
+ "lunarlight-said",
  "lunarlight-xml",
  "serde",
 ]

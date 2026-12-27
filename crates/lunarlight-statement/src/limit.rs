@@ -9,7 +9,10 @@
 use std::fmt;
 use std::io::Read;
 
+use lunarlight_said::{Message, Said, Says};
+
 use crate::error::Error;
+use crate::messages;
 
 /// The limits a reader holds a file to.
 ///
@@ -319,11 +322,13 @@ impl NoSuchLimit {
     }
 }
 
-impl fmt::Display for NoSuchLimit {
-    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
-        write!(f, "there is no limit {:?}", self.name)
+impl NoSuchLimit {
+    fn message(&self) -> Message<'_> {
+        messages::unmade_no_such_limit(&self.name)
     }
 }
+
+lunarlight_said::says!(NoSuchLimit);
 
 impl std::error::Error for NoSuchLimit {}
 
@@ -343,9 +348,15 @@ impl NotALimit {
     }
 }
 
+impl Says for NotALimit {
+    fn said(&self) -> Said<'_> {
+        messages::unmade_not_a_limit().into()
+    }
+}
+
 impl fmt::Display for NotALimit {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
-        f.write_str("a limit is a whole number of zero or more")
+        messages::unmade_not_a_limit().fmt(f)
     }
 }
 
@@ -366,9 +377,15 @@ impl YearOutOfReach {
     }
 }
 
+impl Says for YearOutOfReach {
+    fn said(&self) -> Said<'_> {
+        messages::unmade_year_out_of_reach().into()
+    }
+}
+
 impl fmt::Display for YearOutOfReach {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
-        f.write_str("the year is outside what a reader reads")
+        messages::unmade_year_out_of_reach().fmt(f)
     }
 }
 

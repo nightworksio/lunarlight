@@ -1,0 +1,303 @@
+# Why a bank's export is not read, or does not add up. It says what came into and
+# went out of an account, each an entry.
+
+# What is wrong with a file, in one sentence.
+
+[kind.too_large]
+note = "The file is a bank's export of what came into and went out of an account."
+message = """
+.input {$limit :integer useGrouping=never}
+.match $limit
+1 {{the file is larger than {$limit :integer useGrouping=never} byte}}
+* {{the file is larger than {$limit :integer useGrouping=never} bytes}}
+"""
+arguments.limit = { kind = "whole", shown = "public" }
+
+[kind.line_too_long]
+note = "The file is a bank's export of what came into and went out of an account."
+message = """
+.input {$limit :integer useGrouping=never}
+.match $limit
+1 {{line {$line :integer useGrouping=never} is longer than {$limit :integer useGrouping=never} byte}}
+* {{line {$line :integer useGrouping=never} is longer than {$limit :integer useGrouping=never} bytes}}
+"""
+arguments.line = { kind = "whole", shown = "public" }
+arguments.limit = { kind = "whole", shown = "public" }
+
+[kind.too_many_lines]
+note = "The file is a bank's export of what came into and went out of an account."
+message = """
+.input {$limit :integer useGrouping=never}
+.match $limit
+1 {{the file has more than {$limit :integer useGrouping=never} line}}
+* {{the file has more than {$limit :integer useGrouping=never} lines}}
+"""
+arguments.limit = { kind = "whole", shown = "public" }
+
+[kind.field_too_long]
+note = "The file is a bank's export of what came into and went out of an account. A field is one value in it."
+message = """
+.input {$limit :integer useGrouping=never}
+.match $limit
+1 {{the field ending on line {$line :integer useGrouping=never} is longer than {$limit :integer useGrouping=never} byte}}
+* {{the field ending on line {$line :integer useGrouping=never} is longer than {$limit :integer useGrouping=never} bytes}}
+"""
+arguments.line = { kind = "whole", shown = "public" }
+arguments.limit = { kind = "whole", shown = "public" }
+
+[kind.too_many_cells]
+note = "The file is a table, a row on each line, and the header names its columns."
+message = """
+.input {$limit :integer useGrouping=never}
+.match $limit
+1 {{the row on line {$line :integer useGrouping=never} has more than {$limit :integer useGrouping=never} cell}}
+* {{the row on line {$line :integer useGrouping=never} has more than {$limit :integer useGrouping=never} cells}}
+"""
+arguments.line = { kind = "whole", shown = "public" }
+arguments.limit = { kind = "whole", shown = "public" }
+
+[kind.too_many_file_cells]
+note = "The file is a table, a row on each line, and the header names its columns."
+message = """
+.input {$limit :integer useGrouping=never}
+.match $limit
+1 {{the file has more than {$limit :integer useGrouping=never} cell}}
+* {{the file has more than {$limit :integer useGrouping=never} cells}}
+"""
+arguments.limit = { kind = "whole", shown = "public" }
+
+[kind.too_many_entries]
+note = "An entry is one payment to or from the account."
+message = """
+.input {$limit :integer useGrouping=never}
+.match $limit
+1 {{the file holds more than {$limit :integer useGrouping=never} entry}}
+* {{the file holds more than {$limit :integer useGrouping=never} entries}}
+"""
+arguments.limit = { kind = "whole", shown = "public" }
+
+[kind.too_deep]
+note = "XML is a way to write a document with tags. One element may be in another."
+message = """
+.input {$limit :integer useGrouping=never}
+.match $limit
+1 {{the XML nests deeper than {$limit :integer useGrouping=never} element}}
+* {{the XML nests deeper than {$limit :integer useGrouping=never} elements}}
+"""
+arguments.limit = { kind = "whole", shown = "public" }
+
+[kind.unreadable]
+note = "The file is a bank's export of what came into and went out of an account. The reason is what the system said, in English."
+message = "the file could not be read ({$reason})"
+arguments.reason = { kind = "text", shown = "private", holds = "words" }
+
+[kind.not_text]
+note = "The file is a bank's export of what came into and went out of an account. An encoding is a way to write characters as bytes."
+message = "the file is not text in the encoding its format uses"
+
+[kind.dtd]
+note = "XML is a way to write a document with tags. A document type is a part of a file that describes the rest."
+message = "line {$line :integer useGrouping=never} declares a document type"
+arguments.line = { kind = "whole", shown = "public" }
+
+[kind.entity]
+note = "XML is a way to write a document with tags. An entity is a name that stands for a character."
+message = "line {$line :integer useGrouping=never} refers to an entity XML does not define"
+arguments.line = { kind = "whole", shown = "public" }
+
+[kind.not_this_format]
+note = "The file is a bank's export of what came into and went out of an account."
+message = "the file is not the format it was read as"
+
+[kind.malformed]
+note = "The file is a bank's export of what came into and went out of an account."
+message = "line {$line :integer useGrouping=never} is not shaped as the format requires"
+arguments.line = { kind = "whole", shown = "public" }
+
+[kind.bad_total]
+note = "The file is a bank's export of what came into and went out of an account. A total counts or adds up the lines before it."
+message = "the totals on line {$line :integer useGrouping=never} are not those of the records before it"
+arguments.line = { kind = "whole", shown = "public" }
+
+[kind.bad_amount]
+note = "The file is a bank's export of what came into and went out of an account."
+message = "the amount on line {$line :integer useGrouping=never} is not a number"
+arguments.line = { kind = "whole", shown = "public" }
+
+[kind.amount_out_of_range]
+note = "The file is a bank's export of what came into and went out of an account."
+message = "the amount on line {$line :integer useGrouping=never} is too large"
+arguments.line = { kind = "whole", shown = "public" }
+
+[kind.bad_date]
+note = "The file is a bank's export of what came into and went out of an account."
+message = "the date on line {$line :integer useGrouping=never} is not a day"
+arguments.line = { kind = "whole", shown = "public" }
+
+[kind.bad_currency]
+note = "A currency is written as three letters, such as EUR."
+message = "the currency on line {$line :integer useGrouping=never} is not three letters"
+arguments.line = { kind = "whole", shown = "public" }
+
+[kind.bad_direction]
+note = "The file is a bank's export of what came into and went out of an account."
+message = "line {$line :integer useGrouping=never} does not say whether the money came in or went out"
+arguments.line = { kind = "whole", shown = "public" }
+
+[kind.no_account]
+note = "An entry is one payment to or from the account."
+message = "the entry on line {$line :integer useGrouping=never} comes before any account is named"
+arguments.line = { kind = "whole", shown = "public" }
+
+[kind.no_currency]
+note = "An entry is one payment to or from the account. A currency is such as EUR."
+message = "the entry on line {$line :integer useGrouping=never} comes before any currency is stated"
+arguments.line = { kind = "whole", shown = "public" }
+
+[kind.no_date]
+note = "An entry is one payment to or from the account."
+message = "the entry on line {$line :integer useGrouping=never} states no day"
+arguments.line = { kind = "whole", shown = "public" }
+
+[kind.missing_column]
+note = "The file is a table, a row on each line, and the header names its columns."
+message = "the header has no `{$name}` column"
+arguments.name = { kind = "text", shown = "public", holds = "name" }
+
+[kind.duplicate_column]
+note = "The file is a table, a row on each line, and the header names its columns."
+message = "the header names a column twice"
+
+[kind.ragged_row]
+note = "The file is a table, a row on each line, and the header names its columns."
+message = "the row on line {$line :integer useGrouping=never} is not as wide as the header"
+arguments.line = { kind = "whole", shown = "public" }
+
+[kind.unknown_event]
+note = "The file is a table, a row on each line, and the header names its columns. The event says what the row is, such as a payment or a refund."
+message = "the row on line {$line :integer useGrouping=never} is of an event the profile does not know"
+arguments.line = { kind = "whole", shown = "public" }
+
+[kind.unsupported_language]
+note = "The file is a table, a row on each line, and the header names its columns. The columns are named in the language of the account."
+message = "the header matches no language the reader has a profile for"
+
+# has in their place.
+
+[unbalanced]
+note = "The opening balance and the entries give the closing balance. The currency is three letters, such as EUR."
+message = "the statement closes {$difference :integer useGrouping=never} minor units of {$currency} away from its opening balance and entries"
+arguments.difference = { kind = "whole", shown = "private" }
+arguments.currency = { kind = "text", shown = "public", holds = "name" }
+
+# Why no reader is made, in one sentence.
+
+[unmade.no_such_format]
+note = "A program that reads such files is written with it; nobody who uses the program sees it. The name is the one that was given."
+message = "there is no format {$name :lunarlight:quoted}"
+arguments.name = { kind = "text", shown = "private", holds = "name" }
+
+[unmade.no_such_format_meant]
+note = "A program that reads such files is written with it; nobody who uses the program sees it. The first name is the one that was given, and the second one there is."
+message = "there is no format {$name :lunarlight:quoted}; did you mean {$meant :lunarlight:quoted}?"
+arguments.name = { kind = "text", shown = "private", holds = "name" }
+arguments.meant = { kind = "text", shown = "public", holds = "name" }
+
+[unmade.no_such_limit]
+note = "A program that reads such files is written with it; nobody who uses the program sees it. The name is the one that was given."
+message = "there is no limit {$name :lunarlight:quoted}"
+arguments.name = { kind = "text", shown = "private", holds = "name" }
+
+[unmade.not_a_limit]
+note = "A program that reads such files is written with it; nobody who uses the program sees it."
+message = "a limit is a whole number of zero or more"
+
+[unmade.year_out_of_reach]
+note = "A program that reads such files is written with it; nobody who uses the program sees it."
+message = "the year is outside what a reader reads"
+
+# In three sentences: what happened, what it means and what to do.
+
+[explained.unread.what]
+note = "The file is a bank's export of what came into and went out of an account."
+message = "The statement file could not be read."
+
+[explained.unread.means]
+note = "To book an entry is to write it into the accounts."
+message = "Nothing of it was read, so nothing of it was booked."
+
+[explained.unread.shorter]
+note = "A period is such as a month. The limit is one of the application."
+message = "Export a shorter period, or raise the limit if a file of this size is expected."
+
+[explained.unread.which]
+note = "The file is a bank's export of what came into and went out of an account."
+message = "Check which export of the bank this file is, and read it as that."
+
+[explained.unread.again]
+note = "The file is a bank's export of what came into and went out of an account."
+message = "Export the file from the bank again, and report the line if it is refused again."
+
+[explained.unread.retry]
+note = "The file is a bank's export of what came into and went out of an account."
+message = "Try again, and check where the file is kept if it fails again."
+
+[explained.unread.as_written]
+note = "A program that opens and saves the file may change it."
+message = "Hand the file over as the bank wrote it, without opening and saving it."
+
+[explained.unread.undeclared]
+note = "XML is a way to write a document with tags. A document type and an entity are parts of it that a bank does not write."
+message = "Export the file from the bank again. A statement declares no document type and no entity of its own."
+
+[explained.unread.changed]
+note = "The file is a bank's export of what came into and went out of an account."
+message = "Download the file from the bank again. A part of it was lost or changed on the way."
+
+[explained.unbalanced.what]
+note = "The file is a bank's export of what came into and went out of an account."
+message = "A statement does not add up."
+
+[explained.unbalanced.means]
+note = "An entry is one payment to or from the account."
+message = "Its opening balance and its entries do not give its closing balance, so an entry is missing or is there twice."
+
+[explained.unbalanced.todo]
+note = "To book a statement is to write it into the accounts."
+message = "Download the statement again, and compare it with the bank's own before it is booked."
+
+[explained.unmade.means]
+note = "A program that reads such files is written with it; nobody who uses the program sees it."
+message = "No reader is made with it, so no file is read."
+
+[explained.unmade.format.what]
+note = "A program that reads such files is written with it; nobody who uses the program sees it."
+message = "There is no reader of the statement format named."
+
+[explained.unmade.format.todo]
+note = "A program that reads such files is written with it; nobody who uses the program sees it."
+message = "Name one of the formats this application reads."
+
+[explained.unmade.limit.what]
+note = "A program that reads such files is written with it; nobody who uses the program sees it."
+message = "There is no limit of a statement reader by the name given."
+
+[explained.unmade.limit.todo]
+note = "A program that reads such files is written with it; nobody who uses the program sees it. The names after the colon are written so in a program and stay as they are."
+message = "Name one of the limits: bytes, line, lines, field, entries or depth."
+
+[explained.unmade.number.what]
+note = "A program that reads such files is written with it; nobody who uses the program sees it."
+message = "A limit of a statement reader is not a whole number."
+
+[explained.unmade.number.todo]
+note = "A program that reads such files is written with it; nobody who uses the program sees it."
+message = "Give it as a whole number of zero or more."
+
+[explained.unmade.year.what]
+note = "A program that reads such files is written with it; nobody who uses the program sees it."
+message = "The year a statement is read in is out of reach."
+
+[explained.unmade.year.todo]
+note = "A program that reads such files is written with it; nobody who uses the program sees it."
+message = "Give a year from -32768 to 32767."
