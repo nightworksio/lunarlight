@@ -7,7 +7,6 @@ import {
     REDACTED,
     SecretText,
     withheldText,
-    withoutCredentials,
     withoutSecrets,
 } from '@nightworksio/lunarlight-secret';
 
@@ -92,7 +91,7 @@ export class HttpError extends Error {
         refusal?: Misdirected,
     ) {
         const held = typeof url === 'string' ? SecretText.of(url) : url;
-        const shown = withoutCredentials(held.redactedWith(() => REDACTED));
+        const shown = held.withoutCredentials();
         const said = withheldText(withoutSecrets(reason, held.secrets(), () => REDACTED));
         super(`${shown} ${unansweredSays(unanswered)}: ${said}`);
         this.kind = unanswered;
