@@ -132,3 +132,12 @@ pub use seen::{Boxed, DynSeen, Seen, SeenError};
 #[cfg(feature = "sign")]
 pub use sign::{Outgoing, SendingKey, SignedHeaders, Unsigned, sign};
 pub use verified::{ProofKind, Verified};
+
+/// The files of this crate's catalog, each its name and its text, for
+/// `lunarlight_catalog::Catalog::read`. By it an application puts
+/// a refused delivery into its reader's language.
+pub const MESSAGES: [(&str, &str); 3] = [
+    ("catalog.toml", include_str!("../messages/catalog.toml")),
+    ("en.toml", include_str!("../messages/en.toml")),
+    ("nl.toml", include_str!("../messages/nl.toml")),
+];
