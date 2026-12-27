@@ -202,6 +202,11 @@ message = "een header die zou worden geschreven, kan niet als één header worde
 state = "draft"
 source = "dbdf89e6edafb8af"
 
+[detail.refused]
+message = "{$refused}: {$correct}"
+state = "draft"
+source = "8d666959aa8d9f96"
+
 [explained.refused.what]
 message = "Een webhooklevering is geweigerd."
 state = "draft"
@@ -211,6 +216,11 @@ source = "2f6eabcf3d2a8a42"
 message = "Er is niets mee gedaan."
 state = "draft"
 source = "a647869b26f62546"
+
+[explained.refused.todo.sender]
+message = "Als de leverancier hem heeft gestuurd, laat dan wie het eindpunt beheert het logboek ervan lezen."
+state = "draft"
+source = "21e9e9b595f03652"
 
 [explained.refused.todo.key]
 message = "Kopieer de sleutel opnieuw uit de instellingen van de leverancier, zoals die daar staat."

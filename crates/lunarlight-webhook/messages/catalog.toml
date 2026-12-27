@@ -2,6 +2,7 @@
 prefix = "webhook"
 
 [features]
+detail = ["problem"]
 explained = ["problem"]
 "explained.unsigned" = ["sign"]
 unsigned = ["sign"]

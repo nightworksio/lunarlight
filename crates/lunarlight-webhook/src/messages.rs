@@ -309,6 +309,17 @@ pub(crate) const fn unsigned_unwritable() -> Message<'static> {
     Message::plain("webhook.unsigned.unwritable", "a header it would write cannot be written as one header")
 }
 
+/// What was wrong with the delivery, and then what to correct, each a message of its own.
+///
+/// `webhook.detail.refused`
+#[cfg(feature = "problem")]
+pub(crate) fn detail_refused<'m>(refused: &'m dyn Says, correct: &'m dyn Says) -> Message<'m> {
+    let english = format!("{refused}: {correct}");
+    Message::new("webhook.detail.refused", english)
+        .private("refused", refused.said())
+        .public("correct", correct.said())
+}
+
 /// What happened, for every reason a delivery is refused.
 ///
 /// `webhook.explained.refused.what`

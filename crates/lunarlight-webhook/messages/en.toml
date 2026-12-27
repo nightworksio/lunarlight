@@ -176,6 +176,14 @@ message = "the scheme names its signatures by a label no delivery can carry"
 note = "A header is a line of an HTTP request."
 message = "a header it would write cannot be written as one header"
 
+# What the log of a refused delivery has, and nobody who sent it reads.
+
+[detail.refused]
+note = "What was wrong with the delivery, and then what to correct, each a message of its own."
+message = "{$refused}: {$correct}"
+arguments.refused = { kind = "message", shown = "private" }
+arguments.correct = { kind = "message", shown = "public" }
+
 # The three sentences of the problem a refused delivery is explained as.
 
 [explained.refused.what]

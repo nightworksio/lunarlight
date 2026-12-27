@@ -17,8 +17,8 @@ impl Explain for Refused {
         let what = messages::explained_refused_what();
         let means = messages::explained_refused_means();
         let todo = messages::explained_refused_todo_sender();
-        Problem::saying(code, &what, &means, &todo)
-            .with_detail(&format!("{self}: {}", correction(self)))
+        let detail = messages::detail_refused(self, &correction(self)).into_owned();
+        Problem::saying(code, &what, &means, &todo).detailed(&detail)
     }
 }
 
@@ -60,7 +60,7 @@ impl Explain for SeenError {
             &messages::explained_seen_means(),
             &messages::explained_seen_todo(),
         )
-        .with_detail(&self.to_string())
+        .detailed(self)
     }
 }
 
@@ -82,7 +82,7 @@ impl Explain for crate::sign::Unsigned {
         };
         let what = messages::explained_unsigned_what();
         let means = messages::explained_unsigned_means();
-        Problem::saying(code, &what, &means, &todo).with_detail(&self.to_string())
+        Problem::saying(code, &what, &means, &todo).detailed(self)
     }
 }
 
