@@ -298,3 +298,8 @@ hand, on [a page made for it](../guides/try-a-page.md).
       that was active is where it stood before any is measured, with the one
       tab stop on it, and its neighbour is where it is gone. Vectors hold it
       over 5,000 rows of unlike heights, and Chrome over back and a reload.
+- [ ] **P10.96 A text that is copied.** (S) The clipboard is looked for and
+      asked within the press. Where the text is not on it the answer says why,
+      by what the page was, and a field's text is selected for the person to
+      copy. No answer holds the text. `parts`, its vectors and its twin, and
+      `dom`; Chrome with the permission granted, denied and no clipboard.

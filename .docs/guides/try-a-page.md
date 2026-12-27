@@ -53,6 +53,7 @@ with each pair:
 | Tabs | walk by the arrows | each tab is said with its place and that it is selected |
 | Tabs | open the second | its text is read by an Arabic voice, where one is installed |
 | The name | type quickly, then wait | "Checking" is said once, then what came of it, and nothing at each key |
+| The link | press Copy the link | it is said that the link is copied, once |
 | The name | type a name with an `x`, then go back to the field | the error is said with the label, and before the help |
 
 ## Whether it is pleasant

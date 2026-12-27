@@ -260,6 +260,33 @@ out. What a browser lets a page do differs:
 - A page listens for `beforeunload` only while something is unsaved, since a
   browser may keep a page that listens out of its back-forward cache.
 
+### Copying a text
+
+- `Copying` is what a page was as it asked for a text to be copied, and
+  `uncopied` why it was not. A browser throws `NotAllowedError` whatever the
+  reason, so the reason is the likeliest by what the page was:
+
+| Reason | When |
+|---|---|
+| `missing` | there is no `navigator.clipboard`, as on a page that is neither `https` nor from the same machine |
+| `unfocused` | it was refused, and the page did not have the focus |
+| `gesture` | it was refused, and the browser says nobody had just pressed anything |
+| `refused` | it was refused otherwise: a person's setting or a permissions policy |
+| `failed` | anything else was thrown |
+
+- `ByHand` says how an element is selected instead: a field by its own
+  `select`, the text of any other element as the page's is. A password's
+  field is not, since a browser copies nothing out of it.
+- `dom`'s `copy`, and the TypeScript package's over a page it is handed, ask
+  the browser as they are called, inside the press. Where the text is not on
+  the clipboard they select the field and answer whether that worked.
+- The text is a borrowed `&str` or a `string`, so a secret is handed over by
+  its `expose` alone. No answer and no error holds any of it.
+- `document.execCommand('copy')` is not used, by any name. It is deprecated,
+  it needs the person's selection for itself, and its `true` is no promise
+  that anything was copied. Where it would still help, on a page with no
+  clipboard, the selected field and the person's own keys do the same.
+
 ### The page
 
 - `dom`, the adapter `shortcuts` has too, does what is answered. `dress`

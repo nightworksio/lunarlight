@@ -111,6 +111,18 @@ expect([to('main'), to()]).toEqual(['main', undefined]);
 and which to drop, and keeps the last good answer meanwhile. `Leaving` is one
 guard over a link, back and the closing of the tab while a text is not saved.
 
+`Copying` says why a text is not on the clipboard, and `ByHand` how an element
+is selected for the person to copy it. In TypeScript `copy` asks the page it is
+handed:
+
+<!-- from: packages/ts/parts/test/copy.test.ts -->
+
+```ts
+const { page: to, done } = page({ write: written });
+const field = element(done, 'INPUT', 'a link');
+expect(await copy(to, 'a link', field)).toEqual({ copied: true });
+```
+
 A list holds 1,048,576 rows, and is refused where two have one key. It has no
 look: a page is styled by the attributes the parts name. See the
 [crate README](../../crates/lunarlight-parts/README.md),
@@ -120,9 +132,12 @@ look: a page is styled by the attributes the parts name. See the
 
 `listen` answers the presses that reach a window, `dress` gives an element
 its attributes, `settle` puts the focus where a plan says, and `open` and
-`closed` are for a `<dialog>`. `mark_value` and `mark_of` are where a person
-was in a list, as an object the browser keeps. A `Listener` and a `Timer` end with the value
-that holds them. It is for `wasm32-unknown-unknown` and names no framework.
+`closed` are for a `<dialog>`. `copy` puts a text on the clipboard, or selects
+a field and says why not.
+
+`mark_value` and `mark_of` are where a person was in a list, as an object the
+browser keeps. A `Listener` and a `Timer` end with the value that holds them.
+It is for `wasm32-unknown-unknown` and names no framework.
 
 What only a browser and a screen reader show is tried by hand, on
 [a page made for it](../guides/try-a-page.md). See the
