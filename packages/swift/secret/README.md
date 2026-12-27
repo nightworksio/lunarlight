@@ -19,8 +19,8 @@ print(url)          // https://api.example/v1?key=[REDACTED:STRIPE]
 let bound = try key.only(to: "api.example")
 try bound.check(host: "evil.example", secure: true)  // throws Misdirected
 
-Withholder.standard.withheld("connect failed: postgres://app:hunter2@db/app")
-// connect failed: postgres://[REDACTED]@db/app
+Withholder.standard.withheld("connect failed: https://app:hunter2@db.example/app")
+// connect failed: https://[REDACTED]@db.example/app
 ```
 
 A `Secret` and a `SecretText`, a text that carries secrets among its
@@ -34,6 +34,11 @@ type of yours that holds one prints none of it. The value leaves through
 `url.withoutCredentials()` is a URL as a log shows it: without its query, a
 login, a fragment of parameters or a key in its path, plain text as they may
 be. A type that holds a URL is shown by it.
+
+A `SecretHeader` withholds the value of a header its name says is a
+credential, such as `Authorization`, though it was given as plain text.
+Where you show several, `SecretHeader.shown(headers)` reads the lines of one
+header as the one list they are.
 
 A `Withholder` takes credentials out of a line of prose, a URL or an error
 another service wrote.

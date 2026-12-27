@@ -199,7 +199,9 @@ public struct SecretText: Sendable, Equatable, Redacting, ExpressibleByStringInt
     public struct StringInterpolation: StringInterpolationProtocol {
         fileprivate var segments: [Segment] = []
 
-        public init(literalCapacity: Int, interpolationCount: Int) {}
+        public init(literalCapacity _: Int, interpolationCount _: Int) {
+            // How long the literal is needs no room made ahead of its pieces.
+        }
 
         public mutating func appendLiteral(_ literal: String) {
             if !literal.isEmpty { segments.append(.plain(literal)) }
@@ -329,8 +331,20 @@ public struct SecretHeader: Sendable, Equatable, Redacting {
         self.value = value
     }
 
-    /// The name, and the value with its secrets redacted.
-    public var description: String { "\(name): \(value)" }
+    /// The name, and the value with its secrets redacted. Where the name says
+    /// the value is a credential, as `Authorization` does, what was given as
+    /// plain text is withheld too, and a URL, as in `Location`, is shown by
+    /// ``SecretText/withoutCredentials()``. Where several are shown, see
+    /// ``shown(_:)``.
+    public var description: String { SecretHeader.shown([self])[0] }
+
+    /// Each of `headers` as its ``description`` shows it, where the lines of
+    /// one header are read as the one list they are: a credential given as a
+    /// `Sec-WebSocket-Protocol` may stand in another line than its name.
+    public static func shown(_ headers: [SecretHeader]) -> [String] {
+        var values = ShownHeaders()
+        return headers.map { "\($0.name): \(values.value(of: $0.name, $0.value))" }
+    }
 
     /// The header as a request writes one.
     package func written(into secrets: inout [Secret]) -> JSON {
@@ -360,7 +374,7 @@ public func withoutSecrets(
 }
 
 /// `text` with each `wanted` in it, which holds a byte, replaced by `other`.
-private func replaced(_ text: [UInt8], _ wanted: [UInt8], with other: [UInt8]) -> [UInt8] {
+func replaced(_ text: [UInt8], _ wanted: [UInt8], with other: [UInt8]) -> [UInt8] {
     var out: [UInt8] = []
     var from = 0
     while let at = find(wanted, in: text, from: from) {

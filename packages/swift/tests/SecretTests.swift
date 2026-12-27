@@ -31,7 +31,7 @@ final class SecretVectorTests: XCTestCase {
     }
 
     /// Holds a case to asking of nothing the runner does not answer.
-    private static func only(_ names: Set<String>, _ input: JSON) throws {
+    fileprivate static func only(_ names: Set<String>, _ input: JSON) throws {
         for member in input.members ?? [] where !names.contains(member.name) {
             throw Unanswerable("\(member.name) is nothing the runner answers")
         }
@@ -328,6 +328,96 @@ final class SecretTimeTests: XCTestCase {
     }
 }
 
+/// `vectors/http/credential/header`, answered by the module.
+final class SecretHeaderTests: XCTestCase {
+    func testEveryHeaderIsShownAsItExpects() throws {
+        let vectors = try Vectors.read("http").filter { $0.name.hasPrefix("credential/header/") }
+        answerEvery(vectors) { vector in
+            let input = vector.input
+            try SecretVectorTests.only(["name", "value", "credential", "named"], input)
+            let name = try input.string("name")
+            var value = SecretText(try input.string("value"))
+            if let credential = input["credential"]?.asText {
+                value = value.appending(Secret(credential, named: input["named"]?.asText))
+            }
+            return .ok(.text(shownValue("\(SecretHeader(name, value))", name)))
+        }
+    }
+
+    /// What `line` shows after the name of its header.
+    private func shownValue(_ line: String, _ name: String) -> String {
+        XCTAssertTrue(line.hasPrefix("\(name): "), line)
+        return String(decoding: line.utf8.dropFirst(name.utf8.count + 2), as: UTF8.self)
+    }
+
+    func testEveryDrawnValueIsShownAsTheCrateShowsIt() throws {
+        let vectors = try Vectors.read("http").filter { $0.name.hasPrefix("credential/drawn/") }
+        answerEvery(vectors) { vector in
+            try SecretVectorTests.only(["name", "texts"], vector.input)
+            let name = try vector.input.string("name")
+            let texts = try vector.input.strings("texts")
+            return .ok(.texts(texts.map { shownValue("\(SecretHeader(name, SecretText($0)))", name) }))
+        }
+    }
+
+    func testEveryNameOfAHeaderIsReadAsTheCrateReadsIt() throws {
+        let vectors = try Vectors.read("http").filter { $0.name.hasPrefix("credential/names/") }
+        answerEvery(vectors) { vector in
+            try SecretVectorTests.only(["texts"], vector.input)
+            return .ok(.list(try vector.input.strings("texts").map { .bool(withholdsValue(ofHeader: $0)) }))
+        }
+    }
+
+    func testTheLinesOfAHeaderAreReadAsOneList() throws {
+        let vectors = try Vectors.read("http").filter { $0.name.hasPrefix("credential/lines/") }
+        answerEvery(vectors) { vector in
+            try SecretVectorTests.only(["name", "lines"], vector.input)
+            let name = try vector.input.string("name")
+            let headers = try vector.input.strings("lines").map { SecretHeader(name, SecretText($0)) }
+            return .ok(.texts(SecretHeader.shown(headers).map { shownValue($0, name) }))
+        }
+    }
+
+    func testALongHeaderIsReadOnceWhateverItRepeats() throws {
+        let headers = [
+            ("Cookie", ""), ("Link", ""), ("Link", "<"), ("Link", "<a>;b="), ("Link", "<a>;b=\""), ("Location", ""),
+            ("Refresh", "0;url="), ("Sec-WebSocket-Protocol", ""), ("X-Other", ""),
+        ]
+        for (name, opens) in headers {
+            try SecretTimeTests.readsOnce { _ = SecretHeader(name, SecretText(opens + $0)).description }
+        }
+        try SecretTimeTests.readsOnce { _ = withholdsValue(ofHeader: $0) }
+    }
+
+    func testTheHeadersThatCarryACredentialAreTheCrates() throws {
+        let withheld = try Vectors.tables("http").at("WITHHELD")
+        XCTAssertEqual(credentialHeaders.sorted(), try withheld.strings("HEADERS"))
+        XCTAssertEqual(namedHeaders.sorted(), try withheld.strings("NAMED"))
+        XCTAssertEqual(addressHeaders.sorted(), try withheld.strings("ADDRESSES"))
+        XCTAssertEqual(openKeys, try withheld.strings("OPEN_KEYS"))
+        XCTAssertEqual(addressLastWords, try withheld.strings("ADDRESS_LAST_WORDS"))
+        XCTAssertEqual(credentialHeaderWords, try withheld.strings("WORDS"))
+        XCTAssertEqual(openWords, try withheld.strings("OPEN_WORDS"))
+        XCTAssertEqual(authorizationSchemes, try withheld.strings("SCHEMES"))
+        XCTAssertEqual(protocolNames, try withheld.strings("PROTOCOL_NAMES"))
+        XCTAssertEqual(credentialEndings, try Vectors.tables("redact").strings("CREDENTIAL_ENDINGS"))
+    }
+
+    func testAMarkerStaysAndWhatOnlyLooksLikeOneGoes() {
+        let token = Secret("hunter2", named: "API_TOKEN")
+        XCTAssertEqual(
+            "\(SecretHeader("Authorization", "Bearer \(token)"))", "Authorization: Bearer [REDACTED:API_TOKEN]")
+        let longest = "[REDACTED:\(String(repeating: "A", count: longestMarkerName))]"
+        for kept in ["[REDACTED]", "[REDACTED:A]", longest] {
+            XCTAssertEqual("\(SecretHeader("x-api-key", SecretText(kept)))", "x-api-key: \(kept)")
+        }
+        let longer = "[REDACTED:\(String(repeating: "A", count: longestMarkerName + 1))]"
+        for taken in ["[REDACTED:]", "[REDACTED:a b]", "[REDACTED:a]b]", "[REDACTED:a", "[REDACTED]a", longer] {
+            XCTAssertEqual("\(SecretHeader("x-api-key", SecretText(taken)))", "x-api-key: [REDACTED]")
+        }
+    }
+}
+
 /// That nothing shows a secret.
 final class SecretTests: XCTestCase {
     private static let value = "not-a-real-key-made-for-this-test"
@@ -340,6 +430,7 @@ final class SecretTests: XCTestCase {
     func testNothingThatHoldsASecretShowsIt() throws {
         let text: SecretText = "https://api.example/?key=\(secret)"
         let header = SecretHeader("authorization", SecretText(secret))
+        let plain = SecretHeader("authorization", SecretText("Bearer \(SecretTests.value)"))
         var rules = RedactRules(known: [secret])
         rules.handed = [secret]
         rules.markerKey = secret
@@ -347,7 +438,8 @@ final class SecretTests: XCTestCase {
             .held(toNonce: secret).held(toAccessToken: secret)
         let holders: [(String, Any)] = [
             ("a secret", secret), ("a secret expiring", secret.expiring(at: Date())), ("a text", text),
-            ("its segments", text.segments), ("a header", header), ("a key", Key(secret, id: "2026")),
+            ("its segments", text.segments), ("a header", header), ("a header of plain text", plain),
+            ("a key", Key(secret, id: "2026")),
             ("a private key", Key(privatePEM: secret)), ("rules", rules), ("a token's rules", token),
             ("a redactor", try Redactor(rules)), ("a gate", try Gate([secret])),
             ("a handshake", Egress.Handshake(url: text, headers: [header])),
