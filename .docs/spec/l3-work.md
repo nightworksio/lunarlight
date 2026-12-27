@@ -256,6 +256,8 @@ over every database a host has one for, and builds no query of its own.
   as begun, since its statements are not known to have run. A run that
   stops, at a migration that fails or at a fault of its database or its
   lease, names in its error those it ran before, which are kept.
+- What each refusal says is a message of the crate's catalog, and
+  `Field::wanted` answers one: what a column was to hold.
 
 ## L3 `lunarlight-workflow` (Rust only)
 

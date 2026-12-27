@@ -4,7 +4,10 @@
 use std::fmt;
 
 use lunarlight_crypto::Digest;
+use lunarlight_said::Message;
 use lunarlight_store::{Dialect, EXACT_INTEGER, scan};
+
+use crate::messages;
 
 /// The checksum of a migration's `text`: the SHA-256 of its UTF-8, with
 /// each `\r\n` read as `\n`, written as 64 lower-case hexadecimal digits.
@@ -278,25 +281,18 @@ impl SetError {
     }
 }
 
-impl fmt::Display for SetError {
-    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+impl SetError {
+    fn message(&self) -> Message<'_> {
         match self {
-            Self::Version { version } => write!(
-                f,
-                "a migration's version is from 1 to {EXACT_INTEGER}, and {version} is not"
-            ),
-            Self::Twice { version } => write!(f, "two migrations have the version {version}"),
-            Self::File { file } => write!(
-                f,
-                "the file {file} is not named for a version and a name, as 0001_notes.sql is"
-            ),
-            Self::History { history } => write!(
-                f,
-                "the application has a list of migrations of the history {history} already"
-            ),
+            Self::Version { version } => messages::set_version(EXACT_INTEGER, *version),
+            Self::Twice { version } => messages::set_twice(*version),
+            Self::File { file } => messages::set_file(file),
+            Self::History { history } => messages::set_history(history),
         }
     }
 }
+
+lunarlight_said::says!(SetError);
 
 impl std::error::Error for SetError {}
 

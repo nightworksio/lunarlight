@@ -1,0 +1,428 @@
+# Why a statement, a page, a factory or a migration did not do what was asked.
+
+# Why a statement was not run, or its rows not read.
+
+[sql.unbound]
+note = "A statement is what the application asks its database, and a parameter, written $1, stands in it for a value."
+message = "the statement names the parameter ${$number :integer useGrouping=never}, and no value is given for it"
+arguments.number = { kind = "whole", shown = "public" }
+
+[sql.unused]
+note = "A statement is what the application asks its database, and a parameter, written $1, stands in it for a value."
+message = "value {$number :integer useGrouping=never} is given, and the statement names no parameter ${$number :integer useGrouping=never}"
+arguments.number = { kind = "whole", shown = "public" }
+
+[sql.width]
+note = "A row is what a database answers, a value in each column."
+message = "a row of {$found :integer useGrouping=never} columns was read as one of {$wanted :integer useGrouping=never}"
+arguments.found = { kind = "whole", shown = "public" }
+arguments.wanted = { kind = "whole", shown = "public" }
+
+[sql.unfit]
+note = "A row is what a database answers, a value in each column. What was wanted is one of the messages under `wanted`, or one of the application's own."
+message = "column {$column :integer useGrouping=never} of a row holds no {$wanted}"
+arguments.column = { kind = "whole", shown = "public" }
+arguments.wanted = { kind = "message", shown = "public" }
+
+[sql.unnamed]
+note = "A row is what a database answers, a value in each column."
+message = "the database named no column of the rows it answered"
+
+[sql.twice]
+note = "A row is what a database answers, a value in each column."
+message = "a row has two columns `{$column}`"
+arguments.column = { kind = "text", shown = "public", holds = "name" }
+
+[sql.missing]
+note = "A row is what a database answers, a value in each column."
+message = "a row has no column `{$column}`"
+arguments.column = { kind = "text", shown = "public", holds = "name" }
+
+[sql.taken]
+note = "A row is what a database answers, a value in each column."
+message = "the column `{$column}` of a row was read twice"
+arguments.column = { kind = "text", shown = "public", holds = "name" }
+
+[sql.null]
+note = "A row is what a database answers, a value in each column. NULL is how a database writes that there is no value."
+message = "the column `{$column}` of a row holds NULL, and is read as a value"
+arguments.column = { kind = "text", shown = "public", holds = "name" }
+
+[sql.mistyped]
+note = "A row is what a database answers, a value in each column. What was wanted is one of the messages under `wanted`, or one of the application's own."
+message = "the column `{$column}` of a row holds no {$wanted}"
+arguments.column = { kind = "text", shown = "public", holds = "name" }
+arguments.wanted = { kind = "message", shown = "public" }
+
+[sql.no_row]
+note = "A row is what a database answers, a value in each column."
+message = "the statement answered no row, and one was asked for"
+
+[sql.rows]
+note = "A row is what a database answers, a value in each column."
+message = "the statement answered {$found :integer useGrouping=never} rows, and one at most was asked for"
+arguments.found = { kind = "whole", shown = "public" }
+
+[sql.store]
+note = "A statement is what the application asks its database, and a parameter, written $1, stands in it for a value. The reason is a message of the store's."
+message = "the database did not run the statement: {$reason}"
+arguments.reason = { kind = "message", shown = "public" }
+
+# What a column was to hold, as the end of "holds no".
+
+[wanted.value]
+note = "It ends a message that says a column \"holds no\" this."
+message = "a value"
+
+[wanted.integer]
+note = "It ends a message that says a column \"holds no\" this."
+message = "an integer"
+
+[wanted.fits_a]
+note = "It ends a message that says a column \"holds no\" this. The type is one of the language the application is written in."
+message = "an integer that fits a {$type}"
+arguments.type = { kind = "text", shown = "public", holds = "name" }
+
+[wanted.fits_an]
+note = "It ends a message that says a column \"holds no\" this. The type is one of the language the application is written in."
+message = "an integer that fits an {$type}"
+arguments.type = { kind = "text", shown = "public", holds = "name" }
+
+[wanted.truth]
+note = "It ends a message that says a column \"holds no\" this."
+message = "1 or 0"
+
+[wanted.text]
+note = "It ends a message that says a column \"holds no\" this."
+message = "text"
+
+[wanted.bytes]
+note = "It ends a message that says a column \"holds no\" this."
+message = "bytes"
+
+# Why a page was not read by the cursor it was asked for by.
+
+[cursor.long]
+note = "A cursor is a text a client sends back to be answered the next page."
+message = "the cursor is longer than a cursor is"
+
+[cursor.unreadable]
+note = "A cursor is a text a client sends back to be answered the next page."
+message = "the cursor is not one that was handed out"
+
+[cursor.forged]
+note = "A cursor is a text a client sends back to be answered the next page."
+message = "the cursor was changed, or was made for another query"
+
+[cursor.unfit]
+note = "A cursor is a text a client sends back to be answered the next page."
+message = "the cursor's values are not those the query is ordered by"
+
+# Why a factory's rows were not made, or not kept.
+
+[seed.twice]
+note = "A factory makes rows for a test."
+message = "the factory is given two columns `{$column}`"
+arguments.column = { kind = "text", shown = "public", holds = "name" }
+
+[seed.unknown]
+note = "A factory makes rows for a test."
+message = "a value is set for `{$column}`, and the factory has no such column"
+arguments.column = { kind = "text", shown = "public", holds = "name" }
+
+[seed.random]
+note = "A factory makes rows for a test. The reason is a message of its own."
+message = "the rows were not made: {$reason}"
+arguments.reason = { kind = "message", shown = "public" }
+
+[seed.sql]
+note = "A factory makes rows for a test. The reason is one of the messages under `sql`."
+message = "the rows were not kept: {$reason}"
+arguments.reason = { kind = "message", shown = "public" }
+
+# Why migrations are not a list, or a list is not one of an application's.
+
+[set.version]
+note = "A migration is a change to how the database is laid out, and each runs once, in order."
+message = "a migration's version is from 1 to {$most :integer useGrouping=never}, and {$version :integer useGrouping=never} is not"
+arguments.most = { kind = "whole", shown = "public" }
+arguments.version = { kind = "whole", shown = "public" }
+
+[set.twice]
+note = "A migration is a change to how the database is laid out, and each runs once, in order."
+message = "two migrations have the version {$version :integer useGrouping=never}"
+arguments.version = { kind = "whole", shown = "public" }
+
+[set.file]
+note = "A migration is a change to how the database is laid out, and each runs once, in order."
+message = "the file {$file} is not named for a version and a name, as 0001_notes.sql is"
+arguments.file = { kind = "text", shown = "public", holds = "name" }
+
+[set.history]
+note = "A migration is a change to how the database is laid out, and each runs once, in order. A history is the name one list of migrations is kept under."
+message = "the application has a list of migrations of the history {$history} already"
+arguments.history = { kind = "text", shown = "public", holds = "name" }
+
+# Why migrations did not run, or were not repaired.
+
+[migration.layout]
+note = "A migration is a change to how the database is laid out, and each runs once, in order. `lunarlight_sql_migrations` is the name of a table, and the reason a message of the store's."
+message = "the table lunarlight_sql_migrations could not be made: {$reason}"
+arguments.reason = { kind = "message", shown = "public" }
+
+[migration.unreached]
+note = "A migration is a change to how the database is laid out, and each runs once, in order. A lease lets one runner of the migrations work at a time. The reason is a message of the store's."
+message = "the record of the migrations, or their lease, could not be read or written: {$reason}"
+arguments.reason = { kind = "message", shown = "public" }
+
+[migration.foreign]
+note = "A migration is a change to how the database is laid out, and each runs once, in order. `lunarlight_sql_migrations` is the name of a table."
+message = "the table lunarlight_sql_migrations holds a row that records no migration"
+
+[migration.busy]
+note = "A lease lets one runner of the migrations work at a time. The holder is the name the other runner gave itself."
+message = "the lease on these migrations is held by {$holder}, and was not let go in the time given to wait"
+arguments.holder = { kind = "text", shown = "private", holds = "name" }
+
+[migration.busy_unnamed]
+note = "A lease lets one runner of the migrations work at a time."
+message = "the lease on these migrations was taken by another each time it was asked for, in the time given to wait"
+
+[migration.lease_foreign]
+note = "A lease lets one runner of the migrations work at a time."
+message = "the lease's key holds something other than a lease"
+
+[migration.lease_lost]
+note = "A lease lets one runner of the migrations work at a time."
+message = "the lease on these migrations was taken over while they ran; those that ran are recorded"
+
+[migration.changed]
+note = "A migration is a change to how the database is laid out, and each runs once, in order."
+message = "migration {$version :integer useGrouping=never}, \"{$name}\", was changed after it ran; add a migration in place of changing one that ran"
+arguments.version = { kind = "whole", shown = "public" }
+arguments.name = { kind = "text", shown = "private", holds = "name" }
+
+[migration.unlisted]
+note = "A migration is a change to how the database is laid out, and each runs once, in order."
+message = "migration {$version :integer useGrouping=never}, \"{$name}\", ran, and this program does not list it; run the program that does"
+arguments.version = { kind = "whole", shown = "public" }
+arguments.name = { kind = "text", shown = "private", holds = "name" }
+
+[migration.out_of_order]
+note = "A migration is a change to how the database is laid out, and each runs once, in order."
+message = "migration {$version :integer useGrouping=never}, \"{$name}\", has not run, and one after it has; give it a version after the last that ran, or tell the runner to run migrations out of order"
+arguments.version = { kind = "whole", shown = "public" }
+arguments.name = { kind = "text", shown = "private", holds = "name" }
+
+[migration.unfinished]
+note = "A migration is a change to how the database is laid out, and each runs once, in order."
+message = "migration {$version :integer useGrouping=never}, \"{$name}\", was begun and did not finish; look at what it left, and repair it as undone or done"
+arguments.version = { kind = "whole", shown = "public" }
+arguments.name = { kind = "text", shown = "private", holds = "name" }
+
+[migration.control]
+note = "A migration is a change to how the database is laid out, and each runs once, in order. A transaction is a group of changes that are all kept, or none."
+message = "migration {$version :integer useGrouping=never}, \"{$name}\", begins or ends a transaction; each migration runs in the one its runner gives it"
+arguments.version = { kind = "whole", shown = "public" }
+arguments.name = { kind = "text", shown = "private", holds = "name" }
+
+[migration.failed_undone]
+note = "A migration is a change to how the database is laid out, and each runs once, in order. The reason is a message of the store's."
+message = "migration {$version :integer useGrouping=never}, \"{$name}\", failed, and nothing of it was kept: {$reason}"
+arguments.version = { kind = "whole", shown = "public" }
+arguments.name = { kind = "text", shown = "private", holds = "name" }
+arguments.reason = { kind = "message", shown = "public" }
+
+[migration.failed_begun]
+note = "A migration is a change to how the database is laid out, and each runs once, in order. The reason is a message of the store's."
+message = "migration {$version :integer useGrouping=never}, \"{$name}\", failed, and what it changed before may be kept; it is recorded as begun: {$reason}"
+arguments.version = { kind = "whole", shown = "public" }
+arguments.name = { kind = "text", shown = "private", holds = "name" }
+arguments.reason = { kind = "message", shown = "public" }
+
+[migration.missing]
+note = "A migration is a change to how the database is laid out, and each runs once, in order."
+message = "the list has no migration {$version :integer useGrouping=never}"
+arguments.version = { kind = "whole", shown = "public" }
+
+# In three sentences: what happened, what it means and what to do.
+
+[explained.unagreed]
+note = "A statement is what the application asks its database, and a parameter, written $1, stands in it for a value."
+message = "Nothing was done: the application and its database do not agree."
+
+[explained.unseeded]
+note = "A factory makes rows for a test."
+message = "No row was made, and none was kept."
+
+[explained.unpaged]
+note = "A cursor is a text a client sends back to be answered the next page."
+message = "No page was read."
+
+[explained.unmigrated]
+note = "A migration is a change to how the database is laid out, and each runs once, in order."
+message = "The application does not start, so it serves nothing."
+
+[explained.values.what]
+note = "A statement is what the application asks its database, and a parameter, written $1, stands in it for a value."
+message = "A statement and the values given for it do not agree."
+
+[explained.values.todo]
+note = "A statement is what the application asks its database, and a parameter, written $1, stands in it for a value."
+message = "Give one value for each parameter the statement names, in its order."
+
+[explained.row.what]
+note = "A row is what a database answers, a value in each column."
+message = "A row is not what the application reads it as."
+
+[explained.row.todo]
+note = "A row is what a database answers, a value in each column."
+message = "Read each row as the columns the statement selects, each as the type it holds."
+
+[explained.unnamed.what]
+note = "A row is what a database answers, a value in each column."
+message = "The database named no column of the rows it answered."
+
+[explained.unnamed.todo]
+note = "A row is what a database answers, a value in each column."
+message = "Read the rows by the order of their columns, or have the answer name them."
+
+[explained.twice.what]
+note = "A row is what a database answers, a value in each column."
+message = "A statement answers two columns of one name, and a row is read by it."
+
+[explained.twice.todo]
+note = "A row is what a database answers, a value in each column. `AS` is the word that names a column."
+message = "Give one of the two columns another name with `AS`."
+
+[explained.rows.what]
+note = "A row is what a database answers, a value in each column."
+message = "A statement answered another number of rows than the application asked for."
+
+[explained.rows.todo]
+note = "A row is what a database answers, a value in each column."
+message = "Ask for as many rows as the statement can answer, as the detail says."
+
+[explained.cursor.foreign]
+note = "A cursor is a text a client sends back to be answered the next page."
+message = "The cursor a page was asked for by is not one the application handed out."
+
+[explained.cursor.unfit]
+note = "A cursor is a text a client sends back to be answered the next page."
+message = "The cursor a page was asked for by is of another order of the rows."
+
+[explained.cursor.todo]
+note = "A cursor is a text a client sends back to be answered the next page."
+message = "Ask for the first page, and page on by the cursor each answer carries."
+
+[explained.factory.what]
+note = "A factory makes rows for a test."
+message = "A factory's columns are not those its rows are made of."
+
+[explained.factory.todo]
+note = "A factory makes rows for a test."
+message = "Give the factory each column once, and set values for columns it has."
+
+[explained.random.what]
+note = "A factory makes rows for a test."
+message = "The source of random bytes gave none for a factory's rows."
+
+[explained.random.todo]
+note = "A factory makes rows for a test. A seeded source gives the same bytes each time."
+message = "Hand the factory a source that has bytes: a seeded one, in a test."
+
+[explained.list.what]
+note = "A migration is a change to how the database is laid out, and each runs once, in order."
+message = "The program's list of migrations is not one."
+
+[explained.list.version]
+note = "A migration is a change to how the database is laid out, and each runs once, in order."
+message = "Give each migration a version from 1 up."
+
+[explained.list.twice]
+note = "A migration is a change to how the database is laid out, and each runs once, in order."
+message = "Give each migration a version of its own."
+
+[explained.list.file]
+note = "A migration is a change to how the database is laid out, and each runs once, in order."
+message = "Name each migration's file for its version and its name, as `0001_notes.sql`."
+
+[explained.history.what]
+note = "A migration is a change to how the database is laid out, and each runs once, in order. A history is the name one list of migrations is kept under."
+message = "The program gives the application two lists of migrations of one history."
+
+[explained.history.todo]
+note = "A migration is a change to how the database is laid out, and each runs once, in order. A history is the name one list of migrations is kept under."
+message = "Give each list of migrations a history of its own."
+
+[explained.busy.what]
+note = "A lease lets one runner of the migrations work at a time."
+message = "Another runner held the migrations' lease for longer than this one waits."
+
+[explained.busy.todo]
+note = "A lease lets one runner of the migrations work at a time."
+message = "Start it again once the other has finished, or give it more patience."
+
+[explained.lease_foreign.what]
+note = "A lease lets one runner of the migrations work at a time."
+message = "The migrations' lease is kept where something else is."
+
+[explained.lease_foreign.todo]
+note = "A lease lets one runner of the migrations work at a time."
+message = "Keep the leases under a key of their own."
+
+[explained.lease_lost.what]
+note = "A lease lets one runner of the migrations work at a time."
+message = "The migrations' lease was taken over while they ran."
+
+[explained.lease_lost.todo]
+note = "A lease lets one runner of the migrations work at a time."
+message = "Start it again, each lease living longer than the longest migration runs."
+
+[explained.failed.what]
+note = "A migration is a change to how the database is laid out, and each runs once, in order."
+message = "A migration failed."
+
+[explained.failed.todo]
+note = "A migration is a change to how the database is laid out, and each runs once, in order."
+message = "Mend it as the detail says, repair it where it is begun, and start again."
+
+[explained.unfinished.what]
+note = "A migration is a change to how the database is laid out, and each runs once, in order."
+message = "A migration was begun and did not finish."
+
+[explained.unfinished.todo]
+note = "A migration is a change to how the database is laid out, and each runs once, in order."
+message = "Look at what it left, and repair it as undone or done."
+
+[explained.foreign.what]
+note = "A migration is a change to how the database is laid out, and each runs once, in order."
+message = "The record of the migrations that ran holds a row that is not one."
+
+[explained.foreign.todo]
+note = "A migration is a change to how the database is laid out, and each runs once, in order."
+message = "Check that this is the right database, and give the program one of its own."
+
+[explained.others.what]
+note = "A migration is a change to how the database is laid out, and each runs once, in order."
+message = "The migrations that ran are not the program's."
+
+[explained.others.todo]
+note = "A migration is a change to how the database is laid out, and each runs once, in order."
+message = "Run the program whose migrations ran, or mend the list as the detail says."
+
+[explained.control.what]
+note = "A migration is a change to how the database is laid out, and each runs once, in order. A transaction is a group of changes that are all kept, or none."
+message = "A migration begins or ends a transaction of its own."
+
+[explained.control.todo]
+note = "A migration is a change to how the database is laid out, and each runs once, in order. A transaction is a group of changes that are all kept, or none."
+message = "Take out its own transaction's statements: it runs in its runner's."
+
+[explained.missing.what]
+note = "A migration is a change to how the database is laid out, and each runs once, in order."
+message = "A repair names a migration the program does not list."
+
+[explained.missing.todo]
+note = "A migration is a change to how the database is laid out, and each runs once, in order."
+message = "Name the version of a migration the program lists."

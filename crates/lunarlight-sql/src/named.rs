@@ -131,7 +131,7 @@ impl<'n> Columns<'n> {
             } else {
                 SqlError::Mistyped {
                     column: named(),
-                    wanted: F::WANTED,
+                    wanted: F::wanted(),
                 }
             }
         })

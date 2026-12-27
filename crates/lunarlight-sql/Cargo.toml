@@ -28,6 +28,8 @@ lunarlight-problem = { workspace = true, optional = true }
 # The source of random bytes a factory's rows are made from, which a test
 # seeds.
 lunarlight-rand.workspace = true
+# What an error says: a message's id with its arguments.
+lunarlight-said.workspace = true
 # How a page of rows is written as the body of an answer. With `std`, for
 # a page's list of rows.
 serde = { workspace = true, features = ["std"] }

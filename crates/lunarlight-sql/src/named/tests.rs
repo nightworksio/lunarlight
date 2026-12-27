@@ -147,7 +147,7 @@ fn a_column_that_cannot_be_read_is_refused_by_its_name() {
         refused,
         SqlError::Mistyped {
             column: column(),
-            wanted: "text"
+            wanted: String::wanted()
         }
     );
     assert!(!format!("{refused:?} {refused}").contains("secret"));
@@ -158,7 +158,7 @@ fn a_column_that_cannot_be_read_is_refused_by_its_name() {
         read::<Note>(&names, wide),
         Err(SqlError::Mistyped {
             column: "rank".to_owned(),
-            wanted: "an integer that fits an i32"
+            wanted: i32::wanted()
         })
     );
 }
@@ -179,7 +179,7 @@ fn a_column_is_handed_to_one_field() {
         columns.get::<String>("id"),
         Err(SqlError::Mistyped {
             column: "id".to_owned(),
-            wanted: "text"
+            wanted: String::wanted()
         })
     );
     assert_eq!(

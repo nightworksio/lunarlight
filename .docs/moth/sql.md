@@ -68,7 +68,7 @@ assert_eq!(
     unfit,
     Err(SqlError::Unfit {
         column: 2,
-        wanted: "an integer"
+        wanted: i64::wanted()
     })
 );
 ```

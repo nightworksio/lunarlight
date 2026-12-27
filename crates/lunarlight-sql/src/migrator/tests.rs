@@ -347,6 +347,8 @@ fn each_error_has_its_kind_and_says_what_went_wrong() {
     ] {
         assert_eq!(error.kind(), kind);
         assert_eq!(error.to_string(), said);
+        let id = lunarlight_said::Says::said(&error).id().to_owned();
+        assert!(id.starts_with(&format!("sql.migration.{kind}")), "{id}");
         assert!(error.source().is_none(), "{kind}");
     }
 }
@@ -393,6 +395,11 @@ fn an_error_of_the_store_is_said_and_is_the_source() {
     ] {
         assert_eq!(error.kind(), kind);
         assert_eq!(error.to_string(), said);
+        let own = lunarlight_said::Says::said(&error).json();
+        assert!(
+            own.contains(r#""reason":{"id":"store.failed.unavailable""#),
+            "{own}"
+        );
         assert_eq!(
             error.source().map(ToString::to_string),
             Some(away.to_string())

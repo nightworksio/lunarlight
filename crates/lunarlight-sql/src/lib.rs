@@ -194,6 +194,9 @@
 #![deny(clippy::arithmetic_side_effects)]
 
 mod database;
+// Written by the generator, and laid out as it lays a file out.
+#[rustfmt::skip]
+mod messages;
 mod migration;
 mod migrator;
 mod named;
@@ -211,3 +214,12 @@ pub use named::{Columns, Named};
 pub use page::{CursorError, Keyset, MOST_CURSOR, Offset, Page, Slice};
 pub use seed::{Draw, Factory, SeedError};
 pub use value::{Field, Param, Params, Row};
+
+/// The files of this crate's catalog, each its name and its text, for
+/// `lunarlight_catalog::Catalog::read`. By it an application puts
+/// why a statement, a page, a factory or a migration did not do as asked into its reader's language.
+pub const MESSAGES: [(&str, &str); 3] = [
+    ("catalog.toml", include_str!("../messages/catalog.toml")),
+    ("en.toml", include_str!("../messages/en.toml")),
+    ("nl.toml", include_str!("../messages/nl.toml")),
+];

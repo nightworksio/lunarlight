@@ -11,12 +11,12 @@
 //! row is not answered: it says whether more follow, so no page needs a
 //! count of all rows to know it is the last.
 
-use std::fmt;
-
 use lunarlight_crypto::{Hash, SharedKey, decode_base64url, encode_base64url, hmac, hmac_holds};
+use lunarlight_said::Message;
 use lunarlight_store::Value;
 use serde::ser::{Serialize, SerializeStruct, Serializer};
 
+use crate::messages;
 use crate::value::{Params, Row};
 
 /// The most characters of a cursor that are read, and the most one that
@@ -229,16 +229,18 @@ impl CursorError {
     }
 }
 
-impl fmt::Display for CursorError {
-    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
-        f.write_str(match self {
-            Self::Long => "the cursor is longer than a cursor is",
-            Self::Unreadable => "the cursor is not one that was handed out",
-            Self::Forged => "the cursor was changed, or was made for another query",
-            Self::Unfit => "the cursor's values are not those the query is ordered by",
-        })
+impl CursorError {
+    fn message(self) -> Message<'static> {
+        match self {
+            Self::Long => messages::cursor_long(),
+            Self::Unreadable => messages::cursor_unreadable(),
+            Self::Forged => messages::cursor_forged(),
+            Self::Unfit => messages::cursor_unfit(),
+        }
     }
 }
+
+lunarlight_said::says!(CursorError);
 
 impl std::error::Error for CursorError {}
 

@@ -6,75 +6,56 @@
 //! every problem's detail is. A fault of the database is explained as the
 //! store explains it, so it reads the same whichever crate met it.
 
-use std::fmt;
-
 use lunarlight_problem::{Code, Explain, Problem};
+use lunarlight_said::Says;
 
 use crate::database::SqlError;
+use crate::messages;
 use crate::migration::SetError;
 use crate::migrator::MigrationError;
 use crate::page::CursorError;
 use crate::seed::SeedError;
 
-/// What it means that the application's statements and its database do
-/// not agree: nothing was done, and asking again changes nothing.
-const UNAGREED: &str = "Nothing was done: the application and its database do not agree.";
-
-/// What it means that a factory's rows were not made.
-const UNSEEDED: &str = "No row was made, and none was kept.";
-
-/// What it means that a cursor was refused.
-const UNPAGED: &str = "No page was read.";
-
-/// What it means that the migrations did not run.
-const UNMIGRATED: &str = "The application does not start, so it serves nothing.";
-
 /// The problem of `code` that `fault` explains itself as, a fault of the
 /// store or of a statement, its detail `error`'s own sentence, which holds
 /// the fault's.
-fn stored(code: Code, fault: &impl Explain, error: &impl fmt::Display) -> Problem {
-    let store = fault.explain(code);
-    Problem::of(code, [store.what(), store.means(), store.todo()], error)
+fn stored(code: Code, fault: &impl Explain, error: &impl Says) -> Problem {
+    fault.explain(code).detailed(error)
 }
 
 /// A statement written against another layout than its database's, or a
 /// database that did not run it, which the store explains.
 impl Explain for SqlError {
     fn explain(&self, code: Code) -> Problem {
-        let said = match self {
+        let (what, todo) = match self {
             Self::Store(fault) => return stored(code, fault, self),
-            Self::Unbound { .. } | Self::Unused { .. } => [
-                "A statement and the values given for it do not agree.",
-                UNAGREED,
-                "Give one value for each parameter the statement names, in its order.",
-            ],
+            Self::Unbound { .. } | Self::Unused { .. } => (
+                messages::explained_values_what(),
+                messages::explained_values_todo(),
+            ),
             Self::Width { .. }
             | Self::Unfit { .. }
             | Self::Missing { .. }
             | Self::Taken { .. }
             | Self::Null { .. }
-            | Self::Mistyped { .. } => [
-                "A row is not what the application reads it as.",
-                UNAGREED,
-                "Read each row as the columns the statement selects, each as the type it holds.",
-            ],
-            Self::Unnamed => [
-                "The database named no column of the rows it answered.",
-                UNAGREED,
-                "Read the rows by the order of their columns, or have the answer name them.",
-            ],
-            Self::Twice { .. } => [
-                "A statement answers two columns of one name, and a row is read by it.",
-                UNAGREED,
-                "Give one of the two columns another name with `AS`.",
-            ],
-            Self::NoRow | Self::Rows { .. } => [
-                "A statement answered another number of rows than the application asked for.",
-                UNAGREED,
-                "Ask for as many rows as the statement can answer, as the detail says.",
-            ],
+            | Self::Mistyped { .. } => (
+                messages::explained_row_what(),
+                messages::explained_row_todo(),
+            ),
+            Self::Unnamed => (
+                messages::explained_unnamed_what(),
+                messages::explained_unnamed_todo(),
+            ),
+            Self::Twice { .. } => (
+                messages::explained_twice_what(),
+                messages::explained_twice_todo(),
+            ),
+            Self::NoRow | Self::Rows { .. } => (
+                messages::explained_rows_what(),
+                messages::explained_rows_todo(),
+            ),
         };
-        Problem::of(code, said, self)
+        Problem::saying(code, &what, &messages::explained_unagreed(), &todo).detailed(self)
     }
 }
 
@@ -83,13 +64,11 @@ impl Explain for SqlError {
 impl Explain for CursorError {
     fn explain(&self, code: Code) -> Problem {
         let what = match self {
-            Self::Long | Self::Unreadable | Self::Forged => {
-                "The cursor a page was asked for by is not one the application handed out."
-            }
-            Self::Unfit => "The cursor a page was asked for by is of another order of the rows.",
+            Self::Long | Self::Unreadable | Self::Forged => messages::explained_cursor_foreign(),
+            Self::Unfit => messages::explained_cursor_unfit(),
         };
-        let todo = "Ask for the first page, and page on by the cursor each answer carries.";
-        Problem::of(code, [what, UNPAGED, todo], self)
+        let todo = messages::explained_cursor_todo();
+        Problem::saying(code, &what, &messages::explained_unpaged(), &todo).detailed(self)
     }
 }
 
@@ -100,15 +79,15 @@ impl Explain for SeedError {
         let (what, todo) = match self {
             Self::Sql(fault) => return stored(code, fault, self),
             Self::Twice { .. } | Self::Unknown { .. } => (
-                "A factory's columns are not those its rows are made of.",
-                "Give the factory each column once, and set values for columns it has.",
+                messages::explained_factory_what(),
+                messages::explained_factory_todo(),
             ),
             Self::Random(_) => (
-                "The source of random bytes gave none for a factory's rows.",
-                "Hand the factory a source that has bytes: a seeded one, in a test.",
+                messages::explained_random_what(),
+                messages::explained_random_todo(),
             ),
         };
-        Problem::of(code, [what, UNSEEDED, todo], self)
+        Problem::saying(code, &what, &messages::explained_unseeded(), &todo).detailed(self)
     }
 }
 
@@ -116,20 +95,17 @@ impl Explain for SeedError {
 /// that is not one of the application's.
 impl Explain for SetError {
     fn explain(&self, code: Code) -> Problem {
-        let unlisted = "The program's list of migrations is not one.";
+        let unlisted = messages::explained_list_what();
         let (what, todo) = match self {
-            Self::Version { .. } => (unlisted, "Give each migration a version from 1 up."),
-            Self::Twice { .. } => (unlisted, "Give each migration a version of its own."),
-            Self::File { .. } => (
-                unlisted,
-                "Name each migration's file for its version and its name, as `0001_notes.sql`.",
-            ),
+            Self::Version { .. } => (unlisted, messages::explained_list_version()),
+            Self::Twice { .. } => (unlisted, messages::explained_list_twice()),
+            Self::File { .. } => (unlisted, messages::explained_list_file()),
             Self::History { .. } => (
-                "The program gives the application two lists of migrations of one history.",
-                "Give each list of migrations a history of its own.",
+                messages::explained_history_what(),
+                messages::explained_history_todo(),
             ),
         };
-        Problem::of(code, [what, UNMIGRATED, todo], self)
+        Problem::saying(code, &what, &messages::explained_unmigrated(), &todo).detailed(self)
     }
 }
 
@@ -142,51 +118,59 @@ impl Explain for MigrationError {
             Self::Layout(fault) => return stored(code, fault, self),
             Self::Unreached { error: fault, .. } => return stored(code, fault, self),
             Self::Busy { .. } => (
-                "Another runner held the migrations' lease for longer than this one waits.",
-                "Start it again once the other has finished, or give it more patience.",
+                messages::explained_busy_what(),
+                messages::explained_busy_todo(),
             ),
             Self::LeaseForeign => (
-                "The migrations' lease is kept where something else is.",
-                "Keep the leases under a key of their own.",
+                messages::explained_lease_foreign_what(),
+                messages::explained_lease_foreign_todo(),
             ),
             Self::LeaseLost { .. } => (
-                "The migrations' lease was taken over while they ran.",
-                "Start it again, each lease living longer than the longest migration runs.",
+                messages::explained_lease_lost_what(),
+                messages::explained_lease_lost_todo(),
             ),
             Self::Failed { .. } => (
-                "A migration failed.",
-                "Mend it as the detail says, repair it where it is begun, and start again.",
+                messages::explained_failed_what(),
+                messages::explained_failed_todo(),
             ),
             Self::Unfinished { .. } => (
-                "A migration was begun and did not finish.",
-                "Look at what it left, and repair it as undone or done.",
+                messages::explained_unfinished_what(),
+                messages::explained_unfinished_todo(),
             ),
             Self::Foreign { .. } => (
-                "The record of the migrations that ran holds a row that is not one.",
-                "Check that this is the right database, and give the program one of its own.",
+                messages::explained_foreign_what(),
+                messages::explained_foreign_todo(),
             ),
             Self::Changed { .. } | Self::Unlisted { .. } | Self::OutOfOrder { .. } => (
-                "The migrations that ran are not the program's.",
-                "Run the program whose migrations ran, or mend the list as the detail says.",
+                messages::explained_others_what(),
+                messages::explained_others_todo(),
             ),
             Self::Control { .. } => (
-                "A migration begins or ends a transaction of its own.",
-                "Take out its own transaction's statements: it runs in its runner's.",
+                messages::explained_control_what(),
+                messages::explained_control_todo(),
             ),
             Self::Missing { .. } => (
-                "A repair names a migration the program does not list.",
-                "Name the version of a migration the program lists.",
+                messages::explained_missing_what(),
+                messages::explained_missing_todo(),
             ),
         };
-        Problem::of(code, [what, UNMIGRATED, todo], self)
+        Problem::saying(code, &what, &messages::explained_unmigrated(), &todo).detailed(self)
     }
 }
 
 #[cfg(test)]
 mod tests {
+    use std::fmt;
+
     use lunarlight_store::{MigrateError, StoreError};
 
     use super::*;
+    use crate::Field as _;
+
+    const UNAGREED: &str = "Nothing was done: the application and its database do not agree.";
+    const UNSEEDED: &str = "No row was made, and none was kept.";
+    const UNPAGED: &str = "No page was read.";
+    const UNMIGRATED: &str = "The application does not start, so it serves nothing.";
 
     lunarlight_problem::codes! {
         index: "https://acme.example/errors",
@@ -216,7 +200,7 @@ mod tests {
             },
             SqlError::Unfit {
                 column: 1,
-                wanted: "i64",
+                wanted: i64::wanted(),
             },
             SqlError::Unnamed,
             SqlError::Twice {
@@ -233,7 +217,7 @@ mod tests {
             },
             SqlError::Mistyped {
                 column: "rank".to_owned(),
-                wanted: "an integer",
+                wanted: i64::wanted(),
             },
             SqlError::NoRow,
             SqlError::Rows { found: 2 },

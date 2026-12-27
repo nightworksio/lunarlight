@@ -21,12 +21,14 @@ use std::future::Future;
 use std::time::Duration;
 
 use lunarlight_clock::{Clock, Timer};
+use lunarlight_said::Message;
 use lunarlight_store::{
     Dialect, Held, Kv, Lease, Leases, MigrateError, Sql, Statement, StoreError, Taken, Value,
     migrate, scan,
 };
 
 use crate::database::{Database, SqlError};
+use crate::messages;
 use crate::migration::{Migration, Migrations};
 
 /// Makes the table the migrations that ran are recorded in. Its name is
@@ -345,78 +347,44 @@ fn foreign() -> MigrationError {
     }
 }
 
-impl fmt::Display for MigrationError {
-    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+impl MigrationError {
+    fn message(&self) -> Message<'_> {
         match self {
-            Self::Layout(error) => {
-                write!(f, "the table lunarlight_sql_migrations could not be made: {error}")
+            Self::Layout(error) => messages::migration_layout(error),
+            Self::Unreached { error, .. } => messages::migration_unreached(error),
+            Self::Foreign { .. } => messages::migration_foreign(),
+            Self::Busy { holder } => match holder {
+                Some(holder) => messages::migration_busy(holder),
+                None => messages::migration_busy_unnamed(),
+            },
+            Self::LeaseForeign => messages::migration_lease_foreign(),
+            Self::LeaseLost { .. } => messages::migration_lease_lost(),
+            Self::Changed { version, name, .. } => messages::migration_changed(*version, name),
+            Self::Unlisted { version, name } => messages::migration_unlisted(*version, name),
+            Self::OutOfOrder { version, name } => messages::migration_out_of_order(*version, name),
+            Self::Unfinished { version, name, .. } => {
+                messages::migration_unfinished(*version, name)
             }
-            Self::Unreached { error, .. } => write!(
-                f,
-                "the record of the migrations, or their lease, could not be read or written: {error}"
-            ),
-            Self::Foreign { .. } => f.write_str(
-                "the table lunarlight_sql_migrations holds a row that records no migration",
-            ),
-            Self::Busy {
-                holder: Some(holder),
-            } => write!(
-                f,
-                "the lease on these migrations is held by {holder}, and was not let go in the time given to wait"
-            ),
-            Self::Busy { holder: None } => f.write_str(
-                "the lease on these migrations was taken by another each time it was asked for, in the time given to wait",
-            ),
-            Self::LeaseForeign => {
-                f.write_str("the lease's key holds something other than a lease")
-            }
-            Self::LeaseLost { .. } => f.write_str(
-                "the lease on these migrations was taken over while they ran; those that ran are recorded",
-            ),
-            Self::Changed { version, name, .. } => write!(
-                f,
-                "migration {version}, \"{name}\", was changed after it ran; add a migration in place of changing one that ran"
-            ),
-            Self::Unlisted { version, name } => write!(
-                f,
-                "migration {version}, \"{name}\", ran, and this program does not list it; run the program that does"
-            ),
-            Self::OutOfOrder { version, name } => write!(
-                f,
-                "migration {version}, \"{name}\", has not run, and one after it has; give it a version after the last that ran, or tell the runner to run migrations out of order"
-            ),
-            Self::Unfinished { version, name, .. } => write!(
-                f,
-                "migration {version}, \"{name}\", was begun and did not finish; look at what it left, and repair it as undone or done"
-            ),
-            Self::Control { version, name } => write!(
-                f,
-                "migration {version}, \"{name}\", begins or ends a transaction; each migration runs in the one its runner gives it"
-            ),
+            Self::Control { version, name } => messages::migration_control(*version, name),
             Self::Failed {
                 version,
                 name,
                 rolled_back: true,
                 error,
                 ..
-            } => write!(
-                f,
-                "migration {version}, \"{name}\", failed, and nothing of it was kept: {error}"
-            ),
+            } => messages::migration_failed_undone(*version, name, &**error),
             Self::Failed {
                 version,
                 name,
-                rolled_back: false,
                 error,
                 ..
-            } => write!(
-                f,
-                "migration {version}, \"{name}\", failed, and what it changed before may be kept; it is recorded as begun: {error}"
-            ),
-            Self::Missing { version } => write!(f, "the list has no migration {version}"),
+            } => messages::migration_failed_begun(*version, name, &**error),
+            Self::Missing { version } => messages::migration_missing(*version),
         }
     }
 }
+
+lunarlight_said::says!(MigrationError);
 
 impl std::error::Error for MigrationError {
     fn source(&self) -> Option<&(dyn std::error::Error + 'static)> {

@@ -17,9 +17,11 @@ use std::future::Future;
 use std::sync::Arc;
 
 use lunarlight_rand::{Random, RandomError};
+use lunarlight_said::Message;
 use lunarlight_store::{Sql, Value};
 
 use crate::database::{Bound, Database, SqlError};
+use crate::messages;
 use crate::value::Param;
 
 /// What makes the value of one column, for the row a [`Draw`] is at.
@@ -138,21 +140,18 @@ impl SeedError {
     }
 }
 
-impl fmt::Display for SeedError {
-    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+impl SeedError {
+    fn message(&self) -> Message<'_> {
         match self {
-            Self::Twice { column } => {
-                write!(f, "the factory is given two columns `{column}`")
-            }
-            Self::Unknown { column } => write!(
-                f,
-                "a value is set for `{column}`, and the factory has no such column"
-            ),
-            Self::Random(error) => write!(f, "the rows were not made: {error}"),
-            Self::Sql(error) => write!(f, "the rows were not kept: {error}"),
+            Self::Twice { column } => messages::seed_twice(column),
+            Self::Unknown { column } => messages::seed_unknown(column),
+            Self::Random(error) => messages::seed_random(error),
+            Self::Sql(error) => messages::seed_sql(error),
         }
     }
 }
+
+lunarlight_said::says!(SeedError);
 
 impl std::error::Error for SeedError {
     fn source(&self) -> Option<&(dyn std::error::Error + 'static)> {

@@ -5,7 +5,7 @@
 
 #[cfg(test)]
 mod database {
-    use lunarlight_sql::{Bound, Columns, Database, Named, SqlError, Value};
+    use lunarlight_sql::{Bound, Columns, Database, Field as _, Named, SqlError, Value};
     use lunarlight_store_sqlite::Sqlite;
     use lunarlight_testkit::sendable;
 
@@ -109,7 +109,7 @@ mod database {
             unfit,
             Err(SqlError::Unfit {
                 column: 2,
-                wanted: "an integer"
+                wanted: i64::wanted()
             })
         );
         let narrow = database
@@ -129,7 +129,7 @@ mod database {
             optional,
             Err(SqlError::Unfit {
                 column: 2,
-                wanted: "an integer"
+                wanted: i64::wanted()
             })
         );
     }
@@ -347,7 +347,7 @@ mod database {
             mistyped,
             Err(SqlError::Mistyped {
                 column: "id".to_owned(),
-                wanted: "an integer"
+                wanted: i64::wanted()
             })
         );
         // An expression given no name has the one SQLite gives it, which

@@ -3,7 +3,7 @@
 
 #[cfg(test)]
 mod named {
-    use lunarlight_sql::{Columns, Named, SqlError, Value};
+    use lunarlight_sql::{Columns, Field as _, Named, SqlError, Value};
 
     /// The struct as an application writes its `impl` by hand.
     mod by_hand {
@@ -180,7 +180,7 @@ mod named {
             both(&names, &mistyped),
             Err(SqlError::Mistyped {
                 column: "done".to_owned(),
-                wanted: "1 or 0"
+                wanted: bool::wanted()
             })
         );
 
@@ -205,7 +205,7 @@ mod named {
             both(&names, &values),
             Err(SqlError::Mistyped {
                 column: "nick".to_owned(),
-                wanted: "text"
+                wanted: String::wanted()
             })
         );
 

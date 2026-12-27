@@ -62,7 +62,7 @@ fn each_type_is_read_from_its_value_alone() {
     assert_eq!(Option::<i64>::field(Value::Null), Some(None));
     assert_eq!(Option::<i64>::field(Value::Integer(4)), Some(Some(4)));
     assert_eq!(Option::<i64>::field(Value::Text("4".to_owned())), None);
-    assert_eq!(Option::<i64>::WANTED, i64::WANTED);
+    assert_eq!(Option::<i64>::wanted(), i64::wanted());
 }
 
 #[test]
@@ -84,8 +84,8 @@ fn a_narrower_integer_is_read_where_it_fits() {
     );
     assert_eq!(u64::field(Value::Integer(-1)), None);
     assert_eq!(u64::field(Value::Text("1".to_owned())), None);
-    assert_eq!(u8::WANTED, "an integer that fits a u8");
-    assert_eq!(i32::WANTED, "an integer that fits an i32");
+    assert_eq!(u8::wanted().to_string(), "an integer that fits a u8");
+    assert_eq!(i32::wanted().to_string(), "an integer that fits an i32");
 }
 
 #[test]
@@ -125,7 +125,7 @@ fn a_column_that_does_not_fit_is_refused_by_its_number() {
         refused,
         SqlError::Unfit {
             column: 2,
-            wanted: "an integer"
+            wanted: i64::wanted()
         }
     );
     assert!(!refused.to_string().contains("secret-4f9a"));
@@ -134,7 +134,26 @@ fn a_column_that_does_not_fit_is_refused_by_its_number() {
         <(bool,)>::row(vec![Value::Integer(3)]),
         Err(SqlError::Unfit {
             column: 1,
-            wanted: "1 or 0"
+            wanted: bool::wanted()
         })
     );
+}
+
+/// The end of the message by which an error says that a column holds no such
+/// thing.
+#[test]
+fn each_type_says_what_it_is() {
+    let said = [
+        (Value::wanted(), "a value", "value"),
+        (i64::wanted(), "an integer", "integer"),
+        (u8::wanted(), "an integer that fits a u8", "fits_a"),
+        (bool::wanted(), "1 or 0", "truth"),
+        (String::wanted(), "text", "text"),
+        (Vec::<u8>::wanted(), "bytes", "bytes"),
+    ];
+    for (wanted, english, id) in said {
+        assert_eq!(wanted.english(), english);
+        let id = format!("sql.wanted.{id}");
+        assert_eq!(lunarlight_said::Says::said(&wanted).id(), id);
+    }
 }

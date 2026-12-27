@@ -104,7 +104,7 @@ fn each_error_has_its_kind_and_says_what_went_wrong() {
         (
             SqlError::Unfit {
                 column: 1,
-                wanted: "text",
+                wanted: String::wanted(),
             },
             "unfit",
             "column 1 of a row holds no text",
@@ -145,7 +145,7 @@ fn each_error_has_its_kind_and_says_what_went_wrong() {
         (
             SqlError::Mistyped {
                 column: "rank".to_owned(),
-                wanted: "an integer",
+                wanted: i64::wanted(),
             },
             "mistyped",
             "the column `rank` of a row holds no an integer",
@@ -163,6 +163,10 @@ fn each_error_has_its_kind_and_says_what_went_wrong() {
     ] {
         assert_eq!(error.kind(), kind);
         assert_eq!(error.to_string(), said);
+        assert_eq!(
+            lunarlight_said::Says::said(&error).id(),
+            format!("sql.sql.{kind}")
+        );
         assert!(error.source().is_none());
     }
     let store = SqlError::from(away.clone());

@@ -3,8 +3,10 @@
 use std::fmt;
 use std::future::Future;
 
+use lunarlight_said::Message;
 use lunarlight_store::{Answer, Answers, Dialect, Sql, Statement, StoreError, Value, scan};
 
+use crate::messages;
 use crate::named::{self, Named};
 use crate::value::{Field, Params, Row};
 
@@ -41,7 +43,7 @@ pub enum SqlError {
         /// The column, counted from 1.
         column: usize,
         /// What it was read as.
-        wanted: &'static str,
+        wanted: Message<'static>,
     },
     /// The database named no column of the rows it answered, so none can
     /// be read by its name. Every database names them; an answer a test
@@ -74,7 +76,7 @@ pub enum SqlError {
         /// The column's name.
         column: String,
         /// What it was read as.
-        wanted: &'static str,
+        wanted: Message<'static>,
     },
     /// A statement asked for one row answered none.
     NoRow,
@@ -110,47 +112,27 @@ impl SqlError {
     }
 }
 
-impl fmt::Display for SqlError {
-    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+impl SqlError {
+    fn message(&self) -> Message<'_> {
         match self {
-            Self::Unbound { number } => write!(
-                f,
-                "the statement names the parameter ${number}, and no value is given for it"
-            ),
-            Self::Unused { number } => write!(
-                f,
-                "value {number} is given, and the statement names no parameter ${number}"
-            ),
-            Self::Width { wanted, found } => {
-                write!(f, "a row of {found} columns was read as one of {wanted}")
-            }
-            Self::Unfit { column, wanted } => {
-                write!(f, "column {column} of a row holds no {wanted}")
-            }
-            Self::Unnamed => f.write_str("the database named no column of the rows it answered"),
-            Self::Twice { column } => {
-                write!(f, "a row has two columns `{column}`")
-            }
-            Self::Missing { column } => write!(f, "a row has no column `{column}`"),
-            Self::Taken { column } => {
-                write!(f, "the column `{column}` of a row was read twice")
-            }
-            Self::Null { column } => write!(
-                f,
-                "the column `{column}` of a row holds NULL, and is read as a value"
-            ),
-            Self::Mistyped { column, wanted } => {
-                write!(f, "the column `{column}` of a row holds no {wanted}")
-            }
-            Self::NoRow => f.write_str("the statement answered no row, and one was asked for"),
-            Self::Rows { found } => write!(
-                f,
-                "the statement answered {found} rows, and one at most was asked for"
-            ),
-            Self::Store(error) => write!(f, "the database did not run the statement: {error}"),
+            Self::Unbound { number } => messages::sql_unbound(*number),
+            Self::Unused { number } => messages::sql_unused(*number),
+            Self::Width { wanted, found } => messages::sql_width(*found, *wanted),
+            Self::Unfit { column, wanted } => messages::sql_unfit(*column, wanted),
+            Self::Unnamed => messages::sql_unnamed(),
+            Self::Twice { column } => messages::sql_twice(column),
+            Self::Missing { column } => messages::sql_missing(column),
+            Self::Taken { column } => messages::sql_taken(column),
+            Self::Null { column } => messages::sql_null(column),
+            Self::Mistyped { column, wanted } => messages::sql_mistyped(column, wanted),
+            Self::NoRow => messages::sql_no_row(),
+            Self::Rows { found } => messages::sql_rows(*found),
+            Self::Store(error) => messages::sql_store(error),
         }
     }
 }
+
+lunarlight_said::says!(SqlError);
 
 impl std::error::Error for SqlError {
     fn source(&self) -> Option<&(dyn std::error::Error + 'static)> {

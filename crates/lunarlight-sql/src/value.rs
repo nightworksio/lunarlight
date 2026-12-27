@@ -6,9 +6,11 @@
 //! and read back from one, and a value that does not fit the type asked
 //! for is refused by its column's number, never by what it holds.
 
+use lunarlight_said::Message;
 use lunarlight_store::Value;
 
 use crate::database::SqlError;
+use crate::messages;
 
 /// A value an application binds to a parameter of its statement.
 ///
@@ -140,15 +142,18 @@ params! {
 
 /// A type a column of a row is read as.
 pub trait Field: Sized {
-    /// What it is, in the words an error says it was wanted in.
-    const WANTED: &str;
+    /// What it is, as the end of the message by which an error says that a
+    /// column "holds no" such thing.
+    fn wanted() -> Message<'static>;
 
     /// It, from `value`, or `None` where `value` holds no such thing.
     fn field(value: Value) -> Option<Self>;
 }
 
 impl Field for Value {
-    const WANTED: &str = "a value";
+    fn wanted() -> Message<'static> {
+        messages::wanted_value()
+    }
 
     fn field(value: Value) -> Option<Self> {
         Some(value)
@@ -156,7 +161,9 @@ impl Field for Value {
 }
 
 impl Field for i64 {
-    const WANTED: &str = "an integer";
+    fn wanted() -> Message<'static> {
+        messages::wanted_integer()
+    }
 
     fn field(value: Value) -> Option<Self> {
         match value {
@@ -168,9 +175,11 @@ impl Field for i64 {
 
 /// Integers read from an `i64` they fit in, and refused where it does not.
 macro_rules! narrowed {
-    ($($integer:ty => $wanted:literal),+) => {$(
+    ($($integer:ty => $wanted:expr),+) => {$(
         impl Field for $integer {
-            const WANTED: &str = $wanted;
+            fn wanted() -> Message<'static> {
+                $wanted
+            }
 
             fn field(value: Value) -> Option<Self> {
                 Self::try_from(i64::field(value)?).ok()
@@ -180,17 +189,19 @@ macro_rules! narrowed {
 }
 
 narrowed! {
-    i8 => "an integer that fits an i8",
-    i16 => "an integer that fits an i16",
-    i32 => "an integer that fits an i32",
-    u8 => "an integer that fits a u8",
-    u16 => "an integer that fits a u16",
-    u32 => "an integer that fits a u32",
-    u64 => "an integer that fits a u64"
+    i8 => messages::wanted_fits_an("i8"),
+    i16 => messages::wanted_fits_an("i16"),
+    i32 => messages::wanted_fits_an("i32"),
+    u8 => messages::wanted_fits_a("u8"),
+    u16 => messages::wanted_fits_a("u16"),
+    u32 => messages::wanted_fits_a("u32"),
+    u64 => messages::wanted_fits_a("u64")
 }
 
 impl Field for bool {
-    const WANTED: &str = "1 or 0";
+    fn wanted() -> Message<'static> {
+        messages::wanted_truth()
+    }
 
     fn field(value: Value) -> Option<Self> {
         match i64::field(value)? {
@@ -202,7 +213,9 @@ impl Field for bool {
 }
 
 impl Field for String {
-    const WANTED: &str = "text";
+    fn wanted() -> Message<'static> {
+        messages::wanted_text()
+    }
 
     fn field(value: Value) -> Option<Self> {
         match value {
@@ -213,7 +226,9 @@ impl Field for String {
 }
 
 impl Field for Vec<u8> {
-    const WANTED: &str = "bytes";
+    fn wanted() -> Message<'static> {
+        messages::wanted_bytes()
+    }
 
     fn field(value: Value) -> Option<Self> {
         match value {
@@ -225,7 +240,9 @@ impl Field for Vec<u8> {
 
 /// `NULL` is nothing.
 impl<F: Field> Field for Option<F> {
-    const WANTED: &str = F::WANTED;
+    fn wanted() -> Message<'static> {
+        F::wanted()
+    }
 
     fn field(value: Value) -> Option<Self> {
         match value {
@@ -258,9 +275,9 @@ impl Row for Vec<Value> {
 
 /// The field of the column `column`, counted from 1, from `value`.
 fn read<F: Field>(value: Value, column: usize) -> Result<F, SqlError> {
-    F::field(value).ok_or(SqlError::Unfit {
+    F::field(value).ok_or_else(|| SqlError::Unfit {
         column,
-        wanted: F::WANTED,
+        wanted: F::wanted(),
     })
 }
 

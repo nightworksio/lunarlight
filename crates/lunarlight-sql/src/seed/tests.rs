@@ -310,6 +310,10 @@ fn each_error_has_its_kind_and_says_what_went_wrong() {
     ] {
         assert_eq!(error.kind(), kind);
         assert_eq!(error.to_string(), said);
+        assert_eq!(
+            lunarlight_said::Says::said(&error).id(),
+            format!("sql.seed.{kind}")
+        );
         assert_eq!(error.source().map(ToString::to_string), source);
     }
 }
