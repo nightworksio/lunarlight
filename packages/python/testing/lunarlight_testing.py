@@ -254,7 +254,7 @@ _MAKERS = frozenset(
         "lunarlight.secret._secret.Secret.named",
         "lunarlight.secret._secret.Secret.derived",
         "lunarlight.secret._secret.SecretText.derived",
-        "lunarlight.trace._secret",
+        "lunarlight.trace._export._secret",
         "lunarlight.problem.__create_fn__.<locals>.__init__",
     }
 )

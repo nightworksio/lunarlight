@@ -87,7 +87,7 @@ def test_no_traceback_of_a_refused_endpoint_shows_its_address_or_a_header() -> N
     refused = [("authorization", header)]
     protocol: Any = "carrier pigeon"
     shown = raising(lambda: Endpoint(protocol, Secret(URL), None, refused))
-    assert "lunarlight/trace/__init__.py" in shown
+    assert "lunarlight/trace/_endpoint.py" in shown
     assert "Endpoint(carrier pigeon, refused)" in shown
     assert TOKEN not in shown
 
