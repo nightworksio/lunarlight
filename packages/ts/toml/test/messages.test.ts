@@ -97,6 +97,18 @@ test.each([
         'toml.placed',
         { line: 2, column: 3, fault: { id: 'acme.within', arguments: {} } },
     ],
+    [
+        messages.placedSetting(2, 3, 's1', within),
+        'line 2, column 3, setting s1: within',
+        'toml.placed_setting',
+        { line: 2, column: 3, setting: null, fault: { id: 'acme.within', arguments: {} } },
+    ],
+    [
+        messages.setting('s1', within),
+        'setting s1: within',
+        'toml.setting',
+        { setting: null, fault: { id: 'acme.within', arguments: {} } },
+    ],
 ])('%s', (message, english, id, given) => {
     expect(message.english).toBe(english);
     expect(JSON.stringify(message.said)).toBe(JSON.stringify({ id, arguments: given }));

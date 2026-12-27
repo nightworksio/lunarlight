@@ -1,7 +1,7 @@
 // Why a TOML file is not read or not changed, and where.
 
-import { type Placed, placed, utf8, withSetting } from '@nightworksio/lunarlight-bytes';
-import type { Message, Said, Says } from '@nightworksio/lunarlight-said';
+import { type Placed, dotted, placed, utf8 } from '@nightworksio/lunarlight-bytes';
+import { type Message, type Said, type Says, messageOf } from '@nightworksio/lunarlight-said';
 
 import * as messages from './messages.ts';
 import {
@@ -91,6 +91,7 @@ export class TomlError extends Error implements Says {
         return this.#path;
     }
     readonly #path: readonly string[] | undefined;
+    readonly #place: Placed | undefined;
     /** The bound the file passed, for `too_large` and `too_many_lines`. */
     readonly limit: number | undefined;
     /** What it says, in no language: its key path is in none of it. */
@@ -117,6 +118,7 @@ export class TomlError extends Error implements Says {
         this.line = place?.line;
         this.column = place?.column;
         this.#path = path.length === 0 ? undefined : [...path];
+        this.#place = place;
         this.limit = place?.limit;
         this.said = message.said;
         this.fix = reader ? TOML_FIXES[name] : undefined;
@@ -188,7 +190,15 @@ export class TomlError extends Error implements Says {
      * place in the file is the reason. The path is written as a dotted path is read back, a `.` or a
      * `\` within a step behind a `\`. An error about no one setting says what its own message says.
      */
-    withPath(): string {
-        return withSetting(this);
+    withPath(): Message {
+        if (this.#path === undefined) {
+            return messageOf(this);
+        }
+        const place = this.#place;
+        const fault = SAID[this.kind](place?.limit ?? 0);
+        const path = dotted(this.#path);
+        return place === undefined
+            ? messages.setting(path, fault)
+            : messages.placedSetting(place.line, place.column, path, fault);
     }
 }

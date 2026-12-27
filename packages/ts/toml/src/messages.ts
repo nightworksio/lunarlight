@@ -164,3 +164,29 @@ export function placed(line: number | bigint, column: number | bigint, fault: sa
         said.publicly('fault', said.nested(fault.said)),
     ]);
 }
+
+/**
+ * The setting is named by the keys that lead to it, such as server.port.
+ *
+ * `toml.placed_setting`
+ */
+export function placedSetting(line: number | bigint, column: number | bigint, setting: string, fault: said.Message): said.Message {
+    return new said.Message('toml.placed_setting', `line ${line}, column ${column}, setting ${setting}: ${fault.english}`, [
+        said.publicly('line', said.whole(line)),
+        said.publicly('column', said.whole(column)),
+        said.privately('setting', said.text(setting)),
+        said.publicly('fault', said.nested(fault.said)),
+    ]);
+}
+
+/**
+ * The setting is named by the keys that lead to it, such as server.port.
+ *
+ * `toml.setting`
+ */
+export function setting(setting: string, fault: said.Message): said.Message {
+    return new said.Message('toml.setting', `setting ${setting}: ${fault.english}`, [
+        said.privately('setting', said.text(setting)),
+        said.publicly('fault', said.nested(fault.said)),
+    ]);
+}

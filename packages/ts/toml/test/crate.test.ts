@@ -287,7 +287,7 @@ describe('a refusal', () => {
         );
         expect(missing.path).toEqual(['KEYNAME', 'b']);
         expect([missing.fix, missing.limit]).toEqual([undefined, undefined]);
-        expect(missing.withPath()).toBe(
+        expect(missing.withPath().english).toBe(
             'line 2, column 1, setting KEYNAME.b: the path steps into a value of another kind',
         );
         const none = thrown(() => {
@@ -335,9 +335,9 @@ describe('a refusal', () => {
             undefined,
         ]);
         expect(error.message).toBe('the path names no value');
-        expect(error.withPath()).toBe('the path names no value');
+        expect(error.withPath().english).toBe('the path names no value');
         expect(new TomlError('key_exists', undefined, []).path).toBeUndefined();
-        expect(new TomlError('no_path', undefined, ['a', 'b.c']).withPath()).toBe(
+        expect(new TomlError('no_path', undefined, ['a', 'b.c']).withPath().english).toBe(
             String.raw`setting a.b\.c: the path names no value`,
         );
     });

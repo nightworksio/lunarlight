@@ -54,7 +54,7 @@ describe('a TOML reader refusal', () => {
         expect(error.message).toBe(
             'line 2, column 8: a value is not of the type its setting takes',
         );
-        expect(error.withPath()).toBe(
+        expect(error.withPath().english).toBe(
             'line 2, column 8, setting server.port: a value is not of the type its setting takes',
         );
         expect(error).toBeInstanceOf(TomlError);
@@ -70,7 +70,7 @@ describe('a TOML reader refusal', () => {
             undefined,
         ]);
         expect(error.message).toBe('a setting that is needed is missing');
-        expect(error.withPath()).toBe(error.message);
+        expect(error.withPath().english).toBe(error.message);
     });
 
     test('never writes what the reader quoted', () => {
@@ -83,7 +83,7 @@ describe('a TOML reader refusal', () => {
         expect(error.message).toBe(
             'line 2, column 9: a value is not of the type its setting takes',
         );
-        expect(error.withPath()).not.toContain('hunter2');
+        expect(error.withPath().english).not.toContain('hunter2');
         expect(JSON.stringify(error)).not.toContain('hunter2');
     });
 
@@ -512,11 +512,21 @@ describe('the place of a key path', () => {
             ['server', 'token'],
         ]);
         expect(error.message).toBe('line 2, column 1: the program refuses the setting');
-        expect(error.withPath()).toBe(
+        expect(error.withPath().english).toBe(
             'line 2, column 1, setting server.token: the program refuses the setting',
         );
         expect(JSON.stringify(error)).not.toContain('hunter2');
         expect(error).toBeInstanceOf(TomlError);
+        // The path is for the file's author, and in no JSON of what the message says.
+        expect(JSON.parse(JSON.stringify(error.withPath().said))).toEqual({
+            id: 'toml.placed_setting',
+            arguments: {
+                line: 2,
+                column: 1,
+                setting: null,
+                fault: { id: 'toml.reason.refused_setting', arguments: {} },
+            },
+        });
         // The path asked is the error's, the steps the file leaves out among it.
         const missing = TomlError.setting(text, ['server', 'tls', 'cert']);
         expect([missing.path, missing.line, missing.column]).toEqual([
@@ -527,7 +537,8 @@ describe('the place of a key path', () => {
         // An empty path is the file's own table, which names no setting.
         const own = TomlError.setting(text, []);
         expect([own.at, own.line, own.column, own.path]).toEqual([0, 1, 1, undefined]);
-        expect(own.withPath()).toBe('line 1, column 1: the program refuses the setting');
+        expect(own.withPath().english).toBe('line 1, column 1: the program refuses the setting');
+        expect(own.withPath().said.id).toBe(own.said.id);
     });
 
     test('of the path of every byte is where that path is read back', () => {
