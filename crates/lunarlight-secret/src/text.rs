@@ -5,7 +5,7 @@ use std::cmp::Reverse;
 use std::fmt;
 
 use serde::{Serialize, Serializer};
-use zeroize::Zeroizing;
+use zeroize::{Zeroize, Zeroizing};
 
 use crate::bound::{Bound, Carried};
 use crate::secret::Secret;
@@ -149,14 +149,65 @@ impl SecretText {
     /// Nothing where none of its secrets is bound, and the text may go
     /// anywhere.
     ///
-    /// It is the binding of a secret made from the whole text, such as a
-    /// URL spelled again and held as one secret.
+    /// It is the binding of a secret made from the whole text, as
+    /// [`whole`](Self::whole) and [`derived`](Self::derived) make one.
     #[must_use]
     pub fn bound(&self) -> Option<Bound> {
         self.secrets()
             .filter_map(Secret::bound)
             .cloned()
             .reduce(|held, next| held.narrowed(&next))
+    }
+
+    /// The whole text as one secret: its plain pieces and the values of its
+    /// secrets, under the name and held to the hosts that
+    /// [`derived`](Self::derived) gives what is made from it.
+    ///
+    /// It is for a text no part of which may be shown, such as an address
+    /// whose path is a credential too.
+    ///
+    /// ```
+    /// use lunarlight_secret::{Secret, SecretText};
+    ///
+    /// let token: Secret<String> = Secret::named("HOOK", "hunter2");
+    /// let url = SecretText::plain("https://api.example/")
+    ///     .and_secret(token.only_to(["api.example"])?);
+    /// let whole = url.whole();
+    /// assert_eq!(whole.expose(), "https://api.example/hunter2");
+    /// assert_eq!(whole.redacted(), "[REDACTED:HOOK]");
+    /// assert_eq!(whole.bound(), url.bound().as_ref());
+    /// # Ok::<(), lunarlight_secret::BoundError>(())
+    /// ```
+    #[must_use]
+    pub fn whole(&self) -> Secret<String> {
+        self.derived(self.expose().as_str())
+    }
+
+    /// A secret whose value is `value`, made from the whole text: a URL
+    /// spelled again, or its bytes. It is held to the hosts every bound
+    /// secret of the text may go to, so what is made from the text goes
+    /// where the text may ([`bound`](Self::bound)) and nowhere else.
+    ///
+    /// It keeps the name of the one bound secret of the text, so that a
+    /// refusal still says which secret it is, and where none is bound the
+    /// name of the one secret. Of several, no one name is the right one, and
+    /// it has none. When a secret of the text expires is not kept, as
+    /// [`Secret::derived`] does not keep it.
+    #[must_use]
+    pub fn derived<U: Zeroize>(&self, value: impl Into<U>) -> Secret<U> {
+        let bound = self.bound();
+        let mut naming = self
+            .secrets()
+            .filter(|secret| bound.is_none() || secret.bound().is_some());
+        let name = match (naming.next(), naming.next()) {
+            (Some(only), None) => only.name(),
+            _ => None,
+        };
+        let made = Secret::named_if(name, value);
+        match bound {
+            Some(bound) => made.bound_to(bound),
+            None => made,
+        }
     }
 
     /// Whether any piece of the text is a secret, whatever its value.

@@ -196,3 +196,48 @@ fn a_whole_text_may_go_where_every_bound_secret_in_it_may() {
     let two = one.and_secret(to(&["b.example", "c.example"]));
     assert_eq!(two.bound(), Some(Bound::new(["b.example"]).unwrap()));
 }
+
+#[test]
+fn a_whole_text_is_one_secret_that_goes_where_the_text_may() {
+    let hook = token().only_to(["a.example", "b.example"]).unwrap();
+    let url = SecretText::plain("https://a.example/").and_secret(hook);
+    let whole = url.whole();
+    assert_eq!(whole.expose(), "https://a.example/hunter2");
+    assert_eq!(whole.name(), Some("DISCORD_TOKEN"));
+    assert_eq!(whole.bound(), url.bound().as_ref());
+    // Bytes made from it are held as the text is.
+    let bytes: Secret<Vec<u8>> = url.derived(*b"again");
+    assert_eq!(bytes.expose(), b"again");
+    assert_eq!(bytes.name(), Some("DISCORD_TOKEN"));
+    assert_eq!(bytes.bound(), url.bound().as_ref());
+}
+
+#[test]
+fn a_whole_text_is_named_after_the_one_secret_that_binds_it() {
+    let named = |name: &str| Secret::<String>::named(name, "x");
+    let bound = |name: &str| named(name).only_to(["a.example"]).unwrap();
+    let name = |text: SecretText| text.whole().name().map(str::to_owned);
+    let free = SecretText::secret(named("FREE"));
+    // A secret bound to nothing names a text where it is alone in it.
+    assert_eq!(name(free.clone()), Some("FREE".to_owned()));
+    assert_eq!(free.whole().bound(), None);
+    assert_eq!(name(free.clone().and_secret(named("OTHER"))), None);
+    // Beside a bound one it does not, on either side.
+    let one = free.and_secret(bound("ONE")).and_secret(named("LAST"));
+    assert_eq!(name(one.clone()), Some("ONE".to_owned()));
+    let two = one.and_secret(bound("TWO"));
+    assert_eq!(name(two.clone()), None);
+    assert_eq!(two.whole().bound(), two.bound().as_ref());
+    // A text with no secret in it is one all the same, with no name.
+    let plain = SecretText::plain("a").whole();
+    assert_eq!(
+        (plain.expose().as_str(), plain.name(), plain.bound()),
+        ("a", None, None)
+    );
+}
+
+#[test]
+fn a_whole_text_does_not_keep_when_a_secret_in_it_expires() {
+    let expiring = token().with_expires(jiff::Timestamp::UNIX_EPOCH);
+    assert_eq!(SecretText::secret(expiring).whole().expires(), None);
+}
