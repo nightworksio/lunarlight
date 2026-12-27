@@ -60,6 +60,9 @@ fi
 
 built="$(bindings/wasm/build.sh "$features")"
 out="target/lunarlight-${bundle}"
+# Beside the module, from where bundle.ts takes them with it.
+.github/scripts/third_party.py bindings/wasm/Cargo.toml wasm32-unknown-unknown "$features" \
+  > "${built}/NOTICE-THIRD-PARTY.txt"
 node packages/ts/tools/bundle.ts "$bundle" "$built" "$out" ${tagged_version[@]+"${tagged_version[@]}"} >&2
 
 size="$(gzip -9 -c "${out}/engines_bg.wasm" | wc -c | tr -d ' ')"

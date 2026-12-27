@@ -142,6 +142,8 @@ cpSync(join(source, 'README.md'), join(out, 'README.md'));
 for (const file of ['LICENSE-APACHE', 'LICENSE-MIT', 'NOTICE.md']) {
     cpSync(join(repository, file), join(out, file));
 }
+// The notices of the crates in the module, which bundle.sh writes beside it.
+cpSync(join(built, 'NOTICE-THIRD-PARTY.txt'), join(out, 'NOTICE-THIRD-PARTY.txt'));
 const sums = walk(out)
     .map((file) => relative(out, file).split(sep).join('/'))
     .sort(byUnits)

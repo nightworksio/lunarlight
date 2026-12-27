@@ -15,8 +15,9 @@
 #   cross       builds every package for each GOOS and GOARCH Go knows,
 #               with cgo off: the engine is Go and WebAssembly alone.
 #   module <dir> writes the module as it is published into <dir>: the
-#               packages without their tests, the engine and the licences,
-#               its links into this repository made absolute.
+#               packages without their tests, the engine, the licences and
+#               the notices of the engine's crates, which cargo-about
+#               writes, its links into this repository made absolute.
 #   `check`, the default, is wasm fmt vet staticcheck vectors cross.
 #
 # It needs the Go that packages/go/go.mod names in its toolchain line, and
@@ -123,6 +124,7 @@ assembled() {
   done
   install -m 0644 "$engine" "${into}/internal/native/lunarlight.wasm"
   .github/scripts/licences.py put "$into"
+  .github/scripts/third_party.py bindings/c/Cargo.toml wasm32-unknown-unknown > "${into}/NOTICE-THIRD-PARTY.txt"
   local readme
   while IFS= read -r -d '' readme; do
     sed -E -i.bak 's#\]\((\.\./)+#](https://github.com/nightworksio/lunarlight/blob/'"${at}"'/#g' "$readme"

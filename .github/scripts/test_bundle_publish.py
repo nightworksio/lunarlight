@@ -20,7 +20,7 @@ ROOT = pathlib.Path(__file__).resolve().parents[2]
 SCRIPT = "bindings/wasm/bundle-publish.sh"
 NAME = "Tester"
 ADDRESS = "tester@example.org"
-CARRIED = ("LICENSE-APACHE", "LICENSE-MIT", "NOTICE.md")
+CARRIED = ("LICENSE-APACHE", "LICENSE-MIT", "NOTICE.md", "NOTICE-THIRD-PARTY.txt")
 
 
 def needs(*commands: str):

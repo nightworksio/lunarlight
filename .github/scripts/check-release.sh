@@ -43,6 +43,8 @@ case "$what" in
     cargo build --release --locked -p lunarlight-check --target "$target"
     cp "target/${target}/release/lunarlight-check" "${out}/lunarlight-check/"
     .github/scripts/licences.py put "${out}/lunarlight-check"
+    .github/scripts/third_party.py crates/lunarlight-check/Cargo.toml "$target" \
+      > "${out}/lunarlight-check/NOTICE-THIRD-PARTY.txt"
     archive="${out}/lunarlight-check-${tag}-${target}.tar.gz"
     tar -czf "$archive" -C "$out" lunarlight-check
     .github/scripts/licences.py check "$archive"

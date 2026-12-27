@@ -663,6 +663,7 @@ jobs:
           bin: "true"
       - run: .github/scripts/wasm-bindgen.sh --install
       - run: .github/scripts/install-tool.sh wasm-opt
+      - run: .github/scripts/install-tool.sh cargo-about
       - run: bindings/wasm/auth.sh
       - run: sha256sum -c SHA256SUMS
         working-directory: target/lunarlight-auth

@@ -79,7 +79,7 @@ class Tools(unittest.TestCase):
             for platform, build in pin.get("platforms", {}).items():
                 with self.subTest(tool=name, platform=platform):
                     built.setdefault(name, set()).add(platform)
-                    self.assertIn(platform, {"linux-aarch64", "darwin-aarch64"})
+                    self.assertIn(platform, {"linux-aarch64", "darwin-aarch64", "windows-x86_64"})
                     self.assertEqual(set(build), {"url", "sha256", "member", "from"})
                     self.assertRegex(build["sha256"], r"^[0-9a-f]{64}$")
                     self.assertNotEqual(build["sha256"], pin["sha256"])
@@ -90,9 +90,9 @@ class Tools(unittest.TestCase):
         # Every tool lunarlight-check runs has a build for each system that
         # has one; cargo-mutants and cargo-fuzz release none for arm64. So
         # does the wasm-bindgen `just mutants` installs on a developer's
-        # machine.
+        # machine. The notices of a wheel for Windows are written on Windows.
         both = {"linux-aarch64", "darwin-aarch64"}
-        self.assertEqual(built, {tool: both for tool in [
+        self.assertEqual(built, {"cargo-about": both | {"windows-x86_64"}} | {tool: both for tool in [
             "cargo-llvm-cov", "cargo-deny", "cargo-audit", "gitleaks", "actionlint", "zizmor", "typos",
             "wasm-bindgen", "wasm-bindgen-test-runner"]})
 
@@ -160,6 +160,34 @@ class Tools(unittest.TestCase):
                          (4, "install-tool: unzip is not on the PATH, and installing a tool needs it\n"))
         # One that is no zip asks for no unzip, and reaches the download.
         self.assertEqual(self.installing("typos", ["curl", "tar", "sha256sum"]).returncode, 99)
+
+    def test_the_install_script_hands_tar_the_archive_and_not_its_name(self):
+        """GNU's tar reads the `D:` a path begins with on Windows as the name
+        of another machine."""
+        tools = json.loads((pins.ROOT / ".github/tools.json").read_text())["tools"]
+        kinds = {(pin["url"].rsplit(".", 1)[-1], bool(pin.get("whole"))): name for name, pin in tools.items()
+                 if pin["url"].endswith((".gz", ".tgz", ".xz"))}
+        self.assertIn(("xz", False), kinds)
+        self.assertIn(True, {whole for _, whole in kinds})
+        for name in kinds.values():
+            with self.subTest(tool=name), tempfile.TemporaryDirectory() as directory:
+                bin_ = pathlib.Path(directory)
+                for real in ("jq", "dirname", "tr", "wc", "mkdir", "ln", "rm", "cat"):
+                    (bin_ / real).symlink_to(shutil.which(real))
+                for stand_in, does in {
+                    "uname": "echo Linux x86_64",
+                    "sha256sum": "exit 0",
+                    "curl": 'while [ "$1" != -o ]; do shift; done; printf packed > "$2"',
+                    "tar": 'printf "%s\\n" "$@" > "$HOME/asked"; cat > "$HOME/given"',
+                }.items():
+                    (bin_ / stand_in).write_text(f"#!/bin/sh\n{does}\n")
+                    (bin_ / stand_in).chmod(0o755)
+                run = subprocess.run([shutil.which("bash"), str(pins.ROOT / ".github/scripts/install-tool.sh"), name],
+                                     stdin=subprocess.DEVNULL, capture_output=True, text=True, check=False,
+                                     env={"PATH": directory, "HOME": directory, "RUNNER_TEMP": directory})
+                self.assertEqual(run.returncode, 0, run.stderr)
+                self.assertEqual((bin_ / "given").read_text(), "packed")
+                self.assertEqual((bin_ / "asked").read_text().split("\n")[1], "-")
 
     def test_the_install_script_says_which_tool_it_needs_is_not_on_the_path(self):
         """Not that the manifest pins no such tool, which is what jq's

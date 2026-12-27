@@ -18,6 +18,7 @@ import unittest
 import zipfile
 
 import licences
+import third_party
 
 ROOT = pathlib.Path(__file__).resolve().parents[2]
 BOTH = "MIT OR Apache-2.0"
@@ -155,6 +156,21 @@ class Archives(unittest.TestCase):
                     self.assertEqual(licences.missing(archive), [name])
                     self.assertEqual(licences.main(["check", str(archive)]), 1)
                     self.assertEqual(licences.missing(pack({**others, name: b"another"})), [name])
+
+    def test_an_archive_of_a_binary_holds_the_notices_of_its_crates_too(self):
+        notices = f"The crates\n- a 1.0.0 \n\n{third_party.RULE}\nCopyright notices for The Rust Standard Library\n"
+        whole = notices.encode()
+        for pack in (self.tar, self.wheel):
+            for start in licences.BINARY:
+                with self.subTest(pack=pack.__name__, start=start):
+                    held = {**self.texts, "library": start + b" and the rest"}
+                    self.assertEqual(licences.missing(pack(held)), [third_party.NAME])
+                    self.assertEqual(licences.missing(pack({**held, third_party.NAME: whole})), [])
+            # Neither the library alone nor the crates alone are all of it.
+            for part in (b"", whole.replace(b"- a", b"  a"), whole.replace(b"Rust", b"Other")):
+                with self.subTest(pack=pack.__name__, part=part):
+                    held = {**self.texts, "library": licences.BINARY[0], third_party.NAME: part}
+                    self.assertEqual(licences.missing(pack(held)), [third_party.NAME])
 
     def test_a_call_that_names_nothing_is_refused(self):
         for arguments in ([], ["put"], ["check"], ["pack", "a"]):

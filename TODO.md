@@ -753,7 +753,8 @@ The owner's answers of 2026-12-18 (Q-release):
       finding.
 - [ ] Cut `v0.1.0` with the train as a GitHub release. The release puts
       both licences and `NOTICE.md` into each crate, Composer and npm
-      package before it is packaged, and fails a package that lacks one
-      (`.github/scripts/licences.py put` and `check`).
+      package before it is packaged, and fails a package that lacks one, or
+      a binary without the notices of its crates (`.github/scripts/licences.py`
+      and `third_party.py`).
 - [ ] Later: flip `publish = true` and publish crates, Packagist/PIE, npm,
       PyPI and the Go module by trusted publishing.

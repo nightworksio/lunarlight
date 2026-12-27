@@ -6,8 +6,9 @@
 #
 # The asset is the build for this system, as `uname -sm` names it: a pin's own
 # url, sha256 and member on Linux on x86_64, and the entry of its `platforms`
-# for `<os>-<arch>` elsewhere, `linux-aarch64` or `darwin-aarch64`. A tool
-# with no build for the system is refused before anything is downloaded.
+# for `<os>-<arch>` elsewhere, `linux-aarch64`, `darwin-aarch64` or
+# `windows-x86_64`. A tool with no build for the system is refused before
+# anything is downloaded.
 set -euo pipefail
 
 # `install-tool.sh --version <tool>` prints the version pinned and installs
@@ -47,9 +48,15 @@ if [[ -n "$pinned_only" ]]; then
 fi
 
 # This system as the manifest names it: the kernel in lower case, and the
-# machine as Linux names it, which macOS calls arm64.
+# machine as Linux names it, which macOS calls arm64. The bash of a Windows
+# runner is Git's, which names itself with Windows' own version.
 read -r os arch <<<"$(uname -sm)"
 os="$(tr '[:upper:]' '[:lower:]' <<<"$os")"
+case "$os" in
+  mingw64_nt-* | msys_nt-*) os=windows ;;
+  # Any other kernel is named as it names itself.
+  *) ;;
+esac
 case "$arch" in
   arm64) arch=aarch64 ;;
   amd64) arch=x86_64 ;;
@@ -90,16 +97,18 @@ fi
 curl -sSfL --proto '=https' --tlsv1.2 --retry 3 --retry-delay 2 --retry-all-errors -o "$archive" "$url"
 "${sums[@]}" <<<"${sha256}  ${archive}"
 mkdir -p "${HOME}/.cargo/bin"
+# tar is given what it unpacks and not its name: GNU's reads the `D:` a path
+# begins with on Windows as another machine's.
 if [[ -n "$whole" ]]; then
   mkdir -p "${HOME}/.cargo/${tool}"
-  tar xzf "$archive" -C "${HOME}/.cargo/${tool}"
+  tar xzf - -C "${HOME}/.cargo/${tool}" <"$archive"
   ln -sf "${HOME}/.cargo/${tool}/${member}" "${HOME}/.cargo/bin/${tool}"
 else
   case "$archive" in
     "${RUNNER_TEMP:-/tmp}/${tool}") install -m 0755 "$archive" "${HOME}/.cargo/bin/${tool}" ;;
     *.zip) unzip -o -j "$archive" "$member" -d "${HOME}/.cargo/bin" ;;
-    *.xz) tar xJf "$archive" -C "${HOME}/.cargo/bin" --strip-components="$(tr -cd '/' <<<"$member" | wc -c)" "$member" ;;
-    *) tar xzf "$archive" -C "${HOME}/.cargo/bin" --strip-components="$(tr -cd '/' <<<"$member" | wc -c)" "$member" ;;
+    *.xz) tar xJf - -C "${HOME}/.cargo/bin" --strip-components="$(tr -cd '/' <<<"$member" | wc -c)" "$member" <"$archive" ;;
+    *) tar xzf - -C "${HOME}/.cargo/bin" --strip-components="$(tr -cd '/' <<<"$member" | wc -c)" "$member" <"$archive" ;;
   esac
 fi
 rm -f "$archive"

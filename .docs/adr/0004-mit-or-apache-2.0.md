@@ -28,6 +28,12 @@ application, whose own licence is usually a permissive one.
    `.github/scripts/licences.py` puts them there, and fails an archive that
    lacks one.
 
+   A binary holds crates of others too, and Rust's standard library, whose
+   licences ask that their texts go along. `.github/scripts/third_party.py`
+   writes them with cargo-about, from the lock, the target and the features
+   the binary is built with. They are packed as `NOTICE-THIRD-PARTY.txt`, and
+   an archive that holds a binary without it fails as well.
+
 4. **cargo-deny judges the workspace's own crates as every other,** by the
    allow-list of permissive licences in `deny.toml`.
 

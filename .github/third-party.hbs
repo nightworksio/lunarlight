@@ -1,0 +1,14 @@
+Notices of the work of others in the binary beside this file
+
+It is built from these crates, each under the licence whose text follows its
+name, and from Rust's standard library, whose notices are last.
+{{#each licenses}}
+
+==============================================================================
+{{{name}}} ({{{id}}})
+{{#each used_by}}
+- {{{crate.name}}} {{{crate.version}}} {{{crate.repository}}}
+{{/each}}
+
+{{{text}}}
+{{/each}}

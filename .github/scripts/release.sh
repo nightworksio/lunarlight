@@ -11,8 +11,8 @@
 #   release.sh wasm   the module and its glue, as lunarlight-wasm-<tag>.tar.gz
 #
 # It needs TAG, the release's tag, and GH_TOKEN, a token that may write to
-# the release, and what bindings/php/build.sh or bindings/wasm/build.sh
-# needs. With DRY_RUN=1 it builds and packs, and says what it would attach.
+# the release, what bindings/php/build.sh or bindings/wasm/build.sh needs,
+# and the cargo-about .github/scripts/install-tool.sh installs. With DRY_RUN=1 it builds and packs, and says what it would attach.
 set -euo pipefail
 
 cd "$(dirname "$0")/../.."
@@ -63,12 +63,14 @@ case "$what" in
     archive="${out}/$(printf '%s' "$name" | tr '[:upper:]' '[:lower:]')"
     # PIE installs the library alone, and leaves the licences in the archive.
     .github/scripts/licences.py put "$built"
-    (cd "$built" && zip -q -X "$archive" lunarlight.so LICENSE-APACHE LICENSE-MIT NOTICE.md)
+    .github/scripts/third_party.py bindings/php/Cargo.toml "$(rustc --print host-tuple)" > "${built}/NOTICE-THIRD-PARTY.txt"
+    (cd "$built" && zip -q -X "$archive" lunarlight.so LICENSE-APACHE LICENSE-MIT NOTICE.md NOTICE-THIRD-PARTY.txt)
     ;;
   wasm)
     built="$(bindings/wasm/build.sh default)"
     archive="${out}/lunarlight-wasm-${tag}.tar.gz"
     .github/scripts/licences.py put "$built"
+    .github/scripts/third_party.py bindings/wasm/Cargo.toml wasm32-unknown-unknown > "${built}/NOTICE-THIRD-PARTY.txt"
     tar -czf "$archive" -C "$built" .
     ;;
   *)

@@ -6,7 +6,9 @@
                                      maturin and hatchling then pack
     licences.py check <archive>...   exits 1 where one of the three is missing
                                      from a zip, a wheel or a .tar.gz, .tgz or
-                                     .crate, or is another text there
+                                     .crate, or is another text there, and
+                                     where one holds a binary without the
+                                     notices third_party.py writes
 
 A package is taken without the repository around it, so it carries what its
 licence asks to be passed on: both texts, of which whoever takes it chooses
@@ -16,9 +18,15 @@ import shutil
 import sys
 import tarfile
 import zipfile
+from collections.abc import Iterator
+
+import third_party
 
 ROOT = pathlib.Path(__file__).resolve().parents[2]
 CARRIED = ("LICENSE-APACHE", "LICENSE-MIT", "NOTICE.md")
+# What a compiled file begins with: ELF, WebAssembly, Windows, macOS for one
+# processor and for several, and an archive of objects.
+BINARY = (b"\x7fELF", b"\0asm", b"MZ", b"\xcf\xfa\xed\xfe", b"\xca\xfe\xba\xbe", b"!<arch>\n")
 
 
 def put(directory: pathlib.Path) -> None:
@@ -26,29 +34,38 @@ def put(directory: pathlib.Path) -> None:
         shutil.copyfile(ROOT / name, directory / name)
 
 
-def held(archive: pathlib.Path) -> dict[str, set[bytes]]:
-    """Each text an archive holds under one of the names, wherever in it."""
-    found: dict[str, set[bytes]] = {name: set() for name in CARRIED}
+def entries(archive: pathlib.Path) -> Iterator[tuple[str, bytes]]:
+    """Every file of an archive: its name, without where it lies, and its bytes."""
     if archive.suffix in (".whl", ".zip"):
         with zipfile.ZipFile(archive) as opened:
             for path in opened.namelist():
-                name = path.rsplit("/", 1)[-1]
-                if name in found:
-                    found[name].add(opened.read(path))
-        return found
+                yield path.rsplit("/", 1)[-1], opened.read(path)
+        return
     with tarfile.open(archive, "r:gz") as opened:
         for entry in opened:
-            name = entry.name.rsplit("/", 1)[-1]
-            text = opened.extractfile(entry) if name in found else None
+            text = opened.extractfile(entry) if entry.isfile() else None
             if text is not None:
-                found[name].add(text.read())
-    return found
+                yield entry.name.rsplit("/", 1)[-1], text.read()
+
+
+def noticed(text: bytes) -> bool:
+    """Whether a text is what third_party.py writes: a crate, and the library."""
+    return b"\n- " in text and f"\n{third_party.RULE}\nCopyright notices for The Rust Standard Library\n".encode() in text
 
 
 def missing(archive: pathlib.Path) -> list[str]:
-    """The names whose text, as the repository has it, is not in an archive."""
-    texts = held(archive)
-    return [name for name in CARRIED if (ROOT / name).read_bytes() not in texts[name]]
+    """The names whose text, as the repository has it, is not in an archive,
+    and that of the notices of others where it holds a binary without them."""
+    held: dict[str, set[bytes]] = {}
+    binary = False
+    for name, text in entries(archive):
+        binary = binary or text.startswith(BINARY)
+        if name in (*CARRIED, third_party.NAME):
+            held.setdefault(name, set()).add(text)
+    lacking = [name for name in CARRIED if (ROOT / name).read_bytes() not in held.get(name, set())]
+    if binary and not any(map(noticed, held.get(third_party.NAME, set()))):
+        lacking.append(third_party.NAME)
+    return lacking
 
 
 def main(arguments: list[str]) -> int:

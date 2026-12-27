@@ -119,7 +119,7 @@ EOF
 
   # What its licence asks to be passed on (ADR-0004).
   local carried
-  for carried in LICENSE-APACHE LICENSE-MIT NOTICE.md; do
+  for carried in LICENSE-APACHE LICENSE-MIT NOTICE.md NOTICE-THIRD-PARTY.txt; do
     [[ -s "$out/package/$carried" ]] || fail "the package holds no ${carried}"
   done
 

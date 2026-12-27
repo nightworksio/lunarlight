@@ -231,8 +231,13 @@ on, `engines`; or `auth`, the engines of sign-in.
 The default is every engine with its parts, which is what a release attaches:
 `just wasm redact` builds a variant and says where it is. It needs the
 `wasm32-unknown-unknown` target, the `wasm-bindgen` command of the version
-in `Cargo.lock`, and the `wasm-opt` of binaryen 134. The TypeScript packages'
-`vectors` scripts build theirs with it, and run every vector through it.
+in `Cargo.lock`, and the `wasm-opt` of binaryen 134.
+
+A module that is given on carries the notices of its crates, which cargo-about
+writes, so `bundle.sh` and a release need that command too.
+
+The TypeScript packages' `vectors` scripts build their module with `build.sh`,
+and run every vector through it.
 
 ## Vectors
 

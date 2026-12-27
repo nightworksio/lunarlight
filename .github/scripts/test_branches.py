@@ -146,12 +146,15 @@ class Filters(unittest.TestCase):
 
     def test_check_release_s_dry_run_runs_wherever_the_build_a_release_makes_changes(self):
         """A pull request or a push that changes the command, its release
-        script, the workflow or the lockfile builds and packs it as a
-        release would, releasing nothing; a tag's push is held to no path."""
+        script, what writes and checks its notices, the workflow or the
+        lockfile builds and packs it as a release would, releasing nothing;
+        a tag's push is held to no path."""
         text = (ROOT / ".github/workflows/check-release.yml").read_text()
         listed = re.search(r"(?m)^    paths: &paths\n((?:      - .*\n)+)", text)
         self.assertEqual({line.removeprefix("      - ") for line in listed.group(1).splitlines()}, {
             "crates/lunarlight-check/**", ".github/scripts/check-release.sh",
+            ".github/scripts/licences.py", ".github/scripts/third_party.py",
+            ".github/about.toml", ".github/third-party.hbs",
             ".github/workflows/check-release.yml", "Cargo.lock"})
         self.assertRegex(on(ROOT / ".github/workflows/check-release.yml"), r"(?m)^  pull_request:\n    paths: \*paths$")
         dry_run = re.search(r"(?ms)^  dry-run:\n(.*?)(?=^  \S)", text).group(1)
