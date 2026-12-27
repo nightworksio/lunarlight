@@ -142,9 +142,7 @@ impl Config {
     ///
     /// [`Error`], with every setting that is missing or wrong.
     pub async fn from_secrets(secrets: &impl Secrets) -> Result<Self, Error> {
-        let mut from = Reader::new(secrets);
-        let config = Self::read(&mut from).await;
-        from.finish(|| config)
+        Reader::whole(secrets, Self::read).await
     }
 }
 
