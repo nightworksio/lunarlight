@@ -42,6 +42,15 @@
 //!   `expect` is `{ "ok": <text> }`, what `without_secrets` makes of it:
 //!   the longest value, counted in UTF-8 bytes, taken out first, of two as
 //!   long the first in the list, and an empty one passed over.
+//! - `whole/…`: `input` is `{ "pieces" }`, the pieces of a text in their
+//!   order: `{ "plain" }`, or a secret as `{ "value", "name", "bound" }`, its
+//!   name left out where it has none, bound in turn to each of `bound` as
+//!   `bound/sent/` binds one. `expect` is `{ "ok": { "value", "name",
+//!   "bound", "printed" } }`, the one secret `SecretText::whole` makes of the
+//!   text or, with `derived`, the one of that value `SecretText::derived`
+//!   makes from it: its value, its name or `null`, `{ "hosts", "plain" }` or
+//!   `null` where it is bound to nothing, and whether its value stands in any
+//!   rendering of it, which it never does.
 //! - `redaction/…`: `input` is `{ "redaction" }`, a secret's name, or
 //!   `null` for none. `expect` is `{ "ok": <text> }`, what `redaction`
 //!   writes for it: `[REDACTED:NAME]` with the name as it is, or
@@ -84,7 +93,7 @@ mod runner {
         Quoted, Withholder, is_secret, login, withheld, withheld_by, withheld_text,
         without_credentials, without_query,
     };
-    use lunarlight_secret::{Bound, REDACTED, Secret, redaction, without_secrets};
+    use lunarlight_secret::{Bound, REDACTED, Secret, SecretText, redaction, without_secrets};
     use lunarlight_testkit::vectors::Vector;
     use serde::Deserialize;
     use serde_json::{Value as Json, json};
@@ -245,18 +254,74 @@ mod runner {
         secure: bool,
     }
 
-    fn bound_sent(input: Json) -> Json {
-        let input: Sent = serde_json::from_value(input).unwrap();
-        let mut secret: Secret<String> =
-            Secret::named_if(input.name.as_deref(), input.value.clone());
-        for binding in &input.bound {
+    fn bound_in_turn(secret: Secret<String>, bindings: &[Binding]) -> Secret<String> {
+        bindings.iter().fold(secret, |secret, binding| {
             let bound = Bound::new(&binding.hosts).unwrap();
-            secret = secret.bound_to(if binding.plain {
+            secret.bound_to(if binding.plain {
                 bound.over_plain()
             } else {
                 bound
-            });
+            })
+        })
+    }
+
+    #[derive(Deserialize)]
+    #[serde(untagged, deny_unknown_fields)]
+    enum Piece {
+        Plain {
+            plain: String,
+        },
+        Secret {
+            value: String,
+            name: Option<String>,
+            #[serde(default)]
+            bound: Vec<Binding>,
+        },
+    }
+
+    #[derive(Deserialize)]
+    #[serde(deny_unknown_fields)]
+    struct Pieces {
+        pieces: Vec<Piece>,
+        derived: Option<String>,
+    }
+
+    fn whole(input: Json) -> Json {
+        let input: Pieces = serde_json::from_value(input).unwrap();
+        let mut text = SecretText::default();
+        for piece in input.pieces {
+            text = match piece {
+                Piece::Plain { plain } => text.and(plain),
+                Piece::Secret { value, name, bound } => {
+                    let secret = Secret::named_if(name.as_deref(), value);
+                    text.and_secret(bound_in_turn(secret, &bound))
+                }
+            };
         }
+        let whole = match input.derived {
+            Some(value) => text.derived(value),
+            None => text.whole(),
+        };
+        let bound = whole.bound().map(|bound| {
+            let hosts: Vec<String> = bound.hosts().map(ToString::to_string).collect();
+            json!({ "hosts": hosts, "plain": bound.takes_plain() })
+        });
+        let shown = format!(
+            "{whole} {whole:?} {}",
+            serde_json::to_string(&whole).unwrap()
+        );
+        json!({ "ok": {
+            "value": whole.expose(),
+            "name": whole.name(),
+            "bound": bound,
+            "printed": shown.contains(whole.expose().as_str()),
+        } })
+    }
+
+    fn bound_sent(input: Json) -> Json {
+        let input: Sent = serde_json::from_value(input).unwrap();
+        let secret = Secret::named_if(input.name.as_deref(), input.value.clone());
+        let mut secret = bound_in_turn(secret, &input.bound);
         if input.derived {
             secret = secret.derived(format!("{}-derived", input.value));
         }
@@ -297,6 +362,7 @@ mod runner {
             Some("withheld") => lines(input),
             Some("excerpt") => excerpt(input),
             Some("without-secrets") => taken_out(input),
+            Some("whole") => whole(input),
             Some("redaction") => redacted(input),
             Some("expired") => expired(input),
             _ => panic!("{case}: no such kind of case"),
