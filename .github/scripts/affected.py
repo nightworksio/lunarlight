@@ -252,10 +252,18 @@ def under(reach: Reach, *prefixes: str) -> bool:
     return any(path.startswith(prefixes) for path in reach.paths)
 
 
+# What a language's tests read the vectors of though it has no package of it:
+# Python's hold the rules of a header, which its `secret` shows none by, to a
+# second writing of them.
+READ_BESIDE = {"packages/python": ("http",)}
+
+
 def answered(root: pathlib.Path, packages: str) -> tuple[str, ...]:
-    """The vectors of the components that have a directory of `packages`, the
-    packages of one language, which are those its tests answer."""
-    return tuple(f"vectors/{path.name}/" for path in (root / packages).iterdir() if path.is_dir())
+    """The vectors the tests of `packages`, the packages of one language,
+    answer: those of the components that have a directory of it, and those of
+    READ_BESIDE."""
+    held = [path.name for path in (root / packages).iterdir() if path.is_dir()]
+    return tuple(f"vectors/{name}/" for name in (*held, *READ_BESIDE.get(packages, ())))
 
 
 def carried(reach: Reach, root: pathlib.Path, prefixes: tuple[str, str]) -> bool:

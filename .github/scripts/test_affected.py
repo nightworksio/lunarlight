@@ -219,7 +219,7 @@ class Suites(unittest.TestCase):
         self.assertIn("php", found)
         self.assertFalse({"go", "python", "c"} & found, "none has a package of it")
 
-    def test_every_component_go_python_and_swift_read_vectors_of_has_a_directory(self):
+    def test_every_component_go_python_and_swift_read_vectors_of_reaches_them(self):
         for packages, reading in (("packages/go", r'\bvectors\.(?:Read|Files)\(t, "([a-z]+)"'),
                                   ("packages/python", r'\b(?:files|read|shared)\("([a-z]+)"'),
                                   ("packages/swift", r'\bVectors\.(?:read|files)\("([a-z]+)"')):
