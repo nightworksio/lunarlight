@@ -349,6 +349,10 @@ registries images and packages are published to; the others are in
   among them, and `last_updated` on Docker Hub, never the push before it.
   Docker Hub's tags are listed by name where `Versions::tags_by` says, and
   then reach back to no moment.
+- `conditional` makes a `Conditional` flow of either, asked with the
+  validators of what the caller holds. It alone finds `Unchanged`, as a
+  `Revisited`; a `304` to a request that carried none is refused as
+  `Answered`.
 - A next page is followed only below the API it was asked of. One
   anywhere else is sent no request: it ends the listing, which is handed
   over as far as it was read, `whole` false, with `Elsewhere` and its

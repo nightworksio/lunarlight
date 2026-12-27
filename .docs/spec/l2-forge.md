@@ -119,7 +119,8 @@ The other engines that speak to a service are in
   `List::read_back`, a `Flow` through `http`'s `ReadBack`, as
   every listing a service polls is read: its first page asked only for
   what changed since the `Cursor`'s validators (a `304` finds nothing and
-  keeps the cursor, a `404` is `None`), then each next page while the
+  keeps the cursor, and is refused where the cursor holds none; a `404` is
+  `None`), then each next page while the
   last held no item read before, up to the most pages the caller reads.
   A poll of issues asks for those changed since the cursor's mark alone
   (`since`, or GitLab's `updated_after`) and reads that listing `whole`,
@@ -275,7 +276,9 @@ The other engines that speak to a service are in
   of its answer. A GitLab project's container images and their tags are
   listed and read. One directory is listed with each blob's size. A file
   is read at any reference with its ETag, or as its bytes alone, asked
-  again only where they changed.
+  again only where they changed. That they are unchanged is an answer of
+  `ReadRaw::conditional`'s flow alone, and a `304` to a read that carried no
+  ETag is refused as `Answered`.
 - `confirmed_tree` and `confirmed_directory` list a tree, and find nothing
   only where nothing is there. Forgejo answers `400` of a tree that is not
   there and of one it could not read alike. So they list the directory

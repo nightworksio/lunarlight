@@ -36,9 +36,9 @@ The others are in [L2 engines](l2.md),
   nothing itself and reads the feed back through `http`'s `ReadBack`, as
   every listing a service polls is read: its address asked only for what
   changed since the `Cursor`'s validators (a `304` finds nothing and
-  keeps the cursor), then each next page, followed at the address's
-  origin alone, while the last held no entry read before, up to the most
-  pages the caller reads. It finds http's `Polled`: the entries the poll
+  keeps the cursor, and is refused where the cursor holds none), then each
+  next page, followed at the address's origin alone, while the last held no
+  entry read before, up to the most pages the caller reads. It finds http's `Polled`: the entries the poll
   before had not read, each once, the next cursor, which remembers twice
   the ids the read listed and never fewer than the cursor before held, up
   to twice the most entries a page may hold, and whether the read was cut,
