@@ -1929,6 +1929,7 @@ dependencies = [
  "lunarlight-lines",
  "lunarlight-named",
  "lunarlight-problem",
+ "lunarlight-said",
  "saphyr-parser",
 ]
 

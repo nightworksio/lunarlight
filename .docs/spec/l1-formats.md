@@ -262,6 +262,8 @@ in [L1 names](l1-names.md), the readers of archives in
   implements `Problem\Explain` where the build carries `problem`. A text
   that is not UTF-8 is refused as `syntax` at its first byte that is no
   part of a character.
+- What each refusal says is a message of the crate's catalog, and
+  `said()` its id with its arguments.
 
 ## L1 `lunarlight-toml` (Rust + TS)
 

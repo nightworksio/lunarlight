@@ -205,6 +205,9 @@
 mod document;
 pub mod edit;
 mod error;
+// Written by the generator, and laid out as it lays a file out.
+#[rustfmt::skip]
+mod messages;
 mod offsets;
 mod options;
 #[cfg(feature = "problem")]
@@ -218,3 +221,12 @@ pub use document::{Document, Key, Mapping, Node, Sequence, Style, Value};
 pub use error::{Error, Kind};
 pub use options::{Limits, MergeKeys, Options, Quoting};
 pub use read::{read, read_all};
+
+/// The files of this crate's catalog, each its name and its text, for
+/// `lunarlight_catalog::Catalog::read`. By it an application puts
+/// a refused text into its reader's language.
+pub const MESSAGES: [(&str, &str); 3] = [
+    ("catalog.toml", include_str!("../messages/catalog.toml")),
+    ("en.toml", include_str!("../messages/en.toml")),
+    ("nl.toml", include_str!("../messages/nl.toml")),
+];

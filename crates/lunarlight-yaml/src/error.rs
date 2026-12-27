@@ -1,8 +1,9 @@
 //! Why a text is not read, and where.
 
-use std::fmt;
-
 use lunarlight_lines::{Ends, Reason, Refusal};
+use lunarlight_said::Message;
+
+use crate::messages;
 
 /// What is wrong. None of them holds a part of the document, as no
 /// [`Reason`] does.
@@ -119,49 +120,36 @@ impl Kind {
     }
 }
 
-impl fmt::Display for Kind {
-    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+impl Kind {
+    /// What it says, as a message, for a reader that says it within one of its
+    /// own.
+    #[must_use]
+    pub fn message(self) -> Message<'static> {
         match self {
-            Self::Syntax => f.write_str("the text is not YAML"),
-            Self::Empty => f.write_str("the text holds no document"),
-            Self::Documents => f.write_str("the text holds more than one document"),
-            Self::Tag => f.write_str("a value is written with a tag"),
-            Self::MergeKey => f.write_str("a mapping has a merge key"),
-            Self::Key => f.write_str("a key is not a scalar"),
-            Self::DuplicateKey => f.write_str("a mapping has a key twice"),
-            Self::Alias => f.write_str("an alias names the value it is inside"),
-            Self::Overflow => f.write_str("an integer is larger than 64 bits hold"),
-            Self::TooLarge { limit: 1 } => f.write_str("the text is longer than 1 byte"),
-            Self::TooLarge { limit } => write!(f, "the text is longer than {limit} bytes"),
-            Self::TooDeep { limit } => write!(
-                f,
-                "the text nests deeper than {limit} once its aliases are expanded"
-            ),
-            Self::TooMany { limit: 1 } => {
-                f.write_str("the text holds more than 1 value once its aliases are expanded")
-            }
-            Self::TooMany { limit } => write!(
-                f,
-                "the text holds more than {limit} values once its aliases are expanded"
-            ),
-            Self::TooLong { limit: 1 } => {
-                f.write_str("the values say more than 1 byte once the aliases are expanded")
-            }
-            Self::TooLong { limit } => write!(
-                f,
-                "the values say more than {limit} bytes once the aliases are expanded"
-            ),
-            Self::NoPath => f.write_str("the path names no value"),
-            Self::Mismatch => f.write_str("the path steps into a value of another kind"),
-            Self::NotScalar => f.write_str("the path names a sequence or a mapping"),
-            Self::Shared => f.write_str("the path reaches its value through an alias or an anchor"),
-            Self::Flow => f.write_str("a key would be added to a flow mapping"),
-            Self::Layout => {
-                f.write_str("the item cannot be added or taken out with the rest as it is")
-            }
+            Self::Syntax => messages::kind_syntax(),
+            Self::Empty => messages::kind_empty(),
+            Self::Documents => messages::kind_documents(),
+            Self::Tag => messages::kind_tag(),
+            Self::MergeKey => messages::kind_merge_key(),
+            Self::Key => messages::kind_key(),
+            Self::DuplicateKey => messages::kind_duplicate_key(),
+            Self::Alias => messages::kind_alias(),
+            Self::Overflow => messages::kind_overflow(),
+            Self::TooLarge { limit } => messages::kind_too_large(limit),
+            Self::TooDeep { limit } => messages::kind_too_deep(limit),
+            Self::TooMany { limit } => messages::kind_too_many(limit),
+            Self::TooLong { limit } => messages::kind_too_long(limit),
+            Self::NoPath => messages::kind_no_path(),
+            Self::Mismatch => messages::kind_mismatch(),
+            Self::NotScalar => messages::kind_not_scalar(),
+            Self::Shared => messages::kind_shared(),
+            Self::Flow => messages::kind_flow(),
+            Self::Layout => messages::kind_layout(),
         }
     }
 }
+
+lunarlight_said::says!(Kind);
 
 /// A line of YAML ends at `\n`, `\r\n` or `\r`, the line breaks of YAML
 /// 1.2.

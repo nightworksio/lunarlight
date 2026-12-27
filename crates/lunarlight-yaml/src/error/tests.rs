@@ -72,6 +72,8 @@ fn each_kind_has_a_name_and_a_message() {
     for (kind, name, message) in kinds {
         assert_eq!(kind.name(), name);
         assert_eq!(kind.to_string(), message);
+        let id = format!("yaml.kind.{name}");
+        assert_eq!(lunarlight_said::Says::said(&kind).id(), id);
     }
 }
 

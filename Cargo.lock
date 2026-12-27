@@ -4737,6 +4737,7 @@ dependencies = [
  "lunarlight-lines",
  "lunarlight-named",
  "lunarlight-problem",
+ "lunarlight-said",
  "lunarlight-testkit",
  "saphyr-parser",
  "serde",

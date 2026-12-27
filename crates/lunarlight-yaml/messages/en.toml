@@ -1,0 +1,181 @@
+# Why a text is not read as YAML, or not changed. YAML is a way to write settings
+# as text.
+
+# In one sentence.
+
+[kind.syntax]
+note = "YAML is a way to write settings as text."
+message = "the text is not YAML"
+
+[kind.empty]
+note = "YAML is a way to write settings as text. A document is one whole of it, and a text may hold several."
+message = "the text holds no document"
+
+[kind.documents]
+note = "YAML is a way to write settings as text. A document is one whole of it, and a text may hold several."
+message = "the text holds more than one document"
+
+[kind.tag]
+note = "A tag says of what type a value is, such as !!str."
+message = "a value is written with a tag"
+
+[kind.merge_key]
+note = "A mapping is a list of keys, each with a value. A merge key takes the keys of another mapping in."
+message = "a mapping has a merge key"
+
+[kind.key]
+note = "A mapping is a list of keys, each with a value. A scalar is one value, such as a text or a number."
+message = "a key is not a scalar"
+
+[kind.duplicate_key]
+note = "A mapping is a list of keys, each with a value."
+message = "a mapping has a key twice"
+
+[kind.alias]
+note = "An anchor names a value, and an alias stands for the value so named."
+message = "an alias names the value it is inside"
+
+[kind.overflow]
+note = "YAML is a way to write settings as text. An integer is a whole number."
+message = "an integer is larger than 64 bits hold"
+
+[kind.too_large]
+note = "YAML is a way to write settings as text."
+message = """
+.input {$limit :integer useGrouping=never}
+.match $limit
+1 {{the text is longer than {$limit :integer useGrouping=never} byte}}
+* {{the text is longer than {$limit :integer useGrouping=never} bytes}}
+"""
+arguments.limit = { kind = "whole", shown = "public" }
+
+[kind.too_deep]
+note = "An anchor names a value, and an alias stands for the value so named."
+message = "the text nests deeper than {$limit :integer useGrouping=never} once its aliases are expanded"
+arguments.limit = { kind = "whole", shown = "public" }
+
+[kind.too_many]
+note = "An anchor names a value, and an alias stands for the value so named."
+message = """
+.input {$limit :integer useGrouping=never}
+.match $limit
+1 {{the text holds more than {$limit :integer useGrouping=never} value once its aliases are expanded}}
+* {{the text holds more than {$limit :integer useGrouping=never} values once its aliases are expanded}}
+"""
+arguments.limit = { kind = "whole", shown = "public" }
+
+[kind.too_long]
+note = "An anchor names a value, and an alias stands for the value so named."
+message = """
+.input {$limit :integer useGrouping=never}
+.match $limit
+1 {{the values say more than {$limit :integer useGrouping=never} byte once the aliases are expanded}}
+* {{the values say more than {$limit :integer useGrouping=never} bytes once the aliases are expanded}}
+"""
+arguments.limit = { kind = "whole", shown = "public" }
+
+[kind.no_path]
+note = "The path names a setting in the file by the keys that lead to it."
+message = "the path names no value"
+
+[kind.mismatch]
+note = "The path names a setting in the file by the keys that lead to it."
+message = "the path steps into a value of another kind"
+
+[kind.not_scalar]
+note = "The path names a setting in the file by the keys that lead to it. A sequence is a list. A mapping is a list of keys, each with a value."
+message = "the path names a sequence or a mapping"
+
+[kind.shared]
+note = "The path names a setting in the file by the keys that lead to it. An anchor names a value, and an alias stands for the value so named."
+message = "the path reaches its value through an alias or an anchor"
+
+[kind.flow]
+note = "A mapping is a list of keys, each with a value. A flow mapping is one written between braces."
+message = "a key would be added to a flow mapping"
+
+[kind.layout]
+note = "An item is one of a list in the file."
+message = "the item cannot be added or taken out with the rest as it is"
+
+# In three sentences: what happened, what it means and what to do.
+
+[explained.what.syntax]
+note = "YAML is a way to write settings as text."
+message = "The YAML cannot be read."
+
+[explained.what.empty]
+note = "YAML is a way to write settings as text. A document is one whole of it."
+message = "The YAML holds no document."
+
+[explained.what.beyond]
+note = "YAML is a way to write settings as text. The application reads the plain part of it."
+message = "The YAML says more than this application reads."
+
+[explained.what.larger]
+note = "YAML is a way to write settings as text."
+message = "The YAML is larger than this application takes."
+
+[explained.what.no_setting]
+note = "YAML is a way to write settings as text."
+message = "The YAML holds no setting where this application writes one."
+
+[explained.what.shared]
+note = "An anchor names a value, and an alias stands for the value so named."
+message = "The setting is shared with others through an anchor."
+
+[explained.what.flow]
+note = "YAML is a way to write settings as text. The braces are those around a mapping."
+message = "The setting would be added inside braces."
+
+[explained.what.layout]
+note = "A comment is a note in the file that begins with #."
+message = "The list cannot be changed with its comments as they are."
+
+[explained.todo.empty]
+note = "A comment is a note in the file that begins with #."
+message = "Check that it is the file you meant: it is empty, or comments alone."
+
+[explained.todo.documents]
+note = "What is in backquotes begins a document in the file and stays as it is."
+message = "Keep one document in the file: take out every `---` after the first."
+
+[explained.todo.tag]
+note = "A tag says of what type a value is, such as !!str."
+message = "Take the tag out, and write a value that should be text in quotes."
+
+[explained.todo.merge_key]
+note = "What is in backquotes is written so in the file and stays as it is."
+message = "Write the keys out where `<<` merges them in."
+
+[explained.todo.key]
+note = "A mapping is a list of keys, each with a value. An anchor names a value, and an alias stands for the value so named."
+message = "Write the key as text: a list, a mapping or an alias cannot be one."
+
+[explained.todo.duplicate_key]
+note = "A mapping is a list of keys, each with a value."
+message = "Give each key of a mapping once."
+
+[explained.todo.alias]
+note = "An anchor names a value, and an alias stands for the value so named."
+message = "Take out the alias that names the value it is inside."
+
+[explained.todo.overflow]
+note = "It is said of a number that is too large."
+message = "Write the number in quotes, which keeps it as text."
+
+[explained.todo.no_setting]
+note = "It is said to whoever keeps the file."
+message = "Check that the file is the one the application expects, and set the value by hand."
+
+[explained.todo.shared]
+note = "An anchor names a value, and an alias stands for the value so named."
+message = "Write the value out where the alias names it, or set it by hand."
+
+[explained.todo.flow]
+note = "A mapping is a list of keys, each with a value. A block is one written with a key on each line."
+message = "Write the mapping as a block, a key on each line, or add the setting by hand."
+
+[explained.todo.layout]
+note = "A comment is a note in the file that begins with #."
+message = "Move the comment beside the item to a line of its own, or change the list by hand."

@@ -1,16 +1,9 @@
 //! A text that was not read, explained.
 
-use lunarlight_problem::file::{self, Held, REPAIR, SPLIT, UNCHANGED, UNREAD};
+use lunarlight_problem::file::{Held, said};
 use lunarlight_problem::{Code, Explain, Problem};
 
-use crate::Kind;
-
-/// What it means that a text passes a limit: as it is read, and as an edit
-/// would write it.
-const LARGER: &str = file::larger(Held::ReadAndWritten);
-
-/// What a text that is YAML, and more than this reader takes, is.
-const BEYOND: &str = "The YAML says more than this application reads.";
+use crate::{Kind, messages};
 
 /// A text refused for this reason, explained without the place: what a
 /// component that reads YAML through this crate hands its refusal to, and
@@ -19,80 +12,93 @@ const BEYOND: &str = "The YAML says more than this application reads.";
 impl Explain for Kind {
     fn explain(&self, code: Code) -> Problem {
         let (what, means, todo) = match self {
-            Kind::Syntax => ("The YAML cannot be read.", UNREAD, REPAIR),
+            Kind::Syntax => (
+                messages::explained_what_syntax(),
+                said::unread(),
+                said::repair(),
+            ),
             Kind::Empty => (
-                "The YAML holds no document.",
-                UNREAD,
-                "Check that it is the file you meant: it is empty, or comments alone.",
+                messages::explained_what_empty(),
+                said::unread(),
+                messages::explained_todo_empty(),
             ),
             Kind::Documents => (
-                BEYOND,
-                UNREAD,
-                "Keep one document in the file: take out every `---` after the first.",
+                messages::explained_what_beyond(),
+                said::unread(),
+                messages::explained_todo_documents(),
             ),
             Kind::Tag => (
-                BEYOND,
-                UNREAD,
-                "Take the tag out, and write a value that should be text in quotes.",
+                messages::explained_what_beyond(),
+                said::unread(),
+                messages::explained_todo_tag(),
             ),
             Kind::MergeKey => (
-                BEYOND,
-                UNREAD,
-                "Write the keys out where `<<` merges them in.",
+                messages::explained_what_beyond(),
+                said::unread(),
+                messages::explained_todo_merge_key(),
             ),
             Kind::Key => (
-                BEYOND,
-                UNREAD,
-                "Write the key as text: a list, a mapping or an alias cannot be one.",
+                messages::explained_what_beyond(),
+                said::unread(),
+                messages::explained_todo_key(),
             ),
-            Kind::DuplicateKey => (BEYOND, UNREAD, "Give each key of a mapping once."),
+            Kind::DuplicateKey => (
+                messages::explained_what_beyond(),
+                said::unread(),
+                messages::explained_todo_duplicate_key(),
+            ),
             Kind::Alias => (
-                BEYOND,
-                UNREAD,
-                "Take out the alias that names the value it is inside.",
+                messages::explained_what_beyond(),
+                said::unread(),
+                messages::explained_todo_alias(),
             ),
             Kind::Overflow => (
-                BEYOND,
-                UNREAD,
-                "Write the number in quotes, which keeps it as text.",
+                messages::explained_what_beyond(),
+                said::unread(),
+                messages::explained_todo_overflow(),
             ),
             Kind::TooLarge { .. }
             | Kind::TooDeep { .. }
             | Kind::TooMany { .. }
             | Kind::TooLong { .. } => (
-                "The YAML is larger than this application takes.",
-                LARGER,
-                SPLIT,
+                messages::explained_what_larger(),
+                said::larger(Held::ReadAndWritten),
+                said::split(),
             ),
             Kind::NoPath | Kind::Mismatch | Kind::NotScalar => (
-                "The YAML holds no setting where this application writes one.",
-                UNCHANGED,
-                "Check that the file is the one the application expects, and set the value by hand.",
+                messages::explained_what_no_setting(),
+                said::unchanged(),
+                messages::explained_todo_no_setting(),
             ),
             Kind::Shared => (
-                "The setting is shared with others through an anchor.",
-                UNCHANGED,
-                "Write the value out where the alias names it, or set it by hand.",
+                messages::explained_what_shared(),
+                said::unchanged(),
+                messages::explained_todo_shared(),
             ),
             Kind::Flow => (
-                "The setting would be added inside braces.",
-                UNCHANGED,
-                "Write the mapping as a block, a key on each line, or add the setting by hand.",
+                messages::explained_what_flow(),
+                said::unchanged(),
+                messages::explained_todo_flow(),
             ),
             Kind::Layout => (
-                "The list cannot be changed with its comments as they are.",
-                UNCHANGED,
-                "Move the comment beside the item to a line of its own, or change the list by hand.",
+                messages::explained_what_layout(),
+                said::unchanged(),
+                messages::explained_todo_layout(),
             ),
         };
-        Problem::new(code, what, means, todo).with_detail(&self.to_string())
+        Problem::saying(code, &what, &means, &todo).detailed(self)
     }
 }
 
 #[cfg(test)]
 mod tests {
+    use lunarlight_problem::file::{self, REPAIR, SPLIT, UNCHANGED, UNREAD};
+
     use super::*;
     use crate::{Error, Limits, Options, read};
+
+    const BEYOND: &str = "The YAML says more than this application reads.";
+    const LARGER: &str = file::larger(Held::ReadAndWritten);
 
     lunarlight_problem::codes! {
         index: "https://acme.example/errors",
