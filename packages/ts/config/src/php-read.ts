@@ -5,6 +5,8 @@
 // out when it runs names nothing, and neither do the elements after it with none. Arrays are read
 // on a stack of their own, at most `PHP_MOST_DEPTH` deep.
 
+import { lower } from '@nightworksio/lunarlight-bytes';
+
 import { type Quote, said } from './php-literal.ts';
 import { deepest, type Ended, Refusal, Scan } from './php-scan.ts';
 
@@ -122,8 +124,8 @@ class Open {
 /** @internal The array `text` returns. */
 export function readArray(text: string): PhpArray {
     const scan = new Scan(text);
-    const lower = asciiLower(text);
-    const tag = lower.indexOf('<?php');
+    const small = lower(text);
+    const tag = small.indexOf('<?php');
     if (tag < 0) {
         throw new Refusal('php_no_array', 0);
     }
@@ -139,7 +141,7 @@ export function readArray(text: string): PhpArray {
         // `$return` and `->return` are names of PHP's own, and no statement.
         const before = text[at - 1];
         const own = before === '$' || before === '>' || before === ':';
-        if (depth === 0 && !own && lower.slice(at, end) === 'return') {
+        if (depth === 0 && !own && small.slice(at, end) === 'return') {
             return returned(scan, end);
         }
         depth = deeper(depth, character, at);
@@ -176,18 +178,13 @@ function deeper(depth: number, character: string, at: number): number {
     return depth - 1;
 }
 
-/** `text` with ASCII's capitals small, and nothing else changed, so that each index stays. */
-function asciiLower(text: string): string {
-    return text.replaceAll(/[A-Z]/gu, (letter) => letter.toLowerCase());
-}
-
 /** Where the array at `at` opens, after its bracket, and whether it is `array(…)`; nothing for none. */
 function opening(scan: Scan, at: number): [number, boolean] | undefined {
     if (scan.text[at] === '[') {
         return [at + 1, false];
     }
     const end = scan.name(at);
-    if (asciiLower(scan.text.slice(at, end)) !== 'array') {
+    if (lower(scan.text.slice(at, end)) !== 'array') {
         return undefined;
     }
     const bracket = scan.space(end);
@@ -286,7 +283,7 @@ function arrowFunction(scan: Scan, at: number): boolean {
     }
     const word = (from: number): [string, number] => {
         const end = scan.name(from);
-        return [asciiLower(scan.text.slice(from, end)), end];
+        return [lower(scan.text.slice(from, end)), end];
     };
     const [first, end] = word(start);
     const named = first === 'static' ? word(scan.space(end))[0] : first;
@@ -366,11 +363,11 @@ function keyName(scan: Scan, start: number, end: number): string | undefined {
     if (!/^\d/u.test(digits)) {
         return undefined;
     }
-    const lower = digits.replaceAll('_', '').toLowerCase();
+    const small = lower(digits.replaceAll('_', ''));
     const [radix, prefix, allowed] = RADIXES.find(
-        ([, prefix]) => lower.length > prefix.length && lower.startsWith(prefix),
+        ([, prefix]) => small.length > prefix.length && small.startsWith(prefix),
     ) ?? [10, '', /^\d+$/u];
-    const body = lower.slice(prefix.length);
+    const body = small.slice(prefix.length);
     if (!allowed.test(body)) {
         return undefined;
     }
