@@ -147,5 +147,15 @@ pub const MESSAGES: [(&str, &str); 3] = [
     ("nl.toml", include_str!("../messages/nl.toml")),
 ];
 
+/// Every catalog a refusal of a sign-in or of an access token is told by, for
+/// an application to add each of.
+#[cfg(feature = "oauth")]
+pub const CATALOGS: [[(&str, &str); 3]; 2] = [lunarlight_signin::MESSAGES, MESSAGES];
+
+/// Every catalog a refusal of a sign-in is told by, for an application to add
+/// each of.
+#[cfg(not(feature = "oauth"))]
+pub const CATALOGS: [[(&str, &str); 3]; 1] = [lunarlight_signin::MESSAGES];
+
 #[cfg(test)]
 mod testing;

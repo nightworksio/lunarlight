@@ -206,7 +206,7 @@ fn a_route_names_the_scopes_it_needs() {
     assert_eq!(lacks.headers()[CACHE_CONTROL], "private, no-store");
     let document = body(&lacks);
     assert!(
-        document.ends_with(r#","kind":"insufficient_scope"}"#),
+        document.contains(r#","kind":"insufficient_scope","message":{"#),
         "{document}"
     );
     assert!(run(app.start(Runs::nothing())).is_ok());

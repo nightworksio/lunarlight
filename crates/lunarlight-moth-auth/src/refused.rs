@@ -67,12 +67,16 @@ impl std::error::Error for AuthRefusal {}
 /// application that names a code for it.
 impl From<AuthRefusal> for FeatureRefusal {
     fn from(refusal: AuthRefusal) -> Self {
+        let (sentence, explained) = (refusal.sentence(), refusal.explained());
         let [what, means, todo] = refusal.explanation();
         let (kind, status, cause) = (refusal.kind(), refusal.status(), refusal.cause());
         let (challenge, retry_after) = (refusal.challenge(), refusal.retry_after());
-        let refused = Self::new(refusal, kind, status)
-            .because(cause)
-            .explained(what, means, todo);
+        let refused = Self::new(refusal, kind, status).because(cause);
+        // One that has no message is told in English whole.
+        let refused = match sentence {
+            Some(sentence) => refused.saying(sentence, explained),
+            None => refused.explained(what, means, todo),
+        };
         let challenge = challenge.and_then(|said| HeaderValue::from_str(&said).ok());
         let refused = match challenge {
             Some(challenge) => refused.header(WWW_AUTHENTICATE, challenge),

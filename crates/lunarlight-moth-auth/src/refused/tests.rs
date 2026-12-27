@@ -92,8 +92,12 @@ fn a_refusal_of_the_engine_is_answered_as_a_problem_with_its_status_and_headers(
             document.starts_with(r#"{"type":"about:blank","#),
             "{document}"
         );
-        let ending = format!(r#","kind":"{kind}"}}"#);
-        assert!(document.ends_with(&ending), "{document}");
+        // Each is told by its id, but for a setting of the application's own.
+        let named = if kind == "state" { "other_state" } else { kind };
+        let id = format!(r#""detail":{{"id":"signin.refused.{named}","arguments":{{}}}}"#);
+        assert_eq!(document.contains(&id), kind != "setting", "{document}");
+        let written = format!(r#","kind":"{kind}""#);
+        assert!(document.contains(&written), "{document}");
     }
 }
 

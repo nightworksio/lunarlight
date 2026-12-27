@@ -93,7 +93,7 @@ fn bearer_tokens_held_to_sessions_are_ended_with_their_subject_s() {
     );
     let document = String::from_utf8_lossy(ended.body()).into_owned();
     assert!(
-        document.ends_with(r#","kind":"bearer_ended"}"#),
+        document.contains(r#","kind":"bearer_ended","message":{"#),
         "{document}"
     );
     // An application whose tokens outlive a reset takes it still.
