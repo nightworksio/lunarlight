@@ -244,6 +244,10 @@ database, `sqlite:default` for Spin's own, and one that is not set keeps
 the component from starting. An application that names its database itself
 answers `Config::new(Backend::sqlite("default"))`.
 
+Settings kept in Spin's variables, which a vault may keep, are read with
+`Reader::new(&Variables)`. Spin names a variable in lower case, so
+`DATABASE_URL` is the variable `database_url`.
+
 Jobs and queues run on Spin's cron trigger, which `spin.toml` binds to the
 component:
 
@@ -284,6 +288,17 @@ Sessions fit in a DynamoDB table of one region, through
 [`lunarlight-store-dynamodb`](../../crates/lunarlight-store-dynamodb/README.md)
 and the client `egress` gives. It takes any client by its types, and no test
 runs it on Compute yet.
+
+The service's settings are in a Config Store and a Secret Store, read through
+the same `Reader`. One that is in both is refused:
+
+<!-- from: standalone/lunarlight-moth-fastly/examples/service.rs -->
+
+```rust
+fn stores() -> Result<Stores, Unopened> {
+    Stores::new().config("moth-config")?.secrets("moth-secrets")
+}
+```
 
 ## AWS Lambda
 

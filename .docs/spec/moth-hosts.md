@@ -450,6 +450,10 @@ WebSocket:
   future answers the `Config` the host is opened with, as a native process
   is handed one. It says how long SQLite is waited for, the certificate
   authority of the Postgres server, and how the queues are polled.
+- **Its settings.** The component's environment, or Spin's variables, which
+  a vault may keep: `Variables` is `secret`'s port over them. Spin names a
+  variable in lower case, so the setting `DATABASE_URL` is `database_url`,
+  and a name no variable has is a fault told with the rest.
 - **Its database.** `Config::read` asks for `DATABASE_URL` through the
   `Reader` that reads the application's own settings: a Postgres server, `postgres://…`, or a SQLite
   database of Spin's, `sqlite:` and its label. One that is not set is
@@ -509,6 +513,11 @@ under `standalone/` (ADR-0006), beside the two adapters it names by path.
 - **No executor.** Fastly answers each call before the program runs on,
   so nothing waits: the start and the answer are each polled once. For
   the same reason it holds no connection, and `serve` takes an `App<C>`.
+- **Its settings.** `Stores` is `secret`'s port over a Config Store and a
+  Secret Store the service is linked to, read through the one `Reader`. A
+  setting in both is refused, a store that does not answer is not made up
+  for by the other, and a name neither can hold, of more than 255 characters
+  or of others than letters, digits, `.`, `_` and `-`, is told with the rest.
 - **Its queue.** Compute has no queue and no timer. A `Service` made with
   `Service::polling` hands a batch of the queue it keeps in its KV store to
   the application's consumers once each answer is sent, so a message waits
