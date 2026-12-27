@@ -219,8 +219,10 @@ timestamp('2026-01-01T00:00:00.5+01:00'); // 1767222000500000000n
   keeps the cursor as it was; `cursor(remembered)` is the cursor the next
   poll reads with, keeping the ids at its mark. A listing not ordered by
   time, newest first, is read whole (`ReadBack.whole`): every page up to the
-  most, whatever a page holds, the first asked for with no validators. A
-  count that is no whole number of none or more is a `RangeError`.
+  most, whatever a page holds, the first asked for with no validators, or
+  with them where it is made `conditional`. A `304` says that nothing
+  changed only where the page was asked with one (`unchanged`), and is a
+  refusal else. A count that is no whole number of none or more is a `RangeError`.
 - Byte ranges, as RFC 9110 §14 has them: `ByteRanges.read` reads a
   `Range` and `ContentRange.read` a `Content-Range`, each refusal a
   `ByteRangeError` naming its kind and byte, and each is written back in

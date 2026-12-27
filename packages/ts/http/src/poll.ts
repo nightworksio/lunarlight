@@ -105,6 +105,19 @@ export class Validators {
         }
         return asked;
     }
+
+    /**
+     * Whether `response`, the answer to a request {@link asked} with these, says that nothing
+     * changed since them: a `304`, where there is one of them to ask with.
+     *
+     * A server may answer `304` to a request that carried none. It says nothing there: whoever holds
+     * nothing would take an empty copy, or an old one, for the answer. So it is no success then, and
+     * a caller refuses it as it refuses any other.
+     */
+    unchanged(response: HttpResponse): boolean {
+        const asks = this.etag !== undefined || this.lastModified !== undefined;
+        return asks && response.status === 304;
+    }
 }
 
 /**
@@ -275,6 +288,8 @@ export class Polled<T> {
  */
 export class ReadBack {
     readonly #before: Cursor;
+    /** What the first page is asked only for a change since: none where the read is whole. */
+    #asked: Validators;
     readonly #most: number;
     #pages = 0;
     #first: First = 'unread';
@@ -301,6 +316,7 @@ export class ReadBack {
      */
     constructor(before: Cursor, mostPages: number) {
         this.#before = before;
+        this.#asked = before.validators;
         this.#most = Math.max(counted(mostPages, 'the most pages'), 1);
     }
 
@@ -318,39 +334,57 @@ export class ReadBack {
      * there, and would otherwise find every item past the first page fresh.
      *
      * The next cursor keeps the first page's validators all the same, as they are harmless to a read
-     * that never asks with them. A caller whose listing's first page does say whether anything
-     * changed, as a listing held to what changed since the mark says where it is ordered by time,
-     * asks for it with the cursor's own {@link Cursor.asked}, and an answer that nothing changed ends
-     * the read, as it ends any.
+     * that never asks with them, and one that is {@link conditional} does.
      *
      * @throws {RangeError} where `mostPages` is no count
      */
     static whole(before: Cursor, mostPages: number): ReadBack {
         const read = new ReadBack(before, mostPages);
         read.#until = 'end';
+        read.#asked = new Validators();
         return read;
     }
 
     /**
+     * This read, asking for the first page only where it changed since the poll before, as a read
+     * that is not whole asks: for a listing read whole whose first page says all the same whether
+     * anything changed, as one held to what changed since the mark says where it is ordered by time.
+     */
+    conditional(): this {
+        this.#asked = this.#before.validators;
+        return this;
+    }
+
+    /**
      * `request` for the first page, asking only for what changed since the poll before, or as it is
-     * where the read is whole.
+     * where the read is whole and not {@link conditional}.
      */
     asked(request: HttpRequest): HttpRequest {
-        return this.#until === 'end' ? request : this.#before.asked(request);
+        return this.#asked.asked(request);
+    }
+
+    /**
+     * Whether `response`, the answer to the request for the first page, says that nothing changed
+     * since the poll before, as {@link Validators.unchanged} says of those the page was asked with:
+     * not where it was asked with none, nor of a later page.
+     */
+    unchanged(response: HttpResponse): boolean {
+        return this.#first === 'unread' && this.#asked.unchanged(response);
     }
 
     /**
      * Weighs the page `response` answered, which lists `items`, and says whether to read the page
      * after it: where the poll before read something, while no item the page lists is one it had
      * read, or, where the read is whole, whatever the page lists. A first page that answers that
-     * nothing changed ends the read, the cursor kept as it was. A page that is no success ends it
+     * nothing changed, as {@link unchanged} says, ends the read, the cursor kept as it was. A page that is no success ends it
      * too, its items passed over; a later one cuts it, as what lies past it is left unread.
      */
     page(response: HttpResponse, items: readonly Stamped[]): boolean {
         const first = this.#first === 'unread';
+        const unchanged = this.unchanged(response);
         this.#pages += 1;
         this.#onward = false;
-        if (first && response.status === 304) {
+        if (unchanged) {
             this.#first = 'unchanged';
             return false;
         }

@@ -395,12 +395,53 @@ test('a whole read reads past an id seen and asks with no validators', () => {
     expect(firstPoll.page(ok(), first)).toBe(true);
     expect(firstPoll.onward('end')).toBeUndefined();
     expect(firstPoll.cut).toBe(false);
-    // Where the caller asks with the cursor's validators, nothing changed ends the read.
-    const unchanged = ReadBack.whole(before, 4);
+    expect(() => ReadBack.whole(before, -1)).toThrow(RangeError);
+});
+
+test('a whole read that is conditional ends where nothing changed', () => {
+    const before = new Cursor(new Validators('"1"', 'then'), undefined, ['v1']);
+    const unchanged = ReadBack.whole(before, 4).conditional();
+    expect(sent(unchanged.asked(request()))).toEqual(sent(before.asked(request())));
     expect(unchanged.page(answer(304), [])).toBe(false);
     expect(unchanged.changed).toBe(false);
     expect(unchanged.cursor(500)).toBe(before);
-    expect(() => ReadBack.whole(before, -1)).toThrow(RangeError);
+    // It is whole all the same.
+    const read = ReadBack.whole(before, 4).conditional();
+    expect(read.page(ok(), [new Stamped('v1', undefined)])).toBe(true);
+});
+
+test('an answer that nothing changed which nobody asked for is a refusal', () => {
+    const unasked = answer(304, [['ETag', '"f"']]);
+    expect(new Validators().unchanged(unasked)).toBe(false);
+    for (const held of [new Validators('"e"'), new Validators(undefined, 'then')]) {
+        expect(held.unchanged(unasked)).toBe(true);
+        expect(held.unchanged(ok())).toBe(false);
+    }
+    // One holds no validators, and one asks with none.
+    const nothing = marked('2026-01-01T00:00:00Z');
+    const held = new Cursor(new Validators('"e"'), undefined, ['a']);
+    for (const [before, read] of [
+        [nothing, new ReadBack(nothing, 4)],
+        [held, ReadBack.whole(held, 4)],
+    ] as const) {
+        expect(read.unchanged(unasked)).toBe(false);
+        expect(read.page(unasked, [])).toBe(false);
+        expect([read.changed, read.cut]).toEqual([true, false]);
+        expect(read.cursor(500)).toBe(before);
+    }
+});
+
+test('a later page that answers that nothing changed is a refusal, whatever the read holds', () => {
+    const before = new Cursor(new Validators('"e"'), at('2026-01-01T00:00:00Z'), ['a']);
+    const read = new ReadBack(before, 4);
+    const unchanged = answer(304);
+    expect(read.unchanged(unchanged)).toBe(true);
+    expect(read.page(ok(), listing('2026-01-05T00:00:00Z'))).toBe(true);
+    // It was asked for with no validators, as only the first page is asked with them.
+    expect(read.unchanged(unchanged)).toBe(false);
+    expect(read.page(unchanged, [])).toBe(false);
+    expect([read.changed, read.cut]).toEqual([true, true]);
+    expect(read.cursor(500)).toBe(before);
 });
 
 test('what a poll found is its items, its next cursor and how the read went', () => {
@@ -413,7 +454,7 @@ test('what a poll found is its items, its next cursor and how the read went', ()
     read.cutShort();
     expect(read.cut).toBe(true);
     expect(read.polled([], 500).cut()).toBe(true);
-    const unchanged = new ReadBack(marked('2026-01-02T00:00:00Z'), 4);
+    const unchanged = new ReadBack(new Cursor(new Validators('"1"')), 4);
     unchanged.page(answer(304), []);
     expect(unchanged.polled([], 500).changed()).toBe(false);
 });

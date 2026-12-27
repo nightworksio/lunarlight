@@ -852,7 +852,7 @@ function decimal(at: bigint | undefined): string | null {
  * the ids of the items fresh to the poll, and the cursor it leaves.
  */
 function poll(input: Fields): unknown {
-    fields(input, ['case', 'cursor', 'most_pages', 'remembered', 'whole', 'pages']);
+    fields(input, ['case', 'cursor', 'most_pages', 'remembered', 'whole', 'conditional', 'pages']);
     const kept = fields(input['cursor'], ['etag', 'last_modified', 'mark', 'seen']);
     const mark = nullable(kept['mark']);
     const cursor = new Cursor(
@@ -863,6 +863,9 @@ function poll(input: Fields): unknown {
     const most = number(input['most_pages']);
     const read =
         input['whole'] === true ? ReadBack.whole(cursor, most) : new ReadBack(cursor, most);
+    if (input['conditional'] === true) {
+        read.conditional();
+    }
     const found: string[] = [];
     const asked = read.asked(
         httpRequest({ method: 'GET', url: SecretText.of('https://api.example/items') }),
