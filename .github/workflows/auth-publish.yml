@@ -32,8 +32,8 @@
 # Without the last two, an attestation made by a run of any workflow, from
 # any branch of the repository, would pass.
 #
-# The euclid platform installs the package at that exact version, with the
-# integrity its lockfile keeps.
+# Whoever installs the package takes that exact version, with the integrity
+# their lockfile keeps.
 name: auth-publish
 
 on:
