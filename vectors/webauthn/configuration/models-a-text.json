@@ -1,0 +1,10 @@
+{
+  "component": "webauthn",
+  "case": "configuration/models-a-text",
+  "input": {
+    "configuration": "{\"formats\":[\"packed\"],\"id\":\"example.org\",\"models\":\"all\",\"name\":\"Example\",\"origins\":[\"https://example.org\"]}"
+  },
+  "expect": {
+    "error": "configuration"
+  }
+}

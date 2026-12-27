@@ -1,0 +1,10 @@
+{
+  "component": "webauthn",
+  "case": "models/not-json",
+  "input": {
+    "models": "{"
+  },
+  "expect": {
+    "error": "models"
+  }
+}
