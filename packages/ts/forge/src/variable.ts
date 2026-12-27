@@ -11,11 +11,11 @@ import { saidIn, written } from './answer.ts';
 import { type Members, bodyOf } from './body.ts';
 import { Acting, Get } from './flow.ts';
 import { type Forge, sizedBy } from './forge.ts';
-import { type End, Listing } from './listing.ts';
+import { Listing } from './listing.ts';
 import type { Moment } from './moment.ts';
 import { ForgeError } from './error.ts';
 import { segment } from './names.ts';
-import { atAny, items, maybeNumber, maybeText, members, needed, root, text } from './read.ts';
+import { atAny, items, maybeText, members, needed, root, text } from './read.ts';
 import type { Repository } from './repository.ts';
 
 /** How many variables GitHub lists on a page at most, whatever a page asks for. */
@@ -146,24 +146,12 @@ export class Variable {
 inspectedAs(Variable, 'Variable', (one) => one.toJSON());
 
 /**
- * The variables one page of `forge`'s lists, and how many: GitHub's as its `variables`, with how
- * many it lists in all where the page says, its `total_count`. GitLab says it in its `X-Total`,
- * which the listing reads.
+ * The variables one page of `forge`'s lists, and how many: GitHub's as its `variables`.
  */
-function page(
-    forge: Forge,
-    body: string,
-): Page<Variable> | readonly [readonly Variable[], number, End, number] {
+function page(forge: Forge, body: string): Page<Variable> {
     const node = root(body);
-    if (forge !== 'github') {
-        const listed = items(node);
-        return [listed.map((one) => Variable.read(forge, one)), listed.length];
-    }
-    const found = members(node);
-    const listed = items(needed(found, 'variables'));
-    const read = listed.map((one) => Variable.read(forge, one));
-    const total = maybeNumber(found, 'total_count');
-    return total === undefined ? [read, listed.length] : [read, listed.length, 'paged', total];
+    const listed = items(forge === 'github' ? needed(members(node), 'variables') : node);
+    return [listed.map((one) => Variable.read(forge, one)), listed.length];
 }
 
 /** The variable `forge` answered with. */

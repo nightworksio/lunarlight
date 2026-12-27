@@ -9,7 +9,7 @@ import {
     PullRequest,
 } from '@nightworksio/lunarlight-forge';
 import { queried } from '@nightworksio/lunarlight-forge/family/ask';
-import { type End, pageSize } from '@nightworksio/lunarlight-forge/family/listing';
+import { pageSize } from '@nightworksio/lunarlight-forge/family/listing';
 import {
     type Members,
     beforeLast,
@@ -134,21 +134,10 @@ function foundAmong(forge: Forge, nodes: readonly Node[]): Located<Detailed>[] {
     return nodes.flatMap((node) => found(forge, node) ?? []);
 }
 
-/**
- * The open pull requests one page of GitHub's search lists, how many items it lists in all, and
- * how many the search found, where it says.
- */
-function searched(
-    forge: Forge,
-    body: string,
-):
-    | readonly [readonly Located<Detailed>[], number]
-    | readonly [readonly Located<Detailed>[], number, End, number] {
-    const answer = members(root(body));
-    const total = maybeNumber(answer, 'total_count');
-    const nodes = listed(answer, 'items');
-    const pulls = foundAmong(forge, nodes);
-    return total === undefined ? [pulls, nodes.length] : [pulls, nodes.length, 'paged', total];
+/** The open pull requests one page of GitHub's search lists, and how many items it lists in all. */
+function searched(forge: Forge, body: string): readonly [readonly Located<Detailed>[], number] {
+    const nodes = listed(members(root(body)), 'items');
+    return [foundAmong(forge, nodes), nodes.length];
 }
 
 /** The merge request `node`, as GitLab lists a group's, with the project its reference names. */

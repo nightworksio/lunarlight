@@ -72,6 +72,18 @@ describe('a listing asked again by its validators', () => {
         ]);
     });
 
+    test('a listing the forge counts more of than its pages list is not whole', () => {
+        const counted = { ...released('"2"', 'v1'), headers: [['X-Total', '7']] } as const;
+        const gitlab = Api.gitlab().repository('a/b').releases();
+        const body = '[{"tag_name":"v1","_links":{"self":"https://gitlab.com/a/b/-/releases/v1"}}]';
+        const { came } = driven(gitlab.relisted([]), [{ ...counted, body }][Symbol.iterator]());
+        if (came === undefined || 'failed' in came || typeof came.found !== 'object') {
+            throw new Error('a short page ends the listing');
+        }
+        const { listed } = came.found;
+        expect([listed.items().length, listed.whole(), listed.total()]).toEqual([1, false, 7]);
+    });
+
     test('a page asked whatever it holds that did not change is refused', () => {
         const two = new Limits().page(2);
         expect(kindOf(() => relisted(two, ['"1"'], [released('"2"', 'v2', 'v1'), UNCHANGED]))).toBe(

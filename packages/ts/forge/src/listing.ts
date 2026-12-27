@@ -24,13 +24,14 @@ import type { Api } from './api.ts';
 import { checked } from './answer.ts';
 import type { Members, Sent } from './body.ts';
 import { ForgeError } from './error.ts';
-import type { Forge, Limits } from './forge.ts';
+import { type Forge, type Limits, sizedBy } from './forge.ts';
 import type { Page, Weighed } from './account.ts';
 import { endpoint, graphqlRequest } from './graphql.ts';
 import { Moment } from './moment.ts';
 import type { OwnedRepository } from './owned.ts';
 import type { Package } from './package.ts';
 import { Poll } from './poll.ts';
+import { maybeNumber, members, root } from './read.ts';
 import { Relisting } from './relisted.ts';
 
 /**
@@ -56,7 +57,9 @@ export class Listed<T> {
 
     /**
      * Whether they are every item the forge lists: not where the listing stopped at the most items
-     * or pages it reads, with more to read.
+     * or pages it reads, with more to read, nor where the forge counts more than its pages listed,
+     * as where a proxy drops the `Link` to the next, or lists no more than some number of a kind and
+     * the pages reach it.
      */
     whole(): boolean {
         return this.#whole;
@@ -65,8 +68,8 @@ export class Listed<T> {
     /**
      * How many items the forge said the listing holds, as its first page said: GitHub's
      * `total_count` of a listing that counts them, such as a search, GitLab's `X-Total` of any
-     * listing it pages by number, and a GraphQL connection's `totalCount` where its query asks for
-     * it. Nothing where the forge did not say, as GitLab does not of a listing past ten thousand
+     * listing it pages by number, Forgejo's `X-Total-Count` or `total_count`, and a GraphQL
+     * connection's `totalCount` where its query asks for it. Nothing where the forge did not say, as GitLab does not of a listing past ten thousand
      * items. It may differ from the items read: they may stop at the most items or pages read, and
      * a forge counts what it lists, which a listing may leave some of out, as GitHub's issues leave
      * out its pull requests.
@@ -88,12 +91,12 @@ export type End = 'paged' | 'last' | 'cut';
 
 /**
  * What reads one page of a listing, and where the listing stands after it, `paged` where it does not
- * say, and how many the whole listing holds, where the page says, as GitHub's `total_count` does.
+ * say.
  */
 export type PageReader<T> = (
     forge: Forge,
     body: string,
-) => Page<T> | readonly [readonly T[], number, End] | readonly [readonly T[], number, End, number];
+) => Page<T> | readonly [readonly T[], number, End];
 
 /** What weighs each item one page of a listing lists, as a poll weighs it. */
 export type Weigher<T> = (forge: Forge, body: string) => readonly Weighed<T>[];
@@ -204,6 +207,10 @@ export class Listing<T> implements Flow<Listed<T> | undefined> {
     #found: T[] = [];
     /** How many the listing holds, as its first page said. */
     #total: number | undefined;
+    /** How many items the pages read list, those left out among them. */
+    #listed = 0;
+    /** The most items the forge lists, however many there are. */
+    #endsAt: number | undefined;
 
     /**
      * The listing of `first`, the URL of its first page below `api`, each page read by `read`,
@@ -421,6 +428,17 @@ export class Listing<T> implements Flow<Listed<T> | undefined> {
     }
 
     /**
+     * The same listing, of which the forge lists at most `most` items, however many there are.
+     *
+     * @internal
+     */
+    endingAt(most: number): Listing<T> {
+        const listing = this.#with(this.#first);
+        listing.#endsAt = most;
+        return listing;
+    }
+
+    /**
      * The same listing, its first page asking for `name=value` too.
      *
      * @internal
@@ -522,11 +540,12 @@ export class Listing<T> implements Flow<Listed<T> | undefined> {
                 throw new ForgeError('missing');
             }
             const weighed = graphed.weighed;
-            this.#counted(graphed.total);
+            const listed = (graphed.items ?? weighed).length;
+            this.#count(listed, graphed.total);
             const end: Read<T>['end'] =
                 graphed.after === undefined ? 'last' : { after: graphed.after };
             const items = graphed.items ?? (weighing ? [] : present(weighed));
-            return { items, weighed, listed: weighed.length, end };
+            return { items, weighed, listed, end };
         }
         const { status } = response;
         if (this.onFirst() && (status === 404 || status === this.#absent)) {
@@ -536,10 +555,11 @@ export class Listing<T> implements Flow<Listed<T> | undefined> {
         const weigh = this.#polling?.weigh;
         if (weighing && weigh !== undefined) {
             const weighed = weigh(forge, body);
+            this.#count(weighed.length, counted(forge, response, body));
             return { items: [], weighed, listed: weighed.length, end: 'paged' };
         }
-        const [items, listed, end = 'paged', total] = read(forge, body);
-        this.#counted(total ?? (forge === 'gitlab' ? xTotal(response) : undefined));
+        const [items, listed, end = 'paged'] = read(forge, body);
+        this.#count(listed, counted(forge, response, body));
         return { items, weighed: [], listed, end };
     }
 
@@ -552,18 +572,35 @@ export class Listing<T> implements Flow<Listed<T> | undefined> {
         return this.#total;
     }
 
-    /** Keeps `total` as how many the listing holds, where the page read is the first. */
-    #counted(total: number | undefined): void {
+    /**
+     * Counts the `listed` items of the page read, and keeps `total` as how many the listing holds
+     * where the page is the first.
+     */
+    #count(listed: number, total: number | undefined): void {
         if (this.onFirst()) {
+            this.#listed = 0;
             this.#total = total;
         }
+        this.#listed += listed;
+    }
+
+    /**
+     * Whether the forge says or is known to hold more than the `listed` items its pages listed, at
+     * the page that leads to no next.
+     *
+     * @internal
+     */
+    holdsMore(listed: number): boolean {
+        const counted = this.#total !== undefined && listed < this.#total;
+        return counted || (this.#endsAt !== undefined && listed >= this.#endsAt);
     }
 
     /**
      * Where the listing goes after the page `response` answered, which its reader read to `end`
      * and `listed` items in all: on to the page after it; to its end; or nowhere it can follow,
-     * where the forge listed only part of it and lists no more, or where its next page is outside
-     * the API and the limits stop there, as `Limits.stopOutside` says.
+     * where the forge listed only part of it and lists no more, as {@link Listing.holdsMore} says
+     * too, or where its next page is outside the API and the limits stop there, as
+     * `Limits.stopOutside` says.
      *
      * @internal
      * @throws {ForgeError} where the page names a next page that cannot be read, or one outside its
@@ -573,37 +610,48 @@ export class Listing<T> implements Flow<Listed<T> | undefined> {
         if (end === 'cut') {
             return 'unfollowed';
         }
-        if (end === 'last') {
-            return 'end';
-        }
-        if (end !== 'paged') {
+        if (typeof end === 'object') {
             return { page: { after: end.after } };
         }
-        const next = this.#next(response, listed);
-        if (next === 'unfollowed') {
-            return next;
+        const next = end === 'last' ? undefined : this.#next(response, listed);
+        if (next === undefined) {
+            return this.holdsMore(this.#listed) ? 'unfollowed' : 'end';
         }
-        return next === undefined ? 'end' : { page: { at: next } };
+        return next === 'unfollowed' ? next : { page: { at: next } };
     }
 
     /**
-     * How many items a full page lists: as many ids as a poll's next cursor remembers.
+     * How many items the first page asks for, read from its URL, so that a full page is told by the
+     * number that was asked for whatever listing asks for one of its own; nothing where the URL
+     * names none.
+     */
+    #asked(): number | undefined {
+        const named = `${sizedBy(this.forge())}=`;
+        const size = this.#first.split(/[?&]/u).find((pair) => pair.startsWith(named));
+        return size === undefined ? undefined : Number(size.slice(named.length));
+    }
+
+    /**
+     * How many items a page lists at most: as many as it asks for, which a GraphQL connection asks in
+     * its variables, and as many ids as a poll's next cursor remembers.
      *
      * @internal
      */
     pageSize(): number {
-        return this.#api.readWithin().pageOn(this.#api.forge());
+        return this.#asked() ?? this.#api.readWithin().pageOn(this.#api.forge());
     }
 
     /**
      * Whether a page that lists `listed` items in all may have a page after it, where no `Link`
-     * says: on GitHub and GitLab a full page, and on Forgejo any page that lists anything, as
-     * Forgejo lists no more than its operator allows, which may be fewer than were asked for.
+     * says: on GitHub and GitLab a full page, which is any that lists anything where none was asked
+     * for a size, and on Forgejo any page that lists anything, as Forgejo lists no more than its
+     * operator allows, which may be fewer than were asked for.
      *
      * @internal
      */
     full(listed: number): boolean {
-        return this.#api.forge() === 'forgejo' ? listed > 0 : listed >= this.pageSize();
+        const full = this.forge() === 'forgejo' ? undefined : this.#asked();
+        return listed >= (full ?? 1);
     }
 
     /**
@@ -692,7 +740,9 @@ export class Listing<T> implements Flow<Listed<T> | undefined> {
 
     /** The same listing, its first page at `first`, and none of its pages read. */
     #with(first: string): Listing<T> {
-        return new Listing(this.#api, first, this.#read, this.#polling, this.#absent);
+        const listing = new Listing(this.#api, first, this.#read, this.#polling, this.#absent);
+        listing.#endsAt = this.#endsAt;
+        return listing;
     }
 
     /**
@@ -722,13 +772,36 @@ export class Listing<T> implements Flow<Listed<T> | undefined> {
     }
 }
 
+/** The header each forge that has one counts a listing paged by number in. */
+const TOTALS: Partial<Record<Forge, string>> = { gitlab: 'x-total', forgejo: 'x-total-count' };
+
 /**
- * How many items a GitLab listing paged by number holds, as its `X-Total` says: a whole number of
- * none or more, no larger than 2^53 − 1, written in decimal digits alone. GitLab leaves it out, or
+ * How many items a listing paged by number holds, where `response`, its first page, says: by
+ * GitLab's `X-Total`, Forgejo's `X-Total-Count`, or the `total_count` of a page that is an object,
+ * as GitHub's is and some of Forgejo's.
+ */
+function counted(forge: Forge, response: HttpResponse, body: string): number | undefined {
+    const named = TOTALS[forge];
+    return (named === undefined ? undefined : totalIn(response, named)) ?? totalCount(body);
+}
+
+/** The `total_count` of the object `body` is, where it is one that says it. */
+function totalCount(body: string): number | undefined {
+    try {
+        return maybeNumber(members(root(body)), 'total_count');
+    } catch {
+        // A page that is a list says none, and a count that is no number says nothing.
+        return undefined;
+    }
+}
+
+/**
+ * How many items the header `name` of `response` says a listing holds: a whole number of none or
+ * more, no larger than 2^53 − 1, written in decimal digits alone. GitLab leaves its own out, or
  * empty, of a listing past ten thousand items, which it does not count.
  */
-function xTotal(response: HttpResponse): number | undefined {
-    const written = headerOf(response, 'x-total');
+function totalIn(response: HttpResponse, name: string): number | undefined {
+    const written = headerOf(response, name);
     if (written === undefined || !/^\d+$/u.test(written)) {
         return undefined;
     }

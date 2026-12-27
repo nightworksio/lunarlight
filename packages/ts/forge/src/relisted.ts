@@ -148,7 +148,8 @@ export class Relisting<T> implements Flow<Relisted<T> | undefined> {
         const end: End | { readonly after: string } | undefined = last?.end;
         const goesOn = end === 'paged' && last !== undefined && this.#listing.full(last.listed);
         if (!goesOn) {
-            return this.#done(end !== 'cut');
+            const listed = this.#read.reduce((sum, page) => sum + page.listed, 0);
+            return this.#done(end !== 'cut' && !this.#listing.holdsMore(listed));
         }
         const items = this.#read.reduce((sum, page) => sum + page.items.length, 0);
         if (items >= limits.mostItems() || this.#asking >= limits.mostPages()) {
