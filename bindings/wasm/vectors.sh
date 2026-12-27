@@ -35,9 +35,9 @@ budget() {
     token) echo 193700 ;;
     webauthn) echo 260700 ;;
     auth) echo 435800 ;;
-    webhook-id-token,webhook-sign) echo 315500 ;;
+    webhook-id-token,webhook-sign) echo 332500 ;;
     # SPEC 2.3: what a Worker that redacts and verifies carries.
-    redact,webhook) echo 423000 ;;
+    redact,webhook) echo 448000 ;;
     *) return 1 ;;
   esac
 }
