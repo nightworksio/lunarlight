@@ -138,8 +138,7 @@ func started() (*instance, error) {
 		return nil, engine.unusable
 	}
 	if engine.runtime == nil {
-		runtime := wazero.NewRuntimeWithConfig(background, wazero.NewRuntimeConfig())
-		compiled, err := runtime.CompileModule(background, binary)
+		runtime, compiled, err := compile()
 		if err != nil {
 			engine.unusable = fault("the engine cannot be compiled: " + err.Error())
 			return nil, engine.unusable

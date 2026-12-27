@@ -36,10 +36,19 @@ rest, and its value is read by `Expose` alone.
 
 The module embeds the engine, `internal/native/lunarlight.wasm`, at the
 module's version, and a package refuses an engine of another. It is
-compiled once, when a package first calls it, and runs one call at a
-time. A handle that holds something of the engine's, such as a redactor,
-is freed when the garbage collector finds it unreachable, or at once by
-its `Close`.
+compiled once, on every core, when a package first calls it, and runs one
+call at a time. A handle that holds something of the engine's, such as a
+redactor, is freed when the garbage collector finds it unreachable, or at
+once by its `Close`.
+
+Compiling it takes 0.7 s on four cores and 1.7 on one, whichever packages a
+program uses.
+
+One engine for all is the least in all. On those four cores a component by
+itself would take 46 ms (`secret`, `problem`) to 285 (`cassette`), and all
+twelve apart take 3.6 s on one core where the one takes 1.7, as they share
+much. Go cannot pick an engine by the packages a program imports together, so
+two of them would mean two engines in one process.
 
 What a component refuses is an error of its own; what no component names
 is a `*lunarlight.Error` of kind `request`, `unanswered` or `fault`. A
