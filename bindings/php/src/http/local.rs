@@ -76,6 +76,14 @@ impl Listening {
         Ok(i64::from(held(self.0.as_ref())?.port()))
     }
 
+    /// Whether a request to `url` is to this machine itself, by the host it
+    /// is written with: `localhost` or a name under it, or a loopback
+    /// address, whatever its port.
+    #[php(sensitive(url))]
+    pub fn stays_here(url: &str) -> bool {
+        lunarlight_http::local::stays_here(url)
+    }
+
     /// That a request with `headers` came to where this listens: one
     /// `Host`, naming a name it answers to at its port, and at most one
     /// `Origin`, `http` or `https` and nothing but the scheme and the

@@ -419,6 +419,15 @@ namespace Lunarlight\Http {
         }
 
         /**
+         * Whether a request to `$url` is to this machine itself, which no network carries: an `http`
+         * or `https` URL whose host is `localhost` or a name under it, or a loopback address,
+         * whatever its port. It is told by the host as it is written.
+         */
+        public static function staysHere(#[SensitiveParameter] string $url): bool
+        {
+        }
+
+        /**
          * That a request with `headers` came to where this listens: one `Host`, naming a name it
          * answers to at its port, and at most one `Origin`, `http` or `https` and nothing but the
          * scheme and the authority, naming the same.

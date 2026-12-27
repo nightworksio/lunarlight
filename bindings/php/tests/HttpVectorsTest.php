@@ -119,7 +119,9 @@ final class HttpVectorsTest extends VectorsTestCase
                 'form' => self::form($path, $input),
                 'host' => self::host($path, $input),
                 'idempotency' => self::idempotency($path, $input),
-                'local' => self::admits($path, $input),
+                'local' => str_starts_with($path, 'local/url/')
+                    ? Listening::staysHere($input->text('url'))
+                    : self::admits($path, $input),
                 'mail-date' => self::seconds(HttpDate::mail($input->text('text'))),
                 'media' => self::media($input),
                 'percent' => self::percent($path, $input),
