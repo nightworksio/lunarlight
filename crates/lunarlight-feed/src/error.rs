@@ -1,8 +1,9 @@
 //! Why a text is not a feed this crate reads, and where.
 
-use std::fmt;
-
 use lunarlight_lines::{Ends, Reason, Refusal};
+use lunarlight_said::Message;
+
+use crate::messages;
 
 /// What is wrong with a feed. None of them holds a part of it, as no
 /// [`Reason`] does: a private feed holds a credential in its links.
@@ -59,20 +60,21 @@ impl Kind {
     }
 }
 
-impl fmt::Display for Kind {
-    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+impl Kind {
+    fn message(self) -> Message<'static> {
         match self {
-            Self::NotAFeed => f.write_str("the text is no RSS, Atom or JSON Feed"),
-            Self::Encoding => f.write_str("the text is not UTF-8"),
-            Self::Xml(kind) => write!(f, "the XML is not whole: {kind}"),
-            Self::Json(kind) => write!(f, "the JSON is not whole: {kind}"),
-            Self::TooLarge { limit: 1 } => f.write_str("the text is longer than 1 byte"),
-            Self::TooLarge { limit } => write!(f, "the text is longer than {limit} bytes"),
-            Self::TooDeep { limit } => write!(f, "the text nests deeper than {limit}"),
-            Self::TooMany { limit } => write!(f, "the feed holds more than {limit} entries"),
+            Self::NotAFeed => messages::kind_not_a_feed(),
+            Self::Encoding => messages::kind_encoding(),
+            Self::Xml(kind) => messages::kind_xml(&kind.message()).into_owned(),
+            Self::Json(kind) => messages::kind_json(&kind.message()).into_owned(),
+            Self::TooLarge { limit } => messages::kind_too_large(limit),
+            Self::TooDeep { limit } => messages::kind_too_deep(limit),
+            Self::TooMany { limit } => messages::kind_too_many(limit),
         }
     }
 }
+
+lunarlight_said::says!(Kind);
 
 /// A line ends at `\n`.
 impl Reason for Kind {

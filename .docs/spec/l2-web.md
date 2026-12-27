@@ -57,6 +57,8 @@ The others are in [L2 engines](l2.md),
   references, which feeds write as if XML had them, read as HTML reads
   them.
 - An error is a kind, a byte offset and a line, never a part of the feed.
+- What each refusal says is a message of the crate's catalog, and
+  `said()` its id with its arguments.
 
 ## L2 `lunarlight-crawl` (Rust + TS, ext)
 

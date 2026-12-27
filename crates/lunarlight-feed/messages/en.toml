@@ -1,0 +1,101 @@
+# Why a feed is not read, or could not be asked for. A feed is a file in which a
+# site lists its newest pages, each an entry.
+
+# What is wrong with a feed, in one sentence.
+
+[kind.not_a_feed]
+note = "A feed is a file in which a site lists its newest pages, each an entry. RSS, Atom and JSON Feed are the ways to write one."
+message = "the text is no RSS, Atom or JSON Feed"
+
+[kind.encoding]
+note = "A feed is a file in which a site lists its newest pages, each an entry. UTF-8 is the name of an encoding."
+message = "the text is not UTF-8"
+
+[kind.xml]
+note = "A feed is a file in which a site lists its newest pages, each an entry. The fault is a message of its own that says what is wrong with the XML."
+message = "the XML is not whole: {$fault}"
+arguments.fault = { kind = "message", shown = "public" }
+
+[kind.json]
+note = "A feed is a file in which a site lists its newest pages, each an entry. The fault is a message of its own that says what is wrong with the JSON."
+message = "the JSON is not whole: {$fault}"
+arguments.fault = { kind = "message", shown = "public" }
+
+[kind.too_large]
+note = "A feed is a file in which a site lists its newest pages, each an entry."
+message = """
+.input {$limit :integer useGrouping=never}
+.match $limit
+1 {{the text is longer than {$limit :integer useGrouping=never} byte}}
+* {{the text is longer than {$limit :integer useGrouping=never} bytes}}
+"""
+arguments.limit = { kind = "whole", shown = "public" }
+
+[kind.too_deep]
+note = "A feed is a file in which a site lists its newest pages, each an entry."
+message = "the text nests deeper than {$limit :integer useGrouping=never}"
+arguments.limit = { kind = "whole", shown = "public" }
+
+[kind.too_many]
+note = "A feed is a file in which a site lists its newest pages, each an entry."
+message = "the feed holds more than {$limit :integer useGrouping=never} entries"
+arguments.limit = { kind = "whole", shown = "public" }
+
+# Why a feed could not be asked for, in one sentence. A feed may be cut in pages.
+
+[poll.unread]
+note = "The application asks the address of a feed for what is new. The fault is a message of its own that says the line and what is wrong there."
+message = "a page of the feed is unread: {$fault}"
+arguments.fault = { kind = "message", shown = "public" }
+
+[poll.refused]
+note = "The application asks the address of a feed for what is new. The status is the number of an HTTP answer, such as 404."
+message = "a page of the feed was refused with {$status :integer useGrouping=never}"
+arguments.status = { kind = "whole", shown = "public" }
+
+[poll.unanswered]
+note = "The application asks the address of a feed for what is new. The reason is the name of what went wrong, such as `TimedOut`."
+message = "a page of the feed was not answered: {$reason}"
+arguments.reason = { kind = "text", shown = "public", holds = "name" }
+
+# In three sentences: what happened, what it means and what to do.
+
+[explained.what.not_a_feed]
+note = "A feed is a file in which a site lists its newest pages, each an entry."
+message = "The address does not answer with a feed."
+
+[explained.what.unread]
+note = "A feed is a file in which a site lists its newest pages, each an entry."
+message = "The feed cannot be read."
+
+[explained.what.refused]
+note = "The application asks the address of a feed for what is new. A feed may be cut in pages."
+message = "The feed's address refused a page of it."
+
+[explained.what.unanswered]
+note = "The application asks the address of a feed for what is new."
+message = "The feed's address did not answer."
+
+[explained.means.unpolled]
+note = "The application asks the address of a feed for what is new. The cursor is how far the application has read the feed."
+message = "Nothing of the feed was taken, and its cursor is as it was."
+
+[explained.todo.not_a_feed]
+note = "A feed is a file in which a site lists its newest pages, each an entry."
+message = "Check that the address is the feed's, in RSS, Atom or JSON Feed, and not its site's."
+
+[explained.todo.encoding]
+note = "A feed is a file in which a site lists its newest pages, each an entry. UTF-8 is the name of an encoding."
+message = "Ask the feed's owner to write it in UTF-8."
+
+[explained.todo.larger]
+note = "A feed is a file in which a site lists its newest pages, each an entry. The limit is one of the application."
+message = "Check that the address is the feed you meant, or raise the limit if it is."
+
+[explained.todo.refused]
+note = "The application asks the address of a feed for what is new."
+message = "Check that the address is still the feed's, and that it may be read as it is asked; a feed gone for good is no longer polled."
+
+[explained.todo.unanswered]
+note = "The application asks the address of a feed for what is new."
+message = "Check that it can be reached from here, then poll again."

@@ -1,16 +1,9 @@
 //! A feed that cannot be read, or polled, explained.
 
-use lunarlight_problem::file::{self, Held, REPAIR, UNREAD};
+use lunarlight_problem::file::{Held, said};
 use lunarlight_problem::{Code, Explain, Problem};
 
-use crate::{Kind, PollError};
-
-/// What it means that a poll found nothing: the cursor it began with is
-/// the one to poll with again.
-const UNPOLLED: &str = "Nothing of the feed was taken, and its cursor is as it was.";
-
-/// What it means that a feed passes a limit.
-const LARGER: &str = file::larger(Held::Read);
+use crate::{Kind, PollError, messages};
 
 /// A text refused for this reason, explained without the place: an
 /// [`Error`](crate::Error) is explained so, with the line it names as the
@@ -19,23 +12,27 @@ impl Explain for Kind {
     fn explain(&self, code: Code) -> Problem {
         let (what, means, todo) = match self {
             Kind::NotAFeed => (
-                "The address does not answer with a feed.",
-                UNREAD,
-                "Check that the address is the feed's, in RSS, Atom or JSON Feed, and not its site's.",
+                messages::explained_what_not_a_feed(),
+                said::unread(),
+                messages::explained_todo_not_a_feed(),
             ),
             Kind::Encoding => (
-                "The feed cannot be read.",
-                UNREAD,
-                "Ask the feed's owner to write it in UTF-8.",
+                messages::explained_what_unread(),
+                said::unread(),
+                messages::explained_todo_encoding(),
             ),
-            Kind::Xml(_) | Kind::Json(_) => ("The feed cannot be read.", UNREAD, REPAIR),
+            Kind::Xml(_) | Kind::Json(_) => (
+                messages::explained_what_unread(),
+                said::unread(),
+                said::repair(),
+            ),
             Kind::TooLarge { .. } | Kind::TooDeep { .. } | Kind::TooMany { .. } => (
-                "The feed cannot be read.",
-                LARGER,
-                "Check that the address is the feed you meant, or raise the limit if it is.",
+                messages::explained_what_unread(),
+                said::larger(Held::Read),
+                messages::explained_todo_larger(),
             ),
         };
-        Problem::new(code, what, means, todo).with_detail(&self.to_string())
+        Problem::saying(code, &what, &means, &todo).detailed(self)
     }
 }
 
@@ -44,22 +41,27 @@ impl Explain for PollError {
         let (what, todo) = match self {
             Self::Unread(error) => return error.explain(code),
             Self::Refused(_) => (
-                "The feed's address refused a page of it.",
-                "Check that the address is still the feed's, and that it may be read as it is asked; a feed gone for good is no longer polled.",
+                messages::explained_what_refused(),
+                messages::explained_todo_refused(),
             ),
             Self::Unanswered(_) => (
-                "The feed's address did not answer.",
-                "Check that it can be reached from here, then poll again.",
+                messages::explained_what_unanswered(),
+                messages::explained_todo_unanswered(),
             ),
         };
-        Problem::new(code, what, UNPOLLED, todo).with_detail(&self.to_string())
+        Problem::saying(code, &what, &messages::explained_means_unpolled(), &todo).detailed(self)
     }
 }
 
 #[cfg(test)]
 mod tests {
+    use lunarlight_problem::file::{self, UNREAD};
+
     use super::*;
     use crate::{Error, Limits, Options, read};
+
+    const UNPOLLED: &str = "Nothing of the feed was taken, and its cursor is as it was.";
+    const LARGER: &str = file::larger(Held::Read);
 
     lunarlight_problem::codes! {
         index: "https://acme.example/errors",

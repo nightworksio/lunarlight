@@ -27,6 +27,8 @@ lunarlight-json.workspace = true
 # The line an error is on, and the limits a reader is held to.
 lunarlight-lines.workspace = true
 lunarlight-problem = { workspace = true, optional = true }
+# What an error says: a message's id with its arguments.
+lunarlight-said.workspace = true
 # The address a feed was fetched from, which may carry a credential, as a
 # private feed's often does.
 lunarlight-secret.workspace = true

@@ -33,11 +33,13 @@ use lunarlight_http::{
     After, Cursor, Flow, HttpError, Method, Polled, ReadBack, Request, Response, Stamped, Step,
     UnansweredKind, status,
 };
+use lunarlight_said::Message;
 use lunarlight_secret::SecretText;
 use lunarlight_url::Url;
 
 use crate::error::{Error, Kind};
 use crate::feed::{Entry, Head};
+use crate::messages;
 use crate::options::Options;
 use crate::read::read;
 
@@ -71,15 +73,17 @@ impl PollError {
     }
 }
 
-impl fmt::Display for PollError {
-    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+impl PollError {
+    fn message(&self) -> Message<'_> {
         match self {
-            Self::Unread(error) => write!(f, "a page of the feed is unread: {error}"),
-            Self::Refused(status) => write!(f, "a page of the feed was refused with {status}"),
-            Self::Unanswered(kind) => write!(f, "a page of the feed was not answered: {kind:?}"),
+            Self::Unread(error) => messages::poll_unread(error),
+            Self::Refused(status) => messages::poll_refused(*status),
+            Self::Unanswered(kind) => messages::poll_unanswered(&format!("{kind:?}")).into_owned(),
         }
     }
 }
+
+lunarlight_said::says!(PollError);
 
 impl std::error::Error for PollError {}
 

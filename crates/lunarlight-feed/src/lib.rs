@@ -78,6 +78,9 @@ mod error;
 mod feed;
 mod json;
 mod link;
+// Written by the generator, and laid out as it lays a file out.
+#[rustfmt::skip]
+mod messages;
 mod options;
 mod poll;
 #[cfg(feature = "problem")]
@@ -94,3 +97,12 @@ pub use lunarlight_http::Polled;
 pub use options::{Limits, Options};
 pub use poll::{ACCEPT, Found, Poll, PollError};
 pub use read::read;
+
+/// The files of this crate's catalog, each its name and its text, for
+/// `lunarlight_catalog::Catalog::read`. By it an application puts
+/// a refused feed into its reader's language.
+pub const MESSAGES: [(&str, &str); 3] = [
+    ("catalog.toml", include_str!("../messages/catalog.toml")),
+    ("en.toml", include_str!("../messages/en.toml")),
+    ("nl.toml", include_str!("../messages/nl.toml")),
+];

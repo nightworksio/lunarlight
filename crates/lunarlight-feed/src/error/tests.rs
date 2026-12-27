@@ -44,6 +44,8 @@ fn each_kind_has_a_name_and_a_message() {
         assert_eq!(kind.name(), name);
         assert_eq!(Reason::name(kind), name);
         assert_eq!(kind.to_string(), message);
+        let id = format!("feed.kind.{name}");
+        assert_eq!(lunarlight_said::Says::said(&kind).id(), id);
     }
 }
 

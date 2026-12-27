@@ -262,6 +262,10 @@ fn nothing_answering_is_the_client_s_kind() {
         error.to_string(),
         "a page of the feed was not answered: TimedOut"
     );
+    assert_eq!(
+        lunarlight_said::Says::said(&error).json(),
+        r#"{"id":"feed.poll.unanswered","arguments":{"reason":"TimedOut"}}"#
+    );
 }
 
 #[test]
