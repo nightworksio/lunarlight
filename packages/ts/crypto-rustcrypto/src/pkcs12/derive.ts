@@ -1,7 +1,7 @@
 // The keys of a PKCS#12 bundle derived from its password: RFC 7292's own derivation, which its MAC
 // and its first ciphers are keyed by, and RFC 8018's PBKDF2, which is WebCrypto's.
 
-import { type Bytes, joined, sha256, utf8 } from '@nightworksio/lunarlight-bytes';
+import { type Bytes, joined, utf8 } from '@nightworksio/lunarlight-bytes';
 import { type DigestHash, digestBy } from '@nightworksio/lunarlight-crypto';
 
 import { withBytes } from '../wiping.ts';
@@ -37,9 +37,6 @@ export async function derived(
     iterations: number,
     length: number,
 ): Promise<Bytes> {
-    // SHA-256 is worked out at once, where WebCrypto answers each hash with a promise.
-    const digest = (bytes: Bytes): Bytes | Promise<Bytes> =>
-        hash === 'SHA-256' ? sha256(bytes) : digestBy(hash, bytes);
     const block = LENGTHS[hash] > 32 ? 128 : 64;
     const written = utf16(password);
     const unicode = joined([written, new Uint8Array(2)]);
@@ -48,10 +45,10 @@ export async function derived(
     const links: Bytes[] = [];
     for (let made = 0; made < length; made += LENGTHS[hash]) {
         const input = joined([new Uint8Array(block).fill(USES[use]), held]);
-        let link = await digest(input);
+        let link = await digestBy(hash, input);
         input.fill(0);
         for (let round = 1; round < iterations; round += 1) {
-            const again = await digest(link);
+            const again = await digestBy(hash, link);
             link.fill(0);
             link = again;
         }
