@@ -57,6 +57,7 @@ export {
     CREDENTIAL_LAST_WORDS,
     CREDENTIAL_WORDS,
     WHOLE_WORDS,
+    isAKeyName,
     isSecret,
     namesAKey,
     plainName,

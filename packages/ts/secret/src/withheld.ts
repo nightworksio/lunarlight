@@ -3,7 +3,7 @@ import { counts, cut, first, trimmedWhite, wellFormed } from '@nightworksio/luna
 import { read, writtenAt } from './escaped.ts';
 import { withoutJwts } from './jwt.ts';
 import { readsAsKey } from './key.ts';
-import { isSecret, namesAKey } from './names.ts';
+import { isAKeyName, isSecret, namesAKey } from './names.ts';
 import { REDACTED } from './secret.ts';
 
 import {
@@ -217,8 +217,13 @@ export class Withholder {
             .split('/')
             .map((segment) => {
                 const [name, opener, given] = nameAndGiven(segment);
-                // What follows a credential's name is the credential, whole.
-                if (afterAName && !namesAKey(name)) {
+                // An empty segment is none, and stands between a name and its credential.
+                if (name === '') {
+                    return segment;
+                }
+                // What follows a credential's name is the credential, whole, whatever it says, but
+                // for another name.
+                if (afterAName && !isAKeyName(name)) {
                     afterAName = false;
                     return `${this.withheldPiece(name)}${opener}${given}`;
                 }
@@ -228,9 +233,8 @@ export class Withholder {
                         return piece;
                     }
                     const standing = read(piece);
-                    const named = namesAKey(standing);
-                    const keyed = (afterAName && !named) || this.holdsKey(standing);
-                    afterAName = named;
+                    const keyed = (afterAName && !isAKeyName(standing)) || this.holdsKey(standing);
+                    afterAName = piece === '' ? afterAName : !keyed && namesAKey(standing);
                     return keyed ? this.withheldPiece(piece) : piece;
                 });
                 return `${shown.join('')}${opener}${given}`;

@@ -103,6 +103,16 @@ export function namesAKey(segment: string): boolean {
     });
 }
 
+/**
+ * Whether `text` is, whole, the name of a credential, `access_token` or `API-Keys`, and not a text
+ * with such a word in it: after a name, `my-secret-9f2` is the credential the name announced. A
+ * route's placeholder, `{key}`, is one too.
+ */
+export function isAKeyName(text: string): boolean {
+    const raised = upper(plainName(text.replace(/^\{([^]*)\}$/, '$1')));
+    return isCredential(raised) || isCredential(raised.replace(/S$/, ''));
+}
+
 /** The words of a path segment, each written in one case or with a capital first. */
 export function segmentWords(segment: string): readonly string[] {
     return segment.match(/[A-Z]+(?![a-z\u0080-\uffff])|[A-Z]?[a-z\u0080-\uffff]+/g) ?? [];
