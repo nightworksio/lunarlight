@@ -3,7 +3,7 @@
 use std::fmt;
 use std::time::Duration;
 
-use lunarlight_said::{Said, Says};
+use lunarlight_said::{Said, Says, Sentence};
 use serde::ser::SerializeMap;
 use serde::{Serialize, Serializer};
 
@@ -95,27 +95,41 @@ impl Problem {
         }
     }
 
-    /// The problem `code` whose three sentences are messages: what
+    /// The problem `code` whose three texts are sentences: what
     /// happened, what it means and what to do, each in English as
     /// [`new`](Self::new) takes it, with its id and its arguments kept
     /// beside it. The document holds those in its member `message`, for
     /// whoever shows it in another language.
     ///
-    /// The document writes the English whole, so an argument that is
-    /// private belongs in the [detail](Self::with_detail), which no
-    /// document holds, and not in one of the three.
+    /// The document writes the English whole, so each is a [`Sentence`],
+    /// which has no private argument. A path, or a text a stranger sent,
+    /// belongs in the [detail](Self::detailed), which no document holds, and
+    /// a message that has one does not compile here:
     ///
-    /// ```
-    /// use lunarlight_said::Message;
+    /// ```compile_fail
+    /// use lunarlight_said::{Message, Sentence};
     ///
     /// lunarlight_problem::codes! {
     ///     index: "https://acme.example/errors",
     ///     ACME_E0001 = { status: 409, title: "Shipped", docs: "Return it instead." }
     /// }
     ///
-    /// let what = Message::new("acme.shipped.what", "Order 7 shipped.".to_owned()).public("order", "7");
-    /// let means = Message::plain("acme.shipped.means", "It cannot be changed.");
-    /// let todo = Message::plain("acme.shipped.todo", "Return it.");
+    /// let (path, plain) = ("/run/order", Sentence::plain("acme.plain", "Return it."));
+    /// let what = Message::new("acme.what", format!("{path} is gone.")).private("path", path);
+    /// let problem = lunarlight_problem::Problem::saying(ACME_E0001, &what, &plain, &plain);
+    /// ```
+    ///
+    /// ```
+    /// use lunarlight_said::Sentence;
+    ///
+    /// lunarlight_problem::codes! {
+    ///     index: "https://acme.example/errors",
+    ///     ACME_E0001 = { status: 409, title: "Shipped", docs: "Return it instead." }
+    /// }
+    ///
+    /// let what = Sentence::new("acme.shipped.what", "Order 7 shipped.".to_owned()).public("order", "7");
+    /// let means = Sentence::plain("acme.shipped.means", "It cannot be changed.");
+    /// let todo = Sentence::plain("acme.shipped.todo", "Return it.");
     /// let problem = lunarlight_problem::Problem::saying(ACME_E0001, &what, &means, &todo);
     /// assert_eq!(problem.what(), "Order 7 shipped.");
     /// assert!(problem.document().ends_with(
@@ -123,7 +137,12 @@ impl Problem {
     /// ));
     /// ```
     #[must_use]
-    pub fn saying(code: Code, what: &impl Says, means: &impl Says, todo: &impl Says) -> Self {
+    pub fn saying(
+        code: Code,
+        what: &Sentence<'_>,
+        means: &Sentence<'_>,
+        todo: &Sentence<'_>,
+    ) -> Self {
         let beside = Beside {
             members: Members::default(),
             said: Some(Sentences::of(what, means, todo)),
@@ -241,7 +260,7 @@ impl Problem {
     }
 
     /// What its three sentences say in no language, where it was made of
-    /// messages, by [`saying`](Self::saying).
+    /// them, by [`saying`](Self::saying).
     #[must_use]
     pub fn said(&self) -> Option<&Sentences> {
         self.beside.as_ref()?.said.as_ref()

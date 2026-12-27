@@ -1,6 +1,6 @@
 //! What a problem says, in no language.
 
-use lunarlight_said::{Said, Says};
+use lunarlight_said::{Said, Says, Sentence};
 use serde::ser::{Error as _, SerializeMap};
 use serde::{Serialize, Serializer};
 use serde_json::value::RawValue;
@@ -10,8 +10,8 @@ use serde_json::value::RawValue;
 ///
 /// It serialises as the member `message` of the problem's document: an
 /// object with a member for each sentence, under the name the document gives
-/// the sentence itself, `detail`, `means` and `todo`. An argument whoever
-/// reads the message may not see is `null` there.
+/// the sentence itself, `detail`, `means` and `todo`. Each was made of a
+/// [`Sentence`], so whoever reads it may see every argument.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct Sentences {
     what: Said<'static>,
@@ -20,7 +20,7 @@ pub struct Sentences {
 }
 
 impl Sentences {
-    pub(crate) fn of(what: &impl Says, means: &impl Says, todo: &impl Says) -> Self {
+    pub(crate) fn of(what: &Sentence<'_>, means: &Sentence<'_>, todo: &Sentence<'_>) -> Self {
         Self {
             what: what.said().into_owned(),
             means: means.said().into_owned(),

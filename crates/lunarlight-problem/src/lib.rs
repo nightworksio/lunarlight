@@ -21,8 +21,8 @@
 //!   and a JSON value, written into the document after its own members.
 //!   Names and values are bounded, and a [`MemberError`] says why one is
 //!   refused. A problem shows a member by its name alone.
-//! - [`Problem::saying`], a problem whose sentences are messages of a
-//!   catalog: its document holds each one's id and public arguments beside
+//! - [`Problem::saying`], a problem whose texts are sentences of a
+//!   catalog: its document holds each one's id and arguments beside
 //!   the English, in the member `message`, so whoever reads it can say it
 //!   in another language. [`Sentences`] are what was said.
 //! - [`codes!`], which declares a project's codes, each a [`Code`] with

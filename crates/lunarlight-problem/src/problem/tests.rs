@@ -1,7 +1,7 @@
 use std::error::Error as _;
 use std::time::Duration;
 
-use lunarlight_said::{Message, Said};
+use lunarlight_said::{Message, Said, Sentence};
 use serde_json::json;
 
 use super::*;
@@ -276,11 +276,10 @@ fn a_problem_shows_a_member_s_name_and_prints_none_of_it() {
 }
 
 fn a_problem_of_messages() -> Problem {
-    let what = Message::new("acme.shipped.what", "Order 7 shipped.".to_owned())
-        .public("order", "7")
-        .private("customer", "Robert");
-    let means = Message::plain("acme.shipped.means", "It cannot be changed.");
-    let todo = Message::plain("acme.shipped.todo", "Return it.");
+    let what =
+        Sentence::new("acme.shipped.what", "Order 7 shipped.".to_owned()).public("order", "7");
+    let means = Sentence::plain("acme.shipped.means", "It cannot be changed.");
+    let todo = Sentence::plain("acme.shipped.todo", "Return it.");
     Problem::saying(ACME_E0001, &what, &means, &todo)
 }
 
@@ -324,13 +323,12 @@ fn what_a_problem_says_is_in_its_document_between_its_wait_and_its_cause() {
     let document = problem.document();
     let said = concat!(
         r#""retry_after":2,"message":{"#,
-        r#""detail":{"id":"acme.shipped.what","arguments":{"order":"7","customer":null}},"#,
+        r#""detail":{"id":"acme.shipped.what","arguments":{"order":"7"}},"#,
         r#""means":{"id":"acme.shipped.means","arguments":{}},"#,
         r#""todo":{"id":"acme.shipped.todo","arguments":{}}},"cause":{"#,
     );
     assert!(document.contains(said), "{document}");
     assert!(document.ends_with(r#"},"cut":false}"#), "{document}");
-    assert!(!format!("{problem:?}").contains("Robert"));
 }
 
 #[test]
@@ -341,6 +339,7 @@ fn a_detail_that_is_a_message_keeps_what_it_says_and_is_in_no_document() {
     )
     .private("said", "password=hunter2");
     let problem = a_problem().detailed(&detail);
+    assert!(!problem.to_string().contains("carrier"));
     assert_eq!(
         problem.detail(),
         Some(
