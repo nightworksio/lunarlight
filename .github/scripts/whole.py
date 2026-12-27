@@ -40,7 +40,7 @@ EXTENSION_SHARDS = 28
 WASM_SHARDS = 7
 # As many as ci.yml's `mutants-shards`, whose costliest one test_ts_shards.py
 # holds to what a shard tests in its time.
-TS_SHARDS = 52
+TS_SHARDS = 54
 
 
 def tonight(day: int, jobs: list) -> list:
