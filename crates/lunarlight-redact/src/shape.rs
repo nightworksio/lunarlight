@@ -192,7 +192,14 @@ pub(crate) const SHAPES: &[(&str, &str, Option<&str>, Option<Checksum>)] = &[
         None,
         None,
     ),
-    ("slack", r"xox[abeoprs]-[A-Za-z0-9-]{10,}", None, None),
+    // Slack's tokens, and `xapp-` for an app's, whose first piece is a version: without
+    // it, `xapp-` and a word are the name of a component.
+    (
+        "slack",
+        r"xox[abeoprs]-[A-Za-z0-9-]{10,}|xapp-[0-9]-[A-Za-z0-9-]{8,}",
+        None,
+        None,
+    ),
     (
         "stripe",
         r"(?:[rs]k_(?:live|test)|whsec)_[A-Za-z0-9+/=]{10,}",
@@ -269,6 +276,16 @@ pub(crate) const SHAPES: &[(&str, &str, Option<&str>, Option<Checksum>)] = &[
         None,
         None,
     ),
+    // DigitalOcean's tokens: `doo_v1_` of an OAuth application, `dop_v1_` of a person
+    // and `dor_v1_` that refreshes one, each with 64 digits, as gitleaks' rules at
+    // 5f6ec56cfa have them.
+    ("digitalocean", r"do[opr]_v1_[A-Za-z0-9]{64,}", None, None),
+    // Hugging Face's tokens: `hf_` and 34 letters, by the same rules. `hf_transfer` is a
+    // package of theirs.
+    ("huggingface", r"hf_[A-Za-z0-9]{34,}", None, None),
+    // PyPI's tokens: `pypi-` and a macaroon in base64url, whose first bytes, `AgEI`, are
+    // those of its version and of the length of the index's name.
+    ("pypi", r"pypi-AgEI[A-Za-z0-9_-]{61,}", None, None),
     // An IBAN, electronically or in groups of four, as ISO 13616 writes one,
     // and what is glued to its end, so that its checksum can tell whether it
     // goes on past its length. What is before it is asked for as before a JWT:

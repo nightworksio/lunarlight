@@ -362,7 +362,7 @@
     ],
     [
       "slack",
-      "xox[abeoprs]-[A-Za-z0-9-]{10,}",
+      "xox[abeoprs]-[A-Za-z0-9-]{10,}|xapp-[0-9]-[A-Za-z0-9-]{8,}",
       null,
       null
     ],
@@ -417,6 +417,24 @@
     [
       "cloudflare",
       "cf(?:k|ut|at)_[A-Za-z0-9_-]{40,}|cfoat_[A-Za-z0-9._-]{20,}",
+      null,
+      null
+    ],
+    [
+      "digitalocean",
+      "do[opr]_v1_[A-Za-z0-9]{64,}",
+      null,
+      null
+    ],
+    [
+      "huggingface",
+      "hf_[A-Za-z0-9]{34,}",
+      null,
+      null
+    ],
+    [
+      "pypi",
+      "pypi-AgEI[A-Za-z0-9_-]{61,}",
       null,
       null
     ],

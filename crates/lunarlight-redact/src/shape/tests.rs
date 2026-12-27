@@ -1,3 +1,4 @@
+use std::collections::BTreeSet;
 use std::iter::Peekable;
 use std::str::Chars;
 
@@ -207,6 +208,12 @@ fn a_vendors_key_is_taken_by_its_prefix_and_its_length() {
         ("cloudflare", joined("cf<>at_") + &body(46)),
         ("cloudflare", joined("cf<>k_") + &body(46)),
         ("cloudflare", joined("cf<>oat_") + &body(40)),
+        ("slack", joined("xa<>pp-1-") + &body(8)),
+        ("digitalocean", joined("do<>o_v1_") + &body(64)),
+        ("digitalocean", joined("do<>p_v1_") + &body(64)),
+        ("digitalocean", joined("do<>r_v1_") + &body(64)),
+        ("huggingface", joined("h<>f_") + &body(34)),
+        ("pypi", joined("py<>pi-AgEI") + &body(61)),
     ];
     for (name, key) in keys {
         let shape = standard(name);
@@ -262,6 +269,19 @@ fn what_only_starts_like_a_vendors_key_is_left() {
             "cloudflare",
             "cfoat_ is what wrangler login hands out".to_owned(),
         ),
+        (
+            "slack",
+            "an xapp-component-library and xapp-1-short".to_owned(),
+        ),
+        ("digitalocean", joined("do<>p_v1_") + &body(63)),
+        ("digitalocean", joined("do<>x_v1_") + &body(64)),
+        (
+            "huggingface",
+            "pip install hf_transfer hf_xet and an itself_".to_owned(),
+        ),
+        ("huggingface", joined("h<>f_") + &body(33)),
+        ("pypi", "a pypi-server and its pypi-AgEI".to_owned()),
+        ("pypi", joined("py<>pi-AgEI") + &body(60)),
     ];
     for (name, line) in near {
         assert_eq!(found(&standard(name), &line), none(), "{name} in {line}");
@@ -796,14 +816,15 @@ fn sequence(pattern: &mut Peekable<Chars<'_>>) -> Vec<Opening> {
     openings
 }
 
-/// A path withholds each vendor's key that is redacted: the two lists never part.
+/// A path withholds each vendor's key that is redacted, and each that a path withholds is
+/// redacted: the two lists never part.
 #[test]
-fn each_prefix_of_a_shape_has_its_row_in_the_path_rule() {
+fn each_prefix_of_a_shape_has_its_row_in_the_path_rule_and_each_row_its_shape() {
     for (name, why) in WITHOUT_A_ROW {
         let named = SHAPES.iter().any(|(shape, ..)| shape == name);
         assert!(named, "{name}, {why}, is a shape");
     }
-    let mut prefixes = 0;
+    let mut prefixes = BTreeSet::new();
     for (name, pattern, ..) in SHAPES {
         if WITHOUT_A_ROW.iter().any(|(without, _)| without == name) {
             continue;
@@ -812,8 +833,10 @@ fn each_prefix_of_a_shape_has_its_row_in_the_path_rule() {
         for (prefix, _) in alternatives(&mut pattern.chars().peekable()) {
             let row = KEY_PREFIXES.iter().any(|(row, ..)| *row == prefix);
             assert!(row, "`{prefix}` of {name} has a row in `KEY_PREFIXES`");
-            prefixes += 1;
+            prefixes.insert(prefix);
         }
     }
-    assert!(prefixes > SHAPES.len(), "{prefixes} prefixes were read");
+    for (row, ..) in KEY_PREFIXES {
+        assert!(prefixes.contains(*row), "`{row}` has a shape");
+    }
 }
