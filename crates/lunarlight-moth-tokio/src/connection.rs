@@ -27,6 +27,7 @@ use tokio::sync::watch;
 use crate::body::{Carrying, Sent, respond};
 use crate::clients::{Clients, Crowding, Seat};
 use crate::connections::{Connections, Protocols, Terms};
+use crate::doors::Through;
 use crate::notes::Notes;
 use crate::open::Holding;
 use crate::places::{Place, Places};
@@ -42,14 +43,14 @@ const LONGEST: Duration = Duration::from_hours(87_600);
 pub(crate) struct Serving<C, K: Hold> {
     app: Arc<App<C, K>>,
     /// What each is held to.
-    terms: Terms,
+    pub(crate) terms: Terms,
     /// The places of what they hold open, a stream or a WebSocket each.
     held: Arc<Places>,
     /// The clients that hold a place, where each is bounded.
     clients: Option<Arc<Clients>>,
     /// Whether the process stops.
-    told: watch::Receiver<bool>,
-    notes: Notes,
+    pub(crate) told: watch::Receiver<bool>,
+    pub(crate) notes: Notes,
 }
 
 impl<C: Send + Sync + 'static, K: Hold> Serving<C, K> {
@@ -74,17 +75,22 @@ impl<C: Send + Sync + 'static, K: Hold> Serving<C, K> {
         }
     }
 
-    /// The place `client` takes with a connection, where its places are
-    /// bounded and it is no proxy the application trusts.
+    /// The place `client` takes with a connection served `through` a door,
+    /// where its places are bounded and it is no proxy the application trusts.
+    /// One to an application aside takes none.
     ///
     /// # Errors
     ///
     /// [`Crowding`] where it holds as many as it may.
-    pub(crate) fn arrived(&self, client: Option<IpAddr>) -> Result<Option<Seat>, Crowding> {
+    pub(crate) fn arrived(
+        &self,
+        client: Option<IpAddr>,
+        through: &Through,
+    ) -> Result<Option<Seat>, Crowding> {
         let (Some(clients), Some(client)) = (&self.clients, client) else {
             return Ok(None);
         };
-        if self.is_proxy(client) {
+        if through.is_aside() || self.is_proxy(client) {
             return Ok(None);
         }
         clients.seat(Peer::new(client), &self.notes).map(Some)
@@ -123,26 +129,33 @@ impl<C: Send + Sync + 'static, K: Hold> Serving<C, K> {
     }
 
     /// The answer to `request`, which `peer` sent, over the connection
-    /// `carrying` is of: the application's, unless its client holds as many
-    /// places as it may.
+    /// `carrying` is of, by what is served `through` its door: the
+    /// application's, unless its client holds as many places as it may.
     async fn answered(
         &self,
         peer: Option<Peer>,
+        through: Through,
         mut request: Request<Incoming>,
         mut carrying: Carrying,
     ) -> Response<Sent> {
+        hosted(&mut request);
+        if let Some(peer) = peer {
+            request.extensions_mut().insert(peer);
+        }
+        match through {
+            Through::App => {}
+            Through::Redirect(to) => return to.answer(&request),
+            Through::Aside(app) => return app.asked(request, carrying).await,
+        }
         let Ok(seat) = self.asked(peer, request.headers()) else {
             return Unserved::Crowding.response().map(Sent::whole);
         };
         carrying.seat = seat.map(Arc::new);
-        if let Some(peer) = peer {
-            request.extensions_mut().insert(peer);
-        }
-        hosted(&mut request);
         respond(&self.app, request, &carrying).await
     }
 
-    /// Serves `stream`, the connection `client` made, until it ends: each
+    /// Serves `stream`, the connection `client` made, until it ends, by what
+    /// is served `through` its door: each
     /// request with the [`Peer`] that connected beside it, where the
     /// listener knows one, and with a `Host`, as [`hosted`] says.
     ///
@@ -154,6 +167,7 @@ impl<C: Send + Sync + 'static, K: Hold> Serving<C, K> {
         self: Arc<Self>,
         stream: S,
         client: Option<IpAddr>,
+        through: Through,
         place: (Place, Option<Seat>),
     ) where
         S: AsyncRead + AsyncWrite + Unpin + Send + 'static,
@@ -168,7 +182,11 @@ impl<C: Send + Sync + 'static, K: Hold> Serving<C, K> {
         let (serving, peer) = (Arc::clone(&self), client.map(Peer::new));
         let service = service_fn(move |request: Request<Incoming>| {
             let (serving, carrying) = (Arc::clone(&serving), carrying.clone());
-            async move { Ok::<_, Infallible>(serving.answered(peer, request, carrying).await) }
+            let through = through.clone();
+            async move {
+                let answer = serving.answered(peer, through, request, carrying);
+                Ok::<_, Infallible>(answer.await)
+            }
         });
         let io = TokioIo::new(Stalling::new(stream, self.terms.connections.stalled));
         match self.terms.connections.protocols {

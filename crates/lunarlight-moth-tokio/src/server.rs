@@ -16,6 +16,7 @@ use tokio::net::TcpListener;
 use tokio::sync::watch;
 
 use crate::connections::{Connections, GRACE, Terms};
+use crate::doors::{Beside, Opening};
 use crate::error::HostError;
 use crate::jobs;
 use crate::notes::Notes;
@@ -55,6 +56,8 @@ pub struct Server {
     terms: Terms,
     /// What it polls, and how long it waits after a poll that found little.
     queue: Option<(Arc<dyn DynBacklog + Send>, Duration)>,
+    /// What it serves through its listeners.
+    opening: Opening,
     notes: Notes,
 }
 
@@ -86,6 +89,7 @@ impl Server {
                 grace: GRACE,
             },
             queue: None,
+            opening: Opening::new(),
             notes: Notes::new(),
         }
     }
@@ -94,6 +98,15 @@ impl Server {
     #[must_use]
     pub fn connections(mut self, connections: Connections) -> Self {
         self.terms.connections = connections;
+        self
+    }
+
+    /// The same, serving what `beside` says on a listener of its own as well:
+    /// the application in plain text, a redirect to TLS, or the health routes
+    /// alone. It is called once for each.
+    #[must_use]
+    pub fn beside(mut self, beside: Beside) -> Self {
+        self.opening.beside.push(beside);
         self
     }
 
@@ -188,7 +201,9 @@ impl Server {
     ///
     /// # Errors
     ///
-    /// [`HostError::Start`] where the application did not start, one that
+    /// [`HostError::Bind`] and [`HostError::Start`] where a listener
+    /// [beside it](Self::beside) cannot be listened on, or its application does
+    /// not start. [`HostError::Start`] where the application did not start, one that
     /// consumes a queue among them where the server was handed none to poll: a
     /// consumer nothing is handed to would be found out by the messages that
     /// pile up. Nothing is served then.
@@ -201,8 +216,10 @@ impl Server {
         let Self {
             terms,
             queue,
+            opening,
             notes,
         } = self;
+        let doors = opening.opened(listener).await?;
         let app = app.random(SystemRandom).clock(SystemClock);
         let mut runs = Runs::nothing().jobs().afterwards().streams();
         if let Some((queue, _)) = &queue {
@@ -225,7 +242,7 @@ impl Server {
             });
         }
         let background = Background { tasks, stopping };
-        serve::listening(app, listener, stop, background, terms, &notes).await;
+        serve::listening(app, doors, stop, background, terms, &notes).await;
         Ok(())
     }
 }

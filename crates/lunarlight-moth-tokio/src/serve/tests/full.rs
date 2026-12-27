@@ -119,6 +119,38 @@ async fn a_stop_ends_the_wait_for_a_place() {
     );
 }
 
+#[tokio::test(start_paused = true)]
+async fn an_application_aside_is_answered_while_every_place_is_taken() {
+    let (tell, _) = watch::channel(false);
+    let asking = b"GET /late HTTP/1.1\r\nHost: notes.example\r\n\r\n";
+    let (holding, taken) = connected(asking).await;
+    let (probing, probe) = connected(HELLO).await;
+    let aside = App::new(()).get("/hello", || async { "aside" }).unwrap();
+    let door = |stream, through| Door {
+        listener: Given(VecDeque::from([Ok(stream)])),
+        through,
+    };
+    let doors = vec![
+        door(taken, Through::App),
+        door(probe, Through::Aside(Arc::new(aside))),
+    ];
+    let (notes, _said) = sent();
+    let (stop, stopped) = oneshot::channel::<()>();
+    let stop_told = async {
+        stopped.await.ok();
+    };
+    let app = Arc::new(late(&tell));
+    let serving = super::super::serve(app, doors, stop_told, idle(), one_place(), &notes);
+    let asking = async {
+        tokio::time::sleep(SECOND).await;
+        let answered = answer(probing).await;
+        assert!(answered.ends_with("\r\n\r\naside"), "{answered}");
+        drop(holding);
+        stop.send(()).ok();
+    };
+    tokio::join!(serving, asking);
+}
+
 /// The publishers of the streams an application answered with.
 type Kept = Arc<Mutex<Vec<Publisher>>>;
 

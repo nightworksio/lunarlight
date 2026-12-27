@@ -13,10 +13,13 @@ struct Addressed(VecDeque<(DuplexStream, IpAddr)>);
 impl Listener for Addressed {
     type Stream = DuplexStream;
 
-    async fn accept(&mut self) -> io::Result<(DuplexStream, Option<IpAddr>)> {
+    fn poll_accept(
+        &mut self,
+        _: &mut Context<'_>,
+    ) -> Poll<io::Result<(DuplexStream, Option<IpAddr>)>> {
         match self.0.pop_front() {
-            Some((stream, client)) => Ok((stream, Some(client))),
-            None => std::future::pending().await,
+            Some((stream, client)) => Poll::Ready(Ok((stream, Some(client)))),
+            None => Poll::Pending,
         }
     }
 }

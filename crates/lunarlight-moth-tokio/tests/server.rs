@@ -7,7 +7,7 @@ mod server {
     use std::time::Duration;
 
     use lunarlight_moth::{App, Limits, Line, StreamBounds, conformance};
-    use lunarlight_moth_tokio::Server;
+    use lunarlight_moth_tokio::{Beside, Server, ToTls};
     use tokio::io::{AsyncReadExt as _, AsyncWriteExt as _};
     use tokio::net::{TcpListener, TcpStream};
     use tokio::sync::{mpsc, oneshot};
@@ -65,6 +65,90 @@ mod server {
             format!("info listening on {address}")
         );
         assert_eq!(said.recv().await.unwrap(), "info stopped");
+    }
+
+    /// What `address` answers a request for `target`, whole.
+    async fn asked(address: std::net::SocketAddr, target: &str) -> String {
+        let mut client = TcpStream::connect(address).await.unwrap();
+        let request =
+            format!("GET {target} HTTP/1.1\r\nHost: notes.example\r\nConnection: close\r\n\r\n");
+        client.write_all(request.as_bytes()).await.unwrap();
+        let mut answered = String::new();
+        client.read_to_string(&mut answered).await.unwrap();
+        answered
+    }
+
+    #[tokio::test]
+    async fn each_listener_beside_the_first_serves_what_it_was_given() {
+        let hello = || App::new(()).get("/hello", || async { "hello" }).unwrap();
+        let health = App::new(()).liveness("/livez").unwrap();
+        let mut listeners = Vec::new();
+        let mut addresses = Vec::new();
+        for _ in 0..4 {
+            let listener = TcpListener::bind("127.0.0.1:0").await.unwrap();
+            addresses.push(listener.local_addr().unwrap());
+            listeners.push(listener);
+        }
+        let [first, second, redirect, probes] = <[_; 4]>::try_from(listeners).unwrap();
+        let (sender, mut said) = mpsc::unbounded_channel();
+        let server = Server::new()
+            .notes(move |line: &Line| {
+                sender.send(line.to_string()).ok();
+            })
+            .beside(Beside::app(second))
+            .beside(Beside::redirect(
+                redirect,
+                ToTls::to("https://notes.example").unwrap(),
+            ))
+            .beside(Beside::other(probes, health));
+        let (stop, stopped) = oneshot::channel::<()>();
+        let serving = server.serve_on(hello(), first, async {
+            stopped.await.ok();
+        });
+        let asking = async {
+            let mut answers = Vec::new();
+            for address in &addresses {
+                answers.push(asked(*address, "/hello").await);
+            }
+            let alive = asked(addresses[3], "/livez").await;
+            stop.send(()).unwrap();
+            (answers, alive)
+        };
+        let (ran, (answers, alive)) = tokio::join!(serving, asking);
+        ran.unwrap();
+        for (answer, status) in answers.iter().zip(["200", "200", "308", "404"]) {
+            assert!(
+                answer.starts_with(&format!("HTTP/1.1 {status} ")),
+                "{answer}"
+            );
+        }
+        assert!(
+            answers[2].contains("location: https://notes.example/hello\r\n"),
+            "{}",
+            answers[2]
+        );
+        assert!(alive.ends_with(r#"{"status":"pass"}"#), "{alive}");
+        for (does, address) in [
+            "listening on",
+            "listening on",
+            "redirecting to TLS on",
+            "serving an application beside it on",
+        ]
+        .iter()
+        .zip(&addresses)
+        {
+            let line = said.recv().await.unwrap();
+            assert_eq!(line, format!("info {does} {address}"));
+        }
+    }
+
+    #[tokio::test]
+    async fn nothing_is_served_where_a_listener_beside_the_first_cannot_be() {
+        let first = TcpListener::bind("127.0.0.1:0").await.unwrap();
+        let taken = first.local_addr().unwrap();
+        let server = Server::new().beside(Beside::app(taken));
+        let serving = server.serve_on(App::new(()), first, std::future::pending());
+        assert_eq!(serving.await.unwrap_err().kind(), "bind");
     }
 
     #[tokio::test]

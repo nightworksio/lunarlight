@@ -71,6 +71,10 @@ async fn main() -> Result<(), Box<dyn std::error::Error>> {
   connection stays idle too, and thirty to send its body; one that reads
   nothing of its answer for thirty is let go of. A connection is kept for
   five minutes, and for as long as it holds a stream or a WebSocket.
+- **It listens in more than one place** where it is given a `Beside`: the
+  application on another address, a redirect of plain text to TLS by
+  `ToTls`, or an application of its own, such as the health routes alone,
+  which is answered however many clients the process has.
 - **It bounds the places of one client** where `PerClient` is set, and
   leaves it to the proxy in front otherwise. A client is an IPv4 address or
   a network of IPv6, and past its bound a connection is closed as it is
@@ -154,6 +158,8 @@ async fn main() -> Result<(), Box<dyn std::error::Error>> {
   `listen_address` says or on any other address. It polls the queues it
   is handed, in a key-value store or in its memory, and refuses an
   application that consumes a queue where it is handed none.
+- `Beside`, a listener beside the process's own, `At` an address or a
+  listener there is, and `ToTls`, where a redirect sends a request on to.
 - `Queued`, a sink for the application's lines that writes them on a
   thread of its own, and loses those its output does not take in time.
 

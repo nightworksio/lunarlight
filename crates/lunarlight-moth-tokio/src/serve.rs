@@ -4,7 +4,7 @@
 
 use std::future::Future;
 use std::io;
-use std::net::{IpAddr, SocketAddr};
+use std::net::SocketAddr;
 use std::pin::pin;
 use std::sync::Arc;
 use std::time::Duration;
@@ -12,14 +12,14 @@ use std::time::Duration;
 use lunarlight_moth::{App, Hold, Level, Then};
 use lunarlight_port::{Raced, first};
 use lunarlight_stop_tokio::signalled;
-use tokio::io::{AsyncRead, AsyncWrite};
-use tokio::net::{TcpListener, TcpStream};
+use tokio::net::TcpListener;
 use tokio::sync::watch;
 use tokio::task::JoinSet;
 use tokio::time::Instant;
 
 use crate::connection::Serving;
 use crate::connections::Terms;
+use crate::doors::{Door, Doors, Listener};
 use crate::error::HostError;
 use crate::notes::{Notes, Seldom};
 use crate::places::Places;
@@ -41,25 +41,10 @@ const ROUNDS: usize = 8;
 /// spent.
 const LAST: Duration = Duration::from_secs(5);
 
-/// What hands over the connections a process accepts.
-pub(crate) trait Listener {
-    /// A connection.
-    type Stream: AsyncRead + AsyncWrite + Unpin + Send + 'static;
-
-    /// The next connection, once one is made, and the address of the
-    /// client that made it, where the listener knows one.
-    fn accept(&mut self) -> impl Future<Output = io::Result<(Self::Stream, Option<IpAddr>)>>;
-}
-
-impl Listener for TcpListener {
-    type Stream = TcpStream;
-
-    async fn accept(&mut self) -> io::Result<(TcpStream, Option<IpAddr>)> {
-        TcpListener::accept(self)
-            .await
-            .map(|(stream, client)| (stream, Some(client.ip())))
-    }
-}
+/// How many connections to the applications a process serves beside its own are
+/// served at a time: places of their own, few as only probes and operators
+/// ask them, which no client of the process's application can take.
+const ASIDE: u32 = 16;
 
 /// The work a host runs beside its connections, and how it is told to
 /// stop.
@@ -88,28 +73,29 @@ pub(crate) async fn bound(
     Ok((listener, signalled))
 }
 
-/// Serves `app` on `listener`, as [`serve`] says, once `notes` was told
-/// where it listens.
+/// Serves `app` behind `doors`, as [`serve`] says, once `notes` was told
+/// where each listens.
 pub(crate) async fn listening<C: Send + Sync + 'static, K: Hold>(
     app: Arc<App<C, K>>,
-    listener: TcpListener,
+    doors: Vec<Door<TcpListener>>,
     stop: impl Future<Output = ()>,
     background: Background,
     terms: Terms,
     notes: &Notes,
 ) {
-    if let Ok(address) = listener.local_addr() {
-        notes.write(Level::Info, &format!("listening on {address}"));
+    for said in doors.iter().filter_map(Door::said) {
+        notes.write(Level::Info, &said);
     }
     // On the heap, as a caller awaits this within a future of its own.
-    Box::pin(serve(app, listener, stop, background, terms, notes)).await;
+    Box::pin(serve(app, doors, stop, background, terms, notes)).await;
 }
 
-/// Serves `app` on each connection `listener` accepts, as
-/// [`Serving::carry`] says, until `stop` is done; then accepts no other,
-/// asks each connection and `background` to stop, and gives them the grace
-/// of `terms` to finish before they are cut. It serves as many at a time as
-/// `terms` say, and accepts the next once one of them ends.
+/// Serves `app`, and whatever else is behind `doors`, on each connection they
+/// accept, as [`Serving::carry`] says, until `stop` is done; then accepts no
+/// other, asks each connection and `background` to stop, and gives them the
+/// grace of `terms` to finish before they are cut. It serves as many at a time
+/// as `terms` say, whichever door they came by, and [`ASIDE`] of those to an
+/// application aside, and accepts the next once one of them ends.
 ///
 /// A connection that is asked to stop answers the requests under way and
 /// no other: an idle one closes at once, one in HTTP/1.1 closes after its
@@ -123,7 +109,7 @@ pub(crate) async fn listening<C: Send + Sync + 'static, K: Hold>(
 /// left of the grace and [`LAST`].
 pub(crate) async fn serve<C, K, L>(
     app: Arc<App<C, K>>,
-    mut listener: L,
+    doors: Vec<Door<L>>,
     stop: impl Future<Output = ()>,
     mut background: Background,
     terms: Terms,
@@ -133,70 +119,37 @@ pub(crate) async fn serve<C, K, L>(
     K: Hold,
     L: Listener,
 {
-    let Terms {
-        connections: bounds,
-        grace,
-    } = terms;
+    let grace = terms.grace;
     let serving = Arc::new(Serving::new(
         Arc::clone(&app),
         terms,
         background.stopping.subscribe(),
         notes.clone(),
     ));
-    let places = Places::new(bounds.most.get());
-    let unaccepted = Seldom::default();
-    let mut connections = JoinSet::new();
     let mut after = JoinSet::new();
     after.spawn(afterwards(
         Arc::clone(&app),
         background.stopping.subscribe(),
         notes.clone(),
     ));
-    let mut stop = pin!(stop);
-    loop {
-        // A place is taken before a connection is accepted, so one there is
-        // no place for waits where it costs the process nothing.
-        let taken = first(stop.as_mut(), places.next(notes)).await;
-        let Raced::Other(Some(place)) = taken else {
-            break;
-        };
-        let accepted = first(stop.as_mut(), listener.accept()).await;
-        match accepted {
-            Raced::One(()) => break,
-            // One whose client holds as many as it may is closed as it is
-            // dropped here, with nothing read of it.
-            Raced::Other(Ok((stream, client))) => {
-                if let Ok(seat) = serving.arrived(client) {
-                    let place = (place, seat);
-                    connections.spawn(Arc::clone(&serving).carry(stream, client, place));
-                }
-            }
-            Raced::Other(Err(error)) => {
-                if let Some(count) = unaccepted.due() {
-                    notes.write(
-                        Level::Warning,
-                        &format!("connections not accepted: {count}, the last by: {error}"),
-                    );
-                }
-                if given_up(&error) {
-                    continue;
-                }
-                let rested = first(stop.as_mut(), tokio::time::sleep(bounds.rest)).await;
-                if let Raced::One(()) = rested {
-                    break;
-                }
-            }
-        }
-        // The connections that closed are let go of as the process runs,
-        // and not kept until it stops.
-        while connections.try_join_next().is_some() {}
+    let (own, aside) = Doors::parted(doors);
+    let mut accepting = JoinSet::new();
+    for (doors, most) in [(own, terms.connections.most.get()), (aside, ASIDE)] {
+        accepting.spawn(accepted(Arc::clone(&serving), doors, Places::new(most)));
     }
-    drop(listener);
+    stop.await;
     background.stopping.send_replace(true);
     let stopping = Instant::now();
+    // Each stops accepting at once, and hands over the connections it has.
+    let mut connections = Vec::new();
+    while let Some(accepted) = accepting.join_next().await {
+        connections.extend(accepted.ok());
+    }
     let tasks = &mut background.tasks;
     let drained = async {
-        while connections.join_next().await.is_some() {}
+        for connections in &mut connections {
+            while connections.join_next().await.is_some() {}
+        }
         while tasks.join_next().await.is_some() {}
         while after.join_next().await.is_some() {}
     };
@@ -208,12 +161,12 @@ pub(crate) async fn serve<C, K, L>(
             &format!(
                 "stopped after {} ms of grace, cutting connections: {}, and jobs and polls: {}",
                 grace.as_millis(),
-                connections.len(),
+                connections.iter().map(JoinSet::len).sum::<usize>(),
                 background.tasks.len()
             ),
         ),
     }
-    connections.abort_all();
+    drop(connections);
     background.tasks.abort_all();
     after.abort_all();
     // The process ends once this is done, so what is held is done now,
@@ -231,6 +184,65 @@ pub(crate) async fn serve<C, K, L>(
             ),
         );
     }
+}
+
+/// Accepts the connections of `doors`, each served by `serving` in one of
+/// `places`, until the process stops: those still under way then, which are cut
+/// as they are dropped.
+async fn accepted<C, K, L>(
+    serving: Arc<Serving<C, K>>,
+    mut doors: Doors<L>,
+    places: Places,
+) -> JoinSet<()>
+where
+    C: Send + Sync + 'static,
+    K: Hold,
+    L: Listener,
+{
+    let mut stop = pin!(stopped(serving.told.clone()));
+    let (notes, rest) = (&serving.notes, serving.terms.connections.rest);
+    let unaccepted = Seldom::default();
+    let mut connections = JoinSet::new();
+    loop {
+        // A place is taken before a connection is accepted, so one there is
+        // no place for waits where it costs the process nothing.
+        let taken = first(stop.as_mut(), places.next(notes)).await;
+        let Raced::Other(Some(place)) = taken else {
+            break;
+        };
+        let accepted = first(stop.as_mut(), doors.accept()).await;
+        match accepted {
+            Raced::One(()) => break,
+            // One whose client holds as many as it may is closed as it is
+            // dropped here, with nothing read of it.
+            Raced::Other(Ok((stream, client, through))) => {
+                if let Ok(seat) = serving.arrived(client, &through) {
+                    let place = (place, seat);
+                    let serving = Arc::clone(&serving);
+                    connections.spawn(serving.carry(stream, client, through, place));
+                }
+            }
+            Raced::Other(Err(error)) => {
+                if let Some(count) = unaccepted.due() {
+                    notes.write(
+                        Level::Warning,
+                        &format!("connections not accepted: {count}, the last by: {error}"),
+                    );
+                }
+                if given_up(&error) {
+                    continue;
+                }
+                let rested = first(stop.as_mut(), tokio::time::sleep(rest)).await;
+                if let Raced::One(()) = rested {
+                    break;
+                }
+            }
+        }
+        // The connections that closed are let go of as the process runs,
+        // and not kept until it stops.
+        while connections.try_join_next().is_some() {}
+    }
+    connections
 }
 
 /// Whether `error` is a connection its own client gave up on before it was

@@ -23,6 +23,7 @@ use tokio::sync::watch;
 
 use crate::config::Config;
 use crate::connections::Terms;
+use crate::doors::{Beside, Opening};
 use crate::error::HostError;
 use crate::files::TokioFiles;
 use crate::jobs;
@@ -60,6 +61,8 @@ pub struct Host {
     /// Whether the application was handed the queue, whose table its start
     /// then lays out.
     queued: AtomicBool,
+    /// What it serves through its listeners.
+    opening: Opening,
     notes: Notes,
 }
 
@@ -103,6 +106,7 @@ impl Host {
             sockets,
             queue: Arc::new(queue),
             queued: AtomicBool::new(false),
+            opening: Opening::new(),
             notes: Notes::new(),
         })
     }
@@ -197,6 +201,15 @@ impl Host {
         TokioTimer
     }
 
+    /// The same, serving what `beside` says on a listener of its own as well:
+    /// the application in plain text, a redirect to TLS, or the health routes
+    /// alone. It is called once for each.
+    #[must_use]
+    pub fn beside(mut self, beside: Beside) -> Self {
+        self.opening.beside.push(beside);
+        self
+    }
+
     /// The same, writing what it says of itself to `sink` rather than to
     /// the process's standard error, each a line as `lunarlight_moth`'s
     /// `host_line` writes one.
@@ -263,7 +276,9 @@ impl Host {
     ///
     /// # Errors
     ///
-    /// [`HostError::Start`] where the application did not start, a step
+    /// [`HostError::Bind`] and [`HostError::Start`] where a listener
+    /// [beside it](Self::beside) cannot be listened on, or its application does
+    /// not start. [`HostError::Start`] where the application did not start, a step
     /// that laid the queues' table out among those it names, and workflows
     /// it keeps for a host that has some, as this one has none; nothing is
     /// served then.
@@ -277,9 +292,11 @@ impl Host {
             config,
             queue,
             queued,
+            opening,
             notes,
             ..
         } = self;
+        let doors = opening.opened(listener).await?;
         let mut app = app.random(SystemRandom).clock(SystemClock);
         if let Some(proxies) = config.proxies {
             app = app.trusting(proxies);
@@ -314,7 +331,7 @@ impl Host {
             connections: config.connections,
             grace: config.grace,
         };
-        serve::listening(app, listener, stop, background, terms, &notes).await;
+        serve::listening(app, doors, stop, background, terms, &notes).await;
         Ok(())
     }
 }

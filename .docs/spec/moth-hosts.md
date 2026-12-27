@@ -195,6 +195,14 @@ over `hyper` on `tokio`.
   its own, so one error tells of every one that is missing or wrong.
 - **Where it listens.** `LISTEN`, a whole address, or else `PORT`, at
   every address of the machine; `127.0.0.1:8080` without either.
+- **Listeners beside it.** `beside` takes a `Beside` for each: the
+  application on another address, `Beside::app`; a redirect of plain text,
+  `Beside::redirect`, `308` to an origin of `ToTls` and never to a host the
+  request names but none of them; or an application of its own,
+  `Beside::other`, such as the health routes alone. The first two share the
+  places of the process's connections. The last has sixteen of its own, so
+  that a probe is answered in a full process. One that cannot be listened on
+  ends the start.
 - **What it gives.** The database behind `store`'s `Sql` port and a `Kv`
   over it, `egress-reqwest`'s client for requests and `egress-tokio`'s
   for connections, both held to one egress policy, the files below a

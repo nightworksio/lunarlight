@@ -144,6 +144,27 @@ request then counts for the client the proxy names, and one more is
 answered `429`. Leave it off behind a proxy you have not named, as every
 client would share one's places.
 
+### More than one listener
+
+`Beside` adds a listener with a task of its own, to a `Server` or a `Host`:
+
+<!-- from: crates/lunarlight-moth-tokio/src/doors.rs -->
+
+```rust
+let health = App::new(()).liveness("/livez")?;
+let probes: SocketAddr = "127.0.0.1:9000".parse()?;
+// Whoever comes in plain text is sent on to TLS.
+let plain: SocketAddr = "0.0.0.0:80".parse()?;
+let server = Server::new()
+    .beside(Beside::redirect(plain, ToTls::to("https://notes.example")?))
+    .beside(Beside::other(probes, health));
+```
+
+`Beside::other` serves an application of its own, with none of your guards
+and routes. It has places of its own, so a probe is answered while clients
+hold every other one. `Beside::app` serves your application on a second
+address.
+
 ### Behind a proxy
 
 Behind a proxy, every request arrives from the proxy's address, and a rate

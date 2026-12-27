@@ -2,12 +2,16 @@ use std::time::Duration;
 
 use lunarlight_clock::{Clock as _, Timer as _};
 use lunarlight_egress::{Outward, Policy};
-use lunarlight_moth::Level;
+use lunarlight_moth::{App, Level};
 use lunarlight_rand::Random as _;
 use lunarlight_secret::Secret;
 use lunarlight_store::{Dialect, Kv as _, Sql as _};
+use tokio::io::{AsyncReadExt as _, AsyncWriteExt as _};
+use tokio::net::{TcpListener, TcpStream};
+use tokio::sync::oneshot;
 
 use super::*;
+use crate::Beside;
 use crate::config::{Backend, DATABASE_URL};
 use crate::testing::{said, send};
 
@@ -115,4 +119,31 @@ async fn a_process_hands_out_the_files_below_a_directory_it_is_named() {
     let host = opened().await;
     let files = host.files("/srv/notes");
     assert_eq!(files.directory().root(), std::path::Path::new("/srv/notes"));
+}
+
+#[tokio::test]
+async fn a_process_with_a_database_serves_on_a_listener_beside_its_own() {
+    let [own, beside] = [
+        TcpListener::bind("127.0.0.1:0").await.unwrap(),
+        TcpListener::bind("127.0.0.1:0").await.unwrap(),
+    ];
+    let address = beside.local_addr().unwrap();
+    let host = opened().await.beside(Beside::app(beside));
+    let app = App::new(()).get("/", || async { "hello" }).unwrap();
+    let (stop, stopped) = oneshot::channel::<()>();
+    let serving = Box::pin(host.serve_on(app, own, async {
+        stopped.await.ok();
+    }));
+    let asking = async {
+        let mut client = TcpStream::connect(address).await.unwrap();
+        let asked = b"GET / HTTP/1.1\r\nHost: notes.example\r\nConnection: close\r\n\r\n";
+        client.write_all(asked).await.unwrap();
+        let mut answer = String::new();
+        client.read_to_string(&mut answer).await.unwrap();
+        stop.send(()).unwrap();
+        answer
+    };
+    let (served, answer) = tokio::join!(serving, asking);
+    served.unwrap();
+    assert!(answer.ends_with("\r\n\r\nhello"), "{answer}");
 }

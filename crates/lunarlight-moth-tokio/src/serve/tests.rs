@@ -1,7 +1,9 @@
 use std::collections::VecDeque;
+use std::net::IpAddr;
 use std::num::NonZeroU32;
 use std::sync::Arc;
 use std::sync::atomic::{AtomicUsize, Ordering};
+use std::task::{Context, Poll};
 
 use lunarlight_moth::{After, App, Held, Upgrade};
 use lunarlight_port::Boxed;
@@ -11,6 +13,7 @@ use tokio::sync::{mpsc, oneshot};
 
 use super::*;
 use crate::connections::{Connections, Protocols};
+use crate::doors::Through;
 use crate::socket::tests::HANDSHAKE;
 use lunarlight_moth::Line;
 
@@ -26,12 +29,29 @@ struct Given(VecDeque<io::Result<DuplexStream>>);
 impl Listener for Given {
     type Stream = DuplexStream;
 
-    async fn accept(&mut self) -> io::Result<(DuplexStream, Option<IpAddr>)> {
+    fn poll_accept(
+        &mut self,
+        _: &mut Context<'_>,
+    ) -> Poll<io::Result<(DuplexStream, Option<IpAddr>)>> {
         match self.0.pop_front() {
-            Some(accepted) => accepted.map(|stream| (stream, None)),
-            None => std::future::pending().await,
+            Some(accepted) => Poll::Ready(accepted.map(|stream| (stream, None))),
+            None => Poll::Pending,
         }
     }
+}
+
+/// Serves `app` on `listener` alone, in plain text, as [`super::serve`] does.
+async fn serve<K: Hold, L: Listener>(
+    app: Arc<App<(), K>>,
+    listener: L,
+    stop: impl Future<Output = ()>,
+    background: Background,
+    terms: Terms,
+    notes: &Notes,
+) {
+    let through = Through::App;
+    let doors = vec![Door { listener, through }];
+    super::serve(app, doors, stop, background, terms, notes).await;
 }
 
 /// Notes sent to a test as they are written.
