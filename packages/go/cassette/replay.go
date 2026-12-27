@@ -36,7 +36,6 @@ func (r Rules) written() map[string]any {
 	matching := map[string]any{
 		"paths":   append([]string{}, r.Matching.Paths...),
 		"headers": append([]string{}, r.Matching.Headers...),
-		"query":   nil,
 	}
 	if r.Matching.Query != nil {
 		matching["query"] = append([]string{}, r.Matching.Query...)

@@ -41,3 +41,18 @@ func TestOnlyNullHoldsAConnectionToNoAddress(t *testing.T) {
 		}
 	}
 }
+
+func TestAListThatWasLostLetsNoHostThrough(t *testing.T) {
+	var lost []string
+	for name, hosts := range map[string]Hosts{"nil": OnlyTo(lost...), "empty": OnlyTo()} {
+		policy, err := New(Policy{Hosts: hosts, Outward: InternalAllowed})
+		if err != nil {
+			t.Fatal(err)
+		}
+		_, err = policy.Dialing(Dial{Host: "192.0.2.1", Port: 443, TLS: true}, nil)
+		var refused *RefusedError
+		if !errors.As(err, &refused) {
+			t.Errorf("%s hosts let a connection through: %v", name, err)
+		}
+	}
+}

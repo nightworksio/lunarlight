@@ -37,8 +37,12 @@ func texts(value any) []string {
 func policy(given map[string]any) egress.Policy {
 	outward, _ := given["outward"].(string)
 	special, _ := given["special_use"].(string)
+	var hosts egress.Hosts
+	if named := texts(given["hosts"]); named != nil {
+		hosts = egress.OnlyTo(named...)
+	}
 	return egress.Policy{
-		Outward: egress.Outward(outward), Hosts: texts(given["hosts"]),
+		Outward: egress.Outward(outward), Hosts: hosts,
 		SpecialUse: egress.SpecialUse(special), OneLabel: texts(given["one_label"]), Own: texts(given["own"]),
 	}
 }

@@ -46,16 +46,26 @@ const (
 	LookedUp SpecialUse = "looked_up"
 )
 
+// Hosts is the hosts a connection may lead to: any, as it is made, or those
+// [OnlyTo] names.
+type Hosts struct{ only []string }
+
+// OnlyTo is the hosts named and no other. Of a list that is empty or nil, as
+// one a configuration has lost, it is none, and never any.
+func OnlyTo(hosts ...string) Hosts {
+	return Hosts{only: append([]string{}, hosts...)}
+}
+
 // Policy is where a connection may be made: where it may lead, Outward,
-// [Only] where it is empty; the only Hosts a connection may lead to, any
-// where they are nil; whether a special-use name is refused unasked,
+// [Only] where it is empty; the Hosts a connection may lead to, any where
+// none are named by [OnlyTo]; whether a special-use name is refused unasked,
 // [Refused] where it is empty; the hosts of OneLabel, such as `db`, a
 // connection may lead to wherever they are, each other one being refused
 // unasked; and this host's Own addresses, which no connection leads back
 // to however the rest is judged.
 type Policy struct {
 	Outward    Outward
-	Hosts      []string
+	Hosts      Hosts
 	SpecialUse SpecialUse
 	OneLabel   []string
 	Own        []string
@@ -106,9 +116,11 @@ type Egress struct {
 // kind [lunarlight.Request], an address of Own that is no address.
 func New(policy Policy) (*Egress, error) {
 	written := map[string]any{
-		"hosts":     policy.Hosts,
 		"one_label": append([]string{}, policy.OneLabel...),
 		"own":       append([]string{}, policy.Own...),
+	}
+	if policy.Hosts.only != nil {
+		written["hosts"] = policy.Hosts.only
 	}
 	if policy.Outward != "" {
 		written["outward"] = string(policy.Outward)
@@ -298,7 +310,10 @@ func (e *Egress) lookedUp(name string, request any, secrets []secret.Secret, res
 // looks up answered by resolve. It refuses one the policy does not let be
 // made with a [*RefusedError].
 func (e *Egress) Dialing(dial Dial, resolve Resolver) (Passed, error) {
-	request := map[string]any{"host": dial.Host, "port": dial.Port, "tls": dial.TLS, "held": dial.Held}
+	request := map[string]any{"host": dial.Host, "port": dial.Port, "tls": dial.TLS}
+	if dial.Held != nil {
+		request["held"] = dial.Held
+	}
 	return e.lookedUp("lunarlight_egress_dialing", request, nil, resolve)
 }
 
@@ -312,6 +327,9 @@ func (e *Egress) Opening(handshake Handshake, resolve Resolver) (Passed, error) 
 		headers = append(headers, [2]any{header.Name, lend.Pieces(header.Value, &secrets)})
 	}
 	url := lend.Pieces(handshake.URL, &secrets)
-	request := map[string]any{"url": url, "headers": headers, "cleartext": handshake.Cleartext, "held": handshake.Held}
+	request := map[string]any{"url": url, "headers": headers, "cleartext": handshake.Cleartext}
+	if handshake.Held != nil {
+		request["held"] = handshake.Held
+	}
 	return e.lookedUp("lunarlight_egress_opening", request, secrets, resolve)
 }

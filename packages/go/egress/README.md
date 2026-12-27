@@ -7,7 +7,7 @@ module `github.com/nightworksio/lunarlight-go`.
 ```go
 import "github.com/nightworksio/lunarlight-go/egress"
 
-policy, err := egress.New(egress.Policy{Hosts: []string{"api.example"}})
+policy, err := egress.New(egress.Policy{Hosts: egress.OnlyTo("api.example")})
 passed, err := policy.Dialing(egress.Dial{Host: "api.example", Port: 443, TLS: true},
 	func(host string) ([]string, error) { return lookup(host) })
 // connect to one of passed.Addresses, and to nothing else
@@ -19,6 +19,9 @@ whether a special-use name such as `printer.local` is refused unasked, the
 hosts of one label, such as `db`, it may lead to wherever they are, each
 other one being refused unasked, and this host's own addresses, which no
 connection leads back to.
+
+The hosts are named by `OnlyTo`: of an empty list, as one a configuration has
+lost, it lets a connection lead to none, and never to any.
 
 `Dialing` judges a dial and `Opening` a WebSocket's handshake, whose URL
 and headers are `secret.Text`s, asking your `Resolver` for each name it

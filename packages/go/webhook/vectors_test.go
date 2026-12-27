@@ -218,18 +218,27 @@ func rules(given map[string]any) (webhook.IDTokenRules, error) {
 	}
 	made := webhook.IDTokenRules{
 		Issuers: issuers, Audiences: audiences,
-		Profile: text(given, "profile"), Party: text(given, "party"), Nonce: text(given, "nonce"),
-		Leeway: seconds(given["leeway"]), MaxAge: seconds(given["max_age"]), Lifetime: seconds(given["lifetime"]),
+		Profile: text(given, "profile"), Leeway: seconds(given["leeway"]),
 	}
-	for name, into := range map[string]**secret.Secret{"access_token": &made.AccessToken, "code": &made.Code} {
-		if value, ok := given[name].(string); ok {
-			held := secret.New(value)
-			*into = &held
-		}
+	if party, ok := given["party"].(string); ok {
+		made = made.WithParty(party)
 	}
-	if require, ok := given["require_hashes"].(bool); ok {
-		made.RequireHashes = &require
+	if nonce, ok := given["nonce"].(string); ok {
+		made = made.WithNonce(nonce)
 	}
+	if token, ok := given["access_token"].(string); ok {
+		made = made.WithAccessToken(secret.New(token))
+	}
+	if code, ok := given["code"].(string); ok {
+		made = made.WithCode(secret.New(code))
+	}
+	if age := seconds(given["max_age"]); age != nil {
+		made = made.WithMaxAge(*age)
+	}
+	if lifetime := seconds(given["lifetime"]); lifetime != nil {
+		made = made.WithLifetime(*lifetime)
+	}
+	made.RequireHashes, _ = given["require_hashes"].(bool)
 	if algorithms, ok := vectors.Texts(given["algorithms"]); ok && given["algorithms"] != nil {
 		made.Algorithms = algorithms
 	}
@@ -241,9 +250,9 @@ func rules(given map[string]any) (webhook.IDTokenRules, error) {
 		made.FewestRSABits = &count
 	}
 	if claims, ok := given["claims"].(map[string]any); ok {
-		made.Claims = map[string]string{}
 		for name, pattern := range claims {
-			made.Claims[name], _ = pattern.(string)
+			written, _ := pattern.(string)
+			made = made.WithClaim(name, written)
 		}
 	}
 	return made, nil

@@ -2,6 +2,7 @@ package webhook
 
 import (
 	"encoding/json"
+	"maps"
 	"slices"
 	"time"
 
@@ -85,24 +86,76 @@ func IsTokenAlgorithm(name string) (bool, error) {
 // for one of Audiences. Profile is `id_token`, where it is empty, or `jwt`
 // for a bearer token that need not name `sub` or `iat`; a rule that is
 // empty or nil is the engine's own; the durations are counted in whole
-// seconds; Claims holds each claim named to a pattern. The rules name no
-// time: a check reads it from its clock, so one set of rules holds every
-// token.
+// seconds. What narrows the tokens that are accepted is stated by a method,
+// which takes a value: a nil or an empty field would leave out a rule that
+// was meant, and nobody would hear of it. The rules name no time: a check
+// reads it from its clock, so one set of rules holds every token.
 type IDTokenRules struct {
 	Issuers       []string
 	Audiences     []string
 	Profile       string
-	Party         string
-	Nonce         string
-	AccessToken   *secret.Secret
-	Code          *secret.Secret
-	RequireHashes *bool
+	RequireHashes bool
 	Algorithms    []string
 	Leeway        *time.Duration
-	MaxAge        *time.Duration
-	Lifetime      *time.Duration
 	FewestRSABits *uint64
-	Claims        map[string]string
+
+	party, nonce      *string
+	accessToken, code *secret.Secret
+	maxAge, lifetime  *time.Duration
+	claims            map[string]string
+}
+
+// WithParty is the rules, and that the token is for party as well.
+func (r IDTokenRules) WithParty(party string) IDTokenRules {
+	r.party = &party
+	return r
+}
+
+// WithNonce is the rules, and that the token answers the sign-in that was
+// asked for with nonce. An empty one is held to as any other is, so a nonce
+// a session has lost refuses every token.
+func (r IDTokenRules) WithNonce(nonce string) IDTokenRules {
+	r.nonce = &nonce
+	return r
+}
+
+// WithAccessToken is the rules, and that the token's hash is held to the
+// access token issued with it.
+func (r IDTokenRules) WithAccessToken(token secret.Secret) IDTokenRules {
+	r.accessToken = &token
+	return r
+}
+
+// WithCode is the rules, and that the token's hash is held to the code
+// issued with it.
+func (r IDTokenRules) WithCode(code secret.Secret) IDTokenRules {
+	r.code = &code
+	return r
+}
+
+// WithMaxAge is the rules, and that the user signed in no longer than age
+// ago.
+func (r IDTokenRules) WithMaxAge(age time.Duration) IDTokenRules {
+	r.maxAge = &age
+	return r
+}
+
+// WithLifetime is the rules, and that the token is valid for no longer than
+// lifetime.
+func (r IDTokenRules) WithLifetime(lifetime time.Duration) IDTokenRules {
+	r.lifetime = &lifetime
+	return r
+}
+
+// WithClaim is the rules, and that the claim name is as pattern says.
+func (r IDTokenRules) WithClaim(name, pattern string) IDTokenRules {
+	claims := maps.Clone(r.claims)
+	if claims == nil {
+		claims = map[string]string{}
+	}
+	claims[name] = pattern
+	r.claims = claims
+	return r
 }
 
 // presented is token held to rules at the instant clock tells, as the
@@ -115,27 +168,28 @@ func presented(token secret.Secret, rules IDTokenRules, clock func() time.Time, 
 		"audiences": append([]string{}, rules.Audiences...),
 		"now":       told(clock),
 	}
-	for name, value := range map[string]string{"profile": rules.Profile, "party": rules.Party} {
-		if value != "" {
-			request[name] = value
-		}
+	if rules.Profile != "" {
+		request["profile"] = rules.Profile
 	}
-	if rules.Nonce != "" {
-		request["nonce"] = lend.Place(secret.New(rules.Nonce), secrets)
+	if rules.party != nil {
+		request["party"] = *rules.party
 	}
-	if rules.AccessToken != nil {
-		request["access_token"] = lend.Place(*rules.AccessToken, secrets)
+	if rules.nonce != nil {
+		request["nonce"] = lend.Place(secret.New(*rules.nonce), secrets)
 	}
-	if rules.Code != nil {
-		request["code"] = lend.Place(*rules.Code, secrets)
+	if rules.accessToken != nil {
+		request["access_token"] = lend.Place(*rules.accessToken, secrets)
 	}
-	if rules.RequireHashes != nil {
-		request["require_hashes"] = *rules.RequireHashes
+	if rules.code != nil {
+		request["code"] = lend.Place(*rules.code, secrets)
+	}
+	if rules.RequireHashes {
+		request["require_hashes"] = true
 	}
 	if rules.Algorithms != nil {
 		request["algorithms"] = rules.Algorithms
 	}
-	for name, value := range map[string]*time.Duration{"leeway": rules.Leeway, "max_age": rules.MaxAge, "lifetime": rules.Lifetime} {
+	for name, value := range map[string]*time.Duration{"leeway": rules.Leeway, "max_age": rules.maxAge, "lifetime": rules.lifetime} {
 		if value != nil {
 			request[name] = int64(*value / time.Second)
 		}
@@ -143,8 +197,8 @@ func presented(token secret.Secret, rules IDTokenRules, clock func() time.Time, 
 	if rules.FewestRSABits != nil {
 		request["fewest_rsa_bits"] = *rules.FewestRSABits
 	}
-	if rules.Claims != nil {
-		request["claims"] = rules.Claims
+	if rules.claims != nil {
+		request["claims"] = rules.claims
 	}
 	return request
 }
