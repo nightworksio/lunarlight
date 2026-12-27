@@ -390,7 +390,9 @@ nothing prints one.
   session or a flow whose time is up is removed when it is next
   presented.
 - `testkit`'s `FakeAccounts`, `FakeAddresses`, `FakeContacts` and
-  `FakeNotices` stand in for an application's.
+  `FakeNotices` stand in for an application's, and its
+  `accounts_conformance` is the suite an application holds its own
+  accounts to.
 
 ## L3 `lunarlight-signin-mailer` (Rust only)
 
