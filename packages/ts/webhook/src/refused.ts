@@ -1,31 +1,6 @@
-// What each refusal says, word for word as the Rust crate says it, with `{what}` where the part of
-// the delivery it is about, or what the store said, goes, and `{timing}` where the end of the
-// sentence of the time that is not accepted goes.
-const MESSAGES = {
-    missing: 'the delivery carries no {what}',
-    repeated: 'the delivery carries {what} more than once',
-    malformed: "the delivery's {what} is not in its form",
-    wrong_signature: 'no key verifies the delivery',
-    outside_tolerance: "the delivery's time is not accepted: it {timing}",
-    replayed: 'the delivery was accepted before',
-    unidentified: 'nothing signed in the delivery says which delivery it is',
-    unkept: 'whether the delivery was accepted before could not be kept: {what}',
-    no_key: 'there is no key to verify the delivery with',
-    unusable_key: 'a key is not written the way this vendor writes its keys',
-    unknown_key: 'the delivery names a key that is not known here',
-    unaddressed: 'the vendor signs the address it sends to, which was not given',
-    algorithm: 'the token is signed with an algorithm that is not accepted',
-    critical:
-        'the token marks a member of its header as critical, an extension that is not understood',
-    unfit_key:
-        'the key the token names is not one for its algorithm, or is shorter than the RSA keys the rules take',
-    wrong_issuer: 'the token was issued by someone else',
-    wrong_audience: 'the token was issued for someone else',
-    wrong_account: 'the token was issued to another account',
-    wrong_nonce: 'the token was issued for another sign-in',
-    stale_sign_in: 'the token says the user signed in longer ago than is accepted',
-    wrong_claim: 'the token carries no accepted value of the claim {what}',
-} as const;
+import type { Message, Said, Says } from '@nightworksio/lunarlight-said';
+
+import * as messages from './messages.ts';
 
 /**
  * Which of a delivery's times is not accepted, and the end of the sentence it is, as the Rust crate
@@ -34,24 +9,51 @@ const MESSAGES = {
  * its `iat`, and last how they stand to each other.
  */
 const TIMINGS = {
-    expired: 'was signed too long ago, or has expired',
-    not_yet: 'is not valid yet',
-    issued_ahead: 'was signed or issued ahead of this clock',
-    backward: 'expires before it was issued',
-    too_long: 'is valid for longer than is accepted',
-    no_expiry: 'says no time it expires',
-    no_issue: 'says no time it was issued',
-    not_whole: 'says a time that is not a whole number of seconds from 1970',
+    expired: (): Message => messages.timingExpired(),
+    not_yet: (): Message => messages.timingNotYet(),
+    issued_ahead: (): Message => messages.timingIssuedAhead(),
+    backward: (): Message => messages.timingBackward(),
+    too_long: (): Message => messages.timingTooLong(),
+    no_expiry: (): Message => messages.timingNoExpiry(),
+    no_issue: (): Message => messages.timingNoIssue(),
+    not_whole: (): Message => messages.timingNotWhole(),
+} as const;
+
+// What each refusal says of the part of the delivery it is about, or of what the store said, and of
+// the time that is not accepted.
+const SAID = {
+    missing: (what: string): Message => messages.refusedMissing(what),
+    repeated: (what: string): Message => messages.refusedRepeated(what),
+    malformed: (what: string): Message => messages.refusedMalformed(what),
+    wrong_signature: (): Message => messages.refusedWrongSignature(),
+    outside_tolerance: (_: string, timing: Timing): Message =>
+        messages.refusedOutsideTolerance(TIMINGS[timing]()),
+    replayed: (): Message => messages.refusedReplayed(),
+    unidentified: (): Message => messages.refusedUnidentified(),
+    unkept: (what: string): Message => messages.refusedUnkept(messages.seenFailed(what)),
+    no_key: (): Message => messages.refusedNoKey(),
+    unusable_key: (): Message => messages.refusedUnusableKey(),
+    unknown_key: (): Message => messages.refusedUnknownKey(),
+    unaddressed: (): Message => messages.refusedUnaddressed(),
+    algorithm: (): Message => messages.refusedAlgorithm(),
+    critical: (): Message => messages.refusedCritical(),
+    unfit_key: (): Message => messages.refusedUnfitKey(),
+    wrong_issuer: (): Message => messages.refusedWrongIssuer(),
+    wrong_audience: (): Message => messages.refusedWrongAudience(),
+    wrong_account: (): Message => messages.refusedWrongAccount(),
+    wrong_nonce: (): Message => messages.refusedWrongNonce(),
+    stale_sign_in: (): Message => messages.refusedStaleSignIn(),
+    wrong_claim: (what: string): Message => messages.refusedWrongClaim(what),
 } as const;
 
 /** The kind of a refusal: the name it has in every language. */
-export type Kind = keyof typeof MESSAGES;
+export type Kind = keyof typeof SAID;
 
 /** Which of a delivery's times is not accepted: the name it has in every language. */
 export type Timing = keyof typeof TIMINGS;
 
 /** Every kind of refusal. */
-export const KINDS: readonly Kind[] = Object.keys(MESSAGES) as Kind[];
+export const KINDS: readonly Kind[] = Object.keys(SAID) as Kind[];
 
 /** Every timing, in the order the Rust crate declares them. */
 export const TIMING_NAMES: readonly Timing[] = Object.keys(TIMINGS) as Timing[];
@@ -66,17 +68,19 @@ export const TIMING_NAMES: readonly Timing[] = Object.keys(TIMINGS) as Timing[];
  * Answer every one of these the same way, such as with a 401, and keep the reason for your
  * own log.
  */
-export class Refused extends Error {
+export class Refused extends Error implements Says {
     override readonly name = 'Refused';
     readonly kind: Kind;
     /** Where the delivery's time is not accepted, which of its times. */
     readonly timing: Timing | undefined;
+    /** What it says in no language, what a store said private in it. */
+    readonly said: Said;
 
-    // Only the refusal of a time says `{timing}`, and one that does not say which has expired.
+    // Only the refusal of a time says which, and one that does not has expired.
     constructor(kind: Kind, what = '', timing: Timing = 'expired') {
-        super(
-            MESSAGES[kind].replace('{what}', () => what).replace('{timing}', () => TIMINGS[timing]),
-        );
+        const message = SAID[kind](what, timing);
+        super(message.english);
+        this.said = message.said;
         this.kind = kind;
         this.timing = kind === 'outside_tolerance' ? timing : undefined;
     }

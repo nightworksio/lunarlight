@@ -514,8 +514,9 @@ const BUDGETS: Readonly<Record<string, number>> = {
     // With what it hands the wasm module, the check of an ID token with its nine algorithms and
     // the hashes of what was issued with it, the Bot Framework's token with its two clouds and the
     // keys of a set endorsed for a channel, and the signer; a token and its keys are read by
-    // `crypto`, and signatures made and checked by `crypto-rustcrypto`.
-    webhook: 10_500,
+    // `crypto`, and signatures made and checked by `crypto-rustcrypto`. Raised for the id and the
+    // arguments of each refusal.
+    webhook: 11_500,
     // A relying party's configuration, each setting read as what it is, its options and
     // ceremonies, the client data, the authenticator data and the attestation object checked in
     // the crate's order, each attestation format with a TPM's structures and an Android key's

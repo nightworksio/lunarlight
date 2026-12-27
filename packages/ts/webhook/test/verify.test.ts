@@ -485,3 +485,18 @@ test('a header is named in any case of ASCII, and only of ASCII', () => {
     // A Kelvin sign is no `k`, which JavaScript's own case would make it.
     expect(all(headers, 'k-signature')).toEqual([]);
 });
+
+test('what a refusal says keeps the words of a store private', () => {
+    const said = (refused: Refused) => JSON.stringify(refused.said);
+    expect(said(new Refused('missing', 'x-signature'))).toBe(
+        '{"id":"webhook.refused.missing","arguments":{"what":"x-signature"}}',
+    );
+    expect(said(new Refused('outside_tolerance', undefined, 'not_yet'))).toBe(
+        '{"id":"webhook.refused.outside_tolerance","arguments":' +
+            '{"timing":{"id":"webhook.timing.not_yet","arguments":{}}}}',
+    );
+    expect(said(new Refused('unkept', 'no route to 10.0.0.7'))).toBe(
+        '{"id":"webhook.refused.unkept","arguments":' +
+            '{"reason":{"id":"webhook.seen.failed","arguments":{"reason":null}}}}',
+    );
+});

@@ -5,6 +5,7 @@ import { base64, hex } from '@nightworksio/lunarlight-encoding';
 import { PrivateKey as Read } from '@nightworksio/lunarlight-crypto';
 import { ed25519Signed, mac } from '@nightworksio/lunarlight-crypto-rustcrypto';
 import { unwritable } from '@nightworksio/lunarlight-http';
+import type { Message, Said, Says } from '@nightworksio/lunarlight-said';
 import type { Secret } from '@nightworksio/lunarlight-secret';
 
 import { type Carried, type Row, type Scheme, type Vendor, row } from './catalogue.ts';
@@ -18,6 +19,7 @@ import {
     keyBytes,
     namesASignature,
 } from './delivery.ts';
+import * as messages from './messages.ts';
 
 /** What a delivery sends that its signature may cover. */
 export interface Outgoing {
@@ -89,35 +91,39 @@ export type SendingKey = Key | PrivateKey;
  */
 export type SignedHeaders = readonly (readonly [string, string])[];
 
-const MESSAGES = {
-    presented: 'the scheme signs nothing',
-    wrong_key: 'the key is not of the kind the scheme signs with',
-    unusable_key: 'the key cannot be used',
-    unaddressed: 'the scheme signs the address, and none was given',
-    no_id: 'the scheme signs an id, and none that can be signed was given',
-    no_key_id: 'the scheme signs the id of the key, and the key has none',
-    time: 'the time is before 1970',
-    encoding: 'the scheme writes its signature as text',
-    label: 'the scheme names its signatures by a label no delivery can carry',
-    unwritable: 'a header it would write cannot be written as one header',
+const SAID = {
+    presented: (): Message => messages.unsignedPresented(),
+    wrong_key: (): Message => messages.unsignedWrongKey(),
+    unusable_key: (): Message => messages.unsignedUnusableKey(),
+    unaddressed: (): Message => messages.unsignedUnaddressed(),
+    no_id: (): Message => messages.unsignedNoId(),
+    no_key_id: (): Message => messages.unsignedNoKeyId(),
+    time: (): Message => messages.unsignedTime(),
+    encoding: (): Message => messages.unsignedEncoding(),
+    label: (): Message => messages.unsignedLabel(),
+    unwritable: (): Message => messages.unsignedUnwritable(),
 } as const;
 
 /** The kind of a refusal to sign: the name it has in every language. */
-export type UnsignedKind = keyof typeof MESSAGES;
+export type UnsignedKind = keyof typeof SAID;
 
 /** Every kind of refusal to sign. */
-export const UNSIGNED_KINDS: readonly UnsignedKind[] = Object.keys(MESSAGES) as UnsignedKind[];
+export const UNSIGNED_KINDS: readonly UnsignedKind[] = Object.keys(SAID) as UnsignedKind[];
 
 /**
  * Why a delivery cannot be signed under a scheme. It names no key, and nothing the delivery
  * holds.
  */
-export class Unsigned extends Error {
+export class Unsigned extends Error implements Says {
     override readonly name = 'Unsigned';
     readonly kind: UnsignedKind;
+    /** What it says in no language. */
+    readonly said: Said;
 
     constructor(kind: UnsignedKind) {
-        super(MESSAGES[kind]);
+        const message = SAID[kind]();
+        super(message.english);
+        this.said = message.said;
         this.kind = kind;
     }
 }
