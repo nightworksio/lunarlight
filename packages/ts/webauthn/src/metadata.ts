@@ -27,6 +27,7 @@ import { verify as verified } from '@nightworksio/lunarlight-crypto-rustcrypto';
 import {
     type HttpResponse,
     type Send,
+    Validators,
     httpRequest,
     retryAfterOf,
     succeeded,
@@ -141,8 +142,10 @@ export class MetadataService {
         now: Date,
         verify: Verify = verified,
     ): Promise<Models | undefined> {
-        const response = await this.#asked(send, held);
-        if (held !== undefined && response.status === 304) {
+        // The service's entity tag is the number (section 3.2).
+        const known = new Validators(held === undefined ? undefined : `"${String(held)}"`);
+        const response = await this.#asked(send, known);
+        if (known.unchanged(response)) {
             return undefined;
         }
         const token = read(body(response));
@@ -158,16 +161,11 @@ export class MetadataService {
         return contents(token.payload(), held, now);
     }
 
-    /** What the service answers, asked for what is newer than `held`. */
-    async #asked(send: Send, held: number | undefined): Promise<HttpResponse> {
-        // The service's entity tag is the number (section 3.2).
-        const tag = SecretText.of(`"${String(held)}"`);
-        const request = httpRequest({
-            method: 'GET',
-            url: this.#url,
-            headers: held === undefined ? [] : [['If-None-Match', tag]],
-            mostBytes: MOST_METADATA_BYTES,
-        });
+    /** What the service answers, asked for what changed since `known`. */
+    async #asked(send: Send, known: Validators): Promise<HttpResponse> {
+        const request = known.asked(
+            httpRequest({ method: 'GET', url: this.#url, mostBytes: MOST_METADATA_BYTES }),
+        );
         try {
             return await send(request);
         } catch (error) {
