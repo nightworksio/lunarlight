@@ -8,6 +8,8 @@ use std::sync::Arc;
 
 use serde_json::{Map, Number, Value as Json};
 
+use crate::queue::{ATTRIBUTE_BYTES, ITEM_BYTES, RECORD_BYTES};
+
 /// What takes every credential out of what a span, a log record or a
 /// metric says before it is kept: a redactor, which knows the
 /// application's secrets beside the rules that ship.
@@ -395,6 +397,38 @@ impl Attribute {
     pub const fn value(&self) -> &Value {
         &self.value
     }
+
+    /// How many bytes it counts for in a queue: its key, what texts its
+    /// value holds, and a fixed number for itself and each value of a list.
+    fn weight(&self) -> usize {
+        let value = match &self.value {
+            Value::Text(text) => text.len(),
+            Value::List(list) => {
+                let texts = if let List::Text(texts) = list {
+                    texts.iter().map(String::len).sum()
+                } else {
+                    0
+                };
+                list.len().saturating_mul(ITEM_BYTES).saturating_add(texts)
+            }
+            Value::Bool(_) | Value::Int(_) | Value::Double(_) => 0,
+        };
+        ATTRIBUTE_BYTES
+            .saturating_add(self.key.len())
+            .saturating_add(value)
+    }
+}
+
+/// How many bytes a record of `texts` and `attributes` counts for in a queue.
+pub(crate) fn weight<'t>(
+    texts: impl IntoIterator<Item = &'t str>,
+    attributes: &[Attribute],
+) -> usize {
+    let texts: usize = texts.into_iter().map(str::len).sum();
+    let attributes: usize = attributes.iter().map(Attribute::weight).sum();
+    RECORD_BYTES
+        .saturating_add(texts)
+        .saturating_add(attributes)
 }
 
 /// Its key, and its value's kind.

@@ -8,6 +8,7 @@ use lunarlight_testkit::tables::Tables;
 use serde_json::{Map, Value as Json, json};
 
 use crate::otlp::proto::field;
+use crate::queue::{ATTRIBUTE_BYTES, ITEM_BYTES, RECORD_BYTES};
 use crate::{
     DEFAULT_BOUNDS, Encoding, Kind, Limits, MOST_ANSWER, MOST_MEMBERS, OVERFLOW, PROTO_VERSION,
     SECONDS_BOUNDS, Severity, Signal, Status, TRACEPARENT, TRACESTATE, Temporality, grpc, otlp,
@@ -116,6 +117,12 @@ fn the_tables_are_the_constants() {
                 "value": limits.most_value(),
                 "wait_ms": u64::try_from(limits.most_wait().as_millis()).unwrap(),
                 "series": limits.most_series(),
+                "bytes": limits.most_bytes(),
+            },
+            "WEIGHTS": {
+                "record": RECORD_BYTES,
+                "attribute": ATTRIBUTE_BYTES,
+                "item": ITEM_BYTES,
             },
             "SERVICE": otlp::SERVICE,
             "SCOPE": otlp::SCOPE,

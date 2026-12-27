@@ -10,14 +10,14 @@ use lunarlight_clock::Clock;
 use lunarlight_http::{Http, HttpError, Response};
 use lunarlight_rand::Random;
 
-use crate::attribute::{Scrub, Value};
+use crate::attribute::{Scrub, Value, weight};
 use crate::context::SpanContext;
 use crate::export::{Counts, Encoding, Endpoint, Export, ExportError, Signal};
 use crate::id::{SpanId, TraceId};
 use crate::limits::Limits;
 use crate::otlp::{Described, Resource, Scope, json, proto};
-use crate::queue::{Queue, Queued};
-use crate::span::{Kind, Span, SpanRecord};
+use crate::queue::{ITEM_BYTES, Queue, Queued};
+use crate::span::{Kind, Span, SpanRecord, Status};
 
 /// How a service traces its work, before it is given the host's clock and
 /// random bytes: its name, the collector its spans are sent to, the
@@ -158,6 +158,19 @@ impl Queued for SpanRecord {
         self.end
     }
 
+    fn weight(&self) -> usize {
+        let words = match &self.status {
+            Status::Error(words) => words.as_str(),
+            Status::Unset | Status::Ok => "",
+        };
+        let state = self.context.state().members().map(|(key, value)| {
+            ITEM_BYTES
+                .saturating_add(key.len())
+                .saturating_add(value.len())
+        });
+        weight([self.name.as_str(), words], &self.attributes).saturating_add(state.sum())
+    }
+
     fn written(
         endpoint: &Endpoint,
         resource: &Resource,
@@ -247,8 +260,9 @@ impl Tracer {
         self.0.queue.pending()
     }
 
-    /// Whether what is held is due to be sent: a whole batch of it, or a
-    /// span that has waited as long as the limits let it.
+    /// Whether what is held is due to be sent: a whole batch of it, one that
+    /// takes half of the bytes that may be held, or a span that has waited as
+    /// long as the limits let it.
     #[must_use]
     pub fn due(&self) -> bool {
         self.0.queue.due(self.0.now())

@@ -10,7 +10,7 @@ use std::sync::Arc;
 use lunarlight_clock::Clock;
 use lunarlight_http::{Http, HttpError, Response};
 
-use crate::attribute::{Attribute, Scrub, Value, scrubbed_all, scrubbed_text};
+use crate::attribute::{Attribute, Scrub, Value, scrubbed_all, scrubbed_text, weight};
 use crate::context::SpanContext;
 use crate::export::{Counts, Encoding, Endpoint, Export, ExportError, Signal};
 use crate::id::{SpanId, TraceId};
@@ -207,6 +207,10 @@ impl Queued for LogRecord {
         self.time
     }
 
+    fn weight(&self) -> usize {
+        weight([self.body.as_str()], &self.attributes)
+    }
+
     fn written(
         endpoint: &Endpoint,
         resource: &Resource,
@@ -363,8 +367,9 @@ impl Logger {
         self.0.queue.pending()
     }
 
-    /// Whether what is held is due to be sent: a whole batch of it, or a
-    /// record that has waited as long as the limits let it.
+    /// Whether what is held is due to be sent: a whole batch of it, one that
+    /// takes half of the bytes that may be held, or a record that has waited as
+    /// long as the limits let it.
     #[must_use]
     pub fn due(&self) -> bool {
         self.0.queue.due(nanos(&*self.0.clock))

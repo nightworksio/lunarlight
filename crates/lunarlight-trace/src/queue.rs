@@ -12,8 +12,19 @@ use crate::export::{Counts, Endpoint, Export, ExportError, Signal, settled};
 use crate::limits::Limits;
 use crate::otlp::{Resource, Scope};
 
-/// A record a queue holds: what it is a record of, when it ended, and how
-/// a batch of them is written.
+/// How many bytes a record counts for before anything it says: its ids, its
+/// times and its place in the queue.
+pub(crate) const RECORD_BYTES: usize = 256;
+
+/// How many bytes an attribute counts for beside its key and its text.
+pub(crate) const ATTRIBUTE_BYTES: usize = 64;
+
+/// How many bytes each value of a list, and each member of a `tracestate`,
+/// counts for beside its text.
+pub(crate) const ITEM_BYTES: usize = 24;
+
+/// A record a queue holds: what it is a record of, when it ended, how much
+/// it takes, and how a batch of them is written.
 pub(crate) trait Queued: Sized + Send {
     /// What it is a record of.
     const SIGNAL: Signal;
@@ -21,6 +32,11 @@ pub(crate) trait Queued: Sized + Send {
     /// When it ended, in nanoseconds since the Unix epoch, which its wait
     /// is counted from.
     fn ended_at(&self) -> u64;
+
+    /// How many bytes it counts for, as [`weight`](crate::attribute::weight)
+    /// counts its texts and its attributes: the same in every language, so
+    /// that each drops the same record.
+    fn weight(&self) -> usize;
 
     /// `records`, written as one export of the service `resource` says, made
     /// by `scope`, in the encoding `endpoint` takes.
@@ -45,6 +61,8 @@ pub(crate) struct Queue<R> {
 /// What a queue holds behind its lock.
 struct Held<R> {
     records: VecDeque<R>,
+    /// What `records` count for together.
+    bytes: usize,
     counts: Counts,
 }
 
@@ -60,6 +78,7 @@ impl<R: Queued> Queue<R> {
         Self {
             held: Mutex::new(Held {
                 records: VecDeque::new(),
+                bytes: 0,
                 counts: Counts::default(),
             }),
             limits,
@@ -71,10 +90,17 @@ impl<R: Queued> Queue<R> {
 
     /// Keeps `record` to be sent, where there is room for it, and counts it
     /// as dropped where there is none.
+    ///
+    /// So the newest goes first: what is held is what led up to the moment
+    /// the queue filled, which is when something went wrong. One too large
+    /// for the room left is dropped alone, and a smaller one after it kept.
     pub(crate) fn kept(&self, record: R) {
+        let weight = record.weight();
         let mut held = self.held();
-        if held.records.len() < self.limits.most_records() {
+        let bytes = held.bytes.saturating_add(weight);
+        if held.records.len() < self.limits.most_records() && bytes <= self.limits.most_bytes() {
             held.records.push_back(record);
+            held.bytes = bytes;
             held.counts.ended = held.counts.ended.saturating_add(1);
         } else {
             held.counts.dropped = held.counts.dropped.saturating_add(1);
@@ -99,15 +125,17 @@ impl<R: Queued> Queue<R> {
     }
 
     /// Whether what is held is due to be sent at `now`: a whole batch of
-    /// it, or a record that has waited as long as the limits let it.
+    /// it, records that take half of the bytes there are, so that a few
+    /// large ones are sent before others are dropped for them, or a record
+    /// that has waited as long as the limits let it.
     pub(crate) fn due(&self, now: u64) -> bool {
         let wait = u64::try_from(self.limits.most_wait().as_nanos()).unwrap_or(u64::MAX);
         let held = self.held();
-        held.records.len() >= self.limits.most_batch()
-            || held
-                .records
-                .front()
-                .is_some_and(|oldest| now.saturating_sub(oldest.ended_at()) >= wait)
+        held.records.front().is_some_and(|oldest| {
+            held.records.len() >= self.limits.most_batch()
+                || held.bytes >= self.limits.most_bytes().div_ceil(2)
+                || now.saturating_sub(oldest.ended_at()) >= wait
+        })
     }
 
     /// The oldest records held, a batch of them at most, taken out and
@@ -117,7 +145,10 @@ impl<R: Queued> Queue<R> {
         let records: Vec<R> = {
             let mut held = self.held();
             let count = held.records.len().min(self.limits.most_batch());
-            held.records.drain(..count).collect()
+            let records: Vec<R> = held.records.drain(..count).collect();
+            let bytes = records.iter().map(R::weight).sum();
+            held.bytes = held.bytes.saturating_sub(bytes);
+            records
         };
         if records.is_empty() {
             return None;

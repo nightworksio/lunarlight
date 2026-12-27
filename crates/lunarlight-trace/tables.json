@@ -110,6 +110,7 @@
   "LIMITS": {
     "attributes": 128,
     "batch": 512,
+    "bytes": 8388608,
     "records": 2048,
     "series": 2000,
     "value": 4096,
@@ -188,5 +189,10 @@
     "delta": 1
   },
   "TRACEPARENT": "traceparent",
-  "TRACESTATE": "tracestate"
+  "TRACESTATE": "tracestate",
+  "WEIGHTS": {
+    "attribute": 64,
+    "item": 24,
+    "record": 256
+  }
 }

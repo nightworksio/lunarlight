@@ -77,8 +77,8 @@
 //! - [`Tracing`] and [`Limits`]: what a service traces with, and how much
 //!   it keeps, and [`Tracer`], which begins each [`Span`] and keeps it,
 //!   once it ends, in a queue of a bounded length: a span that ends while
-//!   the queue is full is dropped and counted, as a request is never
-//!   slowed for its trace.
+//!   the queue is full, of records or of bytes, is dropped and counted, as
+//!   a request is never slowed for its trace. What was held before it stays.
 //! - [`Span`], of a [`Kind`], which says what it is by attributes, each a
 //!   [`Value`], and how it went by a [`Status`]. Each text it is told
 //!   passes through the redactor as it is told: an attribute as the member

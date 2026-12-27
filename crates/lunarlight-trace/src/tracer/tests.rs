@@ -5,7 +5,7 @@ use lunarlight_testkit::{FakeRandom, ScriptedHttp, answered};
 
 use super::*;
 use crate::context::TRACEPARENT;
-use crate::testing::{COLLECTOR, at, guarded, sent, started, tracer, tracing};
+use crate::testing::{COLLECTOR, at, guarded, sent, spans, started, tracer, tracing};
 
 /// Ends a span named `name` on `tracer`.
 fn ended(tracer: &Tracer, name: &str) {
@@ -28,6 +28,47 @@ fn a_span_that_ends_with_the_queue_full_is_dropped_and_counted() {
     assert_eq!(tracer.pending(), 1);
     let counts = tracer.counts();
     assert_eq!((counts.ended, counts.dropped), (1, 1));
+}
+
+/// What a span of [`ended`] of a name of one letter counts for.
+const ONE: usize = 257;
+
+#[test]
+fn a_span_that_does_not_fit_the_bytes_left_is_dropped_alone_until_what_is_held_is_taken() {
+    let limits = Limits::new().batch(1).bytes(2 * ONE);
+    let (tracer, _) = started(tracing().limits(limits), FakeRandom::seeded(3));
+    ended(&tracer, "a");
+    ended(&tracer, "bc");
+    ended(&tracer, "d");
+    ended(&tracer, "e");
+    let counts = tracer.counts();
+    assert_eq!((counts.ended, counts.dropped, tracer.pending()), (2, 2, 2));
+    // The one taken gives its bytes back, and no more than its own.
+    let taken = tracer.take().unwrap();
+    assert_eq!(spans(&taken)[0]["name"], "a");
+    ended(&tracer, "fg");
+    ended(&tracer, "h");
+    let counts = tracer.counts();
+    assert_eq!((counts.ended, counts.dropped), (3, 3));
+}
+
+#[test]
+fn what_is_held_is_due_once_it_takes_half_of_the_bytes() {
+    let due = |bytes: usize| {
+        let limits = Limits::new().bytes(bytes);
+        let (tracer, _) = started(tracing().limits(limits), FakeRandom::seeded(3));
+        assert!(!tracer.due(), "nothing is held");
+        ended(&tracer, "a");
+        assert_eq!(tracer.pending(), 1);
+        tracer.due()
+    };
+    assert!(due(2 * ONE));
+    assert!(due(2 * ONE - 1));
+    assert!(!due(2 * ONE + 1));
+    let none = Limits::new().bytes(0);
+    let (tracer, _) = started(tracing().limits(none), FakeRandom::seeded(3));
+    ended(&tracer, "a");
+    assert!(!tracer.due(), "nothing is held where nothing may be");
 }
 
 #[test]

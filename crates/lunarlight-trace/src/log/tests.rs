@@ -32,6 +32,17 @@ fn each_severity_is_the_first_number_of_its_range() {
 }
 
 #[test]
+fn a_record_counts_for_its_body_and_its_attributes() {
+    // The record's 256, its body's 4, and 64, 1 and 2 of its attribute.
+    for (bytes, held) in [(327, 1), (326, 0)] {
+        let (logger, _) = logger(Limits::new().bytes(bytes));
+        logger.emit(Severity::Info, "body", [("k", "va")], None);
+        assert_eq!(logger.pending(), held);
+        assert_eq!(logger.counts().dropped, u64::from(held == 0));
+    }
+}
+
+#[test]
 fn a_record_carries_the_trace_and_the_span_it_was_written_in() {
     let (logger, clock) = logger(Limits::new());
     let context =

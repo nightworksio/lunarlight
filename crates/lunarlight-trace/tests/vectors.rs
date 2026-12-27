@@ -18,8 +18,10 @@
 //!   "parent_id", "sampled", "tracestate" } }`, the last the members kept as
 //!   `[key, value]`.
 //! - `traces/json/…` and `traces/protobuf/…`: `input` is `{ "service",
-//!   "resource", "spans" }`, the name of the service, the attributes it
-//!   says of itself beside it, and the spans begun and ended in turn. A span
+//!   "resource", "bytes", "spans" }`, the name of the service, the
+//!   attributes it says of itself beside it, the most bytes of spans it
+//!   holds, where that is not the default, and the spans begun and ended in
+//!   turn. `expect` is `{ "ok": null }` where none was held. A span
 //!   is `{ "name", "kind", "trace_id", "span_id", "parent", "start", "end",
 //!   "attributes", "status" }`: its kind one of `internal`, `server`,
 //!   `client`, `producer` and `consumer`; `trace_id` given for a span with
@@ -95,6 +97,7 @@ mod runner {
         service: String,
         #[serde(default)]
         resource: Vec<Attribute>,
+        bytes: Option<usize>,
         spans: Vec<Told>,
     }
 
@@ -341,6 +344,9 @@ mod runner {
         let mut tracing = Tracing::new(&input.service, endpoint(case), FakeScrub::shipped());
         for attribute in &input.resource {
             tracing = tracing.resource(&attribute.key, attribute.value());
+        }
+        if let Some(bytes) = input.bytes {
+            tracing = tracing.limits(Limits::new().bytes(bytes));
         }
         let clock = FakeClock::default();
         let tracer = tracing.start(clock.clone(), FakeRandom::of(drawn));
