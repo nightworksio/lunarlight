@@ -389,7 +389,7 @@ mod limits {
     use lunarlight_store::{
         Kv, Limit, Limiter, Pair, Rate, Stamped, StoreError, Versionstamp, Window,
     };
-    use lunarlight_testkit::{FakeClock, FakeKv};
+    use lunarlight_testkit::{FakeClock, FakeKv, LaggingKv};
     use serde_json::Value;
 
     use super::*;
@@ -713,6 +713,27 @@ mod limits {
             })
             .count();
         assert_eq!(told, 2, "{lines:?}");
+    }
+
+    #[test]
+    fn over_a_store_that_lags_a_limit_holds_a_request_where_it_fails_closed_alone() {
+        for (fails, status) in [
+            (Fails::Open, StatusCode::OK),
+            (Fails::Closed, StatusCode::TOO_MANY_REQUESTS),
+        ] {
+            let ran = Arc::new(AtomicUsize::new(0));
+            let limiter = Limiter::new(
+                LaggingKv::new(100),
+                FakeClock::default(),
+                vec!["limits".to_owned()],
+            );
+            let limits = RateLimits::new(limiter).limit(per_second("one", 1), fails, everyone());
+            let app = notes(&ran).rate_limits(limits);
+            let first = answered(&app, request(Method::GET, &[]));
+            assert_eq!(first.status(), StatusCode::OK);
+            let second = answered(&app, request(Method::GET, &[]));
+            assert_eq!(second.status(), status, "{fails:?}");
+        }
     }
 
     #[test]

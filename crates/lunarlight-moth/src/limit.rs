@@ -30,7 +30,9 @@ use crate::refusal::Refusal;
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
 pub enum Fails {
     /// The request goes, as though the limit were not there, and the
-    /// application's log says why it was not counted.
+    /// application's log says why it was not counted. Over a store whose
+    /// reads lag behind its writes that is every request that comes while
+    /// they do, so a limit there fails closed.
     Open,
     /// The request is refused: `503`, as
     /// [`Refusal::LimitUnkept`](crate::Refusal::LimitUnkept), where the
