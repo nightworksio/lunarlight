@@ -1,0 +1,74 @@
+{
+  "component": "parts",
+  "case": "list/come-back-to-with-rows-above-it",
+  "input": {
+    "id": "l",
+    "role": "listbox",
+    "guess": 10,
+    "rows": [
+      "x",
+      "y",
+      "a",
+      "b",
+      "c",
+      "d",
+      "e",
+      "f",
+      "g",
+      "h",
+      "i",
+      "j"
+    ],
+    "steps": [
+      {
+        "resume": {
+          "mark": {
+            "active": "e",
+            "at": 4,
+            "first": 3,
+            "into": 4,
+            "rows": [
+              {
+                "key": "d",
+                "height": 7
+              },
+              {
+                "key": "e",
+                "height": 12
+              },
+              {
+                "key": "f",
+                "height": 5
+              },
+              {
+                "key": "g",
+                "height": 10
+              }
+            ]
+          },
+          "height": 25
+        }
+      },
+      {
+        "row": "e"
+      }
+    ]
+  },
+  "expect": {
+    "ok": [
+      {
+        "top": 54,
+        "moved": null,
+        "emptied": false
+      },
+      {
+        "id": "l-e",
+        "role": "option",
+        "aria-posinset": "7",
+        "aria-setsize": "12",
+        "tabindex": "0",
+        "aria-selected": "false"
+      }
+    ]
+  }
+}

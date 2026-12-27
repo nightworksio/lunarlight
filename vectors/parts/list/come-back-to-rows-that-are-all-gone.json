@@ -1,0 +1,65 @@
+{
+  "component": "parts",
+  "case": "list/come-back-to-rows-that-are-all-gone",
+  "input": {
+    "id": "l",
+    "role": "listbox",
+    "guess": 10,
+    "rows": [
+      "a",
+      "b",
+      "c",
+      "h",
+      "i",
+      "j",
+      "k",
+      "l",
+      "m",
+      "n"
+    ],
+    "steps": [
+      {
+        "resume": {
+          "mark": {
+            "active": "e",
+            "at": 4,
+            "first": 3,
+            "into": 4,
+            "rows": [
+              {
+                "key": "d",
+                "height": 7
+              },
+              {
+                "key": "e",
+                "height": 12
+              },
+              {
+                "key": "f",
+                "height": 5
+              },
+              {
+                "key": "g",
+                "height": 10
+              }
+            ]
+          },
+          "height": 25
+        }
+      }
+    ]
+  },
+  "expect": {
+    "ok": [
+      {
+        "top": 37,
+        "moved": {
+          "key": "i",
+          "id": "l-i",
+          "focus": true
+        },
+        "emptied": false
+      }
+    ]
+  }
+}

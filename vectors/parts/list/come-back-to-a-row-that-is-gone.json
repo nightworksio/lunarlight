@@ -1,0 +1,75 @@
+{
+  "component": "parts",
+  "case": "list/come-back-to-a-row-that-is-gone",
+  "input": {
+    "id": "l",
+    "role": "listbox",
+    "guess": 10,
+    "rows": [
+      "a",
+      "b",
+      "c",
+      "d",
+      "f",
+      "g",
+      "h",
+      "i",
+      "j"
+    ],
+    "steps": [
+      {
+        "resume": {
+          "mark": {
+            "active": "e",
+            "at": 4,
+            "first": 3,
+            "into": 4,
+            "rows": [
+              {
+                "key": "d",
+                "height": 7
+              },
+              {
+                "key": "e",
+                "height": 12
+              },
+              {
+                "key": "f",
+                "height": 5
+              },
+              {
+                "key": "g",
+                "height": 10
+              }
+            ]
+          },
+          "height": 25
+        }
+      },
+      {
+        "row": "f"
+      }
+    ]
+  },
+  "expect": {
+    "ok": [
+      {
+        "top": 34,
+        "moved": {
+          "key": "f",
+          "id": "l-f",
+          "focus": true
+        },
+        "emptied": false
+      },
+      {
+        "id": "l-f",
+        "role": "option",
+        "aria-posinset": "5",
+        "aria-setsize": "9",
+        "tabindex": "0",
+        "aria-selected": "false"
+      }
+    ]
+  }
+}

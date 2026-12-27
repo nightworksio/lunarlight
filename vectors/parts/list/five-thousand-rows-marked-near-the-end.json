@@ -1,0 +1,377 @@
+{
+  "component": "parts",
+  "case": "list/five-thousand-rows-marked-near-the-end",
+  "input": {
+    "id": "l",
+    "role": "listbox",
+    "guess": 20,
+    "rows": 5000,
+    "steps": [
+      {
+        "measure": {
+          "key": "4960",
+          "height": 30
+        }
+      },
+      {
+        "measure": {
+          "key": "4961",
+          "height": 67
+        }
+      },
+      {
+        "measure": {
+          "key": "4962",
+          "height": 104
+        }
+      },
+      {
+        "measure": {
+          "key": "4963",
+          "height": 51
+        }
+      },
+      {
+        "measure": {
+          "key": "4964",
+          "height": 88
+        }
+      },
+      {
+        "measure": {
+          "key": "4965",
+          "height": 35
+        }
+      },
+      {
+        "measure": {
+          "key": "4966",
+          "height": 72
+        }
+      },
+      {
+        "measure": {
+          "key": "4967",
+          "height": 109
+        }
+      },
+      {
+        "measure": {
+          "key": "4968",
+          "height": 56
+        }
+      },
+      {
+        "measure": {
+          "key": "4969",
+          "height": 93
+        }
+      },
+      {
+        "measure": {
+          "key": "4970",
+          "height": 40
+        }
+      },
+      {
+        "measure": {
+          "key": "4971",
+          "height": 77
+        }
+      },
+      {
+        "measure": {
+          "key": "4972",
+          "height": 24
+        }
+      },
+      {
+        "measure": {
+          "key": "4973",
+          "height": 61
+        }
+      },
+      {
+        "measure": {
+          "key": "4974",
+          "height": 98
+        }
+      },
+      {
+        "measure": {
+          "key": "4975",
+          "height": 45
+        }
+      },
+      {
+        "measure": {
+          "key": "4976",
+          "height": 82
+        }
+      },
+      {
+        "measure": {
+          "key": "4977",
+          "height": 29
+        }
+      },
+      {
+        "measure": {
+          "key": "4978",
+          "height": 66
+        }
+      },
+      {
+        "measure": {
+          "key": "4979",
+          "height": 103
+        }
+      },
+      {
+        "measure": {
+          "key": "4980",
+          "height": 50
+        }
+      },
+      {
+        "measure": {
+          "key": "4981",
+          "height": 87
+        }
+      },
+      {
+        "measure": {
+          "key": "4982",
+          "height": 34
+        }
+      },
+      {
+        "measure": {
+          "key": "4983",
+          "height": 71
+        }
+      },
+      {
+        "measure": {
+          "key": "4984",
+          "height": 108
+        }
+      },
+      {
+        "measure": {
+          "key": "4985",
+          "height": 55
+        }
+      },
+      {
+        "measure": {
+          "key": "4986",
+          "height": 92
+        }
+      },
+      {
+        "measure": {
+          "key": "4987",
+          "height": 39
+        }
+      },
+      {
+        "measure": {
+          "key": "4988",
+          "height": 76
+        }
+      },
+      {
+        "measure": {
+          "key": "4989",
+          "height": 23
+        }
+      },
+      {
+        "measure": {
+          "key": "4990",
+          "height": 60
+        }
+      },
+      {
+        "measure": {
+          "key": "4991",
+          "height": 97
+        }
+      },
+      {
+        "measure": {
+          "key": "4992",
+          "height": 44
+        }
+      },
+      {
+        "measure": {
+          "key": "4993",
+          "height": 81
+        }
+      },
+      {
+        "measure": {
+          "key": "4994",
+          "height": 28
+        }
+      },
+      {
+        "measure": {
+          "key": "4995",
+          "height": 65
+        }
+      },
+      {
+        "measure": {
+          "key": "4996",
+          "height": 102
+        }
+      },
+      {
+        "measure": {
+          "key": "4997",
+          "height": 49
+        }
+      },
+      {
+        "measure": {
+          "key": "4998",
+          "height": 86
+        }
+      },
+      {
+        "measure": {
+          "key": "4999",
+          "height": 33
+        }
+      },
+      {
+        "measure": {
+          "key": "7",
+          "height": 640
+        }
+      },
+      {
+        "go": "4991"
+      },
+      {
+        "place": "4991"
+      },
+      {
+        "mark": {
+          "top": 101534,
+          "height": 600,
+          "beyond": 0
+        }
+      }
+    ]
+  },
+  "expect": {
+    "ok": [
+      true,
+      true,
+      true,
+      true,
+      true,
+      true,
+      true,
+      true,
+      true,
+      true,
+      true,
+      true,
+      true,
+      true,
+      true,
+      true,
+      true,
+      true,
+      true,
+      true,
+      true,
+      true,
+      true,
+      true,
+      true,
+      true,
+      true,
+      true,
+      true,
+      true,
+      true,
+      true,
+      true,
+      true,
+      true,
+      true,
+      true,
+      true,
+      true,
+      true,
+      true,
+      {
+        "key": "4991",
+        "id": "l-4991",
+        "focus": true
+      },
+      {
+        "at": 4991,
+        "top": 101845
+      },
+      {
+        "active": "4991",
+        "at": 4991,
+        "first": 4985,
+        "into": 34,
+        "rows": [
+          {
+            "key": "4985",
+            "height": 55
+          },
+          {
+            "key": "4986",
+            "height": 92
+          },
+          {
+            "key": "4987",
+            "height": 39
+          },
+          {
+            "key": "4988",
+            "height": 76
+          },
+          {
+            "key": "4989",
+            "height": 23
+          },
+          {
+            "key": "4990",
+            "height": 60
+          },
+          {
+            "key": "4991",
+            "height": 97
+          },
+          {
+            "key": "4992",
+            "height": 44
+          },
+          {
+            "key": "4993",
+            "height": 81
+          },
+          {
+            "key": "4994",
+            "height": 28
+          },
+          {
+            "key": "4995",
+            "height": 65
+          }
+        ]
+      }
+    ]
+  }
+}

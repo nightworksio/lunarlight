@@ -1,0 +1,61 @@
+{
+  "component": "parts",
+  "case": "list/come-back-to-with-the-rows-above-it-gone",
+  "input": {
+    "id": "l",
+    "role": "listbox",
+    "guess": 10,
+    "rows": [
+      "e",
+      "f",
+      "g",
+      "h",
+      "i",
+      "j"
+    ],
+    "steps": [
+      {
+        "resume": {
+          "mark": {
+            "active": "e",
+            "at": 4,
+            "first": 2,
+            "into": 0,
+            "rows": [
+              {
+                "key": "c",
+                "height": 10
+              },
+              {
+                "key": "d",
+                "height": 10
+              },
+              {
+                "key": "e",
+                "height": 10
+              },
+              {
+                "key": "f",
+                "height": 10
+              },
+              {
+                "key": "g",
+                "height": 10
+              }
+            ]
+          },
+          "height": 25
+        }
+      }
+    ]
+  },
+  "expect": {
+    "ok": [
+      {
+        "top": 0,
+        "moved": null,
+        "emptied": false
+      }
+    ]
+  }
+}

@@ -1,0 +1,139 @@
+{
+  "component": "parts",
+  "case": "list/come-back-to-with-the-active-row-out-of-view",
+  "input": {
+    "id": "l",
+    "role": "listbox",
+    "guess": 10,
+    "rows": [
+      "a",
+      "b",
+      "c",
+      "d",
+      "e",
+      "f",
+      "g",
+      "h",
+      "i",
+      "j"
+    ],
+    "steps": [
+      {
+        "resume": {
+          "mark": {
+            "active": "b",
+            "at": 1,
+            "first": 5,
+            "into": 4,
+            "rows": [
+              {
+                "key": "f",
+                "height": 10
+              },
+              {
+                "key": "g",
+                "height": 10
+              },
+              {
+                "key": "h",
+                "height": 10
+              }
+            ]
+          },
+          "height": 25
+        }
+      },
+      {
+        "draw": {
+          "top": 54,
+          "height": 25,
+          "beyond": 0
+        }
+      },
+      {
+        "resume": {
+          "mark": {
+            "active": "x",
+            "at": 2,
+            "first": 5,
+            "into": 4,
+            "rows": [
+              {
+                "key": "f",
+                "height": 10
+              },
+              {
+                "key": "g",
+                "height": 10
+              },
+              {
+                "key": "h",
+                "height": 10
+              }
+            ]
+          },
+          "height": 25
+        }
+      },
+      {
+        "resume": {
+          "mark": {
+            "active": "x",
+            "at": 90,
+            "first": 5,
+            "into": 4,
+            "rows": [
+              {
+                "key": "f",
+                "height": 10
+              },
+              {
+                "key": "g",
+                "height": 10
+              },
+              {
+                "key": "h",
+                "height": 10
+              }
+            ]
+          },
+          "height": 25
+        }
+      }
+    ]
+  },
+  "expect": {
+    "ok": [
+      {
+        "top": 54,
+        "moved": null,
+        "emptied": false
+      },
+      {
+        "first": 5,
+        "end": 8,
+        "before": 50,
+        "after": 20,
+        "kept": 1
+      },
+      {
+        "top": 54,
+        "moved": {
+          "key": "c",
+          "id": "l-c",
+          "focus": true
+        },
+        "emptied": false
+      },
+      {
+        "top": 54,
+        "moved": {
+          "key": "j",
+          "id": "l-j",
+          "focus": true
+        },
+        "emptied": false
+      }
+    ]
+  }
+}

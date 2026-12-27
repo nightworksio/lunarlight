@@ -1,0 +1,198 @@
+{
+  "component": "parts",
+  "case": "list/five-thousand-rows-come-back-to-near-the-end",
+  "input": {
+    "id": "l",
+    "role": "listbox",
+    "guess": 20,
+    "rows": 5000,
+    "steps": [
+      {
+        "resume": {
+          "mark": {
+            "active": "4991",
+            "at": 4991,
+            "first": 4985,
+            "into": 34,
+            "rows": [
+              {
+                "key": "4985",
+                "height": 55
+              },
+              {
+                "key": "4986",
+                "height": 92
+              },
+              {
+                "key": "4987",
+                "height": 39
+              },
+              {
+                "key": "4988",
+                "height": 76
+              },
+              {
+                "key": "4989",
+                "height": 23
+              },
+              {
+                "key": "4990",
+                "height": 60
+              },
+              {
+                "key": "4991",
+                "height": 97
+              },
+              {
+                "key": "4992",
+                "height": 44
+              },
+              {
+                "key": "4993",
+                "height": 81
+              },
+              {
+                "key": "4994",
+                "height": 28
+              },
+              {
+                "key": "4995",
+                "height": 65
+              }
+            ]
+          },
+          "height": 600
+        }
+      },
+      {
+        "place": "4991"
+      },
+      {
+        "draw": {
+          "top": 99734,
+          "height": 600,
+          "beyond": 0
+        }
+      },
+      {
+        "row": "4991"
+      },
+      {
+        "row": "0"
+      },
+      {
+        "reveal": {
+          "top": 99734,
+          "height": 600
+        }
+      },
+      {
+        "mark": {
+          "top": 99734,
+          "height": 600,
+          "beyond": 0
+        }
+      },
+      {
+        "press": {
+          "key": "ArrowDown",
+          "page": 600
+        }
+      }
+    ]
+  },
+  "expect": {
+    "ok": [
+      {
+        "top": 99734,
+        "moved": null,
+        "emptied": false
+      },
+      {
+        "at": 4991,
+        "top": 100045
+      },
+      {
+        "first": 4985,
+        "end": 4996,
+        "before": 99700,
+        "after": 80,
+        "kept": null
+      },
+      {
+        "id": "l-4991",
+        "role": "option",
+        "aria-posinset": "4992",
+        "aria-setsize": "5000",
+        "tabindex": "0",
+        "aria-selected": "false"
+      },
+      {
+        "id": "l-0",
+        "role": "option",
+        "aria-posinset": "1",
+        "aria-setsize": "5000",
+        "tabindex": "-1",
+        "aria-selected": "false"
+      },
+      null,
+      {
+        "active": "4991",
+        "at": 4991,
+        "first": 4985,
+        "into": 34,
+        "rows": [
+          {
+            "key": "4985",
+            "height": 55
+          },
+          {
+            "key": "4986",
+            "height": 92
+          },
+          {
+            "key": "4987",
+            "height": 39
+          },
+          {
+            "key": "4988",
+            "height": 76
+          },
+          {
+            "key": "4989",
+            "height": 23
+          },
+          {
+            "key": "4990",
+            "height": 60
+          },
+          {
+            "key": "4991",
+            "height": 97
+          },
+          {
+            "key": "4992",
+            "height": 44
+          },
+          {
+            "key": "4993",
+            "height": 81
+          },
+          {
+            "key": "4994",
+            "height": 28
+          },
+          {
+            "key": "4995",
+            "height": 65
+          }
+        ]
+      },
+      {
+        "key": "4992",
+        "id": "l-4992",
+        "focus": true
+      }
+    ]
+  }
+}

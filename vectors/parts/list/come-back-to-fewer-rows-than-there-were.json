@@ -1,0 +1,57 @@
+{
+  "component": "parts",
+  "case": "list/come-back-to-fewer-rows-than-there-were",
+  "input": {
+    "id": "l",
+    "role": "listbox",
+    "guess": 10,
+    "rows": [
+      "a",
+      "b"
+    ],
+    "steps": [
+      {
+        "resume": {
+          "mark": {
+            "active": "e",
+            "at": 4,
+            "first": 3,
+            "into": 4,
+            "rows": [
+              {
+                "key": "d",
+                "height": 7
+              },
+              {
+                "key": "e",
+                "height": 12
+              },
+              {
+                "key": "f",
+                "height": 5
+              },
+              {
+                "key": "g",
+                "height": 10
+              }
+            ]
+          },
+          "height": 25
+        }
+      }
+    ]
+  },
+  "expect": {
+    "ok": [
+      {
+        "top": 0,
+        "moved": {
+          "key": "b",
+          "id": "l-b",
+          "focus": true
+        },
+        "emptied": false
+      }
+    ]
+  }
+}

@@ -1,0 +1,67 @@
+{
+  "component": "parts",
+  "case": "list/come-back-to-no-rows",
+  "input": {
+    "id": "l",
+    "role": "listbox",
+    "guess": 10,
+    "rows": [],
+    "steps": [
+      {
+        "resume": {
+          "mark": {
+            "active": "e",
+            "at": 4,
+            "first": 3,
+            "into": 4,
+            "rows": [
+              {
+                "key": "d",
+                "height": 7
+              },
+              {
+                "key": "e",
+                "height": 12
+              },
+              {
+                "key": "f",
+                "height": 5
+              },
+              {
+                "key": "g",
+                "height": 10
+              }
+            ]
+          },
+          "height": 25
+        }
+      },
+      {
+        "resume": {
+          "mark": {
+            "active": null,
+            "at": 0,
+            "first": 0,
+            "into": 0,
+            "rows": []
+          },
+          "height": 25
+        }
+      }
+    ]
+  },
+  "expect": {
+    "ok": [
+      {
+        "top": 0,
+        "moved": null,
+        "emptied": true
+      },
+      {
+        "top": 0,
+        "moved": null,
+        "emptied": false
+      }
+    ]
+  }
+}

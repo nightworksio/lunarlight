@@ -1,0 +1,101 @@
+{
+  "component": "parts",
+  "case": "list/come-back-to-a-row-that-is-gone-with-all-after-it",
+  "input": {
+    "id": "l",
+    "role": "listbox",
+    "guess": 10,
+    "rows": [
+      "a",
+      "b",
+      "c",
+      "d"
+    ],
+    "steps": [
+      {
+        "resume": {
+          "mark": {
+            "active": "e",
+            "at": 4,
+            "first": 3,
+            "into": 4,
+            "rows": [
+              {
+                "key": "d",
+                "height": 7
+              },
+              {
+                "key": "e",
+                "height": 12
+              },
+              {
+                "key": "f",
+                "height": 5
+              },
+              {
+                "key": "g",
+                "height": 10
+              }
+            ]
+          },
+          "height": 25
+        }
+      },
+      {
+        "resume": {
+          "mark": {
+            "active": "e",
+            "at": 4,
+            "first": 2,
+            "into": 0,
+            "rows": [
+              {
+                "key": "c",
+                "height": 10
+              },
+              {
+                "key": "d",
+                "height": 10
+              },
+              {
+                "key": "e",
+                "height": 10
+              },
+              {
+                "key": "f",
+                "height": 10
+              },
+              {
+                "key": "g",
+                "height": 10
+              }
+            ]
+          },
+          "height": 25
+        }
+      }
+    ]
+  },
+  "expect": {
+    "ok": [
+      {
+        "top": 12,
+        "moved": {
+          "key": "d",
+          "id": "l-d",
+          "focus": true
+        },
+        "emptied": false
+      },
+      {
+        "top": 10,
+        "moved": {
+          "key": "d",
+          "id": "l-d",
+          "focus": true
+        },
+        "emptied": false
+      }
+    ]
+  }
+}

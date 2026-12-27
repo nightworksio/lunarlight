@@ -1,0 +1,207 @@
+{
+  "component": "parts",
+  "case": "list/marked-where-it-is",
+  "input": {
+    "id": "l",
+    "role": "listbox",
+    "guess": 10,
+    "rows": [
+      "a",
+      "b",
+      "c",
+      "d",
+      "e",
+      "f",
+      "g",
+      "h",
+      "i",
+      "j"
+    ],
+    "steps": [
+      {
+        "mark": {
+          "top": 0,
+          "height": 25,
+          "beyond": 0
+        }
+      },
+      {
+        "mark": {
+          "top": 23,
+          "height": 25,
+          "beyond": 0
+        }
+      },
+      {
+        "go": "d"
+      },
+      {
+        "measure": {
+          "key": "d",
+          "height": 12
+        }
+      },
+      {
+        "mark": {
+          "top": 23,
+          "height": 25,
+          "beyond": 0
+        }
+      },
+      {
+        "mark": {
+          "top": 20,
+          "height": 20,
+          "beyond": 0
+        }
+      },
+      {
+        "mark": {
+          "top": 0,
+          "height": 20,
+          "beyond": 0
+        }
+      },
+      {
+        "mark": {
+          "top": 52,
+          "height": 0,
+          "beyond": 0
+        }
+      },
+      {
+        "mark": {
+          "top": 900,
+          "height": 25,
+          "beyond": 0
+        }
+      }
+    ]
+  },
+  "expect": {
+    "ok": [
+      {
+        "active": null,
+        "at": 0,
+        "first": 0,
+        "into": 0,
+        "rows": [
+          {
+            "key": "a",
+            "height": 10
+          },
+          {
+            "key": "b",
+            "height": 10
+          },
+          {
+            "key": "c",
+            "height": 10
+          }
+        ]
+      },
+      {
+        "active": null,
+        "at": 0,
+        "first": 2,
+        "into": 3,
+        "rows": [
+          {
+            "key": "c",
+            "height": 10
+          },
+          {
+            "key": "d",
+            "height": 10
+          },
+          {
+            "key": "e",
+            "height": 10
+          }
+        ]
+      },
+      {
+        "key": "d",
+        "id": "l-d",
+        "focus": true
+      },
+      true,
+      {
+        "active": "d",
+        "at": 3,
+        "first": 2,
+        "into": 3,
+        "rows": [
+          {
+            "key": "c",
+            "height": 10
+          },
+          {
+            "key": "d",
+            "height": 12
+          },
+          {
+            "key": "e",
+            "height": 10
+          }
+        ]
+      },
+      {
+        "active": "d",
+        "at": 3,
+        "first": 2,
+        "into": 0,
+        "rows": [
+          {
+            "key": "c",
+            "height": 10
+          },
+          {
+            "key": "d",
+            "height": 12
+          }
+        ]
+      },
+      {
+        "active": "d",
+        "at": 3,
+        "first": 0,
+        "into": 0,
+        "rows": [
+          {
+            "key": "a",
+            "height": 10
+          },
+          {
+            "key": "b",
+            "height": 10
+          }
+        ]
+      },
+      {
+        "active": "d",
+        "at": 3,
+        "first": 5,
+        "into": 0,
+        "rows": [
+          {
+            "key": "f",
+            "height": 10
+          }
+        ]
+      },
+      {
+        "active": "d",
+        "at": 3,
+        "first": 9,
+        "into": 808,
+        "rows": [
+          {
+            "key": "j",
+            "height": 10
+          }
+        ]
+      }
+    ]
+  }
+}

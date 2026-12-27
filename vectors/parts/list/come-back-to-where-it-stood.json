@@ -1,0 +1,135 @@
+{
+  "component": "parts",
+  "case": "list/come-back-to-where-it-stood",
+  "input": {
+    "id": "l",
+    "role": "listbox",
+    "guess": 10,
+    "rows": [
+      "a",
+      "b",
+      "c",
+      "d",
+      "e",
+      "f",
+      "g",
+      "h",
+      "i",
+      "j"
+    ],
+    "steps": [
+      {
+        "resume": {
+          "mark": {
+            "active": "e",
+            "at": 4,
+            "first": 3,
+            "into": 4,
+            "rows": [
+              {
+                "key": "d",
+                "height": 7
+              },
+              {
+                "key": "e",
+                "height": 12
+              },
+              {
+                "key": "f",
+                "height": 5
+              },
+              {
+                "key": "g",
+                "height": 10
+              }
+            ]
+          },
+          "height": 25
+        }
+      },
+      {
+        "mark": {
+          "top": 34,
+          "height": 25,
+          "beyond": 0
+        }
+      },
+      {
+        "row": "e"
+      },
+      {
+        "row": "a"
+      },
+      {
+        "draw": {
+          "top": 34,
+          "height": 25,
+          "beyond": 0
+        }
+      },
+      {
+        "reveal": {
+          "top": 34,
+          "height": 25
+        }
+      }
+    ]
+  },
+  "expect": {
+    "ok": [
+      {
+        "top": 34,
+        "moved": null,
+        "emptied": false
+      },
+      {
+        "active": "e",
+        "at": 4,
+        "first": 3,
+        "into": 4,
+        "rows": [
+          {
+            "key": "d",
+            "height": 7
+          },
+          {
+            "key": "e",
+            "height": 12
+          },
+          {
+            "key": "f",
+            "height": 5
+          },
+          {
+            "key": "g",
+            "height": 10
+          }
+        ]
+      },
+      {
+        "id": "l-e",
+        "role": "option",
+        "aria-posinset": "5",
+        "aria-setsize": "10",
+        "tabindex": "0",
+        "aria-selected": "false"
+      },
+      {
+        "id": "l-a",
+        "role": "option",
+        "aria-posinset": "1",
+        "aria-setsize": "10",
+        "tabindex": "-1",
+        "aria-selected": "false"
+      },
+      {
+        "first": 3,
+        "end": 7,
+        "before": 30,
+        "after": 30,
+        "kept": null
+      },
+      null
+    ]
+  }
+}

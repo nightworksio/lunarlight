@@ -1,0 +1,91 @@
+{
+  "component": "parts",
+  "case": "list/come-back-to-a-row-past-the-top-of-the-view",
+  "input": {
+    "id": "l",
+    "role": "listbox",
+    "guess": 10,
+    "rows": [
+      "a",
+      "b",
+      "c",
+      "d",
+      "e",
+      "f",
+      "g",
+      "h",
+      "i",
+      "j"
+    ],
+    "steps": [
+      {
+        "resume": {
+          "mark": {
+            "active": "d",
+            "at": 3,
+            "first": 3,
+            "into": 4,
+            "rows": [
+              {
+                "key": "d",
+                "height": 10
+              },
+              {
+                "key": "e",
+                "height": 10
+              },
+              {
+                "key": "f",
+                "height": 10
+              }
+            ]
+          },
+          "height": 25
+        }
+      },
+      {
+        "resume": {
+          "mark": {
+            "active": "x",
+            "at": 3,
+            "first": 3,
+            "into": 4,
+            "rows": [
+              {
+                "key": "x",
+                "height": 10
+              },
+              {
+                "key": "e",
+                "height": 10
+              },
+              {
+                "key": "f",
+                "height": 10
+              }
+            ]
+          },
+          "height": 25
+        }
+      }
+    ]
+  },
+  "expect": {
+    "ok": [
+      {
+        "top": 34,
+        "moved": null,
+        "emptied": false
+      },
+      {
+        "top": 40,
+        "moved": {
+          "key": "e",
+          "id": "l-e",
+          "focus": true
+        },
+        "emptied": false
+      }
+    ]
+  }
+}

@@ -1,0 +1,123 @@
+{
+  "component": "parts",
+  "case": "list/come-back-to-where-none-was-active",
+  "input": {
+    "id": "l",
+    "role": "listbox",
+    "guess": 10,
+    "rows": [
+      "a",
+      "b",
+      "c",
+      "d",
+      "e",
+      "f",
+      "g",
+      "h",
+      "i",
+      "j"
+    ],
+    "steps": [
+      {
+        "go": "c"
+      },
+      {
+        "resume": {
+          "mark": {
+            "active": null,
+            "at": 0,
+            "first": 3,
+            "into": 4,
+            "rows": [
+              {
+                "key": "d",
+                "height": 10
+              },
+              {
+                "key": "e",
+                "height": 10
+              },
+              {
+                "key": "f",
+                "height": 10
+              }
+            ]
+          },
+          "height": 25
+        }
+      },
+      {
+        "row": "a"
+      },
+      {
+        "resume": {
+          "mark": {
+            "active": null,
+            "at": 0,
+            "first": 3,
+            "into": 4,
+            "rows": [
+              {
+                "key": "x",
+                "height": 10
+              },
+              {
+                "key": "e",
+                "height": 10
+              },
+              {
+                "key": "f",
+                "height": 10
+              }
+            ]
+          },
+          "height": 25
+        }
+      },
+      {
+        "resume": {
+          "mark": {
+            "active": null,
+            "at": 0,
+            "first": 3,
+            "into": 4,
+            "rows": []
+          },
+          "height": 25
+        }
+      }
+    ]
+  },
+  "expect": {
+    "ok": [
+      {
+        "key": "c",
+        "id": "l-c",
+        "focus": true
+      },
+      {
+        "top": 34,
+        "moved": null,
+        "emptied": false
+      },
+      {
+        "id": "l-a",
+        "role": "option",
+        "aria-posinset": "1",
+        "aria-setsize": "10",
+        "tabindex": "0",
+        "aria-selected": "false"
+      },
+      {
+        "top": 40,
+        "moved": null,
+        "emptied": false
+      },
+      {
+        "top": 30,
+        "moved": null,
+        "emptied": false
+      }
+    ]
+  }
+}
