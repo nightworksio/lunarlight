@@ -148,6 +148,11 @@ _PREFIXED: Final = re.compile(
     )
     + ")"
 )
+_SHORTEST_KEY: Final = min(KEY_LENGTH, *(len(prefix) + least for prefix, (_, least) in KEY_PREFIXES.items()))
+"""The fewest characters of a text that reads as a key: of the shortest key a
+prefix opens, or of a run drawn at random."""
+
+_ONE_KIND: Final = tuple(map(re.compile, ("[0-9]", "[A-Z]", "[a-z]")))
 _PATH_OPENS: Final = re.compile(r"[/?#]")
 _HOST_ENDS: Final = re.compile(f"[/?#{re.escape(''.join(sorted(WHITE)))}]")
 _WHITE: Final = re.compile(f"[{re.escape(''.join(sorted(WHITE)))}]")
@@ -518,11 +523,17 @@ def _reads_as_key(text: str, *, after_a_commit_word: bool = False) -> bool:
 
     ``after_a_commit_word`` is whether forty hexadecimal digits in it are a
     commit's hash."""
+    if len(text) < _SHORTEST_KEY:
+        # Most segments are a word or two, and are let go by their length.
+        return False
     # An escape of a byte past ASCII is a part of a letter, as in
     # `Universit%C3%A9`, and its digits are none of the text's.
     text = _FOREIGN_ESCAPE.sub(" ", text)
     if _PREFIXED.search(text) is not None:
         return True
+    if sum(kind.search(text) is not None for kind in _ONE_KIND) < 2:
+        # Of one kind of characters, each piece is a word or a number.
+        return False
     runs = [run for run in _FOREIGN.split(text) if run != ""]
     whole = ["_".join(runs)] if len(runs) > 1 else []
     return any(_is_drawn(run, after_a_commit_word) for run in (*runs, *whole))
