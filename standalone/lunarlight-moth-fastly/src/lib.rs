@@ -60,8 +60,8 @@
 //!   by such a read, and a workflow would do a step again that it had done. So
 //!   keep neither in a Fastly KV store: keep there what may be a little late,
 //!   such as pages and settings.
-//! - **What to keep them in.** `lunarlight-store-dynamodb` reads what was last
-//!   written, in a table of one region, and sends through any client, so it
+//! - **What to keep them in.** `lunarlight-store-dynamodb`, made by
+//!   `DynamoDb::one_region_or_mrsc`, reads what was last written, and sends through any client, so it
 //!   takes the one `egress` gives. No test runs it on Compute yet. Fastly gives
 //!   no scheduled job, so workflows need a host that has one all the same.
 //! - **Egress**: `egress`, which is `lunarlight-egress-fastly`, a client

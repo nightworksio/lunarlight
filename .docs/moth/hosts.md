@@ -351,10 +351,11 @@ Fastly KV store may answer a read with what was there before the last write,
 so a person who signed out could still be let in. Keep pages and settings in
 it, and no session.
 
-Sessions fit in a DynamoDB table of one region, through
+Sessions fit in a DynamoDB table that every host reaches in one region, through
 [`lunarlight-store-dynamodb`](../../crates/lunarlight-store-dynamodb/README.md)
-and the client `egress` gives. It takes any client by its types, and no test
-runs it on Compute yet.
+and the client `egress` gives, made by `DynamoDb::one_region_or_mrsc`. A
+Fastly KV store in its place does not compile. The adapter takes any client by
+its types, and no test runs it on Compute yet.
 
 The service's settings are in a Config Store and a Secret Store, read through
 the same `Reader`. One that is in both is refused:
