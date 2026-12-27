@@ -47,9 +47,11 @@ assert_eq!(shortcuts.press(&Press::new("h", "KeyH"), 20), Answer::Act(Does::GoHo
 Every shortcut is in one list, with its keys, what it does and the scope it
 holds in. Two that clash are refused as the list is made, and so are the
 keys a browser, a system or a screen reader has for itself. While a text is
-typed only a shortcut with a modifier holds, and while an input method
-composes none does. `help` is the list for a page that shows it, written as
-each platform writes its keys.
+typed only a shortcut with a modifier holds, a `<select>` keeps its arrows, and
+while an input method composes none holds.
+
+`help` is the list for a page that shows it, written as each platform writes
+its keys.
 
 A list holds 1,000 shortcuts, of up to four strokes each. See the
 [crate README](../../crates/lunarlight-shortcuts/README.md),
@@ -61,7 +63,7 @@ A list holds 1,000 shortcuts, of up to four strokes each. See the
 <!-- from: crates/lunarlight-parts/src/lib.rs -->
 
 ```rust
-use lunarlight_parts::{Key, List, Role, View};
+use lunarlight_parts::{Key, List, Role, View, Walked};
 
 let rows = (0..5_000).map(|row| format!("row-{row}")).collect();
 let mut list = List::new("messages", Role::Listbox, rows, 20)?;
@@ -73,7 +75,8 @@ assert_eq!((drawn.first, drawn.end), (1_995, 2_036));
 
 // A key answers where the focus goes.
 list.go("row-2000");
-let moved = list.press(Key::Down, view.height);
+let walked = list.press(Key::Down, view.height);
+let moved = walked.and_then(Walked::moved);
 assert_eq!(moved.map(|to| to.id), Some("messages-row-2001".to_owned()));
 
 // The row that has the focus is taken away, and its neighbour gets it.
@@ -93,6 +96,10 @@ assert_eq!((back.top, anew.active()), (view.top, Some("row-2002")));
 only what is near the view. Beside it are `Dialog`, `Tabs`, `Notices` and
 `Field`, and `Writing` for the language and direction of a text. How a list
 is come back to is in [a guide of its own](../guides/come-back-to-a-list.md).
+
+A step past an end is said, so that the page can move the focus on. In a list
+of `Role::Links` the row has the role and the link within it stays a link. In
+one of `several`, Shift chooses the rows it walks over.
 
 A `Plan` says where the focus goes after an action: the first of the places
 the caller names that is there.
@@ -132,8 +139,11 @@ look: a page is styled by the attributes the parts name. See the
 
 `listen` answers the presses that reach a window, `dress` gives an element
 its attributes, `settle` puts the focus where a plan says, and `open` and
-`closed` are for a `<dialog>`. `copy` puts a text on the clipboard, or selects
-a field and says why not.
+`closed` are for a `<dialog>`.
+
+`Waited` tells whether the focus is still where it was once content has come
+that it was to go to. `copy` puts a text on the clipboard, or selects a field
+and says why not.
 
 `mark_value` and `mark_of` are where a person was in a list, as an object the
 browser keeps. A `Listener` and a `Timer` end with the value that holds them.
@@ -147,6 +157,8 @@ What only a browser and a screen reader show is tried by hand, on
 
 `use_shortcuts`, `use_scope`, `use_asking` and `use_unsaved` hold a listener,
 an open scope, a wait and a guard until the part of the page that asked is
-taken away. The engines are values in the application's own signals. It is
-written over Leptos' signals, `reactive_graph` 0.2, which Leptos 0.8 is built
-on. See the [crate README](../../crates/lunarlight-leptos/README.md).
+taken away. A shortcut the page has nothing to do for is `Declined`, and the
+browser has its key.
+
+The engines are values in the application's own signals. It is written over
+Leptos' signals, `reactive_graph` 0.2, which Leptos 0.8 is built on. See the [crate README](../../crates/lunarlight-leptos/README.md).

@@ -59,16 +59,22 @@ is tested as a function and held by vectors.
   did not, a sequence that was begun goes on.
 - Where a text is typed, a shortcut holds if its first stroke carries a
   modifier that keeps it from writing a character, and is silent if not.
-  Option writes one on an Apple keyboard, so it does not count there.
-  `Typing` says otherwise for one shortcut: `Always` or `Never`.
-- `takes_text` says which elements those are: a text `<input>`, a
-  `<textarea>`, a `<select>`, whose letters choose, and what is
-  `contenteditable`.
+  Option writes one on an Apple keyboard with a letter, a digit or
+  Enter, so it does not count with those. `Typing` says otherwise for one
+  shortcut: `Always` or `Never`.
+- `Input::of` says which elements those are: `Text`, for a text `<input>`, a
+  `<textarea>` and what is `contenteditable`, or `Select`.
+- A `<select>` is opened by Alt with the arrow down and gone through by the
+  arrows, Home, End and Page Up and Down. With any modifier those are its own,
+  and only a shortcut that is `Always` takes them.
 - Nothing acts while an input method composes: neither where `isComposing`
   is true nor where the key's code is 229, which a browser may send alone
   for the press that begins or ends a composition.
 - A key held down acts once, unless the shortcut `repeats`. The browser is
   kept from it all the same, or its own command would follow the page's.
+- An application that has nothing to do for a shortcut at a moment leaves the
+  key to the browser and says so by `decline`. The browser then has it for as
+  long as it is held down.
 
 ### What is refused, and what has to be said
 
@@ -153,9 +159,24 @@ read. Vectors under `vectors/shortcuts/`.
   which names the row by `aria-activedescendant`: for a list beside a field
   that is typed in all the while.
 - The keys are those of APG's listbox: the arrows of its line, Home, End,
-  and Page Up and Down by what is seen. It stops at its ends. Finding a row
+  and Page Up and Down by what is seen. Finding a row
   by typing its first letters, which APG recommends, is not in it: over
   thousands of rows that is a filter's work.
+- A step answers the row it goes to, or `Past` the end it leads past, where
+  nothing is active that was not. The page may move the focus on from there. A
+  list with no rows is past its end at once.
+- `step_from` takes a step from a row that a filter took out, as one that was
+  open and no longer fits once it is saved. It goes to the nearest row on its
+  way that is in the list, by the order of all of them.
+- A list of `Role::Links` is walked by the link or the button each row holds.
+  The row is a `listitem` with its place, and `link` answers what the element
+  within is reached by, with no role, so that it is said to be a link. An
+  `option` and a `menuitem` hide what is in them, so neither holds one.
+- One row is chosen by `choose`, and with `several` any number:
+  `aria-multiselectable` says so. `toggle` is the space bar's. Shift with a key
+  of the list chooses from the row it began at to the one come to, as APG's
+  listbox has it, and a step back lets go again. A row that is filtered out
+  stays chosen, and `chosen` leaves it out.
 - `draw` answers the rows near the view, at most 500, and the room to leave
   before and after them. Those in view come first, however far beyond it
   more are asked for. The row Tab reaches is drawn wherever it is, since a
@@ -290,12 +311,15 @@ out. What a browser lets a page do differs:
 ### The page
 
 - `dom`, the adapter `shortcuts` has too, does what is answered. `dress`
-  sets and removes attributes; `pressed` reads a key pressed with no
-  modifier and outside a composition; `direction` is the one the element's
+  sets and removes attributes; `pressed` reads a key pressed alone or with
+  Shift, and outside a composition; `direction` is the one the element's
   style ends up with; `view`, `height` and `scroll` are in whole pixels.
 - `settle` asks each place of a plan to take the focus and goes on to the
   next where it did not: one that is there and is hidden or disabled takes
   none. `open` and `closed` do the same for a `<dialog>`.
+- `Waited` is where the focus was as content was asked for that takes time.
+  Once that has come the page moves the focus to it where it stayed since, or
+  is nowhere. A person who went on, as into a field, is not pulled out of it.
 - `ask_before_closing` has the browser ask while its listener is held, and
   `stay` puts the page's address back after the browser went from it.
 - A row not measured is as high as was guessed, so measuring those above the
@@ -321,6 +345,8 @@ out. What a browser lets a page do differs:
   lives: `use_shortcuts` a listener, `use_scope` an open scope, `use_asking`
   the wait for a pause, and `use_unsaved` the question of a closing tab. Two
   parts that hold one scope need no word between them.
+- What `use_shortcuts` acts by answers nothing where it acted, or `Declined`,
+  and the browser has the key.
 - It is over `reactive_graph` 0.2.16, the signals and owners that Leptos 0.8
   re-exports, and not over `leptos`, which brings second versions of crates
   that `deny.toml` holds to one.

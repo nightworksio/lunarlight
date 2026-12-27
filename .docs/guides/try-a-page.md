@@ -7,7 +7,9 @@ Chrome, and tries it by the keyboard alone:
 
 - what Tab stops at, where the focus goes, and that it is seen;
 - that the list is where it was after back and after a reload;
-- that nothing acts during a composition;
+- that nothing acts during a composition, and that a `<select>` keeps the keys
+  it is opened by;
+- that content that comes late takes the focus only where nobody went on;
 - the role, the name and the states each part has.
 
 What is left is a person's: what a screen reader makes of that, and whether
@@ -26,6 +28,9 @@ wasm-bindgen --target web --out-dir target/page/built --out-name page target/was
 cp crates/lunarlight-dom/examples/page.html target/page/index.html
 python3 -m http.server --bind 127.0.0.1 --directory target/page 8000
 ```
+
+The tests of `page.sh` call two modules more beside it, which the page itself
+does not load.
 
 The page is then at `http://127.0.0.1:8000/`.
 
@@ -49,6 +54,9 @@ with each pair:
 | The list | walk by the arrows, Page Down and End | each row is said with its place, "of 5000" |
 | The list | delete one in the middle | the neighbour is said, and the deletion once |
 | The list | leave by a link from a row far down, and go back | Tab comes to that row, which is where it was |
+| The list | hold Shift and walk by the arrows | each row is said to be selected |
+| The pages | walk by the arrows | each is said to be a link, with its place, "of 3" |
+| The content that comes late | ask for it and wait | its heading is said as it comes |
 | The dialog | open it, then press Escape | its question and its warning are said, then the button that has the focus |
 | Tabs | walk by the arrows | each tab is said with its place and that it is selected |
 | Tabs | open the second | its text is read by an Arabic voice, where one is installed |

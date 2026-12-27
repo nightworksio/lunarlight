@@ -1,7 +1,7 @@
 # TODO: what the kit and the framework grow
 
 Work packages P9.130 to P9.156, P9.163 to P9.170, P9.173 to P9.186, P9.189 to
-P9.199, P9.211 to P9.217: what a self-hosted application, its clients
+P9.199, P9.211 to P9.217 and P9.219: what a self-hosted application, its clients
 and its plugins need of the kit. [TODO.md](../../TODO.md) holds the order, the
 rules and every other package. Each box lands whole, with its vectors, its
 twins and its docs, as a pull request of its own or a stack of them.
@@ -442,3 +442,20 @@ twins and its docs, as a pull request of its own or a stack of them.
       placeholder by the longest key it begins with, so `:nm` and `:nmin`
       agree where `n` is passed. `compare_laravel` is it with no keys.
       Rust only, as the placeholders are.
+- [ ] **P9.219 What an application in a browser does by itself besides.**
+      (agent: `lunarlight-extractor`, M) What an application that runs
+      `spa`, `client`, `shortcuts`, `dom`, `parts` and `bundle` kept code of
+      its own for:
+  - `egress-fetch`: a page is answered by its own machine while the browser
+    is offline (`http`'s `local::stays_here`, in TypeScript and PHP too).
+  - `parts`: rows that hold links leave them links, a step past an end says
+    so, a step from a row that is filtered out goes to the nearest there is,
+    and Shift chooses the rows it walks over.
+  - `shortcuts`: a `<select>` keeps the keys it is gone through by, and a
+    shortcut may be declined at a moment, by `leptos` too.
+  - `dom`: late content takes the focus only from where it was.
+  - `bundle`: script and module below a directory, a start that is no inline
+    script, and a page that is a binary.
+
+  Rust and TypeScript answer alike, by the vectors, and `page.sh` tries what
+  is a page's in Chrome.
