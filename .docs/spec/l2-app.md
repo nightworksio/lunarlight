@@ -102,15 +102,17 @@ Its steps, each named where it fails with why and what to do:
    PATH that says it is that version is taken; any other is downloaded, held
    to the SHA-256 of its pin before it is unpacked, and kept.
 3. `compile`: cargo builds the crate for wasm32-unknown-unknown, small and as
-   one, each path of the machine written from a neutral root.
+   one, each path of the machine written from a neutral root. It is the
+   library, a `cdylib`, or the binary that is named, and a crate without it is
+   refused before anything is compiled.
 4. `bind` and `shrink`: the tools run over the module.
 5. `name`: each file is named by 16 hexadecimal digits of its SHA-256, and
-   that name written into the glue, the stylesheets and the page. In a
-   stylesheet an address is read as CSS Syntax Level 3 has it, in quotes or in
-   none, with its escapes, and against the stylesheet's path. A path with a
+   that name written into the glue, the stylesheets, the scripts and the page.
+   In a stylesheet an address is read as CSS Syntax Level 3 has it, in quotes
+   or in none, with its escapes, and against the stylesheet's path. Each is
+   packed in brotli and gzip, and kept so where that is smaller. A path with a
    part that begins with a dot is refused, but below `/.well-known/`
-   (RFC 8615). Each is packed in brotli and gzip, and kept so where that is
-   smaller.
+   (RFC 8615).
 6. `check`: `Spa::of` reads the list and the files as a server does, so what
    it would refuse is never written. A source of another origin is the
    application's to name, so that alone is left to its start.
@@ -121,6 +123,12 @@ Its steps, each named where it fails with why and what to do:
    somebody's is refused, and so is a link below the directory, all before
    anything is changed. A build stopped half way says what it may have
    written, and the next takes its place.
+
+The app starts by a file of the build, `/<name>.js`, which awaits the glue and
+hands on what it exports. The page names it by `src`, so `script-src` needs no
+hash and no nonce, whoever sets the policy. An inline script that names a
+script of the build is refused. The scripts and the module are beside the page
+or below one path the caller names, and each names the one beside it.
 
 The same crate and files are the same bytes: nothing of the time or the
 machine is written, and what packs in brotli is a library the lock file pins.

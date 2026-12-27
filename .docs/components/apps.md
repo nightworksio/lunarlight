@@ -57,6 +57,14 @@ puts each file's hash in its name and writes that name into the page. It packs
 each file, and fails where the module is larger than your budget or the page
 names a file you did not give.
 
+`<script type="module" src="/notes.js"></script>` is all that starts the app,
+so it needs no inline script and no nonce. A page that does more has a script of
+its own, given with `--asset`, which imports from `/notes.js`.
+
+`--under /assets/` serves the scripts and the module below that path. With
+`--bin page` the app is a binary of the crate, whose `main` runs, and not its
+library.
+
 It writes a `List` of the files, and `files.rs`, which embeds them. `Spa::of`
 makes the app of the two:
 
