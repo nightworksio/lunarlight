@@ -383,7 +383,9 @@ those that come in, and signs these.
   no client whose policy lets a request inside, follows a redirect or has no
   total time. An address that is not `https` is not sent to.
 - **On a host that looks names up itself.** A policy that leaves names
-  unchecked is taken, as a Worker can have no other. There an address
+  unchecked is taken from a client whose resolver looks nothing up, as a
+  Worker can have no other. The resolver's type says it, `NoResolver` or
+  `Timed`, and any other is refused as `unchecked`. There an address
   written out is refused, and a name that leads inside is the host's network
   to refuse.
 - **Each by itself.** A run asks which subscribers have a delivery due, the
