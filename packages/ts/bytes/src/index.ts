@@ -47,8 +47,6 @@ export {
     lineEnd,
     type Placed,
     placed,
-    withSetting,
-    type Worded,
 } from './lined.ts';
 export {
     asSecond,

@@ -118,10 +118,9 @@ the Rust crates do:
   of bytes that ranges of a string are; the line end of the first line,
   which a line added to the file takes; and the spaces and tabs a line
   starts with.
-- `withSetting` writes the message of a refusal, a `Worded`, with the key
-  path of the setting it is about, after its place, the path as `dotted`
-  writes it. `pairs` copies the keyed
-  elements a value holds, so that what a caller is handed is its own.
+- `dotted` writes the key path of a setting as a dotted path is read back.
+  `pairs` copies the keyed elements a value holds, so that what a caller is
+  handed is its own.
 - `debugQuoted`: a text quoted as Rust's `{:?}` writes a string, which is how
   a message of every language quotes what it refuses, such as a name there is
   not. A value written for a log or a terminal is `shown` of

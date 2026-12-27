@@ -93,40 +93,9 @@ export function indentAt(text: string, start: number): string {
 }
 
 /**
- * What a refusal of a file says of itself: its message, the line it is at where a place in the
- * file is the reason, and the key path of the setting it is about where it is about one.
- */
-export interface Worded {
-    readonly message: string;
-    readonly line: number | undefined;
-    readonly path: readonly string[] | undefined;
-}
-
-/**
  * The key path `steps` as a dotted path is read back: its steps parted by `.`, a `.` or a `\` within
  * one behind a `\`.
  */
 export function dotted(steps: readonly string[]): string {
     return steps.map((step) => step.replace(/[.\\]/gu, String.raw`\$&`)).join('.');
-}
-
-/**
- * The message of `refusal` with the key path of the setting it is about, for a caller that shows
- * it to the file's author: `line 3, column 5, setting server.port: …` for a refusal at a line,
- * whose message starts with its place as `placed` says it, and `setting server.port: …` for one
- * at none. The path is written as a dotted path is read back, a `.` or a `\` within a step behind
- * a `\`. A message about no one setting is said as it is.
- */
-export function withSetting(refusal: Worded): string {
-    const { message, path } = refusal;
-    if (path === undefined) {
-        return message;
-    }
-    const setting = `setting ${dotted(path)}`;
-    if (refusal.line === undefined) {
-        return `${setting}: ${message}`;
-    }
-    // A placed message is its place, then `: ` and what is wrong.
-    const cut = message.indexOf(': ');
-    return `${message.slice(0, cut)}, ${setting}${message.slice(cut)}`;
 }
