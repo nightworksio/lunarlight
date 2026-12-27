@@ -345,8 +345,9 @@ export async function checkIdToken(check: IdTokenCheck): Promise<IdToken> {
  *
  * The proof is `presented`. Its id is written as every ID token's is, but it is no delivery's id:
  * the Bot Connector sends one token with every activity while it lasts, about an hour, so
- * {@link once} would refuse every activity after the first. A replay is told by the activity's own
- * `id`, which its body names.
+ * {@link once} would refuse every activity after the first. One the Connector sends again is told by
+ * the activity's own `id`. That refuses no replay: nothing signs the body, so whoever has seen the
+ * token writes any `id` they like for as long as it lasts.
  *
  * @throws {@link Refused}, which says why the token is refused, and `TypeError` where the cloud is
  * none.
