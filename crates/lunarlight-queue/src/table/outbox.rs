@@ -40,7 +40,8 @@ use lunarlight_store::{
 };
 
 use super::{
-    NoVisibility, SqlQueue, attempt, changed, id, kept, letters, millis, passing_over, unlike,
+    NoVisibility, SqlQueue, attempt, changed, id, kept, later, letters, millis, passing_over,
+    unlike,
 };
 use crate::event::opened;
 use crate::message::DeadLetter;
@@ -232,7 +233,7 @@ impl<S: Sql, C: Clock> Outbox<S, C> {
             Dialect::Sqlite => WRITTEN,
             Dialect::Postgres => WRITTEN_IN_TURN,
         };
-        let due = SqlQueue::<S, C>::later(table.now(), millis(message.delay()));
+        let due = later(table.now(), millis(message.delay()));
         let params = vec![
             queue.as_str().into(),
             about.into(),
@@ -329,7 +330,7 @@ impl<S: Sql, C: Clock> Outbox<S, C> {
         let at = table.now();
         let params = vec![
             Value::Integer(at),
-            Value::Integer(SqlQueue::<S, C>::later(at, table.visibility)),
+            Value::Integer(later(at, table.visibility)),
             Value::Integer(i64::from(table.batch)),
         ];
         let statement = Statement::query(claimed, params);
@@ -391,7 +392,7 @@ impl<S: Sql, C: Clock> Outbox<S, C> {
             Err(error) => match error.reason() {
                 SenderErrorKind::Unavailable => {
                     let wait = AWAY.wait(attempts.saturating_sub(1), None);
-                    let due = SqlQueue::<S, C>::later(table.now(), millis(wait));
+                    let due = later(table.now(), millis(wait));
                     params.push(Value::Integer(due));
                     format!(
                         "UPDATE lunarlight_outbox SET due_at = {} WHERE {claimed}",

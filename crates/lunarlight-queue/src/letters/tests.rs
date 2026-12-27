@@ -4,6 +4,7 @@ use lunarlight_store::{Answer, Dialect, Value};
 use lunarlight_testkit::{FakeClock, ScriptedSql};
 
 use super::*;
+use crate::table::SqlQueue;
 use crate::testing::{id, mail, now};
 use crate::tries::{Aside, AsideKind};
 

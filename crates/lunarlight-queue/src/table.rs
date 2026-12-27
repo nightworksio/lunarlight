@@ -50,6 +50,7 @@ use lunarlight_store::{
     migrate,
 };
 
+use crate::backlog::{Backlog, Claim, Polled};
 use crate::consumer::Delivery;
 use crate::message::DeadLetter;
 use crate::name::{MessageId, QueueName};
@@ -97,6 +98,12 @@ const fn passing_over(dialect: Dialect) -> &'static str {
 /// host carries exactly.
 pub(crate) fn millis(duration: Duration) -> i64 {
     i64::try_from(duration.as_millis()).map_or(EXACT_INTEGER, |millis| millis.min(EXACT_INTEGER))
+}
+
+/// The instant `by` after `now`, held to the largest integer every host
+/// carries exactly.
+pub(crate) fn later(now: i64, by: i64) -> i64 {
+    now.saturating_add(by).min(EXACT_INTEGER)
 }
 
 /// The table's name, as an error tells of one of its rows.
@@ -208,27 +215,6 @@ impl fmt::Display for NoVisibility {
 
 impl std::error::Error for NoVisibility {}
 
-/// What one [`SqlQueue::poll`] came to: how many messages were done, held
-/// back to be tried again, set aside, and lost, their claim taken over
-/// before their verdict was written; and whether a queue had more due
-/// than its batch took.
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Default)]
-pub struct Polled {
-    /// Messages whose work was done.
-    pub done: u32,
-    /// Messages held back to be tried again.
-    pub again: u32,
-    /// Messages set aside.
-    pub aside: u32,
-    /// Messages whose claim another consumer took over before their
-    /// verdict was written, which is that consumer's to write.
-    pub lost: u32,
-    /// Whether a queue gave as many messages as a batch holds, so that
-    /// more may be due: a host polls again at once rather than after its
-    /// pause.
-    pub more: bool,
-}
-
 impl<S: Sql, C: Clock> SqlQueue<S, C> {
     /// The queue in the table `lunarlight_queue` of `sql`, its time read
     /// from `clock`, each message claimed for `visibility` and ten in each
@@ -285,12 +271,6 @@ impl<S: Sql, C: Clock> SqlQueue<S, C> {
         self.clock.now().as_millisecond()
     }
 
-    /// The instant `by` after `now`, held to the largest integer every
-    /// host carries exactly.
-    fn later(now: i64, by: i64) -> i64 {
-        now.saturating_add(by).min(EXACT_INTEGER)
-    }
-
     /// Claims the messages of `queue` that are due, the batch's worth at
     /// most, the first due first, each for the visibility and with its try
     /// counted, and hands them over in the order they were sent.
@@ -314,7 +294,7 @@ impl<S: Sql, C: Clock> SqlQueue<S, C> {
         let params = vec![
             queue.as_str().into(),
             Value::Integer(at),
-            Value::Integer(Self::later(at, self.visibility)),
+            Value::Integer(later(at, self.visibility)),
             Value::Integer(i64::from(self.batch)),
         ];
         let answers = self
@@ -365,18 +345,15 @@ impl<S: Sql, C: Clock> SqlQueue<S, C> {
         delivery: &Delivery,
         verdict: &Verdict,
     ) -> Result<bool, StoreError> {
-        let claim = (delivery.claim(), delivery.attempt());
-        self.settled(queue, delivery.id(), claim, verdict).await
+        self.settled(queue, &delivery.claim(), verdict).await
     }
 
-    /// Writes `verdict` on the message `id` of `queue` claimed by the claim
-    /// numbered `claim` as its try numbered `attempt`, as
+    /// Writes `verdict` on the message of `queue` that `claim` claimed, as
     /// [`settle`](Self::settle) says.
     async fn settled(
         &self,
         queue: &QueueName,
-        id: &MessageId,
-        (claim, attempt): (i64, u32),
+        claim: &Claim,
         verdict: &Verdict,
     ) -> Result<bool, StoreError> {
         let claimed = format!(
@@ -388,9 +365,9 @@ impl<S: Sql, C: Clock> SqlQueue<S, C> {
         );
         let mut params = vec![
             queue.as_str().into(),
-            id.as_str().into(),
-            Value::Integer(claim),
-            Value::Integer(i64::from(attempt)),
+            claim.id().as_str().into(),
+            Value::Integer(claim.number()),
+            Value::Integer(i64::from(claim.attempt())),
         ];
         let now = self.now();
         let written = match verdict {
@@ -402,7 +379,7 @@ impl<S: Sql, C: Clock> SqlQueue<S, C> {
                 )
             }
             Verdict::Again { after } => {
-                params.push(Value::Integer(Self::later(now, millis(*after))));
+                params.push(Value::Integer(later(now, millis(*after))));
                 format!(
                     "UPDATE lunarlight_queue SET visible_at = {} WHERE {claimed}",
                     self.at(5)
@@ -477,7 +454,7 @@ impl<S: Sql, C: Clock> SqlQueue<S, C> {
         let rested = format!(
             "UPDATE lunarlight_queue SET visible_at = {until} WHERE queue = {name} AND state = 'waiting' AND visible_at < {until}"
         );
-        let until = Self::later(self.now(), millis(wait));
+        let until = later(self.now(), millis(wait));
         let params = vec![queue.as_str().into(), Value::Integer(until)];
         changed(&self.sql, rested, params).await
     }
@@ -496,27 +473,7 @@ impl<S: Sql, C: Clock> SqlQueue<S, C> {
     /// claimed and not yet settled are due again once their visibility is
     /// over, their try counted.
     pub async fn poll(&self, queues: &Queues) -> Result<Polled, StoreError> {
-        let mut polled = Polled::default();
-        for (queue, consumer) in queues.each() {
-            let claimed = self.claim(queue).await?;
-            polled.more |= claimed.len() >= usize::try_from(self.batch).unwrap_or(usize::MAX);
-            for delivery in claimed {
-                let id = delivery.id().clone();
-                let claim = (delivery.claim(), delivery.attempt());
-                let verdict = consumer.delivered(delivery).await;
-                let count = if self.settled(queue, &id, claim, &verdict).await? {
-                    match verdict {
-                        Verdict::Done => &mut polled.done,
-                        Verdict::Again { .. } => &mut polled.again,
-                        Verdict::Aside(_) => &mut polled.aside,
-                    }
-                } else {
-                    &mut polled.lost
-                };
-                *count = count.saturating_add(1);
-            }
-        }
-        Ok(polled)
+        Backlog::poll(self, queues).await
     }
 
     /// The messages of `queue` that are set aside, at most `most` of them,
@@ -613,7 +570,7 @@ impl<S: Sql, C: Clock> SqlQueue<S, C> {
             message.id().as_str().into(),
             message.envelope().into(),
             Value::Integer(now),
-            Value::Integer(Self::later(now, millis(message.delay()))),
+            Value::Integer(later(now, millis(message.delay()))),
         ];
         Statement::change(sent, params)
     }
@@ -634,6 +591,47 @@ impl<S: Sql, C: Clock> SqlQueue<S, C> {
         let before = self.now().saturating_sub(millis(older_than));
         let params = vec![queue.as_str().into(), Value::Integer(before)];
         changed(&self.sql, forgotten, params).await
+    }
+}
+
+/// What each method of its own does, as a host that polls whatever backlog it is
+/// handed asks it.
+impl<S: Sql, C: Clock> Backlog for SqlQueue<S, C> {
+    fn most(&self) -> u32 {
+        self.batch
+    }
+
+    async fn claim(&self, queue: &QueueName) -> Result<Vec<Delivery>, StoreError> {
+        Self::claim(self, queue).await
+    }
+
+    async fn settle(
+        &self,
+        queue: &QueueName,
+        claim: &Claim,
+        verdict: &Verdict,
+    ) -> Result<bool, StoreError> {
+        self.settled(queue, claim, verdict).await
+    }
+
+    async fn aside(&self, queue: &QueueName, most: u32) -> Result<Vec<DeadLetter>, StoreError> {
+        Self::aside(self, queue, most).await
+    }
+
+    async fn revive(&self, queue: &QueueName, id: &MessageId) -> Result<bool, StoreError> {
+        Self::revive(self, queue, id).await
+    }
+
+    async fn revive_all(&self, queue: &QueueName) -> Result<u64, StoreError> {
+        Self::revive_all(self, queue).await
+    }
+
+    async fn discard(&self, queue: &QueueName, id: &MessageId) -> Result<bool, StoreError> {
+        Self::discard(self, queue, id).await
+    }
+
+    async fn forget(&self, queue: &QueueName, older_than: Duration) -> Result<u64, StoreError> {
+        Self::forget(self, queue, older_than).await
     }
 }
 

@@ -44,9 +44,13 @@
 //!   never take one message, and is taken up again once that while is
 //!   over. The messages set aside stay in the table, with their reasons,
 //!   until they are taken up again or let go of.
+//! - [`Backlog`], what such a queue does whichever store it is in, which a
+//!   host polls and [`SqlQueue`] is; [`KvQueue`], one in a key-value store,
+//!   for a host with no database; and [`MemoryQueue`], one in the process's
+//!   memory, whose messages are lost as it stops.
 //! - [`Outbox`], messages kept in a table of the database with the data
 //!   they belong to, and sent from there to a host's own queue.
-//! - [`Letters`], the messages those two tables keep set aside, each table
+//! - [`Letters`], the messages a backlog and an outbox keep set aside, each
 //!   a [`Shelf`], for an operator's tools to read, send again and let go of.
 //! - [`Receivers`], each receiver of one event with a queue of its own, and
 //!   the [`Topic`] the event is sent through to all of them.
@@ -182,6 +186,13 @@
 //! A host gives the queue it has: Workers Queues on Cloudflare Workers, SQS
 //! on AWS Lambda, and a table in the SQL store natively and on Spin.
 //!
+//! Where it has none, the program keeps its own, a [`Backlog`]: [`SqlQueue`]
+//! in a table, [`KvQueue`] in a key-value store, for a host with no database,
+//! and [`MemoryQueue`] in the process's memory, for a program with neither,
+//! which loses what it holds as it stops. All of them keep the same promises
+//! but that one, and [`Unkept`] refuses a store that cannot say that one
+//! consumer at a time is handed a message.
+//!
 //! A host whose queue carries one body sends the event
 //! [`Outgoing::envelope`] writes, and reads it back with [`Queues::open`];
 //! it does with each delivery what its [`Verdict`] says, and keeps a
@@ -192,7 +203,7 @@
 //! extensions, so that moved back to its queue it is the message it was. A
 //! body that is no event is the data of one of the type [`UNREAD`].
 //!
-//! What polls a table, or is woken by a queue's delivery, is the program's
+//! What polls a backlog, or is woken by a queue's delivery, is the program's
 //! own: nothing here starts a task or keeps a thread, so it runs wherever
 //! a store and a clock do.
 //!
@@ -211,8 +222,10 @@
 // sum is checked or saturating.
 #![deny(clippy::arithmetic_side_effects)]
 
+mod backlog;
 mod consumer;
 mod event;
+mod kept;
 mod letters;
 mod message;
 mod name;
@@ -228,8 +241,10 @@ mod tries;
 #[cfg(test)]
 mod testing;
 
+pub use backlog::{Backlog, Claim, DynBacklog, Polled};
 pub use consumer::{Consumer, Delivery, Handler, Handling, Received};
 pub use event::{Envelope, MOST_MESSAGE_BYTES};
+pub use kept::{KvQueue, MemoryQueue, Unkept};
 pub use letters::{Letters, Shelf};
 pub use lunarlight_cloudevents::{Error as EventError, Event};
 pub use lunarlight_pace::Failure;
@@ -241,6 +256,6 @@ pub use name::{MOST_ID_BYTES, MOST_NAME_BYTES, MessageId, Misnamed, MisnamedKind
 pub use once::Once;
 pub use queues::{Doubled, Queues, Unconsumed};
 pub use sender::{DynSender, Outgoing, Queue, Sender, SenderError, SenderErrorKind};
-pub use table::{NoVisibility, Outbox, Polled, Relayed, SqlQueue};
+pub use table::{NoVisibility, Outbox, Relayed, SqlQueue};
 pub use topic::{Receivers, Topic};
 pub use tries::{Aside, AsideKind, MOST_REASON_CHARS, Tries, Verdict};

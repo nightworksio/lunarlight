@@ -13,6 +13,7 @@ use lunarlight_secret::withheld::Quoted;
 use lunarlight_trace::SpanContext;
 
 use crate::Failure;
+use crate::backlog::Claim;
 use crate::event::{held, opened};
 use crate::message::{Message, Unreadable};
 use crate::name::MessageId;
@@ -35,8 +36,8 @@ pub struct Delivery {
     id: MessageId,
     body: String,
     attempt: u32,
-    /// The number of the claim it was handed over by, where its queue is a
-    /// table, and 0 where it is not.
+    /// The number of the claim it was handed over by, where the program keeps
+    /// its queue itself, and 0 where it does not.
     claim: i64,
 }
 
@@ -73,9 +74,11 @@ impl Delivery {
         self
     }
 
-    /// The number of the claim it was handed over by.
-    pub(crate) const fn claim(&self) -> i64 {
-        self.claim
+    /// The claim it was handed over by, which its verdict is written by where
+    /// a [`Backlog`](crate::Backlog) handed it over.
+    #[must_use]
+    pub fn claim(&self) -> Claim {
+        Claim::new(self.id.clone(), self.claim, self.attempt)
     }
 
     /// Its id.

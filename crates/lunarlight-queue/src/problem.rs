@@ -7,6 +7,7 @@
 
 use lunarlight_problem::{Code, Explain, Problem};
 
+use crate::kept::Unkept;
 use crate::message::{Unfit, Unreadable};
 use crate::name::Misnamed;
 use crate::queues::{Doubled, Unconsumed};
@@ -100,6 +101,21 @@ impl Explain for NoVisibility {
     }
 }
 
+/// A queue that cannot be kept in a key-value store as it was asked for.
+impl Explain for Unkept {
+    fn explain(&self, code: Code) -> Problem {
+        let said = match self {
+            Self::NoVisibility => return NoVisibility.explain(code),
+            Self::Unproven => [
+                "A queue's store does not promise that a message is one consumer's.",
+                UNSET,
+                "Keep the queue in another store, or make it with `KvQueue::shared` where a message's work may be done twice at once.",
+            ],
+        };
+        Problem::of(code, said, self)
+    }
+}
+
 /// A queue's name or a message's id that is not one.
 impl Explain for Misnamed {
     fn explain(&self, code: Code) -> Problem {
@@ -135,6 +151,14 @@ mod tests {
             (doubled.explain(FAILED), doubled.to_string()),
             (unconsumed.explain(FAILED), unconsumed.to_string()),
             (NoVisibility.explain(FAILED), NoVisibility.to_string()),
+            (
+                Unkept::NoVisibility.explain(FAILED),
+                NoVisibility.to_string(),
+            ),
+            (
+                Unkept::Unproven.explain(FAILED),
+                Unkept::Unproven.to_string(),
+            ),
             (misnamed.explain(FAILED), misnamed.to_string()),
         ];
         for (problem, detail) in problems {
