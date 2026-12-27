@@ -1,6 +1,8 @@
 //! How much of a playlist is read, where it was fetched from, and the
 //! variables it may import.
 
+use std::fmt;
+
 use lunarlight_secret::SecretText;
 
 use crate::variables::Variables;
@@ -82,11 +84,24 @@ impl Default for Limits {
 
 /// What a playlist is read within, where it was fetched from, and what it
 /// may import.
-#[derive(Debug, Clone, Default, PartialEq, Eq)]
+#[derive(Clone, Default, PartialEq, Eq)]
 pub struct Options {
     pub(crate) limits: Limits,
     pub(crate) address: Option<SecretText>,
     pub(crate) imported: Option<Variables>,
+}
+
+impl fmt::Debug for Options {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        f.debug_struct("Options")
+            .field("limits", &self.limits)
+            .field(
+                "address",
+                &self.address.as_ref().map(SecretText::without_credentials),
+            )
+            .field("imported", &self.imported)
+            .finish()
+    }
 }
 
 impl Options {
@@ -194,5 +209,11 @@ mod tests {
         let shown = format!("{:?}", Options::new().address(address).imported(imported));
         assert!(!shown.contains("hush"), "{shown}");
         assert!(!shown.contains("quiet"), "{shown}");
+        assert!(
+            shown.contains("https://a.example/p.m3u8?[REDACTED]"),
+            "{shown}"
+        );
+        let plain = Options::new().address("https://a.example/p.m3u8?token=given");
+        assert!(!format!("{plain:?}").contains("given"), "{plain:?}");
     }
 }
