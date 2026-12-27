@@ -41,9 +41,9 @@ pub fn read(text: &str, limits: Limits) -> Result<Document<'_>, Error> {
 /// Both protocols say the same three things: a command was carried out,
 /// with its result; a command was not; or something happened. What differs
 /// is how each is written, which [`cdp::message`](crate::cdp::message) and
-/// [`bidi::message`](crate::bidi::message) read.
+/// [`bidi::message`](crate::bidi::message) read. There is no fourth, so it is
+/// matched whole.
 #[derive(Debug, Clone, PartialEq, Eq)]
-#[non_exhaustive]
 pub enum Message<'a> {
     /// The command of this id was carried out.
     Reply {

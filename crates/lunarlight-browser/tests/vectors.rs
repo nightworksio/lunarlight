@@ -215,7 +215,6 @@ mod runner {
                 "session": session,
                 "params": params.map(|params| raw(params.raw())),
             }}),
-            Ok(other) => json!({ "unknown": format!("{other:?}") }),
         };
         json!({ "ok": shown })
     }
