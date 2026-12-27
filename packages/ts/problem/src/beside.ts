@@ -14,11 +14,15 @@ import { withheldText } from '@nightworksio/lunarlight-secret';
  */
 export type State = 'actionable' | 'guided' | 'remediable' | 'unknown' | 'suppressed';
 
+const STATES: readonly State[] = ['actionable', 'guided', 'remediable', 'unknown', 'suppressed'];
+
 /**
  * What a step came to: it was done, it was left out as it did not have to be done, it was begun and
  * not done, or one before it failed and it was not begun.
  */
 export type Came = 'done' | 'skipped' | 'failed' | 'not_reached';
+
+const CAME: readonly Came[] = ['done', 'skipped', 'failed', 'not_reached'];
 
 /** What puts what a message says into the language of a reader, where it has words for it. */
 export type Say = (said: Said) => string | undefined;
@@ -45,7 +49,8 @@ export class Remedy {
      * sentence, whose id and arguments are kept for whoever shows it in another language.
      *
      * `place` is where it is done: a command to run, a page or a setting. It is the same in every
-     * language, and is in the document, so it is for the problem's reader to see.
+     * language, and is in the document, so it is for the problem's reader to see. An empty place is
+     * none.
      *
      * @throws TypeError where the action is a message and no sentence, as a caller no checker reads
      * may hand over
@@ -53,7 +58,7 @@ export class Remedy {
     constructor(action: string | Sentence, place?: string) {
         this.action = typeof action === 'string' ? action : action.english;
         this.said = typeof action === 'string' ? undefined : action.open();
-        this.place = place === undefined ? undefined : withheldText(place);
+        this.place = quoted(place);
     }
 
     /**
@@ -77,6 +82,22 @@ export class Remedy {
             ...(said === undefined ? {} : { message: { action: said.toJSON() } }),
         };
     }
+}
+
+/**
+ * `text` with any credential in it withheld, or nothing where it is empty: a member that is there
+ * with nothing in it says less than none.
+ */
+export function quoted(text: string | undefined): string | undefined {
+    return text === undefined || text === '' ? undefined : withheldText(text);
+}
+
+/** `word` where it is one of `every`, for a caller no checker reads. */
+function oneOf<T extends string>(word: T, every: readonly T[], what: string): T {
+    if (!every.includes(word)) {
+        throw new TypeError(`there is no such ${what}: it is one of ${every.join(', ')}`);
+    }
+    return word;
 }
 
 /** What a step says beside its name and what it came to. */
@@ -120,16 +141,17 @@ export class Step {
 
     /**
      * The step `name`, which `came` to that. A name is an id of the application's, the same in every
-     * language, or a sentence, for a step a person reads in words.
+     * language, or a sentence, for a step a person reads in words. Any credential in it is withheld,
+     * and in the word for why too, as a caller may have made either of what another system said.
      *
-     * @throws TypeError where the name is a message and no sentence, as a caller no checker reads may
-     * hand over
+     * @throws TypeError where the name is a message and no sentence, or `came` is no word for what a
+     * step came to, as a caller no checker reads may hand over
      */
     constructor(name: string | Sentence, came: Came, { because, lasting = false }: Stepped = {}) {
-        this.name = typeof name === 'string' ? name : name.english;
+        this.name = withheldText(typeof name === 'string' ? name : name.english);
         this.said = typeof name === 'string' ? undefined : name.open();
-        this.came = came;
-        this.because = because;
+        this.came = oneOf(came, CAME, 'word for what a step came to');
+        this.because = quoted(because);
         this.lasting = lasting;
     }
 
@@ -139,10 +161,7 @@ export class Step {
      */
     translated(say: Say): Step | undefined {
         const { came, said } = this;
-        if (said === undefined) {
-            return this;
-        }
-        const name = say(said);
+        const name = said === undefined ? this.name : say(said);
         return name === undefined ? undefined : Object.assign(new Step(name, came, this), { said });
     }
 
@@ -169,6 +188,11 @@ export interface Beyond {
     readonly steps: readonly Step[];
     /** Whether its document says that it has a detail. */
     readonly marking: boolean;
+}
+
+/** `state`, where it is one there is. */
+export function stateOf(state: State): State {
+    return oneOf(state, STATES, 'state');
 }
 
 /** What a problem that says nothing more has. */

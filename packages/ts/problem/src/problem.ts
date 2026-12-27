@@ -8,12 +8,13 @@ import {
     type Step,
     type StepDocument,
     beyondTranslated,
+    quoted,
+    stateOf,
 } from './beside.ts';
 import { type Code, type Severity, uri } from './code.ts';
 import { type Member, withMember } from './member.ts';
 import * as messages from './messages.ts';
-import type { Message, Said, Sentence } from '@nightworksio/lunarlight-said';
-import { withheldText } from '@nightworksio/lunarlight-secret';
+import { Said, type Message, type Sentence } from '@nightworksio/lunarlight-said';
 
 /** The media type of a problem document (RFC 9457). */
 export const PROBLEM = 'application/problem+json';
@@ -22,7 +23,7 @@ export const PROBLEM = 'application/problem+json';
 export interface Document {
     /** The code's place in the error index. */
     readonly type: string;
-    /** The code's title, the same every time. */
+    /** The code's title, the same every time but for the language. */
     readonly title: string;
     /** The code's status. */
     readonly status: number;
@@ -50,7 +51,10 @@ export interface Document {
      * What `detail`, `means` and `todo` say in no language, each by that name, where they are
      * messages.
      */
-    readonly message?: Readonly<Record<'detail' | 'means' | 'todo', ReturnType<Said['toJSON']>>>;
+    readonly message?: Readonly<Record<'detail' | 'means' | 'todo', ReturnType<Said['toJSON']>>> & {
+        /** What `title` says, where the code names its id. */
+        readonly title?: ReturnType<Said['toJSON']>;
+    };
     /** The problem that led to this one, as a document of its own, where there is one. */
     readonly cause?: Document;
     /** Each extension member, by its name: the value its JSON reads as. */
@@ -119,6 +123,8 @@ export class Problem extends Error {
     #said: Sentences | undefined;
     /** What its technical detail says in no language, where it is a message. */
     #detailSaid: Said | undefined;
+    /** Its code's title in the language it is told in. */
+    #title: string | undefined;
     /** What it says beyond its explanation. */
     #beyond: Beyond = NOTHING_MORE;
 
@@ -136,7 +142,7 @@ export class Problem extends Error {
         this.what = what;
         this.means = means;
         this.todo = todo;
-        this.detail = detail === undefined ? undefined : withheldText(detail);
+        this.detail = quoted(detail);
         if (retryAfterMs !== undefined && !(Number.isFinite(retryAfterMs) && retryAfterMs >= 0)) {
             throw new TypeError(`a wait of ${String(retryAfterMs)} ms is no wait`);
         }
@@ -174,8 +180,10 @@ export class Problem extends Error {
      * steps too. A remedy that is no message leaves the whole as it was; a step that is none is
      * called by an id, which stands.
      *
-     * All else is as it was, so the log of a problem is written from the one this was made of. A
-     * cause is in other words where all three of its own are.
+     * Its title is told too, where its code names the id of one, and so is each problem that led to
+     * it: where one of those is not, the whole stays as it was. {@link Problem.isToldWhole} says
+     * whether every title was. All else is as it was, so the log of a problem is written from the
+     * one this was made of.
      */
     translated(say: Say): Problem | undefined {
         const said = this.#said;
@@ -192,13 +200,36 @@ export class Problem extends Error {
         ) {
             return undefined;
         }
-        const { retryAfterMs, cause } = this.#beside();
-        const made = new Problem(this.code, what, means, todo, undefined, {
-            retryAfterMs,
-            cause: cause?.translated(say) ?? cause,
-        });
+        const { titleId } = this.code.declaration;
+        const title = titleId === undefined ? undefined : say(new Said(titleId));
+        const led = this.cause?.translated(say);
+        if (
+            (titleId !== undefined && title === undefined) ||
+            (this.cause !== undefined && led === undefined)
+        ) {
+            return undefined;
+        }
+        const beside = { ...this.#beside(), cause: led };
+        const made = new Problem(this.code, what, means, todo, undefined, beside);
         made.#keeping(this).#beyond = beyond;
+        made.#title = title;
         return made;
+    }
+
+    /**
+     * Whether each part of its document a person reads is a message, its title and those of the
+     * problems that led to it among them, so that all of it is in the language it is
+     * {@link Problem.translated} into, and `Content-Language` may say so.
+     */
+    get isToldWhole(): boolean {
+        const { titleId } = this.code.declaration;
+        const led = this.cause === undefined || this.cause.isToldWhole;
+        return this.#said !== undefined && titleId !== undefined && led;
+    }
+
+    /** Its title: its code's, in the language the problem is told in. */
+    get title(): string {
+        return this.#title ?? this.code.declaration.title;
     }
 
     /**
@@ -237,6 +268,7 @@ export class Problem extends Error {
         made.#members = this.#members;
         made.#said = this.#said;
         made.#beyond = this.#beyond;
+        made.#title = this.#title;
         made.#detailSaid = typeof detail === 'string' ? undefined : detail.said;
         return made;
     }
@@ -294,14 +326,18 @@ export class Problem extends Error {
         return this.#again({ ...this.#beside(), cause });
     }
 
-    /** The problem, standing where `state` says. */
+    /**
+     * The problem, standing where `state` says.
+     *
+     * @throws TypeError where it is no state there is, as a caller no checker reads may hand over
+     */
     inState(state: State): Problem {
-        return this.#saying({ state });
+        return this.#saying({ state: stateOf(state) });
     }
 
     /** The problem, naming where what to do is done, as a {@link Remedy} names it of another. */
     todoAt(place: string): Problem {
-        return this.#saying({ place: withheldText(place) });
+        return this.#saying({ place: quoted(place) });
     }
 
     /** The problem, with `remedy` to try where those before it did not help. */
@@ -322,7 +358,8 @@ export class Problem extends Error {
      * it: for a caller who may ask whoever runs the service for the rest. A problem with no detail
      * says nothing of one.
      *
-     * Nothing says it unasked, as that there is more to know is itself something a stranger learns.
+     * Nothing says it unasked, as that there is more to know is itself something a stranger learns. A
+     * problem that led to this one is not marked in this one's document.
      */
     markingDetail(): Problem {
         return this.#saying({ marking: true });
@@ -364,12 +401,14 @@ export class Problem extends Error {
     }
 
     /** This problem, new made, with what `other` holds that no constructor takes. */
-    #keeping(other: Problem): Problem {
+    #keeping(other: Problem): this {
         this.#members = other.#members;
         this.#said = other.#said;
         this.#detailSaid = other.#detailSaid;
         this.#beyond = other.#beyond;
-        return Object.assign(this, { detail: other.detail });
+        this.#title = other.#title;
+        Object.assign(this, { detail: other.detail });
+        return this;
     }
 
     /** How much it matters: its code's severity. */
@@ -392,14 +431,18 @@ export class Problem extends Error {
         return this.message;
     }
 
-    /** The members every document has, its wait where it has one, and what its sentences say. */
-    #own(): Document {
+    /**
+     * The members every document has, those that are there where there is something to say, and what
+     * its sentences say; that it has a detail where it is `marked`.
+     */
+    #own(marked: boolean): Document {
         const { declaration } = this.code;
+        const { titleId } = declaration;
         const { state, place, others, steps } = this.#beyond;
         const said = this.#said;
         return {
             type: uri(declaration),
-            title: declaration.title,
+            title: this.title,
             status: declaration.status,
             detail: this.what,
             code: declaration.code,
@@ -412,11 +455,12 @@ export class Problem extends Error {
                 ? {}
                 : { remedies: this.remedies.map((remedy) => remedy.toJSON()) }),
             ...(steps.length === 0 ? {} : { steps: steps.map((step) => step.toJSON()) }),
-            ...(this.marksDetail ? { detail_withheld: true } : {}),
+            ...(marked ? { detail_withheld: true } : {}),
             ...(said === undefined
                 ? {}
                 : {
                       message: {
+                          ...(titleId === undefined ? {} : { title: new Said(titleId).toJSON() }),
                           detail: said.what.toJSON(),
                           means: said.means.toJSON(),
                           todo: said.todo.toJSON(),
@@ -431,9 +475,13 @@ export class Problem extends Error {
      * empty. An extension member is in it as the value its JSON reads as.
      */
     toJSON(): Document {
+        return this.#document(this.marksDetail);
+    }
+
+    #document(marked: boolean): Document {
         return {
-            ...this.#own(),
-            ...(this.cause === undefined ? {} : { cause: this.cause.toJSON() }),
+            ...this.#own(marked),
+            ...(this.cause === undefined ? {} : { cause: this.cause.#document(false) }),
             ...Object.fromEntries(
                 this.#members.map(([name, value]) => [name, JSON.parse(value) as unknown]),
             ),
@@ -450,8 +498,12 @@ export class Problem extends Error {
      * it reads as, which would write its numbers anew.
      */
     document(): string {
-        const own = JSON.stringify(this.#own()).slice(0, -1);
-        const cause = this.cause === undefined ? '' : `,"cause":${this.cause.document()}`;
+        return this.#text(this.marksDetail);
+    }
+
+    #text(marked: boolean): string {
+        const own = JSON.stringify(this.#own(marked)).slice(0, -1);
+        const cause = this.cause === undefined ? '' : `,"cause":${this.cause.#text(false)}`;
         const members = this.#members.map(([name, value]) => `,"${name}":${value}`);
         return `${own}${cause}${members.join('')}}`;
     }
@@ -535,7 +587,7 @@ export class Repeated {
 export function folded(problems: Iterable<Problem>): Repeated[] {
     const kept = new Map<string, { readonly problem: Problem; times: number }>();
     for (const problem of problems) {
-        const { code, status, severity, exit, title, docs, means, index, retired } =
+        const { code, status, severity, exit, title, titleId, docs, means, index, retired } =
             problem.code.declaration;
         const key = JSON.stringify([
             code,
@@ -543,6 +595,7 @@ export function folded(problems: Iterable<Problem>): Repeated[] {
             severity,
             exit,
             title,
+            titleId,
             docs,
             means,
             index,

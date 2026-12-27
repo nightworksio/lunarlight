@@ -3,9 +3,11 @@ import { expect, test } from 'vitest';
 import { Message, type Said, Sentence } from '@nightworksio/lunarlight-said';
 
 import {
+    type Came,
     Problem,
     RFC_9457,
     Remedy,
+    type State,
     Step,
     type Wire,
     codes,
@@ -129,9 +131,13 @@ test('each remedy and each step is in the words of the whole', () => {
 });
 
 test('an action and a name are a text or a sentence, and no message a checker did not read', () => {
-    const message = new Message('acme.path', '/run/order is gone') as Sentence;
-    expect(() => new Remedy(message)).toThrow(TypeError);
-    expect(() => new Step(message, 'done')).toThrow(TypeError);
+    const message = new Message('acme.path', '/run/order is gone');
+    expect(() => {
+        Reflect.construct(Remedy, [message]);
+    }).toThrow(TypeError);
+    expect(() => {
+        Reflect.construct(Step, [message, 'done']);
+    }).toThrow(TypeError);
 });
 
 test('an application answers in the form it chooses', async () => {
@@ -145,4 +151,25 @@ test('an application answers in the form it chooses', async () => {
     expect(await answer.json()).toEqual({ summary: 'It was not sent.' });
     expect(RFC_9457.document(aProblem())).toBe(aProblem().document());
     expect(RFC_9457.media).toBe('application/problem+json');
+});
+
+test('nothing is said of a place, a detail or a word that is empty', () => {
+    const empty = aProblem().withDetail('').markingDetail().todoAt('');
+    expect([empty.detail, empty.marksDetail]).toEqual([undefined, false]);
+    expect(empty.document()).toBe(aProblem().document());
+    expect(new Remedy('a', '').place).toBeUndefined();
+    expect(new Step('a', 'done', { because: '' }).because).toBeUndefined();
+});
+
+test('a state and what a step came to are words there are, whoever hands them over', () => {
+    expect(() => aProblem().inState('lost' as State)).toThrow(
+        new TypeError(
+            'there is no such state: it is one of actionable, guided, remediable, unknown, suppressed',
+        ),
+    );
+    expect(() => new Step('a', 'gone' as Came)).toThrow(
+        new TypeError(
+            'there is no such word for what a step came to: it is one of done, skipped, failed, not_reached',
+        ),
+    );
 });

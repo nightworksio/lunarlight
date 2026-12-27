@@ -28,6 +28,7 @@ test('a code shows as it is spelled and carries what is published about it', () 
         index: 'https://acme.example/errors',
         severity: 'error',
         exit: 1,
+        titleId: undefined,
         means: undefined,
         retired: undefined,
     });

@@ -200,9 +200,9 @@ test('a message that is no sentence makes no problem', () => {
         [plain, message, plain],
         [plain, plain, message],
     ]) {
-        expect(() => Reflect.apply(Problem.saying, Problem, [ACME_E0001, ...three])).toThrow(
-            TypeError,
-        );
+        expect(() => {
+            Reflect.apply(Problem.saying.bind(Problem), undefined, [ACME_E0001, ...three]);
+        }).toThrow(TypeError);
     }
 });
 
@@ -292,10 +292,39 @@ test('a problem is put into other words whole or not at all', () => {
     expect(aProblem().translated(say)).toBeUndefined();
 });
 
-test('a cause is in other words where it has them', () => {
+test('a problem is told with what led to it or not at all', () => {
     const say = ({ id }: { id: string }) => `<${id}>`;
     const both = ofMessages().causedBy(ofMessages()).translated(say);
     expect(both?.cause?.what).toBe('<acme.shipped.what>');
-    const one = ofMessages().causedBy(aProblem()).translated(say);
-    expect([one?.what, one?.cause?.what]).toEqual(['<acme.shipped.what>', aProblem().what]);
+    expect(ofMessages().causedBy(aProblem()).translated(say)).toBeUndefined();
+});
+
+test('a title is told where its code names its message', () => {
+    const { TITLED } = codes('https://acme.example/errors', {
+        TITLED: {
+            status: 409,
+            title: 'Shipped',
+            titleId: 'acme.title.shipped',
+            docs: 'Return it.',
+        },
+    });
+    const plain = new Sentence('acme.a', 'a');
+    const titled = () => Problem.saying(TITLED, plain, plain, plain);
+    const say = ({ id }: { id: string }) => `<${id}>`;
+    const told = titled().translated(say);
+    expect([titled().title, told?.title]).toEqual(['Shipped', '<acme.title.shipped>']);
+    expect(told?.withRetryAfter(1).withDetail('d').title).toBe('<acme.title.shipped>');
+    expect(told?.toJSON().title).toBe('<acme.title.shipped>');
+    expect(told?.toJSON().message?.title).toEqual({ id: 'acme.title.shipped', arguments: {} });
+    const most = ({ id }: { id: string }) => (id === 'acme.title.shipped' ? undefined : id);
+    expect(titled().translated(most)).toBeUndefined();
+    expect(
+        [
+            titled(),
+            ofMessages(),
+            new Problem(TITLED, 'a', 'b', 'c'),
+            titled().causedBy(titled()),
+            titled().causedBy(ofMessages()),
+        ].map((problem) => problem.isToldWhole),
+    ).toEqual([true, false, false, true, false]);
 });

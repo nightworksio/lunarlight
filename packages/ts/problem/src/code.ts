@@ -48,6 +48,11 @@ export interface Declaration {
     readonly exit?: number | undefined;
     /** What kind of problem it is, in a few words that are the same every time. */
     readonly title: string;
+    /**
+     * The id of its title in the project's catalog of messages, for whoever tells a problem in
+     * another language. Nothing where the title is told in English alone.
+     */
+    readonly titleId?: string | undefined;
     /** What it means and what to do about it, for a reader with no context. Markdown. */
     readonly docs: string;
     /**
@@ -162,6 +167,8 @@ export interface Declared {
     readonly code?: string;
     readonly status: number;
     readonly title: string;
+    /** The id of its title in the project's catalog of messages. */
+    readonly titleId?: string;
     readonly docs: string;
     /** What a problem with it means for its reader, whatever happened in particular. */
     readonly means?: string;
@@ -209,11 +216,22 @@ export function codes<const T extends Readonly<Record<string, Declared>>>(
     const made: Record<string, Code | readonly Declaration[]> = {};
     const all: Declaration[] = [];
     for (const [name, written] of Object.entries(declared)) {
-        const { code = name, status, title, docs, means, severity, exit, retired } = written;
+        const {
+            code = name,
+            status,
+            title,
+            titleId,
+            docs,
+            means,
+            severity,
+            exit,
+            retired,
+        } = written;
         const one = Code.declared({
             code,
             status,
             title,
+            titleId,
             docs,
             means,
             index,

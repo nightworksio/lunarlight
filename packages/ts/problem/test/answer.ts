@@ -1,8 +1,10 @@
 // What this package answers, here and inside workerd, for a vector of `vectors/problem/`.
 
 import { Backoff } from '@nightworksio/lunarlight-backoff';
+import { Sentence, publicly, text as said } from '@nightworksio/lunarlight-said';
 
 import { type Fields, fields, list, optional, text } from '../../tools/vectors.ts';
+
 import {
     Code,
     type Severity,
@@ -26,6 +28,9 @@ import {
 export function answer(input: Fields): unknown {
     if ('retry' in input) {
         return retried(input);
+    }
+    if ('words' in input) {
+        return told(input);
     }
     if ('problem' in input) {
         const problem = written(fields(input, ['problem'])['problem']);
@@ -118,15 +123,16 @@ function written(value: unknown): Problem {
         'steps',
         'marking_detail',
     ]);
-    const { code, status, title, docs, index, severity, exit } = fields(declared, [
-        'code',
-        'status',
-        'title',
-        'docs',
-        'index',
-        'severity',
-        'exit',
-    ]);
+    const {
+        code,
+        status,
+        title,
+        docs,
+        index,
+        severity,
+        exit,
+        means: meant,
+    } = fields(declared, ['code', 'status', 'title', 'docs', 'index', 'severity', 'exit', 'means']);
     const declaredCode = Code.declared({
         code: text(code),
         status: status as number,
@@ -135,6 +141,7 @@ function written(value: unknown): Problem {
         index: text(index),
         severity: optional(severity) as Severity | undefined,
         exit: exit as number | undefined,
+        means: optional(meant),
     });
     let problem = new Problem(declaredCode, text(what), text(means), text(todo), optional(detail), {
         retryAfterMs: retry_after_ms as number | undefined,
@@ -169,4 +176,62 @@ function stepped(value: unknown): Step {
         because: optional(because),
         lasting: lasting === true,
     });
+}
+
+/** What a problem of sentences says in English, and in the words of a language. */
+function told(input: Fields): unknown {
+    const { problem, words } = fields(input, ['problem', 'words']);
+    const { declared, what, means, todo, remedies, steps } = fields(problem, [
+        'declared',
+        'what',
+        'means',
+        'todo',
+        'remedies',
+        'steps',
+    ]);
+    const { code, status, title, title_id, docs, index } = fields(declared, [
+        'code',
+        'status',
+        'title',
+        'title_id',
+        'docs',
+        'index',
+    ]);
+    const known = Code.declared({
+        code: text(code),
+        status: status as number,
+        title: text(title),
+        titleId: optional(title_id),
+        docs: text(docs),
+        index: text(index),
+    });
+    let made = Problem.saying(known, sentence(what), sentence(means), sentence(todo));
+    for (const one of list(remedies ?? [])) {
+        const { action, place } = fields(one, ['action', 'place']);
+        made = made.orTry(new Remedy(wording(action), optional(place)));
+    }
+    made = made.withSteps(
+        list(steps ?? []).map((one) => {
+            const { name, came } = fields(one, ['name', 'came']);
+            return new Step(wording(name), text(came) as Came);
+        }),
+    );
+    const held = new Map(Object.entries(words as Record<string, string>));
+    const other = made.translated(({ id }) => held.get(id));
+    return { text: made.document(), told: other?.document() ?? null, whole: made.isToldWhole };
+}
+
+/** A text a vector writes as one, or as the sentence it is. */
+function wording(value: unknown): string | Sentence {
+    return typeof value === 'string' ? value : sentence(value);
+}
+
+function sentence(value: unknown): Sentence {
+    const { id, english, arguments: given } = fields(value, ['id', 'english', 'arguments']);
+    const held = Object.entries((given ?? {}) as Record<string, string>);
+    return new Sentence(
+        text(id),
+        text(english),
+        held.map(([name, one]) => publicly(name, said(one))),
+    );
 }
