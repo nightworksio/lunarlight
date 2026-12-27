@@ -1,7 +1,9 @@
 //! Why a certificate is not read, and why a chain of them does not vouch
 //! for its key.
 
-use std::fmt;
+use lunarlight_said::Message;
+
+use crate::messages;
 
 /// Why a certificate is not read.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
@@ -56,30 +58,22 @@ impl X509Error {
     }
 }
 
-impl fmt::Display for X509Error {
-    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
-        f.write_str(match self {
-            Self::TooLarge => "the certificate is larger than a certificate is read from",
-            Self::Malformed => "the bytes are not one X.509 certificate in DER",
-            Self::UnreadableKey => "the certificate's key is not one that is read here",
-            Self::NegativeSerial => {
-                "the certificate's serial number is negative, which a strict reading refuses"
-            }
-            Self::NullParameters => {
-                "the certificate names ECDSA with a NULL parameter, which a strict reading refuses"
-            }
-            Self::UnreadableName => {
-                "one of the certificate's alternative names is not written as its kind is"
-            }
-            Self::UnreadableConstraints => {
-                "the certificate's name constraints are not written as RFC 5280 writes them"
-            }
-            Self::UnreadableList => {
-                "the bytes are not one certificate revocation list in DER that is read here"
-            }
-        })
+impl X509Error {
+    const fn message(self) -> Message<'static> {
+        match self {
+            Self::TooLarge => messages::certificate_too_large(),
+            Self::Malformed => messages::certificate_malformed(),
+            Self::UnreadableKey => messages::certificate_unreadable_key(),
+            Self::NegativeSerial => messages::certificate_negative_serial(),
+            Self::NullParameters => messages::certificate_null_parameters(),
+            Self::UnreadableName => messages::certificate_unreadable_name(),
+            Self::UnreadableConstraints => messages::certificate_unreadable_constraints(),
+            Self::UnreadableList => messages::certificate_unreadable_list(),
+        }
     }
 }
+
+lunarlight_said::says!(X509Error);
 
 impl std::error::Error for X509Error {}
 
@@ -150,42 +144,28 @@ impl ChainError {
     }
 }
 
-impl fmt::Display for ChainError {
-    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
-        f.write_str(match self {
-            Self::Empty => "the chain holds no certificate",
-            Self::TooLong => "the chain holds more certificates than a chain is read with",
-            Self::CriticalExtension => {
-                "a certificate of the chain marks critical an extension that is not understood"
-            }
-            Self::OutOfDate => "a certificate of the chain does not hold at this moment",
-            Self::Unlinked => "a certificate of the chain is not issued by the next one",
-            Self::NotAnAuthority => {
-                "a certificate of the chain signed another without being an authority that may"
-            }
-            Self::PathTooLong => {
-                "an authority of the chain signed below more authorities than it allows"
-            }
-            Self::UnacceptedAlgorithm => {
-                "a certificate of the chain is signed under an algorithm that is not accepted"
-            }
-            Self::Unsigned => "a certificate of the chain is not signed by its issuer",
-            Self::NoRoot => "the chain does not end in a certificate one of the roots signed",
-            Self::UnreadableConstraints => {
-                "the name constraints of an authority of the chain are not ones that are read here"
-            }
-            Self::UncomparedName => {
-                "a certificate of the chain bears a name that cannot be held to its authority's name constraints"
-            }
-            Self::OutsideConstraints => {
-                "a certificate of the chain bears a name its authority may not vouch for"
-            }
-            Self::Revoked => "a certificate of the chain is one its issuer has taken back",
-            Self::RevocationUnknown => {
-                "no revocation list answers for a certificate of the chain at this moment"
-            }
-        })
+impl ChainError {
+    const fn message(self) -> Message<'static> {
+        match self {
+            Self::Empty => messages::chain_empty(),
+            Self::TooLong => messages::chain_too_long(),
+            Self::CriticalExtension => messages::chain_critical_extension(),
+            Self::OutOfDate => messages::chain_out_of_date(),
+            Self::Unlinked => messages::chain_unlinked(),
+            Self::NotAnAuthority => messages::chain_not_an_authority(),
+            Self::PathTooLong => messages::chain_path_too_long(),
+            Self::UnacceptedAlgorithm => messages::chain_unaccepted_algorithm(),
+            Self::Unsigned => messages::chain_unsigned(),
+            Self::NoRoot => messages::chain_no_root(),
+            Self::UnreadableConstraints => messages::chain_unreadable_constraints(),
+            Self::UncomparedName => messages::chain_uncompared_name(),
+            Self::OutsideConstraints => messages::chain_outside_constraints(),
+            Self::Revoked => messages::chain_revoked(),
+            Self::RevocationUnknown => messages::chain_revocation_unknown(),
+        }
     }
 }
+
+lunarlight_said::says!(ChainError);
 
 impl std::error::Error for ChainError {}

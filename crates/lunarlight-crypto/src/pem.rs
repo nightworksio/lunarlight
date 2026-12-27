@@ -17,11 +17,12 @@
 //! whitespace. Reading takes time in proportion to the text, and what it
 //! answers is shorter than the text.
 
-use std::fmt;
-
 use lunarlight_encoding::{decode_base64_into, encode_base64_onto};
+use lunarlight_said::Message;
 use lunarlight_secret::Secret;
 use zeroize::Zeroizing;
+
+use crate::messages;
 
 /// The label of a PKCS#8 private key's block.
 pub(crate) const PRIVATE_KEY: &str = "PRIVATE KEY";
@@ -78,19 +79,17 @@ impl PemError {
     }
 }
 
-impl fmt::Display for PemError {
-    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
-        f.write_str(match self {
-            Self::Armour => "the text is not one PEM block with nothing around it",
-            Self::Label => {
-                "the label is not printable ASCII with single spaces or hyphens between words"
-            }
-            Self::Private => {
-                "the block holds a private key, which is read and written as a PrivateKey"
-            }
-        })
+impl PemError {
+    const fn message(self) -> Message<'static> {
+        match self {
+            Self::Armour => messages::pem_armour(),
+            Self::Label => messages::pem_label(),
+            Self::Private => messages::pem_private(),
+        }
     }
 }
+
+lunarlight_said::says!(PemError);
 
 impl std::error::Error for PemError {}
 

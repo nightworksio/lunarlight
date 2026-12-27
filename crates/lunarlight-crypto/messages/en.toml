@@ -1,0 +1,865 @@
+# Why a key, a signature, a sealed value, a token, a certificate or a password's
+# hash is refused.
+
+# How a key, its kind and an algorithm are named within a message.
+
+[key.unnamed]
+note = "It stands within a message, for a key that has no name."
+message = "the key"
+
+[key.named]
+note = "It stands within a message. The name is that of the secret the key was read from, such as `SIGNING_KEY`."
+message = "the key {$name}"
+arguments.name = { kind = "text", shown = "public", holds = "name" }
+
+[kind.shared]
+note = "It stands within a message, for a key both sides hold."
+message = "a shared secret"
+
+[kind.named]
+note = "It stands within a message. The name is that of a kind of key, such as RSA, Ed25519 or ML-DSA-44."
+message = "an {$name} key"
+arguments.name = { kind = "text", shown = "public", holds = "name" }
+
+[kind.ec]
+note = "It stands within a message. EC is a kind of key, and the curve the name of one, such as P-256."
+message = "an EC key on {$curve}"
+arguments.curve = { kind = "text", shown = "public", holds = "name" }
+
+[algorithm.named]
+note = "It stands within a message. The name is that of an algorithm, a way to sign, such as RS256."
+message = "{$name}"
+arguments.name = { kind = "text", shown = "public", holds = "name" }
+
+[algorithm.on_curve]
+note = "It stands within a message. The name is that of an algorithm, a way to sign, such as ES384, and the curve the name of one, such as P-256."
+message = "{$name} on {$curve}"
+arguments.name = { kind = "text", shown = "public", holds = "name" }
+arguments.curve = { kind = "text", shown = "public", holds = "name" }
+
+# Why a key cannot be read.
+
+[unread]
+note = "A key is what a program signs, checks or seals with. The key is one of the messages under `key`, and the reason one of those under `reason`."
+message = "{$key} cannot be read: {$reason}"
+arguments.key = { kind = "message", shown = "public" }
+arguments.reason = { kind = "message", shown = "public" }
+
+[reason.armour]
+note = "It ends the message `unread`. PEM is a way to write a key or a certificate as text, in a block between two lines that name it, its label."
+message = "it is not one PEM block of a key, with nothing around it but whitespace"
+
+[reason.encoding]
+note = "It ends the message `unread`. A key is what a program signs, checks or seals with."
+message = "its bytes are not written as the structure of a key is"
+
+[reason.json]
+note = "It ends the message `unread`. A JWK is a key written as JSON."
+message = "it is not a JWK of a key type with every member that type needs"
+
+[reason.unsupported]
+note = "It ends the message `unread`. A key is what a program signs, checks or seals with."
+message = "it is of an algorithm, a curve or a type that is not read here"
+
+[reason.invalid]
+note = "It ends the message `unread`. A key is what a program signs, checks or seals with."
+message = "a value in it has a length or a size that no key of its type has"
+
+[reason.too_large]
+note = "It ends the message `unread`. A key is what a program signs, checks or seals with."
+message = "it is larger than a key is read"
+
+# Why nothing was signed, checked, sealed or opened. The key in each is one of the
+# messages under `key`.
+
+[failure.wrong_key]
+note = "A key is what a program signs, checks or seals with. The algorithm and the kind of key to give are messages of their own."
+message = "{$key} is not a key {$algorithm} signs or verifies with; give {$kind}"
+arguments.key = { kind = "message", shown = "public" }
+arguments.algorithm = { kind = "message", shown = "public" }
+arguments.kind = { kind = "message", shown = "public" }
+
+[failure.refused]
+note = "A key is what a program signs, checks or seals with."
+message = "{$key} is refused here: its size, or a number in it, is not one this implementation signs, verifies, agrees or seals with"
+arguments.key = { kind = "message", shown = "public" }
+
+[failure.unsupported]
+note = "A key is what a program signs, checks or seals with. The algorithm is a message of its own."
+message = "no signature of {$algorithm} is made or checked here"
+arguments.algorithm = { kind = "message", shown = "public" }
+
+[failure.unsupported_key]
+note = "A key is what a program signs, checks or seals with. The kind is one of the messages under `kind`."
+message = "no public key of {$kind} is given here"
+arguments.kind = { kind = "message", shown = "public" }
+
+[failure.unsupported_key_named]
+note = "A key is what a program signs, checks or seals with. The kind is one of the messages under `kind`."
+message = "no public key of {$key}, {$kind}, is given here"
+arguments.key = { kind = "message", shown = "public" }
+arguments.kind = { kind = "message", shown = "public" }
+
+[failure.unsealable]
+note = "To seal a value is to encrypt it so that a change is seen."
+message = "nothing can be sealed under {$key} here"
+arguments.key = { kind = "message", shown = "public" }
+
+[failure.unsealed]
+note = "To seal a value is to encrypt it so that a change is seen."
+message = "what was sealed under {$key} cannot be opened: it was sealed under another key, for another purpose or bound to other data, or changed since"
+arguments.key = { kind = "message", shown = "public" }
+
+[failure.too_long]
+note = "To seal a value is to encrypt it so that a change is seen."
+message = "the value is longer than the {$limit :integer useGrouping=never} bytes it may have to be sealed"
+arguments.limit = { kind = "whole", shown = "public" }
+
+[failure.uncodable]
+note = "A body is encrypted in pieces of one size, its records. The key id is a name of the key sent with it."
+message = "a body is coded in records of at least {$fewest :integer useGrouping=never} bytes, under a key id of at most 255 bytes"
+arguments.fewest = { kind = "whole", shown = "public" }
+
+# Why a PEM block is not read or written.
+
+[pem.armour]
+note = "PEM is a way to write a key or a certificate as text, in a block between two lines that name it, its label."
+message = "the text is not one PEM block with nothing around it"
+
+[pem.label]
+note = "PEM is a way to write a key or a certificate as text, in a block between two lines that name it, its label. ASCII is the plain characters."
+message = "the label is not printable ASCII with single spaces or hyphens between words"
+
+[pem.private]
+note = "PEM is a way to write a key or a certificate as text, in a block between two lines that name it, its label. `PrivateKey` is a name in the code and stays as it is."
+message = "the block holds a private key, which is read and written as a PrivateKey"
+
+# Why a signed token is refused.
+
+[jws.malformed]
+note = "A token is a signed text that says who somebody is, in the form called JWS."
+message = "the token is not a JWS in its compact form"
+
+[jws.algorithm]
+note = "A token is a signed text that says who somebody is, in the form called JWS. An algorithm is a way to sign."
+message = "the token is signed with an algorithm that is not accepted"
+
+[jws.critical]
+note = "A token is a signed text that says who somebody is, in the form called JWS. Its header says how it is signed."
+message = "the token marks a member of its header as critical, an extension that is not understood"
+
+[jws.unknown_key]
+note = "A token is a signed text that says who somebody is, in the form called JWS."
+message = "the token names a key that is not among the keys given"
+
+[jws.unfit_key]
+note = "A token is a signed text that says who somebody is, in the form called JWS."
+message = "the key the token names is not one for the algorithm it is signed with"
+
+[jws.unusable_key]
+note = "A token is a signed text that says who somebody is, in the form called JWS."
+message = "the key the token names cannot be read or is refused; check the keys that were given"
+
+[jws.wrong_signature]
+note = "A token is a signed text that says who somebody is, in the form called JWS."
+message = "the token's signature is not its key's"
+
+[jws.chain]
+note = "A token is a signed text that says who somebody is, in the form called JWS. The reason is one of the messages under `chain`."
+message = "the token's certificates do not vouch for its key: {$reason}"
+arguments.reason = { kind = "message", shown = "public" }
+
+# Why a password's hash is not read or made.
+
+[password.malformed]
+note = "A password is kept as its hash, a value the password cannot be read from."
+message = "the text is not a password hash in a form that is read here"
+
+[password.unsupported]
+note = "A password is kept as its hash, a value the password cannot be read from. Argon2id is a way to make one."
+message = "the hash is of a variant or a version not read here: Argon2id is read at version 19"
+
+[password.too_costly]
+note = "A password is kept as its hash, a value the password cannot be read from. Its cost is the work it takes to make it."
+message = "the hash costs more to check than is allowed here"
+
+[password.invalid]
+note = "A password is kept as its hash, a value the password cannot be read from. The parameters say how much work it takes, and the salt is random bytes in it."
+message = "no hash is made with these parameters or this salt"
+
+[password.below_floor]
+note = "A password is kept as its hash, a value the password cannot be read from. Argon2id, bcrypt and Qt's form are ways to make one, and the floor is the least work it may take."
+message = "the hash would cost less than the floor: Argon2id of 35840 KiB times its passes, such as 7 MiB and five passes, bcrypt at cost 10, or Qt's form at 10000 iterations"
+
+[password.too_long]
+note = "A password is kept as its hash, a value the password cannot be read from. The name bcrypt is that of a way to make one."
+message = "the password is longer than the 72 bytes bcrypt reads"
+
+[password.nul_byte]
+note = "A password is kept as its hash, a value the password cannot be read from. The name bcrypt is that of a way to make one, and NUL that of a character."
+message = "the password holds a NUL, where bcrypt stops reading"
+
+[password.unsalted]
+note = "A password is kept as its hash, a value the password cannot be read from. The salt is random bytes in it."
+message = "no random bytes could be drawn for the salt"
+
+# Why a server cannot name itself to a push service.
+
+[vapid.curve]
+note = "A push service hands a message to a browser. VAPID is how a server names itself to it, by a token it signs. EC, P-256 and ES256 are names."
+message = "the key is not an EC key on P-256, which ES256 signs with"
+
+[vapid.unpaired]
+note = "A push service hands a message to a browser. VAPID is how a server names itself to it, by a token it signs. JWK, base64url and PEM are ways to write a key."
+message = "the key carries no public half beside it; give it as a JWK, as the base64url pair, or as PEM written with its public point"
+
+[vapid.subject]
+note = "A push service hands a message to a browser. VAPID is how a server names itself to it, by a token it signs. The contact says who runs the server."
+message = "the contact is not a mailto: address or an https: address of at most {$most :integer useGrouping=never} bytes"
+arguments.most = { kind = "whole", shown = "public" }
+
+[vapid.audience]
+note = "A push service hands a message to a browser. VAPID is how a server names itself to it, by a token it signs. An origin is the scheme and the host of an address."
+message = "the push service is not named by an https origin of at most {$most :integer useGrouping=never} bytes"
+arguments.most = { kind = "whole", shown = "public" }
+
+[vapid.lifetime]
+note = "A push service hands a message to a browser. VAPID is how a server names itself to it, by a token it signs."
+message = "a token is good for at least a second and at most {$most :integer useGrouping=never} hours"
+arguments.most = { kind = "whole", shown = "public" }
+
+# Why a certificate or a revocation list is not read.
+
+[certificate.too_large]
+note = "A certificate says whose a key is, and is signed by its issuer."
+message = "the certificate is larger than a certificate is read from"
+
+[certificate.malformed]
+note = "A certificate says whose a key is, and is signed by its issuer. X.509 and DER are the names of its form."
+message = "the bytes are not one X.509 certificate in DER"
+
+[certificate.unreadable_key]
+note = "A certificate says whose a key is, and is signed by its issuer."
+message = "the certificate's key is not one that is read here"
+
+[certificate.negative_serial]
+note = "A certificate says whose a key is, and is signed by its issuer. A strict reading takes only what the standard allows."
+message = "the certificate's serial number is negative, which a strict reading refuses"
+
+[certificate.null_parameters]
+note = "A certificate says whose a key is, and is signed by its issuer. ECDSA is a way to sign, and NULL a value in the certificate."
+message = "the certificate names ECDSA with a NULL parameter, which a strict reading refuses"
+
+[certificate.unreadable_name]
+note = "A certificate says whose a key is, and is signed by its issuer. The alternative names are the hosts and addresses it is for."
+message = "one of the certificate's alternative names is not written as its kind is"
+
+[certificate.unreadable_constraints]
+note = "A certificate says whose a key is, and is signed by its issuer. Name constraints are the names an authority may vouch for. RFC 5280 is the standard for certificates."
+message = "the certificate's name constraints are not written as RFC 5280 writes them"
+
+[certificate.unreadable_list]
+note = "A revocation list is the certificates an authority has taken back. DER is the name of its form."
+message = "the bytes are not one certificate revocation list in DER that is read here"
+
+# Why a chain of certificates does not vouch for its key.
+
+[chain.empty]
+note = "A chain is certificates each issued by the next one, up to a root that is trusted. An authority is one that issues certificates."
+message = "the chain holds no certificate"
+
+[chain.too_long]
+note = "A chain is certificates each issued by the next one, up to a root that is trusted. An authority is one that issues certificates."
+message = "the chain holds more certificates than a chain is read with"
+
+[chain.critical_extension]
+note = "A chain is certificates each issued by the next one, up to a root that is trusted. An authority is one that issues certificates. An extension is a part of a certificate beyond the common ones."
+message = "a certificate of the chain marks critical an extension that is not understood"
+
+[chain.out_of_date]
+note = "A chain is certificates each issued by the next one, up to a root that is trusted. An authority is one that issues certificates."
+message = "a certificate of the chain does not hold at this moment"
+
+[chain.unlinked]
+note = "A chain is certificates each issued by the next one, up to a root that is trusted. An authority is one that issues certificates."
+message = "a certificate of the chain is not issued by the next one"
+
+[chain.not_an_authority]
+note = "A chain is certificates each issued by the next one, up to a root that is trusted. An authority is one that issues certificates."
+message = "a certificate of the chain signed another without being an authority that may"
+
+[chain.path_too_long]
+note = "A chain is certificates each issued by the next one, up to a root that is trusted. An authority is one that issues certificates."
+message = "an authority of the chain signed below more authorities than it allows"
+
+[chain.unaccepted_algorithm]
+note = "A chain is certificates each issued by the next one, up to a root that is trusted. An authority is one that issues certificates. An algorithm is a way to sign."
+message = "a certificate of the chain is signed under an algorithm that is not accepted"
+
+[chain.unsigned]
+note = "A chain is certificates each issued by the next one, up to a root that is trusted. An authority is one that issues certificates."
+message = "a certificate of the chain is not signed by its issuer"
+
+[chain.no_root]
+note = "A chain is certificates each issued by the next one, up to a root that is trusted. An authority is one that issues certificates."
+message = "the chain does not end in a certificate one of the roots signed"
+
+[chain.unreadable_constraints]
+note = "A chain is certificates each issued by the next one, up to a root that is trusted. An authority is one that issues certificates. Name constraints are the names an authority may vouch for."
+message = "the name constraints of an authority of the chain are not ones that are read here"
+
+[chain.uncompared_name]
+note = "A chain is certificates each issued by the next one, up to a root that is trusted. An authority is one that issues certificates. Name constraints are the names an authority may vouch for."
+message = "a certificate of the chain bears a name that cannot be held to its authority's name constraints"
+
+[chain.outside_constraints]
+note = "A chain is certificates each issued by the next one, up to a root that is trusted. An authority is one that issues certificates. Name constraints are the names an authority may vouch for."
+message = "a certificate of the chain bears a name its authority may not vouch for"
+
+[chain.revoked]
+note = "A chain is certificates each issued by the next one, up to a root that is trusted. An authority is one that issues certificates."
+message = "a certificate of the chain is one its issuer has taken back"
+
+[chain.revocation_unknown]
+note = "A chain is certificates each issued by the next one, up to a root that is trusted. An authority is one that issues certificates. A revocation list is the certificates an authority has taken back."
+message = "no revocation list answers for a certificate of the chain at this moment"
+
+# Why a certificate is not made.
+
+[made.no_name]
+note = "A certificate says whose a key is, and is signed by its issuer."
+message = "a certificate is made out to at least one name or address"
+
+[made.name]
+note = "A certificate says whose a key is, and is signed by its issuer. DNS is where the names of hosts are looked up."
+message = "a name a certificate is made out to is a host's name in DNS, of labels of letters, digits and hyphens"
+
+[made.common_name]
+note = "A certificate says whose a key is, and is signed by its issuer. The common name is a name within it."
+message = "a common name is of one to {$most :integer useGrouping=never} characters, none of them a control character"
+arguments.most = { kind = "whole", shown = "public" }
+
+[made.dates]
+note = "A certificate says whose a key is, and is signed by its issuer."
+message = "a certificate holds from a date to a later one, each from the year 0 to the year 9999"
+
+[made.algorithm]
+note = "A certificate says whose a key is, and is signed by its issuer. An algorithm is a way to sign."
+message = "the algorithm is not one a certificate is signed under here with a key of this kind"
+
+[made.not_an_authority]
+note = "A certificate says whose a key is, and is signed by its issuer."
+message = "a certificate is issued by one that is an authority, may sign certificates and has a name"
+
+[made.unreadable_constraints]
+note = "A certificate says whose a key is, and is signed by its issuer. Name constraints are the names an authority may vouch for."
+message = "the name constraints of the authority are not ones that are read here"
+
+[made.unpaired]
+note = "A certificate says whose a key is, and is signed by its issuer."
+message = "the authority's key is not the one its certificate is for"
+
+[made.outside_constraints]
+note = "A certificate says whose a key is, and is signed by its issuer."
+message = "the certificate would bear a name its authority may not vouch for"
+
+[made.unread]
+note = "A certificate says whose a key is, and is signed by its issuer. The reason is one of the messages under `certificate`."
+message = "the certificate would not be read: {$reason}"
+arguments.reason = { kind = "message", shown = "public" }
+
+[made.signing]
+note = "A certificate says whose a key is, and is signed by its issuer. The reason is one of the messages under `failure`, or `unread`."
+message = "the certificate could not be signed: {$reason}"
+arguments.reason = { kind = "message", shown = "public" }
+
+# In three sentences: what happened, what it means and what to do.
+
+[explained.key.what]
+note = "A key is what a program signs, checks or seals with."
+message = "The key cannot be read."
+
+[explained.key.means]
+note = "A key is what a program signs, checks or seals with."
+message = "Nothing was signed, checked or sealed with it."
+
+[explained.key.armour]
+note = "PEM is a way to write a key or a certificate as text, in a block between two lines that name it, its label."
+message = "Give the key as one PEM block, such as a PRIVATE KEY or a PUBLIC KEY, with no text around it and no password on it."
+
+[explained.key.copy]
+note = "A key is what a program signs, checks or seals with."
+message = "Copy the key again from where it was made, whole, in the form it was given in."
+
+[explained.key.unsupported]
+note = "A key is what a program signs, checks or seals with. RSA, EC, P-256, P-384 and Ed25519 are names."
+message = "Give an RSA key, an EC key on P-256 or P-384, an Ed25519 key, or a shared secret."
+
+[explained.key.invalid]
+note = "A key is what a program signs, checks or seals with."
+message = "Make a new key with a tool that writes keys, and give that one."
+
+[explained.key.too_large]
+note = "A key is what a program signs, checks or seals with."
+message = "Check that it is the key you meant, and give one key at a time."
+
+[explained.failure.wrong_key_what]
+note = "A key is what a program signs, checks or seals with. An algorithm is a way to sign."
+message = "The key is not one for this algorithm."
+
+[explained.failure.wrong_key_means]
+note = "A key is what a program signs, checks or seals with."
+message = "Nothing was signed or checked with it."
+
+[explained.failure.wrong_key_todo]
+note = "A key is what a program signs, checks or seals with. An algorithm is a way to sign."
+message = "Give a key of the kind the algorithm takes, or choose the algorithm the key was made for."
+
+[explained.failure.refused_what]
+note = "A key is what a program signs, checks or seals with."
+message = "The key is refused."
+
+[explained.failure.refused_means]
+note = "A key is what a program signs, checks or seals with. Two sides agree a secret by their keys."
+message = "Nothing was signed, checked, agreed or sealed with it."
+
+[explained.failure.refused_todo]
+note = "A key is what a program signs, checks or seals with. RSA, EC and P-256 are names."
+message = "Make a new key of a common size with a tool that writes keys, such as RSA of 2048 to 4096 bits or EC on P-256, and give that one."
+
+[explained.failure.unsupported_what]
+note = "An algorithm is a way to sign."
+message = "The algorithm is not supported here."
+
+[explained.failure.unsupported_means]
+note = "An algorithm is a way to sign."
+message = "Nothing was signed or checked."
+
+[explained.failure.unsupported_todo]
+note = "An algorithm is a way to sign, and an implementation the code that carries it out."
+message = "Choose another algorithm, or an implementation that supports this one."
+
+[explained.failure.unsupported_key_what]
+note = "A key is what a program signs, checks or seals with."
+message = "The kind of key is not supported here."
+
+[explained.failure.unsupported_key_means]
+note = "A key is what a program signs, checks or seals with. Its public half is what others check with."
+message = "No public key was given for it."
+
+[explained.failure.unsupported_key_todo]
+note = "A key is what a program signs, checks or seals with. An implementation is the code that carries it out."
+message = "Give a key of another kind, or choose an implementation built with this one."
+
+[explained.failure.unsealable_what]
+note = "To seal a value is to encrypt it so that a change is seen."
+message = "Nothing can be sealed here."
+
+[explained.failure.unsealable_means]
+note = "To seal a value is to encrypt it so that a change is seen."
+message = "The value was not sealed, and nothing was stored."
+
+[explained.failure.unsealable_todo]
+note = "To seal a value is to encrypt it so that a change is seen. A host is where the program runs."
+message = "Seal it on a host that has a source of random bytes."
+
+[explained.failure.unsealed_what]
+note = "To seal a value is to encrypt it so that a change is seen."
+message = "The sealed value cannot be opened."
+
+[explained.failure.unsealed_means]
+note = "To seal a value is to encrypt it so that a change is seen."
+message = "It was sealed under another key, for another purpose or bound to other data, or it was changed since."
+
+[explained.failure.unsealed_todo]
+note = "To seal a value is to encrypt it so that a change is seen."
+message = "Check that the key is the one it was sealed under; if the key was replaced, seal the value again."
+
+[explained.failure.too_long_what]
+note = "To seal a value is to encrypt it so that a change is seen."
+message = "The value is too long to be sealed."
+
+[explained.failure.too_long_means]
+note = "To seal a value is to encrypt it so that a change is seen."
+message = "Nothing was sealed or sent."
+
+[explained.failure.too_long_todo]
+note = "The message is one pushed to a browser, and padding is bytes that hide how long it is."
+message = "Send less in the message, or less padding, and fetch the rest when it arrives."
+
+[explained.failure.uncodable_what]
+note = "A body is encrypted in pieces of one size, its records."
+message = "The body cannot be coded as asked."
+
+[explained.failure.uncodable_means]
+note = "To seal a value is to encrypt it so that a change is seen. Random bytes are drawn for it."
+message = "Nothing was sealed, and nothing was drawn for it."
+
+[explained.failure.uncodable_todo]
+note = "A body is encrypted in pieces of one size, its records. The key id is a name of the key sent with it."
+message = "Code it in records of at least 18 bytes, under a key id of at most 255 bytes."
+
+[explained.jws.means]
+note = "A token is a signed text that says who somebody is, in the form called JWS."
+message = "Nothing the token says was believed."
+
+[explained.jws.malformed_what]
+note = "A token is a signed text that says who somebody is, in the form called JWS."
+message = "The token is not a signed token in its compact form."
+
+[explained.jws.malformed_todo]
+note = "A token is a signed text that says who somebody is, in the form called JWS. The name base64url is that of a way to write bytes."
+message = "Send the token as it was issued, whole: three parts in base64url joined by dots."
+
+[explained.jws.algorithm_what]
+note = "A token is a signed text that says who somebody is, in the form called JWS."
+message = "The token is signed in a way that is not accepted."
+
+[explained.jws.algorithm_todo]
+note = "A token is a signed text that says who somebody is, in the form called JWS. An algorithm is a way to sign."
+message = "Have the issuer sign with an algorithm that is accepted here."
+
+[explained.jws.critical_what]
+note = "A token is a signed text that says who somebody is, in the form called JWS."
+message = "The token asks for an extension that is not understood here."
+
+[explained.jws.critical_todo]
+note = "A token is a signed text that says who somebody is, in the form called JWS. Its header says how it is signed. What is in backquotes is written so."
+message = "Have the issuer sign without critical extensions: a header that marks a member with `crit` is never accepted."
+
+[explained.jws.unknown_key_what]
+note = "A token is a signed text that says who somebody is, in the form called JWS."
+message = "The token names a key that is not among the keys given."
+
+[explained.jws.unknown_key_todo]
+note = "A token is a signed text that says who somebody is, in the form called JWS."
+message = "Fetch the issuer's keys again, and not more often than once in a while: anyone can name a key that does not exist."
+
+[explained.jws.unfit_key_what]
+note = "A token is a signed text that says who somebody is, in the form called JWS. An algorithm is a way to sign."
+message = "The key the token names is not one for its algorithm."
+
+[explained.jws.unfit_key_todo]
+note = "A token is a signed text that says who somebody is, in the form called JWS. An algorithm is a way to sign."
+message = "Check that the issuer's keys say what each is for, and that the token is signed with the algorithm of its key."
+
+[explained.jws.unusable_key_what]
+note = "A token is a signed text that says who somebody is, in the form called JWS."
+message = "The key the token names cannot be used."
+
+[explained.jws.unusable_key_todo]
+note = "A token is a signed text that says who somebody is, in the form called JWS."
+message = "Check the keys that were given: the key is of a kind, a size or a form that is not read or not taken here."
+
+[explained.jws.wrong_signature_what]
+note = "A token is a signed text that says who somebody is, in the form called JWS."
+message = "The token's signature is not its key's."
+
+[explained.jws.wrong_signature_todo]
+note = "A token is a signed text that says who somebody is, in the form called JWS."
+message = "Get a new token from the issuer; one that was changed, or signed by someone else, is never accepted."
+
+[explained.jws.chain_what]
+note = "A token is a signed text that says who somebody is, in the form called JWS. A certificate says whose a key is, and is signed by its issuer."
+message = "The certificates the token carries do not vouch for its key."
+
+[explained.jws.chain_todo]
+note = "A token is a signed text that says who somebody is, in the form called JWS. A chain is certificates each issued by the next one, up to a root that is trusted. An authority is one that issues certificates."
+message = "Check that the roots given are the issuer's, and that the clock is right; a token that carries certificates no root signed is never accepted."
+
+[explained.pem.means]
+note = "PEM is a way to write a key or a certificate as text, in a block between two lines that name it, its label."
+message = "Nothing was read from it or written."
+
+[explained.pem.armour_what]
+note = "PEM is a way to write a key or a certificate as text, in a block between two lines that name it, its label."
+message = "The text is not one PEM block."
+
+[explained.pem.armour_todo]
+note = "PEM is a way to write a key or a certificate as text, in a block between two lines that name it, its label."
+message = "Give one block, whole, with no text around it and no headers in it."
+
+[explained.pem.label_what]
+note = "PEM is a way to write a key or a certificate as text, in a block between two lines that name it, its label."
+message = "The block's label is not one PEM allows."
+
+[explained.pem.label_todo]
+note = "PEM is a way to write a key or a certificate as text, in a block between two lines that name it, its label. ASCII is the plain characters."
+message = "Name the block in printable ASCII, such as CERTIFICATE, with single spaces between words."
+
+[explained.pem.private_what]
+note = "PEM is a way to write a key or a certificate as text, in a block between two lines that name it, its label."
+message = "The block holds a private key."
+
+[explained.pem.private_todo]
+note = "PEM is a way to write a key or a certificate as text, in a block between two lines that name it, its label. `PrivateKey` is a name in the code and stays as it is."
+message = "Read and write a private key as a PrivateKey, which keeps it secret."
+
+[explained.vapid.means]
+note = "A push service hands a message to a browser. VAPID is how a server names itself to it, by a token it signs."
+message = "No token was signed, and nothing was sent."
+
+[explained.vapid.curve_what]
+note = "A push service hands a message to a browser. VAPID is how a server names itself to it, by a token it signs."
+message = "The key is not one a VAPID token is signed with."
+
+[explained.vapid.curve_todo]
+note = "A push service hands a message to a browser. VAPID is how a server names itself to it, by a token it signs. P-256 is a name."
+message = "Make a key on P-256, such as a Web Push library makes, and give that one."
+
+[explained.vapid.unpaired_what]
+note = "A push service hands a message to a browser. VAPID is how a server names itself to it, by a token it signs."
+message = "The key carries no public half."
+
+[explained.vapid.unpaired_todo]
+note = "A push service hands a message to a browser. VAPID is how a server names itself to it, by a token it signs. JWK, base64url and PEM are ways to write a key."
+message = "Give the key as a JWK, as the pair of base64url texts a Web Push library writes, or as PEM written with its public point, as OpenSSL writes it."
+
+[explained.vapid.subject_what]
+note = "A push service hands a message to a browser. VAPID is how a server names itself to it, by a token it signs. The contact says who runs the server."
+message = "The contact is not a mail or web address."
+
+[explained.vapid.subject_todo]
+note = "A push service hands a message to a browser. VAPID is how a server names itself to it, by a token it signs. The contact says who runs the server."
+message = "Give a mailto: address, such as mailto:push@example.com, or an https: address of a page that says who to contact."
+
+[explained.vapid.audience_what]
+note = "A push service hands a message to a browser. VAPID is how a server names itself to it, by a token it signs. An origin is the scheme and the host of an address."
+message = "The push service is not named by its origin."
+
+[explained.vapid.audience_todo]
+note = "A push service hands a message to a browser. VAPID is how a server names itself to it, by a token it signs. The endpoint is the address a push is sent to."
+message = "Name the push service by the scheme and host of the subscription's endpoint, such as https://push.example.net."
+
+[explained.vapid.lifetime_what]
+note = "A push service hands a message to a browser. VAPID is how a server names itself to it, by a token it signs."
+message = "The token would not last as long as a push service allows."
+
+[explained.vapid.lifetime_todo]
+note = "A push service hands a message to a browser. VAPID is how a server names itself to it, by a token it signs."
+message = "Ask for a token that lasts at least a second and at most 24 hours; 12 hours is usual."
+
+[explained.password.means]
+note = "A password is kept as its hash, a value the password cannot be read from."
+message = "No password was set or checked with it."
+
+[explained.password.malformed_what]
+note = "A password is kept as its hash, a value the password cannot be read from."
+message = "The text is not a password hash that is read here."
+
+[explained.password.malformed_todo]
+note = "A password is kept as its hash, a value the password cannot be read from. Argon2id, bcrypt and Qt's form are ways to make one, and PHC the name of a form. What is in backquotes is written so."
+message = "Give the hash as the program that made it wrote it, whole: Argon2id in its PHC string, bcrypt from `$2b$`, or Qt's `@ByteArray(…)`."
+
+[explained.password.unsupported_what]
+note = "A password is kept as its hash, a value the password cannot be read from."
+message = "The hash is of a kind that is not read here."
+
+[explained.password.unsupported_todo]
+note = "A password is kept as its hash, a value the password cannot be read from. Argon2id and bcrypt are ways to make one."
+message = "Have the program make it with Argon2id, version 19, or with bcrypt."
+
+[explained.password.too_costly_what]
+note = "A password is kept as its hash, a value the password cannot be read from."
+message = "The hash costs more to check than is allowed here."
+
+[explained.password.too_costly_todo]
+note = "A password is kept as its hash, a value the password cannot be read from."
+message = "Make it again at a lower cost, or allow more where it is read."
+
+[explained.password.invalid_what]
+note = "A password is kept as its hash, a value the password cannot be read from. The parameters say how much work it takes."
+message = "No hash is made with these parameters."
+
+[explained.password.invalid_todo]
+note = "A password is kept as its hash, a value the password cannot be read from. Argon2id and bcrypt are ways to make one; its passes and lanes say how. The salt is random bytes in it."
+message = "Give Argon2id at least 8 KiB a lane, one pass and one lane, bcrypt a cost of 4 to 31, and a salt of the length the form takes."
+
+[explained.password.below_floor_what]
+note = "A password is kept as its hash, a value the password cannot be read from."
+message = "The hash would be cheap to guess against."
+
+[explained.password.below_floor_todo]
+note = "A password is kept as its hash, a value the password cannot be read from. Argon2id, bcrypt and Qt's form are ways to make one, and the floor is the least work it may take. What is in backquotes is written so."
+message = "Make it at the floor or above: Argon2id of at least 7 MiB and five passes, or 19 MiB and two, bcrypt at cost 10 or more, or Qt's form at 10000 iterations or more. A test, or a system that checks cheaper hashes it cannot change, makes it with `below_floor`."
+
+[explained.password.too_long_what]
+note = "A password is kept as its hash, a value the password cannot be read from. The name bcrypt is that of a way to make one."
+message = "The password is longer than bcrypt reads."
+
+[explained.password.too_long_todo]
+note = "A password is kept as its hash, a value the password cannot be read from. Argon2id is a way to make one."
+message = "Choose a password of at most 72 bytes, or a form that reads all of it, such as Argon2id."
+
+[explained.password.nul_byte_what]
+note = "A password is kept as its hash, a value the password cannot be read from. The name bcrypt is that of a way to make one."
+message = "The password holds a character bcrypt stops at."
+
+[explained.password.nul_byte_todo]
+note = "A password is kept as its hash, a value the password cannot be read from. NUL is the name of a character."
+message = "Choose a password without a NUL character."
+
+[explained.password.unsalted_what]
+note = "A password is kept as its hash, a value the password cannot be read from. The salt is random bytes in it."
+message = "No salt could be drawn."
+
+[explained.password.unsalted_todo]
+note = "A password is kept as its hash, a value the password cannot be read from. A host is where the program runs."
+message = "Make the hash on a host that has a source of random bytes."
+
+[explained.certificate.what]
+note = "A certificate says whose a key is, and is signed by its issuer."
+message = "The certificate cannot be read."
+
+[explained.certificate.what_list]
+note = "A revocation list is the certificates an authority has taken back."
+message = "The revocation list cannot be read."
+
+[explained.certificate.means]
+note = "A certificate says whose a key is, and is signed by its issuer."
+message = "Nothing it says was believed."
+
+[explained.certificate.too_large]
+note = "A certificate says whose a key is, and is signed by its issuer."
+message = "Check that it is the certificate you meant, and give one at a time."
+
+[explained.certificate.malformed]
+note = "A certificate says whose a key is, and is signed by its issuer. DER is the name of its form."
+message = "Give the certificate as it was issued, whole, as DER."
+
+[explained.certificate.unreadable_key]
+note = "A certificate says whose a key is, and is signed by its issuer. RSA, EC, P-256, P-384, Ed25519 and ML-DSA are names."
+message = "Give a certificate of an RSA key, an EC key on P-256 or P-384, an Ed25519 key or an ML-DSA key."
+
+[explained.certificate.strict]
+note = "A certificate says whose a key is, and is signed by its issuer. RFC 5280 is the standard for certificates."
+message = "Read the certificate leniently, as RFC 5280 asks of a reader, or have its issuer write it as RFC 5280 has an authority write one."
+
+[explained.certificate.names]
+note = "A certificate says whose a key is, and is signed by its issuer. Name constraints are the names an authority may vouch for. RFC 5280 is the standard for certificates."
+message = "Have the certificate issued again by an authority that writes its names and its name constraints as RFC 5280 has them."
+
+[explained.certificate.unreadable_list]
+note = "A revocation list is the certificates an authority has taken back. DER is the name of its form."
+message = "Give the whole list as its authority publishes it, as DER, with the time the next one comes."
+
+[explained.chain.what]
+note = "A certificate says whose a key is, and is signed by its issuer."
+message = "The certificates do not vouch for the key."
+
+[explained.chain.means]
+note = "A certificate says whose a key is, and is signed by its issuer."
+message = "Nothing signed by the key was believed."
+
+[explained.chain.order]
+note = "A chain is certificates each issued by the next one, up to a root that is trusted. An authority is one that issues certificates."
+message = "Send the key's certificate first, then each authority's above it, and no more."
+
+[explained.chain.out_of_date]
+note = "A chain is certificates each issued by the next one, up to a root that is trusted. An authority is one that issues certificates."
+message = "Check the clock; otherwise a certificate has expired, and the key has to be certified again."
+
+[explained.chain.no_root]
+note = "A chain is certificates each issued by the next one, up to a root that is trusted. An authority is one that issues certificates."
+message = "Give the roots of whoever certifies these keys; a chain to no root given is never trusted."
+
+[explained.chain.revoked]
+note = "A chain is certificates each issued by the next one, up to a root that is trusted. An authority is one that issues certificates."
+message = "Have the key certified again, and find out why its certificate or its authority's was taken back."
+
+[explained.chain.revocation_unknown]
+note = "A chain is certificates each issued by the next one, up to a root that is trusted. An authority is one that issues certificates. A revocation list is the certificates an authority has taken back."
+message = "Fetch the revocation list of each certificate's issuer again, from where the certificate says it is, and hand over every one."
+
+[explained.chain.names]
+note = "A chain is certificates each issued by the next one, up to a root that is trusted. An authority is one that issues certificates. Name constraints are the names an authority may vouch for."
+message = "Have the key certified for names its authorities may vouch for, or by an authority whose name constraints permit them."
+
+[explained.chain.reissue]
+note = "A chain is certificates each issued by the next one, up to a root that is trusted. An authority is one that issues certificates. RFC 5280 is the standard for certificates."
+message = "Have the key certified again by an authority whose chain is issued as RFC 5280 has it."
+
+[explained.made.means]
+note = "A certificate says whose a key is, and is signed by its issuer."
+message = "No certificate was made."
+
+[explained.made.no_name_what]
+note = "A certificate says whose a key is, and is signed by its issuer."
+message = "The certificate is made out to no one."
+
+[explained.made.no_name_todo]
+note = "A certificate says whose a key is, and is signed by its issuer."
+message = "Name each host and address the server is reached by, such as localhost and 127.0.0.1."
+
+[explained.made.name_what]
+note = "A certificate says whose a key is, and is signed by its issuer. DNS is where the names of hosts are looked up."
+message = "A name is not a host's name in DNS."
+
+[explained.made.name_todo]
+note = "A certificate says whose a key is, and is signed by its issuer."
+message = "Give each name as the host is looked up, such as example.org or *.example.org, without a trailing dot, in letters, digits and hyphens; give an address as an address."
+
+[explained.made.common_name_what]
+note = "A certificate says whose a key is, and is signed by its issuer. The common name is a name within it."
+message = "The common name cannot be written."
+
+[explained.made.common_name_todo]
+note = "A certificate says whose a key is, and is signed by its issuer. The common name is a name within it."
+message = "Give a common name of one to {$most :integer useGrouping=never} characters on one line, or none, and the first name is taken."
+arguments.most = { kind = "whole", shown = "public" }
+
+[explained.made.dates_what]
+note = "A certificate says whose a key is, and is signed by its issuer."
+message = "The certificate's dates cannot be written."
+
+[explained.made.dates_todo]
+note = "A certificate says whose a key is, and is signed by its issuer."
+message = "Give a first date before the last, each between the years 0 and 9999, or none, and it holds from 1970 to the end of 9999."
+
+[explained.made.algorithm_what]
+note = "A certificate says whose a key is, and is signed by its issuer. An algorithm is a way to sign."
+message = "The certificate cannot be signed under that algorithm with this key."
+
+[explained.made.algorithm_todo]
+note = "A certificate says whose a key is, and is signed by its issuer. RSA, PKCS#1 v1.5, ECDSA and Ed25519 are names of ways to sign."
+message = "Choose RSA with PKCS#1 v1.5, ECDSA on the key's curve or Ed25519, as the key is, or none, and the key's own is taken."
+
+[explained.made.not_an_authority_what]
+note = "A certificate says whose a key is, and is signed by its issuer."
+message = "The certificate that was to issue it is no authority's."
+
+[explained.made.not_an_authority_todo]
+note = "A certificate says whose a key is, and is signed by its issuer. The basic constraints and the key usage are parts of it."
+message = "Give the certificate of an authority, whose basic constraints say it is one and whose key usage lets it sign certificates."
+
+[explained.made.unreadable_constraints_what]
+note = "A certificate says whose a key is, and is signed by its issuer."
+message = "What names the authority may vouch for cannot be read."
+
+[explained.made.unreadable_constraints_todo]
+note = "A certificate says whose a key is, and is signed by its issuer. Name constraints are the names an authority may vouch for. RFC 5280 is the standard for certificates."
+message = "Have the authority's certificate issued again with name constraints as RFC 5280 writes them."
+
+[explained.made.unpaired_what]
+note = "A certificate says whose a key is, and is signed by its issuer."
+message = "The authority's key is not its certificate's."
+
+[explained.made.unpaired_todo]
+note = "A certificate says whose a key is, and is signed by its issuer."
+message = "Give the private key the authority's certificate was issued for."
+
+[explained.made.outside_constraints_what]
+note = "A certificate says whose a key is, and is signed by its issuer."
+message = "The authority may not vouch for a name of the certificate."
+
+[explained.made.outside_constraints_todo]
+note = "A certificate says whose a key is, and is signed by its issuer. Name constraints are the names an authority may vouch for."
+message = "Make the certificate out to names the authority's name constraints permit, or issue it by another authority."
+
+[explained.made.unread_what]
+note = "A certificate says whose a key is, and is signed by its issuer."
+message = "The certificate would be one no reader takes."
+
+[explained.made.unread_todo]
+note = "A certificate says whose a key is, and is signed by its issuer. RSA, EC, P-256, P-384 and Ed25519 are names."
+message = "Make it out to fewer names, of a key of RSA, EC on P-256 or P-384, or Ed25519."

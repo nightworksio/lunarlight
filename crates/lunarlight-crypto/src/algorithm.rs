@@ -1,6 +1,8 @@
 //! The signature algorithms, and the kinds of key each one takes.
 
-use std::fmt;
+use lunarlight_said::Message;
+
+use crate::messages;
 
 /// An elliptic curve a key is on.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
@@ -78,19 +80,22 @@ impl KeyKind {
     }
 }
 
-impl fmt::Display for KeyKind {
-    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+impl KeyKind {
+    /// The kind, as a message names it.
+    fn message(self) -> Message<'static> {
         match self {
-            Self::Shared => f.write_str("a shared secret"),
-            Self::Rsa => f.write_str("an RSA key"),
-            Self::Ec(curve) => write!(f, "an EC key on {}", curve.jwk()),
-            Self::Ed25519 => f.write_str("an Ed25519 key"),
-            Self::MlDsa44 => f.write_str("an ML-DSA-44 key"),
-            Self::MlDsa65 => f.write_str("an ML-DSA-65 key"),
-            Self::MlDsa87 => f.write_str("an ML-DSA-87 key"),
+            Self::Shared => messages::kind_shared(),
+            Self::Rsa => messages::kind_named("RSA"),
+            Self::Ec(curve) => messages::kind_ec(curve.jwk()),
+            Self::Ed25519 => messages::kind_named("Ed25519"),
+            Self::MlDsa44 => messages::kind_named("ML-DSA-44"),
+            Self::MlDsa65 => messages::kind_named("ML-DSA-65"),
+            Self::MlDsa87 => messages::kind_named("ML-DSA-87"),
         }
     }
 }
+
+lunarlight_said::says!(KeyKind);
 
 /// A signature algorithm.
 ///
@@ -340,15 +345,14 @@ impl Algorithm {
     }
 }
 
-/// The algorithm is shown by its JWS name, which every reader of a token
-/// knows, and one without by the name COSE gives it, or as the ECDSA it
-/// is.
-impl fmt::Display for Algorithm {
-    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
-        let named = match self {
+impl Algorithm {
+    /// The algorithm by its JWS name, which every reader of a token knows,
+    /// and one without by the name COSE gives it, or as the ECDSA it is.
+    fn message(self) -> Message<'static> {
+        messages::algorithm_named(match self {
+            Self::EcdsaP256Sha384 => return messages::algorithm_on_curve("ES384", "P-256"),
+            Self::EcdsaP384Sha256 => return messages::algorithm_on_curve("ES256", "P-384"),
             Self::RsaPkcs1Sha1 => "RS1",
-            Self::EcdsaP256Sha384 => "ES384 on P-256",
-            Self::EcdsaP384Sha256 => "ES256 on P-384",
             Self::MlDsa44 => "ML-DSA-44",
             Self::MlDsa65 => "ML-DSA-65",
             Self::MlDsa87 => "ML-DSA-87",
@@ -364,10 +368,11 @@ impl fmt::Display for Algorithm {
             | Self::EcdsaP256Sha256
             | Self::EcdsaP384Sha384
             | Self::Ed25519 => self.jws().unwrap_or_default(),
-        };
-        f.write_str(named)
+        })
     }
 }
+
+lunarlight_said::says!(Algorithm);
 
 #[cfg(test)]
 mod tests;

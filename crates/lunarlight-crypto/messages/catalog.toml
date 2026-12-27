@@ -1,0 +1,22 @@
+# What the messages beside this file are of. The format is lunarlight-catalog's.
+prefix = "crypto"
+# What a problem says to whoever called, in English.
+sentences = ["explained"]
+
+[features]
+explained = ["problem"]
+
+[[written]]
+language = "rust"
+file = "src/messages.rs"
+groups = ["algorithm", "certificate", "chain", "failure", "jws", "key", "kind", "made", "password", "pem", "reason", "unread", "vapid"]
+
+[[written]]
+language = "rust"
+file = "src/explained.rs"
+groups = ["explained.failure", "explained.jws", "explained.key", "explained.password", "explained.pem", "explained.vapid"]
+
+[[written]]
+language = "rust"
+file = "src/x509/explained.rs"
+groups = ["explained.certificate", "explained.chain", "explained.made"]

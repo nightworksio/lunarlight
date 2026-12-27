@@ -184,11 +184,18 @@ mod ecdsa;
 mod ed25519;
 mod encoding;
 mod error;
+// Written by the generator, and laid out as it lays a file out.
+#[cfg(feature = "problem")]
+#[rustfmt::skip]
+mod explained;
 mod hash;
 mod jwk;
 pub mod jws;
 mod key;
 mod mac;
+// Written by the generator, and laid out as it lays a file out.
+#[rustfmt::skip]
+mod messages;
 mod parts;
 pub mod password;
 pub mod pem;
@@ -242,3 +249,13 @@ pub use push::{
     record_nonce, record_text,
 };
 pub use sealed_box::{BOX_KEY_LENGTH, BOX_SEAL_BYTES, BoxPrivateKey, BoxPublicKey};
+
+/// The files of this crate's catalog, each its name and its text, for
+/// `lunarlight_catalog::Catalog::read`. By it an application says
+/// why a key, a signature, a token, a certificate or a password's hash was
+/// refused in its reader's language.
+pub const MESSAGES: [(&str, &str); 3] = [
+    ("catalog.toml", include_str!("../messages/catalog.toml")),
+    ("en.toml", include_str!("../messages/en.toml")),
+    ("nl.toml", include_str!("../messages/nl.toml")),
+];

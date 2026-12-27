@@ -770,7 +770,12 @@ fn every_refusal_has_a_name_and_says_what_it_is() {
             "unreadable_list"
         ]
     );
-    assert!(errors.iter().all(|error| !error.to_string().is_empty()));
+    let strict = [X509Error::NegativeSerial, X509Error::NullParameters];
+    for error in errors.into_iter().chain(strict) {
+        let id = format!("crypto.certificate.{}", error.kind());
+        assert_eq!(lunarlight_said::Says::said(&error).id(), id);
+        assert_ne!(error.to_string(), "");
+    }
     let chains = [
         ChainError::Empty,
         ChainError::TooLong,
@@ -811,6 +816,10 @@ fn every_refusal_has_a_name_and_says_what_it_is() {
     );
     let said: std::collections::HashSet<String> = chains.iter().map(ToString::to_string).collect();
     assert_eq!(said.len(), chains.len());
+    for chain in chains {
+        let id = format!("crypto.chain.{}", chain.kind());
+        assert_eq!(lunarlight_said::Says::said(&chain).id(), id);
+    }
 }
 
 /// A token signed, as [`Fake`] checks it, by `signer`, whose header carries

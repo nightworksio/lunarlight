@@ -35,6 +35,7 @@ use std::time::Duration;
 
 use jiff::Timestamp;
 use lunarlight_clock::whole_second;
+use lunarlight_said::Message;
 use lunarlight_secret::{Secret, SecretText};
 use zeroize::Zeroizing;
 
@@ -42,6 +43,7 @@ use crate::algorithm::{Algorithm, Curve, KeyKind};
 use crate::base64url::{decode_base64url, encode_base64url};
 use crate::error::{CryptoError, KeyError, Reason};
 use crate::jws;
+use crate::messages;
 use crate::port::Signer;
 use crate::private::{PrivateKey, SigningKey};
 use crate::public::PublicKey;
@@ -113,29 +115,19 @@ impl VapidError {
     }
 }
 
-impl fmt::Display for VapidError {
-    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+impl VapidError {
+    fn message(self) -> Message<'static> {
         match self {
-            Self::Curve => f.write_str("the key is not an EC key on P-256, which ES256 signs with"),
-            Self::Unpaired => f.write_str(
-                "the key carries no public half beside it; give it as a JWK, as the base64url pair, or as PEM written with its public point",
-            ),
-            Self::Subject => write!(
-                f,
-                "the contact is not a mailto: address or an https: address of at most {MOST_SUBJECT_BYTES} bytes"
-            ),
-            Self::Audience => write!(
-                f,
-                "the push service is not named by an https origin of at most {MOST_AUDIENCE_BYTES} bytes"
-            ),
-            Self::Lifetime => write!(
-                f,
-                "a token is good for at least a second and at most {} hours",
-                MOST_LIFETIME.as_secs() / 3600
-            ),
+            Self::Curve => messages::vapid_curve(),
+            Self::Unpaired => messages::vapid_unpaired(),
+            Self::Subject => messages::vapid_subject(MOST_SUBJECT_BYTES),
+            Self::Audience => messages::vapid_audience(MOST_AUDIENCE_BYTES),
+            Self::Lifetime => messages::vapid_lifetime(MOST_LIFETIME.as_secs() / 3600),
         }
     }
 }
+
+lunarlight_said::says!(VapidError);
 
 impl std::error::Error for VapidError {}
 

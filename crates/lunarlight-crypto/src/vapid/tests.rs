@@ -289,6 +289,10 @@ fn each_refusal_has_its_name_and_says_what_is_wrong() {
     for (error, kind, says) in cases {
         assert_eq!(error.kind(), kind);
         assert!(error.to_string().contains(says), "{error}");
+        assert_eq!(
+            lunarlight_said::Says::said(&error).id(),
+            format!("crypto.vapid.{kind}")
+        );
     }
     assert!(VapidError::Subject.to_string().contains("512 bytes"));
     assert!(VapidError::Audience.to_string().contains("512 bytes"));

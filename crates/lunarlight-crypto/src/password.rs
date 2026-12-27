@@ -58,9 +58,11 @@ use std::fmt;
 use lunarlight_encoding::{
     decode_base64_bcrypt, decode_base64_unpadded, encode_base64_bcrypt, encode_base64_unpadded,
 };
+use lunarlight_said::Message;
 use lunarlight_secret::Secret;
 
 use crate::encoding::{decode_base64, encode_base64};
+use crate::messages;
 
 #[cfg(feature = "password")]
 mod derive;
@@ -446,24 +448,22 @@ impl PasswordError {
     }
 }
 
-impl fmt::Display for PasswordError {
-    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
-        f.write_str(match self {
-            Self::Malformed => "the text is not a password hash in a form that is read here",
-            Self::Unsupported => {
-                "the hash is of a variant or a version not read here: Argon2id is read at version 19"
-            }
-            Self::TooCostly => "the hash costs more to check than is allowed here",
-            Self::Invalid => "no hash is made with these parameters or this salt",
-            Self::BelowFloor => {
-                "the hash would cost less than the floor: Argon2id of 35840 KiB times its passes, such as 7 MiB and five passes, bcrypt at cost 10, or Qt's form at 10000 iterations"
-            }
-            Self::TooLong => "the password is longer than the 72 bytes bcrypt reads",
-            Self::NulByte => "the password holds a NUL, where bcrypt stops reading",
-            Self::Unsalted => "no random bytes could be drawn for the salt",
-        })
+impl PasswordError {
+    const fn message(self) -> Message<'static> {
+        match self {
+            Self::Malformed => messages::password_malformed(),
+            Self::Unsupported => messages::password_unsupported(),
+            Self::TooCostly => messages::password_too_costly(),
+            Self::Invalid => messages::password_invalid(),
+            Self::BelowFloor => messages::password_below_floor(),
+            Self::TooLong => messages::password_too_long(),
+            Self::NulByte => messages::password_nul_byte(),
+            Self::Unsalted => messages::password_unsalted(),
+        }
     }
 }
+
+lunarlight_said::says!(PasswordError);
 
 impl std::error::Error for PasswordError {}
 

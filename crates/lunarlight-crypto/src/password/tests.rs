@@ -190,6 +190,10 @@ fn each_hashing_and_each_refusal_has_its_name() {
     for (error, kind) in kinds {
         assert_eq!(error.kind(), kind);
         assert_ne!(error.to_string(), "");
+        assert_eq!(
+            lunarlight_said::Says::said(&error).id(),
+            format!("crypto.password.{kind}")
+        );
     }
 }
 

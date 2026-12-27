@@ -604,6 +604,12 @@ fn every_refusal_is_named_and_says_why() {
     for (refusal, kind) in refusals {
         assert_eq!(refusal.kind(), kind);
         assert_ne!(refusal.to_string(), "");
+        let id = match refusal {
+            MadeError::Unread(_) => "crypto.made.unread".to_owned(),
+            MadeError::Signing(_) => "crypto.made.signing".to_owned(),
+            _ => format!("crypto.made.{kind}"),
+        };
+        assert_eq!(lunarlight_said::Says::said(&refusal).id(), id);
         let caused = std::error::Error::source(&refusal).is_some();
         assert_eq!(
             caused,

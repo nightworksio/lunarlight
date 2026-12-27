@@ -49,6 +49,8 @@ lunarlight-port.workspace = true
 lunarlight-problem = { workspace = true, optional = true }
 # Where a password's salt is drawn from, behind `password`.
 lunarlight-rand = { workspace = true, optional = true }
+# What an error says: a message's id with its arguments.
+lunarlight-said.workspace = true
 # A private or shared key is held as a secret: never printed, zeroed when
 # dropped, and read only through `expose`.
 lunarlight-secret.workspace = true

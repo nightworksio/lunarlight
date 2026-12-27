@@ -9,28 +9,25 @@ use crate::jws::JwsError;
 use crate::password::PasswordError;
 use crate::pem::PemError;
 use crate::vapid::VapidError;
-use crate::x509::{ChainError, MOST_COMMON_NAME, MadeError, X509Error};
-use crate::{CryptoError, KeyError, Reason};
-
-/// What it means that a key cannot be read.
-const UNREAD: &str = "Nothing was signed, checked or sealed with it.";
+use crate::x509::{ChainError, MOST_COMMON_NAME, MadeError, X509Error, explained as certified};
+use crate::{CryptoError, KeyError, Reason, explained};
 
 impl Explain for KeyError {
     fn explain(&self, code: Code) -> Problem {
         let todo = match self.reason() {
-            Reason::Armour => {
-                "Give the key as one PEM block, such as a PRIVATE KEY or a PUBLIC KEY, with no text around it and no password on it."
-            }
-            Reason::Encoding | Reason::Json => {
-                "Copy the key again from where it was made, whole, in the form it was given in."
-            }
-            Reason::Unsupported => {
-                "Give an RSA key, an EC key on P-256 or P-384, an Ed25519 key, or a shared secret."
-            }
-            Reason::Invalid => "Make a new key with a tool that writes keys, and give that one.",
-            Reason::TooLarge => "Check that it is the key you meant, and give one key at a time.",
+            Reason::Armour => explained::explained_key_armour(),
+            Reason::Encoding | Reason::Json => explained::explained_key_copy(),
+            Reason::Unsupported => explained::explained_key_unsupported(),
+            Reason::Invalid => explained::explained_key_invalid(),
+            Reason::TooLarge => explained::explained_key_too_large(),
         };
-        Problem::new(code, "The key cannot be read.", UNREAD, todo).with_detail(&self.to_string())
+        Problem::saying(
+            code,
+            &explained::explained_key_what(),
+            &explained::explained_key_means(),
+            &todo,
+        )
+        .detailed(self)
     }
 }
 
@@ -38,50 +35,50 @@ impl Explain for CryptoError {
     fn explain(&self, code: Code) -> Problem {
         let (what, means, todo) = match self {
             Self::WrongKey { .. } => (
-                "The key is not one for this algorithm.",
-                "Nothing was signed or checked with it.",
-                "Give a key of the kind the algorithm takes, or choose the algorithm the key was made for.",
+                explained::explained_failure_wrong_key_what(),
+                explained::explained_failure_wrong_key_means(),
+                explained::explained_failure_wrong_key_todo(),
             ),
             Self::Refused { .. } => (
-                "The key is refused.",
-                "Nothing was signed, checked, agreed or sealed with it.",
-                "Make a new key of a common size with a tool that writes keys, such as RSA of 2048 to 4096 bits or EC on P-256, and give that one.",
+                explained::explained_failure_refused_what(),
+                explained::explained_failure_refused_means(),
+                explained::explained_failure_refused_todo(),
             ),
             Self::Unsupported { .. } => (
-                "The algorithm is not supported here.",
-                "Nothing was signed or checked.",
-                "Choose another algorithm, or an implementation that supports this one.",
+                explained::explained_failure_unsupported_what(),
+                explained::explained_failure_unsupported_means(),
+                explained::explained_failure_unsupported_todo(),
             ),
             Self::UnsupportedKey { .. } => (
-                "The kind of key is not supported here.",
-                "No public key was given for it.",
-                "Give a key of another kind, or choose an implementation built with this one.",
+                explained::explained_failure_unsupported_key_what(),
+                explained::explained_failure_unsupported_key_means(),
+                explained::explained_failure_unsupported_key_todo(),
             ),
             // The key was never used: what to do is what a key that
             // cannot be read asks.
             Self::Unread(error) => return error.explain(code),
             Self::Unsealable { .. } => (
-                "Nothing can be sealed here.",
-                "The value was not sealed, and nothing was stored.",
-                "Seal it on a host that has a source of random bytes.",
+                explained::explained_failure_unsealable_what(),
+                explained::explained_failure_unsealable_means(),
+                explained::explained_failure_unsealable_todo(),
             ),
             Self::Unsealed { .. } => (
-                "The sealed value cannot be opened.",
-                "It was sealed under another key, for another purpose or bound to other data, or it was changed since.",
-                "Check that the key is the one it was sealed under; if the key was replaced, seal the value again.",
+                explained::explained_failure_unsealed_what(),
+                explained::explained_failure_unsealed_means(),
+                explained::explained_failure_unsealed_todo(),
             ),
             Self::TooLong { .. } => (
-                "The value is too long to be sealed.",
-                "Nothing was sealed or sent.",
-                "Send less in the message, or less padding, and fetch the rest when it arrives.",
+                explained::explained_failure_too_long_what(),
+                explained::explained_failure_too_long_means(),
+                explained::explained_failure_too_long_todo(),
             ),
             Self::Uncodable => (
-                "The body cannot be coded as asked.",
-                "Nothing was sealed, and nothing was drawn for it.",
-                "Code it in records of at least 18 bytes, under a key id of at most 255 bytes.",
+                explained::explained_failure_uncodable_what(),
+                explained::explained_failure_uncodable_means(),
+                explained::explained_failure_uncodable_todo(),
             ),
         };
-        Problem::new(code, what, means, todo).with_detail(&self.to_string())
+        Problem::saying(code, &what, &means, &todo).detailed(self)
     }
 }
 
@@ -89,40 +86,39 @@ impl Explain for JwsError {
     fn explain(&self, code: Code) -> Problem {
         let (what, todo) = match self {
             Self::Malformed => (
-                "The token is not a signed token in its compact form.",
-                "Send the token as it was issued, whole: three parts in base64url joined by dots.",
+                explained::explained_jws_malformed_what(),
+                explained::explained_jws_malformed_todo(),
             ),
             Self::Algorithm => (
-                "The token is signed in a way that is not accepted.",
-                "Have the issuer sign with an algorithm that is accepted here.",
+                explained::explained_jws_algorithm_what(),
+                explained::explained_jws_algorithm_todo(),
             ),
             Self::Critical => (
-                "The token asks for an extension that is not understood here.",
-                "Have the issuer sign without critical extensions: a header that marks a member with `crit` is never accepted.",
+                explained::explained_jws_critical_what(),
+                explained::explained_jws_critical_todo(),
             ),
             Self::UnknownKey => (
-                "The token names a key that is not among the keys given.",
-                "Fetch the issuer's keys again, and not more often than once in a while: anyone can name a key that does not exist.",
+                explained::explained_jws_unknown_key_what(),
+                explained::explained_jws_unknown_key_todo(),
             ),
             Self::UnfitKey => (
-                "The key the token names is not one for its algorithm.",
-                "Check that the issuer's keys say what each is for, and that the token is signed with the algorithm of its key.",
+                explained::explained_jws_unfit_key_what(),
+                explained::explained_jws_unfit_key_todo(),
             ),
             Self::UnusableKey => (
-                "The key the token names cannot be used.",
-                "Check the keys that were given: the key is of a kind, a size or a form that is not read or not taken here.",
+                explained::explained_jws_unusable_key_what(),
+                explained::explained_jws_unusable_key_todo(),
             ),
             Self::WrongSignature => (
-                "The token's signature is not its key's.",
-                "Get a new token from the issuer; one that was changed, or signed by someone else, is never accepted.",
+                explained::explained_jws_wrong_signature_what(),
+                explained::explained_jws_wrong_signature_todo(),
             ),
             Self::Chain(_) => (
-                "The certificates the token carries do not vouch for its key.",
-                "Check that the roots given are the issuer's, and that the clock is right; a token that carries certificates no root signed is never accepted.",
+                explained::explained_jws_chain_what(),
+                explained::explained_jws_chain_todo(),
             ),
         };
-        Problem::new(code, what, "Nothing the token says was believed.", todo)
-            .with_detail(&self.to_string())
+        Problem::saying(code, &what, &explained::explained_jws_means(), &todo).detailed(self)
     }
 }
 
@@ -132,20 +128,19 @@ impl Explain for PemError {
     fn explain(&self, code: Code) -> Problem {
         let (what, todo) = match self {
             Self::Armour => (
-                "The text is not one PEM block.",
-                "Give one block, whole, with no text around it and no headers in it.",
+                explained::explained_pem_armour_what(),
+                explained::explained_pem_armour_todo(),
             ),
             Self::Label => (
-                "The block's label is not one PEM allows.",
-                "Name the block in printable ASCII, such as CERTIFICATE, with single spaces between words.",
+                explained::explained_pem_label_what(),
+                explained::explained_pem_label_todo(),
             ),
             Self::Private => (
-                "The block holds a private key.",
-                "Read and write a private key as a PrivateKey, which keeps it secret.",
+                explained::explained_pem_private_what(),
+                explained::explained_pem_private_todo(),
             ),
         };
-        Problem::new(code, what, "Nothing was read from it or written.", todo)
-            .with_detail(&self.to_string())
+        Problem::saying(code, &what, &explained::explained_pem_means(), &todo).detailed(self)
     }
 }
 
@@ -153,33 +148,27 @@ impl Explain for VapidError {
     fn explain(&self, code: Code) -> Problem {
         let (what, todo) = match self {
             Self::Curve => (
-                "The key is not one a VAPID token is signed with.",
-                "Make a key on P-256, such as a Web Push library makes, and give that one.",
+                explained::explained_vapid_curve_what(),
+                explained::explained_vapid_curve_todo(),
             ),
             Self::Unpaired => (
-                "The key carries no public half.",
-                "Give the key as a JWK, as the pair of base64url texts a Web Push library writes, or as PEM written with its public point, as OpenSSL writes it.",
+                explained::explained_vapid_unpaired_what(),
+                explained::explained_vapid_unpaired_todo(),
             ),
             Self::Subject => (
-                "The contact is not a mail or web address.",
-                "Give a mailto: address, such as mailto:push@example.com, or an https: address of a page that says who to contact.",
+                explained::explained_vapid_subject_what(),
+                explained::explained_vapid_subject_todo(),
             ),
             Self::Audience => (
-                "The push service is not named by its origin.",
-                "Name the push service by the scheme and host of the subscription's endpoint, such as https://push.example.net.",
+                explained::explained_vapid_audience_what(),
+                explained::explained_vapid_audience_todo(),
             ),
             Self::Lifetime => (
-                "The token would not last as long as a push service allows.",
-                "Ask for a token that lasts at least a second and at most 24 hours; 12 hours is usual.",
+                explained::explained_vapid_lifetime_what(),
+                explained::explained_vapid_lifetime_todo(),
             ),
         };
-        Problem::new(
-            code,
-            what,
-            "No token was signed, and nothing was sent.",
-            todo,
-        )
-        .with_detail(&self.to_string())
+        Problem::saying(code, &what, &explained::explained_vapid_means(), &todo).detailed(self)
     }
 }
 
@@ -189,160 +178,145 @@ impl Explain for PasswordError {
     fn explain(&self, code: Code) -> Problem {
         let (what, todo) = match self {
             Self::Malformed => (
-                "The text is not a password hash that is read here.",
-                "Give the hash as the program that made it wrote it, whole: Argon2id in its PHC string, bcrypt from `$2b$`, or Qt's `@ByteArray(…)`.",
+                explained::explained_password_malformed_what(),
+                explained::explained_password_malformed_todo(),
             ),
             Self::Unsupported => (
-                "The hash is of a kind that is not read here.",
-                "Have the program make it with Argon2id, version 19, or with bcrypt.",
+                explained::explained_password_unsupported_what(),
+                explained::explained_password_unsupported_todo(),
             ),
             Self::TooCostly => (
-                "The hash costs more to check than is allowed here.",
-                "Make it again at a lower cost, or allow more where it is read.",
+                explained::explained_password_too_costly_what(),
+                explained::explained_password_too_costly_todo(),
             ),
             Self::Invalid => (
-                "No hash is made with these parameters.",
-                "Give Argon2id at least 8 KiB a lane, one pass and one lane, bcrypt a cost of 4 to 31, and a salt of the length the form takes.",
+                explained::explained_password_invalid_what(),
+                explained::explained_password_invalid_todo(),
             ),
             Self::BelowFloor => (
-                "The hash would be cheap to guess against.",
-                "Make it at the floor or above: Argon2id of at least 7 MiB and five passes, or 19 MiB and two, bcrypt at cost 10 or more, or Qt's form at 10000 iterations or more. A test, or a system that checks cheaper hashes it cannot change, makes it with `below_floor`.",
+                explained::explained_password_below_floor_what(),
+                explained::explained_password_below_floor_todo(),
             ),
             Self::TooLong => (
-                "The password is longer than bcrypt reads.",
-                "Choose a password of at most 72 bytes, or a form that reads all of it, such as Argon2id.",
+                explained::explained_password_too_long_what(),
+                explained::explained_password_too_long_todo(),
             ),
             Self::NulByte => (
-                "The password holds a character bcrypt stops at.",
-                "Choose a password without a NUL character.",
+                explained::explained_password_nul_byte_what(),
+                explained::explained_password_nul_byte_todo(),
             ),
             Self::Unsalted => (
-                "No salt could be drawn.",
-                "Make the hash on a host that has a source of random bytes.",
+                explained::explained_password_unsalted_what(),
+                explained::explained_password_unsalted_todo(),
             ),
         };
-        Problem::new(code, what, "No password was set or checked with it.", todo)
-            .with_detail(&self.to_string())
+        Problem::saying(code, &what, &explained::explained_password_means(), &todo).detailed(self)
     }
 }
 
 impl Explain for X509Error {
     fn explain(&self, code: Code) -> Problem {
         let todo = match self {
-            Self::TooLarge => "Check that it is the certificate you meant, and give one at a time.",
-            Self::Malformed => "Give the certificate as it was issued, whole, as DER.",
-            Self::UnreadableKey => {
-                "Give a certificate of an RSA key, an EC key on P-256 or P-384, an Ed25519 key or an ML-DSA key."
-            }
+            Self::TooLarge => certified::explained_certificate_too_large(),
+            Self::Malformed => certified::explained_certificate_malformed(),
+            Self::UnreadableKey => certified::explained_certificate_unreadable_key(),
             Self::NegativeSerial | Self::NullParameters => {
-                "Read the certificate leniently, as RFC 5280 asks of a reader, or have its issuer write it as RFC 5280 has an authority write one."
+                certified::explained_certificate_strict()
             }
             Self::UnreadableName | Self::UnreadableConstraints => {
-                "Have the certificate issued again by an authority that writes its names and its name constraints as RFC 5280 has them."
+                certified::explained_certificate_names()
             }
-            Self::UnreadableList => {
-                "Give the whole list as its authority publishes it, as DER, with the time the next one comes."
-            }
+            Self::UnreadableList => certified::explained_certificate_unreadable_list(),
         };
         let what = match self {
-            Self::UnreadableList => "The revocation list cannot be read.",
-            _ => "The certificate cannot be read.",
+            Self::UnreadableList => certified::explained_certificate_what_list(),
+            _ => certified::explained_certificate_what(),
         };
-        Problem::new(code, what, "Nothing it says was believed.", todo)
-            .with_detail(&self.to_string())
+        Problem::saying(
+            code,
+            &what,
+            &certified::explained_certificate_means(),
+            &todo,
+        )
+        .detailed(self)
     }
 }
 
 impl Explain for ChainError {
     fn explain(&self, code: Code) -> Problem {
         let todo = match self {
-            Self::Empty | Self::TooLong => {
-                "Send the key's certificate first, then each authority's above it, and no more."
-            }
-            Self::OutOfDate => {
-                "Check the clock; otherwise a certificate has expired, and the key has to be certified again."
-            }
-            Self::NoRoot => {
-                "Give the roots of whoever certifies these keys; a chain to no root given is never trusted."
-            }
-            Self::Revoked => {
-                "Have the key certified again, and find out why its certificate or its authority's was taken back."
-            }
-            Self::RevocationUnknown => {
-                "Fetch the revocation list of each certificate's issuer again, from where the certificate says it is, and hand over every one."
-            }
-            Self::UncomparedName | Self::OutsideConstraints => {
-                "Have the key certified for names its authorities may vouch for, or by an authority whose name constraints permit them."
-            }
-            _ => {
-                "Have the key certified again by an authority whose chain is issued as RFC 5280 has it."
-            }
+            Self::Empty | Self::TooLong => certified::explained_chain_order(),
+            Self::OutOfDate => certified::explained_chain_out_of_date(),
+            Self::NoRoot => certified::explained_chain_no_root(),
+            Self::Revoked => certified::explained_chain_revoked(),
+            Self::RevocationUnknown => certified::explained_chain_revocation_unknown(),
+            Self::UncomparedName | Self::OutsideConstraints => certified::explained_chain_names(),
+            _ => certified::explained_chain_reissue(),
         };
-        Problem::new(
+        Problem::saying(
             code,
-            "The certificates do not vouch for the key.",
-            "Nothing signed by the key was believed.",
-            todo,
+            &certified::explained_chain_what(),
+            &certified::explained_chain_means(),
+            &todo,
         )
-        .with_detail(&self.to_string())
+        .detailed(self)
     }
 }
 
 impl Explain for MadeError {
     fn explain(&self, code: Code) -> Problem {
-        let common_name;
         let (what, todo) = match self {
             Self::NoName => (
-                "The certificate is made out to no one.",
-                "Name each host and address the server is reached by, such as localhost and 127.0.0.1.",
+                certified::explained_made_no_name_what(),
+                certified::explained_made_no_name_todo(),
             ),
             Self::Name => (
-                "A name is not a host's name in DNS.",
-                "Give each name as the host is looked up, such as example.org or *.example.org, without a trailing dot, in letters, digits and hyphens; give an address as an address.",
+                certified::explained_made_name_what(),
+                certified::explained_made_name_todo(),
             ),
-            Self::CommonName => {
-                common_name = format!(
-                    "Give a common name of one to {MOST_COMMON_NAME} characters on one line, or none, and the first name is taken."
-                );
-                ("The common name cannot be written.", common_name.as_str())
-            }
+            Self::CommonName => (
+                certified::explained_made_common_name_what(),
+                certified::explained_made_common_name_todo(MOST_COMMON_NAME),
+            ),
             Self::Dates => (
-                "The certificate's dates cannot be written.",
-                "Give a first date before the last, each between the years 0 and 9999, or none, and it holds from 1970 to the end of 9999.",
+                certified::explained_made_dates_what(),
+                certified::explained_made_dates_todo(),
             ),
             Self::Algorithm => (
-                "The certificate cannot be signed under that algorithm with this key.",
-                "Choose RSA with PKCS#1 v1.5, ECDSA on the key's curve or Ed25519, as the key is, or none, and the key's own is taken.",
+                certified::explained_made_algorithm_what(),
+                certified::explained_made_algorithm_todo(),
             ),
             Self::NotAnAuthority => (
-                "The certificate that was to issue it is no authority's.",
-                "Give the certificate of an authority, whose basic constraints say it is one and whose key usage lets it sign certificates.",
+                certified::explained_made_not_an_authority_what(),
+                certified::explained_made_not_an_authority_todo(),
             ),
             Self::UnreadableConstraints => (
-                "What names the authority may vouch for cannot be read.",
-                "Have the authority's certificate issued again with name constraints as RFC 5280 writes them.",
+                certified::explained_made_unreadable_constraints_what(),
+                certified::explained_made_unreadable_constraints_todo(),
             ),
             Self::Unpaired => (
-                "The authority's key is not its certificate's.",
-                "Give the private key the authority's certificate was issued for.",
+                certified::explained_made_unpaired_what(),
+                certified::explained_made_unpaired_todo(),
             ),
             Self::OutsideConstraints => (
-                "The authority may not vouch for a name of the certificate.",
-                "Make the certificate out to names the authority's name constraints permit, or issue it by another authority.",
+                certified::explained_made_outside_constraints_what(),
+                certified::explained_made_outside_constraints_todo(),
             ),
             Self::Unread(_) => (
-                "The certificate would be one no reader takes.",
-                "Make it out to fewer names, of a key of RSA, EC on P-256 or P-384, or Ed25519.",
+                certified::explained_made_unread_what(),
+                certified::explained_made_unread_todo(),
             ),
             Self::Signing(error) => return error.explain(code),
         };
-        Problem::new(code, what, "No certificate was made.", todo).with_detail(&self.to_string())
+        Problem::saying(code, &what, &certified::explained_made_means(), &todo).detailed(self)
     }
 }
 
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    const UNREAD: &str = "Nothing was signed, checked or sealed with it.";
 
     lunarlight_problem::codes! {
         index: "https://acme.example/errors",

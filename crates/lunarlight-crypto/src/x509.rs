@@ -98,6 +98,10 @@ mod authority;
 mod chain;
 mod constraints;
 mod error;
+// Written by the generator, and laid out as it lays a file out.
+#[cfg(feature = "problem")]
+#[rustfmt::skip]
+pub(crate) mod explained;
 mod made;
 mod names;
 mod revocation;

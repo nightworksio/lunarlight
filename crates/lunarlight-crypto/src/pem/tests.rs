@@ -240,5 +240,9 @@ fn each_refusal_has_its_name_and_a_sentence() {
     ] {
         assert_eq!(error.kind(), kind);
         assert!(error.to_string().starts_with("the "), "{error}");
+        assert_eq!(
+            lunarlight_said::Says::said(&error).id(),
+            format!("crypto.pem.{kind}")
+        );
     }
 }

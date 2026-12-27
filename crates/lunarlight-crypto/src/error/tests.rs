@@ -50,6 +50,12 @@ fn a_key_that_cannot_be_read_says_why_and_names_its_secret() {
             named.to_string(),
             format!("the key SIGNING_KEY cannot be read: {says}")
         );
+        assert_eq!(
+            lunarlight_said::Says::said(&named).json(),
+            format!(
+                r#"{{"id":"crypto.unread","arguments":{{"key":{{"id":"crypto.key.named","arguments":{{"name":"SIGNING_KEY"}}}},"reason":{{"id":"crypto.reason.{kind}","arguments":{{}}}}}}}}"#
+            )
+        );
         assert_eq!(named.named(None).name(), None);
     }
 }

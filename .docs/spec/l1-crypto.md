@@ -38,6 +38,9 @@ and its implementations; the other values are in [L1 values](l1.md) and
   values and no buffer a caller lends, has `fromBase64` alone. Each is
   `lunarlight-encoding`'s, handed on, and its vectors are
   `vectors/encoding/`'s.
+- What each refusal says is a message of the crate's catalog, and
+  `said()` its id with its arguments, which an error of another crate says
+  within its own.
 - `Algorithm` names what signs, by the names JWS and HTTP message
   signatures give it and the numbers COSE gives it: HMAC over SHA-256,
   SHA-384 and SHA-512, RSASSA-PKCS1-v1_5 and RSASSA-PSS over each, ECDSA on

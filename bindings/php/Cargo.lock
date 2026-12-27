@@ -1432,6 +1432,7 @@ dependencies = [
  "lunarlight-port",
  "lunarlight-problem",
  "lunarlight-rand",
+ "lunarlight-said",
  "lunarlight-secret",
  "pbkdf2",
  "serde_json",

@@ -44,6 +44,7 @@
 
 use std::fmt;
 
+use lunarlight_said::Message;
 use lunarlight_secret::{REDACTED, Secret};
 use serde_json::{Map, Value};
 
@@ -52,6 +53,7 @@ use crate::base64url::{decode_base64url, encode_base64url};
 use crate::encoding::decode_base64;
 use crate::error::CryptoError;
 use crate::jwk::{Jwk, JwkSet, read_json};
+use crate::messages;
 use crate::port::{Signer, Verifier};
 use crate::private::{SigningKey, VerifyingKey};
 use crate::public::MOST_RSA_BITS;
@@ -120,24 +122,22 @@ impl JwsError {
     }
 }
 
-impl fmt::Display for JwsError {
-    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
-        f.write_str(match self {
-            Self::Malformed => "the token is not a JWS in its compact form",
-            Self::Algorithm => "the token is signed with an algorithm that is not accepted",
-            Self::Critical => {
-                "the token marks a member of its header as critical, an extension that is not understood"
-            }
-            Self::UnknownKey => "the token names a key that is not among the keys given",
-            Self::UnfitKey => "the key the token names is not one for the algorithm it is signed with",
-            Self::UnusableKey => {
-                "the key the token names cannot be read or is refused; check the keys that were given"
-            }
-            Self::WrongSignature => "the token's signature is not its key's",
-            Self::Chain(chain) => return write!(f, "the token's certificates do not vouch for its key: {chain}"),
-        })
+impl JwsError {
+    fn message(self) -> Message<'static> {
+        match self {
+            Self::Malformed => messages::jws_malformed(),
+            Self::Algorithm => messages::jws_algorithm(),
+            Self::Critical => messages::jws_critical(),
+            Self::UnknownKey => messages::jws_unknown_key(),
+            Self::UnfitKey => messages::jws_unfit_key(),
+            Self::UnusableKey => messages::jws_unusable_key(),
+            Self::WrongSignature => messages::jws_wrong_signature(),
+            Self::Chain(chain) => messages::jws_chain(&chain).into_owned(),
+        }
     }
 }
+
+lunarlight_said::says!(JwsError);
 
 impl std::error::Error for JwsError {}
 

@@ -2,16 +2,17 @@
 //! addresses a server is reached by, written in DER through [`der`] and
 //! signed through the [`Signer`] port, as [`SelfSigned`] says.
 
-use std::fmt;
 use std::net::IpAddr;
 
 use lunarlight_idna::host::{Rules, check};
+use lunarlight_said::Message;
 
 use super::{Certificate, EPOCH, MOST_CERTIFICATE_BYTES, X509Error};
 use crate::algorithm::{Algorithm, Curve, KeyKind};
 use crate::der::{self, Reader, Tag};
 use crate::error::CryptoError;
 use crate::hash::Hash;
+use crate::messages;
 use crate::port::Signer;
 use crate::private::{PrivateKey, SigningKey};
 use crate::public::{PublicKey, oid};
@@ -124,40 +125,25 @@ impl MadeError {
     }
 }
 
-impl fmt::Display for MadeError {
-    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+impl MadeError {
+    fn message(&self) -> Message<'_> {
         match self {
-            Self::NoName => f.write_str("a certificate is made out to at least one name or address"),
-            Self::Name => f.write_str(
-                "a name a certificate is made out to is a host's name in DNS, of labels of letters, digits and hyphens",
-            ),
-            Self::CommonName => write!(
-                f,
-                "a common name is of one to {MOST_COMMON_NAME} characters, none of them a control character"
-            ),
-            Self::Dates => f.write_str(
-                "a certificate holds from a date to a later one, each from the year 0 to the year 9999",
-            ),
-            Self::Algorithm => f.write_str(
-                "the algorithm is not one a certificate is signed under here with a key of this kind",
-            ),
-            Self::NotAnAuthority => f.write_str(
-                "a certificate is issued by one that is an authority, may sign certificates and has a name",
-            ),
-            Self::UnreadableConstraints => f.write_str(
-                "the name constraints of the authority are not ones that are read here",
-            ),
-            Self::Unpaired => {
-                f.write_str("the authority's key is not the one its certificate is for")
-            }
-            Self::OutsideConstraints => {
-                f.write_str("the certificate would bear a name its authority may not vouch for")
-            }
-            Self::Unread(error) => write!(f, "the certificate would not be read: {error}"),
-            Self::Signing(error) => write!(f, "the certificate could not be signed: {error}"),
+            Self::NoName => messages::made_no_name(),
+            Self::Name => messages::made_name(),
+            Self::CommonName => messages::made_common_name(MOST_COMMON_NAME),
+            Self::Dates => messages::made_dates(),
+            Self::Algorithm => messages::made_algorithm(),
+            Self::NotAnAuthority => messages::made_not_an_authority(),
+            Self::UnreadableConstraints => messages::made_unreadable_constraints(),
+            Self::Unpaired => messages::made_unpaired(),
+            Self::OutsideConstraints => messages::made_outside_constraints(),
+            Self::Unread(error) => messages::made_unread(error).into_owned(),
+            Self::Signing(error) => messages::made_signing(error).into_owned(),
         }
     }
 }
+
+lunarlight_said::says!(MadeError);
 
 impl std::error::Error for MadeError {
     fn source(&self) -> Option<&(dyn std::error::Error + 'static)> {

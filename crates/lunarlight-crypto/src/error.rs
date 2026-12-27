@@ -1,9 +1,10 @@
 //! Why a key could not be read, and why a port could not do what it was
 //! asked.
 
-use std::fmt;
+use lunarlight_said::Message;
 
 use crate::algorithm::{Algorithm, KeyKind};
+use crate::messages;
 
 /// Why a key could not be read.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
@@ -42,16 +43,14 @@ impl Reason {
     }
 
     /// What the reason means, as the end of a sentence.
-    const fn says(self) -> &'static str {
+    const fn message(self) -> Message<'static> {
         match self {
-            Self::Armour => {
-                "it is not one PEM block of a key, with nothing around it but whitespace"
-            }
-            Self::Encoding => "its bytes are not written as the structure of a key is",
-            Self::Json => "it is not a JWK of a key type with every member that type needs",
-            Self::Unsupported => "it is of an algorithm, a curve or a type that is not read here",
-            Self::Invalid => "a value in it has a length or a size that no key of its type has",
-            Self::TooLarge => "it is larger than a key is read",
+            Self::Armour => messages::reason_armour(),
+            Self::Encoding => messages::reason_encoding(),
+            Self::Json => messages::reason_json(),
+            Self::Unsupported => messages::reason_unsupported(),
+            Self::Invalid => messages::reason_invalid(),
+            Self::TooLarge => messages::reason_too_large(),
         }
     }
 }
@@ -103,15 +102,13 @@ impl From<Reason> for KeyError {
     }
 }
 
-impl fmt::Display for KeyError {
-    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
-        let says = self.reason.says();
-        match &self.name {
-            Some(name) => write!(f, "the key {name} cannot be read: {says}"),
-            None => write!(f, "the key cannot be read: {says}"),
-        }
+impl KeyError {
+    fn message(&self) -> Message<'_> {
+        messages::unread(&key(self.name()), &self.reason.message()).into_owned()
     }
 }
+
+lunarlight_said::says!(KeyError);
 
 impl std::error::Error for KeyError {}
 
@@ -206,55 +203,46 @@ impl CryptoError {
     }
 }
 
-impl fmt::Display for CryptoError {
-    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
-        let key = |name: &Option<String>| match name {
-            Some(name) => format!("the key {name}"),
-            None => "the key".to_owned(),
-        };
+/// How a message names a key: by the secret it was read from, where that
+/// has a name.
+fn key(name: Option<&str>) -> Message<'_> {
+    match name {
+        Some(name) => messages::key_named(name),
+        None => messages::key_unnamed(),
+    }
+}
+
+impl CryptoError {
+    fn message(&self) -> Message<'_> {
         match self {
-            Self::WrongKey { algorithm, name } => write!(
-                f,
-                "{} is not a key {algorithm} signs or verifies with; give {}",
-                key(name),
-                algorithm.key()
-            ),
-            Self::Refused { name } => write!(
-                f,
-                "{} is refused here: its size, or a number in it, is not one this implementation signs, verifies, agrees or seals with",
-                key(name)
-            ),
+            Self::WrongKey { algorithm, name } => {
+                messages::failure_wrong_key(&key(name.as_deref()), algorithm, &algorithm.key())
+                    .into_owned()
+            }
+            Self::Refused { name } => messages::failure_refused(&key(name.as_deref())).into_owned(),
             Self::Unsupported { algorithm } => {
-                write!(f, "no signature of {algorithm} is made or checked here")
+                messages::failure_unsupported(algorithm).into_owned()
             }
             Self::UnsupportedKey { kind, name: None } => {
-                write!(f, "no public key of {kind} is given here")
+                messages::failure_unsupported_key(kind).into_owned()
             }
-            Self::UnsupportedKey {
-                kind,
-                name: Some(name),
-            } => write!(f, "no public key of the key {name}, {kind}, is given here"),
-            Self::Unread(error) => fmt::Display::fmt(error, f),
+            Self::UnsupportedKey { kind, name } => {
+                messages::failure_unsupported_key_named(&key(name.as_deref()), kind).into_owned()
+            }
+            Self::Unread(error) => error.message(),
             Self::Unsealable { name } => {
-                write!(f, "nothing can be sealed under {} here", key(name))
+                messages::failure_unsealable(&key(name.as_deref())).into_owned()
             }
-            Self::Unsealed { name } => write!(
-                f,
-                "what was sealed under {} cannot be opened: it was sealed under another key, for another purpose or bound to other data, or changed since",
-                key(name)
-            ),
-            Self::TooLong { limit } => write!(
-                f,
-                "the value is longer than the {limit} bytes it may have to be sealed"
-            ),
-            Self::Uncodable => write!(
-                f,
-                "a body is coded in records of at least {} bytes, under a key id of at most 255 bytes",
-                crate::FEWEST_RECORD_BYTES
-            ),
+            Self::Unsealed { name } => {
+                messages::failure_unsealed(&key(name.as_deref())).into_owned()
+            }
+            Self::TooLong { limit } => messages::failure_too_long(*limit),
+            Self::Uncodable => messages::failure_uncodable(crate::FEWEST_RECORD_BYTES),
         }
     }
 }
+
+lunarlight_said::says!(CryptoError);
 
 impl std::error::Error for CryptoError {}
 
