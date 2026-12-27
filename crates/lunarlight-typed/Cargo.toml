@@ -23,6 +23,8 @@ lunarlight-json.workspace = true
 # The format a misspelt one most likely meant.
 lunarlight-named.workspace = true
 lunarlight-problem = { workspace = true, optional = true }
+# What an error says: a message's id with its arguments.
+lunarlight-said.workspace = true
 # The document held to be a schema, and the formats a text is held to.
 lunarlight-schema.workspace = true
 

@@ -1,0 +1,74 @@
+# Why a type of the application has no schema that is listed.
+
+# What is wrong.
+
+[kind.conflict]
+note = "A schema says what the values of a type of the application are."
+message = "two types of one name have two schemas"
+
+[kind.format]
+note = "A schema says what the values of a type of the application are. A format is a word it says of a value, such as `email`."
+message = "the format is not one that is known"
+
+[kind.shape]
+note = "A schema says what the values of a type of the application are. An object is a value with named parts."
+message = "the type is not an object"
+
+[kind.schema]
+note = "A schema says what the values of a type of the application are."
+message = "the schema is not one that is read"
+
+# The type it is about, and the format where that is the reason.
+
+[of_type]
+note = "A schema says what the values of a type of the application are. The fault is one of the messages under `kind`."
+message = "{$fault}: `{$type}`"
+arguments.fault = { kind = "message", shown = "public" }
+arguments.type = { kind = "text", shown = "public", holds = "name" }
+
+[of_format]
+note = "A schema says what the values of a type of the application are. A format is a word it says of a value, such as `email`. The fault is one of the messages under `kind`. The format is one of the messages under `format`."
+message = "{$fault}: {$format}"
+arguments.fault = { kind = "message", shown = "public" }
+arguments.format = { kind = "message", shown = "public" }
+
+[format.meant]
+note = "A schema says what the values of a type of the application are. A format is a word it says of a value, such as `email`. The pointer is a place in the schema."
+message = "`{$name}` at `{$pointer}` of `{$type}`; did you mean `{$meant}`?"
+arguments.name = { kind = "text", shown = "public", holds = "name" }
+arguments.pointer = { kind = "text", shown = "public", holds = "name" }
+arguments.type = { kind = "text", shown = "public", holds = "name" }
+arguments.meant = { kind = "text", shown = "public", holds = "name" }
+
+[format.listed]
+note = "A schema says what the values of a type of the application are. A format is a word it says of a value, such as `email`. The pointer is a place in the schema. What is in backquotes are names in the application's code."
+message = "`{$name}` at `{$pointer}` of `{$type}`; a string's formats are `lunarlight_schema::FORMATS`, a whole number's `lunarlight_codegen::WIDTHS`, and a number's `float` and `double`"
+arguments.name = { kind = "text", shown = "public", holds = "name" }
+arguments.pointer = { kind = "text", shown = "public", holds = "name" }
+arguments.type = { kind = "text", shown = "public", holds = "name" }
+
+# In three sentences: what happened, what it means and what to do.
+
+[explained.what]
+note = "A schema says what the values of a type of the application are."
+message = "A type's schema cannot be listed."
+
+[explained.means]
+note = "A schema says what the values of a type of the application are."
+message = "Whatever takes the type is not told what its values are."
+
+[explained.todo.conflict]
+note = "A schema says what the values of a type of the application are."
+message = "Give each of the two types a name of its own."
+
+[explained.todo.format]
+note = "A schema says what the values of a type of the application are. A format is a word it says of a value, such as `email`."
+message = "Name a format that is known for the value's type."
+
+[explained.todo.shape]
+note = "A schema says what the values of a type of the application are."
+message = "Write the type's schema as one of the type `object`."
+
+[explained.todo.schema]
+note = "A schema says what the values of a type of the application are."
+message = "Mend the schema of the type, or of one it names."

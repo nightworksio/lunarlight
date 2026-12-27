@@ -702,6 +702,7 @@ in [L1 names](l1-names.md), the readers of archives in
   is no reference.
 - No vectors: the trait is Rust's own, and what a schema means is
   `schema`'s, which has them.
+- What a refusal says is a message of the crate's catalog.
 
 ## L1 `lunarlight-schedule` (Rust + TS + Swift + JVM, ext + c)
 

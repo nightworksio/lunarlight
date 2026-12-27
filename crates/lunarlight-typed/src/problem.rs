@@ -3,22 +3,24 @@
 use lunarlight_problem::{Code, Explain, Problem};
 
 use crate::error::{Error, Kind};
+use crate::messages;
 
 /// The type's author wrote it, and mends it.
 impl Explain for Error {
     fn explain(&self, code: Code) -> Problem {
         let todo = match self.reason() {
-            Kind::Conflict => "Give each of the two types a name of its own.",
-            Kind::Format => "Name a format that is known for the value's type.",
-            Kind::Shape => "Write the type's schema as one of the type `object`.",
-            Kind::Schema => "Mend the schema of the type, or of one it names.",
+            Kind::Conflict => messages::explained_todo_conflict(),
+            Kind::Format => messages::explained_todo_format(),
+            Kind::Shape => messages::explained_todo_shape(),
+            Kind::Schema => messages::explained_todo_schema(),
         };
-        let said = [
-            "A type's schema cannot be listed.",
-            "Whatever takes the type is not told what its values are.",
-            todo,
-        ];
-        Problem::of(code, said, self)
+        Problem::saying(
+            code,
+            &messages::explained_what(),
+            &messages::explained_means(),
+            &todo,
+        )
+        .detailed(self)
     }
 }
 

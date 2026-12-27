@@ -6,14 +6,14 @@
 //! pass. So a type names only formats that are known: the ones a value is held
 //! to, and the widths a generated type's whole number is written in.
 
-use std::fmt;
-
 use lunarlight_codegen::WIDTHS;
 use lunarlight_json::{Node, Options, Value, parse};
 use lunarlight_named::{Budget, nearest};
+use lunarlight_said::Message;
 use lunarlight_schema::FORMATS;
 
 use crate::keyword::schemas;
+use crate::messages;
 
 /// The formats of a number that is not whole, as `OpenAPI` names them. What
 /// is generated holds a number of either in 64 bits, so neither is read as a
@@ -27,10 +27,6 @@ const TYPES: [&str; 3] = ["string", "integer", "number"];
 /// How far a format may be from one that is known and still be taken for it: two edits, which two letters set the other way round are, or
 /// one for every three letters of a longer name.
 const NEAR: Budget = Budget::new(2, 3);
-
-/// Where the formats are listed, said of a format that is near none.
-const LISTED: &str = "; a string's formats are `lunarlight_schema::FORMATS`, a whole number's \
-                      `lunarlight_codegen::WIDTHS`, and a number's `float` and `double`";
 
 /// A `format` in a type's schema that is not one known for a value of its
 /// type: the type, where the keyword is in its schema, the
@@ -124,15 +120,16 @@ impl Unknown {
     }
 }
 
-impl fmt::Display for Unknown {
-    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
-        write!(f, "`{}` at `{}` of `{}`", self.name, self.pointer, self.of)?;
+impl Unknown {
+    fn message(&self) -> Message<'_> {
         match self.meant {
-            Some(meant) => write!(f, "; did you mean `{meant}`?"),
-            None => f.write_str(LISTED),
+            Some(meant) => messages::format_meant(&self.name, &self.pointer, &self.of, meant),
+            None => messages::format_listed(&self.name, &self.pointer, &self.of),
         }
     }
 }
+
+lunarlight_said::says!(Unknown);
 
 /// The formats a schema of the type `kind` may name: a string's are the
 /// ones a value is held to, a whole number's the widths a generator reads, and

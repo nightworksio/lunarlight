@@ -1,8 +1,9 @@
 //! Why a type has no document that stands by itself.
 
-use std::fmt;
+use lunarlight_said::Message;
 
 use crate::format::Unknown;
+use crate::messages;
 
 /// What is wrong.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
@@ -34,16 +35,18 @@ impl Kind {
     }
 }
 
-impl fmt::Display for Kind {
-    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
-        f.write_str(match self {
-            Self::Conflict => "two types of one name have two schemas",
-            Self::Format => "the format is not one that is known",
-            Self::Shape => "the type is not an object",
-            Self::Schema => "the schema is not one that is read",
-        })
+impl Kind {
+    const fn message(self) -> Message<'static> {
+        match self {
+            Self::Conflict => messages::kind_conflict(),
+            Self::Format => messages::kind_format(),
+            Self::Shape => messages::kind_shape(),
+            Self::Schema => messages::kind_schema(),
+        }
     }
 }
+
+lunarlight_said::says!(Kind);
 
 /// A type that has no document of its own, and why. It names what the type's
 /// author wrote, and never a value of it.
@@ -144,15 +147,17 @@ impl Error {
     }
 }
 
-impl fmt::Display for Error {
-    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
-        write!(f, "{}: ", self.reason())?;
+impl Error {
+    fn message(&self) -> Message<'static> {
+        let kind = self.reason();
         match self.format() {
-            Some(unknown) => unknown.fmt(f),
-            None => write!(f, "`{}`", self.at),
+            Some(unknown) => messages::of_format(&kind, unknown).into_owned(),
+            None => messages::of_type(&kind, &self.at).into_owned(),
         }
     }
 }
+
+lunarlight_said::says!(Error);
 
 impl std::error::Error for Error {
     fn source(&self) -> Option<&(dyn std::error::Error + 'static)> {
@@ -165,6 +170,7 @@ impl std::error::Error for Error {
 mod tests {
     use std::error::Error as _;
 
+    use lunarlight_said::Says;
     use lunarlight_schema::Schema;
 
     use super::*;
@@ -229,5 +235,29 @@ mod tests {
             error.source().map(ToString::to_string),
             Some(refused.to_string())
         );
+    }
+
+    #[test]
+    fn what_is_said_has_an_id() {
+        let ids = Kind::ALL.map(|kind| kind.said().id().to_owned());
+        assert_eq!(
+            ids,
+            [
+                "typed.kind.conflict",
+                "typed.kind.format",
+                "typed.kind.shape",
+                "typed.kind.schema"
+            ]
+        );
+        assert_eq!(Error::shape("Note").said().id(), "typed.of_type");
+        for (format, id) in [
+            ("emali", "typed.format.meant"),
+            ("phone", "typed.format.listed"),
+        ] {
+            let schema = format!(r#"{{"type": "string", "format": "{format}"}}"#);
+            let unknown = Unknown::find("Note", &schema).unwrap();
+            assert_eq!(unknown.said().id(), id);
+            assert_eq!(Error::unknown(unknown).said().id(), "typed.of_format");
+        }
     }
 }
