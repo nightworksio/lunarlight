@@ -75,6 +75,7 @@ jobs:
       commits: ${{ steps.bases.outputs.commits }}
       ts: ${{ steps.bases.outputs.ts }}
       age: ${{ steps.bases.outputs.age }}
+      links: ${{ steps.bases.outputs.links }}
       landed: ${{ steps.landed.outputs.commit }}
       again: ${{ steps.landed.outputs.again }}
     steps:
@@ -94,7 +95,7 @@ jobs:
           set -euo pipefail
           # Each tier: its output, its jobs, held to the last push where all of
           # them passed, and the job a push skips that lands an answered commit.
-          for tier in "standalone=standalone-mutants .+=standalone-mutants .+" "commits=commits=commits" "ts=ts / test=ts" "age=package-age="; do
+          for tier in "standalone=standalone-mutants .+=standalone-mutants .+" "commits=commits=commits" "ts=ts / test=ts" "links=links=links" "age=package-age="; do
             IFS="=" read -r output jobs skipped <<<"$tier"
             base="$BASE"
             # Whether a commit builds cannot change, so the commits a run
@@ -845,31 +846,28 @@ jobs:
       - run: .github/scripts/install-tool.sh cargo-machete
       - run: cargo machete --with-metadata .
 
-  # lychee.toml turns hidden files on and holds the accepted status codes. A slow
-  # host that leaves a runner without an answer says nothing of the change, so
-  # those it names are left to the second pass alone, where a timeout passes and
-  # a link that is wrong, a 404 or a 410, still fails. A push that lands a
-  # checked commit asks no host again: one that is gone since is a night's find.
+  # The links to a host the change adds, and every link to a file of the
+  # repository (links.sh, which `just links` runs too): a pull request's
+  # against its base, a push's against the last push where this job passed.
+  # The nightly run asks every link, so one that dies is the ci-red issue's
+  # by morning and no pull request's. A push that lands a checked commit
+  # asks no host again.
   links:
-    needs: reach
+    needs: [bases, reach]
     if: ${{ contains(fromJSON(needs.reach.outputs.suites), 'links') }}
     runs-on: ubuntu-latest
     timeout-minutes: 10
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
+          ref: ${{ github.sha }}
+          fetch-depth: 0
           persist-credentials: false
-      - uses: lycheeverse/lychee-action@e7477775783ea5526144ba13e8db5eec57747ce8 # v2.9.0
-        with:
-          args: --no-progress --config lychee.toml .
-          fail: true
-          failIfEmpty: true
-      - name: slow hosts
-        uses: lycheeverse/lychee-action@e7477775783ea5526144ba13e8db5eec57747ce8 # v2.9.0
-        with:
-          args: --no-progress --config lychee.toml --accept-timeouts --exclude '.' --include '^https://firstdonoharm\.dev/' .
-          fail: true
-          failIfEmpty: true
+      - run: .github/scripts/install-tool.sh lychee
+      - env:
+          GITHUB_TOKEN: ${{ github.token }}
+          BASE: ${{ github.event_name == 'pull_request' && 'HEAD^1' || needs.bases.outputs.links }}
+        run: .github/scripts/links.sh --since "$BASE"
 
   # markdownlint-cli2 matches dot-directories, so `**` reaches `.docs`. The
   # rules are in .markdownlint.jsonc.

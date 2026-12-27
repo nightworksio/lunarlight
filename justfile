@@ -203,12 +203,11 @@ docs:
 typos:
     typos
 
-# Every link in the Markdown. It asks the network. The second pass checks
-# the hosts lychee.toml names as slow, where a timeout passes and a wrong
-# link still fails.
-links:
-    lychee --no-progress --config lychee.toml .
-    lychee --no-progress --config lychee.toml --accept-timeouts --exclude '.' --include '^https://firstdonoharm\.dev/' .
+# Every link in the Markdown. It asks the network. `just links --since
+# origin/main` asks those the change adds alone, as a pull request's run does
+# (links.sh).
+links *ARGS:
+    .github/scripts/links.sh {{ARGS}}
 
 # The rules are in .markdownlint.jsonc. What git ignores is not read.
 

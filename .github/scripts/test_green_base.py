@@ -196,6 +196,7 @@ class Tiers(unittest.TestCase):
         tiers = [tier.split("=") for tier in re.findall(r'"([^"]+)"', re.search(r"for tier in (.*); do", text)[1])]
         self.assertEqual(tiers, [["standalone", "standalone-mutants .+", "standalone-mutants .+"],
                                  ["commits", "commits", "commits"], ["ts", "ts / test", "ts"],
+                                 ["links", "links", "links"],
                                  ["age", "package-age", ""]])
         self.assertIn('SKIPPED="$skipped" DECIDES="bases|reach" .github/scripts/green-base.sh "$jobs" "$BEFORE"', text)
 

@@ -1,4 +1,5 @@
-# Link checking, for `just links` and the `links` job in .github/workflows/ci.yml.
+# Link checking, by .github/scripts/links.sh, which `just links` and the
+# `links` job in .github/workflows/ci.yml run.
 
 # Hidden files are read, so the decision records under `.docs` are checked.
 hidden = true
@@ -33,9 +34,9 @@ accept = ["200", "206", "429", "500..=599"]
 #                         browser 403, on every page
 #
 # Links to a host that is slow, each with why. They are left out here and
-# checked by the pass after this one, in `just links` and in the `links`
-# job, which reads this file with `--accept-timeouts` and these alone as its
-# `--include`: there a timeout passes, and a 404 or a 410 still fails.
+# checked by the second pass of links.sh, which reads this file with
+# `--accept-timeouts` and these alone as its `--include`: there a timeout
+# passes, and a 404 or a 410 still fails.
 # .github/scripts/test_links.py holds the two lists to each other.
 #   firstdonoharm.dev     the Hippocratic License, in ETHICS.md: its host often
 #                         leaves a GitHub runner without an answer
