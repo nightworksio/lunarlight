@@ -20,6 +20,7 @@ mod lists;
 mod told;
 
 pub use calls::MOST_PLACES;
+pub(crate) use exchange::states;
 pub use exchange::{Exchange, Opened};
 pub use told::List;
 use told::Report;
@@ -221,6 +222,8 @@ enum Wanted {
 #[derive(Clone)]
 struct Pending {
     ticket: u64,
+    /// The revision its answer is written in.
+    revision: Revision,
     id: Held,
     wanted: Wanted,
     /// How far it has come, and whether the client is told.
@@ -245,7 +248,7 @@ enum Done {
 }
 
 /// What a request is answered with, or the failure it is refused with.
-type Answered = Result<Done, Failure<'static>>;
+type Answered<'d> = Result<Done, Failure<'d>>;
 
 /// The messages of one client, read one at a time.
 ///
@@ -253,8 +256,13 @@ type Answered = Result<Done, Failure<'static>>;
 /// requests the application has not answered. It holds no server: each
 /// call is handed the server as it is then, so an application whose lists
 /// change hands over a new one.
+///
+/// [`Session::on_lines`] is one for a transport that has no headers, and
+/// also answers a client of `2026-07-28`, which begins none.
 #[derive(Clone)]
 pub struct Session {
+    /// Whether a request that states its own revision is answered by itself.
+    alone: bool,
     phase: Phase,
     revision: Revision,
     /// The number of the next ticket or batch.
@@ -289,6 +297,29 @@ impl Session {
         Self::resumed(Revision::GREETED, Phase::New)
     }
 
+    /// A session no client has begun, on a transport of lines and no headers:
+    /// a program's standard input and output, or a socket.
+    ///
+    /// It serves clients of every revision, and both kinds at once. An
+    /// `initialize` begins a session as in [`new`](Self::new). A request that
+    /// states its own revision in its `_meta`, as each of `2026-07-28` does,
+    /// is answered by itself, before a session was begun or after, and so is
+    /// `server/discover`, by which a client finds out what a server speaks.
+    /// Each is held, cancelled and told of as a session's request is.
+    ///
+    /// Before `initialize`, a request that states no revision is refused as
+    /// invalid parameters, and `ping` is answered.
+    ///
+    /// Behind HTTP a request that states its revision says it in its headers
+    /// too, which an [`Exchange`] holds it to. So a session there is a
+    /// [`new`](Self::new) one.
+    #[must_use]
+    pub const fn on_lines() -> Self {
+        let mut session = Self::new();
+        session.alone = true;
+        session
+    }
+
     /// A session taken up where another process left it: in `phase`, and
     /// speaking `revision`. It holds none of the requests the other held.
     ///
@@ -297,6 +328,7 @@ impl Session {
     #[must_use]
     pub const fn resumed(revision: Revision, phase: Phase) -> Self {
         Self {
+            alone: false,
             phase,
             revision: if revision.stateless() {
                 Revision::GREETED
@@ -316,7 +348,8 @@ impl Session {
     }
 
     /// The revision it speaks: the one settled on once it was greeted, and
-    /// the newest that has sessions before.
+    /// the newest that has sessions before. A request that states its own is
+    /// answered in that.
     #[must_use]
     pub const fn revision(&self) -> Revision {
         self.revision
@@ -428,35 +461,47 @@ impl Session {
     }
 
     /// What the request `request`, named by `id`, comes to.
-    fn requested(
+    fn requested<'d>(
         &mut self,
         server: &Server,
-        request: &Request<'_>,
+        request: &Request<'d>,
         id: Held,
         batch: Option<u64>,
-    ) -> Answered {
+    ) -> Answered<'d> {
         let name = request.method();
-        if name == method::PING {
-            return Ok(Done::Result("{}".to_owned()));
-        }
         if name == method::INITIALIZE {
             return self.initialize(server, request);
         }
-        if self.phase == Phase::New {
-            return Err(Failure::INVALID_REQUEST);
-        }
-        match sought(server, self.revision, request)? {
-            Sought::Result(result) => Ok(Done::Result(result)),
-            Sought::Ask { wanted, ask, token } => {
-                self.ask(server.limits(), wanted, ask, id, token, batch)
+        let (revision, found) = if self.is_alone(request) {
+            // The revisions that state themselves have no batches.
+            if batch.is_some() {
+                return Err(Failure::INVALID_REQUEST);
             }
-        }
+            exchange::alone(server, None, request)?
+        } else if name == method::PING {
+            return Ok(Done::Result("{}".to_owned()));
+        } else if self.phase == Phase::New {
+            return Err(Failure::INVALID_REQUEST);
+        } else {
+            (self.revision, sought(server, self.revision, request)?)
+        };
+        self.come(server.limits(), revision, found, id, batch)
+    }
+
+    /// Whether `request` is answered by itself, and not as one of a session:
+    /// it states its revision, or is of a method no session has, or no
+    /// session was begun that it could be of.
+    fn is_alone(&self, request: &Request<'_>) -> bool {
+        let name = request.method();
+        let unbegun = self.phase == Phase::New && name != method::PING;
+        let stated = || params(request).ok().flatten().is_some_and(states);
+        self.alone && (unbegun || name == method::DISCOVER || stated())
     }
 
     /// The answer to `initialize`: the revision settled on, what the
     /// server offers and who it is. It is answered once, and a client that
     /// says neither which revision it speaks nor who it is, is refused.
-    fn initialize(&mut self, server: &Server, request: &Request<'_>) -> Answered {
+    fn initialize(&mut self, server: &Server, request: &Request<'_>) -> Answered<'static> {
         if self.phase != Phase::New {
             return Err(Failure::INVALID_REQUEST);
         }
@@ -507,22 +552,34 @@ impl Session {
         steps.extend(self.settled(pending.batch, None).map(Step::Reply));
     }
 
-    /// The question `ask`, held until the application answers it, where
-    /// the session has room for one more.
-    fn ask(
+    /// What the request `id` comes to where `found` is what it asks for in
+    /// `revision`: a result, or a question held until the application answers
+    /// it, where the session has room for one more.
+    fn come(
         &mut self,
         limits: Limits,
-        wanted: Wanted,
-        ask: Ask,
+        revision: Revision,
+        found: Sought,
         id: Held,
-        token: Option<Held>,
         batch: Option<u64>,
-    ) -> Answered {
+    ) -> Answered<'static> {
+        let (wanted, ask, token) = match found {
+            Sought::Result(result) => return Ok(Done::Result(result)),
+            Sought::Ask { wanted, ask, token } => (wanted, ask, token),
+        };
         if self.pending.len() >= limits.most_pending() {
-            return Err(Failure::new(method::BUSY, "Too many requests in flight"));
+            // From `2026-07-28` on the protocol has no server use a code of
+            // its own where `BUSY` is.
+            let code = if revision.stateless() {
+                rpc::INTERNAL_ERROR
+            } else {
+                method::BUSY
+            };
+            return Err(Failure::new(code, "Too many requests in flight"));
         }
         let pending = Pending {
             ticket: self.number(),
+            revision,
             id,
             wanted,
             report: Report::new(token),
@@ -564,7 +621,7 @@ impl Session {
     /// [`Reason::Unasked`] where the ticket names no open question;
     /// [`Reason::Mismatched`] where the outcome is of another kind than
     /// the question; [`Reason::Unsupported`] where it holds what the
-    /// session's revision has no form for; [`Reason::Structured`] where
+    /// request's revision has no form for; [`Reason::Structured`] where
     /// what a tool gave is no JSON object within the limits; and
     /// [`Reason::OffSchema`] where it does not meet the tool's output
     /// schema. The question stays open after each, to be answered again.
@@ -579,7 +636,7 @@ impl Session {
         let index = found.ok_or_else(unasked)?;
         let pending = self.pending.get(index).ok_or_else(unasked)?;
         let id = pending.id.id();
-        let result = calls::resulted(server, self.revision, &pending.wanted, outcome)?;
+        let result = calls::resulted(server, pending.revision, &pending.wanted, outcome)?;
         let reply = replied(id, result);
         let batch = self.pending.remove(index).batch;
         Ok(self.settled(batch, Some(reply)))

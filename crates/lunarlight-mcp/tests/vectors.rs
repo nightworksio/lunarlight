@@ -20,9 +20,10 @@
 //!
 //! - `negotiate/…`: `input` is `{ "requested" }`, and `expect` is `{ "ok":
 //!   <the revision settled on> }`.
-//! - `session/…`: `input` is `{ "server", "resumed", "steps" }`, with
-//!   `resumed` as `{ "revision", "phase" }` where the session is taken up
-//!   and not new. Each step is one of `{ "receive": <a message> }`,
+//! - `session/…`: `input` is `{ "server", "resumed", "lines", "steps" }`,
+//!   with `resumed` as `{ "revision", "phase" }` where the session is taken up
+//!   and not new, and `lines` true where it is on a transport of lines, as
+//!   `Session::on_lines` is. Each step is one of `{ "receive": <a message> }`,
 //!   `{ "answer": { "ticket", "outcome" } }`, `{ "progress": { "ticket",
 //!   "progress", "total", "message" } }` and, with a list's name,
 //!   `{ "list_changed" }`, and `expect` is `{ "ok": [...] }` with an
@@ -187,6 +188,7 @@ mod runner {
                 };
                 Session::resumed(revision(word(resumed, "revision")), phase)
             }
+            None if given.get("lines") == Some(&json!(true)) => Session::on_lines(),
             None => Session::new(),
         };
         let ticket = |given: &Json| Ticket::of(given["ticket"].as_u64().unwrap());

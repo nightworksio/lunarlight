@@ -3,7 +3,7 @@
 use std::fmt;
 
 use lunarlight_json::rpc::{self, Batched, Failure, Id, Request, Version};
-use lunarlight_json::{New, Options, parse_unique};
+use lunarlight_json::{New, Object, Options, parse_unique};
 
 use super::told::Report;
 use super::{
@@ -144,21 +144,12 @@ impl Exchange {
         let Some(held) = Held::of(answerable(id)) else {
             return refused(Id::Null, Failure::INVALID_REQUEST);
         };
-        let revision = match stated(mirrored, &request) {
-            Ok(revision) => revision,
-            Err(failure) => return refused(id, failure),
-        };
-        let found = if request.method() == method::DISCOVER {
-            Ok(Sought::Result(lists::discovered(server, revision)))
-        } else {
-            sought(server, revision, &request)
-        };
-        match found {
-            Ok(Sought::Result(result)) => Opened::Reply {
+        match alone(server, Some(mirrored), &request) {
+            Ok((_, Sought::Result(result))) => Opened::Reply {
                 status: 200,
                 reply: replied(id, Ok(result)),
             },
-            Ok(Sought::Ask { wanted, ask, token }) => Opened::Ask(Self {
+            Ok((revision, Sought::Ask { wanted, ask, token })) => Opened::Ask(Self {
                 revision,
                 id: held,
                 wanted,
@@ -213,10 +204,32 @@ impl Exchange {
     }
 }
 
+/// Whether a request with `params` states its own revision, in its `_meta`:
+/// it is answered by itself, whatever was said before it.
+pub(crate) fn states(params: Object<'_>) -> bool {
+    object_of(params, "_meta").is_some_and(|meta| meta.get(method::PROTOCOL_VERSION).is_some())
+}
+
+/// What `request` comes to by itself, and the revision it states. Its
+/// headers say `mirrored`, where its transport has headers.
+pub(super) fn alone<'d>(
+    server: &Server,
+    mirrored: Option<&Mirrored>,
+    request: &Request<'d>,
+) -> Result<(Revision, Sought), Failure<'d>> {
+    let revision = stated(mirrored, request)?;
+    let found = if request.method() == method::DISCOVER {
+        Sought::Result(lists::discovered(server, revision))
+    } else {
+        sought(server, revision, request)?
+    };
+    Ok((revision, found))
+}
+
 /// The revision `request` states, where this server answers it by itself,
-/// the request says what its client can do, and its headers say what it
-/// says.
-fn stated<'d>(mirrored: &Mirrored, request: &Request<'d>) -> Result<Revision, Failure<'d>> {
+/// the request says what its client can do, and its headers, where it has
+/// any, say what it says.
+fn stated<'d>(mirrored: Option<&Mirrored>, request: &Request<'d>) -> Result<Revision, Failure<'d>> {
     let params = params(request)?.ok_or(Failure::INVALID_PARAMS)?;
     let meta = object_of(params, "_meta").ok_or(Failure::INVALID_PARAMS)?;
     let version = meta
@@ -225,7 +238,7 @@ fn stated<'d>(mirrored: &Mirrored, request: &Request<'d>) -> Result<Revision, Fa
         .ok_or(Failure::INVALID_PARAMS)?;
     object_of(meta, method::CLIENT_CAPABILITIES).ok_or(Failure::INVALID_PARAMS)?;
     let mismatch = || Failure::new(method::HEADER_MISMATCH, "Header mismatch");
-    if mirrored.version() != Some(version) {
+    if mirrored.is_some_and(|said| said.version() != Some(version)) {
         return Err(mismatch());
     }
     let spoken = Revision::named(version).filter(|revision| revision.stateless());
@@ -243,7 +256,10 @@ fn stated<'d>(mirrored: &Mirrored, request: &Request<'d>) -> Result<Revision, Fa
         _ => None,
     };
     let name = name.and_then(|node| node.as_str());
-    if mirrored.method() != Some(request.method()) || (name.is_some() && mirrored.name() != name) {
+    let method = request.method();
+    if mirrored.is_some_and(|said| {
+        said.method() != Some(method) || (name.is_some() && said.name() != name)
+    }) {
         return Err(mismatch());
     }
     Ok(revision)

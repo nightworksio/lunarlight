@@ -24,6 +24,7 @@ use crate::error::{Error, Reason};
 use crate::limits::Limits;
 use crate::method;
 use crate::revision::Revision;
+use crate::session;
 use crate::wire::object_of;
 
 mod id;
@@ -143,9 +144,7 @@ fn states(body: &str, limits: Limits) -> bool {
     let Value::Object(message) = document.root().value() else {
         return false;
     };
-    object_of(message, "params")
-        .and_then(|params| object_of(params, "_meta"))
-        .is_some_and(|meta| meta.get(method::PROTOCOL_VERSION).is_some())
+    object_of(message, "params").is_some_and(session::states)
 }
 
 /// What judges a request before its body is read.

@@ -29,7 +29,8 @@
 //!   It writes how far a request has come and that a [`List`] changed.
 //! - An [`Exchange`] is one request of `2026-07-28`, which has no session:
 //!   each request says its revision and is answered by itself, so any
-//!   process of many may answer it.
+//!   process of many may answer it. [`Session::on_lines`] answers them on a
+//!   transport that has no headers.
 //! - [`stdio`] frames one message a line, in and out, within the bound.
 //! - [`http`] judges a request of the streamable HTTP transport by its
 //!   method and its headers, draws a session's id, and numbers the events
@@ -95,8 +96,22 @@
 //!
 //! Nor is `subscriptions/listen`, so in `2026-07-28` a server says that no
 //! list of its changes, and a client goes by how long it may keep one, as
-//! [`Server::fresh_for`] says. An exchange is of the streamable HTTP
-//! transport, and a client on stdio is served a session.
+//! [`Server::fresh_for`] says.
+//!
+//! # The revisions over each transport
+//!
+//! Every revision is spoken over both transports, and one server serves
+//! clients of all of them.
+//!
+//! | Transport | `2026-07-28` | `2025-11-25`, `2025-06-18`, `2025-03-26` |
+//! |---|---|---|
+//! | Standard input and output | [`Session::on_lines`], with no `initialize` | [`Session::on_lines`], once `initialize` was answered |
+//! | Streamable HTTP | an [`Exchange`] for each post | a [`Session`], which [`http`] names by its id |
+//!
+//! A client that asks `initialize` for an older revision, such as
+//! `2024-11-05`, is answered with `2025-11-25`, which it takes or leaves. A
+//! request that states in its `_meta` a revision that is not answered that
+//! way is refused with −32022 and those that are spoken.
 
 #![forbid(unsafe_code)]
 // A session counts tickets, entries and events, and an overflow there
