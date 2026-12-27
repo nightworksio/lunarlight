@@ -167,16 +167,32 @@ type Passed struct {
 // passedOf is what passed as the engine answers it, the URL plain or in
 // pieces, each secret by its place among secrets.
 func passedOf(f *native.Frame, secrets []secret.Secret) (Passed, error) {
-	var said struct {
-		Host      string          `json:"host"`
-		URL       json.RawMessage `json:"url"`
-		Addresses []string        `json:"addresses"`
-	}
+	var said passed
 	if err := f.TakeJSON(&said); err != nil {
 		return Passed{}, err
 	}
-	passed := Passed{Host: said.Host, Addresses: said.Addresses}
+	return said.read(secrets)
+}
+
+// passed is what passed as the engine writes it: a dial's host or a
+// handshake's URL, and the addresses, which are null, and never left out,
+// where the policy holds it to none.
+type passed struct {
+	Host      string          `json:"host,omitempty"`
+	URL       json.RawMessage `json:"url,omitempty"`
+	Addresses *[]string       `json:"addresses"`
+}
+
+// read is what passed as the caller is handed it.
+func (said passed) read(secrets []secret.Secret) (Passed, error) {
+	passed := Passed{Host: said.Host}
+	if said.Addresses != nil {
+		passed.Addresses = *said.Addresses
+	}
 	if said.URL == nil {
+		if said.Host == "" {
+			return Passed{}, native.Fault("the engine passed a connection to nothing")
+		}
 		return passed, nil
 	}
 	var plain string
@@ -185,8 +201,8 @@ func passedOf(f *native.Frame, secrets []secret.Secret) (Passed, error) {
 		return passed, nil
 	}
 	var pieces []struct {
-		Plain  *string `json:"plain"`
-		Secret *int    `json:"secret"`
+		Plain  *string `json:"plain,omitempty"`
+		Secret *int    `json:"secret,omitempty"`
 	}
 	if err := native.Unmarshal(said.URL, &pieces); err != nil {
 		return Passed{}, err

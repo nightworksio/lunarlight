@@ -293,15 +293,3 @@ func Marshal(v any) ([]byte, error) {
 	}
 	return bytes.TrimSuffix(out.Bytes(), []byte("\n")), nil
 }
-
-// Unmarshal reads the JSON the engine wrote into v, keeping each number of
-// a value of any type as its text, so a number past what a float holds
-// keeps its digits.
-func Unmarshal(data []byte, v any) error {
-	decoder := json.NewDecoder(bytes.NewReader(data))
-	decoder.UseNumber()
-	if err := decoder.Decode(v); err != nil {
-		return fault("the engine answered words that are not the JSON it writes: " + err.Error())
-	}
-	return nil
-}

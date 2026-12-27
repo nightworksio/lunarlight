@@ -146,17 +146,18 @@ func (a *Alike) Difference(held, taken any) ([]string, error) {
 
 // DifferenceJSON is [Alike.Difference] of two values written as JSON.
 func (a *Alike) DifferenceJSON(held, taken []byte) ([]string, error) {
-	pointers, err := native.Run(component, func(f *native.Frame) ([]string, error) {
+	pointers, err := native.Run(component, func(f *native.Frame) (*[]string, error) {
 		if _, err := f.Call("lunarlight_alike_difference", f.Handle(a.handle), f.Bytes(held), f.Bytes(taken), f.OutBuffer()); err != nil {
 			return nil, err
 		}
-		var pointers []string
-		return pointers, f.TakeJSON(&pointers)
+		var pointers *[]string
+		err := f.TakeJSON(&pointers)
+		return pointers, err
 	})
-	if err != nil {
+	if err != nil || pointers == nil {
 		return nil, raised(err)
 	}
-	return pointers, nil
+	return *pointers, nil
 }
 
 // Spelled is value in the spelling named spelling: url, form, json, base64

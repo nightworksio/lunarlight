@@ -198,7 +198,7 @@ func exported(f *native.Frame, held *native.Handle) (*Export, error) {
 	if _, err := f.Call("lunarlight_trace_export_body", f.Handle(held), f.OutBuffer()); err != nil {
 		return nil, err
 	}
-	body, err := f.TakeBuffer()
+	body, err := f.TakeWhole()
 	if err != nil {
 		return nil, err
 	}

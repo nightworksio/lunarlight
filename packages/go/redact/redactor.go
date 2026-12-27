@@ -84,6 +84,9 @@ func (r *Redactor) Texts(texts []string, report Report) ([]string, error) {
 	if err != nil {
 		return nil, raised(err)
 	}
+	if len(said) != len(texts) {
+		return nil, native.Fault("the engine answered another number of texts than it was handed")
+	}
 	redacted := make([]string, 0, len(said))
 	for _, one := range said {
 		counted(report, one.Report)
@@ -243,11 +246,7 @@ func (s *Stream) bytesOf(name string, piece []byte, lends bool) ([]byte, error) 
 		if _, err := f.Call(name, append(args, f.OutBuffer())...); err != nil {
 			return nil, err
 		}
-		taken, err := f.TakeBuffer()
-		if taken == nil {
-			taken = []byte{}
-		}
-		return taken, err
+		return f.TakeWhole()
 	})
 	if err != nil {
 		return nil, raised(err)

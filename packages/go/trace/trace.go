@@ -324,7 +324,11 @@ func raised(err error) error {
 		return err
 	}
 	refused := &ExportError{said: said, records: records}
-	refused.mayPass, _ = detail["may_pass"].(bool)
+	mayPass, ok := detail["may_pass"].(bool)
+	if !ok {
+		return native.Fault("the engine refused an export, and not whether the next may pass")
+	}
+	refused.mayPass = mayPass
 	refused.status, refused.answered = whole(detail["status"])
 	return refused
 }

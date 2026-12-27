@@ -163,7 +163,13 @@ func Read(data []byte, options Options) (Statements, error) {
 		if _, err := f.Call("lunarlight_statement_read", f.Bytes(data), f.Bytes(options.json()), f.OutBuffer()); err != nil {
 			return read, err
 		}
-		return read, f.TakeJSON(&read)
+		if err := f.TakeJSON(&read); err != nil {
+			return read, err
+		}
+		if len(read.Checks) != len(read.Statements) {
+			return read, native.Fault("the engine checked another number of statements than it read")
+		}
+		return read, nil
 	})
 	return read, raised(err)
 }

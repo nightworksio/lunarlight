@@ -192,11 +192,32 @@ type asked struct {
 	Call     string            `json:"call"`
 	Name     string            `json:"name"`
 	Locale   string            `json:"locale"`
-	Operand  *handed           `json:"operand"`
-	Options  map[string]handed `json:"options"`
-	Variable []string          `json:"variable"`
-	Value    *handed           `json:"value"`
-	Keys     []string          `json:"keys"`
+	Operand  json.RawMessage   `json:"operand,omitempty"`
+	Options  map[string]handed `json:"options,omitempty"`
+	Variable []string          `json:"variable,omitempty"`
+	Value    *handed           `json:"value,omitempty"`
+	Keys     []string          `json:"keys,omitempty"`
+}
+
+// formatting is the call to format, whose operand is null, and never left
+// out, where the message gives the function none.
+func (a asked) formatting() (Call, error) {
+	if a.Call != "format" || a.Operand == nil || a.Options == nil || a.Variable == nil {
+		return Call{}, native.Fault("the engine asked a function what none answers")
+	}
+	var operand *handed
+	if err := native.Unmarshal(a.Operand, &operand); err != nil {
+		return Call{}, err
+	}
+	call := Call{Locale: a.Locale, Options: map[string]Input{}, Variable: a.Variable}
+	if operand != nil {
+		given := operand.input()
+		call.Operand = &given
+	}
+	for name, one := range a.Options {
+		call.Options[name] = one.input()
+	}
+	return call, nil
 }
 
 // handed is an input as the engine hands one out: a number is
@@ -231,19 +252,50 @@ func (g handed) input() Input {
 // sent is an input a function answered, as the engine reads one, its
 // value read last.
 func sent(answered Input) (map[string]any, error) {
-	options := map[string]any{}
-	for name, one := range answered.Options {
-		option, err := sent(one)
-		if err != nil {
-			return nil, err
-		}
-		options[name] = option
+	options, err := sentOptions(answered.Options)
+	if err != nil {
+		return nil, err
 	}
 	held, err := value(answered.Value)
 	if err != nil {
 		return nil, err
 	}
 	return map[string]any{"value": held, "options": options}, nil
+}
+
+// sentOptions is the options a function answered, each as the engine reads
+// one.
+func sentOptions(answered map[string]Input) (map[string]any, error) {
+	options := make(map[string]any, len(answered))
+	for name, one := range answered {
+		option, err := sent(one)
+		if err != nil {
+			return nil, err
+		}
+		options[name] = option
+	}
+	return options, nil
+}
+
+// textAlone is what a function resolved a call to that answers no value: its
+// text, and nothing besides.
+func textAlone(answered Resolved) (any, error) {
+	more := answered.Stopped != "" || len(answered.Options) > 0 || answered.Direction != "" ||
+		answered.Selects || len(answered.Errors) > 0
+	if more {
+		return nil, lunarlight.NewError(lunarlight.Request, "a function resolves to a value", nil)
+	}
+	return answered.Text, nil
+}
+
+// known refuses what of kinds is no kind of an error a function has.
+func known(kinds []string) error {
+	for _, kind := range kinds {
+		if _, err := NewFunctionError(kind); err != nil {
+			return err
+		}
+	}
+	return nil
 }
 
 // resolved is what a function resolved a call to, as the engine reads it:
@@ -254,23 +306,14 @@ func sent(answered Input) (map[string]any, error) {
 // is the one refused.
 func resolved(answered Resolved) (any, error) {
 	if answered.Value == nil {
-		more := answered.Stopped != "" || len(answered.Options) > 0 || answered.Direction != "" ||
-			answered.Selects || len(answered.Errors) > 0
-		if more {
-			return nil, lunarlight.NewError(lunarlight.Request, "a function resolves to a value", nil)
-		}
-		return answered.Text, nil
+		return textAlone(answered)
 	}
 	read := map[string]any{"text": answered.Text}
-	if len(answered.Options) > 0 {
-		options := map[string]any{}
-		for name, one := range answered.Options {
-			option, err := sent(one)
-			if err != nil {
-				return nil, err
-			}
-			options[name] = option
-		}
+	options, err := sentOptions(answered.Options)
+	if err != nil {
+		return nil, err
+	}
+	if len(options) > 0 {
 		read["options"] = options
 	}
 	if answered.Stopped != "" {
@@ -288,10 +331,8 @@ func resolved(answered Resolved) (any, error) {
 	if answered.Selects {
 		read["selects"] = true
 	}
-	for _, kind := range answered.Errors {
-		if _, err := NewFunctionError(kind); err != nil {
-			return nil, err
-		}
+	if err := known(answered.Errors); err != nil {
+		return nil, err
 	}
 	if len(answered.Errors) > 0 {
 		read["errors"] = answered.Errors
@@ -327,21 +368,16 @@ func (f *Formatter) answer(question []byte) ([]byte, error) {
 	var answer any
 	var err error
 	if call.Call == "select" {
-		var by Input
-		if call.Value != nil {
-			by = call.Value.input()
+		if call.Value == nil || call.Keys == nil {
+			return nil, native.Fault("the engine asked a function to select by nothing")
 		}
 		var selection Selection
-		selection, err = function.Select(by, listed(call.Keys), call.Locale)
+		selection, err = function.Select(call.Value.input(), call.Keys, call.Locale)
 		answer = map[string]any{"matches": listed(selection.Matches), "bad": listed(selection.Bad)}
 	} else {
-		formatted := Call{Locale: call.Locale, Options: map[string]Input{}, Variable: listed(call.Variable)}
-		if call.Operand != nil {
-			operand := call.Operand.input()
-			formatted.Operand = &operand
-		}
-		for name, one := range call.Options {
-			formatted.Options[name] = one.input()
+		formatted, unread := call.formatting()
+		if unread != nil {
+			return nil, unread
 		}
 		var got Resolved
 		got, err = function.Format(formatted)

@@ -422,16 +422,20 @@ func (f *Frame) TakeBuffer() ([]byte, error) {
 	return f.buffer(f.inst.scratch + slotBuffer)
 }
 
+// TakeWhole is the bytes the call wrote to OutBuffer, which are there: none
+// are an answer too, and an absent one is a fault.
+func (f *Frame) TakeWhole() ([]byte, error) {
+	written, err := f.TakeBuffer()
+	if err == nil && written == nil {
+		return nil, fault("the engine answered nothing where it always answers")
+	}
+	return written, err
+}
+
 // TakeText is the text the call wrote to OutBuffer, which is there.
 func (f *Frame) TakeText() (string, error) {
-	written, err := f.TakeBuffer()
-	if err != nil {
-		return "", err
-	}
-	if written == nil {
-		return "", fault("the engine answered nothing where it answers a text")
-	}
-	return string(written), nil
+	written, err := f.TakeWhole()
+	return string(written), err
 }
 
 // TakeOptional is the text the call wrote to OutBuffer, and whether there
@@ -446,12 +450,9 @@ func (f *Frame) TakeOptional() (string, bool, error) {
 
 // TakeJSON reads the JSON the call wrote to OutBuffer into v.
 func (f *Frame) TakeJSON(v any) error {
-	written, err := f.TakeBuffer()
+	written, err := f.TakeWhole()
 	if err != nil {
 		return err
-	}
-	if written == nil {
-		return fault("the engine answered nothing where it answers JSON")
 	}
 	return Unmarshal(written, v)
 }

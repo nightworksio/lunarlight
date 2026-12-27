@@ -14,6 +14,22 @@ const (
 	AddressingUnknown Addressing = "unknown"
 )
 
+// known is why an answer says less than its Addressing: it is one of the
+// three, and with words the lists are there, listed, if of no word.
+func (a Addressing) known(listed bool) error {
+	switch a {
+	case AddressingWords:
+		if !listed {
+			return native.Fault("the engine knows the words of a language, and lists none")
+		}
+		return nil
+	case AddressingOneWay, AddressingUnknown:
+		return nil
+	default:
+		return native.Fault("the engine says of an address what it cannot")
+	}
+}
+
 // Address is which way a word addresses its reader.
 type Address string
 
@@ -100,8 +116,10 @@ func (t *Tag) Addressing() (AddressWords, error) {
 		if _, err := f.Call("lunarlight_tag_addressing", f.Handle(t.handle), f.OutBuffer()); err != nil {
 			return words, err
 		}
-		err := f.TakeJSON(&words)
-		return words, err
+		if err := f.TakeJSON(&words); err != nil {
+			return words, err
+		}
+		return words, words.Addressing.known(words.Formal != nil && words.Informal != nil)
 	})
 	return words, raised(err)
 }
@@ -116,8 +134,10 @@ func (t *Tag) AddressMarks(text string) (AddressMarks, error) {
 		if _, err := f.Call("lunarlight_tag_address_marks", f.Handle(t.handle), f.Text(text), f.OutBuffer()); err != nil {
 			return marks, err
 		}
-		err := f.TakeJSON(&marks)
-		return marks, err
+		if err := f.TakeJSON(&marks); err != nil {
+			return marks, err
+		}
+		return marks, marks.Addressing.known(marks.Marks != nil)
 	})
 	return marks, raised(err)
 }

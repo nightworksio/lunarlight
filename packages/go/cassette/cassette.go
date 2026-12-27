@@ -120,7 +120,7 @@ func (c *Cassette) Exchanges() (json.RawMessage, error) {
 		if _, err := f.Call("lunarlight_cassette_exchanges", f.Handle(c.handle), f.OutBuffer()); err != nil {
 			return nil, err
 		}
-		written, err := f.TakeBuffer()
+		written, err := f.TakeWhole()
 		return json.RawMessage(written), err
 	})
 }
@@ -280,27 +280,25 @@ type Response struct {
 
 // response is the response the engine writes.
 type response struct {
-	Status  int               `json:"status"`
-	Headers [][2]string       `json:"headers"`
-	Body    map[string]string `json:"body"`
+	Status  int                `json:"status"`
+	Headers [][2]string        `json:"headers"`
+	Body    *map[string]string `json:"body"`
 }
 
 // read is the response as the caller is handed it.
 func (r response) read() (Response, error) {
 	made := Response{Status: r.Status, Headers: r.Headers}
-	if r.Headers == nil {
-		made.Headers = [][2]string{}
-	}
 	if r.Body == nil {
 		return made, nil
 	}
 	made.Kept = true
-	if text, ok := r.Body["text"]; ok {
+	if text, ok := (*r.Body)["text"]; ok {
 		made.Body = []byte(text)
 		return made, nil
 	}
-	body, err := base64.StdEncoding.DecodeString(r.Body["base64"])
-	if err != nil {
+	written, ok := (*r.Body)["base64"]
+	body, err := base64.StdEncoding.DecodeString(written)
+	if err != nil || !ok {
 		return Response{}, native.Fault("the engine wrote a body that is no base64")
 	}
 	made.Body = body
