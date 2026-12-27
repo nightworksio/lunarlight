@@ -100,10 +100,13 @@ export const bounded = (outgoing, failed) =>
 // - `packing`: one whose platform packs its answers has the application pack none;
 // - `streaming`: one that hands a request over whole, or sends an answer whole, starts
 //   no application that reads or writes either piece by piece;
-// - `files`: one whose application is given no files serves no directory of them.
-// What such a host does is in its own documentation.
-export const conform = async (send, { unwinds = true, packs = true, streams = true, files = true } = {}) => {
-  const has = { unwinding: unwinds, packing: packs, streaming: streams, files };
+// - `files`: one whose application is given no files serves no directory of them;
+// - `leaving`: one whose write waits for its client in the platform, or that sends an
+//   answer whole, leaves no client by itself, and passes `leave` as `false`.
+// What such a host does is in its own documentation. Every other host passes in `leave`
+// a way to ask it as a client that takes nothing, which `leaving` makes.
+export const conform = async (send, { unwinds = true, packs = true, streams = true, files = true, leave } = {}) => {
+  const has = { unwinding: unwinds, packing: packs, streaming: streams, files, leaving: leave !== false };
   const failures = [];
   for (const { case: name, input, expect } of cases()) {
     const { needs } = input;
@@ -113,7 +116,9 @@ export const conform = async (send, { unwinds = true, packs = true, streams = tr
       const wanted = expect.ok[place];
       let got;
       try {
-        got = read(await send(written(exchange)), exchange.reads);
+        const answer = await (exchange.untaken ? leave : send)(written(exchange));
+        got = read(answer, exchange.reads);
+        if (exchange.untaken) got.left = answer.left;
       } catch (error) {
         // A host that is silent once is held by a request it cannot end, so it is asked
         // nothing after it: each question more would wait as long.
@@ -130,6 +135,9 @@ export const conform = async (send, { unwinds = true, packs = true, streams = tr
 
 // The text of a body sent under `coding`, read out of gzip where that is what it says.
 export const text = (coding, bytes) => (coding === "gzip" && bytes.length > 0 ? gunzipSync(bytes) : bytes).toString("utf8");
+
+// The headers of an answer, as `[name, value]` in the order they came.
+const pairs = ({ rawHeaders }) => rawHeaders.flatMap((name, at) => (at % 2 === 0 ? [[name, rawHeaders[at + 1]]] : []));
 
 // A way to send a request over HTTP/1.1 to `port` of `address`, with exactly the
 // headers it names, its Host among them, and a Content-Length where it has a body and
@@ -149,17 +157,73 @@ export const overHttp =
         incoming.on("data", (chunk) => chunks.push(chunk));
         incoming.on("error", failed);
         incoming.on("end", () => {
-          const pairs = [];
-          for (let at = 0; at < incoming.rawHeaders.length; at += 2) {
-            pairs.push([incoming.rawHeaders[at], incoming.rawHeaders[at + 1]]);
-          }
-          answered({ status: incoming.statusCode, headers: pairs, body: text(incoming.headers["content-encoding"], Buffer.concat(chunks)) });
+          answered({
+            status: incoming.statusCode,
+            headers: pairs(incoming),
+            body: text(incoming.headers["content-encoding"], Buffer.concat(chunks)),
+          });
         });
       });
       outgoing.on("error", failed);
       outgoing.end(body);
       bounded(outgoing, failed);
     });
+
+// What a line of each host's log says of an answer that was not sent whole.
+const BROKE_OFF = "the answer broke off";
+
+// When an answer that nobody takes is left, in milliseconds from its head: at the time
+// the application gives one, `WRITTEN_WITHIN`, which is five seconds, with a second for
+// clocks that do not agree and fifteen for a machine that is busy.
+const LEFT = { least: 4_000, most: 20_000 };
+
+const waited = (time) => new Promise((done) => setTimeout(done, time));
+
+// The same, which keeps no script running that has nothing else to wait for.
+const over = (time) => new Promise((done) => setTimeout(done, time).unref());
+
+// A way to send a request to `port` of `address` as a client that takes the head of its
+// answer and nothing of its body. `log` answers what the host has logged so far.
+//
+// The host says in its log that it left while the client still reads nothing, which no
+// client can see: what it was sent is held between the two. Then the client reads, and
+// is to see that its answer is not whole. `left` is whether both were so, the first in
+// its time, and else what was not.
+export const leaving =
+  (port, log, address = "127.0.0.1") =>
+  async ({ method, path, headers }) => {
+    const before = log().length;
+    const incoming = await new Promise((answered, failed) => {
+      const outgoing = asked({ host: address, port, method, path, headers, setHost: false, agent: false }, (incoming) => {
+        clearTimeout(late);
+        answered(incoming);
+      });
+      const late = bounded(outgoing, failed);
+      outgoing.on("error", failed);
+      outgoing.end();
+    });
+    // An answer that breaks off is an error of its own, which is what is looked for.
+    incoming.on("error", () => {});
+    const began = Date.now();
+    const said = () => log().slice(before).includes(BROKE_OFF);
+    while (!said() && Date.now() - began < LEFT.most) await waited(100);
+    const after = Date.now() - began;
+    const left = said() && after >= LEFT.least;
+    const ended = new Promise((read) => {
+      incoming.on("end", () => read("whole"));
+      incoming.on("close", () => read("broken off"));
+    });
+    incoming.resume();
+    const how = await Promise.race([ended, over(LEFT.most).then(() => "under way")]);
+    incoming.destroy();
+    const kept = left && how === "broken off";
+    return {
+      status: incoming.statusCode,
+      headers: pairs(incoming),
+      body: "",
+      left: kept || `${left ? "left" : "not left"} after ${after} ms, and ${how}`,
+    };
+  };
 
 // The request each host is first asked, and what `send` answers it.
 export const hello = (send) => send(written({ method: "GET", path: "/hello" }));

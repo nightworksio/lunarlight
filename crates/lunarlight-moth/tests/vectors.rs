@@ -59,9 +59,15 @@
 //!   for `unwinding`, a case asked only of a host whose process outlives a
 //!   panic, `packing`, one asked only of a host whose platform does not pack
 //!   answers itself, `streaming`, one asked only of a host that reads a body
-//!   and sends an answer piece by piece, and `files`, one asked only of a
+//!   and sends an answer piece by piece, `files`, one asked only of a
 //!   host whose application serves a directory below `/files`, which
-//!   `lunarlight-moth-files` adds and whose own runner answers. `expect` is `{ "ok": [answer] }`, an answer for
+//!   `lunarlight-moth-files` adds and whose own runner answers, and
+//!   `leaving`, one asked only of a host that lets go of a client which
+//!   takes nothing of its answer. A request of such a client is `"untaken":
+//!   true`, and its answer is `"left": true` where the host let go of it at
+//!   the time of `Limits::writing` and it was sent no whole body. The test
+//!   host has no connection a client could leave full, so `tests/hosts.mjs`
+//!   alone asks those of `hosts/untaken/`. `expect` is `{ "ok": [answer] }`, an answer for
 //!   each request: `{ "status", "headers" }`, with each of its headers
 //!   named `access-control-…`, `vary`, `allow` or `content-type`, and of
 //!   those the request `reads`, by its name, the values of one name joined
@@ -439,11 +445,16 @@ mod runner {
     #[test]
     fn every_vector_is_answered_as_it_expects() {
         // The directory of `hosts/files/` is a feature crate's, which answers
-        // its cases itself.
+        // its cases itself, and a client of `hosts/untaken/` needs a connection
+        // to take nothing from, which a real host has.
+        let elsewhere = ["hosts/files/", "hosts/untaken/"];
         lunarlight_testkit::vectors::answer_vectors_with(
             concat!(env!("CARGO_MANIFEST_DIR"), "/../../vectors/moth"),
             "moth",
-            |case, text| (!case.starts_with("hosts/files/")).then_some(text),
+            |case, text| {
+                let here = !elsewhere.iter().any(|cases| case.starts_with(cases));
+                here.then_some(text)
+            },
             |vector: Vector| {
                 let answer = answer(&vector.case, vector.input);
                 (vector.expect, answer)

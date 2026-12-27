@@ -4,8 +4,8 @@ use lunarlight_testkit::{FakeClock, FakeKv, FakeRandom, answered};
 use super::*;
 use crate::TestHost;
 
-/// The application, started by a test host over a store in memory.
-fn hosted() -> TestHost<()> {
+/// The application, over a store in memory.
+fn kept() -> App<()> {
     let limiter = Limiter::new(
         FakeKv::default(),
         FakeClock::default(),
@@ -17,9 +17,12 @@ fn hosted() -> TestHost<()> {
         FakeRandom::seeded(1),
         vec!["receipts".to_owned()],
     );
-    answered(TestHost::start(application(limiter, once).unwrap()))
-        .unwrap()
-        .unwrap()
+    application(limiter, once).unwrap()
+}
+
+/// The application, started by a test host.
+fn hosted() -> TestHost<()> {
+    answered(TestHost::start(kept())).unwrap().unwrap()
 }
 
 /// The status and the text `host` answers a `GET` of `path` with.
@@ -80,4 +83,16 @@ fn the_limit_holds_its_own_route_alone() {
     assert_eq!(got(&host, "/limited").0, 200);
     assert_eq!(got(&host, "/limited").0, 200);
     assert_eq!(got(&host, "/limited").0, 429);
+}
+
+#[test]
+fn an_answer_that_says_its_length_is_as_long_as_it_says() {
+    let app = streaming(kept()).unwrap();
+    let host = answered(TestHost::start(app)).unwrap().unwrap();
+    for (path, length) in [("/sized", 6), ("/large", LARGE)] {
+        let request = Request::get(path).header("host", "localhost");
+        let answer = answered(host.answer(request.body(Vec::new()).unwrap())).unwrap();
+        assert_eq!(answer.headers()["content-length"], length.to_string());
+        assert_eq!(u64::try_from(answer.body().len()), Ok(length), "{path}");
+    }
 }

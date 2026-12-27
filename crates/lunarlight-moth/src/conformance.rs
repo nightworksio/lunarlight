@@ -42,7 +42,9 @@
 //! - Where [`streaming`] added them, for a host that streams bodies: `POST
 //!   /measured`, how many bytes it was sent, read piece by piece, at most
 //!   [`MOST_STREAMED`]; `POST /copied`, what it was sent, each piece as it
-//!   comes; and `GET /numbers`, one to three, a line each, written so.
+//!   comes; `GET /numbers`, one to three, a line each, written so; `GET
+//!   /sized`, the same, its length said in its head; and `GET /large`,
+//!   [`LARGE`] bytes, for a client that takes none of them.
 //! - `GET /panicking`, which panics, on a host whose process unwinds.
 //! - `GET /staff`, `desk`, and `GET /staff/{name}`, the `name` the path
 //!   names: the routes of a group, behind its guard, which hides them,
@@ -90,6 +92,15 @@ pub const MOST_BODY: usize = 16;
 
 /// The most bytes of a body it reads piece by piece.
 pub const MOST_STREAMED: u64 = 64;
+
+/// How many bytes `GET /large` answers with, the most of an answer it writes
+/// piece by piece: more than whatever lies between a host and a client that
+/// reads nothing holds.
+pub const LARGE: u64 = 16 << 20;
+
+/// How long an answer it writes piece by piece may take, which a client that
+/// reads nothing of `GET /large` is held to.
+pub const WRITTEN_WITHIN: Duration = Duration::from_secs(5);
 
 /// How many requests to `GET /limited` one client may send a minute.
 pub const BURST: u32 = 2;
@@ -145,7 +156,8 @@ where
         .limits(
             Limits::new()
                 .body(MOST_BODY)
-                .reading(StreamBounds::new(MOST_STREAMED, Duration::from_secs(60))),
+                .reading(StreamBounds::new(MOST_STREAMED, Duration::from_secs(60)))
+                .writing(StreamBounds::new(LARGE, WRITTEN_WITHIN)),
         )
         .before(Closed)
         .refusals(written)
@@ -181,7 +193,9 @@ where
 pub fn streaming(app: App<()>) -> Result<App<()>, RouteError> {
     app.post("/measured", measured)?
         .post("/copied", copied)?
-        .get("/numbers", numbers)
+        .get("/numbers", numbers)?
+        .get("/sized", sized)?
+        .get("/large", large)
 }
 
 /// How many bytes its body has, none of them kept.
@@ -209,6 +223,25 @@ async fn numbers(answer: AnswerStream) -> Pieces {
         writer.end()
     });
     numbers.media(HeaderValue::from_static("text/plain; charset=utf-8"))
+}
+
+/// The same lines, and how many bytes they are.
+async fn sized(answer: AnswerStream) -> Pieces {
+    let numbers = answer.sized(1, 6, |mut writer| async move {
+        writer.send("1\n2\n3\n").await?;
+        writer.end()
+    });
+    numbers.media(HeaderValue::from_static("text/plain; charset=utf-8"))
+}
+
+/// [`LARGE`] bytes, a mebibyte at a time.
+async fn large(answer: AnswerStream) -> Pieces {
+    answer.sized(1, LARGE, |mut writer| async move {
+        for _ in 0..16 {
+            writer.send(vec![b'a'; 1 << 20]).await?;
+        }
+        writer.end()
+    })
 }
 
 /// The group of the one route that is going. What it says is a retirement
