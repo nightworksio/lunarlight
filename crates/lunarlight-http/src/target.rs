@@ -19,6 +19,8 @@
 
 use std::fmt;
 
+use lunarlight_secret::withheld::path_without_credentials;
+
 use crate::percent;
 
 /// The most bytes of a target that are read where the caller sets no
@@ -197,12 +199,13 @@ impl fmt::Display for Target {
     }
 }
 
-/// Its path, and its query withheld: a query may carry a token, as the
-/// `code` of an OAuth callback or an `access_token` does.
+/// Its path without a key in a segment of it, and its query withheld: a
+/// query may carry a token, as the `code` of an OAuth callback or an
+/// `access_token` does.
 impl fmt::Debug for Target {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
         f.debug_struct("Target")
-            .field("path", &self.path())
+            .field("path", &path_without_credentials(self.path()))
             .field("query", &self.query().map(|_| lunarlight_secret::REDACTED))
             .finish()
     }

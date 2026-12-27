@@ -30,6 +30,11 @@ fn a_debug_shows_the_path_and_withholds_the_query() {
         format!("{bare:?}"),
         r#"Target { path: "/cb", query: None }"#
     );
+    let keyed = Target::read("/tokens/s3cr3t/scopes").unwrap();
+    assert_eq!(
+        format!("{keyed:?}"),
+        r#"Target { path: "/tokens/[REDACTED]/scopes", query: None }"#
+    );
 }
 
 #[test]
