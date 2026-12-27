@@ -387,7 +387,8 @@ impl Before for Maintenance {
 Where it sits is fixed, so it takes out no guard of the application's:
 
 1. the guard of `App::listening`, the body limit, a preflight and the
-   rate limits hold the request;
+   rate limits hold the request, and what is
+   [asked before a route](#who-may-know-what-is-there), where you ask it;
 2. a route is found for it, or the fallback, or it is `404` or `405`;
 3. each admission that is read puts beside it who sent it;
 4. each `Before` is asked, in the order the application took them;
@@ -431,6 +432,40 @@ What your handler answers says what happens to the key:
 `optional` lets a request without a key past. Run `Once::sweep` in a job,
 or keys nobody asks with again stay in the store. A page of another origin
 sends the header only where your `Cors` lets it.
+
+## Who may know what is there
+
+A stranger who asks for `/customers/acme` is told `401`, and for
+`/customers/globex` `404`: so they learn who your customers are. Ask who
+sent a request before a route is looked for, and both are told the same:
+
+<!-- from: crates/lunarlight-moth/src/first.rs -->
+
+```rust
+let app = App::new(())
+    .admitting_first::<Office>(&["/sign-in"])?
+    .get("/sign-in", || async { "who are you?" })?
+    .get("/customers/acme", || async { "acme" })?;
+```
+
+`Office` is an extractor of your own, as a handler takes one, and so may be a
+`Session` or a `Bearer` of `moth-auth`. Its refusal is the answer to every
+path, method and size of body, routed or not.
+
+The list is of paths a stranger has to reach: the sign-in and what it loads,
+a webhook, and your host's probes. Each is a template, and opens every path
+it matches.
+
+It is off unless you call it, for what it costs. A request to a path that is
+not there asks your store nothing otherwise, and here each one does. Set
+`App::rate_limits` beside it, which are asked first.
+
+Take it where a path itself tells something: an administration, or a
+customer's name. Leave it out for a site or an API whose paths are public,
+and keep the extractors of your handlers either way.
+
+A route that reads its body [piece by piece](large-bodies.md) can still be
+told from the rest, by a client that announces a body and does not send it.
 
 ## Guards
 
