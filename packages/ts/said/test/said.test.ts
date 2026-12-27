@@ -13,6 +13,7 @@ import {
     lasting,
     list,
     many,
+    messageOf,
     name,
     nested,
     one,
@@ -197,4 +198,13 @@ test('a list is held as it was given', () => {
     const argument = list(texts);
     texts.push('c');
     expect(argument).toEqual({ kind: 'list', value: ['a', 'b'] });
+});
+
+test('what an error says is a message to say within another', () => {
+    const said = new Said('acme.inner', [privately('path', text('/home/robert'))]);
+    const message = messageOf(Object.assign(new Error('no /home/robert'), { said }));
+    expect(message).toBeInstanceOf(Message);
+    expect(message.english).toBe('no /home/robert');
+    expect(message.said).toEqual(said);
+    expect(message.said.given).toBe(said.given);
 });

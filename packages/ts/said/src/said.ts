@@ -211,3 +211,11 @@ export interface Says {
     /** What it says, in no language. */
     readonly said: Said;
 }
+
+/**
+ * What `error` says, as a message, for an error that says it within one of its own: under the id it
+ * has, so that a language says both.
+ */
+export function messageOf(error: Error & Says): Message {
+    return new Message(error.said.id, error.message, error.said.given);
+}
