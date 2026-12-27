@@ -1,0 +1,17 @@
+{
+  "component": "redact",
+  "case": "holds/one-with-an-ending",
+  "input": {
+    "keys": {
+      "ending": [
+        "_pin"
+      ]
+    },
+    "holds": "door-pin"
+  },
+  "expect": {
+    "ok": {
+      "is": true
+    }
+  }
+}

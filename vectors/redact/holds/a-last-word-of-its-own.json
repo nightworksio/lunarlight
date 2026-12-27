@@ -1,0 +1,17 @@
+{
+  "component": "redact",
+  "case": "holds/a-last-word-of-its-own",
+  "input": {
+    "keys": {
+      "sets": [
+        "credentials"
+      ]
+    },
+    "holds": "dbPass"
+  },
+  "expect": {
+    "ok": {
+      "is": true
+    }
+  }
+}

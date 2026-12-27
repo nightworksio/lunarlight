@@ -243,6 +243,13 @@ A text. `expect.ok` is `is`, whether the text is the name of a secret that
 is left as a reference, as `is_reference` answers it in every language. A
 text is read as its UTF-8, so a letter past ASCII is never one.
 
+### `holds`
+
+A name, beside `keys`, written as they are in `rules`. `expect.ok` is `is`,
+whether one of the keys is that name, as a redactor of them would find it over
+a value of a document. The value is not asked: `PWD` is held, though a
+redactor leaves the directory that is under it.
+
 ### `gate`
 
 A list of secrets, and one of:

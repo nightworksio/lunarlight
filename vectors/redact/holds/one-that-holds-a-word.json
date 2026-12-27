@@ -1,0 +1,17 @@
+{
+  "component": "redact",
+  "case": "holds/one-that-holds-a-word",
+  "input": {
+    "keys": {
+      "holding": [
+        "pin"
+      ]
+    },
+    "holds": "door_pin_code"
+  },
+  "expect": {
+    "ok": {
+      "is": true
+    }
+  }
+}

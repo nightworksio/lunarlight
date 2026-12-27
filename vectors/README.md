@@ -252,7 +252,7 @@ validator, and is written from the row.
 | `promql` | the head of `crates/lunarlight-promql/tests/vectors.rs` | the directory: `api/`, `evaluate/`, `parse/` or `suite/` |
 | `prose` | the head of `crates/lunarlight-prose/tests/vectors.rs` | the key of `input`: `texts` or `built` |
 | `queue` | the head of `crates/lunarlight-queue/tests/vectors.rs` | the directories: `envelope/sent/`, `envelope/read/` or `envelope/letter/` |
-| `redact` | [`redact/README.md`](redact/README.md) | the key beside `rules`: `text`, `taken`, `scan`, `value`, `nested`, `repeated`, `pieces`, `lines`, `spell`, `reference`, `gate`, `alike` or `learned` |
+| `redact` | [`redact/README.md`](redact/README.md) | the key beside `rules`: `text`, `taken`, `scan`, `value`, `nested`, `repeated`, `pieces`, `lines`, `spell`, `reference`, `holds`, `gate`, `alike` or `learned` |
 | `registry` | the head of `crates/lunarlight-registry/tests/vectors.rs` | the directory: `normalized/`, `package/`, `request/`, `versions/` or `namespace/` |
 | `schedule` | the head of `crates/lunarlight-schedule/tests/vectors.rs` | the directory: `cron/`, `fires/`, `interval/`, `quiet/`, `weekly/` or `instant/` |
 | `schema` | the head of `crates/lunarlight-schema/tests/vectors.rs` | the directory: `suite/`, `read/`, `check/`, `every/`, `format/`, `model/` or `compare/` |

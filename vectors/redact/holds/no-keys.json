@@ -1,0 +1,13 @@
+{
+  "component": "redact",
+  "case": "holds/no-keys",
+  "input": {
+    "keys": {},
+    "holds": "password"
+  },
+  "expect": {
+    "ok": {
+      "is": false
+    }
+  }
+}

@@ -1,0 +1,17 @@
+{
+  "component": "redact",
+  "case": "holds/one-of-one-s-own",
+  "input": {
+    "keys": {
+      "named": [
+        "pin"
+      ]
+    },
+    "holds": "PIN"
+  },
+  "expect": {
+    "ok": {
+      "is": true
+    }
+  }
+}

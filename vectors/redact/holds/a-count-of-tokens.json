@@ -1,0 +1,17 @@
+{
+  "component": "redact",
+  "case": "holds/a-count-of-tokens",
+  "input": {
+    "keys": {
+      "sets": [
+        "credentials"
+      ]
+    },
+    "holds": "max_tokens"
+  },
+  "expect": {
+    "ok": {
+      "is": false
+    }
+  }
+}

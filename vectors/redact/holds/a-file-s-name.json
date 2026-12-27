@@ -1,0 +1,17 @@
+{
+  "component": "redact",
+  "case": "holds/a-file-s-name",
+  "input": {
+    "keys": {
+      "sets": [
+        "private_content"
+      ]
+    },
+    "holds": "original_filename"
+  },
+  "expect": {
+    "ok": {
+      "is": true
+    }
+  }
+}

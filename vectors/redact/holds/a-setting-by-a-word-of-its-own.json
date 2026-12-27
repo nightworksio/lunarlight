@@ -1,0 +1,17 @@
+{
+  "component": "redact",
+  "case": "holds/a-setting-by-a-word-of-its-own",
+  "input": {
+    "keys": {
+      "sets": [
+        "settings"
+      ]
+    },
+    "holds": "qbt_sid"
+  },
+  "expect": {
+    "ok": {
+      "is": true
+    }
+  }
+}
