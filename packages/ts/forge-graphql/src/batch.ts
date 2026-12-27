@@ -29,6 +29,7 @@ import {
     data,
     globalNumber,
     graphqlRequest,
+    targetOf,
     worded,
 } from '@nightworksio/lunarlight-forge/family/graphql';
 import {
@@ -104,8 +105,6 @@ const LAB_RELEASE_LIGHT = 'tagName upcomingRelease links { selfUrl }';
 const LAB_RELEASE_FULL =
     'tagName name description createdAt releasedAt upcomingRelease links { selfUrl }';
 
-/** What GitHub names a commit by. */
-const COMMIT = 'Commit';
 /** What GitHub names an annotated tag's object by. */
 const TAG = 'Tag';
 
@@ -214,8 +213,8 @@ export class Batch implements Flow<Found[]> {
 
     /**
      * The batch asking each member for its newest `count` tags, by when the commit each points at
-     * was committed, none where it is none. A tag that points at no commit, or at a tag object that
-     * points at no commit, as a tag of a tag does, is not among them: read it one at a time.
+     * was committed, none where it is none. A tag of a tag is not followed past the second: it is
+     * found with that one as its target, which `Repository.completeTag` follows on.
      *
      * @throws {RangeError} where `count` is no whole number of none or more
      * @throws {ForgeError} `unsupported` on GitLab, whose GraphQL API lists no tags; `too_many` as
@@ -400,19 +399,13 @@ function pointed(found: Members): Pointed | undefined {
     return { kind: text(target, '__typename'), oid: text(target, 'oid'), found: target };
 }
 
-/**
- * The tag GitHub's batch answers as `found`, or none where it points at no commit through at most
- * one annotated tag's object.
- */
+/** The tag GitHub's batch answers as `found`, or none where GitHub names nothing it points at. */
 function hubRef(found: Members): Tag[] {
-    const target = pointed(found);
-    let commit = target;
-    let object: Pointed | undefined;
-    if (target?.kind === TAG) {
-        commit = pointed(target.found);
-        object = target;
-    }
-    if (commit?.kind !== COMMIT) {
+    const first = pointed(found);
+    const object = first?.kind === TAG ? first : undefined;
+    const last = object === undefined ? first : pointed(object.found);
+    const target = last === undefined ? undefined : targetOf(last.kind.toLowerCase(), last.oid);
+    if (last === undefined || target === undefined) {
         return [];
     }
     const tagger = object === undefined ? undefined : maybe(object.found, 'tagger');
@@ -421,10 +414,10 @@ function hubRef(found: Members): Tag[] {
     return [
         new Tag({
             name: text(found, 'name'),
-            commit: commit.oid,
+            target,
             message: worded(object === undefined ? undefined : maybeText(object.found, 'message')),
             created,
-            committed: atAny(maybeText(commit.found, 'committedDate')),
+            committed: atAny(maybeText(last.found, 'committedDate')),
             object: object?.oid,
         }),
     ];

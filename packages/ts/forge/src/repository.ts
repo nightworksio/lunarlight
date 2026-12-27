@@ -34,7 +34,7 @@ import { type Milestone, milestone, milestones } from './milestone.ts';
 import { type Package, projectPackages } from './package.ts';
 import { type Queueing, dequeue, enqueue } from './queue.ts';
 import { type QueueEntry, queue } from './queued.ts';
-import { type Tag, type Tagging, tag, tags } from './tag.ts';
+import { type Tag, type Tagging, completeTag, confirmTag, tag, tags } from './tag.ts';
 import {
     type Making,
     type Variable,
@@ -643,6 +643,10 @@ export class Repository {
     /**
      * The flow that lists the tags: GitHub as it orders them, by name, GitLab the last changed
      * first, and Forgejo the newest first.
+     *
+     * An annotated tag that Forgejo lists has no `commit` until {@link completeTag} has asked, as the
+     * listing names what the tag points at and not what that is. GitLab names a commit for each,
+     * which of an annotated tag is `unconfirmed`.
      */
     tags(): Listing<Tag> {
         return tags(this);
@@ -656,6 +660,38 @@ export class Repository {
      */
     tag(name: string): Tagging {
         return tag(this, name);
+    }
+
+    /**
+     * The flow that reads of `named`, which a listing, a batch or an earlier reading named, what it
+     * does not say and the forge does, and finds the whole tag, asking for no more than that; or
+     * nothing where there is nothing more to ask.
+     *
+     * GitLab says all it says of a tag in its listing, and {@link confirmTag} asks whether it is so.
+     * Forgejo's says all but whether an annotated tag points at a commit, which one request asks; where it answers that it reaches none, the tag
+     * is found as it was given. GitHub's listing says a name and a commit alone, so the tag is read
+     * as {@link tag} reads it, where a batch names the tag's object, which is then all that is read.
+     * A tag that points at a tag object is followed on from there.
+     *
+     * @throws {ForgeError} `bad_name` as {@link tag} says, and `malformed` where the tag names an
+     *   object by what is no full sha
+     */
+    completeTag(named: Tag): Tagging | undefined {
+        return completeTag(this, named);
+    }
+
+    /**
+     * The flow that asks GitLab whether `named`, an annotated tag, reaches the commit it names, as
+     * `Tag.unconfirmed` says it may not, in one request; or nothing where the commit is no forge's
+     * word alone.
+     *
+     * It finds the tag with the commit its object reaches, or, where it reaches none, with that
+     * object as its target, as GitLab does not say what the object points at.
+     *
+     * @throws {ForgeError} `malformed` where the tag names its object by what is no full sha
+     */
+    confirmTag(named: Tag): Tagging | undefined {
+        return confirmTag(this, named);
     }
 
     /**

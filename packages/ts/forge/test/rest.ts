@@ -11,13 +11,18 @@ import {
     Deployment,
     DeploymentStatus,
     type Flow,
+    type HttpRequest,
+    type HttpResponse,
+    type Listing,
     Milestone,
     OwnedRepository,
     type Owner,
     Package,
     QueueEntry,
     type Repository,
+    type Step,
     Tag,
+    type Tagging,
     Variable,
     VariableOptions,
 } from '../src/index.ts';
@@ -27,6 +32,8 @@ import { account, info, time, whichOf } from './item.ts';
 export const REST_CALLS: readonly string[] = [
     'tags',
     'tag',
+    'complete_tag',
+    'confirm_tag',
     'milestones',
     'milestone',
     'deployments',
@@ -86,6 +93,38 @@ function toolOf(value: unknown): AlertTool | undefined {
     return tool;
 }
 
+/** The first tag of a listing, completed or confirmed by `read`, or as it is where it needs none. */
+class Completed implements Flow<Tag | undefined> {
+    readonly #listing: Listing<Tag>;
+    readonly #read: (tag: Tag) => Tagging | undefined;
+    #reading: Tagging | undefined;
+
+    constructor(repository: Repository, read: (tag: Tag) => Tagging | undefined) {
+        this.#read = read;
+        this.#listing = repository.tags();
+    }
+
+    start(): HttpRequest {
+        this.#reading = undefined;
+        return this.#listing.start();
+    }
+
+    answer(response: HttpResponse): Step<Tag | undefined> {
+        if (this.#reading !== undefined) {
+            return this.#reading.answer(response);
+        }
+        const step = this.#listing.answer(response);
+        if (step.act === 'send') {
+            return step;
+        }
+        const first = step.found?.items()[0];
+        this.#reading = first === undefined ? undefined : this.#read(first);
+        return this.#reading === undefined
+            ? { act: 'done', found: first }
+            : { act: 'send', request: this.#reading.start() };
+    }
+}
+
 /** The flow the call `name` of the rest of a repository makes of `value`. */
 export function restFlow(asked: Repository, name: string, value: unknown): Flow<unknown> {
     switch (name) {
@@ -94,6 +133,12 @@ export function restFlow(asked: Repository, name: string, value: unknown): Flow<
             return asked.tags();
         case 'tag':
             return asked.tag(text(value));
+        case 'complete_tag':
+            fields(value, []);
+            return new Completed(asked, (tag) => asked.completeTag(tag));
+        case 'confirm_tag':
+            fields(value, []);
+            return new Completed(asked, (tag) => asked.confirmTag(tag));
         case 'milestones':
             return asked.milestones(whichOf(fields(value, ['which'])['which']));
         case 'milestone':
@@ -176,13 +221,15 @@ function linkedTo(found: Package): unknown {
  */
 export function restWritten(found: unknown): unknown {
     if (found instanceof Tag) {
+        const { kind, id } = found.target();
         return {
             name: found.name(),
-            commit: found.commit(),
+            target: { kind: kind === 'unsaid' ? null : kind, id },
             message: found.message() ?? null,
             created: time(found.created()),
             committed: time(found.committed()),
             object: found.object() ?? null,
+            unconfirmed: found.unconfirmed(),
         };
     }
     if (found instanceof Milestone) {

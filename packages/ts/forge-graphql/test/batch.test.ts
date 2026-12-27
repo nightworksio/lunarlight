@@ -99,7 +99,7 @@ describe('a batch of repositories', () => {
         expect(asked(lab.releases(2).fields('full'))[0]).toContain('createdAt releasedAt');
     });
 
-    test('reads GitHub s answer at each alias, a tag of no commit left out', () => {
+    test('reads GitHub s answer at each alias, a tag of nothing left out', () => {
         const batched = batch(Api.github(), [{ path: 'acme/app' }, { path: 'acme/gone' }]).tags(5);
         const body = JSON.stringify({
             data: {
@@ -123,6 +123,8 @@ describe('a batch of repositories', () => {
                                 name: 'deep',
                                 target: { __typename: 'Tag', oid: TAG_SHA, target: null },
                             },
+                            { name: 'odd', target: { __typename: 'Note', oid: SHA } },
+                            { name: 'key', target: { __typename: 'Blob', oid: SHA } },
                         ],
                     },
                 },
@@ -136,6 +138,11 @@ describe('a batch of repositories', () => {
         expect(watched.releases()).toEqual([]);
         expect(watched.tags().map((one) => [one.name(), one.object(), one.created()])).toEqual([
             ['v2', TAG_SHA, undefined],
+            ['key', undefined, undefined],
+        ]);
+        expect(watched.tags().map((one) => one.target())).toEqual([
+            { kind: 'commit', id: SHA },
+            { kind: 'blob', id: SHA },
         ]);
         expect(kindOf(() => answered(batched, '{"data": null}'))).toBe('malformed');
         expect(

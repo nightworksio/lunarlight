@@ -173,7 +173,7 @@ export { Queueing } from './queue.ts';
 export { QUEUE_STATES, QueueEntry, type QueueState } from './queued.ts';
 export { OwnedRepository, VISIBILITIES, type Visibility } from './owned.ts';
 export { GRAPHQL_RATE_LIMITED, GRAPHQL_RATE_LIMITED_AT } from './graphql.ts';
-export { Tag, Tagging } from './tag.ts';
+export { type ObjectKind, Tag, type TagTarget, Tagging } from './tag.ts';
 export { GITHUB_VARIABLES_PAGE, Making, Variable, VariableOptions } from './variable.ts';
 export {
     type Flow,

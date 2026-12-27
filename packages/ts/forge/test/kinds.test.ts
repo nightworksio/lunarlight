@@ -454,7 +454,7 @@ test('a tag is followed through its tag objects as far as a listing is read, and
             ),
         );
     expect([forgejo?.commit(), forgejo?.created()?.toString()]).toEqual([
-        SHA,
+        OTHER,
         '2026-01-01T00:00:00Z',
     ]);
     const tagged = (sha: string) => JSON.stringify({ object: { type: 'tag', sha } });
@@ -464,7 +464,7 @@ test('a tag is followed through its tag objects as far as a listing is read, and
         Api.github()
             .repository('acme/app')
             .tag('v1')
-            .run(answering(response(200, tagged(OBJECT)), response(200, object('tree', SHA)))),
+            .run(answering(response(200, tagged(OBJECT)), response(200, object('note', SHA)))),
     ).rejects.toMatchObject({ kind: 'malformed' });
     const followed = (pages: number) =>
         Api.github()
@@ -479,12 +479,123 @@ test('a tag is followed through its tag objects as far as a listing is read, and
                     response(200, object('commit', SHA)),
                 ),
             );
-    await expect(followed(2)).rejects.toMatchObject({ kind: 'malformed' });
-    await expect(followed(3)).resolves.toMatchObject({});
+    const [short, whole] = [await followed(2), await followed(3)];
+    expect([short?.target(), short?.commit()]).toEqual([{ kind: 'tag', id: OBJECT }, undefined]);
+    expect(whole?.commit()).toBe(SHA);
     expect(kindOf(() => Api.github().repository('acme/app').tag('v'.repeat(1025)))).toBe(
         'bad_name',
     );
     expect(kindOf(() => Api.github().repository('acme/app').tag('v'.repeat(1024)))).toBeUndefined();
+});
+
+test('a listed tag is completed by no more than is missing', async () => {
+    const commit = { sha: SHA, created: '2026-01-01T00:00:00Z' };
+    const listing = JSON.stringify([
+        { name: 'v2', message: 'm', id: OBJECT, commit },
+        { name: 'v1', id: SHA, commit },
+    ]);
+    const forgejo = Api.codeberg().repository('acme/app');
+    const read = await forgejo.tags().run(answering(response(200, listing), response(200, '[]')));
+    const [annotated, light] = read?.items() ?? [];
+    if (annotated === undefined || light === undefined) {
+        throw new Error('the listing holds two tags');
+    }
+    expect(annotated.target()).toEqual({ kind: 'unsaid', id: SHA });
+    expect(forgejo.completeTag(light)).toBeUndefined();
+    const reading = forgejo.completeTag(annotated);
+    expect(reading?.start().url.expose()).toBe(
+        `https://codeberg.org/api/v1/repos/acme/app/git/tags/${OBJECT}`,
+    );
+    // It reaches no commit, so the tag is all that is known of it.
+    expect(await reading?.run(answering(response(400)))).toBe(annotated);
+    const object = (kind: string, sha: string, date?: string) =>
+        response(200, JSON.stringify({ tagger: { date }, object: { type: kind, sha } }));
+    const whole = await reading?.run(answering(object('commit', SHA)));
+    expect([whole?.commit(), whole?.created()?.toString()]).toEqual([SHA, commit.created]);
+    expect(whole === undefined ? whole : forgejo.completeTag(whole)).toBeUndefined();
+
+    // A tag of a tag is followed on from where the most pages of a listing stopped it.
+    const short = Api.github().limits(new Limits().pages(1)).repository('acme/app');
+    const reference = response(200, JSON.stringify({ object: { type: 'tag', sha: OBJECT } }));
+    const stopped = await short
+        .tag('v1')
+        .run(answering(reference, object('tag', SHA, commit.created)));
+    const onward = stopped === undefined ? undefined : short.completeTag(stopped);
+    expect(onward?.start().url.expose()).toMatch(new RegExp(`/git/tags/${SHA}$`, 'u'));
+    const followed = await onward?.run(answering(object('blob', OBJECT)));
+    expect([followed?.target(), followed?.object()]).toEqual([
+        { kind: 'blob', id: OBJECT },
+        OBJECT,
+    ]);
+    expect(followed === undefined ? followed : short.completeTag(followed)).toBeUndefined();
+});
+
+test('a tag GitLab says reaches no commit is not of the one it names', async () => {
+    const read = (said: object) =>
+        Api.gitlab()
+            .repository('acme/app')
+            .tag('v1')
+            .run(answering(response(200, JSON.stringify({ name: 'v1', target: OBJECT, ...said }))));
+    const commit = { id: SHA };
+    const found = [
+        await read({ commit }),
+        await read({ commit: null }),
+        await read({ commit: null, message: 'm' }),
+        await read({ commit: null, created_at: '2026-01-02T00:00:00Z' }),
+        await read({ commit, message: 'm' }),
+    ];
+    expect(found.map((tag) => [tag?.target().kind, tag?.target().id, tag?.object()])).toEqual([
+        ['unsaid', OBJECT, undefined],
+        ['unsaid', OBJECT, undefined],
+        ['tag', OBJECT, OBJECT],
+        ['tag', OBJECT, OBJECT],
+        ['commit', SHA, OBJECT],
+    ]);
+    const listed = found[2];
+    const gitlab = Api.gitlab().repository('acme/app');
+    expect(listed === undefined ? listed : gitlab.completeTag(listed)).toBeUndefined();
+    await expect(read({ commit: null, target: null })).rejects.toMatchObject({ kind: 'malformed' });
+});
+
+test("an annotated tag of GitLab's is its word until it is confirmed", async () => {
+    const gitlab = Api.gitlab().repository('acme/app');
+    const read = async (target: string, message: string) => {
+        const said = { name: 'v1', message, target, commit: { id: SHA } };
+        const tag = await gitlab.tag('v1').run(answering(response(200, JSON.stringify(said))));
+        if (tag === undefined) {
+            throw new Error('the tag is there');
+        }
+        return tag;
+    };
+    const light = await read(SHA, '');
+    expect([light.unconfirmed(), gitlab.confirmTag(light)]).toEqual([false, undefined]);
+    const tag = await read(OBJECT, 'm');
+    expect(tag.unconfirmed()).toBe(true);
+    const asking = gitlab.confirmTag(tag);
+    expect(asking?.start().url.expose()).toBe(
+        `https://gitlab.com/api/v4/projects/acme%2Fapp/repository/commits/${OBJECT}`,
+    );
+    const reached = await asking?.run(answering(response(200, JSON.stringify({ id: OBJECT }))));
+    expect([reached?.commit(), reached?.unconfirmed(), reached?.message()]).toEqual([
+        OBJECT,
+        false,
+        'm',
+    ]);
+    const none = '{"message": "404 Commit Not Found"}';
+    const reaching = await asking?.run(answering(response(404, none)));
+    expect([reaching?.target(), reaching?.unconfirmed()]).toEqual([
+        { kind: 'tag', id: OBJECT },
+        false,
+    ]);
+    // A project that is not shown says nothing of the tag, nor does another refusal.
+    for (const refused of [
+        response(404, '{"message": "404 Project Not Found"}'),
+        response(500, none),
+    ]) {
+        await expect(asking?.run(answering(refused))).rejects.toMatchObject({ kind: 'answered' });
+    }
+    const unread = await read('../x', 'm');
+    expect(kindOf(() => gitlab.confirmTag(unread))).toBe('malformed');
 });
 
 test("GitHub's merge queue is refused a pull request that is not there, and an answer that names no entry", async () => {

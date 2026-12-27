@@ -139,7 +139,11 @@ const made = await repository.openIssue(new NewIssue('It broke').body('Here is h
   comment of anyone else is passed over and never edited. A `Keeping` keeps
   a pull request of a branch alike, through the pull requests' family.
 - A repository lists its `Tag`s and reads one, an annotated tag followed
-  through each tag object to its commit by a `Tagging`; lists and reads its
+  through each tag object by a `Tagging` to its `target`: a commit, a blob, a
+  tree, a tag not followed further, or `unsaid` where the forge names an id
+  alone. `completeTag` reads what a listed one lacks and no more, and
+  `confirmTag` asks GitLab whether an annotated tag reaches the commit it
+  names, which may be the default branch's in its place; lists and reads its
   `Milestone`s, a due date written `YYYY-MM-DD`; lists GitHub's and
   GitLab's `Deployment`s and a GitHub deployment's `DeploymentStatus`es,
   each state read into one `DeploymentState` with the forge's own word kept;
