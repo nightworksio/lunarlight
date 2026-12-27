@@ -15,23 +15,12 @@
 // other code outside a test's own body, so the crate says it is one.
 #![cfg(test)]
 
-use std::ffi::OsString;
-use std::io::Write as _;
-use std::path::PathBuf;
-use std::time::Duration;
+mod chrome;
 
-use lunarlight_browser::Limits;
 use lunarlight_browser::cdp::Exposed;
-use lunarlight_clock::SystemClock;
-use lunarlight_egress_tokio::{Blocking, client};
-use lunarlight_shots::{Kind, LOOKS, Tab, find, open, policy, start};
-use serde_json::{Value as Json, json};
+use serde_json::json;
 
-type Page = Tab<Blocking, SystemClock>;
-
-/// How long anything has to come: far longer than any of it takes, so that
-/// a busy runner fails nothing.
-const WITHIN: Duration = Duration::from_secs(20);
+use crate::chrome::{Page, comes, now, opened, press, variable};
 
 /// The id of the element that has the focus.
 const FOCUS: &str = "document.activeElement.id";
@@ -63,78 +52,18 @@ const SAVE: &str = if cfg!(target_os = "macos") {
     "Control+s"
 };
 
-/// The variable `name` of the environment, where it says anything.
-fn variable(name: &str) -> Option<OsString> {
-    std::env::vars_os()
-        .find_map(|(key, value)| (key == name).then_some(value))
-        .filter(|value| !value.is_empty())
-}
-
-/// The Chrome to try the page in, or nothing where this machine has none
-/// and is no CI's.
-fn chrome() -> Option<PathBuf> {
-    let named = variable("LUNARLIGHT_CHROME").map(PathBuf::from);
-    let found = named.or_else(|| find(Kind::Chrome, &variable("PATH").unwrap_or_default()));
-    assert!(
-        found.is_some() || variable("CI").is_none(),
-        "no Chrome is on the PATH, and CI does not skip the page"
-    );
-    found
-}
-
 /// Has `tried` try the page, loaded in a browser of its own named by `name`.
 fn on_the_page(name: &str, tried: impl FnOnce(&mut Page)) {
-    let Some(chrome) = chrome() else {
-        // Written past the harness, which keeps what a test prints.
-        let said =
-            format!("SKIPPED {name}: no Chrome is on the PATH; LUNARLIGHT_CHROME names one\n");
-        std::io::stderr().write_all(said.as_bytes()).unwrap();
-        return;
-    };
-    let address = variable("LUNARLIGHT_PAGE").expect("LUNARLIGHT_PAGE is the page's address");
-    let temp = std::env::temp_dir();
-    let (running, endpoint) = start(Kind::Chrome, &chrome, &temp, name, LOOKS)
-        .unwrap_or_else(|why| panic!("{name}: {why}"));
-    let policy = policy(&endpoint).unwrap();
-    let sockets = client(policy.clone()).unwrap();
-    let most = Limits::default().most_bytes();
-    let socket = open(&sockets, &policy, &endpoint, most).unwrap();
-    let mut page = Tab::open(socket, SystemClock, WITHIN)
-        .unwrap_or_else(|why| panic!("{name}: no tab was opened: {why}"));
-    page.go(address.to_str().unwrap())
-        .unwrap_or_else(|why| panic!("{name}: the page was not gone to: {why}"));
-    comes(
-        &mut page,
-        "the page as it opens",
-        "document.querySelectorAll('#shortcuts tr').length",
-        &json!(5),
-    );
-    tried(&mut page);
-    drop(page);
-    drop(running);
-}
-
-/// What `expression` comes to in the page.
-fn now(page: &mut Page, part: &str, expression: &str) -> Json {
-    page.evaluate(expression)
-        .unwrap_or_else(|why| panic!("{part}: {why}"))
-}
-
-/// Waits until `expression` comes to `wanted`, and fails with what there was
-/// of `part` instead.
-fn comes(page: &mut Page, part: &str, expression: &str, wanted: &Json) {
-    let same = format!("JSON.stringify({expression}) === JSON.stringify({wanted})");
-    if let Err(why) = page.until(&same) {
-        let found = now(page, part, expression);
-        panic!("{part}: expected {wanted}, and there was {found} ({why})");
-    }
-}
-
-fn press(page: &mut Page, part: &str, keys: &[&str]) {
-    for key in keys {
-        page.press(key)
-            .unwrap_or_else(|why| panic!("{part}: {key}: {why}"));
-    }
+    let address = variable("LUNARLIGHT_PAGE").map(|address| address.into_string().unwrap());
+    opened(name, address.as_deref(), |page| {
+        comes(
+            page,
+            "the page as it opens",
+            "document.querySelectorAll('#shortcuts tr').length",
+            &json!(5),
+        );
+        tried(page);
+    });
 }
 
 /// Tabs to the element `id`, and fails where Tab does not come to it in one

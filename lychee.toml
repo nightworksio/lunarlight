@@ -6,7 +6,14 @@ hidden = true
 # The statement vectors whose XML is broken on purpose hold no links, and
 # lychee's XML reader stops the whole run on them, so the files after them
 # would go unchecked.
-exclude_path = [".git", "target", 'vectors/statement/camt/xml-[^/]*\.xml$']
+# The pages of the example app name what its build writes and its server
+# serves, from the root of an origin that is there in a test alone.
+exclude_path = [
+    ".git",
+    "target",
+    'vectors/statement/camt/xml-[^/]*\.xml$',
+    'crates/lunarlight-shots/tests/fixtures/notes/[^/]*\.html$',
+]
 
 exclude_loopback = true
 # A host is given half a minute to answer, and is asked three times more,
