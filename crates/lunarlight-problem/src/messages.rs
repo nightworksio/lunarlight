@@ -128,10 +128,10 @@ pub(crate) fn index_unexplained(code: &str) -> Message<'_> {
         .public("code", code)
 }
 
-/// The fault says why, as a part of a sentence in English, such as 'byte 9 is past the end of a text of 4 bytes'.
+/// The fault is a message of its own that says why, such as 'byte 9 is past the end of a text of 4 bytes'.
 ///
 /// `problem.lines.place.what`
-pub(crate) fn lines_place_what(fault: &str) -> Sentence<'_> {
+pub(crate) fn lines_place_what<'m>(fault: &'m Sentence<'m>) -> Sentence<'m> {
     let english = format!("The text has no such place: {fault}.");
     Sentence::new("problem.lines.place.what", english)
         .public("fault", fault)
@@ -151,10 +151,10 @@ pub(crate) const fn lines_place_todo() -> Sentence<'static> {
     Sentence::plain("problem.lines.place.todo", "Ask for a place within the text as it is: it may have changed since the place was found.")
 }
 
-/// The fault says why, as a part of a sentence in English, such as 'line 2: byte 2 is not UTF-8'.
+/// The fault is a message of its own that says why, such as 'line 2: byte 2 is not UTF-8'.
 ///
 /// `problem.lines.bytes.what`
-pub(crate) fn lines_bytes_what(fault: &str) -> Sentence<'_> {
+pub(crate) fn lines_bytes_what<'m>(fault: &'m Sentence<'m>) -> Sentence<'m> {
     let english = format!("The bytes are not text that is read: {fault}.");
     Sentence::new("problem.lines.bytes.what", english)
         .public("fault", fault)

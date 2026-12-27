@@ -17,7 +17,7 @@ impl Explain for Error {
     fn explain(&self, code: Code) -> Problem {
         Problem::saying(
             code,
-            &messages::lines_place_what(&self.to_string()),
+            &messages::lines_place_what(&self.message()),
             &messages::lines_place_means(),
             &messages::lines_place_todo(),
         )
@@ -32,7 +32,7 @@ impl Explain for DecodeError {
             DecodeKind::TooLarge { .. } => messages::lines_bytes_todo_too_large(),
             _ => messages::lines_bytes_todo_other(),
         };
-        let fault = self.to_string();
+        let fault = self.message();
         let what = messages::lines_bytes_what(&fault);
         Problem::saying(code, &what, &messages::lines_bytes_means(), &todo)
     }

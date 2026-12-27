@@ -80,9 +80,9 @@ arguments.code = { kind = "text", shown = "public", holds = "name" }
 # A place a text does not have, and bytes that are not text.
 
 [lines.place.what]
-note = "The fault says why, as a part of a sentence in English, such as 'byte 9 is past the end of a text of 4 bytes'."
+note = "The fault is a message of its own that says why, such as 'byte 9 is past the end of a text of 4 bytes'."
 message = "The text has no such place: {$fault}."
-arguments.fault = { kind = "text", shown = "public", holds = "name" }
+arguments.fault = { kind = "message", shown = "public" }
 
 [lines.place.means]
 note = "The place is in a text that was to be shown or edited."
@@ -93,9 +93,9 @@ note = "The place was found in an earlier state of the text."
 message = "Ask for a place within the text as it is: it may have changed since the place was found."
 
 [lines.bytes.what]
-note = "The fault says why, as a part of a sentence in English, such as 'line 2: byte 2 is not UTF-8'."
+note = "The fault is a message of its own that says why, such as 'line 2: byte 2 is not UTF-8'."
 message = "The bytes are not text that is read: {$fault}."
-arguments.fault = { kind = "text", shown = "public", holds = "name" }
+arguments.fault = { kind = "message", shown = "public" }
 
 [lines.bytes.means]
 note = "It is the bytes that were not read."
