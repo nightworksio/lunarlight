@@ -158,8 +158,17 @@ services](l2-services.md) and [L2 engines that read the web](l2-web.md).
   English, a date or a currency, is refused and not written otherwise.
 - `:lunarlight:quoted` writes a text in double quotes with what hides in
   it escaped, as Rust's `Debug` does.
-- It renders no other language: a message by its id, with its state and
-  its source, is what a renderer is handed.
+- `Catalogs` holds the messages of several catalogs, a later one's in the
+  place of an earlier one's of the same id, and refuses one with a fault.
+  `render` puts a `Said` into a language: that one, what is left of it as
+  subtags are dropped (RFC 4647, 3.4), or English.
+- A translation that is stale or a draft is passed over unless `drafts`
+  asks for it, and so is a language that cannot write a value: a length of
+  time and a size have their units in English alone. A sentence is in one
+  language, a message within it too.
+- A withheld argument is written `[withheld]`. A value is isolated by
+  Unicode's marks in a language read from the right.
+- Features: `numbers`, `lists` and `dates`, as `messageformat` has them.
 - Vectors: `check/`, what is found in a catalog's files or why one is
   refused, and `source/`.
 

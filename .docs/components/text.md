@@ -214,6 +214,10 @@ found.
 With its `generate` feature, `Catalog::code` writes the functions that say
 the messages in English over [`said`](#said), in Rust and in TypeScript.
 
+`Catalogs` puts what was said into its reader's language: a draft, a stale
+translation and a missing one are shown in English, and the answer says
+which language it is in.
+
 See the [crate README](../../crates/lunarlight-catalog/README.md) and the
 [specification](../spec/l2-text.md).
 

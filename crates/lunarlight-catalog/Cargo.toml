@@ -1,6 +1,6 @@
 [package]
 name = "lunarlight-catalog"
-description = "A crate's messages in TOML files, one for each language: read, checked against each other, and written as the code that says them in English"
+description = "A crate's messages in TOML files, one for each language: read, checked against each other, written as the code that says them in English, and put into a reader's language"
 version.workspace = true
 edition.workspace = true
 rust-version.workspace = true
@@ -10,6 +10,11 @@ authors.workspace = true
 publish.workspace = true
 
 [features]
+# How a language writes a number, a list and a date, each a feature of its own
+# because its data is large.
+dates = ["lunarlight-messageformat/dates"]
+lists = ["lunarlight-messageformat/lists"]
+numbers = ["lunarlight-messageformat/numbers"]
 # The code that says the messages in English, written for Rust and for
 # TypeScript. Off by default, so that an application that reads catalogs
 # where it runs carries no generator.

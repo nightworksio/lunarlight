@@ -108,23 +108,9 @@ fn each_message_says_its_english() {
 /// The other reading of the text the code is written from.
 #[cfg(test)]
 mod renderer {
-    use lunarlight_catalog::{Catalog, QUOTED};
-    use lunarlight_messageformat::{
-        Arguments, Call, Formatter, FunctionErrorKind, Input, Message, MessageFunction, Resolved,
-        Syntax, Value,
-    };
+    use lunarlight_catalog::{Catalog, QUOTED, Quoted};
+    use lunarlight_messageformat::{Arguments, Formatter, Message, Syntax, Value};
     use lunarlight_said::{Argument, Said};
-
-    /// `lunarlight:quoted`, as a renderer has it.
-    struct Quoted;
-
-    impl MessageFunction for Quoted {
-        fn format(&self, call: &Call) -> Result<Resolved, FunctionErrorKind> {
-            let text = call.operand.and_then(Input::text);
-            let text = text.ok_or(FunctionErrorKind::BadOperand)?;
-            Ok(Resolved::from(format!("{text:?}")))
-        }
-    }
 
     /// The message `said` is of, as `lunarlight-messageformat` writes it from the
     /// catalog. A value `MessageFormat` has no kind for is given as the text English has for it.

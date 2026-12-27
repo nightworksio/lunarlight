@@ -78,11 +78,15 @@ the code that calls them, and a test holds them to the catalog.
 
 ## Another language
 
-What is read here is what a renderer needs: a message by its id, in each
-language, with its state and its source. The crate renders none itself:
-which language is shown, what stands in for a message that is a draft,
-stale or missing, and how a number or a date is written are the
-renderer's to say.
+`Catalogs` holds the messages of several catalogs, an application's and
+those of the crates it is built with, and puts a `lunarlight_said::Said`
+into its reader's language: `Catalogs::render` answers the text and the
+language it is in. A message that is a draft, stale or missing is shown
+in English.
+
+How a language writes a number, a list or a date is large data, so each
+is a feature, `numbers`, `lists` and `dates`, off by default: without the
+first a number has plain digits. The plural rules are there without any.
 
 With the `problem` feature, which is off by default, an `Error`
 explains itself as a `lunarlight_problem::Problem`.
