@@ -5,7 +5,7 @@
 use std::io;
 
 use lunarlight_egress_tokio::Native;
-use lunarlight_secret::SecretText;
+use lunarlight_secret::{Secret, SecretText};
 use lunarlight_socket::{Dial, Dialer as _, Stream as _};
 use tokio::io::AsyncReadExt as _;
 use tokio::net::TcpListener;
@@ -37,6 +37,20 @@ fn heard_to_the_end(tls: bool) -> (Dial, JoinHandle<io::Result<Vec<u8>>>, Native
         Ok(read)
     });
     (dial, task, native)
+}
+
+/// A dial made without a policy in front of it is held to its secrets too.
+#[tokio::test]
+async fn a_dial_that_would_take_a_secret_elsewhere_is_never_made() {
+    let native = Native::new(&served().policy).unwrap();
+    let (listener, dial) = listening(false);
+    let password: Secret<String> = Secret::named("SMTP_PASSWORD", "pass-4f9a");
+    let password = password.only_to(["mail.example"]).unwrap();
+    let refused = native.dial(dial.writing(&password)).await.err().unwrap();
+    let why = refused.misdirected().unwrap();
+    assert_eq!(why.secret(), Some("SMTP_PASSWORD"));
+    let reached = listener.accept().map(drop).map_err(|error| error.kind());
+    assert_eq!(reached, Err(io::ErrorKind::WouldBlock));
 }
 
 #[tokio::test]

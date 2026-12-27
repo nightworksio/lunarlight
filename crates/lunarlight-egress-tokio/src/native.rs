@@ -226,6 +226,11 @@ enum Target {
 
 impl Dialer for Native {
     async fn dial(&self, dial: Dial) -> Result<Box<dyn DynStream>, HttpError> {
+        // `Egress` asks this too, and a dial made without it is held to its
+        // secrets' hosts all the same, as a handshake is.
+        if let Some(refused) = dial.misdirects() {
+            return Err(HttpError::misdirecting(&dial.place(), refused));
+        }
         let wire = self.wire(&dial, Carrying::Https).await?;
         let stream = NativeStream::new(wire, &dial, self.tls.clone(), self.connect);
         // The rule `Egress` holds every stream to, held here as well, so a
