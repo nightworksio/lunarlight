@@ -366,9 +366,11 @@ type Activity struct {
 // writes it, names the service the activity is answered through, which the
 // activity names too, as its `serviceUrl`, and the caller holds the one to
 // the other. The token is sent with every activity while it lasts, about
-// an hour, so it says nothing of which activity this is: a replay is told
-// by the activity's own `id`. It refuses one that is not accepted with a
-// [*RefusedError].
+// an hour, so it says nothing of which activity this is: one the Connector
+// sends again is told by the activity's own `id`. That refuses no replay, as
+// nothing signs the body: whoever has seen the token writes any `id` they
+// like for as long as it lasts. It refuses a token that is not accepted with
+// a [*RefusedError].
 func CheckBotFramework(activity Activity) (*IDToken, error) {
 	var secrets []secret.Secret
 	request := map[string]any{
