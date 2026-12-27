@@ -16,6 +16,10 @@ import { type HttpRequest, exposedBody } from '@nightworksio/lunarlight-http';
  * It is no `HttpRequest`: its URL, its headers' values and its body are plain text, and it has no
  * bound to read an answer within, so no client takes it. A request with a credential left empty is
  * refused where it is written. It holds no credential, so it is shown as it is.
+ *
+ * The endpoint is shown as the caller wrote it, its query with it, since what a dry run is for is to
+ * say where the request goes. One with a login in it is refused; a key the caller put in its query
+ * would be shown.
  */
 export interface Preview {
     /** Its method: `POST`, as every request's here. */

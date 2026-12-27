@@ -125,6 +125,10 @@ function within(at: number, now: number, lasts: number): boolean {
  * It is held in memory, as one value for each provider: nothing here is global, and what sends and
  * the clock are handed over with each call. Who comes while a request is under way waits for that
  * one, so what sends gives a request up after a time of its own.
+ *
+ * The URL the keys are fetched from is no secret, since the provider publishes it in its metadata,
+ * nor is a key's public half, which it publishes for whoever checks its tokens. A private or a
+ * shared key, which no provider should publish, is shown as its redaction.
  */
 export class ProviderKeys {
     /**

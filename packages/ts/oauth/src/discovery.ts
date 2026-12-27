@@ -132,6 +132,9 @@ export function fetching(url: string): HttpRequest {
  * most often, reads that one and leaves the rest unread rather than be refused for them. A refusal
  * names the endpoint, {@link Failure.endpoint}, and what is wrong with its URL,
  * {@link Failure.fault}.
+ *
+ * None of it is a credential, so its URLs may be shown whole. The service publishes them to anybody
+ * who asks, before anybody signs in, and an endpoint with a login in its URL is refused.
  */
 export class Metadata {
     /** The issuer, as it was asked for and named. */
