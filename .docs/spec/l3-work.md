@@ -84,6 +84,11 @@ an application, and a program takes each with no crate of Moth, as
   program without the column counts no claim, so it is stopped before the
   migration runs: beside one, two consumers may each write what came of one
   message.
+- **What is done is let go of.** A message that is done keeps its row,
+  without its body, for a day or what `SqlQueue::remembering` says, so that
+  one sent again is known. The transaction that says a message is done
+  deletes the two oldest rows done longer ago, so the table holds no more of
+  them than are done in that while. `forget` deletes all of them at once.
 - Messages are claimed in the order they are due and handed over in the
   order they were sent, but two consumers handle their batches at once, so
   the table is not first in, first out.

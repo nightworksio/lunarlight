@@ -251,7 +251,8 @@ and a host whose events may each reach another process refuses it.
 A message that is done leaves a mark, so that one sent again is known: for a
 day in a store, for an hour in memory, or as long as `remembering` says. The
 queue lets go of older ones itself, some with each batch it hands over.
-`Backlog::forget` lets go of all of them at once.
+`Backlog::forget` lets go of all of them at once. `SqlQueue` does the same
+with the rows of what is done, after a day.
 
 | Host | How it is polled |
 |---|---|
