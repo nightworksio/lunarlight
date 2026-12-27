@@ -1,0 +1,75 @@
+# Why a request was refused, in one sentence for the log
+# and then in three for whoever sent it: what happened, what it means and what to
+# do.
+
+[refused.ungranted]
+note = "The link is one the application made for one file, and holds a grant that lets a request read or write it."
+message = "the request has no grant that lets it"
+
+[refused.too_large]
+note = "The upload is a file a request sends."
+message = "the upload is larger than it may be"
+
+[refused.media_type]
+note = "The upload is a file a request sends; its media type is such as image/png."
+message = "the upload was not sent as the media type it is held to"
+
+[refused.checksum]
+note = "The upload is a file a request sends; its checksum is a number made of its bytes."
+message = "the upload is not the bytes its checksum is of"
+
+[refused.crowded]
+note = "The files are uploads of several people at the same time."
+message = "too many files are being sent at once"
+
+[refused.failed]
+note = "The disk or the bucket the file is kept in refused it."
+message = "the file could not be read or written"
+
+[explained.ungranted.what]
+note = "The link is one the application made for one file, and holds a grant that lets a request read or write it."
+message = "The link does not let this request read or write the file."
+
+[explained.ungranted.means]
+note = "The link is one the application made for one file, and holds a grant that lets a request read or write it."
+message = "Nothing was read or written."
+
+[explained.ungranted.todo]
+note = "A method is how a request asks, such as GET or PUT."
+message = "Ask for a new link: one is for one file, one method and a short time."
+
+[explained.upload.what]
+note = "The link is one the application made for one file, and holds a grant that lets a request read or write it."
+message = "The file is not the one its link is for."
+
+[explained.upload.means]
+note = "The file is an upload."
+message = "It was not kept, and a file that was there is there still."
+
+[explained.upload.todo]
+note = "Content-Type is the name of a header, and stays as it is."
+message = "Send the file the link was asked for, with the Content-Type it names."
+
+[explained.crowded.what]
+note = "The files are uploads of several people at the same time."
+message = "Too many files are being sent at once."
+
+[explained.crowded.means]
+note = "The file is an upload."
+message = "This one was not kept, and a file that was there is there still."
+
+[explained.crowded.todo]
+note = "The answer says in a header how long to wait."
+message = "Send it again after the wait the answer names."
+
+[explained.failed.what]
+note = "The disk or the bucket the file is kept in refused it."
+message = "The file could not be read or written."
+
+[explained.failed.means]
+note = "A file is written whole or not at all."
+message = "The file at its place is whole: the one that was there, or the new one."
+
+[explained.failed.todo]
+note = "The disk or the bucket the file is kept in refused it."
+message = "Try again later."

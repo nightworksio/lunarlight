@@ -134,6 +134,9 @@
 
 mod asked;
 pub mod conformance;
+// Written by the generator, and laid out as it lays a file out.
+#[rustfmt::skip]
+mod messages;
 mod places;
 #[cfg(feature = "problem")]
 mod problem;
@@ -142,3 +145,12 @@ mod served;
 
 pub use refused::FileRefused;
 pub use served::{AppFiles, Served};
+
+/// The files of this crate's catalog, each its name and its text, for
+/// `lunarlight_catalog::Catalog::read`. By it an application puts
+/// a refused request for a file into its reader's language.
+pub const MESSAGES: [(&str, &str); 3] = [
+    ("catalog.toml", include_str!("../messages/catalog.toml")),
+    ("en.toml", include_str!("../messages/en.toml")),
+    ("nl.toml", include_str!("../messages/nl.toml")),
+];

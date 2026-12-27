@@ -8,13 +8,15 @@ use crate::FileRefused;
 /// was is in the log alone, so its sentence, the detail, does not say.
 impl Explain for FileRefused {
     fn explain(&self, code: Code) -> Problem {
-        Problem::of(code, self.explained(), self)
+        let [what, means, todo] = self.explained();
+        Problem::saying(code, &what, &means, &todo).detailed(self)
     }
 }
 
 #[cfg(test)]
 mod tests {
     use lunarlight_files::GrantError;
+    use lunarlight_said::Sentence;
 
     use super::*;
 
@@ -30,7 +32,7 @@ mod tests {
         assert_eq!(problem.code(), REFUSED);
         assert_eq!(
             [problem.what(), problem.means(), problem.todo()],
-            refused.explained()
+            refused.explained().each_ref().map(Sentence::english)
         );
         assert_eq!(problem.detail(), Some(refused.to_string().as_str()));
     }

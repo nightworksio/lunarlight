@@ -31,6 +31,8 @@ lunarlight-http.workspace = true
 lunarlight-moth.workspace = true
 # What a refusal explains itself as, with the `problem` feature.
 lunarlight-problem = { workspace = true, optional = true }
+# What a refusal is told of as: a message's id and its English.
+lunarlight-said.workspace = true
 lunarlight-secret.workspace = true
 
 [dev-dependencies]

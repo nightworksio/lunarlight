@@ -1,11 +1,12 @@
 //! Why a request for a file was refused.
 
-use std::fmt;
-
 use http::header::RETRY_AFTER;
 use http::{HeaderValue, StatusCode};
 use lunarlight_files::{FilesError, GrantError, UploadError};
 use lunarlight_moth::{Answer, Answered, FeatureRefusal, Refusal};
+use lunarlight_said::Sentence;
+
+use crate::messages;
 
 /// How many seconds a client is told to wait where there is no place for its
 /// upload: longer than a small file takes, and short beside a large one.
@@ -68,42 +69,45 @@ impl FileRefused {
     }
 
     /// What happened, what it means and what to do.
-    pub(crate) const fn explained(self) -> [&'static str; 3] {
+    pub(crate) const fn explained(self) -> [Sentence<'static>; 3] {
         match self {
             Self::Ungranted(_) => [
-                "The link does not let this request read or write the file.",
-                "Nothing was read or written.",
-                "Ask for a new link: one is for one file, one method and a short time.",
+                messages::explained_ungranted_what(),
+                messages::explained_ungranted_means(),
+                messages::explained_ungranted_todo(),
             ],
             Self::Upload(_) => [
-                "The file is not the one its link is for.",
-                "It was not kept, and a file that was there is there still.",
-                "Send the file the link was asked for, with the Content-Type it names.",
+                messages::explained_upload_what(),
+                messages::explained_upload_means(),
+                messages::explained_upload_todo(),
             ],
             Self::Crowded(_) => [
-                "Too many files are being sent at once.",
-                "This one was not kept, and a file that was there is there still.",
-                "Send it again after the wait the answer names.",
+                messages::explained_crowded_what(),
+                messages::explained_crowded_means(),
+                messages::explained_crowded_todo(),
             ],
             Self::Failed(_) => [
-                "The file could not be read or written.",
-                "The file at its place is whole: the one that was there, or the new one.",
-                "Try again later.",
+                messages::explained_failed_what(),
+                messages::explained_failed_means(),
+                messages::explained_failed_todo(),
             ],
+        }
+    }
+
+    /// It in one sentence, which says nothing of the file.
+    const fn message(self) -> Sentence<'static> {
+        match self {
+            Self::Ungranted(_) => messages::refused_ungranted(),
+            Self::Upload(UploadError::TooLarge) => messages::refused_too_large(),
+            Self::Upload(UploadError::MediaType) => messages::refused_media_type(),
+            Self::Upload(_) => messages::refused_checksum(),
+            Self::Crowded(_) => messages::refused_crowded(),
+            Self::Failed(_) => messages::refused_failed(),
         }
     }
 }
 
-impl fmt::Display for FileRefused {
-    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
-        match self {
-            Self::Ungranted(_) => f.write_str("the request has no grant that lets it"),
-            Self::Upload(upload) => upload.fmt(f),
-            Self::Crowded(_) => f.write_str("too many files are being sent at once"),
-            Self::Failed(_) => f.write_str("the file could not be read or written"),
-        }
-    }
-}
+lunarlight_said::says!(FileRefused);
 
 impl std::error::Error for FileRefused {}
 
@@ -127,10 +131,9 @@ impl From<&FilesError> for FileRefused {
 
 impl From<FileRefused> for FeatureRefusal {
     fn from(refused: FileRefused) -> Self {
-        let [what, means, todo] = refused.explained();
         let feature = Self::new(refused, refused.kind(), refused.status())
             .because(Some(refused.cause()))
-            .explained(what, means, todo);
+            .saying(refused.message(), refused.explained());
         if let FileRefused::Crowded(_) = refused {
             return feature.header(RETRY_AFTER, HeaderValue::from_static(WAIT));
         }
@@ -196,6 +199,14 @@ mod tests {
             }
             let said = refused.to_string();
             assert!(!said.is_empty() && !said.contains("ada"), "{said}");
+        }
+        // What is wrong with an upload is said in the words of its check.
+        for upload in [
+            UploadError::TooLarge,
+            UploadError::MediaType,
+            UploadError::Checksum,
+        ] {
+            assert_eq!(FileRefused::from(upload).to_string(), upload.to_string());
         }
         let forged = FileRefused::from(GrantError::Forged).to_string();
         assert_eq!(forged, FileRefused::from(GrantError::Expired).to_string());
