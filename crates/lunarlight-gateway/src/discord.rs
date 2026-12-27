@@ -316,7 +316,7 @@ impl fmt::Debug for Resumable {
         f.debug_struct("Resumable")
             .field("id", &self.id)
             .field("sequence", &self.sequence)
-            .field("url", &self.url())
+            .field("url", &self.url.as_ref().map(ToString::to_string))
             .finish()
     }
 }

@@ -857,3 +857,62 @@ fn an_app_level_token_a_header_cannot_carry_as_it_is_is_refused_when_it_is_given
         assert_eq!(refused.reason(), Reason::BadToken, "{given:?}");
     }
 }
+
+#[test]
+fn a_connection_to_open_is_shown_without_its_ticket() {
+    let effect = Effect::Connect {
+        link: Link::new(1),
+        address: SecretText::plain(ADDRESS),
+    };
+    assert_eq!(
+        format!("{effect:?}"),
+        "Connect { link: Link(1), address: \"wss://wss-primary.slack.com/link/?[REDACTED]\" }"
+    );
+}
+
+#[test]
+fn each_effect_is_shown_with_what_it_holds() {
+    let envelope = Envelope {
+        id: "e-1".to_owned(),
+        kind: "events_api".to_owned(),
+        payload: "{}".to_owned(),
+        accepts_response_payload: false,
+        retry_attempt: 0,
+        retry_reason: None,
+    };
+    let error = Error::new(Reason::Outside);
+    let frame = SecretText::plain("{}");
+    for (effect, shown) in [
+        (
+            Effect::Send {
+                link: FIRST,
+                frame: frame.clone(),
+            },
+            format!("Send {{ link: Link(1), frame: {frame:?} }}"),
+        ),
+        (
+            Effect::Close {
+                link: FIRST,
+                code: 1000,
+            },
+            "Close { link: Link(1), code: 1000 }".to_owned(),
+        ),
+        (
+            Effect::Hello {
+                connections: Some(2),
+            },
+            "Hello { connections: Some(2) }".to_owned(),
+        ),
+        (
+            Effect::Envelope(envelope.clone()),
+            format!("Envelope({envelope:?})"),
+        ),
+        (
+            lost(None, Lost::Silent, 1000),
+            "Lost { link: None, cause: Silent, wait: 1s }".to_owned(),
+        ),
+        (Effect::Stop(error.clone()), format!("Stop({error:?})")),
+    ] {
+        assert_eq!(format!("{effect:?}"), shown);
+    }
+}

@@ -300,7 +300,7 @@ impl Link {
 }
 
 /// What the caller does next, as a session tells it.
-#[derive(Debug, Clone, PartialEq, Eq)]
+#[derive(Clone, PartialEq, Eq)]
 #[non_exhaustive]
 pub enum Effect {
     /// Send this request, and hand what it came to to
@@ -352,6 +352,43 @@ pub enum Effect {
     },
     /// The session stopped, and asking again cannot help.
     Stop(Error),
+}
+
+/// Each effect with what it holds, and where a connection opens without its
+/// query, which holds the ticket.
+impl fmt::Debug for Effect {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        match self {
+            Self::Open(request) => f.debug_tuple("Open").field(request).finish(),
+            Self::Connect { link, address } => f
+                .debug_struct("Connect")
+                .field("link", link)
+                .field("address", &address.without_credentials())
+                .finish(),
+            Self::Send { link, frame } => f
+                .debug_struct("Send")
+                .field("link", link)
+                .field("frame", frame)
+                .finish(),
+            Self::Close { link, code } => f
+                .debug_struct("Close")
+                .field("link", link)
+                .field("code", code)
+                .finish(),
+            Self::Hello { connections } => f
+                .debug_struct("Hello")
+                .field("connections", connections)
+                .finish(),
+            Self::Envelope(envelope) => f.debug_tuple("Envelope").field(envelope).finish(),
+            Self::Lost { link, cause, wait } => f
+                .debug_struct("Lost")
+                .field("link", link)
+                .field("cause", cause)
+                .field("wait", wait)
+                .finish(),
+            Self::Stop(error) => f.debug_tuple("Stop").field(error).finish(),
+        }
+    }
 }
 
 /// Whether a session is after a connection.
