@@ -1,7 +1,7 @@
 # TODO: what the kit and the framework grow
 
 Work packages P9.130 to P9.156, P9.163 to P9.170, P9.173 to P9.186, P9.189 to
-P9.199, P9.210 to P9.217 and P9.219 to P9.223: what a self-hosted application, its clients
+P9.199, P9.210 to P9.217 and P9.219 to P9.224: what a self-hosted application, its clients
 and its plugins need of the kit. [TODO.md](../../TODO.md) holds the order, the
 rules and every other package. Each box lands whole, with its vectors, its
 twins and its docs, as a pull request of its own or a stack of them.
@@ -487,3 +487,8 @@ twins and its docs, as a pull request of its own or a stack of them.
       another. `whole` is false where the forge, or a registry, counts more
       than was listed, and of as many files as GitHub lists of a pull request.
       Rust and TypeScript, with vectors in `forge` and `registry`.
+- [ ] **P9.224 `secret`: what showing a URL costs.** (agent:
+      `lunarlight-extractor`, S) A URL of 8 KB made of words is shown in a
+      tenth of the time or less, with each answer the same: a segment too
+      short to be a key, or of one kind of characters, is let go before a
+      list is read. In Rust, TypeScript, Go and Python.
