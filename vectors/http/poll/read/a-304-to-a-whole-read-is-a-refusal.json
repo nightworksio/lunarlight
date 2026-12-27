@@ -1,0 +1,48 @@
+{
+  "component": "http",
+  "case": "poll/read/a-304-to-a-whole-read-is-a-refusal",
+  "input": {
+    "cursor": {
+      "etag": "\"1\"",
+      "last_modified": "Thu, 01 Jan 2026 00:00:00 GMT",
+      "mark": "2026-01-01T00:00:00Z",
+      "seen": [
+        "a"
+      ]
+    },
+    "most_pages": 4,
+    "remembered": 500,
+    "pages": [
+      {
+        "status": 304,
+        "headers": [
+          [
+            "ETag",
+            "\"2\""
+          ]
+        ],
+        "items": [],
+        "after": "page"
+      }
+    ],
+    "whole": true
+  },
+  "expect": {
+    "ok": {
+      "asked": [],
+      "pages": 1,
+      "changed": true,
+      "cut": false,
+      "newest": null,
+      "found": [],
+      "cursor": {
+        "etag": "\"1\"",
+        "last_modified": "Thu, 01 Jan 2026 00:00:00 GMT",
+        "mark": "1767225600000000000",
+        "seen": [
+          "a"
+        ]
+      }
+    }
+  }
+}
