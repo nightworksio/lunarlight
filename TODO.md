@@ -93,7 +93,7 @@ It needs the rulesets, a GitHub App with `TRAIN_APP_ID` and
 ## P0 — Skeleton (agent: `lunarlight-architect`)
 
 - [x] **P0.1 Workspace.** The workspace manifest, the tool configurations and the `justfile`.
-- [x] **P0.2 Licence.** `LICENSE-APACHE`, `LICENSE-MIT`, `NOTICE.md`, `SECURITY.md`, `CONTRIBUTING.md` and `CODE_OF_CONDUCT.md`.
+- [x] **P0.2 Licence.** `LICENSE-APACHE`, `LICENSE-MIT`, `NOTICE.md`, `ETHICS.md`, `SECURITY.md`, `CONTRIBUTING.md` and `CODE_OF_CONDUCT.md`.
 - [x] **P0.3 Empty component crates** for every crate in SPEC §3.
 - [x] **P0.4 `lunarlight-arch`**, the tests of the rules in SPEC §2.1.
 - [x] **P0.5 CI**, with the CodeQL and Scorecard workflows.

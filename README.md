@@ -133,7 +133,7 @@ self::assertSame('it is <gone>', $handler->getRecords()[0]->message);
 
 ## <picture><source media="(prefers-color-scheme: dark)" srcset=".docs/brand/heading-dark.svg"><img alt="" src=".docs/brand/heading-light.svg" width="18" height="18"></picture> Licence
 
-**Open source** under the [MIT licence](LICENSE-MIT) or the [Apache License 2.0](LICENSE-APACHE), as you choose.
+**Open source** under the [MIT licence](LICENSE-MIT) or the [Apache License 2.0](LICENSE-APACHE), as you choose. [ETHICS.md](ETHICS.md) says what we ask of whoever uses the code: it is a request, and no part of either licence.
 
 <p align="center">
   <a href="https://lunarlight.build"><img alt="Lunarlight's mark, a crescent moon whose dark side is a frame of tiles, one of them lit" src=".docs/brand/lunarlight-mark.svg" width="32"></a>

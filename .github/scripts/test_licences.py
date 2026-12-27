@@ -2,7 +2,9 @@
 python3 -m unittest discover .github/scripts
 
 The texts are held word for word, since one word more is another licence.
-Every manifest names both (ADR-0004). licences.py is run over archives made
+Every manifest names both, and none of them, no licence and no notice, names
+ETHICS.md: that page is a request, and a licence that named it would be read
+as setting a condition (ADR-0004). licences.py is run over archives made
 here."""
 import hashlib
 import io
@@ -60,6 +62,18 @@ class Texts(unittest.TestCase):
         text = (ROOT / "LICENSE-MIT").read_text()
         self.assertEqual(text.count(HOLDER), 1)
         self.assertEqual(sha256(text.replace(HOLDER, "Copyright (c) <year> <copyright holders>")), MIT)
+
+    def test_no_licence_and_no_notice_names_the_request(self):
+        for path in tracked("*LICENSE*", "*NOTICE*"):
+            with self.subTest(path=path):
+                self.assertNotIn("ethics", (ROOT / path).read_text().lower())
+
+    def test_the_request_says_that_it_is_one(self):
+        page = (ROOT / "ETHICS.md").read_text()
+        self.assertIn("**This page is a request, and no part of either licence.**", page)
+        for word in ("must", "shall", "may not", "you agree", "required"):
+            with self.subTest(word=word):
+                self.assertNotIn(word, page.lower())
 
 
 class Manifests(unittest.TestCase):

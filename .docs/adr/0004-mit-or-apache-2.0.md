@@ -34,6 +34,11 @@ application, whose own licence is usually a permissive one.
 5. **A contribution is made under both licences,** as section 5 of the
    Apache License has it, with no agreement to sign (`CONTRIBUTING.md`).
 
+6. **What the project hopes its code is used for is a request, on a page of
+   its own, [`ETHICS.md`](../../ETHICS.md).** It is no part of either
+   licence and binds nobody. No licence text, licence field or notice names
+   it, which a test holds.
+
 ## Why
 
 - **It is what the ecosystem expects.** Most Rust crates are under these two,
@@ -51,7 +56,8 @@ application, whose own licence is usually a permissive one.
 **There is no limit on what the code is used for.** The Open Source
 Definition allows none, so a licence that sets one is not an open-source
 licence. Somebody may use this code for what the project would refuse to
-help with.
+help with. What is left to the project is to ask, and to keep its own time,
+support and name away from it, which `ETHICS.md` does.
 
 ## Alternatives
 
@@ -89,4 +95,5 @@ Lunarlight crate where its `cargo deny` allows either licence.
 ## Related
 
 - [`NOTICE.md`](../../NOTICE.md): the attributions
+- [`ETHICS.md`](../../ETHICS.md): the request
 - [SPEC](../../SPEC.md) 1.5

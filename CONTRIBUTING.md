@@ -15,6 +15,9 @@ submitted for inclusion in the work by you, as defined in the Apache-2.0
 license, shall be dual licensed as above, without any additional terms or
 conditions.
 
+[ETHICS.md](ETHICS.md) says what we ask of whoever uses the code, and what
+we do not help with. It is a request, and no term of a contribution.
+
 ## Setup
 
 - **Rust through rustup.** `rust-toolchain.toml` pins the toolchain, with

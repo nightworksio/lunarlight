@@ -84,7 +84,8 @@ HTTP fixtures, and `doctor` reports.
 - Public from the first commit at `github.com/nightworksio/lunarlight`.
 - **`MIT OR Apache-2.0`**, as whoever takes it chooses (`LICENSE-MIT`,
   `LICENSE-APACHE`, ADR-0004). `NOTICE.md` holds the attributions of what
-  others wrote.
+  others wrote. `ETHICS.md` is a request about how the code is used, and no
+  part of either licence.
 - Crates: `publish = false` until 0.1.0. At 0.1.0, publish to crates.io,
   Packagist (`nightworksio/lunarlight`), npm (TS + wasm), PyPI (the
   Python extension and packages, by trusted publishing) and the Go module
