@@ -139,6 +139,17 @@ nothing prints one.
   `end_others` begin no session again that was signed out of. So the record of
   a session ended with its subject's others is left to the sweep: `end_others`
   reads one that is gone as a sign-out.
+- **A sign-out as a session is renewed.** The new record is written first, and
+  a mark then in place of the old one, only over what was read. Where a
+  sign-out took the old one, the new one is removed and the answer is
+  `no_session`. A sign-out that finds the mark ends what it names, over 32
+  renewals at most, and past them says that the store did not answer.
+- **What the mark is.** It holds the SHA-256 the new record is kept under,
+  which opens nothing, and ends in five minutes: a request that carries the old
+  id follows it until then, and one that found the session before follows it
+  while it is kept. Every other reader finds no session, and the sweep removes
+  it an hour after it ended. A renewal cut short leaves the old session, and a
+  new one whose id nobody has, which its idle time ends.
 - **A verification.** The link says that its reader has the mailbox, and not
   that they asked for the account: anybody asks for one by any address, with
   a password of their own. So an account that has a password is verified by
