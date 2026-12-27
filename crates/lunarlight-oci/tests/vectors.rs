@@ -61,6 +61,12 @@
 //!   most read. `expect` is `{ "ok": { "referrers", "asked" } }`: each
 //!   referrer as `{ "media_type", "digest", "size", "artifact_type",
 //!   "annotations" }`, and the URL of every request asked for.
+//! - `signatures/…`: the signatures kept beside `subject` are fetched, of
+//!   the same repository. `input` is `{ "subject", "answers" }` as in
+//!   `referrers/…`. `expect` is `{ "ok": { "signatures", "asked" } }`: each
+//!   as `{ "form", "media_type", "digest", "annotations", "bytes" }`, its
+//!   form `bundle`, `signature` or `attestation` and its bytes as text, and
+//!   the URL of every request asked for.
 //! - `credentials/…`: a registry at `https://registry.example` is given
 //!   `username` and `password`, and a manifest of `acme/app` it is asked
 //!   for is answered `401` with `Basic realm="Registry"`. `input` is `{
@@ -479,6 +485,36 @@ mod runner {
         }
     }
 
+    fn signatures(input: Json) -> Answer {
+        let input: Referring = serde_json::from_value(input).unwrap();
+        let registry = Registry::at("https://registry.example")?;
+        let mut session = Session::pull(&registry, "acme/app")?;
+        let subject = Digest::parse(&input.subject)?;
+        let mut flow = session.signatures(&subject);
+        let mut asked = vec![flow.start().url.expose().to_string()];
+        for page in input.answers {
+            match flow.answer(response(page.status, Vec::new(), &page.body))? {
+                Step::Send(request) => asked.push(request.url.expose().to_string()),
+                Step::Done(found) => {
+                    let found: Vec<Json> = found
+                        .iter()
+                        .map(|signed| {
+                            json!({
+                                "form": signed.form().as_str(),
+                                "media_type": signed.layer().media_type(),
+                                "digest": signed.layer().digest().to_string(),
+                                "annotations": signed.annotations(),
+                                "bytes": String::from_utf8(signed.bytes().to_vec()).unwrap(),
+                            })
+                        })
+                        .collect();
+                    return Ok(json!({ "signatures": found, "asked": asked }));
+                }
+            }
+        }
+        panic!("the flow asked for more than the case answers: {asked:?}");
+    }
+
     fn referrers(input: Json) -> Answer {
         let input: Referring = serde_json::from_value(input).unwrap();
         let mut limits = Limits::default();
@@ -662,6 +698,7 @@ mod runner {
             Some("tags") => tags(input),
             Some("catalog") => catalog(input),
             Some("referrers") => referrers(input),
+            Some("signatures") => signatures(input),
             Some("exists") => exists(input),
             Some("blob") => blob(input),
             Some("mount") => mount(input),

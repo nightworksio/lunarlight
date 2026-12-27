@@ -1,0 +1,51 @@
+{
+  "component": "oci",
+  "case": "signatures/an-attestation-as-a-referrer",
+  "input": {
+    "subject": "sha256:44136fa355b3678a1146ad16f7e8649e94fb4fc21fe77e8310c060f61caaff8a",
+    "answers": [
+      {
+        "status": 200,
+        "body": "{\"schemaVersion\":2,\"mediaType\":\"application/vnd.oci.image.index.v1+json\",\"manifests\":[{\"mediaType\":\"application/vnd.oci.image.manifest.v1+json\",\"digest\":\"sha256:05770d214301df5c6eb50662ab0d0a39639a48e15be18641c3a1aa4f189740f3\",\"size\":451,\"artifactType\":\"application/vnd.in-toto+json\"}]}"
+      },
+      {
+        "status": 404,
+        "body": ""
+      },
+      {
+        "status": 404,
+        "body": ""
+      },
+      {
+        "status": 200,
+        "body": "{\"schemaVersion\":2,\"mediaType\":\"application/vnd.oci.image.manifest.v1+json\",\"config\":{\"mediaType\":\"application/vnd.oci.empty.v1+json\",\"digest\":\"sha256:44136fa355b3678a1146ad16f7e8649e94fb4fc21fe77e8310c060f61caaff8a\",\"size\":2},\"layers\":[{\"mediaType\":\"application/vnd.dsse.envelope.v1+json\",\"digest\":\"sha256:22faa0df107beb5ba68a18c480ec75066cbd8af74238e2dafaeeae3e5d4c272f\",\"size\":14,\"annotations\":{\"dev.sigstore.cosign/certificate\":\"a certificate\"}}]}"
+      },
+      {
+        "status": 200,
+        "body": "{\"payload\":\"\"}"
+      }
+    ]
+  },
+  "expect": {
+    "ok": {
+      "signatures": [
+        {
+          "form": "attestation",
+          "media_type": "application/vnd.dsse.envelope.v1+json",
+          "digest": "sha256:22faa0df107beb5ba68a18c480ec75066cbd8af74238e2dafaeeae3e5d4c272f",
+          "annotations": {
+            "dev.sigstore.cosign/certificate": "a certificate"
+          },
+          "bytes": "{\"payload\":\"\"}"
+        }
+      ],
+      "asked": [
+        "https://registry.example/v2/acme/app/referrers/sha256:44136fa355b3678a1146ad16f7e8649e94fb4fc21fe77e8310c060f61caaff8a",
+        "https://registry.example/v2/acme/app/manifests/sha256-44136fa355b3678a1146ad16f7e8649e94fb4fc21fe77e8310c060f61caaff8a.sig",
+        "https://registry.example/v2/acme/app/manifests/sha256-44136fa355b3678a1146ad16f7e8649e94fb4fc21fe77e8310c060f61caaff8a.att",
+        "https://registry.example/v2/acme/app/manifests/sha256:05770d214301df5c6eb50662ab0d0a39639a48e15be18641c3a1aa4f189740f3",
+        "https://registry.example/v2/acme/app/blobs/sha256:22faa0df107beb5ba68a18c480ec75066cbd8af74238e2dafaeeae3e5d4c272f"
+      ]
+    }
+  }
+}

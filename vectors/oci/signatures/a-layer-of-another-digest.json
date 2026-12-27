@@ -1,0 +1,28 @@
+{
+  "component": "oci",
+  "case": "signatures/a-layer-of-another-digest",
+  "input": {
+    "subject": "sha256:44136fa355b3678a1146ad16f7e8649e94fb4fc21fe77e8310c060f61caaff8a",
+    "answers": [
+      {
+        "status": 200,
+        "body": "{\"schemaVersion\":2,\"mediaType\":\"application/vnd.oci.image.index.v1+json\",\"manifests\":[]}"
+      },
+      {
+        "status": 404,
+        "body": ""
+      },
+      {
+        "status": 200,
+        "body": "{\"schemaVersion\":2,\"mediaType\":\"application/vnd.oci.image.manifest.v1+json\",\"config\":{\"mediaType\":\"application/vnd.oci.empty.v1+json\",\"digest\":\"sha256:44136fa355b3678a1146ad16f7e8649e94fb4fc21fe77e8310c060f61caaff8a\",\"size\":2},\"layers\":[{\"mediaType\":\"application/vnd.dsse.envelope.v1+json\",\"digest\":\"sha256:22faa0df107beb5ba68a18c480ec75066cbd8af74238e2dafaeeae3e5d4c272f\",\"size\":14,\"annotations\":{\"dev.sigstore.cosign/certificate\":\"a certificate\"}}]}"
+      },
+      {
+        "status": 200,
+        "body": "{\"pbyload\":\"\"}"
+      }
+    ]
+  },
+  "expect": {
+    "error": "wrong_digest"
+  }
+}

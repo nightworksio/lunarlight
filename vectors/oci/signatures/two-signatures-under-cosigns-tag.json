@@ -1,0 +1,65 @@
+{
+  "component": "oci",
+  "case": "signatures/two-signatures-under-cosigns-tag",
+  "input": {
+    "subject": "sha256:44136fa355b3678a1146ad16f7e8649e94fb4fc21fe77e8310c060f61caaff8a",
+    "answers": [
+      {
+        "status": 200,
+        "body": "{\"schemaVersion\":2,\"mediaType\":\"application/vnd.oci.image.index.v1+json\",\"manifests\":[]}"
+      },
+      {
+        "status": 200,
+        "body": "{\"schemaVersion\":2,\"mediaType\":\"application/vnd.oci.image.manifest.v1+json\",\"config\":{\"mediaType\":\"application/vnd.oci.empty.v1+json\",\"digest\":\"sha256:44136fa355b3678a1146ad16f7e8649e94fb4fc21fe77e8310c060f61caaff8a\",\"size\":2},\"layers\":[{\"mediaType\":\"application/vnd.dev.cosign.simplesigning.v1+json\",\"digest\":\"sha256:39a046f1e0078959a6b16296eac96ad6da16ed5e79c69d398bfe11d975e9afaf\",\"size\":15,\"annotations\":{\"dev.cosignproject.cosign/signature\":\"c2ln\"}},{\"mediaType\":\"application/vnd.dev.cosign.simplesigning.v1+json\",\"digest\":\"sha256:ab9c8ef12ae73cc16a8ba6d1cfb863e8e1b2a19f2cc11cff5af3d4e6fdfb03c5\",\"size\":25,\"annotations\":{\"dev.cosignproject.cosign/signature\":\"c2lnMg==\"}}]}"
+      },
+      {
+        "status": 404,
+        "body": ""
+      },
+      {
+        "status": 200,
+        "body": "{\"schemaVersion\":2,\"mediaType\":\"application/vnd.oci.image.manifest.v1+json\",\"config\":{\"mediaType\":\"application/vnd.oci.empty.v1+json\",\"digest\":\"sha256:44136fa355b3678a1146ad16f7e8649e94fb4fc21fe77e8310c060f61caaff8a\",\"size\":2},\"layers\":[{\"mediaType\":\"application/vnd.dev.cosign.simplesigning.v1+json\",\"digest\":\"sha256:39a046f1e0078959a6b16296eac96ad6da16ed5e79c69d398bfe11d975e9afaf\",\"size\":15,\"annotations\":{\"dev.cosignproject.cosign/signature\":\"c2ln\"}},{\"mediaType\":\"application/vnd.dev.cosign.simplesigning.v1+json\",\"digest\":\"sha256:ab9c8ef12ae73cc16a8ba6d1cfb863e8e1b2a19f2cc11cff5af3d4e6fdfb03c5\",\"size\":25,\"annotations\":{\"dev.cosignproject.cosign/signature\":\"c2lnMg==\"}}]}"
+      },
+      {
+        "status": 200,
+        "body": "{\"critical\":{}}"
+      },
+      {
+        "status": 200,
+        "body": "{\"critical\":{\"image\":{}}}"
+      }
+    ]
+  },
+  "expect": {
+    "ok": {
+      "signatures": [
+        {
+          "form": "signature",
+          "media_type": "application/vnd.dev.cosign.simplesigning.v1+json",
+          "digest": "sha256:39a046f1e0078959a6b16296eac96ad6da16ed5e79c69d398bfe11d975e9afaf",
+          "annotations": {
+            "dev.cosignproject.cosign/signature": "c2ln"
+          },
+          "bytes": "{\"critical\":{}}"
+        },
+        {
+          "form": "signature",
+          "media_type": "application/vnd.dev.cosign.simplesigning.v1+json",
+          "digest": "sha256:ab9c8ef12ae73cc16a8ba6d1cfb863e8e1b2a19f2cc11cff5af3d4e6fdfb03c5",
+          "annotations": {
+            "dev.cosignproject.cosign/signature": "c2lnMg=="
+          },
+          "bytes": "{\"critical\":{\"image\":{}}}"
+        }
+      ],
+      "asked": [
+        "https://registry.example/v2/acme/app/referrers/sha256:44136fa355b3678a1146ad16f7e8649e94fb4fc21fe77e8310c060f61caaff8a",
+        "https://registry.example/v2/acme/app/manifests/sha256-44136fa355b3678a1146ad16f7e8649e94fb4fc21fe77e8310c060f61caaff8a.sig",
+        "https://registry.example/v2/acme/app/manifests/sha256-44136fa355b3678a1146ad16f7e8649e94fb4fc21fe77e8310c060f61caaff8a.att",
+        "https://registry.example/v2/acme/app/manifests/sha256:f6f45356bb3c41342461c635a0929bfedfce11342a308d1b481af85fbd0af912",
+        "https://registry.example/v2/acme/app/blobs/sha256:39a046f1e0078959a6b16296eac96ad6da16ed5e79c69d398bfe11d975e9afaf",
+        "https://registry.example/v2/acme/app/blobs/sha256:ab9c8ef12ae73cc16a8ba6d1cfb863e8e1b2a19f2cc11cff5af3d4e6fdfb03c5"
+      ]
+    }
+  }
+}
