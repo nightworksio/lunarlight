@@ -44,10 +44,10 @@ impl Remedy {
     /// The remedy, naming where it is done: a command to run, a page or a
     /// setting. It is the same in every language, and is in the document, so
     /// it is for the problem's reader to see. Any credential in it is
-    /// withheld.
+    /// withheld, and an empty place is none.
     #[must_use]
     pub fn at(mut self, place: &str) -> Self {
-        self.place = Some(Quoted::new(place));
+        self.place = quoted(place);
         self
     }
 
@@ -78,6 +78,12 @@ impl Remedy {
             ..self.clone()
         })
     }
+}
+
+/// `text` with any credential in it withheld, or nothing where it is empty:
+/// a member that is there with nothing in it says less than none.
+pub(crate) fn quoted(text: &str) -> Option<Quoted> {
+    (!text.is_empty()).then(|| Quoted::new(text))
 }
 
 impl Serialize for Remedy {

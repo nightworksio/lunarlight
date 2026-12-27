@@ -29,6 +29,15 @@
 //!   take a member of its `members`, or whose cause does not, is refused
 //!   as `{ "error" }`, the kind of the member's refusal: `name`,
 //!   `reserved`, `repeated`, `too_many`, `too_long`, `too_deep` or `json`.
+//! - `told/…`: `input` is `{ "problem", "words" }`, a problem whose three
+//!   texts are sentences, each `{ "id", "english" }` with its `arguments`, a
+//!   text by its name, where it has them. An `action` and a step's `name` may
+//!   be one too, and `declared` may have the `title_id` of the code's title.
+//!   `words` is what the language of a reader has, a text by its id. `expect`
+//!   is `{ "ok": { "text", "told", "whole" } }`: the document in English, the
+//!   same in the words, or `null` where a part of it is not among them, and
+//!   whether every part a person reads is a message. A language whose twin
+//!   takes texts alone answers no case of it.
 //! - `folded/…`: `input` is `{ "problems" }`, a list. `expect` is
 //!   `{ "ok": [{ "code", "what", "times", "said" }] }`: one for each problem
 //!   that is not the same as one before it, in the order they first came,
@@ -52,6 +61,7 @@
 
 #[cfg(test)]
 mod runner {
+    use std::collections::BTreeMap;
     use std::time::Duration;
 
     use lunarlight_backoff::Backoff;
@@ -59,6 +69,7 @@ mod runner {
         Came, Code, Declaration, FAILURE, MemberError, Problem, Remedy, Retry, Severity, State,
         Step, exits_with, explained, folded, means_something,
     };
+    use lunarlight_said::Sentence;
     use lunarlight_testkit::vectors::Vector;
     use serde::Deserialize;
     use serde_json::{Value as Json, json};
@@ -70,6 +81,7 @@ mod runner {
         code: String,
         status: u16,
         title: String,
+        title_id: Option<String>,
         docs: String,
         index: Option<String>,
         severity: Option<String>,
@@ -143,9 +155,7 @@ mod runner {
     impl Stepped {
         /// The step, what it came to named by the word the crate writes.
         fn step(self) -> Step {
-            let every = [Came::Done, Came::Skipped, Came::Failed, Came::NotReached];
-            let came = every.into_iter().find(|came| came.as_str() == self.came);
-            let mut step = Step::new(self.name, came.expect("a word of the crate's"));
+            let mut step = Step::new(self.name, came(&self.came));
             if let Some(word) = self.because {
                 step = step.because(word);
             }
@@ -154,6 +164,13 @@ mod runner {
             }
             step
         }
+    }
+
+    /// What a step came to, by the word the crate writes.
+    fn came(word: &str) -> Came {
+        let every = [Came::Done, Came::Skipped, Came::Failed, Came::NotReached];
+        let named = every.into_iter().find(|came| came.as_str() == word);
+        named.expect("a word of the crate's")
     }
 
     /// The state a vector names by its word, as the crate writes it.
@@ -167,6 +184,99 @@ mod runner {
         ];
         let named = every.into_iter().find(|state| state.as_str() == word);
         named.expect("a word of the crate's")
+    }
+
+    /// A text a vector writes as one, or as the sentence it is.
+    #[derive(Deserialize)]
+    #[serde(untagged)]
+    enum Wording {
+        Text(String),
+        Sentence {
+            id: String,
+            english: String,
+            #[serde(default)]
+            arguments: BTreeMap<String, String>,
+        },
+    }
+
+    impl Wording {
+        /// The sentence, which the case is to write.
+        fn sentence(self) -> Sentence<'static> {
+            match self {
+                Self::Text(text) => panic!("{text} is no sentence"),
+                Self::Sentence {
+                    id,
+                    english,
+                    arguments,
+                } => arguments.into_iter().fold(
+                    Sentence::new(kept(id), english),
+                    |sentence, (name, value)| sentence.public(kept(name), value),
+                ),
+            }
+        }
+    }
+
+    /// A problem whose texts are sentences, and the words of a language.
+    #[derive(Deserialize)]
+    #[serde(deny_unknown_fields)]
+    struct Telling {
+        problem: Sayings,
+        words: BTreeMap<String, String>,
+    }
+
+    #[derive(Deserialize)]
+    #[serde(deny_unknown_fields)]
+    struct Sayings {
+        declared: Declared,
+        what: Wording,
+        means: Wording,
+        todo: Wording,
+        #[serde(default)]
+        remedies: Vec<Doing>,
+        #[serde(default)]
+        steps: Vec<Named>,
+    }
+
+    #[derive(Deserialize)]
+    #[serde(deny_unknown_fields)]
+    struct Doing {
+        action: Wording,
+        place: Option<String>,
+    }
+
+    #[derive(Deserialize)]
+    #[serde(deny_unknown_fields)]
+    struct Named {
+        name: Wording,
+        came: String,
+    }
+
+    /// What a problem says in English, and in the words of a language.
+    fn told(telling: Telling) -> Json {
+        let Telling { problem, words } = telling;
+        let [what, means, todo] =
+            [problem.what, problem.means, problem.todo].map(Wording::sentence);
+        let mut made = Problem::saying(problem.declared.code(), &what, &means, &todo);
+        for Doing { action, place } in problem.remedies {
+            let remedy = match action {
+                Wording::Text(text) => Remedy::new(text),
+                sentence @ Wording::Sentence { .. } => Remedy::saying(&sentence.sentence()),
+            };
+            made = made.or_try(remedy.at(&place.unwrap_or_default()));
+        }
+        let steps = problem.steps.into_iter().map(|step| match step.name {
+            Wording::Text(text) => Step::new(text, came(&step.came)),
+            sentence @ Wording::Sentence { .. } => {
+                Step::saying(&sentence.sentence(), came(&step.came))
+            }
+        });
+        let made = made.with_steps(steps);
+        let told = made.translated(&|said| words.get(said.id()).cloned());
+        json!({
+            "text": made.document(),
+            "told": told.map(|told| told.document()),
+            "whole": made.is_told_whole(),
+        })
     }
 
     /// A string that lives as long as the test, as a declared code's do.
@@ -183,6 +293,7 @@ mod runner {
                 severity: severity(self.severity.as_deref()),
                 exit: self.exit.unwrap_or(FAILURE),
                 title: kept(self.title),
+                title_id: self.title_id.map(kept),
                 docs: kept(self.docs),
                 means: self.means.map(kept),
                 index: kept(self.index.expect("a problem's code names its index")),
@@ -303,6 +414,8 @@ mod runner {
                 })
             });
             Json::from(said.collect::<Vec<_>>())
+        } else if case.starts_with("told/") {
+            told(read(input))
         } else if case.starts_with("retry/") {
             match retried(read(input)) {
                 Ok(answered) => answered,

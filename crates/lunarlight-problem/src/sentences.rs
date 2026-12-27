@@ -68,11 +68,25 @@ fn json<E: serde::ser::Error>(said: &Said<'_>) -> Result<Box<RawValue>, E> {
 
 impl Serialize for Sentences {
     fn serialize<S: Serializer>(&self, serializer: S) -> Result<S::Ok, S::Error> {
-        let mut written = serializer.serialize_map(Some(3))?;
+        Titled(None, self).serialize(serializer)
+    }
+}
+
+/// What a problem's sentences say, after what its code's title does where
+/// the code names its id.
+pub(crate) struct Titled<'s>(pub(crate) Option<&'static str>, pub(crate) &'s Sentences);
+
+impl Serialize for Titled<'_> {
+    fn serialize<S: Serializer>(&self, serializer: S) -> Result<S::Ok, S::Error> {
+        let Self(title, sentences) = self;
+        let mut written = serializer.serialize_map(None)?;
+        if let Some(id) = title {
+            written.serialize_entry("title", &json::<S::Error>(&Said::new(id))?)?;
+        }
         for (name, said) in [
-            ("detail", &self.what),
-            ("means", &self.means),
-            ("todo", &self.todo),
+            ("detail", &sentences.what),
+            ("means", &sentences.means),
+            ("todo", &sentences.todo),
         ] {
             written.serialize_entry(name, &json::<S::Error>(said)?)?;
         }

@@ -210,6 +210,13 @@ mod tests {
             problem.what(),
             "A secret would have been sent over plain HTTP."
         );
+        let named: Secret<String> = Secret::named(name(), "not-a-real-login");
+        let named = named.only_to(["api.example"]).unwrap();
+        let refused = named.misdirected(Some("api.example"), false).unwrap();
+        assert_eq!(
+            refused.explain(NO_SECRET).what(),
+            "The secret SMTP_LOGIN would have been sent over plain HTTP."
+        );
         let unlisted = secret.misdirected(Some("evil.example"), true).unwrap();
         assert_eq!(
             unlisted.explain(NO_SECRET).what(),

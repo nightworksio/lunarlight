@@ -249,7 +249,7 @@ validator, and is written from the row.
 | `oci` | the head of `crates/lunarlight-oci/tests/vectors.rs` | the directory: `reference/`, `digest/`, `platform/`, `manifest/`, `challenge/`, `credentials/`, `tags/`, `catalog/`, `referrers/`, `signatures/`, `exists/`, `blob/`, `mount/` or `renewal/` |
 | `pace` | the head of `crates/lunarlight-pace/tests/vectors.rs` | the directory: `again/`, `send/`, `outcome/`, `allowance/` or `paced/` |
 | `parts` | the head of `crates/lunarlight-parts/tests/vectors.rs` | the directory: `id/`, `writing/`, `list/`, `focus/`, `dialog/`, `tabs/`, `notice/`, `field/`, `asking/` or `leaving/` |
-| `problem` | the head of `crates/lunarlight-problem/tests/vectors.rs` | the directory: `document/`, `folded/`, `declared/` or `retry/` |
+| `problem` | the head of `crates/lunarlight-problem/tests/vectors.rs` | the directory: `document/`, `told/`, `folded/`, `declared/` or `retry/` |
 | `promql` | the head of `crates/lunarlight-promql/tests/vectors.rs` | the directory: `api/`, `evaluate/`, `parse/` or `suite/` |
 | `prose` | the head of `crates/lunarlight-prose/tests/vectors.rs` | the key of `input`: `texts` or `built` |
 | `queue` | the head of `crates/lunarlight-queue/tests/vectors.rs` | the directories: `envelope/sent/`, `envelope/read/` or `envelope/letter/` |

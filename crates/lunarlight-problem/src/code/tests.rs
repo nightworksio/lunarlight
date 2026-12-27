@@ -37,6 +37,7 @@ fn a_code_shows_as_it_is_spelled_and_carries_what_is_published_about_it() {
             severity: Severity::Error,
             exit: FAILURE,
             title: "The order has already shipped",
+            title_id: None,
             docs: "Return it instead.",
             means: None,
             index: "https://acme.example/errors",

@@ -1,0 +1,58 @@
+{
+  "component": "problem",
+  "case": "document/detail-withheld/of-the-outermost-alone",
+  "input": {
+    "problem": {
+      "declared": {
+        "code": "ACME_E0001",
+        "status": 502,
+        "title": "Not sent",
+        "docs": "Try again.",
+        "index": "https://acme.example/errors"
+      },
+      "what": "Order 7 was not sent.",
+      "means": "It is still here.",
+      "todo": "Send it again.",
+      "cause": {
+        "declared": {
+          "code": "ACME_E0001",
+          "status": 502,
+          "title": "Not sent",
+          "docs": "Try again.",
+          "index": "https://acme.example/errors"
+        },
+        "what": "Order 7 was not sent.",
+        "means": "It is still here.",
+        "todo": "Send it again.",
+        "detail": "d",
+        "marking_detail": true
+      }
+    }
+  },
+  "expect": {
+    "ok": {
+      "document": {
+        "type": "https://acme.example/errors#acme_e0001",
+        "title": "Not sent",
+        "status": 502,
+        "detail": "Order 7 was not sent.",
+        "code": "ACME_E0001",
+        "means": "It is still here.",
+        "todo": "Send it again.",
+        "severity": "error",
+        "cause": {
+          "type": "https://acme.example/errors#acme_e0001",
+          "title": "Not sent",
+          "status": 502,
+          "detail": "Order 7 was not sent.",
+          "code": "ACME_E0001",
+          "means": "It is still here.",
+          "todo": "Send it again.",
+          "severity": "error"
+        }
+      },
+      "text": "{\"type\":\"https://acme.example/errors#acme_e0001\",\"title\":\"Not sent\",\"status\":502,\"detail\":\"Order 7 was not sent.\",\"code\":\"ACME_E0001\",\"means\":\"It is still here.\",\"todo\":\"Send it again.\",\"severity\":\"error\",\"cause\":{\"type\":\"https://acme.example/errors#acme_e0001\",\"title\":\"Not sent\",\"status\":502,\"detail\":\"Order 7 was not sent.\",\"code\":\"ACME_E0001\",\"means\":\"It is still here.\",\"todo\":\"Send it again.\",\"severity\":\"error\"}}",
+      "exit": 1
+    }
+  }
+}

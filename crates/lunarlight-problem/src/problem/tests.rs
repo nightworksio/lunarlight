@@ -6,6 +6,7 @@ use serde_json::json;
 
 use super::*;
 use crate::step::Came;
+use crate::wire::{Rfc9457, Wire as _};
 
 crate::codes! {
     index: "https://acme.example/errors",
@@ -20,6 +21,12 @@ crate::codes! {
         exit: 4,
         title: "The warehouse is closed",
         docs: "It opens at eight.",
+    },
+    TITLED = "ACME-3" {
+        status: 409,
+        title: "Shipped",
+        title_id: "acme.title.shipped",
+        docs: "Return it.",
     }
 }
 
@@ -80,6 +87,12 @@ fn a_problem_s_document_is_its_serialisation_written_as_text() {
         a_problem().document(),
         r#"{"type":"https://acme.example/errors#acme_e0001","title":"The order has already shipped","status":409,"detail":"Order 7 shipped this morning.","code":"ACME_E0001","means":"It can no longer be changed.","todo":"Return it when it arrives.","severity":"error"}"#
     );
+}
+
+#[test]
+fn the_form_of_a_problem_document_names_its_media_type() {
+    assert_eq!(Rfc9457.media(), "application/problem+json");
+    assert_eq!(Rfc9457.document(&closed()), closed().document());
 }
 
 #[test]
@@ -302,6 +315,14 @@ fn a_problem_of_messages_says_their_english_and_keeps_what_they_say() {
             "acme.shipped.todo"
         ]
     );
+    assert_eq!(
+        serde_json::to_string(said).unwrap(),
+        concat!(
+            r#"{"detail":{"id":"acme.shipped.what","arguments":{"order":"7"}},"#,
+            r#""means":{"id":"acme.shipped.means","arguments":{}},"#,
+            r#""todo":{"id":"acme.shipped.todo","arguments":{}}}"#
+        )
+    );
     assert_eq!(a_problem().said(), None);
     assert_ne!(
         problem,
@@ -393,15 +414,57 @@ fn a_problem_is_put_into_other_words_whole_or_not_at_all() {
 }
 
 #[test]
-fn a_cause_is_in_other_words_where_it_has_them() {
+fn a_problem_is_told_with_what_led_to_it_or_not_at_all() {
     let say = |said: &Said<'_>| Some(format!("<{}>", said.id()));
     let both = a_problem_of_messages().caused_by(a_problem_of_messages());
     let both = both.translated(&say).unwrap();
     assert_eq!(both.cause().map(Problem::what), Some("<acme.shipped.what>"));
     let one = a_problem_of_messages().caused_by(a_problem());
-    let one = one.translated(&say).unwrap();
-    assert_eq!(one.what(), "<acme.shipped.what>");
-    assert_eq!(one.cause().map(Problem::what), Some(a_problem().what()));
+    assert_eq!(one.translated(&say), None);
+}
+
+#[test]
+fn a_title_is_told_where_its_code_names_its_message() {
+    let plain = Sentence::plain("acme.a", "a");
+    let titled = || Problem::saying(TITLED, &plain, &plain, &plain);
+    assert_eq!(titled().title(), "Shipped");
+    let say = |said: &Said<'_>| Some(format!("<{}>", said.id()));
+    let told = titled().translated(&say).unwrap();
+    assert_eq!(told.title(), "<acme.title.shipped>");
+    let document = told.document();
+    assert!(
+        document.contains(r#""title":"<acme.title.shipped>""#),
+        "{document}"
+    );
+    let ids = r#""message":{"title":{"id":"acme.title.shipped","arguments":{}},"detail":"#;
+    assert!(document.contains(ids), "{document}");
+    let most = |said: &Said<'_>| (said.id() != "acme.title.shipped").then(String::new);
+    assert_eq!(titled().translated(&most), None);
+    // Said whole where each title is a message, those that led to it too.
+    let untitled = a_problem_of_messages;
+    assert_eq!(
+        untitled().translated(&say).unwrap().title(),
+        "The order has already shipped"
+    );
+    for (problem, whole) in [
+        (titled(), true),
+        (untitled(), false),
+        (Problem::new(TITLED, "a", "b", "c"), false),
+        (titled().caused_by(titled()), true),
+        (titled().caused_by(untitled()), false),
+    ] {
+        assert_eq!(problem.is_told_whole(), whole, "{problem:?}");
+    }
+}
+
+#[test]
+fn nothing_is_said_of_a_place_a_detail_or_a_word_that_is_empty() {
+    let empty = a_problem().with_detail("").marking_detail().todo_at("");
+    assert_eq!((empty.detail(), empty.marks_detail()), (None, false));
+    assert_eq!(empty.document(), a_problem().document());
+    assert_eq!(Remedy::new("a").at("").place(), None);
+    assert_eq!(Step::new("a", Came::Done).because("").reason(), None);
+    assert_eq!(a_problem().with_detail("a").with_detail("").detail(), None);
 }
 
 #[test]

@@ -145,6 +145,10 @@ pub struct Declaration {
     /// What kind of problem it is, in a few words that are the same every
     /// time.
     pub title: &'static str,
+    /// The id of its title in the project's catalog of messages, for whoever
+    /// tells a problem in another language. Nothing where the title is told
+    /// in English alone.
+    pub title_id: Option<&'static str>,
     /// What it means and what to do about it, for a reader who meets the code
     /// with no context. Markdown.
     pub docs: &'static str,
@@ -259,8 +263,12 @@ const fn named_with(byte: u8) -> bool {
 /// project's to choose, so that a script that reads nothing but `$?` can tell
 /// the problems it cares about apart, and it is from 1 to 125.
 ///
+/// A project that tells its problems in several languages keeps each title
+/// in its catalog too, and names its id by `title_id: "…",` after it. The
+/// title that is declared is its English.
+///
 /// What it means for its reader is said once for every problem with it by
-/// `means: "…",` after its title, which [`Code::means`](crate::Code::means)
+/// `means: "…",` after those, which [`Code::means`](crate::Code::means)
 /// answers.
 ///
 /// A code whose spelling is not a constant's is written after the `=`:
@@ -321,6 +329,7 @@ macro_rules! codes {
                 $(severity: $severity:ident,)?
                 $(exit: $exit:literal,)?
                 title: $title:literal,
+                $(title_id: $title_id:literal,)?
                 $(means: $means:literal,)?
                 docs: $docs:literal
                 $(, retired: $retired:literal)?
@@ -355,6 +364,7 @@ macro_rules! codes {
                     severity: $crate::codes!(@severity $($severity)?),
                     exit: $crate::codes!(@exit $($exit)?),
                     title: $title,
+                    title_id: $crate::codes!(@said $($title_id)?),
                     docs: $docs,
                     means: $crate::codes!(@said $($means)?),
                     index: $index,
@@ -370,6 +380,7 @@ macro_rules! codes {
             severity: $crate::codes!(@severity $($severity)?),
             exit: $crate::codes!(@exit $($exit)?),
             title: $title,
+            title_id: $crate::codes!(@said $($title_id)?),
             docs: $docs,
             means: $crate::codes!(@said $($means)?),
             index: $index,

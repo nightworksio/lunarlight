@@ -9,8 +9,8 @@ use serde::{Serialize, Serializer};
 
 use crate::code::{Code, Severity};
 use crate::member::{MemberError, Members};
-use crate::remedy::Remedy;
-use crate::sentences::Sentences;
+use crate::remedy::{Remedy, quoted};
+use crate::sentences::{Sentences, Titled};
 use crate::state::State;
 use crate::step::Step;
 use crate::withheld::Quoted;
@@ -30,7 +30,7 @@ use crate::withheld::Quoted;
 /// | Member | Holds |
 /// |--------|-------|
 /// | `type` | the code's place in the error index |
-/// | `title` | the code's title, the same every time |
+/// | `title` | the code's title, the same every time but for the language |
 /// | `status` | the code's status |
 /// | `detail` | what happened |
 /// | `code`, `means`, `todo` | the rest of the explanation |
@@ -39,8 +39,8 @@ use crate::withheld::Quoted;
 /// | `retry_after` | whole seconds until asking again may succeed, where it is known |
 /// | `remedies` | each [thing to do](Remedy), the most likely first and `todo` that one, where there are more or one names its place |
 /// | `steps` | each [step](Step) of the work it ended part-way, with what it came to |
-/// | `detail_withheld` | `true` where it has a detail and [says so](Self::marking_detail) |
-/// | `message` | what `detail`, `means` and `todo` say in no language, each an id and its public arguments, where they are messages |
+/// | `detail_withheld` | `true` where it has a detail and [says so](Self::marking_detail), of the outermost alone |
+/// | `message` | what `detail`, `means` and `todo` say in no language, each an id and its public arguments, where they are messages, and `title` where its code names its id |
 /// | `cause` | the problem that led to this one, as a document of its own, where there is one |
 /// | each extension member | the JSON it was given with, after the others, in the order they were given |
 ///
@@ -87,6 +87,8 @@ struct Beside {
     steps: Vec<Step>,
     /// Whether its document says that it has a detail.
     marking: bool,
+    /// Its code's title in the language it is told in.
+    title: Option<Box<str>>,
 }
 
 impl Problem {
@@ -178,9 +180,11 @@ impl Problem {
     /// rather than an exotic one. So the withholding happens here rather than
     /// at each place that quotes one: a rule to remember at every one of them
     /// is a rule that holds until somebody is in a hurry.
+    ///
+    /// An empty detail is none.
     #[must_use]
     pub fn with_detail(mut self, detail: &str) -> Self {
-        self.detail = Some(Quoted::new(detail));
+        self.detail = quoted(detail);
         if let Some(beside) = &mut self.beside {
             beside.detail = None;
         }
@@ -204,7 +208,8 @@ impl Problem {
     /// service for the rest. A problem with no detail says nothing of one.
     ///
     /// Nothing says it unasked, as that there is more to know is itself
-    /// something a stranger learns.
+    /// something a stranger learns. A problem that led to this one is not
+    /// marked in this one's document, whatever it says of itself.
     #[must_use]
     pub fn marking_detail(self) -> Self {
         self.with(|beside| beside.marking = true)
@@ -220,7 +225,7 @@ impl Problem {
     /// it of another remedy.
     #[must_use]
     pub fn todo_at(self, place: &str) -> Self {
-        self.with(|beside| beside.place = Some(Quoted::new(place)))
+        self.with(|beside| beside.place = quoted(place))
     }
 
     /// The problem, with `remedy` to try where those before it did not help.
@@ -352,10 +357,14 @@ impl Problem {
     /// too. A remedy that is no message leaves the whole as it was; a step
     /// that is none is called by an id, which stands.
     ///
+    /// Its title is told too, where its code names the id of one, and so is
+    /// each problem that led to it: where one of those is not, the whole
+    /// stays as it was. [`is_told_whole`](Self::is_told_whole) says whether
+    /// every title was.
+    ///
     /// All else is as it was, what the sentences say in no language and the
     /// detail with it, so the log of a problem is written from the one this
-    /// was made of. A cause is in other words where all three of its own
-    /// are.
+    /// was made of.
     ///
     /// ```
     /// use lunarlight_said::Sentence;
@@ -381,18 +390,41 @@ impl Problem {
         translated.what = what?.into_boxed_str();
         translated.means = means?.into_boxed_str();
         translated.todo = todo?.into_boxed_str();
-        if let Some(beside) = &mut translated.beside {
-            let others = beside.others.iter().map(|remedy| remedy.translated(say));
-            beside.others = others.collect::<Option<_>>()?;
-            let steps = beside.steps.iter().map(|step| step.translated(say));
-            beside.steps = steps.collect::<Option<_>>()?;
+        // What it says is kept there, so it is there.
+        let beside = translated.beside.as_mut()?;
+        let others = beside.others.iter().map(|remedy| remedy.translated(say));
+        beside.others = others.collect::<Option<_>>()?;
+        let steps = beside.steps.iter().map(|step| step.translated(say));
+        beside.steps = steps.collect::<Option<_>>()?;
+        if let Some(id) = self.code.declaration().title_id {
+            let title = say(&Said::new(id))?.into_boxed_str();
+            translated = translated.with(|beside| beside.title = Some(title));
         }
-        if let Some(cause) = &mut translated.cause
-            && let Some(other) = cause.translated(say)
-        {
-            **cause = other;
+        if let Some(cause) = &mut translated.cause {
+            **cause = cause.translated(say)?;
         }
         Some(translated)
+    }
+
+    /// Whether each part of its document a person reads is a message, its
+    /// title and those of the problems that led to it among them, so that
+    /// all of it is in the language it is [`translated`](Self::translated)
+    /// into, and `Content-Language` may say so.
+    #[must_use]
+    pub fn is_told_whole(&self) -> bool {
+        self.said().is_some()
+            && self.code.declaration().title_id.is_some()
+            && self.cause().is_none_or(Self::is_told_whole)
+    }
+
+    /// Its title: its code's, in the language the problem is told in.
+    #[must_use]
+    pub fn title(&self) -> &str {
+        let told = self
+            .beside
+            .as_ref()
+            .and_then(|beside| beside.title.as_deref());
+        told.unwrap_or(self.code.declaration().title)
     }
 
     /// What its technical detail says in no language, where it is a message,
@@ -569,11 +601,28 @@ impl std::error::Error for Problem {
 
 impl Serialize for Problem {
     fn serialize<S: Serializer>(&self, serializer: S) -> Result<S::Ok, S::Error> {
+        self.write(serializer, self.marks_detail())
+    }
+}
+
+/// A problem that led to another, as the other's document holds it: whether
+/// it has a detail is not said there, as whoever answers marks their own.
+struct Cause<'p>(&'p Problem);
+
+impl Serialize for Cause<'_> {
+    fn serialize<S: Serializer>(&self, serializer: S) -> Result<S::Ok, S::Error> {
+        self.0.write(serializer, false)
+    }
+}
+
+impl Problem {
+    /// Its document, which says that it has a detail where it is `marked`.
+    fn write<S: Serializer>(&self, serializer: S, marked: bool) -> Result<S::Ok, S::Error> {
         let declared = self.code.declaration();
         // A map, as the names of its extension members are the caller's.
         let mut document = serializer.serialize_map(None)?;
         document.serialize_entry("type", declared.uri().as_str())?;
-        document.serialize_entry("title", declared.title)?;
+        document.serialize_entry("title", self.title())?;
         document.serialize_entry("status", &declared.status)?;
         document.serialize_entry("detail", self.what())?;
         document.serialize_entry("code", declared.code)?;
@@ -594,14 +643,14 @@ impl Serialize for Problem {
         if !self.steps().is_empty() {
             document.serialize_entry("steps", self.steps())?;
         }
-        if self.marks_detail() {
+        if marked {
             document.serialize_entry("detail_withheld", &true)?;
         }
         if let Some(said) = self.said() {
-            document.serialize_entry("message", said)?;
+            document.serialize_entry("message", &Titled(declared.title_id, said))?;
         }
         if let Some(cause) = self.cause() {
-            document.serialize_entry("cause", cause)?;
+            document.serialize_entry("cause", &Cause(cause))?;
         }
         // Each is written as the JSON it was read as when it was given.
         for (name, value) in self.beside.iter().flat_map(|held| held.members.written()) {

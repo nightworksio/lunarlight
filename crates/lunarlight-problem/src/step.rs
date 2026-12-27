@@ -6,7 +6,9 @@ use lunarlight_said::{Said, Says, Sentence};
 use serde::ser::SerializeMap;
 use serde::{Serialize, Serializer};
 
+use crate::remedy::quoted;
 use crate::sentences::OneSaid;
+use crate::withheld::Quoted;
 
 /// What a step came to.
 ///
@@ -56,9 +58,9 @@ impl fmt::Display for Came {
 /// language.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct Step {
-    name: Box<str>,
+    name: Quoted,
     came: Came,
-    because: Option<Box<str>>,
+    because: Option<Quoted>,
     lasting: bool,
     said: Option<Said<'static>>,
 }
@@ -66,11 +68,12 @@ pub struct Step {
 impl Step {
     /// The step `name`, which `came` to that. A name is an id of the
     /// application's, the same in every language: a step a person reads in
-    /// words is made by [`saying`](Self::saying).
+    /// words is made by [`saying`](Self::saying). Any credential in it is
+    /// withheld, as a caller may have made it of what another system said.
     #[must_use]
     pub fn new(name: impl Into<String>, came: Came) -> Self {
         Self {
-            name: String::into_boxed_str(name.into()),
+            name: Quoted::new(name.into()),
             came,
             because: None,
             lasting: false,
@@ -89,10 +92,11 @@ impl Step {
     }
 
     /// The step, saying why it came to that: a word of the application's
-    /// own, the same in every language, such as `unreachable`.
+    /// own, the same in every language, such as `unreachable`. Any credential
+    /// in it is withheld, and an empty word is none.
     #[must_use]
     pub fn because(mut self, word: impl Into<String>) -> Self {
-        self.because = Some(String::into_boxed_str(word.into()));
+        self.because = quoted(&word.into());
         self
     }
 
@@ -107,7 +111,7 @@ impl Step {
     /// What the step is called.
     #[must_use]
     pub fn name(&self) -> &str {
-        &self.name
+        self.name.as_str()
     }
 
     /// What it came to.
@@ -119,7 +123,7 @@ impl Step {
     /// Why it came to that, where it says so.
     #[must_use]
     pub fn reason(&self) -> Option<&str> {
-        self.because.as_deref()
+        self.because.as_ref().map(Quoted::as_str)
     }
 
     /// Whether what it did lasts.
@@ -139,7 +143,7 @@ impl Step {
     pub(crate) fn translated(&self, say: &dyn Fn(&Said<'_>) -> Option<String>) -> Option<Self> {
         let mut translated = self.clone();
         if let Some(said) = self.said() {
-            translated.name = say(said)?.into_boxed_str();
+            translated.name = Quoted::new(say(said)?);
         }
         Some(translated)
     }

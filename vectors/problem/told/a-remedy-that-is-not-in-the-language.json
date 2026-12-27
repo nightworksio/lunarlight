@@ -1,0 +1,65 @@
+{
+  "component": "problem",
+  "case": "told/a-remedy-that-is-not-in-the-language",
+  "input": {
+    "problem": {
+      "declared": {
+        "code": "ACME_E0001",
+        "status": 502,
+        "title": "Not sent",
+        "docs": "Try again.",
+        "index": "https://acme.example/errors"
+      },
+      "what": {
+        "id": "acme.what",
+        "english": "Order 7 was not sent.",
+        "arguments": {
+          "order": "7"
+        }
+      },
+      "means": {
+        "id": "acme.means",
+        "english": "It is still here."
+      },
+      "todo": {
+        "id": "acme.todo",
+        "english": "Send it again."
+      },
+      "remedies": [
+        {
+          "action": {
+            "id": "acme.call",
+            "english": "Call the carrier."
+          },
+          "place": "/carrier"
+        }
+      ],
+      "steps": [
+        {
+          "name": "charge",
+          "came": "done"
+        },
+        {
+          "name": {
+            "id": "acme.label",
+            "english": "The label"
+          },
+          "came": "failed"
+        }
+      ]
+    },
+    "words": {
+      "acme.what": "Bestelling 7 is niet verstuurd.",
+      "acme.means": "Hij is er nog.",
+      "acme.todo": "Verstuur hem opnieuw.",
+      "acme.label": "Het etiket"
+    }
+  },
+  "expect": {
+    "ok": {
+      "text": "{\"type\":\"https://acme.example/errors#acme_e0001\",\"title\":\"Not sent\",\"status\":502,\"detail\":\"Order 7 was not sent.\",\"code\":\"ACME_E0001\",\"means\":\"It is still here.\",\"todo\":\"Send it again.\",\"severity\":\"error\",\"remedies\":[{\"action\":\"Send it again.\",\"message\":{\"action\":{\"id\":\"acme.todo\",\"arguments\":{}}}},{\"action\":\"Call the carrier.\",\"place\":\"/carrier\",\"message\":{\"action\":{\"id\":\"acme.call\",\"arguments\":{}}}}],\"steps\":[{\"name\":\"charge\",\"came\":\"done\"},{\"name\":\"The label\",\"came\":\"failed\",\"message\":{\"name\":{\"id\":\"acme.label\",\"arguments\":{}}}}],\"message\":{\"detail\":{\"id\":\"acme.what\",\"arguments\":{\"order\":\"7\"}},\"means\":{\"id\":\"acme.means\",\"arguments\":{}},\"todo\":{\"id\":\"acme.todo\",\"arguments\":{}}}}",
+      "told": null,
+      "whole": false
+    }
+  }
+}
