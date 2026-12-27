@@ -167,11 +167,14 @@ def diff(commit: str) -> str:
     # the one this runs in, so the diff names them from there too, and
     # holds nothing outside it. The commit is read from an artifact, so
     # what is not a hash is refused, and git reads it as no option.
+    # A file may hold bytes that are no text where git takes it for text, and
+    # only the headers and the hunks' lines are read, so such a byte is
+    # replaced, and never an error.
     if not COMMIT.fullmatch(commit):
         raise Unreadable(f"`{commit}` is not a commit's hash")
     run = subprocess.run(["git", "diff", "-U0", "--no-renames", "--no-color", "--src-prefix=a/", "--dst-prefix=b/",
                           "--no-ext-diff", "--relative", "--end-of-options", commit, "HEAD"],
-                         capture_output=True, text=True, check=False)
+                         capture_output=True, encoding="utf-8", errors="replace", check=False)
     if run.returncode != 0:
         raise Unreadable(f"git cannot diff {commit} with HEAD: {run.stderr.strip()}")
     return run.stdout

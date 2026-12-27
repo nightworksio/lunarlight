@@ -73,6 +73,16 @@ class Relative(Scratch):
         self.assertEqual(ledger.remap(["src/lib.rs:1:1: replace a", "src/lib.rs:2:1: replace c"], found),
                          ["src/lib.rs:3:1: replace c"])
 
+    def test_a_file_that_is_no_text_leaves_the_others_read(self):
+        # Git takes a file without a zero byte for text, and writes its bytes.
+        git(self.root, "init", "-q")
+        (self.root / "a.bin").write_bytes(b"key \xff\xfe\n")
+        first = commit(self.root, {"lib.rs": "a\n"})
+        (self.root / "a.bin").write_bytes(b"key \xfe\xff\n")
+        commit(self.root, {"lib.rs": "b\na\n"})
+        self.enterContext(contextlib.chdir(self.root))
+        self.assertEqual(ledger.remap(["lib.rs:1:1: replace a"], ledger.diff(first)), ["lib.rs:2:1: replace a"])
+
 
 class Remap(unittest.TestCase):
     DIFF = """diff --git a/src/a.rs b/src/a.rs
