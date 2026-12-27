@@ -6,6 +6,7 @@ from __future__ import annotations
 
 import pickle
 from collections.abc import Callable
+from typing import Any
 
 import pytest
 
@@ -42,6 +43,15 @@ def test_a_key_is_shown_as_its_redaction(key: Key | PrivateKey) -> None:
 def test_a_key_keeps_its_id() -> None:
     assert Key(Secret(VALUE), "2026").id == "2026"
     assert PrivateKey(Secret(VALUE)).id is None
+
+
+@pytest.mark.parametrize(
+    "name", ["party", "nonce", "access_token", "code", "require_hashes", "max_age", "lifetime", "claims"]
+)
+def test_a_rule_that_is_none_is_no_rule_left_out(name: str) -> None:
+    stated: dict[str, Any] = {name: None}
+    with pytest.raises(TypeError, match=f"{name} is None"):
+        IdTokenRules(issuers=["https://issuer.example"], audiences=["app"], **stated)
 
 
 def test_the_rules_of_an_id_token_show_no_credential_issued_with_it() -> None:

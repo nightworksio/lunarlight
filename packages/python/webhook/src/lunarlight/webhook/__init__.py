@@ -35,7 +35,7 @@ import json
 from collections.abc import Callable, Iterable, Mapping, Sequence
 from dataclasses import dataclass
 from datetime import UTC, datetime
-from enum import StrEnum
+from enum import Enum, StrEnum
 from typing import Any, Final, NamedTuple, Protocol, TypeAlias, final
 
 import lunarlight_native
@@ -46,6 +46,7 @@ from lunarlight_native import _native as native
 __all__ = [
     "MOST_SIGNATURES",
     "MOST_TOLERANCE",
+    "UNASKED",
     "VENDORS",
     "VERSION",
     "Clock",
@@ -60,6 +61,7 @@ __all__ = [
     "Screened",
     "Seen",
     "Timing",
+    "Unasked",
     "Unsigned",
     "Verified",
     "bot_framework_endorsement",
@@ -703,6 +705,18 @@ def _held(value: str | Secret) -> Secret:
     return value if isinstance(value, Secret) else Secret(whole(value))
 
 
+class Unasked(Enum):
+    """What a rule of :class:`IdTokenRules` is that is left out."""
+
+    UNASKED = "unasked"
+
+    def __repr__(self) -> str:
+        return self.name
+
+
+UNASKED: Final = Unasked.UNASKED
+
+
 @final
 @dataclass(frozen=True, kw_only=True)
 class IdTokenRules:
@@ -710,7 +724,9 @@ class IdTokenRules:
     ``audiences``. ``profile`` is ``id_token``, or ``jwt`` for a bearer
     token that need not name ``sub`` or ``iat``; a rule left out is the
     engine's own; the durations are whole seconds; ``claims`` holds each
-    claim named to a pattern. The access token and the code issued with the
+    claim named to a pattern. A rule that narrows what is accepted is left
+    out or has a value: ``None`` raises, as a nonce a session has lost would
+    otherwise be one that is not asked for. The access token and the code issued with the
     token are credentials, held as secrets, so nothing prints them. The
     rules name no time: a check reads it from its clock, so one set of
     rules holds every token."""
@@ -718,17 +734,27 @@ class IdTokenRules:
     issuers: Sequence[str]
     audiences: Sequence[str]
     profile: str | None = None
-    party: str | None = None
-    nonce: str | None = None
-    access_token: Secret | None = None
-    code: Secret | None = None
-    require_hashes: bool | None = None
+    party: str | Unasked = UNASKED
+    nonce: str | Unasked = UNASKED
+    access_token: Secret | Unasked = UNASKED
+    code: Secret | Unasked = UNASKED
+    require_hashes: bool = False
     algorithms: Sequence[str] | None = None
     leeway: int | None = None
-    max_age: int | None = None
-    lifetime: int | None = None
+    max_age: int | Unasked = UNASKED
+    lifetime: int | Unasked = UNASKED
     fewest_rsa_bits: int | None = None
-    claims: Mapping[str, str] | None = None
+    claims: Mapping[str, str] | Unasked = UNASKED
+
+    def __post_init__(self) -> None:
+        for name in _NARROWING:
+            if getattr(self, name) is None:
+                raise TypeError(f"{name} is None: a rule is left out, or has a value")
+
+
+_NARROWING: Final = ("party", "nonce", "access_token", "code", "require_hashes", "max_age", "lifetime", "claims")
+"""The rules a token is refused by where they are stated, and by nothing where
+they are not."""
 
 
 def _presented(token: str | Secret, rules: IdTokenRules, clock: Clock, secrets: list[Secret]) -> dict[str, Any]:
@@ -742,7 +768,7 @@ def _presented(token: str | Secret, rules: IdTokenRules, clock: Clock, secrets: 
         "now": _told(clock),
     }
     for name, value in (("nonce", rules.nonce), ("access_token", rules.access_token), ("code", rules.code)):
-        if value is not None:
+        if not isinstance(value, Unasked):
             presented[name] = _lent(_held(value), secrets)
     stated: dict[str, Any] = {
         "profile": rules.profile,
@@ -753,9 +779,9 @@ def _presented(token: str | Secret, rules: IdTokenRules, clock: Clock, secrets: 
         "max_age": rules.max_age,
         "lifetime": rules.lifetime,
         "fewest_rsa_bits": rules.fewest_rsa_bits,
-        "claims": None if rules.claims is None else dict(rules.claims),
+        "claims": UNASKED if isinstance(rules.claims, Unasked) else dict(rules.claims),
     }
-    presented.update((name, value) for name, value in stated.items() if value is not None)
+    presented.update((name, value) for name, value in stated.items() if value is not None and value is not UNASKED)
     return presented
 
 

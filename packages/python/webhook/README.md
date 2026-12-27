@@ -55,7 +55,8 @@ Beside `verify`:
   state, issuers, audiences, nonce, hashes, algorithms and claims, with the
   access token and the code issued with it held as `Secret`s, and
   `screen_id_token` holds it to them with no key, for a caller that fetches
-  the issuer's keys for each token.
+  the issuer's keys for each token. A rule is left out or has a value: a
+  nonce that is `None` raises, and is never one that is not asked for.
 - `check_bot_framework` checks the token Microsoft's Bot Framework sends
   with an activity to your bot, under the rules of its cloud, with the keys
   of the framework's set endorsed for the channel, such as `msteams`, and
