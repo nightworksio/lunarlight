@@ -92,9 +92,10 @@ mod served {
         let listener = TcpListener::bind("127.0.0.1:0").await.unwrap();
         let address = listener.local_addr().unwrap();
         let (stop, stopped) = oneshot::channel::<()>();
-        let serving = host.serve_on(app, listener, async {
+        // On the heap, so that no test holds the whole server in its own future.
+        let serving = Box::pin(host.serve_on(app, listener, async {
             stopped.await.ok();
-        });
+        }));
         let asking = async {
             let answered = timeout(PATIENCE, client(address)).await.unwrap();
             stop.send(()).ok();
