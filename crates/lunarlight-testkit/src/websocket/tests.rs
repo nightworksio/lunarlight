@@ -138,6 +138,35 @@ fn each_step_strayed_from_is_named_with_the_place_opened() {
 }
 
 #[test]
+fn a_secret_bound_elsewhere_opens_no_socket() {
+    let bound = |host: &str| -> Secret<String> {
+        let ticket: Secret<String> = Secret::named("TICKET", "hunter2");
+        ticket.only_to([host]).unwrap()
+    };
+    let at = |host: &str| SecretText::plain(GATEWAY).and_secret(bound(host));
+    let scripted = || {
+        let socket = ScriptedWebSocket::default().receives(Received::Heard);
+        ScriptedWebSockets::default().opening(at("other.example"), socket)
+    };
+    let sockets = scripted();
+    let refused = finished(sockets.open(Handshake::new(at("other.example"))))
+        .err()
+        .unwrap();
+    let misdirected = refused.misdirected().unwrap();
+    assert_eq!(misdirected.kind(), "unlisted");
+    assert_eq!(misdirected.secret(), Some("TICKET"));
+    assert_eq!(misdirected.host(), Some("gateway.example"));
+    assert!(!refused.to_string().contains("hunter2"));
+    // It was asked for and reached nothing, so what was scripted is left.
+    assert_eq!(sockets.opened().len(), 1);
+    assert_eq!(sockets.transcript(), Vec::<String>::new());
+    assert!(sockets.finish().is_err());
+    // The same URL opens where the secret may go.
+    let sockets = scripted();
+    assert!(finished(sockets.open(Handshake::new(at("gateway.example")))).is_ok());
+}
+
+#[test]
 fn a_binary_message_of_one_byte_is_named_in_the_singular() {
     let sockets = ScriptedWebSockets::default()
         .opening(GATEWAY, ScriptedWebSocket::default().expects_binary([1]));

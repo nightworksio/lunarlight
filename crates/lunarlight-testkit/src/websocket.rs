@@ -266,8 +266,9 @@ enum Opening {
 /// the order they were scripted for each URL, and keeps every handshake.
 ///
 /// A handshake is matched by its URL, its secrets compared as their values.
-/// One that was not scripted is refused, as is one held to no address. A
-/// URL can be out of reach ([`unreached`](Self::unreached)), fail otherwise
+/// One that was not scripted is refused, as is one held to no address, and
+/// one that would take a bound secret where it may not go, as every adapter
+/// refuses it. A URL can be out of reach ([`unreached`](Self::unreached)), fail otherwise
 /// ([`failing`](Self::failing)) or never answer ([`silent`](Self::silent)).
 /// Its [`transcript`](Self::transcript) holds each opening, `open` and the
 /// URL as an error shows it, among what was done over each socket: `T: …`
@@ -367,7 +368,11 @@ impl ScriptedWebSockets {
     fn answered(&self, handshake: Handshake) -> Result<Opening, HttpError> {
         let url = handshake.url.clone();
         let held = handshake.addresses.as_ref().is_some_and(Vec::is_empty);
+        let misdirected = handshake.misdirected();
         self.opened.lock().push(handshake);
+        if let Some(refused) = misdirected {
+            return Err(HttpError::misdirecting(&url, refused));
+        }
         if held {
             let why = "there is no address it may connect to";
             return Err(failed(UnansweredKind::Refused, &url, why));
