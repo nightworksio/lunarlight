@@ -238,6 +238,11 @@ A message may arrive twice: a host whose consumer stopped half way
 delivers it again. `Once` keeps a mark in the store for each message that
 was done, so its work is done once. Its id is the same on every try.
 
+An upgrade that brings a migration of the queue's table, as the one that adds
+its column `claims`, is rolled out with the old consumers stopped first. One
+that runs on beside the new counts no claim of its own, so what came of a
+message could be written twice.
+
 Nothing prints a message: a delivery's `Debug` shows its length, and a
 reason a handler gives has every credential withheld before it is kept.
 

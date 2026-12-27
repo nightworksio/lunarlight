@@ -80,7 +80,10 @@ an application, and a program takes each with no crate of Moth, as
   claim's. It never starts over: a message taken up again counts its tries
   from none and its claims on, and one let go of and sent again begins at
   the instant it is sent. The column is the second migration of each table,
-  the outbox's too, and a row stored before it begins at 0.
+  the outbox's too, and a row stored before it begins at 0. A consumer of a
+  program without the column counts no claim, so it is stopped before the
+  migration runs: beside one, two consumers may each write what came of one
+  message.
 - Messages are claimed in the order they are due and handed over in the
   order they were sent, but two consumers handle their batches at once, so
   the table is not first in, first out.
