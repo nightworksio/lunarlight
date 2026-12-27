@@ -1,0 +1,182 @@
+//! A program that a test starts, such as the command its own crate builds:
+//! its arguments, its environment, its streams and its exit code are a
+//! process's own, which no test of a library reaches.
+
+use std::ffi::OsString;
+use std::io::{self, Write as _};
+use std::process::{Child, Command, Output, Stdio};
+
+/// The variables a program is handed though no test names them: where a run
+/// that is measured for coverage writes what it ran, which would count for
+/// nothing otherwise, and where Windows is, without which little starts there.
+const KEPT: [&str; 2] = ["LLVM_PROFILE_FILE", "SystemRoot"];
+
+/// A program a test starts, with a pipe for each of its streams and no
+/// variable but those it is given, so that what a machine or a CI has set
+/// changes nothing of the test. Two are kept all the same, where they are
+/// set: what a run measured for coverage writes by, and where Windows is.
+///
+/// A crate that spawns no process keeps the ban on `std::process::Command`,
+/// in its tests too: it is lifted here, where nothing but a test reaches it.
+///
+/// ```no_run
+/// use lunarlight_testkit::Program;
+///
+/// let ran = Program::new("target/debug/greet")
+///     .arguments(["--loud"])
+///     .variable("NAME", "Ee")
+///     .ran("")?;
+/// assert_eq!(ran.status.code(), Some(0));
+/// assert_eq!(ran.stdout, b"HELLO EE\n");
+/// # Ok::<(), std::io::Error>(())
+/// ```
+#[derive(Debug, Clone)]
+pub struct Program {
+    path: OsString,
+    arguments: Vec<OsString>,
+    variables: Vec<(OsString, OsString)>,
+}
+
+impl Program {
+    /// The program at `path`, which for a command of the test's own crate is
+    /// what Cargo names `CARGO_BIN_EXE_<name>`.
+    #[must_use]
+    pub fn new(path: impl Into<OsString>) -> Self {
+        Self {
+            path: path.into(),
+            arguments: Vec::new(),
+            variables: Vec::new(),
+        }
+    }
+
+    /// The same program, given `arguments` after those it has.
+    #[must_use]
+    pub fn arguments<A: Into<OsString>>(self, arguments: impl IntoIterator<Item = A>) -> Self {
+        let given = arguments.into_iter().map(Into::into);
+        Self {
+            path: self.path,
+            arguments: self.arguments.into_iter().chain(given).collect(),
+            variables: self.variables,
+        }
+    }
+
+    /// The same program, with the variable `name` set to `value`.
+    #[must_use]
+    pub fn variable(mut self, name: impl Into<OsString>, value: impl Into<OsString>) -> Self {
+        self.variables.push((name.into(), value.into()));
+        self
+    }
+
+    /// The program, started, for a test that speaks to it while it runs.
+    ///
+    /// # Errors
+    ///
+    /// Where it cannot be started.
+    pub fn started(&self) -> io::Result<Child> {
+        let kept = KEPT
+            .into_iter()
+            .filter_map(|name| Some((name, std::env::var_os(name)?)));
+        Command::new(&self.path)
+            .args(&self.arguments)
+            .env_clear()
+            .envs(kept)
+            .envs(self.variables.iter().map(|(name, value)| (name, value)))
+            .stdin(Stdio::piped())
+            .stdout(Stdio::piped())
+            .stderr(Stdio::piped())
+            .spawn()
+    }
+
+    /// What the program came to, run to its end with `input` on its standard
+    /// input, which it need not read.
+    ///
+    /// All of `input` is written before anything the program says is read, so
+    /// it is no longer than a pipe holds: 4 KiB on every system.
+    ///
+    /// # Errors
+    ///
+    /// Where it cannot be started, written to or read.
+    pub fn ran(&self, input: &str) -> io::Result<Output> {
+        let mut child = self.started()?;
+        // Taken, so that it is closed once it is written, and the program
+        // reads its end.
+        let stdin = child.stdin.take();
+        let written = stdin.map_or(Ok(()), |mut stdin| stdin.write_all(input.as_bytes()));
+        written.or_else(unread)?;
+        child.wait_with_output()
+    }
+}
+
+/// Passes over `error`, of writing a program its input, where the program
+/// ended without having read it.
+fn unread(error: io::Error) -> io::Result<()> {
+    match error.kind() {
+        io::ErrorKind::BrokenPipe => Ok(()),
+        _ => Err(error),
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use std::io::Read as _;
+
+    use super::*;
+
+    /// Set where this test binary is run as the program of the tests below.
+    const AS_ONE: &str = "LUNARLIGHT_TEST_PROGRAM";
+
+    /// This binary, run as the program below and no other test.
+    fn itself() -> Program {
+        Program::new(std::env::current_exe().unwrap()).arguments([
+            "--exact",
+            "program::tests::says_what_it_was_given",
+            "--nocapture",
+        ])
+    }
+
+    /// The program: says what it heard, and whether it has a PATH.
+    #[test]
+    fn says_what_it_was_given() {
+        let Some(given) = std::env::var_os(AS_ONE) else {
+            return;
+        };
+        let mut heard = String::new();
+        io::stdin().read_to_string(&mut heard).unwrap();
+        let path = std::env::var_os("PATH").is_some();
+        writeln!(io::stdout(), "heard {heard}, given {given:?}, path {path}").unwrap();
+        writeln!(io::stderr(), "and said so").unwrap();
+    }
+
+    #[test]
+    fn a_program_has_its_input_its_variables_and_nothing_of_the_test_s_own() {
+        let ran = itself().variable(AS_ONE, "one").ran("hello").unwrap();
+        assert_eq!(ran.status.code(), Some(0));
+        let said = String::from_utf8(ran.stdout).unwrap();
+        assert!(
+            said.contains(r#"heard hello, given "one", path false"#),
+            "{said}"
+        );
+        let errors = String::from_utf8(ran.stderr).unwrap();
+        assert!(errors.contains("and said so"), "{errors}");
+    }
+
+    #[test]
+    fn a_program_that_fails_and_reads_nothing_is_told_by_its_code() {
+        let refused = itself().arguments(["--no-such-option"]).ran("unread");
+        let code = refused.unwrap().status.code();
+        assert!(code.is_some_and(|code| code != 0), "{code:?}");
+    }
+
+    #[test]
+    fn an_input_not_read_is_passed_over_and_one_not_written_is_an_error() {
+        assert!(unread(io::ErrorKind::BrokenPipe.into()).is_ok());
+        let full = unread(io::ErrorKind::StorageFull.into()).unwrap_err();
+        assert_eq!(full.kind(), io::ErrorKind::StorageFull);
+    }
+
+    #[test]
+    fn a_program_that_is_not_there_is_an_error() {
+        let error = Program::new("/no/such/program").ran("").unwrap_err();
+        assert_eq!(error.kind(), io::ErrorKind::NotFound);
+    }
+}

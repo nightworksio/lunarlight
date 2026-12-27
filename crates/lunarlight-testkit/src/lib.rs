@@ -84,6 +84,9 @@
 //! - `SilentHost`, with the `silent` feature, a port on loopback that takes
 //!   connections and never answers one: what a client's time to open a
 //!   connection is tested against, past TCP.
+//! - `Program`, with the `program` feature, a program that a test starts,
+//!   such as the command its own crate builds: with a pipe for each stream
+//!   and no variable but those it is given.
 //! - [`key`], a store's key written as its parts, [`pairs`], names and
 //!   values each owned, [`named`], names each owned beside values as they
 //!   are, and [`fits`], whether a `Display` fits a writer
@@ -210,6 +213,8 @@ mod objects;
 mod polled;
 #[cfg(feature = "claim")]
 mod presence;
+#[cfg(feature = "program")]
+mod program;
 #[cfg(feature = "queue")]
 mod queue;
 #[cfg(feature = "rand")]
@@ -292,6 +297,8 @@ pub use objects::FakeObjects;
 pub use polled::{Counted, StillWaiting, a_turn, answered, poll_once, poll_with};
 #[cfg(feature = "claim")]
 pub use presence::FakePresence;
+#[cfg(feature = "program")]
+pub use program::Program;
 #[cfg(feature = "queue")]
 pub use queue::{FakeBacklog, FakeSender};
 #[cfg(feature = "rand")]

@@ -64,6 +64,9 @@ component = ["dep:wasip2"]
 # client's time to open a connection is tested against. Off by default: it
 # is no port's fake, and it binds a socket of the host's.
 silent = []
+# A program that a test starts, such as the command its crate builds. Off by
+# default: it is no port's fake, and it starts a process of the host's.
+program = []
 # A coded body's header is read as the crate that codes for real reads it.
 crypto = ["dep:lunarlight-bytes", "dep:lunarlight-crypto", "dep:lunarlight-secret"]
 # A manager's program, which answers as a test says.

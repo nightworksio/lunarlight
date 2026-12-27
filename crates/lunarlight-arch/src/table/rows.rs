@@ -722,7 +722,9 @@ pub(super) const ROWS: &[Component] = &[
     // under the system's temporary directory where nothing stood, and
     // removed when the test ends. A port on loopback is bound and held,
     // never accepted from, for the test of a client's time to connect,
-    // behind its `silent` feature. Its fake bucket and its scripted
+    // behind its `silent` feature. A program is started for the test that
+    // runs one, behind its `program` feature, so that a crate which starts
+    // none lifts no ban for its tests. Its fake bucket and its scripted
     // databases are the host's a test of the Spin backends runs over, so it
     // names that adapter, behind its `store-spin` feature, and its fake
     // function and fake server are what Lambda's runtime is handed, so it
@@ -743,6 +745,7 @@ pub(super) const ROWS: &[Component] = &[
                 "std::fs::create_dir_all",
                 "std::fs::remove_dir_all",
                 "std::net::TcpListener",
+                "std::process::Command",
             ],
         )
     },

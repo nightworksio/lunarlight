@@ -86,6 +86,9 @@ What is here:
 - `SilentHost`, with the `silent` feature, a port on loopback that takes
   connections and never answers one: what a client's time to open a
   connection is tested against, past TCP.
+- `Program`, with the `program` feature, a program that a test starts,
+  such as the command its own crate builds: with a pipe for each stream
+  and no variable but those it is given.
 - `key`, a store's key written as its parts, `pairs`, names and
   values each owned, `named`, names each owned beside values as they
   are, and `fits`, whether a `Display` fits a writer
