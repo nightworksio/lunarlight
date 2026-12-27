@@ -102,6 +102,27 @@ final class TraceClassesTest extends TestCase
         self::assertSame(1, $tracer->settle($export, Answer::of(200, ['content-type' => 'application/json'], '{}')));
     }
 
+    /** PHP's own client sends the export, and may be led elsewhere by its answer. */
+    public function testAnExportHandsItsSecretsOverUnderTheirNamesAndBoundToTheirHosts(): void
+    {
+        $url = (new Secret(self::URL, 'COLLECTOR_URL'))->onlyTo(['collector.example']);
+        $key = (new Secret('Bearer ' . self::TOKEN, 'COLLECTOR_KEY'))->onlyTo(['collector.example', 'cdn.example']);
+        $tracer = new Tracer('notes', Endpoint::json($url)->withHeader('authorization', $key), new Redactor());
+        $tracer->begin('work')?->end();
+        $export = $tracer->take();
+        self::assertNotNull($export);
+        $sent = $export->headers()[1][1];
+        self::assertInstanceOf(Secret::class, $sent);
+        foreach ([[$url, $export->url()], [$key, $sent]] as [$given, $handed]) {
+            self::assertSame($given->expose(), $handed->expose());
+            self::assertNull($handed->misdirected('collector.example', true));
+            $refused = $handed->misdirected('evil.example', true);
+            self::assertSame($given->misdirected('evil.example', true)?->secret, $refused?->secret);
+            self::assertSame('unlisted', $refused?->kind());
+        }
+        self::assertNull($sent->misdirected('cdn.example', true));
+    }
+
     public function testAHeaderIsReadOrRefusedAndCarriedOn(): void
     {
         $received = SpanContext::received([['TraceParent', self::PARENT], 'tracestate' => ['a=1', 'b=2']]);

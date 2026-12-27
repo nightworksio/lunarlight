@@ -17,6 +17,7 @@ use Lunarlight\Native\Trace\Tracer;
 use Lunarlight\Native\Trace\TraceState;
 use Lunarlight\Native\Trace\TraceStateError;
 use Lunarlight\Redact\Redactor;
+use Lunarlight\Secret\Bound;
 use Lunarlight\Secret\Secret;
 use Lunarlight\Tests\Support\Files;
 use Lunarlight\Tests\Support\Input;
@@ -27,6 +28,7 @@ use PHPUnit\Framework\Attributes\DataProvider;
 use Random\Engine;
 use Random\Randomizer;
 use RuntimeException;
+use ValueError;
 
 /**
  * Every vector under `vectors/trace/`, answered by the extension's classes as the crate's own
@@ -66,11 +68,58 @@ final class TraceVectorsTest extends VectorsTestCase
                 'metrics' => ['ok' => $this->metrics($input)],
                 'logs' => ['ok' => $this->logs($input)],
                 'answers' => ['ok' => $this->answers($input)],
+                'endpoint' => self::collector($input),
                 default => throw new RuntimeException("{$this->case} is no kind of case trace answers"),
             };
         } catch (TraceparentError|TraceStateError $refused) {
             return ['error' => $refused->kind];
         }
+    }
+
+    /**
+     * The host of a collector, or that a secret of it is bound elsewhere, which a `ValueError` says
+     * in the engine's words.
+     *
+     * @return array<string, mixed>
+     */
+    private static function collector(Input $input): array
+    {
+        $url = self::held($input->text('url'), $input, 'url_bound');
+        $key = self::held('Bearer tok-4f9a', $input, 'key_bound');
+        $signal = match ($input->any('signal')) {
+            null, 'logs' => 'logs',
+            'traces' => 'traces',
+            'metrics' => 'metrics',
+            default => throw new RuntimeException('no such signal'),
+        };
+        try {
+            $made = match ($input->text('encoding')) {
+                'json' => Endpoint::json($url),
+                'protobuf' => Endpoint::protobuf($url),
+                'grpc' => Endpoint::grpc($url, $signal),
+                default => throw new RuntimeException('no such encoding'),
+            };
+
+            return ['ok' => ['host' => $made->withHeader('authorization', $key)->host]];
+        } catch (ValueError $refused) {
+            self::assertStringStartsWith('a secret bound to hosts', $refused->getMessage());
+            self::assertStringNotContainsString('tok-4f9a', $refused->getMessage());
+
+            return ['error' => 'misdirected'];
+        }
+    }
+
+    /** The secret `value`, under the name and bound to the hosts `name` of the case says, or bound to nothing. */
+    private static function held(string $value, Input $input, string $name): Secret
+    {
+        if ($input->any($name) === null) {
+            return new Secret($value);
+        }
+        $given = $input->object($name);
+        $hosts = Bound::of($given->texts('hosts'));
+        $bound = $given->any('plain') === true ? $hosts->overPlain() : $hosts;
+
+        return (new Secret($value, $given->text('name')))->boundTo($bound);
     }
 
     /** @return array<string, mixed> */

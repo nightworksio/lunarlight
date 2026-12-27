@@ -329,6 +329,12 @@ final class SocketClassesTest extends TestCase
             $elsewhere?->host,
         ]);
         self::assertNull(Dial::tls('smtp.evil.example', 465)->misdirected(new Secret('free'), false));
+
+        $writing = Dial::tls('smtp.evil.example', 465)->writing(new Secret('free'));
+        self::assertNull($writing->misdirects());
+        self::assertSame('SMTP_PASSWORD', $writing->writing($password)->misdirects()?->secret);
+        self::assertNull($dial->writing($password)->misdirects());
+        self::assertSame('plain', $dial->cleartextAllowed()->writing($password)->misdirects()?->kind());
     }
 
     public function testABoundSecretIsSentInAHandshakeToItsHostAlone(): void

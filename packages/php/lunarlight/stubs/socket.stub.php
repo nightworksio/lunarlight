@@ -595,6 +595,25 @@ namespace Lunarlight\Socket {
         }
 
         /**
+         * The same dial, whose protocol writes `secret` once it is open, after any it writes
+         * already. It keeps the secret's name and the hosts it is bound to, and never its value.
+         */
+        public function writing(Secret $secret): self
+        {
+        }
+
+        /**
+         * The first secret it is `writing()` that may not go where it leads, and the host, or `null`
+         * where each may. A connection that opens plain writes its secrets once it is secured,
+         * unless the dial allows cleartext. A protocol that writes one before TLS starts, over a
+         * dial that does not say so, is not caught here: refusing every plain dial would refuse
+         * `STARTTLS` with it.
+         */
+        public function misdirects(): ?Misdirected
+        {
+        }
+
+        /**
          * Why `secret` may not be written to this connection, or `null` where it may: a secret
          * bound to hosts goes to the dial's host where it is one of them, and only once the
          * connection is `secured`, unless its binding takes a plain one. A protocol asks before it

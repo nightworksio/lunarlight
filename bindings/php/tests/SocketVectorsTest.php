@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace Lunarlight\Native\Tests;
 
+use Lunarlight\Secret\Bound;
 use Lunarlight\Secret\Secret;
 use Lunarlight\Secret\SecretText;
 use Lunarlight\Socket\Arrived;
@@ -202,13 +203,32 @@ final class SocketVectorsTest extends VectorsTestCase
             return ['error' => $refused->kind()];
         }
 
-        return ['ok' => [
+        $answer = [
             'host' => $dial->host,
             'port' => $dial->port,
             'address' => $dial->address?->__toString(),
             'secured' => $dial->opensSecured,
             'place' => $dial->place(),
-        ]];
+        ];
+        if ($input->has('cleartext') && $input->any('cleartext') === true) {
+            $dial = $dial->cleartextAllowed();
+        }
+        if (!$input->has('writes')) {
+            return ['ok' => $answer];
+        }
+        foreach ($input->objects('writes') as $written) {
+            $hosts = Bound::of($written->texts('hosts'));
+            $bound = $written->any('plain') === true ? $hosts->overPlain() : $hosts;
+            $dial = $dial->writing((new Secret('tok-4f9a', $written->text('name')))->boundTo($bound));
+        }
+        $refused = $dial->misdirects();
+        $answer['misdirects'] = $refused === null ? null : [
+            'kind' => $refused->kind(),
+            'secret' => $refused->secret,
+            'host' => $refused->host,
+        ];
+
+        return ['ok' => $answer];
     }
 
     /** @return array<string, mixed> */

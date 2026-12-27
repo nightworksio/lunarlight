@@ -17,7 +17,9 @@ use crate::secret::Secret;
 /// A collector's address for one signal, how what is sent to it is
 /// written, and the headers each request to it carries. The whole address
 /// and every header's value are secrets: it shows its encoding and its
-/// host alone.
+/// host alone. One whose address or header is bound to other hosts than the
+/// collector's is refused as it is made, in words that name the secret and
+/// the host: an export goes to whoever sends it with all it carries.
 #[php_class]
 #[php(name = "Lunarlight\\Native\\Trace\\Endpoint")]
 #[php(flags = ClassFlags::Final.union(ClassFlags::NotSerializable))]
@@ -36,7 +38,8 @@ impl Endpoint {
     ///
     /// # Errors
     ///
-    /// A `ValueError` where `url` is no address of HTTP or HTTPS.
+    /// A `ValueError` where `url` is no address of HTTP or HTTPS, or is bound
+    /// to other hosts.
     pub fn json(url: &Secret) -> Result<Self, PhpException> {
         Self::made("json", held(url), None, Vec::new())
     }
@@ -65,7 +68,8 @@ impl Endpoint {
     ///
     /// # Errors
     ///
-    /// A `ValueError` for a name that is no header's.
+    /// A `ValueError` for a name that is no header's, and a value bound to
+    /// other hosts than the collector's.
     pub fn with_header(&self, name: String, value: &Secret) -> Result<Self, PhpException> {
         let mut headers = self.headers.clone();
         headers.push((name, held(value)));
@@ -131,9 +135,9 @@ impl Endpoint {
     }
 }
 
-/// A secret of PHP's, as the bridge holds one.
+/// A secret of PHP's, as the bridge holds one, bound to the hosts it is.
 fn held(secret: &Secret) -> Held {
-    Held::new(secret.0.expose(), secret.0.name())
+    Held::from(secret.0.clone())
 }
 
 /// Records taken from a tracer, a meter or a logger, written as the
@@ -182,13 +186,13 @@ impl Export {
         self.request.get("most").and_then(Value::as_i64)
     }
 
-    /// The whole address it is sent to.
+    /// The whole address it is sent to, bound to the hosts it was.
     pub fn url(&self) -> Secret {
         self.secret(self.request.get("url"))
     }
 
     /// Each header, `[$name, $value]`, in order, a value that holds a
-    /// secret a `Secret`.
+    /// secret a `Secret`, under its name and bound to the hosts it was.
     ///
     /// # Errors
     ///
@@ -247,22 +251,18 @@ impl Export {
             .map(str::to_owned)
     }
 
-    /// The secret `written` is, a plain text or the pieces of handles the
-    /// bridge wrote.
+    /// The secret `written` names by its place, `[{ "secret": 0 }]`, as the
+    /// bridge writes each text that holds one, under its name and bound to
+    /// the hosts it was: PHP sends the request, and may be led elsewhere.
     fn secret(&self, written: Option<&Value>) -> Secret {
-        let mut value = Vec::new();
-        for piece in written.and_then(Value::as_array).into_iter().flatten() {
-            let plain = piece
-                .get("plain")
-                .and_then(Value::as_str)
-                .unwrap_or_default();
-            value.extend_from_slice(plain.as_bytes());
-            let place = piece.get("secret").and_then(Value::as_u64);
-            let place = place.and_then(|place| usize::try_from(place).ok());
-            let held = place.and_then(|place| self.engine.secrets().get(place));
-            value.extend_from_slice(held.map(Held::expose).unwrap_or_default());
-        }
-        Secret::made(&value, None)
+        let place = written
+            .and_then(|pieces| pieces.get(0)?.get("secret")?.as_u64())
+            .and_then(|place| usize::try_from(place).ok());
+        let held = place.and_then(|place| self.engine.secrets().get(place));
+        // The bridge names no place it holds nothing at, and one it did would
+        // be shown as a secret all the same.
+        let nothing = Secret::made(&[], None);
+        held.map_or(nothing, |held| Secret(held.clone().into()))
     }
 }
 

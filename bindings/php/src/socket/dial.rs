@@ -64,6 +64,33 @@ impl Dial {
         Ok(Self(Some(dial.cleartext_allowed())))
     }
 
+    /// The same dial, whose protocol writes `secret` once it is open, after
+    /// any it writes already. It keeps the secret's name and the hosts it is
+    /// bound to, and never its value; one bound to none changes nothing.
+    ///
+    /// # Errors
+    ///
+    /// As `cleartextAllowed()`.
+    pub fn writing(&self, secret: &Secret) -> Result<Self, PhpException> {
+        let dial = self.at()?.clone();
+        Ok(Self(Some(dial.writing(&secret.0))))
+    }
+
+    /// The first secret it is `writing()` that may not go where it leads, and
+    /// the host, or `null` where each may. A connection that opens plain
+    /// writes its secrets once it is secured, unless the dial allows
+    /// cleartext: then only a binding that takes plain `http` lets them go.
+    /// A protocol that writes one before TLS starts, over a dial that does not
+    /// say so, is not caught here: refusing every plain dial would refuse
+    /// `STARTTLS` with it.
+    ///
+    /// # Errors
+    ///
+    /// As `cleartextAllowed()`.
+    pub fn misdirects(&self) -> Result<Option<Misdirected>, PhpException> {
+        Ok(self.at()?.misdirects().map(Misdirected::of))
+    }
+
     /// The host, as a name is written or as an address is: IPv6 without
     /// its brackets.
     ///
