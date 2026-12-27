@@ -4,6 +4,7 @@
 use lunarlight_problem::{Code, Explain, Problem};
 
 use crate::account::Unkept;
+use crate::messages;
 use crate::notice::Unsent;
 use crate::refused::SignInRefusal;
 
@@ -13,11 +14,11 @@ use crate::refused::SignInRefusal;
 /// problem's detail is.
 impl Explain for SignInRefusal {
     fn explain(&self, code: Code) -> Problem {
-        let [what, means, todo] = self.explanation();
+        let [what, means, todo] = self.explained();
         let detail = self
             .cause()
             .map_or_else(|| self.to_string(), |cause| format!("{self} ({cause})"));
-        Problem::new(code, what, means, todo).with_detail(&detail)
+        Problem::saying(code, &what, &means, &todo).with_detail(&detail)
     }
 }
 
@@ -25,12 +26,10 @@ impl Explain for SignInRefusal {
 /// keeps them: a password's work did nothing it could not do whole.
 impl Explain for Unkept {
     fn explain(&self, code: Code) -> Problem {
-        let said = [
-            "The application's accounts did not answer.",
-            "Nobody was signed in, and no account was made or changed.",
-            "Mend what the accounts are kept in, and send the request again.",
-        ];
-        Problem::of(code, said, self)
+        let what = messages::explained_unkept_what();
+        let means = messages::explained_unkept_means();
+        let todo = messages::explained_unkept_todo();
+        Problem::saying(code, &what, &means, &todo).with_detail(&self.to_string())
     }
 }
 
@@ -38,12 +37,10 @@ impl Explain for Unkept {
 /// sends: no answer of a password's work says it happened.
 impl Explain for Unsent {
     fn explain(&self, code: Code) -> Problem {
-        let said = [
-            "A notice was not sent to its address.",
-            "Whoever it was for has no link to follow, and the answer was the same as if it were sent.",
-            "Mend what the application sends with, and have the person ask again.",
-        ];
-        Problem::of(code, said, self)
+        let what = messages::explained_unsent_what();
+        let means = messages::explained_unsent_means();
+        let todo = messages::explained_unsent_todo();
+        Problem::saying(code, &what, &means, &todo).with_detail(&self.to_string())
     }
 }
 
@@ -52,7 +49,7 @@ mod tests {
     use http::StatusCode;
 
     use super::*;
-    use crate::refused::said::{FAULTED, SIGNED_OUT, UNDONE};
+    use crate::refused::tests::{FAULTED, SIGNED_OUT, UNDONE};
 
     lunarlight_problem::codes! {
         index: "https://acme.example/errors",

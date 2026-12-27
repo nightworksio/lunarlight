@@ -57,6 +57,8 @@ lunarlight-problem = { workspace = true, optional = true }
 # The source of random bytes every id, state, nonce and challenge is drawn
 # from.
 lunarlight-rand.workspace = true
+# What a refusal is told of as: a message's id and its English.
+lunarlight-said.workspace = true
 # Every credential held so that nothing prints it.
 lunarlight-secret.workspace = true
 # A session's id drawn, how long it is kept unused and at all, and the

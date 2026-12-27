@@ -1,0 +1,25 @@
+# What the messages beside this file are of. The format is lunarlight-catalog's.
+prefix = "signin"
+# What an answer says to whoever sent the request, in English.
+sentences = ["explained", "faulted", "refused", "signed_out", "undone"]
+
+[features]
+"explained.access_key" = ["access-key"]
+"explained.access_key_unmade" = ["access-key"]
+"explained.id_token" = ["oauth"]
+"explained.insufficient_scope" = ["access-key"]
+"explained.passkey" = ["passkey"]
+"explained.unkept" = ["problem"]
+"explained.unsent" = ["problem"]
+"refused.access_key" = ["access-key"]
+"refused.access_key_unmade" = ["access-key"]
+"refused.callback" = ["oauth"]
+"refused.exchange" = ["oauth"]
+"refused.id_token" = ["oauth"]
+"refused.insufficient_scope" = ["access-key"]
+"refused.passkey" = ["passkey"]
+"refused.provider_keys" = ["oauth"]
+
+[[written]]
+language = "rust"
+file = "src/messages.rs"

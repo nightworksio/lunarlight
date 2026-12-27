@@ -1,0 +1,472 @@
+# Why a request is not let in, or a sign-in is not taken, in one sentence for
+# the log and then in three for whoever sent the request: what happened, what it
+# means and what to do. The address and the password are never said to be wrong
+# apart, and no reason a component gave is in any of them.
+
+[undone]
+note = "What the request asked for did not happen."
+message = "The request was not acted on."
+
+[signed_out]
+note = "The person tried to sign in, or has no session."
+message = "The person is not signed in."
+
+[faulted]
+note = "What the request asked for did not happen, and sending it again does not help."
+message = "The request was not acted on: the fault is the application's."
+
+[refused.no_bearer]
+note = "A bearer token is a text a program sends to show that it may use an API. Authorization is the name of a header, and stays as it is."
+message = "the request carries no bearer token"
+
+[refused.unread_authorization]
+note = "The credentials are the line of the request a token or a key is sent in. Authorization and Bearer are written in it, and stay as they are."
+message = "the request's credentials cannot be read"
+
+[refused.bearer]
+note = "A bearer token is a text a program sends to show that it may use an API."
+message = "the request's bearer token is not one the application takes"
+
+[refused.bearer_ended]
+note = "A person can end every session they have, and a token made before that opens nothing."
+message = "the request's bearer token is of before its subject's sessions were ended"
+
+[refused.no_session]
+note = "A session is what keeps a person signed in to a web application."
+message = "the request carries no session the application holds"
+
+[refused.session_idle]
+note = "A session is what keeps a person signed in to a web application."
+message = "the session was left unused for longer than it is kept"
+
+[refused.session_expired]
+note = "A session is what keeps a person signed in to a web application."
+message = "the session is older than it is kept"
+
+[refused.cross_origin]
+note = "A site is a web site; another one sent the request in the name of the person."
+message = "the request was sent from another site"
+
+[refused.csrf_token]
+note = "The token is a hidden part of a form that shows the application itself wrote it."
+message = "the request carries no token of its session's form"
+
+[refused.no_flow]
+note = "A sign-in is begun in the browser and finished after the person comes back to it from somewhere else."
+message = "no sign-in was begun in this browser that this answers"
+
+[refused.flow_expired]
+note = "A sign-in is begun in the browser and finished after the person comes back to it from somewhere else."
+message = "the sign-in this answers was begun too long ago"
+
+[refused.other_state]
+note = "The state is a random text the browser is sent to the provider with and has to bring back."
+message = "the browser came back with another state than it was sent with"
+
+[refused.denied]
+note = "A provider is another service a person signs in with."
+message = "the provider would not sign the person in"
+
+[refused.unreachable]
+note = "A provider is another service a person signs in with."
+message = "nothing answered at the provider"
+
+[refused.no_id_token]
+note = "An ID token is how a provider, another service, says who a person is."
+message = "the provider answered with no ID token"
+
+[refused.credentials]
+note = "The address is an email address. It is not said which of the two is wrong."
+message = "the address and the password sign nobody in"
+
+[refused.second_factor]
+note = "The code is of an authenticator app, asked for after the password."
+message = "the code given does not hold for the account"
+
+[refused.no_second_factor]
+note = "A second factor is an authenticator app whose code is asked for after the password."
+message = "the account has no second factor that this asks about"
+
+[refused.not_fresh]
+note = "What changes how an account is signed in to asks the person to sign in once more."
+message = "the person signed in too long ago for what the request changes"
+
+[refused.throttled]
+note = "An address or an account is let ask a number of times only."
+message = "more was asked of one address or account than its limit holds"
+
+[refused.unverified]
+note = "The address is an email address, and a link sent to it shows that it is the person's."
+message = "the account's address is not verified"
+
+[refused.password_short]
+note = "The person chose a password for their account."
+message = "the password chosen is shorter than a password is here"
+
+[refused.password_long]
+note = "The person chose a password for their account."
+message = "the password chosen is longer than a password is here"
+
+[refused.address]
+note = "The address is an email address."
+message = "the address is empty, or longer than an address is"
+
+[refused.no_token]
+note = "The token is a part of the address of a link the person was mailed."
+message = "the link's token names nothing that is kept"
+
+[refused.token_expired]
+note = "The token is a part of the address of a link the person was mailed."
+message = "the link's token was made longer ago than it lasts"
+
+[refused.link]
+note = "The link signs a person in, and was mailed to them."
+message = "the link can no longer be used"
+
+[refused.accounts]
+note = "The accounts are what the application keeps of the people who sign in."
+message = "the application's accounts did not answer"
+
+[refused.forbidden]
+note = "The person is signed in, and lacks the right."
+message = "the request asks for what its sender may not do"
+
+[refused.not_found]
+note = "The address is the one of the page or the thing the request asks for."
+message = "what the request asks for is not there"
+
+[refused.store]
+note = "The store is a database the application keeps sessions in."
+message = "the store the application keeps sign-ins in did not answer"
+
+[refused.unrandom]
+note = "The host is the machine or the platform the application runs on."
+message = "the host gave no random bytes"
+
+[refused.access_key]
+note = "An access key is a secret text a person makes for a program that acts for them."
+message = "the request's access key is not one the application takes"
+
+[refused.access_key_unmade]
+note = "An access key is a secret text a person makes for a program that acts for them; a scope is a part of what it may do."
+message = "the access key is not made as it was asked for"
+
+[refused.insufficient_scope]
+note = "A scope is a part of what a key or a token may do; the challenge is a part of the answer that names the scopes."
+message = "the request's credential lacks a scope that is asked for"
+
+[refused.callback]
+note = "The browser was sent to a provider to sign in and came back."
+message = "the browser came back without an answer that can be read"
+
+[refused.exchange]
+note = "A provider is another service a person signs in with; a token is its answer."
+message = "the provider answered with no token"
+
+[refused.provider_keys]
+note = "A provider is another service a person signs in with; its keys check that an answer is its own."
+message = "the provider's keys could not be read"
+
+[refused.id_token]
+note = "An ID token is how a provider, another service, says who a person is."
+message = "the provider's ID token is not one the application takes"
+
+[refused.passkey]
+note = "A passkey is a key on a phone or a computer that signs a person in without a password."
+message = "the passkey's answer does not hold"
+
+[explained.no_bearer.what]
+note = "A bearer token is a text a program sends to show that it may use an API. Authorization is the name of a header, and stays as it is."
+message = "The request carries no bearer token."
+
+[explained.no_bearer.todo]
+note = "A bearer token is a text a program sends to show that it may use an API. Authorization is the name of a header, and stays as it is."
+message = "Send the request with a bearer token in its Authorization."
+
+[explained.unread_authorization.what]
+note = "The credentials are the line of the request a token or a key is sent in. Authorization and Bearer are written in it, and stay as they are."
+message = "The request's credentials cannot be read."
+
+[explained.unread_authorization.todo]
+note = "The credentials are the line of the request a token or a key is sent in. Authorization and Bearer are written in it, and stay as they are."
+message = "Send one Authorization, of the word Bearer and one credential."
+
+[explained.bearer.what]
+note = "A bearer token is a text a program sends to show that it may use an API."
+message = "The request's bearer token was refused."
+
+[explained.bearer.todo]
+note = "A bearer token is a text a program sends to show that it may use an API."
+message = "Send the request with an unexpired token the application issued for it."
+
+[explained.no_session.what]
+note = "A session is what keeps a person signed in to a web application."
+message = "The request carries no session."
+
+[explained.no_session.todo]
+note = "A session is what keeps a person signed in to a web application."
+message = "Sign in, and send the request again."
+
+[explained.session_idle.what]
+note = "A session is what keeps a person signed in to a web application."
+message = "The session was left unused for too long."
+
+[explained.session_idle.todo]
+note = "A session is what keeps a person signed in to a web application."
+message = "Sign in again, and send the request again."
+
+[explained.session_expired.what]
+note = "A session is what keeps a person signed in to a web application."
+message = "The session is older than it is kept."
+
+[explained.cross_origin.what]
+note = "A site is a web site; another one sent the request in the name of the person."
+message = "The request was sent from another site."
+
+[explained.cross_origin.todo]
+note = "A site is a web site; another one sent the request in the name of the person."
+message = "Send the request from the application's own pages."
+
+[explained.csrf_token.what]
+note = "The token is a hidden part of a form that shows the application itself wrote it."
+message = "The request lacks its form's token."
+
+[explained.csrf_token.todo]
+note = "The token is a hidden part of a form that shows the application itself wrote it."
+message = "Load the form again, and send it from there."
+
+[explained.no_flow.what]
+note = "A sign-in is begun in the browser and finished after the person comes back to it from somewhere else."
+message = "No sign-in was begun in this browser that this answers."
+
+[explained.no_flow.todo]
+note = "A sign-in is begun in the browser and finished after the person comes back to it from somewhere else."
+message = "Begin the sign-in again, in the browser that finishes it."
+
+[explained.flow_expired.what]
+note = "A sign-in is begun in the browser and finished after the person comes back to it from somewhere else."
+message = "The sign-in was begun too long ago."
+
+[explained.flow_expired.todo]
+note = "A sign-in is begun in the browser and finished after the person comes back to it from somewhere else."
+message = "Begin the sign-in again, and finish it sooner."
+
+[explained.other_state.what]
+note = "The state is a random text the browser is sent to the provider with and has to bring back."
+message = "The answer the browser came back with cannot be taken."
+
+[explained.other_state.todo]
+note = "The state is a random text the browser is sent to the provider with and has to bring back."
+message = "Begin the sign-in again."
+
+[explained.denied.what]
+note = "A provider is another service a person signs in with."
+message = "The provider did not sign the person in."
+
+[explained.denied.todo]
+note = "A provider is another service a person signs in with."
+message = "Begin the sign-in again, and allow it at the provider."
+
+[explained.unreachable.what]
+note = "A provider is another service a person signs in with."
+message = "The provider gave no answer that signs the person in."
+
+[explained.unreachable.todo]
+note = "A provider is another service a person signs in with."
+message = "Try again later; if it goes on, tell whoever runs the application."
+
+[explained.credentials.what]
+note = "The address is an email address. It is not said which of the two is wrong."
+message = "The address and the password sign nobody in."
+
+[explained.credentials.todo]
+note = "The address is an email address. It is not said which of the two is wrong."
+message = "Check the address and the password, and sign in again."
+
+[explained.second_factor.what]
+note = "The code is of an authenticator app, asked for after the password."
+message = "The code was refused."
+
+[explained.second_factor.todo]
+note = "The code is of an authenticator app, asked for after the password."
+message = "Wait for the app's next code, and give that one: each is taken once."
+
+[explained.no_second_factor.what]
+note = "A second factor is an authenticator app whose code is asked for after the password."
+message = "The account has no second factor, or none waits for its first code."
+
+[explained.no_second_factor.todo]
+note = "A second factor is an authenticator app whose code is asked for after the password."
+message = "Enrol an authenticator app, and give its first code within minutes."
+
+[explained.not_fresh.what]
+note = "What changes how an account is signed in to asks the person to sign in once more."
+message = "This changes how the account is signed in to, and the sign-in is not of just now."
+
+[explained.throttled.what]
+note = "An address or an account is let ask a number of times only."
+message = "Too much was asked for one address or account."
+
+[explained.throttled.todo]
+note = "An address or an account is let ask a number of times only."
+message = "Wait, and try again."
+
+[explained.unverified.what]
+note = "The address is an email address, and a link sent to it shows that it is the person's."
+message = "The account's address is not verified."
+
+[explained.unverified.todo]
+note = "The address is an email address, and a link sent to it shows that it is the person's."
+message = "Follow the link that was sent to the address, and sign in again."
+
+[explained.password_short.what]
+note = "The person chose a password for their account."
+message = "The password chosen is too short."
+
+[explained.password_short.todo]
+note = "The person chose a password for their account."
+message = "Choose a longer password."
+
+[explained.password_long.what]
+note = "The person chose a password for their account."
+message = "The password chosen is too long."
+
+[explained.password_long.todo]
+note = "The person chose a password for their account."
+message = "Choose a shorter password."
+
+[explained.address.what]
+note = "The address is an email address."
+message = "The address is empty or too long."
+
+[explained.address.todo]
+note = "The address is an email address."
+message = "Send the request with an address."
+
+[explained.no_token.what]
+note = "The token is a part of the address of a link the person was mailed."
+message = "The link's token opens nothing."
+
+[explained.no_token.todo]
+note = "The token is a part of the address of a link the person was mailed."
+message = "Ask for a new link, and follow that one."
+
+[explained.token_expired.what]
+note = "The token is a part of the address of a link the person was mailed."
+message = "The link was made too long ago."
+
+[explained.token_expired.todo]
+note = "The token is a part of the address of a link the person was mailed."
+message = "Ask for a new link, and follow it sooner."
+
+[explained.link.what]
+note = "The link signs a person in, and was mailed to them."
+message = "The link can no longer be used."
+
+[explained.link.todo]
+note = "The link signs a person in, and was mailed to them."
+message = "Ask for a new link."
+
+[explained.accounts.what]
+note = "The accounts are what the application keeps of the people who sign in."
+message = "The application could not reach its accounts."
+
+[explained.accounts.todo]
+note = "The accounts are what the application keeps of the people who sign in."
+message = "Try again later."
+
+[explained.forbidden.what]
+note = "The person is signed in, and lacks the right."
+message = "The request asks for something its sender may not do."
+
+[explained.forbidden.todo]
+note = "The person is signed in, and lacks the right."
+message = "Ask whoever runs the application for the right to do it."
+
+[explained.not_found.what]
+note = "The address is the one of the page or the thing the request asks for."
+message = "What the request asks for is not there."
+
+[explained.not_found.todo]
+note = "The address is the one of the page or the thing the request asks for."
+message = "Check the address, and send the request again."
+
+[explained.store.what]
+note = "The store is a database the application keeps sessions in."
+message = "The application could not reach the store it keeps sign-ins in."
+
+[explained.unrandom.what]
+note = "The host is the machine or the platform the application runs on."
+message = "The application could not draw a random value."
+
+[explained.setting.what]
+note = "Whoever runs the application set it up wrongly."
+message = "The application is not set up to answer this."
+
+[explained.setting.todo]
+note = "Whoever runs the application set it up wrongly."
+message = "Report it to whoever runs the application."
+
+[explained.access_key.what]
+note = "An access key is a secret text a person makes for a program that acts for them."
+message = "The request's access key was refused."
+
+[explained.access_key.todo]
+note = "An access key is a secret text a person makes for a program that acts for them."
+message = "Send the request with a key that is in its holder's list and whose time is not up."
+
+[explained.access_key_unmade.what]
+note = "An access key is a secret text a person makes for a program that acts for them; a scope is a part of what it may do."
+message = "The access key was not made."
+
+[explained.access_key_unmade.todo]
+note = "An access key is a secret text a person makes for a program that acts for them; a scope is a part of what it may do."
+message = "Check its name, how long it lasts, that you have each of its scopes, and how many keys you hold."
+
+[explained.insufficient_scope.what]
+note = "A scope is a part of what a key or a token may do; the challenge is a part of the answer that names the scopes."
+message = "The request's key or token does not have a scope this asks for."
+
+[explained.insufficient_scope.todo]
+note = "A scope is a part of what a key or a token may do; the challenge is a part of the answer that names the scopes."
+message = "Send the request with a key or a token that has the scopes the challenge names."
+
+[explained.id_token.what]
+note = "An ID token is how a provider, another service, says who a person is."
+message = "The provider's answer was refused."
+
+[explained.id_token.todo]
+note = "An ID token is how a provider, another service, says who a person is."
+message = "Begin the sign-in again; if it goes on, tell whoever runs the application."
+
+[explained.passkey.what]
+note = "A passkey is a key on a phone or a computer that signs a person in without a password."
+message = "The passkey's answer was refused."
+
+[explained.passkey.todo]
+note = "A passkey is a key on a phone or a computer that signs a person in without a password."
+message = "Try again with a passkey registered for this application."
+
+[explained.unkept.what]
+note = "The accounts are what the application keeps of the people who sign in. Whoever runs the application reads this."
+message = "The application's accounts did not answer."
+
+[explained.unkept.means]
+note = "Whoever runs the application reads this."
+message = "Nobody was signed in, and no account was made or changed."
+
+[explained.unkept.todo]
+note = "Whoever runs the application reads this."
+message = "Mend what the accounts are kept in, and send the request again."
+
+[explained.unsent.what]
+note = "A notice is a mail about an account. Whoever runs the application reads this."
+message = "A notice was not sent to its address."
+
+[explained.unsent.means]
+note = "Whoever runs the application reads this."
+message = "Whoever it was for has no link to follow, and the answer was the same as if it were sent."
+
+[explained.unsent.todo]
+note = "Whoever runs the application reads this."
+message = "Mend what the application sends with, and have the person ask again."

@@ -7,6 +7,7 @@ use std::time::Duration;
 use http::StatusCode;
 #[cfg(feature = "access-key")]
 use lunarlight_oauth::{BearerChallenge, BearerFault};
+use lunarlight_said::Sentence;
 
 pub(crate) mod said;
 
@@ -290,8 +291,25 @@ impl SignInRefusal {
     /// act on, as it explains itself as a problem: it names no reason of
     /// the component that refused it.
     #[must_use]
-    pub const fn explanation(&self) -> [&'static str; 3] {
-        self.said().explained
+    pub fn explanation(&self) -> [&'static str; 3] {
+        // None of them takes an argument, so each is there whole.
+        self.explained()
+            .map(|sentence| sentence.fixed().unwrap_or_default())
+    }
+
+    /// The same three as messages of the crate's catalog, each with its id,
+    /// for whoever tells them in the language of their reader.
+    #[must_use]
+    pub fn explained(&self) -> [Sentence<'static>; 3] {
+        self.said().explained.map(|message| message())
+    }
+
+    /// Its sentence as a message, or nothing for a [`Setting`](Self::Setting):
+    /// that one names a part of the application, which has a name in English
+    /// alone, so it is told in English whole.
+    #[must_use]
+    pub fn sentence(&self) -> Option<Sentence<'static>> {
+        self.said().sentence.map(|message| message())
     }
 
     /// The row of the table that says what it says.
@@ -389,7 +407,8 @@ impl fmt::Display for SignInRefusal {
         if let Self::Setting { what } = self {
             return write!(f, "the application's setting of the {what} cannot be used");
         }
-        f.write_str(self.said().sentence)
+        self.sentence()
+            .map_or(Ok(()), |said| f.write_str(said.english()))
     }
 }
 

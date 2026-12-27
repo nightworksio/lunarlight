@@ -1033,6 +1033,7 @@ dependencies = [
  "lunarlight-port",
  "lunarlight-problem",
  "lunarlight-rand",
+ "lunarlight-said",
  "lunarlight-secret",
  "lunarlight-session",
  "lunarlight-store",

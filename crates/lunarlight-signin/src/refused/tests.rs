@@ -1,7 +1,16 @@
+use lunarlight_said::Says as _;
 use lunarlight_store::{FailedKind, StoreError};
 
-use super::said::{SIGNED_OUT, UNDONE};
 use super::*;
+
+/// What a refusal of a request means for whoever sent it.
+pub(crate) const UNDONE: &str = "The request was not acted on.";
+
+/// What a sign-in that was not taken means for the person.
+pub(crate) const SIGNED_OUT: &str = "The person is not signed in.";
+
+/// What a fault of the application's own means for whoever sent the request.
+pub(crate) const FAULTED: &str = "The request was not acted on: the fault is the application's.";
 
 /// One refusal of every kind.
 pub(crate) fn every() -> Vec<SignInRefusal> {
@@ -443,6 +452,28 @@ fn a_refusal_of_a_password_or_a_link_says_what_it_means_for_who_asked() {
         SignInRefusal::TokenExpired.explanation()[2],
         "Ask for a new link, and follow it sooner."
     );
+}
+
+/// Each is told in the language of its reader by its id, but for a setting,
+/// whose sentence names a part of the application in English.
+#[test]
+fn a_refusal_is_a_message_in_its_sentence_and_its_explanation() {
+    for refusal in every() {
+        let kind = refusal.kind();
+        let sentence = refusal.sentence().map(|said| said.said().id().to_owned());
+        // `state` is a key of a catalog, and no part of an id.
+        let named = if kind == "state" { "other_state" } else { kind };
+        let expected = (kind != "setting").then(|| format!("signin.refused.{named}"));
+        assert_eq!(sentence, expected);
+        let explained = refusal.explained();
+        let texts = explained.each_ref().map(Sentence::english);
+        assert_eq!(texts, refusal.explanation(), "{kind}");
+        assert_eq!(texts[1] == FAULTED, kind == "setting", "{kind}");
+        assert!(texts.iter().all(|text| text.ends_with('.')), "{kind}");
+        for sentence in &explained {
+            assert!(sentence.said().id().starts_with("signin."), "{kind}");
+        }
+    }
 }
 
 #[test]
