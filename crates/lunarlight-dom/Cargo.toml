@@ -21,6 +21,8 @@ js-sys.workspace = true
 lunarlight-parts.workspace = true
 lunarlight-shortcuts.workspace = true
 wasm-bindgen.workspace = true
+# The browser answers a text that is copied by a promise.
+wasm-bindgen-futures.workspace = true
 # The browser's own interfaces, each by its feature.
 web-sys = { workspace = true, features = [
   "CssStyleDeclaration",
@@ -31,9 +33,11 @@ web-sys = { workspace = true, features = [
   "History",
   "HtmlDialogElement",
   "HtmlElement",
+  "HtmlInputElement",
   "KeyboardEvent",
   "Navigator",
   "Node",
+  "Selection",
   "Window",
 ] }
 

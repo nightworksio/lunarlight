@@ -13,8 +13,8 @@ pub(crate) mod shown {
 
     use js_sys::{JSON, Math, Reflect};
     use lunarlight_dom::{
-        Listener, Timer, ask_before_closing, closed, direction, dress, height, listen, mark_of,
-        mark_value, moment, open, platform, pressed, say, scroll, settle, view,
+        Listener, NotCopied, Timer, ask_before_closing, closed, copy, direction, dress, height,
+        listen, mark_of, mark_value, moment, open, platform, pressed, say, scroll, settle, view,
     };
     use lunarlight_parts::{
         Activation, Asking, Axis, Changed, Dialog, Field, Key, Leave, Leaving, List, Mark, Move,
@@ -552,6 +552,33 @@ pub(crate) mod shown {
         show_name(page, &now, does.says)
     }
 
+    /// A link with a button that copies it, or has it selected and says so.
+    fn invite(page: &Rc<Page>) -> Done {
+        let shared = Rc::clone(page);
+        page.on("copy", "click", move |page, _| {
+            let field: HtmlElement = page.element("invite")?.unchecked_into();
+            let copied = copy(&page.window, &typed(&field), Some(&field));
+            let page = Rc::clone(&shared);
+            wasm_bindgen_futures::spawn_local(async move {
+                let (state, says) = match copied.await {
+                    Ok(()) => ("copied", "The link is copied"),
+                    Err(NotCopied { why, selected }) => (
+                        why.name(),
+                        if selected {
+                            "The link is selected, for you to copy"
+                        } else {
+                            "The link could not be copied"
+                        },
+                    ),
+                };
+                let _ = page
+                    .write("copy-state", state)
+                    .and_then(|()| page.say(says));
+            });
+            Ok(())
+        })
+    }
+
     /// A text that is not saved, and the ways out of the page.
     fn text(page: &Rc<Page>) -> Done {
         let leaving = Rc::new(RefCell::new((Leaving::new(), None::<Listener>)));
@@ -718,6 +745,7 @@ pub(crate) mod shown {
         dialog(&page, &rows)?;
         tabs(&page)?;
         name(&page)?;
+        invite(&page)?;
         text(&page)?;
         shortcuts(&page, rows, on)?;
         page.on("turn", "click", |page, _| {

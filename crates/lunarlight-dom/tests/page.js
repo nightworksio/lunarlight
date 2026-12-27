@@ -72,4 +72,53 @@
             later: () => waiting.get(7)?.(),
         });
     },
+    // A window whose clipboard throws an error named `throws`, or takes the text where that is
+    // empty, with one element, `field`. `clipboard` is `none` where the page has none, and `bare`
+    // where it has one that is not written to. `takes` is whether the element takes the focus, and
+    // `selects` whether there is a text of the page to select. It keeps what was done to it in
+    // `done`.
+    copier({ clipboard, throws, focused, gesture, tagName, type, value, takes, selects }) {
+        const done = [];
+        const root = { activeElement: null };
+        const field = {
+            tagName,
+            type,
+            value,
+            focus() {
+                done.push('focus');
+                root.activeElement = takes === false ? null : this;
+            },
+            select: () => done.push('select'),
+            getRootNode: () => root,
+        };
+        const kept = {
+            async writeText(text) {
+                done.push(`write ${text}`);
+                if (this !== kept) {
+                    throw new TypeError('Illegal invocation');
+                }
+                if (throws) {
+                    throw new DOMException('refused', throws);
+                }
+            },
+        };
+        const clipboards = { none: undefined, bare: {} };
+        const selection = {
+            isCollapsed: true,
+            selectAllChildren(node) {
+                done.push(`contents ${node.tagName}`);
+                this.isCollapsed = selects === false;
+            },
+        };
+        return {
+            done,
+            field,
+            document: { hasFocus: () => focused !== false },
+            navigator: {
+                clipboard: clipboard in clipboards ? clipboards[clipboard] : kept,
+                userActivation: gesture === undefined ? undefined : { isActive: gesture },
+            },
+            getSelection: () => selection,
+        };
+    },
 })

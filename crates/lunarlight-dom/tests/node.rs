@@ -17,16 +17,16 @@ use std::rc::Rc;
 
 use js_sys::{Function, Object, Reflect};
 use lunarlight_dom::{
-    Listener, Timer, ask_before_closing, closed, direction, dress, height, listen, mark_of,
-    mark_value, open, platform, press, pressed, say, scroll, settle, stay, view,
+    Listener, NotCopied, Timer, ask_before_closing, closed, copy, direction, dress, height, listen,
+    mark_of, mark_value, open, platform, press, pressed, say, scroll, select, settle, stay, view,
 };
 use lunarlight_parts::{
-    Attribute, Dialog, Direction, Key, List, Mark, Name, Notices, Plan, Role, View,
+    Attribute, Dialog, Direction, Key, List, Mark, Name, Notices, Plan, Role, Uncopied, View,
 };
 use lunarlight_shortcuts::{Answer, Modifier, Platform, Press};
 use wasm_bindgen::{JsCast as _, JsValue};
 use wasm_bindgen_test::wasm_bindgen_test;
-use web_sys::{Document, Element, Event, EventTarget, History, KeyboardEvent, Window};
+use web_sys::{Document, Element, Event, EventTarget, History, HtmlElement, KeyboardEvent, Window};
 
 /// The object `members` names, each as its name and its value.
 fn object(members: &[(&str, JsValue)]) -> JsValue {
@@ -452,4 +452,76 @@ fn a_timer_that_is_dropped_does_nothing() {
     later.call0(&window).unwrap();
     assert_eq!(*count.borrow(), 1);
     assert!(done(&window).ends_with("wait 2147483647\nclear 7"));
+}
+
+/// A window with a clipboard and one element of `tag`, a field of text that
+/// holds one unless `members` say otherwise.
+fn copier(tag: &str, members: &[(&str, JsValue)]) -> (Window, HtmlElement) {
+    let mut all = vec![
+        ("tagName", tag.into()),
+        ("type", "text".into()),
+        ("value", "a link".into()),
+    ];
+    all.extend_from_slice(members);
+    let window: Window = made("copier", &all).unchecked_into();
+    let field = of(&window, "field").unchecked_into();
+    (window, field)
+}
+
+#[wasm_bindgen_test]
+async fn a_text_is_copied_as_it_is_asked_for_and_the_field_left_alone() {
+    let (window, field) = copier("INPUT", &[]);
+    let copied = copy(&window, "a link", Some(&field));
+    assert_eq!(done(&window), "write a link", "before it is awaited");
+    assert_eq!(copied.await, Ok(()));
+    assert_eq!(done(&window), "write a link");
+}
+
+#[wasm_bindgen_test]
+async fn a_text_that_is_not_copied_says_why_and_is_selected() {
+    let refused = || ("throws", "NotAllowedError".into());
+    for (members, why) in [
+        (vec![("clipboard", "none".into())], Uncopied::Missing),
+        (vec![("clipboard", "bare".into())], Uncopied::Missing),
+        (vec![refused()], Uncopied::Refused),
+        (vec![refused(), ("gesture", true.into())], Uncopied::Refused),
+        (
+            vec![refused(), ("gesture", false.into())],
+            Uncopied::Gesture,
+        ),
+        (
+            vec![refused(), ("focused", false.into())],
+            Uncopied::Unfocused,
+        ),
+        (vec![("throws", "DataError".into())], Uncopied::Failed),
+    ] {
+        let (window, field) = copier("INPUT", &members);
+        let copied = copy(&window, "a link", Some(&field)).await;
+        let selected = true;
+        assert_eq!(copied, Err(NotCopied { why, selected }));
+        assert!(done(&window).ends_with("focus\nselect"), "{why:?}");
+
+        let (window, _) = copier("INPUT", &members);
+        let copied = copy(&window, "a link", None).await;
+        let selected = false;
+        assert_eq!(copied, Err(NotCopied { why, selected }));
+        assert!(!done(&window).contains("select"), "{why:?}");
+    }
+}
+
+#[wasm_bindgen_test]
+fn a_field_is_selected_where_it_has_the_focus_and_a_text() {
+    let selects = |tag: &str, members: &[(&str, JsValue)]| {
+        let (window, field) = copier(tag, members);
+        (select(&window, &field), done(&window))
+    };
+    let field = |selected| (selected, "focus\nselect".to_owned());
+    assert_eq!(selects("TEXTAREA", &[]), field(true));
+    assert_eq!(selects("INPUT", &[("takes", false.into())]), field(false));
+    assert_eq!(selects("INPUT", &[("value", "".into())]), field(false));
+    let password = [("type", "password".into())];
+    assert_eq!(selects("INPUT", &password), (false, String::new()));
+    let page = |selected| (selected, "contents CODE".to_owned());
+    assert_eq!(selects("CODE", &[]), page(true));
+    assert_eq!(selects("CODE", &[("selects", false.into())]), page(false));
 }

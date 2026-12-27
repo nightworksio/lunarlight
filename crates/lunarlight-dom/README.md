@@ -46,6 +46,8 @@ For the parts:
 - `say` has a notice read aloud. `moment` reads an event's time, and
   `Timer` waits for a person to pause.
 - `ask_before_closing` and `stay` hold a page whose text is not saved.
+- `copy` puts a text on the clipboard and answers why where it did not, with
+  a field's text selected for the person to copy, which `select` does alone.
 
 What only a browser does, such as moving the focus by Tab, is asked of
 one: `.github/scripts/page.sh` opens the page in `examples/` in Chrome. A

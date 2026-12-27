@@ -58,6 +58,7 @@ files = [
 package = "lunarlight-dom"
 tests = "node"
 files = [
+    "crates/lunarlight-dom/src/copying.rs",
     "crates/lunarlight-dom/src/keys.rs",
     "crates/lunarlight-dom/src/listener.rs",
     "crates/lunarlight-dom/src/mark.rs",

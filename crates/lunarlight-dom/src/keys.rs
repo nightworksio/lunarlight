@@ -17,7 +17,7 @@ pub fn platform(navigator: &Navigator) -> Platform {
 }
 
 /// The member `name` of `value`, or nothing where it has none.
-fn member(value: &JsValue, name: &str) -> JsValue {
+pub(crate) fn member(value: &JsValue, name: &str) -> JsValue {
     Reflect::get(value, &name.into()).unwrap_or(JsValue::UNDEFINED)
 }
 
