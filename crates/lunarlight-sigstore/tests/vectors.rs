@@ -35,7 +35,8 @@ mod runner {
     use jiff::Timestamp;
     use lunarlight_crypto_rustcrypto::RustCrypto;
     use lunarlight_sigstore::{
-        Artifact, Attested, Bundle, Check, Claim, Error, Expected, Rule, TrustedRoot, Verified,
+        Artifact, Attested, Bundle, Check, Claim, Error, Expected, Resource, Rule, TrustedRoot,
+        Verified,
     };
     use lunarlight_testkit::answered;
     use lunarlight_testkit::vectors::Vector;
@@ -96,7 +97,7 @@ mod runner {
             json!({
                 "builder": provenance.builder(),
                 "build_type": provenance.build_type(),
-                "materials": materials.map(|one| one.uri()).collect::<Vec<_>>(),
+                "materials": materials.map(Resource::uri).collect::<Vec<_>>(),
             })
         });
         told
@@ -126,14 +127,14 @@ mod runner {
         match kind {
             "message" => {
                 let message = text(input, "message").as_bytes();
-                let verified = answered(check.message(&verifier, &bundle, message)).unwrap()?;
-                Ok(who(&verified))
+                let proved = answered(check.message(&verifier, &bundle, message));
+                Ok(who(&proved.unwrap()?))
             }
             "image" => {
                 let payload = text(input, "payload").as_bytes();
                 let image = artifact(input);
-                let verified = answered(check.image(&verifier, &bundle, payload, &image));
-                Ok(who(&verified.unwrap()?))
+                let proved = answered(check.image(&verifier, &bundle, payload, &image));
+                Ok(who(&proved.unwrap()?))
             }
             "statement" | "attestation" => {
                 let artifact = artifact(input);

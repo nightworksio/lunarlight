@@ -260,6 +260,7 @@ validator, and is written from the row.
 | `shortcuts` | the head of `crates/lunarlight-shortcuts/tests/vectors.rs` | the directory: `read/`, `keeper/`, `list/`, `press/`, `help/`, `field/` or `platform/` |
 | `shown` | the head of `crates/lunarlight-shown/tests/vectors.rs` | the directory: `value/`, `lines/`, `bytes/`, `columns/`, `within/` or `wrapped/` |
 | `signature` | the head of `crates/lunarlight-signature/tests/vectors.rs` | the directories: `message/base/`, `message/presented/`, `message/sign/`, `message/verify/`, `cavage/header/`, `cavage/presented/`, `cavage/sign/`, `cavage/verify/`, `cavage/digest/`, `digest/check/`, `digest/write/`, `multibase/decode/`, `multibase/encode/`, `proof/shown/`, `proof/unproved/`, `proof/sign/` or `proof/verify/` |
+| `sigstore` | the head of `crates/lunarlight-sigstore/tests/vectors.rs` | the directory: `message/`, `statement/`, `image/` or `attestation/` |
 | `slack` | the head of `crates/lunarlight-slack/tests/vectors.rs` | the directory: `refusal/` or `code/` |
 | `socket` | the head of `crates/lunarlight-socket/tests/vectors.rs` | the directory: `frames/`, `write/`, `close/`, `place/`, `at-web/`, `dial/`, `handshake/` or `unchosen/` |
 | `spa` | the head of `crates/lunarlight-spa/tests/vectors.rs` | the directory: `serve/` or `list/` |
