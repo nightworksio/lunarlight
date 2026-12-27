@@ -45,6 +45,10 @@ out the rest of the engine: one that reads playlists and byte ranges carries
 no reader of bank statements, and the database of time zones comes only with
 a zone that is asked for by name.
 
+That holds as far as the application's own link settings let it: where they
+keep every public symbol, what a module's public calls reach stays in,
+whether the application makes them or not.
+
 `just swift engine sizes` prints what each module adds to an application on
 an iPhone, as CI does in its summary.
 

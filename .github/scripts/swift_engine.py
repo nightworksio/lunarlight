@@ -18,6 +18,7 @@ from what it reads alone: no date, no order of a directory and no path of the
 machine is in them.
 `xcodebuild -create-xcframework` lists its libraries in an order of its own,
 which is why the framework is written here."""
+import functools
 import io
 import json
 import pathlib
@@ -42,6 +43,9 @@ FRAMEWORK = PACKAGE / f"{MODULE}.xcframework"
 # system the package is for.
 SDK, TARGET = "iphoneos", "arm64-apple-ios16.0"
 CORE = "Lunarlight"
+# The most KiB the core may come to, which every application carries: its
+# build and 5% more, as the budgets of the wasm modules are.
+CORE_MOST = 510
 # The one file of the package that holds a raw pointer.
 NATIVE = "Lunarlight/Native.swift"
 
@@ -60,7 +64,7 @@ EPOCH = (1980, 1, 1, 0, 0, 0)
 
 POINTER = re.compile(r"\b(?:Unsafe\w*|OpaquePointer|Unmanaged|withUnsafe\w*|unsafeBitCast)\b")
 CALLED = re.compile(r"\blunarlight_[a-z0-9_]+\b")
-DECLARED = re.compile(r"^(?:[\w ]+?[ *])(lunarlight_[a-z0-9_]+)\(", re.M)
+DECLARED = re.compile(r"^[\w ]+?[ *](lunarlight_[a-z0-9_]+)\(", re.M)
 IMPORTED = re.compile(r"^(?:@testable )?import (Lunarlight\w+)$", re.M)
 # What one function alone of the engine brings, which an application that
 # does not call it leaves out of a module it takes.
@@ -255,6 +259,14 @@ def sizes(called: dict[str, set[str]], measure) -> str:
     return "\n".join(rows) + "\n"
 
 
+def past(core: int) -> str | None:
+    """What is wrong with a core of `core` bytes, where it is past CORE_MOST."""
+    if core <= CORE_MOST * 1024:
+        return None
+    return (f"swift: {CORE} is {core / 1024:.0f} KiB, past the {CORE_MOST} KiB every application may carry; "
+            "a module that needs a function names it, and the core does not")
+
+
 def uncovered(export: dict) -> str:
     """How much of each file of the package the tests ran, and the lines
     they did not, of what `swift test --enable-code-coverage` exports."""
@@ -289,7 +301,11 @@ def main(arguments: list[str]) -> int:
                 return 1
         case ["sizes"]:
             called = calls(PACKAGE, HEADER.read_text())
-            print(sizes(called, lambda wanted: linked(APPLE / "ios" / LIBRARY, wanted)), end="")
+            measure = functools.partial(linked, APPLE / "ios" / LIBRARY)
+            print(sizes(called, measure), end="")
+            if wrong := past(measure(called[CORE])):
+                print(wrong, file=sys.stderr)
+                return 1
         case ["uncovered"]:
             print(uncovered(json.load(sys.stdin)), end="")
         case _:

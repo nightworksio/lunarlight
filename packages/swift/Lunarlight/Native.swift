@@ -35,6 +35,14 @@ package typealias WritesCount = (
 /// something.
 package typealias Tells = (OpaquePointer?, UnsafeMutablePointer<LunarlightFailure>?) -> LunarlightStatus
 
+/// The function of the library that binds a secret's handle to the hosts of a
+/// JSON list, over plain `http` too where the flag says so.
+package typealias Binds =
+    @Sendable (
+        OpaquePointer?, UnsafePointer<UInt8>?, Int, Bool, UnsafeMutablePointer<OpaquePointer?>?,
+        UnsafeMutablePointer<LunarlightFailure>?
+    ) -> LunarlightStatus
+
 /// What the library handed over and the package gives back: a redactor, a
 /// tag, a message. It is freed when the last reference to it goes, once.
 ///
@@ -84,13 +92,20 @@ package func wipe(_ bytes: inout [UInt8]) {
 package final class Credential: Redacting {
     /// The hosts a secret is bound to, as the JSON list the library reads, and
     /// whether it goes to them over plain `http` too.
+    ///
+    /// It brings the function that binds with it. That function reads hosts,
+    /// with IDNA's tables, and named here it would be linked into every
+    /// application: so the module of secrets names it, and an application
+    /// that takes no module over that one carries no tables.
     package struct Binding: Sendable {
         let hosts: [UInt8]
         let takesPlain: Bool
+        let binds: Binds
 
-        package init(hosts: [String], takesPlain: Bool) {
+        package init(hosts: [String], takesPlain: Bool, by binds: @escaping Binds) {
             self.hosts = JSON.texts(hosts).bytes
             self.takesPlain = takesPlain
+            self.binds = binds
         }
     }
 
@@ -226,8 +241,7 @@ package final class Frame {
         if let binding = credential.binding {
             var bound: OpaquePointer?
             try done(
-                lunarlight_secret_bound_to(
-                    made, binding.hosts, binding.hosts.count, binding.takesPlain, &bound, &failure))
+                binding.binds(made, binding.hosts, binding.hosts.count, binding.takesPlain, &bound, &failure))
             secrets.append(bound)
             made = bound
         }

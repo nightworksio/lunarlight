@@ -130,7 +130,7 @@ public struct Secret: Sendable, Redacting {
     package var credential: Credential {
         Credential(
             value: expose().utf8, name: name.map { Array($0.utf8) }, expires: expires.map(Instant.millis),
-            binding: bound.map { Credential.Binding(hosts: $0.hosts, takesPlain: $0.takesPlain) })
+            binding: bound?.binding)
     }
 }
 

@@ -211,6 +211,19 @@ class Package(unittest.TestCase):
         self.assertLessEqual(called["LunarlightRedact"], called["LunarlightTrace"])
         self.assertFalse(called["LunarlightLocale"] & called["LunarlightHLS"] - called["Lunarlight"])
 
+    def test_the_core_names_nothing_that_reads_a_host(self):
+        # Such a function brings IDNA's tables into every application, and the
+        # core is in each.
+        reads = {"lunarlight_secret_bound_to", "lunarlight_secret_hosts", "lunarlight_secret_host"}
+        called = swift_engine.calls(PACKAGE, swift_engine.HEADER.read_text())
+        self.assertLessEqual(reads, called["LunarlightSecret"])
+        self.assertFalse(reads & called["Lunarlight"])
+
+    def test_a_core_past_its_budget_is_told(self):
+        most = swift_engine.CORE_MOST * 1024
+        self.assertIsNone(swift_engine.past(most))
+        self.assertIn("past the", swift_engine.past(most + 1))
+
     def test_what_a_module_adds_is_told_beside_the_core_and_beside_the_others(self):
         called = {"Lunarlight": {"a"}, "LunarlightOne": {"a", "b", "c"}, "LunarlightTwo": {"a", "c"}}
         table = swift_engine.sizes(called, lambda wanted: 1024 * len(wanted))

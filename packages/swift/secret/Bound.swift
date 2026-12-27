@@ -69,9 +69,14 @@ public struct Bound: Sendable, Hashable, CustomStringConvertible {
     /// Whether the secret may go over plain `http`.
     public let takesPlain: Bool
 
-    private init(_ hosts: [String], _ takesPlain: Bool) {
+    /// The engine's function that binds a secret so, which the core does not
+    /// name (``Credential/Binding``).
+    private let binds: Binds
+
+    private init(_ hosts: [String], _ takesPlain: Bool, _ binds: @escaping Binds) {
         self.hosts = hosts
         self.takesPlain = takesPlain
+        self.binds = binds
     }
 
     /// The hosts `hosts`, each a host name or an address, over `https`.
@@ -92,16 +97,28 @@ public struct Bound: Sendable, Hashable, CustomStringConvertible {
         guard let listed = read.asTexts else {
             throw EngineError.broken("the engine answered hosts that are no texts")
         }
-        self.init(listed, false)
+        self.init(listed, false, lunarlight_secret_bound_to)
     }
 
     /// The same hosts, over plain `http` as well: for a service on a network
     /// that is trusted, or a stand-in on this machine in a test.
-    public func overPlain() -> Bound { Bound(hosts, true) }
+    public func overPlain() -> Bound { Bound(hosts, true, binds) }
 
     /// What both let through: a binding is narrowed and never widened.
     public func narrowed(to other: Bound) -> Bound {
-        Bound(hosts.filter { other.hosts.contains($0) }, takesPlain && other.takesPlain)
+        Bound(hosts.filter { other.hosts.contains($0) }, takesPlain && other.takesPlain, binds)
+    }
+
+    /// How a secret bound so crosses into the engine.
+    package var binding: Credential.Binding { Credential.Binding(hosts: hosts, takesPlain: takesPlain, by: binds) }
+
+    public static func == (one: Bound, other: Bound) -> Bool {
+        one.hosts == other.hosts && one.takesPlain == other.takesPlain
+    }
+
+    public func hash(into hasher: inout Hasher) {
+        hasher.combine(hosts)
+        hasher.combine(takesPlain)
     }
 
     /// Whether a secret bound so may be sent to `host`, as
@@ -195,7 +212,8 @@ public struct CarriedSecret: Sendable, Hashable, CustomStringConvertible {
 extension Bound {
     /// The hosts the engine wrote, each in the form it is matched in.
     package init(read: JSON) throws {
-        self.init(try read.needed("hosts", \.asTexts), try read.needed("plain", \.asBool))
+        self.init(
+            try read.needed("hosts", \.asTexts), try read.needed("plain", \.asBool), lunarlight_secret_bound_to)
     }
 }
 

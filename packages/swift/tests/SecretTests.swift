@@ -298,6 +298,14 @@ final class SecretTests: XCTestCase {
         XCTAssertFalse(secret.matches(changed.utf8))
     }
 
+    func testBindingsAreEqualWhereTheirHostsAre() throws {
+        let one = try Bound(["api.example", "cdn.example"])
+        XCTAssertEqual(one, try Bound(["CDN.example", "api.example"]))
+        XCTAssertNotEqual(one, one.overPlain())
+        XCTAssertNotEqual(one, try Bound(["api.example"]))
+        XCTAssertEqual(Set([one, one.overPlain(), try Bound(["api.example", "cdn.example"])]).count, 2)
+    }
+
     func testSecretsAreEqualWhereAllTheySayIs() throws {
         XCTAssertEqual(secret, Secret(SecretTests.value, named: "API_KEY"))
         XCTAssertNotEqual(secret, Secret(SecretTests.value))
