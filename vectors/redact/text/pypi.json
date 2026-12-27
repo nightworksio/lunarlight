@@ -1,0 +1,15 @@
+{
+  "component": "redact",
+  "case": "text/pypi",
+  "input": {
+    "text": "twine uploads with py<>pi-AgEIn0tAr3alK3yF0rAnyn0tAr3alK3yF0<>rAnyn0tAr3alK3yF0rAnyn0tAr3alK3 to our pypi-server, and pypi-AgEI is how each begins."
+  },
+  "expect": {
+    "ok": {
+      "text": "twine uploads with [REDACTED] to our pypi-server, and pypi-AgEI is how each begins.",
+      "report": {
+        "shape:pypi": 1
+      }
+    }
+  }
+}

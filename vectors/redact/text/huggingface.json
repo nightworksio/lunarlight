@@ -1,0 +1,15 @@
+{
+  "component": "redact",
+  "case": "text/huggingface",
+  "input": {
+    "text": "The model was pulled with h<>f_nOtArealKeyForAny<>onenOtArealKeyFor by hf_transfer, and h<>f_nOtArealKeyForAn<>yonenOtArealKeyFo is a letter short."
+  },
+  "expect": {
+    "ok": {
+      "text": "The model was pulled with [REDACTED] by hf_transfer, and h<>f_nOtArealKeyForAn<>yonenOtArealKeyFo is a letter short.",
+      "report": {
+        "shape:huggingface": 1
+      }
+    }
+  }
+}

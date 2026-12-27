@@ -1,0 +1,15 @@
+{
+  "component": "redact",
+  "case": "text/digitalocean",
+  "input": {
+    "text": "doctl was given do<>p_v1_n0tAr3alK3yF0rAnyn0tAr3alK3yF0rA<>nyn0tAr3alK3yF0rAnyn0tAr3alK3yF0, then do<>o_v1_n0tAr3alK3yF0rAnyn0tAr3alK3yF0rA<>nyn0tAr3alK3yF0rAnyn0tAr3alK3yF0 and do<>r_v1_n0tAr3alK3yF0rAnyn0tAr3alK3yF0rA<>nyn0tAr3alK3yF0rAnyn0tAr3alK3yF0, but dop_v1_ alone is a prefix."
+  },
+  "expect": {
+    "ok": {
+      "text": "doctl was given [REDACTED], then [REDACTED] and [REDACTED], but dop_v1_ alone is a prefix.",
+      "report": {
+        "shape:digitalocean": 3
+      }
+    }
+  }
+}

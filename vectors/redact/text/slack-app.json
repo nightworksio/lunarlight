@@ -1,0 +1,15 @@
+{
+  "component": "redact",
+  "case": "text/slack-app",
+  "input": {
+    "text": "The socket opens with xa<>pp-1-A0NOTREAL-0000000000<>-notarealone, not with the xapp-component-library."
+  },
+  "expect": {
+    "ok": {
+      "text": "The socket opens with [REDACTED], not with the xapp-component-library.",
+      "report": {
+        "shape:slack": 1
+      }
+    }
+  }
+}
