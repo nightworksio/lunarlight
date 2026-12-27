@@ -35,17 +35,21 @@
 //! module. A project that already shows another wording keeps it with a [`Withholder`].
 //!
 //! An error that quotes another system holds its words in a [`Quoted`], which can only
-//! be made by withholding them, so every such error withholds by the same rule.
+//! be made by withholding them, so every such error withholds by the same rule. A
+//! message that is kept to be told in another language is a [`QuotedSaid`], for the
+//! same reason.
 
 pub(crate) mod address;
 mod jwt;
 pub(crate) mod names;
 mod quoted;
+mod said;
 
 pub use address::login;
 pub use jwt::JWT;
 pub use names::{ACCOUNT_WORDS, CREDENTIAL_WORDS, WHOLE_WORDS, is_secret, plain_name};
 pub use quoted::Quoted;
+pub use said::QuotedSaid;
 
 use crate::secret::REDACTED;
 use jwt::jwt_in;
