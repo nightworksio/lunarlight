@@ -42,7 +42,7 @@ The other engines that speak to a service are in
   no way to take is refused before it is sent.
 - A repository lists its tags, GitHub's by name, GitLab's the last
   changed first and Forgejo's the newest first, and reads one, an
-  annotated tag followed through each tag object to its commit, no
+  annotated tag followed through each tag object to what it points at, no
   further than a listing's most pages, with its message and the date its
   outermost object was tagged. It lists and reads its milestones, a GitLab
   milestone read by its `iid` through its listing, and a due date read as
@@ -405,15 +405,29 @@ The other engines that speak to a service are in
 - A blank name, title, summary or message is `empty`, a page that is no
   `https` or `http` URL is `bad_url`, and a `404` is `missing`, with
   what the forge said. `vectors/forge/request/`, `answer/`, `flow/`.
-- A tag says when its commit was committed (GitLab's
-  `commit.committed_date`, Forgejo's `commit.created`, GitHub's by a
-  second read of a lightweight tag's commit) and names its first tag
-  object. A caller's own GraphQL query is asked and read with its rate
+- A tag names its first tag object, and says when its commit was committed:
+  GitLab's `commit.committed_date`, a lightweight tag's `commit.created` on
+  Forgejo, which is when an annotated one was tagged, and GitHub's by a
+  second read of a lightweight tag's commit.
+- What a tag points at is its `TagTarget`: a commit, a blob, a tree, a tag
+  object not followed further, or an id alone (`Unsaid`) where the forge does
+  not say what it is. Forgejo's listing names every object as a commit, and
+  its tag object answers `400` where it reaches none. GitLab names the
+  default branch's last commit for a tag that reaches none; a lightweight tag
+  of that kind is `Unsaid`, and an annotated one cannot be told, so the commit
+  of each is `unconfirmed`: GitLab's word alone.
+- `Repository::complete_tag` reads what a listed tag lacks and no more:
+  nothing on GitLab, the object of an annotated tag on Forgejo, and on GitHub
+  the tag by its name, or its object alone where a batch named it.
+  `Repository::confirm_tag` settles an unconfirmed commit with one request,
+  the commit GitLab reads through the tag's object, for whoever builds or
+  releases from it.
+- A caller's own GraphQL query is asked and read with its rate
   limit, a connection paged by its cursor, and `Api::batch` asks several
   repositories' newest releases and tags in one GraphQL query (GitHub by
   path under aliases, GitLab by project id, releases only), within
   `GRAPHQL_MOST_FIRST`, `GRAPHQL_MOST_NODES` and 100 GitLab members. A
-  tag that points at no commit within one tag object is left out.
+  tag's target is read through one tag object.
 - A batch finds each member by itself: the repository, `None` where the
   forge does not show it, or the first error GitHub lists at its alias or
   below it, such as `FORBIDDEN`, beside which the others are read. An
