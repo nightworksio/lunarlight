@@ -35,6 +35,10 @@ fn every_kind_has_a_name_and_a_sentence_of_its_own() {
         let sentence = kind.to_string();
         assert_ne!(sentence, "", "{name}");
         assert_eq!(error.to_string(), sentence, "{name}");
+        assert_eq!(
+            lunarlight_said::Says::said(&error).id(),
+            format!("mailer.kind.{name}")
+        );
         assert!(
             !sentences.contains(&sentence),
             "{name} says what another does"
@@ -97,6 +101,10 @@ fn what_the_engine_refused_is_kept_and_said_after_the_kind() {
         error.to_string(),
         "the mail is not one that is written: it is empty"
     );
+    assert_eq!(
+        lunarlight_said::Says::said(&error).json(),
+        r#"{"id":"mailer.because","arguments":{"fault":{"id":"mailer.kind.bad_mail","arguments":{}},"reason":{"id":"mail.kind.empty","arguments":{}}}}"#
+    );
     assert!(!error.transient());
     assert!(!error.perhaps_sent());
     assert_eq!(error.failure().kind(), "never");
@@ -115,6 +123,11 @@ fn each_providers_refusal_is_kept_and_said_in_turn() {
         "the mail was not sent; Postmark: the provider refused for its rate limit or its quota \
          (429), and asked to wait 30 s; Postmark: the provider refused the request (422)"
     );
+    let json = lunarlight_said::Says::said(&error).json();
+    let within = r#"{"id":"mailer.and_provider","arguments":{"fault":{"id":"mailer.and_provider","arguments":{"fault":{"id":"mailer.kind.undelivered""#;
+    assert!(json.starts_with(within), "{json}");
+    assert!(json.contains(r#""refused":{"id":"mail.vendors.wait""#));
+    assert!(json.contains(r#""refused":{"id":"mail.more.code""#));
     assert!(!error.perhaps_sent());
 }
 
@@ -158,6 +171,10 @@ fn the_notice_an_error_is_about_is_said_after_its_kind() {
     assert_eq!(error.reason(), MailErrorKind::Unworded);
     assert_eq!(error.notice(), Some("reset"));
     assert_eq!(error.to_string(), "a notice has no wording (reset)");
+    assert_eq!(
+        lunarlight_said::Says::said(&error).json(),
+        r#"{"id":"mailer.of_notice","arguments":{"fault":{"id":"mailer.kind.unworded","arguments":{}},"notice":"reset"}}"#
+    );
     assert!(!error.transient());
     assert_ne!(error, MailError::unworded("verify"));
     assert_eq!(MailError::new(MailErrorKind::Unworded).notice(), None);

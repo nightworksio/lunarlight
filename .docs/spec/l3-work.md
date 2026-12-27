@@ -441,6 +441,8 @@ bounds, the SMTP dialogue and each provider's request and answer are
   the mail may have arrived all the same. `MailError::failure` answers it
   as `pace`'s `Failure`.
 - `testkit`'s `FakeTransport` keeps each mail it is handed.
+- What each refusal says is a message of the crate's catalog, with what
+  `mail` said of it, or each provider, as a message within it.
 
 ## L3 `lunarlight-webhook-sender` (Rust only)
 

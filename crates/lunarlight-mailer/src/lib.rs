@@ -164,7 +164,7 @@ pub use wording::{TOKEN_PARAMETER, Worded, Wording};
 
 /// The files of this crate's catalog, each its name and its text, for
 /// `lunarlight_catalog::Catalog::read`. By it an application puts
-/// what a setting of a mailer has to be into its reader's language.
+/// why a mail was not sent and what a setting has to be into its reader's language.
 pub const MESSAGES: [(&str, &str); 3] = [
     ("catalog.toml", include_str!("../messages/catalog.toml")),
     ("en.toml", include_str!("../messages/en.toml")),

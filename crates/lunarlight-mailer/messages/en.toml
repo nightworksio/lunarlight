@@ -1,3 +1,121 @@
+# Why a mailer was not made or a mail not sent, and what a setting of one has to be.
+
+# What went wrong.
+
+[kind.bad_domain]
+note = "A mailer sends the application's mail. A message's id is a text by which a mail is known."
+message = "the domain a message's id is written at is no host name"
+
+[kind.bad_server]
+note = "A mailer sends the application's mail. An SMTP server is the server a mail is handed to."
+message = "the SMTP server's host, its port or the name it is greeted with is none"
+
+[kind.no_provider]
+note = "A mailer sends the application's mail. A provider is a service that sends mail."
+message = "the mail is sent through no provider"
+
+[kind.unsigned]
+note = "A mailer sends the application's mail."
+message = "a request to Amazon SES is signed by its caller, which a mailer does not do"
+
+[kind.bad_callback]
+note = "A mailer sends the application's mail. A notice is a mail it sends on its own account, such as one with a link, and a wording what it says."
+message = "the address a link is written at is not https, or http to this machine, or holds a login or a fragment"
+
+[kind.unmarked]
+note = "A mailer sends the application's mail. A notice is a mail it sends on its own account, such as one with a link, and a wording what it says."
+message = "a wording that carries a link has a part with no place for it"
+
+[kind.marked]
+note = "A mailer sends the application's mail. A notice is a mail it sends on its own account, such as one with a link, and a wording what it says."
+message = "a wording that carries no link has a part with a place for one"
+
+[kind.unworded]
+note = "A mailer sends the application's mail. A notice is a mail it sends on its own account, such as one with a link, and a wording what it says."
+message = "a notice has no wording"
+
+[kind.bad_mail]
+note = "A mailer sends the application's mail."
+message = "the mail is not one that is written"
+
+[kind.unrandom]
+note = "A mailer sends the application's mail. A message's id is a text by which a mail is known."
+message = "no random bytes could be drawn for the message's id"
+
+[kind.undelivered]
+note = "A mailer sends the application's mail."
+message = "the mail was not sent"
+
+# More of what went wrong.
+
+[of_notice]
+note = "A mailer sends the application's mail. A notice is a mail it sends on its own account, such as one with a link, and a wording what it says. The notice is a word of the application's. The fault is a message of its own."
+message = "{$fault} ({$notice})"
+arguments.fault = { kind = "message", shown = "public" }
+arguments.notice = { kind = "text", shown = "public", holds = "name" }
+
+[because]
+note = "A mailer sends the application's mail. The fault is a message of its own. The reason is one too."
+message = "{$fault}: {$reason}"
+arguments.fault = { kind = "message", shown = "public" }
+arguments.reason = { kind = "message", shown = "public" }
+
+[and_provider]
+note = "A mailer sends the application's mail. It adds why one more provider did not take the mail. The fault is a message of its own."
+message = "{$fault}; {$refused}"
+arguments.fault = { kind = "message", shown = "public" }
+arguments.refused = { kind = "message", shown = "public" }
+
+# In three sentences: what happened, what it means and what to do.
+
+[explained.unset]
+note = "A mailer sends the application's mail."
+message = "The application sends no mail as it is set up."
+
+[explained.unsent]
+note = "A mailer sends the application's mail."
+message = "The mail was not sent, and whoever it was for has not received it."
+
+[explained.bad_mail.what]
+note = "A mailer sends the application's mail."
+message = "A mail is not one that can be written."
+
+[explained.bad_mail.todo]
+note = "A mailer sends the application's mail."
+message = "Send it to an address that is one, to fewer recipients, or with less in it."
+
+[explained.unrandom.what]
+note = "A mailer sends the application's mail. The host is the machine the application runs on."
+message = "The host gave no random bytes for a message's id."
+
+[explained.unrandom.todo]
+note = "A mailer sends the application's mail. The host is the machine the application runs on."
+message = "Try again later; mend the host's source of random bytes if it lasts."
+
+[explained.transient.what]
+note = "A mailer sends the application's mail."
+message = "The mail service did not take a mail, and may take it later."
+
+[explained.transient.todo]
+note = "A mailer sends the application's mail."
+message = "Send it again later."
+
+[explained.undelivered.what]
+note = "A mailer sends the application's mail."
+message = "The mail service refused a mail."
+
+[explained.undelivered.todo]
+note = "A mailer sends the application's mail. A credential is what the application proves itself by."
+message = "Mend what the detail names: the credential, the sender or the recipient."
+
+[explained.unset_up.what]
+note = "A mailer sends the application's mail."
+message = "The application's mail is not set up as it is to be."
+
+[explained.unset_up.todo]
+note = "A mailer sends the application's mail."
+message = "Mend what the detail names where the mailer is built."
+
 # What a setting of a mailer has to be.
 
 [expects.mailbox]

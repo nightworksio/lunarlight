@@ -5,6 +5,9 @@ use std::time::Duration;
 
 use lunarlight_mail::vendors;
 use lunarlight_pace::Failure;
+use lunarlight_said::Message;
+
+use crate::messages;
 
 /// What went wrong.
 ///
@@ -67,30 +70,25 @@ impl MailErrorKind {
     }
 }
 
-impl fmt::Display for MailErrorKind {
-    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
-        f.write_str(match self {
-            Self::BadDomain => "the domain a message's id is written at is no host name",
-            Self::BadServer => {
-                "the SMTP server's host, its port or the name it is greeted with is none"
-            }
-            Self::NoProvider => "the mail is sent through no provider",
-            Self::Unsigned => {
-                "a request to Amazon SES is signed by its caller, which a mailer does not do"
-            }
-            Self::BadCallback => {
-                "the address a link is written at is not https, or http to this machine, or \
-                 holds a login or a fragment"
-            }
-            Self::Unmarked => "a wording that carries a link has a part with no place for it",
-            Self::Marked => "a wording that carries no link has a part with a place for one",
-            Self::Unworded => "a notice has no wording",
-            Self::BadMail => "the mail is not one that is written",
-            Self::Unrandom => "no random bytes could be drawn for the message's id",
-            Self::Undelivered => "the mail was not sent",
-        })
+impl MailErrorKind {
+    const fn message(self) -> Message<'static> {
+        match self {
+            Self::BadDomain => messages::kind_bad_domain(),
+            Self::BadServer => messages::kind_bad_server(),
+            Self::NoProvider => messages::kind_no_provider(),
+            Self::Unsigned => messages::kind_unsigned(),
+            Self::BadCallback => messages::kind_bad_callback(),
+            Self::Unmarked => messages::kind_unmarked(),
+            Self::Marked => messages::kind_marked(),
+            Self::Unworded => messages::kind_unworded(),
+            Self::BadMail => messages::kind_bad_mail(),
+            Self::Unrandom => messages::kind_unrandom(),
+            Self::Undelivered => messages::kind_undelivered(),
+        }
     }
 }
+
+lunarlight_said::says!(MailErrorKind);
 
 /// What of the work below an error keeps.
 #[derive(Clone, PartialEq, Eq)]
@@ -275,21 +273,23 @@ impl MailError {
 
 /// The kind's sentence, the notice it is about, and what
 /// `lunarlight-mail` said: its own sentence, or each provider's in turn.
-impl fmt::Display for MailError {
-    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
-        fmt::Display::fmt(&self.kind, f)?;
+impl MailError {
+    fn message(&self) -> Message<'static> {
+        let mut said = self.kind.message();
         if let Some(notice) = self.notice {
-            write!(f, " ({notice})")?;
+            said = messages::of_notice(&said, notice).into_owned();
         }
         match &self.cause {
-            Cause::None | Cause::Own(_) => Ok(()),
-            Cause::Engine(error) => write!(f, ": {error}"),
-            Cause::Providers(refusals) => refusals
-                .iter()
-                .try_for_each(|refused| write!(f, "; {refused}")),
+            Cause::None | Cause::Own(_) => said,
+            Cause::Engine(error) => messages::because(&said, &**error).into_owned(),
+            Cause::Providers(refusals) => refusals.iter().fold(said, |said, refused| {
+                messages::and_provider(&said, refused).into_owned()
+            }),
         }
     }
 }
+
+lunarlight_said::says!(MailError);
 
 /// The kind and the sentence, and nothing a provider said: what it holds
 /// below keeps an excerpt of a provider's words, which may name a person.

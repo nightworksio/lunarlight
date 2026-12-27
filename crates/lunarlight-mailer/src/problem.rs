@@ -7,52 +7,49 @@
 use lunarlight_problem::{Code, Explain, Problem};
 
 use crate::error::{MailError, MailErrorKind};
-
-/// What it means that the application is not set up as it is to be: it
-/// sends no mail until it is mended.
-const UNSET: &str = "The application sends no mail as it is set up.";
-
-/// What it means that a mail was not sent.
-const UNSENT: &str = "The mail was not sent, and whoever it was for has not received it.";
+use crate::messages;
 
 /// An error by what is to be done about it: the application's setup
 /// mended, the mail itself, or the same mail sent again.
 impl Explain for MailError {
     fn explain(&self, code: Code) -> Problem {
-        let said = match self.reason() {
-            MailErrorKind::BadMail => [
-                "A mail is not one that can be written.",
-                UNSENT,
-                "Send it to an address that is one, to fewer recipients, or with less in it.",
-            ],
-            MailErrorKind::Unrandom => [
-                "The host gave no random bytes for a message's id.",
-                UNSENT,
-                "Try again later; mend the host's source of random bytes if it lasts.",
-            ],
-            MailErrorKind::Undelivered if self.transient() => [
-                "The mail service did not take a mail, and may take it later.",
-                UNSENT,
-                "Send it again later.",
-            ],
-            MailErrorKind::Undelivered => [
-                "The mail service refused a mail.",
-                UNSENT,
-                "Mend what the detail names: the credential, the sender or the recipient.",
-            ],
-            _ => [
-                "The application's mail is not set up as it is to be.",
-                UNSET,
-                "Mend what the detail names where the mailer is built.",
-            ],
+        let (what, means, todo) = match self.reason() {
+            MailErrorKind::BadMail => (
+                messages::explained_bad_mail_what(),
+                messages::explained_unsent(),
+                messages::explained_bad_mail_todo(),
+            ),
+            MailErrorKind::Unrandom => (
+                messages::explained_unrandom_what(),
+                messages::explained_unsent(),
+                messages::explained_unrandom_todo(),
+            ),
+            MailErrorKind::Undelivered if self.transient() => (
+                messages::explained_transient_what(),
+                messages::explained_unsent(),
+                messages::explained_transient_todo(),
+            ),
+            MailErrorKind::Undelivered => (
+                messages::explained_undelivered_what(),
+                messages::explained_unsent(),
+                messages::explained_undelivered_todo(),
+            ),
+            _ => (
+                messages::explained_unset_up_what(),
+                messages::explained_unset(),
+                messages::explained_unset_up_todo(),
+            ),
         };
-        Problem::of(code, said, self)
+        Problem::saying(code, &what, &means, &todo).detailed(self)
     }
 }
 
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    const UNSET: &str = "The application sends no mail as it is set up.";
+    const UNSENT: &str = "The mail was not sent, and whoever it was for has not received it.";
 
     lunarlight_problem::codes! {
         index: "https://acme.example/errors",
