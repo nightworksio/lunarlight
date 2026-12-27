@@ -10,14 +10,26 @@
 //!                 "index": "https://acme.example/errors", "severity": "error", "exit": 1 },
 //!   "what": "Order 7 shipped.", "means": "…", "todo": "…",
 //!   "detail": "…", "retry_after_ms": 60000, "cause": { … },
-//!   "members": [["errors", "[]"]] }
+//!   "state": "guided", "todo_at": "/orders/7",
+//!   "remedies": [{ "action": "Call the carrier.", "place": "…" }],
+//!   "steps": [{ "name": "label", "came": "failed", "because": "unreachable",
+//!               "lasting": false }],
+//!   "marking_detail": true, "members": [["errors", "[]"]] }
 //! ```
 //!
 //! `severity` (`advisory`, `warning`, `error` or `critical`) and `exit` may
 //! be left out for the code's defaults, `error` and 1, and `detail`,
 //! `retry_after_ms` and `cause`, a problem, where it has none. A code that
 //! does not explain itself, as [`explained`] reads one, is refused, as
-//! `codes!` refuses to compile one.
+//! `codes!` refuses to compile one. A declaration may say what the code
+//! `means`, in a sentence that is not blank.
+//!
+//! `state` (`actionable`, which it is where it is left out, `guided`,
+//! `remediable`, `unknown` or `suppressed`) is where the problem stands,
+//! `todo_at` where its `todo` is done, `remedies` what else there is to do,
+//! and `steps` what each step of the work it ended `came` to (`done`,
+//! `skipped`, `failed` or `not_reached`). With `marking_detail` its document
+//! says that it has a detail, where it has one. Each may be left out.
 //!
 //! `members` are its extension members, each a name and the JSON text of
 //! its value, in the order the document writes them after its own. It may
@@ -38,8 +50,8 @@ use std::sync::{Mutex, PoisonError};
 use std::time::Duration;
 
 use lunarlight_problem::{
-    Code, Declaration, FAILURE, Problem, Retry, Severity, exits_with, explained as explains,
-    folded as said_once,
+    Came, Code, Declaration, FAILURE, Problem, Remedy, Retry, Severity, State, Step, exits_with,
+    explained as explains, folded as said_once, means_something,
 };
 use serde::Deserialize;
 use serde_json::{Value, json};
@@ -81,6 +93,7 @@ struct Declared {
     #[serde(default)]
     severity: Level,
     exit: Option<u8>,
+    means: Option<String>,
 }
 
 /// A severity, as every language spells it.
@@ -105,6 +118,88 @@ impl From<Level> for Severity {
     }
 }
 
+/// Where a problem stands, as every language spells it.
+#[derive(Deserialize, Clone, Copy)]
+#[serde(rename_all = "snake_case")]
+enum Stands {
+    Actionable,
+    Guided,
+    Remediable,
+    Unknown,
+    Suppressed,
+}
+
+impl From<Stands> for State {
+    fn from(stands: Stands) -> Self {
+        match stands {
+            Stands::Actionable => Self::Actionable,
+            Stands::Guided => Self::Guided,
+            Stands::Remediable => Self::Remediable,
+            Stands::Unknown => Self::Unknown,
+            Stands::Suppressed => Self::Suppressed,
+        }
+    }
+}
+
+/// Something else to do, as a host writes it.
+#[derive(Deserialize)]
+#[serde(deny_unknown_fields)]
+struct Tried {
+    action: String,
+    place: Option<String>,
+}
+
+impl From<Tried> for Remedy {
+    fn from(tried: Tried) -> Self {
+        let remedy = Self::new(tried.action);
+        match tried.place {
+            Some(place) => remedy.at(&place),
+            None => remedy,
+        }
+    }
+}
+
+/// What a step came to, as every language spells it.
+#[derive(Deserialize, Clone, Copy)]
+#[serde(rename_all = "snake_case")]
+enum CameTo {
+    Done,
+    Skipped,
+    Failed,
+    NotReached,
+}
+
+/// A step of the work a problem ended, as a host writes it.
+#[derive(Deserialize)]
+#[serde(deny_unknown_fields)]
+struct Stepped {
+    name: String,
+    came: CameTo,
+    because: Option<String>,
+    #[serde(default)]
+    lasting: bool,
+}
+
+impl From<Stepped> for Step {
+    fn from(stepped: Stepped) -> Self {
+        let came = match stepped.came {
+            CameTo::Done => Came::Done,
+            CameTo::Skipped => Came::Skipped,
+            CameTo::Failed => Came::Failed,
+            CameTo::NotReached => Came::NotReached,
+        };
+        let mut step = Self::new(stepped.name, came);
+        if let Some(word) = stepped.because {
+            step = step.because(word);
+        }
+        if stepped.lasting {
+            step.lasting()
+        } else {
+            step
+        }
+    }
+}
+
 /// A problem as a host writes one.
 #[derive(Deserialize)]
 #[serde(deny_unknown_fields)]
@@ -116,6 +211,14 @@ struct Written {
     detail: Option<String>,
     retry_after_ms: Option<u64>,
     cause: Option<Box<Written>>,
+    state: Option<Stands>,
+    todo_at: Option<String>,
+    #[serde(default)]
+    remedies: Vec<Tried>,
+    #[serde(default)]
+    steps: Vec<Stepped>,
+    #[serde(default)]
+    marking_detail: bool,
     #[serde(default)]
     members: Vec<(String, String)>,
 }
@@ -133,6 +236,21 @@ impl Written {
         }
         if let Some(cause) = self.cause {
             problem = problem.caused_by(cause.problem()?);
+        }
+        if let Some(state) = self.state {
+            problem = problem.in_state(state.into());
+        }
+        if let Some(place) = self.todo_at {
+            problem = problem.todo_at(&place);
+        }
+        for remedy in self.remedies {
+            problem = problem.or_try(remedy.into());
+        }
+        if !self.steps.is_empty() {
+            problem = problem.with_steps(self.steps.into_iter().map(Step::from));
+        }
+        if self.marking_detail {
+            problem = problem.marking_detail();
         }
         for (name, value) in &self.members {
             problem = problem
@@ -159,7 +277,8 @@ fn code(declared: Declared) -> Result<Code, Failure> {
         declared.status,
         &declared.title,
         &declared.docs,
-    ) && exits_with(exit))
+    ) && exits_with(exit)
+        && means_something(declared.means.as_deref()))
     {
         return Err(Failure::new(
             Failure::REQUEST,
@@ -182,14 +301,16 @@ fn code(declared: Declared) -> Result<Code, Failure> {
             && held.exit == exit
             && held.title == declared.title
             && held.docs == declared.docs
+            && held.means == declared.means.as_deref()
             && held.index == index
     });
     if let Some(held) = found {
         return Ok(Code::declared(held));
     }
     let words = [&declared.code, &declared.title, &declared.docs, &index]
-        .iter()
-        .map(|text| text.len())
+        .into_iter()
+        .chain(&declared.means)
+        .map(String::len)
         .fold(0_usize, usize::saturating_add);
     let bytes = kept.room(words)?;
     let held: &'static Declaration = Box::leak(Box::new(Declaration {
@@ -199,7 +320,7 @@ fn code(declared: Declared) -> Result<Code, Failure> {
         exit,
         title: kept_for_good(declared.title),
         docs: kept_for_good(declared.docs),
-        means: None,
+        means: declared.means.map(kept_for_good),
         index: kept_for_good(index),
         retired: None,
     }));
@@ -297,7 +418,7 @@ pub fn folded(problems: &str) -> Result<String, Failure> {
 }
 
 /// Whether what `declared` declares about a code, `{ "code", "status",
-/// "title", "docs", "severity", "exit" }` without its index, explains it,
+/// "title", "docs", "severity", "exit", "means" }` without its index, explains it,
 /// and its exit is a failure's: what `codes!` refuses to compile otherwise.
 ///
 /// # Errors
@@ -317,7 +438,8 @@ pub fn explained(declared: &str) -> Result<bool, Failure> {
         declared.status,
         &declared.title,
         &declared.docs,
-    ) && exits_with(declared.exit.unwrap_or(FAILURE)))
+    ) && exits_with(declared.exit.unwrap_or(FAILURE))
+        && means_something(declared.means.as_deref()))
 }
 
 /// How often to try, and how long to wait in between.
@@ -437,6 +559,62 @@ mod tests {
             "{text}"
         );
         assert!(text.ends_with(r#""severity":"error"},"exit":1}"#), "{text}");
+    }
+
+    #[test]
+    fn a_problem_says_where_it_stands_what_else_to_do_and_what_each_step_came_to() {
+        for state in ["guided", "remediable", "unknown", "suppressed"] {
+            let mut given = problem("ACME_E0003", "x");
+            given["state"] = json!(state);
+            let answered = answer(&document(&given.to_string()).unwrap());
+            assert_eq!(answered["document"]["state"], state);
+        }
+        let mut given = problem("ACME_E0003", "x");
+        given["state"] = json!("actionable");
+        given["todo_at"] = json!("/orders");
+        given["remedies"] = json!([{ "action": "a" }, { "action": "b", "place": "p" }]);
+        given["steps"] = json!([
+            { "name": "1", "came": "done", "lasting": true },
+            { "name": "2", "came": "skipped" },
+            { "name": "3", "came": "failed", "because": "late" },
+            { "name": "4", "came": "not_reached", "lasting": false },
+        ]);
+        given["marking_detail"] = json!(true);
+        given["detail"] = json!("d");
+        let answered = answer(&document(&given.to_string()).unwrap());
+        let shown = &answered["document"];
+        assert_eq!(shown.get("state"), None);
+        assert_eq!(
+            shown["remedies"],
+            json!([{ "action": "t", "place": "/orders" }, { "action": "a" }, { "action": "b", "place": "p" }])
+        );
+        assert_eq!(
+            shown["steps"],
+            json!([
+                { "name": "1", "came": "done", "lasting": true },
+                { "name": "2", "came": "skipped" },
+                { "name": "3", "came": "failed", "because": "late" },
+                { "name": "4", "came": "not_reached" },
+            ])
+        );
+        assert_eq!(shown["detail_withheld"], true);
+        given["state"] = json!("lost");
+        assert_eq!(document(&given.to_string()).unwrap_err().kind, "request");
+    }
+
+    #[test]
+    fn what_a_code_means_is_part_of_its_declaration_and_is_not_blank() {
+        let mut given = problem("ACME_E0004", "x");
+        given["declared"]["means"] = json!("It is late.");
+        assert!(document(&given.to_string()).is_ok());
+        given["declared"]["means"] = json!(" ");
+        assert_eq!(document(&given.to_string()).unwrap_err().kind, "request");
+        let mut declared = declared("ACME_E0004");
+        declared.as_object_mut().unwrap().remove("index");
+        for (means, explains) in [("It is late.", true), ("\t", false)] {
+            declared["means"] = json!(means);
+            assert_eq!(explained(&declared.to_string()), Ok(explains));
+        }
     }
 
     #[test]
