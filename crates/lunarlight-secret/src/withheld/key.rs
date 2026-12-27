@@ -23,6 +23,93 @@ pub(crate) const MOST_NUMBER: usize = 4;
 /// The length of a commit's hash.
 pub(crate) const COMMIT: usize = 40;
 
+/// What the keys of a vendor open with, the characters beside letters and digits that
+/// may follow, and how many follow at the least: those make a key of it, though they
+/// read as words. Fewer are the rest of a name, as in `hf_transfer`.
+///
+/// Each is as the rule named beside it has it, of gitleaks' `config/gitleaks.toml` at
+/// 5f6ec56cfa. Where `lunarlight-redact` takes a shorter one, its length stands here, so
+/// that no path shows what a redactor would take out, and a test there asks a row for
+/// each prefix it knows.
+pub const KEY_PREFIXES: &[(&str, &str, usize)] = &[
+    // Google: gitleaks' `gcp-api-key` has 35, the redactor 30.
+    ("AIza", "_-", 30),
+    // AWS: gitleaks' `aws-access-token`, a key that lasts and one that does not.
+    ("AKIA", "", 16),
+    ("ASIA", "", 16),
+    // Google's client secrets, which the redactor names.
+    ("GOCSPX-", "_-", 10),
+    // SendGrid: the redactor's, an id of 20, a `.` and a secret of 40; gitleaks'
+    // `sendgrid-api-token` has 66.
+    ("SG.", "._-", 61),
+    // Cloudflare: the redactor's, which names Cloudflare's page of its formats.
+    ("cfat_", "_-", 40),
+    ("cfk_", "_-", 40),
+    ("cfoat_", "._-", 20),
+    ("cfut_", "_-", 40),
+    // DigitalOcean: gitleaks' `digitalocean-pat`.
+    ("dop_v1_", "", 64),
+    // GitHub: gitleaks' `github-pat` and its kin have 36, and `github-fine-grained-pat` 82
+    // with a `_`; the redactor takes 20 of each.
+    ("gho_", "", 20),
+    ("ghp_", "", 20),
+    ("ghr_", "", 20),
+    ("ghs_", "", 20),
+    ("ghu_", "", 20),
+    ("github_pat_", "_", 20),
+    // GitLab: gitleaks' `gitlab-pat`, and `gitlab-pat-routable` for the `.`.
+    ("glpat-", "._-", 20),
+    // Hugging Face: gitleaks' `huggingface-access-token`, letters alone.
+    ("hf_", "", 34),
+    // Linear: the redactor's, and gitleaks' `linear-api-key`.
+    ("lin_api_", "", 40),
+    ("lin_oauth_", "", 40),
+    // npm: gitleaks' `npm-access-token`, and GitHub's changelog of 2021-09-23.
+    ("npm_", "", 36),
+    // PyPI: gitleaks' `pypi-upload-token`, from the first bytes every token opens with.
+    ("pypi-AgEI", "_-", 61),
+    // Stripe: gitleaks' `stripe-access-token`.
+    ("rk_live_", "", 10),
+    ("rk_test_", "", 10),
+    // Shopify: gitleaks' `shopify-access-token` and `shopify-shared-secret`, and the
+    // redactor's for the others.
+    ("shpat_", "", 32),
+    ("shpca_", "", 32),
+    ("shppa_", "", 32),
+    ("shprt_", "", 32),
+    ("shpss_", "", 32),
+    // OpenAI's older keys, and others' of that form: the redactor's, letters and digits
+    // alone.
+    ("sk-", "", 32),
+    // OpenAI, as `sk-proj-` below.
+    ("sk-admin-", "_-", 20),
+    // Anthropic: the redactor's, which has its source: a kind, a version and 20. gitleaks'
+    // `anthropic-api-key` has 95 after `api03-`.
+    ("sk-ant-", "_-", 25),
+    // OpenAI: gitleaks' `openai-api-key` has 124, the redactor 20.
+    ("sk-proj-", "_-", 20),
+    // OpenAI, as above.
+    ("sk-svcacct-", "_-", 20),
+    // Stripe, as above.
+    ("sk_live_", "", 10),
+    ("sk_test_", "", 10),
+    // Standard Webhooks, and Stripe's: base64 of 24 bytes at the least; the redactor takes
+    // 10. A `/` in it parts the segment.
+    ("whsec_", "+=", 10),
+    // Slack: gitleaks' `slack-app-token` and its kin, pieces joined by a `-`; the redactor
+    // takes 10.
+    ("xapp-", "-", 10),
+    ("xoxa-", "-", 10),
+    ("xoxb-", "-", 10),
+    ("xoxe-", "-", 10),
+    ("xoxo-", "-", 10),
+    ("xoxp-", "-", 10),
+    ("xoxr-", "-", 10),
+    ("xoxs-", "-", 10),
+    // Google's access tokens, which the redactor names.
+    ("ya29.", "._-", 10),
+];
+
 /// What parts the pieces of a name or of a key.
 pub(crate) const JOINTS: &str = "_:.=+-";
 
@@ -59,29 +146,57 @@ fn joins(character: char) -> bool {
     JOINTS.contains(character)
 }
 
-/// Whether `text` reads as a key rather than as a name: long, of ASCII letters and
-/// digits with `-`, `_`, `:`, `.`, `=` and `+` between them, and holding
+/// Whether `text` reads as a key rather than as a name: it opens a word with what a
+/// vendor's keys open with, or a run of ASCII letters and digits in it, with `-`, `_`,
+/// `:`, `.`, `=` and `+` between them, is drawn at random, or all its runs together are.
+/// Another character, a `!` or an `é`, ends a run, and hides none.
 ///
-/// - a run that is long on its own, and mixes letters with digits or capitals with
+/// `after_a_commit_word` is whether forty hexadecimal digits in it are a commit's hash.
+pub(super) fn reads_as_key(text: &str, after_a_commit_word: bool) -> bool {
+    let runs: Vec<&str> = text
+        .split(|character: char| !character.is_ascii_alphanumeric() && !joins(character))
+        .filter(|run| !run.is_empty())
+        .collect();
+    opens_as_a_key(text)
+        || runs.iter().any(|run| is_drawn(run, after_a_commit_word))
+        || is_drawn(&runs.join("_"), after_a_commit_word)
+}
+
+/// Whether a word of `text` opens with one of [`KEY_PREFIXES`], and goes on for as long as
+/// its keys do.
+fn opens_as_a_key(text: &str) -> bool {
+    KEY_PREFIXES.iter().any(|&(prefix, joints, least)| {
+        text.match_indices(prefix).any(|(at, _)| {
+            let (before, from) = text.split_at(at);
+            let after = from.strip_prefix(prefix).unwrap_or_default();
+            let body = after.chars().take(least).take_while(|&character| {
+                character.is_ascii_alphanumeric() || joints.contains(character)
+            });
+            !before.ends_with(|character: char| character.is_ascii_alphanumeric())
+                && body.count() == least
+        })
+    })
+}
+
+/// Whether `run` is long, and holds
+///
+/// - a piece that is long on its own, and mixes letters with digits or capitals with
 ///   small letters, or
 /// - a capital, a small letter and a digit, in what is no word.
 ///
-/// A commit's hash is a name, and so is a digest after the name of its hash,
-/// `sha256:…`.
-pub(super) fn reads_as_key(text: &str) -> bool {
-    let written = text
-        .chars()
-        .all(|character| character.is_ascii_alphanumeric() || joins(character));
-    if text.len() < KEY_LENGTH || !written {
+/// A digest after the name of its hash, `sha256:…`, is a name.
+fn is_drawn(run: &str, after_a_commit_word: bool) -> bool {
+    if run.len() < KEY_LENGTH {
         return false;
     }
     let mut kinds = Kinds::default();
     let (mut worded, mut keyed) = (false, false);
     let mut before = "";
-    for piece in text.split(joins) {
-        let digest = names_a_hash(before) && is_hexadecimal(piece);
+    for piece in run.split(joins) {
+        let commit = after_a_commit_word && piece.len() == COMMIT;
+        let hashed = commit || names_a_hash(before);
         before = piece;
-        if digest || piece.len() == COMMIT && is_hexadecimal(piece) {
+        if hashed && is_hexadecimal(piece) {
             continue;
         }
         let long = piece.len() > SHORT;

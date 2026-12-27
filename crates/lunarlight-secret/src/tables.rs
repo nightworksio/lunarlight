@@ -8,13 +8,15 @@
 //! at its one version: each twin reads a copy of those tables, and its tests
 //! hold every code point of the copy to these.
 
+use std::collections::BTreeMap;
+
 use lunarlight_testkit::tables::Tables;
 use serde_json::json;
 
 use crate::secret::{NAMED, REDACTED, REDACTED_PREFIX, STAND_IN};
 use crate::testing::JWT_PIECES;
-use crate::withheld::key::{COMMIT, JOINTS, KEY_LENGTH, MOST_NUMBER, SHORT};
-use crate::withheld::names::{SECRET_HEADERS, SEGMENT_WORDS};
+use crate::withheld::key::{COMMIT, JOINTS, KEY_LENGTH, KEY_PREFIXES, MOST_NUMBER, SHORT};
+use crate::withheld::names::{COMMIT_WORDS, KEY_NAMES, SECRET_HEADERS, SEGMENT_WORDS};
 use crate::withheld::{ACCOUNT_WORDS, CREDENTIAL_WORDS, JWT, WHOLE_WORDS};
 
 /// The ranges of the characters `holds` takes, each written `FIRST..LAST`
@@ -40,16 +42,22 @@ fn the_tables_are_the_constants() {
         .check(&json!({
             "ACCOUNT_WORDS": ACCOUNT_WORDS,
             "ALPHABETIC": ranges(lunarlight_unicode::is_alphabetic),
+            "COMMIT_WORDS": COMMIT_WORDS,
             "CREDENTIAL_WORDS": CREDENTIAL_WORDS,
             "JWT": JWT,
             "JWT_PIECES": JWT_PIECES,
             "KEY_LENGTH": KEY_LENGTH,
+            "KEY_NAMES": KEY_NAMES,
             "KEY_PIECES": {
                 "COMMIT": COMMIT,
                 "JOINTS": JOINTS,
                 "MOST_NUMBER": MOST_NUMBER,
                 "SHORT": SHORT,
             },
+            "KEY_PREFIXES": KEY_PREFIXES
+                .iter()
+                .map(|&(prefix, joints, least)| (prefix, json!({ "joints": joints, "least": least })))
+                .collect::<BTreeMap<_, _>>(),
             "LOWERCASE": ranges(lunarlight_unicode::is_lowercase),
             "NAMED": NAMED,
             "NUMERIC": ranges(lunarlight_unicode::is_numeric),

@@ -2,7 +2,7 @@
   {
     "kind": "a code host's token",
     "credential": true,
-    "wrong": 1,
+    "wrong": 0,
     "paths": [
       "/hooks/ghp<>_Z60T4heLxh20oYrAq5gQpP5tzoNIy0XhqQmA/run",
       "/gho<>_zLZDD6jL3CQi0gMyoyGqRakgJLoeJovwXQf4",
@@ -150,7 +150,7 @@
   {
     "kind": "a mail or model service's key",
     "credential": true,
-    "wrong": 2,
+    "wrong": 0,
     "paths": [
       "/hooks/SG<>.zBOChAEuB6fXak7z1B_Ebg.1cLUMzaARaD0r_l1KD6-wQzXindWrr3TG6p7Jzp3DwZ/run",
       "/key<>-l74k06q022m9rssqtr85x3rjhz48wd2x",
@@ -330,6 +330,43 @@
       "/RW9HwlXocmeh9z2Co9TBuB6CxMHOq",
       "/hooks/jhpwgtm9fstgxfe2b169eohar6l0s8/run",
       "/a3CuGabgID9Nu5RCVTPrCg3KnlPyj-g"
+    ]
+  },
+  {
+    "kind": "a forge's token of forty digits",
+    "credential": true,
+    "wrong": 0,
+    "paths": [
+      "/hooks/e17964b8e0416e15a38a<>43d1aa749599e56fd256/run",
+      "/02e9367ee3fae97214c5<>e3d60df77e6559825a57",
+      "/api/v1/user/175176ddf9971c155909<>bcda18f8061b93109083",
+      "/swagger/5500b6adf1590f37ef8f<>7ecaef06db4cd16005a3/notes",
+      "/hooks/6adb06345c327df20299<>07fb4d72c521e7ec39ff/run",
+      "/7f49febd71320326f97c<>5f6fd92053dbfd6aac43",
+      "/api/v1/user/d2801b64ad3faefb6f7a<>6ae518e514c9c4590615",
+      "/swagger/55d582ca220bae5833b7<>e1c04777e761efeb05e4/notes",
+      "/hooks/8593f6bee761689f2270<>1d8e72f1ed69d92f36f3/run",
+      "/9eda3400c23ec0dedbd5<>0ae8430e494f5bdbd8d5",
+      "/api/v1/user/fe9763ad75d7fcc574a6<>a44f8e468b36b0df1901",
+      "/swagger/cdb74c54acae05d0352e<>2315131de8ab31c81340/notes",
+      "/hooks/a52cc63c24b7b9ee8834<>0c2cb51ee298af0336f8/run",
+      "/128393d561b3215bab36<>cbd43af1f47c12f020d4",
+      "/api/v1/user/d542ed11dc92c143d218<>2faecb1095bc57ab127a",
+      "/swagger/0848c13f6416a7c0b5c8<>a759f08a468fd9c2deeb/notes",
+      "/hooks/53b9b773f405de3532c8<>b779916ee0d81b6d2ee2/run",
+      "/5cc38fad6d2d812a30a2<>ab4ab87e40043ee91c50",
+      "/api/v1/user/2371030ce7663bd69198<>08c281f0545400d7ef1a",
+      "/swagger/830eb2bc72466c474e89<>3abb60ca8ff846144d8a/notes",
+      "/hooks/a87c0fdb78504467d7a8<>362b38b4b9e05826f108/run",
+      "/10e0c8e4ed114fd535c2<>e8afd340df2f7922b9ef",
+      "/api/v1/user/bf9312b4f7d478afcd3e<>545cf1a49b625615db77",
+      "/swagger/0f9a5a7ee430eb47094a<>080ce3c6d0ce4f9c157e/notes",
+      "/hooks/1689e6593aeeb1e5caca<>ce4ea82ef6c138e1dc00/run",
+      "/46dd5a9d631e2d44722d<>36498b90c873ab8f91a4",
+      "/api/v1/user/b38c5f0b407a6c094115<>02c02736032a4465dc8a",
+      "/swagger/09aa2cc4e3780abe8ddb<>3051b1fd0c0d8058bbbf/notes",
+      "/hooks/098497aff274f9dc9517<>e677362038735c6a13be/run",
+      "/9d0097dd05ecb9cda7f0<>d46cf79fec10f876a317"
     ]
   },
   {

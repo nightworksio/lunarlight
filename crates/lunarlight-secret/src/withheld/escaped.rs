@@ -37,9 +37,10 @@ pub(super) fn read(text: &str) -> String {
     read
 }
 
-/// Where in `text` the byte stands that is at `read_at` of what it stands for.
-pub(super) fn written_at(text: &str, read_at: usize) -> usize {
-    (0..read_at).fold(0_usize, |at, _| {
+/// Where in `text` the byte stands that is `read_at` past the one at `from`, in what
+/// the text stands for.
+pub(super) fn written_at(text: &str, read_at: usize, from: usize) -> usize {
+    (0..read_at).fold(from, |at, _| {
         let escaped = text.get(at..).and_then(escape).is_some();
         at.saturating_add(if escaped { ESCAPE } else { 1 })
     })

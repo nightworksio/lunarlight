@@ -43,12 +43,14 @@ mod address;
 mod escaped;
 mod jwt;
 pub(crate) mod key;
+mod logins;
 pub(crate) mod names;
 mod quoted;
 mod said;
 
 pub use address::login;
 pub use jwt::JWT;
+pub use key::KEY_PREFIXES;
 pub use names::{
     ACCOUNT_WORDS, CREDENTIAL_ENDINGS, CREDENTIAL_LAST_WORDS, CREDENTIAL_WORDS, WHOLE_WORDS,
     is_a_key_name, is_secret, names_a_key, plain_name,
@@ -58,6 +60,7 @@ pub use said::QuotedSaid;
 
 use crate::secret::REDACTED;
 use jwt::jwt_in;
+use logins::Logins;
 
 /// The rules of this module, with the marker a project shows in place of a value.
 ///
@@ -317,24 +320,37 @@ impl<'a> Withholder<'a> {
     /// withheld is kept as it is written.
     fn without_logins(&self, value: &str) -> String {
         let mut shown = String::with_capacity(value.len());
-        let whole = escaped::read(value);
-        let (mut rest, mut standing) = (value, whole.as_str());
-        while let Some((before, after)) = standing.split_once("://") {
-            standing = after;
-            let opens = before.len().saturating_add("://".len());
-            let (front, back) = rest.split_at(escaped::written_at(rest, opens));
-            shown.push_str(front);
-            rest = back;
-            if let Some(at) = address::login_written(rest, standing) {
-                let (login, host) = rest.split_at(at);
+        let read = escaped::read(value);
+        let (mut written, mut standing) = (Logins::new(value), Logins::new(&read));
+        let (mut kept, mut raw, mut stood) = (0_usize, 0_usize, 0_usize);
+        let next = |from: usize| {
+            let found = read.get(from..)?.find("://")?;
+            Some(from.saturating_add(found))
+        };
+        while let Some(found) = next(stood) {
+            let opens = found.saturating_add("://".len());
+            raw = escaped::written_at(value, opens.saturating_sub(stood), raw);
+            stood = opens;
+            let at = written.ends(raw).or_else(|| {
+                let ends = standing.ends(stood)?;
+                let at = escaped::written_at(value, ends.saturating_sub(stood), raw);
+                // Its segment is read up to the next address, whose own it is not.
+                let stops = next(ends).map_or(value.len(), |following| {
+                    escaped::written_at(value, following.saturating_sub(ends), at)
+                });
+                let segment = value.get(raw..stops.min(written.path(at)))?;
+                (!address::in_given(segment, at.saturating_sub(raw))).then_some(at)
+            });
+            if let Some(at) = at {
+                shown.push_str(value.get(kept..raw).unwrap_or_default());
                 shown.push_str(self.marker);
-                standing = standing
-                    .get(escaped::read(login).len()..)
-                    .unwrap_or_default();
-                rest = host;
+                let login = escaped::read(value.get(raw..at).unwrap_or_default());
+                stood = stood.saturating_add(login.len());
+                kept = at;
+                raw = at;
             }
         }
-        shown.push_str(rest);
+        shown.push_str(value.get(kept..).unwrap_or_default());
         shown
     }
 
@@ -346,22 +362,23 @@ impl<'a> Withholder<'a> {
     fn without_keys(&self, path: &str) -> String {
         let (path, tail) = address::path_and_tail(path);
         let path = self.without_tokens(path);
-        let mut after_a_name = false;
+        let mut announced = Announced::default();
         let segments: Vec<String> = path
             .split('/')
             .map(|segment| {
                 let (name, given) = address::name_and_given(segment);
-                // An empty segment is none, and stands between a name and its credential.
-                if name.is_empty() {
+                // An empty segment is none, nor is one a client takes out, and stands
+                // between a name and its credential.
+                if is_passed_over(&escaped::read(name)) {
                     return segment.to_owned();
                 }
                 // What follows a credential's name is the credential, whole, whatever it
                 // says, but for another name.
-                if after_a_name && !names::is_a_key_name(name) {
-                    after_a_name = false;
+                if announced.credential && !names::is_a_key_name(name) {
+                    announced = Announced::default();
                     return format!("{}{given}", self.withheld_piece(name));
                 }
-                let shown = self.without_pieces(name, &mut after_a_name);
+                let shown = self.without_pieces(name, &mut announced);
                 format!("{shown}{given}")
             })
             .collect();
@@ -369,23 +386,19 @@ impl<'a> Withholder<'a> {
     }
 
     /// `name`, a segment's, with every part of it that is a key withheld. A `/` that is
-    /// percent-encoded parts it as one does a path, and `after_a_name` is whether the
-    /// part in front names a credential.
-    fn without_pieces(&self, name: &str, after_a_name: &mut bool) -> String {
+    /// percent-encoded parts it as one does a path, and `announced` is what the part in
+    /// front says of the next.
+    fn without_pieces(&self, name: &str, announced: &mut Announced) -> String {
         let mut shown = String::with_capacity(name.len());
         let mut rest = name;
         loop {
-            let slash = ["%2F", "%2f"]
-                .iter()
-                .filter_map(|slash| rest.find(slash))
-                .min();
+            let slash = rest
+                .match_indices("%2")
+                .map(|(at, _)| at)
+                .find(|&at| rest.get(at..).is_some_and(opens_with_a_slash));
             let (piece, back) = rest.split_at(slash.unwrap_or(rest.len()));
             let standing = escaped::read(piece);
-            let keyed =
-                *after_a_name && !names::is_a_key_name(&standing) || self.holds_key(&standing);
-            if !piece.is_empty() {
-                *after_a_name = !keyed && names::names_a_key(&standing);
-            }
+            let keyed = !is_passed_over(&standing) && self.is_keyed(&standing, announced);
             if keyed {
                 shown.push_str(&self.withheld_piece(piece));
             } else {
@@ -409,9 +422,17 @@ impl<'a> Withholder<'a> {
         }
     }
 
-    /// Whether `name` reads as a key, or holds a JWT.
-    fn holds_key(&self, name: &str) -> bool {
-        key::reads_as_key(name) || self.without_tokens(name) != name
+    /// Whether `standing`, a part of a path, is a credential, by itself or by what is
+    /// `announced` in front of it, which is then what it says of the next.
+    fn is_keyed(&self, standing: &str, announced: &mut Announced) -> bool {
+        let keyed = announced.credential && !names::is_a_key_name(standing)
+            || key::reads_as_key(standing, announced.commit)
+            || self.without_tokens(standing) != standing;
+        *announced = Announced {
+            credential: !keyed && names::names_a_key(standing),
+            commit: !keyed && names::names_a_commit(standing),
+        };
+        keyed
     }
 
     /// `path`, with its query and its fragment, with the parameters of each of its
@@ -623,7 +644,26 @@ impl Withholder<'_> {
 /// Whether `fragment`, read by what it stands for, holds a parameter or is a key.
 fn holds_a_credential(fragment: &str) -> bool {
     let standing = escaped::read(fragment);
-    standing.contains('=') || key::reads_as_key(&standing)
+    standing.contains('=') || key::reads_as_key(&standing, false)
+}
+
+/// What a segment of a path says of the next one.
+#[derive(Clone, Copy, Default)]
+struct Announced {
+    /// That it is a credential.
+    credential: bool,
+    /// That forty hexadecimal digits in it are a commit's hash.
+    commit: bool,
+}
+
+/// Whether `segment` is none: an empty one, or one that a client takes out of a path.
+fn is_passed_over(segment: &str) -> bool {
+    matches!(segment, "" | "." | "..")
+}
+
+/// Whether `text` opens with a `/` that is percent-encoded.
+fn opens_with_a_slash(text: &str) -> bool {
+    text.starts_with("%2F") || text.starts_with("%2f")
 }
 
 /// `value` with its path as `shown` answers it, where it is an address with a path.

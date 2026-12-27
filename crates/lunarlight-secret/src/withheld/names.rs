@@ -64,6 +64,66 @@ pub const CREDENTIAL_LAST_WORDS: &[&str] = &["_pass"];
 /// [`CREDENTIAL_WORDS`] and what a credential's name ends with.
 pub(crate) const SEGMENT_WORDS: &[&str] = &["PASSCODE", "PASSKEY"];
 
+/// The names of a credential, whole: after a path's segment that names a credential,
+/// what is one of these is a name too, and anything else is the credential, though it
+/// ends in such a word.
+pub(crate) const KEY_NAMES: &[&str] = &[
+    "access_key",
+    "access_token",
+    "api_key",
+    "api_token",
+    "auth_key",
+    "auth_token",
+    "bearer",
+    "bearer_token",
+    "client_key",
+    "client_secret",
+    "credential",
+    "csrf_token",
+    "device_token",
+    "id_token",
+    "key",
+    "pass",
+    "passcode",
+    "passkey",
+    "passphrase",
+    "passwd",
+    "password",
+    "personal_access_token",
+    "private",
+    "private_key",
+    "pwd",
+    "refresh_token",
+    "secret",
+    "secret_key",
+    "session_token",
+    "signing_key",
+    "token",
+    "wachtwoord",
+    "webhook_secret",
+];
+
+/// The path segments after which forty hexadecimal digits are a commit's hash. Anywhere
+/// else they are as likely a token, which several code hosts write so.
+pub(crate) const COMMIT_WORDS: &[&str] = &[
+    "archive",
+    "blame",
+    "blob",
+    "blobs",
+    "commit",
+    "commits",
+    "compare",
+    "diff",
+    "patch",
+    "raw",
+    "rev",
+    "revision",
+    "revisions",
+    "statuses",
+    "tree",
+    "trees",
+];
+
 /// Headers whose whole value is a credential, whatever it is written in.
 ///
 /// A scheme comes first and the credential second (`Bearer …`, `Basic …`) and a cookie
@@ -184,15 +244,28 @@ pub fn names_a_key(segment: &str) -> bool {
 }
 
 /// Whether `text` is, whole, the name of a credential, `access_token` or `API-Keys`,
-/// and not a text with such a word in it: after a name, `my-secret-9f2` is the
-/// credential the name announced. A route's placeholder, `{key}`, is one too.
+/// and not a text that holds such a word or ends in one: after a name, `my-secret-9f2`
+/// and `hunter2token` are the credential the name announced. A route's placeholder,
+/// `{key}`, is a name too.
 #[must_use]
 pub fn is_a_key_name(text: &str) -> bool {
     let name = text
         .strip_prefix('{')
         .and_then(|name| name.strip_suffix('}'))
         .unwrap_or(text);
-    is_credential(&plain_name(name).to_ascii_uppercase())
+    let name = plain_name(name);
+    let one = name.strip_suffix('s').unwrap_or(&name);
+    KEY_NAMES
+        .iter()
+        .map(|known| plain_name(known))
+        .any(|known| known == name || known == one)
+}
+
+/// Whether forty hexadecimal digits after `segment` are a commit's hash.
+pub(super) fn names_a_commit(segment: &str) -> bool {
+    COMMIT_WORDS
+        .iter()
+        .any(|word| word.eq_ignore_ascii_case(segment))
 }
 
 /// Whether `word`, in capitals, or the one it is the plural of, is a credential's name

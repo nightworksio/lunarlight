@@ -7,10 +7,13 @@
 
 #![cfg(test)]
 
+use std::collections::BTreeMap;
+
 use lunarlight_secret::SecretText;
 use lunarlight_secret::withheld::path_without_credentials;
 use lunarlight_testkit::Seeded;
 use lunarlight_testkit::tables::Tables;
+use serde::Deserialize;
 use serde_json::{Value, json};
 
 /// The seed of the first file. Each other one's is the next number.
@@ -172,6 +175,48 @@ const DRAWN: &[(&str, &str, &[&str])] = &[
             "@",
         ],
     ),
+    (
+        "commits",
+        "/",
+        &[
+            "commit",
+            "Tree",
+            "raw",
+            "user",
+            "notes",
+            "tokens",
+            "/",
+            "/",
+            "%2F",
+            ".",
+            "...",
+            "main",
+            "0123456789abcdef0123456789abcdef01234567",
+            "0123456789abcdef0123456789abcdef01234567",
+            "-",
+        ],
+    ),
+    (
+        "beside-a-key",
+        "/",
+        &[
+            "Ab3dE6gH9jK2mN5pQ8sT1w",
+            "!",
+            ",",
+            "~",
+            "@",
+            "$",
+            "%20",
+            "%C3%A9",
+            "é",
+            "Notes",
+            "/",
+            "hf_",
+            "AKIA",
+            "x",
+            "2026",
+        ],
+    ),
 ];
 
 fn shown(text: &str) -> Value {
@@ -202,4 +247,57 @@ fn the_drawn_vectors_are_what_the_seed_gives_and_the_crate_shows() {
             }))
             .unwrap();
     }
+}
+
+/// What follows the opening of a vendor's key, as `tables.json` has it.
+#[derive(Deserialize)]
+struct Body {
+    joints: String,
+    least: usize,
+}
+
+/// `length` characters of words, with each of `joints` in turn between them.
+fn words(joints: &str, length: usize) -> String {
+    let between = joints.chars().map(Some).chain([None]).cycle();
+    let joined = |joint: Option<char>| "given".chars().chain(joint);
+    between.flat_map(joined).take(length).collect()
+}
+
+/// Every row of `KEY_PREFIXES` has its vector, so a new one cannot come without:
+/// words alone that are long enough, the same with what may join them, and one
+/// character too few. The first letter of each is percent-encoded, which the rule
+/// reads and a secret scanner does not.
+#[test]
+fn every_vendor_s_opening_is_drawn_from_the_table() {
+    let mut tables: Value = serde_json::from_str(include_str!("../tables.json")).unwrap();
+    let rows: BTreeMap<String, Body> =
+        serde_json::from_value(tables["KEY_PREFIXES"].take()).unwrap();
+    let mut texts = Vec::new();
+    for (prefix, Body { joints, least }) in &rows {
+        let (first, rest) = prefix.split_at(1);
+        let written = |body: String| format!("/%{:02X}{rest}{body}", first.as_bytes()[0]);
+        let keys = [words("", *least), words(joints, *least)];
+        let short = written(words("", least - 1));
+        assert_eq!(path_without_credentials(&short), short, "{prefix}");
+        for key in keys.map(written) {
+            assert_eq!(path_without_credentials(&key), "/[REDACTED]", "{prefix}");
+            if !texts.contains(&key) {
+                texts.push(key);
+            }
+        }
+        texts.push(short);
+    }
+    let expected: Vec<Value> = texts.iter().map(|text| shown(text)).collect();
+    let path = concat!(
+        env!("CARGO_MANIFEST_DIR"),
+        "/../../vectors/secret/drawn/prefixes.json"
+    );
+    Tables::at(path)
+        .check(&json!({
+            "case": "drawn/prefixes",
+            "component": "secret",
+            "expect": { "ok": expected },
+            "input": { "texts": texts },
+        }))
+        .unwrap();
 }

@@ -1,9 +1,8 @@
 //! Where an address can carry a credential, read out of the URI syntax.
 
-use lunarlight_unicode::is_white_space;
-
 use super::escaped::{read, written_at};
 use super::key::reads_as_key;
+use super::logins::Logins;
 
 /// Where a URL carries a login in front of its host: what stands before `://`, the
 /// login, and the rest of the value from its `@` on.
@@ -15,58 +14,15 @@ use super::key::reads_as_key;
 /// One shape is read past the authority: a password with a `/`, `?` or `#` written
 /// into it unencoded. The URI syntax ends the authority there, but whoever wrote it
 /// meant a password, and a line that shows the rest of it shows most of a
-/// credential. `login_ends` says how it is told from a path.
+/// credential. `Logins::ends` says how it is told from a path.
 ///
 /// Public because a support bundle marks a login rather than withholding it, and must
 /// find it where this does rather than by a rule of its own.
 #[must_use]
 pub fn login(value: &str) -> Option<(&str, &str, &str)> {
     let (scheme, rest) = value.split_once("://")?;
-    let at = login_ends(rest)?;
+    let at = Logins::new(rest).ends(0)?;
     Some((scheme, rest.get(..at)?, rest.get(at..)?))
-}
-
-/// Where the login ends in what follows an address's `://`: at the `@` that closes it,
-/// or nothing where the address carries none.
-///
-/// Where the authority holds no `@`, the login may still run past it: an authority of
-/// `<name>:<password>` followed, in the same word, by an `@` and a host is a password
-/// cut short by a character it should have encoded. What tells it from a path that
-/// holds an `@` is the colon. An authority without one is a host, and
-/// `https://social.example/@ana` names an account by its route. An authority whose
-/// colon is followed only by digits is a host and its port, and
-/// `http://localhost:3000/@vite/client` is a development server's path, which a log
-/// line quotes far more often than anyone writes a password of digits and a slash.
-/// An authority that opens on `[` is an IPv6 address, whose colons are its own.
-pub(super) fn login_ends(rest: &str) -> Option<usize> {
-    let ends = rest.find(['/', '?', '#']).unwrap_or(rest.len());
-    let authority = rest.get(..ends)?;
-    if let Some(at) = authority.rfind('@') {
-        return Some(at);
-    }
-    let (_, password) = authority.split_once(':')?;
-    if authority.starts_with('[') || password.chars().all(|character| character.is_ascii_digit()) {
-        return None;
-    }
-    // The `@` has to stand in the same word and in front of any other address.
-    let after = rest.get(ends..)?;
-    // An offset into `rest` is within it, so the sums cannot pass its length.
-    let at = ends.saturating_add(after.find('@')?);
-    let between = rest.get(ends..at)?;
-    if between.contains(is_white_space) || between.contains("://") {
-        return None;
-    }
-    // From there the host is read as an authority is, within the word: the last `@`
-    // in front of it is the one that closes the login.
-    let host = rest.get(at.saturating_add(1)..)?;
-    let host_ends = host
-        .find(|character: char| matches!(character, '/' | '?' | '#') || is_white_space(character))
-        .unwrap_or(host.len());
-    let host = host.get(..host_ends)?;
-    Some(
-        host.rfind('@')
-            .map_or(at, |more| at.saturating_add(1).saturating_add(more)),
-    )
 }
 
 /// An address that has a path, in the pieces a path segment is withheld between.
@@ -111,26 +67,24 @@ fn is_scheme(text: &str) -> bool {
         })
 }
 
-/// Where the login ends in `rest`, which stands for `standing` and follows an address's
-/// `://`: as it is written first, since a `/` that is percent-encoded is a part of a
-/// login, and then as it is read, where its `@` is percent-encoded.
-pub(super) fn login_written(rest: &str, standing: &str) -> Option<usize> {
-    login_ends(rest).or_else(|| {
-        let at = written_at(rest, login_ends(standing)?);
-        (!in_given(rest, at)).then_some(at)
+/// Where the login ends in `rest`, what follows an address's `://`: as it is written
+/// first, since a `/` that is percent-encoded is a part of a login, and then as it is
+/// read, where its `@` is percent-encoded.
+fn login_written(rest: &str) -> Option<usize> {
+    let mut written = Logins::new(rest);
+    written.ends(0).or_else(|| {
+        let at = written_at(rest, Logins::new(&read(rest)).ends(0)?, 0);
+        let segment = rest.get(..written.path(at)).unwrap_or(rest);
+        (!in_given(segment, at)).then_some(at)
     })
 }
 
-/// Whether `at` is within the parameters of a segment of `address`, which are withheld as
-/// such: a percent-encoded `@` there closes no login.
-fn in_given(address: &str, at: usize) -> bool {
-    let (front, back) = address.split_at_checked(at).unwrap_or((address, ""));
+/// Whether `at` is within the parameters of the last segment of `address`, which are
+/// withheld as such: a percent-encoded `@` there closes no login.
+pub(super) fn in_given(address: &str, at: usize) -> bool {
+    let front = address.get(..at).unwrap_or(address);
     let starts = front.rfind('/').map_or(0, |slash| slash.saturating_add(1));
-    let ends = back.find(['/', '?', '#']).unwrap_or(back.len());
-    let segment = address
-        .get(starts..at.saturating_add(ends))
-        .unwrap_or_default();
-    let (name, _) = name_and_given(segment);
+    let (name, _) = name_and_given(address.get(starts..).unwrap_or_default());
     at >= starts.saturating_add(name.len())
 }
 
@@ -140,11 +94,11 @@ fn in_given(address: &str, at: usize) -> bool {
 /// first `/`, as in `packages/@scope/name`. A version after it makes a package of what
 /// stands in front, `name@1.2.3`, unless that holds a `:`.
 pub(super) fn login_without_scheme(url: &str) -> Option<&str> {
-    let at = login_written(url, &read(url))
+    let at = login_written(url)
         .or_else(|| {
             // A scheme with a slash too few, `https:/<login>@host`.
             let (cut, rest) = url.split_at(cut_scheme(url)?);
-            Some(cut.len().saturating_add(login_written(rest, &read(rest))?))
+            Some(cut.len().saturating_add(login_written(rest)?))
         })
         .filter(|&at| at > 0)?;
     let (login, rest) = url.split_at_checked(at)?;
@@ -202,7 +156,7 @@ pub(super) fn name_and_given(segment: &str) -> (&str, &str) {
             ["=", "%3D", "%3d"]
                 .iter()
                 .any(|equals| held.contains(equals))
-                || opens == ENCODED_FRAGMENT && reads_as_key(&read(held))
+                || opens == ENCODED_FRAGMENT && reads_as_key(&read(held), false)
         })
         .unwrap_or((segment, ""))
 }

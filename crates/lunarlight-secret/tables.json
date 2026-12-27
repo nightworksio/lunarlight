@@ -768,6 +768,24 @@
     "30000..3134A",
     "31350..33479"
   ],
+  "COMMIT_WORDS": [
+    "archive",
+    "blame",
+    "blob",
+    "blobs",
+    "commit",
+    "commits",
+    "compare",
+    "diff",
+    "patch",
+    "raw",
+    "rev",
+    "revision",
+    "revisions",
+    "statuses",
+    "tree",
+    "trees"
+  ],
   "CREDENTIAL_WORDS": [
     "KEY",
     "PASS",
@@ -796,11 +814,232 @@
     "-"
   ],
   "KEY_LENGTH": 20,
+  "KEY_NAMES": [
+    "access_key",
+    "access_token",
+    "api_key",
+    "api_token",
+    "auth_key",
+    "auth_token",
+    "bearer",
+    "bearer_token",
+    "client_key",
+    "client_secret",
+    "credential",
+    "csrf_token",
+    "device_token",
+    "id_token",
+    "key",
+    "pass",
+    "passcode",
+    "passkey",
+    "passphrase",
+    "passwd",
+    "password",
+    "personal_access_token",
+    "private",
+    "private_key",
+    "pwd",
+    "refresh_token",
+    "secret",
+    "secret_key",
+    "session_token",
+    "signing_key",
+    "token",
+    "wachtwoord",
+    "webhook_secret"
+  ],
   "KEY_PIECES": {
     "COMMIT": 40,
     "JOINTS": "_:.=+-",
     "MOST_NUMBER": 4,
     "SHORT": 3
+  },
+  "KEY_PREFIXES": {
+    "AIza": {
+      "joints": "_-",
+      "least": 30
+    },
+    "AKIA": {
+      "joints": "",
+      "least": 16
+    },
+    "ASIA": {
+      "joints": "",
+      "least": 16
+    },
+    "GOCSPX-": {
+      "joints": "_-",
+      "least": 10
+    },
+    "SG.": {
+      "joints": "._-",
+      "least": 61
+    },
+    "cfat_": {
+      "joints": "_-",
+      "least": 40
+    },
+    "cfk_": {
+      "joints": "_-",
+      "least": 40
+    },
+    "cfoat_": {
+      "joints": "._-",
+      "least": 20
+    },
+    "cfut_": {
+      "joints": "_-",
+      "least": 40
+    },
+    "dop_v1_": {
+      "joints": "",
+      "least": 64
+    },
+    "gho_": {
+      "joints": "",
+      "least": 20
+    },
+    "ghp_": {
+      "joints": "",
+      "least": 20
+    },
+    "ghr_": {
+      "joints": "",
+      "least": 20
+    },
+    "ghs_": {
+      "joints": "",
+      "least": 20
+    },
+    "ghu_": {
+      "joints": "",
+      "least": 20
+    },
+    "github_pat_": {
+      "joints": "_",
+      "least": 20
+    },
+    "glpat-": {
+      "joints": "._-",
+      "least": 20
+    },
+    "hf_": {
+      "joints": "",
+      "least": 34
+    },
+    "lin_api_": {
+      "joints": "",
+      "least": 40
+    },
+    "lin_oauth_": {
+      "joints": "",
+      "least": 40
+    },
+    "npm_": {
+      "joints": "",
+      "least": 36
+    },
+    "pypi-AgEI": {
+      "joints": "_-",
+      "least": 61
+    },
+    "rk_live_": {
+      "joints": "",
+      "least": 10
+    },
+    "rk_test_": {
+      "joints": "",
+      "least": 10
+    },
+    "shpat_": {
+      "joints": "",
+      "least": 32
+    },
+    "shpca_": {
+      "joints": "",
+      "least": 32
+    },
+    "shppa_": {
+      "joints": "",
+      "least": 32
+    },
+    "shprt_": {
+      "joints": "",
+      "least": 32
+    },
+    "shpss_": {
+      "joints": "",
+      "least": 32
+    },
+    "sk-": {
+      "joints": "",
+      "least": 32
+    },
+    "sk-admin-": {
+      "joints": "_-",
+      "least": 20
+    },
+    "sk-ant-": {
+      "joints": "_-",
+      "least": 25
+    },
+    "sk-proj-": {
+      "joints": "_-",
+      "least": 20
+    },
+    "sk-svcacct-": {
+      "joints": "_-",
+      "least": 20
+    },
+    "sk_live_": {
+      "joints": "",
+      "least": 10
+    },
+    "sk_test_": {
+      "joints": "",
+      "least": 10
+    },
+    "whsec_": {
+      "joints": "+=",
+      "least": 10
+    },
+    "xapp-": {
+      "joints": "-",
+      "least": 10
+    },
+    "xoxa-": {
+      "joints": "-",
+      "least": 10
+    },
+    "xoxb-": {
+      "joints": "-",
+      "least": 10
+    },
+    "xoxe-": {
+      "joints": "-",
+      "least": 10
+    },
+    "xoxo-": {
+      "joints": "-",
+      "least": 10
+    },
+    "xoxp-": {
+      "joints": "-",
+      "least": 10
+    },
+    "xoxr-": {
+      "joints": "-",
+      "least": 10
+    },
+    "xoxs-": {
+      "joints": "-",
+      "least": 10
+    },
+    "ya29.": {
+      "joints": "._-",
+      "least": 10
+    }
   },
   "LOWERCASE": [
     "0061..007A",

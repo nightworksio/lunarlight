@@ -986,8 +986,15 @@ fn a_path_alone_is_shown_as_it_is_in_its_address() {
 
 #[test]
 fn a_slash_in_a_query_or_a_fragment_opens_no_path() {
+    // In a path, what follows the name goes.
+    for kept in [
+        "https://api.example#/tokens/given",
+        "https://api.example#/settings",
+    ] {
+        assert_eq!(without_credentials(kept), kept);
+    }
     assert_eq!(
         without_credentials("https://api.example#/0123456789abcdef0123456789abcdef"),
-        "https://api.example#/0123456789abcdef0123456789abcdef"
+        "https://api.example#[REDACTED]"
     );
 }
