@@ -130,12 +130,29 @@ hash and no nonce, whoever sets the policy. An inline script that names a
 script of the build is refused. The scripts and the module are beside the page
 or below one path the caller names, and each names the one beside it.
 
+A browser learns of the glue from the start, so the start costs one round trip
+over an inline script that names the glue. Measured in Chrome over an app with
+one snippet, from the page's answer to the app's first line, the median of 11:
+
+| The page has | started inline | started by the file |
+|---|---|---|
+| neither fetched ahead, at 100 ms a request | 316 ms | 417 ms |
+| the glue ahead, by `modulepreload` | | 314 ms |
+| the glue and the module ahead | 212 ms | 212 ms |
+
+At 50 and 200 ms it is one request's time as well, and with none it is not
+seen. So a page that is to start soon names both.
+
 The same crate and files are the same bytes: nothing of the time or the
 machine is written, and what packs in brotli is a library the lock file pins.
 `vectors/spa/list/a-build-of-a-crate.json` is a list this tool writes and a
 server reads. CI builds a small crate with the real tools, in two directories,
 to the same bytes, runs its module, serves it from a Moth application, and
 holds each platform's archive to its pin.
+
+`built.sh` opens such an app in Chrome under the policy it is served with: as a
+library, with its scripts below a path, and as a binary. It starts and answers
+a key, each file is fetched once, and the browser's console has nothing in it.
 
 It is a tool and no component: it starts programs, which no core crate does.
 Only it names a writer of brotli, and nothing names it.

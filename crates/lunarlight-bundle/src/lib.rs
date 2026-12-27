@@ -44,6 +44,10 @@
 //! `wasm-bindgen` that loads it. The start names both, and a page may have
 //! them fetched ahead: the one by `preload`, the other by `modulepreload`.
 //!
+//! The start is one file more in the row a browser goes through, and costs one
+//! round trip to the server over an inline script. With the glue fetched
+//! ahead it costs none.
+//!
 //! With `--under /assets/` the scripts and the module are below that path, and
 //! the page names them there, `/assets/notes.js`. Any other file is where its
 //! own `--asset` or `--file` says: `--asset /assets/style.css=web/style.css`.
