@@ -20,7 +20,8 @@ use RuntimeException;
  *
  * The extension writes and reads base64 in two spellings, the standard alphabet with padding and the
  * URL-safe one without, and hexadecimal written in lower case and read in either. A case that asks
- * for another spelling is the crate's to answer, and is passed over by what it asks.
+ * for another spelling, bcrypt's own base64 among them, is the crate's to answer, and is passed over
+ * by what it asks.
  */
 final class EncodingVectorsTest extends VectorsTestCase
 {
@@ -73,6 +74,7 @@ final class EncodingVectorsTest extends VectorsTestCase
     private static function carried(Input $input): bool
     {
         return ($input->any('url') === true) === ($input->any('unpadded') === true)
+            && $input->any('bcrypt') !== true
             && $input->any('upper') !== true
             && $input->any('lower') !== true;
     }
