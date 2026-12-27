@@ -22,6 +22,8 @@ lunarlight-json.workspace = true
 # Why a text is refused, and where.
 lunarlight-lines.workspace = true
 lunarlight-problem = { workspace = true, optional = true }
+# What an error says: a message's id with its arguments.
+lunarlight-said.workspace = true
 
 [dev-dependencies]
 # Every vector answered, and every wrong answer named at once.

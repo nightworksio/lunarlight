@@ -854,6 +854,7 @@ dependencies = [
  "lunarlight-http",
  "lunarlight-json",
  "lunarlight-lines",
+ "lunarlight-said",
 ]
 
 [[package]]

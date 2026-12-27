@@ -1,8 +1,9 @@
 //! Which format a text is in, told by its media type.
 
-use std::fmt;
-
 use lunarlight_http::media::{MediaReading, MediaType, TEXT};
+use lunarlight_said::Message;
+
+use crate::messages;
 
 /// The media type of `OpenMetrics`, beneath its parameters.
 const OPEN_METRICS: &str = "application/openmetrics-text";
@@ -90,18 +91,18 @@ impl MediaError {
     }
 }
 
-impl fmt::Display for MediaError {
-    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
-        f.write_str(match self {
-            Self::Unnamed => "the metrics have no media type",
-            Self::Protobuf => "the metrics are in protocol buffers, which are not read",
-            Self::Experimental => {
-                "the metrics are in OpenMetrics 2.0, which is experimental and not read"
-            }
-            Self::Other => "the media type is no format of metrics",
-        })
+impl MediaError {
+    fn message(self) -> Message<'static> {
+        match self {
+            Self::Unnamed => messages::media_unnamed(),
+            Self::Protobuf => messages::media_protobuf(),
+            Self::Experimental => messages::media_experimental(),
+            Self::Other => messages::media_other(),
+        }
     }
 }
+
+lunarlight_said::says!(MediaError);
 
 impl std::error::Error for MediaError {}
 
@@ -136,6 +137,10 @@ mod tests {
             ),
         ] {
             assert_eq!(error.kind(), kind);
+            assert_eq!(
+                lunarlight_said::Says::said(&error).id(),
+                format!("exposition.media.{kind}")
+            );
             assert_eq!(error.to_string(), said);
         }
     }

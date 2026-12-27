@@ -927,7 +927,8 @@ in [L1 names](l1-names.md), the readers of archives in
 - **Native histograms are not read.** Neither format has them in a stable
   version: Prometheus scrapes them as protocol buffers.
 - Labels may hold anything, so `Debug` shows their names alone. `MediaError`
-  and a refusal explain themselves behind the `problem` feature. Vectors
-  under `vectors/exposition/`.
+  and a refusal explain themselves behind the `problem` feature, and each
+  says a message of the crate's catalog. Vectors under
+  `vectors/exposition/`.
 - Rust only (ADR-0007): an application in another language writes its own
   metrics through `trace`, and what scrapes is a server or a tool.

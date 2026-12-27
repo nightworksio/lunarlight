@@ -1,8 +1,9 @@
 //! Why a text of metrics is not read.
 
-use std::fmt;
-
 use lunarlight_lines::{Ends, Reason, Refusal};
+use lunarlight_said::Message;
+
+use crate::messages;
 
 /// Why a text is refused, and where. [`Refusal::at`] is the byte the fault
 /// starts at: the token that is wrong, the name given twice, or the first
@@ -105,42 +106,30 @@ impl Reason for Kind {
     }
 }
 
-impl fmt::Display for Kind {
-    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+impl Kind {
+    fn message(self) -> Message<'static> {
         match self {
-            Self::TooLarge { most } => {
-                write!(f, "the text is larger than the {most} bytes that are read")
-            }
-            Self::TooManyFamilies { most } => {
-                write!(
-                    f,
-                    "the text has more families than the {most} that are read"
-                )
-            }
-            Self::TooManySamples { most } => {
-                write!(f, "the text has more samples than the {most} that are read")
-            }
-            Self::TooManyLabels { most } => {
-                write!(f, "there are more labels than the {most} that are read")
-            }
-            Self::TextTooLong { most } => write!(
-                f,
-                "a name, a value of a label or a help is longer than the {most} bytes that are read"
-            ),
-            Self::NotText => f.write_str("the text is not UTF-8"),
-            Self::Syntax => f.write_str("the line is not written as the format writes one"),
-            Self::UnknownType => f.write_str("the format has no metric of this type"),
-            Self::Unit => f.write_str("the metric's name does not end with its unit"),
-            Self::NoName => f.write_str("the sample names no metric"),
-            Self::NameTwice => f.write_str("the sample names its metric twice"),
-            Self::RepeatedLabel => f.write_str("a label is given twice"),
-            Self::Number => f.write_str("the value is not a number"),
-            Self::Timestamp => f.write_str("the timestamp is not one"),
-            Self::NoEnd => f.write_str("the text does not end with # EOF"),
-            Self::AfterEnd => f.write_str("something follows # EOF"),
+            Self::TooLarge { most } => messages::kind_too_large(most),
+            Self::TooManyFamilies { most } => messages::kind_too_many_families(most),
+            Self::TooManySamples { most } => messages::kind_too_many_samples(most),
+            Self::TooManyLabels { most } => messages::kind_too_many_labels(most),
+            Self::TextTooLong { most } => messages::kind_text_too_long(most),
+            Self::NotText => messages::kind_not_text(),
+            Self::Syntax => messages::kind_syntax(),
+            Self::UnknownType => messages::kind_unknown_type(),
+            Self::Unit => messages::kind_unit(),
+            Self::NoName => messages::kind_no_name(),
+            Self::NameTwice => messages::kind_name_twice(),
+            Self::RepeatedLabel => messages::kind_repeated_label(),
+            Self::Number => messages::kind_number(),
+            Self::Timestamp => messages::kind_timestamp(),
+            Self::NoEnd => messages::kind_no_end(),
+            Self::AfterEnd => messages::kind_after_end(),
         }
     }
 }
+
+lunarlight_said::says!(Kind);
 
 #[cfg(test)]
 mod tests {
@@ -210,6 +199,10 @@ mod tests {
             let error = Error::new(kind, "a\nb", 2);
             assert_eq!(error.kind(), name);
             assert_eq!(error.to_string(), format!("line 2: {sentence}"));
+            assert_eq!(
+                lunarlight_said::Says::said(&kind).id(),
+                format!("exposition.kind.{name}")
+            );
         }
     }
 }

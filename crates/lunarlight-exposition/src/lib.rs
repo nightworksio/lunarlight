@@ -84,6 +84,9 @@ pub mod name;
 pub mod number;
 #[cfg(feature = "problem")]
 mod problem;
+// Written by the generator, and laid out as it lays a file out.
+#[rustfmt::skip]
+mod messages;
 mod read;
 mod write;
 
@@ -93,3 +96,12 @@ pub use format::{Format, MediaError};
 pub use limits::Limits;
 pub use read::read;
 pub use write::Writing;
+
+/// The files of this crate's catalog, each its name and its text, for
+/// `lunarlight_catalog::Catalog::read`. By it an application puts
+/// why a text of metrics is not read into its reader's language.
+pub const MESSAGES: [(&str, &str); 3] = [
+    ("catalog.toml", include_str!("../messages/catalog.toml")),
+    ("en.toml", include_str!("../messages/en.toml")),
+    ("nl.toml", include_str!("../messages/nl.toml")),
+];

@@ -1,0 +1,125 @@
+# Why a text of metrics is not read. Metrics are numbers a program tells of
+# itself, each a line of a text it answers with.
+
+# What is wrong with the text, in one sentence.
+
+[kind.too_large]
+note = "Metrics are numbers a program tells of itself, each a line of a text it answers with."
+message = "the text is larger than the {$most :integer useGrouping=never} bytes that are read"
+arguments.most = { kind = "whole", shown = "public" }
+
+[kind.too_many_families]
+note = "A family is a metric with all its lines."
+message = "the text has more families than the {$most :integer useGrouping=never} that are read"
+arguments.most = { kind = "whole", shown = "public" }
+
+[kind.too_many_samples]
+note = "A sample is one line of a metric: its name, its labels and its value."
+message = "the text has more samples than the {$most :integer useGrouping=never} that are read"
+arguments.most = { kind = "whole", shown = "public" }
+
+[kind.too_many_labels]
+note = "A label is a name with a value that tells the lines of one metric apart."
+message = "there are more labels than the {$most :integer useGrouping=never} that are read"
+arguments.most = { kind = "whole", shown = "public" }
+
+[kind.text_too_long]
+note = "A label is a name with a value that tells the lines of one metric apart. A help is the sentence that explains a metric."
+message = "a name, a value of a label or a help is longer than the {$most :integer useGrouping=never} bytes that are read"
+arguments.most = { kind = "whole", shown = "public" }
+
+[kind.not_text]
+note = "Metrics are numbers a program tells of itself, each a line of a text it answers with. UTF-8 is the name of an encoding."
+message = "the text is not UTF-8"
+
+[kind.syntax]
+note = "Metrics are numbers a program tells of itself, each a line of a text it answers with."
+message = "the line is not written as the format writes one"
+
+[kind.unknown_type]
+note = "Metrics are numbers a program tells of itself, each a line of a text it answers with. The type says how its numbers are counted."
+message = "the format has no metric of this type"
+
+[kind.unit]
+note = "Metrics are numbers a program tells of itself, each a line of a text it answers with. The unit is what it counts, such as `seconds`."
+message = "the metric's name does not end with its unit"
+
+[kind.no_name]
+note = "A sample is one line of a metric: its name, its labels and its value."
+message = "the sample names no metric"
+
+[kind.name_twice]
+note = "A sample is one line of a metric: its name, its labels and its value."
+message = "the sample names its metric twice"
+
+[kind.repeated_label]
+note = "A label is a name with a value that tells the lines of one metric apart."
+message = "a label is given twice"
+
+[kind.number]
+note = "A sample is one line of a metric: its name, its labels and its value."
+message = "the value is not a number"
+
+[kind.timestamp]
+note = "A sample is one line of a metric: its name, its labels and its value. A timestamp is the moment it was measured."
+message = "the timestamp is not one"
+
+[kind.no_end]
+note = "Metrics are numbers a program tells of itself, each a line of a text it answers with. `# EOF` is the last line of a whole one."
+message = "the text does not end with # EOF"
+
+[kind.after_end]
+note = "Metrics are numbers a program tells of itself, each a line of a text it answers with. `# EOF` is the last line of a whole one."
+message = "something follows # EOF"
+
+# Why an answer is taken to hold no metrics, by what it says it holds.
+
+[media.unnamed]
+note = "A media type is what an answer says its content is, such as `text/plain`."
+message = "the metrics have no media type"
+
+[media.protobuf]
+note = "A media type is what an answer says its content is, such as `text/plain`. Protocol buffers are a form that is not text."
+message = "the metrics are in protocol buffers, which are not read"
+
+[media.experimental]
+note = "A media type is what an answer says its content is, such as `text/plain`. `OpenMetrics` is a format for metrics."
+message = "the metrics are in OpenMetrics 2.0, which is experimental and not read"
+
+[media.other]
+note = "A media type is what an answer says its content is, such as `text/plain`."
+message = "the media type is no format of metrics"
+
+# In three sentences: what happened, what it means and what to do.
+
+[explained.what]
+note = "Metrics are numbers a program tells of itself, each a line of a text it answers with."
+message = "The metrics cannot be read."
+
+[explained.means]
+note = "Metrics are numbers a program tells of itself, each a line of a text it answers with."
+message = "No metric was taken from the answer."
+
+[explained.todo.larger]
+note = "A label is a name with a value that tells the lines of one metric apart. The limit is one of whoever reads them."
+message = "Look for a label whose values never repeat, or raise the limit if there is none."
+
+[explained.todo.no_end]
+note = "Metrics are numbers a program tells of itself, each a line of a text it answers with."
+message = "Ask again: the answer may have been cut short."
+
+[explained.todo.other]
+note = "Metrics are numbers a program tells of itself, each a line of a text it answers with."
+message = "Mend the line in the program that writes it."
+
+[explained.todo.unnamed]
+note = "A media type is what an answer says its content is, such as `text/plain`."
+message = "Have the program send the media type of its format, or say which it is."
+
+[explained.todo.unread]
+note = "`Accept` is the header that says which formats an answer may be in. `OpenMetrics` is a format for metrics."
+message = "Ask for OpenMetrics 1.0 or the text format in the Accept header."
+
+[explained.todo.elsewhere]
+note = "Metrics are numbers a program tells of itself, each a line of a text it answers with."
+message = "Check that the address is the one the metrics are served at."

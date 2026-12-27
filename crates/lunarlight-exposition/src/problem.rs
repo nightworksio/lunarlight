@@ -2,13 +2,7 @@
 
 use lunarlight_problem::{Code, Explain, Problem};
 
-use crate::{Kind, MediaError};
-
-/// What it is that failed, whatever is wrong.
-const UNREADABLE: &str = "The metrics cannot be read.";
-
-/// What it means: a scrape is taken whole or not at all.
-const NOTHING: &str = "No metric was taken from the answer.";
+use crate::{Kind, MediaError, messages};
 
 /// A text refused for this reason, explained without the place: an
 /// [`Error`](crate::Error) is explained so, with the line it names as the
@@ -20,28 +14,34 @@ impl Explain for Kind {
             | Self::TooManyFamilies { .. }
             | Self::TooManySamples { .. }
             | Self::TooManyLabels { .. }
-            | Self::TextTooLong { .. } => {
-                "Look for a label whose values never repeat, or raise the limit if there is none."
-            }
-            Self::NoEnd => "Ask again: the answer may have been cut short.",
-            _ => "Mend the line in the program that writes it.",
+            | Self::TextTooLong { .. } => messages::explained_todo_larger(),
+            Self::NoEnd => messages::explained_todo_no_end(),
+            _ => messages::explained_todo_other(),
         };
-        Problem::of(code, [UNREADABLE, NOTHING, todo], self)
+        Problem::saying(
+            code,
+            &messages::explained_what(),
+            &messages::explained_means(),
+            &todo,
+        )
+        .detailed(self)
     }
 }
 
 impl Explain for MediaError {
     fn explain(&self, code: Code) -> Problem {
         let todo = match self {
-            Self::Unnamed => {
-                "Have the program send the media type of its format, or say which it is."
-            }
-            Self::Protobuf | Self::Experimental => {
-                "Ask for OpenMetrics 1.0 or the text format in the Accept header."
-            }
-            Self::Other => "Check that the address is the one the metrics are served at.",
+            Self::Unnamed => messages::explained_todo_unnamed(),
+            Self::Protobuf | Self::Experimental => messages::explained_todo_unread(),
+            Self::Other => messages::explained_todo_elsewhere(),
         };
-        Problem::of(code, [UNREADABLE, NOTHING, todo], self)
+        Problem::saying(
+            code,
+            &messages::explained_what(),
+            &messages::explained_means(),
+            &todo,
+        )
+        .detailed(self)
     }
 }
 
@@ -49,6 +49,9 @@ impl Explain for MediaError {
 mod tests {
     use super::*;
     use crate::{Format, Limits};
+
+    const UNREADABLE: &str = "The metrics cannot be read.";
+    const NOTHING: &str = "No metric was taken from the answer.";
 
     lunarlight_problem::codes! {
         index: "https://acme.example/errors",
