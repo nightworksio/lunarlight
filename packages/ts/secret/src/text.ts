@@ -1,7 +1,8 @@
 import { byteLength } from '@nightworksio/lunarlight-bytes';
 
 import type { Bound, Carried } from './bound.ts';
-import { Secret, inspectedAsRedacted } from './secret.ts';
+import { REDACTED, Secret, inspectedAsRedacted } from './secret.ts';
+import { withoutCredentials } from './withheld.ts';
 
 /** One piece of a {@link SecretText}: plain text, or a secret. */
 export type Segment = string | Secret;
@@ -86,6 +87,21 @@ export class SecretText {
         return this.segments
             .map((segment) => (segment instanceof Secret ? standIn(segment) : segment))
             .join('');
+    }
+
+    /**
+     * The text of a URL as a log or an error shows it: each secret as the bare marker, and then
+     * every place a URL can carry a credential in withheld, as {@link withoutCredentials} withholds
+     * them. The whole query goes, the login in front of the host, a fragment of parameters and a
+     * path segment that is a key.
+     *
+     * A piece is plain because the caller called it so, and a URL is where a credential is called
+     * so by mistake. So a type that holds a URL shows it by this, and {@link SecretText.redacted},
+     * which writes every plain piece as it is, is for a text that is no URL. No secret is written
+     * by its name: `API_TOKEN` in a path would read as announcing the segment after it.
+     */
+    withoutCredentials(): string {
+        return withoutCredentials(this.redactedWith(() => REDACTED));
     }
 
     /** The secrets of the text, in their order. */

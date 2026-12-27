@@ -1,4 +1,5 @@
-// What this package makes of a vector of `vectors/secret/whole/`: in Node and inside workerd.
+// What this package makes of a vector of `vectors/secret/whole/` or `vectors/secret/address/`: in
+// Node and inside workerd.
 
 import { type Fields, fields, list, optional, text } from '../../tools/vectors.ts';
 import { Secret, SecretText } from '../src/index.ts';
@@ -25,6 +26,11 @@ export function wholeOf({ pieces, derived }: Fields): unknown {
                 : { hosts: bound.hosts().map(String), plain: bound.takesPlain() },
         printed: shown.some((one) => one.includes(whole.expose())),
     };
+}
+
+/** What is shown of the URL whose text is the pieces of an input's `address`. */
+export function shownOf({ address }: Fields): string {
+    return new SecretText(list(address).map(pieceOf)).withoutCredentials();
 }
 
 /** One piece of a text: the text of `plain`, or the secret of a `value`. */
