@@ -261,3 +261,8 @@ hand, on [a page made for it](../guides/try-a-page.md).
       long list say their place, arrows follow the direction that is shown,
       and a text that is not saved is asked about. Each part has its role,
       name and states in the tree a screen reader is handed.
+- [x] **P10.92 A long list that is come back to.** (S) A `Mark` of a list is
+      read before the page is left and given to the one made anew. The row
+      that was active is where it stood before any is measured, with the one
+      tab stop on it, and its neighbour is where it is gone. Vectors hold it
+      over 5,000 rows of unlike heights, and Chrome over back and a reload.
