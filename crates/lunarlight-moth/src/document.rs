@@ -4,6 +4,7 @@
 use http::StatusCode;
 use lunarlight_json::New;
 use lunarlight_said::{Said, Says as _, Sentence};
+use lunarlight_secret::withheld::{Quoted, QuotedSaid};
 
 use crate::refusal::Refusal;
 use crate::titles;
@@ -23,7 +24,8 @@ pub(crate) struct Words {
 /// nothing where it has no words for one, or the refusal is no message. A
 /// status whose name is none has no title in them.
 pub(crate) fn words(refusal: &Refusal, say: &dyn Fn(&Said<'_>) -> Option<String>) -> Option<Words> {
-    let detail = say(&refusal.sentence()?.said())?;
+    let (_, said) = QuotedSaid::of(&refusal.sentence()?);
+    let detail = said.told(say)?;
     let title = match title(refusal.status()) {
         Some(title) => Some(say(&title.said())?),
         None => None,
@@ -39,13 +41,19 @@ pub(crate) fn words(refusal: &Refusal, say: &dyn Fn(&Said<'_>) -> Option<String>
 ///
 /// The title and the detail are `told`'s where they are in the language of
 /// its reader, and what they say in no language is in the member `message`,
-/// as a problem of a code's has it.
+/// as a problem of a code's has it. A credential is withheld from each, as a
+/// problem of a code's withholds one.
 pub(crate) fn blank(refusal: &Refusal, told: Option<&Words>) -> String {
     let status = refusal.status();
     let code = status.as_u16().to_string();
-    let english = refusal.to_string();
+    let (english, said) = match refusal.sentence() {
+        Some(sentence) => {
+            let (english, said) = QuotedSaid::of(&sentence);
+            (english, Some(said.said().json()))
+        }
+        None => (Quoted::new(refusal).as_str().to_owned(), None),
+    };
     let named = title(status).map(|title| title.said().json());
-    let said = refusal.sentence().map(|sentence| sentence.said().json());
     let told_title = told.and_then(|told| told.title.as_deref());
     let reason = status.canonical_reason().unwrap_or_default();
     let mut members = vec![
@@ -159,6 +167,30 @@ mod tests {
             "{told}"
         );
         assert!(told.contains(r#""detail":"<moth.refused.text>""#), "{told}");
+    }
+
+    /// A refusal is worded by the application, which may repeat what another
+    /// system said.
+    #[test]
+    fn a_credential_in_a_refusal_is_in_neither_language() {
+        let value = ["abcdef", "1234", "567890"].concat();
+        let address = format!("https://ana:{value}@indexer.example/api");
+        let feature = |text: String| {
+            crate::FeatureRefusal::new(text, "upstream", http::StatusCode::BAD_GATEWAY)
+        };
+        let sentence = Sentence::new("acme.refused", format!("{address} refused"))
+            .public("address", address.as_str());
+        let plain = || Sentence::plain("acme.plain", "It was not sent.");
+        let explained = [plain(), plain(), plain()];
+        let refusal = Refusal::from(feature(String::new()).saying(sentence, explained));
+        let dutch = |said: &Said<'_>| Some(format!("geweigerd: {}", said.json()));
+        let told = blank(&refusal, words(&refusal, &dutch).as_ref());
+        assert!(told.contains("geweigerd"), "{told}");
+        let text = Refusal::from(feature(format!("{address} refused")));
+        for document in [blank(&refusal, None), told, blank(&text, None)] {
+            assert!(!document.contains(&value), "{document}");
+            assert!(document.contains("[REDACTED]"), "{document}");
+        }
     }
 
     #[test]
