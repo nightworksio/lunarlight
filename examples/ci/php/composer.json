@@ -2,7 +2,7 @@
   "name": "lunarlight/kit-fixture",
   "description": "A project that builds on Lunarlight, as small as one can be, which kit.yml holds kit-php.yml's tiers to",
   "type": "project",
-  "license": "LicenseRef-Hippocratic-3.0",
+  "license": ["MIT", "Apache-2.0"],
   "require": {
     "php": "^8.4"
   },

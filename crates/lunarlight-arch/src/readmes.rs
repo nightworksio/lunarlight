@@ -58,11 +58,11 @@ pub fn from_doc(name: &str, lib: &str, depth: usize, framework: bool) -> String 
     let up = "../".repeat(depth);
     let closing = if framework {
         format!(
-            "## Moth\n\nA crate of [Moth]({up}.docs/spec/moth.md), the framework built over\n[Lunarlight]({up}README.md)'s components, none of which names it. It is\nsource-available under the [Hippocratic License 3.0]({up}LICENSE.md), which\nis not an open-source licence; [NOTICE.md]({up}NOTICE.md) says why.\n"
+            "## Moth\n\nA crate of [Moth]({up}.docs/spec/moth.md), the framework built over\n[Lunarlight]({up}README.md)'s components, none of which names it. It is\nopen source under the [MIT licence]({up}LICENSE-MIT) or the\n[Apache License 2.0]({up}LICENSE-APACHE), as you choose.\n"
         )
     } else {
         format!(
-            "## Lunarlight\n\nOne of [Lunarlight]({up}README.md)'s independent components: take it alone,\nand it brings only the components below it. It is source-available under the\n[Hippocratic License 3.0]({up}LICENSE.md), which is not an open-source\nlicence; [NOTICE.md]({up}NOTICE.md) says why.\n"
+            "## Lunarlight\n\nOne of [Lunarlight]({up}README.md)'s independent components: take it alone,\nand it brings only the components below it. It is open source under the\n[MIT licence]({up}LICENSE-MIT) or the [Apache License 2.0]({up}LICENSE-APACHE),\nas you choose.\n"
         )
     };
     format!("# {name}\n\n{}\n{closing}", markdown(&doc))

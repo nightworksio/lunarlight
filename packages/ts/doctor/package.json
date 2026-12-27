@@ -3,7 +3,7 @@
   "description": "The checks a doctor runs, and its report for a person, a program and a CI",
   "version": "0.0.0",
   "private": true,
-  "license": "LicenseRef-Hippocratic-3.0",
+  "license": "MIT OR Apache-2.0",
   "author": "NightWorksIO",
   "repository": {
     "type": "git",
@@ -19,7 +19,10 @@
     }
   },
   "files": [
-    "dist"
+    "dist",
+    "LICENSE-APACHE",
+    "LICENSE-MIT",
+    "NOTICE.md"
   ],
   "scripts": {
     "build": "tsc -p .",

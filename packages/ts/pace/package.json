@@ -3,7 +3,7 @@
   "description": "How fast and how many requests go out and which are sent again: a pace of a rate and a budget, a cap on requests at once, an allowance in the caller's units, a retry that reads what an answer names, and a circuit breaker kept where the caller keeps it, answered as the Rust crate answers them",
   "version": "0.0.0",
   "private": true,
-  "license": "LicenseRef-Hippocratic-3.0",
+  "license": "MIT OR Apache-2.0",
   "author": "NightWorksIO",
   "repository": {
     "type": "git",
@@ -19,7 +19,10 @@
     }
   },
   "files": [
-    "dist"
+    "dist",
+    "LICENSE-APACHE",
+    "LICENSE-MIT",
+    "NOTICE.md"
   ],
   "scripts": {
     "build": "tsc -p .",

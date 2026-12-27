@@ -38,6 +38,6 @@ package answers the grammar's vectors in `vectors/idna/host/` through it.
 ## Lunarlight
 
 One of [Lunarlight](../../../README.md)'s independent components: take it
-alone. It is source-available under the
-[Hippocratic License 3.0](../../../LICENSE.md), which is not an open-source
-licence; [NOTICE.md](../../../NOTICE.md) says why.
+alone. It is open source under the
+[MIT licence](../../../LICENSE-MIT) or the [Apache License 2.0](../../../LICENSE-APACHE),
+as you choose.

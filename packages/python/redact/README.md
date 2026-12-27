@@ -62,6 +62,5 @@ TypeScript package to the cases of `vectors/redact/`.
 ## Lunarlight
 
 One of [Lunarlight](../../../README.md)'s independent components. It is
-source-available under the
-[Hippocratic License 3.0](../../../LICENSE.md), which is not an open-source
-licence; [NOTICE.md](../../../NOTICE.md) says why.
+open source under the [MIT licence](../../../LICENSE-MIT) or the
+[Apache License 2.0](../../../LICENSE-APACHE), as you choose.

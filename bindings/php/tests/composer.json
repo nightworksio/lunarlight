@@ -2,7 +2,7 @@
   "name": "nightworksio/ext-lunarlight-tests",
   "description": "What the extension's PHP tests and its stub are run, analysed and formatted with",
   "type": "project",
-  "license": "LicenseRef-Hippocratic-3.0",
+  "license": ["MIT", "Apache-2.0"],
   "require": {
     "php": "^8.4"
   },

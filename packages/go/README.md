@@ -67,5 +67,5 @@ component of the release shares; from 2.0.0 on, the module's path ends in
 ## Lunarlight
 
 [Lunarlight](../../README.md)'s independent components, for Go. It is
-source-available under the [Hippocratic License 3.0](../../LICENSE.md),
-which is not an open-source licence; [NOTICE.md](../../NOTICE.md) says why.
+open source under the [MIT licence](../../LICENSE-MIT) or the
+[Apache License 2.0](../../LICENSE-APACHE), as you choose.

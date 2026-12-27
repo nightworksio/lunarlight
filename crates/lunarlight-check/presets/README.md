@@ -30,6 +30,6 @@ curl -sSfL --proto '=https' -o .config/lunarlight/gitleaks.toml \
 
 ## Lunarlight
 
-Part of [Lunarlight](../../../README.md). It is source-available under the
-[Hippocratic License 3.0](../../../LICENSE.md), which is not an open-source
-licence; [NOTICE.md](../../../NOTICE.md) says why.
+Part of [Lunarlight](../../../README.md). It is open source under the
+[MIT licence](../../../LICENSE-MIT) or the [Apache License 2.0](../../../LICENSE-APACHE),
+as you choose.

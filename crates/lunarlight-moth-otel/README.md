@@ -181,5 +181,5 @@ that wants one says it through a span of its own, through the redactor.
 
 A crate of [Moth](../../.docs/spec/moth.md), the framework built over
 [Lunarlight](../../README.md)'s components, none of which names it. It is
-source-available under the [Hippocratic License 3.0](../../LICENSE.md), which
-is not an open-source licence; [NOTICE.md](../../NOTICE.md) says why.
+open source under the [MIT licence](../../LICENSE-MIT) or the
+[Apache License 2.0](../../LICENSE-APACHE), as you choose.

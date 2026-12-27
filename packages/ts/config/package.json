@@ -3,7 +3,7 @@
   "description": "Files other programs own, edited a value at a time with every other byte as it was, as the Rust crate edits them: .env files as Compose reads them, INI with Qt's keys, TOML, a PHP file's array, a value at a dotted path, regions marked as ours, and a marker that says a whole file is",
   "version": "0.0.0",
   "private": true,
-  "license": "LicenseRef-Hippocratic-3.0",
+  "license": "MIT OR Apache-2.0",
   "author": "NightWorksIO",
   "repository": {
     "type": "git",
@@ -19,7 +19,10 @@
     }
   },
   "files": [
-    "dist"
+    "dist",
+    "LICENSE-APACHE",
+    "LICENSE-MIT",
+    "NOTICE.md"
   ],
   "scripts": {
     "build": "tsc -p .",

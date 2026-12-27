@@ -2,7 +2,7 @@
   "name": "@nightworksio/lunarlight-web",
   "version": "0.0.0",
   "description": "What the web sends an application and what it pushes back: webhooks verified and signed for a catalogue of vendors by Lunarlight's wasm module, Web Push requests, IP addresses and ranges, and URLs.",
-  "license": "LicenseRef-Hippocratic-3.0",
+  "license": "MIT OR Apache-2.0",
   "repository": {
     "type": "git",
     "url": "git+https://github.com/nightworksio/lunarlight.git",

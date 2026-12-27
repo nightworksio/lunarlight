@@ -3,7 +3,7 @@
   "description": "The classes of ext-lunarlight, declared for an analysis and an editor: secret, clock, cbor, named, shown, backoff, glob, ip, units, http, ident, redact, webhook, statement, locale, messageformat, csv, json, problem, sse, yaml, schedule, codegen, crypto, crawl, jsonld, trace, merge and prose",
   "type": "library",
   "keywords": ["stubs", "extension", "secret", "clock", "cbor", "named", "shown", "backoff", "glob", "ip", "units", "http", "ident", "redact", "webhook", "statement", "locale", "messageformat", "csv", "json", "problem", "sse", "yaml", "schedule", "codegen", "crypto", "crawl", "jsonld", "trace", "merge", "prose"],
-  "license": "LicenseRef-Hippocratic-3.0",
+  "license": ["MIT", "Apache-2.0"],
   "require": {
     "php": "^8.4",
     "ext-lunarlight": "0.0.0",

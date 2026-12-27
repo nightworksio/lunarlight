@@ -3,7 +3,7 @@
   "description": "A URL read as the WHATWG URL Standard reads one, through the platform's URL: parsed and joined against a base, its host a domain or an address, its login redacted wherever it is shown, as the Rust crate answers it",
   "version": "0.0.0",
   "private": true,
-  "license": "LicenseRef-Hippocratic-3.0",
+  "license": "MIT OR Apache-2.0",
   "author": "NightWorksIO",
   "repository": {
     "type": "git",
@@ -19,7 +19,10 @@
     }
   },
   "files": [
-    "dist"
+    "dist",
+    "LICENSE-APACHE",
+    "LICENSE-MIT",
+    "NOTICE.md"
   ],
   "scripts": {
     "build": "tsc -p .",

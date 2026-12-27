@@ -82,11 +82,8 @@ allow = [
   "ISC",
   "Unicode-3.0",
   "Zlib",
-  # The workspace's own crates, which name the Hippocratic License 3.0 by
-  # the SPDX form for a licence the list has no identifier for (NOTICE.md).
-  # They are judged as every other crate is, so one that names another
-  # licence, or none, fails.
-  "LicenseRef-Hippocratic-3.0",
+  # The workspace's own crates name the first two of these. They are judged as
+  # every other crate is, so one that names another licence, or none, fails.
 ]
 confidence-threshold = 0.9
 unused-allowed-license = "allow"

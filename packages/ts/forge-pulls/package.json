@@ -3,7 +3,7 @@
   "description": "GitHub's, GitLab's and Forgejo's pull requests and merge queues past what @nightworksio/lunarlight-forge reads: a pull request read in detail, with the accounts it names by their numbers, those into one base and those open across an owner, its reviews, an approval, a merge by the method named and its branch brought up to date, each at the head seen, the comments, label events and pushes of an issue or a pull request, GitLab's merge trains read whole and the car of one merge request, whether a pull request waits in GitHub's merge queue, and whether a GraphQL API takes a mutation",
   "version": "0.0.0",
   "private": true,
-  "license": "LicenseRef-Hippocratic-3.0",
+  "license": "MIT OR Apache-2.0",
   "author": "NightWorksIO",
   "repository": {
     "type": "git",
@@ -19,7 +19,10 @@
     }
   },
   "files": [
-    "dist"
+    "dist",
+    "LICENSE-APACHE",
+    "LICENSE-MIT",
+    "NOTICE.md"
   ],
   "scripts": {
     "build": "tsc -p .",

@@ -85,6 +85,6 @@ assert_eq!(config.get("REMOTE.origin.URL").and_then(|url| url.value()), Some("gi
 ## Lunarlight
 
 One of [Lunarlight](../../README.md)'s independent components: take it alone,
-and it brings only the components below it. It is source-available under the
-[Hippocratic License 3.0](../../LICENSE.md), which is not an open-source
-licence; [NOTICE.md](../../NOTICE.md) says why.
+and it brings only the components below it. It is open source under the
+[MIT licence](../../LICENSE-MIT) or the [Apache License 2.0](../../LICENSE-APACHE),
+as you choose.

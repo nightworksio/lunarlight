@@ -2,7 +2,7 @@ use super::*;
 use crate::table::TABLE;
 use crate::workspace::Package;
 
-const CLOSING: &str = "## Lunarlight\n\nOne of [Lunarlight](../../README.md)'s independent components: take it alone,\nand it brings only the components below it. It is source-available under the\n[Hippocratic License 3.0](../../LICENSE.md), which is not an open-source\nlicence; [NOTICE.md](../../NOTICE.md) says why.\n";
+const CLOSING: &str = "## Lunarlight\n\nOne of [Lunarlight](../../README.md)'s independent components: take it alone,\nand it brings only the components below it. It is open source under the\n[MIT licence](../../LICENSE-MIT) or the [Apache License 2.0](../../LICENSE-APACHE),\nas you choose.\n";
 
 /// The README of a crate two directories down whose crate doc is `doc`,
 /// between its title and its closing section.
@@ -26,7 +26,7 @@ fn a_readme_is_the_title_the_crate_doc_and_the_closing_section() {
     );
     let up = from_doc("a", "//! A.\n", 1, false);
     assert!(up.contains("[Lunarlight](../README.md)"));
-    assert!(up.contains("(../LICENSE.md)") && up.contains("(../NOTICE.md)"));
+    assert!(up.contains("(../LICENSE-MIT)") && up.contains("(../LICENSE-APACHE)"));
     assert!(from_doc("a", "//! A.\n", 0, false).contains("[Lunarlight](README.md)"));
 }
 
@@ -35,7 +35,7 @@ fn a_crate_of_the_framework_closes_with_whose_it_is() {
     let readme = from_doc("moth-a", "//! What it is.\n", 2, true);
     assert_eq!(
         readme,
-        "# moth-a\n\nWhat it is.\n\n## Moth\n\nA crate of [Moth](../../.docs/spec/moth.md), the framework built over\n[Lunarlight](../../README.md)'s components, none of which names it. It is\nsource-available under the [Hippocratic License 3.0](../../LICENSE.md), which\nis not an open-source licence; [NOTICE.md](../../NOTICE.md) says why.\n"
+        "# moth-a\n\nWhat it is.\n\n## Moth\n\nA crate of [Moth](../../.docs/spec/moth.md), the framework built over\n[Lunarlight](../../README.md)'s components, none of which names it. It is\nopen source under the [MIT licence](../../LICENSE-MIT) or the\n[Apache License 2.0](../../LICENSE-APACHE), as you choose.\n"
     );
     assert!(!readme.contains("independent components"));
 }

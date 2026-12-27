@@ -2,7 +2,7 @@
   "name": "nightworksio/ext-lunarlight",
   "description": "The engines of Lunarlight as a PHP extension: redact, webhook, statement, locale and messageformat",
   "type": "php-ext",
-  "license": "LicenseRef-Hippocratic-3.0",
+  "license": ["MIT", "Apache-2.0"],
   "require": {
     "php": "^8.4"
   },

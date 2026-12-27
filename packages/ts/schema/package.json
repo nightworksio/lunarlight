@@ -3,7 +3,7 @@
   "description": "A JSON document checked against a JSON Schema (2020-12), its formats asserted where a caller asks, the schema read into a model of types, and two models compared for what a change breaks, as the Rust crate does each",
   "version": "0.0.0",
   "private": true,
-  "license": "LicenseRef-Hippocratic-3.0",
+  "license": "MIT OR Apache-2.0",
   "author": "NightWorksIO",
   "repository": {
     "type": "git",
@@ -23,7 +23,10 @@
     }
   },
   "files": [
-    "dist"
+    "dist",
+    "LICENSE-APACHE",
+    "LICENSE-MIT",
+    "NOTICE.md"
   ],
   "scripts": {
     "build": "tsc -p .",
