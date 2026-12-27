@@ -70,7 +70,7 @@ var keyPrefixes = map[string]keyBody{
 	"shpss_":      {"", 32},
 	"sk-":         {"", 32},
 	"sk-admin-":   {"_-", 20},
-	"sk-ant-":     {"_-", 25},
+	"sk-ant-":     {"_-", 20},
 	"sk-proj-":    {"_-", 20},
 	"sk-svcacct-": {"_-", 20},
 	"sk_live_":    {"", 10},
@@ -86,6 +86,20 @@ var keyPrefixes = map[string]keyBody{
 	"xoxs-":       {"-", 10},
 	"ya29.":       {"._-", 10},
 }
+
+// keyKinded is those of keyPrefixes after which a key says its kind and
+// version, `api03-`, before what is counted. Without them, `sk-ant-` opens a
+// slug.
+var keyKinded = []string{"sk-ant-"}
+
+const (
+	// leastKind and mostKind are the fewest and the most letters of a key's
+	// kind.
+	leastKind = 2
+	mostKind  = 8
+	// versionLength is the digits of its version.
+	versionLength = 2
+)
 
 // kinds is the kinds of characters a text holds.
 type kinds struct {
@@ -139,11 +153,12 @@ func pieces(text string) []string {
 // opens a word with what a vendor's keys open with, or a run of ASCII letters
 // and digits in it, with `-`, `_`, `:`, `.`, `=` and `+` between them, is
 // drawn at random, or all its runs together are. Another character, a `!` or
-// an `é`, ends a run, and hides none.
+// an `é`, percent-encoded or not, ends a run, and hides none.
 //
 // afterACommitWord is whether forty hexadecimal digits in it are a commit's
 // hash.
 func readsAsKey(text string, afterACommitWord bool) bool {
+	text = parted(text)
 	runs := strings.FieldsFunc(text, func(r rune) bool {
 		return r > unicode.MaxASCII || !asciiAlphanumeric(byte(r)) && !joinsPieces(byte(r))
 	})
@@ -161,12 +176,29 @@ func opensAsAKey(text string) bool {
 		for prefix, body := range keyPrefixes {
 			holds := func(b byte) bool { return asciiAlphanumeric(b) || strings.IndexByte(body.joints, b) >= 0 }
 			after, ok := strings.CutPrefix(text[at:], prefix)
+			if ok && slices.Contains(keyKinded, prefix) {
+				after, ok = afterAKind(after)
+			}
 			if ok && len(after) >= body.least && holdsOnly(after[:body.least], holds) {
 				return true
 			}
 		}
 	}
 	return false
+}
+
+// afterAKind is what follows the kind and the version of a key that text
+// opens with, and whether it opens with one.
+func afterAKind(text string) (string, bool) {
+	letters := 0
+	for letters < min(len(text), mostKind) && 'a' <= text[letters] && text[letters] <= 'z' {
+		letters++
+	}
+	rest := text[letters:]
+	if letters < leastKind || len(rest) <= versionLength || !holdsOnly(rest[:versionLength], isDigit) || rest[versionLength] != '-' {
+		return "", false
+	}
+	return rest[versionLength+1:], true
 }
 
 // isDrawn answers whether run is long, and holds a piece that is long on its

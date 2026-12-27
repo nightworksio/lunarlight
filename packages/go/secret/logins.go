@@ -46,6 +46,11 @@ func (l *lastAt) within(text string, start, ends int) (int, bool) {
 // logins is the logins in a text, each asked for by where an address's `://`
 // ends, for places that only grow: a text of many addresses is read once,
 // and not once for each of them.
+//
+// Where a segment ends is asked ahead of them. After an escaped `@` that
+// closes no login, since it stands in what a segment is given, an address that
+// opens in front of it is read on from there, so it may lose more than its
+// login, and never less.
 type logins struct {
 	text string
 

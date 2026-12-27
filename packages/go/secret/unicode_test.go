@@ -63,6 +63,9 @@ func TestThePiecesOfAKeyAreTheCrates(t *testing.T) {
 	if !ok || len(prefixes) != len(keyPrefixes) {
 		t.Fatalf("there are %d prefixes, and the crate has %d", len(keyPrefixes), len(prefixes))
 	}
+	if kinded, _ := vectors.Tables(t, "secret")["KEY_KINDED"].([]any); len(kinded) != len(keyKinded) || kinded[0] != keyKinded[0] {
+		t.Errorf("a kind follows %v, and the crate's %v", keyKinded, kinded)
+	}
 	for prefix, own := range keyPrefixes {
 		crates, _ := prefixes[prefix].(map[string]any)
 		if least, ok := vectors.Int(crates["least"]); !ok || least != int64(own.least) || crates["joints"] != own.joints {

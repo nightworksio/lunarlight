@@ -52,6 +52,23 @@ func standsFor(text string) string {
 	return read.String()
 }
 
+// parted is text, which was read, with a space for each byte past ASCII that
+// is written as an escape: it is a part of a letter, as in
+// `Universit%C3%A9`, and its digits are none of the text's.
+func parted(text string) string {
+	var shown strings.Builder
+	for at := 0; at < len(text); {
+		if len(text)-at >= escapeLength && text[at] == '%' && isHex(text[at+1]) && text[at+1] > '7' && isHex(text[at+2]) {
+			shown.WriteByte(' ')
+			at += escapeLength
+			continue
+		}
+		shown.WriteByte(text[at])
+		at++
+	}
+	return shown.String()
+}
+
 // writtenAt is where in text the byte stands that is readAt past the one at
 // at, in what the text stands for.
 func writtenAt(text string, readAt, at int) int {
