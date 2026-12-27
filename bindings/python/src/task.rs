@@ -10,9 +10,9 @@ use crate::failure::{answered, guarded};
 
 /// What an operation that may ask the host answers once it is done.
 pub(crate) enum Asked {
-    /// A text: a message written, or what a policy lets be connected to, each
-    /// as JSON.
-    #[cfg(any(feature = "egress", feature = "messageformat"))]
+    /// A text: a message written, what a policy lets be connected to, or what
+    /// a recorder's request was answered, each as JSON.
+    #[cfg(any(feature = "cassette", feature = "egress", feature = "messageformat"))]
     Written(Asking<String>),
     /// A delivery accepted once.
     #[cfg(feature = "webhook")]
@@ -60,8 +60,12 @@ impl Task {
             .take();
         let asked = guarded(|| held.ok_or_else(spent))?;
         match asked {
-            #[cfg(any(feature = "egress", feature = "messageformat"))]
-            Asked::Written(task) => written(py, answered(|| task.answer(answer))?),
+            #[cfg(any(feature = "cassette", feature = "egress", feature = "messageformat"))]
+            Asked::Written(task) => {
+                // A recorder reads its clock as it goes on, as `clock` says.
+                let step = answered(|| py.detach(|| task.answer(answer)))?;
+                written(py, step)
+            }
             #[cfg(feature = "webhook")]
             Asked::Accepted(task) => {
                 let step = answered(|| task.answer(answer))?;
@@ -81,7 +85,7 @@ impl Task {
 }
 
 /// What `step` comes to, as Python is handed it, where it answers a text.
-#[cfg(any(feature = "egress", feature = "messageformat"))]
+#[cfg(any(feature = "cassette", feature = "egress", feature = "messageformat"))]
 pub(crate) fn written(py: Python<'_>, step: Step<String>) -> PyResult<Py<PyAny>> {
     stepped(py, step, Asked::Written, |py, text| {
         Ok(pyo3::types::PyString::new(py, &text).into_any().unbind())

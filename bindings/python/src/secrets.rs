@@ -19,7 +19,7 @@ pub(crate) use names::named;
 
 /// The secrets a package hands with their names, for the calls that show a
 /// name: `redact` reports a value it finds under its secret's, and a
-/// doctor's report writes the redaction of one that is named.
+/// doctor's report and a cassette write the redaction of one that is named.
 #[cfg(any(feature = "doctor", feature = "redact"))]
 mod names {
     use lunarlight_bridge::secret::{Secret, held};

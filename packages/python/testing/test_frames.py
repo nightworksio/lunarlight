@@ -20,6 +20,7 @@ from typing import Any
 
 import pytest
 
+from lunarlight.cassette import Recorder, Replay, Request, Response, Scrub
 from lunarlight.doctor import Check, Evidence, Report, Status
 from lunarlight.egress import Egress, Opened
 from lunarlight.redact import Gate, Learned, Redactor, spellings, spellings_in_either_case
@@ -38,6 +39,7 @@ from lunarlight.webhook import (
 from lunarlight_testing import held_in_frames
 
 PACKAGES = (
+    "cassette",
     "cloudevents",
     "doctor",
     "egress",
@@ -68,6 +70,16 @@ def reported() -> None:
 
 def looked_up(host: str) -> list[str]:
     return ["192.88.99.10"]
+
+
+def recorded() -> None:
+    scrub = Scrub(knowing=[HELD], replacing=[(Secret(f"{VALUE}-2"), "a name")])
+    recorder = Recorder(lambda request: Response(200), scrub=scrub, clock=lambda: AT)
+    request = Request("GET", SecretText(["https://api.example/?token=", HELD]), [("authorization", TEXT)])
+    recorder.send(request)
+    cassette = recorder.cassette()
+    Replay(cassette).send(request)
+    cassette.scrubbed(scrub)
 
 
 def refused(call: Callable[[], object]) -> None:
@@ -112,6 +124,12 @@ def flushed() -> None:
 
 
 CALLS: dict[str, Callable[[], object]] = {
+    "cassette.Cassette.scrubbed": recorded,
+    "cassette.Recorder.__init__": recorded,
+    "cassette.Recorder.send": recorded,
+    "cassette.Replay.send": recorded,
+    "cassette.Request.__init__": recorded,
+    "cassette.Scrub.__init__": recorded,
     "doctor.Check.__init__": reported,
     "doctor.Evidence.__init__": reported,
     "doctor.Report.__init__": reported,
@@ -187,7 +205,9 @@ CALLS: dict[str, Callable[[], object]] = {
 SECRETS = {"HoldsSecret", "Secret", "SecretText"}
 """The classes that are a secret, whose every public call is in the table."""
 
-TAKES = re.compile(r"\b(?:Check|Endpoint|Evidence|HoldsSecret|IdTokenRules|Key|PrivateKey|Secret|SecretText)\b")
+TAKES = re.compile(
+    r"\b(?:Check|Endpoint|Evidence|HoldsSecret|IdTokenRules|Key|PrivateKey|Request|Scrub|Secret|SecretText)\b"
+)
 """What a parameter is said to be that is a secret, or is made of one."""
 
 

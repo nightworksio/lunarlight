@@ -1,0 +1,217 @@
+"""What a recorder and a replay do beside the vectors: a credential is sent
+and never handed over nor shown, a recording is dated by its clock, and a
+client says how a request went unanswered, or gives it up."""
+
+from __future__ import annotations
+
+import json
+import time
+from datetime import UTC, datetime
+
+import pytest
+
+from lunarlight.cassette import (
+    UNANSWERED,
+    Cassette,
+    Matching,
+    ReadError,
+    Recorder,
+    Refused,
+    Renumbering,
+    Replay,
+    Request,
+    Response,
+    Scrub,
+    Strayed,
+    TemplateError,
+    Unanswered,
+)
+from lunarlight.redact import Keys
+from lunarlight.secret import Secret, SecretText
+from lunarlight_testing import at_once, shared, tables, vector
+
+VALUE = "not-a-real-token-made-for-this-test"
+SIGNED = Request(
+    "GET",
+    "https://api.example/v1/notes",
+    [("authorization", SecretText(["Bearer ", Secret.named("API_TOKEN", VALUE)]))],
+)
+
+
+def at_nine() -> datetime:
+    return datetime(2026, 12, 14, 9, tzinfo=UTC)
+
+
+def fine(request: Request) -> Response:
+    return Response(200, [("content-type", "text/plain")], b"ok")
+
+
+def test_the_ways_a_request_goes_unanswered_are_the_crate_s() -> None:
+    assert list(UNANSWERED) == ["unsendable", *tables("cassette")["FAILURES"]]
+    with pytest.raises(ValueError, match="timed_out"):
+        Unanswered("late")
+
+
+def test_a_recorder_sends_a_credential_and_hands_none_over() -> None:
+    sent: list[Request] = []
+
+    def client(request: Request) -> Response:
+        sent.append(request)
+        return fine(request)
+
+    recorder = Recorder(client, naming=True, clock=at_nine)
+    assert recorder.send(SIGNED) == Response(200, (("content-type", "text/plain"),), b"ok")
+    assert sent == [SIGNED]
+    cassette = recorder.cassette()
+    assert cassette.recorded_at == "2026-12-14T09:00:00Z"
+    written = cassette.written()
+    assert VALUE not in written
+    assert "[REDACTED:API_TOKEN]" in written
+    [exchange] = cassette.exchanges()
+    assert exchange.latency_ms is None
+    replay = Replay(Cassette(written), matching=Matching(headers=["authorization"]))
+    assert replay.send(SIGNED).body == b"ok"
+    replay.finish()
+
+
+def test_a_scrub_writes_what_it_is_told_in_place_of_a_secret() -> None:
+    account = Secret("acme-corporation")
+    scrub = Scrub(
+        keys=Keys.none().named("pin"),
+        shapes=[],
+        knowing=[Secret(VALUE)],
+        replacing=[(account, "acct-1")],
+        renumbering=Renumbering(fewest=6, most=8, first=100000),
+        keeping=["x-request-id"],
+        at_most=64,
+    )
+
+    def client(request: Request) -> Response:
+        return Response(200, [("x-request-id", "r-1")], f"acme-corporation {VALUE} 7654321".encode())
+
+    recorder = Recorder(client, scrub=scrub, timing=True, clock=at_nine)
+    recorder.send(Request("POST", "https://api.example/", body=b"x" * 65))
+    [exchange] = recorder.cassette().exchanges()
+    assert exchange.latency_ms == 0
+    assert exchange.request.body.omitted == "too_long"
+    assert exchange.response is not None
+    assert exchange.response.headers == (("x-request-id", "r-1"),)
+    assert exchange.response.body.held == b"acct-1 [REDACTED] 100000"
+    assert exchange.response.body.scrubbed
+
+
+def test_a_body_that_is_no_text_a_sealed_one_and_one_that_was_not_kept() -> None:
+    answers = [Response(200, body=b"\xff\x00"), Response(200, body=None)]
+    recorder = Recorder(lambda request: answers.pop(0), clock=at_nine)
+    assert recorder.send(Request("POST", "https://api.example/a", body=b"\xfe")).body == b"\xff\x00"
+    assert recorder.send(Request("POST", "https://api.example/b", body=VALUE.encode(), sealed=True)).body is None
+    first, second = recorder.cassette().exchanges()
+    assert first.request.body.held == b"\xfe"
+    assert second.request.body.omitted == "secret"
+    assert second.response is not None
+    assert second.response.body.omitted == "too_long"
+
+
+def test_a_request_the_client_leaves_unanswered_is_recorded_so() -> None:
+    def client(request: Request) -> Response:
+        raise Unanswered("timed_out")
+
+    recorder = Recorder(client, clock=at_nine)
+    with pytest.raises(Unanswered) as went:
+        recorder.send(SIGNED)
+    assert went.value.kind == "timed_out"
+    [exchange] = recorder.cassette().exchanges()
+    assert (exchange.response, exchange.failure) == (None, "timed_out")
+
+
+def test_a_client_s_own_error_gives_the_send_up() -> None:
+    broke = RuntimeError("the client broke")
+
+    def client(request: Request) -> Response:
+        raise broke
+
+    recorder = Recorder(client, clock=at_nine)
+    with pytest.raises(RuntimeError) as raised:
+        recorder.send(SIGNED)
+    assert raised.value is broke
+    assert recorder.cassette().exchanges() == []
+
+
+def test_what_strays_is_named_without_its_credentials() -> None:
+    recorder = Recorder(fine, clock=at_nine)
+    recorder.send(SIGNED)
+    replay = Replay(recorder.cassette())
+    stray = Request("GET", SecretText(["https://api.example/v2?key=", Secret(VALUE)]))
+    with pytest.raises(Unanswered) as went:
+        replay.send(stray)
+    assert went.value.kind == "refused"
+    with pytest.raises(Strayed) as strayed:
+        replay.finish()
+    assert len(strayed.value.unmatched) == 1
+    assert [one.place for one in strayed.value.unused] == [0]
+    assert "/v1/notes" in strayed.value.unused[0].request
+    assert VALUE not in f"{strayed.value} {strayed.value.unmatched} {went.value}"
+    lenient = Replay(Cassette('{"version":1,"exchanges":[]}'), strays_answered=True)
+    with pytest.raises(Unanswered):
+        lenient.send(SIGNED)
+    lenient.finish()
+
+
+def test_what_cannot_be_read_or_made_is_told_by_its_kind() -> None:
+    with pytest.raises(ReadError) as unread:
+        Cassette("{")
+    assert (unread.value.kind, unread.value.meant) == ("not_json", None)
+    empty = Cassette('{"version":1,"exchanges":[]}')
+    adjacent = Matching(paths=["/notes/{id}", "/{a}{b}"])
+    with pytest.raises(TemplateError) as template:
+        Replay(empty, matching=adjacent)
+    assert (template.value.kind, template.value.place) == ("adjacent", 1)
+    replay = Replay(empty)
+    traced = Request("TRACE", "https://api.example/")
+    with pytest.raises(ValueError, match="the method is none of"):
+        replay.send(traced)
+
+
+def test_a_cassette_a_secret_is_still_in_is_refused_by_its_places() -> None:
+    case = "scrub/a-known-secret-the-path-writes-otherwise"
+    given, _ = vector(dict(shared("cassette"))[case], "cassette", case)
+    known = [Secret(value) for value in given["scrub"]["knowing"]]
+    cassette = Cassette(json.dumps(given["cassette"]))
+    scrub = Scrub(knowing=known)
+    with pytest.raises(Refused) as refused:
+        cassette.scrubbed(scrub)
+    assert refused.value.kind == "leak"
+    assert refused.value.places
+    for secret in known:
+        assert secret.expose() not in f"{refused.value} {refused.value.places}"
+
+
+def test_nothing_shows_a_secret_or_a_body() -> None:
+    request = Request("POST", f"https://api.example/?token={VALUE}", SIGNED.headers, VALUE.encode())
+    response = Response(200, [("set-cookie", VALUE)], VALUE.encode())
+    recorder = Recorder(lambda sent: response, clock=at_nine)
+    recorder.send(SIGNED)
+    held = Cassette(
+        '{"version":1,"exchanges":[{"request":{"method":"GET","url":"https://api.example/","headers":[],'
+        f'"body":{{"text":["{VALUE}"]}}}},"response":{{"status":200,"headers":["x-key: {VALUE}"],'
+        f'"body":{{"text":["{VALUE}"]}}}}}}]}}'
+    )
+    for shown in (request, response, recorder, recorder.cassette(), held, held.exchanges()):
+        assert VALUE not in repr(shown)
+        assert VALUE not in str(shown)
+
+
+def test_threads_share_a_recorder_whose_clock_lets_another_run() -> None:
+    def clock() -> datetime:
+        time.sleep(0.001)
+        return at_nine()
+
+    recorder = Recorder(fine, clock=clock)
+
+    def send() -> None:
+        for _ in range(20):
+            recorder.send(SIGNED)
+            recorder.cassette()
+
+    at_once([send, send, send])
+    assert len(recorder.cassette().exchanges()) == 60

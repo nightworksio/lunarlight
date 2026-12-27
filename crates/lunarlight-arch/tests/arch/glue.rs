@@ -302,6 +302,7 @@ const CAPS: &[(&str, usize)] = &[
     ("bindings/php/src/yaml/mod.rs", 200),
     ("bindings/php/src/yaml/node.rs", 400),
     ("bindings/php/src/yaml/options.rs", 300),
+    ("bindings/python/src/cassette.rs", 200),
     ("bindings/python/src/clock.rs", 100),
     ("bindings/python/src/cloudevents.rs", 100),
     ("bindings/python/src/doctor.rs", 150),

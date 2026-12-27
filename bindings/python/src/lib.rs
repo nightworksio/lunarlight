@@ -15,6 +15,8 @@
 //!
 //! Each component is behind a feature of its name, as in the bridge:
 //!
+//! - `cassette`: HTTP exchanges read, scrubbed, written and played back, and
+//!   recorded through the host's own client, asked through the question loop;
 //! - `cloudevents`: an event as CloudEvents 1.0 writes one, read from JSON, a
 //!   batch and HTTP, and written as each;
 //! - `doctor`: a doctor's report, from what its checks found, and its
@@ -80,8 +82,8 @@
 //!
 //! An operation that may ask the host, writing a message with the
 //! application's own functions, accepting a delivery once or releasing it,
-//! or judging a connection whose host is a name, answers its answer, or a
-//! `Task` where it asks.
+//! judging a connection whose host is a name, or sending a request that is
+//! recorded, answers its answer, or a `Task` where it asks.
 //!
 //! The package reads the task's `question`, JSON that names the port and
 //! the call, asks the application's port, and hands the answer,
@@ -90,8 +92,9 @@
 //! answered once.
 //!
 //! A Python host can be called back, and the one port read at once and
-//! never awaited, the clock of the values learned, is a function the
-//! package hands over, which reads the milliseconds since the Unix epoch.
+//! never awaited, the clock of the values learned and of a recorder, is a
+//! function the package hands over, which reads the milliseconds since the
+//! Unix epoch.
 //!
 //! A trace is told the time with each call that reads it, and handed the
 //! random bytes each span's ids are drawn from as it is begun, as the
@@ -112,6 +115,9 @@
 #![forbid(unsafe_code)]
 #![deny(clippy::arithmetic_side_effects)]
 
+#[cfg(feature = "cassette")]
+mod cassette;
+// The feature `cassette`, whose recorder has a clock, turns `redact` on.
 #[cfg(feature = "redact")]
 mod clock;
 #[cfg(feature = "cloudevents")]
@@ -130,6 +136,7 @@ mod redact;
 #[cfg(feature = "secret")]
 mod secret;
 #[cfg(any(
+    feature = "cassette",
     feature = "doctor",
     feature = "egress",
     feature = "redact",
@@ -138,7 +145,12 @@ mod secret;
 mod secrets;
 #[cfg(feature = "statement")]
 mod statement;
-#[cfg(any(feature = "egress", feature = "messageformat", feature = "webhook"))]
+#[cfg(any(
+    feature = "cassette",
+    feature = "egress",
+    feature = "messageformat",
+    feature = "webhook"
+))]
 mod task;
 #[cfg(feature = "trace")]
 mod trace;
@@ -156,6 +168,8 @@ use pyo3::prelude::*;
 #[pyfunction]
 fn versions() -> String {
     lunarlight_bridge::versions_of(&[
+        #[cfg(feature = "cassette")]
+        "cassette",
         #[cfg(feature = "cloudevents")]
         "cloudevents",
         #[cfg(feature = "doctor")]
@@ -195,8 +209,15 @@ fn versions() -> String {
 fn native(module: &Bound<'_, PyModule>) -> PyResult<()> {
     module.add("Failure", module.py().get_type::<failure::Failure>())?;
     module.add_function(wrap_pyfunction!(versions, module)?)?;
-    #[cfg(any(feature = "egress", feature = "messageformat", feature = "webhook"))]
+    #[cfg(any(
+        feature = "cassette",
+        feature = "egress",
+        feature = "messageformat",
+        feature = "webhook"
+    ))]
     module.add_class::<task::Task>()?;
+    #[cfg(feature = "cassette")]
+    cassette::register(module)?;
     #[cfg(feature = "cloudevents")]
     cloudevents::register(module)?;
     #[cfg(feature = "doctor")]

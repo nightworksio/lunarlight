@@ -17,6 +17,8 @@ read here.
 
 Each component is behind a feature of its name, as in the bridge:
 
+- `cassette`: HTTP exchanges read, scrubbed, written and played back, and
+  recorded through the host's own client, asked through the question loop;
 - `cloudevents`: an event as CloudEvents 1.0 writes one, read from JSON, a
   batch and HTTP, and written as each;
 - `doctor`: a doctor's report, from what its checks found, and its
@@ -82,8 +84,8 @@ quote nothing it said.
 
 An operation that may ask the host, writing a message with the
 application's own functions, accepting a delivery once or releasing it,
-or judging a connection whose host is a name, answers its answer, or a
-`Task` where it asks.
+judging a connection whose host is a name, or sending a request that is
+recorded, answers its answer, or a `Task` where it asks.
 
 The package reads the task's `question`, JSON that names the port and
 the call, asks the application's port, and hands the answer,
@@ -92,8 +94,9 @@ answers as the operation did: the answer, or the next task. A task is
 answered once.
 
 A Python host can be called back, and the one port read at once and
-never awaited, the clock of the values learned, is a function the
-package hands over, which reads the milliseconds since the Unix epoch.
+never awaited, the clock of the values learned and of a recorder, is a
+function the package hands over, which reads the milliseconds since the
+Unix epoch.
 
 A trace is told the time with each call that reads it, and handed the
 random bytes each span's ids are drawn from as it is begun, as the
