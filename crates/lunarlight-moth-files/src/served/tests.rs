@@ -3,7 +3,7 @@ use std::future::{Future, ready};
 use std::pin::Pin;
 use std::sync::Mutex;
 use std::sync::atomic::{AtomicUsize, Ordering};
-use std::task::{Context, Poll, Waker};
+use std::task::{Context, Poll};
 
 use http::{Method, Request};
 use lunarlight_crypto::SharedKey;
@@ -12,7 +12,7 @@ use lunarlight_moth::{
     BodySource, Connection, Limits, Line, Response, Runs, StreamBounds, TestHost, Unread,
 };
 use lunarlight_secret::Secret;
-use lunarlight_testkit::{FakeClock, FakeFiles, FakeObjects, FakeTimer, answered};
+use lunarlight_testkit::{FakeClock, FakeFiles, FakeObjects, FakeTimer, answered, poll_once};
 
 use super::*;
 
@@ -490,7 +490,7 @@ impl Busy {
 
 /// What `sent` is answered with, once it is.
 fn polled(sent: &mut Waited<'_>) -> Option<Response> {
-    match sent.as_mut().poll(&mut Context::from_waker(Waker::noop())) {
+    match poll_once(sent.as_mut()) {
         Poll::Ready(answer) => Some(answer),
         Poll::Pending => None,
     }
