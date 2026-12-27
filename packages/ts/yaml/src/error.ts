@@ -1,6 +1,9 @@
 // Why a text is not read, where, and on which line.
 
-import { RefusedOnLine, numbered } from '@nightworksio/lunarlight-bytes';
+import { Refusal, onLine } from '@nightworksio/lunarlight-lines';
+import type { Message, Said, Says } from '@nightworksio/lunarlight-said';
+
+import * as messages from './messages.ts';
 
 /**
  * Why a text is not read, by the name it has in every language: `syntax`, `empty`, `documents`,
@@ -30,29 +33,27 @@ export type Reason =
     | 'flow'
     | 'layout';
 
-/** What each reason means, with the limit it went past where it has one. */
-const SAYS: Readonly<Record<Reason, (limit: number | undefined) => string>> = {
-    syntax: () => 'the text is not YAML',
-    empty: () => 'the text holds no document',
-    documents: () => 'the text holds more than one document',
-    tag: () => 'a value is written with a tag',
-    merge_key: () => 'a mapping has a merge key',
-    key: () => 'a key is not a scalar',
-    duplicate_key: () => 'a mapping has a key twice',
-    alias: () => 'an alias names the value it is inside',
-    overflow: () => 'an integer is larger than 64 bits hold',
-    too_large: (limit) => `the text is longer than ${numbered(Number(limit), 'byte', 'bytes')}`,
-    too_deep: (limit) => `the text nests deeper than ${limit} once its aliases are expanded`,
-    too_many: (limit) =>
-        `the text holds more than ${numbered(Number(limit), 'value', 'values')} once its aliases are expanded`,
-    too_long: (limit) =>
-        `the values say more than ${numbered(Number(limit), 'byte', 'bytes')} once the aliases are expanded`,
-    no_path: () => 'the path names no value',
-    mismatch: () => 'the path steps into a value of another kind',
-    not_scalar: () => 'the path names a sequence or a mapping',
-    shared: () => 'the path reaches its value through an alias or an anchor',
-    flow: () => 'a key would be added to a flow mapping',
-    layout: () => 'the item cannot be added or taken out with the rest as it is',
+/** What each reason says, with the limit it went past where it has one. */
+const SAID: Readonly<Record<Reason, (limit: number) => Message>> = {
+    syntax: () => messages.kindSyntax(),
+    empty: () => messages.kindEmpty(),
+    documents: () => messages.kindDocuments(),
+    tag: () => messages.kindTag(),
+    merge_key: () => messages.kindMergeKey(),
+    key: () => messages.kindKey(),
+    duplicate_key: () => messages.kindDuplicateKey(),
+    alias: () => messages.kindAlias(),
+    overflow: () => messages.kindOverflow(),
+    too_large: messages.kindTooLarge,
+    too_deep: messages.kindTooDeep,
+    too_many: messages.kindTooMany,
+    too_long: messages.kindTooLong,
+    no_path: () => messages.kindNoPath(),
+    mismatch: () => messages.kindMismatch(),
+    not_scalar: () => messages.kindNotScalar(),
+    shared: () => messages.kindShared(),
+    flow: () => messages.kindFlow(),
+    layout: () => messages.kindLayout(),
 };
 
 /**
@@ -64,14 +65,18 @@ const SAYS: Readonly<Record<Reason, (limit: number | undefined) => string>> = {
  * refused, the end of a text that holds no document, or where the text passes its size; for a text
  * that is not YAML, where the parser stopped.
  */
-export class YamlError extends RefusedOnLine<Reason> {
+export class YamlError extends Refusal<Reason> implements Says {
     override readonly name = 'YamlError';
     /** The bound the text passed, for `too_large`, `too_deep`, `too_many` and `too_long`. */
     readonly limit: number | undefined;
+    /** What it says, in no language. */
+    readonly said: Said;
 
     /** @internal */
     constructor(kind: Reason, bytes: Uint8Array, at: number, limit?: number) {
-        super(kind, SAYS[kind](limit), bytes, at, 'all');
+        const fault = SAID[kind](limit ?? 0);
+        super(kind, fault.english, bytes, at, 'all');
         this.limit = limit;
+        this.said = onLine(this.line, fault).said;
     }
 }

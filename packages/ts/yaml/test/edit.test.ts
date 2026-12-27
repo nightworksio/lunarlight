@@ -415,3 +415,18 @@ describe('tags', () => {
         expect(set('a: "x\\"" # c\n', ['a'], 'y')).toBe('a: "y" # c\n');
     });
 });
+
+test('a refusal says its line, its reason and the limit it passed', () => {
+    const options = new Options({ limits: new Limits().bytes(2) });
+    let error: unknown;
+    try {
+        read('abc', options);
+    } catch (thrown) {
+        error = thrown;
+    }
+    expect(error).toBeInstanceOf(YamlError);
+    expect(JSON.parse(JSON.stringify((error as YamlError).said))).toEqual({
+        id: 'lines.on_line',
+        arguments: { line: 1, fault: { id: 'yaml.kind.too_large', arguments: { limit: 2 } } },
+    });
+});

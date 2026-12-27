@@ -1271,6 +1271,12 @@ importers:
       '@nightworksio/lunarlight-bytes':
         specifier: workspace:^
         version: link:../bytes
+      '@nightworksio/lunarlight-lines':
+        specifier: workspace:^
+        version: link:../lines
+      '@nightworksio/lunarlight-said':
+        specifier: workspace:^
+        version: link:../said
 
 packages:
 
