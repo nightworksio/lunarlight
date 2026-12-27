@@ -85,6 +85,28 @@ pub unsafe extern "C" fn lunarlight_schedule_cron(
     })
 }
 
+/// The first instants an interval fires at after another, as a JSON list,
+/// which no zone has a say in: the JSON at `asked` writes `{ "minutes",
+/// "after", "count" }`.
+///
+/// # Safety
+///
+/// Each pointer is null or valid for what it is, as of every function.
+#[unsafe(no_mangle)]
+pub unsafe extern "C" fn lunarlight_schedule_interval(
+    asked: *const u8,
+    asked_len: usize,
+    out: Option<&mut MaybeUninit<LunarlightBuffer>>,
+    failure: Option<&mut MaybeUninit<LunarlightFailure>>,
+) -> LunarlightStatus {
+    called(failure, || {
+        let out = place(out)?;
+        // SAFETY: the caller lends `asked_len` bytes at `asked`.
+        let asked = unsafe { text(asked, asked_len) }?;
+        Ok(answered(out, schedule::interval(asked)?))
+    })
+}
+
 /// The first instants an expression fires at after another, on the zone's wall
 /// clock, as a JSON list: the JSON at `firing` writes `{ "cron", "after",
 /// "count" }`.

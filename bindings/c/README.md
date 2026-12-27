@@ -48,10 +48,10 @@ Each component is behind a feature of its name, as in the bridge:
   value and a stream, and the values learned while the process runs,
   the gate, the spellings of a value, the matching by shape and whether
   a name is one left as a reference beside it;
-- `schedule`: when a cron expression fires, and whether a quiet window
-  of every day or of chosen days holds, in a zone read from its file;
-  with `zones`, a zone by its name, from a time zone database a build
-  may leave out;
+- `schedule`: when a cron expression or an interval fires, and whether a
+  quiet window of every day or of chosen days holds, in a zone read from
+  its file; with `zones`, a zone by its name, from a time zone database
+  a build may leave out;
 - `statement`: detecting and reading a bank's export, and its
   self-check;
 - `trace`: a span's context read from a request and carried on, and a

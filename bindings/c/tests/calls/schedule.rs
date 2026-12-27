@@ -5,12 +5,12 @@
 use lunarlight_bridge::schedule as bridge;
 use lunarlight_c::schedule::{
     lunarlight_schedule_cron, lunarlight_schedule_fires, lunarlight_schedule_instant,
-    lunarlight_schedule_quiet, lunarlight_schedule_weekly, lunarlight_zone_free,
-    lunarlight_zone_tzif,
+    lunarlight_schedule_interval, lunarlight_schedule_quiet, lunarlight_schedule_weekly,
+    lunarlight_zone_free, lunarlight_zone_tzif,
 };
 
 use super::surface::called;
-use super::surface::schedule::{Zone, cron};
+use super::surface::schedule::{Zone, cron, interval};
 use super::{NOT_UTF8, UNREAD, declined, said, unheld, unplaced};
 
 /// The file of a zone that is UTC under another name: twice the header and
@@ -40,6 +40,11 @@ fn each_call_answers_as_the_bridge_s() {
     }
     for expression in ["@daily", "0 24 * * *"] {
         assert_eq!(cron(expression), bridge::cron(expression));
+    }
+    let every = r#"{ "minutes": 90, "after": "2026-01-01T00:00:00Z", "count": 2 }"#;
+    let none = r#"{ "minutes": 0, "after": "2026-01-01T00:00:00Z", "count": 2 }"#;
+    for request in [every, none, "{}"] {
+        assert_eq!(interval(request), bridge::interval(request));
     }
     assert_eq!(
         declined(Zone::tzif(b"hush")),
@@ -97,15 +102,17 @@ fn a_text_that_is_none_a_null_zone_and_an_answer_with_nowhere_to_go_are_refused(
             unsafe { call(None, none, none_len, None, failure) }
         });
     }
-    let unread = declined(called(|out, failure| {
-        // SAFETY: the bytes are lent for the call.
-        unsafe { lunarlight_schedule_cron(none, none_len, out, failure) }
-    }));
-    assert_eq!(said(&unread), UNREAD);
-    unplaced(|failure| {
-        // SAFETY: the bytes are lent for the call.
-        unsafe { lunarlight_schedule_cron(none, none_len, None, failure) }
-    });
+    for call in [lunarlight_schedule_cron, lunarlight_schedule_interval] {
+        let unread = declined(called(|out, failure| {
+            // SAFETY: the bytes are lent for the call.
+            unsafe { call(none, none_len, out, failure) }
+        }));
+        assert_eq!(said(&unread), UNREAD);
+        unplaced(|failure| {
+            // SAFETY: the bytes are lent for the call.
+            unsafe { call(none, none_len, None, failure) }
+        });
+    }
     unplaced(|failure| {
         // SAFETY: the bytes are lent for the call.
         unsafe { lunarlight_zone_tzif(none, none_len, None, failure) }

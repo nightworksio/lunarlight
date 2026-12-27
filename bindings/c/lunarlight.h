@@ -1588,6 +1588,18 @@ enum LunarlightStatus lunarlight_schedule_cron(const uint8_t *expression,
                                                struct LunarlightBuffer *out,
                                                struct LunarlightFailure *failure);
 
+// The first instants an interval fires at after another, as a JSON list,
+// which no zone has a say in: the JSON at `asked` writes `{ "minutes",
+// "after", "count" }`.
+//
+// # Safety
+//
+// Each pointer is null or valid for what it is, as of every function.
+enum LunarlightStatus lunarlight_schedule_interval(const uint8_t *asked,
+                                                   size_t asked_len,
+                                                   struct LunarlightBuffer *out,
+                                                   struct LunarlightFailure *failure);
+
 // The first instants an expression fires at after another, on the zone's wall
 // clock, as a JSON list: the JSON at `firing` writes `{ "cron", "after",
 // "count" }`.
