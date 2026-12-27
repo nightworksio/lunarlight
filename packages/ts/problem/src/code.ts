@@ -50,6 +50,11 @@ export interface Declaration {
     readonly title: string;
     /** What it means and what to do about it, for a reader with no context. Markdown. */
     readonly docs: string;
+    /**
+     * What a problem with it means for its reader, in a sentence, whatever happened in particular.
+     * Nothing where its docs alone say it.
+     */
+    readonly means?: string | undefined;
     /** The URL of the page the code is explained on. */
     readonly index: string;
     /** When it stopped being raised, as a version or a date. Nothing while it is raised. */
@@ -79,6 +84,11 @@ export function explained(code: string, status: number, title: string, docs: str
     );
 }
 
+/** Whether what a code is declared to mean says something: where it is given, it is not blank. */
+export function meansSomething(means?: string): boolean {
+    return means === undefined || trimmedAscii(means) !== '';
+}
+
 /**
  * A stable identifier for a kind of problem.
  *
@@ -102,7 +112,7 @@ export class Code {
      *
      * @throws TypeError where the declaration explains nothing, which is also where it exits as a
      * success or as a shell would, in the words of the Rust crate with the code quoted as it quotes
-     * it, or where it names no severity there is.
+     * it, or where it names no severity there is or means something blank.
      */
     static declared(declaration: Declaration): Code {
         const { code, status, title, docs, severity = 'error', exit = FAILURE } = declaration;
@@ -111,12 +121,23 @@ export class Code {
                 `${debugQuoted(code)} explains nothing; a code is letters, digits, - and _, its status is from 400 to 599, its exit code from 1 to 125, and its title and docs are not blank`,
             );
         }
+        if (!meansSomething(declaration.means)) {
+            throw new TypeError(`${code} is declared to mean something, and a blank says nothing`);
+        }
         if (!SEVERITIES.includes(severity)) {
             throw new TypeError(
                 `${code} has no severity there is: it is one of ${SEVERITIES.join(', ')}`,
             );
         }
         return new Code(Object.freeze({ ...declaration, severity, exit }));
+    }
+
+    /**
+     * What it means for its reader, whichever problem it is the code of: the sentence it is declared
+     * with, and its docs where it has none.
+     */
+    get means(): string {
+        return this.declaration.means ?? this.declaration.docs;
     }
 
     /** How much a problem with this code matters. */
@@ -142,6 +163,8 @@ export interface Declared {
     readonly status: number;
     readonly title: string;
     readonly docs: string;
+    /** What a problem with it means for its reader, whatever happened in particular. */
+    readonly means?: string;
     /** How much a problem with this code matters: `error` where it is left out. */
     readonly severity?: Severity;
     /** What a process that ends on it exits with, from 1 to 125: {@link FAILURE} where it is left out. */
@@ -176,7 +199,7 @@ export type Codes<T extends Readonly<Record<string, Declared>>> = {
  * A code is an `error` and ends a process with {@link FAILURE} unless it names its `severity` and
  * its `exit`.
  *
- * @throws TypeError where a code explains nothing, names no severity there is, exits as a success
+ * @throws TypeError where a code explains nothing, means something blank, names no severity there is, exits as a success
  * or as a shell would, is declared twice, or is named `CODES`.
  */
 export function codes<const T extends Readonly<Record<string, Declared>>>(
@@ -186,8 +209,18 @@ export function codes<const T extends Readonly<Record<string, Declared>>>(
     const made: Record<string, Code | readonly Declaration[]> = {};
     const all: Declaration[] = [];
     for (const [name, written] of Object.entries(declared)) {
-        const { code = name, status, title, docs, severity, exit, retired } = written;
-        const one = Code.declared({ code, status, title, docs, index, severity, exit, retired });
+        const { code = name, status, title, docs, means, severity, exit, retired } = written;
+        const one = Code.declared({
+            code,
+            status,
+            title,
+            docs,
+            means,
+            index,
+            severity,
+            exit,
+            retired,
+        });
         if (name === 'CODES' || all.some((other) => other.code === code)) {
             throw new TypeError(`${name} cannot be declared: the name or its code is taken`);
         }

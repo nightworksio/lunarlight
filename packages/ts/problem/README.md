@@ -97,6 +97,27 @@ the same `kind` as the Rust crate.
 A member is no property of the problem: an inspector and `toString` show
 none. It leaves in the document and through `members`.
 
+## More than one thing to do
+
+`orTry(new Remedy(action, place))` adds what to try where `todo` did not help,
+and `todoAt(place)` says where `todo` is done. `inState(state)` says where the
+problem stands, and `withSteps(steps)` what each `Step` of the work it ended
+came to. An action and a step's name are each a text or a sentence.
+
+`markingDetail()` has the document say `detail_withheld` where there is a
+detail, for a caller who may ask for it. The document holds `state`,
+`remedies`, `steps` and `detail_withheld` only where there is something to
+say.
+
+A code declared with `means` says in one sentence what every problem with it
+means: `code.means`, which is its docs where it has none.
+
+## A form of your own
+
+`respond(problem, headers, wire)` writes the problem in the form `wire`, an
+object with a `media` type and a `document(problem)`. It is `RFC_9457`, the
+problem document, unless you hand it another.
+
 ## A wait, a cause, and the same problem many times
 
 `withRetryAfter(milliseconds)` says when asking again may succeed. It is kept

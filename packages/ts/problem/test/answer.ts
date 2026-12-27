@@ -6,12 +6,17 @@ import { type Fields, fields, list, optional, text } from '../../tools/vectors.t
 import {
     Code,
     type Severity,
+    type Came,
     FAILURE,
     Problem,
+    Remedy,
     Retry,
+    type State,
+    Step,
     exitsWith,
     explained,
     folded,
+    meansSomething,
 } from '../src/index.ts';
 
 /**
@@ -35,17 +40,19 @@ export function answer(input: Fields): unknown {
             said: one.said() ?? null,
         }));
     }
-    const { code, status, title, docs, exit } = fields(input, [
+    const { code, status, title, docs, exit, means } = fields(input, [
         'code',
         'status',
         'title',
         'docs',
         'severity',
         'exit',
+        'means',
     ]);
     return (
         explained(text(code), status as number, text(title), text(docs)) &&
-        exitsWith((exit ?? FAILURE) as number)
+        exitsWith((exit ?? FAILURE) as number) &&
+        meansSomething(optional(means))
     );
 }
 
@@ -82,7 +89,21 @@ function retried(input: Fields): unknown {
 
 /** The problem a vector writes. */
 function written(value: unknown): Problem {
-    const { declared, what, means, todo, detail, retry_after_ms, cause, members } = fields(value, [
+    const {
+        declared,
+        what,
+        means,
+        todo,
+        detail,
+        retry_after_ms,
+        cause,
+        members,
+        state,
+        todo_at,
+        remedies,
+        steps,
+        marking_detail,
+    } = fields(value, [
         'declared',
         'what',
         'means',
@@ -91,6 +112,11 @@ function written(value: unknown): Problem {
         'retry_after_ms',
         'cause',
         'members',
+        'state',
+        'todo_at',
+        'remedies',
+        'steps',
+        'marking_detail',
     ]);
     const { code, status, title, docs, index, severity, exit } = fields(declared, [
         'code',
@@ -110,19 +136,37 @@ function written(value: unknown): Problem {
         severity: optional(severity) as Severity | undefined,
         exit: exit as number | undefined,
     });
-    const problem = new Problem(
-        declaredCode,
-        text(what),
-        text(means),
-        text(todo),
-        optional(detail),
-        {
-            retryAfterMs: retry_after_ms as number | undefined,
-            cause: cause === undefined ? undefined : written(cause),
-        },
-    );
+    let problem = new Problem(declaredCode, text(what), text(means), text(todo), optional(detail), {
+        retryAfterMs: retry_after_ms as number | undefined,
+        cause: cause === undefined ? undefined : written(cause),
+    });
+    if (state !== undefined) {
+        problem = problem.inState(text(state) as State);
+    }
+    if (todo_at !== undefined) {
+        problem = problem.todoAt(text(todo_at));
+    }
+    for (const one of list(remedies ?? [])) {
+        const { action, place } = fields(one, ['action', 'place']);
+        problem = problem.orTry(new Remedy(text(action), optional(place)));
+    }
+    if (steps !== undefined) {
+        problem = problem.withSteps(list(steps).map(stepped));
+    }
+    if (marking_detail === true) {
+        problem = problem.markingDetail();
+    }
     return list(members ?? []).reduce<Problem>((held, member) => {
         const [name, value] = list(member);
         return held.withMember(text(name), text(value));
     }, problem);
+}
+
+/** The step a vector writes. */
+function stepped(value: unknown): Step {
+    const { name, came, because, lasting } = fields(value, ['name', 'came', 'because', 'lasting']);
+    return new Step(text(name), text(came) as Came, {
+        because: optional(because),
+        lasting: lasting === true,
+    });
 }

@@ -1,6 +1,6 @@
 import { expect, test } from 'vitest';
 
-import { Code, FAILURE, codes, exitsWith, explained, uri } from '../src/index.ts';
+import { Code, FAILURE, codes, exitsWith, explained, meansSomething, uri } from '../src/index.ts';
 
 const acme = codes('https://acme.example/errors', {
     ACME_E0001: {
@@ -28,6 +28,7 @@ test('a code shows as it is spelled and carries what is published about it', () 
         index: 'https://acme.example/errors',
         severity: 'error',
         exit: 1,
+        means: undefined,
         retired: undefined,
     });
     expect(Object.isFrozen(acme.ACME_E0001.declaration)).toBe(true);
@@ -131,4 +132,23 @@ test('a code that explains nothing, or that is taken, is not declared', () => {
     expect(() => codes(index, { CODES: { status: 400, title: 'a', docs: 'b' } })).toThrow(
         'CODES cannot be declared',
     );
+});
+
+test('a code means what it is declared to, and its docs where it says nothing', () => {
+    const { MEANT, SILENT } = codes('https://acme.example/errors', {
+        MEANT: { status: 504, title: 'Late', docs: 'Wait.', means: 'It is on its way.' },
+        SILENT: { status: 504, title: 'Late', docs: 'Wait.' },
+    });
+    expect([MEANT.means, SILENT.means]).toEqual(['It is on its way.', 'Wait.']);
+    expect(() =>
+        codes('https://acme.example/errors', {
+            BLANK: { status: 504, title: 'Late', docs: 'Wait.', means: ' \t' },
+        }),
+    ).toThrow(new TypeError('BLANK is declared to mean something, and a blank says nothing'));
+    expect([undefined, 'a', '', ' '].map((means) => meansSomething(means))).toEqual([
+        true,
+        true,
+        false,
+        false,
+    ]);
 });

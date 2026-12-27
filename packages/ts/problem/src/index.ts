@@ -12,6 +12,16 @@
  */
 
 export {
+    type Came,
+    Remedy,
+    type RemedyDocument,
+    type Say,
+    type State,
+    Step,
+    type StepDocument,
+    type Stepped,
+} from './beside.ts';
+export {
     Code,
     type Codes,
     type Declaration,
@@ -21,6 +31,7 @@ export {
     codes,
     exitsWith,
     explained,
+    meansSomething,
     uri,
 } from './code.ts';
 export {
@@ -29,8 +40,10 @@ export {
     type Explain,
     PROBLEM,
     Problem,
+    RFC_9457,
     Repeated,
     type Sentences,
+    type Wire,
     folded,
     respond,
 } from './problem.ts';

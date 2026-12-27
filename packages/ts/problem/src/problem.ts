@@ -1,3 +1,14 @@
+import {
+    type Beyond,
+    NOTHING_MORE,
+    Remedy,
+    type RemedyDocument,
+    type Say,
+    type State,
+    type Step,
+    type StepDocument,
+    beyondTranslated,
+} from './beside.ts';
 import { type Code, type Severity, uri } from './code.ts';
 import { type Member, withMember } from './member.ts';
 import * as messages from './messages.ts';
@@ -22,8 +33,19 @@ export interface Document {
     readonly todo: string;
     /** The code's severity. */
     readonly severity: Severity;
+    /** Where it stands, where the reader cannot simply act on it. */
+    readonly state?: State;
     /** Whole seconds until asking again may succeed, where that is known. */
     readonly retry_after?: number;
+    /**
+     * Each thing to do, the most likely first and `todo` that one, where there are more or one names
+     * its place.
+     */
+    readonly remedies?: readonly RemedyDocument[];
+    /** Each step of the work it ended part-way, with what it came to. */
+    readonly steps?: readonly StepDocument[];
+    /** That it has a detail, which is not in the document, where the problem marks one. */
+    readonly detail_withheld?: true;
     /**
      * What `detail`, `means` and `todo` say in no language, each by that name, where they are
      * messages.
@@ -97,6 +119,8 @@ export class Problem extends Error {
     #said: Sentences | undefined;
     /** What its technical detail says in no language, where it is a message. */
     #detailSaid: Said | undefined;
+    /** What it says beyond its explanation. */
+    #beyond: Beyond = NOTHING_MORE;
 
     /** @throws TypeError where the wait is not a number of milliseconds of none or more. */
     constructor(
@@ -146,18 +170,26 @@ export class Problem extends Error {
     /**
      * The problem with its three sentences in other words, as `say` puts each into the language of
      * whoever reads the document, or `undefined` where it was not made of messages or `say` has none
-     * for one of them: a problem is told in one language.
+     * for one of them: a problem is told in one language, its other remedies and the names of its
+     * steps too. A remedy that is no message leaves the whole as it was; a step that is none is
+     * called by an id, which stands.
      *
      * All else is as it was, so the log of a problem is written from the one this was made of. A
      * cause is in other words where all three of its own are.
      */
-    translated(say: (said: Said) => string | undefined): Problem | undefined {
+    translated(say: Say): Problem | undefined {
         const said = this.#said;
         if (said === undefined) {
             return undefined;
         }
         const [what, means, todo] = [said.what, said.means, said.todo].map((one) => say(one));
-        if (what === undefined || means === undefined || todo === undefined) {
+        const beyond = beyondTranslated(this.#beyond, say);
+        if (
+            what === undefined ||
+            means === undefined ||
+            todo === undefined ||
+            beyond === undefined
+        ) {
             return undefined;
         }
         const { retryAfterMs, cause } = this.#beside();
@@ -165,7 +197,8 @@ export class Problem extends Error {
             retryAfterMs,
             cause: cause?.translated(say) ?? cause,
         });
-        return made.#keeping(this);
+        made.#keeping(this).#beyond = beyond;
+        return made;
     }
 
     /**
@@ -203,6 +236,7 @@ export class Problem extends Error {
         );
         made.#members = this.#members;
         made.#said = this.#said;
+        made.#beyond = this.#beyond;
         made.#detailSaid = typeof detail === 'string' ? undefined : detail.said;
         return made;
     }
@@ -260,6 +294,69 @@ export class Problem extends Error {
         return this.#again({ ...this.#beside(), cause });
     }
 
+    /** The problem, standing where `state` says. */
+    inState(state: State): Problem {
+        return this.#saying({ state });
+    }
+
+    /** The problem, naming where what to do is done, as a {@link Remedy} names it of another. */
+    todoAt(place: string): Problem {
+        return this.#saying({ place: withheldText(place) });
+    }
+
+    /** The problem, with `remedy` to try where those before it did not help. */
+    orTry(remedy: Remedy): Problem {
+        return this.#saying({ others: [...this.#beyond.others, remedy] });
+    }
+
+    /**
+     * The problem, with what each step of the work it ended came to, in the order of the work and
+     * in place of any it was given before.
+     */
+    withSteps(steps: Iterable<Step>): Problem {
+        return this.#saying({ steps: Array.from(steps) });
+    }
+
+    /**
+     * The problem, its document saying in `detail_withheld` that there is a detail which is not in
+     * it: for a caller who may ask whoever runs the service for the rest. A problem with no detail
+     * says nothing of one.
+     *
+     * Nothing says it unasked, as that there is more to know is itself something a stranger learns.
+     */
+    markingDetail(): Problem {
+        return this.#saying({ marking: true });
+    }
+
+    /** Where it stands: what the reader can do about it, unless it was said to stand elsewhere. */
+    get state(): State {
+        return this.#beyond.state;
+    }
+
+    /** Each thing to do about it, the most likely first: `todo`, and each given with `orTry`. */
+    get remedies(): readonly Remedy[] {
+        const { place, others } = this.#beyond;
+        const first = Object.assign(new Remedy(this.todo), { place, said: this.#said?.todo });
+        return [first, ...others];
+    }
+
+    /** What each step of the work it ended came to, or none where it ended no work of steps. */
+    get steps(): readonly Step[] {
+        return this.#beyond.steps;
+    }
+
+    /** Whether its document says that it has a detail which is not in it. */
+    get marksDetail(): boolean {
+        return this.#beyond.marking && this.detail !== undefined;
+    }
+
+    /** The problem, saying what `more` does beyond its explanation. */
+    #saying(more: Partial<Beyond>): Problem {
+        const made = this.#again(this.#beside());
+        made.#beyond = { ...this.#beyond, ...more };
+        return made;
+    }
+
     /** The problem, carrying `beside`. Its detail is withheld already, and is not again. */
     #again(beside: Beside): Problem {
         const made = new Problem(this.code, this.what, this.means, this.todo, undefined, beside);
@@ -271,6 +368,7 @@ export class Problem extends Error {
         this.#members = other.#members;
         this.#said = other.#said;
         this.#detailSaid = other.#detailSaid;
+        this.#beyond = other.#beyond;
         return Object.assign(this, { detail: other.detail });
     }
 
@@ -297,6 +395,7 @@ export class Problem extends Error {
     /** The members every document has, its wait where it has one, and what its sentences say. */
     #own(): Document {
         const { declaration } = this.code;
+        const { state, place, others, steps } = this.#beyond;
         const said = this.#said;
         return {
             type: uri(declaration),
@@ -307,7 +406,13 @@ export class Problem extends Error {
             means: this.means,
             todo: this.todo,
             severity: this.severity,
+            ...(state === 'actionable' ? {} : { state }),
             ...(this.retryAfter === undefined ? {} : { retry_after: this.retryAfter }),
+            ...(place === undefined && others.length === 0
+                ? {}
+                : { remedies: this.remedies.map((remedy) => remedy.toJSON()) }),
+            ...(steps.length === 0 ? {} : { steps: steps.map((step) => step.toJSON()) }),
+            ...(this.marksDetail ? { detail_withheld: true } : {}),
             ...(said === undefined
                 ? {}
                 : {
@@ -353,16 +458,37 @@ export class Problem extends Error {
 }
 
 /**
- * The answer a surface that serves requests gives for `problem`: its document, with its status, and
- * the wait it carries as `Retry-After`.
+ * How an application writes a problem for whoever called it.
+ *
+ * A problem document (RFC 9457) is the form every client knows, and {@link RFC_9457} is it. An
+ * application whose clients read another writes its own from what a {@link Problem} says of itself,
+ * and hands it to {@link respond}. What it writes is read by whoever called, so it leaves out the
+ * technical {@link Problem.detail}.
  */
-export function respond(problem: Problem, headers?: HeadersInit): Response {
+export interface Wire {
+    /** The media type of what it writes, as `Content-Type` names one. */
+    readonly media: string;
+    /** `problem` as a whole, its cause with it where the form has one. */
+    document(problem: Problem): string;
+}
+
+/** The form of {@link Problem.document}: a problem document, as `application/problem+json`. */
+export const RFC_9457: Wire = {
+    media: PROBLEM,
+    document: (problem: Problem): string => problem.document(),
+};
+
+/**
+ * The answer a surface that serves requests gives for `problem`: its document in the form `wire`,
+ * with its status, and the wait it carries as `Retry-After`.
+ */
+export function respond(problem: Problem, headers?: HeadersInit, wire: Wire = RFC_9457): Response {
     const answer = new Headers(headers);
-    answer.set('content-type', PROBLEM);
+    answer.set('content-type', wire.media);
     if (problem.retryAfter !== undefined) {
         answer.set('retry-after', String(problem.retryAfter));
     }
-    return new Response(problem.document(), { status: problem.status, headers: answer });
+    return new Response(wire.document(problem), { status: problem.status, headers: answer });
 }
 
 /**
@@ -409,7 +535,7 @@ export class Repeated {
 export function folded(problems: Iterable<Problem>): Repeated[] {
     const kept = new Map<string, { readonly problem: Problem; times: number }>();
     for (const problem of problems) {
-        const { code, status, severity, exit, title, docs, index, retired } =
+        const { code, status, severity, exit, title, docs, means, index, retired } =
             problem.code.declaration;
         const key = JSON.stringify([
             code,
@@ -418,6 +544,7 @@ export function folded(problems: Iterable<Problem>): Repeated[] {
             exit,
             title,
             docs,
+            means,
             index,
             retired,
             problem.what,
