@@ -95,7 +95,7 @@ Any other failure is an error, and so is a problem (RFC 9457) on `409`.
 A type that names another adds it with `uses`, so the contract holds
 every type its schemas name:
 
-<!-- from: crates/lunarlight-moth-contract/src/typed.rs -->
+<!-- from: crates/lunarlight-typed/src/types.rs -->
 
 ```rust
 impl Typed for Note {

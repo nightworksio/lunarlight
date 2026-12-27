@@ -66,6 +66,7 @@ the areas.
   [`tar`](components/formats.md#tar),
   [`gzip`](components/formats.md#gzip),
   [`schema`](components/formats.md#schema),
+  [`typed`](components/formats.md#typed),
   [`codegen`](components/formats.md#codegen): formats read with spans and
   edited in place.
 - [`locale`](components/text.md#locale): language tags and the best

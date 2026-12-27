@@ -85,12 +85,7 @@ fn an_operation_holds_its_query_body_answer_and_the_types_they_name() {
     assert!(operation.queries().iter().all(|query| !query.repeated()));
     assert_eq!(operation.body_type(), Some("NewNote"));
     assert_eq!(answered(&operation), [(201, Some("Note"))]);
-    let names: Vec<&str> = operation
-        .types
-        .held
-        .iter()
-        .map(|(name, _)| name.as_str())
-        .collect();
+    let names: Vec<&str> = operation.types.each().map(|(name, _)| name).collect();
     assert_eq!(names, ["NewNote", "Note", "Owner"]);
 }
 
@@ -313,12 +308,7 @@ fn an_answer_is_one_value_of_its_type_or_a_list_of_it() {
             (203, Some("NewNote"), true)
         ]
     );
-    let held: Vec<&str> = beside
-        .types
-        .held
-        .iter()
-        .map(|(name, _)| name.as_str())
-        .collect();
+    let held: Vec<&str> = beside.types.each().map(|(name, _)| name).collect();
     assert_eq!(held, ["Note", "Owner", "NewNote"]);
     // A stream and a file are each of one value.
     let streamed = beside.streams::<Note>(200);
@@ -339,12 +329,7 @@ fn a_body_is_one_value_of_its_type_or_a_list_of_it() {
         (many.body_type(), many.body_is_list()),
         (Some("Note"), true)
     );
-    let held: Vec<&str> = many
-        .types
-        .held
-        .iter()
-        .map(|(name, _)| name.as_str())
-        .collect();
+    let held: Vec<&str> = many.types.each().map(|(name, _)| name).collect();
     assert_eq!(held, ["NewNote", "Note", "Owner"]);
     // One value told again takes the list's place.
     let again = many.body::<Owner>();

@@ -4,10 +4,10 @@
 use lunarlight_codegen::words;
 use lunarlight_http::{PathTemplate, Retirement};
 use lunarlight_moth::Keyed;
+use lunarlight_typed::{Described, Typed, Types};
 
 use crate::media::{EVERY, FILE};
 use crate::rule::Rules;
-use crate::typed::{Described, Typed, Types};
 
 mod declined;
 
@@ -657,8 +657,8 @@ impl Operation {
     /// made when the program runs, which every request sends.
     #[must_use]
     pub fn body_with(mut self, described: &Described) -> Self {
-        self.types.extend(&described.types);
-        self.body = Some(described.name.clone());
+        self.types.extend(described.types());
+        self.body = Some(described.name().to_owned());
         self.body_carried = Carried::One;
         self
     }
@@ -675,8 +675,8 @@ impl Operation {
     /// [`body_list`](Self::body_list) does.
     #[must_use]
     pub fn body_list_with(mut self, described: &Described) -> Self {
-        self.types.extend(&described.types);
-        self.body = Some(described.name.clone());
+        self.types.extend(described.types());
+        self.body = Some(described.name().to_owned());
         self.body_carried = Carried::List;
         self
     }
@@ -694,8 +694,8 @@ impl Operation {
     /// [`answers`](Self::answers) does.
     #[must_use]
     pub fn answers_with(mut self, status: u16, described: &Described) -> Self {
-        self.types.extend(&described.types);
-        let answer = Some(described.name.clone());
+        self.types.extend(described.types());
+        let answer = Some(described.name().to_owned());
         self.succeeding(Success::new(status, answer, Form::Json))
     }
 
@@ -711,8 +711,8 @@ impl Operation {
     /// runs, as [`answers`](Self::answers) does.
     #[must_use]
     pub fn answers_list_with(mut self, status: u16, described: &Described) -> Self {
-        self.types.extend(&described.types);
-        let answer = Some(described.name.clone());
+        self.types.extend(described.types());
+        let answer = Some(described.name().to_owned());
         self.succeeding(Success {
             listed: true,
             ..Success::new(status, answer, Form::Json)
@@ -740,8 +740,8 @@ impl Operation {
     /// when the program runs, as [`streams`](Self::streams) does.
     #[must_use]
     pub fn streams_with(mut self, status: u16, described: &Described) -> Self {
-        self.types.extend(&described.types);
-        let answer = Some(described.name.clone());
+        self.types.extend(described.types());
+        let answer = Some(described.name().to_owned());
         self.succeeding(Success::new(status, answer, Form::Events))
     }
 

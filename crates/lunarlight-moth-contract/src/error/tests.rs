@@ -1,6 +1,7 @@
 use std::error::Error as _;
 
 use lunarlight_schema::Schema;
+use lunarlight_typed::Described;
 
 use super::*;
 
@@ -84,7 +85,7 @@ fn an_error_says_its_kind_and_where() {
 #[test]
 fn a_format_no_one_knows_is_said_with_where_it_is() {
     let schema = r#"{"properties": {"mail": {"type": "string", "format": "emali"}}}"#;
-    let unknown = crate::format::unknown("Contact", schema).unwrap();
+    let unknown = Unknown::find("Contact", schema).unwrap();
     let error = Error::unknown(unknown.clone());
     assert_eq!(error.reason(), Kind::Format);
     assert_eq!(error.kind(), "format");
@@ -111,4 +112,23 @@ fn a_schema_refused_is_kept_as_the_source() {
         error.source().map(ToString::to_string),
         Some(refused.to_string())
     );
+}
+
+#[test]
+fn a_type_s_own_document_is_refused_as_the_contract_refuses_the_type() {
+    let refused = |described: &Described| -> Error { described.document().unwrap_err().into() };
+    let note = Described::new("Note", r#"{"type":"object"}"#);
+    let other = Described::new("Note", r#"{"type":"object","properties":{}}"#);
+    let conflict = refused(&note.using(&other));
+    assert_eq!((conflict.reason(), conflict.at()), (Kind::Conflict, "Note"));
+    let shape = refused(&Described::new("Note", "{}"));
+    assert_eq!((shape.reason(), shape.at()), (Kind::Shape, "Note"));
+    assert!(shape.format().is_none());
+    let schema = r#"{"type":"object","properties":{"at":{"type":"string","format":"emali"}}}"#;
+    let format = refused(&Described::new("Note", schema));
+    assert_eq!(format.reason(), Kind::Format);
+    assert_eq!(format.format().and_then(Unknown::meant), Some("email"));
+    let schema = refused(&Described::new("Note", r#"{"type":"object","minimun":1}"#));
+    assert_eq!(schema.reason(), Kind::Schema);
+    assert!(schema.schema_error().is_some());
 }

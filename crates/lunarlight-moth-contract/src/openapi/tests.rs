@@ -1,6 +1,7 @@
+use lunarlight_typed::Described;
+
 use super::*;
 use crate::testing::{NewNote, notes};
-use crate::typed::Described;
 use crate::{Carrier, Client, Language};
 
 mod declined;

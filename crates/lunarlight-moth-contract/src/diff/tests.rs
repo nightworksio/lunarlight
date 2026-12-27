@@ -1,3 +1,5 @@
+use lunarlight_typed::Typed;
+
 use super::*;
 use crate::carrier::Carrier;
 use crate::delivery::Delivery;
@@ -5,7 +7,6 @@ use crate::format::Formats;
 use crate::operation::Held;
 use crate::rule::Rules;
 use crate::testing::{NewNote, Note, Shape, notes};
-use crate::typed::Typed;
 
 /// A type of the name and the schema it is given.
 macro_rules! typed {

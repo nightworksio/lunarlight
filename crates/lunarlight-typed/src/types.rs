@@ -1,30 +1,32 @@
-//! A type of the application's that a route reads or answers with, and the
-//! JSON Schema that says what its values are.
+//! A type and the JSON Schema that says what its values are, written beside
+//! it or made when the program runs.
 
 use lunarlight_json::{New, Options, parse};
 use lunarlight_schema::Schema;
 
-use crate::contract::DEFS;
-use crate::error::{Error, Kind};
-use crate::format::unknown;
+use crate::error::Error;
+use crate::format::Unknown;
 use crate::moved::{moved, tree};
 
-/// A type a route reads from a request's body or answers with, as the
-/// contract names it and each client writes it.
+/// Where a schema names a type of the ones it is read with: `#/$defs/`, and
+/// the type's name after it.
+pub const DEFS: &str = "#/$defs/";
+
+/// A type a program reads from another or gives it, by its name and what its
+/// values are.
 ///
 /// A type's schema is written beside it, by hand: JSON Schema 2020-12 in
 /// the part `lunarlight-schema` reads into types, an object's
 /// `properties` and `required`, a closed set of values, a union told
-/// apart by a tag. A schema names another type of the
-/// contract as `{"$ref": "#/$defs/Owner"}`, and [`Typed::uses`] adds that
-/// type, so that the compiler checks the contract holds every type a
-/// schema names.
+/// apart by a tag. A schema names another type as
+/// `{"$ref": "#/$defs/Owner"}`, and [`Typed::uses`] adds that type, so that
+/// the compiler checks that every type a schema names is there.
 ///
 /// The `Typed` derive of `lunarlight-moth-derive`, a crate this one does
 /// not name, writes the `impl` of a struct of plain fields from them.
 ///
 /// ```
-/// use lunarlight_moth_contract::{Typed, Types};
+/// use lunarlight_typed::{Typed, Types};
 ///
 /// struct Owner;
 ///
@@ -49,8 +51,9 @@ use crate::moved::{moved, tree};
 /// }
 /// ```
 pub trait Typed {
-    /// Its name in the contract: the type's name in every client, written
-    /// as each language writes a type's name, `Note` or `NewNote`.
+    /// Its name: the one other schemas name it by, and the type's name in
+    /// whatever is generated from it, written as each language writes a
+    /// type's name, `Note` or `NewNote`.
     const NAME: &str;
 
     /// What its values are, as a JSON Schema.
@@ -61,14 +64,14 @@ pub trait Typed {
     fn uses(_types: &mut Types) {}
 }
 
-/// The types an operation names, each once with the types it names in
-/// turn, by its name and its schema.
+/// Types, each once with the types it names in turn, by its name and its
+/// schema.
 #[derive(Debug, Clone, Default, PartialEq, Eq)]
 pub struct Types {
     /// Each type, by its name, in the order they were added.
-    pub(crate) held: Vec<(String, String)>,
+    held: Vec<(String, String)>,
     /// The name of each type added twice with two schemas.
-    pub(crate) doubled: Vec<String>,
+    doubled: Vec<String>,
 }
 
 impl Types {
@@ -83,8 +86,8 @@ impl Types {
     /// Adds the type `name` of `schema`, a JSON Schema made when the program
     /// runs, as a crate that derives one from a type makes it.
     ///
-    /// The types it holds in `$defs` are each a type of the contract, under
-    /// its name there, and a `$ref` of `#`, the whole document, names the type
+    /// The types it holds in `$defs` are each a type beside it, under its
+    /// name there, and a `$ref` of `#`, the whole document, names the type
     /// itself.
     pub fn insert(&mut self, name: &str, schema: &str) {
         for (name, schema) in parts(name, schema) {
@@ -105,8 +108,22 @@ impl Types {
         false
     }
 
+    /// Each type, by its name and its schema, in the order they were added.
+    pub fn each(&self) -> impl Iterator<Item = (&str, &str)> {
+        self.held
+            .iter()
+            .map(|(name, schema)| (name.as_str(), schema.as_str()))
+    }
+
+    /// The name of the first type that was added twice with two schemas, of
+    /// which the first alone is held.
+    #[must_use]
+    pub fn doubled(&self) -> Option<&str> {
+        self.doubled.first().map(String::as_str)
+    }
+
     /// Adds each type of `other`.
-    pub(crate) fn extend(&mut self, other: &Self) {
+    pub fn extend(&mut self, other: &Self) {
         for (name, schema) in &other.held {
             self.hold(name, schema);
         }
@@ -116,7 +133,7 @@ impl Types {
 
 /// The type `name` of `schema`, and each type `schema` holds in `$defs`, by
 /// its name and its schema. A schema that holds none is as it is written, as
-/// is one that is no JSON, which the contract refuses.
+/// is one that is no JSON, which is refused where the schema is read.
 fn parts(name: &str, schema: &str) -> Vec<(String, String)> {
     let whole = || vec![(name.to_owned(), schema.to_owned())];
     let Ok(document) = parse(schema, &Options::new()) else {
@@ -143,17 +160,14 @@ fn parts(name: &str, schema: &str) -> Vec<(String, String)> {
     parts
 }
 
-/// A type of the contract whose schema is made when the program runs: its
-/// name, its schema and each type that names.
+/// A type whose schema is made when the program runs: its name, its schema and
+/// each type that names.
 ///
-/// [`Typed`] says a type's schema as a constant. An application whose
-/// schemas are derived from its types has each as a value instead, and
-/// describes its operations with
-/// [`Operation::body_with`](crate::Operation::body_with) and
-/// [`Operation::answers_with`](crate::Operation::answers_with).
+/// [`Typed`] says a type's schema as a constant. A program whose schemas are
+/// derived from its types has each as a value instead.
 ///
 /// ```
-/// use lunarlight_moth_contract::{Contract, Described, Operation};
+/// use lunarlight_typed::Described;
 ///
 /// // As a schema derived from a type is written, the types it names in it.
 /// let schema = r##"{
@@ -169,22 +183,19 @@ fn parts(name: &str, schema: &str) -> Vec<(String, String)> {
 ///     .using(&note)
 ///     .using(&gone);
 ///
-/// let contract = Contract::new()
-///     .with(Operation::get("show note", "/notes/{id}").answers_with(200, &either))?;
-/// let names: Vec<&str> = contract.types().map(|(name, _)| name).collect();
-/// assert_eq!(names, ["Either", "Gone", "Note", "Owner"]);
-/// # Ok::<(), lunarlight_moth_contract::Error>(())
+/// let names: Vec<&str> = either.types().each().map(|(name, _)| name).collect();
+/// assert_eq!(names, ["Either", "Note", "Owner", "Gone"]);
 /// ```
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct Described {
-    pub(crate) name: String,
-    pub(crate) types: Types,
+    name: String,
+    types: Types,
 }
 
 impl Described {
     /// The type `name` of `schema`, and each type the schema holds in its
-    /// `$defs`, as [`Types::insert`] adds them. A contract refuses a schema
-    /// that is none where it takes the operation.
+    /// `$defs`, as [`Types::insert`] adds them. A schema that is none is
+    /// refused where it is read, as [`document`](Self::document) reads it.
     #[must_use]
     pub fn new(name: &str, schema: &str) -> Self {
         let mut types = Types::default();
@@ -213,10 +224,16 @@ impl Described {
         self
     }
 
-    /// Its name in the contract.
+    /// Its name.
     #[must_use]
     pub fn name(&self) -> &str {
         &self.name
+    }
+
+    /// It, and each type it names in turn.
+    #[must_use]
+    pub const fn types(&self) -> &Types {
+        &self.types
     }
 
     /// Its schema as one document that stands by itself, each type it names
@@ -225,26 +242,27 @@ impl Described {
     ///
     /// # Errors
     ///
-    /// An [`Error`] of the kind [`Kind::Conflict`] where two of its types
-    /// have one name, [`Kind::Format`] where one names a format the contract
-    /// does not know, [`Kind::Shape`] where its own schema is not of the
-    /// type `object`, and [`Kind::Schema`] where the document is no schema.
+    /// An [`Error`] of the kind [`Kind::Conflict`](crate::Kind::Conflict) where two of its types
+    /// have one name, [`Kind::Format`](crate::Kind::Format) where one names a format that is
+    /// not known, [`Kind::Shape`](crate::Kind::Shape) where its own schema is not of the
+    /// type `object`, and [`Kind::Schema`](crate::Kind::Schema) where the document is no schema.
     pub fn document(&self) -> Result<String, Error> {
         let held = &self.types.held;
-        if let Some(name) = self.types.doubled.first() {
-            return Err(Error::new(Kind::Conflict, name));
+        if let Some(name) = self.types.doubled() {
+            return Err(Error::conflict(name));
         }
-        let misnamed = held.iter().find_map(|(name, schema)| unknown(name, schema));
+        let mut each = self.types.each();
+        let misnamed = each.find_map(|(name, schema)| Unknown::find(name, schema));
         if let Some(misnamed) = misnamed {
             return Err(Error::unknown(misnamed));
         }
         let own = held.iter().find(|(name, _)| *name == self.name);
         let own = own.and_then(|(_, schema)| parse(schema, &Options::new()).ok());
-        let own = own.ok_or_else(|| Error::new(Kind::Schema, &self.name))?;
+        let own = own.ok_or_else(|| Error::unread(&self.name))?;
         let root = own.root();
         let kind = root.get("type".into()).and_then(|kind| kind.as_str());
         if kind != Some("object") {
-            return Err(Error::new(Kind::Shape, &self.name));
+            return Err(Error::shape(&self.name));
         }
         let mut members: Vec<(&str, New<'_>)> = root
             .children()
@@ -262,7 +280,7 @@ impl Described {
             members.push(("$defs", New::Object(defined)));
         }
         let document = New::Object(members).compact();
-        Schema::read(&document).map_err(|error| Error::schema(&self.name, error))?;
+        Schema::read(&document).map_err(|error| Error::refused(&self.name, error))?;
         Ok(document)
     }
 }

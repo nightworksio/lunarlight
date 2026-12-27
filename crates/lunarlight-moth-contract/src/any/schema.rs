@@ -19,11 +19,11 @@
 
 use lunarlight_json::{Node, Value, quote_into};
 use lunarlight_schema::KEYWORDS;
+use lunarlight_typed::DEFS;
 
 use super::latest::{Latest, is_dialect, local};
 use super::skipped::Reason;
 use super::{Skips, token};
-use crate::contract::DEFS;
 
 /// Where a document names a type: its components' schemas.
 pub(super) const COMPONENTS: &str = "#/components/schemas/";

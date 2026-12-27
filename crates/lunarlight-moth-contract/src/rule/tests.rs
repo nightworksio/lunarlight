@@ -2,10 +2,10 @@ use std::sync::atomic::{AtomicUsize, Ordering};
 
 use http::StatusCode;
 use lunarlight_moth::{App, FeatureRefusal, Param, Parameter, Runs};
+use lunarlight_typed::Typed;
 use serde::{Deserialize, Deserializer};
 
 use super::*;
-use crate::typed::Typed;
 use crate::valid::{Invalid, MOST_PLACES};
 
 /// A stay to be booked.

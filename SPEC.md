@@ -254,7 +254,7 @@ L1 values    .0 problem · directive
                 settings · crypto
              .2 socket · sse · schema · exposition · crypto-rustcrypto
              .3 codegen · trace · crypto-native · crypto-webcrypto
-             .4 cloudevents
+             .4 cloudevents · typed
 L2 engines   .0 slack · redact · webhook · statement · messageformat · facts
                 markdown · aws · feed · signature · oauth · codeowners · hls · ci
                 oci · sigstore · mail · forge · config · llm · token
@@ -328,7 +328,8 @@ What stands above another in its own layer, and why:
   Prometheus' text through `exposition`.
   `codegen` writes a client's types from the model `schema` reads.
   `cloudevents` holds a URI and a moment to `schema`'s formats, and
-  carries a span's context as `trace` writes one.
+  carries a span's context as `trace` writes one. `typed` reads a type's
+  schema through `schema`, and its formats by `codegen`'s widths.
 - **L2.** `gateway` reads Slack's error codes from `slack`, the one list
   `chat` reads too. `catalog` reads each message, and holds it to its
   language, through `messageformat`. `activitypub` checks a signature through `signature`.
@@ -450,7 +451,7 @@ Each layer's components are described in a file of their own:
   archive](.docs/spec/l1-archives.md), and [keys, signatures and sealed
   values](.docs/spec/l1-crypto.md): `http`, `socket`, `problem`, `locale`,
   `xml`, `json`, `yaml`, `toml`, `sse`, `version`, `codegen`, `schedule`,
-  `csv`, `ident`, `gitconfig`, `re2`, `schema`, `url`, `exposition`, `trace`, `cloudevents`, `tar`, `gzip`, `merge`, `directive`,
+  `csv`, `ident`, `gitconfig`, `re2`, `schema`, `typed`, `url`, `exposition`, `trace`, `cloudevents`, `tar`, `gzip`, `merge`, `directive`,
   `settings`, `crypto`, `crypto-rustcrypto`, `crypto-native` and
   `crypto-webcrypto`.
 - [L2 engines](.docs/spec/l2.md), [those that speak to

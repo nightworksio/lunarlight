@@ -10,8 +10,9 @@ it an OpenAPI document of 3.1 or 3.2, a diff against the contract last released 
 fails a change that would break a client, and a client in Rust,
 TypeScript, PHP and Python through `codegen`'s emitters (P9.93).
 
-A type a route reads or answers with implements `Typed`: its name, its
-JSON Schema in `schema`'s subset, and the types it names. The core keeps
+A type a route reads or answers with implements `Typed`, of the `typed`
+component, which the crate hands on: its name, its JSON Schema in
+`schema`'s subset, and the types it names. The core keeps
 no word of a handler's types, so an application describes each route a
 client calls with `describe`, after it adds the route, and an operation
 that names no route of the application is refused.

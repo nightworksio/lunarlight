@@ -99,6 +99,7 @@ values = [
   "tar",
   "toml",
   "trace",
+  "typed",
   "url",
   "version",
   "xml",
@@ -388,6 +389,7 @@ problem = [
   "lunarlight-toml?/problem",
   "lunarlight-trace?/problem",
   "lunarlight-translate?/problem",
+  "lunarlight-typed?/problem",
   "lunarlight-url?/problem",
   "lunarlight-version?/problem",
   "lunarlight-webauthn?/problem",
@@ -443,6 +445,7 @@ token = ["dep:lunarlight-token"]
 toml = ["dep:lunarlight-toml"]
 trace = ["dep:lunarlight-trace"]
 translate = ["dep:lunarlight-translate"]
+typed = ["dep:lunarlight-typed"]
 unicode = ["dep:lunarlight-unicode"]
 units = ["dep:lunarlight-units"]
 url = ["dep:lunarlight-url"]
@@ -577,6 +580,7 @@ lunarlight-token = { workspace = true, optional = true }
 lunarlight-toml = { workspace = true, optional = true }
 lunarlight-trace = { workspace = true, optional = true }
 lunarlight-translate = { workspace = true, optional = true }
+lunarlight-typed = { workspace = true, optional = true }
 lunarlight-unicode = { workspace = true, optional = true }
 lunarlight-units = { workspace = true, optional = true }
 lunarlight-url = { workspace = true, optional = true }

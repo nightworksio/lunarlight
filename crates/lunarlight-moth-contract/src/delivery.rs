@@ -1,7 +1,7 @@
 //! A webhook an application sends: its name, and the type of what it
 //! carries, for a subscriber to read.
 
-use crate::typed::{Described, Typed, Types};
+use lunarlight_typed::{Described, Typed, Types};
 
 /// A webhook an application sends to whoever subscribed to it, by its name
 /// and the type of its body.
@@ -56,7 +56,7 @@ impl Delivery {
     #[must_use]
     pub fn with(name: &str, described: &Described) -> Self {
         Self {
-            types: described.types.clone(),
+            types: described.types().clone(),
             ..Self::named(name, described.name())
         }
     }

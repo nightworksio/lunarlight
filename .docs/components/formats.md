@@ -17,6 +17,7 @@ never what.
 | [`tar`](#tar) | tar archives read within limits, no path let out, no link followed, and written | yes | | |
 | [`gzip`](#gzip) | gzip read within bounds on size and ratio, and written whole or in pieces | yes | | |
 | [`schema`](#schema) | JSON Schema 2020-12 checks and a model of its types | yes | | yes |
+| [`typed`](#typed) | a type with its JSON Schema beside it, and the types that names | yes | | |
 | [`codegen`](#codegen) | names, literals and code written for each language | yes | yes | yes |
 | [`cbor`](#cbor) | CBOR in the one form CTAP2 writes | yes | yes | yes |
 | [`units`](#units) | sizes and lengths of time, read and written | yes | yes | yes |
@@ -322,6 +323,29 @@ assert_eq!(refused.kind(), "untaken");
 `Schema::model` reads the schema's types, and `compare` says what changed
 between two and whether a client breaks. See the
 [crate README](../../crates/lunarlight-schema/README.md) and
+[the spec](../spec/l1-formats.md).
+
+## `typed`
+
+A type that says its own name and schema, for whatever reads the type's
+JSON or promises some: a route's body, a tool's arguments, a queue's
+message.
+
+<!-- from: crates/lunarlight-typed/src/lib.rs -->
+
+```rust
+struct Owner;
+
+impl Typed for Owner {
+    const NAME: &str = "Owner";
+    const SCHEMA: &str = r#"{"type":"object","properties":{"id":{"type":"string"}}}"#;
+}
+```
+
+`Described` gathers the types a schema names into one document, and refuses
+a `format` nobody knows, with the one it most likely meant. The derive of
+`lunarlight-moth-derive` writes the `impl` from a struct's fields. See the
+[crate README](../../crates/lunarlight-typed/README.md) and
 [the spec](../spec/l1-formats.md).
 
 ## `codegen`

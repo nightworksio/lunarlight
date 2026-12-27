@@ -38,7 +38,7 @@ pub enum Layer {
     /// `gzip`, `url`, `merge` and `settings`; above those `socket`, `sse`, `schema`,
     /// `exposition` and `crypto-rustcrypto`, the adapter of `crypto`; above
     /// those `codegen`, `trace` and the adapters `crypto-native` and
-    /// `crypto-webcrypto`; and above those `cloudevents`.
+    /// `crypto-webcrypto`; and above those `cloudevents` and `typed`.
     Values,
     /// L2: `slack`, `redact`, `webhook`, `statement`, `messageformat`,
     /// `facts`, `markdown`, `aws`, `feed`, `signature`, `oauth`,

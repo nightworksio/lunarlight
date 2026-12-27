@@ -1936,6 +1936,7 @@ dependencies = [
  "lunarlight-toml",
  "lunarlight-trace",
  "lunarlight-translate",
+ "lunarlight-typed",
  "lunarlight-unicode",
  "lunarlight-units",
  "lunarlight-url",
@@ -3291,7 +3292,6 @@ dependencies = [
  "lunarlight-http",
  "lunarlight-json",
  "lunarlight-moth",
- "lunarlight-named",
  "lunarlight-port",
  "lunarlight-problem",
  "lunarlight-said",
@@ -3299,6 +3299,7 @@ dependencies = [
  "lunarlight-secret",
  "lunarlight-store",
  "lunarlight-testkit",
+ "lunarlight-typed",
  "oxc_allocator",
  "oxc_parser",
  "oxc_span",
@@ -4489,6 +4490,17 @@ dependencies = [
  "lunarlight-testkit",
  "serde",
  "serde_json",
+]
+
+[[package]]
+name = "lunarlight-typed"
+version = "0.0.0"
+dependencies = [
+ "lunarlight-codegen",
+ "lunarlight-json",
+ "lunarlight-named",
+ "lunarlight-problem",
+ "lunarlight-schema",
 ]
 
 [[package]]

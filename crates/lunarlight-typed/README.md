@@ -1,0 +1,67 @@
+# lunarlight-typed
+
+Layer 1, values: a type with the JSON Schema of its values beside it.
+
+A program that reads another's JSON, or promises some, says what it takes
+as a JSON Schema: the body of a route, the arguments of an assistant's
+tool, a message of a queue. This crate is where a type says it once, by a
+name others refer to it by, so that whatever lists, checks or generates
+from it reads the same words.
+
+- `Typed` is a type with its name and its schema as constants, and the
+  types that schema names. An `impl` is a few lines written by hand, or a
+  derive writes it.
+- `Types` are the types something names, each once, by its name.
+- `Described` is a type as a value: `of` a `Typed`, or
+  `new` from a schema made when the program runs. Its
+  `document` is one schema that stands by itself,
+  for a protocol that lists one.
+- `Unknown` is a `format` a schema names that nothing holds a value to,
+  with the one it most likely meant. A `format` nobody knows says nothing,
+  and a value its writer meant to hold would pass.
+- `refs` finds the references of a schema and writes them anew, for a
+  document that keeps its types at another place than `$defs`.
+
+```rust
+use lunarlight_typed::{Described, Typed, Types};
+
+struct Owner;
+
+impl Typed for Owner {
+    const NAME: &str = "Owner";
+    const SCHEMA: &str = r#"{"type":"object","properties":{"id":{"type":"string"}}}"#;
+}
+
+struct Note;
+
+impl Typed for Note {
+    const NAME: &str = "Note";
+    const SCHEMA: &str = r##"{"type":"object","properties":{"owner":{"$ref":"#/$defs/Owner"}}}"##;
+
+    fn uses(types: &mut Types) {
+        types.add::<Owner>();
+    }
+}
+
+assert_eq!(
+    Described::of::<Note>().document()?,
+    concat!(
+        r##"{"type":"object","properties":{"owner":{"$ref":"#/$defs/Owner"}},"##,
+        r#""$defs":{"Owner":{"type":"object","properties":{"id":{"type":"string"}}}}}"#,
+    )
+);
+```
+
+An `Error` names its `Kind` and the type it is about. With the
+`problem` feature, which is off by default, it explains itself as a
+`lunarlight_problem::Problem`.
+
+The trait is Rust's own, so the crate has no twin and no vectors: what a
+schema means is `lunarlight-schema`'s, which has both.
+
+## Lunarlight
+
+One of [Lunarlight](../../README.md)'s independent components: take it alone,
+and it brings only the components below it. It is open source under the
+[MIT licence](../../LICENSE-MIT) or the [Apache License 2.0](../../LICENSE-APACHE),
+as you choose.

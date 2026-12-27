@@ -7,21 +7,17 @@ use lunarlight_codegen::{Language, objects};
 use lunarlight_http::PathTemplate;
 use lunarlight_json::{New, Options, parse};
 use lunarlight_schema::{Model, Schema};
+use lunarlight_typed::refs::identifiers;
+use lunarlight_typed::{DEFS, Types};
 
 use crate::carrier::{Carrier, token};
 use crate::client::keyed::NAME;
 use crate::delivery::Delivery;
 use crate::error::{Error, Kind};
 use crate::format::Formats;
-use crate::keyword::identifiers;
 use crate::media::{EVENTS, is_json};
 use crate::operation::{Form, Method, Operation, Refusal, Success, folded, shape};
 use crate::rule::kinds;
-use crate::typed::Types;
-
-/// Where a schema names another type of the contract: the `$defs` of the
-/// one document all of them are read as.
-pub(crate) const DEFS: &str = "#/$defs/";
 
 /// The name of the body's own parameter in each client.
 const BODY: &str = "body";
@@ -248,19 +244,29 @@ impl Contract {
     /// The contract, with each type of `types` that it does not hold, and
     /// its model read again where one is new. A type it takes is held to
     /// the formats the contract knows where `formats` says so.
-    pub(crate) fn taking(mut self, types: &Types, formats: Formats) -> Result<Self, Error> {
-        if let Some(name) = types.doubled.first() {
-            return Err(Error::new(Kind::Conflict, name));
+    pub(crate) fn taking(self, types: &Types, formats: Formats) -> Result<Self, Error> {
+        match types.doubled() {
+            Some(name) => Err(Error::new(Kind::Conflict, name)),
+            None => self.naming(types.each(), formats),
         }
+    }
+
+    /// The contract, with each of `types`, by its name and its schema, as
+    /// [`taking`](Self::taking) says.
+    pub(crate) fn naming<'t>(
+        mut self,
+        types: impl Iterator<Item = (&'t str, &'t str)>,
+        formats: Formats,
+    ) -> Result<Self, Error> {
         let mut new = false;
-        for (name, schema) in &types.held {
+        for (name, schema) in types {
             match self.types.iter().find(|(held, _)| held == name) {
                 Some((_, held)) if held != schema => return Err(Error::new(Kind::Conflict, name)),
                 Some(_) => {}
                 None => {
                     taken(name, schema)?;
                     formats.hold(name, schema).map_err(Error::unknown)?;
-                    self.types.push((name.clone(), schema.clone()));
+                    self.types.push((name.to_owned(), schema.to_owned()));
                     new = true;
                 }
             }

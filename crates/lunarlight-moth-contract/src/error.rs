@@ -3,7 +3,7 @@
 
 use std::fmt;
 
-use crate::format::Unknown;
+use lunarlight_typed::Unknown;
 
 /// What is wrong.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
@@ -264,6 +264,24 @@ impl Error {
     #[must_use]
     pub fn format(&self) -> Option<&Unknown> {
         self.format.as_deref()
+    }
+}
+
+/// A type's document that is not written, as the contract refuses the type.
+impl From<lunarlight_typed::Error> for Error {
+    fn from(error: lunarlight_typed::Error) -> Self {
+        let kind = match error.reason() {
+            lunarlight_typed::Kind::Conflict => Kind::Conflict,
+            lunarlight_typed::Kind::Format => Kind::Format,
+            lunarlight_typed::Kind::Shape => Kind::Shape,
+            _ => Kind::Schema,
+        };
+        Self {
+            reason: kind,
+            at: error.at().to_owned(),
+            schema: error.schema_error().cloned().map(Box::new),
+            format: error.format().cloned().map(Box::new),
+        }
     }
 }
 

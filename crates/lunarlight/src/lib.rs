@@ -196,6 +196,9 @@ pub use lunarlight_toml as toml;
 #[cfg(feature = "trace")]
 pub use lunarlight_trace as trace;
 
+#[cfg(feature = "typed")]
+pub use lunarlight_typed as typed;
+
 #[cfg(feature = "url")]
 pub use lunarlight_url as url;
 

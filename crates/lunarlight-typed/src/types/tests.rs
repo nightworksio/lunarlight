@@ -1,5 +1,55 @@
 use super::*;
-use crate::testing::{NewNote, Note, Owner};
+
+/// A note, which names its owner.
+struct Note;
+
+impl Typed for Note {
+    const NAME: &str = "Note";
+    const SCHEMA: &str = r##"{
+        "description": "A note.",
+        "type": "object",
+        "properties": {
+            "text": {"type": "string"},
+            "owner": {"$ref": "#/$defs/Owner"},
+            "tags": {"type": "array", "items": {"type": "string"}}
+        },
+        "required": ["text"]
+    }"##;
+
+    fn uses(types: &mut Types) {
+        types.add::<Owner>();
+    }
+}
+
+/// A note's owner, which names a note it pinned: two types that name each
+/// other.
+struct Owner;
+
+impl Typed for Owner {
+    const NAME: &str = "Owner";
+    const SCHEMA: &str = r##"{
+        "type": "object",
+        "properties": {"id": {"type": "string"}, "pinned": {"$ref": "#/$defs/Note"}},
+        "required": ["id"]
+    }"##;
+
+    fn uses(types: &mut Types) {
+        types.add::<Note>();
+    }
+}
+
+/// What a note is written from.
+struct NewNote;
+
+impl Typed for NewNote {
+    const NAME: &str = "NewNote";
+    const SCHEMA: &str = r#"{
+        "type": "object",
+        "properties": {"text": {"type": "string"}},
+        "required": ["text"],
+        "additionalProperties": false
+    }"#;
+}
 
 /// A type named as `Note` is, of another schema.
 struct OtherNote;
@@ -18,7 +68,7 @@ fn a_type_is_added_with_the_types_it_uses_each_once() {
     let names: Vec<&str> = types.held.iter().map(|(name, _)| name.as_str()).collect();
     assert_eq!(names, ["Note", "Owner", "NewNote"]);
     assert_eq!(types.held[0].1, Note::SCHEMA);
-    assert_eq!(types.doubled, Vec::<String>::new());
+    assert_eq!(types.doubled(), None);
 }
 
 #[test]
@@ -28,6 +78,7 @@ fn a_name_added_with_another_schema_is_doubled_once() {
     types.add::<OtherNote>();
     types.add::<OtherNote>();
     assert_eq!(types.doubled, ["Note"]);
+    assert_eq!(types.doubled(), Some("Note"));
     assert_eq!(types.held.len(), 2);
 }
 
@@ -43,9 +94,7 @@ fn a_type_that_uses_none_adds_itself_alone() {
 
 /// Each type `types` holds, by its name and its schema.
 fn held(types: &Types) -> Vec<(&str, &str)> {
-    let held = types.held.iter();
-    held.map(|(name, schema)| (name.as_str(), schema.as_str()))
-        .collect()
+    types.each().collect()
 }
 
 #[test]

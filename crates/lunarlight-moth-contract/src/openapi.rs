@@ -54,17 +54,17 @@ use lunarlight_json::{
     Document, Indent, LineEnd, New, Node, Options, Pointer, Value, parse, parse_unique,
 };
 use lunarlight_moth::Keyed;
+use lunarlight_typed::refs::{moved, tree};
+use lunarlight_typed::{DEFS, Types};
 
 use crate::carrier::Carrier;
-use crate::contract::{Contract, DEFS};
+use crate::contract::Contract;
 use crate::error::{Error, Kind};
 use crate::format::Formats;
 use crate::keyed::{self, HEADER};
 use crate::media::{EVENTS, FILE, JSON, STREAMED, is_json};
-use crate::moved::{moved, tree};
 use crate::operation::{Carried, Form, Held, Method, Operation, Query, Success};
 use crate::retirement::{self, RETIREMENT};
-use crate::typed::Types;
 
 mod events;
 mod problems;

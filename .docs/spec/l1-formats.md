@@ -670,6 +670,29 @@ in [L1 names](l1-names.md), the readers of archives in
   The TypeScript package answers `vectors/schema/` with its own code,
   the pattern machine among it, and neither binding carries it.
 
+## L1 `lunarlight-typed` (Rust only)
+
+- `Typed` is a type with two constants, its `NAME` and its `SCHEMA`, a JSON
+  Schema of the part `schema` reads into types. `uses` adds each type the
+  schema names as `#/$defs/Name`, so the compiler holds them to be there.
+- `Types` holds types by their names, each once. A name added again with
+  another schema is `doubled`. `insert` takes a schema made when the program
+  runs, whose `$defs` are types beside it and whose `#` is the type itself.
+- `Described` is one type as a value, with the types it names. `document`
+  writes them as one schema, the type's own keywords first and the others in
+  `$defs`, and refuses a name with two schemas (`conflict`), a format that
+  is not known (`format`), a type that is no object (`shape`) and what is no
+  schema (`schema`).
+- `Unknown::find` names the first `format` of a schema that is not known for
+  a value of its type: a text's are `schema`'s `FORMATS`, a whole number's
+  `codegen`'s `WIDTHS`, and a number's `float` and `double`. It says the one
+  most likely meant, unless the name is another type's.
+- `refs` finds each `$ref` and `$id` of a schema and writes the references
+  anew, passing over what a schema holds as data: an example or a default
+  is no reference.
+- No vectors: the trait is Rust's own, and what a schema means is
+  `schema`'s, which has them.
+
 ## L1 `lunarlight-schedule` (Rust + TS + Swift + JVM, ext + c)
 
 - `schedule` reads five-field cron expressions (numbers, `*`, ranges,

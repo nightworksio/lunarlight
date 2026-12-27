@@ -1,6 +1,7 @@
 //! The types the tests describe their operations with.
 
-use crate::typed::{Typed, Types};
+use lunarlight_typed::{Typed, Types};
+
 use crate::{Contract, Operation};
 
 /// A note, which names its owner.

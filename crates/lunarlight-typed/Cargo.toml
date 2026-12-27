@@ -1,0 +1,30 @@
+[package]
+name = "lunarlight-typed"
+description = "A type with the JSON Schema of its values beside it, the types it names, and the one document they are together"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+repository.workspace = true
+authors.workspace = true
+publish.workspace = true
+
+[features]
+# `Error` converts into a `lunarlight_problem::Problem`. Off by default, so
+# that taking this crate never brings in the error model.
+problem = ["dep:lunarlight-problem"]
+
+[dependencies]
+# The widths a whole number's `format` names, as a generator of types reads
+# them.
+lunarlight-codegen.workspace = true
+# Each schema read, its references moved, and the document written.
+lunarlight-json.workspace = true
+# The format a misspelt one most likely meant.
+lunarlight-named.workspace = true
+lunarlight-problem = { workspace = true, optional = true }
+# The document held to be a schema, and the formats a text is held to.
+lunarlight-schema.workspace = true
+
+[lints]
+workspace = true

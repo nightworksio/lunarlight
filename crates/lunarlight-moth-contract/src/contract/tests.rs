@@ -1,9 +1,9 @@
 use lunarlight_moth::Keyed;
+use lunarlight_typed::{Described, Typed};
 
 use super::*;
 use crate::operation::Held;
 use crate::testing::{NewNote, Note, Notes, Shape, notes};
-use crate::typed::{Described, Typed};
 
 /// The kind and place of the error `operation` is refused with by the
 /// contract of notes.
@@ -96,7 +96,7 @@ fn a_contract_holds_its_operations_and_their_types_in_the_order_of_their_names()
         contract
             .operations()
             .iter()
-            .all(|operation| operation.types.held.is_empty())
+            .all(|operation| operation.types.each().next().is_none())
     );
 }
 

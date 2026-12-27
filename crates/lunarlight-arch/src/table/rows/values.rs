@@ -97,6 +97,10 @@ pub(super) const VALUES: &[Component] = &[
     // its error behind the same feature, and reads the model of `schema`, a
     // rank below it.
     at(3, core("lunarlight-codegen", Layer::Values)),
+    // A type with its schema beside it, and the document the types it names
+    // are together, read by `schema`; its formats are held to `codegen`'s
+    // widths, a rank below it. It converts its error behind the same feature.
+    at(4, core("lunarlight-typed", Layer::Values)),
     // An event as CloudEvents 1.0 writes one, in JSON and over HTTP. It
     // converts its error behind the same feature, reads its document
     // through `json` and its message's headers through `http`, holds a URI

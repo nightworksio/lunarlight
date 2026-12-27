@@ -11,11 +11,10 @@ use lunarlight_json::{New, Pointer};
 use lunarlight_moth::{Extract, FeatureRefusal, Incoming, Json, Need, Refusal, Wiring};
 use lunarlight_said::Sentence;
 use lunarlight_schema::{Every, Failure, Schema};
+use lunarlight_typed::{Typed, Types, Unknown};
 
-use crate::format::{Unknown, unknown};
 use crate::messages;
 use crate::places::{By, Places, placed};
-use crate::typed::{Typed, Types};
 
 /// The most places of a body that one answer names.
 pub const MOST_PLACES: usize = 32;
@@ -404,22 +403,18 @@ fn read<T: Typed + ?Sized>() -> Result<Schema, Untyped> {
     };
     let mut types = Types::default();
     types.add::<T>();
-    if !types.doubled.is_empty() {
+    if types.doubled().is_some() {
         return Err(untyped(None));
     }
     let misnamed = types
-        .held
-        .iter()
-        .find_map(|(name, schema)| unknown(name, schema));
+        .each()
+        .find_map(|(name, schema)| Unknown::find(name, schema));
     if let Some(misnamed) = misnamed {
         return Err(untyped(Some(misnamed)));
     }
     let token = Pointer::root().child(T::NAME);
     let place = format!("#/$defs{token}");
-    let members = types
-        .held
-        .iter()
-        .map(|(name, schema)| (name.as_str(), New::Raw(schema)));
+    let members = types.each().map(|(name, schema)| (name, New::Raw(schema)));
     let text = New::Object(vec![
         ("$ref", New::String(&place)),
         ("$defs", New::Object(members.collect())),

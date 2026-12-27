@@ -8,7 +8,6 @@ use super::skipped::{Reason, Skipped};
 use crate::contract::Contract;
 use crate::error::Error;
 use crate::format::Formats;
-use crate::typed::Types;
 
 /// How many types are left out for a schema that does not read, each
 /// after the model of every type was read anew, before the document is
@@ -78,15 +77,10 @@ pub(super) fn kept(
             .iter()
             .enumerate()
             .filter(|(at, _)| !left.out.contains(at))
-            .map(|(_, candidate)| (candidate.name.clone(), candidate.schema.clone()))
-            .collect();
-        let types = Types {
-            held,
-            doubled: Vec::new(),
-        };
-        let error = match Contract::new().taking(&types, Formats::Any) {
+            .map(|(_, candidate)| (candidate.name.as_str(), candidate.schema.as_str()));
+        let error = match Contract::new().naming(held.clone(), Formats::Any) {
             Ok(contract) => {
-                let names = types.held.into_iter().map(|(name, _)| name).collect();
+                let names = held.map(|(name, _)| name.to_owned()).collect();
                 return Ok((contract, names));
             }
             Err(error) => error,

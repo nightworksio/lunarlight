@@ -3,7 +3,7 @@ use super::*;
 /// The format `schema` is refused for as the type `Formed`'s: where it is,
 /// its name, and the one it most likely meant.
 fn refused(schema: &str) -> Option<(String, String, Option<&'static str>)> {
-    unknown("Formed", schema).map(|unknown| {
+    Unknown::find("Formed", schema).map(|unknown| {
         assert_eq!(unknown.of(), "Formed");
         (
             unknown.pointer().to_owned(),
@@ -212,12 +212,12 @@ fn a_text_that_is_no_json_names_no_format() {
 
 #[test]
 fn an_unknown_format_says_where_it_is_and_what_was_meant() {
-    let near = unknown("Contact", &of(r#""string""#, "emali")).unwrap();
+    let near = Unknown::find("Contact", &of(r#""string""#, "emali")).unwrap();
     assert_eq!(
         near.to_string(),
         "`emali` at `/format` of `Contact`; did you mean `email`?"
     );
-    let far = unknown("Contact", &of(r#""string""#, "phone")).unwrap();
+    let far = Unknown::find("Contact", &of(r#""string""#, "phone")).unwrap();
     assert_eq!(
         far.to_string(),
         "`phone` at `/format` of `Contact`; a string's formats are `lunarlight_schema::FORMATS`, \
@@ -230,15 +230,4 @@ fn an_unknown_format_says_where_it_is_and_what_was_meant() {
     assert_eq!(near.meant(), Some("email"));
     assert_ne!(near, far);
     assert_eq!(near.clone(), near);
-}
-
-#[test]
-fn only_a_type_held_to_the_known_formats_is_refused_for_another() {
-    let schema = of(r#""string""#, "phone");
-    let refused = Formats::Known.hold("Contact", &schema).unwrap_err();
-    assert_eq!(Some(refused), unknown("Contact", &schema));
-    assert_eq!(Formats::Any.hold("Contact", &schema), Ok(()));
-    let known = of(r#""string""#, "email");
-    assert_eq!(Formats::Known.hold("Contact", &known), Ok(()));
-    assert_eq!(Formats::Any.hold("Contact", &known), Ok(()));
 }

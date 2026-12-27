@@ -206,12 +206,10 @@ mod diff;
 mod error;
 mod format;
 mod keyed;
-mod keyword;
 mod media;
 // Written by the generator, and laid out as it lays a file out.
 #[rustfmt::skip]
 mod messages;
-mod moved;
 mod openapi;
 mod operation;
 mod places;
@@ -221,7 +219,6 @@ mod retirement;
 mod rule;
 #[cfg(test)]
 mod testing;
-mod typed;
 mod valid;
 
 pub use any::{Reason, Skipped};
@@ -232,7 +229,6 @@ pub use contract::Contract;
 pub use delivery::Delivery;
 pub use diff::{Breaking, Change, Diff, Difference, diff, diff_on};
 pub use error::{Error, Kind};
-pub use format::Unknown;
 /// The languages a client is written in: `lunarlight-codegen`'s, so that a
 /// caller names one as every generator does.
 pub use lunarlight_codegen::Language;
@@ -245,10 +241,13 @@ pub use lunarlight_moth::Keyed;
 /// How a type changed, as `lunarlight-schema` compares two: what a
 /// [`Change::Type`] holds.
 pub use lunarlight_schema::What;
+/// A type and its schema, `lunarlight-typed`'s, so that a program that is no
+/// application of Moth's says its types the same way; and a format one names
+/// that is not known.
+pub use lunarlight_typed::{Described, Typed, Types, Unknown};
 pub use openapi::Version;
 pub use operation::{Declined, Form, Held, Method, Operation, Query, Refusal, Success};
 pub use rule::{Ask, Asking, Faults, Ruled, Rules};
-pub use typed::{Described, Typed, Types};
 pub use valid::{INVALID, Invalid, MOST_PLACES, MOST_PLACES_BYTES, UNCHECKED, Unchecked, Valid};
 
 /// The files of this crate's catalog, each its name and its text, for

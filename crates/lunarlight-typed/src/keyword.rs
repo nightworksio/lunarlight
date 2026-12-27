@@ -1,4 +1,4 @@
-//! Where a schema of the contract holds schemas, and where it holds data.
+//! Where a schema holds schemas, and where it holds data.
 
 use lunarlight_json::{Node, Value};
 
@@ -45,8 +45,9 @@ pub(crate) fn schemas(schema: Node<'_>) -> Vec<Node<'_>> {
 }
 
 /// Each `$ref` and each `$id` of the schema `schema` and of the schemas
-/// within it, as [`schemas`] finds them.
-pub(crate) fn identifiers(schema: Node<'_>) -> Vec<Node<'_>> {
+/// within it, passing over the data each holds.
+#[must_use]
+pub fn identifiers(schema: Node<'_>) -> Vec<Node<'_>> {
     schemas(schema)
         .into_iter()
         .flat_map(|schema| schema.children())

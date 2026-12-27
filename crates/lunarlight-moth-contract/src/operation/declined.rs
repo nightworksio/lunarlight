@@ -1,8 +1,9 @@
 //! What an operation declines a request with that its caller reads: an
 //! answer of a type on an error's status.
 
+use lunarlight_typed::{Described, Typed};
+
 use crate::operation::Operation;
-use crate::typed::{Described, Typed};
 
 /// What an operation answers a request with that it declines, on one status
 /// of an error, `4xx`: JSON of a type, which its caller reads as it reads a
@@ -71,8 +72,8 @@ impl Operation {
     /// [`declines`](Self::declines) does.
     #[must_use]
     pub fn declines_with(mut self, status: u16, described: &Described) -> Self {
-        self.types.extend(&described.types);
-        self.declining(status, described.name.clone())
+        self.types.extend(described.types());
+        self.declining(status, described.name().to_owned())
     }
 
     /// The operation, declining on `status` with the type named `answer`.
