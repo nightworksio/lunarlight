@@ -2,9 +2,11 @@ import { expect, test } from 'vitest';
 
 import { tables } from '../../tools/files.ts';
 import { KINDS } from '../src/error.ts';
-import { NO_TEXT } from '../src/field.ts';
+import { CHOOSING, NO_TEXT } from '../src/field.ts';
 import {
     type Answer,
+    INPUTS,
+    type Input,
     KEEPERS,
     Keys,
     MODIFIERS,
@@ -22,9 +24,9 @@ import {
     TYPINGS,
     WAYS,
     english,
+    inputOf,
     keeper,
     platformOf,
-    takesText,
     written,
 } from '../src/index.ts';
 import { CLOSING, FINDING, FUNCTIONS, MOVING } from '../src/kept.ts';
@@ -86,12 +88,14 @@ test('each table is the crate’s', () => {
     expect({
         APPLE,
         BESIDE: [...BESIDE],
+        CHOOSING,
         CLOSING,
         COMPOSING,
         COMPOSING_CODE,
         FINDING,
         FUNCTIONS,
         HELD,
+        INPUTS,
         KEEPERS,
         KINDS,
         MODIFIERS,
@@ -377,7 +381,7 @@ test('nothing acts while an input method composes', () => {
         on('F14'),
         on('Alt+at:KeyB', over),
     );
-    const escape = press('Escape', { typing: true });
+    const escape = press('Escape', { typing: 'text' });
     expect(all.press({ ...escape, keyCode: 27, composing: false }, 0)).toEqual(act('Escape'));
     expect(all.press({ ...escape, composing: true }, 1)).toEqual(passed);
     expect(all.press({ ...escape, keyCode: 229 }, 2)).toEqual(passed);
@@ -402,7 +406,7 @@ test('a text that is typed is left alone', () => {
     ];
     const other = list('other', ...every);
     const field = (key: string, held: readonly Modifier[] = []): Press =>
-        press(key, { held, typing: true });
+        press(key, { held, typing: 'text' });
     expect(other.press(press('k'), 0)).toEqual(act('k'));
     expect(other.press(field('k'), 1)).toEqual(passed);
     expect(other.press(field('k', control), 2)).toEqual(begun);
@@ -415,9 +419,63 @@ test('a text that is typed is left alone', () => {
     const apple = list('apple', ...every);
     expect(apple.press(field('b', ['Alt']), 0)).toEqual(passed);
     expect(apple.press(press('b', { held: ['Alt'] }), 1)).toEqual(act('Alt+at:KeyB'));
+    // With a key that writes nothing Option is a modifier as Alt is.
+    const option = list(
+        'apple',
+        on('Alt+ArrowDown', over),
+        on('Alt+Enter', over),
+        on('Alt+at:Digit7', over),
+        on('Alt+F13', over),
+    );
+    expect(option.press(field('ArrowDown', ['Alt']), 0)).toEqual(act('Alt+ArrowDown'));
+    expect(option.press(field('F13', ['Alt']), 1)).toEqual(act('Alt+F13'));
+    expect(option.press(field('Enter', ['Alt']), 2)).toEqual(passed);
+    expect(option.press({ ...field('¶', ['Alt']), code: 'Digit7' }, 3)).toEqual(passed);
     // Shift with a letter writes one everywhere.
     const capital = list('other', on('Shift+j', spared));
     expect(capital.press(field('J', ['Shift']), 0)).toEqual(passed);
+});
+
+test('a select keeps the keys it is gone through by', () => {
+    const all = list(
+        'other',
+        on('Alt+ArrowDown', over),
+        on('Alt+PageUp', { ...over, typing: 'always' }),
+        on('Alt+Home', { ...over, typing: 'never' }),
+        on('Primary+Enter', over),
+        on('k', spared),
+    );
+    const pressed = (key: string, held: readonly Modifier[], typing?: Input): unknown =>
+        all.press(press(key, { held, typing }), 0);
+    expect(pressed('ArrowDown', ['Alt'])).toEqual(act('Alt+ArrowDown'));
+    expect(pressed('ArrowDown', ['Alt'], 'text')).toEqual(act('Alt+ArrowDown'));
+    expect(pressed('ArrowDown', ['Alt'], 'select')).toEqual(passed);
+    // One that says it always holds takes them.
+    expect(pressed('PageUp', ['Alt'], 'select')).toEqual(act('Alt+PageUp'));
+    expect(pressed('Home', ['Alt'], 'select')).toEqual(passed);
+    expect(pressed('Home', ['Alt'])).toEqual(act('Alt+Home'));
+    // What it has no use for is a shortcut's as in a text.
+    expect(pressed('Enter', control, 'select')).toEqual(act('Primary+Enter'));
+    expect(pressed('k', [], 'select')).toEqual(passed);
+});
+
+test('what is declined is the browser’s while the key is down', () => {
+    const all = list('other', on('F13'), on('F14', { repeats: true }), on('F15 F16'));
+    const held = (key: string): Press => press(key, { repeated: true });
+    expect(all.press(press('F13'), 0)).toEqual(act('F13'));
+    all.decline();
+    expect([all.press(held('F13'), 1), all.press(held('F13'), 2)]).toEqual([passed, passed]);
+    // A key that was down before the list was there was not declined.
+    expect(list('other', on('F13')).press(held('F13'), 0)).toEqual(kept);
+    // Pressed anew it is asked about anew.
+    expect(all.press(press('F13'), 3)).toEqual(act('F13'));
+    expect(all.press(held('F13'), 4)).toEqual(kept);
+    // One that repeats is asked about each time.
+    expect(all.press(press('F14'), 5)).toEqual(act('F14'));
+    all.decline();
+    expect(all.press(held('F14'), 6)).toEqual(act('F14'));
+    expect(all.press(press('F15'), 7)).toEqual(begun);
+    expect(all.press(held('F15'), 8)).toEqual(kept);
 });
 
 test('a scope covers those below it', () => {
@@ -562,16 +620,17 @@ test('the help is the whole list in the words it is handed', () => {
 });
 
 test.each([
-    ['input', 'text', false, true],
-    ['INPUT', 'search', false, true],
-    ['input', 'checkbox', false, false],
-    ['input', 'SUBMIT', false, false],
-    ['input', 'chec\u{212A}box', false, true],
-    ['textarea', '', false, true],
-    ['SELECT', '', false, true],
-    ['button', '', false, false],
-    ['div', 'text', false, false],
-    ['div', '', true, true],
-])('whether <%s type="%s"> that is edited, %s, takes text', (tag, type, editable, takes) => {
-    expect(takesText(tag, type, editable)).toBe(takes);
+    ['input', 'text', false, 'text'],
+    ['INPUT', 'search', false, 'text'],
+    ['input', 'checkbox', false, undefined],
+    ['input', 'SUBMIT', false, undefined],
+    ['input', 'chec\u{212A}box', false, 'text'],
+    ['textarea', '', false, 'text'],
+    ['SELECT', '', false, 'select'],
+    ['select', '', true, 'select'],
+    ['button', '', false, undefined],
+    ['div', 'text', false, undefined],
+    ['div', '', true, 'text'],
+])('what <%s type="%s"> that is edited, %s, takes', (tag, type, editable, takes) => {
+    expect(inputOf(tag, type, editable)).toBe(takes);
 });

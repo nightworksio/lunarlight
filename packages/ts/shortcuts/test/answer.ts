@@ -7,10 +7,12 @@ import {
     fields,
     list,
     number,
+    optional,
     placesNamed,
     text,
 } from '../../tools/vectors.ts';
 import {
+    type Input,
     Keys,
     type Modifier,
     type Platform,
@@ -23,9 +25,9 @@ import {
     type Way,
     type Written,
     english,
+    inputOf,
     keeper,
     platformOf,
-    takesText,
 } from '../src/index.ts';
 
 /** What a refusal of a shortcut names beside its kind: its place, and the other's. */
@@ -81,8 +83,8 @@ function shortcuts(input: Fields): Shortcuts<string, string> {
 
 /** The press a vector writes. */
 function press(given: unknown): Press {
-    const one = fields(given, ['key', 'code', 'held', 'is', 'key_code']);
-    const known = ['alt_graph', 'typing', 'repeated', 'composing'];
+    const one = fields(given, ['key', 'code', 'held', 'typing', 'is', 'key_code']);
+    const known = ['alt_graph', 'repeated', 'composing'];
     const is = list(one['is']).map(text);
     if (!is.every((name) => known.includes(name))) {
         throw new TypeError(`${is.join(', ')} is nothing of a press`);
@@ -92,7 +94,7 @@ function press(given: unknown): Press {
         code: text(one['code']),
         held: list(one['held']).map(text) as Modifier[],
         altGraph: is.includes('alt_graph'),
-        typing: is.includes('typing'),
+        typing: optional(one['typing']) as Input | undefined,
         repeated: is.includes('repeated'),
         composing: is.includes('composing'),
         keyCode: number(one['key_code'] ?? 0),
@@ -116,6 +118,7 @@ function step(all: Shortcuts<string, string>, given: unknown): unknown {
     const one = fields(given, [
         'press',
         'at_ms',
+        'decline',
         'open',
         'close',
         'turn',
@@ -127,6 +130,10 @@ function step(all: Shortcuts<string, string>, given: unknown): unknown {
     if (one['press'] !== undefined) {
         const answer = all.press(press(one['press']), number(one['at_ms']));
         return answer.name === 'act' ? { act: answer.does } : answer.name;
+    }
+    if (one['decline'] === true) {
+        all.decline();
+        return null;
     }
     if (one['open'] !== undefined) {
         return all.open(text(one['open']));
@@ -183,7 +190,7 @@ export function answer(input: Fields): unknown {
         case 'field':
             return list(fields(rest, ['elements'])['elements']).map((given) => {
                 const [tag, type, editable] = list(given);
-                return takesText(text(tag), text(type), editable === true);
+                return inputOf(text(tag), text(type), editable === true) ?? null;
             });
         case 'platform':
             return Object.fromEntries(

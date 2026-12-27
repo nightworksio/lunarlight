@@ -47,7 +47,9 @@ shortcuts.help('apple', english)[0]?.keys; // [{ shown: '⌘S', spoken: 'Command
   until it says `takesOver`, and one of characters alone until it says how
   WCAG 2.2, 2.1.4 is met. A `ShortcutError` has the `kind` and the places.
 - `press` answers `passed` where the key is nobody's, and else `kept`,
-  `begun` or `act`, for which the event's `preventDefault` is called.
+  `begun` or `act`, for which the event's `preventDefault` is called. An
+  application that leaves one it is to act on to the browser says so by
+  `decline`, and the browser has the key for as long as it is down.
 - `open` and `close` say which scopes are open. The last opened covers the
   others. Each part of a page that holds one calls both once, and it is open
   until the last of them lets go.
@@ -58,11 +60,11 @@ shortcuts.help('apple', english)[0]?.keys; // [{ shown: '⌘S', spoken: 'Command
   has the English ones.
 
 A press is made from an event so. What is typed goes to the innermost
-element the event was sent to, which `takesText` is asked of. A browser sends
+element the event was sent to, which `inputOf` is asked of. A browser sends
 a `keydown` with no `key` to a field it fills in, which is no press:
 
 ```ts
-import { MODIFIERS, takesText } from '@nightworksio/lunarlight-shortcuts';
+import { MODIFIERS, inputOf } from '@nightworksio/lunarlight-shortcuts';
 
 const [at] = event.composedPath();
 const element = at instanceof HTMLElement ? at : document.body;
@@ -72,7 +74,7 @@ const press = {
     code: event.code,
     held: MODIFIERS.filter((one) => one !== 'Primary' && event.getModifierState(one)),
     altGraph: event.getModifierState('AltGraph'),
-    typing: takesText(element.tagName, type, element.isContentEditable),
+    typing: inputOf(element.tagName, type, element.isContentEditable),
     repeated: event.repeat,
     composing: event.isComposing,
     keyCode: event.keyCode,

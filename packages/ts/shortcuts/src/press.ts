@@ -1,5 +1,6 @@
 // A press of a key, as a browser tells of one.
 
+import { CHOOSING, type Input } from './field.ts';
 import type { Platform } from './platform.ts';
 import { MODIFIERS, type Modifier, type Stroke, isSymbol, same, settled } from './stroke.ts';
 
@@ -38,8 +39,8 @@ export interface Press {
      * keyboard, which has none: Firefox answers so for Option there.
      */
     readonly altGraph?: boolean;
-    /** Whether it was pressed where a text is typed, as `takesText` says of the element. */
-    readonly typing?: boolean;
+    /** What it was pressed in, as `inputOf` says of the element, where that takes what is typed. */
+    readonly typing?: Input | undefined;
     /** Whether the key was down already: the event's `repeat`. */
     readonly repeated?: boolean;
     /** Whether an input method has the key: the event's `isComposing`. */
@@ -51,6 +52,11 @@ export interface Press {
 /** Whether an input method has `press`. @internal */
 export function isComposing(press: Press): boolean {
     return press.composing === true || press.keyCode === COMPOSING_CODE || press.key === COMPOSING;
+}
+
+/** Whether `press` is a `<select>`'s own, whatever is held with it. @internal */
+export function isChoosing(press: Press): boolean {
+    return press.typing === 'select' && CHOOSING.includes(press.key);
 }
 
 /**

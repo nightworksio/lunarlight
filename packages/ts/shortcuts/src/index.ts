@@ -1,5 +1,5 @@
 export { type Kind, ShortcutError } from './error.ts';
-export { takesText } from './field.ts';
+export { INPUTS, type Input, inputOf } from './field.ts';
 export { KEEPERS, type Keeper, keeper } from './kept.ts';
 export { PLATFORMS, type Platform, platformOf } from './platform.ts';
 export type { Press } from './press.ts';

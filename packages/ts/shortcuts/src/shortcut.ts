@@ -14,7 +14,9 @@ export interface Scope<S> {
 
 /**
  * Whether a shortcut holds while a text is typed: where its first stroke carries a modifier that
- * keeps it from writing a character, whatever its keys are, or never.
+ * keeps it from writing a character, whatever its keys are, or never. On an Apple keyboard Option
+ * keeps an arrow from it, and writes one with a letter. A `modified` one with an arrow, Home, End or
+ * a page's key does not hold in a `<select>`, whose own those are.
  */
 export type Typing = 'modified' | 'always' | 'never';
 

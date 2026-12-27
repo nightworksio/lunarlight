@@ -3,7 +3,7 @@
 import { type Kind, ShortcutError } from './error.ts';
 import { type Keeper, keeper } from './kept.ts';
 import { PLATFORMS, type Platform } from './platform.ts';
-import { HELD, type Press, isComposing, isPress } from './press.ts';
+import { HELD, type Press, isChoosing, isComposing, isPress } from './press.ts';
 import type { Scope, Shortcut } from './shortcut.ts';
 import type { Keys } from './stroke.ts';
 import { type Written, written } from './written.ts';
@@ -57,6 +57,8 @@ export class Shortcuts<A, S> {
     #open: readonly Scope<S>[];
     #begun: readonly Press[] = [];
     #lastMs = 0;
+    /** Whether what the last press was to do was declined, for as long as its key is down. */
+    #declined = false;
 
     /**
      * The list of `shortcuts`, each in one of `scopes`, for a person on `platform`. The first scope
@@ -256,6 +258,7 @@ export class Shortcuts<A, S> {
             return { name: 'passed' };
         }
         const repeated = press.repeated === true;
+        this.#declined &&= repeated;
         if (repeated && this.#begun.length > 0) {
             return { name: 'kept' };
         }
@@ -268,6 +271,11 @@ export class Shortcuts<A, S> {
             found = this.#find(presses);
         }
         this.#begun = found === 'start' && !repeated ? presses : [];
+        return this.#answer(found, repeated);
+    }
+
+    /** What a press that is `found` comes to, where its key was down already or was not. */
+    #answer(found: Found<A, S>, repeated: boolean): Answer<A> {
         if (found === undefined) {
             return { name: 'passed' };
         }
@@ -275,7 +283,19 @@ export class Shortcuts<A, S> {
             return { name: repeated ? 'kept' : 'begun' };
         }
         const { does, repeats } = found.shortcut;
-        return repeated && repeats !== true ? { name: 'kept' } : { name: 'act', does };
+        if (!repeated || repeats === true) {
+            return { name: 'act', does };
+        }
+        return { name: this.#declined ? 'passed' : 'kept' };
+    }
+
+    /**
+     * Says that what the last press was to do is not done at this moment, where {@link press} answered
+     * `act` and the application left the key to the browser. The browser has it for as long as it is
+     * held down, and not the first press alone.
+     */
+    decline(): void {
+        this.#declined = true;
     }
 
     /**
@@ -307,14 +327,17 @@ export class Shortcuts<A, S> {
 
     /**
      * Whether `presses` are `keys` or their start, and `shortcut` holds where the first was pressed.
-     * A sequence that was begun in a field is gone on with there, whatever its later strokes write.
+     * What a `<select>` has a use for is its own, but for a shortcut that always holds. A sequence that was begun in a field is gone on with there, whatever its later strokes write.
      */
     #fits(keys: Keys, shortcut: Shortcut<A, S>, presses: readonly Press[]): boolean {
         const typing = shortcut.typing ?? 'modified';
+        const [first] = presses;
         const holds =
-            presses[0]?.typing !== true ||
+            first?.typing === undefined ||
             typing === 'always' ||
-            (typing === 'modified' && keys.strokes[0]?.isModified(this.#platform) === true);
+            (typing === 'modified' &&
+                !isChoosing(first) &&
+                keys.strokes[0]?.isModified(this.#platform) === true);
         return (
             holds &&
             presses.every((press, at) => {

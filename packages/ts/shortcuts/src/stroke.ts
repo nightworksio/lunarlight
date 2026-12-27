@@ -225,12 +225,16 @@ export class Stroke {
     }
 
     /**
-     * Whether it carries a modifier that keeps it from writing a character on `platform`: Option
-     * writes one on an Apple keyboard, and Shift on every keyboard. @internal
+     * Whether it carries a modifier that keeps it from writing a character on `platform`. Shift
+     * writes one on every keyboard, and Option on an Apple one with a key that writes, but not with
+     * an arrow. @internal
      */
     isModified(platform: Platform): boolean {
+        const usual = this.usual();
+        // Space writes too, and with a modifier is the system's and no shortcut's.
+        const writes = isSingle(usual) || usual === 'Enter';
         return this.held(platform).some(
-            (held) => held !== 'Shift' && !(held === 'Alt' && platform === 'apple'),
+            (held) => held !== 'Shift' && !(held === 'Alt' && platform === 'apple' && writes),
         );
     }
 
