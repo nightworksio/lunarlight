@@ -1,5 +1,6 @@
 // An opaque access token, asked after at its issuer (RFC 7662).
 
+import { lower } from '@nightworksio/lunarlight-bytes';
 import type { Clock } from '@nightworksio/lunarlight-clock';
 import { Digest, MOST_COMPACT_BYTES } from '@nightworksio/lunarlight-crypto';
 import type { HttpRequest, HttpResponse, Send } from '@nightworksio/lunarlight-http';
@@ -259,7 +260,7 @@ export class Introspector {
         unbound(root);
         // A refresh token is active too, and one that was stolen is not to open an API: an answer
         // that says what type a token is, says it.
-        const type = text(root, 'token_type')?.toLowerCase() ?? 'bearer';
+        const type = lower(text(root, 'token_type') ?? 'bearer');
         if (type !== 'bearer') {
             throw new Refused(type === 'dpop' ? 'bound' : 'wrong_type');
         }
