@@ -147,7 +147,8 @@ impl Daemon {
     }
 
     /// The same, with the variable `name` set to `value`, in place of what
-    /// it was set to before. Task Scheduler sets none, so a task that asks for one is refused.
+    /// it was set to before. Task Scheduler sets none, so a task that asks
+    /// for one is refused.
     #[must_use]
     pub fn variable(mut self, name: impl Into<String>, value: impl Into<String>) -> Self {
         let name = name.into();
