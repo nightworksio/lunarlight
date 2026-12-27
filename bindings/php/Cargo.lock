@@ -1352,6 +1352,7 @@ dependencies = [
  "lunarlight-port",
  "lunarlight-rand",
  "lunarlight-redact",
+ "lunarlight-said",
  "lunarlight-secret",
  "lunarlight-statement",
  "lunarlight-trace",

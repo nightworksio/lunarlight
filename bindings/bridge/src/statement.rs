@@ -21,7 +21,8 @@
 
 use std::collections::BTreeMap;
 
-use lunarlight_statement::{Format, Limits, Options, Statement};
+use lunarlight_said::{Argument, Says as _};
+use lunarlight_statement::{Error, Format, Limits, Options, Statement};
 use serde::Deserialize;
 use serde_json::{Value, json};
 
@@ -111,7 +112,8 @@ fn options(given: &Given) -> Result<Options, Failure> {
 /// # Errors
 ///
 /// A [`Failure`] of the kind of the reader's error, which carries a line or a
-/// limit and never content of the file, or of kind `request` where `options`
+/// limit, each in its detail too, and never content of the file, or of kind
+/// `request` where `options`
 /// cannot be read, give a year or a limit no reader takes, or name a
 /// limit or a format there is not.
 pub fn read_statements(bytes: &[u8], options: &str) -> Result<String, Failure> {
@@ -124,16 +126,32 @@ pub fn read_statements(bytes: &[u8], options: &str) -> Result<String, Failure> {
         }
         None => match lunarlight_statement::read(bytes, &options) {
             Ok((format, statements)) => (format, Ok(statements)),
-            Err(error) => return Err(Failure::new(error.kind(), error)),
+            Err(error) => return Err(refused(&error)),
         },
     };
-    let statements = statements.map_err(|error| Failure::new(error.kind(), error))?;
+    let statements = statements.map_err(|error| refused(&error))?;
     let checks: Vec<Value> = statements.iter().map(check).collect();
     Ok(written(&json!({
         "format": format,
         "statements": statements,
         "checks": checks,
     })))
+}
+
+/// The failure `error` is, with each value its sentence holds in the detail
+/// by its name there, such as `line`, each as a text: a package that says it
+/// in another language makes the message of them anew.
+fn refused(error: &Error) -> Failure {
+    let mut failure = Failure::new(error.kind(), error);
+    for given in error.said().arguments() {
+        if let Argument::Whole(number) = given.argument() {
+            failure = failure.with(given.name(), number.to_string());
+        }
+        if let Argument::Text(text) = given.argument() {
+            failure = failure.with(given.name(), text.as_ref());
+        }
+    }
+    failure
 }
 
 fn check(statement: &Statement) -> Value {
@@ -178,6 +196,29 @@ mod tests {
         assert_eq!(read_statements(MT940, named).unwrap_err().kind, "too_large");
         let every = r#"{ "year": 2026, "limits": { "line": 1, "lines": 1, "field": 1, "entries": 1, "depth": 1 } }"#;
         assert_ne!(read_statements(MT940, every).unwrap_err().kind, "request");
+    }
+
+    #[test]
+    fn a_refused_file_says_each_value_of_its_sentence_by_name() {
+        let refused = |bytes: &[u8], options: &str| {
+            let failure = read_statements(bytes, options).unwrap_err();
+            (failure.kind, Value::Object(failure.detail))
+        };
+        let short = r#"{ "year": 2026, "format": "mt940", "limits": { "line": 20 } }"#;
+        assert_eq!(
+            refused(MT940, short),
+            ("line_too_long", json!({ "line": "1", "limit": "20" }))
+        );
+        let lacking =
+            include_bytes!("../../../vectors/statement/csv/ing-nl/without-mededelingen.csv");
+        assert_eq!(
+            refused(lacking, r#"{ "year": 2026, "format": "ing-nl-csv" }"#),
+            ("missing_column", json!({ "name": "Mededelingen" }))
+        );
+        assert_eq!(
+            refused(b"hello", r#"{ "year": 2026 }"#),
+            ("not_this_format", json!({}))
+        );
     }
 
     #[test]

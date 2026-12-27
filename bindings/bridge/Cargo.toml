@@ -111,7 +111,8 @@ secret = [
   "dep:jiff",
   "dep:lunarlight-secret",
 ]
-statement = ["dep:lunarlight-statement"]
+# What a refusal says by name, the line and the limit among it.
+statement = ["dep:lunarlight-said", "dep:lunarlight-statement"]
 # A token minted and read, its hash, and one-time codes minted and held,
 # every key, token and code a secret handle.
 token = [
@@ -224,6 +225,7 @@ lunarlight-port = { workspace = true, optional = true }
 lunarlight-problem = { workspace = true, optional = true }
 lunarlight-rand = { workspace = true, optional = true }
 lunarlight-redact = { workspace = true, optional = true }
+lunarlight-said = { workspace = true, optional = true }
 lunarlight-schedule = { workspace = true, optional = true }
 lunarlight-secret = { workspace = true, optional = true }
 lunarlight-session = { workspace = true, optional = true }
