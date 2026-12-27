@@ -1,6 +1,7 @@
 //! What a program that keeps its queues itself does with their messages, in
 //! whichever store it keeps them.
 
+use std::fmt;
 use std::time::Duration;
 
 use lunarlight_store::StoreError;
@@ -68,6 +69,58 @@ pub struct Polled {
     /// more may be due: a host polls again at once rather than after its
     /// pause.
     pub more: bool,
+}
+
+impl Polled {
+    /// Polls `backlog` for `queues`, again while a queue gave a whole batch,
+    /// `most` times at most and at least once, and counts what each poll came
+    /// to beside what is counted here: what a host does that is called now and
+    /// then, and ends once it is done.
+    ///
+    /// # Errors
+    ///
+    /// As [`Backlog::poll`] says. What the polls before it came to is counted.
+    pub async fn rounds<B: Backlog + ?Sized>(
+        &mut self,
+        backlog: &B,
+        queues: &Queues,
+        most: u32,
+    ) -> Result<(), StoreError> {
+        let more = self.more;
+        for _ in 0..most.max(1) {
+            let one = backlog.poll(queues).await?;
+            *self = Self {
+                done: self.done.saturating_add(one.done),
+                again: self.again.saturating_add(one.again),
+                aside: self.aside.saturating_add(one.aside),
+                lost: self.lost.saturating_add(one.lost),
+                more: more || one.more,
+            };
+            if !one.more {
+                break;
+            }
+        }
+        Ok(())
+    }
+}
+
+/// How many messages came to what, and whether more are due: the line a host
+/// writes of its polls.
+impl fmt::Display for Polled {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        let Self {
+            done,
+            again,
+            aside,
+            lost,
+            more,
+        } = self;
+        let left = if *more { ", and more are due" } else { "" };
+        write!(
+            f,
+            "the queues were polled: {done} done, {again} to be tried again, {aside} set aside, {lost} lost{left}"
+        )
+    }
 }
 
 lunarlight_port::port! {
@@ -225,4 +278,59 @@ lunarlight_port::port! {
     /// [`Backlog`] as a trait object: every `Backlog` is one, its futures
     /// boxed, for the host that is handed one of any store.
     pub trait DynBacklog;
+}
+
+#[cfg(test)]
+mod tests {
+    use lunarlight_rand::Undrawn;
+    use lunarlight_testkit::FakeClock;
+
+    use super::*;
+    use crate::consumer::{Consumer, Received};
+    use crate::kept::KvQueue;
+    use crate::testing::{Note, id, mail_queue, note, now};
+
+    /// What `most` rounds of polls, a message each, come to over three
+    /// messages, counted beside `before`.
+    fn counted(before: Polled, most: u32) -> Polled {
+        let minute = Duration::from_secs(60);
+        let queue = KvQueue::in_memory(FakeClock::default(), minute).unwrap();
+        let queue = queue.batch(1);
+        for one in ["a", "b", "c"] {
+            now(mail_queue().send(&queue, id(one), &note(one))).unwrap();
+        }
+        let done = |_: Received<Note>| async { Ok::<(), crate::Failure>(()) };
+        let consumer = Consumer::new(mail_queue(), done, Undrawn);
+        let queues = Queues::new().with(consumer).unwrap();
+        let mut polled = before;
+        now(polled.rounds(&queue, &queues, most)).unwrap();
+        polled
+    }
+
+    #[test]
+    fn rounds_are_made_while_a_batch_was_whole_and_no_more_than_allowed() {
+        let none = Polled::default();
+        let done = |done, more| Polled { done, more, ..none };
+        // The least is one round, and the fourth finds nothing.
+        assert_eq!(counted(none, 0), done(1, true));
+        assert_eq!(counted(none, 2), done(2, true));
+        assert_eq!(counted(none, 9), done(3, false));
+        // What another backlog left due is due still.
+        assert_eq!(counted(done(1, true), 9), done(4, true));
+    }
+
+    #[test]
+    fn what_the_polls_came_to_reads_as_a_line() {
+        let mut polled = Polled {
+            done: 1,
+            again: 2,
+            aside: 3,
+            lost: 4,
+            more: false,
+        };
+        let line = "the queues were polled: 1 done, 2 to be tried again, 3 set aside, 4 lost";
+        assert_eq!(polled.to_string(), line);
+        polled.more = true;
+        assert_eq!(polled.to_string(), format!("{line}, and more are due"));
+    }
 }
