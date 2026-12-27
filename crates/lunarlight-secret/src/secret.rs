@@ -74,6 +74,18 @@ impl fmt::Display for Redaction<'_> {
 /// clone and through every value [made from it](Self::derived), and the
 /// types a secret reaches a request through refuse a request that would
 /// take it anywhere else.
+///
+/// A secret is no argument of a message a person is told, public or
+/// private, since no type of this crate that holds a value converts into
+/// one:
+///
+/// ```compile_fail,E0277
+/// use lunarlight_said::Message;
+/// use lunarlight_secret::Secret;
+///
+/// let key: Secret<String> = Secret::new("hunter2");
+/// let told = Message::plain("acme.key", "it is refused").private("key", key);
+/// ```
 #[derive(Clone)]
 pub struct Secret<T: Zeroize> {
     name: Option<String>,

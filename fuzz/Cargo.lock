@@ -1589,6 +1589,7 @@ dependencies = [
  "lunarlight-idna",
  "lunarlight-ip",
  "lunarlight-port",
+ "lunarlight-said",
  "lunarlight-unicode",
  "serde",
  "zeroize",

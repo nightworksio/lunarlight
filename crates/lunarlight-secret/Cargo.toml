@@ -19,6 +19,8 @@ lunarlight-idna.workspace = true
 lunarlight-ip.workspace = true
 # The twin and the forwards of `Secrets`, written by its macro.
 lunarlight-port.workspace = true
+# What a refusal says: a message's id with its arguments.
+lunarlight-said.workspace = true
 # The classes a word is read by, of one version of Unicode in every
 # toolchain and in every twin.
 lunarlight-unicode.workspace = true

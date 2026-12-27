@@ -102,6 +102,9 @@
 mod bound;
 mod environment;
 mod error;
+// Written by the generator, and laid out as it lays a file out.
+#[rustfmt::skip]
+mod messages;
 mod port;
 mod secret;
 mod text;

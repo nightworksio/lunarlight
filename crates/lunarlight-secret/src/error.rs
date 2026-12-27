@@ -2,7 +2,9 @@
 
 use std::fmt;
 
-use crate::withheld;
+use lunarlight_said::Message;
+
+use crate::{messages, withheld};
 
 /// Why a secret could not be read.
 ///
@@ -89,30 +91,20 @@ impl SecretError {
     }
 }
 
-impl fmt::Display for SecretError {
-    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+impl SecretError {
+    fn message(&self) -> Message<'_> {
         match self {
-            Self::Missing { name } => write!(
-                f,
-                "no secret is named {name}; set it where this platform keeps secrets"
-            ),
-            Self::Clashing { name } => write!(
-                f,
-                "{name} is given more than one way, among {name}, {name}_FILE, the secrets directory and the secret store; keep one"
-            ),
+            Self::Missing { name } => messages::unread_missing(name),
+            Self::Clashing { name } => messages::unread_clashing(name),
             Self::Unreadable { name, path, reason } => {
-                write!(
-                    f,
-                    "{name} is named in {path}, which could not be read: {reason}"
-                )
+                messages::unread_unreadable(name, path, reason)
             }
-            Self::Unavailable { name, reason } => write!(
-                f,
-                "{name} could not be read where this platform keeps secrets: {reason}"
-            ),
+            Self::Unavailable { name, reason } => messages::unread_unavailable(name, reason),
         }
     }
 }
+
+lunarlight_said::says!(SecretError);
 
 impl std::error::Error for SecretError {}
 

@@ -38,6 +38,9 @@ use std::net::IpAddr;
 
 use lunarlight_idna::Options;
 use lunarlight_idna::host::{Fault, Rules, check};
+use lunarlight_said::Message;
+
+use crate::messages;
 
 /// A host as a list of hosts writes one, in the form it is matched in: a
 /// host name in lower case without the dot of the root, or an address.
@@ -158,15 +161,17 @@ impl HostFault {
 
 /// What is wrong, as a sentence without its full stop and without the byte
 /// it is at. A name's fault is said in the host name's own words.
-impl fmt::Display for HostFault {
-    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+impl HostFault {
+    fn message(self) -> Message<'static> {
         match self {
-            Self::Name(fault) => fmt::Display::fmt(fault, f),
-            Self::Address => f.write_str("the host is not written as an address is"),
-            Self::Unreached => f.write_str("the host has an A-label no client reaches"),
+            Self::Name(fault) => messages::host_name(&fault.to_string()).into_owned(),
+            Self::Address => messages::host_address(),
+            Self::Unreached => messages::host_unreached(),
         }
     }
 }
+
+lunarlight_said::says!(HostFault);
 
 /// The only hosts a secret may be sent to, and whether it may go to them
 /// over plain `http`.
@@ -349,15 +354,13 @@ impl BoundError {
     }
 }
 
-impl fmt::Display for BoundError {
-    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
-        write!(
-            f,
-            "host number {} a secret is bound to is not a name or an address on its own: {}, at byte {}",
-            self.place, self.fault, self.at
-        )
+impl BoundError {
+    fn message(&self) -> Message<'_> {
+        messages::bound_not_a_host(self.place, &self.fault, self.at)
     }
 }
+
+lunarlight_said::says!(BoundError);
 
 impl std::error::Error for BoundError {}
 
@@ -471,30 +474,22 @@ impl Misdirected {
     }
 }
 
-impl fmt::Display for Misdirected {
-    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+impl Misdirected {
+    fn message(&self) -> Message<'_> {
         let host = self.host.as_deref().unwrap_or_default();
-        let said = match self.kind {
-            MisdirectedKind::Hostless => f.write_str(
-                "a secret bound to hosts goes to no URL without a host that is a name or an address every reader finds",
-            ),
-            MisdirectedKind::Unlisted => write!(
-                f,
-                "a secret bound to hosts goes to no other, and {host} is not one of them"
-            ),
-            MisdirectedKind::Plain => write!(
-                f,
-                "a secret bound to hosts goes over https alone, and the request to {host} is plain http"
-            ),
+        let refusal = match self.kind {
+            MisdirectedKind::Hostless => messages::misdirected_hostless(),
+            MisdirectedKind::Unlisted => messages::misdirected_unlisted(host),
+            MisdirectedKind::Plain => messages::misdirected_plain(host),
         };
-        // One answer for both halves: a formatter that fails ends the
-        // sentence where it failed.
-        said.and_then(|()| match &self.name {
-            Some(name) => write!(f, ", in the secret {name}"),
-            None => Ok(()),
-        })
+        match &self.name {
+            Some(name) => messages::misdirected_named(&refusal, name).into_owned(),
+            None => refusal,
+        }
     }
 }
+
+lunarlight_said::says!(Misdirected);
 
 impl std::error::Error for Misdirected {}
 

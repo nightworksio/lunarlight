@@ -296,6 +296,10 @@ dependencies = [
 ]
 
 [[package]]
+name = "lunarlight-said"
+version = "0.0.0"
+
+[[package]]
 name = "lunarlight-secret"
 version = "0.0.0"
 dependencies = [
@@ -303,6 +307,7 @@ dependencies = [
  "lunarlight-idna",
  "lunarlight-ip",
  "lunarlight-port",
+ "lunarlight-said",
  "lunarlight-unicode",
  "serde",
  "zeroize",

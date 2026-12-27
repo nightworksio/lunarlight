@@ -3917,6 +3917,7 @@ dependencies = [
  "lunarlight-idna",
  "lunarlight-ip",
  "lunarlight-port",
+ "lunarlight-said",
  "lunarlight-testkit",
  "lunarlight-unicode",
  "regex",

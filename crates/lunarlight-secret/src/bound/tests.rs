@@ -1,5 +1,7 @@
 use std::net::{IpAddr, Ipv4Addr, Ipv6Addr};
 
+use lunarlight_said::Says as _;
+
 use super::*;
 use crate::Secret;
 use crate::testing::a_credential;
@@ -361,4 +363,24 @@ fn no_rendering_of_a_refusal_holds_the_secrets_value() {
         }
         assert!(refused.to_string().ends_with(", in the secret API_KEY"));
     }
+}
+
+#[test]
+fn a_refusal_says_the_message_it_is_made_of() {
+    let refused = Bound::new(["api.example", ""]).unwrap_err();
+    assert_eq!(
+        refused.said().json(),
+        concat!(
+            r#"{"id":"secret.bound.not_a_host","arguments":{"place":2,"fault":"#,
+            r#"{"id":"secret.host.name","arguments":{"fault":"the host name is empty"}},"at":0}}"#
+        )
+    );
+    let named = bound(&["api.example"]).misdirected(Some("API_KEY"), Some("evil.example"), true);
+    assert_eq!(
+        named.unwrap().said().json(),
+        concat!(
+            r#"{"id":"secret.misdirected.named","arguments":{"refusal":"#,
+            r#"{"id":"secret.misdirected.unlisted","arguments":{"host":"evil.example"}},"name":"API_KEY"}}"#
+        )
+    );
 }

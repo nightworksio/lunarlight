@@ -1,5 +1,7 @@
 use std::error::Error;
 
+use lunarlight_said::Says as _;
+
 use super::*;
 use crate::REDACTED;
 use crate::testing::a_credential;
@@ -105,4 +107,18 @@ fn it_is_an_error_with_nothing_beneath_it() {
     let error: Box<dyn Error + Send + Sync> = Box::new(missing());
     assert!(error.source().is_none());
     assert_eq!(error.to_string(), missing().to_string());
+}
+
+/// The path and the words of a system or a store are for whoever runs the
+/// program, and the name for whoever reads what it says.
+#[test]
+fn what_is_said_names_the_secret_and_keeps_the_rest() {
+    assert_eq!(
+        unreadable().said().json(),
+        r#"{"id":"secret.unread.unreadable","arguments":{"name":"API_TOKEN","path":null,"reason":null}}"#
+    );
+    assert_eq!(
+        unavailable().said().json(),
+        r#"{"id":"secret.unread.unavailable","arguments":{"name":"VAULT_TOKEN","reason":null}}"#
+    );
 }
