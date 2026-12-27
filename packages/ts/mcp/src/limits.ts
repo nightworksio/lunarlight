@@ -52,8 +52,11 @@ export class Limits {
     static readonly URI = 2048;
     /** The most requests a session holds unanswered at once. */
     static readonly PENDING = 64;
-    /** The most messages in one batch. */
-    static readonly BATCH = 64;
+    /**
+     * The most messages in one batch: a few, as each may call a tool, and a server that counts its
+     * requests sees one.
+     */
+    static readonly BATCH = 8;
     /** The most events a stream keeps to send again. */
     static readonly EVENTS = 256;
     /** The most bytes of the events a stream keeps, together: a mebibyte. */

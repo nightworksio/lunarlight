@@ -29,7 +29,7 @@ test('the default limits are the constants', () => {
         128,
         2048,
         64,
-        64,
+        8,
         256,
         1024 * 1024,
     ]);
@@ -57,7 +57,7 @@ test('each setter sets its own bound and no other', () => {
         128,
         6,
         64,
-        64,
+        8,
         256,
         10,
     ]);
