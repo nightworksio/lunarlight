@@ -339,6 +339,21 @@ describe('a poll of every item listed', () => {
         });
     });
 
+    test('refuses a 304 to a first page that was asked with no validators', () => {
+        const forgejo = Api.codeberg().repository('acme/app');
+        for (const poll of [
+            // A first poll holds none.
+            repository.issues('all').readBack(new Cursor(), 4),
+            // Forgejo's issues are asked with none, whatever the cursor holds.
+            forgejo.issues('all').readBack(before(), 4),
+        ]) {
+            const asked = poll.start().headers.map(([name]) => name);
+            expect(asked).not.toContain('If-None-Match');
+            const unasked = { status: 304, headers: [], body: '' };
+            expect(kindOf(() => poll.answer(unasked))).toBe('answered');
+        }
+    });
+
     test('finds nothing where nothing is there, and runs through any client', async () => {
         const every = repository.issues('all').readBack(before(), 4).every();
         every.start();

@@ -79,7 +79,7 @@ export class Relisting<T> implements Flow<Relisted<T> | undefined> {
         const number = this.#asking;
         const known = this.#known.length;
         const unchanging = this.#changed === undefined;
-        if (unchanging && number <= known && response.status === 304) {
+        if (this.#askedWith(number)?.unchanged(response) === true) {
             if (number >= known && number >= this.#listing.limits().mostPages()) {
                 // The pages the limits read did not change, and none past them is read.
                 return { act: 'done', found: 'unchanged' };
@@ -133,8 +133,12 @@ export class Relisting<T> implements Flow<Relisted<T> | undefined> {
     #ask(number: number): HttpRequest {
         this.#asking = number;
         const request = this.#listing.numbered(number);
-        const known = this.#changed === undefined ? this.#known[number - 1] : undefined;
-        return known === undefined ? request : known.asked(request);
+        return this.#askedWith(number)?.asked(request) ?? request;
+    }
+
+    /** The validators the page numbered `number` is asked with, where no page has changed yet and they name it. */
+    #askedWith(number: number): Validators | undefined {
+        return this.#changed === undefined ? this.#known[number - 1] : undefined;
     }
 
     /** The page after the changed one and those read past it, or what was found. */

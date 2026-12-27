@@ -81,7 +81,8 @@ export class Judged<T> {
  * repository, or shows none to the token.
  *
  * Its first page asks only for what changed since the cursor's validators, and a `304` to it finds
- * nothing, the cursor kept; a Forgejo listing of issues and GitLab's vulnerabilities are asked with
+ * nothing, the cursor kept, but where the cursor holds none, a `304` is refused, as nobody asked for
+ * it; a Forgejo listing of issues and GitLab's vulnerabilities are asked with
  * none, as the module comment says. Each page after is the one the listing names next, as
  * {@link Listing} finds it, read while the last held nothing the poll before had read, or, for
  * issues held to what changed since the mark, for Forgejo's at a first poll and for GitLab's
@@ -185,11 +186,7 @@ export class Poll<T> implements Flow<Polled<T> | undefined> {
     #start(): HttpRequest {
         this.#read = this.#reading();
         this.#found = [];
-        // A read whole asks with no validators of its own, and a listing of issues by when each last
-        // changed is asked with them all the same: where its first page did not change, nothing past
-        // it did.
-        const first = this.#listing.start();
-        return this.#conditional ? this.#before.asked(first) : first;
+        return this.#read.asked(this.#listing.start());
     }
 
     /**
@@ -204,7 +201,7 @@ export class Poll<T> implements Flow<Polled<T> | undefined> {
         every: boolean,
         hand: (judged: Judged<T>) => U,
     ): Step<Polled<U> | undefined> {
-        if (this.#listing.onFirst() && response.status === 304) {
+        if (this.#read.unchanged(response)) {
             this.#read.page(response, []);
             return this.#done(hand);
         }
@@ -239,11 +236,17 @@ export class Poll<T> implements Flow<Polled<T> | undefined> {
         return { act: 'send', request: this.#listing.follow(next) };
     }
 
-    /** The read of the listing, and of every page where it is read whole. */
+    /**
+     * The read of the listing, and of every page where it is read whole. One held to what changed
+     * since the mark is by when each item last changed, so where its first page did not change,
+     * nothing past it did, and it is asked with the validators all the same.
+     */
     #reading(): ReadBack {
-        return this.#whole
-            ? ReadBack.whole(this.#before, this.#most)
-            : new ReadBack(this.#before, this.#most);
+        if (!this.#whole) {
+            return new ReadBack(this.#before, this.#most);
+        }
+        const read = ReadBack.whole(this.#before, this.#most);
+        return this.#conditional ? read.conditional() : read;
     }
 
     /**
