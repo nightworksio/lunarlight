@@ -61,6 +61,11 @@
 //!   caller states, and with `webhook-sign`, signing a delivery as its vendor
 //!   would.
 //!
+//! A library carries every component, or those `LUNARLIGHT_C_FEATURES` names
+//! to `.github/scripts/c.sh`. Go's module leaves out `hls`, `http`,
+//! `schedule` and `zones`, as it has no package of them: whoever adds one
+//! names its feature in `carried` in `.github/scripts/go.sh`.
+//!
 //! # Calls
 //!
 //! Every function is named `lunarlight_<what>_<call>`, and answers a
