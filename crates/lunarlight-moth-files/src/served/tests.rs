@@ -1,9 +1,15 @@
+use std::collections::VecDeque;
+use std::future::Future;
+use std::pin::Pin;
 use std::sync::Mutex;
+use std::task::{Context, Poll, Waker};
 
 use http::{Method, Request};
 use lunarlight_crypto::SharedKey;
 use lunarlight_files::{Files, FilesErrorKind, Lifetime, ObjectFiles, Upload};
-use lunarlight_moth::{Connection, Limits, Line, Response, Runs, StreamBounds, TestHost};
+use lunarlight_moth::{
+    BodySource, Connection, Limits, Line, Response, Runs, StreamBounds, TestHost, Unread,
+};
 use lunarlight_secret::Secret;
 use lunarlight_testkit::{FakeClock, FakeFiles, FakeObjects, FakeTimer, answered};
 
@@ -396,4 +402,193 @@ fn a_file_of_nothing_is_served() {
     bench.put(text(9), b"");
     let empty = bench.get("a.txt");
     assert_eq!((empty.status().as_u16(), empty.body().len()), (200, 0));
+}
+
+/// What a client does next of the upload it sends.
+#[derive(Clone, Copy)]
+enum Step {
+    Sends(&'static [u8]),
+    Ends,
+    BreaksOff,
+    /// Reading its body panics.
+    Panics,
+}
+
+/// The rest of a body, whose client sends nothing where no step is left.
+#[derive(Clone, Default)]
+struct Steps(Arc<Mutex<VecDeque<Step>>>);
+
+impl Steps {
+    fn then(&self, step: Step) {
+        self.0.lock().unwrap().push_back(step);
+    }
+}
+
+impl BodySource for Steps {
+    fn poll_piece(&mut self, _: &mut Context<'_>) -> Poll<Option<Result<Vec<u8>, Unread>>> {
+        let step = self.0.lock().unwrap().pop_front();
+        match step {
+            None => Poll::Pending,
+            Some(Step::Sends(piece)) => Poll::Ready(Some(Ok(piece.to_vec()))),
+            Some(Step::Ends) => Poll::Ready(None),
+            Some(Step::BreaksOff) => Poll::Ready(Some(Err(Unread::Broken))),
+            Some(Step::Panics) => panic!("the body cannot be read"),
+        }
+    }
+}
+
+/// An application that takes uploads as `set` has it, and what signs its
+/// grants.
+struct Busy {
+    files: FakeFiles,
+    clock: FakeClock,
+    app: App<()>,
+}
+
+/// An answer that is waited for.
+type Waited<'a> = Pin<Box<dyn Future<Output = Response> + Send + 'a>>;
+
+impl Busy {
+    fn of(set: impl FnOnce(Served<FakeFiles, FakeClock>) -> Served<FakeFiles, FakeClock>) -> Self {
+        let (files, clock) = (FakeFiles::new(), FakeClock::default());
+        let served = set(Served::new(files.clone(), grants(&clock)));
+        let app = App::new(()).serve_files("/files", served).unwrap();
+        let app = answered(app.start(Runs::nothing().streams()));
+        let app = app.unwrap().unwrap();
+        Self { files, clock, app }
+    }
+
+    /// The answer to an upload of `body` to `path`, of at most four bytes.
+    fn sent(&self, path: &str, body: &Steps) -> Waited<'_> {
+        let grant = grant(&self.clock, &Granted::Write(text(4)), path);
+        let request = Request::put(format!("/files/{path}?grant={grant}"))
+            .header("host", "localhost")
+            .header("content-type", "text/plain")
+            .body(body.clone())
+            .unwrap();
+        Box::pin(self.app.answer_pieces(request, FakeTimer::default(), None))
+    }
+
+    /// The answer to an upload to `path` that is there whole.
+    fn whole(&self, path: &str) -> Response {
+        let body = Steps::default();
+        body.then(Step::Sends(b"a"));
+        body.then(Step::Ends);
+        answered(self.sent(path, &body)).unwrap()
+    }
+
+    /// An upload to `path` that is under way, and what is to come of it.
+    fn under_way(&self, path: &str) -> (Waited<'_>, Steps) {
+        let body = Steps::default();
+        body.then(Step::Sends(b"a"));
+        let mut sent = self.sent(path, &body);
+        assert!(polled(&mut sent).is_none(), "{path}");
+        (sent, body)
+    }
+}
+
+/// What `sent` is answered with, once it is.
+fn polled(sent: &mut Waited<'_>) -> Option<Response> {
+    match sent.as_mut().poll(&mut Context::from_waker(Waker::noop())) {
+        Poll::Ready(answer) => Some(answer),
+        Poll::Pending => None,
+    }
+}
+
+/// Asserts that an upload to `path` is told to wait, and leaves no file.
+fn waits(busy: &Busy, path: &str) {
+    let answer = busy.whole(path);
+    assert_eq!(refused(&answer), kind(503, "file_crowded"), "{path}");
+    assert_eq!(answer.headers()["retry-after"], "5");
+    assert!(!busy.files.paths().contains(&path.to_owned()));
+}
+
+/// Asserts that the one place there is, is taken by an upload under way, and
+/// is free once that ended as `end` ends it, answered with `status`.
+fn frees_its_place(end: impl FnOnce(&Busy, &Steps), status: u16) {
+    let busy = Busy::of(|served| served.uploads_at_once(1));
+    let (mut sent, body) = busy.under_way("a.txt");
+    waits(&busy, "b.txt");
+    end(&busy, &body);
+    assert_eq!(polled(&mut sent).unwrap().status().as_u16(), status);
+    assert_eq!(busy.whole("b.txt").status(), StatusCode::NO_CONTENT);
+}
+
+#[test]
+fn an_upload_that_is_done_gives_its_place_back() {
+    frees_its_place(|_, body| body.then(Step::Ends), 204);
+}
+
+#[test]
+fn an_upload_that_is_refused_gives_its_place_back() {
+    frees_its_place(|_, body| body.then(Step::Sends(b"longer")), 413);
+}
+
+#[test]
+fn an_upload_that_breaks_off_gives_its_place_back() {
+    frees_its_place(|_, body| body.then(Step::BreaksOff), 400);
+}
+
+#[test]
+fn an_upload_that_panics_gives_its_place_back() {
+    frees_its_place(|_, body| body.then(Step::Panics), 500);
+}
+
+#[test]
+fn an_upload_whose_file_cannot_be_written_gives_its_place_back() {
+    let full = |busy: &Busy| {
+        let at = Below::new("a.txt").unwrap();
+        let full = FilesError::new(FilesErrorKind::Refused, &at, "the disk is full");
+        busy.files.fail_next(full);
+    };
+    for step in [Step::Sends(b"b"), Step::Ends] {
+        let end = |busy: &Busy, body: &Steps| {
+            full(busy);
+            body.then(step);
+        };
+        frees_its_place(end, 500);
+    }
+}
+
+#[test]
+fn an_upload_that_is_dropped_gives_its_place_back() {
+    let busy = Busy::of(|served| served.uploads_at_once(1));
+    let (sent, _body) = busy.under_way("a.txt");
+    waits(&busy, "b.txt");
+    drop(sent);
+    assert_eq!(busy.whole("b.txt").status(), StatusCode::NO_CONTENT);
+    assert_eq!(busy.files.paths(), ["b.txt"]);
+}
+
+#[test]
+fn one_grant_has_two_uploads_under_way_and_leaves_the_rest_to_others() {
+    let busy = Busy::of(|served| served);
+    let first = busy.under_way("a.txt");
+    let _second = busy.under_way("a.txt");
+    waits(&busy, "a.txt");
+    assert_eq!(busy.whole("b.txt").status(), StatusCode::NO_CONTENT);
+    drop(first);
+    assert_eq!(busy.whole("a.txt").status(), StatusCode::NO_CONTENT);
+    let more = Busy::of(|served| served.uploads_by_one_grant(3));
+    let _held = [more.under_way("a.txt"), more.under_way("a.txt")];
+    assert_eq!(more.whole("a.txt").status(), StatusCode::NO_CONTENT);
+}
+
+#[test]
+fn a_request_that_is_let_do_nothing_takes_no_place_and_a_download_needs_none() {
+    let busy = Busy::of(|served| served.uploads_at_once(1));
+    let (_sent, _body) = busy.under_way("a.txt");
+    let asked = |request: http::request::Builder| {
+        let request = request.header("host", "localhost").body(Steps::default());
+        let answer = busy
+            .app
+            .answer_pieces(request.unwrap(), FakeTimer::default(), None);
+        answered(answer).unwrap()
+    };
+    let ungranted = asked(Request::put("/files/b.txt").header("content-type", "text/plain"));
+    assert_eq!(refused(&ungranted), kind(403, "file_ungranted"));
+    let read = grant(&busy.clock, &Granted::Read, "b.txt");
+    let missing = Request::get(format!("/files/b.txt?grant={read}")).header("host", "localhost");
+    let missing = answered(busy.app.answer(missing.body(Vec::new()).unwrap())).unwrap();
+    assert_eq!(refused(&missing), kind(404, "not_found"));
 }

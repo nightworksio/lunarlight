@@ -20,7 +20,8 @@ problem = ["dep:lunarlight-problem", "lunarlight-moth/problem"]
 http.workspace = true
 # When a grant expires.
 lunarlight-clock.workspace = true
-# The key the grants of the application every host is held to are signed with.
+# The digest a grant is counted by, and the key the grants of the application
+# every host is held to are signed with.
 lunarlight-crypto.workspace = true
 # The files, their staged writes, and the grants of a route.
 lunarlight-files = { workspace = true, features = ["grants"] }

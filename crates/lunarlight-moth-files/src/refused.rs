@@ -2,9 +2,14 @@
 
 use std::fmt;
 
-use http::StatusCode;
+use http::header::RETRY_AFTER;
+use http::{HeaderValue, StatusCode};
 use lunarlight_files::{FilesError, GrantError, UploadError};
 use lunarlight_moth::{Answer, Answered, FeatureRefusal, Refusal};
+
+/// How many seconds a client is told to wait where there is no place for its
+/// upload: longer than a small file takes, and short beside a large one.
+const WAIT: &str = "5";
 
 /// Why a request for a file was not done, which an application names a problem
 /// of its own for by its [`kind`](Self::kind).
@@ -20,6 +25,9 @@ pub enum FileRefused {
     /// The upload is not what its grant holds it to: `415` for its media
     /// type, `400` for its checksum, and `413` for its size.
     Upload(UploadError),
+    /// As many uploads are under way as may be, in all or by its grant, as this
+    /// name says: `503`, with a `Retry-After`.
+    Crowded(&'static str),
     /// The platform refused the file, for the reason of this name: `500`.
     Failed(&'static str),
 }
@@ -33,6 +41,7 @@ impl FileRefused {
             Self::Upload(UploadError::TooLarge) => "too_large",
             Self::Upload(UploadError::MediaType) => "file_media_type",
             Self::Upload(_) => "file_checksum",
+            Self::Crowded(_) => "file_crowded",
             Self::Failed(_) => "file_failed",
         }
     }
@@ -44,6 +53,7 @@ impl FileRefused {
             Self::Upload(UploadError::TooLarge) => StatusCode::PAYLOAD_TOO_LARGE,
             Self::Upload(UploadError::MediaType) => StatusCode::UNSUPPORTED_MEDIA_TYPE,
             Self::Upload(_) => StatusCode::BAD_REQUEST,
+            Self::Crowded(_) => StatusCode::SERVICE_UNAVAILABLE,
             Self::Failed(_) => StatusCode::INTERNAL_SERVER_ERROR,
         }
     }
@@ -53,7 +63,7 @@ impl FileRefused {
         match self {
             Self::Ungranted(grant) => grant.kind(),
             Self::Upload(upload) => upload.kind(),
-            Self::Failed(reason) => reason,
+            Self::Crowded(reason) | Self::Failed(reason) => reason,
         }
     }
 
@@ -70,6 +80,11 @@ impl FileRefused {
                 "It was not kept, and a file that was there is there still.",
                 "Send the file the link was asked for, with the Content-Type it names.",
             ],
+            Self::Crowded(_) => [
+                "Too many files are being sent at once.",
+                "This one was not kept, and a file that was there is there still.",
+                "Send it again after the wait the answer names.",
+            ],
             Self::Failed(_) => [
                 "The file could not be read or written.",
                 "The file at its place is whole: the one that was there, or the new one.",
@@ -84,6 +99,7 @@ impl fmt::Display for FileRefused {
         match self {
             Self::Ungranted(_) => f.write_str("the request has no grant that lets it"),
             Self::Upload(upload) => upload.fmt(f),
+            Self::Crowded(_) => f.write_str("too many files are being sent at once"),
             Self::Failed(_) => f.write_str("the file could not be read or written"),
         }
     }
@@ -109,13 +125,22 @@ impl From<&FilesError> for FileRefused {
     }
 }
 
-impl From<FileRefused> for Refusal {
+impl From<FileRefused> for FeatureRefusal {
     fn from(refused: FileRefused) -> Self {
         let [what, means, todo] = refused.explained();
-        FeatureRefusal::new(refused, refused.kind(), refused.status())
+        let feature = Self::new(refused, refused.kind(), refused.status())
             .because(Some(refused.cause()))
-            .explained(what, means, todo)
-            .into()
+            .explained(what, means, todo);
+        if let FileRefused::Crowded(_) = refused {
+            return feature.header(RETRY_AFTER, HeaderValue::from_static(WAIT));
+        }
+        feature
+    }
+}
+
+impl From<FileRefused> for Refusal {
+    fn from(refused: FileRefused) -> Self {
+        FeatureRefusal::from(refused).into()
     }
 }
 
@@ -127,7 +152,10 @@ impl Answer for FileRefused {
 
 #[cfg(test)]
 mod tests {
+    use http::Request;
     use lunarlight_files::{Below, FilesErrorKind};
+    use lunarlight_moth::{App, TestHost};
+    use lunarlight_testkit::answered;
 
     use super::*;
 
@@ -154,14 +182,15 @@ mod tests {
                 "file_checksum",
                 "checksum",
             ),
+            (FileRefused::Crowded("full"), 503, "file_crowded", "full"),
             ((&failed).into(), 500, "file_failed", failed.kind()),
         ] {
-            let Refusal::Feature { refused: answered } = Refusal::from(refused) else {
-                panic!("{refused:?} is this crate's");
-            };
+            let answered = FeatureRefusal::from(refused);
             assert_eq!(answered.status().as_u16(), status);
             assert_eq!((answered.kind(), refused.kind()), (kind, kind));
             assert_eq!(answered.cause(), Some(cause));
+            let waits = answered.headers().get(RETRY_AFTER);
+            assert_eq!(waits.is_some_and(|wait| wait == "5"), status == 503);
             for said in answered.explanation() {
                 assert!(said.ends_with('.'), "{said:?}");
             }
@@ -170,5 +199,17 @@ mod tests {
         }
         let forged = FileRefused::from(GrantError::Forged).to_string();
         assert_eq!(forged, FileRefused::from(GrantError::Expired).to_string());
+    }
+
+    #[test]
+    fn a_handler_answers_with_a_refusal_as_it_is() {
+        let app = App::new(()).get("/", || async { FileRefused::Crowded("full") });
+        let host = answered(TestHost::start(app.unwrap())).unwrap().unwrap();
+        let request = Request::get("/").header("host", "localhost");
+        let refused = answered(host.answer(request.body(Vec::new()).unwrap())).unwrap();
+        assert_eq!(refused.status(), StatusCode::SERVICE_UNAVAILABLE);
+        assert_eq!(refused.headers()[RETRY_AFTER], WAIT);
+        let document: serde_json::Value = serde_json::from_slice(refused.body()).unwrap();
+        assert_eq!(document["kind"], "file_crowded");
     }
 }

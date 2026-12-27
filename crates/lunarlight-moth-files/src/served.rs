@@ -18,6 +18,7 @@ use lunarlight_moth::{
 
 use crate::FileRefused;
 use crate::asked::{Asked, DEPTH, template};
+use crate::places::Places;
 
 /// The policy a file is served with: shown all the same, it loads nothing,
 /// runs nothing, and is of no origin.
@@ -32,6 +33,7 @@ pub struct Served<F, T> {
     grants: Grants<T>,
     kept: Kept,
     media: Option<Media>,
+    places: Places,
 }
 
 /// The grants' route and how files are kept: nothing of the files.
@@ -54,6 +56,7 @@ impl<F, T> Served<F, T> {
             grants,
             kept: Kept::PRIVATE,
             media: None,
+            places: Places::new(),
         }
     }
 
@@ -63,6 +66,36 @@ impl<F, T> Served<F, T> {
     #[must_use]
     pub const fn kept(mut self, kept: Kept) -> Self {
         self.kept = kept;
+        self
+    }
+
+    /// The same, `most` uploads under way at once: 8 unless this says, and one
+    /// more is refused as [`FileRefused::Crowded`], a `503` with a
+    /// `Retry-After`. With none, every upload is.
+    ///
+    /// Each is a file half written, of up to the size of its grant and of
+    /// [`Limits::reading`](lunarlight_moth::Limits::reading), so this many of
+    /// that size are the most of a disk that uploads hold before they land; in
+    /// a bucket each holds one part in memory. An upload has its place from the
+    /// moment its grant was checked until it ended, however it did.
+    ///
+    /// They are counted by the program that serves them. A host that starts an
+    /// instance for each request, as Spin and Fastly Compute do, counts one in
+    /// each, and how many run at once is its platform's to bound.
+    #[must_use]
+    pub const fn uploads_at_once(mut self, most: usize) -> Self {
+        self.places.at_once = most;
+        self
+    }
+
+    /// The same, `most` uploads under way at once by one grant: 2 unless this
+    /// says, so that a client may begin again before its server saw the first
+    /// break off. One more is refused as
+    /// [`uploads_at_once`](Self::uploads_at_once) says, and so is one that
+    /// would leave no place for any other grant, wherever there are two.
+    #[must_use]
+    pub const fn uploads_by_one_grant(mut self, most: usize) -> Self {
+        self.places.of_a_grant = most;
         self
     }
 
@@ -161,7 +194,8 @@ impl<F: OpenedFiles + StagedFiles, T: Clock> Served<F, T> {
         Ok(Sent(file.kept(CacheControl::unkept()).asked(part)))
     }
 
-    /// Writes `body` to the file `asked` names, whole or not at all.
+    /// Writes `body` to the file `asked` names, whole or not at all, where
+    /// there is a place for one more.
     async fn write(
         &self,
         asked: &Asked,
@@ -173,6 +207,11 @@ impl<F: OpenedFiles + StagedFiles, T: Clock> Served<F, T> {
         };
         let receiving = upload.receiving(asked.sent_as.as_deref());
         let receiving = receiving.map_err(FileRefused::from)?;
+        // Dropped after what is staged below, so that a place is free once
+        // what was written of the upload is let go of.
+        let _place = self
+            .places
+            .take(asked.grant.as_deref().unwrap_or_default())?;
         let mut body = body.at_most(upload.most());
         // A body refused at its first piece, as one said to be too long is,
         // makes no file.

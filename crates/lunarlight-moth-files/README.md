@@ -31,6 +31,11 @@ there.
   (`StagedFiles`). None is held whole in memory.
 - **Whole or not at all.** The file lands once all of it came and its
   SHA-256 is the grant's, where the grant names one. Else it is abandoned.
+- **So many at once.** 8 uploads are under way at a time and 2 of them by
+  one grant, unless `Served::uploads_at_once` and
+  `Served::uploads_by_one_grant` say otherwise, so that a link that is
+  shared or taken fills no disk and keeps no other out. An upload's place is
+  free once it ended, however it did.
 
 A crash leaves a file half written that nobody sees. Sweep them from a
 scheduled job with `StagedFiles::sweep`, by an age past the time of
@@ -80,6 +85,7 @@ in `Content-Disposition` is one segment, escaped as RFC 6266 has it.
 | whose `Content-Type` is not the grant's | `415`, `file_media_type` |
 | longer than the grant takes, or than the application reads | `413`, `too_large` |
 | of other bytes than the grant's checksum | `400`, `file_checksum` |
+| to write one more than are written at once | `503`, `file_crowded`, with a `Retry-After` |
 | for a file that is not there | `404`, `not_found` |
 | whose file the platform refused | `500`, `file_failed` |
 | for a file, or a part, longer than the application's answers may be | `500`, `file` |
