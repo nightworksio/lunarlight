@@ -1,18 +1,14 @@
 use std::time::Duration;
 
-use lunarlight_port::poll_once;
 use lunarlight_store::Kv;
-use lunarlight_testkit::{FakeClock, FakeKv, FakeRandom};
+use lunarlight_testkit::{FakeClock, FakeKv, FakeRandom, answered};
 
 use super::*;
 
 /// What `future` answers, which a future of fakes does when it is first
 /// polled.
 fn ready<F: Future>(future: F) -> F::Output {
-    let std::task::Poll::Ready(output) = poll_once(future) else {
-        panic!("a future of fakes answers when it is first polled");
-    };
-    output
+    answered(future).unwrap()
 }
 
 /// 2026-12-16T09:00:00Z, in nanoseconds since the Unix epoch.
