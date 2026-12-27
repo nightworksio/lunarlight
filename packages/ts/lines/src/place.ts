@@ -1,5 +1,8 @@
 // Where a reader found a fault.
 
+import type { Message } from '@nightworksio/lunarlight-said';
+
+import * as messages from './messages.ts';
 import { type Ends, lineOf } from './split.ts';
 
 /**
@@ -34,4 +37,12 @@ export class Place {
     toString(): string {
         return `line ${this.line}`;
     }
+}
+
+/**
+ * `fault` on the line `line`, counted from 1: `line 3: ` and what it says, each a part of one
+ * message, for a reader's error to say in the language of whoever reads it.
+ */
+export function onLine(line: number, fault: Message): Message {
+    return messages.onLine(line, fault);
 }

@@ -5,3 +5,8 @@ sentences = ["decode", "place", "placed"]
 [[written]]
 language = "rust"
 file = "src/messages.rs"
+
+[[written]]
+language = "typescript"
+file = "../../packages/ts/lines/src/messages.ts"
+groups = ["on_line"]

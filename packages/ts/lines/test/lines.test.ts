@@ -1,7 +1,17 @@
 import { utf8 } from '@nightworksio/lunarlight-bytes';
+import { Message } from '@nightworksio/lunarlight-said';
 import { expect, test } from 'vitest';
 
-import { type Ends, Lines, LinesError, Position, type Unit, lineOf, split } from '../src/index.ts';
+import {
+    type Ends,
+    Lines,
+    LinesError,
+    Position,
+    type Unit,
+    lineOf,
+    onLine,
+    split,
+} from '../src/index.ts';
 
 const UNITS: readonly Unit[] = ['byte', 'char', 'utf16'];
 const ENDS: readonly Ends[] = ['all', 'newline'];
@@ -251,4 +261,13 @@ test('the lines never show the text', () => {
 test('a position is written as line colon column', () => {
     expect(new Position(3, 7).toString()).toBe('3:7');
     expect(new Position(3, 7)).toEqual({ line: 3, column: 7 });
+});
+
+test('a fault on a line is one message with the line and the fault in it', () => {
+    const message = onLine(3, new Message('acme.off', 'it is off'));
+    expect(message.english).toBe('line 3: it is off');
+    expect(JSON.parse(JSON.stringify(message.said))).toEqual({
+        id: 'lines.on_line',
+        arguments: { line: 3, fault: { id: 'acme.off', arguments: {} } },
+    });
 });

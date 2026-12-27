@@ -20,7 +20,8 @@
  *   empty line is left at its end.
  * - {@link Place} is where a reader that refuses a text says the fault is: the byte and its line,
  *   written `line 3`. {@link Refusal} is the error such a reader gives, and {@link Limits} the bytes
- *   and the depth it takes on, with the reader's own defaults.
+ *   and the depth it takes on, with the reader's own defaults. {@link onLine} is what a fault on a
+ *   line says, as a message.
  * - {@link Decoding} reads bytes as text: UTF-8, UTF-16 in either byte order, or Windows-1252 for old
  *   exports, within a bound of bytes, into a {@link Decoded} text that knows the bytes each part was
  *   read from.
@@ -48,7 +49,7 @@ export {
 export { LinesError, type LinesKind } from './error.ts';
 export { Lines } from './lines.ts';
 export { MEASURES, type Measure, fits, graphemesWithin, measured, shortened } from './measure.ts';
-export { Place } from './place.ts';
+export { Place, onLine } from './place.ts';
 export { Position, type Unit } from './position.ts';
 export {
     type Ends,
