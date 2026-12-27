@@ -1,6 +1,6 @@
 """The rules a header is shown by, written a second time from their wording.
 
-``http``'s crate writes ``vectors/http/credential/drawn/`` itself, so those
+``http``'s crate writes the drawn vectors of ``vectors/http/credential/`` itself, so those
 answers cannot show that the crate is right. This module reads the rules as
 the crate's docs say them, on this package's own names, keys and URLs, and
 holds the vectors to that: a change of a rule is made in both, or fails here.
@@ -25,6 +25,7 @@ REDACTED: Final = "[REDACTED]"
 LISTS: Final = tables("http")["WITHHELD"]
 SCHEMES: Final = {scheme.lower() for scheme in LISTS["SCHEMES"]}
 PROTOCOL_NAMES: Final = set(LISTS["PROTOCOL_NAMES"])
+NAMED_WHOLE: Final = {*LISTS["HEADERS"], *LISTS["NAMED"]}
 
 
 def is_marker(text: str) -> bool:
@@ -61,13 +62,45 @@ def reads_as_key(text: str) -> bool:
     return path_without_credentials(f"/{text}") != f"/{text}"
 
 
+def withholds(name: str) -> bool:
+    """Whether the value of the header ``name`` is a credential.
+
+    A list says it of the whole name. Otherwise its words do, which stand
+    between a ``-`` and a ``_`` and where a capital follows a small letter or a
+    digit, each in the singular or the plural. Any with ``authorization`` in it
+    is one. Read from its front, a word that names a credential says so, and
+    one after it that says a number, a time or a choice takes it back. The keys
+    that open nothing are no such words, nor is the ``tokens`` a limit of a rate
+    counts."""
+    written = name.strip().replace("_", "-")
+    if written.lower() in NAMED_WHOLE:
+        return True
+    words = re.sub(r"(?<=[a-z0-9])(?=[A-Z])", "-", written).lower()
+    if re.search(r"(?<![^-])authorizations?(?![^-])", words):
+        return True
+    counts = re.search(r"rate-?limit", words) is not None
+    for key in LISTS["OPEN_KEYS"]:
+        words = words.replace(key, "")
+    says = False
+    for word in words.split("-"):
+        if word in LISTS["OPEN_WORDS"]:
+            says = False
+        elif word == "tokens" and counts:
+            continue
+        elif _names.names_a_key(word) or word in LISTS["WORDS"] or word.removesuffix("s") in LISTS["WORDS"]:
+            says = True
+    return says
+
+
 def protocol(text: str) -> tuple[str, bool]:
     """One sub-protocol as it is shown, and whether the next is a credential.
 
     It is words and the signs between them. The credential begins after the
     first word that announces one, or after the words a ``-`` or a ``_`` joins
-    to it, where the last of those announces too: ``api-key`` is one name.
-    What announces at the end announces the next sub-protocol."""
+    to it, where each is a credential's name, or the last ones together are:
+    ``session-refresh-token`` is one name, and of ``token-given-token`` the
+    second word is the credential. What announces at the end announces the next
+    sub-protocol."""
     whole = REDACTED if reads_as_key(text) else text
     parts = re.split(r"([-_.:=])", text)
     for at in range(0, len(parts), 2):
@@ -76,11 +109,15 @@ def protocol(text: str) -> tuple[str, bool]:
         last = at
         while last + 1 < len(parts) and parts[last + 1] in "-_":
             last += 2
-        ends = last if announces(parts[last]) else at
+        more = at + 2
+        while more < last and is_name(parts[more]):
+            more += 2
+        joined = more > last or is_name("".join(parts[more : last + 1]))
+        ends = last if joined else at
         if ends + 1 >= len(parts):
             return whole, whole == text
         front = "".join(parts[: ends + 2])
-        return REDACTED if reads_as_key(front) else front + REDACTED, False
+        return REDACTED if reads_as_key(front) else front + REDACTED, announces(parts[-1])
     return whole, False
 
 
@@ -122,3 +159,10 @@ def test_the_drawn_headers_are_what_the_rules_say(drawn: str, rule: Callable[[st
     case = f"credential/drawn/{drawn}"
     given, expected = vector(dict(read("http"))[case], "http", case)
     assert [rule(text) for text in given["texts"]] == expected["ok"]
+
+
+def test_the_drawn_names_are_withheld_as_the_rule_says() -> None:
+    case = "credential/names/drawn"
+    given, expected = vector(dict(read("http"))[case], "http", case)
+    assert [withholds(name) for name in given["texts"]] == expected["ok"]
+    assert {True, False} == set(expected["ok"])
