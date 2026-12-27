@@ -128,6 +128,7 @@ pub enum Layer {
     Tools,
     /// Outside the order: the tooling that checks the workspace. It names no
     /// component but `testkit` and `cassette`, what tests are written with,
+    /// and `catalog`, which its tests hold every crate's messages through,
     /// as dev-dependencies, and no component names it.
     Tooling,
 }

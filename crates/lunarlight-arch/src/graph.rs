@@ -366,6 +366,13 @@ fn edge(table: &Facts, from: &Fact, to: &Fact, dependency: &Dependency) -> Optio
     if table.tested_with.contains(&to.name) && dependency.kind == Kind::Dev {
         return None;
     }
+    // What the tooling's tests hold the workspace with, which its row lists.
+    if from.role == Role::Tooling
+        && from.siblings.contains(&to.name)
+        && dependency.kind == Kind::Dev
+    {
+        return None;
+    }
     if from.role == Role::Tooling || to.role == Role::Tooling {
         let (from, to) = named();
         return Some(Violation::Tooling { from, to });

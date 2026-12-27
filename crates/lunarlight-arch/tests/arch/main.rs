@@ -8,6 +8,8 @@ mod glue;
 #[cfg(test)]
 mod held;
 #[cfg(test)]
+mod messages;
+#[cfg(test)]
 mod outside;
 #[cfg(test)]
 mod reading;

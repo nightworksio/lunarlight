@@ -421,6 +421,23 @@ fn the_tooling_names_no_component_and_no_component_names_it() {
     );
 }
 
+/// SPEC 2.2: the tooling's tests hold each crate's messages through the
+/// catalog its row lists, and nothing it ships names it.
+#[test]
+fn the_tooling_s_tests_name_what_its_row_lists() {
+    let catalog = "lunarlight-catalog";
+    let workspace = with("lunarlight-arch", dependency(catalog, Kind::Dev));
+    assert_eq!(violations(&TABLE, &workspace), []);
+    let workspace = with("lunarlight-arch", dependency(catalog, Kind::Normal));
+    assert_eq!(
+        violations(&TABLE, &workspace),
+        [Violation::Tooling {
+            from: "lunarlight-arch".to_owned(),
+            to: catalog.to_owned()
+        }]
+    );
+}
+
 #[test]
 fn the_tooling_s_tests_are_written_with_what_every_crate_s_are() {
     let workspace = with("lunarlight-arch", dependency(TESTKIT, Kind::Dev));

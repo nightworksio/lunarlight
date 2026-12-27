@@ -427,7 +427,8 @@ component, and nothing names them.
 
 Nothing else uses the `lunarlight` crate. `lunarlight-arch` is tooling
 outside them: it uses no component but `testkit` and `cassette`, what
-tests are written with, in its tests, and none uses it.
+tests are written with, and `catalog`, which holds every crate's messages,
+each in its tests alone, and none uses it.
 
 Each layer's components are described in a file of their own:
 

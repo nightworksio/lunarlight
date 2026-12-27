@@ -88,6 +88,10 @@ pub struct Row<L> {
     /// The crates of its own layer it may name whatever their rank, and
     /// which its own rank is not counted from. The prose that goes with
     /// the table gives each its reason.
+    ///
+    /// The tooling stands outside the layers, so its row lists here the
+    /// crates of any layer its tests hold the workspace with, each as a
+    /// dev-dependency alone.
     pub siblings: &'static [&'static str],
     /// The adapters a core crate may name as a normal or a build dependency.
     /// A core crate takes the port and its caller hands over the adapter, so

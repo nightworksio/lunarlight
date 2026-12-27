@@ -981,7 +981,10 @@ pub(super) const ROWS: &[Component] = &[
     },
     Component {
         // It reads the manifests and the sources from disk. Its README says
-        // how another workspace takes it, which is written by hand.
+        // how another workspace takes it, which is written by hand. Its
+        // tests hold each crate's messages, and the code written of them,
+        // through `catalog`.
+        siblings: &["lunarlight-catalog"],
         bans: Bans::Own,
         readme: Readme::ByHand,
         ..Row::new("lunarlight-arch", Layer::Tooling, Role::Tooling)

@@ -15,6 +15,9 @@ proc-macro2.workspace = true
 serde_json.workspace = true
 
 [dev-dependencies]
+# Each crate's messages, checked, and the code written of them, held to the
+# files that are kept.
+lunarlight-catalog = { workspace = true, features = ["generate"] }
 # The layers the TypeScript packages are held to, written for their tests
 # to read.
 lunarlight-testkit = { workspace = true, features = ["tables"] }
