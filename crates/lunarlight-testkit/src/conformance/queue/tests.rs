@@ -1,7 +1,7 @@
 use std::sync::atomic::{AtomicBool, Ordering};
 
 use lunarlight_queue::{DeadLetter, KvQueue, SenderError};
-use lunarlight_store::{Kv, StoreError};
+use lunarlight_store::{Current, Kv, StoreError};
 
 use super::*;
 use crate::conformance::flawed::{Flaw, Store};
@@ -12,7 +12,7 @@ use crate::{FakeBacklog, FakeKv};
 const MINUTE: Duration = Duration::from_secs(60);
 
 /// The queue over `kv`, held to the suite.
-fn over<K: Kv>(kv: K) -> Timed<KvQueue<K, FakeClock>> {
+fn over<K: Kv + Current>(kv: K) -> Timed<KvQueue<K, FakeClock>> {
     let clock = FakeClock::default();
     let queue = KvQueue::new(kv, clock.clone(), MINUTE).unwrap();
     Timed::new(queue.batch(2), &clock)

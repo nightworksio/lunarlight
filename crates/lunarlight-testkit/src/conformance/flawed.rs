@@ -1,7 +1,7 @@
 //! A key-value store in memory written wrong in one way, which a suite over
 //! stores must fail, for the tests of the suites that stand on `Kv`.
 
-use lunarlight_store::{Kv, Pair, Stamped, StoreError, Versionstamp};
+use lunarlight_store::{Current, Kv, Pair, Stamped, StoreError, Versionstamp};
 
 use crate::{FakeKv, a_turn};
 
@@ -51,6 +51,9 @@ impl Store {
         Ok(self.kv.get(key).await?.map(|stamped| stamped.versionstamp))
     }
 }
+
+/// Whatever its flaw, it reads what is there.
+impl Current for Store {}
 
 impl Kv for Store {
     async fn get(&self, key: &[String]) -> Result<Option<Stamped>, StoreError> {

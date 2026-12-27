@@ -1,5 +1,5 @@
 use lunarlight_store::FailedKind;
-use lunarlight_testkit::{FakeClock, FakeKv};
+use lunarlight_testkit::{FakeClock, FakeKv, FalselyCurrent, LaggingKv};
 
 use super::*;
 use crate::testing::{event, id, mail, mail_queue, note, now};
@@ -177,6 +177,52 @@ fn one_sent_again_beside_its_mark_is_let_go_of_by_whoever_claims_it() {
     assert_eq!(keys(&kv), ["lunarlight-queue/done/mail/a"]);
 }
 
+/// Reads `key` of `kv` until what it answers is what is there: a store that lags
+/// lists a key as it answers it.
+fn caught_up(kv: &FalselyCurrent, key: &[String], late: usize) {
+    for _ in 0..late {
+        now(kv.get(key)).unwrap();
+    }
+}
+
+/// Why a store is asked for that is `Current`: a consumer that does not read its
+/// own claim back cannot say that the work is done.
+#[test]
+fn over_a_store_that_lags_work_that_was_done_is_handed_over_again() {
+    for (late, settled, again) in [(0, true, 0), (2, false, 1)] {
+        let (kv, clock) = (FalselyCurrent(LaggingKv::new(late)), FakeClock::default());
+        let queue = KvQueue::new(&kv, clock.clone(), HELD_FOR).unwrap();
+        let held = queue.key(HELD, &mail(), &id("a"));
+        sent(&queue, &["a"]);
+        caught_up(&kv, &held, late);
+        let delivery = now(queue.claim(&mail())).unwrap().remove(0);
+        let told = now(queue.settle(&mail(), &delivery.claim(), &Verdict::Done));
+        assert_eq!(told, Ok(settled), "{late}");
+        caught_up(&kv, &held, late);
+        clock.advance(HELD_FOR);
+        assert_eq!(claimed(&queue).len(), again, "{late}");
+    }
+}
+
+/// And one that does not see the mark of what was done takes it for new.
+#[test]
+fn over_a_store_that_lags_an_id_sent_twice_is_done_twice() {
+    for (late, again) in [(0, 0), (2, 1)] {
+        let (kv, clock) = (FalselyCurrent(LaggingKv::new(late)), FakeClock::default());
+        let queue = KvQueue::new(&kv, clock, HELD_FOR).unwrap();
+        let held = queue.key(HELD, &mail(), &id("a"));
+        sent(&queue, &["a"]);
+        caught_up(&kv, &held, late);
+        let delivery = now(queue.claim(&mail())).unwrap().remove(0);
+        caught_up(&kv, &held, late);
+        let told = now(queue.settle(&mail(), &delivery.claim(), &Verdict::Done));
+        assert_eq!(told, Ok(true), "{late}");
+        sent(&queue, &["a"]);
+        caught_up(&kv, &held, late);
+        assert_eq!(claimed(&queue).len(), again, "{late}");
+    }
+}
+
 /// A store that takes `step` of `clock` to read a value, and fails each write
 /// at a key that has the part `breaks`, and each reading of the keys under it.
 struct Failing<'a> {
@@ -195,6 +241,8 @@ impl Failing<'_> {
         Ok(())
     }
 }
+
+impl Current for Failing<'_> {}
 
 impl Kv for Failing<'_> {
     async fn get(&self, key: &[String]) -> Result<Option<Stamped>, StoreError> {
@@ -436,6 +484,8 @@ struct Overtaken<'a> {
     part: &'static str,
     was: std::sync::atomic::AtomicBool,
 }
+
+impl Current for Overtaken<'_> {}
 
 impl Kv for Overtaken<'_> {
     async fn get(&self, key: &[String]) -> Result<Option<Stamped>, StoreError> {

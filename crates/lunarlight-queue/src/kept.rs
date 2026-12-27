@@ -39,7 +39,9 @@ use std::fmt;
 use std::time::Duration;
 
 use lunarlight_clock::Clock;
-use lunarlight_store::{Cursor, Kv, MemoryKv, PageSize, Stamped, StoreError, Versionstamp};
+use lunarlight_store::{
+    Current, Cursor, Kv, MemoryKv, PageSize, Stamped, StoreError, Versionstamp,
+};
 
 use crate::backlog::{Backlog, Claim};
 use crate::consumer::Delivery;
@@ -223,6 +225,19 @@ impl From<NoVisibility> for Unkept {
 /// assert!(!shared.is_one_consumer_s());
 /// # Ok::<(), Box<dyn std::error::Error>>(())
 /// ```
+///
+/// Nor does [`new`](Self::new) take a store that is not [`Current`], whose reads
+/// may be of before the last write:
+///
+/// ```compile_fail,E0277
+/// use std::time::Duration;
+///
+/// use lunarlight_queue::KvQueue;
+/// use lunarlight_testkit::{FakeClock, LaggingKv};
+///
+/// let minute = Duration::from_secs(60);
+/// let queue = KvQueue::new(LaggingKv::new(1), FakeClock::default(), minute);
+/// ```
 pub struct KvQueue<K, C> {
     kv: K,
     clock: C,
@@ -276,12 +291,17 @@ impl<C: Clock> MemoryQueue<C> {
     }
 }
 
-impl<K: Kv, C: Clock> KvQueue<K, C> {
+impl<K: Kv + Current, C: Clock> KvQueue<K, C> {
     /// The queues kept in `kv`, under the key `lunarlight-queue`, their time
     /// read from `clock`, each message claimed for `visibility` and ten in each
     /// batch. Of the consumers that ask at once, one claims each message. The
     /// id of one that is done is remembered for a day, so that one sent again
     /// is known: see [`remembering`](Self::remembering).
+    ///
+    /// The store is [`Current`]. A consumer that settles a message reads its own
+    /// claim back, and over old reads would not find it: the verdict would be
+    /// lost, and the work done again. Nor would the mark of one that is done be
+    /// seen where its id is sent again.
     ///
     /// # Errors
     ///
@@ -295,13 +315,18 @@ impl<K: Kv, C: Clock> KvQueue<K, C> {
         }
         Ok(Self::shared(kv, clock, visibility)?)
     }
+}
 
-    /// The same, in a store that may not promise that one of several writers
-    /// wins: **two consumers may be handed one message at the same moment**,
-    /// each on what it takes for the same try, and what one writes of it may
-    /// undo what the other did. Every message is still handed over once at
-    /// least, so this is for handlers whose work done twice at once is as good
-    /// as done once.
+impl<K: Kv, C: Clock> KvQueue<K, C> {
+    /// The same as [`new`](Self::new) makes, in a store that may not promise
+    /// that one of several writers wins: **two consumers may be handed one
+    /// message at the same moment**, each on what it takes for the same try, and
+    /// what one writes of it may undo what the other did.
+    ///
+    /// Nor need its reads be [`Current`]: where they are old, **a message whose
+    /// work is done may be handed over again**. Every message is still handed
+    /// over once at least, so this is for handlers whose work done twice, and at
+    /// once, is as good as done once.
     ///
     /// # Errors
     ///

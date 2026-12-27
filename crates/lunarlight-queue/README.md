@@ -200,6 +200,9 @@ which loses what it holds as it stops. All of them keep the same promises
 but that one, and `Unkept` refuses a store that cannot say that one
 consumer at a time is handed a message.
 
+Nor does `KvQueue::new` take a store whose reads may be old, as a message
+that is done could be done again.
+
 A host whose queue carries one body sends the event
 `Outgoing::envelope` writes, and reads it back with `Queues::open`;
 it does with each delivery what its `Verdict` says, and keeps a

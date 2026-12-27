@@ -259,6 +259,9 @@ let shared = KvQueue::shared(FakeKv::unproven(), FakeClock::default(), minute)?;
 assert!(!shared.is_one_consumer_s());
 ```
 
+A store whose reads may be old, such as Fastly's, does not compile there: a
+message that is done could be handed over again. `KvQueue::shared` takes it.
+
 Each poll reads every message that waits, so it is a queue for hundreds of
 them. A database keeps thousands.
 
@@ -280,7 +283,8 @@ with the rows of what is done, after a day.
 | Fastly Compute | `Service::polling(app, queue)`, a batch after each answer |
 
 Fastly has no timer, so a message there waits for the next request. Its KV
-store does not promise one winner, so its queue is a `KvQueue::shared`.
+store promises neither one winner nor current reads, so its queue is a
+`KvQueue::shared`.
 
 ## What was set aside
 

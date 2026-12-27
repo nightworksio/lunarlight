@@ -113,6 +113,10 @@ an application, and a program takes each with no crate of Moth, as
   `Kv::one_wins` says. `KvQueue::new` refuses a store that does not say it,
   as `unproven`. `KvQueue::shared` takes one all the same: two consumers may
   be handed one message at once, which its handlers are then to bear.
+- **Nothing done again.** `KvQueue::new` asks for a store that is `Current`. A
+  consumer settles a message by the claim it reads back, and an id sent again
+  is known by its mark: over old reads neither is seen, and work that is done
+  is done again. `KvQueue::shared` asks for no such store.
 - **A queue for each of many.** Whoever keeps a queue for each of many
   things, known by how their names begin, asks `SqlQueue::due` which of them
   has a message due, the one due longest first. `SqlQueue::rest` holds back
