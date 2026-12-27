@@ -35,7 +35,8 @@
     "ok": {
       "actor": "https://mastodon.example/users/ana",
       "key_id": "https://mastodon.example/users/ana#main-key",
-      "type": "Follow"
+      "type": "Follow",
+      "name": "2da39fc6e0606a11df887084b3ad26c5f82ce0272f24d1f07043ce5a921b5bee"
     }
   }
 }

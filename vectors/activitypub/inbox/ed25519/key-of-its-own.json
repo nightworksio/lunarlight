@@ -5,6 +5,7 @@
     "ok": {
       "actor": "https://keys.example/actors/ana",
       "key_id": "https://keys.example/keys/7",
+      "name": "77bd6593253451ad562dc51feaa9c075b82bba6792d098d1ed8f418aeaf892d0",
       "type": "Announce"
     }
   },

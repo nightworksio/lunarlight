@@ -5,6 +5,7 @@
     "ok": {
       "actor": "https://mastodon.example/users/ana",
       "key_id": "https://mastodon.example/users/ana#main-key",
+      "name": "8f8071eb825f9bb48bfc870521d9cddba89b0c44c443999ae77e8aba1958a9ca",
       "type": "Follow"
     }
   },

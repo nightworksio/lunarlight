@@ -5,6 +5,7 @@
     "ok": {
       "actor": "https://pleroma.example/users/ana",
       "key_id": "https://pleroma.example/users/ana#main-key",
+      "name": "bdeb1816790fd1207eac6054927ad0e3244bbec1f9314efa33c45e08b8b4c52c",
       "type": "Follow"
     }
   },

@@ -5,6 +5,7 @@
     "ok": {
       "actor": "https://gts.example/users/ana",
       "key_id": "https://gts.example/users/ana/main-key",
+      "name": "b65670907d8b6ba87d37060a7da6611f09ee661c98baf56f8b6cc106916ad8c9",
       "type": "Follow"
     }
   },

@@ -5,6 +5,7 @@
     "ok": {
       "actor": "https://misskey.example/users/9f2k3j4h5g",
       "key_id": "https://misskey.example/users/9f2k3j4h5g#main-key",
+      "name": "a038e1554c7311c5135a467bfa8b2fbf5f92f1f258db7f2f22ef7d9327e07ef2",
       "type": "Follow"
     }
   },
