@@ -38,6 +38,10 @@ the Rust crates do:
   and `isControl` whether a code point is a control character, Unicode's
   `Cc`, as Rust's `char::is_control` says; `holdsControl` whether a text
   holds one.
+- `headerFault` and `receivedHeaderFault`: what of a header cannot be written as
+  one, or is none at all, and the byte it is at, as `lunarlight-http`'s
+  `Headers` holds one. `http` says it as its `HeaderError`, and `sse` asks it
+  of the id a reconnection sends.
 - `classOf`: the characters a table of Unicode's holds, a copy of a file
   of the crate `lunarlight-unicode`, as the ranges of a character class.
   A pattern made of it answers as the crate does in every runtime, where

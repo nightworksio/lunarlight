@@ -8,7 +8,7 @@
  * source of random bytes with the draw a wait is spread by, an XML document read an event at a
  * time, a fixed count of numbers read by their place, the words of 32 and 64 bits a hash or a
  * cipher written by hand turns, a host name as DNS writes it in ASCII, and a label written in
- * Punycode and read back.
+ * Punycode and read back, and a header held to what can be written as one.
  *
  * Internal to the Lunarlight packages. Every implementation reads a text as its bytes of UTF-8,
  * so a length, half a character and a byte order mark mean the same in each of them: this is the
@@ -35,6 +35,7 @@ export {
     MOST_HOST_BYTES,
     MOST_HOST_LABEL_BYTES,
 } from './host.ts';
+export { type HeaderFault, headerFault, receivedHeaderFault } from './header.ts';
 export { isList, JSON_DEPTH, jsonMembers, jsonObject, jsonTree, jsonUnique } from './json.ts';
 export { Limits } from './limits.ts';
 export {
