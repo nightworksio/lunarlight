@@ -738,7 +738,8 @@ in [L1 names](l1-names.md), the readers of archives in
   which carries that database, about 230 KB. A caller asks it for the next
   instants an expression fires at, at most 1000 at once, for the stretch of a
   window each of a list of instants is in or comes before, and for the
-  instant a time on its wall clock stands for.
+  instant a time on its wall clock stands for. The next instants of an
+  interval are asked for without one.
 - The extension's `Lunarlight\Schedule\…` answers every kind of
   `vectors/schedule/` over the crate: `Cron::parse()` and its `Field`s,
   a `Schedule` of a `Cron` and a zone's name, and an `Interval`, with
