@@ -13,6 +13,10 @@ What is here:
 - `Kv`, a key-value store whose versionstamps make a write conditional
   on what was read, with `DynKv` for the caller that needs it as a trait
   object.
+- `Current`, which a store or a database has whose reads are never old,
+  and which a component asks for that acts on what it read, as a sign-in
+  does, with `CurrentKv` and `CurrentSql` for a caller that keeps such a
+  store or database as one type.
 - `Kv::page`, the keys under a prefix read a `Page` at a time: at
   most a `PageSize` of them, and a `Cursor` the next page is asked
   with, which crosses to another request as a text.

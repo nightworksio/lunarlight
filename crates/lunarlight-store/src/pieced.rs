@@ -36,6 +36,7 @@ use std::fmt;
 use lunarlight_bytes::Reader;
 use lunarlight_rand::Random;
 
+use crate::current::Current;
 use crate::error::StoreError;
 use crate::kv::{Kv, Pair, Stamped, Versionstamp};
 use crate::page::{Cursor, Page, PageSize};
@@ -324,6 +325,10 @@ impl<K: Kv, R: Random> Pieced<K, R> {
 
 /// A head to swap in, and the pieces written for it.
 type Written = (Vec<u8>, Vec<(Vec<String>, Versionstamp)>);
+
+/// As current as the store beneath: a value's pieces are never written over,
+/// so its head, read as it is, names pieces that are all there.
+impl<K: Current, R> Current for Pieced<K, R> {}
 
 impl<K: Kv, R: Random> Kv for Pieced<K, R> {
     async fn get(&self, key: &[String]) -> Result<Option<Stamped>, StoreError> {

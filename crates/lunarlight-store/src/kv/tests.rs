@@ -4,6 +4,7 @@ use std::sync::{Arc, Mutex};
 use lunarlight_testkit::{key, sendable};
 
 use super::*;
+use crate::current::{Current, CurrentKv};
 use crate::testing::{a_credential, now};
 
 /// A store that notes what it was asked, and answers each question its own way.
@@ -19,6 +20,8 @@ impl Noted {
         std::mem::take(&mut *self.0.lock().unwrap())
     }
 }
+
+impl Current for Noted {}
 
 impl Kv for Noted {
     fn get(
@@ -104,6 +107,86 @@ fn a_store_answers_the_same_however_it_is_held() {
     let kv = Arc::new(kv);
     now(all_four(Arc::clone(&kv))).unwrap();
     assert_eq!(kv.asked(), ASKED);
+    now(all_four(CurrentKv::new(Arc::clone(&kv)))).unwrap();
+    assert_eq!(kv.asked(), ASKED);
+}
+
+/// A store that reads its keys and its pages in a way of its own.
+struct Apart(Arc<Noted>);
+
+impl Current for Apart {}
+
+impl Kv for Apart {
+    fn get(
+        &self,
+        key: &[String],
+    ) -> impl Future<Output = Result<Option<Stamped>, StoreError>> + Send {
+        self.0.get(key)
+    }
+
+    fn set_if(
+        &self,
+        key: &[String],
+        value: Vec<u8>,
+        expected: Option<Versionstamp>,
+    ) -> impl Future<Output = Result<Option<Versionstamp>, StoreError>> + Send {
+        self.0.set_if(key, value, expected)
+    }
+
+    fn delete_if(
+        &self,
+        key: &[String],
+        expected: Versionstamp,
+    ) -> impl Future<Output = Result<bool, StoreError>> + Send {
+        self.0.delete_if(key, expected)
+    }
+
+    fn list(
+        &self,
+        prefix: &[String],
+    ) -> impl Future<Output = Result<Vec<Pair>, StoreError>> + Send {
+        self.0.list(prefix)
+    }
+
+    fn keys(
+        &self,
+        prefix: &[String],
+    ) -> impl Future<Output = Result<Vec<Vec<String>>, StoreError>> + Send {
+        self.0.note(format!("keys {prefix:?}"));
+        ready(Ok(vec![prefix.to_vec()]))
+    }
+
+    fn page(
+        &self,
+        prefix: &[String],
+        _: Option<Cursor>,
+        _: PageSize,
+    ) -> impl Future<Output = Result<Page, StoreError>> + Send {
+        self.0.note(format!("page {prefix:?}"));
+        ready(Ok(Page {
+            keys: vec![prefix.to_vec()],
+            next: None,
+        }))
+    }
+
+    fn one_wins(&self) -> bool {
+        false
+    }
+}
+
+#[test]
+fn a_current_store_whose_type_is_forgotten_is_asked_as_it_answers() {
+    let noted = Arc::new(Noted::default());
+    let kv = CurrentKv::new(Apart(Arc::clone(&noted)));
+    let prefix = ["notes".to_owned()];
+    assert_eq!(now(kv.keys(&prefix)).unwrap(), [prefix.to_vec()]);
+    let size = PageSize::new(1).unwrap();
+    let page = now(sendable(kv.page(&prefix, None, size))).unwrap();
+    assert_eq!(page.keys, [prefix.to_vec()]);
+    assert_eq!(noted.asked(), [r#"keys ["notes"]"#, r#"page ["notes"]"#]);
+    assert!(!kv.one_wins());
+    assert!(CurrentKv::new(Noted::default()).one_wins());
+    assert_eq!(format!("{kv:?}"), "CurrentKv { .. }");
 }
 
 #[test]

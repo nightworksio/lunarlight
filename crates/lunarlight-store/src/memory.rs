@@ -5,6 +5,7 @@ use std::fmt;
 use std::ops::Bound;
 use std::sync::{Mutex, MutexGuard, PoisonError};
 
+use crate::current::Current;
 use crate::error::StoreError;
 use crate::kv::{Kv, Pair, Stamped, Versionstamp};
 use crate::page::{Cursor, Page, PageSize};
@@ -143,6 +144,9 @@ impl MemoryKv {
         self.held.lock().unwrap_or_else(PoisonError::into_inner)
     }
 }
+
+/// Nothing else keeps what it holds, so a read sees every write before it.
+impl Current for MemoryKv {}
 
 /// Every call answers at once, and does nothing until it is waited for.
 impl Kv for MemoryKv {

@@ -4,8 +4,8 @@ use std::sync::{Arc, Mutex};
 use lunarlight_testkit::sendable;
 
 use super::*;
-use crate::FailedKind;
 use crate::testing::{a_credential, now};
+use crate::{Current, CurrentSql, FailedKind};
 
 /// A database that keeps what it was sent and answers one row for each.
 #[derive(Default)]
@@ -28,6 +28,8 @@ impl Sql for Noted {
         ready(Ok(answers))
     }
 }
+
+impl Current for Noted {}
 
 /// Runs `statement`, as a component generic over the port does.
 async fn one(sql: impl Sql, statement: &Statement) -> Result<Vec<Answer>, StoreError> {
@@ -177,4 +179,15 @@ fn a_statement_that_begins_or_ends_a_transaction_is_refused_by_its_place() {
         let named = Statement::change("UPDATE notes SET \"end\" = 'COMMIT'", vec![]);
         assert_eq!(named.uncontrolled(1, dialect), Ok(()));
     }
+}
+
+#[test]
+fn a_current_database_whose_type_is_forgotten_is_asked_as_it_answers() {
+    let noted = Arc::new(Noted::default());
+    let sql = CurrentSql::new(Arc::clone(&noted));
+    let statement = Statement::query("SELECT $1", vec![1.into()]);
+    let answers = now(sendable(one(sql.clone(), &statement))).unwrap();
+    assert_eq!(answers, [Answer::rows(vec![vec![Value::Integer(1)]])]);
+    assert_eq!(*noted.0.lock().unwrap(), [statement]);
+    assert_eq!(format!("{sql:?}"), "CurrentSql { dialect: Postgres, .. }");
 }

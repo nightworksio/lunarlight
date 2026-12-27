@@ -31,6 +31,7 @@
 
 use std::fmt;
 
+use crate::current::Current;
 use crate::error::StoreError;
 use crate::kv::{Kv, Pair, Stamped, Versionstamp};
 use crate::migrate::{MigrateError, Migration, migrate};
@@ -218,6 +219,9 @@ impl<S: Sql> SqlKv<S> {
         }
     }
 }
+
+/// As current as its database.
+impl<S: Sql + Current> Current for SqlKv<S> {}
 
 impl<S: Sql> Kv for SqlKv<S> {
     async fn get(&self, key: &[String]) -> Result<Option<Stamped>, StoreError> {

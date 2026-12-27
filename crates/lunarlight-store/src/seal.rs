@@ -24,6 +24,7 @@ use std::fmt;
 use lunarlight_crypto::{Sealer, Sealing, SharedKey};
 use lunarlight_secret::Secret;
 
+use crate::current::Current;
 use crate::error::StoreError;
 use crate::kv::{Kv, Pair, Stamped, Versionstamp};
 use crate::page::{Cursor, Page, PageSize};
@@ -96,6 +97,9 @@ impl<K: Kv, S: Sealer> Sealed<K, S> {
         Ok(plain.expose().clone())
     }
 }
+
+/// As current as the store beneath.
+impl<K: Current, S> Current for Sealed<K, S> {}
 
 impl<K: Kv, S: Sealer> Kv for Sealed<K, S> {
     async fn get(&self, key: &[String]) -> Result<Option<Stamped>, StoreError> {
