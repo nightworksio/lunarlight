@@ -37,11 +37,14 @@ const WITHIN: Duration = Duration::from_secs(20);
 const FOCUS: &str = "document.activeElement.id";
 
 /// The parts of the page Tab stops at, in their order.
-const STOPS: [&str; 13] = [
+const STOPS: [&str; 16] = [
     "turn",
+    "order",
     "filter",
     "rows-1",
     "delete",
+    "pages-first",
+    "late",
     "tabs-one",
     "tabs-one_panel",
     "name",
@@ -265,6 +268,189 @@ fn the_list_is_walked_and_each_row_says_its_place() {
         comes(page, "the next Tab", FOCUS, &json!("delete"));
         press(page, "the list", &["Shift+Tab"]);
         comes(page, "Tab back into the list", FOCUS, &json!(next));
+    });
+}
+
+/// Has the page keep in `window.kept` whether the last key was kept from the
+/// browser, by a listener after the page's own.
+fn hear(page: &mut Page) {
+    let hears = "(window.kept = null, addEventListener('keydown', (event) => { \
+         window.kept = event.defaultPrevented; }), 0)";
+    now(page, "the keys", hears);
+}
+
+#[test]
+#[ignore = "it needs Chrome, and the page page.sh builds and serves at LUNARLIGHT_PAGE"]
+fn shift_chooses_rows_and_a_step_past_the_first_leads_to_the_filter() {
+    const CHOSEN: &str = "[document.activeElement.id, \
+         [...document.querySelectorAll('#rows > [aria-selected=\"true\"]')].map((row) => \
+         Number(row.id.slice(5)))]";
+    on_the_page("chosen", |page| {
+        reach(page, "rows-1");
+        for (keys, at, chosen) in [
+            (
+                &["Shift+ArrowDown", "Shift+ArrowDown"][..],
+                "rows-3",
+                &[1, 2, 3][..],
+            ),
+            (&["Shift+ArrowUp"][..], "rows-2", &[1, 2][..]),
+            (&["ArrowDown", "ArrowDown"][..], "rows-4", &[1, 2][..]),
+            (&["Shift+ArrowDown"][..], "rows-5", &[1, 2, 4, 5][..]),
+            (&["Space"][..], "rows-5", &[1, 2, 4][..]),
+            (&["Enter"][..], "rows-5", &[5][..]),
+            (&["Shift+Home"][..], "rows-1", &[1, 2, 3, 4, 5][..]),
+            (&["Shift+ArrowUp"][..], "rows-1", &[1, 2, 3, 4, 5][..]),
+            (&["ArrowUp"][..], "filter", &[1, 2, 3, 4, 5][..]),
+        ] {
+            press(page, "the list", keys);
+            let part = format!("the rows that are chosen, at {keys:?}");
+            comes(page, &part, CHOSEN, &json!([at, chosen]));
+        }
+        press(page, "the filter", &["Tab"]);
+        comes(page, "Tab back into the list", FOCUS, &json!("rows-1"));
+    });
+}
+
+#[test]
+#[ignore = "it needs Chrome, and the page page.sh builds and serves at LUNARLIGHT_PAGE"]
+fn links_in_a_list_stay_links_and_a_step_past_an_end_leads_on() {
+    on_the_page("links", |page| {
+        reach(page, "pages-first");
+        press(page, "the links", &["ArrowDown"]);
+        comes(page, "the next link", FOCUS, &json!("pages-second"));
+        let tree = page.tree().unwrap();
+        found(&tree, "list", "Pages");
+        let rows = tree.iter().filter(|one| one.role == "listitem").count();
+        assert_eq!(rows, 3, "the rows of the links");
+        let link = found(&tree, "link", "The second page");
+        has(link, &[("focused", "true")]);
+        press(page, "the links", &["ArrowUp", "ArrowUp"]);
+        comes(page, "past the first link", FOCUS, &json!("delete"));
+        press(page, "the links", &["Tab", "End"]);
+        comes(page, "the last link", FOCUS, &json!("pages-third"));
+        // The browser follows it by itself, as it does any link.
+        press(page, "the links", &["Enter"]);
+        comes(
+            page,
+            "the link that is followed",
+            "location.hash",
+            &json!("#third"),
+        );
+        press(page, "the links", &["ArrowDown"]);
+        comes(page, "past the last link", FOCUS, &json!("late"));
+    });
+}
+
+#[test]
+#[ignore = "it needs Chrome, and the page page.sh builds and serves at LUNARLIGHT_PAGE"]
+fn a_shortcut_leaves_a_select_its_keys_and_may_be_declined() {
+    const KEPT: &str = "[window.kept, document.activeElement.id]";
+    const NEXT: &str = "Alt+ArrowDown";
+    on_the_page("declined", |page| {
+        hear(page);
+        reach(page, "filter");
+        press(page, "the filter", &["x"]);
+        let none = "document.querySelectorAll('#rows > div').length";
+        comes(page, "a filter that leaves none", none, &json!(0));
+        press(page, "the filter", &[NEXT]);
+        let left = json!([false, "filter"]);
+        comes(page, "the shortcut that is declined", KEPT, &left);
+        press(page, "the filter", &["Backspace"]);
+        comes(page, "every message", &misplaced(5_000), &json!([[], 1]));
+        press(page, "the filter", &[NEXT]);
+        let done = json!([true, "rows-1"]);
+        comes(page, "the shortcut in a text field", KEPT, &done);
+        press(page, "the list", &["Shift+Tab", "Shift+Tab"]);
+        comes(page, "the select", FOCUS, &json!("order"));
+        press(page, "the select", &[NEXT]);
+        let left = json!([false, "order"]);
+        comes(page, "the shortcut in a select", KEPT, &left);
+    });
+}
+
+#[test]
+#[ignore = "it needs Chrome, and the page page.sh builds and serves at LUNARLIGHT_PAGE"]
+fn a_shortcut_of_leptos_may_be_declined() {
+    const KEPT: &str = "[window.kept, window.acted]";
+    on_the_page("joined", |page| {
+        let joined = "import('./built/joined_page.js').then(async (joined) => {
+            await joined.default();
+            window.acted = 0;
+            joined.shortcut('Alt+ArrowUp', () => { window.acted += 1; return window.takes; });
+            return 'listening';
+        })";
+        assert_eq!(now(page, "the shortcut", joined), "listening");
+        // What keeps the answer is to hear of the key after that listener.
+        hear(page);
+        press(page, "the page", &["Alt+ArrowUp"]);
+        comes(
+            page,
+            "the shortcut that is declined",
+            KEPT,
+            &json!([false, 1]),
+        );
+        now(page, "the shortcut", "window.takes = true");
+        press(page, "the page", &["Alt+ArrowUp"]);
+        comes(page, "the shortcut that is done", KEPT, &json!([true, 2]));
+    });
+}
+
+#[test]
+#[ignore = "it needs Chrome, and the page page.sh builds and serves at LUNARLIGHT_PAGE"]
+fn late_content_takes_the_focus_only_from_where_it_was() {
+    const LATE: &str = "[document.getElementById('late-state').textContent, \
+         document.activeElement.id]";
+    const COMES: &str = "(window.arrives(), 0)";
+    on_the_page("late", |page| {
+        // What waits for a time waits for this test instead.
+        let waits = "(window.setTimeout = (then) => { window.arrives = then; return 1; }, 0)";
+        now(page, "the wait", waits);
+        reach(page, "late");
+        press(page, "the content", &["Enter"]);
+        let coming = json!(["It is on its way", "late"]);
+        comes(page, "the content that is waited for", LATE, &coming);
+        now(page, "the content", COMES);
+        let there = json!(["It is there", "late-title"]);
+        comes(page, "the content that came", LATE, &there);
+
+        // A person who went on stays where they are.
+        reach(page, "late");
+        press(page, "the content", &["Enter"]);
+        comes(page, "the content asked for again", LATE, &coming);
+        press(page, "the content", &["Tab"]);
+        comes(page, "Tab from it", FOCUS, &json!("tabs-one"));
+        now(page, "the content", COMES);
+        let stayed = json!(["It is there", "tabs-one"]);
+        comes(page, "the content that came late", LATE, &stayed);
+
+        // Where the focus is nowhere it is the page's to move.
+        reach(page, "late");
+        press(page, "the content", &["Enter"]);
+        comes(page, "the content asked for once more", LATE, &coming);
+        now(page, "the focus", "(document.activeElement.blur(), 0)");
+        comes(page, "the focus that is nowhere", FOCUS, &json!("page"));
+        now(page, "the content", COMES);
+        comes(page, "the content with the focus nowhere", LATE, &there);
+    });
+}
+
+#[test]
+#[ignore = "it needs Chrome, and the page page.sh builds and serves at LUNARLIGHT_PAGE"]
+fn a_page_asks_its_own_machine_while_the_browser_is_offline() {
+    on_the_page("offline", |page| {
+        let asked = "import('./built/asked_page.js').then(async (asked) => {
+            await asked.default();
+            window.asked = asked.asked;
+            return [navigator.onLine, await window.asked('/index.html')];
+        })";
+        let online = json!([true, "200"]);
+        assert_eq!(now(page, "the server", asked), online);
+        // As a browser says it on a machine with no network, which reaches a
+        // server of its own all the same.
+        let offline = "(Object.defineProperty(navigator, 'onLine', { value: false }), 0)";
+        now(page, "the network", offline);
+        let asked = "window.asked('/index.html').then((answer) => [navigator.onLine, answer])";
+        assert_eq!(now(page, "the server", asked), json!([false, "200"]));
     });
 }
 
@@ -602,7 +788,10 @@ fn each_part_has_its_role_its_name_and_its_states() {
         );
         found(&tree, "textbox", "Only messages with");
         let list = found(&tree, "listbox", "Five thousand messages");
-        has(list, &[("orientation", "vertical")]);
+        has(
+            list,
+            &[("orientation", "vertical"), ("multiselectable", "true")],
+        );
         let row = found(&tree, "option", "Message 1");
         has(row, &[("focusable", "true"), ("selected", "false")]);
         let tabs = found(&tree, "tablist", "Chapters");
