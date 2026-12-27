@@ -124,8 +124,6 @@ fn a_tool_is_wired_to_what_each_of_its_extractors_is() {
 
 #[test]
 fn it_prints_nothing_of_a_call() {
-    let shown = format!("{:?}", Input("hunter2"));
-    assert!(!shown.contains("hunter2") && shown.starts_with("Input("));
     let failed = Called::failed(ToolError::shown("hunter2"));
     assert_eq!(format!("{failed:?}"), "Called(running)");
     let refused = Called::refused(Refusal::NotFound);

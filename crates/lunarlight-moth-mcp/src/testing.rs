@@ -1,7 +1,7 @@
 //! What the tests share: the types of a tool's arguments and of what it
 //! gives.
 
-use lunarlight_moth_contract::Typed;
+use lunarlight_typed::Typed;
 use serde::{Deserialize, Serialize};
 
 /// The arguments of the tests' tool.

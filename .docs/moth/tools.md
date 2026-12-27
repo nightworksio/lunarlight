@@ -75,7 +75,7 @@ it. A page of another site that may call is named with `Mcp::origin`.
 `?` on any error hides it: the client reads that the tool failed, and your
 log says why. Write `ToolError::shown` for words an assistant should read:
 
-<!-- from: crates/lunarlight-moth-mcp/src/gives.rs -->
+<!-- from: crates/lunarlight-mcp/src/typed/gives.rs -->
 
 ```rust
 async fn seats(flight: &str) -> Result<String, ToolError> {

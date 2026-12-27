@@ -31,9 +31,9 @@ use std::sync::Arc;
 use lunarlight_http::local::Listening;
 use lunarlight_mcp::{Info, Limits};
 use lunarlight_moth::{App, Holds, Part, TestHost};
-use lunarlight_moth_contract::Typed;
 use lunarlight_moth_mcp::{About, Anyone, Input, Mcp, Mounted, ToolError};
 use lunarlight_testkit::answered;
+use lunarlight_typed::Typed;
 use serde::Deserialize;
 
 /// What the application holds: the cities where it rains.
@@ -147,11 +147,13 @@ is dropped where the host drops the answer it was working out.
 ## Its place
 
 A feature crate is a part an application may leave out, builds for both
-wasm32 targets, and reaches no runtime. This one names Moth's core,
-`lunarlight-moth-contract`, whose `Typed`
-is what a schema comes from, and the components. It stands a rank above
-the other feature crates in the architecture table, and
-`lunarlight-moth-contract` does not return the edge.
+wasm32 targets, and reaches no runtime. This one names Moth's core and the
+components. What a tool is listed as, takes and gives is `lunarlight-mcp`'s
+`typed`, whose names it hands on, so a function without extractors is a
+tool of a program that is no application of Moth's too.
+
+A type says its schema as `lunarlight-typed`'s `Typed`, which
+`lunarlight-moth-contract` hands on.
 
 With the `problem` feature, on by default as Moth's core has it, an
 `McpError` explains itself as a `lunarlight_problem::Problem` under the

@@ -6,8 +6,8 @@
 
 use lunarlight_problem::{Code, Explain, Problem};
 
-use crate::error::{McpError, McpErrorKind};
-use crate::gives::ToolError;
+use super::error::{McpError, McpErrorKind};
+use super::gives::ToolError;
 
 /// An error by what is to be mended where the tool is listed.
 impl Explain for McpError {

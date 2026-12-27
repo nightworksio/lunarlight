@@ -36,6 +36,9 @@ hands it messages.
 - `http` judges a request of the streamable HTTP transport by its
   method and its headers, draws a session's id, and numbers the events
   of a stream so a client that lost it is sent what it missed.
+- With the `typed` feature, which is off by default, `typed` lists a tool
+  by the types of its arguments and of what it gives, and reads and writes
+  the two through serde.
 - An `Error` names its `Reason` by the word every language uses, and
   holds nothing of a message. With the `problem` feature, which is off
   by default, it explains itself as a `lunarlight_problem::Problem`.

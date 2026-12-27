@@ -66,12 +66,10 @@ pub(super) const MOTH: &[Component] = &[
         outside: Some(&["http"]),
         ..core("lunarlight-moth-locale", Layer::MothFeatures)
     },
-    // Tools for assistants read a tool's arguments and write what it gives
-    // by the schemas of the contract's `Typed`, so they stand a rank above
-    // the contract.
+    // Tools for assistants, each an `async fn` whose arguments are read
+    // through `serde` as `mcp`'s `typed` reads them.
     Component {
-        rank: 1,
-        outside: Some(&["http", "serde", "serde_json"]),
+        outside: Some(&["http", "serde"]),
         ..core("lunarlight-moth-mcp", Layer::MothFeatures)
     },
     // Its hosts, the one kind of crate of Moth that names a runtime: each

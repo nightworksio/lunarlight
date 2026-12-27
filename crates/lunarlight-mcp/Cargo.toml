@@ -12,7 +12,11 @@ publish.workspace = true
 [features]
 # `Error` converts into a `lunarlight_problem::Problem`. Off by default, so
 # that taking this crate never brings in the error model.
-problem = ["dep:lunarlight-problem"]
+problem = ["dep:lunarlight-problem", "lunarlight-typed?/problem"]
+# `typed`, which lists a tool by the types of its arguments and of what it
+# gives, and reads and writes the two through serde. Off by default, so that
+# taking this crate never brings in serde.
+typed = ["dep:lunarlight-typed", "dep:serde", "dep:serde_json", "lunarlight-json/serde"]
 
 [dependencies]
 # The bytes of an image, a sound or a resource written as base64, and a
@@ -36,11 +40,19 @@ lunarlight-schema.workspace = true
 lunarlight-secret.workspace = true
 # Each event of a stream, written so that no message starts a field.
 lunarlight-sse.workspace = true
+# The schema a type says beside it, which a tool is listed by.
+lunarlight-typed = { workspace = true, optional = true }
+# A call's arguments read into a type of the application's, and what a tool
+# gives written from one.
+serde = { workspace = true, optional = true }
+serde_json = { workspace = true, optional = true }
 
 [dev-dependencies]
 # The tables the twins read, written, random bytes the tests chose, and the
 # runner of the shared vectors.
 lunarlight-testkit = { workspace = true, features = ["described", "rand", "tables", "vectors"] }
+# The types the tests' tools take and give.
+serde = { workspace = true, features = ["derive", "std"] }
 serde_json.workspace = true
 
 [lints]

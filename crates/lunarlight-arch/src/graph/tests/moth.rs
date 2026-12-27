@@ -111,17 +111,15 @@ fn moth_names_the_components_and_nothing_above_them() {
     );
 }
 
-/// SPEC 2.4: the tools read their types as the contract does, so they stand
-/// a rank above it, and the contract does not return the edge.
+/// SPEC 2.4: the tools have their types from the kit, as the contract does, so
+/// neither names the other.
 #[test]
-fn moth_s_tools_name_the_contract_whose_types_they_read_and_it_does_not_return_it() {
-    let named = with_each(&[("lunarlight-moth-mcp", "lunarlight-moth-contract")]);
-    assert_eq!(violations(&TABLE, &named), []);
-    let returned = with_each(&[("lunarlight-moth-contract", "lunarlight-moth-mcp")]);
-    assert_eq!(
-        violations(&TABLE, &returned),
-        [sideways("lunarlight-moth-contract", "lunarlight-moth-mcp")]
-    );
+fn moth_s_tools_and_its_contract_name_neither_the_other() {
+    let (tools, contract) = ("lunarlight-moth-mcp", "lunarlight-moth-contract");
+    for (from, to) in [(tools, contract), (contract, tools)] {
+        let named = with_each(&[(from, to)]);
+        assert_eq!(violations(&TABLE, &named), [sideways(from, to)]);
+    }
 }
 
 /// SPEC 2.4: Moth's core and its feature crates take a port and let the

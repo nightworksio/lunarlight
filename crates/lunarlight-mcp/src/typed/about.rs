@@ -1,6 +1,6 @@
 //! What a tool is listed as.
 
-use lunarlight_mcp::Hints;
+use crate::server::Hints;
 
 /// What a tool is listed as: its name, what it does in the words an
 /// assistant chooses it by, and what it does to the world.
@@ -13,10 +13,10 @@ use lunarlight_mcp::Hints;
 /// check of the tool's own.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct About {
-    pub(crate) name: String,
-    pub(crate) title: Option<String>,
-    pub(crate) description: String,
-    pub(crate) hints: Hints,
+    pub(super) name: String,
+    pub(super) title: Option<String>,
+    pub(super) description: String,
+    pub(super) hints: Hints,
 }
 
 impl About {
@@ -58,6 +58,12 @@ impl About {
             description: description.to_owned(),
             hints: hints.open_world(false),
         }
+    }
+
+    /// The tool's name.
+    #[must_use]
+    pub fn name(&self) -> &str {
+        &self.name
     }
 
     /// The same, shown to people as `title`.
@@ -114,6 +120,7 @@ mod tests {
             ),
             ("forecast", "Says the weather.", Some("Forecast"))
         );
+        assert_eq!(about.name(), "forecast");
         assert_eq!(About::reads("a", "b").title, None);
     }
 }

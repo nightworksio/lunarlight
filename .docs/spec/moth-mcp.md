@@ -5,8 +5,10 @@ is made of; this part says how an assistant calls its functions, by the
 [Model Context Protocol](https://modelcontextprotocol.io/specification/2026-07-28).
 
 `mcp` reads each message and writes each answer, as
-[its specification](l2.md) says. `moth-mcp` joins it to an application, a
-rank above `moth-contract`, whose `Typed` gives a tool its schema.
+[its specification](l2.md) says. `moth-mcp` joins it to an application. What
+a tool is listed as, takes and gives is `mcp`'s own `typed` module, whose
+names the crate hands on, and the `typed` component's `Typed` gives a tool
+its schema.
 
 ## A tool
 

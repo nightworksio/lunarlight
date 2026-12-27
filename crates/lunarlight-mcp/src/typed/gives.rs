@@ -4,9 +4,13 @@ use std::any::type_name;
 use std::error::Error;
 use std::fmt;
 
-use lunarlight_mcp::{Content, ToolResult};
-use lunarlight_moth_contract::{Described, Typed};
+use lunarlight_typed::{Described, Typed};
 use serde::Serialize;
+
+use crate::content::{Content, ToolResult};
+
+/// What a client reads of a tool that failed for a reason it is not told.
+const FAILED: &str = "The tool failed.";
 
 /// What a tool answers with: nothing, a text, a [`Structured`] value, a
 /// [`ToolResult`] of any blocks the protocol has, or a `Result` of one of
@@ -117,7 +121,7 @@ impl<T: Typed + Serialize> Gives for Structured<T> {
 /// application wrote for the assistant to read and correct itself by.
 ///
 /// ```
-/// use lunarlight_moth_mcp::ToolError;
+/// use lunarlight_mcp::typed::ToolError;
 ///
 /// async fn seats(flight: &str) -> Result<String, ToolError> {
 ///     let number: u16 = match flight.strip_prefix("KL") {
@@ -160,19 +164,29 @@ impl ToolError {
     }
 
     /// What its client reads, where it reads anything.
-    pub(crate) const fn text(&self) -> Option<&str> {
+    #[must_use]
+    pub const fn text(&self) -> Option<&str> {
         match &self.0 {
             Why::Shown(text) => Some(text.as_str()),
             Why::Hidden(_) => None,
         }
     }
 
-    /// What its log says, where its client reads nothing.
-    pub(crate) fn error(&self) -> Option<&(dyn Error + 'static)> {
+    /// What its log says, where its client reads nothing. Its words are a
+    /// library's, which may quote a credential, so a log redacts them.
+    #[must_use]
+    pub fn error(&self) -> Option<&(dyn Error + 'static)> {
         match &self.0 {
             Why::Shown(_) => None,
             Why::Hidden(error) => Some(&**error),
         }
+    }
+
+    /// What the tool gives its client: that it failed, in the words it is
+    /// [`shown`](Self::shown) or in none of the error's.
+    #[must_use]
+    pub fn told(&self) -> ToolResult {
+        ToolResult::new(vec![Content::text(self.text().unwrap_or(FAILED))]).failed()
     }
 }
 

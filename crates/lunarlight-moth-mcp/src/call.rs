@@ -1,38 +1,16 @@
 //! What a tool is: an `async fn` whose arguments are what the client gave
 //! and what the application holds.
 
-use std::any::type_name;
 use std::fmt;
 use std::future::Future;
 use std::sync::Arc;
 
-use lunarlight_json::strict::{self, Mark, Unread};
 use lunarlight_mcp::ToolResult;
+use lunarlight_mcp::typed::{Gives, Input, ToolError};
 use lunarlight_moth::{Answer, Answered, Extract, Incoming, Wiring};
-use lunarlight_moth_contract::{Described, Typed};
 use lunarlight_port::Boxed;
+use lunarlight_typed::{Described, Typed};
 use serde::de::DeserializeOwned;
-
-use crate::gives::{Gives, ToolError};
-
-/// The arguments a client called a tool with, read as a `T`: the first
-/// argument of a tool that takes any.
-///
-/// The tool is listed with [`Typed::SCHEMA`], and a call's arguments are
-/// held to it before the tool runs, each `format` among it, so what a tool
-/// is handed is what its schema says. Arguments that are off it are the
-/// tool's own failure, which says where and by which keyword, so that an
-/// assistant corrects them.
-#[derive(Clone, Copy, Default, PartialEq, Eq, Hash)]
-pub struct Input<T>(pub T);
-
-/// The type it holds alone: its value is the client's, which may carry a
-/// credential.
-impl<T> fmt::Debug for Input<T> {
-    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
-        write!(f, "Input({})", type_name::<T>())
-    }
-}
 
 /// Says that a tool's first argument is the client's own, an [`Input`].
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -79,7 +57,7 @@ impl<C, T: Typed + DeserializeOwned> First<C, ByInput> for Input<T> {
         incoming: &Incoming,
         _: &Arc<C>,
     ) -> Result<Result<Self, ToolError>, Answered> {
-        Ok(read(arguments, incoming).map_err(ToolError::from))
+        Ok(Self::read(arguments, incoming.limits().most_json()))
     }
 }
 
@@ -174,13 +152,6 @@ impl Called {
     fn refused(refused: impl Answer) -> Self {
         Self(Reached::Refused(refused.answer()))
     }
-}
-
-/// `arguments` read as a `T`, within what the application reads of a body.
-/// They meet `T`'s schema, so one that is no `T` is the application's to
-/// mend, and its failure is one no client reads.
-fn read<T: DeserializeOwned>(arguments: &str, incoming: &Incoming) -> Result<Input<T>, Unread> {
-    strict::unique(arguments, incoming.limits().most_json(), Mark::Refused).map(Input)
 }
 
 impl<C, F, Fut> Call<C, ()> for F

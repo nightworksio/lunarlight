@@ -9,7 +9,8 @@ use http::header::ORIGIN;
 use lunarlight_http::local::Listening;
 use lunarlight_http::{Headers, Method, Response};
 use lunarlight_mcp::http::Gate;
-use lunarlight_mcp::{Content, Outcome, Server, Ticket, ToolResult};
+use lunarlight_mcp::typed::ToolError;
+use lunarlight_mcp::{Outcome, Server, Ticket, ToolResult};
 use lunarlight_moth::{
     Answer, Answered, Answering, EventStream, Events, Extract, Handler, Incoming, Logger,
     MOST_WAITING, Publisher, Refusal, Unsent, Wiring, exception, field,
@@ -18,14 +19,9 @@ use lunarlight_port::Boxed;
 use lunarlight_sse::Frame;
 
 use crate::call::Reached;
-use crate::gives::ToolError;
 use crate::post::{Engine, Post, Question, engine, written};
 use crate::progress::Progress;
 use crate::server::{Listed, Mcp};
-
-/// What a client reads of a tool that failed, where the application does
-/// not say what.
-const FAILED: &str = "The tool failed.";
 
 /// What the log says where the protocol, or an event, does not take what a
 /// tool gave.
@@ -170,8 +166,7 @@ fn outcome(logger: &Logger, given: Result<ToolResult, ToolError>) -> Outcome {
     if let Some(error) = error.error() {
         logger.with([exception(error)]).error("a tool failed");
     }
-    let text = error.text().unwrap_or(FAILED);
-    Outcome::Tool(ToolResult::new(vec![Content::text(text)]).failed())
+    Outcome::Tool(error.told())
 }
 
 /// `response` as Moth answers with one.

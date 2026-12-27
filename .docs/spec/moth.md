@@ -730,9 +730,9 @@ The notices of its sign-in go through one by [`signin-mailer`](l3-signin.md),
 a component too, whose `Notifier` an application makes the outbox of
 `Passwords` and `MagicLinks` over.
 
-A feature crate names no other but [`moth-mcp`](moth-mcp.md), a rank above
-the rest, which names `moth-contract` and reads its types as that does.
-`moth-contract` does not name it back.
+A feature crate names no other. [`moth-mcp`](moth-mcp.md) and
+`moth-contract` both read an application's types, and each has them from the
+`typed` component.
 
 ## Observing
 

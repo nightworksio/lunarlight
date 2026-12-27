@@ -6,20 +6,11 @@ use std::sync::Arc;
 use std::time::Duration;
 
 use lunarlight_http::local::Listening;
-use lunarlight_mcp::{Info, Limits, Server, Tool};
+use lunarlight_mcp::typed::{About, McpError};
+use lunarlight_mcp::{Info, Limits, Server};
 use lunarlight_moth::{Incoming, Wiring};
-use lunarlight_moth_contract::Described;
 
-use crate::about::About;
 use crate::call::{Call, Called};
-use crate::error::{McpError, McpErrorKind};
-
-/// The schema of the arguments of a tool that takes none, which is the
-/// object with no member, as the protocol recommends one is written.
-const NOTHING: &str = r#"{"type":"object","additionalProperties":false}"#;
-
-/// The most bytes of a tool's name, as the protocol asks.
-const MOST_NAME: usize = 128;
 
 /// The tools of an application whose context is `C`, which
 /// [`Mounted::mcp`](crate::Mounted::mcp) mounts at a route.
@@ -116,7 +107,7 @@ impl<C: 'static> Mcp<C> {
     /// ```
     /// use lunarlight_http::local::Listening;
     /// use lunarlight_mcp::{Info, Limits};
-    /// use lunarlight_moth_contract::Typed;
+    /// use lunarlight_typed::Typed;
     /// use lunarlight_moth_mcp::{About, Input, Mcp};
     /// use serde::Deserialize;
     ///
@@ -143,45 +134,18 @@ impl<C: 'static> Mcp<C> {
     ///
     /// # Errors
     ///
-    /// [`McpErrorKind::Name`] where its name is not one a tool has,
-    /// [`McpErrorKind::Schema`] where one of the two types has no schema of
-    /// an object, and [`McpErrorKind::Unlisted`] where a tool of its name is
-    /// listed, or as many as the limits take.
+    /// The [`McpError`] of a tool whose name is not one, of a type that has no
+    /// schema of an object, or of a tool there is no room for, as
+    /// [`Server::typed`] says.
     pub fn tool<F, Args>(mut self, about: About, call: F) -> Result<Self, McpError>
     where
         F: Call<C, Args>,
     {
-        let About {
-            name,
-            title,
-            description,
-            hints,
-        } = about;
-        if !is_name(&name) {
-            return Err(McpError::name(&name));
-        }
-        let document = |described: &Described| {
-            let document = described.document();
-            document.map_err(|error| McpError::of(McpErrorKind::Schema, &name, error))
-        };
-        let input = match F::takes() {
-            Some(described) => document(&described)?,
-            None => NOTHING.to_owned(),
-        };
-        let mut tool = Tool::new(&name, &input)
-            .asserting_formats()
-            .description(&description)
-            .hints(hints);
-        if let Some(title) = &title {
-            tool = tool.title(title);
-        }
-        if let Some(described) = F::promises() {
-            tool = tool.output(&document(&described)?);
-        }
+        let name = about.name().to_owned();
+        let (takes, promises) = (F::takes(), F::promises());
         self.server = self
             .server
-            .tool(tool)
-            .map_err(|error| McpError::of(McpErrorKind::Unlisted, &name, error))?;
+            .typed(about, takes.as_ref(), promises.as_ref())?;
         self.wiring = self.wiring.and(F::wiring());
         let call = Arc::new(call);
         self.tools.push(Listed {
@@ -192,13 +156,6 @@ impl<C: 'static> Mcp<C> {
         });
         Ok(self)
     }
-}
-
-/// Whether `name` is one the protocol asks a tool to have, which a header
-/// carries as it is.
-fn is_name(name: &str) -> bool {
-    let takes = |byte: u8| byte.is_ascii_alphanumeric() || matches!(byte, b'_' | b'-' | b'.');
-    !name.is_empty() && name.len() <= MOST_NAME && name.bytes().all(takes)
 }
 
 #[cfg(test)]

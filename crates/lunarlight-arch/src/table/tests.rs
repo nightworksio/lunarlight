@@ -565,7 +565,7 @@ fn every_rank_above_the_engines_is_the_one_spec_2_2_writes() {
             ("webhook-sender", 4),
         ]
     );
-    assert_eq!(ranked(Layer::MothFeatures), [("moth-mcp", 1)]);
+    assert_eq!(ranked(Layer::MothFeatures), []);
     assert_eq!(
         ranked(Layer::Bindings),
         [("php", 1), ("c", 1), ("python", 1), ("wasm", 1), ("wit", 1)]
@@ -729,7 +729,7 @@ fn every_crate_of_moth_lists_its_outside_crates_and_only_a_host_a_runtime() {
             ("lunarlight-moth-files", &["http"][..]),
             ("lunarlight-moth-spa", &["http"][..]),
             ("lunarlight-moth-locale", &["http"][..]),
-            ("lunarlight-moth-mcp", &["http", "serde", "serde_json"][..]),
+            ("lunarlight-moth-mcp", &["http", "serde"][..]),
             (
                 "lunarlight-moth-tokio",
                 &["http", "hyper", "hyper-util", "tokio", "tokio-rustls"][..]

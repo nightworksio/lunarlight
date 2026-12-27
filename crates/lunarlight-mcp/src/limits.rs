@@ -192,8 +192,10 @@ impl Limits {
         self.held
     }
 
-    /// The limits `json` reads one message within.
-    pub(crate) const fn json(self) -> lunarlight_json::Limits {
+    /// The limits `lunarlight-json` reads one message within, and the
+    /// arguments of a call again.
+    #[must_use]
+    pub const fn json(self) -> lunarlight_json::Limits {
         lunarlight_json::Limits::new()
             .bytes(self.bytes)
             .depth(self.depth)

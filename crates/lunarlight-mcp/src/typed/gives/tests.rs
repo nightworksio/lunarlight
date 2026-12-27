@@ -1,7 +1,7 @@
 use std::collections::BTreeMap;
 
 use super::*;
-use crate::testing::{City, Forecast};
+use crate::typed::testing::{City, Forecast};
 
 fn given(gives: impl Gives) -> ToolResult {
     gives.given().unwrap()
@@ -77,5 +77,18 @@ fn an_error_is_hidden_and_a_text_of_the_application_s_is_shown() {
     assert_eq!(
         worded.error().map(ToString::to_string).as_deref(),
         Some("the store is down")
+    );
+}
+
+#[test]
+fn a_client_is_told_that_a_tool_failed_and_why_where_it_is_shown() {
+    let told = |text: &str| ToolResult::new(vec![Content::text(text)]).failed();
+    assert_eq!(
+        ToolError::shown("Name a city.").told(),
+        told("Name a city.")
+    );
+    assert_eq!(
+        ToolError::hidden("hunter2").told(),
+        told("The tool failed.")
     );
 }

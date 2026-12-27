@@ -43,7 +43,7 @@ pub struct McpError {
 
 impl McpError {
     /// The refusal of a tool whose name is `tool`, which is none.
-    pub(crate) fn name(tool: &str) -> Self {
+    pub(super) fn name(tool: &str) -> Self {
         Self {
             kind: McpErrorKind::Name,
             tool: tool.to_owned(),
@@ -52,7 +52,7 @@ impl McpError {
     }
 
     /// The refusal of the tool `tool`, of `kind`, as `source` says.
-    pub(crate) fn of(
+    pub(super) fn of(
         kind: McpErrorKind,
         tool: &str,
         source: impl Error + Send + Sync + 'static,

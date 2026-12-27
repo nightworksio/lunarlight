@@ -3151,6 +3151,8 @@ dependencies = [
  "lunarlight-secret",
  "lunarlight-sse",
  "lunarlight-testkit",
+ "lunarlight-typed",
+ "serde",
  "serde_json",
 ]
 
@@ -3400,17 +3402,14 @@ version = "0.0.0"
 dependencies = [
  "http",
  "lunarlight-http",
- "lunarlight-json",
  "lunarlight-mcp",
  "lunarlight-moth",
- "lunarlight-moth-contract",
  "lunarlight-port",
- "lunarlight-problem",
  "lunarlight-sse",
  "lunarlight-store",
  "lunarlight-testkit",
+ "lunarlight-typed",
  "serde",
- "serde_json",
 ]
 
 [[package]]

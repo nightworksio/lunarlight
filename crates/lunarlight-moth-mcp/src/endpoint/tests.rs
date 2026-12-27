@@ -132,8 +132,8 @@ fn a_tool_is_listed_by_its_types_and_what_it_does() {
     let (status, listed) = said(&host(), post(&body, &headers));
     assert_eq!(status, 200);
     let (city, rain) = (
-        <City as lunarlight_moth_contract::Typed>::SCHEMA,
-        <Forecast as lunarlight_moth_contract::Typed>::SCHEMA,
+        <City as lunarlight_typed::Typed>::SCHEMA,
+        <Forecast as lunarlight_typed::Typed>::SCHEMA,
     );
     for tool in [
         format!(
