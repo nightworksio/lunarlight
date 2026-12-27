@@ -3,6 +3,10 @@ package egress
 import (
 	"encoding/json"
 	"errors"
+	"fmt"
+	"io"
+	"log/slog"
+	"strings"
 
 	lunarlight "github.com/nightworksio/lunarlight-go"
 	"github.com/nightworksio/lunarlight-go/internal/lend"
@@ -179,6 +183,29 @@ type Passed struct {
 	Addresses []string
 }
 
+// String names the connection by the host or by the URL without its
+// credentials, as [secret.Text.WithoutCredentials] shows it, and by the
+// addresses it may be made to.
+func (p Passed) String() string {
+	place := p.Host
+	if place == "" {
+		place = p.URL.WithoutCredentials()
+	}
+	return "Passed(" + strings.Join(append([]string{place}, p.Addresses...), ", ") + ")"
+}
+
+// GoString is as String.
+func (p Passed) GoString() string { return p.String() }
+
+// Format writes String, whatever the verb.
+func (p Passed) Format(state fmt.State, _ rune) { _, _ = io.WriteString(state, p.String()) }
+
+// MarshalJSON writes String.
+func (p Passed) MarshalJSON() ([]byte, error) { return json.Marshal(p.String()) }
+
+// LogValue is String.
+func (p Passed) LogValue() slog.Value { return slog.StringValue(p.String()) }
+
 // passedOf is what passed as the engine answers it, the URL plain or in
 // pieces, each secret by its place among secrets.
 func passedOf(f *native.Frame, secrets []secret.Secret) (Passed, error) {
@@ -270,6 +297,25 @@ type Handshake struct {
 	Cleartext bool
 	Held      []string
 }
+
+// String names the handshake by its URL without the URL's credentials, as
+// [secret.Text.WithoutCredentials] shows it: a `?token=` given as plain
+// text is not shown either.
+func (h Handshake) String() string {
+	return "Handshake(" + h.URL.WithoutCredentials() + ")"
+}
+
+// GoString is as String.
+func (h Handshake) GoString() string { return h.String() }
+
+// Format writes String, whatever the verb.
+func (h Handshake) Format(state fmt.State, _ rune) { _, _ = io.WriteString(state, h.String()) }
+
+// MarshalJSON writes String.
+func (h Handshake) MarshalJSON() ([]byte, error) { return json.Marshal(h.String()) }
+
+// LogValue is String.
+func (h Handshake) LogValue() slog.Value { return slog.StringValue(h.String()) }
 
 // lookedUp is what the call name comes to, with every name it looks up
 // answered by resolve.
