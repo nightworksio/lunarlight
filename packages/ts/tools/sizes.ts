@@ -296,8 +296,9 @@ const BUDGETS: Readonly<Record<string, number>> = {
     // of typed parts, a limit's fields and a route's retirement. Raised near
     // 1,850 for how long an answer is kept, by typed directives that do not contradict, and a
     // request's conditions weighed. Raised for a `Link` read whole, each URL in it shown as one, and
-    // for a credential among the sub-protocols of a handshake.
-    http: 32_900,
+    // for a credential among the sub-protocols of a handshake. Raised for a refused credential as a
+    // message.
+    http: 33_300,
     // The reader of a calendar's content lines, its events and their times, the writer with its
     // escapes and folds, and what each refusal says; recurrence rules read and walked period by
     // period, the file's own zones, the expansion with its exceptions and overrides, and the

@@ -6,3 +6,8 @@ sentences = ["cache_control", "explained", "form", "multipart"]
 [[written]]
 language = "rust"
 file = "src/messages.rs"
+
+[[written]]
+language = "typescript"
+file = "../../packages/ts/http/src/messages.ts"
+groups = ["credential"]

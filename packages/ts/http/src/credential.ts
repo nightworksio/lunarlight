@@ -4,9 +4,11 @@
 // cut short by another and trimmed by a third; one checked here is sent the same way by each.
 
 import { RefusedAt } from '@nightworksio/lunarlight-bytes';
+import type { Message } from '@nightworksio/lunarlight-said';
 import { type Secret, SecretText, inspectedAsRedacted } from '@nightworksio/lunarlight-secret';
 
 import { unwrittenAt } from './field.ts';
+import { credentialRefused } from './messages.ts';
 
 /** What makes a text no credential a header carries as it is, by its name in every language. */
 export type CredentialKind = 'empty' | 'character';
@@ -53,6 +55,11 @@ export class Credential {
         'No request carries it, so it is sent nowhere.',
         'Give it as it was issued, of printable ASCII and spaces with no space or line end at either end, as the detail says.',
     ];
+
+    /** {@link REFUSED} as a message, for a component whose own error is one. */
+    static refused(): Message {
+        return credentialRefused();
+    }
 
     readonly #secret: Secret;
 

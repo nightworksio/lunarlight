@@ -60,6 +60,8 @@ test("a component's refusal is said in one sentence naming nothing of it", () =>
     expect(Credential.REFUSED).toBe(
         'the credential is empty, or holds a character its header cannot carry as it is written',
     );
+    expect(Credential.refused().english).toBe(Credential.REFUSED);
+    expect(Credential.refused().said.id).toBe('http.credential.refused');
     const [what, means, todo] = Credential.EXPLAINED;
     expect(what).toBe('A credential could not be carried in a header as it is.');
     expect(means).toBe('No request carries it, so it is sent nowhere.');
