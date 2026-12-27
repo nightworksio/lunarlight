@@ -156,6 +156,14 @@ impl Withholder {
     pub fn without_credentials(&self, value: BinarySlice<u8>) -> String {
         self.rules().without_credentials(&text(value))
     }
+
+    /// A path held without its address, such as a request's target, with
+    /// every place it can carry a credential in withheld, as
+    /// `withoutCredentials()` withholds them in the whole address.
+    #[php(sensitive(path))]
+    pub fn path_without_credentials(&self, path: BinarySlice<u8>) -> String {
+        self.rules().path_without_credentials(&text(path))
+    }
 }
 
 impl Withholder {

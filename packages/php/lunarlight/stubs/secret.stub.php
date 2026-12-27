@@ -567,5 +567,9 @@ namespace Lunarlight\Secret {
         public function withoutCredentials(#[SensitiveParameter] string $value): string
         {
         }
+
+        public function pathWithoutCredentials(#[SensitiveParameter] string $path): string
+        {
+        }
     }
 }

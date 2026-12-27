@@ -29,6 +29,7 @@ final class SecretVectorsTest extends VectorsTestCase
             $input->has('hosts') => self::boundRead($input),
             $input->has('pieces') => ['ok' => self::whole($input)],
             $input->has('address') => ['ok' => self::textOf($input->objects('address'))->withoutCredentials()],
+            $input->has('path') => ['ok' => Withholder::standard()->pathWithoutCredentials($input->text('path'))],
             $input->has('bound') => ['ok' => self::boundSent($input)],
             $input->has('redaction') => ['ok' => Secret::redaction($input->maybe('redaction'))],
             $input->has('expires') => ['ok' => ['expired' => self::expired($input)]],

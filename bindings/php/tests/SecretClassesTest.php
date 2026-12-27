@@ -392,6 +392,7 @@ final class SecretClassesTest extends TestCase
         self::assertSame("a\ntoken: [REDACTED]", $standard->withheldText("a\r\ntoken: abc123\n"));
         self::assertSame('https://host/x?[REDACTED]', $standard->withoutQuery('https://host/x?key=1'));
         self::assertSame('https://[REDACTED]@host/', $standard->withoutCredentials('https://ana:x@host/'));
+        self::assertSame('/tokens/[REDACTED]?[REDACTED]', $standard->pathWithoutCredentials('/tokens/x?a'));
         self::assertSame('token: [REDACTED]', $standard->excerpt('token: a b', 8));
         self::assertSame('é€', $standard->excerpt('é€😀', 2));
         self::assertSame('abc', $standard->excerpt('abc', PHP_INT_MAX));
