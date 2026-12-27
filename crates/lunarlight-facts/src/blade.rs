@@ -22,6 +22,11 @@
 //! | what a `<script>` or a `<style>` holds | nothing |
 //! | `@verbatim … @endverbatim`, `@{{ … }}`, `@@name` | text |
 //!
+//! It is read as `BladeCompiler` of Laravel 9 to 13 compiles it, up to
+//! 13.49.0: the tags of components first, and then the directives and the
+//! echoes of the whole template, which knows nothing of HTML. So a directive
+//! in the attribute of an element is one, and one in a component's is text.
+//!
 //! Blade takes a comment out of a template before it reads the rest, so one
 //! gives nothing but itself wherever it stands: between the attributes of a
 //! component, in an echo or in a string too. Only the text of `@verbatim`
@@ -127,8 +132,9 @@ struct Reader<'template> {
     /// arguments of a directive Blade does not know, which it writes out
     /// whole.
     plain: usize,
-    /// The ends of escaped echoes that are nowhere after a byte.
-    missing: Vec<(&'static str, usize)>,
+    /// What closes an echo or a block: its text, the byte it was last
+    /// searched for from, and where it is first after that, if anywhere.
+    closes: Vec<(&'static str, usize, Option<usize>)>,
     /// What is no text, though Blade's syntax in it is read: the inside of
     /// a comment of HTML, a script or a style sheet.
     hidden: Range<usize>,
@@ -168,7 +174,7 @@ impl<'template> Reader<'template> {
             facts: Facts::default(),
             text: 0,
             plain: 0,
-            missing: Vec::new(),
+            closes: Vec::new(),
             hidden: 0..0,
         }
     }
@@ -195,13 +201,7 @@ impl<'template> Reader<'template> {
         } else if rest.starts_with("@{!!") {
             self.escaped(at, "@{!!", "!!}")
         } else if rest.starts_with("@@") {
-            // `@@if` is written out as `@if`.
-            let end = self.word_end(at.saturating_add(2));
-            if end > at.saturating_add(2) {
-                end
-            } else {
-                at.saturating_add(1)
-            }
+            self.doubled(at)
         } else if rest.starts_with('@') && at >= self.plain && !self.word(at.wrapping_sub(1)) {
             self.directive(at)
         } else if rest.starts_with("<?php") || rest.starts_with("<?=") {
@@ -305,24 +305,40 @@ impl<'template> Reader<'template> {
         self.source.len()
     }
 
+    /// Where to go on after the `@@` at `at`: `@@if` is written out as `@if`,
+    /// and before anything but a word the second may escape an echo.
+    fn doubled(&self, at: usize) -> usize {
+        let word = at.saturating_add(2);
+        let end = self.word_end(word);
+        if end > word {
+            end
+        } else {
+            at.saturating_add(1)
+        }
+    }
+
+    /// Where `close` is next, from `start`. What the last search for it found
+    /// is kept, so that many openings before one close, or before none, are
+    /// not each a search.
+    fn next_close(&mut self, start: usize, close: &'static str) -> Option<usize> {
+        let found = self.closes.iter().find(|(text, from, end)| {
+            *text == close && *from <= start && end.is_none_or(|end| start <= end)
+        });
+        if let Some((.., end)) = found {
+            return *end;
+        }
+        let end = self.find(start, close);
+        self.closes.retain(|(text, ..)| *text != close);
+        self.closes.push((close, start, end));
+        end
+    }
+
     /// Text that Blade writes out as it is, from `open` at `at` up to
-    /// `close`. Without a close, the opening alone is text, and the next
-    /// one is not searched for again.
+    /// `close`. Without a close, the opening alone is text.
     fn escaped(&mut self, at: usize, open: &str, close: &'static str) -> usize {
         let start = at.saturating_add(open.len());
-        let missing = self
-            .missing
-            .iter()
-            .any(|(text, from)| *text == close && *from <= start);
-        if missing {
-            return start;
-        }
-        if let Some(end) = self.find(start, close) {
-            end.saturating_add(close.len())
-        } else {
-            self.missing.push((close, start));
-            start
-        }
+        self.next_close(start, close)
+            .map_or(start, |end| end.saturating_add(close.len()))
     }
 
     /// Reads an echo that `open` opens at `at` and `close` closes.

@@ -1,5 +1,6 @@
 //! What a template gives, construct by construct.
 
+mod attributes;
 mod comments;
 mod markup;
 
@@ -165,10 +166,10 @@ fn an_escape_that_is_never_closed_is_searched_for_once() {
     let mut escapes = Reader::of(&template);
     assert_eq!(escapes.escaped(0, "@{{", "}}"), 3);
     assert_eq!(escapes.escaped(6, "@{!!", "!!}"), 10);
-    assert_eq!(escapes.missing, [("}}", 3), ("!!}", 10)]);
+    assert_eq!(escapes.closes, [("}}", 3, None), ("!!}", 10, None)]);
     // Nothing closes the first, so nothing closes this one either.
     assert_eq!(escapes.escaped(13, "@{{", "}}"), 16);
-    assert_eq!(escapes.missing.len(), 2);
+    assert_eq!(escapes.closes.len(), 2);
 }
 
 #[test]
@@ -537,7 +538,10 @@ fn text_with_echoes_in_an_attribute_is_joined() {
         .first()
         .unwrap()
         .value;
-    assert_eq!(joined(open, given), ["c {{ d"]);
+    let Kind::Text(text) = &given.kind else {
+        panic!("{given:?}")
+    };
+    assert_eq!((text.quote, text.value()), (Quote::Double, Some("c {{ d")));
     assert_eq!(facts.strings.first().unwrap().text.value(), Some("c {{ d"));
 }
 
@@ -773,6 +777,9 @@ fn a_template_full_of_what_is_never_closed_is_read_in_one_pass() {
         ("@{{ ", 200_000),
         ("@{!! ", 200_000),
         ("<x-a b=\"{{ ", 200_000),
+        ("<p b=\"{{ ", 200_000),
+        ("<p b=\"@{{ ", 200_000),
+        ("<p b=\"@verbatim ", 200_000),
         ("@a( ", 10_000),
     ] {
         let source = opening.repeat(often);
