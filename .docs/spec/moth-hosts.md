@@ -371,6 +371,21 @@ runtime and the kit's Workers adapters.
   The class answers the transactions
   of `store-durable-object`, so that a Worker reaches the object's
   database.
+- **Calls to an object.** A `Calls` names what an object is asked and what
+  it is answered, each a message of `queue`'s, and what the object does.
+  `Env::calls` and `Worker::calls` are its two ends, held to the one type.
+  A call is made once, and `Uncalled` says where it stopped: not reached, so
+  that it may have been done, failed as the application said, refused, or
+  answered with what is no reply.
+- **An object's alarm.** An object has one, set or moved by
+  `Object::wake_at` or `wake_after`, a millisecond from now at the least,
+  read by `wakes_at` and cleared by `wake_never`. It outlives the object's
+  stay in memory, and never fires before its instant.
+  Its work is an `Alarm`'s, done at least once. A failure that may pass has
+  the platform fire it again, two seconds later and then twice as long each
+  time, six times at most; one that names its wait sets the alarm anew; and
+  one that will never pass ends it. After the last retry no alarm is left,
+  which a line on the console says.
 - **What it gives.** `store-d1`'s D1 and `store-durable-object`'s
   database of an object, `files-r2`'s files in an R2 bucket, a sender of
   Workers Queues, the instances of a Workflow, `egress-fetch`'s
@@ -401,6 +416,8 @@ WebSocket:
 
 - a stream and a socket in the isolate, and the same stream in the object;
 - a socket's page of another site, refused;
+- a tally of the object's, asked by typed calls, whose alarm is set, moved
+  and cleared, and fires again once its work failed;
 - a room of the object's, whose socket's text reaches its streams until it
   lets go of them.
 

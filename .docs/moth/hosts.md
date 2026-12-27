@@ -11,12 +11,12 @@ what the platform has. The application names none of it.
 | a native process, `moth-tokio` | Postgres or SQLite | Postgres, SQLite | a table in the database | a timer | yes |
 | Cloudflare Workers, `moth-workers` | D1, a Durable Object | D1 | Workers Queues | a cron trigger | in the isolate, and in a Durable Object |
 | Spin, `moth-spin` | Spin's key-value store | Spin's SQLite, or Postgres | a table, polled at each cron tick | Spin's cron trigger | no |
-| Fastly Compute, `moth-fastly` | a Fastly KV store, not for sign-in | none | none | none | no |
+| Fastly Compute, `moth-fastly` | a Fastly KV store, not for sign-in | none | [one it keeps itself](queues.md#a-queue-without-a-database) | none | no |
 | AWS Lambda, `moth-lambda` | DynamoDB | none | SQS | an EventBridge rule | no |
 
 What a host does not have fails the build, not the first request. An
-application that asks for a queue on Fastly does not compile there, and
-neither does one with a stream or a socket on a host that holds no
+application that asks for a SQL database on Fastly does not compile there,
+and neither does one with a stream or a socket on a host that holds no
 connection: that is an `App<C, Held>`, and such a host takes an `App<C>`.
 
 What a type cannot say, the start does. An application that keeps the
@@ -191,6 +191,28 @@ A fuller Worker, with D1, R2, Queues, Workflows, a Durable Object's
 rooms of sockets, sessions and health, is
 [`examples/moth_worker.rs`](../../crates/lunarlight-moth-workers/examples/moth_worker.rs),
 which CI runs inside workerd.
+
+### A Durable Object's calls and its alarm
+
+`Calls` names what a Worker asks an object of its own, what it is answered
+and what the object does; both ends are held to it:
+
+<!-- from: crates/lunarlight-moth-workers/examples/held/object.rs -->
+
+```rust
+impl Calls for Tallies {
+    type Call = Ask;
+    type Reply = Told;
+```
+
+`Env::calls` asks, and `Worker::calls` answers. `Object::wake_after` sets the
+object's one alarm, or moves it, and `Worker::alarm` does its work, at least
+once: an alarm whose work failed fires again.
+
+While Cloudflare rolls a Worker out, a Worker and an object of two versions
+call each other. So deploy what reads a new call or a new reply first, and
+what writes it next. A reply the Worker cannot read is `Uncalled::Unread`, and
+the object did the work.
 
 ## Spin
 
