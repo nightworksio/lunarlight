@@ -98,7 +98,7 @@ fn logged(
     log: &Log,
     what: &'static str,
     first: Option<fn() -> Failure>,
-) -> impl Fn(Attempt) -> std::future::Ready<Result<String, Failure>> + Send + Sync + 'static {
+) -> impl Fn(Attempt) -> std::future::Ready<Result<String, Failure>> + Send + Sync + use<> {
     let log = Arc::clone(log);
     move |attempt: Attempt| {
         log.lock()
@@ -251,6 +251,7 @@ fn a_record_written_once_its_instance_came_to_its_end_is_let_go_of_and_not_run()
         failed: None,
         wake: 0,
         start: String::from("s"),
+        unread: None,
         input: b"input".to_vec(),
     };
     let at = key("orders", "instances", "o-1");
@@ -274,6 +275,7 @@ fn a_record_beside_its_own_failure_goes_and_leaves_the_steps_the_failure_keeps()
         failed: failed.map(str::to_owned),
         wake: 0,
         start: start.to_owned(),
+        unread: None,
         input: b"input".to_vec(),
     };
     let write = |at: Vec<String>, value: Vec<u8>| {

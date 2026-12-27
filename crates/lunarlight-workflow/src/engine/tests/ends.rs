@@ -47,6 +47,7 @@ fn forgetting_an_instance_does_not_let_go_of_one_started_meanwhile() {
             failed: None,
             wake: 0,
             start: String::from("again"),
+            unread: None,
             input: b"again".to_vec(),
         };
         let at = key("orders", "instances", "o-1");
@@ -291,6 +292,7 @@ fn a_runner_that_finds_another_start_where_its_settled_record_was_keeps_its_mark
             failed: None,
             wake: 0,
             start: String::from("another"),
+            unread: None,
             input: b"input".to_vec(),
         };
         let at = key("orders", "instances", "o-1");
@@ -395,6 +397,7 @@ fn open_beside_its_end(shared: &Shared) {
         failed: None,
         wake: 0,
         start: String::from("s"),
+        unread: None,
         input: b"input".to_vec(),
     };
     let at = key("orders", "instances", "o-1");

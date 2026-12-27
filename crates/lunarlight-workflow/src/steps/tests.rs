@@ -25,6 +25,8 @@ struct Notebook {
     slept: Mutex<Vec<(String, Duration)>>,
     noted: Mutex<Vec<(String, String)>>,
     awake: AtomicBool,
+    /// How many sleeps are over before one lasts, where it is not awake.
+    dawns: AtomicU32,
     lost: AtomicBool,
 }
 
@@ -55,7 +57,9 @@ impl Journal for Notebook {
 
     fn sleep(&self, step: &str, wait: Duration) -> impl Future<Output = Result<(), Stop>> + Send {
         self.slept.lock().unwrap().push((step.to_owned(), wait));
-        std::future::ready(if self.awake.load(Ordering::SeqCst) {
+        let dawns = self.dawns.load(Ordering::SeqCst);
+        self.dawns.store(dawns.saturating_sub(1), Ordering::SeqCst);
+        std::future::ready(if self.awake.load(Ordering::SeqCst) || dawns > 0 {
             Ok(())
         } else {
             Err(Stop::asleep(SystemTime::UNIX_EPOCH))
@@ -91,11 +95,8 @@ const TRIES: Tries = Tries {
     ..Tries::STANDARD
 };
 
-/// Three passes over what cannot be read, a minute apart and then two.
-const UNREAD: Tries = Tries {
-    attempts: 3,
-    ..Tries::UNREAD
-};
+/// Passes over what cannot be read, a minute apart, then two, then four.
+const UNREAD: Backoff = Backoff::new(Duration::from_mins(1), Duration::from_mins(4));
 
 /// Work that counts its tries in `tries`, and answers each try's key.
 fn counted(
@@ -268,55 +269,50 @@ fn a_value_that_cannot_be_written_fails_its_step_for_good() {
 }
 
 #[test]
-fn a_record_that_cannot_be_read_back_stops_the_run_as_unreadable() {
+fn a_record_that_cannot_be_read_back_is_waited_for_whichever_part_of_it_is_unread() {
     let notebook = Arc::new(Notebook::default());
-    notebook.awake.store(true, Ordering::SeqCst);
     notebook.keep("text-1/1", b"d\xff".to_vec());
     notebook.keep("other-1/1", b"?".to_vec());
     let steps = steps(&notebook);
     let work = |_: Attempt| std::future::ready(Ok(String::new()));
-    let text = answered(steps.run("text", TRIES, work))
-        .unwrap()
-        .unwrap_err();
-    assert_eq!(text.reason(), StopKind::Unreadable);
-    assert!(
-        text.said().starts_with("the value of the step `text`: "),
-        "{}",
-        text.said()
-    );
-    let other = answered(steps.run("other", TRIES, work))
-        .unwrap()
-        .unwrap_err();
-    let said = "the record of the step `other` is not one this version writes, on pass 3 of 3";
-    assert_eq!((other.reason(), other.said()), (StopKind::Unreadable, said));
+    for step in ["text", "other"] {
+        let stopped = answered(steps.run(step, TRIES, work)).unwrap();
+        assert_eq!(stopped.unwrap_err().reason(), StopKind::Asleep);
+        let (at, said) = notebook.noted.lock().unwrap().pop().unwrap();
+        assert_eq!(at, format!("{step}-1/unread/1"));
+        assert_eq!(
+            said,
+            format!(
+                "the instance `o-1` of `orders` waits for a version that reads its step `{step}`, after pass 1"
+            )
+        );
+    }
 }
 
 #[test]
-fn what_cannot_be_read_is_come_back_to_and_its_work_is_not_done_again() {
+fn what_no_version_reads_is_come_back_to_without_an_end_and_its_work_is_not_done_again() {
     let notebook = Arc::new(Notebook::default());
     let tries = Arc::new(AtomicU32::new(0));
     // A later version charged, and wrote what came of it as this one cannot
-    // read it.
+    // read it. This run stays in memory over forty waits.
     notebook.keep("charge-1/1", b"d\xff".to_vec());
-    let charge =
-        || answered(steps(&notebook).run::<String, _, _>("charge", TRIES, counted(&tries)));
-    let stopped = charge().unwrap().unwrap_err();
+    notebook.dawns.store(40, Ordering::SeqCst);
+    let charging = steps(&notebook);
+    let charge = charging.run::<String, _, _>("charge", TRIES, counted(&tries));
+    let stopped = answered(charge).unwrap().unwrap_err();
     assert_eq!(stopped.reason(), StopKind::Asleep);
-    let pass = |pass: u32, wait: u64| {
+    let slept = notebook.slept.lock().unwrap();
+    let wait = |pass: usize, minutes: u64| {
         let waited = format!("charge-1/unread/{pass}/wait");
-        (waited, Duration::from_mins(wait))
+        (waited, Duration::from_mins(minutes))
     };
-    assert_eq!(*notebook.slept.lock().unwrap(), [pass(1, 1)]);
-    let said = "the instance `o-1` of `orders` waits for a version that reads its step `charge`, after pass 1 of 3";
-    let noted = [("charge-1/unread/1".to_owned(), said.to_owned())];
-    assert_eq!(*notebook.noted.lock().unwrap(), noted);
-    // Both waits over, no version read it: the last pass fails.
-    notebook.awake.store(true, Ordering::SeqCst);
-    notebook.slept.lock().unwrap().clear();
-    let stopped = charge().unwrap().unwrap_err();
-    assert_eq!(stopped.reason(), StopKind::Unreadable);
-    assert!(stopped.said().ends_with(", on pass 3 of 3"), "{stopped}");
-    assert_eq!(*notebook.slept.lock().unwrap(), [pass(1, 1), pass(2, 2)]);
+    let first: Vec<_> = slept.iter().take(3).cloned().collect();
+    assert_eq!(first, [wait(1, 1), wait(2, 2), wait(3, 4)]);
+    assert_eq!(slept.last(), Some(&wait(41, 4)));
+    assert_eq!(
+        (slept.len(), notebook.noted.lock().unwrap().len()),
+        (41, 41)
+    );
     // The charge is as it was, for the version that reads it.
     assert_eq!(tries.load(Ordering::SeqCst), 0);
     assert_eq!(notebook.keys(), ["charge-1/1"]);

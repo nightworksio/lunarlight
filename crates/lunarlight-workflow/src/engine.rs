@@ -34,12 +34,10 @@
 
 use std::collections::HashSet;
 use std::fmt;
-use std::num::NonZeroUsize;
-use std::sync::{Arc, Mutex};
+use std::sync::Arc;
 use std::time::{Duration, SystemTime, UNIX_EPOCH};
 
 use lunarlight_clock::Clock;
-use lunarlight_pace::Gate;
 use lunarlight_rand::{Random, RandomError};
 use lunarlight_secret::withheld::Quoted;
 use lunarlight_store::{Kv, Leases, NoLifetime, StoreError, Taken, Versionstamp};
@@ -50,10 +48,11 @@ use crate::stop::{Stop, StopKind};
 use crate::workflow::Workflows;
 
 mod ledger;
+mod taken;
 mod unasked;
 mod unknown;
 
-use self::ledger::Ledger;
+use self::taken::Due;
 use self::unasked::{mark, marked, told, unasked};
 
 /// How long a runner's lease on an instance holds, unless the engine is
@@ -111,6 +110,16 @@ fn instant(millis: i64) -> SystemTime {
     UNIX_EPOCH.checked_add(since).unwrap_or(UNIX_EPOCH)
 }
 
+/// The passes over an instance no version has read since.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+struct Unread {
+    /// How many there were.
+    passes: u32,
+    /// The instant the next is due at, in milliseconds since the Unix epoch. The
+    /// instance may be due before, for another of its steps.
+    until: i64,
+}
+
 /// An instance as its record keeps it.
 #[derive(Debug, Clone, PartialEq, Eq)]
 struct Kept {
@@ -121,19 +130,28 @@ struct Kept {
     wake: i64,
     /// The start that wrote it, which its steps are kept under.
     start: String,
+    /// The passes in a row that could not read it, the last ones: none once a
+    /// version that reads it ran it.
+    unread: Option<Unread>,
     /// Its input, as its type wrote it.
     input: Vec<u8>,
 }
 
 impl Kept {
-    /// The record: the mark, `open` or `failed`, the instant it is due
+    /// The record: the mark, `open`, `failed`, or `unread` with its passes and
+    /// the instant the next is due at, the instant it is due
     /// at, its start and why it failed, each on a line of its own, its
     /// reason's line ends written as spaces; and then its input, last, so
     /// that an input that holds a line feed is read back whole.
     fn written(&self) -> Vec<u8> {
         let (state, reason) = match &self.failed {
-            Some(reason) => ("failed", reason.replace(['\n', '\r'], " ")),
-            None => ("open", String::new()),
+            Some(reason) => ("failed".to_owned(), reason.replace(['\n', '\r'], " ")),
+            None => (
+                self.unread.map_or("open".to_owned(), |unread| {
+                    format!("unread {} {}", unread.passes, unread.until)
+                }),
+                String::new(),
+            ),
         };
         let (wake, start) = (self.wake, &self.start);
         let head = format!("{MARK}\n{state}\n{wake}\n{start}\n{reason}\n");
@@ -147,10 +165,14 @@ impl Kept {
         let (mark, state, wake) = (line()?, line()?, line()?);
         let (start, reason) = (line()?, line()?);
         let input = lines.next()?.to_vec();
-        let failed = match state {
-            "open" => None,
-            "failed" => Some(reason.to_owned()),
-            _ => return None,
+        let (failed, unread) = match state {
+            "open" => (None, None),
+            "failed" => (Some(reason.to_owned()), None),
+            state => {
+                let (passes, until) = state.strip_prefix("unread ")?.split_once(' ')?;
+                let (passes, until) = (passes.parse().ok()?, until.parse().ok()?);
+                (None, Some(Unread { passes, until }))
+            }
         };
         if mark != MARK {
             return None;
@@ -159,6 +181,7 @@ impl Kept {
             failed,
             wake: wake.parse().ok()?,
             start: start.to_owned(),
+            unread,
             input,
         })
     }
@@ -542,49 +565,16 @@ where
                 held,
             )
         } else {
-            let ledger = Arc::new(Ledger {
-                kv: Arc::clone(&self.kv),
-                clock: Arc::clone(&self.clock),
-                leases: Arc::clone(&self.leases),
-                work: work.clone(),
-                steps: steps(workflow.as_str(), id.as_str(), &kept.start),
-                start: kept.start.clone(),
-                held: Mutex::new(Some(held)),
-                turn: Gate::new(NonZeroUsize::MIN),
-                noted: Mutex::new(None),
-                asked: Mutex::default(),
-            });
-            let journal = Arc::clone(&ledger);
-            let random = Arc::clone(&self.random);
-            let ran = workflows
-                .run(workflow, id, &kept.input, journal, random)
-                .await;
-            // What the run came to is written only where the lease is
-            // still this run's: one taken over is the other runner's to end.
-            let held = match ledger.renewed().await {
-                Ok(held) => held,
-                Err(stop) if stop.reason() == StopKind::Lost => return Ok(Came::Elsewhere),
-                Err(stop) => return Err(stop),
+            let due = Due {
+                workflow,
+                id,
+                kept,
+                versionstamp: found.versionstamp,
             };
-            let came = match ran {
-                Ok(()) => {
-                    let asked = ledger.asked();
-                    self.finished(workflow, id, &kept.start, found.versionstamp, &asked, say)
-                        .await
-                }
-                Err(stopped) => {
-                    self.ended(workflow, id, found.versionstamp, kept, &stopped)
-                        .await
-                }
-            };
-            let came = match (came, ledger.noted()) {
-                (Ok(Came::Asleep), Some(said)) => {
-                    say(&said);
-                    Ok(Came::Unread)
-                }
-                (came, _) => came,
-            };
-            (came, held)
+            match self.taken(workflows, due, held, say).await? {
+                Some(ran) => ran,
+                None => return Ok(Came::Elsewhere),
+            }
         };
         // A lease that is not let go of lapses at its time all the same, so
         // a release that fails fails nothing the run did.
@@ -872,6 +862,7 @@ where
             failed: None,
             wake: self.now(),
             start,
+            unread: None,
             input,
         };
         self.named(name).await.map_err(unreached)?;

@@ -137,7 +137,7 @@ fn a_runner_whose_lease_was_taken_over_while_a_step_worked_records_nothing_and_a
 
 /// A store whose every write waits a turn before it is made, as a store
 /// over the network does, so that steps that run at once interleave.
-struct Yielding(Arc<FakeKv>);
+pub(super) struct Yielding(pub(super) Arc<FakeKv>);
 
 impl Kv for Yielding {
     async fn get(&self, key: &[String]) -> Result<Option<Stamped>, StoreError> {

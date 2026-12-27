@@ -8,7 +8,9 @@ use std::marker::PhantomData;
 use std::pin::Pin;
 use std::sync::Arc;
 use std::task::{Context, Poll};
+use std::time::Duration;
 
+use lunarlight_backoff::Backoff;
 use lunarlight_port::Boxed;
 use lunarlight_rand::Random;
 use lunarlight_store::Record;
@@ -18,7 +20,6 @@ use crate::journal::DynJournal;
 use crate::name::{InstanceId, WorkflowName};
 use crate::steps::Steps;
 use crate::stop::Stop;
-use crate::tries::Tries;
 
 /// A workflow by its name and the type of its input: what an application
 /// starts an instance of, and what its [`Workflow`] is declared for.
@@ -188,12 +189,8 @@ impl<I: Record + Send + 'static, B: Body<I>> Declared for Workflow<I, B> {
     fn run(&self, steps: Steps, input: &[u8]) -> Running {
         match I::from_bytes(input) {
             Ok(input) => self.body.run(steps, input),
-            Err(unfit) => {
-                let said = format!("the instance's input cannot be read: {unfit}");
-                let stop = Stop::unreadable(said);
-                Running::new(
-                    async move { Err(steps.unread("input", "reads its input", stop).await) },
-                )
+            Err(_) => {
+                Running::new(async move { Err(steps.unread("input", "reads its input").await) })
             }
         }
     }
@@ -206,7 +203,7 @@ impl<I: Record + Send + 'static, B: Body<I>> Declared for Workflow<I, B> {
 #[derive(Clone)]
 pub struct Workflows {
     by_name: Arc<BTreeMap<WorkflowName, Arc<dyn Declared>>>,
-    unread: Tries,
+    waits: Backoff,
 }
 
 /// No workflow.
@@ -214,7 +211,7 @@ impl Default for Workflows {
     fn default() -> Self {
         Self {
             by_name: Arc::default(),
-            unread: Tries::UNREAD,
+            waits: Self::UNREAD,
         }
     }
 }
@@ -227,24 +224,34 @@ impl fmt::Debug for Workflows {
 }
 
 impl Workflows {
+    /// How long an instance waits between two passes over what no version read
+    /// so far: a minute after the first, and twice as long after each later
+    /// one, up to six hours.
+    ///
+    /// So a wait is about as long as the instance waited before it: one that is
+    /// handed to the version before while a new one is rolled out goes on soon
+    /// after, and one nothing reads is come back to four times a day.
+    pub const UNREAD: Backoff = Backoff::new(Duration::from_mins(1), Duration::from_hours(6));
+
     /// No workflow.
     #[must_use]
     pub fn new() -> Self {
         Self::default()
     }
 
-    /// The same, a run coming back as `tries` says to an input or a step's
-    /// value this version cannot read, and to an instance of a workflow it has
-    /// not, before the instance fails: [`Tries::UNREAD`] where nothing else is
-    /// chosen.
+    /// The same, a run coming back after `waits` to an input or a step's value
+    /// this version cannot read, and to an instance of a workflow it has not:
+    /// [`UNREAD`](Self::UNREAD) where nothing else is chosen.
     ///
     /// While a version is rolled out, a copy of the one before may be handed
-    /// what the new one wrote, and the next pass may be the new one's. Each
-    /// place that cannot be read has passes of its own. Of `tries`, the attempts
-    /// and the waits are read, and no wait is spread.
+    /// what the new one wrote, and the next pass may be the new one's. No pass
+    /// is the last: such an instance waits and never fails, as a version that
+    /// reads it may be live already, or be the next. No wait is spread, as a
+    /// host that knows a sleep by its length is to find the same one on every
+    /// run.
     #[must_use]
-    pub const fn unread(mut self, tries: Tries) -> Self {
-        self.unread = tries;
+    pub const fn unread(mut self, waits: Backoff) -> Self {
+        self.waits = waits;
         self
     }
 
@@ -267,7 +274,7 @@ impl Workflows {
         by_name.insert(name, Arc::new(workflow));
         Ok(Self {
             by_name: Arc::new(by_name),
-            unread: self.unread,
+            waits: self.waits,
         })
     }
 
@@ -281,12 +288,9 @@ impl Workflows {
     /// wait spread by a draw from `random`: what a host calls for each run
     /// of an instance, after a start and after each restart.
     ///
-    /// It answers [`StopKind::Unknown`](crate::StopKind::Unknown) where
-    /// there is no workflow of the name, and
-    /// [`StopKind::Unreadable`](crate::StopKind::Unreadable) where the
-    /// input is none of its, once it came back as often as
-    /// [`unread`](Self::unread) says, and the journal's own stop, asleep, until
-    /// then.
+    /// Where there is no workflow of the name, or the input is none of its, the
+    /// instance waits for a version that has it or reads it, and the run answers
+    /// the journal's own stop, asleep, as [`unread`](Self::unread) says.
     #[must_use]
     pub fn run(
         &self,
@@ -296,12 +300,11 @@ impl Workflows {
         journal: impl DynJournal + Send + 'static,
         random: impl Random + Send + 'static,
     ) -> Running {
-        let steps = Steps::new(workflow, id, journal, random, self.unread);
+        let steps = Steps::new(workflow, id, journal, random, self.waits);
         let Some(declared) = self.by_name.get(workflow) else {
-            let stop = Stop::unknown(workflow);
-            return Running::new(async move {
-                Err(steps.unread("workflow", "has its workflow", stop).await)
-            });
+            return Running::new(
+                async move { Err(steps.unread("workflow", "has its workflow").await) },
+            );
         };
         declared.run(steps, input)
     }

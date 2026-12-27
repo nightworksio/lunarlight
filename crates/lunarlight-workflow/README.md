@@ -26,7 +26,8 @@ What is here:
 - `Workflow`, a flow and its `Body`, which any async closure of the
   `Steps` and the input is, and `Running`, the run it makes; and
   `Workflows`, each workflow of an application by its name, for a host
-  that runs an instance, with `Doubled`.
+  that runs an instance, with `Doubled`, and how long it waits for
+  another version, a `Backoff`.
 - `Steps`, through which a body does its work: a step that is
   `run`, tried as `Tries` says, each try handed its
   `Attempt` and failing as `Failure`, `pace`'s, says, and a
@@ -112,16 +113,21 @@ rolled out, copies of both run, and one of the version before may be handed
 an instance the new one started, or went on with.
 
 A run that cannot read an input or a step's value, or has no workflow of the
-instance's name, leaves the instance open and comes back to it, as
-`Workflows::unread` says: ten passes over some four hours, each wait twice
-the one before. A sentence through `Journal::note` says at each which
-instance waits, for what, and on which pass. After the last pass the
-instance fails, as `StopKind::ends` says.
+instance's name, leaves the instance open and comes back to it for as long
+as it takes: a minute after, then two, and so on up to six hours, as
+`Workflows::unread` says. It never fails the instance, since a version that
+reads it may be live already.
 
-The waits are sleeps of the instance's own, so every host and every copy
-counts them alike. What was recorded stays as it is: a step that charged is
-not asked to charge again, and a try that was not recorded is made again on
-the key it had.
+A sentence says at each pass which instance waits, for what, and on which
+pass. An instance no version is ever to go on with is ended by one that
+reads it, or has its workflow, and whose body answers `Stop::failed`.
+
+The passes are counted from the first again once a version read the
+instance: `Engine` keeps them in the instance's record, and another host
+as its `Journal::unread` says.
+
+What was recorded stays as it is: a step that charged is not asked to charge
+again, and a try that was not recorded is made again on the key it had.
 
 `Engine::run_due` runs the instances of the workflows it is given alone:
 one of another name waits until a version that has it runs, however long.

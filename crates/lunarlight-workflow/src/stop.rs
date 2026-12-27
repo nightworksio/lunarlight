@@ -21,17 +21,12 @@ pub enum StopKind {
     /// The store or the host the steps are recorded in could not be
     /// reached: a later run goes on from the last step recorded.
     Unreached,
-    /// A record, or the instance's input, could not be read as what it is
-    /// to be: written by another version of the application. A run answers it
-    /// once it came back to it as often as
-    /// [`Workflows::unread`](crate::Workflows::unread) says.
+    /// A record could not be read as what it is to be. An input or a step's
+    /// value another version of the application wrote never ends a run so: the
+    /// instance waits, as [`Workflows::unread`](crate::Workflows::unread) says.
     Unreadable,
     /// A step was given a name that is no step's.
     Misnamed,
-    /// The application has no workflow of the name the instance was started
-    /// for, after as many passes as for what is
-    /// [`Unreadable`](Self::Unreadable).
-    Unknown,
 }
 
 impl StopKind {
@@ -45,7 +40,6 @@ impl StopKind {
             Self::Unreached => "unreached",
             Self::Unreadable => "unreadable",
             Self::Misnamed => "misnamed",
-            Self::Unknown => "unknown",
         }
     }
 
@@ -123,25 +117,9 @@ impl Stop {
         Self::of(StopKind::Unreadable, said)
     }
 
-    /// The same, after `most` passes that came to it, the last among them.
-    pub(crate) fn given_up(self, most: u32) -> Self {
-        Self {
-            said: Quoted::new(format!("{}, on pass {most} of {most}", self.said)),
-            ..self
-        }
-    }
-
     /// A step's name is no step's, as `said` says.
     pub(crate) fn misnamed(said: impl fmt::Display) -> Self {
         Self::of(StopKind::Misnamed, said)
-    }
-
-    /// The application has no workflow `name`.
-    pub(crate) fn unknown(name: impl fmt::Display) -> Self {
-        Self::of(
-            StopKind::Unknown,
-            format!("the application has no workflow `{name}`"),
-        )
     }
 
     /// The error's kind, in `snake_case`: the name of its
@@ -196,7 +174,6 @@ mod tests {
             (Stop::unreached("no answer"), "unreached", false),
             (Stop::unreadable("damaged"), "unreadable", true),
             (Stop::misnamed("a/b"), "misnamed", true),
-            (Stop::unknown("orders"), "unknown", true),
         ];
         for (stop, kind, ends) in stops {
             assert_eq!((stop.kind(), stop.reason().ends()), (kind, ends));
@@ -207,8 +184,6 @@ mod tests {
         }
         assert_eq!(Stop::asleep(at).until(), Some(at));
         assert_eq!(Stop::lost().until(), None);
-        let unknown = Stop::unknown("orders");
-        assert_eq!(unknown.said(), "the application has no workflow `orders`");
     }
 
     #[test]

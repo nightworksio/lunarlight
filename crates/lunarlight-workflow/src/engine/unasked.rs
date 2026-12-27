@@ -20,12 +20,10 @@ pub(super) fn step_of(key: &str) -> &str {
 }
 
 /// The steps that have a record among `keys`, the keys of the steps of one
-/// start, and that none of `asked` is, in order. A wait for another version is
-/// no step.
+/// start, and that none of `asked` is, in order.
 pub(super) fn unasked(keys: &[Vec<String>], asked: &HashSet<String>) -> Vec<String> {
     let recorded = keys.iter().filter_map(|key| key.last());
     let steps: BTreeSet<&str> = recorded
-        .filter(|key| !key.contains("/unread/"))
         .map(|key| step_of(key))
         .filter(|step| !asked.contains(*step))
         .collect();
@@ -76,7 +74,7 @@ mod tests {
     }
 
     #[test]
-    fn a_step_nobody_asked_for_is_named_once_and_a_wait_for_a_version_never() {
+    fn a_step_nobody_asked_for_is_named_once_and_one_asked_for_never() {
         let recorded = keys(&[
             "wrap-1/1",
             "wrap-1/1/wait",
@@ -84,8 +82,6 @@ mod tests {
             "charge-1/1",
             "nap-1",
             "cool-1",
-            "input/unread/1/wait",
-            "charge-1/unread/1/wait",
         ]);
         let asked = HashSet::from(["charge-1", "nap-1"].map(str::to_owned));
         assert_eq!(unasked(&recorded, &asked), ["cool-1", "wrap-1"]);

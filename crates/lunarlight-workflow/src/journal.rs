@@ -4,6 +4,7 @@
 use std::fmt;
 use std::time::Duration;
 
+use lunarlight_backoff::Backoff;
 use lunarlight_port::Boxed;
 
 use crate::stop::Stop;
@@ -82,10 +83,9 @@ lunarlight_port::port! {
         /// what this one cannot. It names the instance, its workflow and a
         /// step, and never a value.
         ///
-        /// It is told before each such wait, and a run after a restart tells it
-        /// again of the waits that are over, so a host that writes it at once
-        /// records that it did. One that says nothing of its own keeps this,
-        /// which tells nobody.
+        /// A run after a restart tells it again, so a host that writes it at
+        /// once records that it did. One that says nothing of its own keeps
+        /// this, which tells nobody.
         ///
         /// # Errors
         ///
@@ -93,6 +93,39 @@ lunarlight_port::port! {
         fn note(&self, step: &str, said: &str) -> impl Future<Output = Result<(), Stop>> + Send => note_boxed {
             let _ = (step, said);
             std::future::ready(Ok(()))
+        }
+
+        /// Waits for a version of the application that reads what this one
+        /// cannot, kept at `step`: the input, a step's value, or the workflow
+        /// itself. It never fails the instance, however long none comes, as
+        /// no version knows whether another reads it. It answers the stop the
+        /// run ends with, asleep until the next pass where the host's runner
+        /// does not wait itself.
+        ///
+        /// Each pass is told as `said` and its number, and each wait is longer
+        /// than the one before as `waits` says, none of them spread. A host that
+        /// can tell that another version went on with the instance starts the
+        /// waits from the first again.
+        ///
+        /// A host that says nothing of its own keeps this, which tells each pass
+        /// through [`note`](Self::note), sleeps through
+        /// [`sleep`](Self::sleep), and comes back for as long as both answer.
+        fn unread(&self, step: &str, said: &str, waits: Backoff) -> impl Future<Output = Stop> + Send => unread_boxed {
+            async move {
+                let mut before = 0_u32;
+                loop {
+                    let pass = before.saturating_add(1);
+                    let key = format!("{step}/unread/{pass}");
+                    if let Err(stopped) = self.note(&key, &format!("{said}, after pass {pass}")).await {
+                        return stopped;
+                    }
+                    let slept = format!("{key}/wait");
+                    if let Err(stopped) = self.sleep(&slept, waits.wait(before, None)).await {
+                        return stopped;
+                    }
+                    before = pass;
+                }
+            }
         }
     }
 

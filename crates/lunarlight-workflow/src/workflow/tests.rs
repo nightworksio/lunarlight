@@ -4,7 +4,7 @@
 
 use std::sync::atomic::{AtomicU32, Ordering};
 use std::sync::{Arc, Mutex};
-use std::time::Duration;
+use std::time::{Duration, SystemTime};
 
 use lunarlight_rand::Undrawn;
 use lunarlight_testkit::{FakeClock, FakeKv, FakeRandom, answered};
@@ -16,8 +16,12 @@ use crate::journal::{Journal, Work};
 use crate::stop::StopKind;
 use crate::tries::Tries;
 
-/// A journal that does each step's work and records nothing.
-struct Forgetful;
+/// A journal that does each step's work and records nothing but the sleeps
+/// asked of it, none of which is over.
+#[derive(Clone, Default)]
+struct Forgetful {
+    slept: Arc<Mutex<Vec<(String, Duration)>>>,
+}
 
 impl Journal for Forgetful {
     fn start(&self) -> &'static str {
@@ -28,8 +32,9 @@ impl Journal for Forgetful {
         Ok(work.done().await)
     }
 
-    fn sleep(&self, _: &str, _: Duration) -> impl Future<Output = Result<(), Stop>> + Send {
-        std::future::ready(Ok(()))
+    fn sleep(&self, step: &str, wait: Duration) -> impl Future<Output = Result<(), Stop>> + Send {
+        self.slept.lock().unwrap().push((step.to_owned(), wait));
+        std::future::ready(Err(Stop::asleep(SystemTime::UNIX_EPOCH)))
     }
 }
 
@@ -64,7 +69,13 @@ fn seeing(seen: &Arc<Mutex<Vec<String>>>) -> Workflow<String, impl Body<String> 
 fn a_run_is_handed_its_input_read_back_as_its_type() {
     let seen = Arc::new(Mutex::new(Vec::new()));
     let workflows = Workflows::new().with(seeing(&seen)).unwrap();
-    let running = workflows.run(orders().name(), &id(), b"milk", Forgetful, Undrawn);
+    let running = workflows.run(
+        orders().name(),
+        &id(),
+        b"milk",
+        Forgetful::default(),
+        Undrawn,
+    );
     answered(running).unwrap().unwrap();
     assert_eq!(*seen.lock().unwrap(), ["milk"]);
     assert_eq!(
@@ -76,45 +87,45 @@ fn a_run_is_handed_its_input_read_back_as_its_type() {
     );
 }
 
+/// What the first wait of a run of the instance `o-1` of `workflow` is, which
+/// `workflows` cannot run, by its step.
+fn waited(workflows: &Workflows, workflow: &WorkflowName) -> (String, Duration) {
+    let journal = Forgetful::default();
+    let running = workflows.run(workflow, &id(), b"\xff", journal.clone(), Undrawn);
+    let stopped = answered(running).unwrap().unwrap_err();
+    assert_eq!(stopped.reason(), StopKind::Asleep);
+    let slept = std::mem::take(&mut *journal.slept.lock().unwrap());
+    let [slept] = <[_; 1]>::try_from(slept).unwrap();
+    slept
+}
+
 #[test]
-fn an_input_that_is_none_of_the_workflows_stops_the_run_as_unreadable() {
+fn an_input_that_is_none_of_the_workflows_and_a_workflow_there_is_not_are_waited_for() {
     let seen = Arc::new(Mutex::new(Vec::new()));
     let workflows = Workflows::new().with(seeing(&seen)).unwrap();
-    let running = workflows.run(orders().name(), &id(), b"\xff", Forgetful, Undrawn);
-    let stopped = answered(running).unwrap().unwrap_err();
-    assert_eq!(stopped.reason(), StopKind::Unreadable);
-    assert!(
-        stopped
-            .said()
-            .starts_with("the instance's input cannot be read: ")
-    );
-    assert!(stopped.said().ends_with(", on pass 10 of 10"), "{stopped}");
+    let minute = Duration::from_mins(1);
+    let input = ("input/unread/1/wait".to_owned(), minute);
+    assert_eq!(waited(&workflows, orders().name()), input);
+    let other = WorkflowName::new("refunds").unwrap();
+    let workflow = ("workflow/unread/1/wait".to_owned(), minute);
+    assert_eq!(waited(&workflows, &other), workflow);
     assert!(seen.lock().unwrap().is_empty());
 }
 
 #[test]
-fn a_run_of_a_workflow_the_application_has_not_stops_as_unknown() {
-    let workflows = Workflows::new();
-    let other = WorkflowName::new("refunds").unwrap();
-    let stopped = answered(workflows.run(&other, &id(), b"", Forgetful, Undrawn))
-        .unwrap()
-        .unwrap_err();
-    assert_eq!(stopped.reason(), StopKind::Unknown);
-    assert_eq!(
-        stopped.said(),
-        "the application has no workflow `refunds`, on pass 10 of 10"
-    );
+fn the_waits_chosen_are_kept_as_a_workflow_is_added() {
+    let seen = Arc::new(Mutex::new(Vec::new()));
+    let second = Duration::from_secs(1);
+    let workflows = Workflows::new().unread(Backoff::new(second, second));
+    let workflows = workflows.with(seeing(&seen)).unwrap();
+    assert_eq!(waited(&workflows, orders().name()).1, second);
 }
 
 #[test]
-fn what_cannot_be_read_fails_at_once_where_the_workflows_come_back_to_nothing() {
-    let seen = Arc::new(Mutex::new(Vec::new()));
-    // What was chosen is kept as a workflow is added.
-    let workflows = Workflows::new().unread(Tries::ONCE);
-    let workflows = workflows.with(seeing(&seen)).unwrap();
-    let running = workflows.run(orders().name(), &id(), b"\xff", Forgetful, Undrawn);
-    let stopped = answered(running).unwrap().unwrap_err();
-    assert!(stopped.said().ends_with(", on pass 1 of 1"), "{stopped}");
+fn a_wait_for_a_version_is_as_long_as_those_before_it_up_to_six_hours() {
+    // A draw moves none of them.
+    let waits = [0, 1, 8, 9, 1_000].map(|before| Workflows::UNREAD.wait(before, Some(0)));
+    assert_eq!(waits, [1, 2, 256, 360, 360].map(Duration::from_mins));
 }
 
 #[test]
@@ -200,7 +211,13 @@ fn a_body_is_any_closure_and_its_run_shows_nothing() {
             std::future::ready(Ok(()))
         }
     };
-    let steps = Steps::new(orders().name(), &id(), Forgetful, Undrawn, Tries::UNREAD);
+    let steps = Steps::new(
+        orders().name(),
+        &id(),
+        Forgetful::default(),
+        Undrawn,
+        Workflows::UNREAD,
+    );
     let running = Body::run(&body, steps, String::new());
     assert_eq!(format!("{running:?}"), "Running { .. }");
     assert_eq!(answered(running).unwrap(), Ok(()));

@@ -83,16 +83,36 @@ fn a_record_keeps_its_input_whole_and_its_reason_on_one_line() {
         failed: Some(String::from("first\nsecond")),
         wake: -5,
         start: String::from("0123456789abcdef"),
+        unread: None,
         input: b"line\nfeed".to_vec(),
     };
     let read = Kept::read(&kept.written()).unwrap();
     assert_eq!(read.failed.as_deref(), Some("first second"));
     assert_eq!((read.wake, read.input.as_slice()), (-5, &b"line\nfeed"[..]));
     assert_eq!(read.start, kept.start);
+    // One a version could not read counts its passes, and is open.
+    let unread = Kept {
+        failed: None,
+        unread: Some(Unread {
+            passes: 3,
+            until: -7,
+        }),
+        ..kept
+    };
+    assert!(
+        unread
+            .written()
+            .starts_with(b"lunarlight-workflow 2\nunread 3 -7\n")
+    );
+    assert_eq!(Kept::read(&unread.written()), Some(unread));
     for record in [
         &b"lunarlight-workflow 1\nopen\n0\ns\n\n"[..],
         b"lunarlight-workflow 3\nopen\n0\ns\n\n",
         b"lunarlight-workflow 2\nshut\n0\ns\n\n",
+        b"lunarlight-workflow 2\nunread\n0\ns\n\n",
+        b"lunarlight-workflow 2\nunread 3\n0\ns\n\n",
+        b"lunarlight-workflow 2\nunread x 3\n0\ns\n\n",
+        b"lunarlight-workflow 2\nunread 3 x\n0\ns\n\n",
         b"lunarlight-workflow 2\nopen\n0\ns\n",
     ] {
         assert_eq!(Kept::read(record), None);

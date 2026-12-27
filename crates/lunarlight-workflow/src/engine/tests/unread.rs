@@ -1,14 +1,14 @@
 //! An instance another version of the application wrote: one this version
-//! cannot read waits for one that can, and fails only once it waited its
-//! passes; no work of its steps is done again meanwhile; and one that ends
-//! beside records of steps its version has not names them.
+//! cannot read waits for one that can, however long; no work of its steps is
+//! done again meanwhile; and one that ends beside records of steps its version
+//! has not names them.
 
 use lunarlight_store::{Record, Unfit};
 
 use super::*;
 
 /// A receipt as the version before reads one: none that the new one writes.
-struct Older;
+pub(super) struct Older;
 
 impl Record for Older {
     fn to_bytes(&self) -> Result<Vec<u8>, Unfit> {
@@ -41,7 +41,7 @@ fn older(log: &Log) -> Workflows {
 }
 
 /// What a pass of `workflows` came to, and what it said.
-fn passed(
+pub(super) fn passed(
     engine: &Engine<Arc<FakeKv>, FakeClock, FakeRandom>,
     workflows: &Workflows,
 ) -> (Ran, Vec<String>) {
@@ -51,8 +51,15 @@ fn passed(
     (ran.unwrap(), told.into_inner().unwrap())
 }
 
+/// What is said of the charge of `o-1`, which `pass` passes could not read.
+pub(super) fn waits(pass: u32) -> String {
+    format!(
+        "the instance `o-1` of `orders` waits for a version that reads its step `charge`, after pass {pass}"
+    )
+}
+
 /// One instance that could not be read.
-fn one_unread() -> Ran {
+pub(super) fn one_unread() -> Ran {
     Ran {
         unread: 1,
         ..Ran::default()
@@ -69,17 +76,12 @@ fn a_receipt_the_version_before_cannot_read_waits_for_the_one_that_wrote_it() {
     // The version before is handed it once its sleep is over, twice.
     shared.clock.advance(Duration::from_mins(30));
     let older = older(&log);
-    let said = |pass: u32| {
-        format!(
-            "the instance `o-1` of `orders` waits for a version that reads its step `charge`, after pass {pass} of 10"
-        )
-    };
-    assert_eq!(passed(&engine, &older), (one_unread(), vec![said(1)]));
+    assert_eq!(passed(&engine, &older), (one_unread(), vec![waits(1)]));
     assert_eq!(status(&engine, "o-1"), Some(Status::Waiting));
     // It is left alone until its wait is over, and the next wait is longer.
     assert_eq!(passed(&engine, &older), (Ran::default(), Vec::new()));
     shared.clock.advance(Duration::from_mins(1));
-    assert_eq!(passed(&engine, &older), (one_unread(), vec![said(2)]));
+    assert_eq!(passed(&engine, &older), (one_unread(), vec![waits(2)]));
     shared.clock.advance(Duration::from_mins(1));
     assert_eq!(passed(&engine, &newer), (Ran::default(), Vec::new()));
     shared.clock.advance(Duration::from_mins(1));
@@ -90,30 +92,53 @@ fn a_receipt_the_version_before_cannot_read_waits_for_the_one_that_wrote_it() {
 }
 
 #[test]
-fn a_receipt_no_version_reads_fails_its_instance_in_the_end_and_is_kept() {
+fn a_receipt_no_version_reads_waits_without_an_end_and_is_kept_for_one_that_does() {
     let (shared, log) = (Shared::new(), Log::default());
     let engine = shared.engine("a");
     started(&engine, "o-1");
+    let newer = workflows(&log, Duration::from_mins(30), None);
+    assert_eq!(passed(&engine, &newer).0.asleep, 1);
     let older = older(&log);
-    for _ in 1..Tries::UNREAD.most() {
-        assert_eq!(passed(&engine, &older).0, one_unread());
-        shared.clock.advance(Duration::from_hours(1));
+    for pass in 1..=40 {
+        shared.clock.advance(Duration::from_hours(6));
+        assert_eq!(passed(&engine, &older), (one_unread(), vec![waits(pass)]));
     }
-    let (ran, told) = passed(&engine, &older);
-    assert_eq!((ran.failed, ran.unread), (1, 0));
-    assert_eq!(told, Vec::<String>::new());
-    let Some(Status::Failed(reason)) = status(&engine, "o-1") else {
-        panic!("the instance failed");
+    assert_eq!(status(&engine, "o-1"), Some(Status::Waiting));
+    // Ten days on, a version that reads it ends it, and charges nobody again.
+    shared.clock.advance(Duration::from_hours(6));
+    assert_eq!(passed(&engine, &newer).0.done, 1);
+    assert_eq!(*log.lock().unwrap(), ["charge 1", "ship 1"]);
+}
+
+#[test]
+fn the_passes_are_counted_from_the_first_again_once_a_version_read_the_instance() {
+    let (shared, log) = (Shared::new(), Log::default());
+    let engine = shared.engine("a");
+    started(&engine, "o-1");
+    let (older, charged) = (older(&log), Arc::clone(&log));
+    // The new version naps an hour, three times.
+    let body = move |steps: Steps, _: String| {
+        let charge = logged(&charged, "charge", None);
+        async move {
+            steps.run("charge", TRIES, charge).await?;
+            for _ in 0..3 {
+                steps.sleep("nap", Duration::from_hours(1)).await?;
+            }
+            Ok(())
+        }
     };
-    let said = "the run stopped, unreadable: the value of the step `charge`: it has a member `currency`, on pass 10 of 10";
-    assert_eq!(reason.as_str(), said);
-    // Its charge was made once, and its record is kept with the failure.
-    assert_eq!(*log.lock().unwrap(), ["older"]);
-    let kept = shared.keys();
-    assert!(
-        kept.iter().any(|key| key.ends_with("|charge-1/1")),
-        "{kept:?}"
-    );
+    let newer = Workflows::new()
+        .with(Workflow::new(Flow::new(name()), body))
+        .unwrap();
+    for _ in 0..2 {
+        assert_eq!(passed(&engine, &newer).0.asleep, 1);
+        shared.clock.advance(Duration::from_hours(1));
+        for (pass, wait) in [(1, 1), (2, 2), (3, 4)] {
+            assert_eq!(passed(&engine, &older), (one_unread(), vec![waits(pass)]));
+            shared.clock.advance(Duration::from_mins(wait));
+        }
+    }
+    assert_eq!(*log.lock().unwrap(), ["charge 1"]);
 }
 
 #[test]
@@ -166,7 +191,8 @@ fn an_input_this_version_cannot_read_waits_too() {
     assert_eq!(torn, Ok(Started::Created));
     let (ran, told) = passed(&engine, &workflows(&log, Duration::ZERO, None));
     assert_eq!(ran, one_unread());
-    let said = "the instance `o-1` of `orders` waits for a version that reads its input, after pass 1 of 10";
+    let said =
+        "the instance `o-1` of `orders` waits for a version that reads its input, after pass 1";
     assert_eq!(told, [said]);
     assert_eq!(*log.lock().unwrap(), Vec::<String>::new());
 }

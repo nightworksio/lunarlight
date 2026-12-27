@@ -6,12 +6,13 @@ use std::future::{Future, ready};
 use std::sync::{Arc, Mutex, PoisonError};
 use std::time::Duration;
 
+use lunarlight_backoff::Backoff;
 use lunarlight_clock::Clock;
 use lunarlight_pace::Gate;
 use lunarlight_store::{Held, Kv, Leases};
 
-use super::instant;
 use super::unasked::step_of;
+use super::{Unread, instant};
 use crate::journal::{Journal, Work};
 use crate::stop::Stop;
 
@@ -39,8 +40,12 @@ pub(super) struct Ledger<K, C> {
     /// a renewal of the lease as it was before another renewed it would
     /// find it moved, and take the run's own lease for lost.
     pub(super) turn: Gate,
-    /// What the run told last of a wait for another version.
-    pub(super) noted: Mutex<Option<String>>,
+    /// What the run noted, told once it is over.
+    pub(super) noted: Mutex<Vec<String>>,
+    /// The passes in a row before this run that could not read the instance.
+    pub(super) before: Option<Unread>,
+    /// The same with this run, where it could not either.
+    pub(super) unread: Mutex<Option<Unread>>,
     /// Each step the run asked for, by its name and its turn.
     pub(super) asked: Mutex<HashSet<String>>,
 }
@@ -78,13 +83,21 @@ impl<K: Kv + Send + 'static, C: Clock + Send + 'static> Ledger<K, C> {
         *self.held.lock().unwrap_or_else(PoisonError::into_inner) = held;
     }
 
-    /// What the run told last of a wait for another version, where it told
-    /// anything.
-    pub(super) fn noted(&self) -> Option<String> {
-        self.noted
-            .lock()
-            .unwrap_or_else(PoisonError::into_inner)
-            .take()
+    /// What the run noted.
+    pub(super) fn noted(&self) -> Vec<String> {
+        std::mem::take(&mut *self.noted.lock().unwrap_or_else(PoisonError::into_inner))
+    }
+
+    /// The passes that could not read the instance, this run the last of them:
+    /// none where it read all it came to.
+    pub(super) fn unread(&self) -> Option<Unread> {
+        *self.unread.lock().unwrap_or_else(PoisonError::into_inner)
+    }
+
+    /// The instant `wait` from now, in milliseconds since the Unix epoch.
+    fn after(&self, wait: Duration) -> i64 {
+        let wait = i64::try_from(wait.as_millis()).unwrap_or(i64::MAX);
+        self.clock.now().as_millisecond().saturating_add(wait)
     }
 
     /// The lease, renewed for a lifetime from now where it is still as
@@ -142,9 +155,7 @@ impl<K: Kv + Send + 'static, C: Clock + Send + 'static> Journal for Ledger<K, C>
         let record = if let Some(found) = self.kv.get(&key).await.map_err(Stop::unreached)? {
             found.value
         } else {
-            let wait = i64::try_from(wait.as_millis()).unwrap_or(i64::MAX);
-            self.written(&key, millis_text(now.saturating_add(wait)))
-                .await?
+            self.written(&key, millis_text(self.after(wait))).await?
         };
         let until = std::str::from_utf8(&record)
             .ok()
@@ -157,11 +168,30 @@ impl<K: Kv + Send + 'static, C: Clock + Send + 'static> Journal for Ledger<K, C>
         }
     }
 
-    /// Kept until the run is over: the last one told is the wait it stopped at,
-    /// as each before it is over.
+    /// Kept until the run is over, and told where the instance goes on later.
     fn note(&self, _: &str, said: &str) -> impl Future<Output = Result<(), Stop>> + Send {
-        let said = Some(said.to_owned());
-        *self.noted.lock().unwrap_or_else(PoisonError::into_inner) = said;
+        let mut noted = self.noted.lock().unwrap_or_else(PoisonError::into_inner);
+        noted.push(said.to_owned());
         ready(Ok(()))
+    }
+
+    /// The passes are kept in the instance's own record, so that a run that
+    /// reads it lets them go, whichever version it is of. A run that is due
+    /// before the next pass, for another step, counts and tells nothing.
+    fn unread(&self, _: &str, said: &str, waits: Backoff) -> impl Future<Output = Stop> + Send {
+        let now = self.clock.now().as_millisecond();
+        let unread = match self.before {
+            Some(last) if now < last.until => last,
+            last => {
+                let before = last.map_or(0, |last| last.passes);
+                let passes = before.saturating_add(1);
+                let mut noted = self.noted.lock().unwrap_or_else(PoisonError::into_inner);
+                noted.push(format!("{said}, after pass {passes}"));
+                let until = self.after(waits.wait(before, None));
+                Unread { passes, until }
+            }
+        };
+        *self.unread.lock().unwrap_or_else(PoisonError::into_inner) = Some(unread);
+        ready(Stop::asleep(instant(unread.until)))
     }
 }

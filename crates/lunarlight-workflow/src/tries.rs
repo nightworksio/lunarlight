@@ -53,26 +53,6 @@ impl Tries {
         ..Self::STANDARD
     };
 
-    /// How often a run comes back to what it could not read before its
-    /// instance fails, as [`Workflows::unread`](crate::Workflows::unread)
-    /// says: ten passes, the second a minute after the first and each later
-    /// one after twice the wait before, up to an hour, so some four hours in
-    /// all.
-    ///
-    /// Four hours, because a version is rolled out step by step over about as
-    /// long, and what the version before cannot read is read by the new one. The
-    /// waits are not spread, as a host that knows a sleep by its length is to
-    /// find the same one on every run.
-    pub const UNREAD: Self = Self {
-        attempts: 10,
-        backoff: Backoff {
-            first: Duration::from_mins(1),
-            longest: Duration::from_hours(1),
-            jitter: false,
-        },
-        ..Self::STANDARD
-    };
-
     /// The tries in all, 1 where [`attempts`](Self::attempts) says 0.
     #[must_use]
     pub const fn most(&self) -> u32 {
@@ -189,14 +169,6 @@ mod tests {
         let last = TRIES.decide(3, &failure, None);
         let said = "its last try, 3 of 3, failed: the service is down";
         assert_eq!(last, Outcome::Spent(said.to_owned()));
-    }
-
-    #[test]
-    fn what_cannot_be_read_is_come_back_to_for_four_hours() {
-        let unread = Tries::UNREAD;
-        let waits = (0..unread.most() - 1).map(|before| unread.backoff.wait(before, None));
-        assert_eq!(waits.sum::<Duration>(), Duration::from_mins(243));
-        assert!(!unread.backoff.jitter);
     }
 
     #[test]
