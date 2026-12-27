@@ -396,14 +396,14 @@ fn a_batch_is_of_eight_calls_unless_the_limits_say() {
 
 #[test]
 fn each_call_of_a_post_is_counted_by_the_rate_limit_and_none_past_it_is_made() {
-    let limited = || {
+    let bounded = || {
         let limiter = Limiter::new(FakeKv::default(), FakeClock::default(), Vec::new());
         let each = Limit::new("each", Rate::every(Duration::from_secs(1)).burst(4));
         let limits = RateLimits::new(limiter);
         App::new(()).rate_limits(limits.limit(each, Fails::Closed, |_| Some(String::new())))
     };
     let (mcp, calls) = counting();
-    let host = started(limited().mcp::<Anyone>("/mcp", mcp).unwrap());
+    let host = started(bounded().mcp::<Anyone>("/mcp", mcp).unwrap());
     assert_eq!(said(&host, batch(&["counted"; 3])).0, 200);
     assert_eq!(calls.try_iter().count(), 3);
     // One is left, which the post itself takes.
@@ -412,7 +412,7 @@ fn each_call_of_a_post_is_counted_by_the_rate_limit_and_none_past_it_is_made() {
 
     // A stream is not opened for a batch past the limit either.
     let (mcp, calls) = counting();
-    let host = started(limited().mcp_streamed::<Anyone>("/mcp", mcp).unwrap());
+    let host = started(bounded().mcp_streamed::<Anyone>("/mcp", mcp).unwrap());
     assert!(streamed(&host, batch(&["counted"; 3])).contains("counted"));
     assert_eq!(calls.try_iter().count(), 3);
     assert_eq!(said(&host, batch(&["counted"; 2])).0, 429);
