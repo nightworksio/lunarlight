@@ -243,6 +243,11 @@ that has one.
 A callback is an address of `https`, or of `http` at this machine. The
 token is added as its `token` parameter, after a query it already has.
 
+`notifier.also(&tag, wording)?` words every notice in one more language. A
+notice in `nl-BE` is worded as `nl` is, and one in a language you have no words
+for as the notifier was made with. [Sign-in](sign-in.md#in-whose-language) says
+whose language a notice is in.
+
 An application that signs in by links alone takes
 `Notifier::lettering(mailer)`, which sends `SignIn` and refuses every other notice.
 

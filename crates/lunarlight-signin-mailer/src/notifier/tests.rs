@@ -6,7 +6,7 @@ use lunarlight_crypto::SharedKey;
 use lunarlight_crypto_rustcrypto::RustCrypto;
 use lunarlight_mailer::{Mailbox, Template};
 use lunarlight_secret::Secret;
-use lunarlight_signin::{Addresses, LinkMail, LinkPorts, MagicLinks, Outbox, Unkept};
+use lunarlight_signin::{Addresses, Contact, LinkMail, LinkPorts, MagicLinks, Outbox, Unkept};
 use lunarlight_testkit::{
     FakeClock, FakeKv, FakeNotices, FakeRandom, FakeTransport, answered, sendable,
 };
@@ -331,7 +331,51 @@ fn an_address_no_mail_is_sent_to_is_unsent_and_named_by_nothing() {
 fn a_notifier_shows_whether_it_is_worded_and_tells_and_no_more() {
     let shown = format!("{:?}", hearing(&Arc::default()));
     assert!(shown.starts_with("Notifier { mailer: Mailer { "), "{shown}");
-    assert!(shown.ends_with(", worded: true, told: true }"), "{shown}");
+    assert!(
+        shown.ends_with(", worded: true, others: 0, told: true }"),
+        "{shown}"
+    );
     let bare = format!("{:?}", lettering());
-    assert!(bare.ends_with(", worded: false, told: false }"), "{bare}");
+    assert!(
+        bare.ends_with(", worded: false, others: 0, told: false }"),
+        "{bare}"
+    );
+}
+
+#[test]
+fn a_notice_is_worded_in_the_nearest_language_to_its_reader_s() {
+    let tag = |text: &str| -> Tag { text.parse().unwrap() };
+    let taken_as = |subject: &str| wording().taken(Template::new(subject, "Van jou.")).unwrap();
+    let notifier = notifier()
+        .also(&tag("nl"), taken_as("Oud"))
+        .and_then(|notifier| notifier.also(&tag("NL"), taken_as("Bezet")))
+        .unwrap();
+    for (language, subject) in [
+        (Some("nl"), "Bezet"),
+        (Some("nl-BE"), "Bezet"),
+        (Some("fr"), "T"),
+        (None, "T"),
+    ] {
+        let to = Contact::new(ADA);
+        let to = match language {
+            Some(language) => to.reads(tag(language)),
+            None => to,
+        };
+        run(notifier.notify(Notice::Taken { to })).unwrap();
+        let mail = written(&notifier).pop().unwrap();
+        let line = format!("Subject: {subject}\r\n");
+        assert!(mail.contains(&line), "{language:?}: {mail}");
+    }
+    // Each language words every notice, or the application does not start.
+    let refused = notifier.also(&tag("de"), Wording::new()).unwrap_err();
+    assert_eq!(refused.kind(), "unworded");
+}
+
+#[test]
+fn a_notifier_of_letters_words_the_languages_it_is_given() {
+    let dutch: Tag = "nl".parse().unwrap();
+    let notifier = lettering().also(&dutch, wording()).unwrap();
+    assert!(run(notifier.notify(taken())).is_err());
+    let to = Contact::new(ADA).reads(dutch);
+    assert!(run(notifier.notify(Notice::Taken { to })).is_ok());
 }

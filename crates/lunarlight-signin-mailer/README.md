@@ -14,6 +14,9 @@ mail as it was worded. A program that signs people in by links alone and
 has neither of the others words nothing, and takes
 `Notifier::lettering`.
 
+A notice names the language of its reader, where the application or the
+request said one. `Notifier::also` words every notice in another.
+
 What was not sent is answered as `Unsent`, which holds nothing. Why is
 told by the notice's kind to what `Notifier::telling` names.
 

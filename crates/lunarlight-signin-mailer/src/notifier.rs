@@ -13,6 +13,7 @@ use std::fmt;
 use std::sync::Arc;
 
 use lunarlight_clock::Clock;
+use lunarlight_locale::{Tag, fallbacks};
 use lunarlight_mailer::{Carried, Mail, MailError, Mailer, Transport, Worded, Wording};
 use lunarlight_rand::Random;
 use lunarlight_signin::{Notice, Notices, Unsent};
@@ -27,7 +28,8 @@ type Told = dyn Fn(&'static str, &MailError) + Send + Sync;
 ///
 /// A notice that is handed over written, a sign-in link's, is sent as it
 /// is: the application worded it where it set its links up. Every other
-/// is written from the [`Wording`] the notifier was made with.
+/// is written from the [`Wording`] the notifier was made with, or from the one
+/// it has [`also`](Self::also) in the language of the notice.
 ///
 /// The port answers `Unsent` for any failure, which holds nothing, as a
 /// failure may be about an address. Why is told to what
@@ -41,6 +43,8 @@ type Told = dyn Fn(&'static str, &MailError) + Send + Sync;
 pub struct Notifier<T, C, R> {
     mailer: Mailer<T, C, R>,
     worded: Option<Worded>,
+    /// The wording in each other language, by its canonical tag.
+    others: Vec<(Tag, Worded)>,
     told: Option<Arc<Told>>,
 }
 
@@ -49,6 +53,7 @@ impl<T, C, R> fmt::Debug for Notifier<T, C, R> {
         f.debug_struct("Notifier")
             .field("mailer", &self.mailer)
             .field("worded", &self.worded.is_some())
+            .field("others", &self.others.len())
             .field("told", &self.told.is_some())
             .finish()
     }
@@ -69,6 +74,7 @@ impl<T, C, R> Notifier<T, C, R> {
         Ok(Self {
             mailer,
             worded: Some(wording.whole()?),
+            others: Vec::new(),
             told: None,
         })
     }
@@ -84,8 +90,29 @@ impl<T, C, R> Notifier<T, C, R> {
         Self {
             mailer,
             worded: None,
+            others: Vec::new(),
             told: None,
         }
+    }
+
+    /// The same, each notice to a reader of `language` worded as `wording`
+    /// says, in place of any it had for them before.
+    ///
+    /// A notice is worded in its [`Notice::language`], or in what is left of
+    /// it as subtags are dropped: one in `nl-BE` as `nl` is. In any other, and
+    /// where it has none, it is worded as the notifier was made with. A
+    /// sign-in link's is worded in another language where the links are set
+    /// up, by `MagicLinks::also`.
+    ///
+    /// # Errors
+    ///
+    /// As [`new`](Self::new) says: each language words every notice, so that
+    /// none is sent in another for want of one.
+    pub fn also(mut self, language: &Tag, wording: Wording) -> Result<Self, MailError> {
+        let (language, worded) = (language.canonical(), wording.whole()?);
+        self.others.retain(|(tag, _)| *tag != language);
+        self.others.push((language, worded));
+        Ok(self)
     }
 
     /// The same, telling `tell` of each notice the port could not send:
@@ -106,6 +133,15 @@ impl<T, C, R> Notifier<T, C, R> {
         &self.mailer
     }
 
+    /// What says a notice to a reader of `language`.
+    fn worded(&self, language: Option<&Tag>) -> Option<&Worded> {
+        let wanted: Vec<Tag> = language.map(Tag::canonical).into_iter().collect();
+        let near = fallbacks(&wanted);
+        near.iter()
+            .find_map(|tag| self.others.iter().find(|(other, _)| other == tag))
+            .map_or(self.worded.as_ref(), |(_, worded)| Some(worded))
+    }
+
     /// `notice` as the mail it is sent as.
     fn mail(&self, notice: &Notice) -> Result<Mail, MailError> {
         let (kind, to) = (notice.kind(), notice.address());
@@ -116,7 +152,7 @@ impl<T, C, R> Notifier<T, C, R> {
                 None => mail,
             });
         }
-        let Some(worded) = &self.worded else {
+        let Some(worded) = self.worded(notice.language()) else {
             return Err(MailError::unworded(kind));
         };
         match (notice.token(), notice.about()) {

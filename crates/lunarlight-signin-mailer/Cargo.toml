@@ -18,6 +18,8 @@ problem = ["lunarlight-mailer/problem", "lunarlight-signin/problem"]
 [dependencies]
 # The clock of the mailer a notice is sent through.
 lunarlight-clock.workspace = true
+# The language a notice is worded in, by its tag.
+lunarlight-locale.workspace = true
 # The mailer, its transport and the wording of each notice.
 lunarlight-mailer.workspace = true
 # The random bytes of the mailer a notice is sent through.
