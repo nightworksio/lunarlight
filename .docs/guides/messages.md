@@ -1,0 +1,59 @@
+# A crate's messages
+
+A crate that keeps a catalog has every text it says to a person there: the
+directory `messages/` beside its manifest, read by
+[`lunarlight-catalog`](../../crates/lunarlight-catalog/README.md). The code
+says a message by its id, so a page can say the same in another language.
+
+## The files
+
+- `messages/catalog.toml`: the prefix of every id, the feature a group of
+  messages is behind, the code written of them, and the ids that are
+  retired.
+- `messages/en.toml`: each message in English, with a note for whoever
+  translates it, and the kind of each argument.
+- `messages/nl.toml` and the others: each message in that language, its
+  state, `draft` or `reviewed`, and the English it was made from.
+- `src/messages.rs`, and `src/messages.ts` in the crate's TypeScript
+  package: a function for each message, written by
+  `lunarlight-check messages --write` and never by hand.
+
+An architecture test fails where a catalog has a fault, or the code beside it
+is not what its messages are written as.
+
+## To say something
+
+1. Write the message in `en.toml`. The note says where it is said and what
+   each word that is a name is, for somebody who does not read the code.
+2. Declare each argument with its kind and with `shown`. A text a stranger
+   sent, a path on the machine and another service's words are `private`;
+   a name of the program's own is `public`.
+3. Run `cargo run -p lunarlight-check -- messages --write`.
+4. Give the error a method `message(&self) -> Message<'_>` that calls the
+   functions, and `lunarlight_said::says!(TheError);`, which writes its
+   `Display` and its `Says`.
+5. Explain it with `Problem::saying`, and give the error itself to
+   `detailed`.
+
+Code is written for less than `MessageFormat` says: words, values, and a
+choice by a number's plural or by a name. A message the code would say
+otherwise than a renderer of the catalog is refused, such as one that chooses
+by a text beyond ASCII, or by `-0`. A test of `lunarlight-catalog` holds the
+two to the same English.
+
+`--write` writes inside the repository alone, through no link, and over no
+file that was not written from a catalog.
+
+## To change one
+
+- Reworded, a message keeps its id. Its translations are stale until
+  somebody looks at them, which is a warning.
+- One that means something else, or takes other arguments, is another
+  message with an id of its own. The old id goes under `[retired]` in
+  `catalog.toml`, with its successor, and stays there.
+
+## To translate
+
+A translation's `source` is what `lunarlight-check messages` prints for the
+message. What a machine wrote is a `draft`, and is `reviewed` once somebody
+who reads the language has approved it.

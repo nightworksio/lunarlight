@@ -210,6 +210,8 @@ application on any host.
   project that builds on Lunarlight.
 - [guides/main-stays-green.md](guides/main-stays-green.md): how `main`
   stays green, and where each thing that could redden it is caught.
+- [guides/messages.md](guides/messages.md): how a crate keeps what it says
+  to people, and how a translation is made.
 - [guides/release-train.md](guides/release-train.md): the release train,
   which cuts a release from the newest green commit, for Lunarlight and
   for a project that calls the kit.

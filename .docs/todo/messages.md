@@ -1,0 +1,59 @@
+# TODO: what is said to a person, in every language
+
+Work packages P9.200 to P9.207 and P9.218: every text a crate says to a person
+kept in one place, with an id and typed arguments, so that it can be said in
+another language. [The guide](../guides/messages.md) says how a crate keeps
+its messages. [TODO.md](../../TODO.md) holds the order, the rules and every
+other package.
+
+A box is ticked once its batch passes.
+
+- [ ] **P9.200 `said`: a message is an id and its arguments.** (agent:
+      `lunarlight-extractor`, M) A closed set of arguments, each public or
+      private, one message within another, the JSON that leaves, and the
+      English beside it. No type that holds a credential is an argument.
+      The Rust crate, its vectors and the TypeScript twin carry it.
+- [ ] **P9.201 `catalog`: a crate's messages in a file for each
+      language.** (agent: `lunarlight-extractor`, L) Read within bounds,
+      and checked: `MessageFormat` 2, arguments, plurals, ids that are
+      retired, and what is stale, missing or a draft.
+- [ ] **P9.202 `catalog`: the code that says the messages in English.**
+      (agent: `lunarlight-extractor`, M) A Rust module and a TypeScript one,
+      which an architecture test holds to the catalog.
+- [ ] **P9.203 `check`: the `messages` tier.** (agent:
+      `lunarlight-architect`, S) A project's catalogs and the code beside
+      them, held by its CI.
+- [ ] **P9.204 The first crates.** (agent: `lunarlight-extractor`, L)
+      `locale`, `problem`, `secret`, `webhook` and `moth-auth`'s access
+      tokens, with a problem's document holding what its sentences say.
+- [ ] **P9.205 The first crates in Dutch.** (agent:
+      `lunarlight-extractor`, S) Written by a machine. Every message is a
+      draft until somebody who reads Dutch approves it.
+- [ ] **P9.206 What a language costs a wasm module.** (agent:
+      `lunarlight-architect`, S) `locale-sizes` measures one module for a
+      growing list of languages. Its run, and how the module is split by
+      it, are left.
+- [ ] **P9.207 What the first crates leave out.** (agent:
+      `lunarlight-extractor`, L) Each is a part of its own:
+  - the docs of a code, as a message;
+  - the id and the public arguments of an error, in a log's fields and a
+    span's;
+  - the sentences of `problem::file`, which some twenty crates share as
+    constants;
+  - the messages of `webhook` and `secret` in the Python and Go packages,
+    which are written there by hand;
+  - `said()` on the extension's exceptions, whose sentences are the
+    crate's.
+- [ ] **P9.218 The crates that speak English alone.** (agent:
+      `lunarlight-extractor`, XL) Some seventy crates explain an error in
+      sentences written in Rust. They get a catalog in the order of who
+      reads them:
+  - whoever sends a request: `token`, `session`, `webauthn`, `oauth`,
+    `schema`;
+  - whoever hands over a text or a file: `ident`, `csv`, `statement`,
+    `ical`, `url`, `xml`, `yaml`, `toml`, `markdown`, `feed`, `tar`, `gzip`;
+  - whoever runs the application: `settings`, `config`, `store`, `sql`,
+    `files`, `queue`, `workflow`, `schedule`, `mailer`, `egress`, `cache`.
+    `store`'s has what a server that follows another and a write nobody
+    answered say, `FailedKind::Standby` and `RecordError::Unsettled`;
+  - whoever builds it, last: the rest, where English may be enough.

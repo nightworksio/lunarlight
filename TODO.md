@@ -691,6 +691,8 @@ the owner's choices, is in a file of its own part:
   what adoption needs.
 - [P9.130 to P9.156, P9.163 to P9.170, P9.173 to P9.186, P9.189 to P9.199, P9.210, P9.212 and P9.213](.docs/todo/growth.md): what a
   self-hosted application, its clients and its plugins need.
+- [P9.200 to P9.207 and P9.218](.docs/todo/messages.md): what is said to a person, in
+  every language.
 
 ---
 
