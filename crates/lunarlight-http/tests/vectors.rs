@@ -293,8 +293,8 @@
 //! `expect` is `{ "ok": { "value", "shown" } }`, the `Authorization` value
 //! of the `Basic` scheme in full and as it is shown, or `{ "ok": null }`
 //! where the two cannot be written as one. One of `credential/header/`,
-//! `credential/lines/` or `credential/drawn/` has a header's `name` and what
-//! `vectors/bound.rs` says of it.
+//! `credential/lines/`, `credential/drawn/` or `credential/names/` is of a
+//! header's name, and has what `vectors/bound.rs` says of it.
 //!
 //! A case of `credential/` has `credential` in its `input`, a token or a
 //! key to be written into a header as it is, and may have `scheme`, the

@@ -7,7 +7,7 @@
 
 #![cfg(test)]
 
-use lunarlight_http::withheld::shown;
+use lunarlight_http::withheld::{shown, withholds};
 use lunarlight_secret::SecretText;
 use lunarlight_testkit::Seeded;
 use lunarlight_testkit::tables::Tables;
@@ -105,6 +105,11 @@ const DRAWN: &[(&str, &str, &[&str])] = &[
             "my-secret-9f2",
             "0123456789abcdef0123456789abcdef",
             "v1",
+            "token",
+            "session",
+            "refresh",
+            "-",
+            "_",
         ],
     ),
     (
@@ -147,6 +152,62 @@ const DRAWN: &[(&str, &str, &[&str])] = &[
         ],
     ),
 ];
+
+/// What the names of a header are put together from, with as many `-`.
+const NAMES: &[&str] = &[
+    "X",
+    "Token",
+    "token",
+    "Tokens",
+    "Key",
+    "Password",
+    "Auth",
+    "OAuth",
+    "SessionId",
+    "sessionid",
+    "Ticket",
+    "Tickets",
+    "UserAuthorization",
+    "Authorizations",
+    "Authorizer",
+    "Reset",
+    "Limit",
+    "Used",
+    "remaining",
+    "Count",
+    "allow",
+    "RateLimit",
+    "ratelimit",
+    "Rate",
+    "Request",
+    "Id",
+    "idempotency-key",
+    "PublicKey",
+    "Sec-WebSocket-Key",
+    "Access-Control-Allow-Credentials",
+    "tokenId",
+    "x_api_key",
+];
+
+#[test]
+fn the_drawn_names_are_what_the_seed_gives_and_the_crate_withholds() {
+    let mut seeded = Seeded::new(SEED);
+    let joined: Vec<&str> = NAMES.iter().flat_map(|name| [*name, "-"]).collect();
+    let texts: Vec<String> = (0..TEXTS).map(|_| seeded.text(&joined)).collect();
+    let expected: Vec<bool> = texts.iter().map(|name| withholds(name)).collect();
+    let path = concat!(
+        env!("CARGO_MANIFEST_DIR"),
+        "/../../vectors/http/credential/names/drawn.json"
+    );
+    Tables::at(path)
+        .check(&json!({
+            "case": "credential/names/drawn",
+            "component": "http",
+            "expect": { "ok": expected },
+            "input": { "texts": texts },
+        }))
+        .unwrap();
+}
 
 #[test]
 fn the_drawn_vectors_are_what_the_seed_gives_and_the_crate_shows() {

@@ -100,6 +100,12 @@ fn a_header_withholds_what_its_name_says_is_a_credential() {
         "X-Jwts",
         "Mcp-Session-Id",
         "Idempotency-Key-Secret",
+        "X-Reset-Token",
+        "X-Token-Count-Key",
+        "X-SessionId",
+        "X-Auth",
+        "X-Tickets",
+        "X-Authorizations",
     ] {
         assert!(withholds(name), "{name}");
     }
@@ -111,6 +117,10 @@ fn a_header_withholds_what_its_name_says_is_a_credential() {
         "X-Session-Count",
         "Public-Key-Pins",
         "X-Token-Count",
+        "X-Rate-Limit-Remaining-Tokens",
+        "x-ratelimit-limit-tokens",
+        "X-OAuth-Scopes",
+        "Access-Control-Allow-Credentials",
         "ETag",
     ] {
         assert!(!withholds(name), "{name}");
@@ -225,4 +235,12 @@ fn a_long_link_is_looked_at_once() {
             assert_eq!(links.shown, link, "{piece}");
         }
     }
+}
+
+#[test]
+fn a_sub_protocol_after_a_credential_s_name_is_withheld() {
+    assert_eq!(
+        shown_protocols(&["access_token", "given", "chat"]),
+        ["access_token", REDACTED, "chat"]
+    );
 }

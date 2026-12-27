@@ -120,12 +120,15 @@ pub(crate) fn answer(case: &str, input: &Input) -> Json {
 /// is of a credential by itself: `credential/header/` has the header's
 /// `value`, `credential/lines/` the `lines` it is given in, which are one list,
 /// and `credential/drawn/` the `texts` `tests/drawn.rs` puts together from a
-/// fixed seed, each a value on its own.
+/// fixed seed, each a value on its own. Each of the `texts` of
+/// `credential/names/` is a header's name, and the answer whether its value is
+/// withheld.
 pub(crate) fn header(case: &str, input: &Input) -> Option<Json> {
     match case.split('/').nth(1)? {
         "header" => Some(shown(input)),
         "lines" => Some(lines(input)),
         "drawn" => Some(drawn(input)),
+        "names" => Some(names(input)),
         _ => None,
     }
 }
@@ -140,6 +143,17 @@ fn drawn(input: &Input) -> Json {
         .map(|text| lunarlight_http::withheld::shown(name, &SecretText::plain(text)))
         .collect();
     json!({ "ok": shown })
+}
+
+/// The answer to a vector of `credential/names/`: of each of the `texts`,
+/// whether the header it names is withheld.
+fn names(input: &Input) -> Json {
+    let names = input.texts.as_deref().expect("the vector has texts");
+    let withheld: Vec<bool> = names
+        .iter()
+        .map(|name| lunarlight_http::withheld::withholds(name))
+        .collect();
+    json!({ "ok": withheld })
 }
 
 /// The answer to a vector of `credential/lines/`: each of the `lines` of the

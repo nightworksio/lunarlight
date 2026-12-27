@@ -457,9 +457,11 @@
       "openticket-identifier"
     ],
     "OPEN_KEYS": [
+      "access-control-allow-credentials",
       "cache-key",
       "idempotency-key",
       "public-key",
+      "sec-web-socket-key",
       "sec-websocket-key",
       "surrogate-key"
     ],
@@ -519,10 +521,13 @@
     ],
     "WORDS": [
       "assertion",
+      "auth",
       "cookie",
       "jwt",
       "otp",
-      "session"
+      "session",
+      "sessionid",
+      "ticket"
     ]
   }
 }
