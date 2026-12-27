@@ -1,0 +1,47 @@
+{
+  "component": "said",
+  "case": "english/lasting",
+  "input": {
+    "arguments": [
+      {
+        "kind": "lasting",
+        "value": 0
+      },
+      {
+        "kind": "lasting",
+        "value": 1
+      },
+      {
+        "kind": "lasting",
+        "value": 999
+      },
+      {
+        "kind": "lasting",
+        "value": 1000
+      },
+      {
+        "kind": "lasting",
+        "value": 1500
+      },
+      {
+        "kind": "lasting",
+        "value": 90000
+      },
+      {
+        "kind": "lasting",
+        "value": 3600250
+      }
+    ]
+  },
+  "expect": {
+    "ok": [
+      "0 seconds",
+      "0.001 seconds",
+      "0.999 seconds",
+      "1 second",
+      "1.5 seconds",
+      "90 seconds",
+      "3600.25 seconds"
+    ]
+  }
+}

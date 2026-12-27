@@ -1,0 +1,13 @@
+{
+  "component": "said",
+  "case": "json/no-argument",
+  "input": {
+    "said": {
+      "id": "acme.closed",
+      "arguments": []
+    }
+  },
+  "expect": {
+    "ok": "{\"id\":\"acme.closed\",\"arguments\":{}}"
+  }
+}

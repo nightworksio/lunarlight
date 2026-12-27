@@ -1,0 +1,51 @@
+{
+  "component": "said",
+  "case": "english/list",
+  "input": {
+    "arguments": [
+      {
+        "kind": "list",
+        "value": []
+      },
+      {
+        "kind": "list",
+        "value": [
+          "a"
+        ]
+      },
+      {
+        "kind": "list",
+        "value": [
+          "a",
+          "b"
+        ]
+      },
+      {
+        "kind": "list",
+        "value": [
+          "a",
+          "b",
+          "c"
+        ]
+      },
+      {
+        "kind": "list",
+        "value": [
+          "a",
+          "b",
+          "c",
+          "d"
+        ]
+      }
+    ]
+  },
+  "expect": {
+    "ok": [
+      "",
+      "a",
+      "a and b",
+      "a, b, and c",
+      "a, b, c, and d"
+    ]
+  }
+}

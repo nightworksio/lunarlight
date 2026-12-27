@@ -1,0 +1,27 @@
+{
+  "component": "said",
+  "case": "english/text-and-name",
+  "input": {
+    "arguments": [
+      {
+        "kind": "text",
+        "value": "a \"letter\""
+      },
+      {
+        "kind": "text",
+        "value": ""
+      },
+      {
+        "kind": "name",
+        "value": "stripe"
+      }
+    ]
+  },
+  "expect": {
+    "ok": [
+      "a \"letter\"",
+      "",
+      "stripe"
+    ]
+  }
+}

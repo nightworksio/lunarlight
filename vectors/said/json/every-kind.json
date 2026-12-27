@@ -1,0 +1,80 @@
+{
+  "component": "said",
+  "case": "json/every-kind",
+  "input": {
+    "said": {
+      "id": "acme.every",
+      "arguments": [
+        {
+          "name": "text",
+          "marking": "public",
+          "kind": "text",
+          "value": "a letter"
+        },
+        {
+          "name": "name",
+          "marking": "public",
+          "kind": "name",
+          "value": "stripe"
+        },
+        {
+          "name": "whole",
+          "marking": "public",
+          "kind": "whole",
+          "value": "-7"
+        },
+        {
+          "name": "decimal",
+          "marking": "public",
+          "kind": "decimal",
+          "value": "1.10"
+        },
+        {
+          "name": "instant",
+          "marking": "public",
+          "kind": "instant",
+          "value": "2026-01-02T15:04:06.5+01:00"
+        },
+        {
+          "name": "lasting",
+          "marking": "public",
+          "kind": "lasting",
+          "value": 1500
+        },
+        {
+          "name": "bytes",
+          "marking": "public",
+          "kind": "bytes",
+          "value": "4096"
+        },
+        {
+          "name": "list",
+          "marking": "public",
+          "kind": "list",
+          "value": [
+            "a",
+            "b"
+          ]
+        },
+        {
+          "name": "empty",
+          "marking": "public",
+          "kind": "list",
+          "value": []
+        },
+        {
+          "name": "said",
+          "marking": "public",
+          "kind": "said",
+          "value": {
+            "id": "acme.closed",
+            "arguments": []
+          }
+        }
+      ]
+    }
+  },
+  "expect": {
+    "ok": "{\"id\":\"acme.every\",\"arguments\":{\"text\":\"a letter\",\"name\":\"stripe\",\"whole\":-7,\"decimal\":\"1.10\",\"instant\":\"2026-01-02T15:04:06.5+01:00\",\"lasting\":\"PT1.5S\",\"bytes\":4096,\"list\":[\"a\",\"b\"],\"empty\":[],\"said\":{\"id\":\"acme.closed\",\"arguments\":{}}}}"
+  }
+}

@@ -1,0 +1,50 @@
+{
+  "component": "said",
+  "case": "json/past-what-a-double-holds",
+  "input": {
+    "said": {
+      "id": "acme.large",
+      "arguments": [
+        {
+          "name": "most",
+          "marking": "public",
+          "kind": "whole",
+          "value": "9007199254740991"
+        },
+        {
+          "name": "past",
+          "marking": "public",
+          "kind": "whole",
+          "value": "9007199254740992"
+        },
+        {
+          "name": "least",
+          "marking": "public",
+          "kind": "whole",
+          "value": "-9007199254740991"
+        },
+        {
+          "name": "below",
+          "marking": "public",
+          "kind": "whole",
+          "value": "-9007199254740992"
+        },
+        {
+          "name": "u64",
+          "marking": "public",
+          "kind": "whole",
+          "value": "18446744073709551615"
+        },
+        {
+          "name": "bytes",
+          "marking": "public",
+          "kind": "bytes",
+          "value": "18446744073709551615"
+        }
+      ]
+    }
+  },
+  "expect": {
+    "ok": "{\"id\":\"acme.large\",\"arguments\":{\"most\":9007199254740991,\"past\":\"9007199254740992\",\"least\":-9007199254740991,\"below\":\"-9007199254740992\",\"u64\":\"18446744073709551615\",\"bytes\":\"18446744073709551615\"}}"
+  }
+}

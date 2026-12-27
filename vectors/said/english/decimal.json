@@ -1,0 +1,72 @@
+{
+  "component": "said",
+  "case": "english/decimal",
+  "input": {
+    "arguments": [
+      {
+        "kind": "decimal",
+        "value": "0"
+      },
+      {
+        "kind": "decimal",
+        "value": "-0.10"
+      },
+      {
+        "kind": "decimal",
+        "value": "1.10"
+      },
+      {
+        "kind": "decimal",
+        "value": ""
+      },
+      {
+        "kind": "decimal",
+        "value": "-"
+      },
+      {
+        "kind": "decimal",
+        "value": ".5"
+      },
+      {
+        "kind": "decimal",
+        "value": "1."
+      },
+      {
+        "kind": "decimal",
+        "value": "1.2.3"
+      },
+      {
+        "kind": "decimal",
+        "value": "+1"
+      },
+      {
+        "kind": "decimal",
+        "value": "1e3"
+      },
+      {
+        "kind": "decimal",
+        "value": "1,5"
+      },
+      {
+        "kind": "decimal",
+        "value": "١"
+      }
+    ]
+  },
+  "expect": {
+    "ok": [
+      "0",
+      "-0.10",
+      "1.10",
+      null,
+      null,
+      null,
+      null,
+      null,
+      null,
+      null,
+      null,
+      null
+    ]
+  }
+}

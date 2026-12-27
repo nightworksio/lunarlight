@@ -1,0 +1,20 @@
+{
+  "component": "said",
+  "case": "json/text-is-escaped",
+  "input": {
+    "said": {
+      "id": "acme.text",
+      "arguments": [
+        {
+          "name": "text",
+          "marking": "public",
+          "kind": "text",
+          "value": "\"a\"\\\b\t\n\f\r\u0001\u001f/é 😀"
+        }
+      ]
+    }
+  },
+  "expect": {
+    "ok": "{\"id\":\"acme.text\",\"arguments\":{\"text\":\"\\\"a\\\"\\\\\\b\\t\\n\\f\\r\\u0001\\u001f/é 😀\"}}"
+  }
+}

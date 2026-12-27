@@ -1,0 +1,57 @@
+{
+  "component": "said",
+  "case": "english/instant",
+  "input": {
+    "arguments": [
+      {
+        "kind": "instant",
+        "value": "2026-01-02T15:04:06Z"
+      },
+      {
+        "kind": "instant",
+        "value": "2026-01-02T15:04:06.123-05:30"
+      },
+      {
+        "kind": "instant",
+        "value": "2026-01-02"
+      },
+      {
+        "kind": "instant",
+        "value": "2026-01-02 15:04:06Z"
+      },
+      {
+        "kind": "instant",
+        "value": "2026-01-02t15:04:06Z"
+      },
+      {
+        "kind": "instant",
+        "value": "2026-01-02T15:04:06"
+      },
+      {
+        "kind": "instant",
+        "value": "2026-01-02T15:04:06.Z"
+      },
+      {
+        "kind": "instant",
+        "value": "2026-01-02T15:04:06+0100"
+      },
+      {
+        "kind": "instant",
+        "value": "2026-1-02T15:04:06Z"
+      }
+    ]
+  },
+  "expect": {
+    "ok": [
+      "2026-01-02T15:04:06Z",
+      "2026-01-02T15:04:06.123-05:30",
+      null,
+      null,
+      null,
+      null,
+      null,
+      null,
+      null
+    ]
+  }
+}

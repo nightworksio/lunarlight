@@ -1,0 +1,32 @@
+{
+  "component": "said",
+  "case": "english/bytes",
+  "input": {
+    "arguments": [
+      {
+        "kind": "bytes",
+        "value": "0"
+      },
+      {
+        "kind": "bytes",
+        "value": "1"
+      },
+      {
+        "kind": "bytes",
+        "value": "2"
+      },
+      {
+        "kind": "bytes",
+        "value": "4096"
+      }
+    ]
+  },
+  "expect": {
+    "ok": [
+      "0 bytes",
+      "1 byte",
+      "2 bytes",
+      "4096 bytes"
+    ]
+  }
+}
