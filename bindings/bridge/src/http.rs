@@ -32,7 +32,8 @@ use serde_json::{Value, json};
 use crate::failure::{Failure, read, written};
 use crate::object::{Object, read_object};
 
-/// One range, as a host writes one.
+/// One range, as a host writes one: as [`read_range`] answers it, `null`
+/// for each of the three it has none of.
 #[derive(Deserialize)]
 #[serde(deny_unknown_fields)]
 struct Asked {

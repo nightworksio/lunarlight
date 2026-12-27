@@ -26,17 +26,19 @@ use serde::Deserialize;
 use serde_json::{Value, json};
 
 use crate::failure::{Failure, read, written};
+use crate::given::never_null;
 
 /// What a file is read with.
 #[derive(Deserialize)]
 #[serde(deny_unknown_fields)]
 struct Given {
+    /// Null where it is detected, as the vectors say.
     format: Option<String>,
     /// The year, which is looked at before anything else.
     #[serde(default)]
     year: Value,
     /// The limits that are not the reader's own, by their names.
-    #[serde(default)]
+    #[serde(default, deserialize_with = "never_null")]
     limits: Option<BTreeMap<String, Value>>,
 }
 
@@ -229,8 +231,8 @@ mod tests {
             refused(r#"{ "year": 2026, "limits": { "bytes": -1 }, "format": "pdf" }"#),
             "a limit is a whole number of zero or more"
         );
-        let read = read_statements(MT940, r#"{ "year": 2026, "limits": null }"#);
-        assert!(read.is_ok());
+        let nulled = read_statements(MT940, r#"{ "year": 2026, "limits": null }"#);
+        assert_eq!(nulled.unwrap_err().kind, Failure::REQUEST);
     }
 
     #[test]

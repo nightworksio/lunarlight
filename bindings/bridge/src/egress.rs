@@ -15,7 +15,7 @@
 //! (only what the host is written as is judged, for a host that looks names
 //! up itself) or `internal_allowed` (anywhere, for a stack that calls its
 //! own services); `hosts`
-//! the only hosts a connection may lead to, or `null` or left out for any;
+//! the only hosts a connection may lead to, left out for any and never null;
 //! and `special_use`, by the [`name`](SpecialUse::name) of a
 //! [`SpecialUse`], `refused` or `looked_up`, whether a special-use name
 //! such as `printer.local` is refused unasked; `one_label` the hosts of one
@@ -31,7 +31,7 @@
 //! "held" }`, whose URL is a text and whose headers are `[name, text]`
 //! pairs, each text plain or in pieces, a credential among them, such as
 //! the `?token=` of a URL, a secret handle; `held` is the addresses it is
-//! held to already, or `null`. What passed answers `{ "host" | "url",
+//! held to already, left out where it is held to none. What passed answers `{ "host" | "url",
 //! "addresses" }`: the host or the URL as the connection is made to it, so
 //! every client reads the same host in it, and the addresses it may be made
 //! to and nothing else, or `null` where the policy holds it to none. A URL
@@ -68,6 +68,7 @@ use serde::{Deserialize, Deserializer, de};
 use serde_json::{Value, json};
 
 use crate::failure::{Failure, read, written};
+use crate::given::never_null;
 use crate::object::read_object;
 use crate::secret::{Secret, Written, text};
 use crate::task::{Desk, Step, suspended};
@@ -78,7 +79,7 @@ use crate::task::{Desk, Step, suspended};
 struct Given {
     #[serde(default = "standard", deserialize_with = "leading")]
     outward: Outward,
-    #[serde(default)]
+    #[serde(default, deserialize_with = "never_null")]
     hosts: Option<Vec<String>>,
     #[serde(default, deserialize_with = "taking")]
     special_use: SpecialUse,
@@ -129,7 +130,7 @@ struct Dialed {
     host: String,
     port: u16,
     tls: bool,
-    #[serde(default)]
+    #[serde(default, deserialize_with = "never_null")]
     held: Option<Vec<IpAddr>>,
 }
 
@@ -142,7 +143,7 @@ struct Opened {
     headers: Vec<(String, Written)>,
     #[serde(default)]
     cleartext: bool,
-    #[serde(default)]
+    #[serde(default, deserialize_with = "never_null")]
     held: Option<Vec<IpAddr>>,
 }
 
@@ -391,7 +392,7 @@ mod tests {
 
     #[test]
     fn a_dial_the_policy_need_not_look_up_asks_nothing() {
-        let internal = json!({ "host": "10.0.0.7", "port": 25, "tls": false, "held": null });
+        let internal = json!({ "host": "10.0.0.7", "port": 25, "tls": false });
         let refused = done(policy(&json!({})).dialing(&internal.to_string())).unwrap_err();
         assert_eq!(refused.kind, "internal");
         let anywhere = policy(&json!({ "outward": "internal_allowed" }));

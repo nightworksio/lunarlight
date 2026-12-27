@@ -57,6 +57,7 @@ use serde::Deserialize;
 use serde_json::{Value, json};
 
 use crate::failure::{Failure, read, written};
+use crate::given::never_null;
 
 /// The most declarations the bridge keeps. Each is kept for as long as the
 /// process runs, as a declared code is, so a host that declares a code for
@@ -89,10 +90,13 @@ struct Declared {
     status: u16,
     title: String,
     docs: String,
+    #[serde(default, deserialize_with = "never_null")]
     index: Option<String>,
     #[serde(default)]
     severity: Level,
+    #[serde(default, deserialize_with = "never_null")]
     exit: Option<u8>,
+    #[serde(default, deserialize_with = "never_null")]
     means: Option<String>,
 }
 
@@ -146,6 +150,7 @@ impl From<Stands> for State {
 #[serde(deny_unknown_fields)]
 struct Tried {
     action: String,
+    #[serde(default, deserialize_with = "never_null")]
     place: Option<String>,
 }
 
@@ -175,6 +180,7 @@ enum CameTo {
 struct Stepped {
     name: String,
     came: CameTo,
+    #[serde(default, deserialize_with = "never_null")]
     because: Option<String>,
     #[serde(default)]
     lasting: bool,
@@ -208,10 +214,15 @@ struct Written {
     what: String,
     means: String,
     todo: String,
+    #[serde(default, deserialize_with = "never_null")]
     detail: Option<String>,
+    #[serde(default, deserialize_with = "never_null")]
     retry_after_ms: Option<u64>,
+    #[serde(default, deserialize_with = "never_null")]
     cause: Option<Box<Written>>,
+    #[serde(default, deserialize_with = "never_null")]
     state: Option<Stands>,
+    #[serde(default, deserialize_with = "never_null")]
     todo_at: Option<String>,
     #[serde(default)]
     remedies: Vec<Tried>,
@@ -457,6 +468,7 @@ struct Retried {
 #[serde(deny_unknown_fields)]
 struct Tries {
     attempts: u32,
+    #[serde(default, deserialize_with = "never_null")]
     backoff: Option<Waits>,
 }
 
@@ -683,7 +695,10 @@ mod tests {
         }
         assert_eq!(document("{}").unwrap_err().kind, "request");
         let mut unplaced = problem("ACME_E0001", "x");
-        unplaced["declared"]["index"] = Value::Null;
+        unplaced["declared"]
+            .as_object_mut()
+            .unwrap()
+            .remove("index");
         let refused = document(&unplaced.to_string()).unwrap_err();
         assert_eq!(refused.message, "a problem's code names the index it is in");
     }

@@ -117,6 +117,7 @@ use serde::Deserialize;
 use serde_json::{Value, json};
 
 use crate::failure::{Failure, at_once, read, written};
+use crate::given::never_null;
 use crate::secret::{Secret, Written, text, whole};
 use crate::task::{Desk, Step, suspended};
 
@@ -154,16 +155,22 @@ impl Clock for At {
 #[derive(Deserialize)]
 #[serde(deny_unknown_fields)]
 struct Delivery {
+    #[serde(default, deserialize_with = "never_null")]
     vendor: Option<String>,
+    #[serde(default, deserialize_with = "never_null")]
     scheme: Option<Own>,
     #[serde(default)]
     headers: Vec<(String, Written)>,
     #[serde(default)]
     keys: Vec<Given>,
     now: At,
+    #[serde(default, deserialize_with = "never_null")]
     tolerance: Option<f64>,
+    #[serde(default, deserialize_with = "never_null")]
     most_signatures: Option<f64>,
+    #[serde(default, deserialize_with = "never_null")]
     method: Option<String>,
+    #[serde(default, deserialize_with = "never_null")]
     url: Option<String>,
 }
 
@@ -179,6 +186,7 @@ enum Own {
     },
     Stamped {
         header: String,
+        #[serde(default, deserialize_with = "never_null")]
         label: Option<String>,
     },
     Token {
@@ -205,6 +213,7 @@ enum Encoded {
 #[serde(deny_unknown_fields)]
 struct Given {
     secret: usize,
+    #[serde(default, deserialize_with = "never_null")]
     id: Option<String>,
 }
 
@@ -217,6 +226,7 @@ struct Pushed {
     jwks: Value,
     audience: String,
     email: String,
+    #[serde(default, deserialize_with = "never_null")]
     issuers: Option<Vec<String>>,
     now: At,
 }

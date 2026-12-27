@@ -94,6 +94,8 @@ use serde::Deserialize;
 use serde_json::{Value as Json, json};
 
 use crate::failure::{Failure, read, written};
+use crate::given::never_null;
+use crate::object::read_object;
 use crate::task::{Answer, Answers, Ran, Step, replayed};
 
 /// The locale `text` writes.
@@ -146,10 +148,15 @@ pub fn is_function_error(kind: &str) -> bool {
 #[derive(Deserialize)]
 #[serde(deny_unknown_fields)]
 struct PseudoAsked {
+    #[serde(default, deserialize_with = "never_null")]
     preset: Option<String>,
+    #[serde(default, deserialize_with = "never_null")]
     accents: Option<bool>,
+    #[serde(default, deserialize_with = "never_null")]
     share: Option<serde_json::Number>,
+    #[serde(default, deserialize_with = "never_null")]
     open: Option<String>,
+    #[serde(default, deserialize_with = "never_null")]
     close: Option<String>,
 }
 
@@ -196,7 +203,7 @@ fn pseudo_refused(refused: &PseudoError) -> Failure {
 /// that is read.
 pub fn pseudo(text: &str, syntax: &str, options: &str) -> Result<String, Failure> {
     let syntax = self::syntax(syntax)?;
-    let options = read::<PseudoAsked>(options)?.options()?;
+    let options = read_object::<PseudoAsked>(options)?.options()?;
     options
         .write(text, syntax)
         .map_err(|refused| pseudo_refused(&refused))
@@ -215,7 +222,7 @@ pub fn pseudo(text: &str, syntax: &str, options: &str) -> Result<String, Failure
 /// `pseudo_too_long` where the message is, or would be written, longer than
 /// a message that is read.
 pub fn pseudo_laravel(text: &str, options: &str) -> Result<String, Failure> {
-    let options = read::<PseudoAsked>(options)?.options()?;
+    let options = read_object::<PseudoAsked>(options)?.options()?;
     options
         .laravel(text)
         .map_err(|refused| pseudo_refused(&refused))
@@ -335,6 +342,7 @@ impl Message {
 #[serde(deny_unknown_fields)]
 struct Request {
     locale: String,
+    #[serde(default, deserialize_with = "never_null")]
     isolate: Option<bool>,
     #[serde(default)]
     arguments: BTreeMap<String, Given>,

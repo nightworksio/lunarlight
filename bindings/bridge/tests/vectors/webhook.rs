@@ -315,6 +315,14 @@ mod signed {
         input["vendor"].as_str()
     }
 
+    /// `key` with the id `id`, or without one where it has none.
+    fn keyed(mut key: Value, id: Option<&str>) -> Value {
+        if let Some(id) = id {
+            key["id"] = json!(id);
+        }
+        key
+    }
+
     /// The delivery of `input` signed again through the bridge, each time
     /// with a key it is to be verified with, and those keys.
     fn signed_again(case: &str, input: &Value) -> Vec<(Value, Value)> {
@@ -337,7 +345,7 @@ mod signed {
         let keys = input["keys"].as_array().unwrap();
         if scheme(input).is_some_and(|name| ED25519.contains(&name)) {
             let id = keys.iter().find_map(|key| key["id"].as_str());
-            signing["key"] = json!({ "pem": 0, "id": id });
+            signing["key"] = keyed(json!({ "pem": 0 }), id);
             let public = if scheme(input) == Some("discord") {
                 PUBLIC.to_owned()
             } else {
@@ -346,13 +354,16 @@ mod signed {
             };
             let pem = Secret::new(PEM.as_bytes(), None);
             let written = sign(&signing.to_string(), &body, &[&pem]).unwrap();
-            return vec![(json(&written), json!([{ "secret": public, "id": id }]))];
+            return vec![(
+                json(&written),
+                json!([keyed(json!({ "secret": public }), id)]),
+            )];
         }
         keys.iter()
             .filter_map(|key| {
                 let mut lent = Lent::default();
                 let secret = lent.place(&key["secret"]);
-                signing["key"] = json!({ "secret": secret, "id": key.get("id") });
+                signing["key"] = keyed(json!({ "secret": secret }), key["id"].as_str());
                 match sign(&signing.to_string(), &body, &lent.handles()) {
                     Ok(written) => Some((json(&written), input["keys"].clone())),
                     Err(failure) if failure.kind == "unusable_key" => None,

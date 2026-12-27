@@ -8,6 +8,7 @@ use serde::Deserialize;
 use serde_json::{Value as Json, json};
 
 use crate::failure::{Failure, read, written};
+use crate::given::never_null;
 use crate::secret::{Secret, Written, text, whole};
 
 /// A collector's address for one signal, how what is sent to it is
@@ -23,6 +24,7 @@ pub struct Endpoint {
 #[serde(deny_unknown_fields)]
 struct Given {
     encoding: String,
+    #[serde(default, deserialize_with = "never_null")]
     signal: Option<String>,
     url: Written,
     #[serde(default)]

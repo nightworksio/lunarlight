@@ -60,6 +60,7 @@ use serde_json::{Value, json};
 use super::{At, Verified, arrived, refusal, verifier};
 use crate::failure::at_once;
 use crate::failure::{Failure, read, written};
+use crate::given::never_null;
 use crate::secret::{Secret, Written, whole};
 
 /// An ID token and the rules it is held to, as JSON describes them.
@@ -70,17 +71,27 @@ struct Presented {
     jwks: Option<Value>,
     issuers: Vec<String>,
     audiences: Vec<String>,
+    #[serde(default, deserialize_with = "never_null")]
     profile: Option<Profile>,
+    #[serde(default, deserialize_with = "never_null")]
     party: Option<String>,
+    #[serde(default, deserialize_with = "never_null")]
     nonce: Option<usize>,
+    #[serde(default, deserialize_with = "never_null")]
     access_token: Option<usize>,
+    #[serde(default, deserialize_with = "never_null")]
     code: Option<usize>,
     #[serde(default)]
     require_hashes: bool,
+    #[serde(default, deserialize_with = "never_null")]
     algorithms: Option<Vec<String>>,
+    #[serde(default, deserialize_with = "never_null")]
     leeway: Option<u64>,
+    #[serde(default, deserialize_with = "never_null")]
     max_age: Option<u64>,
+    #[serde(default, deserialize_with = "never_null")]
     lifetime: Option<u64>,
+    #[serde(default, deserialize_with = "never_null")]
     fewest_rsa_bits: Option<u64>,
     #[serde(default)]
     claims: BTreeMap<String, String>,
@@ -262,6 +273,7 @@ struct Framed {
     #[serde(default)]
     headers: Vec<(String, Written)>,
     jwks: Option<Value>,
+    #[serde(default, deserialize_with = "never_null")]
     cloud: Option<String>,
     app_id: String,
     channel: String,

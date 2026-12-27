@@ -66,7 +66,8 @@ use serde::Deserialize;
 use serde_json::{Value, json};
 
 use crate::failure::{Failure, at_once, read, written};
-use crate::object::read_object;
+use crate::given::never_null;
+use crate::object::{Object, read_object};
 use crate::redact::{Read, Rules, built};
 use crate::secret::{Secret, Written, handed, text};
 use crate::task::{Desk, Step, suspended};
@@ -92,6 +93,7 @@ pub struct Cassette(lunarlight_cassette::Cassette);
 #[derive(Deserialize)]
 #[serde(deny_unknown_fields)]
 struct Within {
+    #[serde(default, deserialize_with = "never_null")]
     bytes: Option<usize>,
 }
 
@@ -106,7 +108,7 @@ impl Cassette {
     /// `meant`, where a name of the format is misspelt; and of kind
     /// `request` where `limits` is not JSON of its shape.
     pub fn read(text: &str, limits: &str) -> Result<Self, Failure> {
-        let within: Within = read(limits)?;
+        let within: Within = read_object(limits)?;
         let limits = within
             .bytes
             .map_or_else(Limits::new, |bytes| Limits::new().bytes(bytes));
@@ -185,7 +187,7 @@ impl Cassette {
     /// `request` where `scrub` is not JSON of its shape, names a secret it
     /// was not handed or one whose value is not UTF-8.
     pub fn scrubbed(&self, scrub: &str, secrets: &[&Secret]) -> Result<Self, Failure> {
-        let scrub = scrubbing(read(scrub)?, secrets)?;
+        let scrub = scrubbing(read_object(scrub)?, secrets)?;
         scrub
             .scrubbed(&self.0)
             .map(Self)
@@ -212,14 +214,17 @@ fn held(body: &Body) -> Value {
 #[derive(Deserialize, Default)]
 #[serde(deny_unknown_fields)]
 struct Scrubbing {
-    rules: Option<Rules>,
+    #[serde(default, deserialize_with = "never_null")]
+    rules: Option<Object<Rules>>,
     #[serde(default)]
     knowing: Vec<usize>,
     #[serde(default)]
     replacing: Vec<(usize, String)>,
+    #[serde(default, deserialize_with = "never_null")]
     renumbering: Option<Renumbering>,
     #[serde(default)]
     keeping: Vec<String>,
+    #[serde(default, deserialize_with = "never_null")]
     at_most: Option<usize>,
 }
 
@@ -239,7 +244,7 @@ struct Renumbering {
 fn scrubbing(given: Scrubbing, secrets: &[&Secret]) -> Result<Scrub, Failure> {
     let handed = |place: usize| handed(secrets, place)?.text();
     let mut scrub = Scrub::default();
-    if let Some(rules) = given.rules {
+    if let Some(Object(rules)) = given.rules {
         if rules.knows() {
             return Err(Failure::new(
                 Failure::REQUEST,
@@ -361,7 +366,7 @@ fn unanswered(error: &HttpError) -> Failure {
 #[serde(deny_unknown_fields)]
 struct Replaying {
     #[serde(default)]
-    matching: Same,
+    matching: Object<Same>,
     #[serde(default)]
     repeating: bool,
     #[serde(default)]
@@ -376,6 +381,7 @@ struct Replaying {
 struct Same {
     #[serde(default)]
     paths: Vec<String>,
+    #[serde(default, deserialize_with = "never_null")]
     query: Option<Vec<String>>,
     #[serde(default)]
     headers: Vec<String>,
@@ -403,7 +409,7 @@ impl Replay {
     /// Without rules, `{}`, a request is the same where its method, its URL
     /// and its body are, each exchange answers once and has to be asked for.
     /// `paths` are templates two paths are the same for, `query` the keys
-    /// the query is compared by, or `null` for all of it, and `headers` the
+    /// the query is compared by, left out for all of it, and `headers` the
     /// headers that are compared; `repeating` lets the last exchange that
     /// matches answer again, `in_order` holds to the order they were
     /// recorded in, and `strays_answered` lets a request the cassette holds
@@ -416,17 +422,18 @@ impl Replay {
     /// `request` where `rules` is not JSON of its shape.
     pub fn new(cassette: &Cassette, rules: &str) -> Result<Self, Failure> {
         let rules: Replaying = read_object(rules)?;
+        let Object(same) = &rules.matching;
         let mut matching = Matching::default();
-        for (place, template) in rules.matching.paths.iter().enumerate() {
+        for (place, template) in same.paths.iter().enumerate() {
             let template = PathTemplate::new(template)
                 .map_err(|why| Failure::new(why.kind(), why).with("place", place))?;
             matching = matching.path(template);
         }
-        if let Some(keys) = &rules.matching.query {
+        if let Some(keys) = &same.query {
             let keys: Vec<&str> = keys.iter().map(String::as_str).collect();
             matching = matching.query(&keys);
         }
-        for name in &rules.matching.headers {
+        for name in &same.headers {
             matching = matching.header(name);
         }
         let mut replay = lunarlight_cassette::Replay::new(cassette.0.clone()).matching(matching);
@@ -485,7 +492,7 @@ impl Replay {
 #[serde(deny_unknown_fields)]
 struct Recording {
     #[serde(default)]
-    scrub: Scrubbing,
+    scrub: Object<Scrubbing>,
     #[serde(default)]
     timing: bool,
     #[serde(default)]
@@ -667,10 +674,10 @@ impl Recorder {
         secrets: &[&Secret],
         now: impl Fn() -> f64 + Send + Sync + 'static,
     ) -> Result<Self, Failure> {
-        let given: Recording = read(recording)?;
+        let given: Recording = read_object(recording)?;
         let host = Arc::new(Host::default());
         let clock: Now = Box::new(now);
-        let scrub = scrubbing(given.scrub, secrets)?;
+        let scrub = scrubbing(given.scrub.0, secrets)?;
         let mut recorder = Engine::new(Sender(Arc::clone(&host)), Read(clock)).scrubbing(scrub);
         if given.timing {
             recorder = recorder.timing();

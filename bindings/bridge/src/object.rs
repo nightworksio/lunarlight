@@ -20,6 +20,7 @@ pub(crate) fn read_object<'a, T: Deserialize<'a>>(json: &'a str) -> Result<T, Fa
 }
 
 /// A `T` that is written as a JSON object, and as nothing else.
+#[derive(Default)]
 pub(crate) struct Object<T>(pub(crate) T);
 
 impl<'de, T: Deserialize<'de>> Deserialize<'de> for Object<T> {

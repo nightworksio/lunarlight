@@ -96,6 +96,8 @@ use serde::Deserialize;
 use serde_json::{Value as Json, json};
 
 use crate::failure::{Failure, read, written};
+use crate::given::never_null;
+use crate::object::Object;
 use crate::redact::{Read, Told};
 
 pub use export::{Endpoint, Export};
@@ -233,13 +235,21 @@ fn context(handed: Handed) -> Result<SpanContext, Failure> {
 #[serde(deny_unknown_fields)]
 struct Attribute {
     key: String,
+    #[serde(default, deserialize_with = "never_null")]
     text: Option<String>,
+    #[serde(default, deserialize_with = "never_null")]
     int: Option<i64>,
+    #[serde(default, deserialize_with = "never_null")]
     bool: Option<bool>,
+    #[serde(default, deserialize_with = "never_null")]
     double: Option<Double>,
+    #[serde(default, deserialize_with = "never_null")]
     texts: Option<Vec<String>>,
+    #[serde(default, deserialize_with = "never_null")]
     ints: Option<Vec<i64>>,
+    #[serde(default, deserialize_with = "never_null")]
     bools: Option<Vec<bool>>,
+    #[serde(default, deserialize_with = "never_null")]
     doubles: Option<Vec<Double>>,
 }
 
@@ -311,10 +321,13 @@ struct Described {
     service: String,
     #[serde(default)]
     resource: Vec<Attribute>,
-    limits: Option<Limited>,
+    #[serde(default, deserialize_with = "never_null")]
+    limits: Option<Object<Limited>>,
+    #[serde(default, deserialize_with = "never_null")]
     scope: Option<Scoped>,
     #[serde(default)]
     restarting: bool,
+    #[serde(default, deserialize_with = "never_null")]
     temporality: Option<String>,
 }
 
@@ -322,12 +335,19 @@ struct Described {
 #[derive(Deserialize)]
 #[serde(deny_unknown_fields)]
 struct Limited {
+    #[serde(default, deserialize_with = "never_null")]
     records: Option<usize>,
+    #[serde(default, deserialize_with = "never_null")]
     batch: Option<usize>,
+    #[serde(default, deserialize_with = "never_null")]
     attributes: Option<usize>,
+    #[serde(default, deserialize_with = "never_null")]
     value: Option<usize>,
+    #[serde(default, deserialize_with = "never_null")]
     wait_ms: Option<u64>,
+    #[serde(default, deserialize_with = "never_null")]
     series: Option<usize>,
+    #[serde(default, deserialize_with = "never_null")]
     bytes: Option<usize>,
 }
 
@@ -398,7 +418,7 @@ impl Described {
     fn limits(&self) -> Limits {
         self.limits
             .as_ref()
-            .map_or_else(Limits::new, Limited::limits)
+            .map_or_else(Limits::new, |Object(limits)| limits.limits())
     }
 
     /// Its scope.

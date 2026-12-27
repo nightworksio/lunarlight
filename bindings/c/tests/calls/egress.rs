@@ -20,7 +20,7 @@ use super::surface::{Failure, Out, Step, called};
 use super::{NOT_UTF8, NOWHERE, UNREAD, declined, nowhere, said};
 
 /// A policy that lets a connection out to the internet and nowhere else.
-const POLICY: &str = r#"{ "outward": "only", "hosts": null, "special_use": "refused" }"#;
+const POLICY: &str = r#"{ "outward": "only", "special_use": "refused" }"#;
 
 /// What the resolver answers for every name.
 const RESOLVED: &str = r#"{ "ok": ["192.88.99.10"] }"#;
@@ -62,7 +62,7 @@ fn a_dial_and_a_handshake_are_judged_as_the_bridge_judges_them() {
     let egress = Egress::new(POLICY).unwrap();
     let judged = Judged::new(POLICY).unwrap();
     for host in ["api.out-there", "a_b.out-there", "127.0.0.1"] {
-        let dial = json!({ "host": host, "port": 443, "tls": true, "held": null }).to_string();
+        let dial = json!({ "host": host, "port": 443, "tls": true }).to_string();
         let dialed = through(egress.dialing(&dial));
         assert_eq!(dialed, bridged(judged.dialing(&dial)), "{host}");
     }
@@ -72,7 +72,6 @@ fn a_dial_and_a_handshake_are_judged_as_the_bridge_judges_them() {
         "url": "wss://api.out-there/",
         "headers": [["authorization", [{ "plain": "Bearer " }, { "secret": 0 }]]],
         "cleartext": false,
-        "held": null,
     })
     .to_string();
     let opened = through(egress.opening(&handshake, &[&token]));
@@ -91,7 +90,7 @@ fn the_ranges_refused_are_the_bridge_s() {
 #[test]
 fn a_task_given_up_on_is_freed_and_one_answered_wrong_is_refused() {
     let egress = Egress::new(POLICY).unwrap();
-    let dial = json!({ "host": "api.out-there", "port": 443, "tls": true, "held": null });
+    let dial = json!({ "host": "api.out-there", "port": 443, "tls": true });
     let Step::Asks(task) = egress.dialing(&dial.to_string()) else {
         panic!("a name is looked up by the host's resolver");
     };

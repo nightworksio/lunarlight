@@ -54,6 +54,7 @@ use serde::de::IgnoredAny;
 use serde_json::{Value, json};
 
 use crate::failure::{Failure, Kinded, at_once, read, written};
+use crate::given::never_null;
 use crate::handed::Handed;
 use crate::secret::{Secret, whole};
 
@@ -69,7 +70,9 @@ struct Place {
 #[serde(deny_unknown_fields)]
 struct Named {
     id: String,
+    #[serde(default, deserialize_with = "never_null")]
     jwk: Option<Place>,
+    #[serde(default, deserialize_with = "never_null")]
     pem: Option<Place>,
 }
 
@@ -80,8 +83,11 @@ struct Minting {
     signing: Named,
     purpose: String,
     lasts: u64,
+    #[serde(default, deserialize_with = "never_null")]
     subject: Option<String>,
+    #[serde(default, deserialize_with = "never_null")]
     issuer: Option<String>,
+    #[serde(default, deserialize_with = "never_null")]
     audience: Option<String>,
     now: i64,
 }
@@ -92,11 +98,15 @@ struct Minting {
 struct Reading {
     keys: Vec<Named>,
     purpose: String,
+    #[serde(default, deserialize_with = "never_null")]
     leeway: Option<u64>,
+    #[serde(default, deserialize_with = "never_null")]
     issuer: Option<String>,
+    #[serde(default, deserialize_with = "never_null")]
     audience: Option<String>,
     now: i64,
     token: Place,
+    #[serde(default, deserialize_with = "never_null")]
     written: Option<bool>,
 }
 
@@ -105,6 +115,7 @@ struct Reading {
 #[serde(deny_unknown_fields)]
 struct Hashing {
     token: Place,
+    #[serde(default, deserialize_with = "never_null")]
     written: Option<String>,
 }
 
@@ -113,11 +124,15 @@ struct Hashing {
 #[serde(deny_unknown_fields)]
 struct Coding {
     key: Place,
+    #[serde(default, deserialize_with = "never_null")]
     digits: Option<usize>,
     purpose: String,
     subject: String,
+    #[serde(default, deserialize_with = "never_null")]
     code: Option<Place>,
+    #[serde(default, deserialize_with = "never_null")]
     kept: Option<String>,
+    #[serde(default, deserialize_with = "never_null")]
     presented: Option<Place>,
 }
 
@@ -126,8 +141,11 @@ struct Coding {
 #[serde(deny_unknown_fields)]
 struct Totping {
     secret: Place,
+    #[serde(default, deserialize_with = "never_null")]
     digits: Option<usize>,
+    #[serde(default, deserialize_with = "never_null")]
     now: Option<i64>,
+    #[serde(default, deserialize_with = "never_null")]
     presented: Option<Place>,
     /// Named here so no other field is taken; read by [`step`].
     #[serde(rename = "step")]

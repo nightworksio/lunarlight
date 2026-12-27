@@ -57,13 +57,22 @@ macro_rules! looked_up {
     }};
 }
 
+/// The object `described` as a request of the bridge, without each member a
+/// vector says is not there by writing null.
+fn stated(mut described: Value) -> String {
+    if let Some(members) = described.as_object_mut() {
+        members.retain(|_, member| !member.is_null());
+    }
+    described.to_string()
+}
+
 /// The answer the bridge gives `input` of the kind `kind`, in the shape of
 /// its `expect`.
 fn answer(kind: &str, input: &Value) -> Value {
     if kind == "ranges" {
         return json!({ "ok": serde_json::from_str::<Value>(&internal_ranges()).unwrap() });
     }
-    let egress = Egress::new(&input["policy"].to_string()).unwrap();
+    let egress = Egress::new(&stated(input["policy"].clone())).unwrap();
     let names = &input["names"];
     let held = input["held"].clone();
     let judged = match kind {
@@ -74,7 +83,7 @@ fn answer(kind: &str, input: &Value) -> Value {
                 "tls": input["tls"],
                 "held": held,
             });
-            looked_up!(egress.dialing(&dial.to_string()), names)
+            looked_up!(egress.dialing(&stated(dial)), names)
         }
         "handshake" => {
             let token = Secret::new(b"tok-4f9a", None);
@@ -90,7 +99,7 @@ fn answer(kind: &str, input: &Value) -> Value {
                 "cleartext": input["cleartext"],
                 "held": held,
             });
-            looked_up!(egress.opening(&handshake.to_string(), &[&token]), names)
+            looked_up!(egress.opening(&stated(handshake), &[&token]), names)
         }
         _ => panic!("{kind} is no kind of case the bridge answers"),
     };

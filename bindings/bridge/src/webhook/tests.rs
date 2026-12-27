@@ -131,7 +131,7 @@ fn a_stamped_scheme_reads_the_label_it_is_given() {
     };
     assert!(labelled(json!("sha256")).is_ok());
     assert_eq!(labelled(json!("v1")).unwrap_err().kind, "malformed");
-    assert_eq!(labelled(Value::Null).unwrap_err().kind, "malformed");
+    assert_eq!(labelled(Value::Null).unwrap_err().kind, "request");
     assert_eq!(labelled(json!("t")).unwrap_err().kind, "malformed");
     assert_eq!(labelled(json!(1)).unwrap_err().kind, "request");
 }

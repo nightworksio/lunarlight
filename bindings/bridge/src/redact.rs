@@ -64,8 +64,6 @@
 
 use std::borrow::Cow;
 use std::num::NonZeroUsize;
-use std::sync::Arc;
-use std::sync::atomic::{AtomicU64, Ordering};
 
 use jiff::{SignedDuration, Timestamp};
 use lunarlight_clock::Clock;
@@ -77,6 +75,8 @@ use serde_json::{Value, json};
 
 use self::keys::{GivenKeys, keys};
 use crate::failure::{Failure, read, written};
+use crate::given::never_null;
+use crate::object::read_object;
 use crate::secret::{Secret, Written, handed, instant, text, whole};
 
 /// What stands in place of what is removed, unless the rules name another:
@@ -91,16 +91,21 @@ pub const MOST_VALUES: usize = lunarlight_redact::MOST_VALUES;
 #[derive(Deserialize)]
 #[serde(deny_unknown_fields)]
 pub(crate) struct Rules {
+    #[serde(default, deserialize_with = "never_null")]
     marker: Option<String>,
     #[serde(default)]
     named_known: bool,
+    #[serde(default, deserialize_with = "never_null")]
     keys: Option<GivenKeys>,
+    #[serde(default, deserialize_with = "never_null")]
     shapes: Option<Vec<Given>>,
     #[serde(default)]
     known: Vec<usize>,
+    #[serde(default, deserialize_with = "never_null")]
     references: Option<GivenKeys>,
     #[serde(default)]
     handed: Vec<usize>,
+    #[serde(default, deserialize_with = "never_null")]
     marker_key: Option<usize>,
 }
 
@@ -142,7 +147,9 @@ struct Standard {
 struct GivenShape {
     name: String,
     pattern: String,
+    #[serde(default, deserialize_with = "never_null")]
     proof: Option<String>,
+    #[serde(default, deserialize_with = "never_null")]
     checksum: Option<String>,
 }
 
@@ -150,7 +157,7 @@ struct GivenShape {
 /// in `secrets`, before a redactor is made of them: a marker it cannot have
 /// is refused only then.
 fn builder(rules: &str, secrets: &[&Secret]) -> Result<Builder, Failure> {
-    let rules: Rules = read(rules)?;
+    let rules: Rules = read_object(rules)?;
     if rules.hands() {
         return Err(Failure::new(Failure::REQUEST, HANDS));
     }
@@ -311,7 +318,7 @@ impl Redactor {
     /// or of kind `request` where `rules` is not JSON of the shape above or
     /// names a value it was not handed.
     pub fn new(rules: &str, secrets: &[&Secret]) -> Result<Self, Failure> {
-        let mut rules: Rules = read(rules)?;
+        let mut rules: Rules = read_object(rules)?;
         let shown = std::mem::take(&mut rules.handed)
             .into_iter()
             .map(|place| whole(secrets, place))
@@ -809,39 +816,6 @@ impl<F: Fn() -> f64 + Send + Sync> Clock for Read<F> {
     }
 }
 
-/// A clock the host tells the time, for a host that cannot be called back:
-/// it sets the time before it calls in, and every clone tells the same.
-/// Until it is set it tells the first instant there is, at which no value
-/// is let go.
-#[derive(Debug, Clone)]
-pub struct Told(Arc<AtomicU64>);
-
-impl Default for Told {
-    fn default() -> Self {
-        Self(Arc::new(AtomicU64::new(f64::NAN.to_bits())))
-    }
-}
-
-impl Told {
-    /// A clock that has not been told the time.
-    #[must_use]
-    pub fn new() -> Self {
-        Self::default()
-    }
-
-    /// Tells it the time, `millis` milliseconds after the Unix epoch.
-    pub fn set(&self, millis: f64) {
-        self.0.store(millis.to_bits(), Ordering::Relaxed);
-    }
-
-    /// The time it was told last, in milliseconds after the Unix epoch, or
-    /// `NaN` where it was told none.
-    #[must_use]
-    pub fn now(&self) -> f64 {
-        f64::from_bits(self.0.load(Ordering::Relaxed))
-    }
-}
-
 /// `count` as a count above 0.
 ///
 /// # Errors
@@ -919,11 +893,13 @@ pub fn refused(kind: &str, about: &str) -> Result<Failure, Failure> {
 mod keys;
 mod reference;
 mod spelling;
+mod told;
 pub mod written;
 
 pub use keys::holds;
 pub use reference::{REFERENCE_MOST_BYTES, REFERENCE_MOST_WORD_BYTES, is_reference};
 pub use spelling::{spelled, spellings};
+pub use told::Told;
 
 #[cfg(test)]
 mod tests;

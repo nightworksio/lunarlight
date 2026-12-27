@@ -37,6 +37,7 @@ use serde::Deserialize;
 use serde_json::{Map, Value as Json, json};
 
 use crate::failure::{Failure, read, written};
+use crate::given::never_null;
 use crate::object::{Object, read_object};
 
 pub use lunarlight_cloudevents::{BATCH_JSON, EVENT_JSON, HEADER_PREFIX};
@@ -70,9 +71,13 @@ enum Payload {
 #[derive(Deserialize)]
 #[serde(deny_unknown_fields)]
 struct Bounds {
+    #[serde(default, deserialize_with = "never_null")]
     bytes: Option<usize>,
+    #[serde(default, deserialize_with = "never_null")]
     depth: Option<usize>,
+    #[serde(default, deserialize_with = "never_null")]
     extensions: Option<usize>,
+    #[serde(default, deserialize_with = "never_null")]
     events: Option<usize>,
 }
 

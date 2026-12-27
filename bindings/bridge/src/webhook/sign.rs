@@ -23,18 +23,24 @@ use serde::Deserialize;
 
 use super::{Own, at_once, chosen};
 use crate::failure::{Failure, Kinded, read, written};
+use crate::given::never_null;
 use crate::secret::{Secret, whole};
 
 /// A delivery to sign, as JSON describes it.
 #[derive(Deserialize)]
 #[serde(deny_unknown_fields)]
 struct Signing {
+    #[serde(default, deserialize_with = "never_null")]
     vendor: Option<String>,
+    #[serde(default, deserialize_with = "never_null")]
     scheme: Option<Own>,
     key: Sending,
     at: super::At,
+    #[serde(default, deserialize_with = "never_null")]
     id: Option<String>,
+    #[serde(default, deserialize_with = "never_null")]
     method: Option<String>,
+    #[serde(default, deserialize_with = "never_null")]
     url: Option<String>,
 }
 
@@ -43,8 +49,16 @@ struct Signing {
 #[derive(Deserialize)]
 #[serde(deny_unknown_fields, untagged)]
 enum Sending {
-    Shared { secret: usize, id: Option<String> },
-    Private { pem: usize, id: Option<String> },
+    Shared {
+        secret: usize,
+        #[serde(default, deserialize_with = "never_null")]
+        id: Option<String>,
+    },
+    Private {
+        pem: usize,
+        #[serde(default, deserialize_with = "never_null")]
+        id: Option<String>,
+    },
 }
 
 /// The headers that sign the delivery `request` describes, whose body is

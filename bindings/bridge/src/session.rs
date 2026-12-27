@@ -31,7 +31,9 @@ use serde::Deserialize;
 use serde_json::json;
 
 use crate::failure::{Failure, Kinded, read, written};
+use crate::given::never_null;
 use crate::handed::Handed;
+use crate::object::read_object;
 use crate::secret::{Secret, whole};
 
 /// A place among the secrets a call is handed.
@@ -45,7 +47,9 @@ struct Place {
 #[derive(Deserialize)]
 #[serde(deny_unknown_fields)]
 struct Keyed {
+    #[serde(default, deserialize_with = "never_null")]
     presented: Option<Place>,
+    #[serde(default, deserialize_with = "never_null")]
     written: Option<String>,
 }
 
@@ -56,7 +60,9 @@ struct Judged {
     created: i64,
     seen: i64,
     now: i64,
+    #[serde(default, deserialize_with = "never_null")]
     idle: Option<u64>,
+    #[serde(default, deserialize_with = "never_null")]
     absolute: Option<u64>,
 }
 
@@ -75,6 +81,7 @@ enum Header {
 #[serde(deny_unknown_fields)]
 struct Tokens {
     expected: Place,
+    /// Null where the request carried none, which is refused.
     presented: Option<Place>,
 }
 
@@ -84,8 +91,10 @@ struct Tokens {
 struct Checked {
     origins: Vec<String>,
     method: String,
+    /// Null where the request carries none, as each of these two.
     site: Option<Header>,
     origin: Option<Header>,
+    #[serde(default, deserialize_with = "never_null")]
     form: Option<Tokens>,
 }
 
@@ -125,7 +134,7 @@ pub fn draw(random: &[u8]) -> Result<String, Failure> {
 /// A [`Failure`] of kind `bad_key` where a written key is not one, and of
 /// kind `request` where `request` names neither or a secret not handed.
 pub fn key(request: &str, secrets: &[&Secret]) -> Result<String, Failure> {
-    let keyed: Keyed = read(request)?;
+    let keyed: Keyed = read_object(request)?;
     let key = match (keyed.presented, keyed.written) {
         (Some(place), None) => SessionKey::of(whole(secrets, place.secret)?.expose()),
         (None, Some(written)) => SessionKey::read(&written).map_err(|error| Failure::of(&error))?,

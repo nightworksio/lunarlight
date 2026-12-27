@@ -44,6 +44,7 @@ use serde::Deserialize;
 use serde_json::{Value, json};
 
 use crate::failure::{Failure, read as request, written};
+use crate::given::never_null;
 use crate::object::{Object, read_object};
 use crate::secret::{Secret, Written, text};
 
@@ -51,11 +52,11 @@ use crate::secret::{Secret, Written, text};
 #[derive(Deserialize)]
 #[serde(deny_unknown_fields)]
 struct Given {
-    #[serde(default)]
+    #[serde(default, deserialize_with = "never_null")]
     address: Option<Written>,
-    #[serde(default)]
+    #[serde(default, deserialize_with = "never_null")]
     imported: Option<Vec<(String, String)>>,
-    #[serde(default)]
+    #[serde(default, deserialize_with = "never_null")]
     limits: Option<Object<Bounds>>,
 }
 
@@ -63,11 +64,11 @@ struct Given {
 #[derive(Deserialize)]
 #[serde(deny_unknown_fields)]
 struct Bounds {
-    #[serde(default)]
+    #[serde(default, deserialize_with = "never_null")]
     bytes: Option<usize>,
-    #[serde(default)]
+    #[serde(default, deserialize_with = "never_null")]
     lines: Option<usize>,
-    #[serde(default)]
+    #[serde(default, deserialize_with = "never_null")]
     expanded: Option<usize>,
 }
 

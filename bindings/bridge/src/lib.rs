@@ -194,6 +194,21 @@ pub mod doctor;
 #[cfg(feature = "egress")]
 pub mod egress;
 mod failure;
+#[cfg(any(
+    feature = "cassette",
+    feature = "cloudevents",
+    feature = "egress",
+    feature = "hls",
+    feature = "messageformat",
+    feature = "problem",
+    feature = "redact",
+    feature = "session",
+    feature = "statement",
+    feature = "token",
+    feature = "trace",
+    feature = "webhook"
+))]
+mod given;
 #[cfg(any(feature = "session", feature = "token", feature = "webauthn"))]
 mod handed;
 #[cfg(feature = "hls")]
@@ -210,7 +225,11 @@ pub mod messageformat;
     feature = "egress",
     feature = "hls",
     feature = "http",
-    feature = "schedule"
+    feature = "messageformat",
+    feature = "redact",
+    feature = "schedule",
+    feature = "session",
+    feature = "trace"
 ))]
 mod object;
 #[cfg(feature = "problem")]
