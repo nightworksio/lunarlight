@@ -108,6 +108,15 @@ export function percentDecodeText(text: string): string {
     return lossy(bytes);
 }
 
+/** What {@link percentDecodeText} reads of `text`, or nothing where it reads none. */
+export function percentDecoded(text: string): string | undefined {
+    try {
+        return percentDecodeText(text);
+    } catch {
+        return undefined;
+    }
+}
+
 /**
  * Where in `written`, whose every `%` starts an escape, the decoded byte at `index` is written: each
  * byte decoded before it is one byte of `written`, or the three of the escape that names it.

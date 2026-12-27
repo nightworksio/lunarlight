@@ -1,17 +1,24 @@
 import { expect, test } from 'vitest';
 
+import { Secret, SecretText } from '@nightworksio/lunarlight-secret';
+
 import { tables } from '../../tools/files.ts';
 
 import {
     ADDRESS_HEADERS,
     ADDRESS_LAST_WORDS,
+    AUTHORIZATION_SCHEMES,
     CREDENTIAL_HEADERS,
+    CREDENTIAL_HEADER_WORDS,
     MOST_MARKER_CHARS,
     OPEN_KEYS,
+    OPEN_WORDS,
+    PROTOCOL_NAMES,
     WITHHELD_HEADERS,
     carriesCredential,
     credentialsOf,
     isMarker,
+    shownHeader,
     withholdsHeader,
 } from '../src/index.ts';
 
@@ -48,6 +55,10 @@ test('the headers are the crate’s', () => {
         HEADERS: [...CREDENTIAL_HEADERS],
         NAMED: [...WITHHELD_HEADERS],
         OPEN_KEYS,
+        OPEN_WORDS,
+        PROTOCOL_NAMES,
+        SCHEMES: AUTHORIZATION_SCHEMES,
+        WORDS: CREDENTIAL_HEADER_WORDS,
     }).toEqual(tables('http')['WITHHELD']);
 });
 
@@ -62,17 +73,43 @@ test('a header withholds what its name says is a credential', () => {
         'DD-APPLICATION-KEY',
         'X-Pass',
         'Cookie',
+        'X-Tokens',
+        'X-Forwarded-Authorization',
+        'X-Jwts',
+        'Idempotency-Key-Secret',
     ]) {
         expect(withholdsHeader(name), name).toBe(true);
     }
     for (const name of [
         'Idempotency-Key',
         'X-Surrogate-Key',
-        'X-Tokens',
         'X-Bypass',
+        'X-Session-Count',
+        'Public-Key-Pins',
         'X-Token-Count',
     ]) {
         expect(withholdsHeader(name), name).toBe(false);
     }
     expect(carriesCredential('x-gitlab-token')).toBe(false);
+});
+
+test('of an authorization no more is shown than a scheme that is known', () => {
+    const named = Secret.named('KEY', 'hunter2');
+    for (const [value, want] of [
+        [SecretText.of(''), ''],
+        [SecretText.of('Bearer '), 'Bearer '],
+        [SecretText.of('hawk id="given"'), 'hawk [REDACTED]'],
+        [SecretText.of('hunter2 '), '[REDACTED]'],
+        [SecretText.of('Bearer'), '[REDACTED]'],
+        [SecretText.of('').andSecret(named), '[REDACTED:KEY]'],
+        [SecretText.of('Other ').andSecret(named), '[REDACTED]'],
+    ] as const) {
+        expect(shownHeader('Authorization', value)).toBe(want);
+        expect(shownHeader('x_original_authorization', value)).toBe(want);
+    }
+});
+
+test('a title of a link that is not text is withheld', () => {
+    const link = SecretText.of("</y>; title*=UTF-8''%ff; rel=next");
+    expect(shownHeader('Link', link)).toBe('</y>; title*=[REDACTED]; rel=next');
 });

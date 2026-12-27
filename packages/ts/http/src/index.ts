@@ -133,6 +133,7 @@ export {
     isSegmentValue,
     percentDecode,
     percentDecodeText,
+    percentDecoded,
     percentEncode,
     percentForm,
 } from './percent.ts';
@@ -237,9 +238,13 @@ export { EARLIEST_TIMESTAMP, LATEST_TIMESTAMP, timestamp } from './timestamp.ts'
 export {
     ADDRESS_HEADERS,
     ADDRESS_LAST_WORDS,
+    AUTHORIZATION_SCHEMES,
+    CREDENTIAL_HEADER_WORDS,
     CREDENTIAL_HEADERS,
     MOST_MARKER_CHARS,
     OPEN_KEYS,
+    OPEN_WORDS,
+    PROTOCOL_NAMES,
     WITHHELD_HEADERS,
     carriesCredential,
     credentialsOf,
