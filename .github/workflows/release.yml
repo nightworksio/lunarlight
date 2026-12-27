@@ -242,11 +242,14 @@ jobs:
       - run: .github/scripts/install-tool.sh maturin
       - run: |
           set -euo pipefail
+          # Each builder packs the licences it finds beside a manifest.
+          .github/scripts/licences.py put bindings/python packages/python/*/
           maturin sdist --manifest-path bindings/python/Cargo.toml --out dist
           # Every package python.sh lists, which are the uv workspace's members.
           .github/scripts/python.sh list | while IFS= read -r package; do
             uv build --project "packages/python/${package}" --out-dir dist
           done
+          .github/scripts/licences.py check dist/*.whl dist/*.tar.gz
       - if: env.DRY_RUN != '1'
         uses: actions/attest-build-provenance@4d101475d8b20a2381f78447822ac1eab6504dd8 # v4.2.2
         with:

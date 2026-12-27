@@ -5,8 +5,8 @@
 #
 #   check-release.sh build <target>     the command built for <target>, packed
 #                                       as lunarlight-check-<tag>-<target>.tar.gz
-#                                       with LICENSE.md and NOTICE.md beside it,
-#                                       and its SHA-256 in <archive>.sha256,
+#                                       with both licences and NOTICE.md beside
+#                                       it, and its SHA-256 in <archive>.sha256,
 #                                       which a wrapper pins
 #   check-release.sh publish <dir>      the release of TAG made with every
 #                                       archive and checksum in <dir>
@@ -41,9 +41,11 @@ case "$what" in
     mkdir -p "${out}/lunarlight-check"
     rustup target add "$target"
     cargo build --release --locked -p lunarlight-check --target "$target"
-    cp "target/${target}/release/lunarlight-check" LICENSE.md NOTICE.md "${out}/lunarlight-check/"
+    cp "target/${target}/release/lunarlight-check" "${out}/lunarlight-check/"
+    .github/scripts/licences.py put "${out}/lunarlight-check"
     archive="${out}/lunarlight-check-${tag}-${target}.tar.gz"
     tar -czf "$archive" -C "$out" lunarlight-check
+    .github/scripts/licences.py check "$archive"
     # The checksum names the archive alone, so `sha256sum --check` reads it
     # beside the archive wherever both are downloaded to.
     (cd "$out" && shasum -a 256 "$(basename "$archive")" > "$(basename "$archive").sha256")

@@ -128,7 +128,8 @@ for (const file of walk(types)) {
     writeFileSync(file, text);
 }
 
-// What a package is: its manifest, its README, and the sums of every file it ships.
+// What a package is: its manifest, its README, the licences and the notice, and the sums of every
+// file it ships.
 const manifest = JSON.parse(readFileSync(join(source, 'package.json'), 'utf8')) as Record<
     string,
     unknown
@@ -138,6 +139,9 @@ writeFileSync(
     `${JSON.stringify({ ...manifest, version: version ?? manifest['version'] }, null, 2)}\n`,
 );
 cpSync(join(source, 'README.md'), join(out, 'README.md'));
+for (const file of ['LICENSE-APACHE', 'LICENSE-MIT', 'NOTICE.md']) {
+    cpSync(join(repository, file), join(out, file));
+}
 const sums = walk(out)
     .map((file) => relative(out, file).split(sep).join('/'))
     .sort(byUnits)

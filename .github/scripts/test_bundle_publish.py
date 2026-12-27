@@ -20,6 +20,7 @@ ROOT = pathlib.Path(__file__).resolve().parents[2]
 SCRIPT = "bindings/wasm/bundle-publish.sh"
 NAME = "Tester"
 ADDRESS = "tester@example.org"
+CARRIED = ("LICENSE-APACHE", "LICENSE-MIT", "NOTICE.md")
 
 
 def needs(*commands: str):
@@ -63,15 +64,20 @@ class Signed(unittest.TestCase):
         subprocess.run(["ssh-keygen", "-q", "-t", "ed25519", "-N", "", "-C", name, "-f", str(key)], check=True)
         return key
 
-    def tagged(self, tag: str, commit_signed: tuple[str, ...], tag_signed: tuple[str, ...]) -> None:
-        """The package web at 0.0.1, alone on a commit with no parent, tagged
-        `tag`, each signed as its options say."""
+    def tagged(self, tag: str, commit_signed: tuple[str, ...], tag_signed: tuple[str, ...],
+               carried: tuple[str, ...] = CARRIED) -> None:
+        """The package web at 0.0.1 with the licences `carried`, alone on a
+        commit with no parent, tagged `tag`, each signed as its options say."""
         package = self.root / "package"
         package.mkdir(exist_ok=True)
         manifest = json.dumps({"name": "@nightworksio/lunarlight-web", "version": "0.0.1"}) + "\n"
         (package / "package.json").write_text(manifest)
-        (package / "SHA256SUMS").write_text(f"{hashlib.sha256(manifest.encode()).hexdigest()}  package.json\n")
-        blobs = {name: self.git("hash-object", "-w", f"package/{name}") for name in ("SHA256SUMS", "package.json")}
+        files = ["package.json", *carried]
+        for name in carried:
+            (package / name).write_text(f"{name}\n")
+        (package / "SHA256SUMS").write_text("".join(
+            f"{hashlib.sha256((package / name).read_bytes()).hexdigest()}  {name}\n" for name in files))
+        blobs = {name: self.git("hash-object", "-w", f"package/{name}") for name in ["SHA256SUMS", *files]}
         listing = "".join(f"100644 blob {blob}\t{name}\n" for name, blob in blobs.items())
         tree = self.run_in("git", "mktree", input=listing).stdout.strip()
         # commit-tree signs where it is told to, as bundle.sh tells it, and reads no commit.gpgsign.
@@ -97,6 +103,14 @@ class Signed(unittest.TestCase):
         done = self.packed("web-v0.0.1")
         self.assertEqual(done.returncode, 0, done.stderr)
         self.assertTrue((self.root / done.stdout.strip()).is_file())
+
+    def test_a_package_without_a_licence_or_the_notice_is_refused(self):
+        for name in CARRIED:
+            with self.subTest(name=name):
+                others = tuple(other for other in CARRIED if other != name)
+                self.tagged("web-v0.0.1", self.ssh(self.listed), self.ssh(self.listed), others)
+                self.refused("web-v0.0.1", f"the package holds no {name}")
+                self.git("tag", "-d", "web-v0.0.1")
 
     def test_an_unsigned_tag_is_refused(self):
         self.tagged("web-v0.0.1", self.ssh(self.listed), ("-c", "tag.gpgsign=false"))

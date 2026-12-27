@@ -15,7 +15,7 @@
 #   cross       builds every package for each GOOS and GOARCH Go knows,
 #               with cgo off: the engine is Go and WebAssembly alone.
 #   module <dir> writes the module as it is published into <dir>: the
-#               packages without their tests, the engine and the licence,
+#               packages without their tests, the engine and the licences,
 #               its links into this repository made absolute.
 #   `check`, the default, is wasm fmt vet staticcheck vectors cross.
 #
@@ -107,7 +107,7 @@ step() {
 }
 
 # The module as it is published, in into: the packages without their tests,
-# which read the vectors of this repository, with the engine, the licence
+# which read the vectors of this repository, with the engine, the licences
 # and the notice beside them. A link into the rest of this repository is
 # written as one to it on GitHub at TAG, or main, which a reader of the
 # module follows.
@@ -122,14 +122,13 @@ assembled() {
     install -m 0644 "${module}/${file}" "${into}/${file}"
   done
   install -m 0644 "$engine" "${into}/internal/native/lunarlight.wasm"
-  install -m 0644 LICENSE.md "${into}/LICENSE.md"
-  install -m 0644 NOTICE.md "${into}/NOTICE.md"
+  .github/scripts/licences.py put "$into"
   local readme
   while IFS= read -r -d '' readme; do
     sed -E -i.bak 's#\]\((\.\./)+#](https://github.com/nightworksio/lunarlight/blob/'"${at}"'/#g' "$readme"
     rm -f "${readme}.bak"
   done < <(find "$into" -name README.md -print0)
-  sed -E -i.bak 's#\]\(https://github.com/nightworksio/lunarlight/blob/'"${at}"'/(LICENSE|NOTICE)\.md\)#](\1.md)#g' "${into}/README.md"
+  sed -E -i.bak 's#\]\(https://github.com/nightworksio/lunarlight/blob/'"${at}"'/(LICENSE-APACHE|LICENSE-MIT|NOTICE\.md)\)#](\1)#g' "${into}/README.md"
   rm -f "${into}/README.md.bak"
   echo "go: the module is written into ${into}"
 }

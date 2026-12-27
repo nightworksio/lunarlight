@@ -28,9 +28,16 @@ python -m pip install --disable-pip-version-check --require-hashes --only-binary
 # Added to the toolchain rust-toolchain.toml pins, which rustup reads here.
 rustup target add "$target"
 
+# maturin packs the licences it finds beside the manifest, which the
+# repository holds at its root alone.
+carried=(bindings/python/LICENSE-APACHE bindings/python/LICENSE-MIT bindings/python/NOTICE.md)
+trap 'rm -f "${carried[@]}"' EXIT
+python .github/scripts/licences.py put bindings/python
+
 build=(build --manifest-path bindings/python/Cargo.toml --release --locked
   --target "$target" --out bindings/python/dist)
 if [[ -n "$compatibility" ]]; then
   build+=(--zig --compatibility "$compatibility")
 fi
 python -m maturin "${build[@]}"
+python .github/scripts/licences.py check bindings/python/dist/*.whl

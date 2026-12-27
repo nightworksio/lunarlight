@@ -61,11 +61,14 @@ case "$what" in
     # `/releases/tags/<version>`), so only the tag itself finds the release.
     name="php_lunarlight-${tag}_php${php_version}-${arch}-${os}-${libc}${zts}.zip"
     archive="${out}/$(printf '%s' "$name" | tr '[:upper:]' '[:lower:]')"
-    (cd "$built" && zip -q -X "$archive" lunarlight.so)
+    # PIE installs the library alone, and leaves the licences in the archive.
+    .github/scripts/licences.py put "$built"
+    (cd "$built" && zip -q -X "$archive" lunarlight.so LICENSE-APACHE LICENSE-MIT NOTICE.md)
     ;;
   wasm)
     built="$(bindings/wasm/build.sh default)"
     archive="${out}/lunarlight-wasm-${tag}.tar.gz"
+    .github/scripts/licences.py put "$built"
     tar -czf "$archive" -C "$built" .
     ;;
   *)
@@ -73,6 +76,8 @@ case "$what" in
     exit 2
     ;;
 esac
+
+.github/scripts/licences.py check "$archive"
 
 # The archive, for the step that attests where it was built.
 if [[ -n "${GITHUB_OUTPUT:-}" ]]; then

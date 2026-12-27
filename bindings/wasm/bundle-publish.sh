@@ -117,6 +117,12 @@ for (const field of ['dependencies', 'optionalDependencies', 'peerDependencies']
 if (manifest.scripts && Object.keys(manifest.scripts).length > 0) throw new Error('the package has scripts: nothing may run when it is installed');
 EOF
 
+  # What its licence asks to be passed on (ADR-0004).
+  local carried
+  for carried in LICENSE-APACHE LICENSE-MIT NOTICE.md; do
+    [[ -s "$out/package/$carried" ]] || fail "the package holds no ${carried}"
+  done
+
   # Every file but SHA256SUMS named in it, each with its sum, and nothing
   # named that is not there.
   node - "$out/package" <<'EOF'
