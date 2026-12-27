@@ -72,6 +72,22 @@ impl<'s, S: Secrets + ?Sized> Reader<'s, S> {
         self
     }
 
+    /// What `read` makes of the settings in `secrets`, where it asks for
+    /// every one there is: a type that is all an application is told, or the
+    /// whole of what a host is, beside a function that reads it as a part.
+    ///
+    /// # Errors
+    ///
+    /// As [`finish`](Self::finish): every [`Fault`] there was.
+    pub async fn whole<T>(
+        secrets: &'s S,
+        read: impl AsyncFnOnce(&mut Self) -> Result<T, Fault>,
+    ) -> Result<T, Error> {
+        let mut from = Self::new(secrets);
+        let settings = read(&mut from).await;
+        from.finish(|| settings)
+    }
+
     /// The setting `name`, which has to be set.
     ///
     /// # Errors

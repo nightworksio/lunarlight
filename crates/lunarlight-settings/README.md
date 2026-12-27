@@ -71,6 +71,7 @@ assert_eq!(
   written where the setting is read (`or`). It goes on
   after one that is missing or wrong, and `finish`
   gives the application's type only where none is.
+  `whole` does both for a function that asks for all.
 - It reads through the `Secrets` port,
   which the application hands it: `EnvSecrets` over the environment and
   the files it names, a platform's bindings or a vault. Nothing here

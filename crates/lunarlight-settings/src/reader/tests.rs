@@ -48,6 +48,24 @@ fn each_setting_is_read_as_its_type() {
 }
 
 #[test]
+fn a_part_that_is_the_whole_is_read_by_itself_with_every_fault_told() {
+    async fn part<S: Secrets + ?Sized>(from: &mut Reader<'_, S>) -> Result<(u16, u8), Fault> {
+        let port = from.needed("PORT").await;
+        let workers = from.or("WORKERS", 4).await;
+        Ok((port?, workers?))
+    }
+    let secrets = set(&[("PORT", "80")]);
+    let read = answered(Reader::whole(&secrets, part)).unwrap();
+    assert_eq!(read, Ok((80, 4)));
+    let secrets = set(&[("WORKERS", "many")]);
+    let refused = answered(Reader::whole(&secrets, part)).unwrap();
+    assert_eq!(
+        told(&refused.unwrap_err()),
+        [("PORT", FaultKind::Missing), ("WORKERS", FaultKind::Wrong)]
+    );
+}
+
+#[test]
 fn every_fault_is_told_at_once_and_none_by_its_value() {
     let secrets = set(&[
         ("PORT", "s3cr3t"),

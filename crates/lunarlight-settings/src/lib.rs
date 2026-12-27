@@ -70,6 +70,7 @@
 //!   written where the setting is read ([`or`](Reader::or)). It goes on
 //!   after one that is missing or wrong, and [`finish`](Reader::finish)
 //!   gives the application's type only where none is.
+//!   [`whole`](Reader::whole) does both for a function that asks for all.
 //! - It reads through the [`Secrets`](lunarlight_secret::Secrets) port,
 //!   which the application hands it: `EnvSecrets` over the environment and
 //!   the files it names, a platform's bindings or a vault. Nothing here
