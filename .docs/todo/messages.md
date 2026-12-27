@@ -32,14 +32,17 @@ A box is ticked once its batch passes.
 - [ ] **P9.206 What a language costs a wasm module.** (agent:
       `lunarlight-architect`, S) `locale-sizes` measures one module for a
       growing list of languages, and what `said` adds to a module that takes
-      `secret` alone. Its run, and how the module is split by it, are left.
+      `secret` alone. One that writes numbers and lists is 130 kB gzipped for
+      English and 142 kB for every language. One that writes a calendar's dates
+      too is 174 kB and 374 kB, which is 2 to 3 kB for each language. How the
+      module is split by it is left.
 - [ ] **P9.207 What the first crates leave out.** (agent:
       `lunarlight-extractor`, L) Each is a part of its own:
   - the docs of a code, as a message;
   - the id and the public arguments of an error, in a log's fields and a
     span's;
-  - the sentences of `problem::file`, which some twenty crates share as
-    constants;
+  - the sentences of `problem::file`, which `file::said` has as messages, and
+    which some twenty crates still take as constants;
   - the messages of `webhook` and `secret` in the Python and Go packages,
     which are written there by hand;
   - `said()` on the extension's exceptions, whose sentences are the
@@ -48,8 +51,9 @@ A box is ticked once its batch passes.
       `lunarlight-extractor`, XL) Some seventy crates explain an error in
       sentences written in Rust. They get a catalog in the order of who
       reads them:
-  - whoever sends a request: `token`, `session`, `webauthn`, `oauth`,
-    `schema`;
+  - whoever sends a request: `token`, `session`, `webauthn`, `oauth` and
+    `schema` have theirs. The words of `crypto` and `rand`, which the first
+    four end an error in, stay English until those two have a catalog;
   - whoever hands over a text or a file: `ident`, `csv`, `statement`,
     `ical`, `url`, `xml`, `yaml`, `toml`, `markdown`, `feed`, `tar`, `gzip`;
   - whoever runs the application: `settings`, `config`, `store`, `sql`,
