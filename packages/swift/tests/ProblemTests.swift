@@ -5,7 +5,9 @@ import XCTest
 /// `vectors/problem`, answered by the module.
 final class ProblemTests: XCTestCase {
     func testEveryVectorIsAnsweredAsItExpects() throws {
-        answerEvery(try Vectors.read("problem")) { vector in
+        // The module takes texts, and says no message.
+        let vectors = try Vectors.read("problem").filter { $0.kind != "told" }
+        answerEvery(vectors) { vector in
             do {
                 return .ok(try ProblemTests.answer(vector))
             } catch let said as EngineError where said.kind != EngineError.fault {
@@ -16,24 +18,48 @@ final class ProblemTests: XCTestCase {
 
     private static func declared(_ given: JSON) throws -> DeclaredCode {
         guard let status = given["status"]?.asInt else { throw Unanswerable("a code has a status") }
-        return DeclaredCode(
+        var declared = DeclaredCode(
             try given.string("code"), status: UInt16(status), title: try given.string("title"),
             docs: try given.string("docs"), index: given["index"]?.asText,
             severity: given["severity"]?.asText.flatMap(Severity.init(rawValue:)),
             exit: given["exit"]?.asInt.map { UInt8($0) })
+        declared.means = given["means"]?.asText
+        return declared
+    }
+
+    private static func state(_ given: JSON?) throws -> Problem.State {
+        guard let word = given?.asText else { return .actionable }
+        guard let state = Problem.State(rawValue: word) else { throw Unanswerable("\(word) is no state") }
+        return state
+    }
+
+    private static func step(_ given: JSON) throws -> Problem.Step {
+        let word = try given.string("came")
+        guard let came = Problem.Step.Came(rawValue: word) else { throw Unanswerable("no step comes to \(word)") }
+        return Problem.Step(
+            try given.string("name"), came, because: given["because"]?.asText,
+            isLasting: given["lasting"]?.asBool ?? false)
     }
 
     private static func problem(_ given: JSON) throws -> Problem {
-        let members = try (given["members"]?.items ?? []).map { pair -> Problem.Member in
+        var cause: Problem?
+        if let below = given["cause"], below.members != nil { cause = try problem(below) }
+        var problem = Problem(
+            try declared(given.at("declared")), what: try given.string("what"), means: try given.string("means"),
+            todo: try given.string("todo"), detail: given["detail"]?.asText,
+            retryAfter: given["retry_after_ms"]?.asInt.map { .milliseconds($0) }, cause: cause)
+        problem.members = try (given["members"]?.items ?? []).map { pair -> Problem.Member in
             guard let texts = pair.asTexts, texts.count == 2 else { throw Unanswerable("a member is two texts") }
             return Problem.Member(texts[0], json: texts[1])
         }
-        var cause: Problem?
-        if let below = given["cause"], below.members != nil { cause = try problem(below) }
-        return Problem(
-            try declared(given.at("declared")), what: try given.string("what"), means: try given.string("means"),
-            todo: try given.string("todo"), detail: given["detail"]?.asText,
-            retryAfter: given["retry_after_ms"]?.asInt.map { .milliseconds($0) }, cause: cause, members: members)
+        problem.state = try state(given["state"])
+        problem.todoAt = given["todo_at"]?.asText
+        problem.remedies = try (given["remedies"]?.items ?? []).map {
+            Problem.Remedy(try $0.string("action"), at: $0["place"]?.asText)
+        }
+        problem.steps = try (given["steps"]?.items ?? []).map(step)
+        problem.marksDetail = given["marking_detail"]?.asBool ?? false
+        return problem
     }
 
     private static func answer(_ vector: Vector) throws -> JSON {
@@ -77,6 +103,13 @@ final class ProblemTests: XCTestCase {
         case .again(let wait): return ["wait_ms": .whole(wait.wholeMillis), "said": .null]
         case .givenUp(let said): return ["wait_ms": .null, "said": .optional(said)]
         }
+    }
+
+    func testARemedyAndAStepAreShownWithoutTheirTexts() {
+        let remedy = Problem.Remedy("Call hunter2.", at: "/orders/hunter2")
+        let step = Problem.Step("hunter2", .notReached, because: "hunter2", isLasting: true)
+        for one in shown(remedy) + shown(step) { XCTAssertFalse(one.contains("hunter2"), one) }
+        XCTAssertEqual(["\(remedy)", "\(step)"], ["Remedy", "Step(not_reached)"])
     }
 
     func testAJitteredWaitIsDrawnWithinItsHalf() throws {

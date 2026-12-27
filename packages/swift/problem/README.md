@@ -8,14 +8,20 @@ import LunarlightProblem
 
 let declared = DeclaredCode(
     "billing.card_declined", status: 402, title: "Card declined", docs: "https://docs.example/card")
-let problem = Problem(
+var problem = Problem(
     declared, what: "The card was declined.", means: "Nothing was charged.", todo: "Use another card.")
+problem.remedies = [.init("Ask the bank to lift its limit.")]
 let document = try problem.document()
 document.json       // the application/problem+json body
 
 let retry = Retry(attempts: 3, backoff: .init(first: .seconds(1), longest: .seconds(30), isJittered: true))
 try retry.after(1)  // .again(.milliseconds(…)), or .givenUp(…)
 ```
+
+A problem may also say where it stands (`state`), where to do what there is
+to do (`todoAt`), what else there is to do (`remedies`), and what each step
+of the work it ended came to (`steps`). With `marksDetail` its document says
+that it has a `detail`, and never what that is.
 
 `Problem.folded` says a run of problems once each, with how often each
 came.

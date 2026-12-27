@@ -30,6 +30,9 @@ public struct DeclaredCode: Sendable, Hashable {
     public var severity: Severity?
     /// What a process that ends on it exits with: 1, where it is `nil`.
     public var exit: UInt8?
+    /// What a problem with it means for its reader, whatever happened in
+    /// particular, in a sentence: `nil` where ``docs`` alone say it.
+    public var means: String?
 
     public init(
         _ code: String, status: UInt16, title: String, docs: String, index: String? = nil,
@@ -64,6 +67,7 @@ public struct DeclaredCode: Sendable, Hashable {
         if let index { members.append(JSON.Member("index", .text(index))) }
         if let severity { members.append(JSON.Member("severity", .text(severity.rawValue))) }
         if let exit { members.append(JSON.Member("exit", .whole(exit))) }
+        if let means { members.append(JSON.Member("means", .text(means))) }
         return .object(members)
     }
 }
@@ -103,7 +107,18 @@ public struct Problem: Sendable, Redacting {
     /// How long to wait before it is worth trying again.
     public var retryAfter: Duration?
     /// The members its document writes after its own, in their order.
-    public var members: [Member]
+    public var members: [Member] = []
+    /// Where it stands with respect to being put right.
+    public var state = State.actionable
+    /// Where what there is to do is done. Any credential in it is withheld
+    /// from the document.
+    public var todoAt: String?
+    /// What else there is to do, the most likely first.
+    public var remedies: [Remedy] = []
+    /// What each step of the work it ended came to.
+    public var steps: [Step] = []
+    /// Whether its document says that it has a ``detail``, where it has one.
+    public var marksDetail = false
     /// The problem that caused it, in a list of at most one: a value cannot
     /// hold another of its own kind but in a list.
     private var causes: [Problem]
@@ -116,7 +131,7 @@ public struct Problem: Sendable, Redacting {
 
     public init(
         _ declared: DeclaredCode, what: String, means: String, todo: String, detail: String? = nil,
-        retryAfter: Duration? = nil, cause: Problem? = nil, members: [Member] = []
+        retryAfter: Duration? = nil, cause: Problem? = nil
     ) {
         self.declared = declared
         self.what = what
@@ -124,7 +139,6 @@ public struct Problem: Sendable, Redacting {
         self.todo = todo
         self.detail = detail
         self.retryAfter = retryAfter
-        self.members = members
         self.causes = cause.map { [$0] } ?? []
     }
 
@@ -139,6 +153,11 @@ public struct Problem: Sendable, Redacting {
         if let detail { written.append(JSON.Member("detail", .text(detail))) }
         if let retryAfter { written.append(JSON.Member("retry_after_ms", .whole(retryAfter.wholeMillis))) }
         if let cause { written.append(JSON.Member("cause", cause.written)) }
+        if state != .actionable { written.append(JSON.Member("state", .text(state.rawValue))) }
+        if let todoAt { written.append(JSON.Member("todo_at", .text(todoAt))) }
+        if !remedies.isEmpty { written.append(JSON.Member("remedies", .list(remedies.map(\.written)))) }
+        if !steps.isEmpty { written.append(JSON.Member("steps", .list(steps.map(\.written)))) }
+        if marksDetail { written.append(JSON.Member("marking_detail", .bool(true))) }
         if !members.isEmpty {
             // The value goes as a text, and not as the JSON it is: read as a
             // value on the way, it would be written again in another shape.
