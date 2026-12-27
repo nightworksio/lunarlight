@@ -52,7 +52,8 @@ mod built {
             let response = answer.into_response();
             let policy = response.headers().get("content-security-policy");
             let policy = policy.unwrap().to_str().unwrap();
-            let scripts = "script-src 'self' 'wasm-unsafe-eval' 'sha256-";
+            // The app starts by a file, so its policy holds no script's hash.
+            let scripts = "script-src 'self' 'wasm-unsafe-eval';";
             assert!(policy.contains(scripts), "{policy}");
         }
 
@@ -82,7 +83,7 @@ mod built {
             .unwrap()
             .text("notes")
             .unwrap();
-        let gone = host.get("/notes_bg.wasm").answer().unwrap();
+        let gone = host.get("/assets/notes_bg.wasm").answer().unwrap();
         gone.status(404)
             .unwrap()
             .problem("about:blank")
