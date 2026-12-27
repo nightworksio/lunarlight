@@ -201,6 +201,8 @@ application on any host.
 
 ## Guides and notes
 
+- [guides/ask-from-a-script.md](guides/ask-from-a-script.md): registries,
+  versions and forges asked from a script in any language.
 - [guides/ci-baseline.md](guides/ci-baseline.md): the CI baseline for a
   project that builds on Lunarlight.
 - [guides/main-stays-green.md](guides/main-stays-green.md): how `main`

@@ -20,6 +20,7 @@ natively, in a Worker and in a test, and a test needs no network.
 | [`forge`](#forge) | GitHub, GitLab and Forgejo REST calls and webhook events | yes | | yes |
 | [`registry`](#registry) | versions of a package on npm, crates.io, Packagist, a Python index and Docker Hub | yes | | |
 | [`oci`](#oci) | pulling and pushing images in a container registry | yes | | |
+| [`ask`](#ask) | `lunarlight-ask`, the last three and versions asked from a script | yes | | |
 | [`translate`](#translate) | texts translated by DeepL, Google, Azure or a LibreTranslate server | yes | | |
 
 ## OAuth
@@ -511,6 +512,24 @@ says what to do until then.
 
 See the [crate README](../../crates/lunarlight-oci/README.md) and
 [the spec](../spec/l2-cloud.md).
+
+## `ask`
+
+What a script needs of `forge`, `registry`, `oci` and
+[`version`](code.md#version), as one command that answers JSON:
+
+```text
+lunarlight-ask oci manifest ghcr.io/acme/app:1.4 --platform linux/arm64
+lunarlight-ask registry versions npm @acme/app
+lunarlight-ask forge releases github acme/app --token-env GITHUB_TOKEN
+```
+
+It changes nothing at a service. Where there is no answer, a problem
+document on the standard error says why, and the exit code says which kind
+it is. A credential comes from the environment or the standard input, and a
+request leads to the public internet unless `--inside` names a host.
+[The guide](../guides/ask-from-a-script.md) has three scripts, and the
+[crate README](../../crates/lunarlight-ask/README.md) every question.
 
 ## `translate`
 
