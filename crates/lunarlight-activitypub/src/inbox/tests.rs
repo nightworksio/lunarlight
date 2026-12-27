@@ -482,3 +482,44 @@ fn a_delivery_with_no_body_is_checked_with_no_digest() {
     assert!(headers.get("digest").is_none());
     assert_eq!(check(&headers, b""), Ok(()));
 }
+
+#[test]
+fn a_delivery_is_shown_without_the_credentials_of_its_path_and_its_body() {
+    let headers = delivered(&rsa(), b"given", now());
+    let delivery = Delivery {
+        method: "POST",
+        path: "/tokens/given/inbox?token=given",
+        headers: &headers,
+        body: b"given",
+    };
+    let shown = format!("{delivery:?}");
+    assert!(
+        shown.starts_with(
+            r#"Delivery { method: "POST", path: "/tokens/[REDACTED]/inbox?[REDACTED]", headers: {"#
+        ),
+        "{shown}"
+    );
+    assert!(shown.ends_with(", body: 5 bytes }"), "{shown}");
+}
+
+#[test]
+fn a_signed_delivery_is_shown_without_the_credentials_of_its_target() {
+    let headers = delivered(&rsa(), b"", now());
+    let delivery = Delivery {
+        method: "POST",
+        path: "/inbox",
+        headers: &headers,
+        body: b"",
+    };
+    let mut signed = Inbox::new(HOST)
+        .check(delivery, &FakeClock::at(now()))
+        .unwrap();
+    signed.target.push_str("/tokens/given?token=given");
+    let shown = format!("{signed:?}");
+    assert!(shown.starts_with("Signed { presented: "), "{shown}");
+    assert!(shown.contains("delivery: Delivery {"), "{shown}");
+    assert!(
+        shown.ends_with(r#"target: "https://inbox.example/inbox/tokens/[REDACTED]?[REDACTED]" }"#),
+        "{shown}"
+    );
+}

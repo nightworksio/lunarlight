@@ -34,12 +34,14 @@
 //! fetch it again before the delivery is refused, unless it was fetched a
 //! moment ago.
 
+use std::fmt;
 use std::future::Future;
 
 use jiff::SignedDuration;
 use lunarlight_clock::Clock;
 use lunarlight_crypto::{Algorithm, Curve, KeyKind, Verifier, VerifyingKey};
 use lunarlight_http::{Headers, Request};
+use lunarlight_secret::withheld::{path_without_credentials, without_credentials};
 use lunarlight_signature::cavage::{self, AlgorithmName, Bounds, Demands, Presented, Refused};
 use lunarlight_signature::digest::{self, CONTENT_DIGEST, Hash, Unnamed};
 
@@ -73,7 +75,10 @@ const DIGESTS: [(&str, Reader); 2] = [
 ];
 
 /// A delivery to an inbox, as it was received.
-#[derive(Debug, Clone, Copy)]
+///
+/// Its `Debug` shows its path without its credentials and its body by its
+/// length.
+#[derive(Clone, Copy)]
 pub struct Delivery<'a> {
     /// Its method, as it was sent.
     pub method: &'a str,
@@ -83,6 +88,17 @@ pub struct Delivery<'a> {
     pub headers: &'a Headers,
     /// Its body, as it was received, before anything reads it.
     pub body: &'a [u8],
+}
+
+impl fmt::Debug for Delivery<'_> {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        f.debug_struct("Delivery")
+            .field("method", &self.method)
+            .field("path", &path_without_credentials(self.path))
+            .field("headers", &self.headers)
+            .field("body", &format_args!("{} bytes", self.body.len()))
+            .finish()
+    }
 }
 
 /// An inbox, and what it demands of a delivery.
@@ -241,11 +257,21 @@ impl Inbox {
 
 /// A delivery that is signed as its inbox demands, whose key is still to be
 /// fetched and its signature checked.
-#[derive(Debug, Clone)]
+#[derive(Clone)]
 pub struct Signed<'d> {
     presented: Presented,
     delivery: Delivery<'d>,
     target: String,
+}
+
+impl fmt::Debug for Signed<'_> {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        f.debug_struct("Signed")
+            .field("presented", &self.presented)
+            .field("delivery", &self.delivery)
+            .field("target", &without_credentials(&self.target))
+            .finish()
+    }
 }
 
 impl Signed<'_> {
