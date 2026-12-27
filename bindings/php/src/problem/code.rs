@@ -90,6 +90,7 @@ impl Code {
             exit,
             title,
             docs,
+            means: None,
             index,
             retired: None,
         };
@@ -119,8 +120,38 @@ impl Code {
             exit: was.exit,
             title: was.title,
             docs: was.docs,
+            means: was.means,
             index: was.index,
             retired: Some(when),
+        };
+        Ok(Self(lunarlight_problem::Code::declared(kept(&declared))))
+    }
+
+    /// The same code, saying what a problem with it `means` for its reader,
+    /// whatever happened in particular: a sentence, which the index publishes
+    /// and which `means` answers. `Code::declare(…)->meaning('…')` declares
+    /// one, so that `declare()` keeps the arguments every code has.
+    ///
+    /// # Errors
+    ///
+    /// A `ValueError` where `means` is blank, which says nothing.
+    pub fn meaning(&self, means: &str) -> Result<Self, PhpException> {
+        if !lunarlight_problem::means_something(Some(means)) {
+            return Err(failure::value_error(
+                "a code is declared to mean something, and a blank says nothing",
+            ));
+        }
+        let was = self.0.declaration();
+        let declared = Declared {
+            code: was.code,
+            status: was.status,
+            severity: was.severity,
+            exit: was.exit,
+            title: was.title,
+            docs: was.docs,
+            means: Some(means),
+            index: was.index,
+            retired: was.retired,
         };
         Ok(Self(lunarlight_problem::Code::declared(kept(&declared))))
     }
@@ -173,6 +204,13 @@ impl Code {
     #[php(getter)]
     pub fn get_docs(&self) -> &'static str {
         self.0.declaration().docs
+    }
+
+    /// What a problem with this code means for its reader: the sentence
+    /// `meaning()` gave it, and its docs where there is none.
+    #[php(getter)]
+    pub fn get_means(&self) -> &'static str {
+        self.0.means()
     }
 
     /// The error index that explains it.
@@ -228,6 +266,7 @@ struct Declared<'a> {
     exit: u8,
     title: &'a str,
     docs: &'a str,
+    means: Option<&'a str>,
     index: &'a str,
     retired: Option<&'a str>,
 }
@@ -238,7 +277,7 @@ impl Declared<'_> {
         (self.code, self.status, self.severity, self.exit)
             == (kept.code, kept.status, kept.severity, kept.exit)
             && (self.title, self.docs, self.index) == (kept.title, kept.docs, kept.index)
-            && self.retired == kept.retired
+            && (self.means, self.retired) == (kept.means, kept.retired)
     }
 }
 
@@ -256,7 +295,7 @@ fn kept(declared: &Declared<'_>) -> &'static Declaration {
         exit: declared.exit,
         title: leaked(declared.title),
         docs: leaked(declared.docs),
-        means: None,
+        means: declared.means.map(leaked),
         index: leaked(declared.index),
         retired: declared.retired.map(leaked),
     }));

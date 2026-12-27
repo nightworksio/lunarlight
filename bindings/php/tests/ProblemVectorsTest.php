@@ -5,11 +5,15 @@ declare(strict_types=1);
 namespace Lunarlight\Native\Tests;
 
 use Lunarlight\Backoff\Backoff;
+use Lunarlight\Problem\Came;
 use Lunarlight\Problem\Code;
 use Lunarlight\Problem\Problem;
+use Lunarlight\Problem\Remedy;
 use Lunarlight\Problem\Repeated;
 use Lunarlight\Problem\Retry;
 use Lunarlight\Problem\Severity;
+use Lunarlight\Problem\State;
+use Lunarlight\Problem\Step;
 use Lunarlight\Tests\Support\Input;
 use Lunarlight\Tests\Support\VectorsTestCase;
 use RuntimeException;
@@ -111,7 +115,18 @@ final class ProblemVectorsTest extends VectorsTestCase
         $input->maybe('severity');
         $exit = $input->has('exit') ? $input->number('exit') : Code::FAILURE;
 
-        return Code::explained($code, $status, $title, $docs) && Code::exitsWith($exit);
+        $means = $input->maybe('means');
+        $explains = Code::explained($code, $status, $title, $docs) && Code::exitsWith($exit);
+        if (!$explains || $means === null) {
+            return $explains;
+        }
+        try {
+            Code::declare($code, $status, $title, $docs, 'https://acme.example/errors')->meaning($means);
+        } catch (ValueError) {
+            return false;
+        }
+
+        return true;
     }
 
     /** @return array<string, mixed> */
@@ -158,6 +173,23 @@ final class ProblemVectorsTest extends VectorsTestCase
         $problem = $detail === null ? $problem : $problem->withDetail($detail);
         $wait = $written->any('retry_after_ms');
         $problem = \is_int($wait) ? $problem->withRetryAfter($wait) : $problem;
+
+        $state = $written->maybe('state');
+        $problem = $state === null ? $problem : $problem->inState(State::from($state));
+        $place = $written->maybe('todo_at');
+        $problem = $place === null ? $problem : $problem->todoAt($place);
+        foreach ($written->objects('remedies') as $remedy) {
+            $problem = $problem->orTry(new Remedy($remedy->text('action'), $remedy->maybe('place')));
+        }
+        $steps = [];
+        foreach ($written->objects('steps') as $step) {
+            $came = Came::from($step->text('came'));
+            $steps[] = new Step($step->text('name'), $came, $step->maybe('because'), $step->any('lasting') === true);
+        }
+        $problem = $problem->withSteps($steps);
+        if ($written->any('marking_detail') === true) {
+            $problem = $problem->markingDetail();
+        }
 
         if ($written->has('cause')) {
             $problem = $problem->causedBy(self::problem($written->object('cause')));

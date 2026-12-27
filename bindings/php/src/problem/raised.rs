@@ -7,7 +7,7 @@ use ext_php_rs::flags::ClassFlags;
 use ext_php_rs::prelude::*;
 use ext_php_rs::types::ZendHashTable;
 
-use super::{Code, Severity};
+use super::{Code, Remedy, Severity, State, Step};
 use crate::failure;
 use crate::number::{count, whole};
 use crate::thrown::made_by_factories;
@@ -70,6 +70,67 @@ impl Problem {
         let wait =
             core::time::Duration::from_millis(count(milliseconds, "a wait in milliseconds")?);
         Ok(Self(self.0.clone().with_retry_after(wait)))
+    }
+
+    /// The same problem, standing where `state` says, and `State::Actionable`
+    /// until it is said.
+    pub fn in_state(&self, state: State) -> Self {
+        Self(self.0.clone().in_state(state.read()))
+    }
+
+    /// The same problem, naming where what to do is done: a command, a page
+    /// or a setting, for its reader to see. Any credential in it is
+    /// withheld.
+    pub fn todo_at(&self, place: &str) -> Self {
+        Self(self.0.clone().todo_at(place))
+    }
+
+    /// The same problem, with `remedy` to try where those before it did not
+    /// help.
+    pub fn or_try(&self, remedy: &Remedy) -> Self {
+        Self(self.0.clone().or_try(remedy.0.clone()))
+    }
+
+    /// The same problem, with what each step of the work it ended came to, a
+    /// list of `Step`s in the order of the work, in place of any it was given
+    /// before.
+    ///
+    /// # Errors
+    ///
+    /// A `TypeError` where one of them is no `Step`.
+    pub fn with_steps(&self, steps: &ZendHashTable) -> Result<Self, PhpException> {
+        let steps = steps
+            .values()
+            .map(|value| {
+                let step = value.extract::<ClassRef<Step>>();
+                let step = step.map(|step| step.0.clone());
+                step.ok_or_else(|| failure::type_error("a Step was expected"))
+            })
+            .collect::<Result<Vec<_>, PhpException>>()?;
+        Ok(Self(self.0.clone().with_steps(steps)))
+    }
+
+    /// The same problem, its document saying in `detail_withheld` that there
+    /// is a technical detail which is not in it, where there is one.
+    pub fn marking_detail(&self) -> Self {
+        Self(self.0.clone().marking_detail())
+    }
+
+    /// Each thing to do about it, the most likely first: `todo`, and each
+    /// given with `orTry()`.
+    pub fn remedies(&self) -> Vec<Remedy> {
+        self.0.remedies().into_iter().map(Remedy).collect()
+    }
+
+    /// What each step of the work it ended came to, in the order of the
+    /// work.
+    pub fn steps(&self) -> Vec<Step> {
+        self.0.steps().iter().cloned().map(Step).collect()
+    }
+
+    /// Whether its document says that it has a detail which is not in it.
+    pub fn marks_detail(&self) -> bool {
+        self.0.marks_detail()
     }
 
     /// The same problem, led to by `cause`.
@@ -163,6 +224,12 @@ impl Problem {
         Severity::of(self.0.severity())
     }
 
+    /// Where it stands with respect to being put right.
+    #[php(getter)]
+    pub fn get_state(&self) -> State {
+        State::of(self.0.state())
+    }
+
     /// What a process that ends on it exits with, its code's.
     #[php(getter)]
     pub fn get_exit(&self) -> i64 {
@@ -177,8 +244,10 @@ impl Problem {
 
     /// Its problem document, as the text a surface answers a request with:
     /// `type`, `title`, `status`, `detail` (what happened), `code`, `means`,
-    /// `todo`, `severity`, `retry_after` in whole seconds, `cause` and each
-    /// extension member, in that order, the technical detail left out.
+    /// `todo`, `severity`, `state`, `retry_after` in whole seconds,
+    /// `remedies`, `steps`, `detail_withheld`, `cause` and each extension
+    /// member, in that order, each from `state` on where there is something
+    /// to say, and the technical detail left out.
     pub fn document(&self) -> String {
         self.0.document()
     }

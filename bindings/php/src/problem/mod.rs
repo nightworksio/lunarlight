@@ -8,6 +8,7 @@
 //! `Code::declare()`, and the extension keeps each declaration once for
 //! the life of the process: declaring the same code again finds it.
 
+mod beside;
 mod code;
 mod raised;
 mod retry;
@@ -15,6 +16,7 @@ mod retry;
 use ext_php_rs::builders::ModuleBuilder;
 use ext_php_rs::prelude::*;
 
+pub(crate) use beside::{Came, Remedy, State, Step};
 pub(crate) use code::Code;
 pub(crate) use raised::{Problem, Repeated};
 pub(crate) use retry::Retry;
@@ -106,7 +108,11 @@ pub(crate) fn register(module: ModuleBuilder) -> ModuleBuilder {
     module
         .interface::<PhpInterfaceExplain>()
         .enumeration::<Severity>()
+        .enumeration::<State>()
+        .enumeration::<Came>()
         .class::<Code>()
+        .class::<Remedy>()
+        .class::<Step>()
         .class::<Problem>()
         .class::<Repeated>()
         .class::<Retry>()

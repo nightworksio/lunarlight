@@ -31,6 +31,41 @@ namespace Lunarlight\Problem {
         case Critical = 'critical';
     }
 
+    /** Where a problem stands with respect to being put right, by the word every language spells. */
+    enum State: string
+    {
+        /** The reader can put it right, where they read of it: the default. */
+        case Actionable = 'actionable';
+
+        /** The reader has to act, somewhere else. */
+        case Guided = 'guided';
+
+        /** Whatever raised it can put it right itself, once it is told to. */
+        case Remediable = 'remediable';
+
+        /** Nobody knows what puts it right, and what to do says whom to ask. */
+        case Unknown = 'unknown';
+
+        /** The reader said that they know, and it is not shown again until it comes back. */
+        case Suppressed = 'suppressed';
+    }
+
+    /** What a step came to, by the word every language spells it with. */
+    enum Came: string
+    {
+        /** It was done. */
+        case Done = 'done';
+
+        /** It was left out, as it did not have to be done. */
+        case Skipped = 'skipped';
+
+        /** It was begun and not done. */
+        case Failed = 'failed';
+
+        /** One before it failed, so it was not begun. */
+        case NotReached = 'not_reached';
+    }
+
     /**
      * An error that turns into the problem its reader sees. The code is the caller's, because a
      * component's error arises in many projects and each has its own codes: a caller that gives
@@ -71,6 +106,12 @@ namespace Lunarlight\Problem {
         /** What is published about it. */
         public readonly string $docs;
 
+        /**
+         * What a problem with this code means for its reader: the sentence
+         * {@see Code::meaning()} gave it, and its docs where there is none.
+         */
+        public readonly string $means;
+
         /** The error index that explains it. */
         public readonly string $index;
 
@@ -98,6 +139,16 @@ namespace Lunarlight\Problem {
             ?Severity $severity = null,
             int $exit = 1,
         ): self {
+        }
+
+        /**
+         * The same code, saying what a problem with it `means` for its reader, whatever happened in
+         * particular.
+         *
+         * @throws ValueError where `means` is blank
+         */
+        public function meaning(string $means): self
+        {
         }
 
         /**
@@ -134,6 +185,45 @@ namespace Lunarlight\Problem {
         }
     }
 
+    /** One thing a problem's reader can do about it. */
+    final class Remedy
+    {
+        /** What to do. */
+        public readonly string $action;
+
+        /** Where it is done, where the remedy names it, any credential in it withheld. */
+        public readonly ?string $place;
+
+        /**
+         * The remedy `action`, phrased as something to do, and the `place` it is done, where that
+         * helps: a command, a page or a setting, for the reader to see.
+         */
+        public function __construct(string $action, ?string $place = null)
+        {
+        }
+    }
+
+    /** One step of work that a problem ended part-way, with what it came to. */
+    final class Step
+    {
+        /** What the step is called. */
+        public readonly string $name;
+
+        /** What it came to. */
+        public readonly Came $came;
+
+        /** Why it came to that, where it says so. */
+        public readonly ?string $because;
+
+        /** Whether what it did lasts: it reached somewhere that going back does not undo. */
+        public readonly bool $lasting;
+
+        /** The step `name`, which `came` to that, `because` of a word of the application's own. */
+        public function __construct(string $name, Came $came, ?string $because = null, bool $lasting = false)
+        {
+        }
+    }
+
     /**
      * A problem: what happened, what it means and what to do about it, under the code it is a kind
      * of. Its technical detail, any credential in it withheld, is behind {@see Problem::detail()}
@@ -165,6 +255,9 @@ namespace Lunarlight\Problem {
         /** How much it matters, its code's. */
         public readonly Severity $severity;
 
+        /** Where it stands with respect to being put right. */
+        public readonly State $state;
+
         /** What a process that ends on it exits with, its code's. */
         public readonly int $exit;
 
@@ -190,6 +283,64 @@ namespace Lunarlight\Problem {
          * @throws ValueError where it is below 0
          */
         public function withRetryAfter(int $milliseconds): self
+        {
+        }
+
+        /** The same problem, standing where `state` says. */
+        public function inState(State $state): self
+        {
+        }
+
+        /** The same problem, naming where what to do is done, any credential in it withheld. */
+        public function todoAt(string $place): self
+        {
+        }
+
+        /** The same problem, with `remedy` to try where those before it did not help. */
+        public function orTry(Remedy $remedy): self
+        {
+        }
+
+        /**
+         * The same problem, with what each step of the work it ended came to, in the order of the
+         * work, in place of any it was given before.
+         *
+         * @param array<Step> $steps
+         * @throws TypeError where one of them is no Step
+         */
+        public function withSteps(array $steps): self
+        {
+        }
+
+        /**
+         * The same problem, its document saying in `detail_withheld` that there is a technical
+         * detail which is not in it, where there is one.
+         */
+        public function markingDetail(): self
+        {
+        }
+
+        /**
+         * Each thing to do about it, the most likely first: `todo`, and each given with
+         * {@see Problem::orTry()}.
+         *
+         * @return list<Remedy>
+         */
+        public function remedies(): array
+        {
+        }
+
+        /**
+         * What each step of the work it ended came to, in the order of the work.
+         *
+         * @return list<Step>
+         */
+        public function steps(): array
+        {
+        }
+
+        /** Whether its document says that it has a detail which is not in it. */
+        public function marksDetail(): bool
         {
         }
 

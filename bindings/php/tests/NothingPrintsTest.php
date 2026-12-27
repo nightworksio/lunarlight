@@ -617,6 +617,14 @@ final class NothingPrintsTest extends TestCase
             // problem
             Problem\Code::class => [static fn(): object => self::code(), self::SHOWN],
             Problem\Problem::class => [static fn(): object => self::problem(), self::SHOWN],
+            Problem\Remedy::class => [
+                static fn(): object => new Problem\Remedy('Wait.', 'token=' . self::SECRET),
+                self::SHOWN,
+            ],
+            Problem\Step::class => [
+                static fn(): object => new Problem\Step('mail', Problem\Came::NotReached),
+                self::SHOWN,
+            ],
             Problem\Repeated::class => [
                 static fn(): object => Problem\Repeated::folded([self::problem(), self::problem()])[0],
                 self::SHOWN,

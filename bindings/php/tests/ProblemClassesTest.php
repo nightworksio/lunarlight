@@ -8,12 +8,16 @@ use Closure;
 use Error;
 use LogicException;
 use Lunarlight\Backoff\Backoff;
+use Lunarlight\Problem\Came;
 use Lunarlight\Problem\Code;
 use Lunarlight\Problem\Explain;
 use Lunarlight\Problem\Problem;
+use Lunarlight\Problem\Remedy;
 use Lunarlight\Problem\Repeated;
 use Lunarlight\Problem\Retry;
 use Lunarlight\Problem\Severity;
+use Lunarlight\Problem\State;
+use Lunarlight\Problem\Step;
 use Lunarlight\Sse\Frame;
 use Lunarlight\Sse\Limits;
 use Lunarlight\Sse\Parser;
@@ -283,6 +287,69 @@ final class ProblemClassesTest extends TestCase
         );
         self::assertSame([], new Problem($code, 'w', 'm', 't')->members());
         self::assertSame('ACME_E0005: w', (string) $problem);
+    }
+
+    public function testAProblemSaysWhereItStandsWhatElseToDoAndWhatEachStepCameTo(): void
+    {
+        $code = Code::declare('ACME_E0005', 422, 'Unread', 'Send each field.', self::INDEX);
+        $plain = new Problem($code, 'w', 'm', 't');
+        $problem = $plain
+            ->inState(State::Guided)
+            ->todoAt('/orders')
+            ->orTry(new Remedy('Call us.'))
+            ->withSteps([new Step('charge', Came::Done, lasting: true), new Step('mail', Came::Failed, 'late')])
+            ->withDetail('d')
+            ->markingDetail();
+
+        self::assertSame([State::Actionable, State::Guided], [$plain->state, $problem->state]);
+        self::assertSame(
+            [['t', '/orders'], ['Call us.', null]],
+            array_map(static fn(Remedy $one): array => [$one->action, $one->place], $problem->remedies()),
+        );
+        self::assertSame(
+            [['charge', Came::Done, null, true], ['mail', Came::Failed, 'late', false]],
+            array_map(
+                static fn(Step $one): array => [$one->name, $one->came, $one->because, $one->lasting],
+                $problem->steps(),
+            ),
+        );
+        self::assertSame([false, true], [$plain->marksDetail(), $problem->marksDetail()]);
+        self::assertSame([[], 1], [$plain->steps(), \count($plain->remedies())]);
+        self::assertSame('token= [REDACTED]', new Remedy('a', 'token=ghp_' . str_repeat('a1', 18))->place);
+    }
+
+    public function testEachStateIsTheCratesOwn(): void
+    {
+        $code = Code::declare('ACME_E0005', 422, 'Unread', 'Send each field.', self::INDEX);
+        foreach (State::cases() as $state) {
+            self::assertSame($state, new Problem($code, 'w', 'm', 't')->inState($state)->state);
+        }
+        foreach (Came::cases() as $came) {
+            self::assertSame($came, new Step('one', $came)->came);
+        }
+    }
+
+    public function testAStepIsAStep(): void
+    {
+        $problem = new Problem(Code::declare('ACME_E0004', 400, 't', 'd', self::INDEX), 'w', 'm', 't');
+
+        $this->expectException(TypeError::class);
+        $this->expectExceptionMessage('a Step was expected');
+        // @phpstan-ignore argument.type (handed wrong on purpose, to be refused)
+        $problem->withSteps(['mail']);
+    }
+
+    public function testACodeSaysWhatItMeansAndItsDocsWhereItDoesNot(): void
+    {
+        $code = Code::declare('ACME_E0010', 410, 'Gone', 'Look elsewhere.', self::INDEX);
+        $meant = $code->meaning('It will not come back.');
+
+        self::assertSame(['Look elsewhere.', 'It will not come back.'], [$code->means, $meant->means]);
+        self::assertSame('It will not come back.', $meant->retiredIn('2.0')->means);
+        self::assertSame('2.0', $code->retiredIn('2.0')->meaning('It is gone.')->retired);
+        $this->expectException(ValueError::class);
+        $this->expectExceptionMessage('a code is declared to mean something, and a blank says nothing');
+        $code->meaning(" \n");
     }
 
     /** @return iterable<string, array{string, string, string}> */
