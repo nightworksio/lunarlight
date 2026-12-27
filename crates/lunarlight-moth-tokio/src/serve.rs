@@ -3,13 +3,13 @@
 //! way given its grace.
 
 use std::future::Future;
-use std::io;
 use std::net::SocketAddr;
 use std::pin::pin;
 use std::sync::Arc;
 use std::time::Duration;
 
 use lunarlight_moth::{App, Hold, Level, Then};
+use lunarlight_places::given_up;
 use lunarlight_port::{Raced, first};
 use lunarlight_stop_tokio::signalled;
 use tokio::net::TcpListener;
@@ -255,18 +255,6 @@ where
         while connections.try_join_next().is_some() {}
     }
     connections
-}
-
-/// Whether `error` is a connection its own client gave up on before it was
-/// accepted, which says nothing of the next one: a listener that rested
-/// after it would be deaf for as long as a client cared to keep it so.
-fn given_up(error: &io::Error) -> bool {
-    matches!(
-        error.kind(),
-        io::ErrorKind::ConnectionAborted
-            | io::ErrorKind::ConnectionReset
-            | io::ErrorKind::Interrupted
-    )
 }
 
 /// Does the work `app` does once it has answered, as each [`AFTERWARDS`]

@@ -64,7 +64,8 @@ lunarlight-moth = { workspace = true, features = ["schedule", "socket", "sse"] }
 lunarlight-moth-queue.workspace = true
 # The TLS a server speaks, over the provider every native adapter has.
 lunarlight-native = { workspace = true, optional = true }
-# The places each client holds, and how often a line is due.
+# The places each client holds, how often a line is due, and whether an
+# accept failed as its own client gave up on it.
 lunarlight-places.workspace = true
 # Two futures raced: a stop against a wait, an accept or the grace.
 lunarlight-port.workspace = true
