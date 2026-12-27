@@ -1,5 +1,5 @@
 //! An application's scheduled jobs, each fired by a timer at the instants
-//! its schedule fires.
+//! its schedule or its interval names.
 
 use std::future::Future;
 use std::pin::pin;
@@ -9,7 +9,7 @@ use std::time::{Duration, SystemTime};
 use lunarlight_clock::{Clock, SystemClock, Timer};
 use lunarlight_moth::{App, Hold, Level};
 use lunarlight_port::{Raced, first};
-use lunarlight_schedule::Schedule;
+use lunarlight_schedule::When;
 use tokio::sync::watch;
 use tokio::task::JoinSet;
 
@@ -36,31 +36,22 @@ pub(crate) fn spawned<C: Send + Sync + 'static, H: Hold>(
     notes: &Notes,
 ) -> JoinSet<()> {
     let mut tasks = JoinSet::new();
-    let scheduled: Vec<(String, Schedule)> = app
+    let scheduled: Vec<(String, When)> = app
         .jobs()
-        .map(|(name, schedule)| (name.to_owned(), schedule.clone()))
+        .map(|(name, when)| (name.to_owned(), when.clone()))
         .collect();
-    for (name, schedule) in scheduled {
+    for (name, when) in scheduled {
         let (app, stop, notes) = (Arc::clone(app), stopped(told.clone()), notes.clone());
         tasks.spawn(async move {
-            run(
-                &app,
-                &name,
-                &schedule,
-                &SystemClock,
-                &TokioTimer,
-                stop,
-                &notes,
-            )
-            .await;
+            run(&app, &name, &when, &SystemClock, &TokioTimer, stop, &notes).await;
         });
     }
     tasks
 }
 
-/// Fires `app`'s job `name` at each instant `schedule` fires after
-/// `clock`'s now, waiting on `timer`, until `stop` is done or the schedule
-/// fires no more.
+/// Fires `app`'s job `name` at each instant of `when` after
+/// `clock`'s now, waiting on `timer`, until `stop` is done or it names
+/// no more.
 ///
 /// A run is not cut by `stop`: it ends, and no other begins. A run that
 /// takes longer than the time between two instants passes over those it
@@ -68,10 +59,14 @@ pub(crate) fn spawned<C: Send + Sync + 'static, H: Hold>(
 /// behind does not run over and over to catch up. The application logs
 /// that a run ran or failed; a run that panics is noted here, as the
 /// application never learns of it, and the next runs at its instant.
+///
+/// Another process that serves the same application fires the job too, each
+/// run handed the same instant: which of the two does the work is the job's to
+/// claim, by its name and that instant.
 pub(crate) async fn run<C, H, K, T>(
     app: &Arc<App<C, H>>,
     name: &str,
-    schedule: &Schedule,
+    when: &When,
     clock: &K,
     timer: &T,
     stop: impl Future<Output = ()>,
@@ -86,7 +81,7 @@ pub(crate) async fn run<C, H, K, T>(
     let mut after = clock.now();
     // An instant the machine's clock cannot hold is no instant to run at,
     // as one past the schedule's last is not.
-    while let Some((at, due)) = schedule
+    while let Some((at, due)) = when
         .next_after(after)
         .and_then(|at| Some((at, SystemTime::try_from(at).ok()?)))
     {

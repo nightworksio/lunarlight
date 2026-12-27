@@ -1,6 +1,6 @@
-//! Scheduled jobs: work an application declares with a `lunarlight-schedule`
-//! schedule, which its host runs when the schedule fires, from its own
-//! trigger.
+//! Scheduled jobs: work an application declares with a cron schedule or an
+//! interval of `lunarlight-schedule`'s, which its host runs at each of their
+//! instants, from its own trigger.
 
 use std::error::Error;
 use std::fmt;
@@ -9,7 +9,7 @@ use std::sync::Arc;
 use std::time::SystemTime;
 
 use lunarlight_port::Boxed;
-use lunarlight_schedule::Schedule;
+use lunarlight_schedule::When;
 
 use crate::log::Logger;
 use crate::start::Fault;
@@ -22,14 +22,14 @@ pub(crate) struct Job<C> {
     /// What the application calls it, which its host addresses it by.
     pub(crate) name: String,
     /// When it fires.
-    pub(crate) schedule: Schedule,
+    pub(crate) when: When,
     /// What it does.
     work: Work<C>,
 }
 
 impl<C: Send + Sync + 'static> Job<C> {
-    /// The job `name`, doing `work` each time `schedule` fires.
-    pub(crate) fn new<J, F, E>(name: String, schedule: Schedule, work: J) -> Self
+    /// The job `name`, doing `work` at each instant of `when`.
+    pub(crate) fn new<J, F, E>(name: String, when: When, work: J) -> Self
     where
         J: Fn(Arc<C>, Fired) -> F + Send + Sync + 'static,
         F: Future<Output = Result<(), E>> + Send + 'static,
@@ -39,11 +39,7 @@ impl<C: Send + Sync + 'static> Job<C> {
             let running = work(context, fired);
             Box::pin(async move { running.await.map_err(|fault| Box::new(fault) as Fault) })
         });
-        Self {
-            name,
-            schedule,
-            work,
-        }
+        Self { name, when, work }
     }
 
     /// Its work for the instant `due`, which has not begun.
@@ -52,26 +48,26 @@ impl<C: Send + Sync + 'static> Job<C> {
     }
 }
 
-/// The instants `schedule` fires at after `after` and no later than
+/// The instants of `when` after `after` and no later than
 /// `until`, in order: none where either is outside the range a schedule
 /// reads.
 pub(crate) fn fires(
-    schedule: &Schedule,
+    when: &When,
     after: SystemTime,
     until: SystemTime,
 ) -> impl Iterator<Item = SystemTime> + '_ {
     let after = after.try_into().ok();
     after
         .into_iter()
-        .flat_map(|after| schedule.fires(after))
+        .flat_map(|after| when.fires(after))
         .map_while(|at| SystemTime::try_from(at).ok())
         .take_while(move |at| *at <= until)
 }
 
-/// The first instant `schedule` fires at after `after`, where there is one
+/// The first instant of `when` after `after`, where there is one
 /// a host's clock can hold.
-pub(crate) fn next(schedule: &Schedule, after: SystemTime) -> Option<SystemTime> {
-    let at = schedule.next_after(after.try_into().ok()?)?;
+pub(crate) fn next(when: &When, after: SystemTime) -> Option<SystemTime> {
+    let at = when.next_after(after.try_into().ok()?)?;
     SystemTime::try_from(at).ok()
 }
 

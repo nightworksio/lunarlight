@@ -6,7 +6,7 @@ use std::future::Future;
 use std::sync::Arc;
 use std::time::SystemTime;
 
-use lunarlight_schedule::Schedule;
+use lunarlight_schedule::When;
 
 use super::App;
 use crate::held::Hold;
@@ -15,8 +15,27 @@ use crate::log::{Level, field};
 use crate::watch::{self, Ended};
 
 impl<C: Send + Sync + 'static, K: Hold> App<C, K> {
-    /// The application, with the job `name` doing `job` each time
-    /// `schedule` fires.
+    /// The application, with the job `name` doing `job` at each instant of
+    /// `when`: a `lunarlight_schedule` `Schedule`, a cron expression on a
+    /// zone's wall clock, or an `Interval`, every so many minutes.
+    ///
+    /// ```
+    /// use lunarlight_moth::App;
+    /// use lunarlight_schedule::Interval;
+    ///
+    /// let app = App::new(()).schedule("sweep", Interval::minutes(90)?, |_, fired| async move {
+    ///     fired.logger().info("swept");
+    ///     Ok::<(), std::io::Error>(())
+    /// })?;
+    /// assert_eq!(app.jobs().count(), 1);
+    /// # Ok::<(), Box<dyn std::error::Error>>(())
+    /// ```
+    ///
+    /// Either names its instants whatever process reads it. A run that lasts
+    /// past the next instant, a host that slept and two processes at once are
+    /// each the host's to deal with, as the specification of Moth's hosts says
+    /// of each. The instant a run is handed is the same in all of them, so a
+    /// job whose work is to be done once claims it by its name and that.
     ///
     /// The core keeps no clock and no timer, as it reaches no runtime: a
     /// host reads the application's [`jobs`](Self::jobs) and maps each to
@@ -32,7 +51,7 @@ impl<C: Send + Sync + 'static, K: Hold> App<C, K> {
     pub fn schedule<J, F, E>(
         mut self,
         name: impl Into<String>,
-        schedule: Schedule,
+        when: impl Into<When>,
         job: J,
     ) -> Result<Self, JobError>
     where
@@ -44,16 +63,14 @@ impl<C: Send + Sync + 'static, K: Hold> App<C, K> {
         if self.jobs.iter().any(|job| job.name == name) {
             return Err(JobError::Repeated { name });
         }
-        self.jobs.push(Job::new(name, schedule, job));
+        self.jobs.push(Job::new(name, when.into(), job));
         Ok(self)
     }
 
-    /// Its jobs, each its name and its schedule, in the order they were
+    /// Its jobs, each its name and when it fires, in the order they were
     /// added: what a host maps to its triggers.
-    pub fn jobs(&self) -> impl Iterator<Item = (&str, &Schedule)> {
-        self.jobs
-            .iter()
-            .map(|job| (job.name.as_str(), &job.schedule))
+    pub fn jobs(&self) -> impl Iterator<Item = (&str, &When)> {
+        self.jobs.iter().map(|job| (job.name.as_str(), &job.when))
     }
 
     /// Each job and the instant it is due at, for every instant one fires
@@ -70,9 +87,7 @@ impl<C: Send + Sync + 'static, K: Hold> App<C, K> {
         let mut due: Vec<(&str, SystemTime)> = self
             .jobs
             .iter()
-            .flat_map(|job| {
-                jobs::fires(&job.schedule, after, until).map(|at| (job.name.as_str(), at))
-            })
+            .flat_map(|job| jobs::fires(&job.when, after, until).map(|at| (job.name.as_str(), at)))
             .collect();
         due.sort_by_key(|(_, at)| *at);
         due
@@ -85,7 +100,7 @@ impl<C: Send + Sync + 'static, K: Hold> App<C, K> {
     pub fn next_due(&self, after: SystemTime) -> Option<(&str, SystemTime)> {
         self.jobs
             .iter()
-            .filter_map(|job| jobs::next(&job.schedule, after).map(|at| (job.name.as_str(), at)))
+            .filter_map(|job| jobs::next(&job.when, after).map(|at| (job.name.as_str(), at)))
             .min_by_key(|(_, at)| *at)
     }
 

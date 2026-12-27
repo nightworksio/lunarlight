@@ -145,8 +145,8 @@
 //!   what was proven as a `lunarlight_webhook::Verified`, with a replay
 //!   refused through `Verified::once` where the hook remembers what it
 //!   verified.
-//! - [`App::schedule`]: a job that runs each time a schedule of
-//!   `lunarlight-schedule`'s fires, which a host reads with
+//! - [`App::schedule`]: a job that runs at each instant of a cron schedule or
+//!   an interval of `lunarlight-schedule`'s, which a host reads with
 //!   [`App::jobs`], maps to a trigger of its own, and runs with
 //!   [`App::fire`]; [`App::due`] and [`App::next_due`] say which is due
 //!   when, and [`JobError`] why a job was not added or did not run.

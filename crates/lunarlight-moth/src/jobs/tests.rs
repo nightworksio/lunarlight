@@ -34,8 +34,8 @@ fn at(minutes: u64) -> SystemTime {
 }
 
 /// `cron` on UTC's wall clock.
-fn every(cron: &str) -> Schedule {
-    utc(cron).unwrap()
+fn every(cron: &str) -> When {
+    utc(cron).unwrap().into()
 }
 
 /// A job that writes down that it ran, and logs a line of its own.
@@ -73,7 +73,7 @@ fn fired(app: &App<Ran>, name: &str, due: SystemTime) -> Result<(), JobError> {
 #[test]
 fn an_application_lists_its_jobs_for_its_host_in_the_order_they_were_added() {
     let app = app();
-    let jobs: Vec<(&str, &Schedule)> = app.jobs().collect();
+    let jobs: Vec<(&str, &When)> = app.jobs().collect();
     assert_eq!(
         jobs,
         [
@@ -111,6 +111,20 @@ fn the_jobs_due_in_a_stretch_are_in_the_order_of_their_instants_and_of_the_jobs(
     assert_eq!(app.next_due(at(0)), Some(("sweep", at(5))));
     assert_eq!(app.next_due(at(5)), Some(("sweep", at(10))));
     assert_eq!(App::new(()).next_due(at(0)), None);
+}
+
+#[test]
+fn a_job_of_an_interval_is_due_at_each_of_its_instants() {
+    let ninety = lunarlight_schedule::Interval::minutes(90).unwrap();
+    let app = App::new(Ran::default())
+        .schedule("sweep", ninety, sweep)
+        .unwrap();
+    // 08:00 is no whole number of ninety minutes past midnight; 09:00 is.
+    assert_eq!(
+        app.due(at(0), at(150)),
+        [("sweep", at(60)), ("sweep", at(150))]
+    );
+    assert_eq!(app.next_due(at(60)), Some(("sweep", at(150))));
 }
 
 #[test]

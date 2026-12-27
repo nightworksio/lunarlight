@@ -1,8 +1,10 @@
 use std::io;
 use std::sync::Mutex;
+use std::sync::atomic::{AtomicBool, Ordering};
 
 use jiff::Timestamp;
 use lunarlight_moth::{Fired, Line};
+use lunarlight_schedule::Interval;
 use lunarlight_testkit::schedule::utc;
 use lunarlight_testkit::{FakeClock, FakeTimer};
 use tokio::sync::watch;
@@ -12,8 +14,8 @@ use crate::task::stopped;
 use crate::testing::{redacted, said};
 
 /// The schedule of `cron`, on the wall clock of UTC.
-fn schedule(cron: &str) -> Schedule {
-    utc(cron).unwrap()
+fn schedule(cron: &str) -> When {
+    utc(cron).unwrap().into()
 }
 
 fn at(text: &str) -> Timestamp {
@@ -30,7 +32,7 @@ type Lines = Arc<Mutex<Vec<String>>>;
 /// An application with one job, `name` on `cron`.
 struct Scheduled {
     app: Arc<App<()>>,
-    schedule: Schedule,
+    when: When,
     runs: Runs,
     lines: Lines,
 }
@@ -46,13 +48,25 @@ fn scheduled(
     last: usize,
     each: Each,
 ) -> Scheduled {
+    fired_by(name, schedule(cron), clock, stop, last, each)
+}
+
+/// The same, whose job fires at each instant of `when`.
+fn fired_by(
+    name: &str,
+    when: When,
+    clock: &FakeClock,
+    stop: watch::Sender<bool>,
+    last: usize,
+    each: Each,
+) -> Scheduled {
     let runs: Runs = Arc::new(Mutex::new(Vec::new()));
     let lines: Lines = Arc::new(Mutex::new(Vec::new()));
     let (noted, clock) = (Arc::clone(&runs), clock.clone());
     let logged = Arc::clone(&lines);
     let app = App::new(())
         .log(move |line: &Line| logged.lock().unwrap().push(line.to_string()))
-        .schedule(name, schedule(cron), move |_, fired: Fired| {
+        .schedule(name, when.clone(), move |_, fired: Fired| {
             // The list is let go of before the run, which may panic.
             let run = {
                 let mut runs = noted.lock().unwrap();
@@ -68,7 +82,7 @@ fn scheduled(
         .unwrap();
     Scheduled {
         app: Arc::new(app),
-        schedule: schedule(cron),
+        when,
         runs,
         lines,
     }
@@ -85,15 +99,7 @@ impl Scheduled {
         notes: &Notes,
     ) {
         timer
-            .run(run(
-                &self.app,
-                name,
-                &self.schedule,
-                clock,
-                timer,
-                stop,
-                notes,
-            ))
+            .run(run(&self.app, name, &self.when, clock, timer, stop, notes))
             .await;
     }
 
@@ -192,6 +198,101 @@ async fn a_clock_set_back_while_a_job_ran_does_not_run_it_twice_for_one_instant(
     );
     let seconds = |s| Duration::from_secs(s);
     assert_eq!(timer.waits(), [seconds(30), seconds(60), seconds(10)]);
+}
+
+/// Every seven minutes.
+fn seven() -> When {
+    Interval::minutes(7).unwrap().into()
+}
+
+/// Lasts eight minutes on the first run.
+const LONG: Each = |run, clock| {
+    if run == 1 {
+        clock.advance(Duration::from_secs(480));
+    }
+    Ok(())
+};
+
+#[tokio::test]
+async fn a_run_longer_than_its_interval_passes_over_what_it_missed() {
+    let clock = FakeClock::at(at("2026-01-01T00:00:00Z"));
+    let first = seven().next_after(clock.now()).unwrap();
+    let timer = FakeTimer::new(&clock);
+    let (stop, told) = watch::channel(false);
+    let job = fired_by("sweep", seven(), &clock, stop, 2, LONG);
+    let (notes, _) = redacted();
+    job.run("sweep", &clock, &timer, stopped(told), &notes)
+        .await;
+    let twice = first.checked_add(Duration::from_mins(14)).unwrap();
+    assert_eq!(job.ran_at(), [first, twice]);
+}
+
+#[tokio::test]
+async fn a_machine_that_slept_runs_once_for_the_instant_it_waited_for() {
+    let clock = FakeClock::at(at("2026-01-01T00:00:00Z"));
+    let first = seven().next_after(clock.now()).unwrap();
+    let (stop, told) = watch::channel(false);
+    let job = fired_by("sweep", seven(), &clock, stop, 2, DONE);
+    let (notes, _) = redacted();
+    // The first wait ends an hour late, as one does that the machine slept
+    // through.
+    let timer = Slept::new(&clock);
+    run(
+        &job.app,
+        "sweep",
+        &job.when,
+        &clock,
+        &timer,
+        stopped(told),
+        &notes,
+    )
+    .await;
+    let runs = job.runs.lock().unwrap().clone();
+    let [(woke, due), (now, next)] = runs.as_slice() else {
+        panic!("it ran twice: {runs:?}");
+    };
+    assert!(*woke > first && *due == first, "{woke} {due}");
+    // The next is the first after it woke, and none of those between.
+    assert_eq!((Some(*next), now), (seven().next_after(*woke), next));
+}
+
+/// A timer whose first wait lasts an hour more than it was asked to.
+struct Slept(FakeClock, AtomicBool);
+
+impl Slept {
+    fn new(clock: &FakeClock) -> Self {
+        Self(clock.clone(), AtomicBool::new(false))
+    }
+}
+
+impl Timer for Slept {
+    async fn sleep(&self, duration: Duration) {
+        let slept = !self.1.swap(true, Ordering::Relaxed);
+        let more = Duration::from_secs(if slept { 3_600 } else { 0 });
+        self.0.advance(duration.saturating_add(more));
+        std::future::ready(()).await;
+    }
+}
+
+#[tokio::test]
+async fn two_processes_each_run_a_job_and_hand_it_the_same_instants() {
+    let run = async |started: &str| {
+        let clock = FakeClock::at(at(started));
+        let timer = FakeTimer::new(&clock);
+        let (stop, told) = watch::channel(false);
+        let job = fired_by("sweep", seven(), &clock, stop, 3, DONE);
+        let (notes, _) = redacted();
+        job.run("sweep", &clock, &timer, stopped(told), &notes)
+            .await;
+        job.ran_at()
+    };
+    // Neither names its instants from when it started.
+    let first = seven().next_after(at("2026-01-01T00:00:00Z")).unwrap();
+    let before = first.checked_sub(Duration::from_secs(1)).unwrap();
+    assert_eq!(
+        run("2026-01-01T00:00:00Z").await,
+        run(&before.to_string()).await
+    );
 }
 
 /// Fails on the first run, saying a password, panics on the second, and
