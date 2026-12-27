@@ -206,6 +206,11 @@ write. What is missing is refused as the application starts.
       and TypeScript. `App::schedule` takes it beside a cron schedule, on
       every host with a timer. What each host does with a run that outlasts
       its interval, with a sleep and with two processes is stated and tested.
+- [x] **P10.93 A Durable Object's alarm, and calls to it.** (M) An object's
+      one alarm is set, moved, read and cleared, and its work is done at
+      least once: again as Cloudflare retries it, after a wait the failure
+      names, or never. A Worker's call to an object and its reply are typed
+      by one trait at both ends, and an error says where the call stopped.
 
 ## Running it
 
