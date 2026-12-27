@@ -1,0 +1,36 @@
+{
+  "component": "messageformat",
+  "case": "placeholder/compare/laravel-with-a-key-of-the-source-alone",
+  "input": {
+    "style": "laravel",
+    "keys": ["name"],
+    "placeholder_compare": {
+      ":name": [
+        ":n",
+        ":Names"
+      ],
+      ":nm": [
+        ":nm",
+        ":nmin"
+      ]
+    }
+  },
+  "expect": {
+    "ok": {
+      ":name": {
+        ":n": [
+          ["missing", "named", "name", 0, 5],
+          ["unknown", "named", "n", 0, 2]
+        ],
+        ":Names": []
+      },
+      ":nm": {
+        ":nm": [],
+        ":nmin": [
+          ["missing", "named", "nm", 0, 3],
+          ["unknown", "named", "nmin", 0, 5]
+        ]
+      }
+    }
+  }
+}

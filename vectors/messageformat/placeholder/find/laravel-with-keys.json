@@ -1,0 +1,73 @@
+{
+  "component": "messageformat",
+  "case": "placeholder/find/laravel-with-keys",
+  "input": {
+    "style": "laravel",
+    "keys": ["n", "name", "seconds", "first-name", "0", "имя", ""],
+    "placeholders": [
+      "",
+      ":nm :nmin :nt :nh",
+      ":Nmin and :NMIN",
+      "Hello :name, :Name, :NAME and :nAME",
+      ":names of :nm",
+      ":secondss :Secondsx :SECONDSs :secondsс",
+      "Dear :first-name: done",
+      "At 10:30, a:n and ::n",
+      "Row :0 of :1",
+      ":имяx and :Имяy and :ИМЯz",
+      ":count of :other_n",
+      "Note: done:"
+    ]
+  },
+  "expect": {
+    "ok": {
+      "": [],
+      ":nm :nmin :nt :nh": [
+        [0, 2, "named", "n", "", null],
+        [4, 6, "named", "n", "", null],
+        [10, 12, "named", "n", "", null],
+        [14, 16, "named", "n", "", null]
+      ],
+      ":Nmin and :NMIN": [
+        [0, 2, "named", "n", "upper", null],
+        [10, 12, "named", "n", "upper", null]
+      ],
+      "Hello :name, :Name, :NAME and :nAME": [
+        [6, 11, "named", "name", "", null],
+        [13, 18, "named", "name", "first", null],
+        [20, 25, "named", "name", "upper", null],
+        [30, 32, "named", "n", "", null]
+      ],
+      ":names of :nm": [
+        [0, 5, "named", "name", "", null],
+        [10, 12, "named", "n", "", null]
+      ],
+      ":secondss :Secondsx :SECONDSs :secondsс": [
+        [0, 8, "named", "seconds", "", null],
+        [10, 18, "named", "seconds", "first", null],
+        [20, 28, "named", "seconds", "upper", null],
+        [30, 38, "named", "seconds", "", null]
+      ],
+      "Dear :first-name: done": [
+        [5, 16, "named", "first-name", "", null]
+      ],
+      "At 10:30, a:n and ::n": [
+        [11, 13, "named", "n", "", null],
+        [19, 21, "named", "n", "", null]
+      ],
+      "Row :0 of :1": [
+        [4, 6, "named", "0", "", null]
+      ],
+      ":имяx and :Имяy and :ИМЯz": [
+        [0, 7, "named", "имя", "", null],
+        [13, 20, "named", "имя", "first", null],
+        [26, 33, "named", "имя", "upper", null]
+      ],
+      ":count of :other_n": [
+        [0, 6, "named", "count", "", null],
+        [10, 18, "named", "other_n", "", null]
+      ],
+      "Note: done:": []
+    }
+  }
+}

@@ -1,0 +1,102 @@
+{
+  "component": "messageformat",
+  "case": "placeholder/compare/laravel-with-keys",
+  "input": {
+    "style": "laravel",
+    "keys": ["n", "name"],
+    "placeholder_compare": {
+      "Took :nm": [
+        "Duurde :nmin",
+        "Tog :nt",
+        "Заняло :nм",
+        "Took :Nmin",
+        "Took",
+        "Took :mm"
+      ],
+      ":name": [
+        ":n",
+        ":nom",
+        ":names",
+        ":nм",
+        ":Named",
+        ":nAME"
+      ],
+      ":n of :name": [
+        ":name :n",
+        ":nmin of :namen",
+        ":name :name"
+      ],
+      ":count of :nm": [
+        ":count von :nmin",
+        ":cout von :nmin",
+        ":counts von :nmin"
+      ],
+      "None": [
+        "Geen",
+        ":n"
+      ]
+    }
+  },
+  "expect": {
+    "ok": {
+      "Took :nm": {
+        "Duurde :nmin": [],
+        "Tog :nt": [],
+        "Заняло :nм": [],
+        "Took :Nmin": [],
+        "Took": [
+          ["missing", "named", "n", 5, 7]
+        ],
+        "Took :mm": [
+          ["missing", "named", "n", 5, 7],
+          ["unknown", "named", "mm", 5, 8]
+        ]
+      },
+      ":name": {
+        ":n": [
+          ["missing", "named", "name", 0, 5],
+          ["unknown", "named", "n", 0, 2]
+        ],
+        ":nom": [
+          ["missing", "named", "name", 0, 5],
+          ["unknown", "named", "n", 0, 2]
+        ],
+        ":names": [],
+        ":nм": [
+          ["missing", "named", "name", 0, 5],
+          ["unknown", "named", "n", 0, 2]
+        ],
+        ":Named": [],
+        ":nAME": [
+          ["missing", "named", "name", 0, 5],
+          ["unknown", "named", "n", 0, 2]
+        ]
+      },
+      ":n of :name": {
+        ":name :n": [],
+        ":nmin of :namen": [],
+        ":name :name": [
+          ["missing", "named", "n", 0, 2],
+          ["other_count", "named", "name", 0, 5]
+        ]
+      },
+      ":count of :nm": {
+        ":count von :nmin": [],
+        ":cout von :nmin": [
+          ["missing", "named", "count", 0, 6],
+          ["unknown", "named", "cout", 0, 5]
+        ],
+        ":counts von :nmin": [
+          ["missing", "named", "count", 0, 6],
+          ["unknown", "named", "counts", 0, 7]
+        ]
+      },
+      "None": {
+        "Geen": [],
+        ":n": [
+          ["unknown", "named", "n", 0, 2]
+        ]
+      }
+    }
+  }
+}

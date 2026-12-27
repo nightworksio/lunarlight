@@ -1,0 +1,21 @@
+{
+  "component": "messageformat",
+  "case": "placeholder/find/laravel-with-two-keys-alike",
+  "input": {
+    "style": "laravel",
+    "keys": ["n", "N"],
+    "placeholders": [
+      ":n :N :nm :Nm"
+    ]
+  },
+  "expect": {
+    "ok": {
+      ":n :N :nm :Nm": [
+        [0, 2, "named", "n", "", null],
+        [3, 5, "named", "N", "", null],
+        [6, 8, "named", "n", "", null],
+        [10, 12, "named", "N", "", null]
+      ]
+    }
+  }
+}

@@ -8,7 +8,7 @@ An implementation reads the plural rules from `locales.txt` in
 
 `input` has one key that says what is asked. `syntax` stands beside it when that
 is about messages: `mf1` or `mf2`; `style` stands beside `placeholders` and
-`placeholder_compare`.
+`placeholder_compare`, and `keys` may.
 
 | Key | What it has | The answer |
 |-----|-------------|------------|
@@ -245,6 +245,8 @@ the bridge do not carry it, and their runners pass over this directory.
   `python_brace`. What each reads is written on the function of its name.
 - `delimiters`, beside an `i18next` style, is the prefix and the suffix of
   its values, `["{", "}"]`, as `placeholder::i18next_with` reads them.
+- `keys`, beside the `laravel` style, is what the application passes, as
+  `placeholder::laravel_with` and `compare_laravel_with` take it.
 - A placeholder is `[start, end, kind, refers, format, conversion]`: its
   place; `named`, `positional`, `next`, `linked` or `markup`; the name or
   key it refers to, or for `positional` and `next` the argument's place as
@@ -271,6 +273,10 @@ the bridge do not carry it, and their runners pass over this directory.
   script follow is the key before them: `:secondsс` is `seconds`. A name
   in ASCII alone is the longest such key of either message that it begins
   with, or its own: `:nmin` is `n` beside `:nм`, and `nmin` beside `:n`.
+- With `keys`, a placeholder is the longest key that stands after a colon,
+  as it is, in capitals or with a capital first, and its place ends with the
+  key: `:nmin` is `:n` where `n` is passed. Where none stands the message is
+  read and compared as it is without `keys`.
 - A mark of a text read leniently is a placeholder, `[start, end, style,
   kind, refers, format, conversion]`, with the syntax that reads it and
   the rest as a placeholder says it; or a tag, `[start, end, "tag", kind,

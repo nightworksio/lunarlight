@@ -1,0 +1,25 @@
+{
+  "component": "messageformat",
+  "case": "placeholder/compare/laravel-with-a-key-not-known-to-begin-with-one-that-is",
+  "input": {
+    "style": "laravel",
+    "keys": ["n"],
+    "placeholder_compare": {
+      ":name": [
+        ":nom",
+        ":cat"
+      ]
+    }
+  },
+  "expect": {
+    "ok": {
+      ":name": {
+        ":nom": [],
+        ":cat": [
+          ["missing", "named", "n", 0, 2],
+          ["unknown", "named", "cat", 0, 4]
+        ]
+      }
+    }
+  }
+}

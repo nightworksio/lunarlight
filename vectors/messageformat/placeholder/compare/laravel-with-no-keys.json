@@ -1,0 +1,29 @@
+{
+  "component": "messageformat",
+  "case": "placeholder/compare/laravel-with-no-keys",
+  "input": {
+    "style": "laravel",
+    "keys": [],
+    "placeholder_compare": {
+      ":nm": [
+        ":nmin"
+      ],
+      ":nmin": [
+        ":nм"
+      ]
+    }
+  },
+  "expect": {
+    "ok": {
+      ":nm": {
+        ":nmin": [
+          ["missing", "named", "nm", 0, 3],
+          ["unknown", "named", "nmin", 0, 5]
+        ]
+      },
+      ":nmin": {
+        ":nм": []
+      }
+    }
+  }
+}
