@@ -94,6 +94,18 @@ async fn a_queue_whose_messages_are_claimed_for_no_time_is_refused() {
 }
 
 #[tokio::test]
+async fn the_queue_is_made_as_the_polling_says() {
+    let mut config = Config::new(Backend::Memory);
+    config.polling.batch = 3;
+    config.polling.remembered = Duration::from_secs(7);
+    let host = Host::open(config).await.unwrap();
+    assert_eq!(
+        format!("{:?}", host.queue()),
+        "SqlQueue { visibility: 300000, remembered: 7000, batch: 3, .. }"
+    );
+}
+
+#[tokio::test]
 async fn what_a_process_says_of_itself_goes_where_and_through_what_it_is_told() {
     let (notes, kept) = crate::testing::kept(None);
     let sink = Arc::clone(&notes.sink);

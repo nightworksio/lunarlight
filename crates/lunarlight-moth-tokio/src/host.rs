@@ -102,7 +102,8 @@ impl Host {
         let polling = config.polling;
         let queue = SqlQueue::new(store.clone(), SystemClock, polling.visibility)
             .map_err(HostError::Visibility)?
-            .batch(polling.batch);
+            .batch(polling.batch)
+            .remembering(polling.remembered);
         Ok(Self {
             config,
             store,

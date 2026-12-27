@@ -32,6 +32,7 @@ fn a_process_listens_on_this_machine_alone_unless_it_is_told() {
     assert_eq!(Polling::new().pause, Duration::from_secs(1));
     assert_eq!(Polling::new().visibility, Duration::from_secs(300));
     assert_eq!(Polling::new().batch, 10);
+    assert_eq!(Polling::new().remembered, Duration::from_hours(24));
 }
 
 #[test]
