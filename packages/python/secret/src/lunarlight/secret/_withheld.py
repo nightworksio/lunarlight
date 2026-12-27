@@ -58,6 +58,10 @@ _SHORTEST_HEADER: Final = 14
 _BASE64URL: Final = frozenset("ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789-_")
 _HEX: Final = frozenset("0123456789abcdefABCDEF")
 _KEYED: Final = re.compile(r"[A-Za-z0-9]+")
+_JOINED: Final = re.compile(r"[A-Za-z0-9_:-]+")
+_SCHEMED: Final = re.compile(r"[A-Za-z][A-Za-z0-9+.-]*://")
+_OPENER: Final = re.compile(r";|%3[Ff]")
+_EQUALS: Final = re.compile(r"=|%3[Dd]")
 
 
 def _run(text: str, at: int) -> int:
@@ -235,14 +239,57 @@ def login(value: str) -> Login | None:
     return None if at is None else Login(scheme, rest[:at], rest[at:])
 
 
+def _login_without_scheme(url: str) -> str | None:
+    """What follows the login of a URL written without its scheme, from its
+    ``@`` on. A text that opens with a ``/`` is a path, whose ``@`` is its
+    own."""
+    at = url[: _find(url, lambda character: character in "?#")].rfind("@")
+    return None if at < 0 or url.startswith("/") else url[at:]
+
+
+def _name_and_given(segment: str) -> tuple[str, str, str]:
+    """A path segment's name, what opens the parameters it is given, and
+    those: from the first ``;``, or ``?`` that is percent-encoded, where a
+    ``=`` stands somewhere after it. Without them the name is the whole
+    segment and the rest is empty."""
+    opener = _OPENER.search(segment)
+    if opener is None or _EQUALS.search(segment, opener.end()) is None:
+        return segment, "", ""
+    return segment[: opener.start()], opener.group(), segment[opener.end() :]
+
+
+def _within_path(value: str, shown: Callable[[str], str]) -> str:
+    """``value`` with its path as ``shown`` answers it, where it is an
+    address with a path."""
+    scheme, _, rest = value.partition("://")
+    authority, slash, path = rest.partition("/")
+    # A slash in a query or a fragment opens no path.
+    if not slash or "?" in authority or "#" in authority:
+        return value
+    return f"{scheme}://{authority}/{shown(path)}"
+
+
 def _reads_as_key(segment: str) -> bool:
-    """Whether a path segment reads as a key: long, of ASCII letters and
-    digits alone, and holding both."""
-    return (
+    """Whether a path segment reads as a key: long, and of ASCII letters and
+    digits alone and holding both, or :func:`_mixed`."""
+    return _mixed(segment) or (
         _KEYED.fullmatch(segment) is not None
         and len(segment) >= KEY_LENGTH
         and any(character.isdigit() for character in segment)
         and any(not character.isdigit() for character in segment)
+    )
+
+
+def _mixed(text: str) -> bool:
+    """Whether ``text`` is a key by the letters it mixes: long, with an
+    upper-case letter, a lower-case one and a digit, and between them ``-``,
+    ``_`` and ``:`` at the most, as the token of a chat's webhook and a bot's
+    ``bot<id>:<token>`` are. A slug, a date, a UUID and a hash are written in
+    one case."""
+    return (
+        len(text) >= KEY_LENGTH
+        and _JOINED.fullmatch(text) is not None
+        and all(re.search(kind, text) is not None for kind in ("[A-Z]", "[a-z]", "[0-9]"))
     )
 
 
@@ -352,19 +399,37 @@ class Withholder:
         """A value with every place a URL can carry a credential in
         withheld: the query, a fragment of parameters, the login in front of
         each host, and a path segment that is a key."""
-        return self._without_fragment(self.without_query(self._addressed(value)))
+        shown = _within_path(self._addressed(value), self._without_given)
+        return self._without_fragment(self.without_query(shown))
+
+    def path_without_credentials(self, path: str) -> str:
+        """A path held without the address it is of, such as a request's
+        target, with every place it can carry a credential in withheld, as
+        :meth:`without_credentials` withholds them in the whole address. A
+        text that opens with no ``/`` may be an address written without its
+        scheme, so what stands before an ``@`` in it goes as a login does."""
+        rest = _login_without_scheme(path)
+        login = "" if rest is None else self._marker
+        shown = self._without_given(self._without_keys(self._without_logins(path if rest is None else rest)))
+        return f"{login}{self._without_parameters(self.without_query(shown))}"
 
     def _without_fragment(self, value: str) -> str:
         """A value with a fragment of parameters withheld wholesale, as a
         query is: only in an address, and only where the fragment holds a
         parameter, since ``#top`` is a place on a page."""
-        address, found, fragment = value.partition("#")
-        if found and "://" in address and "=" in fragment:
+        address, _, _ = value.partition("#")
+        return self._without_parameters(value) if "://" in address else value
+
+    def _without_parameters(self, value: str) -> str:
+        """The value with what follows its ``#`` withheld where it holds a
+        parameter or a key."""
+        address, _, fragment = value.partition("#")
+        if "=" in fragment or _mixed(fragment):
             return f"{address}#{self._marker}"
         return value
 
     def _addressed(self, value: str) -> str:
-        return self._without_path_keys(self._without_logins(value))
+        return _within_path(self._without_logins(value), self._without_keys)
 
     def _without_logins(self, value: str) -> str:
         """The value with the login in front of every host in it withheld,
@@ -385,26 +450,35 @@ class Withholder:
         shown.append(rest)
         return "".join(shown)
 
-    def _without_path_keys(self, value: str) -> str:
-        """The value with every path segment that is a key withheld: one
-        after a segment that names a credential, and one that is long and
-        dense enough to read as a key on its own."""
-        scheme, found, rest = value.partition("://")
-        if not found:
-            return value
-        ends = _find(rest, lambda character: character in "?#")
-        authority, slash, path = rest[:ends].partition("/")
-        if not slash:
-            return value
+    def _without_keys(self, path: str) -> str:
+        """``path``, with its query and its fragment, with every segment
+        that is a key withheld: one after a segment that names a credential,
+        and one that is long and dense enough to read as a key on its own."""
+        ends = _find(path, lambda character: character in "?#")
         after_a_name = False
         segments: list[str] = []
-        for segment in path.split("/"):
-            named = names.names_a_key(segment)
-            keyed = (after_a_name and not named) or _reads_as_key(segment)
+        for segment in self._without_tokens(path[:ends]).split("/"):
+            name, opener, given = _name_and_given(segment)
+            named = names.names_a_key(name)
+            keyed = (after_a_name and not named) or _reads_as_key(name)
             after_a_name = named
-            withheld = keyed and segment != "" and not self._already_withheld(segment)
-            segments.append(self._marker if withheld else segment)
-        return f"{scheme}://{authority}/{'/'.join(segments)}{rest[ends:]}"
+            withheld = keyed and name != "" and not self._already_withheld(name)
+            shown = self._marker if withheld else name
+            segments.append(f"{shown}{opener}{given}")
+        return f"{'/'.join(segments)}{path[ends:]}"
+
+    def _without_given(self, path: str) -> str:
+        """``path``, with its query and its fragment, with the parameters of
+        each of its segments withheld. It is for a value that is a URL, and
+        no part of :meth:`withheld`: in prose, what follows a ``;`` is as
+        often the next pair of a connection string, which is read by its
+        name."""
+        ends = _find(path, lambda character: character in "?#")
+        segments: list[str] = []
+        for segment in path[:ends].split("/"):
+            name, opener, _ = _name_and_given(segment)
+            segments.append(f"{name}{opener}{self._marker}" if opener else name)
+        return f"{'/'.join(segments)}{path[ends:]}"
 
     def _already_withheld(self, value: str) -> bool:
         """Whether what stands after a separator is the front of the marker,
@@ -517,3 +591,20 @@ def without_query(value: str) -> str:
 def without_credentials(value: str) -> str:
     """A value with every place a URL can carry a credential in withheld."""
     return _STANDARD.without_credentials(value)
+
+
+def url_without_credentials(url: str) -> str:
+    """The text of a URL, whole or not, with every place it can carry a
+    credential in withheld: ``without_credentials`` finds an address by its
+    ``://``, and what a caller holds as a URL is one without it too."""
+    if _SCHEMED.match(url) is not None:
+        return without_credentials(url)
+    if url.startswith("//"):
+        return without_credentials(f"https:{url}").removeprefix("https:")
+    return path_without_credentials(url)
+
+
+def path_without_credentials(path: str) -> str:
+    """A path held without the address it is of, with every place it can
+    carry a credential in withheld."""
+    return _STANDARD.path_without_credentials(path)

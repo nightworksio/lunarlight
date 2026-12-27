@@ -361,12 +361,13 @@ class SecretText(_Redacted):
         shows it by this, and ``redacted``, which writes every plain piece as
         it is, is for a text that is no URL. No secret is written by its
         name: ``API_TOKEN`` in a path would read as announcing the segment
-        after it."""
+        after it. The text is read as a URL whatever it looks like, so one
+        without its scheme loses the same places."""
         # The withholder is written over this module's types, so it is read
         # when it is asked and not as this module is.
-        from ._withheld import without_credentials
+        from ._withheld import url_without_credentials
 
-        return without_credentials(self.redacted_with(lambda _: REDACTED))
+        return url_without_credentials(self.redacted_with(lambda _: REDACTED))
 
     def redacted_with(self, stand_in: Callable[[Secret], str]) -> str:
         """The text with what ``stand_in`` answers for each secret written in

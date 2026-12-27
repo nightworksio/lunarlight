@@ -24,6 +24,7 @@ from lunarlight.secret import (
     excerpt,
     is_secret,
     login,
+    path_without_credentials,
     redaction,
     withheld,
     withheld_by,
@@ -179,6 +180,9 @@ def answer(case: str, given: dict[str, Any]) -> Any:
     if kind == "address":
         (pieces,) = fields(given, "address")
         return {"ok": SecretText([piece(one) for one in pieces]).without_credentials()}
+    if kind == "path":
+        (path,) = fields(given, "path")
+        return {"ok": path_without_credentials(path)}
     if kind == "redaction":
         (name,) = fields(given, "redaction")
         return {"ok": redaction(name)}
