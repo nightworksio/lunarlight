@@ -1,7 +1,7 @@
 # TODO: what the kit and the framework grow
 
 Work packages P9.130 to P9.156, P9.163 to P9.170, P9.173 to P9.186, P9.189 to
-P9.199, P9.211 to P9.217 and P9.219: what a self-hosted application, its clients
+P9.199, P9.210 to P9.217, P9.219 and P9.221: what a self-hosted application, its clients
 and its plugins need of the kit. [TODO.md](../../TODO.md) holds the order, the
 rules and every other package. Each box lands whole, with its vectors, its
 twins and its docs, as a pull request of its own or a stack of them.
@@ -459,3 +459,10 @@ twins and its docs, as a pull request of its own or a stack of them.
 
   Rust and TypeScript answer alike, by the vectors, and `page.sh` tries what
   is a page's in Chrome.
+- [ ] **P9.221 A `304` answers only whoever asked what changed.** (agent:
+      `lunarlight-extractor`, M) A server may answer `304` to a request that
+      carried no validator. `http`'s `Validators::unchanged` is the one place
+      that reads it, and `forge`, `feed`, `registry` and `webauthn` go through
+      it. Only what `conditional` makes of a flow of `forge`'s bytes, or of
+      `registry`, finds that nothing changed; elsewhere such a `304` is
+      refused. Vectors in `http`, `forge`, `feed` and `registry`.
