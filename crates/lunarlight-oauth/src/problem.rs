@@ -89,58 +89,34 @@ impl Explain for Error {
     }
 }
 
-/// A token is whoever's presented it to renew; one that could not be
-/// checked is explained as why its issuer did not say.
+/// Every refusal of a token is one sentence to whoever presented it, as its
+/// challenge says one [fault](Refused::fault) for each: an answer that tells a
+/// wrong audience from a wrong signature helps whoever forges one. Which it was
+/// is the detail, which is for the log and in no answer.
+///
+/// A scope that is missing is told, since the token is good, and so is that a
+/// token could not be checked, without the words of its issuer.
 impl Explain for Refused {
     fn explain(&self, code: Code) -> Problem {
-        let renew = "Ask the token's issuer for a new one, and send that.";
-        let (what, todo) = match self {
-            Self::Unchecked(error) => return error.explain(code),
-            Self::Malformed => (
-                "The request's access token is not written as one.",
-                "Send the access token exactly as its issuer gave it.",
-            ),
-            Self::Type => (
-                "The request's token does not say it is an access token.",
-                "Send the access token, and not the ID token or the refresh token beside it.",
-            ),
-            Self::Algorithm => (
-                "The access token is signed with an algorithm this API does not take.",
-                "Have the issuer sign with one of the algorithms the API takes.",
-            ),
-            Self::Issuer => (
-                "The access token is of no issuer this API takes tokens of.",
-                "Ask one of the authorization servers the API's metadata names.",
-            ),
-            Self::Bound => (
-                "The access token is bound to a key, and this API takes bearer tokens alone.",
-                "Ask the issuer for a token that is bound to no key.",
-            ),
-            Self::Audience => (
-                "The access token is meant for another API.",
-                "Ask the issuer for a token whose audience is this API.",
-            ),
-            Self::Expired => ("The access token has expired.", renew),
-            Self::NotYet => (
-                "The access token is not valid yet.",
-                "Check the clocks of the issuer and of this machine.",
-            ),
-            Self::UnknownKey => (
-                "The access token names a key its issuer does not publish.",
-                renew,
-            ),
-            Self::UnfitKey => (
-                "The key the access token names does not fit how it is signed.",
-                "Check which algorithm the issuer signs with and that its keys are for it.",
-            ),
-            Self::Signature => ("The access token's signature is not its issuer's.", renew),
-            Self::Inactive => ("The access token's issuer says it is not active.", renew),
-            Self::Scope => (
+        let undone = "The request was not carried out.";
+        let said = match self {
+            Self::Unchecked(_) => [
+                "The access token could not be checked.",
+                "The request was not carried out, and the token may be good.",
+                "Send the request again later.",
+            ],
+            Self::Scope => [
                 "The access token lacks a scope this request needs.",
+                undone,
                 "Ask the issuer for a token with the scope the challenge names.",
-            ),
+            ],
+            _ => [
+                "The access token is not accepted.",
+                undone,
+                "Ask one of the authorization servers the API's metadata names for another one, for this API, and send it as it is given.",
+            ],
         };
-        Problem::new(code, what, "The request was not carried out.", todo)
+        Problem::of(code, said, self)
     }
 }
 
@@ -184,10 +160,19 @@ mod tests {
         );
     }
 
+    /// The three sentences `refused` is answered with, its detail being its own.
+    fn said(refused: &Refused) -> [String; 3] {
+        let problem = refused.explain(OAUTH);
+        assert_eq!(problem.code(), OAUTH);
+        assert_eq!(problem.detail(), Some(refused.to_string().as_str()));
+        [problem.what(), problem.means(), problem.todo()].map(str::to_owned)
+    }
+
     #[test]
-    fn each_refusal_of_a_token_says_what_to_do() {
-        let said: Vec<(String, String)> = [
-            Refused::Malformed,
+    fn each_refusal_of_a_token_is_one_sentence_and_its_reason_the_detail() {
+        let one = said(&Refused::Malformed);
+        assert_eq!(one[0], "The access token is not accepted.");
+        for refused in [
             Refused::Type,
             Refused::Algorithm,
             Refused::Issuer,
@@ -199,32 +184,23 @@ mod tests {
             Refused::UnfitKey,
             Refused::Signature,
             Refused::Inactive,
-            Refused::Scope,
-        ]
-        .iter()
-        .map(|refused| {
-            let problem = refused.explain(OAUTH);
-            assert_eq!(problem.code(), OAUTH);
-            assert_eq!(problem.means(), "The request was not carried out.");
-            assert!(!problem.todo().is_empty(), "{refused:?}");
-            (problem.what().to_owned(), problem.todo().to_owned())
-        })
-        .collect();
-        for (at, (what, _)) in said.iter().enumerate() {
-            assert!(!what.is_empty(), "{at}");
-            assert!(
-                said.iter().skip(at + 1).all(|(other, _)| other != what),
-                "{what}"
-            );
+        ] {
+            assert_eq!(said(&refused), one, "{refused:?}");
         }
+        let scope = said(&Refused::Scope);
+        assert_eq!(
+            scope[0],
+            "The access token lacks a scope this request needs."
+        );
+        assert_eq!(scope[1], one[1]);
     }
 
     #[test]
-    fn a_token_that_was_not_checked_is_explained_as_why() {
-        let busy = Error::from(Reason::Busy);
-        assert_eq!(
-            Refused::from(busy.clone()).explain(OAUTH).what(),
-            busy.explain(OAUTH).what()
-        );
+    fn a_token_that_was_not_checked_may_be_good_and_its_issuer_s_words_are_the_detail() {
+        let unchecked = Refused::from(Error::from(Reason::Busy));
+        let [what, means, todo] = said(&unchecked);
+        assert_eq!(what, "The access token could not be checked.");
+        assert!(means.ends_with("the token may be good."));
+        assert_eq!(todo, "Send the request again later.");
     }
 }
