@@ -13,6 +13,15 @@
 //! `lunarlight-pace` is for. A record that many writers change at the same
 //! moment therefore fails as [`RecordError::Contended`] rather than queueing,
 //! and the caller that expects that wraps the call in a retry that waits.
+//!
+//! A change is made once or not at all, or it fails as
+//! [`RecordError::Unsettled`]: the store did not answer the write, which it may
+//! have kept, and what the key holds since does not tell. Another writer may
+//! have built on it, or have written the same, as two do that each add one to
+//! the same count. What to do then is the caller's to say. One that counts
+//! against a limit counts again, as once too often errs on its side, and one
+//! that gives back does not. One that keeps something of its own in the record,
+//! as an id drawn for each change, reads the record and finds it there or not.
 
 mod error;
 #[cfg(feature = "problem")]
@@ -167,11 +176,9 @@ enum Step {
     Write(Vec<u8>),
 }
 
-/// A write the store did not answer: what the key was to hold, `None` for a
-/// removal, the versionstamp it was made at, `None` where the key held
-/// nothing, and how the store failed.
-struct Unsettled {
-    sent: Option<Vec<u8>>,
+/// A write the store did not answer: the versionstamp it was made at, `None`
+/// where the key held nothing, and how the store failed.
+struct Unanswered {
     at: Option<Versionstamp>,
     failed: StoreError,
 }
@@ -241,15 +248,27 @@ impl<K: Kv> Records<K> {
 
     /// Makes `key` hold `record`, whatever it held.
     ///
+    /// Where the store did not answer the write and the key holds the record
+    /// since, it is kept, whoever wrote it.
+    ///
     /// # Errors
     ///
-    /// When the record cannot be written as bytes, the store fails, or
-    /// every try lost to another writer.
+    /// When the record cannot be written as bytes, the store fails, every try
+    /// lost to another writer, or the write went unanswered and the key holds
+    /// something else since.
     pub async fn keep<R: Record>(&self, key: &[String], record: &R) -> Result<(), RecordError> {
         let bytes = record.to_bytes().map_err(RecordError::Unwritable)?;
-        self.settle(key, |_| Ok(Step::Write(bytes.clone())))
+        let kept = self
+            .settle(key, |_| Ok(Step::Write(bytes.clone())))
             .await
-            .map(|_| ())
+            .map(|_| ());
+        if !matches!(kept, Err(RecordError::Unsettled(_))) {
+            return kept;
+        }
+        match self.kv.get(key).await {
+            Ok(Some(held)) if held.value == bytes => Ok(()),
+            _ => kept,
+        }
     }
 
     /// Makes `key` hold `record` where it holds nothing, and answers whether
@@ -257,8 +276,8 @@ impl<K: Kv> Records<K> {
     ///
     /// # Errors
     ///
-    /// When the record cannot be written as bytes, the store fails, or
-    /// every try lost to another writer.
+    /// When the record cannot be written as bytes, the store fails, every try
+    /// lost to another writer, or it is not known whether this added it.
     pub async fn add<R: Record>(&self, key: &[String], record: &R) -> Result<bool, RecordError> {
         let bytes = record.to_bytes().map_err(RecordError::Unwritable)?;
         self.settle(key, |held| {
@@ -277,7 +296,8 @@ impl<K: Kv> Records<K> {
     ///
     /// # Errors
     ///
-    /// When the store fails, or every try lost to another writer.
+    /// When the store fails, every try lost to another writer, or it is not
+    /// known whether this removed it.
     pub async fn remove(&self, key: &[String]) -> Result<bool, RecordError> {
         self.settle(key, |_| Ok(Step::Remove)).await
     }
@@ -293,8 +313,9 @@ impl<K: Kv> Records<K> {
     /// # Errors
     ///
     /// When the store fails, what it holds is not a record of the type, the
-    /// new record cannot be written as bytes, or every try lost to another
-    /// writer.
+    /// new record cannot be written as bytes, every try lost to another
+    /// writer, or it is not known whether the change was made
+    /// ([`RecordError::Unsettled`]): it is never made twice.
     pub async fn update<R: Record>(
         &self,
         key: &[String],
@@ -323,82 +344,71 @@ impl<K: Kv> Records<K> {
     /// at the versionstamp that was read, starting over where another writer
     /// came first. Answers whether the key was written or cleared.
     ///
-    /// A write the store did not answer may have been kept all the same. It
-    /// is settled by reading the key back: where it holds what was sent the
-    /// write is done, and `step` is not asked again, so a change that landed
-    /// is never made twice. Where the key cannot be read back either, the
-    /// write's own failure is the answer, because it is the one that says
-    /// the value may have been kept.
+    /// A write the store did not answer may have been kept all the same. Where
+    /// the key reads back at the versionstamp it was made at, it was not kept
+    /// yet, and is made again at the same one: of the two one lands at most.
     ///
-    /// Where the key reads back unchanged, the write is made again, and
-    /// where that one loses to another writer, the first write's failure is
-    /// the answer too. The read saw no other writer, so what came first may
-    /// be the first write itself, landing late or read back stale, and
-    /// asking `step` again would make its change a second time.
+    /// Where the key reads back as anything else, the first write may be what
+    /// changed it, or be beneath what another writer built on it, or never have
+    /// landed. Nothing the key holds tells which: a value that is the one that
+    /// was sent may be another writer's, who made the same of what it read. So
+    /// the change is not asked for again, and is unsettled. So it is where the
+    /// key cannot be read back, where the write made again loses, as what came
+    /// first may be the first one landing late, and where no try is left.
     async fn settle(
         &self,
         key: &[String],
         mut step: impl FnMut(Option<&[u8]>) -> Result<Step, RecordError>,
     ) -> Result<bool, RecordError> {
-        let mut unsettled: Option<Unsettled> = None;
+        let mut unanswered: Option<Unanswered> = None;
         for _ in 0..self.attempts.get() {
-            let before = unsettled.take();
-            let (held, again) = match (self.kv.get(key).await, before) {
-                (Ok(held), Some(write)) if write.landed(held.as_ref()) => return Ok(true),
-                (Ok(held), before) => {
-                    // This try makes the write before again where the key
-                    // is as it was when that one was made.
-                    let again = before.filter(|write| write.unchanged(held.as_ref()));
-                    (held, again)
-                }
-                (Err(_), Some(write)) => return Err(write.failed.into()),
+            let before = unanswered.take();
+            let held = match (self.kv.get(key).await, &before) {
+                (Ok(held), None) => held,
+                (Ok(held), Some(write)) if write.unchanged(held.as_ref()) => held,
                 (Err(failed), None) => return Err(failed.into()),
+                (_, Some(write)) => return Err(RecordError::Unsettled(write.failed.clone())),
             };
             let (value, versionstamp) = match held {
                 Some(held) => (Some(held.value), Some(held.versionstamp)),
                 None => (None, None),
             };
             let at = versionstamp.clone();
-            let (sent, wrote) = match (step(value.as_deref())?, versionstamp) {
+            let wrote = match (step(value.as_deref())?, versionstamp) {
                 (Step::Leave, _) | (Step::Remove, None) => return Ok(false),
-                (Step::Remove, Some(versionstamp)) => {
-                    (None, self.kv.delete_if(key, versionstamp).await)
-                }
+                (Step::Remove, Some(versionstamp)) => self.kv.delete_if(key, versionstamp).await,
                 (Step::Write(bytes), versionstamp) => {
-                    let wrote = self.kv.set_if(key, bytes.clone(), versionstamp).await;
-                    (Some(bytes), wrote.map(|written| written.is_some()))
+                    let wrote = self.kv.set_if(key, bytes, versionstamp).await;
+                    wrote.map(|written| written.is_some())
                 }
             };
-            match (wrote, again) {
+            match (wrote, before) {
                 (Ok(true), _) => return Ok(true),
                 // The write before may be what came first.
-                (Ok(false), Some(before)) => return Err(before.failed.into()),
+                (Ok(false), Some(before)) => return Err(RecordError::Unsettled(before.failed)),
                 // Another writer came first: read what it wrote.
                 (Ok(false), None) => {}
                 (Err(failed), _) if failed.failed() == FailedKind::Unavailable => {
-                    unsettled = Some(Unsettled { sent, at, failed });
+                    unanswered = Some(Unanswered { at, failed });
                 }
                 // The store answered, and will answer the same again.
                 (Err(failed), _) => return Err(failed.into()),
             }
         }
-        Err(unsettled.map_or(
+        Err(unanswered.map_or(
             RecordError::Contended {
                 attempts: self.attempts,
             },
-            |write| write.failed.into(),
+            |write| RecordError::Unsettled(write.failed),
         ))
     }
 }
 
-impl Unsettled {
-    /// Whether `held`, what the key holds since, is what was sent.
-    fn landed(&self, held: Option<&Stamped>) -> bool {
-        held.map(|held| &held.value) == self.sent.as_ref()
-    }
-
-    /// Whether `held` is what the key held when the write was made.
+impl Unanswered {
+    /// Whether `held` is what the key held when the write was made, at the
+    /// versionstamp it had. A key that held nothing and holds nothing does not
+    /// say so: the write may have made it, and another writer removed it.
     fn unchanged(&self, held: Option<&Stamped>) -> bool {
-        held.map(|held| &held.versionstamp) == self.at.as_ref()
+        held.is_some_and(|held| self.at.as_ref() == Some(&held.versionstamp))
     }
 }

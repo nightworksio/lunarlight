@@ -52,6 +52,11 @@ mod records {
         RecordError::Unwritable(Unfit::new("a count has two digits at most"))
     }
 
+    /// What a change fails as that the store may have kept or not.
+    fn unsettled() -> RecordError {
+        RecordError::Unsettled(away())
+    }
+
     fn away() -> StoreError {
         StoreError::unavailable("the test took it away")
     }
@@ -375,23 +380,67 @@ mod records {
     }
 
     #[test]
-    fn a_write_whose_answer_was_lost_is_found_and_not_made_again() {
+    fn a_change_whose_answer_was_lost_is_not_made_again_and_said_to_be_unsettled() {
         let records = holding(1, [Next::Pass, Next::Lose]);
         let mut asked = 0;
         let updated = done(records.update(&key(), |held: Option<Count>| {
             asked += 1;
             one_more(held)
         }));
-        assert_eq!(updated, Ok(Change::Keep(Count(2))));
+        assert_eq!(updated, Err(unsettled()));
         assert_eq!(asked, 1);
         assert_eq!(records.kv().calls(), ["get", "set", "get"]);
         assert_eq!(done(records.get(&key())), Ok(Some(Count(2))));
     }
 
+    /// The first counted, its answer was lost, and the second counted on.
     #[test]
-    fn a_removal_whose_answer_was_lost_is_found_done() {
+    fn a_change_beneath_another_writer_s_is_not_made_twice() {
+        let records = holding(1, [Next::Pass, Next::Lose, Next::Race(b"3")]);
+        assert_eq!(done(records.update(&key(), one_more)), Err(unsettled()));
+        assert_eq!(records.kv().holds(&key()), Some(b"3".to_vec()));
+    }
+
+    /// The first did not count, and the second wrote what the first would have.
+    #[test]
+    fn a_change_another_writer_made_alike_is_not_taken_for_one_s_own() {
+        let records = holding(1, [Next::Pass, Next::Fail(away()), Next::Race(b"2")]);
+        assert_eq!(done(records.update(&key(), one_more)), Err(unsettled()));
+        assert_eq!(records.kv().holds(&key()), Some(b"2".to_vec()));
+    }
+
+    /// The first made the record, and the second took it away.
+    #[test]
+    fn a_record_that_was_made_and_taken_away_is_not_made_again() {
+        let made = || scripted([Next::Pass, Next::Lose, Next::Cleared]);
+        let records = made();
+        assert_eq!(done(records.add(&key(), &Count(1))), Err(unsettled()));
+        assert_eq!(records.kv().holds(&key()), None);
+        let records = made();
+        assert_eq!(done(records.update(&key(), one_more)), Err(unsettled()));
+        assert_eq!(records.kv().holds(&key()), None);
+    }
+
+    /// What is asked for is that the key holds the record, and it does.
+    #[test]
+    fn a_record_kept_without_an_answer_is_kept_where_the_key_holds_it() {
+        for script in [
+            [Next::Pass, Next::Lose, Next::Pass],
+            [Next::Pass, Next::Fail(away()), Next::Race(b"3")],
+        ] {
+            let records = holding(1, script);
+            assert_eq!(done(records.keep(&key(), &Count(3))), Ok(()));
+            assert_eq!(records.kv().calls(), ["get", "set", "get", "get"]);
+        }
+        let records = holding(1, [Next::Pass, Next::Lose, Next::Race(b"7")]);
+        assert_eq!(done(records.keep(&key(), &Count(3))), Err(unsettled()));
+        assert_eq!(records.kv().holds(&key()), Some(b"7".to_vec()));
+    }
+
+    #[test]
+    fn a_removal_whose_answer_was_lost_may_be_another_s() {
         let records = holding(1, [Next::Pass, Next::Lose]);
-        assert_eq!(done(records.remove(&key())), Ok(true));
+        assert_eq!(done(records.remove(&key())), Err(unsettled()));
         assert_eq!(records.kv().calls(), ["get", "delete", "get"]);
         assert_eq!(records.kv().holds(&key()), None);
     }
@@ -409,9 +458,10 @@ mod records {
         assert_eq!(records.kv().calls(), ["get", "set", "get", "set"]);
         assert_eq!(done(records.get(&key())), Ok(Some(Count(2))));
 
+        // A key that holds nothing says nothing of who left it so.
         let records = scripted([Next::Pass, Next::Fail(away())]);
-        assert_eq!(done(records.add(&key(), &Count(1))), Ok(true));
-        assert_eq!(records.kv().calls(), ["get", "set", "get", "set"]);
+        assert_eq!(done(records.add(&key(), &Count(1))), Err(unsettled()));
+        assert_eq!(records.kv().calls(), ["get", "set", "get"]);
 
         let records = holding(1, [Next::Pass, Next::Fail(away())]);
         assert_eq!(done(records.remove(&key())), Ok(true));
@@ -420,7 +470,7 @@ mod records {
     }
 
     #[test]
-    fn a_write_made_again_that_loses_fails_as_the_write_before_did() {
+    fn a_write_made_again_that_loses_is_unsettled() {
         // Read back unchanged, made again, and beaten by a write that may be
         // the first one landing late: the change is not asked for again.
         let records = holding(
@@ -432,7 +482,7 @@ mod records {
             asked += 1;
             one_more(held)
         }));
-        assert_eq!(updated, Err(RecordError::Store(away())));
+        assert_eq!(updated, Err(unsettled()));
         assert_eq!(asked, 2);
         assert_eq!(records.kv().calls(), ["get", "set", "get", "set"]);
         assert_eq!(records.kv().holds(&key()), Some(b"2".to_vec()));
@@ -441,82 +491,39 @@ mod records {
             1,
             [Next::Pass, Next::Fail(away()), Next::Pass, Next::Cleared],
         );
-        assert_eq!(
-            done(records.remove(&key())),
-            Err(RecordError::Store(away()))
-        );
+        assert_eq!(done(records.remove(&key())), Err(unsettled()));
         assert_eq!(records.kv().calls(), ["get", "delete", "get", "delete"]);
 
-        let records = scripted([Next::Pass, Next::Fail(away()), Next::Pass, Next::Race(b"7")]);
-        assert_eq!(
-            done(records.keep(&key(), &Count(3))),
-            Err(RecordError::Store(away()))
-        );
-    }
-
-    #[test]
-    fn a_write_read_back_as_changed_by_another_is_a_race_like_any() {
-        // Another writer came between the lost write and its read back.
-        let records = holding(1, [Next::Pass, Next::Fail(away()), Next::Race(b"5")]);
-        let mut asked = 0;
-        let updated = done(records.update(&key(), |held: Option<Count>| {
-            asked += 1;
-            one_more(held)
-        }));
-        assert_eq!(updated, Ok(Change::Keep(Count(6))));
-        assert_eq!(asked, 2);
-        // And where the write after that loses, it is tried again as any is.
         let records = holding(
             1,
-            [
-                Next::Pass,
-                Next::Fail(away()),
-                Next::Race(b"5"),
-                Next::Race(b"8"),
-            ],
+            [Next::Pass, Next::Fail(away()), Next::Pass, Next::Race(b"7")],
         );
-        assert_eq!(
-            done(records.update(&key(), one_more)),
-            Ok(Change::Keep(Count(9)))
-        );
-        assert_eq!(
-            records.kv().calls(),
-            ["get", "set", "get", "set", "get", "set"]
-        );
+        assert_eq!(done(records.keep(&key(), &Count(3))), Err(unsettled()));
     }
 
     #[test]
-    fn a_write_made_again_that_loses_on_its_last_try_still_fails_as_the_first() {
+    fn a_write_made_again_that_loses_on_its_last_try_is_unsettled() {
         let records = holding(
             1,
             [Next::Pass, Next::Fail(away()), Next::Pass, Next::Race(b"2")],
         )
         .trying(Attempts::new(2).unwrap());
-        assert_eq!(
-            done(records.update(&key(), one_more)),
-            Err(RecordError::Store(away()))
-        );
+        assert_eq!(done(records.update(&key(), one_more)), Err(unsettled()));
     }
 
     #[test]
-    fn a_write_that_cannot_be_settled_fails_as_the_write_did() {
+    fn a_write_that_cannot_be_read_back_is_unsettled() {
         let unread = StoreError::unavailable("the read back failed");
         let records = holding(1, [Next::Pass, Next::Lose, Next::Fail(unread)]);
-        assert_eq!(
-            done(records.update(&key(), one_more)),
-            Err(RecordError::Store(away()))
-        );
+        assert_eq!(done(records.update(&key(), one_more)), Err(unsettled()));
         assert_eq!(records.kv().calls(), ["get", "set", "get"]);
     }
 
     #[test]
-    fn a_store_that_is_away_on_the_last_try_is_the_answer() {
+    fn a_write_the_store_did_not_answer_on_the_last_try_is_unsettled() {
         let records =
             holding(1, [Next::Pass, Next::Fail(away())]).trying(Attempts::new(1).unwrap());
-        assert_eq!(
-            done(records.update(&key(), one_more)),
-            Err(RecordError::Store(away()))
-        );
+        assert_eq!(done(records.update(&key(), one_more)), Err(unsettled()));
         assert_eq!(records.kv().calls(), ["get", "set"]);
     }
 

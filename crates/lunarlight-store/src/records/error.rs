@@ -45,9 +45,12 @@ impl fmt::Display for Unfit {
 #[derive(Debug, Clone, PartialEq, Eq)]
 #[non_exhaustive]
 pub enum RecordError {
-    /// The store failed. Where it could not be reached during a write, the
-    /// record may hold the new value all the same.
+    /// The store failed, and nothing was written.
     Store(StoreError),
+    /// The store did not answer the write, as it says here, and what the key
+    /// holds since does not tell whether it was kept: the change was made once
+    /// or not at all.
+    Unsettled(StoreError),
     /// What the store holds at the key is not a record of the type that was
     /// asked for. Nothing was written.
     Unreadable(Unfit),
@@ -68,6 +71,7 @@ impl RecordError {
     pub const fn kind(&self) -> &'static str {
         match self {
             Self::Store(error) => error.kind(),
+            Self::Unsettled(_) => "unsettled",
             Self::Unreadable(_) => "unreadable",
             Self::Unwritable(_) => "unwritable",
             Self::Contended { .. } => "contended",
@@ -85,6 +89,9 @@ impl fmt::Display for RecordError {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
         match self {
             Self::Store(error) => error.fmt(f),
+            Self::Unsettled(error) => {
+                write!(f, "it is not known whether the record was changed: {error}")
+            }
             Self::Unreadable(unfit) => write!(
                 f,
                 "what the store holds is not a record of the type asked for: {unfit}"
@@ -106,7 +113,7 @@ impl fmt::Display for RecordError {
 impl std::error::Error for RecordError {
     fn source(&self) -> Option<&(dyn std::error::Error + 'static)> {
         match self {
-            Self::Store(error) => Some(error),
+            Self::Store(error) | Self::Unsettled(error) => Some(error),
             Self::Unreadable(_) | Self::Unwritable(_) | Self::Contended { .. } => None,
         }
     }
@@ -130,6 +137,16 @@ mod tests {
         );
         assert_eq!(
             error.source().map(ToString::to_string),
+            Some(away.to_string())
+        );
+
+        let unsettled = RecordError::Unsettled(away.clone());
+        assert_eq!(
+            unsettled.to_string(),
+            "it is not known whether the record was changed: the store could not be reached: no answer in 5s"
+        );
+        assert_eq!(
+            unsettled.source().map(ToString::to_string),
             Some(away.to_string())
         );
 
@@ -172,6 +189,10 @@ mod tests {
                 "unavailable",
             ),
             (RecordError::from(StoreError::refused("no")), "refused"),
+            (
+                RecordError::Unsettled(StoreError::unavailable("away")),
+                "unsettled",
+            ),
             (RecordError::Unreadable(Unfit::new("bad")), "unreadable"),
             (RecordError::Unwritable(Unfit::new("bad")), "unwritable"),
             (

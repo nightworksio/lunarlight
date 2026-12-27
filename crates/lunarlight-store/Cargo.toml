@@ -88,6 +88,10 @@ name = "limit"
 required-features = ["limit"]
 
 [[test]]
+name = "unanswered"
+required-features = ["limit"]
+
+[[test]]
 name = "once"
 required-features = ["once"]
 

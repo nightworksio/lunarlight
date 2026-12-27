@@ -5,61 +5,22 @@
 //! once.
 
 #[cfg(test)]
+mod limits;
+
+#[cfg(test)]
 mod limit {
-    use std::future::Future;
     use std::sync::Mutex;
     use std::time::Duration;
 
-    use jiff::Timestamp;
     use lunarlight_store::{
         Attempts, FailedKind, Kv, Limit, Limiter, Pair, Rate, RecordError, Stamped, StoreError,
-        Verdict, Versionstamp, Window,
+        Versionstamp, Window,
     };
     use lunarlight_testkit::{FakeClock, FakeKv, answered};
 
-    const SECOND: Duration = Duration::from_secs(1);
-
-    fn done<F: Future>(future: F) -> F::Output {
-        answered(future).unwrap()
-    }
-
-    fn start() -> Timestamp {
-        Timestamp::from_second(1_800_000_000).unwrap()
-    }
-
-    fn prefix() -> Vec<String> {
-        vec!["limits".to_owned()]
-    }
-
-    fn key(name: &str, subject: &str) -> Vec<String> {
-        vec!["limits".to_owned(), name.to_owned(), subject.to_owned()]
-    }
-
-    /// Two at once, then one a second.
-    fn pair() -> Limit {
-        Limit::new("pair", Rate::every(SECOND).burst(2))
-    }
-
-    /// Five at once, then one a second.
-    fn five() -> Limit {
-        Limit::new("five", Rate::every(SECOND).burst(5))
-    }
-
-    const MINUTE: Duration = Duration::from_secs(60);
-
-    /// Two in each minute.
-    fn minute() -> Limit {
-        Limit::new("minute", Window::of(MINUTE).holds(2))
-    }
-
-    fn kept<K: Kv>(kv: &K, key: &[String]) -> Option<String> {
-        let stamped = done(kv.get(key)).unwrap()?;
-        Some(String::from_utf8(stamped.value).unwrap())
-    }
-
-    fn admit<K: Kv>(limiter: &Limiter<K, &FakeClock>, chain: &[(&Limit, &str)]) -> Verdict {
-        done(limiter.admit(chain, 1)).unwrap()
-    }
+    use crate::limits::{
+        MINUTE, SECOND, admit, done, five, kept, key, minute, pair, prefix, start,
+    };
 
     #[test]
     fn a_limit_lets_its_burst_through_and_then_one_each_interval() {

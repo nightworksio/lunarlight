@@ -8,6 +8,11 @@ impl Explain for RecordError {
     fn explain(&self, code: Code) -> Problem {
         let (what, means, todo) = match self {
             Self::Store(error) => return error.explain(code),
+            Self::Unsettled(_) => (
+                "The store did not answer while the record was being written.",
+                "The change was made once or not at all, and the record does not tell which.",
+                "Read the record before making the change again.",
+            ),
             Self::Unreadable(_) => (
                 "What the store holds is not a record this program can read.",
                 "Nothing was written, and the value is as it was.",
@@ -56,6 +61,12 @@ mod tests {
                 "What the store holds is not a record this program can read.",
                 "Nothing was written, and the value is as it was.",
                 "Check that no other program writes under the same keys, and clear the value away or write it again.",
+            ),
+            (
+                RecordError::Unsettled(StoreError::unavailable("no answer")),
+                "The store did not answer while the record was being written.",
+                "The change was made once or not at all, and the record does not tell which.",
+                "Read the record before making the change again.",
             ),
             (
                 RecordError::Unwritable(Unfit::new("a map key is not text")),

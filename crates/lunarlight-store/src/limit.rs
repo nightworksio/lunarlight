@@ -26,6 +26,11 @@
 //! refused gives back what the limits before it took, so a request that
 //! is refused costs nothing.
 //!
+//! A count the store did not answer may have been kept, which nothing in the
+//! store tells, so it errs on the side of the limit: a request is counted
+//! again, twice at most for each limit, and one that is given back is given
+//! back once or not at all.
+//!
 //! The time is the [`Clock`]'s of whoever asks. Isolates whose clocks
 //! differ judge one bucket each by their own, so an isolate whose clock is
 //! behind finds a bucket emptier by the difference, and one whose clock is
@@ -256,8 +261,9 @@ impl Verdict {
     /// A request that went is never the first refusal, and nor is one a
     /// bucket refused, which has no window. A window whose mark the store
     /// failed is not told it was the first, and the next refusal in it is,
-    /// so a window is logged once at most and, where its store answers
-    /// again, once.
+    /// so a window is logged once where its store answers again. Where the
+    /// store did not answer the mark and may have kept it, the refusal is told
+    /// so, as nobody else may be: another may be told so too.
     #[must_use]
     pub const fn first(&self) -> bool {
         self.first
@@ -417,7 +423,25 @@ impl<K: Kv, C: Clock> Limiter<K, C> {
     /// Takes `cost` from `limit`'s bucket or window for `subject` at `now`,
     /// writing it back only where nobody wrote it in between, and says what
     /// it took from.
+    ///
+    /// Where the store did not answer and may have counted it, it is taken
+    /// once more: counted twice, a request costs its subject one, and counted
+    /// by neither, it is let through past the limit.
     async fn take(
+        &self,
+        limit: &Limit,
+        subject: &str,
+        now: Timestamp,
+        cost: u32,
+    ) -> Result<(Judged, Took), RecordError> {
+        match self.take_once(limit, subject, now, cost).await {
+            Err(RecordError::Unsettled(_)) => self.take_once(limit, subject, now, cost).await,
+            taken => taken,
+        }
+    }
+
+    /// As [`take`](Self::take), taken once or not at all.
+    async fn take_once(
         &self,
         limit: &Limit,
         subject: &str,
@@ -492,7 +516,8 @@ impl<K: Kv, C: Clock> Limiter<K, C> {
     /// marks nothing and is never told so.
     ///
     /// A mark the store fails is left undone, and the refusal is not said
-    /// to be the first, so the next refusal of the window is.
+    /// to be the first, so the next refusal of the window is. One it may have
+    /// kept without an answer is, as the next may find it there.
     async fn mark(&self, limit: &Limit, subject: &str, now: Timestamp, cost: u32) -> bool {
         let Mode::Window(window) = limit.mode else {
             return false;
@@ -513,7 +538,7 @@ impl<K: Kv, C: Clock> Limiter<K, C> {
                 }
             })
             .await;
-        marked.is_ok() && first
+        first && matches!(marked, Ok(_) | Err(RecordError::Unsettled(_)))
     }
 
     /// Gives `cost` back to each limit of `chain` that `took` says took
@@ -545,7 +570,8 @@ impl<K: Kv, C: Clock> Limiter<K, C> {
                     .await
                     .map(drop),
             };
-            // Left undone, the limit counts a request that did not go.
+            // Left undone, or not known to be done, the limit counts a
+            // request that did not go.
             drop(given);
         }
     }
@@ -563,8 +589,9 @@ impl<K: Kv, C: Clock> Limiter<K, C> {
     ///
     /// # Errors
     ///
-    /// When the store fails, or a bucket or window kept changing under
-    /// every try.
+    /// When the store fails or does not answer a removal, which the next sweep
+    /// finds made or makes, or a bucket or window kept changing under every
+    /// try.
     pub async fn sweep(&self, limit: &Limit) -> Result<u64, RecordError> {
         let mut under = self.prefix.clone();
         under.push(limit.name.clone());
@@ -588,8 +615,9 @@ impl<K: Kv, C: Clock> Limiter<K, C> {
     ///
     /// # Errors
     ///
-    /// When the store fails, what is kept at the key is not that limit's
-    /// bucket or window, or it kept changing under every try.
+    /// When the store fails or does not answer the removal, what is kept at
+    /// the key is not that limit's bucket or window, or it kept changing under
+    /// every try.
     pub async fn sweep_subject(&self, limit: &Limit, subject: &str) -> Result<bool, RecordError> {
         let (key, now) = (self.key(limit, subject), self.clock.now());
         match limit.mode {
