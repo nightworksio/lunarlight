@@ -231,6 +231,9 @@ pub mod jar;
 pub mod link;
 pub mod local;
 pub mod media;
+// Written by the generator, and laid out as it lays a file out.
+#[rustfmt::skip]
+mod messages;
 mod method;
 pub mod multipart;
 pub mod percent;
@@ -300,3 +303,12 @@ pub use service_answer::ServiceAnswer;
 pub use session::{Session, SessionError, SessionKind, Signed};
 pub use target::{Target, TargetError, TargetKind};
 pub use template::{FillError, PathTemplate, TemplateError, encode_segment, is_segment_value};
+
+/// The files of this crate's catalog, each its name and its text, for
+/// `lunarlight_catalog::Catalog::read`. By it an application puts
+/// why a form was refused into its reader's language.
+pub const MESSAGES: [(&str, &str); 3] = [
+    ("catalog.toml", include_str!("../messages/catalog.toml")),
+    ("en.toml", include_str!("../messages/en.toml")),
+    ("nl.toml", include_str!("../messages/nl.toml")),
+];

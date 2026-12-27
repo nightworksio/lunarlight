@@ -1,0 +1,90 @@
+# Why a form a browser sent was not read, and why the directives of a
+# Cache-Control are none.
+
+[form.too_long]
+note = "The form is one a browser sent."
+message = "the form is longer than is read"
+
+[form.too_many]
+note = "The form is one a browser sent."
+message = "the form holds more fields than are read"
+
+[form.repeated]
+note = "The form is one a browser sent."
+message = "more than one field has the name asked for, so which is meant cannot be told"
+
+[multipart.fault.too_long]
+note = "The body is of a form sent in parts, as a browser sends a file: a line called the boundary stands between two parts, and each part begins with headers."
+message = "the body is longer than is read"
+
+[multipart.fault.unopened]
+note = "The body is of a form sent in parts, as a browser sends a file: a line called the boundary stands between two parts, and each part begins with headers."
+message = "no line of the body is its boundary"
+
+[multipart.fault.delimiter]
+note = "The body is of a form sent in parts, as a browser sends a file: a line called the boundary stands between two parts, and each part begins with headers."
+message = "a line of the boundary neither starts a part nor ends the body"
+
+[multipart.fault.after_close]
+note = "The body is of a form sent in parts, as a browser sends a file: a line called the boundary stands between two parts, and each part begins with headers."
+message = "a line of the boundary follows the one that ends the body"
+
+[multipart.fault.too_many]
+note = "The body is of a form sent in parts, as a browser sends a file: a line called the boundary stands between two parts, and each part begins with headers."
+message = "the body holds more parts than are read"
+
+[multipart.fault.header_too_long]
+note = "The body is of a form sent in parts, as a browser sends a file: a line called the boundary stands between two parts, and each part begins with headers."
+message = "a part's headers are longer than are read"
+
+[multipart.fault.header]
+note = "The body is of a form sent in parts, as a browser sends a file: a line called the boundary stands between two parts, and each part begins with headers."
+message = "a line of a part's headers is no header"
+
+[multipart.fault.disposition]
+note = "The body is of a form sent in parts, as a browser sends a file: a line called the boundary stands between two parts, and each part begins with headers."
+message = "a part has no one Content-Disposition of form-data that names it once"
+
+[multipart.fault.name_too_long]
+note = "The body is of a form sent in parts, as a browser sends a file: a line called the boundary stands between two parts, and each part begins with headers."
+message = "a part's name is longer than is read"
+
+[multipart.fault.part_too_long]
+note = "The body is of a form sent in parts, as a browser sends a file: a line called the boundary stands between two parts, and each part begins with headers."
+message = "a part's content is longer than is read"
+
+[multipart.fault.unclosed]
+note = "The body is of a form sent in parts, as a browser sends a file: a line called the boundary stands between two parts, and each part begins with headers."
+message = "the body ends before the boundary that ends its last part"
+
+[multipart.fault.repeated]
+note = "The body is of a form sent in parts, as a browser sends a file: a line called the boundary stands between two parts, and each part begins with headers."
+message = "more than one part has the name asked for, so which is meant cannot be told"
+
+[multipart.at]
+note = "The body is of a form sent in parts, as a browser sends a file: a line called the boundary stands between two parts, and each part begins with headers. The fault is a message of its own."
+message = "{$fault}, at byte {$at :integer useGrouping=never} of the body"
+arguments.fault = { kind = "message", shown = "public" }
+arguments.at = { kind = "whole", shown = "public" }
+
+[multipart.in_part]
+note = "The body is of a form sent in parts, as a browser sends a file: a line called the boundary stands between two parts, and each part begins with headers. The fault is a message of its own, and the parts are counted from 0."
+message = "{$fault}, at byte {$at :integer useGrouping=never} of the body, in part {$part :integer useGrouping=never}"
+arguments.fault = { kind = "message", shown = "public" }
+arguments.at = { kind = "whole", shown = "public" }
+arguments.part = { kind = "whole", shown = "public" }
+
+[cache_control.empty]
+note = "Cache-Control is the name of a header and stays as it is, as do the names between backticks."
+message = "a Cache-Control holds a directive"
+
+[cache_control.repeated]
+note = "Cache-Control is the name of a header and stays as it is, as do the names between backticks."
+message = "a Cache-Control says `{$name}` twice"
+arguments.name = { kind = "text", shown = "public", holds = "name" }
+
+[cache_control.contradiction]
+note = "Cache-Control is the name of a header and stays as it is, as do the names between backticks."
+message = "a Cache-Control's `{$one}` contradicts its `{$other}`"
+arguments.one = { kind = "text", shown = "public", holds = "name" }
+arguments.other = { kind = "text", shown = "public", holds = "name" }

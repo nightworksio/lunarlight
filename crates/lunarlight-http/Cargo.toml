@@ -38,6 +38,8 @@ lunarlight-ip.workspace = true
 # A kind found again by its name.
 lunarlight-named.workspace = true
 lunarlight-port.workspace = true
+# What an error says: a message's id with its arguments.
+lunarlight-said.workspace = true
 lunarlight-problem = { workspace = true, optional = true }
 lunarlight-secret.workspace = true
 # A number of seconds read exactly as it is written in decimal.

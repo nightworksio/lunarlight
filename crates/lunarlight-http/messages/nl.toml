@@ -1,0 +1,103 @@
+# Dutch, written by a machine. No reader of the language has approved any of
+# it, so each message is a draft: whoever approves one makes its state
+# "reviewed".
+
+[form.too_long]
+message = "het formulier is langer dan wordt gelezen"
+state = "draft"
+source = "f90f14019522c06a"
+
+[form.too_many]
+message = "het formulier bevat meer velden dan worden gelezen"
+state = "draft"
+source = "be2e40c2d287108f"
+
+[form.repeated]
+message = "meer dan een veld heeft de gevraagde naam, dus welke is bedoeld is niet te zeggen"
+state = "draft"
+source = "44c1de37238dab8d"
+
+[multipart.fault.too_long]
+message = "de body is langer dan wordt gelezen"
+state = "draft"
+source = "33b431249847fd00"
+
+[multipart.fault.unopened]
+message = "geen regel van de body is de grens ervan"
+state = "draft"
+source = "8244f81662386c6d"
+
+[multipart.fault.delimiter]
+message = "een regel met de grens begint geen deel en eindigt de body niet"
+state = "draft"
+source = "3b4520376037f2ce"
+
+[multipart.fault.after_close]
+message = "een regel met de grens volgt op die de body eindigt"
+state = "draft"
+source = "0162ce9881c84220"
+
+[multipart.fault.too_many]
+message = "de body bevat meer delen dan worden gelezen"
+state = "draft"
+source = "e4ad59d54ba75519"
+
+[multipart.fault.header_too_long]
+message = "de headers van een deel zijn langer dan worden gelezen"
+state = "draft"
+source = "d1373c0e175dd466"
+
+[multipart.fault.header]
+message = "een regel van de headers van een deel is geen header"
+state = "draft"
+source = "ebe064eec8a8118e"
+
+[multipart.fault.disposition]
+message = "een deel heeft niet precies één Content-Disposition van form-data die het één keer noemt"
+state = "draft"
+source = "37ea39147159dcac"
+
+[multipart.fault.name_too_long]
+message = "de naam van een deel is langer dan wordt gelezen"
+state = "draft"
+source = "ee8280768186981b"
+
+[multipart.fault.part_too_long]
+message = "de inhoud van een deel is langer dan wordt gelezen"
+state = "draft"
+source = "43d4650d28721c36"
+
+[multipart.fault.unclosed]
+message = "de body eindigt voor de grens die het laatste deel eindigt"
+state = "draft"
+source = "ec6248702ffbdb29"
+
+[multipart.fault.repeated]
+message = "meer dan een deel heeft de gevraagde naam, dus welke is bedoeld is niet te zeggen"
+state = "draft"
+source = "3630df12ea1358c3"
+
+[multipart.at]
+message = "{$fault}, op byte {$at :integer useGrouping=never} van de body"
+state = "draft"
+source = "7315f00bda3506a7"
+
+[multipart.in_part]
+message = "{$fault}, op byte {$at :integer useGrouping=never} van de body, in deel {$part :integer useGrouping=never}"
+state = "draft"
+source = "bc0905e4ea490530"
+
+[cache_control.empty]
+message = "een Cache-Control bevat een richtlijn"
+state = "draft"
+source = "3e7dbe3ee2cefc04"
+
+[cache_control.repeated]
+message = "een Cache-Control zegt `{$name}` twee keer"
+state = "draft"
+source = "e77cc860854b8c9c"
+
+[cache_control.contradiction]
+message = "`{$one}` van een Cache-Control spreekt `{$other}` ervan tegen"
+state = "draft"
+source = "81fa0cc65ee82202"

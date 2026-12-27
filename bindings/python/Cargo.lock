@@ -786,6 +786,7 @@ dependencies = [
  "lunarlight-ip",
  "lunarlight-named",
  "lunarlight-port",
+ "lunarlight-said",
  "lunarlight-secret",
  "lunarlight-units",
 ]

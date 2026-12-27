@@ -65,6 +65,10 @@
 
 use std::fmt;
 
+use lunarlight_said::Sentence;
+
+use crate::messages;
+
 use crate::capped::Capped;
 use crate::field::{self, Reading};
 use crate::media::MediaType;
@@ -752,15 +756,19 @@ impl MultipartError {
     }
 }
 
-impl fmt::Display for MultipartError {
-    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
-        write!(f, "{}, at byte {}", self.kind, self.at)?;
+impl MultipartError {
+    /// What it says, with its id, for whoever puts it into another language.
+    #[must_use]
+    pub fn message(&self) -> Sentence<'static> {
+        let fault = self.kind.message();
         match self.part {
-            Some(part) => write!(f, " of the body, in part {part}"),
-            None => f.write_str(" of the body"),
+            Some(part) => messages::multipart_in_part(&fault, self.at, part).into_owned(),
+            None => messages::multipart_at(&fault, self.at).into_owned(),
         }
     }
 }
+
+lunarlight_said::says!(MultipartError);
 
 impl std::error::Error for MultipartError {}
 
@@ -835,28 +843,28 @@ impl MultipartKind {
     }
 }
 
-impl fmt::Display for MultipartKind {
-    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
-        f.write_str(match self {
-            Self::TooLong => "the body is longer than is read",
-            Self::Unopened => "no line of the body is its boundary",
-            Self::Delimiter => "a line of the boundary neither starts a part nor ends the body",
-            Self::AfterClose => "a line of the boundary follows the one that ends the body",
-            Self::TooMany => "the body holds more parts than are read",
-            Self::HeaderTooLong => "a part's headers are longer than are read",
-            Self::Header => "a line of a part's headers is no header",
-            Self::Disposition => {
-                "a part has no one Content-Disposition of form-data that names it once"
-            }
-            Self::NameTooLong => "a part's name is longer than is read",
-            Self::PartTooLong => "a part's content is longer than is read",
-            Self::Unclosed => "the body ends before the boundary that ends its last part",
-            Self::Repeated => {
-                "more than one part has the name asked for, so which is meant cannot be told"
-            }
-        })
+impl MultipartKind {
+    /// What it says, with its id, for whoever puts it into another language.
+    #[must_use]
+    pub const fn message(self) -> Sentence<'static> {
+        match self {
+            Self::TooLong => messages::multipart_fault_too_long(),
+            Self::Unopened => messages::multipart_fault_unopened(),
+            Self::Delimiter => messages::multipart_fault_delimiter(),
+            Self::AfterClose => messages::multipart_fault_after_close(),
+            Self::TooMany => messages::multipart_fault_too_many(),
+            Self::HeaderTooLong => messages::multipart_fault_header_too_long(),
+            Self::Header => messages::multipart_fault_header(),
+            Self::Disposition => messages::multipart_fault_disposition(),
+            Self::NameTooLong => messages::multipart_fault_name_too_long(),
+            Self::PartTooLong => messages::multipart_fault_part_too_long(),
+            Self::Unclosed => messages::multipart_fault_unclosed(),
+            Self::Repeated => messages::multipart_fault_repeated(),
+        }
     }
 }
+
+lunarlight_said::says!(MultipartKind);
 
 #[cfg(test)]
 mod tests;

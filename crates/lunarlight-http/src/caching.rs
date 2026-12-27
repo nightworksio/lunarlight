@@ -20,6 +20,10 @@
 use core::fmt;
 use core::time::Duration;
 
+use lunarlight_said::Sentence;
+
+use crate::messages;
+
 /// The most seconds a directive names, 2^31: what RFC 9111, section 1.2.2,
 /// has a cache read any more as, and longer than anything is kept.
 pub const MOST_SECONDS: u64 = 2_147_483_648;
@@ -314,17 +318,19 @@ impl CacheControlError {
     }
 }
 
-impl fmt::Display for CacheControlError {
-    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+impl CacheControlError {
+    /// What it says, with its id, for whoever puts it into another language.
+    #[must_use]
+    pub fn message(self) -> Sentence<'static> {
         match self {
-            Self::Empty => f.write_str("a Cache-Control holds a directive"),
-            Self::Repeated { name } => write!(f, "a Cache-Control says `{name}` twice"),
-            Self::Contradiction { one, other } => {
-                write!(f, "a Cache-Control's `{one}` contradicts its `{other}`")
-            }
+            Self::Empty => messages::cache_control_empty(),
+            Self::Repeated { name } => messages::cache_control_repeated(name),
+            Self::Contradiction { one, other } => messages::cache_control_contradiction(one, other),
         }
     }
 }
+
+lunarlight_said::says!(CacheControlError);
 
 impl std::error::Error for CacheControlError {}
 

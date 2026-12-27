@@ -24,6 +24,10 @@
 
 use std::fmt;
 
+use lunarlight_said::Sentence;
+
+use crate::messages;
+
 use lunarlight_secret::Secret;
 
 use crate::percent;
@@ -232,17 +236,19 @@ impl FormKind {
     }
 }
 
-impl fmt::Display for FormKind {
-    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
-        f.write_str(match self {
-            Self::TooLong => "the form is longer than is read",
-            Self::TooMany => "the form holds more fields than are read",
-            Self::Repeated => {
-                "more than one field has the name asked for, so which is meant cannot be told"
-            }
-        })
+impl FormKind {
+    /// What it says, with its id, for whoever puts it into another language.
+    #[must_use]
+    pub const fn message(self) -> Sentence<'static> {
+        match self {
+            Self::TooLong => messages::form_too_long(),
+            Self::TooMany => messages::form_too_many(),
+            Self::Repeated => messages::form_repeated(),
+        }
     }
 }
+
+lunarlight_said::says!(FormKind);
 
 /// Why a form, or one of its values, is not read. It names no field and
 /// no value: a value may be a credential.
@@ -263,11 +269,15 @@ impl FormError {
     }
 }
 
-impl fmt::Display for FormError {
-    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
-        fmt::Display::fmt(&self.0, f)
+impl FormError {
+    /// What it says, with its id, for whoever puts it into another language.
+    #[must_use]
+    pub const fn message(&self) -> Sentence<'static> {
+        self.0.message()
     }
 }
+
+lunarlight_said::says!(FormError);
 
 impl std::error::Error for FormError {}
 
