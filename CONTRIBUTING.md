@@ -50,7 +50,7 @@ failure. Run it before you push. Each step is a recipe of its own:
 | `just deny` | licences, bans and sources of every dependency |
 | `just advisories` | the advisories and yanked crates of every lockfile, by cargo deny and cargo audit, pnpm, npm and Composer |
 | `just typos` | spelling |
-| `just links` | every link in the Markdown |
+| `just links` | every link in the Markdown, or with `--since origin/main` those a change adds |
 | `just markdown` | markdownlint over the Markdown |
 | `just lines` | no tracked file longer than 1000 lines |
 | `just secrets` | gitleaks over every commit |
@@ -69,7 +69,8 @@ CI deals a push's mutants over a shard for about every 150, up to 16, so a
 push is kept under about 2400 of them, which `just mutants-count` counts
 before it, without building anything.
 
-Fuzzing needs the nightly toolchain and a target.
+Fuzzing needs a target and the nightly toolchain `.github/tools.json` pins,
+which `.github/scripts/nightly.sh --install` installs.
 
 `just ext <features>` and `just wasm <features>` are not gates: each builds
 a variant of ext-lunarlight or of the wasm module with those features alone,

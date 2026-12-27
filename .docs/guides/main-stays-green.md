@@ -27,6 +27,10 @@ other. After a run that was cancelled or has not ended, everything is.
 The checks that take seconds, the advisories, SonarCloud and CodeQL run on
 every push. The nightly run asks everything of everything.
 
+`kit.yml` asks everything on every run, so the pull request's run that
+passed on a commit answers for all of it, whatever `main` left red before.
+The push that lands it calls nothing.
+
 ## Mutants
 
 A push tests at most what 16 shards take in their time, and carries the
@@ -55,10 +59,34 @@ Each case is caught in one place:
 
 Fuzzing finds an input by chance, and a link dies on a day of its own. The
 nights look for both. A pull request fuzzes what it changed for a minute a
-target and asks its links, and the push that lands it does neither again.
+target and asks the links it adds, and the push that lands it does neither
+again.
 
 A find of the nightly run is told by the `ci-red` issue and holds the
 release train. It holds no landing, since no landing brought it.
+
+## What a scheduled run is asked instead
+
+Each of these changes with no commit, so it fails a run that is there to
+look for it. Nothing is waived: each ends a run red, and the `ci-red` issue
+names it within the hour.
+
+| What | Fails a change where | Fails for all of it | Within |
+| --- | --- | --- | --- |
+| a dead link (`links.sh`) | the change adds the link, or breaks one to a file | `ci`, nightly | a day |
+| an advisory of an action, or a tag that moved (`kit-zizmor.sh`) | the change touches a workflow, an action or zizmor's own files | `ci`, nightly | a day |
+| a nightly compiler that is broken (`nightly.sh`) | the change moves the pin: Miri runs, every fuzz target builds | none: no run takes another nightly | |
+| a pinned nightly that is old (`pins.py`) | never | `pins`, weekly, from six weeks on | seven weeks |
+| a CodeQL alert only `main` can raise (`codeql.py`) | never: a push names it in its summary | `codeql`, weekly | a week |
+| a CodeQL alert `main` had already | never: the same | `codeql`, weekly | a week |
+| a kit that breaks with no change to it (`landed.py`) | the change touches the kit | `kit`, weekly | a week |
+
+A push that no pull request's run answered for is held against the last
+push where the same job passed. So a link, an action or an alert that such
+a push brings fails it, and each push after it until it is gone.
+
+A fix is shown before the next scheduled run by one started by hand, which
+asks what the schedule does and answers for it in the `ci-red` issue.
 
 ## The network
 

@@ -17,6 +17,25 @@ says what holds.
       has landed one and refused one.
 - [ ] **Q14.21 A landed push asks neither fuzzing nor links again.** (S)
       Ticked once one has passed them over.
+- [ ] **Q14.23 A link that dies fails who adds it.** (S) `links.sh --since`
+      asks the links to a host a change adds, and every link to a file. The
+      nightly `ci` run asks every link. Ticked once a pull request's `links`
+      job has named the links it asked and the night after has asked all.
+- [ ] **Q14.24 An advisory of an action is the night's.** (S)
+      `kit-zizmor.sh` asks GitHub where a change touches what zizmor reads,
+      and on the nightly `ci` run. Ticked once `rust / smoke` has read a
+      push offline and the night after has asked GitHub.
+- [ ] **Q14.25 One nightly compiler, pinned.** (S) Miri and the fuzz targets
+      build on the day `.github/tools.json` pins (`nightly.sh`), and
+      `pins.py` fails once it is six weeks old. Ticked once the nightly `ci`
+      and `fuzz` runs have passed on it.
+- [ ] **Q14.26 CodeQL's alerts of `main` alone.** (S) Runs 51196090837 and
+      51375989101. A push fails for the alerts it opened, and the weekly
+      `codeql` run for every one (`codeql.py`). Ticked once a push has been
+      held against the last that passed and the weekly run has passed.
+- [ ] **Q14.27 A landed push runs no kit again.** (S) `landed.py` answers for
+      `kit.yml`, whose weekly run asks all of it. Ticked once a push that
+      changes the kit's paths has passed its calls over.
 
 ## For the owner to choose
 
@@ -42,22 +61,15 @@ says what holds.
   the input, so a slow runner opens nothing, and an input of a target that
   reads untrusted bytes in a published version goes to a private security
   advisory and not to an issue.
-
-- [ ] **Q14.23 A link that dies.** (S) It fails every pull request at once, as
-      an advisory did. Recommended: a pull request fails for a link its
-      change adds, and the nightly run for every one.
-- [ ] **Q14.24 An advisory of an action.** (S) zizmor asks GitHub for the
-      advisories of the actions the workflows use, in the smoke tier of every
-      run. Recommended: offline on a pull request and a push that change no
-      workflow, online on the nightly run.
-- [ ] **Q14.25 The nightly compiler of the day.** (S) Miri and the fuzz
-      targets build on whatever nightly came out, so one that is broken fails
-      a pull request, a push or a night. Recommended: a dated nightly in
-      `.github/tools.json`, which `pins.py` says is old.
-- [ ] **Q14.26 CodeQL's alerts of `main` alone.** (S) Runs 51196090837 and
-      51375989101: an alert about the default branch's cache is raised on
-      `main` and on no pull request. Recommended: such a query's alert is
-      told by the weekly run, and a push fails for the alerts it opened.
-- [ ] **Q14.27 `kit.yml` on a landed push.** (S) It runs whole again, over the
-      network, what its pull request passed. Recommended: `landed.py` answers
-      for it too.
+- [ ] **Q14.28 A schedule that is new is late at once.** (S) `red.py` calls a
+      workflow late that has had no scheduled run in its window, so one given
+      its first schedule is red in the `ci-red` issue until that comes round,
+      up to a week for a weekly one, with nothing wrong. Recommended: a
+      workflow with no scheduled run at all is late only once its window has
+      passed since the commit that gave it the schedule.
+- [ ] **Q14.29 A CodeQL query added on a day of its own.** (S) A pull request
+      fails for every alert open on its merge, and a push for each its base's
+      analysis lacks, so one of a query GitHub adds fails both in code the
+      change leaves alone. Recommended: both fail for an alert in a file the
+      change touches or of a query the base was asked, and the weekly run
+      for all.
