@@ -25,6 +25,9 @@ read under a name made from its operation, `ShowNoteAnswer`.
 The contract is one document of those types, which `schema` reads into
 its model. It holds to these rules:
 
+- What a contract says of an operation is plain text to whatever reads a
+  client's comments, in all four languages, as `codegen` writes a type's
+  description: no end of a comment, no test rustdoc runs, no link and no tag.
 - A body or an answer is an object or one of a few, so that a client
   names each type it sends and a body can gain a field without breaking
   one.
