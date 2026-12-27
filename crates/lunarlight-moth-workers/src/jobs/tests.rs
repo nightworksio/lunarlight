@@ -75,6 +75,22 @@ fn ran(app: &App<Ran>) -> Vec<(String, SystemTime)> {
 }
 
 #[test]
+fn an_interval_s_instants_are_each_one_firing_s() {
+    let ninety = lunarlight_schedule::Interval::minutes(90).unwrap();
+    let app = App::new(Ran::default())
+        .schedule("sweep", ninety, kept)
+        .unwrap();
+    // 09:00 is one of its instants, and the firing after it runs nothing.
+    for (minutes, count) in [(59, 0), (60, 1), (61, 0)] {
+        assert_eq!(
+            answered(fire(&app, at(minutes), MINUTE)).unwrap(),
+            Ok(count)
+        );
+    }
+    assert_eq!(ran(&app), [("sweep".to_owned(), instant_at(60))]);
+}
+
+#[test]
 fn a_firing_runs_each_job_due_since_the_last_for_the_instant_it_was_due() {
     let app = app(false);
     assert_eq!(answered(fire(&app, at(5), MINUTE)).unwrap(), Ok(1));
