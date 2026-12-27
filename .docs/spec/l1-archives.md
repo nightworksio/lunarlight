@@ -119,3 +119,5 @@ written form are in [L1 formats](l1-formats.md).
   and `gzip-…` by `gzip`, and every input zlib reads answered as zlib
   answers it. Those below `write/` are held to the byte. Fuzz targets
   `gzip_read` and `gzip_write`.
+- What each refusal says is a message of the crate's catalog, and
+  `said()` its id with its arguments.

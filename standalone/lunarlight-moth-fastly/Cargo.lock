@@ -689,6 +689,9 @@ version = "0.0.0"
 [[package]]
 name = "lunarlight-gzip"
 version = "0.0.0"
+dependencies = [
+ "lunarlight-said",
+]
 
 [[package]]
 name = "lunarlight-http"

@@ -1,0 +1,113 @@
+# Why a gzip file is not read. It holds one or more members, each a file packed
+# by deflate, a way to write bytes in fewer.
+
+# What is wrong with it.
+
+[kind.too_large]
+note = "A gzip file holds one or more members, each a packed file."
+message = "more bytes come out than {$most :integer useGrouping=never}"
+arguments.most = { kind = "whole", shown = "public" }
+
+[kind.ratio]
+note = "A file made to do harm unpacks into far more than it is."
+message = "more than {$most :integer useGrouping=never} bytes come out for each that went in"
+arguments.most = { kind = "whole", shown = "public" }
+
+[kind.too_many_members]
+note = "A gzip file holds one or more members, each a packed file."
+message = "there are more members than {$most :integer useGrouping=never}"
+arguments.most = { kind = "whole", shown = "public" }
+
+[kind.too_many_empty_blocks]
+note = "A member is packed in blocks."
+message = "more blocks hold nothing than {$most :integer useGrouping=never}"
+arguments.most = { kind = "whole", shown = "public" }
+
+[kind.name_too_long]
+note = "The header of a member names what it holds."
+message = "a name is longer in bytes than {$most :integer useGrouping=never}"
+arguments.most = { kind = "whole", shown = "public" }
+
+[kind.comment_too_long]
+note = "The header of a member names what it holds."
+message = "a comment is longer in bytes than {$most :integer useGrouping=never}"
+arguments.most = { kind = "whole", shown = "public" }
+
+[kind.extra_too_long]
+note = "The header of a member names what it holds."
+message = "an extra field is longer in bytes than {$most :integer useGrouping=never}"
+arguments.most = { kind = "whole", shown = "public" }
+
+[kind.magic]
+note = "A gzip file holds one or more members, each a packed file."
+message = "a member does not start as gzip does"
+
+[kind.method]
+note = "A gzip file holds one or more members, each a packed file. Deflate is the name of the way."
+message = "a member is not packed by deflate"
+
+[kind.flags]
+note = "The header of a member names what it holds. A flag is one bit that says yes or no."
+message = "a header has a flag set that means nothing"
+
+[kind.header_checksum]
+note = "The header of a member names what it holds. The checksum shows whether it was changed."
+message = "a header's checksum is not its own"
+
+[kind.block_type]
+note = "A member is packed in blocks."
+message = "a block is of no type deflate has"
+
+[kind.stored_length]
+note = "A member is packed in blocks. A stored one is not packed, and its length is written twice."
+message = "a stored block's length and its complement do not agree"
+
+[kind.lengths]
+note = "Deflate is the way the bytes are packed: a short code of bits stands for each symbol."
+message = "a block's code lengths are not written as deflate's"
+
+[kind.over_subscribed]
+note = "Deflate is the way the bytes are packed: a short code of bits stands for each symbol."
+message = "a block's code lengths give more codes than their bits hold"
+
+[kind.incomplete]
+note = "Deflate is the way the bytes are packed: a short code of bits stands for each symbol."
+message = "a block's code lengths leave codes of no symbol"
+
+[kind.symbol]
+note = "Deflate is the way the bytes are packed: a short code of bits stands for each symbol."
+message = "the bits are the code of no symbol"
+
+[kind.distance]
+note = "A match says how far back the same bytes were."
+message = "a match starts before its member does"
+
+[kind.checksum]
+note = "A CRC-32 is a number worked out from the bytes, which shows whether they were changed."
+message = "the bytes are not the ones the CRC-32 is of"
+
+[kind.size]
+note = "A gzip file holds one or more members, each a packed file."
+message = "the bytes are not as many as the member says"
+
+[kind.truncated]
+note = "A gzip file holds one or more members, each a packed file."
+message = "the bytes end before the member does"
+
+# The whole of it.
+
+[at_byte]
+note = "The bytes are those of the file, counted from 0. The fault is one of the messages under `kind`."
+message = "byte {$at :integer useGrouping=never}: {$fault}"
+arguments.at = { kind = "whole", shown = "public" }
+arguments.fault = { kind = "message", shown = "public" }
+
+# In three sentences: what happened, what it means and what to do.
+
+[explained.what]
+note = "A gzip file holds one or more members, each a packed file."
+message = "The gzip file cannot be read."
+
+[explained.todo.whole]
+note = "The file is cut short, or is not packed as one."
+message = "Ask for a copy of the file that is whole."

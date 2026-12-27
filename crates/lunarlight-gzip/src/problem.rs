@@ -1,12 +1,9 @@
 //! Bytes that are not read as gzip, explained.
 
-use lunarlight_problem::file::{self, Held, SPLIT, UNREAD};
+use lunarlight_problem::file::{Held, said};
 use lunarlight_problem::{Code, Explain, Problem};
 
-use crate::{Error, Kind};
-
-/// What to do about bytes that are cut short or not packed as gzip packs.
-const WHOLE: &str = "Ask for a copy of the file that is whole.";
+use crate::{Error, Kind, messages};
 
 impl Explain for Error {
     fn explain(&self, code: Code) -> Problem {
@@ -17,7 +14,7 @@ impl Explain for Error {
             | Kind::TooManyEmptyBlocks { .. }
             | Kind::NameTooLong { .. }
             | Kind::CommentTooLong { .. }
-            | Kind::ExtraTooLong { .. } => (file::larger(Held::Read), SPLIT),
+            | Kind::ExtraTooLong { .. } => (said::larger(Held::Read), said::split()),
             Kind::Magic
             | Kind::Method
             | Kind::Flags
@@ -31,16 +28,20 @@ impl Explain for Error {
             | Kind::Distance
             | Kind::Checksum
             | Kind::Size
-            | Kind::Truncated => (UNREAD, WHOLE),
+            | Kind::Truncated => (said::unread(), messages::explained_todo_whole()),
         };
-        Problem::new(code, "The gzip file cannot be read.", means, todo)
-            .with_detail(&self.to_string())
+        Problem::saying(code, &messages::explained_what(), &means, &todo).detailed(self)
     }
 }
 
 #[cfg(test)]
 mod tests {
+    use lunarlight_problem::file::{self, SPLIT, UNREAD};
+    use lunarlight_said::Says as _;
+
     use super::*;
+
+    const WHOLE: &str = "Ask for a copy of the file that is whole.";
 
     lunarlight_problem::codes! {
         index: "https://acme.example/errors",
@@ -87,7 +88,14 @@ mod tests {
             assert_eq!(problem.means(), means, "{kind:?}");
             assert_eq!(problem.todo(), todo, "{kind:?}");
             assert_eq!(problem.detail(), Some(error.to_string().as_str()));
+            let id = format!("gzip.kind.{}", kind.name());
+            assert_eq!(kind.said().id(), id);
+            assert_eq!(error.said().id(), "gzip.at_byte");
         }
+        assert_eq!(
+            Error::at(Kind::Truncated, 3).said().json(),
+            r#"{"id":"gzip.at_byte","arguments":{"at":3,"fault":{"id":"gzip.kind.truncated","arguments":{}}}}"#
+        );
         assert_eq!(WHOLE, "Ask for a copy of the file that is whole.");
     }
 }

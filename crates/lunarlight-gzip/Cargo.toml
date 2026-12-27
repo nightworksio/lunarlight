@@ -16,6 +16,8 @@ problem = ["dep:lunarlight-problem"]
 
 [dependencies]
 lunarlight-problem = { workspace = true, optional = true }
+# What an error says: a message's id with its arguments.
+lunarlight-said.workspace = true
 
 [dev-dependencies]
 # Every vector answered, every wrong answer named at once, and the tables

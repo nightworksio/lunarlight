@@ -2888,6 +2888,7 @@ name = "lunarlight-gzip"
 version = "0.0.0"
 dependencies = [
  "lunarlight-problem",
+ "lunarlight-said",
  "lunarlight-testkit",
  "serde",
  "serde_json",

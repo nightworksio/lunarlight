@@ -1,6 +1,8 @@
 //! Why bytes are not gzip this reader takes.
 
-use std::fmt;
+use lunarlight_said::Message;
+
+use crate::messages;
 
 /// What is wrong with the bytes.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
@@ -107,45 +109,35 @@ impl Kind {
     }
 }
 
-impl fmt::Display for Kind {
-    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+impl Kind {
+    fn message(self) -> Message<'static> {
         match self {
-            Self::TooLarge { most } => write!(f, "more bytes come out than {most}"),
-            Self::Ratio { most } => {
-                write!(f, "more than {most} bytes come out for each that went in")
-            }
-            Self::TooManyMembers { most } => write!(f, "there are more members than {most}"),
-            Self::TooManyEmptyBlocks { most } => {
-                write!(f, "more blocks hold nothing than {most}")
-            }
-            Self::NameTooLong { most } => write!(f, "a name is longer in bytes than {most}"),
-            Self::CommentTooLong { most } => {
-                write!(f, "a comment is longer in bytes than {most}")
-            }
-            Self::ExtraTooLong { most } => {
-                write!(f, "an extra field is longer in bytes than {most}")
-            }
-            Self::Magic => f.write_str("a member does not start as gzip does"),
-            Self::Method => f.write_str("a member is not packed by deflate"),
-            Self::Flags => f.write_str("a header has a flag set that means nothing"),
-            Self::HeaderChecksum => f.write_str("a header's checksum is not its own"),
-            Self::BlockType => f.write_str("a block is of no type deflate has"),
-            Self::StoredLength => {
-                f.write_str("a stored block's length and its complement do not agree")
-            }
-            Self::Lengths => f.write_str("a block's code lengths are not written as deflate's"),
-            Self::OverSubscribed => {
-                f.write_str("a block's code lengths give more codes than their bits hold")
-            }
-            Self::Incomplete => f.write_str("a block's code lengths leave codes of no symbol"),
-            Self::Symbol => f.write_str("the bits are the code of no symbol"),
-            Self::Distance => f.write_str("a match starts before its member does"),
-            Self::Checksum => f.write_str("the bytes are not the ones the CRC-32 is of"),
-            Self::Size => f.write_str("the bytes are not as many as the member says"),
-            Self::Truncated => f.write_str("the bytes end before the member does"),
+            Self::TooLarge { most } => messages::kind_too_large(most),
+            Self::Ratio { most } => messages::kind_ratio(most),
+            Self::TooManyMembers { most } => messages::kind_too_many_members(most),
+            Self::TooManyEmptyBlocks { most } => messages::kind_too_many_empty_blocks(most),
+            Self::NameTooLong { most } => messages::kind_name_too_long(most),
+            Self::CommentTooLong { most } => messages::kind_comment_too_long(most),
+            Self::ExtraTooLong { most } => messages::kind_extra_too_long(most),
+            Self::Magic => messages::kind_magic(),
+            Self::Method => messages::kind_method(),
+            Self::Flags => messages::kind_flags(),
+            Self::HeaderChecksum => messages::kind_header_checksum(),
+            Self::BlockType => messages::kind_block_type(),
+            Self::StoredLength => messages::kind_stored_length(),
+            Self::Lengths => messages::kind_lengths(),
+            Self::OverSubscribed => messages::kind_over_subscribed(),
+            Self::Incomplete => messages::kind_incomplete(),
+            Self::Symbol => messages::kind_symbol(),
+            Self::Distance => messages::kind_distance(),
+            Self::Checksum => messages::kind_checksum(),
+            Self::Size => messages::kind_size(),
+            Self::Truncated => messages::kind_truncated(),
         }
     }
 }
+
+lunarlight_said::says!(Kind);
 
 /// Why bytes are not gzip this reader takes, and where.
 ///
@@ -184,11 +176,13 @@ impl Error {
     }
 }
 
-impl fmt::Display for Error {
-    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
-        write!(f, "byte {}: {}", self.at, self.kind)
+impl Error {
+    fn message(&self) -> Message<'_> {
+        messages::at_byte(self.at, &self.kind)
     }
 }
+
+lunarlight_said::says!(Error);
 
 impl std::error::Error for Error {}
 
