@@ -19,7 +19,7 @@ const SAID: Readonly<Record<Kind, (because?: string) => Message>> = {
     bad_key: () => messages.unmadeBadKey(),
     bad_origin: () => messages.unmadeBadOrigin(),
     unrandom: (because) =>
-        because === undefined ? messages.unmadeUnrandom() : messages.unmadeUnrandomBecause(because),
+        because === undefined ? messages.unmadeUnrandom() : messages.thrownUnrandom(because),
 };
 
 /** Every kind, in the order Rust declares them. */

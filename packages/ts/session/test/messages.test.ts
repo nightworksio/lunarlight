@@ -31,9 +31,9 @@ test.each([
     ],
     [messages.unmadeUnrandom(), 'no random bytes could be drawn', 'session.unmade.unrandom', {}],
     [
-        messages.unmadeUnrandomBecause('r1'),
+        messages.thrownUnrandom('r1'),
         'no random bytes could be drawn: r1',
-        'session.unmade.unrandom_because',
+        'session.thrown.unrandom',
         { reason: null },
     ],
     [

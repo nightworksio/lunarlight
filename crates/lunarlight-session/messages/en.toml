@@ -24,8 +24,16 @@ message = "an origin is no URL of https or http with a host"
 note = "A session's id is made of random bytes, so that nobody can guess it."
 message = "no random bytes could be drawn"
 
-[unmade.unrandom_because]
-note = "The reason is what the source of the random bytes said, in English."
+# What was not made, with why the means of the host did not serve: as the crate
+# says it, and as a means that throws does.
+
+[because.unrandom]
+note = "The reason is a message of its own, which says why the source of the random bytes gave none."
+message = "no random bytes could be drawn: {$reason}"
+arguments.reason = { kind = "message", shown = "private" }
+
+[thrown.unrandom]
+note = "The reason is what the source of the random bytes threw, in English."
 message = "no random bytes could be drawn: {$reason}"
 arguments.reason = { kind = "text", shown = "private", holds = "words" }
 

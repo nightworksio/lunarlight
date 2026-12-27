@@ -27,7 +27,12 @@ message = "er konden geen willekeurige bytes worden getrokken"
 state = "draft"
 source = "b8ef58eaf4c1476e"
 
-[unmade.unrandom_because]
+[because.unrandom]
+message = "er konden geen willekeurige bytes worden getrokken: {$reason}"
+state = "draft"
+source = "cc7e016934844df5"
+
+[thrown.unrandom]
 message = "er konden geen willekeurige bytes worden getrokken: {$reason}"
 state = "draft"
 source = "cc7e016934844df5"

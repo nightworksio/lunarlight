@@ -233,6 +233,6 @@ test('an error is named, and says its kind and what caused it', () => {
     const caused = new SessionError('unrandom', 'Error: no entropy');
     expect(caused.message).toBe(`${says('unrandom')}: Error: no entropy`);
     expect(JSON.stringify(caused.said)).toBe(
-        '{"id":"session.unmade.unrandom_because","arguments":{"reason":null}}',
+        '{"id":"session.thrown.unrandom","arguments":{"reason":null}}',
     );
 });

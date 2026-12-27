@@ -3,7 +3,7 @@
 //! Written from `messages/en.toml` by `lunarlight-check messages --write`, and never by hand: a test
 //! fails where the two differ.
 
-use lunarlight_said::Message;
+use lunarlight_said::{Message, Says};
 #[cfg(feature = "problem")]
 use lunarlight_said::Sentence;
 
@@ -42,13 +42,13 @@ pub(crate) const fn unmade_unrandom() -> Message<'static> {
     Message::plain("session.unmade.unrandom", "no random bytes could be drawn")
 }
 
-/// The reason is what the source of the random bytes said, in English.
+/// The reason is a message of its own, which says why the source of the random bytes gave none.
 ///
-/// `session.unmade.unrandom_because`
-pub(crate) fn unmade_unrandom_because(reason: &str) -> Message<'_> {
+/// `session.because.unrandom`
+pub(crate) fn because_unrandom(reason: &dyn Says) -> Message<'_> {
     let english = format!("no random bytes could be drawn: {reason}");
-    Message::new("session.unmade.unrandom_because", english)
-        .private("reason", reason)
+    Message::new("session.because.unrandom", english)
+        .private("reason", reason.said())
 }
 
 /// It follows what happened to the request.

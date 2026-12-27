@@ -51,12 +51,12 @@ export function unmadeUnrandom(): said.Message {
 }
 
 /**
- * The reason is what the source of the random bytes said, in English.
+ * The reason is what the source of the random bytes threw, in English.
  *
- * `session.unmade.unrandom_because`
+ * `session.thrown.unrandom`
  */
-export function unmadeUnrandomBecause(reason: string): said.Message {
-    return new said.Message('session.unmade.unrandom_because', `no random bytes could be drawn: ${reason}`, [
+export function thrownUnrandom(reason: string): said.Message {
+    return new said.Message('session.thrown.unrandom', `no random bytes could be drawn: ${reason}`, [
         said.privately('reason', said.text(reason)),
     ]);
 }

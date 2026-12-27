@@ -112,7 +112,7 @@ impl From<Kind> for Error {
 impl Error {
     fn message(&self) -> Message<'_> {
         match &self.cause {
-            Some(error) => messages::unmade_unrandom_because(&error.to_string()).into_owned(),
+            Some(error) => messages::because_unrandom(error).into_owned(),
             None => self.reason.message(),
         }
     }
