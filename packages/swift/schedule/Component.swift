@@ -1,6 +1,7 @@
-// `LunarlightSchedule`: when a cron expression fires, and whether quiet hours
-// hold, read on the wall clock of a time zone, the nights the clocks change
-// among them, over the engine of the Rust crate lunarlight-schedule.
+// `LunarlightSchedule`: when a cron expression or an interval fires, and
+// whether quiet hours hold. An expression and the hours are read on the wall
+// clock of a time zone, the nights the clocks change among them, over the
+// engine of the Rust crate lunarlight-schedule.
 //
 // A time the clocks skip happens at the instant they jump, and one they
 // repeat the first time it is reached.
@@ -10,7 +11,8 @@ import Lunarlight
 /// The part of the engine this module calls.
 let engine = Component("schedule")
 
-/// A text that is no expression or no window. It holds nothing of the text.
+/// A text that is no expression or no window, which it holds nothing of, or
+/// minutes that are no interval.
 public struct ScheduleError: Refusal, Equatable {
     /// Why, by the name every language shares, such as `out_of_bounds`,
     /// `never` or `window`.

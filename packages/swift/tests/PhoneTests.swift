@@ -197,9 +197,7 @@ final class RangeTests: XCTestCase {
 /// `vectors/schedule`, answered by the module.
 final class ScheduleTests: XCTestCase {
     func testEveryVectorIsAnsweredAsItExpects() throws {
-        // The module reads a cron expression, and no interval.
-        let vectors = try Vectors.read("schedule").filter { $0.kind != "interval" }
-        answerEvery(vectors) { vector in
+        answerEvery(try Vectors.read("schedule")) { vector in
             do {
                 return .ok(try ScheduleTests.answer(vector))
             } catch let refused as ScheduleError {
@@ -235,6 +233,14 @@ final class ScheduleTests: XCTestCase {
                 "month": numbers(cron.months), "weekday": numbers(cron.weekdays),
                 "either_day": .bool(cron.takesEitherDay),
             ]
+        }
+        if vector.kind == "interval" {
+            guard let minutes = input["minutes"]?.asInt else { throw Unanswerable("no minutes") }
+            let every = try Interval(minutes: minutes)
+            let after = try moment(try input.string("after"))
+            let fires = try every.fires(after: after, count: input["count"]?.asInt ?? 0)
+            XCTAssertEqual(try every.next(after: after), fires.first, vector.name)
+            return instants(fires)
         }
         let zone = try Zone(named: try input.string("zone"))
         switch vector.kind {
@@ -281,5 +287,22 @@ final class ScheduleTests: XCTestCase {
         let start = Date(timeIntervalSince1970: 0)
         XCTAssertEqual(try schedule.fires(after: start, count: Schedule.most).count, Schedule.most)
         XCTAssertThrowsError(try schedule.fires(after: start, count: Schedule.most + 1))
+    }
+
+    func testAnIntervalIsAMinuteToAYear() throws {
+        XCTAssertEqual(try Vectors.tables("schedule")["MOST_MINUTES"]?.asInt, Interval.mostMinutes)
+        let year = try Interval(minutes: Interval.mostMinutes)
+        XCTAssertEqual("\(year)", "Interval(525600 minutes)")
+        for minutes in [Int.min, -1, 0, Interval.mostMinutes + 1, Int.max] {
+            XCTAssertThrowsError(try Interval(minutes: minutes), "\(minutes)") {
+                XCTAssertEqual(($0 as? ScheduleError)?.kind, "interval")
+            }
+        }
+        let start = Date(timeIntervalSince1970: 0)
+        let minute = try Interval(minutes: 1)
+        XCTAssertEqual(try minute.fires(after: start, count: Schedule.most).count, Schedule.most)
+        XCTAssertThrowsError(try minute.fires(after: start, count: Schedule.most + 1)) {
+            XCTAssertEqual(($0 as? EngineError)?.kind, EngineError.request)
+        }
     }
 }

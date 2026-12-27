@@ -10,7 +10,7 @@ library.
 | [`LunarlightRedact`](redact/README.md) | Credentials and private content taken out of a text, a JSON value or a stream. |
 | [`LunarlightHLS`](hls/README.md) | An HLS playlist read, and every address in it resolved and replaced. |
 | [`LunarlightHTTP`](http/README.md) | Byte ranges: a part of a file asked for, and the answer held to it. |
-| [`LunarlightSchedule`](schedule/README.md) | When a cron expression fires, and whether quiet hours hold. |
+| [`LunarlightSchedule`](schedule/README.md) | When a cron expression or an interval fires, and whether quiet hours hold. |
 | [`LunarlightStatement`](statement/README.md) | A bank's export read: MT940, CAMT.053, CODA and the rest. |
 | [`LunarlightLocale`](locale/README.md) | BCP 47 tags, Accept-Language and the fallbacks between locales. |
 | [`LunarlightMessageFormat`](messageformat/README.md) | ICU MessageFormat 1 and 2, and the plural rules. |
