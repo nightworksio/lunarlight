@@ -1,0 +1,597 @@
+{
+  "component": "facts",
+  "case": "blade/attribute-directives",
+  "input": {
+    "language": "blade",
+    "source": "<p x-text=\"@js(__('t.b1'))\"></p>\n<button x-text=\"copied ? @js(Lang::get('t.a1')) : 'no'\">x</button>\n<div x-data=\"{\n  é: 1,\n  f() { return @js(Lang::get('t.e1')).replace(':count', 1); }\n}\" title='{!! $a !!}' x-html=@js(__('t c'))></div>\n"
+  },
+  "expect": {
+    "ok": {
+      "calls": [
+        {
+          "arguments": [
+            {
+              "name": "x-text",
+              "value": {
+                "at": [
+                  10,
+                  27,
+                  1,
+                  11
+                ],
+                "joined": [
+                  {
+                    "at": [
+                      11,
+                      26,
+                      1,
+                      12
+                    ],
+                    "is": "call"
+                  }
+                ]
+              }
+            }
+          ],
+          "at": [
+            0,
+            28,
+            1,
+            1
+          ],
+          "kind": "element",
+          "name": "p"
+        },
+        {
+          "arguments": [
+            {
+              "value": {
+                "at": [
+                  15,
+                  25,
+                  1,
+                  16
+                ],
+                "is": "call"
+              }
+            }
+          ],
+          "at": [
+            11,
+            26,
+            1,
+            12
+          ],
+          "kind": "directive",
+          "name": "js"
+        },
+        {
+          "arguments": [
+            {
+              "value": {
+                "at": [
+                  18,
+                  24,
+                  1,
+                  19
+                ],
+                "text": {
+                  "pieces": [
+                    "t.b1"
+                  ],
+                  "quote": "single"
+                }
+              }
+            }
+          ],
+          "at": [
+            15,
+            25,
+            1,
+            16
+          ],
+          "kind": "function",
+          "name": "__"
+        },
+        {
+          "arguments": [
+            {
+              "name": "x-text",
+              "value": {
+                "at": [
+                  48,
+                  88,
+                  2,
+                  16
+                ],
+                "joined": [
+                  {
+                    "at": [
+                      49,
+                      58,
+                      2,
+                      17
+                    ],
+                    "text": {
+                      "pieces": [
+                        "copied ? "
+                      ],
+                      "quote": "bare"
+                    }
+                  },
+                  {
+                    "at": [
+                      58,
+                      80,
+                      2,
+                      26
+                    ],
+                    "is": "call"
+                  },
+                  {
+                    "at": [
+                      80,
+                      87,
+                      2,
+                      48
+                    ],
+                    "text": {
+                      "pieces": [
+                        " : 'no'"
+                      ],
+                      "quote": "bare"
+                    }
+                  }
+                ]
+              }
+            }
+          ],
+          "at": [
+            33,
+            89,
+            2,
+            1
+          ],
+          "kind": "element",
+          "name": "button"
+        },
+        {
+          "arguments": [
+            {
+              "value": {
+                "at": [
+                  62,
+                  79,
+                  2,
+                  30
+                ],
+                "is": "call"
+              }
+            }
+          ],
+          "at": [
+            58,
+            80,
+            2,
+            26
+          ],
+          "kind": "directive",
+          "name": "js"
+        },
+        {
+          "arguments": [
+            {
+              "value": {
+                "at": [
+                  72,
+                  78,
+                  2,
+                  40
+                ],
+                "text": {
+                  "pieces": [
+                    "t.a1"
+                  ],
+                  "quote": "single"
+                }
+              }
+            }
+          ],
+          "at": [
+            62,
+            79,
+            2,
+            30
+          ],
+          "kind": "static",
+          "name": "get",
+          "on": [
+            62,
+            66,
+            2,
+            30
+          ]
+        },
+        {
+          "arguments": [
+            {
+              "name": "x-data",
+              "value": {
+                "at": [
+                  112,
+                  188,
+                  3,
+                  13
+                ],
+                "joined": [
+                  {
+                    "at": [
+                      113,
+                      139,
+                      3,
+                      14
+                    ],
+                    "text": {
+                      "pieces": [
+                        "{\n  é: 1,\n  f() { return "
+                      ],
+                      "quote": "bare"
+                    }
+                  },
+                  {
+                    "at": [
+                      139,
+                      161,
+                      5,
+                      16
+                    ],
+                    "is": "call"
+                  },
+                  {
+                    "at": [
+                      161,
+                      187,
+                      5,
+                      38
+                    ],
+                    "text": {
+                      "pieces": [
+                        ".replace(':count', 1); }\n}"
+                      ],
+                      "quote": "bare"
+                    }
+                  }
+                ]
+              }
+            },
+            {
+              "name": "title",
+              "value": {
+                "at": [
+                  195,
+                  207,
+                  6,
+                  10
+                ],
+                "joined": [
+                  {
+                    "at": [
+                      200,
+                      202,
+                      6,
+                      15
+                    ],
+                    "is": "name"
+                  }
+                ]
+              }
+            },
+            {
+              "name": "x-html",
+              "value": {
+                "at": [
+                  215,
+                  229,
+                  6,
+                  30
+                ],
+                "joined": [
+                  {
+                    "at": [
+                      215,
+                      229,
+                      6,
+                      30
+                    ],
+                    "is": "call"
+                  }
+                ]
+              }
+            }
+          ],
+          "at": [
+            100,
+            230,
+            3,
+            1
+          ],
+          "kind": "element",
+          "name": "div"
+        },
+        {
+          "arguments": [
+            {
+              "value": {
+                "at": [
+                  143,
+                  160,
+                  5,
+                  20
+                ],
+                "is": "call"
+              }
+            }
+          ],
+          "at": [
+            139,
+            161,
+            5,
+            16
+          ],
+          "kind": "directive",
+          "name": "js"
+        },
+        {
+          "arguments": [
+            {
+              "value": {
+                "at": [
+                  153,
+                  159,
+                  5,
+                  30
+                ],
+                "text": {
+                  "pieces": [
+                    "t.e1"
+                  ],
+                  "quote": "single"
+                }
+              }
+            }
+          ],
+          "at": [
+            143,
+            160,
+            5,
+            20
+          ],
+          "kind": "static",
+          "name": "get",
+          "on": [
+            143,
+            147,
+            5,
+            20
+          ]
+        },
+        {
+          "arguments": [
+            {
+              "value": {
+                "at": [
+                  219,
+                  228,
+                  6,
+                  34
+                ],
+                "is": "call"
+              }
+            }
+          ],
+          "at": [
+            215,
+            229,
+            6,
+            30
+          ],
+          "kind": "directive",
+          "name": "js"
+        },
+        {
+          "arguments": [
+            {
+              "value": {
+                "at": [
+                  222,
+                  227,
+                  6,
+                  37
+                ],
+                "text": {
+                  "pieces": [
+                    "t c"
+                  ],
+                  "quote": "single"
+                }
+              }
+            }
+          ],
+          "at": [
+            219,
+            228,
+            6,
+            34
+          ],
+          "kind": "function",
+          "name": "__"
+        }
+      ],
+      "strings": [
+        {
+          "at": [
+            18,
+            24,
+            1,
+            19
+          ],
+          "position": {
+            "call": 2,
+            "index": 0
+          },
+          "text": {
+            "pieces": [
+              "t.b1"
+            ],
+            "quote": "single"
+          }
+        },
+        {
+          "at": [
+            49,
+            58,
+            2,
+            17
+          ],
+          "partial": true,
+          "position": {
+            "call": 3,
+            "index": 0
+          },
+          "text": {
+            "pieces": [
+              "copied ? "
+            ],
+            "quote": "bare"
+          }
+        },
+        {
+          "at": [
+            72,
+            78,
+            2,
+            40
+          ],
+          "position": {
+            "call": 5,
+            "index": 0
+          },
+          "text": {
+            "pieces": [
+              "t.a1"
+            ],
+            "quote": "single"
+          }
+        },
+        {
+          "at": [
+            80,
+            87,
+            2,
+            48
+          ],
+          "partial": true,
+          "position": {
+            "call": 3,
+            "index": 0
+          },
+          "text": {
+            "pieces": [
+              " : 'no'"
+            ],
+            "quote": "bare"
+          }
+        },
+        {
+          "at": [
+            89,
+            90,
+            2,
+            57
+          ],
+          "position": "output",
+          "text": {
+            "pieces": [
+              "x"
+            ],
+            "quote": "bare"
+          }
+        },
+        {
+          "at": [
+            113,
+            139,
+            3,
+            14
+          ],
+          "partial": true,
+          "position": {
+            "call": 6,
+            "index": 0
+          },
+          "text": {
+            "pieces": [
+              "{\n  é: 1,\n  f() { return "
+            ],
+            "quote": "bare"
+          }
+        },
+        {
+          "at": [
+            153,
+            159,
+            5,
+            30
+          ],
+          "position": {
+            "call": 8,
+            "index": 0
+          },
+          "text": {
+            "pieces": [
+              "t.e1"
+            ],
+            "quote": "single"
+          }
+        },
+        {
+          "at": [
+            161,
+            187,
+            5,
+            38
+          ],
+          "partial": true,
+          "position": {
+            "call": 6,
+            "index": 0
+          },
+          "text": {
+            "pieces": [
+              ".replace(':count', 1); }\n}"
+            ],
+            "quote": "bare"
+          }
+        },
+        {
+          "at": [
+            222,
+            227,
+            6,
+            37
+          ],
+          "position": {
+            "call": 10,
+            "index": 0
+          },
+          "text": {
+            "pieces": [
+              "t c"
+            ],
+            "quote": "single"
+          }
+        }
+      ]
+    }
+  }
+}

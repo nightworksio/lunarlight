@@ -1,0 +1,305 @@
+{
+  "component": "facts",
+  "case": "blade/attribute-quotes",
+  "input": {
+    "language": "blade",
+    "source": "<p a=\"@js(__(\"b)\"))\" c=\"{{ __(\"d\") }}\" e='@js(__('f') /* )' */)'>g</p>"
+  },
+  "expect": {
+    "ok": {
+      "calls": [
+        {
+          "arguments": [
+            {
+              "name": "a",
+              "value": {
+                "at": [
+                  5,
+                  20,
+                  1,
+                  6
+                ],
+                "joined": [
+                  {
+                    "at": [
+                      6,
+                      19,
+                      1,
+                      7
+                    ],
+                    "is": "call"
+                  }
+                ]
+              }
+            },
+            {
+              "name": "c",
+              "value": {
+                "at": [
+                  23,
+                  38,
+                  1,
+                  24
+                ],
+                "joined": [
+                  {
+                    "at": [
+                      27,
+                      34,
+                      1,
+                      28
+                    ],
+                    "is": "call"
+                  }
+                ]
+              }
+            },
+            {
+              "name": "e",
+              "value": {
+                "at": [
+                  41,
+                  64,
+                  1,
+                  42
+                ],
+                "joined": [
+                  {
+                    "at": [
+                      42,
+                      63,
+                      1,
+                      43
+                    ],
+                    "is": "call"
+                  }
+                ]
+              }
+            }
+          ],
+          "at": [
+            0,
+            65,
+            1,
+            1
+          ],
+          "kind": "element",
+          "name": "p"
+        },
+        {
+          "arguments": [
+            {
+              "value": {
+                "at": [
+                  10,
+                  18,
+                  1,
+                  11
+                ],
+                "is": "call"
+              }
+            }
+          ],
+          "at": [
+            6,
+            19,
+            1,
+            7
+          ],
+          "kind": "directive",
+          "name": "js"
+        },
+        {
+          "arguments": [
+            {
+              "value": {
+                "at": [
+                  13,
+                  17,
+                  1,
+                  14
+                ],
+                "text": {
+                  "pieces": [
+                    "b)"
+                  ],
+                  "quote": "double"
+                }
+              }
+            }
+          ],
+          "at": [
+            10,
+            18,
+            1,
+            11
+          ],
+          "kind": "function",
+          "name": "__"
+        },
+        {
+          "arguments": [
+            {
+              "value": {
+                "at": [
+                  30,
+                  33,
+                  1,
+                  31
+                ],
+                "text": {
+                  "pieces": [
+                    "d"
+                  ],
+                  "quote": "double"
+                }
+              }
+            }
+          ],
+          "at": [
+            27,
+            34,
+            1,
+            28
+          ],
+          "kind": "function",
+          "name": "__"
+        },
+        {
+          "arguments": [
+            {
+              "value": {
+                "at": [
+                  46,
+                  53,
+                  1,
+                  47
+                ],
+                "is": "call"
+              }
+            }
+          ],
+          "at": [
+            42,
+            63,
+            1,
+            43
+          ],
+          "kind": "directive",
+          "name": "js"
+        },
+        {
+          "arguments": [
+            {
+              "value": {
+                "at": [
+                  49,
+                  52,
+                  1,
+                  50
+                ],
+                "text": {
+                  "pieces": [
+                    "f"
+                  ],
+                  "quote": "single"
+                }
+              }
+            }
+          ],
+          "at": [
+            46,
+            53,
+            1,
+            47
+          ],
+          "kind": "function",
+          "name": "__"
+        }
+      ],
+      "comments": [
+        {
+          "at": [
+            54,
+            62,
+            1,
+            55
+          ],
+          "kind": "block",
+          "text": " )' "
+        }
+      ],
+      "strings": [
+        {
+          "at": [
+            13,
+            17,
+            1,
+            14
+          ],
+          "position": {
+            "call": 2,
+            "index": 0
+          },
+          "text": {
+            "pieces": [
+              "b)"
+            ],
+            "quote": "double"
+          }
+        },
+        {
+          "at": [
+            30,
+            33,
+            1,
+            31
+          ],
+          "position": {
+            "call": 3,
+            "index": 0
+          },
+          "text": {
+            "pieces": [
+              "d"
+            ],
+            "quote": "double"
+          }
+        },
+        {
+          "at": [
+            49,
+            52,
+            1,
+            50
+          ],
+          "position": {
+            "call": 5,
+            "index": 0
+          },
+          "text": {
+            "pieces": [
+              "f"
+            ],
+            "quote": "single"
+          }
+        },
+        {
+          "at": [
+            65,
+            66,
+            1,
+            66
+          ],
+          "position": "output",
+          "text": {
+            "pieces": [
+              "g"
+            ],
+            "quote": "bare"
+          }
+        }
+      ]
+    }
+  }
+}

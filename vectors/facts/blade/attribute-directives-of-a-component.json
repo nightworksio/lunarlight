@@ -1,0 +1,294 @@
+{
+  "component": "facts",
+  "case": "blade/attribute-directives-of-a-component",
+  "input": {
+    "language": "blade",
+    "source": "<x-a b=\"@js(__('c'))\" :d=\"__('e')\" ::f=\"@js(g)\" h=\"i {!! $j !!}\" @class(['k']) @checked(l()) />"
+  },
+  "expect": {
+    "ok": {
+      "calls": [
+        {
+          "arguments": [
+            {
+              "name": "b",
+              "value": {
+                "at": [
+                  7,
+                  21,
+                  1,
+                  8
+                ],
+                "text": {
+                  "pieces": [
+                    "@js(__('c'))"
+                  ],
+                  "quote": "double"
+                }
+              }
+            },
+            {
+              "name": "d",
+              "value": {
+                "at": [
+                  26,
+                  33,
+                  1,
+                  27
+                ],
+                "is": "call"
+              }
+            },
+            {
+              "name": ":f",
+              "value": {
+                "at": [
+                  39,
+                  47,
+                  1,
+                  40
+                ],
+                "text": {
+                  "pieces": [
+                    "@js(g)"
+                  ],
+                  "quote": "double"
+                }
+              }
+            },
+            {
+              "name": "h",
+              "value": {
+                "at": [
+                  50,
+                  64,
+                  1,
+                  51
+                ],
+                "joined": [
+                  {
+                    "at": [
+                      51,
+                      53,
+                      1,
+                      52
+                    ],
+                    "text": {
+                      "pieces": [
+                        "i "
+                      ],
+                      "quote": "bare"
+                    }
+                  },
+                  {
+                    "at": [
+                      57,
+                      59,
+                      1,
+                      58
+                    ],
+                    "is": "name"
+                  }
+                ]
+              }
+            },
+            {
+              "name": "class",
+              "value": {
+                "array": [
+                  {
+                    "at": [
+                      73,
+                      76,
+                      1,
+                      74
+                    ],
+                    "value": {
+                      "at": [
+                        73,
+                        76,
+                        1,
+                        74
+                      ],
+                      "text": {
+                        "pieces": [
+                          "k"
+                        ],
+                        "quote": "single"
+                      }
+                    }
+                  }
+                ],
+                "at": [
+                  72,
+                  77,
+                  1,
+                  73
+                ]
+              }
+            }
+          ],
+          "at": [
+            0,
+            95,
+            1,
+            1
+          ],
+          "kind": "element",
+          "name": "x-a"
+        },
+        {
+          "arguments": [
+            {
+              "value": {
+                "at": [
+                  29,
+                  32,
+                  1,
+                  30
+                ],
+                "text": {
+                  "pieces": [
+                    "e"
+                  ],
+                  "quote": "single"
+                }
+              }
+            }
+          ],
+          "at": [
+            26,
+            33,
+            1,
+            27
+          ],
+          "kind": "function",
+          "name": "__"
+        },
+        {
+          "arguments": [
+            {
+              "value": {
+                "at": [
+                  88,
+                  91,
+                  1,
+                  89
+                ],
+                "is": "call"
+              }
+            }
+          ],
+          "at": [
+            79,
+            92,
+            1,
+            80
+          ],
+          "kind": "directive",
+          "name": "checked"
+        },
+        {
+          "at": [
+            88,
+            91,
+            1,
+            89
+          ],
+          "kind": "function",
+          "name": "l"
+        }
+      ],
+      "strings": [
+        {
+          "at": [
+            7,
+            21,
+            1,
+            8
+          ],
+          "position": {
+            "call": 0,
+            "index": 0
+          },
+          "text": {
+            "pieces": [
+              "@js(__('c'))"
+            ],
+            "quote": "double"
+          }
+        },
+        {
+          "at": [
+            29,
+            32,
+            1,
+            30
+          ],
+          "position": {
+            "call": 1,
+            "index": 0
+          },
+          "text": {
+            "pieces": [
+              "e"
+            ],
+            "quote": "single"
+          }
+        },
+        {
+          "at": [
+            39,
+            47,
+            1,
+            40
+          ],
+          "position": {
+            "call": 0,
+            "index": 2
+          },
+          "text": {
+            "pieces": [
+              "@js(g)"
+            ],
+            "quote": "double"
+          }
+        },
+        {
+          "at": [
+            51,
+            53,
+            1,
+            52
+          ],
+          "partial": true,
+          "position": {
+            "call": 0,
+            "index": 3
+          },
+          "text": {
+            "pieces": [
+              "i "
+            ],
+            "quote": "bare"
+          }
+        },
+        {
+          "at": [
+            73,
+            76,
+            1,
+            74
+          ],
+          "position": "element",
+          "text": {
+            "pieces": [
+              "k"
+            ],
+            "quote": "single"
+          }
+        }
+      ]
+    }
+  }
+}

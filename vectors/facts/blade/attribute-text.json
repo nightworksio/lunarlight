@@ -1,0 +1,238 @@
+{
+  "component": "facts",
+  "case": "blade/attribute-text",
+  "input": {
+    "language": "blade",
+    "source": "<a @click=\"go('a')\" x-on:click=\"b\" href=\"mailto:me@example.com\" c=\"@@js(d())\" e=\"@{{ f() }}\" g=\"@media (min-width: 1px)\">"
+  },
+  "expect": {
+    "ok": {
+      "calls": [
+        {
+          "arguments": [
+            {
+              "name": "@click",
+              "value": {
+                "at": [
+                  10,
+                  19,
+                  1,
+                  11
+                ],
+                "text": {
+                  "pieces": [
+                    "go('a')"
+                  ],
+                  "quote": "double"
+                }
+              }
+            },
+            {
+              "name": "x-on:click",
+              "value": {
+                "at": [
+                  31,
+                  34,
+                  1,
+                  32
+                ],
+                "text": {
+                  "pieces": [
+                    "b"
+                  ],
+                  "quote": "double"
+                }
+              }
+            },
+            {
+              "name": "href",
+              "value": {
+                "at": [
+                  40,
+                  63,
+                  1,
+                  41
+                ],
+                "text": {
+                  "pieces": [
+                    "mailto:me@example.com"
+                  ],
+                  "quote": "double"
+                }
+              }
+            },
+            {
+              "name": "c",
+              "value": {
+                "at": [
+                  66,
+                  77,
+                  1,
+                  67
+                ],
+                "text": {
+                  "pieces": [
+                    "@@js(d())"
+                  ],
+                  "quote": "double"
+                }
+              }
+            },
+            {
+              "name": "e",
+              "value": {
+                "at": [
+                  80,
+                  92,
+                  1,
+                  81
+                ],
+                "text": {
+                  "pieces": [
+                    "@{{ f() }}"
+                  ],
+                  "quote": "double"
+                }
+              }
+            },
+            {
+              "name": "g",
+              "value": {
+                "at": [
+                  95,
+                  120,
+                  1,
+                  96
+                ],
+                "text": {
+                  "pieces": [
+                    "@media (min-width: 1px)"
+                  ],
+                  "quote": "double"
+                }
+              }
+            }
+          ],
+          "at": [
+            0,
+            121,
+            1,
+            1
+          ],
+          "kind": "element",
+          "name": "a"
+        }
+      ],
+      "strings": [
+        {
+          "at": [
+            10,
+            19,
+            1,
+            11
+          ],
+          "position": {
+            "call": 0,
+            "index": 0
+          },
+          "text": {
+            "pieces": [
+              "go('a')"
+            ],
+            "quote": "double"
+          }
+        },
+        {
+          "at": [
+            31,
+            34,
+            1,
+            32
+          ],
+          "position": {
+            "call": 0,
+            "index": 1
+          },
+          "text": {
+            "pieces": [
+              "b"
+            ],
+            "quote": "double"
+          }
+        },
+        {
+          "at": [
+            40,
+            63,
+            1,
+            41
+          ],
+          "position": {
+            "call": 0,
+            "index": 2
+          },
+          "text": {
+            "pieces": [
+              "mailto:me@example.com"
+            ],
+            "quote": "double"
+          }
+        },
+        {
+          "at": [
+            66,
+            77,
+            1,
+            67
+          ],
+          "position": {
+            "call": 0,
+            "index": 3
+          },
+          "text": {
+            "pieces": [
+              "@@js(d())"
+            ],
+            "quote": "double"
+          }
+        },
+        {
+          "at": [
+            80,
+            92,
+            1,
+            81
+          ],
+          "position": {
+            "call": 0,
+            "index": 4
+          },
+          "text": {
+            "pieces": [
+              "@{{ f() }}"
+            ],
+            "quote": "double"
+          }
+        },
+        {
+          "at": [
+            95,
+            120,
+            1,
+            96
+          ],
+          "position": {
+            "call": 0,
+            "index": 5
+          },
+          "text": {
+            "pieces": [
+              "@media (min-width: 1px)"
+            ],
+            "quote": "double"
+          }
+        }
+      ]
+    }
+  }
+}
