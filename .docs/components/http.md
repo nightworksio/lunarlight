@@ -96,8 +96,8 @@ read. See the [crate README](../../crates/lunarlight-http/README.md),
 
 ## `url`
 
-A URL read as browsers read one. Its `Display` withholds the login, and
-`expose_href` hands the whole:
+A URL read as browsers read one. Its `Display` withholds the login and
+the query, and `expose_href` hands the whole:
 
 <!-- from: crates/lunarlight-url/src/url.rs -->
 
@@ -106,7 +106,7 @@ use lunarlight_url::Url;
 
 let url = Url::parse("HTTPS://user:pa55@EXAMPLE.com:443/a/../b?q#f").unwrap();
 assert_eq!(url.expose_href(), "https://user:pa55@example.com/b?q#f");
-assert_eq!(url.to_string(), "https://[REDACTED]@example.com/b?q#f");
+assert_eq!(url.to_string(), "https://[REDACTED]@example.com/b?[REDACTED]");
 assert_eq!(url.scheme(), "https");
 assert_eq!(url.host_str(), Some("example.com"));
 assert_eq!(url.port(), None);

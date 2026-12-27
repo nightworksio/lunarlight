@@ -175,8 +175,10 @@ The other written forms are in [L1 formats](l1-formats.md).
   empty query or fragment told apart from none, and `origin` is the
   scheme, host and port a browser keeps apart, or opaque.
 - A URL's login may be a credential, as `https://<token>@host/` holds
-  one: the parsed password is a `Secret`, and a URL's `Debug` and
-  `Display` write the whole login as `[REDACTED]`. It is read by
+  one: the parsed password is a `Secret`. A URL's `Debug` and `Display`
+  write the whole login as `[REDACTED]`, and the query, a fragment of
+  parameters and a key in the path, by
+  `secret::withheld::without_credentials`. The login is read by
   `expose_href`, `expose_slice` and `Userinfo`'s `expose_username` and
   `expose_password` alone, and `Userinfo`'s own `Debug` and `Display`
   redact it as well. `problem` explains the error behind its `problem`
