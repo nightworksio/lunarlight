@@ -38,6 +38,9 @@
 
 pub mod host;
 mod label;
+// Written by the generator, and laid out as it lays a file out.
+#[rustfmt::skip]
+mod messages;
 mod normal;
 pub mod punycode;
 #[cfg(test)]
@@ -50,3 +53,12 @@ pub use uts46::{Error, MOST_LABEL_CHARACTERS, Options, to_ascii, to_unicode};
 
 /// The version of Unicode every table is read at.
 pub use lunarlight_unicode::UNICODE;
+
+/// The files of this crate's catalog, each its name and its text, for
+/// `lunarlight_catalog::Catalog::read`. By it an application puts
+/// why a host name was refused into its reader's language.
+pub const MESSAGES: [(&str, &str); 3] = [
+    ("catalog.toml", include_str!("../messages/catalog.toml")),
+    ("en.toml", include_str!("../messages/en.toml")),
+    ("nl.toml", include_str!("../messages/nl.toml")),
+];

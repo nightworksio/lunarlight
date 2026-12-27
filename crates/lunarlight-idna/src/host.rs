@@ -9,7 +9,9 @@
 //! [`to_ascii`](crate::to_ascii) writes a name a person typed in that form
 //! first.
 
-use std::fmt;
+use lunarlight_said::Message;
+
+use crate::messages;
 
 /// The most bytes of a name, its root's dot left out. A name is at most 255
 /// bytes on the wire (RFC 1035, section 2.3.4), and the wire spends one
@@ -215,29 +217,26 @@ impl Fault {
             Self::Numeric => "numeric",
         }
     }
-
-    /// What the fault is, as a sentence's end.
-    const fn said(self) -> &'static str {
-        match self {
-            Self::Empty => "is empty",
-            Self::TooLong => "is longer than a name is",
-            Self::EmptyLabel => "has an empty label",
-            Self::LabelTooLong => "has a label longer than a label is",
-            Self::Character => "holds a character other than a letter, digit, hyphen or dot",
-            Self::Hyphen => "has a label that begins or ends with a hyphen",
-            Self::Numeric => "ends in a number, which is read as an address",
-        }
-    }
 }
 
 /// What is wrong, as a sentence without its full stop and without the byte
 /// it is at: for a caller that says where in its own terms, such as which
 /// byte of a longer text the name began at.
-impl fmt::Display for Fault {
-    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
-        write!(f, "the host name {}", self.said())
+impl Fault {
+    const fn message(self) -> Message<'static> {
+        match self {
+            Self::Empty => messages::host_empty(),
+            Self::TooLong => messages::host_too_long(),
+            Self::EmptyLabel => messages::host_empty_label(),
+            Self::LabelTooLong => messages::host_label_too_long(),
+            Self::Character => messages::host_character(),
+            Self::Hyphen => messages::host_hyphen(),
+            Self::Numeric => messages::host_numeric(),
+        }
     }
 }
+
+lunarlight_said::says!(Fault);
 
 #[cfg(test)]
 mod tests;

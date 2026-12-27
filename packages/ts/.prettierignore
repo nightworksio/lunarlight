@@ -6,4 +6,5 @@ reports/
 
 # The modules `lunarlight-catalog` writes, laid out one way whatever the settings here.
 */src/messages.ts
+secret/src/host-name.ts
 said/test/messages.ts

@@ -453,6 +453,7 @@ dependencies = [
 name = "lunarlight-idna"
 version = "0.0.0"
 dependencies = [
+ "lunarlight-said",
  "lunarlight-unicode",
 ]
 

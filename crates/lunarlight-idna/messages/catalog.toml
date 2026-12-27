@@ -1,0 +1,11 @@
+# What the messages beside this file are of. The format is lunarlight-catalog's.
+prefix = "idna"
+
+[[written]]
+language = "rust"
+file = "src/messages.rs"
+
+[[written]]
+language = "typescript"
+file = "../../packages/ts/secret/src/host-name.ts"
+groups = ["host.character", "host.empty", "host.empty_label", "host.hyphen", "host.label_too_long", "host.too_long"]

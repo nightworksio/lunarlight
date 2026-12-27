@@ -1,0 +1,38 @@
+# Dutch, written by a machine. No reader of the language has approved any of
+# it, so each message is a draft: whoever approves one makes its state
+# "reviewed".
+
+[host.empty]
+message = "de hostnaam is leeg"
+state = "draft"
+source = "9e175111b9d7aa3d"
+
+[host.too_long]
+message = "de hostnaam is langer dan een naam is"
+state = "draft"
+source = "3a5c3b06f4220919"
+
+[host.empty_label]
+message = "de hostnaam heeft een leeg label"
+state = "draft"
+source = "3b75270697b3ea17"
+
+[host.label_too_long]
+message = "de hostnaam heeft een label dat langer is dan een label is"
+state = "draft"
+source = "f3fe01b77d661530"
+
+[host.character]
+message = "de hostnaam bevat een ander teken dan een letter, cijfer, koppelteken of punt"
+state = "draft"
+source = "f7f17a97adf1cd41"
+
+[host.hyphen]
+message = "de hostnaam heeft een label dat met een koppelteken begint of eindigt"
+state = "draft"
+source = "db11a0c125af206c"
+
+[host.numeric]
+message = "de hostnaam eindigt op een getal, wat als een adres wordt gelezen"
+state = "draft"
+source = "43e211391b18bcd5"

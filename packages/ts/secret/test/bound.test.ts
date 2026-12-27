@@ -61,6 +61,7 @@ test('what is no host is refused by its fault, at its byte', () => {
         ['user@api.example', 'character', 4],
         ['2000::7]', 'character', 4],
         ['a'.repeat(254), 'too_long', 253],
+        ['a'.repeat(64), 'label_too_long', 63],
         ['10.1', 'address', 0],
         ['api.0x7f', 'address', 0],
         ['0x7f000001', 'address', 0],

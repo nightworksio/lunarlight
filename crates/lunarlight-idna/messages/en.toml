@@ -1,0 +1,29 @@
+# What is wrong with the name of a host.
+
+[host.empty]
+note = "The name is that of a host, such as example.org; a label is a part of it between two dots."
+message = "the host name is empty"
+
+[host.too_long]
+note = "The name is that of a host, such as example.org; a label is a part of it between two dots."
+message = "the host name is longer than a name is"
+
+[host.empty_label]
+note = "The name is that of a host, such as example.org; a label is a part of it between two dots."
+message = "the host name has an empty label"
+
+[host.label_too_long]
+note = "The name is that of a host, such as example.org; a label is a part of it between two dots."
+message = "the host name has a label longer than a label is"
+
+[host.character]
+note = "The name is that of a host, such as example.org; a label is a part of it between two dots."
+message = "the host name holds a character other than a letter, digit, hyphen or dot"
+
+[host.hyphen]
+note = "The name is that of a host, such as example.org; a label is a part of it between two dots."
+message = "the host name has a label that begins or ends with a hyphen"
+
+[host.numeric]
+note = "The name is that of a host, such as example.org; a label is a part of it between two dots."
+message = "the host name ends in a number, which is read as an address"
