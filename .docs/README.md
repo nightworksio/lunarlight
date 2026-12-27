@@ -44,6 +44,8 @@ the areas.
   in a text.
 - [`unicode`](components/text.md#unicode): what Unicode says of a
   character, from one set of tables.
+- [`said`](components/text.md#said): what was said to a person, as an id
+  and its arguments beside the English.
 - [`cbor`](components/formats.md#cbor), [`units`](components/formats.md#units),
   [`bytes`](components/formats.md#bytes): CBOR, sizes, binary fields.
 - [`encoding`](components/formats.md#encoding): base64, hexadecimal and

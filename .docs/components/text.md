@@ -7,6 +7,7 @@ every language that ships it.
 | Component | What it is for | Rust | PHP | TypeScript |
 |---|---|---|---|---|
 | [`locale`](#locale) | language tags, `Accept-Language` and the best match | yes | yes | yes |
+| [`said`](#said) | what was said to a person: an id, its arguments and its English | yes | | |
 | [`messageformat`](#messageformat) | ICU MessageFormat 1 and 2, CLDR plurals, gettext | yes | yes | yes |
 | [`markdown`](#markdown) | Markdown and MDX with spans, front matter edited in place | yes | | |
 | [`prose`](#prose) | whether a text is prose or a token | yes | yes | yes |
@@ -75,6 +76,35 @@ English and own names, the direction a script is written in, and
 `shortened`, the tags a lookup falls back through. See the
 [crate README](../../crates/lunarlight-locale/README.md),
 [the spec](../spec/l1.md) and [`vectors/locale`](../../vectors/locale).
+
+## `said`
+
+What an error or a page says to a person, kept as a message's id and its
+arguments beside the English, so that whoever shows it decides the
+language last:
+
+<!-- from: crates/lunarlight-said/src/lib.rs -->
+
+```rust
+use lunarlight_said::{Message, Says, Whole};
+
+let most = Whole::from(128_u8);
+let long = Message::new("acme.name.too_long", format!("the name is longer than {most} bytes"))
+    .public("most", most)
+    .private("name", "Robert");
+assert_eq!(long.to_string(), "the name is longer than 128 bytes");
+assert_eq!(
+    long.said().json(),
+    r#"{"id":"acme.name.too_long","arguments":{"most":128,"name":null}}"#
+);
+```
+
+An argument is of a closed set of kinds, and a credential is none of
+them: no type that holds one converts. Each is public or private, and a
+private one is `null` to whoever reads the JSON.
+
+See the [crate README](../../crates/lunarlight-said/README.md) and the
+[specification](../spec/l0.md).
 
 ## `messageformat`
 

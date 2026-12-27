@@ -1,0 +1,68 @@
+//! Layer 0, base: what was said to a person, before it is put into a
+//! language.
+//!
+//! An error that is written into a sentence where it arises can be shown in
+//! one language, and nobody after it can tell the sentence from the values
+//! in it. So a value that a person reads carries what was said as an id and
+//! its arguments beside the English, and whoever shows it decides the
+//! language last.
+//!
+//! - [`Said`] is a message's id with its arguments, each by its name. It
+//!   says nothing in any language.
+//! - [`Argument`] is a value of a closed set: a text, a whole number, a
+//!   decimal as it is written, an instant, a length of time, a size in
+//!   bytes, a list of texts, a name that is never translated, and another
+//!   message.
+//! - [`Marking`] says of each argument whether it is public. A private one
+//!   leaves neither in [`Said::json`] nor in a `Debug`: a null stands in its
+//!   place, or `[withheld]`.
+//! - [`Message`] is a [`Said`] with its English, which its `Display` writes.
+//! - [`Says`] is what a type implements that a message can be made of, and
+//!   [`says!`] writes it, with the type's `Display`, from one method that
+//!   answers the [`Message`].
+//!
+//! ```
+//! use lunarlight_said::{Message, Says, Whole};
+//!
+//! let most = Whole::from(128_u8);
+//! let long = Message::new("acme.name.too_long", format!("the name is longer than {most} bytes"))
+//!     .public("most", most)
+//!     .private("name", "Robert");
+//! assert_eq!(long.to_string(), "the name is longer than 128 bytes");
+//! assert_eq!(
+//!     long.said().json(),
+//!     r#"{"id":"acme.name.too_long","arguments":{"most":128,"name":null}}"#
+//! );
+//! ```
+//!
+//! # A credential is no argument
+//!
+//! A value becomes an [`Argument`] by a conversion of its own type, and no
+//! type that holds a credential has one: `lunarlight-secret` says so of its
+//! own in an example that does not compile. There is none from whatever has
+//! a `Display`, which would take a credential's marker for a text.
+//!
+//! # The English
+//!
+//! The functions that make a crate's messages are written by
+//! `lunarlight-catalog` from the crate's `messages/en.toml`, and never by
+//! hand. What they write a value with is here, so that it is written the
+//! same in each: [`Whole::grouped`] with a comma between each three digits,
+//! and the `Display` of [`List`], [`Lasting`] and [`ByteSize`].
+//!
+//! The crate names nothing. The TypeScript package answers the same cases,
+//! in `vectors/said/`.
+
+#![forbid(unsafe_code)]
+// An overflow panics in a debug build and wraps in a release one, so each
+// sum is checked or saturating, and says why it cannot pass its bound.
+#![deny(clippy::arithmetic_side_effects)]
+
+mod argument;
+mod json;
+mod message;
+mod said;
+
+pub use argument::{Argument, ByteSize, Decimal, Instant, Lasting, List, Name, Whole};
+pub use message::{Message, Says};
+pub use said::{Given, Marking, Said};

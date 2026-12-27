@@ -28,8 +28,8 @@ mod rows;
 #[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord)]
 pub enum Layer {
     /// L0: `lines`, `glob`, `port`, `backoff`, `named`, `ip`, `cbor`,
-    /// `bytes`, `calendar`, `unicode`, `encoding` and `lock`, which name
-    /// nothing; a rank above them `clock`, `rand`, `shown`, `units`, `idna`
+    /// `bytes`, `calendar`, `unicode`, `encoding`, `lock` and `said`, which
+    /// name nothing; a rank above them `clock`, `rand`, `shown`, `units`, `idna`
     /// and `places`; and above those `secret`.
     Base,
     /// L1: `problem` and `directive`, which name none of the layer; a rank

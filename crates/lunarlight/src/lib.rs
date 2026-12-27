@@ -106,6 +106,9 @@ pub use lunarlight_port as port;
 #[cfg(feature = "rand")]
 pub use lunarlight_rand as rand;
 
+#[cfg(feature = "said")]
+pub use lunarlight_said as said;
+
 #[cfg(feature = "secret")]
 pub use lunarlight_secret as secret;
 

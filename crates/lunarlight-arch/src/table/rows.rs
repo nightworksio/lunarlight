@@ -101,6 +101,10 @@ pub(super) const ROWS: &[Component] = &[
     // server that clients reach with no proxy in front bounds. It counts a
     // client by `ip`'s ranges, a rank below it.
     at(1, core("lunarlight-places", Layer::Base)),
+    // What was said to a person: a message's id, its arguments and its
+    // English, which the error of every layer says itself through. It
+    // names nothing.
+    core("lunarlight-said", Layer::Base),
     // `http` converts its error into a `Problem` behind its `problem`
     // feature: `problem` names no crate of the layer, and every crate that
     // converts an error stands a rank above it.

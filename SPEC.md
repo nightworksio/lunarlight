@@ -239,7 +239,7 @@ Every editor of a structured text names its edits and refusals as
 
 ```
 L0 base      .0 lines · glob · port · backoff · named · ip · cbor · bytes
-                calendar · unicode · encoding · lock
+                calendar · unicode · encoding · lock · said
              .1 clock · rand · shown · units · idna · places
              .2 secret
 L1 values    .0 problem · directive
@@ -432,7 +432,7 @@ Each layer's components are described in a file of their own:
 - [L0 base](.docs/spec/l0.md) and [what a text is read
   by](.docs/spec/l0-text.md): `secret`, `clock`, `rand`, `port`, `lines`,
   `glob`, `shown`, `backoff`, `named`, `ip`, `cbor`, `units`, `bytes`,
-  `calendar`, `idna`, `encoding`, `unicode`, `lock`, `places`.
+  `calendar`, `idna`, `encoding`, `unicode`, `lock`, `places`, `said`.
 - [L1 values](.docs/spec/l1.md), [those that read and write a written
   form](.docs/spec/l1-formats.md), [versions, identifiers and
   URLs](.docs/spec/l1-names.md), [those that read an

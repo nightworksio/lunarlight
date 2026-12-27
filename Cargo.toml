@@ -139,6 +139,7 @@ lunarlight-rand = { path = "crates/lunarlight-rand" }
 lunarlight-re2 = { path = "crates/lunarlight-re2" }
 lunarlight-redact = { path = "crates/lunarlight-redact" }
 lunarlight-registry = { path = "crates/lunarlight-registry" }
+lunarlight-said = { path = "crates/lunarlight-said" }
 lunarlight-schedule = { path = "crates/lunarlight-schedule" }
 lunarlight-schema = { path = "crates/lunarlight-schema" }
 lunarlight-secret = { path = "crates/lunarlight-secret" }

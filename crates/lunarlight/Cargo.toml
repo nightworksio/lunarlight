@@ -69,6 +69,7 @@ base = [
   "places",
   "port",
   "rand",
+  "said",
   "secret",
   "shown",
   "unicode",
@@ -399,6 +400,7 @@ prose = ["dep:lunarlight-prose"]
 re2 = ["dep:lunarlight-re2"]
 redact = ["dep:lunarlight-redact"]
 registry = ["dep:lunarlight-registry"]
+said = ["dep:lunarlight-said"]
 schedule = ["dep:lunarlight-schedule"]
 schema = ["dep:lunarlight-schema"]
 secret = ["dep:lunarlight-secret"]
@@ -540,6 +542,7 @@ lunarlight-rand = { workspace = true, optional = true }
 lunarlight-re2 = { workspace = true, optional = true }
 lunarlight-redact = { workspace = true, optional = true }
 lunarlight-registry = { workspace = true, optional = true }
+lunarlight-said = { workspace = true, optional = true }
 lunarlight-schedule = { workspace = true, optional = true }
 lunarlight-schema = { workspace = true, optional = true }
 lunarlight-secret = { workspace = true, optional = true }

@@ -1899,6 +1899,7 @@ dependencies = [
  "lunarlight-re2",
  "lunarlight-redact",
  "lunarlight-registry",
+ "lunarlight-said",
  "lunarlight-schedule",
  "lunarlight-schema",
  "lunarlight-secret",
@@ -3850,6 +3851,14 @@ dependencies = [
  "lunarlight-version",
  "lunarlight-xml",
  "serde",
+ "serde_json",
+]
+
+[[package]]
+name = "lunarlight-said"
+version = "0.0.0"
+dependencies = [
+ "lunarlight-testkit",
  "serde_json",
 ]
 
