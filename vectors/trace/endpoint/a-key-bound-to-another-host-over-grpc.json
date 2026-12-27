@@ -1,0 +1,20 @@
+{
+  "component": "trace",
+  "case": "endpoint/a-key-bound-to-another-host-over-grpc",
+  "input": {
+    "encoding": "grpc",
+    "signal": "logs",
+    "url": "https://collector.example:4317",
+    "url_bound": null,
+    "key_bound": {
+      "name": "COLLECTOR_KEY",
+      "hosts": [
+        "other.example"
+      ],
+      "plain": false
+    }
+  },
+  "expect": {
+    "error": "misdirected"
+  }
+}

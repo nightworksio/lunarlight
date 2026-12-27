@@ -1,0 +1,20 @@
+{
+  "component": "trace",
+  "case": "endpoint/a-key-over-plain-http",
+  "input": {
+    "encoding": "json",
+    "signal": null,
+    "url": "http://collector.example/v1/traces",
+    "url_bound": null,
+    "key_bound": {
+      "name": "COLLECTOR_KEY",
+      "hosts": [
+        "collector.example"
+      ],
+      "plain": false
+    }
+  },
+  "expect": {
+    "error": "misdirected"
+  }
+}
