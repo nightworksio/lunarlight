@@ -51,8 +51,8 @@ impl<C: Send + Sync + 'static> Service<C> {
     /// The queue is a `lunarlight_queue`'s `KvQueue` over a KV store of
     /// Fastly's, made with `KvQueue::shared`: Fastly does not promise that of
     /// several writers one wins, so two requests may be handed one message at
-    /// once, and `KvQueue::new` refuses the store. The application's context
-    /// holds a clone it sends with.
+    /// once. `KvQueue::new` does not take the store, whose reads may be old too.
+    /// The application's context holds a clone it sends with.
     ///
     /// One in the program's memory ends with the request, so the application
     /// does not start over it.
