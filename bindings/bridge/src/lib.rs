@@ -33,6 +33,11 @@
 //!   renderings;
 //! - `egress`: the address check, where a connection may be made by a
 //!   policy, with the host's resolver asked through the question loop;
+//! - `hls`: an HLS playlist read within limits, every address in it found
+//!   and resolved, and the playlist written again with addresses replaced;
+//! - `http`: byte ranges alone, a `Range` written and read, a
+//!   `Content-Range` read, how a server answers a range, and what came back
+//!   held to what was asked;
 //! - `locale`: language tags, the ranges someone asks for,
 //!   `Accept-Language`, and how systems spell a language;
 //! - `messageformat`: reading, checking and writing translated messages,
@@ -49,6 +54,10 @@
 //!   the gate, the spellings of a value, the matching by shape, whether a
 //!   name is one of a set of keys and whether it is one left as a reference
 //!   beside it;
+//! - `schedule`: when a cron expression fires, and whether a quiet window
+//!   of every day or of chosen days holds, in a zone read from its file;
+//!   with `zones`, a zone by its name, from a time zone database a build
+//!   may leave out;
 //! - `secret`: a secret's value held as a handle, the one way a secret
 //!   crosses into the bridge: an operation's JSON names each it is handed
 //!   by its place, so no credential crosses as text, whether it is a key,
@@ -187,16 +196,29 @@ pub mod egress;
 mod failure;
 #[cfg(any(feature = "session", feature = "token", feature = "webauthn"))]
 mod handed;
+#[cfg(feature = "hls")]
+pub mod hls;
+#[cfg(feature = "http")]
+pub mod http;
 #[cfg(feature = "locale")]
 pub mod locale;
 #[cfg(feature = "messageformat")]
 pub mod messageformat;
-#[cfg(any(feature = "cassette", feature = "cloudevents", feature = "egress"))]
+#[cfg(any(
+    feature = "cassette",
+    feature = "cloudevents",
+    feature = "egress",
+    feature = "hls",
+    feature = "http",
+    feature = "schedule"
+))]
 mod object;
 #[cfg(feature = "problem")]
 pub mod problem;
 #[cfg(feature = "redact")]
 pub mod redact;
+#[cfg(feature = "schedule")]
+pub mod schedule;
 #[cfg(feature = "secret")]
 pub mod secret;
 #[cfg(feature = "session")]
@@ -247,6 +269,10 @@ const CARRIED: &[&str] = &[
     "doctor",
     #[cfg(feature = "egress")]
     "egress",
+    #[cfg(feature = "hls")]
+    "hls",
+    #[cfg(feature = "http")]
+    "http",
     #[cfg(feature = "locale")]
     "locale",
     #[cfg(feature = "messageformat")]
@@ -261,6 +287,8 @@ const CARRIED: &[&str] = &[
     "problem",
     #[cfg(feature = "redact")]
     "redact",
+    #[cfg(feature = "schedule")]
+    "schedule",
     #[cfg(feature = "secret")]
     "secret",
     #[cfg(feature = "session")]
@@ -279,6 +307,8 @@ const CARRIED: &[&str] = &[
     "webhook-id-token",
     #[cfg(feature = "webhook-sign")]
     "webhook-sign",
+    #[cfg(feature = "zones")]
+    "zones",
 ];
 
 /// The components this build carries, by name, each with its version, as
@@ -319,6 +349,8 @@ mod tests {
             (cfg!(feature = "cloudevents"), "cloudevents"),
             (cfg!(feature = "doctor"), "doctor"),
             (cfg!(feature = "egress"), "egress"),
+            (cfg!(feature = "hls"), "hls"),
+            (cfg!(feature = "http"), "http"),
             (cfg!(feature = "locale"), "locale"),
             (cfg!(feature = "messageformat"), "messageformat"),
             (cfg!(feature = "messageformat-dates"), "messageformat-dates"),
@@ -329,6 +361,7 @@ mod tests {
             ),
             (cfg!(feature = "problem"), "problem"),
             (cfg!(feature = "redact"), "redact"),
+            (cfg!(feature = "schedule"), "schedule"),
             (cfg!(feature = "secret"), "secret"),
             (cfg!(feature = "session"), "session"),
             (cfg!(feature = "statement"), "statement"),
@@ -338,6 +371,7 @@ mod tests {
             (cfg!(feature = "webhook"), "webhook"),
             (cfg!(feature = "webhook-id-token"), "webhook-id-token"),
             (cfg!(feature = "webhook-sign"), "webhook-sign"),
+            (cfg!(feature = "zones"), "zones"),
         ] {
             if on {
                 carried.insert(name.to_owned(), json!(super::VERSION));

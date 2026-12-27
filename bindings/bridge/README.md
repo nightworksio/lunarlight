@@ -35,6 +35,11 @@ binding carries the components it chooses:
   renderings;
 - `egress`: the address check, where a connection may be made by a
   policy, with the host's resolver asked through the question loop;
+- `hls`: an HLS playlist read within limits, every address in it found
+  and resolved, and the playlist written again with addresses replaced;
+- `http`: byte ranges alone, a `Range` written and read, a
+  `Content-Range` read, how a server answers a range, and what came back
+  held to what was asked;
 - `locale`: language tags, the ranges someone asks for,
   `Accept-Language`, and how systems spell a language;
 - `messageformat`: reading, checking and writing translated messages,
@@ -51,6 +56,10 @@ binding carries the components it chooses:
   the gate, the spellings of a value, the matching by shape, whether a
   name is one of a set of keys and whether it is one left as a reference
   beside it;
+- `schedule`: when a cron expression fires, and whether a quiet window
+  of every day or of chosen days holds, in a zone read from its file;
+  with `zones`, a zone by its name, from a time zone database a build
+  may leave out;
 - `secret`: a secret's value held as a handle, the one way a secret
   crosses into the bridge: an operation's JSON names each it is handed
   by its place, so no credential crosses as text, whether it is a key,

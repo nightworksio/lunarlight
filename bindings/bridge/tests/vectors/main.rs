@@ -24,6 +24,8 @@
         feature = "cloudevents",
         feature = "doctor",
         feature = "egress",
+        feature = "hls",
+        feature = "http",
         feature = "locale",
         feature = "messageformat",
         feature = "problem",
@@ -33,7 +35,8 @@
         feature = "token",
         feature = "trace",
         feature = "webauthn",
-        feature = "webhook"
+        feature = "webhook",
+        feature = "zones"
     )
 ))]
 mod surface {
@@ -49,6 +52,10 @@ mod doctor;
 #[cfg(test)]
 mod egress;
 #[cfg(test)]
+mod hls;
+#[cfg(test)]
+mod http;
+#[cfg(test)]
 mod locale;
 #[cfg(test)]
 mod messageformat;
@@ -56,6 +63,8 @@ mod messageformat;
 mod problem;
 #[cfg(test)]
 mod redact;
+#[cfg(test)]
+mod schedule;
 #[cfg(test)]
 mod session;
 #[cfg(test)]

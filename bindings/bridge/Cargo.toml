@@ -27,12 +27,13 @@ default = [
   "messageformat-numbers",
   "webhook-id-token",
   "webhook-sign",
+  "zones",
 ]
 base = ["secret"]
 edges = ["egress"]
-engines = ["messageformat", "redact", "session", "statement", "token", "webauthn", "webhook"]
+engines = ["hls", "messageformat", "redact", "session", "statement", "token", "webauthn", "webhook"]
 proof = ["cassette", "doctor"]
-values = ["cloudevents", "locale", "problem", "trace"]
+values = ["cloudevents", "http", "locale", "problem", "schedule", "trace"]
 cassette = [
   # The rules of a scrub are a redactor's, read as `redact` reads them, and
   # the host's clock is read as `redact` reads it.
@@ -64,6 +65,16 @@ egress = [
   # The dial and the WebSocket's handshake a policy judges.
   "dep:lunarlight-socket",
 ]
+# A playlist's address, which carries a credential where it is signed, is a
+# secret handle.
+hls = [
+  "secret",
+  "dep:lunarlight-hls",
+  # The bytes of an attribute's value written in hexadecimal.
+  "dep:lunarlight-encoding",
+]
+# The byte ranges alone, which read no credential.
+http = ["dep:lunarlight-http"]
 locale = ["dep:lunarlight-locale"]
 # The language tags a message is written for, read with the `locale`
 # component.
@@ -87,6 +98,9 @@ problem = ["dep:lunarlight-problem"]
 # standing against its limits, and the check that a request came from the
 # application's own pages, a form's token a secret handle.
 session = ["secret", "dep:lunarlight-rand", "dep:lunarlight-session"]
+# When an expression fires and whether a window holds, in a zone a host hands
+# over as the bytes of its file.
+schedule = ["dep:jiff", "dep:lunarlight-schedule"]
 secret = [
   # When a secret expires, which a host hands as a date's milliseconds.
   "dep:jiff",
@@ -179,6 +193,10 @@ webhook-sign = [
   "dep:lunarlight-rand",
   "lunarlight-webhook/sign",
 ]
+# A zone by its name, from the time zone database `jiff` bundles, about 230
+# KB. It is no part of `schedule` alone, so it is a feature of its own: a host
+# that has the database hands a zone's file over, and leaves this out.
+zones = ["schedule", "jiff/tzdb-bundle-always"]
 
 [dependencies]
 jiff = { workspace = true, optional = true }
@@ -193,6 +211,7 @@ lunarlight-crypto-rustcrypto = { workspace = true, optional = true, features = [
 lunarlight-doctor = { workspace = true, optional = true }
 lunarlight-egress = { workspace = true, optional = true }
 lunarlight-encoding = { workspace = true, optional = true }
+lunarlight-hls = { workspace = true, optional = true }
 lunarlight-http = { workspace = true, optional = true }
 lunarlight-locale = { workspace = true, optional = true }
 lunarlight-messageformat = { workspace = true, optional = true }
@@ -200,6 +219,7 @@ lunarlight-port = { workspace = true, optional = true }
 lunarlight-problem = { workspace = true, optional = true }
 lunarlight-rand = { workspace = true, optional = true }
 lunarlight-redact = { workspace = true, optional = true }
+lunarlight-schedule = { workspace = true, optional = true }
 lunarlight-secret = { workspace = true, optional = true }
 lunarlight-session = { workspace = true, optional = true }
 lunarlight-socket = { workspace = true, optional = true }

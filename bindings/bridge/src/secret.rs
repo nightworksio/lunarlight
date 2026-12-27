@@ -39,6 +39,7 @@ use jiff::{SignedDuration, Timestamp};
 #[cfg(any(
     feature = "doctor",
     feature = "egress",
+    feature = "hls",
     feature = "redact",
     feature = "webhook"
 ))]
@@ -128,6 +129,7 @@ impl Secret {
     #[cfg(any(
         feature = "doctor",
         feature = "egress",
+        feature = "hls",
         feature = "redact",
         feature = "session",
         feature = "token",
@@ -241,6 +243,7 @@ pub fn host(text: &str) -> Option<String> {
 #[cfg(any(
     feature = "doctor",
     feature = "egress",
+    feature = "hls",
     feature = "redact",
     feature = "webhook"
 ))]
@@ -258,6 +261,7 @@ pub(crate) enum Written {
 #[cfg(any(
     feature = "doctor",
     feature = "egress",
+    feature = "hls",
     feature = "redact",
     feature = "webhook"
 ))]
@@ -279,6 +283,7 @@ pub(crate) enum Piece {
 #[cfg(any(
     feature = "doctor",
     feature = "egress",
+    feature = "hls",
     feature = "redact",
     feature = "webhook"
 ))]
@@ -307,6 +312,7 @@ pub(crate) fn text(
 #[cfg(any(
     feature = "doctor",
     feature = "egress",
+    feature = "hls",
     feature = "redact",
     feature = "session",
     feature = "token",
@@ -331,6 +337,7 @@ pub(crate) fn handed<'a>(secrets: &[&'a Secret], place: usize) -> Result<&'a Sec
 #[cfg(any(
     feature = "doctor",
     feature = "egress",
+    feature = "hls",
     feature = "redact",
     feature = "session",
     feature = "token",
@@ -475,6 +482,7 @@ mod tests {
     #[cfg(any(
         feature = "doctor",
         feature = "egress",
+        feature = "hls",
         feature = "redact",
         feature = "webhook"
     ))]
