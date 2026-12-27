@@ -45,20 +45,6 @@ const SAID: readonly (readonly [string, TomlReason])[] = [
     ['unknown variant `', 'unknown_variant'],
 ];
 
-/** What each reason means. */
-export const TOML_SAYS: Readonly<Record<TomlReason, string>> = {
-    toml: 'the TOML reader refuses the file',
-    refused_setting: 'the program refuses the setting',
-    duplicate_key: 'a key is written twice',
-    unknown_field: 'a setting is not one that is read',
-    missing_field: 'a setting that is needed is missing',
-    duplicate_field: 'a setting is given twice',
-    invalid_type: 'a value is not of the type its setting takes',
-    invalid_value: 'a value is not one its setting takes',
-    invalid_length: 'a value holds more or fewer items than its setting takes',
-    unknown_variant: 'a value is not one of the names its setting takes',
-};
-
 /**
  * How the file's author puts each reason right, in one short sentence shown beside it. Like the
  * reason it quotes nothing of the file, nor of the reader's message, which may quote a value.

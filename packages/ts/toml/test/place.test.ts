@@ -7,7 +7,6 @@ import { TomlError } from '../src/index.ts';
 import {
     missingKey,
     TOML_FIXES,
-    TOML_SAYS,
     tomlPath,
     tomlPlace,
     tomlReason,
@@ -128,7 +127,7 @@ describe('a TOML reader refusal', () => {
     });
 
     test('says each reason in its own words', () => {
-        expect(TOML_SAYS).toEqual({
+        const says = {
             toml: 'the TOML reader refuses the file',
             refused_setting: 'the program refuses the setting',
             duplicate_key: 'a key is written twice',
@@ -139,13 +138,22 @@ describe('a TOML reader refusal', () => {
             invalid_value: 'a value is not one its setting takes',
             invalid_length: 'a value holds more or fewer items than its setting takes',
             unknown_variant: 'a value is not one of the names its setting takes',
-        });
+        } as const;
+        for (const [reason, sentence] of Object.entries(says)) {
+            const error = new TomlError(reason as keyof typeof says);
+            expect(error.message).toBe(sentence);
+            expect(error.said.id).toBe(`toml.reason.${reason}`);
+        }
         const refused = TomlError.refused('a = 1', { start: 4, end: 5 }, 'nothing serde says');
         expect([refused.reason, refused.kind, refused.message]).toEqual([
             'refused',
             'toml',
             'line 1, column 5: the TOML reader refuses the file',
         ]);
+        expect(JSON.parse(JSON.stringify(refused.said))).toEqual({
+            id: 'toml.placed',
+            arguments: { line: 1, column: 5, fault: { id: 'toml.reason.toml', arguments: {} } },
+        });
     });
 });
 

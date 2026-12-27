@@ -1,11 +1,12 @@
 // Why a TOML file is not read or not changed, and where.
 
-import { numbered, type Placed, placed, utf8, withSetting } from '@nightworksio/lunarlight-bytes';
+import { type Placed, placed, utf8, withSetting } from '@nightworksio/lunarlight-bytes';
+import type { Message, Said, Says } from '@nightworksio/lunarlight-said';
 
+import * as messages from './messages.ts';
 import {
     missingKey,
     TOML_FIXES,
-    TOML_SAYS,
     tomlPath,
     tomlPlace,
     tomlReason,
@@ -26,18 +27,28 @@ export type Kind =
 /** The name of a refusal, the same in every language: its kind's, or its reason's for `refused`. */
 export type Name = Exclude<Kind, 'refused'> | TomlReason;
 
-/** What each kind means, with the limit it went past where it has one. */
-const SAYS: Readonly<Record<Exclude<Kind, 'refused'>, (limit: number | undefined) => string>> = {
-    too_large: (limit) => `the file is longer than ${numbered(Number(limit), 'byte', 'bytes')}`,
-    too_many_lines: (limit) => `the file has more than ${numbered(Number(limit), 'line', 'lines')}`,
-    no_path: () => 'the path names no value',
-    mismatch: () => 'the path steps into a value of another kind',
-    key_exists: () => 'the table has that key already',
+/** What each kind says, with the limit it went past where it has one. */
+const SAID: Readonly<Record<Name, (limit: number) => Message>> = {
+    too_large: messages.kindTooLarge,
+    too_many_lines: messages.kindTooManyLines,
+    no_path: () => messages.kindNoPath(),
+    mismatch: () => messages.kindMismatch(),
+    key_exists: () => messages.kindKeyExists(),
+    toml: () => messages.reasonToml(),
+    refused_setting: () => messages.reasonRefusedSetting(),
+    duplicate_key: () => messages.reasonDuplicateKey(),
+    unknown_field: () => messages.reasonUnknownField(),
+    missing_field: () => messages.reasonMissingField(),
+    duplicate_field: () => messages.reasonDuplicateField(),
+    invalid_type: () => messages.reasonInvalidType(),
+    invalid_value: () => messages.reasonInvalidValue(),
+    invalid_length: () => messages.reasonInvalidLength(),
+    unknown_variant: () => messages.reasonUnknownVariant(),
 };
 
 /** Whether `name` is a reason a TOML reader or the program refuses a file for. */
 function reasoned(name: Name): name is TomlReason {
-    return Object.hasOwn(TOML_SAYS, name);
+    return Object.hasOwn(TOML_FIXES, name);
 }
 
 /**
@@ -50,7 +61,7 @@ function reasoned(name: Name): name is TomlReason {
  * file, so the message does not write it: the caller that shows it to the file's author asks for
  * it, as its steps or, with `withPath`, in the message.
  */
-export class TomlError extends Error {
+export class TomlError extends Error implements Says {
     override readonly name = 'TomlError';
     /** Why, as the Rust crate's `Error::reason` says it. */
     readonly reason: Kind;
@@ -82,6 +93,8 @@ export class TomlError extends Error {
     readonly #path: readonly string[] | undefined;
     /** The bound the file passed, for `too_large` and `too_many_lines`. */
     readonly limit: number | undefined;
+    /** What it says, in no language: its key path is in none of it. */
+    readonly said: Said;
     /**
      * How to put it right, for the file's author to read beside the message: a TOML reader's
      * refusal and a program's of a setting carry their reason's. Nothing for any other error.
@@ -94,8 +107,10 @@ export class TomlError extends Error {
      */
     constructor(name: Name, place?: Placed, path: readonly string[] = []) {
         const reader = reasoned(name);
-        const said = reader ? TOML_SAYS[name] : SAYS[name](place?.limit);
-        super(place === undefined ? said : `line ${place.line}, column ${place.column}: ${said}`);
+        const fault = SAID[name](place?.limit ?? 0);
+        const message =
+            place === undefined ? fault : messages.placed(place.line, place.column, fault);
+        super(message.english);
         this.reason = reader ? 'refused' : name;
         this.kind = name;
         this.at = place?.at;
@@ -103,6 +118,7 @@ export class TomlError extends Error {
         this.column = place?.column;
         this.#path = path.length === 0 ? undefined : [...path];
         this.limit = place?.limit;
+        this.said = message.said;
         this.fix = reader ? TOML_FIXES[name] : undefined;
     }
 
