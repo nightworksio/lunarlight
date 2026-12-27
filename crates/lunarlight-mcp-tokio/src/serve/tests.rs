@@ -59,6 +59,11 @@ impl Client {
     /// in its question is answered by the test, unless its arguments have it
     /// panic, `at once` or `later`.
     async fn greeted(server: Server, grace: Duration, room: usize) -> Self {
+        Self::greeted_in("2025-11-25", server, grace, room).await
+    }
+
+    /// The same, greeted in `revision`.
+    async fn greeted_in(revision: &str, server: Server, grace: Duration, room: usize) -> Self {
         let (near, far) = duplex(room);
         let (input, output) = split(far);
         let (ask, questions) = mpsc::unbounded_channel();
@@ -101,14 +106,14 @@ impl Client {
             notes,
             serving,
         };
+        let who = r#""capabilities":{},"clientInfo":{"name":"host","version":"1"}"#;
+        let params = format!(r#"{{"protocolVersion":"{revision}",{who}}}"#);
         client
-            .say(concat!(
-                r#"{"jsonrpc":"2.0","id":0,"method":"initialize","params":{"#,
-                r#""protocolVersion":"2025-11-25","capabilities":{},"#,
-                r#""clientInfo":{"name":"host","version":"1"}}}"#,
+            .say(&format!(
+                r#"{{"jsonrpc":"2.0","id":0,"method":"initialize","params":{params}}}"#
             ))
             .await;
-        assert!(client.read().await.contains("2025-11-25"));
+        assert!(client.read().await.contains(revision));
         client
             .say(r#"{"jsonrpc":"2.0","method":"notifications/initialized"}"#)
             .await;
@@ -243,6 +248,33 @@ async fn a_cancellation_drops_the_work_and_nothing_is_written_of_it() {
 }
 
 #[tokio::test]
+async fn a_question_cancelled_in_the_batch_that_asks_it_is_never_answered() {
+    // The one revision that has batches.
+    let server = offered(Limits::new());
+    let mut client = Client::greeted_in("2025-03-26", server, LONG, 4096).await;
+    client
+        .say(concat!(
+            r#"[{"jsonrpc":"2.0","id":8,"method":"tools/call","params":{"name":"echo"}},"#,
+            r#"{"jsonrpc":"2.0","method":"notifications/cancelled","params":{"requestId":8}},"#,
+            r#"{"jsonrpc":"2.0","id":9,"method":"ping"}]"#,
+        ))
+        .await;
+    assert_eq!(client.read().await, format!("[{}]", pong(9)));
+    // The work was dropped before it began, and the next is run as ever.
+    client.call(10, "add", "{}").await;
+    let question = client.question().await;
+    assert_eq!(question.name, "add");
+    question.answer.send(Outcome::Failed).unwrap();
+    assert!(client.read().await.contains(r#""id":10"#));
+    let notes = Arc::clone(&client.notes);
+    assert_eq!(client.closed().await, (vec![], Ended::Input));
+    assert!(
+        notes.lock().unwrap().is_empty(),
+        "a cancellation is no fault"
+    );
+}
+
+#[tokio::test]
 async fn no_more_run_at_once_than_the_limits_let_a_session_hold() {
     let limits = Limits::new().pending(1);
     let mut client = Client::greeted(offered(limits), LONG, 4096).await;
@@ -259,7 +291,7 @@ async fn no_more_run_at_once_than_the_limits_let_a_session_hold() {
 }
 
 #[tokio::test]
-async fn progress_and_a_list_that_changed_are_told_before_the_answer() {
+async fn progress_that_rises_is_told_before_the_answer() {
     let mut client = Client::usual().await;
     client.call(7, "echo", "{}").await;
     let question = client.question().await;
@@ -275,11 +307,18 @@ async fn progress_and_a_list_that_changed_are_told_before_the_answer() {
     let one = progress(r#""progress":1,"total":4,"message":"one""#);
     assert_eq!(client.read().await, one);
     assert_eq!(client.read().await, progress(r#""progress":2"#));
-    assert_eq!(client.read().await, told(7, "a"));
+    assert_eq!(client.closed().await, (vec![told(7, "a")], Ended::Input));
+}
 
-    // The caller outlives its request, and what it offers is the server.
-    // Work that is under way is answered as the server it was asked of has it,
-    // whose tool promised more than a text.
+#[tokio::test]
+async fn what_is_under_way_as_a_list_changes_is_held_to_the_server_it_was_asked_of() {
+    let mut client = Client::usual().await;
+    client.call(7, "echo", "{}").await;
+    let question = client.question().await;
+    question.answer.send(text("a")).unwrap();
+    assert_eq!(client.read().await, told(7, "a"));
+    // The caller outlives its request, and what it offers is the server from
+    // here on. The tool under way promised more than a text, and is not in it.
     let third = Server::new(Info::new("acme", "2"), Limits::new())
         .changing()
         .tool(Tool::new("third", r#"{"type":"object"}"#))
