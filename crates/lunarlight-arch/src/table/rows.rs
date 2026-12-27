@@ -647,6 +647,12 @@ pub(super) const ROWS: &[Component] = &[
     // written through `files`' port, a rank below it, and marked as
     // `config` marks a file that is wholly the caller's.
     at(1, core("lunarlight-daemon", Layer::Edges)),
+    // The managers' own programs run on this machine, with the definitions
+    // in a directory `files-std` keeps, a rank below it as the daemon is.
+    at(
+        2,
+        adapter("lunarlight-daemon-std", Layer::Edges, "lunarlight-daemon"),
+    ),
     // Messages of an application's own type, tried again by the rule `pace`
     // decides failed work by, and marked as done in `store`'s keys and
     // values or kept in a table of its SQL. Its table is tested over SQLite,

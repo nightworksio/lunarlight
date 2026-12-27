@@ -438,3 +438,6 @@ pub use lunarlight_files_forge as files_forge;
 
 #[cfg(feature = "claim-std")]
 pub use lunarlight_claim_std as claim_std;
+
+#[cfg(feature = "daemon-std")]
+pub use lunarlight_daemon_std as daemon_std;

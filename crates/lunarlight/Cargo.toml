@@ -49,6 +49,7 @@ default = [
   "files-r2",
   "files-forge",
   "claim-std",
+  "daemon-std",
 ]
 # A layer turns on its core crates. The layers below come in only as those
 # crates name them, and an adapter only by its own feature.
@@ -198,6 +199,7 @@ crawl = ["dep:lunarlight-crawl"]
 crypto = ["dep:lunarlight-crypto", "lunarlight-crypto/password"]
 csv = ["dep:lunarlight-csv"]
 daemon = ["dep:lunarlight-daemon"]
+daemon-std = ["dep:lunarlight-daemon-std"]
 crypto-rustcrypto = [
   "dep:lunarlight-crypto-rustcrypto",
   "lunarlight-crypto-rustcrypto/ecdh",
@@ -462,6 +464,7 @@ lunarlight-csv = { workspace = true, optional = true }
 lunarlight-crypto-rustcrypto = { workspace = true, optional = true }
 lunarlight-crypto-webcrypto = { workspace = true, optional = true }
 lunarlight-daemon = { workspace = true, optional = true }
+lunarlight-daemon-std = { workspace = true, optional = true }
 lunarlight-directive = { workspace = true, optional = true }
 lunarlight-dom = { workspace = true, optional = true }
 lunarlight-doctor = { workspace = true, optional = true }

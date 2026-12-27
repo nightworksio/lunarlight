@@ -1,0 +1,29 @@
+[package]
+name = "lunarlight-daemon-std"
+description = "A program kept running by the manager of this machine: systemctl, launchctl or schtasks run, and which of them this machine has"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+repository.workspace = true
+authors.workspace = true
+publish.workspace = true
+
+[dependencies]
+lunarlight-clock.workspace = true
+lunarlight-daemon.workspace = true
+# The directory the definitions are written in.
+lunarlight-files-std.workspace = true
+# What the system said of a failure, with any credential it quoted taken out.
+lunarlight-secret.workspace = true
+
+# The number of the person whose agents launchd keeps.
+[target.'cfg(unix)'.dependencies]
+rustix = { workspace = true, features = ["process"] }
+
+[dev-dependencies]
+# A future polled once, and a timer for an installer no test waits on.
+lunarlight-testkit = { workspace = true, features = ["clock"] }
+
+[lints]
+workspace = true

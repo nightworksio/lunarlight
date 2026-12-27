@@ -61,6 +61,7 @@ lunarlight-csv = { path = "crates/lunarlight-csv" }
 # names `ci`, and one that runs checks alone, as Moth's readiness does,
 # builds none of them.
 lunarlight-daemon = { path = "crates/lunarlight-daemon" }
+lunarlight-daemon-std = { path = "crates/lunarlight-daemon-std" }
 lunarlight-directive = { path = "crates/lunarlight-directive" }
 lunarlight-dom = { path = "crates/lunarlight-dom" }
 lunarlight-doctor = { path = "crates/lunarlight-doctor", default-features = false }

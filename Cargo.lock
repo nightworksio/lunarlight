@@ -1839,6 +1839,7 @@ dependencies = [
  "lunarlight-crypto-webcrypto",
  "lunarlight-csv",
  "lunarlight-daemon",
+ "lunarlight-daemon-std",
  "lunarlight-directive",
  "lunarlight-doctor",
  "lunarlight-dom",
@@ -2462,6 +2463,18 @@ dependencies = [
  "lunarlight-xml",
  "serde",
  "serde_json",
+]
+
+[[package]]
+name = "lunarlight-daemon-std"
+version = "0.0.0"
+dependencies = [
+ "lunarlight-clock",
+ "lunarlight-daemon",
+ "lunarlight-files-std",
+ "lunarlight-secret",
+ "lunarlight-testkit",
+ "rustix",
 ]
 
 [[package]]

@@ -16,6 +16,9 @@
 # Windows' locks are other calls than Unix's. Its tests run processes that
 # take turns at one claim, and end one that holds it.
 #
+# lunarlight-daemon-std installs a program with Task Scheduler, asks after it
+# and removes it again, which nothing but Windows can say it does.
+#
 # lunarlight-open starts another program there to open a page. No test of
 # its opens a browser.
 set -euo pipefail
@@ -24,6 +27,7 @@ cd "$(dirname "$0")/../.."
 
 crates=(
   lunarlight-claim-std
+  lunarlight-daemon-std
   lunarlight-files-std
   lunarlight-open
 )
