@@ -125,8 +125,9 @@ the key it had.
 
 `Engine::run_due` runs the instances of the workflows it is given alone:
 one of another name waits until a version that has it runs, however long.
-`Engine::run_due_saying` tells once an hour how many are due so, and of
-which workflows, since one taken out too early shows by nothing else.
+`Engine::run_due_saying` tells once an hour how many are due so, of which
+workflows, and which it was given: one taken out too early shows by nothing
+else, and one of another application over the same store is no fault.
 
 No run is told that a body changed. A record of a step the body does not
 ask for is passed over, so an older copy may end an instance without the

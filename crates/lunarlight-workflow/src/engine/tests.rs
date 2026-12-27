@@ -177,7 +177,7 @@ fn an_instance_of_a_workflow_the_application_has_not_waits_for_a_version_that_ha
     let say = |said: &str| told.lock().unwrap().push(said.to_owned());
     let without = || answered(engine.run_due_saying(&Workflows::new(), &say)).unwrap();
     // It is told of at the first pass, and then once an hour.
-    let said = "2 due of workflows this version has not, and which wait for a version that has them: `orders` 2";
+    let said = "2 due of workflows that only an application which has them runs: `orders` 2; this one has none";
     assert_eq!(without(), Ok(Ran::default()));
     assert_eq!(*told.lock().unwrap(), [said]);
     shared.clock.advance(Duration::from_mins(59));

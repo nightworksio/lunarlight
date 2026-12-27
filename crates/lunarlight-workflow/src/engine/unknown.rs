@@ -14,6 +14,7 @@ use lunarlight_store::{Kv, StoreError};
 
 use super::ledger::millis_text;
 use super::{Engine, Kept, ROOT};
+use crate::name::WorkflowName;
 use crate::workflow::Workflows;
 
 /// The second part of the key of every workflow's name, which no workflow's
@@ -30,16 +31,27 @@ fn at(workflow: &str) -> Vec<String> {
     [ROOT, NAMES, workflow].map(str::to_owned).to_vec()
 }
 
-/// The instant from which the instances of a name may be counted again, in
-/// milliseconds, as `value` keeps it: at once where it keeps none.
-fn from(value: &[u8]) -> i64 {
+/// Whether the instances of a name are left alone at `now`, as `value` keeps
+/// the instant they are left alone until, in milliseconds.
+///
+/// An instant further off than any runner writes by a clock that is right is
+/// one whose clock was ahead, and leaves them alone no longer.
+fn left_alone(value: &[u8], now: i64) -> bool {
     let text = std::str::from_utf8(value).ok();
-    text.and_then(|text| text.parse().ok()).unwrap_or(0)
+    let until: Option<i64> = text.and_then(|text| text.parse().ok());
+    until.is_some_and(|until| until > now && until <= now.saturating_add(LEFT_ALONE))
+}
+
+/// Each of `names` between backticks, one after the other.
+fn quoted<'a>(names: impl Iterator<Item = &'a str>) -> String {
+    let quoted: Vec<String> = names.map(|name| format!("`{name}`")).collect();
+    quoted.join(", ")
 }
 
 /// What an operator is told of `due`, how many instances are due of each
-/// workflow this version has not.
-fn told(due: &BTreeMap<String, usize>) -> String {
+/// workflow that is none of `workflows`. Another application over the same
+/// store may have it, so the sentence says which this one has.
+fn told(due: &BTreeMap<String, usize>, workflows: &Workflows) -> String {
     let number = due
         .values()
         .fold(0_usize, |sum, one| sum.saturating_add(*one));
@@ -47,8 +59,12 @@ fn told(due: &BTreeMap<String, usize>) -> String {
         .iter()
         .map(|(name, one)| format!("`{name}` {one}"))
         .collect();
+    let mut has = quoted(workflows.names().map(WorkflowName::as_str));
+    if has.is_empty() {
+        has.push_str("none");
+    }
     format!(
-        "{number} due of workflows this version has not, and which wait for a version that has them: {}",
+        "{number} due of workflows that only an application which has them runs: {}; this one has {has}",
         named.join(", ")
     )
 }
@@ -79,7 +95,7 @@ where
         // Those counted before the store went away are told of all the same,
         // as they are left alone from here on.
         if !due.is_empty() {
-            say(&told(&due));
+            say(&told(&due, workflows));
         }
         counted
     }
@@ -96,7 +112,7 @@ where
         for pair in self.kv.list(&names).await? {
             let name = pair.key.last().map(String::as_str).unwrap_or_default();
             let known = workflows.names().any(|known| known.as_str() == name);
-            if known || from(&pair.value) > now {
+            if known || left_alone(&pair.value, now) {
                 continue;
             }
             let kept = self.kv.get(&pair.key).await?;

@@ -405,10 +405,12 @@ where
     /// that an operator is to know of: one that waits for a version that reads
     /// it, at each pass that could not; and one that came to its end with
     /// records of steps its run did not ask for, which
-    /// [`unasked`](Self::unasked) answers after. And once an hour a sentence says
-    /// how many are due of workflows that are none of `workflows`, and of which:
-    /// nothing runs those until a version that has the workflow does. A sentence names the instance, its
-    /// workflow and its steps, and never a value.
+    /// [`unasked`](Self::unasked) answers after.
+    ///
+    /// And once an hour a sentence says how many are due of workflows that are
+    /// none of `workflows`, of which, and which `workflows` are: only an
+    /// application or a version that has the workflow runs those. A sentence
+    /// names the instance, its workflow and its steps, and never a value.
     ///
     /// # Errors
     ///

@@ -171,11 +171,11 @@ fn an_input_this_version_cannot_read_waits_too() {
     assert_eq!(*log.lock().unwrap(), Vec::<String>::new());
 }
 
-/// What a pass says of one instance of `workflow` that is due, where it was
-/// not given that workflow.
-fn one_unknown(workflow: &str) -> String {
+/// What a pass that was given `has` says of one instance of `workflow` that is
+/// due, where it was not given that workflow.
+fn one_unknown(workflow: &str, has: &str) -> String {
     format!(
-        "1 due of workflows this version has not, and which wait for a version that has them: `{workflow}` 1"
+        "1 due of workflows that only an application which has them runs: `{workflow}` 1; this one has {has}"
     )
 }
 
@@ -188,7 +188,10 @@ fn only_the_workflows_a_pass_was_not_given_are_told_of() {
     let created = answered(engine.create(&refunds, &id("r-1"), b"input".to_vec()));
     assert_eq!(created.unwrap(), Ok(Started::Created));
     let (ran, told) = passed(&engine, &workflows(&log, Duration::ZERO, None));
-    assert_eq!((ran.done, told), (1, vec![one_unknown("refunds")]));
+    assert_eq!(
+        (ran.done, told),
+        (1, vec![one_unknown("refunds", "`orders`")])
+    );
 }
 
 #[test]
@@ -211,5 +214,23 @@ fn of_runners_that_count_at_once_the_one_that_wrote_first_tells() {
     assert!(told.lock().unwrap().is_empty());
     // One alone tells.
     let (_, said) = passed(&shared.engine("b"), &none);
-    assert_eq!(said, [one_unknown("orders")]);
+    assert_eq!(said, [one_unknown("orders", "none")]);
+}
+
+#[test]
+fn a_runner_whose_clock_is_ahead_silences_no_other_for_longer_than_an_hour() {
+    let shared = Shared::new();
+    let engine = shared.engine("a");
+    started(&engine, "o-1");
+    let ahead = Shared {
+        kv: Arc::clone(&shared.kv),
+        clock: FakeClock::default(),
+    };
+    ahead.clock.advance(Duration::from_hours(24));
+    let none = Workflows::new();
+    let said = [one_unknown("orders", "none")];
+    assert_eq!(passed(&ahead.engine("b"), &none).1, said);
+    assert_eq!(passed(&engine, &none).1, said);
+    // What this one wrote holds for its hour.
+    assert_eq!(passed(&engine, &none).1, Vec::<String>::new());
 }
