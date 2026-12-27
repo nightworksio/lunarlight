@@ -24,7 +24,7 @@ impl Explain for Error {
             Self::SlotTooLong { .. } => (unwritten, messages::glob_todo_slot_too_long()),
             other => (messages::glob_means_unmatched(), matched(*other)),
         };
-        Problem::saying(code, &messages::glob_what(), &means, &todo).with_detail(&self.to_string())
+        Problem::saying(code, &messages::glob_what(), &means, &todo).detailed(self)
     }
 }
 
