@@ -70,7 +70,13 @@ export function opensPath(unit: string): boolean {
     return '/?#'.includes(unit);
 }
 
-/** The logins in a text, each asked for by where an address's `://` ends, for places that only grow. */
+/**
+ * The logins in a text, each asked for by where an address's `://` ends, for places that only grow.
+ *
+ * Where a segment ends is asked ahead of them. After an escaped `@` that closes no login, since it
+ * stands in what a segment is given, an address that opens in front of it is read on from there, so
+ * it may lose more than its login, and never less.
+ */
 export class Logins {
     readonly #text: string;
     readonly #paths: Ahead;

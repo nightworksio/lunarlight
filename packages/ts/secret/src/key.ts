@@ -81,7 +81,7 @@ export const KEY_PREFIXES: Readonly<Record<string, Body>> = {
     shpss_: { joints: '', least: 32 },
     'sk-': { joints: '', least: 32 },
     'sk-admin-': { joints: '_-', least: 20 },
-    'sk-ant-': { joints: '_-', least: 25 },
+    'sk-ant-': { joints: '_-', least: 20 },
     'sk-proj-': { joints: '_-', least: 20 },
     'sk-svcacct-': { joints: '_-', least: 20 },
     sk_live_: { joints: '', least: 10 },
@@ -98,12 +98,18 @@ export const KEY_PREFIXES: Readonly<Record<string, Body>> = {
     'ya29.': { joints: '._-', least: 10 },
 };
 
+/**
+ * Those of {@link KEY_PREFIXES} after which a key says its kind and version, `api03-`, before what is
+ * counted. Without them, `sk-ant-` opens a slug.
+ */
+export const KEY_KINDED: readonly string[] = ['sk-ant-'];
+
 /** A word that opens so. Of a pattern's own characters, the prefixes hold a `.` alone. */
 const PREFIXED = new RegExp(
     `(?<![A-Za-z0-9])(?:${Object.entries(KEY_PREFIXES)
         .map(
             ([prefix, { joints, least }]) =>
-                `${prefix.replace('.', '[.]')}[A-Za-z0-9${joints}]{${String(least)}}`,
+                `${prefix.replace('.', '[.]')}${KEY_KINDED.includes(prefix) ? '[a-z]{2,8}[0-9]{2}-' : ''}[A-Za-z0-9${joints}]{${String(least)}}`,
         )
         .join('|')})`,
 );
@@ -116,15 +122,18 @@ const JOINT = new RegExp(`[${JOINTS}]`);
 /**
  * Whether `text` reads as a key rather than as a name: it opens a word with what a vendor's keys open
  * with, or a run of ASCII letters and digits in it, with `-`, `_`, `:`, `.`, `=` and `+` between
- * them, is drawn at random, or all its runs together are. Another character, a `!` or an `é`, ends a
- * run, and hides none.
+ * them, is drawn at random, or all its runs together are. Another character, a `!` or an `é`,
+ * percent-encoded or not, ends a run, and hides none.
  *
  * `afterACommitWord` is whether forty hexadecimal digits in it are a commit's hash.
  */
 export function readsAsKey(text: string, afterACommitWord = false): boolean {
-    const runs = text.split(FOREIGN).filter((run) => run !== '');
+    // An escape of a byte past ASCII is a part of a letter, as in `Universit%C3%A9`, and its digits
+    // are none of the text's.
+    const parted = text.replace(/%[89A-F][0-9A-F]/gi, ' ');
+    const runs = parted.split(FOREIGN).filter((run) => run !== '');
     return (
-        PREFIXED.test(text) ||
+        PREFIXED.test(parted) ||
         [...runs, runs.join('_')].some((run) => isDrawn(run, afterACommitWord))
     );
 }

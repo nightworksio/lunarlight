@@ -18,7 +18,7 @@ import {
     same,
     withoutSecrets,
 } from '../src/index.ts';
-import { KEY_LENGTH, KEY_PIECES, KEY_PREFIXES } from '../src/key.ts';
+import { KEY_KINDED, KEY_LENGTH, KEY_PIECES, KEY_PREFIXES } from '../src/key.ts';
 import { SECRET_HEADERS } from '../src/login.ts';
 import { COMMIT_WORDS, KEY_NAMES, SEGMENT_WORDS } from '../src/names.ts';
 import { answer, places, templated } from './answer.ts';
@@ -137,6 +137,7 @@ test('the words that name a credential in a path are the Rust crate’s', () => 
     expect(SEGMENT_WORDS).toEqual(tables('secret')['SEGMENT_WORDS']);
     expect(KEY_PIECES).toEqual(tables('secret')['KEY_PIECES']);
     expect(KEY_PREFIXES).toEqual(tables('secret')['KEY_PREFIXES']);
+    expect(KEY_KINDED).toEqual(tables('secret')['KEY_KINDED']);
     expect(KEY_NAMES).toEqual(tables('secret')['KEY_NAMES']);
     expect(COMMIT_WORDS).toEqual(tables('secret')['COMMIT_WORDS']);
 });
