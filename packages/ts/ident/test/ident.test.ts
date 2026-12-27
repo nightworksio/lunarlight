@@ -105,6 +105,13 @@ describe('an error', () => {
         expect(says('national')).toBe(
             'it is not written in international form, and is no national number where it is read',
         );
+        expect(JSON.parse(JSON.stringify(new IdentError('iban', 'check').said))).toEqual({
+            id: 'ident.refused',
+            arguments: {
+                scheme: { id: 'ident.scheme.iban', arguments: {} },
+                fault: { id: 'ident.kind.check', arguments: {} },
+            },
+        });
         expect(called('vat')).toBe('VAT number');
         expect(called('kvk')).toBe('KvK number');
     });

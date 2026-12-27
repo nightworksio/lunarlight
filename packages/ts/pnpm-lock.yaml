@@ -689,6 +689,9 @@ importers:
       '@nightworksio/lunarlight-calendar':
         specifier: workspace:^
         version: link:../calendar
+      '@nightworksio/lunarlight-said':
+        specifier: workspace:^
+        version: link:../said
 
   idna:
     dependencies:
