@@ -396,6 +396,32 @@ pub unsafe extern "C" fn lunarlight_redact_spellings(
     })
 }
 
+/// Whether one of the keys written at `keys`, as the keys of rules are, is
+/// the text at `name`: whether that name alone says that what is under it is
+/// to be removed.
+///
+/// # Safety
+///
+/// Each pointer is null or valid for what it is, as of every function.
+#[unsafe(no_mangle)]
+pub unsafe extern "C" fn lunarlight_redact_holds(
+    keys: *const u8,
+    keys_len: usize,
+    name: *const u8,
+    name_len: usize,
+    out: Option<&mut MaybeUninit<bool>>,
+    failure: Option<&mut MaybeUninit<LunarlightFailure>>,
+) -> LunarlightStatus {
+    called(failure, || {
+        let out = place(out)?;
+        // SAFETY: the caller lends `keys_len` bytes at `keys`.
+        let keys = unsafe { text(keys, keys_len) }?;
+        // SAFETY: the caller lends `name_len` bytes at `name`.
+        let name = unsafe { text(name, name_len) }?;
+        Ok(told(out, redact::holds(keys, name)?))
+    })
+}
+
 /// Whether the bytes at `name` are plainly the name of a secret and no
 /// secret, one a redactor leaves as a reference: words of capitals, each with
 /// digits after it or none, or of digits alone, joined by `_`, beginning with

@@ -9,7 +9,7 @@
 
 use crate::surface::Failure;
 use crate::surface::redact::{
-    Alike, Gate, Learned, Redactor, Stream, Told, is_reference, spellings,
+    Alike, Gate, Learned, Redactor, Stream, Told, holds, is_reference, spellings,
 };
 use crate::surface::secret::Secret;
 use jiff::Timestamp;
@@ -271,6 +271,8 @@ fn answer(input: &Value) -> Result<Value, Failure> {
         }));
     } else if let Some(name) = input["reference"].as_str() {
         return Ok(json!({ "is": is_reference(name.as_bytes()) }));
+    } else if let Some(name) = input["holds"].as_str() {
+        return Ok(json!({ "is": holds(&input["keys"].to_string(), name)? }));
     } else if input.get("gate").is_some() {
         return gated(input);
     } else if let Some(given) = input.get("alike") {

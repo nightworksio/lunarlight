@@ -20,7 +20,9 @@ use lunarlight_c::redact::{
 use lunarlight_c::secret::LunarlightSecrets;
 use serde_json::{Value, json};
 
-use super::surface::redact::{Alike, Gate, Learned, Redactor, Told, is_reference, spellings};
+use super::surface::redact::{
+    Alike, Gate, Learned, Redactor, Told, holds, is_reference, spellings,
+};
 use super::surface::secret::Secret;
 use super::surface::{self, called, checked};
 use super::{NOT_UTF8, NOWHERE, answered, declined, nowhere, said};
@@ -95,6 +97,10 @@ fn the_shapes_that_ship_and_the_spellings_are_the_bridge_s() {
     assert_eq!(spellings("é", true), bridge::spellings("é", true));
     for name in [&b"SERVER_TOKEN"[..], b"server_token", b"", b"\xff"] {
         assert_eq!(is_reference(name), bridge::is_reference(name));
+    }
+    let keys = r#"[{ "set": "credentials" }]"#;
+    for (keys, name) in [(keys, "DB_PASSWORD"), (keys, "count"), ("{", "password")] {
+        assert_eq!(holds(keys, name), bridge::holds(keys, name));
     }
 }
 

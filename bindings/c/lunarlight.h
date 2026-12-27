@@ -1233,6 +1233,20 @@ enum LunarlightStatus lunarlight_redact_spellings(const uint8_t *value,
                                                   struct LunarlightBuffer *out,
                                                   struct LunarlightFailure *failure);
 
+// Whether one of the keys written at `keys`, as the keys of rules are, is
+// the text at `name`: whether that name alone says that what is under it is
+// to be removed.
+//
+// # Safety
+//
+// Each pointer is null or valid for what it is, as of every function.
+enum LunarlightStatus lunarlight_redact_holds(const uint8_t *keys,
+                                              size_t keys_len,
+                                              const uint8_t *name,
+                                              size_t name_len,
+                                              bool *out,
+                                              struct LunarlightFailure *failure);
+
 // Whether the bytes at `name` are plainly the name of a secret and no
 // secret, one a redactor leaves as a reference: words of capitals, each with
 // digits after it or none, or of digits alone, joined by `_`, beginning with
