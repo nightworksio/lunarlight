@@ -91,9 +91,14 @@ fn posted(app: &App<()>, body: &str) -> (u16, String) {
 
 /// The start of the document of a body that is off at `places`.
 fn blank(places: &str) -> String {
-    format!(
+    let (count, _) = places.split_once(' ').unwrap();
+    let head = format!(
         r#"{{"type":"about:blank","title":"Unprocessable Entity","status":422,"detail":"the body is off its type at {places}","kind":"invalid_body","#
-    )
+    );
+    let title = r#"{"id":"moth.title.unprocessable_entity","arguments":{}}"#;
+    let detail =
+        format!(r#"{{"id":"moth_contract.refused.type.at","arguments":{{"places":{count}}}}}"#);
+    format!(r#"{head}"message":{{"title":{title},"detail":{detail}}},"#)
 }
 
 #[test]
@@ -304,7 +309,10 @@ fn a_body_past_the_schema_s_limits_is_answered_with_no_place() {
         concat!(
             r#"{"type":"about:blank","title":"Unprocessable Entity","status":422,"#,
             r#""detail":"the body cannot be held to its type within the limits","#,
-            r#""kind":"unchecked_body","errors":[],"errors_cut":true}"#
+            r#""kind":"unchecked_body","message":{"#,
+            r#""title":{"id":"moth.title.unprocessable_entity","arguments":{}},"#,
+            r#""detail":{"id":"moth_contract.refused.unchecked","arguments":{}}},"#,
+            r#""errors":[],"errors_cut":true}"#
         )
     );
 }
@@ -548,6 +556,23 @@ fn what_a_body_is_refused_as_says_no_more_than_a_count() {
         by: By::Schema,
     };
     assert_eq!(two.to_string(), "the body is off its type at 2 places");
+    let ruled = |places, cut| Invalid {
+        places,
+        cut,
+        by: By::Rules,
+    };
+    assert_eq!(
+        ruled(1, false).to_string(),
+        "the body breaks the rules of its route at 1 place"
+    );
+    assert_eq!(
+        ruled(1, true).to_string(),
+        "the body breaks the rules of its route at more than 1 place"
+    );
+    assert_eq!(
+        ruled(32, true).to_string(),
+        "the body breaks the rules of its route at more than 32 places"
+    );
     let untyped = Untyped {
         name: "Note",
         format: None,

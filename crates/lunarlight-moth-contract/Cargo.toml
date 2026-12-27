@@ -36,6 +36,8 @@ lunarlight-named.workspace = true
 # The future a rule that asks a store answers, boxed.
 lunarlight-port.workspace = true
 lunarlight-problem = { workspace = true, optional = true }
+# What a refused body is told of as: a message's id and its English.
+lunarlight-said.workspace = true
 # The types read as one schema, its model, two models compared, and a
 # body held to its type at every place.
 lunarlight-schema.workspace = true

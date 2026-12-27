@@ -208,6 +208,9 @@ mod format;
 mod keyed;
 mod keyword;
 mod media;
+// Written by the generator, and laid out as it lays a file out.
+#[rustfmt::skip]
+mod messages;
 mod moved;
 mod openapi;
 mod operation;
@@ -247,3 +250,12 @@ pub use operation::{Declined, Form, Held, Method, Operation, Query, Refusal, Suc
 pub use rule::{Ask, Asking, Faults, Ruled, Rules};
 pub use typed::{Described, Typed, Types};
 pub use valid::{INVALID, Invalid, MOST_PLACES, MOST_PLACES_BYTES, UNCHECKED, Unchecked, Valid};
+
+/// The files of this crate's catalog, each its name and its text, for
+/// `lunarlight_catalog::Catalog::read`. By it an application puts
+/// a body that was refused into its reader's language.
+pub const MESSAGES: [(&str, &str); 3] = [
+    ("catalog.toml", include_str!("../messages/catalog.toml")),
+    ("en.toml", include_str!("../messages/en.toml")),
+    ("nl.toml", include_str!("../messages/nl.toml")),
+];

@@ -137,6 +137,8 @@ let app = App::new(()).post("/notes", write)?;
  "errors_cut":false}
 ```
 
+- `message`, left out here, says what `title` and `detail` do in no language:
+  the id of each and its arguments.
 - `pointer` is the JSON Pointer of the value in the body, and `reason`
   the keyword of the schema it does not meet. A member that is required
   and missing is a place of its own.

@@ -9,9 +9,11 @@ use std::sync::{Arc, Mutex, PoisonError};
 use http::StatusCode;
 use lunarlight_json::{New, Pointer};
 use lunarlight_moth::{Extract, FeatureRefusal, Incoming, Json, Need, Refusal, Wiring};
+use lunarlight_said::Sentence;
 use lunarlight_schema::{Every, Failure, Schema};
 
 use crate::format::{Unknown, unknown};
+use crate::messages;
 use crate::places::{By, Places, placed};
 use crate::typed::{Typed, Types};
 
@@ -65,6 +67,8 @@ pub const UNCHECKED: &str = "unchecked_body";
 ///  "errors_cut":false}
 /// ```
 ///
+/// - `message` says what `title` and `detail` do in no language, and is left
+///   out here.
 /// - `errors` holds each place: `pointer`, the JSON Pointer (RFC 6901) of
 ///   the value in the body, and `reason`, the keyword of the schema it
 ///   does not meet there. A member that is required and not there is a
@@ -237,28 +241,25 @@ impl Invalid {
     }
 }
 
-impl fmt::Display for Invalid {
-    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
-        let more = if self.cut { "more than " } else { "" };
-        let places = if self.places == 1 { "place" } else { "places" };
-        let off = match self.by {
-            By::Schema => "is off its type",
-            By::Rules => "breaks the rules of its route",
-        };
-        write!(f, "the body {off} at {more}{} {places}", self.places)
+impl Invalid {
+    pub(crate) fn message(&self) -> Sentence<'static> {
+        match (self.by, self.cut) {
+            (By::Schema, false) => messages::refused_type_at(self.places),
+            (By::Schema, true) => messages::refused_type_beyond(self.places),
+            (By::Rules, false) => messages::refused_rules_at(self.places),
+            (By::Rules, true) => messages::refused_rules_beyond(self.places),
+        }
     }
 }
+
+lunarlight_said::says!(Invalid);
 
 /// What a body that could not be held to its type within the schema's
 /// limits is refused as.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
 pub struct Unchecked;
 
-impl fmt::Display for Unchecked {
-    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
-        f.write_str("the body cannot be held to its type within the limits")
-    }
-}
+lunarlight_said::says!(Unchecked => messages::refused_unchecked());
 
 /// Why a type has no schema a body can be held to: the type, by the name
 /// its [`Typed`] gives it, and the format that keeps its schema from being
@@ -486,12 +487,13 @@ fn reason(failure: &Failure) -> &'static str {
 /// The refusal of a body that could not be held to its type within the
 /// schema's limits: no place is known, and there may be any number.
 fn unchecked() -> FeatureRefusal {
+    let explained = [
+        messages::explained_unchecked_what(),
+        messages::explained_unchecked_means(),
+        messages::explained_unchecked_todo(),
+    ];
     let refused = FeatureRefusal::new(Unchecked, UNCHECKED, StatusCode::UNPROCESSABLE_ENTITY)
-        .explained(
-            "The request's body could not be checked against the type the route reads.",
-            "Nothing was done: the body is larger or deeper than a body of its type is checked within.",
-            "Send a smaller body.",
-        );
+        .saying(messages::refused_unchecked(), explained);
     placed(refused, &New::Array(Vec::new()), true)
 }
 

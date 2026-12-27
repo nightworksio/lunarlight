@@ -6,6 +6,7 @@ use http::StatusCode;
 use lunarlight_json::New;
 use lunarlight_moth::FeatureRefusal;
 
+use crate::messages;
 use crate::valid::{
     ERRORS, ERRORS_CUT, INVALID, Invalid, MOST_PLACES, MOST_PLACES_BYTES, POINTER, REASON,
 };
@@ -74,20 +75,21 @@ impl Places {
     pub(crate) fn refusal(&self, by: By) -> FeatureRefusal {
         let refused = Invalid::new(self.named(), self.cut, by);
         let places = format!("[{}]", self.written.join(","));
-        let [what, means, todo] = match by {
+        let explained = match by {
             By::Schema => [
-                "The request's body is not of the type the route reads.",
-                "Nothing was done: the body was refused before the route read it.",
-                "Mend each place the answer names in `errors`, by the keyword it does not meet, and send the request again.",
+                messages::explained_type_what(),
+                messages::explained_type_means(),
+                messages::explained_type_todo(),
             ],
             By::Rules => [
-                "The request's body breaks a rule of the route.",
-                "Nothing was done with the body.",
-                "Mend each place the answer names in `errors`, by the rule it breaks, and send the request again.",
+                messages::explained_rules_what(),
+                messages::explained_rules_means(),
+                messages::explained_rules_todo(),
             ],
         };
+        let sentence = refused.message();
         let refused = FeatureRefusal::new(refused, INVALID, StatusCode::UNPROCESSABLE_ENTITY)
-            .explained(what, means, todo);
+            .saying(sentence, explained);
         placed(refused, &New::Raw(&places), self.cut)
     }
 }

@@ -1,0 +1,83 @@
+# Why a request was refused, in one sentence for the log
+# and then in three for whoever sent it: what happened, what it means and what to
+# do.
+
+[refused.type.at]
+note = "The body is what the request sends, and a place in it is a part that is not as it has to be. The type is what the application reads the body as."
+message = """
+.input {$places :integer useGrouping=never}
+.match $places
+1 {{the body is off its type at 1 place}}
+* {{the body is off its type at {$places} places}}
+"""
+arguments.places = { kind = "whole", shown = "public" }
+
+[refused.type.beyond]
+note = "The body is what the request sends, and a place in it is a part that is not as it has to be. The type is what the application reads the body as."
+message = """
+.input {$places :integer useGrouping=never}
+.match $places
+1 {{the body is off its type at more than 1 place}}
+* {{the body is off its type at more than {$places} places}}
+"""
+arguments.places = { kind = "whole", shown = "public" }
+
+[refused.rules.at]
+note = "The body is what the request sends, and a place in it is a part that is not as it has to be. The type is what the application reads the body as."
+message = """
+.input {$places :integer useGrouping=never}
+.match $places
+1 {{the body breaks the rules of its route at 1 place}}
+* {{the body breaks the rules of its route at {$places} places}}
+"""
+arguments.places = { kind = "whole", shown = "public" }
+
+[refused.rules.beyond]
+note = "The body is what the request sends, and a place in it is a part that is not as it has to be. The type is what the application reads the body as."
+message = """
+.input {$places :integer useGrouping=never}
+.match $places
+1 {{the body breaks the rules of its route at more than 1 place}}
+* {{the body breaks the rules of its route at more than {$places} places}}
+"""
+arguments.places = { kind = "whole", shown = "public" }
+
+[refused.unchecked]
+note = "The limits are how large and how deep a body may be to be checked."
+message = "the body cannot be held to its type within the limits"
+
+[explained.type.what]
+note = "The body is what the request sends; the route is the part of the application that reads it."
+message = "The request's body is not of the type the route reads."
+
+[explained.type.means]
+note = "The body is what the request sends; the route is the part of the application that reads it."
+message = "Nothing was done: the body was refused before the route read it."
+
+[explained.type.todo]
+note = "`errors` is the name of a part of the answer, and stays as it is. A keyword is a word of a schema, such as minLength."
+message = "Mend each place the answer names in `errors`, by the keyword it does not meet, and send the request again."
+
+[explained.rules.what]
+note = "The body is what the request sends; the route is the part of the application that reads it."
+message = "The request's body breaks a rule of the route."
+
+[explained.rules.means]
+note = "The body is what the request sends; the route is the part of the application that reads it."
+message = "Nothing was done with the body."
+
+[explained.rules.todo]
+note = "`errors` is the name of a part of the answer, and stays as it is. A rule is one the application holds the body to."
+message = "Mend each place the answer names in `errors`, by the rule it breaks, and send the request again."
+
+[explained.unchecked.what]
+note = "The body is what the request sends; the route is the part of the application that reads it."
+message = "The request's body could not be checked against the type the route reads."
+
+[explained.unchecked.means]
+note = "The body is what the request sends; the route is the part of the application that reads it."
+message = "Nothing was done: the body is larger or deeper than a body of its type is checked within."
+
+[explained.unchecked.todo]
+note = "The body is what the request sends; the route is the part of the application that reads it."
+message = "Send a smaller body."

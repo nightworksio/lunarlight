@@ -154,8 +154,15 @@ fn stay(room: &str, guest: &str, from: u32, to: u32) -> String {
 
 /// The document that names `errors` at `places`.
 fn broken(places: &str, errors: &str) -> String {
+    let (count, _) = places.split_once(' ').unwrap();
+    let head = format!(
+        r#"{{"type":"about:blank","title":"Unprocessable Entity","status":422,"detail":"the body breaks the rules of its route at {places}","kind":"invalid_body","#
+    );
+    let title = r#"{"id":"moth.title.unprocessable_entity","arguments":{}}"#;
+    let detail =
+        format!(r#"{{"id":"moth_contract.refused.rules.at","arguments":{{"places":{count}}}}}"#);
     format!(
-        r#"{{"type":"about:blank","title":"Unprocessable Entity","status":422,"detail":"the body breaks the rules of its route at {places}","kind":"invalid_body","errors":[{errors}],"errors_cut":false}}"#
+        r#"{head}"message":{{"title":{title},"detail":{detail}}},"errors":[{errors}],"errors_cut":false}}"#
     )
 }
 
