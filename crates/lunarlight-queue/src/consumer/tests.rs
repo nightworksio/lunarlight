@@ -92,21 +92,29 @@ fn a_message_that_cannot_be_read_is_set_aside_and_reaches_no_handler() {
 }
 
 #[test]
-fn an_event_of_a_type_its_queue_does_not_take_is_set_aside_as_unknown() {
-    let sent = |named: &str| {
+fn an_event_of_a_type_its_queue_does_not_take_is_tried_again_and_then_set_aside_as_unknown() {
+    let sent = |named: &str, attempt: u32| {
         let body = event("n-1", r#"{"text":"hi","count":1}"#).replace("example.note.sent", named);
-        Delivery::new(id("n-1"), body, 1)
+        Delivery::new(id("n-1"), body, attempt)
     };
     let done = |_: Received<Note>| async { Ok::<(), Failure>(()) };
     let consumer = Consumer::new(mail_queue(), done, Undrawn);
+    for (attempt, wait) in [(1, 30), (4, 240)] {
+        assert_eq!(
+            now(consumer.deliver(sent("example.note.read", attempt))),
+            Verdict::Again {
+                after: Duration::from_secs(wait)
+            }
+        );
+    }
     assert_eq!(
-        now(consumer.deliver(sent("example.note.read"))),
+        now(consumer.deliver(sent("example.note.read", 5))),
         Verdict::Aside(Aside::new(
             AsideKind::Unknown,
             "its queue takes no event of the type example.note.read"
         ))
     );
-    let long = now(consumer.deliver(sent(&"t".repeat(129))));
+    let long = now(consumer.deliver(sent(&"t".repeat(129), 5)));
     let Verdict::Aside(aside) = long else {
         panic!("not set aside: {long:?}");
     };
@@ -114,10 +122,16 @@ fn an_event_of_a_type_its_queue_does_not_take_is_set_aside_as_unknown() {
     assert_eq!(start, "its queue takes no event of the type");
     assert_eq!(named, "t".repeat(128));
 
+    let once = Consumer::new(mail_queue().tries(Tries::ONCE), done, Undrawn);
+    let Verdict::Aside(aside) = now(once.deliver(sent("example.note.read", 1))) else {
+        panic!("a queue that tries once tried again");
+    };
+    assert_eq!(aside.kind(), AsideKind::Unknown);
+
     let both = Queue::new(mail(), crate::testing::notes().also("example.note.read"));
     let consumer = Consumer::new(both, done, Undrawn);
     assert_eq!(
-        now(consumer.deliver(sent("example.note.read"))),
+        now(consumer.deliver(sent("example.note.read", 1))),
         Verdict::Done
     );
 }

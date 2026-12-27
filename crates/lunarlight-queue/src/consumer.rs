@@ -278,9 +278,14 @@ impl<M: Message, H: Handler<M>, R: Random> Consumer<M, H, R> {
     /// [`AsideKind::Lapsed`] says: the try before it was the last, and
     /// stopped without an answer. One whose body is no event, or whose
     /// message cannot be read, is set aside at once, as
-    /// [`AsideKind::Unreadable`] says, and so is one of a type its queue
-    /// does not take, as [`AsideKind::Unknown`] says. Neither reaches a
-    /// handler.
+    /// [`AsideKind::Unreadable`] says.
+    ///
+    /// One of a type its queue does not take is tried again as a failure that
+    /// may pass is, since the next consumer may be of a later version that
+    /// takes it, and is set aside after its last try, as
+    /// [`AsideKind::Unknown`] says. The tries are the message's, whoever took
+    /// it, so the later consumer has those that are left. None of these reaches
+    /// a handler.
     pub async fn deliver(&self, delivery: Delivery) -> Verdict {
         let tries = self.queue.held_to();
         let Delivery {
@@ -296,7 +301,10 @@ impl<M: Message, H: Handler<M>, R: Random> Consumer<M, H, R> {
         if !self.queue.envelope().takes(event.event_type()) {
             let named = Quoted::excerpt(event.event_type(), MOST_SHOWN);
             let said = format!("its queue takes no event of the type {named}");
-            return Verdict::Aside(Aside::new(AsideKind::Unknown, said));
+            return match tries.decide(attempt, &Failure::again(&said), draw(&self.random)) {
+                Verdict::Aside(_) => Verdict::Aside(Aside::new(AsideKind::Unknown, said)),
+                again => again,
+            };
         }
         let message = match held::<M>(&event) {
             Ok(message) => message,

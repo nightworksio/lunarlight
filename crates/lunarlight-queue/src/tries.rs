@@ -151,8 +151,9 @@ pub enum AsideKind {
     TooLong,
     /// It is not a message its queue takes.
     Unreadable,
-    /// It is an event of a type its queue does not take: another system's,
-    /// or one a later version of the application sends.
+    /// It is an event of a type its queue does not take, on its last try as
+    /// on each before: another system's, or one a later version of the
+    /// application sends.
     Unknown,
     /// Its last try stopped without an answer: whatever handled it
     /// stopped half way, and a try after the last is not made.

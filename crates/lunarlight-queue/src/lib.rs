@@ -115,10 +115,16 @@
 //! language reads a queue, and another system may write to one.
 //!
 //! A consumer takes the type its queue sends and those
-//! [`Envelope::also`] names. An event of any other type is set aside as
-//! [`AsideKind::Unknown`], and what is no event, or holds no such message,
-//! as [`AsideKind::Unreadable`]. [`Received::event`] is the event, with
+//! [`Envelope::also`] names. An event of any other type is tried again, and
+//! set aside after its last try as [`AsideKind::Unknown`]; what is no event,
+//! or holds no such message, is set aside at once as
+//! [`AsideKind::Unreadable`]. [`Received::event`] is the event, with
 //! every attribute its sender gave it.
+//!
+//! While an application is rolled out, a consumer of the version before may be
+//! handed what the new one sends. So a message that changes in a way it cannot
+//! read is sent under a type of its own, once every consumer takes both: until
+//! then an older one leaves it, for its tries, to a later one.
 //!
 //! CloudEvents holds an id to one source, so an event of another source is
 //! known by a digest of its source and its id: a system that counts from 1

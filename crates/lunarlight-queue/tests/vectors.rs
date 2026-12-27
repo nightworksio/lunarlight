@@ -21,7 +21,7 @@
 //!   the message is known by, the type of its event and the text of its
 //!   JSON, with `"trace"`, the `traceparent` it carries, where there is
 //!   one; or `{ "error": <kind> }`, `unreadable` or `unknown`, the kind it
-//!   is set aside as.
+//!   is set aside as, on its last try at the latest.
 //! - `envelope/letter/…`: `input` is `{ "from", "id", "body", "attempts",
 //!   "aside", "reason" }`, the name of the queue it was set aside from
 //!   first, and the body `null` where it was no text. `expect` is
@@ -34,7 +34,7 @@ mod runner {
     use lunarlight_json::{New, Node};
     use lunarlight_queue::{
         Aside, AsideKind, Consumer, DeadLetter, Envelope, Failure, Message, MessageId, Queue,
-        QueueName, Queues, Received, Unfit, Verdict,
+        QueueName, Queues, Received, Tries, Unfit, Verdict,
     };
     use lunarlight_rand::Undrawn;
     use lunarlight_testkit::answered;
@@ -55,7 +55,8 @@ mod runner {
         }
     }
 
-    /// The queue `input` describes.
+    /// The queue `input` describes, which tries a message once, so that what
+    /// is set aside after its last try is set aside at its first.
     fn queue(input: &Json) -> Queue<Raw> {
         let given = &input["queue"];
         let envelope = Envelope::new(
@@ -67,7 +68,7 @@ mod runner {
         let envelope = also.fold(envelope, |envelope, named| {
             envelope.also(named.as_str().unwrap())
         });
-        Queue::new(QueueName::new("vectors").unwrap(), envelope)
+        Queue::new(QueueName::new("vectors").unwrap(), envelope).tries(Tries::ONCE)
     }
 
     fn sent(input: &Json) -> Json {

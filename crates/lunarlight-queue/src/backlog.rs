@@ -288,7 +288,8 @@ mod tests {
     use super::*;
     use crate::consumer::{Consumer, Received};
     use crate::kept::KvQueue;
-    use crate::testing::{Note, id, mail_queue, note, now};
+    use crate::testing::{Note, SOURCE, id, mail, mail_queue, note, notes, now};
+    use crate::{AsideKind, Envelope, Queue};
 
     /// What `most` rounds of polls, a message each, come to over three
     /// messages, counted beside `before`.
@@ -317,6 +318,55 @@ mod tests {
         assert_eq!(counted(none, 9), done(3, false));
         // What another backlog left due is due still.
         assert_eq!(counted(done(1, true), 9), done(4, true));
+    }
+
+    #[test]
+    fn a_message_of_an_unknown_type_holds_up_no_other_and_its_tries_end() {
+        let clock = FakeClock::default();
+        let queue = KvQueue::in_memory(clock.clone(), Duration::from_secs(60)).unwrap();
+        let queue = queue.batch(1);
+        let unknown = Envelope::new(SOURCE, "example.note.read").unwrap();
+        let unknown = Queue::new(mail(), unknown);
+        now(unknown.send(&queue, id("0"), &note("0"))).unwrap();
+        for one in ["a", "b"] {
+            now(mail_queue().send(&queue, id(one), &note(one))).unwrap();
+        }
+        let done = |_: Received<Note>| async { Ok::<(), crate::Failure>(()) };
+        let older = Consumer::new(mail_queue(), done, Undrawn);
+        let older = Queues::new().with(older).unwrap();
+        let none = Polled::default();
+        let mut polled = none;
+        now(polled.rounds(&queue, &older, 9)).unwrap();
+        let first = Polled {
+            done: 2,
+            again: 1,
+            ..none
+        };
+        assert_eq!(polled, first);
+        polled = none;
+        for _ in 0..9 {
+            clock.advance(Duration::from_hours(1));
+            now(polled.rounds(&queue, &older, 9)).unwrap();
+        }
+        let rest = Polled {
+            again: 3,
+            aside: 1,
+            ..none
+        };
+        assert_eq!(polled, rest);
+        let letters = now(queue.aside(&mail(), 9)).unwrap();
+        assert_eq!(letters.len(), 1);
+        assert_eq!(letters[0].attempts(), 5);
+        assert_eq!(letters[0].aside().kind(), AsideKind::Unknown);
+        let said = "its queue takes no event of the type example.note.read";
+        assert_eq!(letters[0].aside().reason(), said);
+        // Taken up again once a version that takes it runs, it is done.
+        assert!(now(queue.revive(&mail(), &id("0"))).unwrap());
+        let both = Queue::new(mail(), notes().also("example.note.read"));
+        let later = Queues::new().with(Consumer::new(both, done, Undrawn));
+        polled = none;
+        now(polled.rounds(&queue, &later.unwrap(), 9)).unwrap();
+        assert_eq!(polled, Polled { done: 1, ..none });
     }
 
     #[test]
