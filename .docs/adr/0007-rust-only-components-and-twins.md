@@ -43,8 +43,8 @@ its facts by a tool, and the tools are Rust.
    every language, and TypeScript edits a file in place as Rust does, so
    that an editor's buffer and a tool agree on every byte; the canonical
    form stays Rust's.
-   `feed`, `aws`, `signature`, `hls`, `oci` and `sigstore` have callers in
-   Rust alone, and so have `exposition` and `promql`: what scrapes metrics
+   `feed`, `aws`, `signature`, `hls`, `oci`, `sigstore` and `tuf` have
+   callers in Rust alone, and so have `exposition` and `promql`: what scrapes metrics
    and answers questions about them is a server, and an application in
    another language writes its own through `trace` and asks over HTTP.
    `version` and `ci` have a part with callers in TypeScript too,

@@ -1,0 +1,26 @@
+{
+  "component": "tuf",
+  "case": "keys/rsa-pss-sha384",
+  "input": {
+    "first": "{\"signatures\":[{\"keyid\":\"7ab6b86cb2c9684b0ddc10896153aa2595decf4d4327a5ff1a8ab7422c828b12\",\"sig\":\"0e3f82d7ae511d7b01038026d8fef9168a4b475cfe89c0ea3d0f7b569b1dd32b63b4ab35985aa123b04df5caff72ead551e5082e31143fc51b2e6c4f19273609\"}],\"signed\":{\"_type\":\"root\",\"spec_version\":\"1.0.31\",\"version\":1,\"expires\":\"2030-01-01T00:00:00Z\",\"consistent_snapshot\":true,\"keys\":{\"7ab6b86cb2c9684b0ddc10896153aa2595decf4d4327a5ff1a8ab7422c828b12\":{\"keytype\":\"ed25519\",\"scheme\":\"ed25519\",\"keyval\":{\"public\":\"8a88e3dd7409f195fd52db2d3cba5d72ca6709bf1d94121bf3748801b40f6f5c\"}},\"5f975602e29c2dd74112d0439b30e13cebd7536e33556907419a2725a12f9996\":{\"keytype\":\"rsa\",\"scheme\":\"rsassa-pss-sha384\",\"keyval\":{\"public\":\"-----BEGIN PUBLIC KEY-----\\nMIIBIjANBgkqhkiG9w0BAQEFAAOCAQ8AMIIBCgKCAQEAmN6DP3Q+TVGh0iK9dE/I\\nV8MCsDYWAd5h1ZMHlLZX2B66K2M1T/fHiMkGMO6e281IGEVEtHnRG9q4oMkpFdkt\\nUse6dVXk+jWQC2I2r18XFHNh43XXLDpc9XH4nyM1vGI+pBHAV4tWFfeGaPXU07Ze\\n1DRWHtXQadyzqua/CTxBah34ITlDPr0m6R0NqmdvgWeIsGNRE9SS36E0Pj0L+Bz+\\noXNblU3PbUSZf34M/XJJeHaWK59kI+bvOtvGH/dOCHywu/WCGNjgKi+VW85EvWAe\\nC/vkxllmitF/EzTVwNaRJBplS443+55ms9JLpwzXG602KN0CyeqFdRZGS/VC6K9s\\nLQIDAQAB\\n-----END PUBLIC KEY-----\\n\"}},\"8bf5a507dc237a32c90c0a23b34bab6b386826145a5b726da75c91d466e4bf33\":{\"keytype\":\"ed25519\",\"scheme\":\"ed25519\",\"keyval\":{\"public\":\"ed4928c628d1c2c6eae90338905995612959273a5c63f93636c14614ac8737d1\"}},\"3336b222894653a1c328c2636b5ada9d8c2f53be3b927369d64e7087014bf619\":{\"keytype\":\"ed25519\",\"scheme\":\"ed25519\",\"keyval\":{\"public\":\"ca93ac1705187071d67b83c7ff0efe8108e8ec4530575d7726879333dbdabe7c\"}}},\"roles\":{\"root\":{\"keyids\":[\"7ab6b86cb2c9684b0ddc10896153aa2595decf4d4327a5ff1a8ab7422c828b12\"],\"threshold\":1},\"timestamp\":{\"keyids\":[\"5f975602e29c2dd74112d0439b30e13cebd7536e33556907419a2725a12f9996\"],\"threshold\":1},\"snapshot\":{\"keyids\":[\"8bf5a507dc237a32c90c0a23b34bab6b386826145a5b726da75c91d466e4bf33\"],\"threshold\":1},\"targets\":{\"keyids\":[\"3336b222894653a1c328c2636b5ada9d8c2f53be3b927369d64e7087014bf619\"],\"threshold\":1}}}}",
+    "steps": [
+      {
+        "now": "2027-01-01T00:00:00Z",
+        "files": {
+          "metadata/1.targets.json": "{\"signatures\":[{\"keyid\":\"3336b222894653a1c328c2636b5ada9d8c2f53be3b927369d64e7087014bf619\",\"sig\":\"7de973cfb8bb44e6a7073a6c9a207a72efcccfd83efd450c3adbd32d0501c8cc54fee4517a1b65c993cee0983b8a2cbea88848ee6857f5e777fae8c0c0b32008\"}],\"signed\":{\"_type\":\"targets\",\"spec_version\":\"1.0.31\",\"version\":1,\"expires\":\"2030-01-01T00:00:00Z\",\"targets\":{\"a.txt\":{\"length\":9,\"hashes\":{\"sha256\":\"6fa2c9ea02d6b6cc4aeb86495d9a1beac7ebeba72023ebd2c1ec8564117f1c6e\"}}}}}",
+          "metadata/1.snapshot.json": "{\"signatures\":[{\"keyid\":\"8bf5a507dc237a32c90c0a23b34bab6b386826145a5b726da75c91d466e4bf33\",\"sig\":\"56bd42946256347cc70ad00b63dd741dbc8756f4471cbeffdc3a3328898d6f9894f0234400845e3e54a43573844dfc31cf5e921576a4816fe4b371c1bdbe2a0d\"}],\"signed\":{\"_type\":\"snapshot\",\"spec_version\":\"1.0.31\",\"version\":1,\"expires\":\"2030-01-01T00:00:00Z\",\"meta\":{\"targets.json\":{\"version\":1}}}}",
+          "metadata/timestamp.json": "{\"signatures\":[{\"keyid\":\"5f975602e29c2dd74112d0439b30e13cebd7536e33556907419a2725a12f9996\",\"sig\":\"8ecf3c9fb9aa213b1a87ae8bdbcbdf97985cd4b280d8b2c06e25d55ecffb6ff2524e5e0f5b7c4b702e315e0a320d3bbaf6ee575a142fc8b3589859ef5cb0e0eccbe30ecbfd40c90bd02f1e194818f0d85a617595b989043bfda4c1b679a3dbf09b68074ef440263a063eafb02a458f9552e431d0627919c01247541cdf77aca954b79920efae7df78ea7dbf5575f55bdc86a1af25bae1ea9703886265a0dfd3842c755e6c5cc8879f90b60d97f41428e6e9772990d113d5e2b55354d5efdc181ca698cc4f2e74f662a24880f7f74ab7544662d73f253e23aa58a026909e415178d530d3128f5f32d1d138621fb94cff787b10aa6c6b4524e8b4957d10daa1994\"}],\"signed\":{\"_type\":\"timestamp\",\"spec_version\":\"1.0.31\",\"version\":1,\"expires\":\"2030-01-01T00:00:00Z\",\"meta\":{\"snapshot.json\":{\"version\":1}}}}",
+          "targets/6fa2c9ea02d6b6cc4aeb86495d9a1beac7ebeba72023ebd2c1ec8564117f1c6e.a.txt": "the first"
+        },
+        "targets": []
+      }
+    ]
+  },
+  "expect": {
+    "ok": [
+      {
+        "targets": {}
+      }
+    ]
+  }
+}

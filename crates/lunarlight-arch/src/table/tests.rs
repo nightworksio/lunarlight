@@ -20,7 +20,7 @@ fn the_layers_are_ordered_as_spec_2_2_orders_them() {
 #[test]
 fn the_core_crates_are_every_component_but_the_adapters_and_the_tooling() {
     let core: Vec<&str> = core_crates().collect();
-    assert_eq!(core.len(), 119);
+    assert_eq!(core.len(), 120);
     assert!(core.contains(&"lunarlight-egress"));
     assert!(
         !core
@@ -562,6 +562,7 @@ fn every_rank_above_the_engines_is_the_one_spec_2_2_writes() {
             ("mailer", 1),
             ("signin", 1),
             ("signin-mailer", 2),
+            ("tuf", 1),
             ("webhook-sender", 4),
         ]
     );

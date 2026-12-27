@@ -58,7 +58,7 @@ pub enum Layer {
     /// `mcp-tokio`, a server of `mcp`'s on a program's own streams, over
     /// `stop-tokio`, `cache`, which keeps its values through `store`,
     /// `workflow`, over `pace` and `store`, `mailer`, over `pace`,
-    /// `signin`, over `store`, `claim` and `daemon`, over `files`, the
+    /// `signin` and `tuf`, over `store`, `claim` and `daemon`, over `files`, the
     /// runtime adapters of `egress`, `store`
     /// and `files`, the two crates of what the backends over one database
     /// share, and `native`, what the native adapters share; above those the

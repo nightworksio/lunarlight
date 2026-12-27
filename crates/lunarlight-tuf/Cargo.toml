@@ -1,0 +1,51 @@
+[package]
+name = "lunarlight-tuf"
+description = "The targets of a TUF repository, fetched and renewed: a root followed key by key, and a rollback, a freeze and a mix refused"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+repository.workspace = true
+authors.workspace = true
+publish.workspace = true
+
+[features]
+# `Error` converts into a `lunarlight_problem::Problem`. Off by default, so
+# that taking this crate never brings in the error model.
+problem = ["dep:lunarlight-problem", "lunarlight-store/problem"]
+
+[dependencies]
+# The moment a file expires, and the one it is held to.
+jiff.workspace = true
+# The keys a role signs with, the hashes a file is listed by, and the port
+# signatures are checked through.
+lunarlight-crypto.workspace = true
+# A key's id, a signature and a hash are hexadecimal, and a role's name in
+# a URL is percent-encoded.
+lunarlight-encoding.workspace = true
+# The paths a role is trusted with, which are the shell's patterns.
+lunarlight-glob.workspace = true
+# The port each file is fetched through.
+lunarlight-http.workspace = true
+# A stranger's JSON read within bounds, each key of an object once.
+lunarlight-json.workspace = true
+lunarlight-problem = { workspace = true, optional = true }
+# A URL as a request takes one.
+lunarlight-secret.workspace = true
+# The port the files trusted last are kept through.
+lunarlight-store.workspace = true
+
+[dev-dependencies]
+# Sigstore's own repository, as it was recorded.
+lunarlight-cassette.workspace = true
+# The signatures of the repositories the tests make, and of Sigstore's.
+lunarlight-crypto-rustcrypto = { workspace = true, features = ["ecdsa", "ed25519", "ml-dsa", "rsa"] }
+# What the first target of Sigstore's repository is read as.
+lunarlight-sigstore.workspace = true
+# A store in memory, one that lags, and every vector answered.
+lunarlight-testkit = { workspace = true, features = ["http", "rand", "store", "vectors"] }
+serde = { workspace = true, features = ["derive", "std"] }
+serde_json.workspace = true
+
+[lints]
+workspace = true

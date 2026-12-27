@@ -98,6 +98,9 @@ for the first and the last two, which name theirs in their own text.
   The Prometheus Authors, under the Apache License 2.0: the cases of its
   version 3.17.0 in `vectors/promql/suite/`, with the licence and its notice
   beside them. <https://github.com/prometheus/prometheus>
+- **Sigstore's TUF repository**, Copyright 2021 The Sigstore Authors, under
+  the Apache License 2.0: the files in `crates/lunarlight-tuf/tests/fixtures/`,
+  with the licence beside them. <https://github.com/sigstore/root-signing>
 - **The JSON schema of SARIF 2.1.0**, Copyright © OASIS Open 2023, under the
   notice of its standard: the file in
   `crates/lunarlight-doctor/tests/fixtures/sarif/`, unchanged.

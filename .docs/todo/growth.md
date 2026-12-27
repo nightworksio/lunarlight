@@ -167,12 +167,14 @@ twins and its docs, as a pull request of its own or a stack of them.
       root handed in: a log's promise and proof, or a timestamp where the
       log is Rekor v2's, and the certificate's transparency. `oci`'s
       `Session::signatures` finds what a registry keeps beside an image.
-- [ ] **P9.210 A TUF client.** (agent: `lunarlight-extractor`, L) The
-      targets of a TUF repository, Sigstore's trusted root the first of
-      them, fetched and renewed over `http` and a store the caller hands
-      in. A root is followed to the next only as the one before signed it.
-      A rollback, a freeze and a mix of two repositories' files are
-      refused. What it answers is what `TrustedRoot::from_json` takes.
+- [x] **P9.210 A TUF client.** (agent: `lunarlight-extractor`, L)
+      `lunarlight-tuf`: the targets of a TUF repository, Sigstore's trusted
+      root the first of them, fetched and renewed over `http` and a store
+      whose reads are current. A root is followed to the next only as the
+      one before it and it itself signed it. A rollback, a freeze and a mix
+      of two repositories' files are refused, delegated roles are asked, and
+      the public suite of TUF clients runs over it in CI. What it answers is
+      what `TrustedRoot::from_json` takes.
 
 ## Watching and telling
 

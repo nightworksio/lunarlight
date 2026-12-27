@@ -279,6 +279,10 @@ pub(super) const EDGES: &[Component] = &[
     // The notices of `signin` sent as mail: its port for them, implemented
     // over a mailer of `mailer`.
     at(2, core("lunarlight-signin-mailer", Layer::Edges)),
+    // The targets of a TUF repository, each file asked for through `http`
+    // and held to its signatures, and the last that was trusted kept in
+    // `store`'s keys and values, which is what tells an older one.
+    at(1, core("lunarlight-tuf", Layer::Edges)),
     // The webhooks an application sends: signed by `webhook`, sent through
     // `egress`, each subscriber's waiting in a queue of `queue`'s table,
     // which it stands a rank above.

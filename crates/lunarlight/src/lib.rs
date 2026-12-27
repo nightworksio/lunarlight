@@ -364,6 +364,9 @@ pub use lunarlight_signin as signin;
 #[cfg(feature = "signin-mailer")]
 pub use lunarlight_signin_mailer as signin_mailer;
 
+#[cfg(feature = "tuf")]
+pub use lunarlight_tuf as tuf;
+
 #[cfg(feature = "webhook-sender")]
 pub use lunarlight_webhook_sender as webhook_sender;
 

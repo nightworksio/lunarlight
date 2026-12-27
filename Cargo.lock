@@ -1936,6 +1936,7 @@ dependencies = [
  "lunarlight-toml",
  "lunarlight-trace",
  "lunarlight-translate",
+ "lunarlight-tuf",
  "lunarlight-typed",
  "lunarlight-unicode",
  "lunarlight-units",
@@ -4491,6 +4492,27 @@ dependencies = [
  "lunarlight-named",
  "lunarlight-problem",
  "lunarlight-secret",
+ "lunarlight-testkit",
+ "serde",
+ "serde_json",
+]
+
+[[package]]
+name = "lunarlight-tuf"
+version = "0.0.0"
+dependencies = [
+ "jiff",
+ "lunarlight-cassette",
+ "lunarlight-crypto",
+ "lunarlight-crypto-rustcrypto",
+ "lunarlight-encoding",
+ "lunarlight-glob",
+ "lunarlight-http",
+ "lunarlight-json",
+ "lunarlight-problem",
+ "lunarlight-secret",
+ "lunarlight-sigstore",
+ "lunarlight-store",
  "lunarlight-testkit",
  "serde",
  "serde_json",

@@ -28,7 +28,7 @@ lunarlight/
     lunarlight-egress-workers/ -chat/ -url/ -trace/ -trace-grpc/ -tar/ -gzip/ -translate/ -merge/
     lunarlight-directive/ -prose/ -queue/ -sql/ -workflow/ -mailer/ -signin/ -signin-mailer/
     lunarlight-settings/ -webhook-sender/ -spa/ -client/ -shortcuts/ -parts/ -dom/ -leptos/
-    lunarlight-promql/ -typed/
+    lunarlight-promql/ -tuf/ -typed/
     lunarlight-catalog/
     lunarlight-check/     `check`, the quality baseline a project's CI runs
     lunarlight-shots/     `shots`, a local browser shooting pages' marked elements
@@ -94,7 +94,7 @@ lunarlight/
                           schema, backoff, cbor, chat, gitconfig, ical, ident,
                           webauthn, webpush, tar, gzip, translate, mcp,
                           browser, merge, directive, toml, prose,
-                          sigstore, exposition, promql
+                          sigstore, exposition, promql, tuf
   deny.toml clippy.toml rustfmt.toml cliff.toml typos.toml lychee.toml justfile
   LICENSE-APACHE LICENSE-MIT NOTICE.md ETHICS.md SECURITY.md CONTRIBUTING.md CODE_OF_CONDUCT.md
 ```

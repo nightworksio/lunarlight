@@ -181,6 +181,7 @@ lunarlight-toml = { path = "crates/lunarlight-toml" }
 lunarlight-trace = { path = "crates/lunarlight-trace" }
 lunarlight-trace-grpc = { path = "crates/lunarlight-trace-grpc" }
 lunarlight-translate = { path = "crates/lunarlight-translate" }
+lunarlight-tuf = { path = "crates/lunarlight-tuf" }
 lunarlight-typed = { path = "crates/lunarlight-typed" }
 lunarlight-unicode = { path = "crates/lunarlight-unicode" }
 lunarlight-units = { path = "crates/lunarlight-units" }

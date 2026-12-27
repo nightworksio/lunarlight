@@ -1,8 +1,8 @@
 # Keys, tokens, passkeys and push
 
 Signatures, keys, sealed values and the formats around them, and the
-engines built on them: short signed tokens, passkeys, Web Push and
-Sigstore's signatures.
+engines built on them: short signed tokens, passkeys, Web Push,
+Sigstore's signatures and the files a TUF repository hands out.
 
 | Component | What it is for | Rust | PHP | TypeScript |
 |---|---|---|---|---|
@@ -12,6 +12,7 @@ Sigstore's signatures.
 | [`webauthn`](#webauthn) | passkeys on the server | yes | | yes |
 | [`webpush`](#webpush) | a Web Push message as the request a push service takes | yes | | yes |
 | [`sigstore`](#sigstore) | a release's or an image's keyless signature, verified | yes | | |
+| [`tuf`](#tuf) | a TUF repository's targets, Sigstore's trusted root among them, fetched and renewed | yes | | |
 
 ## `crypto`
 
@@ -235,3 +236,41 @@ provenance in it, and `Check::image` what cosign signs of an image, which
 See the [crate README](../../crates/lunarlight-sigstore/README.md),
 [the spec](../spec/l2-cloud.md) and
 [`vectors/sigstore`](../../vectors/sigstore).
+
+## `tuf`
+
+The targets of a TUF repository, fetched and renewed: what a program
+trusts, handed out so that neither the server that carries it nor one
+stolen key can have it take an old or a foreign one. For Sigstore's own
+repository that is the trusted root [`sigstore`](#sigstore) reads.
+
+<!-- from: crates/lunarlight-tuf/src/lib.rs -->
+
+```rust
+let at = "https://tuf-repo-cdn.sigstore.dev";
+let sigstore = Repository::new(at, &format!("{at}/targets"), first)?;
+let client = Client::new(sigstore, http, store, verifier);
+client.renew(now).await?.target("trusted_root.json").await
+```
+
+You hand in the first root, a client of `http`, a store and the time. The
+first root is what all trust comes from: take it once from where its owner
+publishes it, keep it in your own source, and ship it. Sigstore's is the
+`root.json` of its `root-signing` repository, version 12 or later.
+
+The store remembers the last file that was trusted, which is what tells a
+rollback, so its reads have to be current: the types ask for a `Kv` that is
+`Current`. A renewal asks for one file where nothing is new, so make one
+before each use, or once an hour, and keep no answer for longer.
+
+What is refused has a kind of its own: a rollback, a freeze, a mix of two
+repositories, a file without an end, and more roots than are followed at a
+time, after which the next renewal goes on from where it stopped.
+
+The store is trusted with remembering alone: the roots are followed from the
+first again each time, and every file is held to its signatures. Whoever can
+write to it can still put an older state back whole, so give it one that the
+application alone writes to. Several clients may share it.
+
+See the [crate README](../../crates/lunarlight-tuf/README.md),
+[the spec](../spec/l3.md) and [`vectors/tuf`](../../vectors/tuf).

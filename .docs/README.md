@@ -101,9 +101,10 @@ the areas.
 - [`token`](components/crypto.md#token),
   [`webauthn`](components/crypto.md#webauthn),
   [`sigstore`](components/crypto.md#sigstore),
+  [`tuf`](components/crypto.md#tuf),
   [`session`](components/crypto.md#session),
   [`webpush`](components/crypto.md#webpush): signed tokens, passkeys,
-  sessions, push.
+  trusted files, sessions, push.
 - [`statement`](components/money.md#statement): bank statements in one
   model.
 - [`messageformat`](components/text.md#messageformat),

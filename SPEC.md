@@ -272,7 +272,7 @@ L3 edges     .0 egress · pace · store · files · open · stop-tokio
                 store-dynamodb · store-forge · store-fastly-kv · files-std
                 files-s3 · files-r2 · files-forge · workflow
                 claim · daemon
-                mailer · signin
+                mailer · signin · tuf
              .2 egress-reqwest · egress-tokio · trace-grpc · store-js
                 store-postgres · store-spin · store-sqlite · signin-mailer
                 claim-std · daemon-std
@@ -363,7 +363,8 @@ What stands above another in its own layer, and why:
 - **L3, over `pace`.** `mailer` sends what `mail` writes, and answers a mail
   that was not sent as a failure `pace` decides a try by.
 - **L3, over `store`.** `signin` keeps a session, a sign-in under way and a
-  limit's count in the store's keys and values.
+  limit's count in the store's keys and values, and `tuf` the last files of
+  a repository it trusted.
 - **L3, over `signin` and `mailer`.** `signin-mailer` sends the notices of
   the first through the second, so that neither names the other.
 - **L3, over `queue`.** `webhook-sender` keeps each subscriber's webhooks
@@ -477,7 +478,7 @@ Each layer's components are described in a file of their own:
   `files-std`, `files-s3`, `files-r2`, `files-forge`, `claim`, `claim-std`,
   `daemon`, `daemon-std`, `queue`,
   `sql`, `workflow`, `mailer`, `signin`,
-  `signin-mailer`, `webhook-sender`.
+  `signin-mailer`, `tuf`, `webhook-sender`.
 - [L4 proof](.docs/spec/l4.md): `testkit`, `cassette`, `doctor`.
 
 ### 2.3 Bindings

@@ -161,6 +161,7 @@ edges = [
   "signin-mailer",
   "sql",
   "store",
+  "tuf",
   "webhook-sender",
   "workflow",
 ]
@@ -389,6 +390,7 @@ problem = [
   "lunarlight-toml?/problem",
   "lunarlight-trace?/problem",
   "lunarlight-translate?/problem",
+  "lunarlight-tuf?/problem",
   "lunarlight-typed?/problem",
   "lunarlight-url?/problem",
   "lunarlight-version?/problem",
@@ -445,6 +447,7 @@ token = ["dep:lunarlight-token"]
 toml = ["dep:lunarlight-toml"]
 trace = ["dep:lunarlight-trace"]
 translate = ["dep:lunarlight-translate"]
+tuf = ["dep:lunarlight-tuf"]
 typed = ["dep:lunarlight-typed"]
 unicode = ["dep:lunarlight-unicode"]
 units = ["dep:lunarlight-units"]
@@ -580,6 +583,7 @@ lunarlight-token = { workspace = true, optional = true }
 lunarlight-toml = { workspace = true, optional = true }
 lunarlight-trace = { workspace = true, optional = true }
 lunarlight-translate = { workspace = true, optional = true }
+lunarlight-tuf = { workspace = true, optional = true }
 lunarlight-typed = { workspace = true, optional = true }
 lunarlight-unicode = { workspace = true, optional = true }
 lunarlight-units = { workspace = true, optional = true }
