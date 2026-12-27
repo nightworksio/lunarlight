@@ -67,6 +67,7 @@ crate-type = ["cdylib"]
 default = [
   "base",
   "engines",
+  "proof",
   "values",
   "messageformat-dates",
   "messageformat-lists",
@@ -75,9 +76,11 @@ default = [
   "webhook-sign",
 ]
 base = ["secret"]
+proof = ["doctor"]
 values = ["cloudevents", "locale", "trace"]
 engines = ["messageformat", "redact", "statement", "webhook"]
 cloudevents = ["lunarlight-bridge/cloudevents"]
+doctor = ["lunarlight-bridge/doctor"]
 locale = ["lunarlight-bridge/locale"]
 messageformat = ["lunarlight-bridge/messageformat"]
 messageformat-dates = ["messageformat", "lunarlight-bridge/messageformat-dates"]

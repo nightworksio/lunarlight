@@ -17,6 +17,8 @@
 //!
 //! - `cloudevents`: an event as CloudEvents 1.0 writes one, read from JSON, a
 //!   batch and HTTP, and written as each;
+//! - `doctor`: a doctor's report, from what its checks found, and its
+//!   renderings;
 //! - `locale`: language tags, the ranges someone asks for,
 //!   `Accept-Language`, and how systems spell a language;
 //! - `messageformat`: reading, checking and writing translated messages,
@@ -110,6 +112,8 @@
 mod clock;
 #[cfg(feature = "cloudevents")]
 mod cloudevents;
+#[cfg(feature = "doctor")]
+mod doctor;
 mod failure;
 #[cfg(feature = "locale")]
 mod locale;
@@ -119,7 +123,7 @@ mod messageformat;
 mod redact;
 #[cfg(feature = "secret")]
 mod secret;
-#[cfg(any(feature = "redact", feature = "webhook"))]
+#[cfg(any(feature = "doctor", feature = "redact", feature = "webhook"))]
 mod secrets;
 #[cfg(feature = "statement")]
 mod statement;
@@ -143,6 +147,8 @@ fn versions() -> String {
     lunarlight_bridge::versions_of(&[
         #[cfg(feature = "cloudevents")]
         "cloudevents",
+        #[cfg(feature = "doctor")]
+        "doctor",
         #[cfg(feature = "locale")]
         "locale",
         #[cfg(feature = "messageformat")]
@@ -180,6 +186,8 @@ fn native(module: &Bound<'_, PyModule>) -> PyResult<()> {
     module.add_class::<task::Task>()?;
     #[cfg(feature = "cloudevents")]
     cloudevents::register(module)?;
+    #[cfg(feature = "doctor")]
+    doctor::register(module)?;
     #[cfg(feature = "locale")]
     locale::register(module)?;
     #[cfg(feature = "messageformat")]

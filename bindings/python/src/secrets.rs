@@ -11,13 +11,16 @@
 
 #[cfg(feature = "trace")]
 pub(crate) use bounds::{Bounds, bound};
-pub(crate) use lunarlight_bridge::secret::{held, lent};
-#[cfg(feature = "redact")]
+#[cfg(any(feature = "redact", feature = "webhook"))]
+pub(crate) use lunarlight_bridge::secret::held;
+pub(crate) use lunarlight_bridge::secret::lent;
+#[cfg(any(feature = "doctor", feature = "redact"))]
 pub(crate) use names::named;
 
-/// The secrets a package hands with their names, which only the calls of
-/// `redact` take, since they report a value they find under its name.
-#[cfg(feature = "redact")]
+/// The secrets a package hands with their names, for the calls that show a
+/// name: `redact` reports a value it finds under its secret's, and a
+/// doctor's report writes the redaction of one that is named.
+#[cfg(any(feature = "doctor", feature = "redact"))]
 mod names {
     use lunarlight_bridge::secret::{Secret, held};
     use pyo3::prelude::*;

@@ -20,6 +20,7 @@ from typing import Any
 
 import pytest
 
+from lunarlight.doctor import Check, Evidence, Report, Status
 from lunarlight.redact import Gate, Learned, Redactor, spellings, spellings_in_either_case
 from lunarlight.secret import Bound, HoldsSecret, Lent, Secret, SecretText, without_secrets
 from lunarlight.trace import Endpoint, Export, Logger, Meter, Sent, Tracer
@@ -35,7 +36,7 @@ from lunarlight.webhook import (
 )
 from lunarlight_testing import held_in_frames
 
-PACKAGES = ("cloudevents", "locale", "messageformat", "redact", "secret", "statement", "trace", "webhook")
+PACKAGES = ("cloudevents", "doctor", "locale", "messageformat", "redact", "secret", "statement", "trace", "webhook")
 
 VALUE = "hunter2-made-for-this-test-of-every-frame"
 HELD = Secret.named("API_TOKEN", VALUE)
@@ -44,6 +45,13 @@ AT = datetime(2026, 12, 27, 13, tzinfo=UTC)
 COLLECTOR = "https://collector.example/v1/traces"
 RULES = IdTokenRules(issuers=["https://issuer.example"], audiences=["app"], access_token=HELD, code=HELD)
 ENDPOINT = Endpoint.json(Secret(f"{COLLECTOR}?token={VALUE}")).header("authorization", HELD)
+
+
+def reported() -> None:
+    check = Check(
+        "token", "A token", Status.FAIL, "It is old.", "It ends.", "Renew it.", None, [Evidence("seen", TEXT)]
+    )
+    Report("notes", [check]).text()
 
 
 def refused(call: Callable[[], object]) -> None:
@@ -88,6 +96,9 @@ def flushed() -> None:
 
 
 CALLS: dict[str, Callable[[], object]] = {
+    "doctor.Check.__init__": reported,
+    "doctor.Evidence.__init__": reported,
+    "doctor.Report.__init__": reported,
     "redact.Redactor.__init__": lambda: Redactor(known=[HELD], handed=[HELD], marker_key=HELD),
     "redact.Gate.__init__": lambda: Gate([HELD]),
     "redact.Learned.__init__": lambda: Learned(8, known=[HELD], marker_key=HELD),
@@ -157,7 +168,7 @@ CALLS: dict[str, Callable[[], object]] = {
 SECRETS = {"HoldsSecret", "Secret", "SecretText"}
 """The classes that are a secret, whose every public call is in the table."""
 
-TAKES = re.compile(r"\b(?:Endpoint|HoldsSecret|IdTokenRules|Key|PrivateKey|Secret|SecretText)\b")
+TAKES = re.compile(r"\b(?:Check|Endpoint|Evidence|HoldsSecret|IdTokenRules|Key|PrivateKey|Secret|SecretText)\b")
 """What a parameter is said to be that is a secret, or is made of one."""
 
 

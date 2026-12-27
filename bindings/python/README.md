@@ -19,6 +19,8 @@ Each component is behind a feature of its name, as in the bridge:
 
 - `cloudevents`: an event as CloudEvents 1.0 writes one, read from JSON, a
   batch and HTTP, and written as each;
+- `doctor`: a doctor's report, from what its checks found, and its
+  renderings;
 - `locale`: language tags, the ranges someone asks for,
   `Accept-Language`, and how systems spell a language;
 - `messageformat`: reading, checking and writing translated messages,

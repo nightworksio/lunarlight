@@ -13,6 +13,7 @@ pyo3::create_exception!(
 
 #[cfg(any(
     feature = "cloudevents",
+    feature = "doctor",
     feature = "locale",
     feature = "messageformat",
     feature = "redact",
@@ -23,6 +24,7 @@ pyo3::create_exception!(
 pub(crate) use raising::guarded;
 
 #[cfg(any(
+    feature = "doctor",
     feature = "locale",
     feature = "messageformat",
     feature = "redact",
@@ -35,6 +37,7 @@ pub(crate) use raising::answered;
 /// How a call of a component is told to Python, in a build that carries one.
 #[cfg(any(
     feature = "cloudevents",
+    feature = "doctor",
     feature = "locale",
     feature = "messageformat",
     feature = "redact",
@@ -70,6 +73,7 @@ mod raising {
     /// What `call` answers, which fails in no way of its own: a panic is
     /// told as [`guarded`] tells it.
     #[cfg(any(
+        feature = "doctor",
         feature = "locale",
         feature = "messageformat",
         feature = "redact",

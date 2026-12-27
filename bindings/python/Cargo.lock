@@ -12,6 +12,12 @@ dependencies = [
 ]
 
 [[package]]
+name = "arraydeque"
+version = "0.5.1"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "7d902e3d592a523def97af8f317b08ce16b7ab854c1985a0c671e6f15cebc236"
+
+[[package]]
 name = "autocfg"
 version = "1.5.1"
 source = "registry+https://github.com/rust-lang/crates.io-index"
@@ -664,6 +670,7 @@ dependencies = [
  "lunarlight-cloudevents",
  "lunarlight-crypto",
  "lunarlight-crypto-rustcrypto",
+ "lunarlight-doctor",
  "lunarlight-encoding",
  "lunarlight-http",
  "lunarlight-locale",
@@ -690,6 +697,22 @@ version = "0.0.0"
 [[package]]
 name = "lunarlight-cbor"
 version = "0.0.0"
+
+[[package]]
+name = "lunarlight-ci"
+version = "0.0.0"
+dependencies = [
+ "lunarlight-bytes",
+ "lunarlight-crypto",
+ "lunarlight-gitconfig",
+ "lunarlight-http",
+ "lunarlight-json",
+ "lunarlight-lines",
+ "lunarlight-secret",
+ "lunarlight-shown",
+ "lunarlight-yaml",
+ "serde_json",
+]
 
 [[package]]
 name = "lunarlight-clock"
@@ -755,6 +778,22 @@ dependencies = [
 ]
 
 [[package]]
+name = "lunarlight-doctor"
+version = "0.0.0"
+dependencies = [
+ "lunarlight-ci",
+ "lunarlight-crypto",
+ "lunarlight-http",
+ "lunarlight-json",
+ "lunarlight-lines",
+ "lunarlight-port",
+ "lunarlight-secret",
+ "lunarlight-shown",
+ "serde",
+ "serde_json",
+]
+
+[[package]]
 name = "lunarlight-encoding"
 version = "0.0.0"
 dependencies = [
@@ -769,6 +808,13 @@ dependencies = [
  "lunarlight-http",
  "lunarlight-json",
  "lunarlight-lines",
+]
+
+[[package]]
+name = "lunarlight-gitconfig"
+version = "0.0.0"
+dependencies = [
+ "lunarlight-named",
 ]
 
 [[package]]
@@ -929,6 +975,14 @@ dependencies = [
 ]
 
 [[package]]
+name = "lunarlight-shown"
+version = "0.0.0"
+dependencies = [
+ "lunarlight-lines",
+ "lunarlight-unicode",
+]
+
+[[package]]
 name = "lunarlight-statement"
 version = "0.0.0"
 dependencies = [
@@ -993,6 +1047,15 @@ version = "0.0.0"
 dependencies = [
  "lunarlight-lines",
  "quick-xml",
+]
+
+[[package]]
+name = "lunarlight-yaml"
+version = "0.0.0"
+dependencies = [
+ "lunarlight-lines",
+ "lunarlight-named",
+ "saphyr-parser",
 ]
 
 [[package]]
@@ -1284,6 +1347,16 @@ dependencies = [
 ]
 
 [[package]]
+name = "saphyr-parser"
+version = "0.4.1"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "8af5472a0fd13242ab1e30a2ae6290d5b875a095dd17b21c26d01d556cf766bd"
+dependencies = [
+ "arraydeque",
+ "thiserror",
+]
+
+[[package]]
 name = "sec1"
 version = "0.8.1"
 source = "registry+https://github.com/rust-lang/crates.io-index"
@@ -1454,6 +1527,26 @@ name = "target-lexicon"
 version = "0.13.6"
 source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "8c447be3a2abfa84b2d91680c56600bd6b2873866de27b36ec911be705e291da"
+
+[[package]]
+name = "thiserror"
+version = "2.0.21"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "09e52cb86a36cede5cb101bf8908837b3e4c6e5e59fe7fd85c23fb56200d189e"
+dependencies = [
+ "thiserror-impl",
+]
+
+[[package]]
+name = "thiserror-impl"
+version = "2.0.21"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "fe5197923287db20a58125f0bc85c062f7f2c892de97b18c356f9efb14b28524"
+dependencies = [
+ "proc-macro2",
+ "quote",
+ "syn 3.0.10",
+]
 
 [[package]]
 name = "tinystr"

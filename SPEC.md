@@ -517,7 +517,8 @@ there, so no credential is written into the JSON either way.
 | `problem` | package | yes | no | yes | no | package | package | Values, small in every language: in TypeScript crossing into the module costs more than the work. In PHP the extension is the one implementation, as it is of every component PHP has. The C ABI carries it so a host that calls C writes a problem's document, its exit code and a retry's wait as every language does, and Go's package is a layer over it. |
 | `trace` | package | yes | no | yes | yes | package | package | Traces, metrics and logs, a few attributes told of each piece of work: in TypeScript crossing into the module costs more than the work, and a Worker is a target, so the package is the engine on its own. The extension, the C ABI and Python carry it over the bridge, each text through the bridge's redactor, the host telling the time and handing the random bytes of each span, and Go's package is a layer over the C ABI. A collector's address and headers cross the C ABI as secret handles, and come back as them. |
 | `activitypub`, `forge`, `gateway`, `mail`, `oauth` | package | no | no | no | no | no | no | Requests and answers, sessions and documents: a few kilobytes read or written for each message, which crossing into a binding costs more than. |
-| `cassette`, `doctor` | package | no | no | yes | no | package | package | Formats a test or a tool in any language writes and reads, a report rendered once for each run and a cassette read once for each test, which crossing into the module costs more than. The C ABI carries them for a host that calls C: a recorder asks the host's own client to send through the question loop, and every secret a report or a request holds is lent as a handle. |
+| `cassette` | package | no | no | yes | no | package | package | A format a test in any language reads, once for each test, which crossing into the module costs more than. The C ABI carries it for a host that calls C: a recorder asks the host's own client to send through the question loop, and every secret a request holds is lent as a handle. |
+| `doctor` | package | no | no | yes | yes | package | package | A format a tool in any language writes, a report rendered once for each run, which crossing into the module costs more than. The C ABI and Python carry it over the bridge, every secret a report holds lent beside it. |
 | `egress` | no | yes | no | yes | no | package | package | Where a connection may be made, judged once for each connection, before it is dialled. A host that dials for itself asks the C ABI, its resolver answering through the question loop, as Go's package does; a TypeScript host's `fetch` dials and resolves for itself. PHP's extension carries the policy, and a WebSocket that `egress-tokio` opens under it, each call blocking (ADR-0013). A tunnel's proxy head is Rust's alone. |
 | `egress-tokio` | no | yes | no | no | no | no | no | The WebSocket a native process opens under the policy, which PHP's extension carries with each call blocking on a runtime of its own (ADR-0013). TypeScript's host opens its own; every other connection of the adapter, a request or a stream, is Rust's alone. |
 | `config` | package | no | no | no | no | no | no | Text read where the application is: a configuration a person wrote, read once or edited a value at a time. The package answers the vectors with its own code, and no binding carries it. |
@@ -721,9 +722,9 @@ it.
   secret handle from there.
 - A package per component, `lunarlight-<component>` (`lunarlight.redact`,
   `lunarlight.webhook`, `lunarlight.statement`, `lunarlight.messageformat`,
-  `lunarlight.locale`, `lunarlight.cloudevents`), is the component's Python
-  API over the extension: typed (`py.typed`, strict mypy), and refusing to
-  load beside an extension of another version.
+  `lunarlight.locale`, `lunarlight.cloudevents`, `lunarlight.doctor`), is
+  the component's Python API over the extension: typed (`py.typed`, strict
+  mypy), and refusing to load beside an extension of another version.
 - `lunarlight-secret` is Python's own: `Secret` and `SecretText`, whose
   `repr`, `str`, `format` and every printer answer the redaction marker,
   which refuse to pickle and leave only through `expose()`, and the
