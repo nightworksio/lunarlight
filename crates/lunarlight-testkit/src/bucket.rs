@@ -2,7 +2,7 @@
 
 use std::collections::BTreeMap;
 
-use lunarlight_store::StoreError;
+use lunarlight_store::{Current, StoreError};
 use lunarlight_store_spin::Bucket;
 
 use crate::held::Held;
@@ -45,6 +45,8 @@ impl FakeBucket {
         }
     }
 }
+
+impl Current for FakeBucket {}
 
 impl Bucket for FakeBucket {
     /// The name of the row and what it held.

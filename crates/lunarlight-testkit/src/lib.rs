@@ -16,6 +16,8 @@
 //!   be told to fail or to lose its writes to another process.
 //!   [`FakePresence`] says whether the holder of a claim lives, and
 //!   [`FakeCommands`] answers for a manager of programs.
+//!   [`LaggingKv`] is a store that answers old reads for a while, and
+//!   [`FalselyCurrent`] one that says it does not.
 //!   [`FakeSender`] keeps each message a queue is sent, [`FakeBacklog`] is a
 //!   queue a program keeps itself, [`FakeInstances`]
 //!   each instance of a workflow it is asked to start, and [`FakeJournal`]
@@ -284,7 +286,7 @@ pub use infer::ScriptedInfer;
 pub use kept::FakeKept;
 pub use key::{key, named, pairs};
 #[cfg(feature = "store")]
-pub use kv::FakeKv;
+pub use kv::{FakeKv, FalselyCurrent, LaggingKv};
 #[cfg(feature = "aws-lambda")]
 pub use lambda::{FakeFunction, FakeServe};
 #[cfg(feature = "files")]

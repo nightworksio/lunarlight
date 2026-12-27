@@ -3,11 +3,15 @@
 use std::fmt;
 
 use lunarlight_store::{
-    Cursor, Kv, MemoryKv, Page, PageSize, Pair, Stamped, StoreError, Versionstamp,
+    Current, Cursor, Kv, MemoryKv, Page, PageSize, Pair, Stamped, StoreError, Versionstamp,
 };
 
 use crate::awaited::awaited;
 use crate::held::Held;
+
+mod lagging;
+
+pub use lagging::{FalselyCurrent, LaggingKv};
 
 /// A [`Kv`] in memory, for the tests of what keeps its state in one: the store's
 /// own [`MemoryKv`], which can be told to fail. It passes
@@ -49,6 +53,8 @@ impl FakeKv {
         failed.map_or(Ok(&self.kv), Err)
     }
 }
+
+impl Current for FakeKv {}
 
 impl Kv for FakeKv {
     async fn get(&self, key: &[String]) -> Result<Option<Stamped>, StoreError> {
