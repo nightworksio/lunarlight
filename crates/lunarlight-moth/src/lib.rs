@@ -652,6 +652,8 @@ mod upgrade;
 mod watch;
 #[cfg(feature = "webhook")]
 mod webhook;
+#[cfg(feature = "problem")]
+mod wire;
 mod wiring;
 
 pub use admission::{Admission, DynAdmission, mark_admitted};

@@ -151,6 +151,19 @@ request. The core knows English alone, and names no feature crate:
 - A feature crate gives its refusal as messages by `FeatureRefusal::saying`.
   One that gives texts, by `explained`, is read in English.
 
+## The form of a problem
+
+`App::wire` takes a `Wire` of `problem`'s, which writes each problem for
+whoever called: `Rfc9457`, the problem document, until an application hands
+over its own.
+
+- It is asked for a handler's problem and for a refusal that has a code. A
+  refusal of none stays a problem document of `about:blank`.
+- The status, the `Retry-After`, a refusal's own headers and the log are the
+  pipeline's in every form.
+- A [contract](moth-contract.md) says that errors are problem documents, so an
+  application with another form publishes one of its own.
+
 ## A body that was not read
 
 A host that read a request's head and could not read its body whole hands

@@ -65,7 +65,8 @@ impl<C: Send + Sync + 'static, K: Hold> App<C, K> {
     /// The application's code is caught where it panics as it is called,
     /// further in, so that its request is refused as any other is. What is
     /// caught here is a panic of what follows a request or writes its line,
-    /// a watch or a sink: its answer is a bare `500`, as whatever would say
+    /// a watch, a sink, what finds a reader or the form of a problem: its
+    /// answer is a bare `500`, as whatever would say
     /// more is what broke.
     pub(super) fn answering<'a>(
         &'a self,

@@ -16,7 +16,7 @@ use lunarlight_http::multipart::Limits as MultipartLimits;
 use lunarlight_http::{PathTemplate, SecurityHeaders, media};
 use lunarlight_json::Limits as JsonLimits;
 #[cfg(feature = "problem")]
-use lunarlight_problem::Problem;
+use lunarlight_problem::{Problem, Rfc9457, Wire};
 use lunarlight_said::Says as _;
 use lunarlight_trace::SpanContext;
 
@@ -279,6 +279,9 @@ pub(crate) struct Pipeline {
     /// Its routes whose requests name an `Idempotency-Key`, each by its
     /// method and its whole template, in the order they were added.
     pub(crate) asking: Vec<(Method, String, Keyed)>,
+    /// The form a problem is written in.
+    #[cfg(feature = "problem")]
+    pub(crate) wire: Box<dyn Wire + Send + Sync>,
     /// What finds who reads the answer to a request, by its type.
     pub(crate) readers: Option<(TypeId, Box<dyn Readers>)>,
     /// What is told of each request and each job, in the order the
@@ -305,6 +308,8 @@ impl Pipeline {
             going: Vec::new(),
             pieces: Taking::default(),
             asking: Vec::new(),
+            #[cfg(feature = "problem")]
+            wire: Box::new(Rfc9457),
             readers: None,
             watches: Vec::new(),
         }
@@ -480,9 +485,9 @@ impl Pipeline {
                 let mut response = if self.is_on(Stage::Problems) {
                     match reader.and_then(|reader| translated(&problem, reader)) {
                         Some((problem, language)) => {
-                            in_language(problem_json(status, problem.document()), &language)
+                            in_language(self.wired(status, &problem), &language)
                         }
-                        None => problem_json(status, problem.document()),
+                        None => self.wired(status, &problem),
                     }
                 } else {
                     empty(status)
@@ -541,6 +546,20 @@ impl Pipeline {
             empty(status)
         };
         (response, told)
+    }
+}
+
+#[cfg(feature = "problem")]
+impl Pipeline {
+    /// A response of `status` whose body is `problem` in the application's
+    /// form.
+    fn wired(&self, status: StatusCode, problem: &Problem) -> Response {
+        let mut response = empty(status);
+        *response.body_mut() = self.wire.document(problem).into_bytes();
+        if let Ok(media) = HeaderValue::from_str(self.wire.media()) {
+            response.headers_mut().insert(CONTENT_TYPE, media);
+        }
+        response
     }
 }
 

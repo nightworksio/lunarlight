@@ -302,6 +302,9 @@ assert_eq!(response.headers().get("x-request-id").ok_or("no id")?, "1");
 `App::codes` names a code of `lunarlight-problem`'s for a refusal, so its
 document has your type instead of `about:blank`.
 
+`App::wire` takes the form each problem is written in, for clients that read
+another than RFC 9457's.
+
 `App::refusals` writes a refusal's whole answer, such as a page for a
 person, and leaves to the problem document any it answers `None` for:
 
