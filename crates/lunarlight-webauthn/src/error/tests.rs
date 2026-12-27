@@ -6,7 +6,7 @@ use lunarlight_crypto::{Algorithm, PublicKey, Reason};
 use super::*;
 
 /// Every kind, in the order a ceremony is checked in.
-const KINDS: [(Kind, &str); 63] = [
+const KINDS: [(Kind, &str); 67] = [
     (Kind::Configuration, "configuration"),
     (Kind::RpId, "rp_id"),
     (Kind::AppId, "app_id"),
@@ -17,6 +17,7 @@ const KINDS: [(Kind, &str); 63] = [
     (Kind::Formats, "formats"),
     (Kind::Roots, "roots"),
     (Kind::StatusList, "status_list"),
+    (Kind::Models, "models"),
     (Kind::Lifetime, "lifetime"),
     (Kind::User, "user"),
     (Kind::Listed, "listed"),
@@ -65,6 +66,9 @@ const KINDS: [(Kind, &str); 63] = [
     (Kind::AndroidApp, "android_app"),
     (Kind::AttestationSignature, "attestation_signature"),
     (Kind::Revoked, "revoked"),
+    (Kind::ModelsExpired, "models_expired"),
+    (Kind::Model, "model"),
+    (Kind::ModelStatus, "model_status"),
     (Kind::Chain, "chain"),
     (Kind::NoRoot, "no_root"),
     (Kind::Signature, "signature"),

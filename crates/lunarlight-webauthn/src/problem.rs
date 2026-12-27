@@ -1,9 +1,9 @@
-//! A relying party not built, a ceremony not begun, or a passkey refused,
-//! explained.
+//! A relying party not built, a ceremony not begun, a passkey refused, or
+//! the metadata of authenticator models not taken, explained.
 
 use lunarlight_problem::{Code, Explain, Problem};
 
-use crate::{Error, Kind};
+use crate::{Error, Kind, MetadataError, MetadataKind};
 
 /// What a configuration that does not hold means.
 const UNBUILT: &str = "The relying party was not built, so no ceremony can begin.";
@@ -17,6 +17,9 @@ const UNREAD: &str = "Nothing was checked.";
 /// What a refused ceremony means.
 const REFUSED: &str = "The passkey was not taken: nothing was registered and nobody signed in. Show the person one refusal whatever the reason, and ask them to try again.";
 
+/// What metadata that was not taken means.
+const UNTAKEN_LIST: &str = "No list of models was read from it, and the one held stands as it did.";
+
 /// What to do about a refusal an attacker could have caused as well as a
 /// mistake.
 const PROBED: &str = "Log the reason; tell the person only that it did not work, since a refusal that names its reason answers whoever probes it.";
@@ -25,6 +28,42 @@ impl Explain for Error {
     fn explain(&self, code: Code) -> Problem {
         let (what, means, todo) = setting(self.reason()).unwrap_or_else(|| refusal(self.reason()));
         Problem::new(code, what, means, todo).with_detail(&self.to_string())
+    }
+}
+
+impl Explain for MetadataError {
+    fn explain(&self, code: Code) -> Problem {
+        let (what, todo) = match self.reason() {
+            MetadataKind::Unanswered(_) => (
+                "The metadata service did not answer.",
+                "Check that it can be reached from here, then try again.",
+            ),
+            MetadataKind::Answered => (
+                "The metadata service answered with no metadata.",
+                "Check the address metadata is fetched from, and try again later.",
+            ),
+            MetadataKind::TooLong => (
+                "The metadata is longer than is read.",
+                "Check that the address is the metadata service's, which answers with some ten megabytes.",
+            ),
+            MetadataKind::Chain => (
+                "The certificates of the metadata are not taken.",
+                "Give the roots of the service that signs it, and see that the revocation lists of its authorities can be fetched.",
+            ),
+            MetadataKind::Signer => (
+                "The metadata is signed by another than the metadata service.",
+                "Give the name the service's certificate is made out to, and fetch the metadata from that service.",
+            ),
+            MetadataKind::Older | MetadataKind::Expired => (
+                "The metadata is not the newest there is.",
+                "Fetch it from the service itself rather than from a copy, and see that this machine's clock is right.",
+            ),
+            _ => (
+                "The metadata cannot be read, or its signature does not hold.",
+                "Fetch it again, whole, as the service serves it.",
+            ),
+        };
+        Problem::new(code, what, UNTAKEN_LIST, todo).with_detail(&self.to_string())
     }
 }
 
@@ -82,6 +121,11 @@ fn setting(kind: Kind) -> Option<(&'static str, &'static str, &'static str)> {
             UNBUILT,
             "Hand over the JSON Google serves at https://android.googleapis.com/attestation/status, whole, and only where android-key is allowed.",
         ),
+        Kind::Models => (
+            "The authenticator models are not ones an attestation is held to.",
+            UNBUILT,
+            "Hand over the list as it was read from the metadata or kept, with a model in it; list only formats that vouch by a chain, not none, and give no roots beside it and no leave for chains that reach none, since each model has its own roots.",
+        ),
         Kind::Lifetime => (
             "The challenge's lifetime is out of bounds.",
             UNBUILT,
@@ -135,6 +179,11 @@ const fn refusal(kind: Kind) -> (&'static str, &'static str, &'static str) {
             REFUSED,
             "Begin the ceremony again.",
         ),
+        Kind::ModelsExpired => (
+            "The metadata of the authenticator models is overdue.",
+            REFUSED,
+            "Fetch the metadata again, and build the relying party with what it lists.",
+        ),
         Kind::Unverifiable => (
             "The signature could not be checked.",
             REFUSED,
@@ -147,6 +196,7 @@ const fn refusal(kind: Kind) -> (&'static str, &'static str, &'static str) {
 #[cfg(test)]
 mod tests {
     use super::*;
+    use lunarlight_http::UnansweredKind;
 
     lunarlight_problem::codes! {
         index: "https://acme.example/errors",
@@ -164,6 +214,10 @@ mod tests {
             (Kind::Formats, UNBUILT, "none and packed"),
             (Kind::Roots, UNBUILT, "reach none"),
             (Kind::StatusList, UNBUILT, "android.googleapis.com"),
+            (Kind::Models, UNBUILT, "its own roots"),
+            (Kind::ModelsExpired, REFUSED, "again"),
+            (Kind::Model, REFUSED, PROBED),
+            (Kind::ModelStatus, REFUSED, PROBED),
             (Kind::Revoked, REFUSED, PROBED),
             (Kind::Lifetime, UNBUILT, "10 minutes"),
             (Kind::User, UNBEGUN, "random bytes"),
@@ -190,6 +244,33 @@ mod tests {
             assert_eq!(problem.code(), UNTAKEN);
             assert_eq!(problem.means(), means);
             assert_ne!(problem.what(), "");
+            assert!(problem.todo().contains(todo), "{kind:?}");
+            assert_eq!(problem.detail(), Some(error.to_string().as_str()));
+        }
+    }
+
+    #[test]
+    fn metadata_not_taken_says_what_happened_and_what_to_do() {
+        let unanswered = MetadataKind::Unanswered(UnansweredKind::TimedOut);
+        let cases = [
+            (unanswered, "did not answer", "reached"),
+            (MetadataKind::Answered, "with no metadata", "address"),
+            (MetadataKind::TooLong, "longer", "ten megabytes"),
+            (MetadataKind::Chain, "certificates", "revocation lists"),
+            (MetadataKind::Signer, "by another", "made out to"),
+            (MetadataKind::Older, "newest", "clock"),
+            (MetadataKind::Expired, "newest", "clock"),
+            (MetadataKind::Unreadable, "cannot be read", "whole"),
+            (MetadataKind::Algorithm, "cannot be read", "whole"),
+            (MetadataKind::Signature, "does not hold", "whole"),
+            (MetadataKind::Contents, "cannot be read", "whole"),
+        ];
+        for (kind, what, todo) in cases {
+            let error = MetadataError::new(kind);
+            let problem = error.explain(UNTAKEN);
+            assert_eq!(problem.code(), UNTAKEN);
+            assert_eq!(problem.means(), UNTAKEN_LIST);
+            assert!(problem.what().contains(what), "{kind:?}");
             assert!(problem.todo().contains(todo), "{kind:?}");
             assert_eq!(problem.detail(), Some(error.to_string().as_str()));
         }

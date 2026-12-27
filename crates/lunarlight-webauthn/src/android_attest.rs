@@ -405,6 +405,7 @@ impl AndroidAttest {
             unrooted: Unrooted::Refused,
             keystore: Keystore::Hardware,
             status_list: None,
+            models: None,
             now,
         };
         rooted(verifier, &trust, &chain, false).await?;

@@ -175,14 +175,50 @@ The others are in [L2 engines](l2.md),
   vouched for. Each chain is checked by `crypto`'s X.509
   to that format's roots at the ceremony's moment; one that reaches none
   is taken as `uncertified` only where `unrooted` is `allowed`.
-  `android-safetynet` is never read, and no revocation is looked up: the
-  status list is the caller's to fetch and hand over. It
-  answers a `CredentialRecord`, written as JSON in the order of its names,
+  `android-safetynet` is never read, and no revocation of an attestation's
+  certificate is looked up: the status list is the caller's to fetch and
+  hand over. It answers a `CredentialRecord`, written as JSON in the order of its names,
   the same in every language, whose `attestation` is `none`, `self`,
   `certified` or `uncertified`. `authenticate` checks the ceremony, the passkey
   allowed and the record's, the user handle, the client data, the
   authenticator data, the signature over the data and the hash of the
   client data, and the counter, and answers the record brought up to date.
+- `Models` are the authenticator models a relying party takes, given as
+  `models` in place of the roots of each format: a root of a format vouches
+  for every model any of them made, and a `Model` holds its own. An
+  attestation is checked last to the roots of the model it names, by the
+  AAGUID of the authenticator data, or for `fido-u2f`, which has none, by
+  the SHA-1 of its certificate's key (RFC 5280, section 4.2.1.2, method 1).
+  A model not listed is refused as `model`, and so is what only the passkey
+  vouches for, an AAGUID beside a `fido-u2f` statement among it, whose
+  signature covers none; one reported as a status refused as `model_status`;
+  and any as `models_expired` once the day the next metadata was due is over.
+- The statuses refused are `REVOKED`, whatever the relying party says, and
+  by default `USER_VERIFICATION_BYPASS`, `ATTESTATION_KEY_COMPROMISE`,
+  `USER_KEY_REMOTE_COMPROMISE` and `USER_KEY_PHYSICAL_COMPROMISE`. A report
+  stands whatever was reported after it, and for the whole model where it
+  names one batch: an attestation does not say whether an update was
+  installed.
+- A certificate a model lists is an anchor wherever it stands in a chain,
+  the attestation's own among them, compared byte for byte, as the FIDO
+  Metadata Statement has it; one that says it is no authority vouches for
+  itself alone. Models beside roots, `none` or `unrooted` `allowed`, or a
+  list of none, are refused as `models` when the relying party is built.
+- `MetadataService` reads `Models` from the FIDO Metadata Service, version
+  3 (its specification 3.1, section 3.2). `check` takes the metadata, a JWS
+  of at most 32 MiB under RS256, ES256 or ES384: its `x5c` a chain to the
+  root (GlobalSign's Root R3 for FIDO's own, `fido`), each certificate
+  asked of its issuer's revocation list, its signature, its certificate
+  made out to the service's DNS name, and for a server where it names a
+  purpose, its payload, no object of which names a member twice, its `no`
+  no lower than the number held, and the day of its `nextUpdate` not over, in UTC.
+- `fetch` does so through `http`'s port, asking with the number held as the
+  entity tag and answering nothing where nothing changed, then for the
+  revocation lists the certificates name, once their chain, the signature
+  and the name have held. A list that cannot be had refuses the metadata.
+  `x5u` is not read, a model of UAF's alone is passed over, and so are a
+  status and a root not read here. `Models::to_json` keeps the list, and
+  `Models::only` cuts it to the models taken.
 - `AppAttest` checks Apple's App Attest, which writes Web Authentication's
   shapes for an app's key in an Apple device's Secure Enclave: built by
   `builder` or read from JSON by `from_json`, it takes App IDs (a Team ID
@@ -197,8 +233,8 @@ The others are in [L2 engines](l2.md),
   P-256 point whose SHA-256 is the key id, the RP ID hash that of an App ID
   taken, a counter of 0, the AAGUID an environment taken, and the credential
   id the key id. The id the app named is held to it too where the caller
-  hands one over; with none, the certified key says it. It answers the `AppKey` the
-  caller keeps, written as JSON in the order of its names, the receipt,
+  hands one over; with none, the certified key says it. It answers the
+  `AppKey` the caller keeps, written as JSON in the order of its names, the receipt,
   and the two extensions App Attest writes without the flag that says
   they follow, `apple_validation_category_01` and
   `apple_bundle_version_01`, where they are written. `assert` reads an

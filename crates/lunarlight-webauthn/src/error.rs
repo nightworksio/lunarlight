@@ -51,6 +51,11 @@ pub enum Kind {
     /// certificate by its serial number, or is given where `android-key`
     /// is not allowed.
     StatusList,
+    /// The models a relying party takes are not a list
+    /// [`Models::to_json`](crate::Models::to_json) writes, are none, or are
+    /// given beside what they stand in place of: roots of a format, the
+    /// format `none`, or a chain that reaches no root taken.
+    Models,
     /// A challenge is asked to stand for less than
     /// [`FEWEST_LIFETIME`](crate::FEWEST_LIFETIME) seconds or more than
     /// [`MOST_LIFETIME`](crate::MOST_LIFETIME).
@@ -188,10 +193,20 @@ pub enum Kind {
     /// A certificate of the Android key's chain is one Google's status
     /// list names, revoked or suspended.
     Revoked,
+    /// The day the next issue of the metadata the models were read from was
+    /// due is over, so what was reported since is not known.
+    ModelsExpired,
+    /// The authenticator's model is not among those the relying party
+    /// takes, or nothing but the passkey itself vouches for which it is.
+    Model,
+    /// The authenticator's model was reported revoked or compromised, or as
+    /// whatever else the relying party refuses one for.
+    ModelStatus,
     /// The attestation's certificates are not a chain, as
     /// [`Error::chain_error`] says.
     Chain,
-    /// The attestation's chain reaches none of the relying party's roots.
+    /// The attestation's chain reaches none of the relying party's roots, or
+    /// none of its model's where the relying party takes models.
     NoRoot,
     /// The assertion's signature does not hold.
     Signature,
@@ -220,6 +235,7 @@ impl Kind {
             Self::Formats => "formats",
             Self::Roots => "roots",
             Self::StatusList => "status_list",
+            Self::Models => "models",
             Self::Lifetime => "lifetime",
             Self::User => "user",
             Self::Listed => "listed",
@@ -268,6 +284,9 @@ impl Kind {
             Self::AndroidApp => "android_app",
             Self::AttestationSignature => "attestation_signature",
             Self::Revoked => "revoked",
+            Self::ModelsExpired => "models_expired",
+            Self::Model => "model",
+            Self::ModelStatus => "model_status",
             Self::Chain => "chain",
             Self::NoRoot => "no_root",
             Self::Signature => "signature",
@@ -291,6 +310,7 @@ impl Kind {
             | Self::Formats
             | Self::Roots
             | Self::StatusList
+            | Self::Models
             | Self::Lifetime
             | Self::User
             | Self::Listed
@@ -365,6 +385,9 @@ impl Kind {
             Self::Revoked => {
                 "a certificate of the Android key's chain is one Google's status list names"
             }
+            Self::ModelsExpired => "the metadata the models were read from is overdue",
+            Self::Model => "the authenticator's model is not one the relying party takes",
+            Self::ModelStatus => "the authenticator's model was reported as one refused",
             Self::Chain => "the attestation's certificates are not a chain",
             Self::NoRoot => "the attestation's chain reaches none of the relying party's roots",
             Self::Signature => "the signature does not hold",
@@ -408,6 +431,9 @@ impl Kind {
             }
             Self::StatusList => {
                 "the status list is not an object of entries named by serial numbers, or is given where android-key is not allowed"
+            }
+            Self::Models => {
+                "the models are not a list as one is kept, are none, or are given beside roots, the format none or unrooted chains"
             }
             Self::Lifetime => {
                 "a challenge stands for 30 seconds at the least and 10 minutes at most"

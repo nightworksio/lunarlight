@@ -22,6 +22,9 @@
 //! They are also Android's key attestation's: a configuration, and a chain
 //! of the fuzzer's certificates checked to `ROOT`, whose key taken is the
 //! first certificate's, made for the one app taken at a level taken.
+//!
+//! And they are a list of models as it is kept, which reads back as itself,
+//! and metadata of a service whose root is `ROOT`.
 
 #![no_main]
 
@@ -30,11 +33,14 @@ use std::future::{Future, ready};
 use jiff::Timestamp;
 use libfuzzer_sys::arbitrary::{self, Arbitrary};
 use libfuzzer_sys::fuzz_target;
-use lunarlight_crypto::{Algorithm, CryptoError, Verifier, VerifyingKey};
+use lunarlight_crypto::x509::Certificate;
+use lunarlight_crypto::{Algorithm, CryptoError, Verifier, VerifyingKey, decode_base64};
+use lunarlight_secret::SecretText;
 use lunarlight_testkit::answered;
 use lunarlight_webauthn::{
     AndroidAttest, AppAttest, AppKey, Attestation, AuthenticationResponse, AuthenticatorData,
-    Ceremony, CredentialRecord, MOST_ID_BYTES, RegistrationResponse, RelyingParty,
+    Ceremony, CredentialRecord, MOST_ID_BYTES, MetadataService, Models, RegistrationResponse,
+    RelyingParty,
 };
 
 /// Why a ceremony that has not answered at once is a finding: nothing here
@@ -226,6 +232,18 @@ fuzz_target!(|case: Case| {
         assert_eq!(asserted.key().key_id(), key.key_id());
         assert_eq!(asserted.key().app_id(), key.app_id());
     }
+
+    if let Ok(models) = Models::from_json(&case.json) {
+        let again = Models::from_json(models.to_json().as_bytes());
+        assert_eq!(again.as_ref(), Ok(&models));
+    }
+    let root = decode_base64(ROOT).and_then(|der| Certificate::read(&der).ok());
+    let root = root.expect("section 16.1's root");
+    let url = SecretText::plain("https://mds.example/");
+    let service = MetadataService::new(url, "mds.example", &[root]).expect("a service");
+    // No list answers for a certificate, so no metadata is taken.
+    let checked = answered(service.check(&Yes, &case.json, &[], None, now)).expect(WAITED);
+    assert!(checked.is_err());
 
     let _ = AndroidAttest::from_json(&case.json);
     let check = AndroidAttest::from_json(android_attest().as_bytes()).expect("an Android check");

@@ -31,7 +31,9 @@ lunarlight-crypto.workspace = true
 # padding, as a relying party's configuration lists them, and a revoked
 # certificate's serial in hexadecimal.
 lunarlight-encoding.workspace = true
-# An AAGUID written as the text of a UUID, and read back.
+# An AAGUID written as the text of a UUID, and read back, and the port
+# FIDO's metadata and the revocation lists of its certificates are fetched
+# through.
 lunarlight-http.workspace = true
 # The grammar a relying party's id is held to, which every component holds a
 # host's name to.
@@ -41,6 +43,8 @@ lunarlight-named.workspace = true
 lunarlight-problem = { workspace = true, optional = true }
 # The port a challenge is drawn through.
 lunarlight-rand.workspace = true
+# The address metadata is fetched from, which a test's service signs in.
+lunarlight-secret.workspace = true
 # The client data, the responses, the configuration, the ceremonies and the
 # records are JSON. Each text is bounded before it is read, and the parser
 # bounds how deep it goes.
@@ -49,11 +53,10 @@ serde_json.workspace = true
 [dev-dependencies]
 # The keys of the specification's examples, and signatures made with them.
 lunarlight-crypto-rustcrypto = { workspace = true, features = ["ecdsa", "ed25519", "ml-dsa", "rsa", "sha1"] }
-# The private key an example signs with, handed over as a secret.
-lunarlight-secret.workspace = true
 # Verifiers that refuse when asked to, the random bytes a ceremony draws,
-# every vector answered, and the tables the twins read, written.
-lunarlight-testkit = { workspace = true, features = ["crypto", "rand", "tables", "vectors"] }
+# the answers of a metadata service, every vector answered, and the tables
+# the twins read, written.
+lunarlight-testkit = { workspace = true, features = ["crypto", "http", "rand", "tables", "vectors"] }
 
 [lints]
 workspace = true

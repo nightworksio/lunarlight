@@ -9,7 +9,9 @@
 //! authenticator's model it names is the authenticator data's, the
 //! algorithm fits, what the format describes is of this key and this
 //! ceremony, the signature holds, and last the chain is checked to the
-//! relying party's roots for the format, at the moment of the ceremony.
+//! relying party's roots for the format, or to those of the authenticator's
+//! model where the relying party takes models, at the moment of the
+//! ceremony.
 //!
 //! A `compound` statement is a list of 2 to [`MOST_STATEMENTS`] others,
 //! each a map of its format's name and its statement and of a format
@@ -24,10 +26,11 @@
 use jiff::Timestamp;
 use lunarlight_cbor::{Document, Item, Limits};
 use lunarlight_crypto::der::{self, Tag};
-use lunarlight_crypto::x509::{Certificate, ChainError, Check, MOST_CHAIN};
+use lunarlight_crypto::x509::{BasicConstraints, Certificate, ChainError, Check, MOST_CHAIN};
 use lunarlight_crypto::{Algorithm, CoseKey, Digest, KeyKind, PublicKey, Verifier};
 
 use crate::error::{Error, Kind};
+use crate::models::{Models, Named};
 use crate::party::{Format, Keystore, RelyingParty, Unrooted};
 use crate::record::Attestation;
 use crate::status::StatusList;
@@ -127,12 +130,16 @@ impl Signed<'_> {
 /// What a chain is checked to, and what is taken of an attestation: the
 /// roots the relying party gives for the format, whether a chain that
 /// reaches none is taken, where an Android key may be kept and the status
-/// list its chain is checked against, and the moment of the ceremony.
+/// list its chain is checked against, the models it takes in place of the
+/// roots, with what the attestation names its own by, and the moment of the
+/// ceremony.
+#[derive(Clone, Copy)]
 pub(crate) struct Trust<'a> {
     pub(crate) roots: &'a [Certificate],
     pub(crate) unrooted: Unrooted,
     pub(crate) keystore: Keystore,
     pub(crate) status_list: Option<&'a StatusList>,
+    pub(crate) models: Option<(&'a Models, Named<'a>)>,
     pub(crate) now: Timestamp,
 }
 
@@ -196,13 +203,18 @@ pub(crate) fn chain<'d>(item: &Item<'d>) -> Option<X5c<'d>> {
 }
 
 impl RelyingParty {
-    /// What a chain of `format` is checked to at `now`.
-    fn trust(&self, format: Format, now: Timestamp) -> Trust<'_> {
+    /// What a chain of `format` that attests `signed` is checked to at
+    /// `now`.
+    fn trust<'a>(&'a self, format: Format, signed: &Signed<'a>, now: Timestamp) -> Trust<'a> {
         Trust {
             roots: self.roots(format),
             unrooted: self.unrooted,
             keystore: self.keystore,
             status_list: self.status_list.as_ref(),
+            models: self
+                .models
+                .as_ref()
+                .map(|models| (models, Named::Aaguid(signed.aaguid))),
             now,
         }
     }
@@ -223,11 +235,18 @@ pub(crate) async fn checked<V: Verifier + ?Sized>(
         .map_err(|_| Error::new(Kind::AttestationStatement))?;
     let root = document.root();
     if format != Format::Compound {
-        return single(verifier, format, &root, signed, &party.trust(format, now)).await;
+        return single(
+            verifier,
+            format,
+            &root,
+            signed,
+            &party.trust(format, signed, now),
+        )
+        .await;
     }
     let mut vouched = Attestation::None;
     for (format, statement) in compound(&root, party)? {
-        let trust = party.trust(format, now);
+        let trust = party.trust(format, signed, now);
         let attested = single(verifier, format, &statement, signed, &trust).await?;
         // Each strength is one attestation's, so of two that are as strong
         // either is the answer.
@@ -274,6 +293,10 @@ fn compound<'d>(root: &Item<'d>, party: &RelyingParty) -> Result<Vec<(Format, It
 /// Checks the statement `root` of `format`, which is not `compound`, over
 /// `signed`, its chain to what `trust` gives, and says what it vouched
 /// for.
+///
+/// A relying party that takes models takes only what a root of one vouches
+/// for, so a passkey's word for itself, which names whatever model it
+/// likes, is refused then, in every statement of a `compound` one too.
 async fn single<V: Verifier + ?Sized>(
     verifier: &V,
     format: Format,
@@ -281,7 +304,7 @@ async fn single<V: Verifier + ?Sized>(
     signed: &Signed<'_>,
     trust: &Trust<'_>,
 ) -> Result<Attestation, Error> {
-    match format {
+    let attested = match format {
         // `compound` never comes here, as `checked` takes it apart into
         // statements of other formats, and would hold none of its own.
         Format::None | Format::Compound => {
@@ -309,7 +332,11 @@ async fn single<V: Verifier + ?Sized>(
             let statement = Statement::read(root, &["x5c"])?;
             apple::checked(verifier, &statement, signed, trust).await
         }
+    }?;
+    if trust.models.is_some() && attested != Attestation::Certified {
+        return Err(Kind::Model.into());
     }
+    Ok(attested)
 }
 
 /// The certificates of an `x5c`, read: the attestation's own, and the
@@ -373,14 +400,54 @@ async fn signed_by<V: Verifier + ?Sized>(
 /// the attestation's own certificate set aside where `dated` is false:
 /// [`Attestation::Certified`] where it reaches one of them, and
 /// [`Attestation::Uncertified`] where it reaches none and the relying party
-/// allows that.
+/// allows that. A relying party that takes models has it checked to the
+/// roots of the attestation's own.
 pub(crate) async fn rooted<V: Verifier + ?Sized>(
     verifier: &V,
     trust: &Trust<'_>,
     chain: &[Certificate],
     dated: bool,
 ) -> Result<Attestation, Error> {
-    let check = Check::new(trust.roots, trust.now);
+    if let Some((models, named)) = trust.models {
+        let anchors = models.roots_for(named, trust.now)?;
+        let (chain, roots) = anchored(chain, anchors);
+        return if chain.is_empty() {
+            Ok(Attestation::Certified)
+        } else {
+            reached(verifier, trust, &roots, chain, dated).await
+        };
+    }
+    reached(verifier, trust, trust.roots, chain, dated).await
+}
+
+/// The certificates of `chain` below the first of `anchors` in it, and the
+/// anchors that may vouch for another certificate: every one but those that
+/// say they are no authority, which stand for themselves alone.
+fn anchored(
+    chain: &[Certificate],
+    mut anchors: Vec<Certificate>,
+) -> (&[Certificate], Vec<Certificate>) {
+    let below = chain
+        .iter()
+        .position(|certificate| anchors.contains(certificate))
+        .unwrap_or(chain.len());
+    anchors.retain(|anchor| {
+        anchor
+            .basic_constraints()
+            .is_none_or(BasicConstraints::authority)
+    });
+    (chain.get(..below).unwrap_or(chain), anchors)
+}
+
+/// What `chain` vouches for, checked to `roots` alone, as [`rooted`] says.
+async fn reached<V: Verifier + ?Sized>(
+    verifier: &V,
+    trust: &Trust<'_>,
+    roots: &[Certificate],
+    chain: &[Certificate],
+    dated: bool,
+) -> Result<Attestation, Error> {
+    let check = Check::new(roots, trust.now);
     let check = if dated {
         check
     } else {

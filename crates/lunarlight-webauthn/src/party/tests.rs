@@ -1,6 +1,7 @@
 use lunarlight_encoding::encode_base64;
 
 use super::*;
+use crate::models::Model;
 use crate::testing::{configuration, root};
 
 /// The kind a configuration with `more` members is refused with.
@@ -29,6 +30,20 @@ fn a_relying_party_has_safe_defaults() {
             .build(),
         Ok(party)
     );
+}
+
+#[test]
+fn a_relying_party_says_which_models_it_takes() {
+    let models = Models::new().and(Model::of_aaguid([7; 16], &[root()]));
+    let party = RelyingParty::builder("example.org", "Example")
+        .origin("https://example.org")
+        .formats(&[Format::Packed])
+        .models(models.clone())
+        .build()
+        .unwrap();
+    assert_eq!(party.models(), Some(&models));
+    let any = RelyingParty::from_json(configuration("").as_bytes()).unwrap();
+    assert_eq!(any.models(), None);
 }
 
 #[test]

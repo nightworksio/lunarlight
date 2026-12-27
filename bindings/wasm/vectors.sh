@@ -33,7 +33,7 @@ budget() {
     statement) echo 165000 ;;
     session) echo 78800 ;;
     token) echo 193700 ;;
-    webauthn) echo 242100 ;;
+    webauthn) echo 260700 ;;
     auth) echo 435800 ;;
     webhook-id-token,webhook-sign) echo 315500 ;;
     # SPEC 2.3: what a Worker that redacts and verifies carries.

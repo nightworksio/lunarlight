@@ -202,7 +202,9 @@ this is what each of them holds:
   going down, and App Attest's configuration, stored key, attestation and
   assertion, a key read back as itself, one attested of the id asked for and
   one asserted with its counter gone up, and Android's key attestation's
-  configuration and chain, a key taken made for an app taken at a level taken.
+  configuration and chain, a key taken made for an app taken at a level
+  taken, a list of models read back as itself, and metadata, taken for none
+  whose certificates no revocation list answers for.
 - `aws_read`: any answer of Secrets Manager read with its named values, a
   secret's value never shown, any listing of a bucket's keys, going on after
   its last name, any event read as a request of Lambda's payload 2.0, written

@@ -168,6 +168,10 @@ check them, with Apple's App Attest and Android's key attestation
 beside. The challenge and the stored credential are yours to keep;
 `lunarlight-signin`'s `Passkeys` keeps them in the store.
 
+To take only certain models of authenticator, hand it `Models`: read from
+the FIDO Metadata Service by `MetadataService::fetch`, or made by hand. A
+model FIDO reported revoked or compromised is refused.
+
 See the [crate README](../../crates/lunarlight-webauthn/README.md),
 [the spec](../spec/l2.md), the
 [TypeScript package](../../packages/ts/webauthn/README.md) and

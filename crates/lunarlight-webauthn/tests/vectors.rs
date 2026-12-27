@@ -27,6 +27,13 @@
 //!   "counter_regressed", "extensions" }`.
 //! - `record/`: `{ "record" }`, and `ceremony/`: `{ "ceremony" }`. `ok` is
 //!   the text written again.
+//! - `models/`: `{ "models" }`, a list of authenticator models as it is
+//!   kept. `ok` is the text written again.
+//! - `metadata/`: `{ "signer", "roots", "metadata", "lists", "held", "now"
+//!   }`: the name the metadata service signs under and its roots, the
+//!   metadata as it is served, the revocation lists of its certificates and
+//!   the number of the metadata held, or `null`; each root and list DER in
+//!   base64 with padding. `ok` is the models it lists, as they are kept.
 //! - `app-attest/configuration/`: `{ "configuration" }`, App Attest's. `ok`
 //!   is `true`.
 //! - `app-attest/attestation/`: `{ "configuration", "key_id",
@@ -50,7 +57,8 @@
 //!   and the name of the security level.
 //!
 //! `expect` is `{ "ok": … }` or `{ "error": <kind> }`, the kinds of
-//! `lunarlight_webauthn::Kind`, in the order a ceremony is checked in.
+//! `lunarlight_webauthn::Kind`, in the order a ceremony is checked in, and
+//! under `metadata/` those of `lunarlight_webauthn::MetadataKind`.
 //!
 //! # Sources
 //!
@@ -79,6 +87,11 @@
 //!   are as `py_webauthn`'s `webauthn/helpers/known_root_certs.py` keeps
 //!   them; a sample whose root neither keeps is answered with a chain that
 //!   reaches none taken.
+//! - `metadata/` is made for these vectors, as FIDO's own may not be handed
+//!   on: a service under a root of its own, whose metadata lists models
+//!   made up for them, with section 16.1's root for the roots of each.
+//!   `registration/model/` is the examples of section 16 checked by the
+//!   models their authenticators are said to be of.
 //! - A configuration's `status_list` is written as Google serves it, at
 //!   `https://android.googleapis.com/attestation/status`; the entries a
 //!   case does not name for itself are three of that list's as it was
@@ -118,12 +131,14 @@
 #[cfg(test)]
 mod runner {
     use jiff::Timestamp;
+    use lunarlight_crypto::x509::{Certificate, RevocationList};
     use lunarlight_crypto_rustcrypto::RustCrypto;
+    use lunarlight_secret::SecretText;
     use lunarlight_testkit::vectors::{self, Vector, unhex};
     use lunarlight_testkit::{FakeRandom, answered};
     use lunarlight_webauthn::{
         AndroidAttest, AppAttest, AppKey, AuthenticationResponse, Ceremony, CredentialRecord,
-        Error, RegistrationResponse, RelyingParty, User,
+        Error, MetadataError, MetadataService, Models, RegistrationResponse, RelyingParty, User,
     };
     use serde_json::{Value as Json, json};
 
@@ -304,7 +319,45 @@ mod runner {
         }
     }
 
+    fn ders(value: &Json) -> Vec<Vec<u8>> {
+        value
+            .as_array()
+            .unwrap()
+            .iter()
+            .map(|der| lunarlight_crypto::decode_base64(text(der)).unwrap())
+            .collect()
+    }
+
+    fn metadata(input: &Json) -> Result<Json, MetadataError> {
+        let roots: Vec<Certificate> = ders(&input["roots"])
+            .iter()
+            .map(|der| Certificate::read(der).unwrap())
+            .collect();
+        let lists: Vec<RevocationList> = ders(&input["lists"])
+            .iter()
+            .map(|der| RevocationList::read(der).unwrap())
+            .collect();
+        let held = input["held"].as_u64().map(|held| held.try_into().unwrap());
+        let url = SecretText::plain("https://mds.example/");
+        let service = MetadataService::new(url, text(&input["signer"]), &roots).unwrap();
+        let verifier = RustCrypto::verifying();
+        let checked = service.check(
+            &verifier,
+            text(&input["metadata"]).as_bytes(),
+            &lists,
+            held,
+            now(input),
+        );
+        Ok(json!(answered(checked).unwrap()?.to_json()))
+    }
+
     fn answer_case(case: &str, input: &Json) -> Json {
+        if case.starts_with("metadata/") {
+            return metadata(input).map_or_else(
+                |error| json!({ "error": error.kind() }),
+                |ok| json!({ "ok": ok }),
+            );
+        }
         let answer = match case.split('/').next() {
             Some("app-attest") => app_attest_case(case, input),
             Some("android-attest") => android_attest_case(case, input),
@@ -313,6 +366,8 @@ mod runner {
             Some("authentication-options") => authentication_options(input),
             Some("registration") => registration(input),
             Some("authentication") => authentication(input),
+            Some("models") => Models::from_json(text(&input["models"]).as_bytes())
+                .map(|models| json!(models.to_json())),
             Some("record") => CredentialRecord::from_json(text(&input["record"]).as_bytes())
                 .map(|record| json!(record.to_json())),
             Some("ceremony") => Ceremony::from_json(text(&input["ceremony"]).as_bytes())

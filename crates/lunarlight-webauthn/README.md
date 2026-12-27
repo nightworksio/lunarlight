@@ -61,6 +61,14 @@ What is here:
   chain holds a certificate the list names. `android-safetynet` is not read:
   Google does not issue it, and it is refused as a format not read
   here.
+- `Models`, the authenticator models a relying party takes: each
+  `Model` with its own roots, found by the AAGUID the authenticator
+  names, so that an attestation is held to the model it names and not to
+  any root, and with each `ModelStatus` it was reported as, so that one
+  revoked or compromised is refused. `MetadataService` reads them from
+  the FIDO Metadata Service, version 3: the metadata's certificates
+  checked to FIDO's root and against their revocation lists, its
+  signature, who signed it, its number and the day its next is due.
 - `RelyingParty::register`, which checks a registration and answers
   the passkey's `CredentialRecord`, and
   `RelyingParty::authenticate`, which checks an assertion against
@@ -86,12 +94,15 @@ What is here:
 - `AuthenticatorData`, the authenticator's data read within bounds:
   attested data and extensions only where the flags say, and nothing
   after them.
-- `Error`, why, by its `Kind`, one name in every language.
+- `Error`, why, by its `Kind`, one name in every language, and
+  `MetadataError`, why metadata was not taken.
 
-With the `problem` feature, which is off by default, an `Error`
-explains itself as a `lunarlight_problem::Problem`.
+With the `problem` feature, which is off by default, an `Error` and a
+`MetadataError` each explain themselves as a
+`lunarlight_problem::Problem`.
 
-Nothing is fetched and nothing is kept: the caller stores the ceremony,
+Nothing is kept, and nothing is fetched but by
+`MetadataService::fetch`, through the caller's client: the caller stores the ceremony,
 the records and an app's keys, hands them back with the browser's or the
 app's answer and the time, and drops a ceremony once it is answered,
 taken or refused, so that a challenge is answered once.
@@ -104,9 +115,11 @@ A TPM made to sign with RSA over SHA-1 is checked only by a verifier
 that checks it, such as `lunarlight-crypto-rustcrypto` with its `sha1`
 feature.
 
-No certificate's revocation is looked up: the roots, and which of them
-the relying party still trusts, are its own, and so is fetching Google's
-status list, which is the one list of revoked certificates read here.
+No certificate of an attestation has its revocation looked up: the
+roots, and which of them the relying party still trusts, are its own,
+and so is fetching Google's status list. The revocation lists of
+authorities are asked of the certificates that sign FIDO's metadata
+alone, as its specification requires.
 
 A refusal's kind is for the caller's logs. A person is shown one
 refusal whatever the kind: one that tells a wrong origin from a wrong

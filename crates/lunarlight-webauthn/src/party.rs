@@ -7,6 +7,7 @@ use lunarlight_encoding::decode_base64;
 use serde_json::{Map, Value};
 
 use crate::error::{Error, Kind};
+use crate::models::Models;
 use crate::origin::{is_domain, is_origin};
 use crate::status::StatusList;
 
@@ -283,6 +284,7 @@ pub struct RelyingParty {
     pub(crate) formats: Vec<Format>,
     pub(crate) roots: Vec<(Format, Vec<Certificate>)>,
     pub(crate) status_list: Option<StatusList>,
+    pub(crate) models: Option<Models>,
     pub(crate) unrooted: Unrooted,
     pub(crate) keystore: Keystore,
     pub(crate) counter: Counter,
@@ -301,12 +303,12 @@ impl RelyingParty {
     /// A relying party whose id is `id`, the domain its passkeys are for,
     /// and whose name a browser shows is `name`, with the defaults: the
     /// user verified, a passkey kept where it can be found, the
-    /// [`ALGORITHMS`], `none` and `packed` self-attestation, no roots and no
-    /// status list, an attestation whose chain reaches none refused, an
-    /// Android key only
-    /// where its secure hardware keeps it, a counter that must go up where
-    /// one counts, synced passkeys taken, and a challenge that stands for
-    /// [`LIFETIME`] seconds. It has no origin yet.
+    /// [`ALGORITHMS`], `none` and `packed` self-attestation, no roots, no
+    /// status list and any model, an attestation whose chain reaches none
+    /// refused, an Android key only where its secure hardware keeps it, a
+    /// counter that must go up where one counts, synced passkeys taken, and
+    /// a challenge that stands for [`LIFETIME`] seconds. It has no origin
+    /// yet.
     pub fn builder(id: &str, name: &str) -> Builder {
         Builder {
             party: Self {
@@ -320,6 +322,7 @@ impl RelyingParty {
                 formats: vec![Format::None, Format::Packed],
                 roots: Vec::new(),
                 status_list: None,
+                models: None,
                 unrooted: Unrooted::default(),
                 keystore: Keystore::default(),
                 counter: Counter::default(),
@@ -335,8 +338,8 @@ impl RelyingParty {
     /// `algorithms` (COSE numbers), `formats`, `roots` (an object of each
     /// format's roots, a list of certificates in DER, each in base64 with
     /// its padding), `status_list` (Google's status list, the object it
-    /// serves), `unrooted`, `keystore`, `counter`, `backup` and `lifetime`
-    /// (seconds).
+    /// serves), `models` (the object [`Models::to_json`] writes),
+    /// `unrooted`, `keystore`, `counter`, `backup` and `lifetime` (seconds).
     ///
     /// # Errors
     ///
@@ -401,15 +404,22 @@ impl RelyingParty {
         self.status_list.as_ref()
     }
 
+    /// The models it takes, where it takes only an authenticator of one.
+    #[must_use]
+    pub const fn models(&self) -> Option<&Models> {
+        self.models.as_ref()
+    }
+
     /// Whether a format it takes can vouch by a chain, so that the options
     /// ask the browser to hand the authenticator's attestation over as it
     /// was made.
     pub(crate) fn wants_chains(&self) -> bool {
-        self.formats.iter().any(|format| {
-            format.chained()
-                || (*format == Format::Packed
-                    && (!self.roots(*format).is_empty() || self.unrooted == Unrooted::Allowed))
-        })
+        self.models.is_some()
+            || self.formats.iter().any(|format| {
+                format.chained()
+                    || (*format == Format::Packed
+                        && (!self.roots(*format).is_empty() || self.unrooted == Unrooted::Allowed))
+            })
     }
 
     /// Whether it takes a passkey whose key is for `algorithm`.
@@ -421,7 +431,7 @@ impl RelyingParty {
 }
 
 /// The members of a configuration, in the order they are read in.
-const MEMBERS: [&str; 15] = [
+const MEMBERS: [&str; 16] = [
     "id",
     "name",
     "origins",
@@ -432,6 +442,7 @@ const MEMBERS: [&str; 15] = [
     "formats",
     "roots",
     "status_list",
+    "models",
     "unrooted",
     "keystore",
     "counter",
@@ -472,6 +483,10 @@ fn configured(builder: Builder, name: &str, value: &Value) -> Result<Builder, Er
         "status_list" => {
             value.as_object().ok_or(Kind::Configuration)?;
             builder.status_list(StatusList::of(value)?)
+        }
+        "models" => {
+            value.as_object().ok_or(Kind::Configuration)?;
+            builder.models(Models::of(value)?)
         }
         "unrooted" => builder.unrooted(Unrooted::named(word()?).ok_or(Kind::Configuration)?),
         "keystore" => builder.keystore(Keystore::named(word()?).ok_or(Kind::Configuration)?),
@@ -603,6 +618,20 @@ impl Builder {
         self
     }
 
+    /// The same relying party, taking only an authenticator of one of
+    /// `models` that is not refused, in place of any it was given: each
+    /// attestation is checked to the roots of the model it names, and one
+    /// that names none, or that nothing but the passkey itself vouches for,
+    /// is refused.
+    ///
+    /// They stand in place of the roots of each format, so none is given
+    /// beside them, and the formats taken are those that vouch by a chain:
+    /// [`Format::None`] says nothing of a model.
+    pub fn models(mut self, models: Models) -> Self {
+        self.party.models = Some(models);
+        self
+    }
+
     /// The same relying party, treating an attestation whose chain reaches
     /// none of its roots as `unrooted` says.
     pub const fn unrooted(mut self, unrooted: Unrooted) -> Self {
@@ -644,8 +673,9 @@ impl Builder {
     /// The first of these that is wrong: [`Kind::RpId`], the id is not a
     /// domain in lower case; [`Kind::User`], the name is empty or longer
     /// than [`MOST_NAME_BYTES`]; [`Kind::Origins`], [`Kind::TopOrigins`],
-    /// [`Kind::Algorithms`], [`Kind::Formats`], [`Kind::Roots`] and
-    /// [`Kind::StatusList`], as each says; and [`Kind::Lifetime`].
+    /// [`Kind::Algorithms`], [`Kind::Formats`], [`Kind::Roots`],
+    /// [`Kind::StatusList`] and [`Kind::Models`], as each says; and
+    /// [`Kind::Lifetime`].
     pub fn build(self) -> Result<RelyingParty, Error> {
         let party = self.party;
         if !is_domain(&party.id) {
@@ -689,6 +719,7 @@ impl Builder {
             format.chained()
                 && party.roots(*format).is_empty()
                 && party.unrooted == Unrooted::Refused
+                && party.models.is_none()
         });
         if misplaced || rootless {
             return Err(Kind::Roots.into());
@@ -697,6 +728,18 @@ impl Builder {
         // none is taken is a mistake, as a misplaced root is.
         if party.status_list.is_some() && !party.formats.contains(&Format::AndroidKey) {
             return Err(Kind::StatusList.into());
+        }
+        // Models hold their own roots, and take only what is vouched for by
+        // them. What says otherwise beside them would be passed over, or let
+        // in what they refuse, so it is a mistake too.
+        let astray = party.models.as_ref().is_some_and(|models| {
+            models.models().is_empty()
+                || !party.roots.is_empty()
+                || party.formats.contains(&Format::None)
+                || party.unrooted == Unrooted::Allowed
+        });
+        if astray {
+            return Err(Kind::Models.into());
         }
         if !(FEWEST_LIFETIME..=MOST_LIFETIME).contains(&party.lifetime) {
             return Err(Kind::Lifetime.into());
