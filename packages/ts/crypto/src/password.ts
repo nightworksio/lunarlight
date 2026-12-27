@@ -48,10 +48,11 @@ import {
 } from '@nightworksio/lunarlight-bytes';
 import {
     base64,
-    BASE64_ALPHABET,
-    BASE64URL_ALPHABET,
+    base64Bcrypt,
+    base64Unpadded,
     fromBase64,
-    fromBase64url,
+    fromBase64Bcrypt,
+    fromBase64Unpadded,
 } from '@nightworksio/lunarlight-encoding';
 import { HoldsSecret, Secret, SecretBytes } from '@nightworksio/lunarlight-secret';
 
@@ -330,47 +331,8 @@ export class PasswordError extends TypeError {
     }
 }
 
-/**
- * bcrypt's alphabet, which its form writes base64 in beside the standard one, and which is read
- * through base64url's.
- */
-const BCRYPT_ALPHABET = './ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789';
-
-/**
- * `text` with each character of `from` as the one at its place in `to`, or nothing where one is not
- * in `from`.
- */
-function translated(text: string, from: string, to: string): string | undefined {
-    let out = '';
-    for (const character of text) {
-        const at = from.indexOf(character);
-        if (at < 0) {
-            return undefined;
-        }
-        out += to.charAt(at);
-    }
-    return out;
-}
-
-/**
- * `bytes` in base64 of `alphabet` without padding: each character of standard Base64 as the one at
- * its place in `alphabet`.
- */
-function unpadded(bytes: Uint8Array, alphabet: string): string {
-    // The padding is no character of the alphabet, and is written as none.
-    const standard = base64(bytes);
-    return Array.from(standard, (character) =>
-        alphabet.charAt(BASE64_ALPHABET.indexOf(character)),
-    ).join('');
-}
-
-/**
- * The bytes `text` writes in base64 of `alphabet` without padding, as an encoder writes them, or a
- * `malformed` refusal: no other character, no length a byte cannot end at, and no bit set past the
- * last byte.
- */
-function fromUnpadded(text: string, alphabet: string): Bytes {
-    const read = fromBase64url(translated(text, alphabet, BASE64URL_ALPHABET) ?? '=');
+/** What a reader of base64 `read`, or a `malformed` refusal where it read nothing. */
+function sure(read: Bytes | undefined): Bytes {
     if (read === undefined) {
         throw new PasswordError('malformed');
     }
@@ -559,8 +521,8 @@ function argon2Read(rest: string): Read {
             lanes: namedDecimal(lanes, 'p='),
         },
         letter: 'b',
-        salt: fromUnpadded(salt, BASE64_ALPHABET),
-        hash: fromUnpadded(hash, BASE64_ALPHABET),
+        salt: sure(fromBase64Unpadded(salt)),
+        hash: sure(fromBase64Unpadded(hash)),
     };
 }
 
@@ -583,8 +545,8 @@ function bcryptRead(rest: string): Read {
     return {
         hashing: { name: 'bcrypt', cost: Number(cost) },
         letter,
-        salt: fromUnpadded(after.slice(4, 26), BCRYPT_ALPHABET),
-        hash: fromUnpadded(after.slice(26), BCRYPT_ALPHABET),
+        salt: sure(fromBase64Bcrypt(after.slice(4, 26))),
+        hash: sure(fromBase64Bcrypt(after.slice(26))),
     };
 }
 
@@ -598,11 +560,12 @@ function qtRead(rest: string, iterations: number): Read {
     if (!rest.endsWith(')') || colon < 0) {
         throw new PasswordError('malformed');
     }
-    const [salt, hash] = [fromBase64(inner.slice(0, colon)), fromBase64(inner.slice(colon + 1))];
-    if (salt === undefined || hash === undefined) {
-        throw new PasswordError('malformed');
-    }
-    return { hashing: { name: 'qt-pbkdf2-sha512', iterations }, letter: 'b', salt, hash };
+    return {
+        hashing: { name: 'qt-pbkdf2-sha512', iterations },
+        letter: 'b',
+        salt: sure(fromBase64(inner.slice(0, colon))),
+        hash: sure(fromBase64(inner.slice(colon + 1))),
+    };
 }
 
 /**
@@ -742,12 +705,12 @@ export class PasswordHash extends HoldsSecret {
             case 'argon2id': {
                 const { memory, passes, lanes } = hashing;
                 const parameters = `m=${memory},t=${passes},p=${lanes}`;
-                const [s, h] = [unpadded(salt, BASE64_ALPHABET), unpadded(hash, BASE64_ALPHABET)];
+                const [s, h] = [base64Unpadded(salt), base64Unpadded(hash)];
                 return Secret.of(`$argon2id$v=19$${parameters}$${s}$${h}`);
             }
             case 'bcrypt': {
                 const cost = String(hashing.cost).padStart(2, '0');
-                const [s, h] = [unpadded(salt, BCRYPT_ALPHABET), unpadded(hash, BCRYPT_ALPHABET)];
+                const [s, h] = [base64Bcrypt(salt), base64Bcrypt(hash)];
                 return Secret.of(`$2${this.#letter}$${cost}$${s}${h}`);
             }
             case 'qt-pbkdf2-sha512':
