@@ -114,8 +114,8 @@ const PREFIXED = new RegExp(
         .join('|')})`,
 );
 
-/** What stands between the runs of a text, one character or more. */
-const FOREIGN = new RegExp(`[^A-Za-z0-9${JOINTS}]`);
+/** A run of a text: letters and digits, and what joins them. */
+const RUN = new RegExp(`[A-Za-z0-9${JOINTS}]+`, 'g');
 
 const JOINT = new RegExp(`[${JOINTS}]`);
 
@@ -131,7 +131,7 @@ export function readsAsKey(text: string, afterACommitWord = false): boolean {
     // An escape of a byte past ASCII is a part of a letter, as in `Universit%C3%A9`, and its digits
     // are none of the text's.
     const parted = text.replace(/%[89A-F][0-9A-F]/gi, ' ');
-    const runs = parted.split(FOREIGN).filter((run) => run !== '');
+    const runs = Array.from(parted.matchAll(RUN), String);
     return (
         PREFIXED.test(parted) ||
         [...runs, runs.join('_')].some((run) => isDrawn(run, afterACommitWord))

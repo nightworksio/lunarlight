@@ -111,11 +111,13 @@ export function parts(value: string): Parts | undefined {
         return undefined;
     }
     const [scheme, rest] = address;
-    const [authority, path] = cut(rest, '/') ?? [];
+    const parted = cut(rest, '/');
+    if (parted === undefined) {
+        return undefined;
+    }
+    const [authority, path] = parted;
     // A `/` in a query or a fragment opens no path.
-    return authority === undefined || path === undefined || /[?#]/u.test(authority)
-        ? undefined
-        : { scheme, authority, path };
+    return /[?#]/u.test(authority) ? undefined : { scheme, authority, path };
 }
 
 /** Whether `url` opens with a scheme and its `://`, as a whole URL does. */
@@ -147,9 +149,9 @@ function loginWritten(rest: string): number | undefined {
  * such: a percent-encoded `@` there closes no login.
  */
 export function inGiven(address: string, at: number): boolean {
-    const starts = address.slice(0, at).lastIndexOf('/') + 1;
+    const starts = address.lastIndexOf('/') + 1;
     const [name] = nameAndGiven(address.slice(starts));
-    return at >= starts + name.length;
+    return !name.startsWith(address.slice(starts, at));
 }
 
 /**
@@ -176,12 +178,12 @@ export function loginWithoutScheme(url: string): string | undefined {
 
 /** Whether `host` is a version, `1.2.3-rc.1` or `v2`, and no address of a machine. */
 function isVersion(host: string): boolean {
-    const [first = '', ...rest] = host.replace(/^v/, '').split('.');
-    const address = rest.length === 3 && [first, ...rest].every((label) => /^\d+$/.test(label));
     return (
-        /^\d+$/.test(first) &&
-        rest.every((label) => /^[0-9A-Za-z+-]+$/.test(label)) &&
-        (!address || host.startsWith('v'))
+        /^v?\d+(?:\.|$)/.test(host) &&
+        /^[0-9A-Za-z+.-]+$/.test(host) &&
+        // None of its parts is empty.
+        !/\.(?:\.|$)/.test(host) &&
+        !/^\d+(?:\.\d+){3}$/.test(host)
     );
 }
 

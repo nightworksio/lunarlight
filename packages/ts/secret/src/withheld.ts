@@ -37,7 +37,7 @@ interface Announced {
 const NOTHING: Announced = { credential: false, commit: false };
 
 /** The segments that are none: a client takes the last two out of a path. */
-const PASSED_OVER: readonly string[] = ['', '.', '..'];
+const PASSED_OVER: ReadonlySet<string> = new Set(['', '.', '..']);
 
 /**
  * Keeps a credential out of anything an operator is shown.
@@ -177,13 +177,18 @@ export class Withholder {
      * parameter or a key, since `#top` and `#/settings` are a place on a page.
      */
     private withoutFragment(value: string): string {
-        const [address = ''] = cut(value, '#') ?? [];
+        // A value without a `#` is as it was with its parameters withheld too.
+        const address = String(value.split('#', 1));
         return address.includes('://') ? this.withoutParameters(value) : value;
     }
 
     /** The value with what follows its `#` withheld where it holds a parameter or a key. */
     private withoutParameters(value: string): string {
-        const [address = '', fragment = ''] = cut(value, '#') ?? [];
+        const parted = cut(value, '#');
+        if (parted === undefined) {
+            return value;
+        }
+        const [address, fragment] = parted;
         const standing = read(fragment);
         return standing.includes('=') || readsAsKey(standing) ? `${address}#${this.marker}` : value;
     }
@@ -250,7 +255,7 @@ export class Withholder {
                 const [name, opener, given] = nameAndGiven(segment);
                 // An empty segment is none, nor is one a client takes out, and stands between a
                 // name and its credential.
-                if (PASSED_OVER.includes(read(name))) {
+                if (PASSED_OVER.has(read(name))) {
                     return segment;
                 }
                 // What follows a credential's name is the credential, whole, whatever it says, but
@@ -262,7 +267,7 @@ export class Withholder {
                 // A `/` that is percent-encoded parts a name as one does a path.
                 const shown = name.split(/(%2F)/i).map((piece, at) => {
                     const standing = read(piece);
-                    if (at % 2 === 1 || PASSED_OVER.includes(standing)) {
+                    if (at % 2 === 1 || PASSED_OVER.has(standing)) {
                         return piece;
                     }
                     const keyed = this.isKeyed(standing, announced);

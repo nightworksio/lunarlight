@@ -11,7 +11,7 @@ class Ahead {
     looked = 0;
     readonly #text: string;
     readonly #sought: string | ((unit: string) => boolean);
-    #at = -1;
+    #at = 0;
 
     constructor(text: string, sought: string | ((unit: string) => boolean)) {
         this.#text = text;
@@ -20,22 +20,25 @@ class Ahead {
 
     /** Where the first from `start` on is, or the length of the text. */
     first(start: number): number {
-        if (this.#at < start) {
-            this.#at = this.#find(start);
-            this.looked += this.#at - start + 1;
-        }
+        // One that was found further on is found again where it stands.
+        const from = Math.max(start, this.#at);
+        this.#at = this.#find(from);
+        this.looked += this.#at - from;
         return this.#at;
     }
 
-    #find(start: number): number {
+    #find(from: number): number {
         const sought = this.#sought;
         if (typeof sought === 'string') {
-            const at = this.#text.indexOf(sought, start);
+            const at = this.#text.indexOf(sought, from);
             return at < 0 ? this.#text.length : at;
         }
-        let at = start;
-        while (at < this.#text.length && !sought(this.#text.charAt(at))) {
-            at += 1;
+        let at = from;
+        for (const character of this.#text.slice(from)) {
+            if (sought(character)) {
+                break;
+            }
+            at += character.length;
         }
         return at;
     }
@@ -47,7 +50,7 @@ class LastAt {
     looked = 0;
     readonly #text: string;
     #ends = -1;
-    #at = -1;
+    #at = 0;
 
     constructor(text: string) {
         this.#text = text;
@@ -56,10 +59,11 @@ class LastAt {
     /** The last `@` from `start` to `ends`. */
     within(start: number, ends: number): number | undefined {
         if (this.#ends !== ends) {
-            const found = this.#text.slice(start, ends).lastIndexOf('@');
-            this.#at = found < 0 ? -1 : start + found;
+            const within = this.#text.slice(start, ends);
+            // Where there is none, this is in front of `start`, and of every later one.
+            this.#at = start + within.lastIndexOf('@');
             this.#ends = ends;
-            this.looked += ends - start;
+            this.looked += within.length;
         }
         return this.#at < start ? undefined : this.#at;
     }
@@ -123,25 +127,20 @@ export class Logins {
         if (closes !== undefined) {
             return closes;
         }
+        // Where the authority holds no colon, what stands behind the next one is past its end.
         const colon = this.#colons.first(start);
-        if (
-            colon >= ends ||
-            this.#text.startsWith('[', start) ||
-            this.#noDigits.first(colon + 1) >= ends
-        ) {
+        if (this.#text.startsWith('[', start) || this.#noDigits.first(colon + 1) >= ends) {
             return undefined;
         }
-        // The `@` has to stand in the same word and in front of any other address.
+        // The `@` has to stand in the same word and in front of any other address: past either there
+        // is none. From there the host is read as an authority is, within the word.
         const at = this.#closes.first(ends);
-        if (
-            at === this.#text.length ||
-            this.#whites.first(ends) < at ||
-            this.#addresses.first(ends) < at
-        ) {
-            return undefined;
-        }
-        // From there the host is read as an authority is, within the word.
-        return this.#host.within(at + 1, this.#hostEnds.first(at + 1)) ?? at;
+        const hostEnds = Math.min(
+            this.#whites.first(ends),
+            this.#addresses.first(ends),
+            this.#hostEnds.first(at),
+        );
+        return this.#host.within(at, hostEnds);
     }
 
     /** How many characters were looked at. */

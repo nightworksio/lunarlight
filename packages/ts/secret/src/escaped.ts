@@ -11,7 +11,9 @@ const ESCAPE = /%[0-7][0-9A-Fa-f]/g;
  * is `%3A`.
  */
 export function read(text: string): string {
-    return text.replace(ESCAPE, (escape) => String.fromCharCode(parseInt(escape.slice(1), 16)));
+    return text.replace(ESCAPE, (escape) =>
+        String.fromCodePoint(Number.parseInt(escape.slice(1), 16)),
+    );
 }
 
 /** An escape of an ASCII character where it is looked for. */
