@@ -5,7 +5,7 @@ use std::future::{Future, poll_fn};
 use std::task::Poll;
 
 use lunarlight_store::{
-    Answer, Answers, Column, Dialect, Said, Sql, Statement, StoreError, Unreadable, Value,
+    Answer, Answers, Column, Current, Dialect, Said, Sql, Statement, StoreError, Unreadable, Value,
 };
 use lunarlight_store_postgres_dialect::{self as postgres, Quoting};
 
@@ -80,6 +80,13 @@ impl<S: Server> SpinPostgresSql<S> {
         // begins, and not committed with it. Where there is none, Postgres
         // answers with a warning alone.
         simple("ROLLBACK")?;
+        // Before the transaction, whose first statement may be one that Postgres
+        // takes first alone, such as the choice of an isolation level.
+        let asked = self.server.query(&connection, postgres::IN_RECOVERY, &[]);
+        let answered = asked.map_err(|unserved| told(unserved, None, self.quoting))?;
+        if answered.rows != [[Held::Integer(0)]] {
+            return Err(postgres::standby());
+        }
         simple("BEGIN")?;
         let ran = (1..)
             .zip(statements)
@@ -245,6 +252,10 @@ impl<S> fmt::Debug for SpinPostgresSql<S> {
         f.debug_struct("SpinPostgresSql").finish_non_exhaustive()
     }
 }
+
+/// Each transaction asks first whether its server is a standby and refuses one,
+/// and each statement of it sees all that was committed before.
+impl<S> Current for SpinPostgresSql<S> {}
 
 impl<S: Server> Sql for SpinPostgresSql<S> {
     fn dialect(&self) -> Dialect {

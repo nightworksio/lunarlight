@@ -2,7 +2,7 @@
 
 use std::fmt;
 
-use lunarlight_store::Value;
+use lunarlight_store::{Current, Value};
 
 use crate::database::{Answered, Database, Stored, Unanswered};
 
@@ -31,6 +31,11 @@ impl SpinSqlite {
         }
     }
 }
+
+/// Of the SQLite files Spin keeps itself: each connection opens the file anew, so
+/// it sees all that was committed before. The databases Spin has over libSQL
+/// are none this is for, as the crate says.
+impl Current for SpinSqlite {}
 
 impl Database for SpinSqlite {
     type Connection = Connection;

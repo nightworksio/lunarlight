@@ -45,11 +45,16 @@ impl Scripted {
         self.asked.lock().unwrap().clone()
     }
 
-    /// Keeps `call`, and answers what the script says of `sql`.
+    /// Keeps `call`, and answers what the script says of `sql`. Where it says
+    /// nothing of whether the server is a standby, it is none.
     fn answer(&self, call: &str, sql: &str, params: &[Value]) -> Result<Returned, Unserved> {
         self.asked.lock().unwrap().push(format!("{call} {sql}"));
         self.given.lock().unwrap().push(params.to_vec());
-        (self.script)(sql)
+        let answered = (self.script)(sql)?;
+        if sql == postgres::IN_RECOVERY && answered == Returned::default() {
+            return Ok(one_row(&["int4"], vec![Held::Integer(0)]));
+        }
+        Ok(answered)
     }
 }
 
@@ -153,6 +158,7 @@ fn a_transaction_is_rolled_back_to_nothing_begun_and_committed_on_its_connection
         [
             "open",
             "execute ROLLBACK",
+            "query SELECT CAST(pg_is_in_recovery() AS integer)",
             "execute BEGIN",
             "query SELECT id FROM notes WHERE id = $1",
             "execute UPDATE notes SET body = $1",
@@ -164,6 +170,7 @@ fn a_transaction_is_rolled_back_to_nothing_begun_and_committed_on_its_connection
     assert_eq!(
         given,
         [
+            none.clone(),
             none.clone(),
             none.clone(),
             vec![7.into()],
@@ -215,6 +222,23 @@ fn a_statement_that_begins_or_ends_a_transaction_is_refused_before_the_host_is_a
 }
 
 #[test]
+fn a_standby_is_refused_before_a_transaction_begins() {
+    for said in [vec![Held::Integer(1)], vec![Held::Other], vec![]] {
+        let sql = SpinPostgresSql::new(Scripted::new(move |sql| {
+            Ok(match sql {
+                postgres::IN_RECOVERY => one_row(&["int4"], said.clone()),
+                _ => Returned::default(),
+            })
+        }));
+        let refused = ran(&sql, vec![Statement::query("SELECT 1", vec![])]).unwrap_err();
+        assert_eq!(refused.failed(), FailedKind::Standby);
+        let asked = sql.server.asked();
+        assert_eq!(asked.len(), 3, "{asked:?}");
+        assert_eq!(asked[1], "execute ROLLBACK");
+    }
+}
+
+#[test]
 fn a_statement_the_server_refused_is_told_by_its_code_and_rolled_back() {
     let sql = SpinPostgresSql::new(Scripted::new(|sql| match sql {
         "INSERT INTO notes (id) VALUES (1)" => Err(Unserved::Server(Box::new(duplicate()))),
@@ -241,6 +265,7 @@ fn a_statement_the_server_refused_is_told_by_its_code_and_rolled_back() {
         [
             "open",
             "execute ROLLBACK",
+            "query SELECT CAST(pg_is_in_recovery() AS integer)",
             "execute BEGIN",
             "execute DELETE FROM notes",
             "execute INSERT INTO notes (id) VALUES (1)",

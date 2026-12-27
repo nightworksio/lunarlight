@@ -15,6 +15,11 @@ There, of several writers that expect the same, one wins, whether they
 make a key that never was, make one again that was deleted, replace a
 value or delete it.
 
+A read there sees every write that was answered before it, so a `SpinKv`
+over it is `Current`. That is read in the source of Spin 4.3.1, whose
+documentation promises nothing of it, and is to be read again for another
+version.
+
 `tests/component.rs` runs the suite of every key-value store in Spin
 4.3.1 over that store, lets several requests at once do each of the
 four, and fails where one of those races has other than one winner.
@@ -156,6 +161,11 @@ server, and lets several requests at once change one row.
   statements on it. It begins with a `ROLLBACK`: a connection may come
   back to the pool from a component that stopped inside a transaction,
   and what that one left is not committed with the next.
+- **A standby is refused**, as a `Standby` failure, so no read is one of a
+  server that lags. The host hands over neither what the server says of
+  itself nor whether a connection is new, so each transaction asks, which is
+  one more call of the host and one more round to the server. A pooler that
+  sends reads to a standby by itself is not held.
 - **Each statement is held to as many values as it has parameters**
   before any is run, counted in its text as Postgres numbers them. The
   host's driver answers too few or too many in words that say neither

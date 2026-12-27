@@ -4,7 +4,7 @@ use std::fmt;
 use std::future::ready;
 
 use lunarlight_rand::Random;
-use lunarlight_store::{Kv, Pair, Stamped, StoreError, Versionstamp, names};
+use lunarlight_store::{Current, Kv, Pair, Stamped, StoreError, Versionstamp, names};
 
 use crate::bucket::Bucket;
 use crate::cell::{self, Stamp};
@@ -192,6 +192,9 @@ impl<B: Bucket, R: Random> SpinKv<B, R> {
         Ok(keys)
     }
 }
+
+/// As current as its rows.
+impl<B: Current, R> Current for SpinKv<B, R> {}
 
 /// The host answers each call before the component runs on, so every future here
 /// is done the first time it is asked.

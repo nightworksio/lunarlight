@@ -2,7 +2,7 @@
 
 use std::fmt;
 
-use lunarlight_store::StoreError;
+use lunarlight_store::{Current, StoreError};
 
 use crate::bucket::Bucket;
 
@@ -28,6 +28,14 @@ impl Spin {
         store::open(label).map(Self).map_err(failed)
     }
 }
+
+/// Of Spin's built-in store, by the source of Spin 4.3.1, as Spin promises
+/// nothing of it in its documentation: a write is run on the one connection
+/// the host has to its SQLite before it is answered, a read is read from there,
+/// and nothing between the two keeps a value. The first write of a key in a
+/// store Spin has over another service is refused, as the crate says, so there
+/// is nothing in one to read late.
+impl Current for Spin {}
 
 impl Bucket for Spin {
     type Held = Cas;

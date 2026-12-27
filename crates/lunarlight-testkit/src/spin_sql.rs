@@ -3,7 +3,7 @@
 
 use std::fmt;
 
-use lunarlight_store::Value;
+use lunarlight_store::{Current, Value};
 use lunarlight_store_spin::{Answered, Database, Returned, Server, Unanswered, Unserved};
 
 use crate::held::Held;
@@ -87,6 +87,8 @@ impl fmt::Debug for ScriptedDatabase {
             .finish_non_exhaustive()
     }
 }
+
+impl Current for ScriptedDatabase {}
 
 impl Database for ScriptedDatabase {
     type Connection = ();

@@ -5,7 +5,9 @@ use std::future::{Future, poll_fn};
 use std::task::Poll;
 use std::time::Duration;
 
-use lunarlight_store::{Answer, Answers, Dialect, Said, Sql, Statement, StoreError, Value};
+use lunarlight_store::{
+    Answer, Answers, Current, Dialect, Said, Sql, Statement, StoreError, Value,
+};
 use lunarlight_store_sqlite_dialect as sqlite;
 
 use crate::database::{Answered, Database, Stored, Unanswered};
@@ -215,6 +217,21 @@ impl<D> fmt::Debug for SpinSql<D> {
             .finish_non_exhaustive()
     }
 }
+
+/// As current as its database, each transaction of which takes the write lock:
+/// a [`Database`] of an application's own says itself that it is.
+///
+/// ```compile_fail,E0277
+/// use lunarlight_store::Current;
+/// use lunarlight_store_spin::{Database, SpinSql};
+///
+/// fn signs_people_in<S: Current>(_: S) {}
+///
+/// fn over(replica: impl Database) {
+///     signs_people_in(SpinSql::new(replica, std::time::Duration::ZERO));
+/// }
+/// ```
+impl<D: Current> Current for SpinSql<D> {}
 
 impl<D: Database> Sql for SpinSql<D> {
     fn dialect(&self) -> Dialect {
