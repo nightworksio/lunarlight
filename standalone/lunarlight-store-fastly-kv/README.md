@@ -17,7 +17,8 @@ Where a lost write would cost money or access, choose another store.
   one winner. Do not trust a race there.
 - **Reads may be stale.** Fastly calls its stores eventually consistent, so a
   `get` can answer what was there before the last
-  write.
+  write. So a `FastlyKv` is not `Current`, and
+  what signs people in or runs workflows does not take it.
 - **One write per second to each key.** Fastly refuses more, and the answer is
   `FailedKind::Unavailable`: wait a second and
   try again. Nothing here tries again for you.
