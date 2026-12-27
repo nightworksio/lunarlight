@@ -425,14 +425,14 @@ class Verified:
     @property
     def id(self) -> str | None:
         """Which delivery it is, where something signed says so."""
-        found = self._proven.get("id")
+        found = self._proven["id"]
         return None if found is None else str(found)
 
     @property
     def until(self) -> datetime | None:
         """Until when its signed time is accepted, or ``None`` where nothing
         signed a time."""
-        return _read_instant(self._proven.get("until"))
+        return _read_instant(self._proven["until"])
 
     def __repr__(self) -> str:
         return f"Verified(scheme={self.scheme!r}, proof={self.proof!r}, id={self.id!r})"
@@ -682,7 +682,7 @@ class IdToken:
     @property
     def subject(self) -> str | None:
         """Whom it is about, or ``None`` where a bearer token names none."""
-        found = self._said.get("subject")
+        found = self._said["subject"]
         return None if found is None else str(found)
 
     @property
@@ -797,7 +797,7 @@ def screen_id_token(token: str | Secret, *, rules: IdTokenRules, clock: Clock = 
         screened = json.loads(_carried("webhook_screen_id_token")(json.dumps(presented), _exposed(secrets)))
     except Failure as failure:
         raise _refused(failure) from None
-    return Screened(screened["issuer"], screened.get("key_id"))
+    return Screened(screened["issuer"], screened["key_id"])
 
 
 def check_bot_framework(

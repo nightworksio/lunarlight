@@ -443,7 +443,10 @@ class Redactor:
     def texts(self, texts: Iterable[str], report: Report | None = None) -> list[str]:
         """Each of ``texts`` as :meth:`text` answers it, with one crossing
         into the engine for all of them."""
-        answers = json.loads(self._native.texts(json.dumps([whole(text) for text in texts])))
+        given = [whole(text) for text in texts]
+        answers = json.loads(self._native.texts(json.dumps(given)))
+        if not isinstance(answers, list) or len(answers) != len(given):
+            raise Fault("the engine answered another number of texts than it was handed")
         for answer in answers:
             _counted(report, answer["report"])
         return [str(answer["text"]) for answer in answers]
@@ -458,7 +461,11 @@ class Redactor:
         what :meth:`taken` takes, told without a part of it, so a check that
         refuses a recording or a log says what leaked and may be read by
         anyone. A marker already in ``text`` is no secret."""
-        return [Sighting(**found) for found in json.loads(self._native.scan(whole(text)))]
+        found = json.loads(self._native.scan(whole(text)))
+        if not isinstance(found, list):
+            # No other answer tells a text as clean.
+            raise Fault("the engine answered what is no list of secrets found")
+        return [Sighting(**one) for one in found]
 
     def value(self, value: Any, report: Report | None = None) -> Any:
         """The JSON value ``value``, as :func:`json.dumps` writes it, without

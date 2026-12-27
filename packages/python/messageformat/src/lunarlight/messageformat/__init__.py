@@ -332,9 +332,7 @@ def _pseudo(text: str, syntax: str, options: str) -> str:
 
 
 def _findings(written: str) -> list[Finding]:
-    return [
-        Finding(one["kind"], one["name"], one["start"], one["end"], one.get("meant")) for one in json.loads(written)
-    ]
+    return [Finding(one["kind"], one["name"], one["start"], one["end"], one["meant"]) for one in json.loads(written)]
 
 
 class Input(NamedTuple):
@@ -493,7 +491,7 @@ class Formatter:
                     raise TypeError("a function that selects is a MessageFunction")
                 selected = function.select(_input(question["value"]), list(question["keys"]), question["locale"])
                 return {"ok": _selection(selected)}
-            operand = question.get("operand")
+            operand = question["operand"]
             call = Call(
                 question["locale"],
                 None if operand is None else _input(operand),
