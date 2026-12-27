@@ -354,7 +354,7 @@ fn heading(writer: &mut Writer, call: &Call<'_>, class: &impl Fn(&str) -> String
     tags.push_str(&self::tags(call, class));
     let doc = what(operation).map_or_else(|| tags.clone(), |doc| format!("{doc}\n\n{tags}"));
     writer.doc(&doc);
-    if let Some(said) = going(operation) {
+    if let Some(said) = going(operation, str::to_owned) {
         let said = literal(Language::Php, &said);
         writer.line(&format!("#[\\Deprecated({said})]"));
     }

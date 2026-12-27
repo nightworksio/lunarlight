@@ -3,7 +3,7 @@
 
 use std::collections::BTreeMap;
 
-use lunarlight_codegen::{Casing, Generator, Language, Opened, Place, Quote, Style, names};
+use lunarlight_codegen::{Casing, Generator, Language, Opened, Place, Quote, Style, inert, names};
 
 use crate::contract::Contract;
 use crate::error::{Error, Kind};
@@ -125,6 +125,11 @@ pub struct Source {
 /// An answer that is not of its type is refused, which one that holds a
 /// variant or a word added since is too, unless the client is
 /// [`open`](Self::open).
+///
+/// What the contract says of an operation is plain text to whatever reads a
+/// client's comments, in each language: nothing in it ends its comment, is
+/// run as a test of the client's, or is a link or a tag. So a client may be
+/// written from a document somebody else wrote.
 ///
 /// ```
 /// use lunarlight_moth_contract::{Client, Contract, Language, Operation};
@@ -474,25 +479,31 @@ impl<'c> Call<'c> {
 /// What a client says of `operation` where it is going: since when it is
 /// deprecated and, where each is said, when it goes, what follows it and
 /// where that is explained. Each language says that it is deprecated in a
-/// way of its own.
-fn going(operation: &Operation) -> Option<String> {
+/// way of its own, and `plain` writes where the last two are for it: as
+/// [`inert`] does where its tools read Markdown.
+fn going(operation: &Operation, plain: impl Fn(&str) -> String) -> Option<String> {
     let retirement = operation.retirement()?;
     let since = format!("since {}", retirement.since());
     let sunset = retirement.sunset().map(|at| format!("gone at {at}"));
     let successor = retirement
         .successor()
-        .map(|target| format!("{target} follows it"));
+        .map(|target| format!("{} follows it", plain(target)));
     let documentation = retirement
         .documentation()
-        .map(|target| format!("explained at {target}"));
+        .map(|target| format!("explained at {}", plain(target)));
     let said = [Some(since), sunset, successor, documentation];
     Some(said.into_iter().flatten().collect::<Vec<_>>().join("; "))
 }
 
 /// What the function of `operation` does, and what it says of its
 /// `Idempotency-Key`: nothing where neither is said.
+///
+/// The first is whoever's contract it is, which may be read of a document from
+/// anywhere, so it is written [`inert`], as a description of a type is: no
+/// test for rustdoc to run, no link, no tag and no picture.
 fn what(operation: &Operation) -> Option<String> {
-    let said: Vec<&str> = [operation.doc.as_deref(), keyed::said(operation)]
+    let doc = operation.doc.as_deref().map(inert);
+    let said: Vec<&str> = [doc.as_deref(), keyed::said(operation)]
         .into_iter()
         .flatten()
         .collect();
@@ -502,7 +513,7 @@ fn what(operation: &Operation) -> Option<String> {
 /// The doc of the function of `operation`, with what `mark` makes of what
 /// is said of one that is going below it: nothing where neither is said.
 fn doc(operation: &Operation, mark: impl Fn(String) -> String) -> Option<String> {
-    let going = going(operation).map(mark);
+    let going = going(operation, inert).map(mark);
     let what = what(operation);
     let docs: Vec<&str> = [&what, &going]
         .into_iter()

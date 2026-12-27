@@ -459,7 +459,7 @@ impl Operation {
     }
 
     /// The operation, with `text` as what it does: the doc of each
-    /// client's function, and its description in `OpenAPI`.
+    /// client's function, as plain text, and its description in `OpenAPI`.
     #[must_use]
     pub fn doc(self, text: &str) -> Self {
         Self {

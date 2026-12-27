@@ -9,6 +9,7 @@ use crate::carrier::Carrier;
 use crate::testing::{Note, Shape, notes};
 
 mod declined;
+mod described;
 mod keyed;
 mod listed;
 mod refused;
@@ -592,7 +593,7 @@ fn each_client_writes_a_type_by_the_name_made_of_its_own() {
         r##"{"type": "object", "properties": {"keys": {"$ref": "#/$defs/body-device-keys"}}}"##,
     )
     .using(&keys);
-    let setup = Described::new(
+    let answer = Described::new(
         "body-setup-answer",
         r#"{"oneOf": [
             {"type": "object", "properties": {"house": {"type": "string"}}, "required": ["house"]},
@@ -600,7 +601,7 @@ fn each_client_writes_a_type_by_the_name_made_of_its_own() {
         ]}"#,
     );
     let set_up = Operation::put("set up", "/setup")
-        .body_with(&setup)
+        .body_with(&answer)
         .answers_with(200, &panel);
     let contract = Contract::new().with(set_up).unwrap();
     for (language, path, signature) in [
