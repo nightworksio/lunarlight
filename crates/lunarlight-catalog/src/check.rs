@@ -9,6 +9,7 @@ use lunarlight_messageformat::{FindingKind as Compared, Message, Syntax};
 use lunarlight_said::Marking;
 
 use crate::fit::{fits, uses};
+use crate::settings::within;
 use crate::{Catalog, Declared, Entry, SETTINGS, SOURCE, State, Translated, Translation};
 
 /// Something about a catalog someone should look at.
@@ -33,6 +34,8 @@ pub enum FindingKind {
     PrivateInSentence,
     /// The translation has other arguments or other markup than the English.
     OtherArguments,
+    /// The settings name a group, and no message is in it.
+    UnknownGroup,
     /// The id is retired, and is said again.
     RetiredId,
     /// The id said in the place of a retired one is no message of the
@@ -64,6 +67,7 @@ impl FindingKind {
             Self::MisusedArgument => "misused_argument",
             Self::PrivateInSentence => "private_in_sentence",
             Self::OtherArguments => "other_arguments",
+            Self::UnknownGroup => "unknown_group",
             Self::RetiredId => "retired_id",
             Self::LostSuccessor => "lost_successor",
             Self::DroppedId => "dropped_id",
@@ -138,7 +142,7 @@ impl fmt::Display for Finding {
 }
 
 /// Everything about `catalog` someone should look at: the English in the
-/// order of its file, then the retired ids, then each translation in the
+/// order of its file, then the groups the settings name and the retired ids, then each translation in the
 /// order of the English, with what is of no message of it last.
 #[must_use]
 pub fn check(catalog: &Catalog) -> Vec<Finding> {
@@ -150,6 +154,7 @@ pub fn check(catalog: &Catalog) -> Vec<Finding> {
     for entry in catalog.messages() {
         checked.entry(entry);
     }
+    checked.groups();
     checked.retired();
     for translation in catalog.translations() {
         checked.translation(translation);
@@ -293,6 +298,18 @@ impl<'c> Checked<'c> {
                     function.name
                 );
                 self.find(FindingKind::MisusedArgument, file, entry.id(), what);
+            }
+        }
+    }
+
+    /// Finds each group that is misspelt: what is said of it would be said of
+    /// no message, and nobody told.
+    fn groups(&mut self) {
+        for (key, group) in self.catalog.settings().groups() {
+            let mut messages = self.catalog.messages().iter();
+            if !messages.any(|entry| within(entry.id(), group)) {
+                let what = format!("`{key}` names the group, and no message is in it");
+                self.find(FindingKind::UnknownGroup, SETTINGS, group, what);
             }
         }
     }

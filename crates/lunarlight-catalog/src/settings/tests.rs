@@ -147,6 +147,36 @@ fn settings_that_are_not_written_so_are_refused_at_their_line() {
 }
 
 #[test]
+fn a_file_of_code_is_written_once() {
+    let both = |one: &str, other: &str| {
+        read(&format!(
+            "prefix = \"a\"\n[[written]]\nlanguage = \"rust\"\nfile = \"{one}\"\n\
+             [[written]]\nlanguage = \"typescript\"\nfile = \"{other}\""
+        ))
+        .map(|settings| settings.written().len())
+    };
+    for (one, other) in [
+        ("src/a.rs", "src/a.rs"),
+        ("src/a.rs", "./src//a.rs"),
+        ("src/b/../a.rs", "src/a.rs"),
+        ("../../web/a.ts", "../../web/b/../a.ts"),
+    ] {
+        assert_eq!(
+            both(one, other).unwrap_err().to_string(),
+            "catalog.toml:7: written.1.file: the code of another entry is written to this file"
+        );
+    }
+    for (one, other) in [
+        ("src/a.rs", "a.rs"),
+        ("../a.rs", "../../a.rs"),
+        ("a", "../a"),
+        ("a.rs", "../../a.rs"),
+    ] {
+        assert_eq!(both(one, other), Ok(2), "{one} {other}");
+    }
+}
+
+#[test]
 fn a_target_is_found_by_its_word() {
     assert_eq!(Target::ALL.map(Target::name), ["rust", "typescript"]);
     assert_eq!(Target::named("typescript"), Some(Target::TypeScript));

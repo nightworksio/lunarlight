@@ -152,13 +152,14 @@ fn what_is_left_to_translate_is_no_fault() {
         FindingKind::MisusedArgument,
         FindingKind::PrivateInSentence,
         FindingKind::OtherArguments,
+        FindingKind::UnknownGroup,
         FindingKind::RetiredId,
         FindingKind::LostSuccessor,
         FindingKind::DroppedId,
         FindingKind::UnknownId,
         FindingKind::Unwritable,
     ];
-    assert_eq!(faults.map(FindingKind::is_fault), [true; 12]);
+    assert_eq!(faults.map(FindingKind::is_fault), [true; 13]);
     assert_eq!(FindingKind::Unwritable.name(), "unwritable");
 }
 
@@ -232,9 +233,31 @@ fn a_sentence_has_no_private_argument() {
         found("sentences = [\"a\"]\n", &text, None),
         ["private_in_sentence en.toml: acme.a: a stranger reads it in English, and $n is private"]
     );
+    let two = format!("{text}[b]\nnote = \"n\"\nmessage = \"m\"\n");
     assert_eq!(
-        found("sentences = [\"b\"]\n", &text, None),
+        found("sentences = [\"b\"]\n", &two, None),
         Vec::<String>::new()
+    );
+}
+
+#[test]
+fn a_group_no_message_is_in_is_found_under_each_key() {
+    let settings = "sentences = [\"a.b\", \"a\"]\n\
+                    [features]\n\"a.bc\" = [\"x\"]\nab = [\"x\"]\n\
+                    [[written]]\nlanguage = \"rust\"\nfile = \"a.rs\"\ngroups = [\"a\", \"c\"]\n";
+    let text = "[a.bc]\nnote = \"n\"\nmessage = \"m\"\n";
+    let none = |key: &str, group: &str| {
+        format!(
+            "unknown_group catalog.toml: acme.{group}: `{key}` names the group, and no message is in it"
+        )
+    };
+    assert_eq!(
+        found(settings, text, None),
+        [
+            none("sentences", "a.b"),
+            none("features", "ab"),
+            none("written.groups", "c")
+        ]
     );
 }
 

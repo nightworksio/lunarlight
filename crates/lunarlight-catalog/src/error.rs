@@ -27,6 +27,8 @@ pub enum ErrorKind {
     BadName,
     /// A word that is none of those its key takes.
     UnknownWord,
+    /// A file of code the settings name before, which would be written over.
+    RepeatedFile,
     /// More messages than are read.
     TooManyMessages {
         /// The most messages that are read.
@@ -49,6 +51,7 @@ impl ErrorKind {
             Self::WrongType => "wrong_type",
             Self::BadName => "bad_name",
             Self::UnknownWord => "unknown_word",
+            Self::RepeatedFile => "repeated_file",
             Self::TooManyMessages { .. } => "too_many_messages",
         }
     }
@@ -68,6 +71,7 @@ impl fmt::Display for ErrorKind {
             Self::WrongType => "the value is of another type than its key takes",
             Self::BadName => "this is no name of a part of an id or of an argument",
             Self::UnknownWord => "the word is none of those its key takes",
+            Self::RepeatedFile => "the code of another entry is written to this file",
         };
         f.write_str(words)
     }

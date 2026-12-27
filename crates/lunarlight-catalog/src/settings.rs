@@ -141,13 +141,25 @@ impl Settings {
             Some(features) => features.lists()?,
             None => Vec::new(),
         };
-        let written = table.listed("written")?;
+        let outputs = table.listed("written")?;
+        let mut written: Vec<Written> = Vec::new();
+        for table in &outputs {
+            let output = output(table)?;
+            let place = place(&output.file);
+            if written
+                .iter()
+                .any(|before| self::place(&before.file) == place)
+            {
+                return Err(table.error(ErrorKind::RepeatedFile, "file"));
+            }
+            written.push(output);
+        }
         let retired = table.tables("retired")?;
         Ok(Self {
             prefix: prefix.to_owned(),
             sentences: table.texts("sentences")?,
             features,
-            written: written.iter().map(output).collect::<Result<_, _>>()?,
+            written,
             retired: retired
                 .iter()
                 .map(|(id, table)| Ok(((*id).to_owned(), gone(table)?)))
@@ -174,6 +186,17 @@ impl Settings {
     #[must_use]
     pub fn is_sentence(&self, id: &str) -> bool {
         self.sentences.iter().any(|group| within(id, group))
+    }
+
+    /// Each group the settings name, with the key it is named under.
+    pub(crate) fn groups(&self) -> impl Iterator<Item = (&'static str, &str)> {
+        let sentences = self.sentences.iter().map(|group| ("sentences", group));
+        let features = self.features.iter().map(|(group, _)| ("features", group));
+        let written = self.written.iter().flat_map(Written::groups);
+        let groups = sentences
+            .chain(features)
+            .chain(written.map(|group| ("written.groups", group)));
+        groups.map(|(key, group)| (key, group.as_str()))
     }
 
     /// The code written from the catalog.
@@ -232,6 +255,23 @@ impl Settings {
 pub(crate) fn within(id: &str, group: &str) -> bool {
     id.strip_prefix(group)
         .is_some_and(|rest| rest.is_empty() || rest.starts_with('.'))
+}
+
+/// The parts of the path `file` that lead anywhere, by which two ways to
+/// write one path are the same: `./src/a.rs` is `src/a.rs`, and so is
+/// `src/b/../a.rs`.
+fn place(file: &str) -> Vec<&str> {
+    let mut parts = Vec::new();
+    for part in file.split('/') {
+        match (part, parts.last()) {
+            ("" | ".", _) => {}
+            ("..", Some(&before)) if before != ".." => {
+                parts.pop();
+            }
+            _ => parts.push(part),
+        }
+    }
+    parts
 }
 
 fn output(table: &Table<'_>) -> Result<Written, Error> {

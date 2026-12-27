@@ -17,6 +17,12 @@ pub(super) enum Piece {
     Value(String, ArgumentKind, How),
 }
 
+/// The characters of ASCII that Unicode has a second of, which its one form
+/// (NFC) makes the first of: the Kelvin sign is a `K`, the Greek question
+/// mark a `;` and the Greek varia a grave accent. A key with one of them is
+/// chosen by either, and code compares a text as it came.
+const FOLDED: [char; 3] = ['K', ';', '`'];
+
 /// How an argument is written into a sentence.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub(super) enum How {
@@ -112,6 +118,10 @@ impl Writer<'_> {
                     // compares the text as it came.
                     if !key.is_ascii() {
                         return Err(format!("it chooses by {key:?}, which is not ASCII"));
+                    }
+                    if key.contains(FOLDED) {
+                        let what = "which a text beyond ASCII is read as too";
+                        return Err(format!("it chooses by {key:?}, {what}"));
                     }
                     When::Is(name, kind, key.clone())
                 }

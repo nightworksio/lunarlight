@@ -139,7 +139,8 @@ services](l2-services.md) and [L2 engines that read the web](l2-web.md).
   is not MessageFormat 2 or lacks a plural of its language, an argument
   that is not declared, not used, or written as another kind, a
   translation whose arguments or markup are not the English's or whose id
-  is of no message, and a retired id that is said again or leads nowhere.
+  is of no message, a group of the settings no message is in, and a
+  retired id that is said again or leads nowhere.
 - A group listed under `sentences` in `catalog.toml` is read in English by
   a stranger, as a problem's document has it. A private argument in one is a
   fault, and each is written as `said`'s `Sentence`.

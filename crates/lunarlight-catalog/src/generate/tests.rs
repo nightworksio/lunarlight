@@ -96,6 +96,21 @@ fn a_message_that_needs_a_locale_is_not_written() {
             "it chooses by \"\u{e9}\", which is not ASCII",
         ),
         (
+            ".input {$x :string} .match $x OK {{a}} * {{b}}",
+            "text",
+            "it chooses by \"OK\", which a text beyond ASCII is read as too",
+        ),
+        (
+            ".input {$x :string} .match $x |;| {{a}} * {{b}}",
+            "name",
+            "it chooses by \";\", which a text beyond ASCII is read as too",
+        ),
+        (
+            ".input {$x :string} .match $x |`| {{a}} * {{b}}",
+            "text",
+            "it chooses by \"`\", which a text beyond ASCII is read as too",
+        ),
+        (
             ".input {$x :lunarlight:quoted} .match $x a {{a}} * {{b}}",
             "text",
             "it chooses by $x, which is quoted",
