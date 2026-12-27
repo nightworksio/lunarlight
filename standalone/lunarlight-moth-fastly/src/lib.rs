@@ -27,7 +27,7 @@
 //!
 //! /// What the application's handlers use, as this host gives it.
 //! struct Context {
-//!     sessions: FastlyKv<Fastly, SystemRandom>,
+//!     pages: FastlyKv<Fastly, SystemRandom>,
 //!     http: Egress<FastlyHttp, NoResolver>,
 //!     clock: SystemClock,
 //! }
@@ -37,10 +37,10 @@
 //! }
 //!
 //! fn application() -> Result<App<Context>, Box<dyn std::error::Error>> {
-//!     let store = Fastly::open("sessions")?;
-//!     let sessions = FastlyKv::overwrite_protection_unproven(store, SystemRandom);
+//!     let store = Fastly::open("pages")?;
+//!     let pages = FastlyKv::overwrite_protection_unproven(store, SystemRandom);
 //!     let http = egress::client(Policy::STANDARD.outward(Outward::NamesUnchecked))?;
-//!     let context = Context { sessions, http, clock: SystemClock };
+//!     let context = Context { pages, http, clock: SystemClock };
 //!     Ok(App::new(context).get("/", home)?)
 //! }
 //!
@@ -55,6 +55,15 @@
 //!   store the service is linked to, opened by its name. That one writer
 //!   of several wins rests on Fastly's word alone, as its documentation
 //!   says, and a deleted key is kept a day as an empty item.
+//! - **No store for sign-in or workflows.** Fastly may answer a read with what
+//!   was there before the last write. A person who signed out would be let in
+//!   by such a read, and a workflow would do a step again that it had done. So
+//!   keep neither in a Fastly KV store: keep there what may be a little late,
+//!   such as pages and settings.
+//! - **What to keep them in.** `lunarlight-store-dynamodb` reads what was last
+//!   written, in a table of one region, and sends through any client, so it
+//!   takes the one `egress` gives. No test runs it on Compute yet. Fastly gives
+//!   no scheduled job, so workflows need a host that has one all the same.
 //! - **Egress**: `egress`, which is `lunarlight-egress-fastly`, a client
 //!   held to an egress policy that sends through a backend it makes for
 //!   each origin. The service has to be allowed dynamic backends.

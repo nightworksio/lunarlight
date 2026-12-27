@@ -11,7 +11,7 @@ what the platform has. The application names none of it.
 | a native process, `moth-tokio` | Postgres or SQLite | Postgres, SQLite | a table in the database | a timer | yes |
 | Cloudflare Workers, `moth-workers` | D1, a Durable Object | D1 | Workers Queues | a cron trigger | in the isolate, and in a Durable Object |
 | Spin, `moth-spin` | Spin's key-value store | Spin's SQLite, or Postgres | a table, polled at each cron tick | Spin's cron trigger | no |
-| Fastly Compute, `moth-fastly` | a Fastly KV store | none | none | none | no |
+| Fastly Compute, `moth-fastly` | a Fastly KV store, not for sign-in | none | none | none | no |
 | AWS Lambda, `moth-lambda` | DynamoDB | none | SQS | an EventBridge rule | no |
 
 What a host does not have fails the build, not the first request. An
@@ -179,10 +179,10 @@ is a workspace of its own. Fastly starts the program for each request, so
 
 ```rust
 fn application() -> Result<App<Context>, Box<dyn std::error::Error>> {
-    let store = Fastly::open("sessions")?;
-    let sessions = FastlyKv::overwrite_protection_unproven(store, SystemRandom);
+    let store = Fastly::open("pages")?;
+    let pages = FastlyKv::overwrite_protection_unproven(store, SystemRandom);
     let http = egress::client(Policy::STANDARD.outward(Outward::NamesUnchecked))?;
-    let context = Context { sessions, http, clock: SystemClock };
+    let context = Context { pages, http, clock: SystemClock };
     Ok(App::new(context).get("/", home)?)
 }
 
@@ -190,6 +190,16 @@ fn main() {
     serve(application);
 }
 ```
+
+**Moth's sign-in and its workflows need a store that Fastly does not give.** A
+Fastly KV store may answer a read with what was there before the last write,
+so a person who signed out could still be let in. Keep pages and settings in
+it, and no session.
+
+Sessions fit in a DynamoDB table of one region, through
+[`lunarlight-store-dynamodb`](../../crates/lunarlight-store-dynamodb/README.md)
+and the client `egress` gives. It takes any client by its types, and no test
+runs it on Compute yet.
 
 ## AWS Lambda
 
