@@ -37,6 +37,8 @@ the areas.
   numbers.
 - [`ip`](components/http.md#ip), [`idna`](components/http.md#idna):
   addresses and domain names read one way.
+- [`places`](components/http.md#places): what each client of a process may
+  hold at a time.
 - [`glob`](components/text.md#glob), [`named`](components/text.md#named),
   [`lines`](components/text.md#lines): globs, closed sets of names, places
   in a text.

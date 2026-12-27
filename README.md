@@ -45,7 +45,7 @@ WebAssembly, C, Python and Go, held to one answer by shared test vectors.
 | Secrets | `secret` · `settings` · `redact` · `shown` | [secrets](.docs/components/secrets.md) |
 | Webhooks and events | `webhook` · `cloudevents` · `signature` | [webhooks](.docs/components/webhooks.md) |
 | Crypto | `crypto` · `token` · `webauthn` · `session` · `webpush` · `sigstore` | [crypto](.docs/components/crypto.md) |
-| HTTP | `http` · `url` · `ip` · `idna` · `sse` · `socket` | [http](.docs/components/http.md) |
+| HTTP | `http` · `url` · `ip` · `idna` · `places` · `sse` · `socket` | [http](.docs/components/http.md) |
 | Outbound | `egress` · `pace` | [egress](.docs/components/egress.md) |
 | Time | `clock` · `rand` · `backoff` · `lock` · `calendar` · `schedule` · `ical` | [time](.docs/components/time.md) |
 | Formats | `json` · `yaml` · `toml` · `xml` · `csv` · `config` · `schema` · `codegen` · `cbor` · `units` · `encoding` | [formats](.docs/components/formats.md) |

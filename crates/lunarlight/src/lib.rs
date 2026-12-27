@@ -97,6 +97,9 @@ pub use lunarlight_lock as lock;
 #[cfg(feature = "named")]
 pub use lunarlight_named as named;
 
+#[cfg(feature = "places")]
+pub use lunarlight_places as places;
+
 #[cfg(feature = "port")]
 pub use lunarlight_port as port;
 

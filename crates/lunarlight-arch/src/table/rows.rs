@@ -97,6 +97,10 @@ pub(super) const ROWS: &[Component] = &[
     // with one thread and no runtime holds its work apart by. It names
     // nothing.
     core("lunarlight-lock", Layer::Base),
+    // The places each client of a process may hold at a time, which every
+    // server that clients reach with no proxy in front bounds. It counts a
+    // client by `ip`'s ranges, a rank below it.
+    at(1, core("lunarlight-places", Layer::Base)),
     // `http` converts its error into a `Problem` behind its `problem`
     // feature: `problem` names no crate of the layer, and every crate that
     // converts an error stands a rank above it.

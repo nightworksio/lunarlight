@@ -240,7 +240,7 @@ Every editor of a structured text names its edits and refusals as
 ```
 L0 base      .0 lines · glob · port · backoff · named · ip · cbor · bytes
                 calendar · unicode · encoding · lock
-             .1 clock · rand · shown · units · idna
+             .1 clock · rand · shown · units · idna · places
              .2 secret
 L1 values    .0 problem · directive
              .1 http · locale · xml · json · yaml · toml · version · schedule
@@ -302,6 +302,7 @@ What stands above another in its own layer, and why:
 - **L0.** `secret`, `clock` and `rand` write their ports with `port`.
   `shown` ends a line where `lines` ends it. `units` finds a unit by its
   symbol, and the symbol a misspelt one meant, through `named`.
+- **L0, over `ip`.** `places` counts a client by the range `ip` says it is.
 - **L0, over `unicode`.** `idna` reads each character by `unicode`'s
   tables. `secret` holds a host it is bound to to `idna`'s grammar, reads
   an address as `ip` does and a word by `unicode`'s classes.
@@ -430,7 +431,7 @@ Each layer's components are described in a file of their own:
 
 - [L0 base](.docs/spec/l0.md): `secret`, `clock`, `rand`, `port`, `lines`,
   `glob`, `shown`, `backoff`, `named`, `ip`, `cbor`, `units`, `bytes`,
-  `calendar`, `idna`, `encoding`, `unicode`, `lock`.
+  `calendar`, `idna`, `encoding`, `unicode`, `lock`, `places`.
 - [L1 values](.docs/spec/l1.md), [those that read and write a written
   form](.docs/spec/l1-formats.md), [versions, identifiers and
   URLs](.docs/spec/l1-names.md), [those that read an

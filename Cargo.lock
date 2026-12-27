@@ -1889,6 +1889,7 @@ dependencies = [
  "lunarlight-oci",
  "lunarlight-pace",
  "lunarlight-parts",
+ "lunarlight-places",
  "lunarlight-port",
  "lunarlight-problem",
  "lunarlight-promql",
@@ -3677,6 +3678,13 @@ dependencies = [
  "lunarlight-testkit",
  "serde",
  "serde_json",
+]
+
+[[package]]
+name = "lunarlight-places"
+version = "0.0.0"
+dependencies = [
+ "lunarlight-ip",
 ]
 
 [[package]]
