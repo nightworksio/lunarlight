@@ -38,6 +38,7 @@ let components: [Target] = [
     component("Schedule", in: "schedule"),
     component("Secret", in: "secret"),
     component("Statement", in: "statement"),
+    component("Trace", in: "trace", over: ["Redact", "Secret"]),
     component("Webhook", in: "webhook", over: ["Secret"]),
 ]
 
