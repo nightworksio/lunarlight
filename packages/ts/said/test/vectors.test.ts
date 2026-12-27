@@ -4,9 +4,9 @@ import { failures } from '../../tools/vectors.ts';
 import { answer } from './answer.ts';
 import { cases } from './cases.ts';
 
-test('every vector of json/ and english/ is answered', async () => {
+test('every vector of json/, english/ and open/ is answered', async () => {
     const all = cases();
-    expect(all.length).toBeGreaterThanOrEqual(13);
+    expect(all.length).toBeGreaterThanOrEqual(20);
     expect(await failures(all, answer)).toEqual([]);
 });
 

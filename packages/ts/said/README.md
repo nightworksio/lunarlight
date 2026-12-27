@@ -32,6 +32,8 @@ shown in any, and whoever shows it decides last.
   argument. A private one is no property an inspector lists.
 - `Message` is a `Said` with its English, and `Says` what a value that has
   one implements.
+- `Sentence` is a `Message` with no private argument, a nested message's
+  neither, for what leaves in English. It throws where it is given one.
 - `one` and `many` say how English counts a number, and `grouped`, `seconds`, `sized`, `listed` and `quoted` write a value in an
   English sentence.
 

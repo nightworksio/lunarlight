@@ -5,6 +5,7 @@ import { expect, test } from 'vitest';
 import {
     Message,
     Said,
+    Sentence,
     bytes,
     decimal,
     grouped,
@@ -83,6 +84,24 @@ test('a message shows its private arguments to no JSON and no inspector', () => 
 test('an argument named as the prototype is one like any other', () => {
     const said = new Said('acme.odd', [publicly('__proto__', text('x'))]);
     expect(JSON.stringify(said)).toBe('{"id":"acme.odd","arguments":{"__proto__":"x"}}');
+});
+
+test('a message with a private argument is no sentence', () => {
+    const because = new Sentence('acme.because', 'it is closed');
+    const what = new Sentence('acme.what', `Not sent: ${because.english}.`, [
+        publicly('because', nested(because.said)),
+    ]);
+    expect([what.english, what.open()]).toEqual(['Not sent: it is closed.', what.said]);
+    const refused = new TypeError(
+        'acme.what has a private argument, so it is no sentence for a stranger',
+    );
+    for (const given of [
+        privately('path', text('/run')),
+        publicly('because', nested(outer)),
+        publicly('path', { kind: 'withheld' }),
+    ]) {
+        expect(() => new Sentence('acme.what', 'Not sent.', [given])).toThrow(refused);
+    }
 });
 
 test('a number that is not whole, or not held exactly, is no argument', () => {

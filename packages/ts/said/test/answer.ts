@@ -11,6 +11,8 @@ export function answer(input: Fields): unknown {
     switch (text(kind)) {
         case 'json':
             return JSON.stringify(saidOf(fields(rest, ['said'])['said']));
+        case 'open':
+            return saidOf(fields(rest, ['said'])['said']).isOpen();
         case 'english':
             return list(fields(rest, ['arguments'])['arguments']).map(english);
         default:

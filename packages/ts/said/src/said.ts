@@ -57,6 +57,19 @@ export class Said {
     }
 
     /**
+     * Whether whoever reads the message may see all of it: no argument is private or withheld, a
+     * nested message's neither.
+     */
+    isOpen(): boolean {
+        return this.#given.every(
+            ({ marking, argument }) =>
+                marking === 'public' &&
+                argument.kind !== 'withheld' &&
+                (argument.kind !== 'said' || argument.value.isOpen()),
+        );
+    }
+
+    /**
      * What was said as JSON, for whoever reads the message:
      * `{"id":"locale.tag.too_long","arguments":{"most":128}}`. A private argument is `null`, a whole
      * number past what every reader of JSON holds exactly its digits as a string, and a length of
@@ -118,6 +131,35 @@ export class Message {
     /** The English. */
     toString(): string {
         return this.english;
+    }
+}
+
+/**
+ * A message with no private argument, however deep: one that leaves the program in English as it
+ * is, such as what a problem's document says to whoever called.
+ *
+ * The English of a {@link Message} holds its private arguments too, and a text cannot be told from
+ * the values in it afterwards. So what writes the English for a stranger takes a sentence, which a
+ * message is not.
+ */
+export class Sentence extends Message {
+    /** What was said. That it is kept here too makes a message none, to the checker as well. */
+    readonly #open: Said;
+
+    /** @throws TypeError where an argument is private or withheld, a nested message's too */
+    constructor(id: string, english: string, given: readonly Given[] = []) {
+        super(id, english, given);
+        if (!this.said.isOpen()) {
+            throw new TypeError(
+                `${id} has a private argument, so it is no sentence for a stranger`,
+            );
+        }
+        this.#open = this.said;
+    }
+
+    /** What was said, all of which its reader may see. */
+    open(): Said {
+        return this.#open;
     }
 }
 

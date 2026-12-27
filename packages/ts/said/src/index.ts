@@ -28,5 +28,5 @@ export {
     text,
     whole,
 } from './argument.ts';
-export { type Given, Message, Said, type Says, privately, publicly } from './said.ts';
+export { type Given, Message, Said, type Says, Sentence, privately, publicly } from './said.ts';
 export { debugQuoted as quoted } from '@nightworksio/lunarlight-bytes';
