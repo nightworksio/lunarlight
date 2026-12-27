@@ -40,6 +40,18 @@
 //!
 //! The PHP extension and the TypeScript package answer the same cases,
 //! in `vectors/messageformat/`.
+//!
+//! # The languages of its dates
+//!
+//! With the `dates` feature a build carries the dates of every language in
+//! CLDR, which is more than half of a wasm module. One made for a few names
+//! them in `LUNARLIGHT_DATE_LANGUAGES`, beside the `ICU4X_DATA_DIR` with
+//! their data, and numbers and lists stay in every language.
+//! `.github/scripts/date_languages.py` makes that data and prints both.
+//!
+//! The program says which it writes, `dates_in!("en", "nl")`, and fails to
+//! build where one of them is not carried. A language nobody asked for is
+//! written by CLDR's root, as `2026 M01 2`.
 
 #![forbid(unsafe_code)]
 // An overflow panics in a debug build and wraps in a release one, so each
@@ -47,6 +59,8 @@
 #![deny(clippy::arithmetic_side_effects)]
 
 mod arguments;
+#[cfg(feature = "dates")]
+mod carried;
 mod check;
 #[cfg(feature = "dates")]
 mod dates;
@@ -76,6 +90,8 @@ mod valid;
 mod value;
 
 pub use arguments::{Argument, ArgumentKind};
+#[cfg(feature = "dates")]
+pub use carried::{DATE_LANGUAGES, carries_dates_in};
 pub use check::{Finding, FindingKind};
 pub use error::{ErrorKind, FunctionErrorKind, MessageError};
 pub use format::{Formatted, FormattedPart, Formatter};

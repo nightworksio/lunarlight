@@ -54,6 +54,17 @@ class Sizes(unittest.TestCase):
         self.assertIn("| numbers | every language | 9 | 900 |  | 1 |\n", text)
         self.assertIn("| lists | en | 9 | 200 |  | 1 |\n", text)
 
+    def test_a_module_past_its_budget_is_named(self):
+        languages = ("en", "nl")
+        most = locale_sizes.BUDGETS[languages]
+        row = {"part": locale_sizes.FEW, "languages": list(languages), "gzipped": most}
+        self.assertEqual(locale_sizes.over([row, {"part": "numbers", "languages": [], "gzipped": most * 9}]), [])
+        self.assertEqual(locale_sizes.over([{**row, "gzipped": most + 1}]),
+                         [f"locale-sizes: dates in en, nl: {most + 1} bytes gzipped, of {most}"])
+
+    def test_the_probe_asks_for_its_dates_where_it_is_built(self):
+        self.assertTrue(locale_sizes.asking(["en", "nl"]).endswith('\nlunarlight_messageformat::dates_in!("en", "nl");\n'))
+
 
 if __name__ == "__main__":
     unittest.main()

@@ -1,10 +1,11 @@
-# What each language a wasm module formats in adds to it, measured when it is
-# asked for: locale_sizes.py builds a module of messageformat for a few
-# languages and for every one, and writes their sizes to the run's summary.
+# What each language a wasm module formats in adds to it: locale_sizes.py
+# builds a module of messageformat for a few languages and for every one, and
+# writes their sizes to the run's summary. The modules that carry the dates of
+# the languages an application names are held to a budget, and a program that
+# asks one for another language's has to fail to build.
 #
 # What a message's English and its JSON add to a module that takes `secret`
-# alone (said_sizes.py) is measured by a pull request that changes either
-# crate too. Nothing is held to a size here.
+# alone (said_sizes.py) is measured beside it, and held to no size.
 name: locale-sizes
 
 on:
@@ -15,9 +16,11 @@ on:
         default: en nl de fr ar ja
   pull_request:
     paths:
+      - .github/scripts/date_languages.py
       - .github/scripts/locale_sizes.py
       - .github/scripts/said_sizes.py
       - .github/workflows/locale-sizes.yml
+      - crates/lunarlight-messageformat/**
       - crates/lunarlight-said/**
       - crates/lunarlight-secret/**
 
@@ -38,7 +41,6 @@ jobs:
       - run: python3 .github/scripts/said_sizes.py
 
   locale-sizes:
-    if: github.event_name == 'workflow_dispatch'
     runs-on: ubuntu-latest
     timeout-minutes: 90
     permissions:
@@ -50,7 +52,7 @@ jobs:
       - run: .github/scripts/wasm-bindgen.sh --install
       - run: .github/scripts/install-tool.sh wasm-opt
       - env:
-          LANGUAGES: ${{ inputs.languages }}
+          LANGUAGES: ${{ inputs.languages || 'en nl de fr ar ja' }}
         run: |
           read -ra languages <<<"$LANGUAGES"
           python3 .github/scripts/locale_sizes.py "${languages[@]}"

@@ -43,6 +43,18 @@ Unicode `MessageFormat` 2 (MF2), through one syntax tree.
 The PHP extension and the TypeScript package answer the same cases,
 in `vectors/messageformat/`.
 
+## The languages of its dates
+
+With the `dates` feature a build carries the dates of every language in
+CLDR, which is more than half of a wasm module. One made for a few names
+them in `LUNARLIGHT_DATE_LANGUAGES`, beside the `ICU4X_DATA_DIR` with
+their data, and numbers and lists stay in every language.
+`.github/scripts/date_languages.py` makes that data and prints both.
+
+The program says which it writes, `dates_in!("en", "nl")`, and fails to
+build where one of them is not carried. A language nobody asked for is
+written by CLDR's root, as `2026 M01 2`.
+
 ## Lunarlight
 
 One of [Lunarlight](../../README.md)'s independent components: take it alone,

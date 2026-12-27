@@ -34,8 +34,11 @@ A box is ticked once its batch passes.
       growing list of languages, and what `said` adds to a module that takes
       `secret` alone. One that writes numbers and lists is 130 kB gzipped for
       English and 142 kB for every language. One that writes a calendar's dates
-      too is 174 kB and 374 kB, which is 2 to 3 kB for each language. How the
-      module is split by it is left.
+      too is 174 kB and 374 kB, which is 2 to 3 kB for each language. So a
+      module carries numbers and lists in every language and the dates of those
+      an application names, held to a budget, and `dates_in!` fails a build
+      that asks for another. With the dates of English and Dutch it is 189 kB,
+      and with those of six languages 198 kB.
 - [ ] **P9.207 What the first crates leave out.** (agent:
       `lunarlight-extractor`, L) Each is a part of its own:
   - the docs of a code, as a message;

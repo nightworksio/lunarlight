@@ -62,6 +62,16 @@ file that was not written from a catalog.
   `catalog.toml`, with its successor, and stays there.
   `lunarlight-check messages --since <tag>` fails where one was forgotten.
 
+## To write dates in a wasm module
+
+A module carries numbers and lists in every language, and dates in those you
+name: each costs 2 to 3 kB gzipped, and all of them twice the module.
+
+1. Run `python3 .github/scripts/date_languages.py target/dates en nl >>
+   .cargo/config.toml`, which makes the data and says where it is.
+2. Write `lunarlight_messageformat::dates_in!("en", "nl");` in the program. It
+   fails to build where a language you ask for is not carried.
+
 ## To translate
 
 A translation's `source` is what `lunarlight-check messages` prints for the
