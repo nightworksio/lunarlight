@@ -34,7 +34,9 @@ pub(super) const BASE: &[Component] = &[
     // A text's lines and places, and why a reader refused one, which it says
     // through `said`, a rank below it.
     at(1, core("lunarlight-lines", Layer::Base)),
-    core("lunarlight-glob", Layer::Base),
+    // Patterns of paths. Why one is refused it says through `said`, a rank
+    // below it.
+    at(1, core("lunarlight-glob", Layer::Base)),
     // Text from elsewhere, written so that a terminal or a log shows what it
     // is. Its lines end where `lines` ends them, a rank below it, and its
     // columns are `unicode`'s.

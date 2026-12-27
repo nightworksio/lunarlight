@@ -463,6 +463,7 @@ fn every_rank_above_the_lowest_is_the_one_spec_2_2_writes() {
             ("clock", 1),
             ("rand", 1),
             ("lines", 1),
+            ("glob", 1),
             ("shown", 2),
             ("units", 1),
             ("idna", 1),

@@ -244,9 +244,9 @@ Every editor of a structured text names its edits and refusals as
 ### 2.2 Layers and components
 
 ```
-L0 base      .0 glob · port · backoff · named · ip · cbor · bytes
+L0 base      .0 port · backoff · named · ip · cbor · bytes
                 calendar · unicode · encoding · lock · said
-             .1 clock · rand · lines · units · idna · places
+             .1 clock · rand · lines · units · idna · places · glob
              .2 secret · shown
 L1 values    .0 problem · directive
              .1 http · locale · xml · json · yaml · toml · version · schedule

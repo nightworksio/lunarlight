@@ -1,6 +1,8 @@
 //! Why a glob or a path is refused, or a path cannot be written back.
 
-use std::fmt;
+use lunarlight_said::Message;
+
+use crate::messages;
 
 /// Why a glob is refused, why a path does not stay below its root, or why
 /// a glob cannot write a path back from what its wildcards took
@@ -83,44 +85,25 @@ impl Error {
     }
 }
 
-/// Each count with the words that agree with it: `1 byte`, `2 bytes`, and
-/// `at most 1 is read`.
-impl fmt::Display for Error {
-    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
-        let unit = |length: usize| if length == 1 { "byte" } else { "bytes" };
-        match *self {
-            Self::TooLong { length, most } => write!(
-                f,
-                "the glob is {length} {} long, and at most {most} {} read",
-                unit(length),
-                if most == 1 { "is" } else { "are" }
-            ),
-            Self::Absolute => f.write_str("it starts at the root of a file system, not below it"),
-            Self::Parent => f.write_str("a segment of it is `..`, which climbs out of its root"),
-            Self::Backslash => f.write_str(
-                "it holds a `\\`, which one file system reads as a separator and another does not",
-            ),
-            Self::Unclosed => f.write_str("a class of it opens with `[` and never closes"),
-            Self::Backward => f.write_str(
-                "a range of a class of it ends below where it starts, and holds nothing",
-            ),
-            Self::UnknownForm { at } => write!(
-                f,
-                "a slot of it at byte {at} is written with a form other than `word`"
-            ),
-            Self::Unfilled => f.write_str(
-                "a `?`, a class or a word of the glob has no text to be written back with",
-            ),
-            Self::Slash => f.write_str("a text given a wildcard within a segment holds a `/`"),
-            Self::SlotTooLong { length, most } => write!(
-                f,
-                "a text given a slot is {length} {} long, and a slot takes at most {most}",
-                unit(length)
-            ),
-            Self::Untaken => f.write_str("a text given a wildcard of the glob is not one it takes"),
+impl Error {
+    fn message(self) -> Message<'static> {
+        match self {
+            Self::TooLong { length, most } => messages::kind_too_long(length, most),
+            Self::Absolute => messages::kind_absolute(),
+            Self::Parent => messages::kind_parent(),
+            Self::Backslash => messages::kind_backslash(),
+            Self::Unclosed => messages::kind_unclosed(),
+            Self::Backward => messages::kind_backward(),
+            Self::UnknownForm { at } => messages::kind_unknown_form(at),
+            Self::Unfilled => messages::kind_unfilled(),
+            Self::Slash => messages::kind_slash(),
+            Self::SlotTooLong { length, most } => messages::kind_slot_too_long(length, most),
+            Self::Untaken => messages::kind_untaken(),
         }
     }
 }
+
+lunarlight_said::says!(Error);
 
 impl std::error::Error for Error {}
 
@@ -163,6 +146,10 @@ mod tests {
         ] {
             assert_eq!(error.kind(), kind);
             assert!(error.to_string().contains(said), "{error}");
+            assert_eq!(
+                lunarlight_said::Says::said(&error).id(),
+                format!("glob.kind.{kind}")
+            );
         }
         let long = Error::TooLong {
             length: 5000,
@@ -170,6 +157,10 @@ mod tests {
         };
         assert!(long.to_string().contains("at most 4096"));
         for (error, said) in [
+            (
+                Error::TooLong { length: 1, most: 1 },
+                "the glob is 1 byte long, and at most 1 is read",
+            ),
             (
                 Error::TooLong { length: 1, most: 0 },
                 "the glob is 1 byte long, and at most 0 are read",

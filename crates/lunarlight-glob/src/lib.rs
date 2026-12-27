@@ -106,6 +106,9 @@
 
 mod error;
 mod glob;
+// Written by the generator, and laid out as it lays a file out.
+#[rustfmt::skip]
+mod messages;
 #[cfg(test)]
 mod tables;
 
@@ -114,3 +117,13 @@ pub use glob::{
     Candidate, Capture, Captures, Glob, Limits, MOST_BYTES, MOST_PRODUCT, MOST_SLOT, Options,
     Wildcard, kept_below, stays_below,
 };
+
+/// The files of this crate's catalog, each its name and its text, for
+/// `lunarlight_catalog::Catalog::read`. By it an application says
+/// why a glob is refused, or a path does not stay below its root, in its
+/// reader's language.
+pub const MESSAGES: [(&str, &str); 3] = [
+    ("catalog.toml", include_str!("../messages/catalog.toml")),
+    ("en.toml", include_str!("../messages/en.toml")),
+    ("nl.toml", include_str!("../messages/nl.toml")),
+];

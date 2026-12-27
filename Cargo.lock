@@ -2886,6 +2886,7 @@ dependencies = [
 name = "lunarlight-glob"
 version = "0.0.0"
 dependencies = [
+ "lunarlight-said",
  "lunarlight-testkit",
  "serde",
  "serde_json",

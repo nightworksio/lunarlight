@@ -1,0 +1,64 @@
+# Why a glob is refused, a path does not stay below its root, or a path cannot be
+# written back. A glob is a pattern of the paths of files.
+
+[kind.too_long]
+note = "A glob is a pattern of the paths of files, such as `*.rs`."
+message = """
+.input {$length :integer useGrouping=never}
+.input {$most :integer useGrouping=never}
+.match $length $most
+1 1 {{the glob is {$length} byte long, and at most {$most} is read}}
+1 * {{the glob is {$length} byte long, and at most {$most} are read}}
+* 1 {{the glob is {$length} bytes long, and at most {$most} is read}}
+* * {{the glob is {$length} bytes long, and at most {$most} are read}}
+"""
+arguments.length = { kind = "whole", shown = "public" }
+arguments.most = { kind = "whole", shown = "public" }
+
+[kind.absolute]
+note = "A glob is a pattern of the paths of files, such as `*.rs`. It is said of the glob, or of a path held to stay below a directory."
+message = "it starts at the root of a file system, not below it"
+
+[kind.parent]
+note = "A glob is a pattern of the paths of files, such as `*.rs`. It is said of the glob, or of a path held to stay below a directory. A segment is a part between two slashes."
+message = "a segment of it is `..`, which climbs out of its root"
+
+[kind.backslash]
+note = "A glob is a pattern of the paths of files, such as `*.rs`. It is said of the glob, or of a path held to stay below a directory."
+message = "it holds a `\\\\`, which one file system reads as a separator and another does not"
+
+[kind.unclosed]
+note = "A glob is a pattern of the paths of files, such as `*.rs`. A class is a list of characters a glob takes at one place, such as `[abc]`."
+message = "a class of it opens with `[` and never closes"
+
+[kind.backward]
+note = "A glob is a pattern of the paths of files, such as `*.rs`. A class is a list of characters a glob takes at one place, such as `[abc]`."
+message = "a range of a class of it ends below where it starts, and holds nothing"
+
+[kind.unknown_form]
+note = "A glob is a pattern of the paths of files, such as `*.rs`. A slot is a place of a glob with a name, such as `{to}`, which takes a text. `word` is the one form a slot can be written with."
+message = "a slot of it at byte {$at :integer useGrouping=never} is written with a form other than `word`"
+arguments.at = { kind = "whole", shown = "public" }
+
+[kind.unfilled]
+note = "A glob is a pattern of the paths of files, such as `*.rs`. A class is a list of characters a glob takes at one place, such as `[abc]`."
+message = "a `?`, a class or a word of the glob has no text to be written back with"
+
+[kind.slash]
+note = "A glob is a pattern of the paths of files, such as `*.rs`. A wildcard is a sign of a glob that stands for any text, such as `*`."
+message = "a text given a wildcard within a segment holds a `/`"
+
+[kind.slot_too_long]
+note = "A glob is a pattern of the paths of files, such as `*.rs`. A slot is a place of a glob with a name, such as `{to}`, which takes a text."
+message = """
+.input {$length :integer useGrouping=never}
+.match $length
+1 {{a text given a slot is {$length :integer useGrouping=never} byte long, and a slot takes at most {$most :integer useGrouping=never}}}
+* {{a text given a slot is {$length :integer useGrouping=never} bytes long, and a slot takes at most {$most :integer useGrouping=never}}}
+"""
+arguments.length = { kind = "whole", shown = "public" }
+arguments.most = { kind = "whole", shown = "public" }
+
+[kind.untaken]
+note = "A glob is a pattern of the paths of files, such as `*.rs`. A wildcard is a sign of a glob that stands for any text, such as `*`."
+message = "a text given a wildcard of the glob is not one it takes"

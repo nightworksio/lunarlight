@@ -206,7 +206,7 @@
     "forge": 0,
     "gateway": 1,
     "gitconfig": 1,
-    "glob": 0,
+    "glob": 1,
     "gzip": 1,
     "hls": 0,
     "http": 1,
