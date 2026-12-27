@@ -378,6 +378,9 @@ describe('an introspector', () => {
             kept: 0,
             refused: 0,
         });
+        expect(new Introspector(`${ENDPOINT}?key=given`, CLIENT).toJSON()).toMatchObject({
+            endpoint: `${ENDPOINT}?[REDACTED]`,
+        });
         const shown = inspect(world.api);
         expect(shown).toContain('Introspector {');
         expect(shown).not.toContain('s3cr3t');

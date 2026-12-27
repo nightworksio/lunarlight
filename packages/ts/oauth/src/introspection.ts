@@ -4,7 +4,7 @@ import { lower } from '@nightworksio/lunarlight-bytes';
 import type { Clock } from '@nightworksio/lunarlight-clock';
 import { Digest, MOST_COMPACT_BYTES } from '@nightworksio/lunarlight-crypto';
 import type { HttpRequest, HttpResponse, Send } from '@nightworksio/lunarlight-http';
-import { Secret, inspectedAs } from '@nightworksio/lunarlight-secret';
+import { Secret, SecretText, inspectedAs } from '@nightworksio/lunarlight-secret';
 
 import { secure } from './address.ts';
 import { body, object, text } from './answer.ts';
@@ -302,7 +302,8 @@ export class Introspector {
     /** Where it asks and what it asks for, and nothing that was answered. */
     toJSON(): object {
         return {
-            endpoint: this.#endpoint,
+            // A token may be written into the query of an endpoint.
+            endpoint: SecretText.of(this.#endpoint).withoutCredentials(),
             clientId: this.#client.id ?? null,
             issuer: this.#issuer ?? null,
             audiences: this.#audiences,
