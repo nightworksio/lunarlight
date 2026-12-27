@@ -58,6 +58,17 @@ impl<'a> Message<'a> {
         }
     }
 
+    /// The English of a message that takes no argument, for as long as the
+    /// program runs, and nothing for one that takes any: for a caller that
+    /// keeps its sentences as the program has them.
+    #[must_use]
+    pub const fn fixed(&self) -> Option<&'static str> {
+        match self.english {
+            Cow::Borrowed(english) => Some(english),
+            Cow::Owned(_) => None,
+        }
+    }
+
     /// The same message, with every argument its own: for one made of a
     /// value that goes before it does.
     #[must_use]

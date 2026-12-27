@@ -68,3 +68,9 @@ fn a_message_outlives_the_text_it_was_made_of() {
     assert_eq!(owned.to_string(), "it is a");
     assert_eq!(owned.said(), Said::new("acme.a").public("name", "a"));
 }
+
+#[test]
+fn a_message_with_no_argument_is_fixed() {
+    assert_eq!(Message::plain("acme.a", "closed").fixed(), Some("closed"));
+    assert_eq!(Message::new("acme.a", "closed".to_owned()).fixed(), None);
+}
