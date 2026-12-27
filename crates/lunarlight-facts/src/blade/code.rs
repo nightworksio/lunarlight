@@ -4,6 +4,8 @@
 //! a bracket or a quote in a string or in a comment is text. PHP's own tokens
 //! tell the two apart, as they do for Blade, and so do they in a block of PHP.
 
+use std::ops::Range;
+
 use php_lexer::{Lexer, TokenKind};
 
 /// The byte of the `)` that closes the `(` at `open`.
@@ -54,6 +56,24 @@ pub(super) fn closed(source: &str, at: usize) -> Option<usize> {
     }
 }
 
+/// The code between the tags of the block of PHP at `block`, and how PHP writes
+/// it without the tag it has: what `<?=` opens is an `echo`.
+pub(super) fn inside(source: &str, block: Range<usize>) -> (Range<usize>, &'static str) {
+    let echoes = source.get(block.clone());
+    let (open, written) = if echoes.is_some_and(|block| block.starts_with("<?=")) {
+        ("<?=".len(), "echo ")
+    } else {
+        ("<?php".len(), "")
+    };
+    let close = if closed(source, block.start).is_some() {
+        2
+    } else {
+        0
+    };
+    let start = block.start.saturating_add(open);
+    (start..block.end.saturating_sub(close).max(start), written)
+}
+
 /// Where the `as` is in the `list as item` of a loop, which starts at `from`
 /// and runs to the end of `source`. A property or a constant may have its
 /// name, and one in brackets is another loop's.
@@ -89,7 +109,7 @@ pub(super) fn each(source: &str, from: usize) -> Option<usize> {
 /// `?>` ends a line comment and is read over: Blade writes arguments between
 /// tags of its own, so what follows one in them is still PHP to a reader that
 /// looks for their end.
-fn tokens(source: &str, from: usize) -> impl Iterator<Item = (TokenKind, usize)> {
+pub(super) fn tokens(source: &str, from: usize) -> impl Iterator<Item = (TokenKind, usize)> {
     let mut lexer = Lexer::new_at(source, from);
     std::iter::from_fn(move || {
         loop {

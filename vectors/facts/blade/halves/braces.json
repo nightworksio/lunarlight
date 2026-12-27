@@ -1,0 +1,81 @@
+{
+  "component": "facts",
+  "case": "blade/halves/braces",
+  "input": {
+    "language": "blade",
+    "source": "<?php if (a()) { ?>b<?php } elseif (c()) { ?>d<?php } else { ?>e<?php } ?>"
+  },
+  "expect": {
+    "ok": {
+      "calls": [
+        {
+          "at": [
+            10,
+            13,
+            1,
+            11
+          ],
+          "kind": "function",
+          "name": "a"
+        },
+        {
+          "at": [
+            36,
+            39,
+            1,
+            37
+          ],
+          "kind": "function",
+          "name": "c"
+        }
+      ],
+      "strings": [
+        {
+          "at": [
+            19,
+            20,
+            1,
+            20
+          ],
+          "position": "output",
+          "text": {
+            "pieces": [
+              "b"
+            ],
+            "quote": "bare"
+          }
+        },
+        {
+          "at": [
+            45,
+            46,
+            1,
+            46
+          ],
+          "position": "output",
+          "text": {
+            "pieces": [
+              "d"
+            ],
+            "quote": "bare"
+          }
+        },
+        {
+          "at": [
+            63,
+            64,
+            1,
+            64
+          ],
+          "position": "output",
+          "text": {
+            "pieces": [
+              "e"
+            ],
+            "quote": "bare"
+          }
+        }
+      ]
+    }
+  }
+}

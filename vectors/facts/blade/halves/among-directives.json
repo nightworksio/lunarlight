@@ -1,0 +1,139 @@
+{
+  "component": "facts",
+  "case": "blade/halves/among-directives",
+  "input": {
+    "language": "blade",
+    "source": "<?php if (a()): ?>b @else c @endif\n@if (d()) e <?php else: ?>f<?php endif; ?>"
+  },
+  "expect": {
+    "ok": {
+      "calls": [
+        {
+          "at": [
+            10,
+            13,
+            1,
+            11
+          ],
+          "kind": "function",
+          "name": "a"
+        },
+        {
+          "at": [
+            20,
+            25,
+            1,
+            21
+          ],
+          "kind": "directive",
+          "name": "else"
+        },
+        {
+          "at": [
+            28,
+            34,
+            1,
+            29
+          ],
+          "kind": "directive",
+          "name": "endif"
+        },
+        {
+          "arguments": [
+            {
+              "value": {
+                "at": [
+                  40,
+                  43,
+                  2,
+                  6
+                ],
+                "is": "call"
+              }
+            }
+          ],
+          "at": [
+            35,
+            44,
+            2,
+            1
+          ],
+          "kind": "directive",
+          "name": "if"
+        },
+        {
+          "at": [
+            40,
+            43,
+            2,
+            6
+          ],
+          "kind": "function",
+          "name": "d"
+        }
+      ],
+      "strings": [
+        {
+          "at": [
+            18,
+            20,
+            1,
+            19
+          ],
+          "position": "output",
+          "text": {
+            "pieces": [
+              "b "
+            ],
+            "quote": "bare"
+          }
+        },
+        {
+          "at": [
+            25,
+            28,
+            1,
+            26
+          ],
+          "position": "output",
+          "text": {
+            "pieces": [
+              " c "
+            ],
+            "quote": "bare"
+          }
+        },
+        {
+          "at": [
+            44,
+            47,
+            2,
+            10
+          ],
+          "position": "output",
+          "text": {
+            "pieces": [
+              " e "
+            ],
+            "quote": "bare"
+          }
+        },
+        {
+          "at": [
+            61,
+            62,
+            2,
+            27
+          ],
+          "position": "output",
+          "text": {
+            "pieces": [
+              "f"
+            ],
+            "quote": "bare"
+          }
+        }
+      ]
+    }
+  }
+}

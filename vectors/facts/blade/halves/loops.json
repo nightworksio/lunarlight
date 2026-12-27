@@ -1,0 +1,102 @@
+{
+  "component": "facts",
+  "case": "blade/halves/loops",
+  "input": {
+    "language": "blade",
+    "source": "<?php foreach (f() as $g): ?>h<?php endforeach; ?>\n<?php while (i()): ?>j<?php endwhile; ?>\n<?php for (;k();): ?>l<?php endfor; ?>"
+  },
+  "expect": {
+    "ok": {
+      "bindings": [
+        {
+          "at": [
+            22,
+            24,
+            1,
+            23
+          ],
+          "name": "g"
+        }
+      ],
+      "calls": [
+        {
+          "at": [
+            15,
+            18,
+            1,
+            16
+          ],
+          "kind": "function",
+          "name": "f"
+        },
+        {
+          "at": [
+            64,
+            67,
+            2,
+            14
+          ],
+          "kind": "function",
+          "name": "i"
+        },
+        {
+          "at": [
+            104,
+            107,
+            3,
+            13
+          ],
+          "kind": "function",
+          "name": "k"
+        }
+      ],
+      "strings": [
+        {
+          "at": [
+            29,
+            30,
+            1,
+            30
+          ],
+          "position": "output",
+          "text": {
+            "pieces": [
+              "h"
+            ],
+            "quote": "bare"
+          }
+        },
+        {
+          "at": [
+            72,
+            73,
+            2,
+            22
+          ],
+          "position": "output",
+          "text": {
+            "pieces": [
+              "j"
+            ],
+            "quote": "bare"
+          }
+        },
+        {
+          "at": [
+            113,
+            114,
+            3,
+            22
+          ],
+          "position": "output",
+          "text": {
+            "pieces": [
+              "l"
+            ],
+            "quote": "bare"
+          }
+        }
+      ]
+    }
+  }
+}

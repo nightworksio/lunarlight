@@ -1,0 +1,97 @@
+{
+  "component": "facts",
+  "case": "blade/halves/function",
+  "input": {
+    "language": "blade",
+    "source": "<?php function a($b) { ?>c<?php return d($b); } ?>"
+  },
+  "expect": {
+    "ok": {
+      "calls": [
+        {
+          "arguments": [
+            {
+              "value": {
+                "at": [
+                  41,
+                  43,
+                  1,
+                  42
+                ],
+                "is": "name"
+              }
+            }
+          ],
+          "at": [
+            39,
+            44,
+            1,
+            40
+          ],
+          "kind": "function",
+          "name": "d"
+        }
+      ],
+      "declarations": [
+        {
+          "at": [
+            6,
+            23,
+            1,
+            7
+          ],
+          "kind": "function",
+          "name": "a",
+          "parameters": [
+            {
+              "at": [
+                17,
+                19,
+                1,
+                18
+              ],
+              "name": "b"
+            }
+          ]
+        }
+      ],
+      "exits": [
+        {
+          "at": [
+            32,
+            45,
+            1,
+            33
+          ],
+          "kind": "return",
+          "value": {
+            "at": [
+              39,
+              44,
+              1,
+              40
+            ],
+            "is": "call"
+          }
+        }
+      ],
+      "strings": [
+        {
+          "at": [
+            25,
+            26,
+            1,
+            26
+          ],
+          "position": "output",
+          "text": {
+            "pieces": [
+              "c"
+            ],
+            "quote": "bare"
+          }
+        }
+      ]
+    }
+  }
+}

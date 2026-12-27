@@ -1,0 +1,164 @@
+{
+  "component": "facts",
+  "case": "blade/halves/given-closure",
+  "input": {
+    "language": "blade",
+    "source": "<?php f(g(function () { ?>a<?php h(); }, i()), j('k')); l(); ?>"
+  },
+  "expect": {
+    "ok": {
+      "calls": [
+        {
+          "arguments": [
+            {
+              "value": {
+                "at": [
+                  8,
+                  24,
+                  1,
+                  9
+                ],
+                "is": "call"
+              }
+            }
+          ],
+          "at": [
+            6,
+            24,
+            1,
+            7
+          ],
+          "kind": "function",
+          "name": "f"
+        },
+        {
+          "arguments": [
+            {
+              "value": {
+                "at": [
+                  10,
+                  24,
+                  1,
+                  11
+                ],
+                "is": "function"
+              }
+            }
+          ],
+          "at": [
+            8,
+            24,
+            1,
+            9
+          ],
+          "kind": "function",
+          "name": "g"
+        },
+        {
+          "at": [
+            33,
+            36,
+            1,
+            34
+          ],
+          "kind": "function",
+          "name": "h"
+        },
+        {
+          "at": [
+            41,
+            44,
+            1,
+            42
+          ],
+          "kind": "function",
+          "name": "i"
+        },
+        {
+          "arguments": [
+            {
+              "value": {
+                "at": [
+                  49,
+                  52,
+                  1,
+                  50
+                ],
+                "text": {
+                  "pieces": [
+                    "k"
+                  ],
+                  "quote": "single"
+                }
+              }
+            }
+          ],
+          "at": [
+            47,
+            53,
+            1,
+            48
+          ],
+          "kind": "function",
+          "name": "j"
+        },
+        {
+          "at": [
+            56,
+            59,
+            1,
+            57
+          ],
+          "kind": "function",
+          "name": "l"
+        }
+      ],
+      "declarations": [
+        {
+          "at": [
+            10,
+            24,
+            1,
+            11
+          ],
+          "kind": "function"
+        }
+      ],
+      "strings": [
+        {
+          "at": [
+            26,
+            27,
+            1,
+            27
+          ],
+          "position": "output",
+          "text": {
+            "pieces": [
+              "a"
+            ],
+            "quote": "bare"
+          }
+        },
+        {
+          "at": [
+            49,
+            52,
+            1,
+            50
+          ],
+          "position": {
+            "call": 4,
+            "index": 0
+          },
+          "text": {
+            "pieces": [
+              "k"
+            ],
+            "quote": "single"
+          }
+        }
+      ]
+    }
+  }
+}

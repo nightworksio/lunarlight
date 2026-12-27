@@ -1,0 +1,106 @@
+{
+  "component": "facts",
+  "case": "blade/halves/try-and-do",
+  "input": {
+    "language": "blade",
+    "source": "<?php try { q(); ?>r<?php } catch (S) { t(); ?>u<?php } finally { ?>v<?php } ?>\n<?php do { ?>w<?php } while (x()); ?>"
+  },
+  "expect": {
+    "ok": {
+      "calls": [
+        {
+          "at": [
+            12,
+            15,
+            1,
+            13
+          ],
+          "kind": "function",
+          "name": "q"
+        },
+        {
+          "at": [
+            40,
+            43,
+            1,
+            41
+          ],
+          "kind": "function",
+          "name": "t"
+        },
+        {
+          "at": [
+            109,
+            112,
+            2,
+            30
+          ],
+          "kind": "function",
+          "name": "x"
+        }
+      ],
+      "strings": [
+        {
+          "at": [
+            19,
+            20,
+            1,
+            20
+          ],
+          "position": "output",
+          "text": {
+            "pieces": [
+              "r"
+            ],
+            "quote": "bare"
+          }
+        },
+        {
+          "at": [
+            47,
+            48,
+            1,
+            48
+          ],
+          "position": "output",
+          "text": {
+            "pieces": [
+              "u"
+            ],
+            "quote": "bare"
+          }
+        },
+        {
+          "at": [
+            68,
+            69,
+            1,
+            69
+          ],
+          "position": "output",
+          "text": {
+            "pieces": [
+              "v"
+            ],
+            "quote": "bare"
+          }
+        },
+        {
+          "at": [
+            93,
+            94,
+            2,
+            14
+          ],
+          "position": "output",
+          "text": {
+            "pieces": [
+              "w"
+            ],
+            "quote": "bare"
+          }
+        }
+      ]
+    }
+  }
+}

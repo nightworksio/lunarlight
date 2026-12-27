@@ -1,0 +1,147 @@
+{
+  "component": "facts",
+  "case": "blade/errors/halves",
+  "input": {
+    "language": "blade",
+    "source": "<?php if (a() ?>b<?php f() g(); ?>c<?php if (h()): i( ?>"
+  },
+  "expect": {
+    "ok": {
+      "calls": [
+        {
+          "at": [
+            10,
+            13,
+            1,
+            11
+          ],
+          "kind": "function",
+          "name": "a"
+        },
+        {
+          "at": [
+            23,
+            26,
+            1,
+            24
+          ],
+          "kind": "function",
+          "name": "f"
+        },
+        {
+          "at": [
+            27,
+            30,
+            1,
+            28
+          ],
+          "kind": "function",
+          "name": "g"
+        },
+        {
+          "at": [
+            45,
+            48,
+            1,
+            46
+          ],
+          "kind": "function",
+          "name": "h"
+        },
+        {
+          "arguments": [
+            {
+              "value": {
+                "at": [
+                  53,
+                  53,
+                  1,
+                  54
+                ],
+                "is": "other"
+              }
+            }
+          ],
+          "at": [
+            51,
+            53,
+            1,
+            52
+          ],
+          "kind": "function",
+          "name": "i"
+        }
+      ],
+      "errors": [
+        {
+          "at": [
+            14,
+            14,
+            1,
+            15
+          ],
+          "code": "unclosed-delimiter"
+        },
+        {
+          "at": [
+            27,
+            28,
+            1,
+            28
+          ],
+          "code": "expected-after"
+        },
+        {
+          "at": [
+            54,
+            54,
+            1,
+            55
+          ],
+          "code": "expected"
+        },
+        {
+          "at": [
+            54,
+            54,
+            1,
+            55
+          ],
+          "code": "expected"
+        }
+      ],
+      "strings": [
+        {
+          "at": [
+            16,
+            17,
+            1,
+            17
+          ],
+          "position": "output",
+          "text": {
+            "pieces": [
+              "b"
+            ],
+            "quote": "bare"
+          }
+        },
+        {
+          "at": [
+            34,
+            35,
+            1,
+            35
+          ],
+          "position": "output",
+          "text": {
+            "pieces": [
+              "c"
+            ],
+            "quote": "bare"
+          }
+        }
+      ]
+    }
+  }
+}

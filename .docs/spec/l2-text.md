@@ -137,6 +137,10 @@ services](l2-services.md) and [L2 engines that read the web](l2-web.md).
   ends by its parentheses whichever quotes they hold. A component's attributes
   are taken before directives are compiled, so there one is text, and so is
   `<?= … ?>`. PHP ends where its own tokens say, and `<?` alone is text.
+- A block of PHP in a template may be half of a statement, `<?php if ($a): ?>`
+  or `@php } @endphp`. Each is read by itself, as if what it takes from the
+  others were there. What PHP cannot read however they are joined is an
+  error; an `endif` that no `if` opens and a `break` in no loop are not told.
 - One model for every language: calls with their callee, arguments and
   location; declarations, a function's with its parameters; attributes and
   decorators; string literals with their syntactic position; returns and

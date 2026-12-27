@@ -387,7 +387,7 @@ impl Reader<'_> {
             }
         }
         if code::opens(rest) {
-            return self.block(call, at, limit, component);
+            return self.echoing(call, at, limit, component);
         }
         // A component's attributes are taken before a directive is compiled.
         if component || !rest.starts_with('@') {
@@ -428,7 +428,7 @@ impl Reader<'_> {
     /// Blade writes a component's attributes as PHP of its own, where a block
     /// is text in a string. It takes its own echoes out of that string by the
     /// text it compiles them to, and so any other written just so.
-    fn block(&mut self, call: usize, at: usize, limit: usize, component: bool) -> Written {
+    fn echoing(&mut self, call: usize, at: usize, limit: usize, component: bool) -> Written {
         if component {
             let (open, close) = ("<?php echo ", "; ?>");
             let rest = self.source.get(at..).unwrap_or_default();
@@ -455,11 +455,7 @@ impl Reader<'_> {
                 return Written::Blade(after, value.parts());
             }
         }
-        // A block may be half of a statement that another one ends, `<?php if
-        // ($a): ?>`, so what is unread of one alone is no error.
-        let mut part = self.php(at..after, "", "");
-        part.errors.clear();
-        self.merge(part, None);
+        self.block(at..after);
         let value = Value {
             at: self.template.locate(at..after),
             kind: Kind::Other,

@@ -1,0 +1,91 @@
+{
+  "component": "facts",
+  "case": "blade/halves/switch",
+  "input": {
+    "language": "blade",
+    "source": "<?php switch (m()): case 1: ?>n<?php break; default: o(); ?>p<?php endswitch; ?>\n<?php switch (m()) { ?>\n<?php case 1: ?>n<?php break; } ?>"
+  },
+  "expect": {
+    "ok": {
+      "calls": [
+        {
+          "at": [
+            14,
+            17,
+            1,
+            15
+          ],
+          "kind": "function",
+          "name": "m"
+        },
+        {
+          "at": [
+            53,
+            56,
+            1,
+            54
+          ],
+          "kind": "function",
+          "name": "o"
+        },
+        {
+          "at": [
+            95,
+            98,
+            2,
+            15
+          ],
+          "kind": "function",
+          "name": "m"
+        }
+      ],
+      "strings": [
+        {
+          "at": [
+            30,
+            31,
+            1,
+            31
+          ],
+          "position": "output",
+          "text": {
+            "pieces": [
+              "n"
+            ],
+            "quote": "bare"
+          }
+        },
+        {
+          "at": [
+            60,
+            61,
+            1,
+            61
+          ],
+          "position": "output",
+          "text": {
+            "pieces": [
+              "p"
+            ],
+            "quote": "bare"
+          }
+        },
+        {
+          "at": [
+            121,
+            122,
+            3,
+            17
+          ],
+          "position": "output",
+          "text": {
+            "pieces": [
+              "n"
+            ],
+            "quote": "bare"
+          }
+        }
+      ]
+    }
+  }
+}

@@ -45,12 +45,22 @@
 //! further than a kilobyte are not searched for. An unknown `@name` without
 //! arguments is text too.
 //!
+//! A block of PHP may be half of a statement that another block, or a
+//! directive, opens or closes: `<?php if ($a): ?>`, `<?php } else { ?>`. Each
+//! is read by itself, as if what it takes from the others were there, and what
+//! PHP does not read of it then is an error. Whether the others do open or
+//! close it is not told: an `endif` without an `if` is no error, and neither
+//! is a `break` outside of a loop. What follows a closure that was given to a
+//! call in another block, `<?php }, $a); ?>`, has no error at all, as the call
+//! is not known.
+//!
 //! A `@` after a letter, a digit or `_` starts no directive, so an address is
 //! text. Something that is opened and never closed is an error, and runs to
 //! the end of the template.
 
 mod code;
 mod component;
+mod halves;
 mod known;
 mod markup;
 mod relocate;
@@ -108,6 +118,10 @@ pub fn read(source: &str) -> Facts {
 
 /// The code of something that is opened and never closed.
 const SYNTAX: &str = "syntax";
+
+/// The code of the error that a `break` has in a block by itself, where the
+/// loop around it is another block's or a directive's.
+const ELSEWHERE: &str = "break-out-of-loop";
 
 /// How far the arguments of a directive Blade does not know may reach. They
 /// are searched for the parenthesis that closes them, and one that is never
@@ -230,9 +244,42 @@ impl<'template> Reader<'template> {
     fn inline_php(&mut self, at: usize) -> usize {
         self.shown(at);
         let end = code::closed(self.source, at).unwrap_or(self.source.len());
-        let part = self.php(at..end, "", "");
-        self.merge(part, None);
+        self.block(at..end);
         self.resume(end)
+    }
+
+    /// Keeps the facts of the block of PHP at `block`, its tags in it.
+    fn block(&mut self, block: Range<usize>) {
+        let (code, written) = code::inside(self.source, block);
+        self.half(code, written);
+    }
+
+    /// Keeps the facts of a block of PHP with `written` and `code` between its
+    /// tags, which may be half of a statement that others open or close.
+    fn half(&mut self, code: Range<usize>, written: &str) {
+        let alone = self.php(code.clone(), &format!("<?php {written}"), "?>");
+        if alone.errors.is_empty() {
+            self.merge(alone, None);
+            return;
+        }
+        let parts = halves::of(self.source.get(code.clone()).unwrap_or_default());
+        let mut written = written;
+        for part in parts {
+            let start = code.start.saturating_add(part.code.start);
+            let end = code.start.saturating_add(part.code.end);
+            let before = format!("<?php {} {written}", part.before);
+            // A line end closes a comment at the end of the block.
+            let mut facts = self.php(start..end, &before, &format!("\n{}?>", part.after));
+            // What a loop from before the block goes through is not in it.
+            facts
+                .bindings
+                .retain(|binding| binding.at.start < binding.at.end);
+            facts
+                .errors
+                .retain(|error| part.known && error.code != ELSEWHERE);
+            self.merge(facts, None);
+            written = "";
+        }
     }
 
     /// Keeps the text from where it starts up to `end`, but what is
@@ -495,8 +542,7 @@ impl<'template> Reader<'template> {
             Some(stop) => (stop, stop.saturating_add(close.len())),
             None => (self.source.len(), self.unclosed(at..end, "`@php`")),
         };
-        let part = self.php(end..stop, "<?php ", "?>");
-        self.merge(part, None);
+        self.half(end..stop, "");
         self.resume(after)
     }
 

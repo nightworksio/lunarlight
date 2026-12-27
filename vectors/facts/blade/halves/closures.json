@@ -1,0 +1,153 @@
+{
+  "component": "facts",
+  "case": "blade/halves/closures",
+  "input": {
+    "language": "blade",
+    "source": "<?php $y = function ($z) { ?>a<?php b($z); }; ?>\n<?php c(function () { ?>d<?php }, e()); ?>"
+  },
+  "expect": {
+    "ok": {
+      "bindings": [
+        {
+          "at": [
+            6,
+            8,
+            1,
+            7
+          ],
+          "name": "y",
+          "value": {
+            "at": [
+              11,
+              27,
+              1,
+              12
+            ],
+            "is": "function"
+          }
+        }
+      ],
+      "calls": [
+        {
+          "arguments": [
+            {
+              "value": {
+                "at": [
+                  38,
+                  40,
+                  1,
+                  39
+                ],
+                "is": "name"
+              }
+            }
+          ],
+          "at": [
+            36,
+            41,
+            1,
+            37
+          ],
+          "kind": "function",
+          "name": "b"
+        },
+        {
+          "arguments": [
+            {
+              "value": {
+                "at": [
+                  57,
+                  71,
+                  2,
+                  9
+                ],
+                "is": "function"
+              }
+            }
+          ],
+          "at": [
+            55,
+            71,
+            2,
+            7
+          ],
+          "kind": "function",
+          "name": "c"
+        },
+        {
+          "at": [
+            83,
+            86,
+            2,
+            35
+          ],
+          "kind": "function",
+          "name": "e"
+        }
+      ],
+      "declarations": [
+        {
+          "at": [
+            11,
+            27,
+            1,
+            12
+          ],
+          "kind": "function",
+          "parameters": [
+            {
+              "at": [
+                21,
+                23,
+                1,
+                22
+              ],
+              "name": "z"
+            }
+          ]
+        },
+        {
+          "at": [
+            57,
+            71,
+            2,
+            9
+          ],
+          "kind": "function"
+        }
+      ],
+      "strings": [
+        {
+          "at": [
+            29,
+            30,
+            1,
+            30
+          ],
+          "position": "output",
+          "text": {
+            "pieces": [
+              "a"
+            ],
+            "quote": "bare"
+          }
+        },
+        {
+          "at": [
+            73,
+            74,
+            2,
+            25
+          ],
+          "position": "output",
+          "text": {
+            "pieces": [
+              "d"
+            ],
+            "quote": "bare"
+          }
+        }
+      ]
+    }
+  }
+}

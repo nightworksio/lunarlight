@@ -1,0 +1,81 @@
+{
+  "component": "facts",
+  "case": "blade/halves/if",
+  "input": {
+    "language": "blade",
+    "source": "<?php if (a()): ?>b<?php elseif (c()): ?>d<?php else: ?>e<?php endif; ?>"
+  },
+  "expect": {
+    "ok": {
+      "calls": [
+        {
+          "at": [
+            10,
+            13,
+            1,
+            11
+          ],
+          "kind": "function",
+          "name": "a"
+        },
+        {
+          "at": [
+            33,
+            36,
+            1,
+            34
+          ],
+          "kind": "function",
+          "name": "c"
+        }
+      ],
+      "strings": [
+        {
+          "at": [
+            18,
+            19,
+            1,
+            19
+          ],
+          "position": "output",
+          "text": {
+            "pieces": [
+              "b"
+            ],
+            "quote": "bare"
+          }
+        },
+        {
+          "at": [
+            41,
+            42,
+            1,
+            42
+          ],
+          "position": "output",
+          "text": {
+            "pieces": [
+              "d"
+            ],
+            "quote": "bare"
+          }
+        },
+        {
+          "at": [
+            56,
+            57,
+            1,
+            57
+          ],
+          "position": "output",
+          "text": {
+            "pieces": [
+              "e"
+            ],
+            "quote": "bare"
+          }
+        }
+      ]
+    }
+  }
+}

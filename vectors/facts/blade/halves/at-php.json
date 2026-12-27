@@ -1,0 +1,123 @@
+{
+  "component": "facts",
+  "case": "blade/halves/at-php",
+  "input": {
+    "language": "blade",
+    "source": "@php if (a()) { @endphp b @php } else { @endphp c @php } @endphp\n@foreach ($d as $e)\n@php if (f($e)) continue; @endphp\n@endforeach"
+  },
+  "expect": {
+    "ok": {
+      "bindings": [
+        {
+          "at": [
+            81,
+            83,
+            2,
+            17
+          ],
+          "name": "e"
+        }
+      ],
+      "calls": [
+        {
+          "at": [
+            9,
+            12,
+            1,
+            10
+          ],
+          "kind": "function",
+          "name": "a"
+        },
+        {
+          "arguments": [
+            {
+              "value": {
+                "at": [
+                  75,
+                  77,
+                  2,
+                  11
+                ],
+                "is": "name"
+              }
+            }
+          ],
+          "at": [
+            65,
+            84,
+            2,
+            1
+          ],
+          "kind": "directive",
+          "name": "foreach"
+        },
+        {
+          "arguments": [
+            {
+              "value": {
+                "at": [
+                  96,
+                  98,
+                  3,
+                  12
+                ],
+                "is": "name"
+              }
+            }
+          ],
+          "at": [
+            94,
+            99,
+            3,
+            10
+          ],
+          "kind": "function",
+          "name": "f"
+        },
+        {
+          "at": [
+            119,
+            130,
+            4,
+            1
+          ],
+          "kind": "directive",
+          "name": "endforeach"
+        }
+      ],
+      "strings": [
+        {
+          "at": [
+            23,
+            26,
+            1,
+            24
+          ],
+          "position": "output",
+          "text": {
+            "pieces": [
+              " b "
+            ],
+            "quote": "bare"
+          }
+        },
+        {
+          "at": [
+            47,
+            50,
+            1,
+            48
+          ],
+          "position": "output",
+          "text": {
+            "pieces": [
+              " c "
+            ],
+            "quote": "bare"
+          }
+        }
+      ]
+    }
+  }
+}
