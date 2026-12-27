@@ -4,9 +4,8 @@
 import { execFileSync, spawn } from "node:child_process";
 import { copyFileSync, existsSync, mkdtempSync, readdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
-import { setTimeout } from "node:timers/promises";
 
-import { conform, hello, overHttp, said, started } from "../../lunarlight-moth/tests/hosts.mjs";
+import { conform, hello, overHttp, panicked, said, started } from "../../lunarlight-moth/tests/hosts.mjs";
 
 const built = execFileSync(
   "cargo",
@@ -44,17 +43,10 @@ const log = () =>
     .map((name) => readFileSync(join(logs, name), "utf8"))
     .join("");
 
-// The shared suite, and after it a panic, which ends its instance: what it said is a
-// line of the log, without the password it quotes.
+// The shared suite, and after it a panic, which ends its instance.
 const asked = async (port, held) => {
-  const failures = await conform(overHttp(port), held);
-  const panicking = { method: "GET", path: "/panicking", headers: [["host", "localhost"]], body: "" };
-  await overHttp(port)(panicking).catch(() => undefined);
-  for (let tries = 0; tries < 50 && !log().includes("a panic at "); tries++) await setTimeout(100);
-  const kept = log();
-  if (!kept.includes("a panic at ")) failures.push(`a panic is no line of the log: ${kept}`);
-  if (kept.includes("hunter2")) failures.push("the log holds the password a panic quotes");
-  return failures;
+  const send = overHttp(port);
+  return [...(await conform(send, held)), ...(await panicked(send, log))];
 };
 
 // Spin, told to listen on a free port, and started again on another where it
