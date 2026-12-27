@@ -172,14 +172,37 @@ impl Catalogs {
     /// is withheld: [`WITHHELD`] stands in its place.
     #[must_use]
     pub fn render(&self, said: &Said<'_>, language: &Tag) -> Option<Rendered<'_>> {
-        let message = self.messages.get(said.id())?;
-        let nearer = fallbacks(&[language.canonical()]);
-        let mut tried = nearer.iter().map(Tag::as_str).chain(once(ENGLISH));
-        tried.find_map(|tag| {
-            let language = self.languages.iter().find(|one| one.as_str() == tag)?;
-            let text = self.written(message.get(tag)?, said, language)?;
+        self.nearest(language).into_iter().find_map(|language| {
+            let text = self.render_in(said, language)?;
             Some(Rendered { text, language })
         })
+    }
+
+    /// The languages a reader of `language` is told something in, the nearest
+    /// first: it, what is left of it as subtags are dropped (RFC 4647, 3.4),
+    /// and English, each where some message is shown in it.
+    ///
+    /// Whoever tells several messages as one text tries each of these with
+    /// all of them, by [`render_in`](Self::render_in): a reader of `nl-BE`,
+    /// in which one is worded and the others are not, has them all in `nl`.
+    #[must_use]
+    pub fn nearest(&self, language: &Tag) -> Vec<&Tag> {
+        let nearer = fallbacks(&[language.canonical()]);
+        let tried = nearer.iter().map(Tag::as_str).chain(once(ENGLISH));
+        let mut found: Vec<&Tag> = Vec::new();
+        for tag in tried {
+            let language = self.languages.iter().find(|one| one.as_str() == tag);
+            found.extend(language.filter(|one| !found.contains(one)));
+        }
+        found
+    }
+
+    /// `said` in `language` alone, or nothing where no catalog has it there
+    /// whole.
+    #[must_use]
+    pub fn render_in(&self, said: &Said<'_>, language: &Tag) -> Option<String> {
+        let message = self.messages.get(said.id())?.get(language.as_str())?;
+        self.written(message, said, language)
     }
 
     /// `message` with the arguments of `said`, or nothing where it cannot

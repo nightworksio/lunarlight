@@ -259,3 +259,32 @@ fn a_value_keeps_its_place_in_a_line_read_from_the_right() {
     );
     assert_eq!(shown(&catalogs, &said, "nl"), Some(is("verstuurd a", "nl")));
 }
+
+/// One message is in `nl-BE` and the other in `nl` alone: whoever tells both
+/// tries each language with both.
+#[test]
+fn the_languages_near_a_reader_s_are_tried_one_by_one() {
+    let near = [("nl-BE", "reviewed", "toe"), ("nl", "reviewed", "gesloten")];
+    let catalogs = Catalogs::new()
+        .with(&catalog("one", "closed", "", &near))
+        .unwrap()
+        .with(&catalog("two", "open", "", &[("nl", "reviewed", "open")]))
+        .unwrap();
+    let nearest = |tag: &str| -> Vec<String> {
+        let near = catalogs.nearest(&tag.parse().unwrap());
+        near.iter().map(ToString::to_string).collect()
+    };
+    assert_eq!(nearest("nl-BE"), ["nl-BE", "nl", "en"]);
+    assert_eq!(nearest("nl"), ["nl", "en"]);
+    assert_eq!(nearest("en"), ["en"]);
+    assert_eq!(nearest("ja"), ["en"]);
+    assert_eq!(
+        Catalogs::new().nearest(&"nl".parse().unwrap()),
+        Vec::<&Tag>::new()
+    );
+    let told = |id, tag: &str| catalogs.render_in(&Said::new(id), &tag.parse().unwrap());
+    assert_eq!(told("one.a", "nl-BE").as_deref(), Some("toe"));
+    assert_eq!(told("two.a", "nl-BE"), None);
+    assert_eq!(told("two.a", "nl").as_deref(), Some("open"));
+    assert_eq!(told("three.a", "nl"), None);
+}
