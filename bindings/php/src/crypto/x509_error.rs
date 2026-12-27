@@ -49,6 +49,9 @@ pub enum X509Reason {
     /// writes them.
     #[php(value = "unreadable_constraints")]
     UnreadableConstraints,
+    /// The bytes are not one certificate revocation list read here.
+    #[php(value = "unreadable_list")]
+    UnreadableList,
 }
 
 /// A certificate that is not read: why.
@@ -175,6 +178,12 @@ pub enum ChainReason {
     /// A certificate bears a name its authority may not vouch for.
     #[php(value = "outside_constraints")]
     OutsideConstraints,
+    /// A certificate is one its issuer's revocation list takes back.
+    #[php(value = "revoked")]
+    Revoked,
+    /// No revocation list handed over answers for a certificate.
+    #[php(value = "revocation_unknown")]
+    RevocationUnknown,
 }
 
 /// A chain that does not vouch for its key: why, by the first rule it

@@ -20,7 +20,10 @@ use lunarlight_crypto::x509;
 use lunarlight_crypto_native::AwsLc;
 
 use super::jws::at_once;
-use super::{Algorithm, AlternativeName, ChainError, NameConstraints, PublicKey, Tag, X509Error};
+use super::{
+    Algorithm, AlternativeName, ChainError, NameConstraints, PublicKey, RevocationList, Tag,
+    X509Error,
+};
 use crate::failure;
 use crate::thrown::{made_by_factories, unmade_object};
 use crate::time::instant;
@@ -214,6 +217,26 @@ impl Certificate {
     /// As `der()`.
     pub fn may_sign_certificates(&self) -> Result<bool, PhpException> {
         Ok(self.held()?.may_sign_certificates())
+    }
+
+    /// Whether its key may sign revocation lists, by its key usage where it
+    /// has one.
+    ///
+    /// # Errors
+    ///
+    /// As `der()`.
+    pub fn may_sign_lists(&self) -> Result<bool, PhpException> {
+        Ok(self.held()?.may_sign_lists())
+    }
+
+    /// The URIs its issuer publishes its whole revocation list at, in the
+    /// order it names them.
+    ///
+    /// # Errors
+    ///
+    /// As `der()`.
+    pub fn revocation_points(&self) -> Result<Vec<String>, PhpException> {
+        Ok(self.held()?.revocation_points())
     }
 
     /// The purposes its extended key usage names, in dotted decimal, or
@@ -533,7 +556,8 @@ impl BasicConstraints {
 }
 
 /// How a chain is checked: to which roots, at what moment, under which
-/// algorithms, and whether the key's own certificate is held to its dates.
+/// algorithms, whether the key's own certificate is held to its dates, and
+/// against which revocation lists.
 #[php_class]
 #[php(name = "Lunarlight\\Crypto\\Check")]
 #[php(flags = ClassFlags::Final.union(ClassFlags::NotSerializable).union(ClassFlags::NoDynamicProperties))]
@@ -543,6 +567,7 @@ pub struct Check {
     now: Timestamp,
     accepted: Option<Vec<lunarlight_crypto::Algorithm>>,
     keys_dates: bool,
+    lists: Option<Vec<x509::RevocationList>>,
 }
 
 #[php_impl]
@@ -560,6 +585,7 @@ impl Check {
             now: instant(now)?,
             accepted: None,
             keys_dates: true,
+            lists: None,
         })
     }
 
@@ -599,6 +625,20 @@ impl Check {
         }
     }
 
+    /// The same check, with each certificate of the chain but the root held
+    /// to its issuer's list among `lists`, a list of `RevocationList`s: one
+    /// a list names is revoked, and one no list answers for is refused too.
+    ///
+    /// # Errors
+    ///
+    /// A `TypeError` where one of them is no `RevocationList`.
+    pub fn against(&self, lists: &ZendHashTable) -> Result<Self, PhpException> {
+        Ok(Self {
+            lists: Some(RevocationList::all(lists)?),
+            ..self.clone()
+        })
+    }
+
     /// Checks that `chain`, a list of `Certificate`s, the key's own first,
     /// vouches for its key.
     ///
@@ -624,6 +664,9 @@ impl Check {
         }
         if !self.keys_dates {
             check = check.ignoring_the_keys_dates();
+        }
+        if let Some(lists) = &self.lists {
+            check = check.against(lists);
         }
         check
     }

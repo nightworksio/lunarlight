@@ -53,6 +53,7 @@ mod pkcs12;
 mod private;
 mod public;
 mod push;
+mod revocation_list;
 mod sealed_box;
 mod sealing;
 mod signing;
@@ -87,6 +88,7 @@ pub(crate) use pkcs12::{BundleError, BundleReason, Bundling, Pkcs12};
 pub(crate) use private::{Key, PrivateKey};
 pub(crate) use public::PublicKey;
 pub(crate) use push::{AgreementPrivateKey, AgreementPublicKey, AuthSecret, Subscription};
+pub(crate) use revocation_list::RevocationList;
 pub(crate) use sealed_box::{BoxPrivateKey, BoxPublicKey};
 pub(crate) use sealing::{Cipher, Coded, Coding, Sealing};
 pub(crate) use signing::{Signer, Verifier};
@@ -166,6 +168,7 @@ pub(crate) fn register(module: ModuleBuilder) -> ModuleBuilder {
         .class::<BasicConstraints>()
         .class::<AlternativeName>()
         .class::<NameConstraints>()
+        .class::<RevocationList>()
         .class::<Check>()
         .class::<Named>()
         .class::<SelfSigned>()

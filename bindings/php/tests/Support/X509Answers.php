@@ -24,6 +24,7 @@ use Lunarlight\Crypto\PrivateKey;
 use Lunarlight\Crypto\PublicKey;
 use Lunarlight\Crypto\Purpose;
 use Lunarlight\Crypto\Reading;
+use Lunarlight\Crypto\RevocationList;
 use Lunarlight\Crypto\SelfSigned;
 use Lunarlight\Crypto\Tag;
 use Lunarlight\Crypto\Verifier;
@@ -31,10 +32,10 @@ use RuntimeException;
 
 /**
  * What the classes of `Lunarlight\Crypto\` answer the vectors of `x509/read/`, `x509/chain/`,
- * `x509/names/`, `x509/make/`, `x509/issue/` and `x5c/`, as the crate's own runner answers them: a
- * certificate is read back as the DER it was read from, each extension is found by its type, a
- * certificate made reads back as it was made, and its signature holds by the key that signed it over
- * its signed part and no other message.
+ * `x509/list/`, `x509/points/`, `x509/names/`, `x509/make/`, `x509/issue/` and `x5c/`, as the
+ * crate's own runner answers them: a certificate is read back as the DER it was read from, each
+ * extension is found by its type, a certificate made reads back as it was made, and its signature
+ * holds by the key that signed it over its signed part and no other message.
  */
 final class X509Answers
 {
@@ -42,6 +43,8 @@ final class X509Answers
     public const array KINDS = [
         'x509/read/',
         'x509/chain/',
+        'x509/list/',
+        'x509/points/',
         'x509/names/',
         'x509/make/',
         'x509/issue/',
@@ -54,6 +57,8 @@ final class X509Answers
         return match (true) {
             str_starts_with($case, 'x509/read/') => self::read($input),
             str_starts_with($case, 'x509/chain/') => self::chain($input),
+            str_starts_with($case, 'x509/list/') => self::list($input),
+            str_starts_with($case, 'x509/points/') => self::points($input),
             str_starts_with($case, 'x509/names/') => self::names($input),
             str_starts_with($case, 'x509/make/') => self::make($input),
             str_starts_with($case, 'x509/issue/') => self::issue($input),
@@ -141,9 +146,43 @@ final class X509Answers
         if ($input->has('keys_dates') && $input->any('keys_dates') === false) {
             $check = $check->ignoringTheKeysDates();
         }
+        if ($input->has('lists')) {
+            $check = $check->against(array_map(
+                static fn(string $der): RevocationList => RevocationList::read(Decoded::base64($der)),
+                $input->texts('lists'),
+            ));
+        }
         $check->verify(self::certificates($input->list('chain')));
 
         return true;
+    }
+
+    /**
+     * What `x509/list/` answers of the revocation list it reads.
+     *
+     * @return array<string, mixed>
+     */
+    private static function list(Input $input): array
+    {
+        $read = RevocationList::read(Decoded::base64($input->text('der')));
+
+        return [
+            'issuer' => self::attributes($read->issuer()),
+            'this_update' => $read->thisUpdate(),
+            'next_update' => $read->nextUpdate(),
+            'understood' => $read->understood(),
+            'revoked' => $read->count(),
+        ];
+    }
+
+    /**
+     * What `x509/points/` answers: where the certificate's issuer publishes its whole list.
+     *
+     * @return list<string>
+     */
+    private static function points(Input $input): array
+    {
+        return Certificate::read(Decoded::base64($input->text('der')))->revocationPoints();
     }
 
     /**

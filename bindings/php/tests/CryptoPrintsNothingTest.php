@@ -228,6 +228,7 @@ final class CryptoPrintsNothingTest extends TestCase
                     ?? throw new RuntimeException('the authority constrains names'),
                 self::SHOWN,
             ],
+            Crypto\RevocationList::class => [static fn(): object => self::revocationList(), self::SHOWN],
             // An authority holds its private key.
             Crypto\Authority::class => [
                 static fn(): object => Crypto\Authority::of(
@@ -368,6 +369,14 @@ final class CryptoPrintsNothingTest extends TestCase
         $path = Files::repository('vectors/crypto/x509/issue/ed25519-within-its-constraints.json');
 
         return Crypto\Certificate::read(Decoded::base64(Vector::read($path)->input->text('authority')));
+    }
+
+    /** The revocation list of a vector, which holds nothing of any key. */
+    private static function revocationList(): Crypto\RevocationList
+    {
+        $path = Files::repository('vectors/crypto/x509/list/of-two-certificates.json');
+
+        return Crypto\RevocationList::read(Decoded::base64(Vector::read($path)->input->text('der')));
     }
 
     /** `bytes` in base64url, without padding. */

@@ -136,6 +136,20 @@ namespace Lunarlight\Crypto {
         {
         }
 
+        /** Whether its key may sign revocation lists, by its key usage where it has one. */
+        public function maySignLists(): bool
+        {
+        }
+
+        /**
+         * Where its issuer publishes its whole revocation list, for the caller to fetch.
+         *
+         * @return list<string> the URIs, in the order it names them
+         */
+        public function revocationPoints(): array
+        {
+        }
+
         /** @return list<string>|null the purposes its extended key usage names, in dotted decimal */
         public function purposes(): ?array
         {
@@ -389,9 +403,85 @@ namespace Lunarlight\Crypto {
     }
 
     /**
-     * How a chain is checked: to which roots, at what moment, under which algorithms, and whether the
-     * key's own certificate is held to its dates. The roots are trust anchors the caller chose, held
-     * to no dates. A chain's signatures are checked with aws-lc, as a native process checks them.
+     * The certificates one authority takes back (RFC 5280, section 5), read in DER's one spelling
+     * within bounds. It is made by {@see RevocationList::read()} alone, and says nothing until a
+     * {@see Check} finds its signature its issuer's.
+     */
+    final class RevocationList
+    {
+        /** The most bytes a revocation list is read from. */
+        public const int MOST_LIST_BYTES = 1048576;
+
+        private function __construct()
+        {
+        }
+
+        /**
+         * The list `der` is, alone.
+         *
+         * @throws X509Error of `unreadable_list`
+         */
+        public static function read(#[SensitiveParameter] string $der): self
+        {
+        }
+
+        /** The name of the authority that wrote it. */
+        public function issuer(): Name
+        {
+        }
+
+        /** The second it was written at, in seconds since the Unix epoch. */
+        public function thisUpdate(): int
+        {
+        }
+
+        /** The second the next one is written by, the last one it answers at. */
+        public function nextUpdate(): int
+        {
+        }
+
+        /**
+         * Whether it answers at `now`, or at this moment where it is left out.
+         *
+         * @throws TypeError where `now` is no date
+         */
+        public function holdsAt(?DateTimeInterface $now = null): bool
+        {
+        }
+
+        /**
+         * Whether it holds nothing that changes what it says and is not read
+         * here: one that does answers for nothing.
+         */
+        public function understood(): bool
+        {
+        }
+
+        /** How many certificates it takes back. */
+        public function count(): int
+        {
+        }
+
+        /** Whether it names the serial number of `certificate`, whoever issued that. */
+        public function names(Certificate $certificate): bool
+        {
+        }
+
+        /**
+         * What a dump shows of it: when it is good and how many certificates it takes back.
+         *
+         * @return array{this_update: int, next_update: int, revoked: int}
+         */
+        public function __debugInfo(): array
+        {
+        }
+    }
+
+    /**
+     * How a chain is checked: to which roots, at what moment, under which algorithms, whether the
+     * key's own certificate is held to its dates, and against which revocation lists. The roots are
+     * trust anchors the caller chose, held to no dates. A chain's signatures are checked with
+     * aws-lc, as a native process checks them.
      */
     final class Check
     {
@@ -431,6 +521,19 @@ namespace Lunarlight\Crypto {
 
         /** The same check, with the dates of the key's own certificate set aside. */
         public function ignoringTheKeysDates(): self
+        {
+        }
+
+        /**
+         * The same check, with each certificate of the chain but the root held to its issuer's list
+         * among `lists`: one a list names is `revoked`, and one no list answers for is
+         * `revocation_unknown`.
+         *
+         * @param list<RevocationList> $lists
+         *
+         * @throws TypeError where one of them is no RevocationList
+         */
+        public function against(array $lists): self
         {
         }
 
@@ -620,6 +723,9 @@ namespace Lunarlight\Crypto {
 
         /** Asked for its name constraints, they are not written as RFC 5280 writes them. */
         case UnreadableConstraints = 'unreadable_constraints';
+
+        /** The bytes are not one certificate revocation list read here. */
+        case UnreadableList = 'unreadable_list';
     }
 
     /**
@@ -691,6 +797,12 @@ namespace Lunarlight\Crypto {
 
         /** A certificate bears a name its authority may not vouch for. */
         case OutsideConstraints = 'outside_constraints';
+
+        /** A certificate is one its issuer's revocation list takes back. */
+        case Revoked = 'revoked';
+
+        /** No revocation list handed over answers for a certificate. */
+        case RevocationUnknown = 'revocation_unknown';
     }
 
     /**

@@ -36,6 +36,7 @@ use Lunarlight\Crypto\NameKind;
 use Lunarlight\Crypto\PrivateKey;
 use Lunarlight\Crypto\Purpose;
 use Lunarlight\Crypto\Reading;
+use Lunarlight\Crypto\RevocationList;
 use Lunarlight\Crypto\SelfSigned;
 use Lunarlight\Crypto\TagClass;
 use Lunarlight\Crypto\X509Error;
@@ -75,6 +76,44 @@ final class CryptoX509Test extends TestCase
             [SelfSigned::FIRST_SECOND, SelfSigned::LAST_SECOND, SelfSigned::MOST_COMMON_NAME],
         );
         self::assertSame(Tables::of('crypto')['X509_MOST_NAMES'], Certificate::MOST_NAMES);
+        self::assertSame(Tables::of('crypto')['X509_MOST_LIST_BYTES'], RevocationList::MOST_LIST_BYTES);
+    }
+
+    public function testARevocationListSaysWhenItIsGoodAndWhomItTakesBack(): void
+    {
+        $input = Vector::read(
+            Files::repository('vectors/crypto/x509/chain/lists-take-back-the-key-s-own-certificate.json'),
+        )->input;
+        [$own, $above] = array_map(
+            static fn(string $der): Certificate => Certificate::read(Decoded::base64($der)),
+            $input->texts('chain'),
+        );
+        [, $list] = array_map(
+            static fn(string $der): RevocationList => RevocationList::read(Decoded::base64($der)),
+            $input->texts('lists'),
+        );
+
+        self::assertSame([true, false], [$list->names($own), $list->names($above)]);
+        self::assertSame($above->subject()->der(), $list->issuer()->der());
+        self::assertTrue($above->maySignLists());
+        $at = static fn(int $second): bool => $list->holdsAt(new DateTimeImmutable("@{$second}"));
+        $good = [$at($list->thisUpdate()), $at($list->nextUpdate())];
+        self::assertSame([true, true], $good);
+        self::assertSame([false, false], [$at($list->thisUpdate() - 1), $at($list->nextUpdate() + 1)]);
+        self::assertSame(
+            ['this_update' => $list->thisUpdate(), 'next_update' => $list->nextUpdate(), 'revoked' => 2],
+            $list->__debugInfo(),
+        );
+        $digital = SelfSigned::of([Named::dns('db.internal')])->sign(self::key());
+        self::assertFalse($digital->maySignLists());
+    }
+
+    public function testACheckIsHeldToRevocationListsAlone(): void
+    {
+        // @phpstan-ignore argument.type (handed wrong on purpose, to be refused)
+        $refused = self::thrown(static fn(): mixed => new Check([])->against(['list']));
+        self::assertInstanceOf(TypeError::class, $refused);
+        self::assertSame('a revocation list is a Lunarlight\Crypto\RevocationList', $refused->getMessage());
     }
 
     public function testTheNamesOfACertificateAreReadEachByItsKind(): void
@@ -386,6 +425,7 @@ final class CryptoX509Test extends TestCase
             Authority::class => Authority::of(...self::authority()),
             AlternativeName::class => $read->alternativeNames()[0] ?? null,
             NameConstraints::class => self::authority()[0]->nameConstraints(),
+            RevocationList::class => self::revocationList(),
             X509Error::class => self::thrown(static fn(): mixed => Certificate::read('')),
             ChainError::class => self::thrown(static fn() => new Check([])->verify([])),
             MadeError::class => self::thrown(static fn(): mixed => SelfSigned::of([])),
@@ -435,6 +475,14 @@ final class CryptoX509Test extends TestCase
             Certificate::read(Decoded::base64($input->text('authority'))),
             $key ?? self::fail('the key of an authority is private'),
         ];
+    }
+
+    /** The revocation list of a vector. */
+    private static function revocationList(): RevocationList
+    {
+        $path = Files::repository('vectors/crypto/x509/list/of-two-certificates.json');
+
+        return RevocationList::read(Decoded::base64(Vector::read($path)->input->text('der')));
     }
 
     /** @return list<string> the paths of the vectors of the names a certificate bears */
