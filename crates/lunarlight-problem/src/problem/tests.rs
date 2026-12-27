@@ -358,3 +358,47 @@ fn a_detail_that_is_a_message_keeps_what_it_says_and_is_in_no_document() {
     assert!(other.said().is_some());
     assert_eq!(a_problem().detail_said(), None);
 }
+
+#[test]
+fn a_problem_is_put_into_other_words_whole_or_not_at_all() {
+    let say = |said: &Said<'_>| Some(format!("<{}>", said.id()));
+    let problem = a_problem_of_messages()
+        .with_detail("carrier")
+        .with_retry_after(Duration::from_secs(2));
+    let other = problem.translated(&say).unwrap();
+    let texts = [other.what(), other.means(), other.todo()];
+    assert_eq!(
+        texts,
+        [
+            "<acme.shipped.what>",
+            "<acme.shipped.means>",
+            "<acme.shipped.todo>"
+        ]
+    );
+    assert_eq!(
+        (other.said(), other.detail()),
+        (problem.said(), Some("carrier"))
+    );
+    assert_eq!(other.retry_after(), problem.retry_after());
+    for missing in [
+        "acme.shipped.what",
+        "acme.shipped.means",
+        "acme.shipped.todo",
+    ] {
+        let most = |said: &Said<'_>| (said.id() != missing).then(String::new);
+        assert_eq!(problem.translated(&most), None, "{missing}");
+    }
+    assert_eq!(a_problem().translated(&say), None);
+}
+
+#[test]
+fn a_cause_is_in_other_words_where_it_has_them() {
+    let say = |said: &Said<'_>| Some(format!("<{}>", said.id()));
+    let both = a_problem_of_messages().caused_by(a_problem_of_messages());
+    let both = both.translated(&say).unwrap();
+    assert_eq!(both.cause().map(Problem::what), Some("<acme.shipped.what>"));
+    let one = a_problem_of_messages().caused_by(a_problem());
+    let one = one.translated(&say).unwrap();
+    assert_eq!(one.what(), "<acme.shipped.what>");
+    assert_eq!(one.cause().map(Problem::what), Some(a_problem().what()));
+}

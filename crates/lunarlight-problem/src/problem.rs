@@ -266,6 +266,48 @@ impl Problem {
         self.beside.as_ref()?.said.as_ref()
     }
 
+    /// The problem with its three sentences in other words, as `say` puts
+    /// each into the language of whoever reads the document, or nothing
+    /// where it was not made of messages or `say` has none for one of them:
+    /// a problem is told in one language.
+    ///
+    /// All else is as it was, what the sentences say in no language and the
+    /// detail with it, so the log of a problem is written from the one this
+    /// was made of. A cause is in other words where all three of its own
+    /// are.
+    ///
+    /// ```
+    /// use lunarlight_said::Sentence;
+    ///
+    /// lunarlight_problem::codes! {
+    ///     index: "https://acme.example/errors",
+    ///     ACME_E0001 = { status: 409, title: "Shipped", docs: "Return it instead." }
+    /// }
+    ///
+    /// let what = Sentence::plain("acme.shipped", "The order was sent.");
+    /// let problem = lunarlight_problem::Problem::saying(ACME_E0001, &what, &what, &what);
+    /// let dutch = problem.translated(&|said| {
+    ///     (said.id() == "acme.shipped").then(|| "De bestelling is verstuurd.".to_owned())
+    /// });
+    /// assert_eq!(dutch.map(|dutch| dutch.what().to_owned()).as_deref(), Some("De bestelling is verstuurd."));
+    /// assert_eq!(problem.translated(&|_| None), None);
+    /// ```
+    #[must_use]
+    pub fn translated(&self, say: &dyn Fn(&Said<'_>) -> Option<String>) -> Option<Self> {
+        let said = self.said()?;
+        let [what, means, todo] = [said.what(), said.means(), said.todo()].map(say);
+        let mut translated = self.clone();
+        translated.what = what?.into_boxed_str();
+        translated.means = means?.into_boxed_str();
+        translated.todo = todo?.into_boxed_str();
+        if let Some(cause) = &mut translated.cause
+            && let Some(other) = cause.translated(say)
+        {
+            **cause = other;
+        }
+        Some(translated)
+    }
+
     /// What its technical detail says in no language, where it is a message,
     /// given by [`detailed`](Self::detailed). As the detail itself, it is
     /// in no document.
