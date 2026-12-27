@@ -233,6 +233,9 @@ jobs:
   # own program, which node drives (its tests/clients.mjs): the runner's
   # Python, the PHP of the php action, and node, which strips TypeScript's
   # types. `just contract-clients` runs the same.
+  #
+  # What the macro that runs a suite in node does with a script that never
+  # ends needs node alone, so testkit's test of it runs here.
   contract-clients:
     if: ${{ contains(fromJSON(inputs.suites), 'contract-clients') }}
     runs-on: ubuntu-latest
@@ -251,4 +254,4 @@ jobs:
         with:
           kind: test
       - run: .github/scripts/install-tool.sh cargo-nextest
-      - run: cargo nextest run --locked -p lunarlight-moth-contract --run-ignored only
+      - run: cargo nextest run --locked -p lunarlight-moth-contract -p lunarlight-testkit --run-ignored only

@@ -46,11 +46,14 @@ cd "${root}/standalone/${name}"
 
 viceroy_wanted="$(../../.github/scripts/install-tool.sh --version viceroy)"
 
+# What ends a script whose host never answers, as `conforms_in_node!` has it.
+limited=../../crates/lunarlight-testkit/node/limited.mjs
+
 # What a workspace runs in Viceroy beside its library's tests, by its name.
 hosted() {
   case "$name" in
     lunarlight-egress-fastly) cargo nextest run --locked --run-ignored only --test conformance ;;
-    lunarlight-moth-fastly) node tests/viceroy.mjs && node tests/conformance.mjs ;;
+    lunarlight-moth-fastly) node "$limited" tests/viceroy.mjs && node "$limited" tests/conformance.mjs ;;
     *) ;;
   esac
 }

@@ -40,9 +40,11 @@ class Jobs(unittest.TestCase):
         for tests in ("node", "deno", "spin"):
             with self.subTest(tests=tests):
                 self.assertEqual(sum(text.count(f"hosted.sh {tests}") for text in texts), 1)
-        for crate in wasm.crates():
+        # Those whose tests run in a host. One that only the tests of others
+        # reach there, as testkit, has tests of its own a job may ask for.
+        for package in {name for tests in wasm.TESTS for name in wasm.tested(tests, wasm.crates())}:
             for text in texts:
-                self.assertNotRegex(text, rf"-p {crate['package']}(?![\w-])")
+                self.assertNotRegex(text, rf"-p {package}(?![\w-])")
 
     def test_the_scripts_that_find_their_crates_themselves_find_the_listed_ones(self):
         # wasmtime.sh runs each crate that holds a tests/wasmtime.mjs, and

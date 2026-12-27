@@ -64,7 +64,7 @@ CRATES = {
     # Beside those it is listed for, the bundler, whose module runs in Deno,
     # and what serves the build it leaves.
     "deno-kv": {"lunarlight-bundle", "lunarlight-moth-spa"} | hosted("deno"),
-    "contract-clients": {"lunarlight-moth-contract"},
+    "contract-clients": {"lunarlight-moth-contract", "lunarlight-testkit"},
     "codegen-layout": {"lunarlight-codegen"},
     # Beside those it is listed for, a crate whose mutants Node tests has a
     # Worker of its own.

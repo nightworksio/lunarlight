@@ -380,9 +380,10 @@ node *ARGS:
 # later.
 
 # The clients moth-contract writes in Python, PHP and TypeScript, each
-# compiled and run by its language's own program, node for TypeScript.
+# compiled and run by its language's own program, node for TypeScript, and
+# testkit's limit on a script that node runs.
 contract-clients:
-    cargo nextest run --locked -p lunarlight-moth-contract --run-ignored only
+    cargo nextest run --locked -p lunarlight-moth-contract -p lunarlight-testkit --run-ignored only
 
 # It needs the pinned toolchain's rustfmt and the TypeScript packages'
 # Prettier, each at the version codegen_layout.py names. `just
