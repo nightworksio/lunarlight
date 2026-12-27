@@ -31,6 +31,10 @@ type of yours that holds one prints none of it. The value leaves through
 
 `text.whole()` is a whole text as one secret, which goes where the text may.
 
+`url.withoutCredentials()` is a URL as a log shows it: without its query, a
+login, a fragment of parameters or a key in its path, plain text as they may
+be. A type that holds a URL is shown by it.
+
 A `Withholder` takes credentials out of a line of prose, a URL or an error
 another service wrote.
 

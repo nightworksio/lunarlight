@@ -48,9 +48,103 @@ func isSecret(_ name: [UInt8]) -> Bool {
 /// Whether a name is a header whose whole value is a credential.
 func hidesTheLine(_ name: [UInt8]) -> Bool { hidden.contains(raised(name)) }
 
+/// Words that name a credential where a path segment holds one whole, beside
+/// the credential words and what the name of a credential ends with.
+let segmentNames = ["PASSCODE", "PASSKEY"]
+
+/// What the name of a credential ends with, whatever it is for. An ending and
+/// not a word within, so that `max_tokens` is none.
+let credentialEndings = [
+    "_password", "_passwd", "_pwd", "_wachtwoord", "_passphrase", "_secret", "_token", "_api_key", "_access_key",
+    "_auth_key", "_private_key", "_secret_key", "_signing_key",
+]
+
+/// The names of a credential, whole: after a path's segment that names a
+/// credential, what is one of these is a name too, and anything else is the
+/// credential, though it ends in such a word.
+let keyNames = [
+    "access_key", "access_token", "api_key", "api_token", "auth_key", "auth_token", "bearer", "bearer_token",
+    "client_key", "client_secret", "credential", "csrf_token", "device_token", "id_token", "key", "pass", "passcode",
+    "passkey", "passphrase", "passwd", "password", "personal_access_token", "private", "private_key", "pwd",
+    "refresh_token", "secret", "secret_key", "session_token", "signing_key", "token", "wachtwoord", "webhook_secret",
+]
+
+/// The path segments after which forty hexadecimal digits are a commit's hash.
+/// Anywhere else they are as likely a token, which several code hosts write
+/// so.
+let commitWords = [
+    "archive", "blame", "blob", "blobs", "commit", "commits", "compare", "diff", "patch", "raw", "rev", "revision",
+    "revisions", "statuses", "tree", "trees",
+]
+
+private let plainNames = Set(keyNames.map { plain(Array($0.utf8)) })
+private let plainCommits = Set(commitWords.map { raised(Array($0.utf8)) })
+private let segmentCredentials = credentials + segmentNames.map { Array($0.utf8) }
+
+/// The endings as a name is compared with them, in capitals.
+private let credentialEnds = credentialEndings.map { plain(Array($0.utf8)) }
+
+/// A name without its `_`, `-` and spaces, in capitals.
+func plain(_ name: [UInt8]) -> [UInt8] {
+    raised(name.filter { $0 != UInt8(ascii: "_") && $0 != UInt8(ascii: "-") && $0 != UInt8(ascii: " ") })
+}
+
+private func ends(_ name: [UInt8], with ending: [UInt8]) -> Bool { name.suffix(ending.count).elementsEqual(ending) }
+
+/// Whether `word`, in capitals, is a credential's name or ends with one, or
+/// is several of them, with an `S` after it.
+private func isCredential(_ word: [UInt8]) -> Bool {
+    let isOne = { (word: [UInt8]) in
+        segmentCredentials.contains(word) || credentialEnds.contains { ends(word, with: $0) }
+    }
+    return isOne(word) || word.last == UInt8(ascii: "S") && isOne(Array(word.dropLast()))
+}
+
 /// Whether a path segment names a credential, so the one after it is that
-/// credential.
-func namesAKey(_ segment: [UInt8]) -> Bool { holdsAny(raised(segment), credentials) }
+/// credential: one of its words does, whole. `/keys/` and `/accessTokens/`
+/// do, while `/keyboard/` and `/monkey/` only hold the letters.
+func namesAKey(_ segment: [UInt8]) -> Bool { segmentWords(segment).contains { isCredential(raised($0)) } }
+
+/// Whether `text` is, whole, the name of a credential, `access_token` or
+/// `API-Keys`, and not a text that holds such a word or ends in one: after a
+/// name, `my-secret-9f2` and `hunter2token` are the credential the name
+/// announced. A route's placeholder, `{key}`, is a name too.
+func isAKeyName(_ text: [UInt8]) -> Bool {
+    let isPlaceholder = text.count > 1 && text.first == UInt8(ascii: "{") && text.last == UInt8(ascii: "}")
+    let name = plain(isPlaceholder ? Array(text.dropFirst().dropLast()) : text)
+    return plainNames.contains(name) || name.last == UInt8(ascii: "S") && plainNames.contains(Array(name.dropLast()))
+}
+
+/// Whether forty hexadecimal digits after `segment` are a commit's hash.
+func namesACommit(_ segment: [UInt8]) -> Bool { plainCommits.contains(raised(segment)) }
+
+/// The words of a path segment, each written in one case or with a capital
+/// first, between digits, separators and changes of case. A letter past ASCII
+/// is part of one, and has no case here.
+func segmentWords(_ segment: [UInt8]) -> [[UInt8]] {
+    let isLower = { (byte: UInt8) in isSmall(byte) || byte >= 0x80 }
+    var words: [[UInt8]] = []
+    var word: [UInt8] = []
+    for byte in segment {
+        if isCapital(byte), let last = word.last, isLower(last) {
+            words.append(word)
+            word = []
+        }
+        if isLower(byte), word.count > 1, let last = word.last, isCapital(last) {
+            // Of several capitals in front of small letters, the last one
+            // opens the next word.
+            words.append(Array(word.dropLast()))
+            word = [last]
+        }
+        if isCapital(byte) || isLower(byte) {
+            word.append(byte)
+        } else if !word.isEmpty {
+            words.append(word)
+            word = []
+        }
+    }
+    return word.isEmpty ? words : words + [word]
+}
 
 /// Whether a run of text is written the way a setting is named: one word, of
 /// the characters names are built from.

@@ -84,11 +84,20 @@ public struct Withholder: Sendable, Hashable {
     public func withoutQuery(_ value: String) -> String { text(withoutQuery(Array(value.utf8))) }
 
     /// `value` with every place a URL can carry a credential in withheld: the
-    /// query, a fragment of parameters, the login in front of each host, and
-    /// a path segment that is a key.
-    public func withoutCredentials(_ value: String) -> String {
-        text(withoutFragment(withoutQuery(addressed(Array(value.utf8)))))
-    }
+    /// query, a fragment of parameters, the login in front of each host, a
+    /// path segment that is a key or a JWT, and the parameters a segment may
+    /// have after a `;`.
+    public func withoutCredentials(_ value: String) -> String { text(withoutCredentials(Array(value.utf8))) }
+
+    /// A path held without the address it is of, such as a request's target,
+    /// with every place it can carry a credential in withheld, as
+    /// ``withoutCredentials(_:)`` withholds them in the whole address.
+    ///
+    /// Nothing in a path says it is one: a value with no `://` in it is prose
+    /// there, whose slashes part no segments. A text that opens with no `/`
+    /// may be an address written without its scheme, so what stands before an
+    /// `@` in it goes as a login does.
+    public func pathWithoutCredentials(_ path: String) -> String { text(pathWithoutCredentials(Array(path.utf8))) }
 
     private func text(_ bytes: [UInt8]) -> String { String(decoding: bytes, as: UTF8.self) }
 
@@ -194,67 +203,148 @@ public struct Withholder: Sendable, Hashable {
 
     // MARK: An address
 
+    /// The text of a URL, whole or not, with every place it can carry a
+    /// credential in withheld. What a caller holds as a URL may name its host
+    /// alone, as `//host/path` does, or be a path, or be written wrongly.
+    func urlWithoutCredentials(_ url: [UInt8]) -> [UInt8] {
+        if hasScheme(url) { return withoutCredentials(url) }
+        guard url.starts(with: Array("//".utf8)) else { return pathWithoutCredentials(url) }
+        let lent = Array("https:".utf8)
+        return Array(withoutCredentials(lent + url).dropFirst(lent.count))
+    }
+
+    private func withoutCredentials(_ value: [UInt8]) -> [UInt8] {
+        withoutFragment(withoutQuery(withinPath(addressed(value), withoutGiven)))
+    }
+
+    func pathWithoutCredentials(_ path: [UInt8]) -> [UInt8] {
+        let login = loginWithoutScheme(path)
+        let rest = login.map { Array(path[$0...]) } ?? path
+        let shown = withoutGiven(withoutKeys(withoutLogins(rest)))
+        return (login == nil ? [] : mark) + withoutParameters(withoutQuery(shown))
+    }
+
     private func withoutQuery(_ value: [UInt8]) -> [UInt8] {
         guard let (address, _) = cut(value, "?") else { return value }
         return address + Array("?".utf8) + mark
     }
 
-    /// Only in an address, and only where the fragment holds a parameter,
-    /// since `#top` is a place on a page.
+    /// Only in an address, as a `#` in prose is a number or a language.
     private func withoutFragment(_ value: [UInt8]) -> [UInt8] {
-        guard let (address, fragment) = cut(value, "#"), find(scheme, in: address) != nil,
-            fragment.contains(UInt8(ascii: "="))
-        else { return value }
+        guard let (address, _) = cut(value, "#"), find(scheme, in: address) != nil else { return value }
+        return withoutParameters(value)
+    }
+
+    /// Only where the fragment holds a parameter or is a key, since `#top` is
+    /// a place on a page.
+    private func withoutParameters(_ value: [UInt8]) -> [UInt8] {
+        guard let (address, fragment) = cut(value, "#") else { return value }
+        let read = standing(fragment)
+        guard read.contains(UInt8(ascii: "=")) || readsAsKey(read) else { return value }
         return address + Array("#".utf8) + mark
     }
 
     /// The value with its logins and the keys of its paths withheld.
-    private func addressed(_ value: [UInt8]) -> [UInt8] { withoutPathKeys(withoutLogins(value)) }
+    private func addressed(_ value: [UInt8]) -> [UInt8] { withinPath(withoutLogins(value), withoutKeys) }
 
     /// The value with the login in front of every host in it withheld,
-    /// whole: a token can be the name.
+    /// whole: a token can be the name. An address inside another's path may be
+    /// percent-encoded, and so may the `@` that closes a login, so each is
+    /// found in what the value stands for, and what is not withheld is kept
+    /// as it is written.
     private func withoutLogins(_ value: [UInt8]) -> [UInt8] {
+        let read = standing(value)
+        var written = Logins(value)
+        var standsFor = Logins(read)
         var shown: [UInt8] = []
-        var rest = value
-        while let (before, after) = cut(rest, "://") {
-            shown += before
-            shown += scheme
-            if let at = loginEnds(after) {
+        // What is shown of the value so far, and one place in it as it is
+        // written and as it is read.
+        var (kept, raw, stood) = (0, 0, 0)
+        while let found = find(scheme, in: read, from: stood) {
+            let opens = found + scheme.count
+            raw = writtenAt(value, opens - stood, from: raw)
+            stood = opens
+            var at = written.ends(from: raw)
+            if at == nil, let ends = standsFor.ends(from: stood) {
+                let closes = writtenAt(value, ends - stood, from: raw)
+                // Its segment is read up to the next address, whose own it is
+                // not.
+                let next = find(scheme, in: read, from: ends)
+                let stops = next.map { writtenAt(value, $0 - ends, from: closes) } ?? value.count
+                let segment = Array(value[raw..<min(stops, written.path(from: closes))])
+                at = isGiven(segment, closes - raw) ? nil : closes
+            }
+            if let at {
+                shown += value[kept..<raw]
                 shown += mark
-                rest = Array(after[at...])
-            } else {
-                rest = after
+                stood += standing(Array(value[raw..<at])).count
+                kept = at
+                raw = at
             }
         }
-        shown += rest
-        return shown
+        return shown + value[kept...]
     }
 
-    /// The value with every path segment that is a key withheld: one after a
-    /// segment that names a credential, and one long and dense enough to
-    /// read as a key on its own.
-    private func withoutPathKeys(_ value: [UInt8]) -> [UInt8] {
-        guard let (before, rest) = cut(value, "://") else { return value }
-        let ends = rest.firstIndex { $0 == UInt8(ascii: "?") || $0 == UInt8(ascii: "#") } ?? rest.count
-        guard let (authority, path) = cut(Array(rest[..<ends]), "/") else { return value }
-        var afterAName = false
-        let segments = path.split(separator: UInt8(ascii: "/"), omittingEmptySubsequences: false).map {
-            slice -> [UInt8] in
-            let segment = Array(slice)
-            let named = namesAKey(segment)
-            let keyed = afterAName && !named || readsAsKey(segment)
-            afterAName = named
-            return keyed && !segment.isEmpty && !alreadyWithheld(segment) ? mark : segment
+    /// A path, with its query and its fragment, with every segment that is a
+    /// key withheld: one after a segment that names a credential, and one
+    /// long and dense enough to read as a key on its own. A segment is read by
+    /// what it stands for, and withheld as it is written.
+    private func withoutKeys(_ path: [UInt8]) -> [UInt8] {
+        var announced = Announced()
+        let ends = path.firstIndex { $0 == UInt8(ascii: "?") || $0 == UInt8(ascii: "#") } ?? path.count
+        let shown = eachSegment(withoutTokens(Array(path[..<ends]))) { segment in
+            let (name, opener, given) = nameAndGiven(segment)
+            if isPassedOver(standing(name)) { return segment }
+            // What follows a credential's name is the credential, whole,
+            // whatever it says, but for another name.
+            if announced.isCredential, !isAKeyName(name) {
+                announced = Announced()
+                return withheldPiece(name) + opener + given
+            }
+            return withoutPieces(name, &announced) + opener + given
         }
-        var shown = before
-        shown += scheme
-        shown += authority
-        for segment in segments {
-            shown.append(UInt8(ascii: "/"))
-            shown += segment
+        return shown + path[ends...]
+    }
+
+    /// The name of a segment with each piece of it that is a key withheld: a
+    /// `/` that is percent-encoded parts a name as one does a path.
+    private func withoutPieces(_ name: [UInt8], _ announced: inout Announced) -> [UInt8] {
+        let slashes = Array("%2F".utf8)
+        let sought = raised(name)
+        var shown: [UInt8] = []
+        var at = 0
+        while true {
+            let slash = find(slashes, in: sought, from: at)
+            let piece = Array(name[at..<(slash ?? name.count)])
+            let read = standing(piece)
+            if isPassedOver(read) {
+                shown += piece
+            } else {
+                let isKey =
+                    announced.isCredential && !isAKeyName(read)
+                    || readsAsKey(read, afterACommitWord: announced.isCommit) || withoutTokens(read) != read
+                announced = Announced(
+                    isCredential: !isKey && namesAKey(read), isCommit: !isKey && namesACommit(read))
+                shown += isKey ? withheldPiece(piece) : piece
+            }
+            guard let slash else { return shown }
+            at = slash + slashes.count
+            shown += name[slash..<at]
         }
-        shown += rest[ends...]
-        return shown
+    }
+
+    /// A piece of a path that is a credential withheld, or as it is where an
+    /// earlier pass withheld it.
+    private func withheldPiece(_ piece: [UInt8]) -> [UInt8] { alreadyWithheld(standing(piece)) ? piece : mark }
+
+    /// A path, with its query and its fragment, with the parameters of each
+    /// of its segments withheld. It is for a value that is a URL: in prose,
+    /// what follows a `;` is as often the next pair of a connection string.
+    private func withoutGiven(_ path: [UInt8]) -> [UInt8] {
+        eachSegment(path) { segment in
+            let (name, opener, _) = nameAndGiven(segment)
+            return opener.isEmpty ? name : name + opener + mark
+        }
     }
 
     /// `text` with each JWT in it as the marker.
@@ -271,45 +361,18 @@ public struct Withholder: Sendable, Hashable {
     }
 }
 
-/// What stands between an address's scheme and the rest of it.
-private let scheme = Array("://".utf8)
-
-/// Whether a path segment reads as a key: long, of ASCII letters and digits
-/// alone, and holding both.
-private func readsAsKey(_ segment: [UInt8]) -> Bool {
-    segment.count >= Withholder.keyLength && segment.allSatisfy(isASCIIAlphanumeric)
-        && segment.contains(where: isDigit) && !segment.allSatisfy(isDigit)
+/// What a segment of a path says of the next one.
+private struct Announced {
+    /// That it is a credential.
+    var isCredential = false
+    /// That forty hexadecimal digits in it are a commit's hash.
+    var isCommit = false
 }
 
-private func endsAuthority(_ byte: UInt8) -> Bool {
-    byte == UInt8(ascii: "/") || byte == UInt8(ascii: "?") || byte == UInt8(ascii: "#")
-}
-
-/// Where the login ends in what follows an address's `://`: at the `@` that
-/// closes it, or nothing where the address carries none.
-///
-/// Where the authority holds no `@`, an authority of `<name>:<password>`
-/// followed in the same word by an `@` is a password cut short by a `/`, `?`
-/// or `#` it should have encoded, and the login runs to the last `@` in front
-/// of the host. An authority without a colon is a host, one whose colon is
-/// followed only by digits is a host and its port, and one that opens on `[`
-/// is an IPv6 address.
-private func loginEnds(_ rest: [UInt8]) -> Int? {
-    let sign = UInt8(ascii: "@")
-    let ends = rest.firstIndex(where: endsAuthority) ?? rest.count
-    let authority = Array(rest[..<ends])
-    if let closes = authority.lastIndex(of: sign) { return closes }
-    guard let (_, password) = cut(authority, ":"), authority.first != UInt8(ascii: "["),
-        !password.allSatisfy(isDigit), let at = rest[ends...].firstIndex(of: sign)
-    else { return nil }
-    // The `@` has to stand in the same word and in front of any other
-    // address.
-    let between = Array(rest[ends..<at])
-    if scalars(between).contains(where: { isWhite($0.value) }) || find(scheme, in: between) != nil { return nil }
-    // From there the host is read as an authority is, within the word.
-    let after = Array(rest[(at + 1)...])
-    let host = scalars(after).first { $0.value < 0x80 && endsAuthority(UInt8($0.value)) || isWhite($0.value) }
-    return after[..<(host?.at ?? after.count)].lastIndex(of: sign).map { at + 1 + $0 } ?? at
+/// Whether a segment is none, as an empty one is and one a client takes out,
+/// and stands between a name and its credential.
+private func isPassedOver(_ segment: [UInt8]) -> Bool {
+    segment.isEmpty || segment == Array(".".utf8) || segment == Array("..".utf8)
 }
 
 // MARK: A token
@@ -320,24 +383,21 @@ private let opening = Array("eyJ".utf8)
 /// The fewest characters a token's header is written in.
 private let shortestHeader = 14
 
-/// Where the run of characters base64url writes from `at` ends.
-private func run(_ text: [UInt8], _ at: Int) -> Int {
-    text[at...].firstIndex {
-        !isASCIIAlphanumeric($0) && $0 != UInt8(ascii: "-") && $0 != UInt8(ascii: "_")
-    } ?? text.count
+/// Whether base64url writes a byte.
+private func isWritten(_ byte: UInt8) -> Bool {
+    isASCIIAlphanumeric(byte) || byte == UInt8(ascii: "-") || byte == UInt8(ascii: "_")
 }
+
+/// Where the run of characters base64url writes from `at` ends.
+private func run(_ text: [UInt8], _ at: Int) -> Int { text[at...].firstIndex { !isWritten($0) } ?? text.count }
 
 private func isDot(_ text: [UInt8], _ at: Int) -> Bool { at < text.count && text[at] == UInt8(ascii: ".") }
-
-private func isHex(_ byte: UInt8) -> Bool {
-    isDigit(byte) || (byte | 0x20) >= UInt8(ascii: "a") && (byte | 0x20) <= UInt8(ascii: "f")
-}
 
 /// Whether a token may begin at `at`: at the start, after a character
 /// base64url does not write, or after an escape whose last characters are its
 /// own.
 private func begins(_ text: [UInt8], _ at: Int) -> Bool {
-    guard at > 0, run(text, at - 1) >= at else { return true }
+    guard at > 0, isWritten(text[at - 1]) else { return true }
     let last = text[at - 1]
     let escaped = at >= 2 && text[at - 2] == UInt8(ascii: "\\") && Array("nrt".utf8).contains(last)
     let encoded = at >= 3 && text[at - 3] == UInt8(ascii: "%") && isHex(text[at - 2]) && isHex(last)
@@ -400,7 +460,7 @@ public struct Login: Sendable, Equatable, Redacting {
     /// query is not mistaken for one, and at the last `@` in it, which is the
     /// one every client splits on.
     public init?(in address: String) {
-        guard let (before, after) = cut(Array(address.utf8), "://"), let at = loginEnds(after) else { return nil }
+        guard let (before, after) = cut(Array(address.utf8), "://"), let at = Logins.end(after) else { return nil }
         self.scheme = String(decoding: before, as: UTF8.self)
         self.login = Secret(String(decoding: after[..<at], as: UTF8.self))
         self.rest = String(decoding: after[at...], as: UTF8.self)

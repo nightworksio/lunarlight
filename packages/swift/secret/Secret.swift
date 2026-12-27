@@ -242,6 +242,28 @@ public struct SecretText: Sendable, Equatable, Redacting, ExpressibleByStringInt
         }.joined()
     }
 
+    /// The text of a URL as a log or an error shows it: each secret as the bare
+    /// ``Secret/redacted``, and then every place a URL can carry a credential
+    /// in withheld, as ``Withholder/withoutCredentials(_:)`` withholds them.
+    ///
+    /// A piece is plain because the caller called it so, and a `?token=` in a
+    /// setting is called so by mistake. So a type that holds a URL is shown by
+    /// this, and ``description``, which writes every plain piece as it is, is
+    /// for a text that is no URL. No secret is written by its name: one such
+    /// as `API_TOKEN` in a path would read as announcing the segment after it.
+    ///
+    /// The text is read as a URL whatever it looks like, so one without its
+    /// scheme, a path alone or one written wrongly loses the same places.
+    ///
+    /// ```swift
+    /// let url: SecretText = "https://api.example/hooks/\(hook)?token=given-as-plain-text"
+    /// url.withoutCredentials()  // https://api.example/hooks/[REDACTED]?[REDACTED]
+    /// ```
+    public func withoutCredentials() -> String {
+        let bare = Array(redacted { _ in Secret.redacted }.utf8)
+        return String(decoding: Withholder.standard.urlWithoutCredentials(bare), as: UTF8.self)
+    }
+
     /// The secrets, in their order.
     public var secrets: [Secret] {
         segments.compactMap { segment in

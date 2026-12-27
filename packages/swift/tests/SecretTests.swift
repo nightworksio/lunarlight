@@ -55,6 +55,23 @@ final class SecretVectorTests: XCTestCase {
             guard let most = input["most"]?.asInt else { throw Unanswerable("no most") }
             return .ok(.text(Withholder.standard.excerpt(try input.string("said"), most: most)))
         case "whole": return .ok(try whole(input))
+        case "address":
+            try only(["address"], input)
+            return .ok(.text(try text(input["address"]).withoutCredentials()))
+        case "path":
+            try only(["path"], input)
+            return .ok(.text(Withholder.standard.pathWithoutCredentials(try input.string("path"))))
+        case "drawn":
+            try only(["texts"], input)
+            return .ok(
+                .list(
+                    try input.strings("texts").map { text in
+                        [
+                            "address": .text(SecretText(text).withoutCredentials()),
+                            "path": .text(Withholder.standard.pathWithoutCredentials(text)),
+                        ]
+                    }))
+        case "repeated": return .ok(try repeated(input))
         case "without-secrets": return .ok(.text(try takenOut(input)))
         case "redaction":
             try only(["redaction"], input)
@@ -66,6 +83,26 @@ final class SecretVectorTests: XCTestCase {
             return .ok(["expired": .bool(secret.hasExpired(at: try moment(try input.string("at"))))])
         default: throw Unanswerable("\(vector.name) is of no kind")
         }
+    }
+
+    /// How much is shown of a long text of each piece, alone and behind a
+    /// long word.
+    private static func repeated(_ input: JSON) throws -> JSON {
+        try only(["repeated", "front", "bytes"], input)
+        guard let bytes = input["bytes"]?.asInt else { throw Unanswerable("no bytes") }
+        let word = String(repeating: try input.string("front"), count: bytes)
+        let shown = { (text: String) -> JSON in
+            [
+                "address": .whole(SecretText("https://a/\(text)").withoutCredentials().utf8.count),
+                "path": .whole(Withholder.standard.pathWithoutCredentials(text).utf8.count),
+                "withheld": .whole(Withholder.standard.withheld(everyLineOf: text).utf8.count),
+            ]
+        }
+        return .list(
+            try input.strings("repeated").map { piece in
+                let alone = String(repeating: piece, count: bytes / piece.utf8.count)
+                return ["alone": shown(alone), "behind": shown(word + alone)]
+            })
     }
 
     private static func withheld(_ line: String) throws -> JSON {
@@ -182,6 +219,20 @@ final class SecretVectorTests: XCTestCase {
         XCTAssertEqual(Secret.standInValue, tables["STAND_IN"]?.asText)
         XCTAssertEqual(Withholder.jwt, tables["JWT"]?.asText)
         XCTAssertEqual(Withholder.keyLength, tables["KEY_LENGTH"]?.asInt)
+        let pieces: JSON = [
+            "COMMIT": .whole(KeyPieces.commit), "JOINTS": .text(KeyPieces.joints),
+            "MOST_NUMBER": .whole(KeyPieces.mostNumber), "SHORT": .whole(KeyPieces.short),
+        ]
+        XCTAssertTrue(Vectors.same(pieces, tables.at("KEY_PIECES")), tables.at("KEY_PIECES").written)
+        XCTAssertEqual(segmentNames, try tables.strings("SEGMENT_WORDS"))
+        XCTAssertEqual(keyNames, try tables.strings("KEY_NAMES"))
+        XCTAssertEqual(commitWords, try tables.strings("COMMIT_WORDS"))
+        XCTAssertEqual(kindedPrefixes, try tables.strings("KEY_KINDED"))
+        let prefixes = JSON.object(
+            keyPrefixes.map { prefix, body in
+                JSON.Member(prefix, ["joints": .text(body.joints), "least": .whole(body.least)])
+            })
+        XCTAssertTrue(Vectors.same(prefixes, tables.at("KEY_PREFIXES")), "the vendors' prefixes differ")
         XCTAssertEqual(Secret.credentialWords, try tables.strings("CREDENTIAL_WORDS"))
         XCTAssertEqual(Secret.accountWords, try tables.strings("ACCOUNT_WORDS"))
         XCTAssertEqual(Secret.wholeWords, try tables.strings("WHOLE_WORDS"))
@@ -235,6 +286,44 @@ final class SecretVectorTests: XCTestCase {
                 if withholder.withoutTokens(Array(text.utf8)) != Array(found.utf8) { wrong.append(text) }
             }
             XCTAssertEqual(wrong.prefix(5), [], "the withholder and the pattern find other tokens")
+        }
+    }
+}
+
+/// What the vectors do not ask of the rules: how long they take.
+final class SecretTimeTests: XCTestCase {
+    /// Holds `read` to reading once a text of each piece of
+    /// `vectors/secret/repeated/`, and one with a long word in front: that
+    /// takes a part of a second, and once for each piece in it, many.
+    ///
+    /// A build that measures coverage on a busy machine takes longer for every
+    /// text, so one that takes long is held to a text of a quarter of it: read
+    /// once it takes four times that, and read for each piece sixteen times.
+    static func readsOnce(file: StaticString = #filePath, line: UInt = #line, _ read: (String) -> Void) throws {
+        let bytes = 10_000
+        let pieces = try Vectors.read("secret").filter { $0.kind == "repeated" }
+            .flatMap { try $0.input.strings("repeated") }
+        XCTAssertFalse(pieces.isEmpty, file: file, line: line)
+        for piece in pieces {
+            for word in ["", "a"] {
+                func took(_ bytes: Int) -> Duration {
+                    let repeated = String(repeating: piece, count: bytes / piece.utf8.count)
+                    let text = String(repeating: word, count: bytes) + repeated
+                    return ContinuousClock().measure { read(text) }
+                }
+                let whole = took(bytes)
+                if whole < .seconds(1) { continue }
+                XCTAssertLessThan(whole, took(bytes / 4) * 8, "\(piece) behind \"\(word)\"", file: file, line: line)
+            }
+        }
+    }
+
+    func testALongTextIsReadOnceWhateverItRepeats() throws {
+        try SecretTimeTests.readsOnce { text in
+            _ = Withholder.standard.withheld(text)
+            _ = Withholder.standard.withheld(everyLineOf: text)
+            _ = SecretText("https://a/\(text)").withoutCredentials()
+            _ = Withholder.standard.pathWithoutCredentials(text)
         }
     }
 }
