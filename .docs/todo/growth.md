@@ -1,8 +1,8 @@
 # TODO: what the kit and the framework grow
 
 Work packages P9.130 to P9.156, P9.163 to P9.170, P9.173 to P9.186, P9.189
-to P9.199 and P9.217: what a self-hosted application, its clients and its
-plugins need of the kit. [TODO.md](../../TODO.md) holds the order, the rules and every other
+to P9.199, P9.211 and P9.217: what a self-hosted application, its clients and
+its plugins need of the kit. [TODO.md](../../TODO.md) holds the order, the rules and every other
 package. Each box lands whole, with its vectors, its twins and its docs, as a
 pull request of its own or a stack of them.
 
@@ -385,6 +385,15 @@ pull request of its own or a stack of them.
       takes its caller's name, or `https` alone. The Rust crate, its
       vectors and the fuzz target carry it, and the TypeScript twin what is
       the ID token's.
+- [ ] **P9.211 `egress`: a connection is held to the hosts of its secrets.**
+      (agent: `lunarlight-extractor`, M) `opening`, `dialing` and
+      `outward::checked` refuse, as `misdirected`, whatever would take a
+      bound secret elsewhere, before a name is looked up. A dial says which
+      secrets it writes, and a trace's collector keeps the hosts of its own.
+      The hosts cross the bridge, the C ABI, Go, Python and the extension
+      beside each secret's value. The Rust crates, the vectors and the
+      TypeScript twins carry it. The Swift and the JVM packages follow on
+      their own branches.
 - [ ] **P9.212 `mcp-tokio`: a program that is a server of the Model Context
       Protocol.** (agent: `lunarlight-extractor`, M) A `Server` served on a
       program's standard input and output, or on any reader and writer:
