@@ -15,6 +15,31 @@ The object runs the statements in its storage, all or none, and what it
 answers, or why it did not, crosses back as it would have been answered
 in the object.
 
+## Two versions at once
+
+While Cloudflare rolls a Worker out, a Worker of one version reaches an
+object of another, either being the older. So what crosses between them is
+changed only so that each side reads the other's:
+
+- A member may be added to an answer or an error. The other side passes over
+  one it does not know, and reads one that is absent as nothing told: an
+  object that tells no names of columns is answered with none.
+- A member may be added to a statement only where an object that passes over
+  it still does what was asked. What an older object must not run without
+  knowing it is asked by a new word in `answers`, which it refuses before
+  any statement runs.
+- A new side an error `failed` on is read by an older Worker as a store that
+  could not be reached, and a new kind of what a column `held` as an error
+  that names no column.
+- Nothing is taken away, renamed or given another meaning, and there is no
+  further kind of value: a side reads one it does not know as bytes.
+  `METHOD` keeps its name.
+
+`tests/crossed.mjs` keeps messages of an earlier commit as it wrote them,
+and holds both sides to them.
+
+## Where it exists
+
 Each exists on `wasm32-unknown-unknown`, beside the JavaScript host that
 has the storage and the binding: anywhere else this crate is empty.
 

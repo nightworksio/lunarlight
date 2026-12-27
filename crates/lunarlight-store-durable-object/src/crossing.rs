@@ -4,11 +4,15 @@
 //! The Worker sends an array of statements, each an object of its `sql`, its
 //! `params` and what it `answers` with, `rows` or `changes`. The object sends
 //! back an object of its `answers`, each of the `names` of its columns, its
-//! `rows` and the count of rows it `changed`; or, where there are none, of which side it `failed` on, the
-//! `reason` and what the storage `said`: its `message`, and the `column` it
-//! would not read, by its `index`, its `name`, what it `held` and the `type`
-//! it held. A value is as a binding takes it: `null`, a number, a string or
-//! bytes.
+//! `rows` and the count of rows it `changed`; or, where there are none, of
+//! which side it `failed` on, the `reason` and what the storage `said`: its
+//! `message`, and the `column` it would not read, by its `index`, its `name`,
+//! what it `held` and the `type` it held. A value is as a binding takes it:
+//! `null`, a number, a string or bytes.
+//!
+//! The two sides may run two versions of this crate, so a change here keeps
+//! to what the crate's own docs allow, and `tests/crossed.mjs` holds the
+//! messages it is tried against.
 
 use js_sys::{Array, Object};
 use lunarlight_store::{Answer, Answers, Column, Said, Statement, StoreError, Value};
@@ -167,8 +171,13 @@ pub(crate) fn replied(
     answered.collect()
 }
 
-/// The names of an answer's columns, as they crossed.
+/// The names of an answer's columns, as they crossed: none where the object
+/// told none, as one of commit c4559d4ba tells none. Its transaction is kept
+/// by the time its answer is read, so the answer is read without them.
 fn names(names: &JsValue) -> Result<Vec<String>, StoreError> {
+    if names.is_undefined() {
+        return Ok(Vec::new());
+    }
     if !Array::is_array(names) {
         return Err(StoreError::unavailable(NO_ANSWER));
     }

@@ -1,5 +1,6 @@
 // Builds the suite into a Worker, runs it inside workerd, and prints what it says:
-// in the object, or with `reached` from the Worker through a stub of the object.
+// in the object, or with `reached` from the Worker through a stub of the object. With `crossed` it
+// has each side answered or asked as the other was at another version, as `crossed.mjs` keeps it.
 //
 // Miniflare is found in the directory LUNARLIGHT_MINIFLARE names, which is where
 // `npm install miniflare` ran. The wasm-bindgen on the PATH must be the version in
@@ -14,7 +15,8 @@ const { Miniflare } = createRequire(join(process.env.LUNARLIGHT_MINIFLARE, "from
 
 const WORKER = `
 import { DurableObject } from "cloudflare:workers";
-import { answer, conformance, initSync, reached } from "./suite.js";
+import { crossed } from "./crossed.js";
+import { answer, conforms, conformance, initSync, reached, reads } from "./suite.js";
 import module from "./suite_bg.wasm";
 initSync({ module });
 export class Kept extends DurableObject {
@@ -27,7 +29,9 @@ export class Kept extends DurableObject {
 }
 export default {
   async fetch(request, env) {
-    if (new URL(request.url).pathname === "/reached") return new Response(await reached(env.KEPT));
+    const { pathname } = new URL(request.url);
+    if (pathname === "/reached") return new Response(await reached(env.KEPT));
+    if (pathname === "/crossed") return new Response(await crossed(env.KEPT, reads, conforms()));
     return new Response(await env.KEPT.get(env.KEPT.idFromName("suite")).conformance());
   },
 };`;
@@ -45,6 +49,7 @@ try {
   const worker = new Miniflare({
     modules: [
       { type: "ESModule", path: "worker.js", contents: WORKER },
+      { type: "ESModule", path: "crossed.js", contents: readFileSync(join(import.meta.dirname, "crossed.mjs"), "utf8") },
       { type: "ESModule", path: "suite.js", contents: readFileSync(join(out, "suite.js"), "utf8") },
       { type: "CompiledWasm", path: "suite_bg.wasm", contents: readFileSync(join(out, "suite_bg.wasm")) },
     ],
@@ -53,7 +58,7 @@ try {
     cf: false,
   });
   try {
-    const path = process.argv[2] === "reached" ? "reached" : "";
+    const path = process.argv[2] ?? "";
     console.log(await (await worker.dispatchFetch(`http://localhost/${path}`)).text());
   } finally {
     await worker.dispose();

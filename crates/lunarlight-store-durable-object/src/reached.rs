@@ -55,7 +55,9 @@ pub const METHOD: &str = "transaction";
 /// What differs from the database in the object is the call between them: a
 /// call that is not answered, or is answered with what is no answer, is a
 /// store that could not be reached, and the object may have kept the
-/// transaction all the same.
+/// transaction all the same. An object whose code is of a version that told
+/// no names of columns answers rows with none, so a caller that reads them by
+/// name finds none while a rollout lasts.
 pub struct Reached {
     namespace: SendWrapper<Namespace>,
     name: String,
