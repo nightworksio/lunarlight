@@ -125,7 +125,7 @@ pub(crate) fn proven(body: &[u8], index: u64, size: u64, hashes: &[[u8; 32]]) ->
         return None;
     }
     let mut at = index;
-    let mut root = *Digest::of([&[0], body].concat()).as_bytes();
+    let mut root = *Digest::of([&[0][..], body].concat()).as_bytes();
     for beside in hashes {
         if last == 0 {
             return None;
@@ -148,7 +148,7 @@ pub(crate) fn proven(body: &[u8], index: u64, size: u64, hashes: &[[u8; 32]]) ->
 
 /// The hash of the node above `left` and `right`.
 fn parent(left: &[u8; 32], right: &[u8; 32]) -> [u8; 32] {
-    *Digest::of([&[1], &left[..], right].concat()).as_bytes()
+    *Digest::of([&[1][..], left, right].concat()).as_bytes()
 }
 
 #[cfg(test)]

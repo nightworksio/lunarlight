@@ -6,7 +6,7 @@ use super::*;
 /// the RFC defines it and not as the proof is checked.
 fn tree(entries: &[Vec<u8>]) -> [u8; 32] {
     if let [entry] = entries {
-        return *Digest::of([&[0], entry.as_slice()].concat()).as_bytes();
+        return *Digest::of([&[0][..], entry].concat()).as_bytes();
     }
     let (left, right) = entries.split_at(split(entries.len()));
     parent(&tree(left), &tree(right))
