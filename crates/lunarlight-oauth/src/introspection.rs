@@ -11,7 +11,7 @@ use lunarlight_crypto::Digest;
 use lunarlight_crypto::jws::MOST_COMPACT_BYTES;
 use lunarlight_http::{Http, Plain, Request, Response};
 use lunarlight_json::Value;
-use lunarlight_secret::Secret;
+use lunarlight_secret::{Secret, SecretText};
 
 use crate::address::{Tail, secure};
 use crate::answer::{self, member, text};
@@ -414,8 +414,10 @@ impl Introspector {
 /// Shows where it asks and what it asks for, and nothing that was answered.
 impl fmt::Debug for Introspector {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        // A token may be written into the query of an endpoint.
+        let endpoint = SecretText::plain(self.endpoint.as_str()).without_credentials();
         f.debug_struct("Introspector")
-            .field("endpoint", &self.endpoint)
+            .field("endpoint", &endpoint)
             .field("client", &self.client)
             .field("issuer", &self.issuer)
             .field("audiences", &self.audiences)

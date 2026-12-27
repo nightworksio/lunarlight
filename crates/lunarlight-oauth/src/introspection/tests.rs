@@ -381,6 +381,10 @@ fn it_is_shown_with_no_credential_and_nothing_it_was_answered() {
     let shown = format!("{api:?}");
     assert!(shown.contains(ENDPOINT), "{shown}");
     assert!(shown.contains("kept: 1, refused: 0"), "{shown}");
+    let given = Introspector::new("https://id.example/introspect?key=given", client()).unwrap();
+    let given = format!("{given:?}");
+    assert!(given.contains(r#"introspect?[REDACTED]""#), "{given}");
+    assert!(!given.contains("key="), "{given}");
     for hidden in ["s3cr3t", "u1", "opaque"] {
         assert!(!shown.contains(hidden), "{shown}");
     }
