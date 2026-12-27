@@ -6,6 +6,7 @@ import { wellFormed } from '@nightworksio/lunarlight-bytes';
 import { isBlank } from '../src/bytes.ts';
 import { Comparison } from '../src/comparison.ts';
 import type { Options, Spelling } from '../src/index.ts';
+import { type Keys, listed, position } from '../src/keys.ts';
 import { Layers } from '../src/layers.ts';
 import { Own } from '../src/own.ts';
 import { isReferenceName } from '../src/referenced.ts';
@@ -128,6 +129,10 @@ function spellings(value: string, eitherCase: boolean): string {
     return JSON.stringify(isBlank(value) ? [] : texts(value, eitherCase));
 }
 
+function holdsKey(keys: string, name: string): boolean {
+    return position(listed(JSON.parse(keys) as Keys), name) >= 0;
+}
+
 /** What the module exports of redact. */
 interface Fake {
     readonly [name: string]: unknown;
@@ -137,6 +142,7 @@ interface Fake {
     Alike: typeof Alike;
     spelled: typeof spelled;
     spellings: typeof spellings;
+    holdsKey: typeof holdsKey;
     isReference: typeof isReferenceName;
 }
 
@@ -149,6 +155,7 @@ export function fake(version: string = VERSION): Fake {
         Alike,
         spelled,
         spellings,
+        holdsKey,
         isReference: isReferenceName,
     };
 }

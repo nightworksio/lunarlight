@@ -17,6 +17,7 @@ import {
     type Report,
     Redactor,
     RuleError,
+    holdsKey,
     reference,
     spelled,
     spellings,
@@ -213,6 +214,14 @@ test('a text with half of a pair of surrogates is spelled as the package spells 
 test('a name with half of a pair of surrogates is read as the package reads it', async () => {
     for (const name of ['A\ud800', '\udc00', 'SERVER_TOKEN', new Uint8Array([0x41, 0xff])]) {
         const [own, theirs] = await twice(() => reference.isReference(name));
+        expect(theirs).toEqual(own);
+    }
+});
+
+test('a name is held by the keys the module holds it by', async () => {
+    const keys = { sets: ['credentials', 'settings'], ending: ['_pin'] } as const;
+    for (const name of ['DB_PASSWORD', 'dbPass', 'compass', 'door-pin', 'qbt.sid', 'a\ud800']) {
+        const [own, theirs] = await twice(() => holdsKey(keys, name));
         expect(theirs).toEqual(own);
     }
 });

@@ -135,6 +135,8 @@ learned.redactor().text(line);
 
 new Alike().difference(recorded, taken)?.pointers; // ['/body/id'], or nothing
 
+holdsKey({ sets: ['credentials'] }, 'DB_PASSWORD'); // true: what is under it is to be removed
+
 reference.isReference('SERVER_TOKEN'); // true: a name a redactor leaves as a reference
 ```
 
@@ -165,6 +167,9 @@ reference.isReference('SERVER_TOKEN'); // true: a name a redactor leaves as a re
   An object's names are compared in the order of their bytes of UTF-8. A string
   holds a document only where the Rust crate reads one: no more than 127 deep,
   every number finite and no half of a pair of surrogates.
+- `holdsKey` says whether a name alone says that what is under it is to be
+  removed, by the same `keys` a redactor is made with, for a program that
+  decides before it has a value: which field of a form is masked.
 - `reference.isReference` says whether a text, or its UTF-8, is a name a
   redactor leaves under a key of `references`: words of capitals, each with
   digits after it or none, or of digits alone, joined by `_` and beginning

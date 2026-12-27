@@ -28,6 +28,7 @@ interface Module {
     readonly Alike: new (uuids: boolean, hex: Uint32Array, moments: boolean) => Compares;
     readonly spelled: (spelling: string, value: string) => string;
     readonly spellings: (value: string, eitherCase: boolean) => string;
+    readonly holdsKey: (keys: string, name: string) => boolean;
     readonly isReference: (name: Uint8Array) => boolean;
 }
 
@@ -68,6 +69,7 @@ const taken = handoff<Module>('redact', VERSION, [
     'Alike',
     'spelled',
     'spellings',
+    'holdsKey',
     'isReference',
 ]);
 
@@ -133,6 +135,14 @@ export function spellingsBy(value: string, eitherCase: boolean): string[] | unde
     return module === undefined
         ? undefined
         : (JSON.parse(module.spellings(value, eitherCase)) as string[]);
+}
+
+/** Whether the module holds one of `keys` to be `name`, where one is in use. */
+export function holdsKeyBy(keys: Keys, name: string): boolean | undefined {
+    const module = taken.module();
+    return module === undefined
+        ? undefined
+        : through(() => module.holdsKey(JSON.stringify(writtenKeys(keys)), name));
 }
 
 /** Whether the module holds `name`, a text's UTF-8, to be the name of a secret, where one is in use. */

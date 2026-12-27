@@ -15,6 +15,7 @@ import {
     Gate,
     Learned,
     Redactor,
+    holdsKey,
     segmentAfter,
     reference,
     spellings,
@@ -38,6 +39,10 @@ export function answer(input: Fields): unknown {
     }
     if ('reference' in input) {
         return { is: reference.isReference(text(fields(input, ['reference'])['reference'])) };
+    }
+    if ('holds' in input) {
+        const given = fields(input, ['keys', 'holds']);
+        return { is: holdsKey(keys(fields(given['keys'])), text(given['holds'])) };
     }
     if ('gate' in input) {
         return gated(input);

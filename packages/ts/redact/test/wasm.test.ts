@@ -21,6 +21,7 @@ import {
     RuleError,
     type Spelling,
     TooMany,
+    holdsKey,
     reference,
     spelled,
     spellings,
@@ -360,6 +361,8 @@ test('a gate, a comparison, the spellings and the references are handed to a mod
     expect(calls(() => alike.difference([1], [1.0]))).toEqual([undefined, 1]);
     // A blank value is handed over too, and the module answers it has no spelling.
     expect(calls(() => spellings(new Secret(' ')))).toEqual([[], 1]);
+    expect(calls(() => holdsKey({ named: ['pin'] }, 'PIN'))).toEqual([true, 1]);
+    expect(calls(() => holdsKey({ named: ['pin'] }, 'spin'))).toEqual([false, 1]);
     expect(calls(() => reference.isReference('SERVER_TOKEN'))).toEqual([true, 1]);
     expect(calls(() => reference.isReference(new Uint8Array([0x61])))).toEqual([false, 1]);
 });
@@ -471,7 +474,7 @@ test('what a module refuses of a gate is refused as the package refuses it', asy
 });
 
 test('a module without a part of redact is refused', async () => {
-    for (const part of ['Gate', 'Alike', 'spelled', 'spellings', 'isReference']) {
+    for (const part of ['Gate', 'Alike', 'spelled', 'spellings', 'holdsKey', 'isReference']) {
         const module = Object.fromEntries(Object.entries(fake()).filter(([name]) => name !== part));
         expect(await useWasm(module)).toBe(false);
         expect(whyNot()).toBe(

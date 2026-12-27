@@ -36,6 +36,8 @@
  *   let go before its time, however many there are.
  * - **Matching by shape** ({@link Alike}): whether a recorded body holds what is taken again, where a
  *   service makes some values afresh on every run, and the first {@link Difference} as JSON Pointers.
+ * - **Names of keys** ({@link holdsKey}): whether a name alone says that what is under it is to be
+ *   removed, for a program that decides before it has a value.
  * - **Names of secrets** (`reference`): whether a text is a name a redactor leaves as a reference,
  *   `SERVER_TOKEN`, and the bounds of one, for a program's own names of secrets.
  *
@@ -53,6 +55,7 @@ export { CHECKSUMS, type Checksum } from './checksum.ts';
 export { MOST_DEPTH, MOST_VALUES, type Options, type Sighting, type Stream } from './engine.ts';
 export { RuleError, TooMany } from './error.ts';
 export { Checked, Gate, Leak, MOST_LAYERS } from './gate.ts';
+export { holdsKey } from './holds.ts';
 export type { KeySet, Keys } from './keys.ts';
 export type { Clock } from '@nightworksio/lunarlight-clock';
 export { Learned } from './learned.ts';
