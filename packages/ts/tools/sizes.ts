@@ -372,8 +372,8 @@ const BUDGETS: Readonly<Record<string, number>> = {
     // token's introspection kept, the kinds each is refused by, an API's metadata and its challenge.
     // Raised for the form an issuer writes its tokens in, near 900 of it: where each claim is, and the
     // claims that tell nobody an access token from an ID token. And for the refusals that are kept and
-    // what an issuer's tokens start with, near 300 of it.
-    oauth: 14_200,
+    // what an issuer's tokens start with, near 360 of it.
+    oauth: 14_260,
     // The endpoints of the Microsoft identity platform in each of its clouds, a tenant checked
     // before it is written into a path, and Google's token endpoint, issuer and lifetimes. Raised
     // for the forges' endpoints and an instance's base, near 700 of it. Raised for the forms of four

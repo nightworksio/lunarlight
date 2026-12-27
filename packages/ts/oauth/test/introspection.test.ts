@@ -250,6 +250,8 @@ describe('an answer', () => {
         for (const [asking, lasts] of [
             [{}, 10_000],
             [{ keep: 5 }, 5000],
+            [{ keepRefused: 3 }, 3000],
+            [{ keepRefused: 60 }, 10_000],
         ] as const) {
             const world = new World([{ active: false }, { active: true, sub: 'one' }], asking);
             expect(await world.asked()).toEqual(['inactive']);
@@ -260,6 +262,15 @@ describe('an answer', () => {
         }
         const never = new World([{ active: false }, { active: true, sub: 'one' }], { keep: 0 });
         expect([await never.asked(), await never.asked()]).toEqual([['inactive'], 'one']);
+        // What serves is kept all the same.
+        const told = new World([{ active: false }, { active: true, sub: 'one' }], {
+            keepRefused: 0,
+        });
+        expect([await told.asked(), await told.asked(), await told.asked()]).toEqual([
+            ['inactive'],
+            'one',
+            'one',
+        ]);
     });
 
     test('that refuses a token is kept only where it stays refused', async () => {
@@ -331,7 +342,12 @@ describe('an introspector', () => {
     });
 
     test('takes no time that is negative or no number', () => {
-        for (const asking of [{ leeway: -1 }, { keep: -1 }, { keep: Number.NaN }]) {
+        for (const asking of [
+            { leeway: -1 },
+            { keep: -1 },
+            { keep: Number.NaN },
+            { keepRefused: -1 },
+        ]) {
             expect(thrown(() => new World([], asking))).toEqual(
                 new RangeError('the times a token is held to are not negative'),
             );

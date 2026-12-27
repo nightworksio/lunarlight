@@ -859,7 +859,7 @@ async function introspectionRequest(input: Fields): Promise<unknown> {
 }
 
 async function introspectionCheck(input: Fields): Promise<unknown> {
-    fields(input, ['steps', 'issuer', 'audiences', 'prefixes', 'leeway', 'keep']);
+    fields(input, ['steps', 'issuer', 'audiences', 'prefixes', 'leeway', 'keep', 'keep_refused']);
     const issuer = optional(input['issuer']);
     const api = new Introspector(
         'https://id.example/introspect',
@@ -870,6 +870,9 @@ async function introspectionCheck(input: Fields): Promise<unknown> {
             prefixes: listed(input, 'prefixes') ?? [],
             ...counted(input, 'leeway'),
             ...counted(input, 'keep'),
+            ...(input['keep_refused'] === undefined
+                ? {}
+                : { keepRefused: Number(input['keep_refused']) }),
         },
     );
     const found: unknown[] = [];

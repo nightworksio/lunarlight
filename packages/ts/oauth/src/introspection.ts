@@ -34,6 +34,13 @@ export interface Asking {
      */
     readonly keep?: number;
     /**
+     * How many seconds an answer that refuses a token is kept, {@link Introspector.REFUSED}, and
+     * never more. With none, the issuer is asked each time after a token it refused, for an
+     * application whose tokens have to work the moment they are given: a rate limit is then all that
+     * holds whoever sends one over and over.
+     */
+    readonly keepRefused?: number;
+    /**
      * What a token starts with, one of them, where any is given: for an issuer that writes each of
      * its tokens alike, as `nwt_` and what it drew. Any other is `malformed`, and nobody is asked
      * after it.
@@ -90,11 +97,12 @@ function hold<T>(answers: Answers<T>, hash: string, kept: Kept<T>, most: number)
  * most {@link Introspector.MOST_KEPT} are, the oldest let go of first.
  *
  * An answer that refuses a token is kept too, for {@link Introspector.REFUSED} seconds at most, so
- * that a token the issuer knows nothing of, sent over and over, has it asked once in that time.
- * Refusals are kept apart, at most {@link Introspector.MOST_REFUSED} of them, so that whoever makes
- * tokens up pushes out no answer that serves. Whoever sends another token each time has the issuer
- * asked after each: `prefixes` refuses one that is not written as the issuer writes its own, and a
- * rate limit is what holds the rest.
+ * that a token the issuer knows nothing of, sent over and over, has it asked once in that time. An
+ * application whose tokens have to work at once keeps none, with `keepRefused`. Refusals are kept
+ * apart, at most {@link Introspector.MOST_REFUSED} of them, so that whoever makes tokens up pushes
+ * out no answer that serves. Whoever sends another token each time has the issuer asked after each:
+ * `prefixes` refuses one that is not written as the issuer writes its own, and a rate limit is what
+ * holds the rest.
  *
  * It is one value for each issuer: nothing here is global, and what sends and the clock are handed
  * over with each call.
@@ -131,6 +139,7 @@ export class Introspector {
     readonly #audiences: readonly string[];
     readonly #leeway: number;
     readonly #keep: number;
+    readonly #keepRefused: number;
     readonly #prefixes: readonly string[];
     /** The answers that let a token through. */
     readonly #kept: Answers<AccessToken> = new Map();
@@ -152,11 +161,12 @@ export class Introspector {
             audiences = [],
             leeway = Introspector.LEEWAY,
             keep = Introspector.KEEP,
+            keepRefused = Introspector.REFUSED,
             prefixes = [],
             allowingHttp = false,
         }: Asking = {},
     ) {
-        if (!(leeway >= 0 && keep >= 0)) {
+        if (!(leeway >= 0 && keep >= 0 && keepRefused >= 0)) {
             throw new RangeError('the times a token is held to are not negative');
         }
         this.#endpoint = secure(endpoint, false, allowingHttp);
@@ -167,6 +177,7 @@ export class Introspector {
         this.#prefixes = [...prefixes];
         this.#leeway = leeway;
         this.#keep = Math.min(keep, Introspector.LONGEST);
+        this.#keepRefused = Math.min(keepRefused, Introspector.REFUSED);
     }
 
     /**
@@ -282,7 +293,7 @@ export class Introspector {
      */
     #holdRefusal(hash: string, error: unknown, now: number): void {
         if (error instanceof Refused && error.kind !== 'not_yet_valid') {
-            const until = now + Math.min(this.#keep, Introspector.REFUSED) * 1000;
+            const until = now + Math.min(this.#keep, this.#keepRefused) * 1000;
             hold(this.#refused, hash, { says: error, at: now, until }, Introspector.MOST_REFUSED);
         }
     }
