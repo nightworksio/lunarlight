@@ -3,7 +3,8 @@
 //! expression, as a quiet window and as a weekly one is read or refused
 //! with a kind; the
 //! instants an expression fires at come one after another, each a minute it
-//! names or the instant the clocks jump over one; and the stretch of a
+//! names or the instant the clocks jump over one, and those of an interval
+//! each a whole number of its minutes from the epoch; and the stretch of a
 //! window ends after the instant it was asked about, holding it exactly
 //! where the window does, and a weekly window written back within the
 //! bound reads as the same window. The zones are POSIX rules whose clocks go forward
@@ -15,7 +16,7 @@ use jiff::tz::TimeZone;
 use jiff::{SignedDuration, Timestamp};
 use libfuzzer_sys::arbitrary::{self, Arbitrary};
 use libfuzzer_sys::fuzz_target;
-use lunarlight_schedule::{Cron, MOST_BYTES, Quiet, Schedule, Weekly};
+use lunarlight_schedule::{Cron, Interval, MOST_BYTES, Quiet, Schedule, Weekly};
 
 /// Zones whose clocks change in each way: never, by an hour in either
 /// hemisphere, and by half an hour.
@@ -35,6 +36,7 @@ struct Input {
     zone: u8,
     after: i64,
     count: u8,
+    minutes: u32,
 }
 
 fuzz_target!(|input: Input| {
@@ -55,6 +57,19 @@ fuzz_target!(|input: Input| {
             }
         }
         Err(error) => assert!(!error.kind().is_empty()),
+    }
+    match Interval::minutes(input.minutes) {
+        Ok(interval) => {
+            let every = i64::from(input.minutes) * 60;
+            let mut last = after;
+            for at in interval.fires(after).take(usize::from(input.count % 8)) {
+                assert!(at > last, "{at} is not after {last}");
+                assert_eq!(at.as_second() % every, 0, "{at}");
+                assert!(at.duration_since(last).as_secs() <= every, "{at}");
+                last = at;
+            }
+        }
+        Err(error) => assert_eq!(error.kind(), "interval"),
     }
     match Quiet::parse(&input.text, zone.clone()) {
         Ok(window) => {
