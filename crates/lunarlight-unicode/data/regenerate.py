@@ -68,8 +68,8 @@ to that version's file's, which the refusal names, run this, and run the vectors
 what the lines hold.
 
 A package in another language reads a table from a copy of its file, written as a module of that
-language. COPIES, PYTHON, GO and SWIFT name each, and a test of its package holds it to the file, or
-every code point of it to the ranges a crate writes into its `tables.json`.
+language. COPIES, PYTHON, GO, SWIFT and JAVA name each, and a test of its package holds it to the
+file, or every code point of it to the ranges a crate writes into its `tables.json`.
 """
 
 import hashlib
@@ -904,14 +904,50 @@ def swift(data):
     return SWIFT_HEAD.format(unicode=UNICODE) + "".join(tables)
 
 
+# The class of Java that holds the same classes, each as the text of its ranges, since a method that
+# fills an array of so many would be longer than Java takes.
+JAVA = "packages/jvm/secret/src/main/java/io/nightworks/lunarlight/secret/UnicodeTables.java"
+JAVA_HEAD = '''// Written by crates/lunarlight-unicode/data/regenerate.py, from the files beside it. Never edit
+// it: a test holds every code point of each table to the ranges the crate writes into its
+// tables.json.
+package io.nightworks.lunarlight.secret;
+
+/** The classes of characters a word is read by, each the ranges where Unicode says it holds. */
+final class UnicodeTables {{
+    /** The version of Unicode the tables are. */
+    static final String VERSION = "{unicode}";
+'''
+JAVA_TABLES = [
+    ("ALPHABETIC", ALPHABETIC, "Where Unicode's Alphabetic holds."),
+    ("LOWERCASE", LOWERCASE, "Where Unicode's Lowercase holds."),
+    ("NUMERIC", NUMERIC, "Where a character is a number of any kind."),
+    ("WHITE_SPACE", WHITE_SPACE, "Where Unicode's White_Space holds."),
+]
+
+
+def java(data):
+    """The class of Java, from the files of `data`."""
+    tables = []
+    for name, file, doc in JAVA_TABLES:
+        rows = [""]
+        for first, last in runs_of(data, file):
+            if len(rows[-1]) > 62:
+                rows.append("")
+            rows[-1] += f"{first:X}-{last:X} "
+        text = '"\n                    + "'.join(rows)
+        tables.append(f'\n    /** {doc} */\n    static final String {name} =\n            "{text}";\n')
+    return JAVA_HEAD.format(unicode=UNICODE) + "".join(tables) + "\n    private UnicodeTables() {}\n}\n"
+
+
 def copies(root, data):
     """Writes each module of COPIES under `root`, from its file in `data`, and the modules of
-    Python, Go and Swift."""
+    Python, Go, Swift and Java."""
     for copy in COPIES:
         Path(root, copy.path).write_text(module(copy, data), "utf-8")
     Path(root, PYTHON).write_text(python(data), "utf-8")
     Path(root, GO).write_text(go(data), "utf-8")
     Path(root, SWIFT).write_text(swift(data), "utf-8")
+    Path(root, JAVA).write_text(java(data), "utf-8")
 
 
 def tables(ucd, table, data):
