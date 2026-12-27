@@ -64,6 +64,8 @@ lunarlight/
     python/<component>/   PyPI packages (uv workspace)
     go/                   github.com/nightworksio/lunarlight-go: a package
                           per component over the C ABI's wasm32 module
+    jvm/<component>/      Maven packages (one Gradle build) over the same
+                          module as JVM bytecode
   packages/swift/<component>/  the Swift package, a module per component over
                           the C ABI
   vectors/<component>/    shared JSON test vectors

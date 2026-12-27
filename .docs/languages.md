@@ -18,6 +18,7 @@ says which language carries which component.
 | Any that speaks WIT | `lunarlight-wit` | the engines as a WebAssembly component, typed by a WIT world |
 | Go | `github.com/nightworksio/lunarlight-go` | a package for each component its engine carries |
 | Swift | the package in `packages/swift`, by SwiftPM | a module for each component, over the C ABI |
+| Java, Kotlin, Android | `io.nightworks.lunarlight:lunarlight-<component>` | a package per component, over the engines as JVM bytecode |
 
 Any language that calls C gets `lunarlight-c`, a mobile plugin's Kotlin
 among them.
@@ -37,6 +38,10 @@ Swift's package links the C ABI as an XCFramework on iOS and macOS, and as
 a shared library on Linux. Beside what Go has it carries `hls`, `http`'s
 byte ranges and `schedule`, and an application links only what the modules
 it imports call.
+
+The JVM's packages run the same build compiled to JVM bytecode, so a jar
+holds nothing native. [packages/jvm](../packages/jvm/README.md) says which
+components there are and what holds on Android.
 
 ## PHP: the extension alone
 

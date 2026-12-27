@@ -331,9 +331,21 @@ language at once.
       gems for each platform and Ruby minor. Size: M.
 - [ ] **P6.7 JVM** (agent: `lunarlight-languages`).
       `packages/jvm/<component>`, for Java 11 and later, Kotlin and Android,
-      over the core-wasm build run by Chicory and compiled to JVM bytecode
-      when the jar is built. A Panama FFM carrier for Java 22 and later is
-      a second box, taken only if a benchmark asks for it. Size: L.
+      over the core-wasm build compiled to JVM bytecode when the jar is
+      built. The components Go has are there, with `hls`, `http`'s byte
+      ranges and `schedule`. Left: publishing to Maven Central, which asks
+      for a proven namespace and a signing key. A Panama FFM carrier for
+      Java 22 and later is a second box, taken only if a benchmark asks for
+      it. Size: L.
+- [ ] **P6.7a Android 8** (agent: `lunarlight-languages`). The packages on
+      API 26 and 27. Endive 1.3.1 does not start there: the static
+      initialiser of its `OpcodeImpl` looks up `java.lang.invoke.VarHandle`
+      and catches `NoSuchMethodError` alone, where a runtime without the
+      class throws `NoClassDefFoundError`. The mend is a line there: catch
+      `LinkageError`, which is above both, so it falls back to the fence of
+      `sun.misc.Unsafe` it has already. The memory it runs
+      on unless another is asked for needs no such class. Then `api` in
+      `.github/scripts/android.sh` and the README follow. Size: S.
 - [ ] **P6.8 Elixir** (agent: `lunarlight-languages`). `bindings/elixir`
       (Rustler) and `packages/elixir/<component>`, with NIFs published with
       rustler_precompiled and `statement` on a dirty CPU scheduler. Size: M.
@@ -358,7 +370,7 @@ language at once.
       (reader, replay matching, and the recorder's leak gate, with the host's
       HTTP as a question), `problem`, and `egress`'s address check, in the
       bridge and so in every language at once. Size: M. In the tree: the
-      bridge, the C ABI, Go and Python. Left: `cassette` on the JVM.
+      bridge, the C ABI, Go, Python and the JVM.
 - [x] **P6.11 WIT component** (agent: `lunarlight-bindings`).
       `bindings/wit`: the bridge's surface as a WIT world, built for
       `wasm32-wasip2`, with its vectors run under wasmtime, for Spin and

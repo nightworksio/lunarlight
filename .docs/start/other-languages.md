@@ -1,4 +1,4 @@
-# Lunarlight in WebAssembly, C, Python, Go and Swift
+# Lunarlight in WebAssembly, C, Python, Go, Swift and Java
 
 Beside Rust, PHP and TypeScript, the engines reach any host that runs
 WebAssembly or calls C. Each answers the shared vectors, so each gives
@@ -12,6 +12,7 @@ the Rust crate's answers.
 | Python | `lunarlight-native`, and a typed package per component | `redact`, `webhook`, `statement`, `locale`, `messageformat`, `trace`, `cloudevents`, `doctor`, `egress`, `cassette`, `problem`, and `secret` of Python's own |
 | Go | `github.com/nightworksio/lunarlight-go` | `redact`, `webhook`, `statement`, `locale`, `messageformat`, `problem`, `doctor`, `cassette`, `egress`, `trace`, `cloudevents`, and `secret` of Go's own |
 | Swift | `packages/swift`, by SwiftPM | what Go has, `hls`, `http`'s byte ranges and `schedule`, and `secret` of Swift's own |
+| Java, Kotlin, Android | `io.nightworks.lunarlight:lunarlight-<component>` | what Go's carries, with `hls`, `http`'s byte ranges and `schedule`, and `secret` of Java's own |
 
 ## WebAssembly
 
@@ -121,3 +122,19 @@ show it as `[REDACTED]`, and `expose()` alone reads it. A module throws the
 component's own errors, and awaits what only the application can answer,
 such as a name looked up. See
 [packages/swift](../../packages/swift/README.md).
+
+## Java, Kotlin and Android
+
+A package per component, for Java 11 and later and for Android from API 28
+on. The engines are JVM bytecode in a jar, so there is nothing native to
+load or to build for each processor.
+
+Nothing is published yet. Until 0.1.0, build the packages from a clone into
+a Maven repository in a directory:
+
+```sh
+just jvm
+```
+
+`Secret` is written `[REDACTED]` by whatever prints it, and `expose` alone
+reads it. See [packages/jvm](../../packages/jvm/README.md).

@@ -456,10 +456,10 @@ runs the vectors through it. It finds them by where they are:
 | TypeScript package | `packages/ts/<component>/package.json` exists | `pnpm run vectors` in that directory |
 | wasm build | `bindings/wasm/` exists | `bindings/wasm/vectors.sh` |
 
-The PHP extension, the Python packages, the Go module and the Swift package
-are not run here: each builds against its own toolchain, and `just php-ext`,
-`just python vectors`, `just go wasm vectors` and `just swift engine vectors`
-run them, in CI too.
+The PHP extension, the Python packages, the Go module, the Swift package and
+the JVM packages are not run here: each builds against its own toolchain,
+and `just php-ext`, `just python vectors`, `just go wasm vectors`,
+`just swift engine vectors` and `just jvm wasm check` run them, in CI too.
 
 The run passes while an implementation does not exist yet, and it fails
 when:

@@ -828,6 +828,29 @@ it.
   Linux for every change to a component, and under AddressSanitizer on a Mac
   for a change to the package, the C ABI or their build.
 
+#### JVM: `packages/jvm`
+
+- A package per component, `io.nightworks.lunarlight:lunarlight-<component>`,
+  for Java 11 and later, Kotlin and Android from API 28 on: those Go has,
+  with `hls`, `http`'s byte ranges and `schedule`. An engine is `lunarlight-c`
+  built for `wasm32-unknown-unknown` and compiled to JVM bytecode when the
+  jar is built, by Endive, whose runtime is the one dependency that runs.
+  Nothing native is loaded.
+- There are two engines, since an application carries one whole:
+  `engine-phone` holds `hls`, `http`, `schedule` and `secret`, which a phone
+  takes, and `engine-full` every other component.
+- Any number of threads may call; the engine runs one call at a time. What a
+  call lends is wiped and freed whichever way it ends, a zone is freed by
+  its `close` or once nothing refers to it, and a trap is a `fault`, after
+  which the engine is started afresh.
+- Every refusal is the unchecked `LunarlightException`, with the `kind` every
+  language shares. Nullability is JSpecify's, which Kotlin reads, and every
+  public method refuses a null its signature does not allow.
+- A zone is made of the platform's own rules.
+- The vectors are answered on Java 11 and 25, and on x86_64 emulators of
+  API 28, 33 and 35 (`adapters / jvm`). `gradle/verification-metadata.xml`
+  holds the SHA-256 of every file the build takes.
+
 #### TypeScript / Workers: `bindings/wasm` + `packages/ts`
 
 - `@nightworksio/lunarlight-wasm`: `wasm-bindgen`, with a feature per engine
