@@ -291,25 +291,95 @@ func LoginIn(value string) (Login, bool) {
 	return Login{scheme: scheme, login: New(rest[:at]), rest: rest[at:]}, true
 }
 
-// readsAsKey answers whether a path segment reads as a key: long, of ASCII
-// letters and digits alone, and holding both.
+// hasScheme answers whether url opens with a scheme and its ://, as a whole
+// URL does.
+func hasScheme(url string) bool {
+	scheme, _, found := strings.Cut(url, "://")
+	if !found || scheme == "" || !asciiAlphanumeric(scheme[0]) || '0' <= scheme[0] && scheme[0] <= '9' {
+		return false
+	}
+	for at := range len(scheme) {
+		if b := scheme[at]; !asciiAlphanumeric(b) && b != '+' && b != '-' && b != '.' {
+			return false
+		}
+	}
+	return true
+}
+
+// loginWithoutScheme is what follows the login of a URL written without its
+// scheme, from its @ on, where it has one. A text that opens with a / is a
+// path, whose @ is its own.
+func loginWithoutScheme(url string) (string, bool) {
+	address := url[:indexOr(url, func(r rune) bool { return r == '?' || r == '#' })]
+	at := strings.LastIndexByte(address, '@')
+	if at < 0 || strings.HasPrefix(url, "/") {
+		return "", false
+	}
+	return url[at:], true
+}
+
+// nameAndGiven is a path segment's name, what opens the parameters it is
+// given, and those: from the first ;, or ? that is percent-encoded, where a =
+// stands somewhere after it. Without them the name is the whole segment and
+// the rest is empty.
+func nameAndGiven(segment string) (string, string, string) {
+	for at := range len(segment) {
+		length := 0
+		if segment[at] == ';' {
+			length = 1
+		} else if at+3 <= len(segment) && strings.EqualFold(segment[at:at+3], "%3F") {
+			length = 3
+		}
+		if length == 0 {
+			continue
+		}
+		given := segment[at+length:]
+		if strings.Contains(given, "=") || strings.Contains(given, "%3D") || strings.Contains(given, "%3d") {
+			return segment[:at], segment[at : at+length], given
+		}
+		break
+	}
+	return segment, "", ""
+}
+
+// readsAsKey answers whether a path segment reads as a key: long, and of
+// ASCII letters and digits alone and holding both, or [mixed].
 func readsAsKey(segment string) bool {
 	if len(segment) < KeyLength {
 		return false
 	}
-	digit, other := false, false
-	for at := range len(segment) {
-		b := segment[at]
-		if !asciiAlphanumeric(b) {
-			return false
-		}
-		if '0' <= b && b <= '9' {
+	upper, lower, digit, joined := kinds(segment)
+	return digit && (upper && lower || !joined && (upper || lower))
+}
+
+// mixed answers whether text is a key by the letters it mixes: long, with an
+// upper-case letter, a lower-case one and a digit, and between them -, _ and :
+// at the most, as the token of a chat's webhook and a bot's bot<id>:<token>
+// are. A slug, a date, a UUID and a hash are written in one case.
+func mixed(text string) bool {
+	upper, lower, digit, _ := kinds(text)
+	return len(text) >= KeyLength && upper && lower && digit
+}
+
+// kinds answers whether text holds an upper-case ASCII letter, a lower-case
+// one, a digit, and one of -, _ and :, and none of them where it holds any
+// other byte.
+func kinds(text string) (upper, lower, digit, joined bool) {
+	for at := range len(text) {
+		switch b := text[at]; {
+		case 'A' <= b && b <= 'Z':
+			upper = true
+		case 'a' <= b && b <= 'z':
+			lower = true
+		case '0' <= b && b <= '9':
 			digit = true
-		} else {
-			other = true
+		case b == '-' || b == '_' || b == ':':
+			joined = true
+		default:
+			return false, false, false, false
 		}
 	}
-	return digit && other
+	return upper, lower, digit, joined
 }
 
 // lines is the lines of text as Rust reads them: cut at each line feed,
@@ -455,15 +525,54 @@ func (w *Withholder) WithoutQuery(value string) string {
 // credential in withheld: the query, a fragment of parameters, the login in
 // front of each host, and a path segment that is a key.
 func (w *Withholder) WithoutCredentials(value string) string {
-	return w.withoutFragment(w.WithoutQuery(w.addressed(value)))
+	shown := withinPath(w.addressed(value), w.withoutGiven)
+	return w.withoutFragment(w.WithoutQuery(shown))
+}
+
+// urlWithoutCredentials is the text of a URL, whole or not, with every place
+// it can carry a credential in withheld: [Withholder.WithoutCredentials]
+// finds an address by its ://, and what a caller holds as a URL is one
+// without it too.
+func (w *Withholder) urlWithoutCredentials(url string) string {
+	if hasScheme(url) {
+		return w.WithoutCredentials(url)
+	}
+	if strings.HasPrefix(url, "//") {
+		return strings.TrimPrefix(w.WithoutCredentials("https:"+url), "https:")
+	}
+	return w.PathWithoutCredentials(url)
+}
+
+// PathWithoutCredentials is a path held without the address it is of, such
+// as a request's target, with every place it can carry a credential in
+// withheld, as [Withholder.WithoutCredentials] withholds them in the whole
+// address. A text that opens with no / may be an address written without its
+// scheme, so what stands before an @ in it goes as a login does.
+func (w *Withholder) PathWithoutCredentials(path string) string {
+	login := ""
+	if rest, found := loginWithoutScheme(path); found {
+		login, path = w.mark(), rest
+	}
+	shown := w.withoutGiven(w.withoutKeys(w.withoutLogins(path)))
+	return login + w.withoutParameters(w.WithoutQuery(shown))
 }
 
 // withoutFragment is a value with a fragment of parameters withheld
 // wholesale, as a query is: only in an address, and only where the
 // fragment holds a parameter, since `#top` is a place on a page.
 func (w *Withholder) withoutFragment(value string) string {
-	address, fragment, found := strings.Cut(value, "#")
-	if found && strings.Contains(address, "://") && strings.Contains(fragment, "=") {
+	address, _, _ := strings.Cut(value, "#")
+	if strings.Contains(address, "://") {
+		return w.withoutParameters(value)
+	}
+	return value
+}
+
+// withoutParameters is the value with what follows its # withheld where it
+// holds a parameter or a key.
+func (w *Withholder) withoutParameters(value string) string {
+	address, fragment, _ := strings.Cut(value, "#")
+	if strings.Contains(fragment, "=") || mixed(fragment) {
 		return address + "#" + w.mark()
 	}
 	return value
@@ -471,7 +580,7 @@ func (w *Withholder) withoutFragment(value string) string {
 
 // addressed is a value with its logins and the keys of its paths withheld.
 func (w *Withholder) addressed(value string) string {
-	return w.withoutPathKeys(w.withoutLogins(value))
+	return withinPath(w.withoutLogins(value), w.withoutKeys)
 }
 
 // withoutLogins is the value with the login in front of every host in it
@@ -497,30 +606,53 @@ func (w *Withholder) withoutLogins(value string) string {
 	return shown.String()
 }
 
-// withoutPathKeys is the value with every path segment that is a key
-// withheld: one after a segment that names a credential, and one that is
-// long and dense enough to read as a key on its own.
-func (w *Withholder) withoutPathKeys(value string) string {
+// withinPath is value with its path as shown answers it, where it is an
+// address with a path.
+func withinPath(value string, shown func(string) string) string {
 	scheme, rest, found := strings.Cut(value, "://")
 	if !found {
 		return value
 	}
-	ends := indexOr(rest, func(r rune) bool { return r == '?' || r == '#' })
-	authority, path, slash := strings.Cut(rest[:ends], "/")
-	if !slash {
+	authority, path, slash := strings.Cut(rest, "/")
+	// A / in a query or a fragment opens no path.
+	if !slash || strings.ContainsAny(authority, "?#") {
 		return value
 	}
-	afterAName := false
-	segments := strings.Split(path, "/")
+	return scheme + "://" + authority + "/" + shown(path)
+}
+
+// withoutGiven is path, with its query and its fragment, with the parameters
+// of each of its segments withheld. It is for a value that is a URL, and no
+// part of [Withholder.Withheld]: in prose, what follows a ; is as often the
+// next pair of a connection string, which is read by its name.
+func (w *Withholder) withoutGiven(path string) string {
+	ends := indexOr(path, func(r rune) bool { return r == '?' || r == '#' })
+	segments := strings.Split(path[:ends], "/")
 	for at, segment := range segments {
-		named := namesAKey(segment)
-		keyed := afterAName && !named || readsAsKey(segment)
-		afterAName = named
-		if keyed && segment != "" && !w.alreadyWithheld(segment) {
-			segments[at] = w.mark()
+		if name, opener, _ := nameAndGiven(segment); opener != "" {
+			segments[at] = name + opener + w.mark()
 		}
 	}
-	return scheme + "://" + authority + "/" + strings.Join(segments, "/") + rest[ends:]
+	return strings.Join(segments, "/") + path[ends:]
+}
+
+// withoutKeys is path, with its query and its fragment, with every segment
+// that is a key withheld: one after a segment that names a credential, and
+// one that is long and dense enough to read as a key on its own.
+func (w *Withholder) withoutKeys(path string) string {
+	ends := indexOr(path, func(r rune) bool { return r == '?' || r == '#' })
+	afterAName := false
+	segments := strings.Split(w.withoutTokens(path[:ends]), "/")
+	for at, segment := range segments {
+		name, opener, given := nameAndGiven(segment)
+		named := namesAKey(name)
+		keyed := afterAName && !named || readsAsKey(name)
+		afterAName = named
+		if keyed && name != "" && !w.alreadyWithheld(name) {
+			segments[at] = w.mark() + opener + given
+		}
+	}
+	return strings.Join(segments, "/") + path[ends:]
 }
 
 // alreadyWithheld answers whether what stands after a separator is the
@@ -681,3 +813,7 @@ func WithoutQuery(value string) string { return standard.WithoutQuery(value) }
 // WithoutCredentials is a value with every place a URL can carry a
 // credential in withheld.
 func WithoutCredentials(value string) string { return standard.WithoutCredentials(value) }
+
+// PathWithoutCredentials is a path held without the address it is of, with
+// every place it can carry a credential in withheld.
+func PathWithoutCredentials(path string) string { return standard.PathWithoutCredentials(path) }

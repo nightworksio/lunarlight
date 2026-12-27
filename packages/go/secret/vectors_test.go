@@ -344,6 +344,16 @@ func answer(name string, given map[string]any) (any, error) {
 		return whole(given)
 	case "address":
 		return shownOf(given)
+	case "path":
+		values, err := fields(given, "path")
+		if err != nil {
+			return nil, err
+		}
+		path, ok := values[0].(string)
+		if !ok {
+			return nil, fmt.Errorf("path is no text")
+		}
+		return map[string]any{"ok": secret.PathWithoutCredentials(path)}, nil
 	case "setting":
 		values, err := fields(given, "name")
 		if err != nil {

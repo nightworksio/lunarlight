@@ -328,9 +328,10 @@ func (t Text) RedactedWith(standIn func(Secret) string) string {
 // credential is called so by mistake. So a type that holds a URL shows it
 // by this, and [Text.Redacted], which writes every plain piece as it is, is
 // for a text that is no URL. No secret is written by its name: API_TOKEN in
-// a path would read as announcing the segment after it.
+// a path would read as announcing the segment after it. The text is read as a
+// URL whatever it looks like, so one without its scheme loses the same places.
 func (t Text) WithoutCredentials() string {
-	return WithoutCredentials(t.RedactedWith(func(Secret) string { return Redacted }))
+	return standard.urlWithoutCredentials(t.RedactedWith(func(Secret) string { return Redacted }))
 }
 
 // Secrets is the secrets of the text, in their order.
