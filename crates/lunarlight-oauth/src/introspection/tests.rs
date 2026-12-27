@@ -201,32 +201,41 @@ fn an_answer_and_a_refusal_are_each_kept_for_their_own_token() {
     http.finish().unwrap();
 }
 
-/// How often the issuer of `api` is asked after a token it answers `answer`
-/// for, asked again `after` seconds.
-fn asked_after(api: &Introspector, answer: &str, after: u64) -> usize {
-    let http = answering(&[answer; 2]);
+/// That the issuer of `api` is asked `times` in all after a token it answers
+/// `answer` for, where the token is looked at again `after` seconds.
+#[track_caller]
+fn asked(times: usize, api: &Introspector, answer: &str, after: u64) {
+    let http = answering(&vec![answer; times]);
     let clock = clock(1_000);
     let first = check(api, &http, &clock, "opaque");
     clock.advance(Duration::from_secs(after));
-    assert_eq!(check(api, &http, &clock, "opaque"), first);
-    http.sent().len()
+    let again = check(api, &http, &clock, "opaque");
+    assert_eq!(again, first, "{answer}");
+    http.finish().unwrap();
 }
 
 #[test]
 fn a_refusal_is_kept_for_ten_seconds_and_no_longer_than_an_answer_is() {
     let inactive = r#"{"active":false}"#;
-    assert_eq!(asked_after(&api(), inactive, 9), 1);
-    assert_eq!(asked_after(&api(), inactive, 10), 2);
+    asked(1, &api(), inactive, 9);
+    asked(2, &api(), inactive, 10);
     let brief = || api().keep(Duration::from_secs(5));
-    assert_eq!(asked_after(&brief(), inactive, 4), 1);
-    assert_eq!(asked_after(&brief(), inactive, 5), 2);
-    assert_eq!(asked_after(&api().keep(Duration::ZERO), inactive, 0), 2);
+    asked(1, &brief(), inactive, 4);
+    asked(2, &brief(), inactive, 5);
+    asked(2, &api().keep(Duration::ZERO), inactive, 0);
+    let told = |seconds| api().keep_refused(Duration::from_secs(seconds));
+    asked(1, &told(3), inactive, 2);
+    asked(2, &told(3), inactive, 3);
+    asked(2, &told(60), inactive, 10);
+    // With none, what refuses is asked after each time, and what serves is kept.
+    asked(2, &told(0), inactive, 0);
+    asked(1, &told(0), r#"{"active":true}"#, 29);
 }
 
 #[test]
 fn only_a_refusal_that_stays_one_is_kept() {
     let named = || api().issuer("https://id.example").audience("notes");
-    for (kept, answer) in [
+    for (times, answer) in [
         (1, r#"{"active":true,"token_type":"DPoP"}"#),
         (1, r#"{"active":true,"token_type":"refresh_token"}"#),
         (1, r#"{"active":true}"#),
@@ -241,7 +250,7 @@ fn only_a_refusal_that_stays_one_is_kept() {
         ),
         (2, r#"{"active":"no"}"#),
     ] {
-        assert_eq!(asked_after(&named(), answer, 1), kept, "{answer}");
+        asked(times, &named(), answer, 1);
     }
 }
 
@@ -258,7 +267,7 @@ fn whoever_makes_tokens_up_pushes_out_refusals_alone() {
     for token in 0..Introspector::MOST_REFUSED {
         assert!(!ask(&format!("t{token}")));
     }
-    assert_eq!(locked(&api.refused).0.len(), Introspector::MOST_REFUSED);
+    assert_eq!(api.refused.locked().len(), Introspector::MOST_REFUSED);
     assert!(ask("good"));
     assert!(!ask("t0"));
     assert_eq!(http.sent().len(), Introspector::MOST_REFUSED + 2);
@@ -303,14 +312,14 @@ fn the_oldest_answer_is_let_go_of_where_as_many_are_kept_as_may_be() {
     clock.advance(Duration::from_secs(29));
     ask(1);
     ask(2);
-    assert_eq!(locked(&api.kept).0.len(), Introspector::MOST_KEPT);
+    assert_eq!(api.kept.locked().len(), Introspector::MOST_KEPT);
     assert_eq!(http.sent().len(), Introspector::MOST_KEPT + 1);
     // One more pushes out the first, which is the oldest, and no other.
     ask(Introspector::MOST_KEPT);
     ask(Introspector::MOST_KEPT);
     ask(1);
     ask(2);
-    assert_eq!(locked(&api.kept).0.len(), Introspector::MOST_KEPT);
+    assert_eq!(api.kept.locked().len(), Introspector::MOST_KEPT);
     assert_eq!(http.sent().len(), Introspector::MOST_KEPT + 2);
     ask(0);
     assert_eq!(http.sent().len(), Introspector::MOST_KEPT + 3);

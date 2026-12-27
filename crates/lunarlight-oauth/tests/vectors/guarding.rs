@@ -30,8 +30,8 @@
 //!   endpoint may be plain `http`. `expect` is as in `request/`.
 //! - `introspection/check/…`: opaque tokens asked after in order, at an
 //!   endpoint of the runner's own. `input` is `{ "steps" }`, and `issuer`,
-//!   `audiences`, `prefixes`, and `leeway` and `keep` in seconds, where they
-//!   are set. A
+//!   `audiences`, `prefixes`, and `leeway`, `keep` and `keep_refused` in
+//!   seconds, where they are set. A
 //!   step is `{ "at", "token" }`, and `answer`, what the issuer answers, as
 //!   in `access/`. `expect` is `{ "ok": [...] }`, for each step what
 //!   `access/` expects.
@@ -249,6 +249,9 @@ fn introspection_check(input: &Value) -> Value {
     }
     if let Some(keep) = lasting(input, "keep") {
         api = api.keep(keep);
+    }
+    if let Some(keep) = lasting(input, "keep_refused") {
+        api = api.keep_refused(keep);
     }
     let steps = input["steps"].as_array().unwrap().iter().map(|step| {
         let http = service(step, Method::Post, ENDPOINT);
