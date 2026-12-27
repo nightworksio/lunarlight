@@ -48,6 +48,18 @@ mod tables {
     }
 
     #[test]
+    fn a_file_with_a_name_of_its_own_is_held_as_the_tables_are() {
+        let path = scratch("named", None).join("drawn.json");
+        let tables = Tables::at(&path);
+        assert_eq!(tables.path(), path);
+        fs::write(&path, "[\n  1\n]\n").unwrap();
+        assert_eq!(
+            tables.refreshing(false).check(&json!([1])),
+            Ok(Held::Unchanged)
+        );
+    }
+
+    #[test]
     fn a_stale_file_is_named_with_the_first_line_that_differs() {
         let root = scratch("stale", Some("{\n  \"A\": 1\n}\n"));
         let failed = Tables::new(&root)

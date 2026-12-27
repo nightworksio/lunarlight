@@ -93,6 +93,18 @@ impl Tables {
         }
     }
 
+    /// The tables in the file at `path`, written anew as those of
+    /// [`Tables::new`] are: for what a crate writes that is no list of its
+    /// constants, such as a vector of texts drawn from a seed with what the
+    /// crate answers to each.
+    #[must_use]
+    pub fn at(path: impl Into<PathBuf>) -> Self {
+        Self {
+            path: path.into(),
+            refresh: asks_refresh(env::var_os(REFRESH).as_deref()),
+        }
+    }
+
     /// Writes the file anew, or does not, whatever [`REFRESH`] says.
     #[must_use]
     pub fn refreshing(mut self, refresh: bool) -> Self {
