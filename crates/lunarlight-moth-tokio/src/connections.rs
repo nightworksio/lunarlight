@@ -127,7 +127,8 @@ pub struct Connections {
     /// A stream of events or a WebSocket lasts as long as its work does.
     /// While a connection holds one it is neither stopped nor cut for its
     /// age: `stalled`, the stream's heartbeat and the socket's pings find a
-    /// client that is gone.
+    /// client that is gone. A body its handler reads or writes piece by piece
+    /// is waited for as well, for as long as its `Limits` let it take.
     pub life: Duration,
     /// How long the listener rests after it could not accept a connection,
     /// before it tries again: a tenth of a second unless it is set. A

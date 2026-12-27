@@ -349,11 +349,11 @@ async fn an_answer_written_piece_by_piece_is_a_frame_each_and_keeps_its_connecti
     assert_eq!(body.size_hint().exact(), None);
     let shown = format!("{body:?}");
     assert!(shown.starts_with("Written(PiecesWriting { "), "{shown}");
-    // The connection's life waits for the answer.
-    let outlived = carrying.holding.outlived(SECOND);
-    let mut outlived = pin!(outlived);
-    let waits = tokio::time::timeout(SECOND.saturating_mul(2), outlived.as_mut()).await;
-    assert!(waits.is_err());
+    // The connection's life waits for an answer nobody takes, and for no
+    // longer than it may take.
+    let began = tokio::time::Instant::now();
+    carrying.holding.outlived(SECOND / 4).await;
+    assert_eq!(began.elapsed(), SECOND);
 }
 
 #[tokio::test(start_paused = true)]

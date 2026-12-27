@@ -103,7 +103,8 @@ impl Carrying {
 /// of the two takes a place among those the process holds open, and where none is
 /// free the host answers [`Unserved::Crowded`]: the application answered
 /// by then, so its own line in the log says so, and the host's the rest.
-/// One written piece by piece ends within its own time, and so takes none.
+/// One written piece by piece keeps its connection no longer than its own
+/// time, whatever its client takes of it, and so takes none.
 pub(crate) async fn respond<C, K, B>(
     app: &App<C, K>,
     mut request: Request<B>,
@@ -119,14 +120,15 @@ where
     let upgrade = hyper::upgrade::on(&mut request);
     let place = SecretText::plain(request.uri().path());
     let (parts, body) = request.into_parts();
+    let written = app.most_written().within();
     if app.reads_pieces(&parts) {
         let body = Asked {
             body: Box::pin(body),
-            _kept: carrying.holding.open(),
+            _kept: carrying.holding.open_within(app.most_read().within()),
         };
         let request = Request::from_parts(parts, body);
         let answer = app.answer_pieces(request, TokioTimer, None).await;
-        return carried(answer, carrying, upgrade, place);
+        return carried(answer, carrying, upgrade, place, written);
     }
     let taken = app.taken(&parts.headers);
     // The time is asked for once the body is waited for, so a request whose
@@ -152,16 +154,18 @@ where
             refused
         }
     };
-    carried(response, carrying, upgrade, place)
+    carried(response, carrying, upgrade, place, written)
 }
 
 /// `response`, to the request at `place`, as `hyper` sends it, what it holds
-/// open carried on by `carrying`: a WebSocket over what `upgrade` hands back.
+/// open carried on by `carrying`: a WebSocket over what `upgrade` hands back,
+/// and a body written piece by piece for `written` at most.
 fn carried(
     mut response: Response<Vec<u8>>,
     carrying: &Carrying,
     upgrade: OnUpgrade,
     place: SecretText,
+    written: Duration,
 ) -> Response<Sent> {
     let Some(connection) = Connection::taken(&mut response) else {
         return response.map(Sent::whole);
@@ -197,11 +201,11 @@ fn carried(
             response.map(Sent::whole)
         }
         Connection::Body(pieces) => {
-            let written = Sent::Written {
+            let sent = Sent::Written {
                 writing: pieces.writing(TokioTimer),
-                _kept: carrying.holding.open(),
+                _kept: carrying.holding.open_within(written),
             };
-            response.map(|_| written)
+            response.map(|_| sent)
         }
     }
 }
@@ -209,7 +213,8 @@ fn carried(
 /// A request's body, which `hyper` is asked for as its handler asks.
 struct Asked<B> {
     body: Pin<Box<B>>,
-    /// What keeps the connection past its life until the body is let go of.
+    /// What keeps the connection past its life until the body is let go of, or
+    /// its time is over.
     _kept: Open,
 }
 
@@ -257,7 +262,8 @@ pub(crate) enum Sent {
     /// A body its handler writes piece by piece, a frame each.
     Written {
         writing: PiecesWriting,
-        /// What keeps the connection past its life until the answer ends.
+        /// What keeps the connection past its life until the answer ends, or
+        /// its time is over.
         _kept: Open,
     },
 }

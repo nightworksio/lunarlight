@@ -91,7 +91,8 @@
 //!   one job never overlap, and a run is handed the instant it was due at.
 //! - **It streams a body** its handler reads, or writes, piece by piece, as
 //!   `hyper` has it. A connection past its life is kept until that body
-//!   ended, which `Limits::reading` and `Limits::writing` hold to a time.
+//!   ended, and no longer than the time `Limits::reading` or
+//!   `Limits::writing` gives it, whatever its client takes of it.
 //! - **It polls the application's queues**, those it consumes through
 //!   `lunarlight-moth-queue`'s `AppQueues`, kept in a table of its
 //!   database, from a timer: at once again where a poll took a whole
