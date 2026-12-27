@@ -1,20 +1,19 @@
 import { counts, cut, first, trimmedWhite, wellFormed } from '@nightworksio/lunarlight-bytes';
 
+import { read, writtenAt } from './escaped.ts';
 import { withoutJwts } from './jwt.ts';
-import { isSecret } from './names.ts';
+import { readsAsKey } from './key.ts';
+import { isSecret, namesAKey } from './names.ts';
 import { REDACTED } from './secret.ts';
 
 import {
     hasScheme,
     hidesTheLine,
-    loginEnds,
     loginWithoutScheme,
-    mixed,
+    loginWritten,
     nameAndGiven,
     namesAField,
-    namesAKey,
     parts,
-    readsAsKey,
     readsAsName,
     readsAsSetting,
     words,
@@ -171,7 +170,8 @@ export class Withholder {
     /** The value with what follows its `#` withheld where it holds a parameter or a key. */
     private withoutParameters(value: string): string {
         const [address = '', fragment = ''] = cut(value, '#') ?? [];
-        return fragment.includes('=') || mixed(fragment) ? `${address}#${this.marker}` : value;
+        const standing = read(fragment);
+        return standing.includes('=') || readsAsKey(standing) ? `${address}#${this.marker}` : value;
     }
 
     /** The value with the login and the path keys of its addresses withheld. */
@@ -182,17 +182,23 @@ export class Withholder {
     /**
      * The value with the login in front of every host in it withheld, whole: a token can be the
      * name. Every address and not only the first, since a value can be a list of them or carry one
-     * inside another's path.
+     * inside another's path. Such a one may be percent-encoded, and so may the `@` that closes a
+     * login, so each is found in what the value stands for, and what is not withheld is kept as it
+     * is written.
      */
     private withoutLogins(value: string): string {
         let shown = '';
         let rest = value;
-        for (let found = cut(rest, '://'); found !== undefined; found = cut(rest, '://')) {
-            const [before, after] = found;
-            const at = loginEnds(after);
-            shown += `${before}://${at === undefined ? '' : this.marker}`;
-            // Where there is no login, the slice from nowhere in particular is all of it.
-            rest = after.slice(at);
+        let standing = read(value);
+        for (let found = cut(standing, '://'); found !== undefined; found = cut(standing, '://')) {
+            const opens = writtenAt(rest, found[0].length + '://'.length);
+            shown += rest.slice(0, opens);
+            rest = rest.slice(opens);
+            const at = loginWritten(rest, found[1]);
+            shown += at === undefined ? '' : this.marker;
+            // Where there is no login, what is cut off is nothing.
+            standing = found[1].slice(read(rest.slice(0, at ?? 0)).length);
+            rest = rest.slice(at);
         }
         return shown + rest;
     }
@@ -200,7 +206,8 @@ export class Withholder {
     /**
      * `path`, with its query and its fragment, with every segment that is a key withheld: one after
      * a segment that names a credential, and one that is long and dense enough to read as a key on
-     * its own.
+     * its own. A segment is read by what it stands for, so `bot<id>%3A<token>` is the key that
+     * `bot<id>:<token>` is, and is withheld as it is written.
      */
     private withoutKeys(path: string): string {
         const ends = path.search(/[?#]/u);
@@ -210,14 +217,36 @@ export class Withholder {
             .split('/')
             .map((segment) => {
                 const [name, opener, given] = nameAndGiven(segment);
-                const named = namesAKey(name);
-                const keyed = (afterAName && !named) || readsAsKey(name);
-                afterAName = named;
-                // An empty name is the front of the marker, so it stays empty.
-                const shown = keyed && !this.alreadyWithheld(name) ? this.marker : name;
-                return `${shown}${opener}${given}`;
+                // What follows a credential's name is the credential, whole.
+                if (afterAName && !namesAKey(name)) {
+                    afterAName = false;
+                    return `${this.withheldPiece(name)}${opener}${given}`;
+                }
+                // A `/` that is percent-encoded parts a name as one does a path.
+                const shown = name.split(/(%2F)/i).map((piece, at) => {
+                    if (at % 2 === 1) {
+                        return piece;
+                    }
+                    const standing = read(piece);
+                    const named = namesAKey(standing);
+                    const keyed = (afterAName && !named) || this.holdsKey(standing);
+                    afterAName = named;
+                    return keyed ? this.withheldPiece(piece) : piece;
+                });
+                return `${shown.join('')}${opener}${given}`;
             });
         return `${segments.join('/')}${tail}`;
+    }
+
+    /** `piece` of a path, a credential, withheld, or as it is where an earlier pass withheld it. */
+    private withheldPiece(piece: string): string {
+        // An empty piece is the front of the marker, so it stays empty.
+        return this.alreadyWithheld(read(piece)) ? piece : this.marker;
+    }
+
+    /** Whether `name` reads as a key, or holds a JWT. */
+    private holdsKey(name: string): boolean {
+        return readsAsKey(name) || withoutJwts(name, this.marker) !== name;
     }
 
     /**

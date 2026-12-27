@@ -4,7 +4,8 @@
 import { classOf, cut, isWhite, upper } from '@nightworksio/lunarlight-bytes';
 
 import { ALPHABETIC, LOWERCASE, NUMERIC } from './data.ts';
-import { CREDENTIAL_ENDINGS, CREDENTIAL_WORDS, plainName } from './names.ts';
+import { read, writtenAt } from './escaped.ts';
+import { readsAsKey } from './key.ts';
 
 /**
  * Headers whose whole value is a credential, whatever it is written in. A scheme comes first and
@@ -16,12 +17,6 @@ export const SECRET_HEADERS: ReadonlySet<string> = new Set([
     'COOKIE',
     'SET-COOKIE',
 ]);
-
-/**
- * The shortest run that reads as a key where it stands as a path segment of its own: longer than
- * any word or version a path is built from, and shorter than the keys services put there.
- */
-export const KEY_LENGTH = 20;
 
 /**
  * The words of `text`, between runs of white space as Rust calls it, which is Unicode's: JavaScript's
@@ -80,35 +75,6 @@ export function readsAsSetting(name: string, value: string): boolean {
     return namesAField(name) || words(value).length === 1;
 }
 
-/**
- * Words that name a credential where a path segment holds one whole, beside the credential words and
- * what the name of a credential ends with.
- */
-export const SEGMENT_WORDS: readonly string[] = ['PASSCODE', 'PASSKEY'];
-
-/**
- * Whether a path segment names a credential, so the segment after it is that credential: one of its
- * words does, whole. `/keys/` and `/accessTokens/` do, while `/keyboard/` and `/monkey/` only hold
- * the letters. A word is written in one case or with a capital first, and stands between digits,
- * separators and changes of case; a letter outside ASCII is part of one, and has no case here.
- */
-export function namesAKey(segment: string): boolean {
-    const words = segment.match(/[A-Z]+(?![a-z\u0080-\uffff])|[A-Z]?[a-z\u0080-\uffff]+/g) ?? [];
-    return words.some((word) => {
-        const raised = upper(word);
-        return isCredential(raised) || isCredential(raised.replace(/S$/, ''));
-    });
-}
-
-/** Whether `word`, in capitals, is a credential's name or ends with one. */
-function isCredential(word: string): boolean {
-    return (
-        CREDENTIAL_WORDS.includes(word) ||
-        SEGMENT_WORDS.includes(word) ||
-        CREDENTIAL_ENDINGS.some((ending) => word.endsWith(upper(plainName(ending))))
-    );
-}
-
 /** Where in `text` the first code unit `ends` takes is, or its length where there is none. */
 function end(text: string, ends: (unit: string) => boolean): number {
     const at = text.split('').findIndex(ends);
@@ -150,7 +116,7 @@ function endsHost(unit: string): boolean {
  * (`https://social.example/@ana`), one whose colon is followed only by digits is a host and its
  * port (`http://localhost:3000/@vite/client`), and one that opens on `[` is an IPv6 address.
  */
-export function loginEnds(rest: string): number | undefined {
+function loginEnds(rest: string): number | undefined {
     const ends = end(rest, opensPath);
     const authority = rest.slice(0, ends);
     const closes = authority.lastIndexOf('@');
@@ -210,56 +176,70 @@ export function hasScheme(url: string): boolean {
 }
 
 /**
- * What follows the login of a URL written without its scheme, from its `@` on. A text that opens
- * with a `/` is a path, whose `@` is its own.
+ * Where the login ends in `rest`, which stands for `standing` and follows an address's `://`: as it
+ * is written first, since a `/` that is percent-encoded is a part of a login, and then as it is
+ * read, where its `@` is percent-encoded.
+ */
+export function loginWritten(rest: string, standing: string): number | undefined {
+    const written = loginEnds(rest);
+    if (written !== undefined) {
+        return written;
+    }
+    const read = loginEnds(standing);
+    if (read === undefined) {
+        return undefined;
+    }
+    const at = writtenAt(rest, read);
+    return inGiven(rest, at) ? undefined : at;
+}
+
+/**
+ * Whether `at` is within the parameters of a segment of `address`, which are withheld as such: a
+ * percent-encoded `@` there closes no login.
+ */
+function inGiven(address: string, at: number): boolean {
+    const starts = address.slice(0, at).lastIndexOf('/') + 1;
+    const back = address.slice(at);
+    const [name] = nameAndGiven(address.slice(starts, at + end(back, opensPath)));
+    return at >= starts + name.length;
+}
+
+/**
+ * What follows the login of a URL written without its scheme, from its `@` on.
+ *
+ * A text that opens with a `/` is a path, whose `@` is its own, and so is an `@` past the first
+ * `/`, as in `packages/@scope/name`. A version after it makes a package of what stands in front,
+ * `name@1.2.3`, unless that holds a `:`.
  */
 export function loginWithoutScheme(url: string): string | undefined {
-    const at = String(url.split(/[?#]/, 1)).lastIndexOf('@');
-    return at < 0 || url.startsWith('/') ? undefined : url.slice(at);
+    // A scheme with a slash too few, `https:/<login>@host`, is cut where the text as it stands
+    // holds no login.
+    const [cut = ''] = /^[A-Za-z][A-Za-z0-9+.-]*:[/\\]+/.exec(url) ?? [];
+    const rest = url.slice(cut.length);
+    const inRest = loginWritten(rest, read(rest));
+    const at = loginWritten(url, read(url)) ?? (inRest === undefined ? 0 : cut.length + inRest);
+    const login = read(url.slice(0, at));
+    if (login === '' || login.startsWith('/')) {
+        return undefined;
+    }
+    const host = String(read(url.slice(at)).slice(1).split(/[/?#]/, 1));
+    const versioned = /^v?\d+(?:\.[0-9A-Za-z+-]+)*$/.test(host) && !/^\d+(?:\.\d+){3}$/.test(host);
+    return versioned && !login.includes(':') ? undefined : url.slice(at);
 }
 
 /**
  * A path segment's name, what opens the parameters it is given, and those: from the first `;`, or
- * `?` that is percent-encoded, where a `=` stands somewhere after it. Without them the name is the
- * whole segment and the rest is empty.
+ * `;`, `?` or `#` that is percent-encoded, where a `=` stands somewhere after it, or where a key
+ * stands after such a `#`. Without them the name is the whole segment and the rest is empty.
  */
 export function nameAndGiven(segment: string): [string, string, string] {
-    const opener = /;|%3F/i.exec(segment);
+    const opener = /;|%3[BF]|%23/i.exec(segment);
     if (opener === null) {
         return [segment, '', ''];
     }
     const [opens] = opener;
     const given = segment.slice(opener.index + opens.length);
-    return /=|%3D/i.test(given)
+    return /=|%3D/i.test(given) || (opens === '%23' && readsAsKey(read(given)))
         ? [segment.slice(0, opener.index), opens, given]
         : [segment, '', ''];
-}
-
-/**
- * Whether a path segment reads as a key: long, and of letters and digits alone and holding both, or
- * {@link mixed}.
- */
-export function readsAsKey(segment: string): boolean {
-    return (
-        mixed(segment) ||
-        (segment.length >= KEY_LENGTH &&
-            /^[A-Za-z0-9]+$/.test(segment) &&
-            /\d/.test(segment) &&
-            /[A-Za-z]/.test(segment))
-    );
-}
-
-/**
- * Whether `text` is a key by the letters it mixes: long, with an upper-case letter, a lower-case
- * one and a digit, and between them `-`, `_` and `:` at the most, as the token of a chat's webhook
- * and a bot's `bot<id>:<token>` are. A slug, a date, a UUID and a hash are written in one case.
- */
-export function mixed(text: string): boolean {
-    return (
-        text.length >= KEY_LENGTH &&
-        /^[\w:-]+$/.test(text) &&
-        /[A-Z]/.test(text) &&
-        /[a-z]/.test(text) &&
-        /\d/.test(text)
-    );
 }

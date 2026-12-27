@@ -18,7 +18,9 @@ import {
     same,
     withoutSecrets,
 } from '../src/index.ts';
-import { KEY_LENGTH, SECRET_HEADERS, SEGMENT_WORDS } from '../src/login.ts';
+import { KEY_LENGTH } from '../src/key.ts';
+import { SECRET_HEADERS } from '../src/login.ts';
+import { SEGMENT_WORDS } from '../src/names.ts';
 import { answer, places, templated } from './answer.ts';
 import { cases } from './workerd.ts';
 
