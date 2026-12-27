@@ -453,6 +453,6 @@ test('a refusal says the message it is made of', () => {
     const refused = thrown(() => Bound.of(['api.example', '']));
     expect(refused instanceof BoundError && JSON.stringify(refused.said)).toBe(
         '{"id":"secret.bound.not_a_host","arguments":{"place":2,"fault":' +
-            '{"id":"secret.host.name","arguments":{"fault":"the host name is empty"}},"at":0}}',
+            '{"id":"idna.host.empty","arguments":{}},"at":0}}',
     );
 });

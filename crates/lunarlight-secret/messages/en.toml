@@ -29,11 +29,6 @@ arguments.reason = { kind = "text", shown = "private", holds = "words" }
 # What is wrong with a host a secret is bound to, one of the only hosts it may be
 # sent to.
 
-[host.name]
-note = "The fault is a whole sentence in English about the name of a host, such as 'the host name is empty'."
-message = "{$fault}"
-arguments.fault = { kind = "text", shown = "public", holds = "name" }
-
 [host.address]
 note = "The host was written as an IP address, and wrong."
 message = "the host is not written as an address is"

@@ -38,7 +38,7 @@ use std::net::IpAddr;
 
 use lunarlight_idna::Options;
 use lunarlight_idna::host::{Fault, Rules, check};
-use lunarlight_said::Message;
+use lunarlight_said::{Message, Said, Says};
 
 use crate::messages;
 
@@ -161,17 +161,25 @@ impl HostFault {
 
 /// What is wrong, as a sentence without its full stop and without the byte
 /// it is at. A name's fault is said in the host name's own words.
-impl HostFault {
-    fn message(self) -> Message<'static> {
+impl fmt::Display for HostFault {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
         match self {
-            Self::Name(fault) => messages::host_name(&fault.to_string()).into_owned(),
-            Self::Address => messages::host_address(),
-            Self::Unreached => messages::host_unreached(),
+            Self::Name(fault) => fmt::Display::fmt(fault, f),
+            Self::Address => fmt::Display::fmt(&messages::host_address(), f),
+            Self::Unreached => fmt::Display::fmt(&messages::host_unreached(), f),
         }
     }
 }
 
-lunarlight_said::says!(HostFault);
+impl Says for HostFault {
+    fn said(&self) -> Said<'_> {
+        match self {
+            Self::Name(fault) => fault.said(),
+            Self::Address => messages::host_address().into(),
+            Self::Unreached => messages::host_unreached().into(),
+        }
+    }
+}
 
 /// The only hosts a secret may be sent to, and whether it may go to them
 /// over plain `http`.

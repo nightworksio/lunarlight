@@ -22,11 +22,6 @@ message = "{$name} kon niet worden gelezen op de plek waar dit platform geheimen
 state = "draft"
 source = "d5b669237c3c17b9"
 
-[host.name]
-message = "{$fault}"
-state = "draft"
-source = "18110e7d5112fab7"
-
 [host.address]
 message = "de host is niet geschreven zoals een adres"
 state = "draft"

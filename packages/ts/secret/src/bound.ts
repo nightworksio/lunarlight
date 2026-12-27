@@ -30,7 +30,6 @@ import {
     RefusedAt,
     byUnits,
     hostNameFault,
-    hostNameSays,
     lower,
 } from '@nightworksio/lunarlight-bytes';
 import { hex } from '@nightworksio/lunarlight-encoding';
@@ -38,6 +37,7 @@ import { keptAsAscii } from '@nightworksio/lunarlight-idna';
 import { Address } from '@nightworksio/lunarlight-ip';
 import type { Message, Said, Says } from '@nightworksio/lunarlight-said';
 
+import * as hostName from './host-name.ts';
 import * as messages from './messages.ts';
 
 /**
@@ -48,6 +48,18 @@ import * as messages from './messages.ts';
  * request reaches it.
  */
 export type HostFault = HostNameFault | 'address' | 'unreached';
+
+/** What each fault of a host's name says. */
+const NAMES: Readonly<Record<HostNameFault, () => Message>> = {
+    empty: hostName.hostEmpty,
+    too_long: hostName.hostTooLong,
+    empty_label: hostName.hostEmptyLabel,
+    label_too_long: hostName.hostLabelTooLong,
+    character: hostName.hostCharacter,
+    hyphen: hostName.hostHyphen,
+    // One that ends in a number is read as an address, and is none.
+    numeric: messages.hostAddress,
+};
 
 /**
  * What is wrong with a text refused for `fault`, as a sentence without its full stop and without
@@ -60,7 +72,7 @@ function says(fault: HostFault): Message {
         case 'unreached':
             return messages.hostUnreached();
         default:
-            return messages.hostName(hostNameSays(fault));
+            return NAMES[fault]();
     }
 }
 

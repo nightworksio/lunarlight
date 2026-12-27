@@ -6,17 +6,6 @@
 import * as said from '@nightworksio/lunarlight-said';
 
 /**
- * The fault is a whole sentence in English about the name of a host, such as 'the host name is empty'.
- *
- * `secret.host.name`
- */
-export function hostName(fault: string): said.Message {
-    return new said.Message('secret.host.name', fault, [
-        said.publicly('fault', said.text(fault)),
-    ]);
-}
-
-/**
  * The host was written as an IP address, and wrong.
  *
  * `secret.host.address`

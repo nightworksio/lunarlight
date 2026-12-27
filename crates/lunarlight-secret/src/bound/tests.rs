@@ -1,7 +1,5 @@
 use std::net::{IpAddr, Ipv4Addr, Ipv6Addr};
 
-use lunarlight_said::Says as _;
-
 use super::*;
 use crate::Secret;
 use crate::testing::a_credential;
@@ -372,7 +370,7 @@ fn a_refusal_says_the_message_it_is_made_of() {
         refused.said().json(),
         concat!(
             r#"{"id":"secret.bound.not_a_host","arguments":{"place":2,"fault":"#,
-            r#"{"id":"secret.host.name","arguments":{"fault":"the host name is empty"}},"at":0}}"#
+            r#"{"id":"idna.host.empty","arguments":{}},"at":0}}"#
         )
     );
     let named = bound(&["api.example"]).misdirected(Some("API_KEY"), Some("evil.example"), true);
@@ -383,4 +381,7 @@ fn a_refusal_says_the_message_it_is_made_of() {
             r#"{"id":"secret.misdirected.unlisted","arguments":{"host":"evil.example"}},"name":"API_KEY"}}"#
         )
     );
+    let faults = [HostFault::Address, HostFault::Unreached];
+    let ids = faults.map(|fault| fault.said().id().to_owned());
+    assert_eq!(ids, ["secret.host.address", "secret.host.unreached"]);
 }

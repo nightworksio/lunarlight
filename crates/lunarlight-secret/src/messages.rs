@@ -44,15 +44,6 @@ pub(crate) fn unread_unavailable<'m>(name: &'m str, reason: &'m str) -> Message<
         .private("reason", reason)
 }
 
-/// The fault is a whole sentence in English about the name of a host, such as 'the host name is empty'.
-///
-/// `secret.host.name`
-pub(crate) fn host_name(fault: &str) -> Message<'_> {
-    let english = String::from(fault);
-    Message::new("secret.host.name", english)
-        .public("fault", fault)
-}
-
 /// The host was written as an IP address, and wrong.
 ///
 /// `secret.host.address`
