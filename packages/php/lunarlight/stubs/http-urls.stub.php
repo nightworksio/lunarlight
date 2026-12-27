@@ -247,16 +247,6 @@ namespace Lunarlight\Http {
          */
         public const int MOST_BYTES = 8000;
 
-        /** The path, everything before the first `?`, as it arrived. */
-        public readonly string $path;
-
-        /**
-         * Each segment of the path, decoded once: a `%2F` stays inside its segment.
-         *
-         * @var list<string>
-         */
-        public readonly array $segments;
-
         private function __construct()
         {
         }
@@ -282,6 +272,20 @@ namespace Lunarlight\Http {
         {
         }
 
+        /** The path, everything before the first `?`, as it arrived. */
+        public function path(): string
+        {
+        }
+
+        /**
+         * Each segment of the path, decoded once: a `%2F` stays inside its segment.
+         *
+         * @return list<string>
+         */
+        public function segments(): array
+        {
+        }
+
         /** The query, everything after the first `?`, as it arrived, or `null` where there is no `?`. */
         public function query(): ?Secret
         {
@@ -298,7 +302,7 @@ namespace Lunarlight\Http {
         }
 
         /**
-         * What a dump shows of it: its path, and its query withheld.
+         * What a dump shows of it: its path without a key in it, and its query withheld.
          *
          * @return array{path: string, query: ?string}
          */
@@ -388,7 +392,7 @@ namespace Lunarlight\Http {
     /**
      * A URL a credential may be sent below: `https`, or plain `http` where the caller allows it,
      * with a host, and with no login, no fragment, and no query but an endpoint's. It is read byte
-     * by byte from the text and kept as written; a base carries no credential, so it is shown. Only
+     * by byte from the text and kept as written, and a dump shows it without its credentials. Only
      * the extension makes one.
      */
     final class Base
@@ -398,15 +402,6 @@ namespace Lunarlight\Http {
          * its own for it.
          */
         public const string LED = 'a URL the service led to';
-
-        /** The URL, as it was written. */
-        public readonly string $url;
-
-        /** Its path, as it was written: empty where it has none. */
-        public readonly string $path;
-
-        /** Its query, as it was written, or `null`. */
-        public readonly ?string $query;
 
         /** Its origin, as `originOf()` writes it. */
         public readonly string $origin;
@@ -505,6 +500,21 @@ namespace Lunarlight\Http {
         ): SecretText {
         }
 
+        /** The URL, as it was written. */
+        public function url(): string
+        {
+        }
+
+        /** Its path, as it was written: empty where it has none. */
+        public function path(): string
+        {
+        }
+
+        /** Its query, as it was written, or `null`. */
+        public function query(): ?string
+        {
+        }
+
         /** Whether it is plain `http`. */
         public function isPlain(): bool
         {
@@ -521,6 +531,15 @@ namespace Lunarlight\Http {
          * one a client would send otherwise is below none.
          */
         public function holds(#[SensitiveParameter] string $url): bool
+        {
+        }
+
+        /**
+         * What a dump shows of it: its URL without its credentials.
+         *
+         * @return array{url: string}
+         */
+        public function __debugInfo(): array
         {
         }
     }

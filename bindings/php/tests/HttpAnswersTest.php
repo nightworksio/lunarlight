@@ -482,8 +482,8 @@ final class HttpAnswersTest extends TestCase
     {
         $target = Target::read('/cb/x?code=X&access_token=tok&flag');
 
-        self::assertSame('/cb/x', $target->path);
-        self::assertSame(['cb', 'x'], $target->segments);
+        self::assertSame('/cb/x', $target->path());
+        self::assertSame(['cb', 'x'], $target->segments());
         self::assertSame('/cb/x?code=X&access_token=tok&flag', $target->target()->expose());
         self::assertSame('/cb/x?[REDACTED]', $target->target()->redacted());
         self::assertSame('code=X&access_token=tok&flag', $target->query()?->expose());

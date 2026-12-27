@@ -31,8 +31,9 @@ kinds!(
 /// A URL a credential may be sent below: `https`, or plain `http` where the
 /// caller allows it, with a host, and with no login, no fragment, and no
 /// query but an endpoint's. It is read byte by byte from the text and kept
-/// as written; a base carries no credential, so it is shown. Only the
-/// extension makes one.
+/// as written. A token may be written into an endpoint's query by mistake, so
+/// a dump shows the URL without its credentials, and the URL and its parts
+/// are handed over through methods. Only the extension makes one.
 #[php_class]
 #[php(name = "Lunarlight\\Http\\Base")]
 #[php(flags = ClassFlags::Final.union(ClassFlags::NotSerializable).union(ClassFlags::NoDynamicProperties))]
@@ -142,8 +143,7 @@ impl Base {
     ///
     /// An `Error` where PHP made it with no constructor, which it never
     /// does.
-    #[php(getter)]
-    pub fn get_url(&self) -> Result<String, PhpException> {
+    pub fn url(&self) -> Result<String, PhpException> {
         text_from(self.0.as_ref(), lunarlight_http::Base::as_str)
     }
 
@@ -151,9 +151,8 @@ impl Base {
     ///
     /// # Errors
     ///
-    /// As `url`.
-    #[php(getter)]
-    pub fn get_path(&self) -> Result<String, PhpException> {
+    /// As `url()`.
+    pub fn path(&self) -> Result<String, PhpException> {
         text_from(self.0.as_ref(), lunarlight_http::Base::path)
     }
 
@@ -161,9 +160,8 @@ impl Base {
     ///
     /// # Errors
     ///
-    /// As `url`.
-    #[php(getter)]
-    pub fn get_query(&self) -> Result<Option<String>, PhpException> {
+    /// As `url()`.
+    pub fn query(&self) -> Result<Option<String>, PhpException> {
         maybe_text_from(self.0.as_ref(), lunarlight_http::Base::query)
     }
 
@@ -171,7 +169,7 @@ impl Base {
     ///
     /// # Errors
     ///
-    /// As `url`.
+    /// As `url()`.
     #[php(getter)]
     pub fn get_origin(&self) -> Result<String, PhpException> {
         Ok(held(self.0.as_ref())?.origin())
@@ -181,7 +179,7 @@ impl Base {
     ///
     /// # Errors
     ///
-    /// As `url`.
+    /// As `url()`.
     pub fn is_plain(&self) -> Result<bool, PhpException> {
         Ok(held(self.0.as_ref())?.is_plain())
     }
@@ -190,7 +188,7 @@ impl Base {
     ///
     /// # Errors
     ///
-    /// As `url`.
+    /// As `url()`.
     pub fn is_origin(&self) -> Result<bool, PhpException> {
         Ok(held(self.0.as_ref())?.is_origin())
     }
@@ -202,9 +200,22 @@ impl Base {
     ///
     /// # Errors
     ///
-    /// As `url`.
+    /// As `url()`.
     #[php(sensitive(url))]
     pub fn holds(&self, url: &str) -> Result<bool, PhpException> {
         Ok(held(self.0.as_ref())?.holds(url))
+    }
+
+    /// What a dump shows of it: its URL without its credentials.
+    ///
+    /// # Errors
+    ///
+    /// As `url()`, and memory for the array.
+    pub fn __debug_info(&self) -> Result<ZBox<ZendHashTable>, PhpException> {
+        let base = held(self.0.as_ref())?;
+        let url = lunarlight_secret::SecretText::plain(base.as_str()).without_credentials();
+        let mut shown = ZendHashTable::new();
+        shown.insert("url", url)?;
+        Ok(shown)
     }
 }

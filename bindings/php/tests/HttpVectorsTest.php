@@ -256,7 +256,7 @@ final class HttpVectorsTest extends VectorsTestCase
             ? Base::endpoint($input->text('text'), $plain)
             : Base::new($input->text('text'), $plain);
 
-        return ['origin' => $read->origin, 'path' => $read->path, 'query' => $read->query];
+        return ['origin' => $read->origin, 'path' => $read->path(), 'query' => $read->query()];
     }
 
     /** What a case below `cookie/` asks: a cookie or a `Cookie` header read or written, or a jar's steps. */
@@ -652,9 +652,9 @@ final class HttpVectorsTest extends VectorsTestCase
         }
 
         return [
-            'path' => $target->path,
+            'path' => $target->path(),
             'query' => $target->query()?->expose(),
-            'segments' => $target->segments,
+            'segments' => $target->segments(),
             'pairs' => array_map(
                 static fn(array $pair): array => [$pair[0], $pair[1]?->expose()],
                 $target->pairs(),

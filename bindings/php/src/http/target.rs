@@ -2,10 +2,11 @@
 //! form every reader of it agrees on, so a gate that checks a path and the
 //! service that serves it read the same one.
 //!
-//! Its query may carry a token, as an OAuth callback's `code` does, so the
-//! target, its query and its parameters' values are handed over only
-//! through methods, as a `SecretText` or a `Secret`, and a dump shows its
-//! path and its query withheld.
+//! Its query may carry a token, as an OAuth callback's `code` does, and its
+//! path a key, so each is handed over only through a method, what is of the
+//! query as a `SecretText` or a `Secret`: a property is shown by
+//! `var_export` and `json_encode` whatever a dump says. A dump shows the path
+//! without a key in it, and the query withheld.
 
 use ext_php_rs::boxed::ZBox;
 use ext_php_rs::flags::ClassFlags;
@@ -67,8 +68,7 @@ impl Target {
     /// # Errors
     ///
     /// As `target()`.
-    #[php(getter)]
-    pub fn get_path(&self) -> Result<String, PhpException> {
+    pub fn path(&self) -> Result<String, PhpException> {
         text_from(self.0.as_ref(), lunarlight_http::Target::path)
     }
 
@@ -89,8 +89,7 @@ impl Target {
     /// # Errors
     ///
     /// As `target()`.
-    #[php(getter)]
-    pub fn get_segments(&self) -> Result<Vec<String>, PhpException> {
+    pub fn segments(&self) -> Result<Vec<String>, PhpException> {
         Ok(held(self.0.as_ref())?.segments())
     }
 

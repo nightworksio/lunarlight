@@ -94,7 +94,16 @@ final class HttpFieldsAnswersTest extends TestCase
 
         self::assertSame([true, true], [$plain->isPlain(), $plain->isOrigin()]);
         self::assertSame([false, false], [$deep->isPlain(), $deep->isOrigin()]);
-        self::assertSame(['http://intranet.example/', 'https://api.example/v3/'], [$plain->url, $deep->url]);
+        self::assertSame(['http://intranet.example/', 'https://api.example/v3/'], [$plain->url(), $deep->url()]);
+    }
+
+    public function testADumpOfABaseShowsItsUrlWithoutItsCredentials(): void
+    {
+        $root = Base::new('https://api.example/v3/');
+        $endpoint = Base::endpoint('https://api.example/v3/?token=hunter2');
+
+        self::assertSame(['url' => 'https://api.example/v3/'], $root->__debugInfo());
+        self::assertSame(['url' => 'https://api.example/v3/?[REDACTED]'], $endpoint->__debugInfo());
     }
 
     public function testAHostNameKeepsItsNameAsWrittenAndSaysWhatItIsUnder(): void
